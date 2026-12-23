@@ -192,12 +192,29 @@ public class FeedbackRuleTests
     public void Figures_from_the_table()
     {
         var l = FeedbackRule.FromTable(new (double, double, double, double)[] { (5, 13, 11, 4), (5, 10, 14, 2), (0, 0, 0, 0) }, 0);
-        Assert.Equal(new[] { ("Points a game", "2.6", 1), ("Goals a game", "2.2", 2), ("Conceded a game", "0.8", 2) }, l.Select(t => (t.What, t.Value, t.Place)));
+        Assert.Equal(new[] { ("Points a game", "2.6", 1), ("Goals in your games", "3.0", 2), ("Goals per game", "2.2", 2), ("Conceded per game", "0.8", 2) }, l.Select(t => (t.What, t.Value, t.Place)));
+        Assert.Equal(0.02f, l[3].At); Assert.Equal(0.5f, l[3].Mean);          // few conceded is the long end
         Assert.Empty(FeedbackRule.FromTable(new (double, double, double, double)[] { (0, 0, 0, 0) }, 0));
     }
 
-    [Theory]
-    [InlineData("Shots", "Shots")] [InlineData("Shots Against", null)] [InlineData("Shots On Target", null)] [InlineData("Expected Goals", "Expected goals")]
-    [InlineData("Expected Goals Against", null)] [InlineData("Clean Sheets", "Clean sheets")] [InlineData("Pass Completion Ratio", "Pass completion")] [InlineData("Yellow Cards", null)]
-    public void FMs_team_statistics_by_name(string name, string what) => Assert.Equal(what, FeedbackRule.Figure(name)?.What);
+    [Fact]
+    public void The_teams_own_figures_stand_in_their_areas_with_the_tables_place()
+    {
+        var table = FeedbackRule.FromTable(new (double, double, double, double)[] { (5, 13, 11, 4), (5, 10, 14, 2) }, 0);
+        Spoke S(string whole, double v, double mean, double low, double high) => new() { Whole = whole, Label = whole, Value = v, Mean = mean, Low = low, High = high };
+        var own = TeamFiguresRule.Pick(true, new[] { ("", S("Goals per Game", 2.25, 1.5, 0.5, 2.5)), ("Sh/Gm", S("Shots per Game", 17, 12, 7, 17)) });
+        var l = FeedbackRule.Together(table, own);
+        var goals = Assert.Single(l, g => g.What == "Goals per game");
+        Assert.Equal((3, 2, "2.3"), (goals.Area, goals.Place, goals.Value)); Assert.Equal(0.5f, goals.Mean);
+        Assert.Equal((3, 0, 1f), l.Where(g => g.What == "Shots per game").Select(g => (g.Area, g.Place, g.At)).Single());
+        Assert.Equal(5, l.Count);
+    }
+
+    // a line the page has no place for would be asked for and never shown; the two left out are meant
+    [Fact]
+    public void Every_line_has_its_area_but_two() => Assert.Equal(new[] { "Passes let into your third", "Fouls per game" },
+        TeamFiguresRule.With.Concat(TeamFiguresRule.Without).Where(n => FeedbackRule.Together(Array.Empty<TeamFigure>(), new[] { (n, new Spoke { Value = 1 }) }).Count == 0).Select(n => n.Name));
+
+    [Theory, InlineData("5-2-2-1 DM AM", 4), InlineData("4-2-3-1 DM AM Wide", 4), InlineData("4-4-2", 3), InlineData("4-4", 0), InlineData("", 0), InlineData("Custom", 0)]
+    public void The_lines_of_a_shape(string name, int lines) => Assert.Equal(lines, FeedbackPlan.LinesOf(name)?.Length ?? 0);
 }

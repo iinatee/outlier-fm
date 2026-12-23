@@ -59,7 +59,7 @@ internal sealed class AreaSaid { public string Name = ""; public readonly Remark
 internal sealed class Post { public string Name = "", Initials = "", Text = "", Likes = ""; }
 
 // A figure of the team's in its league. Area: which row of the Tactics tab it stands beside.
-internal sealed class TeamFigure { public int Area, Order; public string What = "", Value = ""; public int Place, Of; }
+internal sealed class TeamFigure { public int Area, Order; public string What = "", Value = "", MeanText = ""; public int Place, Of; public float At = float.NaN, Mean = float.NaN; }
 
 internal sealed class Mood
 {
@@ -97,6 +97,8 @@ internal sealed class FeedbackFacts
     public readonly List<Post> Posts = new();
     public bool PostsKnown;
     public readonly List<TeamFigure> Figures = new();
+    public readonly List<OppPlan.Shape>[] Shapes = { new(), new() };      // used out of possession, in possession
+    public bool ShapesKnown;
     public string League = "";
     // Squad
     public readonly Mood Backing = new(), Air = new();
@@ -174,7 +176,7 @@ internal static class FeedbackRule
         Fb.Overall => $"areas {f.Areas.Count(a => a.Board.Known)} and {f.Areas.Count(a => a.Fans.Known)} of {f.Areas.Count}, remarks {f.BoardGood.All.Count}+{f.BoardBad.All.Count} and {f.FansGood.All.Count}+{f.FansBad.All.Count}",
         Fb.Recruitment => $"deals {f.In.Count} in, {f.Out.Count} out, graded {f.In.Concat(f.Out).Count(d => d.Board.Grade > 0)} and {f.In.Concat(f.Out).Count(d => d.Fans.Grade > 0)}, without a fee {f.In.Concat(f.Out).Count(d => double.IsNaN(d.Fee))}",
         Fb.Match => $"matches {f.Matches.Count}, {f.Matches.Count(m => m.Next)} to come, graded {f.Matches.Count(m => m.Board.Grade > 0)} and {f.Matches.Count(m => m.Fans.Grade > 0)} ({string.Join(" ", f.Matches.Where(m => !m.Next).Take(8).Select(m => m.Board.Grade + "/" + m.Fans.Grade))})",
-        Fb.Tactics => $"remarks {string.Join("/", f.Tactics.Select(a => a.Said.In ? a.Said.All.Count.ToString(Sheet.Inv) : "-"))}, posts {f.Posts.Count}, figures {string.Join(", ", f.Figures.Select(g => g.What))}",
+        Fb.Tactics => $"remarks {string.Join("/", f.Tactics.Select(a => a.Said.In ? a.Said.All.Count.ToString(Sheet.Inv) : "-"))}, posts {f.Posts.Count}, figures {string.Join(", ", f.Figures.Select(g => g.What))}, shapes {f.Shapes[1].Count} and {f.Shapes[0].Count}",
         _ => $"players {f.Men.Count}, graded {f.Men.Count(m => m.Fans.Grade > 0)}, with a form {f.Men.Count(m => m.Last.Count > 0)}; backing {f.Backing.Step} \"{f.Backing.Level}\", mood {f.Air.Step} \"{f.Air.Level}\"",
     };
 
@@ -210,19 +212,28 @@ internal static class FeedbackRule
     internal static MatchSaid Shown(IReadOnlyList<MatchSaid> all, string chosen) =>
         all.FirstOrDefault(m => chosen != "" && m.Key == chosen) ?? all.FirstOrDefault(m => !m.Next) ?? all.LastOrDefault();
 
-    // Where one of FM's team statistics belongs on the Tactics tab, by the name FM gives it; null: not used. Low: the fewest are best.
-    internal static (int Area, int Order, string What, bool Low)? Figure(string name)
+    // Where each of the team's own figures (TeamFiguresRule's lines) stands on Tactics: the area and its place there
+    private static readonly Dictionary<string, (int Area, int Order)> Stands = new()
     {
-        string n = (name ?? "").Trim().ToLowerInvariant();
-        bool Has(string s) => n.Contains(s);
-        if (n == "") return null;
-        if (Has("pass") && (Has("%") || Has("complet") || Has("ratio") || Has("accura")) && !Has("progress") && !Has("cross")) return (1, 0, "Pass completion", false);
-        if (Has("possession") && !Has("won") && !Has("lost")) return (1, 1, "Possession", false);
-        if ((Has("expected goals") || Has("xg")) && !Has("against") && !Has("conceded") && !Has("prevent") && !Has("over") && !Has("assist")) return (3, 1, "Expected goals", false);
-        if (Has("shots") && !Has("target") && !Has("against") && !Has("faced") && !Has("%") && !Has("ratio") && !Has("conver")) return (3, 0, "Shots", false);
-        if (Has("clean sheet")) return (4, 1, "Clean sheets", false);
-        if (Has("possession won")) return (4, 2, "Possession won", false);
-        return null;
+        ["Pass completion"] = (1, 0), ["Crosses completed"] = (1, 1), ["Dribbles per game"] = (2, 1),
+        ["Shots per game"] = (3, 0), ["Shots on target"] = (3, 1), ["xG per game, no penalties"] = (3, 2), ["Goals per game"] = (3, 3),
+        ["Their passes per defensive action"] = (4, 0), ["Possession won per game"] = (4, 1), ["Tackles won"] = (4, 2), ["xG against per game"] = (4, 3), ["Conceded per game"] = (4, 4),
+    };
+
+    // Those, and the league table's: of a figure both have, FM's own with the table's place
+    internal static List<TeamFigure> Together(IEnumerable<TeamFigure> table, IEnumerable<(TeamFiguresRule.Line Line, Spoke Of)> own)
+    {
+        var o = table.ToList();
+        foreach (var (line, of) in own)
+        {
+            if (!Stands.TryGetValue(line.Name, out var at)) continue;
+            var t = o.FirstOrDefault(g => g.What == line.Name);
+            if (t != null) o.Remove(t);
+            var (end, mean) = TeamFiguresRule.Bar(of);
+            o.Add(new TeamFigure { Area = at.Area, Order = at.Order, What = line.Name, Value = TeamFiguresRule.Say(line, of.Value), MeanText = double.IsNaN(of.Mean) ? "" : TeamFiguresRule.Say(line, of.Mean),
+                At = end, Mean = mean, Place = t?.Place ?? 0, Of = t?.Of ?? 0 });
+        }
+        return o;
     }
 
     // A side's place among all: 1 and how many are strictly better
@@ -238,11 +249,18 @@ internal static class FeedbackRule
             double v = of(all[ours]) / all[ours].Played;
             if (double.IsNaN(v)) return;
             var per = all.Where(t => t.Played > 0).Select(t => of(t) / t.Played).Where(x => !double.IsNaN(x)).ToList();
-            o.Add(new TeamFigure { Area = area, Order = order, What = what, Value = v.ToString("0.0", Sheet.Inv), Place = per.Count > 1 ? Place(per, v, low) : 0, Of = per.Count });
+            var g = new TeamFigure { Area = area, Order = order, What = what, Value = v.ToString("0.0", Sheet.Inv), Place = per.Count > 1 ? Place(per, v, low) : 0, Of = per.Count };
+            if (per.Count > 1 && per.Max() - per.Min() > 1e-6)
+            {
+                float At(double z) { double t = (z - per.Min()) / (per.Max() - per.Min()); return (float)(low ? 1 - t : t); }
+                g.At = Math.Max(0.02f, At(v)); g.Mean = At(per.Average()); g.MeanText = per.Average().ToString("0.0", Sheet.Inv);
+            }
+            o.Add(g);
         }
         One(0, 0, "Points a game", t => t.Points, false);
-        One(2, 0, "Goals a game", t => t.For, false);
-        One(4, 0, "Conceded a game", t => t.Against, true);
+        One(2, 0, "Goals in your games", t => t.For + t.Against, false);
+        One(3, 3, "Goals per game", t => t.For, false);
+        One(4, 4, "Conceded per game", t => t.Against, true);
         return o;
     }
 
