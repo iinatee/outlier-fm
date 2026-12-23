@@ -5,23 +5,6 @@ namespace Outlier.Tests;
 
 public class TalksRuleTests
 {
-    [Fact]
-    public void TheFirstPageTurnedToIsATurnThoughFmNeverSaidWhichPageItOpenedOn()
-    {
-        Assert.True(TalksRule.Turn(-1, 1, held: false, onShow: false));    // the contract after the promises, 22 Dec: no table came
-        Assert.True(TalksRule.Turn(0, 1, false, false));
-        Assert.True(TalksRule.Turn(1, 0, false, false));
-    }
-
-    [Fact]
-    public void ThePageOnShowIsNoTurn()
-    {
-        Assert.False(TalksRule.Turn(1, 1, false, true));      // FM says it again
-        Assert.False(TalksRule.Turn(-1, 0, false, true));     // FM's first word of the page it opened on, a moment late
-        Assert.False(TalksRule.Turn(-1, 0, true, false));     // the opening holds the page already
-        Assert.False(TalksRule.Turn(0, -1, false, false));
-    }
-
     [Theory]
     [InlineData(204f, 4)]    // the skin's heights (negotiation.uss): transfer; contract, promises and staff
     [InlineData(226f, 5)]

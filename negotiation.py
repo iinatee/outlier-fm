@@ -302,13 +302,23 @@ def budgets_card(ctx):
 
 @patch(GAMEWORLD, 'Talks pages: the playing time card as a part of the panel')
 def playing_card(ctx):
+    """FM keeps what it expects of the player at the foot of the card, far from what was agreed, and lines between the rest. In the
+    panel all three playing times stand together, and the matches and the player's view share the room under them evenly."""
     t = ctx.tree('PlayerReportPlayingTimeTile_4x4'); rows = [r for r in t.with_class('flex-grow-class') if _kind(t, r) == 'ComponentElement'] if t else []
     kids = t.children(rows[0]) if rows else []; seen = [r for r in kids if t.refs[r]['type']['class'] != 'UxmlObjectAsset']
     if len(rows) != 1 or len(seen) != 3: print('SKIP: playing time card is not the layout this was written for'); return None
-    _part(ctx, t, 'mid'); t.add_class(rows[0], 'olr-np-play')
+    lines = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'layout-divider-solid-horizontal']
+    now, rest = (t.children(seen[0]) + [None, None])[:2]
+    inner = [r for r in lines if r != seen[1]]
+    if len(lines) != 2 or len(inner) != 1 or _kind(t, seen[2]) != 'SIText' or rest is None or not _under(t, inner[0], rest): print('SKIP: playing time card parts not found'); return None
+    if ctx.aspect == '21:9':
+        _copy(t, _tree(ctx, 'PlayerReportPlayingTimeTile_4x4'), seen[2], now, RUID + 3010, ['olr-np-only', 'olr-np-expected', 'body-md', 'global-text-secondary', 'sitext-hover-cursor'])
+        t.add_class(rest, 'olr-np-spread')
+        for r in lines + [seen[2]]: t.add_class(r, 'olr-nb-extra')
+    _part(ctx, t, 'mid')
     _head(ctx, t, rows[0], RUID + 3000, 'Playing Time', at=kids.index(seen[0]))
     t.save()
-    return 'heading'
+    return 'heading, 3 playing times together'
 
 
 @patch(GAMEWORLD, 'Talks pages: the player report with a band of the club\'s colour')
@@ -481,8 +491,8 @@ def contract_cards(ctx):
     _box(wage, box[0], ['olr-neg-frees'], 'olr-neg-frees', UID + 3010, at=0)
     # a player from another club: what his signing takes from the transfer budget
     # (in a box of its own, which the skin takes off the staff page: FM has no such card there)
-    far = _box(wage, box[0], ['olr-neg-far', 'margin-bottom-global-gap-regular'], 'olr-neg-far', UID + 3015, at=2)
-    away = _bare(wage, cond, hide[0], far, UID + 3020, ['olr-neg-away'], 'olr-neg-away')
+    far = _box(wage, box[0], ['olr-neg-far', 'flex-grow-class', 'margin-bottom-global-gap-regular'], 'olr-neg-far', UID + 3015, at=2)
+    away = _bare(wage, cond, hide[0], far, UID + 3020, ['olr-neg-away', 'flex-grow-class'], 'olr-neg-away')
     wage.sd(wage.refs[away])['data']['Binding']['m_direct']['Path']['m_path'] = 'player.IsAtTeam'
     _copy(wage, cost, title, away, UID + 3030, ['olr-neg-sub'])
     _box(wage, away, ['olr-neg-spent'], 'olr-neg-spent', UID + 3035)

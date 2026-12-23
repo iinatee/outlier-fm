@@ -35,27 +35,31 @@
 .olr-neg-one .tile-title-frame.tile-title-frame.tile-title-frame,
 .olr-neg-one #Border_TIle,
 .olr-neg-one .olr-neg-title-bar.olr-neg-title-bar.olr-neg-title-bar { display: none; }
-.olr-neg-one .olr-np-play #layout-divider-solid-horizontal { background-color: rgba(0, 0, 0, 0); }
+/* (FM keeps 32 units free above it, written into the card itself) */
+.olr-neg-one .olr-np-spread.olr-np-spread.olr-np-spread { flex-grow: 1; justify-content: space-evenly; margin-top: -32px; }
+.olr-neg-one .olr-np-expected.olr-np-expected.olr-np-expected { margin-left: 24px; }
 .olr-neg-one #states-templates-tile-content { padding: 0 18px 12px 18px; }
 .olr-neg-one .olr-neg-on.olr-np.olr-np { margin-top: -8.5px; margin-bottom: -8.5px; border-radius: 0; border-width: 0 1px; }
 .olr-neg-one .olr-np-first.olr-np-first.olr-np-first,
 .olr-neg-one .olr-np-first #layout-tile-base-container { margin-top: 0; top: 0; border-top-width: 1px; border-top-left-radius: 8px; border-top-right-radius: 8px; }
 .olr-neg-one .olr-np-last.olr-np-last.olr-np-last,
 .olr-neg-one .olr-np-last #layout-tile-base-container { margin-bottom: 0; bottom: 0; border-bottom-width: 1px; border-bottom-left-radius: 8px; border-bottom-right-radius: 8px; }
-.olr-neg-one .olr-np-head.olr-np-head.olr-np-head { display: flex; align-self: stretch; flex-shrink: 0; height: 38px; margin: 0 18px; padding: 8px 0 0 0; border-top-width: 1px; border-top-color: var(--olr-line); font-size: 16px; color: var(--olr-text); -unity-font-style: bold; -unity-text-align: middle-left; }
-#states-templates-tile-content .olr-np-head.olr-np-head.olr-np-head { width: 100%; margin: 0; }
+/* (nothing can be said about what is in one of FM's cards by way of the card's own frame, #states-templates-tile-content and the
+   like: to FM's style engine what a card holds belongs to the card as a whole, not to its frame) */
+.olr-neg-one .olr-np-head.olr-np-head.olr-np-head { display: flex; align-self: stretch; flex-shrink: 0; width: 100%; height: 38px; margin: 0; padding: 8px 0 0 0; border-top-width: 1px; border-top-color: var(--olr-line); font-size: 16px; color: var(--olr-text); -unity-font-style: bold; -unity-text-align: middle-left; }
+.olr-neg-on .olr-np-head.olr-np-head.olr-np-head { width: auto; margin: 0 18px; }
 .olr-neg-one .olr-np #contents { padding: 0 18px 12px 18px; }
 .olr-neg-one .olr-np .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 22px; padding: 0; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-one .olr-neg-info { flex-direction: row; flex-wrap: wrap; align-content: flex-start; margin-top: -4px; }
 .olr-neg-one .olr-neg-info .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 18px; align-self: auto; margin: 0 16px 0 0; }
 /* a signing has two budgets: closer together, FM's costs to come beside the button */
-.olr-neg-one .olr-neg-sub.olr-neg-sub.olr-neg-sub { margin: 2px 0 0 0; }
-.olr-neg-one #olr-nb-later { position: absolute; left: 172px; right: 0; top: 100%; margin-top: 15px; }
+.olr-neg-tool .olr-neg-sub.olr-neg-sub.olr-neg-sub { margin: 2px 0 0 0; }
+.olr-neg-tool #olr-nb-later { position: absolute; left: 172px; right: 0; top: 100%; height: 22px; margin-top: 12px; }
 /* the page of terms: the key figures take what the warnings leave */
 #contract-negotiation-visible .olr-np-first #layout-tile-base-container { bottom: -24px; }
 #contract-negotiation-visible .olr-np-mid.olr-np-mid { margin-top: 8px; margin-bottom: -16px; }
 #contract-negotiation-visible .olr-np-last.olr-np-last { margin-top: 0; }
-.olr-neg-one .olr-np-keys { height: 196px; align-self: stretch; flex-shrink: 0; margin-top: 6px; }
+.olr-neg-one .olr-np-keys { height: 196px; flex-grow: 1; align-self: stretch; flex-shrink: 0; margin: 6px 0 12px 0; }
 #contract-promises-visible .olr-np-keys { display: none; }
 
 /* the budgets: name over amount, side by side */
@@ -183,9 +187,11 @@
 /* a date: the words at the left, the arrow at the right, like the choices */
 .olr-neg-on #calendar-button { height: 28px; margin: 0; padding: 0 6px 0 10px; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 5px; flex-direction: row-reverse; justify-content: space-between; }
 .olr-neg-on #ui-concepts-calendar-button { display: none; }
-/* longer words: "Regular Starter (Recommended)" */
+/* longer words: "Important Player (Recommended)" */
 #contract-promises-visible #inputs-combobox-default-default-base-77,
-#target-visible #inputs-combobox-default-default-base-2 { width: 248px; }
+#target-visible #inputs-combobox-default-default-base-2 { width: 256px; }
+#contract-promises-visible #inputs-combobox-default-default-base-77 #text,
+#target-visible #inputs-combobox-default-default-base-2 #text { font-size: 13px; }
 /* ---- fields: a fill. Buttons that add or do something: an outline */
 .olr-neg-on #SelectionField { height: 28px; min-height: 28px; border-width: 0; border-radius: 5px; background-color: var(--olr-raised-2); }
 .olr-neg-on .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field,

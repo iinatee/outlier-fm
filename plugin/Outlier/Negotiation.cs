@@ -25,8 +25,10 @@ namespace Outlier;
 //
 // A loan has no squad table: its terms need the whole page (negotiation.py keeps the place on the transfer page only).
 //
-// The page stays out of sight until FM's cards and fields and these places are filled, then fades in once (Fade.Hold; HoldCap
-// at the longest). What comes later than that fades in by itself. The squad's wages are read ahead, after each read of the squad.
+// The page stays out of sight until FM's cards and fields and these places are filled and nothing on it moves any more, then
+// fades in once (Fade.Whole). So does every page after the first: the terms after the promises, a loan after a transfer (PageTurn,
+// 0.12; until then they were laid out in view: "Negotiations jitter in", Nathan 23 Dec 03:22). What comes later than that fades in
+// by itself. The squad's wages are read ahead, after each read of the squad; a player read for one page is there for the next.
 //
 // Read only. The terms are read off FM's own fields a few times a second, so everything follows the offer as it is changed;
 // texts the page doesn't show are written by FM into hidden elements (olr-fig-*). The sums are OfferFigures. A fault takes
@@ -36,11 +38,12 @@ internal static class Negotiation
     private const string Place = "olr-neg-squad", Over = "olr-neg-over", Frees = "olr-neg-frees", Score = "olr-neg-score";
     private const string Spent = "olr-neg-spent", AfterFee = "olr-nb-after-transfer", AfterWage = "olr-nb-after-wage";
     private const string RatingAt = "olr-np-rating", MinutesPlayed = "olr-np-minutes", FewAt = "olr-np-keys";
-    // 0.10.15 (Nathan 22 Dec 18:51, on every screen of the skin: "They need to be instant"): his transfer page was held for the
-    // whole of the 0.9 s this was, and what it waited for is not known (the log names it now)
-    private const float HoldCap = 0.3f;
+    // the longest a page is held by the clock, where screens aren't held by frames (Fade.Whole; PageReveal has that one's limits)
+    private const float HoldCap = 0.45f;
     private static readonly string[] Panels = { "ContractNegotiationTool", "TransferOfferTool" };
     private static readonly string[] Pages = { "contract-promises-visible", "contract-negotiation-visible", "nonplayer-visible" };
+    private static readonly string[] Sides = { "promises-state-speakto-visible", "negotiation-state-speakto-visible" };   // who you talk to, beside them
+    private static readonly string[] Offers = { "transfer-offer-contents-visible", "loan-offer-contents-visible" };
 
     private enum Kind { Contract, Promises, Staff, Transfer }
 
@@ -88,7 +91,11 @@ internal static class Negotiation
     }
 
     private static VisualElement _panel, _held, _place, _terms, _grid;   // FM's panel; what is held out of sight; our table's place, FM's offer round it, the page's cards
-    private static int _page = -1;   // the contract panel's page: promises, terms or a staff member's terms
+    private static PageTurn _turn;            // which of the panel's pages FM shows
+    private static VisualElement[] _sheets;   // those pages, then the side parts; null: not found yet
+    private static bool[] _dark;              // which of them are kept at no opacity now
+    private static VisualElement _sheet;      // the page turned to last; null: the panel's first
+    private static float _sheetsAt;
     private static Kind _kind;
     private static bool _broken, _ready, _logged;
     private static readonly List<VisualElement> Places = new();
@@ -106,10 +113,14 @@ internal static class Negotiation
     private static readonly List<(string Name, VisualElement Under, Func<string> Key, Action<VisualElement> Draw)> Awaited = new();
     private static float _quick, _slow;   // until when the fields are read often; when the ones that don't change were last read
     private static readonly float[] Gate = new float[4];   // when each thing the page waits for was there first (GateNames)
-    private static readonly string[] GateNames = { "Outlier's parts", "layout still", "FM's fields", "FM's cards" };
+    private static readonly string[] GateNames = { "Outlier's parts", "FM's fields", "FM's cards", "all still" };
     private static string _heldBy = "";
     private static int _notes;
-    private static Rect _at;
+    private static readonly Standstill Stand = new();
+    private static List<Standstill.Spot> _seen;   // where everything was when the page came into view
+    private static float _lit;                    // when that was
+    private static int _looked, _shifts;          // the looks taken since, and how often something had moved
+    private static int _frames;                   // that the page has been waited for
 
     private static Person _who;
     private static string _promisedBy = "", _promised = "";   // the playing time agreed on the promises page, for the contract page after it
@@ -121,7 +132,7 @@ internal static class Negotiation
 
     private static bool Offered => _kind is Kind.Contract or Kind.Staff;   // a wage is on offer; else the present one is shown
 
-    private static void Note(string s) { if (_notes++ < 40) Out.Line("negotiation: " + s); }
+    private static void Note(string s) { if (_notes++ < 60) Out.Line("negotiation: " + s); }
 
     // ---- FM opens the page ------------------------------------------------------------------------------------------------
 
@@ -133,28 +144,73 @@ internal static class Negotiation
         for (var e = element.hierarchy.parent; panel == null && e != null; e = e.hierarchy.parent) if (Array.IndexOf(Panels, e.name) >= 0) panel = e;
         if (panel == null) return false;
         Places.Clear();
-        _panel = panel; _page = -1;
+        Forget();
+        _panel = panel;
         if (!Off) TalksWheel.Listen(panel);
         Begin();
-        // what is in the card, not the card: FM fades some of its panels itself, and one with an opacity of FM's can't be held
-        VisualElement inside = null;
-        try { inside = panel.Q("CardContent", (string)null); } catch { }
-        return Hold(0.16f, inside, element, panel);
+        return Hold(0.16f, Inside(panel), element, panel);
     }
 
-    // FM shows a contract's promises and its terms by turns, on one panel: the page that comes is held like a new one.
-    // Asked for every switch in the game, so it is quick to say no.
-    public static bool Turned(VisualElement turner, int page)
+    // what is in the card, not the card: FM fades some of its panels itself, and one with an opacity of FM's can't be held
+    private static VisualElement Inside(VisualElement panel) { try { return panel.Q("CardContent", (string)null); } catch { return null; } }
+
+    // FM shows a contract's promises and its terms by turns on one panel, and a transfer or a loan. Asked every frame a panel is
+    // open: a few reads. The pages FM doesn't show are kept dark, so that one is out of sight from its first frame, however long FM
+    // takes over it, until it is complete.
+    private static void Turns(float now)
     {
-        if (_panel == null || turner.name != "negotiation-availability-switch") return false;
-        int was = _page;
-        _page = page;
-        if (page < 0 || page >= turner.hierarchy.childCount) return false;
-        var to = turner.hierarchy[page];
-        if (!TalksRule.Turn(was, page, Hidden, _place != null && Seen(_place) && Within(_place, to))) return false;
-        Begin();
-        return Hold(0.14f, to, turner);
+        if (_panel == null) return;
+        if (_sheets == null && !Sheets(now)) return;
+        int to = _turn.Look(Shows, now);
+        for (int i = 0; i < _sheets.Length; i++)
+        {
+            if (_turn.Dark(i) == _dark[i]) continue;
+            var o = _sheets[i].style.opacity.keyword;
+            if (_dark[i]) _sheets[i].style.opacity = new StyleFloat(StyleKeyword.Null);
+            else if (o == StyleKeyword.Null) _sheets[i].style.opacity = 0f;
+            else continue;   // a fade of ours still has it: at the next look
+            _dark[i] = !_dark[i];
+        }
+        if (to >= 0)
+        {
+            bool held = Hidden;   // it came while the panel itself is still out of sight
+            _sheet = _sheets[to];
+            try { ScreenTime.Opened(_sheet, "tab page"); } catch { }   // reading ahead waits meanwhile
+            Begin();
+            if (held) return;
+            // a contract's pages have cards of their own at the left, and their own side part: all of it turns. A transfer's have the
+            // offer alone
+            if (_panel.name == Panels[1]) Hold(0.14f, _sheet); else Hold(0.14f, Inside(_panel), _panel);
+            return;
+        }
+        for (int i = Pages.Length; i < _sheets.Length; i++) if (_turn.Came(i) && !Hidden) Fade.Reveal(_sheets[i], 0.12f);   // later than its page
     }
+
+    private static readonly Func<int, bool> Shows = i => _sheets[i].style.display.value != DisplayStyle.None;
+
+    // FM makes them with the panel, or a few frames after
+    private static bool Sheets(float now)
+    {
+        if (now < _sheetsAt) return false;
+        float open = now - _openedAt;
+        _sheetsAt = now + (open < 1.5f ? 0f : 0.5f);
+        bool offer = _panel.name == Panels[1];
+        var names = offer ? Offers : Pages.Concat(Sides).ToArray();
+        var found = new VisualElement[names.Length];
+        for (int i = 0; i < names.Length; i++) if ((found[i] = _panel.Q(names[i], (string)null)) == null) return false;
+        _sheets = found; _dark = new bool[found.Length];
+        _turn = new PageTurn(offer ? Offers.Length : Pages.Length, offer ? 0 : Sides.Length);
+        return true;
+    }
+
+    // nothing of the panel stays dark: it is another's now, or gone, or Outlier's part in it is off
+    private static void LetGo()
+    {
+        if (_sheets != null)
+            for (int i = 0; i < _sheets.Length; i++) if (_dark[i]) try { _sheets[i].style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
+        _sheets = null; _dark = null; _turn = null; _sheet = null; _sheetsAt = 0;
+    }
+    private static void Forget() { LetGo(); _panel = _held = null; }
 
     private static bool Within(VisualElement e, VisualElement box)
     {
@@ -164,14 +220,14 @@ internal static class Negotiation
 
     private static void Begin() { Drop(); if (!Off) AskSide(Time.realtimeSinceStartup); _openedAt = Time.realtimeSinceStartup; _next = _find = 0; }
 
-    // the first of these that can be held out of sight
+    // the first of these that can be held out of sight, until the page is complete
     private static bool Hold(float dur, params VisualElement[] of)
     {
         _held = null; _heldBy = "nothing";
         if (Off) return false;
         foreach (var e in of)
         {
-            if (e == null || !Fade.Hold(e, () => _ready, HoldCap, dur)) continue;
+            if (e == null || !Fade.Whole(e, () => _ready, HoldCap, dur)) continue;
             _held = e; _heldBy = "#" + e.name;
             return true;
         }
@@ -202,7 +258,7 @@ internal static class Negotiation
 
     public static void NewSave()
     {
-        Drop(); Places.Clear(); _panel = _held = null;
+        Drop(); Places.Clear(); Forget(); _kept = null;
         Pays = new(); Next.Clear(); PayAsk.Clear(); Fm.Release(PayHandles); _paysOf = -1; _payVer++;
         _us = _team = null; _sideAt = -99; _sideFor = -1;
         ForgetCrew();
@@ -216,7 +272,7 @@ internal static class Negotiation
         if (_panel == null || now < _find || (_place != null && Seen(_place))) return;
         float open = now - _openedAt;
         _find = now + (open < 1.5f ? 0f : open < 6f ? 0.25f : 0.5f);
-        try { if (_panel.panel == null) return; } catch { _panel = null; return; }
+        try { if (_panel.panel == null) return; } catch { Forget(); return; }
         if (_panel.Q(Place, (string)null) is not { } first) return;
         if (_panel.name == Panels[1]) { Notice(first); return; }
         foreach (var n in Pages) if (_panel.Q(n, (string)null)?.Q(Place, (string)null) is { } e) Notice(e);
@@ -225,13 +281,14 @@ internal static class Negotiation
     private static void Drop()
     {
         Fm.Release(Handles);
+        if (_who is { Ready: > 0, Attrs: null }) { _kept = _who; _keptAt = Time.realtimeSinceStartup; }
         foreach (var n in NotesOn.Values) try { n.Box?.RemoveFromHierarchy(); } catch { }
         foreach (var p in Parts) try { p.Box.Clear(); } catch { }
         try { if (_place != null) { _place.Clear(); _place.style.height = new StyleLength(StyleKeyword.Null); } } catch { }
         _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
         NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear();
         _place = _terms = _grid = null; _tall = _high = 0; _own = _one = false; _fit = 0; _placeAt = 0; _room = _roomWas = float.NaN;
-        _who = null; _ready = _logged = _answered = false; _at = default;
+        _who = null; _ready = _logged = _answered = false; Stand.Clear(); _seen = null; _lit = 0; _looked = _shifts = _frames = 0; Walk.Clear();
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
         _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
         _takes = _present = _funds = _fees = _left = _later = _keeps = ""; _wages = _spend = new();
@@ -245,12 +302,14 @@ internal static class Negotiation
         try
         {
             AskPays(now);
+            Turns(now);
             Find(now);
             if (Places.Count == 0) return;
             if (_kind == Kind.Staff && _place != null) AskCrew(now);
             if (now < _next) return;
             // every frame until it is there, often while something is being changed, then a few times a second
             _next = _ready ? now + (now < _quick ? 0.05f : 0.2f) : now;
+            if (!_ready) _frames++;
             var place = Shown();
             if (place == null) { Gone(now); return; }
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
@@ -263,7 +322,7 @@ internal static class Negotiation
             if (_who is { Faced: false, Raw: not "", Obj: not null } w) { w.Faced = true; Faces.Now(_place, w.Id, () => w.Obj); }
             for (int i = Awaited.Count - 1; i >= 0; i--)
                 if (Spot(Awaited[i].Under, Awaited[i].Name) is { } box) { Part_(box, Awaited[i].Key, Awaited[i].Draw); Awaited.RemoveAt(i); }
-            bool all = true;
+            bool all = true, drawn = false;
             foreach (var a in Awaited) all &= !TalksRule.Waits(a.Name == Spent, _answered, Ours, now - _openedAt);
             foreach (var p in Parts)
             {
@@ -274,22 +333,23 @@ internal static class Negotiation
                 BlackBox.Made("negotiation");
                 if (!p.Keeps) p.Box.Clear();
                 p.Draw(p.Box);
-                p.Shown = k;
+                p.Shown = k; drawn = true;
                 _quick = now + 1.5f;
                 if (late && p.Box.hierarchy.childCount > 0) Fade.Reveal(p.Box.hierarchy[0], 0.12f);
             }
             Notes();
-            if (_ready) return;
-            // complete: FM's fields and ours are filled, FM shows its cards and has stopped laying the page out
-            var r = _place.worldBound;
-            bool still = r == _at; _at = r;
+            if (_ready) { After(now); return; }
+            // complete: FM's fields and ours are filled, FM shows its cards, and a layout or two later everything is where it was
             bool Met(int i, bool there) { if (there && Gate[i] == 0) Gate[i] = now; return there; }
-            if (Met(0, all) & Met(1, still) & Met(2, Filled()) & Met(3, CardsUp(_grid, now)) || now - _openedAt > 2.5f) { _ready = true; _shownAt = now; _quick = now + 1.5f; Log(now); }
+            if (drawn) Stand.Clear();
+            bool there = Met(0, all) & Met(1, Filled()) & Met(2, CardsUp(_grid));
+            if (there && !drawn && Met(3, Stand.Look(Survey())) || now - _openedAt > 2.5f) { Done(now); Log(now); }
         }
         catch (Exception e)
         {
             _broken = true;
             try { Drop(); } catch { }
+            LetGo();         // nor dark
             _ready = true;   // nothing stays held
             Out.Line("negotiation: off for this session: " + Hover.FirstLine(e.ToString()));
         }
@@ -304,45 +364,102 @@ internal static class Negotiation
             Find(now);
             foreach (var p in Places) if (p.style.display.value != DisplayStyle.None) p.style.display = DisplayStyle.None;
         }
-        catch { _panel = null; Places.Clear(); }
+        catch { Forget(); Places.Clear(); }
+        if (_sheets != null) LetGo();
+    }
+
+    private static void Done(float now) { _ready = true; _shownAt = now; _quick = now + 1.5f; }
+
+    // Where everything a layout can move is: the page's cards and what is in them, FM's terms, Outlier's parts. The first MostSpots of
+    // them by depth: the cards' own rows, not each word's box. Looked at only while the page is out of sight, and four times after.
+    private const int MostSpots = 220;
+    private static readonly List<VisualElement> Walk = new();
+    private static List<Standstill.Spot> Survey()
+    {
+        var at = new List<Standstill.Spot>(MostSpots + 40);
+        void Add(VisualElement e, Rect b) => at.Add(new Standstill.Spot(e.Pointer.ToInt64(), b.x, b.y, b.width, b.height));
+        Walk.Clear();
+        if (_grid != null) Walk.Add(_grid);
+        for (int i = 0; i < Walk.Count && i < MostSpots; i++)
+        {
+            var e = Walk[i];
+            Add(e, e.worldBound);
+            for (int k = 0, n = e.hierarchy.childCount; k < n && Walk.Count < MostSpots; k++)
+            {
+                var c = e.hierarchy[k];
+                var b = c.layout;
+                if (b.width > 1 && b.height > 1 && c.style.display.value != DisplayStyle.None) Walk.Add(c);
+            }
+        }
+        foreach (var t in Rows.Values) if (t.Row is { } r && r.worldBound is { width: > 1 } b) Add(r, b);
+        foreach (var p in Parts) if (p.Box.worldBound is { width: > 1 } b) Add(p.Box, b);
+        return at;
+    }
+
+    // For the log: did anything move once the page was in view? Looked at when it comes, and at these times after.
+    private static readonly float[] Looks = { 0.12f, 0.35f, 0.7f, 1.4f };
+    private static void After(float now)
+    {
+        if (_looked >= Looks.Length) return;
+        if (_seen == null)
+        {
+            _next = now;
+            if (!Hidden) { _lit = now; _seen = Survey(); }
+            return;
+        }
+        if (now - _lit < Looks[_looked]) return;
+        _looked++;
+        var s = Survey();
+        var c = Standstill.Between(_seen, s);
+        if (c.Any)
+        {
+            string What(long id) { foreach (var e in Walk) if (e.Pointer.ToInt64() == id) return $"#{e.name} in #{e.hierarchy.parent?.name}"; return "a term's row or a part"; }
+            static string At(Standstill.Spot p) => $"{p.X:0},{p.Y:0} {p.W:0}x{p.H:0}";
+            if (_shifts++ < 2) Note($"{(now - _lit) * 1000:0} ms after the page came into view: {c.Moved} moved, {c.Came} came, {c.Went} went; first {What(c.To.Id)}{(c.Moved > 0 ? " " + At(c.From) + " ->" : "")} {At(c.To)}");
+            _seen = s;
+        }
+        if (_looked == Looks.Length) Note($"in view {(_lit - _openedAt) * 1000:0} ms after it opened; " + (_shifts == 0 ? "nothing on it moved after that" : $"something moved {_shifts} times after that (or was changed by hand)") + $"; {s.Count} places looked at");
     }
 
     // FM makes a page's cards over some frames and keeps the page and each card at no opacity until they are there. A card FM
-    // has taken off the page altogether is not waited for long.
-    private static bool CardsUp(VisualElement e, float now, int depth = 0)
+    // has taken off the page altogether is waited for a few frames only (0.4 s until 0.12: transfer pages have one that never comes).
+    private const int CardFrames = 6;
+    private static bool CardsUp(VisualElement e, int depth = 0)
     {
         if (e == null || depth > 16) return true;
         var o = e.style.opacity;
         bool faint = o.keyword == StyleKeyword.Undefined && o.value < 0.99f;
-        if (e.style.display.value == DisplayStyle.None) return !faint || now - _openedAt > 0.4f;
+        if (e.style.display.value == DisplayStyle.None) return !faint || _frames > CardFrames;
         if (faint) return false;
         if (e.ClassListContains("grid-element--Block")) return true;
-        for (int i = 0; i < e.hierarchy.childCount; i++) if (!CardsUp(e.hierarchy[i], now, depth + 1)) return false;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (!CardsUp(e.hierarchy[i], depth + 1)) return false;
         return true;
     }
 
     // the page isn't there (yet, or any more), or it is a loan's
     private static void Gone(float now)
     {
-        if (!_ready && _panel != null && _panel.name == Panels[1] && Spot(_panel, "loan-offer-scroll") is { } loan && Seen(loan))
+        if (_panel != null && _panel.name == Panels[1] && Spot(_panel, "loan-offer-scroll") is { } loan && Seen(loan))
         {
+            if (_ready) { After(now); return; }
             // nothing of ours on it: it is complete when FM's rows are there and lie still
-            var r = loan.Q("unity-content-container", (string)null)?.worldBound ?? default;
-            bool still = r == _at && r.height > 100; _at = r;
-            if (now - _openedAt > 2.5f || (still && CardsUp(_panel.Q((string)null, "olr-neg-tool"), now))) { _ready = true; _shownAt = now; Note($"Loan complete after {(now - _openedAt) * 1000:0} ms; held {_heldBy}"); }
+            _grid ??= _panel.Q((string)null, "olr-neg-tool");
+            bool there = Spot(loan, "unity-content-container") is { } rows && rows.worldBound.height > 100 && CardsUp(_grid);
+            if (there && Stand.Look(Survey()) || now - _openedAt > 2.5f) { Done(now); Note($"Loan complete after {(now - _openedAt) * 1000:0} ms; held {_heldBy}"); }
             return;
         }
         // hidden by FM's own tabs: it is as it was when they come back
         try { if (_place != null && _place.panel == null) Drop(); } catch { Drop(); }
         if (now - _openedAt < 3f) return;
         _next = now + 0.2f;
-        try { if (_panel != null && _panel.panel == null) _panel = _held = null; } catch { _panel = _held = null; }
+        try { if (_panel != null && _panel.panel == null) Forget(); } catch { Forget(); }
     }
 
     private static VisualElement Shown()
     {
         if (_place != null && _place.panel != null && _place.worldBound.width > 1) return _place;
-        foreach (var p in Places) if (p.panel != null && p.worldBound.width > 1) return p;
+        // (the page that was left keeps its size until FM has laid the panel out again)
+        foreach (var p in Places) if (p.panel != null && p.worldBound.width > 1 && (_sheet == null || Within(p, _sheet))) return p;
         return null;
     }
 
@@ -358,7 +475,6 @@ internal static class Negotiation
         {
             if (_terms == null && e.ClassListContains("olr-neg-on")) _terms = e;
             if (_grid == null && e.ClassListContains("olr-neg-tool")) _grid = e;
-            if (e.hierarchy.parent is { } turner && turner.name == "negotiation-availability-switch") _page = turner.hierarchy.IndexOf(e);
             if (e.name == Pages[0]) _kind = Kind.Promises;
             if (e.name == Pages[2]) { _kind = Kind.Staff; break; }
         }
@@ -436,9 +552,7 @@ internal static class Negotiation
     {
         var said = Spot(_grid, AfterFee)?.hierarchy.parent?.hierarchy.parent is { } list ? TextsIn(list).Count(s => OfferFigures.Money(s, out _, out _)) + " amounts" : "none";
         if (_kind != Kind.Promises) return said;
-        for (var e = _grid.Q((string)null, "olr-np-play"); e != null; e = e.hierarchy.parent)
-            if (e.name == "layout-tile-interaction-button") return said + ", playing time " + (e.enabledInHierarchy ? "opens" : "can't be opened");
-        return said + ", no playing time";
+        return said + (_grid.Q((string)null, "olr-np-mid")?.Q("layout-tile-interaction-button", (string)null) is { } e ? ", playing time " + (e.enabledInHierarchy ? "opens" : "can't be opened") : ", no playing time");
     }
 
     // ---- reading ------------------------------------------------------------------------------------------------------------
@@ -630,25 +744,37 @@ internal static class Negotiation
     }
 
     // The player's statistics, asked from FM as the comparison screen's are.
+    private static Person _kept;     // the player of the page before this one, as read there
+    private static float _keptAt;
     private static void AskWho(string name, float now)
     {
         Fm.Release(Handles);
         var fields = League.Fields;
-        var w = _who = new Person { Name = name, At = now, Values = Enumerable.Repeat(float.NaN, fields.Length).ToArray() };
+        // the same player on the panel's next page: what was read for the page before stands, and is asked again only to follow it
+        bool again = _kept != null && _kept.Name == name && _kind != Kind.Staff && now - _keptAt < 3f;
+        var w = _who = again ? _kept : new Person { Name = name, Values = Enumerable.Repeat(float.NaN, fields.Length).ToArray() };
+        w.At = now; w.Ready = again ? now : 0;
         _status = _job = "";
         string where = null;
         var from = Spot(_terms, "olr-neg-scope") ?? _place;
         var src = Fm.Context(from, "person", out where, true) ?? Fm.Context(_place, "player", out where, true);
         if (src == null) { Note("no player above the offer: no statistics"); return; }
-        try { w.Obj = src.Get(); } catch { }
+        try { w.Obj = src.Get() ?? w.Obj; } catch { }
         // which of these FM answers at all is learned for the session, per kind of page (Answers): none of them is waited out
         w.Asks = new Answers("talks " + _kind);
-        void Q(string path, Action<TypedValue> sink, Bindings.Key scope = default)
+        // counts: is it waited for? Not what FM has not answered once in five sessions of talks: it is taken if it comes
+        void Q(string path, Action<TypedValue> sink, Bindings.Key scope = default, bool counts = true)
         {
-            bool done = false;
-            w.Asks.Sent(path);
+            bool done = !counts, had = !again;
+            if (counts) w.Asks.Sent(path);
             void Got() { if (done) return; done = true; w.Asks.In(path); }
-            try { Handles.Add(Fm.Request(src, path, v => { Got(); try { sink(v); } catch { } }, scope)); } catch { Got(); }
+            try { Handles.Add(Fm.Request(src, path, v =>
+            {
+                Got();
+                if (!had && v?.Get() == null) return;   // FM's first word can be "nothing yet": not in place of what is known
+                had = true;
+                try { sink(v); } catch { }
+            }, scope)); } catch { Got(); }
         }
         Q("Name", v => { var s = v?.AsString() ?? ""; if (s != "") w.Raw = s; });
         if (_kind == Kind.Staff)
@@ -660,19 +786,19 @@ internal static class Negotiation
             Q("JobString", v => { var s = Words(v); if (s != "") _job = s; });
             return;
         }
-        w.Whose = OtherLeagues.Ask(src, Handles);
+        if (!again) w.Whose = OtherLeagues.Ask(src, Handles);
         Q("UniqueId", v => w.Unique = Number(v));
         for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
-        for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN)); }
+        for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN), counts: Ratings[i] != "SeasonStats.AverageRating"); }
         var side = Side();
         if (side.IsValid()) for (int i = 0; i < StarPaths.Length; i++) { int si = i; Q(StarPaths[i], v => w.StarHalves[si] = Fm.Num(v) ?? double.NaN, side); }
         // the playing time on offer; without one, the present contract's
         if (_kind == Kind.Contract)
             foreach (var p in new[] { "ContractEditSession.agreedplayingtime.DisplayValue", "PreContractPromisesEditSession.agreedplayingtime.DisplayValue" })
-                Q(p, v => { var s = Words(v); if (s != "" && _promisedBy != name) _status = s; });
+                Q(p, v => { var s = Words(v); if (s != "" && _promisedBy != name) _status = s; }, counts: false);
         if (_kind != Kind.Promises) Q("FullContract.AgreedPlayingTime.DisplayValue", v => { var s = Words(v); if (_status == "" && s != "") _status = s; });
-        if (_notes < 6) Note($"player from {where}: {w.Asks.Asked} asked");
+        if (_notes < 6) Note($"player from {where}: {w.Asks.Asked} asked{(again ? ", known from the page before" : "")}");
     }
 
     // a value's text, "" for a number or FM's name of a type
