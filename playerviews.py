@@ -135,7 +135,7 @@ VIEWS = [
          _ids(assists(), goals(), APPS, NATION, LEFT, ('tactical-effectiveness-gauge',), RATING, WAGE, ROLE, SAYS)),
     view('Transfers', 18425, [CLUB, POSITION, AGE, ABILITY, VALUE, ('asking-price', 94, 'Asking price'),
                               ('min-fee-release-clause', 98, 'Release clause'), WAGE[:1] + (96, 'Wage'), ('olr-demand', 116, None), ('olr-cost', 100, None), LEFT,
-                              ('olr-clubs', 86, None), ('transfer-status', 140, 'Transfer status'), ('work-permit-required', 96, 'Work permit'), SAYS],
+                              ('olr-clubs', 86, None), ('transfer-status', 135, 'Transfer status'), ('work-permit-required', 96, 'Work permit'), SAYS],
          _ids(('work-permit-required',), ('olr-clubs',), ('transfer-status',), WAGE, ('min-fee-release-clause',), SAYS)),
     view('Prospects', 25079, [NATION, CLUB, POSITION, ROLE, AGE, ABILITY, POTENTIAL, ('olr-grow', 98, None), CHARACTER,
                               ('attribute-determination', 56, 'Determ.'), ('attribute-work-rate', 62, 'Work rate'),
