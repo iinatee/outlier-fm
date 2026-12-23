@@ -1,68 +1,51 @@
 using System;
-using Il2CppInterop.Runtime;
-using UnityEngine;
+using HarmonyLib;
+using SI.UI;
 using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The scroll wheel on the player's profile. The page scrolls, and so does the list in each of its lower tiles (season, career, form,
-// training): a page on the move brought a list under the pointer, and the list took the next turn. Which of them gets a turn:
-// PageHold.cs. FM's own code still does the scrolling, at its own pace.
+// 0.13: the wheel scrolls a page of tiles in the gaps between its tiles too (Nathan 23 Dec 04:45, on the player's profile: "It's in
+// between the tiles that doesn't scroll, not on them"). FM lets the mouse through every part of the page's scroll view and through
+// the element that holds the tiles (a layout dump of the profile has "pick ignore" on all five), so in a gap the mouse is on the
+// grid, which stands around the scroll view, and the wheel never comes to it. Here the scroll view's window takes the mouse. The
+// grid still gets everything else, one step later, and FM's own code does the scrolling. (0.12 kept the wheel from the lists in the
+// tiles instead: the wrong cause; it never once acted in Nathan's session.)
 internal static class PageWheel
 {
-    private const string Page = "PlayerReport", On = "olr-page-wheel";     // a mark on the element: FM's addresses are used again
+    private static bool _on;
+    private static int _faults, _told;
 
-    private static readonly PageHold Hold = new();
-    private static EventCallback<WheelEvent> _listen;
-    private static Action<WheelEvent> _keep;
-    private static bool _bad, _told;
-
-    // FM opened a screen (Fade's hook)
-    public static void Opened(VisualElement screen)
+    public static void Install(Harmony h)
     {
-        if (_bad || screen == null) return;
-        try
-        {
-            for (int i = 0; i < 4 && screen.name != Page; i++) if ((screen = screen.hierarchy.parent) == null) return;
-            if (screen.name != Page || screen.ClassListContains(On)) return;
-            if (_listen == null)
-            {
-                _keep = Turned;
-                _listen = DelegateSupport.ConvertDelegate<EventCallback<WheelEvent>>(_keep);
-            }
-            screen.RegisterCallback<WheelEvent>(_listen, TrickleDown.TrickleDown);
-            screen.AddToClassList(On);
-        }
-        catch (Exception e) { Off(e); }
+        var grid = typeof(GridLayoutElementBase); var after = new HarmonyMethod(typeof(PageWheel), nameof(Built));
+        h.Patch(AccessTools.Method(grid, nameof(GridLayoutElementBase.Rebuild)), postfix: after);
+        h.Patch(AccessTools.Method(grid, nameof(GridLayoutElementBase.__ctor_b__264_0)), postfix: after);   // its own GeometryChangedEvent
+        _on = true;
     }
 
-    private static void Turned(WheelEvent e)
+    private static void Built(GridLayoutElementBase __instance)
     {
+        if (!_on || __instance == null) return;
         try
         {
-            float way = e.delta.y;
-            if (way == 0) return;
-            ScrollView page = null;
-            bool list = false, moves = false, inner = false;
-            int i = 0;
-            for (var at = e.target?.TryCast<VisualElement>(); at != null && i < 80 && !at.ClassListContains(On); at = at.hierarchy.parent, i++)
+            if (__instance.TryCast<FixedAspectGridLayoutElement>() == null) return;
+            // from what holds the tiles up to the grid: the scroll view between them
+            var at = __instance.m_content;
+            for (int i = 0; at != null && i < 8 && at.Pointer != __instance.Pointer; at = at.hierarchy.parent, i++)
             {
-                var view = at.TryCast<ScrollView>();
-                var bar = view?.verticalScroller;
-                if (bar == null || bar.highValue - bar.lowValue < 0.5f) continue;
-                if (page != null) { inner = true; list |= moves; }                // the one before was a list: the page is the outermost
-                page = view;
-                moves = PageHold.Moves(bar.value, bar.lowValue, bar.highValue, way);
+                var window = at.TryCast<ScrollView>()?.contentViewport;
+                if (window == null) continue;
+                if (window.pickingMode == PickingMode.Position) return;
+                window.pickingMode = PickingMode.Position;
+                if (_told++ == 0) Out.Line("pagewheel: pages of tiles scroll between their tiles too");
+                return;
             }
-            if (page == null) return;
-            var p = e.mousePosition;
-            if (!Hold.Page(list, moves, p.x, p.y, Time.realtimeSinceStartup) || !inner) return;
-            page.OnScrollWheel(e);
-            e.StopPropagation();
-            if (!_told) { _told = true; Out.Line("pagewheel: the profile kept the wheel over a list"); }
         }
-        catch (Exception x) { Off(x); }
+        catch (Exception e)
+        {
+            if (_faults++ < 3) Out.Line("pagewheel: " + Settings.FirstLine(e.Message));
+            if (_faults == 3) { _on = false; Out.Line("pagewheel: off for this session, the gaps between tiles don't scroll"); }
+        }
     }
-
-    private static void Off(Exception e) { _bad = true; Out.Line("pagewheel: off: " + e.Message); }
 }
