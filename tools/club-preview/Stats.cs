@@ -18,6 +18,7 @@ internal static class Stats
         var league = League(); var cup = Cup(); var ties = Knockout(); var lng = Long(); var bare = League(false); var own = League(); own.Comps.Clear();
         yield return ("league", league, new());
         foreach (string t in CompStatsRule.Tabs.Skip(1)) yield return ("league-" + t.ToLowerInvariant(), league, new() { Tab = t });
+        foreach (string t in CompStatsRule.MenTabs.Skip(1)) yield return ("men-" + t.ToLowerInvariant(), league, new() { Men = t, Tab = t == CompStatsRule.Keepers ? CompStatsRule.Duels : t == CompStatsRule.Creating ? CompStatsRule.Passing : t });
         yield return ("league-sorted", league, new() { Sort = "ga" });
         yield return ("league-back", league, new() { Sort = "xg", Back = true });
         yield return ("league-list", league, new() { List = "goals" });
@@ -55,6 +56,13 @@ internal static class Stats
             p.V["goals"] = gk ? 0 : Math.Floor(r.NextDouble() * r.NextDouble() * r.NextDouble() * (games + 2)); p.V["assists"] = gk ? 0 : Math.Floor(r.NextDouble() * r.NextDouble() * (games * 0.8 + 1));
             p.V["rat"] = 6.2 + 2 * r.NextDouble() * r.NextDouble(); p.V["pom"] = r.Next(9) == 0 ? 1 + r.Next(2) : 0; p.V["cs"] = gk ? r.Next((int)games) : 0;
             f.Players.Add(p);
+            if (f.Comp.Name != "Eredivisie") continue;
+            // about what the league's middle and best are (Nathan's log of 0.18)
+            double Z(double mid, double top) { double u = r.NextDouble(); return mid * (0.5 + u) + (top - mid) * Math.Pow(u, 6); }
+            if (gk) { p.V["Con"] = Z(1.2, 2); double e = 68 + r.NextDouble() * 6; p.V["xSv%"] = e; p.V["Sv%"] = e - 8 + 16 * r.NextDouble(); p.V["xGP"] = -0.4 + 0.8 * r.NextDouble(); continue; }
+            double xg = Z(0.1, 0.8); p.V["xG"] = xg; p.V["G"] = Math.Max(0, xg + (r.NextDouble() - 0.45) * 0.5);
+            foreach (var (k, m, b) in new[] { ("Sh", 1.1, 4.8), ("SoT", 0.43, 2.2), ("Drb", 0.6, 4.9), ("FW", 0.67, 2.6), ("xA", 0.08, 0.5), ("CC", 0.17, 1.1), ("KP", 1.05, 3.3), ("Prog", 4, 11), ("Cr", 0.3, 2.4), ("Tck", 1.6, 4.2), ("Int", 1.9, 4.7), ("PossW", 6, 12.4), ("Press", 2, 5), ("Hdr", 1.5, 7.6), ("Clr", 0.91, 4.2) }) p.V[k] = Z(m, b);
+            p.V["Pas%"] = 76 + 17 * r.NextDouble();
         }
     }
     private static CsTeam Side(CsFacts f, string crest, string name, int pos, double games, double gf, double ga, double pts)
@@ -73,7 +81,7 @@ internal static class Stats
             double D(int i) => double.Parse(q[i], Sheet.Inv); n++;
             double games = D(2), third = D(8);
             var t = Side(f, q[0], q[1].Replace('_', ' '), n, games, D(3), D(4), D(5));
-            t.V["xg"] = D(6) * games; t.V["xga"] = D(7) * games; t.V["cs"] = Math.Max(0, Math.Round(games - D(4) * 0.7)); t.V["yel"] = r.Next(4, 18); t.V["poss"] = 30 + third * 0.42;
+            t.V["xg"] = D(6) * games; t.V["xga"] = D(7) * games; t.V["cs"] = Math.Max(0, Math.Round(games - D(4) * 0.7)); t.V["yel"] = r.Next(4, 18); t.V["poss"] = 30 + third * 0.42; t.V["red"] = r.Next(3);
             Squad(f, t, r, n, games, 14);
             if (!graphs) continue;
             double share = 20 + third * 0.6;
@@ -81,6 +89,7 @@ internal static class Stats
             G("Shots per Game", D(6) * 9); G("Shots on Target per Game", D(6) * 3.4); G("Expected Goals per Shot", 0.08 + r.NextDouble() * 0.06); G("Conversion Rate (%)", 6 + r.NextDouble() * 12); G("Set piece goals scored", r.Next(5));
             G("Passes Completed", share * 60); G("Passes Completed Against", (100 - share) * 60); G("Pass Completion Ratio (%)", 70 + third * 0.27); G("Passes Attempted per Game", 220 + third * 4.3);
             G("Final Third Passes For per game", third); G("Final Third Passes Against per game", 100 - third); G("Shots Faced per Game", D(7) * 9.5); G("Opposition Passes Per Defensive Action", D(9)); G("Tackles Won Ratio (%)", 62 + r.NextDouble() * 18);
+            G("Non Penalty Expected Goals per 90", D(6) * 0.92); G("Blocks per Game", 6 + r.NextDouble() * 7); G("Clearances per Game", 9 + r.NextDouble() * 11); G("Headers Attempted per Game", 30 + r.NextDouble() * 16); G("Headers Won Ratio (%)", 42 + r.NextDouble() * 16); G("Tackles Attempted per Game", 10 + r.NextDouble() * 8);
             G("Opposition Conversion Rate (%)", 5 + r.NextDouble() * 12);
         }
         return f;
