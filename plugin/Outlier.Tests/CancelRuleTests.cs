@@ -1,0 +1,78 @@
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+using static Outlier.CancelRule;
+
+namespace Outlier.Tests;
+
+// Cancel on the roles and a player's instructions: every choice back as it was before the first press
+public class CancelRuleTests
+{
+    private static Choice Whose(int at) => new("W0", Step.Whose, at, 2, true);
+    private static Choice Role(int at, int of = 5) => new("R1", Step.Role, at, of, true);
+    private static Choice Say(string key, int at, bool free = true, int of = 3) => new(key, Step.Instruction, at, of, free);
+    private static string Text(IEnumerable<Choice> all) => string.Join(" ", all.Select(c => $"{c.Key}:{c.At}"));
+
+    [Fact]
+    public void NothingChangedNothingSet()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Role(1), Say("I2", 0) });
+        Assert.Empty(rule.Next(new[] { Role(1), Say("I2", 0) }));
+    }
+
+    [Fact]
+    public void WhatWasSetBeforeTheFirstPressCounts()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", 0) });
+        rule.Look(new[] { Say("I2", 1) });       // the press after the first change
+        Assert.Equal("I2:0", Text(rule.Next(new[] { Say("I2", 2) })));
+    }
+
+    [Fact]
+    public void WhoseRolesFirstThenTheRoleThenItsInstructions()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Whose(1), Role(3), Say("I2", 0), Say("I3", 2) });
+        Assert.Equal("W0:1", Text(rule.Next(new[] { Whose(0), Role(1), Say("I2", 1), Say("I3", 1) })));
+        Assert.Equal("R1:3", Text(rule.Next(new[] { Whose(1), Role(1), Say("I2", 1), Say("I3", 1) })));
+        Assert.Equal("I2:0 I3:2", Text(rule.Next(new[] { Whose(1), Role(3), Say("I2", 1), Say("I3", 1) })));
+        Assert.Empty(rule.Next(new[] { Whose(1), Role(3), Say("I2", 0), Say("I3", 2) }));
+    }
+
+    [Fact]
+    public void WhatTheRoleSettlesIsLeftToIt()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", 0) });
+        Assert.Empty(rule.Next(new[] { Say("I2", 1, free: false) }));
+    }
+
+    [Fact]
+    public void AListFilledLateIsTakenAtTheNextPress()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", -1, of: 0), Say("I3", 1) });
+        rule.Look(new[] { Say("I2", 2), Say("I3", 0) });
+        Assert.Equal("I2:2 I3:1", Text(rule.Next(new[] { Say("I2", 0), Say("I3", 0) })));
+    }
+
+    [Fact]
+    public void NoneWasSetOrTheListIsShorterNow()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", -1), Say("I3", 4, of: 5) });
+        Assert.Empty(rule.Next(new[] { Say("I2", 1), Say("I3", 1) }));     // there is no press that unsets one, and no fifth choice
+    }
+
+    [Fact]
+    public void AnotherPlayerStartsAfresh()
+    {
+        var rule = new CancelRule();
+        rule.Look(new[] { Say("I2", 0) });
+        rule.Clear();
+        Assert.False(rule.Known);
+        Assert.Empty(rule.Next(new[] { Say("I2", 1) }));
+    }
+}

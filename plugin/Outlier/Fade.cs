@@ -197,13 +197,16 @@ internal static class Fade
     {
         try
         {
-            if (card == null || !CardsSeen.Add(card.Pointer)) return;   // FM's second hook call for the same card
+            if (card == null) return;
+            string own = card.hierarchy.parent?.name;
+            if (own == "OlrPlayerCard" || own == "OlrRolesCard") CardCancel.Opened(card, own);   // each time: FM may bring the same card back
+            if (own == "OlrRolesCard") RoleMap.Opened(card);
+            if (!CardsSeen.Add(card.Pointer)) return;   // FM's second hook call for the same card
             if (CardsSeen.Count > 300) { CardsSeen.Clear(); CardsSeen.Add(card.Pointer); }
             // Outlier's own cards in FM's frame (tactics.py): out of sight until FM has filled their lists, and the chart is there
-            string own = card.hierarchy.parent?.name;
             if (own == "OlrPlayerCard" || own == "OlrRolesCard")
             {
-                Func<bool> done = own == "OlrPlayerCard" ? InstructionData.Ready : () => true;
+                Func<bool> done = own == "OlrPlayerCard" ? InstructionData.Ready : RoleMap.Ready;
                 if (Within(card) != null) { Await(card, done); _cards++; return; }
                 if (Whole(card, done, PageReveal.RealCap, 0.14f)) { _cards++; return; }
             }

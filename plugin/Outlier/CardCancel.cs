@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// Cancel on the roles and a player's instructions (Nathan 23 Dec 14:19: "if there is a separate "x" and "Done" they should have different
+// function - Done and cancel", and "I usually click the screen behind to exit"). FM has only one way out of its cards: each choice is in
+// the tactic the moment it is pressed. So this writes down what is set before the first press on the card, and Cancel sets it again,
+// each by the way a press takes in FM itself: SIRadioButton.value (OnClickedOrSubmitted is that and nothing else), SIButton.
+// SimulateButtonClick, SIDropdown.TriggerSelectionEvent (FM's own next and previous call it on a closed one). Then it presses Done.
+// Another player chosen in the card's own list of positions starts afresh: Cancel is about the player on show.
+// tactics.py (ways_out) leaves the button in the bar, unseen; it shows once this is at work, and FM's cross goes.
+internal static class CardCancel
+{
+    private const string Part = "cardcancel";
+    private const float Rest = 0.35f, Long = 4f;           // FM has answered when nothing has changed for this long; the most it may take
+    private const int Rounds = 8;
+
+    private sealed class One
+    {
+        public VisualElement Card, Button;
+        public bool Roles, Ready;
+        public float From;
+        public readonly CancelRule Rule = new();
+        public readonly List<(CancelRule.Step Step, SIRadioGroup Radio, SIDropdown List, SIButton[] Pair)> Lists = new();
+        public SIDropdown Who; public int Whose = -1;
+        public EventCallback<PointerDownEvent> Down;
+        public readonly List<object> Keep = new();
+        // putting back
+        public bool Back, Told; public int Round; public float Since, Quiet; public string Last; public Label Word;
+    }
+
+    private static readonly List<One> Cards = new();
+    private static int _errors, _lines;
+    private static float _next;
+
+    // from Fade, each time FM shows a card
+    public static void Opened(VisualElement card, string own)
+    {
+        if (_errors > 5 || !Settings.On("CardCancel") || Cards.Any(c => c.Card.Pointer == card.Pointer)) return;
+        Cards.Add(new One { Card = card, Roles = own == "OlrRolesCard", From = Time.realtimeSinceStartup });
+        _next = 0;
+    }
+
+    public static void NewSave() { foreach (var c in Cards) Drop(c); Cards.Clear(); }
+
+    public static void Tick(float now)
+    {
+        if (Cards.Count == 0 || now < _next) return;
+        _next = now + (Cards.Any(c => c.Back) ? 0.05f : 0.2f);
+        for (int i = Cards.Count - 1; i >= 0; i--)
+        {
+            var c = Cards[i];
+            try
+            {
+                if (c.Card.panel == null) { if (now - c.From > 1f) { Drop(c); Cards.RemoveAt(i); } continue; }      // closed; not up yet
+                if (!c.Ready) { if (Meet(c)) c.Ready = true; else if (now - c.From > 5f) { Say("no button on the card"); Cards.RemoveAt(i); } }
+                else if (c.Back) PutBack(c, now);
+            }
+            catch (Exception e) { Fault(e); Drop(c); Cards.RemoveAt(i); }
+        }
+    }
+
+    private static bool Meet(One c)
+    {
+        c.Button = c.Card.Q("OlrCancel", (string)null);
+        if (c.Button == null) return false;
+        Action<PointerDownEvent> down = _ => { try { if (!c.Back) Press(c); } catch (Exception e) { Fault(e); } };
+        c.Down = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down); c.Keep.Add(down);
+        c.Card.RegisterCallback(c.Down, TrickleDown.TrickleDown);                    // on its way down: before any part of the card hears of it
+        Slots.Click(c.Button, () => { if (c.Told) Close(c); else if (!c.Back) { c.Back = true; c.Round = 0; c.Last = null; c.Since = Time.realtimeSinceStartup; c.Quiet = 0; _next = 0; } }, c.Keep);
+        c.Button.style.visibility = Visibility.Visible;
+        var cross = c.Card.Q("close-button", (string)null);
+        if (cross != null) cross.style.visibility = Visibility.Hidden;               // two buttons, two meanings; the bar keeps its height
+        return true;
+    }
+
+    private static void Drop(One c)
+    {
+        try { if (c.Down != null) c.Card.UnregisterCallback(c.Down, TrickleDown.TrickleDown); } catch { }
+        c.Down = null; c.Keep.Clear(); c.Lists.Clear();
+    }
+
+    // Before a press does anything: what is set. The lists are looked for once, at the first press
+    private static void Press(One c)
+    {
+        if (c.Lists.Count == 0 || c.Lists.Any(l => ((VisualElement)l.Radio ?? (VisualElement)l.List ?? l.Pair[0]).panel == null))
+        {
+            c.Lists.Clear(); c.Who = null; c.Rule.Clear();
+            Find(c, c.Card, false);
+        }
+        int who = c.Who?.SelectedIndex ?? -1;
+        if (who != c.Whose) { c.Rule.Clear(); c.Whose = who; }
+        bool first = !c.Rule.Known;
+        var now = Read(c);
+        c.Rule.Look(now);
+        if (first && _lines < 6) Say($"{(c.Roles ? "roles" : "instructions")}: {now.Count} lists, {string.Join(' ', now.Select(x => $"{x.Key}:{x.At}/{x.Of}{(x.Free ? "" : "x")}"))}");
+    }
+
+    // place: inside the part of the card that says who plays there, where a list of positions is not a choice
+    private static void Find(One c, VisualElement e, bool place)
+    {
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var k = e.hierarchy[i];
+            string name = k.name ?? "";
+            if (name == "OlrPlayerData" || name == "OlrRoleMap" || name == "KeyAttributesList" || name == "OlrUndo" || name == "OlrHead") continue;
+            if (name == "OlrChoices" || name == "options-list")
+            {
+                if (k.TryCast<SIRadioGroup>() is { } r) c.Lists.Add((name == "OlrChoices" ? CancelRule.Step.Instruction : CancelRule.Step.Role, r, null, null));
+                continue;
+            }
+            if (name == "TabButtons")
+            {
+                var a = k.Q("PositionButton", (string)null)?.TryCast<SIButton>(); var b = k.Q("PersonalisedButton", (string)null)?.TryCast<SIButton>();
+                if (a != null && b != null) c.Lists.Add((CancelRule.Step.Whose, null, null, new[] { a, b }));
+                continue;
+            }
+            if (name.StartsWith("dropdown-base") && k.TryCast<SIDropdown>() is { } d)
+            {
+                if (place) c.Who ??= d;
+                else c.Lists.Add((Within(d, "OlrRole", c.Card) ? CancelRule.Step.Role : CancelRule.Step.Instruction, null, d, null));
+                continue;
+            }
+            Find(c, k, place || name == "OlrWho" || name == "OlrPlayerHead");
+        }
+    }
+
+    private static bool Within(VisualElement e, string name, VisualElement top)
+    {
+        for (var a = e; a != null && a.Pointer != top.Pointer; a = a.hierarchy.parent) if (a.name == name) return true;
+        return false;
+    }
+
+    private static List<CancelRule.Choice> Read(One c)
+    {
+        var all = new List<CancelRule.Choice>();
+        for (int i = 0; i < c.Lists.Count; i++)
+        {
+            var (step, radio, list, pair) = c.Lists[i];
+            string key = step.ToString()[0].ToString() + i;
+            if (radio != null)
+            {
+                int at = radio.m_selectionIndex, of = radio.m_items?.Count ?? 0;
+                var one = at >= 0 && radio.m_radioButtons is { } b && at < b.Count ? b[at] : radio.m_radioButtons is { Count: > 0 } any ? any[0] : null;
+                all.Add(new(key, step, at, of, one != null && one.enabledInHierarchy));
+            }
+            else if (list != null) all.Add(new(key, step, list.SelectedIndex, list.ChoicesCount, list.enabledInHierarchy));
+            else all.Add(new(key, step, pair[0].ClassListContains(On) ? 0 : pair[1].ClassListContains(On) ? 1 : -1, 2, pair[0].enabledInHierarchy && pair[1].enabledInHierarchy));
+        }
+        return all;
+    }
+
+    private const string On = "buttongroup__button--active";       // what FM's group puts on the button that is chosen (ButtonGroup.Select)
+
+    private static void Set(One c, CancelRule.Choice to)
+    {
+        var (_, radio, list, pair) = c.Lists[int.Parse(to.Key.Substring(1))];
+        if (radio != null) { if (radio.m_radioButtons is { } b && to.At < b.Count && b[to.At].TryCast<SIRadioButton>() is { } one) one.value = true; }
+        else if (list != null) list.TriggerSelectionEvent(to.At);
+        else pair[to.At].SimulateButtonClick(false);
+    }
+
+    private static void PutBack(One c, float now)
+    {
+        var is_ = Read(c);
+        string s = string.Join(' ', is_.Select(x => x.At));
+        if (c.Last != null && s != c.Last) c.Quiet = now;
+        bool first = c.Last == null;
+        c.Last = s;
+        if (!first && now - c.Quiet < Rest) return;            // FM is still at it
+        var todo = c.Rule.Next(is_);
+        if (todo.Count == 0)
+        {
+            Say($"cancel: all as it was after {c.Round} steps, {now - c.Since:0.0} s");
+            c.Back = false; Close(c); return;
+        }
+        if (c.Round++ >= Rounds || now - c.Since > Long)
+        {
+            Say($"cancel: {string.Join(' ', todo.Select(x => x.Key + ":" + x.At))} not taken back by FM");
+            c.Back = false; c.Told = true;                     // said on the card, which stays; the next press closes it
+            c.Word = KeyFindings.Lbl(c.Button.hierarchy.parent, "Some choices could not be put back", 13f, KeyFindings.Hex(0xE8B44A));
+            c.Word.PlaceBehind(c.Button); c.Word.style.whiteSpace = WhiteSpace.NoWrap; c.Word.style.flexShrink = 0;
+            return;
+        }
+        c.Quiet = now;
+        foreach (var t in todo) Set(c, t);
+    }
+
+    // by FM's own button for it
+    private static void Close(One c)
+    {
+        var b = c.Card.Q("OlrDone", (string)null)?.TryCast<SIButton>();
+        if (b == null) Say("no Done button"); else b.SimulateButtonClick(false);
+    }
+
+    private static void Say(string s) { if (_lines++ < 14) Out.Line($"{Part}: {s}"); }
+
+    private static void Fault(Exception e) { if (_errors++ < 4) Out.Line($"{Part}: {Settings.FirstLine(e.Message)}"); }
+}

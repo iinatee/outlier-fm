@@ -138,7 +138,7 @@ internal static class MatchLoadFade
             Marks.NewSave();   // 0.12
             RailRead.NewSave();   // 0.14
             PitchNames.NewSave();   // 0.10.23
-            InstructionData.NewSave(); TeamFigures.NewSave();
+            InstructionData.NewSave(); TeamFigures.NewSave(); CardCancel.NewSave(); RoleMap.NewSave();
             SetPieceNames.NewSave();
             PitchStill.NewSave();   // 0.15
             Faces.NewSave(opened);
