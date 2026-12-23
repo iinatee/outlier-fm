@@ -312,14 +312,15 @@ def budgets_card(ctx):
 @patch(GAMEWORLD, 'Talks pages: the playing time card as a part of the panel')
 def playing_card(ctx):
     """FM keeps what it expects of the player at the foot of the card, far from what was agreed, and lines between the rest. In the
-    panel all three playing times stand together, and the matches and the player's view share the room under them evenly."""
+    panel all three playing times stand together, FM's row of dots (every playing time from the least to the most, with a ring at
+    what was agreed) is the line under them, and the player's view follows."""
     t = ctx.tree('PlayerReportPlayingTimeTile_4x4'); rows = [r for r in t.with_class('flex-grow-class') if _kind(t, r) == 'ComponentElement'] if t else []
     kids = t.children(rows[0]) if rows else []; seen = [r for r in kids if t.refs[r]['type']['class'] != 'UxmlObjectAsset']
     if len(rows) != 1 or len(seen) != 3: print('SKIP: playing time card is not the layout this was written for'); return None
     lines = [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'layout-divider-solid-horizontal']
     now, rest = (t.children(seen[0]) + [None, None])[:2]
     inner = [r for r in lines if r != seen[1]]
-    if len(lines) != 2 or len(inner) != 1 or _kind(t, seen[2]) != 'SIText' or rest is None or not _under(t, inner[0], rest): print('SKIP: playing time card parts not found'); return None
+    if len(lines) != 2 or len(inner) != 1 or _kind(t, seen[2]) != 'SIText' or rest is None or not _under(t, inner[0], rest) or len(t.children(rest)) != 3: print('SKIP: playing time card parts not found'); return None
     if ctx.aspect == '21:9':
         # what he has, what was agreed and what he expects, a line each like the facts over them: FM's sentences ("Agreed: ...")
         # as a name and a figure
@@ -332,7 +333,9 @@ def playing_card(ctx):
             r = _box(t, now, ['olr-neg-fact', 'olr-np-only'] + ([] if i else ['olr-neg-odd']), 'olr-np-' + name.lower(), RUID + 3020 + 10 * i)
             _name(ctx, t, r, RUID + 3021 + 10 * i, name, ['olr-neg-cap'])
             d = t.sd(t.refs[_copy(t, src, what, r, RUID + 3022 + 10 * i, ['sitext-hover-cursor'])])['data']; d['TextBinding']['m_direct']['Path']['m_path'] = path
-        t.add_class(rest, 'olr-np-spread')
+        dots, view = [r for r in t.children(rest) if r != inner[0]]
+        for r, ks in ((rest, ['olr-np-rest']), (dots, ['olr-neg-fact', 'olr-neg-odd']), (view, ['olr-np-view'])):
+            for k in ks: t.add_class(r, k)
         for r in lines + [seen[2], agreed]: t.add_class(r, 'olr-nb-extra')
     _part(ctx, t, 'mid')
     _head(ctx, t, rows[0], RUID + 3000, 'Playing Time', at=kids.index(seen[0]))

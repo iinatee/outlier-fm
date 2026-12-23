@@ -111,7 +111,20 @@ public class TalksRuleTests
     [InlineData(900f, float.NegativeInfinity, "")]
     public void PartOfTheMinutes(float most, float minutes, string text) => Assert.Equal(text, TalksRule.Played(TalksRule.Share(minutes, most)));
 
-    // 0.14: seven frames of 72 ms were half a second out of sight
+    // 0.12 to 0.14: a transfer's page was half a second out of sight, waiting for what Outlier itself held back
+    [Theory]
+    [InlineData(true, false, true, false)]    // held by Outlier
+    [InlineData(true, true, true, false)]     // the loan's page, kept dark by Outlier
+    [InlineData(true, false, false, true)]    // a card of FM's on its way
+    [InlineData(true, true, false, true)]     // one FM took off: a moment
+    [InlineData(false, false, false, false)]
+    [InlineData(false, true, false, false)]
+    public void What_Outlier_holds_back_is_not_waited_for(bool faint, bool off, bool ours, bool waited)
+    {
+        Assert.Equal(waited, TalksRule.WaitedFor(faint, off, ours, 1, 0.02f));
+        Assert.Equal(waited && !off, TalksRule.WaitedFor(faint, off, ours, 30, 0.5f));
+    }
+
     [Theory]
     [InlineData(1, 0.3f, false)]    // one long frame says nothing of FM's cards
     [InlineData(3, 0.05f, false)]

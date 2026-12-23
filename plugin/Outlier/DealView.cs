@@ -244,37 +244,42 @@ internal static class DealView
         {
             var r = Banded(all, height, n++ % 2 == 1);
             Line(r, l.Label, 14, Soft).style.width = labels;
-            Strip(r, strip, l.Dot, l.Ticks, l.Lo, l.Hi);
+            var graph = Strip(r, strip, l.Dot, l.Ticks, l.Lo, l.Hi);
             var fact = Fill(Lbl(r, l.Fact, 14, Text));
             fact.style.marginLeft = labels > 62 ? 14 : 18; fact.style.marginRight = 10;
             if (l.Word != "") Line(r, l.Word, 14, Tint(l.Tone), true);
-            if (l.Tip.Count == 0 && l.Note == "") continue;
+            if (graph == null || l.Tip.Count == 0 && l.Note == "") continue;
             var line = l;
-            Tip.Add(r, (mouse, area) =>
+            Tip.Add(graph, (mouse, area) =>
             {
-                var i = new Tip.Info { Title = line.Label, Accent = Tint(line.Tone), Note = line.Note == "" ? null : line.Note };
+                var i = new Tip.Info { Title = line.Label, Accent = Tint(line.Tone), Note = line.Note == "" ? null : line.Note, Side = TipRule.Side.Left, Free = all };
                 foreach (var (label, value) in line.Tip) i.Row(label, value);
                 return i;
             });
         }
     }
 
-    // where the player stands (the dot) among our own (the ticks), or in a range (the band); all from 0 to 1, NaN for none
-    private static void Strip(VisualElement parent, float w, double dot, IReadOnlyList<double> ticks, double lo, double hi)
+    // Hints (Nathan 23 Dec 14:19, on 0.14.0): they open on the graph alone, not on the whole line or figure, and stand beside what
+    // is read there, never on it (Tip.Info.Free).
+
+    // where the player stands (the dot) among our own (the ticks), or in a range (the band); all from 0 to 1, NaN for none.
+    // Returns the graph, null where there is nothing to draw
+    private static VisualElement Strip(VisualElement parent, float w, double dot, IReadOnlyList<double> ticks, double lo, double hi)
     {
         const float h = 16;
         var e = new VisualElement { pickingMode = PickingMode.Ignore };
         e.style.width = w; e.style.height = h; e.style.flexShrink = 0;
         parent.Add(e);
-        if (double.IsNaN(dot) && double.IsNaN(lo) && ticks.Count == 0) return;   // nothing to compare: no empty rail
+        if (double.IsNaN(dot) && double.IsNaN(lo) && ticks.Count == 0) return null;   // nothing to compare: no empty rail
         float X(double v) => (float)v * w;
         Bit(e, 0, h / 2 - 1.5f, w, 3, Rail, 1.5f);
         if (!double.IsNaN(lo) && !double.IsNaN(hi)) Bit(e, X(lo), h / 2 - 1.5f, Mathf.Max(X(hi) - X(lo), 3), 3, Range, 1.5f);
         foreach (var t in ticks) if (!double.IsNaN(t)) Bit(e, Mathf.Clamp(X(t) - 1, 0, w - 2), h / 2 - 5.5f, 2, 11, Mark, 1);
-        if (double.IsNaN(dot)) return;
+        if (double.IsNaN(dot)) return e;
         // a ring of the page's colour keeps it apart from a tick it stands on
         var d = Bit(e, Mathf.Clamp(X(dot) - 6.5f, -1.5f, w - 11.5f), h / 2 - 6.5f, 13, 13, Pop, 6.5f);
         Border(d, 2, Base);
+        return e;
     }
 
     // ---- key figures ----------------------------------------------------------------------------------------------------------
@@ -334,13 +339,13 @@ internal static class DealView
             }
             foreach (var o in f.Ours) if (o.Pct is { } q) At(q, 2.5f, 2, 11, Mark, 1);
             if (f.Pct is { } me) Border(At(me, 1.5f, 13, 13, Pop, 6.5f), 2, Base);
-            Explain(c, f, who);
+            Explain(s, f, who, TipRule.Side.Above, all, c);
         }
     }
 
-    private static void Explain(VisualElement e, Figure f, string who) => Tip.Add(e, (mouse, area) =>
+    private static void Explain(VisualElement graph, Figure f, string who, TipRule.Side side, VisualElement free, VisualElement along = null) => Tip.Add(graph, (mouse, area) =>
     {
-        var t = new Tip.Info { Title = f.Label, Accent = Pop, Note = f.Pct == null ? null : "The second number is the percentile: 80 is better than 80 in every 100." };
+        var t = new Tip.Info { Side = side, Free = free, Along = along, Title = f.Label, Accent = Pop, Note = f.Pct == null ? null : "The second number is the percentile: 80 is better than 80 in every 100." };
         t.Row(who, Figured(f.Value, f.Pct), f.Pct is { } x ? Band(x) : Text);
         foreach (var o in f.Ours) t.Row(o.Name, Figured(o.Value, o.Pct), o.Pct is { } y ? Band(y) : Text);
         return t;
@@ -363,12 +368,12 @@ internal static class DealView
             var r = Banded(all, 22, n++ % 2 == 1);
             r.style.maxHeight = 34; r.style.flexGrow = 1;   // they share what the card leaves
             Fill(Lbl(r, f.Label, 14, Soft)).style.marginRight = 12;
-            Strip(r, w, f.Pct / 100.0 ?? double.NaN, f.Ours.Where(o => o.Pct != null).Select(o => o.Pct.Value / 100.0).ToList(), double.NaN, double.NaN);
+            var graph = Strip(r, w, f.Pct / 100.0 ?? double.NaN, f.Ours.Where(o => o.Pct != null).Select(o => o.Pct.Value / 100.0).ToList(), double.NaN, double.NaN);
             var v = Line(r, f.Value, 14, Color.white, true);
             v.style.width = 56; v.style.unityTextAlign = TextAnchor.MiddleRight;
             var p = Line(r, f.Pct?.ToString() ?? "", 14, f.Pct is { } b ? Band(b) : Muted, true);
             p.style.width = 34; p.style.unityTextAlign = TextAnchor.MiddleRight;
-            Explain(r, f, who);
+            if (graph != null) Explain(graph, f, who, TipRule.Side.Right, all);
         }
     }
 
@@ -429,10 +434,18 @@ internal static class DealView
         var all = Plain(box);
         all.style.flexGrow = 1; all.style.flexDirection = FlexDirection.Row; all.style.alignItems = Align.Center;
         Line(all, words, 14, Soft).style.marginRight = 12;
-        var bar = Bar(all, i, bad, good, 4);
-        bar.style.flexGrow = 1; bar.style.flexBasis = 0; bar.style.marginRight = 12;
+        // (a bar of 4 is hard to hit: its place is as high as the other graphs')
+        var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+        bar.style.height = 16; bar.style.justifyContent = Justify.Center; bar.style.flexGrow = 1; bar.style.flexBasis = 0; bar.style.marginRight = 12;
+        all.Add(bar);
+        Bar(bar, i, bad, good, 4);
         Line(all, i.ThenBare, 15, i.Over ? bad : i.Frees ? good : Color.white, true);
-        Tip.Add(all, (mouse, area) => tip());
+        Tip.Add(bar, (mouse, area) =>
+        {
+            var t = tip();
+            if (t != null) { t.Side = TipRule.Side.Right; t.Free = box; }
+            return t;
+        });
     }
 
     // what is left, then this deal's part: taken from it, given back, or gone beyond the budget

@@ -266,7 +266,19 @@ internal static class Fm
     private static readonly List<object> Keep = new();
     // Objects behind each Request, by callback pointer, so a release frees them (a list removal per
     // handle was O(n) and cost 367 ms when the league read released 9,000 handles at once).
-    private static readonly Dictionary<IntPtr, object[]> Owned = new();
+    private static readonly Dictionary<IntPtr, Asked> Owned = new();
+
+    // One ask: what has to live for as long as FM can answer it. Let go, it empties: FM's callback holds the C# side of itself until
+    // the game's own collection has been (Il2CppInterop frees that handle in the game's finaliser), and the game collects hardly
+    // ever: not once in Nathan's 17 minutes of 23 Dec 2026 on 0.14.0. All that every answer was for, whole readings with the
+    // places they asked from, stayed until then: 256 places made, none given back.
+    private sealed class Asked
+    {
+        public Il2CppSystem.Object Owner = new();
+        public Action<TypedValue> Sink;
+        public Bindings.ValueChangedCallback Cb;
+        public void Over() { Owner = null; Sink = null; Cb = null; }
+    }
     private static readonly Queue<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> ToRelease = new();
 
     public static Bindings B
@@ -328,20 +340,20 @@ internal static class Fm
     // stands alone and has none of them. named: it was to have them, also where the scope is none (for the log's word on FM gone quiet).
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Request(TypedValue source, string path, Action<TypedValue> sink, Bindings.Key scope = default, bool named = false)
     {
-        var owner = new Il2CppSystem.Object();
+        var ask = new Asked { Sink = sink };
         IntPtr me = IntPtr.Zero;
         var kind = Asks.Of(path, named || scope.IsValid());
         Action<Bindings.Key, TypedValue> act = (k, v) =>
         {
             if (me != IntPtr.Zero && Waiting.Remove(me)) kind.Came++;   // first answer: no longer in flight
-            try { sink(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
+            try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"request {path}: sink error {e.Message}"); }
         };
-        var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
         me = cb.Pointer;
-        Owned[me] = new object[] { owner, act, cb };
+        Owned[me] = ask;
         Waiting[me] = (System.Diagnostics.Stopwatch.GetTimestamp(), kind);
         if (Waiting.Count > _pruneAt) Prune();
-        var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, owner, cb) : BindingUtils.Request(B, source, path, owner, cb);
+        var key = scope.IsValid() ? BindingUtils.Request(B, scope, source, path, ask.Owner, cb) : BindingUtils.Request(B, source, path, ask.Owner, cb);
         kind.Sent++;
         return (key, cb);
     }
@@ -350,12 +362,12 @@ internal static class Fm
     // the scope upwards, and what the ask needs beside it is found in the scope. Released like a Request.
     public static (Bindings.Key Key, Bindings.ValueChangedCallback Cb) Within(Bindings.Key scope, string path, Action<TypedValue> sink)
     {
-        var owner = new Il2CppSystem.Object();
-        Action<Bindings.Key, TypedValue> act = (k, v) => { try { sink(v); } catch (Exception e) { Out.Line($"within {path}: sink error {e.Message}"); } };
-        var cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
-        Owned[cb.Pointer] = new object[] { owner, act, cb };
+        var ask = new Asked { Sink = sink };
+        Action<Bindings.Key, TypedValue> act = (k, v) => { try { ask.Sink?.Invoke(v); } catch (Exception e) { Out.Line($"within {path}: sink error {e.Message}"); } };
+        var cb = ask.Cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(act);
+        Owned[cb.Pointer] = ask;
         var span = Span(path);
-        return (BindingUtils.BindWithinScope(B, ref scope, ref span, owner, cb), cb);
+        return (BindingUtils.BindWithinScope(B, ref scope, ref span, ask.Owner, cb), cb);
     }
 
     // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
@@ -375,18 +387,25 @@ internal static class Fm
     }
 
     // Places nobody asks from any more (ClubAsk.Place), taken away with their names as FM's own pages take theirs when they close: a few
-    // a frame. Whoever lets go of one does so on any thread.
+    // a frame. Whoever lets go of one does so on any thread, once .NET has collected what asked from it (Asked).
     private static readonly System.Collections.Concurrent.ConcurrentQueue<Bindings.Key> Left = new();
     private static int _places, _placesGone, _placesSaid = 256;
     private static bool _keepPlaces;
+    private static double _placeMs;
     public static void Leave(Bindings.Key place) => Left.Enqueue(place);
     private static void Clear()
     {
         for (int n = 0; n < 3 && !_keepPlaces && Left.TryDequeue(out var place); n++)
-            try { B.Remove(ref place); _placesGone++; }
+            try
+            {
+                long from = System.Diagnostics.Stopwatch.GetTimestamp();
+                B.Remove(ref place);
+                _placeMs = Math.Max(_placeMs, (System.Diagnostics.Stopwatch.GetTimestamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+                if (_placesGone++ == 0) Out.Line($"bindings: the first place to ask from was taken away again ({_places} made by then), in {_placeMs:0.00} ms");
+            }
             catch (Exception e) { _keepPlaces = true; Out.Line("bindings: a place can't be taken away, they stay from now on: " + Settings.FirstLine(e.Message)); }
         if (_places < _placesSaid) return;
-        Out.Line($"bindings: {_places} places made to ask from in this session, {_placesGone} of them taken away again");
+        Out.Line($"bindings: {_places} places made to ask from in this session, {_placesGone} of them taken away again, {_placeMs:0.00} ms for the longest");
         _placesSaid *= 2;
     }
 
@@ -471,7 +490,7 @@ internal static class Fm
         {
             var h = ToRelease.Dequeue();
             try { var k = h.Key; B.Unbind(ref k, h.Cb); } catch { }
-            try { Owned.Remove(h.Cb.Pointer); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
+            try { if (Owned.Remove(h.Cb.Pointer, out var ask)) ask.Over(); if (Waiting.Remove(h.Cb.Pointer, out var w) && System.Diagnostics.Stopwatch.GetTimestamp() - w.At < AskWatch.Early * System.Diagnostics.Stopwatch.Frequency) w.Kind.Dropped++; } catch { }
         }
     }
 
