@@ -71,6 +71,9 @@
 
 /* the budgets: a line each, on the transfer page with what the offer leaves of it (the plugin's) in its second half */
 .olr-neg-tool .olr-nb-list { flex-direction: column; }
+/* on a transfer they have bars (the plugin's), for which their card reaches 36 up into the player's */
+.olr-neg-one#MultiGridTemplate .olr-np-first.olr-np-first.olr-np-first { margin-bottom: 27.5px; }
+.olr-neg-one#MultiGridTemplate .olr-np-last #layout-tile-base-container { top: -44.5px; }
 .olr-neg-tool .olr-nb-extra { display: none; }
 .olr-neg-tool .olr-nb-list .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 24px; }
 .olr-neg-tool .olr-nb-list .olr-neg-fact #Frame { flex-grow: 1; flex-direction: row; align-items: center; justify-content: space-between; margin: 0; }

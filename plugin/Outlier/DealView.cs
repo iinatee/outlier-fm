@@ -431,18 +431,21 @@ internal static class DealView
     // The budgets on the transfer page, in the one panel (Nathan 23 Dec 16:05, on 0.15.0: "where are [...] the bars under recruitment
     // budgets"; the bars were 60 wide and 4 high, between the words): FM's name and amount, then what the deal takes and what is left
     // after it in columns under their heads, and under all of them a bar as wide as the card. The scouting budget stands beside the
-    // button. Without a deal to count (a loan) they are three plain lines.
+    // button. Without a deal to count (a loan) they are three plain lines. Room round the words and over the bars: "Less squished
+    // text, but yes" (16:45, of the drawing); the card is 36 higher for it (negotiation.uss).
     internal enum Place { First, Second, Rest }
-    private const float BudgetCol = 120, BudgetH = 38;
+    private const float BudgetCol = 130, BudgetH = 48, BudgetText = 30, BudgetTop = 10, BudgetPlain = 32;   // a column, a line, the words' part of it, over the first; a line without a bar
     internal static void Budget(VisualElement box, BudgetRule.Impact i, Place at, bool counted, Func<Tip.Info> tip, Color bad, Color good)
     {
         var b = box.style;
         AsItWas(box);
         b.display = counted && at != Place.Rest ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : DisplayStyle.None;   // (shown by the skin, on these pages only)
-        if (!counted || box.hierarchy.parent is not { } line) return;
+        if (box.hierarchy.parent is not { } line) return;
         var ls = line.style;
+        if (!counted) { ls.height = BudgetPlain; return; }
         if (at == Place.Rest) { ls.position = Position.Absolute; ls.left = 220; ls.right = 0; ls.bottom = 0; ls.height = 30; return; }
-        ls.height = BudgetH; ls.paddingRight = Side + 2 * BudgetCol; ls.paddingBottom = 13;
+        ls.height = BudgetH; ls.paddingRight = Side + 2 * BudgetCol; ls.paddingBottom = BudgetH - BudgetText;
+        if (at == Place.First) ls.marginTop = BudgetTop;
         b.position = Position.Absolute; b.left = Side; b.right = Side; b.top = 0; b.bottom = 0;
         var all = Plain(box);
         all.style.flexGrow = 1;
@@ -460,20 +463,20 @@ internal static class DealView
         }
         if (at == Place.First)
         {
-            var heads = Row_(-23, 20);
+            var heads = Row_(-BudgetTop - 8, 20);   // under the heading
             Col(heads, 2, "Left now", 13, Muted, false); Col(heads, 1, "This deal", 13, Muted, false); Col(heads, 0, "Left after", 13, Muted, false);
         }
         bool known = i is { Known: true };
-        var figures = Row_(0, BudgetH - 13);
+        var figures = Row_(0, BudgetText);
         Col(figures, 1, known ? i.ByBare : "-", 15, !known ? Muted : i.Frees ? good : Text, false);
         Col(figures, 0, !known ? "-" : i.Over ? i.ThenBare + " over" : i.ThenBare, 15, !known ? Muted : i.Over ? bad : Color.white, known);
-        var s = Bar(all, known ? i : new BudgetRule.Impact(), bad, good, 6).style;
-        s.position = Position.Absolute; s.left = 0; s.right = 0; s.bottom = 7;
+        var s = Bar(all, known ? i : new BudgetRule.Impact(), bad, good, 7).style;
+        s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = BudgetText + 3;
         if (!known) return;
         Tip.Add(all, (mouse, area) =>
         {
             // the bar along its whole length, and the two figures
-            if (mouse.y < BudgetH - 20 && mouse.x < area.xMax - 2 * BudgetCol) return null;
+            if (mouse.y < BudgetText - 6 && mouse.x < area.xMax - 2 * BudgetCol) return null;
             var t = tip();
             if (t != null) { t.Side = TipRule.Side.Right; t.Free = box; }
             return t;
@@ -485,7 +488,7 @@ internal static class DealView
     {
         if (box.hierarchy.parent is not { } line) return;
         var s = line.style; var none = new StyleLength(StyleKeyword.Null);
-        s.position = new StyleEnum<Position>(StyleKeyword.Null); s.left = none; s.right = none; s.bottom = none; s.height = none; s.paddingRight = none; s.paddingBottom = none;
+        s.position = new StyleEnum<Position>(StyleKeyword.Null); s.left = none; s.right = none; s.bottom = none; s.height = none; s.marginTop = none; s.paddingRight = none; s.paddingBottom = none;
     }
 
     // The same where the cards aren't one panel (16:9), whose lines have no room under them: in the second half of the line, what is
