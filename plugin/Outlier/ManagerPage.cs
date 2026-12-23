@@ -28,6 +28,10 @@ namespace Outlier;
 // a column is drawn again only when what it shows has changed. A manager read once is kept until the next Continue, and your
 // own is read ahead. The names FM asks by, and the values each needs beside it (contexts), are from its own code (27.2.1).
 //
+// After a Continue FM once left nearly everything unanswered that is asked with names beside it (23 Dec 2026, 0.12.0). A reading
+// like that is not kept (ManagerPlan.Hollow, Lost): the one from before stays on show and the manager is read again after 20 s,
+// three times at most, and the log says so. Where there is none from before, what did come is shown until then.
+//
 // Read only. On a fault FM's own page is shown. [Views] ManagerProfile.
 internal static class ManagerPage
 {
@@ -38,6 +42,8 @@ internal static class ManagerPage
     private static bool _broken;
     private static int _notes, _told;
     private static void Note(string s) { if (_notes++ < 30) Out.Line("managerpage: " + s); }
+    private static int _says;   // of readings FM left unanswered: not to be lost behind the others
+    private static void Say(string s) { if (_says++ < 24) Out.Line("managerpage: " + s); }
 
     public static bool Wants(string nm) => nm is HeadName or OtherTile or OwnTile;
 
@@ -74,12 +80,18 @@ internal static class ManagerPage
     {
         try { DropPage(); DropHead(); } catch { }
         foreach (var m in Men) m.Close();
-        Men.Clear();
-        _human = _humanTeam = null; _askedHuman = -100f; _aheadDone = false;
+        Men.Clear(); _says = 0;
+        AheadAnew();
     }
 
     // A Continue: games were played and money spent.
-    public static void Stale() { foreach (var m in Men) m.Old = true; _human = _humanTeam = null; _aheadDone = false; _askedHuman = -100f; }
+    public static void Stale() { foreach (var m in Men) m.Old = true; AheadAnew(); }
+
+    private static void AheadAnew()
+    {
+        _ahead?.Close(); _ahead = null; _aheadDone = false; _aheadTries = 0; _aheadNext = 0;
+        _human = _humanTeam = null; _askedHuman = -100f;
+    }
 
     public static void Tick(float now)
     {
@@ -149,8 +161,8 @@ internal static class ManagerPage
     private static void Person(Part p, float now)
     {
         if (p.Next != null) { var next = p.Next; p.Next = null; Open(p, next, now); return; }
-        // games were played since this was read: read again, what is on screen stays until then
-        if (p.Who is { Old: true, CoreAt: >= 0 } && Calm.MayRead("managerpage")) { Open(p, p.Who.Obj, now, true); return; }
+        // games were played since this was read, or FM had left most of it unanswered: read again, what is on screen stays until then
+        if (p.Who is { CoreAt: >= 0 } w && (w.Old || w.AgainAt > 0 && now >= w.AgainAt) && Calm.MayRead("managerpage")) { Open(p, w.Obj, now, true); return; }
         if (now < p.NextWho) return;
         p.NextWho = p.Who == null ? now : now + 0.2f;
         var o = Fm.Context(p.From, "person", out _, true)?.Get();
@@ -168,8 +180,14 @@ internal static class ManagerPage
 
     private static void Open(Part p, Il2CppSystem.Object who, float now, bool same = false)
     {
+        var was = same ? p.Who : null;
         var other = p == _head ? _page?.Who : _head?.Who;
-        p.Who = other is { Old: false, Closed: false } && other.Ptr == who.Pointer ? other : Man.Open(who, now, false);
+        if (other is { Old: false, Closed: false } && other != was && other.Ptr == who.Pointer) p.Who = other;
+        else
+        {
+            p.Who = Man.Open(who, now, false);
+            if (was != null) { p.Who.Before = was.Shown; p.Who.IsManager = was.IsManager; p.Who.F.Own = was.F.Own; p.Who.Tries = was.Old ? 0 : was.Tries + 1; }
+        }
         if (!same) p.Someone(now);
     }
 
@@ -183,7 +201,10 @@ internal static class ManagerPage
         public Il2CppSystem.Object Obj;
         public TypedValue Src;
         public Facts F = new();
-        public Man Before;             // the same manager read before, shown until this reading is in
+        public Man Before;             // the same manager read before, shown until this reading is in, and after it if this one is Blank
+        public bool Blank;             // FM left most of it unanswered
+        public float AgainAt = -1f;    // when it is read again for that; Tries: how often it has been
+        public int Tries;
         public bool Old, Closed, Early;
         public bool? IsManager;
         public int Version;
@@ -202,16 +223,22 @@ internal static class ManagerPage
         private Bindings.Key _scope;
         private bool _started, _moreAsked, _attrs;
         private float _askedAt;
-        private TypedValue _job;
+        private TypedValue _job, _you, _yourTeam;
+        private bool _jobless;         // the attributes were asked without the job
+        private bool _thin;            // blank as far as the first figures go
+        private float _lookAt, _gotAt;
+        private int _gotWas;
 
         public static Man Open(Il2CppSystem.Object who, float now, bool early)
         {
             var m = new Man { Ptr = who.Pointer, Obj = who, Src = Fm.AsTyped(who), OpenedAt = now, Early = early };
-            Men.RemoveAll(x => x.Closed && x.CoreAt < 0);
+            static bool Up(Man x) => x == _head?.Who || x == _page?.Who;
+            Men.RemoveAll(x => x.Closed && (x.CoreAt < 0 || x.Blank && !Up(x)));
             Men.Add(m);
             if (Men.Count > 8)
             {
-                var gone = Men.FirstOrDefault(x => x != m && x != _head?.Who && x != _page?.Who);
+                var yours = Men.LastOrDefault(x => x.F.Own && x.Full);   // what is shown if FM answers next to nothing after a Continue
+                var gone = Men.FirstOrDefault(x => x != m && x != yours && !Up(x));
                 if (gone != null) { gone.Close(); Men.Remove(gone); }
             }
             return m;
@@ -221,7 +248,63 @@ internal static class ManagerPage
         public void Close() { Closed = true; Fm.Release(_handles); _ask.Clear(); _slow.Clear(); }
 
         // The facts to draw from: this reading's once it is in, else an earlier one's.
-        public Man Shown => Before != null && MoreAt < 0 ? Before : CoreAt >= 0 ? this : null;
+        public Man Shown => Before != null && (MoreAt < 0 || Blank) ? Before : CoreAt >= 0 ? this : null;
+        public bool Full => MoreAt >= 0 && !Blank;
+        // Someone looks at a page with nothing on it yet. Else FM gets the time it needs: this is read ahead, or an earlier reading is on show.
+        private bool Hurry => !Early && Before == null;
+
+        // The last full reading of the same manager, also from before a Continue
+        private Man LastFull()
+        {
+            if (Before is { Full: true }) return Before;
+            string id = F.Text("UniqueId");
+            return Men.LastOrDefault(m => m != this && m.Full && (id != "" ? m.F.Text("UniqueId") == id : F.Own && m.F.Own));
+        }
+
+        // FM left most of what it answers only with names beside the ask unanswered: this reading is not kept.
+        private void Reject(float now)
+        {
+            Blank = true;
+            Before = LastFull() ?? Before;
+            _core.Unlearn(); _more.Unlearn();
+            AgainAt = Tries < AgainMost ? now + AgainAfter : -1f;
+            // nothing better will come: what is missing from what is on show is said to be
+            if (AgainAt < 0 && Shown is { Blank: true } all) { all.F.Settled = all.F.AllIn = true; all.Version++; }
+            var (a, b) = (_core.Of(NeedNames), _more.Of(NeedNames));
+            Say($"{(F.Own ? "you" : "a manager")}: FM left {a.Open + b.Open} of {a.Asked + b.Asked} asks that need names beside them open; {Reached()}; {(Before is { Full: true } ? $"the reading before it is kept ({now - Before.OpenedAt:0} s old)" : "none from before, what came is shown")}, {(AgainAt > 0 ? $"read again in {AgainAfter:0} s ({Tries + 1} of {AgainMost})" : "not read again until the next Continue or visit")}");
+            _human = _humanTeam = null; _askedHuman = -100f;   // asked for anew: they may be what FM didn't know
+        }
+
+        // Its answers can still come, all of them: then it is a reading like any other.
+        private void Late(float now)
+        {
+            if (now < _lookAt) return;
+            _lookAt = now + 0.5f;
+            int got = _core.Got + _more.Got;
+            if (got != _gotWas) { _gotWas = got; _gotAt = now; }
+            if (_ask.Count > 0 || !(_core.AllIn && _more.AllIn) && now - _gotAt < 5f || _core.Of(NeedNames).Open + _more.Of(NeedNames).Open > 0 || LastFull() is { } had && Lost(had.F, F)) return;
+            Kept();
+            Say($"{(F.Own ? "you" : "a manager")}: FM answered after all, {now - OpenedAt:0.0} s after the first ask: this reading is kept");
+        }
+
+        private void Kept() { Blank = false; AgainAt = -1f; Before = null; F.Settled = F.AllIn = true; Version++; }
+
+        // Which of the names beside the asks FM finds from there, for the log
+        private string Reached()
+        {
+            var has = new List<string>(); var not = new List<string>();
+            if (!_scope.IsValid()) return "the place they were asked from is gone";
+            try
+            {
+                foreach (var name in new[] { "person", "human", "team", "gender", "milestoneid", "type", "jobtype", "club" })
+                {
+                    var key = _scope; var span = Fm.Span(name);
+                    (Fm.B.FindContext(ref key, ref span).IsValid() ? has : not).Add(name);
+                }
+            }
+            catch (Exception e) { return "names not looked up: " + Hover.FirstLine(e.Message); }
+            return $"names there: {(has.Count == 0 ? "none" : string.Join(", ", has))}; not there: {(not.Count == 0 ? "none" : string.Join(", ", not))}";
+        }
 
         private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, bool scoped = true) => Ask(from, path, sink, count, () => scoped ? _scope : default);
         private void Req(TypedValue from, string path, Action<TypedValue> sink, Answers count, Bindings.Key scope) => Ask(from, path, sink, count, () => scope);
@@ -289,30 +372,37 @@ internal static class ManagerPage
                 _job = _roleJobs.OrderBy(x => x.Of.Name != "" && x.Of.Name == F.Text("JobString") ? 0 : 1).First().Job;
             // FM never answers the attributes without the job. Read ahead, the asks themselves take longer than this wait (0.10.22 gave
             // up on the job before FM had said it), so it counts from the last of them.
-            if (!_attrs && (_job != null || _ask.Count == 0 && now - _askedAt > 0.3f)) Abilities();
+            if (!_attrs ? _job != null || _ask.Count == 0 && now - _askedAt > (Hurry ? 0.3f : 2f) : _jobless && _job != null) Abilities();
             if (_ask.Count > 0 || !_attrs) return;
             if (_slow.Count > 0 && Idle.Take(now, out long stop)) do _slow.Dequeue()(); while (_slow.Count > 0 && Stopwatch.GetTimestamp() < stop);
             if (CoreAt < 0)
             {
                 bool enough = F.Text("Name") != "" && (F.Coaching.Count > 0 && F.Coaching.All(a => a.Name != "") || now - OpenedAt > 0.4f);
-                if (!_core.Settled(now, enough, CoreCap)) return;
-                CoreAt = now; F.Settled = true; Version++;
+                if (!_core.Settled(now, enough && Hurry, Hurry ? CoreCap : MoreCap)) return;
+                _thin = (F.Own || IsManager == true) && Hollow(_core);
+                if (_thin) Before = LastFull() ?? Before;
+                CoreAt = now; F.Settled = !_thin; Version++;
                 if (_told < 6) { _told++; Note($"{(F.Own ? "you" : "a manager")} read{(Early ? " ahead" : "")} in {(now - OpenedAt) * 1000:0} ms; not answered: {_core.Missing()}"); }
                 return;
             }
             if (!_moreAsked) { _moreAsked = true; More(); return; }
+            if (_bestAgain > 0 && now >= _bestAgain) Team(now);
             if (_best != null && F.Eleven == null && _men == null && _best.Settled(now, false, 6f)) TeamDone(now);
             else if (_men != null && _past == null) Histories(now);   // in a frame of its own
             Pasts(now);
-            if (MoreAt < 0 && _more.Settled(now, now - CoreAt > 0.25f, MoreCap))
+            if (MoreAt < 0 && _more.Settled(now, Hurry && now - CoreAt > 0.25f, MoreCap))
             {
-                MoreAt = now; F.AllIn = true; Version++;
+                bool blank = _thin || (F.Own || IsManager == true) && (Hollow(_more) || LastFull() is { } had && Lost(had.F, F));
+                MoreAt = now; Version++;
                 if (_told < 12)
                 {
                     _told++;
                     Note($"the rest in {(now - CoreAt) * 1000:0} ms: {F.Feats.Count} milestones, {F.Ties.Count} people, {F.Career.Count} jobs, {F.Seasons.Count} seasons, {F.Known.Count} known for; club {(double.IsNaN(Points) ? "not in its table" : "in its table")}; games {F.Num("CurrentClubTotalGamesPlayed")} at this club, {F.Num("TotalGamesPlayed")} in all; attributes {F.Coaching.Count}+{F.Mental.Count}+{F.Knowledge.Count}; not answered: {_more.Missing()}");
                 }
+                if (blank) Reject(now);
+                else { Kept(); if (Tries > 0) Say($"{(F.Own ? "you" : "a manager")}: full this time ({Tries} of {AgainMost})"); }
             }
+            else if (Blank) Late(now);
         }
 
         // The values FM's own pages set beside the person (their UXML): you, your team, both genders, every kind.
@@ -320,22 +410,22 @@ internal static class ManagerPage
         {
             TypedValue Num(int v) { var t = TypedValue.Create(v); _keep.Add(t); return t; }
             return Fm.Place((name, e) => Note($"'{name}' set, but: {Hover.FirstLine(e.Message)}"),
-                ("person", Src), ("human", _human), ("team", _humanTeam), ("gender", Num(2)), ("milestoneid", Num(-1)), ("type", Num(-1)), ("jobtype", job),
+                ("person", Src), ("human", _you), ("team", _yourTeam), ("gender", Num(2)), ("milestoneid", Num(-1)), ("type", Num(-1)), ("jobtype", job),
                 ("club", Src));   // as FM's own profile page sets it: a person's JobType is asked with it
         }
 
         private void Start()
         {
             SaveCheck.Manager(Src);
-            _keep.Add(_human); _keep.Add(_humanTeam);
+            _you = _human; _yourTeam = _humanTeam;
             try { _scope = ScopeWith(null); } catch (Exception e) { Note("asked without FM's contexts: " + Hover.FirstLine(e.Message)); _scope = default; }
             Req(Src, "UniqueId", v =>
             {
                 string id = Str(v);
                 if (id == "" || F.Text("UniqueId") == id) return;
                 F.T["UniqueId"] = id;
-                Before = Men.LastOrDefault(m => m != this && !m.Old && m.MoreAt >= 0 && m.F.Text("UniqueId") == id);
-                if (Before?.F.Eleven != null) { F.Eleven = Before.F.Eleven; F.Led = Before.F.Led; F.LeagueAssists = Before.F.LeagueAssists; }
+                Before = Men.LastOrDefault(m => m != this && !m.Old && m.Full && m.F.Text("UniqueId") == id) ?? Before;
+                if (Before is { Old: false, F: { Eleven: not null, ElevenOpen: false } }) Eleven(Before.F);
             }, _core);
             foreach (var flag in Flags)
                 Req(Src, flag, v =>
@@ -344,7 +434,7 @@ internal static class ManagerPage
                     F.N[flag] = on ? 1 : 0;
                     F.Nation = F.Num("IsManagingNationalTeam") > 0 && !(F.Num("IsManagingClub") > 0) && !(F.Num("IsClubManager") > 0) && !(F.Num("IsCurrentHuman") > 0 && F.Text("FullContract.MainTeam.Name") != "");
                     if (flag == "IsCurrentHuman" && on) F.Own = true;
-                    if (on) IsManager = true; else if (IsManager == null && Flags.All(F.N.ContainsKey)) IsManager = false;
+                    if (on) IsManager = true; else if (Flags.All(f => F.N.TryGetValue(f, out var x) && x == 0)) IsManager = false;
                 }, _core);
             Req(Src, "JobType", v => { if (_job == null && v.Get() != null) { _job = Fm.Rewrap(v); _keep.Add(_job); } }, _core);
             Req(Src, "Name", v => { Raw = v.AsString() ?? ""; F.T["Name"] = Fm.Text(Raw); if (F.Text("Name") != "") Out.AddPrivate(new[] { F.Text("Name") }); }, _core);
@@ -429,7 +519,7 @@ internal static class ManagerPage
         // The attributes are asked with the job they are looked at for: FM marks the ones it needs.
         private void Abilities()
         {
-            _attrs = true;
+            _attrs = true; _jobless = _job == null;
             if (_job != null) try { _scope = ScopeWith(_job); } catch { }
             foreach (var (path, into) in new[] { ("AttributesCoaching", F.Coaching), ("AttributesCoachingMental", F.Mental), ("AttributesCoachingKnowledge", F.Knowledge) })
                 List(path, l =>
@@ -512,10 +602,15 @@ internal static class ManagerPage
         private readonly List<Pick> _picks = new();
         private readonly List<Action> _seasons = new();
         private bool _whole;
+        private float _bestAgain = -1f;
+        private int _bestTries;
+
+        private void Eleven(Facts of) { F.Eleven = of.Eleven; F.Led = of.Led; F.LeagueAssists = of.LeagueAssists; F.ElevenOpen = false; }
 
         public void Team(float now)
         {
-            if (_best != null || Closed) return;
+            if (_best != null || Closed || now < _bestAgain) return;
+            _bestAgain = -1f;
             _best = new Answers("managerpage.eleven"); _bestAt = now;
             string manager = _current?.Role ?? "";
             var led = F.Career.Where(j => j == _current || manager != "" && j.Role == manager).ToList();
@@ -545,11 +640,11 @@ internal static class ManagerPage
 
         private void SeasonsOf(TypedValue club, TypedValue team, Job j, bool more, Bindings.Key all)
         {
-            bool have = false;
+            bool have = false; int tries = _bestTries;
             Req(club, "AllTimeBestXI.AllTimeBestXISeasonList", v =>
             {
                 var l = Fm.AsList(v);
-                if (l == null || have || Fm.N(l) == 0) return;
+                if (l == null || have || tries != _bestTries || Fm.N(l) == 0) return;
                 have = true;
                 Rows(l, 120, row =>
                 {
@@ -568,11 +663,11 @@ internal static class ManagerPage
 
         private void Season(TypedValue club, string season, Bindings.Key scope)
         {
-            bool have = false;
+            bool have = false; int tries = _bestTries;
             Req(club, "AllTimeBestXI.AllTimeBestXITeam", v =>
             {
                 var l = Fm.AsList(v);
-                if (l == null || have || Fm.N(l) == 0) return;
+                if (l == null || have || tries != _bestTries || Fm.N(l) == 0) return;   // too late, and asked for again: not twice
                 have = true;
                 Rows(l, 11, row =>
                 {
@@ -605,6 +700,17 @@ internal static class ManagerPage
                 _seasons.Clear();
                 return;
             }
+            if (men.Count == 0 && !_best.AllIn && _bestTries < AgainMost)
+            {
+                // no answer is not "none": the one read before stays, or it is asked for again
+                bool had = LastFull() is { F: { Eleven: { Count: > 0 } } } was;
+                Say($"best eleven: FM didn't answer in {now - _bestAt:0.0} s ({_best.Missing()}): {(had ? "the one read before is kept" : $"asked again in {AgainAfter:0} s ({_bestTries + 1} of {AgainMost})")}");
+                if (had) Eleven(LastFull().F);
+                else { F.ElevenOpen = true; _best = null; _bestTries++; _bestAgain = now + AgainAfter; _picks.Clear(); }
+                Version++;
+                return;
+            }
+            F.ElevenOpen = men.Count == 0 && !_best.AllIn;
             _men = men; F.Led = led;
             Note($"best eleven: {men.Count} men {string.Join(" ", led)}, of {_picks.Count} picks{(_whole ? ", FM's own for the club" : "")}, {(now - _bestAt) * 1000:0} ms; not answered: {_best.Missing()}");
         }
@@ -806,6 +912,7 @@ internal static class ManagerPage
     // ---- your own, before you open it -------------------------------------------------------------------------------------------
 
     private static bool _aheadDone;
+    private static int _aheadTries;
     private static float _aheadNext;
     private static Man _ahead;
 
@@ -818,11 +925,19 @@ internal static class ManagerPage
             if (League.BeforeCareer || !League.Ready || MatchMode.Live || !Calm.MayRead("managerpage", 6f)) return;
             if (_human == null) { AskHuman(now); return; }
             _ahead = Man.Open(_human.Get(), now, true);
-            _ahead.F.Own = true;
+            _ahead.F.Own = true; _ahead.Tries = _aheadTries;
             return;
         }
         if (!Calm.MayRead("managerpage")) return;
         _ahead.Tick(now, false);
+        if (_ahead.Blank)
+        {
+            // the one read before stays for when the page is opened; this one goes on listening until it is read again
+            if (_ahead.AgainAt > 0 ? now < _ahead.AgainAt : now - _ahead.OpenedAt < 30f) return;
+            _aheadDone = _ahead.AgainAt < 0; _aheadTries = _ahead.Tries + 1;
+            _ahead.Close(); _ahead = null;
+            return;
+        }
         if (_ahead.MoreAt >= 0) _ahead.Team(now);   // the best eleven too: it is there when it is opened
         if ((_ahead.MoreAt < 0 || _ahead.F.Eleven == null) && now - _ahead.OpenedAt < 30f) return;
         _ahead.Close();
