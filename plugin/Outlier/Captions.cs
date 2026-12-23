@@ -395,7 +395,7 @@ internal static class Captions
         pg.SizeLogged = true;
         SizeNames.Add(pg.Name);
         _sizeNotes++;
-        string sc = hs.Count > 0 ? $"scatter charts {hs.Min():0}-{hs.Max():0} units tall with the line hidden (110 with it; the skin allows up to 132)" : "no scatter";
+        string sc = hs.Count > 0 ? $"scatter charts {hs.Min():0}-{hs.Max():0} units tall with the line hidden (the skin's 132 and the room of FM's two axis names)" : "no scatter";
         string pf = pz.Count > 0 ? $"; pizza frames {pz.Min():0}-{pz.Max():0} units tall" : "";
         Out.Line($"captions: {pg.Name}: {sc}{pf}");
     }
