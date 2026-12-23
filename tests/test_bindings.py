@@ -36,7 +36,7 @@ def template(*parts, usings=()):
             'references': {'RefIds': [r for p in parts for r in p]}}
 
 
-FMS = template(element(1, 'Box', -2, (2, 3, 4)), element(2, 'SIVisible', 1, Binding=binding(SHOW, 'Double', 'Path')),
+FMS = template(element(1, 'Box', -2, (2, 3, 4)), element(2, 'SIVisible', 1, name='Caps', Binding=binding(SHOW, 'Double', 'Path')),
                element(3, 'BindableSwitchElement', 1, Binding=binding(SWITCH, 'Int32', 'Path')), element(4, 'Box', 1, alias='star'), usings=[('star', 'a' * 32)])
 
 
@@ -87,6 +87,7 @@ def test_what_is_left_over_and_never_read_is_no_fault(monkeypatch):
 @pytest.mark.parametrize('change, says', [
     (lambda r, t: r[102]['Binding'].update(m_kind=1, m_direct={'Path': {'m_path': 'person.Agent'}}), "SIVisible.Binding reads 'agent'"),
     (lambda r, t: (r[1]['m_Children'].pop(), r[3]['m_Children'].append({'rid': 4}), r[4].update(m_Parent={'rid': 3})), 'star stands in BindableSwitchElement'),
+    (lambda r, t: r[102].pop('name'), "FM's element 'Caps' is gone"),
 ])
 def test_what_fm_never_does_itself_is_listed_to_look_at(monkeypatch, change, says):
     monkeypatch.setattr(T, 'objects', lambda folder: [('b.bundle', 'Page', FMS if folder == 'fm' else edit(change), 5)])

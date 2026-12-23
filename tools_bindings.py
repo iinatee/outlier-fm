@@ -3,7 +3,8 @@ the way FM itself uses it.
 
     python tools_bindings.py ORIG_DIR PATCHED_DIR             # faults: exit 1 if there are any
     python tools_bindings.py ORIG_DIR PATCHED_DIR --review    # also what FM never does itself in this way, to look at by hand:
-                                                              # a value it never reads there, an element it never puts there
+                                                              # a value it never reads there, an element it never puts there,
+                                                              # and its named elements that are gone (its code may look for them)
 
 Why: a page can be laid out right and still close the game. 0.10.23 put FM's function "show by a number" (made for SIVisible)
 on a switch. FM threw InvalidCastException while it built the page, said "Application Error" and closed, for every player's
@@ -22,7 +23,7 @@ so whatever we write must be a combination FM already has:
 patches.py runs it after every build and fails the build on a fault. It reads files only.
 """
 import os, re, sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 GUID = re.compile(r'^[0-9a-f]{32}$')
 LOOSE = 'stands nowhere in the template'       # FM builds a template from its root down, so it never meets this one: no fault
@@ -68,7 +69,7 @@ def kind_of(r): return (r.get('type') or {}).get('class', '').replace('/UxmlSeri
 
 class Known:
     """what FM's own files do"""
-    def __init__(self): self.on, self.args, self.shape, self.made, self.guids, self.maps, self.asked, self.direct, self.under = set(), defaultdict(set), set(), set(), set(), defaultdict(set), defaultdict(set), set(), set()
+    def __init__(self): self.on, self.args, self.shape, self.made, self.guids, self.maps, self.asked, self.direct, self.under, self.names = set(), defaultdict(set), set(), set(), set(), defaultdict(set), defaultdict(set), set(), set(), {}
 
 
 def facts(tt):
@@ -143,6 +144,18 @@ def structure(tt, rules=None):
     if have != sorted(have, key=lambda s: s.encode('utf-16-be')): yield 0, 'templates declared out of order'
 
 
+def names(tt):
+    """how often each name stands in the template: FM's code finds some of its elements by name"""
+    refs = {r['rid']: r['data'] for r in (tt.get('references') or {}).get('RefIds', []) if r.get('data')}; out, seen, todo = Counter(), set(), [(tt.get('m_VisualTree') or {}).get('rid')]
+    while todo:
+        k = todo.pop(); d = refs.get(k)
+        if k in seen or not d or 'm_Children' not in d: continue
+        seen.add(k); todo += [c['rid'] for c in d['m_Children']]
+        n = (refs.get((d.get('m_SerializedData') or {}).get('rid')) or {}).get('name')
+        if n: out[n] += 1
+    return out
+
+
 def objects(folder):
     import engine
     for f in sorted(os.listdir(folder)):
@@ -168,6 +181,7 @@ def learn(folder):
             elif what == 'guid': k.guids.add(key)
             elif what != 'broken': getattr(k, what).add(key)
         odd |= {(f, name, why) for _, why in structure(tt, rules)}
+        if 'm_VisualTree' in tt: k.names[f, name] = names(tt)
     return k, odd
 
 
@@ -188,6 +202,8 @@ def faults(known, odd, folder, asked=None):
             elif what == 'asked' and asked is not None and key[2] not in known.asked[key[:2]]: asked.append((f'function {key[0]} asks for {key[2]!r}', f, name, rid))
             elif what == 'direct' and asked is not None and key not in known.direct: asked.append((f'{key[0]}.{key[1]} reads {key[2]!r}', f, name, rid))
             elif what == 'under' and asked is not None and key not in known.under: asked.append((f'{key[0]} stands in {key[1]}', f, name, rid))
+        if asked is not None and 'm_VisualTree' in tt:
+            asked += [(f'FM\'s element {n!r} is gone', f, name, 0) for n in known.names.get((f, name), Counter()) - names(tt)]
         for rid, why in structure(tt, rules):
             if why != LOOSE and (f, name, why) not in odd: bad(rid, why)
     return out
