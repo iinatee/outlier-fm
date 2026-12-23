@@ -22,7 +22,7 @@ internal static class TeamFigures
 {
     private const string Part = "teamfigures", Switch = "OlrSides", Place = "OlrTeamFigures", Mine = "olr-team-figures";
     private const float Wide = 304f, Gap = 12f, Inner = Wide - 30f, Cap = 1.2f, Every = 0.25f, Fresh = 20f, Notch = 7f, Minutes = 52f, Rate = 80f;
-    private const string General = "KeyFindingsVisuals.GeneralPerformanceVisual", With = "KeyFindingsVisuals.OffensivePerformanceVisual", Without = "KeyFindingsVisuals.DefensivePerformanceVisual";
+    internal const string General = "KeyFindingsVisuals.GeneralPerformanceVisual", With = "KeyFindingsVisuals.OffensivePerformanceVisual", Without = "KeyFindingsVisuals.DefensivePerformanceVisual";
     private const int Shapes = 3;
 
     private sealed class Reading

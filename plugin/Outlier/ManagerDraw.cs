@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 using static Outlier.KeyFindings;
@@ -90,20 +91,46 @@ internal static class ManagerDraw
 
     // ---- the best eleven ---------------------------------------------------------------------------------------------------------
 
-    // Rating, games, goals, assists: the words in the line above the pitch and the figures on it
-    private static readonly Color[] Inks = { Hex(0x9CC4F2), Hex(0xFFFFFF), Hex(0xF2CB5E), Hex(0x6FDCB4) };
-    private const float LegendH = 22;
+    // Rating, games, goals, assists: the words in the line above the pitch and the figures on it. Their colours mean what they do
+    // in the rest of the skin (Nathan 23 Dec 12:46: "Make the statistic colours contextually relevant to the rest of the skin";
+    // until 0.13 each kind had a hue of its own): the rating has its colour on the scale every rating has, and totals, which are
+    // neither good nor bad by themselves, are white, with FM's own pictures of a goal and an assist to tell them apart, as on a
+    // club's page.
+    // The ball fills its picture, the boot about two thirds of it: Side is the picture's, Empty what the boot leaves free at each end.
+    private static readonly (string Class, float Side, float Empty)[] Icons = { (null, 0, 0), (null, 0, 0), ("game-concepts-goal_small", 11, 0), ("game-concepts-assist_small", 17, 2.5f) };
+    private const float LegendH = 22, Between = 8, IconGap = 3, FigureSize = 12;
 
     private static void Legend(VisualElement at, Bit b)
     {
         var r = Row(at);
         r.style.height = LegendH; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
         KeyFindings.Fill(Middle(Lbl(r, b.A, 13, Hex(0xD5DCE4)), LegendH));
-        for (int i = 0; i < b.Rows.Count; i++)
+        for (int i = 0; i < b.Rows.Count; i++) Said(r, i, b.Rows[i][0], 12.5f, Body, false, LegendH, 9, 4);
+    }
+
+    // A figure (or its word) with its picture before it
+    private static void Said(VisualElement line, int kind, string text, float size, Color ink, bool bold, float height, float before, float after)
+    {
+        var (icon, side, empty) = Icons[kind];
+        if (icon != null)
         {
-            var w = Middle(Lbl(r, b.Rows[i][0], 12.5f, Inks[i], true), LegendH);
-            w.style.marginLeft = i == 0 ? 10 : 11;
+            var p = new VisualElement { pickingMode = PickingMode.Ignore };
+            // FM's class says a height and a basis of 16
+            p.style.width = side; p.style.height = side; p.style.flexBasis = side; p.style.flexGrow = 0; p.style.flexShrink = 0; p.style.marginLeft = before - empty; p.style.marginRight = after - empty;
+            p.AddToClassList(icon);
+            line.Add(p);
+            before = 0;
         }
+        Middle(Lbl(line, text, size, ink, bold), height).style.marginLeft = before;
+    }
+
+    // How wide a man's figures are at the most: FM's digits are narrower than Sheet.Wide has them (0.13 on his screen: "6.95" 24.6)
+    internal static float Wide(string[] row)
+    {
+        float w = 0;
+        for (int k = 2; k < row.Length; k++)
+            if (row[k] != "") w += (w > 0 ? Between : 0) + (Icons[k - 2].Class != null ? Icons[k - 2].Side - 2 * Icons[k - 2].Empty + IconGap : 0) + row[k].Sum(c => c is '.' or ',' ? 3.6f : 7.4f);
+        return w;
     }
 
     // The eleven on one pitch, attacking up: picture, name and figures, where ManagerPlan.Stand puts them. w, h: the panel's.
@@ -115,37 +142,32 @@ internal static class ManagerDraw
         p.style.backgroundColor = Hex(0x0F1A21); p.style.overflow = Overflow.Hidden;
         Radius(p, 6);
         Paint(p, Marks, new List<object>());
-        var spots = new List<int>(); var names = new List<string>(); var figures = new List<float>();
-        foreach (var r in b.Rows)
-        {
-            spots.Add(int.Parse(r[1], System.Globalization.CultureInfo.InvariantCulture)); names.Add(r[0]);
-            float f = 0;
-            for (int i = 2; i < r.Length; i++) if (r[i] != "") f += (f > 0 ? 8 : 0) + Sheet.Wide(r[i], 12, true);
-            figures.Add(f);
-        }
-        var stand = Stand(spots, names, figures, w, h, s => Sheet.Wide(s, 12.5f, true) * 1.02f + 2);
+        var stand = Stand(b.Rows.Select(r => int.Parse(r[1], System.Globalization.CultureInfo.InvariantCulture)).ToList(), b.Rows.Select(r => r[0]).ToList(), b.Rows.Select(Wide).ToList(), w, h);
         for (int i = 0; i < b.Rows.Count; i++)
         {
-            var m = new VisualElement();
-            m.pickingMode = PickingMode.Ignore;
-            var s = m.style;
-            float wide = Math.Max(stand[i].W, figures[i] + 2);
-            s.position = Position.Absolute; s.left = stand[i].X - wide / 2 - 4; s.width = wide + 8; s.top = stand[i].Y; s.height = ManH; s.alignItems = Align.Center;
-            p.Add(m);
+            var (row, to) = (b.Rows[i], stand[i]);
             // the picture in a disc of its own, with a rim
-            var disc = Row(m);
-            disc.style.width = Disc; disc.style.height = Disc; disc.style.marginBottom = 2; disc.style.flexShrink = 0;
+            var disc = Row(p);
+            disc.pickingMode = PickingMode.Ignore;
+            disc.style.position = Position.Absolute; disc.style.left = to.X - Disc / 2; disc.style.top = to.Y; disc.style.width = Disc; disc.style.height = Disc;
             disc.style.backgroundColor = Hex(0x33475A);
             Radius(disc, Disc / 2); Border(disc, 2, Hex(0xC4D6EA, .85f));
             x.Badge(disc, Disc - 4, b.Tags[i]);
-            // the words on a ground of their own, so the pitch's lines don't run through them
-            var words = Box(m); words.style.alignItems = Align.Center; words.style.maxWidth = wide + 8; words.style.paddingLeft = 4; words.style.paddingRight = 4;
+            // the words, on a ground of their own as wide as they are, so the pitch's lines don't run through them. Their middle is
+            // where the name has its room, and nothing here can cut it.
+            var place = Box(p);
+            place.style.position = Position.Absolute; place.style.left = to.At - w / 2; place.style.width = w; place.style.top = to.Y + Disc + 2; place.style.alignItems = Align.Center;
+            var words = Box(place); words.style.alignItems = Align.Center; words.style.paddingLeft = 3; words.style.paddingRight = 3;
             words.style.backgroundColor = Hex(0x0F1A21, .72f); Radius(words, 4);
-            var name = x.Name(words, b.Tags[i], stand[i].Name, 12.5f * stand[i].Fit, Ink, true); Middle(name, NameH); Cut(name); name.style.maxWidth = wide;
-            var line = Row(words); line.style.height = FiguresH; line.style.flexShrink = 0;
-            int n = 0;
-            for (int k = 2; k < b.Rows[i].Length; k++)
-                if (b.Rows[i][k] != "") { var v = Middle(Lbl(line, b.Rows[i][k], 12, Inks[k - 2], true), FiguresH); if (n++ > 0) v.style.marginLeft = 8; }
+            Middle(x.Name(words, b.Tags[i], to.Name, NameSize * to.Fit, Ink, true), NameH);
+            var line = Row(words); line.style.height = FiguresH; line.style.flexShrink = 0; line.style.alignItems = Align.Center;
+            bool first = true;
+            for (int k = 2; k < row.Length; k++)
+            {
+                if (row[k] == "") continue;
+                Said(line, k - 2, row[k], FigureSize, k == 2 ? Hex(Sheet.RatingInk(Ratings.Parse(row[k]))) : k == 3 ? Body : Ink, true, FiguresH, first ? 0 : Between, IconGap);
+                first = false;
+            }
         }
     }
 
