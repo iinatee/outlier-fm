@@ -11,10 +11,10 @@ public class EditSearchRuleTests
     [Fact]
     public void Every_condition_stands_once_in_the_first_group_that_names_it()
     {
-        var list = new[] { "Wage", "Age", "Goals", "On Shortlist", "Assists" };
-        var b = Sort(list, G("Wage,Age", "Age", "Goals,Assists", null, null));
+        var list = new[] { "Height", "Age", "Goals", "On Shortlist", "Assists" };
+        var b = Sort(list, G("Height,Age", "Age", "Goals,Assists", null, null));
         Assert.Equal(new[] { "Overview", "Performance", "Other" }, b.Select(x => x.Head));
-        Assert.Equal(new[] { "Age", "Wage" }, b[0].Items.Select(i => i.Name));                 // by name
+        Assert.Equal(new[] { "Age", "Height" }, b[0].Items.Select(i => i.Name));                 // by name
         Assert.Equal(new[] { 0, 1, 2, 3, 4 }, b.SelectMany(x => x.Items).Select(i => i.At).OrderBy(i => i));
         Assert.All(b.SelectMany(x => x.Items), i => Assert.Equal(i.Name, list[i.At]));              // the place a press sends
     }
@@ -23,7 +23,7 @@ public class EditSearchRuleTests
     public void Fms_own_list_opens_when_the_groups_or_the_names_are_wanting()
     {
         var list = new[] { "a", "b", "c", "d" };
-        bool Of(string[] l, IReadOnlyList<string>[] g) => Good(l, Sort(l, g));
+        bool Of(string[] l, IReadOnlyList<string>[] g) => Good(l, g);
         Assert.True(Of(list, G("a", "b", null, null, null)));                     // half of them in two groups
         Assert.False(Of(list, G("a,b,c,d", null, null, null, null)));             // one group is no sorting
         Assert.False(Of(list, G("a", null, null, null, null)));
@@ -32,51 +32,102 @@ public class EditSearchRuleTests
         Assert.False(Of(new string[0], G("a", "b", null, null, null)));
     }
 
-    private static List<IReadOnlyList<float>> Of(float wide, params int[] counts) => counts.Select(c => (IReadOnlyList<float>)Enumerable.Repeat(wide, c).ToList()).ToList();
-    private static int Used(Shape fit, List<Part> c) => c.Sum(p => p.Count) + (fit.Flows ? c.Where(p => p.From == 0).Sum(p => p == c[0] ? 1 : 2) : 0);
+    [Fact]
+    public void What_fms_groups_leave_out_has_a_place_of_its_own()          // his log of 0.16: 153 of 348 stood under "Other"
+    {
+        var list = new[] { "Age", "Minimum Fee Release Clause", "Assists", "Assists per 90 minutes", "Reflexes", "Clean Sheet Bonus", "Relegation Wage Drop", "Scouted", "Scout's opinion of this player's current ability", "Clean Sheets", "Loan Fee" };
+        var b = Sort(list, G("Loan Fee", "Age,Minimum Fee Release Clause", "Clean Sheets", null, "Assists,Assists per 90 minutes"), null, new HashSet<string> { "Reflexes", "Age" });
+        string[] In(string head) => b.Single(x => x.Head == head).Items.Select(i => i.Name).ToArray();
+        Assert.Equal(new[] { "Personal", Contract, "Performance", "Stats", Per90, Attributes, Opinions, Rest }, b.Select(x => x.Head));
+        Assert.Equal(new[] { "Clean Sheet Bonus", "Loan Fee", "Minimum Fee Release Clause", "Relegation Wage Drop" }, In(Contract));
+        Assert.Equal(new[] { "Age" }, In("Personal"));                       // FM's group comes before the attributes at the top
+        Assert.Equal(new[] { "Assists per 90 minutes" }, In(Per90));
+        Assert.Equal(new[] { "Reflexes" }, In(Attributes));
+        Assert.Equal(new[] { "Scouted" }, In(Rest));
+        Assert.Equal(list.Length, b.Sum(x => x.Items.Count));
+    }
 
-    // whatever FM gives, at both screen shapes: each condition is drawn once, whole, no column is longer than said, and nothing is wider than the page
+    // ---- how a group stands in the panel ----
+
+    private static List<IReadOnlyList<float>> Of(float wide, params int[] counts) => counts.Select(c => (IReadOnlyList<float>)Enumerable.Repeat(wide, c).ToList()).ToList();
+
+    // whatever FM gives, at both screen shapes: each condition has a place of its own, whole, inside the panel, and the panel is inside
+    // the page: nothing scrolls, neither in it nor behind it (0.16: "This can cause to scroll off the screen")
     [Theory]
     [InlineData(2034f)]
     [InlineData(1456f)]
-    public void Everything_is_drawn_once_and_fits(float pageW)
+    public void Every_condition_has_a_place_and_nothing_hangs_out(float pageW)
     {
         var rnd = new System.Random(4);
+        int across = 0;
         for (int n = 0; n < 400; n++)
         {
-            var names = Enumerable.Range(0, rnd.Next(2, 7)).Select(_ => (IReadOnlyList<float>)Enumerable.Range(0, rnd.Next(1, rnd.Next(2, 140))).Select(_ => (float)rnd.Next(30, 320)).ToList()).ToList();
-            var fit = Fit(names, pageW, 864f);
-            Assert.Equal(fit.Cols.Count, fit.Widths.Length);
-            for (int b = 0; b < names.Count; b++)
-                Assert.Equal(Enumerable.Range(0, names[b].Count), fit.Cols.SelectMany(c => c).Where(p => p.Block == b).OrderBy(p => p.From).SelectMany(p => Enumerable.Range(p.From, p.Count)));
-            for (int c = 0; c < fit.Cols.Count; c++)
-                foreach (var p in fit.Cols[c]) for (int i = p.From; i < p.From + p.Count; i++) Assert.True(names[p.Block][i] * fit.Text / Size + Beside <= fit.Widths[c] + 0.01f);
-            Assert.All(fit.Cols, c => Assert.True(Used(fit, c) <= fit.Rows));
+            var names = Enumerable.Range(0, rnd.Next(2, 11)).Select(_ => (IReadOnlyList<float>)Enumerable.Range(0, rnd.Next(1, rnd.Next(2, 90))).Select(_ => (float)(rnd.Next(12) == 0 ? rnd.Next(300, 560) : rnd.Next(30, 300))).ToList()).ToList();
+            var fit = Fit(names, pageW, 311f, 415f, 856f);
+            Assert.NotNull(fit);
+            if (fit.At == Stand.Across) across++;
             Assert.True(fit.Wide <= pageW);
-            Assert.Equal(fit.High > 856f, fit.Scrolls);
+            Assert.True(fit.High <= (fit.At == Stand.Under ? 311f : fit.At == Stand.Over ? 415f : 856f));
+            Assert.True(fit.Rows * fit.RowH + 2 * Pad <= fit.High);
+            foreach (var g in names)
+            {
+                var at = Lay(Talls(g, fit), fit.Cols, fit.Rows);
+                var taken = at.SelectMany(p => Enumerable.Range(p.Row, p.Tall).Select(r => (p.Col, r))).ToList();
+                Assert.Equal(g.Count, at.Count);
+                Assert.Equal(taken.Count, taken.Distinct().Count());
+                Assert.All(taken, t => Assert.True(t.Col < fit.Cols && t.r < fit.Rows));
+                for (int i = 0; i < g.Count; i++) Assert.True(g[i] * fit.Text / Size <= at[i].Tall * (fit.ColW - Beside));
+            }
         }
+        Assert.True(across < 80, $"{across} of 400 took the whole page");
     }
 
     [Fact]
-    public void A_group_has_columns_of_its_own_while_the_page_has_the_room()
+    public void The_panel_hangs_from_the_button_while_there_is_the_room()
     {
-        var few = Fit(Of(140f, 7, 7, 7, 7, 7), 2034f, 864f);
-        Assert.False(few.Flows || few.Scrolls);
-        Assert.Equal(Loose, few.RowH);
-        Assert.Equal(7, few.Rows);
-        Assert.Equal(5, few.Cols.Count);
-        Assert.Equal(new[] { 8, 7 }, Fit(Of(140f, 15), 2034f, 864f).Cols.Select(c => c[0].Count));          // about as long
-        Assert.False(Fit(Of(150f, 22, 18, 24, 24, 30, 2), 2034f, 864f).Flows);
-        Assert.True(Fit(Of(240f, 22, 18, 24, 24, 30, 2), 1456f, 864f).Flows);
+        var his = Fit(Of(150f, 19, 20, 54, 18, 15, 70, 52, 47, 8, 45), 2034f, 311f, 415f, 856f);
+        Assert.Equal(Stand.Under, his.At);
+        Assert.Equal(26f, his.RowH);
+        Assert.Equal(Stand.Over, Fit(Of(240f, 19, 20, 54, 18, 15, 70, 52, 47, 8, 45), 1456f, 311f, 415f, 856f).At);
+        Assert.Null(Fit(Of(150f, 900), 1456f, 311f, 415f, 856f));                 // FM's own list opens
+        Assert.False(Fit(Of(150f, 6, 5), 2034f, 311f, 415f, 856f).High > 200f);   // staff: no larger than it has to be
     }
 
     [Fact]
-    public void No_heading_stands_alone_at_the_foot_of_a_column()
+    public void A_short_group_is_not_one_long_column()
     {
-        var fit = Fit(Of(240f, 22, 18, 24, 24, 30, 5), 1456f, 864f);
-        Assert.True(fit.Flows);
-        foreach (var c in fit.Cols) Assert.True(c[^1].From > 0 || c[^1].Count >= 2);
+        var at = Lay(Enumerable.Repeat(1, 15).ToList(), 6, 12);
+        Assert.Equal(new[] { 8, 7 }, at.GroupBy(p => p.Col).Select(g => g.Count()));
+        Assert.Equal(new[] { new Spot(0, 0, 2), new Spot(0, 2, 1), new Spot(1, 0, 3) }, Lay(new[] { 2, 1, 3 }, 2, 4));      // a long name isn't cut at the foot
+        Assert.Null(Lay(new[] { 2, 2, 3 }, 1, 4));
     }
+
+    // ---- the search box ----
+
+    private static List<string> Look(string typed, params string[] names) => Find(Index(new[] { new Block { Head = "x", Items = names.Select((n, i) => new Item { Name = n, Of = n, At = i }).ToList() } }), typed).Select(e => e.Item.Name).ToList();
+
+    [Fact]
+    public void What_begins_with_the_word_comes_first_and_the_short_one_before_the_long()
+    {
+        Assert.Equal(new[] { "Goals", "Goals Conceded", "Expected Goals", "Expected Goals per Shot" }, Look("Goals", "Expected Goals per Shot", "Goals Conceded", "Expected Goals", "Goals", "Age"));
+        Assert.Equal(new[] { "Age", "Agent", "Wage", "Average Rating" }, Look("ag", "Wage", "Agent", "Age", "Average Rating"));
+    }
+
+    [Theory]
+    [InlineData("goals 90", "Goals per 90 minutes|Expected Goals per 90 minutes")]                        // words in any order, parts of them too
+    [InlineData("90 goal", "Goals per 90 minutes|Expected Goals per 90 minutes")]
+    [InlineData("non penalty", "Non-Penalty Expected Goals")]
+    [InlineData("xg", "Expected Goals|Expected Goals per 90 minutes|Non-Penalty Expected Goals")]
+    [InlineData("xG 90", "Expected Goals per 90 minutes")]
+    [InlineData("npxg", "Non-Penalty Expected Goals")]
+    [InlineData("SCOUTS OPINION", "Scout's opinion of this player's current ability")]
+    [InlineData("nationalite", "Nationalit\u00e9")]
+    [InlineData("zzz", "")]
+    [InlineData("  ", "")]
+    [InlineData("-", "")]
+    [InlineData(null, "")]
+    public void A_condition_is_found_by_what_he_would_type(string typed, string found) => Assert.Equal(found.Split('|', System.StringSplitOptions.RemoveEmptyEntries),
+        Look(typed, "Expected Goals", "Expected Goals per 90 minutes", "Goals per 90 minutes", "Non-Penalty Expected Goals", "Scout's opinion of this player's current ability", "Nationalit\u00e9", "Wage").Where(n => typed != "xG 90" || n.StartsWith("Exp")));
 
     [Fact]
     public void A_press_that_adds_nothing_is_known_after_a_second()
@@ -135,6 +186,20 @@ public class EditSearchRuleTests
         for (float t = 1; t < 9; t += 0.3f) Assert.Null(m.Settle(0, Dc | Gk, t));
     }
 
+    // his log of 0.16: "positions of the search read: 65535". Taken for picks, the first press took that one off and left the rest
+    [Fact]
+    public void With_nothing_picked_a_press_picks_that_one_alone()
+    {
+        Assert.True(Any(65535) && Any(0) && Any(OnPitch) && Any(0x7FFD) && Any(-1));
+        Assert.False(Any(1) || Any(65535 & ~16384) || Any(65535 & ~1));
+        var m = new Memory();
+        Assert.Null(m.Settle(0, 0, 1f, any: true));                        // the panel's list stays empty
+        Assert.Equal(0UL, m.Settle(0, Dc | Gk, 3f, any: true) ?? m.Settle(0, Dc | Gk, 3.7f, any: true));      // cleared: forgotten, though the search doesn't say 0
+        var fresh = new Memory();
+        fresh.Settle(0, Dc | Gk, 1f, any: true);
+        Assert.Equal(0UL, fresh.Settle(0, Dc | Gk, 1.7f, any: true));      // also as the first word from FM
+    }
+
     [Theory]
     [InlineData(0, "")]
     [InlineData(1, "GK")]
@@ -159,16 +224,5 @@ public class EditSearchRuleTests
         Assert.Equal(new[] { 2, 0 }, blocks.Single(b => b.Head == "Performance").Items.Select(i => i.At));
         Assert.All(blocks.Single(b => b.Head == "Performance").Items, i => Assert.Equal("Goals", i.Of));
         Assert.Equal("Age", blocks[0].Items[0].Name);
-    }
-
-    [Fact]
-    public void All_of_fms_conditions_stand_on_his_page_without_a_scroll_bar()          // his log of 0.15: 19, 37, 18, 16 and 129 in FM's groups
-    {
-        var rnd = new System.Random(7);
-        var names = new[] { 19, 37, 18, 16, 129, 4 }.Select(c => (IReadOnlyList<float>)Enumerable.Range(0, c).Select(_ => (float)rnd.Next(40, 215)).ToList()).ToList();
-        var fit = Fit(names, 2034f, 864f);
-        Assert.False(fit.Scrolls);
-        Assert.Equal(223, fit.Cols.Sum(c => c.Sum(p => p.Count)));
-        Assert.Equal(223, Fit(names, 1456f, 864f).Cols.Sum(c => c.Sum(p => p.Count)));
     }
 }

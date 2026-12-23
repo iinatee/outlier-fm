@@ -643,15 +643,7 @@ internal static class Marks
         s.position = Position.Absolute; s.height = 24; s.marginLeft = s.marginRight = s.marginTop = s.marginBottom = 0; s.paddingLeft = s.paddingRight = 7; s.paddingTop = s.paddingBottom = 0;
         s.backgroundColor = Hex(0x0F151D); s.color = Color.white; s.fontSize = FontMark; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Stretch;
         Border(t, 1, Edge); Radius(t, 3);
-        foreach (var inner in new[] { "unity-text-input", null })
-        {
-            var x = inner != null ? t.Q(inner, (string)null) : t.Q(null, "unity-text-element");
-            if (x == null) continue;
-            var q = x.style;
-            q.flexGrow = 1; q.flexShrink = 1; q.marginLeft = q.marginRight = q.marginTop = q.marginBottom = 0; q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = 0;
-            q.backgroundColor = None; q.color = Color.white; q.fontSize = FontMark; q.unityTextAlign = TextAnchor.MiddleLeft; q.whiteSpace = WhiteSpace.NoWrap; q.overflow = Overflow.Hidden;
-            q.borderLeftWidth = q.borderRightWidth = q.borderTopWidth = q.borderBottomWidth = 0;
-        }
+        Plain(t, FontMark);
         Action<KeyDownEvent> key = k =>
         {
             if (k.keyCode is KeyCode.Return or KeyCode.KeypadEnter) { k.StopPropagation(); EndEdit(true); }
@@ -662,6 +654,20 @@ internal static class Marks
         root.Add(t);
         Tip.Font(_meas, t);
         Place(row);
+    }
+
+    // what is inside Unity's text box: no box, room or line of its own (also Edit Search's search box)
+    internal static void Plain(TextField t, float size)
+    {
+        foreach (var inner in new[] { "unity-text-input", null })
+        {
+            var x = inner != null ? t.Q(inner, (string)null) : t.Q(null, "unity-text-element");
+            if (x == null) continue;
+            var q = x.style;
+            q.flexGrow = 1; q.flexShrink = 1; q.marginLeft = q.marginRight = q.marginTop = q.marginBottom = 0; q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = 0;
+            q.backgroundColor = None; q.color = Color.white; q.fontSize = size; q.unityTextAlign = TextAnchor.MiddleLeft; q.whiteSpace = WhiteSpace.NoWrap; q.overflow = Overflow.Hidden;
+            q.borderLeftWidth = q.borderRightWidth = q.borderTopWidth = q.borderBottomWidth = 0;
+        }
     }
 
     private static bool _keys;

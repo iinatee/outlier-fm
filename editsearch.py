@@ -229,6 +229,8 @@ def chosen(ctx):
         _set(t, p.says(half, NONE[k], QUIET, position='absolute', left=16.0, top=56.0, visibility='hidden'), name='OlrNone', pickingMode=1)
         if k == 'attributes': p.put(half, border_left_width=1.0, border_left_color=EDGE)
     add = p['add-condition-variables']; p.to(heads['conditions'], add); _dress(t, _only(t.children(add), 'list of conditions'), [])
+    # beside it, the box to find one by its name: the plugin puts it there (EditSearchPanel.cs), without it nothing is drawn
+    p.new(heads['conditions'], 'OlrFind', width=250.0 if ctx.aspect == '21:9' else 220.0, height=32.0, margin_left=8.0, flex_shrink=0)
     h = heads['attributes']; match = p['match-attributes-dropdown']; p.to(h, match, flex_shrink=0); p.new(h, **EVEN)
     p.says(h, 'All up or down', QUIET, margin_right=9.0)
     for k in ('down', 'up'):

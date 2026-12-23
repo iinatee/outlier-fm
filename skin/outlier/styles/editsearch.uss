@@ -1,13 +1,17 @@
 /* Edit Search on one page (editsearch.py). What FM's classes give is not repeated here, and sizes are in the templates:
    these are only the colours that change with what is set. */
 
-/* A position on the pitch: quiet until it is picked */
-.olr-es-off {
+/* A position on the pitch: quiet until it is picked. With none picked FM counts them all as picked: olr-es-any, from the plugin
+   (EditSearchPitch.cs), keeps them quiet then too */
+.olr-es-off,
+.olr-es-any .olr-es-on {
     background-color: #14232B;
     border-color: rgba(190, 215, 235, 0.26);
+    -unity-font-style: normal;
 }
 
-.olr-es-off .olr-es-name {
+.olr-es-off .olr-es-name,
+.olr-es-any .olr-es-name {
     color: #B5C2CF;
 }
 
