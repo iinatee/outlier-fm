@@ -50,24 +50,22 @@ internal static class Faces
     private sealed class Face
     {
         public St State;
-        public Texture2D[] Tex;   // one a size (FaceSize.At)
-        public float Of;          // the screen's scale they were made for
+        public readonly Dictionary<int, Texture2D> Tex = new();   // by how many points of the screen wide
+        public readonly HashSet<int> Want = new();                // the widths asked for
         public int Tries;
         public float RetryAt, At;
         public bool Crest;        // a club's badge, not a player
         public bool Early;        // asked for before a row was there (Fetch)
         public bool Squad;        // of those, one of your own squad's
         public float Next, Held = -1f;   // not to be started before; when it was first held back for your names
-        public int Also;          // the larger sizes a page has asked for, a bit each (FaceSize.At)
-        public void Need(float size) { int k = FaceSize.Kind(size); if (k >= FaceSize.All.Length) Also |= 1 << k; }
-        public bool Has(float size) => FaceSize.Kind(size) is var k && Tex != null && k < Tex.Length && Tex[k] != null;
+        public bool Has(int px) => Tex.TryGetValue(px, out var t) && t != null;
     }
 
     private sealed class Slot
     {
         public VisualElement El;
         public float Size;
-        public bool Boxed;           // its size is in whole points of the screen
+        public int Px;               // its size in points of the screen; 0: not known yet
         public bool Crest;
         public Of Kind;
         public Func<string> Id;
@@ -152,17 +150,18 @@ internal static class Faces
         bool boxed = Scale(parent);
         Box(e, size, crest);
         parent.Add(e);
-        // one made for another screen scale is shown until its new one is there
-        bool near = false, shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && f.Tex != null && Put(e, f, size, out near);
-        f?.Need(size);
+        // one made for another width is shown until its own is there
+        int px = boxed ? FaceSize.Px(size, _scale) : 0;
+        bool near = false, shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && Put(e, f, px, out near);
+        if (px > 0) f?.Want.Add(px);
         if (shown && f.State == St.Ready) return e;
         if (!shown && !near && !crest) Blank(e, size);
-        if (!_failed && !(crest && _noCrests)) Waiting.Add(new Slot { El = e, Size = size, Boxed = boxed, Crest = crest, Kind = kind, Id = id, Find = find });
+        if (!_failed && !(crest && _noCrests)) Waiting.Add(new Slot { El = e, Size = size, Px = px, Crest = crest, Kind = kind, Id = id, Find = find });
         return e;
     }
 
     // Points of the screen a unit where Outlier's rows are (1.52 at 3440 wide), read from any row on a panel. Another one
-    // (the window or FM's scale changed) means pictures of another size: all are fetched again as they are asked for.
+    // (a match loaded, the window's size) means other widths, made as they are asked for; those there are stay.
     private static float _scale;
     private static int _scales;
     private static bool Scale(VisualElement on)
@@ -171,12 +170,9 @@ internal static class Faces
         float k = on.scaledPixelsPerPoint;
         if (float.IsNaN(k) || k < 0.2f || k > 8f) return false;
         if (Mathf.Abs(k - _scale) < 0.002f) return true;
-        if (_scales >= 12) return false;   // rows on panels of different scales: the last one stays
-        _scales++;
         if (_scale > 0f)
         {
-            foreach (var f in Known.Values) if (f.State == St.Ready) { f.State = St.Wanted; f.Tries = 0; }
-            Out.Line($"faces: {_scale:0.000} to {k:0.000} points a unit; pictures are made again");
+            if (_scales++ < 6) Out.Line($"faces: {_scale:0.000} to {k:0.000} points a unit");
         }
         _scale = k;
         return true;
@@ -211,17 +207,17 @@ internal static class Faces
     }
 
     // near: not there in this size yet, but in another, which is shown until it is
-    private static bool Put(VisualElement e, Face f, float size, out bool near)
+    private static bool Put(VisualElement e, Face f, int px, out bool near)
     {
         near = false;
-        int kind = FaceSize.Kind(size);
-        var tex = f.Tex == null || kind >= f.Tex.Length ? null : f.Tex[kind];
+        if (px <= 0) return false;
+        f.Tex.TryGetValue(px, out var tex);
         // Unity let it go, or it was made without this size: fetched again, from the first try on. (The second asks for the badge of a
         // club's successor, which none has: Arsenal's was missing in Arteta's header for that, 0.10.16 to 0.10.20.)
         if (tex == null) 
         {
             if (f.State == St.Ready) { f.State = St.Wanted; f.Tries = 0; }
-            if (f.Tex == null || FaceSize.Near(size, i => i < f.Tex.Length && f.Tex[i] != null) is not (>= 0 and var other)) return false;
+            if (FaceSize.Near(px, f.Tex.Where(t => t.Value != null).Select(t => t.Key)) is not (> 0 and var other)) return false;
             near = true;
             if (e.style.backgroundImage.value.texture == null) Show(e, f.Tex[other]);
             return false;
@@ -244,16 +240,11 @@ internal static class Faces
         foreach (var s in Live) { s.For.Squad = false; if (s.At < openedAt) s.For.State = St.None; }
         Soon.Clear(); First.Clear(); _squad = _squadLeft = 0;
         Forget(f => f.At < openedAt);
-        foreach (var t in Old) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
-        Old.Clear();
     }
 
-    // Pictures of another screen scale: rows made before may still show them, so they go with the save.
-    private static readonly List<Texture2D> Old = new();
-
-    private static void Destroy(Texture2D[] all)
+    private static void Destroy(IEnumerable<Texture2D> all)
     {
-        if (all != null) foreach (var t in all) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
+        foreach (var t in all) try { if (t != null) UnityEngine.Object.Destroy(t); } catch { }
     }
 
     private static void Forget(Func<Face, bool> which)
@@ -263,8 +254,8 @@ internal static class Faces
         foreach (var id in gone)
         {
             var f = Known[id];
-            Destroy(f.Tex);
-            f.Tex = null;
+            Destroy(f.Tex.Values);
+            f.Tex.Clear();
             Known.Remove(id);
         }
     }
@@ -319,8 +310,8 @@ internal static class Faces
         string id = Id(raw, name);
         if (id == null || (!crest && !Settings.On("PlayerPictures"))) return;
         if (crest) id = Mark(kind) + id;
-        if (!Known.TryGetValue(id, out var f) || f.State == St.Ready && !f.Has(size)) (squad ? First : Soon).Enqueue((id, find, crest, size, kind));
-        else f.Need(size);   // on its way: in this size too
+        if (!Known.TryGetValue(id, out var f) || f.State == St.Ready && !f.Has(FaceSize.Px(size, _scale))) (squad ? First : Soon).Enqueue((id, find, crest, size, kind));
+        else if (_scale > 0f) f.Want.Add(FaceSize.Px(size, _scale));   // on its way: in this size too
     }
 
     // One a page that is opening will have, before it makes its row: on: an element of the page (what it is asked from).
@@ -329,7 +320,7 @@ internal static class Faces
         if (_failed || id == null || !Settings.On("PlayerPictures") || !Scale(on)) return;
         float now = Time.realtimeSinceStartup;
         if (!Known.TryGetValue(id, out var f)) Known[id] = f = new Face { At = now };
-        f.Need(FaceSize.Row);
+        f.Want.Add(FaceSize.Px(FaceSize.Row, _scale));
         if (f.State == St.Wanted && now >= f.Next) Start(new Slot { El = on, Kind = Of.Team, Find = find }, f, now);
     }
 
@@ -342,10 +333,11 @@ internal static class Faces
         bool squad = First.Count > 0;
         var (id, find, crest, size, kind) = (squad ? First : Soon).Dequeue();
         if (crest && _noCrests) return;
+        int px = FaceSize.Px(size, _scale);
         if (Known.TryGetValue(id, out var f))
         {
-            f.Need(size);
-            if (f.State != St.Ready || f.Has(size))   // on its way, or there
+            f.Want.Add(px);
+            if (f.State != St.Ready || f.Has(px))   // on its way, or there
             {
                 if (squad) SquadLess();
                 return;
@@ -356,7 +348,7 @@ internal static class Faces
         {
             if (Known.Count >= MaxKept) Forget(_ => true);
             f = Known[id] = new Face { At = now, Crest = crest, Early = true };
-            f.Need(size);
+            f.Want.Add(px);
         }
         f.Squad = squad;
         var s = new Slot { El = at, Crest = crest, Kind = kind, Find = find };
@@ -379,12 +371,12 @@ internal static class Faces
             if (Gone(s, now) || (s.Crest && _noCrests)) { Waiting.RemoveAt(_at); continue; }
             _at++;
             if (s.OffAt >= 0f) continue;
-            if (!s.Boxed && Scale(s.El)) { s.Boxed = true; Box(s.El, s.Size, s.Crest); }
+            if (s.Px == 0) { if (!Scale(s.El)) continue; s.Px = FaceSize.Px(s.Size, _scale); Box(s.El, s.Size, s.Crest); }
             string id = SafeId(s.Id);
             if (id == null) continue;
             if (!Known.TryGetValue(id, out var f)) { if (Known.Count >= MaxKept) Forget(_ => true); Known[id] = f = new Face { At = now, Crest = s.Crest }; }
-            f.Need(s.Size);
-            if (f.State == St.Ready && Put(s.El, f, s.Size, out _)) { Waiting.RemoveAt(--_at); continue; }
+            f.Want.Add(s.Px);
+            if (f.State == St.Ready && Put(s.El, f, s.Px, out _)) { Waiting.RemoveAt(--_at); continue; }
             if (f.State == St.None && now >= f.RetryAt && f.Tries < FacePace.Tries) f.State = St.Wanted;
             // two a frame (four badges, which cost less); the rows on screen first, the rest of a list while nothing on screen
             // is waiting
@@ -664,11 +656,9 @@ internal static class Faces
             double ms = Sw.Elapsed.TotalMilliseconds;
             _copyMs += ms;
             if (ms > _copyMax) _copyMax = ms;
-            if (made == null) None(s.For, now);
+            if (!made) None(s.For, now);
             else
             {
-                if (s.For.Tex != null) foreach (var t in s.For.Tex) if (t != null && Array.IndexOf(made, t) < 0) Old.Add(t);
-                s.For.Tex = made; s.For.Of = _scale;
                 s.For.State = St.Ready;
                 _done++;
                 _came += now - s.At; _cameMax = Math.Max(_cameMax, now - s.At);
@@ -719,35 +709,35 @@ internal static class Faces
     private static double _copyMs, _copyMax;
     private static int _small;   // pictures with fewer points than their circle: soft ones, for the log
 
-    // The picture at each of the rows' sizes. FM's image makes them itself, as for its own rows (its filter sharpens small
-    // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, the full
-    // picture it shows is scaled down here (Copy).
-    private static Texture2D[] Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, Face f, out string how)
+    // The picture at each of the widths wanted that isn't there yet. FM's image makes them itself, as for its own rows (its filter sharpens small
+    // ones): told how many points it fills, it is asked to make its picture again, at once. Where it doesn't, or where they are more than
+    // the 128 it goes up to, the full picture it shows is scaled down here (Copy). False: there is no picture.
+    private static bool Make(UnityEngine.UIElements.Image img, SI.UI.Image fm, Face f, out string how)
     {
-        var all = new Texture2D[FaceSize.Count];
-        var made = new Texture2D[all.Length];      // of them, those made now: the others were there
-        how = "";
+        float k = _scale > 0f ? _scale : 1.5f;
+        int row = FaceSize.Px(FaceSize.Row, k);
+        foreach (float size in FaceSize.All) f.Want.Add(FaceSize.Px(size, k));
+        how = "full " + Copied(img);
+        var made = new List<(int Px, Texture2D Tex)>();
         try
         {
-            for (int i = 0; i < all.Length; i++)
+            foreach (int px in f.Want)
             {
-                if (i >= FaceSize.All.Length && (f.Also >> i & 1) == 0) continue;
-                if (f.Tex != null && i < f.Tex.Length && f.Tex[i] != null && Mathf.Abs(f.Of - _scale) < 0.002f) { all[i] = f.Tex[i]; continue; }
-                int px = FaceSize.Px(FaceSize.At(i), _scale > 0f ? _scale : 1.5f);
-                if (how == "") how = "full " + Copied(img);
+                if (px <= 0 || f.Has(px)) continue;
                 if (fm != null && !_noAsk)
                     try { fm.m_contentPixelSize = new Vector2(px, px); fm.RebuildForLayout(); }
                     catch (Exception e) { _noAsk = true; Error("FM's own copy", e); }
-                if (img.sprite == null && img.image == null) { Destroy(made); how += ", then none"; return null; }
-                how += ", " + Copied(img);
-                all[i] = made[i] = Copy(img, px);
-                if (all[i] == null) { Destroy(made); return null; }
-                how += $" kept at {all[i].width}x{all[i].height}";
-                if (i == 0 && Math.Max(all[i].width, all[i].height) < px) _small++;
+                bool none = img.sprite == null && img.image == null;
+                var tex = none ? null : Copy(img, px);
+                if (tex == null) { Destroy(made.Select(m => m.Tex)); how += ", then none"; return false; }
+                made.Add((px, tex));
+                how += $", {Copied(img)} kept at {tex.width}x{tex.height}";
+                if (px == row && Math.Max(tex.width, tex.height) < px) _small++;
             }
-            return all;
         }
-        catch { Destroy(made); throw; }
+        catch { Destroy(made.Select(m => m.Tex)); throw; }
+        foreach (var (px, tex) in made) f.Tex[px] = tex;
+        return true;
     }
 
     private static string Copied(UnityEngine.UIElements.Image img)

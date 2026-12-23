@@ -13,37 +13,18 @@ internal static class FaceSize
     public const float Large = 44f;   // 0.10.15: a club's badge in a manager's header (badges only: a player's picture is not kept this large)
     public const float Icon = 18f;    // the hover icon after it: 16 and 2 before the name (PlayerIcon.Room)
 
-    // The three sizes, and which of them a picture asked for at this size is.
+    // The rows' three sizes, which every picture is made in; in any other only once a page asks for it.
     public static readonly float[] All = { Row, Small, Tiny };
-    // 0.10.15: the club pages' own (ClubPlan, ClubHistoryPlan), and Large. A picture is made in one of these only once a page asks for it.
-    public static readonly float[] More = { 16f, 28f, 34f, 40f, 52f, 88f, Large };
-    // For the build after 0.19 (Nathan 23 Dec 22:34, on 0.19.0: "Can we sharpen the badges"): any other size has a copy of its own too, once a
-    // page asks for it. Until then it took the next larger of the above and none was over 88, so Home's badges of 150 units and more were 134
-    // points drawn out over some 235, though FM's own picture of a badge is 512 (his log). Most: a picture notes its sizes as bits.
-    private const int Most = 31;
-    private static readonly List<float> Others = new();
-    public static int Count => All.Length + More.Length + Others.Count;
-    public static float At(int kind) => kind < All.Length ? All[kind] : kind < All.Length + More.Length ? More[kind - All.Length] : Others[kind - All.Length - More.Length];
-    public static int Kind(float size)
-    {
-        if (size <= Tiny) return 2;
-        int n = Count;
-        for (int i = 0; i < n; i++) if (Math.Abs(At(i) - size) < 0.05f) return i;
-        if (n < Most) { Others.Add(size); return n; }
-        return Near(size, _ => true);
-    }
 
-    // Of those there are, the one to show at this size: the next larger, else the largest. -1: there is none
-    public static int Near(float size, Func<int, bool> there)
+    // Copies are kept by how many points of the screen they are wide (Px). For the build after 0.19 (Nathan 23 Dec 22:34, on 0.19.0: "Can we
+    // sharpen the badges"): until then by a dozen sizes in units, none over 88, so Home's badges of 150 units and more were 134 points drawn
+    // out over some 235, though FM's own picture of a badge is 512 (his log). By points also because FM's screen has other units once a match is
+    // loaded (1.063 points each, not 1.524): the same row is 37 points wide in both, and nothing has to be made again on the way in and out.
+    // Until one of the right width is there: the next wider of those there are, else the widest; 0: none.
+    public static int Near(int px, IEnumerable<int> there)
     {
-        int best = -1;
-        for (int i = 0; i < Count; i++)
-        {
-            if (!there(i)) continue;
-            if (best < 0) { best = i; continue; }
-            float a = At(i), b = At(best);
-            if (a >= size ? b < size || a < b : a > b) best = i;
-        }
+        int best = 0;
+        foreach (int a in there) if (best == 0 || (a >= px ? best < px || a < best : a > best)) best = a;
         return best;
     }
 

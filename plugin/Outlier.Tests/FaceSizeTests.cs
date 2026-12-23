@@ -55,37 +55,21 @@ public class FaceSizeTests
         {
             Assert.Equal(size, FaceSize.Width(size, 0f));
             Assert.Equal(FaceSize.Gap(size), FaceSize.Pad(size, 0f));
-            Assert.Equal(size, FaceSize.All[FaceSize.Kind(size)]);
         }
     }
 
-    [Fact]
-    public void ThePagesOwnSizesAreKeptApartFromTheRows()
-    {
-        for (int i = 0; i < FaceSize.All.Length + FaceSize.More.Length; i++) Assert.Equal(i, FaceSize.Kind(FaceSize.At(i)));
-        Assert.Contains(FaceSize.Large, FaceSize.More);
-    }
-
-    // 0.13: a badge of 56 was Row's copy, 37 points drawn out over 85
-    [Theory, InlineData(56f), InlineData(38f), InlineData(27f), InlineData(26f), InlineData(58f)]
-    public void WhatIsLargerThanARowIsNotDrawnOutFromASmallerCopy(float size) => Assert.True(FaceSize.At(FaceSize.Kind(size)) >= size);
-
     // Nathan 23 Dec 22:34, on 0.19.0: "Can we sharpen the badges": Home's stood 134 points drawn out over 235
-    [Theory, InlineData(170f), InlineData(148.5f), InlineData(122f), InlineData(96f), InlineData(22f), InlineData(16f)]
-    public void ABadgeHasACopyOfExactlyTheSizeItIsShownAt(float size)
+    [Fact]
+    public void UntilItsOwnCopyIsThereTheNextWiderStandsInElseTheWidest()
     {
-        int k = FaceSize.Kind(size);
-        Assert.Equal(size, FaceSize.At(k), 0.05f); Assert.Equal(k, FaceSize.Kind(size)); Assert.InRange(k, 0, 30);
+        var there = new[] { 37, 30, 21, 134 };
+        Assert.Equal(134, FaceSize.Near(259, there)); Assert.Equal(37, FaceSize.Near(34, there)); Assert.Equal(30, FaceSize.Near(30, there)); Assert.Equal(21, FaceSize.Near(8, there));
+        Assert.Equal(0, FaceSize.Near(34, new int[0]));
     }
 
-    [Fact]
-    public void UntilItIsThereTheNextLargerStandsInElseTheLargest()
-    {
-        int row = FaceSize.Kind(24f), small = FaceSize.Kind(20f), big = FaceSize.Kind(88f);
-        Assert.Equal(big, FaceSize.Near(170f, i => i == row || i == small || i == big));
-        Assert.Equal(row, FaceSize.Near(22f, i => i == row || i == small || i == big));
-        Assert.Equal(-1, FaceSize.Near(22f, _ => false));
-    }
+    // With a match loaded FM's screen has 1.063 points a unit and Outlier's pages are drawn 1.434 times as large
+    [Theory, InlineData(24f), InlineData(20f), InlineData(122f)]
+    public void ARowsPictureIsAsWideInAMatchAsOutsideIt(float size) => Assert.InRange(FaceSize.Px(size * 1.434f, 1.063f) - FaceSize.Px(size, 1.524f), -1, 1);
 
     [Theory, InlineData(235), InlineData(134), InlineData(259), InlineData(186)]
     public void TheLastStepOfALargePictureIsAWholeHalving(int px)
