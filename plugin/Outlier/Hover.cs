@@ -85,6 +85,7 @@ internal static class Hover
 
     private static Card _card;
     private static int _cards;
+    private static readonly Still CardStill = new();   // 0.13: nothing more comes (it asks for twice as many figures now)
 
     public static void Tick(float now)
     {
@@ -100,7 +101,7 @@ internal static class Hover
             if (_card != null && !_card.Verified) Measure(_card);   // before the veil decides: an aligned card shows at once
             TickVeil(now);
             if (_card == null) return;
-            if (!_card.Built && _card.Full && League.Ready && (_card.Got >= _card.Asked || now - _card.Since > 1.5f) && Ranked(_card))
+            if (!_card.Built && _card.Full && League.Ready && (_card.Got >= _card.Asked || ScoreRule.Had(_card.Values) || CardStill.Look(_card.Got, now, 0.25f) && _card.Got > 0 || now - _card.Since > 1.5f) && Ranked(_card))
             {
                 _card.Built = true;
                 Fm.Release(_card.Handles);
@@ -182,13 +183,12 @@ internal static class Hover
         var fields = League.Fields;
         card.Values = new float[fields.Length];
         for (int i = 0; i < fields.Length; i++) card.Values[i] = float.NaN;
-        for (int i = 0; i < fields.Length; i++)
+        League.Asks(card.Values, (fi, what) =>
         {
-            int fi = i;
             card.Asked++;
             try
             {
-                card.Handles.Add(Fm.Request(player, fields[i], v =>
+                card.Handles.Add(Fm.Request(player, what, v =>
                 {
                     if (!float.IsNaN(card.Values[fi])) return;
                     card.Got++;
@@ -197,10 +197,10 @@ internal static class Hover
                 }));
             }
             catch { card.Got++; }
-        }
+        });
         card.Whose = OtherLeagues.Ask(player, card.Handles);
         card.Handles.Add(Fm.Request(player, "Name", v => card.Name = Fm.Text(v?.AsString() ?? "")));
-        _card = card;
+        _card = card; CardStill.Clear();
 
         // Placeholder while the numbers arrive (and while the league read finishes).
         card.Grid = grid;
@@ -766,7 +766,8 @@ internal static class Hover
         if (score != null && mins >= League.MinMinutes)
         {
             Lbl(head, "DATA SCORE", 11, Muted).style.marginRight = 8;
-            Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
+            var big = Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
+            if (!takeaway) Tip.Add(big, (_, __) => ScoreTip.Of("", t, values, w, pool));   // on the profile; the hover card is itself a tip
         }
         else Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12, Muted);
         res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers{(tag.Length > 0 ? " (" + tag + ")" : "")}, score {score?.score.ToString() ?? "-"}" + res.Desc;

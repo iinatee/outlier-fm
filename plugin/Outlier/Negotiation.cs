@@ -790,7 +790,7 @@ internal static class Negotiation
         }
         if (!again) w.Whose = OtherLeagues.Ask(src, Handles);
         Q("UniqueId", v => w.Unique = Number(v));
-        for (int i = 0; i < fields.Length; i++) { int fi = i; Q(fields[i], v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }); }
+        League.Asks(w.Values, (fi, what) => Q(what, v => { float x = (float)(Fm.Num(v) ?? double.NaN); w.Values[fi] = float.IsNaN(x) ? float.NegativeInfinity : x; }));
         Q("Age", v => w.Age = (float)(Fm.Num(v) ?? double.NaN));
         for (int i = 0; i < Ratings.Length; i++) { int ri = i; Q(Ratings[i], v => w.Rates[ri] = (float)(Fm.Num(v) ?? double.NaN), counts: Ratings[i] != "SeasonStats.AverageRating"); }
         var side = Side();

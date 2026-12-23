@@ -86,7 +86,7 @@ internal static class InstructionData
             if (_lens != League.LensVersion) Build();
             return;
         }
-        if (!(_got >= _asked || Quiet.Look(_got, now) && _got > 0 || now - _since > 1.5f)) return;
+        if (!(_got >= _asked || ScoreRule.Had(_values) || Quiet.Look(_got, now) && _got > 0 || now - _since > 1.5f)) return;
         var t = Hover.Template(_values);
         var pool = OtherLeagues.For(_whose, t);
         if (pool == null)       // their league is being read, a second or two the first time
@@ -125,14 +125,14 @@ internal static class InstructionData
         var fields = League.Fields;
         var vals = new float[fields.Length];
         for (int i = 0; i < vals.Length; i++) vals[i] = float.NaN;
-        _values = vals; _asked = fields.Length; _got = 0; _since = now; Quiet.Clear();
+        _values = vals; _asked = _got = 0; _since = now; Quiet.Clear();
         _whose = OtherLeagues.Ask(player, Handles);
-        for (int i = 0; i < fields.Length; i++)
+        League.Asks(vals, (fi, what) =>
         {
-            int fi = i;
+            _asked++;
             try
             {
-                Handles.Add(Fm.Request(player, fields[i], v =>
+                Handles.Add(Fm.Request(player, what, v =>
                 {
                     if (!float.IsNaN(vals[fi])) return;
                     if (ReferenceEquals(vals, _values)) _got++;
@@ -141,7 +141,7 @@ internal static class InstructionData
                 }));
             }
             catch { _got++; }
-        }
+        });
     }
 
     private static void Build()
@@ -174,7 +174,8 @@ internal static class InstructionData
         if (score != null && mins >= League.MinMinutes)
         {
             KeyFindings.Lbl(head, "Data score", 12f, KeyFindings.Muted).style.marginRight = 8;
-            KeyFindings.Lbl(head, score.Value.score.ToString(), 20f, KeyFindings.Hex(Scale.Band(score.Value.score)), true);
+            var big = KeyFindings.Lbl(head, score.Value.score.ToString(), 20f, KeyFindings.Hex(Scale.Band(score.Value.score)), true);
+            Tip.Add(big, (_, __) => ScoreTip.Of("", t, values, w, pool));
         }
         else KeyFindings.Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12f, KeyFindings.Muted);
         string against = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);

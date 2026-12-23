@@ -26,6 +26,7 @@ internal static partial class RecruitData
     private static readonly List<CountryRow> CountryRows = new();
     private static readonly List<Chip> Chips = new();
     private static Label _count, _ruler, _rulerB;
+    private static TextElement _rulerN;
     private static ScrollView _leagueView;
     private static VisualElement _leagues;         // the button it hangs from
     private static float _menuAt;
@@ -34,8 +35,21 @@ internal static partial class RecruitData
     private static void LeaguesGone() { LeagueRows.Clear(); CountryRows.Clear(); Chips.Clear(); _count = null; _leagueView = null; }
 
     // How wide a text is. FM's styles reach a label once it is laid out: until then an estimate, on the wide side.
-    private static float Wide(string s, float size, bool bold)
+    // name: a linked name (NameLink) is an SIText of FM's, and those letters run about a tenth wider than a label's: "Roda JC
+    // Kerkrade" measured 113 as a label, was given that, and is 125 (Nathan's picture of 0.12). It has a ruler of its kind.
+    private static float Wide(string s, float size, bool bold, bool name = false)
     {
+        if (name)
+        {
+            float label = Wide(s, size, bold), own = 0f;
+            try
+            {
+                if (_rulerN != null && _rulerN.panel != null && !float.IsNaN(_rulerN.layout.width))
+                    own = _rulerN.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * size / FontSize * (bold ? 1.06f : 1f);
+            }
+            catch { }
+            return own > label * 0.9f && own < label * 1.4f ? Mathf.Ceil(own + 2f) : Mathf.Ceil(label * 1.12f);
+        }
         var l = bold ? _rulerB : _ruler;
         try
         {
@@ -50,10 +64,12 @@ internal static partial class RecruitData
     }
 
     // Twenty leagues bring long names: one longer than its place is set smaller, so that it stands whole
-    private static float Sized(string s, float room, float size = FontSize, bool bold = false, float least = 12f)
+    // (0.13: a name down to 10.5, as "Markús Andri Daníelsson Martin" was cut at 12)
+    private static float Sized(string s, float room, float size = FontSize, bool bold = false, float least = 12f, bool name = false)
     {
+        if (name && least == 12f) least = 10.5f;
         if (s.Length * size * 0.7f <= room) return size;      // surely fits: no measuring
-        float w = Wide(s, size, bold);
+        float w = Wide(s, size, bold, name);
         return w <= room ? size : Mathf.Max(least, Mathf.Floor(size * (room - 1f) / w * 4f) / 4f);
     }
 
@@ -66,6 +82,12 @@ internal static partial class RecruitData
             return l;
         }
         _ruler = One(false); _rulerB = One(true);
+        var n = new SI.Bindable.SIText();
+        n.AddToClassList("sitext");
+        n.style.fontSize = FontSize; n.style.whiteSpace = WhiteSpace.NoWrap; n.style.position = Position.Absolute; n.style.left = 0; n.style.top = 0; n.style.visibility = Visibility.Hidden;
+        n.pickingMode = PickingMode.Ignore;
+        into.Add(n);
+        _rulerN = n;
     }
 
     private static string Country(string nation, List<LeaguePick.Entry> l) => nation != "" ? nation : l.Exists(e => e.Ours) ? "Your league" : "Other leagues";

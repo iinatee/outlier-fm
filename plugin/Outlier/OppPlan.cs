@@ -191,6 +191,7 @@ internal static class OppPlan
         ["Hdr"] = ("Most headers", "Most hdrs", "Headers won", "Hdrs"), ["Hdr%"] = ("Best header %", "Best hdr %", "Header %", "Hdr %"),
         ["xGP"] = ("Most xG prevented", "Most xGP", "xG prevented", "xGP"), ["Sv%"] = ("Best save %", "Best sv %", "Save %", "Sv %"),
         ["CS"] = ("Most clean sheets", "Most CS", "Clean sheets", "CS"),
+        ["Held%"] = ("Best at holding", "Best held", "Saves held", "Held"), ["Con"] = ("Fewest conceded", "Fewest in", "Goals against", "Conc."),
     };
     // a measure without words here takes League's own label
     internal static (string Lead, string LeadShort, string Own, string OwnShort) Say(string key, string label)

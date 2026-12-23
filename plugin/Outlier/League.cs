@@ -18,27 +18,11 @@ internal static class League
         public bool LowerIsBetter;
     }
 
-    // Declared before Measures: static fields initialise in source order (0.5.9/0.5.10 broke the type initialiser).
-    private static readonly Dictionary<string, string> Shorts = new()
-    {
-        ["Prog"] = "Prog P", ["Int"] = "Int", ["Hdr"] = "Hdr W", ["Hdr%"] = "Hdr %", ["PossW"] = "Poss W", ["Press"] = "Press",
-        ["Drb"] = "Drb", ["KP"] = "KP", ["Cr"] = "Crosses", ["Tck"] = "Tck", ["xGP"] = "xGP", ["CS"] = "CS", ["Sv%"] = "Sv %",
-    };
+    // The figures asked of FM a player: ScoreRule.Raws has the list. The first 18 are those the pizzas and tables show; the
+    // rest (0.13) are for the data score, and some for a keeper's pizza.
+    public static readonly Measure[] Measures = ScoreRule.Raws.Select(r => new Measure { Key = r.Key, Field = r.Field, Label = r.Label, Short = r.Short, LowerIsBetter = r.Low }).ToArray();
 
-    public static readonly Measure[] Measures =
-    {
-        M("xG", "ExpectedGoalsPer90", "xG"), M("Sh", "ShotsPer90", "Shots"), M("xA", "ExpectedAssistsPer90", "xA"),
-        M("KP", "KeyPassesPer90", "Key passes"), M("Cr", "OpenPlayCrossesCompletedPer90", "Crosses"),
-        M("Prog", "ProgressivePassesPer90", "Prog. passes"), M("Drb", "DribblesMadePer90", "Dribbles"),
-        M("Pas", "PassCompletedPer90", "Passes"), M("Pas%", "SeasonStatsSelectedCompetitionsData.PassCompletionPercentage", "Pass %"),
-        M("Press", "PressuresCompletedPer90", "Pressures"), M("PossW", "PossessionWonPer90", "Poss. won"),
-        M("Tck", "TacklesCompletedPer90", "Tackles"), M("Int", "InterceptionsPer90", "Interceptions"),
-        M("Hdr", "HeadersCompletedPer90", "Headers won"), M("Hdr%", "SeasonStatsSelectedCompetitionsData.HeaderCompletionPercentage", "Header %"),
-        M("xGP", "ExpectedGoalsPreventedPer90", "xG prevented"), M("Sv%", "TotalSavePercentage", "Save %"), M("CS", "CleanSheetsPer90", "Clean sheets"),
-    };
-
-    private static readonly int Hdr = At("Hdr"), HdrPct = At("Hdr%"), Pas = At("Pas"), PasPct = At("Pas%");
-    private static int At(string key) => System.Array.FindIndex(Measures, m => m.Key == key);
+    private static readonly int Hdr = ScoreRule.At("Hdr"), HdrPct = ScoreRule.At("Hdr%"), Pas = ScoreRule.At("Pas"), PasPct = ScoreRule.At("Pas%"), HeldPct = ScoreRule.At("Held%");
 
     // 0.10.13: a player's figures without the success rates that FM left at 0 (OfferFigures.Rate): "-", no percentile and no
     // part in the data score for those
@@ -47,22 +31,22 @@ internal static class League
         var v = (float[])values.Clone();
         v[HdrPct] = OfferFigures.Rate(v[HdrPct], v[Hdr]);
         v[PasPct] = OfferFigures.Rate(v[PasPct], v[Pas]);
+        if (v[HeldPct] <= 0f) v[HeldPct] = float.NaN;      // nobody plays 300 minutes in goal and holds none
         return v;
     }
-
-    private static Measure M(string k, string f, string l) => new() { Key = k, Field = f, Label = l, Short = Shorts.TryGetValue(k, out var sh) ? sh : l };
 
     public sealed class Template
     {
         public string Name, Short;
         public int Mask;
-        public int[] W; // weight per Measures index
+        public int[] W; // weight per Measures index: which measures a pizza or a table shows, and which of them lead (the data score has its own shares: ScoreRule)
     }
 
-    // Order CB, FB, DM, CM, W, AM, ST as on the weights board; GK provisional.
+    // Order CB, FB, DM, CM, W, AM, ST as on the weights board; a keeper's with the passes and balls won of 0.13 too, and
+    // the saves held and goals conceded where FM gives them (KeeperExtras).
     public static readonly Template[] Templates =
     {
-        T("Goalkeeper", "GK", 1,                         0,0,0,0,0, 0,0,0,1, 0,0,0,0,0,0, 3,3,1),
+        T("Goalkeeper", "GK", 1,                         0,0,0,0,0, 1,0,1,2, 0,1,0,0,0,0, 3,3,1),
         T("Centre-back", "CB", 16,                       0,0,0,0,0, 2,0,1,2, 1,2,3,3,3,3, 0,0,0),
         T("Full-back", "FB", 4 | 8 | 32 | 64,            0,0,2,1,3, 2,1,1,1, 2,2,3,2,1,0, 0,0,0),
         T("Holding mid", "DM", 128,                      0,0,0,1,0, 3,0,2,3, 2,3,3,3,1,1, 0,0,0),
@@ -72,7 +56,8 @@ internal static class League
         T("Striker", "ST", 16384,                        3,3,2,1,0, 0,2,0,1, 2,1,0,0,2,1, 0,0,0),
     };
 
-    private static Template T(string n, string s, int mask, params int[] w) => new() { Name = n, Short = s, Mask = mask, W = w };
+    private static Template T(string n, string s, int mask, params int[] w) { Array.Resize(ref w, Measures.Length); return new() { Name = n, Short = s, Mask = mask, W = w }; }
+    private static readonly (int I, int W)[] KeeperExtras = { (HeldPct, 2), (ScoreRule.At("Con"), 1) };
 
     // 0.8.1 (WTS idea 8): role lenses, Outlier's own weights (measures in the order above: xG Sh xA KP Cr | Prog Drb Pas
     // Pas% | Press PossW Tck Int Hdr Hdr% | xGP Sv% CS). Lenses only: mask 0, so no player's peers are ever a role and
@@ -156,21 +141,9 @@ internal static class League
         return (pool ?? Home).Pct(t.Short, measure, v, Measures[measure].LowerIsBetter);
     }
 
-    // Peers come from t (the player's own position); weights from w (default: the same template).
-    public static (int score, int counted)? Score(Template t, float[] values, Template w = null, PeerPool pool = null)
-    {
-        w ??= t;
-        double num = 0, den = 0;
-        int n = 0;
-        for (int i = 0; i < Measures.Length; i++)
-        {
-            if (w.W[i] == 0) continue;
-            var p = Pct(t, i, values[i], pool);
-            if (p == null) continue;
-            num += w.W[i] * p.Value; den += w.W[i]; n++;
-        }
-        return den > 0 ? ((int)Math.Round(num / den), n) : null;
-    }
+    // The data score (ScoreRule). Peers come from t (the player's own position); shares from w (default: the same template).
+    public static (int score, int counted)? Score(Template t, float[] values, Template w = null, PeerPool pool = null) =>
+        t == null || values == null ? null : (pool ?? Home).Score(t.Short, values, (w ?? t).Short) is { } s ? (s.Score, s.Counted) : null;
 
     // ---- the read ------------------------------------------------------------------
 
@@ -252,6 +225,11 @@ internal static class League
     // _teamsPending: -1 until FM answers the team list, then teams still to give their players.
     // _cursor: -1 collecting teams, >= 0 asking players (15 a frame), -2 all asked.
     private static int _teamsPending, _teamsAsked, _cursor = -1, _issued, _answered, _seenAnswers = -1;
+    // 0.13: who a player is (position, minutes) is asked first and the figures once that is known: only those of their kind (a
+    // keeper's or an outfield player's), all of them for a player who can be ranked, the ones shown on screens for one with
+    // fewer minutes, none for one who hasn't played. So twice the figures take a fifth more asks, not twice as many.
+    private static readonly Queue<int> _due = new();
+    private static int _unknown;     // players whose position or minutes FM still has to answer
     private static int _gen, _failures, _failNotes;   // _gen: the read in progress (answers to an older read are dropped)
     private static long _teamListMs = -1;
     private static float _quietSince;
@@ -265,7 +243,26 @@ internal static class League
     private const float FirstQuiet = 4f;
     private const int MinPlayers = 20;   // players with a position; a league has hundreds
 
-    public static string[] Fields => Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
+    public static readonly string[] Fields = Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
+
+    // 0.13: figures that FM gave no number of for anybody in our league: not asked for again by the screens, so that none of
+    // them waits for an answer that doesn't come. The next read of the league asks for them all the same.
+    private static readonly bool[] _silent = new bool[Measures.Length];
+    public static bool Silent(int i) => i < _silent.Length && _silent[i];
+
+    // Everything a player's figures take, one ask at a time: ask is given the place in the row and what to ask FM for. A
+    // figure not asked for counts as answered with no number.
+    public static int Asks(float[] row, Action<int, string> ask)
+    {
+        int n = 0;
+        for (int i = 0; i < Fields.Length; i++)
+        {
+            if (Silent(i)) { row[i] = float.NegativeInfinity; continue; }
+            n++;
+            ask(i, Fields[i]);
+        }
+        return n;
+    }
 
     private static float _lastTick = -1;
 
@@ -291,6 +288,7 @@ internal static class League
         }
         else if (_lastTick >= 0) dt = t - _lastTick;
         _lastTick = t;
+        if (_warm >= 0 && Idle.Take(t, out _)) Probe.Safe("league scores", Warm);
         // 0.7.64 (Nathan 23:58, the Competitions screen): nothing new is sent to FM while FM fills a screen; the read's
         // clock waits with it
         // 0.7.65: the first read after a load starts once no screen has opened for a while (FM is still filling the Portal);
@@ -349,6 +347,8 @@ internal static class League
                 }
                 else
                 {
+                    if (_due.Count > 0) { _cursor = Players.Count; _next = 0; return; }
+                    if (_unknown > 0) _next = 0;
                     // Some fields never answer for some players: finish once answers stop arriving for 5 s, or (0.10.14:
                     // the last 200 of 9,900 never came, and the 5 s were waited out on every read) for 1.5 s with 95% in
                     if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
@@ -367,7 +367,7 @@ internal static class League
         Sw.Restart();
         int gen = ++_gen;
         Fm.Release(Handles);   // anything an earlier read was still holding
-        Players.Clear(); PlayerTeam.Clear(); _teamNames = Array.Empty<string>(); Rows.Clear(); Names.Clear(); _issued = _answered = 0; _cursor = -1; _seenAnswers = -1;
+        Players.Clear(); PlayerTeam.Clear(); _teamNames = Array.Empty<string>(); Rows.Clear(); Names.Clear(); _issued = _answered = _unknown = 0; _due.Clear(); _warm = -1; _cursor = -1; _seenAnswers = -1;
         _teamsPending = -1; _teamsAsked = 0; _teamListMs = -1;
         _startedAt = UnityEngine.Time.realtimeSinceStartup;
         _deadline = _startedAt + 90;
@@ -419,52 +419,68 @@ internal static class League
 
     private static void IssueSome()
     {
-        var fields = Fields.Append(RatingField).ToArray();
-        int gen = _gen;
         long until = Math.Min(Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * IssueMs / 1000.0), _until);
-        int end = _cursor;
-        for (int i = _cursor; i < Players.Count; i++)
+        for (int k = 0; _due.Count > 0 || _cursor < Players.Count; k++)
         {
             long t0 = Stopwatch.GetTimestamp();
-            if (i > _cursor && t0 + _playerTicks > until) break;
-            end = i + 1;
-            var row = new float[fields.Length];
-            for (int f = 0; f < row.Length; f++) row[f] = float.NaN;
-            Rows.Add(row);
-            int ni = Names.Count;
-            Names.Add("");
-            _issued++;
-            try
-            {
-                bool got = false;
-                Handles.Add(Fm.Request(Players[i], "Name", v =>
-                {
-                    if (got || gen != _gen) return;
-                    got = true;
-                    _answered++;
-                    if (ni < Names.Count) Names[ni] = Fm.Text(v?.AsString() ?? "");
-                }));
-            }
-            catch { _answered++; }
-            for (int f = 0; f < fields.Length; f++)
-            {
-                int fi = f;
-                _issued++;
-                try
-                {
-                    Handles.Add(Fm.Request(Players[i], fields[f], v =>
-                    {
-                        if (!float.IsNaN(row[fi]) || gen != _gen) return;
-                        _answered++;
-                        row[fi] = (float)(Fm.Num(v) ?? double.NaN);
-                        if (float.IsNaN(row[fi])) row[fi] = float.NegativeInfinity; // answered, not a number
-                    }));
-                }
-                catch { _answered++; }
-            }
-            _playerTicks = Stopwatch.GetTimestamp() - t0;
+            if (k > 0 && t0 + _playerTicks > until) return;
+            if (_due.Count > 0) { AskFigures(_due.Dequeue()); _playerTicks = Stopwatch.GetTimestamp() - t0; }
+            else AskWho(_cursor++);
         }
-        _cursor = end >= Players.Count ? -2 : end;
+        _cursor = -2;
+    }
+
+    // Name, position, minutes and average rating
+    private static void AskWho(int p)
+    {
+        int gen = _gen, nm = Measures.Length;
+        var row = new float[nm + 3];
+        Array.Fill(row, float.NaN);
+        Rows.Add(row);
+        Names.Add("");
+        _unknown++;
+        bool named = false, known = false;
+        Ask(p, "Name", v =>
+        {
+            if (named || gen != _gen) return;
+            named = true;
+            _answered++;
+            if (p < Names.Count) Names[p] = Fm.Text(v?.AsString() ?? "");
+        });
+        void Then()
+        {
+            if (known || float.IsNaN(row[nm]) || float.IsNaN(row[nm + 1])) return;
+            known = true;
+            _unknown--;
+            if (!float.IsInfinity(row[nm]) && row[nm + 1] > 0f) _due.Enqueue(p);
+        }
+        Number(p, PositionField, row, nm, gen, Then);
+        Number(p, MinutesField, row, nm + 1, gen, Then);
+        Number(p, RatingField, row, nm + 2, gen, null);
+    }
+
+    private static void AskFigures(int p)
+    {
+        int gen = _gen, nm = Measures.Length;
+        var row = Rows[p];
+        bool ranked = row[nm + 1] >= MinMinutes;
+        for (int i = 0; i < nm; i++) if (ScoreRule.Asked(i, (int)row[nm]) && (ranked || i < ScoreRule.Shown)) Number(p, Fields[i], row, i, gen, null);
+    }
+
+    private static void Number(int p, string field, float[] row, int at, int gen, Action then) => Ask(p, field, v =>
+    {
+        if (!float.IsNaN(row[at]) || gen != _gen) return;
+        _answered++;
+        row[at] = (float)(Fm.Num(v) ?? double.NaN);
+        if (float.IsNaN(row[at])) row[at] = float.NegativeInfinity; // answered, not a number
+        then?.Invoke();
+    });
+
+    private static void Ask(int p, string field, Action<TypedValue> sink)
+    {
+        _issued++;
+        try { Handles.Add(Fm.Request(Players[p], field, sink)); }
+        catch { _answered++; }
     }
 
     // 0.7.78 (code sweep 18 Dec): FM's loading screen closed outside a match (a save loaded, or back at the start screen).
@@ -497,10 +513,41 @@ internal static class League
             Fm.Release(Handles);
             _stage = Stage.WaitCareer;
             _next = 0; _nextReadAt = 0; _readAt = -1; _failures = 0;
-            _cursor = -1; _teamsPending = -1; _teamsAsked = 0; _issued = _answered = 0; _seenAnswers = -1;
+            _cursor = -1; _teamsPending = -1; _teamsAsked = 0; _issued = _answered = _unknown = 0; _due.Clear(); _warm = -1; _seenAnswers = -1;
             Players.Clear(); PlayerTeam.Clear(); _teamNames = Array.Empty<string>(); Rows.Clear(); Names.Clear();
         }
         if (_saveNotes++ < 4) Out.Line($"league: FM loaded a save (its loading screen closed): {(dataOld ? "the last save's league dropped" : "no league data from the last save")}, {(readOld || _stage == Stage.WaitCareer ? "read again for this one" : "the read under way is this save's")}");
+    }
+
+    // 0.13: each position's ranks for the data score are worked out ahead, one position a frame, so that no page does it as
+    // it opens. The first two reads are written down: what the scores came to, and the new figures (none read before 0.13).
+    private static int _warm = -1, _warmNotes;
+    private static double _warmMs, _warmMax;
+    private static readonly List<string> _warmSays = new();
+    private static void Warm()
+    {
+        int nm = Measures.Length;
+        long t0 = Stopwatch.GetTimestamp();
+        var t = Templates[_warm++];
+        if (_warmNotes >= 2) { if (Rows.Count > 0) Home.Score(t.Short, Rows[0], t.Short); }
+        else
+        {
+            var l = Rows.Where(r => r[nm + 1] >= MinMinutes && !float.IsInfinity(r[nm]) && ((int)r[nm] & t.Mask) != 0).Select(r => Home.Score(t.Short, r, t.Short)).Where(s => s != null).Select(s => s.Value).ToList();
+            if (l.Count > 0) _warmSays.Add($"{t.Short} {l.Count}: {l.Count(s => s.Score >= 70)} at 70+, {l.Count(s => s.Score >= 90)} at 90+, {l.Max(s => s.Counted)} figures");
+        }
+        double ms = Ms(Stopwatch.GetTimestamp() - t0);
+        _warmMs += ms; _warmMax = Math.Max(_warmMax, ms);
+        if (_warm < Templates.Length) return;
+        _warm = -1;
+        if (_warmNotes++ >= 2) return;
+        Out.Line($"league: data scores in {_warmMs:0.0} ms, {_warmMax:0.0} at most a frame: " + string.Join("; ", _warmSays));
+        var mid = new List<string>();
+        for (int i = ScoreRule.Shown; i < nm; i++)
+        {
+            var v = Rows.Where(r => r[nm + 1] >= MinMinutes && !float.IsNaN(r[i]) && !float.IsInfinity(r[i])).Select(r => r[i]).OrderBy(x => x).ToList();
+            mid.Add(v.Count == 0 ? $"{Measures[i].Key} none" : $"{Measures[i].Key} {v[v.Count / 10]:0.##}/{v[v.Count / 2]:0.##}/{v[v.Count * 9 / 10]:0.##}");
+        }
+        Out.Line("league: new figures (a tenth lie below, the middle, a tenth lie above): " + string.Join(", ", mid));
     }
 
     private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
@@ -539,6 +586,9 @@ internal static class League
             home.Set(t.Short, peers, nm);
         }
         Home = home;
+        for (int i = 0; i < nm; i++) _silent[i] = Rows.All(r => float.IsNaN(r[i]) || float.IsInfinity(r[i]));
+        // a keeper's pizza shows what FM has: those of its newer figures that came with numbers to rank
+        foreach (var (i, w) in KeeperExtras) Templates[0].W[i] = home.Spread("GK", i) is { Length: > 0 } ? w : 0;
         var rated = new List<(float, float)>(Rows.Count);
         foreach (var r in Rows) rated.Add((r[minI + 1], r[minI]));
         string limits = Ratings.Save();
@@ -570,7 +620,8 @@ internal static class League
             Out.Line(Ratings.Ready ? $"league: average ratings ranked among {Ratings.Players} players with {Ratings.MinMinutes}+ minutes: each step from {Ratings.Save()}" : $"league: average ratings not ranked: under {Ratings.MinPlayers} players with a rating and 90 minutes");
         if (_teamNoteReads++ < 2)
             Out.Line($"league: teams {ByTeam.Count} named of {_teamNames.Length}: " + string.Join(", ", ByTeam.Select(kv => $"{kv.Value[0].Team} {kv.Value.Count}")));
-        var missing = Enumerable.Range(0, nm).Where(i => Templates.All(t => Home.Spread(t.Short, i).Length == 0)).Select(i => Measures[i].Field).ToList();
+        var missing = Enumerable.Range(0, nm).Where(i => Templates.All(t => Home.Spread(t.Short, i).Length == 0)).Select(i => Measures[i].Field + (_silent[i] ? "" : " (the same for all)")).ToList();
         if (missing.Count > 0) Out.Line("league: no numbers for " + string.Join(", ", missing));
+        _warm = 0; _warmMs = _warmMax = 0; _warmSays.Clear();
     }
 }

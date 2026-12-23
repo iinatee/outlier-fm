@@ -21,6 +21,10 @@ internal static class Tip
         public Color Accent = KeyFindings.Muted;
         public readonly List<(string Label, string Value)> Rows = new();
         public string Note;
+        // 0.13, for a data score: the score itself at the right of the title, a line under it, and rows of a share, a bar and a
+        // score out of 100 (-1: none)
+        public string Big, Lead;
+        public readonly List<(string Label, int Share, int Score)> Bars = new();
         public readonly Dictionary<int, Color> Colours = new();   // row index -> value colour
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
@@ -306,7 +310,8 @@ internal static class Tip
     private static int Key(Info i)
     {
         var h = new HashCode();
-        h.Add(i.Title); h.Add(i.Note);
+        h.Add(i.Title); h.Add(i.Note); h.Add(i.Big); h.Add(i.Lead);
+        foreach (var b in i.Bars) { h.Add(b.Label); h.Add(b.Score); }
         foreach (var r in i.Rows) { h.Add(r.Label); h.Add(r.Value); }
         return h.ToHashCode();
     }
@@ -351,8 +356,45 @@ internal static class Tip
     {
         _bar.style.backgroundColor = info.Accent;
         _title.Clear(); _rows.Clear(); _note.Clear();
-        var t = KeyFindings.Lbl(_title, info.Title, 13.5f, KeyFindings.Text, true);
+        // a tip with bars has one width whatever they say; the others are as wide as their words
+        _box.style.minWidth = info.Bars.Count > 0 ? 392 : 200;
+        _box.style.maxWidth = info.Bars.Count > 0 ? 392 : 360;
+        var top = info.Big == null ? _title : KeyFindings.Row(_title);
+        if (info.Big != null) { top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.Center; }
+        var t = KeyFindings.Lbl(top, info.Title, 13.5f, KeyFindings.Text, true);
         t.style.whiteSpace = WhiteSpace.Normal;
+        if (info.Big != null)
+        {
+            t.style.flexShrink = 1; t.style.minWidth = 0; t.style.marginRight = 12;
+            KeyFindings.Lbl(top, info.Big, 20f, info.Accent, true).style.flexShrink = 0;
+        }
+        if (!string.IsNullOrEmpty(info.Lead))
+        {
+            var lead = KeyFindings.Lbl(_title, info.Lead, 12f, KeyFindings.Soft);
+            lead.style.whiteSpace = WhiteSpace.Normal; lead.style.marginTop = 2;
+        }
+        foreach (var (label, share, score) in info.Bars)
+        {
+            var r = KeyFindings.Row(_rows);
+            r.pickingMode = PickingMode.Ignore;
+            r.style.alignItems = Align.Center; r.style.height = 21; r.style.borderTopWidth = 1; r.style.borderTopColor = KeyFindings.Hex(0x263240);
+            var name = KeyFindings.Lbl(r, label, 12, KeyFindings.Text);
+            name.style.width = 140; name.style.flexShrink = 0; name.style.whiteSpace = WhiteSpace.NoWrap;
+            var part = KeyFindings.Lbl(r, share + "%", 11.5f, KeyFindings.Muted);
+            part.style.width = 34; part.style.flexShrink = 0;
+            var track = new VisualElement { pickingMode = PickingMode.Ignore };
+            var ts = track.style; ts.flexGrow = 1; ts.height = 5; ts.backgroundColor = KeyFindings.Hex(0x1F2935); ts.overflow = Overflow.Hidden;
+            KeyFindings.Radius(track, 2.5f);
+            r.Add(track);
+            if (score >= 0)
+            {
+                var full = new VisualElement { pickingMode = PickingMode.Ignore };
+                full.style.width = Length.Percent(score); full.style.height = 5; full.style.backgroundColor = ScoreTip.Colour(score);
+                track.Add(full);
+            }
+            var v = KeyFindings.Lbl(r, score < 0 ? "-" : score.ToString(), 12.5f, score < 0 ? KeyFindings.Muted : ScoreTip.Colour(score), true);
+            v.style.width = 32; v.style.flexShrink = 0; v.style.unityTextAlign = TextAnchor.MiddleRight;
+        }
         for (int ri = 0; ri < info.Rows.Count; ri++)
         {
             var (label, value) = info.Rows[ri];
