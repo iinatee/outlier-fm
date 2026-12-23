@@ -55,20 +55,28 @@ public class FaceSizeTests
         {
             Assert.Equal(size, FaceSize.Width(size, 0f));
             Assert.Equal(FaceSize.Gap(size), FaceSize.Pad(size, 0f));
-            Assert.Equal(size, FaceSize.All[FaceSize.Kind(size)]);
         }
     }
 
+    // Nathan 23 Dec 22:34, on 0.19.0: "Can we sharpen the badges": Home's stood 134 points drawn out over 235
     [Fact]
-    public void ThePagesOwnSizesAreKeptApartFromTheRows()
+    public void UntilItsOwnCopyIsThereTheNextWiderStandsInElseTheWidest()
     {
-        for (int i = 0; i < FaceSize.All.Length + FaceSize.More.Length; i++) Assert.Equal(i, FaceSize.Kind(FaceSize.At(i)));
-        Assert.Contains(FaceSize.Large, FaceSize.More);
+        var there = new[] { 37, 30, 21, 134 };
+        Assert.Equal(134, FaceSize.Near(259, there)); Assert.Equal(37, FaceSize.Near(34, there)); Assert.Equal(30, FaceSize.Near(30, there)); Assert.Equal(21, FaceSize.Near(8, there));
+        Assert.Equal(0, FaceSize.Near(34, new int[0]));
     }
 
-    // 0.13: a badge of 56 was Row's copy, 37 points drawn out over 85
-    [Theory, InlineData(56f), InlineData(38f), InlineData(27f), InlineData(26f), InlineData(58f)]
-    public void WhatIsLargerThanARowIsNotDrawnOutFromASmallerCopy(float size) => Assert.True(FaceSize.At(FaceSize.Kind(size)) >= size);
+    // With a match loaded FM's screen has 1.063 points a unit and Outlier's pages are drawn 1.434 times as large
+    [Theory, InlineData(24f), InlineData(20f), InlineData(122f)]
+    public void ARowsPictureIsAsWideInAMatchAsOutsideIt(float size) => Assert.InRange(FaceSize.Px(size * 1.434f, 1.063f) - FaceSize.Px(size, 1.524f), -1, 1);
+
+    [Theory, InlineData(235), InlineData(134), InlineData(259), InlineData(186)]
+    public void TheLastStepOfALargePictureIsAWholeHalving(int px)
+    {
+        var steps = FaceSize.Steps(512, 512, px, px);
+        if (px * 2 <= 512) Assert.Equal((px * 2, px * 2), steps[^2]); else Assert.Single(steps);
+    }
 
     [Fact]
     public void TheRowsRoomIsThePictureItsSpaceAndTheIcon()
