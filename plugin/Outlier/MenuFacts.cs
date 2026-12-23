@@ -21,6 +21,66 @@ internal static class MenuFacts
         public double Transfer = double.NaN, Scouting = double.NaN;
     }
 
+    // 0.19: a figure asked for again stands as it was until FM gives the new one, so none blinks and none waits for another. One that FM
+    // answers with nothing goes after a second (its value may follow the empty answer), one it doesn't answer after eight.
+    internal sealed class Standing
+    {
+        internal const float Empty = 1f, Silent = 8f;
+        private readonly Dictionary<string, (float By, Action Clear)> _open = new();
+
+        public void Asked(string what, float now, Action clear) => _open[what] = (now + Silent, clear);
+        public void Said(string what) => _open.Remove(what);
+        public void Nothing(string what, float now, Action clear) { if (!_open.TryGetValue(what, out var o) || o.By > now + Empty) _open[what] = (now + Empty, clear); }
+        public void Clear() => _open.Clear();
+
+        // Each frame. True: a figure went
+        public bool Look(float now)
+        {
+            if (_open.Count == 0) return false;
+            List<string> gone = null;
+            foreach (var e in _open) if (now >= e.Value.By) (gone ??= new()).Add(e.Key);
+            if (gone == null) return false;
+            foreach (var what in gone) { _open[what].Clear(); _open.Remove(what); }
+            return true;
+        }
+    }
+
+    // When our club's figures are read again. Figures: the dozen beside the pages. All: with the club itself, which may be another, and
+    // the players' contracts, two asks for each player.
+    internal enum Reading { None, Figures, All }
+    internal sealed class Readings
+    {
+        internal const float Again = 4f, Turned = 0.4f, Old = 120f, Try = 5f, Long = 20f;
+        private const int Most = 60;
+        private bool _day, _full, _turned;
+        private float _at = -100f, _allAt = -100f, _turnAt = -100f;
+        private int _tries;
+
+        public void Day() { _day = true; _tries = 0; }                       // a Continue
+        public bool AfterDay => _day;
+        public void Turn(float now) { _turned = true; _turnAt = now; }       // another page
+
+        // known: there are figures. card: the Continue card is up, days may still be going by. quiet: FM isn't filling a screen
+        public Reading Due(float now, bool known, bool card, Func<bool> quiet)
+        {
+            if (!known) return !card && now - _allAt >= Try && _tries <= Most && quiet() ? Reading.All : Reading.None;
+            if (card) return now - _at >= Long ? Reading.Figures : Reading.None;
+            if (_day) return Reading.Figures;
+            if (_full && quiet()) return Reading.All;
+            if (!_turned || now - _turnAt < Turned) return Reading.None;
+            if (now - _allAt >= Old && quiet()) return Reading.All;
+            return now - _at >= Again ? Reading.Figures : Reading.None;
+        }
+
+        public void Begun(Reading what, float now, bool known, bool card)
+        {
+            if (what == Reading.None) return;
+            _at = now; _turned = false;
+            if (what == Reading.All) { _allAt = now; _full = _day = false; _tries = known ? 0 : _tries + 1; }
+            else if (_day && !card) { _day = false; _full = true; }           // the rest once it is quiet
+        }
+    }
+
     // The fact a row of the main menu bar shows. parent: the row the side menu opened from ("" for a menu under the bar);
     // rows: the menu's row names. "Overview" and "First Team" are in several menus, so what is beside them decides.
     internal static Fact Of(string parent, ICollection<string> rows, string row)
@@ -40,13 +100,6 @@ internal static class MenuFacts
             case "Contracts": return parent == "Planner" ? Fact.Ending : Fact.None;
             default: return Fact.None;
         }
-    }
-
-    // The words from the reading now, or from the last one for a figure this one has no answer to yet.
-    internal static string Words(Fact f, Club now, Club last)
-    {
-        string s = Words(f, now);
-        return s == "" && last != null ? Words(f, last) : s;
     }
 
     // FM's figures for cash are in pounds; in another currency they would need FM's rate, so they are left out.
@@ -90,6 +143,10 @@ internal static class MenuFacts
     private static string Brief(double v, string symbol) => !(v >= 1e6 && v < 9.95e6) ? Cash(v, symbol)
         : Cash(v, symbol) == "" ? "" : symbol + (Math.Round(v / 1e5, MidpointRounding.AwayFromZero) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "M";
 
+    // More room between a tab's name and its end, for the figure there (11 high, so 6.2 for each numeral, 1 from the end, 5 from the name): the
+    // tab's own edge (13, navigation.uss) has room for one numeral
+    internal static float TabGap(string figure) => Math.Max(0f, 6.2f * figure.Length + 6f - 13f);
+
     // beside a tab: only what there is to see there
     private static string Count(int n) => n <= 0 ? "" : n.ToString(CultureInfo.InvariantCulture);
 
@@ -131,6 +188,10 @@ internal static class MenuFacts
         }
 
         public bool Due(float now) => _silent < 0 && Players > 0 && _asked.Count >= Players && _loan.Count < Players && now - _last > Wait;
+
+        // Counted, or given up: FM needn't be asked any more
+        public bool Over(float now) => Players > 0 && _asked.Count >= Players && now - _last > Wait && (Ending() >= 0 || now - _last > Long);
+        private const float Long = 30f;
 
         public void Settle()
         {

@@ -136,6 +136,13 @@ internal static class InsightPlot
             if (Graphs[i].Host.Pointer == host.Pointer) Graphs.RemoveAt(i);
     }
 
+    // The graph in this element is there to be seen, or it is none of these
+    internal static bool Stands(VisualElement host)
+    {
+        foreach (var g in Graphs) if (g.Host.Pointer == host.Pointer) return g.Shown;
+        return true;
+    }
+
     internal static Insight.Plan PlanOf(VisualElement chart)
     {
         if (chart == null) return null;
@@ -150,7 +157,7 @@ internal static class InsightPlot
     internal static void Tick(float now)
     {
         if (Graphs.Count == 0) return;
-        bool worked = false;
+        int worked = 0, most = TileRows.Hidden ? 4 : 1;   // a graph a frame, but for a page that isn't seen before all of them are there (0.19)
         for (int i = Graphs.Count - 1; i >= 0; i--)
         {
             var g = Graphs[i];
@@ -166,10 +173,10 @@ internal static class InsightPlot
                     continue;
                 }
                 g.Seen = true;
-                if (worked) continue;   // one graph a frame
+                if (worked >= most) continue;
                 g.LookAt = now + (g.Shown ? LookEvery : 0.05f);
                 if (g.Shown) g.Ch?.Keep(g.Plan);
-                worked = Refresh(g, now);
+                if (Refresh(g, now)) worked++;
             }
             catch (Exception e)
             {

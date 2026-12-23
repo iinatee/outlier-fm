@@ -179,14 +179,112 @@ public class MenuFactsTests
     [InlineData(null, null)]
     public void Per90(string a, string b) => Assert.Equal(b, MenuFacts.Per90(a));
 
+    // Nathan 23 Dec 19:49: "Sidebar is slow to update."
     [Fact]
-    public void A_new_reading_keeps_the_last_figures_until_it_has_its_own()
+    public void A_figure_stands_until_FM_gives_the_new_one()
     {
-        var last = new MenuFacts.Club { Players = 33, Injured = 4, Transfer = 9_170_000, Symbol = "£" };
-        var now = new MenuFacts.Club { Injured = 0 };
-        Assert.Equal("33 players", MenuFacts.Words(Fact_.Players, now, last));
-        Assert.Equal("none injured", MenuFacts.Words(Fact_.Injured, now, last));
-        Assert.Equal("", MenuFacts.Words(Fact_.Players, now, null));
+        var c = new MenuFacts.Club { Players = 33, Injured = 4, Unread = 2 };
+        var s = new MenuFacts.Standing();
+        s.Asked("players", 10f, () => c.Players = -1); s.Asked("injured", 10f, () => c.Injured = -1); s.Asked("unread", 10f, () => c.Unread = -1);
+        c.Injured = 0; s.Said("injured");                                                   // answered
+        s.Nothing("unread", 10.1f, () => c.Unread = -1);                                    // answered with nothing: a figure may follow
+        Assert.False(s.Look(10.9f));
+        Assert.Equal((33, 0, 2), (c.Players, c.Injured, c.Unread));
+        Assert.True(s.Look(11.2f));
+        Assert.Equal((33, 0, -1), (c.Players, c.Injured, c.Unread));
+        s.Asked("players", 17f, () => c.Players = -1);                                      // asked again before the wait was over: a new wait
+        Assert.False(s.Look(19f));
+        Assert.True(s.Look(25.1f));                                                         // never answered
+        Assert.Equal(-1, c.Players);
+        s.Nothing("injured", 30f, () => c.Injured = -1); s.Said("injured");                 // nothing, then the figure
+        Assert.False(s.Look(99f));
+        Assert.Equal(0, c.Injured);
+    }
+
+    [Fact]
+    public void Figures_are_read_as_soon_as_the_Continue_card_has_gone()
+    {
+        var r = new MenuFacts.Readings(); bool quiet = true;
+        MenuFacts.Reading At(float now, bool known = true, bool card = false) { var d = r.Due(now, known, card, () => quiet); r.Begun(d, now, known, card); return d; }
+        Assert.Equal(MenuFacts.Reading.All, At(0, known: false));                           // the career is loaded
+        Assert.Equal(MenuFacts.Reading.None, At(1));
+        r.Day(); quiet = false;
+        Assert.True(r.AfterDay);
+        Assert.Equal(MenuFacts.Reading.None, At(2, card: true));
+        Assert.Equal(MenuFacts.Reading.Figures, At(3));                                     // at once, though FM is filling its screen
+        Assert.False(r.AfterDay);
+        Assert.Equal(MenuFacts.Reading.None, At(4));
+        quiet = true;
+        Assert.Equal(MenuFacts.Reading.All, At(5.5f));                                      // the club and the contracts in a quiet moment
+        Assert.Equal(MenuFacts.Reading.None, At(60));                                       // and no more: nothing has happened
+        r.Day();
+        Assert.Equal(MenuFacts.Reading.Figures, At(61));                                    // a Continue right after the other
+        r.Day();
+        Assert.Equal(MenuFacts.Reading.None, At(61.5f, card: true));
+        Assert.Equal(MenuFacts.Reading.Figures, At(62));
+        Assert.Equal(MenuFacts.Reading.All, At(65));
+    }
+
+    [Fact]
+    public void Days_that_go_by_for_long_are_followed_and_the_end_is_read_too()
+    {
+        var r = new MenuFacts.Readings();
+        MenuFacts.Reading At(float now, bool card) { var d = r.Due(now, true, card, () => false); r.Begun(d, now, true, card); return d; }
+        r.Begun(MenuFacts.Reading.All, 0, true, false); r.Day();
+        Assert.Equal(MenuFacts.Reading.None, At(19, true));
+        Assert.Equal(MenuFacts.Reading.Figures, At(21, true));
+        Assert.Equal(MenuFacts.Reading.None, At(30, true));
+        Assert.Equal(MenuFacts.Reading.Figures, At(31, false));
+        Assert.Equal(MenuFacts.Reading.None, At(32, false));
+    }
+
+    [Fact]
+    public void Figures_are_read_with_another_page_but_not_with_each_press()
+    {
+        var r = new MenuFacts.Readings(); int asked = 0;
+        MenuFacts.Reading At(float now) { var d = r.Due(now, true, false, () => { asked++; return true; }); r.Begun(d, now, true, false); return d; }
+        r.Begun(MenuFacts.Reading.All, 0, true, false);
+        r.Turn(10);
+        Assert.Equal(MenuFacts.Reading.None, At(10.1f));                                    // the page first
+        Assert.Equal(MenuFacts.Reading.Figures, At(10.5f));
+        r.Turn(11);
+        Assert.Equal(MenuFacts.Reading.None, At(12));
+        Assert.Equal(MenuFacts.Reading.Figures, At(14.6f));                                 // not lost, only later
+        Assert.Equal(MenuFacts.Reading.None, At(50));
+        Assert.Equal(0, asked);
+        r.Turn(121);
+        Assert.Equal(MenuFacts.Reading.All, At(122));                                       // two minutes old: the contracts too
+    }
+
+    [Fact]
+    public void A_club_FM_says_nothing_about_is_asked_for_again_a_while_and_after_each_Continue()
+    {
+        var r = new MenuFacts.Readings(); int n = 0;
+        void Pass(float from, float to) { for (float t = from; t < to; t += 0.5f) { var d = r.Due(t, false, false, () => true); if (d == MenuFacts.Reading.All) n++; r.Begun(d, t, false, false); } }
+        Pass(0, 1000);
+        Assert.Equal(61, n);
+        r.Day(); n = 0; Pass(1000, 1003);
+        Assert.Equal(1, n);
+    }
+
+    [Fact]
+    public void A_figure_in_a_tab_never_touches_its_name()
+    {
+        Assert.Equal(0f, MenuFacts.TabGap("")); Assert.Equal(0f, MenuFacts.TabGap("4"));
+        Assert.Equal(5.4, MenuFacts.TabGap("55"), 2);                                      // "Loans55" in 0.18
+        Assert.True(MenuFacts.TabGap("120") > 11f);
+    }
+
+    [Fact]
+    public void Contracts_are_let_go_once_they_are_counted()
+    {
+        var c = new MenuFacts.Contracts { Today = (2033, 10, 6), Players = 1 };
+        Assert.False(c.Over(50));                                                           // not asked yet
+        c.Asked(0, 10); c.OnLoan(0, "False");
+        Assert.False(c.Over(20));                                                           // no end date yet
+        Assert.True(c.Over(41));                                                            // given up
+        c.Ends[0] = "30/6/2034";
+        Assert.False(c.Over(12)); Assert.True(c.Over(15));
     }
 
     [Fact]

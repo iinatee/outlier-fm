@@ -93,6 +93,23 @@ internal static class MarkPages
         return null;
     }
 
+    // 0.19: the number of the page that FM has just begun to open, and whether the number alone says which page it is (it is about no
+    // club, player... of its own). What it is about is only there once the page is. 0: no page there
+    internal static (uint Uid, bool Whole) Next(PanelHistoryManager history, int at)
+    {
+        var list = history?.m_history;
+        int n = list?.Count ?? 0;
+        if (at < 0 || at >= n) at = n - 1;
+        for (int i = at; i >= 0 && i > at - 12; i--)
+        {
+            var node = list[i];
+            if (!Pages.Contains(node.Layer?.Name ?? "")) continue;
+            uint uid = node.PanelID;
+            return (uid, Where(uid) is { } row && row.Needs.All(x => MarkBook.Word(x.Name) == null));
+        }
+        return default;
+    }
+
     private static Found Read(PanelHistoryManager history, PanelHistoryNode node, string main)
     {
         uint uid = node.PanelID;

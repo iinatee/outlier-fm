@@ -34,6 +34,7 @@ internal sealed class Bx
     public string Do;                          // what a click does (the page's Clicked)
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
+    public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on
     public bool Scrolls;
     // with Scrolls, a list of hundreds: Row says what stands in row i, from 0, and is asked only as that row comes near what is in view. Rows of RowH, one
     // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)

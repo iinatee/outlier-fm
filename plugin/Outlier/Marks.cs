@@ -85,10 +85,49 @@ internal static class Marks
         try { Drop(); } catch { }
     }
 
-    internal static void NewSave() { MarkPages.NewSave(); _module = null; _finds = 0; _sig = ""; _here = null; _hereAt = Time.realtimeSinceStartup + 1f; _drawn = null; }
+    internal static void NewSave() { MarkPages.NewSave(); _module = null; _finds = 0; _sig = ""; _here = null; _ahead = _guess = _opened = null; _new = false; _hereAt = Time.realtimeSinceStartup + 1f; _drawn = null; }
 
     // FM's history moved: another page is open, or will be in a moment
-    internal static void Turned(PanelHistoryManager history, int at) { _history = history; _at = at; _hereAt = Time.realtimeSinceStartup + 0.35f; CloseMenu(); if (_edit != null) EndEdit(true); }
+    internal static void Turned(PanelHistoryManager history, int at) { _history = history; _at = at; _turnedAt = Time.realtimeSinceStartup; _new = true; if (_ahead == null) _opened = null; _hereAt = _turnedAt + Up; _looks = 0; CloseMenu(); if (_edit != null) EndEdit(true); }
+
+    // ---- the lit row (0.19) ----------------------------------------------------------------------------------------------------------
+    // Nathan 23 Dec 19:49: "Sidebar is slow to update." A bookmark was lit 0.35 to 0.6 s after its page. Now the one that is pressed is lit
+    // at the press; with any other page the one before goes out as the page begins, and its own is lit at once where the page's number
+    // is enough to know it by. What a page is about is only known once it is up (Up): then it is looked at, and that counts.
+    private const float Up = 0.2f, Never = 1.2f, NeverOwn = 2.5f;
+    private static string _ahead, _guess;                // the bookmark pressed, until its page is up; the one a page's number gives. "": none
+    private static string _opened;                       // the bookmark the open page was opened by
+    private static float _aheadAt, _turnedAt = -1f;
+    private static bool _new;                            // a page has begun
+    private static int _looks, _timed;                   // _looks: at this page, so far
+
+    private static void Ahead(string mark) { _ahead = _opened = mark; _guess = null; _aheadAt = Time.realtimeSinceStartup; _new = false; _hereAt = -1f; Light(); }      // a look still due would be at the page before
+
+    private static void Follow(float now)
+    {
+        if (_book == null || _drawn == null) return;
+        if (_new)
+        {
+            _new = false;
+            if (_ahead == null && MarkPages.Next(_history, _at) is { Uid: not 0 } n)
+            {
+                _guess = MarkBook.Guess(_lit, n.Uid, n.Whole, There, m => MarkBook.Own(m) && _book.Pages.TryGetValue(m, out var p) ? p.Uid : 0);
+                Light();
+            }
+        }
+        if (_hereAt >= 0f && now >= _hereAt)
+        {
+            _hereAt = -1f;
+            Here();
+            // a page that takes longer to come up is looked at again; until then what was lit stays
+            if (Open_() == "" && MarkBook.Again(++_looks, _here?.Page != null, _ahead != null) is > 0f and var wait) { _hereAt = now + wait; return; }
+            string was = _lit, how = _ahead != null ? $"lit at the press, {(_turnedAt - _aheadAt) * 1000:0} ms before FM began the page" : _guess is { Length: > 0 } ? "lit as the page began" : "lit once the page was up";
+            _ahead = _guess = null;
+            Light();
+            if (_lit != "" && now - _turnedAt < 3f && _timed++ < 8) Note($"the open page's bookmark was {how}; sure {(now - _turnedAt) * 1000:0} ms after it began{(was == _lit ? "" : ", another than thought")}");
+        }
+        if (_ahead != null && _hereAt < 0f && now - _aheadAt > (MarkBook.Own(_ahead) ? NeverOwn : Never)) { _ahead = _opened = null; Here(); Light(); }      // FM didn't open it
+    }
 
     private static void Build(VisualElement marks)
     {
@@ -166,13 +205,13 @@ internal static class Marks
         if (_down != null) Held(now);
         if (_edit != null) Editing();
         if (_fitIn > 0 && --_fitIn == 0 && !Fit()) _fitIn = 10;
+        Follow(now);
         if (now < _lookAt) return;
         _lookAt = now + LookEvery;
         if (_book == null) Load();
         if (_triedAt >= 0f && now > _triedAt + 2f) { _triedAt = -1f; _book.Trying = ""; Save(); }     // the page he opened stands
         if (MarkPages.Numbered()) Save();
         if (_career != MarkPages.Career) { _career = MarkPages.Career; _drawn = null; }
-        if (_hereAt >= 0f && now >= _hereAt) { _hereAt = -1f; Here(); }
         if (!Fresh()) { Fail(new InvalidOperationException("FM's bookmarks were not found")); return; }
         Draw();
         Light();
@@ -323,15 +362,19 @@ internal static class Marks
         return (r.Mark, where, () => { var p = _book.Pages[r.Mark]; return RailCards.Own(p.Title, MarkBook.About(p), p.Args.Any(a => a.Kind == 'm'), p.Lacks == null ? null : MarkBook.Word(p.Lacks) ?? ""); });
     }
 
-    // The bookmark whose page is open
+    // The bookmark of the page that is open, as last looked at. "": none
+    private static string Open_()
+    {
+        if (_here?.Page is not { } p) return "";
+        if (_book.Find(p) is { } own && There(own.Id)) return own.Id;
+        if (!p.OfOne && Fms.ContainsKey(MarkBook.Of(p.Uid))) return MarkBook.Of(p.Uid);
+        // one that is always about the next opponent opens a page about that club: the same page by its number
+        return _opened != null && There(_opened) && (MarkBook.Own(_opened) ? _book.Pages[_opened].Uid == p.Uid : _opened == MarkBook.Of(p.Uid)) ? _opened : "";
+    }
+
     private static void Light()
     {
-        string lit = "";
-        if (_here?.Page is { } p)
-        {
-            if (_book.Find(p) is { } own && There(own.Id)) lit = own.Id;
-            else if (!p.OfOne && Fms.ContainsKey(MarkBook.Of(p.Uid))) lit = MarkBook.Of(p.Uid);
-        }
+        string lit = _ahead ?? _guess ?? Open_();
         if (lit == _lit) return;
         _lit = lit;
         for (int i = 0; i < _rows.Count; i++) if (_rows[i].Mark is { } m) Mark(i, m == lit);
@@ -436,7 +479,7 @@ internal static class Marks
 
     private static void Press(string mark)
     {
-        if (!MarkBook.Own(mark)) { MarkPages.OpenFm(_module, Fms[mark].Info); return; }
+        if (!MarkBook.Own(mark)) { Ahead(mark); MarkPages.OpenFm(_module, Fms[mark].Info); return; }
         if (_book.Pages[mark].Lacks is { } lacks)       // kept by 0.12 without its club: FM would open an empty page
         {
             Menu(At(mark), MarkBook.Without(lacks), new() { new("", null, "Bookmark that page again to mend it", true), new("Remove this bookmark", () => Remove(mark)) });
@@ -454,11 +497,13 @@ internal static class Marks
     {
         var p = _book.Pages[mark];
         _shaky = false; _triedAt = -1f; _book.Trying = mark; Save();      // still there at the next start: FM closed on it
+        Ahead(mark);
         MarkPages.Open(p, why =>
         {
             _triedAt = Time.realtimeSinceStartup;
             if (why == "") return;
             _book.Trying = ""; _triedAt = -1f; Save();
+            _ahead = _opened = null; Light();
             Menu(At(mark), why, new() { new("Remove this bookmark", () => Remove(mark)) });
         }, Time.realtimeSinceStartup);
     }

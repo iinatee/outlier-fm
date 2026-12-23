@@ -136,7 +136,7 @@ internal static class Captions
                 pg.GoneAt = -1f;
                 if (now >= pg.SizeAt && pg.SizeAt > 0) LogSizes(pg);
                 if (now < pg.CheckAt) continue;
-                pg.CheckAt = now + CheckEvery;
+                pg.CheckAt = now + (HubKeep.Within(pg.Page) ? 2f : CheckEvery);
                 // 0.7.81 (0.7.80 run: 1.5 MB of garbage a minute on a still page): nothing at all on screen has changed since
                 // the last look (the panel's version counts every text, style, layout and hierarchy change), so this one
                 // would find the same; a line added since (Place) clears it
