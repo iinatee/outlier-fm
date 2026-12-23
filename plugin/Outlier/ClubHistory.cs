@@ -51,6 +51,7 @@ internal static class ClubHistory
     private static readonly ClubWatch Watch = new("ElementBindingRoot", "teamcontainer", "ClubHistoryCard");
     private static readonly ClubStage Stage = new("olr-history", "clubhistory", Clicked);
     private static Reading _r, _next, _own;
+    private static int _lessNotes, _aheadTries;
     private static bool _broken, _held, _shown, _ownStale, _ours, _told;
     private static VisualElement _found, _left, _list;
     private static readonly List<object> ListKeep = new();
@@ -218,6 +219,12 @@ internal static class ClubHistory
         Again(_r, now);
         Step(_r, now, !_r.Complete);
         if (_r.Complete && _r.Void) { LeaveToFm($"FM said nothing about this club: its page shown (not answered: {_r.A.Missing})"); return; }
+        if (_next != null && Step(_next, now, false) && _next.A.AllInOr(now - _next.From > 3f) && !_next.Void && ClubRead.Less(_next.F, _r.F))
+        {
+            // what is on show stays: FM left out what it had said before. Read again the next time the page opens
+            if (_lessNotes++ < 4) Note($"read again, but with less in it: not shown (not answered: {_next.A.Missing})");
+            _next.A.End(); _next = null;
+        }
         if (_next != null && Step(_next, now, false) && _next.A.AllInOr(now - _next.From > 3f) && !_next.Void && !Stage.View.Busy)
         {
             _next.F.Mine = _r.F.Mine; _next.Other = _r.Other; _next.OtherIn = _r.OtherIn; _next.F.OtherName = _r.F.OtherName; _next.F.Other.AddRange(_r.F.Other);
@@ -519,6 +526,13 @@ internal static class ClubHistory
             ClubOurs.Void(now); _aheadNext = now + 3f;
             return;
         }
+        if (ClubRead.Thin(_own.F) && _aheadTries++ < 3)
+        {
+            if (_lessNotes++ < 4) Note($"your club's history read ahead without trophies, seasons or managers: read again in 20 s (not answered: {_own.A.Missing})");
+            _own.A.End(); _own = null; _aheadNext = now + 20f;
+            return;
+        }
+        _aheadTries = 0;
         if (_aheadNotes++ < 4) Note($"your club's history read ahead: {_own.A.Count} asks in {(now - _own.From) * 1000:0} ms; not answered: {_own.A.Missing}");
     }
 }
