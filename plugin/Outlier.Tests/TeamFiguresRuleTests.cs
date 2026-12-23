@@ -47,6 +47,34 @@ public class TeamFiguresRuleTests
     }
 
     [Fact]
+    public void ACountIsNeverShownAsAShare()
+    {
+        var both = Rows(new[] { ("Cr C/Gm", "Crosses Completed per Game"), ("Cr/Gm", "Crosses Attempted per Game"), ("ShT/Gm", "Shots on Target per Game"), ("Cr C %", "Cross Completion (%)"), ("Shot %", "Shots On Target Ratio (%)") });
+        Assert.Equal(new[] { "Cross Completion (%)", "Shots On Target Ratio (%)" }, TeamFiguresRule.Pick(true, both).Select(l => l.Of.Whole));
+        Assert.Empty(TeamFiguresRule.Pick(true, both.Take(3)));
+    }
+
+    [Fact]
+    public void NoFiguresIsOnlySaidWhenFmAnswered()
+    {
+        Assert.Equal(TeamFiguresRule.Body.Waiting, TeamFiguresRule.Now(any: false, answered: false));
+        Assert.Equal(TeamFiguresRule.Body.None, TeamFiguresRule.Now(any: false, answered: true));
+        Assert.Equal(TeamFiguresRule.Body.Figures, TeamFiguresRule.Now(any: true, answered: false));
+    }
+
+    [Theory]
+    [InlineData(0, 19f, false)]
+    [InlineData(0, 20f, true)]
+    [InlineData(2, 20f, true)]
+    [InlineData(3, 500f, false)]
+    public void AskedAgainThreeTimesAtMost(int asked, float since, bool again)
+    {
+        Assert.Equal(again, TeamFiguresRule.Again(TeamFiguresRule.Body.Waiting, asked, since));
+        Assert.False(TeamFiguresRule.Again(TeamFiguresRule.Body.None, asked, since));
+        Assert.False(TeamFiguresRule.Again(TeamFiguresRule.Body.Figures, asked, since));
+    }
+
+    [Fact]
     public void SharesHaveTheirSign()
     {
         var pass = TeamFiguresRule.With[0];

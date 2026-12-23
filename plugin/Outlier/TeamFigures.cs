@@ -21,7 +21,7 @@ namespace Outlier;
 internal static class TeamFigures
 {
     private const string Part = "teamfigures", Switch = "OlrSides", Place = "OlrTeamFigures", Mine = "olr-team-figures";
-    private const float Wide = 304f, Gap = 12f, Inner = Wide - 30f, Cap = 1.2f, Every = 0.25f, Fresh = 20f, Notch = 7f;
+    private const float Wide = 304f, Gap = 12f, Inner = Wide - 30f, Cap = 1.2f, Every = 0.25f, Fresh = 20f, Notch = 7f, Minutes = 52f, Rate = 80f;
     private const string General = "KeyFindingsVisuals.GeneralPerformanceVisual", With = "KeyFindingsVisuals.OffensivePerformanceVisual", Without = "KeyFindingsVisuals.DefensivePerformanceVisual";
     private const int Shapes = 3;
 
@@ -34,6 +34,8 @@ internal static class TeamFigures
         public readonly List<OppPlan.Shape>[] Used = { new(), new() };       // out of possession, in possession
         public readonly List<(TeamFiguresRule.Line Line, Spoke Of)>[] Lines = { new(), new() };
         public int Read = -1;
+        public bool Came;          // FM gave at least one of the lists, if only an empty one; an answer without a value is none
+        public TeamFiguresRule.Body Body => TeamFiguresRule.Now(Any, Came && A.AllIn);
         public bool Any => Lines[0].Count + Lines[1].Count > 0 || Used[0].Count + Used[1].Count > 0;
     }
 
@@ -41,7 +43,8 @@ internal static class TeamFigures
 
     private static readonly List<Box> Boxes = new();
     private static Reading _shown, _next;
-    private static float _tick;
+    private static float _tick, _last;       // _last: when it was last asked
+    private static int _again;               // how often it was asked again since the page was opened, after FM said nothing
     private static int _faults, _lines;
 
     private static bool On => _faults < 4 && !MatchMode.Live && Settings.On("TeamFigures") && !Settings.PartOff(Part);
@@ -61,7 +64,7 @@ internal static class TeamFigures
         if (Boxes.Count == 0) return;
         _tick = 0;
         float now = Time.realtimeSinceStartup;
-        if (_next == null && (_shown == null || now - _shown.From > Fresh)) _next = new Reading { From = now };
+        if (_next == null && (_shown == null || now - _shown.From > Fresh)) { _next = new Reading { From = now }; _again = 0; }
         if (_shown == null) Fade.Await(turner, () => _shown != null || !On);
         Draw();
     }
@@ -91,11 +94,16 @@ internal static class TeamFigures
     private static void Look(float now)
     {
         _tick = _next != null ? now : now + Every;           // every frame only while something is asked
-        if (_next == null) { Draw(); return; }
+        if (_next == null)
+        {
+            Draw();
+            if (Boxes.Any(b => b.Host.panel != null) && _shown != null && TeamFiguresRule.Again(_shown.Body, _again, now - _last)) { _again++; _next = new Reading { From = now }; }
+            return;
+        }
         if (_next.A.Count == 0 && _next.A.Empty)
         {
             if (!ClubOurs.Who(now)) return;
-            if (ClubOurs.Team == null) { _next.Final = true; Take(now); return; }      // between jobs
+            if (ClubOurs.Team == null) { _next.Final = _next.Came = true; Take(now); return; }      // between jobs
             Ask(_next, ClubOurs.Team);
         }
         if (!_next.A.Empty) _next.A.Pump(Idle.ForPage());
@@ -107,10 +115,12 @@ internal static class TeamFigures
     private static void Take(float now)
     {
         Work(_next);
+        _last = now;
+        if (_next.Body == TeamFiguresRule.Body.Waiting && _lines < 12) Out.Line($"{Part}: FM has not answered, " + (_again < TeamFiguresRule.Tries ? $"asked again in {TeamFiguresRule.Apart:0} s if the page is still open" : "not asked again until the page is opened anew"));
         if (_lines++ < 6) Out.Line($"{Part}: in possession {_next.Lines[1].Count} figures and {_next.Used[1].Count} shapes, out of it {_next.Lines[0].Count} and {_next.Used[0].Count}, after {(now - _next.From) * 1000:0} ms" +
-            (_next.A.Missing != "" ? $"; not answered: {_next.A.Missing}" : "") + (_next.Lines[0].Count < 7 || _next.Lines[1].Count < 7 ? "; FM's: " + Names(_next) : ""));
+            (_next.A.AllIn ? "" : $"; not answered: {_next.A.Missing}") + (_next.Lines[0].Count < 7 || _next.Lines[1].Count < 7 ? "; FM's: " + Names(_next) : ""));
         // no answers this time: what is drawn stays
-        if (_next.Any || _shown == null) { _shown?.A.End(); _shown = _next; } else _next.A.End();
+        if (_next.Any || _shown == null || !_shown.Any && _next.Body == TeamFiguresRule.Body.None) { _shown?.A.End(); _shown = _next; } else _next.A.End();
         _next = null;
         Draw();
     }
@@ -124,14 +134,14 @@ internal static class TeamFigures
         foreach (string list in new[] { General, With, Without })
         {
             string at = list;
-            a.List(team, at + ".DataPointList", rows => r.Points[at] = rows, most: 16);
+            a.List(team, at + ".DataPointList", rows => { r.Came = true; r.Points[at] = rows; }, most: 16);
         }
         foreach (bool ball in new[] { true, false })
         {
             var into = r.Used[ball ? 1 : 0];
             a.List(team, $"ExpectedFormations.FormationsUsed.{(ball ? "In" : "Out")}PossessionFormations", rows =>
             {
-                into.Clear();
+                r.Came = true; into.Clear();
                 foreach (var row in rows)
                 {
                     var s = new OppPlan.Shape(); into.Add(s);
@@ -209,7 +219,7 @@ internal static class TeamFigures
         var shapes = OppPlan.Order(r.Used[b.Ball ? 1 : 0]).Take(Shapes).ToList();
         if (lines.Count == 0 && shapes.Count == 0)
         {
-            var none = Lbl(p, "No figures yet: they come with the team's matches.", 13f, Soft);
+            var none = Lbl(p, r.Body == TeamFiguresRule.Body.Waiting ? "The figures aren't in yet." : "No figures yet: they come with the team's matches.", 13f, Soft);
             none.style.whiteSpace = WhiteSpace.Normal; none.style.marginTop = 8;
             return;
         }
@@ -224,13 +234,13 @@ internal static class TeamFigures
         if (shapes.Count == 0) return;
         var rest = new VisualElement { pickingMode = PickingMode.Ignore }; rest.style.flexGrow = 1; p.Add(rest);
         var top = Row(p, 26, 8f); top.style.borderTopWidth = 1; top.style.borderTopColor = Line; top.style.height = 32; top.style.paddingTop = 4;
-        Cell(top, "Shapes used", 13f, Text, 0, true); Cell(top, "Minutes", 12f, Muted, 56, right: true); Cell(top, b.Ball ? "Chances /90" : "Against /90", 12f, Muted, 84, right: true);
+        Cell(top, "Shapes used", 13f, Text, 0, true); Cell(top, "Minutes", 12f, Muted, Minutes, right: true); Cell(top, b.Ball ? "Chances /90" : "Against /90", 12f, Muted, Rate, right: true);
         for (int i = 0; i < shapes.Count; i++)
         {
             var q = shapes[i]; var ink = i == 0 ? Text : Soft; var row = Row(p, 22);
-            Cell(row, q.Name, q.Name.Length > 17 ? 11.5f : 13f, ink, 0);
-            Cell(row, $"{q.Share * 100:0}%", 13f, ink, 56, right: true);
-            Cell(row, q.Rated ? OppPlan.Rate(q.Per90) : "-", 13f, ink, 84, right: true);
+            Cell(row, q.Name, q.Name.Length > 17 ? 11f : 13f, ink, 0);
+            Cell(row, $"{q.Share * 100:0}%", 13f, ink, Minutes, right: true);
+            Cell(row, q.Rated ? OppPlan.Rate(q.Per90) : "-", 13f, ink, Rate, right: true);
             string whole = b.Ball ? "Clear-cut chances made" : "Clear-cut chances against you";
             row.pickingMode = PickingMode.Position;
             Tip.Add(row, (_, _) => new Tip.Info { Title = q.Name }.Row("Minutes", $"{q.Min:#,0}").Row(whole, float.IsNaN(q.Ccc) ? "-" : $"{q.Ccc:0}")
@@ -252,7 +262,7 @@ internal static class TeamFigures
         var (at, mean) = TeamFiguresRule.Bar(of);
         Color ink = float.IsNaN(at) ? Text : Hex(Scale.Band(at));
         var one = new VisualElement(); one.style.flexShrink = 0; one.style.marginTop = 9; into.Add(one);
-        var top = Row(one, 24);
+        var top = Row(one, 26);
         Cell(top, line.Name, 13f, Text, 0); Cell(top, TeamFiguresRule.Say(line, of.Value), 16f, ink, 0, true).style.flexGrow = 0;
         top[1].style.flexShrink = 0; top[1].style.flexBasis = StyleKeyword.Auto;
         if (!float.IsNaN(at))

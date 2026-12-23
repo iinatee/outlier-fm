@@ -18,10 +18,10 @@ internal static class TeamFiguresRule
     internal static readonly Line[] With =
     {
         new("Pass completion", "Passing Directness, Pass Reception", true, s => Any(s, "pas %", "pass completion", "pass %")),
-        new("Crosses completed", "Crossing Style", true, s => s.Contains("cross")),
+        new("Crosses completed", "Crossing Style", true, s => Any(s, "cross completion", "crosses completed", "cr c %")),
         new("Dribbles per game", "Dribbling", false, s => Any(s, "dribble", "drb")),
         new("Shots per game", "Tempo, Patience", false, s => Any(s, "sh/gm", "shots per game", "shots/")),
-        new("Shots on target", "Shots from Distance", true, s => Any(s, "shot %", "on target", "sh tar %")),
+        new("Shots on target", "Shots from Distance", true, s => Any(s, "shot %", "shots on target", "sh tar %")),
         new("xG per game, no penalties", "Everything in the Final Third", false, s => Any(s, "np-xg", "npxg", "non penalty expected", "non-penalty expected")),
         new("Goals per game", "", false, s => Any(s, "gl/gm", "gls/", "|goals per game", "|goals scored")),
     };
@@ -37,6 +37,18 @@ internal static class TeamFiguresRule
         new("Conceded per game", "", false, s => Any(s, "conc/", "|conceded", "|goals conceded") && !Any(s, "xg", "expected"), true),
     };
 
+    // FM has some figures both as a count and as a share of the attempts; only its share gets a percent sign
+    private static bool Ratio(string name) => Any(name, "%", "ratio", "percentage");
+
+    // What the panel says. Waiting: FM has not answered yet, which is not the same as having no figures
+    internal enum Body { Figures, None, Waiting }
+    internal const int Tries = 3;
+    internal const float Apart = 20f;
+    internal static Body Now(bool any, bool answered) => any ? Body.Figures : answered ? Body.None : Body.Waiting;
+
+    // Is it asked again? asked: how often it was already asked again; since: seconds since the last time
+    internal static bool Again(Body now, int asked, float since) => now == Body.Waiting && asked < Tries && since >= Apart;
+
     // The lines FM has a figure for, in our order; the first of the same figure counts (FM's list for the side before its general one)
     internal static List<(Line Line, Spoke Of)> Pick(bool ball, IEnumerable<(string Short, Spoke Of)> all)
     {
@@ -44,7 +56,7 @@ internal static class TeamFiguresRule
         var o = new List<(Line, Spoke)>();
         foreach (var l in ball ? With : Without)
             foreach (var (name, spoke) in them)
-                if (l.Is(name)) { spoke.Less |= l.Less; o.Add((l, spoke)); break; }
+                if (l.Is(name) && (!l.Share || Ratio(name))) { spoke.Less |= l.Less; o.Add((l, spoke)); break; }
         return o;
     }
 
