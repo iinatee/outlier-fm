@@ -25,7 +25,7 @@ public class ClubPlanTests
     {
         int n = 0;
         foreach (var (name, page) in Clubs.Pages(w, h)) { Inside(name, page, page.W, page.H); n++; }
-        Assert.Equal(11, n);
+        Assert.Equal(12, n);
         void Inside(string at, Bx b, float iw, float ih)
         {
             foreach (var k in b.Kids ?? new())
@@ -413,6 +413,57 @@ public class ClubPlanTests
         Assert.Contains("FM gives no team for their last match", Words(Tile(f, "team")));
         f.Last.Clear();
         Assert.Contains("No match played yet", Words(Tile(f, "team")));
+        f.GamesIn = false;
+        Assert.Contains("Last match not known", Words(Tile(f, "team")));
+    }
+
+    // Nathan 23 Dec 12:46, on 0.13.0: "Something has gone wrong with the first team display": Roda and FC Groningen had played six matches,
+    // and the page said "No match played yet", "Not started" and "No match arranged"
+    [Theory, MemberData(nameof(Sizes))]
+    public void WhatFmHasNotAnsweredIsNotCalledNone(float w, float h)
+    {
+        var said = Words(ClubPlan.Build(Clubs.Unanswered(), w, h));
+        foreach (var none in new[] { "No match played yet", "Not started", "No match arranged", "No news about this club", "Nobody signed", "Nobody sold" }) Assert.DoesNotContain(none, said);
+        foreach (var not in new[] { "Points not known", "Results not known", "Next matches not known", "Last match not known", "News not known" }) Assert.Contains(not, said);
+        said = Words(ClubPlan.Build(new ClubFacts { GamesIn = true, TableIn = true, NewsIn = true }, w, h));
+        foreach (var none in new[] { "No match played yet", "Not started", "No match arranged", "No news about this club" }) Assert.Contains(none, said);
+    }
+
+    [Fact]
+    public void AnEmptyReadingNeverTakesThePlaceOfAFullOne()
+    {
+        var full = Clubs.Big(); var none = Clubs.Unanswered();
+        Assert.True(ClubRead.Thin(none)); Assert.False(ClubRead.Thin(full));
+        Assert.True(ClubRead.Keep(none, full, false)); Assert.True(ClubRead.Keep(none, full, true));       // however often it was asked
+        Assert.False(ClubRead.Keep(full, none, false)); Assert.False(ClubRead.Keep(full, Clubs.Big(), false));
+        // another match played, and no team given for it: that is news, and shown
+        var later = Clubs.Big(); later.Played11 = new Eleven(); later.Last.RemoveAt(0);
+        Assert.False(ClubRead.Less(later, full));
+        // a club new to the save: nothing played, but FM has said so
+        var start = new ClubFacts { GamesIn = true, TableIn = true };
+        Assert.False(ClubRead.Thin(start));
+        // between two seasons there is no table: believed once it has been asked for again
+        var between = Clubs.Big(); between.TableIn = false; between.Points = between.Played = double.NaN;
+        Assert.True(ClubRead.Keep(between, full, false)); Assert.False(ClubRead.Keep(between, full, true));
+        foreach (var part in new System.Action<ClubFacts>[] { f => f.GamesIn = false, f => f.HonoursIn = false, f => f.Seasons.Clear(), f => f.Played11 = new Eleven() })
+        {
+            var f = Clubs.Big(); part(f);
+            Assert.True(ClubRead.Less(f, full)); Assert.False(ClubRead.Less(full, f));
+        }
+    }
+
+    [Fact]
+    public void AnEmptyHistoryNeverTakesThePlaceOfAFullOne()
+    {
+        static HistoryFacts H(bool won, int seasons, int bosses)
+        {
+            var f = new HistoryFacts { HonoursIn = won };
+            for (int i = 0; i < seasons; i++) f.Seasons.Add(new LeagueYear());
+            for (int i = 0; i < bosses; i++) f.Bosses.Add(new Boss());
+            return f;
+        }
+        Assert.False(ClubRead.Less(H(true, 8, 5), H(true, 8, 5))); Assert.False(ClubRead.Less(H(true, 9, 6), H(false, 0, 0)));
+        Assert.True(ClubRead.Less(H(true, 0, 5), H(true, 8, 5))); Assert.True(ClubRead.Less(H(true, 8, 0), H(true, 8, 5))); Assert.True(ClubRead.Less(H(false, 8, 5), H(true, 8, 5)));
     }
 
     // ---- transfers (0.10.23) -----------------------------------------------------------------------------------------------------
