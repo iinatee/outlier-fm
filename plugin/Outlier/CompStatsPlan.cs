@@ -138,9 +138,9 @@ internal static class CompStatsPlan
                 for (int c = 0; c < cols.Count; c++)
                 {
                     var col = cols[c]; double val = col.Of(q); float bx = cx + c * cw + 18 - i0, bw = cw - 18 - numW - 6;
-                    double most = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Max();
+                    double most = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Max(), least = values[c].Where(z => !double.IsNaN(z)).DefaultIfEmpty(0).Min();
                     b.Add(new Bx { X = bx, Y = my - 6, W = bw, H = 12, Fill = Line, FillA = 0.05f, Round = 3 });
-                    bool lit = !double.IsNaN(val) && f.Teams.Count > 5 && Better(values[c], val, col.Low) < 3;
+                    bool lit = !double.IsNaN(val) && f.Teams.Count > 5 && most > least && Better(values[c], val, col.Low) < 3;
                     if (!double.IsNaN(val) && most > col.From)
                     {
                         float fw = (float)(bw * Math.Clamp((val - col.From) / (most - col.From), 0, 1));

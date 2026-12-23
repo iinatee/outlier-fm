@@ -37,7 +37,7 @@ internal static class CompStats
     private sealed class Reading
     {
         public readonly CsFacts F = new(); public ClubAsk A = new(Part); public TypedValue Comp; public ClubAsk.Place At;
-        public float From, StillAt; public int Was = -1, Go, Bump, Asks, Graphs = -1; public bool Old, Begun = true, Whole_;
+        public float From, StillAt; public int Was = -1, Go, Bump, Graphs = -1; public bool Old, Begun = true;
         public readonly List<CompRow> Table = new(), Other = new();              // Other: of a stage that is not the present one
         public readonly Dictionary<(int, int), CsTeam> Teams = new(); public readonly Dictionary<(int, int), Man_> Men = new();
         public readonly Dictionary<CsPlayer, Man_> By = new(); public readonly Dictionary<string, int> Rows = new();
@@ -51,7 +51,7 @@ internal static class CompStats
     }
     private static readonly Site Own = new(), Hub = new() { Hub = true };
     private static readonly ClubWatch Watch = new("BindingRoot", "comp", Switch, s => Frame(s) != null);
-    private static readonly ClubStage Stage = new("olr-stats", Part, s => Clicked(Own, s)) { Home = true };
+    private static readonly ClubStage Stage = new("olr-stats", "compstats", s => Clicked(Own, s)) { Home = true };
     private static readonly List<Reading> Seen = new();
     private static VisualElement _found, _left;
     private static bool _broken, _held, _ours;
@@ -237,7 +237,7 @@ internal static class CompStats
     {
         if (_over != null && _hubHost.Pointer == host.Pointer && _over.panel != null) return true;
         if (!Room(Hub, host, out float w, out float h) || !CompStatsPlan.Fits(w, h)) return false;
-        BlackBox.Made(Part);
+        BlackBox.Made("compstats");
         _hubHost = host; _under = under; Hub.W = w; Hub.H = h; Hub.Built = -1;
         _over = new VisualElement { name = "olr-comp-analytics" };
         var s = _over.style;
@@ -349,7 +349,8 @@ internal static class CompStats
 
     private static void Keep(Reading r)
     {
-        Seen.RemoveAll(x => x == r || Same(x.Comp, r.Comp)); Seen.Add(r);
+        foreach (var x in Seen.Where(x => x != r && Same(x.Comp, r.Comp)).ToList()) { if (x != Own.R && x != Hub.R) x.A.End(); Seen.Remove(x); }
+        Seen.Remove(r); Seen.Add(r);
         while (Seen.Count > Kept) { var o = Seen.FirstOrDefault(x => x != Own.R && x != Hub.R); if (o == null) break; o.A.End(); Seen.Remove(o); }
     }
 
@@ -362,7 +363,7 @@ internal static class CompStats
         if (s.Next == null || !s.Shown) return;
         Follow(s.Next, s.Pick, now, until);
         if (!s.Next.F.Settled) return;
-        if (s.Next.Any || !s.R.Any) { s.R.A.End(); s.R = s.Next; Keep(s.R); s.Built = -1; s.Asked = false; } else { s.Next.A.End(); s.R.Old = false; }     // no answers this time: what is drawn stays
+        if (s.Next.Any || !s.R.Any) { if (!Used(s.R, s)) s.R.A.End(); s.R = s.Next; Keep(s.R); s.Built = -1; s.Asked = false; } else { s.Next.A.End(); s.R.Old = false; }     // no answers this time: what is drawn stays
         s.Next = null;
     }
 
@@ -478,14 +479,16 @@ internal static class CompStats
         if (r.Go++ == 0)
         {
             Names(r, v);
-            if (!r.F.Mixed && r.F.Teams.Count > 1) foreach (var (type, key) in TeamTypes) Teams(r, type, key);
+            if (!r.F.Mixed && r.F.Teams.Count > 1 && r.Rows.GetValueOrDefault("team:goals") > 0) foreach (var (type, key) in TeamTypes) Teams(r, type, key);
             r.StillAt = now;
             if (!r.A.AllIn) return;
         }
         var f = r.F;
-        f.Settled = true; r.Bump++; r.Was = r.A.Version;
+        f.Settled = true; r.Bump++;
         Note($"{f.Comp.Name}: all in after {(now - r.From) * 1000:0} ms ({r.A.Count} asks): {string.Join(", ", r.Rows.Select(q => q.Key + " " + q.Value))}; {f.Teams.Count} teams in the table, {f.Players.Count} players{(f.Mixed ? $", FM's team figures are of {r.Teams.Values.Count(t => t.V.ContainsKey("goals"))} teams and not used" : "")}; "
             + $"tabs {string.Join(", ", TabsOf(f))}{(r.Begun ? "" : "; not begun")}; not answered: {(r.A.AllIn ? "none" : r.A.Missing)}");
+        // nothing is listened to once it is known: hundreds of figures FM would go on telling of
+        r.A.End(); r.A = new ClubAsk(Part) { At = r.At }; r.Was = 0;
     }
 
     // From the answers to what the page says
@@ -513,7 +516,7 @@ internal static class CompStats
         f.Players.Clear();
         foreach (var m in r.Men.Values) { m.P.Team = m.Team == null ? null : one.GetValueOrDefault(m.Team, m.Team); m.P.Ours = m.P.Team?.Ours == true; f.Players.Add(m.P); }
         var goals = r.Teams.Where(q => q.Value.V.ContainsKey("goals")).Select(q => (one.GetValueOrDefault(q.Value, q.Value).Who.Name, q.Value.V["goals"])).ToList();
-        f.Mixed = f.Teams.Count > 0 && !SameGames(f.Teams, goals); f.Qualifying = goals.Count > f.Teams.Count;
+        f.Mixed = f.Teams.Count > 0 && goals.Count > 0 && !SameGames(f.Teams, goals); f.Qualifying = goals.Count > f.Teams.Count;
         f.TableIn = f.PlayersIn = true;
         f.None = !r.Begun && f.Players.Count == 0;
         r.Graphs = -1;
