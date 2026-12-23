@@ -13,8 +13,8 @@ public class ZoneTextTests
         var b = ZoneText.BoxPlan(w, h, 22f);
         Assert.True(b.Y0 >= 22f && b.X0 >= 0f && b.X1 <= w);
         Assert.True(b.Y1 + 3.65f * b.Metre <= h);
-        Assert.Equal(40.32f / 16.5f, (b.X1 - b.X0) / (b.Y1 - b.Y0), 2);
-        Assert.Equal(w, b.X0 + b.X1, 2);
+        Assert.Equal(40.32f / 16.5f, (b.X1 - b.X0) / (b.Y1 - b.Y0), 0.01f);
+        Assert.Equal(w, b.X0 + b.X1, 0.01f);
     }
 
     [Fact]
