@@ -97,7 +97,7 @@ internal static class Census
     // timestamps the walk takes anyway (no new ones in the loop). 4 lines a session out of a match, 2 in one.
     private const double SlowFrameMs = 3.0;
     private const double LongFrameMs = 20.0;
-    private static int _longNotes;
+    private static int _longNotes, _matchLongNotes;
     private static int _frameNotes, _matchFrameNotes, _fElems, _fRestKids;
     private static long _fLoopAt, _fLoopEnd, _fChecks, _fRest, _fRestMax;
     private static VisualElement _fRestE;
@@ -117,7 +117,7 @@ internal static class Census
     {
         bool match = MatchMode.Live;
         // 0.13: a long one is named even when the short ones have used up their lines (0.12.0's 110 ms frame had no line)
-        bool wide = (b - a) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > LongFrameMs && _longNotes++ < 12;
+        bool wide = (b - a) * 1000.0 / System.Diagnostics.Stopwatch.Frequency > LongFrameMs && (match ? _matchLongNotes++ < 6 : _longNotes++ < 12);
         if (!wide && (match ? _matchFrameNotes++ >= 2 : _frameNotes++ >= 4)) return;
         static double F(long ticks) => ticks * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         string on = "";
