@@ -65,5 +65,5 @@ def test_the_chart_finds_the_player_the_card_names():
     """0.11.0: no chart on Player Instructions. player_scope names the player on a BindingRemapper alone, and Fm.Context passes those
     by unless it is told to ask them; it is to go no higher, where a page of FM's names the manager."""
     code = open(os.path.join(ROOT, 'plugin', 'Outlier', 'InstructionData.cs'), encoding='utf-8').read()
-    asks = re.findall(r'Fm\.Context\((.*)\);', code)
-    assert asks and all(re.fullmatch(r'_host, "person", out _, true, Above\(_host\)', a) for a in asks)
+    asks = re.findall(r'(\S*Fm\.Context\(.*\));', code)
+    assert asks and all(re.fullmatch(r'Fm\.Rewrap\(Fm\.Context\(_host, "person", out _, true, Above\(_host\)\)\)', a) for a in asks)

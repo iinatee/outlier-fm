@@ -23,7 +23,7 @@ internal static class InstructionData
     private static TypedValue _player;
     private static float[] _values;
     private static OtherLeagues.Whose _whose;
-    private static bool _built;
+    private static bool _built, _seen, _flat;
     private static int _asked, _got, _lens, _errors, _lines;
     private static float _since, _next, _look, _met;
     private static readonly Still Quiet = new();
@@ -36,7 +36,8 @@ internal static class InstructionData
         if (_errors > 5 || turner.name != Switch || !Settings.On("InstructionsChart")) return;
         var host = turner.hierarchy.parent?.Q(Place, (string)null);
         if (host == null || (_host != null && _host.Pointer == host.Pointer)) { _look = 0; return; }
-        Drop(); _host = host; _look = _next = 0; _met = Time.realtimeSinceStartup;
+        Drop(); _host = host; _look = _next = 0; _met = Time.realtimeSinceStartup; _flat = false;
+        if (!_seen) { _seen = true; Out.Line("instructiondata: the first card is there"); }
     }
 
     public static void NewSave() { Drop(); _host = null; }
@@ -62,13 +63,14 @@ internal static class InstructionData
         if (_host.panel == null)       // closed, or not up yet. FM may bring the same card back without turning its switch again
         {
             if (_player != null) Drop();
-            _next = now + Every; return;
+            _met = 0; _next = now + Every; return;
         }
         if (!League.Ready) return;
         if (now >= _look)
         {
             _look = now + Every;
-            var p = Fm.Context(_host, "person", out _, true, Above(_host));
+            // the person themselves, not FM's holder of them: FM may put the next player in the same one, and an empty one is nobody
+            var p = Fm.Rewrap(Fm.Context(_host, "person", out _, true, Above(_host)));
             if (p == null)             // nobody plays there
             {
                 if (_player != null) Drop();
@@ -95,7 +97,11 @@ internal static class InstructionData
             if (_wait.text != s) _wait.text = s;
             return;
         }
-        if (!(_host.contentRect.height > 0f)) return;              // not laid out yet
+        if (!(_host.contentRect.height > 0f))                      // not laid out yet
+        {
+            if (!_flat && now - _since > 3f) { _flat = true; Out.Line($"instructiondata: the card gives the chart no room ({_host.contentRect.width:0} x {_host.contentRect.height:0})"); }
+            return;
+        }
         Fm.Release(Handles);
         _built = true;
         Build();
