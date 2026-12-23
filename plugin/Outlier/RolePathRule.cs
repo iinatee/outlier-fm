@@ -77,18 +77,55 @@ internal static class RolePathRule
 
     private static float Far((float X, float Y) a, (float X, float Y) b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-    // Only the turns that count (Nathan 23 Dec 18:27: "can the player patch outline look less drawn in paint"): FM's men wander by a step or
-    // two, and at this size that is a crooked line. Whatever strays less than `least` from the straight way goes, at his own pace
-    internal static (float X, float Y)[] Clean((float X, float Y)[] way, float least)
+    // FM draws every role off to one side, the ones in the middle of the pitch too (Nathan 23 Dec 19:49: "central positions appear to one
+    // side"). For a man who plays in the middle: how far everything moves across, so that his run lies about the middle, and he starts no
+    // more than `lean` from it. Shares of the pitch
+    internal static float Middle((float X, float Y)[] way, float lean = 0.08f)
     {
-        var keep = new SortedSet<int> { 0, way.Length - 1 };
+        var (lo, hi) = Wide(way);
+        return 0.5f - Math.Clamp((lo + hi) / 2, way[0].X - lean, way[0].X + lean);
+    }
+
+    internal static (float Lo, float Hi) Wide((float X, float Y)[] way)
+    {
+        float lo = 1, hi = 0; foreach (var p in way) { lo = Math.Min(lo, p.X); hi = Math.Max(hi, p.X); }
+        return (lo, hi);
+    }
+
+    // Where a place is then: moved as far as he is anywhere he runs, less and less towards the side lines, so that nobody leaves the pitch
+    // and nobody changes places
+    internal static float Across(float x, float by, float lo, float hi)
+    {
+        if (x < lo) return lo > 0 ? x * (lo + by) / lo : x;
+        if (x > hi) return hi < 1 ? 1 - (1 - x) * (1 - hi - by) / (1 - hi) : x;
+        return x + by;
+    }
+
+    // Only the turns that count (Nathan 23 Dec 18:27: "can the player patch outline look less drawn in paint", 19:49: "The runs aren't all
+    // clean"): FM's men wander by a step or two, and turn on the spot before and after a run, and at this size both are a tangle. Whatever
+    // strays less than `least` from the straight way goes, or than an eighth of its length (a slight bend in a long run reads as a kink), and
+    // so does every leg shorter than `leg`; what is left he does at his own pace
+    private const float Slight = 0.125f;
+    internal static (float X, float Y)[] Clean((float X, float Y)[] way, float least, float leg)
+    {
+        var turns = new SortedSet<int> { 0, way.Length - 1 };
         var open = new Stack<(int A, int B)>(); open.Push((0, way.Length - 1));
         while (open.Count > 0)
         {
-            var (a, b) = open.Pop(); float most = least; int at = -1;
+            var (a, b) = open.Pop(); float most = Math.Max(least, Slight * Far(way[a], way[b])); int at = -1;
             for (int i = a + 1; i < b; i++) { float d = Off(way[i], way[a], way[b]).Far; if (d > most) { most = d; at = i; } }
             if (at < 0) continue;
-            keep.Add(at); open.Push((a, at)); open.Push((at, b));
+            turns.Add(at); open.Push((a, at)); open.Push((at, b));
+        }
+        var keep = new List<int>(turns);
+        while (keep.Count > 2)
+        {
+            int k = 0; float least_ = float.MaxValue;
+            for (int i = 0; i + 1 < keep.Count; i++) { float d = Far(way[keep[i]], way[keep[i + 1]]); if (d < least_) { least_ = d; k = i; } }
+            if (least_ >= leg) break;
+            // of its two ends the one that changes the way less; where he starts and where he ends up stay
+            float Lost(int i) => i == 0 || i == keep.Count - 1 ? float.MaxValue : Off(way[keep[i]], way[keep[i - 1]], way[keep[i + 1]]).Far;
+            keep.RemoveAt(Lost(k) <= Lost(k + 1) ? k : k + 1);
         }
         var o = new (float X, float Y)[way.Length]; int from = 0;
         foreach (int to in keep)
@@ -106,7 +143,7 @@ internal static class RolePathRule
     }
 
     // The same way with its corners rounded. Line: as a line, in even steps of about `step`; Men: where he is on it at each moment
-    internal static ((float X, float Y)[] Line, (float X, float Y)[] Men) Rounded((float X, float Y)[] way, float step = 1.5f, int times = 36)
+    internal static ((float X, float Y)[] Line, (float X, float Y)[] Men) Rounded((float X, float Y)[] way, float step = 1.5f, int times = 60)
     {
         var on = new float[way.Length];
         for (int i = 1; i < way.Length; i++) on[i] = on[i - 1] + Far(way[i - 1], way[i]);
