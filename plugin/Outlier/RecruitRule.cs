@@ -395,12 +395,12 @@ internal static class RecruitRule
         switch (d.Code)
         {
             case 1: case 2:
-                if (d.Answer) return R(0, d.In ? $"{C} answered with new terms" : $"{C} made you an offer", d.In ? "New terms from the club" : "They made you an offer", d.In ? "Take the new terms, or ask for others" : "Accept it, ask for more, or turn it down");
+                if (d.Answer) return R(0, d.In ? $"{C} answered with new terms" : $"{C} made you an offer", d.In ? "Sent new terms" : "Made you an offer", d.In ? "Take the new terms, or ask for others" : "Accept it, ask for more, or turn it down");
                 return R(0, $"Waiting for {c} to answer", "Waiting for the club to answer", d.In ? "If the club says yes, you agree a contract with the player" : "If the club says yes, it agrees a contract with the player");
-            case 3: return d.In ? R(1, $"{C} said yes to the fee", "The club said yes to the fee", "Agree a contract with the player") : R(1, $"You said yes to {c}", "You said yes to the fee", "The club agrees a contract with the player");
-            case 8: return R(2, d.In ? "You are in contract talks with the player" : $"{C} and the player are in contract talks", d.In ? "In contract talks" : "Club and player in contract talks", when);
-            case 9: return R(2, "Waiting for a work permit", "", when);
-            case 10: return R(2, "Waiting for the player to answer the contract", "Waiting for the player to answer", when);
+            case 3: return d.In ? R(1, $"{C} said yes to the fee", "The club said yes", "Agree a contract with the player") : R(1, $"You said yes to {c}", "You said yes", "The club agrees a contract with the player");
+            case 8: return R(2, d.In ? "You are in contract talks with the player" : $"{C} and the player are in contract talks", "In contract talks", when);
+            case 9: return R(2, "Waiting for a work permit", "Work permit asked for", when);
+            case 10: return R(2, "Waiting for the player to answer the contract", "Waiting for the player", when);
             case 11: return R(3, "The player said yes to the contract", "The player said yes", when);
             case 12: return R(3, "Everything is agreed", "", when);
             case 13: return R(2, "The player said no to the contract", "The player said no", "", true);
@@ -408,7 +408,7 @@ internal static class RecruitRule
             case 4: case 5: case 6: return R(0, d.Status != "" ? Upper(d.Status) : "The offer is off the table", "", "", true);
         }
         int step = Stage(d.Status);
-        return R(step, d.Answer ? (d.In ? $"{C} answered with new terms" : $"{C} made you an offer") : d.Status != "" ? Upper(d.Status) : "Under way", d.Answer ? (d.In ? "New terms from the club" : "They made you an offer") : "", "");
+        return R(step, d.Answer ? (d.In ? $"{C} answered with new terms" : $"{C} made you an offer") : d.Status != "" ? Upper(d.Status) : "Under way", d.Answer ? (d.In ? "Sent new terms" : "Made you an offer") : "", "");
     }
 
     // From FM's words for it alone
@@ -455,15 +455,4 @@ internal static class RecruitRule
     }
 
     internal static string AllThrough(int n) => n switch { 0 => "What your deals will do", 1 => "If it goes through", 2 => "If both go through", _ => n < 10 ? $"If all {Count(n).ToLowerInvariant()} go through" : $"If all {n} go through" };
-
-    // The squad once every deal is done, at the position most of them are about
-    internal static (Need At, int Now, int After, double AgeNow, double AgeAfter)? Effect(Recruiting f)
-    {
-        var at = Alive(f).Select(d => (D: d, N: Posn.Nearest(f.Needs, d.P.Mask, Posn.Parse(d.P.Words)))).Where(x => x.N != null).GroupBy(x => x.N).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key.Urgency).FirstOrDefault();
-        if (at == null) return null;
-        var here = Here(at.Key);
-        var after = here.Where(p => !at.Any(x => !x.D.In && Same(x.D.P, p))).Concat(at.Where(x => x.D.In).Select(x => x.D.P)).GroupBy(p => p.Id == "" ? p.P.Name : p.Id).Select(g => g.First()).ToList();
-        static double Mean(List<Prospect> l) { var a = l.Where(p => !double.IsNaN(p.Age)).Select(p => p.Age).ToList(); return a.Count == 0 ? double.NaN : a.Average(); }
-        return (at.Key, here.Count, after.Count, Mean(here), Mean(after));
-    }
 }

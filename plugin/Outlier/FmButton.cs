@@ -5,6 +5,7 @@ using SI.Bindable;
 using SI.Core;
 using SI.UI;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.UIElements;
 using static Outlier.KeyFindings;
 
@@ -18,6 +19,12 @@ namespace Outlier;
 // what is in it when first shown), so it came back and lay over them.
 // It is given its player, club or team by name, as FM's pages give theirs. Where FM makes no button, or one that can't be pressed, ours
 // is dimmed, and comes to life if FM's does.
+//
+// 0.13: ours is there with the rest of the page (it came up to 0.7 s later, once FM's was bound: Nathan 23 Dec 04:50 "Deals is also really
+// slow to load"), as able as FM last said, and changes only where FM turns out to say otherwise. And the answers to a transfer offer
+// (FmAct.Cell): FM has no action by number for those, but a cell of its Transfer Activity table for each, with one button in it that sends
+// the answer to the offer. Such a cell has templates in it, which only FM's own way of making one finds (VisualTreeAssetExtensions.
+// Instantiate; Unity's writes "Unknown Template": the club page's news, 0.10.17).
 internal sealed class FmButton
 {
     private const float Wait = 0.7f, Again = 0.25f;
@@ -30,26 +37,48 @@ internal sealed class FmButton
     private readonly Color _bg, _hot, _edge;
     private VisualElement _fm;                              // what of FM's is pressed
     private float _at = -1f, _next;                         // when it could first be made: a page FM has put away waits
-    private bool _bound, _drawn, _instead, _menu;           // _menu: FM's whole menu for the player lies there
+    private readonly bool _menu;
+    private bool _shut;                                     // the offers are being read again: not to be pressed for a moment
+    private bool _bound, _told, _instead;                   // _told: FM has said whether it can be pressed; _menu: FM's whole menu for the player lies there
     private bool? _able;
-    private static int _made, _none, _notes;
+    private static int _made, _none, _notes, _other;
+    private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
+    private readonly string _key;
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
     internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_)
     {
-        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0;
+        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "";
+        _key = Key(act);
         _bg = Hex(act.Main ? RecruitDraw.Main : 0x202B38u); _hot = Hex(act.Main ? 0x4A76AAu : 0x2B394Au); _edge = Hex(act.Main ? 0x7EA3CCu : 0x56697Fu);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         box.Add(_holder);
+        Draw();
+        Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
     }
+
+    // Which button this is: the action, and FM's number for whom or what it is for
+    private static string Key(FmAct act)
+    {
+        if (act.Cell != "") return act.Key == "" ? "" : act.Cell + " " + act.Key;
+        try { return act.Id != 0 && act.On is Il2CppSystem.Object on && Fm.AsTyped(on) is { } v && ClubAsk.Record(v) is { Kind: >= 0 } r ? $"{act.Id} {r.Kind} {r.No}" : ""; } catch { return ""; }
+    }
+
+    // FM's cells with an answer to an offer in them
+    private static string Template(string cell) => cell switch
+    {
+        RecruitDraw.Cell.Open => "aaae2ee74355005489e7c5239b05bab9", RecruitDraw.Cell.Accept => "425216d0211481a4ebe0ff2c60d49c19",
+        RecruitDraw.Cell.Stall => "d5111d10d0291714798143ea6940694c", RecruitDraw.Cell.End => "0f6e32f9298e5e74db36a65e10f1b131", _ => null,
+    };
+    private static readonly string[] Offer = { "binding" };
 
     private static VisualElement Fill(VisualElement e) { var s = e.style; s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0; return e; }
 
     // The names FM's pages have such a thing under
     private static readonly string[] Player = { "person", "player" };
-    private string[] Names => _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
+    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
 
     // FM's part, bound under the page it stands on, with what it is for under FM's name for it. False: FM is still making the page
     private bool Bind()
@@ -57,10 +86,11 @@ internal sealed class FmButton
         if (_act.On is not Il2CppSystem.Object on || Fm.AsTyped(on) is not { } what) return false;
         var view = BindingUtils.GetViewKey(_holder);
         if (!view.IsValid()) return false;
-        VisualElement part = _menu ? Menu() : new FMActionButton
+        VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : new FMActionButton
         {
             ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true, RecordsBinding = new BindingPath(Names[0]),
         };
+        if (_act.Cell != "" && part.Q((string)null, "si-error") != null && _none++ < 4) Note($"{_act.Text}: FM's cell for it did not load");
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(part);
         var el = wrapped.Item1 ?? part;
         _holder.Add(el);
@@ -76,28 +106,33 @@ internal sealed class FmButton
     // True: nothing more to look at
     internal bool Look(float now)
     {
-        if (_holder.panel == null || now < _next) return false;
+        if (_holder.panel == null) return false;
+        if (_act.Cell != "" && _shut != RecruitOffers.Unsure) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (now < _next) return false;
         if (_at < 0) _at = now;
         try
         {
             if (!_bound) _bound = Bind();
-            if (_bound && _menu) { Draw(); Able(true); _next = now + Again; return false; }
+            if (_bound && _menu) { Able(true); _next = now + Again; return false; }
             if (_bound && (_fm == null || _fm.panel == null || !Shown(_fm)))
             {
                 _fm = Press(_holder, 0);
                 if (_fm != null) { Fit(_fm); if (_made++ == 0) Note($"the first of FM's is there after {(now - _at) * 1000:0} ms"); }
             }
-            if ((_fm == null || !_drawn && !_fm.enabledInHierarchy) && now - _at < Wait) return false;      // FM's can't be pressed until all of it is bound
+            if ((_fm == null || !_told && !_fm.enabledInHierarchy) && now - _at < Wait) return false;      // FM's can't be pressed until all of it is bound
             _next = now + Again;
-            if (_fm == null && !_drawn) Without(_bound ? "FM makes no button for it now" : "FM's page can't be asked from");
-            Draw();
-            Able(_fm != null ? _fm.enabledInHierarchy : _instead || _menu && _bound);
+            if (_fm == null && !_told) Without(_bound ? "FM makes no button for it now" : "FM's page can't be asked from");
+            bool can = _fm != null ? _fm.enabledInHierarchy : _instead || _menu && _bound;
+            if (!_told && _able != can && _other++ < 8) Note($"{_act.Text}{(_act.Cell != "" ? " (an offer)" : "")}: {(can ? "can" : "can't")} be pressed, {(now - _at) * 1000:0} ms after it was drawn otherwise");
+            _told = true;
+            Able(can);
+            if (_key != "") { if (Said.Count > 2000) Said.Clear(); Said[_key] = can; }
             return false;
         }
         catch (Exception e)
         {
             if (_none++ < 4) Note($"{_act.Text}: {Hover.FirstLine(e.Message)}");
-            try { Clear(); Draw(); Able(false); } catch { }
+            try { Clear(); Able(false); } catch { }
             return true;
         }
     }
@@ -156,8 +191,6 @@ internal sealed class FmButton
     // What is seen. On the box itself, under FM's part, so that the mouse over FM's part is over this too
     private void Draw()
     {
-        if (_drawn) return;
-        _drawn = true;
         Plain();
         Border(_box, 1, _edge); Radius(_box, 4);
         var l = Fill(Lbl(_box, _menu ? "Actions" : _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt)));
@@ -175,18 +208,11 @@ internal sealed class FmButton
         if (!on) { Tip.NotHot(_box); Plain(); }
     }
 
-    // FM makes none now. A focus and the scouting range have a page of FM's to go to, and a deal has FM's menu for the player; the rest is
-    // dimmed (on Targets, Actions beside it has all that FM offers)
+    // FM makes none now. A focus and the scouting range have a page of FM's to go to; the rest is dimmed (Actions beside it has all that FM
+    // offers for a player)
     private void Without(string why)
     {
         if (_none++ < 4) Note($"{_act.Text}: {why}");
-        if (_act.Id == RecruitDraw.Do.Deals)
-        {
-            Clear();
-            _menu = true; _holder.style.opacity = 1;
-            _bound = Bind();
-            return;
-        }
         if (_do == null || _act.Id is not (RecruitDraw.Do.Focus or RecruitDraw.Do.Range)) return;
         _instead = true;
         string id = "act:" + _act.Id;

@@ -44,8 +44,9 @@ internal sealed class Bx
 
 // An action of FM's on a player, team or club (its number in FM.GamePlugin.ActionID): FM makes the button, says what it is called
 // and whether it can be done, and does it. Id 0: FM's whole menu for the player. Text: what stands there without the game. Cell: one of
-// FM's own templates for a transfer offer (its name), which has the button in it; On is then the offer.
-internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = ""; public bool Main; }
+// FM's own templates for a transfer offer (its name), which has the button in it; On is then the offer, Key says which, and Can whether
+// FM allows it, where that is known already.
+internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = "", Key = ""; public bool? Can; public bool Main; }
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
 internal sealed class Named

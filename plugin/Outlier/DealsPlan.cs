@@ -124,12 +124,13 @@ internal static class DealsPlan
         // how far, and whose turn it is: more room where there is less to answer
         float lx = 8 + c[4].X, bx = 8 + c[5].X, sw = (gone ? bx + (Bw + 6) * 3 : d.Answer ? bx : bx + Bw + 6) - 14 - lx;
         for (int i = 0; i < 4; i++) r.Add(new Bx { X = lx + i * 29, Y = a - 2.5f, W = 26, H = 5, Fill = gone ? 0x3A4757u : i < k.Step ? Accented : i == k.Step ? d.Answer ? Amber : White : 0x3A4757u, Round = 2.5f });
-        T(r, lx + 126, a - 9.5f, sw - 126, gone ? "Over" : Stages[k.Step], 13, Soft);
+        string stage = gone ? "Over" : Stages[k.Step];
+        if (Wide(stage, 13) <= sw - 126) T(r, lx + 126, a - 9.5f, sw - 126, stage, 13, Soft);
         string says = Wide(k.Says, 13.5f, d.Answer) <= sw ? k.Says : k.Brief;
         T(r, lx, b - 10, sw, says, 13.5f, gone ? Soft : d.Answer ? Amber : Txt, d.Answer);
         // each answer in the same place on every row
         if (gone) { if (d.In) Fm(r, bx + (Bw + 6) * 3, by, Bw, Do.Offer, d.P.Tag, "Try Again", false, 32); return; }
-        foreach (var (cell, text, main, at) in Answers(d)) Fm(r, bx + (Bw + 6) * at, by, Bw, cell, d.Tag, text, main, 32);
+        foreach (var (cell, text, main, at) in Answers(d)) Fm(r, bx + (Bw + 6) * at, by, Bw, cell, d, text, main, 32);
     }
 
     // What can be done with an offer, and the place of it in a row of four. Which of them can be pressed is FM's to say
@@ -216,7 +217,7 @@ internal static class DealsPlan
         bool again = k.Over && d.In && p.Tag != null; int n = acts.Count + (again ? 1 : 0) + (p.Tag != null ? 1 : 0);
         if (n == 0) return;
         float bw = (float)Math.Floor((iw - 8 * (n - 1)) / n), bx = px;
-        foreach (var (cell, text, main, _) in acts) { Fm(t, bx, foot, bw, cell, d.Tag, text, main || !d.Answer && cell == Cell.Open); bx += bw + 8; }
+        foreach (var (cell, text, main, _) in acts) { Fm(t, bx, foot, bw, cell, d, text, main || !d.Answer && cell == Cell.Open); bx += bw + 8; }
         if (again) { Fm(t, bx, foot, bw, Do.Offer, p.Tag, "Make Offer", true); bx += bw + 8; }
         if (p.Tag != null) Fm(t, bx, foot, px + iw - bx, 0, p.Tag, "Actions");
     }
@@ -281,7 +282,7 @@ internal static class DealsPlan
         {
             var d = l[i]; if (Where(d).Over) continue;
             float bx = Cx(i) + 9, bw = two ? (cw - 18 - 6) / 2 : cw - 18, by = top + colH - bh - 9; int j = 0;
-            foreach (var (cell, text, main, _) in Answers(d)) { Fm(t, bx + (two ? j % 2 * (bw + 6) : 0), by + (two ? j / 2 : j) * 38, bw, cell, d.Tag, text, main, 32); j++; }
+            foreach (var (cell, text, main, _) in Answers(d)) { Fm(t, bx + (two ? j % 2 * (bw + 6) : 0), by + (two ? j / 2 : j) * 38, bw, cell, d, text, main, 32); j++; }
         }
 
         // under them: who else is after the player, and what there is at the position
@@ -426,17 +427,23 @@ internal static class DealsPlan
         T(t, px, 38, iw, "The best target for each position you need, most urgent first", 13, Soft);
         var l = f.Needs.Where(n => n.Targets.Count > 0).Select(n => (N: n, P: n.Targets[0])).ToList();
         if (l.Count == 0) { T(t, px, at, iw, f.FoundIn ? "No targets yet. Scouting, the data and your shortlist fill them." : Wait(f, "Reading your targets\u2026"), 14, f.FoundIn ? Txt : Mute); return; }
-        foreach (var (n, p) in l.Take((int)((h - 2 - at - 10) / rh)))
+        l = l.Take((int)((h - 2 - at - 10) / rh)).ToList();
+        // the room between the face and the button, to each column what its longest asks for: a name is not cut while a club's has room to spare
+        string Pay(Prospect p) => double.IsNaN(p.Wage) ? "" : $"{OfferFigures.Short(p.Wage, f.Purse.Sign)} {f.Purse.Per}".Trim();
+        float vw = l.Max(q => Math.Max(Wide(Or(q.P.ValueText), 13), Wide(Pay(q.P), 13))) + 12, room = iw - 48 - 100 - vw - 16;
+        float need = Math.Max(158, l.Max(q => Wide(Fit(q.P.P.Name, 158 - FaceIcon - 5, 14, true) is var s && s.EndsWith('\u2026') ? q.P.Last : s, 14, true)) + FaceIcon + 7), clubs = l.Max(q => Wide(q.P.Club.Name, 13.5f)) + 30;
+        float nw = need + clubs <= room ? need + (room - need - clubs) / 2 : Math.Max(158, Math.Min(need, room - clubs)), cx = 48 + nw + 8, cw = room - nw;
+        foreach (var (n, p) in l)
         {
             var r = t.Add(new Bx { X = px, Y = at, W = iw, H = rh });
             r.Add(new Bx { X = 0, Y = 9, W = 40, H = 40, Face = p.P });
-            Who(r, 48, 17, 158, p.P, 0, 14, true, White, Facts(p, f.Purse.Sign));
-            Pos(r, 48, 40, n.At); if (!double.IsNaN(p.Age)) T(r, 112, 30.5f, 96, $"{N(p.Age)} years old", 13, Soft);
-            ClubAt(r, 210, 17, 200, p.Club);
-            T(r, 210, 30.5f, 196, p.HasData ? $"Data score {p.Score}" : p.Grade != "" ? $"Scouts say {p.Grade}" : "", 13, Soft);
-            T(r, 412, 7.5f, iw - 412 - 106, Or(p.ValueText), 13, Txt, false, 1);
-            if (!double.IsNaN(p.Wage)) T(r, 412, 30.5f, iw - 412 - 106, $"{OfferFigures.Short(p.Wage, f.Purse.Sign)} {f.Purse.Per}".Trim(), 13, Soft, false, 1);
-            Fm(r, iw - 98, (rh - 1 - 32) / 2, 98, Do.Offer, p.Tag, "Make Offer", false, 32);
+            Who(r, 48, 17, nw, p.P, 0, 14, true, White, Facts(p, f.Purse.Sign));
+            Pos(r, 48, 40, n.At); if (!double.IsNaN(p.Age)) T(r, 112, 30.5f, nw - 64, $"{N(p.Age)} years old", 13, Soft);
+            ClubAt(r, cx, 17, cw, p.Club);
+            T(r, cx, 30.5f, cw, p.HasData ? $"Data score {p.Score}" : p.Grade != "" ? $"Scouts say {p.Grade}" : "", 13, Soft);
+            T(r, iw - 100 - vw, 7.5f, vw, Or(p.ValueText), 13, Txt, false, 1);
+            T(r, iw - 100 - vw, 30.5f, vw, Pay(p), 13, Soft, false, 1);
+            Fm(r, iw - 92, (rh - 1 - 32) / 2, 92, Do.Offer, p.Tag, "Make Offer", false, 32);
             r.Add(new Bx { Y = rh - 1, W = iw, H = 1, Fill = Thin });
             at += rh;
         }
@@ -483,11 +490,11 @@ internal static class DealsPlan
         var c = Columns(iw, 12, -1, 56, 128, 124);
         Label(t, px + c[0].X, 50, c[0].W, "Club"); Label(t, px + c[1].X, 50, c[1].W, "Wants"); Label(t, px + c[2].X, 50, c[2].W, "To be a"); Label(t, px + c[3].X, 50, c[3].W, "Yours that fit", 1);
         t.Add(new Bx { X = px, Y = LowTop - 1, W = iw, H = 1, Fill = 0x3A4757 });
-        Rows_(t, f.Wanted, px, LowTop, iw, h - 2 - LowTop - 8, LowRow, (r, q) =>
+        Rows_(t, f.Wanted.OrderByDescending(q => q.Count).ToList(), px, LowTop, iw, h - 2 - LowTop - 8, LowRow, (r, q) =>
         {
             ClubAt(r, c[0].X, mid, c[0].W, q.Club, Txt);
             if (Posn.Of(q.Mask) is { } s) Pos(r, c[1].X, mid, s); else T(r, c[1].X, mid - 9.5f, c[1].W, q.Words, 13, Soft);
-            T(r, c[2].X, mid - 9.5f, c[2].W, q.As, 13, Soft);
+            T(r, c[2].X, mid - 9.5f, c[2].W, q.Loan ? "On loan" : q.As, 13, Soft);
             T(r, c[3].X, mid - 9.5f, c[3].W, q.Fits != "" ? q.Fits : q.Count < 0 ? "" : q.Count == 0 ? "None" : q.Count == 1 ? "1 player" : $"{q.Count} players", 13, Txt, false, 1);
         });
     }

@@ -15,8 +15,9 @@ namespace Outlier;
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
 //  * One reading serves all three. It is made once the career has loaded and again after a Continue, in quiet moments, a
-//    millisecond a frame: a page opens with everything on it. It is made again behind an open page, and when something it says
-//    has changed in FM (an offer, a budget, a focus); a tile that says something else is made again.
+//    millisecond a frame: a page opens with everything on it. It is made again when something it says has changed in FM (a focus, the
+//    shortlist, the leagues of the data list: RecruitWhen), before a page is opened; a tile that says something else is made again.
+//  * The transfer offers and the budgets are read on their own, in a few frames (0.13, RecruitOffers).
 //  * A page opened before there is a reading fills as FM answers.
 //  * Targets is one of FM's standing screens: FM keeps it, and so its page is kept too, and brought up to date out of sight.
 //  * Where a page doesn't fit (RecruitDraw.Fits), for a national team, or on a fault, FM's is shown.
@@ -41,7 +42,7 @@ internal static class RecruitPages
     private static readonly RecruitView V = new();
     private static readonly Slot Targets = New("targets", "RecruitmentScreen", "Back to Targets", (f, w, h) => TargetsPlan.Build(f, V, w, h), true),
         Scouting = New("scouting", "RecruitmentPlayerRecommendationsCard", "Back to Scouting", ScoutingPlan.Build),
-        Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Deals", DealsPlan.Build);
+        Deals = New("deals", "RecruitmentTransferActivityTool", "Back to Transfer Activity", (f, w, h) => DealsPlan.Build(f, V, w, h));
     private static readonly Slot[] Slots_ = { Targets, Scouting, Deals };
 
     private static Slot New(string key, string panel, string back, Func<Recruiting, float, float, Bx> build, bool keep = false)
@@ -72,7 +73,7 @@ internal static class RecruitPages
     // A standing screen of FM's is not announced: a switch in it is turned as it is filled, before it is drawn
     internal static void Turned(VisualElement sw, int index)
     {
-        if (!Wanted || Targets.On != null || Targets.Page != null) return;
+        if (!Wanted || Targets.Page != null || Targets.Seen) return;
         if (index < 0 || index >= sw.hierarchy.childCount || sw.hierarchy[index].name is not ("FM" or "FMC")) return;
         int up = 0;
         for (var e = sw.hierarchy.parent; e != null && up < 12; e = e.hierarchy.parent, up++)
@@ -106,11 +107,13 @@ internal static class RecruitPages
         return s.Held;
     }
 
-    // Those neither hook told of
-    private static float _pollAt;
+    // Those neither hook told of. A page FM only brings back is seen here: ten times a second, and every frame while FM is changing
+    // pages (0.13: up to 0.1 s of "slow to load" was this)
+    private static float _pollAt, _movedUntil = -1f;
+    internal static void Moved() => _movedUntil = Time.realtimeSinceStartup + 0.6f;
     private static void Poll(float now)
     {
-        if (now < _pollAt) return;
+        if (now < _pollAt && now >= _movedUntil) return;
         _pollAt = now + 0.1f;
         if (_tabNext != null && (now > _tabUntil || Rail.PressTab(_tabNext, -1))) _tabNext = null;
         if (_root?.panel == null) return;
@@ -144,7 +147,7 @@ internal static class RecruitPages
         try
         {
             if (s != null) ToFm(s, "left to FM");
-            if (_broken) Off(); else if (s == null) { _next?.End(); _next = null; _retryAt = Time.realtimeSinceStartup + 30f; }
+            if (_broken) Off(); else if (s == null) { _next?.End(); _next = null; RecruitOffers.Failed(Time.realtimeSinceStartup); _retryAt = Time.realtimeSinceStartup + 30f; }
         }
         catch { }
         Out.Line($"recruit: {(_broken ? "off for this session" : "a fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
@@ -156,9 +159,10 @@ internal static class RecruitPages
         try { Off(); } catch { }
         foreach (var s in Slots_) s.Left = null;
         _root = _menu = _report = null; _stale = false; _voids = 0; _retryAt = 0f; _wantAt = _leagueAt = -1f; _urgent = false;
-        V.Pos = V.Sel = ""; V.From = By.None; V.Against = 0; V.ByStars = false;
+        V.Pos = V.Sel = V.Offer = V.Show = ""; V.From = By.None; V.Against = 0; V.ByStars = false;
+        RecruitOffers.NewSave(); When.Clear(); _nobody = new Recruiting();
     }
-    internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; Figs.Clear(); }
+    internal static void Stale() { _stale = true; _staleAt = Time.realtimeSinceStartup; Figs.Clear(); RecruitOffers.Stale(); }
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------
 
@@ -198,14 +202,14 @@ internal static class RecruitPages
     // Outlier's page is on FM's
     private static void Live(Slot s, float now)
     {
-        if (now >= s.Look)
+        if (now >= s.Look || now < _movedUntil)
         {
             s.Look = now + 0.1f;
             bool seen = ClubStage.Showing(s.Stage.Card);
             if (seen && !s.Seen)
             {
                 if (s.GoneAt >= 0) { s.At = now; s.GoneAt = -1f; }           // back
-                if (_own != null && now - _readAt > OldAfter && _wantAt < 0) _wantAt = now + 0.6f;
+                if (_own != null && RecruitWhen.Aged(now, _readAt) && _wantAt < 0) _wantAt = now + 0.6f;
             }
             else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); }
             s.Seen = seen;
@@ -218,13 +222,13 @@ internal static class RecruitPages
         }
         if (s.Stage.Away) return;
         var r = _own ?? _next;
-        int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change);
+        int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version);
         if (!s.Seen && now >= _rushUntil && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames
-        if (r == null && now - s.At < Enough || r != null && !r.F.OwnIn && !s.Shown && now - s.At < Enough) return;
+        if (!s.Shown && Awaits(s, r, now - s.At)) return;
         if (s.Built != stamp && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || r == _own || now - s.DrawnAt > 0.25f))
         {
             long t0 = Stopwatch.GetTimestamp();
-            s.Stage.View.Show(s.Build(r?.F ?? Nobody, s.Stage.W, s.Stage.H));
+            s.Stage.View.Show(s.Build(r?.F ?? _nobody, s.Stage.W, s.Stage.H));
             s.Built = stamp == -1 ? 0 : stamp; s.DrawnAt = now;
             s.Spent += Us(t0);
         }
@@ -237,8 +241,16 @@ internal static class RecruitPages
             Note($"{s.Key} shown {(now - s.At) * 1000:0} ms after FM's page ({(_own != null ? "read ahead" : r != null ? "while it is read" : "nothing read yet")}, {s.Stage.View.Made} elements in {s.Spent / 1000f:0.0} ms, {s.Stage.W:0} x {s.Stage.H:0}{(s.Held ? "" : ", in view")})");
         static int Us(long from) => (int)((Stopwatch.GetTimestamp() - from) * 1_000_000 / Stopwatch.Frequency);
     }
-    private static readonly Recruiting Nobody = new();
+    private static Recruiting _nobody = new();         // for as long as there is no reading
     private static float _rushUntil;
+
+    // A page that would be drawn, and then again a moment later with what FM is about to say, is kept back for that moment
+    private static bool Awaits(Slot s, RecruitRead r, float since)
+    {
+        if (_own == null && !(r?.F.OwnIn ?? false) && since < Enough) return true;
+        if (s == Deals) return RecruitOffers.Behind && since < (RecruitOffers.In ? 0.5f : Enough);
+        return _own != null && Better && since < 0.9f;
+    }
 
     // ---- the reading -------------------------------------------------------------------------------------------------------------------
 
@@ -247,30 +259,48 @@ internal static class RecruitPages
     private static bool _stale;
     private static float _staleAt, _readAt = -100f, _wantAt = -1f, _retryAt, _figuresAt, _leagueAt = -1f;
     private static bool _urgent;                       // something changed in FM: read for at once
-    private static int _voids, _storeSeen = -1;
+    private static int _voids, _offers = -1;
+    private static readonly RecruitWhen When = new();
 
     private static void EndReads()
     {
-        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); Fm.Release(SelLeague);
+        _own?.End(); _next?.End(); _watch?.End(); _sel?.End(); Fm.Release(SelLeague); RecruitOffers.End();
         _own = _next = null; _watch = _sel = null; _selP = null; _fig = null;
     }
 
     private static void Reads(float now)
     {
         bool open = false;
-        foreach (var s in Slots_) open |= s.Page != null || s.Seen && !s.Stage.Away;
+        foreach (var s in Slots_) open |= Up(s);
+        RecruitOffers.Step(now, Up(Deals));
+        if (_offers != RecruitOffers.Version) { _offers = RecruitOffers.Version; Offers(); }
         _own?.After(now);
+        if (!RecruitStore.Broken) When.See(now, RecruitStore.Version, RecruitStore.Waiting);
+        // a page of the list's players that is open, and waited for
+        bool waited = open && (_own == null || (Up(Targets) || Up(Scouting)) && Better);
         if (_next == null)
         {
             if (now < _retryAt || !Due(now, open)) return;
             // a page that is open is read for at once; else a quiet moment is waited for
-            if (open && _own != null && !Calm.MayRead("recruit") && !(_urgent && !_stale && now - _wantAt > 1.5f)) return;
+            if (open && !waited && !Calm.MayRead("recruit") && !(_urgent && !_stale && now - _wantAt > 1.5f)) return;
             if (!(open ? ClubOurs.Now(now) : ClubOurs.Ready(now, "recruit")) || ClubOurs.Team == null || ClubOurs.Human == null) return;
             _next = new RecruitRead(now);
-            _wantAt = -1f; _urgent = false; _storeSeen = RecruitStore.Version;
+            _wantAt = -1f; _urgent = false; _more = When.Behind; When.Read();
+            Offers();
+            _quick = waited;
         }
-        _next.Step(now, open && _own == null);
+        _quick |= waited;
+        _next.Step(now, open && _quick);
         if (_next.Complete) Take(now, open);
+    }
+    private static bool _quick, _more;                 // the reading under way is for a page that waits for it; it has what the data list has got since
+    private static bool Better => _next != null ? _more : When.Behind && !RecruitStore.Waiting;      // than what is on the pages, in a moment
+    private static bool Up(Slot s) => s.Page != null || s.Seen && !s.Stage.Away;
+
+    // The offers and the budgets, into whatever the pages are drawn from
+    private static void Offers()
+    {
+        RecruitOffers.Put(_own?.F); RecruitOffers.Put(_next?.F); RecruitOffers.Put(_nobody);
     }
 
     private static bool Due(float now, bool open)
@@ -281,12 +311,13 @@ internal static class RecruitPages
             if (_leagueAt < 0) _leagueAt = now;
             return Squad.Players.Count > 0 || now - _leagueAt > 20f;         // our own figures are in it
         }
-        if (_stale || _wantAt >= 0 && now >= _wantAt) return true;
+        if (_stale) return When.AfterDay(now, _staleAt, open, RecruitStore.Waiting);
+        if (_wantAt >= 0 && now >= _wantAt) return true;
+        if (When.Due(now, _readAt) || open && When.Behind && !RecruitStore.Waiting && now - _readAt > 1f) return true;
         // the league's figures came after it
         if (now < _figuresAt || now - _readAt < OldAfter) return false;
         _figuresAt = now + 1f;
-        return _own.Late || _own.NoData && RecruitStore.Version != _storeSeen && RecruitStore.Listed().Any()
-            || Squad.Players.Count > 0 && !_own.F.Own.Exists(p => p.HasData);
+        return _own.Late || Squad.Players.Count > 0 && !_own.F.Own.Exists(p => p.HasData);
     }
 
     private static void Take(float now, bool open)
@@ -308,6 +339,7 @@ internal static class RecruitPages
         bool some = false;
         foreach (var p in r.F.Found) if (!p.HasData && Figs.TryGetValue(p.Id, out var g)) { g.To(p); some = true; }
         if (some) RecruitRule.Share(r.F);
+        RecruitOffers.Put(r.F);
         _change++;
         Watch(now);
     }
@@ -316,18 +348,21 @@ internal static class RecruitPages
     private static void Watch(float now)
     {
         _watch?.End();
-        var w = _watch = new ClubAsk("recruit watch") { At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true) };
-        foreach (var (from, path) in new[]
+        var w = _watch = new ClubAsk("recruit watch") { At = ClubAsk.PlaceOf(ClubOurs.Club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true))) };
+        foreach (var (from, path, offers) in new[]
         {
-            (ClubOurs.Club, "TransferBudget"), (ClubOurs.Club, "RemainingWageBudgetWithText"), (ClubOurs.Team, "Manager.ScoutingInfo.ScoutingBudget"), (ClubOurs.Club, "TransferActivity.TransferOffersPlayerCountAll"),
-            (ClubOurs.Club, "TransferActivity.TransferOffersRequireResponseCountAll"), (ClubOurs.Team, "Manager.ScoutingInfo.RecruitmentFocusesListCount"),
+            (ClubOurs.Club, "TransferBudget", true), (ClubOurs.Club, "RemainingWageBudgetWithText", true), (ClubOurs.Club, "TransferActivity.TransferOffersPlayerCountAll", true),
+            (ClubOurs.Club, "TransferActivity.TransferOffersRequireResponseCountAll", true), (ClubOurs.Club, "TransferActivity.PendingRemainingTransferBudget", true),
+            (ClubOurs.Team, "Manager.ScoutingInfo.ScoutingBudget", false), (ClubOurs.Team, "Manager.ScoutingInfo.RecruitmentFocusesListCount", false),
+            (ClubOurs.Team, "Manager.ScoutingCentreActions.ScoutingCentreFilteredPlayerCount", false), (ClubOurs.Human, "HumanShortlistPersonCount", false),
         })
         {
             string was = null;
             w.Ask(from, path, v =>
             {
                 string s = v.AsString() ?? "";
-                if (was != null && was != s) { _urgent = true; if (_wantAt < 0) _wantAt = Time.realtimeSinceStartup + 0.4f; }
+                float at = Time.realtimeSinceStartup;
+                if (was != null && was != s) { if (offers) RecruitOffers.Changed(at + 0.15f); else { _urgent = true; if (_wantAt < 0) _wantAt = Math.Max(at + 0.4f, _readAt + RecruitWhen.Between); } }
                 was = s;
             }, false);
         }
@@ -415,7 +450,7 @@ internal static class RecruitPages
             {
                 case "fm": s.Stage.ToFm(s.Back); return;
                 case "go":
-                    if (!(of == "Players" ? Rail.Press("OlrPlayersButton") : of == "History" && Rail.PressTab("Transfer History", 1))) Note($"no way to {of} in the page list");
+                    if (!(of switch { "Players" => Rail.Press("OlrPlayersButton"), "Targets" => Rail.Press("RecruitmentButton"), "History" => Rail.PressTab("Transfer History", 1), _ => false })) Note($"no way to {of} in the page list");
                     return;
                 case "act":                                               // FM makes no button for it here: its own page then
                     bool range = of == RecruitDraw.Do.Range.ToString(Sheet.Inv);
@@ -433,6 +468,8 @@ internal static class RecruitPages
                 case "from": V.From = int.TryParse(of, out int by) ? (By)by : By.None; break;
                 case "next": V.Against++; break;
                 case "by": V.ByStars = of == "stars"; break;
+                case "offer": if (V.Offer == of) return; V.Offer = of; break;
+                case "show": if (V.Show == of) return; V.Show = of; break;
                 default: return;
             }
             _change++;
@@ -453,5 +490,5 @@ internal static class RecruitPages
     // ---- beside the pages' names in the list (Rail) ------------------------------------------------------------------------------------------
 
     internal static (string, string, string)? TargetsBeside() => _own?.F is { FoundIn: true } f && f.Found.Count is > 0 and var n ? (n.ToString(Sheet.Inv), "Players found", n.ToString(Sheet.Inv)) : null;
-    internal static (string, string, string)? DealsBeside() => _own?.F is { DealsIn: true } f && f.Deals.Count(d => d.Answer) is > 0 and var n ? ($"{n} to answer", "Offers to answer", n.ToString(Sheet.Inv)) : null;
+    internal static (string, string, string)? DealsBeside() => (_own?.F ?? _nobody) is { DealsIn: true } f && f.Deals.Count(d => d.Answer) is > 0 and var n ? ($"{n} to answer", "Offers to answer", n.ToString(Sheet.Inv)) : null;
 }

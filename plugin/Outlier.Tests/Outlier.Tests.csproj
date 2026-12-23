@@ -74,6 +74,7 @@
     <Compile Include="../Outlier/TargetsPlan.cs" Link="Plugin/TargetsPlan.cs" />
     <Compile Include="../Outlier/ScoutingPlan.cs" Link="Plugin/ScoutingPlan.cs" />
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
+    <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />
     <Compile Include="../Outlier/FeedbackFacts.cs" Link="Plugin/FeedbackFacts.cs" />

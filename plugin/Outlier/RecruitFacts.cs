@@ -59,8 +59,8 @@ internal sealed class Spotter { public readonly Named P = new(); public readonly
 // outgoing transfer offers")
 internal sealed class Dealing
 {
-    public readonly Prospect P = new();
-    public readonly Named Club = new();                            // the other club
+    public Prospect P = new();                                     // one for all the offers for the same player
+    public Named Club = new();                                     // the other club
     public string Id = "";                                         // FM's number of the offer: the same one in two of FM's lists is one offer
     public bool In, Answer;                                        // Answer: it waits for ours
     public int Code;                                               // FM's number for how far it is (RecruitRule.Where), 0: not said
@@ -68,11 +68,13 @@ internal sealed class Dealing
     public bool Loan;
     public double Sum = double.NaN, Wage = double.NaN;             // Wage: what the player is to cost us, a week
     public readonly List<(string What, string Much)> Terms = new();   // every fee, clause and option of it, in FM's words
+    public bool? CanAccept, CanStall, CanEnd, CanTalk;             // what FM allows with it now, as far as it said
     public object Tag;                                             // FM's offer, for its buttons
+    public string Ref = "";                                        // which of FM's own it is just now: a button for another is made again
 }
 
 // A club that looks for a player like ours (TransferRoom)
-internal sealed class Wanted { public readonly Named Club = new(); public string Words = "", As = "", Fits = ""; public int Mask, Count = -1; }
+internal sealed class Wanted { public readonly Named Club = new(); public string Words = "", As = "", Fits = ""; public int Mask, Count = -1; public bool Loan; }
 
 internal sealed class Purse
 {
@@ -81,7 +83,7 @@ internal sealed class Purse
     public string Window = ""; public double WindowDays = double.NaN;
     public double KeepsPercent = double.NaN;                       // of a sale
     // with every deal under way done, as FM works them out
-    public double InCost = double.NaN, OutGain = double.NaN, After = double.NaN, InWages = double.NaN, OutWages = double.NaN, WagesAfter = double.NaN;
+    public double After = double.NaN, WagesAfter = double.NaN;
     public string Range = "";                                      // the scouting range's name
 }
 

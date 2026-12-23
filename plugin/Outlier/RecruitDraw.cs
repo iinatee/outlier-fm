@@ -19,7 +19,7 @@ internal static class RecruitDraw
     internal static class Do
     {
         internal const uint Offer = 1933656696, Scout = 1467054661, StopScout = 1198281291, Shortlist = 1097488485, OffShortlist = 1500280650, ToClubs = 1164992875,
-            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Deals = 1633829191, Plan = 2002351944;
+            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Plan = 2002351944;
     }
 
     // FM's own cells of a transfer offer (its Transfer Activity page): each holds one button, with FM's rules on when it can be pressed
@@ -178,10 +178,12 @@ internal static class RecruitDraw
         if (on == null) return;
         p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main } });
     }
-    internal static void Fm(Bx p, float x, float y, float w, string cell, object offer, string text, bool main = false, float h = 34)
+    // An answer to an offer
+    internal static void Fm(Bx p, float x, float y, float w, string cell, Dealing d, string text, bool main = false, float h = 34)
     {
-        if (offer == null) return;
-        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Cell = cell, On = offer, Text = text, Main = main } });
+        if (d.Tag == null) return;
+        bool? can = cell switch { Cell.Accept => d.CanAccept, Cell.Stall => d.CanStall, Cell.End => d.CanEnd, _ => d.CanTalk };
+        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Can = can, Text = text, Main = main } });
     }
     // Words that do something; returns the left edge
     internal static float Words(Bx p, float right, float y, string s, string act, float size = 13)

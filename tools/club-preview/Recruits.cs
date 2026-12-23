@@ -49,7 +49,7 @@ internal static class Recruits
     {
         var f = new Recruiting { Club = "Our Club", Formation = "5-2-2-1", Today = (2033, 10, 6), OwnIn = true, FoundIn = true, HuntsIn = true, ScoutsIn = true, DealsIn = true, WantedIn = true, ListIn = true };
         var m = f.Purse; m.Sign = "\u00a3"; m.Per = "p/w"; m.Transfer = 9.17e6; m.Wages = 125e3; m.Scouting = 270e3; m.Window = "Opens 4 January"; m.WindowDays = 90; m.KeepsPercent = 25; m.ScoutedThisSeason = 126e3; m.ScoutedThisMonth = 30e3; m.Range = "World";
-        m.InCost = 7.8e6; m.OutGain = 14.5e6; m.After = 15.87e6; m.InWages = 22.3e3; m.OutWages = 20e3; m.WagesAfter = 122.7e3;
+        m.After = 15.87e6; m.WagesAfter = 122.7e3;
         foreach (var (mask, places) in new[] { (1, 1), (16, 3), (32, 1), (64, 1), (128, 2), (8192, 2), (16384, 1) }) f.Needs.Add(new Need { Mask = mask, At = Posn.Of(mask), Places = places });
         int s = 1;
         void O(int mask, double age, double now, double could, int end, double wage, int score = -1, Action<Prospect> more = null) { var p = P(s++, mask, age, now, could, end, wage, score, true); more?.Invoke(p); f.Own.Add(p); }

@@ -75,6 +75,7 @@ internal static class Rail
         Marks.Turned(__instance, __0);                   // 0.12: the page a new bookmark would be
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         Menus.Turned();
+        RecruitPages.Moved();
     }
 
     // Every screen FM opens comes by here before its first frame (Fade.PanelPostfix).
