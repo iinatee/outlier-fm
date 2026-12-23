@@ -23,6 +23,11 @@
   margin-top: 2px;
 }
 
+/* the names over and under the wheel, whole: FM pressed them to what is left to the chart's edge */
+.olr-pf-radar .spider-chart-label-name.spider-chart-label-name.spider-chart-label-name {
+  flex-shrink: 0;
+}
+
 .olr-pf-side {
   flex-direction: column;
   align-self: stretch;

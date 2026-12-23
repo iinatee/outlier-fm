@@ -99,7 +99,8 @@ TABLE = 750.0                              # three columns of 250: "Rushing Out 
 STATE, SIDE = {'21:9': 352.0, '16:9': 340.0}, 446.0
 BARS = {'21:9': 128.0, '16:9': 96.0}       # the ratings' chart with its scale; lower where the traits stand under the profile
 PROS, CONS = ((0.106, 0.353, 0.224, 1.0), (0.725, 0.941, 0.812, 1.0)), ((0.416, 0.157, 0.176, 1.0), (1.0, 0.800, 0.812, 1.0))      # ground, words
-PRO_ROW, PRO_W = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4'), 37.0            # a disc of 32 and the gap to the next: 11 stand side by side
+PRO_ROW = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4')
+HALF_W, DISC, PRO_W, PRO_COLS = (SIDE - 29.0 - 16.0) / 2, 32.0, 39.0, 5            # half of the last column (its edges and the gap between the halves off), a disc, a disc and the gap to the next, and how many stand side by side
 
 
 @patch(GAMEWORLD, 'Player overview: the right-hand side beside narrower attributes')
@@ -134,24 +135,30 @@ def state(ctx):
     ink.put(row, height=BARS[shape], padding_left=0.0, padding_right=0.0, flex_shrink=0)
     # FM gives a name what is left from its slice to the chart's edge, and cut every one at 226 wide. Its wheel follows the height
     # (0.28 of it): "Distribution 16", the widest, needs 160 of the 185 there are now
-    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0)
+    # its top and bottom names need 11 more than FM leaves them between figure and edge (0.15 cut the tail of "Defending"): they keep
+    # their height (.olr-pf-radar, profile.uss) and the chart leaves room for it above and below
+    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, **(dict(margin_top=10.0, margin_bottom=8.0) if wide else {}))      # at 16:9 the traits have that room: FM's way there (variants.USS_EDITS)
     for r in list(t.children(side)):
         if r not in (traits, under): _cut(t, r)
     # for and against, as the report has it
     says = b.names(side, 'align-self-stretch', 'flex-no-shrink-class', name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
     head(says, 'Pros and cons', 1781000061)
-    source = Tree(ctx.other(GLOBAL)['ScoutedProsAndCons']); many = Tree(ctx.other(GLOBAL)['ScoutedTacticalEffectiveness'])
-    has = _only((r for r in many.refs if _kind(many, r) == 'BindableSwitchElement' and _asks(many, r, 'team.TopTacticalEffectivenessListForPlayer')), 'switch on a list')
-    for name, (ground, ink_), kind in zip(('pros-list', 'const-list'), (PROS, CONS), ('ProsList', 'ConsList')):
-        title = b.words(says, kind[:4], 'body-sm', 'content-no-wrap'); _set(t, title, TextCase=1)
-        ink.put(title, height=22.0, flex_shrink=0, background_color=ground, color=ink_, margin_top=7.0 if kind == 'ProsList' else 12.0, margin_bottom=7.0, text_align='middle-center',
+    many = Tree(ctx.other(GLOBAL)['ScoutedTacticalEffectiveness']); has = _only((r for r in many.refs if _kind(many, r) == 'BindableSwitchElement' and _asks(many, r, 'team.TopTacticalEffectivenessListForPlayer')), 'switch on a list')
+    # FM's grid (its Performance Data tiles): rows of icons under each other, as high as they need to be, and nothing in it scrolls
+    source = _open(ctx, 'PlayerPerformanceDataBlock_12x8'); grid = _only((r for r in source.refs if _kind(source, r) == 'GridSelector'), 'grid')
+    both, sides = halves(says); ink.put(both, margin_top=7.0, flex_shrink=0)
+    for half, (ground, ink_), kind in zip(sides, (PROS, CONS), ('ProsList', 'ConsList')):
+        title = b.words(half, kind[:4], 'body-sm', 'content-no-wrap'); _set(t, title, TextCase=1)
+        ink.put(title, height=22.0, flex_shrink=0, background_color=ground, color=ink_, margin_bottom=8.0, text_align='middle-center',
                 **{f'border_{c}_radius': 4.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
-        switch = _bare(t, many, has, says, b._id(), ['align-self-stretch', 'flex-no-shrink-class']); f = _fn(_data(t, switch)['Binding'])
-        path = f'report.ScoutedProConsList.{kind}'; f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode())))
-        ink.put(switch, height=34.0); ink.put(b.words(switch, 'None known', *SOFT), margin_left=6.0, margin_top=5.0)
-        lst = _copy(t, source, _only(source.named(name), name), switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'ConsList' else []))
-        _data(t, lst).update({'Direction': 1, 'ScrollViewMode': 1, 'DynamicElements': 0, 'FixedElementSize': PRO_W, 'SetIgnorePickingMode': 1})      # as FM's list of five form cards
-        ink.put(lst, height=34.0, flex_shrink=0)
+        switch = _bare(t, many, has, half, b._id(), ['align-self-stretch', 'flex-no-shrink-class']); path = b'\x01' + vs(f'report.ScoutedProConsList.{kind}'.encode())
+        f = _fn(_data(t, switch)['Binding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
+        ink.put(b.words(switch, 'None known', *SOFT), margin_left=6.0)
+        g = _copy(t, source, grid, switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'ConsList' else []))
+        f = _fn(_data(t, g)['VisualFuncBinding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
+        # _set: a value counts only with its flag. 0.15 set FM's list to lie flat without, so it stood upright, one icon in sight and a scroll bar
+        _set(t, g, name=f'Olr{kind}', ItemTemplate={**_data(t, g)['ItemTemplate'], 'm_AssetGUID': PRO_ROW[1]}, ItemParamName='binding', Columns=PRO_COLS, FixedElementSize=PRO_W, DisableSelection=1, AlternateRows=0)
+        ink.put(g, flex_shrink=0, margin_top=0.0, margin_right=0.0, margin_bottom=0.0, margin_left=(HALF_W - PRO_COLS * PRO_W) / 2, padding_top=0.0, padding_right=0.0, padding_bottom=0.0, padding_left=0.0)
     # the person, and what they do of their own accord
     lower, (person, own) = halves(side); ink.put(lower, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=16.0); head(person, 'Person', 1781000091)
     for i, (label, path) in enumerate((('Media handling style', 'person.MediaHandling'), ('Personality', 'person.Personality'), ('Media description', 'person.MediaDescription'))):
@@ -172,7 +179,7 @@ def pro_con(ctx):
     root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect'), 'row'); old = _only(t.children(root), 'row'); image = _only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'icon')
     t.add_class(old, 'olr-fc-bar')
     holder = b.box(root, 'olr-fc', name='OlrProCon')
-    disc = b.box(holder, 'olr-pc-disc', 'align-items-center', 'justify-content-center', 'flex-no-shrink-class'); ink.put(disc, width=32.0, height=32.0, **{f'border_{c}_radius': 16.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
+    disc = b.box(holder, 'olr-pc-disc', 'align-items-center', 'justify-content-center', 'flex-no-shrink-class'); ink.put(disc, width=DISC, height=DISC, margin_left=(PRO_W - DISC) / 2, margin_bottom=PRO_W - DISC, **{f'border_{c}_radius': 16.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
     _set(t, _copy(t, t, image, disc, b._id(), []), pickingMode=1)
     tip = _bare(t, hint, _only((r for r in hint.refs if _kind(hint, r) == 'Tooltip'), 'tooltip'), disc, b._id(), ['sitext-tooltip'])
     _, says = b.filled(tip, 'binding.ProConsShortString', 'align-self-stretch', inner=()); ink.put(b.text(says, 'binding.ProConsShortString', 'body-md-strong', 'white', 'content-no-wrap'), margin_bottom=3.0)
@@ -195,6 +202,7 @@ def traits(ctx):
     title = _only(t.named('TraitsTitleText'), 'title'); frame = _parent(t, title); _cut(t, _only(t.named('TraitsIcon'), 'icon')); _heading(t, title)
     ink.put(title, font_size=14.0, height=21.0); _dress(t, frame, ['align-self-stretch', 'flex-no-shrink-class'])
     _copy(t, block, _instances(block, RULE)[0], frame, 1782000001, ['layout-layout-divider-solid-horizontal'])
+    none = _only(t.named('PlayerTraitsNoDataText'), 'no traits'); b = Build(ctx, t); _move(t, b.words(_parent(t, none), 'None', *SOFT), _parent(t, none), 0); _cut(t, none)      # FM: "N/A"
     ink.put(frame, margin_bottom=3.0); ink.save(); t.save(); return 'heading'
 
 
@@ -267,8 +275,7 @@ def form(ctx):
             if name == 'Date': ink.put(r, width=w - 8.0, margin_left=8.0, flex_shrink=0)
             else: _wide(ink, r, w)
             if name == 'Match': ink.put(r, padding_left=4.0)
-    d = _data(t, lst); d['RowTemplate']['m_AssetGUID'] = FORM_SMALL
-    d.update({'Direction': 0, 'ScrollViewMode': 0, 'ItemUssClassName': '', 'AlternateRows': 1, 'FixedElementSize': FORM_ROW})
+    _data(t, lst)['RowTemplate']['m_AssetGUID'] = FORM_SMALL; _set(t, lst, Direction=0, ScrollViewMode=0, ItemUssClassName='', AlternateRows=1, FixedElementSize=FORM_ROW)
     _dress(t, lst, ['virtualised-list--stretched', 'align-self-stretch', 'olr-fc-list']); _free(t, lst); ink.put(lst, height=5 * FORM_ROW, flex_shrink=0)
     ink.save(); t.save(); return 'one line and five rows'
 

@@ -1,6 +1,6 @@
 """The player's Overview page under its header (playerpage.py): that its tiles fill the page, its lists show whole rows and its
 patches come after those they build on. That each fits FM's own templates shows in the patch run (a SKIP stays FM's)."""
-import os, re, sys
+import inspect, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -37,11 +37,23 @@ def test_the_attributes_panels_columns_fit_and_the_last_shows_at_21_9_only():
     left = 380 + 2 * 25; ask = lambda *w: sum(x - 30 for x in w)
     assert left + P.TABLE + P.STATE['21:9'] + P.SIDE <= 2039 - 24 and left + P.TABLE + P.STATE['16:9'] <= 1658 - 24
     assert left + ask(P.TABLE, P.STATE['16:9'], P.SIDE) > 1658 - 24                # FM leaves the last out there
-    assert 11 * P.PRO_W <= P.SIDE - 28                                               # so many pros or cons side by side
+
+
+def test_every_pro_and_con_is_in_view_at_once():
+    """Nathan 23 Dec 16:02: "I don't want them to scroll. Pros on left cons on right". Two halves, each with rows of discs"""
+    assert P.PRO_COLS * P.PRO_W <= P.HALF_W and P.DISC + 4 <= P.PRO_W
+    rows = (474 - 16 - 24 - 7 - 30 - 16 - 24 - 3 * 48) // P.PRO_W                     # over the person's three facts
+    assert rows * P.PRO_COLS >= 25
+
+
+def test_what_is_set_on_fms_lists_counts():
+    """Unity skips a value without its flag: popup._set gives it. In 0.15 the pros' list was told to lie flat without one, and scrolled"""
+    src = inspect.getsource(P)
+    for name in ('Direction', 'ScrollViewMode', 'FixedElementSize', 'Columns'): assert not re.search(rf"update\([^\n]*'?{name}\b", src), name
 
 
 def test_the_profile_chart_keeps_its_height_under_the_ratings():
-    for shape, traits in (('21:9', 0), ('16:9', 98)): assert 474 - 16 - 29 - 35 - P.BARS[shape] - traits >= 180
+    for shape, traits in (('21:9', 0), ('16:9', 98)): assert 474 - 16 - 29 - 35 - 16 - P.BARS[shape] - traits >= 180
 
 
 def test_its_patches_come_after_those_of_the_same_templates():
