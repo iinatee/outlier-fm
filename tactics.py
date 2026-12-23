@@ -1406,7 +1406,7 @@ def small_marker(ctx):
     """the pitch's lines ran through the names under the roles: a dark plate behind each"""
     p = Parts(ctx, 'tactics-visualiser-player-indicator-simple', start=1791047000); t = p.t
     name = next(r for r in t.refs if _kind(t, r) == 'SIText' and 'pitch-name-text-shadow' in t.refs[r]['data']['m_Classes'])
-    p.style.put(name, align_self='center', flex_grow=0, background_color=PLATED, padding_left=3.0, padding_right=3.0, padding_top=0.0, padding_bottom=0.0,
+    p.style.put(name, align_self='center', flex_grow=0, background_color=PLATED, padding_left=3.0, padding_right=3.0, margin_left=-3.0, margin_right=-3.0, padding_top=0.0, padding_bottom=0.0,
                 **{'border_%s_radius' % c: 3.0 for c in CORNERS})
     p.save(); return 'a plate behind the name'
 
