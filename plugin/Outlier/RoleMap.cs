@@ -29,7 +29,7 @@ internal static class RoleMap
     {
         public string Name;
         public (float X, float Y)[] My, Ball; public readonly List<(float X, float Y)[]> Men = new();
-        public float Seconds;
+        public float Seconds; public bool Keeper;          // the last of the men is the goalkeeper
     }
 
     private sealed class Map
@@ -38,7 +38,7 @@ internal static class RoleMap
         public FMBodymovinWidget Fm;
         public bool With, Placed, Turn;
         public int Side; public bool Middle;               // Middle: he plays in the middle for certain; Side 0 alone may be "not known"
-        public TypedValue Spot;
+        public TypedValue Spot; public int Mask; public int[] Eleven; public bool Asked11;      // his position and the whole eleven's, as FM has them in this phase
         public readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
         public readonly List<VisualElement> Mates = new();
         public readonly List<object> Keep = new();
@@ -55,7 +55,7 @@ internal static class RoleMap
 
     private static readonly List<Map> Maps = new();
     private static readonly Dictionary<string, Run> Known = new();       // every role's once read, for the session
-    private static VisualElement _card;
+    private static VisualElement _card; private static ClubAsk _shape;
     private static float _from, _look, _last, _side;
     private static int _errors, _lines;
     private static bool _told;
@@ -68,7 +68,7 @@ internal static class RoleMap
     }
 
     // drawn, or not coming soon: the card may be shown
-    public static bool Ready() => _card == null || Maps.Count > 1 && Maps.All(m => m.Now != null && m.Placed) || Time.realtimeSinceStartup - _from > 0.3f;
+    public static bool Ready() => _card == null || Maps.Count > 1 && Maps.All(m => m.Now != null && m.Placed && (m.Eleven != null || !m.Asked11)) || Time.realtimeSinceStartup - _from > 0.3f;
 
     public static void NewSave() => Drop();
 
@@ -80,7 +80,7 @@ internal static class RoleMap
             try { if (m.Patch != null) UnityEngine.Object.Destroy(m.Patch); } catch { }
             m.Patch = null; Fm.Release(m.Handles); m.Keep.Clear();
         }
-        Maps.Clear(); _card = null;
+        Maps.Clear(); _card = null; _shape?.End(); _shape = null;
     }
 
     public static void Tick(float now)
@@ -91,6 +91,7 @@ internal static class RoleMap
             if (_card.panel == null) { if (now - _from > 1f) Drop(); return; }
             float step = Mathf.Min(now - _last, Longest); _last = now;                 // after a long frame of FM's the men go on from where they were
             bool look = now >= _look; if (look) { _look = now + 0.1f; Look(now); }
+            _shape?.Pump(System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000);
             foreach (var m in Maps)
             {
                 if (m.Box == null) { if (!Build(m)) continue; m.Changed = now; }
@@ -134,6 +135,7 @@ internal static class RoleMap
     // which side of the pitch: the place in the formation, which FM's list in the bar changes in place
     private static void Where(Map m)
     {
+        if (!m.Asked11) Formation(m);
         var spot = Fm.Rewrap(Fm.Context(m.Host, "position", out _, true, _card.hierarchy.parent));
         if (spot == null) return;
         bool same; try { same = m.Spot != null && (m.Spot.Pointer == spot.Pointer || m.Spot.Equals(spot)); } catch { same = false; }
@@ -142,11 +144,34 @@ internal static class RoleMap
         m.Handles.Add(Fm.Request(spot, "Position", v =>
         {
             double n = ClubAsk.Number(v); int mask = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : (int)n;
-            int side = Spots.Line(mask).Side;
+            int side = Spots.Line(mask).Side; m.Mask = mask;
             m.Side = side != 0 ? side : (mask & Spots.LeftOf) != 0 ? -1 : (mask & Spots.RightOf) != 0 ? 1 : 0;
             m.Middle = m.Side == 0 && Spots.Line(mask).Row >= 0;
             m.Placed = true; m.Turn = true;
         }));
+    }
+
+    // The formation shown, for this phase: FM's list for the Combined pitch has both positions of each of the eleven
+    private static void Formation(Map m)
+    {
+        var tactic = Fm.Rewrap(Fm.Context(m.Host, "tactic", out _, true, _card.hierarchy.parent));
+        if (tactic == null) return;
+        m.Asked11 = true; _shape ??= new ClubAsk("rolemap") { Stays = true };
+        _shape.List(tactic, "TacticalPositionsCombined", rows =>
+        {
+            var come = new int[rows.Count];
+            for (int i = 0; i < come.Length; i++)
+            {
+                int k = i;
+                _shape?.Ask(rows[i], m.With ? "IPPosition" : "OOPPosition", v =>
+                {
+                    double n = ClubAsk.Number(v); int was = come[k]; come[k] = double.IsNaN(n) ? Spots.Mask(ClubAsk.Str(v)) : (int)n;
+                    if (come[k] == was || come.Any(c => c == 0)) return;
+                    m.Eleven = (int[])come.Clone(); m.Turn = true;
+                    if (_lines++ < 60) Out.Line($"rolemap: {(m.With ? "in" : "out of")} possession the eleven stand as {Spots.Shape(come)}, he at {m.Mask}{(RoleShape.Places(come) == null ? ", which can't be placed: " + string.Join(" ", come) : "")}");
+                });
+            }
+        }, most: 11);
     }
 
     // Which picture belongs here. FM is asked at every frame what it holds (two names), and ten times a second which role is chosen
@@ -229,7 +254,7 @@ internal static class RoleMap
                 if (System.Diagnostics.Stopwatch.GetTimestamp() > until) break;
             }
             if (_at < layers.Count) return false;
-            if (To.My == null) To.My = _keeper; else if (_keeper != null) To.Men.Add(_keeper);
+            if (To.My == null) To.My = _keeper; else if (_keeper != null) { To.Men.Add(_keeper); To.Keeper = true; }
             return true;
         }
 
@@ -250,7 +275,7 @@ internal static class RoleMap
     {
         if (!m.At.More(Time.realtimeSinceStartup - _from < 0.3f ? Unseen : Budget)) return;
         var run = m.At.To; Known[run.Name] = run;
-        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.My == null ? "no player" : "player")}, {run.Men.Count} mates, {(run.Ball == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {(m.Middle ? "middle" : m.Side)}, role {m.Role:0}");
+        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.My == null ? "no player" : "player")}, {run.Men.Count} mates, {(run.Ball == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {(m.Middle ? "middle" : m.Side)}, position {m.Mask}, role {m.Role:0}");
         Settle(m, run);
     }
 
@@ -338,10 +363,16 @@ internal static class RoleMap
     private static void Lay(Map m)
     {
         m.Turn = false;
-        var r = m.Now; bool turn = Turned(r.My, m.Side); float by = m.Middle ? RolePathRule.Middle(r.My) : 0; var (lo, hi) = Wide(r.My);
-        float X(float x) => m.Middle ? Across(x, by, lo, hi) : turn ? 1 - x : x;
+        var r = m.Now; var men = r.Men; var my = r.My; var ball = r.Ball;
+        // everybody starts from his place in the formation shown; is that not known, or he isn't in it, only his side of the pitch counts
+        RoleShape.Scene fit = null;
+        try { if (m.Eleven != null) fit = RoleShape.Fit(my, ball, men, r.Keeper, m.Eleven, m.Mask); } catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: the formation: " + Settings.FirstLine(e.Message)); }
+        if (fit == null && m.Eleven != null && _lines++ < 60) Out.Line($"rolemap: {r.Name}: not placed in the formation, position {m.Mask} of {string.Join(" ", m.Eleven)}");
+        if (fit != null) (my, ball, men) = (fit.My, fit.Ball, fit.Men);
+        bool turn = fit == null && Turned(my, m.Side), middle = fit == null && m.Middle; float by = middle ? RolePathRule.Middle(my) : 0; var (lo, hi) = Wide(my);
+        float X(float x) => middle ? Across(x, by, lo, hi) : turn ? 1 - x : x;
         (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => (X(p.X) * m.W, p.Y * m.H)).ToArray();
-        (m.Way, m.My) = Rounded(Clean(On(r.My), 6f, 18f)); m.BallWay = On(r.Ball); m.Men.Clear(); foreach (var x in r.Men) m.Men.Add(On(x));
+        (m.Way, m.My) = Rounded(Clean(On(my), 6f, 18f)); m.BallWay = On(ball); m.Men.Clear(); foreach (var x in men) m.Men.Add(On(x));
         while (m.Mates.Count > m.Men.Count) { m.Mates[^1].RemoveFromHierarchy(); m.Mates.RemoveAt(m.Mates.Count - 1); }
         while (m.Mates.Count < m.Men.Count) { var d = Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)); d.PlaceBehind(m.Trail); m.Mates.Add(d); }
         m.Points = RolePathRule.Points(m.Way);
