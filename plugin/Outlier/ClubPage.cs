@@ -792,7 +792,7 @@ internal static class ClubPage
             var row = new float[League.Fields.Length];
             Array.Fill(row, float.NaN);
             r.Data[m] = new League.Known { Name = m.P.Name, Values = row, Src = src };
-            for (int i = 0; i < row.Length; i++) { int at = i; r.A.Ask(src, League.Fields[i], v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; }, false); }
+            League.Asks(row, (at, what) => r.A.Ask(src, what, v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; }, false));
         }
         if (!r.A.Empty) return;
         bool all = true, some = false;

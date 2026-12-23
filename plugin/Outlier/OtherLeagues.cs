@@ -306,7 +306,8 @@ internal static class OtherLeagues
         foreach (var (p, row) in _job.Players)
         {
             if (!_jobTs.Exists(t => Counts(row, t))) continue;
-            Asks.Enqueue(() => { for (int i = 0; i < nm; i++) Number(p, League.Measures[i].Field, row, i); });
+            int pos = (int)row[nm];
+            Asks.Enqueue(() => { for (int i = 0; i < nm; i++) if (ScoreRule.Asked(i, pos) && !League.Silent(i)) Number(p, League.Fields[i], row, i); });
         }
     }
 

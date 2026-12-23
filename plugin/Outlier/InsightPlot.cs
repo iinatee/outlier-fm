@@ -65,7 +65,7 @@ internal static class InsightPlot
     {
         if (team || string.IsNullOrEmpty(p.Name) || !League.ByName.TryGetValue(p.Name.ToLowerInvariant(), out var k)) return p;
         if (!string.IsNullOrEmpty(club) && !string.IsNullOrEmpty(k.Team) && League.TeamKey(club) != League.TeamKey(k.Team)) return p;
-        float min = k.Values != null && k.Values.Length > 0 ? k.Values[^1] : float.NaN;   // Minutes is the last field
+        float min = k.Values != null && k.Values.Length > League.Measures.Length + 1 ? k.Values[League.Measures.Length + 1] : float.NaN;   // (the last one was the average rating from 0.10.7 to 0.12)
         if (Insight.Ok(min) && min > 0) p.Played = min / 90f;
         return p;
     }

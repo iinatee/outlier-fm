@@ -301,13 +301,16 @@ internal static class RecruitStore
             var v = League.Trusted(row);
             var p = new int[nm];
             bool any = false;
-            for (int i = 0; i < nm; i++) { p[i] = l.Pool.Pct(t.Short, i, v[i], League.Measures[i].LowerIsBetter) ?? -1; any |= p[i] >= 0; }
+            // the newer figures only where a keeper's columns show them: the score ranks its own (Fig)
+            for (int i = 0; i < nm; i++) { p[i] = i >= ScoreRule.Shown && t.W[i] == 0 ? -1 : l.Pool.Pct(t.Short, i, v[i], League.Measures[i].LowerIsBetter) ?? -1; any |= p[i] >= 0; }
             if (!any) continue;     // a league FM keeps no match figures for
-            l.Next.Add(new Who
+            var made = new Who
             {
                 Name = name, Club = team, League = l.Name, Ours = l.Ours, Short = t.Short, Pos = League.PosName((int)row[nm]), Mins = row[nm + 1],
-                Peers = l.Pool.Count(t.Short), V = v, P = p, W = t.W, Score = Score(p, t.W), Id = Faces.Id("", name) ?? "", Tag = new Man { Src = src, No = ClubAsk.Record(src).No },
-            });
+                Peers = l.Pool.Count(t.Short), V = v, P = p, W = t.W, Pool = l.Pool, Fig = l.Pool.ForScore(t.Short, v), Id = Faces.Id("", name) ?? "", Tag = new Man { Src = src, No = ClubAsk.Record(src).No },
+            };
+            Rate(made, t.Short);
+            l.Next.Add(made);
         }
         while (System.Diagnostics.Stopwatch.GetTimestamp() < until);
     }
@@ -330,7 +333,7 @@ internal static class RecruitStore
         foreach (var w in l.All) { Release(w); ((Man)w.Tag).Gone = true; }
         l.Seen = l.Pool;
         l.All = l.Next; l.Next = null; l.From = null;
-        foreach (var w in l.All.OrderByDescending(w => w.Score)) { ((Man)w.Tag).Queued = true; (w.Raw == "" || l.Ours ? ToAsk : ToRenew).Enqueue(w); }
+        foreach (var w in l.All.OrderByDescending(w => w.Score < 0 ? -1 : w.Exact)) { ((Man)w.Tag).Queued = true; (w.Raw == "" || l.Ours ? ToAsk : ToRenew).Enqueue(w); }
         if (l.All.Count == 0 && l.Enough >= 20 && !l.Ours) Nothing(l);      // they play, and FM has no figures of it
         Version++;
         Note($"{(l.Ours ? "our league" : l.Name)}: {l.All.Count} players listed" + (l.All.Count == 0 ? " (no match figures)" : $", {l.All.Count(w => w.Score >= 0)} with a score"));
