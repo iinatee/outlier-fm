@@ -41,11 +41,11 @@ internal sealed class ClubStage
     // 0.10.17: FM's sheets give #Card-frame a material of its own (-unity-material, for its background picture), and in Unity 6.3 every
     // element inside takes it on: it paints whatever picture was drawn last over all plain colours, lines and shapes. FM's own parts of the
     // page carry the class that ends it (.material-reset), and so must all of Outlier's.
-    internal static void Into(VisualElement card, VisualElement e)
+    internal static void Into(VisualElement card, VisualElement e) { Dress(e); card.hierarchy.Add(e); }
+    internal static void Dress(VisualElement e)
     {
         e.AddToClassList("material-reset");
         try { e.style.unityMaterial = new StyleMaterialDefinition(StyleKeyword.None); } catch { }
-        card.hierarchy.Add(e);
     }
 
     // Is this #FirstTeam a club's page's (ClubPlan.IsClubs)?

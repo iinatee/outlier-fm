@@ -16,10 +16,10 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
-foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()))
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()))
 {
     if (only != null && !name.StartsWith(only)) continue;
-    Look.Pick = page.Pick?.Split('\n');
+    Look.Page = page; Look.Pick = page.Pick?.Split('\n');
     var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px'>");
     Html(html, page, pics);
     File.WriteAllText(Path.Combine(to, name + ".html"), html + "</body>");
@@ -44,7 +44,7 @@ static void Lines(StringBuilder t, StringBuilder o, Bx b, int depth, string tile
 static void Html(StringBuilder o, Bx b, string pics)
 {
     var s = new StringBuilder($"left:{b.X}px;top:{b.Y}px;width:{b.W}px;height:{b.H}px;");
-    bool chosen = b.Pick != null && Look.Pick?.Contains(b.Pick) == true;
+    bool chosen = b != Look.Page && b.Pick != null && Look.Pick?.Contains(b.Pick) == true;
     if (chosen) s.Append("background:#2B3D52;box-shadow:inset 3px 0 #F0479E;");
     else if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
     if (b.Edge is { } e) s.Append($"border:1px solid {C(e, b.EdgeA)};");
@@ -69,7 +69,7 @@ static void Html(StringBuilder o, Bx b, string pics)
 
 static class Look
 {
-    internal static string[] Pick;
+    internal static string[] Pick; internal static Bx Page;
     const string P = "M8 1.2l2 4.6 5 .4-3.800 3.200 1.200 4.900L8 11.700l-4.400 2.600 1.200-4.900L1 6.200l5-.4z";
     // by FM's class for it: gold what is sure, pale what may be
     internal static string Star(string c)
