@@ -167,6 +167,7 @@ internal static class Fade
     {
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
+        try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
         try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch

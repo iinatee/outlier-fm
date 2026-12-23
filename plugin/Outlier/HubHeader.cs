@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// 0.17: the head of the Data Hub (Nathan 23 Dec 2026 17:12: "Remove the club logo and redesign the header ... Club colours are fine
+// and are important to maintain a feel throughout"; 17:20: "make key findings, last match etc be in the header alongside data
+// hub"; 17:23: "I don't like repeating statistics but I'm not sure about no header"; 17:27 he chose "One block"). FM's was 149
+// high: the club's badge and name again, its standing, and the seven tabs. The tabs are in the top bar now (BarTabs), and what is left is
+// one panel in the club's colour:
+//  * Team and Player Analytics: a line with how many graphs are selected, Select all, Deselect all and the colour key, and
+//    under it, in the same panel, the list of graphs (Picker's band).
+//  * Key Findings and Set Piece Analysis: that line with the key. The other three have no scores to read, so a thin strip only.
+// FM's own header stays in the tree, unseen and as high as the line: its tabs go on saying which part shows, and everything
+// under it is laid out from its foot. The pages' rows take the room (RowFill).
+// Without a place for the tabs in the bar (FM's own bars, 16:9), FM's header stays, less the badge.
+internal static class HubHeader
+{
+    private const string Button = "OlrDataHubButton";
+    private static readonly string[] Names = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis" };
+    private const float Whole = 42f, Thin = 8f, Settle = 0.6f;
+
+    private static VisualElement _switch, _host, _header, _fill, _wash, _edge, _line;
+    private static Label _count;
+    private static Button _all, _none;
+    private static bool _slim, _tabsAsked, _plain;
+    private static int _open = -1, _faults, _notes, _on = -1, _of = -1, _tint = -1;
+    private static float _since, _high = -1f, _foot = -1f;
+    private static bool _off;
+    private static readonly List<object> Keep = new();
+    private static Texture2D _ramp;
+
+    private static void Note(string s) { if (_notes++ < 20) Out.Line("hubheader: " + s); }
+
+    // The head is the one block, and FM's row of tabs is out of sight
+    internal static bool Slim => _slim;
+    // The middle of the line, from the top of the page (the colour key stands on it)
+    internal static float Middle => Whole / 2f;
+
+    internal static float High(int part) => part is 2 or 3 || (part is 0 or 6) && Settings.On("ColourKey") ? Whole : Thin;
+
+    // Every frame, before the list of graphs is placed.
+    internal static void Frame()
+    {
+        if (_off) return;
+        try { Look(); }
+        catch (Exception e)
+        {
+            if (_faults++ < 3) Note(Settings.FirstLine(e.Message));
+            if (_faults < 3) return;
+            _off = true;
+            Note("off for this session, FM's header stays");
+            try { Back(); } catch { }
+        }
+    }
+
+    private static void Look()
+    {
+        var sw = Expand.DataHubSwitch;
+        if (sw == null || sw.panel == null) { if (_switch != null) Drop(); return; }
+        if (_switch == null || _switch.Pointer != sw.Pointer) { Drop(); if (!Take(sw)) return; }
+        if (!sw.areAncestorsAndSelfDisplayed) { _since = 0f; return; }     // another page is over it: all stays as it is
+        float now = Time.realtimeSinceStartup;
+        if (_since == 0f) _since = now;
+        int open = Expand.TabOnScreen();
+        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; BarTabs.Show(_host, Button, Names, open, Expand.Press); }
+        else if (open >= 0 && open != _open) { _open = open; BarTabs.Open(open); }
+        // the row is asked for a moment before FM has written the page's name in the bar; if it never comes, FM's own tabs do
+        bool slim = _tabsAsked && BarTabs.Can && (BarTabs.On || (_slim || !_plain) && now - _since < Settle);
+        if (slim != _slim || !_slim && !_plain) { if (slim) Make(); else Back(); }
+        if (!_slim) return;
+        Height(_open);
+        Fill();
+    }
+
+    private static bool Take(VisualElement sw)
+    {
+        var host = sw.hierarchy.parent?.hierarchy.parent;
+        VisualElement header = null;
+        for (int i = 0; host != null && i < host.hierarchy.childCount; i++) if (host.hierarchy[i].name == "ReportHeader") { header = host.hierarchy[i]; break; }
+        if (header == null) return false;                       // FM puts it in a frame later
+        _switch = sw; _host = host; _header = header; _since = 0f;
+        return true;
+    }
+
+    private static void Drop()
+    {
+        if (_header?.panel != null) try { Back(); } catch { }
+        _switch = _host = _header = null;
+        _slim = _tabsAsked = _plain = false;
+        _open = -1;
+    }
+
+    // FM turns to another part (its switch says so before the frame is laid out): the head has that part's height at once, so the
+    // part is laid out once.
+    internal static void Turned(VisualElement sw, int part)
+    {
+        if (!_slim || _off || _switch == null || sw.Pointer != _switch.Pointer) return;
+        _open = part;
+        BarTabs.Open(part);
+        Height(part);
+    }
+
+    private static void Height(int part)
+    {
+        if (part < 0) return;
+        float h = High(part);
+        if (h == _high) return;
+        _high = h;
+        var s = _header.style;
+        s.height = h; s.minHeight = h; s.maxHeight = h;
+    }
+
+    private static void Make()
+    {
+        _slim = true; _plain = false; _high = -1f; _foot = -1f; _on = _of = -1; _tint = -1;
+        var s = _header.style;
+        s.overflow = Overflow.Hidden; s.visibility = Visibility.Hidden; s.opacity = 0f;
+        Height(_open < 0 ? 0 : _open);
+        if (_fill?.panel != null && _fill.hierarchy.parent?.Pointer == _host.Pointer) { _fill.style.display = DisplayStyle.Flex; return; }
+        Keep.Clear();
+        _fill = Plain("olr-hub-block"); _wash = Plain(null); _edge = Plain(null); _line = Plain("olr-hub-line");
+        var f = _fill.style;
+        f.left = 0f; f.right = 0f; f.top = 0f; f.height = _high;
+        f.backgroundColor = KeyFindings.Hex(0x151D27);
+        f.borderBottomWidth = 1f; f.borderBottomColor = KeyFindings.Hex(0x394452);
+        var w = _wash.style;
+        w.left = 0f; w.right = 0f; w.top = 0f; w.bottom = 0f;
+        w.backgroundImage = new StyleBackground(Background.FromTexture2D(Ramp()));
+        var e = _edge.style;
+        e.left = 0f; e.top = 0f; e.bottom = 0f; e.width = 4f;
+        var l = _line.style;
+        l.left = 20f; l.top = 0f; l.height = Whole;
+        l.flexDirection = FlexDirection.Row; l.alignItems = Align.Center; l.display = DisplayStyle.None;
+        _count = KeyFindings.Lbl(_line, "", 17f, KeyFindings.Text, true);
+        _count.style.whiteSpace = WhiteSpace.NoWrap; _count.style.marginRight = 16f;
+        _all = Press("Select all", true); _none = Press("Deselect all", false);
+        _fill.Add(_wash); _fill.Add(_edge); _fill.Add(_line);
+        _host.hierarchy.Insert(0, _fill);                       // under the page's own parts, which the list of graphs is among
+        Tip.Font(_switch, _fill);
+        Note("one block in place of FM's header");
+    }
+
+    private static VisualElement Plain(string name)
+    {
+        var v = new VisualElement { name = name ?? "", pickingMode = PickingMode.Ignore };
+        v.style.position = Position.Absolute;
+        return v;
+    }
+
+    private static Button Press(string words, bool on)
+    {
+        var b = KeyFindings.ChipButton(_line, words, false, () => Picker.Everything(on), Keep);
+        b.AddToClassList("HasSIClickable");
+        b.style.height = 26f; b.style.fontSize = 12.5f; b.style.marginLeft = 8f; b.style.paddingLeft = b.style.paddingRight = 14f;
+        return b;
+    }
+
+    // FM's header again, less the badge: the club's is in the top bar.
+    private static void Back()
+    {
+        _slim = false; _plain = true; _high = -1f;
+        if (_fill != null) _fill.style.display = DisplayStyle.None;
+        if (_header?.panel == null) return;
+        var s = _header.style;
+        s.height = StyleKeyword.Null; s.minHeight = StyleKeyword.Null; s.maxHeight = StyleKeyword.Null;
+        s.overflow = StyleKeyword.Null; s.visibility = StyleKeyword.Null; s.opacity = StyleKeyword.Null;
+        var logo = _header.Q("LogoFrame", (string)null); var rest = _header.Q("ContentFrame", (string)null);
+        if (logo == null || rest == null) { _plain = false; return; }    // FM fills it a frame later
+        logo.style.display = DisplayStyle.None;
+        rest.style.marginLeft = 20f;
+    }
+
+    // Down to the foot of the list of graphs where that shows; the club's colour once it is known.
+    private static void Fill()
+    {
+        bool list = Picker.OnShow(_open == 2 ? "team" : _open == 3 ? "player" : null, out float foot, out int on, out int of);
+        foot = list ? foot : _high;
+        if (Math.Abs(foot - _foot) > 0.5f) { _foot = foot; _fill.style.height = foot; }
+        if (_tint != ClubTint.Version)
+        {
+            _tint = ClubTint.Version;
+            var c = ClubTint.Ours.Any ? ClubTint.Ours.Mark : KeyFindings.Hex(0x4A5568);     // not Outlier's pink while FM is asked
+            _edge.style.backgroundColor = c;
+            _wash.style.unityBackgroundImageTintColor = new Color(c.r, c.g, c.b, 0.2f);
+        }
+        if (!list) { if (_on >= 0) { _on = _of = -1; _line.style.display = DisplayStyle.None; } return; }
+        if (on == _on && of == _of) return;
+        if (_on < 0) _line.style.display = DisplayStyle.Flex;
+        _on = on; _of = of;
+        _count.text = $"{on} of {of} graphs";
+        Dim(_all, on == of); Dim(_none, on == 0);
+    }
+
+    private static void Dim(Button b, bool dim) { b.style.opacity = dim ? 0.4f : 1f; b.pickingMode = dim ? PickingMode.Ignore : PickingMode.Position; }
+
+    // The club's colour from full at the left to nothing at the right (its strength is the tint's)
+    private static Texture2D Ramp()
+    {
+        if (_ramp != null) return _ramp;
+        const int n = 256;
+        _ramp = new Texture2D(n, 1, TextureFormat.RGBA32, false, false) { hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        for (int i = 0; i < n; i++) { float u = 1f - i / (n - 1f); _ramp.SetPixel(i, 0, new Color(1f, 1f, 1f, u * u)); }
+        _ramp.Apply(false, false);
+        return _ramp;
+    }
+}

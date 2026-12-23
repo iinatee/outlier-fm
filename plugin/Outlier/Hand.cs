@@ -27,7 +27,8 @@ internal static class Hand
     private static readonly HashSet<IntPtr> Heard = new();
     private static readonly HashSet<IntPtr> Failed = new();      // elements that can't be told: not tried again
     private static int _failed, _said;
-    private static Cursor _hand;            // FM's hand itself, for Outlier's menus outside FM's styles
+    // FM's hand itself, for Outlier's menus outside FM's styles. Only "is null" on a Cursor: its own == is FM's, which throws on null (0.13 to 0.16: no hand at all)
+    private static Cursor _hand;
     private static bool _noHand;
 
     // From Census.Seen, once for each panel
@@ -93,12 +94,12 @@ internal static class Hand
         if (ours) return;
         if (HandRule.Outside(Top(taker)))
         {
-            if (_hand == null) return;
+            if (_hand is null) return;
             at.style.cursor = new StyleCursor(_hand);
             at.AddToClassList(Ours);
             return;
         }
-        if (_hand == null) try { Learn(taker); } catch (Exception x) { Fault("FM's own hand", x); }     // the class below does without it
+        if (_hand is null) try { Learn(taker); } catch (Exception x) { Fault("FM's own hand", x); }     // the class below does without it
         if (at.ClassListContains(FmHand) || at.Pointer == taker.Pointer) return;      // FM's own rules have it
         at.AddToClassList(FmHand); at.AddToClassList(Ours);
     }
@@ -148,7 +149,7 @@ internal static class Hand
         if (_noHand || !taker.ClassListContains("HasSIClickable")) return;
         _noHand = true;                      // whatever happens in here happens once
         var c = taker.m_Style?.cursor;
-        if (c == null || c.texture == null) { _noHand = ++_tries >= 20; return; }
+        if (c is null || c.texture == null) { _noHand = ++_tries >= 20; return; }
         _hand = c;
         Out.Line("hand: FM's hand read");
     }

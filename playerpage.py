@@ -144,6 +144,7 @@ def state(ctx):
     # for and against, as the report has it: a heading each, in its colour and with its count (Nathan 23 Dec 17:12: "tidy it up";
     # until then a heading over two filled bars)
     says = b.names(side, 'align-self-stretch', 'flex-no-shrink-class', name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
+    _set(t, says, name='OlrProsCons')      # for the plugin's hint: with its flag
     many = Tree(ctx.other(GLOBAL)['ScoutedTacticalEffectiveness']); has = _only((r for r in many.refs if _kind(many, r) == 'BindableSwitchElement' and _asks(many, r, 'team.TopTacticalEffectivenessListForPlayer')), 'switch on a list')
     def listed(parent, path, none, *classes):
         """FM's switch on whether the list at path has anything in it; first what is said when not. Returns it and the list's place"""
@@ -155,7 +156,7 @@ def state(ctx):
     for half, (line, ink_), kind in zip(sides, (PROS, CONS), ('Pros', 'Cons')):
         top = b.box(half, *ROW); h = b.words(top, kind, *HEADING); _heading(t, h); ink.put(h, font_size=14.0, height=21.0)
         ink.put(b.words(top, '[%number#1]', 'body-md-strong', 'content-no-wrap', values=[f'report.ScoutedProConsList.{kind}Count']), color=ink_, height=21.0, margin_right=2.0)
-        ink.put(b.box(half), height=1.0, background_color=line, margin_top=2.0, margin_bottom=7.0, flex_shrink=0)
+        ink.put(top, border_bottom_width=1.0, border_bottom_color=line, padding_bottom=2.0, margin_bottom=7.0, flex_shrink=0)
         path = b'\x01' + vs(f'report.ScoutedProConsList.{kind}List'.encode()); switch = listed(half, path, 'None known', 'align-self-stretch', 'flex-no-shrink-class')
         g = _copy(t, source, grid, switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'Cons' else []))
         f = _fn(_data(t, g)['VisualFuncBinding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
@@ -180,8 +181,9 @@ def state(ctx):
         where = b.words(top, '[%position#1-short]', 'body-sm', 'global-text-secondary', 'content-no-wrap', values=[('positionmask', 'position')]); _set(t, where, name='OlrSquadPlace')      # "AM (C)": in full it ran into "Current" (0.17)
         ink.put(where, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
         for w in ('Current', 'Potential'): ink.put(b.words(top, w, 'body-sm', 'global-text-secondary', 'content-no-wrap'), width=STARS_W, padding_left=5.0, flex_shrink=0)
-        ink.put(b.box(told), height=1.0, background_color=LINE, margin_top=2.0, margin_bottom=1.0, flex_shrink=0)
-        path = 'report.ScoutedSquadComparisonPlayersShort'; switch = listed(told, b'\x01' + vs(path.encode()), 'Nobody to compare with', 'align-self-stretch'); _data(t, switch)['name'] = 'OlrSquadRoom'
+        ink.put(top, border_bottom_width=1.0, border_bottom_color=LINE, padding_bottom=2.0, margin_bottom=1.0)
+        path = 'report.ScoutedSquadComparisonPlayersShort'; switch = listed(told, b'\x01' + vs(path.encode()), 'Nobody to compare with', 'align-self-stretch'); _set(t, switch, name='OlrSquadRoom')
+        _set(t, team, name='OlrSquad')     # the plugin finds these by their names (ProCon.cs), and Unity reads a name only with its flag: b.names sets none
         ink.put(switch, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)
         form_ = _open(ctx, 'PlayerFormTile_8x4'); lst = _copy(t, form_, _only((r for r in form_.refs if _kind(form_, r) == 'StreamedObjectList'), 'list'), switch, b._id(), ['virtualised-list--stretched', 'align-self-stretch', 'olr-fc-list'])
         _free(t, lst); _data(t, lst)['Binding']['m_direct']['Path']['m_path'] = path; _data(t, lst)['RowTemplate']['m_AssetGUID'] = SQUAD_ROW[1]

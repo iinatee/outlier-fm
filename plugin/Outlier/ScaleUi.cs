@@ -246,6 +246,7 @@ internal static class ScaleUi
     // button, then only the button.
     private static void Place(VisualElement content)
     {
+        if (HubHeader.Slim) { Stand(content, _host.layout.width - 520f, HubHeader.Middle); return; }   // 0.17: on the head's line, the tabs are in the bar
         bool stale = _tabs == null || _tabs.Count == 0;
         if (!stale) foreach (var t in _tabs) if (t.panel == null) { stale = true; break; }
         if (stale) _tabs = Picker.HubTabs(content);
@@ -258,7 +259,13 @@ internal static class ScaleUi
         }
         if (float.IsNaN(right)) { ShowKey(false); return; }   // FM has not laid the tabs out yet
         var a = _host.WorldToLocal(new Vector2(right, (top + bottom) / 2f));
-        float room = _host.layout.width - a.x - KeyGap - KeyEdge;
+        Stand(content, a.x, a.y);
+    }
+
+    // x: where what is left of it ends; y: its middle
+    private static void Stand(VisualElement content, float x, float y)
+    {
+        float room = _host.layout.width - x - KeyGap - KeyEdge;
         int wide = room >= Widths[3] ? 3 : room >= Widths[2] ? 2 : room >= Widths[1] ? 1 : room >= Widths[0] ? 0 : -1;
         if (wide < 0) { ShowKey(false); if (_keyWide != -2) { _keyWide = -2; Note($"scale: no room for the colour key beside the tabs ({room:0} units)"); } return; }
         if (wide != _keyWide || _key == null)
@@ -270,9 +277,9 @@ internal static class ScaleUi
             _key = MakeKey(wide);
             _host.hierarchy.Add(_key);
             Tip.Font(content, _key);
-            Note($"scale: colour key beside the Data Hub's tabs (form {wide} of 3, {room:0} units of room, tabs' middle at {a.y:0})");
+            Note($"scale: colour key beside the Data Hub's tabs (form {wide} of 3, {room:0} units of room, middle at {y:0})");
         }
-        var at = new Vector2(KeyEdge, a.y - KeyH / 2f);
+        var at = new Vector2(KeyEdge, y - KeyH / 2f);
         if ((at - _keyPos).sqrMagnitude > 0.25f) { _keyPos = at; _key.style.right = at.x; _key.style.top = at.y; }
         ShowKey(true);
     }
