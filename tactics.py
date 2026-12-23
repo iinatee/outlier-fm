@@ -22,14 +22,11 @@ from popup import Unexpected, _data, _only, _open
 from rework import _move
 
 # FM's templates that hold ours, with the number FM's catalogue knows them by
-LIST = ('TeamInstructionTileListItem_2x2', '3d503b18cf414af1b35e39c98baf857c')
-WORDS = ('TacticsInstructionsInPossessionTile_Phone_4x4', '10eddc65262b39d4db26941e384c6a2c')
-STEPS = ('TacticsInstructionsOutOfPossessionTile_Phone_4x4', '9b0e870dd411b6b4caa182d9eed9b74d')
 IN = ('TacticsInPossessionTile_Phone_4x4', 'ace69e59062e5684cabbb3dffd7ef6fc')
 OUT = ('TacticsOutOfPossessionTile_Phone_4x4', '8fef667b5781b2c48819491d27fa45c6')
-TALL = ('TacticsTeamShapeCard_Phone', 'ee6ae0e42ee0b164886258f8e2b2cfee')
+HALF_ROW = ('TacticsTeamShapeCard_Phone', 'ee6ae0e42ee0b164886258f8e2b2cfee')
 PRESS_ROW = ('TacticsOutOfPossessionCard_Phone', '4134a22432641e548852b0a3603f358e')
-LANES = ('TacticsTeamShapeTile_Phone', '608f855d89ae2954f85b11b0cad58143')
+THIRD_ROW = ('TacticsTeamShapeTile_Phone', '608f855d89ae2954f85b11b0cad58143')
 LINE_ROW = ('TacticalPlannerCollapsablePitchesPhoneLandscape', '77c23f46d6a151744a1d4bcb8f148525')
 OPTION_ROW = ('TacticsInPossessionCard_Phone', 'f3b6f446da74adc41b2374454ab48621')
 PLAYER = ('TacticalPlanner_Phone', '47d11f56b0bec074bad754f0204b4fd3')
@@ -319,16 +316,18 @@ def chosen(p, parent, **style):
 
 
 OPTION = 'data.TacticTeamInstructionOption.'
-# A list of choices, each in its own box (styles/tactics.uss). ACROSS: next to each other, all as wide; MIDDLE: the words in the middle
-LISTED, MIDDLE, ACROSS = ['olr-ti', 'olr-lit'], ['olr-ti-mid'], ['olr-ti-mid', 'olr-ti-even', 'olr-ti-across']
-ROW_HIGH, ROW_GAP = 27.0, 4.0                # a choice, and the room under it (tactics.uss)
+# A list of choices, each in its own box (styles/tactics.uss). ACROSS: next to each other
+LISTED, ACROSS = ['olr-ti', 'olr-lit'], ['olr-ti-across']
+ROW_HIGH = 27.0                              # a choice (tactics.uss)
+SIDE_HEAD = ['fm-universe-20px', 'olr-side-word']                   # a heading in the colour of its side of the game
+THIRD, HALF, STEP = 117.0, 185.0, 57.0       # what is in one of three choices next to each other, of two, of five steps (OVERVIEW less edges, padding, gaps)
 
 
 def row_of(ctx, template, start, src, path):
     """one choice in a list: its name in the colour of its button (path None: nothing, a step)"""
     p = Parts(ctx, template[0], empty=True, start=start)
     root = p.add(p.root, 'BindingRoot', 'OlrChoice', src, p.find(src, 'BindingRoot'))
-    return p, root, path and (lambda parent: p.text(parent, path, ['body-md', 'global-text-secondary'], margin_left=0.0, margin_right=0.0, white_space='nowrap'))
+    return p, root, path and (lambda parent, **style: p.text(parent, path, ['body-md', 'global-text-secondary'], **{**dict(margin_left=0.0, margin_right=0.0, white_space='nowrap'), **style}))
 
 
 @wide('Team instructions: a choice in a list')
@@ -337,48 +336,79 @@ def team_row(ctx):
     name(root); p.save(); return 'its name alone'
 
 
+def share_row(ctx, template, start, width):
+    """a choice next to others, all as wide. Not bold when it is the one that is set: bold is an eighth wider, and there is no room"""
+    p, root, name = row_of(ctx, template, start, 'TeamInstructionExtraOption', OPTION + 'Name')
+    p.style.put(root, width=width); name(root, text_align='middle-center', font_style='normal'); p.save(); return f'{width:.0f} wide'
+
+
+@wide('Team instructions: one of three choices next to each other')
+def third_row(ctx): return share_row(ctx, THIRD_ROW, 1791004000, THIRD)
+
+
+@wide('Team instructions: one of two choices next to each other')
+def half_row(ctx): return share_row(ctx, HALF_ROW, 1791010000, HALF)
+
+
 @wide('Team instructions: a step')
 def step_row(ctx):
     p, root, _ = row_of(ctx, STEP_ROW, 1791021000, 'TeamInstructionExtraOption', None)
-    p.style.put(root, width=STEP_WIDE, height=16.0)          # in game (0.12.0) a choice without words or a width took the whole row, one under the other
-    p.save(); return 'no words'
+    p.style.put(root, width=STEP, height=16.0); p.save(); return 'no words'
 
 
-STEP_WIDE = 72.0            # what is in a step: five of them, their edges and gaps in the 400 beside the picture
-ZONE_WIDE, ZONE_IN = 124.0, 114.0           # a choice on the pitch: its button, the room in it (tactics.uss: 1 of edge and 4 of padding each side)
-FIELD = 134.0                               # from there to the right the pitch is free of buttons
-SPACE = (0.373, 0.643, 0.918, 0.22)         # the space the team defends
+# FM's pitch in the page: its frame is at most 720 high (FM's), and in that the lines lie this far from its left, right, top and bottom
+# (measured in the screenshots of 0.12.0). Heights on it are shares of the pitch
+CHALK_AT, FRAME = (24.2, 8.4, 55.3, 13.5), 720.0
+PITCH_HIGH = FRAME - CHALK_AT[2] - CHALK_AT[3]
+MEET = 0.54                                  # between the lowest press and the highest defence
+ZONES = {'press': (0.20, 0.15, 3), 'defence': (0.57, 0.06, 5)}      # the first choice from the top, from one to the next, how many
+PRESS_LINE, DEFENCE_LINE = (0.812, 0.604, 0.369, 1.0), (0.498, 0.663, 0.839, 1.0)
+DOT = 14.0
 
 
-def line_row(ctx, template, start, shirts, colour, up):
-    """a choice for one of the two lines on the pitch. With the button comes its line across the pitch, seen while it is the one that is
-    set (olr-ti-line, tactics.uss), and a hair where it would be. The space the team defends lies between the two lines: the defensive
-    line colours everything over it (up: SPACE), and the pressing line, which lies over that, grass from there up. So nothing has to
-    know where the other line is"""
-    p, root, name = row_of(ctx, template, start, 'TeamInstructionExtraOption', OPTION + 'Name')
-    p.style.put(root, height=22.0, justify_content='center')
-    p.style.put(name(root), text_align='middle-center')
-    left, far = ZONE_IN + 5.0, 600.0
+def line_row(ctx, template, start, zone, colour):
+    """a choice for one of the two lines on the pitch: nothing but the line, seen while it is the one that is set (olr-ti-line), with a
+    dot at both ends, and the light between the lines: each lights its own part of it, down or up to where the two parts meet"""
+    p, root, _ = row_of(ctx, template, start, 'TeamInstructionExtraOption', None)
+    high = ZONES[zone][1] * PITCH_HIGH; p.style.put(root, height=high)
 
     def part(parent, **b):
         b = p.box(parent, 'OlrMark', position='absolute', **b); d = _data(p.t, b); d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
         return b
-    part(root, left=left, top=10.5, width=far, height=1.0, background_color=(0.85, 0.90, 0.87, 0.28))
-    line = part(root, left=left, top=11.0, width=far, height=0.0)
+    line = part(root, left=DOT / 2, right=DOT / 2, top=high / 2, height=0.0, visibility='visible')
     p.t.refs[line]['data']['m_Classes'] = ['olr-ti-line']
-    part(line, left=0.0, bottom=0.0, width=far, height=900.0, background_color=up)
-    part(line, left=0.0, top=-2.0, width=far, height=4.0, background_color=(0.749, 0.863, 1.0, 1.0))
-    for x in shirts:
-        part(line, left=x - 11.0, top=-11.0, width=22.0, height=22.0, background_color=colour, **around(2.0, (1.0, 1.0, 1.0, 1.0), 11.0))
-    p.save(); return f'{len(shirts)} players on the line'
+    part(line, left=0.0, right=0.0, height=900.0, background_color=(*PRESS_LINE[:3], 0.10), **({'top': 0.0} if zone == 'press' else {'bottom': 0.0}))
+    part(line, left=0.0, right=0.0, top=-1.25, height=2.5, background_color=colour)
+    for end in ('left', 'right'):
+        part(line, top=-DOT / 2, width=DOT, height=DOT, background_color=colour, **{end: -DOT / 2}, **around(2.0, (0.059, 0.086, 0.118, 1.0), DOT / 2))
+    p.save(); return 'a line, seen while it is set'
 
 
-@wide('Team instructions: where the press begins, on the pitch')
-def press_row(ctx): return line_row(ctx, PRESS_ROW, 1791011000, (54.0, 136.0, 218.0), (0.878, 0.631, 0.227, 1.0), GRASS)
+@wide('Team instructions: where the press begins, a line on the pitch')
+def press_row(ctx): return line_row(ctx, PRESS_ROW, 1791011000, 'press', PRESS_LINE)
 
 
-@wide('Team instructions: where the defence stands, on the pitch')
-def defence_row(ctx): return line_row(ctx, LINE_ROW, 1791005000, (36.0, 103.0, 170.0, 237.0), (0.247, 0.478, 0.722, 1.0), SPACE)
+@wide('Team instructions: where the defence stands, a line on the pitch')
+def defence_row(ctx): return line_row(ctx, LINE_ROW, 1791005000, 'defence', DEFENCE_LINE)
+
+
+def unpicked(p, r):
+    """the mouse goes through it"""
+    d = _data(p.t, r); d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1; return r
+
+
+def lines(p, parent):
+    """over FM's pitch, out of possession: FM's lists for Line of Engagement and Defensive Line a second time, unseen and out of the mouse's
+    way (visibility), for the line of the choice that is set. So the lines move with the choices, and nothing has to look"""
+    left, right, top, bottom = CHALK_AT
+    over = unpicked(p, p.box(parent, 'OlrLines', position='absolute', left=left - DOT / 2, right=right - DOT / 2, top=0.0, bottom=0.0, max_height=FRAME, visibility='hidden'))
+    for number, zone, row in ((ENGAGEMENT, 'press', PRESS_ROW), (LINE, 'defence', LINE_ROW)):
+        first, step, count = ZONES[zone]; mine = 0.0 if zone == 'press' else MEET
+        part = unpicked(p, p.box(over, 'OlrHalf', position='absolute', left=0.0, right=0.0, overflow='hidden', top=top + mine * PITCH_HIGH,
+                                 height=(MEET if zone == 'press' else 1.0 - MEET) * PITCH_HIGH))
+        s = in_scope(p, unpicked(p, p.setter(part, 'OlrLine', ID=number))); unpicked(p, s)
+        p.choices(s, ['olr-ti', 'olr-ti-zones'], 'olr-ti-unseen', row=row, position='absolute', left=0.0, right=0.0,
+                  top=(first - step / 2 - mine) * PITCH_HIGH, height=count * step * PITCH_HIGH)
 
 
 # ---------------------------------------------------------------- the modules
@@ -388,174 +418,137 @@ def set_picture(p, parent, size, **style):
                      width=size[0], height=size[1])
 
 
-@wide('Team instructions: an instruction, its picture beside its name and its choices under them')
-def list_module(ctx):
-    p = Parts(ctx, LIST[0], empty=True, start=1791001000)
-    s = scope(p, flex_grow=1)
-    head = p.box(s, 'OlrTop', ['row-direction-normal'], align_items='center', height=54.0, flex_shrink=0, margin_bottom=5.0)
-    set_picture(p, head, (72.0, 48.0), width=72.0, margin_right=8.0)
-    title(p, p.box(head, 'OlrNamed', **EVEN), wrap=True)
-    p.choices(s, LISTED, 'olr-ti-o'); p.save(); return 'one template for 8 instructions'
+def named(p, s, picture=(58.0, 44.0), space=8.0, key=None, **style):
+    """the top of an instruction: its picture, its name beside that; key: the colour of its line on the pitch"""
+    head = p.box(s, 'OlrTop', ['row-direction-normal'], align_items='center', height=picture[1] + 4.0, flex_shrink=0, margin_bottom=5.0, **style)
+    set_picture(p, head, picture, width=picture[0], margin_right=space)
+    if key: p.box(head, 'OlrKey', width=18.0, height=4.0, flex_shrink=0, margin_right=8.0, background_color=key, **{'border_%s_radius' % c: 2.0 for c in CORNERS})
+    room = p.box(head, 'OlrNamed', **EVEN); title(p, room, wrap=True); return head
 
 
-@wide('Team instructions: an instruction with a large picture between its name and its choices')
-def tall_module(ctx):
-    p = Parts(ctx, TALL[0], empty=True, start=1791010000)
-    s = scope(p, flex_grow=1)
-    title(p, s); set_picture(p, s, (138.0, 80.0), **{**EVEN, 'flex_shrink': 1})
-    p.choices(s, [*LISTED, *MIDDLE], 'olr-ti-o', flex_shrink=0); p.save(); return 'one template for 6 instructions'
+def set_here(p, parent, number, name='OlrPart'):
+    """an instruction written where it stands"""
+    first = p.setter(parent, name, ID=number); p.style.put(first, flex_shrink=0); return in_scope(p, first)
 
 
-def beside(p, s, name, picture=(70.0, 48.0), space=12.0):
-    """a wide module: the picture at the left"""
-    row = p.box(s, name, ['row-direction-normal'], align_items='center', flex_grow=1)
-    set_picture(p, row, picture, width=picture[0] + 2.0, margin_right=space)
-    return p.box(row, 'OlrBeside', **EVEN)
+def listed(p, parent, number):
+    s = set_here(p, parent, number); named(p, s); p.choices(s, LISTED, 'olr-ti-o')
 
 
-@wide('Team instructions: an instruction with its choices in a row')
-def words_module(ctx):
-    p = Parts(ctx, WORDS[0], empty=True, start=1791002000)
-    right = beside(p, scope(p, flex_grow=1, justify_content='center'), 'OlrWords'); title(p, right)
-    p.choices(right, [*LISTED, *ACROSS], 'olr-ti-o', across=True, margin_top=5.0)
-    p.save(); return 'one template for 4 instructions'
+def large(p, parent, number, key=None, down=False):
+    """down: FM's list goes from low to high; the highest first, as on the pitch"""
+    s = set_here(p, parent, number); named(p, s, (90.0, 56.0), 14.0, key); p.choices(s, [*LISTED, 'olr-ti-large', *(['olr-ti-zones'] if down else [])], 'olr-ti-o')
 
 
-@wide('Team instructions: an instruction in steps')
-def steps_module(ctx):
-    p = Parts(ctx, STEPS[0], empty=True, start=1791003000)
-    right = beside(p, scope(p, flex_grow=1, justify_content='center'), 'OlrSteps')
-    head = p.box(right, 'OlrStepsHead', ['row-direction-normal'], align_items='center', justify_content='space-between')
+def words(p, parent, number, row=None):
+    """its choices next to each other"""
+    s = set_here(p, parent, number); named(p, s); p.choices(s, [*LISTED, *ACROSS], 'olr-ti-o', across=True, row=row or THIRD_ROW)
+
+
+def steps(p, parent, number):
+    s = set_here(p, parent, number); row = p.box(s, 'OlrSteps', ['row-direction-normal'], align_items='center')
+    set_picture(p, row, (58.0, 44.0), width=58.0, margin_right=8.0)
+    right = p.box(row, 'OlrBeside', **EVEN); head = p.box(right, 'OlrStepsHead', ['row-direction-normal'], align_items='center', justify_content='space-between')
     title(p, head)
-    p.text(chosen(p, head, flex_shrink=0), OPTION + 'Name', ['body-md-strong', 'tile-title-color'], margin_left=8.0, margin_right=0.0, white_space='nowrap')
+    p.text(chosen(p, head, flex_shrink=0), OPTION + 'Name', ['body-md-strong', 'olr-side-word'], margin_left=8.0, margin_right=0.0, white_space='nowrap')
     p.choices(right, [*LISTED, *ACROSS], 'olr-ti-step', across=True, margin_top=7.0)
-    p.save(); return 'one template for 3 instructions'
 
 
 # ---------------------------------------------------------------- places on a pitch
 ICONS = 'tactic_icons-team-instructions-in-possession-progression-'
 RUNS = ICONS + 'supporting-runs-var-'
 THROUGH_LIST, RUNS_LIST = 'TacticProgressThroughOptionListBlock_4x7', 'TacticSupportingRunsOptionListBlock_4x7'
-GAP = 6.0
+GAP = 4.0
 
 
-def lanes(p, parent, src, number, sides, both, which, last=False):
-    """an instruction for a side of the pitch: the sides next to each other, then both, then none (Balanced)"""
-    s = in_scope(p, p.setter(parent, 'OlrLanes', ID=number)); first = p.t.refs[s]['data']['m_Parent']['rid']
-    p.style.put(first, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=0.0 if last else COLUMN)
-    title(p, s)
-    row = p.box(s, 'OlrSides', ['row-direction-normal'], margin_top=6.0, height=82.0, flex_shrink=0)
-    size = (62.0, 36.0) if len(sides) == 3 else (93.0, 54.0)
-    for n, (words, icon) in enumerate(sides):
-        p.choice(row, src, words, which, icon, size, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=GAP if n < len(sides) - 1 else 0.0)
+def lanes(p, parent, src, number, sides, both, which, name=None):
+    """an instruction for a side of the pitch: the sides next to each other, then both, then none (Balanced). name: ours, where FM has
+    the same for two of them (Overlap and Underlap are both "Supporting Runs")"""
+    s = set_here(p, parent, number)
+    if name: p.words(p.button(s, 'OlrOpen', opens(p), ['no-styling'], align_items='flex-start'), name, NAME + ['sitext-hover-cursor'], margin_left=0.0, margin_right=0.0)
+    else: title(p, s)
+    row = p.box(s, 'OlrSides', ['row-direction-normal'], margin_top=5.0, height=58.0, flex_shrink=0)
+    for n, (words_, icon) in enumerate(sides):
+        p.choice(row, src, words_, which, icon, (46.0, 27.0), flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=GAP if n < len(sides) - 1 else 0.0)
     p.choice(s, src, both, 0, height=ROW_HIGH, margin_top=GAP, flex_shrink=0)
     p.choice(s, src, 'Balanced', which, height=ROW_HIGH, margin_top=GAP, flex_shrink=0)
 
 
-COLUMN = 18.0           # between two instructions
+def through(p, parent): lanes(p, parent, THROUGH_LIST, THROUGH, [('Left', ICONS + 'progress-through-left-flank'), ('Middle', ICONS + 'progress-through-central'),
+                                                                  ('Right', ICONS + 'progress-through-right-flank')], 'Both Flanks', 0)
+def overlaps(p, parent): lanes(p, parent, RUNS_LIST, OVERLAP, [('Left', RUNS + 'overlap-left'), ('Right', RUNS + 'overlap-right')], 'Overlap Both Flanks', 0, 'Overlaps')
+def underlaps(p, parent): lanes(p, parent, RUNS_LIST, UNDERLAP, [('Left', RUNS + 'underlap-left'), ('Right', RUNS + 'underlap-right')], 'Underlap Both Flanks', 1, 'Underlaps')
 
 
-@wide('Team instructions: Progress Through, Overlap and Underlap by side of the pitch')
-def lanes_module(ctx):
-    p = Parts(ctx, LANES[0], empty=True, start=1791004000)
-    row = p.box(p.root, 'OlrLanesRow', ['row-direction-normal'], flex_grow=1)
-    lanes(p, row, THROUGH_LIST, THROUGH, [('Left', ICONS + 'progress-through-left-flank'), ('Middle', ICONS + 'progress-through-central'),
-                                          ('Right', ICONS + 'progress-through-right-flank')], 'Both Flanks', 0)
-    lanes(p, row, RUNS_LIST, OVERLAP, [('Left', RUNS + 'overlap-left'), ('Right', RUNS + 'overlap-right')], 'Overlap Both Flanks', 0)
-    lanes(p, row, RUNS_LIST, UNDERLAP, [('Left', RUNS + 'underlap-left'), ('Right', RUNS + 'underlap-right')], 'Underlap Both Flanks', 1, last=True)
-    p.save(); return '3 instructions'
-
-
-KEEPER_WIDE, KEEPER_HIGH = 398.0, 156.0
-# FM's words, which of its two buttons with them, where: left, top, width, height
-TARGETS = [('Full-Backs', 0, 34, 8, 84, 28), ('Full-Backs', 1, 34, 120, 84, 28), ('Centre-Backs', 0, 24, 64, 110, 28), ('Playmaker', 0, 140, 64, 84, 28),
-           ('Flanks', 0, 198, 8, 62, 28), ('Flanks', 1, 198, 120, 62, 28), ('Target Forward', 0, 232, 56, 68, 44), ('Over Opposition Defence', 0, 304, 44, 89, 66)]
+KEEPER_HIGH = 184.0
+# FM's words, which of its two buttons with them; the middle of it across the pitch (a share), its top, its width
+TARGETS = [('Over Opposition Defence', 0, .5, 7, 190), ('Target Forward', 0, .5, 37, 124), ('Flanks', 0, .14, 67, 58), ('Flanks', 1, .86, 67, 58), ('Playmaker', 0, .5, 67, 92),
+           ('Full-Backs', 0, .2, 101, 86), ('Full-Backs', 1, .8, 101, 86), ('Centre-Backs', 0, .5, 132, 112)]
 
 
 def keeper(p, parent):
-    """GK Distribution on a pitch: the keeper at the left, the goal played at on the right; Balanced (nowhere in particular) beside the name"""
+    """GK Distribution on a pitch: the keeper at the foot, the goal played at on top; Balanced (nowhere in particular) beside the name"""
     src = 'TacticGKDistroTypeOptionListBlock_4x7'
-    s = in_scope(p, p.setter(parent, 'OlrKeeper', ID=GK_TARGET), width=KEEPER_WIDE, flex_shrink=0)
+    s = set_here(p, parent, GK_TARGET)
     head = p.box(s, 'OlrKeeperHead', ['row-direction-normal'], align_items='center', justify_content='space-between', height=26.0, flex_shrink=0)
-    title(p, head); p.choice(head, src, 'Balanced', width=86.0, height=26.0)
-    pitch = p.box(s, 'OlrKeeperPitch', margin_top=6.0, width=KEEPER_WIDE, height=KEEPER_HIGH, flex_shrink=0, background_color=GRASS, **around(1.5, CHALK, 4.0))
-    line = lambda x, y, w, h, **b: p.style.put(p.box(pitch, 'OlrChalk'), position='absolute', left=x, top=y, width=w, height=h, **b)
-    line(196.0, 0.0, 1.5, 153.0, background_color=CHALK)
-    line(158.0, 38.0, 77.0, 77.0, **around(1.5, CHALK, 38.5))
-    line(-1.5, 32.0, 54.0, 89.0, **around(1.5, CHALK)); line(342.5, 32.0, 54.0, 89.0, **around(1.5, CHALK))
-    line(9.0, 71.0, 11.0, 11.0, background_color=(0.94, 0.96, 0.98, 1.0), **around(0.0, CHALK, 5.5))
-    for words, which, x, y, w, h in TARGETS:
-        p.choice(pitch, src, words, which, position='absolute', left=float(x), top=float(y), width=float(w), height=float(h))
+    title(p, head); p.choice(head, src, 'Balanced', width=84.0, height=26.0, flex_shrink=0)
+    pitch = p.box(s, 'OlrKeeperPitch', margin_top=5.0, width=COLUMN - 30.0, height=KEEPER_HIGH, align_self='center', flex_shrink=0, overflow='hidden', background_color=GRASS, **around(1.5, CHALK, 4.0))
+    wide_ = COLUMN - 2 * 14.0 - 2.0 - 3.0                      # within the lines
+    line = lambda x, y, w, h, **b: p.box(pitch, 'OlrChalk', position='absolute', left=x, top=y, width=w, height=h, **b)
+    line(0.0, KEEPER_HIGH / 2 - 2.0, wide_, 1.5, background_color=CHALK)
+    for y in (-2.0, KEEPER_HIGH - 41.0): line(wide_ * .28, y, wide_ * .44, 40.0, **around(1.5, CHALK))
+    line(wide_ / 2 - 5.0, 165.0, 10.0, 10.0, background_color=(0.94, 0.96, 0.98, 1.0), **around(0.0, CHALK, 5.0))
+    for words_, which, x, y, w in TARGETS:
+        new, text = p.choice(pitch, src, words_, which, position='absolute', left=min(max(x * wide_ - w / 2, 3.0), wide_ - w - 3.0), top=float(y), width=float(w), height=27.0)
+        p.style.put(text, white_space='nowrap')
 
 
 # ---------------------------------------------------------------- the two sides of the page
 CARD_CLASS = ['layout-block-base-container-compact']
+HOW, COLUMN, OVERVIEW, BETWEEN = 304.0, 257.0, 426.0, 12.0       # the team's figures; three columns; the fourth; the room between them
+COLUMNS = 1549.0                                                # beside the pitch, with his list of pages at the left
 
 
-def card(p, parent, words, row=True, head=HEAD, note=None, **style):
-    """a panel with its heading, and a line beside it; returns where its instructions go"""
-    c = p.box(parent, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', **{**inset(10.0, 16.0), **style})
-    h = p.box(c, 'OlrCardHead', ['row-direction-normal'], align_items='center', flex_shrink=0) if note else c
-    p.words(h, words, head, margin_left=0.0, flex_shrink=0)
-    if note: p.words(h, note, ['body-sm', 'global-text-secondary'], margin_left=8.0, margin_right=0.0, white_space='nowrap')
+def card(p, parent, words_, row=True, head=SIDE_HEAD, **style):
+    """a panel with its heading; returns where its instructions go"""
+    c = p.box(parent, 'OlrCard', CARD_CLASS, align_items='stretch', align_self='auto', **{**inset(10.0, 14.0), **style})
+    p.words(c, words_, head, margin_left=0.0, flex_shrink=0)
     return p.box(c, 'OlrCardBody', ['row-direction-normal'] if row else [], flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_top=4.0)
 
 
-def across(p, row, numbers, template=LIST, last=True, space=COLUMN):
-    for n, number in enumerate(numbers):
-        p.module(row, template, number, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_right=0.0 if last and n == len(numbers) - 1 else space)
+def column(p, page, heading, width, gap, parts, last=False):
+    """instructions under each other, each as high as it is; on a lower screen the room between them goes first"""
+    c = card(p, page, heading, row=False, flex_grow=1, flex_shrink=1, flex_basis=width, min_width=0.0, margin_right=0.0 if last else BETWEEN)
+    for n, part in enumerate(parts):
+        if n: p.box(c, 'OlrGap', height=gap, flex_shrink=1)
+        part(p, c)
 
 
-def lines(p, parent):
-    """one pitch, their goal at the top, for the two lines: where the press begins has the upper half, where the defence stands the lower
-    one, so they never cross. FM lists the choices of both from low to high; olr-ti-zones turns the lists round"""
-    g = p.box(parent, 'OlrGrass', background_color=GRASS, overflow='hidden', flex_direction='column-reverse', **EVEN, **around(1.5, CHALK, 4.0))
-    for number, row in ((LINE, LINE_ROW), (ENGAGEMENT, PRESS_ROW)):              # the second lies over the first (line_row)
-        half = p.box(g, 'OlrHalf', padding_top=8.0, padding_left=10.0, padding_bottom=2.0, **EVEN)
-        s = in_scope(p, p.setter(half, 'OlrLine', ID=number)); first = p.t.refs[s]['data']['m_Parent']['rid']
-        p.style.put(first, **EVEN); p.style.put(s, flex_direction='column-reverse', **EVEN)       # the name last: it lies over the grass of line_row
-        p.choices(s, [*LISTED, *MIDDLE, 'olr-ti-even', 'olr-ti-zones', 'grow_radiogroup'], 'olr-ti-o', row=row, width=ZONE_WIDE, **EVEN)
-        title(p, s, margin_bottom=5.0)
-    chalk = p.box(g, 'OlrChalk', position='absolute', left=FIELD, right=0.0, top=0.0, bottom=0.0, overflow='hidden')
-    middle = 203.0 - FIELD                   # of the pitch, which begins at the left of the buttons
-    marks = [p.box(chalk, 'OlrHalfway', position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, justify_content='center')]
-    marks += [p.box(marks[0], 'OlrHalfwayLine', height=1.5, background_color=CHALK),
-              p.box(marks[0], 'OlrCircle', position='absolute', left=middle - 55.0, width=110.0, height=110.0, **around(1.5, CHALK, 55.0))]
-    marks += [p.box(chalk, 'OlrBox', position='absolute', left=middle - 97.0, width=194.0, height=82.0, **{at: -1.5}, **around(1.5, CHALK)) for at in ('top', 'bottom')]
-    for r in (chalk, *marks): _data(p.t, r)['pickingMode'] = 1; _data(p.t, r)['pickingMode_UxmlAttributeFlags'] = 1
+def these(do, *numbers, **more): return [lambda p, c, n=n: do(p, c, n, **more) for n in numbers]
+
+
+def side_page(p, name):
+    """the first place in it is for the team's figures (TeamFigures.cs makes it as wide as HOW); without them the columns take the room"""
+    page = p.box(p.root, name, ['row-direction-normal'], flex_grow=1); p.box(page, 'OlrTeamFigures', width=0.0, flex_shrink=0); return page
 
 
 @wide('Team instructions: In Possession')
 def in_panel(ctx):
-    p = Parts(ctx, IN[0], empty=True, start=1791006000)
-    page = p.box(p.root, 'OlrInPossession', ['row-direction-normal'], flex_grow=1)
-    left = p.box(page, 'OlrThirds', **EVEN)
-    across(p, card(p, left, 'Final Third', margin_bottom=12.0, **EVEN), [PATIENCE, SHOTS, CROSSING, DRIBBLING])
-    row = card(p, left, 'Progression', margin_bottom=12.0, **EVEN)
-    p.instance(row, LANES, 'OlrLanes', flex_grow=3, flex_shrink=1, flex_basis=2 * COLUMN, margin_right=COLUMN)
-    across(p, row, [RECEPTION])
-    row = card(p, left, 'Buildup', **EVEN)
-    across(p, row, [BUILD_UP, GOAL_KICKS, GK_SPEED], last=False)
-    keeper(p, row)
-    side = card(p, page, 'Overview', row=False, width=518.0, flex_shrink=0, margin_left=12.0)
-    for n, (template, number) in enumerate([(STEPS, DIRECTNESS), (STEPS, TEMPO), (STEPS, WIDTH), (WORDS, ATTACK_CHANGE), (WORDS, FREEDOM), (WORDS, TIME), (WORDS, SET_PIECES)]):
-        p.module(side, template, number, **EVEN, **(dict(border_top_width=1.0, border_top_color=EDGE) if n else {}))
+    p = Parts(ctx, IN[0], empty=True, start=1791006000); page = side_page(p, 'OlrInPossession')
+    column(p, page, 'Final Third', COLUMN, 18.0, these(listed, PATIENCE, SHOTS, CROSSING, DRIBBLING))
+    column(p, page, 'Progression', COLUMN, 18.0, [through, overlaps, underlaps, *these(listed, RECEPTION)])
+    column(p, page, 'Buildup', COLUMN, 16.0, [*these(listed, BUILD_UP, GOAL_KICKS, GK_SPEED), keeper])
+    column(p, page, 'Overview', OVERVIEW, 30.0, [*these(steps, DIRECTNESS, TEMPO, WIDTH), *these(words, ATTACK_CHANGE, FREEDOM, TIME), *these(words, SET_PIECES, row=HALF_ROW)], last=True)
     p.save(); return '18 instructions'
 
 
 @wide('Team instructions: Out of Possession')
 def out_panel(ctx):
-    p = Parts(ctx, OUT[0], empty=True, start=1791007000)
-    page = p.box(p.root, 'OlrOutOfPossession', ['row-direction-normal'], flex_grow=1)
-    lines(p, card(p, page, 'Where You Defend', note='their goal is at the top', width=440.0, flex_shrink=0, margin_right=12.0))
-    right = p.box(page, 'OlrDefending', **EVEN)
-    c = card(p, right, 'Pressing', row=False, margin_bottom=12.0, flex_grow=4, flex_shrink=1, flex_basis=0.0)
-    s = in_scope(p, p.setter(c, 'OlrPress', ID=PRESS), height=92.0, flex_shrink=0)
-    says = beside(p, s, 'OlrPressed', (138.0, 80.0), 20.0); title(p, says)
-    p.choices(says, [*LISTED, *ACROSS], 'olr-ti-o', across=True, margin_top=8.0)
-    row = p.box(c, 'OlrPressing', ['row-direction-normal'], border_top_width=1.0, border_top_color=EDGE, padding_top=10.0, margin_top=8.0, **EVEN)
-    across(p, row, [TRAP, DEFEND_CHANGE, PREVENT], TALL)
-    across(p, card(p, right, 'Defending', flex_grow=3, flex_shrink=1, flex_basis=0.0), [BEHAVIOUR, TACKLING, CROSS], TALL)
+    p = Parts(ctx, OUT[0], empty=True, start=1791007000); page = side_page(p, 'OlrOutOfPossession')
+    third = (COLUMNS - HOW - 3 * BETWEEN) / 3
+    column(p, page, 'Where You Defend', third, 24.0, [*these(large, ENGAGEMENT, key=PRESS_LINE, down=True), *these(large, LINE, key=DEFENCE_LINE, down=True), *these(large, BEHAVIOUR)])
+    column(p, page, 'Pressing', third, 24.0, [*these(large, PRESS, down=True), *these(large, TRAP, DEFEND_CHANGE)])
+    column(p, page, 'Defending', third, 24.0, these(large, TACKLING, CROSS, PREVENT), last=True)
     p.save(); return '9 instructions'
 
 
@@ -567,17 +560,23 @@ def team_page(ctx):
     p = Parts(ctx, 'TacticalPlannerTeamInstructions', start=1791008000)
     t = p.t; grid = _only(t.named('TeamInstructionsTabGrid'), 'grid'); at = t.refs[grid]['data']['m_Parent']['rid']
     p.empty(at)
-    named = p.names(at, ('isonmainscreen', 'const.False'), name='OlrTeamInstructions', classes=['flex-grow-class', 'row-direction-normal'])
-    p.instance(named, PITCH, 'OlrPitch', width=476.0, flex_shrink=0, margin_right=12.0)
-    p.instance(named, PANEL, 'OlrPanel', **EVEN)
+    page = p.names(at, ('isonmainscreen', 'const.False'), name='OlrTeamInstructions', classes=['flex-grow-class', 'row-direction-normal'])
+    s = 'TacticalPlannerPitchHeaderSimplified'             # it has a switch on `inpossession`: first what it shows when that is false
+    sides = lambda q, parent, name, classes=(): q.add(parent, 'BindableSwitchElement', name, s, _only(q.tree(s).named('PossessionText'), 'switch'), classes)
+    left = p.box(page, 'OlrPitchSide', width=476.0, flex_shrink=0, margin_right=12.0)
+    p.instance(left, PITCH, 'OlrPitch', flex_grow=1)
+    over = unpicked(p, sides(p, left, 'OlrLinesSwitch')); p.style.put(over, position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, visibility='hidden')
+    lines(p, unpicked(p, p.box(over, 'OlrLinesOut', flex_grow=1))); unpicked(p, p.box(over, 'OlrLinesIn'))
+    p.instance(page, PANEL, 'OlrPanel', **EVEN)
     q = Parts(ctx, PANEL[0], start=1791009000); t = q.t
     head = _only(t.named('team-instruction-header'), 'heading'); body = _only(t.named('Body'), 'list'); hold = t.refs[body]['data']['m_Parent']['rid']
     if t.refs[head]['data']['m_Parent']['rid'] != hold: raise Unexpected('heading elsewhere')
     q.empty(hold)
-    s = 'TacticalPlannerPitchHeaderSimplified'             # it has a switch on `inpossession`: first what it shows when that is false
-    sides = q.add(hold, 'BindableSwitchElement', 'OlrSides', s, _only(q.tree(s).named('PossessionText'), 'switch'), ['flex-grow-class'])
-    q.instance(sides, OUT, 'OlrOut', ['flex-grow-class']); q.instance(sides, IN, 'OlrIn', ['flex-grow-class'])
-    p.save(); q.save(); return 'pitch and instructions side by side'
+    both = sides(q, hold, 'OlrSides', ['flex-grow-class'])
+    q.instance(both, OUT, 'OlrOut', ['flex-grow-class', 'olr-out']); q.instance(both, IN, 'OlrIn', ['flex-grow-class'])
+    p.save(); q.save()
+    r = Parts(ctx, 'TacticalPlannerTeamInstructionsPitchHeader', start=1791009500); r.t.refs[_only(r.t.named('OOP'), 'button')]['data']['m_Classes'].append('olr-out')
+    r.save(); return 'pitch and instructions side by side'
 
 
 
