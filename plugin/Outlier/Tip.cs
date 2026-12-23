@@ -282,17 +282,17 @@ internal static class Tip
         _box.style.display = DisplayStyle.Flex;
         _boxShown = true;
 
-        var b = _box.style;
+        var box = _box.style;
         if (info.Side != TipRule.Side.Mouse && info.Free != null)
         {
             var free = root.WorldToLocal(info.Free.worldBound);
             var along = info.Along == null ? free : root.WorldToLocal(info.Along.worldBound);
             var on = root.WorldToLocal(_ownerEl.worldBound);
             var at = TipRule.Beside(info.Side, along.x, free.y, along.xMax, free.yMax, on.y, on.yMax, root.layout.width, root.layout.height);
-            b.left = At(at.Left); b.right = At(at.Right); b.top = At(at.Top); b.bottom = At(at.Bottom);
+            box.left = At(at.Left); box.right = At(at.Right); box.top = At(at.Top); box.bottom = At(at.Bottom);
             return;
         }
-        b.right = StyleKeyword.Auto; b.bottom = StyleKeyword.Auto;
+        box.right = StyleKeyword.Auto; box.bottom = StyleKeyword.Auto;
 
         // Beside the pointer, flipped to stay inside the panel.
         var rb = root.worldBound;
