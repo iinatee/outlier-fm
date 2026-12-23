@@ -15,6 +15,10 @@ internal static class ClubPlan
     internal const float MinW = 1980, MinH = 840, Gap = 12, SideX = 17;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
 
+    // A club's page is known by its first column, #FirstTeam. FM gives parts of some twenty other pages that name as well (the squad's
+    // table, Team News, offering players out), but only there does the club's news stand in the same row.
+    internal static bool IsClubs(IEnumerable<string> row) => row.Contains("News");
+
     // the page, w by h: FM's page under its top bar
     internal static Bx Build(ClubFacts f, float w, float h)
     {
