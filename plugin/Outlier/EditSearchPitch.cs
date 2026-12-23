@@ -62,9 +62,11 @@ internal static class EditSearchPitch
             Handles.Add(Fm.Within(Fm.Scope(_panel, out string found, "Filter"), "Filter.FilterRulePlayerPosition.FilterValuePitchPosition", v =>
             {
                 int was = _mask;
-                _mask = Mask(v); _heard = true; _soon = Time.realtimeSinceStartup + 0.5f;
-                if (_mask != 0 && !_told) { _told = true; Log($"positions of the search read: {Fm.Describe(v)} = {EditSearchRule.Short(_mask)}"); }
-                else if (_mask == 0 && was != 0) Log($"the search has no position any more, it had {Count(was)}");
+                _mask = Mask(v); _heard = true;
+                _panel?.EnableInClassList("olr-es-any", None);       // at once: FM lights every place when any will do
+                _soon = Time.realtimeSinceStartup + 0.5f;
+                if (_mask != 0 && !_told) { _told = true; Log($"positions of the search read: {Fm.Describe(v)} = {(None ? "any" : EditSearchRule.Short(_mask))}"); }
+                else if (None && was != 0 && !EditSearchRule.Any(was)) Log($"the search has no position any more ({_mask}), it had {Count(was)}");
             }));
             if (found == "none") Log("the pitch has no search to follow");
         }
@@ -73,6 +75,7 @@ internal static class EditSearchPitch
 
     private static void Fail(Exception e) { if (_errors++ < 3) Log("the pitch: " + Settings.FirstLine(e.Message)); Drop(); }
 
+    private static bool None => EditSearchRule.Any(_mask);       // no position picked: any will do
     private static int Count(int mask) => BitOperations.PopCount((uint)(mask & EditSearchRule.OnPitch));
 
     private static int Mask(TypedValue v)
@@ -105,15 +108,16 @@ internal static class EditSearchPitch
         _bits ??= Bits();
         ulong has = 0, rule = 0;
         for (int i = 0, n = picked.Count; i < n && i < 32; i++) has |= 1UL << picked[i];
-        for (int i = 0; i < _bits.Length; i++) if (_bits[i] != 0 && (_mask & _bits[i]) != 0) rule |= 1UL << i;
+        bool any = _mask != 0 && None;
+        for (int i = 0; i < _bits.Length && !any; i++) if (_bits[i] != 0 && (_mask & _bits[i]) != 0) rule |= 1UL << i;
         if (rule != has)
             // FM reads the data of each place it remembers: one without any must not be put there, FM closes at the next press
             for (int i = 0; i < _bits.Length; i++)
                 if ((rule & ~has & 1UL << i) != 0 && (i >= places.Length || places[i]?.Data == null)) rule &= ~(1UL << i);
-        if (_memory.Settle(rule, has, now) is not { } want) return;
+        if (_memory.Settle(rule, has, now, any) is not { } want) return;
         int dropped = BitOperations.PopCount(has & ~want), added = BitOperations.PopCount(want & ~has);
         for (int i = 0; i < 64; i++) if (((has ^ want) & 1UL << i) != 0) picked.ToggleWithoutNotify(i);
-        Log($"the pitch follows the search: {dropped} old positions forgotten, {added} taken over, {picked.Count} now");
+        if (dropped + added > 0) Log($"the pitch follows the search ({_mask}): {dropped} old positions forgotten, {added} taken over, {picked.Count} now");
     }
 
     private static int[] Bits()
@@ -147,7 +151,7 @@ internal static class EditSearchPitch
     private static void Say()
     {
         if (_said == null) return;
-        int n = Count(_mask);
+        int n = None ? 0 : Count(_mask);
         _said.text = EditSearchRule.Picked(n);
         _clear.style.visibility = n > 0 ? Visibility.Visible : Visibility.Hidden;
     }
@@ -171,7 +175,7 @@ internal static class EditSearchPitch
 
     private static void Shorten(StreamedListView conditions, float now)
     {
-        if (conditions == null || _fm == null || Count(_mask) < 2) return;      // one name is never cut
+        if (conditions == null || _fm == null || None || Count(_mask) < 2) return;      // one name is never cut
         string whole = _fm.text, brief = EditSearchRule.Short(_mask);
         if (string.IsNullOrWhiteSpace(whole) || brief == "") return;
         if (now - _looked > (Changed ? 0.1f : Again))
