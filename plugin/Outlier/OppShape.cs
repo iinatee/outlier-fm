@@ -20,10 +20,18 @@ namespace Outlier;
 //  * the expected shape and its share of minutes this season;
 //  * FM's expected eleven on a pitch, attacking upwards (FM's Team Report > Expected team: Team.TeamReportExpectedTactic,
 //    which FM answers only with the team the report is for, TeamRequestingReport, and InPossession given by name): each
-//    man a disc in their club's colour with his squad number, his shirt name and position under it, placed by OppPlan.LineUp;
-//    a man of the eleven who is injured has an amber ring, and the line under the pitch names him and what is wrong;
-//  * "Shapes this season": FM's Formation Analysis lists (Team.ExpectedFormations.FormationsUsed), the three shapes they
-//    used most with the ball (share of minutes, starts, clear-cut chances made a 90) and without it (chances let in a 90).
+//    man his picture with FM's hover icon beside it and his shirt name under it, placed by OppPlan.LineUp; an injured man
+//    has a red cross, and the line under the pitch names him and what is wrong;
+//  * their shapes this season: FM's Formation Analysis lists (Team.ExpectedFormations.FormationsUsed), the three they used
+//    most with the ball (share of minutes, clear-cut chances made a 90) and without it (chances let in a 90).
+// 0.10.23 (Nathan 23 Dec 00:17 on 0.10.22, the first time he saw it: "Cleaner, player hovers needed, key players
+// highlighted"): the position letters lay on the names, "MINUTES" met "CCC AGST /90" and the 84% stood twice; the numbered
+// discs became pictures, the letters, bars, row lines and the caption "Shapes this season" went. Key men: FM's own three
+// (its Notable Players tile), ringed in gold, with what they lead in under the name (screens/opposition/v3-line-up-options.png, A).
+// 00:29, his answer to the drawing: "Show what each player leads in, with the key players highlighted for note. Each player
+// should have a hover able icon to see further data": under each of the others what he is first of the team in ("Most
+// tackles"), else, quieter, the measure he stands highest in in his league ("Tackles 91st"), else his minutes; from
+// Outlier's own measures (League), which are there in the first frame for a team of our league; the tooltips have the rest.
 // Loading (Nathan: "Jittery load"; "these screens should all be instant"): the page FM opens is held until this is built
 // (Fade.Await, PageReveal.PartCap at most), the asks go out at once (Idle.ForPage), nothing fades on its own inside the held
 // page, and what was read for a team is kept for the session: the page again is drawn in its first frames. Should FM answer
@@ -40,11 +48,28 @@ internal static class OppShape
 
     private sealed class Man
     {
-        public string Shirt = "", Name = "", Why = "";
+        public string Shirt = "", Why = "";
+        public readonly Named P = new();   // his name with FM's link in it, and FM's player (the picture, the hover card)
+        public string Name => P.Name;
         public int Pos, No;
         public bool Hurt;
+        public readonly List<(OppPlan.Lead What, double Value)> Leads = new();   // what he leads them in (Eleven)
+        public Fact Has;                      // what Outlier's own measures say of him (Judge); null: not read
+        public Label Line; public float Room; // the line under his name, and its width
         public string Shown => Shirt != "" ? Shirt : Name.Split(' ').LastOrDefault() ?? "";
     }
+
+    // A man on Outlier's measures (League.Measures): those he is first of the team in, the one he stands highest in in his league
+    private sealed class Fact
+    {
+        public readonly List<(int I, float V)> Tops = new();
+        public int Of, Best = -1, Pct, Mins = -1;   // Of: the men of the team compared
+        public int? Score;
+        public string Peers = "";
+        public bool Few, Waits;                     // too few minutes; his league is being read
+    }
+
+    private sealed class Leader { public OppPlan.Lead What; public Named P = new(); public double Value; }
 
     // what the column draws, kept for the session by team
     private sealed class Facts
@@ -52,13 +77,16 @@ internal static class OppShape
         public string Team = "", Expected = "", From = "";   // From: which of FM's two expected elevens this is
         public readonly List<Man> Eleven = new();
         public readonly List<OppPlan.Shape> With = new(), Without = new();
+        // their top scorer, most assists and best average rating (FM's Notable Players tile's three)
+        public readonly List<Leader> Lead = new();
         // the men with a place and a name; Whole: all eleven (what the reading waits for); ElevenIn: enough to draw (a place
         // FM leaves without a player is left out of the pitch)
         public List<Man> Men => Eleven.Take(11).Where(m => Spots.Line(m.Pos).Row >= 0 && m.Shown != "").ToList();
         public bool Whole => Men.Count == 11;
         public bool ElevenIn => Men.Count >= 9;
         public string Sig() => string.Join("|", new[] { Team, Expected }
-            .Concat(Eleven.Take(11).Select(m => $"{m.Pos},{m.No},{m.Shirt},{m.Name},{m.Hurt},{m.Why}"))
+            .Concat(Eleven.Take(11).Select(m => $"{m.Pos},{m.No},{m.Shirt},{m.Name},{m.Hurt},{m.Why},{(m.P.Ref != null ? 1 : 0)}"))
+            .Concat(Lead.Select(l => $"k{(int)l.What},{l.P.Name},{l.Value}"))
             .Concat(With.Select(s => $"w{s.Name},{s.Min},{s.Starts},{s.Ccc}")).Concat(Without.Select(s => $"o{s.Name},{s.Min},{s.Ccc}")));
     }
     private static readonly Dictionary<string, Facts> Seen = new(StringComparer.Ordinal);
@@ -96,9 +124,25 @@ internal static class OppShape
         Fade.Await(tile, () => _broken || _done || _tile == null || _tile.Pointer != me.Pointer);
     }
 
+    // the teams of other leagues as read for their page (Outlier's own read has our league's), by name
+    private static readonly Dictionary<string, List<League.Known>> Squads = new(StringComparer.Ordinal);
+    private static ClubAsk _b;                    // that read
+    private static OtherLeagues.Whose _whose;     // and the league those players are ranked in
+    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> WhoseAsks = new();
+    private static int _judged = -1;              // League.Reads when the men were last judged for good; -1: still to do
+    private static float _judgeFrom, _judgeAt, _squadAt;
+    private static bool _judgeNoted;
+    private const float JudgeFor = 15f;           // seconds a man waits for his league's figures, then his minutes stand
+
+    // Another save: its teams and players are other ones under the same names, and FM's players kept here are gone (0.10.23;
+    // up to 0.10.22 a team read in the last save was drawn from it first)
+    public static void NewSave() { Drop(); Seen.Clear(); Squads.Clear(); }
+
     private static void Drop()
     {
         _a?.End(); _a = null; _at = null;
+        _b?.End(); _b = null; _whose = null; Fm.Release(WhoseAsks);
+        _judged = -1; _judgeFrom = _judgeAt = _squadAt = 0; _judgeNoted = false;
         try { _root?.RemoveFromHierarchy(); } catch { }
         _tile = _grid = _host = _root = _body = null; _team = _ours = null; _f = _shown = null; _drawn = null;
         _state = 0; _builds = _read = 0; _rect = default; _done = _oursAsked = _framed = _waiting = _second = false; _noRoomSince = -1f; _tintVer = -1;
@@ -112,6 +156,7 @@ internal static class OppShape
         {
             if (_tile.panel == null) { Drop(); return; }
             if (_a != null && !_a.Empty) _a.Pump(Idle.ForPage());
+            if (_b != null && !_b.Empty) _b.Pump(Idle.ForPage(SquadMs));
             if (now < _next) return;
             // every frame until it is drawn, then 4 a second (a resize, late answers, the club's colour)
             _next = now + (_drawn == null && _state >= 0 ? 0f : 0.25f);
@@ -120,13 +165,14 @@ internal static class OppShape
             Read(now);
             if (_drawn == null) Waiting(now);
             if (_drawn != null && _tintVer != ClubTint.Version) Recolour();
+            if (_drawn != null) Figures(now);
         }
         catch (Exception e)
         {
             // off this page; off for the session only at the third fault (0.10.20's club page was gone for the session over one)
             _broken = ++_faults >= 3;
             try { _root?.RemoveFromHierarchy(); } catch { }
-            _a?.End();
+            _a?.End(); _b?.End();
             _done = true; _off = _tile; _tile = null;
             Out.Line($"oppshape: {(_broken ? "off for this session" : "off this page")}: " + Hover.FirstLine(e.Message));
         }
@@ -213,7 +259,6 @@ internal static class OppShape
         cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.flexShrink = 0;
         var t = Lbl(cap, "HOW THEY MIGHT LINE UP", 14, Soft, true);
         t.style.letterSpacing = 1.2f; t.style.flexGrow = 1;
-        Lbl(cap, "FM's expected team", 12, Muted).style.flexShrink = 0;
         _body = new VisualElement();
         _body.style.flexGrow = 1; _body.style.flexDirection = FlexDirection.Column;
         _root.Add(_body);
@@ -289,6 +334,14 @@ internal static class OppShape
             if (_drawn == null && Seen.TryGetValue(s, out var old) && f == _f) { Note($"{s}: drawn from this session's reading"); Build(old, Time.realtimeSinceStartup); }
         });
         Expected("TeamReportExpectedTactic");
+        // who leads them in what: the key men (the club page asks the same of FM; Whole does not wait for them)
+        foreach (var (what, path) in new[] { (OppPlan.Lead.Goals, "TopGoalscorerPlayer"), (OppPlan.Lead.Assists, "MostAssistsPlayer"), (OppPlan.Lead.Rating, "HighestAverageRatingPlayer") })
+        {
+            var l = new Leader { What = what };
+            f.Lead.Add(l);
+            _a.Named(_team, path + ".Player", l.P, at: _at);
+            _a.Ask(_team, path + ".StatValue", v => { double n = ClubAsk.Number(v); l.Value = double.IsNaN(n) || n < 0 ? 0 : n; }, true, _at);
+        }
         _a.List(_team, "ExpectedFormations.FormationsUsed.InPossessionFormations", rows => Shapes(rows, f.With, true), true, null, 16);
         _a.List(_team, "ExpectedFormations.FormationsUsed.OutPossessionFormations", rows => Shapes(rows, f.Without, false), true, null, 16);
         _state = 1; _askedAt = now;
@@ -314,7 +367,7 @@ internal static class OppShape
                 f.Eleven.Add(m);
                 a.Ask(row, "Position", v => m.Pos = Spot(v), true, _at);
                 a.Text(row, "Player.ShirtName", s => m.Shirt = s, true, _at);
-                a.Text(row, "Player.Name", s => m.Name = s, true, _at);
+                a.Named(row, "Player", m.P, at: _at);
                 a.Num(row, "Player.SquadNumber", n => m.No = (int)n, true, _at);
                 var r0 = row;
                 a.Ask(row, "Player.IsInjured", v =>
@@ -332,16 +385,9 @@ internal static class OppShape
     private static ClubAsk.Place PlaceFor(TypedValue team, TypedValue ours)
     {
         var p = new ClubAsk.Place();
-        var b = BindingUtils.BuildRequest(Fm.B, team);
-        void Set(string name, TypedValue v)
-        {
-            if (v == null) return;
-            p.Held.Add(v);
-            // setting a name can throw from inside FM (0.10.20's club page; not proven where): that name only, not the page
-            try { b = b.AddContext(Fm.Span(name), v); } catch (Exception e) { Note($"{name} not taken by FM: {Hover.FirstLine(e.Message)}"); }
-        }
-        Set("team", team); Set("teamrequestingreport", ours); Set("inpossession", TypedValue.Create(true));
-        p.Key = b.Root;
+        var ball = TypedValue.Create(true);
+        foreach (var v in new[] { team, ours, ball }) if (v != null) p.Held.Add(v);
+        p.Key = Fm.Place((name, e) => Note($"{name} set, but: {Hover.FirstLine(e.Message)}"), ("team", team), ("teamrequestingreport", ours), ("inpossession", ball));
         return p;
     }
 
@@ -366,10 +412,170 @@ internal static class OppShape
         }
     }
 
+    // ---- what each man leads in (Nathan 23 Dec 00:29) -------------------------------------------------------------------
+
+    private const double SquadMs = 2.0;   // a frame, for a team outside our league (about 600 asks: the page is up by then)
+    private static readonly int[] Volume = League.Measures.Select(m => m.Key.EndsWith("%") && m.Key != "Sv%" ? Array.FindIndex(League.Measures, x => x.Key == m.Key.TrimEnd('%')) : -1).ToArray();
+
+    private static League.Known Find(Man m, List<League.Known> team)
+    {
+        League.Known hit = null;
+        foreach (var k in team)
+        {
+            if (!string.Equals(k.Name, m.Name, StringComparison.OrdinalIgnoreCase)) continue;
+            if (hit != null) return null;   // two of that name
+            hit = k;
+        }
+        return hit;
+    }
+
+    // The team as Outlier has it: our league's by its own read, else as read for this page. Null: not yet.
+    private static List<League.Known> Squad(Facts f, out bool ours)
+    {
+        ours = false;
+        if (!League.Ready || f.Team == "") return null;
+        var l = League.TeamPlayers(f.Team);
+        // that it is this team and not one named alike: most of the eleven are in it
+        if (l != null && f.Men.Count(m => Find(m, l) != null) >= 6) { ours = true; return l; }
+        return Squads.TryGetValue(f.Team, out var o) ? o : null;
+    }
+
+    // Fills each man's facts from the team's figures; false: something is still to come (their league's figures)
+    private static bool Judge(Facts f, List<League.Known> team, bool ours, bool last)
+    {
+        int nm = League.Measures.Length;
+        var men = f.Men;
+        var rated = new List<OppPlan.Rated>(team.Count);
+        var tpls = new List<League.Template>(team.Count);
+        foreach (var k in team)
+        {
+            var v = ours ? k.Values : League.Trusted(k.Values);   // our league's read has that done
+            var t = Hover.Template(v);
+            float mins = v[nm + 1];
+            tpls.Add(t);
+            rated.Add(new OppPlan.Rated { V = v, W = t?.W, Keeper = t != null && t.Short == "GK", Mins = float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins });
+        }
+        int of = rated.Count(r => r.W != null && r.Mins >= League.MinMinutes);
+        bool all = true;
+        foreach (var m in men)
+        {
+            var k = Find(m, team);
+            int at = k == null ? -1 : team.IndexOf(k);
+            if (at < 0) { m.Has = null; continue; }
+            var r = rated[at]; var t = tpls[at];
+            var h = new Fact { Mins = r.Mins, Of = of, Few = t == null || r.Mins < League.MinMinutes };
+            if (!h.Few)
+            {
+                foreach (int i in OppPlan.Tops(at, rated, Volume)) h.Tops.Add((i, r.V[i]));
+                // a player of another league needs his league's figures for a percentile: read for those who have nothing else
+                PeerPool pool = null;
+                if (ours) pool = League.Home;
+                else if (h.Tops.Count == 0 && m.Leads.Count == 0 && !last)
+                {
+                    _whose ??= OtherLeagues.Ask(k.Src, WhoseAsks);
+                    pool = OtherLeagues.For(_whose, t);
+                    if (pool == null) { h.Waits = true; all = false; }
+                }
+                if (pool != null)
+                {
+                    var pct = new int?[nm];
+                    for (int i = 0; i < nm; i++) if (t.W[i] > 0) pct[i] = League.Pct(t, i, r.V[i], pool);
+                    (h.Best, h.Pct) = OppPlan.Best(t.W, pct);
+                    h.Score = League.Score(t, r.V, null, pool)?.score;
+                    h.Peers = Guards.PeerPhrase(League.Peers(t, pool), t.Short, pool.League, pool.Ours, League.MinMinutes);
+                }
+            }
+            // his league read anew while he is on screen, or not answered this time: what it said last stands
+            if (!ours && !h.Few && h.Tops.Count == 0 && h.Best < 0 && m.Has is { Best: >= 0 }) continue;
+            m.Has = h;
+        }
+        return all;
+    }
+
+    // After the column is drawn: whatever wasn't in yet (our league read some seconds after a load; a team of another
+    // league), put on the lines kept free for it. Nothing moves.
+    private static void Figures(float now)
+    {
+        if (_shown == null || !_shown.ElevenIn || !League.Ready || _judged == League.Reads || now < _judgeAt) return;
+        _judgeAt = now + 0.2f;
+        var f = _shown;
+        if (f.Team == "" || f.Men.All(m => m.Name == "")) return;
+        if (_judgeFrom == 0) _judgeFrom = now;
+        var team = Squad(f, out bool ours);
+        if (!ours && _b == null && _squadAt == 0) ReadSquad(f.Team, now);
+        if (_b != null && _b.Empty && (_b.AllIn || _b.Settled(now, true, 4f) || now - _squadAt > 8f))
+        {
+            var l = _squad;
+            _b.End(); _b = null;
+            foreach (var k in l) for (int i = 0; i < k.Values.Length; i++) if (float.IsNaN(k.Values[i])) k.Values[i] = float.NegativeInfinity;
+            l.RemoveAll(k => k.Name == "");
+            if (l.Count >= 11) Squads[f.Team] = team = l;
+        }
+        bool last = now - _judgeFrom > JudgeFor;
+        if (team == null) { if (last) _judged = League.Reads; return; }
+        bool done = Judge(f, team, ours, last) && _b == null;
+        foreach (var m in f.Men) Say(m, true);
+        if (!done) return;
+        _judged = League.Reads; _judgeFrom = 0;
+        if (_judgeNoted) return;
+        _judgeNoted = true;
+        Note($"figures {now - _since:0.00} s after the page, {(ours ? "from our league's read" : $"{team.Count} players asked")}: {Told(f)}");
+    }
+
+    private static List<League.Known> _squad;
+    private static void ReadSquad(string name, float now)
+    {
+        _squadAt = now;
+        var into = _squad = new List<League.Known>();
+        var b = _b = new ClubAsk("oppsquad");
+        b.List(_team, "Players", rows =>
+        {
+            if (into.Count > 0) return;
+            foreach (var p in rows)
+            {
+                var row = new float[League.Fields.Length];
+                Array.Fill(row, float.NaN);
+                var k = new League.Known { Name = "", Team = name, Values = row, Src = p };
+                into.Add(k);
+                b.Text(p, "Name", s => k.Name = s);
+                for (int i = 0; i < row.Length; i++)
+                {
+                    int at = i;
+                    b.Ask(p, League.Fields[i], v => { float x = (float)ClubAsk.Number(v); row[at] = float.IsNaN(x) ? float.NegativeInfinity : x; });
+                }
+            }
+        }, true, null, 40);
+    }
+
+    private static string Told(Facts f) => string.Join(", ", f.Men.Select(m => $"{m.Shown} {(m.Leads.Count > 0 ? "KEY " + OppPlan.Leads(m.Leads, 400f) : Words(m, 400f).Text)}"));
+
+    // The words under a man: what he is their key man for, in gold; else what he leads the team in; else, quieter, the
+    // measure he stands highest in in his league; else his minutes
+    private static (string Text, float Size, Color Ink) Words(Man m, float room)
+    {
+        if (m.Leads.Count > 0) return (OppPlan.Leads(m.Leads, room), 11f, KeyInk);
+        var h = m.Has;
+        if (h == null || h.Waits) return ("", 11f, Muted);
+        if (h.Tops.Count > 0) { var x = League.Measures[h.Tops[0].I]; var (t, z) = OppPlan.LeadLine(x.Key, x.Label, room); return (t, z, Text); }
+        if (h.Best >= 0) { var x = League.Measures[h.Best]; var (t, z) = OppPlan.BestLine(x.Key, x.Label, h.Pct, room); return (t, z, Muted); }
+        return (h.Mins < 0 ? "" : h.Mins.ToString("#,0", CultureInfo.InvariantCulture) + (h.Mins == 1 ? " min" : " mins"), 11f, Muted);
+    }
+
+    private static void Say(Man m, bool late)
+    {
+        if (m.Line == null) return;
+        var (t, z, ink) = Words(m, m.Room);
+        bool was = m.Line.text != "";
+        if (m.Line.text != t) m.Line.text = t;
+        m.Line.style.fontSize = z; m.Line.style.color = ink;
+        m.Line.style.display = t != "" ? DisplayStyle.Flex : DisplayStyle.None;
+        if (late && !was && t != "") Fade.Reveal(m.Line, 0.16f);
+    }
+
     // ---- drawing --------------------------------------------------------------------------------------------------------
 
     // the column's sizes: OppPlan.Col (checked in tools/page-sim/tiles, opp_check.py "lineup", and OppPlanTests)
-    private static readonly Color Amber = Hex(0xE8A33D), PitchGround = Hex(0x18232E), Marking = Hex(0xCDDAE8, 0.16f), NoClub = Hex(0x4A5A6E);
+    private static readonly Color KeyInk = Hex(0xF2C14E), Injury = Hex(0xE5484D), PitchGround = Hex(0x18232E), Marking = Hex(0xCDDAE8, 0.16f), NoClub = Hex(0x4A5A6E);
 
     private static void Build(Facts f, float now)
     {
@@ -382,13 +588,13 @@ internal static class OppShape
         var men = f.Men;
         bool pitch = f.ElevenIn;
 
-        // the shape they are expected in with its share of minutes this season (the caption is Mount's)
+        // the shape they are expected in (the caption is Mount's)
         string shape = f.Expected != "" ? f.Expected : with.Count > 0 ? with[0].Name : "";
-        var share = with.FirstOrDefault(s => s.Name == shape);
         var sl = Row(_body);
         sl.style.height = ShapeH - 4; sl.style.marginTop = 4; sl.style.alignItems = Align.Center; sl.style.flexShrink = 0;
-        if (shape != "") Lbl(sl, shape, 13, Text, true).style.flexShrink = 0;
-        if (share != null) Fill(Lbl(sl, $"   {Math.Round(share.Share * 100):0}% of minutes{(w >= 355f ? " this season" : "")}", 12, Muted));
+        sl.style.justifyContent = Justify.SpaceBetween;
+        Lbl(sl, shape, 13, Text, true).style.flexShrink = 0;   // its share of their minutes is in the table below
+        if (pitch) Lbl(sl, "FM's expected team", 12, Muted).style.flexShrink = 0;
 
         // the pitch as high as the rest leaves it
         var hurt = men.Where(m => m.Hurt).Select(m => (m.Shown, m.Why)).ToList();
@@ -400,7 +606,16 @@ internal static class OppShape
         _body.Add(pe);
         float step = OppPlan.Step(ph);
         Paint(pe, (p, r) => Markings(p, r.width, r.height, OppPlan.Top + 1.55f * step), Keep);
-        if (pitch) Eleven(pe, men, w, ph);
+        string keys = "";
+        if (pitch)
+        {
+            Keys(f, men);
+            // our league's figures are there already: in the first frame with the rest
+            var team = Squad(f, out bool ours);
+            if (team != null) Judge(f, team, ours, false);
+            _judged = -1;   // Figures looks once more (and says so in the log)
+            keys = Eleven(pe, men, w, ph);
+        }
         else
         {
             var none = Lbl(pe, "FM has no expected team for them yet", 13, Muted);
@@ -411,8 +626,8 @@ internal static class OppShape
         {
             var k = Row(_body);
             k.style.height = KeyH - 6; k.style.marginTop = 6; k.style.alignItems = Align.Center; k.style.flexShrink = 0;
-            var dot = new VisualElement();
-            dot.style.width = 9; dot.style.height = 9; Radius(dot, 4.5f); dot.style.backgroundColor = Amber; dot.style.marginRight = 7; dot.style.flexShrink = 0;
+            var dot = Cross();
+            dot.style.marginRight = 7; dot.style.flexShrink = 0;
             k.Add(dot);
             Fill(Lbl(k, doubts, dsize, Muted));
         }
@@ -424,13 +639,10 @@ internal static class OppShape
         var rule = new VisualElement();
         rule.style.height = 1; rule.style.marginTop = 8; rule.style.marginBottom = RuleH - 9; rule.style.backgroundColor = Line; rule.style.flexShrink = 0;
         _body.Add(rule);
-        var sub = Lbl(_body, "SHAPES THIS SEASON", 11, Muted, true);
-        sub.style.height = SubH - 2; sub.style.marginBottom = 2; sub.style.letterSpacing = 0.8f; sub.style.flexShrink = 0;
-        var (cb, cm, cs, cc) = Figures(w);
-        float nameW = w - cb - cm - cs - cc;
-        Table(_body, "WITH THE BALL", with, true, nameW, w, shown);
+        float nameW = w - MinCol - ChanceCol;
+        Table(_body, "With the ball", with, true, nameW, shown);
         var gap = new VisualElement(); gap.style.height = TableGap; gap.style.flexShrink = 0; _body.Add(gap);
-        Table(_body, "WITHOUT THE BALL", without, false, nameW, w, shown);
+        Table(_body, "Without the ball", without, false, nameW, shown);
 
         _drawn = f.Sig(); _builds++;
         _tintVer = ClubTint.Version;
@@ -439,7 +651,7 @@ internal static class OppShape
         if (!_done && now - _since > 0.5f) Fade.Reveal(_body, 0.16f);
         _done = true;
         Note($"drawn ({_builds}) {now - _since:0.00} s after the page: {f.Team}, {(pitch ? $"eleven {string.Join(" ", men.Select(m => $"{Spots.Name(m.Pos)}:{m.Shown}{(m.Hurt ? "*" : "")}"))}" : "no eleven")}; "
-            + $"pitch {w:0}x{ph:0}; {with.Count} / {without.Count} shapes ({shown} a table){(doubts != "" ? "; " + doubts : "")}");
+            + $"pitch {w:0}x{ph:0}; {with.Count} / {without.Count} shapes ({shown} a table){(doubts != "" ? "; " + doubts : "")}; key men: {(keys != "" ? keys : "none of the eleven")}");
     }
 
     // the half of the pitch they defend and some of the other: touchlines, halfway line and centre circle, their area
@@ -450,12 +662,8 @@ internal static class OppShape
         p.BeginPath(); p.MoveTo(new Vector2(e, e)); p.LineTo(new Vector2(w - e, e)); p.LineTo(new Vector2(w - e, h - e)); p.LineTo(new Vector2(e, h - e)); p.ClosePath(); p.Stroke();
         p.BeginPath(); p.MoveTo(new Vector2(e, half)); p.LineTo(new Vector2(w - e, half)); p.Stroke();
         p.BeginPath(); p.Arc(new Vector2(w / 2, half), 34f, Angle.Degrees(0), Angle.Degrees(360)); p.Stroke();
-        float bw = w * 0.39f, bh = h * 0.17f, gw = w * 0.17f, gh = h * 0.06f, top = h - e - bh;
+        float bw = w * 0.39f, bh = h * 0.17f, top = h - e - bh;
         p.BeginPath(); p.MoveTo(new Vector2(w / 2 - bw / 2, h - e)); p.LineTo(new Vector2(w / 2 - bw / 2, top)); p.LineTo(new Vector2(w / 2 + bw / 2, top)); p.LineTo(new Vector2(w / 2 + bw / 2, h - e)); p.Stroke();
-        p.BeginPath(); p.MoveTo(new Vector2(w / 2 - gw / 2, h - e)); p.LineTo(new Vector2(w / 2 - gw / 2, h - e - gh)); p.LineTo(new Vector2(w / 2 + gw / 2, h - e - gh)); p.LineTo(new Vector2(w / 2 + gw / 2, h - e)); p.Stroke();
-        // the arc on the area's edge: radius 40 through the points 34 either side of the middle
-        float d = Mathf.Sqrt(40f * 40f - 34f * 34f), a = Mathf.Atan2(d, 34f) * Mathf.Rad2Deg;
-        p.BeginPath(); p.Arc(new Vector2(w / 2, top + d), 40f, Angle.Degrees(180f + a), Angle.Degrees(360f - a)); p.Stroke();
     }
 
     private static Color Ink()
@@ -467,61 +675,133 @@ internal static class OppShape
     }
     private static Color On(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 0.6f ? Hex(0x15181C) : Color.white;
 
-    private static void Eleven(VisualElement pe, List<Man> men, float w, float h)
+    // The key men: those of the eleven FM's three leaders are
+    private static void Keys(Facts f, List<Man> men)
     {
-        var at = OppPlan.LineUp(men.Select(m => m.Pos).ToList(), w, h);
-        Color ink = Ink();
-        for (int i = 0; i < men.Count; i++)
+        foreach (var m in men) m.Leads.Clear();
+        var names = men.Select(m => (m.P.Raw, m.Name)).ToList();
+        foreach (var l in f.Lead)
         {
-            var m = men[i]; var a = at[i];
-            var disc = new VisualElement();
-            disc.style.position = Position.Absolute;
-            disc.style.left = a.X - OppPlan.Disc / 2; disc.style.top = a.Y - OppPlan.Disc / 2;
-            disc.style.width = OppPlan.Disc; disc.style.height = OppPlan.Disc; Radius(disc, OppPlan.Disc / 2);
-            disc.style.backgroundColor = ink;
-            Border(disc, m.Hurt ? 2f : 1f, m.Hurt ? Amber : Hex(0xFFFFFF, 0.35f));
-            disc.style.alignItems = Align.Center; disc.style.justifyContent = Justify.Center;
-            disc.pickingMode = PickingMode.Position;
-            Label num = null;
-            if (m.No > 0)
-            {
-                num = Lbl(disc, m.No.ToString(CultureInfo.InvariantCulture), 11, On(ink), true);
-                num.style.unityTextAlign = TextAnchor.MiddleCenter;
-            }
-            if (m.Hurt)
-            {
-                var flag = new VisualElement();
-                flag.style.position = Position.Absolute; flag.style.right = -6; flag.style.top = -5;
-                flag.style.width = 9; flag.style.height = 9; Radius(flag, 4.5f);
-                flag.style.backgroundColor = Amber; Border(flag, 1.5f, PitchGround);
-                flag.pickingMode = PickingMode.Ignore;
-                disc.Add(flag);
-            }
-            pe.Add(disc);
-            Discs.Add((disc, num));
-            var lab = new VisualElement();
-            lab.style.position = Position.Absolute;
-            lab.style.left = a.LabelX - a.Room / 2; lab.style.top = a.Y + OppPlan.Disc / 2 + OppPlan.WordsGap; lab.style.width = a.Room;
-            lab.style.alignItems = Align.Center;
-            lab.pickingMode = PickingMode.Position;
-            string name = m.Shown;
-            var nl = Lbl(lab, name, OppPlan.TextSize(name, a.Room - 2f, true, 12f, 11f, 10f), Hex(0xF1F4F7), true);
-            Clip(nl); nl.style.maxWidth = a.Room; nl.style.unityTextAlign = TextAnchor.MiddleCenter;
-            var pl = Lbl(lab, Spots.Name(m.Pos), 10, Muted);
-            pl.style.letterSpacing = 0.5f; pl.style.unityTextAlign = TextAnchor.MiddleCenter; pl.style.marginTop = -OppPlan.Tuck;
-            pe.Add(lab);
-            var mm = m;
-            Func<Vector2, Rect, Tip.Info> tip = (_, __) => ManTip(mm);
-            Tip.Add(disc, tip); Tip.Add(lab, tip);
+            int i = l.Value > 0 && l.P.Is ? OppPlan.Is(l.P.Raw, l.P.Name, names) : -1;
+            if (i >= 0) men[i].Leads.Add((l.What, l.Value));
         }
     }
 
+    // The eleven; back: the key men among them, for the log. Each is FM's picture of him with FM's hover icon beside it (his
+    // card; over the picture or the name: what is known here), and under his name what he leads them in or is best at (Words).
+    private static string Eleven(VisualElement pe, List<Man> men, float w, float h)
+    {
+        // (a line that isn't a key man's is worded to the room his name leaves, so one that comes late moves nothing)
+        const float bold = 0.68f * 12f;
+        var at = OppPlan.LineUp(men.Select(m => m.Pos).ToList(), w, h,
+            men.Select(m => Math.Max(m.Shown.Length * bold, OppPlan.Leads(m.Leads, OppPlan.MaxRoom).Length * 0.6f * 11f)).ToList());
+        Color ink = Ink();
+        const float D = OppPlan.Disc;
+        for (int i = 0; i < men.Count; i++)
+        {
+            var m = men[i]; var a = at[i];
+            bool key = m.Leads.Count > 0;
+            var mm = m;
+            Func<Vector2, Rect, Tip.Info> tip = (_, __) => ManTip(mm);
+            VisualElement Box(float left, float top, float width, float height)
+            {
+                var e = new VisualElement();
+                e.style.position = Position.Absolute; e.style.left = left; e.style.top = top; e.style.width = width;
+                if (height > 0) e.style.height = height;
+                e.pickingMode = PickingMode.Position;
+                pe.Add(e);
+                return e;
+            }
+            // the words first: their ground keeps the pitch's lines off them and never covers a picture
+            var lab = Box(a.LabelX - a.Room / 2, a.Y + D / 2 + OppPlan.WordsGap, a.Room, 0);
+            lab.style.alignItems = Align.Center;
+            lab.pickingMode = PickingMode.Ignore;
+            var words = new VisualElement();
+            words.style.alignItems = Align.Center; words.style.maxWidth = a.Room; words.style.backgroundColor = PitchGround; Radius(words, 3);
+            words.pickingMode = PickingMode.Position;
+            lab.Add(words);
+            float room = a.Room;
+            var nl = Lbl(words, m.Shown, OppPlan.TextSize(m.Shown, room, true, 12f, 11f, 10f), Hex(0xF1F4F7), true);
+            Clip(nl); nl.style.maxWidth = room; nl.style.unityTextAlign = TextAnchor.MiddleCenter;
+            var kl = m.Line = Lbl(words, "", 11, Muted);
+            m.Room = room;
+            Clip(kl); kl.style.maxWidth = room; kl.style.unityTextAlign = TextAnchor.MiddleCenter; kl.style.marginTop = -OppPlan.Tuck;
+            Say(m, false);
+            var disc = Box(a.X - D / 2, a.Y - D / 2, D, D);
+            if (key)
+            {
+                var ring = new VisualElement { pickingMode = PickingMode.Ignore };
+                ring.style.position = Position.Absolute;
+                ring.style.left = -OppPlan.Ring; ring.style.top = -OppPlan.Ring; ring.style.width = D + 2 * OppPlan.Ring; ring.style.height = D + 2 * OppPlan.Ring;
+                Radius(ring, D / 2 + OppPlan.Ring); Border(ring, OppPlan.Ring, KeyInk);
+                disc.Add(ring);
+            }
+            // no pictures ([Views] PlayerPictures): his number in the club's colour
+            if (Faces.Add(disc, D, () => Faces.Id(mm.P.Raw, mm.Name), () => mm.P.Ref as Il2CppSystem.Object) == null)
+            {
+                disc.style.backgroundColor = ink; Radius(disc, D / 2);
+                disc.style.alignItems = Align.Center; disc.style.justifyContent = Justify.Center;
+                Discs.Add((disc, m.No > 0 ? Lbl(disc, m.No.ToString(CultureInfo.InvariantCulture), 12, On(ink), true) : null));
+            }
+            if (m.Hurt)
+            {
+                var flag = Cross();
+                flag.style.position = Position.Absolute; flag.style.left = -5; flag.style.top = -4;
+                disc.Add(flag);
+            }
+            if (m.P.Ref is Il2CppSystem.Object who)
+            {
+                var by = Box(a.X + D / 2 + 4f, a.Y - PlayerIcon.Size / 2 - 3f, PlayerIcon.Room, PlayerIcon.Size + 6f);
+                by.pickingMode = PickingMode.Ignore;
+                PlayerIcon.For(by, who, () => ManTip(mm));
+            }
+            Tip.Add(disc, tip); Tip.Add(words, tip);
+        }
+        return string.Join(", ", men.Where(m => m.Leads.Count > 0).Select(m => $"{m.Shown} ({OppPlan.Leads(m.Leads, 400f)})"));
+    }
+
+    // FM's sign for an injury: a white cross on red
+    private static VisualElement Cross()
+    {
+        var c = new VisualElement { pickingMode = PickingMode.Ignore };
+        c.style.width = 11; c.style.height = 11; Radius(c, 5.5f); c.style.backgroundColor = Injury;
+        foreach (var (x, y, cw, ch) in new[] { (4.75f, 2.5f, 1.5f, 6f), (2.5f, 4.75f, 6f, 1.5f) })
+        {
+            var b = new VisualElement { pickingMode = PickingMode.Ignore };
+            b.style.position = Position.Absolute; b.style.left = x; b.style.top = y; b.style.width = cw; b.style.height = ch; b.style.backgroundColor = Color.white;
+            c.Add(b);
+        }
+        return c;
+    }
+
+    // "Prog. passes" inside a sentence; "xG" and the like stay
+    private static string LowerFirst(string s) => s.Length > 1 && char.IsUpper(s[0]) && char.IsLower(s[1]) ? char.ToLowerInvariant(s[0]) + s.Substring(1) : s;
+
     private static Tip.Info ManTip(Man m)
     {
-        var i = new Tip.Info { Title = m.Name != "" ? m.Name : m.Shown, Accent = Ink() };
+        var i = new Tip.Info { Title = m.Name != "" ? m.Name : m.Shown, Accent = m.Leads.Count > 0 ? KeyInk : Ink() };
         i.Row("Expected at", Spots.Name(m.Pos));
         if (m.No > 0) i.Row("Squad number", m.No.ToString(CultureInfo.InvariantCulture));
-        if (m.Hurt) i.Row("Injured", m.Why != "" ? m.Why : "yes", Amber);
+        foreach (var (what, v) in m.Leads)
+            i.Row(what switch { OppPlan.Lead.Goals => "Their top scorer", OppPlan.Lead.Assists => "Their most assists", _ => "Their best average rating" },
+                v.ToString(what == OppPlan.Lead.Rating ? "0.00" : "0", CultureInfo.InvariantCulture), KeyInk);
+        if (m.Has is { } h)
+        {
+            foreach (var (at, v) in h.Tops.Take(4))
+            {
+                string label = League.Measures[at].Label;
+                i.Row(label.EndsWith("%") ? $"Their best {LowerFirst(label)}" : $"Their most {LowerFirst(label)} a 90", Num(v), Text);
+            }
+            if (h.Best >= 0) i.Row("Stands highest in", $"{League.Measures[h.Best].Label}, {OppPlan.Nth(h.Pct)} percentile");
+            if (h.Score is { } sc) i.Row("Data score", sc.ToString(CultureInfo.InvariantCulture));
+            if (h.Mins >= 0) i.Row("Minutes", h.Mins.ToString("#,0", CultureInfo.InvariantCulture));
+            var note = new List<string>();
+            if (h.Few) note.Add($"Under {League.MinMinutes} minutes: too few to compare.");
+            if (h.Tops.Count > 0) note.Add($"\u201cTheir\u201d: of the {h.Of} in the team with {League.MinMinutes}+ minutes.");
+            if (h.Best >= 0) note.Add($"Percentiles against {h.Peers}.");
+            if (note.Count > 0) i.Note = string.Join(" ", note);
+        }
+        if (m.Hurt) i.Row("Injured", m.Why != "" ? m.Why : "yes", Injury);
         return i;
     }
 
@@ -533,17 +813,13 @@ internal static class OppShape
         foreach (var (d, n) in Discs) { d.style.backgroundColor = ink; if (n != null) n.style.color = On(ink); }
     }
 
-    private static void Table(VisualElement parent, string title, List<OppPlan.Shape> shapes, bool ball, float nameW, float w, int shown)
+    private static void Table(VisualElement parent, string title, List<OppPlan.Shape> shapes, bool ball, float nameW, int shown)
     {
-        var (barCell, minCol, startsCol, cccCol) = Figures(w);
         var head = Row(parent);
         head.style.height = HeadH; head.style.alignItems = Align.Center; head.style.flexShrink = 0;
-        head.style.borderBottomWidth = 1; head.style.borderBottomColor = Line;
-        HeadCell(head, title, 0, false);
-        HeadCell(head, "", barCell, false);
-        HeadCell(head, "MINUTES", minCol, true);
-        if (startsCol > 0) HeadCell(head, ball ? "STARTS" : "", startsCol, true);
-        HeadCell(head, ball ? "CCC /90" : "CCC AGST /90", cccCol, true);
+        Lbl(Cell(head, 0, false), title, 12, Soft, true);
+        Lbl(Cell(head, MinCol, true), "Minutes", 12, Muted);
+        Lbl(Cell(head, ChanceCol, true), ball ? "Chances /90" : "Against /90", 12, Muted);
         if (shapes.Count == 0)
         {
             var r0 = Row(parent);
@@ -558,30 +834,16 @@ internal static class OppShape
         {
             var r = Row(parent);
             r.style.height = RowH; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
-            r.style.borderBottomWidth = 1; r.style.borderBottomColor = RowLine;
             r.pickingMode = PickingMode.Position;
             bool top = s == shapes[0];
             var (size, bold) = OppPlan.NameFit(s.Name, nameW - 4f, top);
-            Fill(Lbl(Cell(r, 0, false), s.Name, size, top ? Color.white : Text, bold));
-            var bc = Cell(r, barCell, false);
-            var bar = Slots.Bar(bc, s.Share, top ? Hex(0x9DB9DA) : Hex(0x5D7088), 6, Track);
-            bar.style.width = barCell - 8; bar.style.flexShrink = 0;
-            Lbl(Cell(r, minCol, true), Math.Round(s.Share * 100).ToString("0", CultureInfo.InvariantCulture) + "%", OppPlan.RowText, Text, top);
-            var sc = startsCol > 0 ? Cell(r, startsCol, true) : null;
-            if (ball && sc != null) Lbl(sc, float.IsNaN(s.Starts) ? "-" : s.Starts.ToString("0", CultureInfo.InvariantCulture), OppPlan.RowText, Text, top);
+            Fill(Lbl(Cell(r, 0, false), s.Name, size, top ? Text : Soft, bold));
+            Lbl(Cell(r, MinCol, true), Math.Round(s.Share * 100).ToString("0", CultureInfo.InvariantCulture) + "%", OppPlan.RowText, top ? Text : Soft, top);
             bool marked = mark != null && s == mark;
-            Lbl(Cell(r, cccCol, true), s.Rated ? OppPlan.Rate(s.Per90) : "-", OppPlan.RowText, Text, marked || top);
+            Lbl(Cell(r, ChanceCol, true), s.Rated ? OppPlan.Rate(s.Per90) : "-", OppPlan.RowText, top || marked ? Text : Soft, top);
             var shape = s;
             Tip.Add(r, (_, __) => ShapeTip(shape, ball, marked));
         }
-    }
-
-    private static void HeadCell(VisualElement row, string text, float w, bool right)
-    {
-        var c = Cell(row, w, right);
-        if (text == "") return;
-        var l = Lbl(c, text, 11, Muted, true);
-        l.style.letterSpacing = 0.5f;
     }
 
     private static VisualElement Cell(VisualElement row, float w, bool right)

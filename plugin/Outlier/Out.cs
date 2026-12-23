@@ -18,14 +18,12 @@ internal static class Out
     private static readonly ConcurrentQueue<(string File, string Text, bool Append)> Q = new();
     private static readonly AutoResetEvent Wake = new(false);
     private static Thread _writer;
-    private const int Kept = 5;       // earlier sessions' logs: probe-1.log is the last one's
 
     public static void Start()
     {
         Dir = Path.Combine(Paths.BepInExRootPath, "outlier-probe");
         Directory.CreateDirectory(Dir);
-        // the last sessions' logs stay: after FM closed by itself the next start wrote over the one that told of it (0.10.22)
-        try { for (int i = Kept; i > 0; i--) { string from = Path.Combine(Dir, i == 1 ? "probe.log" : $"probe-{i - 1}.log"); if (File.Exists(from)) File.Move(from, Path.Combine(Dir, $"probe-{i}.log"), true); } } catch { }
+        BlackBox.KeepLogs(Dir);
         File.WriteAllText(Path.Combine(Dir, "probe.log"), $"Outlier Probe {Plugin.Version} {DateTime.Now:yyyy-MM-dd HH:mm:ss}\n");
         _writer = new Thread(Write) { IsBackground = true, Name = "Outlier log writer", Priority = ThreadPriority.BelowNormal };
         _writer.Start();

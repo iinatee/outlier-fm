@@ -142,16 +142,8 @@ internal sealed class ClubAsk
     internal static Place PlaceOf(TypedValue club, TypedValue team, TypedValue year, bool? with = null, TypedValue other = null, params (string Name, TypedValue Value)[] more)
     {
         var p = new Place();
-        var b = BindingUtils.BuildRequest(Fm.B, club);
-        // FM tells whoever listens as a value is set, and what they throw comes back here (0.10.20: another club's page was given up over
-        // one). The value is set by then.
-        void Set(string name, TypedValue v)
-        {
-            if (v == null) return;
-            p.Held.Add(v);
-            try { b = b.AddContext(Fm.Span(name), v); }
-            catch (Exception e) { if (_notes++ < 8) Out.Line($"clubask: '{name}' set, but: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }
-        }
+        var names = new List<(string Name, TypedValue Value)>();
+        void Set(string name, TypedValue v) { if (v != null) { p.Held.Add(v); names.Add((name, v)); } }
         Set("club", club); Set("teamcontainer", club); Set("team", team); Set("year", year);
         // What else FM looks for by name before it sends an ask (tools/fm-names/reference-contexts.txt); the values are those of its own pages
         Set("human", ClubOurs.Human); Set("newscontextteam", team);
@@ -160,7 +152,8 @@ internal sealed class ClubAsk
         Set("comparisonclub", other ?? Nothing());
         if (with is { } w) Set("inpossession", TypedValue.Create(w));
         foreach (var (name, value) in more) Set(name, value);
-        p.Key = b.Root;
+        // 0.10.20: another club's page was given up over what a listener of FM's threw
+        p.Key = Fm.Place((name, e) => { if (_notes++ < 8) Out.Line($"clubask: '{name}' set, but: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); }, names.ToArray());
         return p;
     }
 

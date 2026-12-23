@@ -243,23 +243,23 @@ public class OppPlanTests
         new object[] { "no flags", new[] { GK, DR, DC, DC, DL, MC, MC, MC, AMR, AML, ST } },
     };
 
-    // the column's pitch at 21:9 (OppShape: 476.4 x 640.5 panel, three shapes a side and a doubts line: opp_check.py "lineup")
-    private const float PW = 476.4f - 2 * 14f - 2f, PH = 349.5f - 2f;
+    // the column's pitch at 21:9 (OppShape: 476.4 x 640.5 panel, three shapes a side: opp_check.py "lineup-fit")
+    private const float PW = 476.4f - 2 * 14f - 2f, PH = 381.5f;
 
     [Fact]
     public void The_column_at_21_9_has_room_for_the_pitch()
     {
-        // 6 x 8 cells (640.5 high) with a doubts line: three shapes a table and the pitch the tests below use
-        var (ph, shown) = OppPlan.Col.Pitch(640.5f, true, 5, 3);
+        // 8 cells high (640.5): three shapes a table and the pitch the tests below use; two with a doubts line
+        var (ph, shown) = OppPlan.Col.Pitch(640.5f, false, 5, 3);
         Assert.Equal(3, shown);
+        var doubt = OppPlan.Col.Pitch(640.5f, true, 5, 3);
+        Assert.Equal(2, doubt.Shown);
+        Assert.True(doubt.Pitch >= OppPlan.PitchNeed);
         Assert.Equal(PH, ph, 0.01f);
         Assert.True(ph >= OppPlan.PitchNeed, $"{ph:0.0} < {OppPlan.PitchNeed:0.0}");
-        Assert.Equal((380f, 3), OppPlan.Col.Pitch(640.5f + 100f, false, 5, 2));   // never higher than MaxPitch
-        // the lowest column it is put in (OppShape.MinH 600): two shapes a table keep the pitch's lines apart
-        var low = OppPlan.Col.Pitch(600f, true, 5, 4);
-        Assert.Equal(2, low.Shown);
-        Assert.True(low.Pitch >= OppPlan.PitchNeed, $"{low.Pitch:0.0} < {OppPlan.PitchNeed:0.0}");
-        Assert.Equal(1, OppPlan.Col.Pitch(560f, true, 5, 4).Shown);
+        Assert.Equal((420f, 3), OppPlan.Col.Pitch(640.5f + 100f, false, 5, 2));   // never higher than MaxPitch
+        // the lowest column it is put in (OppShape.MinH 600): fewer shapes a table keep the pitch's lines apart
+        foreach (var d in new[] { false, true }) Assert.True(OppPlan.Col.Pitch(600f, d, 5, 4).Pitch >= OppPlan.PitchNeed);
     }
 
     [Theory]
@@ -271,11 +271,45 @@ public class OppPlanTests
     [MemberData(nameof(Formations))]
     public void LineUp_in_five_cells_has_no_two_men_meeting(string name, int[] masks) => Clear(name, masks, 394.4f - 2 * 14f - 2f, 55f);
 
+    [Theory]
+    [InlineData(364.4f)]
+    [InlineData(340f)]   // the narrowest column it is put in
+    public void A_shapes_name_fits_beside_its_figures(float w) =>
+        Assert.Equal((13f, true), OppPlan.NameFit("4-2-3-1 DM AM Narrow", w - OppPlan.Col.MinCol - OppPlan.Col.ChanceCol - 4f, true));
+
     [Fact]
-    public void In_five_cells_a_shapes_name_has_the_room_it_had()
+    public void A_name_stands_under_its_man_where_it_fits()
     {
-        float N(float w) { var (b, m, s, c) = OppPlan.Col.Figures(w); return w - b - m - s - c; }
-        Assert.True(N(364.4f) >= N(446.4f) - 3f);
+        var masks = new[] { GK, DR, DC | R, DC | L, DL, DM, MC | R, MC | L, AMC, ST | R, ST | L };
+        var men = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => 65f).ToList());   // "Castillo" at 12
+        foreach (var m in men) Assert.Equal(m.X, m.LabelX, 0.01f);
+        var wide = OppPlan.LineUp(masks, 368f, PH, masks.Select(_ => 106f).ToList());
+        Assert.True(wide[4].LabelX > wide[4].X && wide[4].LabelX - wide[4].Room / 2 >= 0);
+    }
+
+    [Fact]
+    public void Leads_says_what_he_leads_in_on_one_line()
+    {
+        var g = (OppPlan.Lead.Goals, 5d); var a = (OppPlan.Lead.Assists, 3d); var r = (OppPlan.Lead.Rating, 7.23);
+        Assert.Equal("5 goals", OppPlan.Leads(new[] { g }, 90f));
+        Assert.Equal("1 goal", OppPlan.Leads(new[] { (OppPlan.Lead.Goals, 1d) }, 90f));
+        Assert.Equal("7.23 rating", OppPlan.Leads(new[] { r }, 90f));
+        Assert.Equal("5 goals, 3 assists", OppPlan.Leads(new[] { g, a }, 130f));
+        Assert.Equal("5 gls, 3 ast", OppPlan.Leads(new[] { g, a }, 90f));
+        Assert.Equal("5 goals", OppPlan.Leads(new[] { g, a, r }, 90f));
+        Assert.Equal("", OppPlan.Leads(new (OppPlan.Lead, double)[0], 90f));
+    }
+
+    [Fact]
+    public void Is_finds_a_leader_by_FMs_link_then_by_name()
+    {
+        string L(string id, string n) => $"<a \u0001{id}\u0002>{n}";
+        var men = new List<(string, string)> { (L("person,1", "Koster"), "Mauro Koster"), (L("person,2", "Koster"), "Mauro Koster"), ("", "Eze Onuoha") };
+        Assert.Equal(1, OppPlan.Is(L("person,2", "M. Koster"), "M. Koster", men));
+        Assert.Equal(-1, OppPlan.Is(L("person,9", "Mauro Koster"), "Mauro Koster", men));   // another man of that name
+        Assert.Equal(-1, OppPlan.Is("", "Mauro Koster", men));                              // no telling which
+        Assert.Equal(2, OppPlan.Is(L("person,3", "Eze Onuoha"), "Eze Onuoha", men));
+        Assert.Equal(-1, OppPlan.Is("", "", men));
     }
 
     private static void Clear(string name, int[] masks, float PW, float least)
@@ -286,7 +320,8 @@ public class OppPlanTests
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i];
-            boxes.Add((i, m.X - OppPlan.Disc / 2, m.Y - OppPlan.Disc / 2, m.X + OppPlan.Disc / 2, m.Y + OppPlan.Disc / 2));
+            boxes.Add((i, m.X - OppPlan.DiscUp, m.Y - OppPlan.DiscUp, m.X + OppPlan.DiscUp, m.Y + OppPlan.DiscUp));
+            boxes.Add((i, m.X + OppPlan.Disc / 2 + 4f, m.Y - 11f, m.X + OppPlan.Disc / 2 + 22f, m.Y + 11f));   // FM's hover icon
             boxes.Add((i, m.LabelX - m.Room / 2, m.Y + OppPlan.Disc / 2 + OppPlan.WordsGap, m.LabelX + m.Room / 2, m.Y + OppPlan.DiscDown));
             Assert.True(m.Room >= least, $"{name}: man {i} has {m.Room:0} for his name");
         }
@@ -321,5 +356,89 @@ public class OppPlanTests
         Assert.Equal("Doubtful: van de Beld, Svanbäck, Koster", t);
         Assert.True(t.Length * 0.6f * z <= 430f);
         Assert.Equal("Doubtful: 3 of the eleven (marked)", OppPlan.Doubts(many, 120f).Text);
+    }
+
+    // ---- what each of the eleven leads in (Nathan 23 Dec 00:29) ----------------------------------------------------------
+
+    // three measures: 0 tackles, 1 headers won, 2 header % (its volume is 1); 3 saves %, weighed by keepers only
+    private static readonly int[] Vol = { -1, -1, 1, -1 };
+    private static OppPlan.Rated Fig(float tck, float hdr, float pct, float sv = float.NaN, int[] w = null, int mins = 900) =>
+        new() { V = new[] { tck, hdr, pct, sv }, W = w ?? new[] { 1, 3, 2, 0 }, Keeper = w == GkW, Mins = mins };
+    private static readonly int[] GkW = { 0, 0, 0, 3 };
+
+    [Fact]
+    public void Tops_are_what_he_does_most_of_in_the_team_his_positions_first()
+    {
+        var squad = new List<OppPlan.Rated> { Fig(3, 5, 60), Fig(2, 4, 50), Fig(1, 3, 70), Fig(1.5f, 2, 40) };
+        Assert.Equal(new[] { 1, 0 }, OppPlan.Tops(0, squad, Vol));   // headers weigh more for him than tackles
+        Assert.Empty(OppPlan.Tops(1, squad, Vol));
+        Assert.Equal(new[] { 2 }, OppPlan.Tops(2, squad, Vol));
+    }
+
+    [Fact]
+    public void Tops_need_others_a_clear_first_and_enough_minutes()
+    {
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(3, 5, 60), Fig(2, 4, 50) }, Vol));                         // two men: no lead worth the name
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(3, 5, 60), Fig(3, 5, 60), Fig(1, 1, 1), Fig(1, 1, 1) }, Vol));  // level
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(9, 9, 99, mins: 200), Fig(3, 5, 60), Fig(2, 1, 1), Fig(1, 1, 1) }, Vol));
+        // and a man under the minutes takes nobody's lead
+        Assert.Contains(0, OppPlan.Tops(1, new List<OppPlan.Rated> { Fig(9, 9, 99, mins: 200), Fig(3, 5, 60), Fig(2, 1, 1), Fig(1, 1, 1), Fig(1, 2, 2) }, Vol));
+        // figures FM never gave, or 0 for everybody
+        Assert.Empty(OppPlan.Tops(0, new List<OppPlan.Rated> { Fig(0, float.NaN, float.NegativeInfinity), Fig(0, 0, 0), Fig(0, 0, 0), Fig(0, 0, 0) }, Vol));
+    }
+
+    [Fact]
+    public void Tops_leave_out_keepers_measures_and_rates_of_next_to_nothing()
+    {
+        var squad = new List<OppPlan.Rated> { Fig(0, 0.1f, 100, 80, GkW), Fig(1, 2, 50, 10), Fig(2, 3, 60, 10), Fig(3, 4, 55, 10), Fig(1, 2, 40, 10) };
+        Assert.Empty(OppPlan.Tops(0, squad, Vol));              // 100% of a header in ten matches; saves % among outfielders
+        Assert.Equal(new[] { 2 }, OppPlan.Tops(2, squad, Vol));
+    }
+
+    [Fact]
+    public void Best_is_his_highest_percentile_among_his_positions_measures()
+    {
+        Assert.Equal((1, 91), OppPlan.Best(new[] { 1, 3, 2, 0 }, new int?[] { 91, 91, 40, 99 }));   // level: the one that weighs more
+        Assert.Equal((-1, 0), OppPlan.Best(new[] { 1, 3, 2, 0 }, new int?[] { null, null, null, 99 }));
+    }
+
+    [Theory]
+    [InlineData(1, "1st")] [InlineData(2, "2nd")] [InlineData(3, "3rd")] [InlineData(11, "11th")] [InlineData(12, "12th")]
+    [InlineData(13, "13th")] [InlineData(22, "22nd")] [InlineData(91, "91st")] [InlineData(100, "100th")]
+    public void Nth(int n, string said) => Assert.Equal(said, OppPlan.Nth(n));
+
+    [Fact]
+    public void Line_tells_a_lead_from_his_own_best()
+    {
+        Assert.Equal(("Most tackles", 11f), OppPlan.LeadLine("Tck", "Tackles", 108f));
+        Assert.Equal(("Tackles 91st", 11f), OppPlan.BestLine("Tck", "Tackles", 91, 108f));
+        Assert.Equal(("Most tackles", 10f), OppPlan.LeadLine("Tck", "Tackles", 71f));
+        Assert.Equal("Best pass %", OppPlan.LeadLine("Pas%", "Pass %", 108f).Text);
+        Assert.Equal("Most widgets", OppPlan.LeadLine("New", "Widgets", 108f).Text);   // a measure added to League later
+    }
+
+    // every measure of League's, lead or best, has words that fit the narrowest man of a common formation (69 units)
+    [Fact]
+    public void Line_fits_the_narrowest_room_for_every_measure()
+    {
+        string src = System.IO.File.ReadAllText(System.IO.Path.Combine(Root(), "plugin", "Outlier", "League.cs"));
+        src = src.Substring(src.IndexOf("Measure[] Measures"));
+        src = src.Substring(0, src.IndexOf("};"));
+        var keys = System.Text.RegularExpressions.Regex.Matches(src, "M\\(\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
+        Assert.Equal(18, keys.Count);
+        foreach (var k in keys)
+        {
+            Assert.True(OppPlan.Words.ContainsKey(k), k + " has no words");
+            foreach (var room in new[] { 69f, 80f, 108f })
+                foreach (var (t, z) in new[] { OppPlan.LeadLine(k, "", room), OppPlan.BestLine(k, "", 100, room) })
+                    Assert.True(t.Length * (z == 11f ? 0.6f : 0.58f) * z <= room, $"{t} at {z} in {room}");
+        }
+    }
+
+    private static string Root()
+    {
+        var d = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "plugin", "Outlier", "League.cs"))) d = d.Parent;
+        return d.FullName;
     }
 }

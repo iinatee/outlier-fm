@@ -1,46 +1,53 @@
-// Finds the calls that hand FM a broken value (0.10.22: FM closed on Targets and on Player Database).
+// interop-check <Outlier.dll> <folder with FM's interop DLLs>
 //
-// A value type of FM's that holds a reference (SI.Bindable.BindingPath: one string) is a class in the interop DLLs. Where a method takes a T
-// (List<T>.Add, TypedValue.Create<T>), the interop passes the box's own address instead of the value in it, and FM reads the
-// box's type as the value. Nothing is thrown and nothing is logged: FM closes when it uses it. Fm.AddValue passes it right.
+// Some of FM's value types hold a reference (BindingPath holds a string), and the interop wraps those as classes. Its GENERIC
+// methods (List<T>.Add, set_Item, Insert, TypedValue.Create<T>, ...) then hand FM the wrapper's own pointer where FM expects the
+// value: FM copies the wrapper's first bytes, a class pointer, and later reads them as a string. The game is gone at once, with no
+// error, no log line and no try/catch that helps. 0.10.22's Targets and Player Database fell over exactly this.
+// Setters and methods that aren't generic unbox the wrapper and are safe; so is reading.
 //
-//   dotnet run --project tools/interop-check -- <Outlier.dll> <folder of FM's interop DLLs>        exit code 1 if there is one
+// Exit code 1 and one line for each place where the plugin gives such a value to a generic method or keeps it in an array.
 using Mono.Cecil;
-using Mono.Cecil.Cil;
 
-var at = new DefaultAssemblyResolver();
-at.AddSearchDirectory(args[1]);
-at.AddSearchDirectory(Path.GetDirectoryName(typeof(object).Assembly.Location));
-var dll = ModuleDefinition.ReadModule(args[0], new ReaderParameters { AssemblyResolver = at });
+if (args.Length != 2) { Console.Error.WriteLine("interop-check <Outlier.dll> <fm libs>"); return 2; }
+var found = new DefaultAssemblyResolver();
+found.AddSearchDirectory(args[1]);
+found.AddSearchDirectory(Path.GetDirectoryName(typeof(object).Assembly.Location));
+using var plugin = AssemblyDefinition.ReadAssembly(args[0], new ReaderParameters { AssemblyResolver = found });
 
-// one of the interop's classes that stand for a value type
-bool Boxed(TypeReference t)
+bool Wrapped(TypeReference t)
 {
-    if (t == null || t.IsGenericParameter || t.IsValueType || t.IsByReference) return false;
-    for (var d = Try(t); d?.BaseType != null; d = Try(d.BaseType)) if (d.BaseType.FullName is "Il2CppSystem.ValueType" or "Il2CppSystem.Enum") return true;
-    return false;
+    if (t is null or GenericParameter or ArrayType or ByReferenceType or PointerType) return false;
+    TypeDefinition d;
+    try { d = t.Resolve(); } catch (AssemblyResolutionException) { return false; }
+    return d is { IsValueType: false } && d.BaseType?.FullName == "Il2CppSystem.ValueType";
 }
-TypeDefinition Try(TypeReference t) { try { return t.Resolve(); } catch { return null; } }
 
-int calls = 0, bad = 0;
-IEnumerable<TypeDefinition> All(IEnumerable<TypeDefinition> ts) => ts.SelectMany(t => All(t.NestedTypes).Prepend(t));
-foreach (var type in All(dll.Types))
-    foreach (var m in type.Methods.Where(m => m.HasBody))
+// what T stands for in this call, where the method takes a T
+TypeReference Meant(TypeReference p, MethodReference m)
+{
+    if (p is ByReferenceType r) p = r.ElementType;
+    if (p is not GenericParameter g) return null;
+    if (g.Type == GenericParameterType.Method) return m is GenericInstanceMethod gm ? gm.GenericArguments[g.Position] : null;
+    return m.DeclaringType is GenericInstanceType gt ? gt.GenericArguments[g.Position] : null;
+}
+
+int bad = 0, read = 0;
+foreach (var t in plugin.MainModule.GetTypes())
+    foreach (var m in t.Methods.Where(m => m.HasBody))
         foreach (var i in m.Body.Instructions)
         {
-            if (i.OpCode.Code is not (Code.Call or Code.Callvirt or Code.Newobj or Code.Ldftn) || i.Operand is not MethodReference to) continue;
-            string home = Try(to.DeclaringType)?.Module.Assembly.Name.Name ?? "";
-            if (home is "" or "Outlier" || home.StartsWith("System") || home.StartsWith("Il2CppInterop")) continue;     // .NET's own collections hold the box as it is
-            calls++;
-            var own = (to.DeclaringType as GenericInstanceType)?.GenericArguments;
-            var its = (to as GenericInstanceMethod)?.GenericArguments;
-            foreach (var p in to.Parameters)
-                if (p.ParameterType is GenericParameter g && Boxed(g.Type == GenericParameterType.Type ? own?[g.Position] : its?[g.Position]))
-                {
-                    bad++;
-                    Console.WriteLine($"{type.FullName}.{m.Name}: {to.FullName}");
-                    break;
-                }
+            if (i.Operand is not MethodReference call) continue;
+            read++;
+            string from = call.DeclaringType.Namespace ?? "";
+            // .NET's own collections hold the wrapper itself, and Fm.AddValue is what passes such a value right: fine
+            if (from.StartsWith("System") || from == "Outlier") continue;
+            var given = call.Parameters.Select(p => Meant(p.ParameterType, call)).FirstOrDefault(Wrapped);
+            if (given == null && call.DeclaringType is GenericInstanceType a && a.ElementType.Name.StartsWith("Il2CppReferenceArray") && Wrapped(a.GenericArguments[0])) given = a.GenericArguments[0];
+            if (given == null) continue;
+            bad++;
+            Console.Error.WriteLine($"{t.FullName}.{m.Name}: error OLR001: {call.DeclaringType.Name}.{call.Name} is given a {given.Name}, which the interop hands over wrong: FM crashes without a word");
         }
-Console.WriteLine($"{calls} calls into FM and Unity, {bad} hand over a boxed value as it is");
+if (read == 0) { Console.Error.WriteLine("interop-check: no calls read, wrong file?"); return 2; }
+Console.WriteLine($"interop-check: {read} calls read, {bad} that would crash FM");
 return bad == 0 ? 0 : 1;

@@ -15,7 +15,7 @@ def _pages():
 
 
 def test_nineteen_main_pages_in_four_groups():
-    assert [n for n, _ in N.SECTIONS] == ['Season', 'Team', 'Transfers', 'Club']
+    assert [n for n, _ in N.SECTIONS] == ['Season', 'Team', 'Transfers', 'Club and career']
     keys = [m[0] for m in N.MAIN]
     assert len(keys) == len(set(keys)) == 19
 
@@ -41,10 +41,10 @@ def test_pages_start_right_of_the_list_only_while_it_is_up():
 def test_the_list_holds_every_page_and_thirteen_bookmarks():
     """at 21:9 the list is 889 high; the bookmarks' rows are placed by FM's list (MARK_H), the rest by the sheet"""
     def px(sel, prop): return int(re.search(re.escape(sel) + r' \{[^}]*?\b' + prop + r': (\d+)px', CSS).group(1))
-    title = re.search(r'\.olr-rail-title \{\s*height: (\d+)px;\s*margin: (\d+)px 0 (\d+)px', CSS)
-    pages = 19 * px('.olr-rail #buttons-button-navigation-default', 'height') + 4 * sum(map(int, title.groups()))
-    marks = px('.olr-rail-marks', 'margin-top') + 1 + px('.olr-rail-marks-head', 'height') + 13 * N.MARK_H
-    assert 2 + pages + marks <= 889
+    title = px('.olr-rail-title', 'height') + px('.olr-rail-title', 'margin')
+    pages = px('.olr-rail-first .olr-rail-title', 'height') + 3 * title + 19 * px('.olr-rail #buttons-button-navigation-default', 'height')
+    marks = px('.olr-rail-marks', 'margin-top') + px('.olr-rail-marks-head', 'height') + 13 * N.MARK_H
+    assert px('.olr-rail', 'padding') + pages + marks <= 889
     assert px('#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button', 'height') == N.MARK_H
 
 
@@ -59,3 +59,14 @@ def test_the_recruitment_section_opens_on_outliers_pages():
     cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read()
     made = {N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN}
     assert set(re.findall(r'Rail\.Press\("(\w+)"\)', cs)) <= made
+
+
+def test_every_page_in_the_list_has_its_own_icon():
+    """Nathan, 23 Dec 00:28: "With icons". The picture hangs on the button's name; one that is missing leaves a gap, not an error"""
+    icons = dict(re.findall(r'#(\w+) \.olr-ico(?=[ ,])[^{]*\{ background-image: url\("(assets/olr-nav-[a-z]+\.png)"\); \}', CSS))
+    made = [N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN]
+    assert [b for b in made if b not in icons] == []
+    assert len({icons[b] for b in made}) == 19
+    for f in icons.values():
+        with open(os.path.join(ROOT, 'skin/outlier', f), 'rb') as h: head = h.read(24)
+        assert head[:4] == b'\x89PNG' and head[16:24] == (48).to_bytes(4, 'big') * 2       # three times its 16 units: sharp at 4K

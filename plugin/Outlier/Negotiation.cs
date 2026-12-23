@@ -598,7 +598,7 @@ internal static class Negotiation
     private static Bindings.Key Side()
     {
         if (_us == null || _team == null) return default;
-        try { return BindingUtils.BuildRequest(Fm.B, _team).AddContext(Fm.Span("team"), _team).AddContext(Fm.Span("human"), _us).Root; }
+        try { return Fm.Place(null, ("team", _team), ("human", _us)); }
         catch (Exception e) { Note("no team to ask the stars for: " + Settings.FirstLine(e.Message)); return default; }
     }
 

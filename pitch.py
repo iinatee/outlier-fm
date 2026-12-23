@@ -6,14 +6,19 @@ PositionIndicatorDetails in it (In Possession, Out of Possession, Both, and FM's
  * where a player is picked, FM's round player picture stands where the shirt was; an empty place keeps FM's shirt. The shirt's
    button (player instructions) and the mark of swapped wings come along, and a player who can't play is faded as the shirt was;
  * the injury / ban mark sits on the picture's upper right edge, off the face;
- * the name starts at the left, in bold: FM's regular strokes are little over a pixel wide at this size and look blurred
-   (Nathan, 22 Dec 22:13: "Names look blurry"). After it two footprints, left and right, in the attribute scale's colour for each foot, as the
-   bars on the player's profile are; under the mouse FM's own footedness lines (the word and the number out of 20).
-The player's own hover card stays on the name. Everything is set in the templates: no style rule is added.
+ * the name is in the middle of its bar, in FM's own condensed face two sizes up (14, was 12), not bold. FM doesn't enlarge this
+   face with its Text Scaling, as it does the body text: at 14 a ten-letter name (Capobianco) still fits beside the footprints.
+   Nathan, 23 Dec: "I don't like the bold names, or the left alignment. Just make them clearer to read than they were."
+   A name too long to stay in the middle beside the footprints moves left as far as it needs, and then shrinks, as FM does it;
+ * at the right end two footprints, left and right, in the attribute scale's colour for each foot, as the bars on the player's
+   profile are; under the mouse FM's own footedness lines (the word and the number out of 20);
+ * no hover card on the marker: the player's own is on the icon in the list beside the pitch (same message: "or to remove the
+   ability to hover over the player there and I'll use the icon in the player list").
+Everything is set in the templates: no style rule is added.
 Not changed: the shirt FM draws under the mouse while a player is dragged, and the narrow pitch's unnamed shirts.
 
 Imported at the end of patches.py."""
-from engine import BOOL_T, GAMEWORLD, KEY_T, STR_T, arg, asset_arg, patch, path_vf_arg, vs
+from engine import BOOL_T, GAMEWORLD, KEY_T, STR_T, arg, asset_arg, drop_records, patch, path_vf_arg, subtree, vs
 from negotiation import _bare, _box, _copy, _kind, _map, _parent, _text_of
 from popup import Unexpected, _data, _only, _open, _set
 from rework import _move
@@ -25,6 +30,10 @@ WORDS = ('PlayerReportFootednessBlock', '3f591a652b2cd804289c9f32994df90f')     
 GROUND, RING = (0.137, 0.180, 0.235, 1.0), (0.788, 0.839, 0.894, 0.75)              # slate behind the picture; its edge
 EDGES = ('top', 'right', 'bottom', 'left')
 UID = 1790001000
+FOOT, FOOT_GAP, FEET_END = (5.25, 11.1), 1.3, 2.6         # one footprint; between the two; after them: 8 x 17, 2 and 4 pixels at 3440 x 1440
+BEFORE, AFTER = 1.0, 3.2                                  # beside the name: at the card's edge, at the footprints
+FEET_ROOM = 2 * FOOT[0] + FOOT_GAP + FEET_END             # what they take at the right end
+CARD = 'PlayerReportPreviewTooltipContent'
 
 # style properties by Unity's ids (tools: fmui.PROPERTY_NAMES)
 PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-basis': 131082, 'flex-direction': 131083, 'flex-grow': 131084,
@@ -35,7 +44,7 @@ PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-ba
          'border-bottom-color': 458758, 'border-left-color': 458761, 'border-right-color': 458762, 'border-top-color': 458763,
          'border-bottom-left-radius': 458759, 'border-bottom-right-radius': 458760, 'border-top-left-radius': 458764,
          'border-top-right-radius': 458765, 'padding-bottom': 131098, 'padding-left': 131099, 'padding-right': 131100, 'padding-top': 131101,
-         '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767}
+         '-unity-text-align': 65546, '-unity-font-style-and-weight': 65543, 'background-color': 458752, 'opacity': 458767, 'white-space': 65552}
 
 
 class Inline:
@@ -49,13 +58,14 @@ class Inline:
         self.st = self.o.read_typetree()
 
     def _value(self, v):
+        if v is None: return {'m_ValueType': 1, 'valueIndex': 2}            # auto
         kind, into, val = ((7, 'strings', v) if isinstance(v, str) else (4, 'colors', dict(zip('rgba', v))) if isinstance(v, tuple)
                            else (2, 'floats', float(v)) if isinstance(v, int) else (3, 'dimensions', {'unit': 1, 'value': v}))
         self.st[into].append(val)
         return {'m_ValueType': kind, 'valueIndex': len(self.st[into]) - 1}
 
     def put(self, rid, **props):
-        """names with _ for -. A float is in px, an int a plain number, text a keyword, a tuple a colour"""
+        """names with _ for -. A float is in px, an int a plain number, text a keyword, a tuple a colour, None auto"""
         d = self.t.refs[rid]['data']; ri = d.get('m_RuleIndex', -1)
         users = sum((x.get('data') or {}).get('m_RuleIndex', -1) == ri for x in self.t.refs.values())
         if ri < 0 or users > 1:
@@ -150,18 +160,18 @@ def _face(ctx, t, src, fade):
 def _foot(t, src, style, parent, uid, side):
     """a footprint: a shoe's sole and heel, each FM's fill class for the foot's step on its scale"""
     box = _box(t, parent, [], 'Olr%sFoot' % side, uid)
-    style.put(box, width=6.0, height=12.5, align_items='center', flex_shrink=0, margin_right=1.5 if side == 'Left' else 0.0)
+    style.put(box, width=FOOT[0], height=FOOT[1], align_items='center', flex_shrink=0, margin_right=FOOT_GAP if side == 'Left' else 0.0)
     _set(t, box, pickingMode=1)
     big = 'right' if side == 'Left' else 'left'                          # the big toe's side
-    ball = {'top_left': 3.0, 'top_right': 3.0, 'bottom_left': 1.5, 'bottom_right': 1.5}; ball['top_' + big] = 2.0; ball['bottom_' + big] = 0.8
-    heel = {'top_left': 0.8, 'top_right': 0.8, 'bottom_left': 2.3, 'bottom_right': 2.3}
-    for n, (w, h, r) in enumerate(((6.0, 7.5, ball), (4.6, 4.0, heel))):
+    ball = {'top_left': 2.6, 'top_right': 2.6, 'bottom_left': 1.5, 'bottom_right': 1.5}; ball['top_' + big] = 1.8; ball['bottom_' + big] = 0.8
+    heel = {'top_left': 0.6, 'top_right': 0.6, 'bottom_left': 2.0, 'bottom_right': 2.0}
+    for n, (w, h, r) in enumerate(((FOOT[0], 6.55, ball), (3.95, 3.95, heel))):
         p = _bare(t, src, _only(src.named('unavilablePlayerStyle'), 'class by value'), box, uid + 1 + n, [], 'OlrPrint')
         path = 'position.Player.Footedness.%sFootedness' % side
         _vf(t, p, b'\x06' + arg(KEY_T, b'\x00') + asset_arg(FEET) + arg(STR_T, b'\x01' + vs(b'StyleClass')) + arg(BOOL_T, b'\x00')
             + path_vf_arg(path) + arg(BOOL_T, b'\x00'))
         _set(t, p, pickingMode=1)
-        style.put(p, width=w, height=h, flex_shrink=0, margin_top=1.0 if n else 0.0, **{'border_%s_width' % e: 0.0 for e in EDGES},
+        style.put(p, width=w, height=h, flex_shrink=0, margin_top=0.65 if n else 0.0, **{'border_%s_width' % e: 0.0 for e in EDGES},
                   **{'border_%s_radius' % c: v for c, v in r.items()})
 
 
@@ -171,11 +181,25 @@ def _name(ctx, t, src, style):
     switch = _parent(t, _parent(t, text)); row = _parent(t, switch)
     if _kind(t, switch) != 'BindableSwitchElement' or _data(t, row)['name'] != 'PlayerIndexRemapper': raise Unexpected('name elsewhere')
     like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias'))
-    style.put(text, text_align='middle-left', font_style='bold'); style.put(switch, margin_right=0.0)
+    who = _parent(t, text); card = _only((c for c in t.children(who) if t.refs[c]['data'].get('m_TemplateAlias') == CARD), 'hover card')
+    t.refs[who]['data']['m_Children'] = [c for c in t.refs[who]['data']['m_Children'] if c['rid'] != card]
+    if not drop_records(t, subtree(t, card)): raise Unexpected('hover card')
+    # the name: FM's condensed face at 14 (it was 12), one line. The bar is [room as wide as what follows the name][name][feet]:
+    # the first gives way before the name does, so a name is in the middle of the card for as long as it fits there
+    cls = t.refs[text]['data']['m_Classes']
+    if cls.count('condensed-xs-regular') != 1: raise Unexpected('name in another class')
+    cls[cls.index('condensed-xs-regular')] = 'condensed-md-regular'
+    for r, grow in ((switch, 1000), (text, 1)): style.put(r, flex_grow=grow, flex_shrink=1, flex_basis=None)
+    style.put(text, text_align='middle-center', white_space='nowrap', margin_left=0.0, margin_right=0.0)
+    style.put(switch, margin_left=BEFORE, margin_right=AFTER)
+    room = _when(t, src, row, UID + 90, 'OlrNameRoom'); _move(t, room, row, t.children(row).index(switch))
+    # it grows too (by nothing to speak of): where one child alone both grows and shrinks, Unity takes its width as 0 to start
+    # with, and the room would never give way
+    style.put(room, width=FEET_ROOM + AFTER - BEFORE, flex_grow=1, flex_shrink=1000); _set(t, room, pickingMode=1)
     seen = _when(t, src, row, UID + 100, 'OlrFeetShown')
     style.put(seen, justify_content='center', flex_shrink=0)
     feet = _box(t, seen, ['row-direction-normal'], 'OlrFeet', UID + 110)
-    style.put(feet, align_items='center', height=18.0, padding_right=3.0, padding_left=0.0)
+    style.put(feet, align_items='center', height=18.0, padding_right=FEET_END, padding_left=0.0)
     for n, side in enumerate(('Left', 'Right')): _foot(t, src, style, feet, UID + 120 + 10 * n, side)
     tip = _bare(t, src, src.named('RoleNameTooltip')[0], feet, UID + 150, [], 'OlrFeetTip')
     who = _person(t, src, tip, UID + 160, 'Person'); style.put(who, width=264.0)
@@ -192,7 +216,7 @@ def _marker(ctx, name, *parts):
     return ' and '.join(parts)
 
 
-@patch(GAMEWORLD, 'Tactics pitch, Combined: faces, names to the left, footedness')
+@patch(GAMEWORLD, 'Tactics pitch, Combined: faces, names, footedness')
 def combined(ctx): return _marker(ctx, 'TacticsPositionCombined', 'face', 'name')
 
 
@@ -200,5 +224,5 @@ def combined(ctx): return _marker(ctx, 'TacticsPositionCombined', 'face', 'name'
 def one_phase(ctx): return _marker(ctx, 'TacticsPositionDetailed', 'face')
 
 
-@patch(GAMEWORLD, 'Tactics pitch, one phase: names to the left, footedness')
+@patch(GAMEWORLD, 'Tactics pitch, one phase: names, footedness')
 def one_phase_card(ctx): return _marker(ctx, 'PositionIndicatorDetails', 'name')

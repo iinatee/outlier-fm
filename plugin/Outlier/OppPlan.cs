@@ -77,24 +77,24 @@ internal static class OppPlan
     // keeper, so no two blocks of neighbouring lines meet; the wide men of a line stand a little higher (Lift), wing-backs
     // with the defensive midfielders. Across: one in the middle of a line where FM has him (left or right of it, or in it),
     // two or three spread, the wide men near the touchlines.
-    // The words under a disc (FM's font, laid out in tools/page-sim/tiles opp_check.py "lineup"): the name at 12 bold is
-    // 18.4 high, the position at 10 is 15.1; the words start WordsGap under the disc and the position is tucked Tuck up
-    // into the name's line (its glyphs stay clear: FM's lines are half as high again as the letters), 28.5 in all.
-    internal const float Disc = 24f, DiscUp = 12f, WordsGap = 1f, Tuck = 5f, DiscDown = 42f, Top = 24f, Foot = 8f, MaxRoom = 108f, MinRoom = 40f;
+    // 0.10.23 (Nathan 23 Dec 00:17 on 0.10.22: "Cleaner, player hovers needed, key players highlighted"): a man is his
+    // picture, Disc across (a key man's ring Ring outside it), with FM's hover icon beside it and his name under it; a key
+    // man has what he leads their side in under his name. No position letters: the pitch says it, and the tooltip.
+    // In FM's font (tools/page-sim/tiles opp_check.py "lineup") the name at 12 bold is 18.4 high and the figure at 11 is
+    // 17.7, tucked Tuck up into the name's line (FM's lines are half as high again as the letters).
+    internal const float Disc = 28f, Ring = 2f, DiscUp = Disc / 2 + Ring, WordsGap = 1f, Tuck = 6f, DiscDown = 45f, Top = 24f, Foot = 2f, MaxRoom = 108f, MinRoom = 40f;
     internal static float Block => DiscUp + DiscDown;
     // the lowest pitch whose lines are a block apart (no man's words meet the disc of the line under him)
     internal static float PitchNeed => Top + DiscDown + Foot + 5 * Block;
 
     // "How they might line up" as OppShape draws it, in UI units: the column's padding; the heights of the caption, the
-    // shape line, the gap over the pitch, the doubts line, the rule, "Shapes this season", a table's heading row and rows,
-    // the gap between the tables; the pitch's highest; the figures' columns (the bar's cell, minutes, starts, chances a
-    // 90); the shapes a table shows, fewer where the pitch would be lower than PitchNeed
+    // shape line, the gap over the pitch, the doubts line, the rule, a table's heading row and rows, the gap between the
+    // tables; the pitch's highest; the figures' columns (minutes, chances a 90); the shapes a table shows, fewer where the
+    // pitch would be lower than PitchNeed
     internal static class Col
     {
-        internal const float PadX = 14f, PadY = 12f, CapH = 20f, ShapeH = 22f, PitchTop = 8f, KeyH = 22f, RuleH = 15f, SubH = 18f,
-            HeadH = 18f, RowH = 20f, TableGap = 6f, MaxPitch = 380f;
-        // beside the main page list the column is 5 cells wide, not 6: no STARTS there (they stay in the row's tooltip)
-        internal static (float Bar, float Min, float Starts, float Ccc) Figures(float w) => w >= 400f ? (42f, 62f, 54f, 104f) : (30f, 63f, 0f, 90f);
+        internal const float PadX = 14f, PadY = 12f, CapH = 20f, ShapeH = 22f, PitchTop = 8f, KeyH = 22f, RuleH = 15f,
+            HeadH = 20f, RowH = 20f, TableGap = 8f, MaxPitch = 420f, MinCol = 66f, ChanceCol = 84f;
         internal const int Shown = 3;
 
         // the pitch's height in a column `height` high, and the shapes each table shows
@@ -103,11 +103,138 @@ internal static class OppPlan
             float inner = height - 2 * PadY - 2f;   // the border's 1 a side
             float above = CapH + ShapeH + PitchTop + (doubts ? KeyH : 0) + RuleH;
             int shown = Shown;
-            float Of() => inner - above - (SubH + 2 * HeadH + RowH * (Math.Clamp(with, 1, shown) + Math.Clamp(without, 1, shown)) + TableGap);
+            float Of() => inner - above - (2 * HeadH + RowH * (Math.Clamp(with, 1, shown) + Math.Clamp(without, 1, shown)) + TableGap);
             float ph = Of();
             while (ph < PitchNeed && shown > 1) { shown--; ph = Of(); }
             return (Math.Min(MaxPitch, ph), shown);
         }
+    }
+
+    // What a side's key men lead it in: FM's top scorer, most assists and best average rating (its Notable Players tile's
+    // three), each only where there is a figure yet. Is: the man of the eleven it is (-1: not in it, and not marked).
+    internal enum Lead { Goals, Assists, Rating }
+
+    // Under a key man's name, in one line of `width` at 11: all he leads in, else shorter words, else the first of them
+    // (his tooltip has all).
+    internal static string Leads(IReadOnlyList<(Lead What, double Value)> of, float width)
+    {
+        if (of == null || of.Count == 0) return "";
+        string One((Lead What, double Value) l, bool brief) => l.What switch
+        {
+            Lead.Goals => $"{l.Value:0} {(brief ? "gls" : l.Value == 1 ? "goal" : "goals")}",
+            Lead.Assists => $"{l.Value:0} {(brief ? "ast" : l.Value == 1 ? "assist" : "assists")}",
+            _ => l.Value.ToString("0.00", CultureInfo.InvariantCulture) + (brief ? "" : " rating"),
+        };
+        bool Fits(string t) => t.Length * 0.6f * 11f <= width;
+        foreach (var brief in new[] { false, true })
+        {
+            string t = string.Join(", ", of.Select(l => One(l, brief)));
+            if (Fits(t)) return t;
+        }
+        return One(of[0], false);
+    }
+
+    // ---- what each of the others leads them in, or his own best (Nathan 23 Dec 00:29: "Show what each player leads in, with
+    // the key players highlighted for note") -------------------------------------------------------------------------------
+    // From Outlier's own measures (League.Measures, a 90 minutes): "Most tackles" where nobody in the team with enough
+    // minutes does more of it; a man who leads them in nothing has the measure he stands highest in among his position's
+    // players in the league ("Tackles 91st", the percentile); one with too few minutes has his minutes.
+
+    // a man of the team: his figures (one a measure), what his position weighs (League.Template.W; null: no position), his minutes
+    internal sealed class Rated { public float[] V; public int[] W; public bool Keeper; public int Mins; }
+    internal const int LeadMinutes = 300, LeadOthers = 3;   // League.MinMinutes; how many he must be ahead of
+
+    // The measures man `who` is first of the team in: what his position weighs most first, then the clearer lead. volume: for
+    // a success rate the measure that says of how many (-1: not a rate): a rate of under one a 90 leads nobody. What only
+    // keepers are judged by is left out: a team has two or three of them.
+    internal static List<int> Tops(int who, IReadOnlyList<Rated> team, IReadOnlyList<int> volume)
+    {
+        static bool Is(float x) => !float.IsNaN(x) && !float.IsInfinity(x);
+        bool Counts(Rated r, int i) => r.W != null && r.Mins >= LeadMinutes && Is(r.V[i]) && (volume[i] < 0 || Is(r.V[volume[i]]) && r.V[volume[i]] >= 1f);
+        var me = team[who];
+        var o = new List<(int I, float By)>();
+        for (int i = 0; i < volume.Count; i++)
+        {
+            if (!Counts(me, i) || !(me.V[i] > 0)) continue;
+            bool outfield = false; int others = 0; float next = 0;
+            for (int j = 0; j < team.Count; j++)
+            {
+                var r = team[j];
+                outfield |= !r.Keeper && r.W != null && r.W[i] > 0;
+                if (j == who || !Counts(r, i)) continue;
+                others++;
+                next = Math.Max(next, r.V[i]);
+            }
+            if (outfield && others >= LeadOthers && me.V[i] > next) o.Add((i, next > 0 ? me.V[i] / next : float.MaxValue));
+        }
+        return o.OrderByDescending(x => me.W[x.I]).ThenByDescending(x => x.By).ThenBy(x => x.I).Select(x => x.I).ToList();
+    }
+
+    // The measure he stands highest in among his position's (-1: no percentile in any); level ones: what the position weighs
+    // more. As the club page's "Best at".
+    internal static (int I, int Pct) Best(IReadOnlyList<int> w, IReadOnlyList<int?> pct)
+    {
+        int best = -1, bp = 0;
+        for (int i = 0; i < w.Count; i++)
+            if (w[i] > 0 && pct[i] is { } p && (best < 0 || p > bp || p == bp && w[i] > w[best])) { best = i; bp = p; }
+        return (best, bp);
+    }
+
+    internal static string Nth(int n) => n.ToString(CultureInfo.InvariantCulture)
+        + (n % 100 is >= 11 and <= 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
+
+    // a measure (League.Measure.Key) in the words under a man: who leads in it, in full and in short; his own best, in full
+    // and in short. The tooltip has the whole of it.
+    internal static readonly Dictionary<string, (string Lead, string LeadShort, string Own, string OwnShort)> Words = new()
+    {
+        ["xG"] = ("Most xG", "Most xG", "xG", "xG"), ["Sh"] = ("Most shots", "Most shots", "Shots", "Shots"), ["xA"] = ("Most xA", "Most xA", "xA", "xA"),
+        ["KP"] = ("Most key passes", "Most KP", "Key passes", "KP"), ["Cr"] = ("Most crosses", "Most crs", "Crosses", "Crs"),
+        ["Prog"] = ("Most prog. passes", "Most prog.", "Prog. passes", "Prog."), ["Drb"] = ("Most dribbles", "Most drb", "Dribbles", "Drb"),
+        ["Pas"] = ("Most passes", "Most pass.", "Passes", "Pass."), ["Pas%"] = ("Best pass %", "Best pas %", "Pass %", "Pas %"),
+        ["Press"] = ("Most pressures", "Most press.", "Pressures", "Press"), ["PossW"] = ("Most poss. won", "Most poss.", "Poss. won", "Poss."),
+        ["Tck"] = ("Most tackles", "Most tck", "Tackles", "Tck"), ["Int"] = ("Most interceptions", "Most int.", "Interceptions", "Int."),
+        ["Hdr"] = ("Most headers", "Most hdrs", "Headers won", "Hdrs"), ["Hdr%"] = ("Best header %", "Best hdr %", "Header %", "Hdr %"),
+        ["xGP"] = ("Most xG prevented", "Most xGP", "xG prevented", "xGP"), ["Sv%"] = ("Best save %", "Best sv %", "Save %", "Sv %"),
+        ["CS"] = ("Most clean sheets", "Most CS", "Clean sheets", "CS"),
+    };
+    // a measure without words here takes League's own label
+    internal static (string Lead, string LeadShort, string Own, string OwnShort) Say(string key, string label)
+    {
+        if (Words.TryGetValue(key ?? "", out var w)) return w;
+        string l = (label.Contains('%') ? "Best " : "Most ") + label.ToLowerInvariant();
+        return (l, l, label, label);
+    }
+
+    // The line under a man in `width`: in full at 11, else at 10, else in short words
+    internal static (string Text, float Size) LeadLine(string key, string label, float width) { var w = Say(key, label); return Fit(width, w.Lead, w.LeadShort); }
+    internal static (string Text, float Size) BestLine(string key, string label, int pct, float width) { var w = Say(key, label); return Fit(width, $"{w.Own} {Nth(pct)}", $"{w.OwnShort} {Nth(pct)}"); }
+    private static (string, float) Fit(float width, params string[] said)
+    {
+        foreach (var t in said)
+            foreach (var (z, per) in new[] { (11f, 0.6f), (10f, 0.58f) })
+                if (t.Length * per * z <= width) return (t, z);
+        return (said[^1], 10f);
+    }
+
+    // which man of the eleven a leader is: by FM's own link in the name, else by the name (-1: none, or no telling)
+    internal static int Is(string raw, string name, IReadOnlyList<(string Raw, string Name)> men)
+    {
+        static string Link(string r)
+        {
+            int a = (r ?? "").IndexOf('\x01'), b = (r ?? "").IndexOf('\x02');
+            return b > a + 1 && a >= 0 ? r.Substring(a + 1, b - a - 1) : "";
+        }
+        string link = Link(raw);
+        if (link != "") for (int i = 0; i < men.Count; i++) if (Link(men[i].Raw) == link) return i;
+        if (string.IsNullOrEmpty(name)) return -1;
+        int at = -1;
+        for (int i = 0; i < men.Count; i++)
+        {
+            if (men[i].Name != name || link != "" && Link(men[i].Raw) != "") continue;
+            if (at >= 0) return -1;   // two of that name
+            at = i;
+        }
+        return at;
     }
 
     internal sealed class Man
@@ -124,7 +251,7 @@ internal static class OppPlan
     private static readonly int[] Level = { 5, 4, 3, 3, 2, 1, 0 };
     private static readonly float[] Lift = { 0, 8, 6, 0, 6, 6, 0 };
 
-    internal static List<Man> LineUp(IReadOnlyList<int> masks, float w, float h)
+    internal static List<Man> LineUp(IReadOnlyList<int> masks, float w, float h, IReadOnlyList<float> needs = null)
     {
         int n = masks.Count;
         var men = new List<Man>(n);
@@ -170,7 +297,15 @@ internal static class OppPlan
             }
             men[i].Room = Math.Max(MinRoom, room);
         }
-        foreach (var m in men) m.LabelX = Math.Clamp(m.X, m.Room / 2 + 1f, Math.Max(m.Room / 2 + 1f, w - m.Room / 2 - 1f));
+        // the words centred under their man, moved in from the pitch's edge only as far as they need (needs: how wide each
+        // man's words are; as wide as may be where not known)
+        for (int i = 0; i < n; i++)
+        {
+            var m = men[i];
+            float half = Math.Min(m.Room, needs != null && i < needs.Count ? Math.Max(MinRoom, needs[i]) : MaxRoom) / 2;
+            m.LabelX = Math.Clamp(m.X, half + 1f, Math.Max(half + 1f, w - half - 1f));
+            m.Room = Math.Min(m.Room, 2 * Math.Min(m.LabelX, w - m.LabelX) - 2f);
+        }
         // a name kept inside the pitch moved towards its neighbour: both give up what they would share
         for (int i = 0; i < n; i++)
             for (int j = i + 1; j < n; j++)
