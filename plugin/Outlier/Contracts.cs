@@ -132,6 +132,7 @@ internal static class Contracts
 
     private static bool Setup(float now)
     {
+        BlackBox.Made("contracts");
         _table = FindTable(_tile, 0);
         if (_table == null)
         {
@@ -401,6 +402,7 @@ internal static class Contracts
 
     private static void Build()
     {
+        BlackBox.Made("contracts");
         var deals = Rows.Select(p => p.D).ToList();
         // FM's number to money: the most common factor between a wage's number and its text
         var votes = new Dictionary<double, int>();

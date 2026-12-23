@@ -32,6 +32,7 @@ internal static class Settings
     {
         public readonly string Key, Desc;
         public readonly string[] Parts;
+        public string Also;        // a part that has work to do with the view off as well: the file's switch doesn't stop it
         public bool On = true;
         public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
     }
@@ -60,8 +61,8 @@ internal static class Settings
         new("Recruitment", "Transfers > Targets, Scouting and Deals as Outlier's pages: the positions that need a player and who was found for them, the scouts' reports, and what your deals do to the budgets. FM's own page is a click away on each. On screens narrower than 21:9, or off: FM's pages.", "recruit"),
         new("RecruitmentData", "Recruitment > Player Database: a switch beside FM's Edit Search to Outlier's data list: the players of up to five leagues with a data score and per-90 figures, coloured by percentile among their position in their own league, with a player's pizza, similar players and a comparison beside it. Its leagues are read ahead in the background. Off: FM's page only, nothing read ahead.", "recruitdata"),   // 0.10.15
         new("NextOpposition", "How they line up, on a team report's Overview (the next opposition's above all): the team's shapes this season with and without the ball, the clear-cut chances they make and let in a 90 in each, and a few lines in plain words, in the space right of the lowest tiles; and the rest of the next opposition's Overview tidied: both sides in the league (place, points, results, points and goals a game) in Upcoming Match, Manager Information and Notable Players in columns, Fixture Schedule's competitions by badge. Off: FM's tiles only (the tiles' widths are the skin's).", "oppshape", "opppage"),   // 0.10.5 (WTS idea 18); 0.10.14 the page as drawn
-        new("Negotiation", "In contract and transfer talks: the small table of the player beside ours of the position (a staff member beside ours in the job), the notes beside FM's terms (against the present wage and contract, the fee against the player's value, a bonus in all) and what the deal does to the budget; the page appears once, complete. Off: FM's page without them.", "negotiation"),   // 0.10.12, new in 0.10.13
-        new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view."),   // 0.10.14
+        new("Negotiation", "In contract and transfer talks: the small table of the player beside ours of the position (a staff member beside ours in the job), the notes beside FM's terms (against the present wage and contract, the fee against the player's value, a bonus in all) and what the deal does to the budget; the page appears once, complete. Off: FM's page without them.") { Also = "negotiation" },   // 0.10.12, new in 0.10.13
+        new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view.") { Also = "comppage" },   // 0.10.14
         new("RatingStrip", "A player's last 20 match ratings as small bars in the Avg Rating row of the profile, each in its rating's colour, with the match, the average, the last five, best and worst on hover. Off: the row shows the average only.", "ratingstrip"),   // 0.10.9 (WTS idea 20)
         new("MenuDetails", "Details on drop-down menus: our squad size, injuries, loans, budgets and next match beside their rows in the main menus, why a row is greyed out in contract and transfer talks, your offer and the wage now in a list of amounts, and the clicked name on top of a right-click menu. Off: the menus' names only.", "menus"),
         new("LeagueLeaders", "The league's per-90 leaders under the league table on a competition's Overview (only the league Outlier reads, the managed club's): with the ball (xG, xA, key passes, progressive passes, dribbles) and without it (tackles, interceptions, possession won, pressures, headers won), players with 300+ minutes, the top five on hover. Shown only where the space under the table holds two rows or more. Off: FM's page as it is.", "compleaders"),   // 0.10.9 (WTS idea 19)
@@ -156,25 +157,29 @@ internal static class Settings
     // Probe asks before each part runs.
     public static bool PartOff(string part) => OffParts.Count > 0 && OffParts.Contains(part);
 
-    // 0.10.23: the game went down in this page last time (BlackBox)
-    public static void LeaveToFm(string part) => OffParts.Add(part);
+    // A part that is left out for this session: the game went down in it last time (BlackBox), or it keeps failing. The views it
+    // draws are off with it, as if outlier.cfg said so (which keeps what it says): their hooks take FM's page away for a part
+    // that then never draws (0.10.23: an empty page). Before the hooks are set up, where it is known by then.
+    public static void LeaveToFm(string part)
+    {
+        if (part != Closer) OffParts.Add(part);
+        foreach (var v in Views) if (v.Also == part || Array.IndexOf(v.Parts, part) >= 0) v.On = false;
+    }
+    // With its view off, all this part does is close the place the skin's files keep for it in FM's page
+    private const string Closer = "negotiation";
 
     // ---- a part that keeps failing ----
     public const int FailLimit = 20;
     public const float FailWindow = 30f;
     private static readonly Dictionary<string, Guards.FailCount> Fails = new();
 
-    // Parts the rest stand on (match state, paced collections, compile-ahead, fades already running, binding releases,
-    // the screen timer, dumps): never switched off by failures, only logged as before.
-    private static readonly HashSet<string> Core = new() { "match", "gc", "warm", "fade", "release", "screenfill", "dump" };
-
     // A part threw. True when it has now failed FailLimit times within FailWindow seconds: it is switched off.
     public static bool Failed(string part, float now)
     {
-        if (Core.Contains(part)) return false;
+        if (CrashRule.Core.Contains(part)) return false;   // the parts the rest stand on: only logged
         if (!Fails.TryGetValue(part, out var f)) Fails[part] = f = new Guards.FailCount(FailLimit, FailWindow);
         if (!f.Add(now)) return false;
-        OffParts.Add(part);
+        LeaveToFm(part);
         Fails.Remove(part);
         return true;
     }

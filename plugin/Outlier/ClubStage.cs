@@ -13,7 +13,7 @@ namespace Outlier;
 // takes the room of both.
 internal sealed class ClubStage
 {
-    private readonly string _name;
+    private readonly string _name, _part;   // _part: whose page it is, for the box (BlackBox)
     private readonly Action<string> _clicked;
     private readonly List<VisualElement> _fm = new();
     private readonly List<object> _keep = new();
@@ -24,7 +24,7 @@ internal sealed class ClubStage
     public float W, H;
     public bool Home;                        // Club > Overview, your own club's
 
-    public ClubStage(string name, Action<string> clicked) { _name = name; _clicked = clicked; }
+    public ClubStage(string name, string part, Action<string> clicked) { _name = name; _part = part; _clicked = clicked; }
 
     internal const int MaxFaults = 3;        // one after the other, with no page shown between them: Outlier's is off for the session
 
@@ -75,6 +75,7 @@ internal sealed class ClubStage
 
     public bool Mount(VisualElement found, VisualElement card, float w, float h)
     {
+        BlackBox.Made(_part);
         Leave();
         for (int i = 0; i < card.hierarchy.childCount; i++) if (card.hierarchy[i].name is "Header" or "GridSafeArea") _fm.Add(card.hierarchy[i]);
         // Club > Overview holds one part without a name
@@ -85,7 +86,7 @@ internal sealed class ClubStage
         var s = Host.style;
         s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
         s.backgroundColor = Hex(0x0E141B);
-        View = new ClubView(_name + "-view", _clicked);
+        View = new ClubView(_name + "-view", _part, _clicked);
         Host.Add(View.Root);
         Into(card, Host);
         ShowFm(false);

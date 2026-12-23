@@ -40,10 +40,12 @@ internal sealed class ClubView
     private readonly List<Tile> _scrolling = new();
     private readonly List<(Tile T, FmButton B)> _buttons = new();  // still to come from FM
     private HashSet<string> _picked = new();                       // the rows that are the chosen ones
+    private readonly string _part;                                 // whose page it is, for the box (BlackBox)
     public int Made;                                               // elements, for the log
 
-    public ClubView(string name, Action<string> clicked)
+    public ClubView(string name, string part, Action<string> clicked)
     {
+        _part = part;
         _do = clicked;
         Root = new VisualElement { name = name };
         var s = Root.style;
@@ -56,6 +58,7 @@ internal sealed class ClubView
 
     public void Show(Bx page)
     {
+        BlackBox.Made(_part);
         foreach (var b in page.Kids)
         {
             string sig = Sign(b);
@@ -112,6 +115,7 @@ internal sealed class ClubView
             for (int i = _buttons.Count - 1; i >= 0; i--) if (_buttons[i].B.Look(now)) _buttons.RemoveAt(i);
         }
         if (_making.Count == 0) return true;
+        BlackBox.Made(_part);
         long until = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ms / 1000.0);
         while (_making.Count > 0)
         {

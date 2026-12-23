@@ -274,6 +274,7 @@ internal static class FinanceWages
 
     private static bool Setup()
     {
+        BlackBox.Made("financewages");
         _table = null;
         for (int i = 0; i < _frame.hierarchy.childCount; i++)
         {
@@ -392,6 +393,7 @@ internal static class FinanceWages
 
     private static void Build()
     {
+        BlackBox.Made("financewages");
         // FM's number to money (the shares need none): the most common factor between a row's number and its text
         var votes = new Dictionary<double, int>();
         string sym = null, unit = "";
@@ -965,6 +967,7 @@ internal static class FinanceWages
     // Both columns for what is chosen; FM's table out for good once Outlier's page is there.
     private static void DrawBody()
     {
+        BlackBox.Made("financewages");
         if (_body == null || _left == null) return;
         ToDraw.Clear(); Keep.Clear();
         _left.Clear();

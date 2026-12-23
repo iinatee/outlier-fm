@@ -245,6 +245,7 @@ internal static class OppShape
 
     private static void Mount()
     {
+        BlackBox.Made("oppshape");
         _root = new VisualElement { name = "olr-opp-shape" };
         var s = _root.style;
         s.position = Position.Absolute;
@@ -580,6 +581,7 @@ internal static class OppShape
 
     private static void Build(Facts f, float now)
     {
+        BlackBox.Made("oppshape");
         if (_body == null) return;
         _body.Clear(); Keep.Clear(); Discs.Clear();
         _shown = f;

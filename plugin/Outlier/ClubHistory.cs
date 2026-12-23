@@ -49,7 +49,7 @@ internal static class ClubHistory
     // #ClubHistoryCard is FM's whole page, not a part of it: #Card-frame, which Outlier's stands in, is inside (0.10.16 looked above it)
     private static VisualElement CardIn(VisualElement e) => e.name == "Card-frame" ? e : e.Q("Card-frame", (string)null);
     private static readonly ClubWatch Watch = new("ElementBindingRoot", "teamcontainer", "ClubHistoryCard");
-    private static readonly ClubStage Stage = new("olr-history", Clicked);
+    private static readonly ClubStage Stage = new("olr-history", "clubhistory", Clicked);
     private static Reading _r, _next, _own;
     private static bool _broken, _held, _shown, _ownStale, _ours, _told;
     private static VisualElement _found, _left, _list;

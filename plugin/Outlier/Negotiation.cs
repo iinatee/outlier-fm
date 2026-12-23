@@ -271,6 +271,7 @@ internal static class Negotiation
                 if (k == null) { all = false; continue; }
                 if (k == p.Shown) continue;
                 bool late = p.Shown == null && !Hidden;
+                BlackBox.Made("negotiation");
                 if (!p.Keeps) p.Box.Clear();
                 p.Draw(p.Box);
                 p.Shown = k;
@@ -347,6 +348,7 @@ internal static class Negotiation
 
     private static void Mount(VisualElement place, float now)
     {
+        BlackBox.Made("negotiation");
         Drop();
         _place = place;
         if (now - _openedAt > 2.5f) _openedAt = now;   // it wasn't seen opening

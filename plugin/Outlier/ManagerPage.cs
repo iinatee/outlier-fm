@@ -922,6 +922,7 @@ internal static class ManagerPage
             if (cols[i].Any(b => b.Kind == K.Eleven)) sign += $"|{p.Area.width:0}x{p.Area.height:0}";   // the only part laid out by the panel's size
             if (sign == p.Signs[i]) continue;
             if (_drew && (!first || Late)) { p.DrawnVersion = -1; return; }   // the next one in the next frame
+            BlackBox.Made("managerpage");
             ManagerDraw.Fill(p.Panels[i], cols[i], m.F.Own, p.Ex, Places(p.Own, p.Area.width)[i].W, p.Area.height);
             p.Signs[i] = sign;
             _drew = true;
@@ -932,6 +933,7 @@ internal static class ManagerPage
 
     private static void Mount(Page p, Rect r)
     {
+        BlackBox.Made("managerpage");
         try { p.Layer?.RemoveFromHierarchy(); } catch { }
         p.Ex?.Drop();
         p.W = r.width; p.H = r.height;
@@ -1063,6 +1065,7 @@ internal static class ManagerPage
 
     private static bool MountHead(Head h, float w)
     {
+        BlackBox.Made("managerpage");
         h.Body = h.El.Q("report-player-full-header-max-body", (string)null);
         var frame = h.Body?.Q("FrameActions", (string)null);
         if (h.Body == null || frame == null) { Note("FM's header is not the one this was made for: left as it is"); return false; }
@@ -1085,6 +1088,7 @@ internal static class ManagerPage
 
     private static void DrawHead(Head h, Man m)
     {
+        BlackBox.Made("managerpage");
         var f = m.F;
         var at = h.El.worldBound;
         // the boxes stand over the panels below (Area), all from where the page itself starts: right of the page list, where it is up

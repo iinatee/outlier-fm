@@ -47,6 +47,7 @@ internal static class OppPage
     public static void Notice(VisualElement tile)
     {
         if (_anchor != null && _anchor.Pointer == tile.Pointer && _anchor.panel != null) return;
+        BlackBox.Made("opppage");
         Drop();
         _anchor = tile;
         _since = Time.realtimeSinceStartup;
@@ -110,7 +111,7 @@ internal static class OppPage
         if (Broken.Contains(name)) return true;
         try
         {
-            if (f()) return true;
+            if (f()) { if (name != "fixtures") BlackBox.Made("opppage"); return true; }   // the fixtures are looked at for as long as the page is open
             if (late) { Note($"{name}: FM's elements not found in 10 s: FM's own look kept"); return true; }
             return false;
         }

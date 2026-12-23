@@ -32,6 +32,9 @@ def make_catalog(names):
 def sha(p): return I.sha(p)
 
 
+REAL_PATCHER, REAL_FAULTS = I.patcher, I.faults
+
+
 @pytest.fixture
 def fm(tmp_path, monkeypatch):
     skins = tmp_path / 'skins'; skins.mkdir()
@@ -47,8 +50,9 @@ def fm(tmp_path, monkeypatch):
             data = open(os.path.join(src, b), 'rb').read()
             open(os.path.join(out, b), 'wb').write(data + b' +patched'); written.append(b)
         return written
-    fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[], unsafe=lambda orig, out, log=print: [])
+    fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[])
     monkeypatch.setattr(I, 'patcher', lambda: fake)
+    monkeypatch.setattr(I, 'faults', lambda orig, out, log: [])
     monkeypatch.setattr(I, 'ARGS', ['--yes', '--skins-dir', str(skins)])
     # the fake game is FM 'TEST', whose own files are the stand-ins above
     version = ['TEST']
@@ -69,9 +73,28 @@ def test_catalog_offsets_found():
     assert I.catalog_crc_offset(cat, 'missing.bundle') is None
 
 
-def test_layouts_fm_could_not_run_are_never_installed(fm):
+def test_the_real_patcher_has_all_the_installer_asks_of_it():
+    """the tests above use a stand-in, which hid that 0.10.23's installer asked for a check that wasn't there: no install could finish"""
+    import re
+    import patches
+    code = open(I.__file__, encoding='utf-8').read()
+    asked = set(re.findall(r'\beng\.(\w+)', code)) | set(re.findall(r'patcher\(\)\.(\w+)', code))
+    assert {'bundles', 'run'} <= asked
+    eng = REAL_PATCHER()
+    for name in asked: assert hasattr(eng, name), name
+    for name in set(re.findall(r'\bpatches\.(\w+)\(', code)): assert hasattr(patches, name), name
+
+
+def test_the_check_before_an_install_is_the_builds_own(tmp_path, monkeypatch):
+    import tools_bindings
+    seen = []
+    monkeypatch.setattr(tools_bindings, 'check', lambda orig, out, log: seen.append((orig, out)) or ['a fault'])
+    assert REAL_FAULTS('a', 'b', print) == ['a fault'] and seen == [('a', 'b')]
+
+
+def test_layouts_fm_could_not_run_are_never_installed(fm, monkeypatch):
     before = {n: sha(fm.lay / n) for n in os.listdir(fm.lay)}
-    fm.eng.unsafe = lambda orig, out, log=print: ['a fault']
+    monkeypatch.setattr(I, 'faults', lambda orig, out, log: ['a fault'])
     with pytest.raises(SystemExit, match='could not run'): I.install(fm.skins, fm.game)
     assert {n: sha(fm.lay / n) for n in os.listdir(fm.lay)} == before
 
