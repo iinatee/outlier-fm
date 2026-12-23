@@ -68,6 +68,7 @@
     <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
     <Compile Include="../Outlier/CancelRule.cs" Link="Plugin/CancelRule.cs" />
     <Compile Include="../Outlier/RolePathRule.cs" Link="Plugin/RolePathRule.cs" />
+    <Compile Include="../Outlier/RoleShape.cs" Link="Plugin/RoleShape.cs" />
     <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
     <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
     <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
