@@ -152,7 +152,8 @@ class Page(Parts):
         new = self.bare(self.root, 'TeamNameDropdownRow', r, 'OlrRow', ['flex-grow-class']); d = _data(self.t, new)
         lists = [k for k, v in d.items() if isinstance(v, list) and v and isinstance(v[0], dict) and 'name' in v[0]]
         one = d[_only(lists, 'names')]; like = copy.deepcopy(one[0]); one.clear()
-        for n in names: one.append({**copy.deepcopy(like), 'name': n, 'isOptional': 0})
+        # the row copied is a club's: 0 is FM's own number for "any kind of value"
+        for n in names: one.append({**copy.deepcopy(like), 'name': n, 'type': {'id': 0}, 'isOptional': 0})
         return new
 
 
