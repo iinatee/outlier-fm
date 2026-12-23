@@ -10,31 +10,38 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// One of FM's own action buttons (Make Offer, Scout, Create a Focus, Adjust Budgets) at a place of Outlier's choosing: FM's element,
-// FM's words, FM's rules on when it can be pressed, FM's dialogue behind it. It is given its player, club or team by name, as FM's
-// pages give theirs, and stays out of sight until it is as large as its place. Where FM makes none (what it does isn't possible just
-// now), a button of Outlier's opens FM's whole menu for the player instead; for a club or a team it is left to the page.
+// One of FM's own action buttons (Make Offer, Scout, Create a Focus, Adjust Budgets) at a place of Outlier's choosing. What is seen is
+// Outlier's: one look and one height for all of them, the same as the Actions button. What is pressed is FM's: its own button lies
+// unseen over the whole place, with FM's rules on when it can be pressed and FM's dialogue behind it. (FM looks for what is under the
+// mouse by place, not by how much it shows: Panel.PerformPick reads display, visibility and picking, never opacity.)
+// Until 0.10.23 FM's button was shown with its picture taken out, but FM makes that picture a moment after the words (SIVisible makes
+// what is in it when first shown), so it came back and lay over them.
+// It is given its player, club or team by name, as FM's pages give theirs. Where FM makes no button, or one that can't be pressed, ours
+// is dimmed, and comes to life if FM's does.
 internal sealed class FmButton
 {
-    private const float Wait = 0.7f;
+    private const float Wait = 0.7f, Again = 0.25f;
     private readonly VisualElement _box, _holder;
     private readonly FmAct _act;
     private readonly float _w, _h;
     private readonly List<object> _keep;
     private readonly Action<string> _do;
     private readonly List<IBindingRoot> _roots = new();
-    private float _at = -1f;                                // when it could first be made: a page FM has put away waits
-    private bool _bound;
+    private readonly Color _bg, _hot, _edge;
+    private VisualElement _fm;                              // what of FM's is pressed
+    private float _at = -1f, _next;                         // when it could first be made: a page FM has put away waits
+    private bool _bound, _drawn, _instead, _menu;           // _menu: FM's whole menu for the player lies there
+    private bool? _able;
     private static int _made, _none, _notes;
-    private static bool _noMenu;
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
     internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_)
     {
-        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_;
+        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0;
+        _bg = Hex(act.Main ? RecruitDraw.Main : 0x202B38u); _hot = Hex(act.Main ? 0x4A76AAu : 0x2B394Au); _edge = Hex(act.Main ? 0x7EA3CCu : 0x56697Fu);
         _holder = Fill(new VisualElement());
-        _holder.style.opacity = 0;
+        if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         box.Add(_holder);
     }
 
@@ -44,12 +51,16 @@ internal sealed class FmButton
     private static readonly string[] Player = { "person", "player" };
     private string[] Names => _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
 
-    // Bound under the page it stands on, with what it is for under FM's name for it
-    private bool Bind(VisualElement part)
+    // FM's part, bound under the page it stands on, with what it is for under FM's name for it. False: FM is still making the page
+    private bool Bind()
     {
         if (_act.On is not Il2CppSystem.Object on || Fm.AsTyped(on) is not { } what) return false;
         var view = BindingUtils.GetViewKey(_holder);
-        if (!view.IsValid()) return false;                       // FM is still making the page
+        if (!view.IsValid()) return false;
+        VisualElement part = _menu ? Menu() : new FMActionButton
+        {
+            ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true, RecordsBinding = new BindingPath(Names[0]),
+        };
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(part);
         var el = wrapped.Item1 ?? part;
         _holder.Add(el);
@@ -61,34 +72,34 @@ internal sealed class FmButton
         return true;
     }
 
-    // Once a frame while something is still to come. True: done with
+    // Once a frame while the page is up: every frame until FM's button is there, then four times a second for whether it can be pressed.
+    // True: nothing more to look at
     internal bool Look(float now)
     {
-        if (_holder.panel == null) return false;
+        if (_holder.panel == null || now < _next) return false;
         if (_at < 0) _at = now;
         try
         {
-            if (!_bound)
+            if (!_bound) _bound = Bind();
+            if (_bound && _menu) { Draw(); Able(true); _next = now + Again; return false; }
+            if (_bound && (_fm == null || _fm.panel == null || !Shown(_fm)))
             {
-                if (now - _at > Wait) return Instead("FM's page can't be asked from");
-                VisualElement part;
-                if (_act.Id == 0) part = Menu();
-                else
-                {
-                    var b = new FMActionButton { ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true };
-                    b.RecordsBinding = new BindingPath(Names[0]);
-                    part = b;
-                }
-                _bound = Bind(part);
-                if (_bound && _act.Id == 0) { Own(null); return true; }
-                return false;
+                _fm = Press(_holder, 0);
+                if (_fm != null) { Fit(_fm); if (_made++ == 0) Note($"the first of FM's is there after {(now - _at) * 1000:0} ms"); }
             }
-            var made = Press(_holder, 0);
-            if (made != null && !Named(made, now)) return false;
-            if (made != null) { Fit(made); if (_made++ == 0) Note($"the first of FM's is there after {(now - _at) * 1000:0} ms"); return true; }
-            return now - _at > Wait && Instead("FM makes no button for it now");
+            if ((_fm == null || !_drawn && !_fm.enabledInHierarchy) && now - _at < Wait) return false;      // FM's can't be pressed until all of it is bound
+            _next = now + Again;
+            if (_fm == null && !_drawn) Without(_bound ? "FM makes no button for it now" : "FM's page can't be asked from");
+            Draw();
+            Able(_fm != null ? _fm.enabledInHierarchy : _instead || _menu && _bound);
+            return false;
         }
-        catch (Exception e) { return Instead(Hover.FirstLine(e.Message)); }
+        catch (Exception e)
+        {
+            if (_none++ < 4) Note($"{_act.Text}: {Hover.FirstLine(e.Message)}");
+            try { Clear(); Draw(); Able(false); } catch { }
+            return true;
+        }
     }
 
     // FM's button, or its drop-down where there is more than one thing to choose
@@ -115,34 +126,18 @@ internal sealed class FmButton
             s.marginLeft = 0; s.marginRight = 0; s.marginTop = 0; s.marginBottom = 0; s.flexGrow = 0; s.flexShrink = 0;
             s.paddingLeft = 0; s.paddingRight = 0; s.paddingTop = 0; s.paddingBottom = 0;      // FM's style for a button also lands on what holds it, and moved it to the side
         }
-        var f = b.style;
-        f.position = Position.Absolute; f.left = 0; f.top = 0; f.right = 0; f.bottom = 0; f.width = StyleKeyword.Auto; f.height = StyleKeyword.Auto;      // inside its holder's border
-        f.paddingLeft = 4; f.paddingRight = 4;
-        f.justifyContent = Justify.Center; f.alignItems = Align.Center;
-        _holder.style.opacity = 1;
-    }
-
-    // Its words are there. As drawn: no picture before them; where FM's own don't fit, Outlier's for the same thing.
-    private bool Named(VisualElement b, float now)
-    {
-        TextElement words = null;
-        void In(VisualElement e, int d)
-        {
-            if (e.name is "Icon" or "margin") e.style.display = DisplayStyle.None;
-            else if (words == null && e.ClassListContains("action-text")) words = e.TryCast<TextElement>();
-            for (int i = 0; d < 14 && i < e.hierarchy.childCount; i++) In(e.hierarchy[i], d + 1);
-        }
-        In(b, 0);
-        if (words == null) return true;
-        if (string.IsNullOrEmpty(words.text)) return now - _at > 2 * Wait;
-        float wide = words.MeasureTextSize(words.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x;
-        if (!(wide > 1)) return now - _at > 2 * Wait;                // not given its size yet
-        if (wide <= _w - 12) return true;
-        Note($"'{words.text}' is {wide:0} wide, its place {_w:0}: '{_act.Text}' instead");
-        words.style.display = DisplayStyle.None;
-        var l = Fill(Lbl(b, _act.Text, 13, Color.white));
-        l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
-        return true;
+        Over(b);
+        // A drop-down is pressed on the field inside it (SIDropdown gives its click to "SelectionField"), which FM makes as wide as its words
+        if (b.TryCast<SIDropdown>() != null)
+            for (int i = 0; i < b.hierarchy.childCount; i++)
+                if (b.hierarchy[i] is { name: "SelectionField" } field)
+                {
+                    var s = field.style;
+                    s.minWidth = 0; s.minHeight = 0; s.maxWidth = StyleKeyword.None; s.maxHeight = StyleKeyword.None;
+                    s.marginLeft = 0; s.marginRight = 0; s.marginTop = 0; s.marginBottom = 0;
+                    Over(field);
+                }
+        static void Over(VisualElement e) { Fill(e); e.style.width = StyleKeyword.Auto; e.style.height = StyleKeyword.Auto; }
     }
 
     // FM's menu for the player, as its Actions button opens it
@@ -158,35 +153,56 @@ internal sealed class FmButton
         return menu;
     }
 
-    private void Own(Action click)
+    // What is seen. On the box itself, under FM's part, so that the mouse over FM's part is over this too
+    private void Draw()
     {
-        var b = Fill(new VisualElement());
-        Color bg = Hex(_act.Main ? RecruitDraw.Main : 0x202B38u), edge = Hex(_act.Main ? 0x7EA3CCu : 0x56697Fu);
-        b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center; b.style.backgroundColor = bg;
-        Border(b, 1, edge); Radius(b, 4);
-        Lbl(b, _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt)).style.whiteSpace = WhiteSpace.NoWrap;
-        _box.Insert(0, b);
-        if (click != null) { Tip.Hot(b, bg, Hex(_act.Main ? 0x4A76AAu : 0x2B394Au), edge, edge); Slots.Click(b, click, _keep); }
-        _holder.style.opacity = 1;
+        if (_drawn) return;
+        _drawn = true;
+        Plain();
+        Border(_box, 1, _edge); Radius(_box, 4);
+        var l = Fill(Lbl(_box, _menu ? "Actions" : _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt)));
+        l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
+        l.SendToBack();
+    }
+    private void Plain() => _box.style.backgroundColor = _bg;
+
+    private void Able(bool on)
+    {
+        if (on && !Tip.IsHot(_box)) Tip.Hot(_box, _bg, _hot, _edge, _edge);      // forgotten while the page was away
+        if (_able == on) return;
+        _able = on;
+        _box.style.opacity = on ? 1f : 0.4f;
+        if (!on) { Tip.NotHot(_box); Plain(); }
     }
 
-    private bool Instead(string why)
+    // FM makes none now. A focus and the scouting range have a page of FM's to go to, and a deal has FM's menu for the player; the rest is
+    // dimmed (on Targets, Actions beside it has all that FM offers)
+    private void Without(string why)
     {
         if (_none++ < 4) Note($"{_act.Text}: {why}");
-        try
+        if (_act.Id == RecruitDraw.Do.Deals)
         {
-            Drop();
-            for (int i = _holder.childCount - 1; i >= 0; i--) _holder[i].RemoveFromHierarchy();
-            if (ReferenceEquals(Names, Player) && !_noMenu) { if (Bind(Menu())) Own(null); }
-            else if (_do != null && _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range) { string id = "act:" + _act.Id; Own(() => _do(id)); }
+            Clear();
+            _menu = true; _holder.style.opacity = 1;
+            _bound = Bind();
+            return;
         }
-        catch (Exception e) { _noMenu = true; Note("no menu of FM's either: " + Hover.FirstLine(e.Message)); }
-        return true;
+        if (_do == null || _act.Id is not (RecruitDraw.Do.Focus or RecruitDraw.Do.Range)) return;
+        _instead = true;
+        string id = "act:" + _act.Id;
+        Slots.Click(_box, () => { if (_fm == null) _do(id); }, _keep);
     }
 
-    internal void Drop()
+    private void Unbind()
     {
         foreach (var r in _roots) try { r?.Unbind(true); } catch { }
         _roots.Clear();
     }
+    private void Clear()
+    {
+        Unbind();
+        for (int i = _holder.childCount - 1; i >= 0; i--) _holder[i].RemoveFromHierarchy();
+    }
+
+    internal void Drop() { Unbind(); Tip.NotHot(_box); }
 }
