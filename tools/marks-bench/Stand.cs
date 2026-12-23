@@ -190,7 +190,9 @@ namespace Outlier
     }
     internal static class MarkPages
     {
-        internal sealed class Found { public MarkBook.Page Page; public string Why = ""; public MarkBook.Page Next; }
+        internal sealed class Found { public MarkBook.Page Page; public string Why = "", Said = ""; public MarkBook.Page Next; }
+        static readonly Dictionary<uint, PageTable.Row> _table = Table(); static Dictionary<uint, PageTable.Row> Table() { using var r = new System.IO.StreamReader(System.IO.Path.Combine(AppContext.BaseDirectory, "pages.txt")); return PageTable.Read(r); }
+        public static PageTable.Need[] Needs(uint uid) => _table.TryGetValue(uid, out var row) ? row.Needs : null;
         public static string Career = "today"; public static Found Open_; public static readonly List<string> Did = new(); public static string Answer = ""; static bool _numbered; static Action<string> _done;
         public static void NewSave() { } public static void Refresh(float t) { } public static Found Now(FM.UI.PanelHistoryManager h, int at, string main) => Open_;
         public static void Number(Found f) => _numbered = true; public static bool Numbered() { bool b = _numbered; _numbered = false; return b; }
