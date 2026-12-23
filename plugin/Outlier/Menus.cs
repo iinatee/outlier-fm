@@ -333,6 +333,8 @@ internal static class Menus
             rows.Add(r); names.Add(t);
         }
         if (rows.Count == 0) return;
+        // 0.19: the Player Database's own views under their own names, before anything is measured
+        if (!o.Talks && !o.Nav && rows.Count >= 5) OwnColumns.Menu(rows.ConvertAll(r => r.Text), names);
 
         if (o.Talks && !o.Money && o.Offer == "" && MenuFacts.IsMoney(names)) StartMoney(o);
         int offer = o.Money ? MenuFacts.Same(names, o.Offer) : -1, wage = o.Money ? MenuFacts.Nearest(names, o.Now) : -1;

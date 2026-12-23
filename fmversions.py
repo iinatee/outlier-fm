@@ -18,6 +18,7 @@ KNOWN = {
     '27.2.1.2536568': {
         'ui-datacollections_assets_all.bundle': '28e13a210fa04b84b4d90ab4bff968dea8225834608aa19a8dd6fda54ffdac17',
         'ui-globalnavigation_assets_all.bundle': '44c44593a6b752517174ad6d5820fb0520174a67663ab7ced78b9f8e86e89317',
+        'ui-tablefactories_assets_all.bundle': '633818c240cd3602f8e43efa7a8adf04d620530d800e2b3cafe9c96673c8f134',
         'ui-tableviews_assets_all.bundle': '290428a9dc143016a4c49d148641440c2845af351b52a337c0f8ad0e7f0bfbfe',
         'ui-tileslayouts_assets_all.bundle': '77a875e1029eb7d399d31f1eb36b2f4d5e54a3faf01cb38b1a7f27a4c0df4531',
         'ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle': '187fda11a002093ce19a6562cc79379d94c2add9a5407e4e107e9243b4ade9a8',

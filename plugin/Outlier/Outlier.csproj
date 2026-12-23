@@ -18,6 +18,8 @@
     <EmbeddedResource Include="boot/*" LogicalName="Outlier.boot.%(Filename)%(Extension)" />
     <!-- 0.12: FM's full pages and where it keeps them, for bookmarks of any page (MarkPages); made by tools/page-table -->
     <EmbeddedResource Include="data/pages.txt" LogicalName="Outlier.data.pages.txt" />
+    <!-- 0.19: the Player Database's own views and headings (OwnColumns); made by playerviews.py -->
+    <EmbeddedResource Include="data/views.txt" LogicalName="Outlier.data.views.txt" />
   </ItemGroup>
   <!-- 0.10.23: every build is read for values the interop hands FM wrong, which kill the game without a word (tools/interop-check) -->
   <Target Name="InteropCheck" AfterTargets="Build" Condition="'$(FmLibs)' != ''">

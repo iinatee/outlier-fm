@@ -110,6 +110,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("ratingink: could not install, ratings are coloured after FM's, as before: " + e.Message); }
         if (Settings.On("RatingColours")) try { CellColour.Install(h); }   // 0.10.7
         catch (Exception e) { Out.Line("cellcolour: could not install, tables found by the census only: " + e.Message); }
+        if (Settings.On("DatabaseViews")) try { OwnColumns.Install(h); }   // 0.19: names, headings and sums of the Player Database's views
+        catch (Exception e) { Out.Line("ownviews: could not install, the Player Database's views keep FM's words and their sums stay empty: " + e.Message); }
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<Runner>();

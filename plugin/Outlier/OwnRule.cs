@@ -1,0 +1,213 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
+
+namespace Outlier;
+
+// The Player Database's own views and columns (OwnColumns), without the game: the names and headings from playerviews.py's list,
+// and what each of our columns says for the figures FM gave its cell. No Unity types here (tests).
+internal static class OwnRule
+{
+    // ---- names and headings ------------------------------------------------------------------------------------------
+
+    internal sealed class Book
+    {
+        public readonly List<(int Fm, string Name)> Views = new();
+        public readonly Dictionary<string, string> Everywhere = new(StringComparer.Ordinal);                 // our columns, in any view
+        public readonly Dictionary<(int View, string Column), string> Heads = new();
+
+        // The heading of a column in the view FM knows by this number (0: a saved view, or not known). null: FM's.
+        public string Head(int view, string column)
+        {
+            if (column == null) return null;
+            if (view != 0 && Heads.TryGetValue((view, column), out var h)) return h;
+            return Everywhere.TryGetValue(column, out h) ? h : null;
+        }
+
+        public string View(int fm) { foreach (var v in Views) if (v.Fm == fm) return v.Name; return null; }
+    }
+
+    internal static Book Read(string text)
+    {
+        var b = new Book();
+        foreach (var raw in (text ?? "").Split('\n'))
+        {
+            var p = raw.TrimEnd('\r').Split('|');
+            if (p[0] == "view" && p.Length == 3 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int id)) b.Views.Add((id, p[2]));
+            else if (p[0] == "head" && p.Length == 4)
+            {
+                if (p[1] == "*") b.Everywhere[p[2]] = p[3];
+                else if (int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int v)) b.Heads[(v, p[2])] = p[3];
+            }
+        }
+        return b;
+    }
+
+    // A menu's rows are the Player Database's views when most of the rows are ours or most of ours are among them, by FM's words or
+    // by our names. fm: FM's words for each of Views, in order. FM's own list of views (the shortlist's, a focus's) has ten of the
+    // same words, so two of those it doesn't have must be there too.
+    private static readonly HashSet<string> OnlyOurs = new() { "Transfers", "Prospects", "Scouting" };
+    internal static bool IsViews(IReadOnlyList<string> rows, Book b, IReadOnlyList<string> fm)
+    {
+        int hits = 0, sure = 0;
+        for (int i = 0; i < b.Views.Count && i < fm.Count; i++)
+            foreach (var r in rows) if (r != "" && (r == fm[i] || r == b.Views[i].Name)) { hits++; if (OnlyOurs.Contains(b.Views[i].Name)) sure++; break; }
+        return sure >= 2 && hits >= 5 && (hits * 4 >= b.Views.Count * 3 || hits * 10 >= rows.Count * 6);
+    }
+
+    // ---- figures -----------------------------------------------------------------------------------------------------
+
+    internal enum Tone { Plain, Soft, Good, Better, Warn, Bad }
+    internal readonly record struct Said(string Text, Tone Tone)
+    {
+        public static readonly Said None = new("-", Tone.Soft);
+    }
+
+    // A figure of FM's as text: "0.34", "0,34", "1,234", "7". NaN: none.
+    internal static double Figure(string t)
+    {
+        t = (t ?? "").Trim();
+        if (t.Length == 0 || t.Length > 16) return double.NaN;
+        t = t.Replace('\u2212', '-').Replace("\u00a0", "").Replace("\u202f", "").Replace(" ", "");
+        int dot = t.LastIndexOf('.'), comma = t.LastIndexOf(',');
+        if (dot >= 0 && comma >= 0) t = dot > comma ? t.Replace(",", "") : t.Replace(".", "").Replace(',', '.');
+        else if (comma >= 0) t = Grouped(t, ',') ? t.Replace(",", "") : t.Replace(',', '.');
+        else if (dot >= 0 && t.IndexOf('.') != dot) t = t.Replace(".", "");
+        return double.TryParse(t, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double v) ? v : double.NaN;
+    }
+
+    // 1,234 and 1,234,567, not 0,345
+    private static bool Grouped(string t, char by)
+    {
+        var p = t.TrimStart('-').Split(by);
+        if (p[0].Length is 0 or > 3 || p[0] == "0") return false;
+        for (int i = 1; i < p.Length; i++) if (p[i].Length != 3) return false;
+        return true;
+    }
+
+    // npxG and xA a game, as the two columns beside it show them
+    internal static Said Sum(string one, string two)
+    {
+        double a = Figure(one), b = Figure(two);
+        return double.IsNaN(a) || double.IsNaN(b) ? Said.None : new((Math.Round(a, 2) + Math.Round(b, 2)).ToString("0.00", CultureInfo.InvariantCulture), Tone.Plain);
+    }
+
+    // "6|8": FM's range of half stars. NaN: not known.
+    private static double Middle(string range)
+    {
+        var p = (range ?? "").Split('|');
+        if (p.Length != 2) return double.NaN;
+        double lo = Figure(p[0]), hi = Figure(p[1]);
+        return lo >= 0 && hi > 0 && hi <= 10 && lo <= hi ? (lo + hi) / 2 : double.NaN;
+    }
+
+    // How many stars a player may still gain: the middle of what FM thinks he can become less the middle of what he is.
+    internal static Said Grow(string now, string later)
+    {
+        double a = Middle(now), b = Middle(later);
+        if (double.IsNaN(a) || double.IsNaN(b)) return Said.None;
+        double stars = Math.Round((b - a) / 2 * 4) / 4;                // half stars; a range's middle can be a quarter
+        if (stars <= 0) return new("At peak", Tone.Soft);
+        return new("+" + stars.ToString("0.##", CultureInfo.InvariantCulture) + (stars == 1 ? " star" : " stars"), stars >= 1.5 ? Tone.Good : stars >= 1 ? Tone.Better : Tone.Plain);
+    }
+
+    // ---- money -------------------------------------------------------------------------------------------------------
+
+    internal readonly record struct Money(double Value, string Before, string After, double Year)      // Year: how often a year it is paid (0: not said)
+    {
+        public bool Known => Value > 0;
+    }
+    internal static readonly Money NoMoney = new(double.NaN, "", "", 0);
+    private static readonly Regex Cash = new(@"^(?<a>[^\d\-]*?)\s*(?<n>\d[\d.,\u00a0\u202f ]*?)\s*(?<m>bn|[KMB])?(?![\p{L}])\s*(?<z>[^\d]*)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    // "£1,250,000", "£1.3K p/w", "€45K p/a", "12.5M kr". A range or words: not known.
+    internal static Money Parse(string t)
+    {
+        var m = Cash.Match((t ?? "").Trim());
+        if (!m.Success) return NoMoney;
+        double v = Figure(m.Groups["n"].Value.Trim());
+        if (double.IsNaN(v)) return NoMoney;
+        v *= m.Groups["m"].Value.ToUpperInvariant() switch { "K" => 1e3, "M" => 1e6, "B" or "BN" => 1e9, _ => 1 };
+        string after = m.Groups["z"].Value.Trim(), low = after.ToLowerInvariant();
+        double year = 0; int cut = -1;
+        foreach (var (word, times) in Terms) { int at = low.IndexOf(word, StringComparison.Ordinal); if (at >= 0) { year = times; cut = at; break; } }
+        if (cut >= 0) after = after.Substring(0, cut).Trim();
+        return new(v, m.Groups["a"].Value, after, year);
+    }
+    private static readonly (string, double)[] Terms = { ("p/w", 52), ("pw", 52), ("per week", 52), ("p/m", 12), ("per month", 12), ("p/a", 1), ("p/y", 1), ("per year", 1), ("per annum", 1) };
+
+    // As FM writes short amounts: £850, £1.3K, £45K, £1.75M, £12.5M
+    internal static string Short(double v, Money like)
+    {
+        string n;
+        if (v >= 999_500_000) n = Digits(v / 1e9) + "B";
+        else if (v >= 999_500) n = Digits(v / 1e6) + "M";
+        else if (v >= 1000) n = Digits(v / 1e3) + "K";
+        else n = Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
+        return like.Before + n + (like.After == "" ? "" : " " + like.After);
+    }
+    private static string Digits(double v) => (v >= 99.95 ? Math.Round(v) : v >= 9.995 ? Math.Round(v, 1) : Math.Round(v, 2)).ToString("0.##", CultureInfo.InvariantCulture);
+
+    // From the least to the most he would want, as his contract is paid (its "p/w" stands in the Wage column)
+    internal static Said Demand(string low, string high)
+    {
+        Money a = Parse(low), b = Parse(high);
+        if (!b.Known) return a.Known ? new(Short(a.Value, a), Tone.Plain) : Said.None;
+        string most = Short(b.Value, b);
+        if (!a.Known || a.Value > b.Value) return new(most, Tone.Plain);
+        string least = Short(a.Value, a);
+        return new(least == most ? most : least + " - " + most, Tone.Plain);
+    }
+
+    // What the first year would cost: the asking price, else the top of what FM thinks he is worth; and a year of the most he would
+    // want, else of what he earns now. Nothing is said unless both are known: half a sum would look cheap.
+    internal static Said Cost(string range, string high, string wage)
+    {
+        var p = (range ?? "").Split('|');
+        Money fee = Parse(p[0]), pay = Parse(high), now = Parse(wage);
+        if (!fee.Known && p.Length > 1) fee = Parse(p[1]);
+        double year = pay.Year > 0 ? pay.Year : now.Year > 0 ? now.Year : 52;
+        if (!pay.Known) pay = now;
+        if (!fee.Known || !pay.Known) return Said.None;
+        return new(Short(fee.Value + pay.Value * year, fee), Tone.Plain);
+    }
+
+    // ---- time, counts, areas -----------------------------------------------------------------------------------------
+
+    private static readonly Regex Part = new(@"(\d+)\s*(year|yr|month|mth|week|wk|day)s?\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    // "2 years, 3 months" in a column's width, red for the last six months and amber for the last year. Words that aren't English
+    // stay as they are.
+    internal static Said TimeLeft(string t)
+    {
+        t = (t ?? "").Trim();
+        if (t == "") return Said.None;
+        double months = 0; int years = 0, rest = 0, n = 0; string small = null;
+        foreach (Match m in Part.Matches(t))
+        {
+            int v = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture); n++;
+            switch (char.ToLowerInvariant(m.Groups[2].Value[0]))
+            {
+                case 'y': months += 12 * v; years += v; break;
+                case 'm': months += v; rest += v; break;
+                case 'w': months += v / 4.345; small ??= v + (v == 1 ? " week" : " weeks"); break;
+                default: months += v / 30.4; small ??= v + (v == 1 ? " day" : " days"); break;
+            }
+        }
+        if (n == 0) return new(t, Tone.Plain);
+        var tone = months <= 6 ? Tone.Bad : months <= 12 ? Tone.Warn : Tone.Plain;
+        string y = years + (years == 1 ? " yr" : " yrs"), mo = rest + (rest == 1 ? " mth" : " mths");
+        if (years > 0) return new(rest > 0 ? y + " " + mo : years + (years == 1 ? " year" : " years"), tone);
+        return new(rest > 0 ? rest + (rest == 1 ? " month" : " months") : small, tone);
+    }
+
+    // How many clubs are after him
+    internal static Said Clubs(string t) { double n = Figure(t); return double.IsNaN(n) ? new((t ?? "").Trim(), Tone.Plain) : n <= 0 ? new("None", Tone.Soft) : new(n.ToString("0", CultureInfo.InvariantCulture), Tone.Plain); }
+
+    // The part of the season missed through injury: over a fifth of it stands out
+    internal static Tone Missed(string t) { double n = Figure((t ?? "").Replace("%", "")); return n > 20 ? Tone.Bad : Tone.Plain; }
+
+    // An area of the wheel, 1 to 20, as it is shown. 0: none.
+    internal static int Area(string t) { double n = Figure(t); return n is >= 0.5 and < 20.5 ? Math.Max(1, (int)Math.Round(n, MidpointRounding.AwayFromZero)) : 0; }
+}
