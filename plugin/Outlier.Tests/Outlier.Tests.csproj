@@ -124,6 +124,8 @@
     <Compile Include="../Outlier/HubPicks.cs" Link="Plugin/HubPicks.cs" />
     <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
     <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
+    <Compile Include="../Outlier/SetPieceKinds.cs" Link="Plugin/SetPieceKinds.cs" />
+    <Compile Include="../Outlier/LastMatchPlan.cs" Link="Plugin/LastMatchPlan.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
     <Compile Include="../Outlier/ChangesRule.cs" Link="Plugin/ChangesRule.cs" />
     <Compile Include="../Outlier/MatchTableRule.cs" Link="Plugin/MatchTableRule.cs" />

@@ -1,0 +1,200 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Outlier;
+
+// Data Hub > Last Match as drawn (Nathan 23 Dec 2026 20:11, Fm Skin/datahub/graphs-0190/last-match.png): where everything on its
+// graphs stands and what the one sentence under each says. Plain numbers and text only (LastMatchTests.cs); LastMatch.cs draws.
+internal static class LastMatchPlan
+{
+    internal const uint Theirs = 0xC9D2DC, TheirsBeside = 0x7C8CA0;      // the other club; the second when our own colour is near the first
+
+    internal static uint Other(uint ours)
+    {
+        int d = 0;
+        for (int s = 0; s < 24; s += 8) d += Math.Abs((int)(ours >> s & 255) - (int)(Theirs >> s & 255));
+        return d < 110 ? TheirsBeside : Theirs;
+    }
+
+    // Are we the home side? By name; a match of neither (another club's, before a move) is told from the home side.
+    internal static bool AtHome(string home, string away, string us) =>
+        !Same(away, us) || Same(home, us);
+
+    private static bool Same(string a, string b) => !string.IsNullOrWhiteSpace(a) && string.Equals(a.Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase);
+
+    // ---- the sentence: FM's own paragraphs, as many as the room under the graph holds, never cut within a thought ----
+    internal static string Sentence(string all, int room, int best = 0)
+    {
+        var parts = new List<string>();
+        foreach (var p in (all ?? "").Replace("\r", "").Split('\n')) { var t = p.Trim(); if (t.Length > 1) parts.Add(t); }
+        if (parts.Count == 0) return "";
+        if (best > 0 && best < parts.Count) { var b = parts[best]; parts.RemoveAt(best); parts.Insert(0, b); }
+        string s = parts[0];
+        if (s.Length > room) return Shorter(s, room);
+        for (int i = 1; i < parts.Count && s.Length + 1 + parts[i].Length <= room; i++) s += " " + parts[i];
+        return s;
+    }
+
+    private static string Shorter(string s, int room)
+    {
+        int stop = s.LastIndexOf(". ", Math.Min(room, s.Length) - 1, StringComparison.Ordinal);
+        if (stop > 20) return s.Substring(0, stop + 1);
+        int comma = s.LastIndexOf(", ", Math.Min(room, s.Length) - 1, StringComparison.Ordinal);
+        return comma > 20 ? s.Substring(0, comma) + "." : s;                 // no comma: whole, it takes a third line's place
+    }
+
+    // "Heat Map - S. Rodić": the player
+    internal static string Player(string title)
+    {
+        int at = (title ?? "").IndexOf(" - ", StringComparison.Ordinal);
+        if (at < 0) at = (title ?? "").IndexOf(" \u2013 ", StringComparison.Ordinal);
+        if (at < 0) return "";
+        string who = title.Substring(at + 3).Trim();
+        return who.Length > 3 && who == who.ToUpperInvariant() ? CultureInfo.InvariantCulture.TextInfo.ToTitleCase(who.ToLowerInvariant()) : who;
+    }
+
+    // ---- pass map: one line for a pair, both ways together ----
+    internal readonly record struct Link(int A, int B, int Level);
+
+    // Who the pass map's pop-up shows, in short; FM's own words when they say something else
+    internal static string Eleven(string said) => said.Contains("most minutes together", StringComparison.OrdinalIgnoreCase) ? "We attack to the right. The eleven with most minutes together." : said;
+
+    // "A v B - League - 18/9/2033": with the result for the v when it is the match on the page, and dots between its parts
+    internal static string Match(string line, string home, string away, string result)
+    {
+        string v = home + " v " + away;
+        if (home != "" && away != "" && result != "" && line.StartsWith(v, StringComparison.OrdinalIgnoreCase))
+        {
+            string rest = line.Substring(v.Length).Replace(" - ", " · ");
+            return home + " " + result + " " + away + rest;
+        }
+        return line.Replace(" - ", " · ");
+    }
+
+    internal static int Level(float scale) => Math.Clamp((int)MathF.Ceiling(scale * 4f - 0.01f), 1, 4);
+    internal static float Thick(int level, float radius) => (level switch { 1 => 1.2f, 2 => 2.4f, 3 => 4.6f, _ => 8f }) * radius / 12f;
+    internal static float Strong(int level) => level switch { 1 => 0.22f, 2 => 0.38f, 3 => 0.6f, _ => 0.9f };
+
+    // from each player (by place in FM's list) the others and how often; the strongest are drawn last
+    internal static List<Link> Merge(IReadOnlyList<IReadOnlyList<(int To, float Scale)>> from, bool hideRare)
+    {
+        var best = new SortedDictionary<(int, int), int>();
+        for (int i = 0; i < from.Count; i++)
+        {
+            if (from[i] == null) continue;
+            foreach (var (to, scale) in from[i])
+            {
+                if (to < 0 || to >= from.Count || to == i || from[to] == null) continue;
+                var k = i < to ? (i, to) : (to, i); int l = Level(scale);
+                if (!best.TryGetValue(k, out int was) || l > was) best[k] = l;
+            }
+        }
+        var links = new List<Link>();
+        foreach (var kv in best) if (kv.Value > 1 || !hideRare) links.Add(new Link(kv.Key.Item1, kv.Key.Item2, kv.Value));
+        links.Sort((x, y) => x.Level != y.Level ? x.Level.CompareTo(y.Level) : (x.A, x.B).CompareTo((y.A, y.B)));
+        return links;
+    }
+
+    // ---- axes ----
+    internal static float Step(float max) => max <= 1f ? 0.25f : max <= 2.5f ? 0.5f : max <= 5f ? 1f : 2f;
+
+    internal static List<int> Minutes(float last)
+    {
+        var m = new List<int>();
+        for (int i = 0; i <= (last > 100f ? 120 : 90) && i <= last + 0.5f; i += 15) m.Add(i);
+        return m;
+    }
+
+    // ---- xG story ----
+    internal readonly record struct Goal(float X, float Y, int Minute, bool Ours);
+    internal readonly record struct Tag(float X, float Y, string Text, bool Ends);      // Ends: the text ends at X
+
+    internal const float TagH = 16f, TagSide = 11f;
+    internal static float Wide(string s, float size) => s.Length * size * 0.56f;
+
+    // The names beside the goals: at the upper left of the dot, else wherever it is free of the other names and dots and inside the
+    // plot; no room anywhere: the dot alone.
+    internal static List<Tag> Tags(IReadOnlyList<Goal> goals, float x0, float x1, float y0, float y1, float size = 12f)
+    {
+        var taken = new List<(float L, float T, float R, float B)>();
+        foreach (var g in goals) taken.Add((g.X - 8f, g.Y - 8f, g.X + 8f, g.Y + 8f));
+        var tags = new List<Tag>();
+        foreach (var g in goals)
+        {
+            foreach (string s in new[] { $"Goal {g.Minute}'", $"{g.Minute}'" })
+            {
+                float w = Wide(s, size); bool put = false;
+                foreach (var (dx, dy) in new[] { (-1, 0f), (-1, -14f), (1, -14f), (1, 14f), (-1, 14f), (1, -30f), (-1, -30f), (1, 0f) })
+                {
+                    float l = dx < 0 ? g.X - TagSide - w : g.X + TagSide, t = g.Y + dy - TagH / 2f;
+                    if (l < x0 || l + w > x1 || t < y0 || t + TagH > y1) continue;
+                    if (taken.Exists(q => l < q.R && l + w > q.L && t < q.B && t + TagH > q.T)) continue;
+                    taken.Add((l, t, l + w, t + TagH)); tags.Add(new Tag(dx < 0 ? g.X - TagSide : l, t, s, dx < 0)); put = true; break;
+                }
+                if (put) break;
+            }
+        }
+        return tags;
+    }
+
+    // Two totals beside the ends of their lines, never on each other
+    internal static (float A, float B) Apart(float a, float b, float gap, float top, float foot)
+    {
+        if (MathF.Abs(a - b) < gap)
+        {
+            float mid = (a + b) / 2f; bool aUp = a <= b;
+            a = mid + (aUp ? -gap / 2f : gap / 2f); b = mid + (aUp ? gap / 2f : -gap / 2f);
+        }
+        float over = MathF.Max(0f, top - MathF.Min(a, b)); a += over; b += over;
+        float under = MathF.Max(0f, MathF.Max(a, b) - foot); return (a - under, b - under);
+    }
+
+    // ---- momentum: ours up, theirs down, one scale for both ----
+    internal readonly record struct Bar(float X, float W, float Y, float H, bool Ours);
+    internal const float BarGap = 8f, Over = 28f, Foot = 26f;
+
+    internal static (Bar[] Bars, float Zero) Momentum(IReadOnlyList<float> ours, float w, float h)
+    {
+        int n = ours.Count; float up = 0.25f, down = 0.25f;
+        foreach (float v in ours) { up = MathF.Max(up, v); down = MathF.Max(down, -v); }
+        float u = (h - Over - Foot) / (up + down), zero = Over + up * u, each = w / Math.Max(1, n), gap = MathF.Min(BarGap, each * 0.3f);
+        var bars = new Bar[n];
+        for (int i = 0; i < n; i++)
+        {
+            float v = ours[i], t = v == 0f ? 0f : MathF.Max(2f, MathF.Abs(v) * u);
+            bars[i] = new Bar(i * each + gap / 2f, each - gap, v > 0f ? zero - t : zero, t, v > 0f);
+        }
+        return (bars, zero);
+    }
+
+    internal static int Length(int bars) => bars > 19 ? 120 : 90;                        // minutes the bars stand for
+    internal static int BarOf(int minute, int bars) => Math.Clamp(minute * bars / Length(bars), 0, bars - 1);
+
+    // ---- shot map: FM's zones in metres, their goal at the top (its layout's order) ----
+    internal static readonly (float X, float Y, float W, float H)[] Cells =
+    {
+        (0f, 0f, 13.84f, 16.5f), (13.84f, 0f, 11f, 5.5f), (13.84f, 5.5f, 11f, 11f), (24.84f, 0f, 18.32f, 5.5f), (24.84f, 5.5f, 18.32f, 11f),
+        (43.16f, 0f, 11f, 5.5f), (43.16f, 5.5f, 11f, 11f), (54.16f, 0f, 13.84f, 16.5f), (0f, 16.5f, 13.84f, 15f), (13.84f, 16.5f, 20.16f, 15f),
+        (34f, 16.5f, 20.16f, 15f), (54.16f, 16.5f, 13.84f, 15f), (0f, 31.5f, 68f, 4.5f),
+    };
+    internal const float Across = 68f, Deep = 36f;
+
+    // "1.27 xG", "0,13 xG", "9", "-": the number
+    internal static float? Number(string s)
+    {
+        if (s == null) return null;
+        int i = 0; while (i < s.Length && !char.IsDigit(s[i])) i++;
+        int j = i; while (j < s.Length && (char.IsDigit(s[j]) || s[j] == '.' || s[j] == ',')) j++;
+        return j > i && float.TryParse(s.Substring(i, j - i).Replace(',', '.').TrimEnd('.'), NumberStyles.Float, CultureInfo.InvariantCulture, out float v) ? v : null;
+    }
+
+    internal static float Tint(float xg, float max) => 0.08f + 0.5f * (max > 0f ? Math.Clamp(xg / max, 0f, 1f) : 0f);
+
+    // ---- action zones: always seen with us attacking to the right ----
+    // FM counts each side's own first third as 1 and its last as 3; what we do in our last third stands where they defend theirs
+    internal static (string Name, int Ours, int Theirs)[] Thirds(int[] ours, int[] theirs) => new[]
+    {
+        ("Our third", ours[0], theirs[2]), ("Middle", ours[1], theirs[1]), ("Their third", ours[2], theirs[0]),
+    };
+}

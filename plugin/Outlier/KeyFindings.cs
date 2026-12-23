@@ -2607,6 +2607,7 @@ internal static class KeyFindings
 
     // Our team's name, for the header and the scatter label.
     private static string _team;
+    internal static string Team => _team ?? "";
     private static bool _asked;
     public static void AskTeam()
     {
