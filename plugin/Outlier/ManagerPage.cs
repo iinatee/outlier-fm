@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using SI.Bindable;
 using SI.Core;
@@ -90,6 +91,7 @@ internal static class ManagerPage
                 try { Ahead(now); } catch (Exception e) { _aheadDone = true; Note("not read ahead: " + Hover.FirstLine(e.Message)); }
                 return;
             }
+            _until = Stopwatch.GetTimestamp() + (long)(Budget * Stopwatch.Frequency); _drew = false;
             if (_human == null) AskHuman(now);
             if (_head != null) Look(_head, now);
             if (_page != null) Look(_page, now);
@@ -98,9 +100,23 @@ internal static class ManagerPage
             if (b != null && b != a) b.Tick(now, true);
             if (_head != null) Show(_head, now);
             if (_page != null) Show(_page, now);
+            while (!_drew && Rest.Count > 0 && _page?.Drawn != null)
+            {
+                var (at, make) = Rest.Dequeue();
+                try { if (at.panel != null) make(); } catch (Exception e) { Note("rows: " + Hover.FirstLine(e.Message)); }
+                if (Late) break;
+            }
         }
         catch (Exception e) { Fail(e); }
     }
+
+    // A page is made in pieces, one or more a frame: the header, each panel, then the rows further down its lists. All of it at once
+    // took 23 ms (0.10.22), over a frame at 60 a second. It is held out of sight until its panels are there.
+    private const double Budget = 0.004;
+    private static long _until;
+    private static bool _drew;   // this frame
+    private static bool Late => Stopwatch.GetTimestamp() > _until;
+    private static readonly Queue<(VisualElement At, Action Make)> Rest = new();
 
     // ---- who it is ---------------------------------------------------------------------------------------------------------------
 
@@ -184,6 +200,7 @@ internal static class ManagerPage
         private readonly Dictionary<string, int> _lists = new();
         private Bindings.Key _scope;
         private bool _started, _moreAsked, _attrs;
+        private float _askedAt;
         private TypedValue _job;
 
         public static Man Open(Il2CppSystem.Object who, float now, bool early)
@@ -259,15 +276,18 @@ internal static class ManagerPage
             }
             if (_ask.Count > 0)
             {
+                _askedAt = now;
                 long until = 0;
                 if (waited && CoreAt < 0 && Shown == null) until = Idle.ForPage();
                 else if (!Idle.Take(now, out until)) return;
-                do _ask.Dequeue()(); while (_ask.Count > 0 && System.Diagnostics.Stopwatch.GetTimestamp() < until);
+                do _ask.Dequeue()(); while (_ask.Count > 0 && Stopwatch.GetTimestamp() < until);
             }
             // the job itself, else the role of the same name in their list, else the list's first
             if (!_attrs && _job == null && _ask.Count == 0 && _roleJobs.Count > 0 && now - OpenedAt > 0.06f)
                 _job = _roleJobs.OrderBy(x => x.Of.Name != "" && x.Of.Name == F.Text("JobString") ? 0 : 1).First().Job;
-            if (!_attrs && (_job != null || now - OpenedAt > 0.3f)) Abilities();   // FM never answers the attributes without the job
+            // FM never answers the attributes without the job. Read ahead, the asks themselves take longer than this wait (0.10.22 gave
+            // up on the job before FM had said it), so it counts from the last of them.
+            if (!_attrs && (_job != null || _ask.Count == 0 && now - _askedAt > 0.3f)) Abilities();
             if (_ask.Count > 0 || !_attrs) return;
             if (CoreAt < 0)
             {
@@ -278,7 +298,8 @@ internal static class ManagerPage
                 return;
             }
             if (!_moreAsked) { _moreAsked = true; More(); return; }
-            if (_best != null && F.Eleven == null && _best.Settled(now, false, 6f)) TeamDone(now);
+            if (_best != null && F.Eleven == null && _men == null && _best.Settled(now, false, 6f)) TeamDone(now);
+            Pasts(now);
             if (MoreAt < 0 && _more.Settled(now, now - CoreAt > 0.25f, MoreCap))
             {
                 MoreAt = now; F.AllIn = true; Version++;
@@ -498,12 +519,15 @@ internal static class ManagerPage
             {
                 if (j.Tag is not Link { Obj: not null } t || Fm.AsTyped(t.Obj) is not { } team) continue;
                 _keep.Add(team);
+                if (j.Club != "") _clubs.Add(j.Club);
                 bool found = false;
                 Req(team, "Club", c =>
                 {
                     if (found || c.Get() == null) return;
                     found = true;
                     var club = Fm.Rewrap(c); _keep.Add(club);
+                    Req(club, "Name", x => { string s = Str(x); if (s != "") _clubs.Add(s); }, null, false);
+                    Req(team, "Name", x => { string s = Str(x); if (s != "") _clubs.Add(s); }, null, false);
                     var all = YearScope(club, team, TypedValue.Create(0));
                     if (led.Count == 1) Season(club, "", all);
                     void Each() => SeasonsOf(club, team, j, led.Count > 1, all);
@@ -576,9 +600,86 @@ internal static class ManagerPage
                 _seasons.Clear();
                 return;
             }
-            F.Eleven = men; F.Led = led;
-            Version++;
+            _men = men; F.Led = led;
             Note($"best eleven: {men.Count} men {string.Join(" ", led)}, of {_picks.Count} picks{(_whole ? ", FM's own for the club" : "")}, {(now - _bestAt) * 1000:0} ms; not answered: {_best.Missing()}");
+            Histories(now);
+        }
+
+        // Their assists, which FM's best elevens don't have: from each man's own history, the list on FM's career page (a line for each
+        // season at each club; it needs nothing beside the player). FM may write this season there only once it is over, so what he
+        // has done in it is asked too. The eleven waits for them a moment at most, and is drawn again with any that come later.
+        private sealed class Past { public Star Man; public double Games, Goals; public readonly List<(string[] Team, Spell Of)> Lines = new(); public readonly Spell Now = new(); public string Club = ""; }
+        private readonly HashSet<string> _clubs = new(StringComparer.OrdinalIgnoreCase);   // the clubs the eleven is of, by their names and their teams'
+        private readonly List<Past> _pasts = new();
+        private List<Star> _men;
+        private Answers _past;
+        private float _pastAt, _pastNext;
+        private int _pastSeen, _pastTold;
+
+        private void Histories(float now)
+        {
+            _past = new Answers("managerpage.assists"); _pastAt = now; _pasts.Clear();
+            int season = F.Today.Month >= 7 ? F.Today.Year : F.Today.Year - 1;
+            foreach (var man in _men)
+            {
+                if (man.Tag is not Link { Obj: not null } t || Fm.AsTyped(t.Obj) is not { } who) continue;
+                _keep.Add(who);
+                var p = new Past { Man = man, Games = man.Games, Goals = man.Goals }; _pasts.Add(p);
+                p.Now.Year = season;
+                bool have = false;
+                Req(who, "HistorySummaryByTeam", v =>
+                {
+                    var l = Fm.AsList(v);
+                    if (l == null || have || Fm.N(l) == 0) return;
+                    have = true;
+                    Rows(l, 60, row =>
+                    {
+                        var line = new Spell(); var team = new string[2]; bool asked = false; p.Lines.Add((team, line));
+                        void Is(int i, string s)
+                        {
+                            team[i] = s;
+                            if (asked || !_clubs.Contains(s)) return;
+                            asked = true;   // only of the lines of these clubs
+                            Req(row, "SeasonYearLong", x => { string s_ = Str(x); int y = SeasonStart(s_); if (y > 0) { line.Year = y; line.Sure = s_.Contains('/') || s_.Contains('-'); } }, _past, false);
+                            Req(row, "SeasonYear", x => { int y = SeasonStart(Str(x)); if (y > 0 && line.Year == 0) line.Year = y; }, null, false);
+                            Req(row, "Appearances", x => line.Games = Count(x), _past, false);
+                            Req(row, "Goals", x => line.Goals = Count(x), _past, false);
+                            Req(row, "Assists", x => line.Assists = Count(x), _past, false);
+                        }
+                        Req(row, "Team.Name", x => Is(0, Str(x)), _past, false);
+                        Req(row, "Name", x => Is(1, Str(x)), null, false);
+                    });
+                }, _past, false);
+                Req(who, "Club.Name", x => p.Club = Str(x), null, false);
+                Req(who, "ClubAppearancesThisSeason", x => p.Now.Games = Count(x), null, false);
+                Req(who, "ClubGoalsThisSeason", x => p.Now.Goals = Count(x), null, false);
+                Req(who, "ClubAssistsThisSeason", x => p.Now.Assists = Count(x), null, false);
+            }
+        }
+
+        // "31 (4)": 35
+        private static double Count(TypedValue v)
+        {
+            if (Fm.Num(v) is { } n && !double.IsNaN(n)) return n;
+            var m = System.Text.RegularExpressions.Regex.Matches(Str(v), @"\d+");
+            return m.Count == 0 ? double.NaN : m.Sum(x => double.Parse(x.Value, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        private void Pasts(float now)
+        {
+            if (_men == null || _past == null) return;
+            bool first = F.Eleven == null;
+            if (first ? !_past.Settled(now, now - _pastAt > 0.1f, 0.8f) : _pastSeen == _past.Got || now < _pastNext) return;
+            _pastSeen = _past.Got; _pastNext = now + 0.3f;
+            var said = new List<string>();
+            foreach (var p in _pasts)
+            {
+                p.Man.Games = p.Games; p.Man.Goals = p.Goals;
+                said.Add(Assist(p.Man, p.Lines.Where(l => l.Team.Any(s => s != null && _clubs.Contains(s))).Select(l => l.Of).ToList(), _clubs.Contains(p.Club) ? p.Now : null, F.Began.Year));
+            }
+            F.Eleven = _men;
+            Version++;
+            if (_pastTold++ < 2) Note($"assists for {_men.Count(m => m.Assists >= 0)} of {_men.Count}{(first ? "" : ", more came")}, {(now - _pastAt) * 1000:0} ms; games by FM's eleven/his history: {string.Join(", ", said)}; lines {string.Join(" ", _pasts.Select(p => $"{p.Lines.Count(l => l.Of.Games >= 0)}of{p.Lines.Count}"))}; not answered: {_past.Missing()}");
         }
 
         private Bindings.Key TableScope()
@@ -691,7 +792,7 @@ internal static class ManagerPage
     private static void DropPage()
     {
         var p = _page;
-        _page = null;
+        _page = null; Rest.Clear();
         if (p == null) return;
         try { p.Layer?.RemoveFromHierarchy(); } catch { }
         try { p.Grid.style.visibility = StyleKeyword.Null; } catch { }
@@ -750,15 +851,15 @@ internal static class ManagerPage
         bool first = p.Drawn == null;
         if (p.Eleven && m.F.Eleven == null) m.Team(now);
         var cols = Columns(m.F, p.Eleven, () => { if (_page != p) return; p.Eleven = _eleven = !p.Eleven; Note(p.Eleven ? "best eleven opened" : "tactics opened"); p.DrawnVersion = -1; p.DrawnAt = 0; });
-        bool all = true;
         for (int i = 0; i < 4; i++)
         {
             string sign = Sign(cols[i]) + Outlier.Scale.Version;
+            if (cols[i].Any(b => b.Kind == K.Eleven)) sign += $"|{p.Area.width:0}x{p.Area.height:0}";   // the only part laid out by the panel's size
             if (sign == p.Signs[i]) continue;
-            if (!first && !all) { p.DrawnVersion = -1; return; }   // the next one in the next frame
-            ManagerDraw.Fill(p.Panels[i], cols[i], m.F.Own, p.Ex);
+            if (_drew && (!first || Late)) { p.DrawnVersion = -1; return; }   // the next one in the next frame
+            ManagerDraw.Fill(p.Panels[i], cols[i], m.F.Own, p.Ex, Places(p.Own, p.Area.width)[i].W, p.Area.height);
             p.Signs[i] = sign;
-            all = first;
+            _drew = true;
         }
         p.Drawn = m; p.DrawnVersion = m.Version; p.Colours = Outlier.Scale.Version; p.DrawnAt = now;
         if (first && _told < 14) { _told++; Note($"page shown {(now - p.At) * 1000:0} ms after FM's{(m != p.Who ? ", read before" : "")}; FM's grid {p.W:0} x {p.H:0} at {p.Grid.worldBound.x:0}, {p.Grid.worldBound.y:0}; ours {p.Area.width:0} x {p.Area.height:0} at {p.Area.x:0}, {p.Area.y:0}"); }
@@ -807,7 +908,7 @@ internal static class ManagerPage
     private static void Stand(Page p, Rect to)
     {
         if (float.IsNaN(to.x) || Math.Abs(to.x - p.Area.x) + Math.Abs(to.y - p.Area.y) + Math.Abs(to.width - p.Area.width) + Math.Abs(to.height - p.Area.height) < 1f) return;
-        p.Area = to;
+        p.Area = to; p.DrawnVersion = -1;
         var g = p.Grid.worldBound; var r = p.Grid.layout; var s = p.Layer.style;
         s.left = r.x + to.x - g.x; s.top = r.y + to.y - g.y; s.width = to.width; s.height = to.height;
         var x = Places(p.Own, to.width);
@@ -943,7 +1044,7 @@ internal static class ManagerPage
         string sign = string.Join("|", new[] { d.Name, d.Role, d.Nation, d.Born, d.Reputation, d.Caps, d.League, d.Place, d.Points, d.Diff, d.Played, d.Career.ToString(), d.CanSwitch.ToString(), f.Team, (d.Club != null).ToString(), (d.Club as Link)?.Raw, f.JobFrom.ToString(), (m.Nation != null).ToString(),
             new string(f.Form.ToArray()), f.Settled.ToString(), f.Today.ToString() }.Concat(Header_.Select(f.Text)).Concat(Terms.Select(t => f.Text(f.Contract + t))));
         if (sign == h.Signed) return;
-        h.Signed = sign;
+        h.Signed = sign; _drew = true;
         h.Ex.Drop(); h.Ex = new Extras(h.El) { Nation = m.Nation };
         ManagerDraw.Header(h.Layer, x, top, f, d, h.Ex);
         // FM's own Actions button, in the first box
@@ -975,6 +1076,7 @@ internal static class ManagerPage
         }
 
         public uint Attribute(double v) => Outlier.Scale.Attr((float)v);
+        public void Later(VisualElement at, Action make) => Rest.Enqueue((at, make));
         public void Click(VisualElement at, Action what) { Slots.Click(at, what, _keep); ClubView.Light(_keep, at, Hex(0x9DB9DA, .16f)); }
 
         public void Badge(VisualElement at, float size, object tag)
