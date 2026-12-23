@@ -11,8 +11,8 @@ namespace Outlier;
 
 // "How It Is Working" (Nathan 23 Dec 04:45, on 0.12.0: "size them accordingly and include a little bit of analysis next to the tactic";
 // 04:57 "Build all as drawn": Fm Skin/screens/tactics/v8): beside the pitch on Team Instructions, the team's own figures for the side of
-// the game on show, each with the league's average on its bar and the instructions that move it, and under them the shapes that were
-// used. tactics.py leaves an empty place for it on both sides (OlrTeamFigures); FM turns the switch between the two (OlrSides, Fade's
+// the game on show as a pizza (14:19, on 0.14.0: "I think "How it is working" should be a pizza chart"; Fm Skin/screens/tactics/v10), one
+// ring for the league's average, each with its value and the instructions that move it, and under them the shapes that were used. tactics.py leaves an empty place for it on both sides (OlrTeamFigures); FM turns the switch between the two (OlrSides, Fade's
 // hook), which is where the page is met: nothing is searched for.
 //  * The figures are FM's own three lists for the wheels of the Data Hub (KeyFindingsVisuals), the shapes FM's Formation Analysis.
 //  * The box has its size before the page is drawn, so nothing beside it moves. What was read before in this session shows at once, and
@@ -21,7 +21,7 @@ namespace Outlier;
 internal static class TeamFigures
 {
     private const string Part = "teamfigures", Switch = "OlrSides", Place = "OlrTeamFigures", Mine = "olr-team-figures";
-    private const float Wide = 304f, Gap = 12f, Inner = Wide - 30f, Cap = 1.2f, Every = 0.25f, Fresh = 20f, Notch = 7f, Minutes = 52f, Rate = 80f;
+    private const float Wide = 304f, Gap = 12f, Cap = 1.2f, Every = 0.25f, Fresh = 20f, Round = 80f, Across = 290f, High = 210f, Minutes = 52f, Rate = 80f;
     internal const string General = "KeyFindingsVisuals.GeneralPerformanceVisual", With = "KeyFindingsVisuals.OffensivePerformanceVisual", Without = "KeyFindingsVisuals.DefensivePerformanceVisual";
     private const int Shapes = 3;
 
@@ -39,7 +39,7 @@ internal static class TeamFigures
         public bool Any => Lines[0].Count + Lines[1].Count > 0 || Used[0].Count + Used[1].Count > 0;
     }
 
-    private sealed class Box { public VisualElement Host; public IntPtr Page; public bool Ball; public Reading Of; public int Version = -1; }
+    private sealed class Box { public VisualElement Host; public IntPtr Page; public bool Ball; public Reading Of; public int Version = -1; public readonly List<object> Keep = new(); }
 
     private static readonly List<Box> Boxes = new();
     private static Reading _shown, _next;
@@ -223,11 +223,22 @@ internal static class TeamFigures
             none.style.whiteSpace = WhiteSpace.Normal; none.style.marginTop = 8;
             return;
         }
-        if (lines.Any(l => !float.IsNaN(TeamFiguresRule.Bar(l.Of).Mean)))
+        if (lines.Any(l => TeamFiguresRule.Slice(l.Of) != null))
         {
-            var key = Row(p, 20);
-            Mark(key, 2f, 12f, Text, 0f).style.marginRight = 7;
-            Cell(key, "League average, longer is better", 12f, Muted, 0);
+            var pizza = new VisualElement { name = "OlrFiguresPizza" }; var z = pizza.style;
+            z.width = Across; z.height = High; z.flexShrink = 0; z.marginLeft = (Wide - Across) / 2f - 15f; z.marginTop = 2;
+            p.Add(pizza);
+            b.Keep.Clear();
+            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of));
+            if (lines.Any(l => !float.IsNaN(TeamFiguresRule.Bar(l.Of).Mean)))
+            {
+                var key = Row(p, 20); key.style.justifyContent = Justify.Center; key.style.marginBottom = 6;
+                var ring = Mark(key, 12f, 12f, new Color(0, 0, 0, 0), 6f); ring.style.marginRight = 7;
+                var rs = ring.style; Color pale = new(1, 1, 1, 0.5f);
+                rs.borderTopWidth = rs.borderBottomWidth = rs.borderLeftWidth = rs.borderRightWidth = 1.3128f;
+                rs.borderTopColor = rs.borderBottomColor = rs.borderLeftColor = rs.borderRightColor = pale;
+                Lbl(key, "League average", 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+            }
         }
         foreach (var (line, of) in lines) Figure(p, line, of);
 
@@ -256,32 +267,26 @@ internal static class TeamFigures
         into.Add(e); return e;
     }
 
-    // a figure: its name and value, its bar with the league's average on it, and what moves it
+    private static Color Ink(Spoke of) => TeamFiguresRule.Slice(of) is { } p ? Band(p) : Text;
+
+    private static Tip.Info About(TeamFiguresRule.Line line, Spoke of)
+    {
+        var ink = Ink(of);
+        var i = new Tip.Info { Title = line.Name, Accent = ink }.Row("Yours", TeamFiguresRule.Say(line, of.Value), ink);
+        if (!double.IsNaN(of.Mean)) i.Row("League average", TeamFiguresRule.Say(line, of.Mean));
+        if (of.Less) i.Note = "Less is better, so a longer slice means less of it.";
+        return i;
+    }
+
+    // a figure under the pizza: its name and value, and what moves it
     private static void Figure(VisualElement into, TeamFiguresRule.Line line, Spoke of)
     {
-        var (at, mean) = TeamFiguresRule.Bar(of);
-        Color ink = float.IsNaN(at) ? Text : Hex(Scale.Band(at));
-        var one = new VisualElement(); one.style.flexShrink = 0; one.style.marginTop = 9; into.Add(one);
-        var top = Row(one, 26);
-        Cell(top, line.Name, 13f, Text, 0); Cell(top, TeamFiguresRule.Say(line, of.Value), 16f, ink, 0, true).style.flexGrow = 0;
+        var one = new VisualElement(); var s = one.style;
+        s.flexShrink = 0; s.borderTopWidth = 1; s.borderTopColor = Line; s.paddingTop = 4; s.paddingBottom = 4; into.Add(one);
+        var top = Row(one, 21);
+        Cell(top, line.Name, 13f, Text, 0); Cell(top, TeamFiguresRule.Say(line, of.Value), 14f, Ink(of), 0, true).style.flexGrow = 0;
         top[1].style.flexShrink = 0; top[1].style.flexBasis = StyleKeyword.Auto;
-        if (!float.IsNaN(at))
-        {
-            var bar = Mark(one, Inner, Notch, Hex(0x0C1219), Notch / 2f); bar.style.marginTop = 2;
-            Mark(bar, Mathf.Round(Inner * at), Notch, ink, Notch / 2f);
-            if (!float.IsNaN(mean))
-            {
-                var m = Mark(bar, 2f, Notch + 6f, Text, 0f).style;
-                m.position = Position.Absolute; m.top = -3; m.left = Mathf.Clamp(Mathf.Round(Inner * mean) - 1f, 0f, Inner - 2f);
-            }
-        }
-        if (line.Moves != "") Lbl(one, line.Moves, 12f, Muted).style.marginTop = 3;
-        Tip.Add(one, (_, _) =>
-        {
-            var i = new Tip.Info { Title = line.Name, Accent = ink }.Row("Yours", TeamFiguresRule.Say(line, of.Value), ink);
-            if (!double.IsNaN(of.Mean)) i.Row("League average", TeamFiguresRule.Say(line, of.Mean));
-            if (of.Less) i.Note = "Less is better.";
-            return i;
-        });
+        if (line.Moves != "") Lbl(one, line.Moves, 12f, Muted);
+        Tip.Add(one, (_, _) => About(line, of));
     }
 }

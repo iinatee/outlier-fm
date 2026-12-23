@@ -10,31 +10,31 @@ namespace Outlier;
 internal static class TeamFiguresRule
 {
     // Is: finds the figure by FM's short name and its whole one, in small letters, as "short|whole"
-    // Share: a percentage. Less: less of it is better, also where FM doesn't say so
-    internal sealed record Line(string Name, string Moves, bool Share, Func<string, bool> Is, bool Less = false);
+    // Short: beside its slice of the pizza. Share: a percentage. Less: less of it is better, also where FM doesn't say so
+    internal sealed record Line(string Name, string Short, string Moves, bool Share, Func<string, bool> Is, bool Less = false);
 
     private static bool Any(string s, params string[] w) => w.Any(s.Contains);
 
     internal static readonly Line[] With =
     {
-        new("Pass completion", "Passing Directness, Pass Reception", true, s => Any(s, "pas %", "pass completion", "pass %")),
-        new("Crosses completed", "Crossing Style", true, s => Any(s, "cross completion", "crosses completed", "cr c %")),
-        new("Dribbles per game", "Dribbling", false, s => Any(s, "dribble", "drb")),
-        new("Shots per game", "Tempo, Patience", false, s => Any(s, "sh/gm", "shots per game", "shots/")),
-        new("Shots on target", "Shots from Distance", true, s => Any(s, "shot %", "shots on target", "sh tar %")),
-        new("xG per game, no penalties", "Everything in the Final Third", false, s => Any(s, "np-xg", "npxg", "non penalty expected", "non-penalty expected")),
-        new("Goals per game", "", false, s => Any(s, "gl/gm", "gls/", "|goals per game", "|goals scored")),
+        new("Pass completion", "Pass %", "Passing Directness, Pass Reception", true, s => Any(s, "pas %", "pass completion", "pass %")),
+        new("Crosses completed", "Crosses", "Crossing Style", true, s => Any(s, "cross completion", "crosses completed", "cr c %")),
+        new("Dribbles per game", "Dribbles", "Dribbling", false, s => Any(s, "dribble", "drb")),
+        new("Shots per game", "Shots", "Tempo, Patience", false, s => Any(s, "sh/gm", "shots per game", "shots/")),
+        new("Shots on target", "On target", "Shots from Distance", true, s => Any(s, "shot %", "shots on target", "sh tar %")),
+        new("xG per game, no penalties", "xG", "Everything in the Final Third", false, s => Any(s, "np-xg", "npxg", "non penalty expected", "non-penalty expected")),
+        new("Goals per game", "Goals", "", false, s => Any(s, "gl/gm", "gls/", "|goals per game", "|goals scored")),
     };
 
     internal static readonly Line[] Without =
     {
-        new("Their passes per defensive action", "Line of Engagement, Trigger Press", false, s => Any(s, "ppda", "passes per defensive"), true),
-        new("Possession won per game", "Defensive Transition, Pressing Trap", false, s => Any(s, "psn w", "poss w", "possession won")),
-        new("Passes let into your third", "Defensive Line", false, s => Any(s, "f 3rd pas ag", "final third passes against", "final third passes allowed", "final third passes conceded"), true),
-        new("Tackles won", "Tackling", true, s => Any(s, "tck %", "tackles won ratio", "tackles won (%)")),
-        new("Fouls per game", "Tackling, Trigger Press", false, s => Any(s, "fls/", "|fouls per", "|fouls made", "|fouls committed"), true),
-        new("xG against per game", "Everything above", false, s => Any(s, "xga", "expected goals against", "expected goals conceded", "xg conceded"), true),
-        new("Conceded per game", "", false, s => Any(s, "conc/", "|conceded", "|goals conceded") && !Any(s, "xg", "expected"), true),
+        new("Their passes per defensive action", "Press", "Line of Engagement, Trigger Press", false, s => Any(s, "ppda", "passes per defensive"), true),
+        new("Possession won per game", "Won back", "Defensive Transition, Pressing Trap", false, s => Any(s, "psn w", "poss w", "possession won")),
+        new("Passes let into your third", "Passes in", "Defensive Line", false, s => Any(s, "f 3rd pas ag", "final third passes against", "final third passes allowed", "final third passes conceded"), true),
+        new("Tackles won", "Tackles", "Tackling", true, s => Any(s, "tck %", "tackles won ratio", "tackles won (%)")),
+        new("Fouls per game", "Fouls", "Tackling, Trigger Press", false, s => Any(s, "fls/", "|fouls per", "|fouls made", "|fouls committed"), true),
+        new("xG against per game", "xGA", "Everything above", false, s => Any(s, "xga", "expected goals against", "expected goals conceded", "xg conceded"), true),
+        new("Conceded per game", "Conceded", "", false, s => Any(s, "conc/", "|conceded", "|goals conceded") && !Any(s, "xg", "expected"), true),
     };
 
     // FM has some figures both as a count and as a share of the attempts; only its share gets a percent sign
@@ -67,7 +67,17 @@ internal static class TeamFiguresRule
         return ReportPlan.Figure(v);
     }
 
-    // Where a figure ends on its bar, and where the league's average stands; NaN: FM gave no scale
+    // How much of its slice of the pizza a figure fills, 0 to 100: half is the league's average for every figure, so that one ring says
+    // it for all of them, the rim the best end of FM's scale and the middle its worst. Null: FM gave no scale
+    internal static int? Slice(Spoke s)
+    {
+        var (at, mean) = Bar(s);
+        if (float.IsNaN(at)) return null;
+        float t = float.IsNaN(mean) || mean <= 0.001f || mean >= 0.999f ? at : at <= mean ? 0.5f * at / mean : 0.5f + 0.5f * (at - mean) / (1f - mean);
+        return (int)Math.Round(Math.Clamp(t, 0f, 1f) * 100f);
+    }
+
+    // Where a figure ends on FM's scale, and where the league's average stands on it; NaN: FM gave no scale
     internal static (float At, float Mean) Bar(Spoke s)
     {
         if (double.IsNaN(s.Low) || double.IsNaN(s.High) || Math.Abs(s.High - s.Low) < 1e-6) return (float.NaN, float.NaN);

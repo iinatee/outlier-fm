@@ -47,6 +47,40 @@ public class TeamFiguresRuleTests
     }
 
     [Fact]
+    public void TheLeaguesAverageIsHalfOfEverySlice()
+    {
+        foreach (double mean in new[] { 0.4, 1.5, 2.6 })
+            foreach (bool less in new[] { false, true })
+            {
+                int? At(double v) => TeamFiguresRule.Slice(new Spoke { Value = v, Mean = mean, Low = 0, High = 3, Less = less });
+                Assert.Equal(50, At(mean));
+                Assert.InRange(At(3).Value, less ? 0 : 100, less ? 8 : 100);      // the worst still has a stub (Bar)
+                Assert.True(less ? At(mean - 0.2) > 50 : At(mean - 0.2) < 50);
+            }
+        Assert.Null(TeamFiguresRule.Slice(new Spoke { Value = 2 }));
+        Assert.Equal(67, TeamFiguresRule.Slice(new Spoke { Value = 2, Low = 0, High = 3 }));
+    }
+
+    // the panel is 290 wide with the pizza's middle in its middle (TeamFigures.Across, Round)
+    [Fact]
+    public void TheNamesRoundThePizzaFit()
+    {
+        foreach (var lines in new[] { TeamFiguresRule.With, TeamFiguresRule.Without })
+        {
+            int n = lines.Length;
+            var mids = Enumerable.Range(0, n).Select(i => (float)((-90 + (i + 0.5) * 360 / n) * System.Math.PI / 180)).ToArray();
+            var size = lines.Select(l => new UnityEngine.Vector2(PizzaLabels.TextW(l.Short, 12f), 15.6f)).ToArray();
+            var c = new UnityEngine.Vector2(145f, 105f);
+            var r = PizzaLabels.Place(c, 80f, 8f, mids, size, new UnityEngine.Rect(0, 0, 290f, 210f));
+            for (int i = 0; i < n; i++)
+            {
+                float dx = System.Math.Max(0, System.Math.Max(r[i].x - c.x, c.x - r[i].x - r[i].width)), dy = System.Math.Max(0, System.Math.Max(r[i].y - c.y, c.y - r[i].y - r[i].height));
+                Assert.True(r[i].x >= 0 && r[i].y >= 0 && r[i].x + r[i].width <= 290f && r[i].y + r[i].height <= 210f && dx * dx + dy * dy > 81f * 81f, $"{lines[i].Short}: {r[i].x} {r[i].y} {r[i].width}");
+            }
+        }
+    }
+
+    [Fact]
     public void ACountIsNeverShownAsAShare()
     {
         var both = Rows(new[] { ("Cr C/Gm", "Crosses Completed per Game"), ("Cr/Gm", "Crosses Attempted per Game"), ("ShT/Gm", "Shots on Target per Game"), ("Cr C %", "Cross Completion (%)"), ("Shot %", "Shots On Target Ratio (%)") });
