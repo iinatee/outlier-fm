@@ -95,11 +95,12 @@ internal static class Rail
             if (rail != null) Take(bar, rail);
         }
         Set();
+        BarTabs.Frame();
     }
 
     private static void Take(VisualElement bar, VisualElement rail)
     {
-        Tip.Gone(_rail);
+        Tip.Gone(_rail); BarTabs.NewBar();
         _bar = bar; _rail = rail; _recent = null; _tabs = null; _height = _free = _want = -1f; Shown.Clear();
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
@@ -160,7 +161,11 @@ internal static class Rail
         return null;
     }
 
-    private static bool Up(VisualElement e)
+    internal static VisualElement Bar => _rail?.panel == null ? null : _bar;
+    // What a main page is called in the list, by its button's name
+    internal static string RowName(string button) => _rail?.Q(button, (string)null)?.Q(null, "portal-text")?.TryCast<TextElement>()?.text ?? "";
+
+    internal static bool Up(VisualElement e)
     {
         for (; e != null; e = e.hierarchy.parent) if (e.style.display == DisplayStyle.None) return false;
         return true;
@@ -173,28 +178,31 @@ internal static class Rail
         {
             _lookAt = now + LookEvery;
             Set();
-            if (_rail.panel == null) { Tip.Gone(_rail); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = _nameEnd = null; return; }
+            if (_rail.panel == null) { Tip.Gone(_rail); BarTabs.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = _nameEnd = null; return; }
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
             Parts();
-            LoneTab();
+            LoneTab(); BarTabs.Fit();
             if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
         }
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
+        BarTabs.Frame();
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
 
-    private static void LoneTab()
+    // A page with tabs of its own in the bar (BarTabs) has one tab of FM's too, and keeps the line after its name.
+    internal static void LoneTab()
     {
-        _tabs ??= _bar.Q("SecondaryTabsList", (string)null);
+        _tabs ??= _bar?.Q("SecondaryTabsList", (string)null);
         var one = _tabs?.Q(null, "olr-nav-sub");
-        if (one == null) return;
+        if (one == null && !(BarTabs.On && _tabs != null)) return;
         int n = 0;
         _tabs.Query(null, "streamed-list-view-item").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (e.style.display != DisplayStyle.None) n++; }));
-        var v = n == 1 ? Visibility.Hidden : Visibility.Visible;
+        var v = n == 1 || BarTabs.On ? Visibility.Hidden : Visibility.Visible;
         if (_tabs.style.visibility != v) _tabs.style.visibility = v;
+        if (BarTabs.On) v = Visibility.Visible;
         if (_nameEnd != null && _nameEnd.style.visibility != v) _nameEnd.style.visibility = v;   // the line between the name and its tabs
     }
 

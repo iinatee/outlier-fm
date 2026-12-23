@@ -35,12 +35,30 @@ internal sealed class Bx
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
     public bool Scrolls;
+    // with Scrolls, a list of hundreds: Row says what stands in row i, from 0, and is asked only as that row comes near what is in view. Rows of RowH, one
+    // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)
+    public Func<int, Bx> Row; public int Rows; public float RowH; public ulong Holds;
+    public List<TipSpot> Spots;                   // points in it to be pointed at: the nearest one within reach has its tip
     public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
     public FmAct Act;                          // one of FM's own buttons: fills the box
     public string Pick;                        // a row that can be the chosen one ("sel:" and what it stands for): ClubView.Pick lights it, nothing is made again
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
+    // Everything in it, a list's rows made for the purpose: for the pictures and tests
+    public IEnumerable<Bx> Every() { if (Kids != null) foreach (var k in Kids) yield return k; if (Row != null) for (int i = 0; i < Rows; i++) yield return Row(i); }
+}
+
+internal sealed class TipSpot
+{
+    public float X, Y; public string Title = ""; public List<(string, string)> Rows;
+    internal const float Reach = 22;           // more than a dot is wide (Nathan 23 Dec 16:02: "You need to be right on the line - it isn't very nice to use")
+    internal static TipSpot Near(List<TipSpot> all, float x, float y)
+    {
+        TipSpot best = null; float d = Reach * Reach;
+        foreach (var s in all) { float q = (s.X - x) * (s.X - x) + (s.Y - y) * (s.Y - y); if (q <= d) { d = q; best = s; } }
+        return best;
+    }
 }
 
 // An action of FM's on a player, team or club (its number in FM.GamePlugin.ActionID): FM makes the button, says what it is called

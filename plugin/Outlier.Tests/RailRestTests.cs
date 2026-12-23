@@ -46,8 +46,8 @@ public class RailRestTests
 
     [Theory]
     [InlineData(0.1f)]
-    [InlineData(0.4f)]
-    [InlineData(0.7f)]
+    [InlineData(0.25f)]
+    [InlineData(0.45f)]
     public void GoingOverTheListShowsNone(float each)
     {
         Assert.Empty(Run(19 * each, t => "row " + (int)(t / each), _ => true).Shown);

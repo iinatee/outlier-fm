@@ -143,3 +143,32 @@ def test_the_open_pages_name_is_the_one_heading():
     assert re.search(r'\.olr-news-home (\.site-header-container){3} \{\s*height: 132px', CSS)
     src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
     assert "head.add_class(row[0], 'olr-hide')" in src and "page.add_class(root[0], 'olr-news-home')" in src
+
+
+class _Switch:
+    """FM's switch between a plain tab and one with a menu (SecondaryTabButton), as lone_choice reads it"""
+    def __init__(self, count):
+        import struct
+        from engine import ENUM_T, INT_T, arg, path_vf_arg
+        self.var = {'m_argumentBytes': list(b'\x03' + arg(ENUM_T, struct.pack('<i', 4)) + arg(INT_T, struct.pack('<i', count)) + path_vf_arg('row.ChildListCount'))}
+        self.refs = {7: {}}; self.saved = False
+
+    def named(self, name): return [7] if name == 'ButtonOrDropdownSwitch' else []
+    def sd(self, ref): return {'data': {'Binding': {'m_visualFunction': {'m_inputs': {'m_variable': self.var}}}}}
+    def save(self): self.saved = True
+
+
+def test_a_menu_of_one_is_no_menu():
+    """Nathan, 23 Dec 17:12: "Remove drop downs where there is only one option": FM's "more than 0 pages" becomes "more than 1\""""
+    class Ctx: aspect = '21:9'
+    fm, want = _Switch(0), _Switch(1)
+    ctx = Ctx(); ctx.tree = lambda name: fm if name == 'SecondaryTabButton' else None
+    assert N.lone_choice(ctx) and fm.saved and fm.var == want.var
+    assert N.lone_choice(ctx) is None        # not what FM ships: left alone
+
+
+def test_back_and_forward_come_before_the_badge():
+    """Nathan, 23 Dec 17:12: "Switch club and navigation icons". FM's own order; the list used to put the badge first"""
+    src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
+    assert "row.index(b['crest']) != row.index(b['back']) + 1" in src and "ch.insert(ch.index({'rid': b['back']})" not in src
+    assert re.search(r'\.olr-crest\.olr-crest \{[^}]*border-right-width: 1px', CSS)

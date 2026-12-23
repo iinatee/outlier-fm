@@ -42,4 +42,18 @@ internal sealed class CancelRule
     // choose any more. Asked when Next has nothing more to set, so that Cancel never says "as it was" when it isn't
     public List<Choice> Left(IReadOnlyList<Choice> now) =>
         now.Where(c => c.Of > 0 && _was.TryGetValue(c.Key, out var w) && w.At != c.At).Select(c => c with { At = _was[c.Key].At }).ToList();
+
+    // A list that was written down stands empty, or is gone: FM has made it anew and not filled it yet
+    internal bool Empty(IReadOnlyList<Choice> now) => _was.Keys.Any(k => !now.Any(n => n.Key == k && n.Of > 0));
+
+    // While Cancel works: may the next step be taken? asked: what the last step set. still: how long nothing on the card has changed; looks:
+    // how often it was looked at since that step. A choice FM has taken needs no waiting, but whose roles these are, and a role, change
+    // other choices after them, so those get a few frames more. One FM hasn't taken gets the time it had before 0.17.
+    internal const float Rest = 0.35f, After = 0.06f;
+    internal static bool May(IReadOnlyList<Choice> asked, IReadOnlyList<Choice> now, float still, int looks)
+    {
+        if (asked.Count == 0) return true;
+        if (!asked.All(a => now.Any(n => n.Key == a.Key && n.At == a.At))) return still >= Rest;
+        return asked.All(a => a.Step == Step.Instruction) ? looks >= 2 : looks >= 3 && still >= After;
+    }
 }
