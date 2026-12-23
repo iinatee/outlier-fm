@@ -182,12 +182,13 @@ internal static class CompStatsRule
 
     // Percentile of each value among those of its group (NaN: none). Fewer than Least in the group say nothing.
     internal const int Least = 5;
-    internal static int? Percentile(double v, IReadOnlyList<double> group, bool low)
+    // group: from the least up
+    internal static int? Percentile(double v, double[] group, bool low)
     {
-        if (double.IsNaN(v) || group.Count < Least) return null;
-        int below = 0, level = 0;
-        foreach (double g in group) if (Math.Abs(g - v) < 1e-9) level++; else if (g < v) below++;
-        return Scale.Percentile(below, level, group.Count, low);
+        if (double.IsNaN(v) || group.Length < Least) return null;
+        int below = From(v - 1e-9), level = From(v + 1e-9) - below;
+        return Scale.Percentile(below, level, group.Length, low);
+        int From(double x) { int a = 0, z = group.Length; while (a < z) { int m = (a + z) / 2; if (group[m] <= x) a = m + 1; else z = m; } return a; }
     }
 
     internal static bool Plays(CsPlayer p, int filter, double most)

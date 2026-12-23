@@ -17,7 +17,7 @@ public class CompStatsTests
         foreach (var (name, page) in Stats.Pages(w, h)) Inside(name, page, w, h);
         void Inside(string at, Bx b, float iw, float ih)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in b.Every())
             {
                 bool inside = k.W > 0 && k.H > 0 && k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && (b.Scrolls || k.Y + k.H <= ih + 1.5f);
                 if (!inside) Assert.Fail($"{at}/{k.Key ?? k.Text ?? "box"}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih}");
@@ -106,9 +106,9 @@ public class CompStatsTests
     [Fact]
     public void PercentileIsAmongEnoughOfTheSameAndTheRightWayRound()
     {
-        var g = Enumerable.Range(1, 21).Select(i => (double)i).ToList();
+        var g = Enumerable.Range(1, 21).Select(i => (double)i).ToArray();
         Assert.True(Percentile(21, g, false) > 95 && Percentile(21, g, true) < 5 && Percentile(11, g, false) == 50);
-        Assert.Null(Percentile(3, g.Take(4).ToList(), false)); Assert.Null(Percentile(double.NaN, g, false));
+        Assert.Null(Percentile(3, g.Take(4).ToArray(), false)); Assert.Null(Percentile(double.NaN, g, false));
     }
 
     [Fact]
@@ -201,4 +201,51 @@ public class CompStatsTests
                 foreach (var side in (t.Kids ?? new()).Where(k => k.Spots != null).SelectMany(s => s.Kids.Where(k => k.Size == 12 && k.Ink == Sheet.Mute).GroupBy(k => k.Align)))
                     Assert.Equal(side.Count(), side.Select(k => k.Text).Distinct().Count());
     }
+
+    [Fact]
+    public void PercentileBySearchIsTheOneByCounting()
+    {
+        var r = new Random(1);
+        for (int n = 0; n < 60; n++)
+        {
+            var g = Enumerable.Range(0, r.Next(5, 90)).Select(_ => r.Next(12) / 7.0).OrderBy(x => x).ToArray();
+            foreach (double v in g.Append(-1).Append(0.5).Append(9)) foreach (bool low in new[] { false, true })
+                Assert.Equal(Scale.Percentile(g.Count(x => x < v - 1e-9), g.Count(x => Math.Abs(x - v) < 1e-9), g.Length, low), Percentile(v, g, low));
+        }
+    }
+
+    // A list's rows are made only as they come into view, so the list itself has to say when one of them would be another
+    [Fact]
+    public void TheListKnowsWhenARowChanges()
+    {
+        static Bx L(CsFacts f, CsPick v) => CompStatsPlan.Build(f, v, 2061, 889).Kids.First(k => k.Key == "figures").Kids.Single(k => k.Row != null);
+        foreach (bool teams in new[] { false, true })
+        {
+            var f = Stats.League(); var v = new CsPick { Page = 2, FigTeams = teams }; ulong was = L(f, v).Holds;
+            Assert.Equal(was, L(f, v).Holds);
+            void Other(string what, Action change) { change(); ulong now = L(f, v).Holds; Assert.True(now != was, what); was = now; }
+            var p = f.Players.First(q => !q.Ours && q.Minutes > 300); var t = f.Teams[4];
+            Other("a figure", () => { p.V["xg"] += 0.01; t.V["xg"] += 0.01; });
+            Other("a name", () => { p.Who.Name += "x"; t.Who.Name += "x"; });
+            Other("a picture", () => { p.Who.Ref = null; t.Who.Ref = null; });
+            Other("time played", () => { p.Minutes += 1; t.Games += 1; });
+            Other("the order", () => v.Up = true);
+            Other("a figure that is not in", () => { f.ManGot.Remove("shots"); f.TeamGot.Remove("shots"); });
+            if (!teams) Other("a position", () => p.Pos = p.Pos == "CB" ? "ST" : "CB");
+        }
+    }
+
+    [Fact]
+    public void APressMakesOnlyAFewBoxes()
+    {
+        foreach (var (name, f, v) in Stats.All())
+        {
+            int n = 0; void Go(Bx b) { n++; foreach (var k in b.Kids ?? new()) Go(k); }
+            Go(CompStatsPlan.Build(f, v, 2061, 889));
+            Assert.True(n < 800, $"{name}: {n} boxes before a row is asked for");
+        }
+    }
+
+    [Fact]
+    public void TheWarmUpGoesThroughEveryPage() => Assert.True(CompStatsPlan.Exercise() >= 12);
 }

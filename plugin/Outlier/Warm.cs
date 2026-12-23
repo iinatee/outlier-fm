@@ -176,7 +176,8 @@ internal static class Warm
                 {
                     YouthRank.Exercise();
                     Insight.Exercise();   // 0.9.2: the Data Hub graphs' plans and layout, the same way
-                    note = $"youth table and Data Hub graph code run once in {(Stopwatch.GetTimestamp() - a) * 1000.0 / Stopwatch.Frequency:0.0} ms on its own thread";
+                    CompStatsPlan.Exercise();   // after 0.16: a competition's stats pages, whose first drawing took some 50 ms uncompiled
+                    note = $"youth table, Data Hub graph and competition stats code run once in {(Stopwatch.GetTimestamp() - a) * 1000.0 / Stopwatch.Frequency:0.0} ms on its own thread";
                 }
                 catch (Exception e) { note = "youth table code not run: " + e.GetType().Name + ": " + e.Message; }
                 _exercise = note;
