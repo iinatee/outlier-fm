@@ -73,15 +73,20 @@ internal static class MenuFacts
     {
         switch (f)
         {
-            case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
-            case Fact.TransferBudget: return Cash(c.Transfer, c.Symbol);
-            case Fact.ScoutingBudget: return Cash(c.Scouting, c.Symbol);
+            case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : c.When.StartsWith("In ", StringComparison.Ordinal) ? c.When.Substring(3) : char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
+            case Fact.TransferBudget: return Brief(c.Transfer, c.Symbol);
+            case Fact.ScoutingBudget: return Brief(c.Scouting, c.Symbol);
+            case Fact.Players: return Count(c.Players);
             case Fact.Ending: return c.Ending <= 0 ? "" : c.Ending.ToString(CultureInfo.InvariantCulture) + " ending";
             case Fact.Injured: return Count(c.Injured);
             case Fact.OnLoan: return Count(c.OnLoan);
             default: return Words(f, c);
         }
     }
+
+    // £9.17M as £9.2M, as Outlier's own pages have it
+    private static string Brief(double v, string symbol) => !(v >= 1e6 && v < 9.95e6) ? Cash(v, symbol)
+        : Cash(v, symbol) == "" ? "" : symbol + (Math.Round(v / 1e5, MidpointRounding.AwayFromZero) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "M";
 
     // beside a tab: only what there is to see there
     private static string Count(int n) => n <= 0 ? "" : n.ToString(CultureInfo.InvariantCulture);

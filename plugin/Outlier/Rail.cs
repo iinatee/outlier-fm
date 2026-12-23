@@ -26,7 +26,7 @@ namespace Outlier;
 // Without the list in FM's files (the old bars), nothing here does anything.
 internal static class Rail
 {
-    private const float BarH = 56f, RowH = 20f, TitleH = 24f, MarkTop = 6f, MarkHead = 27f, MarkH = 20f, LookEvery = 0.25f;
+    private const float BarH = 56f, RowH = 20f, TitleH = 35f, MarkTop = 7f, MarkHead = 30f, MarkH = 20f, LookEvery = 0.25f;
     private const int Most = 5;
     private static VisualElement _bar, _rail, _holder, _recent, _tabs, _pages, _marks, _list, _nameEnd;
     private static float _free = -1f, _want = -1f;   // _want: the bookmarks' own height, -1 while they fill what is left
@@ -165,7 +165,7 @@ internal static class Rail
     private static bool Room()
     {
         if (_pages == null || _list == null || _height < 0f) return false;
-        float room = _height - 2f - _pages.layout.height - MarkTop, list = _list.layout.height;
+        float room = _height - 8f - _pages.layout.height - MarkTop, list = _list.layout.height;
         if (float.IsNaN(room) || float.IsNaN(list)) return false;
         float want = 0f;
         if (_marks.resolvedStyle.display != DisplayStyle.None)
@@ -206,7 +206,7 @@ internal static class Rail
             var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
             if (name == null) { Note(button + " was not found: no figure there"); return; }
             var tag = Tag(frame, 12f);
-            tag.style.right = 10; tag.style.top = 0; tag.style.bottom = 0;
+            tag.style.right = 16; tag.style.top = 0; tag.style.bottom = 0;
             var r = new Row { Facts = facts, What = what, Frame = frame, Name = name, Tag = tag, Ours = ours };
             Rows.Add(r);
             Tip.Add(frame, _rail, (_, __) => Info(r));
@@ -244,7 +244,7 @@ internal static class Rail
         {
             string s = r.Ours?.Invoke()?.Short ?? (r.Facts.Length > 0 ? Menus.Beside(r.Facts[0], false) : "");
             // a name in another language may need the room
-            float free = r.Frame.layout.width - 20f - r.Name.layout.width - 8f;
+            float free = r.Frame.layout.width - 32f - r.Name.layout.width - 8f;
             Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f > free ? "" : s);
         }
         if (_tabs == null) return;
@@ -342,7 +342,7 @@ internal static class Rail
         }
         _recent.Clear();
         if (Shown.Count == 0) return;
-        var title = new Label("Recent") { pickingMode = PickingMode.Ignore };
+        var title = new Label("RECENT") { pickingMode = PickingMode.Ignore };
         title.AddToClassList("olr-rail-title");
         _recent.Add(title);
         for (int i = 0; i < Shown.Count; i++)
