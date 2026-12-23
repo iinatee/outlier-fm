@@ -8,7 +8,7 @@ The Performance Data tile is the plugin's (ProfileFill.cs, Hover.cs), and so are
 (RatingStrip.cs)."""
 from engine import GAMEWORLD, GLOBAL, GP_T, Tree, patch, vs
 from negotiation import _bare, _copy, _kind, _parent, _text_of
-from overview import Build, _fn, _path, _swap_arg
+from overview import STARS, Build, _fn, _path, _swap_arg
 from pitch import Inline
 from popup import HEADING, RULE, Unexpected, _asks, _classes, _cut, _data, _dress, _heading, _instances, _only, _open, _set, _shown, _swap, _under
 from rework import _move
@@ -98,8 +98,9 @@ def roles(ctx):
 TABLE = 750.0                              # three columns of 250: "Rushing Out (Tendency)", the arrow and the number
 STATE, SIDE = {'21:9': 352.0, '16:9': 340.0}, 446.0
 BARS = {'21:9': 128.0, '16:9': 96.0}       # the ratings' chart with its scale; lower where the traits stand under the profile
-PROS, CONS = ((0.106, 0.353, 0.224, 1.0), (0.725, 0.941, 0.812, 1.0)), ((0.416, 0.157, 0.176, 1.0), (1.0, 0.800, 0.812, 1.0))      # ground, words
+PROS, CONS = ((0.184, 0.604, 0.361, 1.0), (0.310, 0.851, 0.541, 1.0)), ((0.690, 0.263, 0.314, 1.0), (1.0, 0.541, 0.588, 1.0))      # the line under the heading, the count
 PRO_ROW = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4')
+SQUAD_ROW, SQUAD_H, RANK_W, STARS_W = ('BoardPerformanceHighlightEntryTextOnly', '058b058056861884a9bfd87ed44b4acf'), 23.0, 24.0, 84.0      # a player of "In your squad": height, rank, each of the two columns of stars
 HALF_W, DISC, PRO_W, PRO_COLS = (SIDE - 29.0 - 16.0) / 2, 32.0, 39.0, 5            # half of the last column (its edges and the gap between the halves off), a disc, a disc and the gap to the next, and how many stand side by side
 
 
@@ -140,30 +141,49 @@ def state(ctx):
     ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, **(dict(margin_top=10.0, margin_bottom=8.0) if wide else {}))      # at 16:9 the traits have that room: FM's way there (variants.USS_EDITS)
     for r in list(t.children(side)):
         if r not in (traits, under): _cut(t, r)
-    # for and against, as the report has it
+    # for and against, as the report has it: a heading each, in its colour and with its count (Nathan 23 Dec 17:12: "tidy it up";
+    # until then a heading over two filled bars)
     says = b.names(side, 'align-self-stretch', 'flex-no-shrink-class', name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
-    head(says, 'Pros and cons', 1781000061)
     many = Tree(ctx.other(GLOBAL)['ScoutedTacticalEffectiveness']); has = _only((r for r in many.refs if _kind(many, r) == 'BindableSwitchElement' and _asks(many, r, 'team.TopTacticalEffectivenessListForPlayer')), 'switch on a list')
+    def listed(parent, path, none, *classes):
+        """FM's switch on whether the list at path has anything in it; first what is said when not. Returns it and the list's place"""
+        switch = _bare(t, many, has, parent, b._id(), list(classes)); f = _fn(_data(t, switch)['Binding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
+        ink.put(b.words(switch, none, *SOFT), margin_left=6.0); return switch
     # FM's grid (its Performance Data tiles): rows of icons under each other, as high as they need to be, and nothing in it scrolls
     source = _open(ctx, 'PlayerPerformanceDataBlock_12x8'); grid = _only((r for r in source.refs if _kind(source, r) == 'GridSelector'), 'grid')
-    both, sides = halves(says); ink.put(both, margin_top=7.0, flex_shrink=0)
-    for half, (ground, ink_), kind in zip(sides, (PROS, CONS), ('ProsList', 'ConsList')):
-        title = b.words(half, kind[:4], 'body-sm', 'content-no-wrap'); _set(t, title, TextCase=1)
-        ink.put(title, height=22.0, flex_shrink=0, background_color=ground, color=ink_, margin_bottom=8.0, text_align='middle-center',
-                **{f'border_{c}_radius': 4.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
-        switch = _bare(t, many, has, half, b._id(), ['align-self-stretch', 'flex-no-shrink-class']); path = b'\x01' + vs(f'report.ScoutedProConsList.{kind}'.encode())
-        f = _fn(_data(t, switch)['Binding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
-        ink.put(b.words(switch, 'None known', *SOFT), margin_left=6.0)
-        g = _copy(t, source, grid, switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'ConsList' else []))
+    both, sides = halves(says); ink.put(both, flex_shrink=0)
+    for half, (line, ink_), kind in zip(sides, (PROS, CONS), ('Pros', 'Cons')):
+        top = b.box(half, *ROW); h = b.words(top, kind, *HEADING); _heading(t, h); ink.put(h, font_size=14.0, height=21.0)
+        ink.put(b.words(top, '[%number#1]', 'body-md-strong', 'content-no-wrap', values=[f'report.ScoutedProConsList.{kind}Count']), color=ink_, height=21.0, margin_right=2.0)
+        ink.put(b.box(half), height=1.0, background_color=line, margin_top=2.0, margin_bottom=7.0, flex_shrink=0)
+        path = b'\x01' + vs(f'report.ScoutedProConsList.{kind}List'.encode()); switch = listed(half, path, 'None known', 'align-self-stretch', 'flex-no-shrink-class')
+        g = _copy(t, source, grid, switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'Cons' else []))
         f = _fn(_data(t, g)['VisualFuncBinding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
         # _set: a value counts only with its flag. 0.15 set FM's list to lie flat without, so it stood upright, one icon in sight and a scroll bar
-        _set(t, g, name=f'Olr{kind}', ItemTemplate={**_data(t, g)['ItemTemplate'], 'm_AssetGUID': PRO_ROW[1]}, ItemParamName='binding', Columns=PRO_COLS, FixedElementSize=PRO_W, DisableSelection=1, AlternateRows=0)
+        _set(t, g, name=f'Olr{kind}List', ItemTemplate={**_data(t, g)['ItemTemplate'], 'm_AssetGUID': PRO_ROW[1]}, ItemParamName='binding', Columns=PRO_COLS, FixedElementSize=PRO_W, DisableSelection=1, AlternateRows=0)
         ink.put(g, flex_shrink=0, margin_top=0.0, margin_right=0.0, margin_bottom=0.0, margin_left=(HALF_W - PRO_COLS * PRO_W) / 2, padding_top=0.0, padding_right=0.0, padding_bottom=0.0, padding_left=0.0)
     # the person, and what they do of their own accord
-    lower, (person, own) = halves(side); ink.put(lower, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=16.0); head(person, 'Person', 1781000091)
+    lower, (person, own) = halves(side); ink.put(lower, flex_shrink=0, margin_top=6.0); head(person, 'Person', 1781000091)
     for i, (label, path) in enumerate((('Media handling style', 'person.MediaHandling'), ('Personality', 'person.Personality'), ('Media description', 'person.MediaDescription'))):
-        pair = b.box(person); ink.put(pair, margin_left=6.0, margin_top=9.0 if i else 5.0, flex_shrink=0); ink.put(b.words(pair, label, 'body-sm', 'global-text-secondary', 'content-no-wrap'), height=18.0)
-        none, there = b.filled(pair, path, 'align-self-stretch', inner=()); b.words(none, 'Not known', *SOFT); ink.put(b.text(there, path, 'body-md', 'white', 'content-wrap'), min_height=21.0)
+        pair = b.box(person); ink.put(pair, margin_left=6.0, margin_top=3.0, flex_shrink=0); ink.put(b.words(pair, label, 'body-sm', 'global-text-secondary', 'content-no-wrap'), height=17.0)
+        none, there = b.filled(pair, path, 'align-self-stretch', inner=()); b.words(none, 'Not known', *SOFT); ink.put(b.text(there, path, 'body-md', 'white', 'content-wrap'), min_height=20.0)
+    # your squad's players for the position picked on the pitch, the best first, and where this one stands (Nathan chose it at 17:18,
+    # "give me more"; his old page had it). FM's list, as behind Compare, which tells the report the position in the same way
+    if wide:
+        roles_ = Tree(ctx.other(GLOBAL)['role_selector-large']); tell = _only(roles_.named('comparison-players-list-binding-setter'), 'position to the report')
+        team = b.names(side, name='OlrSquad', team='human.team', report='person.PlayerReportForContextTeam', player='person'); ink.put(team, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=10.0)
+        told = _bare(t, roles_, tell, team, b._id(), []); ink.put(told, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)
+        top = b.box(told, 'row-direction-normal', 'align-items-center', 'align-self-stretch', 'flex-no-shrink-class')
+        h = b.words(top, 'In your squad', *HEADING); _heading(t, h); ink.put(h, font_size=14.0, height=21.0, margin_right=10.0, flex_shrink=0)
+        where = _copy(t, roles_, _only(roles_.named('selected-pos-text'), 'position'), top, b._id(), ['body-sm', 'global-text-secondary', 'content-no-wrap']); ink.put(where, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
+        for w in ('Current', 'Potential'): ink.put(b.words(top, w, 'body-sm', 'global-text-secondary', 'content-no-wrap'), width=STARS_W, padding_left=5.0, flex_shrink=0)
+        ink.put(b.box(told), height=1.0, background_color=LINE, margin_top=2.0, margin_bottom=1.0, flex_shrink=0)
+        path = 'report.ScoutedSquadComparisonPlayersShort'; switch = listed(told, b'\x01' + vs(path.encode()), 'Nobody to compare with', 'align-self-stretch'); _data(t, switch)['name'] = 'OlrSquadRoom'
+        ink.put(switch, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)
+        form_ = _open(ctx, 'PlayerFormTile_8x4'); lst = _copy(t, form_, _only((r for r in form_.refs if _kind(form_, r) == 'StreamedObjectList'), 'list'), switch, b._id(), ['virtualised-list--stretched', 'align-self-stretch', 'olr-fc-list'])
+        _free(t, lst); _data(t, lst)['Binding']['m_direct']['Path']['m_path'] = path; _data(t, lst)['RowTemplate']['m_AssetGUID'] = SQUAD_ROW[1]
+        # as high as the rows that fit whole: the plugin's part (ProCon.cs), as is keeping this player's own row in sight
+        _set(t, lst, name='OlrSquadList', RowParamName='binding', Direction=0, ScrollViewMode=0, ItemUssClassName='', AlternateRows=1, FixedElementSize=SQUAD_H); ink.put(lst, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)
     _dress(t, traits, ['align-self-stretch']); _move(t, traits, own if wide else col); ink.put(traits, **({'flex_grow': 1, 'flex_shrink': 1, 'flex_basis': 0.0, 'min_height': 0.0} if wide else {'height': 94.0, 'flex_shrink': 0, 'flex_grow': 0, 'margin_top': 4.0}))
     _cut(t, under)
     key = _only(t.named('AttributesKeyRemapper'), 'key'); _dress(t, key, ['olr-ov-key']); ink.put(key, position='absolute', bottom=0.0, left=TABLE / 3 + 26.0)      # under the mental ones, the shortest: a goalkeeper's third column is as high as the panel
@@ -174,17 +194,35 @@ def state(ctx):
 def pro_con(ctx):
     """FM's rows have the whole sentence. On the player's page: FM's icon in a round ground, and under the mouse FM's short words and
     the sentence ("icons only that provide more detail when hovered", Nathan 23 Dec 14:32). It stands in FM's own row, hidden
-    (.olr-fc) but in the lists of the page, as a match of the Form list does (form_row)."""
-    t = _open(ctx, PRO_ROW[0]); hint = _open(ctx, 'PlayerTraitsRow12px'); b = Build(ctx, t); ink = Inline(ctx, t)
+    (.olr-fc) but in the lists of the page, as a match of the Form list does (form_row).
+    The hint is the plugin's (ProCon.cs): FM's stood over the headings and the other icons, its title out of its edge (0.16). Its
+    words are the two texts here, there but not to be seen.
+    Parts of FM's icons are faint (three tenths): on the green ground one hardly showed. Two of it over each other, on a darker one."""
+    t = _open(ctx, PRO_ROW[0]); b = Build(ctx, t); ink = Inline(ctx, t); whole = dict(position='absolute', left=0.0, top=0.0, right=0.0, bottom=0.0)
     root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect'), 'row'); old = _only(t.children(root), 'row'); image = _only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'icon')
     t.add_class(old, 'olr-fc-bar')
     holder = b.box(root, 'olr-fc', name='OlrProCon')
-    disc = b.box(holder, 'olr-pc-disc', 'align-items-center', 'justify-content-center', 'flex-no-shrink-class'); ink.put(disc, width=DISC, height=DISC, margin_left=(PRO_W - DISC) / 2, margin_bottom=PRO_W - DISC, **{f'border_{c}_radius': 16.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
-    _set(t, _copy(t, t, image, disc, b._id(), []), pickingMode=1)
-    tip = _bare(t, hint, _only((r for r in hint.refs if _kind(hint, r) == 'Tooltip'), 'tooltip'), disc, b._id(), ['sitext-tooltip'])
-    _, says = b.filled(tip, 'binding.ProConsShortString', 'align-self-stretch', inner=()); ink.put(b.text(says, 'binding.ProConsShortString', 'body-md-strong', 'white', 'content-no-wrap'), margin_bottom=3.0)
-    b.text(tip, 'binding.ProConsLongString', 'sitext-tooltip-text', 'content-wrap', 'body-md')
-    ink.save(); t.save(); return 'icon, and the words under the mouse'
+    disc = b.box(holder, 'olr-pc-disc', 'flex-no-shrink-class'); ink.put(disc, width=DISC, height=DISC, margin_left=(PRO_W - DISC) / 2, margin_bottom=PRO_W - DISC, **{f'border_{c}_radius': 16.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
+    for _ in range(2):
+        layer = b.box(disc, 'align-items-center', 'justify-content-center'); _set(t, layer, pickingMode=1); ink.put(layer, **whole); _set(t, _copy(t, t, image, layer, b._id(), []), pickingMode=1)
+    for name, path in (('OlrProShort', 'binding.ProConsShortString'), ('OlrProLong', 'binding.ProConsLongString')):
+        r = b.text(holder, path, 'content-no-wrap'); _set(t, r, name=name, pickingMode=1); ink.put(r, position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, opacity=0.0, overflow='hidden')
+    ink.save(); t.save(); return 'icon, and its words for the hint'
+
+
+@patch(GAMEWORLD, 'Player overview: a player of the squad as one row')
+def squad_row(ctx):
+    """Rank, name, ability now and to come, and FM's own mark on the player the page is about (from its comparison tables). It
+    stands in a row of FM's that one tile has (the board's feedback), hidden there (.olr-fc)."""
+    t = _open(ctx, SQUAD_ROW[0]); b = Build(ctx, t); ink = Inline(ctx, t); table, report = _open(ctx, 'ScoutedSquadComparisonRowElement'), _open(ctx, 'CoachReportBlock_8x10')
+    root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect'), 'row'); t.add_class(_only(t.children(root), 'row'), 'olr-fc-bar')
+    holder = b.box(root, 'olr-fc', name='OlrSquadRow'); ink.put(holder, height=SQUAD_H)
+    row = _bare(t, table, _only((r for r in table.refs if _kind(table, r) == 'SIStyleSetter'), 'highlight'), holder, b._id(), ['row-direction-normal', 'align-items-center', 'olr-sq-row']); ink.put(row, flex_grow=1, padding_left=6.0, border_left_width=3.0)
+    ink.put(b.words(row, '[%number#1]', *SOFT, values=['binding.Ranking']), width=RANK_W, flex_shrink=0)
+    ink.put(b.text(row, 'binding.Player.InitialSurname', *PLAIN, 'content-ellipsis'), flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
+    for which in ('Current', 'Potential'):
+        cell = b.names(row, 'flex-no-shrink-class', starrating=f'binding.{which}AbilityStarRange'); ink.put(cell, width=STARS_W); _copy(t, report, _instances(report, STARS[0])[0], cell, b._id(), [])
+    ink.save(); t.save(); return 'rank, name, two rows of stars'
 
 
 @patch(GLOBAL, 'Attributes: names with room for the tails of their letters')

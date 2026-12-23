@@ -42,8 +42,16 @@ def test_the_attributes_panels_columns_fit_and_the_last_shows_at_21_9_only():
 def test_every_pro_and_con_is_in_view_at_once():
     """Nathan 23 Dec 16:02: "I don't want them to scroll. Pros on left cons on right". Two halves, each with rows of discs"""
     assert P.PRO_COLS * P.PRO_W <= P.HALF_W and P.DISC + 4 <= P.PRO_W
-    rows = (474 - 16 - 24 - 7 - 30 - 16 - 24 - 3 * 48) // P.PRO_W                     # over the person's three facts
-    assert rows * P.PRO_COLS >= 25
+    over = 474 - 16 - 21 - 10 - 6 - 24 - 3 * 40                                    # the headings and the person's three facts
+    assert 5 * P.PRO_W <= over                                                      # 25 of a kind, without the squad list
+    assert (over - 3 * P.PRO_W - 10 - 24) // P.SQUAD_H >= 4                          # twelve, as Borowicz had: four of the squad under them
+
+
+def test_the_squad_lists_rows_are_as_high_as_the_plugin_takes_them_for():
+    rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'ProConRule.cs'), encoding='utf-8').read()
+    assert float(re.search(r'RowH = ([\d.]+)f', rule).group(1)) == P.SQUAD_H
+    names = open(os.path.join(ROOT, 'plugin', 'Outlier', 'ProCon.cs'), encoding='utf-8').read(); src = inspect.getsource(P)
+    for n in ('OlrProsCons', 'OlrSquad', 'OlrSquadRoom', 'OlrSquadList', 'OlrSquadRow', 'OlrProCon', 'OlrProShort', 'OlrProLong'): assert f'"{n}"' in names and f"'{n}'" in src, n
 
 
 def test_what_is_set_on_fms_lists_counts():
@@ -59,5 +67,5 @@ def test_the_profile_chart_keeps_its_height_under_the_ratings():
 def test_its_patches_come_after_those_of_the_same_templates():
     order = [(f.__module__, f.__name__) for _, _, f in engine.PATCHES]
     mine = [i for i, (m, _) in enumerate(order) if m == 'playerpage']
-    assert len(mine) == 11 and all(order.count(order[i]) == 1 for i in mine)
+    assert len(mine) == 12 and all(order.count(order[i]) == 1 for i in mine)
     for before in (('patches', 'form_card'), ('patches', 'form_tiles_cards'), ('overview', 'tooltip')): assert order.index(before) < min(mine)
