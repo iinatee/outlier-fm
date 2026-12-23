@@ -97,9 +97,9 @@ internal static class RailRead
         In("messages", () =>
         {
             Count(k, human, "ManagerOpenAgendaTaskCount", n => f.Tasks = n);
-            Rows(r, human, "ManagerOpenAgendaTasks", 2, (a, row, i) => a.Text(row, "ManagerTaskTitle", s => { while (f.TaskNames.Count <= i) f.TaskNames.Add(""); f.TaskNames[i] = s; }), () => f.TaskNames.Clear());
+            Rows(r, human, "ManagerOpenAgendaTasks", 2, (a, row, i) => a.Words(row, "ManagerTaskTitle", s => { while (f.TaskNames.Count <= i) f.TaskNames.Add(""); f.TaskNames[i] = s; }), () => f.TaskNames.Clear());
             Count(k, human, "ManagerResponseRequiredCount", n => f.Answers = n);
-            k.Text(human, "HumanPortalNewestUnreadMessage.NewsTitleString", s => f.Newest = s);
+            k.Words(human, "HumanPortalNewestUnreadMessage.NewsTitleString", s => f.Newest = s);
         });
         In("the next match", () =>
         {
@@ -114,7 +114,7 @@ internal static class RailRead
             Count(o, team, "AllCompsActiveBansCount", n => f.Banned = n);
             Count(o, team, "HappinessIssuesPlayerCount", n => f.Unhappy = n);
             Count(o, team, "HighRiskInjuryListCount", n => f.AtRisk = n);
-            o.Text(team, "InjuryExpectedReturnsNextFixtureString", s => f.Returns = s);
+            o.Words(team, "InjuryExpectedReturnsNextFixtureString", s => f.Returns = s);
             k.Text(team, "Tactic.Name", s => f.Tactic = s);
             k.Text(team, "Tactic.FormationNameNoWords", s => f.Shape = s);
         });

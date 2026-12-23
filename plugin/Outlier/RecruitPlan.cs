@@ -33,6 +33,7 @@ internal static class RecruitPlan
         public int Score = -1;              // as the players are scored now; Exact puts those of one score in order
         public double Exact = double.NaN;
         public string Id = "";              // FM's link to the player, else the name
+        public int No = -1;                 // FM's number of the player
         public object Tag;
         public int Ver;                     // goes up with each fact that arrives
     }
@@ -129,11 +130,11 @@ internal static class RecruitPlan
         public readonly HashSet<string> Pos = new();   // the positions' groups; none: all
         public int MinMins = 300;
         public int Listed;                  // 0 any, 1 on a shortlist, 2 not on one
-        public HashSet<string> Only;        // FM's own search, by Id; null: not applied
+        public HashSet<int> Only;           // the players FM's own filters leave, by No; null: all
     }
 
     internal static bool Shows(Who w, Filter f) =>
-        (f.Pos.Count == 0 || f.Pos.Contains(w.Short)) && w.Mins >= f.MinMins && (f.Listed == 0 || w.Listed == (f.Listed == 1)) && (f.Only == null || f.Only.Contains(w.Id));
+        (f.Pos.Count == 0 || f.Pos.Contains(w.Short)) && w.Mins >= f.MinMins && (f.Listed == 0 || w.Listed == (f.Listed == 1)) && (f.Only == null || f.Only.Contains(w.No));
 
     // A click on a position's button adds it or takes it away; with every one in, or none, it is all of them again
     internal static void Toggle(Filter f, string pos, int all)

@@ -39,19 +39,34 @@ public class DealRuleTests
     {
         Is(Price(70e6, No, 41e6, 56e6, "£", true), "£70M", "High", Tone.Great);
         Is(Price(30e6, No, 41e6, 56e6, "£", true), "£30M", "Too low", Tone.Bad);
-        Is(Quality(80, new double[] { 60, 50 }, "", "", true), "Best of 3 by data score", "Key", Tone.Bad);
-        Is(Quality(10, new double[] { 60, 50 }, "", "", true), "3rd of 3 by data score", "Spare", Tone.Great);
+        Is(Quality(80, new double[] { 60, 50 }, "", "", true), "Data score 80, best of 3", "Key", Tone.Bad);
+        Is(Quality(10, new double[] { 60, 50 }, "", "", true), "Data score 10, 3rd of 3", "Spare", Tone.Great);
         Is(Age(33, "CB", 0, true), "33, past the peak", "Good time", Tone.Good);
+    }
+
+    // 0.13 called a score of 88 "Poor", as the second of only two (Nathan's picture of 23 Dec 2026)
+    [Fact]
+    public void TheScoreItselfCountsFirst()
+    {
+        Is(Quality(88, new double[] { 94 }, "", "", false), "Data score 88, 2nd of 2", "Good", Tone.Good);
+        Is(Quality(88, new double[] { 94, 91, 90 }, "", "", false), "Data score 88, 4th of 4", "Fair", Tone.Fair);
+        Is(Quality(12, new double[] { 5 }, "", "", false), "Data score 12, best of 2", "Poor", Tone.Weak);
+        Is(Quality(45, new double[] { 36, 47, 66 }, "", "", false), "Data score 45, 3rd of 4", "Fair", Tone.Fair);
+        Is(Ability(4.5, new double[] { 5 }, false), "4.5 stars, 2nd of 2", "Good", Tone.Good);
+        Is(Ability(1.5, new double[] { 1 }, false), "1.5 stars, best of 2", "Fair", Tone.Fair);
+        // the more there are to go by, the more the place says; never more than the score
+        for (int n = 1; n < 8; n++)
+            Assert.True(Quality(85, Enumerable.Repeat(90.0, n).ToList(), "", "", false).Points >= 0);
     }
 
     [Fact]
     public void AmongOurs()
     {
-        Is(Quality(18, new double[] { 55, 72, 47 }, "Premier League", "centre-backs", false), "4th of 4 by data score", "Poor", Tone.Bad);
-        Is(Quality(67, new double[] { 66, 53, 62, No }, "Eredivisie", "full-backs", false), "Best of 4 by data score", "Good", Tone.Great);
+        Is(Quality(18, new double[] { 55, 72, 47 }, "Premier League", "centre-backs", false), "Data score 18, 4th of 4", "Poor", Tone.Bad);
+        Is(Quality(67, new double[] { 66, 53, 62, No }, "Eredivisie", "full-backs", false), "Data score 67, best of 4", "Good", Tone.Great);
         Is(Quality(No, new double[] { 66 }, "", "", false), "Too few minutes to tell", "", Tone.None);
-        Is(Quality(40, new double[0], "", "", false), "Data score 40", "", Tone.None);
-        Is(Quality(40, new double[] { 30 }, "", "", false), "Best of 2 by data score", "Good", Tone.Good);
+        Is(Quality(40, new double[0], "", "", false), "Data score 40", "Fair", Tone.Fair);
+        Is(Quality(40, new double[] { 30 }, "", "", false), "Data score 40, best of 2", "Fair", Tone.Fair);
         Is(Ability(3, new double[] { 2.5, 3.5, 2 }, false), "3 stars, 2nd of 4", "Good", Tone.Good);
         Is(Ability(1, new double[] { 2.5, 3.5, 2 }, false), "1 star, 4th of 4", "Poor", Tone.Bad);
         Is(Ability(No, new double[] { 2 }, false), "Not scouted enough", "", Tone.None);

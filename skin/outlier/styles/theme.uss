@@ -25,7 +25,7 @@
     --olr-action-hover: #3E5672;    /* their hover */
     --olr-action-strong: #3F6690;   /* Continue */
     --olr-hover-lit: #2E3F53;       /* menu hover (L33) */
-    --olr-side: #34597F;            /* instructions (tactics.uss): a choice that is set, its edge, headings; in possession, and wherever there is one side */
+    --olr-side: #34597F;            /* instructions (tactics.uss): a choice that is set, its edge, headings; where there is one side; each side has its own (olr-in, olr-out) */
     --olr-side-edge: #7FA3C9;
     --olr-side-word: #A9C4E8;
     --olr-hover-edge: #6F89A8;      /* their outline */

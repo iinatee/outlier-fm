@@ -41,7 +41,8 @@ internal static class Hover
     private static readonly List<object> Keep = new();
 
     private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Deep = Hex(0x0F151D), Line = Hex(0x2B3644), Rule = Hex(0x3A4757), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
+    private static readonly Color Banded = new(157 / 255f, 185 / 255f, 218 / 255f, 0.075f);   // as .olr-ov-band
+    private static readonly Color Deep = Hex(0x0F151D), Rule = Hex(0x3A4757), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
     private static Color Band(int p) => Hex(Scale.Band(p));
 
     public static void Install(Harmony h)
@@ -688,13 +689,13 @@ internal static class Hover
 
     internal sealed class FillResult { public string Desc = ""; }
 
-    // The data strip (header, pizza, two boxed measure columns) for one player's League.Fields values.
-    // Used by the hover card (in steps, FillSteps) and by the profile's Performance Data tile when FM has no report.
+    // The data strip (header, pizza, two measure columns) for one player's League.Fields values.
+    // Used by the hover card (in steps, FillSteps) and by the profile's Performance Data tile (ProfileFill).
     // h = strip height (176 on the hover card). Returns a short description for the log.
-    internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f, PeerPool pool = null)
+    internal static string Fill(VisualElement s, float[] values, List<object> keep, float h = 176f, PeerPool pool = null, float wide = 0f)
     {
         var r = new FillResult();
-        foreach (var _ in FillSteps(s, values, keep, h, r, false, pool)) { }
+        foreach (var _ in FillSteps(s, values, keep, h, r, false, pool, wide)) { }
         return r.Desc;
     }
 
@@ -704,7 +705,10 @@ internal static class Hover
     // weakest measure beside the caption; the profile's narrower box does not, so it leaves them to the rows.
     // 22 Dec: the hover card also has its own look, one panel like the tiles above it: "DATA" as their titles are, the two
     // tables without boxes, a thin line between them, rows as tall as the room allows.
-    internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true, PeerPool pool = null)
+    // 23 Dec (Nathan on the profile: "Also needs some outlier polish", then "Build it as drawn"): there too the tables stand
+    // without boxes; the caption is a sentence; "PER 90" is the heading, so a name is the measure alone, whole and at the left
+    // (FM's tile centres its texts); every other row is banded, as in the header.
+    internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true, PeerPool pool = null, float wide = 0f)
     {
         int nm = League.Measures.Length;
         pool ??= League.Home;
@@ -720,13 +724,15 @@ internal static class Hover
         var head = Row(s);
         var hs = head.style;
         hs.alignItems = Align.Center;
-        hs.marginBottom = 6;
+        hs.marginBottom = takeaway ? 6 : 8;
         // 0.8.1 (WTS idea 5): a peer group under 20 says so beside its count (GK had 17 in the 0.7.89 run)
         string tag = Guards.SampleTag(peers);
         if (takeaway) TileTitle(head, "DATA");
-        var cap = Lbl(head, Guards.DataCaption(t.Short, w != t ? w.Short : "", float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins, peers, pool.League, pool.Ours, takeaway), 11, Muted);
+        string lens = w != t ? w.Short : ""; int played = float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins;
+        var cap = takeaway ? Lbl(head, Guards.DataCaption(t.Short, lens, played, peers, pool.League, pool.Ours, true), 11, Muted)
+            : Lbl(head, Guards.ProfileCaption(t.Short, lens, played, peers, pool.League, pool.Ours), 13, Muted);
         var cs0 = cap.style;
-        cs0.letterSpacing = 0.8f;
+        if (takeaway) cs0.letterSpacing = 0.8f; else cs0.unityTextAlign = TextAnchor.MiddleLeft;
         cs0.flexGrow = 1;
         // 0.8.1 (WTS idea 7): the takeaway before the chart: "BEST xA 100 · WEAKEST Shots 23", under the same lens as
         // the score. Left out where the header would run short of room (estimated from the characters: caption at
@@ -765,7 +771,7 @@ internal static class Hover
         }
         if (score != null && mins >= League.MinMinutes)
         {
-            Lbl(head, "DATA SCORE", 11, Muted).style.marginRight = 8;
+            Lbl(head, takeaway ? "DATA SCORE" : "Data score", takeaway ? 11 : 13, Muted).style.marginRight = 8;
             var big = Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
             if (!takeaway) Tip.Add(big, (_, __) => ScoreTip.Of("", t, values, w, pool));   // on the profile; the hover card is itself a tip
         }
@@ -791,13 +797,16 @@ internal static class Hover
         float k = h / 176f;
         // below the hover card's 176 (a profile box fitted smaller, ProfileFill) the pizza shrinks but its canvas keeps
         // the card's 300 width, so the side labels keep their room
-        float kw = Math.Max(k, 1f);
+        // the profile: 300 as drawn, so that the names beside it are whole; 240 in the narrower tile of a 16:9 screen (616 inside)
+        bool slim = !takeaway && wide > 0f && wide < 700f;
+        float kw = takeaway ? Math.Max(k, 1f) : slim ? 0.8f : 1f, reach = 62 * k;
+        if (!takeaway) reach = Math.Min(reach, slim ? 60f : 80f);
         var canvas = new VisualElement();
         var cvs = canvas.style;
         cvs.width = 300 * kw; cvs.height = h; cvs.flexShrink = 0;
         body.Add(canvas);
         string peerText = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);
-        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), 62 * k, keep, h > 190 ? 10.5f : 10f,
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), reach, keep, h > 190 ? 10.5f : 10f,
             i => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText,
                 Guards.Median(League.Spread(t, rows[i].I, pool))), takeaway ? 11f : 0f);
         yield return true;
@@ -808,8 +817,8 @@ internal static class Hover
         bool few = rows.Count > 0 && rows.Count <= 6;
         float rowH = 21;
         if (few) { per = rows.Count; rowH = Mathf.Clamp((h - 24) / rows.Count, 21f, takeaway ? 38f : 34f); }
-        else if (takeaway && per > 0) rowH = Mathf.Clamp(Mathf.Floor((h - 22) / per * 2f) / 2f, 21f, 31f);
-        float inL = takeaway ? 2 : 10, inR = takeaway ? 2 : 8;
+        else if (per > 0) rowH = Mathf.Clamp(Mathf.Floor((h - 22) / per * 2f) / 2f, 21f, 31f);
+        float inL = takeaway ? 2 : slim ? 5 : 8, inR = inL, valueW = slim ? 40 : 50;
         for (int col = 0; per > 0 && col * per < rows.Count && col < 2; col++)
         {
             var table = new VisualElement();
@@ -824,20 +833,15 @@ internal static class Hover
             }
             else
             {
-                ts.marginLeft = 12;
-                ts.borderTopWidth = 1; ts.borderBottomWidth = 1; ts.borderLeftWidth = 1; ts.borderRightWidth = 1;
-                ts.borderTopColor = Line; ts.borderBottomColor = Line; ts.borderLeftColor = Line; ts.borderRightColor = Line;
-                ts.borderTopLeftRadius = 5; ts.borderTopRightRadius = 5; ts.borderBottomLeftRadius = 5; ts.borderBottomRightRadius = 5;
-                ts.backgroundColor = Hex(0x141B24);
+                ts.marginLeft = slim ? 10 : 14;
             }
             body.Add(table);
             var th = Row(table);
             var ths = th.style;
             ths.height = 22; ths.alignItems = Align.Center;
             ths.paddingLeft = inL; ths.paddingRight = inR;
-            if (!takeaway) ths.backgroundColor = Hex(0x1A222D);
-            var h1 = Lbl(th, "MEASURE", 10.5f, Muted); var h1s = h1.style; h1s.flexGrow = 1; h1s.letterSpacing = 0.8f;
-            var h2 = Lbl(th, "VALUE", 10.5f, Muted); var h2s = h2.style; h2s.width = 50; h2s.unityTextAlign = TextAnchor.MiddleRight; h2s.marginRight = 8;
+            var h1 = Lbl(th, takeaway ? "MEASURE" : "PER 90", 10.5f, Muted); var h1s = h1.style; h1s.flexGrow = 1; h1s.letterSpacing = 0.8f; h1s.unityTextAlign = TextAnchor.MiddleLeft;
+            var h2 = Lbl(th, "VALUE", 10.5f, Muted); var h2s = h2.style; h2s.width = valueW; h2s.unityTextAlign = TextAnchor.MiddleRight; h2s.marginRight = 8;
             var h3 = Lbl(th, "PCT", 10.5f, Muted); var h3s = h3.style; h3s.width = 30; h3s.unityTextAlign = TextAnchor.MiddleCenter;
             int done = 0;
             foreach (var r in rows.Skip(col * per).Take(per))
@@ -847,15 +851,18 @@ internal static class Hover
                 trs.height = rowH;
                 trs.alignItems = Align.Center;
                 trs.paddingLeft = inL; trs.paddingRight = inR;
-                trs.borderTopWidth = 1; trs.borderTopColor = takeaway ? Rule : Hex(0x222C38);
-                var n = Lbl(tr, r.Label + " / 90".Substring(r.Label.EndsWith("%") || r.Label == "Clean sheets" ? 5 : 0), 12, Soft);
+                if (takeaway || done == 0) { trs.borderTopWidth = 1; trs.borderTopColor = Rule; }
+                if (!takeaway && done % 2 == 1) trs.backgroundColor = Banded;
+                bool per90 = !(r.Label.EndsWith("%") || r.Label == "Clean sheets");
+                var n = Lbl(tr, takeaway && per90 ? r.Label + " / 90" : r.Label, takeaway || slim ? 12 : 13, Soft);
                 var ns = n.style;
+                ns.unityTextAlign = TextAnchor.MiddleLeft; ns.whiteSpace = WhiteSpace.NoWrap;
                 ns.flexGrow = 1;
                 if (r.W >= 3) ns.color = Text;
                 // 0.8.1 (WTS idea 6): every peer as a dot, the median as a tick, the player in magenta. The name keeps
                 // 150 (the longest, "Interceptions / 90", needs about 120) and the strip takes what is left; a row too
                 // narrow for it (a 16:9 profile) draws nothing there.
-                var spread = League.Spread(t, r.I, pool);
+                var spread = takeaway || few ? League.Spread(t, r.I, pool) : null;      // the profile's two tables have the room for the names
                 if (spread != null && Guards.Strip(spread, r.V, League.Measures[r.I].LowerIsBetter, out var dots, out var med, out var me))
                 {
                     ns.flexGrow = 0; ns.width = 150; ns.flexShrink = 1;
@@ -891,7 +898,7 @@ internal static class Hover
                 }
                 var v = Lbl(tr, Num(r.V), 12, r.P == null ? Text : Band(r.P.Value), true);
                 var vs = v.style;
-                vs.width = 50; vs.unityTextAlign = TextAnchor.MiddleRight; vs.marginRight = 8;
+                vs.width = valueW; vs.unityTextAlign = TextAnchor.MiddleRight; vs.marginRight = 8;
                 var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
                 var bst = b.style;
                 bst.width = 30; bst.height = 16; bst.unityTextAlign = TextAnchor.MiddleCenter;
@@ -955,10 +962,11 @@ internal static class Hover
         }, keep);
     }
 
-    private static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
+    internal static string Num(float v) => float.IsNaN(v) || float.IsInfinity(v) ? "-" : Mathf.Abs(v) >= 100 ? v.ToString("0", CultureInfo.InvariantCulture)
         : Mathf.Abs(v) < 1 && v != 0 ? v.ToString("0.00", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
-    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f)
+    // wide: how wide a name is as FM draws it, where that was measured; else it is estimated, on the wide side
+    internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f, Func<string, float> wide = null)
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -1002,7 +1010,7 @@ internal static class Hover
         for (int i = 0; i < n; i++)
         {
             mids[i] = (-90 + (i + 0.5f) * step) * Mathf.Deg2Rad;
-            sizes[i] = new Vector2(PizzaLabels.TextW(slices[i].Label, labelSize), labelSize * 1.3f);
+            sizes[i] = new Vector2(wide != null ? wide(slices[i].Label) : PizzaLabels.TextW(slices[i].Label, labelSize), labelSize * 1.3f);
         }
         float cw = canvas.style.width.value.value, chh = canvas.style.height.value.value;
         var rects = PizzaLabels.Place(c, R, 8f, mids, sizes, new Rect(0, 0, cw > 0 ? cw : c.x * 2, chh > 0 ? chh : c.y * 2), split);

@@ -21,7 +21,8 @@
 .olr-neg-title-bar.olr-neg-title-bar.olr-neg-title-bar { height: 34px; flex-shrink: 0; align-items: center; margin: 0; padding: 0 12px; border-bottom-width: 1px; border-bottom-color: var(--olr-line); }
 .olr-neg-title.olr-neg-title.olr-neg-title { -unity-font-definition: var(--thematic-sm-family); -unity-font-style: normal; font-size: 14px; }
 .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 28px; flex-direction: row; align-items: center; justify-content: space-between; align-self: stretch; padding: 0 10px; border-radius: 4px; background-color: rgba(0, 0, 0, 0); }
-.olr-neg-odd.olr-neg-odd.olr-neg-odd { background-color: rgba(227, 232, 238, 0.04); }
+/* every other line has the tint of the player header's */
+.olr-neg-tool .olr-neg-odd.olr-neg-odd.olr-neg-odd { background-color: rgba(157, 185, 218, 0.075); }
 .olr-neg-on #contents { flex-direction: column; align-items: stretch; padding: 8px 12px 12px 12px; margin: 0; }
 .olr-neg-sub.olr-neg-sub.olr-neg-sub { font-size: 14px; color: var(--olr-text); margin: 8px 10px 4px 10px; -unity-font-style: bold; }
 .olr-neg-info #cell-button { margin: 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
@@ -37,7 +38,6 @@
 .olr-neg-one .olr-neg-title-bar.olr-neg-title-bar.olr-neg-title-bar { display: none; }
 /* (FM keeps 32 units free above it, written into the card itself) */
 .olr-neg-one .olr-np-spread.olr-np-spread.olr-np-spread { flex-grow: 1; justify-content: space-evenly; margin-top: -32px; }
-.olr-neg-one .olr-np-expected.olr-np-expected.olr-np-expected { margin-left: 24px; }
 .olr-neg-one #states-templates-tile-content { padding: 0 18px 12px 18px; }
 .olr-neg-one .olr-neg-on.olr-np.olr-np { margin-top: -8.5px; margin-bottom: -8.5px; border-radius: 0; border-width: 0 1px; }
 .olr-neg-one .olr-np-first.olr-np-first.olr-np-first,
@@ -49,9 +49,9 @@
 .olr-neg-one .olr-np-head.olr-np-head.olr-np-head { display: flex; align-self: stretch; flex-shrink: 0; width: 100%; height: 38px; margin: 0; padding: 8px 0 0 0; border-top-width: 1px; border-top-color: var(--olr-line); font-size: 16px; color: var(--olr-text); -unity-font-style: bold; -unity-text-align: middle-left; }
 .olr-neg-on .olr-np-head.olr-np-head.olr-np-head { width: auto; margin: 0 18px; }
 .olr-neg-one .olr-np #contents { padding: 0 18px 12px 18px; }
-.olr-neg-one .olr-np .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 22px; padding: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-one .olr-np .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 24px; margin: 0 -12px; padding: 0 12px; }
 .olr-neg-one .olr-neg-info { flex-direction: row; flex-wrap: wrap; align-content: flex-start; margin-top: -4px; }
-.olr-neg-one .olr-neg-info .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 18px; align-self: auto; margin: 0 16px 0 0; }
+.olr-neg-one .olr-neg-info .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 18px; align-self: auto; margin: 0 16px 0 0; padding: 0; }
 /* a signing has two budgets: closer together, FM's costs to come beside the button */
 .olr-neg-tool .olr-neg-sub.olr-neg-sub.olr-neg-sub { margin: 2px 0 0 0; }
 .olr-neg-tool #olr-nb-later { position: absolute; left: 172px; right: 0; top: 100%; height: 22px; margin-top: 12px; }
@@ -59,15 +59,14 @@
 #contract-negotiation-visible .olr-np-first #layout-tile-base-container { bottom: -24px; }
 #contract-negotiation-visible .olr-np-mid.olr-np-mid { margin-top: 8px; margin-bottom: -16px; }
 #contract-negotiation-visible .olr-np-last.olr-np-last { margin-top: 0; }
-.olr-neg-one .olr-np-keys { height: 196px; flex-grow: 1; align-self: stretch; flex-shrink: 0; margin: 6px 0 12px 0; }
+.olr-neg-one .olr-np-keys { height: 166px; flex-grow: 1; align-self: stretch; flex-shrink: 0; margin: 6px 0 12px 0; }
 #contract-promises-visible .olr-np-keys { display: none; }
 
-/* the budgets: name over amount, side by side */
-.olr-neg-tool .olr-nb-list { flex-direction: row; flex-wrap: wrap; align-content: flex-start; }
+/* the budgets: a line each, on the transfer page with what the offer leaves of it (the plugin's) in its second half */
+.olr-neg-tool .olr-nb-list { flex-direction: column; }
 .olr-neg-tool .olr-nb-extra { display: none; }
-.olr-neg-tool .olr-nb-item.olr-nb-item.olr-nb-item { width: 33%; height: 74px; margin: 0; flex-direction: column; align-items: flex-start; justify-content: flex-start; }
-.olr-neg-tool .olr-nb-item #Frame { flex-direction: column; align-items: flex-start; }
-.olr-neg-tool .olr-nb-item .heading-md.heading-md.heading-md { font-size: 13px; color: var(--olr-soft); -unity-font-style: normal; margin: 0; }
+.olr-neg-tool .olr-nb-list .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 24px; }
+.olr-neg-tool .olr-nb-list .olr-neg-fact #Frame { flex-grow: 1; flex-direction: row; align-items: center; justify-content: space-between; margin: 0; }
 
 /* ---- the player's report and the staff report */
 /* as FM has them, for the other screens these cards are on */
@@ -86,19 +85,21 @@
 .olr-neg-tool .olr-nr-mark { flex-grow: 1; margin-left: 8px; align-items: flex-start; justify-content: center; }
 .olr-neg-tool .olr-nr-line #AgeEtc { flex-grow: 0; flex-shrink: 0; }
 .olr-neg-tool .olr-nr-body #layout-divider-solid-horizontal-3 { display: none; }
-.olr-neg-tool .olr-nr-list #data_display-cell-icon-string-transfer-value-unpacked { margin: 2px 0 0 -4px; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-tool .olr-nr-list #data_display-cell-icon-string-transfer-value-unpacked { margin: 3px 0 0 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
 
-/* facts two by two, a caption over each figure */
-.olr-neg-tool .olr-neg-facts.olr-neg-facts.olr-neg-facts { flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-self: stretch; }
-.olr-neg-tool .olr-neg-fact.olr-neg-fact.olr-neg-fact { width: 50%; height: 50px; flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: 0; background-color: rgba(0, 0, 0, 0); }
-.olr-neg-tool .olr-neg-fact .sitext.sitext.sitext { font-size: 16px; -unity-font-style: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
-.olr-neg-tool .olr-neg-fact .olr-neg-cap.olr-neg-cap.olr-neg-cap { height: 19px; font-size: 13px; color: var(--olr-soft); -unity-font-style: normal; }
+/* facts as the player header has them: a name at the left, its figure at the right. The tint reaches 12 past the text on both sides,
+   so names stand under the headings */
+.olr-neg-tool .olr-neg-facts.olr-neg-facts.olr-neg-facts { flex-direction: column; align-self: stretch; flex-shrink: 0; margin-bottom: 8px; }
+.olr-neg-tool .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 28px; flex-direction: row; align-items: center; align-self: stretch; justify-content: space-between; margin: 0 -12px; padding: 0 12px; border-radius: 4px; }
+.olr-neg-tool .olr-neg-pair.olr-neg-pair.olr-neg-pair { height: 30px; padding: 0; }
+.olr-neg-tool .olr-neg-fact .sitext.sitext.sitext { font-size: 15px; -unity-font-style: normal; color: var(--olr-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
+.olr-neg-tool .olr-neg-fact .olr-neg-cap.olr-neg-cap.olr-neg-cap { flex-grow: 1; flex-shrink: 0; margin-right: 12px; font-size: 14px; color: var(--olr-soft); }
 .olr-neg-fact #CellButton { height: 24px; }
 .olr-neg-tool .olr-neg-fact #IconStyleSetter,
 .olr-neg-tool .olr-neg-fact #SIStyleSetter_IconStyle { display: none; }
 
 .olr-neg-one .olr-nr-band.olr-nr-band.olr-nr-band { height: 98px; margin: 0 -18px 10px -18px; }
-#contract-negotiation-visible .olr-np-first .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 44px; }
+#contract-negotiation-visible .olr-np-first .olr-neg-fact.olr-neg-fact.olr-neg-fact { height: 25px; }
 
 /* ---- the transfer card */
 .olr-neg-band.olr-neg-band.olr-neg-band { height: 104px; flex-shrink: 0; align-items: center; padding: 0 20px; overflow: hidden; }

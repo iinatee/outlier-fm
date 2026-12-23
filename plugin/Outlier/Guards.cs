@@ -73,6 +73,14 @@ internal static class Guards
                 (tag.Length > 0 ? ", " + tag : "")).ToUpperInvariant();
     }
 
+    // The same said as a sentence, on the profile: "664 minutes, against 22 attacking mids in your league (Eredivisie)".
+    public static string ProfileCaption(string pos, string lens, int minutes, int peers, string league, bool ours)
+    {
+        string tag = SampleTag(peers), where = string.IsNullOrEmpty(league) ? InLeague("", ours) : league.Length > 24 ? league : $"{InLeague("", ours)} ({league})";
+        string s = $"{(minutes < 0 ? "Minutes not known" : minutes == 1 ? "1 minute" : minutes + " minutes")}, against {peers} {Group(pos, peers)} in {where}";
+        return s + (string.IsNullOrEmpty(lens) ? "" : $", by {lens} measures") + (tag.Length > 0 ? $" ({tag})" : "");
+    }
+
     // ---- a peer distribution strip (0.8.1, WTS idea 6) ----
     // Places on a 0..1 strip, better to the right (a lower-is-better measure is turned round): every peer, the
     // median and the player. The range is the peers' and the player's lowest to highest; all equal = the middle.

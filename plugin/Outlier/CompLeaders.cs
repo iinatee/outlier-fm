@@ -302,6 +302,19 @@ internal static class CompLeaders
         return true;
     }
 
+    // The same ranking for the competition's page as Outlier draws it whole (CompSite): the best at each measure, once the league has been read
+    // and ranked; null until then.
+    internal static List<(string Label, float Value, League.Known Who)> Firsts(bool withBall, float now)
+    {
+        if (!League.Ready) return null;
+        RankStep(now);
+        if (_rankedReads != League.Reads) return null;
+        var o = new List<(string, float, League.Known)>();
+        foreach (var (label, key) in withBall ? LeagueLeaders.WithBall : LeagueLeaders.WithoutBall)
+            if (Ranked.TryGetValue(key, out var r) && r.Top.Count > 0 && r.Top[0].Tag is League.Known k) o.Add((label, r.Top[0].Values[r.Mi], k));
+        return o;
+    }
+
     // True while the panel is being made or waits for its pictures.
     private static bool Build(float now)
     {

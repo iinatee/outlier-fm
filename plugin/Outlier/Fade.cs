@@ -142,7 +142,7 @@ internal static class Fade
         // 0.12: so are the pages that come after the first one on them (Negotiation.Turns)
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
-        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element)); } catch { }
+        try { club = !proc && (ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element)); } catch { }
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
@@ -199,6 +199,14 @@ internal static class Fade
         {
             if (card == null || !CardsSeen.Add(card.Pointer)) return;   // FM's second hook call for the same card
             if (CardsSeen.Count > 300) { CardsSeen.Clear(); CardsSeen.Add(card.Pointer); }
+            // Outlier's own cards in FM's frame (tactics.py): out of sight until FM has filled their lists, and the chart is there
+            string own = card.hierarchy.parent?.name;
+            if (own == "OlrPlayerCard" || own == "OlrRolesCard")
+            {
+                Func<bool> done = own == "OlrPlayerCard" ? InstructionData.Ready : () => true;
+                if (Within(card) != null) { Await(card, done); _cards++; return; }
+                if (Whole(card, done, PageReveal.RealCap, 0.14f)) { _cards++; return; }
+            }
             if (In(card, 0.14f)) _cards++;
         }
         catch { }

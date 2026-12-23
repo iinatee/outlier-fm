@@ -26,12 +26,12 @@ AVERAGE, TRAINING, INJURY = (b'811fb08fa30b5a94d9649e9000dbb878', b'7b4b2c7b31a7
                              b'19f88d07672dce249820bddf6ab8e840')                                             # takes classes from
 TEXT_MARGIN = 'margin-horizontal-global-gap-regular'
 
-# template: how many rating bubbles it holds (FM 27.2.1; the player profile's two are Outlier's copy of the shared ones)
+# template: how many rating bubbles it holds (FM 27.2.1)
 RATINGS = {
     GLOBAL: {'data_display-average_rating-default-default': 2, 'PlayerMatchRatingCell': 1, 'CalendarFixtureRatingRow': 1,
              'RefereeInfo': 1, 'TopPerformers_4x2': 4, 'MatchDugoutEvent_Substitution_4x4': 2,
              'MatchDugoutEvent_Substitution_4x8': 2},
-    GAMEWORLD: {'PlayerAttributesLargeBlock': 2, 'PlayerLoanReportTile_2x2': 1, 'PlayerLoanReportTile_4x2': 1,
+    GAMEWORLD: {'PlayerLoanReportTile_2x2': 1, 'PlayerLoanReportTile_4x2': 1,
                 'SquadOverviewPlayerBlock': 1, 'SquadOverviewPlayerBlockSmall': 1, 'SquadOverviewPlayerBlock-Compact': 1,
                 'NationAwardWinnersRowSmall': 1, 'NationAwardWinnersRowMedium': 1, 'NationAwardWinnersRowLarge': 1,
                 'CompetitionSiteAboutAwardWinnersTile_2x2': 1, 'CompetitionSiteAboutAwardWinnersTile_4x2': 1,
