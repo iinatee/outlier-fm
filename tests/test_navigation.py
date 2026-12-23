@@ -136,3 +136,10 @@ def test_every_page_in_the_list_has_a_tooltip():
     cards = re.findall(r'\("(\w+)", "(\w+)"\)', block)
     assert [k for _, k in cards] == [m[0] for m in N.MAIN]
     assert all(button == N.KEEPS.get(key, f'Olr{key}Button') for button, key in cards)
+
+
+def test_the_open_pages_name_is_the_one_heading():
+    """page_heading and news_home (navigation.py): the plugin and the sheet know nothing of them but the lower header"""
+    assert re.search(r'\.olr-news-home (\.site-header-container){3} \{\s*height: 132px', CSS)
+    src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
+    assert "head.add_class(row[0], 'olr-hide')" in src and "page.add_class(root[0], 'olr-news-home')" in src
