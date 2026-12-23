@@ -524,6 +524,9 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 }
 
 .olr-nav-sub.olr-nav-sub {
+    height: 24px;          /* FM's own, set in the template until 0.17 (navigation.py, tab_line) */
+    min-height: 24px;
+    max-height: 24px;
     background-color: rgba(29, 38, 50, 0.55);
     border-width: 1px;
     border-color: var(--olr-border);
