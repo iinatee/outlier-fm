@@ -81,6 +81,8 @@ internal static class Settings
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("SmoothScreens", "A screen FM opens appears once, filled, with one fade: it stays out of sight for the few frames FM needs to fill it, about a third of a second at most (0.6 s where the game itself stalls). Off: it is there at once and fills in view. Goes with Transitions."),   // 0.10.17
         new("FullHeight", "Pages of tiles fill the screen down to its foot: each row of tiles is a little higher than FM's. Off: FM's rows, with the same empty strip above and below them. On screens as wide as 21:9 only."),   // 0.12
+        new("GapScroll", "The mouse wheel scrolls a page of tiles in the gaps between its tiles too, not only over them. Off: over the tiles only, as FM has it."),   // 0.13
+        new("HandCursor", "The hand over everything a click does something on: the pictures, words and boxes lying on a button too, where FM shows the arrow. Off: FM's own.", "hand"),   // 0.13
         new("MouseSideButtons", "The mouse's side buttons: forward presses Continue (as Space), back goes back (as Escape or the left arrow). For this session only; FM's key settings are not changed. Off: FM's own (forward goes forward a screen, back does nothing)."),
     };
 

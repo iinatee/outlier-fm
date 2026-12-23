@@ -17,6 +17,7 @@
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/MarkBook.cs" Link="Plugin/MarkBook.cs" />
+    <Compile Include="../Outlier/PageTable.cs" Link="Plugin/PageTable.cs" />
     <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
@@ -38,11 +39,11 @@
     <Compile Include="../Outlier/PointNames.cs" Link="Plugin/PointNames.cs" />
     <Compile Include="../Outlier/OfferFigures.cs" Link="Plugin/OfferFigures.cs" />
     <Compile Include="../Outlier/BackRule.cs" Link="Plugin/BackRule.cs" />
+    <Compile Include="../Outlier/HandRule.cs" Link="Plugin/HandRule.cs" />
     <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
-    <Compile Include="../Outlier/PageHold.cs" Link="Plugin/PageHold.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
     <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />
     <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
@@ -74,6 +75,7 @@
     <Compile Include="../Outlier/ScoutingPlan.cs" Link="Plugin/ScoutingPlan.cs" />
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
+    <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />
     <Compile Include="../Outlier/FeedbackFacts.cs" Link="Plugin/FeedbackFacts.cs" />
     <Compile Include="../Outlier/FeedbackPlan.cs" Link="Plugin/FeedbackPlan.cs" />
     <Compile Include="../../tools/club-preview/Feedbacks.cs" Link="Plugin/Feedbacks.cs" />

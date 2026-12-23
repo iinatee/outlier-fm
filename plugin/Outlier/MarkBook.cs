@@ -46,6 +46,7 @@ internal sealed class MarkBook
     internal sealed class Page
     {
         public string Id = "", Title = "", Guid = "", Career = ""; public uint Uid;
+        public string Lacks;                                        // not in the file: what it was kept without (Check), null: nothing
         public readonly List<Arg> Args = new();
         public bool OfOne => Args.Any(a => a.Kind == 'r');          // about one club, player...: only in the career it was made in
         public bool Same(Page o) => Uid == o.Uid && Args.Count == o.Args.Count && Args.All(a => o.Args.Any(a.Same)) && (!OfOne || Career == o.Career);
@@ -194,9 +195,16 @@ internal sealed class MarkBook
 
     internal Page Find(Page like) => Pages.Values.FirstOrDefault(p => p.Same(like));
 
-    // A page of his own, to the end of category g (-1: the one for his own pages)
+    // A page of his own, to the end of category g (-1: the one for his own pages). One of the same page that can't be opened for want
+    // of what it was about is mended by it, where it stands.
     internal string Keep(Page p, int g)
     {
+        if (Pages.Values.FirstOrDefault(x => x.Lacks != null && x.Uid == p.Uid) is { } old)
+        {
+            p.Id = old.Id; p.Title = Clean(p.Title); Pages[p.Id] = p;
+            if (g >= 0 && g < Groups.Count && !Groups[g].Marks.Contains(p.Id)) Put(p.Id, g);
+            return p.Id;
+        }
         int n = 1;
         while (Pages.ContainsKey("p" + n) || Groups.Any(x => x.Marks.Contains("p" + n))) n++;
         p.Id = "p" + n; p.Title = Clean(p.Title);
@@ -216,12 +224,41 @@ internal sealed class MarkBook
 
     // ---- a page as a bookmark ----------------------------------------------------------------------------------------------------
 
-    // A part of the page's own (its open tab, the day looked at): without it the page still opens, at its start.
-    internal static bool Loose(string name)
+    // What was found under one name of the page. Live: there, but it only means something while the game runs (a tactic, an offer).
+    internal enum State { Absent, Nothing, Live, Kept }
+    internal readonly record struct Got(State State, char Kind = ' ', string Value = "");
+    internal sealed record Taken(List<Arg> Args, string Why, string Said);       // Why "": all it needs is here. Said: for the log
+
+    // 0.13: a page is kept with all it needs or not at all. 0.12 kept a club's page without its club, and FM then opened the page of
+    // no club: empty (Nathan, 23 Dec 04:45). What FM can do without is left out where the page has nothing there or it can't be kept.
+    internal static Taken Take(PageTable.Need[] needs, Func<string, Got> on)
     {
-        name = (name ?? "").ToLowerInvariant();
-        return name.Contains("tab") || name.Contains("index") || name.Contains("day") || name.Contains("year") || name.Contains("view") || name.Contains("filter") || name.StartsWith("selected") || name.StartsWith("isonmain") || name.StartsWith("openedfrom") || name == "grouptoopen";
+        var args = new List<Arg>(); string why = ""; var said = new List<string>();
+        foreach (var n in needs)
+        {
+            var g = on(n.Name);
+            said.Add(n.Name + "=" + g.State switch { State.Kept => g.Kind + g.Value, State.Nothing => "nothing", State.Live => "can't be kept", _ => "not there" });
+            if (g.State == State.Kept) args.Add(new(n.Name, g.Kind, g.Value));
+            else if (n.Must && why == "") why = g.State == State.Live ? "FM can't open this from a bookmark" : Word(n.Name) is { } w ? "Couldn't read which " + w : "Couldn't read all of this page";
+        }
+        return new(args, why, string.Join(" ", said));
     }
+
+    private static string Word(string need) => need.ToLowerInvariant() switch
+    {
+        "club" or "teamcontainer" or "buyingclub" => "club", "team" or "nationalteam" or "ntcontainer" => "team", "comp" => "competition", "player" or "selectedplayer" => "player",
+        "person" => "person", "human" or "manager" => "manager", "nation" => "nation", "continent" => "continent", _ => null,
+    };
+
+    // What a kept page can't be opened without and doesn't have; null: it has it all
+    internal static string Lacks(Page p, PageTable.Need[] needs)
+    {
+        foreach (var n in needs ?? Array.Empty<PageTable.Need>())
+            if (n.Must && !p.Args.Any(a => a.Name.Equals(n.Name, StringComparison.OrdinalIgnoreCase))) return n.Name;
+        return null;
+    }
+    internal static string Without(string need) => Word(need) is { } w ? "Saved without its " + w : "Saved without all it needs";
+    internal void Check(Func<uint, PageTable.Need[]> needs) { foreach (var p in Pages.Values) p.Lacks = Lacks(p, needs(p.Uid)); }
 
     // What isn't on the page's own list of what it needs is kept only where it says which tab is open
     internal static bool Tab(string name) => (name ?? "").ToLowerInvariant().Contains("tab");

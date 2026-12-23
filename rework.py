@@ -1606,9 +1606,10 @@ def _fixed_rows(t, want, size, old=None):
 def half_row_tables(ctx):
     """A5 S27 family (dumps s41-prev, s41-form). PreviousMeetingsTile_8x4 (Fixture Schedule): rows 52 in a 240 px list =
     4.6 rows; rows 48 = five whole rows. PlayerFormTile_8x4 (profile Form): two tables with no row size (FM default
-    ~30) in a 134.5 px list = 4.45 rows; rows 33.5 = four whole rows."""
+    ~30) in a 134.5 px list = 4.45 rows; rows 27.5 under the lower cards of patches.form_tiles_cards = all five (Nathan 23 Dec
+    04:45: "Form also shouldn't be cut off or scroll"; four rows of 33.5 before)."""
     done = []
-    for name, want, size, old in (('PreviousMeetingsTile_8x4', 1, 48.0, 52.0), ('PlayerFormTile_8x4', 2, 33.5, 0.0)):
+    for name, want, size, old in (('PreviousMeetingsTile_8x4', 1, 48.0, 52.0), ('PlayerFormTile_8x4', 2, 27.5, 0.0)):
         t = ctx.tree(name)
         if not t: print('SKIP: no', name); continue
         n = _fixed_rows(t, want, size, old)

@@ -220,7 +220,7 @@ internal static class CompPage
             var s = _wait.style;
             s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = 0; s.bottom = 0;
             s.alignItems = Align.Center; s.justifyContent = Justify.Center;
-            Loader.Into(_wait, 308f, true);
+            Loader.Into(_wait, 245f, true);
             KeyFindings.Lbl(_wait, "Loading competitions", 14, new Color(0.62f, 0.73f, 0.85f)).style.marginTop = 16;
             box.Add(_wait);
             Fade.In(_wait, 0.2f);

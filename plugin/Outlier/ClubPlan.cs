@@ -187,7 +187,7 @@ internal static class ClubPlan
         var e = Shown(f);
         float r = Tab(t, iw - 8, "Expected", f.ShowExpected, "show:expected", Accent(f));
         r = Tab(t, r, "Last played", !f.ShowExpected, "show:played", Accent(f));
-        if (e.Said != "") T(t, 150, 9, r - 160, e.Said, 13, Soft, false, 1);
+        if (e.Said != "" && (e.Men.Count > 0 || !e.Average)) T(t, 150, 9, r - 160, e.Said, 13, Soft, false, 1);
         const float lh = 62;
         float lw = iw / 3;
         bool tight = lw < 265;     // beside the main page list: the figure stands over the name's end, not beside it
@@ -235,7 +235,7 @@ internal static class ClubPlan
         float iw = w - 2, ih = h - 2;
         b.Draw = p => Sheet.Pitch(p, iw, ih);
         var men = e.Men;
-        bool rated = men.Any(m => m.Rating > 0);
+        bool rated = e.Average || men.Any(m => m.Rating > 0);       // averages have their room from the start, so nothing moves when they come
         float figures = rated ? FigureH : 0;
         var (d, at) = Lay(men.Select(m => without && m.Out != 0 ? m.Out : m.In != 0 ? m.In : m.Out).ToList(), men.Select(OnShirt).ToList(), iw, ih, side, figures);
         for (int i = 0; i < men.Count; i++)
@@ -265,17 +265,17 @@ internal static class ClubPlan
             }
             Marks(m.Goals, "game-concepts-goal_small", ty - 2);
             Marks(m.Assists, "game-concepts-assist_small", ty + (m.Goals > 0 ? 14 : -2));
-            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d + 2, TipTitle = m.P.Name, Tip = About(m) });
+            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d + 2, TipTitle = m.P.Name, Tip = About(m, e.Average) });
         }
     }
     private static string OnShirt(Man m) => m.Shirt != "" ? m.Shirt : m.P.Name;
-    private static List<(string, string)> About(Man m)
+    private static List<(string, string)> About(Man m, bool average)
     {
         var o = new List<(string, string)>();
         string a = Spots.Name(m.In), b = Spots.Name(m.Out);
         o.Add(("Position", a == b || b == "" ? a : $"{a}, {b} without the ball"));
         if (m.No > 0) o.Add(("Shirt number", m.No.ToString(Inv)));
-        if (m.Rating > 0) o.Add(("Rating", m.Rating.ToString("0.00", Inv)));
+        if (m.Rating > 0) o.Add((average ? "Average rating" : "Rating", m.Rating.ToString("0.00", Inv)));
         if (m.Goals > 0) o.Add(("Goals", m.Goals.ToString(Inv)));
         if (m.Assists > 0) o.Add(("Assists", m.Assists.ToString(Inv)));
         return o;
