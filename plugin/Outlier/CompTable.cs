@@ -176,6 +176,7 @@ internal static class CompTable
         _side = Host("olr-comptable-side", _card); _lists = new ClubView("olr-comptable-lists", Part, Clicked); _side.Add(_lists.Root);
         _under.style.display = DisplayStyle.None;
         Place();
+        if (_block == null) return;   // left to FM: too little room
         Listen();
     }
     private static VisualElement Host(string name, VisualElement into)
