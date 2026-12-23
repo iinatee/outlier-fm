@@ -138,9 +138,18 @@
 
 /* 23 Dec, the player's page (playerpage.pro_con): the round ground of a pro's icon, and of a con's */
 .olr-pc-disc {
-    background-color: rgb(27, 90, 57);
+    background-color: rgb(16, 54, 37);
 }
 
 .olr-pc-cons .olr-pc-disc {
-    background-color: rgb(106, 40, 45);
+    background-color: rgb(66, 24, 30);
+}
+
+/* the squad list beside it (playerpage.squad_row): the player the page is about, as a key attribute is marked */
+.olr-sq-row {
+    border-left-color: rgba(0, 0, 0, 0);
+}
+.olr-sq-row.player-comparison-row-highlighted.player-comparison-row-highlighted.player-comparison-row-highlighted {
+    background-color: rgb(51, 65, 82);
+    border-left-color: rgb(185, 211, 243);
 }
