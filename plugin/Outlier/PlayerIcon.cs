@@ -447,6 +447,7 @@ internal static class PlayerIcon
             bool showing = false;
             try { showing = vis != null && vis.IsVisible && vis.ActiveTooltip != null && tip != null && vis.ActiveTooltip.Pointer == tip.Pointer; } catch { }
             if (showing) { ic.EnterAt = 0; ic.ShownAt = now; if (_shows++ < 3) Out.Line("playericon: FM showed the card on hover"); continue; }
+            if (vis == null && tip != null && !ic.Empty && ic.Man != null && Alive(ic)) vis = MakeFrame(ic);
             if (tip == null || vis == null) { ic.EnterAt = 0; if (_shows++ < 6) Out.Line($"playericon: hover: no {(tip == null ? "tooltip" : "tooltip frame")}"); continue; }
             if (ic.Empty) { ic.EnterAt = 0; continue; }
             // a card made again on this hover: shown the frame its player is there (looked at every frame, 3 s at most)
@@ -456,6 +457,23 @@ internal static class PlayerIcon
             try { vis.Show(ic.Holder, tip); ic.ShownAt = now; if (_shows++ < 6) Out.Line("playericon: card shown by the fallback"); }
             catch (Exception e) { if (_shows++ < 6) Out.Line("playericon: hover show: " + e.Message); }
         }
+    }
+
+    // 0.19 (Nathan 23 Dec 19:49, Competition Analytics: "Fix the pop up"; "FM's player card isn't available here"): FM makes its one
+    // tooltip frame when the first tooltip of a session is shown, and until then there is none to show a card in: whichever icon was
+    // hovered before any of FM's own tooltips came to nothing, on every page. FM's manipulator (on the icon since Target) shows it
+    // the way FM does, and that makes the frame.
+    private static int _frames;
+    private static Tooltip.Visuals MakeFrame(Icon ic)
+    {
+        if (_frames >= 5) return null;
+        _frames++;
+        try { ic.Man.Show(); }
+        catch (Exception e) { Out.Line("playericon: FM's tooltip frame: " + Hover.FirstLine(e.Message)); }
+        Tooltip.Visuals v = null;
+        try { v = Tooltip.s_visuals; } catch { }
+        Out.Line($"playericon: FM had no tooltip frame yet (none of its own tooltips shown so far): {(v != null ? "made by FM on this hover" : "still none")}");
+        return v;
     }
 
     // The card's player, read FM's way (the tooltip's "binding" node): false when the node has gone (FM destroyed the

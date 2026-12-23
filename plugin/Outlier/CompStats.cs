@@ -28,7 +28,7 @@ internal static class CompStats
     // The Data Hub's tab: after FM's seven (0 to 6)
     internal const int HubTab = 7;
 
-    private static readonly (int Type, string Key)[] ManTypes = { (2, "goals"), (5, "assists"), (27, "rat"), (12, "pom"), (20, "cs") }, TeamTypes = { (54, "xg"), (55, "xga"), (41, "cs"), (24, "yel"), (28, "poss") };
+    private static readonly (int Type, string Key)[] ManTypes = { (2, "goals"), (5, "assists"), (27, "rat"), (12, "pom"), (20, "cs") }, TeamTypes = { (54, "xg"), (55, "xga"), (41, "cs"), (24, "yel"), (25, "red"), (28, "poss") };
     private const int TeamGoals = 15;
 
     private sealed class Man_ { public CsPlayer P = new(); public TypedValue Src; public CsTeam Team; public bool Asked; }
@@ -37,7 +37,7 @@ internal static class CompStats
     private sealed class Reading
     {
         public readonly CsFacts F = new(); public ClubAsk A = new(Part); public TypedValue Comp; public ClubAsk.Place At;
-        public float From, StillAt; public int Was = -1, Go, Bump, Graphs = -1; public bool Old, Begun = true;
+        public float From, StillAt; public int Was = -1, Go, Bump, Graphs = -1, Season = -1; public bool Old, Begun = true;
         public readonly List<CompRow> Table = new(), Other = new();              // Other: of a stage that is not the present one
         public readonly Dictionary<(int, int), CsTeam> Teams = new(); public readonly Dictionary<(int, int), Man_> Men = new();
         public readonly Dictionary<CsPlayer, Man_> By = new(); public readonly Dictionary<string, int> Rows = new();
@@ -66,6 +66,7 @@ internal static class CompStats
     {
         Drop(); HubGone(); Watch.Drop(); foreach (var r in Seen) r.A.End(); Seen.Clear(); _left = null; Own.R = Hub.R = null;
         _compsA?.End(); _compsA = null; Comps.Clear(); _compsAt = -1f; _chosen = null; _ahead?.A.End(); _ahead = null; _graphs?.End(); _graphs = null; _graphsAsked = false; Known.Clear();
+        foreach (var b in Books) b.A.End(); Books.Clear();
     }
     public static void Stale() { foreach (var r in Seen) r.Old = true; if (Own.R != null) Own.R.Old = true; if (Hub.R != null) Hub.R.Old = true; if (_ahead != null) _ahead.Old = true; _compsOld = true; _graphsAsked = false; }
 
@@ -78,6 +79,7 @@ internal static class CompStats
             if (_found != null) Page(now);
             else if (Stage.On) Live(now);
             HubTick(now);
+            if (Books.Count > 0 && Idle.Take(now, out long until)) Listen(now, until);
         }
         catch (Exception e)
         {
@@ -367,6 +369,60 @@ internal static class CompStats
         s.Next = null;
     }
 
+    // ---- which figures FM has -----------------------------------------------------------------------------------------------------------------------------------------------------
+    //
+    // FM lists its figures of a competition by number, a group at a time, and says each one's name. Once a session, for the log only: what further
+    // columns and lists the page can have (Nathan 23 Dec 19:49: "Do we not want more stats?"). 0.17 stopped at the first answer and had none.
+    private sealed class Book { public ClubAsk A = new(Part); public string Side = ""; public float From, StillAt; public int Was = -1; public readonly HashSet<int> Types = new(); public readonly SortedDictionary<int, string> Names = new(); public readonly List<string> Groups = new(); }
+    private static readonly List<Book> Books = new();
+    private static bool _listed;
+
+    private static void Learn(TypedValue comp, float now)
+    {
+        _listed = true;
+        foreach (string side in new[] { "PlayerStats", "TeamStats" })
+        {
+            var b = new Book { Side = side, From = now, StillAt = now }; Books.Add(b); var a = b.A; a.At = PlaceOf(comp);
+            void One(double n)
+            {
+                int type = (int)n;
+                if (double.IsNaN(n) || type < 0 || type > 2000 || b.Types.Count >= 200 || !b.Types.Add(type)) return;
+                a.Text(comp, (side == "TeamStats" ? "TopTeamStat" : "PlayerTopStats") + ".ShortString", s => { if (s != "") b.Names[type] = s; }, false, PlaceOf(comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(-1))));
+            }
+            void Group(TypedValue group) => a.List(comp, side + "Type", rows =>
+            {
+                foreach (var row in rows) { double n = ClubAsk.Number(row); if (!double.IsNaN(n)) One(n); else a.Num(row, "PropertyValue", One, false); }
+            }, false, PlaceOf(comp, ("statcategory", group)));
+            a.List(comp, side + "DropdownCategories", rows =>
+            {
+                foreach (var row in rows)
+                {
+                    double n = ClubAsk.Number(row);
+                    Group(Fm.Rewrap(row));
+                    if (!double.IsNaN(n)) { Group(TypedValue.Create((int)n)); continue; }
+                    a.Text(row, "DisplayValue", s => { if (s != "" && !b.Groups.Contains(s)) b.Groups.Add(s); }, false);
+                    a.Num(row, "PropertyValue", v => Group(TypedValue.Create((int)v)), false);
+                }
+            }, false, most: 20);
+        }
+    }
+
+    private static void Listen(float now, long until)
+    {
+        for (int i = Books.Count - 1; i >= 0; i--)
+        {
+            var b = Books[i];
+            b.A.Pump(until);
+            int v = b.A.Version + b.A.Count;
+            if (v != b.Was) { b.Was = v; b.StillAt = now; }
+            if (!b.A.Empty || now - b.From < 2f || (now - b.StillAt < 1f && now - b.From < 15f)) continue;       // most ways of asking are never answered: quiet for a second is all there is
+            Books.RemoveAt(i);
+            Out.Line($"{Part}: FM's list of {b.Side}: {b.Types.Count} numbers, {b.Names.Count} named; groups: {(b.Groups.Count == 0 ? "not named" : string.Join(", ", b.Groups))}");
+            foreach (var part in b.Names.Select(q => q.Key + " " + q.Value).Chunk(30)) Out.Line($"{Part}: {b.Side}: {string.Join("; ", part)}");
+            b.A.End();
+        }
+    }
+
     private static ClubAsk.Place PlaceOf(TypedValue comp, params (string, TypedValue)[] more) =>
         ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, more.Append(("comp", comp)).Append(("competition", comp)).ToArray());
     private static ClubAsk.Place Figure(Reading r, int type) => PlaceOf(r.Comp, ("type", TypedValue.Create(type)), ("stage", TypedValue.Create(-1)));
@@ -489,6 +545,7 @@ internal static class CompStats
             + $"tabs {string.Join(", ", TabsOf(f))}{(r.Begun ? "" : "; not begun")}; not answered: {(r.A.AllIn ? "none" : r.A.Missing)}");
         // nothing is listened to once it is known: hundreds of figures FM would go on telling of
         r.A.End(); r.A = new ClubAsk(Part) { At = r.At }; r.Was = 0;
+        if (!_listed && f.Teams.Count > 0) Learn(r.Comp, now);
     }
 
     // From the answers to what the page says
@@ -519,7 +576,7 @@ internal static class CompStats
         f.Mixed = f.Teams.Count > 0 && goals.Count > 0 && !SameGames(f.Teams, goals); f.Qualifying = goals.Count > f.Teams.Count;
         f.TableIn = f.PlayersIn = true;
         f.None = !r.Begun && f.Players.Count == 0;
-        r.Graphs = -1;
+        r.Graphs = -1; r.Season = -1;
     }
 
     // ---- the figures of the Data Hub's graphs -------------------------------------------------------------------------------------------------------------------------------------------------
@@ -544,6 +601,33 @@ internal static class CompStats
             if (!double.IsNaN(v)) Known[key] = (games, v); else if (Known.TryGetValue(key, out var was) && was.Games == games) v = was.V;
             if (double.IsNaN(v)) t.Graph.Remove(g); else t.Graph[g] = v;
         }
+    }
+
+    // What Outlier has read of the own league's players for its scores (League): their figures a 90, of all club competitions together, for those with
+    // enough minutes to say something. Nothing is asked of FM for it.
+    private static void Season(Reading r)
+    {
+        var f = r.F;
+        if (r.Season == League.Reads || f.Mixed || f.Teams.Count < 2 || !League.Ready || !Same(r.Comp, ClubOurs.Comp)) return;
+        r.Season = League.Reads; r.Bump++; long began = System.Diagnostics.Stopwatch.GetTimestamp();
+        f.Players.RemoveAll(p => p.Extra);
+        foreach (var p in f.Players) foreach (string k in League.Measures.Select(m => m.Key)) p.V.Remove(k);
+        int nm = League.Measures.Length, all = 0, met = 0;
+        foreach (var t in f.Teams)
+        {
+            if ((League.TeamPlayers(t.Who.Name) ?? (t.Who.Brief != "" ? League.TeamPlayers(t.Who.Brief) : null)) is not { } men) continue;
+            foreach (var k in men)
+            {
+                if (k.Values == null || k.Values.Length <= nm + 1 || !(k.Values[nm + 1] >= League.MinMinutes) || k.Src == null) continue;
+                CsPlayer p = null;
+                if (ClubAsk.Record(k.Src) is { Kind: >= 0 } id && r.Men.TryGetValue(id, out var m)) { p = m.P; met++; }
+                if (p == null) { p = new CsPlayer { Extra = true, Team = t, Ours = t.Ours }; try { p.Who.Ref = k.Src.Get(); } catch { } f.Players.Add(p); }
+                if (!p.Who.Is) p.Who.Raw = p.Who.Name = k.Name;
+                for (int i = 0; i < nm; i++) if (!float.IsNaN(k.Values[i]) && !float.IsInfinity(k.Values[i])) p.V[League.Measures[i].Key] = k.Values[i];
+                all++;
+            }
+        }
+        Note($"{f.Comp.Name}: {all} players with {League.MinMinutes} minutes or more from the league's read, {met} of them in FM's lists, in {(System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000.0 / System.Diagnostics.Stopwatch.Frequency:0.0} ms; tabs {string.Join(", ", MenTabsOf(f))}");
     }
 
     // The page was opened before Team Analytics was: FM is asked for the graphs it has there, once until the next Continue
@@ -587,6 +671,7 @@ internal static class CompStats
             if (g.Y != "" && named.All(d => !double.IsNaN(d.Y))) { ClubFigures.Feed(g.Comp + ", " + g.Time, g.Y, named.Select(d => (d.Team, (float)d.Y))); fed++; }
         }
         Fill(r);
+        Season(r);
         Note($"the graphs' figures asked of FM: {Drawn.Count} graphs, {fed} figures of every club after {(now - _graphsAt) * 1000:0} ms ({_graphs.Count} asks); tabs {string.Join(", ", TabsOf(r.F))}; not answered: {(_graphs.AllIn ? "none" : _graphs.Missing)}");
         _graphs.End(); _graphs = null; Drawn.Clear();
     }
@@ -620,6 +705,7 @@ internal static class CompStats
         // drawn once it is whole, or when it is time to say that it is being read
         if (!f.Settled && now - s.OpenedAt < FirstAt) return;
         Fill(r);
+        Season(r);
         int tint = ClubTint.Version * 1000 + (s.Hub ? _compsVersion : 0);
         if (tint != s.Tint) { s.Tint = tint; s.Built = -1; }
         if (s.Built < 0 || s.Built != r.Bump && now - s.DrawnAt >= 0.05f && !s.View.Busy)
