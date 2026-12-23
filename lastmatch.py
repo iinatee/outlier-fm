@@ -200,11 +200,11 @@ HOLD, GAP, TEXT, LIST = 12.0, 18.0, 276.0, 273.0                                
 SOFT = (0.184, 0.231, 0.29, 1.0)
 
 
-def _sized(ctx, card, size):
+def _sized(ctx, layout, part, size):
     """a pop-up of one part: FM gives it the size of its grid, and takes the template whose size its part has"""
     if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
-    o, d = ctx.objs.get(card + 'GridComposition'), ctx.objs.get(card + 'GridElementDescription')
-    if o is None or d is None: raise Unexpected(f'no {card}')
+    o, d = ctx.objs.get(layout), ctx.objs.get(part)
+    if o is None or d is None: raise Unexpected(f'no {layout}')
     tt, dt = o.read_typetree(), d.read_typetree(); g = _only(tt['m_gridComponents'], 'its part'); w, h = size
     own, all_ = _only(g['m_gridElementConfigs'], 'its template'), dt['<Configurations>k__BackingField']
     if own['Size'] != {'x': 12, 'y': 8}: raise Unexpected(f"its part is {own['Size']}")
@@ -214,7 +214,7 @@ def _sized(ctx, card, size):
 
 
 @patch(TILE_LAYOUTS, 'Pass Map pop-up: as wide and as low as what is in it')
-def pass_size(ctx): return _sized(ctx, 'PassMaps_Card', POP)
+def pass_size(ctx): return _sized(ctx, 'PassMaps_CardGridComposition', 'PassMaps_CardGridElementDescription', POP)
 
 
 def _line(b, parent, at):

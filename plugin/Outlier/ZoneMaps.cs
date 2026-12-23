@@ -84,13 +84,13 @@ internal static class ZoneMaps
     // FM binds a list: the zone list on the flat pitch, or the zone list inside the box picture
     private static void ListBound(StreamedListView __instance)
     {
-        try { if (!MatchMode.Live && __instance != null && __instance.ClassListContains("zone_map_container")) See(__instance, Kind.Flat); }
+        try { if (!MatchMode.Live && __instance != null && __instance.ClassListContains("zone_map_container")) See(__instance, Kind.Flat); else if (!MatchMode.Live && __instance != null && __instance.ClassListContains("olr-sp-said")) SetPiecePage.Bound(__instance); }
         catch (Exception e) { if (_errNotes++ < 6) Out.Line("zones: " + e.Message); }
     }
 
     private static void WrappedBound(WrappedObjectList __instance)
     {
-        try { if (!MatchMode.Live && __instance != null && __instance.ClassListContains("first-contact-zone-bars")) See(__instance, Kind.Box); }
+        try { if (!MatchMode.Live && __instance != null && __instance.ClassListContains("first-contact-zone-bars") && !SetPiecePage.Pop(__instance)) See(__instance, Kind.Box); }
         catch (Exception e) { if (_errNotes++ < 6) Out.Line("zones: " + e.Message); }
     }
 
@@ -599,7 +599,8 @@ internal static class ZoneMaps
     private static void DrawBox(Z z, VisualElement plot, List<Zone> zones)
     {
         float pw = z.W, ph = z.H;
-        var b = ZoneText.BoxPlan(pw, ph, KeyH);
+        bool told = SetPieceNotes.On && SetPieceNotes.Page(z.Pitch);        // the page of set pieces says under the map what it shows
+        var b = ZoneText.BoxPlan(pw, ph, told ? 0f : KeyH);
         float lw = z.AX1 - z.AX0, lh = z.AY1 - z.AY0;
         foreach (var q in zones)   // FM's zones keep their shares of its list, which is its penalty area
         {
@@ -611,7 +612,7 @@ internal static class ZoneMaps
             foreach (var q in zones) Box(p, q.X0 + 1.5f, q.Y0 + 1.5f, q.X1 - 1.5f, q.Y1 - 1.5f, Hex(Scale.Band((int)MathF.Round(q.V)), 0.42f), 3f);
             BoxPitch(p, pw, b);
         }, z.Keep);
-        var key = KeyFindings.Lbl(plot, "% of first contacts won in each zone", 12f, Soft);
+        var key = KeyFindings.Lbl(plot, told ? "" : "% of first contacts won in each zone", 12f, Soft);
         var ks = key.style;
         ks.position = Position.Absolute; ks.left = 0; ks.right = 0; ks.top = 0; ks.height = KeyH - 4f;
         ks.whiteSpace = WhiteSpace.NoWrap;

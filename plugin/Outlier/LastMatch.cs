@@ -693,6 +693,7 @@ internal static class LastMatch
         var bar = g.Tile.Q(Prefix + "bar", (string)null); var list = g.Tile.Q(Prefix + "list", (string)null);
         string line = bar == null ? "" : Dump.Plain(Last(bar)?.text ?? "");
         if (bar != null && (g.Line == null || line != g.Line)) { g.Line = line; Title(g.Tile, bar, "Pass map", WithScore(line)); }
+        if (g.Faces == 0) SetPiecePage.Wrap(g.Tile.Q("AnalystRemapper", (string)null));
         if (list == null) return;
         if (list.Q(ShownName, (string)null) == null)
         {
@@ -725,7 +726,7 @@ internal static class LastMatch
     }
 
     // the last text under an element
-    private static TextElement Last(VisualElement e)
+    internal static TextElement Last(VisualElement e)
     {
         for (int i = e.hierarchy.childCount - 1; i >= 0; i--)
         {

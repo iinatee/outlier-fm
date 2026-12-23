@@ -292,11 +292,11 @@
   margin-bottom: 8px;
 }
 
-/* that page's four graphs are one height, and all start right under their names: the words of SetPieceNotes.cs stand under them,
-   185 of the six rows (setpieces.py) */
+/* that page's four graphs are one height, and all start right under their names: the words of SetPieceNotes.cs stand under them
+   (setpieces.py) */
 .olr-fullrow .olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
   width: 464px;
-  height: 236px;
+  height: 190px;
   margin-bottom: 6px;
 }
 
@@ -307,13 +307,8 @@
 
 .olr-fullrow .olr-nocaption .olr-scatter-chart {
   flex-grow: 0;
-  min-height: 236px;
-  max-height: 236px;
-}
-
-/* FM's insights at the foot of that page: one line over them, across the page */
-#DataHubTabsContent .olr-sp-foot.olr-sp-foot.olr-sp-foot.olr-sp-foot {
-  border-top-color: rgb(47, 59, 74);
+  min-height: 190px;
+  max-height: 190px;
 }
 
 /* Set Piece Analysis' row of four (navigation.set_piece_row): to the row's right end, and the 16 FM leaves under its tiles */
