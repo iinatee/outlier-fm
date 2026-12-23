@@ -1,7 +1,7 @@
 """The player overview, as Nathan's old skin had it (22 Dec 2026 22:18: "I really like this overview from my old skin, in place of
 what we've currently got. Just appropriated for what we're already using."; 22:25 he chose "Build both" for the drawing). Two places:
  * the head of a player's profile (FM's report-player-banner-max, the widest of its three; PlayerReportHeader holds it): the
-   player with face and shirt | the facts in pairs, two columns of six rows | the coach's or scout's verdict, the badges, Actions;
+   player with Actions, face and shirt | the facts in pairs, two columns of six rows | the coach's or scout's verdict, the badges;
  * the top of the player pop-up (report-player-banner-tooltip), across the whole card: the player | the facts | current and
    potential ability in words, which the Coach Report panel beside it had (patches.TIP_PLAN gives the banner its room).
 The arrangement is a drawing of our own; every element is one of FM's, with FM's own data.
@@ -331,13 +331,15 @@ def profile(ctx):
     value = _parent(t, _parent(t, _text_of(t, 'person.transfervaluerange.TransferValueRangeString')))
     flags = _parent(t, _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges')); actions = _only(t.named('FrameActions'), 'Actions')
     # the player
-    who = b.box(root, 'olr-ov-card', 'olr-ov-who', name='OlrPlayer'); _move(t, name, who)
+    who = b.box(root, 'olr-ov-card', 'olr-ov-who', name='OlrPlayer')
+    top = b.box(who, 'row-direction-normal', 'align-items-start', 'flex-no-shrink-class'); _move(t, name, top); _move(t, actions, top)      # Nathan 23 Dec 04:45
+    ink.put(actions, flex_shrink=0, margin_top=-3.0, margin_bottom=-4.0)      # 31 high: the face keeps its height
     _set(t, text, IgnoreEmbeddedDataStyling=1); _dress(t, text, ['global-text-primary', 'margin-right-global-gap-regular', 'fm-universe-20px', 'content-wrap']); t.refs[text]['data']['m_RuleIndex'] = -1
-    t.add_class(name, 'flex-no-shrink-class'); t.refs[name]['data']['m_RuleIndex'] = -1; ink.put(name, max_width=342.0, min_height=24.0)      # FM's was 24 high, one line
+    t.refs[name]['data']['m_RuleIndex'] = -1; ink.put(name, flex_shrink=1, min_width=129.0, max_width=228.0, min_height=24.0)      # FM's was 24 high, one line; under 129 wide, Actions stands above the face
     t.add_class(_parent(t, _parent(t, _only(_instances(t, 'data_display-player-report-header-squad-number'), 'number'))), 'flex-no-shrink-class')
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
     about = b.box(body, 'olr-ov-about', 'align-self-stretch')
-    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), max_width=124.0, margin_top=4.0)
+    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0)      # a line without room goes past the card's edge, whole
     for line in (b.text(about, 'person.Personality', 'body-md', SOFT), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
                  b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0)
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
@@ -381,7 +383,9 @@ def profile(ctx):
     _dress(t, _copy(t, b.risk, _only((r for r in b.risk.refs if b'Player.InjuryRiskLevel' in _reads(b.risk, r)), 'injury risk'), c, b._id()), [VALUE])
     _uneven(b, right)
     # the verdict
-    says = b.box(root, 'olr-ov-card', 'olr-ov-says', name='OlrVerdict'); r = _report_names(b, says, name='OlrReport')
+    says = b.box(root, 'olr-ov-card', 'olr-ov-says', name='OlrVerdict')
+    if ctx.aspect == '16:9': ink.put(says, width=240.0)      # the name beside Actions has the difference
+    r = _report_names(b, says, name='OlrReport')
     title = _only((x for x in b.scout.refs if b'report.ReportTitle' in _reads(b.scout, x)), 'heading')
     _set(t, b.own(r, b.scout, title, 'report.ReportTitle', 'tile-title-color', 'condensed-xs-regular'), TextCase=1)
     not_yet, scouted, coach = _reported(b, r, 'olr-ov-line', inner=('olr-ov-line',))
@@ -393,7 +397,6 @@ def profile(ctx):
     ask, _, _ = _reported(b, _report_names(b, may), 'flex-no-shrink-class', inner=())
     club = _only((r for r in b.scout.refs if _kind(b.scout, r) == 'BindableSwitchElement' and _path(b.scout, r) == 'team.IsClub'), 'Scout button')
     _copy(t, b.scout, club, ask, b._id())
-    _move(t, actions, end)
     for part in old: _cut(t, part)
     ink.save(); t.save(); return '3 cards'
 
