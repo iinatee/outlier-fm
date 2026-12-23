@@ -19,6 +19,9 @@ OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose f
 
 # (sheet, selector, {property: value or None} or None), applied in order.
 USS_EDITS = {'21:9': [], '16:9': [
+    # Player overview: the profile chart shares its column with the traits here, with no room to give the names over and under
+    # the wheel their full height (playerpage.state)
+    ('styles/profile.uss', '.olr-pf-radar .spider-chart-label-name.spider-chart-label-name.spider-chart-label-name', None),
     # Around The World: 21:9's four columns need 1,988 units at their least (feature 670, More Stories 240, transfers
     # 342, competition hub 700, gaps 36) and the 16:9 page is 577.5 units narrower. The hub keeps the width of FM's
     # four-column league table (330) and shares what is left with More Stories (least 200): 1,578 at their least.
