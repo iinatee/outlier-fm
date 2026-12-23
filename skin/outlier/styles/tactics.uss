@@ -56,7 +56,7 @@
 
 .olr-ti-pairs .olr-ti-o.olr-ti-o.olr-ti-o {
     margin: 0 4px 4px 0;
-    padding: 0 6px;
+    padding: 0 4px;
 }
 
 .olr-out .olr-apply {
