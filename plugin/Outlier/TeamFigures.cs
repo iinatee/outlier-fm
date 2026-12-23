@@ -198,7 +198,7 @@ internal static class TeamFigures
         s.paddingTop = 10; s.paddingBottom = 12; s.paddingLeft = 14; s.paddingRight = 14;
         b.Host.Add(p);
 
-        var head = Row(p, 26);
+        var head = Row(p, 32);
         var title = new Label("How It Is Working") { pickingMode = PickingMode.Ignore };
         title.AddToClassList("fm-universe-20px"); title.AddToClassList("olr-side-word");
         var ts = title.style; ts.marginLeft = 0; ts.paddingLeft = 0; ts.flexGrow = 1;

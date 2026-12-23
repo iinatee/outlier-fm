@@ -2,8 +2,12 @@
 23 Dec 2026: "a picture for each instruction", then "this should be a positional selection ... lay it out like a pitch" for GK
 Distribution and "make sure role pills are all the same size"). Imported at the end of patches.py; styles in styles/tactics.uss.
 
-Team Instructions was a page of tiles that show one value each and open a pop-up to change it. It is now the pitch and, beside it,
-every instruction with its choices in view: one click sets one. In and Out of Possession stay two sides of one page.
+Team Instructions was a page of tiles that show one value each and open a pop-up to change it. It is now the pitch, how it is working
+(plugin: TeamFigures.cs) and every instruction with its choices in view, each as large as it needs: one click sets one. In and Out of
+Possession stay two sides of one page. The lines of engagement and defence lie over the page's own pitch.
+Player instructions and roles are one card each with both sides of the game on it. A side has its colour everywhere: blue with the ball,
+orange-brown without it (theme.uss --olr-side; the class olr-out turns what is in it). Nathan on 0.12.0: "needs to be a clearer contrast
+between in and out of possession"; he chose drawing v8 "as drawn", then "slightly less harsh on the colours".
  * An instruction = a module: its name (opens FM's own pop-up, with the descriptions), FM's picture of the choice that is set, and
    FM's own list of choices (SIRadioGroup, bound as in FM's pop-up), so the names, their order and what is allowed stay FM's.
  * Progress Through, Overlap, Underlap and GK Distribution are places on a pitch, as FM's pop-ups for them have it: made of FM's
