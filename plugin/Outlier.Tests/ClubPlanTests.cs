@@ -9,6 +9,17 @@ public class ClubPlanTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257.5f, 859.7f }, new object[] { 2061.5f, 889f }, new object[] { 1980f, 840f }, new object[] { 2400f, 1000f } };
 
+    // What stands beside a #FirstTeam in FM's own pages (27.2.1). 0.10.15 to 0.10.23 took each of them for a club's page
+    [Theory]
+    [InlineData(true, "FirstTeam Divider1 About Divider2 TransferHistory Divider3 News BottomBarExpandCollapseSwitch")]   // a club's page
+    [InlineData(true, "FirstTeam Divider2 TransferHistory Divider3 News")]                                                // the same on a smaller screen
+    [InlineData(true, "FirstTeam Divider2 News")]
+    [InlineData(false, "FirstTeam")]                          // your squad's page, Team News, offering players out: a tile by itself
+    [InlineData(false, "FirstTeam SecondTeam YouthTeam")]     // Club Info
+    [InlineData(false, "FirstTeam SecondTeam")]               // a youth tile
+    [InlineData(false, "FirstTeam  About ")]                  // a national team's page
+    public void OnlyAClubsPageIsTakenForOne(bool clubs, string row) => Assert.Equal(clubs, ClubPlan.IsClubs(row.Split(' ')));
+
     [Theory, MemberData(nameof(Sizes))]
     public void EveryBoxIsInsideItsParent(float w, float h)
     {

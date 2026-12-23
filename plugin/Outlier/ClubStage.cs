@@ -48,6 +48,16 @@ internal sealed class ClubStage
         card.hierarchy.Add(e);
     }
 
+    // Is this #FirstTeam a club's page's (ClubPlan.IsClubs)?
+    internal static bool Clubs(VisualElement first)
+    {
+        var row = first?.hierarchy.parent;
+        if (row == null) return false;
+        var names = new List<string>();
+        for (int i = 0; i < row.hierarchy.childCount && i < 12; i++) names.Add(row.hierarchy[i].name);
+        return ClubPlan.IsClubs(names);
+    }
+
     internal static bool Showing(VisualElement e)
     {
         if (e?.panel == null) return false;
@@ -133,13 +143,15 @@ internal sealed class ClubWatch
     private const float Wait = 0.1f, Give = 1.5f;
     private const int Looks = 3;
     private readonly string _root, _context, _part;
+    private readonly Func<VisualElement, bool> _is;          // whether a part of that name is the page's own
     private VisualElement _page;
     private float _at, _next;
     private int _looks;
     private bool _held, _straight;     // _straight: its tiles were there as it was announced; then no other page is ever waited for
     public string Said = "";
 
-    public ClubWatch(string root, string context, string part) { _root = root; _context = context; _part = part; }
+    public ClubWatch(string root, string context, string part, Func<VisualElement, bool> itsOwn = null) { _root = root; _context = context; _part = part; _is = itsOwn; }
+    private VisualElement Part(VisualElement page) => page.Q(_part, (string)null) is { } p && (_is == null || _is(p)) ? p : null;
 
     private static VisualElement Named(VisualElement e, string name, int depth)
     {
@@ -155,7 +167,7 @@ internal sealed class ClubWatch
         _page = null;
         var root = Named(element, _root, 0);
         if (root == null) return null;
-        if (element.Q(_part, (string)null) is { } p) { _straight = true; hold(element); return p; }
+        if (Part(element) is { } p) { _straight = true; hold(element); return p; }
         if (_context != null && Fm.Context(root, _context, out _, false, root.hierarchy.parent) == null) return null;
         _page = element; _at = Time.realtimeSinceStartup; _looks = 0;
         _held = !_straight;
@@ -170,7 +182,7 @@ internal sealed class ClubWatch
         if (_page == null || !_held && now < _next) return null;
         _next = now + 0.1f;
         _looks++;
-        var p = _page.Q(_part, (string)null);
+        var p = Part(_page);
         if (p != null) { Said = $"its tiles came {(now - _at) * 1000:0} ms after the page"; _page = null; return p; }
         if (_looks >= Looks && now - _at > Wait) _held = false;
         if (now - _at > Give) _page = null;

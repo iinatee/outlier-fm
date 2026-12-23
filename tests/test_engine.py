@@ -56,6 +56,7 @@ def test_the_command_line_takes_the_shape_anywhere(monkeypatch):
     import pytest
     got = []
     monkeypatch.setattr(patches, 'run', lambda src, out, aspect: got.append((src, out, aspect)) or [])
+    monkeypatch.setattr(patches, 'unsafe', lambda orig, out: [])
     for argv in (['patch', 'a', 'b', '--aspect', '16:9'], ['--aspect', '16:9', 'patch', 'a', 'b'],
                  ['patch', '--aspect', '16:9', 'a', 'b'], ['patch', 'a', 'b', '--aspect=16:9'], ['patch', 'a', 'b']):
         patches.main(argv)
@@ -63,6 +64,13 @@ def test_the_command_line_takes_the_shape_anywhere(monkeypatch):
     for argv in (['patch', 'a', 'b', '--aspect'], ['patch', 'a', '--aspect', '16:9']):
         with pytest.raises(SystemExit): patches.main(argv)      # no shape given / no output folder: nothing runs
     assert len(got) == 5
+
+
+def test_a_build_fm_could_not_run_fails(monkeypatch):
+    import pytest
+    monkeypatch.setattr(patches, 'run', lambda src, out, aspect: [])
+    monkeypatch.setattr(patches, 'unsafe', lambda orig, out: ['a fault'])
+    with pytest.raises(SystemExit, match='could not run'): patches.main(['patch', 'a', 'b'])
 
 
 def test_ctx_carries_aspect():

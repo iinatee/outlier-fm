@@ -1582,11 +1582,18 @@ patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, 
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it
 
 
+def unsafe(orig, out, log=print):
+    """what FM could not run in the bundles just written (tools_bindings.py): any of it can close the game"""
+    import tools_bindings
+    return tools_bindings.check(orig, out, log)
+
+
 def main(argv):
     aspect, argv = _aspect(argv)
     if len(argv) == 3 and argv[0] == 'patch':
         written = run(argv[1], argv[2], aspect=aspect)
         print(f'{len(written)} bundle(s) written')
+        if unsafe(argv[1], argv[2]): sys.exit('FM could not run this build: see each FAULT above')
     elif len(argv) == 2 and argv[0] == 'check':
         res = roundtrip(argv[1])
         if not all(ok for ok, _ in res.values()): sys.exit(1)

@@ -67,7 +67,7 @@ internal static class ClubPage
     private sealed class Deal_ { public TypedValue Src; public double Fee = double.NaN; public bool Loan, Asked; public Move M = new(); }
     private sealed class Deals { public readonly List<Deal_> In = new(), Out = new(); public int InN = -1, OutN = -1; public double InSum = double.NaN, OutSum = double.NaN; public bool GotIn, GotOut, Names; public ClubAsk.Place At; public float Asked = Time.realtimeSinceStartup; }
 
-    private static readonly ClubWatch Watch = new("BindingRoot", "club", "FirstTeam");
+    private static readonly ClubWatch Watch = new("BindingRoot", "club", "FirstTeam", ClubStage.Clubs);
     // Club > Overview (0.10.17, Nathan 22 Dec 20:31 "Nothing seems different for my own"): your club's page in its place, FM's behind a button
     private const string HomeTile = "ClubScreenOverviewBlock";
     private static readonly ClubWatch HomeWatch = new("TeamAndPersonRemapper", null, HomeTile);
@@ -120,7 +120,7 @@ internal static class ClubPage
         if (Stage.On && Stage.Found.Pointer == first.Pointer) { _shown = _r != null && Stage.View.Any && !Stage.View.Busy; return; }
         if (_found != null && _found.Pointer == first.Pointer) return;
         bool home = first.name == HomeTile;
-        if (home && !Settings.On("ClubOverviewOwn")) return;
+        if (home ? !Settings.On("ClubOverviewOwn") : !ClubStage.Clubs(first)) return;
         if (_parked != null && _parked.Found.Pointer == first.Pointer) return;   // Live brings it back
         var card = ClubStage.CardOf(first);
         if (card == null) { _left = first; if (!home) ClubSite.Notice(first); return; }

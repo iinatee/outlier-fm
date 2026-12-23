@@ -272,6 +272,7 @@ def install_layouts(game, bdir, st, aspect='21:9'):
     try:
         say('  Patching (this takes a minute)...')
         written = eng.run(orig, out, log=lambda m: say('    ' + m), aspect=aspect)
+        if eng.unsafe(orig, out, log=lambda m: say('    ' + m)): raise SystemExit('  FM could not run these layouts, so none were installed.')
         for b in targets:
             if b in written:
                 shutil.copyfile(os.path.join(out, b), os.path.join(lay, b)); st['patched'][b] = sha(os.path.join(lay, b))

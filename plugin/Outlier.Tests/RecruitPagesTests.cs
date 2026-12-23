@@ -75,6 +75,31 @@ public class RecruitPagesTests
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));
     }
 
+    // Nathan's 0.10.23 picture: four buttons in one row, of three kinds. One size, one line, and nothing on them but their words
+    [Theory, MemberData(nameof(Sizes))]
+    public void The_buttons_under_a_target_are_one_row(float w, float h)
+    {
+        int rows = 0;
+        foreach (var (name, page) in Recruits.Pages(w, h))
+        {
+            var judge = page.Kids.FirstOrDefault(k => k.Key == "judge");
+            var row = judge?.Kids?.Where(b => b.Act != null && (b.Act.Id is 0 or RecruitDraw.Do.Offer or RecruitDraw.Do.Scout or RecruitDraw.Do.StopScout or RecruitDraw.Do.Plan)).OrderBy(b => b.X).ToList();
+            if (row == null || row.Count == 0) continue;
+            rows++;
+            Assert.Equal(4, row.Count);
+            Assert.Equal(new[] { "Make Offer", row[1].Act.Id == RecruitDraw.Do.Scout ? "Scout" : "Stop Scouting", "Add to Plan", "Actions" }, row.Select(b => b.Act.Text));
+            Assert.Single(row.Select(b => (b.Y, b.H)).Distinct());
+            Assert.True(row.Max(b => b.W) - row.Min(b => b.W) < 4, name);
+            for (int i = 1; i < row.Count; i++) Assert.Equal(8.0, row[i].X - row[i - 1].X - row[i - 1].W, 1);
+            foreach (var b in row)
+            {
+                Assert.Null(b.Kids); Assert.Null(b.Text); Assert.Null(b.Art); Assert.Null(b.Icon);
+                Assert.DoesNotContain(judge.Kids, o => !ReferenceEquals(o, b) && o.X < b.X + b.W && o.X + o.W > b.X && o.Y < b.Y + b.H && o.Y + o.H > b.Y);
+            }
+        }
+        Assert.True(rows > 0);
+    }
+
     // What is made later lies on top, and takes the mouse where it takes any at all: a hover icon under it would never open its card
     [Theory, MemberData(nameof(Sizes))]
     public void Nothing_lies_over_a_hover_icon(float w, float h)

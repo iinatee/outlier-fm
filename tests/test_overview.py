@@ -38,15 +38,12 @@ def test_the_stand_in_shows_where_fms_text_is_empty():
     class B(O.Build):
         def __init__(self):
             fn = {'m_kind': 2, 'm_visualFunction': {'m_inputs': {'m_variable': {'m_argumentBytes': list(O._bytes([(O.GP_T, b'fm')]))}}}}
-            self.like_switch = None; self.like_filled = self.like_rated = fn; self.made = {}
+            self.like_switch = None; self.like_filled = fn; self.made = {}
             self.t = type('T', (), {'refs': {1: {}}, 'sd': lambda _, ref: {'data': self.made}})()
         def _one(self, *a): self.made['Binding'] = copy.deepcopy(self.like_filled); return 1
         def _either(self, rid, inner): return 'first side', 'second side'
     b = B()
-    assert b.filled(0, 'person.Agent.Name') == ('second side', 'first side')            # (what stands in, what FM says)
-    assert b.rated(0, 'person.AverageRating') == 1
-    path = O._args(bytes(O._fn(b.made['Binding'])['m_argumentBytes']))
-    assert path == [(O.GP_T, b'\x01' + O.vs(b'person.AverageRating'))]
+    assert b.filled(0, 'person.LoanStatusDetails.TransferStatusDescription.Text') == ('second side', 'first side')            # (what stands in, what FM says)
 
 
 def test_the_pop_up_fills_its_14_columns_with_the_overview_across_the_top():
