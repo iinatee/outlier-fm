@@ -269,7 +269,7 @@ internal sealed class ClubView
     // the faces, badges and icons bring sizes and margins of their own: a row of their own keeps them out of the page's
     private static VisualElement Row(VisualElement e, Bx b) { e.style.flexDirection = FlexDirection.Row; return e; }
 
-    private static TextAnchor Anchor(Bx b) => b.Wrap ? b.Align < 0 ? TextAnchor.UpperLeft : b.Align > 0 ? TextAnchor.UpperRight : TextAnchor.UpperCenter
+    private static TextAnchor Anchor(Bx b) => b.Wrap && !b.Mid ? b.Align < 0 ? TextAnchor.UpperLeft : b.Align > 0 ? TextAnchor.UpperRight : TextAnchor.UpperCenter
         : b.Align < 0 ? TextAnchor.MiddleLeft : b.Align > 0 ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
 
     private static TextElement Words(VisualElement into, Bx b)
