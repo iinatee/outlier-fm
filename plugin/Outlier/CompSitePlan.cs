@@ -689,4 +689,17 @@ internal static class CompSitePlan
 
     // FM writes a loss in brackets where the page has a minus
     internal static string Minus(string s) => s.Length > 2 && s[0] == '(' && s[^1] == ')' ? "-" + s.Substring(1, s.Length - 2) : s;
+
+    // The club with the lowest figure, from FM's whole list; null while a club of the league is missing in it: the lowest may be that one's
+    internal static CompLead Least(List<CompLead> rows, int teams)
+    {
+        CompLead least = null; double low = double.MaxValue; int n = 0;
+        foreach (var q in rows)
+        {
+            if (!q.Who.Is || !double.TryParse(q.Value.Replace(',', '.'), System.Globalization.NumberStyles.Float, Inv, out double v)) continue;
+            n++;
+            if (v < low) { low = v; least = q; }
+        }
+        return teams > 0 && n >= teams ? least : null;
+    }
 }

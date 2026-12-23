@@ -545,7 +545,7 @@ internal static class CompSite
                     a.Named(row, "Team", q.Who, 0, true, at); a.Text(row, "Team.ShortName", s => q.Who.Brief = s, false, at);
                     a.Text(row, "StatValue.DisplayValue", s => q.Value = s, true, at);
                 }
-            }, true, at, 3);
+            }, true, at, type == 55 && f.League ? 40 : 3);   // FM has the most expected against first: the least is at the other end
         }
     }
 
@@ -724,12 +724,12 @@ internal static class CompSite
             foreach (var q in g.L.Rows) q.Ours = f.IsUs(q.Who);
         }
         f.Clubs.Clear();
-        foreach (var g in by.Take(5)) if (g != null) { g.L.Aside = f.Clubs.Count == 0 ? "Teams" : ""; f.Clubs.Add(g.L); }
+        foreach (var g in by.Take(5)) if (g != null) { var l = new CompList { Title = g.L.Title, Aside = f.Clubs.Count == 0 ? "Teams" : "", In = g.L.In }; l.Rows.AddRange(g.L.Rows.Take(3)); f.Clubs.Add(l); }
         f.Best = null;
         if (f.Per90.Count == 0) return;
         f.Best = new CompList { Title = "Teams", In = r.Teams.Any(g => g.L.In) };
         foreach (int i in new[] { 0, 5, 1, 2, 3 })
-            if (by[i]?.L.Rows.FirstOrDefault(q => q.Who.Is) is { } first)
+            if (by[i] != null && (i == 3 ? CompSitePlan.Least(by[i].L.Rows, f.Table.Count) : by[i].L.Rows.FirstOrDefault(q => q.Who.Is)) is { } first)
                 f.Best.Rows.Add(new CompLead { Team = true, Who = first.Who, Value = first.Value, Ours = first.Ours, Label = CompSitePlan.TeamFigure(by[i].Head) is { Label: not "" } t ? t.Label : by[i].Head });
     }
 

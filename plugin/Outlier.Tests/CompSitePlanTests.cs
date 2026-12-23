@@ -245,4 +245,14 @@ public class CompSitePlanTests
         var all = All(CompSitePlan.Build(f, 2061, 889)).Select(b => b.Text).ToList();
         Assert.Contains("Transfers not known", all); Assert.DoesNotContain("No transfers yet", all);
     }
+
+    // 0.14: "xG against" named the club with the most, beside lists that name the best
+    [Fact]
+    public void TheLeastExpectedAgainstIsNamedOnlyFromTheWholeList()
+    {
+        CompLead L(string n, string v) => new() { Who = new Named(n), Value = v };
+        var rows = new System.Collections.Generic.List<CompLead> { L("Go Ahead Eagles", "12.79"), L("AZ", "4.85"), L("Ajax", "6.10") };
+        Assert.Equal("AZ", CompSitePlan.Least(rows, 3).Who.Name);
+        Assert.Null(CompSitePlan.Least(rows, 18));
+    }
 }
