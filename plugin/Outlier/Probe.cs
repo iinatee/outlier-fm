@@ -279,6 +279,26 @@ internal static class Fm
 
     public static Il2CppSystem.ReadOnlySpan<char> Span(string s) => Il2CppSystem.MemoryExtensions.AsSpan(s);
 
+    // One of FM's value types that holds a reference (BindingPath: one string), put in a list of FM's. Such a type is a class in the
+    // interop DLLs, and their own list.Add hands FM the address of its box in place of the value in it: FM then took the box's type for
+    // the text, and closed when it read it (0.10.22, Targets and Player Database; tools/interop-check finds these). So the value is
+    // passed as FM passes it, and looked at in the list before anything of FM's reads it.
+    public static unsafe void AddValue<T>(Il2CppSystem.Collections.Generic.List<T> list, T item) where T : Il2CppSystem.ValueType
+    {
+        IntPtr to = IL2CPP.Il2CppObjectBaseToPtrNotNull(list), value = IL2CPP.il2cpp_object_unbox(IL2CPP.Il2CppObjectBaseToPtrNotNull(item));
+        IntPtr add = IL2CPP.il2cpp_class_get_method_from_name(IL2CPP.il2cpp_object_get_class(to), "Add", 1), fault = IntPtr.Zero;
+        if (add == IntPtr.Zero) throw new MissingMethodException("FM's list has no Add");
+        void** args = stackalloc void*[1];
+        args[0] = (void*)value;
+        IL2CPP.il2cpp_runtime_invoke(add, to, args, ref fault);
+        Il2CppException.RaiseExceptionIfNecessary(fault);
+        uint align = 0;
+        int size = IL2CPP.il2cpp_class_value_size(Il2CppClassPointerStore<T>.NativeClassPtr, ref align), at = list.Count - 1;
+        byte* there = *(byte**)(to + 2 * IntPtr.Size) + 4 * IntPtr.Size + at * size;      // the list's array, its first field (as List.Add in FM's code has it), past the array's own head
+        if (!new ReadOnlySpan<byte>(there, size).SequenceEqual(new ReadOnlySpan<byte>((void*)value, size))) throw new InvalidOperationException("the value did not reach FM's list whole");
+        GC.KeepAlive(list); GC.KeepAlive(item);
+    }
+
     // One-shot read of an absolute binding path.
     public static void Once(string path, Action<TypedValue> sink)
     {

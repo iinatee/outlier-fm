@@ -40,7 +40,8 @@ foreach (var t in plugin.MainModule.GetTypes())
             if (i.Operand is not MethodReference call) continue;
             read++;
             string from = call.DeclaringType.Namespace ?? "";
-            if (from.StartsWith("System")) continue;                 // .NET's own collections hold the wrapper itself: fine
+            // .NET's own collections hold the wrapper itself, and Fm.AddValue is what passes such a value right: fine
+            if (from.StartsWith("System") || from == "Outlier") continue;
             var given = call.Parameters.Select(p => Meant(p.ParameterType, call)).FirstOrDefault(Wrapped);
             if (given == null && call.DeclaringType is GenericInstanceType a && a.ElementType.Name.StartsWith("Il2CppReferenceArray") && Wrapped(a.GenericArguments[0])) given = a.GenericArguments[0];
             if (given == null) continue;

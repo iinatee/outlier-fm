@@ -146,11 +146,11 @@ internal sealed class FmButton
     }
 
     // FM's menu for the player, as its Actions button opens it
-    private PluginContextMenuBindings Menu()
+    internal static PluginContextMenuBindings Menu()
     {
         var menu = new PluginContextMenuBindings();
         var paths = new Il2CppSystem.Collections.Generic.List<BindingPath>();
-        paths.Add(new BindingPath(Player[0]));
+        Fm.AddValue(paths, new BindingPath(Player[0]));
         menu.BindingPaths = paths;
         menu.MouseButton = MouseButton.LeftMouse;
         Fill(menu);
