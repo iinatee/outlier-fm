@@ -958,7 +958,7 @@ internal static class ManagerPage
         public readonly VisualElement[] Panels = new VisualElement[4];
         public readonly string[] Signs = new string[4];
         public Extras Ex;
-        public int Colours;
+        public (int Scale, int Ratings) Looks;
         public override VisualElement From => Tile;
         public override void Someone(float now)
         {
@@ -1025,7 +1025,8 @@ internal static class ManagerPage
         else if (now >= p.PlaceAt) { p.PlaceAt = now + (now - p.At < 2f ? 0.15f : 1f); Stand(p, Area(p)); }
         var m = p.Who.Shown;
         if (m == null) return;
-        if (p.Drawn == m && p.DrawnVersion == m.Version && p.Colours == Outlier.Scale.Version) return;
+        var looks = (Outlier.Scale.Version, Ratings.Version);
+        if (p.Drawn == m && p.DrawnVersion == m.Version && p.Looks == looks) return;
         // later answers come a few at a time: gathered, and one column a frame
         if (p.Drawn == m && now - p.DrawnAt < 0.12f) return;
         bool first = p.Drawn == null;
@@ -1034,7 +1035,7 @@ internal static class ManagerPage
         for (int i = 0; i < 4; i++)
         {
             string sign = Sign(cols[i]) + Outlier.Scale.Version;
-            if (cols[i].Any(b => b.Kind == K.Eleven)) sign += $"|{p.Area.width:0}x{p.Area.height:0}";   // the only part laid out by the panel's size
+            if (cols[i].Any(b => b.Kind == K.Eleven)) sign += $"|{p.Area.width:0}x{p.Area.height:0}|{Ratings.Version}";   // the only part laid out by the panel's size, and with ratings in it
             if (sign == p.Signs[i]) continue;
             if (_drew && (!first || Late)) { p.DrawnVersion = -1; return; }   // the next one in the next frame
             BlackBox.Made("managerpage");
@@ -1042,7 +1043,7 @@ internal static class ManagerPage
             p.Signs[i] = sign;
             _drew = true;
         }
-        p.Drawn = m; p.DrawnVersion = m.Version; p.Colours = Outlier.Scale.Version; p.DrawnAt = now;
+        p.Drawn = m; p.DrawnVersion = m.Version; p.Looks = looks; p.DrawnAt = now;
         if (first && _told < 14) { _told++; Note($"page shown {(now - p.At) * 1000:0} ms after FM's{(m != p.Who ? ", read before" : "")}; FM's grid {p.W:0} x {p.H:0} at {p.Grid.worldBound.x:0}, {p.Grid.worldBound.y:0}; ours {p.Area.width:0} x {p.Area.height:0} at {p.Area.x:0}, {p.Area.y:0}"); }
     }
 
@@ -1273,7 +1274,9 @@ internal static class ManagerPage
         public TextElement Name(VisualElement at, object tag, string text, float size, Color col, bool bold)
         {
             uint ink = ((uint)Math.Round(col.r * 255) << 16) | ((uint)Math.Round(col.g * 255) << 8) | (uint)Math.Round(col.b * 255);
-            return NameLink(at, (tag as Link)?.Raw, text, size, col, bold, ink);
+            // FM draws the link's own words: a name written shorter goes into them (0.13 shortened "Christopher Bonsu Baah" and FM
+            // drew it whole, cut off)
+            return NameLink(at, tag is Link l ? Sheet.Linked(l.Raw, l.Name, text) : null, text, size, col, bold, ink);
         }
 
         // FM's own cell for it: the words are FM's, in the game's language
@@ -1296,7 +1299,7 @@ internal static class ManagerPage
                 at.Add(el);
                 var view = BindingUtils.GetViewKey(_at);
                 Bindings.Key key;
-                if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrknown"));
+                if (view.IsValid()) key = Fm.Child(view, "olrknown");
                 else { var span = Fm.Span("olrknown" + (++_seq)); key = Fm.B.Create(ref span); }
                 var name = Fm.Span("binding");
                 Fm.B.Set(ref key, ref name, Fm.AsTyped(item));

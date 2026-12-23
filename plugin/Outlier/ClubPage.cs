@@ -78,6 +78,9 @@ internal static class ClubPage
     private static bool _broken, _held, _shown, _ownStale;
     private static VisualElement _found, _left;        // _left: a page left to FM
     private static float _openedAt, _goneAt = -1f, _look, _factor = 1;
+    // A reading FM left half unanswered (ClubRead.Thin, Less) is asked for again, this often and so many seconds after it
+    private const int Tries = 3; private const float Wait = 5f;
+    private static float _againAt = -1f; private static int _tries, _lessNotes;
     private static bool _factorKnown;
     private static string _factorSym;
     private static int _notes, _pages, _making;
@@ -181,7 +184,7 @@ internal static class ClubPage
         _own?.End(); _own = null; _ownStale = false; _left = null;
         _factorKnown = false; _factor = 1; _factorSym = null;
     }
-    public static void Stale() => _ownStale = true;
+    public static void Stale() { _ownStale = true; _tries = 0; }
 
     // ---- each frame --------------------------------------------------------------------------------------------------------------------
 
@@ -244,7 +247,7 @@ internal static class ClubPage
     {
         if (_r != null && _r != _own) _r.End();
         if (_next != null && _next != _own) _next.End();
-        _next = null; _shown = false;
+        _next = null; _shown = false; _againAt = -1f; _tries = 0;
         bool ours = ClubOurs.Is(club);
         if (ours && _own is { Complete: true } && !_ownStale)
         {
@@ -279,7 +282,7 @@ internal static class ClubPage
         if (now >= _look)
         {
             _look = now + 0.3f;
-            if (Stage.Home && _ownStale && _next == null && _r is { Complete: true } && ClubStage.Showing(Stage.Card)) Renew(now);
+            if (Stage.Home && _ownStale && _next == null && _againAt < 0 && _tries < Tries && _r is { Complete: true } && ClubStage.Showing(Stage.Card)) Renew(now);
             // the same page for another club, or another size
             var club = Stage.Home ? ClubOurs.Club : Fm.Rewrap(Fm.Context(Stage.Found, "club", out _));
             if (club?.Get() != null && _r != null && !Same(club, _r.Club)) { Stage.Return(); Begin(club, now); }
@@ -294,14 +297,35 @@ internal static class ClubPage
         Step(_r, now, !_r.Complete);
         if (!_r.IsClub) { LeaveToFm("not a club: FM's page shown", false); return; }
         if (_r.Complete && _r.Void) { LeaveToFm($"FM said nothing about this club: its page shown (not answered: {_r.A.Missing})", true); return; }
-        if (_next != null && Step(_next, now, false) && _next.DataDone && !_next.Void && Stage.View is { Busy: false })
+        if (_r.Complete && _r.F.Ours && _r != _own && _own is { Complete: true } && ClubRead.Thin(_r.F) && !ClubRead.Thin(_own.F))
+        {
+            // read anew after a Continue, and FM gave next to nothing: the last full reading of your club, not an empty page
+            if (_lessNotes++ < 6) Note($"FM gave no matches, table or team: the reading before it shown, asked once more in {Wait:0} s (not answered: {_r.A.Missing})");
+            _r.End(); _r = _own; _r.Built = -1; _r.Season = ""; _r.F.Chosen = null; _r.F.Home = Stage.Home; _r.F.Links = !Stage.Home;
+            _againAt = now + Wait;
+        }
+        if (_next == null && _againAt >= 0 && now >= _againAt && !Stage.Away && ClubStage.Showing(Stage.Card))
+        {
+            _againAt = -1f; _tries++;
+            _next = Start(_r.Club, now, _r.F.Ours);
+            _next.Behind = true; _next.F.Home = _r.F.Home; _next.F.Links = _r.F.Links;
+        }
+        bool ready = _next != null && Step(_next, now, false) && _next.DataDone;
+        if (ready && (_next.Void || ClubRead.Keep(_next.F, _r.F, _tries >= Tries)))
+        {
+            if (_lessNotes++ < 6) Note($"read again, but with less in it: not shown{(_tries < Tries ? $", asked once more in {Wait:0} s" : "")} (not answered: {_next.A.Missing})");
+            _next.End(); _next = null; ready = false;
+            if (_tries < Tries) _againAt = now + Wait;
+        }
+        if (ready && Stage.View is { Busy: false })
         {
             if (_r != _own) _r.End();
-            _own?.End();
+            if (_next.F.Ours) _own?.End();
             _next.Season = _r.Season; _next.F.Chosen = _r.F.Chosen;
             if (_next.Season != "") Deal(_next, _next.Season);
-            if (!Stage.Home) _next.F.News.AddRange(_r.F.News); _next.NewsFrom = _r.NewsFrom; _next.NewsN = _r.NewsN; _next.NewsSeen = _r.NewsSeen;
-            _own = _r = _next; _next = null; _r.Behind = false; _ownStale = false;
+            if (!Stage.Home) _next.F.News.AddRange(_r.F.News); _next.NewsFrom = _r.NewsFrom; _next.NewsN = _r.NewsN; _next.NewsSeen = _r.NewsSeen; _next.F.NewsIn |= _r.F.NewsIn;
+            _r = _next; _next = null; _r.Behind = false;
+            if (_r.F.Ours) { _own = _r; _ownStale = false; }
         }
         if (!_r.Complete || Stage.Away) return;
         if (!_shown && !_r.NewsSeen && !Stage.Home && now - _openedAt < 0.2f) return;   // FM's list of stories comes a moment after its page
@@ -317,6 +341,11 @@ internal static class ClubPage
         bool done = Stage.View.Pump(_shown ? 1.5 : 12);
         if (!_shown) _making += (int)((Stopwatch.GetTimestamp() - t0) * 1_000_000 / Stopwatch.Frequency);
         if (done && _r.F.Ours && _r != _own) { _own?.End(); _own = _r; _ownStale = false; }
+        if (done && _r.DataDone && _next == null && _againAt < 0 && _tries < Tries && ClubRead.Thin(_r.F))
+        {
+            if (_lessNotes++ < 6) Note($"FM gave no matches, table or team: asked once more in {Wait:0} s (not answered: {_r.A.Missing})");
+            _againAt = now + Wait;
+        }
         if (!done || _shown) return;
         _shown = true; _faults = 0;
         if (_pages++ < 8)
@@ -449,6 +478,7 @@ internal static class ClubPage
     private static void Table(Reading r, List<TypedValue> rows)
     {
         var a = r.A; var f = r.F;
+        f.TableIn = true;
         // his row by his place first; the others only if it is another club's
         int guess = 0; foreach (char ch in r.Position) if (char.IsDigit(ch)) guess = guess * 10 + ch - '0'; else break;
         bool got = false;
@@ -468,6 +498,7 @@ internal static class ClubPage
     private static void Games(Reading r, List<TypedValue> rows)
     {
         var a = r.A;
+        r.F.GamesIn = true;
         r.Games.Clear();
         foreach (var row in rows)
         {
@@ -733,7 +764,7 @@ internal static class ClubPage
         {
             r.NewsNext = float.MaxValue;
             if (!r.Asked) { r.NewsNext = 0; return; }
-            r.A.List(ClubOurs.Human, "HumanTeamStories", rows => { r.F.News.Clear(); r.NewsN = rows.Count; for (int i = 0; i < 3 && i < rows.Count; i++) Tell(r, rows[i]); }, false, most: 3);
+            r.A.List(ClubOurs.Human, "HumanTeamStories", rows => { r.F.NewsIn = true; r.F.News.Clear(); r.NewsN = rows.Count; for (int i = 0; i < 3 && i < rows.Count; i++) Tell(r, rows[i]); }, false, most: 3);
             return;
         }
         var list = Stories()?.TryCast<SI.Bindable.StreamedObjectList>();
@@ -741,6 +772,7 @@ internal static class ClubPage
         try { l = list?.SourceData; } catch { }
         int n = Fm.N(l);
         r.NewsSeen |= l != null;
+        if (l != null && !r.F.NewsIn) { r.F.NewsIn = true; r.A.Version++; }
         if (n > 0 && r.F.News.Count > 0 && !r.F.News[0].Opens && Buttons() is { } b)
         {
             for (int i = 0; i < r.F.News.Count && i < b.Count; i++) r.F.News[i].Opens = true;
@@ -941,7 +973,7 @@ internal static class ClubPage
     // ---- your own club, before its page is opened ----------------------------------------------------------------------------------------------------------------
 
     private static bool _pictures;
-    private static int _aheadNotes;
+    private static int _aheadNotes, _aheadTries;
     private static void Ahead(float now)
     {
         if (_own != null && _own.Complete && !_ownStale)
@@ -966,6 +998,13 @@ internal static class ClubPage
             ClubOurs.Void(now); _aheadNext = now + 3f;
             return;
         }
+        if (done && ClubRead.Thin(_own.F) && _aheadTries++ < Tries)
+        {
+            if (_lessNotes++ < 6) Note($"your club read ahead without matches, table or team: read again in 20 s (not answered: {_own.A.Missing})");
+            _own.End(); _own = null; _aheadNext = now + 20f;
+            return;
+        }
+        if (done) _aheadTries = 0;
         if (done && _aheadNotes++ < 4) Note($"your club read ahead: {_own.A.Count} asks in {(now - _own.From) * 1000:0} ms; not answered: {_own.A.Missing}");
     }
     private static float _artNext;

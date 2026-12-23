@@ -18,7 +18,16 @@ internal static class FaceSize
     // 0.10.15: the club pages' own (ClubPlan, ClubHistoryPlan), and Large. A picture is made in one of these only once a page asks for it.
     public static readonly float[] More = { 16f, 28f, 34f, 40f, 52f, 88f, Large };
     public static float At(int kind) => kind < All.Length ? All[kind] : More[kind - All.Length];
-    public static int Kind(float size) => Array.IndexOf(More, size) is >= 0 and var i ? All.Length + i : size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
+    // 0.14 (Nathan 23 Dec 12:46, on 0.13: "Match badges need some sharpening"): what is shown clearly larger than Row and has no size of its
+    // own takes the next larger. It had Row's, 37 points drawn out over up to 85.
+    public static int Kind(float size) => Array.IndexOf(More, size) is >= 0 and var i ? All.Length + i : size > Row + 1f ? All.Length + Above(size) : size >= (Row + Small) / 2f ? 0 : size >= (Small + Tiny) / 2f ? 1 : 2;
+
+    private static int Above(float size)
+    {
+        int best = -1;
+        for (int i = 0; i < More.Length; i++) if (More[i] >= size && (best < 0 || More[i] < More[best])) best = i;
+        return best >= 0 ? best : Array.IndexOf(More, 88f);
+    }
 
     // A picture is sharp only where one of its points falls on one of the screen's, so it is shown a whole number of the
     // screen's points wide (24 units at 21:9 are 36.6 points: rows would show it 36 or 37 wide by where they stand, a copy

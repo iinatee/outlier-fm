@@ -725,7 +725,7 @@ internal static class PlayerIcon
                 Bindings.Key view = default;
                 try { view = BindingUtils.GetViewKey(ic.Holder.hierarchy.parent ?? ic.Holder); } catch { }
                 Bindings.Key key;
-                if (view.IsValid()) key = BindingUtils.CreateUniqueChild(Fm.B, view, Fm.Span("olrplayericon"));
+                if (view.IsValid()) key = Fm.Child(view, "olrplayericon");
                 else { var span = Fm.Span("olrplayericon" + (++_seq)); key = Fm.B.Create(ref span); }
                 var bspan = Fm.Span("binding");
                 Fm.B.Set(ref key, ref bspan, Fm.AsTyped(ic.Player));
