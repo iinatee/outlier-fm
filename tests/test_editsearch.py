@@ -1,0 +1,54 @@
+"""Edit Search on one page (editsearch.py). That each patch fits FM's own templates shows in the patch run (a SKIP stays FM's): the
+patches need FM's bundles, which are not in the repository. Here: what the page, the plugin and the styles have to agree on."""
+import os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import engine
+import patches  # noqa: F401
+import editsearch as E
+
+SRC = open(os.path.join(ROOT, 'editsearch.py'), encoding='utf-8').read()
+CS = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearch.cs'), encoding='utf-8').read()
+USS = open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'editsearch.uss'), encoding='utf-8').read()
+
+
+class Ctx:
+    def __init__(self, aspect): self.aspect = aspect
+
+
+def mine(): return [(i, b, n, f) for i, (b, n, f) in enumerate(engine.PATCHES) if n.startswith('Edit Search:')]
+
+
+def test_the_six_patches_come_once_and_after_the_staff_ranges_line():
+    assert len(mine()) == 6 and len({n for _, _, n, _ in mine()}) == 6
+    ranges = next(i for i, (_, n, _) in enumerate(engine.PATCHES) if 'staff search ranges' in n)      # it adds a line to the attributes, which is moved here
+    assert ranges < min(i for i, *_ in mine())
+
+
+def test_switched_off_the_whole_page_stays_fms():
+    was, E.AS_FM = E.AS_FM, True
+    try: assert all(isinstance(f(None), engine.Unused) for *_, f in mine())
+    finally: E.AS_FM = was
+    assert E.AS_FM is False
+
+
+def test_the_names_the_plugin_looks_for_are_on_the_page():
+    for name in ('OlrEditSearch', 'OlrAttributesSwitch', 'OlrAny', 'OlrNone', 'OlrConditions', 'OlrAttributes'):
+        assert name in CS and re.search(rf"'{name}'|'Olr' \+", SRC), name
+
+
+def test_the_styles_classes_are_given_and_nothing_hovers():
+    for c in set(re.findall(r'\.(olr-es-[a-z]+)', USS)): assert c in SRC, c
+    assert ':hover' not in USS
+
+
+def test_a_positions_row_of_three_fits_the_pitch_and_the_fields_beside_it():
+    for aspect in ('21:9', '16:9'):
+        panel, pitch, button = E.sizes(Ctx(aspect))
+        assert 3 * button < pitch - 20 and panel - pitch - 34 - 22 >= 2 * 175            # two fields beside each other
+
+
+def test_the_plugins_switch_is_listed():
+    s = open(os.path.join(ROOT, 'plugin', 'Outlier', 'Settings.cs'), encoding='utf-8').read()
+    assert 'new("EditSearch"' in s and 'Settings.On("EditSearch")' in CS

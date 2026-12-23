@@ -1497,6 +1497,7 @@ import hands  # noqa: E402,F401  (no hand cursor over headings that can't be cli
 import pitch  # noqa: E402,F401  (the players on the Tactics pitch)
 import feet  # noqa: E402,F401  (each foot as a number out of 20; after the pitch's shoe prints and the pop-up's own patches)
 import tactics  # noqa: E402,F401  (team and player instructions with their choices in view)
+import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on one page)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it

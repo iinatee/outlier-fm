@@ -28,6 +28,7 @@
 @import url("styles/rework.uss");
 @import url("styles/negotiation.uss");
 @import url("styles/tactics.uss");
+@import url("styles/editsearch.uss");
 @import url("styles/navigation.uss");
 @import url("styles/scale.uss");
 @import url("styles/scale-swatches.uss");
