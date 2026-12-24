@@ -336,6 +336,12 @@ public class MatchNowTests
         b.Pitch(true, Enumerable.Range(2, 11).Select(i => Row(i, Spots.Mask("DC"))).ToArray()); Assert.DoesNotContain(f.Home.Men, m => m.No == 1); Assert.Contains(f.Home.Men, m => m.No == 12); Assert.Equal("BCB", f.Home.Men.Find(m => m.No == 4).Role);
     }
 
+    // The first half ends in its 47th or 52nd minute and the second begins in the 45th: thrown away for that in 0.23.0, every graph was empty after the break
+    [Theory, InlineData(47, 45), InlineData(58, 46), InlineData(45, 45), InlineData(97, 90), InlineData(108, 105), InlineData(31, 31), InlineData(63, 70)]
+    public void AddedTimeIsNoReasonToForgetTheHalf(int last, int now) => Assert.True(NowRule.Resumed(last) <= now);
+    [Theory, InlineData(94, 0), InlineData(47, 1), InlineData(94, 46), InlineData(30, 0)]
+    public void ANewMatchOfTheSameTeamsBeginsEmpty(int last, int now) => Assert.True(NowRule.Resumed(last) > now);
+
     [Fact]
     public void ALastSmallStepOfFmsPageIsTheSamePlace()
     {
