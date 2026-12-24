@@ -412,7 +412,8 @@ internal static class MatchShape
             if (q.N.No <= 0) continue;
             bool on = side.Men.Exists(x => x.No == q.N.No); var man = on ? side.Men.Find(x => x.No == q.N.No) : side.Rest.Find(x => x.No == q.N.No); if (man == null) continue;
             var one = f.Of(q.N.No); if (one == null) f.Men.Add(one = new ShapeMan());
-            one.M = man; one.Slot = seats.TryGetValue(q.N.No, out int seat) ? seat : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
+            // FM's bar says -1 of a man who came on: until the rows have been read (again, each time the page opens) his place isn't known
+            one.M = man; one.Slot = seats.TryGetValue(q.N.No, out int seat) ? seat : on && (q.Sub || man.On > 0) && q.Slot < 0 ? ShapeMan.Unsaid : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
             if (q.Plays != "") one.Plays = q.Plays; if (!double.IsNaN(q.Season)) one.Season = q.Season; one.HappyLevel = q.Step; one.Happy = Happy(q.Step);
         }
         // FM's bar drops who has gone off: nothing would ever be heard of him again, and he stood among the eleven till the end (Renzo in 0.21.5, a twelfth man)

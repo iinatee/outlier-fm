@@ -193,7 +193,7 @@ internal sealed class MatchPens : MatchTool
     private VisualElement Row(PenFacts f, int i, out int off)
     {
         off = -1; if (P.Cover?.Q("SetPiecePenaltyTakersTable", (string)null)?.TryCast<StreamedTable>() is not { } t || t.ListElement?.m_scrollView?.contentContainer is not { } cc || TableFill.RowsIn(cc) is not { } rows) return null;
-        var all = t.m_columns; for (int k = 0; all != null && k < all.Count; k++) if (all[k]?.ColumnID == "remove-column") off = k;
+        var all = t.m_columnIDs; for (int k = 0; all != null && k < all.Count; k++) if (all[k] == "remove-column") off = k;      // a row's cells are made in this order
         var l = new List<VisualElement>(); for (int k = 0; k < rows.hierarchy.childCount && k < 60; k++) if (rows.hierarchy[k] is { } r && r.resolvedStyle.display != DisplayStyle.None && r.worldBound.height > 4 && r.Q("upenabled", (string)null) != null) l.Add(r);
         // FM uses a row for another taker as the list moves: they are told by where they stand
         return l.Count == f.Takers.Count ? l.OrderBy(r => r.worldBound.y).ElementAt(i) : null;
