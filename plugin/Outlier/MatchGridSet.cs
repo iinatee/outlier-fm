@@ -36,6 +36,10 @@ internal static class SetRule
     // "Standard" and "Balanced" are written quietly: what stands out is what was chosen
     internal static bool Plain(string s) => s is "Standard" or "Balanced" or "Normal" or "";
 
+    // Whether what FM's list shows is what the match is played with: nothing waits, and it hasn't moved for a while (FM says a moment later that a change waits). waits
+    // null: FM hasn't said yet. first: nothing is known yet, so there was nothing it could have moved from
+    internal static bool InForce(bool? waits, bool first, float still) => waits == false && (first || still > 4);
+
     // What waits to be confirmed, in words: "Tempo to Much Higher"
     internal static List<string> Waits(IReadOnlyList<SetLine> l) { var o = new List<string>(); for (int i = 0; i < l.Count && i < All.Length; i++) if (l[i].New) o.Add($"{All[i].Name} to {Said(i, l[i])}"); return o; }
 }

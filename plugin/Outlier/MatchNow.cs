@@ -272,7 +272,7 @@ internal static partial class MatchNow
         float w = at.width, h = at.height, x = at.x - all.x, y = at.y - all.y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.From > Patient && p.Host == null) { Note("no room given"); _old = true; } return; }
         if (Math.Abs(w - p.W) < 0.5f && Math.Abs(h - p.H) < 0.5f && Math.Abs(x - p.X) < 0.5f && Math.Abs(y - p.Y) < 0.5f && p.Host != null) return;
-        bool grid = GridOn && Math.Min(w / MatchGrid.LeastW, h / MatchGrid.LeastH) >= 0.8f; float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? MatchGrid.LeastW : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
+        bool grid = GridOn && MatchGrid.Broad(all.width / MatchTool.Grown(High(p))) && Math.Min(w / MatchGrid.LeastW, h / MatchGrid.LeastH) >= 0.8f; float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? MatchGrid.LeastW : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
         if (k < 0.8f)
         {
             if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); }

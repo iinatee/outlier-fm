@@ -37,7 +37,7 @@ internal static partial class MatchNow
     {
         public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided;      // Again: something was chosen: the whole page looks at itself again
         public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
-        public VisualElement Bar; public readonly List<object> Kept = new();
+        public VisualElement Bar, Tweaks, Tactic; public float NextLook; public readonly List<object> Kept = new();
         public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = true; }
         public void End() { foreach (var l in new[] { Strip, Left, Right, Pages }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; }
     }
@@ -66,6 +66,8 @@ internal static partial class MatchNow
             if (!g.New.Contains(k) || now < g.Due.GetValueOrDefault(k)) continue; g.New.Remove(k); g.Due[k] = now + (k == "advice" ? 0.3f : k is "hteam" or "ateam" ? 1.5f : 1f); if (p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K))) break;
         }
     }
+    // Whether the grid's pages have a place on this screen: the page is on the grid, and the screen is wide enough. Else all is as before it
+    private static bool Broad(Page p) => GridOn && !p.Flat && MatchGrid.Broad(p.Root.worldBound.width / MatchTool.Grown(High(p)));
     private static void Redraw(Page p) { if (p.Grid is not { } g) return; g.Again = g.Strip.New = g.Left.New = g.Right.New = true; g.Strip.At = g.Left.At = g.Right.At = 0; }
 
     private static Layer Made(Page p, Layer l, string name, Action<string> pressed, VisualElement before)
@@ -84,9 +86,9 @@ internal static partial class MatchNow
 
     private static void Strip(Page p, Match m, Foot f, float now)
     {
-        if (p.Flat) return; p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
+        if (!Broad(p)) { if (p.Grid is { } was) { Aside(was, false); foreach (var q in new[] { was.Strip, was.Left, was.Right, was.Pages }) q.Show(false); } return; } p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
         var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
-        float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= w >= MatchGrid.LeastW * 0.8f && h is > 26 and < 140;
+        float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= h is > 26 and < 140;
         if (!there) { Aside(g, false); l.Show(false); return; }
         if (w < MatchGrid.LeastW) { k *= w / MatchGrid.LeastW; w = MatchGrid.LeastW; h = at.height / k; }
         if (l.Host == null)
@@ -130,7 +132,10 @@ internal static partial class MatchNow
 
     private static void Pages(Page p, float now)
     {
-        if (p.Grid is not { } g) return; var l = g.Pages; if (now < l.At) return; l.At = now + 0.1f; var last = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); var first = There(p, "tactic");
+        if (p.Grid is not { } g || !Broad(p)) return; var l = g.Pages; if (now < l.At) return; l.At = now + 0.1f; 
+        // looked for in the whole screen once, and again only when FM has made its bar anew
+        if ((g.Tweaks?.panel == null || g.Tactic?.panel == null) && now >= g.NextLook) { g.NextLook = now + 0.5f; g.Tweaks = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); g.Tactic = p.Root.panel?.visualTree.Q("tactic", (string)null); }
+        var last = g.Tweaks?.panel == null ? null : g.Tweaks; var first = g.Tactic is { } b && b.panel != null && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
         if (Covered || first == null || last == null || !last.areAncestorsAndSelfDisplayed || !(last.worldBound.width > 1)) { l.Show(false); return; }
         var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k, w = MatchGrid.PagesW * k;
         if (x + w > all.width / 2 - 170 * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
@@ -142,14 +147,14 @@ internal static partial class MatchNow
 
     private static void Beside(Page p, Match m, float now)
     {
-        if (p.Grid is not { } g || p.Flat || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && !m.Replay && p.Root.areAncestorsAndSelfDisplayed;
+        if (p.Grid is not { } g || !Broad(p) || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && !m.Replay && p.Root.areAncestorsAndSelfDisplayed;
         if (!alone) { g.Alone = -1; g.Left.Show(false); g.Right.Show(false); return; }
         if (g.Alone < 0) { g.Alone = now; g.Left.New = g.Right.New = true; g.Left.At = g.Right.At = 0; } if (now - g.Alone < 0.15f) return;      // between two of FM's screens there is nothing to stand beside
-        if (f.Grid.Left == "set" && !f.Grid.HideLeft) { g.Set ??= new MatchSet(p.Panel, Part); if (g.Set.Tick(now, f, f.Waits)) { g.Left.New = true; g.Left.At = 0; f.Waiting = string.Join(", ", SetRule.Waits(f.Set)); } }
-        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f) || all.width / k < 1900) { g.Left.Show(false); g.Right.Show(false); return; }
+        if (f.Grid.Left == "set" && !f.Grid.HideLeft) { g.Set ??= new MatchSet(p.Panel, Part); if (g.Set.Tick(now, f, m.Figures is { Rounds: > 0 } ? f.Waits : null)) { g.Left.New = true; g.Left.At = 0; f.Waiting = string.Join(", ", SetRule.Waits(f.Set)); } }
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f)) { g.Left.Show(false); g.Right.Show(false); return; }
         foreach (bool left in new[] { true, false })
         {
-            var l = left ? g.Left : g.Right; Made(p, l, left ? "olr-match-left" : "olr-match-right", what => { if (_p == p && _m is { } q && !Chosen(p, q, what)) { if (what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); else Clicked(p, what); } }, p.Root.Q("FooterContainer", (string)null));
+            var l = left ? g.Left : g.Right; Made(p, l, left ? "olr-match-left" : "olr-match-right", what => { if (_p == p && _m is { } q && !Chosen(p, q, what)) { if (what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); else Clicked(p, what); } }, p.Foot?.El);
             var (x, sy, w, sh) = MatchGrid.SideAt(f.Grid, left, all.width / k, h / k); l.Place(x * k, y + sy * k, w * k, sh * k, k);
             // once in a second and a half, a tile or two a frame: the match itself moves beside it
             if (l.New && now >= l.At) { l.New = false; l.At = now + 1.5f; l.View.Show(MatchGrid.SidePage(f, left, w, sh).Zoom(k)); }

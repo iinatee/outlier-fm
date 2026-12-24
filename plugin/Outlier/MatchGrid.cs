@@ -23,6 +23,8 @@ internal sealed class GridState
 internal static partial class MatchGrid
 {
     internal const float Side = 14, Gap = 10, Top = 8, Foot = 4, HeadH = 32, LeastW = 2100, LeastH = 700;
+    // The least room across, in menu units, for any of the grid's pages over FM's screen: a 16:9 screen has 1,680 and keeps FM's bars, 21:9 has about 2,250
+    internal const float Least = 1900; internal static bool Broad(float w) => w >= Least;
     internal const uint Back = 0x10171F, Edging = 0x7891AA, Rule = 0x243040, Grey = 0x8A95A5, Title = 0xA9C4E8, Ink = 0xE3E8EE, Own = 0x4A431D, Nought = 0x5E6A79, Field = 0x3F6690, Good = 0x4CC98A;
     internal const float BackA = 0.965f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);

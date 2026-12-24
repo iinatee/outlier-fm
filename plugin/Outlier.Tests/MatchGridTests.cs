@@ -97,6 +97,16 @@ public class MatchGridTests
     }
 
     [Fact]
+    public void AScreenOf16To9KeepsFmsBarsAndAWideOneHasTheGrid() { Assert.False(MatchGrid.Broad(1680)); Assert.False(MatchGrid.Broad(float.NaN)); Assert.False(MatchGrid.Broad(0)); Assert.True(MatchGrid.Broad(2258)); Assert.True(MatchGrid.Broad(2240)); }
+
+    [Fact]
+    public void WhatWaitedAlreadyIsNeverTakenForWhatIsInForce()
+    {
+        Assert.False(SetRule.InForce(null, true, 100)); Assert.False(SetRule.InForce(true, true, 100)); Assert.False(SetRule.InForce(true, false, 100));      // opened while a change waits, or before FM has said
+        Assert.True(SetRule.InForce(false, true, 0)); Assert.False(SetRule.InForce(false, false, 1)); Assert.True(SetRule.InForce(false, false, 5));             // just moved: FM may still say that it waits
+    }
+
+    [Fact]
     public void WhatWaitsIsSaidInWords()
     {
         var l = new List<SetLine>(); foreach (var a in SetRule.All) l.Add(new SetLine { At = 1, Words = a.Steps != null ? new string[5].Select(_ => "").ToArray() : new[] { "One", "Two" } });

@@ -461,7 +461,7 @@ internal static class MatchShape
         if (p.Grid && There(p))
         {
             Fresh.Clear(); MatchNow.News(m, Fresh); foreach (string k in Fresh) s.New.Add(k); if (Fresh.Count > 0) p.Card?.Mark(); var g = m.Stage.F; string open = p.Card?.Open ?? ""; if (g.Grid.Open != open) { g.Grid.Open = open; Soon(s, "eleven", "bench"); }
-            p.Set ??= new MatchSet(p.Panel, Part); if (p.Set.Tick(now, g, f.Waits)) { g.Waiting = string.Join(", ", SetRule.Waits(g.Set)); Soon(s, "set"); }
+            p.Set ??= new MatchSet(p.Panel, Part); if (p.Set.Tick(now, g, s.Now is { Rounds: > 0 } ? f.Waits : null)) { g.Waiting = string.Join(", ", SetRule.Waits(g.Set)); Soon(s, "set"); }
         }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
         if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
