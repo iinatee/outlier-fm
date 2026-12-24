@@ -155,7 +155,7 @@ internal static class MatchNow
             Read(p, _m, now);
             Stand(p, now);
             if (p.Host == null) return;
-            if (!MatchShape.Up && More(_m, p.Open, false, now)) _m.New.Add("pop");      // Tactics, over this page, asks for the same and more
+            if (!MatchShape.Over && !MatchTool.Asks && More(_m, p.Open, false, now)) _m.New.Add("pop");      // Tactics and the pages like it, over this one, ask for the same and more
             Paint(p, _m, now); Saying(now);
         }
         catch (Exception e)

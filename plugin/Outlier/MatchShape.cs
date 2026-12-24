@@ -51,6 +51,7 @@ internal static class MatchShape
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks;
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     internal static bool Up => _p is { Shown: true };
+    internal static bool Over => _p != null;
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("TacticsPage");
@@ -229,14 +230,7 @@ internal static class MatchShape
     private static void Bar(Page p)
     {
         p.Line = p.Panel.Q("OlrWaitLine", (string)null); p.Words = p.Panel.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); if (p.Line == null || p.Words == null) return;
-        var e = p.Line.hierarchy.parent; while (e != null && !(e.resolvedStyle.borderTopWidth > 0) && e.Pointer != p.Panel.Pointer) e = e.hierarchy.parent;
-        if (e == null || e.Pointer == p.Panel.Pointer) { p.Bar = p.Line; return; }
-        var at = e.worldBound; var all = p.Panel.worldBound; float left = at.x - all.x, right = all.xMax - at.xMax, below = Math.Clamp(all.yMax - at.yMax, 0, 60);
-        if (!(at.width > 100) || left < 0 || right < 0) return;
-        p.Bar = e;
-        float l = e.resolvedStyle.paddingLeft + left, r = e.resolvedStyle.paddingRight + right, high = at.height + below;
-        Put(p, e, q => { q.marginLeft = -left; q.marginRight = -right; q.marginBottom = -below; q.minHeight = high; q.paddingLeft = l; q.paddingRight = r; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = 0; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 0; },
-            q => { q.marginLeft = q.marginRight = q.marginBottom = q.minHeight = q.paddingLeft = q.paddingRight = StyleKeyword.Null; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = StyleKeyword.Null; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = StyleKeyword.Null; });
+        p.Bar = MatchTool.FullBar(p.Panel, p.Line, p.Undo);
     }
 
     private static void Room(Page p, State s, float now)

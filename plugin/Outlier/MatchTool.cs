@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using FM.UI;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// A page of FM's that opens over a match and that Outlier draws itself: Penalties (MatchPens) and Opposition Instructions (MatchOppo), as drawn for
+// Nathan ("Build all as drawn", 23 Dec 2026 23:09: Fm Skin/screens/matchday-overhaul/v2, drawings 5 and 6). What they have in common is here:
+//
+//  * FM's page stays where it is, out of sight under ours, and does the work: each press of ours is one of FM's own buttons, boxes or lists there.
+//  * Ours goes in last under the panel, over FM's full-page containers, which take the mouse. It never empties: what FM hasn't said yet, or says no
+//    more for a moment, stays as it was, and each part is changed in place (ClubView.Renew, Bx.Live). A blink of FM's page isn't seen.
+//  * FM's bar at the foot, from side to side, is FM's own.
+//  * Off, too little room, a fault, a press FM doesn't take: FM's page comes back in its place.
+internal abstract class MatchTool
+{
+    protected const float Grow = 1.434f, Hold = 0.12f, Patient = 6f, Veil = 0.6f;
+    protected readonly string Part, Setting, Panel;                           // Panel: FM's name of what it opens
+    protected MatchTool(string part, string setting, string panel) { Part = part; Setting = setting; Panel = panel; }
+
+    private static readonly MatchTool[] All = { new MatchPens() };
+    internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
+    internal static bool Asks { get { foreach (var t in All) if (t.P is { Given: false }) return true; return false; } }
+    public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); }
+    public static void Tick(float now) { foreach (var t in All) t.Every(now); }
+    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } }
+
+    protected sealed class Page
+    {
+        public VisualElement Panel, First, Cover, Bar, Line, Host, PopHost; public ClubView View, Pop;
+        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, GoneAt = -1, PopAt; public bool Shown, Built, Veiled, Hid, Given; public string Card = "", Why; public int PopSeen;
+        public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
+        public float Wide => W / K; public float High => H / K;
+    }
+    protected Page P; private bool _broken; private int _faults, _notes, _blinks;
+    private readonly HashSet<string> _new = new(); private readonly Dictionary<string, float> _due = new();
+
+    // ---- what each of them is ------------------------------------------------------------------------------------------------------------------------------
+
+    protected abstract VisualElement Content(VisualElement panel);           // FM's page itself, which ours stands for; null: it isn't there yet
+    protected abstract bool Begin(MatchNow.Match m, float now);              // false: what it is about can't be told yet
+    protected abstract void Read(MatchNow.Match m, float now, long until);
+    protected abstract bool Known { get; }                                   // enough to be shown
+    protected abstract string[] Parts { get; }
+    protected abstract Bx Draw(string part, float w, float h);
+    protected abstract (float W, float H) Least { get; }
+    protected abstract void Pressed(string what, string[] q);
+    protected virtual void Forget() { }
+    protected virtual void Left() { }                                        // the page is gone: what was being pressed is dropped
+    protected virtual object Taken(float x, float y) => null;                // who is at this place, to be dragged; in the plan's units
+    protected virtual string Over(object who, float x, float y) => null;     // what letting go here would do, in words
+    protected virtual void Let(object who, float x, float y) { }
+
+    protected void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
+    protected void Mark(params string[] parts) { foreach (string p in parts) _new.Add(p); }
+    // at once, and not when it is its turn
+    protected void Soon(params string[] parts) { foreach (string p in parts) { _new.Add(p); _due.Remove(p); } }
+    private bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On(Setting);
+
+    // ---- it comes and goes ---------------------------------------------------------------------------------------------------------------------------------
+
+    private void Open(VisualElement panel)
+    {
+        if (panel?.name != Panel) return;
+        Leave(); if (!Wanted || !MatchMode.Live) return;
+        P = new Page { Panel = panel, From = Time.realtimeSinceStartup, Since = Time.realtimeSinceStartup }; _blinks = 0;
+        // FM's page as it was laid out isn't shown first and then changed
+        if (panel.hierarchy.childCount > 0) { P.First = panel.hierarchy[0]; P.First.style.opacity = 0; P.Veiled = true; }
+    }
+
+    private void Leave() { if (P is not { } p) return; P = null; Left(); Take(p); }
+    private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
+    private void Take(Page p)
+    {
+        Unveil(p); Dropped();
+        try { p.View?.Dispose(); p.Pop?.Dispose(); } catch { }
+        foreach (var u in p.Undo) try { u(); } catch { }
+        p.Undo.Clear(); p.Bar = null; p.Hid = false;
+        foreach (var e in new[] { p.Host, p.PopHost }) try { e?.RemoveFromHierarchy(); } catch { }
+        p.View = p.Pop = null; p.Host = p.PopHost = null; p.Shown = p.Built = false; p.Card = "";
+    }
+    // FM's own page for as long as this one is open: what was pressed can be done there
+    // (not at once: it may be a press on ours that asks for it)
+    protected void Give(string why) { if (P is not { Given: false } p) return; p.Given = true; p.Why = why; }
+
+    private void Every(float now)
+    {
+        if (P is not { } p) return;
+        try
+        {
+            if (p.Panel.panel == null) { if (now - p.From > 1f) Leave(); return; }
+            if (!MatchMode.Live) { Leave(); return; }
+            if (p.Veiled && now - p.From > Veil) Unveil(p);
+            if (p.Given) { if (p.Why != null) { Note(p.Why + ": FM's page is shown"); p.Why = null; Left(); Take(p); } return; }
+            if (!Wanted) { Take(p); return; }
+            if (now >= p.NextFind && p.Cover?.panel == null) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); p.Cover = Content(p.Panel); p.Hid = false; }
+            if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
+            if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
+            Read(m, now, Idle.ForPage(p.Shown ? 1.5 : 4)); if (P != p || p.Given) return;
+            if (MatchNow.More(m, p.Card, true, now)) { Mark(Parts); Mark("pop"); }
+            Stand(p, now); if (P != p || p.Host == null) return;
+            Paint(p, m, now);
+        }
+        catch (Exception e)
+        {
+            _broken = ++_faults >= ClubStage.MaxFaults;
+            Note($"{(_broken ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Leave();
+        }
+    }
+
+    // ---- where it stands -----------------------------------------------------------------------------------------------------------------------------------------
+
+    // style: what is written on an element of FM's, back: how it is taken back. All of it goes with the page
+    private static void Put(List<Action> undo, VisualElement e, Action<IStyle> style, Action<IStyle> back) { style(e.style); undo.Add(() => { if (e.panel != null) back(e.style); }); }
+    private static bool Set(float a, float b) => Math.Abs(a - b) < 0.6f;
+
+    private void Stand(Page p, float now)
+    {
+        bool there = p.Cover?.panel != null && p.Cover.areAncestorsAndSelfDisplayed;
+        if (there && now >= p.NextRoom) { p.NextRoom = now + (p.Built ? 0.25f : 0.02f); Room(p, now); if (P != p || p.Given) return; }
+        if (p.Host == null) return;
+        if (there && !p.Built && now - p.Since > Patient) { Give("FM hasn't said what is on it"); return; }
+        if (there && p.Built)
+        {
+            if (p.GoneAt >= 0) { if (p.Shown && _blinks++ < 5) Note($"FM's page was away for {(now - p.GoneAt) * 1000:0} ms: ours stayed"); p.GoneAt = -1; }
+            // FM's page goes on under ours, out of sight
+            if (!p.Hid) { p.Hid = true; Put(p.Undo, p.Cover, q => q.opacity = 0, q => q.opacity = StyleKeyword.Null); }
+            if (p.Shown) return;
+            p.Shown = true; p.Host.style.display = DisplayStyle.Flex; Unveil(p);
+        }
+        else if (p.Shown && !there)
+        {
+            if (p.GoneAt < 0) p.GoneAt = now;
+            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; p.Host.style.display = DisplayStyle.None; Shut(); Dropped(); }
+        }
+    }
+
+    // FM's bar from side to side and down to the edge of the screen (its words: matchtactics.py bar). null: it can't be told yet where it stands
+    internal static VisualElement FullBar(VisualElement panel, VisualElement line, List<Action> undo)
+    {
+        var e = line.hierarchy.parent; while (e != null && !(e.resolvedStyle.borderTopWidth > 0) && e.Pointer != panel.Pointer) e = e.hierarchy.parent;
+        if (e == null || e.Pointer == panel.Pointer) return line;
+        var at = e.worldBound; var all = panel.worldBound; float left = at.x - all.x, right = all.xMax - at.xMax, below = Math.Clamp(all.yMax - at.yMax, 0, 60);
+        if (!(at.width > 100) || left < 0 || right < 0) return null;
+        float l = e.resolvedStyle.paddingLeft + left, r = e.resolvedStyle.paddingRight + right, high = at.height + below;
+        Put(undo, e, q => { q.marginLeft = -left; q.marginRight = -right; q.marginBottom = -below; q.minHeight = high; q.paddingLeft = l; q.paddingRight = r; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = 0; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 0; },
+            q => { q.marginLeft = q.marginRight = q.marginBottom = q.minHeight = q.paddingLeft = q.paddingRight = StyleKeyword.Null; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = StyleKeyword.Null; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = StyleKeyword.Null; });
+        return e;
+    }
+
+    // From the top of the panel, or from under a heading FM has there, down to the bar
+    private void Room(Page p, float now)
+    {
+        if (p.Line?.panel == null) p.Line = p.Panel.Q("OlrWaitLine", (string)null);
+        if (p.Bar?.panel == null) p.Bar = p.Line == null ? null : FullBar(p.Panel, p.Line, p.Undo);
+        var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != p.Line.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width, h = foot - all.y - y;
+        if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
+        if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
+        var (lw, lh) = Least; float k = Math.Min(Grow, Math.Min(w / lw, h / lh)); if (k < 0.8f) { Give($"{w:0} x {h:0} is too little room"); return; }
+        p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
+        var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; var b = p.PopHost.style; b.left = b.top = 0; b.width = w; b.height = all.height;
+        p.View.Zoom = p.Pop.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
+        if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "from side to side")}");
+    }
+    private void Whole(Page p) { var page = new Bx { W = p.Wide, H = p.High, Kids = new() }; foreach (string k in Parts) if (Draw(k, p.Wide, p.High) is { } t) page.Add(t); _new.Clear(); p.View.Show(page.Zoom(p.K)); }
+
+    private void Mount(Page p)
+    {
+        BlackBox.Made(Part);
+        VisualElement Layer(string name)
+        {
+            var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
+            e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
+        }
+        p.Host = Layer("olr-" + Part); p.PopHost = Layer("olr-" + Part + "-pop");
+        p.View = new ClubView("olr-" + Part + "-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
+        p.Pop = new ClubView("olr-" + Part + "-pop-view", Part, what => Clicked(p, what)); p.PopHost.Add(p.Pop.Root);
+        p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.PopHost);     // last: over FM's page, whose containers take the mouse
+        Drags(p);
+    }
+
+    // ---- drawn ------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private void Paint(Page p, MatchNow.Match m, float now)
+    {
+        bool done = p.View.Pump(p.Shown ? 2 : 6);
+        if (!p.Built) { if (done && Known) { if (_new.Count > 0) { Whole(p); return; } p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } return; }
+        if (done && p.Shown)
+            foreach (string k in Parts)
+            {
+                if (!_new.Contains(k) || now < _due.GetValueOrDefault(k)) continue;
+                _new.Remove(k); _due[k] = now + 0.4f; if (Draw(k, p.Wide, p.High) is { } part && p.View.Renew(part.Zoom(p.K))) break;
+            }
+        if (p.Card == "") return;
+        if (p.PopSeen >= 0 && _new.Contains("pop") && now > p.PopAt + 1) p.PopSeen = -1;
+        if (p.PopSeen < 0)
+        {
+            _new.Remove("pop"); p.PopAt = now; var all = p.Panel.worldBound;
+            if (MatchNowCard.Build(m.F, p.Card, all.width / p.K, all.height / p.K, false) is not { } page) { Shut(); return; }
+            p.PopSeen = 0; p.Pop.Show(page.Zoom(p.K));
+        }
+        if (p.Pop.Pump(6) && p.PopHost.style.display != DisplayStyle.Flex) p.PopHost.style.display = DisplayStyle.Flex;
+    }
+    private void Shut() { if (P is not { Card: not "" } p) return; p.Card = ""; p.PopHost.style.display = DisplayStyle.None; p.Pop.Show(new Bx { Kids = new() }); p.Pop.Pump(5); }
+
+    private void Clicked(Page p, string what)
+    {
+        if (P != p) return;
+        if (_drag is { On: false } held && what.StartsWith("man:")) { held.Then = what; return; }          // it may be the start of a drag
+        if (what == "close") Shut(); else if (what.StartsWith("man:")) { p.Card = what; p.PopSeen = -1; } else Pressed(what, what.Split(':'));
+    }
+
+    // ---- dragged ------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // What a press does otherwise is done when it is let go
+    private sealed class Drag { public object Who; public bool On; public Vector2 From; public VisualElement Tag; public TextElement Words; public string Then; }
+    private Drag _drag; private readonly List<object> _kept = new();
+    private const float Far = 9f;
+
+    private void Dropped() { try { _drag?.Tag?.RemoveFromHierarchy(); } catch { } _drag = null; }
+    private static Vector2 At(Page p, Vector3 at) { var o = p.Host.worldBound; return new Vector2((at.x - o.x) / p.K, (at.y - o.y) / p.K); }
+
+    private void Drags(Page p)
+    {
+        void Listen<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
+        {
+            Action<T> safe = e => { if (P != p || p.Host == null) return; try { what(e); } catch (Exception x) { Dropped(); Note("drag: " + Hover.FirstLine(x.Message)); } };
+            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); _kept.Add(safe); _kept.Add(d);
+            p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); _kept.Remove(safe); _kept.Remove(d); });
+        }
+        Listen<PointerDownEvent>(e => { Dropped(); if (e.button != 0 || !p.Shown || p.Card != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
+        Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
+        Listen<PointerUpEvent>(e =>
+        {
+            if (_drag is not { } d) return;
+            bool on = d.On; string then = d.Then; Dropped(); if (!on) { if (then != null) Clicked(p, then); return; }
+            e.StopPropagation(); var at = At(p, e.position); Let(d.Who, at.x, at.y);
+        });
+    }
+
+    private void Dragged(Page p, Vector3 at, int buttons)
+    {
+        var d = _drag; if ((buttons & 1) == 0) { Dropped(); return; }                    // let go outside the page
+        if (!d.On)
+        {
+            if (((Vector2)at - d.From).magnitude < Far) return;
+            d.On = true; var t = d.Tag = new VisualElement { name = "olr-" + Part + "-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
+            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 14; q.paddingTop = q.paddingBottom = 7; q.backgroundColor = Hex(0x2C3D54);
+            q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 20f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
+        }
+        var all = p.Panel.worldBound; d.Tag.style.left = at.x - all.x + 14; d.Tag.style.top = at.y - all.y + 14; var o = At(p, at); string say = Over(d.Who, o.x, o.y) ?? "";
+        if (d.Words.text != say) d.Words.text = say;
+    }
+
+    // ---- FM's elements --------------------------------------------------------------------------------------------------------------------------------------------------
+
+    protected static VisualElement First(VisualElement e, Func<VisualElement, bool> of, int deep = 0, int most = 30)
+    {
+        if (e == null || deep > most) return null;
+        if (of(e)) return e;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (First(e.hierarchy[i], of, deep + 1, most) is { } hit) return hit;
+        return null;
+    }
+    // A button of FM's under this element that can be pressed now
+    protected static SIButton Button(VisualElement e) => First(e, x => x.TryCast<SIButton>() != null && x.enabledInHierarchy)?.TryCast<SIButton>();
+}
