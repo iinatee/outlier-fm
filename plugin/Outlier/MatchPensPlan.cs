@@ -5,8 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // Where everything stands on Penalties in a match, as drawn (Fm Skin/screens/matchday-overhaul/v2, drawing 5): at the left who takes it, when
-// someone else does and who is in goal; at the right who could, best first. In the menus' units; MatchPens draws it 1.434 times as large
-// (Bx.Zoom). The bar under it is FM's.
+// someone else does and who is in goal; at the right who could, best first. In the menus' units. The bar under it is FM's.
 internal static class MatchPensPlan
 {
     internal const float MinW = 1850, NeedH = 640, LeftW = 653, X0 = 14, RightX = X0 + LeftW + 37, Top = 66;

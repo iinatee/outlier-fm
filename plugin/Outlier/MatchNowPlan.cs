@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // Where everything on the match page stands, as drawn (Fm Skin/screens/matchday-overhaul/v2, drawings 1 and 2). In the menus' units, from
-// the foot of the bar down: MatchNow draws it 1.434 times as large, which is what a match's screen needs (Bx.Zoom). Each part is a tile of
+// the foot of the bar down. Each part is a tile of
 // its own and is asked for by itself; what changes from minute to minute in it is Bx.Live, so a part is made again only when something
 // comes or goes: a goal beside a name, a change, another pass map. FM's live pitch is FM's and stands in the middle (Pitch).
 internal static class MatchNowPlan

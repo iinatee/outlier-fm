@@ -114,11 +114,11 @@ def test_what_is_only_read_lies_out_of_reach_of_the_mouse():
 
 def test_the_pitch_has_its_place_before_the_plugin_puts_it_there():
     cs = read('plugin', 'Outlier', 'MatchNowPlan.cs'); n = {k: float(v) for k, v in re.findall(r'(MidX|MapW|NowW|NowH|PassY|MinW|NeedH) = ([\d.]+)f?', cs)}
-    k = matchbars.K; w = 3237 / k; left = n['MidX'] + n['MapW'] + (w - 2 * n['MidX'] - 2 * n['MapW'] - n['NowW']) / 2
-    assert [matchdata.NOW_PITCH[x] for x in ('left', 'top', 'width', 'height')] == pytest.approx([left * k, (n['PassY'] + 26) * k, n['NowW'] * k, n['NowH'] * k], abs=2)
+    w = 2257; left = n['MidX'] + n['MapW'] + (w - 2 * n['MidX'] - 2 * n['MapW'] - n['NowW']) / 2
+    assert [matchdata.NOW_PITCH[x] for x in ('left', 'top', 'width', 'height')] == pytest.approx([left, n['PassY'] + 26, n['NowW'], n['NowH']], abs=1)
     # at 3440 x 1440 the page has its full size under the band
-    assert w >= n['MinW'] and (1355 - matchbars.TOP - 195) / k >= n['NeedH']
+    assert w >= n['MinW'] and 945 - matchbars.TOP - matchbars.SQUAD['21:9']['high'] - 48 >= n['NeedH']
 
 
 def test_the_bars_stand_in_the_band():
-    assert matchbars.BAR + 4 + matchbars.CLUBS <= matchbars.TOP      # the score is four higher than the bars
+    assert matchbars.BAR + 3 + matchbars.CLUBS <= matchbars.TOP      # the score is three higher than the bars

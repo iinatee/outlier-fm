@@ -212,8 +212,8 @@ internal static class MatchDay
 
     // ---- the page over FM's ---------------------------------------------------------------------------------------------------------------------------
 
-    // FM's scale changes as the match loads: its whole screen, 945 units high in the menus, is 1355 then, so all of FM's own is smaller
-    // print. The pages are laid out for the menus' units (w and h: how many of those there are) and drawn k times as large.
+    // FM's scale changes as the match loads, unless MatchMode keeps it ([Views] MatchScale): its whole screen, 945 units high in the menus,
+    // is 1355 then. The pages are laid out for the menus' units (w and h: how many of those there are) and drawn k times as large.
     private const float Units = 945;
     private static bool Measure(Page p, out float w, out float h, out float top, out float k)
     {

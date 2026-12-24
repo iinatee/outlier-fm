@@ -6,7 +6,7 @@ namespace Outlier;
 
 // Where everything stands on Opposition Instructions in a match, as drawn (Fm Skin/screens/matchday-overhaul/v2, drawing 6): at the left their side
 // as it stands now, in the middle each of them with his figures of today and the four things your team can be told about him, at the right the
-// advice and their best this season. In the menus' units; MatchOppo draws it 1.434 times as large (Bx.Zoom). The bar under it is FM's.
+// advice and their best this season. In the menus' units. The bar under it is FM's.
 internal static class MatchOppoPlan
 {
     internal const float MinW = 2000, NeedH = 720;

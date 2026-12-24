@@ -27,11 +27,11 @@ internal sealed class MatchPens : MatchTool
     // What is known of one match's takers; it stays while the page comes and goes
     private sealed class State
     {
-        public MatchNow.Match M; public readonly PenFacts F = new(); public TypedValue Tactic, Set; public ClubAsk A = new("matchpens") { Stays = true }; public ClubAsk.Place At;
+        public MatchNow.Match M; public readonly PenFacts F = new(); public TypedValue Tactic, Set; public Pulse Now; public ClubAsk.Place At;
         public MatchNow.Feed<Said> Men; public int Squad = -1, MenAt = -1, Pitch = -1; public float ReadAt, LookAt;
         // FM's list of takers: asked about beside the one that is shown, which goes once the new one is in
         public ClubAsk Listed, Coming; public List<PenTaker> Next; public float SentAt, EmptyAt = -1; public int Lists;       // Lists: how many have been taken in
-        public void End() { A.End(); Men?.End(); Listed?.End(); Coming?.End(); }
+        public void End() { Now?.End(); Men?.End(); Listed?.End(); Coming?.End(); }
     }
     private State _s; private object _for;
 
@@ -56,23 +56,25 @@ internal sealed class MatchPens : MatchTool
         if (_s != null && _s.M == m) { if (ReferenceEquals(_for, P) || Behind(P.Cover, "tactic") is not { } same) return true; _for = P; if (same.Equals(_s.Tactic)) return true; }
         _s?.End(); _s = null; if (P.Cover == null || Behind(P.Cover, "tactic") is not { } tactic || Behind(P.Cover, "setpiece") is not { } set) return false;
         var s = new State { M = m, Tactic = Fm.Rewrap(tactic), Set = Fm.Rewrap(set) }; if (s.Tactic == null || s.Set == null) return false;
-        var f = s.F; var a = s.A; f.Match = m.F; f.Home = m.F.OursHome; s.At = a.At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", m.V), ("tactic", s.Tactic), ("setpiece", s.Set));
-        for (int i = 0; i < 3; i++) { int k = i; a.Ask(s.Set, PenRule.RulePaths[k], v => { bool on = ClubAsk.Yes(v); if (f.Rules[k] == on) return; f.Rules[k] = on; Soon("rules"); }, false); }
-        s.Men = new(() => s.At, One);
-        a.List(s.Set, "SetPiecePenaltyTakersList", l =>
+        var f = s.F; f.Match = m.F; f.Home = m.F.OursHome; s.At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", m.V), ("tactic", s.Tactic), ("setpiece", s.Set));
+        // in rounds, and at once after a press: FM's list was asked for once in 0.20, and no change of it was ever heard of
+        var u = s.Now = new Pulse(Part, "FM's list", 2f, s.At);
+        for (int i = 0; i < 3; i++) { int k = i; u.Yes(s.Set, PenRule.RulePaths[k], on => { if (f.Rules[k] == on) return; f.Rules[k] = on; Soon("rules"); }); }
+        s.Men = new("your takers", 4f, () => s.At, One);
+        u.List(s.Set, "SetPiecePenaltyTakersList", l =>
         {
             s.Coming?.End(); s.Coming = null; s.Next = null; s.SentAt = Time.realtimeSinceStartup; s.EmptyAt = l.Count == 0 ? s.SentAt : -1; if (l.Count == 0) return;       // it may be empty for a moment only
             s.Coming = new ClubAsk(Part) { At = s.At, Stays = true }; s.Next = l.Select(row => Taker(s.Coming, row)).ToList();
-        }, false);
+        });
         _s = s; _for = P; return true;
     }
 
     // One of yours: MatchPlayerReference. How he is from the spot is asked once
-    private static Said One(ClubAsk a, TypedValue row)
+    private static Said One(ClubAsk a, Pulse u, TypedValue row)
     {
         var q = new Said(); var n = q.N; n.Row = row;
-        a.Num(row, "SquadNumber", x => n.No = (int)x); a.Num(row, "PlayerTeamSelectionIndex", x => q.Slot = (int)x); a.Num(row, "Condition", x => n.Fit = x, false); a.Ask(row, "RedCardedInMatch", v => n.Red = ClubAsk.Yes(v), false);
-        a.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => n.Mood = NowRule.Plain(x), false); a.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", x => n.MoodLevel = x, false);
+        a.Num(row, "SquadNumber", x => n.No = (int)x); u.Num(row, "PlayerTeamSelectionIndex", x => q.Slot = (int)x); u.Num(row, "Condition", x => n.Fit = x); u.Yes(row, "RedCardedInMatch", v => n.Red = v);
+        u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => n.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", x => n.MoodLevel = x);
         Skill(a, row, "Person", q.At); return q;
     }
     private static void Skill(ClubAsk a, TypedValue row, string who, PenSkill at)
@@ -88,10 +90,10 @@ internal sealed class MatchPens : MatchTool
 
     protected override void Read(MatchNow.Match m, float now, long until)
     {
-        var s = _s; var f = s.F; s.A.Pump(until); s.Listed?.Pump(until); f.Home = m.F.OursHome; List(s, now, until);
+        var s = _s; var f = s.F; s.Now.Tick(now, until, m, true); s.Listed?.Pump(until); f.Home = m.F.OursHome; List(s, now, until);
         var squad = m.Of(f.Home).Squad;
         if (squad.Version != s.Squad) { s.Squad = squad.Version; var l = squad.Rows.Select(q => q.Row as TypedValue).Where(v => v != null).ToList(); if (l.Count > 0) s.Men.Come(l); s.MenAt = -1; }
-        s.Men.Tick(now, until, m.F.Minute, m.Playing); int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version; if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
+        s.Men.Tick(now, until, m, true); int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version; if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
         if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
         if (now >= s.LookAt) { s.LookAt = now + 0.4f; bool quick = f.Takers.Count == 0 && P.Cover?.Q("QuickPickButton", (string)null) is { } q && q.areAncestorsAndSelfDisplayed && Button(q) != null; if (quick != f.Quick) { f.Quick = quick; Soon("takers"); } }
         Do(s, now);
