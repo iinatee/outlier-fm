@@ -907,33 +907,6 @@ def loans_panels(ctx):
 
 
 
-# ---------------------------------------------------------------- Finances: breakdown table columns
-# (column, width, min width, grow) in layout px. Nathan 23:22 ("Fix these columns", "The headers"): FM's widths (item 250,
-# total 142, % 85, last month ~85 = ~560 px) don't fit the ~415 px the table has beside its pie, so FM squeezed the columns,
-# cut "Total Percentage" and "Last Month" and pushed the last values under the scrollbar. Measured from Nathan's shot (1.525 x):
-# header "Total Percentage" ~112 px, "Match Day Income" ~131, "£424,257" ~62, arrow + "-91.6%" ~64. Sum 412.
-# 14 Dec (A1214-S03, dump s03-fin-item): item 134 cut "Non-Football Costs", "Director Emoluments" (~164 needed).
-# Pie slot 340 -> 324 and box sides 4 give the table 440; total 82 ("£954,169" ~62). Sum 440.
-FIN_BREAKDOWN_COLS = {'item': (174, 150, 1.0), 'total': (82, 80, -1.0), 'totalpercentage': (112, 112, -1.0),
-                      'lastmonth': (72, 72, -1.0)}
-
-
-@patch(TABLE_VIEWS, 'Finances: breakdown table columns sized to fit beside the pie (whole headers, nothing clipped)')
-def finance_breakdown_columns(ctx):
-    """Finances overview income and expenditure breakdown tables (FinancesOverviewBreakdownTableViewSettings): every
-    column at a width its header and values fit (see FIN_BREAKDOWN_COLS); the item column takes any spare width."""
-    o = ctx.objs.get('FinancesOverviewBreakdownTableViewSettings')
-    if not o: print('SKIP: finance breakdown view not found'); return None
-    tt = o.read_typetree(); cols = tt['m_tableView']['m_tableConfig']
-    if sorted(c['m_columnID'] for c in cols) != sorted(FIN_BREAKDOWN_COLS):
-        print('SKIP: finance breakdown view is not the column set this was written for'); return None
-    for c in cols:
-        w, mn, g = FIN_BREAKDOWN_COLS[c['m_columnID']]; m = c['m_columnMetadata']
-        m['m_widthOverride'] = float(w); m['m_minWidthOverride'] = float(mn); m['m_growWeight'] = float(g)
-    o.save_typetree(tt)
-    return f'{len(cols)} columns, {sum(w for w, _, _ in FIN_BREAKDOWN_COLS.values())} px'
-
-
 @patch(GAMEWORLD, 'Fixture Schedule: match report = full-width match stats (bars across the tile, numbers in fixed columns)')
 def fixture_match_report(ctx):
     """MatchReportTile_8x4 (only the Fixture Schedule uses it). Nathan 00:00: bars were ~70 px stubs, home numbers sat

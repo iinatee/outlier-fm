@@ -24,6 +24,7 @@ checks that it is up to date. Imported at the end of patches.py."""
 import copy
 import os
 
+import finances
 from engine import GAMEWORLD, GLOBAL, GP_T, TABLE_FACTORIES, TABLE_VIEWS, Tree, patch, vs
 from negotiation import _bare, _kind
 from navigation import _new_object, _preload
@@ -415,6 +416,7 @@ def data():
     out = ['# Made by playerviews.py: python playerviews.py']
     out += [f'view|{v["fm"]}|{v["name"]}' for v in VIEWS]
     out += [f'head|*|{c}|{x[0]}' for c, x in COLUMNS.items()]
+    out += [f'head|*|{c}|{h}' for c, h in finances.HEADS.items()]
     out += [f'head|{v["fm"]}|{c}|{h}' for v in VIEWS for c, _, h in v['columns'] if h]
     for c in sorted({c for v in VIEWS for c, *_ in v['columns']}):
         how, up = stands(c)

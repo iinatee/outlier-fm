@@ -27,6 +27,8 @@ head|*|olr-area-attacking|Attacking
 head|*|olr-area-technical|Technical
 head|*|olr-area-aerial|Aerial
 head|*|olr-area-mental|Mental
+head|*|totalpercentage|Share
+head|*|lastmonth|Change
 head|15278|scouted-best-role-ip|Best role
 head|15278|current-ability-stars|Ability
 head|15278|potential-ability-stars|Potential

@@ -79,7 +79,7 @@ internal static class HubKeep
     private static void TurnPrefix(BindableSwitchElement __instance, int index, bool isVisible, ref bool __state)
     {
         __state = false;
-        if (_switch == null || !Hub(__instance)) return;
+        if (_switch == null || Closing.Gone || !Hub(__instance)) return;
         Back = false;
         try
         {
@@ -142,7 +142,7 @@ internal static class HubKeep
     // FM lets go of the whole switch: of what it shows. What is kept is let go here, as FM would have when it was left.
     private static void LeavePrefix(BindableSwitchElement __instance)
     {
-        if (Kept.Count == 0 || !Hub(__instance)) return;
+        if (Kept.Count == 0 || Closing.Gone || !Hub(__instance)) return;
         try { LetGo(__instance.TryCast<BindableSwitchElement>()); } catch (Exception e) { Fault(e); }
     }
 

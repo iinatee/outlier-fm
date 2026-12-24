@@ -1500,6 +1500,7 @@ import tactics  # noqa: E402,F401  (team and player instructions with their choi
 import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on one page)
 import setpieces  # noqa: E402,F401  (Set Piece Analysis: room to explain its graphs; after navigation.py)
 import lastmatch  # noqa: E402,F401  (Last Match: two wide graphs over five, each with its sentence)
+import finances  # noqa: E402,F401  (the tables on Finances)
 import playerviews  # noqa: E402,F401  (the Player Database's views and the columns FM doesn't have)
 import matchbars  # noqa: E402,F401  (a match's own bars: menu, squad, score; the match modules after every patch that touches FM's match screens)
 import matchmenus  # noqa: E402,F401  (Shouts and Tweaks)
