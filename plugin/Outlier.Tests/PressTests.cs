@@ -49,7 +49,7 @@ public class PressTests
         foreach (var (name, f) in Presses.All().Where(q => q.Item2.Settled && q.Item2.Lead.Is))
         {
             var p = PressPlan.Build(f, 2258, 884); var all = All(p).Where(b => b.Do != null).Select(b => b.Do).ToHashSet(); Assert.Contains("lead", all); foreach (string k in new[] { "all:news", "all:games", f.Cup ? "all:players" : "all:table" }) Assert.Contains(k, all);
-            Assert.All(PressRule.Others(f), g => Assert.Contains("game:" + f.Games.IndexOf(g), all)); Assert.All(f.Stories.Where(s => s.Is), s => Assert.Contains("story:" + f.Stories.IndexOf(s), all)); Assert.All(All(p).Where(b => b.Do != null), b => Assert.True(b.Lit));
+            Assert.All(PressRule.Others(f), g => Assert.Equal(g.Played, all.Contains("game:" + f.Games.IndexOf(g)))); Assert.All(f.Stories.Where(s => s.Is), s => Assert.Contains("story:" + f.Stories.IndexOf(s), all)); Assert.All(All(p).Where(b => b.Do != null), b => Assert.True(b.Lit));
         }
     }
 
@@ -80,5 +80,11 @@ public class PressTests
     {
         var f = Presses.Groups(); var g = f.Games[0]; Assert.Null(PressRule.Today(f, g.Home)); string s = Words(PressPlan.Build(f, 2258, 884), "games"); Assert.Contains("20:00", s); Assert.Contains("Group A", s); Assert.Contains("Group B", s);
         Assert.Equal((0d, 1d), PressRule.Today(f, f.Away.Team) is { } d ? (d.Own, d.Their) : default);
+    }
+
+    [Theory] [InlineData(2258, 884)] [InlineData(2100, 800)]
+    public void ElevenHeadlinesAreWholeAndFmsNumberIsNotShown(float w, float h)
+    {
+        var f = Presses.Seen(); var p = PressPlan.Build(f, w, h); string all = Words(p, "stories"); Assert.All(f.Stories, s => Assert.Contains(s.S.Title, all)); Assert.DoesNotContain("9", Words(p, "lead").Split('|')); Assert.Equal("Match", PressRule.Kind("Match"));
     }
 }

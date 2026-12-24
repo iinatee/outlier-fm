@@ -48,12 +48,18 @@ internal static class Presses
         foreach (var g in f.Games) { g.Home = g.Home == Team["roda"] ? g.Home : big; g.HomeN = 11; for (int k = 0; k < 6; k++) { g.HomeBy.Add(new PressEvent { Who = "P. Vennegoor of Hesselink-" + k, When = "90+" + k, Kind = 0 }); g.AwayBy.Add(new PressEvent { Who = "P. Aubameyang", When = "9" + k, Kind = 2 }); } } f.Us = big; f.Next.Opp = big; f.Next.Comp = W("Johan Cruyff Schaal Cup Qualification"); return f;
     }
     internal static PressFacts Bare(bool settled) { var d = Day(); var f = new PressFacts { Settled = settled, Score = d.Score, Comp = d.Comp, Us = d.Us }; f.Home = d.Home; f.Away = d.Away; return f; }
+    // what Nathan saw in 0.25.0: eleven stories, FM's number for the kind of news
+    internal static PressFacts Seen()
+    {
+        var f = Day(); f.Lead.Tag = "9"; f.Stories.Clear(); string[] t = { "Ridolfi makes Nijmegen Eendracht Combinatie debut", "Goalkeeper H\u00fcbel makes Feyenoord debut", "Fortuna Sittard turn dominance into victory", "Feyenoord ease to victory", "Ajax hammer RKC Waalwijk", "Cambuur fortunate to beat FC Utrecht", "PSV Eindhoven coast past ADO Den Haag", "AZ secure victory at AFAS Stadion", "Mohr takes in game at FC Emmen", "FC Twente grab deserved win", "Cremers ends goal drought" };
+        for (int i = 0; i < t.Length; i++) f.Stories.Add(Told(t[i], "nec", "2h ago", Team["sittard"], Team["nec"], 3, 0)); return f;
+    }
     // before the season's second half of matches has been played, and of two groups; the leader, on a day without goals
     internal static PressFacts Groups()
     {
         var f = Day(); f.Us = Team["ajax"]; for (int i = 0; i < f.Games.Count; i++) { var g = f.Games[i]; g.Group = i < 4 ? "Group A" : "Group B"; if (i % 3 == 0) { g.HomeN = g.AwayN = double.NaN; g.Time = "20:00"; g.HomeBy.Clear(); g.AwayBy.Clear(); } } f.Next = null; f.Stories.RemoveRange(3, 5); return f;
     }
 
-    internal static IEnumerable<(string, PressFacts)> All() => new[] { ("press-day", Day()), ("press-cup", Cup()), ("press-long", Long()), ("press-groups", Groups()), ("press-bare", Bare(true)), ("press-frame", Bare(false)) };
+    internal static IEnumerable<(string, PressFacts)> All() => new[] { ("press-day", Day()), ("press-cup", Cup()), ("press-seen", Seen()), ("press-long", Long()), ("press-groups", Groups()), ("press-bare", Bare(true)), ("press-frame", Bare(false)) };
     internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 884) { foreach (var (n, f) in All()) { var p = PressPlan.Build(f, w, h); p.Fill = 0x1E2E26; yield return (n, p); } }
 }
