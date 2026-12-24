@@ -111,7 +111,7 @@ internal static partial class MatchGrid
     {
         var n = f.Now; var l = n.Events.Where(e => e.Minute >= 0).OrderBy(e => e.Minute).ToList(); var t = Panel(page, "events", x, y, w, h, "Events", l.Count == 0 ? "" : l.Count == 1 ? "1 so far" : l.Count + " so far"); float iw = w - 2, ih = h - 2 - HeadH - 4; if (l.Count == 0) { Nothing(t, w, h, "Nothing yet"); return; }
         int fit = Math.Max(1, (int)(ih / 28)); float rh = l.Count > fit ? 28 : Math.Min(32, ih / fit); var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih }); int a = 0, c = 0; if (l.Count > fit) { b.Scrolls = true; b.Sig = "events"; }
-        var rows = new List<(NowEvent E, string What)>(); foreach (var e in l) { if (NowTable.Scores(e)) { if (e.Home) a++; else c++; } rows.Add((e, e.Kind switch { NowKind.Goal => $"Goal, {a}-{c}", NowKind.Own => $"Own goal, {a}-{c}", NowKind.Pen => $"Penalty, {a}-{c}", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "No goal", NowKind.Yellow => "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" })); }
+        var rows = new List<(NowEvent E, string What)>(); foreach (var e in l) { if (NowTable.Scores(e)) { if (e.Home) a++; else c++; } rows.Add((e, e.Kind switch { NowKind.Goal => $"Goal, {a}-{c}", NowKind.Own => $"Own goal, {a}-{c}", NowKind.Pen => $"Penalty, {a}-{c}", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "No goal", NowKind.Yellow => w < 280 ? "Booked" : "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" })); }
         rows.Reverse();                                                        // the latest first: it is what one looks for
         for (int i = 0; i < rows.Count; i++)
         {
