@@ -25,7 +25,8 @@ HOME, MORE, FIXTURES = 14167, 23937, 45713
 # FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
 # give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
 YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
-TARGETS, DEALS, SCOUTING = 1375, 4831, 39960      # the recruitment section (Nathan, 22 Dec 22:44): what Outlier's pages are called
+TARGETS, SCOUTING = 1375, 39960      # the recruitment section (Nathan, 22 Dec 22:44): what Outlier's pages are called
+TRANSFER_PAGE = 39978      # FM's own word for its Recruitment > Transfers tab. It was "Deals" (4831) until Nathan, 24 Dec 18:46: "Rename deals to transfers"
 
 
 def menu(label, *pages):
@@ -89,13 +90,13 @@ TEAM = (
     ('DataHub', None, (T, 'Data Hub')),
     ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), hidden((S, 'Youth Setup', 'Youth Candidates'))),
 )
-TRANSFERS = (
+RECRUITMENT = (
     ('Targets', TARGETS, (R, 'Overview (Club)'), (R, 'Club Shortlist'), (R, 'Scouting ', 'Not Interested List')),
     ('Players', PLAYER_DATABASE, (R, 'Player Database')),
     ('Scouting', None, (R, 'Scouting ', 'Scout Reports'), (R, 'Scouting ', 'Recruitment Focus (Club)'),
      (R, 'Scouting ', 'Assignments'), (R, 'Scouting ', 'Scouting Range'), (R, 'Scouting ', 'Scouting Priorities')),
     ('Planner', 35777, (R, 'Planner (Club)', 'Squad Planner'), (R, 'Planner (Club)', 'Current Best XI'), (R, 'Planner (Club)', 'Contracts'), (R, 'Planner FMC (Club)', 'Squad Depth FMC')),
-    ('Transfers', DEALS, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
+    ('Transfers', TRANSFER_PAGE, (R, 'Transfers', 'Transfer Activity'), (R, 'Transfers', 'Transfer History'), (R, 'Transfers', 'Transfer Window'), (R, 'Transfer Room'),
      menu(MORE, (R, 'Transfers', 'Recruitment Objectives'), (R, 'Transfers', 'Clauses'),
           (R, 'Transfers', 'Draft Allocations'), (R, 'Transfers', 'Trade Value'), (R, 'Transfers', 'Waiver List'), (R, 'Transfers', 'Draft History'))),
 )
@@ -108,7 +109,7 @@ CLUB = (
     ('Staff', None, (C, 'Staff'), (C, 'Staff FMC'), (C, 'Responsbilities'), (R, 'Staff Recruitment')),
     ('Career', None, flat(P, 'Career')),
 )
-SECTIONS = (('Season', SEASON), ('Team', TEAM), ('Transfers', TRANSFERS), ('Club and career', CLUB))
+SECTIONS = (('Season', SEASON), ('Team', TEAM), ('Recruitment', RECRUITMENT), ('Club and career', CLUB))
 MAIN = [m for _, pages in SECTIONS for m in pages]
 
 # FM's pages left out of the club manager's map on purpose: the same page under another name, or one for another job.
@@ -219,7 +220,7 @@ def _new_object(env, like, path_id):
 # row; the plugin opens that first page (Rail.cs), as FM's own start-page setting would. RecruitmentScreen is Targets itself.
 KNOWN_BY = {'Squad': (S, 'Overview (Club)')}
 RENAME = {('Fixtures', 'General (Tab)'): 35679, ('Targets', 'Overview (Club)'): TARGETS,
-          ('Scouting', 'Scout Reports'): SCOUTING, ('Transfers', 'Transfer Activity'): DEALS}   # Calendar
+          ('Scouting', 'Scout Reports'): SCOUTING, ('Transfers', 'Transfer Activity'): TRANSFER_PAGE}   # Calendar
 
 # the same pages as objects in FM's ui-panelids bundle (27.2.1; the installer only runs on versions it knows)
 PANELS = {

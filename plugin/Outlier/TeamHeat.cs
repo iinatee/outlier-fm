@@ -28,6 +28,7 @@ internal static class TeamHeat
         public bool Done;
         public float[] Cells;                                                 // the added up map as it lies on the screen
         public bool Any => Cells != null;
+        public readonly Phase[] Phases = { new(), new(), new() };             // each player's own map, for the opened graph: the match, with the ball, without it
         private Texture2D _picture; private uint _rgb; private Task<byte[]> _making; private uint _makes;
         // In this colour. Worked out beside the game (0.4 million dots); until it is there the last one stands, or none
         public Texture2D Picture(uint rgb, Match m)
@@ -58,6 +59,13 @@ internal static class TeamHeat
         public void Free() { if (_picture != null) UnityEngine.Object.Destroy(_picture); _picture = null; }
     }
 
+    // 6.5 KB a player: his map a byte to a cell
+    internal sealed class Phase
+    {
+        public byte[][] Grids; public int Next, Came; public bool Done; public float SentAt;
+        public void Put(int i, int all, float[] grid) { Grids ??= new byte[all][]; if (i >= Grids.Length) return; var b = new byte[grid.Length]; for (int k = 0; k < b.Length; k++) b[k] = grid[k] > 0f ? (byte)Math.Clamp((int)MathF.Ceiling(grid[k] * 255f), 1, 255) : (byte)0; Grids[i] = b; }
+    }
+
     internal sealed class Match
     {
         public int Key, Version;                                              // Version: something new to draw
@@ -66,7 +74,7 @@ internal static class TeamHeat
         public readonly List<Side> Making = new();
         public bool OursHome, Given;                                          // Given: FM has no maps of this match, or not in time
         public readonly MatchGoals Goals = new();
-        public ClubAsk A; public float Born = -1f, SentAt; public bool Listed;
+        public ClubAsk A, B; public float Born = -1f, SentAt; public bool Listed;
         public Side Of(bool home) => home ? Home : Away;
     }
 
@@ -76,7 +84,7 @@ internal static class TeamHeat
     private static int _faults, _notes;
     private static bool Off => _faults >= 4;
 
-    public static void NewSave() { foreach (var m in Known) { m.A?.End(); m.Goals.End(); m.Home.Free(); m.Away.Free(); } Known.Clear(); }
+    public static void NewSave() { foreach (var m in Known) { m.A?.End(); m.B?.End(); m.Goals.End(); m.Home.Free(); m.Away.Free(); } Known.Clear(); }
 
     // The match a graph of Last Match is of; null when it can't be told
     public static Match Find(VisualElement graph)
@@ -95,7 +103,7 @@ internal static class TeamHeat
                     if (i < Known.Count - 1) { Known.RemoveAt(i); Known.Add(had); }
                     return had;
                 }
-            while (Known.Count >= Keep) { var old = Known[0]; Known.RemoveAt(0); old.A?.End(); old.Goals.End(); old.Home.Free(); old.Away.Free(); }
+            while (Known.Count >= Keep) { var old = Known[0]; Known.RemoveAt(0); old.A?.End(); old.B?.End(); old.Goals.End(); old.Home.Free(); old.Away.Free(); }
             var m = new Match { Key = key, Fixture = v, OursHome = true };
             Known.Add(m);
             return m;
@@ -162,10 +170,38 @@ internal static class TeamHeat
             var grid = Read(v, out int across, out int along);
             if (grid == null) return;
             had = true; s.Came++;
-            s.Plan.Add(grid, across, along);
+            s.Plan.Add(grid, across, along); s.Phases[0].Put(i, s.Men.Count, grid);
             _most = Math.Max(_most, (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency);
         }, true, at);
         m.A.Pump(Stopwatch.GetTimestamp());
+    }
+
+    // The players' maps of one phase alone (1 with the ball, 2 without it), asked for while the graph is open, one at a time as above.
+    // Called in each frame; true when all that FM has of them is there
+    public static bool Ask(Match m, bool home, int phase, float now)
+    {
+        var s = m.Of(home);
+        if (Off || m.Given || phase == 0 && s.Done) return true;
+        if (!s.Done || s.Men == null) return false;
+        var p = s.Phases[phase];
+        if (p.Done) return true;
+        if (p.Next > p.Came && now - p.SentAt < (p.Next < s.Men.Count ? Slow : 3f * Slow)) return false;
+        if (p.Next >= s.Men.Count)
+        {
+            p.Done = true; m.Version++;
+            if (_notes++ < 24) Out.Line($"teamheat: {(home == m.OursHome ? "our" : "their")} players {(phase == 1 ? "with" : "without")} the ball: {p.Came} maps of {s.Men.Count}");
+            return true;
+        }
+        int i = p.Next++; p.SentAt = now; m.B ??= new ClubAsk("teamheat") { Stays = true };
+        var at = ClubAsk.PlaceOf(null, ClubOurs.Team, null, null, null, ("fixture", m.Fixture), ("person", s.Men[i]), ("possessionmode", TypedValue.Create(phase)));
+        bool had = false;
+        m.B.Ask(m.Fixture, (home ? "HomeHeatMap" : "AwayHeatMap") + ".SubjectTeamPlayerData", v =>
+        {
+            if (had || Read(v, out _, out _) is not { } grid) return;
+            had = true; p.Came++; p.Put(i, s.Men.Count, grid);
+        }, true, at);
+        m.B.Pump(Stopwatch.GetTimestamp());
+        return false;
     }
 
     // FM's rows of values as one block of numbers. An array of two dimensions has no type in the interop DLLs: its size and what it holds

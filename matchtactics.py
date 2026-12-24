@@ -330,7 +330,8 @@ def bar(ctx):
     t = _open(ctx, 'MatchCommentaryBarWithButtons'); b = Build(ctx, t); b.uid = 1798000000; ink = Inline(ctx, t)
     said = _only((r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'MatchCommentaryBar'), 'commentary'); row = _parent(t, said); buttons = _only((r for r in t.children(row) if r != said), 'buttons')
     ink.put(row, min_height=43.0, **_round(6.0), **_pad(4, 10, 4, 14))
-    waits = b.when(row, 'Tactic.CanRevert', 'flex-no-shrink-class', inner=(), name='OlrWaits'); _move(t, _parent(t, waits[1]), row, 0)
+    waits = b.when(row, 'Tactic.CanRevert', 'flex-no-shrink-class', inner=()); switch = _parent(t, waits[1]); _move(t, switch, row, 0)
+    _set(t, switch, name='OlrWaits')                   # MatchTool looks for it before anything waits; a name comes with its flag: without it it is none in the game
     line = b.box(waits[1], 'row-direction-normal', name='OlrWaitLine'); ink.put(line, align_items='center', margin_right=17.0)
     text = b.words(line, 'Changes wait for Confirm', 'body-lg-strong', 'global-text-primary'); _set(t, text, name='OlrWaitText'); ink.put(text, font_size=14.0, white_space='nowrap', **_gap())
     ink.put(said, flex_shrink=1, min_width=0.0)        # the commentary leaves FM's buttons their room

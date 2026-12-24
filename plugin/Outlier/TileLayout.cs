@@ -61,6 +61,13 @@ internal static class TileLayout
     // How far down a page of graphs this high together goes in a room of that height: until its last graph's foot is seen
     internal static float End(float total, float room) => Math.Max(0f, MathF.Ceiling(total) - MathF.Floor(room));
 
+    // What is drawn for w0 x h0, in the middle of w x h and as large as fits: how far to move it and how much to scale it round its middle
+    internal static (float X, float Y, float K) Held(float w0, float h0, float w, float h) =>
+        w0 < 1f || h0 < 1f || !(w > 1f) || !(h > 1f) ? (0f, 0f, 1f) : ((w - w0) / 2f, (h - h0) / 2f, Math.Min(w / w0, h / h0));
+
+    // A chart grows and shrinks with its tile, unit by unit: how large it will be once the tile is laid out
+    internal static float With(float drawn, float room, float now) => Math.Max(1f, drawn + now - room);
+
     internal static Cell Down(Cell a, float by) => by == 0f ? a : new(a.X, a.Y + by, a.W, a.H);
 
     // A graph on its way: between two places and sizes.

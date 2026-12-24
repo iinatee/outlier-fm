@@ -342,6 +342,17 @@ public class MatchNowTests
     [Theory, InlineData(94, 0), InlineData(47, 1), InlineData(94, 46), InlineData(30, 0)]
     public void ANewMatchOfTheSameTeamsBeginsEmpty(int last, int now) => Assert.True(NowRule.Resumed(last) > now);
 
+    // The ground of our own, from the kick-off to the first highlight
+    [Fact]
+    public void OurOwnGroundHasItsLinesInPlaceAndPeopleInTheClubsColours()
+    {
+        foreach (var (x, y) in new[] { (0f, 0f), (20f, 34f), (-15f, -20f) }) { var (u, v) = MatchGroundPlan.Seen(x, y); var (bx, by) = MatchGroundPlan.Ground(u, v); Assert.InRange(bx, x - 0.02f, x + 0.02f); Assert.InRange(by, y - 0.02f, y + 0.02f); }
+        Assert.InRange(MatchGroundPlan.Seen(0, 34).V, 0.325f, 0.345f); Assert.Equal(0.5, MatchGroundPlan.Seen(0, 0).U, 3);
+        var d = MatchGroundPlan.Picture(0xE01010, 0xFFFFFF); Assert.Equal(d.W * d.H * 4, d.Rgba.Length); Assert.Equal(d.Rgba, MatchGroundPlan.Picture(0xE01010, 0xFFFFFF).Rgba);
+        (double R, double G, double B) Mean(float from, float to) { double r = 0, g = 0, b = 0; int n = 0; for (int j = (int)(from * d.H); j < (int)(to * d.H); j++) for (int i = 0; i < d.W; i++) { int q = ((d.H - 1 - j) * d.W + i) * 4; r += d.Rgba[q]; g += d.Rgba[q + 1]; b += d.Rgba[q + 2]; n++; } return (r / n, g / n, b / n); }
+        var stand = Mean(0.16f, 0.28f); var grass = Mean(0.4f, 0.99f); Assert.True(stand.R > stand.G * 1.3); Assert.True(grass.G > grass.R * 1.3 && grass.G > grass.B * 1.3);      // the stand at the top, the grass below
+    }
+
     [Fact]
     public void ALastSmallStepOfFmsPageIsTheSamePlace()
     {

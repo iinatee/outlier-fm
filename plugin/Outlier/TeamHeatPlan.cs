@@ -33,7 +33,8 @@ internal sealed class TeamHeatPlan
     }
 
     // The man furthest from the middle is the goalkeeper: a team that has him ahead is drawn from the other side
-    public bool Turned => _far > 0.2f;
+    public bool Turned => Turn ?? _far > 0.2f;
+    public bool? Turn;                                                        // one man's map alone: as his team's, for a striker stands ahead too
 
     // How much of the time was spent in each cell, as it lies on the screen: from the top left, attack to the right, their left touchline at
     // the top; a little softened, no colour yet

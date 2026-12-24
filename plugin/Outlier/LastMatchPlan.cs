@@ -135,6 +135,23 @@ internal static class LastMatchPlan
         m.Sort();
         return m.Count == goals && goals > 0 ? m : null;
     }
+    // Who scored each goal, by the side it counts for and its minute; "" where the lists don't say. An own goal may stand in either side's list
+    internal static List<string> Scorers(IReadOnlyList<(int Minute, bool Home)> goals, IReadOnlyList<(int Kind, List<int> At, string Name, bool Home)> told)
+    {
+        var used = new HashSet<(int, int)>(); var to = new List<string>();
+        foreach (var (minute, home) in goals)
+        {
+            string who = "";
+            for (int round = 0; round < 3 && who == "" && minute >= 0; round++)
+                for (int i = 0; i < told.Count && who == ""; i++)
+                {
+                    var (kind, at, name, side) = told[i]; bool own = kind == 1; if (!Ended(kind) || at == null || string.IsNullOrWhiteSpace(name) || (round == 0 ? own || side != home : !own || side != home != (round == 2))) continue;
+                    for (int k = 0; k < at.Count; k++) if (at[k] == minute && used.Add((i, k))) { who = name + (own ? " (og)" : kind == 2 ? " (pen)" : ""); break; }
+                }
+            to.Add(who);
+        }
+        return to;
+    }
     // Minutes the match page kept, and the goals on the chart: of one match? the chart is some minutes ahead, never behind
     internal static bool Same(IReadOnlyList<float> at, IReadOnlyList<int> minutes)
     {

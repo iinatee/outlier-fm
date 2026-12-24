@@ -134,8 +134,8 @@ internal sealed class MatchBreak : MatchTool
             for (var e = bar; e.hierarchy.parent is { } over; e = over)
             {
                 if (over.Pointer != all.Pointer) continue; if (e.Pointer == ours.Pointer) return;
-                _dark = new VisualElement { name = "olr-break-ground", pickingMode = PickingMode.Ignore }; var s = _dark.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; var c = KeyFindings.Hex(MatchGrid.Shade); c.a = MatchGrid.ShadeA; s.backgroundColor = c;
-                all.hierarchy.Insert(Math.Min(all.hierarchy.IndexOf(ours), all.hierarchy.IndexOf(e)), _dark);
+                _dark = new VisualElement { name = "olr-break-ground", pickingMode = PickingMode.Ignore }; var s = _dark.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; s.overflow = Overflow.Hidden;
+                all.hierarchy.Insert(Math.Min(all.hierarchy.IndexOf(ours), all.hierarchy.IndexOf(e)), _dark); MatchGround.Lend(_dark, all.worldBound.position);
                 if (!_said) { _said = true; Note($"dark ground in #{all.name}, {all.worldBound.width:0} x {all.worldBound.height:0}"); } return;
             }
     }
@@ -145,7 +145,7 @@ internal sealed class MatchBreak : MatchTool
     private static VisualElement _after; private static float _afterAt;
     protected override void Away() { if (_dark == null) return; if (P is { Given: true }) { Rid(ref _dark); return; } Rid(ref _after); _after = _dark; _dark = null; _afterAt = Time.realtimeSinceStartup; }
     protected override void Left() => Away();
-    internal static void Ground(float now) { if (_after == null) return; if (MatchDay.Talks) _afterAt = now; if (_after.panel == null || MatchNow.Up || now - _afterAt > 0.7f) Rid(ref _after); }
+    internal static void Ground(float now) { MatchGround.Lending(now); if (_after == null) return; if (MatchDay.Talks) _afterAt = now; if (_after.panel == null || MatchNow.Up || now - _afterAt > 0.7f) Rid(ref _after); }
 
     private void Say(State s, MatchNow.Match m)
     {

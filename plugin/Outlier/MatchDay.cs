@@ -311,6 +311,7 @@ internal static class MatchDay
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
         if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else p.Panel.hierarchy.Add(p.Host);
+        if (p.Speaks && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }
 

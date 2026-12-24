@@ -98,4 +98,34 @@ public class TileLayoutTests
         float foot = n == 0 ? 0f : cells.Max(c => c.Y + c.H);
         Assert.True(MathF.Abs(end - MathF.Max(0f, foot - 770f)) < 1.01f, $"{end} {foot}"); if (n <= 1) Assert.Equal(0f, end);
     }
+
+    // Nathan 24 Dec 2026, on 0.23: the fourth graph came and General Performance stayed as large as beside two others, half of it out of its tile
+    static readonly string[] Pizza = "Pass %|Tackles won %|Goals|npxG|Conceded \u2193|xGA \u2193|Shots|On target %".Split('|');
+    static (float W, float H) Chart(TileLayout.Cell c) => (c.W - TileLayout.Gap - 20f, c.H - 104f);        // 28 graphs: 369 x 271 in 405 x 375
+    static float Drawn(float w, float h, out bool ok) => PizzaLabels.FitNames(new(w / 2f, h / 2f), new(4f, 6f, w - 8f, h - 12f), 32f, Math.Min(w, h) / 2f - 6f, 8f, Pizza, 12f, out _, out ok, out _);
+
+    [Fact]
+    public void A_pizza_stays_whole_in_its_tile_from_any_number_of_graphs_to_any_other()
+    {
+        for (int n = 1; n <= 28; n++)
+            for (int m = 1; m <= 28; m++)
+            {
+                var a = TileLayout.Cells(n, 2050f, 751f, out _)[0]; var b = TileLayout.Cells(m, 2050f, 751f, out _)[0];
+                var (w0, h0) = Chart(a); var (w, h) = Chart(b);
+                float R = Drawn(w0, h0, out bool ok); Assert.True(ok);
+                // in the frame of the change its chart is still the old one: the new size is worked out from the tile's
+                float gw = TileLayout.With(w0, a.W, b.W), gh = TileLayout.With(h0, a.H, b.H);
+                Assert.Equal(w, gw, 0.1f); Assert.Equal(h, gh, 0.1f);
+                var (x, y, k) = TileLayout.Held(w0, h0, gw, gh);
+                float cx = w0 / 2f + x, cy = h0 / 2f + y;
+                Assert.Equal(w / 2f, cx, 0.1f); Assert.Equal(h / 2f, cy, 0.1f);
+                Assert.True(cx - w0 * k / 2f > -0.5f && cx + w0 * k / 2f < w + 0.5f && cy - h0 * k / 2f > -0.5f && cy + h0 * k / 2f < h + 0.5f, $"{n} to {m}");
+                float R2 = Drawn(w, h, out ok); Assert.True(ok && 2f * R2 <= h);
+                Assert.True(R * k <= h / 2f);
+            }
+        var three = Chart(TileLayout.Cells(3, 2050f, 751f, out _)[0]); var four = Chart(TileLayout.Cells(4, 2050f, 751f, out _)[0]);
+        Assert.True(2f * Drawn(three.W, three.H, out _) > 1.5f * four.H);                 // what he saw: much higher than its tile
+        Assert.Equal((0f, 0f, 1f), TileLayout.Held(369f, 271f, 369f, 271f));
+        Assert.Equal((0f, 0f, 1f), TileLayout.Held(0f, 0f, 369f, float.NaN));
+    }
 }
