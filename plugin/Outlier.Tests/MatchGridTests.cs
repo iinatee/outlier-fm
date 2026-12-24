@@ -193,4 +193,53 @@ public class MatchGridTests
         var f = Late(); var s = new ShapeFacts { Match = f.Now, Home = true }; for (int n = 0; n < 8; n++) s.Men.Add(new ShapeMan { M = new NowMan { No = 30 + n, Home = true }, Slot = 12 + n, Sub = true });
         var b = MatchGrid.ShapeAt(s, "seats", 1704, 670).Value; for (float x = 0; x < 1704; x += 7) for (float y = b.Y; y < 670; y += 0.5f) MatchGrid.ShapeMan(s, f, x, y, 1704, 670);
     }
+
+    // ---- Nathan's points of 24 Dec 21:04 to 21:18 on 0.24.0 ----------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void RolesFMSaidBeforeTheMenWereKnownAreStillHandedOut()
+    {
+        var f = MatchStages.Late().Now; var us = f.Of(f.OursHome); foreach (var m in us.Men) m.Role = ""; var told = us.Men.Select(m => (m.No, Role: 1d)).ToList(); int known = Enumerable.Range(0, 200).First(i => RoleNames.Short(i) != null); told = told.Select(q => (q.No, (double)known)).ToList();
+        Assert.False(NowRule.Bare(new NowSide(), told)); Assert.True(NowRule.Bare(us, told)); foreach (var m in us.Men) m.Role = "DM"; Assert.False(NowRule.Bare(us, told)); us.Men[3].Role = ""; Assert.True(NowRule.Bare(us, told)); Assert.False(NowRule.Bare(us, told.Where(q => q.No != us.Men[3].No)));
+    }
+
+    [Fact]
+    public void AnInstructionsColourSaysWhichWayItLeans()
+    {
+        int At(string name) => Array.FindIndex(SetRule.All, a => a.Name == name);
+        foreach (var (name, said, way) in new[] { ("Tempo", "Much Higher", 2), ("Tempo", "Lower", -1), ("Tempo", "Standard", 0), ("Attacking Width", "Much Narrower", -2), ("Defensive Line", "Higher", 1), ("Trigger Press", "Much Less Often", -2), ("Trigger Press", "More Often", 1), ("Time Wasting", "More Often", -1),
+            ("Time Wasting", "Less Often", 1), ("Attacking Transition", "Counter-Attack", 1), ("Attacking Transition", "Hold Shape", -1), ("Defensive Transition", "Counter-Press", 1), ("Defensive Transition", "Regroup", -1), ("Creative Freedom", "More Disciplined", -1), ("Line of Engagement", "High Press", 1), ("Line of Engagement", "Low Block", -1), ("Line of Engagement", "Mid Block", 0),
+            ("Line Behaviour", "Drop Off More", -1), ("Cross Engagement", "Invite Crosses", -1), ("Dribbling", "Discourage", -1), ("Shots from Distance", "Encourage", 1), ("Overlaps", "Left", 1), ("Overlaps", "Balanced", 0), ("Pressing Trap", "Trap Outside", 0), ("Goal Kicks", "Long", 0), ("Pass Reception", "Pass Into Space", 1), ("Patience", "Work Ball Into Box", 0) })
+        { int i = At(name); Assert.True(i >= 0, name); Assert.True(SetRule.Intent(i, said) == way, $"{name}, {said}: {SetRule.Intent(i, said)}"); }
+    }
+
+    [Fact]
+    public void ASubstitutesPageLiesOnTheInstructionsAndBringsThemOn()
+    {
+        var f = Late(); var s = MatchGrids.Tactic(f); const float w = 1704, h = 670; var card = MatchGrid.ShapeCard(w, h, false); var orders = MatchGrid.ShapeAt(s, "orders", w, h).Value; Assert.Equal(orders, card);
+        foreach (var q in s.Men.Where(m => !m.On))
+        {
+            var page = MatchGrid.Substitute(s, f, q, MatchStages.Paul(), card.W, card.H); Inside(q.M.Says, page, card.W, card.H); Lives(q.M.Says, page); var acts = All(page).Where(b => b.Do != null).Select(b => b.Do).ToList(); Check(acts.Contains("close") && acts.Contains("man:next") && acts.Contains("pick:" + q.No), q.M.Says + ": a press is missing");
+            foreach (string a in acts.Where(a => a.StartsWith("swap:"))) { var p = a.Split(':'); Check(int.Parse(p[2]) == q.No && s.Of(int.Parse(p[1])) is { On: true } off && ShapeRule.Fits(q, off), q.M.Says + ": " + a); }
+            if (q.Out) Check(!acts.Any(a => a.StartsWith("swap:")), q.M.Says + " can't play");
+        }
+        s.Subs = 0; Check(!All(MatchGrid.Substitute(s, f, s.Men.First(m => !m.On), MatchStages.Paul(), card.W, card.H)).Any(b => b.Do?.StartsWith("swap:") == true), "a change without one left"); Said();
+    }
+
+    [Fact]
+    public void ADragShowsWhomItCanEndOn()
+    {
+        var f = Late(); var s = MatchGrids.Tactic(f); const float w = 1704, h = 670; var sub = s.Men.First(m => !m.On && !m.Out && s.Men.Any(o => o.On && ShapeRule.Fits(m, o))); var all = MatchGrid.Aimed(s, f, sub, true, w, h); Assert.Equal(12, all.Count); Assert.Single(all, t => t.No == sub.No);
+        // what is lit is what a drop finds there
+        foreach (var t in all) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one stands there"); var over = s.Of(all.First(t => t.Fits && t.No != sub.No).No);
+        Assert.Contains(All(MatchGrid.Ghost(sub, true, over)), b => b.Text == over.M.Says); Assert.Contains(All(MatchGrid.Ghost(sub, true, null)), b => b.Text == sub.M.Says); Assert.Equal(12, MatchGrid.Aims(sub, true, all, over, w, h).Kids.Count);
+        var back = MatchGrid.Aimed(s, f, over, false, w, h); Assert.All(back.Where(t => t.No != over.No), t => Assert.False(s.Of(t.No).On)); foreach (var t in back) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one on the bench"); Said();
+    }
+
+    [Fact]
+    public void TheSeasonViewSaysWhatFMHasOfThem()
+    {
+        var lines = MatchGrid.Sets[^1].Lines; Assert.Equal("Season", MatchGrid.Sets[^1].Name); var m = new NowMan(); Assert.All(lines, l => Assert.Equal("", MatchGrid.Said(m, l)));
+        Array.Copy(new double[] { 14, 3, 0, 1, 7.123, 2 }, m.Year, 6); Assert.Equal(new[] { "14 (2)", "3", "0", "1", "7.12" }, lines.Select(l => MatchGrid.Said(m, l)));
+    }
 }

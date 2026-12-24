@@ -115,7 +115,7 @@ public class MatchShapeTests
         var f = MatchShapes.Full(); var l = ShapeRule.Worth(f, 3); Assert.Equal(3, l.Count); Assert.True(l[0].Waits); Assert.All(l.Skip(1), s => Assert.False(s.Waits));
         Assert.Equal(6, l.SelectMany(s => new[] { s.Off.No, s.On.No }).Distinct().Count()); Assert.All(l, s => Assert.True(ShapeRule.Fits(s.On, s.Off)));
         foreach (var s in l.Skip(1)) s.On.Out = true;
-        var other = ShapeRule.Worth(f, 3); Assert.DoesNotContain(other, s => s.On.Out); Assert.Equal(("Can't play", true), ShapeRule.For(f, l[1].On));
+        var other = ShapeRule.Worth(f, 3); Assert.DoesNotContain(other, s => s.On.Out); Assert.Equal(("Unavailable", true), ShapeRule.For(f, l[1].On));
         f.Subs = 1; Assert.Single(ShapeRule.Worth(f, 3));                          // the one that waits takes the last
     }
 

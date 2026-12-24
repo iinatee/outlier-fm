@@ -16,15 +16,15 @@ internal static partial class MatchGrid
     internal static string OnTop(NowFacts n)
     {
         string s = NowRule.OnTop(n.Momentum, n.Minute, n.Home.Short, n.Away.Short, n.MomentumAt).TrimEnd('.'); int cut = s.IndexOf(", ", StringComparison.Ordinal);
-        return s == "" ? "" : s.StartsWith("Neither", StringComparison.Ordinal) || cut < 0 ? "Neither side is on top at the moment" : $"{s[..cut]} on top {s[(cut + 2)..]}";
+        return s == "" ? "" : s.StartsWith("Neither", StringComparison.Ordinal) || cut < 0 ? "Even" : $"{s[..cut]} {s[(cut + 2)..]}";
     }
 
     // to: how long its axis is, end: what stands at the end of it, aside: what is said of it, where not the match as it runs
     private static void Momentum(Bx page, StageFacts f, float x, float y, float w, float h, int to = 0, string end = null, string aside = null)
     {
-        var n = f.Now; var t = Panel(page, "mom", x, y, w, h, "Momentum", aside != null ? aside : w < 290 ? "" : w < 400 && OnTop(n).IndexOf(" since", StringComparison.Ordinal) is > 0 and var brief ? OnTop(n)[..brief] : w < 400 && OnTop(n).StartsWith("Neither", StringComparison.Ordinal) ? "Level" : OnTop(n)); const float left = 40, foot = 20; float iw = w - 2 - left - 14, ih = h - 2 - HeadH - foot, top = 15; var b = t.Add(new Bx { X = left, Y = HeadH, W = iw, H = ih + foot });
+        var n = f.Now; var t = Graph(page, "mom", x, y, w, h, "Momentum", aside != null ? aside : w < 290 ? "" : w < 400 && OnTop(n).IndexOf(" since", StringComparison.Ordinal) is > 0 and var brief ? OnTop(n)[..brief] : OnTop(n)); const float left = 32, foot = 18; float iw = w - 2 - left - 8, ih = h - 2 - GraphH - foot, top = 14; var b = t.Add(new Bx { X = left, Y = GraphH, W = iw, H = ih + foot });
         if (to == 0) to = n.Extra || n.Minute > 99 ? 120 : 90; float At(float m) => Math.Clamp(m / to, 0, 1) * iw; float mid = R(top + (ih - 2 * top) / 2), half = (ih - 2 * top) / 2;
-        b.Add(new Bx { Y = top, W = iw, H = ih - 2 * top, Fill = White, FillA = 0.022f }); Crest(t, 12, HeadH + mid - half / 2 - 1, 17, n.Home.Team); Crest(t, 12, HeadH + mid + half / 2 + 1, 17, n.Away.Team);
+        b.Add(new Bx { Y = top, W = iw, H = ih - 2 * top, Fill = White, FillA = 0.022f }); Crest(t, 8, GraphH + mid - half / 2 - 1, 17, n.Home.Team); Crest(t, 8, GraphH + mid + half / 2 + 1, 17, n.Away.Team);
         foreach (int m in new[] { 45, 90 }) if (m < to) b.Add(new Bx { X = At(m), W = 1, H = ih, Sig = "half", Draw = p => p.Line(0.5f, 0, 0.5f, ih, Grey, 0.6f, 1, true) });
         // one line that swells to the side that is on top. A figure is a figure all match long: the height isn't measured by the strongest spell, so a long siege isn't one block
         var mx = new List<float>(); var my = new List<float>(); if (n.Momentum.Count > 0) { mx.Add(0); my.Add(0); } for (int i = 0; i < n.Momentum.Count; i++) { float from = NowRule.Begins(n.MomentumAt, i), till = Math.Min(NowRule.Begins(n.MomentumAt, i + 1), Math.Max(n.Minute, from + 0.5f)); mx.Add(At((from + till) / 2)); my.Add((float)Math.Tanh(n.Momentum[i] * 1.25) * half); }
@@ -66,17 +66,9 @@ internal static partial class MatchGrid
     private static readonly (int At, string Name)[] Figure = { (Stat("ExpectedGoals"), "Expected goals"), (Stat("TotalShots"), "Shots"), (Stat("ShotsOnTarget"), "On target"), (Stat("TotalPossession"), "Possession"), (Stat("PassCompletionPercentage"), "Passes completed"),
         (Stat("Corners"), "Corners"), (Stat("TackleCompleted"), "Tackles won"), (Stat("FoulsMade"), "Fouls"), (Stat("YellowCards"), "Yellow cards"), (Stat("DistanceRan"), "Distance, km") };
 
-    // How good each side's chances have been, in a line
-    internal static string Chances(NowFacts n)
-    {
-        double a = n.Home.S[0], b = n.Away.S[0]; if (double.IsNaN(a) || double.IsNaN(b) || n.Minute < 10) return "";
-        static string Said(double xg, int minute) { double per = xg * 90 / Math.Max(20, minute); return per >= 1.2 ? "good chances" : per >= 0.6 ? "some chances" : "very few"; }
-        string x = Said(a, n.Minute), y = Said(b, n.Minute); return x == y ? x == "very few" ? "Few chances for either side" : $"Both sides have had {x}" : a > b ? $"{n.Home.Short} have had {x}, {n.Away.Short} {y}" : $"{n.Away.Short} have had {y}, {n.Home.Short} {x}";
-    }
-
     private static void Stats(Bx page, StageFacts f, float x, float y, float w, float h)
     {
-        var n = f.Now; var t = Panel(page, "stats", x, y, w, h, "Match stats", w < 400 ? "" : Chances(n)); bool two = w > 520; float iw = w - 2, cw = two ? (iw - 24 - 28) / 2 : iw - 24; int rows = two ? 5 : 10; float rh = (h - 2 - HeadH - 6) / rows;
+        var n = f.Now; var t = Panel(page, "stats", x, y, w, h, "Match stats"); bool two = w > 520; float iw = w - 2, cw = two ? (iw - 24 - 28) / 2 : iw - 24; int rows = two ? 5 : 10; float rh = (h - 2 - HeadH - 6) / rows;
         for (int i = 0; i < Figure.Length; i++)
         {
             var (k, name) = Figure[i]; var how = NowRule.Stats[k].How; double a = n.Home.S[k] > 0 ? n.Home.S[k] : 0, b = n.Away.S[k] > 0 ? n.Away.S[k] : 0; bool said = !double.IsNaN(n.Home.S[k] + n.Away.S[k]); float bx = 12 + (two ? i / 5 * (cw + 28) : 0), by = HeadH + (two ? i % 5 : i) * rh, ty = by + Math.Max(0, (rh - 24) / 2) - 1, line = ty + 20;
@@ -102,7 +94,7 @@ internal static partial class MatchGrid
             }
             return;
         }
-        var t = Panel(page, "live", x, y, w, h, "Live match", "View stats", "live:stats"); var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
+        var t = Graph(page, "live", x, y, w, h, "Live match", null); float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
         t.Kids.InsertRange(0, new[] { new Bx { W = jw, H = hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { Y = hy, W = hx, H = jh - hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { X = hx + hw, Y = hy, W = jw - hx - hw, H = jh - hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { X = hx, Y = hy + hh, W = hw, H = jh - hy - hh, Fill = Back, FillA = BackA } });
     }
 
@@ -111,14 +103,14 @@ internal static partial class MatchGrid
     // some, aside, shot: after a half or the whole of it: which of them, in the order they came, what is said of them, and how a shoot-out ended
     private static void Events(Bx page, StageFacts f, float x, float y, float w, float h, IEnumerable<NowEvent> some = null, string aside = null, (int Home, int Away)? shot = null)
     {
-        var n = f.Now; var l = (some ?? n.Events).Where(e => e.Minute >= 0).OrderBy(e => e.Minute).ToList(); var t = Panel(page, "events", x, y, w, h, "Events", aside != null ? aside : l.Count == 0 ? "" : l.Count == 1 ? "1 so far" : l.Count + " so far"); float iw = w - 2, ih = h - 2 - HeadH - 4; if (l.Count == 0 && shot == null) { Nothing(t, w, h, some != null ? "No goals, cards or changes" : "Nothing yet"); return; } int all = l.Count + (shot != null ? 1 : 0);
+        var n = f.Now; var l = (some ?? n.Events).Where(e => e.Minute >= 0).OrderBy(e => e.Minute).ToList(); var t = Panel(page, "events", x, y, w, h, "Events", aside != null ? aside : l.Count == 0 ? "" : l.Count.ToString(Inv)); float iw = w - 2, ih = h - 2 - HeadH - 4; if (l.Count == 0 && shot == null) { Nothing(t, w, h, some != null ? "No goals, cards or changes" : "No events yet"); return; } int all = l.Count + (shot != null ? 1 : 0);
         int fit = Math.Max(1, (int)(ih / 28)); if (some != null && all > fit) fit = Math.Max(fit, (int)(ih / 25)); float rh = all > fit ? some != null ? 25 : 28 : Math.Min(32, ih / fit); var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih }); int a = 0, c = 0; if (all > fit) { b.Scrolls = true; b.Sig = "events"; }
         var rows = new List<(NowEvent E, string What)>(); foreach (var e in l) { if (NowTable.Scores(e)) { if (e.Home) a++; else c++; } rows.Add((e, e.Kind switch { NowKind.Goal => $"Goal, {a}-{c}", NowKind.Own => $"Own goal, {a}-{c}", NowKind.Pen => $"Penalty, {a}-{c}", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "No goal", NowKind.Yellow => w < 280 ? "Booked" : "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" })); }
         if (some == null) rows.Reverse();                                                        // the latest first: it is what one looks for
         for (int i = 0; i < rows.Count; i++)
         {
             var (e, what) = rows[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; bool goal = NowTable.Scores(e); T(r, 8, mid - 9.5f, 32, e.Minute + "'", 13, Grey, false, 1); Crest(r, 48, mid, 17, n.Of(e.Home).Team); float ww = Room(what, Body); T(r, 73, mid - 9.5f, ww, what, Body, goal ? White : Ink, goal);
-            string who = e.Kind == NowKind.Goal && e.Assist != "" ? $"{e.Who}, assist {e.Assist}" : e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; string whole = who; if (e.Kind == NowKind.Goal && Room(who, 11.5f) > room) who = e.Who; while (z > 9.5f && Room(who, z) > room) z -= 0.5f; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (whole != who) { o.TipTitle = what; o.Tip = new() { ("", whole) }; }
+            string who = e.Kind == NowKind.Goal && e.Assist != "" ? $"{e.Who}, assist {e.Assist}" : e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; string whole = who; if (e.Kind is NowKind.Goal or NowKind.Sub && Room(who, 11.5f) > room && e.Who != "" && !e.Who.EndsWith(" changes", StringComparison.Ordinal)) who = e.Who; while (z > 9.5f && Room(who, z) > room) z -= 0.5f; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (whole != who) { o.TipTitle = what; o.Tip = new() { ("", whole) }; }
         }
         if (shot is { } q) { var r = b.Add(new Bx { Y = rows.Count * rh, W = iw, H = rh }); if (rows.Count > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; bool up = q.Home > q.Away; if (q.Home != q.Away) Crest(r, 48, mid, 17, n.Of(up).Team); T(r, 73, mid - 9.5f, 110, $"Penalties, {q.Home}-{q.Away}", Body, White, true); if (q.Home != q.Away) ReportPlan.Fit(r, 190, mid - 9, iw - 202, n.Of(up).Short + " won", 13, White, false, 1); }
     }
@@ -128,7 +120,7 @@ internal static partial class MatchGrid
     // more: how many of ours come after FM's own
     private static void Advice(Bx page, StageFacts f, float x, float y, float w, float h, int more = 0)
     {
-        var n = f.Now; int count = Math.Max(1, f.AdviceOf) + more; var t = Panel(page, "advice", x, y, w, h, "Dugout", f.Advice == "" ? "" : f.Adviser.Is ? f.Adviser.Name : count > 1 ? $"{f.AdviceAt} of {count}" : ""); float iw = w - 2; if (f.Advice == "") { Nothing(t, w, h, n.Known ? "Nothing from your staff yet" : ""); return; }
+        var n = f.Now; int count = Math.Max(1, f.AdviceOf) + more; var t = Panel(page, "advice", x, y, w, h, "Dugout", f.Advice == "" ? "" : f.Adviser.Is ? f.Adviser.Name : count > 1 ? $"{f.AdviceAt} of {count}" : ""); float iw = w - 2; if (f.Advice == "") { Nothing(t, w, h, n.Known ? "No staff advice" : ""); return; }
         float by = h - 2 - 28 - 8, does = f.Does != "" ? 19 : 0, room = by - HeadH - 6 - does; string said = f.Advice; float z = 14; float High() => ReportPlan.High(ReportPlan.Lines(said, z, iw - 24), z); while (z > 12 && High() > room) z -= 0.5f; int lines = Math.Max(1, (int)((room - 1) / (z * 1.5f))); said = ReportPlan.Within(said, z, iw - 24, lines);
         t.Add(new Bx { X = 12, Y = HeadH + 2, W = iw - 24, H = room, Text = said, Size = z, Ink = Ink, Wrap = true, TipTitle = said == f.Advice ? null : f.Advice, Tip = said == f.Advice ? null : new() });
         if (does > 0) ReportPlan.Fit(t, 12, by - 23, iw - 24, f.Does, 13, Title);
@@ -150,13 +142,13 @@ internal static partial class MatchGrid
         if (rated[0] != without && (Alone(0, 1) || rated[0].Goals + rated[0].Assists > 0)) { string said = ShapeRule.Stands(rated[0], all, true).Text; Add(rated[0], said == "" ? "Highest rated" : ShapeRule.Within(said, 150, Body) + (said.Contains(',') ? "" : ", highest rated")); }
         foreach (var m in rated.Where(m => m.Goals + m.Assists > 0)) Add(m, ShapeRule.Stands(m, all, true).Text);
         var worst = rated[^1]; string low = ShapeRule.Stands(worst, all).Bad ? ShapeRule.Stands(worst, all).Text : ""; bool last = rated.Count > 1 && !had.Contains(worst.Id) && (Alone(rated.Count - 1, -1) || low != "");
-        foreach (var (at, what, how, least) in new[] { (NowRule.Xg, " xG, the most", 'g', 0.1), (NowRule.Key, " key passes", 'n', 2.0), (NowRule.Saves, " saves", 'n', 2), (NowRule.Past, " dribbles", 'n', 2), (NowRule.Km, " km, the most", 'k', 1), (NowRule.Tackle, " tackles won", 'n', 2), (NowRule.Cut, " interceptions", 'n', 2), (NowRule.Pass, " passes", 'n', 10) })
+        foreach (var (at, what, how, least) in new[] { (NowRule.Xg, " xG, most", 'g', 0.1), (NowRule.Key, " key passes", 'n', 2.0), (NowRule.Saves, " saves", 'n', 2), (NowRule.Past, " dribbles", 'n', 2), (NowRule.Km, " km, most", 'k', 1), (NowRule.Tackle, " tackles won", 'n', 2), (NowRule.Cut, " interceptions", 'n', 2), (NowRule.Pass, " passes", 'n', 10) })
             if (l.Count < most - (last ? 1 : 0) && all.Where(m => !had.Contains(m.Id) && m != worst && m.V[at] >= least).OrderByDescending(m => m.V[at]).ThenByDescending(m => m.Rating).FirstOrDefault() is { } best && all.All(m => !(m.V[at] > best.V[at]))) Add(best, NowRule.Write(best.V[at], how) + what);
         l = l.Take(most - (last ? 1 : 0)).ToList(); if (last) l.Add((worst, (low == "" ? "Lowest rated" : low + (low.Contains(',') ? "" : ", lowest rated")))); return l;
     }
     private static void Best(Bx page, StageFacts f, float x, float y, float w, float h, bool faces = Faces, NowMan without = null, bool whole = false)
     {
-        var n = f.Now; var t = Panel(page, "best", x, y, w, h, "Standing out", "Both sides"); float iw = w - 2, ih = h - 2 - HeadH - 4; int fit = Math.Max(1, (int)(ih / 28)); var l = Standing(n, fit, without, whole); float fx = faces ? 44 : 36; if (l.Count == 0) { Nothing(t, w, h, "The first marks come after a few minutes"); return; } float rh = ih / fit;
+        var n = f.Now; var t = Panel(page, "best", x, y, w, h, "Top ratings"); float iw = w - 2, ih = h - 2 - HeadH - 4; int fit = Math.Max(1, (int)(ih / 28)); var l = Standing(n, fit, without, whole); float fx = faces ? 44 : 36; if (l.Count == 0) { Nothing(t, w, h, "No ratings yet"); return; } float rh = ih / fit;
         for (int i = 0; i < l.Count; i++)
         {
             var (m, why) = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; if (faces) { float d = Math.Min(25, rh - 3); Faced(r, 12, mid - d / 2, d, m, n); } else Crest(r, 12, mid, 17, n.Of(m.Home).Team); Icon(r, fx, mid, m.P); float nw = Math.Min(iw * 0.42f, Room(m.Says, Body)); Called(r, fx + 21, mid, nw, m.Says, Body, White);
@@ -169,7 +161,7 @@ internal static partial class MatchGrid
     internal static uint? Zoned(int zone) => CompSitePlan.ZoneInk(zone);
     private static void Table(Bx page, StageFacts f, float x, float y, float w, float h, string title = "Live table")
     {
-        var n = f.Now; var t = Panel(page, "table", x, y, w, h, title, f.League.Name); float iw = w - 2, ih = h - 2 - HeadH - 22 - 4; if (n.Table.Count == 0) { Nothing(t, w, h, n.NoTable ? "No table in this competition" : "Reading the table"); return; }
+        var n = f.Now; var t = Panel(page, "table", x, y, w, h, title, f.League.Name); float iw = w - 2, ih = h - 2 - HeadH - 22 - 4; if (n.Table.Count == 0) { Nothing(t, w, h, n.NoTable ? "No table in this competition" : "Loading"); return; }
         float rh = Math.Min(28, Math.Max(21, ih / n.Table.Count)); int fit = (int)((ih + 1) / rh); var (from, to) = NowRule.Window(n.Table, fit); bool full = n.Table.Any(r => !double.IsNaN(r.Won));
         var cols = full ? new[] { ("P", 19f), ("W", 19f), ("D", 18f), ("L", 18f), ("GD", 28f), ("Pts", 28f) } : new[] { ("P", 28f), ("GD", 36f), ("Pts", 34f) };
         // (two figures each once ten matches are played: "38" and "20" ran into one another)
@@ -185,8 +177,8 @@ internal static partial class MatchGrid
 
     private static void Scores(Bx page, StageFacts f, float x, float y, float w, float h, string title = "Latest scores", IReadOnlyList<NowScore> list = null)
     {
-        var n = f.Now; var t = Panel(page, "scores", x, y, w, h, title, f.League.Name); float iw = w - 2, ih = h - 2 - HeadH - 5; var l = (list ?? n.Scores).Where(s => s.Home.Is && s.Away.Is).ToList(); if (l.Count == 0) { Nothing(t, w, h, "No other matches at the moment"); return; }
-        int fit = (int)(ih / 19); float rh = l.Count > fit ? 19 : Math.Min(24, ih / l.Count), half = iw / 2, sw = 26; var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih }); if (l.Count > fit) { b.Scrolls = true; b.Sig = "scores"; }
+        var n = f.Now; var t = Panel(page, "scores", x, y, w, h, title, f.League.Name); float iw = w - 2, ih = h - 2 - HeadH - 5; var l = (list ?? n.Scores).Where(s => s.Home.Is && s.Away.Is && (list != null || s.Home.Name != n.Home.Team.Name || s.Away.Name != n.Away.Team.Name)).ToList(); if (l.Count == 0) { Nothing(t, w, h, "No other matches"); return; }
+        int fit = (int)(ih / 17); float rh = l.Count > ih / 19 ? Math.Max(17, ih / l.Count) : Math.Min(24, ih / l.Count), half = iw / 2, sw = 26; var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih }); if (l.Count > fit) { b.Scrolls = true; b.Sig = "scores"; }
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2, nw = half - sw - 22 - 14;
