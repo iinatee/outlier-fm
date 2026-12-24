@@ -10,7 +10,7 @@ internal static class MatchNowCard
     internal readonly record struct Line(string Name, int At, int Of, char How, bool Less);
     private static readonly Line[] Back = {
         new("Passes", NowRule.Pass, NowRule.PassOf, 'n', false), new("Progressive passes", NowRule.Forward, -1, 'n', false), new("Key passes", NowRule.Key, -1, 'n', false), new("Expected goals", NowRule.Xg, -1, 'g', false),
-        new("Lost the ball", NowRule.Lost, -1, 'n', true), new("Tackles won", NowRule.Tackle, NowRule.TackleOf, 'n', false), new("Interceptions", NowRule.Cut, -1, 'n', false), new("Headers won", NowRule.Air, NowRule.AirOf, 'n', false),
+        new("Possession lost", NowRule.Lost, -1, 'n', true), new("Tackles won", NowRule.Tackle, NowRule.TackleOf, 'n', false), new("Interceptions", NowRule.Cut, -1, 'n', false), new("Headers won", NowRule.Air, NowRule.AirOf, 'n', false),
         new("Clearances", NowRule.Clear, -1, 'n', false), new("Pressures", NowRule.Press, -1, 'n', false), new("Fouls", NowRule.Foul, -1, 'n', true), new("Distance", NowRule.Km, -1, 'k', false) };
     private static readonly Line[] Front = {
         Back[0], Back[1], Back[2], Back[3], new("Shots on target", NowRule.OnGoal, NowRule.Shot, 'n', false), new("Dribbles", NowRule.Past, -1, 'n', false), Back[4], Back[5], Back[7], Back[9], Back[10], Back[11] };

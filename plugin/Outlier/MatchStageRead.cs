@@ -22,7 +22,7 @@ internal sealed class StageRead
     // a player asked for with nothing beside him, as the squad and the leagues are read (ClubPage.Average)
     private static readonly ClubAsk.Place Alone = new();
 
-    private sealed class Man { public double Goals = double.NaN, Assists = double.NaN, All = double.NaN, Chosen = double.NaN; }
+    private sealed class Man { public double Goals = double.NaN, Assists = double.NaN, All = double.NaN, Chosen = double.NaN; public readonly double[] Year = Enumerable.Repeat(double.NaN, 6).ToArray(); }
 
     internal StageRead(MatchNow.Match m) { _m = m; F = new StageFacts { Now = m.F }; }
     internal void End() { _a.End(); _men.End(); Shut(); }
@@ -36,7 +36,7 @@ internal sealed class StageRead
         if (_from < 0) { _from = now; _a.At = _m.At; _a.Named(_m.V, "Competition", F.League, 2, true, null, v => _comp ??= v); }
         if (!_sides && (_comp != null || now - _from > 1.5f)) { _sides = true; Sides(); }
         _a.Pump(until); if (_a.Empty) _men.Pump(until);
-        foreach (bool home in new[] { true, false }) foreach (var m in F.Now.Of(home).Men) Season(m);
+        foreach (bool home in new[] { true, false }) foreach (var m in F.Now.Of(home).Men) { Season(m); if (_said.TryGetValue(m.Id, out var y)) Array.Copy(y.Year, m.Year, m.Year.Length); }
         bool more = Opened(now, until);
         if (more) Version++;
         if (_a.Version == _heard && _men.Version == _heardMen) return false;
@@ -63,8 +63,9 @@ internal sealed class StageRead
     {
         if (m.Who is not TypedValue who || _said.ContainsKey(m.Id)) return;
         var q = _said[m.Id] = new Man();
-        _men.Num(who, "SeasonStatsCombinedRow.Goals", n => q.Goals = n, false, Alone); _men.Num(who, "SeasonStatsCombinedRow.Assists", n => q.Assists = n, false, Alone);
-        _men.Num(who, "SeasonStatsCombinedRow.AverageRating", n => q.All = NowRule.Mark(n), false, Alone); _men.Num(who, "SeasonStatsSelectedCompetitionsData.AverageRating", n => q.Chosen = NowRule.Mark(n), false, Alone);
+        _men.Num(who, "SeasonStatsCombinedRow.Goals", n => q.Goals = q.Year[1] = n, false, Alone); _men.Num(who, "SeasonStatsCombinedRow.Assists", n => q.Assists = q.Year[2] = n, false, Alone);
+        _men.Num(who, "SeasonStatsCombinedRow.StartingAppearances", n => q.Year[0] = n, false, Alone); _men.Num(who, "SeasonStatsCombinedRow.SubAppearances", n => q.Year[5] = n, false, Alone); _men.Num(who, "SeasonStatsCombinedRow.PlayerOfTheMatchAwards", n => q.Year[3] = n, false, Alone);
+        _men.Num(who, "SeasonStatsCombinedRow.AverageRating", n => q.All = q.Year[4] = NowRule.Mark(n), false, Alone); _men.Num(who, "SeasonStatsSelectedCompetitionsData.AverageRating", n => q.Chosen = NowRule.Mark(n), false, Alone);
     }
 
     // Both his roles, as FM's menu of him says them

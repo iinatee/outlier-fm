@@ -88,10 +88,10 @@ internal static class MatchNowPlan
         return b;
     }
 
-    // "Attacking this way" with its arrow at the end they attack
+    // "Direction of attack" with its arrow at the end they attack
     internal static void Way(Bx t, float x, float y, float w, bool right)
     {
-        const string s = "Attacking this way"; float n = Room(s, 13);
+        const string s = "Direction of attack"; float n = Room(s, 13);
         t.Add(new Bx { X = right ? x + w - n - 20 : x + w - n, Y = y, W = n, H = 20, Text = s, Size = 13, Ink = Mute, Align = 1 });
         t.Add(new Bx { X = right ? x + w - 15 : x + w - n - 18, Y = y + 4, W = 15, H = 12, Sig = right ? ">" : "<", Draw = p => { float a = right ? 1 : 14, b = right ? 14 : 1, d = right ? -4 : 4; p.Line(a, 6, b, 6, Mute, 1, 1.4f); p.Path(new[] { b + d, 2f, b, 6f, b + d, 10f }, Mute, 1, 1.4f); } });
     }
@@ -185,7 +185,7 @@ internal static class MatchNowPlan
     internal static void Net(Bx t, float x, float y, float w, float h, NowFacts f, bool home, int? only, float r = 10)
     {
         var s = f.Of(home); var b = Field(t, x, y, w, h); var n = s.Net; uint c = Mark(f, home);
-        if (n == null || n.Men.Count == 0) { b.Add(new Bx { Y = h / 2 - 34, W = w, H = 20, Text = "No passing map from FM yet", Size = 14, Ink = Mute, Align = 0 }); return; }
+        if (n == null || n.Men.Count == 0) { b.Add(new Bx { Y = h / 2 - 34, W = w, H = 20, Text = "No data yet", Size = 14, Ink = Mute, Align = 0 }); return; }
         int m = n.Men.Count; float[] px = new float[m], py = new float[m], pr = new float[m]; var on = new bool[m]; int me = only is { } no ? n.Men.FindIndex(q => q.No == no) : -1;
         for (int i = 0; i < m; i++)
         {

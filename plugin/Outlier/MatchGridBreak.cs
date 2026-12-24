@@ -109,12 +109,12 @@ internal static partial class MatchGrid
     // to: how long its axis is, where that isn't as long as the match has been
     private static void Added(Bx page, BreakFacts r, float x, float y, float w, float h, int to = 0)
     {
-        var n = r.Now; var l = r.Chances; var t = Panel(page, "race", x, y, w, h, "Expected goals", "Cumulative xG"); if (l.Count < 2) { if (r.Settled) Nothing(t, w, h, "No chance data for this match"); return; }
-        const float left = 14, end = 58, foot = 20; float gw = w - 2 - left - end, gh = h - 2 - HeadH - foot - 6; if (to == 0) to = r.Early ? 45 : NowRule.Length(Math.Max(n.Minute, 48), n.Extra, n.Momentum.Count); double most = Math.Max(0.5, l.Max(q => Math.Max(q.Home, q.Away)) * 1.06);
+        var n = r.Now; var l = r.Chances; var t = Graph(page, "race", x, y, w, h, "Expected goals", "Cumulative xG"); if (l.Count < 2) { if (r.Settled) Nothing(t, w, h, "No chance data for this match"); return; }
+        const float left = 14, end = 58, foot = 20; float gw = w - 2 - left - end, gh = h - 2 - GraphH - foot - 6; if (to == 0) to = r.Early ? 45 : NowRule.Length(Math.Max(n.Minute, 48), n.Extra, n.Momentum.Count); double most = Math.Max(0.5, l.Max(q => Math.Max(q.Home, q.Away)) * 1.06);
         float X(float m) => Math.Clamp(m / to, 0, 1) * gw; float Y(double v) => gh - (float)(v / most) * gh; float last = Math.Max(l[^1].Minute, Math.Min(n.Minute, to)); uint hc = Tint(n, true), ac = Tint(n, false); double hv = l[^1].Home, av = l[^1].Away;
         float[] Steps(Func<(float Minute, double Home, double Away), double> v) { var o = new List<float> { 0, gh }; double was = 0; foreach (var q in l) { float at = X(q.Minute); o.Add(at); o.Add(Y(was)); was = v(q); o.Add(at); o.Add(Y(was)); } o.Add(X(last)); o.Add(Y(was)); return o.ToArray(); }
         var home = Steps(q => q.Home); var away = Steps(q => q.Away); var dots = n.Events.Where(NowTable.Scores).Select(e => (X: X(e.Minute), Y: Y(l.Where(q => q.Minute <= e.Minute + 0.5f).Select(q => e.Home ? q.Home : q.Away).DefaultIfEmpty(0).Last()), e.Home)).ToList();
-        var b = t.Add(new Bx { X = left, Y = HeadH + 3, W = gw, H = gh + 3, Sig = string.Join(";", l) + "|" + string.Join(";", dots) + $"|{to}{hc}{ac}" });
+        var b = t.Add(new Bx { X = left, Y = GraphH + 3, W = gw, H = gh + 3, Sig = string.Join(";", l) + "|" + string.Join(";", dots) + $"|{to}{hc}{ac}" });
         b.Draw = p =>
         {
             for (int i = 0; i <= 2; i++) p.Line(0, gh * i / 2, gw, gh * i / 2, Rule, 1, 1); foreach (int m in new[] { 45, 90 }) if (m < to) p.Line(X(m), 0, X(m), gh, Grey, 0.6f, 1, true);
@@ -125,8 +125,8 @@ internal static partial class MatchGrid
         b.Spots = n.Events.Where(NowTable.Scores).Zip(dots, (e, d) => new TipSpot { X = d.X, Y = d.Y, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (n.Of(e.Home).Short, NowRule.Said(e)) } }).ToList();
         // what they come to, beside the ends, and never on each other
         float hy = Y(hv), ay = Y(av); if (Math.Abs(hy - ay) < 19) { float m = (hy + ay) / 2; (hy, ay) = hy <= ay ? (m - 9.5f, m + 9.5f) : (m + 9.5f, m - 9.5f); } float up = Math.Max(0, 5 - Math.Min(hy, ay)), down = Math.Max(0, Math.Max(hy, ay) - gh + 4);
-        foreach (var (v, at, c) in new[] { (hv, hy, hc), (av, ay, ac) }) T(t, left + gw + 6, HeadH + 3 + at + up - down - 10.5f, end - 14, v.ToString("0.00", Inv), 15, c, true, 1);
-        Minutes(t, left, HeadH + gh + 8, gw, to, r.Over);
+        foreach (var (v, at, c) in new[] { (hv, hy, hc), (av, ay, ac) }) T(t, left + gw + 6, GraphH + 3 + at + up - down - 10.5f, end - 14, v.ToString("0.00", Inv), 15, c, true, 1);
+        Minutes(t, left, GraphH + gh + 8, gw, to, r.Over);
     }
     // Under a graph of the match: every quarter of an hour, the breaks by their name
     private static void Minutes(Bx t, float x, float y, float w, int to, bool over)
