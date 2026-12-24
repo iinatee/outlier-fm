@@ -51,6 +51,15 @@ public class MatchNowTests
         Said();
     }
 
+    // 0.21.7: with others close beside them two goals of three were a ball without a name
+    [Theory, MemberData(nameof(Sizes))]
+    public void WhoScoredIsAlwaysNamed(float w, float h)
+    {
+        var f = MatchNows.Stages().First(s => s.Item1 == "close").Item2; string line = string.Join("|", All(MatchStage.Build(f, w, h)).Where(k => k.Size is 12 or 13 && k.Bold).Select(k => k.Text));
+        foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal)) Check(line.Contains(NowRule.Said(e)), $"{NowRule.Said(e)} at {e.Minute} in {w}x{h}: {line}");
+        Said();
+    }
+
     // FM's live pitch is seen through the page: nothing of it lies there but its heading and what it says
     [Theory, MemberData(nameof(Sizes))]
     public void NothingLiesOnFmsPitch(float w, float h)
@@ -272,5 +281,22 @@ public class MatchNowTests
         Assert.Equal("1 Ajax 12 20, 2 Roda 19 19, 3 AZ 10 16, 4 NAC 4 11, 5 Groningen -2 11, 6 ADO -1 10, 7 Cambuur -5 10", Say(NowTable.Now(two, "Groningen", "Roda", was, 2, 2)));
         // two that don't add up, or a club that isn't in it: FM's
         level[1].Diff = 18; Assert.Same(level, NowTable.Now(level, "Groningen", "Roda", was, 0, 1)); Assert.Same(two, NowTable.Now(two, "Groningen", "Ajaz", was, 0, 1));
+    }
+
+    [Fact]
+    public void AnAdviceHasTheFaceOfWhoSaidJustThat()
+    {
+        var one = new Named { Name = "Rodrigo M\u00e9ndez" }; var l = new[] { (new Named(), new[] { "Ajax score", null }), (one, new[] { "Always mark tightly ", null }) };
+        Assert.Same(one, NowRule.Whose("Always mark tightly", l)); Assert.Null(NowRule.Whose("Never mark", l)); Assert.Null(NowRule.Whose("", l)); Assert.Null(NowRule.Whose("Ajax score", l)); Assert.Null(NowRule.Whose("x", Array.Empty<(Named, string[])>()));
+    }
+
+    [Fact]
+    public void OnlyTheRoomFmKeptForItsBarsIsTaken() { Assert.True(ShapeRule.Lifts(37)); Assert.False(ShapeRule.Lifts(0)); Assert.False(ShapeRule.Lifts(-12)); Assert.False(ShapeRule.Lifts(200)); Assert.False(ShapeRule.Lifts(float.NaN)); }
+
+    [Fact]
+    public void TheBandSaysWhatTheTableBesideItSays()
+    {
+        var f = new StageFacts(); var t = new Named { Name = "Roda JC Kerkrade" }; Assert.Equal("2nd, 18 points", MatchStage.Standing(f, t, "2nd, 18 points"));
+        f.Table.Add(new CompRow { Pos = 1, Points = "21", Team = new Named { Name = "Roda JC Kerkrade" } }); Assert.Equal("1st, 21 points", MatchStage.Standing(f, t, "2nd, 18 points"));
     }
 }

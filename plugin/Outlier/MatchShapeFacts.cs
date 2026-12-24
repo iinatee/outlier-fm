@@ -71,6 +71,8 @@ internal static class ShapeRule
     internal static float Begins(bool shown, float seen, float panel, float given) => shown ? seen : panel + given;
     // Whether its place has stood long enough to show it; FM's page is held out of sight for a moment only
     internal static bool Settled(float still, float since) => still > 0.08f || since > 0.5f;
+    // Room between the band on top and FM's page that is worth taking and can be nothing but what FM kept for its own bars (37 on a wide screen)
+    internal static bool Lifts(float gap) => gap is > 4 and < 60;
 
     // FM's list has others on the pitch than play: changes wait, or have been confirmed and wait for the next break. The places of before are kept till then
     internal static bool Moving(ShapeFacts f) => f.Men.Exists(m => Leaves(m) || !m.On && m.Planned && !m.Went && !m.M.Red);
@@ -87,15 +89,22 @@ internal static class ShapeRule
     // press). Rounds without an answer prove nothing; after eight seconds FM's page is the better one all the same
     internal static bool Late(float since, int rounds) => since > 3f && rounds >= 2 || since > 8f;
 
-    // Which line of FM's own list of players is the one wanted, or -1. recs, slots: FM's number of each line's player and his place in the side, below 0
-    // while FM hasn't said. The player's own number says who it is; his place may be the one from before the last change, so it counts only where FM
-    // gives no number of one of yours for that line, and only once it has had its time (late)
-    internal static int Pick(int[] recs, int[] slots, int rec, int slot, bool late)
+    // Who has which place, by the markers on FM's pitch: the number of each one's man (0 and below: none, or not heard yet) and its place, 0 to 10. With both pitches on
+    // the page each man stands there twice. Null: they don't say yet, or one pitch is a moment behind the other. Where a place isn't told, its turn on the pitch does
+    internal static Dictionary<int, int> Stand(int[] nos, int[] slots)
     {
-        if (rec >= 0 && Array.IndexOf(recs, rec) is >= 0 and var i) return i;
-        if (!late || slot < 0) return -1;
-        int j = Array.IndexOf(slots, slot); return j >= 0 && (rec < 0 || recs[j] < 0) ? j : -1;
+        var l = new Dictionary<int, int>(); bool told = nos.Select((n, i) => n <= 0 || slots[i] is >= 0 and < 11).All(x => x);
+        for (int i = 0; i < nos.Length; i++)
+        {
+            if (nos[i] <= 0) continue;
+            if (l.TryGetValue(nos[i], out int was)) { if (told && was != slots[i]) return null; continue; }
+            l[nos[i]] = told ? slots[i] : l.Count;
+        }
+        return l.Count is >= 7 and <= 11 && l.Values.Distinct().Count() == l.Count ? l : null;
     }
+
+    // His place then: on the pitch where it stands, else his turn on the bench (11 and up) if FM's bar has said it, for the order of the bench
+    internal static int Slot(Dictionary<int, int> stand, int no, int bar) => stand.TryGetValue(no, out int at) ? at : bar >= 11 ? bar : -1;
 
     // "D/WB (R), M (RLC)" as FM writes it: every place he can play
     internal static int Places(string s)

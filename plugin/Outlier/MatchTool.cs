@@ -10,7 +10,8 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// A page of FM's that opens over a match and that Outlier draws itself: Penalties (MatchPens) and Opposition Instructions (MatchOppo), as drawn for
+// A page of FM's that opens over a match and that Outlier draws itself: Penalties (MatchPens), Opposition Instructions (MatchOppo) and the reports at half-time and
+// at full time (MatchBreak). The first two as drawn for
 // Nathan ("Build all as drawn", 24 Dec 2026 02:15: Fm Skin/screens/matchday-overhaul/v3, drawings 8 and 9). What they have in common is here:
 //
 //  * FM's page stays where it is, out of sight under ours, and does the work: each press of ours is one of FM's own buttons, boxes or lists there.
@@ -26,17 +27,17 @@ internal abstract class MatchTool
     protected readonly string Part, Setting, Panel;                           // Panel: FM's name of what it opens
     protected MatchTool(string part, string setting, string panel) { Part = part; Setting = setting; Panel = panel; }
 
-    private static readonly MatchTool[] All = { new MatchPens(), new MatchOppo() };
+    private static readonly MatchTool[] All = { new MatchPens(), new MatchOppo(), new MatchBreak(false), new MatchBreak(true) };
     internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
     // On the screen now, not only until its end is noticed
-    internal static bool Lies { get { foreach (var t in All) if (t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
+    internal static bool Lies { get { foreach (var t in All) if (!t.Beneath && t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
     public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); }
     public static void Tick(float now) { foreach (var t in All) t.Every(now); }
     public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } }
 
     protected sealed class Page
     {
-        public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card;
+        public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
         public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
@@ -53,8 +54,10 @@ internal abstract class MatchTool
     protected abstract string[] Parts { get; }
     protected abstract Bx Draw(string part, float w, float h);
     protected abstract (float W, float H) Least { get; }
+    protected virtual bool Beneath => false;                                 // what FM opens from here lies over it, and not the other way round
     protected abstract void Pressed(string what, string[] q);
     protected virtual void Forget() { }
+    protected virtual void Away() { }                                        // FM's panel has gone from the screen; it may be back in a moment
     protected virtual void Left() { }                                        // the page is gone: what was being pressed is dropped
     protected virtual object Taken(float x, float y) => null;                // who is at this place, to be dragged; in the plan's units
     protected virtual string Over(object who, float x, float y) => null;     // what letting go here would do, in words
@@ -77,11 +80,12 @@ internal abstract class MatchTool
         if (panel.hierarchy.childCount > 0) { P.First = panel.hierarchy[0]; P.First.style.opacity = 0; P.Veiled = true; }
     }
 
-    private void Leave() { if (P is not { } p) return; P = null; Left(); Take(p); }
+    private void Leave() { if (P is not { } p) return; P = null; Left(); Take(p); Closed(p.Panel); }
+    protected virtual void Closed(VisualElement panel) { }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     private void Take(Page p)
     {
-        Unveil(p); Dropped();
+        Unveil(p); Dropped(); p.Lift?.End();
         try { p.View?.Dispose(); } catch { }
         p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
@@ -99,11 +103,12 @@ internal abstract class MatchTool
         try
         {
             // FM says once that it opened this page: a moment out of the tree isn't its end
-            if (p.Panel.panel != null) p.OutAt = -1; else { if (p.OutAt < 0) p.OutAt = now; if (now - p.OutAt > 1f) Leave(); return; }
+            if (p.Panel.panel != null) p.OutAt = -1; else { if (p.OutAt < 0) { p.OutAt = now; Away(); } if (now - p.OutAt > 1f) Leave(); return; }
             if (!MatchMode.Live) { Leave(); return; }
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (p.Given) { if (p.Why != null) { Note(p.Why + ": FM's page is shown"); p.Why = null; Left(); Take(p); } return; }
             if (!Wanted) { Take(p); return; }
+            if (!Beneath) (p.Lift ??= new MatchLift(p.Panel, Note)).Tick(now);
             if (now >= p.NextFind && p.Cover?.panel == null) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); p.Cover = Content(p.Panel); p.Hid = false; }
             if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
             if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
@@ -171,7 +176,9 @@ internal abstract class MatchTool
     {
         if (p.Line?.panel == null) p.Line = p.Panel.Q("OlrWaitLine", (string)null);
         if (p.Bar?.panel == null) p.Bar = p.Line == null ? null : TheBar(p.Panel, p.Line, p.Undo);
-        var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != p.Line.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width, h = foot - all.y - y;
+        var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != p.Line.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width;
+        if (Beneath) { y = 0; foot = all.yMax; }                                 // it has the panel to itself: how high FM's own page is says nothing
+        float h = foot - all.y - y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
         var (lw, lh) = Least; float k = Math.Min(Grown(all.height), Math.Min(w / lw, h / lh));
@@ -208,7 +215,7 @@ internal abstract class MatchTool
     private void Paint(Page p, MatchNow.Match m, float now)
     {
         bool done = p.View.Pump(p.Shown ? 2 : 6);
-        if (!p.Built) { if (done && Known) { if (_new.Count > 0) { Whole(p); return; } p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } return; }
+        if (!p.Built) { if (done && Known) { if (_new.Count > 0 && now - p.From < 1f) { Whole(p); return; } p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } return; }
         if (done && p.Shown)
             foreach (string k in Parts)
             {

@@ -131,6 +131,16 @@ public class MatchDayPlanTests
         public void Path(float[] xy, uint c, float a, float width, bool closed) { } public void Area(float[] xy, uint c, float a) { } public void Ring(float x, float y, float r, uint c, float a, float width) { }
     }
 
+    // 0.21.7: two good reactions stood in amber among the uneasy ones
+    [Theory]
+    [InlineData("Looked fired-up", 5, 1)]
+    [InlineData("Seemed a little happier", 6, 1)]
+    [InlineData("Seemed a little unhappier", 21, -1)]
+    [InlineData("Became demotivated", 21, -1)]
+    [InlineData("Looked nervous", 21, -2)]
+    [InlineData("No reaction", 5, 0)]
+    public void AReactionCountsAsWhatItsWordsSay(string said, int level, int tone) => Assert.Equal(tone, DayRule.Tone(said, level, true));
+
     [Fact]
     public void OrdersAreSaidInAFewWords()
     {

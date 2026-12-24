@@ -32,7 +32,7 @@ internal static class MatchTable
         public uint Ver;
         public VisualElement Line; public TextElement Words; public readonly List<VisualElement> Names = new(); public string Said;
         public readonly MatchTableRule.Eleven Eleven = new();
-        public readonly Dictionary<IntPtr, TextElement> Texts = new(), Places = new(), Mans = new();      // by the cell they stand in: FM keeps its rows
+        public readonly Dictionary<IntPtr, TextElement> Texts = new(), Places = new(), Mans = new(), Nos = new();      // by the cell they stand in: FM keeps its rows
     }
 
     private static T _t;
@@ -255,7 +255,7 @@ internal static class MatchTable
         return te;
     }
 
-    private static readonly Func<VisualElement, TextElement> Words = c => Find(c, 0), Place = c => c.Q("StartingXI", (string)null)?.TryCast<TextElement>(), Man = c =>
+    private static readonly Func<VisualElement, TextElement> Words = c => Find(c, 0), Place = c => c.Q("StartingXI", (string)null)?.TryCast<TextElement>(), Shirt = c => c.Q("OlrManNo", (string)null)?.TryCast<TextElement>(), Man = c =>
     {
         // beside FM's hover icon, which has texts of its own
         if (c.Q("PlayerValid", (string)null) is { } man) for (int k = 0; k < man.hierarchy.childCount; k++) if (man.hierarchy[k].TryCast<TextElement>() is { } name) return name;
@@ -269,17 +269,18 @@ internal static class MatchTable
         return null;
     }
 
-    // The names of the players with a place on the pitch: FM shows that place in the row's first cell, and a substitute's number in the same cell otherwise
-    private static List<string> OnPitch(T t)
+    // The players of the table, and which of them have a place on the pitch: FM shows that place in the row's first cell, and a substitute's number in the same cell otherwise
+    private static List<MatchTableRule.Row> Men(T t)
     {
-        var l = new List<string>();
+        var l = new List<MatchTableRule.Row>();
         if (t.Man < 1 || Rows(t.Table) is not { } rows) return l;
         for (int i = 0; i < rows.hierarchy.childCount && i < 60; i++)
         {
             var row = rows.hierarchy[i];
             if (row.resolvedStyle.display == DisplayStyle.None || Cell(row, 0) is not { } first || Cell(row, t.Man) is not { } man) continue;
-            if (Kept(t.Places, first, Place) is not { } place || !place.areAncestorsAndSelfDisplayed || string.IsNullOrWhiteSpace(place.text)) continue;
-            if (Kept(t.Mans, man, Man) is { } name && !string.IsNullOrWhiteSpace(name.text)) l.Add(Dump.Plain(name.text));
+            bool on = Kept(t.Places, first, Place) is { } place && place.areAncestorsAndSelfDisplayed && !string.IsNullOrWhiteSpace(place.text);
+            if (Kept(t.Mans, man, Man) is not { } name || string.IsNullOrWhiteSpace(name.text)) continue;
+            int no = Kept(t.Nos, man, Shirt) is { } te && int.TryParse(Dump.Plain(te.text), out int n) ? n : -1; l.Add(new(no, Dump.Plain(name.text), on));
         }
         return l;
     }
@@ -298,7 +299,9 @@ internal static class MatchTable
         }
         bool waits = t.Line.areAncestorsAndSelfDisplayed;
         if (!shown) { if (!waits) Plain(t); return; }
-        var who = t.Eleven.Look(OnPitch(t), waits, now);
+        // against those who play, whom the match itself knows by their numbers; where it doesn't say, against the eleven as it stood before (which 0.21.7 went by alone, and at
+        // the first change of an opening there often was none: "Changes wait for Confirm" without a name)
+        var men = Men(t); var who = t.Eleven.Look(men.Where(m => m.On).Select(m => m.Name).ToList(), waits, now); if (waits && MatchNow.Playing() is { Count: > 0 } play) who = MatchTableRule.Changes(men, play) ?? who;
         if (!waits || who is not { } w) { Plain(t); return; }
         string said = string.Join("\n", w.On) + "\n\n" + string.Join("\n", w.Off);
         if (said == t.Said) return;

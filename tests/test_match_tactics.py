@@ -91,7 +91,7 @@ def test_every_class_of_ours_has_a_rule():
 def test_the_plugins_match_page_finds_what_it_needs_of_fms():
     """MatchNow.cs looks for these by name and reads or presses FM's own; one it can't find leaves a part of the page empty"""
     cs, py = read('plugin', 'Outlier', 'MatchNow.cs'), read('matchdata.py')
-    for name in ('OlrNowOr', 'OlrNow', 'OlrNowPitch', 'OlrNowDugout', 'OlrNowMomentum'): assert f'"{name}"' in cs and f"'{name}'" in py, name
+    for name in ('OlrNowOr', 'OlrNow', 'OlrNowPitch', 'OlrNowDugout', 'OlrNowMomentum', 'OlrBreak', 'OlrNowXg'): assert f'"{name}"' in cs and f"'{name}'" in py, name
     assert '$"OlrNowPass{i}"' in cs and "f'OlrNowPass{i}'" in py
     assert 'or.SetVisible(1)' in cs                                  # the second side is the page of 0.19: _now fills the first
     assert re.search(r"now, at = p\.b\.when\(.*NO,", py)

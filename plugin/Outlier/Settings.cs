@@ -89,6 +89,7 @@ internal static class Settings
         new("TacticsPage", "Tactics while a match is on as Outlier's: FM's own pitch, larger, beside your eleven and your bench as two lists with rating, condition, figures of the match and what each could change; swaps and roles go through FM's own lists. On screens narrower than 21:9 FM's page. Off: the page of 0.19."),   // 0.20
         new("PenaltiesPage", "Penalties while a match is on as Outlier's: who takes one in what order, the three rules, their keeper today, and all of yours by how good they are from the spot; every press goes through FM's own page behind. Off: FM's page as 0.19 lays it out."),   // 0.20
         new("OppositionPage", "Opposition Instructions while a match is on as Outlier's: their side as it stands now, each player with the figures of the match and what your team is told to do about them, their bench, your assistant's advice and their best this season; every press goes through FM's own page behind. Off: FM's page as 0.19 lays it out."),   // 0.20
+        new("MatchBreaks", "The reports at half-time and at full time as Outlier's: the score, how the match went minute by minute with the chances added up, the figures, the best player, everybody's marks with heat maps and passing maps, the table, and what the break is for: whom to change, or who is hurt and who comes next. FM's button for what follows stays. On screens narrower than 21:9, or off: FM's page."),   // 0.22
         new("MatchTable", "Tactics during a match: the names of Match view and its columns, that view picked once for each of the page's three tables (after that the choice is yours), and who comes on and goes off beside Confirm Changes. Off: the view stays in the menu, with FM's nearest words."),   // after 0.18
         new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view.") { Also = "comppage" },   // 0.10.14
         new("ProsCons", "On a player's Overview: what a pro or con icon stands for, under the icons while the mouse is on one, and the list In your squad fitted to whole rows with the player in sight. Off: icons without words, and the list as FM scrolls it.", "procon"),   // after 0.16
@@ -124,8 +125,8 @@ internal static class Settings
     // Pages this version leaves to FM whatever outlier.cfg says, because they don't work yet; the cfg keeps what it says. 0.21.1 in a match (24 Dec
     // 2026): Tactics lay over FM's pitch, so an injured player's marker couldn't be reached and the match not go on; Penalties showed no
     // figures; a list on Opposition Instructions opened the player's card behind it. A page that is mended comes off this list.
-    // TacticsPage again from 0.21.7: in 0.21.6 a swap on it opened FM's own list of players instead of being made
-    internal static readonly string[] Held = { "TacticsPage" };
+    // TacticsPage again in 0.21.7 (in 0.21.6 a swap on it opened FM's own list of players instead of being made), and back in 0.22
+    internal static readonly string[] Held = Array.Empty<string>();
 
     public static void Load()
     {

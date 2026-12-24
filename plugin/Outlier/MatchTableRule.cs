@@ -23,6 +23,19 @@ internal static class MatchTableRule
     // "Nothing to note at this time" on nearly every row, a dash on the bench: only what does stand out is worth a look
     internal static bool Quiet(string s) => string.IsNullOrWhiteSpace(s) || s.Trim() is "-" or "\u2013" || s.TrimStart().StartsWith("Nothing to note", StringComparison.OrdinalIgnoreCase);
 
+    // One row of the table: his number (-1: not read), his name, and whether he has a place on the pitch in it
+    internal readonly record struct Row(int No, string Name, bool On);
+
+    // Who comes on and who goes off, against those who play at the moment (number and name). Null: nobody, or the table can't be read for sure
+    internal static (List<string> On, List<string> Off)? Changes(IReadOnlyList<Row> rows, IReadOnlyDictionary<int, string> playing)
+    {
+        var there = rows.Where(r => r.On).ToList(); if (playing.Count is < 7 or > 11 || there.Count is < 7 or > 11 || there.Any(r => r.No <= 0) || there.Select(r => r.No).Distinct().Count() != there.Count) return null;
+        var on = there.Where(r => !playing.ContainsKey(r.No)).Select(r => r.Name).ToList();
+        // with a long bench his row may not have been made: the name the match has for him then
+        var off = playing.Where(p => there.All(r => r.No != p.Key)).Select(p => rows.FirstOrDefault(r => r.No == p.Key).Name is { Length: > 0 } n ? n : p.Value).Where(n => n != "").ToList();
+        return on.Count + off.Count == 0 ? null : (on, off);
+    }
+
     internal static string Count(int n) => n == 1 ? "1 substitution waits" : $"{n} substitutions wait";
 
     // Who comes on and who goes off, against the eleven as it was before the first change. FM fills the table and its "changes wait" in

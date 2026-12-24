@@ -102,7 +102,7 @@ internal static class MatchDays
         return f;
     }
 
-    private static List<Say> Three(params string[][] of)
+    internal static List<Say> Three(params string[][] of)
     {
         var o = new List<Say>(); string[] names = { "Positive", "Neutral", "Negative" };
         for (int i = 0; i < of.Length; i++) { var h = new Say { Text = names[i % 3], Head = true, Path = "opt:" + i }; for (int j = 0; j < of[i].Length; j++) h.In.Add(new Say { Text = of[i][j], Path = $"opt:{i}/{j}" }); o.Add(h); }

@@ -14,9 +14,9 @@ The sizes are a match's units (see matchbars.py), and all of them are written in
 import copy
 
 from engine import BOOL_T, GAMEWORLD, GLOBAL, GP_T, INT_T, PL_T, STR_T, Tree, patch, Unused, vs
-from matchbars import CLEAR, _edge, _gap, _pad, _payload, _round
+from matchbars import CLEAR, _edge, _gap, _pad, _payload, _round, _while
 from matchday import MATCH
-from negotiation import _bare, _copy, _kind
+from negotiation import _bare, _copy, _kind, _parent
 from overview import Build, _args, _bytes, _fn, _swap_arg
 from pitch import GROUND, PICTURE, RING, Inline, Share, _instance
 from popup import Unexpected, _cut, _data, _only, _open, _set
@@ -37,6 +37,7 @@ TABLE_ROW = ('LoansBlockSuggestions_Phone', '0183bee96a3bacd46b8cf4a68d84b9b5')
 PICK_ROW = ('HallOfFameBlock-Phone', 'e4d625eada7f5494995fba53bdf50064')
 PAGE = ('PassMaps_BlockPhone', 'e1464e7c18a5fab47b7ddbc32854c837')      # the page itself: FM's file of the match doesn't know pass maps and heat maps
 DUGOUT = ('Dugout_4x2', 'a06437511db2d4c43a714c317442d40f')     # FM's own
+BREAK = ('SeasonPreview_KeyPlayersBlock-Phone', '09608294492a9c9488042de93e4fd586')      # what the plugin's report at half-time and full time reads
 
 # a player's figures: heading, how wide, how it is written
 FIGURES = (('Distance', 64.0), ('Passes', 62.0), ('Key', 39.0), ('Rating', 52.0))
@@ -420,10 +421,15 @@ NOW_AWAY = -4000.0                                 # out of the screen: a press 
 def _now(p, side):
     """What the plugin's page of a running match (MatchNow.cs) needs of FM, by these names. The pitch is seen, through a hole in that page. The
     rest is read off FM's elements and stands out of the screen: both passing maps, the momentum, the dugout with its buttons"""
-    t = p.t; now = p.box(side, 'OlrNow', flex_grow=1, overflow='hidden'); s = 'MatchViewer_12x4'
+    now = p.box(side, 'OlrNow', flex_grow=1, overflow='hidden'); s = 'MatchViewer_12x4'
     named = p.under(now, 'OlrNowPitch', showKitNumber=YES); p.put(named, position='absolute', overflow='hidden', **NOW_PITCH, **_gap())
     p.bare(named, s, p.find(s, 'FMMatchSimulationWidget'), 'FMMatchSimulationWidget', ['tile-states-match-2d-pitch-12x4'], flex_grow=1)
-    read = p.box(now, 'OlrNowRead', position='absolute', left=NOW_AWAY, top=0.0, width=1200.0, height=760.0, opacity=0.0)
+    _read(p, now)
+
+
+def _read(p, parent):
+    """what the plugin reads off FM's own elements, out of the screen: both passing maps, the momentum, the dugout with its buttons"""
+    t = p.t; read = p.box(parent, 'OlrNowRead', position='absolute', left=NOW_AWAY, top=0.0, width=1200.0, height=760.0, opacity=0.0)
     s = 'TeamPassMap_4x6'
     for i, which in enumerate(('Home', 'Away')):
         # not through FM's own function (as in _passing): that keeps the map it was given at kick-off, an empty one, for the whole match (0.20, 0.21.1).
@@ -436,7 +442,16 @@ def _now(p, side):
         _set(t, shown, Orientation=1)                 # lying down, as on Last Match
     s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation='match.MatchMomentum'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
     p.bare(names, s, p.find(s, 'FMMatchMomentumChart'), 'OlrNowMomentum', ['graph_datavis_accent_background'], flex_grow=1)
-    p.instance(p.box(read, 'OlrNowDugoutRoom', position='absolute', left=560.0, top=380.0, width=470.0, height=330.0), DUGOUT, 'OlrNowDugout', ['flex-grow-class'], flex_grow=1)
+    p.instance(p.box(read, 'OlrNowDugoutRoom', position='absolute', left=560.0, top=380.0, width=470.0, height=330.0), DUGOUT, 'OlrNowDugout', ['flex-grow-class'], flex_grow=1); return read
+
+
+@_on(GAMEWORLD, "Match > Half-time and full time: what the plugin's report reads")
+def breaks(ctx):
+    """The report of a break is the plugin's (MatchBreak.cs); of FM it needs what _read has, and the chances added up through the match"""
+    p = Page(ctx, BREAK[0], True, 1794400000); read = _read(p, p.box(p.root, 'OlrBreak', position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, overflow='hidden')); s = 'xGStoryTile_4x4'
+    # FM's tile gives its chart this under the name it asks with (its BindingSetter: match.XgValue where there is a match)
+    names = p.under(read, 'OlrNowXgAsk', xgStoryReference='match.XgValue', team='match.MatchHumanTeam', TeamRequestingReport='match.MatchHumanTeam'); p.put(names, position='absolute', left=0.0, top=560.0, width=525.0, height=160.0, **_gap())
+    p.bare(names, s, p.find(s, 'FMXGMatchStoryChart'), 'OlrNowXg', ['graph_datavis_accent_background'], flex_grow=1); p.save(); return 'five elements to be read'
 
 
 @_on(GAMEWORLD, "Match > Paused: both teams' data on one page")
@@ -468,3 +483,14 @@ def place(ctx):
     if len(t.children(switch)) != 2: raise Unexpected('another choice of grids')
     _cut(t, old); new = _instance(t, switch, like, *PAGE, 1794900001, ['flex-grow-class', 'align-self-stretch-class']); _data(t, new)['name'] = 'OlrPaused'
     ink.put(new, flex_grow=1); ink.save(); t.save(); return True
+
+
+@_on(MATCH, "Match > Half-time and full time: that beside FM's report")
+def place_breaks(ctx):
+    for i, (name, grid) in enumerate((('HalfTimeTeamReport', 'HalfTimeReport'), ('FullTimeTeamReport', 'FullTimeReport'))):
+        t = _open(ctx, name); b = Build(ctx, t); b.uid = 1794950000 + 1000 * i; ink = Inline(ctx, t); at = _parent(t, _only(t.named(grid), "FM's report"))
+        # the report of a match long over is this same page of FM's, outside a match: nothing is read there
+        if i: at = _while(ctx, t, b, ink, at, 'match.IsViewablePastMatch', False, name='OlrBreakOf')
+        like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias')); new = _instance(t, at, like, *BREAK, 1794960001 + i, []); _data(t, new)['name'] = 'OlrBreakAt'
+        ink.put(new, position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, flex_grow=0, overflow='hidden', **_gap()); ink.save(); t.save()
+    return 'both reports'

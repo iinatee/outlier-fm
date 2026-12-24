@@ -89,6 +89,9 @@ internal static partial class MatchStage
         Momentum(b, f, 22, 34, mid - 44, 94);
     }
 
+    // As the live table beside it has them now; without one, as FM says it of before the match
+    internal static string Standing(StageFacts f, Named team, string before) => f.Table.FirstOrDefault(r => r.Team.Is && r.Team.Name == team.Name) is { Pos: > 0, Points: not "" } r ? $"{NowRule.Nth(r.Pos)}, {r.Points} {(r.Points == "1" ? "point" : "points")}" : before;
+
     private static void Club(Bx t, StageFacts f, bool home, float w, float iw, float ih)
     {
         var s = f.Now.Of(home); var side = f.Side(home); const float d = 126, edge = 24, tx = edge + d + 20; float tw = w - tx;
@@ -100,8 +103,8 @@ internal static partial class MatchStage
         var all = f.Now.Events.Where(e => e.Home == home && e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen && e.Home == home).ToList(); float y = 86;
         if (all.Count == 0)
         {
-            const float sq = 22; float fw = HomePlan.FormW(side.Form, sq), sw = Wide(side.Place, 13.5f) + 4, pw = 6 + fw + 11 + sw + 8; var p = HomePlan.Plate(t, At(tx - 2, pw), y, pw, sq + 6);
-            HomePlan.Form(p, home ? 6 : pw - 6 - fw, 3, sq, side.Form); T(p, home ? fw + 17 : 8, 4.5f, sw, side.Place, 13.5f, Txt, false, al);
+            string place = Standing(f, s.Team, side.Place); const float sq = 22; float fw = HomePlan.FormW(side.Form, sq), sw = Wide(place, 13.5f) + 4, pw = 6 + fw + 11 + sw + 8; var p = HomePlan.Plate(t, At(tx - 2, pw), y, pw, sq + 6);
+            HomePlan.Form(p, home ? 6 : pw - 6 - fw, 3, sq, side.Form); T(p, home ? fw + 17 : 8, 4.5f, sw, place, 13.5f, Txt, false, al);
         }
         else
         {
@@ -133,7 +136,12 @@ internal static partial class MatchStage
             b.Add(new Bx { X = from + 2, Y = up ? mid - tall : mid + 1, W = till - from - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 3, Live = "bar" + i });
         }
         b.Add(new Bx { Y = mid, W = w, H = 1, Fill = Line, FillA = 0.45f });
-        float now = At(n.Minute); if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 0, W = 2, H = h, Fill = White, Live = "now" }); T(b, now + 50 > w ? now - 56 : now + 8, mid - 21, 48, n.Minute + "'", 13.5f, White, true, (sbyte)(now + 50 > w ? 1 : -1)).Live = "min"; }
+        float now = At(n.Minute); if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 0, W = 2, H = h, Fill = White, Live = "now" });
+            // at the end of the line it stands before it, over the bars there
+            bool before = now + 50 > w; float aw = Wide(n.Minute + "'", 13.5f, true) + 10;
+            b.Add(new Bx { X = before ? now - 6 - aw : now + 4, Y = mid - 22, W = aw, H = 20, Fill = Ground, FillA = before ? 0.88f : 0, Round = 4, Live = "minback" });
+            T(b, before ? now - 59 : now + 8, mid - 21, 48, n.Minute + "'", 13.5f, White, true, (sbyte)(before ? 1 : -1)).Live = "min";
+        }
         MatchNowPlan.Events(b, n, At, w, h, now);
         for (int m = 0; m <= to; m += 15) T(t, x + At(m) - 30, y + h + 3, 60, m == 45 && to > 45 ? "Half time" : m + "'", 12, Soft, false, 0);
     }
@@ -241,11 +249,11 @@ internal static partial class MatchStage
     // ---- the figures -------------------------------------------------------------------------------------------------------------------------------------------
 
     // Both sides' figures in their colours. A figure nobody has yet isn't listed: no rows of noughts
-    private static void Figures(Bx page, StageFacts f, float x, float y, float w, float h)
+    private static void Figures(Bx page, StageFacts f, float x, float y, float w, float h, int most = 7)
     {
         var n = f.Now; var t = TileAt(page, "stats", x, y, w, h, "Match stats"); float iw = w - 2;
         static double Z(double v) => v > 0 ? v : 0;
-        var rows = NowRule.Stats.Select((s, i) => (s.Name, s.How, A: Z(n.Home.S[i]), B: Z(n.Away.S[i]))).Where(r => (r.A > 0 || r.B > 0) && r.Name is not ("Headers won" or "Distance, km")).Take(7).ToList();
+        var rows = NowRule.Stats.Select((s, i) => (s.Name, s.How, A: Z(n.Home.S[i]), B: Z(n.Away.S[i]))).Where(r => (r.A > 0 || r.B > 0) && (most > 7 || r.Name is not ("Headers won" or "Distance, km"))).Take(most).ToList();
         float top = HeadH + 6, rh = Math.Min(46, (h - 2 - top - 6) / Math.Max(1, rows.Count)); const float val = 58, pad = 16;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -292,9 +300,9 @@ internal static partial class MatchStage
     internal static IEnumerable<NowMan> On(NowFacts n) => n.Home.Men.Concat(n.Away.Men);
 
     // The best of the 22 large, as Home shows your best; under him who leads in what, each named once. Only what somebody has really done
-    private static void Best(Bx page, StageFacts f, float x, float y, float w, float h)
+    private static void Best(Bx page, StageFacts f, float x, float y, float w, float h, NowMan but = null)
     {
-        var n = f.Now; var t = TileAt(page, "best", x, y, w, h, "Standing out"); float iw = w - 2; var all = On(n).Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).ToList();
+        var n = f.Now; var t = TileAt(page, "best", x, y, w, h, "Standing out"); float iw = w - 2; var all = On(n).Where(m => m.Rating > 0 && m != but).OrderByDescending(m => m.Rating).ToList();
         HomePlan.Aside(t, w, "Standing out", "Both sides"); if (all.Count == 0) { T(t, 16, h / 2, iw - 32, "The first marks come after a few minutes", 14, Soft, false, 0); return; }
         var top = all[0]; const float bh = 118, d = 84;
         // with the same mark as others and nothing done that others haven't, he is no better than they are
@@ -306,7 +314,7 @@ internal static partial class MatchStage
         MatchDayPlan.Who(b, 118, 40, tw, top.P, 0, 16); var said = ShapeRule.Stands(top, all).Text; ReportPlan.Fit(b, 118, 56, tw, said == "" ? "Best on the pitch" : ShapeRule.Within(said, tw, 11.5f), 14, Soft);
         HomePlan.Big(b, iw - 16 - mw, 28, mw, mark, 44, RatingInk(top.Rating), 1).Live = "mark";
         b.Add(new Bx { W = iw, H = bh, Do = "man:" + top.Id, Lit = true });
-        Led(t, n, new() { top.Id }, iw, h, bh);
+        Led(t, n, new() { top.Id, but?.Id ?? "" }, iw, h, bh);
     }
     // What is led in, the rarest first
     private static void Led(Bx t, NowFacts n, HashSet<string> used, float iw, float h, float bh)

@@ -865,7 +865,10 @@ NO_EDGE = around(0.0, (0.0, 0.0, 0.0, 0.0), 0.0)
 BADGE, SPOT_SIZE = 26.0, 28.0            # a letter in the lists; on the pitch (FM's)
 BAR_CLASS = 'border-color-layout-modules-block-border-colour'
 SP_PITCH = 600.0                         # the pitch's box
-SP_FIELD = 968.0                         # FM draws the length of the whole pitch this wide and shows 62% of it, from the left
+SP_FIELD = 968.0, 552.0                  # the whole pitch, 62% of its length to be seen at a time. As high as there is room for in a match
+# FM puts the players, the ball's way and the part that is seen by these numbers, not by how large the pitch is: 583 x 475 unless told (read in its code,
+# 27.2.1). With a larger pitch and FM's numbers a corner was taken from beside the centre circle (0.11 to 0.21.7)
+SP_SCALE = dict(FieldWidth=SP_FIELD[0], FieldHeight=SP_FIELD[1], DefenceZoneWidth=83.0, DefenceZoneHeight=SP_FIELD[1], DeliveryZoneSize=72.0)
 
 
 def without(p, rid, *start):
@@ -1016,7 +1019,11 @@ def set_piece_pitch(ctx):
     p.style.put(t.children(p.root)[0], height=None, flex_grow=1)
     base = without(p, _only(t.named('BaseStyle'), 'pitch'), 'olr-sp'); p.style.put(base, width=None, height=None, flex_grow=1, align_items='stretch', justify_content='flex-start')
     room = without(p, _only(t.named('BasePos'), 'room'), 'margin'); p.style.put(room, margin_top=SPOT_SIZE / 2 + 6.0, margin_bottom=SPOT_SIZE + 4.0)
-    p.style.put(t.children(room)[0], width=SP_FIELD, flex_shrink=0)
+    p.style.put(room, height=SP_FIELD[1], flex_grow=0, flex_shrink=0)
+    field = t.children(room)[0]; p.style.put(field, width=SP_FIELD[0], flex_shrink=0); d = _data(t, field)
+    for k, v in SP_SCALE.items():
+        if k not in d or k + '_UxmlAttributeFlags' not in d: raise Unexpected('the pitch has no ' + k)
+        d[k] = v; d[k + '_UxmlAttributeFlags'] = 1
     p.save(); return 'all of the half FM shows'
 
 

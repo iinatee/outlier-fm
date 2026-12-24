@@ -90,17 +90,23 @@ internal static partial class MatchStage
         var l = season ? k.Season : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (q.Name, Told(m, q), Pct(all, m, q.At, q.Less))).ToList();
         if (l.Count == 0) { T(t, 16, h / 2, iw - 32, k.Settled ? "No figures of this season to set beside others" : "Reading this season's figures", 14, Soft, false, 0); return; }
         float ih = h - 2 - HeadH - 34, d = Math.Min(ih - 96, iw - 246), cx = iw / 2, cy = HeadH + ih / 2 + 2;
-        HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.Item1, Value = q.Item3, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
-        for (int i = 0; i < l.Count; i++)
-        {
-            double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 14) * sx, py = cy + (d / 2 + 14) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -12 : 10;
-            float room = al == 0 ? 200 : al < 0 ? iw - px - 8 : px - 8, lx = al == 0 ? px - 100 : al < 0 ? px : 8; py = Math.Clamp(py, HeadH + 24, HeadH + ih - 14);
-            T(t, lx, py - 19, room, l[i].Item2, 15, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py, room, l[i].Item1, 12.5f, Soft, false, al);
-        }
+        Slices(t, l, cx, cy, d, iw, HeadH + 24, HeadH + ih - 14, !season);
         Hair(t, 16, h - 36, iw - 32, 0.1f); string foot = season ? k.Against : $"Against the other {all.Count - 1} on the pitch"; float fz = 13; while (fz > 10 && Wide(foot, fz) > iw - 32) fz -= 0.5f;
         // too long at any size: the score is a word on its own, over the line
         if (Wide(foot, fz) > iw - 32 && foot.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) { T(t, 16, h - 34, iw - 32, foot[..cut], 11.5f, Soft, false, 0); T(t, 16, h - 19, iw - 32, char.ToUpperInvariant(foot[cut + 2]) + foot[(cut + 3)..], 11.5f, Soft, false, 0); }
         else T(t, 16, h - 23 - fz * 0.55f, iw - 32, foot, fz, Soft, false, 0);
+    }
+
+    // A pizza with what each slice stands for written round it: name, value, how it compares (0 to 100)
+    private static void Slices(Bx t, List<(string, string, int)> l, float cx, float cy, float d, float iw, float top, float bottom, bool live)
+    {
+        HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.Item1, Value = q.Item3, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
+        for (int i = 0; i < l.Count; i++)
+        {
+            double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 14) * sx, py = cy + (d / 2 + 14) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -12 : 10;
+            float room = al == 0 ? 200 : al < 0 ? iw - px - 8 : px - 8, lx = al == 0 ? px - 100 : al < 0 ? px : 8; py = Math.Clamp(py, top, bottom);
+            T(t, lx, py - 19, room, l[i].Item2, 15, White, true, al).Live = live ? "pv" + i : null; ReportPlan.Fit(t, lx, py, room, l[i].Item1, 12.5f, Soft, false, al);
+        }
     }
 
     // Every figure with all 22 on a line, he large and in his colour: how the pop-up's Data shows them

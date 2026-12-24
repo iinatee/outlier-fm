@@ -109,7 +109,7 @@ internal static class NowRule
         ("ExpectedGoals", "Expected goals", 'g'), ("ShotsOnTarget", "On target", 'n'), ("TotalPossession", "Possession", 'p'), ("PassCompletionPercentage", "Pass completion", 'p'), ("Corners", "Corners", 'n'),
         ("TackleCompleted", "Tackles won", 'n'), ("HeaderCompleted", "Headers won", 'n'), ("FoulsMade", "Fouls", 'n'), ("DistanceRan", "Distance, km", 'k') };
 
-    internal static string Write(double v, char how) => double.IsNaN(v) ? "" : how switch { 'g' => v.ToString("0.00", Sheet.Inv), 'p' => v.ToString("0", Sheet.Inv) + "%", 'k' => v.ToString("0.0", Sheet.Inv), _ => v.ToString("0", Sheet.Inv) };
+    internal static string Write(double v, char how) => double.IsNaN(v) ? "" : how switch { 'g' => v.ToString("0.00", Sheet.Inv), 'p' => v.ToString("0", Sheet.Inv) + "%", 'k' => v.ToString(v < 99.95 ? "0.0" : "0", Sheet.Inv), _ => v.ToString("0", Sheet.Inv) };
 
     // "D (C)" for "DC"
     internal static string Place(int mask)
@@ -155,6 +155,9 @@ internal static class NowRule
         foreach (char c in s) { if (c == '<') tag = true; else if (c == '>' && tag) tag = false; else if (!tag) o.Append(c is '\n' or '\r' or '\t' ? ' ' : c); }
         return o.ToString().Trim();
     }
+    // Whose words these are: said by one of the staff in just these words, else nobody
+    internal static Named Whose(string tip, IEnumerable<(Named Who, string[] Words)> all) => Plain(tip) is not { Length: > 0 } s ? null : all.FirstOrDefault(t => t.Who.Is && t.Words.Any(w => Plain(w) == s)).Who;
+
     // An event of FM's dugout from the words on it: what is said ("Description", or "text" in somebody's speech bubble), what a press does ("verb_text" and the
     // "text" after it: "Apply", "Play with more patience"; or a score from another ground), and whether somebody says it
     internal static (string Says, string Does, bool By) Tip(IReadOnlyList<(string Name, string Text)> l)
