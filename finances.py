@@ -3,7 +3,7 @@
 Before the side list the table had 440 layout units beside its pie, and now it has about 376, 357 of them for its columns. FM squeezed all
 four alike, so "£1,911,338" ran into the share beside it ("£1,911,33859.1%"), two headings and half of the names were cut (test save, 24 Dec
 2026, on 0.21.0). FM's two long headings go for one word each, which the plugin writes (HEADS, by way of playerviews.data and
-OwnColumns.cs), and what that leaves goes to the names. A name or an amount that is still wider than its column is drawn narrower, whole."""
+OwnColumns.cs), and what that leaves goes to the names. A name or a figure that is still wider than its column is drawn narrower, whole."""
 from engine import GAMEWORLD, TABLE_VIEWS, patch
 from popup import Unexpected, _classes, _kind, _open, _set, _swap
 
@@ -12,7 +12,9 @@ ROOM = 357                 # what the columns of a table have at 21:9 with the s
 COLUMNS = {'item': (153, 120, 1.0), 'total': (90, 90, -1.0), 'totalpercentage': (50, 50, -1.0), 'lastmonth': (64, 64, -1.0)}
 HEADS = {'totalpercentage': 'Share', 'lastmonth': 'Change'}
 VIEW = 'FinancesOverviewBreakdownTableViewSettings'
-CELLS = ('FinancesOverviewBreakdownItemCell', 'FinancesOverviewReportBreakdownTotalCell')
+# "Percetage" is FM's own spelling. "100.0%" needs about 58, "-100.0%" with its arrow 69: they stand in a month with one item
+CELLS = ('FinancesOverviewBreakdownItemCell', 'FinancesOverviewReportBreakdownTotalCell',
+         'FinancesOverviewReportBreakdownTotalPercetageCell', 'FinancesOverviewReportBreakdownLastMonthPercetageCell')
 WHOLE = 'olr-fin-whole'    # rework.uss: one line, drawn narrower from the left
 
 
@@ -30,7 +32,7 @@ def columns(ctx):
     return f'{len(cols)} columns, {sum(w for w, _, _ in COLUMNS.values())} px'
 
 
-@patch(GAMEWORLD, 'Finances: names and amounts in the breakdown tables whole')
+@patch(GAMEWORLD, 'Finances: names and figures in the breakdown tables whole')
 def cells(ctx):
     done = []
     for name in CELLS:
