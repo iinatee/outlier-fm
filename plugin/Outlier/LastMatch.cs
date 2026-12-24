@@ -42,19 +42,20 @@ internal static class LastMatch
         public bool Drawn, Hid;
         public Action<Painter2D> Draw;
         public readonly List<object> Keep = new();
-        public int Scored;                               // the goals on the xG story
-        public List<(int Minute, bool Home)> Goals;     // the same with their minutes, for the momentum graph beside it; null: not known
+        public List<float> Scored = new();               // xg: the goals' places on FM's chart, and its end
+        public float End;
+        public List<int> When;                           // the clock's minutes for them; null: not known
+        public List<(float At, int Minute, bool Home)> Goals;      // for the momentum graph beside it
         public int Looks;
         public VisualElement[] Cells;
         public TeamHeat.Match Match; public ulong Base; public int Asked; public readonly List<object> Around = new();       // heat, zones
         public readonly string[] Shirts = new string[11]; public ClubAsk Ask; public (IntPtr At, Named Who)[] Who;        // pass: the players
-        public TeamHeat.Match Told;                                           // xg: the match whose goals are in the log
-        public StreamedTable Table; public int Faces; public string Line;      // the pass map's pop-up
+        public StreamedTable Table; public int Faces; public string Line;      // the pass map's pop-up; Line: xg, what the log has of its goals
     }
 
     private static readonly Dictionary<IntPtr, G> All = new();
     private static readonly List<IntPtr> Dead = new();
-    private static int _faults, _notes;
+    private static int _faults, _notes, _goalNotes;
     private static bool _on;
 
     internal static bool On => _on && _faults < 6;
@@ -459,7 +460,7 @@ internal static class LastMatch
             case "xg": { var c = g.E.TryCast<FMXGMatchStoryChart>(); Bytes(ref m, c.HomeChartData); Bytes(ref m, c.AwayChartData); Mix(ref m, c.m_maxYAxisValue); Mix(ref m, c.m_maxXAxisValue); Mix(ref m, c.ChartSize.x);
                 if (g.Match == null || m != g.Base || ++g.Asked >= 6) { g.Asked = 0; g.Base = m; g.Match = TeamHeat.Find(g.E); }
                 g.Match?.Goals.Tick(g.Match.Fixture, Time.realtimeSinceStartup);
-                if (g.Match?.Goals.Minutes(g.Scored) is { } when) foreach (int n in when) Mix(ref m, (ulong)n);
+                if (g.Match?.Goals.Minutes(g.Scored, Name(g, true), Name(g, false)) is { } when) foreach (int n in when) Mix(ref m, (ulong)n);
                 break;
             }
             case "mom": { var c = g.E.TryCast<FMMatchMomentumChart>(); Bytes(ref m, c.m_matchMomentumData); foreach (var o in All.Values) if (o.Kind == "xg" && o.E.panel != null) Mix(ref m, o.Drawn ? o.Mark : 0UL); break; }
@@ -636,20 +637,28 @@ internal static class LastMatch
         bool home = AtHome(g); var us = home ? h : a; var them = home ? a : h; Color ours = Ours, theirs = Theirs;
         // the goals' minutes from FM's list; the line and all its steps go with them
         var at = new List<float>(); foreach (var s in new[] { h, a }) foreach (var d in s) if (d.Goal) at.Add(d.X * maxX);
-        at.Sort(); g.Scored = at.Count; g.Goals = null;
-        var when = g.Match?.Goals.Minutes(at.Count);
+        at.Sort(); g.Scored = at; g.End = maxX;
+        var when = g.Match?.Goals.Minutes(at, Name(g, true), Name(g, false)); g.When = when;
         if (when == null && at.Count > 0 && Time.realtimeSinceStartup - g.Born < Patient) return false;
         float end = maxX;
+        g.Goals = new(); foreach (var (s, homes) in new[] { (h, true), (a, false) }) foreach (var d in s) if (d.Goal) g.Goals.Add((d.X * end, when == null ? -1 : when[Math.Max(0, at.IndexOf(d.X * end))], homes));
         if (when != null && at.Count > 0)
         {
-            maxX = MathF.Max(90f, LastMatchPlan.Clock(end, at, when)); g.Goals = new();
+            maxX = MathF.Max(90f, LastMatchPlan.Clock(end, at, when));
             foreach (var s in new[] { h, a }) for (int i = 0; i < s.Count; i++) s[i] = (LastMatchPlan.Clock(s[i].X * end, at, when) / maxX, s[i].Y, s[i].Goal);
         }
-        if (g.Told != g.Match && at.Count > 0) { g.Told = g.Match; if (_notes < 40) { _notes++; Out.Line($"lastmatch: goals at {string.Join(", ", at.ConvertAll(q => q.ToString("0")))} of {end:0} on FM's xG chart, minutes {(when == null ? "not known" : string.Join(", ", when))}"); } }
+        float till = when != null && at.Count > 0 ? LastMatchPlan.Clock(end, at, when) / maxX : 1f;      // both lines to the whistle, not to a side's last shot
+        foreach (var s in new[] { h, a }) if (s.Count > 0 && s[^1].X < till) s.Add((till, s[^1].Y, false));
+        if (at.Count > 0)
+        {
+            string line = $"lastmatch: goals at {string.Join(", ", at.ConvertAll(q => q.ToString("0")))} of {end:0} on FM's xG chart, minutes {(when == null ? "not known" : string.Join(", ", when))} ({g.Match?.Goals.From ?? "no match"})";
+            if (line != g.Line && _goalNotes++ < 24) Out.Line(line);
+            g.Line = line;
+        }
         float x0 = o.x, y0 = o.y, w = size.x, high = size.y; float X(float f) => x0 + f * w; float Y(float f) => y0 - f * high;
         var goals = new List<LastMatchPlan.Goal>();
         foreach (var (s, mine) in new[] { (us, true), (them, false) })
-            foreach (var d in s) if (d.Goal) { int m = g.Goals == null ? -1 : (int)MathF.Round(d.X * maxX); goals.Add(new(X(d.X), Y(d.Y), m, mine)); g.Goals?.Add((m, mine == home)); }
+            foreach (var d in s) if (d.Goal) { goals.Add(new(X(d.X), Y(d.Y), when == null ? -1 : (int)MathF.Round(d.X * maxX), mine)); }
         goals.Sort((p, q) => p.X.CompareTo(q.X));
         float step = LastMatchPlan.Step(maxY); var rules = new List<float>();
         for (float v = 0f; v <= maxY + 0.001f; v += step) rules.Add(v);
@@ -731,15 +740,15 @@ internal static class LastMatch
         }
         float w = g.W, h = g.H; Color ours = Ours, theirs = Theirs; float length = LastMatchPlan.Length(all);
         var (bars, zero) = LastMatchPlan.Momentum(v, w, h);
-        List<(int Minute, bool Home)> known = null;
+        List<(float At, int Minute, bool Home)> known = null; G story = null;
         foreach (var o in All.Values) if (o.Kind == "xg" && o.E.panel != null)
         {
             if (!o.Drawn && scored.Count > 0 && Time.realtimeSinceStartup - g.Born < Patient + 0.2f) return false;      // drawn once, with them
-            known = o.Goals;
+            if (o.Goals != null && o.Drawn && o.End > 60f) { known = o.Goals; length = o.End; story = o; }
         }
         // each goal at its own minute, ours over the bars and theirs under them; without the xG story's minutes, over its bar
         var goals = new List<(float X, int Bar, bool Mine, string Text)>();
-        if (known != null) foreach (var k in known) goals.Add((MathF.Min(w * k.Minute / length, w - 8f), LastMatchPlan.BarOf(k.Minute, all, length), k.Home == home, "Goal " + k.Minute + "'"));
+        if (known != null) foreach (var k in known) goals.Add((MathF.Min(w * k.At / length, w - 8f), LastMatchPlan.BarOf(k.At, all, length), k.Home == home, k.Minute < 0 ? "Goal" : "Goal " + k.Minute + "'"));
         else foreach (var (bar, mine) in scored) goals.Add((bars[bar].X + bars[bar].W / 2f, bar, mine, "Goal"));
         var dots = new List<(float X, float Y, bool Mine, string Text)>();
         foreach (var q in goals)
@@ -761,8 +770,9 @@ internal static class LastMatch
         });
         for (int m = 0; m <= length; m += 15)
         {
-            bool end = w * m / length > w - 14f;
-            Put(plot, m == 45 ? "Half time" : m + "'", m == 0 ? 2f : end ? w : m == 45 ? half : w * m / length, h - 9f, 80f, 16f, 12f, Soft, m == 0 ? TextAnchor.MiddleLeft : end ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
+            float to = story == null ? m : LastMatchPlan.Chart(m, story.Scored, story.When); if (to > length + 0.5f) break;      // the clock's minutes on FM's bars
+            bool end = w * to / length > w - 14f;
+            Put(plot, m == 45 ? "Half time" : m + "'", m == 0 ? 2f : end ? w : m == 45 ? half : w * to / length, h - 9f, 80f, 16f, 12f, Soft, m == 0 ? TextAnchor.MiddleLeft : end ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter);
         }
         foreach (var d in dots)
         {
