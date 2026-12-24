@@ -49,7 +49,7 @@ public class PressTests
         foreach (var (name, f) in Presses.All().Where(q => q.Item2.Settled && q.Item2.Lead.Is))
         {
             var p = PressPlan.Build(f, 2258, 884); var all = All(p).Where(b => b.Do != null).Select(b => b.Do).ToHashSet(); Assert.Contains("lead", all); foreach (string k in new[] { "all:news", "all:games", f.Cup ? "all:players" : "all:table" }) Assert.Contains(k, all);
-            Assert.All(PressRule.Others(f), g => Assert.Contains("game:" + f.Games.IndexOf(g), all)); Assert.All(f.Stories.Where(s => s.Is), s => Assert.Contains("story:" + f.Stories.IndexOf(s), all)); Assert.All(All(p).Where(b => b.Do != null), b => Assert.True(b.Lit));
+            Assert.All(PressRule.Others(f), g => Assert.Equal(g.Played, all.Contains("game:" + f.Games.IndexOf(g)))); Assert.All(f.Stories.Where(s => s.Is), s => Assert.Contains("story:" + f.Stories.IndexOf(s), all)); Assert.All(All(p).Where(b => b.Do != null), b => Assert.True(b.Lit));
         }
     }
 
