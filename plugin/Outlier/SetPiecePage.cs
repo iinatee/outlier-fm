@@ -174,7 +174,7 @@ internal static class SetPiecePage
         float bw = MathF.Round(w * 0.487f), bh = h - Top - Foot, rx = x + bw + 30f, rw = w - bw - 30f;
         Put(on, k.Corners ? "CORNERS" : "FREE KICKS", x, 0f, 300f, 22f, 17f, Head, bold: true);
         Put(on, SetPieceKinds.Count(k), x + w - 260f, 0f, 260f, 22f, 13f, Soft, TextAnchor.MiddleRight);
-        Put(on, "Where we send them", x, 28f, bw, 18f, 12.5f, Soft); Put(on, "What comes of them", rx, 28f, rw, 18f, 12.5f, Soft);
+        Put(on, "Delivery zones", x, 28f, bw, 18f, 12.5f, Soft); Put(on, "Results", rx, 28f, rw, 18f, 12.5f, Soft);
         // the box
         int most = k.Zones == null ? 1 : Math.Max(1, k.Zones.Max()); var ours = ClubTint.Ours.Mark; var fill = new Color[3]; var big = new string[3]; var small = new string[3];
         for (int i = 0; i < 3; i++)
@@ -191,7 +191,7 @@ internal static class SetPiecePage
             Put(on, what, rx, y, rw - 180f, RowH, 14f, KeyFindings.Hex(0xAEB8C4)); Put(on, n, rx + rw - 180f, y, 60f, RowH, 17f, Ink, TextAnchor.MiddleRight, true);
             Put(on, of, rx + rw - 112f, y + 1f, 112f, RowH, 13f, Soft); y += RowH;
         }
-        if (rows.Count == 0) Put(on, "Nothing counted yet", rx, y, rw, RowH, 14f, Soft);
+        if (rows.Count == 0) Put(on, "No data yet", rx, y, rw, RowH, 14f, Soft);
         foreach (var said in k.Rest)
         {
             if (y + 40f > h - Foot) break;
@@ -204,7 +204,7 @@ internal static class SetPiecePage
         }
         // the sentence, and what is worth trying
         var (says, go) = SetPieceKinds.Words(k);
-        string all = go == "" ? says : $"{says} <b><color=#E3E8EE>Worth trying:</color></b> {go}";
+        string all = go == "" ? says : $"{says} <b><color=#E3E8EE>Suggestion:</color></b> {go}";
         Put(on, all, x, h - Foot + 6f, w, Foot - 8f, 14f, Text, TextAnchor.UpperLeft, wrap: true);
     }
 
@@ -271,7 +271,7 @@ internal static class SetPiecePage
         var kind = main.Q("olr-sp-type", (string)null)?.TryCast<TextElement>(); var when = main.Q("olr-sp-when", (string)null)?.TryCast<TextElement>();
         bool own = Dump.Plain(kind?.text ?? "").ToUpperInvariant().Contains("OWN BOX");
         string season = Dump.Plain(when?.text ?? "").Replace("This Season", "this season");
-        LastMatch.Title(main, main.Q("olr-sp-bar", (string)null), own ? "First to the ball: our box" : "First to the ball: their box", (season == "" ? "" : season + " · ") + "corners and free kicks together");
+        LastMatch.Title(main, main.Q("olr-sp-bar", (string)null), own ? "First contacts: own box" : "First contacts: opposition box", (season == "" ? "" : season + " · ") + "corners and free kicks combined");
         var on = Fresh(g); bool feet = !own && Now != null && (Now.Corners.Zones != null || Now.Free.Zones != null); float foot = feet ? 62f : 0f;
         Box(g, on, 0f, 0f, w, h - foot, won.Select(v => { var c = KeyFindings.Hex(Scale.Band((int)MathF.Round(v))); c.a = 0.34f; return c; }).ToArray(), at.Select(a => a.T).ToArray(), new[] { "", "", "" }, 46f);
         if (feet)
@@ -290,8 +290,8 @@ internal static class SetPiecePage
         foreach (var n in new[] { "SummaryHeading", "BodyText" }) { var e = words.Q(n, (string)null); if (e != null) e.style.display = DisplayStyle.None; }
         var col = new VisualElement { name = Ours, pickingMode = PickingMode.Ignore }; words.hierarchy.Add(col);
         var note = SetPieceText.Contacts(own, won);
-        Part(col, "What it shows", own ? "Of the other side's set pieces into each zone of your box, how often your player reached the ball first." : "Of the set pieces you put into each zone, how often your player reached the ball first.");
-        Part(col, "What it says about you", (own ? null : SetPieceKinds.Contacts(won, Now, true)) ?? note.Says);
+        Part(col, "Measure", own ? "Share of first contacts won in each zone, opposition set pieces." : "Share of first contacts won in each zone, your set pieces.");
+        Part(col, "Summary", (own ? null : SetPieceKinds.Contacts(won, Now, true)) ?? note.Says);
     }
 
     // An analyst's long role on two lines instead of cut off

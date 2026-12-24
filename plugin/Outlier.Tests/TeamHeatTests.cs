@@ -60,7 +60,7 @@ public class TeamHeatTests
             t.Add(Man(A(.5f), A(.04f), .06f), 65, 100); for (int i = 0; i < 4; i++) t.Add(Man(A(.85f), A(.6f), .15f), 65, 100); t.Add(Man(A(.5f), A(.45f), .15f), 65, 100);
             Assert.Equal(turned, t.Turned);
             var share = t.Thirds(); Assert.Equal(100, share.Sum()); Assert.True(share[1] > 60 && share[0] < 10 && share[2] > 5);
-            Assert.Equal("We were most often on the right, just inside their half.", t.Says(true)); Assert.Equal("They were most often on the right, just inside our half.", t.Says(false));
+            Assert.Equal("Most time spent: right, opposition half.", t.Says());
             var d = TeamHeatPlan.Picture(t.Lying(), 65, 100, 0xFFDE2E); int wide = 100 * TeamHeatPlan.Fine, high = 65 * TeamHeatPlan.Fine;
             Assert.Equal(wide * high * 4, d.Length);
             int At(float across, float along) => ((high - 1 - (int)(across * high)) * wide + (int)(along * wide)) * 4;
@@ -109,13 +109,13 @@ public class TeamHeatTests
     }
 
     [Fact]
-    public void Most_in_front_of_their_goal() { var t = new TeamHeatPlan(); for (int i = 0; i < 3; i++) t.Add(Man(.5f, .2f, .2f), 65, 100); Assert.Equal("They were most often in front of their own goal.", t.Says(false)); Assert.Equal("", new TeamHeatPlan().Says(true)); }
+    public void Most_in_front_of_their_goal() { var t = new TeamHeatPlan(); for (int i = 0; i < 3; i++) t.Add(Man(.5f, .2f, .2f), 65, 100); Assert.Equal("Most time spent: centre, own third.", t.Says()); Assert.Equal("", new TeamHeatPlan().Says()); }
 
     [Fact]
     public void The_words_say_whose_map_it_is()
     {
-        Assert.Equal("WHERE FC UTRECHT PLAYED", LastMatchPlan.WherePlayed("FC Utrecht", 300f));
-        Assert.Equal("WHERE THEY PLAYED", LastMatchPlan.WherePlayed("Borussia Mönchengladbach", 300f)); Assert.Equal("WHERE THEY PLAYED", LastMatchPlan.WherePlayed("", 300f));
+        Assert.Equal("HEAT MAP: FC UTRECHT", LastMatchPlan.WherePlayed("FC Utrecht", 300f));
+        Assert.Equal("HEAT MAP: OPPOSITION", LastMatchPlan.WherePlayed("Borussia Mönchengladbach", 300f)); Assert.Equal("HEAT MAP: OPPOSITION", LastMatchPlan.WherePlayed("", 300f));
     }
 
     [Theory]

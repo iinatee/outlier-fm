@@ -116,58 +116,36 @@ internal static class SetPieceKinds
     // ---- the words under a kind ----
     internal const int Few = 20;                             // fewer deliveries than this say nothing about what works
 
-    private static readonly string[] Small = { "None", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve" };
-    internal static string Word(int n, bool start = false)
-    {
-        string s = n < Small.Length ? Small[n] : n.ToString(CultureInfo.InvariantCulture);
-        return start ? s : s.ToLowerInvariant();
-    }
-
     private static string At(int zone) => zone == 1 ? "the centre" : "the " + Names[zone];
 
-    private static readonly (float F, string S)[] Shares =
-    {
-        (0.9f, "Nine in ten"), (0.8f, "Four in five"), (0.75f, "Three in four"), (2f / 3f, "Two in three"), (0.6f, "Three in five"), (0.5f, "Half"),
-        (0.4f, "Two in five"), (1f / 3f, "One in three"), (0.25f, "One in four"),
-    };
-
-    internal static string Share(int n, int all)
-    {
-        float f = (float)n / all; var best = Shares[0];
-        foreach (var s in Shares) if (MathF.Abs(s.F - f) < MathF.Abs(best.F - f)) best = s;
-        return MathF.Abs(best.F - f) > 0.035f || all < 10 ? $"{Word(n, true)} of the {Word(all)}" : best.S;
-    }
+    internal static string Share(int n, int all) => $"{n} of {all}";
 
     // What it says, and what is worth trying ("" while there is nothing to go by)
     internal static (string Says, string Try) Words(Kind k)
     {
         string what = k.Corners ? "corners" : "free kicks";
         if (k.Zones == null)
-            return (k.Goals.Known ? Scored(k.Goals, "", what) : k.Any ? "" : $"Nothing on your {what} yet: it fills up as they are taken.", "");
+            return (k.Goals.Known ? Scored(k.Goals, what) : k.Any ? "" : $"No data on {what} yet.", "");
         int all = k.Sent, top = 0;
         for (int i = 1; i < 3; i++) if (k.Zones[i] > k.Zones[top]) top = i;
         int n = k.Zones[top]; bool level = false;
         for (int i = 0; i < 3; i++) level |= i != top && k.Zones[i] == n;
-        string says = n == 0 ? $"None of the {Word(all)} went into the box." : level ? "They are spread, with no zone ahead of the rest."
-            : n == all ? (all == 1 ? $"The only one went to {At(top)}." : $"All {Word(all)} went to {At(top)}.") : $"{Share(n, all)} {(all < Few ? "went" : "go")} to {At(top)}.";
-        if (all < Few)
-            return (says + $" {Word(all, true)} {(all == 1 ? "is" : "are")} too few to say what works, so there is no advice here yet.", "");
-        if (k.Goals.Known) says = says.TrimEnd('.') + ", and " + Scored(k.Goals, all == k.Goals.All ? "the " : "the last ", "");
+        string says = n == 0 ? $"0 of {all} into the box." : level ? "Evenly spread across the zones." : $"Main zone: {Names[top]}, {Share(n, all)}.";
+        if (all < Few) return (says + $" Under {Few} deliveries: no advice yet.", "");
         // advice only where nearly everything goes to one place and little comes of it
         string go = "";
         if (!level && n >= 0.6f * all && k.Goals.Known && k.Goals.All >= Few && k.Goals.N < 0.04f * k.Goals.All)
         {
             var rare = new List<string>();
             for (int i = 0; i < 3; i++) if (i != top && k.Zones[i] <= 0.1f * all) rare.Add(At(i));
-            if (rare.Count > 0) go = $"send some to {string.Join(" and ", rare)}, which you hardly use.";
+            if (rare.Count > 0) go = $"more deliveries to {string.Join(" and ", rare)}.";
         }
         return (says, go);
     }
 
-    private static string Scored(Of g, string the, string what)
+    private static string Scored(Of g, string what)
     {
-        if (the == "") return $"{Word(g.N, true)} of the last {g.All} {what} {(g.N == 1 ? "has" : "have")} been scored.";
-        return $"{Word(g.N)} of {the}{g.All} {(g.N == 1 ? "has" : "have")} been scored.";
+        return $"Goals: {g.N} from the last {g.All} {what}.";
     }
 
     // The rows beside a kind's box: what, how many, of what
@@ -175,10 +153,10 @@ internal static class SetPieceKinds
     {
         var to = new List<(string, string, string)>();
         void Row(string what, Of f, string of) { if (f.Known) to.Add((what, f.N.ToString(CultureInfo.InvariantCulture), of + f.All.ToString(CultureInfo.InvariantCulture))); }
-        if (k.Corners) Row("Played short", k.Short, "of ");
-        else if (k.Shots.Known) to.Add(("Shot at goal directly", k.Shots.N.ToString(CultureInfo.InvariantCulture), $"of {k.Shots.All} chance{(k.Shots.All == 1 ? "" : "s")}"));
+        if (k.Corners) Row("Short corners", k.Short, "of ");
+        else if (k.Shots.Known) to.Add(("Direct shots", k.Shots.N.ToString(CultureInfo.InvariantCulture), $"of {k.Shots.All} chance{(k.Shots.All == 1 ? "" : "s")}"));
         Row("Goals", k.Goals, k.Goals.All == k.Taken ? "from " : "from the last ");
-        Row("Conceded from theirs", k.Against, "of the last ");
+        Row("Goals conceded", k.Against, "of the last ");
         return to;
     }
 
@@ -199,18 +177,17 @@ internal static class SetPieceKinds
         for (int i = 0; i < 3; i++) if (i != top && all[i] <= 3 && (won[i] >= 99.5f || won[i] <= 0f)) rare.Add(i);
         if (!pop)
         {
-            string s = $"You are first to {pc(top)} at {At(top)}, where most of your {main} go.".Replace("at the centre", "in the centre");
-            if (rare.Count == 1) s += $" Hardly any go to {At(rare[0])}, so its {pc(rare[0])} says little.";
-            else if (rare.Count == 2) s += " Hardly any go elsewhere, so those two figures say little.";
+            string s = $"{Cap(Names[top])}, the main zone for your {main}: {pc(top)}.";
+            if (rare.Count == 1) s += $" Few deliveries to {At(rare[0])} ({pc(rare[0])}).";
+            else if (rare.Count == 2) s += " Few deliveries to the other two zones.";
             return s;
         }
         string all3 = $"{pc(0)} at the near post, {pc(1)} in the centre and {pc(2)} at the far post.";
-        string most = main == "corners" ? $"{Cap(At(top))} is where {c[top]} of your {b.Corners.Sent} corners go, so its {pc(top)} tells you most." : $"{Cap(At(top))} is where {all[top]} of the {total} balls into the box go, so its {pc(top)} tells you most.";
+        string most = main == "corners" ? $"Main zone: {Names[top]}, {c[top]} of {b.Corners.Sent} corners." : $"Main zone: {Names[top]}, {all[top]} of {total} deliveries into the box.";
         string few = "";
         foreach (int i in rare)
         {
-            string of = c == null ? $"the {b.Free.Sent} free kicks" : f == null ? $"the {b.Corners.Sent} corners" : $"the {b.Corners.Sent} corners or {b.Free.Sent} free kicks";
-            few += "\n\n" + (all[i] == 0 ? $"None of {of} the analyst describes went to {At(i)}." : $"Only {all[i]} of {of.Replace(" or ", " and ")} went to {At(i)}.") + $" Its {pc(i)} rests on very few balls.";
+            few += $"\n\n{Cap(Names[i])}: {all[i]} of {total} deliveries, so {pc(i)} is a small sample.";
         }
         return all3 + "\n\n" + most + few;
     }

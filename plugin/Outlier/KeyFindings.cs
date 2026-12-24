@@ -804,8 +804,8 @@ internal static class KeyFindings
     private static readonly (string Key, string Heading)[] Headings =
     {
         ("creativity", "Chance creation"), ("defending", "Duels and positioning"), ("goalkeeping", "Shot stopping and distribution"),
-        ("crossing", "Volume against accuracy"), ("attacking", "Goal threat"), ("passing", "Passing and progression"),
-        ("pressing", "Pressing"), ("set piece", "Set pieces"), ("aerial", "In the air"), ("possession", "Keeping the ball"),
+        ("crossing", "Crossing volume and accuracy"), ("attacking", "Goal threat"), ("passing", "Passing and progression"),
+        ("pressing", "Pressing"), ("set piece", "Set pieces"), ("aerial", "Aerial duels"), ("possession", "Possession"),
     };
 
     private static string Heading(Finding f)
@@ -969,7 +969,7 @@ internal static class KeyFindings
         }
 
         yield return true;
-        var right = Panel(row1, "SUMMARY", "What the numbers say", null);
+        var right = Panel(row1, "SUMMARY", "", null);
         Section(right, "Overall", m.General?.Chip ?? "", m.Overall, true);
         Section(right, "Attacking", m.Attacking?.Chip ?? "", m.Attacking?.Summary ?? "", true);
         Section(right, "Defending", m.Defending?.Chip ?? "", m.Defending?.Summary ?? "", teamStats.Count >= 6);
@@ -1193,7 +1193,7 @@ internal static class KeyFindings
         ["pos"] = ("POS", false), ["player"] = ("PLAYER", false),
         ["key"] = ("KEY MEASURES  \u00b7  VALUE AND PERCENTILE AGAINST POSITION PEERS", false),
         ["age"] = ("AGE", true), ["apps"] = ("APPS", true), ["mins"] = ("MINS", true), ["rating"] = ("AV RAT", true),
-        ["score"] = ("SCORE", false), ["top"] = ("STANDS OUT", false), ["low"] = ("WEAK SPOT", false), ["template"] = ("TEMPLATE", false),
+        ["score"] = ("SCORE", false), ["top"] = ("STRENGTH", false), ["low"] = ("WEAKNESS", false), ["template"] = ("TEMPLATE", false),
     };
 
     // A slice per group of rows (0.7.63): the caller yields between them. 0.7.88 (16:9 check 2, dump c2kf: 1,627 units
@@ -1221,8 +1221,8 @@ internal static class KeyFindings
         cap.style.letterSpacing = 1.2f;
         string comp = Guards.InLeague(League.Competition, true);
         var lensNote = Lbl(top, League.Lens == null
-            ? $"Each player against others in their position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: about how many in 100 they beat"
-            : $"{League.Lens.Name} measures and weights \u00b7 percentiles still against others in each player's own position in {comp}", 12, Muted);
+            ? $"Compared by position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: percentile (0 to 100)"
+            : $"{League.Lens.Name} measures and weights \u00b7 percentiles by position in {comp}", 12, Muted);
         Clip(lensNote);
         lensNote.style.flexGrow = 1;
         lensNote.style.marginLeft = 16;
@@ -1350,7 +1350,7 @@ internal static class KeyFindings
                         {
                             float w = col.W;
                             if (col.W < KfFit.NoteW && set.Has("low")) { w += set.W("low"); lowTaken = true; }
-                            Fill(Lbl(SquadCell(r, w, false), $"Under {League.MinMinutes} minutes: too few to rate", 12.5f, Hex(0x6B7686)));
+                            Fill(Lbl(SquadCell(r, w, false), $"Under {League.MinMinutes} minutes: not rated", 12.5f, Hex(0x6B7686)));
                             break;
                         }
                         var c7 = SquadCell(r, col.W, false);
@@ -1388,7 +1388,7 @@ internal static class KeyFindings
         }
         Rules(t, set);
         Rules(pin.Bar, set);
-        var note = Lbl(panel, $"Grey minutes: under {League.MinMinutes}, too few to rate.", 12, Muted);
+        var note = Lbl(panel, $"Grey: under {League.MinMinutes} minutes, not rated.", 12, Muted);
         note.style.marginTop = 8;
         note.style.whiteSpace = WhiteSpace.Normal;
         _pinNext = pin;
@@ -1547,7 +1547,7 @@ internal static class KeyFindings
                 var pc = League.Pct(p.Template, mi, v);
                 i.Row(League.Measures[mi].Label, pc != null ? $"{Num(v)}  \u00b7  {Tip.Ord(pc.Value)} percentile" : Num(v), pc != null ? Band(pc.Value) : Text);
             }
-        i.Note = trusted ? (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Short, League.Competition, true, League.MinMinutes) : $"Percentiles against others in the same position in {Guards.InLeague(League.Competition, true)}") : $"Under {League.MinMinutes} minutes: too few to rate";
+        i.Note = trusted ? (p.Template != null ? "Percentiles against " + Guards.PeerPhrase(League.Peers(p.Template), p.Template.Short, League.Competition, true, League.MinMinutes) : $"Percentiles against others in the same position in {Guards.InLeague(League.Competition, true)}") : $"Under {League.MinMinutes} minutes: not rated";
         return i;
     }
 
@@ -2143,13 +2143,13 @@ internal static class KeyFindings
 
     // The colour bands have one wording everywhere (Nathan 21:14: "make sure their names are all the same"): Scale.BandNames.
     internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
-    internal const string ScoreNote = "Score: where the value sits between the league's worst (0) and best (100) club.";
+    internal const string ScoreNote = "Score: 0 = league's worst club, 100 = best.";
     // 0.7.84: FM's pizza gives no clubs' figures, only its own comparison figure and chart scale (not the league's range).
     // Second review: worded as what Outlier did, not as what FM has (FM has the clubs' figures on Team Analytics; Outlier
     // had not read them since the last Continue, match or save, or none matched this value or name)
     internal const string FmScoreNote = "No clubs' figures matched this measure (Outlier reads them from Team Analytics' graphs): the score places the value on FM's own chart range, not between the league's worst and best club.";
     // 0.7.84 (review): the same for a pizza that isn't our team's (a player's, a group of our players): no clubs in it
-    internal const string FmChartNote = "Score: where the value sits on FM's own chart range for this measure (0 = its low end, 100 = its high end).";
+    internal const string FmChartNote = "Score: 0 to 100 across FM's chart range for this measure.";
     internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the average.";
     // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is AvgText's and RangeText's
     internal const string ScoreKey = "Score (0 = league's worst club, 100 = best, where the clubs' figures matched)";

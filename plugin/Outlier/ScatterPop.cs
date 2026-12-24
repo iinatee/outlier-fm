@@ -180,8 +180,8 @@ internal static class ScatterPop
         Value(values[1], py);
 
         var note = new Label(own
-            ? $"One of yours. Percentiles against the {xs.Count} plotted."
-            : $"Percentiles against the {xs.Count} plotted.") { name = Mark + "-note" };
+            ? $"Our player. Percentiles among {xs.Count} players."
+            : $"Percentiles among {xs.Count} players.") { name = Mark + "-note" };
         note.pickingMode = PickingMode.Ignore;
         note.style.fontSize = 11;
         note.style.color = KeyFindings.Muted;

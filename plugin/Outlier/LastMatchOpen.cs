@@ -20,8 +20,8 @@ internal static class LastMatchOpen
     // The panel FM opens, what is shown in it, whose
     private static readonly Dictionary<string, (string Kind, bool Theirs, string Title)> Cards = new()
     {
-        ["HeatMapsCard"] = ("heat", false, "Heat map"), ["ActionZonesMapCard"] = ("heat", true, "Heat map"), ["OnThePitchxGGraphCard"] = ("story", false, "Match story"),
-        ["MatchMomentumDH"] = ("story", false, "Match story"), ["OnThePitchShotMapGraphCard"] = ("shots", false, "Shots"),
+        ["HeatMapsCard"] = ("heat", false, "Heat map"), ["ActionZonesMapCard"] = ("heat", true, "Heat map"), ["OnThePitchxGGraphCard"] = ("story", false, "xG and momentum"),
+        ["MatchMomentumDH"] = ("story", false, "xG and momentum"), ["OnThePitchShotMapGraphCard"] = ("shots", false, "Shots"),
     };
     private const string HostName = "olr-lm-open", Part = "lastmatchopen";
     private const float Cap = 1.2f, Wait = 0.5f;                              // for FM's content; for the first figures, then without what is missing
@@ -194,7 +194,7 @@ internal static class LastMatchOpen
             var map = Map(m, home, now, f.Side.Ink, out bool coming);
             if (coming) { _nextAt = 0.001f; if (now - _chosenAt < (_stands ? 0.35f : Wait)) return; }      // what is up stays until the next one is there
             if (map != null) { f.Pic = map.Pic; f.Thirds = map.Thirds; f.Says = map.Says; state = map.Pic?.Key ?? "none"; }
-            if (map?.Pic == null) f.Empty = coming ? "" : m.Given ? "The game keeps no map of this match" : "The game has no map of this";
+            if (map?.Pic == null) f.Empty = coming ? "" : m.Given ? "No map available for this match" : "No map available";
             if (_man != "" && k != null) f.Says = Said(k, m, home, now);
         }
         if (_kind == "story") f.Story = LastMatch.StoryOf(_of);

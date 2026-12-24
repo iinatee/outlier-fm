@@ -195,8 +195,8 @@ internal static class Insight
             var own = pts.First(p => p.Own);
             float us = xo ? own.Y : own.X, op = xo ? own.X : own.Y;
             var plan = ColumnsOf(pts, p => { float u = xo ? p.Y : p.X, o = xo ? p.X : p.Y; return u + o > 0 ? 100f * u / (u + o) : float.NaN; },
-                "Share of the " + noun, "%", false, 1, (v, r) => $"{v} of the {noun} in our games are ours, {Fmt(us, 0)} to {Fmt(op, 0)}{(UnitRe.IsMatch(xl) ? " a game" : "")}. " +
-                    (tilt ? "Over half: the game is played at their end." : "Over half: we have more of the ball."), 50f, "Even game 50%");
+                "Share of the " + noun, "%", false, 1, (v, r) => $"{v} of all {noun}: {Fmt(us, 0)} for, {Fmt(op, 0)} against{(UnitRe.IsMatch(xl) ? " per game" : "")}. " +
+                    (tilt ? "Above 50%: more final third passes than the opposition." : "Above 50%: more than the opposition."), 50f, "Even: 50%");
             // more of the ball is a way to play, not a grade; more of it near their goal is both
             if (plan != null && !tilt) plan.Score = float.NaN;
             return plan;
@@ -209,16 +209,16 @@ internal static class Insight
             var own = pts.First(p => p.Own);
             float won = xw ? own.X : own.Y, lost = xw ? own.Y : own.X;
             int rw = 1 + pts.Count(p => (xw ? p.X : p.Y) > won), rl = 1 + pts.Count(p => (xw ? p.Y : p.X) > lost);
-            return ColumnsOf(pts, p => xw ? p.X - p.Y : p.Y - p.X, "Possession won minus lost a game", "+", false, 1,
-                (v, r) => $"Won {Fmt(won, 1)} times a game ({High(rw, pts.Count)}), lost {Fmt(lost, 1)} ({High(rl, pts.Count)}).");
+            return ColumnsOf(pts, p => xw ? p.X - p.Y : p.Y - p.X, "Possession won minus lost per game", "+", false, 1,
+                (v, r) => $"Won {Fmt(won, 1)} per game ({High(rw, pts.Count)}), lost {Fmt(lost, 1)} ({High(rl, pts.Count)}).");
         }
 
         // goals against the chances they came from
         if ((X("Goals per") && !X("Expected") && Y("Expected Goals") && !Y("Against")) || (Y("Goals per") && !Y("Expected") && X("Expected Goals") && !X("Against")))
         {
             bool gx = X("Goals per") && !X("Expected");
-            return ColumnsOf(pts, p => gx ? p.X - p.Y : p.Y - p.X, "Goals minus npxG a game", "+", false, 2,
-                (v, r) => $"Goals (penalties included) run {v} a game against the chances created. Big gaps rarely last a season.");
+            return ColumnsOf(pts, p => gx ? p.X - p.Y : p.Y - p.X, "Goals minus npxG per game", "+", false, 2,
+                (v, r) => $"{v} goals per game compared with npxG. Goals include penalties.");
         }
 
         // chance quality per set piece delivery
@@ -228,8 +228,8 @@ internal static class Insight
             bool opp = X("Opposition") || Y("Opposition");
             return ColumnsOf(pts, p => { float e = ex ? p.X : p.Y, c = ex ? p.Y : p.X; return c > 0 ? 100f * e / c : float.NaN; },
                 opp ? "xA allowed per 100 set piece crosses" : "xA per 100 set piece crosses", "", opp, 1,
-                (v, r) => !opp ? $"Every 100 set piece crosses are worth {v} expected assists to us."
-                    : v == "0.0" ? "Set piece crosses against us have led to next to nothing." : $"Opponents get {v} expected assists from every 100 set piece crosses against us.");
+                (v, r) => !opp ? $"{v} expected assists per 100 set piece crosses."
+                    : $"{v} expected assists conceded per 100 set piece crosses faced.");
         }
 
         // blocks and clearances count how much defending a side has to do: blocks for each shot faced say how well
@@ -238,7 +238,7 @@ internal static class Insight
             bool bx = X("Blocks");
             if (Joined(pts))
                 return ColumnsOf(pts, p => p.Joined > 0 ? 100f * (bx ? p.X : p.Y) / p.Joined : float.NaN, "Blocks per 100 shots faced", "", false, 1,
-                    (v, r) => $"{v} blocks for every 100 shots faced. Counting blocks alone punishes sides that rarely have to defend.");
+                    (v, r) => $"{v} blocks per 100 shots faced.");
         }
 
         // conceded against the chances allowed
@@ -246,11 +246,11 @@ internal static class Insight
         {
             bool cx = X("Conceded");
             if (Joined(pts))
-                return ColumnsOf(pts, p => p.Joined - (cx ? p.X : p.Y), "Goals prevented a game (xGA minus conceded)", "+", false, 2,
-                    (v, r) => $"{v} goals a game against the chances we allow. Above zero, the keeper is saving more than expected.");
+                return ColumnsOf(pts, p => p.Joined - (cx ? p.X : p.Y), "Goals prevented per game (xGA minus conceded)", "+", false, 2,
+                    (v, r) => $"{v} goals prevented per game. Above zero: fewer conceded than expected.");
             if (X("Shots Faced") || Y("Shots Faced"))
                 return ColumnsOf(pts, p => { float c = cx ? p.X : p.Y, s = cx ? p.Y : p.X; return s > 0 ? 100f * c / s : float.NaN; }, "Goals conceded per 100 shots faced", "", true, 1,
-                    (v, r) => $"{v} goals conceded for every 100 shots faced.");
+                    (v, r) => $"{v} goals conceded per 100 shots faced.");
         }
         return null;
     }
@@ -286,7 +286,7 @@ internal static class Insight
         else
         {
             plan.Mean = pts.Average(p => R(p));
-            plan.XName = Tidy(vol) + (team ? " a game" : " per 90");
+            plan.XName = Tidy(vol) + (team ? " per game" : " per 90");
             foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = V(p), Y = R(p) });
         }
         var ours = plan.Dots.Where(d => d.Own).ToList();
@@ -305,16 +305,16 @@ internal static class Insight
             {
                 double g = Good(o);
                 bool real = Math.Abs(g) >= Z95;
-                plan.Chip = !real ? (team ? "" : who) + (team ? "In" : "in") + " line with the league"
-                    : team ? (g > 0 ? "Clearly better than the league" : "Clearly worse than the league") : who + (g > 0 ? "clearly better" : "clearly worse");
+                plan.Chip = !real ? (team ? "" : who) + (team ? "Average" : "average")
+                    : team ? (g > 0 ? "Above league average" : "Below league average") : who + (g > 0 ? "above average" : "below average");
                 plan.Score = real ? (g > 0 ? 0.95f : 0.1f) : 0.5f;
                 plan.Take = $"{who}{Ord(rank)} of {plan.Dots.Count} at {plan.Value} from {(team ? "" : "about ")}{Fmt(o.X, 0)} {noun}. " +
-                            (real ? "That is more than chance usually explains." : "That is within normal variation, so don't read much into it yet.");
+                            (real ? "Outside the normal range." : "Within the normal range.");
             }
             else
             {
                 plan.Chip = $"{who}{Ord(rank)} of {plan.Dots.Count}";
-                plan.Take = $"{plan.Value} against a league average of {Fmt(plan.Mean, 1)}%.";
+                plan.Take = $"{plan.Value}. League average: {Fmt(plan.Mean, 1)}%.";
             }
             return plan;
         }
@@ -325,20 +325,20 @@ internal static class Insight
             int up = ours.Count(d => Good(d) >= Z95), down = ours.Count(d => Good(d) <= -Z95);
             var worst = ours.OrderBy(Good).First();
             var pick = up > 0 ? best : down > 0 ? worst : best;
-            plan.Chip = up > 0 ? $"{Short(best.Name)} clearly better" : down > 0 ? $"{Short(worst.Name)} clearly worse" : "None clear of the average";
+            plan.Chip = up > 0 ? $"{Short(best.Name)} above average" : down > 0 ? $"{Short(worst.Name)} below average" : "All within normal range";
             plan.Score = up > 0 ? 0.95f : down > 0 ? 0.1f : 0.5f;
             plan.Take = $"{Short(pick.Name)} {Fmt(pick.Y, 0)}% from about {Fmt(pick.X, 0)} {noun}. " +
-                        (up + down == 0 ? "All of ours are within normal variation."
-                            : up + down == 1 ? $"The other {(ours.Count == 2 ? "one is" : LowerFirst(Count(ours.Count - 1)) + " are")} within normal variation."
-                            : up + down == ours.Count ? "All of ours are beyond what chance usually explains."
-                            : $"{Count(up + down)} of our {ours.Count} are beyond what chance usually explains.");
+                        (up + down == 0 ? "All our players are within the normal range."
+                            : up + down == 1 ? $"Others within the normal range: {ours.Count - 1}."
+                            : up + down == ours.Count ? "All our players are outside the normal range."
+                            : $"Outside the normal range: {up + down} of our {ours.Count} players.");
         }
         else
         {
             int rank = Rank(best);
             plan.Chip = $"{Short(best.Name)} {Ord(rank)} of {plan.Dots.Count}";
             plan.Score = Place(rank, plan.Dots.Count);
-            plan.Take = $"{Short(best.Name)} leads ours at {Fmt(best.Y, 0)}%; the average is {Fmt(plan.Mean, 0)}%.";
+            plan.Take = $"Our best: {Short(best.Name)}, {Fmt(best.Y, 0)}%. Average: {Fmt(plan.Mean, 0)}%.";
         }
         return plan;
     }
@@ -412,42 +412,42 @@ internal static class Insight
             // fewer passes allowed = more pressing: drawn to the right (or up) so the top right corner is the high press
             bool px = X("Passes Per Defensive Action");
             plan.FlipX = px; plan.FlipY = !px;
-            plan.Head = "How high and how hard we press";
-            if (px) { plan.XName = "Presses harder (PPDA)"; plan.YName = "Higher line"; plan.Corners = new[] { "High line, stands off", "High press", "Deep block", "Presses from deep" }; }
-            else { plan.YName = "Presses harder (PPDA)"; plan.XName = "Higher line"; plan.Corners = new[] { "Presses from deep", "High press", "Deep block", "High line, stands off" }; }
+            plan.Head = "Defensive line height and pressing";
+            if (px) { plan.XName = "More pressing (PPDA)"; plan.YName = "Higher line"; plan.Corners = new[] { "High line, less pressing", "High line, more pressing", "Low line, less pressing", "Low line, more pressing" }; }
+            else { plan.YName = "More pressing (PPDA)"; plan.XName = "Higher line"; plan.Corners = new[] { "Low line, more pressing", "High line, more pressing", "Low line, less pressing", "High line, less pressing" }; }
         }
         else if ((X("Dribbles") && Y("Possession Lost")) || (Y("Dribbles") && X("Possession Lost")))
         {
             bool lx = X("Possession Lost");
             plan.FlipX = lx; plan.FlipY = !lx;
-            plan.Head = "Carrying the ball and keeping it";
-            if (lx) { plan.XName = "Loses it less"; plan.YName = "Dribbles more"; plan.Corners = new[] { "Direct, loose", "Carries and keeps it", "Few carries, loose", "Safe, few carries" }; }
-            else { plan.YName = "Loses it less"; plan.XName = "Dribbles more"; plan.Corners = new[] { "Safe, few carries", "Carries and keeps it", "Few carries, loose", "Direct, loose" }; }
+            plan.Head = "Dribbles and possession lost";
+            if (lx) { plan.XName = "Less possession lost"; plan.YName = "More dribbles"; plan.Corners = new[] { "Many dribbles, many losses", "Many dribbles, few losses", "Few dribbles, many losses", "Few dribbles, few losses" }; }
+            else { plan.YName = "Less possession lost"; plan.XName = "More dribbles"; plan.Corners = new[] { "Few dribbles, few losses", "Many dribbles, few losses", "Few dribbles, many losses", "Many dribbles, many losses" }; }
         }
         else if ((X("Blocks") && Y("Clearances")) || (Y("Blocks") && X("Clearances")))
         {
-            plan.Head = "How much last-ditch defending we do";
-            plan.Corners = X("Blocks") ? new[] { "Clears its lines", "Under siege", "Rarely tested", "Blocks shots" } : new[] { "Blocks shots", "Under siege", "Rarely tested", "Clears its lines" };
+            plan.Head = "Blocks and clearances";
+            plan.Corners = X("Blocks") ? new[] { "Many clearances, few blocks", "Many clearances, many blocks", "Few clearances, few blocks", "Few clearances, many blocks" } : new[] { "Few clearances, many blocks", "Many clearances, many blocks", "Few clearances, few blocks", "Many clearances, few blocks" };
         }
         else if ((X("Shots on Target") && Y("per Shot")) || (Y("Shots on Target") && X("per Shot")))
         {
-            plan.Head = "How often and how well we shoot";
-            plan.Corners = X("Shots on Target") ? new[] { "Few, but good ones", "Many good chances", "Few and poor", "Many, from poor chances" } : new[] { "Many, from poor chances", "Many good chances", "Few and poor", "Few, but good ones" };
+            plan.Head = "Shot volume and quality";
+            plan.Corners = X("Shots on Target") ? new[] { "Few shots, high quality", "Many shots, high quality", "Few shots, low quality", "Many shots, low quality" } : new[] { "Many shots, low quality", "Many shots, high quality", "Few shots, low quality", "Few shots, high quality" };
         }
         foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = p.X, Y = p.Y });
         var o = plan.Dots.First(d => d.Own);
         bool right = plan.FlipX ? o.X < plan.MeanX : o.X >= plan.MeanX, top = plan.FlipY ? o.Y < plan.MeanY : o.Y >= plan.MeanY;
         int ry = 1 + plan.Dots.Count(d => d.Y > o.Y), rx = 1 + plan.Dots.Count(d => d.X > o.X);
         plan.Take = $"{Tidy(yl)} {Fmt(o.Y, Dp(o.Y))} ({High(ry, plan.Dots.Count)}), {LowerFirst(Tidy(xl))} {Fmt(o.X, Dp(o.X))} ({High(rx, plan.Dots.Count)}).";
-        plan.Chip = plan.Corners != null ? plan.Corners[(top ? 0 : 2) + (right ? 1 : 0)] : "Our style against the league";
+        plan.Chip = plan.Corners != null ? plan.Corners[(top ? 0 : 2) + (right ? 1 : 0)] : "Compared with the league";
         // the one map with a good and a bad corner
-        if (plan.Chip == "Many good chances") plan.Score = (Place(rx, plan.Dots.Count) + Place(ry, plan.Dots.Count)) / 2f;
-        else if (plan.Chip == "Few and poor") plan.Score = 0.1f;
+        if (plan.Chip == "Many shots, high quality") plan.Score = (Place(rx, plan.Dots.Count) + Place(ry, plan.Dots.Count)) / 2f;
+        else if (plan.Chip == "Few shots, low quality") plan.Score = 0.1f;
         return plan;
     }
 
     // A percentile is always the good way up, so a measure where less is better is named for the good end of it
-    private static string Good(string l) => !Lower(l) ? Tidy(l) : Has(l, "Possession Lost") ? "Keeping the ball" : Tidy(l) + " (fewest)";
+    private static string Good(string l) => !Lower(l) ? Tidy(l) : Has(l, "Possession Lost") ? "Possession lost (fewest)" : Tidy(l) + " (fewest)";
 
     private static Plan PairsOf(string xl, string yl, List<Pt> pts)
     {
@@ -471,17 +471,17 @@ internal static class Insight
         var best = plan.Pairs[0];
         if (same)
         {
-            plan.Head = $"{plan.AName} against {plan.BName} per 90";
+            plan.Head = $"{plan.AName} and {plan.BName} per 90";
             plan.Chip = $"{Short(best.Name)} {Signed(best.A - best.B, 2)}";
             plan.Score = Pct(pts.Select(p => A(p) - B(p)).ToArray(), best.A - best.B, false) / 100f;
-            plan.Take = $"{Short(best.Name)} {Fmt(best.A, 2)} per 90 from {Fmt(best.B, 2)} expected. Big gaps tend to close over time.";
+            plan.Take = $"{Short(best.Name)}: {Fmt(best.A, 2)} per 90, {Fmt(best.B, 2)} expected.";
         }
         else
         {
-            plan.Head = "Percentile among the " + pts.Count + " players here";
+            plan.Head = "Percentile among " + pts.Count + " players";
             plan.Score = (best.PctA + best.PctB) / 200f;
             bool any = plan.Pairs.Any(q => q.PctA + q.PctB >= 100);
-            plan.Chip = any ? $"{Short(best.Name)} leads ours" : "None of ours above average";
+            plan.Chip = any ? $"Our highest: {Short(best.Name)}" : "All our players below average";
             plan.Take = $"{Short(best.Name)}: {LowerFirst(plan.AName)} {Ord(best.PctA)} percentile, {LowerFirst(plan.BName)} {Ord(best.PctB)}.";
         }
         return plan;
@@ -495,7 +495,7 @@ internal static class Insight
         bool lx = Lower(xl), ly = Lower(yl);
         plan.FlipX = lx; plan.FlipY = ly;   // the better end is always on the right
         int rx = 1 + plan.Dots.Count(d => lx ? d.X < o.X : d.X > o.X), ry = 1 + plan.Dots.Count(d => ly ? d.Y < o.Y : d.Y > o.Y);
-        plan.Head = $"{Short(o.Name)} among the {pts.Count} here";
+        plan.Head = $"{Short(o.Name)} compared with {pts.Count} players";
         plan.Chip = $"{Ord(ry)} and {Ord(rx)} of {pts.Count}";
         plan.Score = (Place(rx, pts.Count) + Place(ry, pts.Count)) / 2f;
         plan.Take = $"{plan.YName} {Fmt(o.Y, Dp(o.Y))} ({Ord(ry)}), {LowerFirst(plan.XName)} {Fmt(o.X, Dp(o.X))} ({Ord(rx)}).";

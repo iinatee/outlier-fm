@@ -2483,7 +2483,7 @@ internal static class Expand
             }
             else Spacer(left);
         }
-        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". The dashed lines are the league averages; hover a dot for its numbers.", 12, Muted);
+        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". Dashed lines: league averages.", 12, Muted);
         how.style.marginTop = 12;
 
         // 0.9.0: the tile's graph (Insight) first, FM's two measures beside it with every name; one above the other where the
@@ -3175,7 +3175,7 @@ internal static class Expand
         int extra = items.Count(i => !i.Here);
 
         // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
-        var left = Box(_body, "WHERE WE STAND", 440);
+        var left = Box(_body, "LEAGUE RANK", 440);
         if (m.Summary != "") Para(left, m.Summary, 13.5f, Text).style.marginTop = 10;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1; sv.style.marginTop = 10;

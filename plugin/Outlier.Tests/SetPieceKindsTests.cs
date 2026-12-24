@@ -41,10 +41,10 @@ public class SetPieceKindsTests
     public void The_page_says_what_was_drawn()
     {
         var b = Now;
-        Assert.Equal(("Three in four go to the near post, and one of the 43 has been scored.", "send some to the centre and the far post, which you hardly use."), SetPieceKinds.Words(b.Corners));
-        Assert.Equal(("All five went to the centre. Five are too few to say what works, so there is no advice here yet.", ""), SetPieceKinds.Words(b.Free));
-        Assert.Equal(new[] { ("Played short", "10", "of 43"), ("Goals", "1", "from 43"), ("Conceded from theirs", "0", "of the last 20") }, SetPieceKinds.Rows(b.Corners));
-        Assert.Equal(new[] { ("Shot at goal directly", "1", "of 1 chance"), ("Goals", "0", "from the last 10"), ("Conceded from theirs", "0", "of the last 10") }, SetPieceKinds.Rows(b.Free));
+        Assert.Equal(("Main zone: near post, 32 of 43.", "more deliveries to the centre and the far post."), SetPieceKinds.Words(b.Corners));
+        Assert.Equal(("Main zone: centre, 5 of 5. Under 20 deliveries: no advice yet.", ""), SetPieceKinds.Words(b.Free));
+        Assert.Equal(new[] { ("Short corners", "10", "of 43"), ("Goals", "1", "from 43"), ("Goals conceded", "0", "of the last 20") }, SetPieceKinds.Rows(b.Corners));
+        Assert.Equal(new[] { ("Direct shots", "1", "of 1 chance"), ("Goals", "0", "from the last 10"), ("Goals conceded", "0", "of the last 10") }, SetPieceKinds.Rows(b.Free));
         Assert.Equal("43 taken", SetPieceKinds.Count(b.Corners)); Assert.Equal("5 crossed into the box", SetPieceKinds.Count(b.Free));
         Assert.Equal("32 near post, 1 centre, 0 far post, 10 short", SetPieceKinds.Line(b.Corners)); Assert.Equal("0 near post, 5 centre, 0 far post", SetPieceKinds.Line(b.Free));
     }
@@ -53,9 +53,9 @@ public class SetPieceKindsTests
     public void First_to_the_ball_is_read_against_where_they_go()
     {
         var won = new[] { 19f, 6f, 100f };
-        Assert.Equal("You are first to 19% at the near post, where most of your corners go. Hardly any go to the far post, so its 100% says little.", SetPieceKinds.Contacts(won, Now));
-        Assert.Equal("19% at the near post, 6% in the centre and 100% at the far post.\n\nThe near post is where 32 of your 43 corners go, so its 19% tells you most.\n\n" +
-                     "None of the 43 corners or 5 free kicks the analyst describes went to the far post. Its 100% rests on very few balls.", SetPieceKinds.Contacts(won, Now, true));
+        Assert.Equal("Near post, the main zone for your corners: 19%. Few deliveries to the far post (100%).", SetPieceKinds.Contacts(won, Now));
+        Assert.Equal("19% at the near post, 6% in the centre and 100% at the far post.\n\nMain zone: near post, 32 of 43 corners.\n\n" +
+                     "Far post: 0 of 38 deliveries, so 100% is a small sample.", SetPieceKinds.Contacts(won, Now, true));
         Assert.Null(SetPieceKinds.Contacts(won, SetPieceKinds.Read(Array.Empty<string>(), Array.Empty<string>())));
     }
 
@@ -88,6 +88,6 @@ public class SetPieceKindsTests
             Assert.EndsWith(".", says); Assert.True(says.Length < 125, says);
             if (k.Sent < SetPieceKinds.Few || goals >= 2) Assert.Equal("", go);
         }
-        Assert.StartsWith("Nothing on your corners yet", SetPieceKinds.Words(new SetPieceKinds.Kind { Corners = true }).Says);
+        Assert.StartsWith("No data on corners yet", SetPieceKinds.Words(new SetPieceKinds.Kind { Corners = true }).Says);
     }
 }
