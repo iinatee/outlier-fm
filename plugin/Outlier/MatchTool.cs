@@ -24,7 +24,7 @@ internal abstract class MatchTool
     protected readonly string Part, Setting, Panel;                           // Panel: FM's name of what it opens
     protected MatchTool(string part, string setting, string panel) { Part = part; Setting = setting; Panel = panel; }
 
-    private static readonly MatchTool[] All = { new MatchPens() };
+    private static readonly MatchTool[] All = { new MatchPens(), new MatchOppo() };
     internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
     public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); }
     public static void Tick(float now) { foreach (var t in All) t.Every(now); }
@@ -32,7 +32,7 @@ internal abstract class MatchTool
 
     protected sealed class Page
     {
-        public VisualElement Panel, First, Cover, Bar, Line, Host, PopHost; public ClubView View, Pop;
+        public VisualElement Panel, First, Cover, Bar, Line, Host, PopHost; public TextElement Words, Who; public string Told = ""; public ClubView View, Pop;
         public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, PopAt; public bool Shown, Built, Veiled, Hid, Given; public string Card = "", Why; public int PopSeen;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
@@ -152,6 +152,15 @@ internal abstract class MatchTool
         Put(undo, e, q => { q.marginLeft = -left; q.marginRight = -right; q.marginBottom = -below; q.minHeight = high; q.paddingLeft = l; q.paddingRight = r; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = 0; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 0; },
             q => { q.marginLeft = q.marginRight = q.marginBottom = q.minHeight = q.paddingLeft = q.paddingRight = StyleKeyword.Null; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = StyleKeyword.Null; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = StyleKeyword.Null; });
         return e;
+    }
+
+    // What waits, in FM's bar beside Confirm Changes: how much, and a word on it. "": as FM's page has it
+    protected void Say(string count, string who)
+    {
+        if (P is not { Built: true } p || count == "" || p.Line?.panel == null) return; if (p.Words?.panel == null) p.Words = p.Line.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); if (p.Words == null) return;
+        string said = count + "\n" + who; if (said == p.Told && p.Words.text == count) return; p.Told = said; p.Words.text = count;
+        if (p.Who?.panel == null) { p.Who = Lbl(p.Line, "", 20f, Hex(MatchNowPlan.Soft)); p.Who.style.whiteSpace = WhiteSpace.NoWrap; p.Who.style.flexShrink = 0; p.Who.style.marginLeft = 18; }
+        p.Who.text = who;
     }
 
     // From the top of the panel, or from under a heading FM has there, down to the bar

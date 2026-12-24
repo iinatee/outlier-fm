@@ -133,11 +133,14 @@
     <Compile Include="../Outlier/MatchNowCard.cs" Link="Plugin/MatchNowCard.cs" />
     <Compile Include="../Outlier/MatchShapeFacts.cs" Link="Plugin/MatchShapeFacts.cs" />
     <Compile Include="../Outlier/MatchShapePlan.cs" Link="Plugin/MatchShapePlan.cs" />
-    <Compile Include="../Outlier/MatchPensFacts.cs" Link="Plugin/MatchShapePlan.cs" />
-    <Compile Include="../Outlier/MatchPensPlan.cs" Link="Plugin/MatchShapePlan.cs" />
+    <Compile Include="../Outlier/MatchPensFacts.cs" Link="Plugin/MatchPensFacts.cs" />
+    <Compile Include="../Outlier/MatchPensPlan.cs" Link="Plugin/MatchPensPlan.cs" />
+    <Compile Include="../Outlier/MatchOppoFacts.cs" Link="Plugin/MatchOppoFacts.cs" />
+    <Compile Include="../Outlier/MatchOppoPlan.cs" Link="Plugin/MatchOppoPlan.cs" />
     <Compile Include="../../tools/club-preview/MatchNows.cs" Link="Preview/MatchNows.cs" />
     <Compile Include="../../tools/club-preview/MatchShapes.cs" Link="Preview/MatchShapes.cs" />
-    <Compile Include="../../tools/club-preview/MatchPenalties.cs" Link="Preview/MatchShapes.cs" />
+    <Compile Include="../../tools/club-preview/MatchPenalties.cs" Link="Preview/MatchPenalties.cs" />
+    <Compile Include="../../tools/club-preview/MatchOpposition.cs" Link="Preview/MatchOpposition.cs" />
     <Compile Include="../Outlier/TeamHeatPlan.cs" Link="Plugin/TeamHeatPlan.cs" />
     <Compile Include="../Outlier/LayoutGuard.cs" Link="Plugin/LayoutGuard.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
