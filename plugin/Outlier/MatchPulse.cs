@@ -15,11 +15,11 @@ internal sealed class Pulse
     // FM hands an ask back to its callback, and collects those hardly ever: they are used again, the one that has rested longest first
     private static readonly Queue<Fm.Repeated> Spare = new();
 
-    private readonly string _part, _name; private readonly Beat _beat; private readonly List<Fm.Repeated> _asks = new(); private bool _over;
+    private readonly string _part, _name; private readonly MatchBeat _beat; private readonly List<Fm.Repeated> _asks = new(); private bool _over;
     private long _spent; private float _saidAt; private int _notes;
     public ClubAsk.Place At; public int Version;                              // Version: up by one with every round that brought something new
 
-    public Pulse(string part, string name, float every, ClubAsk.Place at) { _part = part; _name = name; _beat = new Beat(every, Time.frameCount); At = at; }
+    public Pulse(string part, string name, float every, ClubAsk.Place at) { _part = part; _name = name; _beat = new MatchBeat(every, Time.frameCount); At = at; }
     public int Rounds => _beat.Rounds;
     public int Count => _beat.Count;
     public void Hurry() => _beat.Hurry();
@@ -28,7 +28,7 @@ internal sealed class Pulse
     private void Add(TypedValue from, string path, Func<TypedValue, string> read, Action<TypedValue> sink, ClubAsk.Place at)
     {
         if (from == null || _over) return;
-        at ??= At; Fm.Repeated ask = null; Beat.Figure f = null;
+        at ??= At; Fm.Repeated ask = null; MatchBeat.Figure f = null;
         void Came(TypedValue v) { if (_over || v == null || read(v) is not { } says) return; if (_beat.Heard(f, says)) sink(v); GC.KeepAlive(at); }
         f = _beat.Add(path, () =>
         {

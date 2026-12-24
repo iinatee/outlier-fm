@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using FM.UI;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
@@ -87,7 +88,7 @@ internal static class MatchNow
     {
         public TypedValue Team; public ClubAsk.Place At; public Feed<NowSaid> Pitch, Squad; public readonly HeatRead Heat = new();
         public List<NowEvent> Told = new(); public ClubAsk Incidents; public int TeltAt;
-        public ulong NetSum; public float NetAt = -100;
+        public ulong NetSum; public float NetAt = -100, OwnAt; public ClubAsk Owners; public (IntPtr At, int No)[] Own;      // Own: whose place each on the passing map is
     }
 
     // One match: what is known of it stays while its page comes and goes
@@ -108,7 +109,7 @@ internal static class MatchNow
         public void End()
         {
             A.End(); Table?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
-            foreach (var s in S) { s.Pitch?.End(); s.Squad?.End(); s.Heat.One?.End(); s.Heat.Who?.End(); s.Incidents?.End(); }
+            foreach (var s in S) { s.Pitch?.End(); s.Squad?.End(); s.Heat.One?.End(); s.Heat.Who?.End(); s.Incidents?.End(); s.Owners?.End(); }
         }
     }
 
@@ -518,7 +519,7 @@ internal static class MatchNow
                 p.Renew.Add(new Renewed { Every = 4, Take = () => mom.UnbindChartData(b), Put = () => { if (mom.panel != null && !mom.m_matchMomentumDatasetKey.IsValid()) mom.BindChartData(b, BindingUtils.GetViewKey(mom)); } });
             foreach (var r in p.Renew) r.At = now + 2;
         }
-        if (p.Renew.Find(r => r.Off >= 0) is { } off) { if (Time.frameCount >= off.Off + Beat.Gap) { off.Off = -1; off.Put(); p.SettledAt = now + 0.35f; } return true; }
+        if (p.Renew.Find(r => r.Off >= 0) is { } off) { if (Time.frameCount >= off.Off + MatchBeat.Gap) { off.Off = -1; off.Put(); p.SettledAt = now + 0.35f; } return true; }
         if (now < p.SettledAt) return true;
         if (!p.Shown) return false;
         var due = p.Renew.Where(r => r.Step != m.Step && now >= r.At).OrderBy(r => r.At).FirstOrDefault(); if (due == null) return false;
@@ -538,21 +539,21 @@ internal static class MatchNow
         m.Mark("mom");
     }
 
-    private static uint _player; private static readonly int[] _was = { -1, -1 };
+    private static readonly int[] _was = { -1, -1 };
 
     // Where each stood and to whom he passed. FM moves them all the time: drawn anew when something is really another, at most every 20 s, and as play is stopped
     private static void Passing(Page p, Match m, int i, float now)
     {
         var e = p.Net[i]; var pts = e?.m_playerDataPoints; var s = m.S[i]; var d = m.F.Of(i == 0);
         if (pts == null || d.Men.Count == 0 || now - s.NetAt < (d.Net == null ? 1f : m.Playing ? 12f : 2f)) return;
-        s.NetAt = now;
-        int n = Math.Min(pts.Length, 11); var o = e.m_outline; if (o.width < 10 || o.height < 10 || float.IsNaN(o.width)) return;
+        int n = Math.Min(pts.Length, 11); if (!Owners(m, s, pts, n, now)) return;
+        s.NetAt = now; var o = e.m_outline; if (o.width < 10 || o.height < 10 || float.IsNaN(o.width)) return;
         var net = new NowNet(); var at = new int[n]; var from = new List<IReadOnlyList<(int To, float Scale)>>(); ulong sum = 17;
         for (int k = 0; k < n; k++)
         {
             at[k] = -1; var q = pts[k]; if (q?.DataRef == null || q.VisualElement == null) continue;
             var pos = q.VisualElement.GetPosition(); float x = (pos.x - o.x) / o.width, y = (pos.y - o.y) / o.height; if (float.IsNaN(x + y)) continue;
-            var man = Whose(q.DataRef, d); if (man == null) continue;
+            var man = d.Men.Concat(d.Rest).FirstOrDefault(x => x.No == s.Own[k].No); if (man == null) continue;
             at[k] = net.Men.Count; net.Men.Add(new NowNode { No = man.No, P = man.P, Name = man.Says, X = Math.Clamp(x, 0, 1), Y = Math.Clamp(y, 0, 1) });
         }
         // attack to the right, whichever way FM drew it: the goalkeeper stands at the left
@@ -576,19 +577,27 @@ internal static class MatchNow
         d.Net = net; m.Mark("pass" + i);
     }
 
-    // Whose place that is: by FM's number of the player, else as FM itself compares two of its own
-    private static NowMan Whose(Record r, NowSide d)
+    // Whose place each is, asked once for each of FM's records of them. False: not known yet. FM's own shirts on the map ask their record for
+    // "PlayerMatchData.SquadNumber"; so does this (0.20 looked for a "Player" in the record itself, which hasn't got one, and knew nobody)
+    private static uint _data;
+    private static bool Owners(Match m, SideOf s, Il2CppReferenceArray<FMPassMapPanel.PlayerDataPoint> pts, int n, float now)
     {
-        foreach (var kv in r)
+        bool same = s.Own?.Length == n; for (int i = 0; same && i < n; i++) same = s.Own[i].At == (pts[i]?.DataRef?.Pointer ?? IntPtr.Zero);
+        if (!same)
         {
-            if (_player == 0 && Fm.PropName(kv.Key) == "Player") _player = kv.Key;
-            if (_player == 0 || kv.Key != _player) continue;
-            int rec = ClubAsk.Record(kv.Value).No;
-            if (rec >= 0 && (d.Men.Find(x => x.Rec == rec) ?? d.Rest.Find(x => x.Rec == rec)) is { } man) return man;
-            foreach (var x in d.Men.Concat(d.Rest)) try { if (x.Who is TypedValue who && kv.Value != null && who.Equals(kv.Value)) return x; } catch { }
-            return null;
+            s.Owners?.End(); var a = s.Owners = new ClubAsk(Part) { Stays = true }; var own = s.Own = new (IntPtr, int)[n]; s.OwnAt = now;
+            for (int i = 0; i < n; i++)
+            {
+                int k = i; var r = pts[i]?.DataRef; own[k] = (r?.Pointer ?? IntPtr.Zero, -1); if (r == null) continue;
+                foreach (var kv in r)
+                {
+                    if (_data == 0 && Fm.PropName(kv.Key) == "PlayerMatchData") _data = kv.Key;
+                    if (_data != 0 && kv.Key == _data && Fm.Rewrap(kv.Value) is { } v) a.Num(v, "SquadNumber", x => own[k].No = (int)x, true, s.At);
+                }
+            }
         }
-        return null;
+        s.Owners.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000);
+        return s.Owners.AllIn || now - s.OwnAt > 1f;
     }
     // For the log: what FM's own of a place holds
     private static string Within(Record r) { var l = new List<string>(); try { foreach (var kv in r) l.Add($"{Fm.PropName(kv.Key)} = {Fm.Cls(kv.Value?.Get())}"); } catch (Exception e) { l.Add(Hover.FirstLine(e.Message)); } return l.Count == 0 ? "nothing" : string.Join(", ", l.Take(8)); }

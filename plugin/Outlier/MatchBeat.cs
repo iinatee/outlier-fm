@@ -8,7 +8,7 @@ namespace Outlier;
 // ask for it is opened and not again while anybody has it open (Fm.Repeated), so on the match page all of them stood as they were at kick-off.
 // Here a group of figures goes round: every one asked for, the answers waited for, every one let go, and a pause until the next round, which only
 // comes once the match has moved on. A frame does as many as it has time for. No Unity or FM types here (tests: MatchBeatTests.cs).
-internal sealed class Beat
+internal sealed class MatchBeat
 {
     internal sealed class Figure
     {
@@ -25,7 +25,7 @@ internal sealed class Beat
     private readonly List<Figure> _all = new(); private At _at; private int _i, _free; private float _next, _open; private long _mark = long.MinValue; private bool _more;
 
     // frame: the game's count now, as what these are asked in place of may have been let go in it
-    public Beat(float every, int frame = -100) { Every = every; _free = frame; }
+    public MatchBeat(float every, int frame = -100) { Every = every; _free = frame; }
     public int Count => _all.Count;
     public bool Resting => _at == At.Rest;
 

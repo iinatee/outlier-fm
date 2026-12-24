@@ -26,18 +26,18 @@ public class MatchBeatTests
         public void Go(string name) { Held[name]--; Open--; Let[name] = Frame; }
     }
 
-    private static (Beat B, Fm F, Dictionary<string, int> Seen) Make(float every, params string[] names)
+    private static (MatchBeat B, Fm F, Dictionary<string, int> Seen) Make(float every, params string[] names)
     {
-        var b = new Beat(every); var fm = new Fm(); var seen = new Dictionary<string, int>();
+        var b = new MatchBeat(every); var fm = new Fm(); var seen = new Dictionary<string, int>();
         foreach (string n in names)
         {
-            fm.Now[n] = 0; Beat.Figure f = null!;
+            fm.Now[n] = 0; MatchBeat.Figure f = null!;
             f = b.Add(n, () => { if (fm.Ask(n) is { } v && b.Heard(f, v.ToString())) seen[n] = v; }, () => fm.Go(n));
         }
         return (b, fm, seen);
     }
     // so many frames of 1/60 s, the match a slice further each
-    private static float Play(Beat b, Fm fm, float from, int frames, bool moves = true, bool seen = true, System.Func<bool>? time = null)
+    private static float Play(MatchBeat b, Fm fm, float from, int frames, bool moves = true, bool seen = true, System.Func<bool>? time = null)
     {
         for (int i = 0; i < frames; i++) { fm.Frame++; from += 1 / 60f; b.Tick(from, fm.Frame, moves ? fm.Frame : 7, seen, time ?? (() => true)); }
         return from;
@@ -70,7 +70,7 @@ public class MatchBeatTests
     public void AFigureAddedLaterIsAskedInAStillMatchToo()
     {
         var (b, fm, seen) = Make(1, "shots"); float now = Play(b, fm, 0, 30, false);
-        fm.Now["mood"] = 4; Beat.Figure f = null!; f = b.Add("mood", () => { if (fm.Ask("mood") is { } v && b.Heard(f, $"{v}")) seen["mood"] = v; }, () => fm.Go("mood"));
+        fm.Now["mood"] = 4; MatchBeat.Figure f = null!; f = b.Add("mood", () => { if (fm.Ask("mood") is { } v && b.Heard(f, $"{v}")) seen["mood"] = v; }, () => fm.Go("mood"));
         Play(b, fm, now, 10, false); Assert.Equal(4, seen["mood"]);
     }
 
@@ -119,7 +119,7 @@ public class MatchBeatTests
     [Fact]
     public void TheFirstRoundWaitsForWhatWasLetGo()
     {
-        var b = new Beat(1, 100); int asked = 0; b.Add("shots", () => asked++, () => { });
+        var b = new MatchBeat(1, 100); int asked = 0; b.Add("shots", () => asked++, () => { });
         b.Tick(5, 100, 1, true, () => true); b.Tick(5, 101, 1, true, () => true); Assert.Equal(0, asked);
         b.Tick(5, 102, 1, true, () => true); Assert.Equal(1, asked);
     }

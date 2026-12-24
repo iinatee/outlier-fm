@@ -189,7 +189,7 @@ def squad_side(ctx):
         old = _reads(t, 'match.Tactic.' + left); line = _parent(t, old); cell = _parent(t, line)
         for k in t.children(cell):
             if k != line: _cut(t, k)                        # the dashes under it say the same number again
-        _data(t, line)['name'] = name; ink.put(cell, **_pad(0), **_gap()); ink.put(line, height=17.0, align_items='center', justify_content='space-between', margin_bottom=0.0)
+        _data(t, line)['name'] = name; ink.put(cell, height=None, min_height=0.0, **_pad(0), **_gap()); ink.put(line, height=19.0, align_items='center', justify_content='space-between', margin_bottom=0.0)
         said, count = b.words(line, label, 'condensed-sm-regular', 'global-text-secondary'), b.text(line, 'match.Tactic.' + left, 'condensed-sm-strong')
         for r in (said, count): ink.put(r, font_size=13.0, white_space='nowrap', flex_shrink=0)
         _cut(t, old)
