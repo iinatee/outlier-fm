@@ -140,4 +140,12 @@ public class MatchBreakTests
         Assert.Equal(new[] { "6: Hurt in the 43rd minute, twisted ankle", "5: Sent off", "3: Tired, 55% condition" }, l.Select(x => $"{x.M.No}: {x.Why}")); Assert.Equal(new[] { true, true, false }, l.Select(x => x.Out));
         Assert.Equal("Hurt", BreakRule.After(new[] { M(6, hurt: true) }, _ => "").Single().Why); Assert.Equal("Hurt, ACL tear", BreakRule.After(new[] { M(6, hurt: true) }, _ => "ACL tear").Single().Why); Assert.Empty(BreakRule.After(new[] { M(1), M(2, double.NaN) }, _ => ""));
     }
+
+    [Fact]
+    public void AMatchDecidedOnPenaltiesSaysSo()
+    {
+        var f = new BreakFacts { Over = true }; f.Stage.Now = new NowFacts(); f.Now.Minute = 120; f.Now.Home.Team = new Named { Name = "FC Groningen", Brief = "Groningen" }; f.Now.Away.Team = new Named { Name = "Roda JC Kerkrade", Brief = "Roda JC" };
+        Assert.Equal("After extra time", f.Called); f.Pens = (2, 4); Assert.Equal($"After extra time, {f.Now.Away.Short} won 4 \u2013 2 on penalties", f.Called); f.Pens = (0, 0); Assert.Equal("After extra time", f.Called);
+        f.Now.Minute = 94; f.Pens = null; Assert.Equal("Full time", f.Called);
+    }
 }

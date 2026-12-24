@@ -25,7 +25,9 @@ internal sealed class BreakFacts
     public readonly List<(NowMan Off, NowMan On, string Why, string Offer, string State)> Changes = new();      // State: "", or what has become of it ("Set", "Waiting")
     public NowFacts Now => Stage.Now;
     // FM has the same report before extra time and in the middle of it
-    public string Called => Over ? "Full time" : Now.Minute > 100 ? "Half-time in extra time" : Now.Minute > 60 ? "Before extra time" : "Half-time";
+    public (int Home, int Away)? Pens;                                         // the shoot-out, where there was one
+    private string Shot => Pens is { } p && p.Home != p.Away ? $", {(p.Home > p.Away ? Now.Home : Now.Away).Short} won {Math.Max(p.Home, p.Away)} \u2013 {Math.Min(p.Home, p.Away)} on penalties" : "";
+    public string Called => Over ? (Now.Minute > 105 ? "After extra time" : "Full time") + Shot : Now.Minute > 100 ? "Half-time in extra time" : Now.Minute > 60 ? "Before extra time" : "Half-time";
     public bool Early => !Over && Now.Minute <= 60;
     public NowMan Best => Star ?? MatchStage.On(Now).Concat(Now.Home.Rest).Concat(Now.Away.Rest).Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).FirstOrDefault();
 }
@@ -93,7 +95,7 @@ internal static partial class MatchStage
         float free = 0;
         foreach (var e in n.Events.Where(e => e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen).OrderBy(e => e.Minute))
         {
-            float gx = At(e.Minute); string said = $"{e.Who} {e.Minute}'"; float q = Wide(said, 13, true) + 3; bool after = gx + 12 + q <= pad + gw;
+            float gx = At(e.Minute); string said = $"{e.Who} {e.Minute}'" + (e.Kind == NowKind.Own ? " (own goal)" : ""); float q = Wide(said, 13, true) + 3; bool after = gx + 12 + q <= pad + gw;
             t.Add(new Bx { X = gx, Y = top - 6, W = 1.5f, H = h - 2 - axis - top + 6, Fill = Mark(n, e.Home), FillA = 0.75f }); t.Add(new Bx { X = gx - 7.5f, Y = top - 20, W = 15, H = 15, Sig = "ball", Draw = p => MatchNowPlan.Ball(p, 7.5f, 7.5f, 7.2f) });
             float lx = after ? gx + 12 : gx - 12 - q; if (lx < free) continue; T(t, lx, top - 22, q, said, 13, White, true); free = lx + q + 12;
         }
@@ -133,7 +135,7 @@ internal static partial class MatchStage
     // The best of both sides: picture, mark, and what he did against the others as a pizza
     private static void Star(Bx page, BreakFacts r, float x, float y, float w, float h)
     {
-        var n = r.Now; var m = r.Best; var t = TileAt(page, "star", x, y, w, h, r.Over ? "Player of the match" : "Best so far"); float iw = w - 2; if (m == null) { T(t, 16, h / 2, iw - 32, "No marks yet", 14, Soft, false, 0); return; }
+        var n = r.Now; var m = r.Best; var t = TileAt(page, "star", x, y, w, h, !r.Over ? "Best so far" : r.Star == m && m != null ? "Player of the match" : "Best rating"); float iw = w - 2; if (m == null) { T(t, 16, h / 2, iw - 32, "No marks yet", 14, Soft, false, 0); return; }
         var all = On(n).Concat(n.Home.Rest).Concat(n.Away.Rest).Where(q => q.Rating > 0).ToList(); const float bh = 112, d = 88; var side = r.Stage.Side(m.Home); var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Fill = Tint(side.One, 0.26) });
         double mark = r.Star == m && r.StarMark > 0 ? r.StarMark : m.Rating; string said = mark.ToString("0.0", Inv); float mw = HomePlan.Slim(said, 50) + 8, tw = iw - 118 - mw - 20; HomePlan.Ringed(b, 16, (bh - d) / 2, d, m.P, Mark(n, m.Home), 3);
         MatchDayPlan.Who(b, 118, 41, tw, m.P, 0, 16); string did = Did(m); ReportPlan.Fit(b, 118, 57, tw, ShapeRule.Within(did == "" ? side.Team.Name : did, tw, 11.5f), 14, Soft); HomePlan.Big(b, iw - 16 - mw, 21, mw, said, 50, RatingInk(mark), 1); b.Add(new Bx { W = iw, H = bh, Do = "man:" + m.Id, Lit = true });

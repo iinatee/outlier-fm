@@ -29,7 +29,7 @@ internal sealed class MatchBreak : MatchTool
     private sealed class State
     {
         public MatchNow.Match M; public readonly BreakFacts F = new(); public ClubAsk A, Hurt; public MatchShape.Side Side; public readonly List<BreakRule.Other> Others = new(); public readonly List<Game> Games = new();
-        public double HomeN = double.NaN, AwayN = double.NaN; public string Day = "", Ground = "", Best = "", HurtOf = ""; public TypedValue Star; public int Heard = -1, Chances = -1, HeardHurt = -1; public readonly Dictionary<string, string> Injury = new();
+        public double HomeN = double.NaN, AwayN = double.NaN, PensH = double.NaN, PensA = double.NaN; public string Day = "", Ground = "", Best = "", HurtOf = ""; public TypedValue Star; public int Heard = -1, Chances = -1, HeardHurt = -1; public readonly Dictionary<string, string> Injury = new();
         public float From, LookAt; public bool Told; public SIButton Tactics;
         public void End() { A?.End(); Hurt?.End(); Side?.End(); }
     }
@@ -60,7 +60,8 @@ internal sealed class MatchBreak : MatchTool
         var a = s.A = new ClubAsk(Part) { At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", m.V), ("fixture", m.V)), Stays = true };
         a.Num(m.V, "MatchHomeScore", n => s.HomeN = n); a.Num(m.V, "MatchAwayScore", n => s.AwayN = n); a.Text(m.V, "Stadium.Name", x => s.Ground = x); a.Ask(m.V, "FixtureDate", v => s.Day = ClubRead.Day(ClubAsk.Str(v)));
         if (!_over) { s.Side = new MatchShape.Side(m); return true; }
-        a.Ask(m.V, "PlayerOfTheMatch", v => { if (v.Get() != null) s.Star = Fm.Rewrap(v); }); foreach (string path in new[] { "PlayerOfTheMatch.Name", "PlayerOfTheMatch.Player.Name" }) a.Text(m.V, path, x => s.Best = x, false); a.Num(m.V, "PlayerOfTheMatchRating", n => f.StarMark = NowRule.Mark(n), false);
+        a.Ask(m.V, "PlayerOfTheMatch", v => { if (v.Get() != null) s.Star = Fm.Rewrap(v); }); foreach (bool home in new[] { true, false }) a.Num(m.V, $"PenaltyShootoutIncidents.PenaltyShootout{(home ? "Home" : "Away")}Score", n => { if (home) s.PensH = n; else s.PensA = n; if (s.PensH >= 0 && s.PensA >= 0) f.Pens = ((int)s.PensH, (int)s.PensA); }, false);
+        foreach (string path in new[] { "PlayerOfTheMatch.Name", "PlayerOfTheMatch.Player.Name" }) a.Text(m.V, path, x => s.Best = x, false); a.Num(m.V, "PlayerOfTheMatchRating", n => f.StarMark = NowRule.Mark(n), false);
         a.List(m.V, "MatchLatestScores", rows =>
         {
             s.Others.Clear();
@@ -87,7 +88,7 @@ internal sealed class MatchBreak : MatchTool
     {
         var s = _s; var f = s.F; s.A.Pump(until); s.Hurt?.Pump(until); MatchNow.Behind(P.Panel, P.Cover, m, now, P.Shown);
         // Tactics or a page like it lies over this one: nothing of ours is to be seen above it
-        if (P.Host != null) { bool under = Lies || MatchShape.Lies; if (under != _under) { _under = under; P.Host.style.opacity = under ? 0 : StyleKeyword.Null; } }
+        if (P.Host != null) { Dark(); bool under = MatchNow.Covered; if (under != _under) { _under = under; P.Host.style.opacity = under ? 0 : StyleKeyword.Null; } }
         bool men = false, own = false; _news.Clear(); MatchNow.News(m, _news);
         foreach (string k in _news)
             switch (k)
@@ -105,6 +106,27 @@ internal sealed class MatchBreak : MatchTool
     }
     private bool _under;
 
+    // FM lets the stadium through round its report and under its bar: behind ours it is as dark as behind every other page. A sheet under both, for as long
+    // as ours is on the screen
+    private VisualElement _dark; private bool _said;
+    private void Dark()
+    {
+        if (P is not { Shown: true, Panel: { panel: not null } panel }) { Away(); return; }
+        if (_dark?.panel != null) return; Away(); VisualElement top = panel; while (top.hierarchy.parent is { } up) top = up;
+        VisualElement bar = top.Q("ContinuePanel", (string)null), ours = panel; if (bar == null) return;
+        // what holds the two, and which of them comes first in it
+        for (; ours.hierarchy.parent is { } all; ours = all)
+            for (var e = bar; e.hierarchy.parent is { } over; e = over)
+            {
+                if (over.Pointer != all.Pointer) continue; if (e.Pointer == ours.Pointer) return;
+                _dark = new VisualElement { name = "olr-break-ground", pickingMode = PickingMode.Ignore }; var s = _dark.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; s.backgroundColor = KeyFindings.Deep;
+                all.hierarchy.Insert(Math.Min(all.hierarchy.IndexOf(ours), all.hierarchy.IndexOf(e)), _dark);
+                if (!_said) { _said = true; Note($"dark ground in #{all.name}, {all.worldBound.width:0} x {all.worldBound.height:0}"); } return;
+            }
+    }
+    protected override void Away() { if (_dark == null) return; try { _dark.RemoveFromHierarchy(); } catch { } _dark = null; }
+    protected override void Left() => Away();
+
     private void Say(State s, MatchNow.Match m)
     {
         var f = s.F; var n = m.F; string score = s.A.AllIn || !double.IsNaN(s.HomeN + s.AwayN) || Time.realtimeSinceStartup - s.From > 1 ? BreakRule.Score(s.HomeN, s.AwayN, n) : ""; if (score != "") f.Score = score;
@@ -121,7 +143,7 @@ internal sealed class MatchBreak : MatchTool
     private void Tell(State s, MatchNow.Match m)
     {
         s.Told = true; var f = s.F; string No(double n) => double.IsNaN(n) ? "-" : n.ToString("0.##", Sheet.Inv);
-        Note($"FM says: score {No(s.HomeN)} and {No(s.AwayN)}, at \"{s.Ground}\" on \"{s.Day}\", {m.F.Momentum.Count} stretches of momentum, {m.Chances.Count} steps of chances ({m.Grown.Count} seen), {f.Stage.Table.Count} in the table, advice \"{f.Stage.Advice}\""
+        Note($"FM says: score {No(s.HomeN)} and {No(s.AwayN)}{(s.PensH >= 0 || s.PensA >= 0 ? $" (penalties {No(s.PensH)} and {No(s.PensA)})" : "")}, at \"{s.Ground}\" on \"{s.Day}\", {m.F.Momentum.Count} stretches of momentum, {m.Chances.Count} steps of chances ({m.Grown.Count} seen), {f.Stage.Table.Count} in the table, advice \"{f.Stage.Advice}\""
             + (_over ? $"; best \"{s.Best}\" (record {ClubAsk.Record(s.Star)}, {No(f.StarMark)}): {(f.Star == null ? "nobody here" : f.Star.Says)}; {s.Others.Count} other matches, {f.Others.Count} with a score; {s.Games.Count} ahead, next {(f.Next.Is ? $"{f.Next.Name}, {f.NextWhen}, {f.NextWhere}" : "not known")}; {s.HurtOf.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length} hurt: {string.Join(", ", s.Injury.Values)}"
                 : $"; {f.Changes.Count} changes worth it of {s.Side.F.Men.Count} men, {s.Side.F.Subs} left, FM's Tactics button {(f.CanSwap ? "there" : "not found")}"));
         if (s.A.Missing is { Length: > 0 } gone && gone != "none") Note("without an answer: " + gone);

@@ -248,10 +248,10 @@ internal static partial class MatchNow
     // Tactics, Penalties or Opposition Instructions lie over this page, FM's or ours, and begin a little lower: its first line isn't to be seen over theirs, and
     // a player's card isn't left open behind them
     private static VisualElement _over;
+    internal static bool Covered { get { if (_over != null && _over.panel == null) _over = null; return MatchTool.Lies || MatchShape.Lies || _over is { } fms && fms.areAncestorsAndSelfDisplayed; } }
     private static void Under(Page p)
     {
-        if (_over != null && _over.panel == null) _over = null;
-        bool under = MatchTool.Lies || MatchShape.Lies || _over is { } fms && fms.areAncestorsAndSelfDisplayed; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under;
+        bool under = Covered; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under;
         foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null;
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }

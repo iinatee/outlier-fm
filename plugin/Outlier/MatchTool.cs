@@ -57,6 +57,7 @@ internal abstract class MatchTool
     protected virtual bool Beneath => false;                                 // what FM opens from here lies over it, and not the other way round
     protected abstract void Pressed(string what, string[] q);
     protected virtual void Forget() { }
+    protected virtual void Away() { }                                        // FM's panel has gone from the screen; it may be back in a moment
     protected virtual void Left() { }                                        // the page is gone: what was being pressed is dropped
     protected virtual object Taken(float x, float y) => null;                // who is at this place, to be dragged; in the plan's units
     protected virtual string Over(object who, float x, float y) => null;     // what letting go here would do, in words
@@ -102,7 +103,7 @@ internal abstract class MatchTool
         try
         {
             // FM says once that it opened this page: a moment out of the tree isn't its end
-            if (p.Panel.panel != null) p.OutAt = -1; else { if (p.OutAt < 0) p.OutAt = now; if (now - p.OutAt > 1f) Leave(); return; }
+            if (p.Panel.panel != null) p.OutAt = -1; else { if (p.OutAt < 0) { p.OutAt = now; Away(); } if (now - p.OutAt > 1f) Leave(); return; }
             if (!MatchMode.Live) { Leave(); return; }
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (p.Given) { if (p.Why != null) { Note(p.Why + ": FM's page is shown"); p.Why = null; Left(); Take(p); } return; }

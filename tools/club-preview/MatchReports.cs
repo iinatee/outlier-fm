@@ -18,6 +18,8 @@ internal static class MatchReports
         { var f = Facts(false); f.Changes[1] = f.Changes[1] with { State = "Set" }; yield return ("break-half-860", Page(MatchStage.Report(f, W, 860))); }
         // nothing but what is sure: no chances minute by minute, nobody hurt, no next match, no other scores, no maps
         var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = null; yield return ("break-bare", Page(MatchStage.Report(g, W, MatchStage.ReportH)));
+        // decided on penalties, and with an own goal
+        { var f = Facts(true); f.Now.Minute = 120; f.Pens = (2, 4); f.Score = "1 \u2013 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Page(MatchStage.Report(f, W, MatchStage.ReportH))); }
         yield return ("break-interview", Page(MatchDayPlan.Build(Interview(), MatchDayPlan.Interview, W, MatchStage.ReportH)));
         // the match was left to FM: only what they ask, and the score
         { var f = Interview(); f.Report = null; yield return ("break-interview-bare", Page(MatchDayPlan.Build(f, MatchDayPlan.Interview, W, MatchStage.ReportH))); }
