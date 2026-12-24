@@ -285,6 +285,27 @@ def career(ctx):
     t.save(); return 'icon and clubs, two rows'
 
 
+PRESS = 130628061                                                                                        # what a tile does when pressed, in all of FM's tiles
+CAREER, CAREER_IN_MATCH = b'8f1483f0f4303f242aab1cbda0835b34', b'fd3ca97c96f347379f01c601d6f17438'       # CareerStatsCard, a page; CareerStatsInMatchCard, a card with a cross
+
+
+def _pressed(t, name):                     # it is written over the frame's button, so no element of the tile's own holds it
+    return _only((d for d in (r.get('data') or {} for r in t.R) if d.get('uxmlAssetId') == PRESS and 'Events' in d), 'the press of ' + name)
+
+
+@patch(GAMEWORLD, 'Player pop-up: Career Stats opens its card in a match')
+def career_in_match(ctx):
+    """FM has two for a career: a page, and for a match a card with a cross. Its wide tile picks by game.IsViewingMatch, the small
+one, which the pop-up holds, always opens the page, and that has no way out over a match. So the small one gets the wide one's press."""
+    t, wide = _open(ctx, 'CareerStatsTile_2x2'), _open(ctx, 'CareerStatsTile_4x2')
+    to, by = _pressed(t, 'the small tile'), _pressed(wide, 'the wide tile')
+    was, new = bytes(to['Events']['m_bytes']), bytes(by['Events']['m_bytes'])
+    if CAREER not in was or CAREER_IN_MATCH in was: raise Unexpected('the small tile opens something else')
+    if not (b'game.IsViewingMatch' in new and 0 < new.find(CAREER_IN_MATCH) < new.find(CAREER)): raise Unexpected('the wide tile opens something else')
+    to['Events'] = {'m_bytes': list(new)}; to['Events_UxmlAttributeFlags'] = 1
+    t.save(); return "the wide tile's press"
+
+
 @patch(GAMEWORLD, 'Player pop-up: Happiness in the small tiles\' pattern')
 def happiness(ctx):
     """The mood beside its face, then the numbers of positives and negatives, white at the right. (This one is a block, whose

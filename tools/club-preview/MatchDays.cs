@@ -18,14 +18,14 @@ internal static class MatchDays
             }
         foreach (var (n, talk, f) in MatchReports.Spoken()) yield return (n, MatchGrid.Speak(f, talk, w, Math.Min(h, 883)));
         // the box and the two cards lie over the whole screen (945 high)
-        foreach (var (n, f) in All().Where(q => q.Item1 is not "alone" and not "after"))
+        foreach (var (n, f) in All().Where(q => q.Item1 is not "alone" and not "after" and not "given" and not "group"))
         {
             yield return ("card-box-" + n, MatchCardsPlan.Box(f, w, h + 54));
             yield return ("card-home-" + n, MatchCardsPlan.LineUp(f, true, w, h + 54)); yield return ("card-away-" + n, MatchCardsPlan.LineUp(f, false, w, h + 54));
             yield return ("card-table-" + n, MatchCardsPlan.League(f, w, h + 54));
         }
     }
-    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
+    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("given", Given()), ("group", OneGroup()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
 
     private static Named W(string name, string pic = "", byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
     private static int Mask(string s) => s switch { "DCL" => 16 | Spots.LeftOf, "DCR" => 16 | Spots.RightOf, "DML" => 128 | Spots.LeftOf, "DMR" => 128 | Spots.RightOf, "MCL" => 1024 | Spots.LeftOf, "MCR" => 1024 | Spots.RightOf, "AML2" => 8192 | Spots.LeftOf, "AMR2" => 8192 | Spots.RightOf, "STL" => 65536, "STR" => 32768, _ => Spots.Mask(s) };
@@ -97,12 +97,17 @@ internal static class MatchDays
     }
     internal static DayFacts After()
     {
-        var f = Roda(); f.Said = Lines[0];
+        var f = Roda(); f.Said = Lines[0]; f.Done = true;
         foreach (string s in new[] { "Trujillo:Fired up:22", "Gilberto:Motivated:21", "Breant:Motivated:21", "Kad\u00fa:Fired up:22", "Conesa:Anxious:5", "Borowicz:Motivated:21", "Willems:Motivated:21", "Renzo:Motivated:21" })
         { var q = s.Split(':'); var m = f.Away.Eleven.Concat(f.Away.Bench).First(x => x.Shirt == q[0]); m.Took = q[1]; m.TookLevel = int.Parse(q[2]); }
         foreach (var m in f.Away.Eleven.Concat(f.Away.Bench)) if (m.Took == "") { m.Took = "Normal"; m.TookLevel = 12; }
         return f;
     }
+
+    // As FM has it once the squad has been spoken to (Nathan's match of 24 Dec 2026, 20:56): the squad's button is gone, the groups are open and none is chosen
+    internal static DayFacts Given() { var f = After(); f.Done = false; f.Said = ""; f.Says.Clear(); f.Groups = f.Groups.Skip(1).ToArray(); f.Closed = new bool[4]; f.Group = -1; f.GroupKey = ""; return f; }
+    // ... and then with the attackers chosen, and four lines for them (his picture of 21:04)
+    internal static DayFacts OneGroup() { var f = Given(); f.Says.AddRange(Roda().Says.Take(4)); f.Group = 2; f.GroupKey = "Attackers"; return f; }
 
     internal static List<Say> Three(params string[][] of)
     {
@@ -112,7 +117,7 @@ internal static class MatchDays
     }
     internal static DayFacts Press(DayFacts f)
     {
-        f.Says.Clear(); f.MoreName = "Additional actions"; f.Said = ""; f.Past.Clear(); f.Past.Add(("Roda have made a perfect start to the season. Can you keep it up?", "We take it one match at a time, and the next one is always the hardest."));
+        f.Says.Clear(); f.MoreName = "Additional actions"; f.Said = ""; f.Done = false; f.Past.Clear(); f.Past.Add(("Roda have made a perfect start to the season. Can you keep it up?", "We take it one match at a time, and the next one is always the hardest."));
         f.Says.AddRange(Three(new[] { "It's something that can provide a little bit of an edge and a boost in confidence. We know we'll have the upper hand and believe we can win.", "It gives us the confidence to go out there and really take the game to them. They'll be aware of the record too but they have the pressure of trying to bring it to an end." },
             new[] { "I'm not going to get drawn into a discussion about statistics that don't matter. The only thing I'm concerned about is how my team matches up to theirs." },
             new[] { "I hope it doesn't lead to complacency. What has happened in the past bears no relation to what could happen in the future and we need to approach the match in the right frame of mind.", "These runs always have to come to an end at some point and when they do they should be celebrated because the bar has then been set for everybody else." }));
@@ -140,7 +145,7 @@ internal static class MatchDays
     }
     internal static DayFacts Alone()
     {
-        var f = Roda(); f.Alone = true; f.Group = 4; f.Closed = new[] { false, true, false, false, false }; f.Away.Eleven[4].Picked = f.Away.Bench[2].Picked = true; f.Away.Bench[9].Off = true;
+        var f = Roda(); f.Alone = true; f.Group = 4; f.GroupKey = "Individuals"; f.Closed = new[] { false, true, false, false, false }; f.Away.Eleven[4].Picked = f.Away.Bench[2].Picked = true; f.Away.Bench[9].Off = true;
         f.OursHome = false; f.Says.RemoveRange(4, 4); f.Table.Clear(); f.Meetings.Clear();
         f.Asked = 3;
         return f;

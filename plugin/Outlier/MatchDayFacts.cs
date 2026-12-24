@@ -67,7 +67,7 @@ internal sealed class DayFacts
     public readonly List<Say> Says = new(), More = new();                      // More: "Hand over to", "Additional actions"
     public string MoreName = "";
     public string Said = "";                   // what you chose, once you have
-    public string[] Groups = Array.Empty<string>(); public int Group; public bool Alone, Done;       // who is spoken to; Alone: one by one
+    public string[] Groups = Array.Empty<string>(); public int Group; public string GroupKey = DayRule.Everybody; public bool Alone, Done, Turning;       // who is spoken to (Group -1: nobody chosen yet; GroupKey: FM's own name of it); Alone: one by one; Done: nothing can be said any more; Turning: others were just chosen, and what can be said to them is still to come
     public bool[] Closed = Array.Empty<bool>();
     public string Open = "";                   // the menu standing open
     public Named Asker = new(); public string Paper = "", AskerSaid = "", Question = ""; public int AskerLevel = -1, Asked, Of;
@@ -84,6 +84,15 @@ internal sealed class DayFacts
 
 internal static class DayRule
 {
+    internal const string Everybody = "Squad";
+    // When nothing can be said any more. For a team talk FM says "completed" as soon as the squad has been spoken to, and only then opens the talks to the defenders,
+    // the midfielders, the attackers and single players; "finished" is the word for all of it (its TeamTalkBlock: a group's button is on for completed and not
+    // finished). Taken for the end, "completed" left those lines dead in 0.24.0 (Nathan 24 Dec 2026: "Individual position team talks don't work.").
+    internal static bool Over(bool talk, bool completed, bool finished) => finished || completed && !talk;
+    // Which of FM's buttons stands for those who listen. FM lights none before one was pressed: then the squad listens while it can still be spoken to, and nobody
+    // (-1) once it has been, until a group is chosen
+    internal static int Listening(IReadOnlyList<string> keys, IReadOnlyList<bool> shut, int lit) => lit >= 0 ? lit : keys.Count > 0 && keys[0] == Everybody && !shut[0] ? 0 : -1;
+
     // FM's scale for happiness (its OverallHappinessDataCollection): the highest number each word stands for
     private static readonly (int Most, string Word)[] Moods = { (-81, "Devastated"), (-61, "Very unhappy"), (-41, "Unhappy"), (-21, "Slightly unhappy"), (19, "Content"), (39, "Slightly happy"), (59, "Happy"), (79, "Very happy"), (100, "Delighted") };
     internal static string Mood(double v) { if (double.IsNaN(v) || v < -100) return ""; foreach (var (most, word) in Moods) if (v <= most) return word; return Moods[^1].Word; }
@@ -111,12 +120,12 @@ internal static class DayRule
         return level <= 2 ? -1 : level <= 5 ? 0 : 1;
     }
 
-    // "3 lifted, 1 anxious" of those in a list
+    // "3 positive, 1 mixed" of those in a list
     internal static string Sum(IEnumerable<DayMan> men, bool match = true)
     {
         int up = 0, uneasy = 0, low = 0;
         foreach (var m in men) switch (Tone(m.Took, m.TookLevel, match)) { case 1: up++; break; case -1: low++; break; case -2: uneasy++; break; }
-        return string.Join(", ", new[] { up > 0 ? $"{up} lifted" : "", uneasy > 0 ? $"{uneasy} uneasy" : "", low > 0 ? $"{low} put off" : "" }.Where(s => s != ""));
+        return string.Join(", ", new[] { up > 0 ? $"{up} positive" : "", uneasy > 0 ? $"{uneasy} mixed" : "", low > 0 ? $"{low} negative" : "" }.Where(s => s != ""));
     }
 
     // The same result time after time, from the newest: how many, and which
@@ -132,14 +141,14 @@ internal static class DayRule
     {
         var (n, r) = Run(games);
         if (n < 2) return "";
-        return r > 0 ? $"You have won {Count(n)} in a row" : r < 0 ? $"They have won {Count(n)} in a row" : $"{char.ToUpperInvariant(Count(n)[0])}{Count(n).Substring(1)} draws in a row";
+        return r > 0 ? $"{n} wins in a row" : r < 0 ? $"{n} defeats in a row" : $"{n} draws in a row";
     }
     internal static string Lately(IReadOnlyList<int> form)
     {
         if (form.Count < 3) return "";
         int won = form.Count(r => r > 0), lost = form.Count(r => r < 0);
-        string of = form.Count == 5 ? "the last five" : $"the last {Count(form.Count)}";
-        return won == form.Count ? $"Won all of {of}" : lost == form.Count ? $"Lost all of {of}" : lost == 0 ? $"Unbeaten in {of}" : $"Won {(won == 0 ? "none" : Count(won))} of {of}";
+        string of = $"the last {form.Count}";
+        return lost == 0 && won < form.Count ? $"Unbeaten in {of}" : $"Won {won} of {of}";
     }
 
     // The score as it was: the home side's first

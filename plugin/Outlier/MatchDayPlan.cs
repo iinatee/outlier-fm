@@ -85,7 +85,7 @@ internal static class MatchDayPlan
     // What the odds say, in both clubs' colours
     private static void Chances(Bx t, DayFacts f, int[] p, float x, float y, float w, float h)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x3A4757, Round = 5, TipTitle = "Chances", Tip = new() { ($"{f.Home.H.Team.Name} win", p[0] + "%"), ("Draw", p[1] + "%"), ($"{f.Away.H.Team.Name} win", p[2] + "%") } });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x3A4757, Round = 5, TipTitle = "Win probability", Tip = new() { ($"{f.Home.H.Team.Name} win", p[0] + "%"), ("Draw", p[1] + "%"), ($"{f.Away.H.Team.Name} win", p[2] + "%") } });
         float a = Math.Clamp(w * p[0] / 100f, 46, w - 150), c = Math.Clamp(w * p[2] / 100f, 46, w - 104 - a);
         var (h1, i1) = Colours(f.Home); var (h2, i2) = Colours(f.Away);
         if (HomePlan.Apart(h1, h2) < 60) (h2, i2) = (i2, h2);
@@ -165,7 +165,7 @@ internal static class MatchDayPlan
         if (f.Advice.Count == 0) return (100, 0, 0, false);
         var a = f.Advice[Math.Clamp(f.AdviceAt, 0, f.Advice.Count - 1)];
         float tw = w - 2 - 14 - AdviceFace - 11 - 14; int lines = Math.Min(most, ReportPlan.Lines(a.Text, AdviceZ, tw));
-        bool two = a.Can && Wide(Or(a.Do, "Do it"), 14, true) + 34 > w - 2 - 28 - 8 - 106;
+        bool two = a.Can && Wide(Or(a.Do, "Apply"), 14, true) + 34 > w - 2 - 28 - 8 - 106;
         return (Math.Max(a.Can ? 196 : 120, HeadH + 12 + 21 + ReportPlan.High(lines, AdviceZ) + 12 + (two ? 34 + 8 : 0) + (a.Can ? 34 + 13 : 0)), lines, tw, two);
     }
 
@@ -175,27 +175,27 @@ internal static class MatchDayPlan
         const string title = "Staff advice";
         var (h, lines, tw, two) = Advice(f, w, most);
         var t = Tile2(page, "advice", x, y, w, h, title, "");
-        if (n == 0) { T(t, 16, HeadH + 20, w - 34, f.Settled ? "Nothing to add before this match" : "", 13.5f, Soft); return h; }
-        var a = f.Advice[at]; const float tx = 14 + AdviceFace + 11; float words = ReportPlan.High(lines, AdviceZ); string does = Or(a.Do, "Do it");
+        if (n == 0) { T(t, 16, HeadH + 20, w - 34, f.Settled ? "No advice for this match" : "", 13.5f, Soft); return h; }
+        var a = f.Advice[at]; const float tx = 14 + AdviceFace + 11; float words = ReportPlan.High(lines, AdviceZ); string does = Or(a.Do, "Apply");
         if (n > 1)
         {
             ClubPlan.Arrow(t, w - 2 - 32, at < n - 1 ? "adv:+" : null, false); ClubPlan.Arrow(t, w - 2 - 32 - 84, at > 0 ? "adv:-" : null, true);
             T(t, w - 2 - 32 - 58, 9, 58, $"{at + 1} of {n}", 13, Soft, false, 0);
         }
         t.Add(new Bx { X = 14, Y = HeadH + 13, W = AdviceFace, H = AdviceFace, Face = a.Who });
-        T(t, tx, HeadH + 11, tw, Fitted(Or(a.Who.Name, "Your staff"), tw, 14, true), 14, White, true, -1, a.Who.Is ? a.Who : null);
+        T(t, tx, HeadH + 11, tw, Fitted(Or(a.Who.Name, "Staff"), tw, 14, true), 14, White, true, -1, a.Who.Is ? a.Who : null);
         string said = ReportPlan.Within(a.Text, AdviceZ, tw, lines);
         t.Add(new Bx { X = tx, Y = HeadH + 33, W = tw, H = words, Text = said, Size = AdviceZ, Ink = Txt, Wrap = true, TipTitle = said == a.Text ? null : a.Who.Name, Tip = said == a.Text ? null : new() { ("", a.Text) } });
         if (a.Can && a.Done)
         {
             float by = h - 2 - 13 - 34; var d = t.Add(new Bx { X = 14, Y = by, W = w - 30, H = 34, Fill = 0x174A33, Round = 6 });
-            Tick(d, 12, 10, 14, Good); T(d, 34, 7.5f, w - 30 - 44, Or(a.Said, "Done, as advised"), 14, Good, true);
+            Tick(d, 12, 10, 14, Good); T(d, 34, 7.5f, w - 30 - 44, Or(a.Said, "Applied"), 14, Good, true);
         }
         else if (a.Can)
         {
             float by = h - 2 - 13 - 34, dw = two ? w - 30 : Wide(does, 14, true) + 34;
             Press(t, 14, two ? by - 42 : by, dw, 34, does, "do:" + a.Row, true);
-            Press(t, two ? 14 : 14 + dw + 8, by, two ? w - 30 : 106, 34, "I'll sort it", "sort:" + a.Row, false);
+            Press(t, two ? 14 : 14 + dw + 8, by, two ? w - 30 : 106, 34, "Open Tactics", "sort:" + a.Row, false);
         }
         return h;
     }
@@ -219,7 +219,7 @@ internal static class MatchDayPlan
             Hair(t, 14, ry + row, w - 30);
             ry += row;
         }
-        CompSitePlan.Words(t, 14, ry + 24, w - 120, shown.Count == 0 ? "Set them for any of the eleven" : f.ForMatch ? "Your own list is kept apart" : "Set more for any of the eleven", 13, Soft);
+        CompSitePlan.Words(t, 14, ry + 24, w - 120, f.ForMatch && shown.Count > 0 ? "For this match only" : "", 13, Soft);
         HomePlan.Press(t, w - 2 - 14 - 72, ry + 9, 72, 30, "Open", "go:against", false);
         return h;
     }
@@ -241,7 +241,7 @@ internal static class MatchDayPlan
             T(t, 14, ry + 6, w - 30, sides[i].H.Team.Name, 13, Mute);
             ry += head;
             var men = sides[i].H.Out;
-            if (men.Count == 0) { T(t, 14, ry + 6, w - 30, f.Settled ? "Everyone available" : "", 13.5f, Soft); ry += row; continue; }
+            if (men.Count == 0) { T(t, 14, ry + 6, w - 30, f.Settled ? "No players missing" : "", 13.5f, Soft); ry += row; continue; }
             for (int j = 0; j < give[i]; j++)
             {
                 var b = t.Add(new Bx { Y = ry, W = w - 2, H = row });
@@ -258,7 +258,7 @@ internal static class MatchDayPlan
                 float nw = Math.Min(Wide(a.Name, 13.5f) + 2, (w - 74) * 0.62f);
                 T(b, 41, row / 2 - 9.5f, nw, Fitted(a.Name, nw, 13.5f), 13.5f);
                 CompSitePlan.Words(b, 41 + nw + 8, row / 2, w - 2 - 14 - 49 - nw, why, 13, Soft, false, 1);
-                b.TipTitle = a.Name; b.Tip = new() { ("", Or(Joined(why, a.More == why ? "" : a.More), "Can't play")) };
+                b.TipTitle = a.Name; b.Tip = new() { ("", Or(Joined(why, a.More == why ? "" : a.More), "Unavailable")) };
             }
         }
     }
@@ -335,11 +335,11 @@ internal static class MatchDayPlan
     private static void Pitch(Bx page, DayFacts f, float x, float y, float w, float h)
     {
         string ours = f.Us.Shape, theirs = f.Them.Shape;
-        var t = Tile2(page, "pitch", x, y, w, h, "Line-ups", ours != "" && theirs != "" ? f.OursHome ? $"Your {ours} against their {theirs}" : $"{theirs} against your {ours}" : "");
+        var t = Tile2(page, "pitch", x, y, w, h, "Line-ups", ours != "" && theirs != "" ? f.OursHome ? $"{ours} v {theirs}" : $"{theirs} v {ours}" : "");
         float iw = w - 2, ih = h - 2 - HeadH;
         var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih, Sig = "grass" });
         b.Draw = p => Grass(p, iw, ih, false);
-        if (f.Home.Eleven.Count == 0 && f.Away.Eleven.Count == 0) { T(b, 0, ih / 2 - 34, iw, f.Settled ? "The line-ups aren't in yet" : "", 14, Txt, false, 0); return; }
+        if (f.Home.Eleven.Count == 0 && f.Away.Eleven.Count == 0) { T(b, 0, ih / 2 - 34, iw, f.Settled ? "No line-ups yet" : "", 14, Txt, false, 0); return; }
         // both on the same size, or one side would look the more important
         var one = Lay(f.Home.Eleven, iw / 2, ih, f.OursHome); var two = Lay(f.Away.Eleven, iw / 2, ih, !f.OursHome);
         if (one.Disc != two.Disc && one.At != null && two.At != null)
@@ -415,9 +415,9 @@ internal static class MatchDayPlan
         string title = ours ? "Your substitutes" : $"{Or(s.H.Team.Brief != "" ? s.H.Team.Brief : s.H.Team.Name, "Their")} substitutes";
         if (Wide(title, 16, true) > w - 40) title = "Their substitutes";
         var hurt = men.Where(m => m.Hurt).Select(m => Shown(m)).ToList();
-        string said = !ours || hurt.Count == 0 ? "" : DayRule.Names(hurt, q => Wide(q, 13) < w - Wide(title, 16, true) - 190) + (hurt.Count == 1 ? " carries an injury" : " carry injuries");
+        string said = !ours || hurt.Count == 0 ? "" : DayRule.Names(hurt, q => Wide(q, 13) < w - Wide(title, 16, true) - 190) + (" injured");
         var t = Tile2(page, ours ? "bench-us" : "bench-them", x, y, w, h, title, said);
-        if (men.Count == 0) { T(t, 16, HeadH + (h - HeadH) / 2 - 12, w - 34, f.Settled ? "Not named yet" : "", 13.5f, Soft, false, 0); return; }
+        if (men.Count == 0) { T(t, 16, HeadH + (h - HeadH) / 2 - 12, w - 34, f.Settled ? "No line-up yet" : "", 13.5f, Soft, false, 0); return; }
         // three across, as many down as it takes; past eighteen (friendlies) a fourth, without pictures
         int cols = men.Count <= 18 ? 3 : 4, rows = Math.Max(4, (men.Count + cols - 1) / cols);
         float row = Math.Min(34, (h - 2 - HeadH - 10) / rows), cw = (w - 2 - 28) / cols, z = Math.Min(13.5f, row * 0.44f), nh = Math.Min(22, row - 4), face = cols == 4 || w < 520 ? 0 : Math.Min(27, row - 3);
@@ -428,7 +428,7 @@ internal static class MatchDayPlan
             Number(b, 0, (row - nh) / 2, 27, nh, m.No, s, z - 0.5f);
             float room = cw - 8 - 35 - (m.Hurt ? 20 : 0), lead = (face > 0 ? face + 8 : 0) + FaceIcon + 5;
             Who(b, 35, row / 2, room, m.P, face, z);
-            if (m.Hurt) { ReportPlan.Cross(b, Math.Min(cw - 8 - 17, 35 + lead + Wide(Fitted(m.P.Name, room - lead, z), z) + 5), row / 2 - 8, 16, Amber); b.TipTitle = m.P.Name; b.Tip = new() { ("Injury", Or(m.Injury, "Carrying one")) }; }
+            if (m.Hurt) { ReportPlan.Cross(b, Math.Min(cw - 8 - 17, 35 + lead + Wide(Fitted(m.P.Name, room - lead, z), z) + 5), row / 2 - 8, 16, Amber); b.TipTitle = m.P.Name; b.Tip = new() { ("Injury", Or(m.Injury, "Injured")) }; }
         }
     }
 
@@ -493,7 +493,7 @@ internal static class MatchDayPlan
     private static void Met(Bx page, DayFacts f, float x, float y, float w, float h, int most, float row)
     {
         var t = Tile2(page, "met", x, y, w, h, "Last meetings", DayRule.Meetings(f.Meetings));
-        if (f.Meetings.Count == 0) { T(t, 16, HeadH + 20, w - 34, f.Settled ? "They haven't met before" : "", 13.5f, Soft); return; }
+        if (f.Meetings.Count == 0) { T(t, 16, HeadH + 20, w - 34, f.Settled ? "No previous meetings" : "", 13.5f, Soft); return; }
         int n = Math.Min(f.Meetings.Count, h > 300 ? (int)((h - HeadH - 12) / row) : most);
         for (int i = 0; i < n; i++)
         {

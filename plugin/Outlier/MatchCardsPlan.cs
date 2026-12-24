@@ -22,12 +22,12 @@ internal static class MatchCardsPlan
         var o = new List<(int, string, string)>(); var us = f.Us; int n = us.Eleven.Count;
         if (n == 0) return o;
         string bench = us.Bench.Count == 0 ? "No substitutes" : us.Bench.Count == 1 ? "1 substitute" : $"{us.Bench.Count} substitutes";
-        o.Add(n >= 11 ? (1, us.Shape == "" ? "Eleven picked" : $"Eleven picked, {us.Shape}", bench) : (-1, $"Only {DayRule.Count(n)} picked", bench));
+        o.Add(n >= 11 ? (1, us.Shape == "" ? "11 players selected" : $"11 players selected, {us.Shape}", bench) : (-1, n == 1 ? "Only 1 player selected" : $"Only {n} players selected", bench));
         var hurt = us.Eleven.Concat(us.Bench).Where(m => m.Hurt).ToList();
         if (hurt.Count > 0)
         {
-            int first = us.Eleven.Count(m => m.Hurt); string c = DayRule.Count(hurt.Count); c = char.ToUpperInvariant(c[0]) + c.Substring(1);
-            string what = hurt.Count == 1 ? first == 1 ? "One of the eleven carries an injury" : "One substitute carries an injury" : first == 0 ? $"{c} substitutes carry injuries" : first == hurt.Count ? $"{c} of the eleven carry injuries" : $"{c} of them carry injuries";
+            int first = us.Eleven.Count(m => m.Hurt); int rest = hurt.Count - first;
+            string starters = first == 1 ? "1 starter" : $"{first} starters", bench2 = rest == 1 ? "1 substitute" : $"{rest} substitutes", what = (first == 0 ? bench2 : rest == 0 ? starters : $"{starters} and {bench2}") + " injured";
             o.Add((0, what, DayRule.Names(hurt.Select(Shown).ToList(), s => Wide(s, 13.5f) < 250)));
         }
         return o;
@@ -69,7 +69,7 @@ internal static class MatchCardsPlan
             CompSitePlan.Words(l, 32 + ww + 12, 19, iw - 52 - 44 - ww, more, 13.5f, Soft, false, 1);
             y += 38;
         }
-        if (all.Count == 0) T(b, 26, y + 9, iw - 52, f.Settled && f.Picked ? "No team picked yet" : "", 14, Soft);
+        if (all.Count == 0) T(b, 26, y + 9, iw - 52, f.Settled && f.Picked ? "No team selected" : "", 14, Soft);
         float bw = (iw - 52 - 12) / 2, by = bh - 2 - 22 - 46;
         MatchDayPlan.Press(b, 26, by, bw, 46, Or(f.Yes, "Yes"), "yes", true);
         MatchDayPlan.Press(b, 26 + bw + 12, by, bw, 46, Or(f.No, "No"), "no", false);
@@ -135,7 +135,7 @@ internal static class MatchCardsPlan
             p.Path(new[] { e, e, pw - e, e, pw - e, ph - e, e, ph - e }, White, a, th, true); p.Line(e, ph / 2, pw - e, ph / 2, White, a, th); p.Ring(pw / 2, ph / 2, 94, White, a, th);
             foreach (var (d, bw) in new[] { (90f, 413f), (30f, 189f) }) { p.Path(new[] { (pw - bw) / 2, e, (pw - bw) / 2, e + d, (pw + bw) / 2, e + d, (pw + bw) / 2, e }, White, a, th); p.Path(new[] { (pw - bw) / 2, ph - e, (pw - bw) / 2, ph - e - d, (pw + bw) / 2, ph - e - d, (pw + bw) / 2, ph - e }, White, a, th); }
         };
-        if (s.Eleven.Count == 0) T(g, 0, ph / 2 - 40, pw, f.Settled ? "The line-up isn't in yet" : "", 14, Soft, false, 0);
+        if (s.Eleven.Count == 0) T(g, 0, ph / 2 - 40, pw, f.Settled ? "No line-up yet" : "", 14, Soft, false, 0);
         else { var (d, size, at, _) = Lay(s.Eleven, pw, ph); for (int i = 0; i < at.Length; i++) Man(g, s, s.Eleven[i], at[i].X, at[i].Y, d, size, false); }
         // beside it: the club, who to watch, the bench
         c.Add(new Bx { X = pw, Y = bar, W = 1, H = ph, Fill = Rim });
@@ -151,12 +151,12 @@ internal static class MatchCardsPlan
             var k = c.Add(new Bx { X = x, Y = y, W = rw, H = 62, Fill = Raised, Round = 7 });
             HomePlan.Ringed(k, 14, 10, 42, man.P, HomePlan.Colours(s.H).Item1, 2);
             string figure = star.Substring(man.P.Name.Length + 1).Trim();
-            Who(k, 70, 20, rw - 84, man.P, 0, 14); T(k, 70 + FaceIcon + 5, 33, rw - 84 - FaceIcon - 5, ours ? $"{figure}, your best average rating" : figure == "1" ? "1 goal, their top scorer" : $"{figure} goals, their top scorer", 13, Soft);
+            Who(k, 70, 20, rw - 84, man.P, 0, 14); T(k, 70 + FaceIcon + 5, 33, rw - 84 - FaceIcon - 5, ours ? $"Highest average rating: {figure}" : figure == "1" ? "Top scorer: 1 goal" : $"Top scorer: {figure} goals", 13, Soft);
             y += 62 + 14;
         }
         HomePlan.Big(c, x, y, rw, "Substitutes", 17); y += 32;
         var bench = s.Bench; float room = ih - 14 - y;
-        if (bench.Count == 0) { T(c, x, y + 4, rw, f.Settled ? "Not named yet" : "", 14, Soft); return page; }
+        if (bench.Count == 0) { T(c, x, y + 4, rw, f.Settled ? "No substitutes yet" : "", 14, Soft); return page; }
         int rows = Math.Max(6, (bench.Count + 1) / 2); float row = Math.Min(40, room / rows), cw = (rw - 14) / 2, bz = Math.Min(14, row * 0.5f), bh = Math.Min(24, row - 3);
         for (int i = 0; i < bench.Count; i++)
         {
@@ -188,9 +188,9 @@ internal static class MatchCardsPlan
         string Said((CompRow R, int P, int D, int G) o, bool above)
         {
             int gap = Math.Abs(o.P - u.P); string name = o.R.Team.Name;
-            string hand = o.G > u.G ? o.G - u.G == 1 ? ", a game in hand" : $", {DayRule.Count(o.G - u.G)} games in hand" : "";
-            if (gap == 0) return o.D == u.D ? $"Level with {name}" : $"Level with {name}, {(above ? "worse" : "better")} difference";
-            string n = DayRule.Count(gap); n = char.ToUpperInvariant(n[0]) + n.Substring(1);
+            string hand = o.G > u.G ? o.G - u.G == 1 ? ", 1 game in hand" : $", {o.G - u.G} games in hand" : "";
+            if (gap == 0) return o.D == u.D ? $"Level on points with {name}" : $"Level on points with {name}, {(above ? "lower" : "higher")} goal difference";
+            string n = gap == 1 ? "1 point" : $"{gap} points";
             return above ? $"{n} behind {name}{hand}" : $"{n} ahead of {name}";
         }
         bool up = at > 0 && (result > 0 || result == 0 && !(at + 1 < t.Count && t[at + 1].P == u.P) || at + 1 >= t.Count);
@@ -216,7 +216,7 @@ internal static class MatchCardsPlan
         var ends = new[] { ("Win", 1, 0x35C46Fu), ("Draw", 0, 0xC9A33Au), ("Lose", -1, 0xEC5A60u) }.Select(e => (e.Item1, e.Item3, After(f, e.Item2))).Where(e => e.Item3 != null).ToList();
         if (ends.Count == 3)
         {
-            T(c, x, y, rw, "Where this match can leave you", 14, Soft); y += 32;
+            T(c, x, y, rw, "League position after this match", 14, Soft); y += 32;
             foreach (var (what, colour, end) in ends)
             {
                 var (place, points, said) = end.Value;

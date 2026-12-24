@@ -80,7 +80,7 @@ internal static class MatchReports
             NowMan On(int no, string name, string shirt, string pic) => new() { No = no, P = MatchStages.P(name, pic), Shirt = shirt };
             r.Changes.Add((n.Away.Man(7), On(28, "Andrey Pinaev", "Pinaev", "ro_13"), "No shot on target", "99%, AM (RL)", "")); r.Changes.Add((n.Away.Man(14), On(3, "Gilberto", "Gilberto", "f_gilberto"), "78%, rated 6.5", "99%, D (RC)", "")); return r;
         }
-        r.Star = n.Away.Man(1); r.StarMark = 7.9; r.After.Add((hurt, "Hurt in the 43rd minute, twisted ankle", true)); r.After.Add((n.Away.Man(25), "Tired, 61% condition", false)); r.Next = MatchStages.P("Feyenoord", "c_feye"); r.NextWhen = "In 3 days"; r.NextWhere = "Eredivisie, at home";
+        r.Star = n.Away.Man(1); r.StarMark = 7.9; r.After.Add((hurt, "Injured 43', twisted ankle", true)); r.After.Add((n.Away.Man(25), "Tired, 61% condition", false)); r.Next = MatchStages.P("Feyenoord", "c_feye"); r.NextWhen = "In 3 days"; r.NextWhere = "Eredivisie, at home";
         foreach (string s in "FC_Utrecht c_utrecht Cambuur c_cambuur 2-0|AZ c_az Go_Ahead_Eagles c_gae 2-2|FC_Twente c_twente sc_Heerenveen c_heer 4-0|FC_Volendam c_volendam Feyenoord c_feye 1-2|Fortuna_Sittard c_sittard N.E.C. c_nec 1-1|PSV_Eindhoven c_psv ADO_Den_Haag c_ado 1-0|RKC_Waalwijk c_rkc Ajax c_ajax 1-2".Split('|')) { var p = s.Split(' '); r.Others.Add((MatchStages.P(p[0].Replace('_', ' '), p[1]), MatchStages.P(p[2].Replace('_', ' '), p[3]), p[4].Replace("-", " \u2013 "))); }
         return r;
     }
@@ -92,6 +92,8 @@ internal static class MatchReports
     }
 
     // The team talk at half-time and after the match, and the interviews that follow it (MatchDays.Pages)
+    // The line with Close over a page that isn't the match's own
+    internal static IEnumerable<(string, Bx)> Out() { yield return ("out-contract", MatchOutPlan.Line("Contract", "Ezequiel Bullaude", 2257, 37)); yield return ("out-inside", MatchOutPlan.Line("Fitness", "", 2257, 36)); yield return ("out-narrow", MatchOutPlan.Line("Development", "Ezequiel Bullaude", 900, 24)); }
     internal static IEnumerable<(string, bool Talk, DayFacts)> Spoken()
     {
         yield return ("day-t-half", true, Talk(false)); yield return ("day-t-full", true, Talk(true)); { var f = Talk(false); f.Ready = false; f.Groups = Array.Empty<string>(); f.Says.Clear(); f.More.Clear(); yield return ("day-t-half-first", true, f); }
@@ -103,7 +105,7 @@ internal static class MatchReports
     }
     private static DayFacts Talk(bool over)
     {
-        var f = MatchDays.Break(); var r = Facts(over); f.Report = r; f.Over = over; f.Score = r.Score; f.Stage = over ? "Full-time" : "Half-time"; if (!over) f.Said = ""; else return f;
+        var f = MatchDays.Break(); var r = Facts(over); f.Report = r; f.Over = over; f.Score = r.Score; f.Stage = over ? "Full-time" : "Half-time"; if (over) return f; f.Said = ""; f.Done = false;
         foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) { m.Took = ""; m.TookLevel = -1; } return f;
     }
 

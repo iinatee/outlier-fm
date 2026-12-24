@@ -118,7 +118,7 @@ internal static class MatchDay
     {
         public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
         public ClubView View; public int Which; public bool Home = true, Shown, Known, After, Framed, Light;      // Framed: its panels stand; Light: what was pressed is to be seen at once
-        public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f, Up = -1f, GroupTill; public int Built = -1, Asked;
+        public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f, Up = -1f, GroupTill, TurnTill; public int Built = -1, Asked;
         public Press Do; public TextElement Title; public float TitleAt;
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
@@ -598,7 +598,7 @@ internal static class MatchDay
         else
         {
             r.Chose = f.Said = f.Open = f.Question = f.Paper = f.AskerSaid = ""; r.Kept = null; r.Again = -1f; r.Was = new(); f.Asker = new(); f.Asked = f.Of = 0; f.Done = false; f.Says.Clear(); f.More.Clear(); f.Past.Clear();
-            if (!talk) { f.Groups = Array.Empty<string>(); f.Closed = Array.Empty<bool>(); f.Group = 0; f.Alone = false; foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) m.Picked = false; }
+            if (!talk) { f.Groups = Array.Empty<string>(); f.Closed = Array.Empty<bool>(); f.Group = -1; f.GroupKey = ""; f.Alone = false; foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) m.Picked = false; }
         }
         var w = r.Now = new Spoken();
         foreach (var n in new[] { r.Opt, r.Req, r.Exit, r.More, r.Bubbles, r.Men, r.Chosen }) n.New(null).End();
@@ -616,7 +616,7 @@ internal static class MatchDay
                 if (v?.Get() == null) return;
                 var t = Fm.Rewrap(v);
                 a.List(t, "Players", rows => Listeners(r, ours, rows), most: 40);
-                a.List(t, "SelectedPlayers", rows => { var b = r.Chosen.New(ours.At); var l = r.Picked = new(); foreach (var row in rows) b.Text(row, "Name", s => { if (!l.Contains(s)) l.Add(s); }); }, false, most: 40);
+                a.List(t, "SelectedPlayers", rows => { var b = r.Chosen.New(ours.At); var l = r.Picked = new(); foreach (var row in rows) b.Text(row, "Player.Person.Name", s => { if (s != "" && !l.Contains(s)) l.Add(s); }); }, false, most: 40);
                 a.Ask(t, "IsPreMatchTalk", x => { r.Early = ClubAsk.Yes(x); r.Timed = true; }); a.Ask(t, "IsPostMatchTalk", x => r.Late = ClubAsk.Yes(x));
                 a.Num(r.Match, "MatchHomeScore", n => r.Goals[0] = n, false); a.Num(r.Match, "MatchAwayScore", n => r.Goals[1] = n, false); a.Num(r.Match, "MatchTimeInMinutes", n => r.Minute = n, false);
                 a.Ask(t, "IsCompleted", x => w.Done = ClubAsk.Yes(x), false); a.Ask(t, "IsTeamTalkFinished", x => w.Finished = ClubAsk.Yes(x), false);
@@ -798,7 +798,7 @@ internal static class MatchDay
         IEnumerable<Game> Lately(int side) => r.Side[side].Games.Where(g => g.Over && g.Opp.Is && g.Score != "").OrderByDescending(g => ClubRead.DayNumber(g.Day)).Take(5);
         f.Last.AddRange(Lately(f.OursHome ? 0 : 1)); f.Theirs.AddRange(Lately(f.OursHome ? 1 : 0));
         f.Advice.Clear();
-        for (int i = 0; i < r.Events.Count; i++) { var t = r.Events[i]; string words = t.Said; if (words == "") continue; bool did = Did.Contains(words); bool? so = Follows(r, words); f.Advice.Add(new Advice { Who = t.Who, Text = words, Can = t.Can, Done = did || so == true, Said = so == true ? did ? "Done, as advised" : "Already set for this match" : did && so == false ? "Passed on" : "", Row = i.ToString(Sheet.Inv) }); }
+        for (int i = 0; i < r.Events.Count; i++) { var t = r.Events[i]; string words = t.Said; if (words == "") continue; bool did = Did.Contains(words); bool? so = Follows(r, words); f.Advice.Add(new Advice { Who = t.Who, Text = words, Can = t.Can, Done = did || so == true, Said = so == true ? did ? "Applied" : "Already set" : did && so == false ? "Instruction given" : "", Row = i.ToString(Sheet.Inv) }); }
         f.ForMatch = r.Against[0].Any(o => o.Any);
         f.AdviceAt = Math.Clamp(f.AdviceAt, 0, Math.Max(0, f.Advice.Count - 1));
         f.Against.Clear();
@@ -817,7 +817,7 @@ internal static class MatchDay
     {
         var f = r.F; bool talk = p.Which == Talk;
         if (!r.After) { f.Score = talk && !r.Early && r.Goals.All(n => n >= 0) ? $"{r.Goals[0]:0} \u2013 {r.Goals[1]:0}" : ""; f.Stage = r.Late ? "Full-time" : r.Minute >= 90 ? "Before extra time" : "Half-time"; f.Over = r.Late; }
-        var w = r.Now; f.Question = w.Question; f.Done = w.Done || w.Finished;
+        var w = r.Now; f.Question = w.Question; f.Done = DayRule.Over(talk, w.Done, w.Finished); f.Turning = false;
         // (who asked stays when nothing more is asked)
         if (w.Asker.Is || !w.Done) { f.Asker = w.Asker; f.Paper = w.Paper; f.AskerSaid = w.Took; f.AskerLevel = w.Level; f.Asked = w.Asked; f.Of = w.Of; }
         // popups and what ends it stand in the menu; the answers in their groups, or for the talk one under the other
@@ -866,7 +866,7 @@ internal static class MatchDay
     private static readonly List<SIButton> GroupButtons = new(); private static readonly List<string> GroupKeys = new();
     private static void Groups(Page p, Reading r)
     {
-        var names = new List<string>(); var shut = new List<bool>(); int on = 0; bool alone = false; GroupButtons.Clear(); GroupKeys.Clear();
+        var names = new List<string>(); var shut = new List<bool>(); int on = -1; bool alone = false; GroupButtons.Clear(); GroupKeys.Clear();
         foreach (string g in GroupNames)
         {
             if (p.Panel.Q(g, (string)null) is not { } e || !ClubStage.Showing(e) || First<SIButton>(e, 0) is not { } b) continue;
@@ -874,9 +874,12 @@ internal static class MatchDay
             if (b.ClassListContains("buttongroup__button--active")) { on = names.Count; alone = g == "Individuals"; }
             names.Add(said == "" ? g : said); shut.Add(!b.enabledInHierarchy); GroupButtons.Add(b); GroupKeys.Add(g);
         }
+        on = DayRule.Listening(GroupKeys, shut, on);
         var f = r.F; if (Time.realtimeSinceStartup < p.GroupTill && on != f.Group && names.Count == f.Groups.Length) return;       // pressed just now: FM's own button isn't lit yet
         if (names.SequenceEqual(f.Groups) && shut.SequenceEqual(f.Closed) && on == f.Group && alone == f.Alone) return;
-        f.Groups = names.ToArray(); f.Closed = shut.ToArray(); f.Group = on; f.Alone = alone; r.A.Version++;
+        // another group than the one that was spoken to: what was said belongs to that one (none on: the squad has been spoken to and FM waits for a group to be chosen)
+        if (r.Chose != "" && on >= 0 && GroupKeys[on] != f.GroupKey && f.GroupKey != "") { r.Chose = f.Said = ""; r.Kept = null; }
+        f.Groups = names.ToArray(); f.Closed = shut.ToArray(); f.Group = on; f.GroupKey = on >= 0 ? GroupKeys[on] : ""; f.Alone = alone; r.A.Version++;
     }
     private static T First<T>(VisualElement e, int depth) where T : VisualElement
     {
@@ -911,8 +914,8 @@ internal static class MatchDay
                 case "menu": f.Open = arg; p.Light = true; return;
                 case "grp":
                     if (!int.TryParse(arg, out int g) || g < 0 || g >= GroupButtons.Count) return;
-                    r.Chose = f.Said = ""; r.Kept = null; Watch(p); GroupButtons[g].SimulateButtonClick(false);
-                    if (g < f.Groups.Length) { f.Group = g; f.Alone = GroupKeys[g] == GroupNames[^1]; p.GroupTill = Time.realtimeSinceStartup + 0.35f; p.Light = true; } p.NextLook = 0; return;
+                    r.Chose = f.Said = ""; r.Kept = null; Turn(p, r); Watch(p); GroupButtons[g].SimulateButtonClick(false);
+                    if (g < f.Groups.Length) { f.Group = g; f.GroupKey = GroupKeys[g]; f.Alone = GroupKeys[g] == GroupNames[^1]; p.GroupTill = Time.realtimeSinceStartup + 0.35f; p.Light = true; } p.NextLook = 0; return;
                 case "pick": if (int.TryParse(arg, out int row)) Pick(p, r, row); return;
                 case "say":
                     if (p.Do != null || Find(r, arg) is not { } s) return;
@@ -997,7 +1000,7 @@ internal static class MatchDay
             bool heard = r.Again < 0 && Sign(r) != d.Before;
             if (heard || p.Turns != d.Turns)
             {
-                if (_notes < 50) Note($"{Called[p.Which]}: said, {(heard ? "FM answered" : "FM's page changed")} after {(now - d.From) * 1000:0} ms");
+                if (_notes < 50) Note($"{Called[p.Which]}: said{(p.Which == Talk && r.F.GroupKey != "" ? $" to {r.F.GroupKey}" : "")}, {(heard ? "FM answered" : "FM's page changed")} after {(now - d.From) * 1000:0} ms");
                 p.Do = null; r.A.Version++;
             }
             else if (now - d.From > 4f) { p.Do = null; Leave("nothing came of the press"); }
@@ -1027,6 +1030,10 @@ internal static class MatchDay
         foreach (var s in scrolls) try { float most = s.verticalScroller?.highValue ?? 0; if (most > 1) s.scrollOffset = new Vector2(0, most * (d.Tries % 9) / 8f); } catch { }
     }
 
+    // Others are to be spoken to: the lines on the screen are still those for the ones before, and can't be pressed until FM's new ones are in (or, where they are the
+    // same and nothing comes, a moment later)
+    private static void Turn(Page p, Reading r) { r.F.Turning = true; p.TurnTill = Time.realtimeSinceStartup + 0.7f; }
+
     // One player more or less to speak to: in FM's own table, whose choice FM goes by
     private static void Pick(Page p, Reading r, int row)
     {
@@ -1034,8 +1041,8 @@ internal static class MatchDay
         foreach (string n in new[] { "PreMatchTable", "InMatchTableFM" }) if (p.Panel.Q(n, (string)null) is { } e && ClubStage.Showing(e) && e.TryCast<StreamedTable>() is { } x) { t = x; break; }
         int at = t == null ? -1 : t.ViewIndexOfSourceIndex(row);
         if (at < 0 || t.ListElement?.SelectionInternal is not { } sel) { Leave("FM's list of players can't be chosen from here"); return; }
-        r.Chose = r.F.Said = ""; r.Kept = null; Watch(p);
-        sel.Toggle(at);
+        r.Chose = r.F.Said = ""; r.Kept = null; Turn(p, r); Watch(p);
+        sel.Toggle(at);      // (tells FM of it too: Selection.Toggle, unlike ToggleWithoutNotify)
         // ticked at once; FM's own word on it comes with the next reading
         if (r.F.Us.Eleven.Concat(r.F.Us.Bench).FirstOrDefault(m => m.Row == row) is not { } man) return;
         man.Picked = !man.Picked; if (!r.Picked.Remove(man.P.Name)) r.Picked.Add(man.P.Name); p.Light = true;
@@ -1071,7 +1078,7 @@ internal static class MatchDay
     // said is read anew from the very talk or interview it shows. Thirty looks a second after a press, else two.
     private static void Echo(Page p, Reading r, float now)
     {
-        if (r.Again >= 0) Settle(p, r, now);
+        if (r.Again >= 0) Settle(p, r, now); else if (r.F.Turning && now > p.TurnTill) { r.F.Turning = false; p.Light = true; }
         if (!p.Shown || now < p.EchoAt) return;
         bool busy = now < p.BusyTill || p.TurnedAt >= 0;
         p.EchoAt = now + (busy ? Quick : 0.5f);
@@ -1103,7 +1110,7 @@ internal static class MatchDay
             if (r.Chose != "" && r.Was.Question != "" && (w.Done || w.Question != r.Was.Question)) r.F.Past.Add((r.Was.Question, r.Chose));
             if (p.Do == null) { r.Chose = ""; r.Kept = null; }
         }
-        if (p.Reads < 12) Note($"{Called[p.Which]}: read again in {(now - r.Again) * 1000:0} ms{(all ? "" : " (not all came)")}: {w.Count}{(talk ? $", {r.Heard.Count} to speak to, {took} reactions{(table > 0 ? $" and {table} from FM's table" : "")}, done {w.Done}" : $", question {w.Asked} of {w.Of}{(w.Done ? ", done" : "")}")}");
+        if (p.Reads < 40) Note($"{Called[p.Which]}: read again in {(now - r.Again) * 1000:0} ms{(all ? "" : " (not all came)")}: {w.Count}{(talk ? $", {(r.F.GroupKey == "" ? "no group chosen" : r.F.GroupKey)}, {r.Heard.Count} to speak to{(r.F.Alone ? $", {r.Picked.Count} chosen" : "")}, {took} reactions{(table > 0 ? $" and {table} from FM's table" : "")}, squad talk {(w.Done ? "given" : "to come")}{(w.Finished ? ", all over" : "")}" : $", question {w.Asked} of {w.Of}{(w.Done ? ", done" : "")}")}");
         r.Again = -1f; r.Was = new(); r.A.Version++;
     }
 

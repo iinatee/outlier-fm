@@ -110,7 +110,7 @@ internal static class BreakRule
     internal static List<(NowMan M, string Why, bool Out)> After(IEnumerable<NowMan> ours, Func<NowMan, string> injury)
     {
         var all = ours.ToList(); var l = new List<(NowMan, string, bool)>();
-        foreach (var m in all.Where(m => m.Hurt)) { string what = injury(m) ?? ""; if (what.Length > 1 && !char.IsUpper(what[1])) what = char.ToLowerInvariant(what[0]) + what[1..]; l.Add((m, (m.Off > 0 ? $"Hurt in the {NowRule.Nth(m.Off)} minute" : "Hurt") + (what == "" ? "" : ", " + what), true)); }
+        foreach (var m in all.Where(m => m.Hurt)) { string what = injury(m) ?? ""; if (what.Length > 1 && !char.IsUpper(what[1])) what = char.ToLowerInvariant(what[0]) + what[1..]; l.Add((m, (m.Off > 0 ? $"Injured {m.Off}'" : "Injured") + (what == "" ? "" : ", " + what), true)); }
         foreach (var m in all.Where(m => m.Red && !m.Hurt)) l.Add((m, "Sent off", true));
         foreach (var m in all.Where(m => m.Off < 0 && !m.Hurt && !m.Red && m.Fit < Spent).OrderBy(m => m.Fit)) l.Add((m, $"Tired, {m.Fit:0}% condition", false));
         return l.Take(3).ToList();

@@ -33,7 +33,7 @@ internal sealed class MatchLift
         float under = Under(), gap = at.y - under; if (float.IsNaN(gap)) return;
         if (!(Math.Abs(gap - _gap) < 0.1f)) { _gap = gap; return; }
         if (!ShapeRule.Lifts(gap)) { if (Math.Abs(gap) > 1f) _note($"FM's page begins {gap:0} under the bar: left there"); _over = true; return; }
-        if (Cut(under) is { } name) { _note($"FM's page can't go up by {gap:0}: #{name} cuts it off"); _over = true; return; }
+        if (Cut(_panel, under) is { } name) { _note($"FM's page can't go up by {gap:0}: #{name} cuts it off"); _over = true; return; }
         _on = true; _at = now; _frame = Time.frameCount; _was = _panel.style.marginTop; _foot = at.yMax; _panel.style.marginTop = _panel.resolvedStyle.marginTop - gap; _note($"FM's page begins {gap:0} further up, where the bar ends");
     }
 
@@ -52,10 +52,16 @@ internal sealed class MatchLift
         VisualElement hit = null; var all = top.Query<VisualElement>("OlrBand", (string)null).ToList(); for (int i = 0; i < all.Count && hit == null; i++) if (all[i].areAncestorsAndSelfDisplayed && all[i].worldBound.height > 20) hit = all[i]; return hit;
     }
     // Who, of what holds the page, would cut off what stands higher
-    private string Cut(float to)
+    private static string Cut(VisualElement panel, float to)
     {
-        for (var e = _panel.hierarchy.parent; e != null; e = e.hierarchy.parent) { if (e.worldBound.y <= to + 0.5f) return null; if (e.ShouldClip()) return e.name; }
+        for (var e = panel.hierarchy.parent; e != null; e = e.hierarchy.parent) { if (e.worldBound.y <= to + 0.5f) return null; if (e.ShouldClip()) return e.name; }
         return null;
+    }
+    // How far under the match's bar this panel begins, NaN while the bar isn't there or nothing is laid out; cut: something on the way up would cut off what stands there
+    internal static float Gap(VisualElement panel, out bool cut)
+    {
+        cut = false; if (panel?.panel == null || !(panel.worldBound.width > 100)) return float.NaN; VisualElement top = panel; while (top.hierarchy.parent is { } up) top = up;
+        if (Seen(top) is not { } band) return float.NaN; float under = band.worldBound.yMax; cut = Cut(panel, under) != null; return panel.worldBound.y - under;
     }
     // How far above this panel of FM's a page of ours can begin: FM leaves 85 units for its bar at the breaks too, whose buttons end at about 57. 0 where the bar would
     // lie over ours or something on the way up cuts it off, and then ours begins where FM's does; NaN: it isn't laid out yet

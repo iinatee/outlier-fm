@@ -124,3 +124,23 @@ def test_the_arrow_follows_the_title_and_stays_hidden_until_a_sheet_shows_it():
     assert P._kind(t, t.children(frame)[-2]) == 'AutoScroller' and P._data(t, arrow)['name'] == 'OlrGo'
     assert {'no-icon', 'olr-go'} <= set(P._classes(t, arrow))       # FM's no-icon: out of the layout on every other screen
     with pytest.raises(P.Unexpected): P.open_arrow(Ctx({'tile-figma-base-template': _tile(last_in_frame=False)}))
+
+
+def _pressing(press):
+    return FakeObject({'references': {'RefIds': [{'rid': 1, 'data': {'uxmlAssetId': P.PRESS, 'Events': {'m_bytes': list(press)}, 'Events_UxmlAttributeFlags': 1}}, {'rid': 2, 'data': None}]}})
+
+
+def test_career_stats_open_the_card_with_a_cross_in_a_match():
+    small, wide = b'\1opens ' + P.CAREER, b'\1game.IsViewingMatch ' + P.CAREER_IN_MATCH + b' else ' + P.CAREER
+    ctx = Ctx({'CareerStatsTile_2x2': _pressing(small), 'CareerStatsTile_4x2': _pressing(wide)})
+    P.career_in_match(ctx)
+    assert bytes(ctx.objs['CareerStatsTile_2x2'].saved['references']['RefIds'][0]['data']['Events']['m_bytes']) == wide
+    assert ctx.objs['CareerStatsTile_4x2'].saved is None
+
+
+@pytest.mark.parametrize('small, wide', [(b'something else', b'game.IsViewingMatch ' + P.CAREER_IN_MATCH + P.CAREER), (P.CAREER, P.CAREER),
+                                         (P.CAREER, b'game.IsViewingMatch ' + P.CAREER + P.CAREER_IN_MATCH)])
+def test_career_stats_stay_fms_where_the_tiles_open_something_else(small, wide):
+    ctx = Ctx({'CareerStatsTile_2x2': _pressing(small), 'CareerStatsTile_4x2': _pressing(wide)})
+    with pytest.raises(P.Unexpected): P.career_in_match(ctx)
+    assert ctx.objs['CareerStatsTile_2x2'].saved is None

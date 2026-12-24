@@ -124,7 +124,7 @@ public class MatchBreakTests
     {
         var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); string[] Keys(string of) => day[of].Kids.Select(k => k.Key).ToArray(); List<string> Says(string of) => All(day[of]).Select(k => k.Text).ToList();
         foreach (string of in new[] { "day-t-half", "day-t-full" }) foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }) Assert.Contains(k, Keys(of));
-        foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "table", "next" }) Assert.Contains(k, Keys("day-i-over")); Assert.Contains("After the match, Groningen 0 \u2013 2 Roda JC", Says("day-i-over")); Assert.Contains("After the talk", Says("day-i-over")); Assert.DoesNotContain("After the talk", Says("day-i-over-left"));
+        foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "table", "next" }) Assert.Contains(k, Keys("day-i-over")); Assert.Contains("After the match, Groningen 0 \u2013 2 Roda JC", Says("day-i-over")); Assert.Contains("Talk reaction", Says("day-i-over")); Assert.DoesNotContain("Talk reaction", Says("day-i-over-left"));
         // the first look at the talk has the match, and the places of all the rest
         Assert.Equal(new[] { "ground", "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }, Keys("day-t-half-first"));
     }
@@ -157,7 +157,7 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
     }
 
     [Theory]
-    [InlineData(45, false, "Half-time", "For the second half")] [InlineData(90, false, "Before extra time", "For extra time")] [InlineData(105, false, "Half-time in extra time", "For extra time")] [InlineData(90, true, "Full time", null)]
+    [InlineData(45, false, "Half-time", "Suggested changes")] [InlineData(90, false, "Before extra time", "Suggested changes")] [InlineData(105, false, "Half-time in extra time", "Suggested changes")] [InlineData(90, true, "Full time", null)]
     public void TheBreakIsCalledWhatItIs(int minute, bool over, string called, string title)
     {
         var r = new BreakFacts { Over = over }; r.Now.Minute = minute; r.Changes.Add((new(), new(), "Hurt", "99%", "")); Assert.Equal(called, r.Called);
@@ -237,8 +237,8 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
     {
         NowMan M(int no, double fit = 90, bool hurt = false, bool red = false, int off = -1) => new() { No = no, Fit = fit, Hurt = hurt, Red = red, Off = off, P = N("P" + no) };
         var l = BreakRule.After(new[] { M(1), M(2, 60), M(3, 55), M(4, 50, off: 70), M(5, red: true), M(6, 40, true, off: 43) }, m => "Twisted ankle");
-        Assert.Equal(new[] { "6: Hurt in the 43rd minute, twisted ankle", "5: Sent off", "3: Tired, 55% condition" }, l.Select(x => $"{x.M.No}: {x.Why}")); Assert.Equal(new[] { true, true, false }, l.Select(x => x.Out));
-        Assert.Equal("Hurt", BreakRule.After(new[] { M(6, hurt: true) }, _ => "").Single().Why); Assert.Equal("Hurt, ACL tear", BreakRule.After(new[] { M(6, hurt: true) }, _ => "ACL tear").Single().Why); Assert.Empty(BreakRule.After(new[] { M(1), M(2, double.NaN) }, _ => ""));
+        Assert.Equal(new[] { "6: Injured 43', twisted ankle", "5: Sent off", "3: Tired, 55% condition" }, l.Select(x => $"{x.M.No}: {x.Why}")); Assert.Equal(new[] { true, true, false }, l.Select(x => x.Out));
+        Assert.Equal("Injured", BreakRule.After(new[] { M(6, hurt: true) }, _ => "").Single().Why); Assert.Equal("Injured, ACL tear", BreakRule.After(new[] { M(6, hurt: true) }, _ => "ACL tear").Single().Why); Assert.Empty(BreakRule.After(new[] { M(1), M(2, double.NaN) }, _ => ""));
     }
 
     [Fact]

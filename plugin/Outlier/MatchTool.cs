@@ -33,14 +33,14 @@ internal abstract class MatchTool
     internal static bool Lies { get { foreach (var t in All) if (!t.Beneath && t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
     // FM's page is there and held out of sight till ours stands on it, or, Set Pieces, till it is laid out
     internal static bool Veils(VisualElement panel) { foreach (var t in All) if (t.P is { Veiled: true } p && p.Panel.Pointer == panel.Pointer) return true; return _setFirst != null && _setOf.Pointer == panel.Pointer; }
-    public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); if (panel?.name == "MatchSetPiecesTool") Set(panel); }
+    public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); if (panel?.name == "MatchSetPiecesTool") Set(panel); MatchOut.Opened(panel); }
     public static void Tick(float now)
     {
         foreach (var t in All) t.Every(now);
         try { _set?.Tick(now); } catch (Exception e) { _set = null; Out.Line("matchset: " + Hover.FirstLine(e.Message)); }
-        Seen(now); MatchNow.Swapped();
+        Seen(now); MatchOut.Tick(now); MatchNow.Swapped();
     }
-    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } _set = null; Seen(float.MaxValue); }
+    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } _set = null; Seen(float.MaxValue); MatchOut.End(); }
     // Set Pieces stays FM's own page over a match; it begins where the bar ends as the others do (0.22.0: the black strip stood there still)
     private static MatchLift _set; private static VisualElement _setOf, _setFirst; private static float _setAt, _setStill;
     private static void Set(VisualElement panel)

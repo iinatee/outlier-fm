@@ -95,8 +95,38 @@ public class MatchDayPlanTests
         static bool Says(Bx b) => b.Do != null && b.Do.StartsWith("say:opt") && b.W > 0;
         // an interview has one answer to a question; in a talk FM greys out what it no longer takes, and only that
         static IEnumerable<Bx> In(Bx page, string key) => All(page.Kids.Single(k => k.Key == key));
-        Assert.DoesNotContain(In(Page("day-i-over-said"), "asks"), Says); Assert.DoesNotContain(In(Page("day-t-after"), "says"), Says); Assert.Single(All(Page("day-t-after")), b => b.Text == "You said");
+        Assert.DoesNotContain(In(Page("day-i-over-said"), "asks"), Says); Assert.DoesNotContain(In(Page("day-t-after"), "says"), Says); Assert.Single(All(Page("day-t-after")), b => b.Text == "Your team talk");
         foreach (string kind in new[] { "day-t-roda", "day-i-roda" }) Assert.Contains(All(Page(kind)), Says);
+    }
+
+    // Nathan, 24 Dec 2026 21:04, on 0.24.0: "Individual position team talks don't work." FM says that the talk is completed as soon as the squad has been spoken to; the
+    // groups are open from then on
+    [Fact]
+    public void OnceTheSquadHasBeenSpokenToTheGroupsCanBe()
+    {
+        Assert.False(DayRule.Over(true, false, false)); Assert.False(DayRule.Over(true, true, false)); Assert.True(DayRule.Over(true, true, true)); Assert.True(DayRule.Over(false, true, false)); Assert.False(DayRule.Over(false, false, false));
+        var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); List<string> Do(string of) => All(day[of]).Where(b => b.Do != null && b.W > 0 && b.H > 0).Select(b => b.Do).ToList(); List<string> Says(string of) => All(day[of]).Select(b => b.Text).ToList();
+        // nobody chosen: every group can be, and it says that one has to be
+        Assert.Equal(new[] { "grp:0", "grp:1", "grp:2", "grp:3" }, Do("day-t-given").Where(d => d.StartsWith("grp:"))); Assert.Contains("Select a group to talk to", Says("day-t-given")); Assert.Contains("Before the match", Says("day-t-given"));
+        // the attackers chosen: their four lines take a press, the other groups too, and how the squad took its talk stays
+        Assert.Equal(4, Do("day-t-group").Count(d => d.StartsWith("say:"))); Assert.Equal(new[] { "grp:0", "grp:1", "grp:3" }, Do("day-t-group").Where(d => d.StartsWith("grp:"))); Assert.Contains("Before the match, attackers", Says("day-t-group")); Assert.Contains("PLAYER REACTIONS", Says("day-t-group"));
+        // single players: the lists take the ticks, and with two chosen the lines take a press
+        Assert.Contains(Do("day-t-alone"), d => d.StartsWith("say:")); Assert.Contains("2 players selected", string.Join("|", Says("day-t-alone")));
+        foreach (string of in new[] { "Defenders", "Midfielders", "Attackers" }) { var f = MatchDays.OneGroup(); f.Group = System.Array.IndexOf(f.Groups, of); f.GroupKey = of; Assert.Equal(4, All(MatchGrid.Speak(f, true, 2258, 883)).Count(b => b.Do?.StartsWith("say:") == true && b.W > 0)); }
+        // while FM changes from one group to the next the lines still there are the last one's: they take no press
+        var t = MatchDays.OneGroup(); t.Turning = true; Assert.DoesNotContain(All(MatchGrid.Speak(t, true, 2258, 883)), b => b.Do?.StartsWith("say:") == true && b.W > 0);
+        // all over: nothing to press, and it says so
+        var o = MatchDays.OneGroup(); o.Says.Clear(); o.Done = true; Assert.Contains(All(MatchGrid.Speak(o, true, 2258, 883)), b => b.Text == "All team talks given");
+    }
+
+    [Fact]
+    public void WhoIsSpokenToIsWhatFMHasChosen()
+    {
+        var all = new[] { "Squad", "Defenders", "Midfielders", "Attackers", "Individuals" }; var four = all.Skip(1).ToArray(); bool[] Open(int n) => new bool[n];
+        Assert.Equal(0, DayRule.Listening(all, Open(5), -1)); Assert.Equal(-1, DayRule.Listening(all, new[] { true, false, false, false, false }, -1)); Assert.Equal(-1, DayRule.Listening(four, Open(4), -1));
+        Assert.Equal(2, DayRule.Listening(four, Open(4), 2)); Assert.Equal(3, DayRule.Listening(all, Open(5), 3)); Assert.Equal(-1, DayRule.Listening(System.Array.Empty<string>(), System.Array.Empty<bool>(), -1));
+        var f = MatchDays.Alone(); foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) m.Picked = false; f.Says.Clear(); Assert.Equal("Select players in the lists on the right", MatchGrid.Unsaid(f)); Assert.EndsWith("no players selected", MatchGrid.Listens(f));
+        f = MatchDays.OneGroup(); f.Says.Clear(); Assert.Equal("No team talk left for this group", MatchGrid.Unsaid(f)); f.Turning = true; Assert.Equal("", MatchGrid.Unsaid(f));
     }
 
     // Runs 0211 and 0212: the half-time talk still said "16:45" with the season's marks, "Do it" showed nothing, the box said nobody was picked
@@ -104,11 +134,11 @@ public class MatchDayPlanTests
     public void AtHalfTimeTheScoreAndTheMatchsMarksAreSaid()
     {
         var day = MatchDays.Pages(2258, 891).ToDictionary(p => p.Item1, p => All(p.Item2).Where(b => b.Text != null).Select(b => b.Text).ToList());
-        Assert.Contains("Half-time, everyone listens", day["day-t-break"]); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
+        Assert.Contains("Half-time, squad", day["day-t-break"]); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
         Assert.Contains("Normal", day["day-t-break"]);
-        Assert.Contains("Done, as advised", day["day-n-break"]); Assert.DoesNotContain("I'll sort it", day["day-n-break"]); Assert.Contains("I'll sort it", day["day-n-roda"]);
-        var f = new DayFacts { Settled = true }; Assert.DoesNotContain(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team picked yet");
-        f.Picked = true; Assert.Contains(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team picked yet");
+        Assert.Contains("Applied", day["day-n-break"]); Assert.DoesNotContain("Applied", day["day-n-roda"]); Assert.Contains("Always mark tightly", day["day-n-roda"]);
+        var f = new DayFacts { Settled = true }; Assert.DoesNotContain(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team selected");
+        f.Picked = true; Assert.Contains(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team selected");
     }
 
     // Nothing that is pressed makes a panel again: what an answer, a tick, another group or a reaction changes is changed on the elements that are there (ClubView.Fresh)
