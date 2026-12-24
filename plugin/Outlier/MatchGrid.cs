@@ -105,7 +105,7 @@ internal static partial class MatchGrid
         float tw = HomePlan.Slim(title.ToUpperInvariant(), 17) + 4; t.Add(new Bx { X = 12, Y = y + 5, W = tw, H = 23, Text = title.ToUpperInvariant(), Size = 17, Ink = Title, Bold = true, Narrow = true });
         if (string.IsNullOrEmpty(aside)) return;
         float room = w - 12 - tw - 26, z = 13; while (z > 11 && Wide(aside, z) > room) z -= 0.5f; if (Wide(aside, z) > room) aside = ReportPlan.Within(aside, z, room, 1);
-        float aw = act != null ? Wide(aside, z) + 4 : room; var b = T(t, w - 12 - aw, y + 16.5f - z * 0.7f, aw, aside, z, act != null ? Title : Grey, false, 1); if (act != null) { b.Do = act; b.Lit = true; } else b.Live = "aside";
+        float aw = act != null ? Wide(aside, z) + 4 : room; var b = T(t, w - 12 - aw, y + 16.5f - z * 0.7f, aw, aside, z, act != null ? Title : Grey, false, 1); if (act != null) { b.Do = act; b.Lit = true; } else b.Live = "aside " + title;
     }
     internal static void Hr(Bx t, float x, float y, float w) => t.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Rule });
     internal static void Nothing(Bx t, float w, float h, string s) => T(t, 12, h / 2, w - 26, s, Body, Grey, false, 0);
@@ -152,10 +152,10 @@ internal static partial class MatchGrid
     }
 
     // The block behind a club's badge: its first colour, its second as an edge towards the words (Nathan 24 Dec 15:59: "Badge block, everywhere")
-    internal static void Block(Bx t, StageFacts f, bool home, float x, float y, float w, float h, float badge, float edge = 4)
+    internal static void Block(Bx t, StageFacts f, bool home, float w, float h, float badge)
     {
-        var (a, b) = HomePlan.Stripes(f.Side(home)); var s = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = a, Round = 5 }); s.Add(new Bx { X = w - edge, W = edge, H = h, Fill = b }); s.Add(new Bx { X = w - edge - 6, W = 6, H = h, Fill = a }); s.Add(new Bx { Y = h - 6, W = 6, H = 6, Fill = a });
-        s.Add(new Bx { X = R((w - edge - badge) / 2), Y = R((h - badge) / 2), W = badge, H = badge, Badge = f.Now.Of(home).Team });
+        HomePlan.Blocks(t, t.W - 2, h, w - HomePlan.Trim, f.Side(home), null, 5, false);
+        t.Add(new Bx { X = R((w - HomePlan.Trim - badge) / 2), Y = R((h - badge) / 2), W = badge, H = badge, Badge = f.Now.Of(home).Team });
     }
     internal static void Crest(Bx t, float x, float mid, float s, Named team) => t.Add(new Bx { X = x, Y = mid - s / 2, W = s, H = s, Badge = team });
 
@@ -183,7 +183,7 @@ internal static partial class MatchGrid
     private static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {
         var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
-        Block(t, f, home, 0, 0, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
+        Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
         const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
         // each column as wide as the widest that may stand in it
         var words = lines.Select(l => Math.Max(Wide(l.Name, 12), Wide(l.How == 'g' ? "0.00" : l.How == 't' ? "100%" : l.How == 'k' ? "10.0" : l.Of >= 0 ? "88/88" : "88", 13))).ToArray();
