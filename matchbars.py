@@ -161,6 +161,7 @@ def squad_player(ctx):
     _move(t, named, info); ink.put(named, height=17.0, flex_shrink=0, margin_top=5.0, justify_content='flex-start')
     _move(t, name, named, 0); _swap(t, name, ['condensed-sm-strong', 'content-ellipsis'], ['body-language-morph-rest']); _set(t, name, SquashToFit=1)
     ink.put(name, font_size=14.0, flex_grow=1, flex_shrink=1, text_align='middle-left', **_gap(), **_pad(0)); t.add_class(name, 'condensed-sm-strong')
+    t.add_class(name, 'olr-fin-whole')                      # FM squeezes a long one round its middle: it stood aside and lost its end
 
     # ---- how fit he is
     track = _bare(t, bar, _only((r for r in bar.refs if _kind(bar, r) == 'SIProgressBar'), 'bar'), info, b._id(), [], 'OlrSquadFitness')

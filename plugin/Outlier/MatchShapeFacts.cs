@@ -71,6 +71,8 @@ internal static class ShapeRule
     internal static float Begins(bool shown, float seen, float panel, float given) => shown ? seen : panel + given;
     // Whether its place has stood long enough to show it; FM's page is held out of sight for a moment only
     internal static bool Settled(float still, float since) => still > 0.08f || since > 0.5f;
+    // Room between the band on top and FM's page that is worth taking and can be nothing but what FM kept for its own bars (37 on a wide screen)
+    internal static bool Lifts(float gap) => gap is > 4 and < 60;
 
     // FM's list has others on the pitch than play: changes wait, or have been confirmed and wait for the next break. The places of before are kept till then
     internal static bool Moving(ShapeFacts f) => f.Men.Exists(m => Leaves(m) || !m.On && m.Planned && !m.Went && !m.M.Red);

@@ -47,7 +47,7 @@ internal static class MatchShape
     // FM's page and ours on it
     private sealed class Page
     {
-        public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
+        public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public MatchLift Lift; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
         public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
@@ -74,7 +74,7 @@ internal static class MatchShape
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     private static void Take(Page p)
     {
-        Unveil(p); Dropped(p);
+        Unveil(p); Dropped(p); p.Lift?.End();
         try { p.View?.Dispose(); } catch { }
         p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
@@ -94,6 +94,7 @@ internal static class MatchShape
             if (!MatchMode.Live) { Leave(); return; }
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (!Wanted) { Take(p); return; }
+            (p.Lift ??= new MatchLift(p.Panel, Note)).Tick(now);
             // FM's other tab may be the one that is open: what takes too long is counted from when its table is there to be seen
             if (now >= p.NextFind && (p.Table?.panel == null || p.Pitch?.panel == null)) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); Find(p, now); if (_p != p) return; }
             if (p.Table?.panel == null || p.Pitch?.panel == null) return;

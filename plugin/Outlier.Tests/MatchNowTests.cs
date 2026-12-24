@@ -273,4 +273,21 @@ public class MatchNowTests
         // two that don't add up, or a club that isn't in it: FM's
         level[1].Diff = 18; Assert.Same(level, NowTable.Now(level, "Groningen", "Roda", was, 0, 1)); Assert.Same(two, NowTable.Now(two, "Groningen", "Ajaz", was, 0, 1));
     }
+
+    [Fact]
+    public void AnAdviceHasTheFaceOfWhoSaidJustThat()
+    {
+        var one = new Named { Name = "Rodrigo M\u00e9ndez" }; var l = new[] { (new Named(), new[] { "Ajax score", null }), (one, new[] { "Always mark tightly ", null }) };
+        Assert.Same(one, NowRule.Whose("Always mark tightly", l)); Assert.Null(NowRule.Whose("Never mark", l)); Assert.Null(NowRule.Whose("", l)); Assert.Null(NowRule.Whose("Ajax score", l)); Assert.Null(NowRule.Whose("x", Array.Empty<(Named, string[])>()));
+    }
+
+    [Fact]
+    public void OnlyTheRoomFmKeptForItsBarsIsTaken() { Assert.True(ShapeRule.Lifts(37)); Assert.False(ShapeRule.Lifts(0)); Assert.False(ShapeRule.Lifts(-12)); Assert.False(ShapeRule.Lifts(200)); Assert.False(ShapeRule.Lifts(float.NaN)); }
+
+    [Fact]
+    public void TheBandSaysWhatTheTableBesideItSays()
+    {
+        var f = new StageFacts(); var t = new Named { Name = "Roda JC Kerkrade" }; Assert.Equal("2nd, 18 points", MatchStage.Standing(f, t, "2nd, 18 points"));
+        f.Table.Add(new CompRow { Pos = 1, Points = "21", Team = new Named { Name = "Roda JC Kerkrade" } }); Assert.Equal("1st, 21 points", MatchStage.Standing(f, t, "2nd, 18 points"));
+    }
 }

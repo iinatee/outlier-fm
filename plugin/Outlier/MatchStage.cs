@@ -89,6 +89,9 @@ internal static partial class MatchStage
         Momentum(b, f, 22, 34, mid - 44, 94);
     }
 
+    // As the live table beside it has them now; without one, as FM says it of before the match
+    internal static string Standing(StageFacts f, Named team, string before) => f.Table.FirstOrDefault(r => r.Team.Is && r.Team.Name == team.Name) is { Pos: > 0, Points: not "" } r ? $"{NowRule.Nth(r.Pos)}, {r.Points} {(r.Points == "1" ? "point" : "points")}" : before;
+
     private static void Club(Bx t, StageFacts f, bool home, float w, float iw, float ih)
     {
         var s = f.Now.Of(home); var side = f.Side(home); const float d = 126, edge = 24, tx = edge + d + 20; float tw = w - tx;
@@ -100,8 +103,8 @@ internal static partial class MatchStage
         var all = f.Now.Events.Where(e => e.Home == home && e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen && e.Home == home).ToList(); float y = 86;
         if (all.Count == 0)
         {
-            const float sq = 22; float fw = HomePlan.FormW(side.Form, sq), sw = Wide(side.Place, 13.5f) + 4, pw = 6 + fw + 11 + sw + 8; var p = HomePlan.Plate(t, At(tx - 2, pw), y, pw, sq + 6);
-            HomePlan.Form(p, home ? 6 : pw - 6 - fw, 3, sq, side.Form); T(p, home ? fw + 17 : 8, 4.5f, sw, side.Place, 13.5f, Txt, false, al);
+            string place = Standing(f, s.Team, side.Place); const float sq = 22; float fw = HomePlan.FormW(side.Form, sq), sw = Wide(place, 13.5f) + 4, pw = 6 + fw + 11 + sw + 8; var p = HomePlan.Plate(t, At(tx - 2, pw), y, pw, sq + 6);
+            HomePlan.Form(p, home ? 6 : pw - 6 - fw, 3, sq, side.Form); T(p, home ? fw + 17 : 8, 4.5f, sw, place, 13.5f, Txt, false, al);
         }
         else
         {

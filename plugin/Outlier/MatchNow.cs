@@ -98,7 +98,7 @@ internal static partial class MatchNow
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public SetFor Set; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
-        public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public Named Adviser = new();
+        public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
         public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score;        // Watched: a page of ours that shows them is on the screen
         public readonly List<(float Minute, double Home, double Away)> Chances = new(), Grown = new(); public int ChancesAt;      // expected goals added up: as FM's chart of a break has them, and as they were seen to grow
@@ -411,9 +411,12 @@ internal static partial class MatchNow
         }
         m.Table = new("the live table", 8f, () => m.At, (q, u, row) => Club(q, u, row, m)); m.Lists.List(v, "MatchLiveLeagueTable", l => m.Table.Come(l), m.At, 30);
         m.Figures.Num(v, "MatchDugoutEventCount", n => { m.Tips = (int)n; m.Mark("advice"); }); m.Figures.Num(v, "MatchDugoutSelectedEventIndex", n => { m.TipAt = (int)n; m.Mark("advice"); });
-        // whose advice it is
-        const string by = "MatchDugoutSelectedEvent.MatchDugoutSelectedEventData.PropertyValue.AnalysisFeedbackReportingPerson";
-        m.Figures.Text(v, by + ".Name", x => { m.By?.End(); m.By = new ClubAsk(Part) { At = m.At }; m.By.Named(v, by, m.Adviser = new Named()); });
+        // whose advice it is: the list of it has a person to each (Team News reads it so too); those known stay until the new ones are in
+        m.Lists.List(v, "MatchDugoutTimelineEvents", l =>
+        {
+            m.By?.End(); var by = m.By = new ClubAsk(Part) { At = m.At }; var all = m.Coming = new();
+            foreach (var row in l) { var t = (Who: new Named(), Words: new string[2]); all.Add(t); by.Words(row, "Description", x => t.Words[0] = x); by.Words(row, "Text", x => t.Words[1] = x); by.Named(row, "PropertyValue.AnalysisFeedbackReportingPerson", t.Who); }
+        }, m.At, 12);
     }
 
     // One on the pitch: PlayerMatchStatsReference
@@ -512,7 +515,7 @@ internal static partial class MatchNow
             if (s.Pitch.Version == m.Seen[i] && s.Squad.Version == m.Seen[2 + i]) continue;
             m.Mark("book" + i);
         }
-        int table = m.Table.Version; m.Table.Tick(now, until, m, seen); if (m.Table.Version != table) m.Mark("table");
+        int table = m.Table.Version; m.Table.Tick(now, until, m, seen); if (m.Table.Version != table) m.Mark("table", "band");
         for (int i = 0; i < 2; i++)
         {
             if (!m.New.Contains("book" + i) || now < m.Due.GetValueOrDefault("book" + i)) continue;
@@ -681,11 +684,12 @@ internal static partial class MatchNow
     private static void Dugout(Page p, Match m)
     {
         if (p.Dug == null) return;
-        var f = m.F; string tip = "", does = ""; bool by = false, has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
-        if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) (tip, does, by) = NowRule.Tip(Words(item)); }
+        var f = m.F; string tip = "", does = ""; bool has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
+        if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) (tip, does, _) = NowRule.Tip(Words(item)); }
         if (has && tip == "") return;                                         // FM is changing it
-        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; var who = by ? m.Adviser : _nobody; bool set = has && IsSet(m, tip);
-        if (tip == d.Advice && does == d.Does && who == d.Adviser && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn && set == f.TipSet) return;
+        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; if (m.Coming != null && m.By.AllIn) { m.Advisers = m.Coming; m.Coming = null; }
+        var who = NowRule.Whose(tip, m.Advisers) ?? _nobody; bool set = has && IsSet(m, tip);
+        if (tip == d.Advice && does == d.Does && who.Name == d.Adviser.Name && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn && set == f.TipSet) return;
         (d.Advice, d.Does, d.Adviser, d.AdviceAt, d.AdviceOf, f.TipHas, f.TipCan, f.TipBack, f.TipOn, f.TipSet) = (tip, does, who, at, of, has, can, back, on, set); m.Mark("advice");
     }
     private static readonly Named _nobody = new();

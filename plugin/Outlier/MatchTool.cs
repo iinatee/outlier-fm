@@ -37,7 +37,7 @@ internal abstract class MatchTool
 
     protected sealed class Page
     {
-        public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card;
+        public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
         public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
@@ -85,7 +85,7 @@ internal abstract class MatchTool
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     private void Take(Page p)
     {
-        Unveil(p); Dropped();
+        Unveil(p); Dropped(); p.Lift?.End();
         try { p.View?.Dispose(); } catch { }
         p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
@@ -108,6 +108,7 @@ internal abstract class MatchTool
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (p.Given) { if (p.Why != null) { Note(p.Why + ": FM's page is shown"); p.Why = null; Left(); Take(p); } return; }
             if (!Wanted) { Take(p); return; }
+            if (!Beneath) (p.Lift ??= new MatchLift(p.Panel, Note)).Tick(now);
             if (now >= p.NextFind && p.Cover?.panel == null) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); p.Cover = Content(p.Panel); p.Hid = false; }
             if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
             if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
