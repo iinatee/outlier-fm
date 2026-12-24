@@ -81,4 +81,10 @@ public class PressTests
         var f = Presses.Groups(); var g = f.Games[0]; Assert.Null(PressRule.Today(f, g.Home)); string s = Words(PressPlan.Build(f, 2258, 884), "games"); Assert.Contains("20:00", s); Assert.Contains("Group A", s); Assert.Contains("Group B", s);
         Assert.Equal((0d, 1d), PressRule.Today(f, f.Away.Team) is { } d ? (d.Own, d.Their) : default);
     }
+
+    [Theory] [InlineData(2258, 884)] [InlineData(2100, 800)]
+    public void ElevenHeadlinesAreWholeAndFmsNumberIsNotShown(float w, float h)
+    {
+        var f = Presses.Seen(); var p = PressPlan.Build(f, w, h); string all = Words(p, "stories"); Assert.All(f.Stories, s => Assert.Contains(s.S.Title, all)); Assert.DoesNotContain("9", Words(p, "lead").Split('|')); Assert.Equal("Match", PressRule.Kind("Match"));
+    }
 }
