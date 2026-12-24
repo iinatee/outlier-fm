@@ -594,40 +594,41 @@ internal static class CompSite
     }
 
     // One of FM's lists of news, for the Continue pop-up too
-    internal static void Stories(ClubAsk a, TypedValue human, string path, List<CompStory> into, int most, Action come = null, bool counts = false)
+    // each: what else a page wants to know of a story (the news after a match)
+    internal static void Stories(ClubAsk a, TypedValue human, string path, List<CompStory> into, int most, Action come = null, bool counts = false, Action<CompStory, TypedValue> each = null)
     {
         a.List(human, path, rows =>
         {
             come?.Invoke(); into.Clear();
-            foreach (var row in rows)
-            {
-                var s = new CompStory();
-                into.Add(s);
-                a.Words(row, "NewsTitleString", x => s.Title = x, counts);
-                a.Text(row, "NewsItemAgeRoundedString", x => s.Age = x, false);
-                // who it is about: FM's own picture is made of the same (a person; two sides; else a club, competition or nation)
-                var pics = new Named[9];
-                void Take()
-                {
-                    s.Face = pics[0].Is ? pics[0] : pics[1];
-                    var two = pics[2].Is && pics[3].Is;
-                    s.One = two ? pics[2] : pics[4].Is ? pics[4] : pics[5].Is ? pics[5] : pics[6].Is ? pics[6] : pics[7];
-                    s.Two = two ? pics[3] : pics[4].Is && pics[8].Is ? pics[8] : new();
-                }
-                string[] paths = { "MediaNewsData.Person", "MediaNewsData.PrimaryPerson", "MediaNewsData.HomeTeam", "MediaNewsData.AwayTeam", "MediaNewsData.PrimaryClub", "BackgroundImageData.Club", "BackgroundImageData.Competition", "BackgroundImageData.Nation", "MediaNewsData.SecondaryClub" };
-                byte[] kinds = { 0, 0, 0, 0, 1, 1, 2, 3, 1 };
-                for (int i = 0; i < 9; i++) pics[i] = new Named();
-                for (int i = 0; i < 9; i++)
-                {
-                    var n = pics[i];
-                    n.Kind = kinds[i];
-                    a.Ask(row, paths[i], v => n.Ref = v.Get(), false);
-                    a.Ask(row, paths[i] + ".Name", v => { string raw = v.AsString() ?? "", name = ClubRead.Said(Fm.Text(raw)); if (name == "") return; n.Raw = raw; n.Name = name; Take(); }, false);
-                }
-                a.Ask(row, "BackgroundImageData.Competition.SecondaryColor", v => s.Colour ??= ClubAsk.Colour(v), false);
-                a.Ask(row, "BackgroundImageData.Club.TitlebarBackgroundColour", v => s.Colour = ClubAsk.Colour(v) ?? s.Colour, false);
-            }
+            foreach (var row in rows) { var s = new CompStory(); into.Add(s); Story(a, row, s, counts); each?.Invoke(s, row); }
         }, counts, most: most);
+    }
+
+    internal static void Story(ClubAsk a, TypedValue row, CompStory s, bool counts = false)
+    {
+        a.Words(row, "NewsTitleString", x => s.Title = x, counts);
+        a.Text(row, "NewsItemAgeRoundedString", x => s.Age = x, false);
+        // who it is about: FM's own picture is made of the same (a person; two sides; else a club, competition or nation)
+        var pics = new Named[9];
+        void Take()
+        {
+            s.Face = pics[0].Is ? pics[0] : pics[1];
+            var two = pics[2].Is && pics[3].Is;
+            s.One = two ? pics[2] : pics[4].Is ? pics[4] : pics[5].Is ? pics[5] : pics[6].Is ? pics[6] : pics[7];
+            s.Two = two ? pics[3] : pics[4].Is && pics[8].Is ? pics[8] : new();
+        }
+        string[] paths = { "MediaNewsData.Person", "MediaNewsData.PrimaryPerson", "MediaNewsData.HomeTeam", "MediaNewsData.AwayTeam", "MediaNewsData.PrimaryClub", "BackgroundImageData.Club", "BackgroundImageData.Competition", "BackgroundImageData.Nation", "MediaNewsData.SecondaryClub" };
+        byte[] kinds = { 0, 0, 0, 0, 1, 1, 2, 3, 1 };
+        for (int i = 0; i < 9; i++) pics[i] = new Named();
+        for (int i = 0; i < 9; i++)
+        {
+            var n = pics[i];
+            n.Kind = kinds[i];
+            a.Ask(row, paths[i], v => n.Ref = v.Get(), false);
+            a.Ask(row, paths[i] + ".Name", v => { string raw = v.AsString() ?? "", name = ClubRead.Said(Fm.Text(raw)); if (name == "") return; n.Raw = raw; n.Name = name; Take(); }, false);
+        }
+        a.Ask(row, "BackgroundImageData.Competition.SecondaryColor", v => s.Colour ??= ClubAsk.Colour(v), false);
+        a.Ask(row, "BackgroundImageData.Club.TitlebarBackgroundColour", v => s.Colour = ClubAsk.Colour(v) ?? s.Colour, false);
     }
 
     private static void Bosses(Reading r)
