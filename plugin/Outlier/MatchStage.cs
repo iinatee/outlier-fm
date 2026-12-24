@@ -392,6 +392,8 @@ internal static partial class MatchStage
         const string title = "Live table"; var t = TileAt(page, "table", x, y, w, h, title, "table"); HomePlan.Aside(t, w, title, f.League.Name);
         MatchDayPlan.LeagueRows(t, League(f), 0, HeadH, w - 2, h - 2 - HeadH, false);
     }
+    // Where a side stands with this match counted: FM's own word for it is still that of before the match (0.22.0: 3rd in the band, 2nd in the table under it)
+    internal static void Stood(StageFacts f) { foreach (var s in new[] { f.Home, f.Away }) s.Place = Standing(f, s.Team, s.Place); }
     private static DayFacts League(StageFacts f) { var d = new DayFacts { OursHome = f.Now.OursHome, Settled = f.Now.Known }; d.Home.H = f.Home; d.Away.H = f.Away; d.Table.AddRange(f.Table); return d; }
 
     // The whole of it, over the page. null: there is none (any more)

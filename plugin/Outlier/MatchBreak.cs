@@ -31,7 +31,8 @@ internal sealed class MatchBreak : MatchTool
         public MatchNow.Match M; public readonly BreakFacts F = new(); public ClubAsk A, Hurt; public MatchShape.Side Side; public readonly List<BreakRule.Other> Others = new(); public readonly List<Game> Games = new(), Met = new();
         public double HomeN = double.NaN, AwayN = double.NaN, PensH = double.NaN, PensA = double.NaN; public string Day = "", Ground = "", Best = "", HurtOf = ""; public TypedValue Star; public int Heard = -1, Chances = -1, HeardHurt = -1; public string Plan = ""; public readonly Dictionary<string, string> Injury = new();
         public float From, LookAt; public bool Told; public SIButton Tactics;
-        public void End() { A?.End(); Hurt?.End(); Side?.End(); }
+        public string[] Wide;                                                    // which pitches stood open on the match page: they do again once the match goes on
+        public void End() { A?.End(); Hurt?.End(); Side?.End(); if (Wide != null) Wide.CopyTo(F.Stage.Grid.Wide, 0); }
     }
     private State _s; private readonly HashSet<string> _news = new();
     internal static BreakFacts Kept { get; private set; }
@@ -59,7 +60,7 @@ internal sealed class MatchBreak : MatchTool
         // FM has this report for any match that is over: one of the others looked at meanwhile stays FM's
         TypedValue own = null; try { own = Fm.Context(P.Cover, "match", out _, true); } catch { }
         if (own?.Get() != null && ClubAsk.Record(own) is { Kind: >= 0 } its && ClubAsk.Record(m.V) is { Kind: >= 0 } ours && its.Kind == ours.Kind && its != ours) { Give("it is of another match"); return false; }
-        _s?.End(); var s = _s = new State { M = m, From = now }; var f = s.F; f.Stage = m.Stage.F; f.Over = _over; f.Settled = false; f.Score = "";
+        _s?.End(); var s = _s = new State { M = m, From = now }; var f = s.F; f.Stage = m.Stage.F; f.Over = _over; f.Settled = false; f.Score = ""; var wide = f.Stage.Grid.Wide; s.Wide = (string[])wide.Clone(); wide[0] = wide[1] = "";
         var a = s.A = new ClubAsk(Part) { At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", m.V), ("fixture", m.V)), Stays = true };
         a.Num(m.V, "MatchHomeScore", n => s.HomeN = n); a.Num(m.V, "MatchAwayScore", n => s.AwayN = n); a.Text(m.V, "Stadium.Name", x => s.Ground = x); a.Ask(m.V, "FixtureDate", v => s.Day = ClubRead.Day(ClubAsk.Str(v)));
         // a cup tie has no table: how the two have done against each other stands there
@@ -102,9 +103,9 @@ internal sealed class MatchBreak : MatchTool
         foreach (string k in _news)
             switch (k)
             {
-                case "band": Mark("mom", "race", "events", "line"); break; case "stats": Mark("stats"); break; case "shots": Mark("hshots", "ashots"); break; case "table": Mark("table"); break; case "scores": Mark("scores"); break;
+                case "band": Mark("mom", "race", "events", "line"); break; case "stats": Mark("stats"); break; case "shots": Mark("hshots", "ashots", "hwide", "awide"); break; case "table": Mark("table"); break; case "scores": Mark("scores"); break;
                 case "advice": Mark("advice"); break; case "squad": Mark("squad", "bench"); break;
-                case "pitch": Mark("hteam", "ateam", "hshape", "ashape", "hnet", "anet", "hheat", "aheat", "squad", "bench", "events"); men = true; break; case "best": case "watch": Mark("hteam", "ateam", "star", "stand", "squad", "bench"); men = true; break;
+                case "pitch": Mark("hteam", "ateam", "hshape", "ashape", "hnet", "anet", "hheat", "aheat", "squad", "bench", "events", "hwide", "awide"); men = true; break; case "best": case "watch": Mark("hteam", "ateam", "star", "stand", "squad", "bench"); men = true; break;
             }
         if (s.A.Version != s.Heard) { s.Heard = s.A.Version; own = men = true; }
         if (s.Hurt != null && s.Hurt.Version != s.HeardHurt) { s.HeardHurt = s.Hurt.Version; men = true; }
@@ -186,6 +187,7 @@ internal sealed class MatchBreak : MatchTool
         switch (q[0])
         {
             case "menu": case "set": if (MatchNow.Choose(s.M, what)) Soon("menu", "hteam", "ateam"); break;
+            case "wide": if (MatchNow.Choose(s.M, what)) Soon("menu", "hwide", "awide"); break;
             // what FM's staff say first, then the changes worth making; FM turns its own over
             case "tip":
                 var f = s.F; int most = f.Changes.Count - 1; f.Tip = Math.Min(f.Tip, most); if (f.Stage.Advice == "" && most >= 0) f.Tip = Math.Max(0, f.Tip);

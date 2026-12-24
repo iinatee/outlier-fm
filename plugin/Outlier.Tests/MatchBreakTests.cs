@@ -21,7 +21,7 @@ public class MatchBreakTests
         {
             Inside(name, page, page.W, page.H);
             foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (a != b && a.W > 0 && b.W > 0 && a.Key != "menu" && b.Key != "menu") Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+                if (a != b && a.W > 0 && b.W > 0 && a.Key is not ("menu" or "hwide" or "awide") && b.Key is not ("menu" or "hwide" or "awide")) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
             foreach (var k in All(page).Where(k => !string.IsNullOrEmpty(k.Text) && !k.Wrap))
                 Check((k.Narrow ? HomePlan.Slim(k.Text, k.Size) : Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f) <= k.W + 4.5f, $"{name}: \"{k.Text}\" at {k.Size} in {k.W}");
         }
@@ -34,6 +34,18 @@ public class MatchBreakTests
                 float left = k.X, right = k.X + k.W; if (!string.IsNullOrEmpty(k.Text) && k.Align == 0) { float mid = (left + right) / 2, wide = Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)) / 2; (left, right) = (mid - wide, mid + wide); }          // words in the middle of a wide box
                 Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}"); float over = b.Sig == "lawn" ? 14 : 8; Check(left >= -over && top >= -3 && right <= iw + over && foot <= ih + 5, $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih}"); Inside(here, k, k.W, k.H);
             }
+        }
+    }
+
+    // A pitch is opened by a press on it, over its own side's columns, and put away by its own sign; the strip stays free
+    [Theory, InlineData(true), InlineData(false)]
+    public void APitchOpensAsOnTheMatchPage(bool over)
+    {
+        const float w = 2258, h = 883; var r = MatchReports.Facts(over); foreach (string side in new[] { "h", "a" }) foreach (var (view, _) in MatchGrid.Views) Assert.Equal($"wide:{side}:{view}", MatchGrid.BreakPart(r, side + view, w, h).Do);
+        foreach (bool home in new[] { true, false }) foreach (var (view, _) in MatchGrid.Views)
+        {
+            r.Stage.Grid.Wide[0] = r.Stage.Grid.Wide[1] = ""; string key = home ? "hwide" : "awide"; Assert.Equal(0, MatchGrid.BreakPart(r, key, w, h).W); r.Stage.Grid.Wide[home ? 0 : 1] = view; var t = MatchGrid.BreakPart(r, key, w, h); var at = MatchGrid.BreakMan(w, h, home, over);
+            Assert.Equal((at.X, at.Y, at.W, at.H, key), (t.X, t.Y, t.W, t.H, t.Key)); Assert.Contains(All(t), b => b.Do == $"wide:{(home ? "h" : "a")}:"); if (!over) Assert.True(t.Y + t.H < MatchGrid.BreakPart(r, "squad", w, h).Y);
         }
     }
 
@@ -95,7 +107,7 @@ public class MatchBreakTests
         foreach (float h in new[] { 162f, 178f, 192f }) for (int form = 0; form < Forms.Length; form++)
         {
             var f = MatchStages.Start(); f.Now.Home.Men.Clear(); int no = 1; foreach (int pos in Forms[form]) f.Now.Home.Men.Add(new NowMan { No = no++, Pos = pos, Home = true, Shirt = name, P = N(name) });
-            var page = new Bx { W = 900, H = 900 }; MatchGrid.Shape(page, f, "hshape", true, 0, 0, 312, h, true); var lawn = page.Kids[0].Kids.First(k => k.Sig == "lawn"); var words = lawn.Kids.Where(k => k.Text != null).ToList(); Assert.Equal(11, words.Count);
+            var page = new Bx { W = 900, H = 900 }; MatchGrid.Shape(page, f, "hshape", true, 0, 0, 312, h); var lawn = page.Kids[0].Kids.First(k => k.Sig == "lawn"); var words = lawn.Kids.Where(k => k.Text != null).ToList(); Assert.Equal(11, words.Count);
             foreach (var k in words) Check(k.Text == name || k.Text == MatchStage.Brief(name) || int.TryParse(k.Text, out _), $"\"{k.Text}\""); foreach (var k in words) Check(Sheet.Wide(k.Text, k.Size, true) <= k.W && k.Size >= 9 && lawn.X + k.X + (k.W - Sheet.Wide(k.Text, k.Size, true)) / 2 >= 0 && lawn.X + k.X + (k.W + Sheet.Wide(k.Text, k.Size, true)) / 2 <= 312, $"{name}: {k.Text} at {k.X:0} out of the panel");
             for (int i = 0; i < 11; i++) for (int j = i + 1; j < 11; j++)
             {

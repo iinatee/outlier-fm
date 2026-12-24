@@ -8,12 +8,13 @@ namespace Outlier;
 // team's figures, everybody's marks, the table, the other scores and the question are FM's; a player's own figures and what is said at half-time are made up.
 internal static class MatchReports
 {
-    private const float W = 2258, ReportH = 894;
+    private const float W = 2258;
     private static NowMan Man(this NowSide s, int no) => s.Men.First(m => m.No == no);
     internal static IEnumerable<(string, Bx)> Pages()
     {
         yield return ("break-half", Whole(Facts(false))); yield return ("break-full", Whole(Facts(true)));
         { var f = Facts(false); f.Tip = 0; yield return ("break-half-tip", Whole(f)); }
+        foreach (bool over in new[] { false, true }) { var f = Facts(over); f.Stage.Grid.Wide[0] = over ? "heat" : "net"; f.Stage.Grid.Wide[1] = over ? "shape" : "shots"; yield return (over ? "break-full-open" : "break-half-open", Whole(f)); }
         // the room FM gives it where ours can't begin higher; whose list is open, and a change that has been made
         { var f = Facts(false); f.Tip = 1; f.Changes[1] = f.Changes[1] with { State = "Set" }; f.Stage.Grid.Set[0] = 3; f.Stage.Grid.Menu = "ateam"; yield return ("break-half-860", Whole(f, 860)); }
         // nothing but what is sure: no chances minute by minute, nobody hurt, no next match, no other scores, no maps
@@ -46,7 +47,7 @@ internal static class MatchReports
     private static readonly string[] Theirs = { "1 6.8 7.2", "16 6.6 6.5", "15 6.5 6.5", "5 6.6 6.5", "17 6.5 6.4", "8 6.7 6.8", "7 6.6 6.6", "6 6.6 6.6", "32 6.4 6.1", "19 6.5 6.3", "18 6.3 6.3" },
         Ours = { "1 7.0 7.9", "4 6.5 6.7", "22 6.9 7.2", "5 6.8 7.4", "13 7.2 7.6", "25 6.8 7.0", "2 6.9 7.3", "14 6.5 7.1", "7 6.5 7.3", "10 6.7 6.7", "9 7.2 7.1" };
 
-    private static BreakFacts Facts(bool over)
+    internal static BreakFacts Facts(bool over)
     {
         var f = MatchStages.Start(); var n = f.Now; var r = new BreakFacts { Stage = f, Over = over, Score = over ? "0 \u2013 2" : "0 \u2013 1", When = "Eredivisie at Euroborg, Sunday 9 October" }; n.Minute = over ? 90 : 45; MatchGrids.Bench(f);
         double k = over ? 2.8 : 1.4; var inv = Sheet.Inv;
@@ -72,7 +73,7 @@ internal static class MatchReports
         foreach (string s in ("Ajax 8 7 1 0 13 22 c_ajax 1|Roda_JC_Kerkrade 7 7 0 0 21 21 c_roda 1|AZ 8 5 2 1 13 17 c_az 1|FC_Twente 8 5 1 2 8 16 c_twente 2|Fortuna_Sittard 8 3 4 1 4 13 c_sittard 0|Feyenoord 7 3 4 0 3 13 c_feye 0|PSV_Eindhoven 8 4 1 3 2 13 c_psv 0|NAC 8 3 2 3 4 11 c_nac 0|ADO_Den_Haag 8 2 4 2 -1 10 c_ado 0|FC_Groningen 8 3 1 4 -4 10 c_gron 0|sc_Heerenveen 8 3 1 4 -12 10 c_heer 0|Cambuur 8 3 0 5 -7 9 c_cambuur 0|RKC_Waalwijk 8 2 1 5 -5 7 c_rkc 0|N.E.C. 8 1 3 4 -6 6 c_nec 0|Willem_II 8 2 0 6 -10 6 c_willem 0|FC_Utrecht 8 1 2 5 -7 5 c_utrecht 3|Go_Ahead_Eagles 8 1 2 5 -8 5 c_gae 4|FC_Volendam 8 1 1 6 -8 4 c_volendam 4").Split('|'))
         { var p = s.Split(' '); f.Table.Add(new CompRow { Pos = ++at, Team = MatchStages.P(p[0].Replace('_', ' '), p[7]), Played = p[1], Won = p[2], Drawn = p[3], Lost = p[4], Diff = at == 2 && !over ? "20" : p[5], Points = p[6], Ours = at == 2, Zone = p[8] switch { "1" => 1, "2" => 2, "3" => 8, "4" => 9, _ => 0 } }); }
         foreach (bool home in new[] { true, false }) NowRule.Assisted(n.Events, home, n.Of(home).Men.Concat(n.Of(home).Rest)); if (over) n.Events[^1].Assist = "Capobianco";
-        MatchGrids.Roled(f); MatchGrids.More(f); foreach (var row in n.Table) if (row.Ours) (row.Won, row.Drawn, row.Lost, row.Points) = (7, 0, 0, 21);
+        MatchGrids.Roles(f); MatchGrids.More(f); foreach (var row in n.Table) if (row.Ours) (row.Won, row.Drawn, row.Lost, row.Points) = (7, 0, 0, 21);
         if (!over)
         {
             f.Advice = "Koster is finding room between our lines. Ask Borowicz to stay closer to them after the break."; f.Does = "Mark tightly"; n.TipCan = n.TipHas = r.CanSwap = true;

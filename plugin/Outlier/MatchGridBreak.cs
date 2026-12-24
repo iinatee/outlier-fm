@@ -13,7 +13,7 @@ namespace Outlier;
 // MatchReports.cs, pages "break-").
 internal static partial class MatchGrid
 {
-    internal static readonly string[] BreakParts = { "hteam", "ateam", "mom", "race", "stats", "star", "table", "events", "stand", "advice", "scores", "next", "hshape", "hnet", "hshots", "hheat", "ashape", "anet", "ashots", "aheat", "line", "squad", "bench", "menu" };
+    internal static readonly string[] BreakParts = { "hteam", "ateam", "mom", "race", "stats", "star", "table", "events", "stand", "advice", "scores", "next", "hshape", "hnet", "hshots", "hheat", "ashape", "anet", "ashots", "aheat", "line", "squad", "bench", "hwide", "awide", "menu" };
     internal const float BreakW = 2180, BreakH = 848;                         // the least it can do with at the menus' size
     private const float LineH = 30, Apart = 9;
     private static readonly float[] FullRows = { 162, 162, 132, 192, 192 };
@@ -57,6 +57,11 @@ internal static partial class MatchGrid
     {
         var page = new Bx { W = w, H = h }; var f = r.Stage; var n = f.Now; string league = f.League.Name;
         if (key is "squad" or "bench") { if (!r.Over && n.Of(n.OursHome).Men.Count > 0) { page.Add(StripPart(f, key, w, StripH, true)); page.Kids[0].Y += h - Apart - StripH; } }
+        else if (key is "hwide" or "awide")
+        {
+            // one of the pitches, opened as on the match page
+            bool left = key == "hwide"; string on = f.Grid.Wide[left ? 0 : 1]; if (on != "") { var (x, y, a, b) = BreakMan(w, h, left, r.Over); var t = Opened(f, left, on, a, b).Kids[0]; t.X = x; t.Y = y; page.Add(t); } else page.Add(new Bx()); page.Kids[0].Fade = true;
+        }
         else if (key == "menu") { if (f.Grid.Menu is "hteam" or "ateam" && Place(r, f.Grid.Menu, w, h) is { } on) page.Add(SetList(f, on, w, h)); }
         else if (Place(r, key, w, h) is { } p)
         {
@@ -64,7 +69,7 @@ internal static partial class MatchGrid
             switch (key)
             {
                 case "hteam": case "ateam": Team(page, f, key, home, x, y, a, b, list: r.Over || Took(n, home).Count <= 13 ? Took(n, home) : null, faces: true); break;
-                case "hshape": case "ashape": Shape(page, f, key, home, x, y, a, b, true); break;
+                case "hshape": case "ashape": Shape(page, f, key, home, x, y, a, b); break;
                 case "hnet": case "anet": case "hshots": case "ashots": case "hheat": case "aheat": Draw(page, f, key, x, y, a, b); break;
                 case "mom": Momentum(page, f, x, y, a, b, r.Early ? 45 : NowRule.Length(Math.Max(n.Minute, 48), n.Extra, n.Momentum.Count), r.Over ? "Full time" : r.Early ? "Half-time" : null, Mostly(n, a - 2 - 12 - 90 - 26)); break;
                 case "race": Added(page, r, x, y, a, b); break;
@@ -79,7 +84,7 @@ internal static partial class MatchGrid
                 case "line": { var t = Panel(page, "line", x, y, a, b); ReportPlan.Fit(t, 12, (b - 2) / 2 - 11, a - 26, r.Line, 15.5f, White, false, 0); break; }
             }
         }
-        if (page.Kids == null || page.Kids.Count == 0) page.Add(new Bx()); page.Kids[0].Key = key; return page.Kids[0];
+        if (page.Kids == null || page.Kids.Count == 0) page.Add(new Bx()); var part = page.Kids[0]; part.Key = key; if (part.W > 0 && Views.Any(v => v.Key == key[1..])) part.Do = $"wide:{key[0]}:{key[1..]}"; return part;
     }
     private static Bx SetList(StageFacts f, (float X, float Y, float W, float H) at, float w, float h) => Lists(w, h, at.X + at.W - 189, at.Y + 36, 180, Sets.Select(s => s.Name).ToList(), f.Grid.Set[f.Grid.Menu == "hteam" ? 0 : 1], $"set:{(f.Grid.Menu == "hteam" ? 0 : 1)}:");
 
@@ -148,18 +153,26 @@ internal static partial class MatchGrid
             float z = Body; while (z > 11 && Wide(q.Name, z) > lw - 160) z -= 0.5f; T(b, 12, mid - z * 0.7f, lw - 160, q.Name, z, Soft); T(b, lw - 146, mid - 9.5f, 84, MatchStage.Told(m, q).Replace(" of ", "/"), Body, White, false, 1).Live = "v" + i; T(b, lw - 56, mid - 9.5f, 44, NowRule.Nth(at), Body, Scale.Band(MatchStage.Pct(all, m, q.At, q.Less)), false, 1).Live = "r" + i;
         }
     }
+    // Why he is the best: only what speaks for him, the two that count most
+    private static string Why(NowMan m)
+    {
+        string N(double v, string one, string many) => v == 1 ? one : $"{v:0} {many}"; var l = new List<string>();
+        if (m.Goals > 0) l.Add(N(m.Goals, "goal", "goals")); if (m.Assists > 0) l.Add(N(m.Assists, "assist", "assists"));
+        foreach (var (at, least, one, many) in new[] { (NowRule.Saves, 2, "save", "saves"), (NowRule.Key, 2, "key pass", "key passes"), (NowRule.Tackle, 3, "tackle won", "tackles won"), (NowRule.Cut, 3, "interception", "interceptions"), (NowRule.Past, 3, "dribble", "dribbles") }) if (m.V[at] >= least) l.Add(N(m.V[at], one, many));
+        string s = string.Join(", ", l.Take(2)); return s == "" ? "" : char.ToUpperInvariant(s[0]) + s[1..];
+    }
     // Face, name, why, mark: a row of the panel, to be pressed
     private static void Who(Bx t, BreakFacts r, NowMan m, float x, float y, float w, float h, float face)
     {
         var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, w - 24); float mid = h / 2, nx = 12 + face + 11; Faced(b, 12, mid - face / 2, face, m, r.Now, 2); Rating(b, w - 12, mid, MarkOf(r, m), "mark");
-        Icon(b, nx, mid - 10, m.P); float room = w - 12 - 42 - 8 - nx; Called(b, nx + FaceIcon + 5, mid - 10, room - FaceIcon - 5, m.P.Is ? m.P.Name : m.Says, 15, White); string did = MatchStage.Did(m); ReportPlan.Fit(b, nx, mid + 1, room, ShapeRule.Within(did == "" ? r.Now.Of(m.Home).Short : did, room, 11.5f), 13, Soft);
+        Icon(b, nx, mid - 10, m.P); float room = w - 12 - 42 - 8 - nx; Called(b, nx + FaceIcon + 5, mid - 10, room - FaceIcon - 5, m.P.Is ? m.P.Name : m.Says, 15, White); string did = Why(m); ReportPlan.Fit(b, nx, mid + 1, room, ShapeRule.Within(did == "" ? r.Now.Of(m.Home).Short : did, room, 11.5f), 13, Soft);
     }
 
     private static void Star(Bx page, BreakFacts r, float x, float y, float w, float h)
     {
         var n = r.Now; var m = r.Best; var t = Panel(page, "star", x, y, w, h, r.Star == m && m != null || !r.Settled ? "Player of the match" : "Best rating"); float iw = w - 2; if (m == null) { Nothing(t, w, h, r.Settled ? "No marks" : ""); return; }
         const float bh = 98, pw = 72, ph = 80; var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); b.Add(new Bx { X = 12, Y = 9, W = pw, H = ph, Fill = 0x223040, Edge = 0x3A4757, Round = 5 }); b.Add(new Bx { X = 14, Y = 11 + (ph - pw) / 2, W = pw - 4, H = pw - 4, Face = m.P });
-        float nx = 12 + pw + 14, room = iw - 12 - nx; Icon(b, nx, 25, m.P); Called(b, nx + FaceIcon + 5, 25, room - FaceIcon - 5, m.P.Is ? m.P.Name : m.Says, 16, White); string did = MatchStage.Did(m); ReportPlan.Fit(b, nx, 36, room, ShapeRule.Within(did == "" ? n.Of(m.Home).Short : did, room, 11.5f), Body, Soft); Rating(b, nx + 42, 72, MarkOf(r, m), "mark");
+        float nx = 12 + pw + 14, room = iw - 12 - nx; Icon(b, nx, 25, m.P); Called(b, nx + FaceIcon + 5, 25, room - FaceIcon - 5, m.P.Is ? m.P.Name : m.Says, 16, White); string did = Why(m); ReportPlan.Fit(b, nx, 36, room, ShapeRule.Within(did == "" ? n.Of(m.Home).Short : did, room, 11.5f), Body, Soft); Rating(b, nx + 42, 72, MarkOf(r, m), "mark");
         Hr(t, 12, HeadH + bh, iw - 24); Pie(t, r.Stage, m, new StageMan { Settled = true }, false, Rated(n), 0, HeadH + bh + 2, iw, h - 2 - HeadH - bh - 4, 8);
     }
 

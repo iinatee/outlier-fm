@@ -30,7 +30,8 @@ public class MatchDayPlanTests
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}";
                 Check(k.W > 0 && k.H > 0 || k.Live != null, here + $" is {k.W} x {k.H}");
-                float out_ = at.Contains("/shape/") ? 13 : 1.5f; Check(k.X >= -out_ && k.Y >= -1.5f && k.X + k.W <= iw + out_ && (b.Scrolls || k.Y + k.H <= ih + 1.5f), $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih} ({w}x{h})");
+                float out_ = at.Contains("/shape/") ? 13 : 1.5f; if (k.Text != null && k.Align == 0 && k.X < 0) out_ = Math.Max(out_, (k.W - iw) / 2 + 0.1f);          // a figure in the middle of its zone, whose box reaches as far past it on either side: its words have their own test
+                 Check(k.X >= -out_ && k.Y >= -1.5f && k.X + k.W <= iw + out_ && (b.Scrolls || k.Y + k.H <= ih + 1.5f), $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih} ({w}x{h})");
                 Inside(here, k, k.Edge != null ? k.W - 2 : k.W, k.Edge != null ? k.H - 2 : k.H);
             }
         }
@@ -82,7 +83,7 @@ public class MatchDayPlanTests
     public void NothingIsSaidToBeMissingBeforeFmHasAnswered()
     {
         for (int p = 0; p < 3; p++)
-            foreach (bool ready in new[] { true, false }) Assert.DoesNotContain(All(p == 0 ? MatchDayPlan.Build(new DayFacts(), p, 2258, 891) : MatchGrid.Speak(new DayFacts { Ready = ready }, p == 1, 2258, 883)).Where(b => b.Text != null), b => b.Text.StartsWith("No") || b.Text.StartsWith("You haven't"));
+            foreach (bool ready in new[] { true, false }) Assert.DoesNotContain(All(p == 0 ? MatchDayPlan.Build(new DayFacts(), 2258, 891) : MatchGrid.Speak(new DayFacts { Ready = ready }, p == 1, 2258, 883)).Where(b => b.Text != null), b => b.Text.StartsWith("No") || b.Text.StartsWith("You haven't"));
     }
 
     // In a match FM's units are smaller: the same page larger, every part of it by as much
@@ -130,7 +131,7 @@ public class MatchDayPlanTests
     [Fact]
     public void APageCanBeDrawnLarger()
     {
-        var a = All(MatchDayPlan.Build(MatchDays.Roda(), 0, 2258, 891)).ToList(); var b = All(MatchDayPlan.Build(MatchDays.Roda(), 0, 2258, 891).Zoom(1.4f)).ToList();
+        var a = All(MatchDayPlan.Build(MatchDays.Roda(), 2258, 891)).ToList(); var b = All(MatchDayPlan.Build(MatchDays.Roda(), 2258, 891).Zoom(1.4f)).ToList();
         Assert.Equal(a.Count, b.Count);
         for (int i = 0; i < a.Count; i++)
         {

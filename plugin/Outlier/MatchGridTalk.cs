@@ -18,7 +18,7 @@ namespace Outlier;
 internal static partial class MatchGrid
 {
     internal const float SpeakW = 1676, SpeakH = 800;
-    private const uint Lined = 0x2B3848, Laid = 0x1D2632, Blue = 0x35567D, BlueRim = 0x8FB4E0, Hover = 0x263A52, Faint = 0x6F7B8B, Badly = 0xEE5A5F, Uneasy = 0xEE9440;
+    private const uint Rim = 0x2B3848, Laid = 0x1D2632, Blue = 0x35567D, BlueRim = 0x8FB4E0, Hover = 0x263A52, Faint = 0x6F7B8B, Badly = 0xEE5A5F, Uneasy = 0xEE9440;
     private static readonly uint[] Tones = { 0x22C873, 0x8FA3BA, 0xEE5A5F };
 
     // Where the three stand. Fx, Px, Mx: the left edge of the facts, the people and the middle; Col: one of the two columns of the facts and the people
@@ -89,7 +89,7 @@ internal static partial class MatchGrid
     private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk)
     {
         bool dim = past && !said, best = s.Best && !past; const float air = 16; string word = said && talk ? "You said" : best ? "Your assistant\u2019s choice" : ""; float side = Aside(s, talk); var tone = said ? 0xCFE0F5u : Title;
-        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? Blue : dim ? 0x161E28u : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? 0x212C39u : Lined, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
+        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? Blue : dim ? 0x161E28u : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? 0x212C39u : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
         b.Add(new Bx { X = air, Y = top, W = room + 8, H = words, Text = s.Text, Size = z, Wrap = true, Mid = true, Ink = said ? White : dim || s.Off && !past ? Faint : Ink, Live = "t" + id }); if (sub > 0) T(b, air, top + words - 1, room, s.Sub, 12.5f, dim ? Faint : Grey).Live = "u" + id;
         T(b, w - 2 - air - side, (h - 2) / 2 - 9.1f, side, word, 13, tone, false, 1).Live = "y" + id; if (talk) { float tick = w - 2 - air - Room("You said", 13) - 18; b.Add(new Bx { X = tick, Y = (h - 2) / 2 - 8, W = 16, H = 16, Live = "k" + id, Sig = said ? "said" : "", Draw = said ? p => p.Path(new[] { 2f, 8.5f, 6f, 12.5f, 14f, 3.5f }, 0xCFE0F5, 1, 1.8f) : _ => { } }); }
         bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 5, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
@@ -106,11 +106,11 @@ internal static partial class MatchGrid
         float iw = w - 2 * In, top = HeadH + 6; bool past = f.Said != "";
         if (f.Groups.Length > 1)
         {
-            var bar = page.Add(new Bx { Key = "groups", X = x + In, Y = y + top, W = iw, H = 34, Fill = 0x141C26, Edge = Lined, Round = 6 }); float gw = (iw - 2) / f.Groups.Length, z = 14.5f; while (z > 10 && f.Groups.Any(g => Room(g, z) > gw - 10)) z -= 0.5f;
+            var bar = page.Add(new Bx { Key = "groups", X = x + In, Y = y + top, W = iw, H = 34, Fill = 0x141C26, Edge = Rim, Round = 6 }); float gw = (iw - 2) / f.Groups.Length, z = 14.5f; while (z > 10 && f.Groups.Any(g => Room(g, z) > gw - 10)) z -= 0.5f;
             for (int i = 0; i < f.Groups.Length; i++)
             {
                 bool on = i == f.Group, shut = i < f.Closed.Length && f.Closed[i]; var b = bar.Add(new Bx { X = i * gw, W = gw, H = 32, Round = i == 0 || i == f.Groups.Length - 1 ? 5 : 0, Fill = Blue, FillA = on ? 1 : 0, Live = "g" + i }); T(b, 0, 16 - z * 0.7f, gw, f.Groups[i], z, on ? White : shut ? Nought : 0xA9B3C0, false, 0).Live = "n" + i;
-                if (i > 0) bar.Add(new Bx { X = i * gw, W = 1, H = 32, Fill = Lined }); bool can = !on && !shut; b.Add(new Bx { W = can ? gw : 0, H = can ? 32 : 0, Do = "grp:" + i, Lit = true, Live = "h" + i });
+                if (i > 0) bar.Add(new Bx { X = i * gw, W = 1, H = 32, Fill = Rim }); bool can = !on && !shut; b.Add(new Bx { W = can ? gw : 0, H = can ? 32 : 0, Do = "grp:" + i, Lit = true, Live = "h" + i });
             }
             top += 34 + 14;
         }
@@ -277,7 +277,7 @@ internal static partial class MatchGrid
             var (x, y, a, b) = Cell(t, t.Fx, h, 0, big ? 0 : 4, big ? 2 : 1, big ? 3 : 1); if (!f.Ready || them.Eleven.All(m => m.Pos == 0)) { var p = Panel(page, "shape", x, y, a, b, "Their formation", them.Shape != "" && Wide(them.Shape, 11) < 120 ? them.Shape : ""); if (f.Ready && f.Settled) Nothing(p, a, b, "Not named yet"); }
             else
             {
-                var s = new StageFacts(); bool home = !f.OursHome; var side = s.Now.Of(home); side.Team = them.H.Team; side.One = them.Back ?? them.H.One ?? side.One; side.Two = them.Fore ?? them.H.Two ?? side.Two; side.Men.AddRange(them.Eleven.Where(m => m.Pos != 0).Select(m => new NowMan { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Pos, Home = home, Rating = m.Rating })); Shape(page, s, "shape", home, x, y, a, b, true); Headed(page.Kids[^1], "Their formation", "shape");
+                var s = new StageFacts(); bool home = !f.OursHome; var side = s.Now.Of(home); side.Team = them.H.Team; side.One = them.Back ?? them.H.One ?? side.One; side.Two = them.Fore ?? them.H.Two ?? side.Two; side.Men.AddRange(them.Eleven.Where(m => m.Pos != 0).Select(m => new NowMan { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Pos, Home = home, Rating = m.Rating })); Shape(page, s, "shape", home, x, y, a, b); Headed(page.Kids[^1], "Their formation", "shape");
             }
         }
         {

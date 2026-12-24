@@ -14,7 +14,7 @@ internal static class MatchDays
             for (int p = 0; p < 3; p++)
             {
                 if (p == 2 && (n is "roda" or "long")) Press(f);
-                yield return ($"day-{"nti"[p]}-{n}", p == 0 ? MatchDayPlan.Build(f, p, w, h) : MatchGrid.Speak(f, p == 1, w, Math.Min(h, 883)));
+                yield return ($"day-{"nti"[p]}-{n}", p == 0 ? MatchDayPlan.Build(f, w, h) : MatchGrid.Speak(f, p == 1, w, Math.Min(h, 883)));
             }
         foreach (var (n, talk, f) in MatchReports.Spoken()) yield return (n, MatchGrid.Speak(f, talk, w, Math.Min(h, 883)));
         // the box and the two cards lie over the whole screen (945 high)
@@ -131,7 +131,7 @@ internal static class MatchDays
         i = 0; foreach (var m in f.Away.Eleven) { m.Shirt = names[10 - i]; m.P = W("Maximilian " + names[10 - i], ""); m.No = 77; i++; }
         string[] at = { "GK", "DR", "DL", "DCL", "DC", "DCR", "MR", "ML", "MCL", "MCR", "ST" }; for (i = 0; i < 11; i++) f.Away.Eleven[i].Pos = Mask(at[i]);
         for (i = 0; i < 3; i++) { f.Home.Bench.Add(M($"9{i} Hendricks|Constantijn van den Hendricksen||D/WB (RL), DM, M (C)|||12000|2|{-60 + 30 * i}|Torn hamstring")); f.Away.Bench.Add(new DayMan { No = 60 + i, P = W("Constantijn van den Hendricksen") }); }
-        for (i = 0; i < 6; i++) { f.Home.H.Out.Add(ReportPlan.Read("Constantijn van den Hendricksen out (twisted ankle and concussion)", "Back in 3 to 5 months")); f.Table.Add(new CompRow { Pos = 19 + i, Team = W("Wolverhampton Wanderers " + i), Played = "38", Won = "20", Drawn = "10", Lost = "8", Diff = "+110", Points = "100" }); }
+        for (i = 0; i < 6; i++) { f.Home.H.Out.Add(ReportPlan.Read("Constantijn van den Hendricksen out (twisted ankle and concussion)", "Back in 3 to 5 months")); f.Table.Add(new CompRow { Pos = 19 + i, Team = W("Wolverhampton Wanderers " + i, null, 0, "Wolves " + i), Played = "38", Won = "20", Drawn = "10", Lost = "8", Diff = "+110", Points = "100" }); }
         f.Advice.Clear(); for (i = 0; i < 3; i++) f.Advice.Add(new Advice { Who = W("Bartholomew Featherstonehaugh"), Text = "It would be a good idea to always press and to show Maximilian Oxlade-Chamberlain on to the weaker foot, because the defence behind him is slow to turn and he is their best passer by far.", Do = "Always trigger press and show onto weaker foot", Row = "" + i, Can = true });
         f.Against[0].Set = true; f.Against[0].Said = "Always mark tightly, always press, show onto weaker foot"; f.Against[0].P = W("Maximilian Oxlade-Chamberlain");
         f.Question = "There has been a great deal of talk this week about the future of Maximilian Oxlade-Chamberlain, about the board's view of the last transfer window, and about whether the players still believe in what you are trying to build here. What would you like to say to the supporters who have travelled all this way today?";

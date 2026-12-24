@@ -1139,7 +1139,7 @@ internal static class MatchDay
         p.Light = false; p.DrawnAt = Time.realtimeSinceStartup;
         p.View.Show((p.Which switch
         {
-            LineUp => MatchCardsPlan.LineUp(f, p.Home, p.W, p.H), Table => MatchCardsPlan.League(f, p.W, p.H), Box => MatchCardsPlan.Box(f, p.W, p.H), News => MatchDayPlan.Build(f, News, p.W, p.H), _ => MatchGrid.Speak(f, p.Which == Talk, p.W, p.H, still),
+            LineUp => MatchCardsPlan.LineUp(f, p.Home, p.W, p.H), Table => MatchCardsPlan.League(f, p.W, p.H), Box => MatchCardsPlan.Box(f, p.W, p.H), News => MatchDayPlan.Build(f, p.W, p.H), _ => MatchGrid.Speak(f, p.Which == Talk, p.W, p.H, still),
         }).Zoom(p.K));
     }
 
