@@ -159,4 +159,9 @@ public class OwnRuleTests
     [InlineData(100, 76, 104, float.NaN, 1, 0)]
     public void Figures_stand_under_the_middle_of_their_heading(float left, float width, float head, float headWidth, float unit, float by) =>
         Assert.Equal(by, OwnRule.Under(left, width, head, headWidth, unit));
+
+    [Theory]
+    [InlineData(150, 155, 14, 0)] [InlineData(183, 155, 14, 11.5)] [InlineData(156, 155, 14, 13.5)] [InlineData(400, 155, 14, 10)] [InlineData(0, 155, 14, 0)]
+    [InlineData(183, float.NaN, 14, 0)] [InlineData(183, 155, 0, 0)]
+    public void LongNamesStandWhole(float need, float room, float full, float size) => Assert.Equal(size, OwnRule.Fit(need, room, full));
 }
