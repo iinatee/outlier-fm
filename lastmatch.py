@@ -195,9 +195,6 @@ def head(ctx):
     css.put(says, text_align='upper-center', white_space='normal', align_self='stretch')
     grids = t.with_class('margin-top-global-gap-large')
     for g in grids: css.put(g, margin_top=6.0)
-    # and the graphs get all the page has left: until 0.19 they were as high as FM's eight rows, over an empty strip
-    css.put(fix, flex_grow=1); css.put(_only(t.named('KeyFindings'), 'the graphs'), flex_grow=1, flex_shrink=1)
-    css.put(_parent(t, _only(t.named('KeyFindings'), 'the graphs')), flex_grow=1, flex_shrink=1)
     css.save(); t.save(); return f'in one line, {len(grids)} grids nearer'
 
 
