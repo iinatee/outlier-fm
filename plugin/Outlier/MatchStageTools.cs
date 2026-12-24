@@ -51,7 +51,7 @@ internal static partial class MatchStage
                 b.Add(new Bx { X = lx, Y = y, W = lw, H = tall, Round = 6, Do = act + m.Id, Lit = true });
                 if (tags?.Invoke(m) is { Count: > 0 } said)
                 {
-                    float z2 = 11; float All() => said.Sum(s => Wide(s, z2, true) + 8) + (said.Count - 1) * 3; while (z2 > 8 && All() > Math.Max(lw, c == 1 ? 200 : lw)) z2 -= 0.5f; float tx = Math.Clamp(x - All() / 2, 2, Math.Max(2, w - All() - 2));
+                    float z2 = 11; float All() => said.Sum(s => Wide(s, z2, true) + 8) + (said.Count - 1) * 3; while (z2 > 9 && All() > (c == 1 ? 200 : lw)) z2 -= 0.5f; if (All() > (c == 1 ? 200 : lw)) { said = new() { $"{said.Count} set" }; z2 = 11; } float tx = Math.Clamp(x - All() / 2, 2, Math.Max(2, w - All() - 2));
                     foreach (string s in said) { float q = Wide(s, z2, true) + 8; var g = b.Add(new Bx { X = tx, Y = y + tall + 3, W = q, H = 16, Fill = 0x9DC3F0, Round = 4 }); T(g, 0, 8 - z2 * 0.72f, q, s, z2, Dark, true, 0); tx += q + 3; }
                 }
             }

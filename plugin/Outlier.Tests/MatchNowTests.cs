@@ -213,6 +213,16 @@ public class MatchNowTests
         Assert.Equal("Remove Mark tightly", NowRule.Tip(new[] { ("Description", "They have found a way round it"), ("verb_text", "Remove"), ("text", "Mark tightly") }).Does); Assert.Equal(("", "", false), NowRule.Tip(Array.Empty<(string, string)>()));
     }
 
+    // FM says with each stretch of play which minute it belongs to; what can't be minutes counts five each
+    [Fact]
+    public void AStretchStandsWhereFmSaysItWas()
+    {
+        Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 0, 5, 10 })); Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 5, 10, 15 })); Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 0, 1, 2 }));
+        Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 0, 0, 0 })); Assert.Equal(new float[] { 0, 5 }, NowRule.Stretches(new[] { 7 })); Assert.Equal(new float[] { 0 }, NowRule.Stretches(Array.Empty<int>()));
+        var at = NowRule.Stretches(new[] { 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 48, 53 }); Assert.Equal(48, at[10]); Assert.Equal(58, at[12]);
+        Assert.Equal("Roda, since the 49th minute.", NowRule.OnTop(new[] { -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.4f, .5f, .6f }, 55, "Roda", "Ajax", at)); Assert.Equal("Ajax, from the start.", NowRule.OnTop(new[] { -.5f, -.5f, .5f }, 9, "Roda", "Ajax", new float[] { 0, 5, 10, 15 }));
+    }
+
     [Fact]
     public void WhoIsOnTopFollowsTheLastTenMinutes()
     {
