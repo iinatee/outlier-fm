@@ -24,7 +24,7 @@ namespace Outlier;
 // words as names and headings, a dash or an empty cell in the five columns that are sums, the eight areas empty and the rest in plain text.
 internal static class OwnColumns
 {
-    private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area }
+    private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area, Amount, Share }
     private static readonly Dictionary<string, (Kind Kind, string[] In)> Known = new()
     {
         ["olr-npxgxa"] = (Kind.Sum, new[] { "olr-in-one", "olr-in-two" }),
@@ -34,6 +34,8 @@ internal static class OwnColumns
         ["olr-time-left"] = (Kind.Time, null),
         ["olr-clubs"] = (Kind.Clubs, null),
         ["injuries-percent-missed-text"] = (Kind.Missed, null),
+        ["asking-price"] = (Kind.Amount, null),
+        ["min-fee-release-clause"] = (Kind.Amount, null),
     };
 
     private static readonly string[] AreaIn = { "olr-in-number", "olr-in-said" };
@@ -232,7 +234,8 @@ internal static class OwnColumns
             if (string.IsNullOrEmpty(id)) continue;
             var c = new Col { Index = i, Id = id, Head = _book.Head(t.View, id) };
             if (id.StartsWith("olr-area-", StringComparison.Ordinal)) { c.Cells = true; c.Kind = Kind.Area; c.In = AreaIn; }
-            else if (Known.TryGetValue(id, out var k) && (k.Kind != Kind.Missed || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
+            else if (Known.TryGetValue(id, out var k) && (k.Kind is not (Kind.Missed or Kind.Amount) || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
+            else if (t.View != 0 && id.StartsWith("chalkboard-stats-", StringComparison.Ordinal) && c.Head != null && c.Head.EndsWith('%')) { c.Cells = true; c.Kind = Kind.Share; }
             if (c.Head != null || c.Cells) t.Cols.Add(c);
         }
         return true;
@@ -329,7 +332,8 @@ internal static class OwnColumns
             if (e == null || r.Done.TryGetValue(e.Pointer, out var was) && was.parent != null) continue;
             if (e.hierarchy.childCount == 0) { whole = false; continue; }      // FM puts a cell's content in after the cell
             var c = e.hierarchy[0];
-            if (r.How.Tag)
+            if (r.How.Gap) e.style.paddingRight = 8f;
+            else if (r.How.Tag)
             {
                 c = e.Q(TagName, (string)null);
                 if (c == null) { whole = false; continue; }
@@ -381,7 +385,8 @@ internal static class OwnColumns
             foreach (var c in r.Done.Values)
                 try
                 {
-                    if (r.How.Tag) { c.style.flexGrow = StyleKeyword.Null; c.style.justifyContent = StyleKeyword.Null; c.style.marginRight = StyleKeyword.Null; }
+                    if (r.How.Gap) { if (c.parent != null) c.parent.style.paddingRight = StyleKeyword.Null; }
+                    else if (r.How.Tag) { c.style.flexGrow = StyleKeyword.Null; c.style.justifyContent = StyleKeyword.Null; c.style.marginRight = StyleKeyword.Null; }
                     else if (r.How.Mid) { c.style.alignSelf = StyleKeyword.Null; c.style.width = StyleKeyword.Null; c.style.maxWidth = StyleKeyword.Null; c.style.translate = StyleKeyword.Null; }
                     if (r.How.Up) c.parent?.RemoveFromClassList(UpClass);
                 }
@@ -452,6 +457,8 @@ internal static class OwnColumns
     {
         if (!t.Slots.TryGetValue(e.Pointer, out var s)) t.Slots[e.Pointer] = s = new Slot { E = e, In = col.In == null ? null : new TextElement[col.In.Length] };
         if (s.Shown != null && s.Shown.panel == null || s.Host != null && s.Host.panel == null) { s.Shown = null; s.Host = null; s.Raw = null; s.Tries = 0; s.NextTry = 0; if (s.In != null) Array.Clear(s.In, 0, s.In.Length); }
+        // FM's price cell has a text for a price and one for none, and shows one of them
+        if (col.Kind == Kind.Amount && s.Shown != null && !s.Shown.areAncestorsAndSelfDisplayed) { s.Shown = null; s.Raw = null; s.Wrote = null; s.Tries = 0; s.NextTry = 0; }
         if (!Whole(s) && t.Frames >= s.NextTry) { s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10); Find(col, s); }
         if (s.Shown == null) return;
 
@@ -466,7 +473,10 @@ internal static class OwnColumns
             if (col.Kind == Kind.Missed) { Ink(s.Shown, Tone(OwnRule.Missed(p))); s.Wrote = now; }
             else if (raw == null) return;                                      // colours changed: the words are done already
             else if (p == "") { s.Wrote = now; Ink(s.Shown, null); }           // not filled in yet
-            else Say(t, col, s, col.Kind == Kind.Time ? OwnRule.TimeLeft(p) : OwnRule.Clubs(p), p);
+            else Say(t, col, s, col.Kind switch
+            {
+                Kind.Time => OwnRule.TimeLeft(p), Kind.Amount => OwnRule.Amount(p), Kind.Share => new(OwnRule.Share(p), OwnRule.Tone.Plain), _ => OwnRule.Clubs(p),
+            }, p);
             return;
         }
         string all = "";
@@ -499,7 +509,7 @@ internal static class OwnColumns
         s.Wrote = said.Text;
         Ink(s.Shown, Tone(said.Tone));
         t.Said++;
-        Tell(t, col, from, said.Text, said.Text != "-");
+        Tell(t, col, from, said.Text, said.Text != "-" || col.In != null && from.Trim('\n', '-') != "");      // also what we could make nothing of
     }
 
     // One line a column in the log: what FM gave and what it became
@@ -518,7 +528,7 @@ internal static class OwnColumns
     // FM puts a cell's content in after the cell, and a value's side when there first is one.
     private static void Find(Col col, Slot s)
     {
-        if (col.In == null) { s.Shown ??= Text(s.E, 0); return; }
+        if (col.In == null) { s.Shown ??= Text(s.E, 0, col.Kind == Kind.Amount); return; }
         s.Host ??= s.E.Q("olr-own", (string)null);
         if (s.Host == null) return;
         s.Shown ??= s.Host.Q("olr-own-text", (string)null)?.TryCast<TextElement>();
@@ -527,11 +537,11 @@ internal static class OwnColumns
             if (s.In[k] == null || s.In[k].panel == null) s.In[k] = s.Host.Q(col.In[k], (string)null)?.TryCast<TextElement>();
     }
 
-    private static TextElement Text(VisualElement e, int deep)
+    private static TextElement Text(VisualElement e, int deep, bool seen = false)
     {
-        if (e == null || deep > 8) return null;
+        if (e == null || deep > 8 || seen && deep > 0 && e.resolvedStyle.display == DisplayStyle.None) return null;
         if (e.TryCast<TextElement>() is { } te) return te;
-        for (int i = 0; i < e.hierarchy.childCount && i < 6; i++) if (Text(e.hierarchy[i], deep + 1) is { } r) return r;
+        for (int i = 0; i < e.hierarchy.childCount && i < 6; i++) if (Text(e.hierarchy[i], deep + 1, seen) is { } r) return r;
         return null;
     }
 
