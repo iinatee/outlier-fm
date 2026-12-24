@@ -65,7 +65,7 @@ internal static class MatchNow
         public void End() { A?.End(); _new?.End(); A = _new = null; _next = _is = null; }
     }
 
-    private static bool Same(List<TypedValue> a, List<TypedValue> b)
+    internal static bool Same(List<TypedValue> a, List<TypedValue> b)
     {
         if (b == null || a.Count != b.Count) return false;
         for (int i = 0; i < a.Count; i++) { try { if (!a[i].Equals(b[i])) return false; } catch { return false; } }

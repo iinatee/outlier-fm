@@ -1,0 +1,121 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// Opposition Instructions while a match is on: the page at any size and with any side, where FM's list opens, how their men and FM's advice are told
+// apart, and what is said of whom
+public class MatchOppoTests
+{
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 813f }, new object[] { 2230f, 760f }, new object[] { 2100f, 730f }, new object[] { MatchOppoPlan.MinW, MatchOppoPlan.NeedH }, new object[] { 2600f, 940f }, new object[] { 2000f, 970f } };
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void ThePageIsSound(float w, float h)
+    {
+        Assert.True(MatchOppoPlan.Fits(w, h)); foreach (var (name, f) in MatchOpposition.All()) { var page = MatchOppoPlan.Build(f, w, h); Assert.Equal(MatchOppoPlan.Parts.Length, page.Kids.Count); Sound.Page($"{name} {w}x{h}", page); }
+    }
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void FmsListOpensAtTheFieldThatWasPressed(float w, float h)
+    {
+        foreach (var f in new[] { MatchOpposition.Full(), MatchOpposition.Long() })
+        {
+            var page = MatchOppoPlan.Build(f, w, h);
+            Assert.All(f.Men.Where(m => m.Gone), m => Assert.Null(MatchOppoPlan.FieldAt(f, m, 0, w, h)));
+            foreach (var m in f.Men.Where(m => !m.Gone)) for (int k = 0; k < 4; k++)
+            {
+                var (b, x, y) = Sound.Where(page, q => q.Do == $"set:{f.Men.IndexOf(m)}:{k}"); var at = MatchOppoPlan.FieldAt(f, m, k, w, h); Assert.NotNull(at);
+                Assert.True(Math.Abs(at.Value.X - x) < 0.6f && Math.Abs(at.Value.Y - y) < 0.6f && at.Value.W == b.W && at.Value.H == b.H, $"{m.Says} {k}: {at} and {x},{y} {b.W}x{b.H}");
+            }
+        }
+    }
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void NobodyStandsOnAnotherOnThePitch(float w, float h)
+    {
+        foreach (var s in new[] { "GK DR DC DC DL DM DM AMR AMC AML ST", "GK DC DC DC WBR WBL DM MC MC ST ST", "GK DR DC DC DC DL MC MC AMR AML ST", "GK DR DC DC DL MR MC MC ML ST ST", "GK DR DC DC DL DM MC MC AMR AML ST", "GK DC DC DC WBR WBL DM MC MC AMC ST" })
+        {
+            var f = MatchOpposition.Full(); var l = s.Split(' '); int i = 0; foreach (var m in f.On.ToList()) m.M.Pos = m.Pos = Spots.Mask(l[i++]);
+            var page = MatchOppoPlan.Part(f, "pitch", w, h); var pitch = page.Kids.First(k => k.H > 300); var men = pitch.Kids.Where(k => k.Do?.StartsWith("man:") == true).ToList(); Assert.Equal(11, men.Count);
+            foreach (var a in men)
+            {
+                Assert.True(a.X >= 0 && a.Y >= 0 && a.X + a.W <= pitch.W && a.Y + a.H <= pitch.H + 1, $"{s} {w}x{h}: {a.X},{a.Y} {a.W}x{a.H} in {pitch.W}x{pitch.H}");
+                foreach (var b in men) if (a != b) Assert.True(a.X + a.W <= b.X + 1 || b.X + b.W <= a.X + 1 || a.Y + a.H <= b.Y + 3 || b.Y + b.H <= a.Y + 3, $"{s} {w}x{h}: {a.X:0},{a.Y:0} {a.W:0} and {b.X:0},{b.Y:0} {b.W:0}");
+            }
+        }
+    }
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void TheAdviceIsAllAboveItsButtons(float w, float h)
+    {
+        foreach (var (name, f) in MatchOpposition.All())
+        {
+            var t = MatchOppoPlan.Part(f, "tips", w, h); var clear = t.Kids.First(k => k.Kids?.Any(x => x.Text == "Clear all instructions") == true); Assert.True(clear.Y + clear.H <= t.H + 0.5f, $"{name} {w}x{h}: {clear.Y + clear.H} of {t.H}");
+            foreach (var k in t.Kids.Where(k => k != clear && k.Y < clear.Y - 1)) Assert.True(k.Y + k.H <= clear.Y, $"{name} {w}x{h}: \"{k.Text ?? k.Do}\" to {k.Y + k.H}, the buttons from {clear.Y}");
+        }
+    }
+
+    [Fact]
+    public void TheyAttackDownThePageSoTheirLeftIsAtTheRight()
+    {
+        var at = MatchOppoPlan.Places(new[] { "GK", "DL", "DR", "ST" }.Select(Spots.Mask).ToList(), 502, 754); Assert.True(at[1].X > at[2].X); Assert.True(at[0].Y < at[1].Y && at[1].Y < at[3].Y);
+    }
+
+    [Theory]
+    [InlineData("We'd do our chances the world of good by never triggering a press when the ball is played to Joachim Andersen.", "Never press Andersen on the ball.")]
+    [InlineData("Showing Alex Scott onto his weaker side would limit the threat he poses considerably.", "Show Andersen onto the weaker foot.")]
+    [InlineData("Showing him onto his left foot would help.", "Show Andersen onto the left foot.")]
+    [InlineData("Triggering a press when the ball goes to him would unsettle them.", "Press Andersen on the ball.")]
+    [InlineData("Tackling Grischa Pr\u00f6mel hard could unsettle him.", "Tackle Andersen hard.")]
+    [InlineData("We should mark him tightly.", "Mark Andersen tightly.")]
+    [InlineData("We should not mark him tightly.", null)]                        // it isn't said shorter where it could turn into its opposite
+    [InlineData("Press him, but don't tackle him hard.", null)]
+    [InlineData("There's no harm in triggering a press on him.", null)]
+    [InlineData("Montrer Andersen sur son pied gauche.", null)]
+    public void FmsAdviceIsSaidShorterOnlyWhereItIsPlain(string said, string shorter) => Assert.Equal(shorter ?? said, OppoRule.Short(said, "Andersen"));
+
+    [Fact]
+    public void AdviceThatWasTakenStaysInItsPlaceWithATick()
+    {
+        var f = MatchOpposition.Full(); f.Tips.Clear(); OppoTip T(string who, string said, bool off = false) => new() { Said = said, Rec = f.Men.First(m => m.Says == who).Rec, Off = off };
+        void Now(params OppoTip[] l) { OppoRule.Merge(f.Tips, l.ToList()); OppoRule.Match(f); }
+        Now(T("Hartman", "a"), T("Sallai", "b"), T("Henrichs", "c")); Assert.Equal(3, OppoRule.Open(f)); Assert.False(f.Tips[0].Done);
+        // FM drops the first, for whom something is set now, and marks the second as taken without anything set
+        Now(T("Sallai", "b", true), T("Henrichs", "c")); Assert.Equal(new[] { "a", "b", "c" }, f.Tips.Select(t => t.Said)); Assert.True(f.Tips[0].Done); Assert.False(f.Tips[1].Done); Assert.Equal(2, OppoRule.Open(f));
+        // set by hand on the page: said to be done only once FM or this page says so
+        f.Men.First(m => m.Says == "Sallai").Set[3] = 1; Assert.True(f.Tips[1].Done);
+        // cleared: what FM doesn't list any more goes
+        foreach (var m in f.Men) for (int k = 0; k < 4; k++) m.Set[k] = 0; Now(T("Henrichs", "c")); Assert.Equal(new[] { "c" }, f.Tips.Select(t => t.Said));
+    }
+
+    [Fact]
+    public void TheirMenAreFoundByFmsNumberOfThem()
+    {
+        var f = MatchOpposition.Full(); Assert.Equal(11, f.On.Count()); Assert.Equal(8, f.Bench.Count()); var off = f.On.First(m => m.Says == "Dovbyk"); var on = f.Bench.First(m => m.Says == "Muniz"); var s = f.Match.Away;
+        s.Men.Remove(off.M); s.Rest.Add(off.M); off.M.Off = 70; s.Rest.Remove(on.M); s.Men.Add(on.M); on.M.On = 70; on.M.Pos = off.M.Pos; OppoRule.Match(f);
+        Assert.True(on.On); Assert.True(off.Gone); Assert.Equal(11, f.On.Count()); Assert.DoesNotContain(off, f.Bench); Assert.Equal(Spots.Mask("ST"), OppoRule.Pos(on));
+        // the match says nothing yet: whoever has a place in FM's table
+        var g = MatchOpposition.Full(); g.Match = new NowFacts(); OppoRule.Match(g); Assert.Equal(11, g.On.Count()); Assert.All(g.Men, m => Assert.Null(m.M));
+    }
+
+    [Fact]
+    public void WhatStandsOutIsWhatTheFiguresBesideHimDontSay()
+    {
+        var f = MatchOpposition.Full(); var o = OppoRule.Stands(f); List<string> S(string who) => o.GetValueOrDefault(f.Men.First(m => m.Says == who)) ?? new();
+        Assert.Contains("Scored", S("Ramazani")); Assert.Contains("Most xG", S("Ramazani")); Assert.StartsWith("Booked", S("Pr\u00f6mel")[0]); Assert.Equal("On since 61'", S("Dovbyk")[0]); Assert.All(o.Values, l => Assert.InRange(l.Count, 1, 2));
+        Assert.Equal("Scored, most xG", OppoRule.Said(new() { "Scored", "Most xG" }, 200, 14)); Assert.Equal("Scored", OppoRule.Said(new() { "Scored", "Most xG" }, 60, 14)); Assert.Equal("", OppoRule.Said(null, 200, 14));
+        f.Match.Minute = 5; Assert.DoesNotContain(OppoRule.Stands(f).Values.SelectMany(x => x), s => s.StartsWith("Most") || s.StartsWith("Lowest"));
+    }
+
+    [Fact]
+    public void WhatWaitsIsCountedFromWhatWasSetBefore()
+    {
+        var f = MatchOpposition.Full(); Assert.Equal(("", ""), OppoRule.Waiting(f)); f.Still = OppoRule.Now(f); f.Waits = true; Assert.Equal("Changes waiting", OppoRule.Waiting(f).Count);
+        f.Men[1].Set[0] = 2; Assert.Equal("1 instruction changed", OppoRule.Waiting(f).Count); f.Men[2].Set[1] = 0; f.Men[3].Set[2] = 1; Assert.Equal("3 instructions changed", OppoRule.Waiting(f).Count);
+    }
+
+    // FM's numbers: 1 is "never" for marking and pressing, 2 "easy" for tackling. The word on the pitch mustn't say the opposite
+    [Theory, InlineData(0, 1, "No mark", true), InlineData(0, 2, "Mark", false), InlineData(1, 1, "No press", true), InlineData(1, 2, "Press", false), InlineData(2, 2, "Ease off", true), InlineData(2, 3, "Tackle", false), InlineData(3, 1, "Foot", false)]
+    public void TheWordOnThePitchSaysWhatIsSet(int kind, int set, string word, bool against) { var m = new OppoMan(); m.Set[kind] = set; Assert.Equal((word, against), OppoRule.Tag(m, kind)); }
+}
