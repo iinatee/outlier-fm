@@ -124,7 +124,8 @@ internal static class Settings
     // Pages this version leaves to FM whatever outlier.cfg says, because they don't work yet; the cfg keeps what it says. 0.21.1 in a match (24 Dec
     // 2026): Tactics lay over FM's pitch, so an injured player's marker couldn't be reached and the match not go on; Penalties showed no
     // figures; a list on Opposition Instructions opened the player's card behind it. A page that is mended comes off this list.
-    internal static readonly string[] Held = Array.Empty<string>();
+    // TacticsPage again from 0.21.7: in 0.21.6 a swap on it opened FM's own list of players instead of being made
+    internal static readonly string[] Held = { "TacticsPage" };
 
     public static void Load()
     {

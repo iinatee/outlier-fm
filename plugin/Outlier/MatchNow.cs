@@ -96,7 +96,7 @@ internal static partial class MatchNow
     internal sealed class Match
     {
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
-        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public SetFor Set; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
+        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public SetFor Set; public float SetAt = -1; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public Named Adviser = new();
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
@@ -135,7 +135,7 @@ internal static partial class MatchNow
 
     public static void Opened(VisualElement panel)
     {
-        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool") _over = panel;
+        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool" or "MatchSetPiecesTool") _over = panel;
         if (panel?.name != "OverviewPrototype") return;
         Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
@@ -244,7 +244,7 @@ internal static partial class MatchNow
             if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); p.Card?.Shut(); }
         }
     }
-    // Tactics, Penalties or Opposition Instructions lie over this page, FM's or ours, and begin a little lower: its first line isn't to be seen over theirs, and
+    // Tactics, Set Pieces, Penalties or Opposition Instructions lie over this page, FM's or ours, and begin a little lower: its first line isn't to be seen over theirs, and
     // a player's card isn't left open behind them
     private static VisualElement _over;
     private static void Under(Page p)
@@ -681,7 +681,7 @@ internal static partial class MatchNow
         var f = m.F; string tip = "", does = ""; bool by = false, has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
         if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) (tip, does, by) = NowRule.Tip(Words(item)); }
         if (has && tip == "") return;                                         // FM is changing it
-        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; var who = by ? m.Adviser : _nobody; bool set = has && IsSet(m, tip);
+        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; var who = by ? m.Adviser : _nobody; bool? sure = has ? IsSet(m, tip) : false; if (sure is not { } set) return;      // a moment, with what stood there: not "Do it" first and "Already set" after
         if (tip == d.Advice && does == d.Does && who == d.Adviser && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn && set == f.TipSet) return;
         (d.Advice, d.Does, d.Adviser, d.AdviceAt, d.AdviceOf, f.TipHas, f.TipCan, f.TipBack, f.TipOn, f.TipSet) = (tip, does, who, at, of, has, can, back, on, set); m.Mark("advice");
     }
