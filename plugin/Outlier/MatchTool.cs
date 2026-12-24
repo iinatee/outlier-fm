@@ -20,7 +20,9 @@ namespace Outlier;
 //  * Off, too little room, a fault, a press FM doesn't take: FM's page comes back in its place.
 internal abstract class MatchTool
 {
-    protected const float Grow = 1.434f, Hold = 0.12f, Patient = 6f, Veil = 0.6f;
+    protected const float Hold = 0.12f, Patient = 6f, Veil = 0.6f;
+    // How large a page of ours is drawn at the most: as it is, at the menus' size (945 units from top to bottom); larger only where FM's own size for a match is on
+    internal static float Grown(float high) => high > 1100 ? high / 945f : 1f;
     protected readonly string Part, Setting, Panel;                           // Panel: FM's name of what it opens
     protected MatchTool(string part, string setting, string panel) { Part = part; Setting = setting; Panel = panel; }
 
@@ -33,7 +35,7 @@ internal abstract class MatchTool
     protected sealed class Page
     {
         public VisualElement Panel, First, Cover, Bar, Line, Host, PopHost; public TextElement Words, Who; public string Told = ""; public ClubView View, Pop;
-        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, PopAt; public bool Shown, Built, Veiled, Hid, Given; public string Card = "", Why; public int PopSeen;
+        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, PopAt; public bool Shown, Built, Veiled, Hid, Given; public string Card = "", Why; public int PopSeen;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
     }
@@ -159,7 +161,7 @@ internal abstract class MatchTool
     {
         if (P is not { Built: true } p || count == "" || p.Line?.panel == null) return; if (p.Words?.panel == null) p.Words = p.Line.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); if (p.Words == null) return;
         string said = count + "\n" + who; if (said == p.Told && p.Words.text == count) return; p.Told = said; p.Words.text = count;
-        if (p.Who?.panel == null) { p.Who = Lbl(p.Line, "", 20f, Hex(MatchNowPlan.Soft)); p.Who.style.whiteSpace = WhiteSpace.NoWrap; p.Who.style.flexShrink = 0; p.Who.style.marginLeft = 18; }
+        if (p.Who?.panel == null) { p.Who = Lbl(p.Line, "", 14f, Hex(MatchNowPlan.Soft)); p.Who.style.whiteSpace = WhiteSpace.NoWrap; p.Who.style.flexShrink = 0; p.Who.style.marginLeft = 13; }
         p.Who.text = who;
     }
 
@@ -171,7 +173,14 @@ internal abstract class MatchTool
         var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != p.Line.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width, h = foot - all.y - y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
-        var (lw, lh) = Least; float k = Math.Min(Grow, Math.Min(w / lw, h / lh)); if (k < 0.8f) { Give($"{w:0} x {h:0} is too little room"); return; }
+        var (lw, lh) = Least; float k = Math.Min(Grown(all.height), Math.Min(w / lw, h / lh));
+        if (k < 0.8f)
+        {
+            // one measure of it while FM lays its page out says nothing (MatchShape.Room)
+            if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); } else if (now - p.SmallAt > 1.2f) Give($"{w:0} x {h:0} is too little room, and stays so");
+            return;
+        }
+        p.SmallAt = -1;
         p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; var b = p.PopHost.style; b.left = b.top = 0; b.width = w; b.height = all.height;
         p.View.Zoom = p.Pop.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
@@ -260,8 +269,8 @@ internal abstract class MatchTool
         {
             if (((Vector2)at - d.From).magnitude < Far) return;
             d.On = true; var t = d.Tag = new VisualElement { name = "olr-" + Part + "-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
-            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 14; q.paddingTop = q.paddingBottom = 7; q.backgroundColor = Hex(0x2C3D54);
-            q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 20f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
+            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(0x2C3D54);
+            q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 14f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
         }
         var all = p.Panel.worldBound; d.Tag.style.left = at.x - all.x + 14; d.Tag.style.top = at.y - all.y + 14; var o = At(p, at); string say = Over(d.Who, o.x, o.y) ?? "";
         if (d.Words.text != say) d.Words.text = say;

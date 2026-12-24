@@ -391,10 +391,12 @@ internal static class Fm
         private readonly Bindings.ValueChangedCallback _cb;
         private Bindings.Key _key;
         public bool Open { get; private set; }
+        public Action<TypedValue> Sink;
 
         public Repeated(Action<TypedValue> sink)
         {
-            _act = (_, v) => { if (!Open) return; try { sink(v); } catch (Exception e) { Out.Line($"repeated ask: sink error {Settings.FirstLine(e.Message)}"); } };
+            Sink = sink;
+            _act = (_, v) => { if (!Open) return; try { Sink?.Invoke(v); } catch (Exception e) { Out.Line($"repeated ask: sink error {Settings.FirstLine(e.Message)}"); } };
             _cb = DelegateSupport.ConvertDelegate<Bindings.ValueChangedCallback>(_act);
         }
 

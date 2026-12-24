@@ -305,8 +305,8 @@ internal static class MatchTable
     private static void Name(T t, string who, string way)
     {
         var pic = new VisualElement { pickingMode = PickingMode.Ignore }; pic.AddToClassList($"game-concepts-sub-{way}_small");
-        pic.style.width = 20; pic.style.height = 20; pic.style.marginLeft = 18; pic.style.marginRight = 7; pic.style.flexShrink = 0; t.Line.Add(pic); t.Names.Add(pic);
-        var name = Lbl(t.Line, who, 20f, KeyFindings.Text); name.style.whiteSpace = WhiteSpace.NoWrap; name.style.flexShrink = 0; t.Names.Add(name);
+        pic.style.width = 14; pic.style.height = 14; pic.style.marginLeft = 13; pic.style.marginRight = 5; pic.style.flexShrink = 0; t.Line.Add(pic); t.Names.Add(pic);
+        var name = Lbl(t.Line, who, 14f, KeyFindings.Text); name.style.whiteSpace = WhiteSpace.NoWrap; name.style.flexShrink = 0; t.Names.Add(name);
     }
 
     private static void Plain(T t)

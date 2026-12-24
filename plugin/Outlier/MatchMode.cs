@@ -1,6 +1,8 @@
 using System;
 using FM.Match;
+using FM.UI;
 using HarmonyLib;
+using SI.Core;
 using UnityEngine;
 
 namespace Outlier;
@@ -61,6 +63,29 @@ internal static class MatchMode
             try { h.Patch(AccessTools.Method(typeof(MatchPlaybackController), m), prefix: new HarmonyMethod(typeof(MatchMode), nameof(EndPrefix))); }
             catch (Exception e) { Out.Line($"match: {m} not watched ({e.Message}); the twice-a-second check ends match mode"); }
         }
+        try { h.Patch(AccessTools.PropertySetter(typeof(AdaptiveLayoutsDataHandler), nameof(AdaptiveLayoutsDataHandler.UseMatchScaleSetting)), prefix: new HarmonyMethod(typeof(MatchMode), nameof(ScalePrefix))); }
+        catch (Exception e) { Out.Line($"match: FM's switch for a match's own size not watched ({e.Message}); it is looked at twice a second"); }
+    }
+
+    // ---- the size of a match's interface (0.21) ---------------------------------------------------------------------------------------------------------------
+    // Nathan on 0.20, 24 Dec 2026: "I don't understand why there's such a difference between the zoom of this, and the between-highlight menu. The
+    // scale of the UI should be the same as the out of match menus." FM has two sizes, one for the menus and one for matches (Preferences), and a
+    // switch between them that its match turns on as it begins and off as it ends: 2257 x 945 units on his screen outside of a match, 3237 x 1355
+    // in it. The switch stays off, so a match has the menus' size, and Outlier's templates and pages are drawn for that. [Views] MatchScale.
+    private static int _scaled;
+    private static void ScalePrefix(ref bool value)
+    {
+        try { if (!value || !Settings.On("MatchScale")) return; value = false; if (_scaled++ < 6) Out.Line("match: FM would have gone over to a match's own interface size; it stays at the menus'"); } catch { }
+    }
+    // Should FM have got past that
+    private static void Scale()
+    {
+        try
+        {
+            if (!Settings.On("MatchScale") || ManualSingleton<AdaptiveLayoutsDataHandler>.Instance is not { } sizes || !sizes.UseMatchScaleSetting) return;
+            sizes.UseMatchScaleSetting = false; if (_scaled++ < 6) Out.Line("match: FM had a match's own interface size on; it is off again");
+        }
+        catch (Exception e) { if (_scaled++ < 6) Out.Line("match: the interface size: " + Settings.FirstLine(e.Message)); }
     }
 
     private static void StartPostfix(MatchPlaybackController __instance)
@@ -106,7 +131,7 @@ internal static class MatchMode
         bool alive;
         try { alive = _ctl != null && !_ctl.WasCollected && _ctl.isActiveAndEnabled; }
         catch { alive = false; }
-        if (!alive) End("the match controller is gone or disabled");
+        if (!alive) End("the match controller is gone or disabled"); else Scale();
     }
 
     // From Probe.EndFrame while a match is on: dt = the game frame that just ended, prevOutMs = Outlier's work in it.

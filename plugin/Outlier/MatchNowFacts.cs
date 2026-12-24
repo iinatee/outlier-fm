@@ -15,7 +15,7 @@ internal sealed class NowMan
     public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public bool Home;    // Rec: FM's number of the player
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
-    public bool Yellow, Red, Hurt;
+    public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
     public double Fit = double.NaN; public string Mood = "", Doing = ""; public int MoodLevel = -1;
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);

@@ -3,7 +3,7 @@
 The Player column of the Team Shape table was half empty: this match goes there. The view FM shows in a match ("Selection Info") becomes
 Match view: fitness, rating, passes, distance, goals, assists, what stands out, mood, form and season. FM has columns for few of these,
 so the table gets some of our own; every figure is FM's, off the player as the match knows him. Views saved by the player are files of
-FM's on the PC with columns of their own, and stay. The table is laid out at a match's size (see matchbars.py): FM's cells for a match,
+FM's on the PC with columns of their own, and stay. The table's rows are 28 units high: FM's cells for a match,
 which no other screen uses, are made larger in place, so a saved view reads as well too. The view's menu, substitutions and stoppages
 left and the competition's rules share the foot. Under it, what waits for Confirm is written out beside Cancel, Undo and Confirm Changes.
 
@@ -21,7 +21,7 @@ from overview import Build, _fn, _swap_arg
 from pitch import FACE, GROUND, PICTURE, RING, WIDE, Inline, Share, _instance, _path
 from popup import Unexpected, _classes, _cut, _data, _only, _open, _set
 
-ROW, FIELD = 40.5, 33.0                             # a player's row in a match, and what is boxed in it
+ROW, FIELD = 28.0, 23.0                             # a player's row in a match, and what is boxed in it
 QUIET, PLAIN = ('body-lg-regular', 'global-text-secondary'), ('body-lg-regular', 'global-text-primary')
 FACTORY, MATCH_PLAYER = 'TacticTeamSelectionTableFactoryInMatch', 1835103332
 
@@ -55,15 +55,15 @@ COLUMNS = {
 HEADS = {k: v[0] for k, v in COLUMNS.items()}       # what the plugin writes over FM's nearest words (playerviews.py puts them on its list)
 
 # (column, width, share of the room that is left, dropped first when there is no room: 0 never)
-WHO = (('name', 366, 1.0, 0), ('inf', 64, 0, 0))
-REST = (('olr-md-places', 212, 0, 7), ('olr-md-fitness', 204, 0, 0), ('olr-md-rating', 84, 0, 0), ('olr-md-passes', 98, 0, 3), ('olr-md-distance', 108, 0, 4),
-        ('olr-md-goals', 82, 0, 0), ('olr-md-assists', 88, 0, 1), ('olr-md-says', 330, 1.6, 6), ('olr-md-mood', 178, 0, 2), ('olr-md-form', 98, 0, 8),
-        ('olr-md-season', 88, 0, 5))
+WHO = (('name', 255, 1.0, 0), ('inf', 45, 0, 0))
+REST = (('olr-md-places', 148, 0, 7), ('olr-md-fitness', 142, 0, 0), ('olr-md-rating', 59, 0, 0), ('olr-md-passes', 68, 0, 3), ('olr-md-distance', 75, 0, 4),
+        ('olr-md-goals', 57, 0, 0), ('olr-md-assists', 61, 0, 1), ('olr-md-says', 230, 1.6, 6), ('olr-md-mood', 124, 0, 2), ('olr-md-form', 68, 0, 8),
+        ('olr-md-season', 61, 0, 5))
 VIEW = 'TacticTeamSelectionTableView%sSelectionInfoInMatch'
 VIEWS = {
-    VIEW % 'Overview': (('overview-position', 112, 0, 0), ('ip-role', 140, 0, 0), ('oop-role', 140, 0, 0)) + WHO + REST,
-    VIEW % 'Possession': (('picked-position', 112, 0, 0), ('picked-role', 140, 0, 0)) + WHO + REST,
-    VIEW % 'Both': (('ip-position', 112, 0, 0), ('oop-position', 112, 0, 0)) + WHO + REST,
+    VIEW % 'Overview': (('overview-position', 78, 0, 0), ('ip-role', 98, 0, 0), ('oop-role', 98, 0, 0)) + WHO + REST,
+    VIEW % 'Possession': (('picked-position', 78, 0, 0), ('picked-role', 98, 0, 0)) + WHO + REST,
+    VIEW % 'Both': (('ip-position', 78, 0, 0), ('oop-position', 78, 0, 0)) + WHO + REST,
 }
 
 
@@ -126,31 +126,31 @@ class Figures(Page):
 class Cell(Figures):
     def __init__(self, ctx, key, *values, start=0):
         super().__init__(ctx, CELLS[key][0], True, 1796000000 + 20000 * list(CELLS).index(key))
-        self.line = self.row(self.expect(*values), 'OlrCell', height=ROW, justify_content='flex-start', **_pad(0, 8, 0, 6))
+        self.line = self.row(self.expect(*values), 'OlrCell', height=ROW, justify_content='flex-start', **_pad(0, 6, 0, 4))
 
 
 @_on(GAMEWORLD, 'Match > Tactics: the cells of this match\'s columns')
 def cells(ctx):
     done = []
     # FM's own words: the places a player knows, what stands out in his game
-    c = Cell(ctx, 'text', 'words'); r = c.say(c.line, 'words', 18, QUIET, flex_grow=1, flex_basis=0.0, flex_shrink=1, min_width=0.0, text_align='middle-left'); _set(c.t, r, SquashToFit=1); done.append(c)
+    c = Cell(ctx, 'text', 'words'); r = c.say(c.line, 'words', 13, QUIET, flex_grow=1, flex_basis=0.0, flex_shrink=1, min_width=0.0, text_align='middle-left'); _set(c.t, r, SquashToFit=1); done.append(c)
 
     # how fit he is, as the squad bar has it, with the figure
-    c = Cell(ctx, 'fitness', 'player'); c.fitness(c.line, 'player.Condition', height=9.0, flex_grow=1, flex_basis=0.0, margin_right=11.0)
-    c.write(c.line, INT + '%', 18, 'player.Condition', classes=QUIET, width=50.0, flex_shrink=0, margin_right=10.0, text_align='middle-left'); done.append(c)
+    c = Cell(ctx, 'fitness', 'player'); c.fitness(c.line, 'player.Condition', height=6.0, flex_grow=1, flex_basis=0.0, margin_right=8.0)
+    c.write(c.line, INT + '%', 13, 'player.Condition', classes=QUIET, width=35.0, flex_shrink=0, margin_right=7.0, text_align='middle-left'); done.append(c)
 
     for key, fmt in (('rating', '[%fraction#1-1.1]'), ('season', '[%fraction#1-1.2]')):
-        c = Cell(ctx, key, 'value'); c.rated('value', fmt, 24 if key == 'rating' else 21); done.append(c)
+        c = Cell(ctx, key, 'value'); c.rated('value', fmt, 17 if key == 'rating' else 15); done.append(c)
 
     # passes and distance: nothing for a man on the bench
     c = Cell(ctx, 'passes', 'player'); box = c.there(c.line, 'player.MatchRating')
-    c.write(box, INT + '/[%number#2]', 19, 'player.Stats.PassCompleted', 'player.Stats.PassAttempts'); done.append(c)
+    c.write(box, INT + '/[%number#2]', 13, 'player.Stats.PassCompleted', 'player.Stats.PassAttempts'); done.append(c)
     c = Cell(ctx, 'distance', 'player'); box = c.there(c.line, 'player.MatchRating')
-    c.write(box, '[%distance#1]', 19, ('player.Stats.DistanceRan', 'distance (input in kilometres)')); done.append(c)
+    c.write(box, '[%distance#1]', 13, ('player.Stats.DistanceRan', 'distance (input in kilometres)')); done.append(c)
 
     # goals, assists: the number, a dash for one who plays without, nothing on the bench
     c = Cell(ctx, 'count', 'number', 'rating'); none, some = c.b.count(c.there(c.line, 'rating'), 'number', 4, 0, 'flex-no-shrink-class', inner=())
-    _set(c.t, _parent(c.t, some), name='OlrCount'); c.say(some, 'number', 20, ('body-lg-strong', 'global-text-primary')); c.write(none, '-', 19, classes=QUIET, opacity=0.6); done.append(c)
+    _set(c.t, _parent(c.t, some), name='OlrCount'); c.say(some, 'number', 14, ('body-lg-strong', 'global-text-primary')); c.write(none, '-', 13, classes=QUIET, opacity=0.6); done.append(c)
 
     # how he looks, where it is not simply normal or calm (steps 12 and 13 of FM's table)
     c = Cell(ctx, 'mood', 'player'); s = 'BodyLanguageCell'; f = c.tree(s); at = 'player.BodyLanguage.InteractionBodyLanguageLevel'
@@ -158,14 +158,14 @@ def cells(ctx):
     for step in (12, 13): host = c.b.count(host, at, 2, step, 'flex-no-shrink-class', inner=())[0]; _set(c.t, _parent(c.t, host), name=f'OlrNot{step}')
     pill = c.copy(host, s, _only((r for r in f.children(_only((r for r in f.refs if _kind(f, r) == 'BindingExpect'), 'mood'))), 'mood in its colour'))
     for r in _all(c.t, pill):
-        if _kind(c.t, r) == 'SIImage': c.put(r, width=19.0, height=19.0, margin_right=7.0)
-        elif _kind(c.t, r) == 'SIText': c.put(r, font_size=18.0, white_space='nowrap', **_gap(), **_pad(0))
-    c.put(c.t.children(pill)[0], height=28.0, **_round(14.0), **_pad(0, 13, 0, 9)); done.append(c)
+        if _kind(c.t, r) == 'SIImage': c.put(r, width=13.0, height=13.0, margin_right=5.0)
+        elif _kind(c.t, r) == 'SIText': c.put(r, font_size=13.0, white_space='nowrap', **_gap(), **_pad(0))
+    c.put(c.t.children(pill)[0], height=20.0, **_round(10.0), **_pad(0, 9, 0, 6)); done.append(c)
 
     # the last five matches, FM's bars, wider (.olr-mt in matchday.uss)
     c = Cell(ctx, 'form', 'player'); s = 'PlayerLastFiveMatchesChartFormCell'; f = c.tree(s)
     names = c.under(c.line, 'OlrForm', matchratinglist='player.Person.LastFiveMatchesForm.LastFiveMatchesList', player='player.Person')
-    c.put(names, height=26.0, flex_grow=0); bars = c.bare(names, s, _only((r for r in f.refs if _kind(f, r) == 'StreamedObjectList'), 'bars'), 'OlrFormBars', ['player-form-fixed-bars'], width=70.0, height=26.0)
+    c.put(names, height=18.0, flex_grow=0); bars = c.bare(names, s, _only((r for r in f.refs if _kind(f, r) == 'StreamedObjectList'), 'bars'), 'OlrFormBars', ['player-form-fixed-bars'], width=49.0, height=18.0)
     _set(c.t, bars, FixedElementSize=13.0); done.append(c)
     for c in done: c.save()
     return f'{len(done)} cells'
@@ -177,13 +177,13 @@ def _all(t, rid):
     return out
 
 
-# ---------------------------------------------------------------- FM's own cells of a match, at a match's size
+# ---------------------------------------------------------------- FM's own cells of a match, in rows of that height
 def _pill(ctx):
     """the position in its colour, or a substitute's number"""
     t = _open(ctx, 'PlayerPickedPositionCellInMatch'); ink = Inline(ctx, t)
     ink.put(_only((r for r in t.refs if _kind(t, r) == 'BindingRemapper'), 'names'), height=ROW)
-    ink.put(_only(t.with_class('buttons-button-tactics-picked-position'), 'pill'), height=FIELD, flex_shrink=1, **_gap((ROW - FIELD) / 2, 10, (ROW - FIELD) / 2, 4))
-    for n in ('StartingXI', 'Pick', 'Sub'): ink.put(_only(t.named(n), n), font_size=18.0, white_space='nowrap')
+    ink.put(_only(t.with_class('buttons-button-tactics-picked-position'), 'pill'), height=FIELD, flex_shrink=1, **_gap((ROW - FIELD) / 2, 7, (ROW - FIELD) / 2, 3))
+    for n in ('StartingXI', 'Pick', 'Sub'): ink.put(_only(t.named(n), n), font_size=13.0, white_space='nowrap')
     ink.save(); t.save()
 
 
@@ -192,10 +192,10 @@ def _role(ctx):
     t = _open(ctx, 'PlayerPickedRoleCellInMatch'); ink = Inline(ctx, t)
     ink.put(_only((r for r in t.children(_only((r for r in t.refs if _kind(t, r) == 'UXML'), 'root'))), 'cell'), height=ROW)
     split = _only(t.named('buttons-hybrid-split-button'), 'role and arrow'); left, right = t.children(split); button = _only(t.with_class('player-role-dropdown-left'), 'role')
-    ink.put(split, align_items='center', height=FIELD, flex_grow=0, margin_top=(ROW - FIELD) / 2, **_pad(0, 8, 0, 0)); ink.put(left, flex_grow=1, flex_basis=0.0, min_width=0.0)
-    ink.put(button, width=None, height=FIELD, align_self='stretch', **_pad(0, 2))
-    ink.put(_only((r for r in _all(t, button) if _kind(t, r) == 'SIText'), 'role in letters'), font_size=17.0, white_space='nowrap')
-    ink.put(_only(t.with_class('player-role-dropdown-right'), 'arrow'), height=FIELD, width=30.0); ink.put(right, flex_shrink=0)
+    ink.put(split, align_items='center', height=FIELD, flex_grow=0, margin_top=(ROW - FIELD) / 2, **_pad(0, 6, 0, 0)); ink.put(left, flex_grow=1, flex_basis=0.0, min_width=0.0)
+    ink.put(button, width=None, height=FIELD, align_self='stretch', **_pad(0, 1.5))
+    ink.put(_only((r for r in _all(t, button) if _kind(t, r) == 'SIText'), 'role in letters'), font_size=12.0, white_space='nowrap')
+    ink.put(_only(t.with_class('player-role-dropdown-right'), 'arrow'), height=FIELD, width=21.0); ink.put(right, flex_shrink=0)
     ink.save(); t.save()
 
 
@@ -205,32 +205,32 @@ def _man(ctx):
     row = _only((r for r in t.children(_only((r for r in t.refs if _kind(t, r) == 'UXML'), 'root'))), 'cell'); parts = t.children(row); shirt, split = parts[-2:]
     if _kind(t, shirt) != 'SIVisible' or 'buttons-hybrid-split-button' not in _classes(t, split): raise Unexpected('no shirt before the name')
     at = len(parts) - 2                                     # its components come first
-    ink.put(row, height=ROW, padding_left=2.0)
+    ink.put(row, height=ROW, padding_left=1.5)
     # FM shows or hides the shirt as the player set it; the number it held stays with the face
     _cut(t, shirt)
-    face = b.names(row, name='OlrManFace', person='player'); _move(t, face, row, at); ink.put(face, width=33.0, height=33.0, flex_shrink=0, **_gap(0, 0, 0, 0))
+    face = b.names(row, name='OlrManFace', person='player'); _move(t, face, row, at); ink.put(face, width=23.0, height=23.0, flex_shrink=0, **_gap(0, 0, 0, 0))
     like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') and not t.children(r))
     pic = _instance(t, face, like, *PICTURE, b._id(), ['thumbnails-alt-person-picture-property-1-32px'])
-    ink.put(pic, width=33.0, height=33.0, max_width=33.0, max_height=33.0, flex_shrink=0, background_color=GROUND, **_edge(1.5, RING), **_round(16.5))
+    ink.put(pic, width=23.0, height=23.0, max_width=23.0, max_height=23.0, flex_shrink=0, background_color=GROUND, **_edge(1.0, RING), **_round(11.5))
     number = b.text(row, 'binding.SquadNumber', *QUIET); _move(t, number, row, at + 1); _set(t, number, name='OlrManNo')      # MatchShape.cs knows a row by it
-    ink.put(number, font_size=18.0, width=38.0, flex_shrink=0, text_align='middle-right', white_space='nowrap', **_gap(0, 6, 0, 0), **_pad(0))
+    ink.put(number, font_size=13.0, width=26.0, flex_shrink=0, text_align='middle-right', white_space='nowrap', **_gap(0, 4, 0, 0), **_pad(0))
     at += 2
     for name, path, way in (('OlrManOn', 'binding.MatchWasSubbedOn', 'on'), ('OlrManOff', 'binding.MatchWasSubbedOff', 'off')):
         like_on = _only((r for r in q.refs if _kind(q, r) == 'SIVisible' and (_data(q, r)['Binding'].get('m_direct') or {}).get('Path', {}).get('m_path') == 'playerinfo.MatchWasSubbedOn'), 'came on')
         seen = _bare(t, q, like_on, row, b._id(), [], name); _data(t, seen)['Binding']['m_direct']['Path']['m_path'] = path
-        _move(t, seen, row, at); at += 1; ink.put(seen, width=None, flex_grow=0, flex_shrink=0, margin_right=2.0)
-        ink.put(b.box(seen, f'game-concepts-sub-{way}_small', name=name + 'Picture'), width=19.0, height=19.0)
+        _move(t, seen, row, at); at += 1; ink.put(seen, width=None, flex_grow=0, flex_shrink=0, margin_right=1.5)
+        ink.put(b.box(seen, f'game-concepts-sub-{way}_small', name=name + 'Picture'), width=13.0, height=13.0)
     # the name without a box round it; the hover icon and the list of players are FM's
-    ink.put(split, height=ROW - 4.0, flex_grow=1, flex_shrink=1, min_width=0.0, **_gap(0, 0, 0, 0))
-    button = _only(t.with_class('player-cell-button'), 'name'); ink.put(button, height=ROW - 4.0, flex_shrink=1, background_color=CLEAR, **_edge(0.0, CLEAR), **_pad(0, 6, 0, 2))
+    ink.put(split, height=ROW - 3.0, flex_grow=1, flex_shrink=1, min_width=0.0, **_gap(0, 0, 0, 0))
+    button = _only(t.with_class('player-cell-button'), 'name'); ink.put(button, height=ROW - 3.0, flex_shrink=1, background_color=CLEAR, **_edge(0.0, CLEAR), **_pad(0, 4, 0, 1.5))
     for r in _all(t, button):
-        if _kind(t, r) == 'SIText': ink.put(r, font_size=20.0, white_space='nowrap', flex_grow=1, flex_shrink=1, **_gap()); _set(t, r, SquashToFit=1)
+        if _kind(t, r) == 'SIText': ink.put(r, font_size=14.0, white_space='nowrap', flex_grow=1, flex_shrink=1, **_gap()); _set(t, r, SquashToFit=1)
     arrow = _only((r for r in _all(t, split) if 'buttons-hybrid-split-button-right' in _classes(t, r)), 'arrow')
-    ink.put(arrow, height=ROW - 4.0, width=30.0, background_color=CLEAR, opacity=0.65, **_edge(0.0, CLEAR))
+    ink.put(arrow, height=ROW - 3.0, width=21.0, background_color=CLEAR, opacity=0.65, **_edge(0.0, CLEAR))
     ink.save(); t.save()
 
 
-@_on(GAMEWORLD, "Match > Tactics: position, roles and player at a match's size, the player with his face")
+@_on(GAMEWORLD, "Match > Tactics: position, roles and player in a row, the player with his face")
 def fm_cells(ctx):
     for part in (_pill, _role, _man): part(ctx)
     return '3 cells'
@@ -300,13 +300,13 @@ def table(ctx):
     p = _twin(ctx, TABLE, TWIN[0]); t = p.t
     top, rows = _only(t.named('Top'), 'menu row'), _only(t.named('Table'), 'table'); column = _parent(t, top); rules = _only((r for r in t.children(column) if r not in (top, rows)), 'rules')
     menu = _only((r for r in t.children(top) if t.refs[r]['data'].get('m_TemplateAlias') == 'TableViewDropdown'), 'view menu')
-    foot = p.box(column, 'OlrMatchFoot', ['row-direction-normal', 'olr-mf'], min_height=60.0, flex_shrink=0, border_top_width=1.5, border_top_color=(0.165, 0.204, 0.259, 1.0), align_items='center', **_pad(4, 18, 4, 14))
+    foot = p.box(column, 'OlrMatchFoot', ['row-direction-normal', 'olr-mf'], min_height=42.0, flex_shrink=0, border_top_width=1.0, border_top_color=(0.165, 0.204, 0.259, 1.0), align_items='center', **_pad(3, 13, 3, 10))
     _move(t, menu, foot)
     # FM's lines under each number say it a second time: the number and its word are enough
     for path, words, total in (('Tactic.SubsRemaining', 'substitutions left', 'Tactic.TotalSubsAllowed'), ('Tactic.StoppagesRemaining', 'stoppages left', 'Tactic.TotalStoppagesAllowed')):
-        some = p.b.count(foot, total, 4, 0, 'flex-no-shrink-class', inner=())[1]; _set(t, _parent(t, some), name='OlrLeftOf'); line = p.row(some, 'OlrLeft', margin_left=26.0)
-        p.say(line, path, 20, ('body-lg-strong', 'global-text-primary'), margin_right=7.0); p.write(line, words, 19, classes=QUIET)
-    box = p.box(foot, 'OlrMatchRules', flex_grow=1, flex_basis=0.0, margin_left=40.0); _move(t, rules, box); _cut(t, top)
+        some = p.b.count(foot, total, 4, 0, 'flex-no-shrink-class', inner=())[1]; _set(t, _parent(t, some), name='OlrLeftOf'); line = p.row(some, 'OlrLeft', margin_left=18.0)
+        p.say(line, path, 14, ('body-lg-strong', 'global-text-primary'), margin_right=5.0); p.write(line, words, 13, classes=QUIET)
+    box = p.box(foot, 'OlrMatchRules', flex_grow=1, flex_basis=0.0, margin_left=28.0); _move(t, rules, box); _cut(t, top)
     p.put(rows, padding_top=0.0); p.save()
 
     # in its place: the same element, so what FM gives it (this match's list of views, columns and rows) stays with it
@@ -324,10 +324,9 @@ def table(ctx):
 def bar(ctx):
     t = _open(ctx, 'MatchCommentaryBarWithButtons'); b = Build(ctx, t); b.uid = 1798000000; ink = Inline(ctx, t)
     said = _only((r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'MatchCommentaryBar'), 'commentary'); row = _parent(t, said); buttons = _only((r for r in t.children(row) if r != said), 'buttons')
-    ink.put(row, min_height=62.0, **_round(9.0), **_pad(6, 14, 6, 20))
+    ink.put(row, min_height=43.0, **_round(6.0), **_pad(4, 10, 4, 14))
     waits = b.when(row, 'Tactic.CanRevert', 'flex-no-shrink-class', inner=(), name='OlrWaits'); _move(t, _parent(t, waits[1]), row, 0)
-    line = b.box(waits[1], 'row-direction-normal', name='OlrWaitLine'); ink.put(line, align_items='center', margin_right=24.0)
-    text = b.words(line, 'Changes wait for Confirm', 'body-lg-strong', 'global-text-primary'); _set(t, text, name='OlrWaitText'); ink.put(text, font_size=20.0, white_space='nowrap', **_gap())
-    # FM's buttons as they are, drawn at a match's size from their right end; the commentary leaves them the room
-    t.add_class(buttons, 'olr-match-larger'); ink.put(said, margin_right=230.0, flex_shrink=1, min_width=0.0)
+    line = b.box(waits[1], 'row-direction-normal', name='OlrWaitLine'); ink.put(line, align_items='center', margin_right=17.0)
+    text = b.words(line, 'Changes wait for Confirm', 'body-lg-strong', 'global-text-primary'); _set(t, text, name='OlrWaitText'); ink.put(text, font_size=14.0, white_space='nowrap', **_gap())
+    ink.put(said, flex_shrink=1, min_width=0.0)        # the commentary leaves FM's buttons their room
     ink.save(); t.save(); return True

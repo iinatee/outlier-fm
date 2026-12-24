@@ -14,9 +14,9 @@ internal sealed class NowSaid
 {
     public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "";
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();
-    public double Rating = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
+    public double Rating = double.NaN, Total = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
     public bool? Yellow, Red, Hurt;
-    public object Row;                                                        // FM's own of it
+    public object Row, Who;                                                   // FM's own of it, and of the player
 }
 
 internal sealed class NowBook
@@ -51,9 +51,10 @@ internal sealed class NowBook
         if (r.P.Is || r.P.Ref != null && !m.P.Is) m.P = r.P;
         if (r.Shirt != "") m.Shirt = r.Shirt;
         if (r.Pos != 0) m.Pos = r.Pos;
-        if (r.Rec >= 0) m.Rec = r.Rec;
+        if (r.Rec >= 0) m.Rec = r.Rec; if (r.Who != null) m.Who = r.Who;
         for (int i = 0; i < m.V.Length; i++) if (!double.IsNaN(r.V[i])) m.V[i] = r.V[i];
-        if (NowRule.Mark(r.Rating) is > 0 and var mark) m.Rating = mark;
+        // the mark on FM's squad bar; that of its list of figures, which may be another, only where there is none
+        if (NowRule.Mark(r.Rating) is > 0 and var mark) { m.Rating = mark; m.Marked = true; } else if (!m.Marked && NowRule.Mark(r.Total) is > 0 and var total) m.Rating = total;
         if (r.On > 0) m.On = (int)r.On;
         if (r.Off > 0) m.Off = (int)r.Off;
         if (!double.IsNaN(r.Fit)) m.Fit = r.Fit;

@@ -6,9 +6,6 @@ HOW. FM's card stays (what opens and closes it, its shade, the screen behind tha
 (tactics.py), which work off that page as long as they are told `tactic`, here the match's own. FM's own card stays where it is opened
 outside a match (tactic.IsDuringMatch), and at 16:9.
 
-It is laid out at the size of FM's menus, for which the parts and their rules were made, and drawn larger as a whole
-(.olr-match-grown): a match has a third more units on the same screen.
-
 "Confirm Changes" keeps what was chosen, as the screen behind does: FM puts it in at the next break in play, and says so in the bar.
 "Cancel" puts everything back; it is shown and done by the plugin (CardCancel.cs), as on the roles and the player instructions. The
 plugin (MatchChanges.cs) also writes what was changed at the foot and beside each instruction.
@@ -22,7 +19,6 @@ from tactics import (ACROSS, ATTACK_CHANGE, BEHAVIOUR, BIG, BUILD_UP, CARD_NO_GR
                      RECEPTION, RUNS_LIST, SET_PIECES, SHOTS, SIDES, TACKLING, TEMPO, THROUGH, THROUGH_LIST, TIME, TRAP, UNDERLAP, WIDTH, Parts, _kind,
                      chosen, inset, opens, outset, row_of, set_here, set_picture, title, wide)
 
-GROWN = 1.434                                     # FM's units in the menus to those in a match, on his screen (.olr-match-grown)
 PAGE_WIDE, HEAD, ROW, LAST, FOOT = 1660.0, 46.0, 76.0, 104.0, 62.0
 SIDE, BETWEEN, COLUMN = 22.0, 24.0, 514.0         # beside the page; between two columns; a column
 PICTURE = (66.0, 48.0)
@@ -136,8 +132,8 @@ def card(ctx):
     t.refs[two]['data']['m_Children'] = [{'rid': fms}]; t.refs[fms]['data']['m_Parent'] = {'rid': two}
     # the size is on what is in the card: FM's card is as large as the screen, with its shade, and its frame shrinks to what it holds
     new = p.instance(two, CARD_NO_GRID, 'OlrMatchCard', ['base-template-grow'])
-    room = p.box(new, 'OlrMatchRoom', width=PAGE_WIDE * GROWN, height=PAGE_HIGH * GROWN, margin_top=-UP, flex_grow=0, flex_shrink=0)
-    page = p.box(room, 'OlrInstructions', ['olr-match-grown'], position='absolute', left=0.0, top=0.0, width=PAGE_WIDE, height=PAGE_HIGH)
+    room = p.box(new, 'OlrMatchRoom', width=PAGE_WIDE, height=PAGE_HIGH, margin_top=-UP, flex_grow=0, flex_shrink=0)
+    page = p.box(room, 'OlrInstructions', position='absolute', left=0.0, top=0.0, width=PAGE_WIDE, height=PAGE_HIGH)
     _data(t, room)['pickingMode'] = 1; _data(t, room)['pickingMode_UxmlAttributeFlags'] = 1
     body = p.box(page, 'OlrBody', ['row-direction-normal'], padding_left=SIDE, padding_right=SIDE, **EVEN)
     c = _column(p, body, True, True)
@@ -163,4 +159,4 @@ def card(ctx):
         b = p.button(foot, name, message, ['buttons-controls-pc-default--active-true', *look], width=w, height=34.0, flex_shrink=0, align_items='center', justify_content='center',
                      **outset(margin_left=12.0), **inset(0.0), **(dict(visibility='hidden') if not message else {}))
         p.words(b, words_, ['body-md-strong', 'global-text-primary', 'sitext-hover-cursor'], margin_left=0.0, margin_right=0.0, white_space='nowrap')
-    p.save(); return f'27 instructions, {PAGE_WIDE * GROWN:.0f} x {PAGE_HIGH * GROWN:.0f}'
+    p.save(); return f'27 instructions, {PAGE_WIDE:.0f} x {PAGE_HIGH:.0f}'

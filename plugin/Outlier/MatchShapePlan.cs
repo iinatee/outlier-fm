@@ -6,7 +6,7 @@ namespace Outlier;
 
 // Where everything beside the pitch stands on Tactics in a match, as drawn (Fm Skin/screens/matchday-overhaul/v2, drawing 4): who is on, who sits
 // on the bench, and at the right what could be changed, what is left to change, what is at work and who stands out on the other side. In the menus'
-// units; MatchShape draws it 1.434 times as large (Bx.Zoom). The pitch, the row over it and the bar under it are FM's own.
+// units. The pitch, the row over it and the bar under it are FM's own.
 internal static class MatchShapePlan
 {
     internal const float SideW = 468, MinW = 1000, NeedH = 640, Gap = 26;
