@@ -141,10 +141,20 @@ def test_a_hidden_tab_is_one_whose_condition_never_holds():
     """FM shows a tab when all its conditions hold (PanelSubtabInfo.get_Condition) but looks pages up without asking them; the
     conditions FM had are taken off, or one that FM never answers would hold up the whole bar (AreAllSubtabsReady)"""
     e = {'name': 'x', 'ChildList': [1], 'PropertyValue': {'m_conditionGates': [{'old': 1}], 'm_conditionArgs': [{'old': 1}], 'm_isPossiblePrimaryOverride': 1}}
-    h = N.never(e)
-    assert h['PropertyValue']['m_conditionGates'] == [{'m_binding': {'m_path': 'const.False'}, 'm_mode': 0, 'm_invert': 0, 'm_operator': 0, 'm_value': 0}]
+    h = N.never(e, 'Squad')
+    assert h['PropertyValue']['m_conditionGates'] == [{'m_binding': {'m_path': 'const.Eighteen'}, 'm_mode': 1, 'm_invert': 0, 'm_operator': 2, 'm_value': -1}]
     assert h['PropertyValue']['m_conditionArgs'] == [] and h['ChildList'] == [] and h['PropertyValue']['m_isPossiblePrimaryOverride'] == 0
     assert e['PropertyValue']['m_conditionGates'] == [{'old': 1}]                      # FM's own entry is left as it was
+
+
+def test_no_two_pages_wait_for_the_same_condition():
+    """in 0.21 Squad had no tabs and Finances kept those of Tactics: every hidden page asked for const.False, and a list that FM
+    fills again takes such an ask away from all the others (navigation.py NEVER)"""
+    assert set(N.SPARE) == {key for key, *_ in N.MAIN if _hidden(key)} and len(set(N.SPARE.values())) == len(N.SPARE)
+    assert not set(N.SPARE.values()) & {'True', 'False', 'NullRef', 'EmptyString', 'Zero', 'One'}
+    def page(key, *paths): return key, 1, key, [({'PropertyValue': {'m_conditionGates': [{'m_binding': {'m_path': p}} for p in paths]}}, [])]
+    assert N.shared([page('Squad', 'const.False'), page('News', 'const.false')]) == ['const.false']
+    assert N.shared([page('Squad', 'a', 'a'), page('News', 'b')]) == []
 
 
 def test_every_page_in_the_list_has_a_tooltip():

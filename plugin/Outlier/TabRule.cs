@@ -1,0 +1,19 @@
+namespace Outlier;
+
+// 0.21.3: when the top bar still has the tabs of the page before (TabLists.cs). No FM types here.
+internal static class TabRule
+{
+    internal enum Do { Nothing, Hide, AskAgain, Show }
+
+    private static readonly float[] Wait = { 0.6f, 2f, 5f };
+
+    // ready: FM has every answer for the open page's tabs; shown: they are the ones in the bar; waited: seconds since the page's list
+    // came up; asked: how often its list was filled again; ours: the list is one of navigation.py's
+    internal static Do Next(bool ready, bool shown, float waited, int asked, bool ours)
+    {
+        if (ready) return shown ? Do.Nothing : Do.Show;
+        // a page whose own tabs stand there, being filled anew: FM changes them in place
+        if (ours && asked < Wait.Length && waited >= Wait[asked]) return Do.AskAgain;
+        return shown ? Do.Nothing : Do.Hide;
+    }
+}

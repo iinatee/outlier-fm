@@ -38,6 +38,8 @@ internal static class Marks
     private static List<MarkBook.Row> _rows = new();
     private static readonly Dictionary<string, (string Name, BookmarkInfo Info)> Fms = new();
     private static GameWorldTabsAndBookmarksModule _module;
+    // FM's part that fills the top bar, null until it was found (TabLists)
+    internal static GameWorldTabsAndBookmarksModule Module => _module;
     private static string _drawn, _lit, _sig = "", _career = "";
     private static bool _broken, _shaky, _more;
     private static float _lookAt, _hereAt = -1f, _triedAt = -1f, _since;
