@@ -177,7 +177,8 @@ internal static class LastMatchPlan
     // The names beside the goals, against their own dot: free of the lines, the other names and dots, and nearer to no other goal; the
     // minute alone where "Goal" has no room, and no room at all: the dot alone. (0.21.6: "Goal 7'" stood at the goals of 16' and 18'.)
     private const int Over0 = 2;                                             // above, ending over its dot: another goal is close on the right (0.21.7: "6'" beside "Goal 8'")
-    private static readonly (int Side, float Down)[] Beside = { (-1, 0f), (-1, -14f), (0, -18f), (1, -14f), (1, -18f), (1, 14f), (0, 18f), (-1, 14f), (1, 0f), (Over0, -18f) };
+    private static readonly (int Side, float Down)[] Beside = { (-1, 0f), (-1, -14f), (0, -18f), (1, -14f), (1, -18f), (1, 14f), (0, 18f), (-1, 14f), (1, 0f), (Over0, -18f),
+        (Over0, -22f), (Over0, -26f), (1, -22f), (1, -30f), (Over0, -32f) };      // higher, over a line that climbs right after the goal (0.22.0: "4'")
     internal static List<Tag> Tags(IReadOnlyList<Goal> goals, float x0, float x1, float y0, float y1, IReadOnlyList<(float L, float T, float R, float B)> lines = null, float size = 12f)
     {
         var taken = new List<(float L, float T, float R, float B)>();

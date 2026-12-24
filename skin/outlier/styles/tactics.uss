@@ -24,6 +24,16 @@
     --buttons-toggle-active-primary-hover: #86603F;
 }
 
+/* The arrow beside a player on the pitch, for the way his role goes: left in possession, right out of it. FM's are pink and teal, and
+   teal is what the other side has here */
+.tactic_icons-player_role_movement-ip-colour.tactic_icons-player_role_movement-ip-colour.tactic_icons-player_role_movement-ip-colour {
+    -unity-background-image-tint-color: #9BD8D0;
+}
+
+.tactic_icons-player_role_movement-oop-colour.tactic_icons-player_role_movement-oop-colour.tactic_icons-player_role_movement-oop-colour {
+    -unity-background-image-tint-color: #D9B596;
+}
+
 .olr-side-word.olr-side-word.olr-side-word {
     color: var(--olr-side-word);
 }

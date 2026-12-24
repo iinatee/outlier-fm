@@ -238,6 +238,7 @@ def fm_cells(ctx):
 
 # ---------------------------------------------------------------- the men on the pitch
 MATE, FIT = 'position.MatchPlayer', 5.0              # there while a match is on, as FM's own mark of a yellow card asks; the bar under his name
+WHOLE = dict(position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0)
 
 
 def _mark(ctx, name):
@@ -253,14 +254,16 @@ def _mark(ctx, name):
         if at is not None: _move(t, rid, parent, at)
         return rid
 
-    def instead(rid, new):
+    def instead(rid, new, **style):
         """what stands at rid is there only without a match"""
-        row = _parent(t, rid); _move(t, rid, also(row, new, t.children(row).index(rid), 1, flex_shrink=0))
+        row = _parent(t, rid); _move(t, rid, also(row, new, t.children(row).index(rid), 1, **(style or dict(flex_shrink=0))))
 
     for face in t.named('ShirtAndRoleMovements'):
         # FM's yellow card stands to the right of him, where his rating goes
         card = _only((r for r in t.children(face) if _kind(t, r) == 'SIVisible' and _path(t, r) == 'position.matchplayer'), 'card')
-        for way in ('IPRoleRemapper', 'OOPRoleRemapper'): instead(_only(t.named(way), way), 'OlrWay' + way[:3].rstrip('R'))
+        # FM places the ways he runs from the edges of what they are in (4 from the left, 4 from the right), so that has to stay as
+        # wide as the marker: in an element without a size of its own they came out over and behind his face (0.21 to 0.22)
+        for way in ('IPRoleRemapper', 'OOPRoleRemapper'): instead(_only(t.named(way), way), 'OlrWay' + way[:3].rstrip('R'), **WHOLE)
         # his rating stands clear of FM's button for his instructions, which is 4 wider than the face on that side
         p.put(card, position='absolute', right=Share(50.0), top=15.0, margin_right=FACE / 2 + 1)
         p.rated(MATE + '.MatchRating', '[%fraction#1-1.1]', 16, face, dict(position='absolute', left=Share(50.0), top=11.0, margin_left=FACE / 2 + 6), width=30.0, text_align='middle-left')
