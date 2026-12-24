@@ -5,7 +5,29 @@ using System.Linq;
 
 namespace Outlier;
 
-// What the reports at half-time and at full time say, worked out from what FM gives (MatchBreak asks for it, MatchReport.cs draws it). No Unity or FM
+// One break of a match, as MatchGridBreak.cs draws it
+internal sealed class BreakFacts
+{
+    public StageFacts Stage = new();
+    public bool Over, Settled = true;                                          // Over: full time; Settled: FM has said all it is going to say of it
+    public string Score = "", When = "", Ground = "", Line = "";               // "0 – 2"; "Eredivisie at Euroborg, Sunday 9 October"; "Half-time at Euroborg, ..."
+    public bool CanSwap; public int Tip = -1;                                  // CanSwap: a change can be made from here; Tip: which of Changes stands in the dugout, -1: what FM's staff say
+    public readonly List<(float Minute, double Home, double Away)> Chances = new();      // expected goals added up, whenever they grow
+    public NowMan Star; public double StarMark = double.NaN;                   // FM's player of the match; none: the best mark
+    public readonly List<(NowMan M, string Why, bool Out)> After = new();      // who comes out of it hurt, suspended or tired
+    public Named Next = new(); public string NextWhen = "", NextWhere = "";
+    public readonly List<(Named Home, Named Away, string Score)> Others = new();
+    public readonly List<(NowMan Off, NowMan On, string Why, string Offer, string State)> Changes = new();      // State: "", or what has become of it ("Set", "Waiting")
+    public NowFacts Now => Stage.Now;
+    // FM has the same report before extra time and in the middle of it
+    public (int Home, int Away)? Pens;                                         // the shoot-out, where there was one
+    private string Shot => Pens is { } p && p.Home != p.Away ? $", {(p.Home > p.Away ? Now.Home : Now.Away).Short} won {Math.Max(p.Home, p.Away)} \u2013 {Math.Min(p.Home, p.Away)} on penalties" : "";
+    public string Called => Over ? (Now.Minute > 105 ? "After extra time" : "Full time") + Shot : Now.Minute > 100 ? "Half-time in extra time" : Now.Minute > 60 ? "Before extra time" : "Half-time";
+    public bool Early => !Over && Now.Minute <= 60;
+    public NowMan Best => Star ?? MatchStage.On(Now).Concat(Now.Home.Rest).Concat(Now.Away.Rest).Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).FirstOrDefault();
+}
+
+// What the reports at half-time and at full time say, worked out from what FM gives (MatchBreak asks for it, MatchGridBreak.cs draws it). No Unity or FM
 // types here (tests: MatchBreakTests.cs).
 internal static class BreakRule
 {
@@ -53,6 +75,8 @@ internal static class BreakRule
 
     private static DateTime? Date(string s) { var (y, m, d) = TransferPlan.DateOf(s ?? ""); try { return y > 0 ? new DateTime(y, m, d) : null; } catch { return null; } }
     internal static string Day(string s) => Date(s) is { } d ? d.ToString("dddd d MMMM", CultureInfo.InvariantCulture) : "";
+    // "Half-time at Euroborg, Eredivisie, Sunday 9 October"
+    internal static string Line(string called, string ground, string comp, string day) => string.Join(", ", new[] { ground != "" ? $"{called} at {ground}" : called, comp, Day(day) }.Where(s => s != ""));
     // "Eredivisie at Euroborg, Sunday 9 October"
     internal static string When(string comp, string ground, string day) => string.Join(", ", new[] { comp != "" && ground != "" ? $"{comp} at {ground}" : comp + ground, Day(day) }.Where(s => s != ""));
 

@@ -11,14 +11,14 @@ namespace Outlier;
 // this on the screen and does what is pressed); without room for it, or with the setting off, the page of 0.22 (MatchShapePlan.cs) stands there.
 internal static partial class MatchGrid
 {
-    internal static readonly string[] ShapeParts = { "in", "out", "dugout", "work", "mom", "stats", "events", "own", "worth", "net", "shots", "heat", "seats", "menu" };
+    internal static readonly string[] ShapeParts = { "orders", "in", "out", "dugout", "work", "mom", "stats", "events", "own", "worth", "net", "shots", "heat", "seats", "menu" };
     internal const float BenchH = 68, ShapeW = 1180, ShapeH = 600;
     internal static bool ShapeFits(float w, float h) => w >= ShapeW && h >= ShapeH;
 
     // Two pitches of FM's leave less room: then the match's own column goes, the rest stays
     internal static (float X, float Y, float W, float H)? ShapeAt(ShapeFacts s, string key, float w, float h)
     {
-        bool all = w >= 1560; float cw = all ? R(Math.Min(330, w * 0.195f)) : R(Math.Min(320, w * 0.265f)), mw = all ? R(Math.Min(300, w * 0.18f)) : 0, up = h - BenchH - Gap, a = cw + Gap, m = 2 * a, o = m + (all ? mw + Gap : 0), ow = w - o;
+        if (Blocks(w)) return BlocksAt(key, w, h); bool all = false; float cw = all ? R(Math.Min(330, w * 0.195f)) : R(Math.Min(320, w * 0.265f)), mw = all ? R(Math.Min(300, w * 0.18f)) : 0, up = h - BenchH - Gap, a = cw + Gap, m = 2 * a, o = m + (all ? mw + Gap : 0), ow = w - o;
         float line = RowOf(up - 2 - HeadH - 6), outH = R(2 + HeadH + 6 + 12 * line), workH = R(HeadH + 3 * 23 + 8), dugY = outH + Gap, momH = R(up * 0.215f), stH = R(up * 0.475f), wh = 62, teamH = R(up * 0.5f), py = teamH + 2 * Gap + wh, ph = up - py; int n = ow >= 620 ? 3 : 2; float pw = (ow - (n - 1) * Gap) / n;
         return key switch
         {
@@ -35,6 +35,15 @@ internal static partial class MatchGrid
     internal static Bx ShapePart(ShapeFacts s, StageFacts f, string key, float w, float h)
     {
         if (ShapeAt(s, key, w, h) is not { } at) return null; var (x, y, a, b) = at; var page = new Bx { W = w, H = h, Kids = new() }; string side = s.Home ? "h" : "a"; var picked = s.Picked >= 0 ? s.Of(s.Picked) : null;
+        if (Blocks(w)) switch (key)
+        {
+            case "orders": { var t = Panel(page, key, x, y, a, b); t.Add(new Bx { X = R(a / 2) - 1, W = 1, H = b - 2, Fill = 0x33445A }); return t; }
+            case "in": case "out": Orders(page, f, key == "in", x, y, a, b, h); return page.Kids[^1];
+            case "seats": Benched(page, s, f, x, y, a, b, picked); return page.Kids[^1];
+            case "worth": WorthIt(page, s, x, y, a, b, picked); return page.Kids[^1];
+            case "heat": Maps(page, f, side, x, y, a, b); page.Kids[^1].Key = key; return page.Kids[^1];
+            case "dugout": case "work": if (key == "work") Working(page, s, x, y, a, b); else Advice(page, f, x, y, a, b); { var t = page.Kids[^1]; t.Key = key; t.Fill = t.Edge = null; t.Kids.Insert(0, new Bx { X = 8, W = a - 16, H = 1, Fill = Rule }); return t; }
+        }
         switch (key)
         {
             case "in": case "out":
@@ -68,7 +77,8 @@ internal static partial class MatchGrid
     // Whose place is there: one of the eleven in your table, or one on the bench. What a drag onto FM's pitch begins with
     internal static (ShapeMan Man, bool Bench)? ShapeMan(ShapeFacts s, StageFacts f, float x, float y, float w, float h)
     {
-        if (ShapeAt(s, "seats", w, h) is { } b && y >= b.Y && y < b.Y + b.H) { var l = ShapeRule.Bench(s); var (cols, rows, cw, rh) = Seats(l.Count, b.W - 2, b.H - 2); int c = (int)MathF.Floor((x - 1 - BenchLab) / cw), r = (int)MathF.Floor((y - b.Y - 1) / rh), i = r * cols + c; return x < 1 + BenchLab || c >= cols || r >= rows || i >= l.Count ? null : (l[i], true); }
+        if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } q8 && x >= q8.X && x < q8.X + q8.W) { var l = Seating(s); int i = (int)MathF.Floor((y - q8.Y - 1 - HeadH) / SeatH(l.Count, q8.H)); return i < 0 || i >= l.Count ? null : (l[i], true); }
+        if (!Blocks(w) && ShapeAt(s, "seats", w, h) is { } b && y >= b.Y && y < b.Y + b.H) { var l = ShapeRule.Bench(s); var (cols, rows, cw, rh) = Seats(l.Count, b.W - 2, b.H - 2); int c = (int)MathF.Floor((x - 1 - BenchLab) / cw), r = (int)MathF.Floor((y - b.Y - 1) / rh), i = r * cols + c; return x < 1 + BenchLab || c >= cols || r < 0 || r >= rows || i >= l.Count ? null : (l[i], true); }
         if (ShapeAt(s, "own", w, h) is { } o && x >= o.X && x < o.X + o.W && y >= o.Y + 1 + TeamTop) { int i = (int)MathF.Floor((y - o.Y - 1 - TeamTop) / TeamRow(o.H)); var men = f.Now.Of(s.Home).Men; return i < men.Count && i < 11 && s.Of(men[i].No) is { } q ? (q, false) : null; } return null;
     }
 
@@ -96,18 +106,20 @@ internal static partial class MatchGrid
 
     // ---- your team by its roles: what the page of 0.22 had in its list ------------------------------------------------------------------------------------------------
 
-    private const float RoleX = 70, RoleW = 70, RoleGap = 5;
+    private static float RoleW(float iw) => iw < 600 ? 58 : 70; private static float RoleGap(float iw) => iw < 600 ? 3 : 5;
+    // after the columns every view has: position, player, role (MatchGrid.Team)
+    private static float RoleX(float iw) => 62 + FaceIn + FaceIcon + 7 + WhoW(iw) + (iw < 600 ? 4 : 8);
     private static void Roles(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)
     {
         var side = f.Now.Of(s.Home); var t = Panel(page, "own", x, y, w, h); float iw = w - 2, rh = TeamRow(h), right = iw - 8; const float hh = 40, pw = 152; Block(t, f, s.Home, 58, hh, 31); var (name, z) = HomePlan.Name(side.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, RolesName, "menu:own"); Hr(t, 0, hh, iw);
-        float nx = RoleX + 2 * (RoleW + RoleGap) + 4, cx = nx + Math.Clamp(iw * 0.2f, 120, 160), sx = right - 48, bar = sx - cx - 92 < 96 ? 0 : 42, mx = cx + 50 + bar; bool stands = sx - mx > 250; float mw = stands ? 104 : sx - mx - 6, wx = mx + mw + 8;
-        foreach (var (hx, s1) in new[] { (RoleX, "With ball"), (RoleX + RoleW + RoleGap, "Without") }) T(t, hx, hh + 3, 90, s1, 12, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); T(t, cx, hh + 3, mx - cx - 4, Wide("Condition", 12.5f) <= mx - cx - 4 ? "Condition" : "Fit", 12.5f, Grey); T(t, mx, hh + 3, mw, Wide("Body language", 12.5f) <= mw ? "Body language" : "Mood", 12.5f, Grey); if (stands) T(t, wx, hh + 3, 150, "What stands out", 12.5f, Grey); T(t, right - 48, hh + 3, 54, "Rating", 12.5f, Grey, false, 0);
+        float nx = 62 + FaceIn, roleX = RoleX(iw), rw = RoleW(iw), rg = RoleGap(iw), at0 = roleX - (iw < 600 ? 4 : 8), cx = roleX + 2 * (rw + rg) + 4, sx = right - 48, bar = sx - cx - 92 < 96 ? 0 : 42, mx = cx + (bar > 0 ? 50 : 40) + bar; bool stands = sx - mx > 250; float mw = stands ? 104 : sx - mx - 6, wx = mx + mw + 8;
+        foreach (var (hx, s1) in new[] { (roleX, "With ball"), (roleX + rw + rg, "Without") }) T(t, hx, hh + 3, 90, s1, 12, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); T(t, at0 - RoleIn, hh + 3, RoleIn, "Role", 12.5f, Grey, false, 1); T(t, cx, hh + 3, mx - cx - 4, Wide("Condition", 12.5f) <= mx - cx - 4 ? "Condition" : "Fit", 12.5f, Grey); T(t, mx, hh + 3, mw, Wide("Body language", 12.5f) <= mw ? "Body language" : "Mood", 12.5f, Grey); if (stands) T(t, wx, hh + 3, 150, "What stands out", 12.5f, Grey); T(t, right - 48, hh + 3, 54, "Rating", 12.5f, Grey, false, 0);
         var all = MatchStage.On(f.Now).ToList();
         for (int i = 0; i < side.Men.Count && i < 11; i++)
         {
-            var m = side.Men[i]; var q = s.Of(m.No); uint? hue = Hue(s, picked, m); var r = t.Add(new Bx { Y = TeamTop + i * rh, W = iw, H = rh, Do = Act(s, picked, m), Lit = true, Fill = hue ?? White, FillA = hue != null ? 0.24f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2, fh = Math.Min(24, rh - 2); Spot(r, 8, mid, 53, m.Pos, Math.Min(20, rh - 4));
-            if (q != null) foreach (bool ball in new[] { true, false }) { string role = ball ? q.With : q.Without; if (role == "") continue; bool can = ball ? s.RolesWith : s.RolesWithout; Pick(r, RoleX + (ball ? 0 : RoleW + RoleGap), mid - fh / 2, RoleW, fh, role, can ? $"role:{(ball ? 1 : 0)}:{m.No}" : null, 12.5f); }
-            Icon(r, nx, mid, m.P); var marks = Signs(m); float room = cx - nx - FaceIcon - 13; while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < 60) marks.RemoveAt(marks.Count - 1); float nw = Math.Min(room - marks.Sum(k => k.W + 4), Room(m.Says, Body)); Called(r, nx + FaceIcon + 5, mid, nw, m.Says, Body); float at = nx + FaceIcon + 9 + nw; foreach (var k in marks) { k.X = at; k.Y = mid - k.H / 2; r.Add(k); at += k.W + 4; }
+            var m = side.Men[i]; var q = s.Of(m.No); uint? hue = Hue(s, picked, m); var r = t.Add(new Bx { Y = TeamTop + i * rh, W = iw, H = rh, Do = Act(s, picked, m), Lit = true, Fill = hue ?? White, FillA = hue != null ? 0.24f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2, fh = Math.Min(24, rh - 2); Spot(r, 8, mid, 48, m.Pos, Math.Min(20, rh - 4)); Portrait(r, 62, mid, Math.Min(FaceD, rh - 1), m.P);
+            if (q != null) foreach (bool ball in new[] { true, false }) { string role = ball ? q.With : q.Without; if (role == "") continue; bool can = ball ? s.RolesWith : s.RolesWithout; Pick(r, roleX + (ball ? 0 : rw + rg), mid - fh / 2, rw, fh, role, can ? $"role:{(ball ? 1 : 0)}:{m.No}" : null, 12.5f); }
+            Icon(r, nx, mid, m.P); var marks = Signs(m); if (m.Role != "") T(r, at0 - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); float room = at0 - RoleIn - nx - FaceIcon - 7; while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < 60) marks.RemoveAt(marks.Count - 1); float nw = Math.Min(room - marks.Sum(k => k.W + 4), Room(m.Says, Body)); Called(r, nx + FaceIcon + 5, mid, nw, m.Says, Body); float at = nx + FaceIcon + 9 + nw; foreach (var k in marks) { k.X = at; k.Y = mid - k.H / 2; r.Add(k); at += k.W + 4; }
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(r, cx, mid - 9.5f, 38, $"{v:0}%", 13, Ink).Live = "ft" + i; if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar, H = 4, Fill = 0x2B3846, Round = 2 }); if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fb" + i }); }
             if (m.Mood != "") ReportPlan.Fit(r, mx, mid - 9.5f, mw, ShapeRule.Within(Wide(m.Mood, 11.5f) > mw ? MoodBrief(m.Mood) : m.Mood, mw, 11), 13, Mind(m)).Live = "md" + i;
             if (stands) { string st = ShapeRule.Stands(m, all).Text; if (st != "") ReportPlan.Fit(r, wx, mid - 9.5f, sx - wx - 6, ShapeRule.Within(st, sx - wx - 6, 11.5f), 12.5f, Soft); } Rating(r, right, mid, m.Rating, "mark" + i);
@@ -119,7 +131,7 @@ internal static partial class MatchGrid
     // Where the field of a man's role stands: FM's own list of roles is opened there
     internal static (float X, float Y, float W, float H)? RoleField(ShapeFacts s, StageFacts f, int no, bool ball, float w, float h)
     {
-        int i = f.Now.Of(s.Home).Men.FindIndex(m => m.No == no); if (i < 0 || !f.Grid.Roles || ShapeAt(s, "own", w, h) is not { } o) return null; float rh = TeamRow(o.H), fh = Math.Min(24, rh - 2); return (o.X + 1 + RoleX + (ball ? 0 : RoleW + RoleGap), o.Y + 1 + TeamTop + i * rh + (rh - fh) / 2, RoleW, fh);
+        int i = f.Now.Of(s.Home).Men.FindIndex(m => m.No == no); if (i < 0 || !f.Grid.Roles || ShapeAt(s, "own", w, h) is not { } o) return null; float rh = TeamRow(o.H), fh = Math.Min(24, rh - 2); return (o.X + 1 + RoleX(o.W - 2) + (ball ? 0 : RoleW(o.W - 2) + RoleGap(o.W - 2)), o.Y + 1 + TeamTop + i * rh + (rh - fh) / 2, RoleW(o.W - 2), fh);
     }
 
     // ---- the list that is open -----------------------------------------------------------------------------------------------------------------------------------------
@@ -129,7 +141,7 @@ internal static partial class MatchGrid
     {
         var g = f.Grid; string mine = s.Home ? "hteam" : "ateam"; int side = s.Home ? 0 : 1;
         if (g.Menu == "own" || g.Menu == mine) { if (ShapeAt(s, "own", w, h) is not { } o) return null; return Lists(w, h, o.X + o.W - 190, o.Y + 36, 180, Sets.Select(q => q.Name).Append(RolesName).ToList(), g.Roles ? Sets.Length : g.Set[side], $"set:{side}:"); }
-        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
+        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; if (Blocks(w)) { var (bx, by, bw, bh) = Order(i, OrderTop, c.W, OrderRow(h)); return Lists(w, h, c.X + bx, c.Y + by + 2, bw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", bh); } float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
         return Lists(w, h, c.X + 1 + x, c.Y + 1 + y + fh, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh);
     }
 }

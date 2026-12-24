@@ -16,7 +16,7 @@ internal sealed class NowMan
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
-    public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public int MoodLevel = -1;      // Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
+    public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
 }
@@ -32,9 +32,16 @@ internal sealed class NowNet
 
 internal sealed class NowHeat
 {
+    // The same match, known from an earlier look at it
+    public void From(NowHeat o)
+    {
+        if (Pic != null || o.Pic == null) return; (Pic, Right, Thirds, Across, Along, Round, Turned, Ink, None) = (o.Pic, o.Right, o.Thirds, o.Across, o.Along, o.Round, o.Turned, o.Ink, false);
+        foreach (var (no, g) in o.Grids) Grids.TryAdd(no, g); foreach (var (no, q) in o.Pics) if (q != null) Pics.TryAdd(no, q);
+    }
     public Dots Pic, Right; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give; Right: the same with the attack to the right, whichever side it is
     public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
     public readonly Dictionary<int, Dots> Pics = new();                       // the same drawn, for those whose page was opened
+    public readonly HashSet<int> Old = new();                                 // whose drawn one is of an earlier reading
     public int Across, Along, Round; public bool Turned; public uint Ink;
 }
 
@@ -50,7 +57,7 @@ internal sealed class NowSide
 }
 
 internal enum NowKind { Goal, Own, Pen, Missed, NoGoal, Yellow, Red, Hurt, Sub }
-internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = ""; }
+internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = "", Second = "", Assist = ""; }
 
 internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Won = double.NaN, Drawn = double.NaN, Lost = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
 internal sealed class NowScore { public Named Home = new(), Away = new(); public string Result = ""; }      // another ground's
@@ -95,6 +102,22 @@ internal sealed class NowFacts
     public readonly List<NowRow> Table = new(); public bool NoTable; public readonly List<NowScore> Scores = new();
     public bool TipCan, TipHas, TipBack, TipOn, TipSet;                               // the dugout: whether what is said can be done, and what stands round it
     public NowSide Of(bool home) => home ? Home : Away;
+
+    // FM opens its page of a match anew after the break, and every figure of it is asked for again: until each has come, what was known before the break stands there
+    // (0.23.0 began with empty tables and pitches: "Graphs are slow to load coming out of the dugout"). Called with the players already taken over (NowBook.Before)
+    public void Before(NowFacts was)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var s = Of(i == 0); var o = was.Of(i == 0); s.Net ??= o.Net; s.Heat.From(o.Heat);
+            for (int k = 0; k < s.S.Length; k++) if (double.IsNaN(s.S[k])) s.S[k] = o.S[k];
+            if (s.Shots.All(q => q.N == 0)) Array.Copy(o.Shots, s.Shots, s.Shots.Length);
+            if (!s.Team.Is) { (s.Team.Raw, s.Team.Name, s.Team.Brief, s.Team.Ref, s.Team.Kind) = (o.Team.Raw, o.Team.Name, o.Team.Brief, o.Team.Ref, o.Team.Kind); (s.One, s.Two) = (o.One, o.Two); }
+        }
+        if (Momentum.Count == 0) { Momentum.AddRange(was.Momentum); MomentumAt = was.MomentumAt; }
+        if (Table.Count == 0) Table.AddRange(was.Table); if (Scores.Count == 0) Scores.AddRange(was.Scores); if (Events.Count == 0) Events.AddRange(was.Events);
+        if (Subs < 0) Subs = was.Subs; if (Stops < 0) Stops = was.Stops; Known |= Home.Men.Count > 0 && Away.Men.Count > 0;
+    }
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
 }
 
@@ -186,6 +209,8 @@ internal static class NowRule
     internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
 
     // "45+2'", "61", "61:20": the minute
+    // Where the clock may stand when a match last seen in that minute goes on: the added time of a half is played before the next one begins at 45, 90 or 105
+    internal static int Resumed(int last) => last switch { >= 120 => 120, >= 105 => 105, >= 90 => 90, >= 45 and < 60 => 45, _ => last };
     internal static int Minute(string s)
     {
         int n = 0, i = 0; s ??= "";
@@ -231,6 +256,14 @@ internal static class NowRule
     // Where one begins (i = how many there are: where the last one ends)
     internal static float Begins(float[] at, int i) => i < at.Length ? at[i] : i * 5;
 
+    // Who set a goal up. FM's list has a second man beside some of its events, and not in every one of them is he that: he counts only if FM gives him an assist. Where
+    // a side has one goal and one man with one, he needn't be named to be known
+    internal static void Assisted(IEnumerable<NowEvent> all, bool home, IEnumerable<NowMan> men)
+    {
+        var goals = all.Where(e => e.Home == home && e.Kind is (NowKind.Goal or NowKind.Pen)).ToList(); var by = men.Where(m => m.Assists > 0).ToList();
+        foreach (var e in goals) e.Assist = e.Kind == NowKind.Goal && e.Second != "" && e.Second != e.Who && by.Exists(m => m.Says == e.Second) ? e.Second : "";
+        if (goals.Count == 1 && goals[0].Kind == NowKind.Goal && by.Count == 1 && by[0].Says != goals[0].Who) goals[0].Assist = by[0].Says;
+    }
     // Who has been on top of late, and since when; from FM's own momentum, five minutes at a time
     internal static string OnTop(IReadOnlyList<float> v, int minute, string home, string away, float[] at = null)
     {

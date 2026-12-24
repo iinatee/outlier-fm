@@ -57,5 +57,24 @@ internal sealed class MatchLift
         for (var e = _panel.hierarchy.parent; e != null; e = e.hierarchy.parent) { if (e.worldBound.y <= to + 0.5f) return null; if (e.ShouldClip()) return e.name; }
         return null;
     }
+    // How far above this panel of FM's a page of ours can begin: FM leaves 85 units for its bar at the breaks too, whose buttons end at about 57. 0 where the bar would
+    // lie over ours or something on the way up cuts it off, and then ours begins where FM's does; NaN: it isn't laid out yet
+    internal static float Above(VisualElement panel, VisualElement bar, out string why)
+    {
+        why = "no bar"; if (panel?.panel == null || bar?.panel == null) return float.NaN; float foot = 0; int seen = 0;
+        void Look(VisualElement e, int deep)
+        {
+            if (deep > 40 || seen > 600 || e.resolvedStyle.display == DisplayStyle.None) return; seen++;
+            var at = e.worldBound; if (at.width > 8 && at.height is > 8 and < 70 && (e.resolvedStyle.backgroundColor.a > 0.05f || e.ClassListContains("fm-scoreboard"))) foot = Math.Max(foot, at.yMax); for (int i = 0; i < e.hierarchy.childCount; i++) Look(e.hierarchy[i], deep + 1);
+        }
+        Look(bar, 0); float gap = panel.worldBound.y - foot - 4; why = $"the bar ends at {foot:0}, the page begins at {panel.worldBound.y:0}"; if (foot < 1 || !(panel.worldBound.width > 100)) return float.NaN; if (!ShapeRule.Lifts(gap)) return 0;
+        var ours = new System.Collections.Generic.List<VisualElement>(); for (VisualElement e = panel; e != null; e = e.hierarchy.parent) ours.Add(e);
+        for (VisualElement e = bar; e.hierarchy.parent is { } up; e = up)
+        {
+            int k = ours.FindIndex(q => q.Pointer == up.Pointer); if (k < 1) continue; if (up.hierarchy.IndexOf(e) > up.hierarchy.IndexOf(ours[k - 1])) { why = "the bar lies over the page"; return 0; }
+            for (int i = 0; i < k; i++) if (ours[i].ShouldClip() && ours[i].worldBound.y > foot + 4) { why = $"#{ours[i].name} cuts it off"; return 0; } return gap;
+        }
+        return 0;
+    }
     internal void End() { if (!_on) return; _on = false; _over = true; try { _panel.style.marginTop = _was; } catch { } }
 }

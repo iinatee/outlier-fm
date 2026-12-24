@@ -323,4 +323,39 @@ public class MatchNowTests
         Assert.False(NowRule.AskWho(true, 7, 3, 100));                                                        // known
         Assert.False(NowRule.AskWho(true, -1, 9, 10)); Assert.True(NowRule.AskWho(true, -1, 4, 10)); Assert.True(NowRule.AskWho(true, 0, 4, 10));
     }
+
+    [Fact]
+    public void WhatWasKnownBeforeTheBreakStandsThereUntilFmSaysItAgain()
+    {
+        var was = new NowFacts { Minute = 45 }; var old = new NowBook(was); foreach (bool home in new[] { true, false }) old.Pitch(home, Enumerable.Range(1, 11).Select(i => Row(i, Spots.Mask("DC"))).ToArray());
+        was.Home.Men[3].Role = "BCB"; was.Home.Net = new NowNet(); was.Home.Heat.Pic = new Dots(); was.Home.Heat.Grids[4] = new float[2]; was.Momentum.Add(1); was.MomentumAt = new[] { 0f, 5f }; was.Home.S[0] = 0.9; was.Home.Shots[2] = (3, 0.4); was.Table.Add(new NowRow());
+        var f = new NowFacts { Minute = 46 }; var b = new NowBook(f); f.Home.S[1] = 4; b.Before(old); f.Before(was);
+        Assert.True(f.Known); Assert.Equal(11, f.Home.Men.Count); Assert.Equal(11, f.Away.Men.Count); Assert.Equal("BCB", f.Home.Men[3].Role); Assert.Same(was.Home.Net, f.Home.Net); Assert.Same(was.Home.Heat.Pic, f.Home.Heat.Pic); Assert.Single(f.Home.Heat.Grids);
+        Assert.Equal(0.9, f.Home.S[0]); Assert.Equal(4, f.Home.S[1]); Assert.Equal((3, 0.4), f.Home.Shots[2]); Assert.Single(f.Momentum); Assert.Single(f.Table);
+        // and FM's new list takes over: a change at the break
+        b.Pitch(true, Enumerable.Range(2, 11).Select(i => Row(i, Spots.Mask("DC"))).ToArray()); Assert.DoesNotContain(f.Home.Men, m => m.No == 1); Assert.Contains(f.Home.Men, m => m.No == 12); Assert.Equal("BCB", f.Home.Men.Find(m => m.No == 4).Role);
+    }
+
+    // The first half ends in its 47th or 52nd minute and the second begins in the 45th: thrown away for that in 0.23.0, every graph was empty after the break
+    [Theory, InlineData(47, 45), InlineData(58, 46), InlineData(45, 45), InlineData(97, 90), InlineData(108, 105), InlineData(31, 31), InlineData(63, 70)]
+    public void AddedTimeIsNoReasonToForgetTheHalf(int last, int now) => Assert.True(NowRule.Resumed(last) <= now);
+    [Theory, InlineData(94, 0), InlineData(47, 1), InlineData(94, 46), InlineData(30, 0)]
+    public void ANewMatchOfTheSameTeamsBeginsEmpty(int last, int now) => Assert.True(NowRule.Resumed(last) > now);
+
+    // The ground of our own, from the kick-off to the first highlight
+    [Fact]
+    public void OurOwnGroundHasItsLinesInPlaceAndPeopleInTheClubsColours()
+    {
+        foreach (var (x, y) in new[] { (0f, 0f), (20f, 34f), (-15f, -20f) }) { var (u, v) = MatchGroundPlan.Seen(x, y); var (bx, by) = MatchGroundPlan.Ground(u, v); Assert.InRange(bx, x - 0.02f, x + 0.02f); Assert.InRange(by, y - 0.02f, y + 0.02f); }
+        Assert.InRange(MatchGroundPlan.Seen(0, 34).V, 0.325f, 0.345f); Assert.Equal(0.5, MatchGroundPlan.Seen(0, 0).U, 3);
+        var d = MatchGroundPlan.Picture(0xE01010, 0xFFFFFF); Assert.Equal(d.W * d.H * 4, d.Rgba.Length); Assert.Equal(d.Rgba, MatchGroundPlan.Picture(0xE01010, 0xFFFFFF).Rgba);
+        (double R, double G, double B) Mean(float from, float to) { double r = 0, g = 0, b = 0; int n = 0; for (int j = (int)(from * d.H); j < (int)(to * d.H); j++) for (int i = 0; i < d.W; i++) { int q = ((d.H - 1 - j) * d.W + i) * 4; r += d.Rgba[q]; g += d.Rgba[q + 1]; b += d.Rgba[q + 2]; n++; } return (r / n, g / n, b / n); }
+        var stand = Mean(0.16f, 0.28f); var grass = Mean(0.4f, 0.99f); Assert.True(stand.R > stand.G * 1.3); Assert.True(grass.G > grass.R * 1.3 && grass.G > grass.B * 1.3);      // the stand at the top, the grass below
+    }
+
+    [Fact]
+    public void ALastSmallStepOfFmsPageIsTheSamePlace()
+    {
+        Assert.True(ShapeRule.Nearly((524, 124, 1704, 670), (524, 122, 1704, 672))); Assert.False(ShapeRule.Nearly((524, 124, 1704, 670), (762, 124, 1466, 670)));
+    }
 }
