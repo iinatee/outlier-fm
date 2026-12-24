@@ -113,6 +113,22 @@ public class MatchGridTests
         Said();
     }
 
+    // Nathan 24 Dec 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."
+    [Fact]
+    public void TheLargePitchsTabsStandAtItsFootAndNeverMove()
+    {
+        foreach (bool home in new[] { true, false }) foreach (float h in new[] { 742f, 872f, 700f })
+        {
+            string side = home ? "h" : "a"; List<(string, float, float, float, float)> first = null;
+            foreach (var (key, name) in MatchGrid.Views) foreach (int no in new[] { 0, 9 })
+            {
+                var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var tabs = At(MatchGrids.Wide(f, home, key, 638, h), 0, 0).Where(p => p.Item1.Do?.StartsWith("wide:") == true).Select(p => (p.Item1.Do, p.Item2, p.Item3, p.Item1.W, p.Item1.H)).ToList();
+                Assert.Equal(5, tabs.Count); foreach (var t in tabs) Check(t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
+            }
+        }
+        Said();
+    }
+
     // Nathan 24 Dec 21:10, on 0.24.0: "Players should be individually selectable on each."
     [Fact]
     public void EveryPlayerCanBeChosenOnEveryLargePitchAndLetGoAgain()
