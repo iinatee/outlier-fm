@@ -205,12 +205,34 @@ public class HomePlanTests
     }
 
     [Fact]
-    public void AShapeIsCutAtALine()
+    public void AClubsBlockIsNeverGreyWhereItHasAColour()
     {
-        var v = HomePlan.Cut(new float[] { -10, 0, 10, 0, 10, 10, -10, 10 }, 1, 0, 0);
-        for (int i = 0; i < v.Length; i += 2) Assert.True(v[i] >= 0);
-        Assert.Equal(8, v.Length);
-        Assert.Empty(HomePlan.Cut(new float[] { -10, 0, -5, 0, -5, 5 }, 1, 0, 0));
+        Assert.Equal((0xE9C31Bu, 0x15181Bu), HomePlan.Colours(new HomeSide { One = 0xE9C31B, Two = 0x15181B }));
+        Assert.Equal((0xD0142Cu, 0xF2F2F2u), HomePlan.Colours(new HomeSide { One = 0xF2F2F2, Two = 0xD0142C }));
+        Assert.Equal((0x15181Bu, 0xF2F2F2u), HomePlan.Colours(new HomeSide { One = 0x15181B, Two = 0xF2F2F2 }));   // black and white: as the shirt is
+        var (a, b) = HomePlan.Colours(new HomeSide { One = 0x1766B0, Two = 0x1A6AB4 });
+        Assert.True(HomePlan.Apart(a, b) >= 40);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void ABlockStaysInItsBoxAndIsRoundOnlyOutside(bool right, bool foot)
+    {
+        var v = HomePlan.Shape(100, 60, 7, right, foot); var at = Enumerable.Range(0, v.Length / 2).Select(i => (X: v[2 * i], Y: v[2 * i + 1])).ToList();
+        Assert.All(at, q => Assert.True(q.X is >= -0.01f and <= 100.01f && q.Y is >= -0.01f and <= 60.01f));
+        float outer = right ? 100 : 0, inner = 100 - outer;
+        Assert.Contains((inner, 0f), at); Assert.Contains((inner, 60f), at);
+        Assert.DoesNotContain((outer, 0f), at); Assert.Equal(!foot, at.Contains((outer, 60f)));
+    }
+
+    [Fact]
+    public void ThereIsNoBlockBeforeTheClubIsKnown()
+    {
+        var t = new Bx(); HomePlan.Blocks(t, 500, 100, 120, new HomeSide(), new HomeSide(), 7, true); Assert.Null(t.Kids);
+        HomePlan.Blocks(t, 500, 100, 120, new HomeSide { One = 0xE9C31B }, new HomeSide { One = 0x0E8F58 }, 7, true);
+        Assert.Equal(new[] { 0f, 500 - 120 - HomePlan.Trim }, t.Kids.Select(k => k.X));
     }
 
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));

@@ -36,7 +36,8 @@ internal static class MatchCardsPlan
     internal static float BoxH(DayFacts f) => 142 + 14 + Math.Max(f.Settled && !f.Picked ? 0 : 1, Checks(f).Count) * 38 + 24 + 46 + 24 + (Wordy(f) ? Words(f) + 14 : 0);
 
     // FM's question is short. Where it has more to say (somebody can't play, too few on the bench) its words stand under the clubs, whole.
-    private static bool Wordy(DayFacts f) => HomePlan.Slim(f.Title, 20) > BoxW - 2 - 300;
+    private const float BoxBlock = 152, BoxSide = BoxBlock + HomePlan.Trim + 13;
+    private static bool Wordy(DayFacts f) => HomePlan.Slim(f.Title, 20) > BoxW - 2 - 2 * BoxSide;
     private static float Words(DayFacts f) => ReportPlan.High(ReportPlan.Lines(f.Title, 14, BoxW - 54), 14);
 
     internal static Bx Box(DayFacts f, float w, float h)
@@ -47,10 +48,10 @@ internal static class MatchCardsPlan
         var b = page.Add(new Bx { Key = "box", X = R((w - BoxW) / 2), Y = R((h - bh) * 0.46f), W = BoxW, H = bh, Fill = Ground, Edge = CardRim, Round = 10 });
         float iw = BoxW - 2; const float top = 142;
         var t = b.Add(new Bx { W = iw, H = top });
-        HomePlan.Sides(t, iw, top, f.Home.H, f.Away.H, 178, false);
+        HomePlan.Blocks(t, iw, top, BoxBlock, f.Home.H, f.Away.H, 9, false);
         if (f.Home.H.Team.Is) t.Add(new Bx { X = 28, Y = 23, W = 96, H = 96, Badge = f.Home.H.Team });
         if (f.Away.H.Team.Is) t.Add(new Bx { X = iw - 28 - 96, Y = 23, W = 96, H = 96, Badge = f.Away.H.Team });
-        const float x = 150; float mw = iw - 2 * x;
+        const float x = BoxSide; float mw = iw - 2 * x;
         bool wordy = Wordy(f); string title = wordy ? "Proceed to match?" : Or(f.Title, "Proceed to match?"); float z = 33; while (z > 18 && HomePlan.Slim(title, z) > mw) z -= 1;
         HomePlan.Big(t, x, 38 + (46 - z * 1.4f) / 2, mw, title, z, White, 0);
         string opp = f.Them.H.Team.Is ? f.Them.H.Team.Name + (!f.Known ? "" : f.OursHome ? " at home" : " away") : "";
@@ -117,19 +118,13 @@ internal static class MatchCardsPlan
         var page = new Bx { W = w, H = h };
         var c = page.Add(new Bx { Key = "card", X = R((w - LineW) / 2), Y = R((h - CardH) / 2), W = LineW, H = CardH, Fill = Card, Edge = CardRim, Round = 12 });
         float iw = LineW - 2, ih = CardH - 2;
-        var (back, fore) = Colours(s); uint ink = Ink(back, fore), club = HomePlan.Apart(back, fore) < 60 ? ink : fore;
-        c.Add(new Bx { W = iw, H = bar, Fill = back, Round = 11 }); c.Add(new Bx { Y = 14, W = iw, H = bar - 14, Fill = back });
-        var stripes = c.Add(new Bx { W = iw, H = bar, Sig = $"{back},{club}" });
-        stripes.Draw = p =>
-        {
-            p.Area(new[] { 0, C2, 0.9f, 6.6f, C1, C1, 6.6f, 0.9f, C2, 0, 96, 0, 66, bar, 0, bar }, club, 1);
-            foreach (var (from, wide, a) in new[] { (250f, 32f, 0.22f), (200f, 60f, 0.45f) }) p.Area(new[] { iw - from, 0, iw - from + wide, 0, iw - from + wide - 30, bar, iw - from - 30, bar }, club, a);
-            p.Area(new[] { iw - 120, 0, iw - C2, 0, iw - 6.6f, 0.9f, iw - C1, C1, iw - 0.9f, 6.6f, iw, C2, iw, bar, iw - 150, bar }, club, 1);
-        };
+        const float block = 96, nx = block + HomePlan.Trim + 17;
+        HomePlan.Blocks(c, iw, bar, block, s.H, null, 11, false); Hair(c, 0, bar - 1, iw, 0.14f);
+        if (s.H.Team.Is) c.Add(new Bx { X = (block - 54) / 2, Y = (bar - 54) / 2, W = 54, H = 54, Badge = s.H.Team });
         string place = s.H.Place == "" ? "" : f.League.Is && char.IsDigit(s.H.Place[0]) && s.H.Place.Contains(", ") ? s.H.Place.Replace(", ", $" in the {f.League.Name}, ") : s.H.Place;
         var (name, z) = HomePlan.Name(s.H.Team, 560, 35); float nw = HomePlan.Slim(name, z) + 8;
-        HomePlan.Big(c, 118, (bar - z * 1.4f) / 2, nw, name, z, ink);
-        ReportPlan.Fit(c, 118 + nw + 10, bar / 2 - 9, iw - 300 - 118 - nw - 10, place, 14, ink);
+        HomePlan.Big(c, nx, (bar - z * 1.4f) / 2, nw, name, z, White);
+        ReportPlan.Fit(c, nx + nw + 10, bar / 2 - 9, iw - 300 - nx - nw - 10, place, 14, Soft);
         // the pitch
         float ph = ih - bar;
         var g = c.Add(new Bx { Y = bar, W = pw, H = ph, Sig = "pitch" });
@@ -145,17 +140,16 @@ internal static class MatchCardsPlan
         // beside it: the club, who to watch, the bench
         c.Add(new Bx { X = pw, Y = bar, W = 1, H = ph, Fill = Rim });
         float x = pw + 24, rw = iw - x - 24, y = bar + 20;
-        c.Add(new Bx { X = x, Y = y, W = 84, H = 84, Badge = s.H.Team });
-        float tx = x + 100, tw = rw - 100, ty = y + (s.H.Form.Count > 0 ? 6 : 20);
-        if (s.H.Form.Count > 0) { HomePlan.Form(c, tx, ty, 21, s.H.Form); ty += 29; }
-        if (s.Shape != "") { ReportPlan.Fit(c, tx, ty, tw, s.Shape, 14, Txt); ty += 21; }
-        if (s.Boss != "") ReportPlan.Fit(c, tx, ty, tw, $"Manager {s.Boss}", 14, Soft);
-        y += 84 + 16;
+        float ty = y;
+        if (s.H.Form.Count > 0) { HomePlan.Form(c, x, ty, 21, s.H.Form); ty += 29; }
+        if (s.Shape != "") { ReportPlan.Fit(c, x, ty, rw, s.Shape, 14, Txt); ty += 21; }
+        if (s.Boss != "") { ReportPlan.Fit(c, x, ty, rw, $"Manager {s.Boss}", 14, Soft); ty += 21; }
+        if (ty > y) y = ty + 14;
         string star = ours ? s.Best : s.Scorer; var man = s.Eleven.Concat(s.Bench).FirstOrDefault(m => star != "" && star.StartsWith(m.P.Name + ","));
         if (man != null)
         {
             var k = c.Add(new Bx { X = x, Y = y, W = rw, H = 62, Fill = Raised, Round = 7 });
-            HomePlan.Ringed(k, 14, 10, 42, man.P, back, 2);
+            HomePlan.Ringed(k, 14, 10, 42, man.P, HomePlan.Colours(s.H).Item1, 2);
             string figure = star.Substring(man.P.Name.Length + 1).Trim();
             Who(k, 70, 20, rw - 84, man.P, 0, 14); T(k, 70 + FaceIcon + 5, 33, rw - 84 - FaceIcon - 5, ours ? $"{figure}, your best average rating" : figure == "1" ? "1 goal, their top scorer" : $"{figure} goals, their top scorer", 13, Soft);
             y += 62 + 14;
@@ -210,14 +204,13 @@ internal static class MatchCardsPlan
         var page = new Bx { W = w, H = h };
         var c = page.Add(new Bx { Key = "card", X = R((w - TableW) / 2), Y = R((h - CardH) / 2), W = TableW, H = CardH, Fill = Card, Edge = CardRim, Round = 12 });
         float iw = TableW - 2, ih = CardH - 2;
-        uint one = f.LeagueOne ?? 0x24344A, two = f.LeagueTwo is { } q && HomePlan.Apart(one, q) >= 40 ? q : Mix(one, White, 0.22), ink = Ink(one, White);
-        c.Add(new Bx { W = iw, H = bar, Fill = one, Round = 11 }); c.Add(new Bx { Y = 14, W = iw, H = bar - 14, Fill = one });
-        var stripes = c.Add(new Bx { X = iw - 420, W = 420, H = bar, Sig = $"{one},{two}" });
-        stripes.Draw = p => { foreach (var (from, wide, a) in new[] { (60f, 30f, 0.2f), (120f, 70f, 0.3f) }) p.Area(new[] { from, 0, from + wide, 0, from + wide - 27, bar, from - 27, bar }, two, a); p.Area(new[] { 220, 0, 420 - C2, 0, 420 - 6.6f, 0.9f, 420 - C1, C1, 420 - 0.9f, 6.6f, 420, C2, 420, bar, 193, bar }, two, 0.4f); };
+        uint one = f.LeagueOne ?? 0x24344A, two = f.LeagueTwo is { } q && HomePlan.Apart(one, q) >= 40 ? q : Mix(one, White, 0.22);
+        const float block = 82, nx = block + HomePlan.Trim + 14;
+        HomePlan.Block(c, 0, block, bar, (one, two), false, 11, false); Hair(c, 0, bar - 1, iw, 0.14f);
         if (f.League.Is) c.Add(new Bx { X = 20, Y = 11, W = 42, H = 42, Badge = f.League });
         var (name, z) = HomePlan.Name(f.League, 620, 30);
-        HomePlan.Big(c, 76, (bar - z * 1.4f) / 2, 640, name, z, ink);
-        T(c, iw - 22 - 180, bar / 2 - 10, 180, "Before kick-off", 14, Ink(Mix(one, two, 0.4), White), false, 1);
+        HomePlan.Big(c, nx, (bar - z * 1.4f) / 2, 640, name, z, White);
+        T(c, iw - 22 - 180, bar / 2 - 10, 180, "Before kick-off", 14, Soft, false, 1);
         LeagueRows(c, f, 20, bar + 6, tw, ih - bar - 6 - 12, true, 29);
         float x = 20 + tw + 24, rw = iw - x - 22, y = bar + 18;
         var ends = new[] { ("Win", 1, 0x35C46Fu), ("Draw", 0, 0xC9A33Au), ("Lose", -1, 0xEC5A60u) }.Select(e => (e.Item1, e.Item3, After(f, e.Item2))).Where(e => e.Item3 != null).ToList();

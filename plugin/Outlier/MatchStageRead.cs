@@ -24,7 +24,7 @@ internal sealed class StageRead
 
     private sealed class Man { public double Goals = double.NaN, Assists = double.NaN, All = double.NaN, Chosen = double.NaN; }
 
-    internal StageRead(MatchNow.Match m) { _m = m; F = new StageFacts { Now = m.F }; F.Home.Led = F.Away.Led = true; }
+    internal StageRead(MatchNow.Match m) { _m = m; F = new StageFacts { Now = m.F }; }
     internal void End() { _a.End(); _men.End(); Shut(); }
 
     private static TypedValue V(bool b) => TypedValue.Create(b);

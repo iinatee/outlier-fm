@@ -34,7 +34,7 @@ internal static class MatchDayPlan
     {
         var t = page.Add(new Bx { Key = "band", X = Side, Y = Top, W = w, H = h, Fill = Ground, Edge = Edge, Round = 8 });
         float iw = w - 2, ih = h - 2, mid = tall ? 320 : 270, side = iw / 2 - mid;
-        HomePlan.Sides(t, iw, ih, f.Home.H, f.Away.H, iw * 0.4f, true);
+        HomePlan.Blocks(t, iw, ih, ClubBlock(tall), f.Home.H, f.Away.H, 7, true);
         Club(t, f.Home, side, ih, iw, false, tall);
         Club(t, f.Away, side, ih, iw, true, tall);
         float x = iw / 2 - mid, mw = 2 * mid;
@@ -73,10 +73,11 @@ internal static class MatchDayPlan
 
     internal static string Joined(params string[] s) => string.Join(", ", s.Where(q => !string.IsNullOrEmpty(q)));
 
+    private static float ClubBlock(bool tall) => tall ? 174 : 114;
     private static void Club(Bx t, DaySide s, float w, float h, float iw, bool right, bool tall)
     {
         if (!s.H.Team.Is) return;
-        float d = tall ? 122 : 66, edge = tall ? 26 : 24, tx = edge + d + (tall ? 22 : 16), tw = w - tx;
+        float d = tall ? 122 : 66, edge = tall ? 26 : 24, tx = ClubBlock(tall) + HomePlan.Trim + (tall ? 17 : 15), tw = w - tx;
         float At(float from, float wide) => right ? iw - from - wide : from;
         sbyte al = right ? (sbyte)1 : (sbyte)-1;
         t.Add(new Bx { X = At(edge, d), Y = R((h - d) / 2), W = d, H = d, Badge = s.H.Team });
@@ -88,11 +89,10 @@ internal static class MatchDayPlan
         HomePlan.Big(t, At(tx, tw), top + (line - z * 1.4f) / 2, tw, name, z, White, al);
         float y = top + line + (tall ? 4 : 3);
         if (fw <= 0 && said == "") return;
-        // on a dark plate, or the stripes run through the words
-        float z2 = 13.5f, sw = said == "" ? 0 : Math.Min(Wide(said, z2) + 4, tw - fw - 34), pw = 6 + fw + (fw > 0 && sw > 0 ? 11 : fw > 0 ? 6 : 6) + (sw > 0 ? sw + 8 : 0);
-        var plate = HomePlan.Plate(t, At(tx - 2, pw), y - 3, pw, sq + 6);
-        if (fw > 0) HomePlan.Form(plate, right ? pw - 6 - fw : 6, 3, sq, s.H.Form);
-        if (sw > 0) ReportPlan.Fit(plate, right ? 9 : pw - sw - 8, 3 + (sq - 19) / 2, sw, said, z2, Txt, false, al);
+        float z2 = 13.5f, sw = said == "" ? 0 : Math.Min(Wide(said, z2) + 8, tw - fw - 11), pw = fw + (fw > 0 && sw > 0 ? 11 : 0) + sw;
+        var under = t.Add(new Bx { X = At(tx, pw), Y = y - 3, W = pw, H = sq + 6 });
+        if (fw > 0) HomePlan.Form(under, right ? pw - fw : 0, 3, sq, s.H.Form);
+        if (sw > 0) ReportPlan.Fit(under, right ? 0 : pw - sw, 3 + (sq - 19) / 2, sw, said, z2, Txt, false, al);
     }
 
     // What the odds say, in both clubs' colours
@@ -462,7 +462,7 @@ internal static class MatchDayPlan
         {
             var r = rows[i]; bool opp = !r.Ours && r.Team.Is && r.Team.Name == f.Them.H.Team.Name; float mid = row / 2;
             var b = t.Add(new Bx { X = x, Y = y + head + i * row, W = w, H = row });
-            var side = r.Ours ? f.Us : f.Them; uint tint = Accent(side.H.One == null ? null : HomePlan.Stripes(side.H).Item1);
+            var side = r.Ours ? f.Us : f.Them; uint tint = Accent(side.H.One == null ? null : HomePlan.Colours(side.H).Item1);
             if (r.Ours || opp) { b.Fill = tint; b.FillA = 0.17f; }
             if (CompSitePlan.ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 4, H = row, Fill = zone, TipTitle = f.Zones.FirstOrDefault(q => q.Id == r.Zone)?.Name ?? "", Tip = new() });
             uint ink = r.Ours || opp ? ClubInk.Lift(Mix(tint, White, 0.35), ClubInk.InkRatio) : Txt;

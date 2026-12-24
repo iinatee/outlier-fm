@@ -28,7 +28,6 @@ internal sealed class HomeSide
 {
     public Named Team = new();
     public uint? One, Two;                     // the colours of the home shirt
-    public bool Led;                           // on the match page: the colour first that has one, so that not half of all clubs are grey
     public string Place = "";                  // "2nd, 18 points", or FM's words where the league is another
     public List<int> Form = new();             // the last five, the latest last: 1, 0, -1
     public List<Absent> Out = new();
@@ -203,46 +202,42 @@ internal static partial class HomePlan
     }
     // White, grey or black, or so near to it that it says nothing of the club
     internal static bool Dull(uint c) { int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255); return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) < 40; }
-    internal static (uint, uint) Stripes(HomeSide s)
+    // The club's two colours, the one that says most of it first: of a white, grey or black shirt the other one, where that has a colour
+    internal static (uint, uint) Colours(HomeSide s)
     {
-        uint a = s.One ?? 0x44586E, b = s.Two ?? 0x1C2733; if (s.Led && s.One != null && s.Two != null && Dull(a) && !Dull(b)) (a, b) = (b, a);
+        uint a = s.One ?? 0x44586E, b = s.Two ?? 0x1C2733; if (s.One != null && s.Two != null && Dull(a) && !Dull(b)) (a, b) = (b, a);
         return Apart(a, b) < 60 ? (a, Mix(a, 0x101010, 0.65)) : (a, b);
     }
 
-    // A shape cut to what lies on the side of a line where a*x + b*y >= c
-    internal static float[] Cut(float[] v, float a, float b, float c)
+    // How a header shows its clubs (Nathan, 24 Dec 2026: "Badge block, everywhere", in place of stripes): a block in the club's first colour at the
+    // side, WIDE enough for the badge or the face on it, and Trim of the second along it. The rest stays dark, so words need no ground of their own.
+    // round: the header's own corners inside its outline, 0 where the block doesn't reach them; foot: the lower ones too.
+    internal const float Trim = 5;
+    internal static void Blocks(Bx t, float w, float h, float wide, HomeSide left, HomeSide right, float round, bool foot)
     {
-        var o = new List<float>();
-        for (int i = 0, n = v.Length; i < n; i += 2)
-        {
-            float x = v[i], y = v[i + 1], u = v[(i + 2) % n], w = v[(i + 3) % n], d = a * x + b * y - c, e = a * u + b * w - c;
-            if (d >= 0) { o.Add(x); o.Add(y); }
-            if (d >= 0 != e >= 0) { float t = d / (d - e); o.Add(x + t * (u - x)); o.Add(y + t * (w - y)); }
-        }
-        return o.ToArray();
+        if (Known(left)) Block(t, 0, wide, h, Colours(left), false, round, foot);
+        if (right != null && Known(right)) Block(t, w - wide - Trim, wide, h, Colours(right), true, round, foot);
     }
-
-    // Both clubs' shirt colours as leaning stripes from the sides, fainter towards the middle
-    internal static void Sides(Bx t, float w, float h, HomeSide left, HomeSide right, float reach, bool foot)
+    // nothing yet while FM hasn't said who it is: a grey block would turn into the club's a moment later
+    private static bool Known(HomeSide s) => s.Team.Is || s.One != null;
+    internal static void Block(Bx t, float x, float wide, float h, (uint, uint) ink, bool right, float round, bool foot)
     {
-        var (a, b) = Stripes(left); var (c, d) = right == null ? (0u, 0u) : Stripes(right);
-        const int n = 9; float lean = h * 0.42f, bw = reach / n;
-        var box = t.Add(new Bx { W = w, H = h, Sig = $"{a},{b},{c},{d},{right != null}" });
-        box.Draw = p =>
+        var (a, b) = ink; float w = wide + Trim;
+        t.Add(new Bx { X = x, W = w, H = h, Sig = $"block,{a},{b},{right},{round},{foot}" }).Draw = p =>
         {
-            for (int side = 0; side < (right == null ? 1 : 2); side++)
-                for (int i = 0; i < n; i++)
-                {
-                    float x = i * bw, from = i == 0 ? -lean - 9 : x, at = 0.62f * (float)Math.Pow(1 - i / (float)n, 1.5);
-                    // leaning like "/" on both sides, as one flag drawn across
-                    var v = side == 0 ? new[] { from, 0, x + bw, 0, x + bw - lean, h, i == 0 ? from : x - lean, h } : new[] { w - (i == 0 ? from : x - lean), 0, w - (x + bw - lean), 0, w - (x + bw), h, w - from, h };
-                    v = Cut(Cut(v, 1, 0, 0), -1, 0, -w);
-                    // round the tile's corners
-                    v = Cut(Cut(v, 1, 1, 4), -1, 1, 4 - w);
-                    if (foot) v = Cut(Cut(v, 1, -1, 4 - h), -1, -1, 4 - w - h);
-                    if (v.Length >= 6) p.Area(v, side == 0 ? i % 2 == 0 ? a : b : i % 2 == 0 ? c : d, at);
-                }
+            p.Area(Shape(w, h, round, right, foot), a, 1);
+            p.Rect(right ? 0 : wide, 0, Trim, h, b, 1);
         };
+    }
+    // A block with its outer corners round
+    internal static float[] Shape(float w, float h, float round, bool right, bool foot)
+    {
+        var o = new List<float>(); void At(float x, float y) { o.Add(right ? w - x : x); o.Add(y); }
+        const int n = 5; float low = foot ? round : 0;
+        if (low > 0) for (int i = 0; i <= n; i++) { double q = Math.PI / 2 * i / n; At(low - low * (float)Math.Sin(q), h - low + low * (float)Math.Cos(q)); } else At(0, h);
+        if (round > 0) for (int i = 0; i <= n; i++) { double q = Math.PI / 2 * i / n; At(round - round * (float)Math.Cos(q), round - round * (float)Math.Sin(q)); } else At(0, 0);
+        At(w, 0); At(w, h);
+        return o.ToArray();
     }
 
     // ---- the stage ---------------------------------------------------------------------------------------------------------------------------
@@ -254,7 +249,7 @@ internal static partial class HomePlan
         float w = c.W - 2, h = c.H - 2, band = h - rib;
         int face = f.Face;
         bool alone = face == 2 && f.New.Count > 0 || face != 1 && !f.Opp.Team.Is;
-        Sides(t, w, band, f.Us, alone ? null : f.Opp, w * 0.44f, false);
+        Blocks(t, w, band, StageBlock(band), f.Us, alone ? null : f.Opp, 7, false);
         float side = w / 2 - mid;
         Team(t, f, f.Us, 0, side, band, false, face);
         if (!alone) Team(t, f, f.Opp, w - side, side, band, true, face);
@@ -263,10 +258,14 @@ internal static partial class HomePlan
         Ribbon(t, f, band, w, rib);
     }
 
+    private const float StageEdge = 28;
+    private static float StageBadge(float h) => Math.Min(170, h - 66);
+    private static float StageBlock(float h) => 2 * StageEdge + StageBadge(h);
+
     private static void Team(Bx t, HomeFacts f, HomeSide s, float x, float w, float h, bool right, int face)
     {
         if (!s.Team.Is) return;
-        float d = Math.Min(170, h - 66), edge = 28, tx = edge + d + 24, tw = w - tx - 8;
+        const float edge = StageEdge; float d = StageBadge(h), tx = StageBlock(h) + Trim + 21, tw = w - tx - 8;
         float At(float from, float wide) => right ? x + w - from - wide : x + from;
         sbyte al = right ? (sbyte)1 : (sbyte)-1;
         t.Add(new Bx { X = At(edge, d), Y = R((h - d) / 2) + (right ? 8 : 0), W = d, H = d, Badge = s.Team });
@@ -277,10 +276,10 @@ internal static partial class HomePlan
         y += 64;
         if (form)
         {
-            const float sq = 25; float fw = FormW(s.Form, sq), sw = s.Place == "" ? 0 : Wide(s.Place, 14.5f) + 6, pw = 12 + fw + (fw > 0 && sw > 0 ? 12 : 0) + sw + (sw > 0 ? 4 : 0);
-            var p = Plate(t, At(tx, pw), y, pw, 34);
-            Form(p, right ? pw - 6 - fw : 6, 4.5f, sq, s.Form);
-            if (sw > 0) T(p, right ? 10 : pw - sw - 4, 6.5f, sw, s.Place, 14.5f);
+            const float sq = 25; float fw = FormW(s.Form, sq), sw = s.Place == "" ? 0 : Wide(s.Place, 14.5f) + 6, pw = fw + (fw > 0 && sw > 0 ? 12 : 0) + sw;
+            var p = t.Add(new Bx { X = At(tx, pw), Y = y, W = pw, H = 34 });
+            Form(p, right ? pw - fw : 0, 4.5f, sq, s.Form);
+            if (sw > 0) T(p, right ? 0 : pw - sw, 6.5f, sw, s.Place, 14.5f, Txt, false, al);
             y += 40;
         }
         if (!low) return;
@@ -290,12 +289,12 @@ internal static partial class HomePlan
             string said = $"{f.KeyMan.Name}, {f.KeySaid}";
             string shortly = $"{Family(f.KeyMan.Name)}, {f.KeySaid}";
             if (Wide(said, 14) > room * 0.62f) said = shortly;
-            float pw = Math.Min(room, 5 + 28 + 9 + Wide(said, 14) + 12);
-            var p = Plate(t, At(left, pw), y, pw, 34);
-            p.Add(new Bx { X = 5, Y = 3, W = 28, H = 28, Face = f.KeyMan });
-            T(p, 42, 7, pw - 48, said, 14);
+            float pw = Math.Min(room, 28 + 9 + Wide(said, 14) + 10);
+            var p = t.Add(new Bx { X = At(left, pw), Y = y, W = pw, H = 34 });
+            p.Add(new Bx { Y = 3, W = 28, H = 28, Face = f.KeyMan });
+            T(p, 37, 7, pw - 37, said, 14);
             p.Add(new Bx { W = pw, H = 34, TipTitle = f.KeyMan.Name, Tip = new() { ("Leads them in", f.KeySaid) }, Card = () => ManCard(f.KeyMan, $"{f.KeySaid} for {Or(s.Team.Brief, s.Team.Name)}") });
-            left += pw + 9; room -= pw + 9;
+            left += pw + 18; room -= pw + 18;
         }
         Missing(t, s, room, y, (w1) => At(left, w1));
     }
@@ -310,12 +309,12 @@ internal static partial class HomePlan
         {
             said = string.Join(", ", all.Take(n).Select(o => Surname(o)));
             if (n < all.Count) said += n == 0 ? $"{all.Count} out" : $" and {all.Count - n} more";
-            if (Wide(said, z) + 48 <= room) break;
+            if (Wide(said, z) + 35 <= room) break;
         }
-        float pw = Math.Min(room, Wide(said, z) + 48);
-        var p = Plate(t, at(pw), y, pw, 34);
-        ReportPlan.Cross(p, 9, 9, 16, Loss);
-        T(p, 34, 7, pw - 40, said, z);
+        float pw = Math.Min(room, Wide(said, z) + 35);
+        var p = t.Add(new Bx { X = at(pw), Y = y, W = pw, H = 34 });
+        ReportPlan.Cross(p, 0, 9, 16, Loss);
+        T(p, 25, 7, pw - 25, said, z);
         p.Add(new Bx { W = pw, H = 34, TipTitle = "Can't play", Tip = all.Select(o => (o.Name, Or(string.Join(", ", new[] { o.State == 2 ? "doubtful" : "", o.Why }.Where(q => q != "")), "out"))).ToList(), Card = () => OutCard(s) });
     }
     internal static string Surname(Absent a) => a.State == 0 ? a.Name : Family(a.Name);
@@ -490,10 +489,10 @@ internal static partial class HomePlan
         float w = c.W - 2, foot = 50, h = c.H - 2 - HeadH - foot;
         var b = t.Add(new Bx { Y = HeadH, W = w, H = h, Fill = Ground });
         bool two = f.Opp.Team.Is;
-        Sides(b, w, h, f.Us, two ? f.Opp : null, w * 0.46f, false);
         const float sq = 21;
         float d = Math.Min(96, h - 58), y = R((h - d - 34) / 2), fw = 5 * (sq + 4) - 4;
-        float cx = Math.Max(20, 20 + (fw + 12 - d) / 2);
+        float cx = Math.Max(14, 14 + (fw + 12 - d) / 2), block = 2 * cx + d;
+        Blocks(b, w, h, block, f.Us, two ? f.Opp : null, 0, false);
         if (f.Us.Team.Is) b.Add(new Bx { X = cx, Y = y, W = d, H = d, Badge = f.Us.Team });
         if (two) b.Add(new Bx { X = w - cx - d, Y = y, W = d, H = d, Badge = f.Opp.Team });
         void Five(HomeSide s, bool right)
@@ -503,7 +502,7 @@ internal static partial class HomePlan
             Form(Plate(b, right ? w - px - pw : px, y + d + 8, pw, 31), 6, 5, sq, s.Form);
         }
         Five(f.Us, false); if (two) Five(f.Opp, true);
-        float mx = cx + d + 8, mw = w - 2 * mx;
+        float mx = block + Trim + 6, mw = w - mx - (two ? mx : 14);
         if (g == null) { T(b, mx, h / 2 - 12, mw, f.Settled ? "No match arranged" : "", 14, Soft, false, 0); return; }
         string big = last ? g.Score : InDays(f), under = last ? f.Until(g) == 0 ? "Today" : "Yesterday" : Brief(g);
         float z = 38; while (z > 20 && Slim(big, z) > mw) z--;

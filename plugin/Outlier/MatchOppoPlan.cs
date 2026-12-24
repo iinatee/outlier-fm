@@ -42,8 +42,8 @@ internal static class MatchOppoPlan
 
     private static Bx Band(OppoFacts f, float w)
     {
-        var s = f.Of(); var side = s.Side(f.Home); var team = s.Now.Of(f.Home); float iw = w - 2 * Side - 2; var t = new Bx { Key = "band", X = Side, Y = Top, W = iw + 2, H = BandH, Fill = Ground, Edge = Edge, Round = 8 }; HomePlan.Sides(t, iw, BandH - 2, side, null, iw * 0.42f, true); if (!team.Team.Is) return t;
-        t.Add(new Bx { X = 22, Y = 10, W = 70, H = 70, Badge = team.Team }); const float pw = 560; var p = HomePlan.Plate(t, 108, 10, pw, 70); p.FillA = 0.78f; float z = 28; while (z > 16 && HomePlan.Slim(team.Team.Name, z) > pw - 32) z--; HomePlan.Big(p, 16, 4 + (28 - z) * 0.7f, pw - 32, team.Team.Name, z);
+        var s = f.Of(); var side = s.Side(f.Home); var team = s.Now.Of(f.Home); float iw = w - 2 * Side - 2; var t = new Bx { Key = "band", X = Side, Y = Top, W = iw + 2, H = BandH, Fill = Ground, Edge = Edge, Round = 8 }; HomePlan.Blocks(t, iw, BandH - 2, 114, side, null, 7, true); if (!team.Team.Is) return t;
+        t.Add(new Bx { X = 22, Y = 10, W = 70, H = 70, Badge = team.Team }); const float pw = 560; var p = t.Add(new Bx { X = 114 + HomePlan.Trim + 1, Y = 10, W = pw, H = 70 }); float z = 28; while (z > 16 && HomePlan.Slim(team.Team.Name, z) > pw - 32) z--; HomePlan.Big(p, 16, 4 + (28 - z) * 0.7f, pw - 32, team.Team.Name, z);
         float x = 16; if (side.Form.Count > 0) { HomePlan.Form(p, 16, 43, 21, side.Form); x += 10 + HomePlan.FormW(side.Form, 21); } ReportPlan.Fit(p, x, 44, pw - x - 12, string.Join(", ", new[] { side.Place, team.Shape }.Where(q => q != "")), 14, Txt);
         int all = f.On.Count(), told = f.On.Count(m => m.Any); if (all > 0) HomePlan.Big(t, iw - 780, 8, 760, told == 0 ? "No instructions yet" : $"{told} of {all} with an instruction", 26, White, 1);
         // what they did this season stands with the name
