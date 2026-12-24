@@ -31,11 +31,12 @@ namespace Outlier;
 internal static class MatchDay
 {
     private const string Part = "matchday";
+    private const string Post = "PostMatchTunnelInterviewPanel";               // after the match: FM has closed it by then, what is known of it was kept (MatchBreak.Kept)
     private const int News = MatchDayPlan.News, Talk = MatchDayPlan.Talk, Interview = MatchDayPlan.Interview, LineUp = 3, Table = 4, Box = 5;
     private const float FirstAt = 0.35f, CardAt = 0.25f, GiveUp = 2.5f, RoomBy = 1.5f, Cap = 1.5f, Pause = 0.1f, Rest = 8f, FadeIn = 0.13f, Look = 0.25f;
     private static readonly Dictionary<string, int> Panels = new(StringComparer.Ordinal)
     {
-        ["TeamNewsPanel"] = News, ["TeamTalkPanel"] = Talk, ["TunnelInterviewPanel"] = Interview, ["TeamLineupPanel"] = LineUp, ["PreMatchLeagueTablePanel"] = Table, ["TeamSelectionInfoDialog"] = Box,
+        ["TeamNewsPanel"] = News, ["TeamTalkPanel"] = Talk, ["TunnelInterviewPanel"] = Interview, [Post] = Interview, ["TeamLineupPanel"] = LineUp, ["PreMatchLeagueTablePanel"] = Table, ["TeamSelectionInfoDialog"] = Box,
     };
     private static readonly string[] Called = { "Team News", "Team Talk", "Tunnel Interview", "line-up card", "league table card", "box before the match" };
 
@@ -73,6 +74,7 @@ internal static class MatchDay
         public readonly SideOf[] Side = { new(), new() };       // home, away
         public bool? OursHome;
         public bool Sides, Final, Over, Boxed;
+        public bool After; public readonly Named Host = new(), Guest = new();      // the interview after the match, and whose match FM says it was
         public float From;
         public readonly List<Game> Met = new();
         public readonly List<Told> Events = new();
@@ -103,7 +105,7 @@ internal static class MatchDay
     private sealed class Page
     {
         public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
-        public ClubView View; public int Which; public bool Home = true, Shown, Known;
+        public ClubView View; public int Which; public bool Home = true, Shown, Known, After;
         public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f; public int Built = -1, Asked;
         public Press Do;
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
@@ -133,16 +135,16 @@ internal static class MatchDay
         if (_p is { Which: News } && name.Contains("OppositionInstructions")) { _over = panel; return false; }
         if (!Panels.TryGetValue(name, out int which) || !Wanted(which)) return false;
         Close();
-        if (which == News) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
+        if (which == News || name == Post) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
         _left = null;
-        var p = _p = new Page { Panel = panel, Which = which, From = Time.realtimeSinceStartup };
+        var p = _p = new Page { Panel = panel, Which = which, After = name == Post, From = Time.realtimeSinceStartup };
         // out of sight before its first layout
         Hide(p);
         return p.Fm.Count > 0;
     }
 
     // The match is on: nothing is asked from here on
-    private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; Did.Clear(); }
+    private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; Did.Clear(); MatchBreak.Drop(); }
     public static void NewSave() { Kickoff(); _left = null; }
 
     // FM's own part of the panel: everything beside its top bar
@@ -184,7 +186,7 @@ internal static class MatchDay
         if (_p == null && _r == null) return;
         try
         {
-            if (_p == null) { if (now - _goneAt > Rest) { _r.End(); _r = null; } return; }
+            if (_p == null) { if (now - _goneAt > Rest) { if (_r.After) MatchBreak.Drop(); _r.End(); _r = null; } return; }
             Live(_p, now);
         }
         catch (Exception e)
@@ -316,16 +318,17 @@ internal static class MatchDay
         if (p.Which == Box) { if (who && ClubOurs.Team != null) _box = Boxes(now); else if (now - p.From > GiveUp) Leave("no club to read"); return; }
         if (!who) { if (now - p.From > GiveUp) Leave("no manager to read for"); return; }
         var inner = p.Fm.Count > 0 ? p.Fm[0] : p.Panel;
-        TypedValue match = null;
-        try { match = Fm.Context(Deep(inner, 4), "match", out _, true); } catch { }
-        if (match?.Get() != null) { _r = Start(Fm.Rewrap(match), now); return; }
+        TypedValue match = null; string what = p.After ? "fixture" : "match";
+        try { match = Fm.Context(Deep(inner, 4), what, out _, true); } catch { }
+        if (match?.Get() != null) { _r = p.After ? Ended(Fm.Rewrap(match), now) : Start(Fm.Rewrap(match), now); return; }
+        if (p.After && MatchBreak.Kept != null && now - p.From > 0.3f) { _r = Ended(null, now); return; }
         // as FM's own parts of the page find it
         if (p.Asked++ == 0)
         {
             var me = p;
-            void Got(TypedValue v) { if (v?.Get() == null || _p != me || _r is { Over: false }) return; var m = Fm.Rewrap(v); if (m != null) _r = Start(m, Time.realtimeSinceStartup); }
-            try { Fm.Release(Hold); Hold.Add(Fm.Within(Fm.Scope(inner, out _), "match", Got)); } catch { }
-            try { Fm.Once("match", Got); } catch { }
+            void Got(TypedValue v) { if (v?.Get() == null || _p != me || _r is { Over: false }) return; var m = Fm.Rewrap(v); if (m != null) _r = me.After ? Ended(m, Time.realtimeSinceStartup) : Start(m, Time.realtimeSinceStartup); }
+            try { Fm.Release(Hold); Hold.Add(Fm.Within(Fm.Scope(inner, out _), what, Got)); } catch { }
+            try { Fm.Once(what, Got); } catch { }
         }
         if (now - p.From > GiveUp) Leave("no match behind the page");
     }
@@ -350,6 +353,33 @@ internal static class MatchDay
         a.Text(match, "Weather.WeatherDescriptionString", s => f.Sky = s, false);
         a.Num(match, "Odds.HomePercentage", n => f.Win = n, false); a.Num(match, "Odds.DrawPercentage", n => f.Draw = n, false); a.Num(match, "Odds.AwayPercentage", n => f.Lose = n, false);
         return r;
+    }
+
+    // After the match: the page is about what was kept of it. Without that (the report was left to FM) both sides and the score, as far as FM still says them
+    private static Reading Ended(TypedValue fixture, float now)
+    {
+        Fm.Release(Hold);
+        var r = new Reading { Match = fixture, From = now, Ours = ClubOurs.Team, After = true, Sides = true, Early = false, Late = true }; var a = r.A; var f = r.F; var k = MatchBreak.Kept;
+        a.At = r.Side[0].At = r.Side[1].At = ClubAsk.PlaceOf(ClubOurs.Club, r.Ours, null, true, null, ("fixture", fixture)); f.Over = true; f.Stage = "Full time"; f.Known = true;
+        if (k != null) { f.Report = k; f.OursHome = k.Now.OursHome; f.Home.H = k.Stage.Home; f.Away.H = k.Stage.Away; f.League = k.Stage.League; f.Ground = k.Ground; f.Score = k.Score; }
+        Note($"the interview after the match: {(k != null ? "what was known at full time is there" : "nothing kept")}, {(fixture != null ? "FM names the match" : "FM doesn't name the match")}");
+        if (fixture == null) return r;
+        a.Named(fixture, "HomeTeam", r.Host); a.Named(fixture, "AwayTeam", r.Guest);
+        if (k == null) Plainly(r);
+        return r;
+    }
+    private static void Plainly(Reading r)
+    {
+        var a = r.A; var f = r.F; var m = r.Match; f.Report = null; f.Score = ""; f.Ground = ""; f.League = new() { Kind = 2 };
+        for (int i = 0; i < 2; i++)
+        {
+            string side = i == 0 ? "HomeTeam" : "AwayTeam"; var h = i == 0 ? (f.Home = new DaySide()).H : (f.Away = new DaySide()).H; bool home = i == 0;
+            a.Named(m, side, h.Team, also: v => { if (home) f.OursHome = Same(v, r.Ours); }); a.Text(m, side + ".ShortName", x => h.Team.Brief = x, false);
+            a.Ask(m, side + ".KitHome.BackgroundColour", v => h.One = ClubAsk.Colour(v), false); a.Ask(m, side + ".KitHome.ForegroundColour", v => h.Two = ClubAsk.Colour(v), false);
+        }
+        a.Named(m, "Competition", f.League, 2, false); a.Text(m, "Stadium.Name", x => f.Ground = x, false);
+        void Goals(int i, double n) { r.Goals[i] = n; if (BreakRule.Score(r.Goals[0], r.Goals[1]) is { Length: > 0 } s) f.Score = s; }
+        a.Num(m, "HomeScore", n => Goals(0, n), false); a.Num(m, "AwayScore", n => Goals(1, n), false);
     }
 
     // Both teams known: the rest
@@ -667,6 +697,14 @@ internal static class MatchDay
             if (!r.Final && r.Settled(now, r.Own.H.Team.Is && r.Opp.H.Team.Is && r.Side[0].Team != null && r.PickedIn)) { r.Final = r.F.Settled = true; r.A.Version++; }
             return;
         }
+        if (r.After)
+        {
+            // another match than the one that was kept: what is shown is only ever the one they ask about
+            if (r.F.Report != null && r.Host.Is && r.Guest.Is && (r.Host.Name != r.F.Home.H.Team.Name || r.Guest.Name != r.F.Away.H.Team.Name)) { Note("what was kept is of another match: left out"); MatchBreak.Drop(); Plainly(r); r.A.Version++; }
+            if (r.Speaks != Interview) { p.Own = true; Speaking(p, r, false); r.Final = r.F.Settled = false; }
+            if (!r.Final && r.Settled(now, r.F.Home.H.Team.Is && r.F.Away.H.Team.Is)) { r.Final = r.F.Settled = true; r.A.Version++; }
+            return;
+        }
         if (!r.Sides)
         {
             if (r.Side[0].Team != null && r.Side[1].Team != null && (r.OursHome != null || now - r.From > 0.3f)) Teams(r);
@@ -696,6 +734,7 @@ internal static class MatchDay
             r.Own.Eleven.AddRange(r.Side[0].Eleven.Where(q => q.P.Is)); r.Own.Bench.AddRange(r.Side[0].Bench.Where(q => q.P.Is));
             return;
         }
+        if (r.After) { Said(p, r); return; }
         if (!r.Sides) return;
         string ours = f.Us.H.Team.Name;
         foreach (var row in f.Table) row.Ours = row.Team.Name == ours && ours != "";
@@ -736,7 +775,7 @@ internal static class MatchDay
     private static void Said(Page p, Reading r)
     {
         var f = r.F; bool talk = p.Which == Talk;
-        f.Score = talk && !r.Early && r.Goals.All(n => n >= 0) ? $"{r.Goals[0]:0} \u2013 {r.Goals[1]:0}" : ""; f.Stage = r.Late ? "Full-time" : r.Minute >= 90 ? "Before extra time" : "Half-time"; f.Over = r.Late;
+        if (!r.After) { f.Score = talk && !r.Early && r.Goals.All(n => n >= 0) ? $"{r.Goals[0]:0} \u2013 {r.Goals[1]:0}" : ""; f.Stage = r.Late ? "Full-time" : r.Minute >= 90 ? "Before extra time" : "Half-time"; f.Over = r.Late; }
         f.Done = r.Done || r.Finished;
         // popups and what ends it stand in the menu; the answers in their groups, or for the talk one under the other
         var says = new List<Say>(); f.More.Clear(); string name = f.MoreName;

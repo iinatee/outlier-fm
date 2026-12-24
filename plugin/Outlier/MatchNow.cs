@@ -101,6 +101,7 @@ internal static partial class MatchNow
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public Named Adviser = new();
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
         public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score;        // Watched: a page of ours that shows them is on the screen
+        public readonly List<(float Minute, double Home, double Away)> Chances = new(), Grown = new(); public int ChancesAt;      // expected goals added up: as FM's chart of a break has them, and as they were seen to grow
         public int First = -1;                                               // how bold you began: FM's step of the mentality at kick-off, where it was seen
         public readonly List<(System.Threading.Tasks.Task<Dots> Task, Action<Dots> Done)> Work = new();      // pictures on their way
         public StageRead Stage;                                              // what the page says besides the match itself
@@ -120,7 +121,7 @@ internal static partial class MatchNow
     // FM's page and ours in it
     private sealed class Page
     {
-        public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom;
+        public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom; public FMXGMatchStoryChart Xg;
         public List<Renewed> Renew; public float SettledAt;
         public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen;
     }
@@ -139,7 +140,7 @@ internal static partial class MatchNow
         Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
     }
-    public static void NewSave() { Leave(); _m?.End(); _m = _last = null; }
+    public static void NewSave() { Leave(); _m?.End(); _m = _last = null; _b = null; }
     // The match has been over for a while: nothing of FM's comes back to it
     internal static bool Past(float now) => !MatchMode.Live && now - MatchMode.EndedAt > 30f;
 
@@ -397,7 +398,7 @@ internal static partial class MatchNow
             bool told = false; var kinds = ClubAsk.PlaceOf(null, s.Team, null, null, null, ("ishometeam", V(home)), ("oppoteam", other), ("match", v), ("fixture", v), ("showalleventtypes", V(true)));
             m.Lists.List(v, $"Incidents{which}Team", l => { told |= l.Count > 0; Told(m, s, home, l); }, kinds, 60); m.Lists.List(v, "TeamIncidents", l => { if (!told) Told(m, s, home, l); }, at, 60);
             a.List(v, $"HeatMap{which}TeamPlayerList", l => { if (l.Count > 0) Listed(m, s, l); }, false, at, 40);
-            for (int n = 0; n < NowRule.Stats.Length; n++) { int k = n; m.Figures.Num(v, "Stats." + NowRule.Stats[k].Path, x => { d.S[k] = x; m.Mark("stats"); }, at); }
+            for (int n = 0; n < NowRule.Stats.Length; n++) { int k = n; m.Figures.Num(v, "Stats." + NowRule.Stats[k].Path, x => { d.S[k] = x; m.Mark("stats"); if (k == 0) BreakRule.Grow(m.Grown, f.Minute, f.Home.S[0], f.Away.S[0]); }, at); }
             for (int n = 0; n < LastMatchPlan.Cells.Length; n++)
             {
                 int k = n; string cell = $"{which}ShotMap.ShotLocationPitch.{NowRule.Cell(k)}.";
@@ -524,7 +525,7 @@ internal static partial class MatchNow
     {
         if (_last is not { } l || m.F.Minute < 0) return; _last = null;
         try { if (l.F.Minute > m.F.Minute || l.S[0].Team?.Equals(m.S[0].Team) != true || l.S[1].Team?.Equals(m.S[1].Team) != true) return; } catch { return; }
-        m.Book.Before(l.Book); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
+        m.Book.Before(l.Book); m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
     }
 
     // Where the bar's list doesn't answer, each of yours by himself, as FM's own condition cell in a match asks for him
@@ -578,6 +579,8 @@ internal static partial class MatchNow
             foreach (var net in p.Net) if (net != null) p.Renew.Add(new Renewed { Every = 8, Take = net.UnbindFromDataInternal, Put = () => { if (net.panel != null && net.m_bindings == null) net.BindToDataInternal(); } });
             if (p.Mom is { } mom && Fm.B?.TryCast<BindingSubsystem>() is { } b)
                 p.Renew.Add(new Renewed { Every = 4, Take = () => mom.UnbindChartData(b), Put = () => { if (mom.panel != null && !mom.m_matchMomentumDatasetKey.IsValid()) mom.BindChartData(b, BindingUtils.GetViewKey(mom)); } });
+            if (p.Xg is { } xg && Fm.B?.TryCast<BindingSubsystem>() is { } c)
+                p.Renew.Add(new Renewed { Every = 6, Take = () => xg.UnbindChartData(c), Put = () => { if (xg.panel != null && !xg.m_xgDatasetKey.IsValid()) xg.BindChartData(c, BindingUtils.GetViewKey(xg)); } });
             foreach (var r in p.Renew) r.At = now + 2;
         }
         if (p.Renew.Find(r => r.Off >= 0) is { } off) { if (Time.frameCount >= off.Off + MatchBeat.Gap) { off.Off = -1; off.Put(); p.SettledAt = now + 0.35f; } return true; }
@@ -716,7 +719,7 @@ internal static partial class MatchNow
 
     private static void Heat(Page p, Match m, float now)
     {
-        int minute = m.F.Minute; if (minute < 2 || !Up) return;
+        int minute = m.F.Minute; if (minute < 2 || !Up && _b is not { Shown: true }) return;
         for (int i = 0; i < 2; i++)
         {
             var s = m.S[i]; var h = s.Heat; if (h.Men == null) continue;
@@ -816,6 +819,49 @@ internal static partial class MatchNow
     {
         if (p.Dug == null || !On(p.Dug, name) || Button(p.Dug, name) is not { } b) { Note($"{name} can't be pressed now"); return; }
         b.SimulateButtonClick(false); p.NextRead = Time.realtimeSinceStartup + 0.1f; _m.Due.Remove("advice");
+    }
+
+    // ---- the report of a break (MatchBreak) ---------------------------------------------------------------------------------------------------------------------------
+
+    // FM has closed the page of the match by then. What only FM's own elements can say stands beside its report (matchdata.py, #OlrBreak) and is read off them the
+    // same way; the chances added up are asked for there alone. fm: FM's report, which has a momentum and a chart of its own where ours are missing
+    private static Page _b;
+    internal static void Behind(VisualElement panel, VisualElement fm, Match m, float now, bool shown)
+    {
+        if (_b == null || _b.Panel.Pointer != panel.Pointer)
+        {
+            _b = new Page { Panel = panel, From = now }; m.Step++; m.Hurry(); m.FreshTill = Math.Max(m.FreshTill, now + 8); foreach (var s in m.S) s.Heat.DoneAt = Math.Min(s.Heat.DoneAt, m.F.Minute - (int)HeatEvery);
+        }
+        var p = _b; p.Shown = shown;
+        if (p.Fm?.panel == null && now >= p.NextFind)
+        {
+            p.NextFind = now + 0.25f; p.Fm = panel.Q("OlrBreak", (string)null); p.Renew = null; if (p.Fm == null && now - p.From < 1.5f) return;
+            for (int i = 0; i < 2; i++) p.Net[i] = p.Fm?.Q($"OlrNowPass{i}", (string)null)?.TryCast<FMPassMapPanel>();
+            p.Dug = p.Fm?.Q("OlrNowDugout", (string)null); p.Mom = p.Fm?.Q("OlrNowMomentum", (string)null)?.TryCast<FMMatchMomentumChart>(); p.Xg = p.Fm?.Q("OlrNowXg", (string)null)?.TryCast<FMXGMatchStoryChart>();
+            bool own = p.Fm != null; if (!own) { p.Fm = fm; p.Mom = First(fm, e => e.TryCast<FMMatchMomentumChart>() != null)?.TryCast<FMMatchMomentumChart>(); p.Xg = First(fm, e => e.TryCast<FMXGMatchStoryChart>() != null)?.TryCast<FMXGMatchStoryChart>(); }
+            Out.Line($"{Part}: a break: {(own ? "our own part" : "FM's report")} is there after {(now - p.From) * 1000:0} ms (passing {(p.Net[0] != null && p.Net[1] != null ? "yes" : "no")}, momentum {(p.Mom != null ? "yes" : "no")}, chances {(p.Xg != null ? "yes" : "no")}, dugout {(p.Dug != null ? "yes" : "no")})");
+        }
+        if (p.Fm?.panel == null || Afresh(p, m, now) || now < p.NextRead) return;
+        p.NextRead = now + 0.35f; Momentum(p, m); for (int i = 0; i < 2; i++) Passing(p, m, i, now); Dugout(p, m); Heat(p, m, now); Chances(p, m);
+    }
+    internal static void Forget(VisualElement panel) { if (_b != null && (panel == null || _b.Panel.Pointer == panel.Pointer)) _b = null; }
+    internal static void Tip(string what) { if (_b is { } p && _m != null) Press(p, what switch { "do" => "DoItDugoutEvent", "off" => "RemoveDugoutEvent", "back" => "PreviousDugoutEvent", _ => "NextDugoutEvent" }); }
+
+    // What has come since for a page that isn't the match page: its own parts by name. The book of the two sides stays where it is
+    internal static void News(Match m, HashSet<string> into)
+    {
+        foreach (string k in MatchStage.Parts) if (m.New.Remove(k)) { into.Add(k); if (k == "table") Rows(m); }
+    }
+
+    private static int _charts;
+    private static void Chances(Page p, Match m)
+    {
+        if (p.Xg == null) return;
+        var home = LastMatch.Series(p.Xg.HomeChartData); var away = LastMatch.Series(p.Xg.AwayChartData); if (home.Count + away.Count == 0) return;
+        float wide = p.Xg.m_maxXAxisValue, high = p.Xg.m_maxYAxisValue; var l = BreakRule.Chances(home, away, wide, high, BreakRule.Scored(m.F), m.F.Minute);
+        if (l.Count == 0 || l.SequenceEqual(m.Chances)) return;
+        if (_charts++ < 6) Out.Line($"{Part}: chances: {home.Count} and {away.Count} points of FM's, {wide:0.#} wide and {high:0.##} high, the last at {l[^1].Minute:0.#}': {l[^1].Home:0.00} and {l[^1].Away:0.00} (the teams' figures: {m.F.Home.S[0]:0.00} and {m.F.Away.S[0]:0.00})");
+        m.Chances.Clear(); m.Chances.AddRange(l); m.ChancesAt++;
     }
 
     // Tactics or a page like it is on the screen, over this one: it asks for the same

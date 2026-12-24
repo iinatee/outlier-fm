@@ -13,10 +13,14 @@ internal static class MatchReports
     internal static IEnumerable<(string, Bx)> Pages()
     {
         yield return ("break-full", Page(MatchStage.Report(Facts(true), W, MatchStage.ReportH))); yield return ("break-half", Page(MatchStage.Report(Facts(false), W, MatchStage.ReportH)));
-        foreach (string v in new[] { "heat", "passes" }) { var f = Facts(true); f.Stage.View = v; yield return ("break-full-" + v, Page(MatchStage.Report(f, W, MatchStage.ReportH))); }
+        foreach (string v in new[] { "heat", "passes" }) { var f = Facts(true); f.View = v; yield return ("break-full-" + v, Page(MatchStage.Report(f, W, MatchStage.ReportH))); }
+        // the room FM gives it on his screen, and at half-time a change that has been made
+        { var f = Facts(false); f.Changes[1] = f.Changes[1] with { State = "Set" }; yield return ("break-half-860", Page(MatchStage.Report(f, W, 860))); }
         // nothing but what is sure: no chances minute by minute, nobody hurt, no next match, no other scores, no maps
         var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = null; yield return ("break-bare", Page(MatchStage.Report(g, W, MatchStage.ReportH)));
         yield return ("break-interview", Page(MatchDayPlan.Build(Interview(), MatchDayPlan.Interview, W, MatchStage.ReportH)));
+        // the match was left to FM: only what they ask, and the score
+        { var f = Interview(); f.Report = null; yield return ("break-interview-bare", Page(MatchDayPlan.Build(f, MatchDayPlan.Interview, W, MatchStage.ReportH))); }
         static Bx Page(Bx p) { p.Fill = 0x10171F; return p; }
     }
 
@@ -51,9 +55,9 @@ internal static class MatchReports
         { var p = s.Split(' '); f.Table.Add(new CompRow { Pos = ++at, Team = MatchStages.P(p[0].Replace('_', ' '), p[7]), Played = p[1], Won = p[2], Drawn = p[3], Lost = p[4], Diff = at == 2 && !over ? "20" : p[5], Points = p[6], Ours = at == 2, Zone = p[8] switch { "1" => 1, "2" => 2, "3" => 8, "4" => 9, _ => 0 } }); }
         if (!over)
         {
-            f.Advice = "Koster is finding room between our lines. Ask Borowicz to stay closer to them after the break."; f.Does = "Mark tightly"; n.TipCan = n.TipHas = true;
+            f.Advice = "Koster is finding room between our lines. Ask Borowicz to stay closer to them after the break."; f.Does = "Mark tightly"; n.TipCan = n.TipHas = r.CanSwap = true;
             NowMan On(int no, string name, string shirt, string pic) => new() { No = no, P = MatchStages.P(name, pic), Shirt = shirt };
-            r.Changes.Add((n.Away.Man(7), On(28, "Andrey Pinaev", "Pinaev", "ro_13"), "No shot on target", "99%, AM (RL)")); r.Changes.Add((n.Away.Man(14), On(3, "Gilberto", "Gilberto", "f_gilberto"), "78%, rated 6.5", "99%, D (RC)")); return r;
+            r.Changes.Add((n.Away.Man(7), On(28, "Andrey Pinaev", "Pinaev", "ro_13"), "No shot on target", "99%, AM (RL)", "")); r.Changes.Add((n.Away.Man(14), On(3, "Gilberto", "Gilberto", "f_gilberto"), "78%, rated 6.5", "99%, D (RC)", "")); return r;
         }
         r.Star = n.Away.Man(1); r.StarMark = 7.9; r.After.Add((hurt, "Hurt in the 43rd minute, twisted ankle", true)); r.After.Add((n.Away.Man(25), "Tired, 61% condition", false)); r.Next = MatchStages.P("Feyenoord", "c_feye"); r.NextWhen = "In 3 days"; r.NextWhere = "Eredivisie, at home";
         foreach (string s in "FC_Utrecht c_utrecht Cambuur c_cambuur 2-0|AZ c_az Go_Ahead_Eagles c_gae 2-2|FC_Twente c_twente sc_Heerenveen c_heer 4-0|FC_Volendam c_volendam Feyenoord c_feye 1-2|Fortuna_Sittard c_sittard N.E.C. c_nec 1-1|PSV_Eindhoven c_psv ADO_Den_Haag c_ado 1-0|RKC_Waalwijk c_rkc Ajax c_ajax 1-2".Split('|')) { var p = s.Split(' '); r.Others.Add((MatchStages.P(p[0].Replace('_', ' '), p[1]), MatchStages.P(p[2].Replace('_', ' '), p[3]), p[4].Replace("-", " \u2013 "))); }

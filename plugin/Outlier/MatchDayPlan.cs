@@ -709,7 +709,8 @@ internal static class MatchDayPlan
     private static readonly uint[] Tones = { 0x35C46F, 0x8FA3BA, 0xE5605E };
     private static void Asked(Bx page, DayFacts f, float y, float w, float h)
     {
-        float iw = w - 2 * Side, low = Math.Clamp(h * 0.4f, 270, 301), hq = h - low - 12;
+        bool bare = f.Over && f.Report == null;                                // after a match nothing is known of: the question has the page to itself
+        float iw = w - 2 * Side, low = Math.Clamp(h * 0.4f, 270, 301), hq = bare ? h : h - low - 12;
         var t = page.Add(new Bx { Key = "asked", X = Side, Y = y, W = iw, H = hq, Fill = Tile, Edge = Edge, Round = 8 });
         const float head = 146, pic = 104;
         t.Add(new Bx { W = iw - 2, H = head, Fill = Raised, Round = 7 }); t.Add(new Bx { Y = 12, W = iw - 2, H = head - 12, Fill = Raised });
@@ -732,7 +733,7 @@ internal static class MatchDayPlan
         if (f.Of > 1 && f.Asked > 0) T(t, nx, top + 0.5f, 200, $"Question {Math.Min(f.Asked, f.Of)} of {f.Of}", 14, Soft);
         t.Add(new Bx { X = tx, Y = top + 28, W = qw, H = qh, Text = f.Question, Size = size, Ink = White, Wrap = true });
         Answers(t, f, head + 20, iw - 2, hq - 2 - head - 32);
-        if (f.Report != null) { MatchStage.Behind4(page, f.Report, Side, y + hq + 12, iw, low); if (f.Open != "") Menu(page, f, Side + iw - 28, y + 62, false); return; }
+        if (f.Report != null || bare) { if (!bare) MatchStage.Behind4(page, f.Report, Side, y + hq + 12, iw, low); if (f.Open != "") Menu(page, f, Side + iw - 28, y + 62, false); return; }
         bool league = f.Table.Count > 0 || !f.Settled;
         float fy = y + hq + 12, fw = R(league ? (iw - 36) / 4 : (iw - 24) / 3);
         Against5(page, f, Side, fy, fw, low);

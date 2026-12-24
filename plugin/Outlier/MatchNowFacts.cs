@@ -81,7 +81,7 @@ internal static class NowRule
         ("ExpectedGoals", "Expected goals", 'g'), ("ShotsOnTarget", "On target", 'n'), ("TotalPossession", "Possession", 'p'), ("PassCompletionPercentage", "Pass completion", 'p'), ("Corners", "Corners", 'n'),
         ("TackleCompleted", "Tackles won", 'n'), ("HeaderCompleted", "Headers won", 'n'), ("FoulsMade", "Fouls", 'n'), ("DistanceRan", "Distance, km", 'k') };
 
-    internal static string Write(double v, char how) => double.IsNaN(v) ? "" : how switch { 'g' => v.ToString("0.00", Sheet.Inv), 'p' => v.ToString("0", Sheet.Inv) + "%", 'k' => v.ToString("0.0", Sheet.Inv), _ => v.ToString("0", Sheet.Inv) };
+    internal static string Write(double v, char how) => double.IsNaN(v) ? "" : how switch { 'g' => v.ToString("0.00", Sheet.Inv), 'p' => v.ToString("0", Sheet.Inv) + "%", 'k' => v.ToString(v < 99.95 ? "0.0" : "0", Sheet.Inv), _ => v.ToString("0", Sheet.Inv) };
 
     // "D (C)" for "DC"
     internal static string Place(int mask)

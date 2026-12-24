@@ -64,7 +64,7 @@ internal static class MatchShape
         // FM's page as it was laid out isn't shown first and then changed
         if (panel.hierarchy.childCount > 0) { _p.First = panel.hierarchy[0]; _p.First.style.opacity = 0; _p.Veiled = true; }
     }
-    public static void NewSave() { Leave(); _s?.End(); _s = null; }
+    public static void NewSave() { Leave(); _s?.End(); _s = null; _wish = null; }
 
     private static void Leave() { if (_p is not { } p) return; _p = null; _swap?.A.End(); _swap = null; _role = null; _check = null; Take(p); }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
@@ -100,7 +100,7 @@ internal static class MatchShape
             if (_s.Tactic == null && !Begin(p, _s)) { if (now - p.Since > Patient) { Note("no tactic behind the page: FM's page stays"); Leave(); } return; }
             Read(p, _s, now); Stand(p, _s, now);
             if (_p != p || p.Host == null) return;
-            Colours(p, _s); Paint(p, _s, now); Waits(p, _s); Swapping(p, _s, now); if (_p == p) Choosing(p, _s, now); if (_p == p) Checking(p, _s, now); if (_p != p) return;
+            Colours(p, _s); Paint(p, _s, now); Waits(p, _s); Wished(p, _s, now); Swapping(p, _s, now); if (_p == p) Choosing(p, _s, now); if (_p == p) Checking(p, _s, now); if (_p != p) return;
             if (_drop is { } w) { w.A.Pump(Idle.ForPage(2)); if (_drop == w && now - w.From > 1.5f) { Note("the marker's man didn't come"); w.A.End(); _drop = null; } }
         }
         catch (Exception e)
@@ -367,16 +367,54 @@ internal static class MatchShape
         return Words[id] = s ?? "";
     }
 
-    private static void Read(Page p, State s, float now)
+    // Your side's places and who can come on. True: there is something new
+    private static bool Places(State s, float now, long until)
     {
-        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.A.Pump(until); s.Now.Tick(now, until, m, true); s.Tweaks?.Pump(until); f.Home = m.F.OursHome;
+        var m = s.M; var f = s.F; s.A.Pump(until); s.Now.Tick(now, until, m, true); f.Home = m.F.OursHome;
         var squad = m.Of(f.Home).Squad;
         if (squad.Version != s.Squad) { s.Squad = squad.Version; var l = squad.Rows.Select(q => q.Row as TypedValue).Where(v => v != null).ToList(); if (l.Count > 0) s.Men.Come(l); s.MenAt = -1; }
-        s.Men.Tick(now, until, m, true);
-        if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
-        int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version;
+        s.Men.Tick(now, until, m, true); int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version;
         if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
-        if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
+        if (s.Men.Version == s.MenAt || now < s.ReadAt) return false;
+        s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); return true;
+    }
+
+    // The same for the report at half-time (MatchBreak), which has no page of FM's tactic behind it: who asks to come off, and who is there for him
+    internal sealed class Side
+    {
+        private readonly State _s; private int _heard = -1;
+        internal ShapeFacts F => _s.F;
+        internal Side(MatchNow.Match m)
+        {
+            var s = _s = new State { M = m }; var f = s.F; f.Match = m.F; f.Home = m.F.OursHome; s.At = s.A.At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", m.V));
+            var u = s.Now = new Pulse(Part, "the changes left", 2f, s.At); u.Num(m.V, "Tactic.SubsRemaining", n => f.Subs = (int)n); u.Yes(m.V, "Tactic.CanRevert", on => f.Waits = on);
+            s.Men = new("your side's places", 3f, () => s.At, One);
+        }
+        internal bool Tick(float now, long until)
+        {
+            bool other = Places(_s, now, until);
+            // the places of those who are on, before a change moved them: what a change is told by (ShapeRule.Changes)
+            if (_s.F.Known && !_s.F.Waits && !ShapeRule.Moving(_s.F)) foreach (var q in _s.F.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
+            if (_s.Now.Version != _heard) { _heard = _s.Now.Version; other = true; }
+            return other;
+        }
+        internal void End() => _s.End();
+    }
+
+    // A change begun on another page of ours: made here once this one is up, the same way as a press on it. FM's Confirm is still to be pressed
+    private static (int Off, int On, float At)? _wish;
+    internal static void Wish(int off, int on) => _wish = (off, on, Time.realtimeSinceStartup);
+    private static void Wished(Page p, State s, float now)
+    {
+        if (_wish is not { } w) return; if (now - w.At > 10) { _wish = null; Note($"{w.On} on for {w.Off}, asked for on the report: this page came too late"); return; }
+        if (!p.Shown || !s.F.Known || _swap != null || s.F.Of(w.Off) == null || s.F.Of(w.On) == null) return;
+        _wish = null; Note($"{w.On} on for {w.Off}, asked for on the report"); Swapped(s, w.Off, w.On);
+    }
+
+    private static void Read(Page p, State s, float now)
+    {
+        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Places(s, now, until);
+        if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
         if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
         if (f.TweakN != s.Asked) { s.Asked = f.TweakN; Tweaks(s); }

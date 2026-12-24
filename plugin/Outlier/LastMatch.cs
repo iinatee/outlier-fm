@@ -620,7 +620,7 @@ internal static class LastMatch
     }
 
     // ---- xG story ----
-    private static List<(float X, float Y, bool Goal)> Series(Il2CppSystem.Collections.Generic.List<FMXGMatchStoryChart.DataPoint> list)
+    internal static List<(float X, float Y, bool Goal)> Series(Il2CppSystem.Collections.Generic.List<FMXGMatchStoryChart.DataPoint> list)
     {
         var to = new List<(float, float, bool)>();
         var a = list?._items; int n = list?._size ?? 0;

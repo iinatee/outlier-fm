@@ -139,6 +139,7 @@
     <Compile Include="../Outlier/MatchPensPlan.cs" Link="Plugin/MatchPensPlan.cs" />
     <Compile Include="../Outlier/MatchOppoFacts.cs" Link="Plugin/MatchOppoFacts.cs" />
     <Compile Include="../Outlier/MatchOppoPlan.cs" Link="Plugin/MatchOppoPlan.cs" />
+    <Compile Include="../Outlier/MatchBreakFacts.cs" Link="Plugin/MatchBreakFacts.cs" />
     <Compile Include="../Outlier/MatchReport.cs" Link="Plugin/MatchReport.cs" />
     <Compile Include="../Outlier/MatchStage.cs" Link="Plugin/MatchStage.cs" />
     <Compile Include="../Outlier/MatchStageCard.cs" Link="Plugin/MatchStageCard.cs" />
