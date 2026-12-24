@@ -176,7 +176,8 @@ internal static class LastMatchPlan
 
     // The names beside the goals, against their own dot: free of the lines, the other names and dots, and nearer to no other goal; the
     // minute alone where "Goal" has no room, and no room at all: the dot alone. (0.21.6: "Goal 7'" stood at the goals of 16' and 18'.)
-    private static readonly (int Side, float Down)[] Beside = { (-1, 0f), (-1, -14f), (0, -18f), (1, -14f), (1, 14f), (0, 18f), (-1, 14f), (1, 0f) };
+    private const int Over0 = 2;                                             // above, ending over its dot: another goal is close on the right (0.21.7: "6'" beside "Goal 8'")
+    private static readonly (int Side, float Down)[] Beside = { (-1, 0f), (-1, -14f), (0, -18f), (1, -14f), (1, -18f), (1, 14f), (0, 18f), (-1, 14f), (1, 0f), (Over0, -18f) };
     internal static List<Tag> Tags(IReadOnlyList<Goal> goals, float x0, float x1, float y0, float y1, IReadOnlyList<(float L, float T, float R, float B)> lines = null, float size = 12f)
     {
         var taken = new List<(float L, float T, float R, float B)>();
@@ -191,10 +192,10 @@ internal static class LastMatchPlan
                 float w = Wide(s, size); bool put = false;
                 foreach (var (side, dy) in Beside)
                 {
-                    float l = side < 0 ? g.X - TagSide - w : side > 0 ? g.X + TagSide : g.X - w / 2f, t = g.Y + dy - TagH / 2f;
-                    if (l < x0 || l + w > x1 || t < y0 || t + TagH > y1) continue;
+                    float l = side == Over0 ? MathF.Max(x0 - 7f, g.X - w) : side < 0 ? g.X - TagSide - w : side > 0 ? g.X + TagSide : g.X - w / 2f, t = g.Y + dy - TagH / 2f;
+                    if (l < (side == Over0 ? x0 - 7f : x0) || l + w > x1 || t < y0 || t + TagH > y1) continue;
                     if (taken.Exists(q => l < q.R && l + w > q.L && t < q.B && t + TagH > q.T)) continue;
-                    float own = Off(g, l, t, w); bool others = false; foreach (var o in goals) others |= o != g && Off(o, l, t, w) < own;
+                    float own = Off(g, l, t, w); bool others = false; foreach (var o in goals) others |= o != g && Off(o, l, t, w) < own * 0.64f;
                     if (others) continue;
                     taken.Add((l, t, l + w, t + TagH)); tags.Add(new Tag(side < 0 ? g.X - TagSide : l, t, s, side < 0)); put = true; break;
                 }

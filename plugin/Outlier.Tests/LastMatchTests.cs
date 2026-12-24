@@ -115,6 +115,24 @@ public class LastMatchTests
         }
     }
 
+    // 2-2 in the test match of 0.21.7: goals of 6' and 8' at the start, 59' and 60' over each other
+    [Fact]
+    public void Goals_close_together_all_say_Goal()
+    {
+        static float Px(float x) => (x - 171f) * .6f; static float Py(float y) => (y - 77f) * .6f;
+        var dots = new[] { (234f, 361f, 6), (255f, 345f, 8), (793f, 257f, 59), (803f, 316f, 60) }.Select(d => new LastMatchPlan.Goal(Px(d.Item1), Py(d.Item2), d.Item3, true)).ToList(); var ln = new List<(float L, float T, float R, float B)>();
+        void Run(params (float X, float Y)[] s) { for (int i = 1; i < s.Length; i++) { float a = Px(s[i - 1].X), b = Px(s[i].X), c = Py(s[i - 1].Y), d = Py(s[i].Y); ln.Add((a, c - 2f, b, c + 2f)); ln.Add((b - 2f, MathF.Min(c, d), b + 2f, MathF.Max(c, d))); } }
+        Run((171, 369), (234, 361), (345, 358), (524, 348), (643, 341), (772, 338), (803, 316), (898, 308), (1183, 293)); Run((171, 369), (245, 363), (255, 345), (275, 340), (495, 338), (763, 334), (793, 257), (835, 249), (1183, 246));
+        var tags = LastMatchPlan.Tags(dots, 0f, Px(1183f), -8f, Py(369f), ln);
+        Assert.Equal(new[] { "Goal 6'", "Goal 8'", "Goal 59'", "Goal 60'" }, tags.Select(t => t.Text));
+        var r = tags.Select(t => { float w = LastMatchPlan.Wide(t.Text, 12f), l = t.Ends ? t.X - w : t.X; return (L: l, T: t.Y, R: l + w, B: t.Y + LastMatchPlan.TagH); }).ToList();
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.True(r[i].L >= -7f); Assert.DoesNotContain(ln.Concat(dots.Select(d => (L: d.X - 7f, T: d.Y - 7f, R: d.X + 7f, B: d.Y + 7f))), q => r[i].L < q.R && r[i].R > q.L && r[i].T < q.B && r[i].B > q.T);
+            for (int j = 0; j < i; j++) Assert.False(r[i].L < r[j].R && r[i].R > r[j].L && r[i].T < r[j].B && r[i].B > r[j].T);
+        }
+    }
+
     [Fact]
     public void Two_men_in_nearly_one_place_are_both_seen()
     {
