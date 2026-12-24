@@ -32,6 +32,8 @@ internal sealed class MatchBeat
     public Figure Add(string name, Action ask, Action let) { var f = new Figure { Name = name, Ask = ask, Let = let }; _all.Add(f); _more = true; return f; }
     // its page has come up, or something has happened: the next round begins as soon as the match has moved on since the last
     public void Hurry() => _next = 0;
+    // whether the last round had an answer to every figure of this name
+    public bool Answered(string name) => Rounds > 0 && !Silent.Contains(name);
 
     // An answer, as words. False: the same as before
     public bool Heard(Figure f, string says)

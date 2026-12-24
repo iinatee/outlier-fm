@@ -23,6 +23,7 @@ internal sealed class Pulse
     public int Rounds => _beat.Rounds;
     public int Count => _beat.Count;
     public void Hurry() => _beat.Hurry();
+    public bool Answered(string name) => _beat.Answered(name);
 
     // read: FM's answer as words, null where it says nothing; sink: only when it is another one than before
     private void Add(TypedValue from, string path, Func<TypedValue, string> read, Action<TypedValue> sink, ClubAsk.Place at)

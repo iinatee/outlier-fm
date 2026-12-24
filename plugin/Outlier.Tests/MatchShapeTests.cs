@@ -140,6 +140,46 @@ public class MatchShapeTests
         Assert.DoesNotContain(10, on.Concat(off)); Assert.DoesNotContain(4, on.Concat(off)); Assert.Contains(5, on); Assert.Equal(10, on.Count);
     }
 
+    // As FM gives them: 0 to 10 on the pitch, -1 for everybody else (run of 0.21.1, minute 35: Paul 8 > -1, Misffut -1 > 8)
+    private static ShapeFacts AsFm()
+    {
+        var f = MatchShapes.Full(); f.Waits = false; int i = 0; foreach (var m in ShapeRule.Eleven(f).ToList()) m.Slot = m.Held = i++; foreach (var m in f.Men.Where(m => !m.On)) m.Slot = m.Held = -1; return f;
+    }
+
+    [Fact]
+    public void WhoHasNoPlaceAnyMoreGoesOff()
+    {
+        var f = AsFm(); Assert.False(ShapeRule.Moving(f)); Assert.Empty(ShapeRule.Changes(f)); var (off, on) = (f.Of(10), f.Of(5)); on.Slot = off.Slot; off.Slot = -1; f.Waits = true;
+        Assert.True(ShapeRule.Moving(f)); var s = Assert.Single(ShapeRule.Changes(f)); Assert.Equal((10, 5, true), (s.Off.No, s.On.No, s.Waits)); Assert.Equal(("1 change waiting", "Scott on for Mora"), ShapeRule.Waiting(f));
+        Assert.Equal((10, 5, true), ShapeRule.Worth(f, 3).Select(x => (x.Off.No, x.On.No, x.Waits)).First()); Assert.Single(ShapeRule.Worth(f, 3), x => x.Off.No == 10);
+        // not said is not gone, and a list FM is filling again takes nobody off
+        var g = AsFm(); foreach (var m in g.Men) m.Slot = ShapeMan.Unsaid; Assert.False(ShapeRule.Moving(g)); Assert.Empty(ShapeRule.Changes(g)); foreach (var m in g.Men) m.Slot = -1; Assert.Empty(ShapeRule.Changes(g));
+    }
+
+    [Fact]
+    public void AHurtManWhoGoesOffForNobodyIsStillOfferedSomebody()
+    {
+        var f = AsFm(); f.Of(9).M.Hurt = true; f.Of(9).Slot = -1; f.Waits = true; Assert.Contains(ShapeRule.Worth(f, 2), s => s.Off.No == 9 && s.On != null && !s.Waits);
+        f.Subs = 0; Assert.Empty(ShapeRule.Worth(f, 2));
+        // all that is left waits already: it stays in the list
+        var g = AsFm(); g.Subs = 1; g.Of(5).Slot = g.Of(10).Slot; g.Of(10).Slot = -1; g.Of(9).M.Hurt = true; var one = Assert.Single(ShapeRule.Worth(g, 1)); Assert.Equal((10, 5, true), (one.Off.No, one.On.No, one.Waits));
+    }
+
+    [Fact]
+    public void FmsWordsForWhoCantPlay()
+    {
+        Assert.Equal(new[] { false, true, true, false, false, false }, new[] { -1, 0, 1, 2, 3, 4 }.Select(ShapeRule.Hurt)); Assert.Equal(new[] { false, false, true, true, true, true }, new[] { -1, 0, 1, 2, 3, 4 }.Select(ShapeRule.Out));
+    }
+
+    // A press FM doesn't take must not end in nothing: then its own page is shown
+    [Theory, InlineData(8, -1, -1, 8, false, true, true), InlineData(8, 8, -1, -1, false, false, false), InlineData(8, 8, -1, -1, false, true, true), InlineData(8, 8, -1, -1, true, true, false),
+        InlineData(8, -1, -1, 8, true, true, true), InlineData(-2, -2, -2, -2, true, true, true), InlineData(-2, -2, -2, -2, false, false, false)]
+    public void APressIsTakenWhenAPlaceChanges(int offWas, int offIs, int onWas, int onIs, bool waited, bool waits, bool took) => Assert.Equal(took, ShapeRule.Took(offWas, offIs, onWas, onIs, waited, waits));
+
+    // Two seconds may go by from the mouse to the choice in FM's list, and a round may end without FM's answers
+    [Theory, InlineData(2.9f, 5, false), InlineData(3.1f, 0, false), InlineData(3.1f, 1, false), InlineData(3.1f, 2, true), InlineData(7.9f, 1, false), InlineData(8.1f, 0, true)]
+    public void FmHasItsTimeToTakeAPress(float since, int rounds, bool late) => Assert.Equal(late, ShapeRule.Late(since, rounds));
+
     // FM's steps of a man's happiness with his playing time (PlayingTimeHappinessDataCollection): a step holds up to its number
     [Theory, InlineData(double.NaN, 0), InlineData(-101, 0), InlineData(-100, 1), InlineData(-40, 1), InlineData(-39, 2), InlineData(-20, 3), InlineData(0, 4), InlineData(20, 4), InlineData(21, 5), InlineData(74, 6), InlineData(100, 7), InlineData(140, 7)]
     public void HappinessIsFmsOwnStep(double n, int step) { Assert.Equal(step, ShapeRule.Happy(n)); Assert.Equal(ShapeRule.HappyTo.Length, ShapeRule.HappyWords.Length); }
