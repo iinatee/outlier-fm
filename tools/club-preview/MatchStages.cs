@@ -8,14 +8,14 @@ namespace Outlier;
 // score and Roda's marks are from his pictures; every other figure is made up.
 internal static class MatchStages
 {
-    internal const float W = 2257, H = 750, ToolH = 894;
+    internal const float W = 2257, H = 750;
     internal static IEnumerable<(string, Bx)> Pages()
     {
         yield return ("stage-late", Page(Late())); yield return ("stage-early", Page(Early()));
         foreach (string v in new[] { "heat", "passes" }) { var f = Late(); f.View = v; yield return ("stage-late-" + v, Page(f)); }
         foreach (var c in Cards()) yield return c;
-        var t = Late(); yield return ("stage-tactics", Tool(MatchStage.Tactics(Shape(t), t, W, ToolH))); t = Late(); yield return ("stage-penalties", Tool(MatchStage.Penalties(Pens(t), t, W, ToolH)));
-        t = Late(); yield return ("stage-opposition", Tool(MatchStage.Opposition(Oppo(t), t, W, ToolH))); t = Late(); yield return ("stage-opposition-open", Tool(MatchStage.Opposition(Oppo(t), t, W, ToolH, (7, 1))));
+        var t = Late(); yield return ("stage-tactics", Tool(MatchShapePlan.Build(Shape(t), 1697, 668))); t = Late(); var pens = Pens(t); pens.Stage = t; yield return ("stage-penalties", Tool(MatchPensPlan.Build(pens, W, 788)));
+        t = Late(); var oppo = Oppo(t); oppo.Stage = t; yield return ("stage-opposition", Tool(MatchOppoPlan.Build(oppo, W, 788)));
         static Bx Tool(Bx p) { p.Fill = 0x10171F; return p; }
     }
     private static IEnumerable<(string, Bx)> Cards()

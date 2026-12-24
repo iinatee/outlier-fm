@@ -57,6 +57,7 @@ internal sealed class ClubView
     private readonly string _part;                                 // whose page it is, for the box (BlackBox)
     public int Made;                                               // elements, for the log
 
+    private int _pressed = -1;                                                  // the frame of the last press that was answered
     public ClubView(string name, string part, Action<string> clicked)
     {
         _part = part;
@@ -309,7 +310,8 @@ internal sealed class ClubView
             }, true);
             t.Tips.Add(e);
         }
-        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => _do(act), t.Keep); }
+        // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
+        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (_pressed == Time.frameCount) return; _pressed = Time.frameCount; _do(act); }, t.Keep); }
         if (b.Stars.Known) DealView.Stars(e, b.Stars);
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)

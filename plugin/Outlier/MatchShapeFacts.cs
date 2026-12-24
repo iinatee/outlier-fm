@@ -80,6 +80,9 @@ internal static class ShapeRule
         }
         return mask;
     }
+    private static bool Keeper(ShapeMan m) => ((m.On ? Spots.Plain(m.M.Pos) : Places(m.Plays)) & Spots.Mask("GK")) != 0;
+    // how many lines from where he plays to the other's place
+    private static int Away(ShapeMan sub, ShapeMan on) { int row = Spots.Line(on.M.Pos).Row, best = 9, mask = Places(sub.Plays); for (int b = 0; b < 31; b++) if ((mask & 1 << b) != 0 && Spots.Line(1 << b).Row >= 0) best = Math.Min(best, Math.Abs(Spots.Line(1 << b).Row - row)); return best; }
     internal static bool Fits(ShapeMan sub, ShapeMan on) => (Places(sub.Plays) & Spots.Plain(on.M.Pos)) != 0;
 
     // ---- what stands out in a man's match -------------------------------------------------------------------------------------------------------------------
@@ -136,10 +139,13 @@ internal static class ShapeRule
     {
         var l = Changes(f).Where(s => s.Off != null && s.On != null).Take(most).ToList(); int left = f.Subs < 0 ? 5 : f.Subs - l.Count;
         var used = new HashSet<int>(Changes(f).SelectMany(s => new[] { s.Off?.No ?? -1, s.On?.No ?? -1 }));
+        if (l.Count >= most && l.Count > 0 && f.Men.Exists(m => m.On && m.M.Hurt && !used.Contains(m.No))) l.RemoveAt(l.Count - 1);          // he comes before one that waits already
         foreach (var m in f.Men.Where(m => m.On && !used.Contains(m.No)).Select(m => (m, Need(m))).Where(x => x.Item2 >= 9).OrderByDescending(x => x.Item2).Select(x => x.m))
         {
             if (l.Count >= most || left <= 0) break;
             var best = Bench(f).Where(s => !used.Contains(s.No) && !s.M.Hurt && !s.Out && Fits(s, m) && !(s.M.Fit < m.M.Fit + 8)).OrderByDescending(s => (double.IsNaN(s.Season) ? 6.6 : s.Season) * 10 + (double.IsNaN(s.M.Fit) ? 90 : s.M.Fit) / 5).FirstOrDefault();
+            // a hurt man has to go off: for whoever plays nearest to it, and if nobody does, for anyone who can (FM lets nobody play on before that)
+            if (best == null && m.M.Hurt) best = Bench(f).Where(s => !used.Contains(s.No) && !s.Out).OrderBy(s => Keeper(s) != Keeper(m)).ThenBy(s => s.M.Hurt).ThenByDescending(s => Fits(s, m)).ThenBy(s => Away(s, m)).ThenByDescending(s => double.IsNaN(s.M.Fit) ? 90 : s.M.Fit).FirstOrDefault();
             if (best == null) continue;
             used.Add(m.No); used.Add(best.No); left--; l.Add(new Swap(m, best, false));
         }

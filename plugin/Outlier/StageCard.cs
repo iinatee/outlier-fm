@@ -17,6 +17,7 @@ internal sealed class StageCard
         var s = Host.style; s.position = Position.Absolute; s.overflow = Overflow.Hidden; s.display = DisplayStyle.None; ClubStage.Dress(Host);
         _view = new ClubView($"olr-{part}-pop-view", part, what => { if (!Press(what)) pressed(what); }); Host.Add(_view.Root);
     }
+    internal Func<NowMan, string> Pick;                                        // what the page under the card can do with a man, in words; null: nothing
     internal void End() { try { _view.Dispose(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } Open = ""; }
 
     internal void Place(float x, float y, float w, float h, float k)
@@ -71,6 +72,6 @@ internal sealed class StageCard
         if (Man(m) is not { } man) return null;
         // his season before there is a match to speak of; what he was opened on, or was asked for, stays
         if (_fresh && !_chosen) _season = MatchStage.Early(m.F, man);
-        _fresh = false; return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu);
+        _fresh = false; return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
     }
 }

@@ -30,8 +30,8 @@ internal static partial class MatchStage
         var s = n.Of(m.Home); var l = s.Men.Contains(m) || m.Home != n.OursHome ? s.Men : s.Rest; int i = l.IndexOf(m); return i < 0 || l.Count == 0 ? m : l[(i + step + l.Count) % l.Count];
     }
 
-    // menu: FM's own menu of him can be opened from here (the squad bar is there)
-    internal static Bx Card(StageFacts f, NowMan m, StageMan k, bool season, float w, float h, bool menu = true)
+    // menu: FM's own menu of him can be opened from here (the squad bar is there). pick: what the page under it can do with him ("pick:<his number>")
+    internal static Bx Card(StageFacts f, NowMan m, StageMan k, bool season, float w, float h, bool menu = true, string pick = null)
     {
         var page = new Bx { W = w, H = h }; Shade(page, w, h);
         var n = f.Now; var s = n.Of(m.Home); uint c = Mark(n, m.Home); bool ours = m.Home == n.OursHome, played = Played(n, m), on = s.Men.Contains(m); var all = On(n).ToList(); if (!all.Contains(m)) all.Add(m);
@@ -70,6 +70,7 @@ internal static partial class MatchStage
         float bx = Gap, by = CardH - 2 - foot + 14; void Do(string text, string act, bool main) { float q = Wide(text, 14, true) + 36; MatchDayPlan.Press(card, bx, by, q, 34, text, act + m.No, main); bx += q + 8; }
         if (ours && on && menu) { Do("Substitute", "say:sub:", true); Do("Roles", "say:role:", false); Do("Player instructions", "say:inst:", false); Do("Touchline shouts", "say:shout:", false); Do("Tweaks", "say:tweak:", false); }
         else if (ours && menu && !m.Red && !(m.Off > 0)) Do("What he can do", "say:menu:", true);
+        else if (pick != null) Do(pick, "pick:", true);
         else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
         T(card, iw - 330, by + 7, 316, "Click outside to close", 13.5f, Soft, false, 1);
         return page;

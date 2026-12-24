@@ -153,6 +153,18 @@ public class MatchNowTests
         b.Told(true, Array.Empty<NowEvent>()); all[5].Goals = 0; b.Pitch(true, all); b.Events(); Assert.DoesNotContain(f.Events, e => e.Kind == NowKind.Goal);
     }
 
+    // FM opens its page anew after half-time: what was timed in the first half keeps its minute, whichever comes first
+    [Fact]
+    public void AGoalOfTheFirstHalfKeepsItsMinuteAfterHalfTime()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            var f = new NowFacts { Minute = 7 }; var was = new NowBook(f); var all = Eleven(); all[10].Goals = 0; all[5].Goals = 0; was.Pitch(true, all); all[10].Goals = 1; was.Pitch(true, all);
+            var g = new NowFacts { Minute = 46 }; var b = new NowBook(g); if (!late) b.Before(was); b.Pitch(true, all); if (late) b.Before(was); b.Events(); Assert.Equal((7, "Man 11"), Assert.Single(g.Events, e => e.Kind == NowKind.Goal) is var e1 ? (e1.Minute, e1.Who) : default);
+            g.Minute = 50; all[10].Goals = 2; b.Pitch(true, all); b.Events(); Assert.Equal(new[] { 7, 50 }, g.Events.Where(e => e.Kind == NowKind.Goal).Select(e => e.Minute).OrderBy(x => x));
+        }
+    }
+
     [Fact]
     public void AChangeComesFromTheMinutesOfBoth()
     {

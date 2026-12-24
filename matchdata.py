@@ -426,10 +426,13 @@ def _now(p, side):
     read = p.box(now, 'OlrNowRead', position='absolute', left=NOW_AWAY, top=0.0, width=1200.0, height=760.0, opacity=0.0)
     s = 'TeamPassMap_4x6'
     for i, which in enumerate(('Home', 'Away')):
-        # as in _passing: FM's own function finds the side's map from these names
-        names = p.under(read, f'OlrNow{which}', team=f'match.{which}Team', kittype='match.KitShirtStyle', isHomeTeam=NO if i else YES, tactic='match.Tactic')
-        p.put(names, position='absolute', left=i * 560.0, top=0.0, width=525.0, height=340.0, **_gap()); ask = p.bare(names, s, p.find(s, 'BindingSetter'), f'OlrNowPassAsk{i}', ['flex-grow-class'])
-        shown = p.bare(ask, s, p.find(s, 'FMPassMapPanel'), f'OlrNowPass{i}', ['colours-pass-maps-key', 'flex-grow-class'], flex_grow=1, **_gap())
+        # not through FM's own function (as in _passing): that keeps the map it was given at kick-off, an empty one, for the whole match (0.20, 0.21.1).
+        # Nothing but the plugin's own ask may hold the map either, or FM doesn't work it out again: so no size of the pitch from it
+        names = p.under(read, f'OlrNow{which}', team=f'match.{which}Team', kittype='match.KitShirtStyle', isHomeTeam=NO if i else YES, tactic='match.Tactic', passmap=f'match.{which}PassMap')
+        p.put(names, position='absolute', left=i * 560.0, top=0.0, width=525.0, height=340.0, **_gap())
+        shown = p.bare(names, s, p.find(s, 'FMPassMapPanel'), f'OlrNowPass{i}', ['colours-pass-maps-key', 'flex-grow-class'], flex_grow=1, **_gap())
+        d = t.sd(t.refs[shown])['data']
+        for size, metres in (('PitchLength', 105.0), ('PitchWidth', 68.0)): d.update({size: metres, size + '_UxmlAttributeFlags': 1}); d.update({size + 'Binding_UxmlAttributeFlags': 0}); d[size + 'Binding']['m_path'] = ''
         _set(t, shown, Orientation=1)                 # lying down, as on Last Match
     s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation='match.MatchMomentum'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
     p.bare(names, s, p.find(s, 'FMMatchMomentumChart'), 'OlrNowMomentum', ['graph_datavis_accent_background'], flex_grow=1)

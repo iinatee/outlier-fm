@@ -84,11 +84,11 @@ internal sealed class MatchOppo : MatchTool
         a.List(t, "AllOppositionInstructionSuggestions", l => { if (l.Count == 0 && s.Count > 0) return; s.One = false; s.Tips.Come(l, s.At); }, false);
         a.Num(t, "SuggestionCount", n => { s.Count = (int)n; if (n == 0) s.Tips.Come(new(), s.At); }, false);
         // the one on FM's page: its sentence and who it is about come one after the other
-        a.Text(t, "CurrentOppositionInstructionSuggestion.FeedbackString", x => { s.Now.Said = NowRule.Plain(x); s.NowN++; }, false); a.Ask(t, "CurrentOppositionInstructionSuggestion.Player", v => { s.Now.Rec = ClubAsk.Record(v).No; s.NowN++; }, false);
+        a.Sentence(t, "CurrentOppositionInstructionSuggestion.FeedbackString", x => { s.Now.Said = NowRule.Plain(x); s.NowN++; }, false); a.Ask(t, "CurrentOppositionInstructionSuggestion.Player", v => { s.Now.Rec = ClubAsk.Record(v).No; s.NowN++; }, false);
         a.Ask(t, "CanRevert", v => { bool on = ClubAsk.Yes(v); if (on == f.Waits) return; f.Waits = on; s.MovedAt = Time.realtimeSinceStartup; }, false);
         a.Text(m.Ours, "AssistantManagerOrBestCoach.Name", x => { f.Adviser = NowRule.Plain(x); Mark("tips"); }, false);
         a.Ask(t, "NextOppositionInstructions.Team", v => Best(s, Fm.Rewrap(v)), false);
-        _s = s; _for = P; return true;
+        f.Stage = m.Stage.F; _s = s; _for = P; return true;
     }
 
     // One of theirs in FM's table: TacticsOppositionSpecificInstructionsReference
@@ -105,11 +105,11 @@ internal sealed class MatchOppo : MatchTool
     private void Moved(State s, OppoMan m)
     {
         s.MovedAt = Time.realtimeSinceStartup; if (!s.F.Men.Contains(m)) return; s.Moves++; foreach (var t in s.F.Tips) if (t.Did && t.Man is { Any: false }) t.Did = false;
-        Soon("pitch", m.On ? "now" : "bench", "tips");
+        Soon("pitch", m.On ? "now" : "bench", "tips", "band");
     }
     private static OppoTip Tip(ClubAsk a, TypedValue row)
     {
-        var t = new OppoTip(); a.Text(row, "FeedbackString", x => t.Said = NowRule.Plain(x)); a.Ask(row, "Player", v => t.Rec = ClubAsk.Record(v).No); a.Named(row, "Player", t.P); a.Ask(row, "IsDisabled", v => t.Off = ClubAsk.Yes(v), false); a.Num(row, "FeedbackType", x => t.Kind = (int)x, false); return t;
+        var t = new OppoTip(); a.Sentence(row, "FeedbackString", x => t.Said = NowRule.Plain(x)); a.Ask(row, "Player", v => t.Rec = ClubAsk.Record(v).No); a.Named(row, "Player", t.P); a.Ask(row, "IsDisabled", v => t.Off = ClubAsk.Yes(v), false); a.Num(row, "FeedbackType", x => t.Kind = (int)x, false); return t;
     }
 
     private void Men(State s, List<OppoMan> l)
@@ -118,14 +118,14 @@ internal sealed class MatchOppo : MatchTool
         foreach (var m in l) if (f.Men.Find(x => x.Rec >= 0 && x.Rec == m.Rec) is { } was) { if (m.Shirt == "") m.Shirt = was.Shirt; if (m.No < 0) m.No = was.No; for (int k = 0; k < 4; k++) { if (m.Set[k] < 0) m.Set[k] = was.Set[k]; if (m.Words[k] == "") m.Words[k] = was.Words[k]; } }
         f.Men.Clear(); f.Men.AddRange(l); f.Listed = true; s.Moves++; s.MovedAt = Time.realtimeSinceStartup; People(s, true);
     }
-    private void People(State s, bool soon) { var f = s.F; OppoRule.Match(f); f.Known = f.On.Count() >= 7; if (soon) Soon("pitch", "now", "bench", "tips"); else Mark("pitch", "now", "bench", "tips"); }
+    private void People(State s, bool soon) { var f = s.F; OppoRule.Match(f); f.Known = f.On.Count() >= 7; if (soon) Soon(Parts); else Mark(Parts); }
 
     private int _kinds;
     private void Tips(State s, List<OppoTip> l)
     {
         var f = s.F; l.RemoveAll(t => t.Said == ""); s.Order = l; s.TipsN++; OppoRule.Match(f); OppoRule.Merge(f.Tips, l); OppoRule.Match(f); f.Told = true; Soon("tips");
         // FM's numbers for the kinds of advice, to be known for a later version
-        if (_kinds++ < 3) Note($"advice: {l.Count}, kinds {string.Join(",", l.Select(t => t.Kind))}, off {l.Count(t => t.Off)}, said shorter {l.Count(t => t.Man == null && f.Men.Find(m => m.Rec == t.Rec) is { } m && OppoRule.Short(t.Said, m.Says) != t.Said || t.Man != null && OppoRule.Short(t.Said, t.Man.Says) != t.Said)}");
+        if (_kinds++ < 3) Note($"advice: {l.Count}, kinds {string.Join(",", l.Select(t => t.Kind))}, off {l.Count(t => t.Off)}, letters {string.Join(",", l.Select(t => t.Said.Length))}, said shorter {l.Count(t => t.Man == null && f.Men.Find(m => m.Rec == t.Rec) is { } m && OppoRule.Short(t.Said, m.Says) != t.Said || t.Man != null && OppoRule.Short(t.Said, t.Man.Says) != t.Said)}");
     }
 
     // The best of theirs this season, three of each
@@ -136,8 +136,8 @@ internal sealed class MatchOppo : MatchTool
         {
             int k = i; a.List(team, OppoRule.Bests[k].Path, l =>
             {
-                s.Best[k]?.End(); var q = s.Best[k] = new ClubAsk(Part) { At = a.At, Stays = true }; int n = Math.Min(3, l.Count); var who = new string[n]; var of = new string[n]; f.BestIn[k] = n == 0; if (n == 0) { f.Best[k].Clear(); Mark("season"); }
-                void In() { if (who.Any(x => x == null) || of.Any(x => x == null)) return; f.Best[k].Clear(); for (int j = 0; j < n; j++) f.Best[k].Add((who[j], of[j])); f.BestIn[k] = true; Mark("season"); }
+                s.Best[k]?.End(); var q = s.Best[k] = new ClubAsk(Part) { At = a.At, Stays = true }; int n = Math.Min(3, l.Count); var who = new string[n]; var of = new string[n]; f.BestIn[k] = n == 0; if (n == 0) { f.Best[k].Clear(); Mark("band"); }
+                void In() { if (who.Any(x => x == null) || of.Any(x => x == null)) return; f.Best[k].Clear(); for (int j = 0; j < n; j++) f.Best[k].Add((who[j], of[j])); f.BestIn[k] = true; Mark("band"); }
                 for (int j = 0; j < n; j++) { int at = j; q.Text(l[j], "Player.ShirtName", x => { who[at] = x; In(); }, false); q.Text(l[j], "StatValue", x => { of[at] = NowRule.Plain(x); In(); }, false); }
             }, false);
         }

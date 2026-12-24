@@ -29,6 +29,8 @@ internal sealed class OppoTip
 
 internal sealed class OppoFacts
 {
+    public StageFacts Stage;                                                 // the match with what was known before it: colours, form, place
+    public StageFacts Of() => Stage ??= new StageFacts { Now = Match ?? new NowFacts() };
     public NowFacts Match; public bool Home, Known, Listed, Told, Waits;       // Home: they are the home side; Listed: FM's table has come; Told: so has the advice; Waits: something waits for Confirm
     public readonly List<OppoMan> Men = new(); public readonly List<OppoTip> Tips = new(); public string Adviser = "";
     public readonly List<(string Who, string Of)>[] Best = { new(), new(), new() }; public readonly bool[] BestIn = new bool[3];
@@ -96,6 +98,13 @@ internal static class OppoRule
         int nots = Not.Matches(said).Count; if (press && nots == 1 && NoPress.IsMatch(said)) return $"Never press {who} on the ball."; if (nots > 0) return said;
         if (press) return $"Press {who} on the ball."; if (mark) return $"Mark {who} tightly."; if (hard) return $"Tackle {who} hard.";
         string side = foot.Groups[2].Value.ToLowerInvariant(); return $"Show {who} onto the {(side == "weak" ? "weaker" : side)} foot.";
+    }
+
+    // What is written beside "Do it"; should FM give no more than the player's name, that there is something to be set for him
+    internal static string Told(OppoTip t)
+    {
+        string who = t.Man?.Says ?? "", said = Short(t.Said, who); if (who == "") who = t.P.Name;
+        return said == "" || said == who || said == t.P.Name || said == t.Man?.P.Name ? $"An instruction for {(who == "" ? "one of them" : who)}." : said;
     }
 
     // ---- what waits ------------------------------------------------------------------------------------------------------------------------------------------------

@@ -10,10 +10,10 @@ namespace Outlier;
 internal static class MatchOpposition
 {
     internal static IEnumerable<(string, OppoFacts)> All() => new[] { ("full", Full()), ("calm", Calm()), ("long", Long()), ("ten", Ten()), ("new", new OppoFacts()) };
-    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 813)
+    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 788)
     {
         foreach (var (n, f) in All()) yield return ("oppo-" + n, MatchOppoPlan.Build(f, w, h));
-        yield return ("oppo-small", MatchOppoPlan.Build(Full(), 2000, 720)); yield return ("oppo-small-long", MatchOppoPlan.Build(Long(), 2000, 720));
+        yield return ("oppo-small", MatchOppoPlan.Build(Full(), 2200, 660)); yield return ("oppo-small-long", MatchOppoPlan.Build(Long(), 2200, 660));
     }
 
     private static Named W(string name, string pic) => new() { Name = name, Raw = name, Ref = pic };

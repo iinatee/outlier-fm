@@ -104,9 +104,24 @@ internal static class NowRule
         "LocationOutsideBoxRightCornerFlag", "LocationOutsideBoxWideLeft", "LocationOutsideBoxLeftCentral", "LocationOutsideBoxRightCentral", "LocationOutsideBoxWideRight", "LocationOutsideBoxFarFromGoal" }[i];
 
     // Words as they stand on one of FM's elements, without the marks for links and colours in them
+    // A sentence of FM's with a name in it that can be pressed has the name's link in the middle: "\x01<link>\x02Thiago Helguera\x01 is ...". All of the
+    // sentence without the links; what else reads such words (Fm.Text) takes the first name alone, which is why the advice of 0.20 said only whom it was about
+    internal static string Linked(string s)
+    {
+        if (string.IsNullOrEmpty(s) || s.IndexOf('\x02') < 0) return s ?? "";
+        var o = new System.Text.StringBuilder(s.Length); int at = 0;
+        while (at < s.Length)
+        {
+            int from = s.IndexOf('\x01', at), mid = from < 0 ? -1 : s.IndexOf('\x02', from + 1); if (mid < 0) { o.Append(s, at, s.Length - at); break; }
+            int to = s.IndexOf('\x01', mid + 1); if (to < 0) to = s.Length; o.Append(s, at, from - at).Append(s, mid + 1, to - mid - 1); at = to + 1;
+        }
+        return o.ToString().Replace("\x01", "").Replace("\x02", "");
+    }
+
     internal static string Plain(string s)
     {
         if (string.IsNullOrEmpty(s)) return "";
+        if (s.IndexOf('\x02') >= 0) s = Linked(s);
         var o = new System.Text.StringBuilder(s.Length); bool tag = false;
         foreach (char c in s) { if (c == '<') tag = true; else if (c == '>' && tag) tag = false; else if (!tag) o.Append(c is '\n' or '\r' or '\t' ? ' ' : c); }
         return o.ToString().Trim();

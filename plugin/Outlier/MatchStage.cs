@@ -29,8 +29,8 @@ internal sealed class StageFacts
 internal static partial class MatchStage
 {
     internal const float Side = 20, Gap = 14, Top = 10, Foot = 10, BandH = 168, PitchW = 1072;
-    private const uint Ground = 0x131A23, Dark = 0x0B1016, Amber = 0xF5A83A, Track = 0x2A3543, Yellow = 0xF2D43A;
-    private static float R(float v) => MathF.Round(v);
+    internal const uint Ground = 0x131A23, Dark = 0x0B1016, Amber = 0xF5A83A, Track = 0x2A3543, Yellow = 0xF2D43A;
+    internal static float R(float v) => MathF.Round(v);
 
     // the room it is drawn for, and the least it can do with at the menus' size
     internal const float FullW = 2257, FullH = 750, LeastW = 2180, LeastH = 716;
@@ -225,9 +225,9 @@ internal static partial class MatchStage
     }
 
     // "Laan-Oosterhout" for "van der Laan-Oosterhout", "O-Chamberlain" for "Oxlade-Chamberlain": where the names don't have the room
-    private static string Brief(string s) { int i = s.LastIndexOf(' '); return i > 0 ? s[(i + 1)..] : NowRule.Halved(s); }
+    internal static string Brief(string s) { int i = s.LastIndexOf(' '); return i > 0 ? s[(i + 1)..] : NowRule.Halved(s); }
 
-    private static void Named(Bx p, float x, float y, float w, string name, float size) => ReportPlan.Fit(p, x, y, w, Wide(name, 11.5f, true) > w ? Brief(name) : name, size, White, true);
+    internal static void Named(Bx p, float x, float y, float w, string name, float size) => ReportPlan.Fit(p, x, y, w, Wide(name, 11.5f, true) > w ? Brief(name) : name, size, White, true);
 
     internal static void Rated(Bx b, float x, float y, NowMan m, float size)
     {
@@ -286,7 +286,7 @@ internal static partial class MatchStage
 
     // ---- who stands out ----------------------------------------------------------------------------------------------------------------------------------------
 
-    private static IEnumerable<NowMan> On(NowFacts n) => n.Home.Men.Concat(n.Away.Men);
+    internal static IEnumerable<NowMan> On(NowFacts n) => n.Home.Men.Concat(n.Away.Men);
 
     // The best of the 22 large, as Home shows your best; under him who leads in what, each named once. Only what somebody has really done
     private static void Best(Bx page, StageFacts f, float x, float y, float w, float h)
@@ -313,7 +313,7 @@ internal static partial class MatchStage
         }
     }
 
-    private static void Name(Bx p, float x, float y, float w, NowMan m, float size) { p.Add(new Bx { X = x, Y = y + size * 0.7f - 11, W = FaceIcon, H = 22, Icon = m.P }); ReportPlan.Fit(p, x + FaceIcon + 5, y, w - FaceIcon - 5, m.Says, size, White, true); }
+    internal static void Name(Bx p, float x, float y, float w, NowMan m, float size) { p.Add(new Bx { X = x, Y = y + size * 0.7f - 11, W = FaceIcon, H = 22, Icon = m.P }); Named(p, x + FaceIcon + 5, y, w - FaceIcon - 5, m.Says, size); }
 
     // Yours who are hurt, booked, tired or failing at something, the most pressing first: why, in words. Their marks and fitness stand in the squad bar
     internal static List<(NowMan M, string Why)> Eye(StageFacts f)

@@ -26,6 +26,8 @@ internal sealed class PenTaker { public Named P = new(); public string Shirt = "
 
 internal sealed class PenFacts
 {
+    public StageFacts Stage;                                                 // the match with what was known before it: colours, form, place
+    public StageFacts Of() => Stage ??= new StageFacts { Now = Match ?? new NowFacts() };
     public readonly List<PenMan> Men = new(); public readonly List<PenTaker> Takers = new(); public NowFacts Match; public bool Home = true, Known, Listed;      // Listed: FM has said who its takers are, be it nobody
     public readonly bool?[] Rules = new bool?[3]; public bool Quick;           // Quick: FM offers to pick for you
     public PenMan Of(int no) => Men.FirstOrDefault(m => m.No == no);

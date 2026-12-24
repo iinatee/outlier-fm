@@ -66,7 +66,7 @@ internal sealed class MatchPens : MatchTool
             s.Coming?.End(); s.Coming = null; s.Next = null; s.SentAt = Time.realtimeSinceStartup; s.EmptyAt = l.Count == 0 ? s.SentAt : -1; if (l.Count == 0) return;       // it may be empty for a moment only
             s.Coming = new ClubAsk(Part) { At = s.At, Stays = true }; s.Next = l.Select(row => Taker(s.Coming, row)).ToList();
         });
-        _s = s; _for = P; return true;
+        f.Stage = m.Stage.F; _s = s; _for = P; return true;
     }
 
     // One of yours: MatchPlayerReference. How he is from the spot is asked once
@@ -95,7 +95,7 @@ internal sealed class MatchPens : MatchTool
         if (squad.Version != s.Squad) { s.Squad = squad.Version; var l = squad.Rows.Select(q => q.Row as TypedValue).Where(v => v != null).ToList(); if (l.Count > 0) s.Men.Come(l); s.MenAt = -1; }
         s.Men.Tick(now, until, m, true); int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version; if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
         if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
-        if (now >= s.LookAt) { s.LookAt = now + 0.4f; bool quick = f.Takers.Count == 0 && P.Cover?.Q("QuickPickButton", (string)null) is { } q && q.areAncestorsAndSelfDisplayed && Button(q) != null; if (quick != f.Quick) { f.Quick = quick; Soon("takers"); } }
+        if (now >= s.LookAt) { s.LookAt = now + 0.4f; bool quick = f.Takers.Count == 0 && P.Cover?.Q("QuickPickButton", (string)null) is { } q && q.areAncestorsAndSelfDisplayed && Button(q) != null; if (quick != f.Quick) { f.Quick = quick; Soon("band"); } }
         Do(s, now);
     }
 
@@ -108,7 +108,7 @@ internal sealed class MatchPens : MatchTool
         // what is asked for beside has not come yet: as it was
         foreach (var t in s.Next) if (f.Takers.Find(x => x.Rec >= 0 ? x.Rec == t.Rec : x.No > 0 && x.No == t.No) is { } was) { if (t.No < 0) t.No = was.No; if (t.Shirt == "") t.Shirt = was.Shirt; t.At.Fill(was.At); }
         s.Listed?.End(); s.Listed = s.Coming; s.Coming = null; f.Takers.Clear(); f.Takers.AddRange(s.Next.Where(t => t.Rec >= 0 || t.No > 0 || t.P.Is)); s.Next = null; In();
-        void In() { f.Listed = true; s.Lists++; PenRule.Match(f); Soon("takers", "rules", "keeper", "men"); }
+        void In() { f.Listed = true; s.Lists++; PenRule.Match(f); Soon("takers", "band", "men"); }
     }
 
     private void People(State s)
@@ -122,7 +122,7 @@ internal sealed class MatchPens : MatchTool
             var one = f.Of(q.N.No); if (one == null) f.Men.Add(one = new PenMan());
             one.M = man; one.Slot = q.Slot; one.On = on && !man.Red; one.Gone = man.Red || !on && man.Off > 0; one.At.Take(q.At);
         }
-        f.Known = f.Men.Count(x => x.On) >= 7; PenRule.Match(f); Mark("takers", "keeper", "men");
+        f.Known = f.Men.Count(x => x.On) >= 7; PenRule.Match(f); Mark("takers", "band", "men");
     }
 
     // ---- what is pressed ---------------------------------------------------------------------------------------------------------------------------------------

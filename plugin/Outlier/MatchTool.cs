@@ -11,16 +11,16 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // A page of FM's that opens over a match and that Outlier draws itself: Penalties (MatchPens) and Opposition Instructions (MatchOppo), as drawn for
-// Nathan ("Build all as drawn", 23 Dec 2026 23:09: Fm Skin/screens/matchday-overhaul/v2, drawings 5 and 6). What they have in common is here:
+// Nathan ("Build all as drawn", 24 Dec 2026 02:15: Fm Skin/screens/matchday-overhaul/v3, drawings 8 and 9). What they have in common is here:
 //
 //  * FM's page stays where it is, out of sight under ours, and does the work: each press of ours is one of FM's own buttons, boxes or lists there.
 //  * Ours goes in last under the panel, over FM's full-page containers, which take the mouse. It never empties: what FM hasn't said yet, or says no
 //    more for a moment, stays as it was, and each part is changed in place (ClubView.Renew, Bx.Live). A blink of FM's page isn't seen.
-//  * FM's bar at the foot, from side to side, is FM's own.
+//  * FM's bar at the foot is FM's own, as wide as our tiles over it.
 //  * Off, too little room, a fault, a press FM doesn't take: FM's page comes back in its place.
 internal abstract class MatchTool
 {
-    protected const float Hold = 0.12f, Patient = 6f, Veil = 0.6f;
+    protected const float Hold = 0.12f, Patient = 6f, Veil = 1.4f;
     // How large a page of ours is drawn at the most: as it is, at the menus' size (945 units from top to bottom); larger only where FM's own size for a match is on
     internal static float Grown(float high) => high > 1100 ? high / 945f : 1f;
     protected readonly string Part, Setting, Panel;                           // Panel: FM's name of what it opens
@@ -35,7 +35,7 @@ internal abstract class MatchTool
     protected sealed class Page
     {
         public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card;
-        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public bool Shown, Built, Veiled, Hid, Given; public string Why;
+        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
     }
@@ -106,6 +106,7 @@ internal abstract class MatchTool
             if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
             if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
             Read(m, now, Idle.ForPage(p.Shown ? 1.5 : 4)); if (P != p || p.Given) return;
+            if (m.Stage.Version != p.Heard) { p.Heard = m.Stage.Version; Mark("band"); }
             if (p.Cover.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { Mark(Parts); p.Card?.Mark(); }
             Stand(p, now); if (P != p || p.Host == null) return;
             Paint(p, m, now);
@@ -144,17 +145,14 @@ internal abstract class MatchTool
         }
     }
 
-    // FM's bar from side to side and down to the edge of the screen (its words: matchtactics.py bar). null: it can't be told yet where it stands
-    internal static VisualElement FullBar(VisualElement panel, VisualElement line, List<Action> undo)
+    // FM's bar with Cancel, Undo and Confirm, as wide as the tiles over it (its words: matchtactics.py bar). null: it can't be told yet where it stands
+    internal static VisualElement TheBar(VisualElement panel, VisualElement line, List<Action> undo)
     {
         var e = line.hierarchy.parent; while (e != null && !(e.resolvedStyle.borderTopWidth > 0) && e.Pointer != panel.Pointer) e = e.hierarchy.parent;
         if (e == null || e.Pointer == panel.Pointer) return line;
-        var at = e.worldBound; var all = panel.worldBound; float left = at.x - all.x, right = all.xMax - at.xMax, below = Math.Clamp(all.yMax - at.yMax, 0, 60);
-        if (!(at.width > 100) || left < 0 || right < 0) return null;
-        float l = e.resolvedStyle.paddingLeft + left, r = e.resolvedStyle.paddingRight + right, high = at.height + below;
-        Put(undo, e, q => { q.marginLeft = -left; q.marginRight = -right; q.marginBottom = -below; q.minHeight = high; q.paddingLeft = l; q.paddingRight = r; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = 0; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 0; },
-            q => { q.marginLeft = q.marginRight = q.marginBottom = q.minHeight = q.paddingLeft = q.paddingRight = StyleKeyword.Null; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = StyleKeyword.Null; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = StyleKeyword.Null; });
-        return e;
+        var at = e.worldBound; var all = panel.worldBound; float left = at.x - all.x, right = all.xMax - at.xMax; if (!(at.width > 100) || left < 0 || right < 0 || left > 100 || right > 100) return left > 100 || right > 100 ? e : null;
+        float l = e.resolvedStyle.marginLeft + MatchStage.Side - left, r = e.resolvedStyle.marginRight + MatchStage.Side - right;
+        Put(undo, e, q => { q.marginLeft = l; q.marginRight = r; }, q => q.marginLeft = q.marginRight = StyleKeyword.Null); return e;
     }
 
     // What waits, in FM's bar beside Confirm Changes: how much, and a word on it. "": as FM's page has it
@@ -170,7 +168,7 @@ internal abstract class MatchTool
     private void Room(Page p, float now)
     {
         if (p.Line?.panel == null) p.Line = p.Panel.Q("OlrWaitLine", (string)null);
-        if (p.Bar?.panel == null) p.Bar = p.Line == null ? null : FullBar(p.Panel, p.Line, p.Undo);
+        if (p.Bar?.panel == null) p.Bar = p.Line == null ? null : TheBar(p.Panel, p.Line, p.Undo);
         var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != p.Line.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width, h = foot - all.y - y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
@@ -185,7 +183,7 @@ internal abstract class MatchTool
         p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
-        if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "from side to side")}");
+        if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "as wide as the tiles")}");
     }
     private void Whole(Page p) { var page = new Bx { W = p.Wide, H = p.High, Kids = new() }; foreach (string k in Parts) if (Draw(k, p.Wide, p.High) is { } t) page.Add(t); _new.Clear(); p.View.Show(page.Zoom(p.K)); }
 

@@ -13,11 +13,11 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Tactics while a match is on (Nathan 23 Dec 2026 22:34 on 0.19: "Awful and lazy, too."; 23:09 "Build all as drawn", drawing 4). MatchShapePlan says
+// Tactics while a match is on (Nathan 24 Dec 2026 01:57 on 0.20: "Why is this so zoomed out, and untidy"; 02:15 "Build all as drawn": v3, drawing 7). MatchShapePlan says
 // what goes where, ShapeRule what is said, MatchNow knows the match; here is what FM is asked beside it, what of FM's is moved, and what is pressed.
 //
-//  * The pitch stays FM's, with its drag and drop and its roles, at the size it has in the menus (MatchMode, MatchScale); so do the row over it (the
-//    two rows of FM's as one) and the bar under it. Only styles written on the elements: all of them can be taken back.
+//  * The pitch stays FM's, with its drag and drop, its places and its roles, in a tile like ours; so do the row over it (the two rows of FM's as one, on your
+//    club's colours) and the bar under it. Only styles written on the elements and a picture behind them: all of it can be taken back.
 //  * FM's table stays where it is, out of sight under our two lists, and does the work: a swap is a press in FM's own list of who takes a man's
 //    place (the arrow beside his name), a role is chosen in FM's own list of roles, which is opened under our button.
 //  * It never empties: what FM hasn't said yet, or says no more for a moment, stays as it was (NowBook), and each part is changed in place.
@@ -26,7 +26,7 @@ namespace Outlier;
 internal static class MatchShape
 {
     private const string Part = "matchshape";
-    private const float Hold = 0.12f, Patient = 6f, Veil = 0.6f;
+    private const float Hold = 0.12f, Patient = 6f, Veil = 1.4f;
 
     private sealed class Said { public readonly NowSaid N = new(); public int Slot = -1, Step, Out = -1; public bool Sub; public string Plays = ""; public double Season = double.NaN; }
 
@@ -43,8 +43,8 @@ internal static class MatchShape
     // FM's page and ours on it
     private sealed class Page
     {
-        public VisualElement Panel, First, Table, Pitch, Bar, Nav, Host, Line; public TextElement Words, Who; public ClubView View; public StageCard Card;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1; public List<VisualElement> Grass, Frames; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
@@ -74,8 +74,8 @@ internal static class MatchShape
         p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
         p.Undo.Clear();
-        p.PH = p.NavAt = 0; p.Dressed = false; p.SmallAt = -1; p.Nav = p.Bar = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
-        foreach (var e in new[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
+        p.PH = p.NavAt = 0; p.Dressed = false; p.Col = 0; p.OverAt = -1; p.Grass = p.Frames = null; p.SmallAt = -1; p.Nav = p.NavL = p.NavR = null; try { p.Under?.Dispose(); } catch { } try { p.Band?.RemoveFromHierarchy(); } catch { } p.Under = null; p.Band = null; p.Heard = -1; p.BandAt = ""; _band = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
+        foreach (var e in new VisualElement[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
         p.View = null; p.Card = null; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = false;
     }
 
@@ -99,7 +99,7 @@ internal static class MatchShape
             if (_s.Tactic == null && !Begin(p, _s)) { if (now - p.Since > Patient) { Note("no tactic behind the page: FM's page stays"); Leave(); } return; }
             Read(p, _s, now); Stand(p, _s, now);
             if (_p != p || p.Host == null) return;
-            Paint(p, _s, now); Waits(p, _s); Swapping(p, _s, now); Choosing(p, _s, now);
+            Colours(p, _s); Paint(p, _s, now); Waits(p, _s); Swapping(p, _s, now); Choosing(p, _s, now);
             if (_drop is { } w) { w.A.Pump(Idle.ForPage(2)); if (_drop == w && now - w.From > 1.5f) { Note("the marker's man didn't come"); w.A.End(); _drop = null; } }
         }
         catch (Exception e)
@@ -145,10 +145,11 @@ internal static class MatchShape
         bool there = p.Table.panel != null && p.Pitch.panel != null && p.Table.areAncestorsAndSelfDisplayed;
         // one pitch or both: ours makes room at once
         if (there && p.Pitch.worldBound.xMax is var edge && !Set(edge, p.Edge)) { p.Edge = edge; p.NextRoom = 0; }
+        if (there && p.Host != null && Over(p, now)) return;
         if (there && (now >= p.NextRoom || !p.Dressed)) { p.NextRoom = now + (p.Built ? 0.25f : 0.02f); Dress(p, now); Room(p, s, now); if (_p != p) return; }
         if (p.Host == null) return;
         if (there && !p.Built && now - p.Since > Patient) { Note("FM hasn't said who plays: FM's page stays"); Leave(); return; }
-        if (there && p.Built)
+        if (there && p.Built && (p.Shown || p.OverAt < 0))
         {
             if (p.GoneAt >= 0) { if (p.Shown && _blinks++ < 5) Note($"FM's page was away for {(now - p.GoneAt) * 1000:0} ms: ours stayed"); p.GoneAt = -1; }
             // FM's table goes on under ours, out of sight
@@ -169,48 +170,90 @@ internal static class MatchShape
         var row = p.Pitch.hierarchy.parent; float high = row.worldBound.height; if (!(high > 200)) return;
         if (!p.Dressed)
         {
-            // the substitutes are in our list; no frame round the pitch
+            // the substitutes are in our list; the pitch in a tile like ours
             if (First(p.Pitch, e => e.ClassListContains("margin-top-8") && e.TryCast<SIVisible>() != null, 0, 5) is { } subs) Put(p, subs, q => { q.maxHeight = 0; q.overflow = Overflow.Hidden; q.marginTop = 0; }, q => { q.maxHeight = StyleKeyword.Null; q.overflow = StyleKeyword.Null; q.marginTop = StyleKeyword.Null; });
             void Bare(VisualElement e, int deep)
             {
                 if (deep > 9) return;
-                if (e.ClassListContains("tactics-collapsable-pitch-container")) { Put(p, e, Frameless, Framed); return; }
+                if (e.ClassListContains("tactics-collapsable-pitch-container")) { Put(p, e, Tiled, Framed); return; }
                 for (int i = 0; i < e.hierarchy.childCount; i++) Bare(e.hierarchy[i], deep + 1);
             }
             Bare(p.Pitch, 0); p.Dressed = true;
         }
-        p.PH = high;
+        p.PH = high; Column(p);
         if (p.Nav?.panel == null) Nav(p); else if (now > p.NavAt) { p.NavAt = now + (p.Built ? 2f : 0.02f); Fit(p); }
-        if (p.Bar?.panel == null && p.Host != null) Bar(p);
+        if (p.Line?.panel == null && p.Host != null) { p.Line = p.Panel.Q("OlrWaitLine", (string)null); p.Words = p.Panel.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); }
+    }
+    // The column FM's pitch stands in, as wide as the pitch and no wider. FM lets it grow over the whole page while its table is laid out (always with both
+    // pitches, and in 0.21.1 at every opening): its pitch then lay under our lists, and with it the marker of a man who had to come off
+    private const float Single = 480, Small = 226, Between = 8;
+    private static void Column(Page p)
+    {
+        if (p.Frames == null || p.Frames.Any(e => e.panel == null)) p.Frames = With(p.Pitch, "tactics-collapsable-pitch-container"); if (p.Grass == null || p.Grass.Any(e => e.panel == null)) p.Grass = With(p.Pitch, "tactics-planner-pitch-grass");
+        int n = p.Frames.Count(e => e.areAncestorsAndSelfDisplayed); if (n == 0) return;
+        bool small = p.Grass.Any(e => e.areAncestorsAndSelfDisplayed) && !p.Grass.Any(e => e.areAncestorsAndSelfDisplayed && e.ClassListContains("tactics-collapsable-pitch-expanded"));
+        float w = n * (small ? Small : Single) + (n - 1) * Between; if (w == p.Col) return;
+        static void Wide(IStyle q, float w) { q.width = q.minWidth = q.maxWidth = w; q.flexGrow = q.flexShrink = 0; }
+        if (p.Col > 0) { p.Col = w; Wide(p.Pitch.style, w); return; }
+        p.Col = w; Put(p, p.Pitch, q => Wide(q, w), q => { q.width = q.minWidth = q.maxWidth = StyleKeyword.Null; q.flexGrow = q.flexShrink = StyleKeyword.Null; });
+        // FM's table in what is left, whatever is in it
+        var row = p.Pitch.hierarchy.parent.hierarchy; int at = row.IndexOf(p.Pitch) + 1;
+        if (at < row.childCount) Put(p, row[at], q => { q.flexBasis = 0; q.minWidth = 0; q.overflow = Overflow.Hidden; }, q => { q.flexBasis = StyleKeyword.Null; q.minWidth = StyleKeyword.Null; q.overflow = StyleKeyword.Null; });
+    }
+    private static List<VisualElement> With(VisualElement e, string cls)
+    {
+        var l = new List<VisualElement>(); void Go(VisualElement x, int deep) { if (deep > 26 || l.Count > 11) return; if (x.ClassListContains(cls)) l.Add(x); for (int i = 0; i < x.hierarchy.childCount; i++) Go(x.hierarchy[i], deep + 1); }
+        Go(e, 0); return l;
+    }
+
+    // Nothing of ours may lie on FM's pitch: the players on it are the way out when FM won't close the page (a hurt man on the pitch). Where it does for more
+    // than a moment, for whatever reason, FM gets its whole page back. True: it has it
+    private static bool Over(Page p, float now)
+    {
+        float left = p.Host.worldBound.xMin, right = p.Pitch.worldBound.xMax; if (float.IsNaN(left + right)) return false;
+        if (p.Grass != null) foreach (var g in p.Grass) if (g.panel != null && g.areAncestorsAndSelfDisplayed && g.worldBound.width > 1) right = Math.Max(right, g.worldBound.xMax);
+        if (right <= left + 1) { p.OverAt = -1; return false; }
+        if (p.OverAt < 0) { p.OverAt = now; return false; }
+        if (now - p.OverAt < (p.Shown ? 0.3f : 1.5f)) return false;
+        Note($"FM's pitch goes to {right:0}, ours begins at {left:0} (column {p.Pitch.worldBound.width:0} of {p.Col:0}): FM's page is shown"); Leave(); return true;
     }
     private static void Frameless(IStyle q) { q.borderTopWidth = q.borderRightWidth = q.borderBottomWidth = q.borderLeftWidth = 0; q.backgroundColor = new Color(0, 0, 0, 0); q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = 0; }
-    private static void Framed(IStyle q) { q.borderTopWidth = q.borderRightWidth = q.borderBottomWidth = q.borderLeftWidth = StyleKeyword.Null; q.backgroundColor = StyleKeyword.Null; q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = StyleKeyword.Null; }
+    private static void Tiled(IStyle q)
+    {
+        q.borderTopWidth = q.borderRightWidth = q.borderBottomWidth = q.borderLeftWidth = 1; q.borderTopColor = q.borderRightColor = q.borderBottomColor = q.borderLeftColor = Hex(Sheet.Edge); q.backgroundColor = Hex(Sheet.Tile);
+        q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 8; q.overflow = Overflow.Hidden;
+    }
+    private static void Framed(IStyle q) { q.borderTopWidth = q.borderRightWidth = q.borderBottomWidth = q.borderLeftWidth = StyleKeyword.Null; q.backgroundColor = StyleKeyword.Null; q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = StyleKeyword.Null;
+        q.borderTopColor = q.borderRightColor = q.borderBottomColor = q.borderLeftColor = StyleKeyword.Null; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = StyleKeyword.Null; q.overflow = StyleKeyword.Null; }
 
     // The two rows over the page as one: the tactic, its style and mentality, then the page's two tabs, then how the side takes to it
     private static void Nav(Page p)
     {
         p.Nav = p.Panel.Q((string)null, "frame-tactics-nav-menu"); if (p.Nav == null || p.Nav.hierarchy.childCount < 3) return;
-        var n = p.Nav.hierarchy; int last = n.childCount - 1; p.NavAt = 0;
-        Put(p, p.Nav, q => { Frameless(q); q.flexDirection = FlexDirection.Row; q.alignItems = Align.Center; q.transformOrigin = Corner; q.flexShrink = 0; },
-            q => { Framed(q); q.flexDirection = StyleKeyword.Null; q.alignItems = StyleKeyword.Null; q.transformOrigin = Middle; q.flexShrink = StyleKeyword.Null; q.scale = new StyleScale(StyleKeyword.Null); q.width = StyleKeyword.Null; q.marginBottom = StyleKeyword.Null; });
+        var n = p.Nav.hierarchy; int last = n.childCount - 1; p.NavAt = 0; p.NavL = n[0]; p.NavR = n[last];
+        Put(p, p.Nav, q => { Tiled(q); q.paddingLeft = q.paddingRight = q.paddingTop = q.paddingBottom = 0; q.height = NavH; q.flexDirection = FlexDirection.Row; q.alignItems = Align.Center; q.transformOrigin = Corner; q.flexShrink = 0; },
+            q => { Framed(q); q.height = StyleKeyword.Null; q.flexDirection = StyleKeyword.Null; q.alignItems = StyleKeyword.Null; q.transformOrigin = Middle; q.flexShrink = StyleKeyword.Null; q.scale = new StyleScale(StyleKeyword.Null); q.width = StyleKeyword.Null; q.marginBottom = StyleKeyword.Null; });
         for (int i = 0; i <= last; i++)
         {
             var e = n[i];
             if (i > 0 && i < last) Put(p, e, q => q.display = DisplayStyle.None, q => q.display = StyleKeyword.Null);                // the line between the two
-            else { float grow = i == 0 ? 0 : 1; Put(p, e, q => { q.width = StyleKeyword.Auto; q.flexGrow = grow; q.flexShrink = 0; }, q => { q.width = StyleKeyword.Null; q.flexGrow = StyleKeyword.Null; q.flexShrink = StyleKeyword.Null; }); }
+            else { float grow = i == 0 ? 0 : 1, left = i == 0 ? BadgeW : 0; Put(p, e, q => { q.marginLeft = left; q.width = StyleKeyword.Auto; q.flexGrow = grow; q.flexShrink = 0; }, q => { q.marginLeft = StyleKeyword.Null; q.width = StyleKeyword.Null; q.flexGrow = StyleKeyword.Null; q.flexShrink = StyleKeyword.Null; }); }
         }
+        // your club's colours and its badge, behind FM's own fields and tabs
+        p.Band = new VisualElement { name = "olr-match-shape-band", pickingMode = PickingMode.Ignore }; var b = p.Band.style; b.position = Position.Absolute; b.left = b.top = b.right = b.bottom = 0; b.overflow = Overflow.Hidden; ClubStage.Dress(p.Band);
+        p.Under = new ClubView("olr-match-shape-band-view", Part, _ => { }); p.Band.Add(p.Under.Root); n.Insert(0, p.Band);
     }
 
     // At its own size where all of it has the room, else as large as it can be
     private static void Fit(Page p)
     {
-        var n = p.Nav.hierarchy; if (n.childCount < 3) return;
-        float room = n.parent.worldBound.width, need = 30; if (!(room > 400)) return;
-        foreach (var half in new[] { n[0], n[n.childCount - 1] }) for (int i = 0; i < half.hierarchy.childCount; i++) need += Wide(half.hierarchy[i]);
+        var n = p.Nav.hierarchy; if (p.NavL?.panel == null || p.NavR?.panel == null) return;
+        float room = n.parent.worldBound.width, need = 30 + BadgeW; if (!(room > 400)) return;
+        foreach (var half in new[] { p.NavL, p.NavR }) for (int i = 0; i < half.hierarchy.childCount; i++) need += Wide(half.hierarchy[i]);
         float k = Math.Clamp(room / need, 0.7f, 1f); var s = p.Nav.style; float at = p.Nav.resolvedStyle.scale.value.x;
         if (Math.Abs(at - k) > 0.004f) s.scale = By(k);
         if (!Set(p.Nav.layout.width * k, room)) s.width = room / k;
-        float below = p.Nav.layout.height * (k - 1); if (!Set(p.Nav.resolvedStyle.marginBottom, below)) s.marginBottom = below;
+        float below = p.Nav.layout.height * (k - 1) + MatchStage.Gap; if (!Set(p.Nav.resolvedStyle.marginBottom, below)) s.marginBottom = below;
         // which tweaks are at work stands at the right of our page, where there is room for that part
         if (p.TweaksOut != p.Wide && p.Panel.Q("active-tweaks-visible", (string)null) is { } tw)
         {
@@ -228,16 +271,25 @@ internal static class MatchShape
         return to > from ? to - from + 14 : 0;
     }
 
-    // FM's bar from side to side and down to the edge of the screen
-    private static void Bar(Page p)
+    // Behind FM's row: drawn when it has got its size, and again once the club's colours are known
+    private const float NavH = 64, BadgeW = 74;
+    private static void Colours(Page p, State s)
     {
-        p.Line = p.Panel.Q("OlrWaitLine", (string)null); p.Words = p.Panel.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); if (p.Line == null || p.Words == null) return;
-        p.Bar = MatchTool.FullBar(p.Panel, p.Line, p.Undo);
+        if (p.Under == null || p.Band?.panel == null) return; float w = p.Band.layout.width, h = p.Band.layout.height; if (!(w > 200) || !(h > 20)) return;
+        var f = s.M.Stage.F; string at = $"{w:0} {h:0}"; if (s.M.Stage.Version != p.Heard || at != p.BandAt)
+        {
+            p.Heard = s.M.Stage.Version; p.BandAt = at; var side = f.Side(s.F.Home); var team = s.M.F.Of(s.F.Home).Team; string key = $"{at} {side.One} {side.Two} {team.Name}"; if (key == _band && p.Under.Made > 0) return; _band = key;
+            var t = new Bx { Key = "band", W = w, H = h, Fill = MatchStage.Ground }; HomePlan.Sides(t, w, h, side, null, w * 0.3f, true); t.Add(new Bx { X = 14, Y = h / 2 - 23, W = 46, H = 46, Badge = team }); var page = new Bx { W = w, H = h }; page.Add(t); p.Under.Show(page);
+        }
+        p.Under.Pump(1);
     }
+    private static string _band;
 
     private static void Room(Page p, State s, float now)
     {
-        var all = p.Panel.worldBound; var pitch = p.Pitch.worldBound; var table = p.Table.hierarchy.parent.worldBound; const float gap = 40;
+        var all = p.Panel.worldBound; var pitch = p.Pitch.worldBound; var table = p.Pitch.hierarchy.parent.worldBound; const float gap = MatchStage.Gap;
+        // the column has the width it was given in the next frame only
+        if (p.Col > 0 && !Set(pitch.width, p.Col)) { p.NextRoom = 0; if (now - p.Since > Patient && p.Host == null) { Note($"FM's pitch column stays {pitch.width:0} wide, not {p.Col:0}: FM's page stays"); Leave(); } return; }
         float x = pitch.xMax - all.x + gap, y = pitch.y - all.y, w = table.xMax - pitch.xMax - gap, h = p.PH;
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.Since > Patient && p.Host == null) { Note("no room given"); Leave(); } return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y)) return;
@@ -265,7 +317,8 @@ internal static class MatchShape
             var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
         }
-        p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, _ => { });
+        p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (what.StartsWith("pick:")) p.Card.Shut(); Clicked(p, what); });
+        p.Card.Pick = m => _s is not { } s || s.F.Subs == 0 || s.F.Of(m.No) is not { } q || !ReferenceEquals(q.M, m) || q.Went || m.Red || q.Out && !q.On ? null : q.On ? "Substitute" : "Bring on";
         p.View = new ClubView("olr-match-shape-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
         p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.Card.Host);     // last: over FM's page, whose containers take the mouse
         Drags(p);
@@ -433,7 +486,7 @@ internal static class MatchShape
     private static void Clicked(Page p, string what)
     {
         if (_p != p || _s is not { } s) return;
-        if (_drag is { On: false } held && (what.StartsWith("man:") || what.StartsWith("pick:"))) { held.Then = what; return; }          // it may be the start of a drag
+        if (_drag is { On: false } held && what.StartsWith("man:")) { held.Then = what; return; }          // it may be the start of a drag
         var q = what.Split(':'); int N(int i) => i < q.Length && int.TryParse(q[i], out int n) ? n : -1;
         switch (q[0])
         {
