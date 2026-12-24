@@ -53,8 +53,9 @@ head|25079|current-ability-stars|Ability
 head|25079|potential-ability-stars|Potential
 head|25079|attribute-determination|Determ.
 head|25079|attribute-work-rate|Work rate
-head|25079|home-grown-status|Home-grown
 head|25079|stats-overall-appearances|Apps
+head|25079|goals|Goals
+head|25079|stats-overall-assists|Assists
 head|25079|average-rating|Rating
 head|25079|transfer-value|Value
 head|36181|knowledge|Knowledge
@@ -73,7 +74,7 @@ head|25940|stats-overall-assists|Assists
 head|25940|non-penalty-expected-goals-per90|npxG /90
 head|25940|expected-assists-per90|xA /90
 head|25940|expected-goals-overperformance|G minus xG
-head|25940|form|Last five
+head|25940|club-form|Last five
 head|25940|average-rating|Rating
 head|25940|stats-player-of-the-match|Best player
 head|25940|injuries-percent-missed-text|Season missed
@@ -246,8 +247,8 @@ head|24816|international-average-rating|Rating
 head|24816|international-youth-caps|Youth caps
 head|24816|international-youth-goals|Youth goals
 head|24816|work-permit-required|Work permit
-head|24816|home-grown-status|Home-grown
 head|24816|current-ability-stars|Ability
+head|24816|potential-ability-stars|Potential
 head|24816|transfer-value|Value
 head|24816|recommendation-short-text|Recommendation
 stand|age|mid|0

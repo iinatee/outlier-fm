@@ -47,6 +47,10 @@ def test_one_rule_for_how_a_column_stands():
     assert pv.stands('transfer-value') == ('tag', False) and pv.stands('expected-assists-per90') == ('mid', True)
 
 
+def test_no_column_that_is_empty_for_other_clubs_players():
+    assert not {c for v in pv.VIEWS for c, _, _ in v['columns']} & set(pv.NOT_FOR_STRANGERS)
+
+
 def test_names():
     assert len(pv.VIEWS) == 14 and len(BY_NAME) == 14
     assert len({v['fm'] for v in pv.VIEWS}) == 14          # the plugin knows a view by FM's number
