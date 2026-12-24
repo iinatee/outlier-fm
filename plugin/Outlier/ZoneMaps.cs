@@ -45,6 +45,7 @@ internal static class ZoneMaps
     {
         public Kind K;
         public VisualElement List, Pitch, Plot;
+        public TextElement Title, Name; public Label Says;      // a flat map's: the tile's heading, FM's name of the graph, our line under the heading
         public float FirstSeen, ShownAt = -1f, HiddenAt, DirtyAt, NextRead, CheckAt, SettleUntil, EmptySince = -1f, NoClassSince = -1f;
         public bool Dirty = true, GivenBack, Counted, Faded, VisSaved, ClassOnSetter;
         public sbyte Elig = -1;
@@ -288,6 +289,7 @@ internal static class ZoneMaps
                     if (now < z.CheckAt || worked) continue;
                     z.CheckAt = now + CheckEvery;
                     if (z.List.panel == null) continue;   // its page is away
+                    Named(z);
                     var l = z.Pitch.layout;
                     float lw = l.width, lh = l.height;
                     if (!float.IsNaN(lw) && (MathF.Abs(lw - z.W) > 0.5f || MathF.Abs(lh - z.H) > 0.5f) || now < z.SettleUntil || z.Plot == null || z.Plot.hierarchy.parent == null)
@@ -380,6 +382,7 @@ internal static class ZoneMaps
                 if (sig == z.Sig && z.Plot != null && z.Plot.hierarchy.parent != null) continue;
                 z.Sig = sig;
                 Draw(z, zones);
+                Named(z, ZoneText.Shares(Values(zones)));
                 if (!z.Faded) { z.Faded = true; Fade.Reveal(z.Plot, FadeIn); }
                 if (!z.Counted)
                 {
@@ -539,6 +542,34 @@ internal static class ZoneMaps
         s = Fm.Text(ZoneText.StripTags(s));
         return string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     }
+
+    // 0.21: FM heads every flat map "Team Analytics" and writes the graph's name under it, unlike all other graphs of the page. The name is
+    // the tile's heading now, and in its old place, as high as it was, stands what the figures are and which way we play.
+    private static void Named(Z z, bool? shares = null)
+    {
+        if (z.K != Kind.Flat) return;
+        if (z.Title == null)
+        {
+            VisualElement column = null, tile = z.Pitch.hierarchy.parent;
+            for (; tile != null && tile.name != "layout-tile-base-container"; tile = tile.hierarchy.parent) if (column == null && tile.name == "Frame") column = tile;
+            var name = column != null && column.hierarchy.childCount > 2 ? column.hierarchy[0].TryCast<SIText>() : null;
+            var title = tile?.Q("title-text", (string)null)?.TryCast<TextElement>();
+            if (title == null || name == null || !name.ClassListContains("heading-md")) return;
+            z.Title = title; z.Name = name;
+            for (int i = column.hierarchy.childCount - 1; i >= 0; i--) if (column.hierarchy[i].name == SaysName) column.hierarchy[i].RemoveFromHierarchy();
+            z.Says = KeyFindings.Lbl(column, "", 13.5f, Soft); z.Says.name = SaysName;
+            var s = z.Says.style; s.height = 24.28f; s.marginBottom = 7.9f; s.flexShrink = 0f; s.whiteSpace = WhiteSpace.NoWrap; s.unityTextAlign = TextAnchor.MiddleLeft;
+            z.Says.RemoveFromHierarchy(); column.hierarchy.Insert(2, z.Says);           // after FM's name and its competition line, which Captions finds by their places
+        }
+        string said = TextOf(z.Name);
+        if (said == null) return;                                                       // not written yet: FM's heading stays till then
+        string head = said.ToUpperInvariant();
+        if (z.Title.text != head) z.Title.text = head;                                  // FM may write its own again
+        if (z.Name.style.display.keyword != StyleKeyword.Undefined || z.Name.style.display.value != DisplayStyle.None) z.Name.style.display = DisplayStyle.None;
+        if (shares is { } all) z.Says.text = (all ? "Share in each part of the pitch" : "In each part of the pitch") + ", attacking right  \u2192";
+    }
+
+    private const string SaysName = "olr-zone-says";
 
     // ---- Outlier's drawing ----
     private const float ChipH = 17f, ChipGap = 3f;

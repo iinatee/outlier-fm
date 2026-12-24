@@ -245,7 +245,9 @@ internal static class InsightScene
     private static void Funnel(Scene s, Insight.Plan p, Box a, float h, float fs, bool big)
     {
         var full = a;
-        if (big) a = new Box(a.X + 34, a.Y, a.W - 34, a.H - fs * LineH - 2);   // the opened graph has room for both scales
+        // the opened graph has room for both scales; a graph large in its page writes larger, and 34 cut "100%" (0.21's first test version)
+        float side = Math.Max(34f, WidthOf("100%", fs - 1) + 10f);
+        if (big) a = new Box(a.X + side, a.Y, a.W - side, a.H - fs * LineH - 2);
         float xhi = p.Dots.Max(d => d.X) * 1.05f, xlo = p.Limits ? 0.6f * p.Dots.Min(d => d.X) : Math.Max(0f, p.Dots.Min(d => d.X) - 0.08f * (p.Dots.Max(d => d.X) - p.Dots.Min(d => d.X)));
         if (xhi - xlo < 1e-6f) xhi = xlo + 1;
         float ylo = p.Dots.Min(d => d.Y), yhi = p.Dots.Max(d => d.Y);

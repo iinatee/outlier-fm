@@ -232,6 +232,19 @@ public class InsightTests
         foreach (bool named in new[] { false, true }) Inside(InsightScene.Build(plan, w, h, named), w, h);
     }
 
+    // 0.21's first test version showed "00%" for 100%: the figures at the side of a graph large in its page have all the room they are drawn in
+    [Theory]
+    [InlineData(325f, 200f)]
+    [InlineData(471f, 240f)]
+    [InlineData(560f, 440f)]
+    [InlineData(900f, 700f)]
+    public void The_figures_beside_a_graph_are_whole(float w, float h)
+    {
+        var pts = Clubs(20, 95, i => 3 + i, i => 30 + 3 * i); pts.Add(new Insight.Pt { X = 5, Y = 100, Name = "All of them", Played = 6 });
+        foreach (var t in InsightScene.Build(Insight.Choose("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)", false, pts), w, h, true).Texts)
+            if (t.S.EndsWith("%") && t.Align > 0 && t.X < w / 2) Assert.True(t.X >= t.S.Length * t.Size * .62f + 4f, $"{t.S} at {t.X} in {t.Size}");
+    }
+
     private static void Inside(InsightScene.Scene s, float w, float h)
     {
         Assert.NotEmpty(s.Hits);
