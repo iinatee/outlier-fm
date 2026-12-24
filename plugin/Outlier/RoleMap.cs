@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using FM.UI.Bodymovin;
 using Il2CppInterop.Runtime;
 using SI.Core;
@@ -45,12 +46,19 @@ internal static class RoleMap
         // whose picture
         public double Role = double.NaN; public TextElement Label; public string Title = "", Name, Asked, Loaded, Before; public bool Settled, Helped; public float Changed;
         public Reading At;                                 // being read
+        public Run Next; public Task<Laid> Job;            // the one chosen, and its picture being worked out beside the game
         public Run Now;                                    // drawn; null: an empty pitch
         // as drawn, in units, from the pitch's top left
         public float W, H; public (float X, float Y)[] My, BallWay; public readonly List<(float X, float Y)[]> Men = new();
         public (float X, float Y)[] Way; public float? Points;
         public readonly Dictionary<IntPtr, (float X, float Y)> Stands = new();
         public float Clock, Share = -1, Show = -1; public (float X, float Y) End;
+    }
+
+    // a run in this formation, as drawn: in units, from the pitch's top left. Dots: the room he covers
+    private sealed class Laid
+    {
+        public Run Of; public (float X, float Y)[] My, Ball, Way; public List<(float X, float Y)[]> Men; public byte[] Dots; public int Wide, High; public string Said;
     }
 
     private static readonly List<Map> Maps = new();
@@ -68,7 +76,7 @@ internal static class RoleMap
     }
 
     // drawn, or not coming soon: the card may be shown
-    public static bool Ready() => _card == null || Maps.Count > 1 && Maps.All(m => m.Now != null && m.Placed && (m.Eleven != null || !m.Asked11)) || Time.realtimeSinceStartup - _from > 0.3f;
+    public static bool Ready() => _card == null || Maps.Count > 1 && Maps.All(m => m.Now != null && m.Job == null && !m.Turn && m.Placed && (m.Eleven != null || !m.Asked11)) || Time.realtimeSinceStartup - _from > 0.3f;
 
     public static void NewSave() => Drop();
 
@@ -97,8 +105,9 @@ internal static class RoleMap
                 if (m.Box == null) { if (!Build(m)) continue; m.Changed = now; }
                 Which(m, now, look);
                 if (m.At != null) Read(m);
+                if (m.Turn && m.Next != null) Lay(m);
+                if (m.Job is { IsCompleted: true } job) { m.Job = null; if (job.IsFaulted) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(job.Exception.InnerException?.Message)); } else Put(m, job.Result); }
                 if (m.Now == null) continue;
-                if (m.Turn) Lay(m);
                 m.Clock += step; Move(m);
             }
         }
@@ -189,7 +198,7 @@ internal static class RoleMap
         {
             // another role: the run of the last one goes at once
             m.Role = role; m.Title = title; m.Name = RoleNames.Of(m.With, role) ?? (double.IsNaN(role) ? RoleNames.Like(m.With, asked, title) : null); m.Settled = m.Helped = false; m.Changed = now; m.At = null;
-            if (m.Now != null && m.Now.Name != m.Name) Clear(m);
+            if ((m.Next ?? m.Now) is { } shown && shown.Name != m.Name) Clear(m);
         }
         if (m.Settled) { if (moved) m.Fm.m_isPlayerEnabled = false; return; }
         if (m.Name != null && Known.TryGetValue(m.Name, out var had)) { Settle(m, had); return; }
@@ -223,8 +232,8 @@ internal static class RoleMap
         m.Settled = true; m.At = null; m.Before = run.Name;
         m.Fm.m_isPlayerEnabled = false;                    // FM's own pitch is unseen: it needn't move
         if (run.My == null) { Clear(m); return; }
-        if (m.Now == run) return;
-        m.Now = run; Lay(m);
+        if (m.Next == run) return;
+        m.Next = run; Lay(m);
     }
 
     // FM's picture of the role: a layer for each man, "Outfield Focus" for the one whose role it is; a goalkeeper's own in possession is only "Keeper"
@@ -305,7 +314,7 @@ internal static class RoleMap
     // no run on the pitch
     private static void Clear(Map m)
     {
-        m.Now = null; m.Show = m.Share = -1; m.Way = null; m.Points = null; m.Room.style.opacity = 0f;
+        m.Now = m.Next = null; m.Job = null; m.Show = m.Share = -1; m.Way = null; m.Points = null; m.Room.style.opacity = 0f;
         foreach (var e in Moving(m)) e.style.opacity = 0f;
         m.Still.MarkDirtyRepaint();
     }
@@ -359,24 +368,43 @@ internal static class RoleMap
         return true;
     }
 
-    // the role's run on this pitch, on the side the player plays on; it starts from the beginning
+    // The role's run on this pitch, on the side the player plays on. Working it out is arithmetic alone, and is done beside the game: in 0.20
+    // it held up one frame by 18.6 ms when the pop-up was first opened. Nothing of FM's or Unity's is touched there
     private static void Lay(Map m)
     {
         m.Turn = false;
-        var r = m.Now; var men = r.Men; var my = r.My; var ball = r.Ball;
+        var r = m.Next; var eleven = m.Eleven; int mask = m.Mask, side = m.Side; bool with = m.With, middle = m.Middle; float w = m.W, h = m.H;
+        m.Job = Task.Run(() => Work(r, eleven, mask, side, middle, with, w, h));
+    }
+
+    private static Laid Work(Run r, int[] eleven, int mask, int side, bool centre, bool with, float w, float h)
+    {
+        var o = new Laid { Of = r }; var men = r.Men; var my = r.My; var ball = r.Ball;
         // everybody starts from his place in the formation shown; is that not known, or he isn't in it, only his side of the pitch counts
         RoleShape.Scene fit = null;
-        try { if (m.Eleven != null) fit = RoleShape.Fit(my, ball, men, r.Keeper, m.Eleven, m.Mask); } catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: the formation: " + Settings.FirstLine(e.Message)); }
-        if (fit == null && m.Eleven != null && _lines++ < 60) Out.Line($"rolemap: {r.Name}: not placed in the formation, position {m.Mask} of {string.Join(" ", m.Eleven)}");
+        try { if (eleven != null) fit = RoleShape.Fit(my, ball, men, r.Keeper, eleven, mask, with); } catch (Exception e) { o.Said = "the formation: " + Settings.FirstLine(e.Message); }
+        if (fit == null && eleven != null) o.Said ??= $"{r.Name}: not placed in the formation, position {mask} of {string.Join(" ", eleven)}";
         if (fit != null) (my, ball, men) = (fit.My, fit.Ball, fit.Men);
-        bool turn = fit == null && Turned(my, m.Side), middle = fit == null && m.Middle; float by = middle ? RolePathRule.Middle(my) : 0; var (lo, hi) = Wide(my);
+        bool turn = fit == null && Turned(my, side), middle = fit == null && centre; float by = middle ? Middle(my) : 0; var (lo, hi) = Wide(my);
         float X(float x) => middle ? Across(x, by, lo, hi) : turn ? 1 - x : x;
-        (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => (X(p.X) * m.W, p.Y * m.H)).ToArray();
-        (m.Way, m.My) = Rounded(Clean(On(my), 6f, 18f)); m.BallWay = On(ball); m.Men.Clear(); foreach (var x in men) m.Men.Add(On(x));
+        (float X, float Y)[] On((float X, float Y)[] way) => way?.Select(p => (X(p.X) * w, p.Y * h)).ToArray();
+        (o.Way, o.My) = Rounded(Clean(On(my), 6f, 18f)); o.Ball = On(ball); o.Men = men.Select(On).ToList();
+        // the room he covers, a dot a unit
+        o.Wide = Math.Max(1, (int)MathF.Round(w)); o.High = Math.Max(1, (int)MathF.Round(h));
+        var on = Patch(o.Way, o.Wide, o.High); o.Dots = new byte[on.Length * 4];
+        for (int i = 0; i < on.Length; i++) { o.Dots[4 * i] = o.Dots[4 * i + 1] = o.Dots[4 * i + 2] = 255; o.Dots[4 * i + 3] = (byte)(on[i] * 255f + 0.5f); }
+        return o;
+    }
+
+    // it is worked out: onto the pitch with it, from the beginning
+    private static void Put(Map m, Laid o)
+    {
+        if (o.Said != null && _lines++ < 60) Out.Line("rolemap: " + o.Said);
+        m.Now = o.Of; m.Way = o.Way; m.My = o.My; m.BallWay = o.Ball; m.Men.Clear(); m.Men.AddRange(o.Men);
         while (m.Mates.Count > m.Men.Count) { m.Mates[^1].RemoveFromHierarchy(); m.Mates.RemoveAt(m.Mates.Count - 1); }
         while (m.Mates.Count < m.Men.Count) { var d = Dot(m.Box, Man, Hex(0xCFE3DA, 0.55f)); d.PlaceBehind(m.Trail); m.Mates.Add(d); }
         m.Points = RolePathRule.Points(m.Way);
-        try { Shade(m); } catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: the room: " + Settings.FirstLine(e.Message)); }     // the run shows without it
+        try { Shade(m, o); } catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: the room: " + Settings.FirstLine(e.Message)); }     // the run shows without it
         m.Clock = 0; m.Share = m.Show = -1; m.Stands.Clear();
         if (m.BallWay == null) m.BallAt.style.opacity = 0f;
         m.Still.MarkDirtyRepaint(); m.Trail.MarkDirtyRepaint();
@@ -388,14 +416,11 @@ internal static class RoleMap
     // The room he covers, as a small picture made once a role (a dot a unit): soft at its edge all round and stronger where he ends up. It was
     // a 27 wide line drawn by Unity until 0.17: a hard edge, bends where FM's man bends, and hair-thin seams at each. A new picture each
     // time, for Unity may keep a copy of one it has drawn
-    private static void Shade(Map m)
+    private static unsafe void Shade(Map m, Laid o)
     {
-        int w = Mathf.Max(1, Mathf.RoundToInt(m.W)), h = Mathf.Max(1, Mathf.RoundToInt(m.H));
-        var on = RolePathRule.Patch(m.Way, w, h);
-        var dots = new byte[on.Length * 4];
-        for (int i = 0; i < on.Length; i++) { dots[4 * i] = dots[4 * i + 1] = dots[4 * i + 2] = 255; dots[4 * i + 3] = (byte)(on[i] * 255f + 0.5f); }
-        var t = new Texture2D(w, h, TextureFormat.RGBA32, false, false) { name = "olr-room", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-        t.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)dots); t.Apply(false, true);
+        var t = new Texture2D(o.Wide, o.High, TextureFormat.RGBA32, false, false) { name = "olr-room", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        fixed (byte* p = o.Dots) t.LoadRawTextureData((IntPtr)p, o.Dots.Length);
+        t.Apply(false, true);
         m.Room.style.backgroundImage = new StyleBackground(Background.FromTexture2D(t)); m.Room.style.opacity = 1f;
         if (m.Patch != null) UnityEngine.Object.Destroy(m.Patch);
         m.Patch = t;
@@ -416,7 +441,7 @@ internal static class RoleMap
         for (int i = 0; i < m.Mates.Count; i++) To(m, m.Mates[i], m.Men[i], Man);
         To(m, m.Disc, m.My, Me);
         if (m.BallWay != null) To(m, m.BallAt, m.BallWay, Ball);
-        var at = Along(m.My, run);
+        var at = Glide(m.My, run);
         if (!again && run < 1f && Mathf.Abs(at.X - m.End.X) + Mathf.Abs(at.Y - m.End.Y) < Grown) return;
         m.End = at; m.Trail.MarkDirtyRepaint();
     }
@@ -424,7 +449,7 @@ internal static class RoleMap
     // a man who stands still costs nothing
     private static void To(Map m, VisualElement e, (float X, float Y)[] way, float size)
     {
-        var p = Along(way, m.Share);
+        var p = way == m.BallWay ? Along(way, m.Share) : Glide(way, m.Share);          // a ball that is played goes off at once
         if (m.Stands.TryGetValue(e.Pointer, out var was) && Mathf.Abs(p.X - was.X) < 0.03f && Mathf.Abs(p.Y - was.Y) < 0.03f) return;
         m.Stands[e.Pointer] = p;
         e.style.translate = new StyleTranslate(new Translate(new Length(p.X - size / 2f), new Length(p.Y - size / 2f)));

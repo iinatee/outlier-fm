@@ -70,6 +70,7 @@ internal static class TileRows
         public double Lost;
         public float Moved = -1f;                               // how much of the running move's time is over, -1: none runs
         public double Step = -1;                                // when that was last counted
+        public float Total; public bool Range;                  // how high all its graphs are together; the scroll bar is to be told
         public bool Fresh, Blank;                               // FM has our list and hasn't built from it yet; it was given none
         public bool Due, Named;                                 // picked graphs are still to be made; a title came late
         public double Again;                                    // when the picks are looked at once more (a pinned graph that never came)
@@ -305,6 +306,7 @@ internal static class TileRows
                     else if (now - s.Lost > 1.0) { _faults = 2; throw new InvalidOperationException("the room for the graphs could not be read"); }
                 }
                 if (s.Moved >= 0f) Step(s, now);
+                else if (s.Range) End(s);
             }
             catch (Exception e) { Fault(e); }
             if (_undo) return;
@@ -554,19 +556,25 @@ internal static class TileRows
         if (!Size(s, out float w, out float h)) { s.W = s.H = 0f; return; }     // not laid out yet: Frame asks again
         s.W = w; s.H = h;
         float ran = s.Moved < 0f ? 1f : Math.Min(1f, s.Moved / Move), far = TileLayout.Ease(ran);
-        var cells = TileLayout.Cells(on.Count, w + TileLayout.Gap - 1f, h, out float total);   // the last of a row ends at the page's edge
+        var cells = TileLayout.Cells(on.Count, w + TileLayout.Gap - 1f, h, out float total); s.Total = total;   // the last of a row ends at the page's edge
         var gs = s.G.style;
         gs.minHeight = Math.Max(total, MathF.Floor(h));
         gs.height = Math.Max(total, MathF.Floor(h));
         bool sized = false, moves = false;
         float from = 0f;
         try { from = s.Scroll.scrollOffset.y; } catch { }
+        // The page ends where its graphs end. One that is seen further down than that goes up in this frame, and the graphs start their
+        // move from where they were seen.
+        float end = TileLayout.End(total, h), up = 0f;
+        if (from > end + 0.5f) { up = end - from; from = end; try { s.Scroll.scrollOffset = new Vector2(0f, end); } catch { up = 0f; } }
+        s.Range = true;
         for (int i = 0; i < on.Count; i++)
         {
             var c = on[places[i]];
             var to = cells[i];
             var was = c.At;
             var seenAt = c.Moves ? TileLayout.Between(c.From, was, far) : was;
+            seenAt = TileLayout.Down(seenAt, up);
             float alpha = Alpha(c, ran);
             bool stood = c.Placed, size = !stood && was.W == 0f || Math.Abs(was.W - to.W) > 0.5f || Math.Abs(was.H - to.H) > 0.5f;
             c.At = to;
@@ -602,13 +610,14 @@ internal static class TileRows
         foreach (var c in s.Cards)
         {
             if (c.On || !c.Placed && c.At.W != 0f && !c.Leaves) continue;
-            bool seen = c.At.W != 0f && c.At.Y < from + h && c.At.Y + c.At.H > from;
+            bool seen = c.At.W != 0f && c.At.Y + up < from + h && c.At.Y + up + c.At.H > from;
             float alpha = Alpha(c, ran);
             if (Fade.Holding(c.Wrap)) { Fade.Cancel(c.Wrap); alpha = 0f; }        // it had not come in yet
             else if (c.Placed) Fade.Cancel(c.Wrap);
             if (move && seen && alpha > 0.05f)
             {
                 c.From = c.Moves ? TileLayout.Between(c.From, c.At, far) : c.At;     // it stays where it is seen
+                c.From = TileLayout.Down(c.From, up);
                 c.Leaves = moves = true;
                 c.Moves = c.Fades = c.Placed = false;
                 c.Alpha = alpha;
@@ -622,6 +631,20 @@ internal static class TileRows
         s.Moved = moves ? 0f : -1f;
         s.Step = -1;
         if (sized) { ZoneMaps.Fit(); Projection.Resized(); InsightPlot.Resized(); }
+    }
+
+    // FM's scroll bar counts anew when something is laid out, not when a graph that has faded out goes away: it is told the end here.
+    private static void End(Grid s)
+    {
+        if (s.W == 0f) return;
+        s.Range = false;
+        var bar = s.Scroll?.verticalScroller;
+        if (bar == null) return;
+        float end = TileLayout.End(s.Total, s.H);
+        if (Math.Abs(bar.highValue - end) < 1f) return;
+        s.Scroll.UpdateScrollers(false, end > 0f);
+        bar.highValue = end;
+        if (s.Scroll.scrollOffset.y > end) s.Scroll.scrollOffset = new Vector2(0f, end);
     }
 
     // One soft line between two rows, the whole width: no graph has a line or a box of its own. True: one of them is on its way in.
@@ -663,7 +686,7 @@ internal static class TileRows
         var st = c.Wrap.style;
         if (c.At.W == 0f) { st.position = Position.Absolute; st.left = 0f; st.top = 0f; st.width = Math.Max(400f, w / 5f); st.height = Math.Max(300f, h / 2f); }
         st.opacity = StyleKeyword.Null;
-        st.translate = new Translate(Away, 0f);
+        st.translate = new Translate(Away, -c.At.Y);            // and up: a page scrolls as far down as anything in it lies (0.20: into an empty page)
         st.scale = new UnityEngine.UIElements.Scale(Vector3.one);
     }
 

@@ -124,17 +124,18 @@ internal static class LastMatchPlan
 
     // The names beside the goals: at the upper left of the dot, else wherever it is free of the other names and dots and inside the
     // plot; no room anywhere: the dot alone.
-    internal static List<Tag> Tags(IReadOnlyList<Goal> goals, float x0, float x1, float y0, float y1, float size = 12f)
+    internal static List<Tag> Tags(IReadOnlyList<Goal> goals, float x0, float x1, float y0, float y1, IReadOnlyList<(float L, float T, float R, float B)> lines = null, float size = 12f)
     {
         var taken = new List<(float L, float T, float R, float B)>();
         foreach (var g in goals) taken.Add((g.X - 8f, g.Y - 8f, g.X + 8f, g.Y + 8f));
+        if (lines != null) taken.AddRange(lines);
         var tags = new List<Tag>();
         foreach (var g in goals)
         {
             foreach (string s in new[] { $"Goal {g.Minute}'", $"{g.Minute}'" })
             {
                 float w = Wide(s, size); bool put = false;
-                foreach (var (dx, dy) in new[] { (-1, 0f), (-1, -14f), (1, -14f), (1, 14f), (-1, 14f), (1, -30f), (-1, -30f), (1, 0f) })
+                foreach (var (dx, dy) in new[] { (-1, 0f), (-1, -14f), (1, -14f), (1, 14f), (-1, 14f), (1, -30f), (-1, -30f), (1, 0f), (1, -46f), (-1, -46f) })
                 {
                     float l = dx < 0 ? g.X - TagSide - w : g.X + TagSide, t = g.Y + dy - TagH / 2f;
                     if (l < x0 || l + w > x1 || t < y0 || t + TagH > y1) continue;

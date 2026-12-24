@@ -17,6 +17,8 @@ internal static class OwnRule
         public readonly Dictionary<string, string> Everywhere = new(StringComparer.Ordinal);                 // our columns, in any view
         public readonly Dictionary<(int View, string Column), string> Heads = new();
 
+        public readonly Dictionary<string, Stand> Stands = new(StringComparer.Ordinal);                      // how a column stands, in our views
+
         // The heading of a column in the view FM knows by this number (0: a saved view, or not known). null: FM's.
         public string Head(int view, string column)
         {
@@ -28,6 +30,19 @@ internal static class OwnRule
         public string View(int fm) { foreach (var v in Views) if (v.Fm == fm) return v.Name; return null; }
     }
 
+    // Mid: a figure, in the middle under a heading in the middle. Tag: the value, its tag as wide as the column. Up: FM's cell writes a
+    // size smaller than the rest of the row, so its letters come up to it. A column that isn't in the list stands at the left, as FM has it.
+    internal readonly record struct Stand(bool Mid, bool Tag, bool Up);
+
+    // How far left of its column's middle a figure has to stand to be under the middle of its heading: FM keeps room for the sorting
+    // arrow at the right of every heading. 0 where what was measured can't be right.
+    internal static float Under(float colLeft, float colWidth, float headLeft, float headWidth, float unit)
+    {
+        if (!(colWidth > 0) || !(headWidth > 0) || !(unit > 0)) return 0;
+        float by = (float)Math.Round((headLeft + headWidth / 2 - colLeft - colWidth / 2) / unit);
+        return Math.Abs(by) <= 16 ? by : 0;
+    }
+
     internal static Book Read(string text)
     {
         var b = new Book();
@@ -35,6 +50,7 @@ internal static class OwnRule
         {
             var p = raw.TrimEnd('\r').Split('|');
             if (p[0] == "view" && p.Length == 3 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int id)) b.Views.Add((id, p[2]));
+            else if (p[0] == "stand" && p.Length == 4) b.Stands[p[1]] = new(p[2] == "mid", p[2] == "tag", p[3] == "1");
             else if (p[0] == "head" && p.Length == 4)
             {
                 if (p[1] == "*") b.Everywhere[p[2]] = p[3];

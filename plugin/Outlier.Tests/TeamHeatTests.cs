@@ -29,7 +29,6 @@ public class TeamHeatTests
         Assert.Equal(6500, s.Length); Assert.All(s, v => Assert.InRange(v, 0f, 1f));
         float At(float across, float along) => s[(int)(across * 65) * 100 + (int)(along * 100)];
         Assert.True(At(.88f, .7f) > .9f && At(.5f, .06f) > .3f && At(.1f, .7f) == 0f);
-        Assert.Equal("more on the right than on the left", t.Side());
     }
 
     [Fact]
@@ -39,7 +38,6 @@ public class TeamHeatTests
         Assert.True(t.Turned);
         var s = t.Strength();
         Assert.True(s[(int)(.5f * 65) * 100 + 6] > .5f && s[(int)(.9f * 65) * 100 + 70] > .5f);
-        Assert.Equal("more on the right than on the left", t.Side());
     }
 
     [Fact]
@@ -52,17 +50,34 @@ public class TeamHeatTests
         Assert.Equal(new byte[] { 0xFF, 0xDE, 0x2E, 255 }, d.Skip(12).Take(4)); Assert.Equal(1, Enumerable.Range(0, 6).Count(i => d[i * 4 + 3] > 0));
     }
 
-    [Theory]
-    [InlineData(10, 37, 14, 16, 61, 23)]
-    [InlineData(1, 1, 1, 33, 34, 33)]
-    [InlineData(0, 0, 9, 0, 0, 100)]
-    public void The_thirds_are_of_a_hundred(int a, int b, int c, int x, int y, int z) { Assert.Equal(new[] { x, y, z }, TeamHeatPlan.Shares(a, b, c)); Assert.Null(TeamHeatPlan.Shares(0, 0, 0)); }
+    [Fact]
+    public void Picture_figures_and_words_say_the_same()
+    {
+        foreach (bool turned in new[] { false, true })
+        {
+            float A(float v) => turned ? 1 - v : v;                               // the same team, as FM gives it the other way round
+            var t = new TeamHeatPlan();
+            t.Add(Man(A(.5f), A(.04f), .06f), 65, 100); for (int i = 0; i < 4; i++) t.Add(Man(A(.85f), A(.6f), .15f), 65, 100); t.Add(Man(A(.5f), A(.45f), .15f), 65, 100);
+            Assert.Equal(turned, t.Turned);
+            var share = t.Thirds(); Assert.Equal(100, share.Sum()); Assert.True(share[1] > 60 && share[0] < 10 && share[2] > 5);
+            Assert.Equal("We were most often on the right, just inside their half.", t.Says(true)); Assert.Equal("They were most often on the right, just inside our half.", t.Says(false));
+            var d = TeamHeatPlan.Picture(t.Lying(), 65, 100, 0xFFDE2E); int wide = 100 * TeamHeatPlan.Fine, high = 65 * TeamHeatPlan.Fine;
+            Assert.Equal(wide * high * 4, d.Length);
+            int At(float across, float along) => ((high - 1 - (int)(across * high)) * wide + (int)(along * wide)) * 4;
+            Assert.Equal(255, d[At(.85f, .6f) + 3]); Assert.True(d[At(.85f, .6f) + 2] > 0x2E + 50);      // the busiest: solid, and lighter
+            Assert.Equal(0, d[At(.1f, .9f) + 3]); Assert.Equal(0xDE, d[At(.1f, .9f) + 1]);
+            // five steps and nothing between them but an edge
+            var steps = TeamHeatPlan.Alphas.Select(a => (int)(a * 255 + .5f)).ToHashSet(); int on = 0; for (int i = 3; i < d.Length; i += 4) if (steps.Contains(d[i])) on++;
+            Assert.True(on > wide * high * .95, $"{on} of {wide * high}");
+        }
+    }
+
+    [Fact]
+    public void Most_in_front_of_their_goal() { var t = new TeamHeatPlan(); for (int i = 0; i < 3; i++) t.Add(Man(.5f, .2f, .2f), 65, 100); Assert.Equal("They were most often in front of their own goal.", t.Says(false)); Assert.Equal("", new TeamHeatPlan().Says(true)); }
 
     [Fact]
     public void The_words_say_whose_map_it_is()
     {
-        Assert.Equal("All our players together, more on the right than on the left. The figures: how much of our play was in each third.", TeamHeatPlan.Says(true, "more on the right than on the left"));
-        Assert.StartsWith("All their players together. ", TeamHeatPlan.Says(false, ""));
         Assert.Equal("WHERE FC UTRECHT PLAYED", LastMatchPlan.WherePlayed("FC Utrecht", 300f));
         Assert.Equal("WHERE THEY PLAYED", LastMatchPlan.WherePlayed("Borussia Mönchengladbach", 300f)); Assert.Equal("WHERE THEY PLAYED", LastMatchPlan.WherePlayed("", 300f));
     }
@@ -76,13 +91,13 @@ public class TeamHeatTests
     [Fact]
     public void A_whole_team_takes_little_time()
     {
-        var man = Man(.4f, .4f, .3f); var t = new TeamHeatPlan(); t.Add(man, 65, 100); TeamHeatPlan.Dots(t.Strength(), 65, 100, 1);
+        var man = Man(.4f, .4f, .3f); var t = new TeamHeatPlan(); t.Add(man, 65, 100); TeamHeatPlan.Picture(t.Lying(), 65, 100, 1);
         var w = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; i < 100; i++) t.Add(man, 65, 100);
         double add = w.Elapsed.TotalMilliseconds / 100; w.Restart();
-        for (int i = 0; i < 20; i++) TeamHeatPlan.Dots(t.Strength(), 65, 100, 0xFFDE2E);
+        for (int i = 0; i < 20; i++) TeamHeatPlan.Picture(t.Lying(), 65, 100, 0xFFDE2E);
         double all = w.Elapsed.TotalMilliseconds / 20;
-        System.Console.WriteLine($"teamheat: {add:0.000} ms a player, {all:0.00} ms a team's picture");
-        Assert.True(add < 5 && all < 40, $"{add} {all}");
+        System.Console.WriteLine($"teamheat: {add:0.000} ms a player, {all:0.00} ms a team's picture, beside the game");
+        Assert.True(add < 5 && all < 200, $"{add} {all}");
     }
 }

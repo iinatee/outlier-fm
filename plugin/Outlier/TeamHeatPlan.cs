@@ -35,16 +35,13 @@ internal sealed class TeamHeatPlan
     // The man furthest from the middle is the goalkeeper: a team that has him ahead is drawn from the other side
     public bool Turned => _far > 0.2f;
 
-    // how strong each cell is, 0 to 1, as it lies on the screen: from the top left, attack to the right, their left touchline at the top
-    public float[] Strength()
+    // How much of the time was spent in each cell, as it lies on the screen: from the top left, attack to the right, their left touchline at
+    // the top; a little softened, no colour yet
+    public float[] Lying()
     {
         if (Sum == null || Players == 0) return null;
         var s = Soft(Soft(Sum, Across, Along), Across, Along);
         if (Turned) Array.Reverse(s);
-        var o = (float[])s.Clone(); Array.Sort(o);
-        float most = o[(int)((o.Length - 1) * 0.99f)];                        // one spot (the goalkeeper's) doesn't pale the rest
-        if (!(most > 0f)) return null;
-        for (int i = 0; i < s.Length; i++) { float t = Math.Clamp(s[i] / most, 0f, 1f); s[i] = t < 0.04f ? 0f : MathF.Pow((t - 0.04f) / 0.96f, 1.15f); }
         return s;
     }
 
@@ -66,6 +63,21 @@ internal sealed class TeamHeatPlan
         return o;
     }
 
+    // ---- the match page's own map (MatchNow.cs) ----
+
+    // how strong each cell is, 0 to 1, as it lies on the screen: from the top left, attack to the right, their left touchline at the top
+    public float[] Strength()
+    {
+        if (Sum == null || Players == 0) return null;
+        var s = Soft(Soft(Sum, Across, Along), Across, Along);
+        if (Turned) Array.Reverse(s);
+        var o = (float[])s.Clone(); Array.Sort(o);
+        float most = o[(int)((o.Length - 1) * 0.99f)];                        // one spot (the goalkeeper's) doesn't pale the rest
+        if (!(most > 0f)) return null;
+        for (int i = 0; i < s.Length; i++) { float t = Math.Clamp(s[i] / most, 0f, 1f); s[i] = t < 0.04f ? 0f : MathF.Pow((t - 0.04f) / 0.96f, 1.15f); }
+        return s;
+    }
+
     // Unity's order for a picture: the lowest row first; the colour, and how strong it is as how much of it is seen
     public static byte[] Dots(float[] strength, int rows, int cols, uint rgb, float full = 0.94f)
     {
@@ -80,32 +92,97 @@ internal sealed class TeamHeatPlan
         return o;
     }
 
-    // How much more they were on one side of the pitch: under 0 the left, over 0 the right; a seventh of all there is counts as leaning
-    public string Side()
+    // ---- the picture: five clear steps in place of a haze (Nathan 24 Dec 2026 01:57: "The heat maps are unclear.") ----
+    private static readonly float[] From = { 0.16f, 0.34f, 0.52f, 0.70f, 0.87f };       // of the busiest place, where each step begins
+    internal static readonly float[] Alphas = { 0f, 0.13f, 0.28f, 0.48f, 0.74f, 1f };   // how strong the colour is on each; the last is lighter too
+    internal const int Fine = 8;                                                        // dots to a cell each way
+
+    internal static uint Top(uint rgb)
     {
-        if (Sum == null) return "";
-        double left = 0, right = 0;
-        for (int a = 0, i = 0; a < Across; a++)
-            for (int l = 0; l < Along; l++, i++) if (a < Across / 2) left += Sum[i]; else if (a >= Across - Across / 2) right += Sum[i];
-        if (Turned) (left, right) = (right, left);
-        double all = left + right;
-        if (all <= 0) return "";
-        double lean = (right - left) / all;
-        return lean > 0.07 ? "more on the right than on the left" : lean < -0.07 ? "more on the left than on the right" : "as much on the left as on the right";
+        static uint Up(uint c) => (uint)(c + (255 - c) * 0.45f);
+        return Up(rgb >> 16 & 255) << 16 | Up(rgb >> 8 & 255) << 8 | Up(rgb & 255);
     }
 
-    // A team's own play in the three thirds, of a hundred: FM gives them as parts of both teams' play together
-    public static int[] Shares(int a, int b, int c)
+    // Unity's order: the lowest row first, four bytes a dot. 0.4 million dots: off the game's thread
+    public static byte[] Picture(float[] cells, int rows, int cols, uint rgb)
     {
-        int all = a + b + c;
-        if (all <= 0 || a < 0 || b < 0 || c < 0) return null;
-        int x = (int)Math.Round(a * 100.0 / all), z = (int)Math.Round(c * 100.0 / all);
-        return new[] { x, 100 - x - z, z };
+        for (int i = 0; i < 4; i++) cells = Soft(cells, rows, cols);
+        var sorted = (float[])cells.Clone(); Array.Sort(sorted);
+        float most = sorted[(int)((sorted.Length - 1) * 0.985f)];                       // one spot (the goalkeeper's) doesn't pale the rest
+        if (!(most > 0f)) return null;
+        int high = rows * Fine, wide = cols * Fine; var f = Smooth(cells, rows, cols); var o = new byte[high * wide * 4];
+        uint top = Top(rgb);
+        for (int r = 0; r < high; r++)
+            for (int c = 0; c < wide; c++)
+            {
+                int i = r * wide + c; float v = f[i] / most;
+                float dx = f[r * wide + Math.Min(c + 1, wide - 1)] - f[r * wide + Math.Max(c - 1, 0)], dy = f[Math.Min(r + 1, high - 1) * wide + c] - f[Math.Max(r - 1, 0) * wide + c];
+                float edge = MathF.Max(1e-5f, MathF.Sqrt(dx * dx + dy * dy) / most * 0.5f);      // one dot's worth: the edge of a step is sharp, not jagged
+                float a = 0f, light = 0f;
+                for (int k = 0; k < From.Length; k++)
+                {
+                    float t = Math.Clamp((v - From[k]) / edge + 0.5f, 0f, 1f);
+                    if (t <= 0f) break;
+                    a += (Alphas[k + 1] - Alphas[k]) * t; if (k == From.Length - 1) light = t;
+                }
+                if (a <= 0f) continue;
+                int at = ((high - 1 - r) * wide + c) * 4;
+                for (int q = 0; q < 3; q++) { int sh = 16 - 8 * q; float low = rgb >> sh & 255, up = top >> sh & 255; o[at + q] = (byte)(low + (up - low) * light + 0.5f); }
+                o[at + 3] = (byte)(a * 255f + 0.5f);
+            }
+        // what isn't seen has the colour too, or the picture's edges darken as it is drawn larger
+        for (int i = 0; i < o.Length; i += 4) if (o[i + 3] == 0) { o[i] = (byte)(rgb >> 16); o[i + 1] = (byte)(rgb >> 8); o[i + 2] = (byte)rgb; }
+        return o;
     }
 
-    public static string Says(bool ours, string side)
+    // Finer by Fine each way, without corners (cubic B-spline, one way and then the other)
+    private static float[] Smooth(float[] f, int rows, int cols)
     {
-        string who = ours ? "our" : "their";
-        return $"All {who} players together{(side == "" ? "" : ", " + side)}. The figures: how much of {who} play was in each third.";
+        int high = rows * Fine, wide = cols * Fine; var h = new float[rows * wide]; var o = new float[high * wide];
+        var w = new float[Fine, 4]; var at = new int[Fine];
+        for (int k = 0; k < Fine; k++)
+        {
+            float x = (k + 0.5f) / Fine - 0.5f; at[k] = x < 0f ? -1 : 0; float t = x - at[k], u = 1f - t;
+            w[k, 0] = u * u * u / 6f; w[k, 1] = (3f * t * t * t - 6f * t * t + 4f) / 6f; w[k, 2] = (3f * u * u * u - 6f * u * u + 4f) / 6f; w[k, 3] = t * t * t / 6f;
+        }
+        for (int c = 0; c < wide; c++)
+        {
+            int k = c % Fine, b = c / Fine + at[k];
+            for (int q = 0; q < 4; q++) { int from = Math.Clamp(b - 1 + q, 0, cols - 1); float v = w[k, q]; for (int r = 0; r < rows; r++) h[r * wide + c] += v * f[r * cols + from]; }
+        }
+        for (int r = 0; r < high; r++)
+        {
+            int k = r % Fine, b = r / Fine + at[k];
+            for (int q = 0; q < 4; q++) { int from = Math.Clamp(b - 1 + q, 0, rows - 1) * wide; float v = w[k, q]; for (int c = 0; c < wide; c++) o[r * wide + c] += v * h[from + c]; }
+        }
+        return o;
+    }
+
+    // ---- figures and words, from the same map as the picture, so that they say the same ----
+
+    // Of a hundred: how much of the time in their own third, the middle, the other team's third
+    public int[] Thirds()
+    {
+        if (Sum == null || Players == 0) return null;
+        var t = new double[3];
+        for (int i = 0; i < Sum.Length; i++) t[(int)((i % Along + 0.5f) * 3f / Along)] += Sum[i];
+        if (Turned) Array.Reverse(t);
+        double all = t[0] + t[1] + t[2]; if (!(all > 0)) return null;
+        int a = (int)Math.Round(t[0] * 100 / all), c = (int)Math.Round(t[2] * 100 / all);
+        return new[] { a, 100 - a - c, c };
+    }
+
+    // Where they were more than anywhere else: the pitch in six lengthwise by three across
+    public string Says(bool ours)
+    {
+        if (Sum == null || Players == 0) return "";
+        var z = new double[18];
+        for (int i = 0; i < Sum.Length; i++) z[(int)((i / Along + 0.5f) * 3f / Across) * 6 + (int)((i % Along + 0.5f) * 6f / Along)] += Sum[i];
+        if (Turned) Array.Reverse(z);
+        int best = 0; for (int i = 1; i < 18; i++) if (z[i] > z[best]) best = i;
+        string we = ours ? "We" : "They", own = ours ? "our own" : "their own", other = ours ? "their" : "our"; int side = best / 6, far = best % 6;
+        string where = far switch { 0 or 1 => "deep in " + own + " half", 2 => "just inside " + own + " half", 3 => $"just inside {other} half", 4 => $"well into {other} half", _ => $"close to {other} goal" };
+        if (side == 1 && far < 2) return $"{we} were most often in front of {own} goal.";
+        return $"{we} were most often {(side == 0 ? "on the left" : side == 1 ? "in the middle" : "on the right")}, {where}.";
     }
 }

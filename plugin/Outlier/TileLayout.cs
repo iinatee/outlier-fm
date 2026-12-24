@@ -58,6 +58,11 @@ internal static class TileLayout
         return (MathF.Floor(w), MathF.Floor(float.IsNaN(least) ? w / ratio : Math.Min(h, w / least)));
     }
 
+    // How far down a page of graphs this high together goes in a room of that height: until its last graph's foot is seen
+    internal static float End(float total, float room) => Math.Max(0f, MathF.Ceiling(total) - MathF.Floor(room));
+
+    internal static Cell Down(Cell a, float by) => by == 0f ? a : new(a.X, a.Y + by, a.W, a.H);
+
     // A graph on its way: between two places and sizes.
     internal static Cell Between(Cell a, Cell b, float k) => new(a.X + (b.X - a.X) * k, a.Y + (b.Y - a.Y) * k, a.W + (b.W - a.W) * k, a.H + (b.H - a.H) * k);
     internal static bool Near(Cell a, Cell b) => Math.Abs(a.X - b.X) < 0.5f && Math.Abs(a.Y - b.Y) < 0.5f && Math.Abs(a.W - b.W) < 0.5f && Math.Abs(a.H - b.H) < 0.5f;

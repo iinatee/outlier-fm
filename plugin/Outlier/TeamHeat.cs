@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using FM.UI;
 using Il2CppInterop.Runtime;
 using SI.Bindable;
@@ -25,18 +26,34 @@ internal static class TeamHeat
         public List<TypedValue> Men;
         public int Next, Came;
         public bool Done;
-        public float[] Strength;
-        private Texture2D _picture; private uint _rgb;
-        // in this colour; made again only when the club's colour has changed
-        public Texture2D Picture(uint rgb)
+        public float[] Cells;                                                 // the added up map as it lies on the screen
+        public bool Any => Cells != null;
+        private Texture2D _picture; private uint _rgb; private Task<byte[]> _making; private uint _makes;
+        // In this colour. Worked out beside the game (0.4 million dots); until it is there the last one stands, or none
+        public Texture2D Picture(uint rgb, Match m)
         {
-            if (Strength == null) return null;
-            if (_picture != null && _rgb == rgb) return _picture;
-            var t = new Texture2D(Plan.Along, Plan.Across, TextureFormat.RGBA32, false, false)
+            if (Cells == null || _picture != null && _rgb == rgb) return _picture;
+            if (_making == null)
+            {
+                var cells = Cells; int rows = Plan.Across, cols = Plan.Along; _makes = rgb;
+                _making = Task.Run(() => TeamHeatPlan.Picture(cells, rows, cols, rgb));
+                if (!m.Making.Contains(this)) m.Making.Add(this);
+            }
+            return _picture;
+        }
+        // True when it is over
+        public unsafe bool Made(Match m)
+        {
+            if (_making == null) return true;
+            if (!_making.IsCompleted) return false;
+            var dots = _making.IsFaulted ? null : _making.Result; _making = null;
+            if (dots == null) { Cells = null; m.Version++; return true; }
+            var t = new Texture2D(Plan.Along * TeamHeatPlan.Fine, Plan.Across * TeamHeatPlan.Fine, TextureFormat.RGBA32, false, false)
                 { name = "olr-teamheat", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            t.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)TeamHeatPlan.Dots(Strength, Plan.Across, Plan.Along, rgb)); t.Apply(false, true);
-            Free(); _picture = t; _rgb = rgb;
-            return t;
+            fixed (byte* p = dots) t.LoadRawTextureData((IntPtr)p, dots.Length);                 // 1.7 MB: not copied into an array of the game's first
+            t.Apply(false, true);
+            Free(); _picture = t; _rgb = _makes; m.Version++;
+            return true;
         }
         public void Free() { if (_picture != null) UnityEngine.Object.Destroy(_picture); _picture = null; }
     }
@@ -46,6 +63,7 @@ internal static class TeamHeat
         public int Key, Version;                                              // Version: something new to draw
         public TypedValue Fixture;
         public readonly Side Home = new(), Away = new();
+        public readonly List<Side> Making = new();
         public bool OursHome, Given;                                          // Given: FM has no maps of this match, or not in time
         public ClubAsk A; public float Born = -1f, SentAt; public bool Listed;
         public Side Of(bool home) => home ? Home : Away;
@@ -88,6 +106,9 @@ internal static class TeamHeat
     {
         if (Known.Count == 0 || Off) return;
         var m = Known[^1];                                                    // the one on the screen
+        for (int i = m.Making.Count - 1; i >= 0; i--)
+            try { if (m.Making[i].Made(m)) { m.Making.RemoveAt(i); break; } }      // one picture a frame
+            catch (Exception x) { m.Making.RemoveAt(i); Fault("picture", x); }
         if (m.Given || m.Home.Done && m.Away.Done) return;
         try { Step(m, now); }
         catch (Exception x) { Fault("read", x); m.A?.End(); m.Given = true; m.Version++; }
@@ -115,12 +136,12 @@ internal static class TeamHeat
         if (s.Next > s.Came && now - m.SentAt < Slow) return;                 // on its way
         if (s.Next < s.Men.Count) { Send(m, s, home, s.Next++, now); return; }
         if (s.Next > s.Came && now - m.SentAt < 3f * Slow) return;            // the last ones
-        s.Strength = s.Plan.Strength(); s.Done = true; m.Version++;
+        s.Cells = s.Plan.Lying(); s.Done = true; m.Version++;
         bool all = m.Home.Done && m.Away.Done;
         if (all)
         {
             m.A.End();
-            if (m.Home.Strength == null && m.Away.Strength == null) { Give(m, "every map empty"); return; }
+            if (!m.Home.Any && !m.Away.Any) { Give(m, "every map empty"); return; }
         }
         if (_notes++ < 12) Out.Line($"teamheat: {(home == m.OursHome ? "our" : "their")} {s.Plan.Players} players of {s.Men.Count} added up, {s.Came} maps came, {s.Plan.Across}x{s.Plan.Along}{(s.Plan.Turned ? ", turned round" : "")}, {(now - m.Born) * 1000f:0} ms after the page asked, at most {_most:0.0} ms for one");
     }

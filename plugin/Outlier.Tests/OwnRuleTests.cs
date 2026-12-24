@@ -114,4 +114,25 @@ public class OwnRuleTests
         Assert.Equal(9, OwnRule.Area("", "9")); Assert.Equal(9, OwnRule.Area("9000", "9"));
         foreach (var no in new[] { "", null, "-", "0", "Defending", "fraction#1", "21", "13458" }) Assert.Equal(0, OwnRule.Area(no, no));
     }
+
+    [Fact]
+    public void The_list_says_how_a_column_stands()
+    {
+        var b = Book();
+        Assert.Equal(new OwnRule.Stand(true, false, false), b.Stands["age"]);
+        Assert.Equal(new OwnRule.Stand(true, false, true), b.Stands["expected-assists-per90"]);
+        Assert.Equal(new OwnRule.Stand(false, false, true), b.Stands["scouted-best-role-ip"]);
+        Assert.Equal(new OwnRule.Stand(false, true, false), b.Stands["transfer-value"]);
+        Assert.False(b.Stands.ContainsKey("position"));
+    }
+
+    [Theory]
+    [InlineData(100, 76, 104, 50, 1, -9)]              // FM's heading: 4 in, and room for the arrow at its right
+    [InlineData(150, 114, 156, 75, 1.5, -9)]           // the same on a larger screen
+    [InlineData(100, 76, 104, 68, 1, 0)]               // the whole column
+    [InlineData(100, 76, 300, 50, 1, 0)]               // measured while the table moved: nothing is done
+    [InlineData(100, 0, 104, 50, 1, 0)]
+    [InlineData(100, 76, 104, float.NaN, 1, 0)]
+    public void Figures_stand_under_the_middle_of_their_heading(float left, float width, float head, float headWidth, float unit, float by) =>
+        Assert.Equal(by, OwnRule.Under(left, width, head, headWidth, unit));
 }

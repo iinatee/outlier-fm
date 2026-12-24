@@ -72,7 +72,7 @@ internal static class RowFill
         int number = g.GetPotentialGridSize().y;
         if (g.IgnoreOuterPadding && (g.ActiveGridComposition.name ?? "").StartsWith("DataHubLastMatchKeyFindings", StringComparison.Ordinal) && Seen(up, out float seen))
         {
-            number = Math.Max(number, 8);                                      // two rows of graphs, four of FM's high each
+            number = Math.Max(number, 8);                                      // two rows of graphs, four of FM's high each and more where they fit
             seen -= c.marginTop + c.marginBottom + own.paddingTop + own.paddingBottom + own.marginTop + own.marginBottom;
             int fit = RowFit.Whole(cell.y, s.Spacing.y, 0, number, seen);
             if (_notes < 40 && Told.Add($"{w:0}x{seen:0}/{number}s")) { _notes++; Out.Line($"rowfill: {seen:0} seen of a scrolling part {w:0} wide, {number} rows of {cell.y}, now of {fit} = {RowFit.High(fit, s.Spacing.y, 0, number)}"); }
@@ -95,12 +95,17 @@ internal static class RowFill
     private static bool Seen(VisualElement up, out float height)
     {
         height = 0f;
-        for (int i = 0; up != null && i < 6; up = up.hierarchy.parent, i++)
+        for (int i = 0; up != null && i < 9; up = up.hierarchy.parent, i++)
         {
             var sv = up.TryCast<ScrollView>();
             if (sv == null) continue;
             height = sv.contentViewport.layout.height;
-            return !float.IsNaN(height) && height > 300f;
+            if (float.IsNaN(height) || height <= 300f) return false;
+            // What scrolls is only as high as what is in it, and a grid in there never gets more than its own rows: it is as high as what is
+            // seen, and FM counts its rows from that (0.20: 640 of 770, with small pitches over an empty strip)
+            var all = sv.contentContainer.style;
+            if (all.minHeight.value.value != height) all.minHeight = height;
+            return true;
         }
         return false;
     }
