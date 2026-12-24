@@ -106,7 +106,7 @@ internal sealed class NowBook
         {
             foreach (var (no, at) in was._came[i]) _came[i].TryAdd(no, at); foreach (var (no, at) in was._went[i]) _went[i].TryAdd(no, at);
             if (was._on[i] is { } then) { var now = _on[i]; _on[i] = then; if (now != null) Swapped(i == 0, now); }
-            Timed(i);
+            Known(i, was._men[i]); Timed(i);
         }
         foreach (var w in was._when)
         {
@@ -115,6 +115,21 @@ internal sealed class NowBook
             var k = (w.Home, w.No, w.What); if (_had.TryGetValue(k, out int had) && had < w.Nth) continue;      // taken back since
             _when.Add(w); _had[k] = Math.Max(had, w.Nth);
         }
+    }
+
+    // Who had gone off before this look at the match began is in none of FM's lists any more (0.22.0: off in the 11th minute, missing at full time)
+    private void Known(int i, Dictionary<int, NowMan> was)
+    {
+        var all = _men[i];
+        foreach (var (no, old) in was)
+        {
+            if (!all.TryGetValue(no, out var m)) { all[no] = old; continue; }
+            if (!m.P.Is) m.P = old.P; if (m.Shirt == "") m.Shirt = old.Shirt; if (m.Pos == 0) m.Pos = old.Pos; if (m.Rec < 0) m.Rec = old.Rec; m.Who ??= old.Who;
+            for (int k = 0; k < m.V.Length; k++) if (double.IsNaN(m.V[k])) m.V[k] = old.V[k];
+            if (!(m.Rating > 0)) { m.Rating = old.Rating; m.Marked = old.Marked; }
+            if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On;
+        }
+        var s = _f.Of(i == 0); if (s.Men.Count > 0) { s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No)); }
     }
 
     // FM's list of what happened to one side

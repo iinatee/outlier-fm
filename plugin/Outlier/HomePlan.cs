@@ -519,6 +519,8 @@ internal static partial class HomePlan
         t.Add(new Bx { X = 0, Y = HeadH, W = w, H = h, TipTitle = $"{f.Us.Team.Name} v {g.Opp.Name}", Tip = Told(f, g), Card = () => MatchCard(f, g) });
         if (!last) Press(t, w - bw - 12, fy + 8, bw, 34, "Opposition report", "go:report", true);
     }
+    // FM's list of a played match says that somebody scored, not how often: where that isn't known from the match itself, no number
+    internal static string Scored(int? n) => n == null ? "Scored, " : n == 1 ? "1 goal, " : $"{n} goals, ";
     // "Sun 9 Oct, 16:45"
     internal static string Brief(Game g)
     {

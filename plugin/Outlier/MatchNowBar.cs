@@ -25,7 +25,7 @@ internal static partial class MatchNow
     {
         public VisualElement El, Squad; public readonly List<object> Kept = new(); public Action Undo = () => { }; public float NextFind, NextArea; public bool Told;
         public bool Held; public SIDropdown Chosen, Menu; public ClubAsk A; public int No = -1; public float At;      // Held: FM isn't to hear of this press; Chosen: whose cell it was
-        public VisualElement Host, Rest; public ClubView Skip; public string Says; public float High = 40;
+        public VisualElement Host, Rest; public ClubView Skip; public string Says; public float High = 40; public int Down;
         public float PressedAt = -1, NextPress; public int Presses;
         public void End() { try { Undo(); } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); Rest?.RemoveFromHierarchy(); } catch { } }
     }
@@ -36,7 +36,7 @@ internal static partial class MatchNow
         if (p.Root == null || !m.Sides) return;
         var f = p.Foot ??= new Foot();
         if ((f.El?.panel == null || f.Squad?.panel == null) && now >= f.NextFind) { f.NextFind = now + 0.3f; Footed(p, f); }
-        if (f.Menu is { } menu) { f.Menu = null; if (menu.panel != null && menu.enabledInHierarchy) menu.ShowDropdown(); }
+        if (f.Menu is { } menu && FmMenu.Free(ref f.Down)) { f.Menu = null; if (menu.panel != null && menu.enabledInHierarchy) menu.ShowDropdown(); }
         Picked(p, m, f, now); Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
         Replay(p, m, f, now); Opposing(p, now);
@@ -97,7 +97,7 @@ internal static partial class MatchNow
         {
             f.Held = false; if (e.button > 1 || _m is not { Sides: true } || CellAt(f, e.position) is not { } cell) return;
             f.Held = true; e.StopImmediatePropagation();
-            if (e.button == 1) { f.Menu = cell; return; }
+            if (e.button == 1) { f.Menu = cell; f.Down = Time.frameCount; return; }
             f.A?.End(); f.A = null; f.Chosen = cell; f.No = -1; f.At = Time.realtimeSinceStartup;
         });
         Listen<PointerUpEvent>(e => { if (f.Held) e.StopImmediatePropagation(); });
@@ -165,7 +165,7 @@ internal static partial class MatchNow
 
     // FM's PlayerMenuOption
     private const int RoleWith = 4, RoleWithout = 5, Instructions = 6, Off = 7, Shout = 8, Tweak = 9;
-    private sealed class Telling { public int No, Type; public string What; public SIDropdown Menu; public float From; public ClubAsk A = new(Part); public int[] Types; public string[] Names; public bool Asked; }
+    private sealed class Telling { public int No, Type, Down; public string What; public SIDropdown Menu; public float From, Open = -1; public ClubAsk A = new(Part); public int[] Types; public string[] Names; public bool Asked; }
     private static Telling _tell;
 
     // "say:shout:12": the menu of number 12 opens at its Touchline Shouts
@@ -180,8 +180,8 @@ internal static partial class MatchNow
     // type: the line it opens at; -1 the menu as it is; 0 nothing opens, his roles are read off it for the card
     private static void Tell(Page p, int no, int type, string what)
     {
-        if (p.Foot?.Squad?.panel == null) { if (type != 0) Note("no squad bar"); return; }
-        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what };
+        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what, Down = Time.frameCount };
+        if (p.Foot?.Squad?.panel == null) return;
         int seen = 0;
         void Look(VisualElement e, int deep)
         {
@@ -192,60 +192,76 @@ internal static partial class MatchNow
         Look(p.Foot.Squad, 0);
     }
 
-    private static void Saying(float now)
+    // A press is answered with something to be seen, whatever FM says: the line asked for, else all of his menu, else FM's Tactics, where he can be changed too
+    private static void Saying(Page p, float now)
     {
         if (_tell is not { } t) return;
-        void Done(string s) { if (s != "") Note($"number {t.No}, {t.What}: {s}"); t.A.End(); _tell = null; }
+        void Done(string s) { if (s != "") Out.Line($"{Part}: number {t.No}, {t.What}: {s}"); t.A.End(); _tell = null; }
         t.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 500);
-        if (now - t.From > 1.5f)
+        if (t.Open >= 0) { if (now - t.Open > 0.4f) Done(t.Menu.panel != null && t.Menu.IsOpen ? "FM's menu is open" : "FM's menu was opened, and is shut again"); return; }
+        if (t.Type != 0 && !FmMenu.Free(ref t.Down)) { t.From = now; return; }
+        bool late = now - t.From > 1.5f;
+        if (t.Menu == null || t.Menu.panel == null)
         {
-            Done(t.Menu == null ? "no menu of his in the squad bar" : t.Types == null ? "FM's menu came without lines" : $"no such line in {string.Join(" | ", t.Names.Select((x, i) => $"{t.Types[i]} {x}"))}"); return;
+            if (!late) return;
+            if (t.Type == 0) { Done(_reads++ < 4 ? "no menu of his in the squad bar" : ""); return; }
+            bool there = There(p, "tactic") is { } tactics; Done("no menu of his in the squad bar" + (there ? ": Tactics opened instead" : ", and no button for Tactics")); if (there) There(p, "tactic").SimulateButtonClick(false); return;
         }
-        if (t.Menu == null) return;
-        if (t.Menu.panel == null) { Done("the menu is gone"); return; }
-        if (t.Type == -1) { t.Menu.ShowDropdown(); Done(""); return; }
-        if (t.Types == null)
+        if (t.Type == -1) { t.Menu.ShowDropdown(); t.Open = now; return; }
+        if (!t.Asked) { t.Asked = true; FmMenu.Afresh(t.Menu); if (t.Type is not (0 or Instructions)) t.Menu.ShowDropdown(); return; }
+        if (t.Types == null && !t.Menu.ChoicesPending && t.Menu.ChoicesCount is > 0 and var n)
         {
-            if (!t.Asked) { t.Asked = true; if (t.Menu.ChoicesCount == 0) t.Menu.LazyBindChoices(); if (t.Type is not (0 or Instructions)) t.Menu.ShowDropdown(); }
-            if (t.Menu.ChoicesPending || t.Menu.ChoicesCount == 0) return;
-            int n = t.Menu.ChoicesCount; t.Types = new int[n]; t.Names = Enumerable.Repeat("", n).ToArray();
-            for (int i = 0; i < n; i++) (t.Types[i], t.Names[i]) = Line(t.Menu.m_choices[i]);
+            t.Types = new int[n]; t.Names = new string[n]; for (int i = 0; i < n; i++) (t.Types[i], t.Names[i]) = Line(t.Menu.m_choices[i]);
+            if (_reads++ < 4) Out.Line($"{Part}: FM's menu of number {t.No}: {string.Join(" | ", t.Names.Select((x, i) => $"{t.Types[i]} {x}"))}");
         }
         if (t.Type == 0)
         {
-            if (!t.A.AllIn && now - t.From < 1f) return;
+            if (t.Types == null) { if (late) { Done(_reads++ < 4 ? "FM's menu came without lines" : ""); t.Menu.ReleaseLazyChoices(); } return; }
             string Role(int type) => Array.IndexOf(t.Types, type) is >= 0 and var i ? t.Names[i] : "";
             if (_m?.F.Man((_m.F.OursHome ? "0:" : "1:") + t.No.ToString(Sheet.Inv)) is { } man) _m.Stage.Plays(man, Role(RoleWith), Role(RoleWithout));
-            Done(_roles++ < 2 ? $"\"{Role(RoleWith)}\" with the ball, \"{Role(RoleWithout)}\" without" : ""); return;
+            if (!t.Menu.IsOpen) t.Menu.ReleaseLazyChoices();
+            Done(""); return;
         }
-        int at = Array.IndexOf(t.Types, t.Type); if (at < 0) return;
-        if (t.Type == Instructions) { t.Menu.TriggerSelectionEvent(at); Done("pressed in FM's menu"); return; }
-        var kids = t.Menu.m_childrenDropdowns; if (kids == null) return;
-        for (int i = 0; i < kids.Count; i++) if (kids[i] is { } kid && kid.m_childIndex == at) { kid.ShowDropdown(); Done("FM's menu opened there"); return; }
+        int at = t.Types == null ? -1 : Array.IndexOf(t.Types, t.Type);
+        if (at >= 0 && t.Type == Instructions) { t.Menu.TriggerSelectionEvent(at); Done("pressed in FM's menu"); return; }
+        if (at >= 0 && t.Menu.m_childrenDropdowns is { } kids)
+            for (int i = 0; i < kids.Count; i++)
+                if (kids[i] is { } kid && kid.m_childIndex == at && (late || kid.hierarchy.parent is { } row && row.worldBound.height > 1)) { kid.ShowDropdown(); t.Open = now; return; }
+        if (!late) return;
+        Out.Line($"{Part}: number {t.No}, {t.What}: {(t.Types == null ? "FM's menu came without lines" : at < 0 ? "no such line" : "that line has no list of its own")}; all of his menu instead");
+        if (!t.Menu.IsOpen) t.Menu.ShowDropdown(); t.Open = now;
     }
-    private static int _roles, _lines;
+    private static int _reads;
 
-    // A line of FM's menu is a record of its own making: it holds what it says, and nobody can be asked for it by name (to 0.21.6 it was, and no line ever answered)
+    // A line of FM's menu is a record of its own making: what it says stands in one more record in it (RowData), and nobody can be asked for it by name (to
+    // 0.21.6 it was; to 0.22.0 the inner one was not looked into, and no line was ever known)
     private static (int Type, string Name) Line(TypedValue v)
     {
         int type = 0; string name = "";
-        try
+        void In(Record r, int deep)
         {
-            if (v?.Get()?.TryCast<Record>() is not { } r) return (0, "");
-            foreach (var kv in r) switch (Fm.PropName(kv.Key)) { case "Type": if (ClubAsk.Number(kv.Value) is var n && !double.IsNaN(n)) type = (int)n; break; case "DisplayValue": name = NowRule.Plain(ClubAsk.Str(kv.Value) ?? ""); break; }
+            if (r == null || deep > 2) return;
+            foreach (var kv in r) switch (Fm.PropName(kv.Key))
+            {
+                case "RowData": In(kv.Value?.Get()?.TryCast<Record>(), deep + 1); break;
+                case "Type": if (ClubAsk.Number(kv.Value) is var n && !double.IsNaN(n)) type = (int)n; break;
+                case "DisplayValue": name = NowRule.Plain(ClubAsk.Str(kv.Value) ?? ""); break;
+            }
         }
-        catch (Exception e) { Note("a line of FM's menu: " + Hover.FirstLine(e.Message)); }
+        try { In(v?.Get()?.TryCast<Record>(), 0); } catch (Exception e) { Note("a line of FM's menu: " + Hover.FirstLine(e.Message)); }
         if (type == 0 && _lines++ < 2) Note($"a line of FM's menu without a type: {(v?.Get()?.TryCast<Record>() is { } k ? Within(k) : Fm.Cls(v?.Get()))}");
         return (type, name);
     }
+    private static int _lines;
+
+    private static SIButton There(Page p, string name) => p.Root.panel?.visualTree.Q(name, (string)null)?.TryCast<SIButton>() is { } b && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
 
     private static float _oppo = -1, _oppoNext; private static int _oppoStep;
     private static void Opposing(Page p, float now)
     {
         if (_oppo < 0 || now < _oppoNext) return; _oppoNext = now + 0.1f;
-        SIButton There(string name) => p.Root.panel?.visualTree.Q(name, (string)null)?.TryCast<SIButton>() is { } b && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
-        if (There("OppositionInstructions") is { } it) { it.SimulateButtonClick(false); Note($"Opposition Instructions opened {(now - _oppo) * 1000:0} ms after the press"); _oppo = -1; return; }
-        if (_oppoStep == 0 && There("tactic") is { } tactics) { _oppoStep = 1; tactics.SimulateButtonClick(false); return; }
+        if (There(p, "OppositionInstructions") is { } it) { it.SimulateButtonClick(false); Note($"Opposition Instructions opened {(now - _oppo) * 1000:0} ms after the press"); _oppo = -1; return; }
+        if (_oppoStep == 0 && There(p, "tactic") is { } tactics) { _oppoStep = 1; tactics.SimulateButtonClick(false); return; }
         if (now - _oppo > 4) { Note(_oppoStep == 0 ? "FM's button for Tactics isn't there" : "Tactics came without a button for Opposition Instructions"); _oppo = -1; }
     }
 }

@@ -71,6 +71,8 @@ internal static class ShapeRule
     internal static float Begins(bool shown, float seen, float panel, float given) => shown ? seen : panel + given;
     // Whether its place has stood long enough to show it; FM's page is held out of sight for a moment only
     internal static bool Settled(float still, float since) => still > 0.08f || since > 0.5f;
+    // Whether it is to be drawn: its place was the same in that many looks, one a frame; or FM's page doesn't come to rest
+    internal static bool Drawn(int still, float since) => still >= 4 || since > 0.4f;
     // Room between the band on top and FM's page that is worth taking and can be nothing but what FM kept for its own bars (37 on a wide screen)
     internal static bool Lifts(float gap) => gap is > 4 and < 60;
 
@@ -132,7 +134,8 @@ internal static class ShapeRule
     private static string Times(int n, string one, string many) => n == 1 ? one : $"{n} {many}";
 
     // In words, the weightiest first and two at most, and whether it is something to act on. all: the 22 he is set against
-    internal static (string Text, bool Bad) Stands(NowMan m, IReadOnlyCollection<NowMan> all)
+    // praise: only what speaks for him, where he is named as the best of them
+    internal static (string Text, bool Bad) Stands(NowMan m, IReadOnlyCollection<NowMan> all, bool praise = false)
     {
         var bad = new List<string>(); var good = new List<string>(); double V(int k) => double.IsNaN(m.V[k]) ? 0 : m.V[k];
         bool Most(int k, double least) => V(k) >= least && all.All(x => ReferenceEquals(x, m) || double.IsNaN(x.V[k]) || x.V[k] < m.V[k]);
@@ -146,6 +149,7 @@ internal static class ShapeRule
         if (V(NowRule.Key) >= 2) good.Add($"{V(NowRule.Key):0} key passes"); if (V(NowRule.OnGoal) >= 2) good.Add($"{V(NowRule.OnGoal):0} shots on target"); if (V(NowRule.Saves) >= 2) good.Add($"{V(NowRule.Saves):0} saves");
         if (Most(NowRule.Pass, 15)) good.Add("Most passes on the pitch"); if (Most(NowRule.Cut, 3)) good.Add($"Most interceptions: {V(NowRule.Cut):0}");
         if (V(NowRule.TackleOf) >= 4 && V(NowRule.Tackle) >= V(NowRule.TackleOf) * 0.7) good.Add($"Won {V(NowRule.Tackle):0} of {V(NowRule.TackleOf):0} tackles"); if (V(NowRule.Past) >= 3) good.Add($"{V(NowRule.Past):0} dribbles");
+        if (praise) bad.Clear();
         // a goal goes before a card; what calls for a change goes before the rest
         bool scored = m.Goals + m.Assists > 0; var l = (scored ? good.Take(1).Concat(bad).Concat(good.Skip(1)) : bad.Concat(good)).Take(2).ToList();
         return (l.Count == 0 ? "" : l[0] + string.Concat(l.Skip(1).Select(x => ", " + char.ToLowerInvariant(x[0]) + x[1..])), bad.Count > 0 && !scored);
@@ -226,4 +230,13 @@ internal static class ShapeRule
         string One(Swap s) => s.On == null ? $"{s.Off.M.Says} off" : s.Off == null ? $"{s.On.M.Says} on" : $"{s.On.M.Says} on for {s.Off.M.Says}";
         return (l.Count == 1 ? "1 change waiting" : $"{l.Count} changes waiting", string.Join(", ", l.Select(One)));
     }
+}
+
+// The longest frame in the first half second of something, by the length of each frame (ms)
+internal sealed class Smooth
+{
+    internal const double For = 500; private double _all, _worst; private int _at, _over; internal int Frames { get; private set; }
+    // True: the time is up
+    internal bool Add(double ms) { Frames++; _all += ms; if (ms > 34) _over++; if (ms > _worst) { _worst = ms; _at = Frames; } return _all >= For; }
+    internal string Says => FormattableString.Invariant($"longest frame {_worst:0} ms (number {_at} of {Frames} in {_all:0} ms), {_over} over 34 ms");
 }

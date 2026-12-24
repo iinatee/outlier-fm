@@ -140,10 +140,11 @@ internal static class MatchShapePlan
         string s = q.Mood == "" ? "-" : q.Mood; uint ink = q.Mood == "" ? Mute : MoodInk(q.MoodLevel); float md = high / 2; float fit = w / 1.05f; bool One(float least) => Sheet.Wide(s, least, false) <= fit;      // a long line comes out a little wider than reckoned
         float z = size - 1.5f; while (z > 8.5f && (ReportPlan.Lines(s, z, w) > 2 || ReportPlan.High(2, z) > high)) z -= 0.5f;
         // two lines in a low row are too small to read: rather one, a little smaller than the rest ("Seemed calm coming onto the pitch"), and where that has no room its word alone
-        if (z < 9 && !One(10)) s = Brief(s);
+        // (0.22.0: "Looks motivated and wants to make a difference" in letters of 10 among those of 14)
+        if (z < 11 && !One(11.5f)) { s = Brief(s); z = 0; }
         if (One(size - 2) || z < 11 && One(Math.Max(z + 0.5f, 10)) || z < 9) { float o = size; while (o > 9 && !One(o)) o -= 0.25f; T(r, x, md - size * 0.72f + (size - o) * 0.7f, w, s, o, ink); return; }
         float h = ReportPlan.High(ReportPlan.Lines(s, z, w), z);
-        r.Add(new Bx { X = x, Y = md - h / 2, W = w, H = h, Text = s, Size = z, Ink = ink, Wrap = true });
+        r.Add(new Bx { X = x, Y = md - h / 2, W = w, H = h, Text = s, Size = z, Ink = ink, Wrap = true, Mid = true });
     }
     // The word that says it: "Calm" of "Seemed calm coming onto the pitch", "Struggling" of "Struggling to meet personal expectations"
     internal static string Brief(string s)

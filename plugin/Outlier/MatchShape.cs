@@ -48,14 +48,14 @@ internal static class MatchShape
     private sealed class Page
     {
         public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public MatchLift Lift; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks, _small;
     private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
-    internal static bool Up => _p is { Shown: true };
-    internal static bool Lies => _p is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed;      // on the screen now (MatchNow)
+    internal static bool Up => _p is { Shown: true, Far: false };
+    internal static bool Lies => _p is { Shown: true, Far: false, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed;      // on the screen now (MatchNow)
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("TacticsPage");
@@ -70,7 +70,7 @@ internal static class MatchShape
     }
     public static void NewSave() { Leave(); _s?.End(); _s = null; _wish = null; }
 
-    private static void Leave() { if (_p is not { } p) return; _p = null; Dropping(); _role = null; _check = null; _s?.Up(); Take(p); }
+    private static void Leave() { if (_p is not { } p) return; _p = null; Dropping(); _role = null; _check = null; _s?.Up(); Take(p); TabKeep.Release(); }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     private static void Take(Page p)
     {
@@ -81,7 +81,7 @@ internal static class MatchShape
         p.Undo.Clear();
         p.PH = p.NavAt = 0; p.Dressed = false; p.Col = 0; p.OverAt = -1; p.Grass = p.Frames = null; p.Tiles.Clear(); p.PitchN = 0; p.SmallAt = -1; p.Nav = p.NavL = p.NavR = null; try { p.Under?.Dispose(); } catch { } try { p.Band?.RemoveFromHierarchy(); } catch { } p.Under = null; p.Band = null; p.Heard = -1; p.BandAt = ""; _band = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
         foreach (var e in new VisualElement[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
-        p.View = null; p.Card = null; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = false;
+        p.View = null; p.Card = null; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = p.Far = false; p.Still = 0;
     }
 
     public static void Tick(float now)
@@ -98,7 +98,7 @@ internal static class MatchShape
             // FM's other tab may be the one that is open: what takes too long is counted from when its table is there to be seen
             if (now >= p.NextFind && (p.Table?.panel == null || p.Pitch?.panel == null)) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); Find(p, now); if (_p != p) return; }
             if (p.Table?.panel == null || p.Pitch?.panel == null) return;
-            if (!p.Table.areAncestorsAndSelfDisplayed) p.Since = now;
+            if (!There(p)) p.Since = now;
             if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m) { if (now - p.Since > Patient && p.Host == null) { Note("the match isn't known: FM's page stays"); Leave(); } return; }
             if (_s == null || _s.M != m) { _s?.End(); _s = new State { M = m }; _s.F.Match = m.F; }
             if (!p.Same) { p.Same = true; if (_s.Tactic != null && Behind(p) is { } behind && !behind.Equals(_s.Tactic)) { _s.End(); _s = new State { M = m }; _s.F.Match = m.F; } }
@@ -131,11 +131,19 @@ internal static class MatchShape
         return null;
     }
 
+    // Team Shape is the tab that is open. The other one doesn't put it away: it stands beside the screen till it is opened again, and ours with it (TabKeep)
+    private static bool There(Page p) => p.Table.areAncestorsAndSelfDisplayed && !TabKeep.Aside;
+    private static void Turned()
+    {
+        if (_p is not { Host: { } host } p || p.Far == TabKeep.Aside || !p.Shown && !p.Far) return;
+        p.Far = !p.Far; host.style.translate = p.Far ? TabKeep.Beside : TabKeep.Home; if (p.Far) { p.Card.Shut(); Dropped(p); }
+    }
+
     private static void Find(Page p, float now)
     {
         p.Table = p.Panel.Q("InMatchExpanded", (string)null); p.Pitch = p.Panel.Q("PitchesWidthStyleSetter", (string)null); p.Dressed = false; p.Hid = false;
         // the table of 0.19 is laid out for 21:9 only, and this page with it
-        if (p.Table == null || p.Table.Q("OlrMatchFoot", (string)null) != null) return;
+        if (p.Table == null) return; if (p.Table.Q("OlrMatchFoot", (string)null) != null) { TabKeep.Hold(p.Table, Turned); return; }
         if (!p.Table.areAncestorsAndSelfDisplayed) p.Since = now; else if (now - p.Since > 2f) { Note("FM's own table is there (not a wide screen?): FM's page stays"); Leave(); return; }
         p.Table = null;                                                      // not filled yet
     }
@@ -148,7 +156,7 @@ internal static class MatchShape
 
     private static void Stand(Page p, State s, float now)
     {
-        bool there = p.Table.panel != null && p.Pitch.panel != null && p.Table.areAncestorsAndSelfDisplayed;
+        bool there = p.Table.panel != null && p.Pitch.panel != null && There(p); if (p.Far) { if (!there) return; p.Far = false; if (p.Host != null) p.Host.style.translate = TabKeep.Home; }
         // one pitch or both: ours makes room at once
         if (there && p.Pitch.worldBound.xMax is var edge && !Set(edge, p.Edge)) { p.Edge = edge; p.NextRoom = 0; }
         if (there && now >= p.PitchesAt) { p.PitchesAt = now + 0.06f; if (Pitches(p) is var n && n != p.PitchN) { p.PitchN = n; p.NextRoom = 0; } }
@@ -311,7 +319,17 @@ internal static class MatchShape
             return;
         }
         if (p.SmallAt >= 0) { if (_small++ < 12) Note($"room again after {(now - p.SmallAt) * 1000:0} ms"); p.SmallAt = -1; }
-        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; p.RoomAt = now; if (p.Wide != MatchShapePlan.Wide(w / k)) { p.Wide = !p.Wide; p.NavAt = 0; }
+        // FM's row on top gets its height in steps, and what we write on it is laid out a frame later: ours is drawn once its place has stood for a few frames, not anew
+        // at each step (0.22.0 drew it four times at an opening, the last one after it was shown)
+        if (p.Host == null)
+        {
+            if (p.Wide != MatchShapePlan.Wide(w / k)) { p.Wide = !p.Wide; p.NavAt = 0; }
+            bool same = p.Still > 0 && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y) && p.Lift is not { Rests: false };
+            p.X = x; p.Y = y; p.W = w; p.H = h; if (same) p.Still++; else { p.Still = 1; p.RoomAt = now; }
+            if (!ShapeRule.Drawn(p.Still, now - p.Since)) { p.NextRoom = 0; return; }
+        }
+        else p.RoomAt = now;
+        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Wide != MatchShapePlan.Wide(w / k)) { p.Wide = !p.Wide; p.NavAt = 0; }
         if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, all.width, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; p.View.Show(MatchShapePlan.Build(s.F, w / k, h / k).Zoom(k)); s.New.Clear(); if (!p.Shown) p.Built = false; p.Card.Shut();
@@ -421,11 +439,11 @@ internal static class MatchShape
     private static void Read(Page p, State s, float now)
     {
         var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Standing(p, s, now, until); Places(s, now, until);
-        if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
+        if (There(p) && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
         if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
         if (f.TweakN != s.Asked) { s.Asked = f.TweakN; Tweaks(s); }
-        if (now >= p.NextRows) { p.NextRows = now + (p.Built ? 0.35f : 0.05f); Roles(p, s); }
+        if (now >= p.NextRows && !TabKeep.Aside) { p.NextRows = now + (p.Built ? 0.35f : 0.05f); Roles(p, s); }
     }
 
     // Who has which place once the changes are made. FM's bar and the rows of its table give each man a place too, but an old one: in 0.21.6 they still had Paul
@@ -671,7 +689,7 @@ internal static class MatchShape
         if (c.Moved >= 0)
         {
             if (c.Menu.panel == null) { Done(); return; }
-            if (Time.frameCount > c.Moved + 1) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; }
+            if (FmMenu.Free(ref c.Moved)) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; }
             return;
         }
         var row = RowOf(p, c.No, out var cols); c.Menu = row == null ? null : Menu(Cell(row, cols, c.With ? "ip-role" : "oop-role", "picked-role"));

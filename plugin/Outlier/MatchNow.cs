@@ -89,7 +89,7 @@ internal static partial class MatchNow
     {
         public TypedValue Team; public ClubAsk.Place At; public Feed<NowSaid> Pitch, Squad; public readonly HeatRead Heat = new();
         public List<NowEvent> Told = new(), Telling; public float ToldAt; public ClubAsk Incidents; public int TeltAt;
-        public ulong NetSum; public float NetAt = -100, OwnAt; public ClubAsk Owners; public (IntPtr At, int No)[] Own;      // Own: whose place each on the passing map is
+        public ulong NetSum; public float NetAt = -100, OwnAt; public ClubAsk Owners; public bool OwnWait; public (IntPtr At, int No, float Asked)[] Own;      // Own: whose place each on the passing map is
     }
 
     // One match: what is known of it stays while its page comes and goes
@@ -141,7 +141,7 @@ internal static partial class MatchNow
 
     public static void Opened(VisualElement panel)
     {
-        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool" or "MatchSetPiecesTool") _over = panel;
+        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool" or "MatchSetPiecesTool") { _over = panel; MatchSmooth.From($"{panel.name} opened"); }
         if (panel?.name != "OverviewPrototype") return;
         Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
@@ -166,7 +166,7 @@ internal static partial class MatchNow
 
     public static void Tick(float now)
     {
-        if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = _last = null; } return; }         // Serve began it, without a page of ours to end it with
+        MatchSmooth.Tick(); if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = _last = null; } return; }         // Serve began it, without a page of ours to end it with
         try
         {
             // FM says once that it opened this page: ours must not leave it for good over a moment out of the tree, or a match that starts slowly
@@ -183,7 +183,7 @@ internal static partial class MatchNow
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
-            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(now);
+            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now);
         }
         catch (Exception e)
         {
@@ -256,7 +256,7 @@ internal static partial class MatchNow
     internal static bool Covered { get { if (_over != null && _over.panel == null) _over = null; return MatchTool.Lies || MatchShape.Lies || _over is { } fms && fms.areAncestorsAndSelfDisplayed; } }
     private static void Under(Page p)
     {
-        bool under = Covered; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under;
+        bool under = Covered; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under; if (!under) MatchSmooth.From("back on the match page");
         foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null;
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
@@ -541,7 +541,7 @@ internal static partial class MatchNow
     {
         if (_last is not { } l || m.F.Minute < 0) return; _last = null;
         try { if (l.F.Minute > m.F.Minute || l.S[0].Team?.Equals(m.S[0].Team) != true || l.S[1].Team?.Equals(m.S[1].Team) != true) return; } catch { return; }
-        m.Book.Before(l.Book); m.Level ??= l.Level; m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
+        m.Book.Before(l.Book); for (int i = 0; i < 2; i++) m.F.Of(i == 0).Net ??= l.F.Of(i == 0).Net; m.Level ??= l.Level; m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
     }
 
     // Where the bar's list doesn't answer, each of yours by himself, as FM's own condition cell in a match asks for him
@@ -652,7 +652,8 @@ internal static partial class MatchNow
             _was[i] = seen; var q = pts[0];
             Note($"passing map {i} at {m.Clock}: {net.Men.Count} of {n} players known, outline {o.x:0},{o.y:0} {o.width:0}x{o.height:0}, {e.m_orientation}, the first at {q?.VisualElement?.GetPosition()} (FM: {q?.Position})" + (net.Men.Count > 0 || q?.DataRef == null ? "" : ", with " + Within(q.DataRef)));
         }
-        if (net.Men.Count < 5) return;
+        // FM fills its map one by one, and anew each time it is asked: what it has only part of doesn't take the place of the whole (0.22.0: five of eleven at both breaks)
+        if (net.Men.Count < 5 || net.Men.Count < Math.Min(d.Net?.Men.Count ?? 0, d.Men.Count)) return;
         for (int k = 0; k < n; k++)
         {
             if (at[k] < 0) continue;
@@ -671,21 +672,26 @@ internal static partial class MatchNow
     private static bool Owners(Match m, SideOf s, Il2CppReferenceArray<FMPassMapPanel.PlayerDataPoint> pts, int n, float now)
     {
         bool same = s.Own?.Length == n; for (int i = 0; same && i < n; i++) same = s.Own[i].At == (pts[i]?.DataRef?.Pointer ?? IntPtr.Zero);
-        if (!same)
+        if (!same) { s.Own = new (IntPtr, int, float)[n]; for (int i = 0; i < n; i++) s.Own[i] = (pts[i]?.DataRef?.Pointer ?? IntPtr.Zero, -1, -1); }
+        // FM fills a record in its own time: one that didn't say yet whose it is, is looked at again each time (0.22.0 looked once: 3 to 8 of eleven were known for most
+        // of a half), and a man FM hasn't named for a while is asked for afresh
+        if (!same || !s.OwnWait && Array.Exists(s.Own, x => NowRule.AskWho(x.At != IntPtr.Zero, x.No, x.Asked, now)))
         {
-            s.Owners?.End(); var a = s.Owners = new ClubAsk(Part) { Stays = true }; var own = s.Own = new (IntPtr, int)[n]; s.OwnAt = now;
+            bool anew = !same || s.Owners == null || Array.Exists(s.Own, x => x.Asked >= 0 && NowRule.AskWho(true, x.No, x.Asked, now));
+            if (anew) { s.Owners?.End(); s.Owners = new ClubAsk(Part) { Stays = true }; for (int i = 0; i < n; i++) s.Own[i].Asked = -1; }
+            var a = s.Owners; var own = s.Own; s.OwnAt = now; s.OwnWait = true;
             for (int i = 0; i < n; i++)
             {
-                int k = i; var r = pts[i]?.DataRef; own[k] = (r?.Pointer ?? IntPtr.Zero, -1); if (r == null) continue;
+                int k = i; var r = pts[i]?.DataRef; if (r == null || own[k].No > 0 || own[k].Asked >= 0) continue;
                 foreach (var kv in r)
                 {
                     if (_data == 0 && Fm.PropName(kv.Key) == "PlayerMatchData") _data = kv.Key;
-                    if (_data != 0 && kv.Key == _data && Fm.Rewrap(kv.Value) is { } v) a.Num(v, "SquadNumber", x => own[k].No = (int)x, true, s.At);
+                    if (_data != 0 && kv.Key == _data && Fm.Rewrap(kv.Value) is { } v) { own[k].Asked = now; a.Num(v, "SquadNumber", x => own[k].No = (int)x, true, s.At); }
                 }
             }
         }
         s.Owners.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000);
-        return s.Owners.AllIn || now - s.OwnAt > 1f;
+        if (!s.Owners.AllIn && now - s.OwnAt <= 1f) return false; s.OwnWait = false; return true;
     }
     // For the log: what FM's own of a place holds
     private static string Within(Record r) { var l = new List<string>(); try { foreach (var kv in r) l.Add($"{Fm.PropName(kv.Key)} = {Fm.Cls(kv.Value?.Get())}"); } catch (Exception e) { l.Add(Hover.FirstLine(e.Message)); } return l.Count == 0 ? "nothing" : string.Join(", ", l.Take(8)); }
@@ -696,12 +702,14 @@ internal static partial class MatchNow
         var f = m.F; string tip = "", does = ""; bool has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
         if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) (tip, does, _) = NowRule.Tip(Words(item)); }
         if (has && tip == "") return;                                         // FM is changing it
+        if (_put is { } put) { if (tip == put.Tip && has && Time.realtimeSinceStartup - put.At < 2) return; _put = null; }
         int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; if (m.Coming != null && m.By.AllIn) { m.Advisers = m.Coming; m.Coming = null; }
         var who = NowRule.Whose(tip, m.Advisers) ?? _nobody; bool? sure = has ? IsSet(m, tip) : false; if (sure is not { } set) return;      // a moment, with what stood there: not "Do it" first and "Already set" after
         if (tip == d.Advice && does == d.Does && who.Name == d.Adviser.Name && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn && set == f.TipSet) return;
         (d.Advice, d.Does, d.Adviser, d.AdviceAt, d.AdviceOf, f.TipHas, f.TipCan, f.TipBack, f.TipOn, f.TipSet) = (tip, does, who, at, of, has, can, back, on, set); m.Mark("advice");
     }
     private static readonly Named _nobody = new();
+    private static (string Tip, float At)? _put;                              // the piece of advice that was just taken or put away
     private static VisualElement First(VisualElement e, Func<VisualElement, bool> of, int deep = 0)
     {
         if (e == null || deep > 24) return null;
@@ -837,10 +845,13 @@ internal static partial class MatchNow
     // FM's own button of the dugout, out of sight under ours
     private static void Press(Page p, string name)
     {
-        if (p.Dug == null || !On(p.Dug, name) || Button(p.Dug, name) is not { } b) { Note($"{name} can't be pressed now"); return; }
+        if (p.Dug == null || !On(p.Dug, name) || Button(p.Dug, name) is not { } b) { Note($"{name} can't be pressed now"); _m.F.TipHas = _m.F.TipCan = false; _m.Mark("advice"); p.NextRead = 0; return; }
         b.SimulateButtonClick(false); p.NextRead = Time.realtimeSinceStartup + 0.1f; _m.Due.Remove("advice");
         // which of how many it is now, with the match standing still too (0.21.7: always "3 of 3")
         float now = Time.realtimeSinceStartup; _m.StirTill = Math.Max(_m.StirTill, now + 1.5f); _m.StirAt = now + 0.05f;
+        // FM takes up to a second to bring the next one. The buttons go with the press and come back with it: in 0.22.0 "Do it" stood lit meanwhile, and pressed
+        // a second time it did nothing
+        if (name is "DoItDugoutEvent" or "RemoveDugoutEvent") { _put = (_m.Stage.F.Advice, now); _m.F.TipHas = _m.F.TipCan = _m.F.TipSet = false; _m.Mark("advice"); }
     }
 
     // ---- the report of a break (MatchBreak) ---------------------------------------------------------------------------------------------------------------------------

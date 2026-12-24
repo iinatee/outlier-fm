@@ -255,7 +255,7 @@ internal sealed class MatchOppo : MatchTool
         if (c.Moved >= 0)
         {
             if (c.Menu.panel == null) { Closed(); return; }
-            if (Time.frameCount > c.Moved + 1) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; _fails = 0; }
+            if (FmMenu.Free(ref c.Moved)) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; _fails = 0; }
             return;
         }
         if (Time.frameCount < c.Asked + 2) return;                           // the table may just have been put back from another field

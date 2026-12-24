@@ -20,6 +20,8 @@ internal static class MatchReports
         var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = null; yield return ("break-bare", Page(MatchStage.Report(g, W, MatchStage.ReportH)));
         // decided on penalties, and with an own goal
         { var f = Facts(true); f.Now.Minute = 120; f.Pens = (2, 4); f.Score = "1 \u2013 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Page(MatchStage.Report(f, W, MatchStage.ReportH))); }
+        // as in the 0.22.0 match: goals four minutes apart, one of a man with two, long names, and one who went off in the 11th minute
+        { var f = Facts(true); Close(f); yield return ("break-close", Page(MatchStage.Report(f, W, 860))); }
         yield return ("break-interview", Page(MatchDayPlan.Build(Interview(), MatchDayPlan.Interview, W, MatchStage.ReportH)));
         // the match was left to FM: only what they ask, and the score
         { var f = Interview(); f.Report = null; yield return ("break-interview-bare", Page(MatchDayPlan.Build(f, MatchDayPlan.Interview, W, MatchStage.ReportH))); }
@@ -66,9 +68,16 @@ internal static class MatchReports
         return r;
     }
 
+    internal static void Close(BreakFacts r)
+    {
+        var n = r.Now; n.Events.Clear(); foreach (var (home, at, kind, who) in new[] { (false, 11, NowKind.Goal, "Amorim"), (false, 29, NowKind.Pen, "Capobianco"), (true, 57, NowKind.Goal, "Van der Laan"), (false, 61, NowKind.Goal, "Amorim"), (false, 63, NowKind.Goal, "Papastathopoulos"), (false, 90, NowKind.Goal, "Renzo") }) n.Events.Add(MatchStages.E(at, home, kind, who));
+        foreach (var (i, name) in new[] { (2, "Van der Laan"), (5, "Echchgraoui"), (7, "Norchayev") }) n.Home.Men[i].Shirt = name; n.Home.Men[2].Goals = 1; n.Home.Men[5].On = 54; n.Home.Men[5].Assists = 1; n.Away.Man(9).Goals = 2; r.Score = "1 \u2013 5";
+    }
+
     private static DayFacts Interview()
     {
-        var f = MatchDays.Press(MatchDays.Roda()); var r = Facts(true); f.Report = r; f.Over = true; f.Score = r.Score; f.Stage = "Full time"; f.Ground = "Euroborg"; f.Home.H = r.Stage.Home; f.Away.H = r.Stage.Away;
+        // FM's live table has no won, drawn and lost; its word for the place is that of before the match
+        var f = MatchDays.Press(MatchDays.Roda()); var r = Facts(true); foreach (var q in r.Stage.Table) q.Won = q.Drawn = q.Lost = ""; r.Stage.Away.Place = "3rd"; MatchStage.Stood(r.Stage); f.Report = r; f.Over = true; f.Score = r.Score; f.Stage = "Full time"; f.Ground = "Euroborg"; f.Home.H = r.Stage.Home; f.Away.H = r.Stage.Away;
         f.Asker = MatchStages.P("Mike Molenaar", "molenaar"); f.Paper = "The Dutch Football Informer"; f.AskerSaid = "Pleased"; f.AskerLevel = 7; f.Asked = f.Of = 0;
         f.Question = "It would've been hard to ignore the trials and tribulations FC Groningen have experienced in recent games. Did that background give your side a psychological edge before kick-off?";
         f.Says.Clear(); f.Says.AddRange(MatchDays.Three(new[] { "The focus is always primarily on our own ability. Yes, we work on the opposition and try to exploit any struggles they're having, but the framing should be about how good we were, not about FC Groningen's woes", "It certainly helps our chances if they're struggling but we still have to do our part, and my players always believe in themselves" },

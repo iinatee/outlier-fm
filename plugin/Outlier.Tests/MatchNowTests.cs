@@ -57,6 +57,10 @@ public class MatchNowTests
     {
         var f = MatchNows.Stages().First(s => s.Item1 == "close").Item2; string line = string.Join("|", All(MatchStage.Build(f, w, h)).Where(k => k.Size is 12 or 13 && k.Bold).Select(k => k.Text));
         foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal)) Check(line.Contains(NowRule.Said(e)), $"{NowRule.Said(e)} at {e.Minute} in {w}x{h}: {line}");
+        // and not on the bars (0.22.0)
+        foreach (var (n, s) in MatchNows.Stages()) foreach (var strip in All(MatchStage.Build(s, w, h)).Where(k => k.Kids?.Exists(q => q.Live?.StartsWith("bar") == true) == true))
+            foreach (var name in strip.Kids.Where(k => k.Bold && k.Size == 12 && !string.IsNullOrEmpty(k.Text))) foreach (var bar in strip.Kids.Where(k => k.Live?.StartsWith("bar") == true))
+                Check(!(name.X < bar.X + bar.W && bar.X < name.X + name.W && name.Y + 2 < bar.Y + bar.H && bar.Y + 1 < name.Y + name.H), $"{n} in {w}x{h}: {name.Text} on a bar");
         Said();
     }
 
@@ -171,6 +175,18 @@ public class MatchNowTests
             var f = new NowFacts { Minute = 7 }; var was = new NowBook(f); var all = Eleven(); all[10].Goals = 0; all[5].Goals = 0; was.Pitch(true, all); all[10].Goals = 1; was.Pitch(true, all);
             var g = new NowFacts { Minute = 46 }; var b = new NowBook(g); if (!late) b.Before(was); b.Pitch(true, all); if (late) b.Before(was); b.Events(); Assert.Equal((7, "Man 11"), Assert.Single(g.Events, e => e.Kind == NowKind.Goal) is var e1 ? (e1.Minute, e1.Who) : default);
             g.Minute = 50; all[10].Goals = 2; b.Pitch(true, all); b.Events(); Assert.Equal(new[] { 7, 50 }, g.Events.Where(e => e.Kind == NowKind.Goal).Select(e => e.Minute).OrderBy(x => x));
+        }
+    }
+
+    // 0.22.0: off in the 11th minute, there at half-time, missing at full time: FM's lists of the second half don't have him, and the book is a new one at each break
+    [Fact]
+    public void WhoWentOffEarlyIsStillThereAtTheEnd()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            var f = new NowFacts { Minute = 1 }; var b = new NowBook(f); var all = Eleven(); all[10].Rating = 7.3; all[10].Goals = 1; b.Pitch(true, all); f.Minute = 11; all[10] = Row(19, Spots.Mask("ST")); b.Pitch(true, all); b.Events();
+            for (int i = 0; i < 3; i++) { var g = new NowFacts { Minute = 45 + i * 20 }; var next = new NowBook(g); if (!late) next.Before(b); next.Pitch(true, all); if (late) next.Before(b); next.Events(); (f, b) = (g, next); }
+            var m = Assert.Single(f.Home.Rest); Assert.Equal((11, 7.3, 11, "Man 11", 1), (m.No, m.Rating, m.Off, m.Says, m.Goals)); Assert.Equal(11, f.Home.Men.Count); Assert.Single(f.Events, e => e.Kind == NowKind.Sub);
         }
     }
 
@@ -298,5 +314,13 @@ public class MatchNowTests
     {
         var f = new StageFacts(); var t = new Named { Name = "Roda JC Kerkrade" }; Assert.Equal("2nd, 18 points", MatchStage.Standing(f, t, "2nd, 18 points"));
         f.Table.Add(new CompRow { Pos = 1, Points = "21", Team = new Named { Name = "Roda JC Kerkrade" } }); Assert.Equal("1st, 21 points", MatchStage.Standing(f, t, "2nd, 18 points"));
+    }
+
+    [Fact]
+    public void WhoeverFmDidntNameOnThePassingMapIsAskedForAgain()
+    {
+        Assert.True(NowRule.AskWho(true, -1, -1, 10)); Assert.False(NowRule.AskWho(false, -1, -1, 10));       // no record of him yet: nothing to ask
+        Assert.False(NowRule.AskWho(true, 7, 3, 100));                                                        // known
+        Assert.False(NowRule.AskWho(true, -1, 9, 10)); Assert.True(NowRule.AskWho(true, -1, 4, 10)); Assert.True(NowRule.AskWho(true, 0, 4, 10));
     }
 }

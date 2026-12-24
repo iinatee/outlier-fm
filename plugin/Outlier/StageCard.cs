@@ -1,4 +1,7 @@
 using System;
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 
 namespace Outlier;
@@ -73,5 +76,26 @@ internal sealed class StageCard
         // his season before there is a match to speak of; what he was opened on, or was asked for, stays
         if (_fresh && !_chosen) _season = MatchStage.Early(m.F, man);
         _fresh = false; return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
+    }
+}
+
+// FM's own menus, opened by a press on a page of ours
+internal static class FmMenu
+{
+    // FM shuts an open menu at the next click anywhere beside it (SIDropdown.OnClickRoot), and a click is over when the mouse comes up. A press of ours is
+    // answered as the mouse goes down: a menu opened for it at once was shut again by the end of the same click. In 0.22.0 Substitute, Roles and the others did
+    // nothing that way; the clicks of the test runs have no length, and left it open. down: the last frame with a button of the mouse held
+    internal static bool Free(ref int down)
+    {
+        if (Mouse.current is { } m && (m.leftButton.isPressed || m.rightButton.isPressed)) down = Time.frameCount;
+        return Time.frameCount > down + 2;
+    }
+
+    // What FM would put in it now. FM asks for the lines only while a menu is open, and leaves the old ones in it when it lets go: they are never brought up to
+    // date, and FM goes on saying that they are awaited
+    internal static void Afresh(SIDropdown menu)
+    {
+        if (!menu.ShouldLazyBindChoices || menu.IsOpen) return;
+        menu.ReleaseLazyChoices(); menu.ClearLazyChoices(); menu.LazyBindChoices();
     }
 }

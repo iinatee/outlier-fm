@@ -126,8 +126,10 @@ internal static partial class MatchStage
     // Five minutes to a bar, the home side's up; goals, cards and changes stand at their minute
     private static void Momentum(Bx t, StageFacts f, float x, float y, float w, float h)
     {
-        var n = f.Now; int to = NowRule.Length(n.Minute, n.Extra, n.Momentum.Count); float mid = h / 2, half = mid - 20; float At(float m) => Math.Clamp(m / to, 0, 1) * w;
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h });
+        var n = f.Now; int to = NowRule.Length(n.Minute, n.Extra, n.Momentum.Count); float mid = h / 2; float At(float m) => Math.Clamp(m / to, 0, 1) * w;
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h }); float now = At(n.Minute);
+        // where a name needs a line of its own the bars are that much lower: no name lies on them
+        var what = new Bx(); float half = mid - (MatchNowPlan.Events(what, n, At, w, h, now) ? 34.5f : 20);
         for (int m = 0; m <= to; m += 15) b.Add(new Bx { X = Math.Min(w - 1, At(m)), Y = 0, W = 1, H = h, Fill = Line, FillA = m == 45 ? 0.28f : 0.1f });
         double most = Math.Max(0.35, n.Momentum.Select(v => Math.Abs((double)v)).DefaultIfEmpty(0).Max());
         for (int i = 0; i < n.Momentum.Count; i++)
@@ -136,13 +138,14 @@ internal static partial class MatchStage
             b.Add(new Bx { X = from + 2, Y = up ? mid - tall : mid + 1, W = till - from - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 3, Live = "bar" + i });
         }
         b.Add(new Bx { Y = mid, W = w, H = 1, Fill = Line, FillA = 0.45f });
-        float now = At(n.Minute); if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 0, W = 2, H = h, Fill = White, Live = "now" });
+        // the line of the minute stands between the two lines of what happened, whose names go on past it
+        if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 20, W = 2, H = h - 40, Fill = White, Live = "now" });
             // at the end of the line it stands before it, over the bars there
             bool before = now + 50 > w; float aw = Wide(n.Minute + "'", 13.5f, true) + 10;
             b.Add(new Bx { X = before ? now - 6 - aw : now + 4, Y = mid - 22, W = aw, H = 20, Fill = Ground, FillA = before ? 0.88f : 0, Round = 4, Live = "minback" });
             T(b, before ? now - 59 : now + 8, mid - 21, 48, n.Minute + "'", 13.5f, White, true, (sbyte)(before ? 1 : -1)).Live = "min";
         }
-        MatchNowPlan.Events(b, n, At, w, h, now);
+        foreach (var k in what.Kids ?? new()) b.Add(k);
         for (int m = 0; m <= to; m += 15) T(t, x + At(m) - 30, y + h + 3, 60, m == 45 && to > 45 ? "Half time" : m + "'", 12, Soft, false, 0);
     }
 
@@ -306,12 +309,12 @@ internal static partial class MatchStage
         HomePlan.Aside(t, w, "Standing out", "Both sides"); if (all.Count == 0) { T(t, 16, h / 2, iw - 32, "The first marks come after a few minutes", 14, Soft, false, 0); return; }
         var top = all[0]; const float bh = 118, d = 84;
         // with the same mark as others and nothing done that others haven't, he is no better than they are
-        bool nobody = all.Count > 1 && all[1].Rating.ToString("0.0", Inv) == top.Rating.ToString("0.0", Inv) && ShapeRule.Stands(top, all).Text == "" && top.Goals + top.Assists == 0;
+        bool nobody = all.Count > 1 && all[1].Rating.ToString("0.0", Inv) == top.Rating.ToString("0.0", Inv) && ShapeRule.Stands(top, all, true).Text == "" && top.Goals + top.Assists == 0;
         if (nobody) { T(t, 16, HeadH + bh / 2 - 10, iw - 32, "Nobody stands out yet", 15, Soft, false, 0); Led(t, n, new(), iw, h, bh); return; }
         uint c = Mark(n, top.Home); var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Fill = Tint(HomePlan.Stripes(f.Side(top.Home)).Item1, 0.3) });
         HomePlan.Ringed(b, 18, (bh - d) / 2, d, top.P, c, 3);
         string mark = top.Rating.ToString("0.0", Inv); float mw = HomePlan.Slim(mark, 44) + 8, tw = iw - 118 - mw - 20;
-        MatchDayPlan.Who(b, 118, 40, tw, top.P, 0, 16); var said = ShapeRule.Stands(top, all).Text; ReportPlan.Fit(b, 118, 56, tw, said == "" ? "Best on the pitch" : ShapeRule.Within(said, tw, 11.5f), 14, Soft);
+        MatchDayPlan.Who(b, 118, 40, tw, top.P, 0, 16); var said = ShapeRule.Stands(top, all, true).Text; ReportPlan.Fit(b, 118, 56, tw, said == "" ? but == null ? "Best on the pitch" : f.Side(top.Home).Team.Name : ShapeRule.Within(said, tw, 11.5f), 14, Soft);
         HomePlan.Big(b, iw - 16 - mw, 28, mw, mark, 44, RatingInk(top.Rating), 1).Live = "mark";
         b.Add(new Bx { W = iw, H = bh, Do = "man:" + top.Id, Lit = true });
         Led(t, n, new() { top.Id, but?.Id ?? "" }, iw, h, bh);

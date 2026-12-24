@@ -55,6 +55,51 @@ public class MatchBreakTests
         var bare = MatchReports.Pages().First(p => p.Item1 == "break-interview-bare").Item2; Assert.Equal(new[] { "band", "asked" }, bare.Kids.Where(k => k.Key != null).Select(k => k.Key));
     }
 
+    // 0.22.0: a goal four minutes after another had no name, and its ball lay on the other's
+    [Fact]
+    public void WhoScoredStandsBesideHisBallAndOnNobodyElses()
+    {
+        foreach (var at in new[] { new[] { 57f, 61, 63, 90 }, new[] { 11f, 29, 57, 61, 90 }, new[] { 1f, 1, 2 }, new[] { 88f, 89, 90, 90 }, new[] { 45f }, Array.Empty<float>() })
+        {
+            var x = at.Select(m => 20 + m * 8).ToList(); var wide = at.Select((_, i) => i % 2 == 0 ? 95f : 72).ToList(); var (balls, names) = MatchStage.Beside(x, wide, 12, 740);
+            for (int i = 0; i < x.Count; i++)
+            {
+                Check(names[i].Line >= 0, $"{string.Join(" ", at)}: no name at {at[i]}"); Check(names[i].X >= 12 && names[i].X + wide[i] <= 740, "out of the room"); Check(Math.Abs(balls[i] - x[i]) < 60, "far from its minute");
+                for (int k = 0; k < x.Count; k++)
+                {
+                    if (k != i) { Check(Math.Abs(balls[i] - balls[k]) >= 16.9f, "ball on ball"); Check(names[i].Line != names[k].Line || names[i].X + wide[i] <= names[k].X || names[k].X + wide[k] <= names[i].X, $"{string.Join(" ", at)}: name on name"); }
+                    if (names[i].Line == 0) Check(balls[k] + 7.5f <= names[i].X || balls[k] - 7.5f >= names[i].X + wide[i], $"{string.Join(" ", at)}: ball {k} on name {i}");
+                }
+            }
+        }
+        var page = MatchReports.Pages().First(p => p.Item1 == "break-close").Item2; foreach (string s in new[] { "Amorim 11'", "Capobianco 29'", "Van der Laan 57'", "Amorim 61'", "Papastathopoulos 63'", "Renzo 90'" }) Check(All(page.Kids.First(k => k.Key == "story")).Count(k => k.Text == s) == 1, s);
+        Said();
+    }
+
+    // 0.22.0: "Laan", "Echchgra..." in the list of marks
+    [Fact]
+    public void EverybodysNameIsWholeInTheMarks()
+    {
+        var page = MatchReports.Pages().First(p => p.Item1 == "break-close").Item2; var marks = All(page.Kids.First(k => k.Key == "marks")).Select(k => k.Text).ToList(); foreach (string s in new[] { "Van der Laan", "Echchgraoui", "Norchayev", "Nasreddine", "Capobianco" }) Assert.Contains(s, marks);
+    }
+
+    // 0.22.0: "3rd" in the band over a table with them second, and three columns with nothing in them
+    [Fact]
+    public void TheInterviewHasThePlaceOfItsTable()
+    {
+        var page = MatchReports.Pages().First(p => p.Item1 == "break-interview").Item2; var said = All(page).Select(k => k.Text).ToList(); Assert.Contains("2nd, 21 points", said); Assert.DoesNotContain("3rd", said);
+        var heads = All(page.Kids.First(k => k.Key == "table")).Select(k => k.Text).ToList(); Assert.Contains("GD", heads); Assert.DoesNotContain("W", heads);
+    }
+
+    // FM's list of a played match says that he scored, not how often
+    [Fact]
+    public void HowOftenHeScoredIsOnlySaidWhereItIsKnown()
+    {
+        var s = new NowSide(); s.Men.Add(new() { P = N("A"), Goals = 2 }); s.Rest.Add(new() { P = N("B"), Goals = 1 }); s.Men.Add(new() { P = N("C") }); var by = NowRule.Scorers(s);
+        Assert.Equal("2 goals, ", HomePlan.Scored(NowRule.Scored(by, new[] { "B", "A" }, "A"))); Assert.Equal("1 goal, ", HomePlan.Scored(NowRule.Scored(by, new[] { "B", "A" }, "B")));
+        foreach (var other in new[] { new[] { "A" }, new[] { "A", "D" }, Array.Empty<string>() }) Assert.Equal("Scored, ", HomePlan.Scored(NowRule.Scored(by, other, "A")));
+    }
+
     [Fact]
     public void AChangeThatIsMadeCantBeMadeAgain()
     {

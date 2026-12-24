@@ -97,6 +97,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("StillMarkers")) try { PitchStill.Install(h); }   // 0.15
         catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("KeepTabs")) try { TabKeep.Install(h); } catch (Exception e) { Out.Line("tabkeep: not installed: " + e.Message); }   // 0.22.1: Tactics in a match
         if (Settings.On("KeepTabs")) try { HubKeep.Install(h); }   // 0.19: before Fade, which asks it whether a part was kept
         catch (Exception e) { Out.Line("hubkeep: could not install, FM makes the Data Hub's parts anew at every change: " + Settings.FirstLine(e.Message)); }
         try { Closing.Install(h); }   // 0.21

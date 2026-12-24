@@ -369,7 +369,7 @@ internal static class MatchDay
         Fm.Release(Hold);
         var r = new Reading { Match = fixture, From = now, Ours = ClubOurs.Team, After = true, Sides = true, Early = false, Late = true }; var a = r.A; var f = r.F; var k = MatchBreak.Kept;
         a.At = r.Side[0].At = r.Side[1].At = ClubAsk.PlaceOf(ClubOurs.Club, r.Ours, null, true, null, ("fixture", fixture)); f.Over = true; f.Stage = "Full time"; f.Known = true;
-        if (k != null) { f.Report = k; f.OursHome = k.Now.OursHome; f.Home.H = k.Stage.Home; f.Away.H = k.Stage.Away; f.League = k.Stage.League; f.Ground = k.Ground; f.Score = k.Score; }
+        if (k != null) { MatchStage.Stood(k.Stage); f.Report = k; f.OursHome = k.Now.OursHome; f.Home.H = k.Stage.Home; f.Away.H = k.Stage.Away; f.League = k.Stage.League; f.Ground = k.Ground; f.Score = k.Score; }
         Note($"the interview after the match: {(k != null ? "what was known at full time is there" : "nothing kept")}, {(fixture != null ? "FM names the match" : "FM doesn't name the match")}");
         if (fixture == null) return r;
         a.Named(fixture, "HomeTeam", r.Host); a.Named(fixture, "AwayTeam", r.Guest);
@@ -753,6 +753,8 @@ internal static class MatchDay
             foreach (var g in s.Games) g.Side(n => n == name);
             d.H.Form = Form(s.Games.Where(g => g.Opp.Is));
             d.H.Place = s.Place != "" && f.Table.FirstOrDefault(q => q.Team.Name == name) is { Points: not "" } q ? $"{s.Place}, {q.Points} points" : s.Place;
+            // the talk after the match: as the report before it had it, FM's word is that of before the match
+            if (p.Which == Talk && r.Late && MatchBreak.Kept is { } was && (was.Stage.Home.Team.Name == name || was.Stage.Away.Team.Name == name)) d.H.Place = MatchStage.Standing(was.Stage, d.H.Team, d.H.Place);
             d.Scorer = s.Scorer != "" && s.Goals != "" ? $"{s.Scorer}, {s.Goals}" : ""; d.Best = s.Best != "" && s.Mark != "" ? $"{s.Best}, {s.Mark}" : "";
             d.H.Out = s.Notes.Select(n => ReportPlan.Read(n.Text, n.Hint)).Where(x => x != null).ToList();
             if (d.H.Out.Count == 0) d.H.Out = s.Hurt.Where(x => x.P.Is).Select(x => new Absent { Name = x.P.Name, Why = x.Short == "" ? "Injured" : $"Out {x.Short}", State = 1 }).ToList();

@@ -245,6 +245,9 @@ internal static class NowRule
         return $"{(up ? home : away)}, {(m == 0 ? "from the start" : m is 45 ? "since half time" : $"since the {Nth(m + 1)} minute")}.";
     }
 
+    // The passing map: whether FM is to be asked (again) who stands there. there: it has a record of him; asked: when it was asked last, -1 never
+    internal static bool AskWho(bool there, int no, float asked, float now) => there && no < 1 && (asked < 0 || now - asked > 5f);
+
     // The men of a passing map laid out with their attack to the right: turned by quarters until the goalkeeper (his place in the list, -1 where
     // he isn't known) stands at the left end. Turning keeps left and right as they are. upright: FM's pitch stands, for a map without him
     internal static void Lie(List<NowNode> l, int keeper, bool upright)
@@ -260,6 +263,10 @@ internal static class NowRule
     }
 
     // A name of two halves, the first as its letter: "O-Chamberlain". For a row where the whole of it has no room even at the smallest size
+    // How often each of a side scored, by his name
+    internal static Dictionary<string, int> Scorers(NowSide s) => s.Men.Concat(s.Rest).Where(m => m.Goals > 0 && m.P.Name != "").GroupBy(m => m.P.Name).ToDictionary(g => g.Key, g => g.Max(m => m.Goals));
+    // scorers: all who scored in the match it is asked for. Others than those seen: it is another match, or the game was started since
+    internal static int? Scored(Dictionary<string, int> seen, IReadOnlyCollection<string> scorers, string name) => seen.Count == scorers.Count && scorers.All(seen.ContainsKey) && seen.TryGetValue(name, out int n) ? n : null;
     internal static string Halved(string s) { int i = s.IndexOf('-'); return i > 1 && i < s.Length - 1 ? s[..1] + s[i..] : s; }
     internal static string Nth(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 

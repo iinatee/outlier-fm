@@ -241,13 +241,23 @@ public class MatchShapeTests
         on.Slot = on.Held = 9; Assert.False(ShapeRule.Moving(f)); var next = ShapeRule.Bench(f)[0]; on.Slot = -1; next.Slot = 9; var s = Assert.Single(ShapeRule.Changes(f)); Assert.Equal((on, next), (s.Off, s.On)); Assert.True(ShapeRule.Moving(f));
     }
 
-    [Theory, InlineData("Struggling to meet personal expectations", 2), InlineData("Motivated", 1), InlineData("Looks motivated and focused", 2)]
-    public void HowHeLooksIsNeverCutOff(string mood, int lines)
+    [Theory, InlineData("Struggling to meet personal expectations", 2, "Struggling"), InlineData("Motivated", 1, "Motivated"), InlineData("Looks motivated and focused", 2, "Motivated")]
+    public void HowHeLooksIsNeverCutOff(string mood, int lines, string word)
     {
-        foreach (float high in new[] { 30f, 35f })
+        foreach (float high in new[] { 30f, 32, 36, 42 })
         {
-            var r = new Bx { W = 400, H = high }; MatchShapePlan.Mood(r, 0, high, 120, 14, new NowMan { Mood = mood }); var t = Assert.Single(r.Kids); Assert.Equal(mood, t.Text);
-            if (t.Wrap) { Assert.True(ReportPlan.Lines(mood, t.Size, 120) <= lines); Assert.True(t.H <= high + 0.5f && t.Y >= -0.5f && t.Size >= 9); } else Assert.True(Sheet.Wide(mood, t.Size) <= 120);
+            var r = new Bx { W = 400, H = high }; MatchShapePlan.Mood(r, 0, high, 120, 14, new NowMan { Mood = mood }); var t = Assert.Single(r.Kids); Assert.Contains(t.Text, new[] { word, mood }); Assert.True(t.Size >= 10.5f);      // 0.22.0: in letters of 10 among those of 14
+            if (t.Wrap) { Assert.True(ReportPlan.Lines(t.Text, t.Size, 120) <= lines); Assert.True(t.H <= high + 0.5f && t.Y >= -0.5f && t.Size >= 9); } else Assert.True(Sheet.Wide(t.Text, t.Size) <= 120);
         }
+    }
+
+    [Fact]
+    public void ThePageIsDrawnOnceItsPlaceStandsStill() { Assert.False(ShapeRule.Drawn(1, 0.1f)); Assert.False(ShapeRule.Drawn(3, 0.2f)); Assert.True(ShapeRule.Drawn(4, 0.1f)); Assert.True(ShapeRule.Drawn(1, 0.5f)); }
+
+    [Fact]
+    public void TheLogSaysHowSmoothlyAMenuCame()
+    {
+        var s = new Smooth(); Assert.False(s.Add(16)); Assert.False(s.Add(206)); Assert.False(s.Add(40)); for (int i = 0; i < 14; i++) Assert.False(s.Add(16)); Assert.True(s.Add(16));
+        Assert.Equal("longest frame 206 ms (number 2 of 18 in 502 ms), 2 over 34 ms", s.Says);
     }
 }

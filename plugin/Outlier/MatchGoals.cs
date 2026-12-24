@@ -23,8 +23,12 @@ internal sealed class MatchGoals
     // What the match page knows of the match that is on, or was the last
     private static string _home = "", _homeShort = "", _away = "", _awayShort = "";
     private static List<int> _kept = new(); private static int _keeps;
+    // How often each of yours scored in the last match seen here, by his name: FM's list of a played match says only that he did (0.22.0: "1 goal" on Home, he scored two)
+    private static Dictionary<string, int> _by = new();
+    internal static int? Of(IReadOnlyCollection<string> scorers, string name) => NowRule.Scored(_by, scorers, name);
     public static void Keep(NowFacts f)
     {
+        _by = NowRule.Scorers(f.Of(f.OursHome));
         var l = f.Events.Where(e => e.Minute >= 0 && e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen).Select(e => e.Minute).OrderBy(m => m).ToList();
         if (l.Count == 0 || l.SequenceEqual(_kept) && _home == f.Home.Team.Name && _away == f.Away.Team.Name) return;
         (_home, _homeShort, _away, _awayShort, _kept) = (f.Home.Team.Name, f.Home.Short, f.Away.Team.Name, f.Away.Short, l); _keeps++;

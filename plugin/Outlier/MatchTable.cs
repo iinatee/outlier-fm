@@ -93,6 +93,7 @@ internal static class MatchTable
     private static bool Look(T t, float now)
     {
         if (t.Table.panel == null) { Plain(t); return false; }
+        if (TabKeep.Aside) return true;                                      // beside the screen: Team Instructions are open
         if (MatchShape.Up)
         {
             // out of sight under Outlier's own page, which reads the roles in it and presses its lists: only its view is seen to

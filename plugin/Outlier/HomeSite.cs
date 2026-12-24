@@ -751,9 +751,9 @@ internal static partial class HomeSite
         }
         foreach (var l in f.Leads) l.Note = r.Hurt.FirstOrDefault(h => h.Name == l.P.Name && h.Short != "") is { } h ? $"Out {h.Short}" : "";
         Week(r);
-        f.Made.Clear();
+        f.Made.Clear(); var scorers = r.Men.Where(m => m.Goals > 0).Select(m => m.P.Name).ToList();
         foreach (var m in r.Men.Where(m => m.P.Is && !double.IsNaN(m.Rating)).OrderByDescending(m => m.Goals).ThenByDescending(m => m.Rating).Take(2))
-            f.Made.Add(new HomeMan { P = m.P, Said = (m.Goals > 0 ? m.Goals == 1 ? "1 goal, " : $"{m.Goals} goals, " : "Rated ") + m.Rating.ToString("0.00", Sheet.Inv) });
+            f.Made.Add(new HomeMan { P = m.P, Said = (m.Goals > 0 ? HomePlan.Scored(m.Goals > 1 ? m.Goals : MatchGoals.Of(scorers, m.P.Name)) : "Rated ") + m.Rating.ToString("0.00", Sheet.Inv) });
         // FM's numbers are pounds: the budget says what they are in the money shown
         var (sym, shown, _) = ContractPlan.ParseMoney(f.Transfer);
         double k = ContractPlan.Factor(r.Budget, shown);

@@ -31,9 +31,16 @@ internal abstract class MatchTool
     internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
     // On the screen now, not only until its end is noticed
     internal static bool Lies { get { foreach (var t in All) if (!t.Beneath && t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
-    public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); }
-    public static void Tick(float now) { foreach (var t in All) t.Every(now); }
-    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } }
+    public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); if (panel?.name == "MatchSetPiecesTool") Set(panel); }
+    public static void Tick(float now)
+    {
+        foreach (var t in All) t.Every(now);
+        try { _set?.Tick(now); } catch (Exception e) { _set = null; Out.Line("matchset: " + Hover.FirstLine(e.Message)); }
+    }
+    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } _set = null; }
+    // Set Pieces stays FM's own page over a match; it begins where the bar ends as the others do (0.22.0: the black strip stood there still)
+    private static MatchLift _set;
+    private static void Set(VisualElement panel) { _set?.End(); _set = MatchMode.Live && !Settings.PartOff("matchset") ? new MatchLift(panel, s => Out.Line("matchset: " + s)) : null; }
 
     protected sealed class Page
     {
@@ -189,6 +196,8 @@ internal abstract class MatchTool
             return;
         }
         p.SmallAt = -1;
+        // FM's page is about to go up to the bar: drawn once it is there, not before it and again after it
+        if (p.Host == null && !Beneath && p.Lift is { Rests: false } && now - p.From < 0.4f) return;
         p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
