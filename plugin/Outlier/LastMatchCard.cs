@@ -110,7 +110,7 @@ internal static class LastMatchCard
         var p = new TeamHeatPlan { Turn = turned }; var cells = new float[across * along];
         for (int i = 0; i < grids.Length; i++) { if (only >= 0 && i != only || grids[i] is not { } g || g.Length != cells.Length) continue; for (int k = 0; k < g.Length; k++) cells[k] = g[k] / 255f; p.Add(cells, across, along); }
         var lying = p.Lying(); var rgba = lying == null ? null : TeamHeatPlan.Picture(lying, across, along, rgb); if (rgba == null) return new OpenedMap(null, null, "");
-        return new OpenedMap(new Dots { W = along * TeamHeatPlan.Fine, H = across * TeamHeatPlan.Fine, Rgba = rgba, Key = key }, p.Thirds(), only < 0 ? p.Says(ours) : "");
+        return new OpenedMap(new Dots { W = along * TeamHeatPlan.Fine, H = across * TeamHeatPlan.Fine, Rgba = rgba, Key = key }, p.Thirds(), only < 0 ? p.Says() : "");
     }
 
     // ---- where they were ------------------------------------------------------------------------------------------------------------------------------------
@@ -132,7 +132,7 @@ internal static class LastMatchCard
             string of = i == 1 ? "middle" : (i == 0 == !f.Theirs ? "our" : "their") + " third", n = s[i] + "%"; float a = Wide(n, 17, true), b = Wide(of, 13), x = gw * (i + 0.5f) / 3 - (a + 7 + b) / 2;
             T(u, R(x), 0, a, n, 17, Ink, true); T(u, R(x + a + 7), 3, b, of, 13, Grey);
         }
-        T(u, 0, 33, 200, "Attacking this way  \u2192", 13, Grey);
+        T(u, 0, 33, 200, "Direction of attack  \u2192", 13, Grey);
         float at = gw - Wide("more", 13); T(u, at, 33, Wide("more", 13), "more", 13, Grey); at -= 7 + 5 * 20 - 2; uint c = f.Side.Ink;
         for (int i = 1; i <= 5; i++) u.Add(new Bx { X = at + (i - 1) * 20, Y = 38, W = 18, H = 9, Fill = i == 5 ? TeamHeatPlan.Top(c) : c, FillA = TeamHeatPlan.Alphas[i] });
         float less = Wide("less", 13); T(u, at - 7 - less, 33, less, "less", 13, Grey);
@@ -150,7 +150,7 @@ internal static class LastMatchCard
         if (all > ih - from + 0.5f) { into = t.Add(new Bx { Y = from, W = List, H = ih - from, Scrolls = true, Sig = "men" + f.Theirs }); from = 0; }
         foreach (var m in first) { Pick(into, from, rh, m, f.Man == m.Id, "man:" + m.Id, s.Ink); from += rh; }
         if (later.Count == 0) return;
-        T(into, 0, from + 5, List, "Came on", 13, Grey); from += head;
+        T(into, 0, from + 5, List, "Substitutes", 13, Grey); from += head;
         foreach (var m in later) { Pick(into, from, rh, m, f.Man == m.Id, "man:" + m.Id, s.Ink); from += rh; }
     }
     private static void Pick(Bx t, float y, float rh, OpenedMan m, bool on, string act, uint ink)
@@ -186,7 +186,7 @@ internal static class LastMatchCard
     private static void Story(Bx page, OpenedFacts f, float w, float h)
     {
         var s = f.Story; uint us = f.Us.Ink, them = f.Them.Ink; var top = Tile(page, "head", Pad, Top, w, 24);
-        T(top, 0, 1, 276, "xG added up, and who was on top", 14, Ink, true); float at = w;
+        T(top, 0, 1, 276, "Cumulative xG and momentum", 14, Ink, true); float at = w;
         foreach (var (side, line) in new[] { (f.Them, s.Theirs), (f.Us, s.Ours) })
         {
             string n = line.Count > 0 ? Xg(line[^1].Xg) : ""; float nw = n == "" ? 0 : Wide(n, 14, true), ww = Wide(side.Name, 13); if (at - nw - ww - 24 < 278 && side.Short != "") ww = Wide(side.Short, 13);
@@ -194,7 +194,7 @@ internal static class LastMatchCard
             at -= ww; T(top, at, 2, ww, Wide(side.Name, 13) <= ww ? side.Name : side.Short, 13, Grey); at -= 16; top.Add(new Bx { X = at, Y = 7, W = 10, H = 10, Round = 5, Fill = side.Ink }); at -= 16;
         }
         float y0 = Top + 36, room = h - SaysH - 10 - y0; var t = Tile(page, "graphs", Pad, y0, w, room);
-        if (!s.Any) { T(t, 0, room / 2 - 10, w, "The game keeps no minutes of this match", 14, Words, false, 0); Says(page, w, h, s.Says); return; }
+        if (!s.Any) { T(t, 0, room / 2 - 10, w, "No minute data for this match", 14, Words, false, 0); Says(page, w, h, s.Says); return; }
         float xh = s.Bars.Length > 0 ? R((room - Between) * 0.665f) : room - Between, mt = xh + Between, mh = room - mt, wide = w - Left - Right, zero = xh - 4, most = MathF.Max(s.Most, 0.5f);
         float X(float a) => Left + Math.Clamp(a / s.Length, 0, 1) * wide; float Y(float v) => zero - v / most * (xh - 34);
         float step = LastMatchPlan.Step(most); var rules = new List<float>(); for (float v = 0; v <= most + 0.001f; v += step) rules.Add(v);
@@ -238,7 +238,7 @@ internal static class LastMatchCard
         var s = f.Story; var t = Tile(page, "goals", x, Top, List, h - Top - 8); float w = List - 8; T(t, 0, 0, w, "Goals", 15, Ink, true);
         var (rows, us, them) = Halves(s); float under = rows.Count > 0 ? 66 + 28 * rows.Count : 0, y = 30, rh = Math.Clamp((t.H - under - y) / Math.Max(1, s.Goals.Count), 22, 33); int a = 0, b = 0;
         var into = t; if (s.Goals.Count * rh > t.H - under - y + 0.5f) { into = t.Add(new Bx { Y = y, W = List, H = t.H - under - y, Scrolls = true, Sig = "goals" }); y = 0; }
-        if (s.Goals.Count == 0) { T(t, 0, y + 4, w, s.Any ? "None" : "Not known", 13.5f, Grey); y += 33; }
+        if (s.Goals.Count == 0) { T(t, 0, y + 4, w, s.Any ? "None" : "No data", 13.5f, Grey); y += 33; }
         foreach (var g in s.Goals)
         {
             if (g.Ours == s.OursHome) a++; else b++; float mid = y + rh / 2; string score = $"{a} - {b}"; float sw = Wide(score, 13.5f, true);
@@ -247,8 +247,8 @@ internal static class LastMatchCard
             T(into, w - sw, mid - 9.5f, sw, score, 13.5f, Ink, true, 1); y += rh;
         }
         if (rows.Count == 0) return;
-        y = into == t ? y + 14 : t.H - under + 14; Hr(t, 0, y, w); y += 15; T(t, 0, y, 130, "Half by half", 15, Ink, true);
-        const float cw = 56; string Head(OpenedSide q) => q.Short != "" ? q.Short : q.Name; float free = w - Wide("Half by half", 15, true) - 10, taken = 0;
+        y = into == t ? y + 14 : t.H - under + 14; Hr(t, 0, y, w); y += 15; T(t, 0, y, 130, "By half", 15, Ink, true);
+        const float cw = 56; string Head(OpenedSide q) => q.Short != "" ? q.Short : q.Name; float free = w - Wide("By half", 15, true) - 10, taken = 0;
         // from the right: a long name may reach over the column beside it as far as that one's own name leaves room
         for (int i = 1; i >= 0; i--)
         {
@@ -259,7 +259,7 @@ internal static class LastMatchCard
             if (i == 1) taken = nw;
         }
         y += 25;
-        for (int i = 0; i < rows.Count; i++, y += 28) { T(t, 0, y + 4, w - 2 * cw, rows[i], 13.5f, Quiet); T(t, w - 2 * cw, y + 4, cw, us[i], 13.5f, f.Us.Ink, true, 1); T(t, w - cw, y + 4, cw, them[i], 13.5f, f.Them.Ink, true, 1); }
+        for (int i = 0; i < rows.Count; i++, y += 28) { T(t, 0, y + 4, w - 2 * cw + 14, rows[i], 13.5f, Quiet); T(t, w - 2 * cw, y + 4, cw, us[i], 13.5f, f.Us.Ink, true, 1); T(t, w - cw, y + 4, cw, them[i], 13.5f, f.Them.Ink, true, 1); }
     }
     // The scorer as he fits, "(og)" and "(pen)" kept; the club where the game doesn't say who
     private static string Whose(string who, OpenedSide by, float room, float z)
@@ -280,7 +280,7 @@ internal static class LastMatchCard
         }
         int n = s.Bars.Length, half = Math.Clamp((int)MathF.Round(n * s.Half / s.Length), 0, n), full = n > 19 ? Math.Min(n, 2 * half) : n; if (n == 0) return (r, a, b);
         void On(string name, int from, int to) { var part = s.Bars.Skip(from).Take(to - from).ToList(); Put(name, 5 * part.Count(v => v > 0) + "'", 5 * part.Count(v => v < 0) + "'"); }
-        On("On top, first half", 0, half); On("On top, second half", half, full); if (full < n) On("On top, extra time", full, n); return (r, a, b);
+        On("Momentum, 1st half", 0, half); On("Momentum, 2nd half", half, full); if (full < n) On("Momentum, ET", full, n); return (r, a, b);
     }
 
     // ---- shots ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -299,11 +299,11 @@ internal static class LastMatchCard
         for (int i = 0; i < 13; i++) if (s.N[i] > 0)
         {
             var q = LastMatchPlan.Cells[i]; float cx = (q.X + q.W / 2) * k, cy = (q.Y + q.H / 2) * v, cw = q.W * k; string x = double.IsNaN(s.Xg[i]) ? "" : Xg(s.Xg[i]) + " xG";
-            if (i == 12) { T(t, cx - cw / 2, cy - 9, cw, $"Further out: {s.N[i]:0}" + (x == "" ? "" : " \u00B7 " + x), 13, Ink, true, 0); continue; }
+            if (i == 12) { T(t, cx - cw / 2, cy - 9, cw, $"Long range: {s.N[i]:0}" + (x == "" ? "" : " \u00B7 " + x), 13, Ink, true, 0); continue; }
             T(t, cx - cw / 2, cy - (x == "" ? 15 : 24), cw, s.N[i].ToString("0", Inv), 21, White, true, 0); if (x != "") T(t, cx - cw / 2, cy + 6, cw, x, 12.5f, 0xDBE2EA, false, 0);
         }
         if (s.Any && s.N.All(n => !(n > 0))) T(t, 0, ph / 2 - 10, w, "No shots", 14, Words, false, 0);
-        var u = Tile(page, "key", Pad, y0 + ph + 8, w, 20); T(u, 0, 0, w - 170, "Shots from each area, brighter where the xG is higher", 13, Grey); T(u, w - 170, 0, 170, f.Theirs ? "Our goal at the top" : "Their goal at the top", 13, Grey, false, 1);
+        var u = Tile(page, "key", Pad, y0 + ph + 8, w, 20); T(u, 0, 0, w - 170, "Shots by area. Brighter: higher xG", 13, Grey); T(u, w - 170, 0, 170, f.Theirs ? "Our goal at the top" : "Their goal at the top", 13, Grey, false, 1);
         Says(page, w, h, s.Says);
     }
 
@@ -321,6 +321,6 @@ internal static class LastMatchCard
                 float b = R(w * (float)Math.Clamp(v / all, 0, 1)); if (b > 0) t.Add(new Bx { Y = y + 22, W = Math.Max(5, b), H = 5, Round = 2.5f, Fill = f.Side.Ink }); y += 37;
             }
         }
-        Part("What came of them", ("Goals", s.Goals), ("Saved", s.Saved), ("Blocked", s.Blocked), ("Missed", s.Missed)); Part("How they were taken", ("With feet", s.Feet), ("With head", s.Head), ("Direct set pieces", s.Direct));
+        Part("Shot outcome", ("Goals", s.Goals), ("Saved", s.Saved), ("Blocked", s.Blocked), ("Missed", s.Missed)); Part("Shot type", ("Foot", s.Feet), ("Header", s.Head), ("Direct set pieces", s.Direct));
     }
 }

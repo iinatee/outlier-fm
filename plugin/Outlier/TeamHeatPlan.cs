@@ -204,16 +204,15 @@ internal sealed class TeamHeatPlan
     }
 
     // Where they were more than anywhere else: the pitch in six lengthwise by three across
-    public string Says(bool ours)
+    public string Says()
     {
         if (Sum == null || Players == 0) return "";
         var z = new double[18];
         for (int i = 0; i < Sum.Length; i++) z[(int)((i / Along + 0.5f) * 3f / Across) * 6 + (int)((i % Along + 0.5f) * 6f / Along)] += Sum[i];
         if (Turned) Array.Reverse(z);
         int best = 0; for (int i = 1; i < 18; i++) if (z[i] > z[best]) best = i;
-        string we = ours ? "We" : "They", own = ours ? "our own" : "their own", other = ours ? "their" : "our"; int side = best / 6, far = best % 6;
-        string where = far switch { 0 or 1 => "deep in " + own + " half", 2 => "just inside " + own + " half", 3 => $"just inside {other} half", 4 => $"well into {other} half", _ => $"close to {other} goal" };
-        if (side == 1 && far < 2) return $"{we} were most often in front of {own} goal.";
-        return $"{we} were most often {(side == 0 ? "on the left" : side == 1 ? "in the middle" : "on the right")}, {where}.";
+        int side = best / 6, far = best % 6;
+        string where = far switch { 0 => "own box area", 1 => "own third", 2 => "own half", 3 => "opposition half", 4 => "attacking third", _ => "opposition box area" };
+        return $"Most time spent: {(side == 0 ? "left" : side == 1 ? "centre" : "right")}, {where}.";
     }
 }

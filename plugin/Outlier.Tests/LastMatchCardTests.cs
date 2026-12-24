@@ -57,16 +57,16 @@ public class LastMatchCardTests
     public void The_story_counts_the_score_and_the_halves()
     {
         var w = Words(Page("opened-story")); foreach (string s in new[] { "0 - 1", "0 - 2", "1 - 2", "1 - 3", "1 - 4", "1 - 5", "9'", "Renzo (pen)", "xG to 45'", "1.48", "2.45", "40'", "5'", "Groningen" }) Assert.Contains(s, w);
-        Assert.Contains("On top, extra time", Words(Page("opened-story-many")));
+        Assert.Contains("Momentum, ET", Words(Page("opened-story-many")));
         var (rows, us, them) = LastMatchCard.Halves(new OpenedStory { Length = 98, Bars = new[] { 1f, 1, 1, 1, 1, 0, -1, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } });
-        Assert.Equal(new[] { "On top, first half", "On top, second half" }, rows); Assert.Equal(new[] { "25'", "45'" }, us); Assert.Equal(new[] { "15'", "0'" }, them);
+        Assert.Equal(new[] { "Momentum, 1st half", "Momentum, 2nd half" }, rows); Assert.Equal(new[] { "25'", "45'" }, us); Assert.Equal(new[] { "15'", "0'" }, them);
     }
 
     [Fact]
     public void What_FM_does_not_say_is_not_shown_as_nought()
     {
         var f = new OpenedFacts { Kind = "shots" }; f.Us.Name = "Us"; f.Them.Name = "Them"; f.Us.Shots.All = 4; var w = Words(LastMatchCard.Build(f, 968, 640));
-        Assert.Contains("-", w); Assert.DoesNotContain("What came of them", w); Assert.DoesNotContain("0", w);
+        Assert.Contains("-", w); Assert.DoesNotContain("Shot outcome", w); Assert.DoesNotContain("0", w);
     }
 
     [Fact]

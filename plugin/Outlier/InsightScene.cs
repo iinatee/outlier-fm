@@ -127,7 +127,7 @@ internal static class InsightScene
     {
         X = x, Y = y, W = w, H = h, Own = b.Own, Title = b.Name ?? (b.Own ? "Us" : "Club"), Shape = shape,
         Rows = { (p.Head, Fig(p, b.V)), ("League average", Fig(p, p.Mean)), ("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}") },
-        Note = p.LowerBetter ? "Lower is better here." : "",
+        Note = p.LowerBetter ? "Lower is better." : "",
     };
 
     // Opened: a row a club with its name and figure, where every row has the height for them.
@@ -210,7 +210,7 @@ internal static class InsightScene
         float y = h - fs * LineH - (big ? 6 : 2), x = a.X;
         x = Key(s, x, y, fs - 0.5f, CGood, p.UpName);
         x = Key(s, x, y, fs - 0.5f, CLow, p.DownName);
-        string order = "Best difference first";
+        string order = "Sorted by difference";
         if (x + WidthOf(order, fs - 0.5f) < a.R) Put(s, a.R, y, order, fs - 0.5f, CMuted, 1);
     }
 
@@ -293,8 +293,8 @@ internal static class InsightScene
         }, d =>
         {
             var r = new List<(string, string)> { (p.YName, Insight.Fmt(d.Y, 1) + "%"), ("League", Insight.Fmt(p.Mean, 1) + "%"), (p.XName, Insight.Fmt(d.X, p.Limits ? 0 : 1)) };
-            if (p.Limits) { var (l, u) = Insight.LimitsAt(p.Mean, d.X); r.Add(("95% range for that many", $"{Insight.Fmt(l, 0)}\u2013{Insight.Fmt(u, 0)}%")); }
-            return (r, !p.Limits ? "" : Math.Abs(d.Z) < Insight.Z95 ? "Within normal variation." : (d.Z > 0 != p.LowerBetter ? "Clearly better" : "Clearly worse") + " than the league, beyond chance.");
+            if (p.Limits) { var (l, u) = Insight.LimitsAt(p.Mean, d.X); r.Add(("Normal range (95%)", $"{Insight.Fmt(l, 0)}\u2013{Insight.Fmt(u, 0)}%")); }
+            return (r, !p.Limits ? "" : Math.Abs(d.Z) < Insight.Z95 ? "Within the normal range." : (d.Z > 0 != p.LowerBetter ? "Above" : "Below") + " league average, outside the normal range.");
         });
         float y = h - fs * LineH - (big ? 6 : 2);
         Put(s, full.R, y, p.XName + " \u2192", fs - 0.5f, CMuted, 1);
@@ -345,7 +345,7 @@ internal static class InsightScene
         foreach (var q in spots.OrderBy(q => q.D.Own ? 1 : 0))
         {
             var (rows, note) = tip(q.D);
-            s.Hits.Add(new Hit { X = q.X, Y = q.Y, R = 10f, Own = q.D.Own, Title = q.D.Name ?? (q.D.Own ? "Ours" : "Not named yet"), Rows = rows, Note = note, Shape = s.Shapes.Count });
+            s.Hits.Add(new Hit { X = q.X, Y = q.Y, R = 10f, Own = q.D.Own, Title = q.D.Name ?? (q.D.Own ? "Ours" : "Name not loaded"), Rows = rows, Note = note, Shape = s.Shapes.Count });
             uint c = col(q.D);
             s.Shapes.Add(new Shape { Op = Op.Circle, X = q.X, Y = q.Y, W = q.D.Own ? ro : r, Rgb = c, A = q.D.Own || c != CMuted ? 1f : 0.7f });
             if (q.D.Own) s.Shapes.Add(new Shape { Op = Op.Ring, X = q.X, Y = q.Y, W = ro + 1.5f, Rgb = CWhite, A = 1f, Width = 1.3f });
@@ -469,7 +469,7 @@ internal static class InsightScene
                 var d = i < others.Count ? others[i] : o;
                 float x = X(v(d)), yy = cy + (d.Own ? 0 : off[i]);
                 int rank = 1 + p.Dots.Count(q => flip ? v(q) < v(d) : v(q) > v(d));
-                s.Hits.Add(new Hit { X = x, Y = yy, R = 9f, Own = d.Own, Title = d.Name ?? (d.Own ? "Ours" : "Not named yet"), Shape = s.Shapes.Count, Rows = { (name, Insight.Fmt(v(d), Insight.Dp(v(d)))), ("Average", Insight.Fmt(mean, Insight.Dp(mean))), ("Rank", $"{Insight.Ord(rank)} of {p.Dots.Count}") } });
+                s.Hits.Add(new Hit { X = x, Y = yy, R = 9f, Own = d.Own, Title = d.Name ?? (d.Own ? "Ours" : "Name not loaded"), Shape = s.Shapes.Count, Rows = { (name, Insight.Fmt(v(d), Insight.Dp(v(d)))), ("Average", Insight.Fmt(mean, Insight.Dp(mean))), ("Rank", $"{Insight.Ord(rank)} of {p.Dots.Count}") } });
                 s.Shapes.Add(new Shape { Op = Op.Circle, X = x, Y = yy, W = d.Own ? 5.2f : 3.6f, Rgb = d.Own ? p.Mark : CMuted, A = d.Own ? 1f : 0.75f });
                 if (d.Own) s.Shapes.Add(new Shape { Op = Op.Ring, X = x, Y = yy, W = 6.7f, Rgb = CWhite, A = 1f, Width = 1.3f });
             }
