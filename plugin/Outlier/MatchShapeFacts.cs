@@ -57,6 +57,12 @@ internal static class ShapeRule
         return l;
     }
 
+    // Where our page begins. FM's engine gives a page that isn't shown yet no place (0): 0.21.3 and 0.21.4 took that for a page lying on FM's pitch, waited for it
+    // to move away and never showed ours. Till it is shown, its place is the one it has been given
+    internal static float Begins(bool shown, float seen, float panel, float given) => shown ? seen : panel + given;
+    // Whether its place has stood long enough to show it; FM's page is held out of sight for a moment only
+    internal static bool Settled(float still, float since) => still > 0.08f || since > 0.5f;
+
     // FM's list has others on the pitch than play: changes wait, or have been confirmed and wait for the next break. The places of before are kept till then
     internal static bool Moving(ShapeFacts f) => f.Men.Exists(m => m.On != m.Planned && m.Slot > ShapeMan.Unsaid && !m.Went && !m.M.Red);
 

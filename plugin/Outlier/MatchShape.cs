@@ -44,12 +44,12 @@ internal static class MatchShape
     private sealed class Page
     {
         public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1; public List<VisualElement> Grass, Frames; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks, _small;
-    private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
+    private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
     internal static bool Up => _p is { Shown: true };
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
@@ -146,16 +146,17 @@ internal static class MatchShape
         // one pitch or both: ours makes room at once
         if (there && p.Pitch.worldBound.xMax is var edge && !Set(edge, p.Edge)) { p.Edge = edge; p.NextRoom = 0; }
         if (there && p.Host != null && Over(p, now)) return;
-        if (there && (now >= p.NextRoom || !p.Dressed)) { p.NextRoom = now + (p.Built ? 0.25f : 0.02f); Dress(p, now); Room(p, s, now); if (_p != p) return; }
+        if (there && (now >= p.NextRoom || !p.Dressed)) { p.NextRoom = now + (p.Shown ? 0.25f : 0.02f); Dress(p, now); Room(p, s, now); if (_p != p) return; }
         if (p.Host == null) return;
         if (there && !p.Built && now - p.Since > Patient) { Note("FM hasn't said who plays: FM's page stays"); Leave(); return; }
-        if (there && p.Built && (p.Shown || p.OverAt < 0))
+        // FM's row on top gets its height in steps (100 to 125 units in the first tenths of a second): ours comes on once its place has stopped moving
+        if (there && p.Built && (p.Shown || p.OverAt < 0 && ShapeRule.Settled(now - p.RoomAt, now - p.Since)))
         {
             if (p.GoneAt >= 0) { if (p.Shown && _blinks++ < 5) Note($"FM's page was away for {(now - p.GoneAt) * 1000:0} ms: ours stayed"); p.GoneAt = -1; }
             // FM's table goes on under ours, out of sight
             if (!p.Hid) { p.Hid = true; Put(p, p.Table, q => q.opacity = 0, q => { q.opacity = StyleKeyword.Null; q.translate = StyleKeyword.Null; }); }
             if (p.Shown) return;
-            p.Shown = true; p.Host.style.display = DisplayStyle.Flex; Unveil(p);
+            p.Shown = true; p.Host.style.display = DisplayStyle.Flex; Unveil(p); if (_blinks < 3) Note($"shown {(now - p.From) * 1000:0} ms after FM opened its page");
         }
         else if (p.Shown && !there)
         {
@@ -181,7 +182,7 @@ internal static class MatchShape
             Bare(p.Pitch, 0); p.Dressed = true;
         }
         p.PH = high; Column(p);
-        if (p.Nav?.panel == null) Nav(p); else if (now > p.NavAt) { p.NavAt = now + (p.Built ? 2f : 0.02f); Fit(p); }
+        if (p.Nav?.panel == null) Nav(p); else if (now > p.NavAt) { p.NavAt = now + (p.Shown ? 2f : 0.02f); Fit(p); }
         if (p.Line?.panel == null && p.Host != null) { p.Line = p.Panel.Q("OlrWaitLine", (string)null); p.Words = p.Panel.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); }
     }
     // The column FM's pitch stands in, as wide as the pitch and no wider. FM lets it grow over the whole page while its table is laid out (always with both
@@ -210,7 +211,7 @@ internal static class MatchShape
     // than a moment, for whatever reason, FM gets its whole page back. True: it has it
     private static bool Over(Page p, float now)
     {
-        float left = p.Host.worldBound.xMin, right = p.Pitch.worldBound.xMax; if (float.IsNaN(left + right)) return false;
+        float left = ShapeRule.Begins(p.Shown, p.Host.worldBound.xMin, p.Panel.worldBound.xMin, p.X), right = p.Pitch.worldBound.xMax; if (float.IsNaN(left + right)) return false;
         if (p.Grass != null) foreach (var g in p.Grass) if (g.panel != null && g.areAncestorsAndSelfDisplayed && g.worldBound.width > 1) right = Math.Max(right, g.worldBound.xMax);
         if (right <= left + 1) { p.OverAt = -1; return false; }
         if (p.OverAt < 0) { p.OverAt = now; return false; }
@@ -302,7 +303,7 @@ internal static class MatchShape
             return;
         }
         if (p.SmallAt >= 0) { if (_small++ < 12) Note($"room again after {(now - p.SmallAt) * 1000:0} ms"); p.SmallAt = -1; }
-        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; p.Wide = MatchShapePlan.Wide(w / k);
+        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; p.RoomAt = now; p.Wide = MatchShapePlan.Wide(w / k);
         if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, all.width, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; p.View.Show(MatchShapePlan.Build(s.F, w / k, h / k).Zoom(k)); s.New.Clear(); if (!p.Shown) p.Built = false; p.Card.Shut();

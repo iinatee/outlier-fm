@@ -176,6 +176,17 @@ public class MatchShapeTests
         InlineData(8, -1, -1, 8, true, true, true), InlineData(-2, -2, -2, -2, true, true, true), InlineData(-2, -2, -2, -2, false, false, false)]
     public void APressIsTakenWhenAPlaceChanges(int offWas, int offIs, int onWas, int onIs, bool waited, bool waits, bool took) => Assert.Equal(took, ShapeRule.Took(offWas, offIs, onWas, onIs, waited, waits));
 
+    // The run of 0.21.4: FM's pitch to 510, our page given 524 and not shown yet, so without a place in FM's engine (0). It has to come on
+    [Fact]
+    public void APageNotShownYetBeginsWhereItWasPut()
+    {
+        Assert.True(ShapeRule.Begins(false, 0, 0, 524) > 510); Assert.True(ShapeRule.Begins(false, 0, 30, 494) > 510);
+        Assert.Equal(480, ShapeRule.Begins(true, 480, 0, 524));                  // shown: where it really is
+    }
+
+    [Theory, InlineData(0.02f, 0.1f, false), InlineData(0.09f, 0.2f, true), InlineData(0.02f, 0.6f, true)]
+    public void ItComesOnOnceItsPlaceStands(float still, float since, bool shown) => Assert.Equal(shown, ShapeRule.Settled(still, since));
+
     // Two seconds may go by from the mouse to the choice in FM's list, and a round may end without FM's answers
     [Theory, InlineData(2.9f, 5, false), InlineData(3.1f, 0, false), InlineData(3.1f, 1, false), InlineData(3.1f, 2, true), InlineData(7.9f, 1, false), InlineData(8.1f, 0, true)]
     public void FmHasItsTimeToTakeAPress(float since, int rounds, bool late) => Assert.Equal(late, ShapeRule.Late(since, rounds));
