@@ -22,6 +22,27 @@ internal static class MatchGrids
         { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
+    // a side's pitch opened large, the whole team and one player on each, as at the end of a match with two changes; wide-tall: as high as the reports have it
+    internal static StageFacts Over()
+    {
+        var f = Roled(Late()); var s = f.Now.Away; f.Now.Minute = 90; var r = new System.Random(3);
+        foreach (var m in f.Now.Home.Men.Concat(s.Men)) foreach (int k in new[] { NowRule.Pass, NowRule.PassOf, NowRule.Km, NowRule.Tackle, NowRule.TackleOf, NowRule.Air, NowRule.AirOf, NowRule.Press, NowRule.Lost, NowRule.Sprint, NowRule.Cut, NowRule.Clear, NowRule.Won, NowRule.Forward }) m.V[k] = System.Math.Round(m.V[k] * 2.7, k == NowRule.Km ? 1 : 0);
+        void Of(NowMan m, int shots, int on, double xg) { m.V[NowRule.Shot] = shots; m.V[NowRule.OnGoal] = on; m.V[NowRule.Xg] = xg; m.Goals = 0; }
+        foreach (var m in s.Men) Of(m, 0, 0, 0); NowMan No(int n) => s.Men.Concat(s.Rest).First(q => q.No == n);
+        foreach (var (line, off, at) in new[] { ("3|Gilberto|f_gilberto|DCR|6.9 99|14 16 0 0 3.2 1 1 1 1 2 3 1 0 0 0 0", 5, 61), ("18|Cristián Cáceres|t_caceres|ST|7.3 98|6 9 1 0 2.7 0 1 0 1 2 5 2 0 0 1 0", 9, 70) })
+        { var m = MatchStages.M(line, false); m.On = at; m.V[NowRule.Sprint] = 7; int i = s.Men.FindIndex(q => q.No == off); s.Men[i].Off = at; m.Role = s.Men[i].Role; foreach (int k in new[] { NowRule.Pass, NowRule.PassOf, NowRule.Km }) s.Men[i].V[k] = System.Math.Round(s.Men[i].V[k] * at / 90, k == NowRule.Km ? 1 : 0); s.Rest.Add(s.Men[i]); s.Men[i] = m; }
+        Of(No(7), 2, 1, .23); Of(No(10), 2, 1, .10); Of(No(9), 3, 2, .56); Of(No(18), 1, 1, .31); Of(No(13), 1, 0, .02); No(9).Goals = 1; No(18).Goals = 1; return f;
+    }
+    private static readonly NowShot[] Nine = { S(8, 7, 9, .04), S(19, 9, 4, .17, 1), S(27, 10, 10, .03), S(34, 9, 2, .08), S(48, 13, 11, .02), S(55, 9, 4, .31, 2), S(63, 7, 4, .19, 1), S(77, 18, 3, .31, 2), S(84, 10, 6, .07, 1) };
+    private static NowShot S(int min, int no, int cell, double xg, int how = 0) => new() { Minute = min, No = no, Cell = cell, Xg = xg, OnGoal = how > 0, Goal = how == 2 };
+    internal static IEnumerable<(string, Bx)> Wides()
+    {
+        foreach (bool tall in new[] { false, true }) foreach (var (v, who) in new[] { ("shape", 14), ("net", 25), ("shots", 9), ("heat", 7) }) foreach (int no in new[] { 0, who })
+        {
+            var f = Over(); var h = f.Now.Away.Heat; var plan = new TeamHeatPlan { Turn = h.Turned }; foreach (var (n, g) in h.Grids) if (no == 0 || n == no) plan.Add(g, 65, 100); var (_, _, w, hh) = MatchGrid.ManAt(W, H, false);
+            var p = MatchWide.Build(f, false, v, no, w, tall ? 872 : hh, Nine, plan.Lying()); p.Fill = 0x0D131A; yield return ($"wide-{(tall ? "tall-" : "")}{v}-{(no == 0 ? "team" : "man")}", p);
+        }
+    }
     // what stands beside a highlight, one page for each tab, and Tactics (without FM's own pitch)
     internal static IEnumerable<(string, Bx)> Beside()
     {
