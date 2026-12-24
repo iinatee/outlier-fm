@@ -112,7 +112,7 @@ internal static class MatchPensPlan
             var m = l[i]; var q = m.M; string id = m.No.ToString(Inv); var r = Row(into, y0 + i * rh, iw, rh, i); float fd = Math.Min(28, rh - 3); int place = PenRule.Place(f, m); Pill(r, 14, md, 58, Math.Min(22, rh - 4), m.On ? Pos(q) : "Bench", m.On ? Spots.Colour(q.Pos) : 0x33404F, 12, m.On ? White : Soft);
             r.Add(new Bx { X = 100, Y = md - fd / 2, W = fd, H = fd, Face = q.P }); r.Add(new Bx { X = 136, Y = md - 11, W = FaceIcon, H = 22, Icon = q.P }); ReportPlan.Fit(r, 157, md - z * 0.7f, pen - 170, Wide(q.P.Name, 10.5f, true) > pen - 170 ? q.Says : q.P.Name == "" ? q.Says : q.P.Name, z, White, true);
             foreach (var (bx, v) in new[] { (pen, m.At.Taking), (calm, m.At.Calm) }) { Bar(r, bx, md, bar, v, 20, Skill(v)); T(r, bx + bar + 6, md - z * 0.7f, 28, Said(v), z + 0.5f, Skill(v), true, 1); }
-            T(r, sea, md - z * 0.7f, 100, m.At.Season == "" ? "-" : m.At.Season, z, m.At.Season == "" ? Mute : White); Fitness(r, con, md, q.Fit, id + "f"); ReportPlan.Fit(r, mood, md - z * 0.7f, iw - 90 - mood, q.Mood == "" ? "-" : q.Mood, z, q.Mood == "" ? Mute : MatchShapePlan.MoodInk(q.MoodLevel));
+            T(r, sea, md - z * 0.7f, 100, m.At.Season == "" ? "-" : m.At.Season, z, m.At.Season == "" ? Mute : White); Fitness(r, con, md, q.Fit, id + "f"); MatchShapePlan.Mood(r, mood, rh, iw - 96 - mood, z, q);
             r.Add(new Bx { X = 6, W = iw - 96, H = rh, Round = 5, Do = "man:" + q.Id, Lit = true });
             if (place >= 0) T(r, iw - 84, md - z * 0.7f, 70, NowRule.Nth(place + 1), z + 0.5f, 0x9DC3F0, true, 0); else MatchDayPlan.Press(r, iw - 80, md - (rh - 3) / 2, 62, rh - 3, "Add", "add:" + id, false);
         }

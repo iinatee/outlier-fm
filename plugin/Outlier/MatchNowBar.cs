@@ -25,9 +25,9 @@ internal static partial class MatchNow
     {
         public VisualElement El, Squad; public readonly List<object> Kept = new(); public Action Undo = () => { }; public float NextFind, NextArea; public bool Told;
         public bool Held; public SIDropdown Chosen, Menu; public ClubAsk A; public int No = -1; public float At;      // Held: FM isn't to hear of this press; Chosen: whose cell it was
-        public VisualElement Host; public ClubView Skip; public string Says; public float High = 40;
+        public VisualElement Host, Rest; public ClubView Skip; public string Says; public float High = 40;
         public float PressedAt = -1, NextPress; public int Presses;
-        public void End() { try { Undo(); } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); } catch { } }
+        public void End() { try { Undo(); } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); Rest?.RemoveFromHierarchy(); } catch { } }
     }
 
     // Every frame of a match, whether our page is there or a highlight
@@ -37,7 +37,7 @@ internal static partial class MatchNow
         var f = p.Foot ??= new Foot();
         if ((f.El?.panel == null || f.Squad?.panel == null) && now >= f.NextFind) { f.NextFind = now + 0.3f; Footed(p, f); }
         if (f.Menu is { } menu) { f.Menu = null; if (menu.panel != null && menu.enabledInHierarchy) menu.ShowDropdown(); }
-        Picked(p, m, f, now);
+        Picked(p, m, f, now); Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
         Replay(p, m, f, now); Opposing(p, now);
     }
@@ -48,6 +48,16 @@ internal static partial class MatchNow
         if (p.Card == null) { BlackBox.Made(Part); p.Card = new StageCard(Part, what => { if (what.StartsWith("say:", StringComparison.Ordinal)) Say(p, what); }); }
         if (p.Card.Host.hierarchy.parent?.Pointer != p.Root.Pointer) p.Root.hierarchy.Add(p.Card.Host); else if (p.Root.hierarchy[p.Root.hierarchy.childCount - 1].Pointer != p.Card.Host.Pointer) p.Card.Host.BringToFront();
         Area(p, p.Foot); return p.Card;
+    }
+
+    // Everything beside the card, under FM's commentary and its squad bar. While a match is paused there is no commentary and nothing there to press: a press
+    // reached nobody, and the card stayed (0.21.5)
+    private static void Beside(Page p, Foot f)
+    {
+        bool open = p.Card is { Open: not "" }; if (!open && f.Rest == null) return;
+        if (f.Rest == null) { f.Rest = new VisualElement { name = "olr-match-card-rest", pickingMode = PickingMode.Position }; var s = f.Rest.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; }
+        int at = open && f.El?.hierarchy.parent?.Pointer == p.Root.Pointer ? Below(p) : -1; bool there = f.Rest.hierarchy.parent != null;
+        if (at < 0) { if (there) f.Rest.RemoveFromHierarchy(); } else if (!there) p.Root.hierarchy.Insert(at, f.Rest);
     }
 
     // From the top of FM's page down to its commentary: the squad bar stays in reach for the next one
@@ -81,7 +91,7 @@ internal static partial class MatchNow
         {
             if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || CellAt(f, e.position) != null) return;
             card.Shut();
-        }, p.Root);
+        }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
         Listen<PointerDownEvent>(e =>
         {

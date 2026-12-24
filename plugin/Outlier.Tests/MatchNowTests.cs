@@ -247,4 +247,30 @@ public class MatchNowTests
         Assert.Equal("Roda, since half time.", NowRule.OnTop(new[] { -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, .4f, .5f, .6f }, 59, "Roda", "Ajax"));
         Assert.Equal("Ajax, from the start.", NowRule.OnTop(new[] { -.5f, -.4f }, 9, "Roda", "Ajax")); Assert.Equal("", NowRule.OnTop(Array.Empty<float>(), 3, "Roda", "Ajax"));
     }
+
+    [Fact]
+    public void ASideIsOnTopOnceAStretchIsOver()
+    {
+        // 0.21.5, minute 31: "on top since the 31st minute"
+        Assert.Equal("Roda, from the start.", NowRule.OnTop(new[] { -.4f, -.6f, -.4f, -.8f, -.8f, -.3f, 1f }, 31, "Ajax", "Roda")); Assert.Equal("Ajax, since the 31st minute.", NowRule.OnTop(new[] { -.4f, -.6f, -.4f, -.8f, -.8f, -.3f, 1f }, 35, "Ajax", "Roda"));
+        Assert.Equal("", NowRule.OnTop(new[] { .4f }, 3, "Ajax", "Roda"));
+    }
+
+    // The table of 0.21.5 as FM gave it at 0-0 and after 0-2 (Roda play at Groningen)
+    private static List<NowRow> Live(params (string Team, double P, double Diff, double Points)[] l) => l.Select((r, i) => new NowRow { Team = new Named { Name = r.Team }, Place = i + 1, Zone = i < 1 ? 1 : 0, Played = r.P, Diff = r.Diff, Points = r.Points }).ToList();
+    private static string Say(List<NowRow> l) => string.Join(", ", l.Select(r => $"{r.Place} {r.Team.Name} {r.Diff} {r.Points}"));
+    [Fact]
+    public void TheLiveTableHasTheScoreBeforeFmsOwnDoes()
+    {
+        var level = Live(("Ajax", 8, 12, 20), ("Roda", 7, 19, 19), ("AZ", 8, 10, 16), ("NAC", 8, 4, 11), ("Groningen", 8, -2, 11), ("ADO", 8, -1, 10), ("Cambuur", 8, -5, 10)); (double, double)? was = (-2, 19);
+        Assert.Same(level, NowTable.Now(level, "Groningen", "Roda", was, 0, 0)); Assert.Same(level, NowTable.Now(level, "Groningen", "Roda", null, 0, 1));
+        var one = NowTable.Now(level, "Groningen", "Roda", was, 0, 1); Assert.Equal("1 Roda 20 21, 2 Ajax 12 20, 3 AZ 10 16, 4 NAC 4 11, 5 ADO -1 10, 6 Groningen -3 10, 7 Cambuur -5 10", Say(one));
+        Assert.Equal((1, 1), (one[0].Move, one[0].Zone)); Assert.Equal((-1, 0), (one[1].Move, one[1].Zone)); Assert.Equal((-1, 1), (one[5].Move, one[4].Move)); Assert.Equal(19, level[1].Points);
+        // FM's own table with 0-2 in it: as it is; with the own goal of 1-2 still to come: only the goals
+        var two = Live(("Roda", 7, 21, 21), ("Ajax", 8, 12, 20), ("AZ", 8, 10, 16), ("NAC", 8, 4, 11), ("ADO", 8, -1, 10), ("Groningen", 8, -4, 10), ("Cambuur", 8, -5, 10)); Assert.Same(two, NowTable.Now(two, "Groningen", "Roda", was, 0, 2));
+        Assert.Equal("1 Roda 20 21, 2 Ajax 12 20, 3 AZ 10 16, 4 NAC 4 11, 5 ADO -1 10, 6 Groningen -3 10, 7 Cambuur -5 10", Say(NowTable.Now(two, "Groningen", "Roda", was, 1, 2)));
+        Assert.Equal("1 Ajax 12 20, 2 Roda 19 19, 3 AZ 10 16, 4 NAC 4 11, 5 Groningen -2 11, 6 ADO -1 10, 7 Cambuur -5 10", Say(NowTable.Now(two, "Groningen", "Roda", was, 2, 2)));
+        // two that don't add up, or a club that isn't in it: FM's
+        level[1].Diff = 18; Assert.Same(level, NowTable.Now(level, "Groningen", "Roda", was, 0, 1)); Assert.Same(two, NowTable.Now(two, "Groningen", "Ajaz", was, 0, 1));
+    }
 }

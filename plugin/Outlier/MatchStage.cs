@@ -105,7 +105,7 @@ internal static partial class MatchStage
         }
         else
         {
-            var told = all.GroupBy(e => e.Who).Select(g => (g.Key, At: string.Join(", ", g.Select(e => e.Minute + "'")))).ToList(); string said = ""; float size = 14, most = Math.Min(tw, (iw - 900) / 2 - tx - 14) - 40;
+            var told = all.GroupBy(e => e.Who).Select(g => (g.Key, At: string.Join(", ", g.Select(e => e.Minute + "'" + (e.Kind == NowKind.Own ? " (own goal)" : ""))))).ToList(); string said = ""; float size = 14, most = Math.Min(tw, (iw - 900) / 2 - tx - 14) - 40;
             // all of them where they fit; else in short, and the first ones as a number
             for (int skip = 0; skip < told.Count; skip++)
             {
@@ -404,15 +404,17 @@ internal static partial class MatchStage
         if (f.AdviceOf > 1) { ClubPlan.Arrow(t, iw - 32, f.Now.TipOn ? "tip:next" : null, false); ClubPlan.Arrow(t, iw - 116, f.Now.TipBack ? "tip:back" : null, true); T(t, iw - 90, 9, 58, $"{f.AdviceAt} of {f.AdviceOf}", 13, Soft, false, 0); }
         const float face = 46; bool by = f.Adviser.Is; float tx = by ? 14 + face + 12 : 16, tw = iw - tx - 14, ty = by ? 33 : 13;
         if (by) { t.Add(new Bx { X = 14, Y = HeadH + 13, W = face, H = face, Face = f.Adviser }); T(t, tx, HeadH + 11, tw, f.Adviser.Name, 14, White, true, -1, f.Adviser); }
-        float bw = Wide("Do it", 14, true) + 40, bx = 14 + (f.Now.TipCan ? bw + 8 : 0) + (f.Now.TipHas ? 112 : 0), beside = iw - bx - 14; bool does = f.Does != "", above = does && Wide(f.Does, 12) > beside;
+        const string so = "Already set"; bool set = f.Now.TipSet, can = f.Now.TipCan && !set;
+        float bw = set ? 24 + Wide(so, 14, true) + 6 : Wide("Do it", 14, true) + 40, bx = 14 + (can || set ? bw + 8 : 0) + (f.Now.TipHas ? 112 : 0), beside = iw - bx - 14; bool does = f.Does != "", above = does && Wide(f.Does, 12) > beside;
         float z = 13.5f, room = h - 55 - HeadH - ty - (above ? 22 : 0); string said = f.Advice; float High() => ReportPlan.High(ReportPlan.Lines(said, z, tw), z);
         while (z > 11 && High() > room) z -= 0.5f;
         // longer than any of FM's: sentence by sentence as far as there is room, all of it under the mouse
         while (High() > room && said.TrimEnd('.', '!', '?').LastIndexOfAny(new[] { '.', '!', '?' }) is > 0 and var end) said = said[..(end + 1)];
         t.Add(new Bx { X = tx, Y = HeadH + ty, W = tw, H = room, Text = said, Size = z, Ink = Txt, Wrap = true, TipTitle = said == f.Advice ? null : f.Advice, Tip = said == f.Advice ? null : new() });
         // what can't be done from here (a score from another ground) can only be read and put away
-        if (f.Now.TipCan) MatchDayPlan.Press(t, 14, h - 49, bw, 34, "Do it", "tip:do", true);
-        if (f.Now.TipHas) MatchDayPlan.Press(t, f.Now.TipCan ? 22 + bw : 14, h - 49, 100, 34, "Dismiss", "tip:off", false);
+        if (set) { MatchDayPlan.Tick(t, 14, h - 41, 18, 0x6FE0A2); T(t, 38, h - 42, bw - 24, so, 14, 0x6FE0A2, true); }
+        if (can) MatchDayPlan.Press(t, 14, h - 49, bw, 34, "Do it", "tip:do", true);
+        if (f.Now.TipHas) MatchDayPlan.Press(t, can || set ? 22 + bw : 14, h - 49, 100, 34, "Dismiss", "tip:off", false);
         if (does) { if (above) ReportPlan.Fit(t, 16, h - 74, iw - 32, f.Does, 13, Soft); else ReportPlan.Fit(t, bx, h - 42, beside, f.Does, 13, Soft); }
     }
 }

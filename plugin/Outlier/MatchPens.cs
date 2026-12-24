@@ -183,7 +183,7 @@ internal sealed class MatchPens : MatchTool
                 int i = Of(f, c); if (i < 0) { Failed($"{c.Kind} of {c.No}: not in the list"); return; }
                 if (c.Kind == "move" && i == Math.Clamp(c.To, 0, f.Takers.Count - 1)) { Done($"move of {c.No}: is there already"); return; }
                 if (Row(f, i, out int off) is not { } row) return;
-                if (c.Kind == "off") { if (off >= 0 && off < row.hierarchy.childCount && Button(row.hierarchy[off]) is { } x) Press(x); }
+                if (c.Kind == "off") { if (MatchTable.Cell(row, off) is { } cell && Button(cell) is { } x) Press(x); }
                 else if (Button(row.Q(c.To < i ? "upenabled" : "downenabled", (string)null)) is { } arrow) Press(arrow);
                 break;
         }

@@ -54,6 +54,34 @@ internal sealed class NowEvent { public int Minute; public bool Home; public Now
 
 internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
 
+// The live table between two of FM's own. FM works its table out afresh a good while after a goal (0.21.5: six minutes of the match, and not at all while it is
+// paused), whoever asks; till then the two clubs of this match are put where the score has them. What FM's table already has of the match is read off the
+// goal differences: Level is what they were before a goal had fallen, and FM's table counts the match as a draw from the start
+internal static class NowTable
+{
+    internal static bool Scores(NowEvent e) => e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen;
+    private static int Worth(int d) => d > 0 ? 3 : d == 0 ? 1 : 0;
+
+    // rows: FM's, in their order, all of them. Those that change come back as rows of their own. Anything that doesn't add up: FM's table as it is
+    internal static List<NowRow> Now(List<NowRow> rows, string home, string away, (double Home, double Away)? level, int goals, int against)
+    {
+        if (level is not { } was || rows.Find(r => r.Team.Name == home) is not { } h || rows.Find(r => r.Team.Name == away) is not { } a || ReferenceEquals(h, a)) return rows;
+        double has = h.Diff - was.Home; int want = goals - against; if (double.IsNaN(has + a.Diff + h.Points + a.Points) || has != was.Away - a.Diff || has == want || Math.Abs(has) > 30) return rows;
+        int d = (int)has; NowRow New(NowRow r, int side) => new() { Team = r.Team, Ours = r.Ours, Played = r.Played, Place = r.Place, Move = r.Move, Zone = r.Zone, Diff = r.Diff + side * (want - d), Points = r.Points + Worth(side * want) - Worth(side * d) };
+        var l = rows.Select(r => ReferenceEquals(r, h) ? New(r, 1) : ReferenceEquals(r, a) ? New(r, -1) : r).ToList();
+        // the others stay in FM's order (what decides between two that are level is FM's to know); each of the two goes where its points and its goals put it
+        foreach (var x in l.Where(r => r.Team == h.Team || r.Team == a.Team).OrderByDescending(r => r.Points).ToList())
+        {
+            int from = l.IndexOf(x), to = from; l.RemoveAt(from);
+            bool Over(NowRow p, NowRow q) => p.Points > q.Points || p.Points == q.Points && p.Diff > q.Diff;
+            while (to > 0 && Over(x, l[to - 1])) to--; while (to < l.Count && Over(l[to], x)) to++;
+            l.Insert(to, x);
+        }
+        // the places keep their colours, whoever stands on them
+        return l.Select((r, i) => r.Place == rows[i].Place && r.Zone == rows[i].Zone ? r : new NowRow { Team = r.Team, Ours = r.Ours, Played = r.Played, Diff = r.Diff, Points = r.Points, Place = rows[i].Place, Zone = rows[i].Zone, Move = Math.Sign(r.Place - rows[i].Place) }).ToList();
+    }
+}
+
 internal sealed class NowFacts
 {
     public readonly NowSide Home = new(), Away = new();
@@ -63,7 +91,7 @@ internal sealed class NowFacts
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
     public readonly List<NowRow> Table = new(); public bool NoTable;
-    public bool TipCan, TipHas, TipBack, TipOn;                               // the dugout: whether what is said can be done, and what stands round it
+    public bool TipCan, TipHas, TipBack, TipOn, TipSet;                               // the dugout: whether what is said can be done, and what stands round it
     public NowSide Of(bool home) => home ? Home : Away;
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
 }
@@ -200,6 +228,8 @@ internal static class NowRule
     internal static string OnTop(IReadOnlyList<float> v, int minute, string home, string away, float[] at = null)
     {
         at ??= Array.Empty<float>(); int n = v.Count; while (n > 0 && minute >= 0 && Begins(at, n - 1) > minute) n--;
+        // a stretch counts once it is over: after its first minute it said that a side was on top since that minute
+        while (n > 0 && minute >= 0 && Begins(at, n) > minute) n--;
         while (n > 0 && Math.Abs(v[n - 1]) < 0.02f) n--;
         if (n == 0) return "";
         float last = v[n - 1] + (n > 1 ? v[n - 2] * 0.6f : 0);

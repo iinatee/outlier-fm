@@ -211,4 +211,25 @@ public class MatchShapeTests
         Assert.Equal(-1, ShapeRule.Pick(recs, slots, 777, 12, true)); Assert.Equal(-1, ShapeRule.Pick(none, slots, 502, 12, false));
         Assert.Equal(0, ShapeRule.Pick(none, slots, 502, 12, true)); Assert.Equal(-1, ShapeRule.Pick(none, slots, 502, -1, true)); Assert.Equal(2, ShapeRule.Pick(recs, slots, -1, 13, true));
     }
+
+    // 0.21.5, minute 31: FM's bar gives no place to the two who came on, and no longer has the two they came on for
+    [Fact]
+    public void WhoCameOnDoesntGoOffAndWhoWentOffIsGone()
+    {
+        var f = AsFm(); var on = f.Of(5); var off = f.Of(10); on.Came = on.Sub = true; on.Slot = -1; on.Held = -1; Assert.True(on.On);
+        Assert.Equal(12, ShapeRule.Eleven(f).Count); ShapeRule.Gone(f, f.Men.Where(m => m != off).Select(m => m.No), f.Men.Where(m => m.On && m != off).Select(m => m.No));
+        Assert.True(off.Went); Assert.False(off.On); Assert.Equal(11, ShapeRule.Eleven(f).Count); Assert.DoesNotContain(off, ShapeRule.Bench(f)); Assert.Empty(ShapeRule.Changes(f)); Assert.False(ShapeRule.Moving(f));
+        // the rows of FM's table have a place for him: taken off again, he goes off like anybody
+        on.Slot = on.Held = 9; Assert.False(ShapeRule.Moving(f)); var next = ShapeRule.Bench(f)[0]; on.Slot = -1; next.Slot = 9; var s = Assert.Single(ShapeRule.Changes(f)); Assert.Equal((on, next), (s.Off, s.On)); Assert.True(ShapeRule.Moving(f));
+    }
+
+    [Theory, InlineData("Struggling to meet personal expectations", 2), InlineData("Motivated", 1), InlineData("Looks motivated and focused", 2)]
+    public void HowHeLooksIsNeverCutOff(string mood, int lines)
+    {
+        foreach (float high in new[] { 30f, 35f })
+        {
+            var r = new Bx { W = 400, H = high }; MatchShapePlan.Mood(r, 0, high, 120, 14, new NowMan { Mood = mood }); var t = Assert.Single(r.Kids); Assert.Equal(mood, t.Text);
+            if (t.Wrap) { Assert.True(ReportPlan.Lines(mood, t.Size, 120) <= lines); Assert.True(t.H <= high + 0.5f && t.Y >= -0.5f && t.Size >= 9); } else Assert.True(Sheet.Wide(mood, t.Size) <= 120);
+        }
+    }
 }
