@@ -56,11 +56,12 @@ internal static class MatchGrids
     }
     private static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }
     private static Bx Low(StageFacts f) { Bench(f); var p = MatchGrid.Strip(f, W, MatchGrid.LowH); p.Fill = 0x2E4A35; return p; }
-    private static readonly (string, string)[] Faces = { ("Trujillo", "f_trujillo"), ("Gilberto", "f_gilberto"), ("Cáceres", "t_caceres"), ("Winklaar", "f_winklaar"), ("Perez", "f_perez"), ("Rodić", "f_rodic"), ("Breant", "f_breant"), ("Misffut", "f_misffut") };
-    private static void Bench(StageFacts f)
+    private static readonly (string, string)[] Seen = { ("Trujillo", "f_trujillo"), ("Gilberto", "f_gilberto"), ("Cáceres", "t_caceres"), ("Winklaar", "f_winklaar"), ("Perez", "f_perez"), ("Rodić", "f_rodic"), ("Breant", "f_breant"), ("Misffut", "f_misffut") };
+    internal static void Roles(StageFacts f) { foreach (var s in new[] { f.Now.Home, f.Now.Away }) foreach (var m in s.Men.Concat(s.Rest)) if (m.Role == "") m.Role = Spots.Line(m.Pos).Row switch { 0 => "BGK", 1 => "BCB", 2 => "WB", 3 => "DLP", 4 => "AP", 5 => "AM", _ => "DLF" }; }
+    internal static void Bench(StageFacts f)
     {
         var s = f.Now.Away; f.Now.Subs = 5; f.Now.Stops = 3; if (s.Rest.Count > 0) return; int i = 0; string[] moods = { "Normal", "Motivated", "Fired up", "Normal", "Frustrated", "Normal", "Motivated", "Looks nervous", "Normal", "Motivated", "Normal" }; int[] level = { 12, 16, 18, 12, 9, 12, 16, 8, 12, 16, 12 }; foreach (var m in s.Men) { m.Mood = moods[i]; m.MoodLevel = level[i++]; }
-        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], Faces.FirstOrDefault(q => p[1].EndsWith(q.Item1)).Item2 ?? ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); }
+        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], Seen.FirstOrDefault(q => p[1].EndsWith(q.Item1)).Item2 ?? ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); }
     }
     internal static Bx Page(StageFacts f, float w = W, float h = H) { var p = MatchGrid.Build(f, w, h); p.Fill = 0x2E4A35; return p; }
 
@@ -75,9 +76,9 @@ internal static class MatchGrids
         var n = f.Now; int i = 0;
         foreach (var r in f.Table)
         {
-            var v = Wdl[i++].Split(' ').Select(double.Parse).ToArray(); n.Table.Add(new NowRow { Team = r.Team, Place = r.Pos, Zone = r.Zone, Ours = r.Ours, Played = 8, Won = v[0], Drawn = v[1], Lost = v[2], Diff = double.Parse(r.Diff), Points = 3 * v[0] + v[1] });
+            var v = i < Wdl.Length ? Wdl[i].Split(' ').Select(double.Parse).ToArray() : new double[3]; i++; if (f.Table.Count > Wdl.Length) v = new[] { double.Parse(r.Won), double.Parse(r.Drawn), double.Parse(r.Lost) }; n.Table.Add(new NowRow { Team = r.Team, Place = r.Pos, Zone = r.Zone, Ours = r.Ours, Played = 8, Won = v[0], Drawn = v[1], Lost = v[2], Diff = double.Parse(r.Diff), Points = 3 * v[0] + v[1] });
         }
-        foreach (string s in Extra) { var p = s.Split('|'); var v = p[2].Split(' ').Select(double.Parse).ToArray(); n.Table.Add(new NowRow { Team = MatchStages.P(p[0], p[1]), Place = ++i, Zone = 6, Played = v[0], Won = v[1], Drawn = v[2], Lost = v[3], Diff = v[4], Points = v[5] }); }
+        if (f.Table.Count <= Wdl.Length) foreach (string s in Extra) { var p = s.Split('|'); var v = p[2].Split(' ').Select(double.Parse).ToArray(); n.Table.Add(new NowRow { Team = MatchStages.P(p[0], p[1]), Place = ++i, Zone = 6, Played = v[0], Won = v[1], Drawn = v[2], Lost = v[3], Diff = v[4], Points = v[5] }); }
         Named Of(string name) => n.Table.First(r => r.Team.Name == name).Team; foreach (string s in Games) { var p = s.Split('|'); n.Scores.Add(new NowScore { Home = Of(p[0]), Away = Of(p[1]), Result = p[2] }); }
         foreach (bool home in new[] { true, false })
         {

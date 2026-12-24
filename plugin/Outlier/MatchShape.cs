@@ -72,6 +72,8 @@ internal static class MatchShape
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks, _small;
     private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
     internal static bool Up => _p is { Shown: true, Far: false };
+    // FM's page is there and held out of sight till ours stands on it
+    internal static bool Veils(VisualElement panel) => _p is { Veiled: true } p && p.Panel.Pointer == panel.Pointer;
     internal static bool Lies => _p is { Shown: true, Far: false, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed;      // on the screen now (MatchNow)
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
@@ -114,6 +116,7 @@ internal static class MatchShape
             // FM says once that it opened this page: a moment out of the tree isn't its end
             if (p.Panel.panel != null) p.OutAt = -1; else { if (p.OutAt < 0) p.OutAt = now; if (now - p.OutAt > 1f) Leave(); return; }
             if (!MatchMode.Live) { Leave(); return; }
+            if (p.Host == null && MatchNow.Elsewhere(p.Panel)) { p.From = p.Since = now; return; }      // only on the way to Set Pieces, Penalties or Opposition Instructions
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (!Wanted) { Take(p); return; }
             (p.Lift ??= new MatchLift(p.Panel, Note)).Tick(now);

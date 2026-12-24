@@ -15,17 +15,18 @@ internal static partial class MatchGrid
     internal const float StripH = 94, LowH = 40;                              // what it is drawn for; under 64 it is one line of names
 
     internal static Bx Strip(StageFacts f, float w, float h) { var p = new Bx { W = w, H = h }; foreach (string k in StripParts) p.Add(StripPart(f, k, w, h)); return p; }
-    internal static Bx StripPart(StageFacts f, string key, float w, float h)
+    // still: at a break FM's own bar isn't there, which makes it low and high
+    internal static Bx StripPart(StageFacts f, string key, float w, float h, bool still = false)
     {
         var page = new Bx { W = w, H = h }; float c = Col(w), cut = R(Side + 4 * (c + Gap)); float x = key == "squad" ? Side : cut, y = 0, sw = key == "squad" ? cut - Gap - Side : w - Side - cut, sh = h; bool low = h < 64;
-        var t = Panel(page, key, x, y, sw, sh); if (key == "squad") Squad(t, f, sw - 2, sh - 2, low); else Bench(t, f, sw - 2, sh - 2, low); return t;
+        var t = Panel(page, key, x, y, sw, sh); if (key == "squad") Squad(t, f, sw - 2, sh - 2, low, still); else Bench(t, f, sw - 2, sh - 2, low); return t;
     }
     private static void Up(Bx t, float x, float h) => t.Add(new Bx { X = x, W = 1, H = h, Fill = Rule });
 
-    private static void Squad(Bx t, StageFacts f, float w, float h, bool low)
+    private static void Squad(Bx t, StageFacts f, float w, float h, bool low, bool still)
     {
-        var n = f.Now; var s = n.Of(n.OursHome); const float lab = 102; var b = t.Add(new Bx { W = lab, H = h, Do = "strip", Lit = true, TipTitle = low ? "Show conditions and body language" : "Show less", Tip = new() });
-        b.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "SQUAD", Size = 17, Ink = Title, Bold = true, Narrow = true }); Chevron(b, lab - 21, low ? h / 2 - 3 : 17);
+        var n = f.Now; var s = n.Of(n.OursHome); const float lab = 102; var b = t.Add(new Bx { W = lab, H = h }); if (!still) { b.Do = "strip"; b.Lit = true; b.TipTitle = low ? "Show conditions and body language" : "Show less"; b.Tip = new(); }
+        b.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "SQUAD", Size = 17, Ink = Title, Bold = true, Narrow = true }); if (!still) Chevron(b, lab - 21, low ? h / 2 - 3 : 17);
         if (!low) { Count(b, 38, "Changes", n.Subs); Count(b, 60, "Stoppages", n.Stops); }
         void Count(Bx q, float y, string what, int left) { T(q, 12, y, 68, what, 11.5f, Soft); T(q, lab - 25, y - 1, 18, left < 0 ? "" : left.ToString(Inv), 13, White, true, 1); }
         int count = Math.Max(11, s.Men.Count); float cw = (w - lab) / count;
@@ -78,10 +79,12 @@ internal static partial class MatchGrid
             var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id, off = m.Off > 0; uint? tone = tint?.Invoke(m); var c = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (open ? Field : Back), FillA = tone != null ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, rh); if (i >= cols) c.Add(new Bx { W = mw, H = 1, Fill = Rule });
             if (rh < 40 && !low) { Lean(c, s, m, mw, rh, i, off); continue; }
             float nx = 8; if (!low) { Portrait(c, 6, rh / 2, 34, m.P); nx = 45; }
-            float mid = low ? rh / 2 + 1 : 14, tag = m.Hurt && !edge ? InjW + 3 : 0; string v0 = low ? "" : off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vr = v0 == "" ? 0 : Room(v0, 12.5f) + 2; tag = m.Hurt && !edge ? InjW + 3 : 0; NameOf(c, nx, mid, mw - nx - 6 - tag - vr, m, 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = 0xE8862B }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
+            float mid = low ? rh / 2 + 1 : 14, tag = m.Hurt && !edge ? InjW + 3 : 0; string v0 = low ? "" : off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vr = v0 == "" ? 0 : Room(v0, 12.5f) + 4; 
+            // his condition stands beside his name where the name keeps letters one can read, else on the line under it
+            float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - 6 - tag - vr, m, 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = 0xE8862B }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
             if (low) { Injured(c, m); continue; }
             // his positions, how he feels, how fit: the positions give way first, whole under the mouse
-            string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; T(c, at, 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52; at = mw - 2;
+            string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; T(c, at, under ? 24.5f : 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52; at = mw - 2; if (under) { left -= vw + 7; at -= vw + 7; }
             string mood = off ? "" : m.Mood; float z = 12.5f; bool Fits(string p, string q) { for (z = 12.5f; z >= 10.5f; z -= 0.5f) if ((p == "" ? 0 : Room(p, z)) + (q == "" ? 0 : Room(q, z) + (p == "" ? 0 : 5)) <= left) return true; return false; }
             // all of them smaller, then fewer, then without the side he plays on, then without how he feels
             var ways = new List<string> { all }; while (ways[^1].LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) ways.Add(ways[^1][..cut]); if (ways[^1].IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) ways.Add(ways[^1][..side]);

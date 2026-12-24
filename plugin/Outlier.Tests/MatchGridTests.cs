@@ -58,9 +58,27 @@ public class MatchGridTests
         {
             var f = Late(); f.Grid.Out = o; if (left) f.Grid.Left = tab; else f.Grid.Right = tab; var (x, y, w, h) = MatchGrid.SideAt(f, left, 2258, 750); Assert.True(left ? x < 30 : x + w > 2230);
             var page = MatchGrid.SidePage(f, left, w, h); Lives(tab, page); foreach (var t in page.Kids) Check(t.X >= -0.5f && t.Y >= -0.5f && t.X + t.W <= w + 0.5f && t.Y + t.H <= h + 0.5f, $"{tab}: {t.Key} leaves the panel");
-            Assert.Equal("ground", page.Kids[0].Key); foreach (string other in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) if (other != tab) Check(All(page).Any(k => k.Do == "tab:" + other), $"{tab}: no way to {other}"); Check(All(page).Any(k => k.Do == (left ? "hide:left" : "hide:right")), $"{tab}: can't be hidden");
+            Assert.Contains(page.Kids, k => k.Key == "ground"); foreach (string other in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) if (other != tab) Check(All(page).Any(k => k.Do == "tab:" + other), $"{tab}: no way to {other}"); Check(All(page).Any(k => k.Do == (left ? "hide:left" : "hide:right")), $"{tab}: can't be hidden");
         }
-        var g = Late(); g.Grid.HideLeft = g.Grid.HideRight = true; foreach (bool left in new[] { true, false }) { var (_, _, w, h) = MatchGrid.SideAt(g, left, 2258, 750); Assert.True(w < 60 && h < 60); var page = MatchGrid.SidePage(g, left, w, h); Assert.Contains(page.Kids.Concat(All(page)), k => k.Do == (left ? "hide:left" : "hide:right")); Assert.DoesNotContain(All(page), k => k.Text == "Hide"); }
+        // open or shut, its rail stands in the same corner with the same signs on it (Nathan 24 Dec 18:44: "The icons are weirdly positioned when opened and closed")
+        foreach (bool left in new[] { true, false })
+        {
+            var g = Late(); (float, float) Rail(out Bx page) { var (x, y, w, h) = MatchGrid.SideAt(g, left, 2258, 750); page = MatchGrid.SidePage(g, left, w, h); var r = page.Kids.Find(k => k.Key == (left ? "lrail" : "rrail")); return (x + r.X, y + r.Y); }
+            var open = Rail(out _); g.Grid.HideLeft = g.Grid.HideRight = true; Assert.Equal(open, Rail(out var shut)); Assert.Single(shut.Kids); foreach (string tab in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) Assert.Contains(All(shut), k => k.Do == "tab:" + tab);
+        }
+        Said();
+    }
+
+    [Fact]
+    public void EveryPitchOfASideOpensLargeOverThatSidesOwnColumns()
+    {
+        foreach (var f in new[] { Late(), MatchGrids.Early(), MatchStages.Start() }) foreach (bool home in new[] { true, false }) foreach (var (key, name) in MatchGrid.Views)
+        {
+            string side = home ? "h" : "a"; var small = MatchGrid.Part(f, side + key, 2258, 750); Assert.Equal($"wide:{side}:{key}", small.Do); Assert.False(small.Lit);
+            var (x, y, w, h) = MatchGrid.ManAt(2258, 750, home); Assert.True(small.X >= x - 0.5f && small.Y >= y - 0.5f && small.X + small.W <= x + w + 0.5f && small.Y + small.H <= y + h + 0.5f, $"{name}: the small one isn't under the large one");
+            var page = MatchGrid.Opened(f, home, key, w, h); foreach (var (k, _) in MatchGrid.Views) Assert.Contains(All(page), b => b.Do == $"wide:{side}:{k}"); Assert.Contains(All(page), b => b.Do == $"wide:{side}:");
+            foreach (var (b, bx, by) in At(page, 0, 0)) Check(bx >= -0.5f && by >= -0.5f && bx + b.W <= w + 0.5f && by + b.H <= h + 0.5f, $"{side} {name}: {b.Text ?? b.Do ?? b.Sig} at {bx:0},{by:0} {b.W:0}x{b.H:0} leaves the page");
+        }
         Said();
     }
 
@@ -122,12 +140,14 @@ public class MatchGridTests
     private static IEnumerable<(string Name, Bx Page)> Drawn()
     {
         foreach (var q in MatchGrids.Pages().Concat(MatchGrids.More()).Concat(MatchGrids.Beside())) yield return q;
+        foreach (var q in MatchReports.Pages().Concat(MatchReports.Hard()).Where(q => !q.Item1.StartsWith("break-interview"))) yield return q;
         foreach (var (what, of) in new (string, Action<NowMan>)[] { ("hurt", m => m.Hurt = true), ("booked", m => m.Yellow = true), ("on", m => m.On = 100), ("many", m => { for (int k = 0; k < m.V.Length; k++) if (m.V[k] > 0) m.V[k] = k is NowRule.Pass or NowRule.PassOf ? 118 : k == NowRule.Km ? 13.8 : k is NowRule.Sprint or NowRule.Press ? 104 : k is NowRule.Xg or NowRule.Xa ? 1.88 : 28; }) })
         {
             var one = Late(); foreach (var m in one.Now.Home.Men.Concat(one.Now.Away.Men).Concat(one.Now.Away.Rest)) of(m); StageFacts New(bool roles = false) { one.Grid.Roles = roles; return one; }
             for (int set = 0; set < MatchGrid.Sets.Length; set++) { var f = New(); f.Grid.Set[0] = f.Grid.Set[1] = set; foreach (var (w, h) in new[] { (2258f, 750f), (2100f, 700f) }) yield return ($"{what} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Build(f, w, h)); var t = MatchGrids.Tactic(f); yield return ($"{what} tactics {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1209, 668)); yield return ($"{what} tactics wide {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1697, 668)); f.Grid.Right = "us"; var (_, _, sw, sh) = MatchGrid.SideAt(f, false, 2258, 750); yield return ($"{what} side {MatchGrid.Sets[set].Name}", MatchGrid.SidePage(f, false, sw, sh)); }
             foreach (float w in new[] { 1180f, 1209f, 1400f, 1697f, 1900f }) { var f = New(true); yield return ($"{what} roles {w}", MatchGrid.ShapePage(MatchGrids.Tactic(f), f, w, 668)); }
             foreach (float w in new[] { 2100f, 2258f, 2560f }) foreach (float h in new[] { 94f, 88f, 40f }) yield return ($"{what} strip {w}x{h}", MatchGrid.Strip(New(), w, h));
+            foreach (bool home in new[] { true, false }) foreach (var (key, _) in MatchGrid.Views) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, home); yield return ($"{what} opened {key}", MatchGrid.Opened(New(), home, key, w, h)); }
             foreach (int no in new[] { 0, 4, 9 }) { var f = New(); var m = f.Now.Away.Men[no]; foreach (bool season in new[] { false, true }) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); yield return ($"{what} man {no} {season}", MatchGrid.Man(f, m, no == 9 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h)); } }
         }
     }

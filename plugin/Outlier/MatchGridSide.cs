@@ -10,7 +10,7 @@ namespace Outlier;
 // Left: your shape, your instructions, the other side. Right: the match, your team, the maps, the table, the other grounds. MatchNow puts them there.
 internal static partial class MatchGrid
 {
-    internal const float SideW = 430;
+    internal const float SideW = 436;
     internal static readonly string[] LeftTabs = { "shape", "set", "them" }, RightTabs = { "match", "us", "maps", "table", "scores" };
 
     // Where it lies on the page: its rail always in the same corner, the panel beside it as high as what it says
@@ -20,7 +20,7 @@ internal static partial class MatchGrid
     {
         var n = f.Now; return R(Math.Min(most, (left ? f.Grid.Left : f.Grid.Right) switch
         {
-            "shape" => 700, "set" => 2 + SegH + GroupsH(!f.Grid.Out, GroupsRow(!f.Grid.Out, most - 2 - SegH - Foots)) + Foots, "match" => 2 + 148 + 290 + HeadH + Math.Max(2, n.Events.Count(e => e.Minute >= 0)) * 29 + 12, "table" => 2 + HeadH + 22 + Math.Max(4, n.Table.Count) * 28 + 6, "scores" => 2 + Grounds(f) + HeadH + 6 * 31 + 6, _ => most
+            "shape" => 738, "set" => 2 + SegH + GroupsH(!f.Grid.Out, GroupsRow(!f.Grid.Out, most - 2 - SegH - Foots)) + Foots, "match" => 2 + 148 + 290 + HeadH + Math.Max(2, n.Events.Count(e => e.Minute >= 0)) * 29 + 12, "table" => 2 + HeadH + 22 + Math.Max(4, n.Table.Count) * 28 + 6, "scores" => 2 + Grounds(f) + HeadH + 6 * 31 + 6, _ => most
         }));
     }
     private static float Grounds(StageFacts f) => HeadH + Math.Max(3, f.Now.Scores.Count) * 25 + 10;
@@ -56,7 +56,7 @@ internal static partial class MatchGrid
     // One club: its table and its four pitches
     private static void Club(Bx page, StageFacts f, bool home, float y, float w, float h, float spare)
     {
-        string c = home ? "h" : "a"; float th = R(h * 0.455f), ph = (h - th) / 2, pw = w / 2; Team(page, f, c + "team", home, 1, y + 1, w, th, null, null, spare); page.Kids[^1].Key = "s-" + c + "team"; page.Kids[^1].Fill = page.Kids[^1].Edge = null; page.Kids[^1].Add(new Bx { Y = th - 1, W = w, H = 1, Fill = Rule });
+        string c = home ? "h" : "a"; float th = R(h * 0.455f), ph = (h - th) / 2, pw = w / 2; Team(page, f, c + "team", home, 1, y + 1, w, th, spare: spare); page.Kids[^1].Key = "s-" + c + "team"; page.Kids[^1].Fill = page.Kids[^1].Edge = null; page.Kids[^1].Add(new Bx { Y = th - 1, W = w, H = 1, Fill = Rule });
         int i = 0; foreach (string q in new[] { "shape", "net", "shots", "heat" }) { Put(page, f, c + q, i % 2 * pw, y + th + i / 2 * ph, pw, ph); i++; }
     }
 

@@ -145,6 +145,7 @@ internal static class Fade
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
         bool club = false;
         try { club = !proc && (MatchDay.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
+        try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }

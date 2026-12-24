@@ -14,7 +14,7 @@ internal static partial class MatchGrid
     internal static readonly (string Key, string Name)[] Views = { ("shape", "Formation"), ("net", "Passes"), ("shots", "Shots"), ("heat", "Heat map") };
     internal static Bx Opened(StageFacts f, bool home, string on, float w, float h)
     {
-        var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 0.97f; t.Do = "side"; float iw = w - 2, ih = h - 2; float x = iw - 40; var tabs = Views.Select(v => Wide(v.Name, 13.5f) + 20).ToArray(); float room = x - tabs.Sum() - 78;
+        var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "side"; float iw = w - 2, ih = h - 2; float x = iw - 40; var tabs = Views.Select(v => Wide(v.Name, 13.5f) + 20).ToArray(); float room = x - tabs.Sum() - 78;
         Block(t, f, home, 58, 40, 31); var (name, z) = HomePlan.Name(s.Team, room, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, room, name, z); Hr(t, 0, 40, iw);
         for (int i = Views.Length - 1; i >= 0; i--) { var (k, n) = Views[i]; float tw = tabs[i]; x -= tw; bool lit = k == on; var b = t.Add(new Bx { X = x, W = tw, H = 40, Do = "wide:" + side + k, Lit = true, Fill = lit ? Field : Back, FillA = lit ? 0.5f : 0 }); if (lit) b.Add(new Bx { Y = 38, W = tw, H = 2, Fill = 0x7FA9D6 }); T(b, 0, 10.5f, tw, n, 13.5f, lit ? White : Soft, false, 0); }
         var c = t.Add(new Bx { X = iw - 33, Y = 7, W = 25, H = 25, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = "wide:" + side, Lit = true }); c.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
@@ -76,13 +76,13 @@ internal static partial class MatchGrid
         }
     }
     // ---- Tactics: three blocks with room between them. The bench stands at the pitch, then what you ask of them, then how it goes -------------------------------------------
-    internal const float BenchW = 270, OrdersW = 660, Apart = 20, WorthH = 126; private const float OrderTop = 44, GroupH = 24, GroupPad = 4, GroupGap = 6;
+    internal const float BenchW = 270, OrdersW = 660, Aisle = 20, WorthH = 126; private const float OrderTop = 44, GroupH = 24, GroupPad = 4, GroupGap = 6;
     internal static bool Blocks(float w) => w >= 1560;
     private static int Many(bool ball, bool groups) => groups ? SetRule.All.Where(q => q.In == ball).Select(q => q.Group).Distinct().Count() : SetRule.All.Count(q => q.In == ball);
     private static float OrderRow(float h) => Math.Clamp((h - 2 - OrderTop - Many(true, true) * (GroupH + GroupPad + GroupGap)) / Many(true, false), 19, 26);
     private static (float X, float Y, float W, float H)? BlocksAt(string key, float w, float h)
     {
-        float a = BenchW + Apart, o = a + OrdersW + Apart, ow = w - o, half = OrdersW / 2, out_ = R(OrderTop + Many(false, true) * (GroupH + GroupPad + GroupGap) + Many(false, false) * OrderRow(h)), workH = HeadH + 3 * 23 + 8, th = R(Math.Min(338, h * 0.506f)), y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, up = R((ph - Gap) / 2);
+        float a = BenchW + Aisle, o = a + OrdersW + Aisle, ow = w - o, half = OrdersW / 2, out_ = R(OrderTop + Many(false, true) * (GroupH + GroupPad + GroupGap) + Many(false, false) * OrderRow(h)), workH = HeadH + 3 * 23 + 8, th = R(Math.Min(338, h * 0.506f)), y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, up = R((ph - Gap) / 2);
         return key switch
         {
             "seats" => (0, 0, BenchW, h - WorthH - Gap), "worth" => (0, h - WorthH, BenchW, WorthH), "orders" => (a, 0, OrdersW, h), "in" => (a, 0, half, h), "out" => (a + half, 0, half, out_), "dugout" => (a + half, out_, half, h - out_ - workH), "work" => (a + half, h - workH, half, workH),

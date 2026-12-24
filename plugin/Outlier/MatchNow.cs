@@ -143,7 +143,7 @@ internal static partial class MatchNow
 
     public static void Opened(VisualElement panel)
     {
-        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool" or "MatchSetPiecesTool") { _over = panel; MatchSmooth.From($"{panel.name} opened"); }
+        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool" or "MatchSetPiecesTool") { _over = panel; _overAt = Time.realtimeSinceStartup; _pass.Came(panel.name == "MatchTactics", _overAt); MatchSmooth.From($"{panel.name} opened"); }
         if (panel?.name != "OverviewPrototype") return;
         Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
@@ -163,7 +163,7 @@ internal static partial class MatchNow
         p.Card?.End(); p.Foot?.End(); p.Grid?.End(); p.Grid = null;
         foreach (var e in new[] { p.Under, p.Host }) try { e?.RemoveFromHierarchy(); } catch { }
         if (p.Pitch?.panel != null) p.Pitch.style.visibility = StyleKeyword.Null;
-        p.View = null; p.Card = null; p.Foot = null; p.Under = p.Host = null; p.Shown = p.Built = false;
+        p.View = null; p.Card = null; p.Foot = null; p.Under = p.Host = null; p.Shown = p.Built = p.Hidden = false;
     }
 
     public static void Tick(float now)
@@ -256,13 +256,28 @@ internal static partial class MatchNow
         }
     }
     // Tactics, Set Pieces, Penalties or Opposition Instructions lie over this page, FM's or ours, and begin a little lower: its first line isn't to be seen over theirs, and
-    // a player's card isn't left open behind them
-    private static VisualElement _over;
-    internal static bool Covered { get { if (_over != null && _over.panel == null) _over = null; return MatchTool.Lies || MatchShape.Lies || _over is { } fms && fms.areAncestorsAndSelfDisplayed; } }
+    // a player's card isn't left open behind them. It stays till the other one is really there, and goes in the same frame, FM's live pitch with it (MatchPassRule.cs)
+    private static VisualElement _over; private static float _overAt = -100, _coverAt = -100;
+    internal static bool Covered
+    {
+        get
+        {
+            if (_over != null && _over.panel == null) _over = null; bool ours = MatchTool.Lies || MatchShape.Lies, fms = _over is { } o && o.areAncestorsAndSelfDisplayed; float now = Time.realtimeSinceStartup;
+            bool veiled = fms && (MatchShape.Veils(_over) || MatchTool.Veils(_over)); if (fms && !veiled && _overAt > _tabAt) _tabAt = -100; if (ours || fms && !veiled) { _coverAt = now; return true; }
+            return MatchCover.Hides(_p is { Hidden: true }, false, fms, veiled, _p is { Hidden: true } && now - _coverAt < MatchCover.Between && Tabbed(now), now - _coverAt);
+        }
+    }
+    // One of FM's pages over the match, with our match page under it: that one stays till this one is there, and nothing is faded in over it
+    internal static bool Swaps(VisualElement panel) => _p is { Host: not null } && _over != null && panel != null && _over.Pointer == panel.Pointer && _overAt > Time.realtimeSinceStartup - 1f;
+    // Another page than this one of FM's is what he sees or is on the way to
+    internal static bool Elsewhere(VisualElement panel) => _pass.On || _over is { panel: not null } o && o.Pointer != panel.Pointer && o.areAncestorsAndSelfDisplayed;
+    // The pages over this one have had their turn: what they put up or took away counts in this frame already
+    internal static void Swapped() { if (_p is { Host.panel: not null } p) try { Under(p); } catch (Exception e) { Note("under another page: " + Hover.FirstLine(e.Message)); } }
     private static void Under(Page p)
     {
         bool under = Covered; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under; if (!under) MatchSmooth.From("back on the match page");
-        foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null;
+        foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null; if (_m != null) Pitched(p);
+        if (p.Grid is { } g) { g.Pages.At = 0; if (under) { Aside(g, false); g.Strip.Show(false); g.Pages.Show(false); } }
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
 
@@ -295,7 +310,7 @@ internal static partial class MatchNow
     // FM's own pitch is there while it is looked at, and out of sight otherwise
     private static void Pitched(Page p)
     {
-        var v = (p.Grid != null ? !_m.Stage.F.Grid.Totals : _m.Stage.F.View == "live") ? Visibility.Visible : Visibility.Hidden;
+        var v = !p.Hidden && (p.Grid != null ? !_m.Stage.F.Grid.Totals : _m.Stage.F.View == "live") ? Visibility.Visible : Visibility.Hidden;
         p.Under.style.visibility = v; if (p.Pitch != null) p.Pitch.style.visibility = v;
     }
 
@@ -498,7 +513,7 @@ internal static partial class MatchNow
         {
             var e = new NowEvent { Home = home, Minute = -1 }; bool shown = false;
             a.Num(row, "IncidentType", n => { shown = NowRule.Kind((int)n) is { } k; if (shown) { e.Kind = NowRule.Kind((int)n).Value; if (!l.Contains(e)) l.Add(e); } }); a.Text(row, "TimeString", x => e.Minute = NowRule.Minute(x));
-            a.Text(row, "Player.ShirtName", x => e.Who = x);
+            a.Text(row, "Player.ShirtName", x => e.Who = x); a.Text(row, "Player2.ShirtName", x => e.Second = x, false);
         }
     }
 

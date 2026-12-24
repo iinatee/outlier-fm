@@ -154,7 +154,7 @@ internal static partial class MatchNow
 
     private static void Pages(Page p, float now)
     {
-        if (p.Grid is not { } g || !Broad(p)) return; var l = g.Pages; if (now < l.At) return; l.At = now + 0.1f; 
+        if (p.Grid is not { } g || !Broad(p)) return; var l = g.Pages; if (now < l.At && !(l.Seen && g.Tactic is { } its && (its.panel == null || !its.areAncestorsAndSelfDisplayed))) return; l.At = now + 0.1f;      // FM's bar has turned to its four pages: gone in the same frame
         // looked for in the whole screen once, and again only when FM has made its bar anew
         if ((g.Tweaks?.panel == null || g.Tactic?.panel == null) && now >= g.NextLook) { g.NextLook = now + 0.5f; g.Tweaks = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); g.Tactic = p.Root.panel?.visualTree.Q("tactic", (string)null); }
         var last = g.Tweaks?.panel == null ? null : g.Tweaks; var first = g.Tactic is { } b && b.panel != null && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;

@@ -56,7 +56,7 @@ internal sealed class NowSide
 }
 
 internal enum NowKind { Goal, Own, Pen, Missed, NoGoal, Yellow, Red, Hurt, Sub }
-internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = ""; }
+internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = "", Second = "", Assist = ""; }
 
 internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Won = double.NaN, Drawn = double.NaN, Lost = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
 internal sealed class NowScore { public Named Home = new(), Away = new(); public string Result = ""; }      // another ground's
@@ -253,6 +253,14 @@ internal static class NowRule
     // Where one begins (i = how many there are: where the last one ends)
     internal static float Begins(float[] at, int i) => i < at.Length ? at[i] : i * 5;
 
+    // Who set a goal up. FM's list has a second man beside some of its events, and not in every one of them is he that: he counts only if FM gives him an assist. Where
+    // a side has one goal and one man with one, he needn't be named to be known
+    internal static void Assisted(IEnumerable<NowEvent> all, bool home, IEnumerable<NowMan> men)
+    {
+        var goals = all.Where(e => e.Home == home && e.Kind is (NowKind.Goal or NowKind.Pen)).ToList(); var by = men.Where(m => m.Assists > 0).ToList();
+        foreach (var e in goals) e.Assist = e.Kind == NowKind.Goal && e.Second != "" && e.Second != e.Who && by.Exists(m => m.Says == e.Second) ? e.Second : "";
+        if (goals.Count == 1 && goals[0].Kind == NowKind.Goal && by.Count == 1 && by[0].Says != goals[0].Who) goals[0].Assist = by[0].Says;
+    }
     // Who has been on top of late, and since when; from FM's own momentum, five minutes at a time
     internal static string OnTop(IReadOnlyList<float> v, int minute, string home, string away, float[] at = null)
     {
