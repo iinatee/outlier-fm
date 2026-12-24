@@ -102,8 +102,10 @@ internal static class MatchGround
     {
         VisualElement Layer(string name) { var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; return e; }
         var dark = Layer("olr-ground-dark"); var d = dark.style; d.left = d.top = d.right = d.bottom = 0; var c = KeyFindings.Hex(MatchGrid.Shade); c.a = MatchGrid.ShadeA; d.backgroundColor = c;
-        var l = new Loan { Of = to, Pic = Layer("olr-ground-still"), At = at }; Lit(l.Pic.style); to.hierarchy.Insert(0, dark); to.hierarchy.Insert(0, l.Pic); _lent.Add(l); Lies(l);
+        var l = new Loan { Of = to, Pic = Layer("olr-ground-still"), At = at }; Lit(l.Pic.style); to.hierarchy.Insert(0, dark); to.hierarchy.Insert(0, l.Pic); _lent.Add(l); try { Lies(l); } catch (Exception e) { Lost(e); }
     }
+    // A fault costs the picture behind these pages, not the page: they are dark then
+    private static void Lost(Exception e) { Note($"behind a break: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); foreach (var l in _lent) try { l.Pic.RemoveFromHierarchy(); } catch { } _lent.Clear(); }
     private static void Lies(Loan l)
     {
         if (l.Of.panel != null && l.Of.worldBound is { width: > 1 } b) { if ((l.At - b.position).sqrMagnitude > 0.2f) { l.At = b.position; l.Round = -1; } }
@@ -113,9 +115,13 @@ internal static class MatchGround
     // Every frame of a break
     internal static void Lending(float now)
     {
-        for (int i = _lent.Count - 1; i >= 0; i--) { var l = _lent[i]; if (l.Of.hierarchy.parent == null) { _lent.RemoveAt(i); continue; } Lies(l); if (l.Of.panel != null) _lentAt = now; }
+        if (_lent.Count > 0) try { Lay(now); } catch (Exception e) { Lost(e); }
         // the interview after the match has it too: it goes once nothing of ours stands before it any more
         if (_lent.Count == 0 && Holds && !MatchMode.Live && now - MatchMode.EndedAt > 8) End();
+    }
+    private static void Lay(float now)
+    {
+        for (int i = _lent.Count - 1; i >= 0; i--) { var l = _lent[i]; if (l.Of.hierarchy.parent == null) { _lent.RemoveAt(i); continue; } Lies(l); if (l.Of.panel != null) _lentAt = now; }
     }
 
     // The page is gone, at the break or for good: what was drawn waits for it to come back
