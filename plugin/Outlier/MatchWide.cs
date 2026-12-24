@@ -11,7 +11,7 @@ namespace Outlier;
 // line of facts over it and one row of figures under it, both of whom is chosen. No Unity or FM types
 internal static class MatchWide
 {
-    private const float Pad = 12, Bar = 40, Line2 = 32, CapH = 20, ListGap = 14, ListW = 185; private const uint Turf = 0x15291F, Turf2 = 0x172D22, Faint = 0x6F7D8D;
+    private const float Pad = 12, Head = 38, Bar = 38, Low = 8, CapH = 20, ListGap = 14, ListW = 185; private const uint Turf = 0x15291F, Turf2 = 0x172D22, Faint = 0x6F7D8D;
     internal static readonly string[] Phases = { "Combined", "In Possession", "Out of Possession" };
     private static float R(float v) => MathF.Round(v);
 
@@ -23,12 +23,12 @@ internal static class MatchWide
         var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); IReadOnlyList<NowShot> shots = s.Log.All; string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "side"; float iw = w - 2, ih = h - 2;
         // in five parts, so that a new figure in the list doesn't have the pitch made again (Parts)
         Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
-        Bar_(bar, f, home, on, side, iw);
+        Tabs(bar, on, side, ih - Bar, iw); float end = ih - Bar;
         var went = s.Rest.Where(m => m.Off > 0 || m.On > 0).OrderBy(m => Spots.Order(m.Pos)).ToList(); var all = s.Men.Concat(went).ToList(); var man = all.Find(m => m.No == who); uint ink = MatchNowPlan.Mark(f.Now, home);
         // figures under it: one row, or two where the panel is higher than the pitch can be
-        const float cell = 50; float top = Bar + Line2, room = ih - top - CapH - Pad; float gh = room, gw = gh * 68 / 105, most = iw - 2 * Pad - ListGap - ListW; int rows = 0; if (gw > most) { gw = most; gh = gw * 105 / 68; rows = Math.Min(2, (int)((room - gh - 6) / cell)); }
+        const float cell = 50; float top = Head + 10, room = end - top - CapH - Low; float gh = room, gw = gh * 68 / 105, most = iw - 2 * Pad - ListGap - ListW; int rows = 0; if (gw > most) { gw = most; gh = gw * 105 / 68; rows = Math.Min(2, (int)((room - gh - 6) / cell)); }
         gw = R(gw); gh = R(on == "shots" ? Math.Min(gh, gw / 68 * Deep(shots.Count, gw / 68, gh)) : gh); float lx = Pad + gw + ListGap, lw = iw - Pad - lx, full = R(room - (rows > 0 ? rows * cell + 6 : 0));
-        Facts(facts, f, s, all, man, on, side, iw, phase);
+        Facts(facts, f, home, s, all, man, on, side, iw, phase);
         var g = field.Add(new Bx { X = Pad, Y = top, W = gw, H = gh, Sig = "turf" + on, Fill = Turf, Round = 3 }); bool half = on == "shots"; g.Draw = p => { for (int i = 1; i < 12; i += 2) p.Rect(0, gh * i / 12, gw, gh / 12, Turf2, 1); Lines(p, gw, gh, half); };
         string cap = "";
         switch (on)
@@ -39,21 +39,25 @@ internal static class MatchWide
             default: Heat(g, s.Heat, who, phase, gw, gh, f.Now.Minute); break;
         }
         if (on == "heat") Scale(field, Pad, top + gh + 4, gw, ink, man); else T(field, Pad, top + gh + 3, gw, cap, 12, Grey);
-        List(list, f, s, went, man, on, side, lx, top, lw, rows > 0 ? full + CapH : ih - top - Pad, ink, all, rows == 0);
-        if (rows > 0) Figures(foot, all, man, on, Pad, ih - Pad - rows * cell + 4, iw - 2 * Pad, cell, rows);
+        List(list, f, s, went, man, on, side, lx, top, lw, rows > 0 ? full + CapH : end - top - Low, ink, all, rows == 0);
+        if (rows > 0) Figures(foot, all, man, on, Pad, end - Low - rows * cell + 4, iw - 2 * Pad, cell, rows);
         return page;
     }
 
     // how much of the half the shots are drawn on, in metres: less of it where many shots have to be listed under it
     private static float Deep(int shots, float k, float room) => Math.Clamp((room - 30 - shots * 30) / k, 40, 52);
 
-    // whose it is, the four kinds, the way out
-    private static void Bar_(Bx t, StageFacts f, bool home, string on, string side, float iw)
+    // The four kinds and the way out, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (Nathan 24 Dec 2026
+    // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves
+    private static void Tabs(Bx t, string on, string side, float y, float iw)
     {
-        float x = iw - 40; var tabs = Views.Select(v => Wide(v.Name, 13.5f) + 20).ToArray(); float room = x - tabs.Sum() - 78; var team = f.Now.Of(home).Team;
-        Block(t, f, home, 58, Bar, 31); var (name, z) = HomePlan.Name(team, room, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, room, name, z); Hr(t, 0, Bar, iw);
-        for (int i = Views.Length - 1; i >= 0; i--) { var (k, n) = Views[i]; float tw = tabs[i]; x -= tw; bool lit = k == on; var b = t.Add(new Bx { X = x, W = tw, H = Bar, Do = "wide:" + side + k }); if (lit) b.Add(new Bx { X = 10, Y = 38, W = tw - 20, H = 2, Fill = 0x9CC3EE }); T(b, 0, 10.5f, tw, n, 13.5f, lit ? White : Grey, lit, 0); }
-        var c = t.Add(new Bx { X = iw - 33, Y = 7, W = 25, H = 25, Do = "wide:" + side }); c.Add(new Bx { X = 8, Y = 8, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
+        const float shut = 46; float tw = MathF.Floor((iw - shut) / Views.Length); Hr(t, 0, y, iw);
+        for (int i = 0; i < Views.Length; i++)
+        {
+            var (k, n) = Views[i]; bool lit = k == on; float w = Wide(n, 14) + 6; var b = t.Add(new Bx { X = i * tw, Y = y, W = tw, H = Bar, Do = "wide:" + side + k });
+            if (lit) b.Add(new Bx { X = R((tw - w) / 2) - 8, W = w + 16, H = 2, Fill = 0x9CC3EE }); T(b, 0, 9.5f, tw, n, 14, lit ? White : Soft, lit, 0);
+        }
+        var c = t.Add(new Bx { X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = 0x2A3644 }); c.Add(new Bx { X = 18, Y = 14, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
     }
 
     private static double Sum(IEnumerable<NowMan> l, int at) => l.Where(m => m.V[at] > 0).Sum(m => m.V[at]);
@@ -61,20 +65,21 @@ internal static class MatchWide
     private static string Share(double a, double of) => of > 0 ? (a * 100 / of).ToString("0", Inv) + "%" : "-";
     private static string X2(double v) => (v > 0 ? v : 0).ToString("0.00", Inv);
 
-    // one line: whom it is about, and what the graph says in figures
-    private static void Facts(Bx t, StageFacts f, NowSide s, List<NowMan> all, NowMan man, string on, string side, float iw, int phase)
+    // one line at the top: the club, or who of it is chosen, and what the graph says in figures
+    private static void Facts(Bx t, StageFacts f, bool home, NowSide s, List<NowMan> all, NowMan man, string on, string side, float iw, int phase)
     {
-        var l = man != null ? new List<NowMan> { man } : all; float x = Pad, mid = Bar + Line2 / 2 + 1;
-        string who = man?.P.Name ?? on switch { "shape" => s.Shape, "net" => "Whole team", "shots" => "Whole team", _ => "Whole team" };
-        float ww = HomePlan.Slim(who, 17) + 4; t.Add(new Bx { X = x, Y = mid - 11.5f, W = ww, H = 23, Text = who, Size = 17, Ink = White, Bold = true, Narrow = true }); x += ww + 12;
+        var l = man != null ? new List<NowMan> { man } : all; const float mid = Head / 2; float x = 70; Block(t, f, home, 58, Head, 30); Hr(t, 0, Head, iw);
+        float phases = on == "heat" ? Phases.Sum(p => Room(p, 13)) + 2 * 16 + 12 : 0;
         string fact = on switch
         {
-            "shape" => man != null ? NowRule.Place(man.Pos) + (man.Role != "" ? ", " + man.Role : "") : "",
+            "shape" => man != null ? NowRule.Place(man.Pos) + (man.Role != "" ? ", " + man.Role : "") : s.Shape,
             "net" => $"{N(Sum(l, NowRule.Pass))} of {N(Sum(l, NowRule.PassOf))} passes, {Share(Sum(l, NowRule.Pass), Sum(l, NowRule.PassOf))}",
             "shots" => $"{N(Sum(l, NowRule.Shot))} shots, {N(Sum(l, NowRule.OnGoal))} on target, {X2(Sum(l, NowRule.Xg))} xG",
             _ => ""
         };
         if (man != null && (man.On > 0 || man.Off > 0) && on != "heat") fact += (fact != "" ? ", " : "") + (man.On > 0 ? $"on {man.On}'" : $"off {man.Off}'");
+        // a long name gives way to the figures, never the other way round
+        float room = iw - x - Pad - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0); var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += Math.Min(room, HomePlan.Slim(who, z)) + 14;
         if (fact != "") T(t, x, mid - 9.5f, iw - x - Pad, fact, 13.5f, Soft);
         if (on != "heat") return; float r = iw - Pad;
         for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? null : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Grey, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = 0x9CC3EE }); r -= 16; }
