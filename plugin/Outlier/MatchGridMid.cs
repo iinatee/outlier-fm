@@ -148,7 +148,7 @@ internal static partial class MatchGrid
     }
     private static void Best(Bx page, StageFacts f, float x, float y, float w, float h, bool faces = Faces, NowMan without = null, bool whole = false)
     {
-        var n = f.Now; var t = Panel(page, "best", x, y, w, h, "Top ratings"); float iw = w - 2, ih = h - 2 - HeadH - 4; int fit = Math.Max(1, (int)(ih / 28)); var l = Standing(n, fit, without, whole); float fx = faces ? 44 : 36; if (l.Count == 0) { Nothing(t, w, h, "No ratings yet"); return; } float rh = ih / fit;
+        var n = f.Now; var t = Panel(page, "best", x, y, w, h, "Notable players"); float iw = w - 2, ih = h - 2 - HeadH - 4; int fit = Math.Max(1, (int)(ih / 28)); var l = Standing(n, fit, without, whole); float fx = faces ? 44 : 36; if (l.Count == 0) { Nothing(t, w, h, "No ratings yet"); return; } float rh = ih / fit;
         for (int i = 0; i < l.Count; i++)
         {
             var (m, why) = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; if (faces) { float d = Math.Min(25, rh - 3); Faced(r, 12, mid - d / 2, d, m, n); } else Crest(r, 12, mid, 17, n.Of(m.Home).Team); Icon(r, fx, mid, m.P); float nw = Math.Min(iw * 0.42f, Room(m.Says, Body)); Called(r, fx + 21, mid, nw, m.Says, Body, White);
