@@ -36,6 +36,9 @@ internal readonly record struct Swap(ShapeMan Off, ShapeMan On, bool Waits);
 
 internal static class ShapeRule
 {
+    // The same place but for a last small step of FM's page
+    internal static bool Nearly((float X, float Y, float W, float H) a, (float X, float Y, float W, float H) b) => Math.Abs(a.X - b.X) < 5 && Math.Abs(a.Y - b.Y) < 5 && Math.Abs(a.W - b.W) < 5 && Math.Abs(a.H - b.H) < 5;
+
     // On the pitch, from the back; where FM has them side by side, from the right as its own table has it
     internal static List<ShapeMan> Eleven(ShapeFacts f) => f.Men.Where(m => m.On).OrderBy(m => Order(m.M.Pos)).ThenBy(m => Seat(m)).ToList();
     internal static List<ShapeMan> Bench(ShapeFacts f) => f.Men.Where(m => !m.On && !m.Went && !m.M.Red).OrderBy(Seat).ThenBy(m => m.No).ToList();

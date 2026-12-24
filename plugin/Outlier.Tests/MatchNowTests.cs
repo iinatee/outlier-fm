@@ -323,4 +323,22 @@ public class MatchNowTests
         Assert.False(NowRule.AskWho(true, 7, 3, 100));                                                        // known
         Assert.False(NowRule.AskWho(true, -1, 9, 10)); Assert.True(NowRule.AskWho(true, -1, 4, 10)); Assert.True(NowRule.AskWho(true, 0, 4, 10));
     }
+
+    [Fact]
+    public void WhatWasKnownBeforeTheBreakStandsThereUntilFmSaysItAgain()
+    {
+        var was = new NowFacts { Minute = 45 }; var old = new NowBook(was); foreach (bool home in new[] { true, false }) old.Pitch(home, Enumerable.Range(1, 11).Select(i => Row(i, Spots.Mask("DC"))).ToArray());
+        was.Home.Men[3].Role = "BCB"; was.Home.Net = new NowNet(); was.Home.Heat.Pic = new Dots(); was.Home.Heat.Grids[4] = new float[2]; was.Momentum.Add(1); was.MomentumAt = new[] { 0f, 5f }; was.Home.S[0] = 0.9; was.Home.Shots[2] = (3, 0.4); was.Table.Add(new NowRow());
+        var f = new NowFacts { Minute = 46 }; var b = new NowBook(f); f.Home.S[1] = 4; b.Before(old); f.Before(was);
+        Assert.True(f.Known); Assert.Equal(11, f.Home.Men.Count); Assert.Equal(11, f.Away.Men.Count); Assert.Equal("BCB", f.Home.Men[3].Role); Assert.Same(was.Home.Net, f.Home.Net); Assert.Same(was.Home.Heat.Pic, f.Home.Heat.Pic); Assert.Single(f.Home.Heat.Grids);
+        Assert.Equal(0.9, f.Home.S[0]); Assert.Equal(4, f.Home.S[1]); Assert.Equal((3, 0.4), f.Home.Shots[2]); Assert.Single(f.Momentum); Assert.Single(f.Table);
+        // and FM's new list takes over: a change at the break
+        b.Pitch(true, Enumerable.Range(2, 11).Select(i => Row(i, Spots.Mask("DC"))).ToArray()); Assert.DoesNotContain(f.Home.Men, m => m.No == 1); Assert.Contains(f.Home.Men, m => m.No == 12); Assert.Equal("BCB", f.Home.Men.Find(m => m.No == 4).Role);
+    }
+
+    [Fact]
+    public void ALastSmallStepOfFmsPageIsTheSamePlace()
+    {
+        Assert.True(ShapeRule.Nearly((524, 124, 1704, 670), (524, 122, 1704, 672))); Assert.False(ShapeRule.Nearly((524, 124, 1704, 670), (762, 124, 1466, 670)));
+    }
 }

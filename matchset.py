@@ -61,6 +61,9 @@ def lists(ctx):
 def place(ctx):
     for i, name in enumerate(('OverviewPrototype', 'MatchTacticsRoot')):
         t = _open(ctx, name); b = Build(ctx, t); b.uid = 1794700000 + 1000 * i; ink = Inline(ctx, t); at = _only(t.children(_only((r for r in t.refs if _kind(t, r) == 'UXML'), 'template')), 'what knows the match')
-        like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias')); new = _instance(t, at, like, *SET, 1794710001 + i, []); _data(t, new)['name'] = 'OlrTeamSetAt'
+        like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias'))
+        # FM's match page itself doesn't say whose tactic is meant, Tactics does: the lists beside a highlight came without anything set in them (0.23.0)
+        if name == 'OverviewPrototype': at = b.names(at, name='OlrTeamSetWhose', team='match.MatchHumanTeam'); ink.put(at, position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, overflow='hidden')
+        new = _instance(t, at, like, *SET, 1794710001 + i, []); _data(t, new)['name'] = 'OlrTeamSetAt'
         ink.put(new, position='absolute', left=0.0, top=0.0, width=1.0, height=1.0, flex_grow=0, overflow='hidden', **_gap()); ink.save(); t.save()
     return 'both pages'

@@ -31,6 +31,16 @@ internal static class RoleNames
         (38, "OPWinger"), (39, "OPWinger-Tracker"), (40, "OPWinger-InvertingOutlet"), (41, "OPWinger-WideOutlet"),
         (42, "OPCentreForward"), (43, "OPCentreForward-Tracker"), (44, "OPCentreForward - CentralOutlet"), (45, "OPCentreForward-SplittingOutlet"));
 
+    // In letters, as FM's tables have them. Those seen on FM's own Tactics page stand before ours (Learn): the match page and Tactics say the same of a man
+    private static readonly Dictionary<long, string> Letters = Bits(
+        (0, "GK"), (12, "BGK"), (53, "NGK"), (1, "CB"), (14, "ACB"), (24, "BCB"), (29, "NCB"), (51, "WCB"), (54, "OCB"), (2, "FB"), (36, "NFB"), (52, "IFB"), (3, "WB"), (38, "AWB"), (44, "IWB"), (55, "PWB"),
+        (4, "DM"), (15, "DLP"), (16, "BBM"), (46, "BBP"), (35, "HB"), (28, "BWM"), (33, "A"), (39, "REG"), (50, "SV"), (5, "CM"), (57, "MP"), (47, "MEZ"), (48, "WCM"), (6, "WM"),
+        (7, "W"), (49, "IW"), (27, "IF"), (45, "WF"), (43, "PW"), (30, "DW"), (42, "WTF"), (9, "AM"), (17, "AP"), (56, "CHM"), (32, "FR"), (41, "SS"), (37, "ENG"),
+        (11, "CF"), (31, "CHF"), (10, "DLF"), (40, "F9"), (19, "P"), (18, "TF"), (20, "CMF"));
+    private static readonly Dictionary<long, string> Learnt = new();
+    internal static string Short(double role) => !(role >= 1 && role < 9e18) ? null : Learnt.TryGetValue((long)role, out var s) || Letters.TryGetValue((long)role, out s) ? s : null;
+    internal static void Learn(double role, string letters) { if (role >= 1 && role < 9e18 && letters is { Length: > 0 and < 5 }) Learnt[(long)role] = letters; }
+
     private static Dictionary<long, string> Bits(params (int Bit, string Name)[] all)
     {
         var o = new Dictionary<long, string>();

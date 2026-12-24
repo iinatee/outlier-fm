@@ -16,7 +16,7 @@ internal sealed class NowMan
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
-    public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public int MoodLevel = -1;      // Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
+    public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
 }
@@ -32,6 +32,12 @@ internal sealed class NowNet
 
 internal sealed class NowHeat
 {
+    // The same match, known from an earlier look at it
+    public void From(NowHeat o)
+    {
+        if (Pic != null || o.Pic == null) return; (Pic, Right, Thirds, Across, Along, Round, Turned, Ink, None) = (o.Pic, o.Right, o.Thirds, o.Across, o.Along, o.Round, o.Turned, o.Ink, false);
+        foreach (var (no, g) in o.Grids) Grids.TryAdd(no, g); foreach (var (no, q) in o.Pics) if (q != null) Pics.TryAdd(no, q);
+    }
     public Dots Pic, Right; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give; Right: the same with the attack to the right, whichever side it is
     public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
     public readonly Dictionary<int, Dots> Pics = new();                       // the same drawn, for those whose page was opened
@@ -95,6 +101,22 @@ internal sealed class NowFacts
     public readonly List<NowRow> Table = new(); public bool NoTable; public readonly List<NowScore> Scores = new();
     public bool TipCan, TipHas, TipBack, TipOn, TipSet;                               // the dugout: whether what is said can be done, and what stands round it
     public NowSide Of(bool home) => home ? Home : Away;
+
+    // FM opens its page of a match anew after the break, and every figure of it is asked for again: until each has come, what was known before the break stands there
+    // (0.23.0 began with empty tables and pitches: "Graphs are slow to load coming out of the dugout"). Called with the players already taken over (NowBook.Before)
+    public void Before(NowFacts was)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            var s = Of(i == 0); var o = was.Of(i == 0); s.Net ??= o.Net; s.Heat.From(o.Heat);
+            for (int k = 0; k < s.S.Length; k++) if (double.IsNaN(s.S[k])) s.S[k] = o.S[k];
+            if (s.Shots.All(q => q.N == 0)) Array.Copy(o.Shots, s.Shots, s.Shots.Length);
+            if (!s.Team.Is) { (s.Team.Raw, s.Team.Name, s.Team.Brief, s.Team.Ref, s.Team.Kind) = (o.Team.Raw, o.Team.Name, o.Team.Brief, o.Team.Ref, o.Team.Kind); (s.One, s.Two) = (o.One, o.Two); }
+        }
+        if (Momentum.Count == 0) { Momentum.AddRange(was.Momentum); MomentumAt = was.MomentumAt; }
+        if (Table.Count == 0) Table.AddRange(was.Table); if (Scores.Count == 0) Scores.AddRange(was.Scores); if (Events.Count == 0) Events.AddRange(was.Events);
+        if (Subs < 0) Subs = was.Subs; if (Stops < 0) Stops = was.Stops; Known |= Home.Men.Count > 0 && Away.Men.Count > 0;
+    }
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
 }
 

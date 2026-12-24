@@ -146,4 +146,19 @@ public class MatchGridTests
         }
         Assert.True(seen > 20000, seen + " words"); Said();
     }
+
+    [Fact]
+    public void BothTeamsHaveTheSameColumnsWhateverIsKnownOfTheirRoles()
+    {
+        string Heads(StageFacts f, bool home) { var page = new Bx { W = 900, H = 720 }; MatchGrid.Team(page, f, "t", home, 0, 0, 560, 340); return string.Join(" ", page.Kids[0].Kids.Where(k => k.Text is "Rating" or "Player" || k.Size == 12 && k.Text != null).Select(k => $"{k.Text}:{k.X:0}")); }
+        var f = Late(); foreach (var m in f.Now.Home.Men.Concat(f.Now.Away.Men)) m.Role = ""; string none = Heads(f, true); Assert.Contains("Player", none);
+        foreach (var m in f.Now.Home.Men) m.Role = "BCB"; Assert.Equal(none, Heads(f, true));
+    }
+
+    [Fact]
+    public void AMousePressOnTheVeryEdgeOfTheBenchIsNobody()
+    {
+        var f = Late(); var s = new ShapeFacts { Match = f.Now, Home = true }; for (int n = 0; n < 8; n++) s.Men.Add(new ShapeMan { M = new NowMan { No = 30 + n, Home = true }, Slot = 12 + n, Sub = true });
+        var b = MatchGrid.ShapeAt(s, "seats", 1704, 670).Value; for (float x = 0; x < 1704; x += 7) for (float y = b.Y; y < 670; y += 0.5f) MatchGrid.ShapeMan(s, f, x, y, 1704, 670);
+    }
 }
