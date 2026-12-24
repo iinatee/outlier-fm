@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// Tactics during a match (Nathan 23 Dec 2026 22:34 on 0.19: "Awful and lazy, too."; 23:09 he chose "Build all as drawn": Fm Skin/screens/
+// matchday-overhaul/v2, drawing 4). What the page says: MatchShapePlan puts it in its places, MatchShape asks FM and presses. No Unity or FM types
+// here (tests: MatchShapeTests.cs; pictures: tools/club-preview/MatchShapes.cs).
+
+// One of yours: M holds what the match knows of him, the rest is of the tactic and of the season
+internal sealed class ShapeMan
+{
+    public NowMan M = new(); public int Slot = -1, Held = -1;                  // FM's place for him: 0 to 10 on the pitch, then the bench. Held: the one he had before changes waited
+    public bool Sub, Came, Went;                                             // a substitute; came on; went off
+    public string With = "", Without = "";                                   // his roles in letters, with the ball and without it
+    public string Happy = "", Plays = ""; public int HappyLevel = -1; public double Season = double.NaN; public bool Out;
+    public bool On => (!Sub || Came) && !Went && !M.Red;                        // on the pitch at this moment
+    public bool Planned => Slot is >= 0 and < 11;                            // on it once the changes are made
+    public int No => M.No;
+}
+
+internal sealed class ShapeFacts
+{
+    public readonly List<ShapeMan> Men = new(); public NowFacts Match; public bool Home = true;
+    public int Subs = -1, SubsOf = -1, Stops = -1, StopsOf = -1; public bool Waits, Known;
+    public string Mentality = ""; public int Bolder; public bool Compared;      // Bolder: than at kick-off (1), more careful (-1), the same (0)
+    public readonly List<string> Tweaks = new(); public int TweakN; public string Shout = "";
+    public bool RolesWith = true, RolesWithout = true;                       // which of his two roles FM's table can change as it stands: with one phase on its pitch only that one
+    public int Picked = -1;                                                  // the number of the substitute who has been pressed: whom does he come on for?
+    public ShapeMan Of(int no) => Men.FirstOrDefault(m => m.No == no);
+}
+
+internal readonly record struct Swap(ShapeMan Off, ShapeMan On, bool Waits);
+
+internal static class ShapeRule
+{
+    // On the pitch, from the back; where FM has them side by side, from the right as its own table has it
+    internal static List<ShapeMan> Eleven(ShapeFacts f) => f.Men.Where(m => m.On).OrderBy(m => Order(m.M.Pos)).ThenBy(m => Seat(m)).ToList();
+    internal static List<ShapeMan> Bench(ShapeFacts f) => f.Men.Where(m => !m.On && !m.Went && !m.M.Red).OrderBy(Seat).ThenBy(m => m.No).ToList();
+    private static int Seat(ShapeMan m) => m.Held >= 0 ? m.Held : m.Slot >= 0 ? m.Slot : 99;
+    private static int Order(int pos) { var (r, s) = Spots.Line(pos); return r < 0 ? 99 : (r is 2 or 3 ? 2 : r) * 10 + (s > 0 ? 0 : s == 0 ? 4 : 8); }
+
+    // How happy he is with his playing time, as FM steps it (its PlayingTimeHappinessDataCollection: a step holds up to this number); 0: nothing to say, 4: content
+    internal static readonly int[] HappyTo = { -101, -40, -30, -20, 20, 49, 74, 100 }, HappyWords = { 25565, 31040, 31041, 31042, 31043, 26950, 26949, 26948 };
+    internal static int Happy(double n) { if (double.IsNaN(n)) return 0; int i = Array.FindIndex(HappyTo, x => n <= x); return i < 0 ? HappyTo.Length - 1 : i; }
+
+    // Who comes on for whom, once FM makes the changes: he who takes another's place in FM's list, and one for one in the order of the list else
+    internal static List<Swap> Changes(ShapeFacts f)
+    {
+        var off = f.Men.Where(m => m.On && !m.Planned && m.Slot >= 0).OrderBy(Seat).ToList(); var on = f.Men.Where(m => !m.On && !m.Went && m.Planned).OrderBy(m => m.Slot).ToList(); var l = new List<Swap>();
+        foreach (var x in off.ToList()) if (on.Find(q => q.Slot == x.Held) is { } q) { l.Add(new Swap(x, q, true)); off.Remove(x); on.Remove(q); }
+        for (int i = 0; i < Math.Max(off.Count, on.Count); i++) l.Add(new Swap(i < off.Count ? off[i] : null, i < on.Count ? on[i] : null, true));
+        return l;
+    }
+
+    // "D/WB (R), M (RLC)" as FM writes it: every place he can play
+    internal static int Places(string s)
+    {
+        int mask = 0;
+        foreach (string part in (s ?? "").Split(','))
+        {
+            int b = part.IndexOf('('); string lines = (b < 0 ? part : part[..b]).Trim(), sides = b < 0 ? "" : part[(b + 1)..].Replace(")", "").Trim();
+            foreach (string line in lines.Split('/'))
+            {
+                string n = line.Trim(); if (n == "") continue;
+                if (n is "GK" or "DM" or "ST") { mask |= Spots.Mask(n); continue; }
+                foreach (char c in sides) mask |= Spots.Mask(n + c);
+            }
+        }
+        return mask;
+    }
+    internal static bool Fits(ShapeMan sub, ShapeMan on) => (Places(sub.Plays) & Spots.Plain(on.M.Pos)) != 0;
+
+    // ---- what stands out in a man's match -------------------------------------------------------------------------------------------------------------------
+
+    private static string Times(int n, string one, string many) => n == 1 ? one : $"{n} {many}";
+
+    // In words, the weightiest first and two at most, and whether it is something to act on. all: the 22 he is set against
+    internal static (string Text, bool Bad) Stands(NowMan m, IReadOnlyCollection<NowMan> all)
+    {
+        var bad = new List<string>(); var good = new List<string>(); double V(int k) => double.IsNaN(m.V[k]) ? 0 : m.V[k];
+        bool Most(int k, double least) => V(k) >= least && all.All(x => ReferenceEquals(x, m) || double.IsNaN(x.V[k]) || x.V[k] < m.V[k]);
+        if (m.Hurt) bad.Add("Hurt");
+        if (m.Yellow) bad.Add(V(NowRule.Foul) >= 2 ? $"Booked, {V(NowRule.Foul):0} fouls" : "Booked");
+        if (m.Fit < 66) bad.Add("Tiring");
+        if (V(NowRule.AirOf) >= 4 && V(NowRule.Air) < V(NowRule.AirOf) * 0.4) bad.Add($"Lost {V(NowRule.AirOf) - V(NowRule.Air):0} of {V(NowRule.AirOf):0} headers");
+        if (Most(NowRule.Lost, 8)) bad.Add($"Lost the ball {V(NowRule.Lost):0} times");
+        if (V(NowRule.Shot) >= 2 && V(NowRule.OnGoal) == 0) bad.Add($"{V(NowRule.Shot):0} shots, none on target");
+        if (m.Goals > 0) good.Add(Times(m.Goals, "Goal", "goals")); if (m.Assists > 0) good.Add(Times(m.Assists, "Assist", "assists"));
+        if (V(NowRule.Key) >= 2) good.Add($"{V(NowRule.Key):0} key passes"); if (V(NowRule.OnGoal) >= 2) good.Add($"{V(NowRule.OnGoal):0} shots on target"); if (V(NowRule.Saves) >= 2) good.Add($"{V(NowRule.Saves):0} saves");
+        if (Most(NowRule.Pass, 15)) good.Add("Most passes on the pitch"); if (Most(NowRule.Cut, 3)) good.Add($"Most interceptions: {V(NowRule.Cut):0}");
+        if (V(NowRule.TackleOf) >= 4 && V(NowRule.Tackle) >= V(NowRule.TackleOf) * 0.7) good.Add($"Won {V(NowRule.Tackle):0} of {V(NowRule.TackleOf):0} tackles"); if (V(NowRule.Past) >= 3) good.Add($"{V(NowRule.Past):0} dribbles");
+        // a goal goes before a card; what calls for a change goes before the rest
+        bool scored = m.Goals + m.Assists > 0; var l = (scored ? good.Take(1).Concat(bad).Concat(good.Skip(1)) : bad.Concat(good)).Take(2).ToList();
+        return (l.Count == 0 ? "" : l[0] + string.Concat(l.Skip(1).Select(x => ", " + char.ToLowerInvariant(x[0]) + x[1..])), bad.Count > 0 && !scored);
+    }
+
+    internal static IReadOnlyCollection<NowMan> All(ShapeFacts f) => f.Match is { } n && n.Home.Men.Count > 0 ? n.Home.Men.Concat(n.Away.Men).ToList() : f.Men.Where(m => m.On).Select(m => m.M).ToList();
+
+    // Two phrases where they have the room at a size to be read, else the first alone
+    internal static string Within(string s, float w, float size) { int cut = s.LastIndexOf(", ", StringComparison.Ordinal); return cut > 0 && Sheet.Wide(s, size) * 1.03f > w ? Within(s[..cut], w, size) : s; }
+
+    // FM's own words for how he does, where they are not what it says of half the team
+    internal static string Fms(ShapeMan m, ShapeFacts f)
+    {
+        string s = m.M.Doing.TrimEnd('.', ' ');
+        return s.Length < 3 || f.Men.Count(x => x.On && x.M.Doing == m.M.Doing) > 2 ? "" : s;
+    }
+
+    // ---- worth a change ---------------------------------------------------------------------------------------------------------------------------------------
+
+    // How much a man on the pitch asks to come off, 0 to about 100
+    internal static double Need(ShapeMan m)
+    {
+        double n = 0; var q = m.M;
+        if (q.Hurt) n += 60; if (q.Fit < 70) n += (70 - q.Fit) * 1.6; if (q.Rating < 6.6) n += (6.6 - q.Rating) * 28;
+        double fouls = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul]; if (q.Yellow) n += 9 + Math.Min(4, fouls) * 4;
+        if (q.V[NowRule.AirOf] >= 5 && q.V[NowRule.Air] < q.V[NowRule.AirOf] * 0.4) n += 9;
+        if (m.Came) n -= 15; if (Spots.Line(q.Pos).Row == 0 && !q.Hurt) n -= 30;
+        return n - Math.Min(2, q.Goals) * 8;
+    }
+
+    // Changes that wait, then the likeliest others: who asks most to come off, each for the best of the bench who plays there. One man is named once
+    internal static List<Swap> Worth(ShapeFacts f, int most)
+    {
+        var l = Changes(f).Where(s => s.Off != null && s.On != null).Take(most).ToList(); int left = f.Subs < 0 ? 5 : f.Subs - l.Count;
+        var used = new HashSet<int>(Changes(f).SelectMany(s => new[] { s.Off?.No ?? -1, s.On?.No ?? -1 }));
+        foreach (var m in f.Men.Where(m => m.On && !used.Contains(m.No)).Select(m => (m, Need(m))).Where(x => x.Item2 >= 9).OrderByDescending(x => x.Item2).Select(x => x.m))
+        {
+            if (l.Count >= most || left <= 0) break;
+            var best = Bench(f).Where(s => !used.Contains(s.No) && !s.M.Hurt && !s.Out && Fits(s, m) && !(s.M.Fit < m.M.Fit + 8)).OrderByDescending(s => (double.IsNaN(s.Season) ? 6.6 : s.Season) * 10 + (double.IsNaN(s.M.Fit) ? 90 : s.M.Fit) / 5).FirstOrDefault();
+            if (best == null) continue;
+            used.Add(m.No); used.Add(best.No); left--; l.Add(new Swap(m, best, false));
+        }
+        return l;
+    }
+    internal static string Why(ShapeMan m)
+    {
+        var q = m.M; var l = new List<string>(); double foul = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul];
+        if (q.Hurt) l.Add("Hurt"); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
+        if (!double.IsNaN(q.Fit) && (q.Fit < 70 || l.Count == 0)) l.Add($"{q.Fit:0}%"); if (q.Rating > 0 && l.Sum(x => x.Length) < 9) l.Add($"rated {q.Rating.ToString("0.0", Sheet.Inv)}");
+        return string.Join(", ", l.Take(2));
+    }
+    internal static string Offer(ShapeMan sub, ShapeMan for_) => string.Join(", ", new[] { double.IsNaN(sub.M.Fit) ? "" : $"{sub.M.Fit:0}%", for_ != null && Fits(sub, for_) ? NowRule.Place(for_.M.Pos) : sub.Plays.Split(',')[0].Trim() }.Where(s => s != ""));
+
+    // Whom a substitute could come on for, the one who asks for it most first
+    internal static (string Text, bool Bad) For(ShapeFacts f, ShapeMan sub)
+    {
+        if (sub.Out) return ("Can't play", true); if (sub.M.Hurt) return ("Carries a knock", true);
+        bool keeper = (Places(sub.Plays) & Spots.Mask("GK")) != 0;
+        return (string.Join(", ", f.Men.Where(m => m.On && Fits(sub, m) && (!keeper || m.M.Hurt)).OrderByDescending(Need).Take(3).Select(m => m.M.Says)), false);
+    }
+
+    // The other side's two best and two worst of the moment, best first
+    internal static List<NowMan> Theirs(ShapeFacts f)
+    {
+        var l = f.Match?.Of(!f.Home).Men.Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).ToList() ?? new();
+        return l.Count <= 4 ? l : l.Take(2).Concat(l.Skip(l.Count - 2)).ToList();
+    }
+
+    // The changes in words, for the bar beside FM's buttons
+    internal static (string Count, string Who) Waiting(ShapeFacts f)
+    {
+        var l = Changes(f); if (!f.Waits) return ("", "");
+        if (l.Count == 0) return ("Changes waiting", "To places, roles or instructions, once you confirm them");
+        string One(Swap s) => s.On == null ? $"{s.Off.M.Says} off" : s.Off == null ? $"{s.On.M.Says} on" : $"{s.On.M.Says} on for {s.Off.M.Says}";
+        return (l.Count == 1 ? "1 change waiting" : $"{l.Count} changes waiting", string.Join(", ", l.Select(One)));
+    }
+}

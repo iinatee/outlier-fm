@@ -47,7 +47,7 @@ internal static class MatchNowPlan
     // a heading's: in capitals, at its size
     internal static float Caps(string s) => HomePlan.Slim(s.ToUpperInvariant(), 17.5f) + 2;
     // room for words that must not be cut: FM's letters come out a little wider here and there than reckoned
-    private static float Room(string s, float size, bool bold = false) => Sheet.Wide(s, size, bold) * 1.04f + 3;
+    internal static float Room(string s, float size, bool bold = false) => Sheet.Wide(s, size, bold) * 1.04f + 3;
 
     private static Bx Tile(string key, float x, float y, float w, float h) => new() { Key = key, X = x, Y = y, W = w, H = h };
 
@@ -147,7 +147,7 @@ internal static class MatchNowPlan
     }
 
     // What has happened to a player, beside the name: goals, goals made, a card, the minute he came on
-    private static List<Bx> Marks(NowMan m)
+    internal static List<Bx> Marks(NowMan m)
     {
         var l = new List<Bx>();
         void More(int n) { if (n > 1) l.Add(new Bx { W = Room(n.ToString(Sheet.Inv), 13, true) - 2, H = 20, Text = n.ToString(Sheet.Inv), Size = 13, Ink = Sheet.White, Bold = true }); }

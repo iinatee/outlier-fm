@@ -13,9 +13,10 @@ internal static class MatchNowCard
     private const float MapW = 360, MapH = 233, MapY = 142, RowY = 144, RowH = 24.6f;
 
     // null: what was asked for isn't there (any more)
-    internal static Bx Build(NowFacts f, string what, float w, float h)
+    // tell: with the buttons for what he can be told, which open FM's own menu of him in the squad bar
+    internal static Bx Build(NowFacts f, string what, float w, float h, bool tell = true)
     {
-        var card = what == "table" ? Table(f, h) : what.StartsWith("man:", StringComparison.Ordinal) && f.Man(what[4..]) is { } m ? Man(f, m) : null;
+        var card = what == "table" ? Table(f, h) : what.StartsWith("man:", StringComparison.Ordinal) && f.Man(what[4..]) is { } m ? Man(f, m, tell) : null;
         if (card == null) return null;
         var page = new Bx { W = w, H = h };
         page.Add(new Bx { Key = "shade", W = w, H = h, Fill = 0x080B0F, FillA = 0.62f, Do = "close" });
@@ -96,7 +97,7 @@ internal static class MatchNowCard
     private static float Broad(string s, float size) => Sheet.Wide(s, size, true) * 0.88f + 4;
     private static float Room(string s, float size, bool bold = false) => Sheet.Wide(s, size, bold) * 1.04f + 3;
 
-    private static Bx Man(NowFacts f, NowMan m)
+    private static Bx Man(NowFacts f, NowMan m, bool tell)
     {
         var s = f.Of(m.Home); uint club = MatchNowPlan.Mark(f, m.Home); var c = Card(W, H, club); bool ours = m.Home == f.OursHome, on = s.Men.Contains(m); int of = f.Home.Men.Count + f.Away.Men.Count;
         c.Add(new Bx { X = 0, Y = 3, W = W - 2, H = 100, Pic = Glow(s.One) });
@@ -170,7 +171,7 @@ internal static class MatchNowCard
         }
         // what he can be told
         c.Add(new Bx { X = 24, Y = 462, W = W - 50, H = 1, Fill = MatchNowPlan.Rule });
-        if (ours && on)
+        if (ours && on && tell)
         {
             float bx = 24; string shout = $"Shout to {who}"; if (Room(shout, 14, true) > 260) shout = "Shout";
             foreach (var (label, act) in new[] { ("Player instructions", "say:inst:"), (shout, "say:shout:"), ("Tweak the role", "say:tweak:"), ("Substitute", "say:sub:") }) bx = MatchNowPlan.Button(c, bx, 482, label, act + m.No) + 10;

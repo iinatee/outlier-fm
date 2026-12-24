@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// Tactics while a match is on: every box in the one it stands in, parts apart, every line whole at any width and with a bench of any length; the
+// rows and buttons are where a drag and FM's own list of roles look for them; and what is said of changes, of who could come on and of the season.
+public class MatchShapeTests
+{
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 1734f, 724f }, new object[] { 1715f, 737f }, new object[] { 1738f, 737f }, new object[] { 1277f, 737f }, new object[] { 1560f, 724f }, new object[] { 1080f, 700f }, new object[] { MatchShapePlan.MinW, MatchShapePlan.NeedH }, new object[] { 2300f, 760f } };
+    private readonly HashSet<string> _bad = new();
+    private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
+    private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
+    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void EveryBoxIsInsideItsParentAndPartsAreApart(float w, float h)
+    {
+        foreach (var (name, f) in MatchShapes.All())
+        {
+            var page = MatchShapePlan.Build(f, w, h); Inside(name, page, w, h);
+            var parts = page.Kids.Where(k => k.Key != "ground").ToList(); Assert.Equal(MatchShapePlan.Wide(w) ? 6 : 2, parts.Count);
+            foreach (var a in parts) foreach (var b in parts)
+                if (a != b) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+        }
+        Said();
+        void Inside(string at, Bx b, float iw, float ih)
+        {
+            foreach (var k in b.Kids ?? new())
+            {
+                string here = $"{at}/{k.Key ?? k.Text ?? "box"}";
+                Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}");
+                float top = k.Y, foot = k.Y + k.H; if (!string.IsNullOrEmpty(k.Text) && k.Kids == null) { float mid = (top + foot) / 2; (top, foot) = (mid - k.Size * 0.62f, mid + k.Size * 0.62f); }          // a line's box may be higher than its letters
+                Check(k.X >= -8 && top >= -3 && k.X + k.W <= iw + 8 && foot <= ih + 5, $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih} ({w}x{h})");
+                Inside(here, k, k.W, k.H);
+            }
+        }
+    }
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void EveryLineIsWhole(float w, float h)
+    {
+        foreach (var (name, f) in MatchShapes.All()) foreach (var tile in MatchShapePlan.Build(f, w, h).Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
+        {
+            if (k.Narrow) Check(HomePlan.Slim(k.Text, k.Size) <= k.W + 1.5f, $"{name}: \"{k.Text}\" at {k.Size} in {k.W}");
+            else Check(Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f <= k.W + 4.5f, $"{name}/{tile.Key} {w}x{h}: \"{k.Text}\" at {k.Size} in {k.W}");
+        }
+        Said();
+    }
+
+    // In a row nothing is written over anything else
+    [Theory, MemberData(nameof(Sizes))]
+    public void NothingInARowLiesOverItsNeighbour(float w, float h)
+    {
+        foreach (var (name, f) in MatchShapes.All()) foreach (var tile in MatchShapePlan.Build(f, w, h).Kids.Where(k => k.Key is "eleven" or "bench")) foreach (var row in tile.Kids.Where(k => k.Kids?.Count > 5))
+        {
+            var said = row.Kids.Where(k => !string.IsNullOrEmpty(k.Text)).Select(k => { float wide = Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)), x = k.Align > 0 ? k.X + k.W - wide : k.X; return (k.Text, X: x, To: x + wide); }).OrderBy(k => k.X).ToList();
+            for (int i = 1; i < said.Count; i++) Check(said[i].X >= said[i - 1].To - 3, $"{name}/{tile.Key} {w}: \"{said[i - 1].Text}\" to {said[i - 1].To:0} and \"{said[i].Text}\" from {said[i].X:0}");
+        }
+        Said();
+    }
+
+    private static (Bx Box, float X, float Y) Where(Bx page, Func<Bx, bool> of)
+    {
+        (Bx, float, float)? In(Bx b, float x, float y) { foreach (var k in b.Kids ?? new()) { if (of(k)) return (k, x + k.X, y + k.Y); if (In(k, x + k.X, y + k.Y) is { } r) return r; } return null; }
+        return In(page, 0, 0) ?? throw new Exception("not on the page");
+    }
+
+    // FM's own list of roles opens under the button that was pressed
+    [Theory, MemberData(nameof(Sizes))]
+    public void TheButtonOfARoleIsWhereItIsLookedFor(float w, float h)
+    {
+        var f = MatchShapes.Full(); var page = MatchShapePlan.Build(f, w, h);
+        foreach (var m in ShapeRule.Eleven(f)) foreach (bool with in new[] { true, false })
+        {
+            var (b, x, y) = Where(page, k => k.Do == $"role:{(with ? 1 : 0)}:{m.No}"); var r = MatchShapePlan.RoleAt(f, m.No, with, w, h)!.Value;
+            Assert.InRange(Math.Abs(r.X - x) + Math.Abs(r.Y - y) + Math.Abs(r.W - b.W) + Math.Abs(r.H - b.H), 0, 3);
+        }
+        Assert.Null(MatchShapePlan.RoleAt(f, 5, true, w, h));                    // he is on the bench
+    }
+
+    // A drag begins and ends in the row that is seen there
+    [Theory, MemberData(nameof(Sizes))]
+    public void ARowIsFoundWhereItIsDrawn(float w, float h)
+    {
+        foreach (var (name, f) in MatchShapes.All())
+        {
+            var page = MatchShapePlan.Build(f, w, h); int n = 0;
+            foreach (var m in ShapeRule.Eleven(f).Concat(ShapeRule.Bench(f)))
+            {
+                var tile = page.Kids.First(k => k.Key == (m.On ? "eleven" : "bench")); var rows = tile.Kids.Where(k => k.Kids?.Count > 5 && k.W > w * 0.5f).OrderBy(k => k.Y).ToList();
+                var row = rows[m.On ? ShapeRule.Eleven(f).IndexOf(m) : ShapeRule.Bench(f).IndexOf(m)]; var hit = MatchShapePlan.RowAt(f, 300, tile.Y + row.Y + row.H / 2, w, h);
+                Check(hit?.Man == m && hit?.Bench == !m.On, $"{name} {w}x{h}: {m.M.Shirt} {m.No}"); n++;
+            }
+            if (n > 0) { Assert.Null(MatchShapePlan.RowAt(f, 300, 6, w, h)); Assert.Null(MatchShapePlan.RowAt(f, w + 20, 100, w, h)); }
+        }
+        Said();
+    }
+
+    [Fact]
+    public void AChangeThatWaitsIsSaidByWhoTakesWhosePlace()
+    {
+        var f = MatchShapes.Full(); var s = Assert.Single(ShapeRule.Changes(f)); Assert.Equal((10, 5), (s.Off.No, s.On.No));
+        Assert.Equal(("1 change waiting", "Scott on for Mora"), ShapeRule.Waiting(f));
+        // two at once: each in the place of him he goes on for, however FM lists them
+        f.Of(18).Slot = 16; f.Of(16).Slot = 5; Assert.Equal(new[] { (18, 16), (10, 5) }.OrderBy(x => x.Item1), ShapeRule.Changes(f).Select(x => (x.Off.No, x.On.No)).OrderBy(x => x.Item1));
+        // only a place or a role: no name is made up
+        var g = MatchShapes.Full(); g.Of(10).Slot = 9; g.Of(5).Slot = 14; Assert.Empty(ShapeRule.Changes(g)); Assert.Equal("Changes waiting", ShapeRule.Waiting(g).Count);
+        g.Waits = false; Assert.Equal(("", ""), ShapeRule.Waiting(g));
+    }
+
+    [Fact]
+    public void NobodyIsPutForwardWhoCantComeOn()
+    {
+        var f = MatchShapes.Full(); var l = ShapeRule.Worth(f, 3); Assert.Equal(3, l.Count); Assert.True(l[0].Waits); Assert.All(l.Skip(1), s => Assert.False(s.Waits));
+        Assert.Equal(6, l.SelectMany(s => new[] { s.Off.No, s.On.No }).Distinct().Count()); Assert.All(l, s => Assert.True(ShapeRule.Fits(s.On, s.Off)));
+        foreach (var s in l.Skip(1)) s.On.Out = true;
+        var other = ShapeRule.Worth(f, 3); Assert.DoesNotContain(other, s => s.On.Out); Assert.Equal(("Can't play", true), ShapeRule.For(f, l[1].On));
+        f.Subs = 1; Assert.Single(ShapeRule.Worth(f, 3));                          // the one that waits takes the last
+    }
+
+    [Fact]
+    public void WhoWentOffOrWasSentOffIsInNeitherList()
+    {
+        var f = MatchShapes.Full(); f.Of(10).Went = true; f.Of(5).Came = true; f.Of(4).M.Red = true;
+        var on = ShapeRule.Eleven(f).Select(m => m.No).ToList(); var off = ShapeRule.Bench(f).Select(m => m.No).ToList();
+        Assert.DoesNotContain(10, on.Concat(off)); Assert.DoesNotContain(4, on.Concat(off)); Assert.Contains(5, on); Assert.Equal(10, on.Count);
+    }
+
+    // FM's steps of a man's happiness with his playing time (PlayingTimeHappinessDataCollection): a step holds up to its number
+    [Theory, InlineData(double.NaN, 0), InlineData(-101, 0), InlineData(-100, 1), InlineData(-40, 1), InlineData(-39, 2), InlineData(-20, 3), InlineData(0, 4), InlineData(20, 4), InlineData(21, 5), InlineData(74, 6), InlineData(100, 7), InlineData(140, 7)]
+    public void HappinessIsFmsOwnStep(double n, int step) { Assert.Equal(step, ShapeRule.Happy(n)); Assert.Equal(ShapeRule.HappyTo.Length, ShapeRule.HappyWords.Length); }
+
+    [Fact]
+    public void TweaksThatDontFitAreCounted()
+    {
+        var l = new[] { "Overload the Left Flank", "Hold a Higher Line", "Swap the Wide Men Over" };
+        Assert.Equal((l[0], 2), MatchShapePlan.Listed(l, 260, 13)); Assert.Equal((string.Join(", ", l), 0), MatchShapePlan.Listed(l, 700, 13)); Assert.Equal(("", 0), MatchShapePlan.Listed(Array.Empty<string>(), 300, 13));
+    }
+}

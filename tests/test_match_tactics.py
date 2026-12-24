@@ -99,6 +99,15 @@ def test_the_plugins_match_page_finds_what_it_needs_of_fms():
     assert py.count('self._called(') == 2 and "p._called(_only(t.named('OlrNowOr')" in py
 
 
+def test_the_plugins_tactics_page_finds_what_it_needs_of_fms():
+    """MatchShape.cs lays Outlier's two lists over FM's table and presses its lists; without one of these it leaves FM's page as it is"""
+    cs, py = read('plugin', 'Outlier', 'MatchShape.cs'), read('matchtactics.py')
+    for name in ('OlrManNo', 'OlrMatchFoot', 'OlrWaitLine', 'OlrWaitText'): assert f'"{name}"' in cs and re.search(rf"name='{name}'|, '{name}'", py), name
+    assert "_set(t, number, name='OlrManNo')" in py                  # the name comes with its flag: without it it is none in the game
+    columns = {c for v in mt.VIEWS.values() for c, *_ in v}
+    assert {'name', 'ip-role', 'oop-role', 'picked-role'} <= columns and all(f'"{c}"' in cs for c in ('name', 'ip-role', 'oop-role', 'picked-role'))
+
+
 def test_what_is_only_read_lies_out_of_reach_of_the_mouse():
     assert matchdata.NOW_AWAY + 1200 < 0
 
