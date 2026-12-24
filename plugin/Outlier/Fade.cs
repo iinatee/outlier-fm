@@ -129,7 +129,7 @@ internal static class Fade
     private static void PanelPostfix(VisualElement element)
     {
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
-        try { MatchNow.Opened(element); MatchShape.Opened(element); } catch { }   // 0.20
+        try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
         try { ContinueCard.Opened(element); } catch { }   // after 0.18: what FM opens while the game continues
         try { ProcTime.Opened(element); } catch { }
         try { Faces.Opened(element); } catch { }   // 0.10.21: where pictures are fetched ahead

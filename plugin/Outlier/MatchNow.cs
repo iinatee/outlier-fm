@@ -126,8 +126,8 @@ internal static class MatchNow
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
     }
     public static void NewSave() { Leave(); _m?.End(); _m = null; }
-    // The match is over and there is no page of ours to end it with (Serve)
-    internal static void Over() { if (_p != null) return; _m?.End(); _m = null; }
+    // The match has been over for a while: nothing of FM's comes back to it
+    internal static bool Past(float now) => !MatchMode.Live && now - MatchMode.EndedAt > 30f;
 
     private static void Leave()
     {
@@ -143,7 +143,7 @@ internal static class MatchNow
 
     public static void Tick(float now)
     {
-        if (_p is not { } p) return;
+        if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = null; } return; }         // Serve began it, without a page of ours to end it with
         try
         {
             // FM says once that it opened this page: ours must not leave it for good over a moment out of the tree, or a match that starts slowly
@@ -157,7 +157,8 @@ internal static class MatchNow
             Read(p, _m, now);
             Stand(p, now);
             if (p.Host == null) return;
-            if (!MatchShape.Asks && More(_m, p.Open, false, now)) _m.New.Add("pop");      // Tactics, over this page, asks for the same and more
+            // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
+            if (Time.frameCount - _others > 2 && More(_m, p.Open, false, now)) _m.New.Add("pop");
             Paint(p, _m, now); Saying(now);
         }
         catch (Exception e)
@@ -404,7 +405,7 @@ internal static class MatchNow
         if (_knew != Time.frameCount) Know(_m, now, Idle.ForPage(2));
         return _m;
     }
-    private static int _knew;
+    private static int _knew, _others = -100;
 
     private static void Read(Page p, Match m, float now)
     {
@@ -668,6 +669,7 @@ internal static class MatchNow
     internal static bool More(Match m, string open, bool all, float now)
     {
         var man = open.StartsWith("man:", StringComparison.Ordinal) ? m.F.Man(open[4..]) : null;
+        if (all) _others = Time.frameCount;
         if (man == null && !all) { m.More?.End(); m.More = null; return false; }
         var of = (man?.Id ?? "", (object)m.S[0].Pitch?.Rows, (object)m.S[1].Pitch?.Rows, (object)m.S[0].Squad?.Rows, (object)m.S[1].Squad?.Rows, m.F.Minute / 2);
         if (m.More == null || of != m.MoreOf && now > m.MoreAt + 2)

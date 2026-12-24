@@ -48,11 +48,9 @@ internal static class MatchShape
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
-    private static Page _p; private static State _s; private static float _overAt = -1; private static int _more = -100; private static bool _broken; private static int _faults, _notes, _blinks;
+    private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks;
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     internal static bool Up => _p is { Shown: true };
-    // It asks for everybody's figures itself (MatchNow.More), which the match page under it must not end meanwhile
-    internal static bool Asks => Time.frameCount - _more <= 2;
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("TacticsPage");
@@ -110,12 +108,10 @@ internal static class MatchShape
         }
     }
 
-    // The match is over: what was asked of it is given back, also where the match page isn't Outlier's
+    // The match is over: what was asked of it is given back
     private static void Over(float now)
     {
-        if (_s == null || MatchMode.Live) { _overAt = -1; return; }
-        if (_overAt < 0) _overAt = now;
-        if (now - _overAt > 30f) { _overAt = -1; _s.End(); _s = null; MatchNow.Over(); }
+        if (_s != null && MatchNow.Past(now)) { _s.End(); _s = null; }
     }
 
     // ---- where it stands ----------------------------------------------------------------------------------------------------------------------------------
@@ -240,14 +236,7 @@ internal static class MatchShape
     private static void Bar(Page p)
     {
         p.Line = p.Panel.Q("OlrWaitLine", (string)null); p.Words = p.Panel.Q("OlrWaitText", (string)null)?.TryCast<TextElement>(); if (p.Line == null || p.Words == null) return;
-        var e = p.Line.hierarchy.parent; while (e != null && !(e.resolvedStyle.borderTopWidth > 0) && e.Pointer != p.Panel.Pointer) e = e.hierarchy.parent;
-        if (e == null || e.Pointer == p.Panel.Pointer) { p.Bar = p.Line; return; }
-        var at = e.worldBound; var all = p.Panel.worldBound; float left = at.x - all.x, right = all.xMax - at.xMax, below = Math.Clamp(all.yMax - at.yMax, 0, 60);
-        if (!(at.width > 100) || left < 0 || right < 0) return;
-        p.Bar = e;
-        float l = e.resolvedStyle.paddingLeft + left, r = e.resolvedStyle.paddingRight + right, high = at.height + below;
-        Put(p, e, q => { q.marginLeft = -left; q.marginRight = -right; q.marginBottom = -below; q.minHeight = high; q.paddingLeft = l; q.paddingRight = r; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = 0; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 0; },
-            q => { q.marginLeft = q.marginRight = q.marginBottom = q.minHeight = q.paddingLeft = q.paddingRight = StyleKeyword.Null; q.borderLeftWidth = q.borderRightWidth = q.borderBottomWidth = StyleKeyword.Null; q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = StyleKeyword.Null; });
+        p.Bar = MatchTool.FullBar(p.Panel, p.Line, p.Undo);
     }
 
     private static void Room(Page p, State s, float now)
@@ -326,8 +315,7 @@ internal static class MatchShape
         var squad = m.Of(f.Home).Squad;
         if (squad.Version != s.Squad) { s.Squad = squad.Version; var l = squad.Rows.Select(q => q.Row as TypedValue).Where(v => v != null).ToList(); if (l.Count > 0) s.Men.Come(l); s.MenAt = -1; }
         s.Men.Tick(now, until, m.F.Minute, m.Playing);
-        if (p.Table.areAncestorsAndSelfDisplayed) _more = Time.frameCount;   // not under FM's other tab
-        if (Asks && MatchNow.More(m, p.Open, true, now)) { s.Mark(MatchShapePlan.Parts); s.Mark("pop"); }
+        if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.More(m, p.Open, true, now)) { s.Mark(MatchShapePlan.Parts); s.Mark("pop"); }
         int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version;
         if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
         if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
