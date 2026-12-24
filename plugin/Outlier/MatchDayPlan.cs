@@ -269,7 +269,7 @@ internal static class MatchDayPlan
 
     // Where one of them stands: the middle of his picture and words together, and how wide those are
     internal struct Put { public float X, Y, W, Name; }
-    private static readonly (float Disc, float Size, bool Figures)[] Sizes = { (46, 13, true), (42, 12.5f, true), (42, 12.5f, false), (38, 11.5f, false), (34, 10.5f, false), (30, 9.5f, false), (26, 8, false), (24, 7.2f, false), (24, 6.6f, false) };
+    internal static readonly (float Disc, float Size, bool Figures)[] Sizes = { (46, 13, true), (42, 12.5f, true), (42, 12.5f, false), (38, 11.5f, false), (34, 10.5f, false), (30, 9.5f, false), (26, 8, false), (24, 7.2f, false), (24, 6.6f, false) };
     private const float LabelH = 22, Lap = 4;
     internal static float Tall(float disc) => disc + LabelH - Lap;
     internal static string Shown(DayMan m) => m.Shirt != "" ? m.Shirt : HomePlan.Family(m.P.Name);
@@ -288,7 +288,7 @@ internal static class MatchDayPlan
         }
         return last;
     }
-    private static (float, float, bool, Put[], bool) Try(IReadOnlyList<DayMan> men, float half, float h, float disc, float z, bool figures)
+    internal static (float Disc, float Size, bool Figures, Put[] At, bool Fit) Try(IReadOnlyList<DayMan> men, float half, float h, float disc, float z, bool figures)
     {
         const float edge = 8, air = 6; float tall = Tall(disc) + 3;
         var spots = Spots.Place(men.Select(m => m.Pos).ToList());
@@ -391,7 +391,7 @@ internal static class MatchDayPlan
     internal static void Man(Bx b, DaySide s, DayMan m, float x, float y, float d, float z, bool figures)
     {
         float top = R(y - Tall(d) / 2), ly = top + d - Lap; var (back, _) = Colours(s);
-        string name = Shown(m), mark = figures && !double.IsNaN(m.Rating) ? m.Rating.ToString("0.00", Inv) : "";
+        string name = Shown(m), mark = figures && !double.IsNaN(m.Rating) ? m.Rating.ToString(m.Live ? "0.0" : "0.00", Inv) : "";
         float pw = PlateW(m, z), nw = Wide(name, z, true) + 3, mw = mark == "" ? 0 : Wide("8.88", z - 0.5f, true) + 8, to = pw + 7 + Lead(m), lw = to + nw + 7 + mw, lx = R(x - lw / 2);
         HomePlan.Ringed(b, R(x - d / 2), top, d, m.P, back, 2);
         var l = b.Add(new Bx { X = lx, Y = ly, W = lw, H = LabelH, Fill = Dark, Round = 4 });
