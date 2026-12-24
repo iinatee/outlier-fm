@@ -471,7 +471,7 @@ internal static class OwnColumns
             string raw = s.Raw == null && now == s.Wrote ? null : now;
             s.Raw = now;
             string p = Plain(now);
-            if (col.Kind == Kind.Missed) { Ink(s.Shown, Tone(OwnRule.Missed(p))); s.Wrote = now; }
+            if (col.Kind == Kind.Missed && p != "") Say(t, col, s, OwnRule.Missed(p), p);      // red goes by the skin's colours: also when they change
             else if (raw == null) return;                                      // colours changed: the words are done already
             else if (p == "") { s.Wrote = now; Ink(s.Shown, null); }           // not filled in yet
             else Say(t, col, s, col.Kind switch

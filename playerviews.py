@@ -131,7 +131,7 @@ WORDS = {'portrait-name': 3, 'club-player-search': 2, 'position': 3, 'scouted-be
          'scouted-weakest-area-of-game': 1, 'knowledge': 1, 'second-nationality': 1, 'preferred-foot': 0, 'days-since-last-scouted': 0,
          'work-permit-required': 0, 'olr-time-left': 0}
 MONEY = ('asking-price', 'min-fee-release-clause', 'context-contract-weekly-wage', 'olr-demand', 'olr-cost', 'scouting-costs')
-DRAWN = ('inf-recruitment', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge', 'club-form')
+DRAWN = ('inf-recruitment', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge')
 TAG = 'transfer-value'
 GAP = ('club-player-search', 'position')      # long ones ran up to the next column's words
 
@@ -142,10 +142,9 @@ def stands(c):
     return how, c == 'scouted-best-role-ip' or c.endswith('per90')      # FM's cells for these (RoleValueTextCell, StandardFractionLabelCell)
 
 
-# Two of FM's columns that look right for the list and are not (seen in FM 24 Dec: dashes for nearly everyone). home-grown-status is for
-# the reader's own club's rules. form is LastFiveMatchesForm, which FM asks with a team, the reader's own; club-form asks without one and
-# is what FM's national squads show, whose players are at other clubs.
-NOT_FOR_STRANGERS = ('home-grown-status', 'form')
+# Three of FM's columns that look right for the list and are not (seen in FM 24 Dec: dashes for nearly everyone, also for those who had
+# played). home-grown-status is for the reader's own club's rules; form and club-form are the last five matches, which FM has for few.
+NOT_FOR_STRANGERS = ('home-grown-status', 'form', 'club-form')
 
 
 def view(name, fm, columns, drop, line=False):
@@ -174,9 +173,9 @@ VIEWS = [
                              ('scouted-weakest-area-of-game', 134, 'Weakest area'), CHARACTER, ('scouting-costs', 90, 'Scouting cost'), SAYS],
          _ids(ROLE, ('scouting-costs',), CHARACTER, ('scouted-weakest-area-of-game',), ('scouted-strongest-area-of-game',))),
     view('Form', 25940, [CLUB, POSITION, AGE, APPS, ('stats-minutes', 66, 'Minutes'), goals(50), assists(54), NPXG, XA, SUM,
-                         ('expected-goals-overperformance', 84, 'G minus xG'), ('club-form', 86, 'Last five'), RATING,
+                         ('expected-goals-overperformance', 84, 'G minus xG'), SHOTS, KEY, RATING,
                          ('stats-player-of-the-match', 82, 'Best player'), ('injuries-percent-missed-text', 98, 'Season missed'), VALUE, SAYS],
-         _ids(SAYS, ('injuries-percent-missed-text',), ('stats-player-of-the-match',), ('expected-goals-overperformance',), XA, NPXG)),
+         _ids(SAYS, ('injuries-percent-missed-text',), ('stats-player-of-the-match',), ('expected-goals-overperformance',), KEY, SHOTS, XA, NPXG)),
     view('Profile', 24646, [CLUB, ('position', 186, None), ROLE, AGE] + [(f'olr-area-{k}', 72, None) for k in AREAS]
          + [HEIGHT, ('preferred-foot', 138, 'Foot'), CHARACTER, VALUE],
          _ids(CHARACTER, ROLE, ('preferred-foot',), HEIGHT, VALUE)),

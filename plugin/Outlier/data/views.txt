@@ -74,7 +74,8 @@ head|25940|stats-overall-assists|Assists
 head|25940|non-penalty-expected-goals-per90|npxG /90
 head|25940|expected-assists-per90|xA /90
 head|25940|expected-goals-overperformance|G minus xG
-head|25940|club-form|Last five
+head|25940|chalkboard-stats-shots-per90|Shots /90
+head|25940|chalkboard-stats-key-passes-per90|Key pass /90
 head|25940|average-rating|Rating
 head|25940|stats-player-of-the-match|Best player
 head|25940|injuries-percent-missed-text|Season missed

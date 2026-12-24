@@ -242,7 +242,14 @@ internal static class OwnRule
     internal static Said Clubs(string t) { double n = Figure(t); return double.IsNaN(n) ? new((t ?? "").Trim(), Tone.Plain) : n <= 0 ? new("None", Tone.Soft) : new(n.ToString("0", CultureInfo.InvariantCulture), Tone.Plain); }
 
     // The part of the season missed through injury: over a fifth of it stands out
-    internal static Tone Missed(string t) { double n = Figure((t ?? "").Replace("%", "")); return n > 20 ? Tone.Bad : Tone.Plain; }
+    // FM says "40% missed"; the heading has the word already
+    internal static Said Missed(string t)
+    {
+        t = (t ?? "").Trim();
+        var m = Regex.Match(t, @"\d+(?:[.,]\d+)?\s*%");
+        if (!m.Success) return new(t, Tone.Plain);
+        return new(m.Value, Figure(m.Value.Replace("%", "")) > 20 ? Tone.Bad : Tone.Plain);
+    }
 
     // An area of the wheel, 1 to 20, from FM's two values for it: a whole number, one with decimals ("13.458", "13,458") or a word.
     // 0: neither is one.
