@@ -86,7 +86,7 @@ internal static partial class MatchGrid
     {
         if (f.Grid.Totals)
         {
-            var p = Panel(page, "live", x, y, w, h, "Team totals", "View match", "live:match"); float rh = (h - 2 - HeadH - 6) / Sum.Length, iw = w - 2;
+            var p = Panel(page, "live", x, y, w, h, "Team totals", "View match", "live:match"); p.Kids.Find(k => k.Do == "live:match").X -= Sizer(p, w, 7.4f, f.Grid.Large) + 14; float rh = (h - 2 - HeadH - 6) / Sum.Length, iw = w - 2;
             for (int i = 0; i < Sum.Length; i++)
             {
                 var (name, at, how) = Sum[i]; double Of(bool home) => f.Now.Of(home).Men.Concat(f.Now.Of(home).Rest).Where(m => m.V[at] > 0).Sum(m => m.V[at]); double a = Of(true), b = Of(false); float ty = HeadH + i * rh; if (i > 0) Hr(p, 12, ty, iw - 24);
@@ -94,8 +94,20 @@ internal static partial class MatchGrid
             }
             return;
         }
-        var t = Graph(page, "live", x, y, w, h, "Live match", null); float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
+        var t = Graph(page, "live", x, y, w, h, "Live match", f.Grid.Large ? Latest(f.Now) : null); if (f.Grid.Large && t.Kids[^1].Live != null) t.Kids[^1].W = w - 270; float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - Sizer(t, w, 3.6f, f.Grid.Large) - 14 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
         t.Kids.InsertRange(0, new[] { new Bx { W = jw, H = hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { Y = hy, W = hx, H = jh - hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { X = hx + hw, Y = hy, W = jw - hx - hw, H = jh - hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { X = hx, Y = hy + hh, W = hw, H = jh - hy - hh, Fill = Back, FillA = BackA } });
+    }
+
+    // The last thing that happened, in the heading of the large live match: the events lie under it
+    private static string Latest(NowFacts n)
+    {
+        var e = n.Events.Where(e => e.Minute >= 0 && e.Who != "").OrderBy(e => e.Minute).LastOrDefault(); if (e == null) return null;
+        string what = e.Kind switch { NowKind.Goal => "Goal", NowKind.Own => "Own goal", NowKind.Pen => "Penalty", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "No goal", NowKind.Yellow => "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" }; return $"{e.Minute}' {what}, {(e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : e.Who)}";
+    }
+    // The word at the right end of its heading that makes it large and small again; how wide it is
+    private static float Sizer(Bx t, float w, float y, bool large)
+    {
+        string s = large ? "Reduce" : "Expand"; float sw = Wide(s, 13) + 4; var b = T(t, w - 10 - sw, y, sw, s, 13, Title, false, 1); b.Do = large ? "live:small" : "live:large"; b.Lit = true; return sw;
     }
 
     // ---- what happened -------------------------------------------------------------------------------------------------------------------------------------------

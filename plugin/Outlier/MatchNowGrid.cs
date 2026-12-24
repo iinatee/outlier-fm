@@ -39,9 +39,9 @@ internal static partial class MatchNow
     {
         public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided;      // Again: something was chosen: the whole page looks at itself again
         public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public readonly Spread[] Wide = { new(), new() }; public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
-        public VisualElement Bar, Tweaks, Tactic, Button, Drop; public float NextLook, NextStats; public readonly List<object> Kept = new();
+        public VisualElement Bar, Tweaks, Tactic, Button, Drop; public float NextLook, NextStats, NextSaid; public VisualElement Said; public Vector2 SaidBy; public bool SaidTold; public readonly List<object> Kept = new();
         public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = Wide[0].New = Wide[1].New = true; }
-        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1] }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; Figures(this, null, 0); }
+        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1] }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; Figures(this, null, 0); if (Said?.panel != null) Said.style.translate = StyleKeyword.Null; Said = null; }
     }
     // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
     private static readonly string[] Everyone = { "hteam", "ateam", "best" };
@@ -201,11 +201,11 @@ internal static partial class MatchNow
     private static void Beside(Page p, Match m, float now)
     {
         if (p.Grid is not { } g || !Broad(p) || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && p.Root.areAncestorsAndSelfDisplayed;
-        if (!alone) { g.Alone = -1; g.Left.Show(false); g.Right.Show(false); return; }
+        if (!alone) { g.Alone = -1; g.Left.Show(false); g.Right.Show(false); Tipped(p, g, now); return; }
         Figures(g, p.Root.panel?.visualTree, now);
         if (g.Alone < 0) { g.Alone = now; g.Left.New = g.Right.New = true; g.Left.At = g.Right.At = 0; } if (now - g.Alone < 0.15f) return;      // between two of FM's screens there is nothing to stand beside
         if (f.Grid.Left == "set" && !f.Grid.HideLeft) { g.Set ??= new MatchSet(p.Panel, Part); if (g.Set.Tick(now, f, m.Figures is { Rounds: > 0 } ? f.Waits : null)) { g.Left.New = true; g.Left.At = 0; f.Waiting = string.Join(", ", SetRule.Waits(f.Set)); } }
-        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f)) { g.Left.Show(false); g.Right.Show(false); return; }
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f)) { g.Left.Show(false); g.Right.Show(false); Tipped(p, g, now); return; }
         foreach (bool left in new[] { true, false })
         {
             var l = left ? g.Left : g.Right; Made(p, l, left ? "olr-match-left" : "olr-match-right", what => { if (_p == p && _m is { } q && !Chosen(p, q, what)) { if (what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); else Clicked(p, what); } }, p.Foot?.El); l.Host.pickingMode = PickingMode.Ignore;      // under the rail and beside the panel the mouse is FM's
@@ -214,7 +214,23 @@ internal static partial class MatchNow
             if (l.New && now >= l.At) { l.New = false; l.At = now + 1.5f; l.View.Show(MatchGrid.SidePage(f, left, w, sh).Zoom(k)); }
             if (l.View.Pump(l.Seen ? 1.2 : 3)) l.Show(true);
         }
+        Tipped(p, g, now);
         if (!g.Sided) { g.Sided = true; Note($"beside a highlight: {(now - g.Alone) * 1000:0} ms after it began, drawn {k:0.000} times as large"); }
+    }
+
+    // FM's own word from the dugout, which it opens in the upper left corner during a highlight: moved to the right of what stands there, so that it can be read and
+    // pressed whole (0.25.0: under our signs; Nathan 24 Dec 22:22: "Fix dugout popups"). It keeps all it can do, its larger form too
+    private static void Tipped(Page p, GridHost g, float now)
+    {
+        if (g.Said?.panel == null) { if (now < g.NextSaid) return; g.NextSaid = now + 0.25f; g.SaidBy = default; g.Said = p.Root.panel?.visualTree.Q("SiVisible_HasDugoutEvent", (string)null); if (g.Said == null) return; }
+        if (!g.Said.areAncestorsAndSelfDisplayed) return; var l = g.Left; var by = Vector2.zero;
+        if (l.Seen && First(g.Said, e => e.name == "Body", 0) is { } body)
+        {
+            var at = body.worldBound; var ours = l.Host.worldBound; if (!(at.width > 1) || !(ours.width > 1) || float.IsNaN(at.x + ours.x)) return;
+            float x = at.x - g.SaidBy.x, y = at.y - g.SaidBy.y; by = new Vector2(Math.Max(0, ours.xMax + MatchGrid.RailGap * l.K - x), ours.y - y);
+        }
+        if ((by - g.SaidBy).sqrMagnitude < 1) return; g.SaidBy = by; g.Said.style.translate = by == Vector2.zero ? StyleKeyword.Null : new StyleTranslate(new Translate(by.x, by.y));
+        if (!g.SaidTold && by != Vector2.zero) { g.SaidTold = true; Note($"FM's word from the dugout stands {by.x:0} further right and {by.y:0} lower, beside ours"); }
     }
 
     // ---- what is pressed ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -229,7 +245,7 @@ internal static partial class MatchNow
             case "menu": if (q.Length > 1 && q[1] == "stay") return true; s.Menu = q.Length < 2 || q[1] == "" || q[1] == s.Menu ? "" : q[1]; return true;
             case "ins": s.Menu = s.Menu == what ? "" : what; return true;
             case "set" when q.Length == 3 && int.TryParse(q[1], out int side) && int.TryParse(q[2], out int i): s.Menu = ""; if (i >= MatchGrid.Sets.Length) { s.Roles = true; return true; } s.Roles = false; s.Set[side] = i; m.MoreOf = default; m.MoreAt = -100; return true;
-            case "live": s.Totals = q[^1] == "stats"; return true;
+            case "live": if (q[^1] is "large" or "small") s.Large = q[^1] == "large"; else s.Totals = q[^1] == "stats"; return true;
             case "map": s.Map = q[^1]; return true;
             // on a pitch opened large: whom it is about, and which phase of play
             case "pick" when q.Length == 3 && int.TryParse(q[2], out int no): s.Pick[q[1] == "h" ? 0 : 1] = no; return true;
@@ -255,6 +271,6 @@ internal static partial class MatchNow
         if (!Choose(m, what)) return false;
         // nothing but the large pitch is about whom it shows
         if (what.Split(':') is { Length: 3 } on && on[0] is "pick" or "phase" && p.Grid is { } at) { Wider(at, on[1] == "h" ? 0 : 1); return true; }
-        if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
+        if (what.StartsWith("live:", StringComparison.Ordinal)) { Lay(p); Pitched(p); } Redraw(p); return true;
     }
 }

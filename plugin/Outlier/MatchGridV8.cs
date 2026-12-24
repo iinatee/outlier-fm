@@ -22,10 +22,18 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Length; i++)
         {
             var (k, n) = l[i]; bool lit = k == on; var b = t.Add(new Bx { Y = i * RailB, W = RailW - 2, H = RailB, Do = "tab:" + k, Lit = true, Fill = lit ? Field : Back, FillA = lit ? 0.7f : 0, Round = 5 }); if (lit) b.Add(new Bx { X = left ? 0 : RailW - 5, Y = 8, W = 3, H = RailB - 16, Fill = 0x9CC3EE, Round = 1.5f }); if (i > 0 && !lit) Hr(b, 10, 0, RailW - 22);
-            float cx = (RailW - 2) / 2; if (k is "them" or "us") { var team = f.Now.Of((k == "us") == f.Now.OursHome).Team; b.Add(new Bx { X = cx - 12, Y = 6, W = 24, H = 24, Badge = team }); n = team.Brief != "" && Wide(team.Name, 11.5f) > RailW - 8 ? team.Brief : f.Now.Of((k == "us") == f.Now.OursHome).Short; } else { uint c = lit ? White : 0xC2CCD8; b.Add(new Bx { X = cx - 12, Y = 6, W = 24, H = 24, Sig = k, Draw = p => RailSign(p, k, c) }); }
+            float cx = (RailW - 2) / 2; if (k is "them" or "us") { var team = f.Now.Of((k == "us") == f.Now.OursHome).Team; b.Add(new Bx { X = cx - 12, Y = 6, W = 24, H = 24, Badge = team }); RailName(b, team, lit ? White : Soft); continue; } else { uint c = lit ? White : 0xC2CCD8; b.Add(new Bx { X = cx - 12, Y = 6, W = 24, H = 24, Sig = k, Draw = p => RailSign(p, k, c) }); }
             T(b, 0, 31.5f, RailW - 2, n, 11.5f, lit ? White : Soft, false, 0);
         }
         return t;
+    }
+    // A club's name under its badge: whole, else as FM shortens it, in the wide letters and then in the narrow ones; then without its last words, then smaller: never cut within one
+    private static void RailName(Bx b, Named team, uint ink)
+    {
+        const float w = RailW - 2, room = w - 4; var names = new[] { team.Name, team.Brief }.Where(s => !string.IsNullOrEmpty(s)).ToArray();
+        foreach (float z in new[] { 11.5f, 11, 10.5f }) foreach (string s in names) if (Room(s, z) <= room) { T(b, 0, 31.5f + (11.5f - z) * 0.7f, w, s, z, ink, false, 0); return; }
+        foreach (float z in new[] { 13f, 12.5f, 12, 11.5f, 11 }) foreach (string s in names) if (HomePlan.Slim(s, z) * 1.04f + 2 <= room) { HomePlan.Big(b, 0, 30.5f + (13 - z) * 0.7f, w, s, z, ink, 0); return; }
+        string last = names.Length == 0 ? "" : names.OrderBy(s => s.Length).First(); while (HomePlan.Slim(last, 11) + 2 > room && last.LastIndexOf(' ') is > 0 and var cut) last = last[..cut].TrimEnd(' ', '&'); float q = 11; while (q > 8 && HomePlan.Slim(last, q) + 2 > room) q -= 0.5f; HomePlan.Big(b, 0, 32, w, last, q, ink, 0);
     }
     private static void RailSign(IPen p, string k, uint c)
     {

@@ -69,6 +69,37 @@ public class MatchGridTests
         Said();
     }
 
+    [Theory, MemberData(nameof(Rooms))]
+    public void TheLiveMatchGrowsOverTheThreePanelsBesideItAndGoesBack(float w, float h)
+    {
+        foreach (bool sums in new[] { false, true })
+        {
+            var f = MatchStages.Late(); f.Grid.Totals = sums; Assert.Contains(All(MatchGrid.Build(f, w, h)), k => k.Do == "live:large"); f.Grid.Large = true; var page = MatchGrid.Build(f, w, h); Lives("large", page);
+            var t = page.Kids.Find(k => k.Key == "live"); Inside("large", t, t.W, t.H); foreach (string k in MatchGrid.Under) { Assert.Null(page.Kids.Find(q => q.Key == k).Kids); var (x, y, a, b) = MatchGrid.Place(k, w, h); Check(x >= t.X && y >= t.Y && x + a <= t.X + t.W && y + b <= t.Y + t.H, $"{k} isn't covered"); }
+            foreach (var o in page.Kids.Where(k => k != t && k.W > 0 && k.W < w - 1)) Check(!Cross(t, o), $"live on {o.Key}"); Assert.Contains(All(t), k => k.Do == "live:small"); Assert.Contains(All(t), k => k.Do == (sums ? "live:match" : "live:stats"));
+            var (px, py, pw, ph) = MatchGrid.Hole(w, h, true); var small = MatchGrid.Hole(w, h); Check(pw > 1.8f * small.W && px >= t.X && py >= t.Y && px + pw <= t.X + t.W && py + ph <= t.Y + t.H, "the pitch isn't in its panel"); Check(Math.Abs(pw / ph - 418 / 271f) < 0.02f, "the pitch is out of shape");
+        }
+        Said();
+    }
+
+    [Fact]
+    public void AnAverageMarkIsFramedAsTheOneOfThisMatch()
+    {
+        var f = MatchStages.Late(); var m = f.Now.Home.Men[2]; m.Year[4] = 7.24; f.Grid.Set[0] = MatchGrid.Sets.Length - 1; var page = MatchGrid.Build(f, 2258, 750);
+        var (now, avg) = (All(page).First(k => k.Kids?.Any(q => q.Live == "mark2") == true), All(page).First(k => k.Kids?.Any(q => q.Text == "7.24") == true)); Assert.Equal((now.W, now.H, now.Y, now.Round, now.EdgeA), (avg.W, avg.H, avg.Y, avg.Round, avg.EdgeA)); Assert.Equal(MatchGrid.MarkInk(7.24), avg.Edge);
+    }
+
+    // "Roda JC Ke..." and "FC Groning..." stood under the badges in 0.25.0
+    [Theory, InlineData("Roda JC Kerkrade", "Roda JC Kerkrade"), InlineData("FC Groningen", "FC Groningen"), InlineData("Wolverhampton Wanderers", "Wolverhampton"), InlineData("Borussia Mönchengladbach", "Mönchengladbach"), InlineData("Brighton & Hove Albion", ""), InlineData("Ajax", "")]
+    public void AClubsNameBesideAHighlightIsNeverCut(string name, string brief)
+    {
+        var f = Late(); foreach (var s in new[] { f.Now.Home, f.Now.Away }) { s.Team.Name = name; s.Team.Brief = brief; } f.Grid.HideLeft = f.Grid.HideRight = true;
+        foreach (bool left in new[] { true, false }) { var (_, _, w, h) = MatchGrid.SideAt(f, left, 2258, 750); var b = All(MatchGrid.SidePage(f, left, w, h)).First(k => k.Do == (left ? "tab:them" : "tab:us")).Kids.Last(k => !string.IsNullOrEmpty(k.Text)); Assert.True(b.Text == name || b.Text == brief || name.StartsWith(b.Text + " "), b.Text); Assert.True((b.Narrow ? HomePlan.Slim(b.Text, b.Size) : MatchGrid.Room(b.Text, b.Size)) <= b.W, $"{b.Text} at {b.Size}"); }
+    }
+
+    [Theory, InlineData("Goal", 40.7f), InlineData("", 54f), InlineData("Penalty missed", 40.7f)]
+    public void SkipReplayFitsTheBarOfTheMatch(string of, float high) { var b = MatchStage.Skip(of, high); Assert.Equal(high, b.H); Inside("skip", b, b.W, b.H); Assert.Contains(All(b), k => k.Do == "skip"); Said(); }
+
     [Fact]
     public void EveryPitchOfASideOpensLargeOverThatSidesOwnColumns()
     {
