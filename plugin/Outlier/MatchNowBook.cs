@@ -12,7 +12,7 @@ namespace Outlier;
 // What FM has said about a player in one of its lists: NaN, "" and null where it hasn't
 internal sealed class NowSaid
 {
-    public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "";
+    public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "", Plays = "";
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();
     public double Rating = double.NaN, Total = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
     public bool? Yellow, Red, Hurt;
@@ -82,6 +82,7 @@ internal sealed class NowBook
         if (!double.IsNaN(r.MoodLevel)) m.MoodLevel = (int)r.MoodLevel;
         if (r.Mood != "") m.Mood = r.Mood;
         if (r.Doing != "") m.Doing = r.Doing;
+        if (r.Plays != "") m.Plays = r.Plays;
         if (r.Hurt == true) m.Hurt = true;
         if (r.Goals >= 0) { m.Goals = (int)r.Goals; Count(home, m, NowKind.Goal, m.Goals); }
         if (r.Assists >= 0) m.Assists = (int)r.Assists;

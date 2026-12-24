@@ -16,7 +16,7 @@ internal sealed class NowMan
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
-    public double Fit = double.NaN; public string Mood = "", Doing = ""; public int MoodLevel = -1;
+    public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public int MoodLevel = -1;      // Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
 }
@@ -32,7 +32,7 @@ internal sealed class NowNet
 
 internal sealed class NowHeat
 {
-    public Dots Pic; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give
+    public Dots Pic, Right; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give; Right: the same with the attack to the right, whichever side it is
     public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
     public readonly Dictionary<int, Dots> Pics = new();                       // the same drawn, for those whose page was opened
     public int Across, Along, Round; public bool Turned; public uint Ink;
@@ -52,7 +52,8 @@ internal sealed class NowSide
 internal enum NowKind { Goal, Own, Pen, Missed, NoGoal, Yellow, Red, Hurt, Sub }
 internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = ""; }
 
-internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
+internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Won = double.NaN, Drawn = double.NaN, Lost = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
+internal sealed class NowScore { public Named Home = new(), Away = new(); public string Result = ""; }      // another ground's
 
 // The live table between two of FM's own. FM works its table out afresh a good while after a goal (0.21.5: six minutes of the match, and not at all while it is
 // paused), whoever asks; till then the two clubs of this match are put where the score has them. What FM's table already has of the match is read off the
@@ -67,7 +68,8 @@ internal static class NowTable
     {
         if (level is not { } was || rows.Find(r => r.Team.Name == home) is not { } h || rows.Find(r => r.Team.Name == away) is not { } a || ReferenceEquals(h, a)) return rows;
         double has = h.Diff - was.Home; int want = goals - against; if (double.IsNaN(has + a.Diff + h.Points + a.Points) || has != was.Away - a.Diff || has == want || Math.Abs(has) > 30) return rows;
-        int d = (int)has; NowRow New(NowRow r, int side) => new() { Team = r.Team, Ours = r.Ours, Played = r.Played, Place = r.Place, Move = r.Move, Zone = r.Zone, Diff = r.Diff + side * (want - d), Points = r.Points + Worth(side * want) - Worth(side * d) };
+        int d = (int)has; static double Is(double n, int then, int now, int of) => n + (Math.Sign(now) == of ? 1 : 0) - (Math.Sign(then) == of ? 1 : 0);
+        NowRow New(NowRow r, int side) => new() { Won = Is(r.Won, side * d, side * want, 1), Drawn = Is(r.Drawn, d, want, 0), Lost = Is(r.Lost, side * d, side * want, -1), Team = r.Team, Ours = r.Ours, Played = r.Played, Place = r.Place, Move = r.Move, Zone = r.Zone, Diff = r.Diff + side * (want - d), Points = r.Points + Worth(side * want) - Worth(side * d) };
         var l = rows.Select(r => ReferenceEquals(r, h) ? New(r, 1) : ReferenceEquals(r, a) ? New(r, -1) : r).ToList();
         // the others stay in FM's order (what decides between two that are level is FM's to know); each of the two goes where its points and its goals put it
         foreach (var x in l.Where(r => r.Team == h.Team || r.Team == a.Team).OrderByDescending(r => r.Points).ToList())
@@ -78,7 +80,7 @@ internal static class NowTable
             l.Insert(to, x);
         }
         // the places keep their colours, whoever stands on them
-        return l.Select((r, i) => r.Place == rows[i].Place && r.Zone == rows[i].Zone ? r : new NowRow { Team = r.Team, Ours = r.Ours, Played = r.Played, Diff = r.Diff, Points = r.Points, Place = rows[i].Place, Zone = rows[i].Zone, Move = Math.Sign(r.Place - rows[i].Place) }).ToList();
+        return l.Select((r, i) => r.Place == rows[i].Place && r.Zone == rows[i].Zone ? r : new NowRow { Team = r.Team, Ours = r.Ours, Played = r.Played, Won = r.Won, Drawn = r.Drawn, Lost = r.Lost, Diff = r.Diff, Points = r.Points, Place = rows[i].Place, Zone = rows[i].Zone, Move = Math.Sign(r.Place - rows[i].Place) }).ToList();
     }
 }
 
@@ -86,11 +88,11 @@ internal sealed class NowFacts
 {
     public readonly NowSide Home = new(), Away = new();
     public bool OursHome = true, Known;
-    public int Minute = -1; public bool Extra;
+    public int Minute = -1, Subs = -1, Stops = -1; public bool Extra;          // Subs, Stops: how many changes and stoppages you have left
     public float[] MomentumAt = Array.Empty<float>();                       // the minute each of them begins, and the last one's end; empty: five minutes each from kick-off
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
-    public readonly List<NowRow> Table = new(); public bool NoTable;
+    public readonly List<NowRow> Table = new(); public bool NoTable; public readonly List<NowScore> Scores = new();
     public bool TipCan, TipHas, TipBack, TipOn, TipSet;                               // the dugout: whether what is said can be done, and what stands round it
     public NowSide Of(bool home) => home ? Home : Away;
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
@@ -100,14 +102,16 @@ internal static class NowRule
 {
     // a player's figures, as FM calls them
     internal const int Pass = 0, PassOf = 1, Key = 2, Xg = 3, Km = 4, Forward = 5, Lost = 6, Tackle = 7, TackleOf = 8, Cut = 9, Air = 10, AirOf = 11, Clear = 12, Press = 13, Foul = 14,
-        Shot = 15, OnGoal = 16, Past = 17, Saves = 18, Faced = 19, Count = 20, Row = 5;       // Row: the page's own rows need this many of them
+        Shot = 15, OnGoal = 16, Past = 17, Saves = 18, Faced = 19, Sprint = 20, OpenKey = 21, Known = 22, Xa = 22, Cross = 23, CrossOf = 24, Long = 25, LongOf = 26, Won = 27, Block = 28, Count = 29, Row = 5;       // Row: the page's own rows need this many of them; from Known on only while a table shows them (MatchGrid.Sets)
     internal static readonly string[] Paths = { "PassCompleted", "PassAttempts", "KeyPasses", "ExpectedGoals", "DistanceRan", "ProgressivePasses", "PossessionLost", "TackleCompleted", "TackleAttempts",
-        "Interceptions", "HeaderCompleted", "HeaderAttempts", "Clearances", "PressuresCompleted", "FoulsMade", "TotalShots", "ShotsOnTarget", "DribblesMade", "TotalSaves", "ShotsFaced" };
+        "Interceptions", "HeaderCompleted", "HeaderAttempts", "Clearances", "PressuresCompleted", "FoulsMade", "TotalShots", "ShotsOnTarget", "DribblesMade", "TotalSaves", "ShotsFaced",
+        "Sprints", "OpenPlayKeyPasses", "ExpectedAssists", "CrossesCompleted", "CrossAttempts", "LongPassesCompleted", "LongPassesAttempted", "PossessionWon", "ShotsBlockedDefending" };
 
     // the two teams' figures: as FM calls them, as the page does, how they are written ('g' goals, 'n' a number, 'p' of a hundred, 'k' kilometres)
     internal static readonly (string Path, string Name, char How)[] Stats = {
         ("ExpectedGoals", "Expected goals", 'g'), ("ShotsOnTarget", "On target", 'n'), ("TotalPossession", "Possession", 'p'), ("PassCompletionPercentage", "Pass completion", 'p'), ("Corners", "Corners", 'n'),
-        ("TackleCompleted", "Tackles won", 'n'), ("HeaderCompleted", "Headers won", 'n'), ("FoulsMade", "Fouls", 'n'), ("DistanceRan", "Distance, km", 'k') };
+        ("TackleCompleted", "Tackles won", 'n'), ("HeaderCompleted", "Headers won", 'n'), ("FoulsMade", "Fouls", 'n'), ("DistanceRan", "Distance, km", 'k'),
+        ("TotalShots", "Shots", 'n'), ("YellowCards", "Yellow cards", 'n') };
 
     internal static string Write(double v, char how) => double.IsNaN(v) ? "" : how switch { 'g' => v.ToString("0.00", Sheet.Inv), 'p' => v.ToString("0", Sheet.Inv) + "%", 'k' => v.ToString(v < 99.95 ? "0.0" : "0", Sheet.Inv), _ => v.ToString("0", Sheet.Inv) };
 

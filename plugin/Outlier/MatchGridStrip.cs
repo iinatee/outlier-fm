@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// Your squad and your bench along the foot of the match (Nathan 24 Dec 2026 15:42: "Redesign the player strip along the bottom"; 15:00: "what are the bench
+// figures?"). It lies where FM's own squad bar is and shows what that shows: every man's place, mark, condition, body language and what he did; how many changes
+// and stoppages are left; and the whole bench at once, where FM has pages of it. A press opens his page, the right button FM's own menu of him, "Squad" makes
+// the strip low and high again as FM's own button does. MatchNowStrip.cs puts it there.
+internal static partial class MatchGrid
+{
+    internal static readonly string[] StripParts = { "squad", "bench" };
+    internal const float StripH = 94, LowH = 40;                              // what it is drawn for; under 64 it is one line of names
+
+    internal static Bx Strip(StageFacts f, float w, float h) { var p = new Bx { W = w, H = h }; foreach (string k in StripParts) p.Add(StripPart(f, k, w, h)); return p; }
+    internal static Bx StripPart(StageFacts f, string key, float w, float h)
+    {
+        var page = new Bx { W = w, H = h }; float c = Col(w), cut = R(Side + 4 * (c + Gap)); float x = key == "squad" ? Side : cut, y = 0, sw = key == "squad" ? cut - Gap - Side : w - Side - cut, sh = h; bool low = h < 64;
+        var t = Panel(page, key, x, y, sw, sh); if (key == "squad") Squad(t, f, sw - 2, sh - 2, low); else Bench(t, f, sw - 2, sh - 2, low); return t;
+    }
+    private static void Up(Bx t, float x, float h) => t.Add(new Bx { X = x, W = 1, H = h, Fill = Rule });
+
+    private static void Squad(Bx t, StageFacts f, float w, float h, bool low)
+    {
+        var n = f.Now; var s = n.Of(n.OursHome); const float lab = 102; var b = t.Add(new Bx { W = lab, H = h, Do = "strip", Lit = true, TipTitle = low ? "Show conditions and body language" : "Show less", Tip = new() });
+        b.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "SQUAD", Size = 17, Ink = Title, Bold = true, Narrow = true }); Chevron(b, lab - 21, low ? h / 2 - 3 : 17);
+        if (!low) { Count(b, 38, "Changes", n.Subs); Count(b, 60, "Stoppages", n.Stops); }
+        void Count(Bx q, float y, string what, int left) { T(q, 12, y, 70, what, 12, Soft); T(q, lab - 29, y, 20, left < 0 ? "" : left.ToString(Inv), 13, White, true, 1); }
+        int count = Math.Max(11, s.Men.Count); float cw = (w - lab) / count;
+        for (int i = 0; i < s.Men.Count; i++)
+        {
+            var m = s.Men[i]; float x = R(lab + i * cw), mw = R(lab + (i + 1) * cw) - x; bool open = f.Grid.Open == "man:" + m.Id; var c = t.Add(new Bx { X = x, W = mw, H = h, Do = "man:" + m.Id, Lit = true, Fill = open ? Field : Back, FillA = open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, h); uint tone = Tone(m.Pos);
+            c.Add(new Bx { X = 1, W = mw - 1, H = 3, Fill = tone, Live = "line" + i });
+            if (low) { float r = 34; NameOf(c, 8, h / 2 + 1, mw - r - 14, m, 15); T(c, mw - r - 4, h / 2 - 8.5f, r, Mark(m.Rating), 13, MarkInk(m.Rating), true, 1).Live = "mark" + i; continue; }
+            T(c, 8, 9, mw - 53, NowRule.Place(m.Pos), 12, Soft).Live = "pos" + i; Rating(c, mw - 7, 18, m.Rating, "mark" + i, 38);
+            c.Add(new Bx { X = 7, Y = 30, W = 20, H = 20, Shirt = new Kit { Back = s.One, Fore = s.Two } }); T(c, 7, 34, 20, m.No.ToString(Inv), 9, s.Two, true, 0); var signs = new List<Bx>(); if (m.Red || m.Yellow && !m.Hurt) signs.Add(new Bx { W = 8, H = 12, Fill = m.Red ? 0xEE5A5Fu : 0xF2C230, Round = 1.5f }); else if (m.Hurt) signs.Add(Inj()); float sx = mw - 6; foreach (var q in signs) { sx -= q.W; q.X = sx; q.Y = R(40 - q.H / 2); c.Add(q); sx -= 4; } NameOf(c, 31, 40, sx - 31, m, 15.5f);
+            if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit), bw = mw - 53; T(c, 8, 51.5f, 38, $"{v:0}%", 12.5f, Ink).Live = "fits" + i; c.Add(new Bx { X = 45, Y = 59, W = bw, H = 4, Fill = 0x2B3846, Round = 2 }); c.Add(new Bx { X = 45, Y = 59, W = bw * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fit" + i }); }
+            // how he is at the left, what he did at the right: a goal is what one looks for, and the mood gives way to it
+            string did = Did(m); float dw = did == "" ? 0 : Room(did, 12.5f), room = mw - 16 - (dw > 0 ? dw + 5 : 0); if (did != "") T(c, mw - 8 - dw, 69.5f, dw, did, 12.5f, White, false, 1).Live = "did" + i;
+            if (m.Mood != "") { float z = 12.5f; while (z > 9.5f && Room(m.Mood, z) > room) z -= 0.5f; if (Room(m.Mood, z) <= room) T(c, 8, 78 - z * 0.7f, room, m.Mood, z, Mind(m)).Live = "mood" + i; else { c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood) }; } }
+        }
+        if (s.Men.Count == 0) T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, "Reading the match", Body, Grey);
+    }
+    // the condensed letters of FM's own markers, smaller for a long one
+    private static void NameOf(Bx p, float x, float mid, float w, NowMan m, float size)
+    {
+        string s = m.Says; float Need(string q, float z) => HomePlan.Slim(q, z) * 1.03f + 2; if (Need(s, size - 3) > w) s = MatchStage.Brief(s); if (Need(s, size - 3) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..]; float z = size; while (z > 10 && Need(s, z) > w) z -= 0.5f;
+        p.Add(new Bx { X = x, Y = R(mid - z * 0.68f), W = w, H = R(z * 1.4f), Text = s, Size = z, Ink = White, Bold = true, Narrow = true });
+    }
+    internal static uint Condition(double v) => v >= 88 ? 0x22C873u : v >= 78 ? 0x9CCB3Cu : v >= 70 ? 0xE0C23Cu : 0xEE9440u;
+    internal static uint Mind(NowMan m) => m.MoodLevel < 0 || m.MoodLevel is 12 or 13 ? Grey : m.MoodLevel > 13 ? Good : m.MoodLevel >= 8 ? 0xEE9440u : 0xEE5A5Fu;
+    internal static string Did(NowMan m)
+    {
+        var l = new List<string>(); if (m.Goals > 0) l.Add(m.Goals > 1 ? m.Goals + " goals" : "Goal"); if (m.Assists > 0) l.Add(m.Assists > 1 ? m.Assists + " assists" : "Assist"); if (l.Count == 0 && m.On > 0) l.Add($"On {m.On}'"); return l.Count == 0 ? "" : l.Count == 1 ? l[0] : m.Goals > 0 && m.Assists > 0 ? $"{m.Goals} G, {m.Assists} A" : l[0];
+    }
+
+    private static void Bench(Bx t, StageFacts f, float w, float h, bool low)
+    {
+        var n = f.Now; var s = n.Of(n.OursHome); const float lab = 104; T(t, 0, 0, 0, "", 1, Grey); t.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "BENCH", Size = 17, Ink = Title, Bold = true, Narrow = true });
+        // who may still come on, then those who went off
+        var men = s.Rest.OrderBy(m => m.Off > 0 ? 1 : 0).ToList(); int hurt = men.Count(m => m.Hurt), fit = men.Count(m => !m.Hurt && !(m.Off > 0) && !m.Red);
+        if (men.Count == 0) { T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, n.Known ? "Nobody on the bench" : "", Body, Grey); return; }
+        if (!low) { T(t, 12, 38, 54, "Fit", 12.5f, Soft); T(t, 60, 38, 30, fit.ToString(Inv), 13, White, true, 1).Live = "fit"; T(t, 12, 60, 54, "Injured", 12.5f, Soft); T(t, 60, 60, 30, hurt.ToString(Inv), 13, hurt > 0 ? 0xE8862Bu : White, true, 1).Live = "hurt"; }
+        int rows = low ? 1 : 2, cols = Math.Clamp((men.Count + rows - 1) / rows, 5, low ? 12 : 9), most = cols * rows; float cw = (w - lab) / cols, rh = h / rows; bool more = men.Count > most;
+        for (int i = 0; i < Math.Min(men.Count, most); i++)
+        {
+            float x = R(lab + i % cols * cw), mw = R(lab + (i % cols + 1) * cw) - x, y = i / cols * rh;
+            if (more && i == most - 1) { var a = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = "tactics", Lit = true }); Up(a, 0, rh); T(a, 8, rh / 2 - 9.5f, mw - 14, $"{men.Count - i} more", 12.5f, Title); break; }
+            var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id, off = m.Off > 0; var c = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = "man:" + m.Id, Lit = true, Fill = open ? Field : Back, FillA = open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, rh); if (i >= cols) c.Add(new Bx { W = mw, H = 1, Fill = Rule });
+            float nx = 8; if (!low) { c.Add(new Bx { X = 7, Y = 4, W = 19, H = 19, Shirt = new Kit { Back = s.One, Fore = s.Two } }); T(c, 6, 7.5f, 21, m.No.ToString(Inv), 8.5f, s.Two, true, 0); nx = 30; }
+            float mid = low ? rh / 2 + 1 : 14, tag = m.Hurt ? 28 : 0; NameOf(c, nx, mid, mw - nx - 6 - tag, m, 15); if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W; j.Y = mid - 8.5f; c.Add(j); }
+            if (low) continue;
+            // his positions, how he feels, how fit: the positions give way first, whole under the mouse
+            string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 7 - vw; T(c, at, 24.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = at - 13;
+            float pw = plays == "" ? 0 : Room(plays, 12.5f), mw2 = m.Mood == "" || off ? 0 : Room(m.Mood, 12.5f); float z = 12.5f; while (z > 10.5f && pw + mw2 + 5 > left) { z -= 0.5f; pw = plays == "" ? 0 : Room(plays, z); mw2 = mw2 == 0 ? 0 : Room(m.Mood, z); }
+            while (pw + mw2 + 5 > left && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) { plays = plays[..cut]; pw = Room(plays, z = 12); mw2 = mw2 == 0 ? 0 : Room(m.Mood, z); }
+            // still too long: without the side he plays on
+            if (pw + mw2 + 5 > left && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) { plays = plays[..side]; pw = Room(plays, z); }
+            if (pw + mw2 + 5 > left) { if (mw2 > left * 0.7f) mw2 = 0; pw = left - mw2 - (mw2 > 0 ? 5 : 0); }
+            if (plays != "") { bool whole = Room(plays, z) <= pw + 0.5f; T(c, 8, 33 - z * 0.68f, pw, whole ? plays : ReportPlan.Within(plays, z, pw, 1), z, Grey); if (!whole || plays != all || mw2 == 0 && m.Mood != "") { var q = c; q.TipTitle = m.Says; q.Tip = new() { ("Plays", all), ("Body language", m.Mood) }; } }
+            if (mw2 > 0) T(c, at - 5 - mw2, 33 - z * 0.68f, mw2, m.Mood, z, Mind(m), false, 1).Live = "mood" + i;
+        }
+    }
+}

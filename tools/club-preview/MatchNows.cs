@@ -70,7 +70,7 @@ internal static class MatchNows
         var m = new NowMan { No = int.Parse(q[0]), Shirt = q[1], P = W(q[1], (home ? "h" : "a") + i), Pos = Bit(p[1]), Home = home, Rating = v[5] };
         for (int k = 0; k < 5; k++) m.V[k] = v[k];
         var r = new Random(i * 7 + (home ? 1 : 2)); double[] top = { 9, 14, 5, 6, 6, 6, 8, 8, 16, 3, 4, 3, 3, 4, 5 };
-        for (int k = 5; k < NowRule.Count; k++) m.V[k] = Math.Round(r.NextDouble() * top[k - 5]);
+        for (int k = 5; k < NowRule.Count; k++) m.V[k] = Math.Round(r.NextDouble() * top[Math.Min(k - 5, 14)]);
         foreach (var x in (p.Length > 3 ? p[3] : "").Split(' ')) switch (x) { case "g": m.Goals++; break; case "a": m.Assists++; break; case "y": m.Yellow = true; break; case "r": m.Red = true; break; case "": break; default: m.On = int.Parse(x); break; }
         m.Fit = 70 + r.Next(28); m.Mood = "Motivated"; m.MoodLevel = 20; m.Doing = "Playing well";
         return m;

@@ -22,6 +22,7 @@ internal sealed class StageFacts
     public readonly List<Game> Meetings = new();
     public readonly List<CompRow> Table = new();
     public Named Adviser = new(); public string Advice = "", Does = ""; public int AdviceAt = 1, AdviceOf = 1;
+    public readonly GridState Grid = new();                                    // what is chosen on the match page of 0.23 (MatchGrid.cs)
     public string View = "ratings";                                          // the pitch: ratings, live, passes, heat
     public HomeSide Side(bool home) => home ? Home : Away;
 }
@@ -256,7 +257,7 @@ internal static partial class MatchStage
     {
         var n = f.Now; var t = TileAt(page, "stats", x, y, w, h, "Match stats"); float iw = w - 2;
         static double Z(double v) => v > 0 ? v : 0;
-        var rows = NowRule.Stats.Select((s, i) => (s.Name, s.How, A: Z(n.Home.S[i]), B: Z(n.Away.S[i]))).Where(r => (r.A > 0 || r.B > 0) && (most > 7 || r.Name is not ("Headers won" or "Distance, km"))).Take(most).ToList();
+        var rows = NowRule.Stats.Select((s, i) => (s.Name, s.How, A: Z(n.Home.S[i]), B: Z(n.Away.S[i]))).Where(r => (r.A > 0 || r.B > 0) && (most > 7 || r.Name is not ("Headers won" or "Distance, km" or "Shots" or "Yellow cards"))).Take(most).ToList();
         float top = HeadH + 6, rh = Math.Min(46, (h - 2 - top - 6) / Math.Max(1, rows.Count)); const float val = 58, pad = 16;
         for (int i = 0; i < rows.Count; i++)
         {

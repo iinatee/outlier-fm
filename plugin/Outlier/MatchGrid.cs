@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// The match page on one grid (Nathan 24 Dec 2026 15:00, on 0.22.0: "too far from the feel of the game ... overly cartoonish", "so zoomed in in comparison
+// with the rest of the game", "I don't want to have to constantly change between windows"; 15:42: all of FM's own information and more, more of it at once;
+// 15:52 "Build it as drawn": Fm Skin/screens/matchday-overhaul/v7). Seven columns, four rows: each side's table and four pitches at its own end, the match
+// between them. Every panel has the same head, the same letters and the same lines, and stands by itself over the ground: no band across the top.
+// The panels are drawn into any place given, so the same ones stand beside a highlight (MatchGridSide.cs) and beside Tactics (MatchGridShape.cs).
+// The strip at the foot: MatchGridStrip.cs; one player: MatchGridMan.cs. MatchNow asks FM and puts it on the screen; [Views] MatchGrid = false: the page of 0.22.
+// No Unity or FM types (pictures: tools/club-preview/MatchGrids.cs, pages "grid-").
+
+// What has been chosen on it
+internal sealed class GridState
+{
+    public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
+    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Rank;      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9")
+}
+
+internal static partial class MatchGrid
+{
+    internal const float Side = 14, Gap = 10, Top = 8, Foot = 4, HeadH = 32, LeastW = 2100, LeastH = 700;
+    internal const uint Back = 0x10171F, Edging = 0x7891AA, Rule = 0x243040, Grey = 0x8A95A5, Title = 0xA9C4E8, Ink = 0xE3E8EE, Own = 0x4A431D, Nought = 0x5E6A79, Field = 0x3F6690, Good = 0x4CC98A;
+    internal const float BackA = 0.965f, Body = 13.5f;
+    internal static float R(float v) => MathF.Round(v);
+
+    internal static readonly string[] Parts = { "ground", "hteam", "ateam", "mom", "stats", "table", "hshape", "hnet", "live", "events", "ashape", "anet", "hshots", "hheat", "advice", "best", "scores", "ashots", "aheat" };
+
+    // ---- the grid -----------------------------------------------------------------------------------------------------------------------------------------------
+
+    internal static float Col(float w) => (w - 2 * Side - 6 * Gap) / 7;
+    private static readonly float[] Rows = { 162, 162, 192, 192 };
+    // col and row of its upper left corner, how many of each it takes
+    internal static (float X, float Y, float W, float H) At(float w, float h, float col, int row, int cols, int rows)
+    {
+        float c = Col(w), k = (h - Top - Foot - 3 * Gap) / 708; float Y(int r) => R(Top + Rows.Take(r).Sum() * k + r * Gap);
+        float x = R(Side + col * (c + Gap)), y = Y(row); return (x, y, R(Side + (col + cols) * (c + Gap) - Gap) - x, R(Y(row + rows) - Gap) - y);
+    }
+    private static (float Col, int Row, int Cols, int Rows) Of(string key) => key switch
+    {
+        "hteam" => (0, 0, 2, 2), "hshape" => (0, 2, 1, 1), "hnet" => (1, 2, 1, 1), "hshots" => (0, 3, 1, 1), "hheat" => (1, 3, 1, 1),
+        "ateam" => (5, 0, 2, 2), "ashape" => (5, 2, 1, 1), "anet" => (6, 2, 1, 1), "ashots" => (5, 3, 1, 1), "aheat" => (6, 3, 1, 1),
+        "mom" => (2, 0, 2, 1), "stats" => (2, 1, 2, 1), "live" => (2, 2, 1, 1), "events" => (3, 2, 1, 1), "advice" => (2, 3, 1, 1), "best" => (3, 3, 1, 1), "table" => (4, 0, 1, 3), "scores" => (4, 3, 1, 1), _ => (0, 0, 7, 4)
+    };
+    internal static (float X, float Y, float W, float H) Place(string key, float w, float h) { var (c, r, cs, rs) = Of(key); return At(w, h, c, r, cs, rs); }
+
+    // Without a league there is neither a table nor other grounds' scores: who stands out and what happened have their room
+    internal static Bx Build(StageFacts f, float w, float h) { var page = new Bx { W = w, H = h }; foreach (string k in Parts) page.Add(Part(f, k, w, h)); if (Menu(f, w, h) is { } m) page.Add(m); return page; }
+
+    internal static Bx Part(StageFacts f, string key, float w, float h)
+    {
+        var page = new Bx { W = w, H = h }; if (key == "ground") { Ground(page, w, h, Hole(w, h)); return page.Kids[0]; }
+        var (x, y, a, b) = Place(key, w, h); Draw(page, f, key, x, y, a, b); return page.Kids[^1];
+    }
+
+    // One panel in the place it is given
+    internal static void Draw(Bx page, StageFacts f, string key, float x, float y, float w, float h)
+    {
+        bool home = key[0] == 'h';
+        switch (key)
+        {
+            case "hteam": case "ateam": Team(page, f, key, home, x, y, w, h); break;
+            case "hshape": case "ashape": Shape(page, f, key, home, x, y, w, h); break;
+            case "hnet": case "anet": Net(page, f, key, home, x, y, w, h); break;
+            case "hshots": case "ashots": Shots(page, f, key, home, x, y, w, h); break;
+            case "hheat": case "aheat": Heat(page, f, key, home, x, y, w, h); break;
+            case "mom": Momentum(page, f, x, y, w, h); break;
+            case "stats": Stats(page, f, x, y, w, h); break;
+            case "live": Live(page, f, x, y, w, h); break;
+            case "events": Events(page, f, x, y, w, h); break;
+            case "advice": Advice(page, f, x, y, w, h); break;
+            case "best": Best(page, f, x, y, w, h); break;
+            case "table": Table(page, f, x, y, w, h); break;
+            default: Scores(page, f, x, y, w, h); break;
+        }
+    }
+
+    // What lies behind the panels: the match, darkened, all but the place of FM's small pitch
+    internal const uint Shade = 0x0A0F15; internal const float ShadeA = 0.58f;
+    private static void Ground(Bx page, float w, float h, (float X, float Y, float W, float H) o)
+    {
+        var t = page.Add(new Bx { Key = "ground", W = w, H = h });
+        foreach (var (gx, gy, gw, gh) in new[] { (0f, 0f, w, o.Y), (0f, o.Y + o.H, w, h - o.Y - o.H), (0f, o.Y, o.X, o.H), (o.X + o.W, o.Y, w - o.X - o.W, o.H) }) t.Add(new Bx { X = gx, Y = gy, W = gw, H = gh, Fill = Shade, FillA = ShadeA });
+    }
+    // FM's own small pitch with the men moving on it: in the middle of its panel, in the shape FM draws it
+    internal static (float X, float Y, float W, float H) Hole(float w, float h) { var (x, y, a, b) = Place("live", w, h); return Hole(x, y, a, b); }
+    internal static (float X, float Y, float W, float H) Hole(float x, float y, float w, float h)
+    {
+        float ph = h - 2 - HeadH - 8, pw = Math.Min(R(ph * 418 / 271), w - 18); ph = Math.Min(ph, R(pw * 271 / 418)); return (R(x + (w - pw) / 2), R(y + 1 + HeadH + (h - 2 - HeadH - ph) / 2 - 2), pw, ph);
+    }
+
+    // ---- what every panel has -----------------------------------------------------------------------------------------------------------------------------------
+
+    internal static Bx Panel(Bx page, string key, float x, float y, float w, float h, string title = null, string aside = null, string act = null)
+    {
+        var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Back, FillA = BackA, Edge = Edging, EdgeA = 0.24f, Round = 6 });
+        if (title != null) Head(t, 0, w - 2, title, aside, act); return t;
+    }
+    // The heading, and in one grey line at its right what the panel is about at the moment
+    internal static void Head(Bx t, float y, float w, string title, string aside = null, string act = null)
+    {
+        float tw = HomePlan.Slim(title.ToUpperInvariant(), 17) + 4; t.Add(new Bx { X = 12, Y = y + 5, W = tw, H = 23, Text = title.ToUpperInvariant(), Size = 17, Ink = Title, Bold = true, Narrow = true });
+        if (string.IsNullOrEmpty(aside)) return;
+        float room = w - 12 - tw - 26, z = 13; while (z > 11 && Wide(aside, z) > room) z -= 0.5f; if (Wide(aside, z) > room) aside = ReportPlan.Within(aside, z, room, 1);
+        float aw = act != null ? Wide(aside, z) + 4 : room; var b = T(t, w - 12 - aw, y + 16.5f - z * 0.7f, aw, aside, z, act != null ? Title : Grey, false, 1); if (act != null) { b.Do = act; b.Lit = true; } else b.Live = "aside";
+    }
+    internal static void Hr(Bx t, float x, float y, float w) => t.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Rule });
+    internal static void Nothing(Bx t, float w, float h, string s) => T(t, 12, h / 2, w - 26, s, Body, Grey, false, 0);
+    internal static void Icon(Bx t, float x, float mid, Named p) { if (p?.Ref != null) t.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p }); }
+
+    // A name in the room it has: whole, then without what goes before the family's name, then smaller; never cut
+    internal static Bx Called(Bx p, float x, float mid, float w, string name, float size, uint ink = Ink, sbyte align = -1)
+    {
+        float Need(string s) => Room(s, size - 2); string s = Need(name) <= w ? name : MatchStage.Brief(name); if (Need(s) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..];
+        float z = size; while (z > 9.5f && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
+    }
+    // a club's: whole, then as FM shortens it, then smaller
+    internal static Bx Club(Bx p, float x, float mid, float w, Named t, float size, uint ink = Ink, sbyte align = -1)
+    {
+        string s = Room(t.Name, size - 1.5f) <= w || t.Brief == "" ? t.Name : t.Brief; float z = size; while (z > 10 && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
+    }
+    // what words need so that no letter is ever cut, wherever FM's font runs a little wider than reckoned
+    internal static float Room(string s, float size) => Wide(s, size) * 1.04f + 2;
+
+    // How good a mark is, in the same five steps wherever one stands
+    internal static uint MarkInk(double v) => !(v > 0) ? Nought : v >= 7.25 ? 0x22C873u : v >= 6.95 ? 0x7CCB4Bu : v >= 6.65 ? 0xD9C03Cu : v >= 6.35 ? 0xEE9440u : 0xEE5A5Fu;
+    internal static string Mark(double v) => v > 0 ? v.ToString("0.0", Inv) : "-";
+    internal static void Rating(Bx p, float right, float mid, double v, string live, float w = 42)
+    {
+        uint c = MarkInk(v); var b = p.Add(new Bx { X = right - w, Y = mid - 9.5f, W = w, H = 19, Fill = c, FillA = 0.12f, Edge = c, EdgeA = 0.55f, Round = 9.5f }); T(b, 0, -0.5f, w - 2, Mark(v), 13, v > 0 ? c : Grey, false, 0).Live = live;
+    }
+    internal static void Spot(Bx p, float x, float mid, float w, int mask, float h = 20)
+    {
+        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = Tone(mask), Round = 3 }); string s = NowRule.Place(mask); float z = 13; while (z > 10 && Room(s, z) > w - 3) z -= 0.5f; T(b, 0, h / 2 - z * 0.7f, w, s, z, White, false, 0);
+    }
+    internal static uint Tone(int mask) => Spots.Line(mask).Row switch { 0 => 0x7B5488, 1 => 0x3A6FA8, 2 or 3 or 4 => 0x4B7F47, 5 => 0x8A6A24, 6 => 0xA5563A, _ => 0x2D3A4A };
+
+    // A field that opens a list under it
+    internal static void Pick(Bx p, float x, float y, float w, float h, string s, string act, float size = Body)
+    {
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = act, Lit = act != null }); ReportPlan.Fit(b, 9, h / 2 - 1 - size * 0.7f, w - 32, s, size, act == null ? Nought : Ink); Chevron(b, w - 20, h / 2 - 4);
+    }
+    internal static void Chevron(Bx b, float x, float y, uint c = 0xE3E8EE) => b.Add(new Bx { X = x, Y = y, W = 9, H = 6, Sig = "v", Draw = p => p.Path(new[] { 1f, 1f, 4.5f, 4.5f, 8f, 1f }, c, 1, 1.5f) });
+    // A button; without an act it can't be pressed now
+    internal static float Press(Bx p, float x, float y, string s, string act, bool main = false, float h = 28, float w = 0)
+    {
+        if (w == 0) w = Wide(s, 14) + 22; bool can = act != null;
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = can && main ? Field : 0x1F2B39, FillA = can ? 1 : 0.5f, Edge = can && main ? 0x5F88B4u : 0x42556B, EdgeA = can ? 1 : 0.5f, Round = 4, Do = act, Lit = can }); T(b, 0, h / 2 - 10.8f, w - 2, s, 14, !can ? Nought : main ? White : Ink, false, 0); return x + w + 6;
+    }
+
+    // The block behind a club's badge: its first colour, its second as an edge towards the words (Nathan 24 Dec 15:59: "Badge block, everywhere")
+    internal static void Block(Bx t, StageFacts f, bool home, float x, float y, float w, float h, float badge, float edge = 4)
+    {
+        var (a, b) = HomePlan.Stripes(f.Side(home)); var s = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = a, Round = 5 }); s.Add(new Bx { X = w - edge, W = edge, H = h, Fill = b }); s.Add(new Bx { X = w - edge - 6, W = 6, H = h, Fill = a }); s.Add(new Bx { Y = h - 6, W = 6, H = 6, Fill = a });
+        s.Add(new Bx { X = R((w - edge - badge) / 2), Y = R((h - badge) / 2), W = badge, H = badge, Badge = f.Now.Of(home).Team });
+    }
+    internal static void Crest(Bx t, float x, float mid, float s, Named team) => t.Add(new Bx { X = x, Y = mid - s / 2, W = s, H = s, Badge = team });
+
+    // ---- a side's table ------------------------------------------------------------------------------------------------------------------------------------------
+
+    // What a table can show: a heading, the figure, what it is out of, how it is written ('t' a part of a hundred of the two)
+    internal readonly record struct Line(string Name, int At, int Of, char How);
+    internal const int Goals = -2, Assists = -3, Fit = -4;
+    internal static readonly (string Name, Line[] Lines)[] Sets = {
+        ("Key statistics", new Line[] { new("Km", NowRule.Km, -1, 'k'), new("Sprints", NowRule.Sprint, -1, 'n'), new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Key", NowRule.Key, -1, 'n'), new("OP key", NowRule.OpenKey, -1, 'n'), new("Goals", Goals, -1, 'n'), new("Assists", Assists, -1, 'n'), new("xG", NowRule.Xg, -1, 'g') }),
+        ("Passing", new Line[] { new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Pass %", NowRule.Pass, NowRule.PassOf, 't'), new("Forward", NowRule.Forward, -1, 'n'), new("Long", NowRule.Long, NowRule.LongOf, 'n'), new("Crosses", NowRule.Cross, NowRule.CrossOf, 'n'), new("Key", NowRule.Key, -1, 'n'), new("xA", NowRule.Xa, -1, 'g'), new("Lost", NowRule.Lost, -1, 'n') }),
+        ("Attacking", new Line[] { new("Goals", Goals, -1, 'n'), new("Assists", Assists, -1, 'n'), new("Shots", NowRule.Shot, -1, 'n'), new("On target", NowRule.OnGoal, -1, 'n'), new("xG", NowRule.Xg, -1, 'g'), new("xA", NowRule.Xa, -1, 'g'), new("Dribbles", NowRule.Past, -1, 'n'), new("Key", NowRule.Key, -1, 'n') }),
+        ("Defending", new Line[] { new("Tackles", NowRule.Tackle, NowRule.TackleOf, 'n'), new("Cut out", NowRule.Cut, -1, 'n'), new("Headers", NowRule.Air, NowRule.AirOf, 'n'), new("Cleared", NowRule.Clear, -1, 'n'), new("Blocks", NowRule.Block, -1, 'n'), new("Won", NowRule.Won, -1, 'n'), new("Presses", NowRule.Press, -1, 'n'), new("Fouls", NowRule.Foul, -1, 'n') }),
+        ("Goalkeeping", new Line[] { new("Saves", NowRule.Saves, NowRule.Faced, 'n'), new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Long", NowRule.Long, NowRule.LongOf, 'n'), new("Cleared", NowRule.Clear, -1, 'n'), new("Won", NowRule.Won, -1, 'n'), new("Lost", NowRule.Lost, -1, 'n'), new("Km", NowRule.Km, -1, 'k') }) };
+    // The figures only some of the tables show: asked of FM only while one does
+    internal static bool Wants(GridState g, int k) => k < NowRule.Known || g.Set.Any(s => Sets[s].Lines.Any(l => l.At == k || l.Of == k));
+
+    internal static double Value(NowMan m, int at) => at switch { Goals => m.Goals, Assists => m.Assists, Fit => m.Fit, _ => m.V[at] };
+    internal static string Said(NowMan m, Line l)
+    {
+        double v = Value(m, l.At); if (double.IsNaN(v)) return ""; if (v == 0 && l.Of < 0) return "0"; if (l.Of < 0) return NowRule.Write(v, l.How); double of = Value(m, l.Of);
+        return l.How == 't' ? of > 0 ? $"{100 * v / of:0}%" : "" : double.IsNaN(of) ? NowRule.Write(v, l.How) : $"{v:0}/{of:0}";
+    }
+
+    private static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
+    {
+        var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
+        Block(t, f, home, 0, 0, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
+        const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
+        // each column as wide as the widest that may stand in it
+        var words = lines.Select(l => Math.Max(Wide(l.Name, 12), Wide(l.How == 'g' ? "0.00" : l.How == 't' ? "100%" : l.How == 'k' ? "10.0" : l.Of >= 0 ? "88/88" : "88", 13))).ToArray();
+        // the names come first: the columns stand closer, then the roles go, until a name has room at its full size
+        const float name0 = 90; float spare = right - mark - 6 - rx - FaceIcon - 7 - words.Sum(); bool roles = s.Men.Any(m => m.Role != "") && spare - 40 - 4 * lines.Length >= name0; if (roles) spare -= 40; float nx = roles ? rx + 40 : rx, gap = Math.Clamp((spare - name0) / lines.Length, 4, 9); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; float at = right - mark - 6; for (int i = lines.Length - 1; i >= 0; i--) { ends[i] = at; at -= ws[i]; }
+        T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); if (roles) T(t, rx, hh + 3, 38, "Role", 12.5f, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); for (int i = 0; i < lines.Length; i++) T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
+        if (s.Men.Count == 0) { Nothing(t, w, h, "Reading the match"); return; }
+        float rh = (ih - hh - th - 3) / 11;
+        for (int i = 0; i < s.Men.Count && i < 11; i++)
+        {
+            var m = s.Men[i]; bool chosen = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true, Fill = chosen ? Field : White, FillA = chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
+            Spot(r, px, mid, 53, m.Pos, Math.Min(20, rh - 4)); if (roles) T(r, rx, mid - 9, 38, m.Role, 12.5f, Soft); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2; var marks = Signs(m); while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < Math.Min(64, Room(m.Says, Body - 2))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
+            float nw = Math.Min(room - need, Room(m.Says, Body)); Called(r, mx, mid, nw, m.Says, Body); mx += nw + 4; foreach (var k in marks) { k.X = mx; k.Y = mid - k.H / 2; r.Add(k); mx += k.W + 4; }
+            for (int j = 0; j < lines.Length; j++) { string v = Said(m, lines[j]); T(r, ends[j] - ws[j], mid - 9.5f, ws[j], v, 13, Value(m, lines[j].At) > 0 ? Ink : Nought, false, 1).Live = $"v{i}-{j}"; }
+            Rating(r, right, mid, m.Rating, "mark" + i);
+        }
+    }
+    // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column
+    internal static List<Bx> Signs(NowMan m)
+    {
+        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? 0xEE5A5Fu : 0xF2C230, Round = 1.5f }); if (m.Hurt) l.Add(Inj());
+        if (m.On > 0) { string s = m.On + "'"; float w = Wide(s, 12) + 2; l.Add(new Bx { W = w, H = 17, Text = s, Size = 12, Ink = Good }); } return l;
+    }
+    internal static Bx Inj() { float w = Wide("Inj", 11.5f, true) + 6; var b = new Bx { W = w, H = 16, Fill = 0xE8862B, Round = 2 }; T(b, 0, -0.5f, w, "Inj", 11.5f, 0x1A1005, true, 0); return b; }
+
+    // The list of what a table can show, open under its field
+    internal static Bx Menu(StageFacts f, float w, float h)
+    {
+        string on = f.Grid.Menu; if (on is not ("hteam" or "ateam")) return null; bool home = on == "hteam"; var (x, y, pw, _) = Place(on, w, h); const float lw = 180, rh = 28; int now = f.Grid.Set[home ? 0 : 1];
+        var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x + pw - lw - 9, Y = y + 36, W = lw, H = Sets.Length * rh + 10, Fill = 0x1A2430, Edge = 0x4A5F78, Round = 5, Do = "menu:stay" });
+        for (int i = 0; i < Sets.Length; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 3, Do = $"set:{(home ? 0 : 1)}:{i}", Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); T(r, 9, rh / 2 - 9.5f, lw - 26, Sets[i].Name, Body, i == now ? White : Ink); }
+        return page;
+    }
+
+    // ---- a side's four pitches: always with its attack to the right -------------------------------------------------------------------------------------------------
+
+    internal static (float X, float Y, float W, float H) Grass(float w, float h) { float ph = h - 2 - HeadH - 8, pw = Math.Min(w - 2 - 24, R(ph * 1.87f)); return (R((w - 2 - pw) / 2), HeadH, pw, ph); }
+    internal static Bx Lawn(Bx t, float x, float y, float w, float h)
+    {
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = "lawn" }); b.Draw = p => { const int n = 10; for (int i = 0; i < n; i++) p.Rect(w * i / n, 0, w / n + 0.6f, h, i % 2 == 0 ? 0x1C4236u : 0x1A3E33u, 1); MatchNowPlan.Lines(p, w, h, 0xFFFFFF, 0.4f, 1.1f); }; return b;
+    }
+    private static void Disc(Bx b, float x, float y, float d, NowSide s, NowMan m, string act)
+    {
+        string no = m.No.ToString(Inv); var c = b.Add(new Bx { X = R(x - d / 2), Y = R(y - d / 2), W = d, H = d, Fill = s.One, Edge = 0x0B1016, EdgeA = 0.6f, Round = d / 2, Do = act + m.Id, Lit = true, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos) is { Length: > 0 } p ? p : "Player", m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
+        T(c, -3, d / 2 - 1 - d * 0.38f, d + 4, no, d * 0.54f, MatchDayPlan.Ink(s.One, s.Two), true, 0);
+    }
+    private static readonly float[] Along = { 0.055f, 0.21f, 0.33f, 0.38f, 0.53f, 0.70f, 0.87f };
+
+    private static void Shape(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
+    {
+        var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h, "Formation", s.Shape); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); float d = Math.Clamp(R(gh * 0.125f), 17, 24);
+        for (int i = 0; i < men.Count; i++)
+        {
+            var m = men[i]; float px = Along[Spots.Line(m.Pos).Row] * gw, py = Math.Clamp(at[i].X * gh, d / 2 + 2, gh - d / 2 - 15); Disc(b, px, py, d, s, m, "man:"); T(b, px - 20, py + d / 2 - 1.5f, 40, m.Rating > 0 ? Mark(m.Rating) : "", 11.5f, MarkInk(m.Rating), true, 0).Live = "m" + m.No;
+        }
+    }
+
+    private static void Net(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
+    {
+        var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h, "Passes", "Average positions"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var n = s.Net;
+        if (n == null || n.Men.Count == 0) { b.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, gh / 2 - 9.5f, gw, "Comes after a few minutes", Body, Ink, false, 0); return; }
+        Passing(b, f, home, gw, gh, Math.Clamp(R(gh * 0.12f), 16, 24), null);
+    }
+    // Where each stood as he passed, a line between those who found each other often. only: the one it is about
+    internal static void Passing(Bx b, StageFacts f, bool home, float w, float h, float d, NowMan only)
+    {
+        var s = f.Now.Of(home); var n = s.Net; int m = n.Men.Count, me = only == null ? -1 : n.Men.FindIndex(q => q.No == only.No); float[] px = new float[m], py = new float[m], pr = new float[m]; for (int i = 0; i < m; i++) { pr[i] = d / 2; px[i] = Math.Clamp(n.Men[i].X * w, d / 2 + 2, w - d / 2 - 2); py[i] = Math.Clamp(n.Men[i].Y * h, d / 2 + 2, h - d / 2 - 2); }
+        MatchNowPlan.Apart(px, py, pr, w, h); uint c = MatchNowPlan.Mark(f.Now, home); var links = n.Links.Where(l => me < 0 ? l.Level >= 2 : l.A == me || l.B == me).ToList();
+        b.Add(new Bx { W = w, H = h, Sig = string.Join(";", links.Select(l => $"{l.A}-{l.B}-{l.Level}")) + string.Join(";", px.Concat(py).Select(v => v.ToString("0", Inv))) + c, Draw = p => { foreach (var l in links) p.Line(px[l.A], py[l.A], px[l.B], py[l.B], c, 0.3f + 0.14f * Math.Min(5, l.Level), 0.8f + 0.9f * l.Level); } });
+        for (int i = 0; i < m; i++) { var q = n.Men[i]; if ((s.Men.Find(z => z.No == q.No) ?? s.Rest.Find(z => z.No == q.No)) is { } man) Disc(b, px[i], py[i], d, s, man, "man:"); }
+    }
+
+    // FM's places for shots as boxes on the pitch, each with how many and how good. Metres: out from the goal line, across from their left
+    private static readonly (float Out, float To, float From, float Till)[] Zone = { (0, 16.5f, 11, 25), (0, 16.5f, 25, 43), (0, 16.5f, 43, 57), (16.5f, 32, 6, 34), (16.5f, 32, 34, 62), (32, 48, 14, 54) };
+    private static void Shots(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
+    {
+        var s = f.Now.Of(home); var z = NowRule.Zones(s.Shots); int all = z.Sum(q => q.N); double xg = z.Sum(q => q.Xg); var t = Panel(page, key, x, y, w, h, "Shots", all == 0 ? "None yet" : $"{all}, {xg.ToString("0.00", Inv)} xG"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh);
+        uint c = MatchNowPlan.Mark(f.Now, home); double most = Math.Max(0.15, z.Max(q => q.Xg)); float k = gw / 105, v = gh / 68;
+        for (int i = 0; i < z.Length; i++)
+        {
+            if (z[i].N == 0) continue; var q = Zone[i]; float a = 0.3f + 0.65f * (float)Math.Min(1, z[i].Xg / most), bx = gw - q.To * k, bw = (q.To - q.Out) * k, by = q.From * v, bh = (q.Till - q.From) * v; uint ink = MatchDayPlan.Ink(Mix(0x1C4236, c, a), White);
+            var r = b.Add(new Bx { X = bx, Y = by, W = bw, H = bh, Fill = c, FillA = a, TipTitle = z[i].N == 1 ? "1 shot from here" : $"{z[i].N} shots from here", Tip = new() { ("Expected goals", z[i].Xg.ToString("0.00", Inv)) } }); bool two = bh > 27; T(r, 0, bh / 2 - (two ? 16 : 9.5f), bw, z[i].N.ToString(Inv), 13.5f, ink, true, 0); if (two) T(r, -4, bh / 2 - 1, bw + 8, z[i].Xg.ToString("0.00", Inv), 11, ink, false, 0);
+        }
+    }
+
+    private static void Heat(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
+    {
+        var s = f.Now.Of(home).Heat; var t = Panel(page, key, x, y, w, h, "Heat map", "All touches"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); Bx on = b;
+        if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { on.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(on, 0, gh / 2 - 9.5f, gw, s.None ? "FM has none of this match" : "Comes after a few minutes", Body, Ink, false, 0); return; }
+        b.TipTitle = "Where they had the ball"; b.Tip = s.Thirds is { } p ? new() { ("Own third", p[0] + "%"), ("Middle third", p[1] + "%"), ("Final third", p[2] + "%") } : new();
+    }
+}

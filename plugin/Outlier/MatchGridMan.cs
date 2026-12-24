@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// One player's match, exactly over his own side's columns (Nathan 24 Dec 2026 15:00: "The individual player screen is good for what it shows, the buttons don't
+// work & the design is still cartoonish"). Everything the large card had (MatchStageCard.cs) in the page's own look, with the rest of the match still to be seen
+// beside it. StageCard.cs puts it on the screen, MatchNowBar.cs does what its buttons say.
+internal static partial class MatchGrid
+{
+    internal const float ManH = 640;                                          // under this the lines stand too close: the whole is drawn smaller
+
+    // Where it lies on a page of this size: over his side's table and pitches
+    internal static (float X, float Y, float W, float H) ManAt(float w, float h, bool home) => At(w, h, home ? 0 : 5, 0, 2, 4);
+
+    internal static Bx Man(StageFacts f, NowMan m, StageMan k, bool season, float w, float h, bool menu = true, string pick = null)
+    {
+        var n = f.Now; var s = n.Of(m.Home); bool played = MatchStage.Played(n, m), on = s.Men.Contains(m), ours = m.Home == n.OursHome; season |= !played; var all = MatchStage.On(n).ToList(); if (!all.Contains(m)) all.Add(m);
+        var page = new Bx { W = w, H = h }; var t = Panel(page, "card", 0, 0, w, h); t.FillA = 1; t.Do = "card"; float iw = w - 2, ih = h - 2; uint c = MatchNowPlan.Mark(n, m.Home);
+        // who he is: his face where a club has its badge
+        var (one, two) = HomePlan.Stripes(f.Side(m.Home)); const float hh = 88; t.Add(new Bx { W = 92, H = hh, Fill = one, Round = 5 }); t.Add(new Bx { X = 88, W = 4, H = hh, Fill = two }); t.Add(new Bx { X = 6, Y = 5, W = 78, H = 78, Fill = 0x1A2430, Round = 4 }); t.Add(new Bx { X = 8, Y = 7, W = 74, H = 74, Face = m.P });
+        float right = iw - 40; var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
+        if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); T(t, right - 136, 9, 136, $"Rating, {NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating))} of {rated.Count}", 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); right -= 148; }
+        if (m.Fit > 0) { T(t, right - 74, 9, 74, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= 80; }
+        string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
+        float px = 106; if (m.Pos != 0) { Spot(t, px, 48, 56, m.Pos); px += 64; } string time = played ? MatchNowCard.Time(n, m) : "on the bench"; ReportPlan.Fit(t, px, 38.5f, right - px, $"Number {m.No}, {time}", 13, Soft).Live = "time";
+        string under = MatchDayPlan.Joined(k.Roles != "" ? k.Roles : m.Plays, m.Mood); if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
+
+        const float foot = 46; float half = R(iw * 0.515f), top = hh + 1, mapH; bool map = played && s.Heat.Grids.ContainsKey(m.No); float lh = played ? Math.Max(17, Math.Min(28, (ih - foot - top - 246 - HeadH - 22) / MatchNowCard.Lines(m).Length)) : 0; float mid = played ? ih - foot - HeadH - 22 - lh * MatchNowCard.Lines(m).Length : ih - foot;
+        // his figures set against the others' as a pizza: of this match or of his season
+        Head(t, top, half, $"{MatchStage.Whose(m)} {(season ? "season" : "match")}"); if (played) Switch(t, half - 8, top + 6, season); Pie(t, f, m, k, season, all, 4, top + HeadH, half - 8, mid - top - HeadH - 4);
+        float rx = half + 4, rw = iw - rx - 12;
+        if (map)
+        {
+            var (al, ac) = MatchNowCard.Middle(s.Heat.Grids[m.No], s.Heat.Across, s.Heat.Along, s.Heat.Turned); var b = t.Add(new Bx { X = rx - 12, Y = top, W = rw + 24, H = mid - top }); Head(b, 0, rw + 24, $"Where {m.Says} played");
+            mapH = Math.Min(R(rw * 0.62f), mid - top - HeadH - 52); var g = Lawn(b, 12, HeadH, rw, mapH); if (s.Heat.Pics.GetValueOrDefault(m.No) is { } pic) g.Add(new Bx { W = rw, H = mapH, Pic = pic });
+            T(b, 12, HeadH + mapH + 6, rw, MatchNowCard.Where(al, ac).TrimEnd('.'), 13, Soft); int me = s.Net?.Men.FindIndex(z => z.No == m.No) ?? -1; if (me >= 0 && me < s.Net.From.Count && s.Net.From[me].Count > 0) ReportPlan.Fit(b, 12, HeadH + mapH + 26, rw, "Passed most to " + string.Join(", ", s.Net.From[me].OrderByDescending(z => z.Scale).Take(3).Select(z => s.Net.Men[z.To].Name)), 13, Soft);
+        }
+        else Season(t, k, rx - 12, top, rw + 24, mid - top, played);
+        if (played) { Hr(t, 0, mid, iw); Against(t, m, all, mid, iw, lh); }
+
+        // what FM lets you do with him
+        Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : 0x1F2B39, Edge = main ? 0x5F88B4u : 0x42556B, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
+        if (ours && on && menu) { Do("Substitute", "say:sub:", true, true); Do("Roles", "say:role:", false, true); Do("Instructions", "say:inst:"); Do("Shout", "say:shout:", false, true); Do("Tweak", "say:tweak:", false, true); }
+        else if (ours && menu && !m.Red && !(m.Off > 0)) Do("Actions", "say:menu:", true, true); else if (pick != null) Do(pick, "pick:", true); else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
+        if (!can) T(t, 12, by + 4, 300, ours ? m.Red ? "Sent off" : m.Off > 0 ? "He can't come on again" : "" : "", 13, Grey);
+        float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = by, W = 25, H = 28, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "The one before" : "The next one", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
+        return page;
+    }
+
+    private static void Switch(Bx t, float right, float y, bool season)
+    {
+        float a = 58, b = 62, x = right - a - b; var s = t.Add(new Bx { X = x, Y = y, W = a + b, H = 23, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4 }); foreach (bool q in new[] { false, true }) { var o = s.Add(new Bx { X = q ? a : 0, W = (q ? b : a) - 2, H = 21, Do = q ? "pie:season" : "pie:match", Lit = true, Round = 3, Fill = q == season ? Field : 0x1F2B39 }); T(o, 0, 1, (q ? b : a) - 2, q ? "Season" : "Match", 12.5f, q == season ? White : Soft, false, 0); }
+    }
+
+    private static void Pie(Bx card, StageFacts f, NowMan m, StageMan k, bool season, List<NowMan> all, float x, float y, float w, float h)
+    {
+        var t = card.Add(new Bx { X = x, Y = y, W = w, H = h }); var l = season ? k.Season.ToList() : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (What: q.Name, Value: MatchStage.Told(m, q), Pct: MatchStage.Pct(all, m, q.At, q.Less))).ToList();
+        if (l.Count == 0) { T(t, 12, h / 2 - 10, w - 24, k.Settled ? "No figures of this season yet" : "Reading his season", 13, Grey, false, 0); return; }
+        if (season && k.Against != "") { var foot = ReportPlan.Within(k.Against, 12, w - 20, 1); T(t, 10, h - 20, w - 20, foot, 12, Grey, false, 0); h -= 20; }
+        float d = Math.Min(h - 76, w - 190), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
+        for (int i = 0; i < l.Count; i++)
+        {
+            double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 9) * sx, py = cy + (d / 2 + 9) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -9 : 10;
+            float room = al == 0 ? 150 : al < 0 ? w - px - 4 : px - 4, lx = al == 0 ? px - 75 : al < 0 ? px : 4; py = Math.Clamp(py, 17, h - 16); T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, l[i].What, 12, Soft, false, al);
+        }
+    }
+
+    // Every figure with all 22 on a line, he in the colour of how he does
+    private static void Against(Bx t, NowMan m, List<NowMan> all, float y, float w, float rh)
+    {
+        Head(t, y, w, $"Against all {all.Count}", "Each dot is another player"); var l = MatchNowCard.Lines(m); const float nameW = 148, valW = 78, rankW = 44; float sx = 12 + nameW, sw = w - sx - valW - rankW - 34; float hy = y + HeadH - 2;
+        T(t, sx, hy, 60, "Fewer", 12.5f, Grey); T(t, sx + sw - 60, hy, 60, "More", 12.5f, Grey, false, 1); T(t, w - 12 - rankW - 8 - valW, hy, valW, "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, "Rank", 12.5f, Grey, false, 1); y += HeadH + 20;
+        for (int i = 0; i < l.Length; i++)
+        {
+            var q = l[i]; var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh }); Hr(r, 0, 0, w - 24); float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = MatchStage.Pct(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Nought;
+            T(r, 0, mid - 9.5f, nameW, q.Name, 13, Ink); var others = all.Where(z => z != m && !double.IsNaN(z.V[q.At])).Select(z => (float)(z.V[q.At] / most)).Distinct().ToArray(); float at = double.IsNaN(v) ? 0 : (float)(v / most);
+            r.Add(new Bx { X = sx - 12, W = sw, H = rh, Sig = string.Join(",", others) + at + ink, Draw = p => { p.Line(5, mid, sw - 5, mid, 0x3A4757, 1, 1.2f); foreach (float o in others) p.Disc(5 + o * (sw - 10), mid, 1.9f, 0x8592A3, 0.8f); p.Disc(5 + at * (sw - 10), mid, 5.5f, ink, 1); } });
+            ReportPlan.Fit(r, w - 24 - rankW - 8 - valW, mid - 9.5f, valW, MatchStage.Told(m, q), 13, told ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-", 13, ink, false, 1).Live = "r" + i;
+        }
+    }
+
+    // Where there is no map of him yet: what he has done before this match
+    private static void Season(Bx t, StageMan k, float x, float y, float w, float h, bool brief)
+    {
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h }); Head(b, 0, w, "Before this match", k.Settled || k.Facts.Count > 0 ? "" : "Reading"); float rh = 25, at = HeadH; foreach (var (what, v) in k.Facts) { if (at + rh > h - 4) return; Hr(b, 12, at, w - 24); T(b, 12, at + 3, w - 100, what, 13, Soft); T(b, w - 92, at + 3, 80, v, 13, White, false, 1); at += rh; }
+        if (k.Last.Count == 0 || at + (brief ? 30 : 60) > h) return; if (!brief) { at += 8; Head(b, at, w, "Last five"); at += HeadH; }
+        foreach (var (o, s, r) in k.Last) { if (at + rh > h - 4) return; Hr(b, 12, at, w - 24); ReportPlan.Fit(b, 12, at + 3, w - 144, o, 13, Soft); T(b, w - 130, at + 3, 60, s, 13, Ink, false, 1); T(b, w - 62, at + 3, 50, r.ToString("0.00", Inv), 13, MarkInk(r), false, 1); at += rh; }
+    }
+}

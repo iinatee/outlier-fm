@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// The match page on one grid (MatchGrid*.cs), with the same match as MatchStages.cs and what only the grid shows made up here
+internal static class MatchGrids
+{
+    internal const float W = 2258, H = 750;
+    internal static IEnumerable<(string, Bx)> Pages()
+    {
+        yield return ("grid-late", Page(Late())); yield return ("grid-early", Page(Early())); yield return ("grid-start", Page(MatchStages.Start()));
+        var f = Late(); f.Grid.Set[0] = 3; f.Grid.Set[1] = 1; f.Grid.Totals = true; f.Grid.Menu = "ateam"; yield return ("grid-sets", Page(f));
+        f = Full(); yield return ("grid-full", Page(f)); yield return ("grid-narrow", Page(Late(), MatchGrid.LeastW, MatchGrid.LeastH));
+    }
+    internal static IEnumerable<(string, Bx)> More()
+    {
+        var f = Late(); yield return ("gridm-strip", Whole(f, null)); f = Full(); f.Now.Away.Men[1].Goals = 2; f.Now.Away.Men[1].Assists = 1; yield return ("gridm-strip-full", Whole(f, null)); yield return ("gridm-low", Low(Late()));
+        f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
+    }
+    // the page with your own strip under it, as large as the screen, and one player open
+    internal static Bx Whole(StageFacts f, NowMan open, bool season = false)
+    {
+        Bench(f); if (open != null) f.Grid.Open = "man:" + open.Id; var p = MatchGrid.Build(f, W, H); p.H = 945; p.Fill = 0x2E4A35; foreach (var t in p.Kids) t.Y += 48;
+        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); var c = MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h).Kids[0]; c.X = x; c.Y = y + 48; p.Add(c); }
+        foreach (var t in MatchGrid.Strip(f, W, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
+    }
+    private static Bx Low(StageFacts f) { Bench(f); var p = MatchGrid.Strip(f, W, MatchGrid.LowH); p.Fill = 0x2E4A35; return p; }
+    private static void Bench(StageFacts f)
+    {
+        var s = f.Now.Away; f.Now.Subs = 5; f.Now.Stops = 3; if (s.Rest.Count > 0) return; int i = 0; string[] moods = { "Normal", "Motivated", "Fired up", "Normal", "Frustrated", "Normal", "Motivated", "Looks nervous", "Normal", "Motivated", "Normal" }; int[] level = { 12, 16, 18, 12, 9, 12, 16, 8, 12, 16, 12 }; foreach (var m in s.Men) { m.Mood = moods[i]; m.MoodLevel = level[i++]; }
+        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); }
+    }
+    internal static Bx Page(StageFacts f, float w = W, float h = H) { var p = MatchGrid.Build(f, w, h); p.Fill = 0x2E4A35; return p; }
+
+    internal static StageFacts Late() { var f = MatchStages.Late(); More(f); return f; }
+    internal static StageFacts Early() { var f = MatchStages.Early(); More(f); return f; }
+
+    private static readonly string[] Games = { "Ajax|Willem II|2-0", "AZ|NAC|1-1", "FC Twente|FC Volendam|1-0", "Feyenoord|ADO Den Haag|0-0", "PSV Eindhoven|Cambuur|3-1", "sc Heerenveen|FC Utrecht|0-1", "N.E.C.|Go Ahead Eagles|1-2" };
+    private static readonly string[] Extra = { "Fortuna Sittard|c_sittard|8 1 1 6 -9 4", "RKC Waalwijk|c_rkc|8 0 3 5 -11 3" };
+    private static readonly string[] Wdl = { "7 1 0", "6 1 1", "6 0 2", "6 0 2", "5 1 2", "4 3 1", "4 1 3", "3 3 2", "3 2 3", "3 1 4", "2 3 3", "2 3 3", "2 2 4", "2 1 5", "2 1 5", "1 2 5" };
+    internal static void More(StageFacts f)
+    {
+        var n = f.Now; int i = 0;
+        foreach (var r in f.Table)
+        {
+            var v = Wdl[i++].Split(' ').Select(double.Parse).ToArray(); n.Table.Add(new NowRow { Team = r.Team, Place = r.Pos, Zone = r.Zone, Ours = r.Ours, Played = 8, Won = v[0], Drawn = v[1], Lost = v[2], Diff = double.Parse(r.Diff), Points = 3 * v[0] + v[1] });
+        }
+        foreach (string s in Extra) { var p = s.Split('|'); var v = p[2].Split(' ').Select(double.Parse).ToArray(); n.Table.Add(new NowRow { Team = MatchStages.P(p[0], p[1]), Place = ++i, Zone = 6, Played = v[0], Won = v[1], Drawn = v[2], Lost = v[3], Diff = v[4], Points = v[5] }); }
+        Named Of(string name) => n.Table.First(r => r.Team.Name == name).Team; foreach (string s in Games) { var p = s.Split('|'); n.Scores.Add(new NowScore { Home = Of(p[0]), Away = Of(p[1]), Result = p[2] }); }
+        foreach (bool home in new[] { true, false })
+        {
+            var side = n.Of(home); foreach (var m in side.Men) { m.V[NowRule.Sprint] = System.Math.Round(m.V[NowRule.Km] * 2.1); m.V[NowRule.OpenKey] = m.V[NowRule.Key] > 1 ? m.V[NowRule.Key] - 1 : 0; m.V[NowRule.Xa] = m.V[NowRule.Key] * 0.11; m.V[NowRule.Cross] = m.No % 3; m.V[NowRule.CrossOf] = m.No % 3 + 2; m.V[NowRule.Long] = m.No % 4; m.V[NowRule.LongOf] = m.No % 4 + 1; m.V[NowRule.Won] = m.V[NowRule.Cut] + 1; m.V[NowRule.Block] = m.No % 2; }
+            var h = side.Heat; if (h.Pic == null) continue; var plan = new TeamHeatPlan(); foreach (var g in h.Grids.Values) plan.Add(g, 65, 100); h.Right = MatchNowPlan.Picture(plan.Lying(), 65, 100, MatchNowPlan.Mark(n, home), true, "right" + home);
+        }
+        int y = System.Array.FindIndex(NowRule.Stats, s => s.Path == "YellowCards"), t = System.Array.FindIndex(NowRule.Stats, s => s.Path == "TotalShots"); n.Home.S[y] = 0; n.Away.S[y] = n.Minute > 17 ? 1 : 0; n.Home.S[t] = n.Minute > 17 ? 8 : 3; n.Away.S[t] = n.Minute > 17 ? 6 : 1;
+    }
+
+    // everything there can be at once: extra time, ten events, long names, a man off and one on, every sort of card
+    internal static StageFacts Full()
+    {
+        var f = Late(); var n = f.Now; n.Minute = 112; n.Extra = true; n.Momentum.Clear(); var r = new System.Random(4); for (int i = 0; i < 23; i++) n.Momentum.Add((float)(r.NextDouble() * 2 - 1));
+        n.Events.AddRange(new[] { MatchStages.E(28, false, NowKind.Pen, "Amorim"), MatchStages.E(41, true, NowKind.Red, "Van der Laan"), MatchStages.E(45, false, NowKind.Own, "Spasojević"), MatchStages.E(58, false, NowKind.Sub, "Misffut", "Borowicz"), MatchStages.E(63, true, NowKind.Missed, "Norchayev"), MatchStages.E(71, false, NowKind.Hurt, "Moise Vlad Paul"), MatchStages.E(88, false, NowKind.Goal, "Christou-Papadopoulos"), MatchStages.E(90, false, NowKind.Goal, "Renzo") });
+        foreach (var m in n.Home.Men.Concat(n.Away.Men)) foreach (int k in new[] { NowRule.Pass, NowRule.PassOf, NowRule.Km }) m.V[k] = System.Math.Round(m.V[k] * 3.4, k == NowRule.Km ? 1 : 0);
+        var a = n.Away.Men[3]; a.Shirt = "Christou-Papadopoulos"; a.P = MatchStages.P("Konstantinos Christou-Papadopoulos", ""); a.Red = true; a.On = 58; a.Hurt = true; n.Away.Men[5].On = 58; n.Away.Men[6].Hurt = true; n.Away.Men[2].Yellow = true; foreach (var m in n.Away.Men) m.Role = "WCB"; return f;
+    }
+}

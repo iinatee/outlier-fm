@@ -81,8 +81,8 @@ internal static partial class MatchStage
     // How far up among all: 100 the best of them, 0 the last. Equals share a place, as in the ranks beside the lines
     internal static int Place(List<NowMan> all, NowMan m, int at, bool less) => 1 + all.Count(z => less ? z.V[at] < m.V[at] : z.V[at] > m.V[at]);
     internal static int Pct(List<NowMan> all, NowMan m, int at, bool less) => double.IsNaN(m.V[at]) || !less && m.V[at] <= 0 || all.Count < 2 ? 0 : (int)Math.Round(100.0 * (all.Count - Place(all, m, at, less)) / (all.Count - 1));
-    private static string Whose(NowMan m) => m.Says + (m.Says.EndsWith("s", StringComparison.Ordinal) ? "\u2019" : "\u2019s");
-    private static string Told(NowMan m, MatchNowCard.Line l) => double.IsNaN(m.V[l.At]) ? "" : NowRule.Write(m.V[l.At], l.How) + (l.How == 'k' ? " km" : "") + (l.Of >= 0 && m.V[l.Of] > 0 ? $" of {m.V[l.Of]:0}" : "");
+    internal static string Whose(NowMan m) => m.Says + (m.Says.EndsWith("s", StringComparison.Ordinal) ? "\u2019" : "\u2019s");
+    internal static string Told(NowMan m, MatchNowCard.Line l) => double.IsNaN(m.V[l.At]) ? "" : NowRule.Write(m.V[l.At], l.How) + (l.How == 'k' ? " km" : "") + (l.Of >= 0 && m.V[l.Of] > 0 ? $" of {m.V[l.Of]:0}" : "");
 
     private static void Pizza(Bx card, StageFacts f, NowMan m, StageMan k, bool season, List<NowMan> all, float x, float y, float w, float h, uint c)
     {
