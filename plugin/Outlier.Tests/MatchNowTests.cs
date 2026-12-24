@@ -173,6 +173,24 @@ public class MatchNowTests
         Assert.Equal("Man 19 on for Man 11", NowRule.Said(Assert.Single(f.Events))); Assert.Contains(f.Away.Rest, m => m.No == 11); Assert.Equal(11, f.Away.Men.Count);
     }
 
+    // Run 0211: a substitute's card said "all 42 minutes", because FM gave no minute with him
+    [Fact]
+    public void AChangeIsSeenWhereFmGivesNoMinutes()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            var f = new NowFacts { Minute = 1 }; var was = new NowBook(f); var all = Eleven(); was.Pitch(true, all.Take(9).ToList()); was.Pitch(true, all); Assert.DoesNotContain(f.Home.Men, m => m.On > 0);
+            f.Minute = 38; all[10] = Row(19, Spots.Mask("ST")); was.Pitch(true, all); was.Events();
+            Assert.Equal("Man 19 on for Man 11", NowRule.Said(Assert.Single(f.Events))); Assert.Equal("on since the 38th minute", MatchNowCard.Time(f, f.Home.Men.Find(m => m.No == 19)));
+            var g = new NowFacts { Minute = 46 }; var b = new NowBook(g); all[2] = Row(20, Spots.Mask("DC")); if (!late) b.Before(was); b.Pitch(true, all); if (late) b.Before(was);
+            b.Squad(true, new[] { Row(11, 0), Row(3, 0) }); b.Pitch(true, all); b.Before(new NowBook(g)); b.Events();
+            Assert.Equal(new[] { "Man 19 on for Man 11", "Man 20 on for Man 3" }, g.Events.Select(NowRule.Said)); Assert.Equal(new[] { 38, 46 }, g.Events.Select(e => e.Minute));
+            // a red card, then a change: the one sent off didn't go off for anybody
+            g.Minute = 60; all[5].Red = true; b.Squad(true, new[] { all[5] }); all.RemoveAt(5); b.Pitch(true, all); b.Events(); Assert.Equal(2, g.Events.Count(e => e.Kind == NowKind.Sub));
+            g.Minute = 70; all[0] = Row(21, Spots.Mask("GK")); b.Pitch(true, all); b.Events(); Assert.Equal("Man 21 on for Man 1", NowRule.Said(g.Events.Last()));
+        }
+    }
+
     [Fact]
     public void OneStillOnThePitchIsNotSaidToHaveGoneOff()
     {
@@ -211,6 +229,16 @@ public class MatchNowTests
         Assert.Equal(("Bournemouth move up to 2nd position", "BOU 0 - 0 BUR", false), NowRule.Tip(new[] { ("", "BOU"), ("", "0 - 0"), ("", "BUR"), ("Description", "Bournemouth move up to 2nd position") }));
         Assert.Equal(("We've been wasteful.", "Play with more patience", true), NowRule.Tip(new[] { ("PersonIcon", ""), ("text", "We've been wasteful."), ("PersonIcon", ""), ("verb_text", "Apply"), ("text", "Play with more patience") }));
         Assert.Equal("Remove Mark tightly", NowRule.Tip(new[] { ("Description", "They have found a way round it"), ("verb_text", "Remove"), ("text", "Mark tightly") }).Does); Assert.Equal(("", "", false), NowRule.Tip(Array.Empty<(string, string)>()));
+    }
+
+    // FM says with each stretch of play which minute it belongs to; what can't be minutes counts five each
+    [Fact]
+    public void AStretchStandsWhereFmSaysItWas()
+    {
+        Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 0, 5, 10 })); Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 5, 10, 15 })); Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 0, 1, 2 }));
+        Assert.Equal(new float[] { 0, 5, 10, 15 }, NowRule.Stretches(new[] { 0, 0, 0 })); Assert.Equal(new float[] { 0, 5 }, NowRule.Stretches(new[] { 7 })); Assert.Equal(new float[] { 0 }, NowRule.Stretches(Array.Empty<int>()));
+        var at = NowRule.Stretches(new[] { 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 48, 53 }); Assert.Equal(48, at[10]); Assert.Equal(58, at[12]);
+        Assert.Equal("Roda, since the 49th minute.", NowRule.OnTop(new[] { -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.5f, -.4f, .5f, .6f }, 55, "Roda", "Ajax", at)); Assert.Equal("Ajax, from the start.", NowRule.OnTop(new[] { -.5f, -.5f, .5f }, 9, "Roda", "Ajax", new float[] { 0, 5, 10, 15 }));
     }
 
     [Fact]

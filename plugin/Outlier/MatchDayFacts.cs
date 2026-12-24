@@ -43,7 +43,7 @@ internal sealed class Say
     public readonly List<Say> In = new();
 }
 
-internal sealed class Advice { public Named Who = new(); public string Text = "", Do = "", Row = ""; public bool Can; }
+internal sealed class Advice { public Named Who = new(); public string Text = "", Do = "", Row = ""; public bool Can, Done; }
 // An instruction against one of theirs, or why he is worth one
 internal sealed class Against { public Named P = new(); public string Said = ""; public bool Set; }
 
@@ -52,6 +52,8 @@ internal sealed class DayFacts
     public DaySide Home = new(), Away = new();
     public bool OursHome, Known;               // Known: whose match it is and which side is ours
     public bool Settled;
+    public string Score = "", Stage = ""; public bool Over;                    // at a break or after the match: how it stands, and whether that is the end
+    public bool Picked;                        // the box: FM has said who is picked
     public string Time = "", Day = "", Ground = "", Sky = "";
     public Named League = new() { Kind = 2 };
     public Named Ref = new(); public string Yellows = "", Reds = "";
@@ -143,6 +145,14 @@ internal static class DayRule
     private static readonly string[] Months = { "", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
     // "1 May 33"; of this season "18 Sep"
     internal static string When(string day, bool year = true) { var (y, m, d) = TransferPlan.DateOf(day); return y == 0 ? day ?? "" : year ? $"{d} {Months[m]} {y % 100:00}" : $"{d} {Months[m]}"; }
+
+    // One of FM's four choices against somebody, by its number: FM's own word for marking and pressing is "Always" for both. (Marking and
+    // pressing 1 never, 2 always; tackling 1 normal, 2 easy, 3 hard: OppoRule.Tag.) The foot in FM's words
+    internal static string Order(int kind, int n, string word) => (kind, n) switch
+    {
+        (_, <= 0) => "", (0, 1) => "Don't mark tightly", (0, _) => "Mark tightly", (1, 1) => "Don't press", (1, _) => "Press", (2, 1) => "Tackle normally", (2, 2) => "Ease off tackles", (2, _) => "Tackle hard",
+        _ => (word ?? "").Trim() is { Length: > 1 } w && w != "-" ? w.StartsWith("Show", StringComparison.OrdinalIgnoreCase) ? w : "Show onto " + char.ToLowerInvariant(w[0]) + w.Substring(1) : "",
+    };
 
     // An instruction against somebody in a few words: FM's four choices, those left as they are left out
     private static readonly string[] Left = { "", "-", "none", "normal", "default", "not set", "no instruction", "no instructions", "standard", "balanced", "no" };

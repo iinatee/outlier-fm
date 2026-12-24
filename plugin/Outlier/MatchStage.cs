@@ -84,7 +84,7 @@ internal static partial class MatchStage
         Club(t, f, true, x - 14, iw, ih); Club(t, f, false, x - 14, iw, ih);
         // the match so far, on a dark plate
         var b = t.Add(new Bx { X = x, Y = 8, W = mid, H = ih - 16, Fill = Dark, FillA = 0.86f, Round = 8 });
-        string on = NowRule.OnTop(n.Momentum, n.Minute, n.Home.Short, n.Away.Short);
+        string on = NowRule.OnTop(n.Momentum, n.Minute, n.Home.Short, n.Away.Short, n.MomentumAt);
         HomePlan.Big(b, 0, 5, mid, on == "" ? "Kick-off" : on.StartsWith("Neither") ? "Nobody on top at the moment" : $"{on.TrimEnd('.').Replace(", ", " on top ")}", 19, White, 0);
         Momentum(b, f, 22, 34, mid - 44, 94);
     }
@@ -123,14 +123,14 @@ internal static partial class MatchStage
     // Five minutes to a bar, the home side's up; goals, cards and changes stand at their minute
     private static void Momentum(Bx t, StageFacts f, float x, float y, float w, float h)
     {
-        var n = f.Now; int to = NowRule.Length(n.Minute, n.Extra, n.Momentum.Count); float mid = h / 2, half = mid - 20, each = w * 5 / to; float At(float m) => Math.Clamp(m / to, 0, 1) * w;
+        var n = f.Now; int to = NowRule.Length(n.Minute, n.Extra, n.Momentum.Count); float mid = h / 2, half = mid - 20; float At(float m) => Math.Clamp(m / to, 0, 1) * w;
         var b = t.Add(new Bx { X = x, Y = y, W = w, H = h });
         for (int m = 0; m <= to; m += 15) b.Add(new Bx { X = Math.Min(w - 1, At(m)), Y = 0, W = 1, H = h, Fill = Line, FillA = m == 45 ? 0.28f : 0.1f });
         double most = Math.Max(0.35, n.Momentum.Select(v => Math.Abs((double)v)).DefaultIfEmpty(0).Max());
         for (int i = 0; i < n.Momentum.Count; i++)
         {
-            float v = n.Momentum[i], tall = Math.Max(2, (float)(Math.Abs(v) / most) * half); bool up = v >= 0;
-            b.Add(new Bx { X = i * each + 2, Y = up ? mid - tall : mid + 1, W = Math.Min(each, At(n.Minute) - i * each) - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 3, Live = "bar" + i });
+            float v = n.Momentum[i], tall = Math.Max(2, (float)(Math.Abs(v) / most) * half); bool up = v >= 0; float from = At(NowRule.Begins(n.MomentumAt, i)), till = Math.Min(At(NowRule.Begins(n.MomentumAt, i + 1)), At(n.Minute));
+            b.Add(new Bx { X = from + 2, Y = up ? mid - tall : mid + 1, W = till - from - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 3, Live = "bar" + i });
         }
         b.Add(new Bx { Y = mid, W = w, H = 1, Fill = Line, FillA = 0.45f });
         float now = At(n.Minute); if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 0, W = 2, H = h, Fill = White, Live = "now" }); T(b, now + 50 > w ? now - 56 : now + 8, mid - 21, 48, n.Minute + "'", 13.5f, White, true, (sbyte)(now + 50 > w ? 1 : -1)).Live = "min"; }
@@ -227,7 +227,7 @@ internal static partial class MatchStage
     // "Laan-Oosterhout" for "van der Laan-Oosterhout", "O-Chamberlain" for "Oxlade-Chamberlain": where the names don't have the room
     internal static string Brief(string s) { int i = s.LastIndexOf(' '); return i > 0 ? s[(i + 1)..] : NowRule.Halved(s); }
 
-    internal static void Named(Bx p, float x, float y, float w, string name, float size) => ReportPlan.Fit(p, x, y, w, Wide(name, 11.5f, true) > w ? Brief(name) : name, size, White, true);
+    internal static void Named(Bx p, float x, float y, float w, string name, float size) => ReportPlan.Fit(p, x, y, w, Wide(name, 11.5f, true) <= w ? name : Wide(Brief(name), 11f, true) <= w || Brief(name).LastIndexOf('-') is not (> 0 and var i) ? Brief(name) : Brief(name)[(i + 1)..], size, White, true);
 
     internal static void Rated(Bx b, float x, float y, NowMan m, float size)
     {

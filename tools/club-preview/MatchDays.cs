@@ -24,7 +24,7 @@ internal static class MatchDays
             yield return ("card-table-" + n, MatchCardsPlan.League(f, w, h + 54));
         }
     }
-    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
+    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
 
     private static Named W(string name, string pic = "", byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
     private static int Mask(string s) => s switch { "DCL" => 16 | Spots.LeftOf, "DCR" => 16 | Spots.RightOf, "DML" => 128 | Spots.LeftOf, "DMR" => 128 | Spots.RightOf, "MCL" => 1024 | Spots.LeftOf, "MCR" => 1024 | Spots.RightOf, "AML2" => 8192 | Spots.LeftOf, "AMR2" => 8192 | Spots.RightOf, "STL" => 65536, "STR" => 32768, _ => Spots.Mask(s) };
@@ -59,7 +59,7 @@ internal static class MatchDays
     {
         var f = new DayFacts
         {
-            Settled = true, Known = true, OursHome = false, Time = "16:45", Day = "Sunday 9 October", Ground = "the Euroborg", Sky = "wet, 11\u00b0C", League = W("Eredivisie", "", 2), Ref = W("Edwin van de Graaf", "ref"), Yellows = "2", Reds = "0", Win = 22, Draw = 25, Lose = 53,
+            Settled = true, Known = true, Picked = true, OursHome = false, Time = "16:45", Day = "Sunday 9 October", Ground = "the Euroborg", Sky = "wet, 11\u00b0C", League = W("Eredivisie", "", 2), Ref = W("Edwin van de Graaf", "ref"), Yellows = "2", Reds = "0", Win = 22, Draw = 25, Lose = 53,
             Groups = new[] { "Squad", "Defenders", "Midfielders", "Attackers", "Individuals" }, MoreName = "Hand over to",
             Asker = W("Eduardo Carreira", "carreira"), Paper = "Eurosport", AskerSaid = "Pleased", AskerLevel = 7, Asked = 1, Of = 3, Question = "You have won the last six matches against FC Groningen. Is that sort of run important and can you keep it going on Sunday?",
         };
@@ -85,6 +85,14 @@ internal static class MatchDays
         return f;
     }
 
+    // Half-time: the score, this match's marks, one gone off for another, the staff's advice taken
+    internal static DayFacts Break()
+    {
+        var f = After(); f.Score = "0 \u2013 1"; f.Stage = "Half-time"; f.Advice[0].Done = true; f.Against[0] = new Against { P = f.Against[0].P, Said = "Mark tightly, press", Set = true };
+        var off = f.Us.Eleven[8]; var on = f.Us.Bench[5]; f.Us.Eleven[8] = on; f.Us.Bench.Remove(on); f.Us.Bench.Add(off);
+        int i = 0; foreach (var m in f.Us.Eleven) { m.Live = true; m.Rating = 6.4 + i++ % 5 * 0.4; } foreach (var m in f.Us.Bench) { m.Live = true; m.Rating = m == off ? 6.8 : double.NaN; } off.Hurt = true;
+        return f;
+    }
     internal static DayFacts After()
     {
         var f = Roda(); f.Said = Lines[0];

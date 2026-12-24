@@ -43,8 +43,9 @@ internal static class MatchDayPlan
         string where = new[] { Joined(day, at, f.Sky), Joined(day, at), Joined(day, f.League.Name, f.Sky), Joined(day, f.League.Name) }.FirstOrDefault(s => Wide(s, 12.5f) <= mw) ?? f.League.Name;
         if (!tall)
         {
-            HomePlan.Big(t, x, 13, mw, f.Time, 27, White, 0);
-            ReportPlan.Fit(t, x, 56, mw, where, 13.5f, Soft, false, 0);
+            // once the match is on, how it stands
+            HomePlan.Big(t, x, f.Score != "" ? 10 : 13, mw, f.Score != "" ? f.Score : f.Time, f.Score != "" ? 31 : 27, White, 0);
+            ReportPlan.Fit(t, x, 56, mw, f.Score == "" ? where : Joined(f.Stage, at), 13.5f, Soft, false, 0);
             return;
         }
         HomePlan.Big(t, x, 4, mw, f.Time, 38, White, 0);
@@ -193,7 +194,12 @@ internal static class MatchDayPlan
         T(t, tx, HeadH + 11, tw, Fitted(Or(a.Who.Name, "Your staff"), tw, 14, true), 14, White, true, -1, a.Who.Is ? a.Who : null);
         string said = ReportPlan.Within(a.Text, AdviceZ, tw, lines);
         t.Add(new Bx { X = tx, Y = HeadH + 33, W = tw, H = words, Text = said, Size = AdviceZ, Ink = Txt, Wrap = true, TipTitle = said == a.Text ? null : a.Who.Name, Tip = said == a.Text ? null : new() { ("", a.Text) } });
-        if (a.Can)
+        if (a.Can && a.Done)
+        {
+            float by = h - 2 - 13 - 34; var d = t.Add(new Bx { X = 14, Y = by, W = w - 30, H = 34, Fill = 0x174A33, Round = 6 });
+            Tick(d, 12, 10, 14, Good); T(d, 34, 7.5f, w - 30 - 44, "Done, as advised", 14, Good, true);
+        }
+        else if (a.Can)
         {
             float by = h - 2 - 13 - 34, dw = two ? w - 30 : Wide(does, 14, true) + 34;
             Press(t, 14, two ? by - 42 : by, dw, 34, does, "do:" + a.Row, true);
@@ -515,8 +521,8 @@ internal static class MatchDayPlan
         float wl = R(470 + 170 * k), xm = Side + wl + Gap, wm = R((w - 2 * Side - wl - 2 * Gap) / 2);
         bool after = f.Said != "" || f.Done;
         Speak(page, f, Side, y, wl, h, after);
-        Squad(page, f, "eleven", "Starting eleven", f.Us.Eleven, xm, y, wm, h, after, true);
-        Squad(page, f, "bench", "Substitutes", f.Us.Bench, xm + wm + Gap, y, w - Side - xm - wm - Gap, h, after, false);
+        Squad(page, f, "eleven", f.Score == "" ? "Starting eleven" : f.Over ? "Finished the match" : "On the pitch", f.Us.Eleven, xm, y, wm, h, after, true);
+        Squad(page, f, "bench", f.Score == "" ? "Substitutes" : "Substitutes and taken off", f.Us.Bench, xm + wm + Gap, y, w - Side - xm - wm - Gap, h, after, false);
         if (f.Open != "") Menu(page, f, Side + wl - 14, y + h - 58, true);
     }
 
@@ -664,7 +670,7 @@ internal static class MatchDayPlan
             if (m.Hurt) { ReportPlan.Cross(b, xn + lead + Wide(name, nz, true) + 5, ty + 2, 15, Amber); }
             if (two) { bool under = Wide(m.Standing, 12) <= nw - lead; ReportPlan.Fit(b, under ? xn + lead : xn, ty + 19, under ? nw - lead : nw, m.Standing, 12, Mute); }
             Five(b, xf, mid, m.Last);
-            T(b, xr, mid - 9.5f, rate, double.IsNaN(m.Rating) || m.Rating <= 0 ? "\u2013" : m.Rating.ToString("0.00", Inv), 13.5f, double.IsNaN(m.Rating) || m.Rating <= 0 ? Mute : RatingInk(m.Rating), true, 1);
+            T(b, xr, mid - 9.5f, rate, double.IsNaN(m.Rating) || m.Rating <= 0 ? "\u2013" : m.Rating.ToString(m.Live ? "0.0" : "0.00", Inv), 13.5f, double.IsNaN(m.Rating) || m.Rating <= 0 ? Mute : RatingInk(m.Rating), true, 1);
             string feels = DayRule.Mood(m.Mood);
             if (feels != "")
             {
@@ -673,6 +679,7 @@ internal static class MatchDayPlan
                 b.Add(new Bx { X = xo, Y = 0, W = mood, H = row, TipTitle = m.P.Name, Tip = new() { ("Playing time", feels) } });
             }
             if (after && tone != 0) { string said = m.Took; float cw = ChipW(said); if (cw <= took + 6) Chip(b, iw - pad - cw, mid, said, tone); else { T(b, xt, mid - 9, took, said, 11, Chip(tone).Ink, true, 1); } }
+            else if (after && m.Took is not ("" or "-")) ReportPlan.Fit(b, xt, mid - 9.5f, took, m.Took, 13, Mute, false, 1);
             if (f.Alone && !m.Off && m.Row >= 0) b.Add(new Bx { W = xp, H = row, Do = "pick:" + m.Row, Lit = true });
             if (f.Alone && !m.Off && m.Row >= 0) b.Add(new Bx { X = xf, W = iw - xf, H = row, Do = "pick:" + m.Row });
         }

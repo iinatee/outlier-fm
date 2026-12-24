@@ -59,6 +59,7 @@ internal sealed class NowFacts
     public readonly NowSide Home = new(), Away = new();
     public bool OursHome = true, Known;
     public int Minute = -1; public bool Extra;
+    public float[] MomentumAt = Array.Empty<float>();                       // the minute each of them begins, and the last one's end; empty: five minutes each from kick-off
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
     public readonly List<NowRow> Table = new(); public bool NoTable;
@@ -166,6 +167,7 @@ internal static class NowRule
         foreach (var at in all.Where(m => m.On > 0).GroupBy(m => m.On).OrderBy(g => g.Key))
         {
             var on = at.ToList(); var off = all.Where(m => m.Off == at.Key).ToList();
+            if (off.Count == 0) off = all.Where(m => m.Off > 0 && Math.Abs(m.Off - at.Key) == 1 && !all.Any(q => q.On == m.Off)).ToList();      // one minute from FM, the other seen here
             yield return on.Count == 1 ? new NowEvent { Minute = at.Key, Home = home, Kind = NowKind.Sub, Who = on[0].Says, Other = off.Count == 1 ? off[0].Says : "" }
                 : new NowEvent { Minute = at.Key, Home = home, Kind = NowKind.Sub, Who = $"{char.ToUpperInvariant(DayRule.Count(on.Count)[0])}{DayRule.Count(on.Count)[1..]} changes", Other = string.Join(", ", on.Select(m => m.Says)) };
         }
@@ -181,10 +183,23 @@ internal static class NowRule
     // how long the time line is: the half that is played, the match, or with extra time
     internal static int Length(int minute, bool extra, int bars) => extra || minute > 99 || bars > 21 ? 120 : minute > 47 || bars > 10 ? 90 : 45;
 
-    // Who has been on top of late, and since when; from FM's own momentum, five minutes at a time
-    internal static string OnTop(IReadOnlyList<float> v, int minute, string home, string away)
+    // The minutes of FM's stretches of play from the number it gives with each: they needn't be five minutes each, nor stand at five times their place in the
+    // list (added time, 0.21.2: a goal of 50' under a bar that later was another's). Each number is where its stretch begins, or where it ends if the first isn't 0.
+    // Numbers that can't be minutes: five each
+    internal static float[] Stretches(IReadOnlyList<int> at)
     {
-        int n = Math.Min(v.Count, minute < 0 ? v.Count : minute / 5 + 1);
+        int n = at.Count; var e = new float[n + 1]; for (int i = 0; i <= n; i++) e[i] = i * 5; if (n < 2) return e;
+        for (int i = 1; i < n; i++) if (at[i] <= at[i - 1] || at[i] - at[i - 1] > 20) return e; if (at[n - 1] < 3 * (n - 1) || at[n - 1] > 150 || at[0] < 0 || at[0] > 10) return e;
+        if (at[0] <= 1) { for (int i = 1; i < n; i++) e[i] = at[i]; e[n] = at[n - 1] + (at[n - 1] - at[n - 2]); } else for (int i = 0; i < n; i++) e[i + 1] = at[i];
+        return e;
+    }
+    // Where one begins (i = how many there are: where the last one ends)
+    internal static float Begins(float[] at, int i) => i < at.Length ? at[i] : i * 5;
+
+    // Who has been on top of late, and since when; from FM's own momentum, five minutes at a time
+    internal static string OnTop(IReadOnlyList<float> v, int minute, string home, string away, float[] at = null)
+    {
+        at ??= Array.Empty<float>(); int n = v.Count; while (n > 0 && minute >= 0 && Begins(at, n - 1) > minute) n--;
         while (n > 0 && Math.Abs(v[n - 1]) < 0.02f) n--;
         if (n == 0) return "";
         float last = v[n - 1] + (n > 1 ? v[n - 2] * 0.6f : 0);
@@ -193,7 +208,7 @@ internal static class NowRule
         while (from > 0 && (up ? v[from - 1] : -v[from - 1]) > -0.06f) from--;
         if (from >= n) from = n - 1;
         while (from < n - 1 && (up ? v[from] : -v[from]) < 0.06f) from++;       // from its first five minutes that say so
-        int m = from * 5;
+        int m = (int)Begins(at, from);
         return $"{(up ? home : away)}, {(m == 0 ? "from the start" : m is 45 ? "since half time" : $"since the {Nth(m + 1)} minute")}.";
     }
 

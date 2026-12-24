@@ -99,6 +99,18 @@ public class MatchDayPlanTests
         foreach (string kind in new[] { "day-t-roda", "day-i-roda" }) Assert.Contains(All(Page(kind)), Says);
     }
 
+    // Runs 0211 and 0212: the half-time talk still said "16:45" with the season's marks, "Do it" showed nothing, the box said nobody was picked
+    [Fact]
+    public void AtHalfTimeTheScoreAndTheMatchsMarksAreSaid()
+    {
+        var day = MatchDays.Pages(2258, 891).ToDictionary(p => p.Item1, p => All(p.Item2).Where(b => b.Text != null).Select(b => b.Text).ToList());
+        Assert.Contains("0 \u2013 1", day["day-t-break"]); Assert.Contains(day["day-t-break"], s => s.StartsWith("Half-time")); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
+        Assert.Contains("Normal", day["day-t-break"]);
+        Assert.Contains("Done, as advised", day["day-n-break"]); Assert.DoesNotContain("I'll sort it", day["day-n-break"]); Assert.Contains("I'll sort it", day["day-n-roda"]);
+        var f = new DayFacts { Settled = true }; Assert.DoesNotContain(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team picked yet");
+        f.Picked = true; Assert.Contains(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team picked yet");
+    }
+
     [Fact]
     public void APageCanBeDrawnLarger()
     {
@@ -124,6 +136,8 @@ public class MatchDayPlanTests
     {
         Assert.Equal("Tight marking, press more", DayRule.Orders(new[] { "Tight marking", "Press more", "Normal", "" }));
         Assert.Equal("", DayRule.Orders(new[] { "None", "Default", null, "-" }));
+        Assert.Equal("Mark tightly, press, show onto weaker foot", DayRule.Orders(new[] { DayRule.Order(0, 2, ""), DayRule.Order(1, 2, ""), DayRule.Order(2, 0, ""), DayRule.Order(3, 1, "Weaker foot") }));
+        Assert.Equal("Don't press, tackle hard", DayRule.Orders(new[] { DayRule.Order(0, 0, ""), DayRule.Order(1, 1, ""), DayRule.Order(2, 3, ""), DayRule.Order(3, 0, "-") }));
         Assert.Equal("Show onto left foot", DayRule.Orders(new[] { "", "", "", "Show onto left foot" }));
     }
 

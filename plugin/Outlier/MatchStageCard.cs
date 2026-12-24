@@ -69,7 +69,7 @@ internal static partial class MatchStage
         // what FM lets you do with him
         float bx = Gap, by = CardH - 2 - foot + 14; void Do(string text, string act, bool main) { float q = Wide(text, 14, true) + 36; MatchDayPlan.Press(card, bx, by, q, 34, text, act + m.No, main); bx += q + 8; }
         if (ours && on && menu) { Do("Substitute", "say:sub:", true); Do("Roles", "say:role:", false); Do("Player instructions", "say:inst:", false); Do("Touchline shouts", "say:shout:", false); Do("Tweaks", "say:tweak:", false); }
-        else if (ours && menu && !m.Red && !(m.Off > 0)) Do("What he can do", "say:menu:", true);
+        else if (ours && menu && !m.Red && !(m.Off > 0)) Do("Actions", "say:menu:", true);
         else if (pick != null) Do(pick, "pick:", true);
         else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
         T(card, iw - 330, by + 7, 316, "Click outside to close", 13.5f, Soft, false, 1);

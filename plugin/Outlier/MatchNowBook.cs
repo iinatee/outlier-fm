@@ -26,6 +26,8 @@ internal sealed class NowBook
     private readonly Dictionary<(bool Home, int No, NowKind What), int> _had = new();
     private readonly List<(bool Home, int No, NowKind What, int Nth, int Minute)> _when = new();
     private readonly List<NowEvent> _told = new();
+    private readonly HashSet<int>[] _on = new HashSet<int>[2];                // the eleven as last seen, by number
+    private readonly Dictionary<int, int>[] _came = { new(), new() }, _went = { new(), new() };      // the minutes seen here; FM's own stand before them
 
     public NowBook(NowFacts f) { _f = f; }
 
@@ -38,7 +40,26 @@ internal sealed class NowBook
         var on = rows.Select(r => all[r.No]).Distinct().OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).ToList();
         s.Men.Clear(); s.Men.AddRange(on.Take(11));
         s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No));
+        Swapped(home, s.Men.Select(m => m.No).ToHashSet());
         return true;
+    }
+
+    // Somebody new for somebody gone is a change of players. One gone alone, or one more, is FM's list still filling, or a red card
+    private void Swapped(bool home, HashSet<int> now)
+    {
+        int i = home ? 0 : 1; var was = _on[i]; if (was == null) { _on[i] = now; return; }
+        var came = now.Except(was).ToList(); var gone = was.Except(now).ToList();
+        if (came.Count == 0) { if (now.Count > was.Count) _on[i] = now; return; }
+        if (gone.Count < came.Count) { if (now.Count >= was.Count) _on[i] = now; return; }
+        _on[i] = now; int at = Math.Max(1, _f.Minute);
+        foreach (int no in came) _came[i].TryAdd(no, at);
+        foreach (int no in gone) if (!(_men[i].TryGetValue(no, out var m) && m.Red)) _went[i].TryAdd(no, at);
+        Timed(i);
+    }
+    private void Timed(int i)
+    {
+        foreach (var (no, at) in _came[i]) if (_men[i].TryGetValue(no, out var m) && m.On <= 0) m.On = at;
+        foreach (var (no, at) in _went[i]) if (_men[i].TryGetValue(no, out var m) && m.Off <= 0) m.Off = at;
     }
 
     // All of a side's: their marks, who came on and who went off
@@ -81,6 +102,12 @@ internal sealed class NowBook
     // The same match, known from an earlier look at it: the minutes of what this one found done already
     public void Before(NowBook was)
     {
+        for (int i = 0; i < 2; i++)
+        {
+            foreach (var (no, at) in was._came[i]) _came[i].TryAdd(no, at); foreach (var (no, at) in was._went[i]) _went[i].TryAdd(no, at);
+            if (was._on[i] is { } then) { var now = _on[i]; _on[i] = then; if (now != null) Swapped(i == 0, now); }
+            Timed(i);
+        }
         foreach (var w in was._when)
         {
             if (w.Minute < 0) continue; int at = _when.FindIndex(q => q.Home == w.Home && q.No == w.No && q.What == w.What && q.Nth == w.Nth);
