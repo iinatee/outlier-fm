@@ -35,7 +35,8 @@ internal sealed class MatchBreak : MatchTool
     }
     private State _s; private readonly HashSet<string> _news = new();
     internal static BreakFacts Kept { get; private set; }
-    internal static void Drop() => Kept = null;
+    internal static BreakFacts Seen { get; private set; }                    // the break the team talk that follows is about: at half-time too
+    internal static void Drop() => Kept = Seen = null;
 
     protected override string[] Parts => MatchGrid.BreakParts;
     protected override (float W, float H) Least => (MatchGrid.BreakW, MatchGrid.BreakH);
@@ -120,12 +121,12 @@ internal sealed class MatchBreak : MatchTool
     private static VisualElement Bar(VisualElement panel) { var top = panel; while (top.hierarchy.parent is { } up) top = up; return top.Q("ContinuePanel", (string)null); }
 
     // FM lets the stadium through round its report and under its bar: behind ours it is as dark as behind the match page's panels. A sheet under both, for as long
-    // as ours is on the screen
+    // as ours is on the screen, and on to the match (Away)
     private VisualElement _dark; private bool _said;
     private void Dark()
     {
         if (P is not { Shown: true, Panel: { panel: not null } panel }) { Away(); return; }
-        if (_dark?.panel != null) return; Away();
+        if (_dark?.panel != null) return; Rid(ref _dark); if (_after?.panel != null) { _dark = _after; _after = null; return; }
         VisualElement bar = Bar(panel), ours = panel; if (bar == null) return;
         // what holds the two, and which of them comes first in it
         for (; ours.hierarchy.parent is { } all; ours = all)
@@ -137,13 +138,19 @@ internal sealed class MatchBreak : MatchTool
                 if (!_said) { _said = true; Note($"dark ground in #{all.name}, {all.worldBound.width:0} x {all.worldBound.height:0}"); } return;
             }
     }
-    protected override void Away() { if (_dark == null) return; try { _dark.RemoveFromHierarchy(); } catch { } _dark = null; }
+    private static void Rid(ref VisualElement e) { if (e == null) return; try { e.RemoveFromHierarchy(); } catch { } e = null; }
+    // The report has gone: the team talk comes next, and then the match. The ground stays as dark as it is on the way there, for as long as the talk stands, and goes
+    // once the match page is there or nothing of ours has come (Ground, every frame). Where the report was given back to FM it goes at once
+    private static VisualElement _after; private static float _afterAt;
+    protected override void Away() { if (_dark == null) return; if (P is { Given: true }) { Rid(ref _dark); return; } Rid(ref _after); _after = _dark; _dark = null; _afterAt = Time.realtimeSinceStartup; }
     protected override void Left() => Away();
+    internal static void Ground(float now) { if (_after == null) return; if (MatchDay.Talks) _afterAt = now; if (_after.panel == null || MatchNow.Up || now - _afterAt > 0.7f) Rid(ref _after); }
 
     private void Say(State s, MatchNow.Match m)
     {
         var f = s.F; var n = m.F; string score = s.A.AllIn || !double.IsNaN(s.HomeN + s.AwayN) || Time.realtimeSinceStartup - s.From > 1 ? BreakRule.Score(s.HomeN, s.AwayN, n) : ""; if (score != "") f.Score = score;
         f.Ground = s.Ground; f.When = BreakRule.When(m.Stage.F.League.Name, s.Ground, s.Day); f.Line = BreakRule.Line(f.Called, s.Ground, m.Stage.F.League.Name, s.Day); Mark("line", "events", "advice", "scores", "next");
+        if (Known) Seen = f;
         // they come in row by row
         if (s.Met.Count > 0) { string us = n.Of(n.OursHome).Team.Name; foreach (var q in s.Met) q.Side(t => t == us); var met = s.Met.Where(q => q.Over && q.Opp.Is && q.Score != "").OrderByDescending(q => ClubRead.DayNumber(q.Day)).ToList(); if (met.Count > 0) { f.Stage.Meetings.Clear(); f.Stage.Meetings.AddRange(met); Mark("table"); } }
         if (!_over) { f.Changes.Clear(); if (s.Side.F.Known) f.Changes.AddRange(BreakRule.Changes(s.Side.F)); return; }

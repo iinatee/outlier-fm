@@ -30,12 +30,17 @@ internal sealed class ClubView
         public readonly List<Later> Lazy = new();
         public readonly Dictionary<string, Lively> Live = new();     // what may change in it without its being made again (Bx.Live)
         public readonly List<Texture2D> Pics = new();                // its own pictures (Bx.Pic)
+        public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
         public Bx Now;             // said again while it was still being made: what is live in it is put right once it stands
         public float At;           // where the list was scrolled to
         public int AtLooks;
     }
 
-    private sealed class Lively { public VisualElement El; public TextElement Words; public string Text; public float X, Y, W, H, FillA; public uint? Fill; public uint Ink; }
+    private sealed class Lively
+    {
+        public VisualElement El; public TextElement Words; public string Text, Sig; public float X, Y, W, H, FillA, EdgeA; public uint? Fill, Edge; public uint Ink; public Action<IPen> Draw; public bool Lit;     // Lit: the mouse is on it
+        public Color Rest => Fill is { } f ? Hex(f, FillA) : new Color(0, 0, 0, 0);
+    }
 
     // A long list: its rows are made as they come near what is in view, a screen ahead
     private sealed class Later
@@ -100,7 +105,7 @@ internal sealed class ClubView
             _making.RemoveAt(at);
         }
         if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { if (was.Live.Count > 0) Fresh(was, b); return; }
-        var t = new Tile { Sig = sig, Key = b.Key };
+        var t = new Tile { Sig = sig, Key = b.Key, Fades = b.Fade, Ground = b.Fill != null && b.FillA > 0.8f };
         t.Left.Enqueue((null, b));
         _making.Add((b.Key, t));
     }
@@ -117,7 +122,9 @@ internal sealed class ClubView
             if (b.Y != l.Y) s.top = l.Y = b.Y;
             if (b.W != l.W) s.width = l.W = b.W;
             if (b.H != l.H) s.height = l.H = b.H;
-            if (b.Fill != l.Fill || b.FillA != l.FillA) { l.Fill = b.Fill; l.FillA = b.FillA; s.backgroundColor = b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0); }
+            if (b.Fill != l.Fill || b.FillA != l.FillA) { l.Fill = b.Fill; l.FillA = b.FillA; s.backgroundColor = l.Rest; }
+            if (b.Edge is { } edge && (b.Edge != l.Edge || b.EdgeA != l.EdgeA)) { l.Edge = b.Edge; l.EdgeA = b.EdgeA; Border(l.El, 1, Hex(edge, b.EdgeA)); }
+            if (b.Draw != null && b.Sig != l.Sig) { l.Sig = b.Sig; l.Draw = b.Draw; l.El.MarkDirtyRepaint(); }
         }
         if (b.Kids != null) foreach (var k in b.Kids) Fresh(t, k);
     }
@@ -140,6 +147,7 @@ internal sealed class ClubView
     // Some of what is still to be made. True when nothing is left.
     public bool Pump(double ms)
     {
+        if (_fading.Count > 0) Fades();
         for (int i = _scrolling.Count - 1; i >= 0; i--)
         {
             // a list takes its old place once FM has laid it out
@@ -167,14 +175,15 @@ internal sealed class ClubView
             }
             if (t.Left.Count > 0) return false;
             _making.RemoveAt(0);
-            if (_shown.TryGetValue(key, out var old))
+            _shown.TryGetValue(key, out var old);
+            if (old != null)
             {
                 if (t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
-                Drop(old);
+                if (!t.Fades) Drop(old);
             }
             if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
             t.El.style.display = DisplayStyle.Flex;
-            _shown[key] = t;
+            _shown[key] = t; if (t.Fades) Fade(t, old);
             if (key == "ground") t.El.SendToBack();                          // what all the others lie on, made again after them (a club's colour that came late)
             if (key != "menu" && _shown.TryGetValue("menu", out var menu)) menu.El.BringToFront();    // an open drop-down stays over a tile made again
             if (Stopwatch.GetTimestamp() >= until) break;
@@ -204,14 +213,37 @@ internal sealed class ClubView
 
     public void Dispose()
     {
+        foreach (var (_, old, _) in _fading.ToList()) if (old != null) Drop(old);
+        _fading.Clear();
         foreach (var t in _shown.Values) Drop(t);
         foreach (var (_, t) in _making) Drop(t);
         _shown.Clear(); _making.Clear(); _scrolling.Clear();
         try { Root.RemoveFromHierarchy(); } catch { }
     }
 
+    // A tile that comes on: over the one it replaces, which stays whole beneath a panel with a ground of its own and goes as fast where there is none
+    internal const float FadeFor = 0.12f;
+    private readonly List<(Tile New, Tile Old, float From)> _fading = new();
+    private void Fade(Tile t, Tile old)
+    {
+        if (!Settings.On("Transitions")) { if (old != null) Drop(old); return; }
+        if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Time.realtimeSinceStartup));
+    }
+    private void Fades()
+    {
+        float now = Time.realtimeSinceStartup;
+        for (int i = _fading.Count - 1; i >= 0; i--)
+        {
+            var (t, old, from) = _fading[i]; float k = Mathf.Clamp01((now - from) / FadeFor);
+            if (k >= 1) { _fading.RemoveAt(i); t.El.style.opacity = StyleKeyword.Null; if (old != null) Drop(old); continue; }
+            t.El.style.opacity = k; if (old != null && !t.Ground) old.El.style.opacity = Mathf.Clamp01(1 - 2 * k);
+        }
+    }
+
     private void Drop(Tile t)
     {
+        // it was still coming on: what it was to replace goes with it
+        for (int i = _fading.Count - 1; i >= 0; i--) if (ReferenceEquals(_fading[i].New, t)) { var was = _fading[i].Old; _fading.RemoveAt(i); if (was != null) Drop(was); }
         t.Left.Clear();
         _scrolling.Remove(t);
         if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
@@ -237,12 +269,12 @@ internal sealed class ClubView
             if (b.Text != null) s.Append('t').Append(b.Text).Append('|').Append(b.Size).Append('|').Append(b.Ink).Append(b.Bold ? 'b' : ' ');
         }
         if (b.Pic != null) s.Append('#').Append(b.Pic.Key);
-        if (b.Edge is { } e) s.Append('e').Append(e);
+        if (b.Edge is { } e && b.Live == null) s.Append('e').Append(e);
         Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic);
-        if (b.Sig != null) s.Append('g').Append(b.Sig);
+        if (b.Sig != null && (b.Live == null || b.Draw == null)) s.Append('g').Append(b.Sig);
         if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
         if (b.Do != null) s.Append('d').Append(b.Do);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
@@ -273,7 +305,7 @@ internal sealed class ClubView
         bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null;       // an icon's Tip: who it is, where FM's card doesn't come
         if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
 
-        if (b.Live != null) t.Live[b.Live] = new Lively { El = e, Words = b.Text != null ? e as TextElement ?? e.TryCast<TextElement>() : null, Text = b.Text, X = b.X, Y = b.Y, W = b.W, H = b.H, Fill = b.Fill, FillA = b.FillA, Ink = b.Ink };
+        if (b.Live != null) t.Live[b.Live] = new Lively { El = e, Words = b.Text != null ? e as TextElement ?? e.TryCast<TextElement>() : null, Text = b.Text, X = b.X, Y = b.Y, W = b.W, H = b.H, Fill = b.Fill, FillA = b.FillA, Ink = b.Ink, Edge = b.Edge, EdgeA = b.EdgeA, Sig = b.Sig, Draw = b.Draw };
         if (b.Pic is { } dots) Dotted(t, e, dots);
         if (b.Plate && b.Text != null) Plate(e, b);
         if (b.Art != null) Picture(e, ClubArt.Get(b.Art));
@@ -289,7 +321,7 @@ internal sealed class ClubView
             if (i != null) t.Icons.Add(i);
             if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
         }
-        if (b.Draw != null) { var d = b.Draw; Paint(e, (p, _) => { var pen = new Pen(p); d(pen); pen.End(); }, t.Keep); }
+        if (b.Draw != null) { var d = b.Draw; var live = b.Live != null ? t.Live[b.Live] : null; Paint(e, (p, _) => { var pen = new Pen(p); (live?.Draw ?? d)(pen); pen.End(); }, t.Keep); }
         if (b.Tip != null && !icon)
         {
             var info = Says(b, "", null);
@@ -311,7 +343,7 @@ internal sealed class ClubView
             t.Tips.Add(e);
         }
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
-        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (_pressed == Time.frameCount) return; _pressed = Time.frameCount; _do(act); }, t.Keep); }
+        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Time.frameCount) return; _pressed = Time.frameCount; _do(act); }, t.Keep); }
         if (b.Stars.Known) DealView.Stars(e, b.Stars);
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
@@ -428,9 +460,10 @@ internal sealed class ClubView
     private void Lit(Tile t, VisualElement e, Bx b)
     {
         bool words = b.Text != null;
-        Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : Hex(0xFFFFFF, 0.08f);
-        string pick = b.Pick;
-        void Set(bool on) { try { if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
+        Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : b.Hot is { } hot ? Hex(hot, b.HotA) : Hex(0xFFFFFF, 0.08f);
+        string pick = b.Pick; var live = b.Live != null ? t.Live[b.Live] : null; uint? edge = b.HotEdge;
+        // what is live in it may have another colour by the time the mouse leaves
+        void Set(bool on) { try { if (edge is { } line) Border(e, on ? 1 : 0, Hex(line)); if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
         var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);

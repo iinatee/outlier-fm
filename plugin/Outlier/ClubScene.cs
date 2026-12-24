@@ -47,6 +47,8 @@ internal sealed class Bx
     // For what changes while it is looked at (the match page): the words, their colour, the box's place and size and its fill are put on the
     // element that is there, and are no reason to make the tile again. A name of its own within the tile; not for a linked name (Link).
     public string Live;
+    public bool Fade;                          // a tile that comes on over the one it replaces, and doesn't stand there from one frame to the next (the talks)
+    public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public List<Bx> Kids;
 
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
@@ -172,7 +174,7 @@ internal static class Sheet
     {
         float w = 0;
         foreach (char c in s ?? "")
-            w += c is 'i' or 'l' or 'I' or 'j' or '.' or ',' or '\'' or ':' or '|' or '!' ? 0.31f : c is ' ' or 'f' or 't' or 'r' or '-' or '(' or ')' ? 0.40f
+            w += c is 'i' or 'l' or 'I' or 'j' or '.' or ',' or '\'' or ':' or '|' or '!' ? 0.31f : c is ' ' or 'f' or 't' or 'r' or '(' or ')' ? 0.40f : c == '-' ? 0.62f                         // (a hyphen is as wide as a letter: "Hudson-Odoi" lost its end)
                : c is 'm' or 'w' or 'M' or 'W' or '%' or '@' or '\u2026' ? 0.98f : char.IsUpper(c) ? 0.77f : char.IsDigit(c) || c == '\u00a3' || c == '\u20ac' || c == '$' ? 0.68f : 0.64f;
         return (float)Math.Ceiling(w * size * (bold ? 1.06f : 1f));
     }

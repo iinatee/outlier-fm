@@ -68,8 +68,8 @@ public class MatchBreakTests
     [Fact]
     public void NobodyIsPressedOnceTheMatchIsOver()
     {
-        var page = MatchReports.Pages().First(p => p.Item1 == "break-interview").Item2; Assert.DoesNotContain(All(page), k => k.Do?.StartsWith("man:") == true); Assert.Contains(All(page), k => k.Do?.StartsWith("say:") == true);
-        var bare = MatchReports.Pages().First(p => p.Item1 == "break-interview-bare").Item2; Assert.Equal(new[] { "band", "asked" }, bare.Kids.Where(k => k.Key != null).Select(k => k.Key));
+        var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); foreach (string of in new[] { "day-i-over", "day-t-full", "day-t-half", "day-i-over-left" }) { Assert.DoesNotContain(All(day[of]), k => k.Do?.StartsWith("man:") == true); Assert.Contains(All(day[of]), k => k.Do?.StartsWith("say:") == true); }
+        Assert.Equal(new[] { "ground", "more", "asker", "asks", "past", "over" }, day["day-i-over-bare"].Kids.Select(k => k.Key));
     }
 
     // 0.22.0: "Laan", "Echchgra..." in the list of marks. "names should never appear cut off"
@@ -106,12 +106,15 @@ public class MatchBreakTests
     }
     private static readonly int[][] Forms = MatchReports.Forms;
 
-    // 0.22.0: "3rd" in the band over a table with them second, and three columns with nothing in them
+    // The talk and the interview that follow a report are about the match it was of; what 0.23.0 had beside the interview is there still
     [Fact]
-    public void TheInterviewHasThePlaceOfItsTable()
+    public void WhatFollowsAReportHasTheMatchBesideIt()
     {
-        var page = MatchReports.Pages().First(p => p.Item1 == "break-interview").Item2; var said = All(page).Select(k => k.Text).ToList(); Assert.Contains("2nd, 21 points", said); Assert.DoesNotContain("3rd", said);
-        var heads = All(page.Kids.First(k => k.Key == "table")).Select(k => k.Text).ToList(); Assert.Contains("GD", heads); Assert.DoesNotContain("W", heads);
+        var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); string[] Keys(string of) => day[of].Kids.Select(k => k.Key).ToArray(); List<string> Says(string of) => All(day[of]).Select(k => k.Text).ToList();
+        foreach (string of in new[] { "day-t-half", "day-t-full" }) foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }) Assert.Contains(k, Keys(of));
+        foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "table", "next" }) Assert.Contains(k, Keys("day-i-over")); Assert.Contains("After the match, Groningen 0 \u2013 2 Roda JC", Says("day-i-over")); Assert.Contains("After the talk", Says("day-i-over")); Assert.DoesNotContain("After the talk", Says("day-i-over-left"));
+        // the first look at the talk has the match, and the places of all the rest
+        Assert.Equal(new[] { "ground", "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }, Keys("day-t-half-first"));
     }
 
     // FM names a second man beside some events: he set the goal up only where FM gives him an assist

@@ -60,7 +60,7 @@ internal sealed class DayFacts
     public Named Ref = new(); public string Yellows = "", Reds = "";
     public double Win = double.NaN, Draw = double.NaN, Lose = double.NaN;      // for the home side, of 100
     public readonly List<CompRow> Table = new(); public readonly List<CompZone> Zones = new();
-    public readonly List<Game> Meetings = new(), Last = new();                 // the newest first, from our side
+    public readonly List<Game> Meetings = new(), Last = new(), Theirs = new();       // the newest first, from our side; Theirs: their last ones, from theirs
     public readonly List<Advice> Advice = new(); public int AdviceAt;
     public readonly List<Against> Against = new();
     // the talk and the interview
@@ -74,7 +74,10 @@ internal sealed class DayFacts
 
     public uint? LeagueOne, LeagueTwo;          // the competition's own colours
     public string Title = "", Yes = "", No = "";                               // the box before the match, FM's words
-    public BreakFacts Report;                  // after the match: what the interview is about
+    public BreakFacts Report;                  // from a break on: the match as the report just before had it
+    public bool Bare;                          // after a match nothing is known of: only what is asked, and the score
+    public bool Ready = true;                  // enough has come for the panels to be filled; until then they stand empty in their places
+    public readonly List<(string Asked, string Said)> Past = new();             // the questions already answered, and what you said
     public DaySide Us => OursHome ? Home : Away;
     public DaySide Them => OursHome ? Away : Home;
 }

@@ -1,0 +1,300 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// The team talk and the interviews on the match page's grid (Nathan 24 Dec 2026 18:44, on 0.23.0: "Interview and team talk menus need to flow smoother, and feel
+// nicer to interact with"; 18:59: "Build all four as drawn", Fm Skin/screens/matchday-overhaul/breaks-v2, pictures 3 and 4). One frame for both: what is said
+// stands in the middle, the facts to the left, your people to the right, each in its place from the first frame on; between the two only the middle changes.
+//
+//  * Nothing that is pressed makes a panel again: an answer is lit, the others step back and the reactions come on in their rows on the elements that are there
+//    (Bx.Live). Only what says something else is drawn again, and comes on over what stood there (Bx.Fade).
+//  * The facts: before the match the table, how both have done lately and against each other, and the other side; from a break on the match itself, as the report
+//    just before had it (MatchBreak.Seen).
+//  * A screen without the room for all three (16:9) has the talk with the people, or the interview with the facts.
+// MatchDay.cs asks FM, presses its buttons and puts this on the screen. No Unity or FM types (pictures: tools/club-preview/MatchDays.cs, "day-t-", "day-i-").
+internal static partial class MatchGrid
+{
+    internal const float SpeakW = 1676, SpeakH = 800;
+    private const uint Lined = 0x2B3848, Laid = 0x1D2632, Blue = 0x35567D, BlueRim = 0x8FB4E0, Hover = 0x263A52, Faint = 0x6F7B8B, Badly = 0xEE5A5F, Uneasy = 0xEE9440;
+    private static readonly uint[] Tones = { 0x22C873, 0x8FA3BA, 0xEE5A5F };
+
+    // Where the three stand. Fx, Px, Mx: the left edge of the facts, the people and the middle; Col: one of the two columns of the facts and the people
+    private readonly record struct Trio(float Col, float Fx, float Px, float Mx, float Mw, bool Facts, bool People);
+    private static Trio Three(bool talk, float w)
+    {
+        bool all = w >= LeastW; float c = all ? Col(w) : 310, two = 2 * c + Gap, right = w - Side - two; return all ? new(c, Side, right, Side + two + Gap, right - 2 * Gap - Side - two, true, true) : new(c, right, right, Side, right - Gap - Side, !talk, talk);
+    }
+    private static (float X, float Y, float W, float H) Cell(Trio t, float from, float h, int col, int row, int cols, int rows)
+    {
+        var (_, y, _, b) = At(2258, h, 0, row, 1, rows, FullRows); float x = R(from + col * (t.Col + Gap)); return (x, y, R(from + (col + cols) * (t.Col + Gap) - Gap) - x, b);
+    }
+
+    // still: the page's first look, which stands there at once; what comes later comes on over it
+    internal static Bx Speak(DayFacts f, bool talk, float w, float h, bool still = false)
+    {
+        var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(talk, w); Middle(page, f, talk, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5));
+        if (t.Facts && !f.Bare) { int n = page.Kids.Count; if (f.Report != null) Behind(page, f, talk, t, h); else Ahead(page, f, t, h); for (; n < page.Kids.Count; n++) Calm(page.Kids[n]); }
+        if (t.People && !(f.Bare && f.Us.Eleven.Count == 0)) { People(page, f, talk, true, Cell(t, t.Px, h, 0, 0, 2, 3)); People(page, f, talk, false, Cell(t, t.Px, h, 0, 3, 2, 2)); }
+        foreach (var b in page.Kids) b.Fade = !still && b.Key != "ground"; if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5))); return page;
+    }
+    // A player's page belongs to the match page and the reports: nothing here answers a press (the hover icons do their own)
+    private static void Calm(Bx b) { b.Do = null; b.Lit = false; if (b.Kids != null) foreach (var k in b.Kids) Calm(k); }
+    // One of the match page's panels under another heading
+    private static void Headed(Bx t, string title, string key) { title = title.ToUpperInvariant(); t.Key = key; t.Kids[0].Text = title; t.Kids[0].W = HomePlan.Slim(title, 17) + 4; }
+
+    // ---- the middle ---------------------------------------------------------------------------------------------------------------------------------------------
+
+    private const float In = 16, TookH = 76, ActH = 30;
+    private static void Middle(Bx page, DayFacts f, bool talk, (float X, float Y, float W, float H) at)
+    {
+        var (x, y, w, h) = at; Panel(page, "ground", x, y, w, h, talk ? "Team talk" : "Interview", talk ? Listens(f) : f.Over ? Ended(f) : "In the tunnel"); x += 1; y += 1; w -= 2; h -= 2; float foot = h - 14 - ActH;
+        if (f.More.Count > 0) Action(page, f, x + w - In, y + foot);
+        if (talk) Talked(page, f, x, y, w, foot); else Asked(page, f, x, y, w, h);
+    }
+
+    // Who listens, in a line
+    internal static string Listens(DayFacts f)
+    {
+        string when = f.Score != "" ? f.Stage : f.Ready ? "Before the match" : ""; if (f.Groups.Length == 0) return when; int n = f.Us.Eleven.Concat(f.Us.Bench).Count(m => m.Picked); string g = f.Group < f.Groups.Length ? f.Groups[f.Group] : "";
+        return $"{when}, {(f.Alone ? n == 0 ? "choose who to speak to" : n == 1 ? "to 1 player" : $"to {n} players" : f.Group == 0 ? "everyone listens" : $"to the {g.ToLowerInvariant()}")}";
+    }
+
+    private static string Ended(DayFacts f)
+    {
+        string N(DaySide s) => s.H.Team.Brief != "" ? s.H.Team.Brief : s.H.Team.Name; return f.Score == "" ? "After the match" : f.Home.H.Team.Is && f.Away.H.Team.Is ? $"After the match, {N(f.Home)} {f.Score} {N(f.Away)}" : $"After the match, {f.Score}";
+    }
+
+    // FM's further actions: its own word for them, and a list that opens above it
+    private static float ActW(DayFacts f) => Room(Or(f.MoreName, "Additional actions"), 14) + 44;
+    private static void Action(Bx page, DayFacts f, float right, float y)
+    {
+        float w = ActW(f); var b = page.Add(new Bx { Key = "more", X = right - w, Y = y, W = w, H = ActH, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = "menu:more", Lit = true, Hot = 0x2A3A4D }); T(b, 13, ActH / 2 - 10.8f, w - 40, Or(f.MoreName, "Additional actions"), 14, Ink); Chevron(b, w - 25, ActH / 2 - 4);
+    }
+    private static Bx Acts(DayFacts f, float w, float h, Trio t, (float X, float Y, float W, float H) at)
+    {
+        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = at.X + at.W - 1 - In - lw, y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
+        var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = high, Fill = 0x1A2430, Edge = 0x4A5F78, Round = 5, Do = "menu:stay" }); var into = all > most ? b.Add(new Bx { W = lw - 2, H = high - 2, Scrolls = true, Sig = "acts" }) : b;
+        for (int i = 0; i < f.More.Count; i++)
+        {
+            var s = f.More[i]; var r = into.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - (all > most ? 20 : 10), H = rh, Round = 3, Do = s.Off ? "menu:stay" : "say:" + s.Path, Lit = !s.Off, Hot = s.Off ? null : 0x2B3D53, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } }); ReportPlan.Fit(r, 10, rh / 2 - 9.8f, r.W - 20, s.Text, 14, s.Off ? Faint : Ink);
+        }
+        return page;
+    }
+
+    // One thing to say, as it was given: lit when it has been said, while the others step back, and out of reach from then on. Nothing of it is drawn again for that
+    // (in an interview the next question comes in its place: lit is enough there, and its words have all of the room)
+    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk)
+    {
+        bool dim = past && !said, best = s.Best && !past; const float air = 16; string word = said && talk ? "You said" : best ? "Your assistant\u2019s choice" : ""; float side = Aside(s, talk); var tone = said ? 0xCFE0F5u : Title;
+        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? Blue : dim ? 0x161E28u : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? 0x212C39u : Lined, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
+        b.Add(new Bx { X = air, Y = top, W = room + 8, H = words, Text = s.Text, Size = z, Wrap = true, Mid = true, Ink = said ? White : dim || s.Off && !past ? Faint : Ink, Live = "t" + id }); if (sub > 0) T(b, air, top + words - 1, room, s.Sub, 12.5f, dim ? Faint : Grey).Live = "u" + id;
+        T(b, w - 2 - air - side, (h - 2) / 2 - 9.1f, side, word, 13, tone, false, 1).Live = "y" + id; if (talk) { float tick = w - 2 - air - Room("You said", 13) - 18; b.Add(new Bx { X = tick, Y = (h - 2) / 2 - 8, W = 16, H = 16, Live = "k" + id, Sig = said ? "said" : "", Draw = said ? p => p.Path(new[] { 2f, 8.5f, 6f, 12.5f, 14f, 3.5f }, 0xCFE0F5, 1, 1.8f) : _ => { } }); }
+        bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 5, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
+    }
+    private const float SayAir = 16;
+    // What stands at the right of it has its room from the start: the words don't move when it comes
+    private static float Aside(Say s, bool talk) => Math.Max(talk ? Room("You said", 13) + 24 : 0, s.Best ? Room("Your assistant\u2019s choice", 13) + 6 : 0);
+    private static float High(Say s, float w, float z, float least, bool talk) => Math.Max(least, ReportPlan.High(ReportPlan.Lines(s.Text, z, w - 2 * SayAir - Aside(s, talk) - 8), z) + (s.Sub != "" ? 18 : 0) + 14);
+
+    // ---- the team talk --------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Talked(Bx page, DayFacts f, float x, float y, float w, float foot)
+    {
+        float iw = w - 2 * In, top = HeadH + 6; bool past = f.Said != "";
+        if (f.Groups.Length > 1)
+        {
+            var bar = page.Add(new Bx { Key = "groups", X = x + In, Y = y + top, W = iw, H = 34, Fill = 0x141C26, Edge = Lined, Round = 6 }); float gw = (iw - 2) / f.Groups.Length, z = 14.5f; while (z > 10 && f.Groups.Any(g => Room(g, z) > gw - 10)) z -= 0.5f;
+            for (int i = 0; i < f.Groups.Length; i++)
+            {
+                bool on = i == f.Group, shut = i < f.Closed.Length && f.Closed[i]; var b = bar.Add(new Bx { X = i * gw, W = gw, H = 32, Round = i == 0 || i == f.Groups.Length - 1 ? 5 : 0, Fill = Blue, FillA = on ? 1 : 0, Live = "g" + i }); T(b, 0, 16 - z * 0.7f, gw, f.Groups[i], z, on ? White : shut ? Nought : 0xA9B3C0, false, 0).Live = "n" + i;
+                if (i > 0) bar.Add(new Bx { X = i * gw, W = 1, H = 32, Fill = Lined }); bool can = !on && !shut; b.Add(new Bx { W = can ? gw : 0, H = can ? 32 : 0, Do = "grp:" + i, Lit = true, Live = "h" + i });
+            }
+            top += 34 + 14;
+        }
+        const float gap = 8; float low = foot - 12 - TookH, room = low - 12 - top; var l = f.Says; float at = top;
+        if (l.Count == 0) { string none = f.Alone && !f.Us.Eleven.Concat(f.Us.Bench).Any(m => m.Picked) ? "Choose the players to speak to in the lists at the right" : f.Ready && f.Settled ? "Nothing left to say" : ""; if (none != "") T(page.Add(new Bx { Key = "says", X = x + In, Y = y + top, W = iw, H = 62 }), 0, 20, iw, none, 15, Soft); at += 62; }
+        else
+        {
+            float z = 15.5f, least = 62; float Sum() => l.Sum(s => High(s, iw, z, least, true)) + gap * (l.Count - 1); while (Sum() > room && (least > 42 || z > 13)) { if (least > 42) least -= 2; else z -= 0.5f; } bool over = Sum() > room;
+            var t = page.Add(new Bx { Key = "says", X = x + In, Y = y + top, W = iw, H = over ? room : Sum(), Scrolls = over, Sig = over ? "says" : null }); float put = 0, rw = over ? iw - 14 : iw;
+            for (int i = 0; i < l.Count; i++) { float sh = High(l[i], rw, z, least, true); Saying(t, l[i], i.ToString(Inv), 0, put, rw, sh, z, past && l[i].Text == f.Said, past, f.Done, true); put += sh + gap; }
+            at += over ? room : Sum();
+        }
+        Taken(page, f, x + In, y + Math.Min(low, at + 14), iw);
+    }
+
+    // How all of them took it, in one bar
+    private static readonly string[] Unmoved = { "", "-" };
+    private static uint Toned(string said, int tone) => tone > 0 ? said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? 0x22C873u : 0x7CCB4Bu : tone == -2 ? Uneasy : tone < 0 ? Badly : 0x4A5866u;
+    private static void Taken(Bx page, DayFacts f, float x, float y, float w)
+    {
+        var men = f.Us.Eleven.Concat(f.Us.Bench).Where(m => !Unmoved.Contains(m.Took)).ToList(); if (men.Count == 0) return; var t = page.Add(new Bx { Key = "taken", X = x, Y = y, W = w, H = TookH }); Hr(t, 0, 0, w); Head(t, 8, w + 24, "How they took it", DayRule.Sum(men)); foreach (var b in t.Kids.Skip(1)) b.X -= 12;
+        // the best first, those of one word together; what hardly has room for its words is told by the lists
+        var l = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: DayRule.Tone(g.Key, g.First().TookLevel, true))).OrderBy(g => g.Tone > 0 ? 0 : g.Tone == 0 ? 1 : 2).ThenBy(g => g.Said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenByDescending(g => g.N).ToList();
+        if (l.Count > 6) { var rest = l.Skip(5).ToList(); l = l.Take(5).ToList(); l.Add(("Others", rest.Sum(g => g.N), rest[0].Tone)); } const float gap = 3; float free = w - gap * (l.Count - 1); var ws = l.Select(g => Math.Max(Room($"{g.N} {g.Said}", 13) + 8, free * g.N / men.Count)).ToArray(); float too = ws.Sum() - free;
+        for (int turn = 0; turn < 6 && too > 0.5f; turn++) { var big = Enumerable.Range(0, l.Count).Where(i => ws[i] > Room($"{l[i].N} {l[i].Said}", 13) + 9).ToList(); if (big.Count == 0) break; foreach (int i in big) ws[i] = Math.Max(Room($"{l[i].N} {l[i].Said}", 13) + 8, ws[i] - too / big.Count); too = ws.Sum() - free; }
+        float at = 0; for (int i = 0; i < l.Count; i++) { t.Add(new Bx { X = at, Y = 42, W = ws[i], H = 8, Fill = Toned(l[i].Said, l[i].Tone), Round = 2 }); float nw = Room(l[i].N.ToString(Inv), 13); T(t, at, 55, nw, l[i].N.ToString(Inv), 13, White); T(t, at + nw + 3, 55, Math.Max(20, ws[i] - nw - 3), l[i].Said, 13, Soft); at += ws[i] + gap; }
+    }
+
+    // ---- the interview ----------------------------------------------------------------------------------------------------------------------------------------------
+
+    private const float WhoH = 104, PastH = 104;
+    private static void Asked(Bx page, DayFacts f, float x, float y, float w, float h)
+    {
+        float iw = w - 2 * In; bool ask = f.Question != "" || f.Says.Count > 0;
+        // who asks, and how he takes it, stay while his questions come and go
+        if (f.Asker.Is || f.Of > 0)
+        {
+            var t = page.Add(new Bx { Key = "asker", X = x + In, Y = y + HeadH, W = iw, H = WhoH }); Hr(t, 0, 0, iw); float mid = WhoH / 2, nx = 76 + 16; HomePlan.Ringed(t, 0, mid - 38, 76, f.Asker, 0x2B3848, 1); float nw = Room(f.Asker.Name, 17); T(t, nx, mid - 24, nw, f.Asker.Name, 17, White); if (f.Paper != "") T(t, nx, mid + 2, 420, f.Paper, 14, Soft);
+            Mooded(t, "a", nx + nw + 8, mid - 12, f.AskerSaid, DayRule.Tone(f.AskerSaid, f.AskerLevel, false), false, 200);
+            if (f.Of > 0)
+            {
+                int now = Math.Clamp(f.Asked, 1, f.Of); T(t, iw - 200, mid - 21, 200, $"Question {now} of {f.Of}", 13.5f, Soft, false, 1).Live = "of"; float bw = Math.Min(44, 200f / f.Of - 4); for (int i = 0; i < f.Of; i++) t.Add(new Bx { X = iw - (f.Of - i) * (bw + 4) + 4, Y = mid + 6, W = bw, H = 4, Fill = i + 1 < now || f.Done ? BlueRim : i + 1 == now ? Ink : 0x2F3B49u, Round = 2, Live = "q" + i });
+            }
+        }
+        float top = HeadH + WhoH, low = h - 14 - PastH + 8;
+        if (ask) Questioned(page, f, x + In, y + top, iw, low - 8 - top);
+        else if (f.Done) T(page.Add(new Bx { Key = "asks", X = x + In, Y = y + top, W = iw, H = 60 }), 0, 6, iw, "That was the last question", 17, Soft);
+        if (f.Past.Count > 0)
+        {
+            // all of it on hover, where there is more than these two lines say
+            var (q, a) = f.Past[^1]; float side = f.More.Count > 0 ? ActW(f) + 20 : 0, room = (iw - side) * 0.97f; bool more = f.Past.Count > 1 || Wide(q, 14.5f) > room || Wide(a, 14.5f) > room; var t = page.Add(new Bx { Key = "past", X = x + In, Y = y + low, W = iw - side, H = PastH - 8, TipTitle = more ? "Already answered" : null, Tip = more ? f.Past.Select(p => (p.Asked, p.Said)).ToList() : null }); page.Add(new Bx { Key = "over", X = x + In, Y = y + low - 1, W = iw, H = 1, Fill = Rule }); Head(t, 6, iw - side + 24, "Already answered"); t.Kids[0].X = 0;
+            T(t, 0, 35, iw - side, ReportPlan.Within(q, 14.5f, room, 1), 14.5f, Soft); T(t, 0, 57, iw - side, ReportPlan.Within(a, 14.5f, room, 1), 14.5f, White);
+        }
+    }
+
+    // The question, and under it what can be said, in FM's groups
+    private static void Questioned(Bx page, DayFacts f, float x, float y, float w, float room)
+    {
+        var groups = f.Says.Where(s => s.Head && s.In.Count > 0).Select(s => (Name: s.Text, s.In)).ToList(); int named = groups.Count; var plain = f.Says.Where(s => !s.Head).ToList(); if (plain.Count > 0) groups.Add(("", plain)); bool past = f.Said != "";
+        float qz = 21; while (qz > 16 && ReportPlan.Lines(f.Question, qz, w * 0.98f) > 3) qz -= 0.5f; float qh = ReportPlan.High(ReportPlan.Lines(f.Question, qz, w * 0.98f), qz), top = 2 + qh + 18; const float gap = 8, air = 10; float lw = named > 0 ? Math.Clamp(groups.Max(g => Room(g.Name, 14.5f)) + 13 + 12, 92, 150) : 0, aw = w - lw;
+        float z = 15.5f, least = 62; float Sum() => groups.Sum(g => 2 * air + g.In.Sum(s => High(s, aw, z, least, false)) + gap * (g.In.Count - 1)); while (top + Sum() > room && (least > 42 || z > 13)) { if (least > 42) least -= 2; else z -= 0.5f; } bool over = top + Sum() > room;
+        var t = page.Add(new Bx { Key = "asks", X = x, Y = y, W = w, H = over ? room : top + Sum() }); t.Add(new Bx { Y = 2, W = w, H = qh, Text = f.Question, Size = qz, Ink = White, Wrap = true, Mid = true }); if (groups.Count == 0) return; float from = top; var into = t; if (over) { into = t.Add(new Bx { Y = top, W = w, H = room - top, Scrolls = true, Sig = "asks" }); aw -= 14; from = 0; }
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var (name, l) = groups[i]; Hr(into, 0, from, w); from += air; uint c = named == 3 && i < 3 ? Tones[i] : 0x8FA3BA; if (name != "") { float mid = from + High(l[0], aw, z, least, false) / 2; into.Add(new Bx { Y = mid - 10, W = 4, H = 20, Fill = c, Round = 2 }); ReportPlan.Fit(into, 13, mid - 10.2f, lw - 17, name, 14.5f, Ink); }
+            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done, false); from += sh + (j < l.Count - 1 ? gap : air); }
+        }
+    }
+
+    // ---- your people -------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // How somebody takes it: a face and FM's word on a light ground, or the word alone where it moved him neither way. It comes on where it stands
+    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room)
+    {
+        said = Unmoved.Contains(said ?? "") ? "" : said; float z = 12.5f; bool mark = said != "" && tone != 0; float More() => mark ? 30 : 0; while (z > 10 && Room(said, z) + More() > room) z -= 0.5f; uint c = tone > 0 ? Good : tone == -1 ? 0xF0787C : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, Room(said, z) + More()), left = right ? x + room - w : x; bool face = Room(said, z) + More() <= room + 0.5f && mark;
+        b.Add(new Bx { X = left, Y = mid - 10, W = w, H = 20, Round = 10, Fill = c, FillA = mark ? 0.14f : 0, Live = id + "g" });
+        b.Add(new Bx { X = left + 7, Y = mid - 6.5f, W = face ? 13 : 0, H = 13, Live = id + "f", Sig = face ? $"{tone}" : "", Draw = !face ? _ => { } : p => { p.Ring(6.5f, 6.5f, 5.6f, c, 1, 1.3f); p.Disc(4.6f, 5.2f, 0.9f, c, 1); p.Disc(8.4f, 5.2f, 0.9f, c, 1); p.Path(tone > 0 ? new[] { 3.9f, 7.8f, 5.1f, 9.1f, 6.5f, 9.5f, 7.9f, 9.1f, 9.1f, 7.8f } : new[] { 3.9f, 9.6f, 5.1f, 8.4f, 6.5f, 8, 7.9f, 8.4f, 9.1f, 9.6f }, c, 1, 1.3f); } });
+        T(b, right ? x : left + (face ? 23 : 0), mid - z * 0.7f, right ? room - (mark ? 8 : 0) : w - (face ? 23 : 0) + 2, said, z, c, false, (sbyte)(right ? 1 : -1)).Live = id + "t";
+    }
+
+    private static void People(Bx page, DayFacts f, bool talk, bool eleven, (float X, float Y, float W, float H) at)
+    {
+        var (x, y, w, h) = at; var men = f.Ready ? eleven ? f.Us.Eleven : f.Us.Bench : new(); string key = eleven ? "people" : "others", aside = !eleven ? men.Count > 0 ? $"{men.Count} players" : "" : f.Over ? "Finished the match" : f.Score != "" ? "On the pitch" : "Starting"; float iw = w - 2, top = HeadH; Bx t; var everybody = f.Us.Eleven.Concat(f.Us.Bench).ToList();
+        if (!eleven) t = Panel(page, key, x, y, w, h, f.Score != "" ? "Substitutes and taken off" : "Substitutes", aside);
+        else
+        {
+            t = Panel(page, key, x, y, w, h); t.Add(new Bx { X = 2, W = iw - 4, H = 3, Fill = ClubInk.Lift(f.Us.H.One ?? 0x8FA3BA, ClubInk.MarkRatio), Round = 1.5f }); if (f.Us.H.Team.Is) { t.Add(new Bx { X = 12, Y = 8, W = 22, H = 22, Badge = f.Us.H.Team }); var (name, z) = HomePlan.Name(f.Us.H.Team, iw - 44 - 150, 18); HomePlan.Big(t, 43, 19 - z * 0.7f, iw - 44 - 150, name, z); } T(t, iw - 152, 9.9f, 140, aside, 13, Grey, false, 1); top = 56;
+        }
+        if (men.Count == 0) { if (f.Ready && f.Settled) Nothing(t, w, h, "Not named yet"); return; }
+        // from the right: how he took it, how happy he is with his time on the pitch, his mark, his last five; the names have the rest
+        bool took = talk || everybody.Any(m => !Unmoved.Contains(m.Took)), happy = everybody.Any(m => DayRule.Mood(m.Mood) != ""), form = everybody.Any(m => m.Last.Count > 0); const float pad = 10, spot = 52; float tick = f.Alone ? 24 : 0, tw = took ? 118 : 0, hw = happy ? 104 : 0, right = iw - pad, xt = right - tw, xh = xt - (took ? 8 : 0) - hw, xm = xh - (happy ? 12 : 0) - 42, xf = xm - (form ? 10 + 37 : 0), xp = pad + tick, d = eleven ? 30 : 25, fx = xp + spot + 8, xn = fx + 30 + 8, nw = xf - 10 - xn;
+        if (eleven) { T(t, xn, 35, nw, "Player", 12.5f, Grey); if (form) T(t, xf, 35, 44, "Form", 12.5f, Grey); T(t, xm - 6, 35, 54, "Rating", 12.5f, Grey, false, 0); if (happy) T(t, xh, 35, hw + 6, "Playing time", 12.5f, Grey); if (took) T(t, xt - 6, 35, tw + 6, talk ? "How they took it" : "After the talk", 12.5f, Grey, false, 1); }
+        float room = h - 2 - top - 3, rh = Math.Min(eleven ? 44 : 38, room / Math.Max(eleven ? 11 : 1, men.Count)); var into = t; float from = top; if (rh < 21) { rh = 24; into = t.Add(new Bx { Y = top, W = iw, H = room, Scrolls = true, Sig = key }); from = 0; }
+        for (int i = 0; i < men.Count; i++)
+        {
+            var m = men[i]; int tone = DayRule.Tone(m.Took, m.TookLevel, true); float mid = rh / 2, face = Math.Min(d, rh - 3); string id = i.ToString(Inv); bool pick = f.Alone && !m.Off && m.Row >= 0;
+            var b = into.Add(new Bx { Y = from + i * rh, W = iw, H = rh, Live = "w" + id, Fill = m.Picked ? BlueRim : tone > 0 ? Good : tone == -1 ? Badly : tone < 0 ? Uneasy : White, FillA = m.Picked ? 0.2f : tone != 0 ? 0.055f : i % 2 == 0 ? 0.022f : 0, Do = pick ? "pick:" + m.Row : null, Lit = pick });
+            if (f.Alone) b.Add(new Bx { X = pad, Y = mid - 8, W = 16, H = 16, Fill = m.Picked ? Blue : 0x141C26u, Edge = m.Picked ? BlueRim : pick ? 0x5B6B7Fu : 0x2B3848u, Round = 4, Live = "x" + id, Sig = m.Picked ? "on" : "", Draw = m.Picked ? p => p.Path(new[] { 3f, 7.2f, 6f, 10.2f, 11f, 4f }, White, 1, 1.7f) : _ => { } });
+            string plays = m.Plays != "" ? Plays(m.Plays) : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; if (plays != "") { var s = b.Add(new Bx { X = xp, Y = mid - Math.Min(20, rh - 4) / 2, W = spot, H = Math.Min(20, rh - 4), Fill = eleven && m.Pos != 0 ? Tone(m.Pos) : 0x2D3A4A, Round = 3 }); float z = 12.5f; while (z > 9 && Room(plays, z) > spot - 4) z -= 0.5f; if (Room(plays, z) > spot - 1) plays = plays.Replace(" (", " ").Replace(")", ""); T(s, 0, s.H / 2 - z * 0.7f, spot, plays, z, eleven && m.Pos != 0 ? White : 0xC5CED9, false, 0); }
+            HomePlan.Ringed(b, fx + (30 - face) / 2, mid - face / 2, face, m.P, Ring, 1); bool two = eleven && m.Weight > 0 && m.Standing != "" && rh >= 33; float up = two ? mid - 7.5f : mid, hurt = m.Hurt ? InjW + 5 : 0, wide = nw - FaceIcon - 5 - hurt; Icon(b, xn, up, m.P); string says = m.Shirt != "" ? m.Shirt : OfferFigures.Surname(m.P.Name); float need = Math.Min(wide, Room(says, Body)); Called(b, xn + FaceIcon + 5, up, need, says, Body, White);
+            if (m.Hurt) { var j = Inj(); j.X = xn + FaceIcon + 5 + need + 4; j.Y = up - InjW / 2; j.TipTitle = "Injured"; j.Tip = m.Injury != "" ? new() { ("", m.Injury) } : new(); b.Add(j); } if (two) ReportPlan.Fit(b, xn, mid + 0.5f, nw, Stood(m.Standing), 12, Grey);
+            if (form) Lately(b, xf, mid, m.Last); if (m.Rating > 0) Rating(b, xm + 42, mid, m.Rating, null); else T(b, xm, mid - 9.5f, 42, "\u2013", 13, Nought, false, 0);
+            if (happy && DayRule.Mood(m.Mood) is { Length: > 0 } feels) { b.Add(new Bx { X = xh, Y = mid - 3.5f, W = 7, H = 7, Fill = DayRule.MoodInk(m.Mood), Round = 3.5f }); ReportPlan.Fit(b, xh + 14, mid - 9.3f, hw - 14, feels, 13, Ink); } if (took) Mooded(b, "m" + id, xt, mid, m.Took, tone, true, tw);
+        }
+    }
+    // Your people as the match left them, where they weren't spoken to just before
+    internal static void Played(DayFacts f, BreakFacts k)
+    {
+        static DayMan Of(NowMan m) => new() { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Off > 0 ? 0 : m.Pos, Plays = m.Plays, Rating = m.Rating, Live = true, Hurt = m.Hurt };
+        var side = k.Now.Of(k.Now.OursHome); f.Us.Eleven.AddRange(side.Men.Select(Of)); f.Us.Bench.AddRange(side.Rest.Select(Of));
+    }
+    // "Highly Influential Player" as FM has it: "Highly influential"
+    private static string Stood(string s) { s = s.Replace(" Player", ""); return s.Length < 2 ? s : s[0] + s[1..].ToLowerInvariant(); }
+    // of all he can play the first, as short as it is written on the pitch: "D/WB (R), M (C)" is "D/WB (R)"
+    private static string Plays(string s) => s.Split(',')[0].Trim();
+    // His last five marks, the latest at the right
+    private static void Lately(Bx b, float x, float mid, List<double> last)
+    {
+        if (last.Count == 0) return; var v = last.Skip(Math.Max(0, last.Count - 5)).ToArray(); b.Add(new Bx { X = x, Y = mid - 8, W = 37, H = 16, Sig = string.Join(",", v.Select(r => r.ToString("0.0", Inv))), Draw = p => { for (int i = 0; i < v.Length; i++) { bool on = v[i] > 0; float h = on ? Math.Clamp((float)(v[i] - 5.7) / 2.4f * 16, 4, 16) : 2; p.Rect(i * 7.4f, 16 - h, 5.4f, h, on ? MarkInk(v[i]) : Nought, 1); } } });
+        b.Add(new Bx { X = x, W = 38, H = b.H, TipTitle = "Last five matches", Tip = v.Select((r, i) => (i == v.Length - 1 ? "Last" : $"{v.Length - i} matches ago", r > 0 ? r.ToString("0.0", Inv) : "Didn't play")).Reverse().ToList() });
+    }
+
+    // ---- the facts, from a break on: the match as the report had it ----------------------------------------------------------------------------------------------------
+
+    // (after it they are asked about what comes next, too: the table as it is now, and who can't play then, have the place of the two maps of shots)
+    private static void Behind(Bx page, DayFacts f, bool talk, Trio t, float h)
+    {
+        var r = f.Report; var s = r.Stage; var n = s.Now; int to = NowRule.Length(Math.Max(n.Minute, 48), n.Extra, n.Momentum.Count); bool race = Raced(r);
+        void Put(string key, int col, int row, int cols, int rows, Action<float, float, float, float> draw) { var (x, y, a, b) = Cell(t, t.Fx, h, col, row, cols, rows); draw(x, y, a, b); page.Kids[^1].Key = key; }
+        Put("mom", 0, 0, 2, race ? 1 : 2, (x, y, a, b) => Momentum(page, s, x, y, a, b, to, r.Over ? "Full time" : null, Mostly(n, a - 2 - 12 - 90 - 26))); Put("stats", 0, race ? 1 : 2, 2, 1, (x, y, a, b) => Stats(page, s, x, y, a, b)); if (race) Put("race", 0, 2, 2, 1, (x, y, a, b) => Added(page, r, x, y, a, b, to));
+        Put("events", 0, 3, 1, 1, (x, y, a, b) => Happened(page, r, x, y, a, b)); Put("stand", 1, 3, 1, 1, (x, y, a, b) => Best(page, s, x, y, a, b, true, null, r.Over));
+        bool table = !talk && n.Table.Count > 0, next = !talk && Ahead(r); if (table) Put("table", 0, 4, 1, 1, (x, y, a, b) => Table(page, s, x, y, a, b, r.Over ? "The table now" : "Live table")); if (next) Put("next", 1, 4, 1, 1, (x, y, a, b) => Ahead(page, r, x, y, a, b));
+        foreach (bool home in new[] { true, false }) if (!(home ? table : next)) Put(home ? "hshots" : "ashots", home ? 0 : 1, 4, 1, 1, (x, y, a, b) => { string key = home ? "hshots" : "ashots", name = n.Of(home).Short; Shots(page, s, key, home, x, y, a, b); if (HomePlan.Slim(("Shots, " + name).ToUpperInvariant(), 17) < a - 26 - 90) Headed(page.Kids[^1], "Shots, " + name, key); });
+    }
+
+    // ---- the facts before a match: the table, against each other, lately, the other side -----------------------------------------------------------------------------------
+
+    private static void Ahead(Bx page, DayFacts f, Trio t, float h)
+    {
+        // neither a table nor a match against them before: how they line up has that room
+        bool league = f.Table.Count > 0 || !(f.Ready && f.Settled); var them = f.Them; bool big = !league && f.Meetings.Count == 0 && them.Eleven.Any(m => m.Pos != 0); string theirs = them.H.Team.Brief != "" ? them.H.Team.Brief : them.H.Team.Name;
+        if (league)
+        {
+            var (x, y, a, b) = Cell(t, t.Fx, h, 0, 0, 1, 3); if (!f.Ready) Panel(page, "table", x, y, a, b, "League table", f.League.Name);
+            else
+            {
+                var s = new StageFacts { League = f.League }; s.Now.Home.Team = f.Home.H.Team; s.Now.Away.Team = f.Away.H.Team; static double N(string v) => double.TryParse((v ?? "").Replace('\u2212', '-'), System.Globalization.NumberStyles.Any, Inv, out double n) ? n : double.NaN;
+                s.Now.Table.AddRange(f.Table.Select(q => new NowRow { Team = q.Team, Place = q.Pos, Zone = q.Zone, Ours = q.Ours, Played = N(q.Played), Won = N(q.Won), Drawn = N(q.Drawn), Lost = N(q.Lost), Diff = N(q.Diff), Points = N(q.Points) })); Table(page, s, x, y, a, b, "League table");
+            }
+        }
+        if (!big)
+        {
+            var (x, y, a, b) = Cell(t, t.Fx, h, league ? 1 : 0, 0, league ? 1 : 2, 3); string title = theirs != "" && HomePlan.Slim(("Against " + theirs).ToUpperInvariant(), 17) < a - 26 - 80 ? "Against " + theirs : "Last meetings"; float room = a - 26 - HomePlan.Slim(title.ToUpperInvariant(), 17) - 20; var p = Panel(page, "met", x, y, a, b, title, f.Ready ? Went(f.Meetings, room) : "");
+            if (f.Ready) { if (f.Meetings.Count == 0) { if (f.Settled) Nothing(p, a, b, "You haven't met before"); } else Games(p, f.Meetings, HeadH, a - 2, b - 2 - HeadH - 4, 37, true); }
+        }
+        foreach (bool ours in new[] { true, false })
+        {
+            var (x, y, a, b) = Cell(t, t.Fx, h, ours ? 0 : 1, 3, 1, 1); var l = ours ? f.Last : f.Theirs; string title = ours ? "Your last matches" : "Their last matches"; var p = Panel(page, ours ? "last" : "theirs", x, y, a, b, title, f.Ready ? Went(l.Take(5).ToList(), a - 26 - HomePlan.Slim(title.ToUpperInvariant(), 17) - 20) : ""); if (!f.Ready) continue;
+            // who of yours can't play: nowhere else on the page
+            var gone = ours ? f.Us.H.Out.Where(o => o.State is 1 or 0).Select(o => HomePlan.Family(o.Name)).ToList() : new(); float foot = gone.Count > 0 ? 29 : 0, top = HeadH, ih = b - 2 - HeadH - 4 - foot; if (l.Count == 0) { if (f.Settled) T(p, 12, HeadH + ih / 2 - 10, a - 26, "Nothing played yet", Body, Grey, false, 0); } else Games(p, l.Take(5).ToList(), top, a - 2, ih, 37);
+            if (gone.Count > 0) { float ry = b - 2 - 4 - foot; Hr(p, 12, ry, a - 26); T(p, 12, ry + foot / 2 - 9.5f, 60, "Missing", Body, Soft); T(p, 74, ry + foot / 2 - 9.5f, a - 2 - 86, DayRule.Names(gone, s => Room(s, Body) < a - 88), Body, White, false, 1); }
+        }
+        {
+            var (x, y, a, b) = Cell(t, t.Fx, h, 0, big ? 0 : 4, big ? 2 : 1, big ? 3 : 1); if (!f.Ready || them.Eleven.All(m => m.Pos == 0)) { var p = Panel(page, "shape", x, y, a, b, "Their formation", them.Shape != "" && Wide(them.Shape, 11) < 120 ? them.Shape : ""); if (f.Ready && f.Settled) Nothing(p, a, b, "Not named yet"); }
+            else
+            {
+                var s = new StageFacts(); bool home = !f.OursHome; var side = s.Now.Of(home); side.Team = them.H.Team; side.One = them.Back ?? them.H.One ?? side.One; side.Two = them.Fore ?? them.H.Two ?? side.Two; side.Men.AddRange(them.Eleven.Where(m => m.Pos != 0).Select(m => new NowMan { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Pos, Home = home, Rating = m.Rating })); Shape(page, s, "shape", home, x, y, a, b, true); Headed(page.Kids[^1], "Their formation", "shape");
+            }
+        }
+        {
+            var (x, y, a, b) = Cell(t, t.Fx, h, big ? 0 : 1, 4, big ? 2 : 1, 1); var p = Panel(page, "them", x, y, a, b, "Their team", f.Ready ? them.H.Place : ""); if (!f.Ready) return; var men = them.Eleven.Concat(them.Bench).ToList(); string Of(int state) => DayRule.Names(them.H.Out.Where(o => o.State == state).Select(o => HomePlan.Family(o.Name)).ToList(), s => Room(s, Body) < a - 2 - 24 - 80);
+            var l = new List<(string What, string Said, bool Man)> { ("Manager", them.Boss, false), ("Captain", them.Captain, true), ("Top scorer", them.Scorer, true), ("Best rated", them.Best, true), ("Missing", Of(1), false), ("Doubtful", Of(2), false) }.Where(q => q.Said != "").ToList(); if (l.Count == 0) { if (f.Settled) Nothing(p, a, b, "Nothing known of them"); return; } float rh = Math.Min(38, (b - 2 - HeadH - 4) / l.Count);
+            for (int i = 0; i < l.Count; i++)
+            {
+                var (what, said, man) = l[i]; var r = p.Add(new Bx { Y = HeadH + i * rh, W = a - 2, H = rh }); Hr(r, 12, 0, a - 26); float mid = rh / 2, right = a - 2 - 12, lw = Room(what, Body); T(r, 12, mid - 9.5f, lw, what, Body, Soft); int cut = said.LastIndexOf(", ", StringComparison.Ordinal); string name = man && cut > 0 ? said[..cut] : said, more = man && cut > 0 ? said[cut..] : "";
+                var who = man ? men.FirstOrDefault(m => m.P.Name == name) : null; float lead = who != null ? 24 + 8 + (who.P.Ref != null ? FaceIcon + 5 : 0) : 0, room = right - 12 - lw - 10 - lead; string says = man ? (who is { Shirt: not "" } ? who.Shirt : OfferFigures.Surname(name)) + more : name; float z = Body; while (z > 10 && Room(says, z) > room) z -= 0.5f; float nw = Math.Min(room, Room(says, z)); T(r, right - nw, mid - z * 0.7f, nw, says, z, White, false, 1);
+                if (who == null) continue; float ix = right - nw; if (who.P.Ref != null) { ix -= FaceIcon + 5; Icon(r, ix, mid, who.P); } float fd = Math.Min(24, rh - 4); HomePlan.Ringed(r, ix - 8 - fd, mid - fd / 2, fd, who.P, Ring, 1);
+            }
+        }
+    }
+    // How a row of matches went, the newest first: "Won the last six", "Won 3 of 5"
+    internal static string Went(IReadOnlyList<Game> l, float room = 999)
+    {
+        var known = l.Where(g => g.Result != 2).ToList(); if (known.Count == 0) return ""; var (n, r) = DayRule.Run(known); int won = known.Count(g => g.Result > 0), lost = known.Count(g => g.Result < 0); string did = r > 0 ? "Won" : r < 0 ? "Lost" : "Drew"; var says = new List<string>();
+        if (n >= 3 && n == known.Count && n <= 5) says.Add($"{did} all {DayRule.Count(n)}"); if (n >= 3 || n == 2 && known.Count == 2) says.Add($"{did} the last {DayRule.Count(n)}"); if (lost == 0 && known.Count >= 3) says.Add($"Unbeaten in {DayRule.Count(known.Count)}"); says.Add($"Won {(won == 0 ? "none" : DayRule.Count(won))} of {DayRule.Count(known.Count)}"); says.Add($"Won {won} of {known.Count}"); says.Add(""); return says.First(s => Wide(s, 13) <= room || s == "");
+    }
+}

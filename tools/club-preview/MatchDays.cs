@@ -14,8 +14,9 @@ internal static class MatchDays
             for (int p = 0; p < 3; p++)
             {
                 if (p == 2 && (n is "roda" or "long")) Press(f);
-                yield return ($"day-{"nti"[p]}-{n}", MatchDayPlan.Build(f, p, w, h));
+                yield return ($"day-{"nti"[p]}-{n}", p == 0 ? MatchDayPlan.Build(f, p, w, h) : MatchGrid.Speak(f, p == 1, w, Math.Min(h, 883)));
             }
+        foreach (var (n, talk, f) in MatchReports.Spoken()) yield return (n, MatchGrid.Speak(f, talk, w, Math.Min(h, 883)));
         // the box and the two cards lie over the whole screen (945 high)
         foreach (var (n, f) in All().Where(q => q.Item1 is not "alone" and not "after"))
         {
@@ -76,7 +77,8 @@ internal static class MatchDays
         foreach (var (id, name) in new[] { (1, "Champions League"), (2, "Europa League"), (8, "Bottom play-off"), (9, "Relegation") }) f.Zones.Add(new CompZone { Id = id, Name = name });
         f.LeagueOne = 0x2A1C6E; f.LeagueTwo = 0x7A66F0;
         n = 0; foreach (string r in Eredivisie.Split('|')) { var q = r.Split(' '); n++; f.Table.Add(new CompRow { Pos = n, Team = W(q[1].Replace('_', ' '), q[0] == "gron" ? "gron" : "c_" + q[0]), Played = q[2], Won = q[3], Drawn = q[4], Lost = q[5], Diff = q[6], Points = q[7], Ours = n == 3, Zone = n < 4 ? 1 : n == 4 ? 2 : n == 16 ? 8 : n > 16 ? 9 : 0 }); }
-        f.Meetings.AddRange(new[] { G("1/5/2033", true, "2 - 1"), G("9/10/2032", false, "1 - 0"), G("6/3/2032", true, "3 - 0"), G("23/11/2031", false, "3 - 0"), G("22/5/2031", true, "2 - 0"), G("23/3/2031", false, "1 - 2") });
+        f.Meetings.AddRange(new[] { G("1/5/2033", true, "2 - 1"), G("9/10/2032", false, "1 - 0"), G("6/3/2032", true, "3 - 0"), G("23/11/2031", false, "3 - 0"), G("22/5/2031", true, "2 - 0"), G("23/3/2031", false, "1 - 2"), G("2/11/2030", false, "3 - 1"), G("15/3/2030", true, "0 - 1"), G("28/9/2029", false, "1 - 1"), G("4/5/2029", false, "0 - 2"), G("11/11/2028", true, "2 - 2"), G("3/3/2028", true, "2 - 1") });
+        f.Theirs.AddRange(new[] { G("2/10/2033", true, "2 - 1", "Go Ahead Eagles", "c_gae"), G("25/9/2033", false, "0 - 3", "AZ", "c_az"), G("18/9/2033", true, "1 - 0", "FC Volendam", "c_volendam"), G("13/9/2033", false, "2 - 0", "Willem II", "c_willem"), G("8/9/2033", false, "1 - 4", "Ajax", "c_ajax") });
         f.Last.AddRange(new[] { G("18/9/2033", true, "2 - 0", "FC Utrecht", "c_utrecht"), G("13/9/2033", false, "2 - 0", "Napoli", "c_napoli"), G("8/9/2033", true, "2 - 0", "Barcelona", "c_barca") });
         f.Advice.Add(new Advice { Who = W("Rodrigo M\u00e9ndez"), Text = "It's important to mark Eze Onuoha tightly to improve our chances of winning.", Do = "Always mark tightly", Row = "0", Can = true });
         f.Against.Add(new Against { P = W("Eze Onuoha", "g_onuoha"), Said = "Suggested: mark tightly" }); f.Against.Add(new Against { P = W("Adrian Svanb\u00e4ck", "g_svanback"), Said = "5 goals, their top scorer" });
@@ -110,7 +112,7 @@ internal static class MatchDays
     }
     internal static DayFacts Press(DayFacts f)
     {
-        f.Says.Clear(); f.MoreName = "Additional actions"; f.Said = "";
+        f.Says.Clear(); f.MoreName = "Additional actions"; f.Said = ""; f.Past.Clear(); f.Past.Add(("Roda have made a perfect start to the season. Can you keep it up?", "We take it one match at a time, and the next one is always the hardest."));
         f.Says.AddRange(Three(new[] { "It's something that can provide a little bit of an edge and a boost in confidence. We know we'll have the upper hand and believe we can win.", "It gives us the confidence to go out there and really take the game to them. They'll be aware of the record too but they have the pressure of trying to bring it to an end." },
             new[] { "I'm not going to get drawn into a discussion about statistics that don't matter. The only thing I'm concerned about is how my team matches up to theirs." },
             new[] { "I hope it doesn't lead to complacency. What has happened in the past bears no relation to what could happen in the future and we need to approach the match in the right frame of mind.", "These runs always have to come to an end at some point and when they do they should be celebrated because the bar has then been set for everybody else." }));

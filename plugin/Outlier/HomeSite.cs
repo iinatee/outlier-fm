@@ -613,7 +613,7 @@ internal static partial class HomeSite
     internal static Game Result(ClubAsk a, TypedValue row, ClubAsk.Place at)
     {
         var g = new Game { Result = 2, One = new(), Two = new() };
-        a.Named(row, "HomeTeam", g.One, 0, true, at); a.Named(row, "AwayTeam", g.Two, 0, true, at);
+        a.Named(row, "HomeTeam", g.One, 0, true, at); a.Named(row, "AwayTeam", g.Two, 0, true, at); a.Text(row, "HomeTeam.ShortName", s => g.One.Brief = s, false, at); a.Text(row, "AwayTeam.ShortName", s => g.Two.Brief = s, false, at);
         a.Ask(row, "FixtureDate", v => g.Day = ClubRead.Day(ClubAsk.Str(v)), true, at);
         a.Ask(row, "HasFinalResult", v => g.Over = ClubAsk.Yes(v), true, at);
         a.Num(row, "HomeScore", n => g.OneN = n, false, at); a.Num(row, "AwayScore", n => g.TwoN = n, false, at);

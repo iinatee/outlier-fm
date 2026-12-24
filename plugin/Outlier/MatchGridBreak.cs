@@ -101,10 +101,11 @@ internal static partial class MatchGrid
 
     // ---- the chances added up -----------------------------------------------------------------------------------------------------------------------------------------
 
-    private static void Added(Bx page, BreakFacts r, float x, float y, float w, float h)
+    // to: how long its axis is, where that isn't as long as the match has been
+    private static void Added(Bx page, BreakFacts r, float x, float y, float w, float h, int to = 0)
     {
         var n = r.Now; var l = r.Chances; var t = Panel(page, "race", x, y, w, h, "Expected goals", w > 400 ? "Added up, a dot for every goal" : "Added up"); if (l.Count < 2) { if (r.Settled) Nothing(t, w, h, "FM has no chances of this match"); return; }
-        const float left = 14, end = 58, foot = 20; float gw = w - 2 - left - end, gh = h - 2 - HeadH - foot - 6; int to = r.Early ? 45 : NowRule.Length(Math.Max(n.Minute, 48), n.Extra, n.Momentum.Count); double most = Math.Max(0.5, l.Max(q => Math.Max(q.Home, q.Away)) * 1.06);
+        const float left = 14, end = 58, foot = 20; float gw = w - 2 - left - end, gh = h - 2 - HeadH - foot - 6; if (to == 0) to = r.Early ? 45 : NowRule.Length(Math.Max(n.Minute, 48), n.Extra, n.Momentum.Count); double most = Math.Max(0.5, l.Max(q => Math.Max(q.Home, q.Away)) * 1.06);
         float X(float m) => Math.Clamp(m / to, 0, 1) * gw; float Y(double v) => gh - (float)(v / most) * gh; float last = Math.Max(l[^1].Minute, Math.Min(n.Minute, to)); uint hc = Tint(n, true), ac = Tint(n, false); double hv = l[^1].Home, av = l[^1].Away;
         float[] Steps(Func<(float Minute, double Home, double Away), double> v) { var o = new List<float> { 0, gh }; double was = 0; foreach (var q in l) { float at = X(q.Minute); o.Add(at); o.Add(Y(was)); was = v(q); o.Add(at); o.Add(Y(was)); } o.Add(X(last)); o.Add(Y(was)); return o.ToArray(); }
         var home = Steps(q => q.Home); var away = Steps(q => q.Away); var dots = n.Events.Where(NowTable.Scores).Select(e => (X: X(e.Minute), Y: Y(l.Where(q => q.Minute <= e.Minute + 0.5f).Select(q => e.Home ? q.Home : q.Away).DefaultIfEmpty(0).Last()), e.Home)).ToList();
@@ -217,12 +218,12 @@ internal static partial class MatchGrid
     internal static void Games(Bx t, IReadOnlyList<Game> l, float y, float w, float h, float most, bool same = false)
     {
         int fit = Math.Max(1, (int)(h / 26)), count = Math.Min(fit, l.Count); if (count == 0) return; float rh = Math.Min(most, h / count); var show = l.Take(count).ToList(); const float sw = 42; float right = w - 12 - sw; string Where(Game g) => g.Neutral ? "Neutral" : g.Home ? "Home" : "Away";
-        float dw = show.Max(g => DayRule.When(g.Day, true) is { Length: > 0 } d ? Room(d, 12.5f) : 0), ww = same ? 0 : show.Max(g => Room(Where(g), 12.5f)); if (dw > 0) dw += 4; if (!same && show.Max(g => Room(g.Opp.Brief != "" ? g.Opp.Brief : g.Opp.Name, Body - 1.5f)) > right - dw - ww - 66 - 14) ww = 0;       // where they were, only if it is beside every name
+        float dw = show.Max(g => DayRule.When(g.Day, same) is { Length: > 0 } d ? Room(d, 12.5f) : 0), ww = same ? 0 : show.Max(g => Room(Where(g), 12.5f)); if (dw > 0) dw += 4; if (!same && show.Max(g => Room(g.Opp.Brief != "" ? g.Opp.Brief : g.Opp.Name, Body - 1.5f)) > right - dw - ww - 66 - 14) ww = 0;       // where they were, only if it is beside every name
         for (int i = 0; i < count; i++)
         {
             var g = show[i]; var b = t.Add(new Bx { Y = y + i * rh, W = w, H = rh }); Hr(b, 12, 0, w - 24); float mid = rh / 2; bool told = g.Result != 2; uint c = !told ? Nought : g.Result > 0 ? 0x3FC873u : g.Result < 0 ? 0xEC5A60u : 0xC9A33Au;
-            var q = b.Add(new Bx { X = 12, Y = mid - 9, W = 20, H = 18, Fill = c, Round = 3 }); T(q, 0, 0, 20, !told ? "" : g.Result > 0 ? "W" : g.Result < 0 ? "L" : "D", 12.5f, 0x0B1016, true, 0); T(b, right, mid - 9.5f, sw, g.Score, Body, White, true, 1); if (dw > 0) T(b, right - dw, mid - 9, dw - 4, DayRule.When(g.Day, true), 12.5f, Grey, false, 1);
-            if (same) { T(b, 41, mid - 9.5f, right - dw - 47, Where(g), Body, Ink); continue; } Crest(b, 41, mid, 17, g.Opp); if (ww > 0) T(b, right - dw - ww - 6, mid - 9, ww, Where(g), 12.5f, Grey); Club(b, 66, mid, right - dw - (ww > 0 ? ww + 12 : 6) - 66, g.Opp, Body);
+            var q = b.Add(new Bx { X = 12, Y = mid - 9, W = 20, H = 18, Fill = c, Round = 3 }); T(q, 0, 0, 20, !told ? "" : g.Result > 0 ? "W" : g.Result < 0 ? "L" : "D", 12.5f, 0x0B1016, true, 0); T(b, right, mid - 9.5f, sw, g.Score, Body, White, true, 1); if (dw > 0) T(b, right - dw, mid - 9, dw - 4, DayRule.When(g.Day, same), 12.5f, Grey, false, 1);
+            Crest(b, 41, mid, 17, g.Opp); if (same) { T(b, 66, mid - 9.5f, right - dw - 72, w > 450 && g.Comp.Is ? $"{Where(g)}, {g.Comp.Name}" : Where(g), Body, Ink); continue; } if (ww > 0) T(b, right - dw - ww - 6, mid - 9, ww, Where(g), 12.5f, Grey); Club(b, 66, mid, right - dw - (ww > 0 ? ww + 12 : 6) - 66, g.Opp, Body);
         }
     }
 }

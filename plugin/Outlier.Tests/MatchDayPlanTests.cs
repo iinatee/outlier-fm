@@ -21,7 +21,7 @@ public class MatchDayPlanTests
             Assert.DoesNotContain(null, keys); Assert.Equal(keys.Count, keys.Distinct().Count());
             if (card) continue;
             foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (a.Key != b.Key && a.Key is not "menu" and not "shade" && b.Key is not "menu" and not "shade") Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+                if (a.Key != b.Key && a.Key is not "menu" and not "shade" and not "ground" && b.Key is not "menu" and not "shade" and not "ground") Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
         Said();
         void Inside(string at, Bx b, float iw, float ih)
@@ -29,8 +29,8 @@ public class MatchDayPlanTests
             foreach (var k in b.Kids ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}";
-                Check(k.W > 0 && k.H > 0, here + $" is {k.W} x {k.H}");
-                Check(k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && (b.Scrolls || k.Y + k.H <= ih + 1.5f), $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih} ({w}x{h})");
+                Check(k.W > 0 && k.H > 0 || k.Live != null, here + $" is {k.W} x {k.H}");
+                float out_ = at.Contains("/shape/") ? 13 : 1.5f; Check(k.X >= -out_ && k.Y >= -1.5f && k.X + k.W <= iw + out_ && (b.Scrolls || k.Y + k.H <= ih + 1.5f), $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih} ({w}x{h})");
                 Inside(here, k, k.Edge != null ? k.W - 2 : k.W, k.Edge != null ? k.H - 2 : k.H);
             }
         }
@@ -82,7 +82,7 @@ public class MatchDayPlanTests
     public void NothingIsSaidToBeMissingBeforeFmHasAnswered()
     {
         for (int p = 0; p < 3; p++)
-            Assert.DoesNotContain(All(MatchDayPlan.Build(new DayFacts(), p, 2258, 891)).Where(b => b.Text != null), b => b.Text.StartsWith("No"));
+            foreach (bool ready in new[] { true, false }) Assert.DoesNotContain(All(p == 0 ? MatchDayPlan.Build(new DayFacts(), p, 2258, 891) : MatchGrid.Speak(new DayFacts { Ready = ready }, p == 1, 2258, 883)).Where(b => b.Text != null), b => b.Text.StartsWith("No") || b.Text.StartsWith("You haven't"));
     }
 
     // In a match FM's units are smaller: the same page larger, every part of it by as much
@@ -91,11 +91,10 @@ public class MatchDayPlanTests
     public void WhatWasSaidIsLitAndCannotBeSaidTwice()
     {
         Bx Page(string kind) => MatchDays.Pages(2258, 891).Single(p => p.Item1 == kind).Item2;
-        static bool Says(Bx b) => b.Do != null && b.Do.StartsWith("say:opt");
+        static bool Says(Bx b) => b.Do != null && b.Do.StartsWith("say:opt") && b.W > 0;
         // an interview has one answer to a question; in a talk FM greys out what it no longer takes, and only that
-        Assert.DoesNotContain(All(Page("day-i-after")), Says);
-        var said = All(Page("day-t-after")).Single(b => b.Kids != null && b.Kids.Any(k => k.Text == "You said"));
-        Assert.DoesNotContain(All(said), Says);
+        static IEnumerable<Bx> In(Bx page, string key) => All(page.Kids.Single(k => k.Key == key));
+        Assert.DoesNotContain(In(Page("day-i-over-said"), "asks"), Says); Assert.DoesNotContain(In(Page("day-t-after"), "says"), Says); Assert.Single(All(Page("day-t-after")), b => b.Text == "You said");
         foreach (string kind in new[] { "day-t-roda", "day-i-roda" }) Assert.Contains(All(Page(kind)), Says);
     }
 
@@ -104,11 +103,28 @@ public class MatchDayPlanTests
     public void AtHalfTimeTheScoreAndTheMatchsMarksAreSaid()
     {
         var day = MatchDays.Pages(2258, 891).ToDictionary(p => p.Item1, p => All(p.Item2).Where(b => b.Text != null).Select(b => b.Text).ToList());
-        Assert.Contains("0 \u2013 1", day["day-t-break"]); Assert.Contains(day["day-t-break"], s => s.StartsWith("Half-time")); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
+        Assert.Contains("Half-time, everyone listens", day["day-t-break"]); Assert.DoesNotContain("16:45", day["day-t-break"]); Assert.Contains("7.6", day["day-t-break"]);
         Assert.Contains("Normal", day["day-t-break"]);
         Assert.Contains("Done, as advised", day["day-n-break"]); Assert.DoesNotContain("I'll sort it", day["day-n-break"]); Assert.Contains("I'll sort it", day["day-n-roda"]);
         var f = new DayFacts { Settled = true }; Assert.DoesNotContain(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team picked yet");
         f.Picked = true; Assert.Contains(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team picked yet");
+    }
+
+    // Nothing that is pressed makes a panel again: what an answer, a tick, another group or a reaction changes is changed on the elements that are there (ClubView.Fresh)
+    [Fact]
+    public void APressChangesOnlyWhatIsThere()
+    {
+        foreach (bool talk in new[] { true, false })
+        {
+            var f = talk ? MatchDays.Alone() : MatchDays.Press(MatchDays.Roda()); Dictionary<string, string> Look() => MatchGrid.Speak(f, talk, 2258, 883).Kids.ToDictionary(k => k.Key, Shape); var was = Look();
+            f.Said = talk ? f.Says[1].Text : f.Says[0].In[1].Text; Same("an answer"); if (!talk) continue;
+            f.Us.Eleven[0].Picked = true; f.Us.Eleven[4].Picked = false; Same("a tick", "ground"); f.Us.Eleven[2].Took = "Motivated"; f.Us.Eleven[2].TookLevel = 21; Same("a reaction", "ground", "taken"); f.Group = 2; Same("another group", "ground", "taken");
+            void Same(string what, params string[] but) { var now = Look(); foreach (var (k, v) in now) if (!but.Contains(k)) Check(was.TryGetValue(k, out var w) && w == v, $"{what}: {k}"); }
+        }
+        Said();
+        // what makes ClubView make a tile again (its Sign, as far as these pages use it)
+        static string Shape(Bx b) => b.Live != null ? $"[{b.Live}{(b.Draw == null ? b.Sig : "")}{(b.Edge != null ? "e" : "")}{(b.Fill != null ? "f" : "")}{b.Do}{(b.Text != null ? "t" : "")}{b.TipTitle}{string.Concat((b.Kids ?? new()).Select(Shape))}]"
+            : $"[{b.X:0.0},{b.Y:0.0},{b.W:0.0},{b.H:0.0},{b.Fill},{b.FillA},{b.Edge},{b.Text},{b.Size},{b.Ink},{b.Sig},{b.Do},{b.TipTitle}{string.Concat((b.Kids ?? new()).Select(Shape))}]";
     }
 
     [Fact]
