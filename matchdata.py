@@ -412,8 +412,8 @@ def _dugout(p, row):
     p.instance(c, DUGOUT, 'OlrDugoutFm', ['flex-grow-class'], flex_grow=1)
 
 
-# where the plugin's page leaves room for the pitch while its own measure isn't there yet (MatchNowPlan.Pitch at 2,257 units)
-NOW_PITCH = dict(left=919.0, top=240.0, width=418.0, height=271.0)
+# where the plugin's page leaves room for the pitch while its own measure isn't there yet (MatchStage.Hole at 2,257 units)
+NOW_PITCH = dict(left=216.0, top=265.0, width=680.0, height=441.0)
 NOW_AWAY = -4000.0                                 # out of the screen: a press beside something on the page must never reach a button of FM's under it
 
 
