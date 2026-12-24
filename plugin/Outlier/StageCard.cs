@@ -1,0 +1,76 @@
+using System;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// What opens over a page of a match: a player's card (MatchStageCard.cs) or the whole table. The match page, the squad bar, Tactics and the pages like it
+// each have one. It is lived on like the page under it: at most once a second where something is another, sooner while FM is still saying what his season was.
+internal sealed class StageCard
+{
+    internal readonly VisualElement Host; internal string Open { get; private set; } = "";
+    private readonly ClubView _view; private readonly string _part; private bool _season, _chosen, _new, _marked, _shown, _menu; private int _heard, _step; private float _at, _w, _h, _k = 1;
+
+    // pressed: what the page itself answers. menu: FM's own menu of a player can be opened from here
+    internal StageCard(string part, Action<string> pressed)
+    {
+        _part = part; Host = new VisualElement { name = $"olr-{part}-pop", pickingMode = PickingMode.Position };
+        var s = Host.style; s.position = Position.Absolute; s.overflow = Overflow.Hidden; s.display = DisplayStyle.None; ClubStage.Dress(Host);
+        _view = new ClubView($"olr-{part}-pop-view", part, what => { if (!Press(what)) pressed(what); }); Host.Add(_view.Root);
+    }
+    internal void End() { try { _view.Dispose(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } Open = ""; }
+
+    internal void Place(float x, float y, float w, float h, float k)
+    {
+        var s = Host.style; s.left = x; s.top = y; s.width = w; s.height = h; if (w == _w && h == _h && k == _k) return;
+        _w = w; _h = h; _k = _view.Zoom = k; _new = true;
+    }
+
+    // True: it was for the card
+    internal bool Press(string what)
+    {
+        switch (what)
+        {
+            case "card": return true;
+            case "close": Shut(); return true;
+            case "pie:season": case "pie:match": _season = what == "pie:season"; _chosen = _new = true; return true;
+            case "man:next": case "man:back": _step = what == "man:next" ? 1 : -1; return true;
+        }
+        if (what != "table" && !what.StartsWith("man:", StringComparison.Ordinal)) return false;
+        Open = what; _chosen = false; _new = _fresh = true; return true;
+    }
+    private bool _fresh;                                                       // another one than before: what his pizza begins with is still to be said
+
+    internal void Shut()
+    {
+        if (Open == "") return;
+        Open = ""; _shown = false; Host.style.display = DisplayStyle.None; _view.Show(new Bx { Kids = new() }); _view.Pump(5);
+    }
+    internal void Mark() => _marked = true;
+
+    internal void Tick(MatchNow.Match m, float now, bool menu)
+    {
+        if (Open == "" || m.Stage is not { } stage || !(_w > 0)) return;
+        if (_step != 0 && Man(m) is { } was) { Open = "man:" + MatchStage.Next(m.F, was, _step).Id; _new = _fresh = true; }
+        _step = 0;
+        if (menu != _menu) { _menu = menu; _new = true; }
+        if (!_new && (stage.Version != _heard && now > _at + 0.3f || _marked && now > _at + 1)) _new = true;
+        if (_new)
+        {
+            _new = _marked = false; _heard = stage.Version; _at = now;
+            if (Draw(m, stage, menu) is not { } page) { Shut(); return; }
+            _view.Show(page.Zoom(_k));
+        }
+        if (!_view.Pump(6) || _shown) return;
+        _shown = true; Host.style.display = DisplayStyle.Flex;
+    }
+
+    private NowMan Man(MatchNow.Match m) => Open.StartsWith("man:", StringComparison.Ordinal) ? m.F.Man(Open[4..]) : null;
+    private Bx Draw(MatchNow.Match m, StageRead stage, bool menu)
+    {
+        if (Open == "table") return MatchStage.Whole(stage.F, _w / _k, _h / _k);
+        if (Man(m) is not { } man) return null;
+        // his season before there is a match to speak of; what he was opened on, or was asked for, stays
+        if (_fresh && !_chosen) _season = MatchStage.Early(m.F, man);
+        _fresh = false; return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu);
+    }
+}

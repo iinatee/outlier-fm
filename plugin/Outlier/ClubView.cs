@@ -399,11 +399,12 @@ internal sealed class ClubView
     }
 
     // A picture of our own numbers, as large as the box
-    private static void Dotted(Tile t, VisualElement e, Dots d)
+    private static unsafe void Dotted(Tile t, VisualElement e, Dots d)
     {
         var x = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false, false) { name = "olr-dots", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
         t.Pics.Add(x);
-        x.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)d.Rgba); x.Apply(false, true);
+        fixed (byte* p = d.Rgba) x.LoadRawTextureData((IntPtr)p, d.Rgba.Length);          // a heat map has 1.7 MB: not copied into an array of the game's first
+        x.Apply(false, true);
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(x));
         e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(new Length(100, LengthUnit.Percent), new Length(100, LengthUnit.Percent)));
     }

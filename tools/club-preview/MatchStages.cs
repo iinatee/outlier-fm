@@ -21,12 +21,16 @@ internal static class MatchStages
     private static IEnumerable<(string, Bx)> Cards()
     {
         var f = Late(); yield return ("stage-card", With(f, f.Now.Away.Man(10), false)); yield return ("stage-card-keeper", With(f, f.Now.Home.Man(1), false)); f = Early(); yield return ("stage-card-early", With(f, f.Now.Away.Man(10), true));
-        static Bx With(StageFacts f, NowMan m, bool season) { var p = Page(f); p.Add(MatchStage.Card(f, m, m.No == 10 ? Paul() : new StageMan(), season, W, H)); return p; }
+        static Bx With(StageFacts f, NowMan m, bool season)
+        {
+            var heat = f.Now.Of(m.Home).Heat; var p = Page(f); if (heat.Grids.ContainsKey(m.No)) heat.Pics[m.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, m), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, m.Home), m.Home, "man" + m.No);
+            p.Add(MatchStage.Card(f, m, m.No == 10 ? Paul() : new StageMan { Settled = true }, season, W, H)); return p;
+        }
     }
     // as his pop-up has him in Nathan's picture
     internal static StageMan Paul()
     {
-        var k = new StageMan { Roles = "Advanced Playmaker, Attacking Midfielder", Against = "Against 23 attacking midfielders of the Eredivisie, data score 85", Score = 85 };
+        var k = new StageMan { Settled = true, Roles = "Advanced Playmaker, Attacking Midfielder", Against = "Against 23 attacking midfielders of the Eredivisie, data score 85", Score = 85 };
         foreach (var s in "xG / 90|0.18|36;Shots / 90|2.4|45;xA / 90|0.60|100;Key passes / 90|4.1|95;Crosses / 90|0.87|95;Prog. passes / 90|2.7|36;Dribbles / 90|1.6|68;Passes / 90|34.3|18;Pass %|87|91;Poss. won / 90|3.8|27".Split(';')) { var p = s.Split('|'); k.Season.Add((p[0], p[1], int.Parse(p[2]))); }
         foreach (var s in "Matches|8 (1);Goals|1;Assists|3;Player of the match|2;Average rating|7.49".Split(';')) { var p = s.Split('|'); k.Facts.Add((p[0], p[1])); }
         k.Last.Add(("FC Utrecht", "2 - 0", 6.80)); k.Last.Add(("Napoli", "2 - 0", 8.80)); k.Last.Add(("FC Barcelona", "2 - 0", 6.70)); k.Last.Add(("Cambuur", "3 - 1", 7.80)); k.Last.Add(("RKC", "2 - 0", 6.60)); return k;
@@ -94,7 +98,7 @@ internal static class MatchStages
         Shot(n.Home, (3, 2, .82), (4, 2, .43), (1, 1, .07), (9, 2, .08), (10, 1, .03)); Shot(n.Away, (4, 1, .19), (5, 2, .16), (9, 2, .07), (12, 1, .02));
         n.Home.Net = Net(n.Home, N1, L1); n.Away.Net = Net(n.Away, N2, L2); MatchNows.Heat(n, true); MatchNows.Heat(n, false);
         // as it stands: Groningen three points up
-        f.Advice = "We've been wasteful with our shot selection so far. I suggest we tell the team to be more patient in the final third."; f.Does = "Play with more patience"; f.AdviceOf = 2; f.AdviceAt = 2;
+        f.Advice = "We've been wasteful with our shot selection so far. I suggest we tell the team to be more patient in the final third."; f.Does = "Play with more patience"; f.AdviceOf = 2; f.AdviceAt = 2; n.TipCan = n.TipHas = n.TipBack = true;
         return f;
     }
 
@@ -108,7 +112,7 @@ internal static class MatchStages
         }
         n.Home.Man(18).Goals = 1; n.Home.Man(18).Rating = 7.4; n.Home.Man(18).V[NowRule.Xg] = .38; n.Home.Man(32).Assists = 1; n.Home.Man(32).Rating = 7.1; n.Home.Man(32).V[NowRule.Key] = 1; n.Home.Man(7).V[NowRule.Key] = 0; n.Away.Man(9).V[NowRule.Xg] = 0;
         void St(NowSide s, params double[] v) => v.CopyTo(s.S, 0); St(n.Home, .38, 1, 46, 84, 1, 3, 2, 0, 13.4); St(n.Away, 0, 0, 54, 82, 0, 2, 3, 1, 13.6); Shot(n.Home, (4, 1, .38));
-        f.Advice = "Koster is finding room between our lines. Ask Borowicz to stay closer to them."; f.Does = "Mark tightly";
+        f.Advice = "Koster is finding room between our lines. Ask Borowicz to stay closer to them."; f.Does = "Mark tightly"; n.TipCan = n.TipHas = true;
         return f;
     }
 

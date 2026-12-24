@@ -34,8 +34,8 @@ internal abstract class MatchTool
 
     protected sealed class Page
     {
-        public VisualElement Panel, First, Cover, Bar, Line, Host, PopHost; public TextElement Words, Who; public string Told = ""; public ClubView View, Pop;
-        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, PopAt; public bool Shown, Built, Veiled, Hid, Given; public string Card = "", Why; public int PopSeen;
+        public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card;
+        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
     }
@@ -80,11 +80,12 @@ internal abstract class MatchTool
     private void Take(Page p)
     {
         Unveil(p); Dropped();
-        try { p.View?.Dispose(); p.Pop?.Dispose(); } catch { }
+        try { p.View?.Dispose(); } catch { }
+        p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
         p.Undo.Clear(); p.Bar = null; p.Hid = false;
-        foreach (var e in new VisualElement[] { p.Host, p.PopHost, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
-        p.View = p.Pop = null; p.Host = p.PopHost = null; p.Who = p.Words = null; p.Told = ""; p.Shown = p.Built = false; p.Card = "";
+        foreach (var e in new VisualElement[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
+        p.View = null; p.Card = null; p.Host = null; p.Who = p.Words = null; p.Told = ""; p.Shown = p.Built = false;
     }
     // FM's own page for as long as this one is open: what was pressed can be done there
     // (not at once: it may be a press on ours that asks for it)
@@ -105,7 +106,7 @@ internal abstract class MatchTool
             if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
             if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
             Read(m, now, Idle.ForPage(p.Shown ? 1.5 : 4)); if (P != p || p.Given) return;
-            if (p.Cover.areAncestorsAndSelfDisplayed && MatchNow.More(m, p.Card, true, now)) { Mark(Parts); Mark("pop"); }
+            if (p.Cover.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { Mark(Parts); p.Card?.Mark(); }
             Stand(p, now); if (P != p || p.Host == null) return;
             Paint(p, m, now);
         }
@@ -182,8 +183,8 @@ internal abstract class MatchTool
         }
         p.SmallAt = -1;
         p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
-        var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; var b = p.PopHost.style; b.left = b.top = 0; b.width = w; b.height = all.height;
-        p.View.Zoom = p.Pop.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
+        var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
+        p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
         if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "from side to side")}");
     }
     private void Whole(Page p) { var page = new Bx { W = p.Wide, H = p.High, Kids = new() }; foreach (string k in Parts) if (Draw(k, p.Wide, p.High) is { } t) page.Add(t); _new.Clear(); p.View.Show(page.Zoom(p.K)); }
@@ -196,10 +197,9 @@ internal abstract class MatchTool
             var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
         }
-        p.Host = Layer("olr-" + Part); p.PopHost = Layer("olr-" + Part + "-pop");
+        p.Host = Layer("olr-" + Part); p.Card = new StageCard(Part, _ => { });
         p.View = new ClubView("olr-" + Part + "-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
-        p.Pop = new ClubView("olr-" + Part + "-pop-view", Part, what => Clicked(p, what)); p.PopHost.Add(p.Pop.Root);
-        p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.PopHost);     // last: over FM's page, whose containers take the mouse
+        p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.Card.Host);     // last: over FM's page, whose containers take the mouse
         Drags(p);
     }
 
@@ -215,23 +215,15 @@ internal abstract class MatchTool
                 if (!_new.Contains(k) || now < _due.GetValueOrDefault(k)) continue;
                 _new.Remove(k); _due[k] = now + 0.4f; if (Draw(k, p.Wide, p.High) is { } part && p.View.Renew(part.Zoom(p.K))) break;
             }
-        if (p.Card == "") return;
-        if (p.PopSeen >= 0 && _new.Contains("pop") && now > p.PopAt + 1) p.PopSeen = -1;
-        if (p.PopSeen < 0)
-        {
-            _new.Remove("pop"); p.PopAt = now; var all = p.Panel.worldBound;
-            if (MatchNowCard.Build(m.F, p.Card, all.width / p.K, all.height / p.K, false) is not { } page) { Shut(); return; }
-            p.PopSeen = 0; p.Pop.Show(page.Zoom(p.K));
-        }
-        if (p.Pop.Pump(6) && p.PopHost.style.display != DisplayStyle.Flex) p.PopHost.style.display = DisplayStyle.Flex;
+        p.Card.Tick(m, now, false);
     }
-    private void Shut() { if (P is not { Card: not "" } p) return; p.Card = ""; p.PopHost.style.display = DisplayStyle.None; p.Pop.Show(new Bx { Kids = new() }); p.Pop.Pump(5); }
+    private void Shut() => P?.Card?.Shut();
 
     private void Clicked(Page p, string what)
     {
         if (P != p) return;
         if (_drag is { On: false } held && what.StartsWith("man:")) { held.Then = what; return; }          // it may be the start of a drag
-        if (what == "close") Shut(); else if (what.StartsWith("man:")) { p.Card = what; p.PopSeen = -1; } else Pressed(what, what.Split(':'));
+        if (!p.Card.Press(what)) Pressed(what, what.Split(':'));
     }
 
     // ---- dragged ------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -252,7 +244,7 @@ internal abstract class MatchTool
             var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); _kept.Add(safe); _kept.Add(d);
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); _kept.Remove(safe); _kept.Remove(d); });
         }
-        Listen<PointerDownEvent>(e => { Dropped(); if (e.button != 0 || !p.Shown || p.Card != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
+        Listen<PointerDownEvent>(e => { Dropped(); if (e.button != 0 || !p.Shown || p.Card.Open != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {

@@ -1,0 +1,222 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// What goes on over the whole of a match, highlights too (Nathan 24 Dec 2026 01:57: "Player click doesn't work here, which is where I wanted the stat and
+// pie chart. The same should happen mid highlight", "you cant skip replays properly"). FM's OverviewPrototype stands from kick-off to the end; only what is
+// in it changes. So in it, over everything but the squad bar:
+//
+//  * A press on one of yours in the squad bar opens his card (StageCard.cs); the right button opens FM's own menu of him there. What that menu can do
+//    stands at the foot of the card as well: its lines are known by their Type (FM's PlayerMenuOption), and it opens at the one pressed.
+//  * While FM shows a replay, a button to skip it, large and beside the squad bar. FM's own is small and in the bar on top; it is that one which is pressed,
+//    and pressed again for as long as another replay of the same goal follows.
+//  * Opposition Instructions from the card of one of theirs: FM's button for them is on its Tactics page, which is opened first.
+internal static partial class MatchNow
+{
+    private sealed class Foot
+    {
+        public VisualElement El, Squad; public readonly List<object> Kept = new(); public Action Undo = () => { }; public float NextFind, NextArea; public bool Told;
+        public bool Held; public SIDropdown Chosen, Menu; public ClubAsk A; public int No = -1; public float At;      // Held: FM isn't to hear of this press; Chosen: whose cell it was
+        public VisualElement Host; public ClubView Skip; public string Says; public float High = 40;
+        public float PressedAt = -1, NextPress; public int Presses;
+        public void End() { try { Undo(); } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); } catch { } }
+    }
+
+    // Every frame of a match, whether our page is there or a highlight
+    private static void Bar(Page p, Match m, float now)
+    {
+        if (p.Root == null || !m.Sides) return;
+        var f = p.Foot ??= new Foot();
+        if ((f.El?.panel == null || f.Squad?.panel == null) && now >= f.NextFind) { f.NextFind = now + 0.3f; Footed(p, f); }
+        if (f.Menu is { } menu) { f.Menu = null; if (menu.panel != null && menu.enabledInHierarchy) menu.ShowDropdown(); }
+        Picked(p, m, f, now);
+        if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
+        Replay(p, m, f, now); Opposing(p, now);
+    }
+
+    // The card, over all of FM's page. Made at the first press
+    private static StageCard Card(Page p)
+    {
+        if (p.Card == null) { BlackBox.Made(Part); p.Card = new StageCard(Part, what => { if (what.StartsWith("say:", StringComparison.Ordinal)) Say(p, what); }); }
+        if (p.Card.Host.hierarchy.parent?.Pointer != p.Root.Pointer) p.Root.hierarchy.Add(p.Card.Host); else if (p.Root.hierarchy[p.Root.hierarchy.childCount - 1].Pointer != p.Card.Host.Pointer) p.Card.Host.BringToFront();
+        Area(p, p.Foot); return p.Card;
+    }
+
+    // From the top of FM's page down to its commentary: the squad bar stays in reach for the next one
+    private static void Area(Page p, Foot f)
+    {
+        var all = p.Root.worldBound; float w = all.width, k = MatchTool.Grown(High(p)), bar = f?.Squad?.panel != null ? f.Squad.worldBound.y - all.y : float.NaN;
+        float h = p.Shown ? p.Y + p.H : bar > 0 ? bar - 44 * k : all.height - 150 * k; if (!(w > 100) || !(h > 100)) return;
+        k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
+    }
+
+    private static void Open(Page p, string what)
+    {
+        var card = Card(p); if (card.Open == what) { card.Shut(); return; }      // the same one again: put away
+        card.Press(what); if (_m.F.Man(what[4..]) is { } man && man.Home == _m.F.OursHome && _m.F.Of(man.Home).Men.Contains(man)) Tell(p, man.No, 0, "his roles");
+    }
+
+    // ---- a press in the squad bar ---------------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Footed(Page p, Foot f)
+    {
+        var el = p.Root.Q("FooterContainer", (string)null); f.Squad = el?.Q("BindingExpect_SquadOverview", (string)null); if (el == null || f.El?.Pointer == el.Pointer && f.El.panel != null) return;
+        f.Undo(); f.Kept.Clear(); f.El = el; f.Undo = () => { };
+        void Listen<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
+        {
+            Action<T> safe = e => { if (_p != p || p.Foot != f) return; try { what(e); } catch (Exception x) { f.Held = false; Note("the squad bar: " + Hover.FirstLine(x.Message)); } };
+            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); f.Kept.Add(safe); f.Kept.Add(d); el.RegisterCallback(d, TrickleDown.TrickleDown);
+            var was = f.Undo; f.Undo = () => { was(); el.UnregisterCallback(d, TrickleDown.TrickleDown); };
+        }
+        // on its way down to FM's cell, which would open its menu
+        Listen<PointerDownEvent>(e =>
+        {
+            f.Held = false; if (e.button > 1 || _m is not { Sides: true } || CellAt(f, e.position) is not { } cell) return;
+            f.Held = true; e.StopImmediatePropagation();
+            if (e.button == 1) { f.Menu = cell; return; }
+            f.A?.End(); f.A = null; f.Chosen = cell; f.No = -1; f.At = Time.realtimeSinceStartup;
+        });
+        Listen<PointerUpEvent>(e => { if (f.Held) e.StopImmediatePropagation(); });
+        Listen<ClickEvent>(e => { if (!f.Held) return; f.Held = false; e.StopImmediatePropagation(); });
+        Note($"the squad bar is there{(f.Squad == null ? ", without its list" : "")}");
+    }
+
+    // By where it is: during a replay FM lays a cover over the bar, and the press never reaches the cell itself
+    private static SIDropdown CellAt(Foot f, Vector3 at)
+    {
+        SIDropdown hit = null; int seen = 0;
+        void Look(VisualElement e, int deep)
+        {
+            if (hit != null || deep > 60 || seen > 80 || e.resolvedStyle.display == DisplayStyle.None) return;
+            if (e.TryCast<SIDropdown>() is { } menu) { seen++; if (menu.worldBound.Contains(at) && Whose(menu) != null && menu.areAncestorsAndSelfDisplayed) hit = menu; return; }
+            for (int i = 0; i < e.hierarchy.childCount; i++) Look(e.hierarchy[i], deep + 1);
+        }
+        if (f.Squad?.panel != null) Look(f.Squad, 0);
+        return hit;
+    }
+    private static TypedValue Whose(SIDropdown menu) { try { return Fm.Context(menu, "playerinfo", out _, true) is { } v && v.Get() != null ? v : null; } catch { return null; } }
+
+    // His number is FM's to say: a frame or two later the card is there
+    private static void Picked(Page p, Match m, Foot f, float now)
+    {
+        if (f.Chosen is not { } cell) return;
+        if (f.A == null) { f.A = new ClubAsk(Part) { At = m.At }; if (Whose(cell) is { } who) f.A.Num(Fm.Rewrap(who), "SquadNumber", n => f.No = (int)n); }
+        f.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 500);
+        string id = (m.F.OursHome ? "man:0:" : "man:1:") + f.No.ToString(Sheet.Inv);
+        if (f.No > 0 && m.F.Man(id[4..]) != null) { f.Chosen = null; if (!f.Told) { f.Told = true; Note($"a card from the squad bar {(now - f.At) * 1000:0} ms after the press{(p.Shown ? "" : ", during play")}"); } Open(p, id); return; }
+        if (now - f.At < 0.6f) return;
+        // not known to us: FM's own menu, as before
+        Note(f.No > 0 ? $"number {f.No} isn't among yours" : "FM doesn't say whose cell was pressed"); f.Chosen = null; if (cell.panel != null && cell.enabledInHierarchy) f.Menu = cell;
+    }
+
+    // ---- replays -----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Replay(Page p, Match m, Foot f, float now)
+    {
+        if (!m.Replay) { if (f.Says != null) { f.Says = null; f.Host.style.display = DisplayStyle.None; } }
+        else
+        {
+            if (f.Host == null)
+            {
+                f.Host = new VisualElement { name = "olr-match-skip", pickingMode = PickingMode.Ignore }; f.Host.style.position = Position.Absolute; ClubStage.Dress(f.Host);
+                f.Skip = new ClubView("olr-match-skip-view", Part, _ => { f.PressedAt = Time.realtimeSinceStartup; f.NextPress = f.Presses = 0; }); f.Host.Add(f.Skip.Root); p.Root.hierarchy.Add(f.Host);
+            }
+            var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), bar = f.Squad?.panel != null ? f.Squad.worldBound.y - all.y : all.height - 100 * k;
+            if (f.Says != m.ReplayOf) { f.Says = m.ReplayOf; var b = MatchStage.Skip(f.Says); f.Skip.Zoom = k; f.Skip.Show(b.Zoom(k)); var s = f.Host.style; s.width = b.W * k; s.height = b.H * k; s.left = all.width - (b.W + 24) * k; s.top = bar - (b.H + 12) * k; s.display = DisplayStyle.Flex; }
+            f.Skip.Pump(3);
+        }
+        if (f.PressedAt < 0) return;
+        // the next one of the same goal may come a moment later: it goes too
+        if (m.Replay && now >= f.NextPress && f.Presses < 6)
+        {
+            f.Presses++; f.NextPress = now + 0.5f;
+            var b = p.Root.panel?.visualTree.Q("buttons-ME-event-banner-default", (string)null) is { } banner ? First(banner, e => e.TryCast<SIButton>() != null)?.TryCast<SIButton>() : null;
+            if (b != null) b.SimulateButtonClick(false); else Note("no button of FM's to skip a replay");
+        }
+        if (now - f.PressedAt < 2.5f) return;
+        Note($"skip: {(m.Replay ? "the replay goes on" : "no replay any more")} 2.5 s after the press, FM's button pressed {f.Presses} times"); f.PressedAt = -1;
+    }
+
+    // ---- what one of yours can be told: FM's own menu of him, in the squad bar -------------------------------------------------------------------------------------
+
+    // FM's PlayerMenuOption
+    private const int RoleWith = 4, RoleWithout = 5, Instructions = 6, Off = 7, Shout = 8, Tweak = 9;
+    private sealed class Telling { public int No, Type; public string What; public SIDropdown Menu; public float From; public ClubAsk A = new(Part); public int[] Types; public string[] Names; public bool Asked; }
+    private static Telling _tell;
+
+    // "say:shout:12": the menu of number 12 opens at its Touchline Shouts
+    private static void Say(Page p, string what)
+    {
+        var q = what.Split(':'); if (q.Length < 3 || !int.TryParse(q[2], out int no)) return;
+        p.Card?.Shut();
+        if (q[1] == "oppo") { _oppo = Time.realtimeSinceStartup; _oppoStep = 0; return; }
+        Tell(p, no, q[1] switch { "sub" => Off, "role" => RoleWith, "inst" => Instructions, "shout" => Shout, "tweak" => Tweak, _ => -1 }, q[1]);
+    }
+
+    // type: the line it opens at; -1 the menu as it is; 0 nothing opens, his roles are read off it for the card
+    private static void Tell(Page p, int no, int type, string what)
+    {
+        if (p.Foot?.Squad?.panel == null) { if (type != 0) Note("no squad bar"); return; }
+        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what };
+        int seen = 0;
+        void Look(VisualElement e, int deep)
+        {
+            if (deep > 60 || seen > 80 || e.resolvedStyle.display == DisplayStyle.None) return;
+            if (e.TryCast<SIDropdown>() is { } menu) { seen++; if (Whose(menu) is { } who && menu.areAncestorsAndSelfDisplayed) t.A.Num(Fm.Rewrap(who), "SquadNumber", n => { if ((int)n == no) t.Menu ??= menu; }); return; }
+            for (int i = 0; i < e.hierarchy.childCount; i++) Look(e.hierarchy[i], deep + 1);
+        }
+        Look(p.Foot.Squad, 0);
+    }
+
+    private static void Saying(float now)
+    {
+        if (_tell is not { } t) return;
+        void Done(string s) { if (s != "") Note($"number {t.No}, {t.What}: {s}"); t.A.End(); _tell = null; }
+        t.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 500);
+        if (now - t.From > 1.5f)
+        {
+            Done(t.Menu == null ? "no menu of his in the squad bar" : t.Types == null ? "FM's menu came without lines" : $"no such line in {string.Join(" | ", t.Names.Select((x, i) => $"{t.Types[i]} {x}"))}"); return;
+        }
+        if (t.Menu == null) return;
+        if (t.Menu.panel == null) { Done("the menu is gone"); return; }
+        if (t.Type == -1) { t.Menu.ShowDropdown(); Done(""); return; }
+        if (t.Types == null)
+        {
+            if (!t.Asked) { t.Asked = true; if (t.Menu.ChoicesCount == 0) t.Menu.LazyBindChoices(); if (t.Type is not (0 or Instructions)) t.Menu.ShowDropdown(); }
+            if (t.Menu.ChoicesPending || t.Menu.ChoicesCount == 0) return;
+            int n = t.Menu.ChoicesCount; t.Types = new int[n]; t.Names = Enumerable.Repeat("", n).ToArray();
+            for (int i = 0; i < n; i++) { int k = i; var line = Fm.Rewrap(t.Menu.m_choices[i]); t.A.Num(line, "Type", x => t.Types[k] = (int)x); t.A.Text(line, "DisplayValue", x => t.Names[k] = NowRule.Plain(x)); }
+            return;
+        }
+        if (t.Type == 0)
+        {
+            if (!t.A.AllIn && now - t.From < 1f) return;
+            string Role(int type) => Array.IndexOf(t.Types, type) is >= 0 and var i ? t.Names[i] : "";
+            if (_m?.F.Man((_m.F.OursHome ? "0:" : "1:") + t.No.ToString(Sheet.Inv)) is { } man) _m.Stage.Plays(man, Role(RoleWith), Role(RoleWithout));
+            Done(_roles++ < 2 ? $"\"{Role(RoleWith)}\" with the ball, \"{Role(RoleWithout)}\" without" : ""); return;
+        }
+        int at = Array.IndexOf(t.Types, t.Type); if (at < 0) return;
+        if (t.Type == Instructions) { t.Menu.TriggerSelectionEvent(at); Done("pressed in FM's menu"); return; }
+        var kids = t.Menu.m_childrenDropdowns; if (kids == null) return;
+        for (int i = 0; i < kids.Count; i++) if (kids[i] is { } kid && kid.m_childIndex == at) { kid.ShowDropdown(); Done("FM's menu opened there"); return; }
+    }
+    private static int _roles;
+
+    private static float _oppo = -1, _oppoNext; private static int _oppoStep;
+    private static void Opposing(Page p, float now)
+    {
+        if (_oppo < 0 || now < _oppoNext) return; _oppoNext = now + 0.1f;
+        SIButton There(string name) => p.Root.panel?.visualTree.Q(name, (string)null)?.TryCast<SIButton>() is { } b && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
+        if (There("OppositionInstructions") is { } it) { it.SimulateButtonClick(false); Note($"Opposition Instructions opened {(now - _oppo) * 1000:0} ms after the press"); _oppo = -1; return; }
+        if (_oppoStep == 0 && There("tactic") is { } tactics) { _oppoStep = 1; tactics.SimulateButtonClick(false); return; }
+        if (now - _oppo > 4) { Note(_oppoStep == 0 ? "FM's button for Tactics isn't there" : "Tactics came without a button for Opposition Instructions"); _oppo = -1; }
+    }
+}

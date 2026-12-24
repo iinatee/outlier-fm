@@ -8,7 +8,7 @@ using Xunit;
 // with little said and with everything; what it keeps while FM fills its lists again; and what its sentences say.
 public class MatchNowTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2239f, 754f }, new object[] { 2258f, 757f }, new object[] { 2296f, 754f }, new object[] { 2236f, 800f }, new object[] { 2900f, 754f } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257f, 750f }, new object[] { 2181f, 717f }, new object[] { 2257f, 716f }, new object[] { 2400f, 780f }, new object[] { 2900f, 754f } };
     private readonly HashSet<string> _bad = new();
     private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
     private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(12)));
@@ -20,8 +20,8 @@ public class MatchNowTests
         foreach (var (name, page) in MatchNows.Pages(w, h))
         {
             Inside(name, page, w, h);
-            var parts = page.Kids.Where(k => k.Key is not null and not "ground" and not "shade" and not "card" && k.Kids != null && k.Key != null).Where(k => MatchNowPlan.Parts.Contains(k.Key)).ToList();
-            Assert.Equal(MatchNowPlan.Parts.Length - 1, parts.Count);
+            var parts = page.Kids.Where(k => k.Key is not null and not "ground" and not "shade" and not "card" && k.Kids != null && k.Key != null).ToList();
+            Assert.Equal(MatchStage.Parts.Skip(1), parts.Select(k => k.Key));
             foreach (var a in parts) foreach (var b in parts)
                 if (a != b) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
@@ -55,8 +55,8 @@ public class MatchNowTests
     [Theory, MemberData(nameof(Sizes))]
     public void NothingLiesOnFmsPitch(float w, float h)
     {
-        var (px, py, pw, ph) = MatchNowPlan.Pitch(w);
-        foreach (var (name, f) in MatchNows.All()) foreach (string part in MatchNowPlan.Parts) Look(MatchNowPlan.Part(f, part, w, h), 0, 0, $"{name}/{part}");
+        var (px, py, pw, ph) = MatchStage.Hole(w, h);
+        foreach (var (name, f) in MatchNows.Stages().Where(s => s.Item2.View == "live")) foreach (string part in MatchStage.Parts) Look(MatchStage.Part(f, part, w, h), 0, 0, $"{name}/{part}");
         Said();
         void Look(Bx b, float x, float y, string at)
         {
@@ -66,19 +66,37 @@ public class MatchNowTests
         }
     }
 
+    // A part is made anew by its key, with nothing of another
     [Fact]
-    public void EveryPlayerOpensHisMatchAndOnlyYoursCanBeTold()
+    public void APartIsNamedAsItIsAskedFor()
     {
-        var f = MatchNows.Full(); f.OursHome = true;
+        foreach (var (name, f) in MatchNows.Stages()) foreach (string part in MatchStage.Parts) Assert.Equal(name + part, name + MatchStage.Part(f, part, 2257, 750).Key);
+    }
+
+    [Fact]
+    public void EveryPlayerOpensHisCardAndOnlyYoursCanBeTold()
+    {
+        var f = MatchNows.Full(); f.OursHome = true; var stage = MatchNows.Stage(f);
         foreach (var s in new[] { f.Home, f.Away }) foreach (var m in s.Men)
         {
-            var row = All(MatchNowPlan.Part(f, m.Home ? "team0" : "team1", 2258, 757)).Single(b => b.Do == "man:" + m.Id);
-            Assert.True(row.Lit);
-            var card = MatchNowCard.Build(f, row.Do, 2258, 757); Assert.NotNull(card);
-            Assert.Equal(m.Home ? 4 : 0, All(card).Count(b => b.Do?.StartsWith("say:") == true));
-            Assert.Contains(All(card), b => b.Do == "close" && b.W == 2258);
+            Assert.True(All(MatchStage.Part(stage, "pitch", 2257, 750)).Single(b => b.Do == "man:" + m.Id).Lit);
+            var card = MatchStage.Card(stage, m, new StageMan(), false, 2257, 750); var said = All(card).Where(b => b.Do?.StartsWith("say:") == true).Select(b => b.Do).ToList();
+            Assert.Equal(m.Home ? new[] { "sub", "role", "inst", "shout", "tweak" }.Select(x => $"say:{x}:{m.No}") : new[] { "say:oppo:" + m.No }, said);
+            Assert.Contains(All(card), b => b.Do == "close" && b.W == 2257);
+            Assert.DoesNotContain(All(MatchStage.Card(stage, m, new StageMan(), false, 2257, 750, false)), b => b.Do?.StartsWith("say:") == true);
         }
-        Assert.Null(MatchNowCard.Build(f, "man:0:98", 2258, 757)); Assert.Null(MatchNowCard.Build(new NowFacts(), "table", 2258, 757));
+        Assert.Null(f.Man("0:98")); stage.Table.Clear(); Assert.Null(MatchStage.Whole(stage, 2257, 750));
+    }
+
+    // Nathan 24 Dec 02:15 on the drawings: early on nothing stands there without anything in it
+    [Fact]
+    public void WhatHasNothingToShowYetGivesItsPlaceAway()
+    {
+        static string Heads(StageFacts f) => string.Join("|", MatchStage.Parts.Skip(3).Select(p => All(MatchStage.Part(f, p, 2257, 750)).First(b => !string.IsNullOrEmpty(b.Text)).Text.ToUpperInvariant()));
+        var early = MatchStages.Early(); Assert.Contains("THEIR DANGER MEN", Heads(early)); early.Now.Home.Heat.Pic = null; early.Now.Home.Net = null;
+        Assert.DoesNotContain(All(MatchStage.Part(early, "pitch", 2257, 750)), b => b.Do is "view:heat" or "view:passes"); Assert.Contains("KEEP AN EYE ON", Heads(MatchStages.Late()));
+        Assert.Equal(3, All(MatchStage.Part(MatchStages.Late(), "pitch", 2257, 750)).Count(b => b.Do?.StartsWith("view:") == true));
+        var late = MatchStages.Late().Now; var m = early.Now.Man("1:10"); Assert.True(MatchStage.Early(early.Now, m)); Assert.False(MatchStage.Early(late, late.Man("1:10")));
     }
 
     [Fact]
@@ -86,9 +104,9 @@ public class MatchNowTests
     {
         var f = MatchNows.Full(); var all = f.Home.Men.Concat(f.Away.Men).ToList();
         var most = all.OrderByDescending(m => m.V[NowRule.Pass]).First(); var least = all.OrderBy(m => m.V[NowRule.Lost]).First();
-        Assert.Equal((1, 1f), MatchNowCard.Rank(f, most, NowRule.Pass, false)); Assert.Equal(1, MatchNowCard.Rank(f, least, NowRule.Lost, true).Rank);
-        var none = all.First(m => m.V[NowRule.Key] == 0); Assert.Equal((0, 0f), MatchNowCard.Rank(f, none, NowRule.Key, false));
-        most.V[NowRule.Pass] = double.NaN; Assert.Equal((0, 0f), MatchNowCard.Rank(f, most, NowRule.Pass, false));
+        Assert.Equal((1, 100), (MatchStage.Place(all, most, NowRule.Pass, false), MatchStage.Pct(all, most, NowRule.Pass, false))); Assert.Equal(1, MatchStage.Place(all, least, NowRule.Lost, true));
+        var none = all.First(m => m.V[NowRule.Key] == 0); Assert.Equal(0, MatchStage.Pct(all, none, NowRule.Key, false));
+        most.V[NowRule.Pass] = double.NaN; Assert.Equal(0, MatchStage.Pct(all, most, NowRule.Pass, false));
     }
 
     [Theory]
@@ -178,7 +196,9 @@ public class MatchNowTests
     public void WhatTheDugoutSaysWithoutFmsMarks()
     {
         Assert.Equal("Hall scores", NowRule.Plain("<link=\"12\"><color=#fff>Hall</color></link> scores"));
-        Assert.Equal("Bournemouth move up to 2nd position. BOU 0 - 0 BUR", NowRule.Advice(new[] { "BOU", "0 - 0", "BUR", "Bournemouth move up to 2nd position" })); Assert.Equal("", NowRule.Advice(Array.Empty<string>()));
+        Assert.Equal(("Bournemouth move up to 2nd position", "BOU 0 - 0 BUR", false), NowRule.Tip(new[] { ("", "BOU"), ("", "0 - 0"), ("", "BUR"), ("Description", "Bournemouth move up to 2nd position") }));
+        Assert.Equal(("We've been wasteful.", "Play with more patience", true), NowRule.Tip(new[] { ("PersonIcon", ""), ("text", "We've been wasteful."), ("PersonIcon", ""), ("verb_text", "Apply"), ("text", "Play with more patience") }));
+        Assert.Equal("Remove Mark tightly", NowRule.Tip(new[] { ("Description", "They have found a way round it"), ("verb_text", "Remove"), ("text", "Mark tightly") }).Does); Assert.Equal(("", "", false), NowRule.Tip(Array.Empty<(string, string)>()));
     }
 
     [Fact]

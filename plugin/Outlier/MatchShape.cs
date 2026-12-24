@@ -43,8 +43,8 @@ internal static class MatchShape
     // FM's page and ours on it
     private sealed class Page
     {
-        public VisualElement Panel, First, Table, Pitch, Bar, Nav, Host, PopHost, Line; public TextElement Words, Who; public ClubView View, Pop;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, PopAt, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public Vector2 Moved; public string Open = "", Told; public int PopSeen; public bool Same;
+        public VisualElement Panel, First, Table, Pitch, Bar, Nav, Host, Line; public TextElement Words, Who; public ClubView View; public StageCard Card;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
@@ -70,12 +70,13 @@ internal static class MatchShape
     private static void Take(Page p)
     {
         Unveil(p); Dropped(p);
-        try { p.View?.Dispose(); p.Pop?.Dispose(); } catch { }
+        try { p.View?.Dispose(); } catch { }
+        p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
         p.Undo.Clear();
         p.PH = p.NavAt = 0; p.Dressed = false; p.SmallAt = -1; p.Nav = p.Bar = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
-        foreach (var e in new[] { p.Host, p.PopHost, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
-        p.View = p.Pop = null; p.Host = p.PopHost = null; p.Who = null; p.Told = null; p.Shown = p.Built = false; p.Open = "";
+        foreach (var e in new[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
+        p.View = null; p.Card = null; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = false;
     }
 
     public static void Tick(float now)
@@ -158,7 +159,7 @@ internal static class MatchShape
         else if (p.Shown && !there)
         {
             if (p.GoneAt < 0) p.GoneAt = now;
-            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; p.Host.style.display = DisplayStyle.None; Close(p); Dropped(p); }
+            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; p.Host.style.display = DisplayStyle.None; p.Card.Shut(); Dropped(p); }
         }
     }
 
@@ -251,8 +252,8 @@ internal static class MatchShape
         if (p.SmallAt >= 0) { if (_small++ < 12) Note($"room again after {(now - p.SmallAt) * 1000:0} ms"); p.SmallAt = -1; }
         p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; p.Wide = MatchShapePlan.Wide(w / k);
         if (p.Host == null) Mount(p);
-        var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; var b = p.PopHost.style; b.left = b.top = 0; b.width = all.width; b.height = all.height;
-        p.View.Zoom = p.Pop.Zoom = k; p.View.Show(MatchShapePlan.Build(s.F, w / k, h / k).Zoom(k)); s.New.Clear(); if (!p.Shown) p.Built = false; Close(p);
+        var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, all.width, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
+        p.View.Zoom = k; p.View.Show(MatchShapePlan.Build(s.F, w / k, h / k).Zoom(k)); s.New.Clear(); if (!p.Shown) p.Built = false; p.Card.Shut();
         if (_blinks < 3) Note($"{w:0} x {h:0} at {x:0},{y:0}: drawn {k:0.000} times as large");
     }
 
@@ -264,10 +265,9 @@ internal static class MatchShape
             var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
         }
-        p.Host = Layer("olr-match-shape"); p.PopHost = Layer("olr-match-shape-pop");
+        p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, _ => { });
         p.View = new ClubView("olr-match-shape-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
-        p.Pop = new ClubView("olr-match-shape-pop-view", Part, what => Clicked(p, what)); p.PopHost.Add(p.Pop.Root);
-        p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.PopHost);     // last: over FM's page, whose containers take the mouse
+        p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.Card.Host);     // last: over FM's page, whose containers take the mouse
         Drags(p);
     }
 
@@ -318,7 +318,7 @@ internal static class MatchShape
         var squad = m.Of(f.Home).Squad;
         if (squad.Version != s.Squad) { s.Squad = squad.Version; var l = squad.Rows.Select(q => q.Row as TypedValue).Where(v => v != null).ToList(); if (l.Count > 0) s.Men.Come(l); s.MenAt = -1; }
         s.Men.Tick(now, until, m, true);
-        if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.More(m, p.Open, true, now)) { s.Mark(MatchShapePlan.Parts); s.Mark("pop"); }
+        if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
         int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version;
         if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
         if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
@@ -415,17 +415,8 @@ internal static class MatchShape
                 s.New.Remove(k); s.Due[k] = now + (s.F.Waits ? 0.2f : 0.5f);
                 if (MatchShapePlan.Part(s.F, k, p.W / p.K, p.H / p.K) is { } part && p.View.Renew(part.Zoom(p.K))) break;
             }
-        if (p.Open == "") return;
-        if (p.PopSeen >= 0 && s.New.Contains("pop") && now > p.PopAt + 1) p.PopSeen = -1;
-        if (p.PopSeen < 0)
-        {
-            s.New.Remove("pop"); p.PopAt = now; var all = p.Panel.worldBound;
-            if (MatchNowCard.Build(s.M.F, p.Open, all.width / p.K, all.height / p.K, false) is not { } page) { Close(p); return; }
-            p.PopSeen = 0; p.Pop.Show(page.Zoom(p.K));
-        }
-        if (p.Pop.Pump(6) && p.PopHost.style.display != DisplayStyle.Flex) p.PopHost.style.display = DisplayStyle.Flex;
+        p.Card.Tick(s.M, now, false);
     }
-    private static void Close(Page p) { if (p.Open == "") return; p.Open = ""; p.PopHost.style.display = DisplayStyle.None; p.Pop.Show(new Bx { Kids = new() }); p.Pop.Pump(5); }
 
     // What waits, in the bar beside FM's Cancel, Undo and Confirm
     private static void Waits(Page p, State s)
@@ -446,8 +437,7 @@ internal static class MatchShape
         var q = what.Split(':'); int N(int i) => i < q.Length && int.TryParse(q[i], out int n) ? n : -1;
         switch (q[0])
         {
-            case "close": Close(p); break;
-            case "man": s.F.Picked = -1; p.Open = what; p.PopSeen = -1; break;
+            case "man": s.F.Picked = -1; p.Card.Press(what); break;
             case "pick": s.F.Picked = N(1); Soon(s, "eleven", "bench"); break;
             case "swap": Swapped(s, N(1), N(2)); break;
             case "role": _role = new Choice { No = N(2), With = q[1] == "1", From = Time.realtimeSinceStartup }; break;
@@ -541,7 +531,7 @@ internal static class MatchShape
             var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); Kept.Add(safe); Kept.Add(d);
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); Kept.Remove(safe); Kept.Remove(d); });
         }
-        Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
+        Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Card.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {
