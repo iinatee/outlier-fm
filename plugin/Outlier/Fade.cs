@@ -172,7 +172,7 @@ internal static class Fade
 
     private static void SwitchPostfix(BindableSwitchElement __instance, int index, bool isVisible)
     {
-        if (HubKeep.Quiet(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen
+        if (Closing.Gone || HubKeep.Quiet(__instance)) return;      // 0.19: a part of the Data Hub made ready beside the screen
         try { Picker.OnSwitch(__instance, index, isVisible); } catch { }
         if (!isVisible) return;
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17

@@ -41,9 +41,9 @@ def test_room_that_is_left_goes_to_the_words(name):
 
 def test_one_rule_for_how_a_column_stands():
     used = {c for v in pv.VIEWS for c, _, _ in v['columns']}
-    assert set(pv.WORDS) | set(pv.MONEY) | set(pv.DRAWN) | {pv.TAG} <= used            # nothing in the lists that no view has
+    assert set(pv.WORDS) | set(pv.MONEY) | set(pv.DRAWN) | {pv.TAG} | set(pv.GAP) <= used            # nothing in the lists that no view has
     assert pv.stands('age') == ('mid', False) and pv.stands('goals') == ('mid', False) and pv.stands('olr-area-vision') == ('mid', False)
-    assert pv.stands('position') == ('left', False) and pv.stands('scouted-best-role-ip') == ('left', True)
+    assert pv.stands('position') == ('gap', False) and pv.stands('scouted-best-role-ip') == ('left', True)
     assert pv.stands('transfer-value') == ('tag', False) and pv.stands('expected-assists-per90') == ('mid', True)
 
 

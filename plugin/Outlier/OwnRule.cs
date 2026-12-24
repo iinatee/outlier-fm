@@ -31,8 +31,8 @@ internal static class OwnRule
     }
 
     // Mid: a figure, in the middle under a heading in the middle. Tag: the value, its tag as wide as the column. Up: FM's cell writes a
-    // size smaller than the rest of the row, so its letters come up to it. A column that isn't in the list stands at the left, as FM has it.
-    internal readonly record struct Stand(bool Mid, bool Tag, bool Up);
+    // size smaller than the rest of the row, so its letters come up to it. Gap: words that keep clear of the next column. A column that isn't in the list stands at the left, as FM has it.
+    internal readonly record struct Stand(bool Mid, bool Tag, bool Up, bool Gap = false);
 
     // How far left of its column's middle a figure has to stand to be under the middle of its heading: FM keeps room for the sorting
     // arrow at the right of every heading. 0 where what was measured can't be right.
@@ -50,7 +50,7 @@ internal static class OwnRule
         {
             var p = raw.TrimEnd('\r').Split('|');
             if (p[0] == "view" && p.Length == 3 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int id)) b.Views.Add((id, p[2]));
-            else if (p[0] == "stand" && p.Length == 4) b.Stands[p[1]] = new(p[2] == "mid", p[2] == "tag", p[3] == "1");
+            else if (p[0] == "stand" && p.Length == 4) b.Stands[p[1]] = new(p[2] == "mid", p[2] == "tag", p[3] == "1", p[2] == "gap");
             else if (p[0] == "head" && p.Length == 4)
             {
                 if (p[1] == "*") b.Everywhere[p[2]] = p[3];
@@ -141,7 +141,7 @@ internal static class OwnRule
     internal static Money Parse(string t)
     {
         var m = Cash.Match((t ?? "").Trim());
-        if (!m.Success) return NoMoney;
+        if (!m.Success || m.Groups["a"].Value.Contains('(')) return NoMoney;      // "(£1)" is FM's "none" for a price: less than nothing
         double v = Figure(m.Groups["n"].Value.Trim());
         if (double.IsNaN(v)) return NoMoney;
         v *= m.Groups["m"].Value.ToUpperInvariant() switch { "K" => 1e3, "M" => 1e6, "B" or "BN" => 1e9, _ => 1 };
@@ -193,29 +193,48 @@ internal static class OwnRule
 
     private static readonly Regex Part = new(@"(\d+)\s*(year|yr|month|mth|week|wk|day)s?\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-    // "2 years, 3 months" in a column's width, red for the last six months and amber for the last year. Words that aren't English
+    // "2 years, 83 days" in a column's width, in whole months, red for the last six and amber for the last twelve. What is written here is
+    // read again when the view changes, so it must come out the same (0.21.0 gave "1 year" for one and 264 days, amber the second time).
+    // Words that aren't English
     // stay as they are.
     internal static Said TimeLeft(string t)
     {
         t = (t ?? "").Trim();
         if (t == "" || t.ToUpperInvariant() is "N/A" or "-") return Said.None;      // no club, no contract
-        double months = 0; int years = 0, rest = 0, n = 0; string small = null;
+        double months = 0; int n = 0; string small = null;
         foreach (Match m in Part.Matches(t))
         {
             int v = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture); n++;
             switch (char.ToLowerInvariant(m.Groups[2].Value[0]))
             {
-                case 'y': months += 12 * v; years += v; break;
-                case 'm': months += v; rest += v; break;
+                case 'y': months += 12 * v; break;
+                case 'm': months += v; break;
                 case 'w': months += v / 4.345; small ??= v + (v == 1 ? " week" : " weeks"); break;
                 default: months += v / 30.4; small ??= v + (v == 1 ? " day" : " days"); break;
             }
         }
         if (n == 0) return new(t, Tone.Plain);
-        var tone = months <= 6 ? Tone.Bad : months <= 12 ? Tone.Warn : Tone.Plain;
-        string y = years + (years == 1 ? " yr" : " yrs"), mo = rest + (rest == 1 ? " mth" : " mths");
-        if (years > 0) return new(rest > 0 ? y + " " + mo : years + (years == 1 ? " year" : " years"), tone);
-        return new(rest > 0 ? rest + (rest == 1 ? " month" : " months") : small, tone);
+        int whole = (int)Math.Floor(months + 1e-6), years = whole / 12, rest = whole % 12;
+        var tone = whole <= 6 ? Tone.Bad : whole <= 12 ? Tone.Warn : Tone.Plain;
+        if (whole < 1) return new(small ?? t, tone);
+        if (years == 0) return new(rest + (rest == 1 ? " month" : " months"), tone);
+        return new(rest == 0 ? years + (years == 1 ? " year" : " years") : years + (years == 1 ? " yr " : " yrs ") + rest + (rest == 1 ? " mth" : " mths"), tone);
+    }
+
+    // One amount as FM writes short ones: "£5,750,000" is £5.75M. "N/A" is a dash, as in our own columns; other words stay.
+    internal static Said Amount(string t)
+    {
+        t = (t ?? "").Trim();
+        if (t.ToUpperInvariant() is "" or "N/A" or "-") return Said.None;
+        var m = Parse(t);
+        return new(m.Known && m.Year == 0 ? Short(m.Value, m) : t, Tone.Plain);
+    }
+
+    // A share under a heading with "%": FM writes 51% in one column and 37 in the next
+    internal static string Share(string t)
+    {
+        t = (t ?? "").Trim();
+        return t.Length is > 0 and <= 3 && int.TryParse(t, NumberStyles.None, CultureInfo.InvariantCulture, out int v) && v <= 100 ? t + "%" : t;
     }
 
     // How many clubs are after him

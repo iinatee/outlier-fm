@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.21.0";
+    public const string Version = "0.21.2";
 
     internal static ManualLogSource L;
 
@@ -99,6 +99,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("KeepTabs")) try { HubKeep.Install(h); }   // 0.19: before Fade, which asks it whether a part was kept
         catch (Exception e) { Out.Line("hubkeep: could not install, FM makes the Data Hub's parts anew at every change: " + Settings.FirstLine(e.Message)); }
+        try { Closing.Install(h); }   // 0.21
+        catch (Exception e) { Out.Line("closing: could not install, FM's log may show faults as it closes: " + Settings.FirstLine(e.Message)); }
         try { Fade.Install(h); }
         catch (Exception e) { Out.Line("fade: could not install, no transitions: " + e); }
         try { ScreenTime.Install(h); }

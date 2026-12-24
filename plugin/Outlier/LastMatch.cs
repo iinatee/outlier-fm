@@ -341,7 +341,7 @@ internal static class LastMatch
             string no = from[i] == null ? "" : g.Shirts[i] ?? "";
             if (no != "") { var l = Put(plot, no, at[i].x, at[i].y, 2f * radius + 10f, 18f, radius + 0.5f, ink, TextAnchor.MiddleCenter, true); if (!seen[i]) l.style.opacity = 0.5f; }
         }
-        Names(g, plot, at, seen);
+        Names(g, plot, at, seen, links, radius);
         return true;
     }
 
@@ -385,29 +385,35 @@ internal static class LastMatch
         }
     }
 
-    // Beside each player where it lies over no other and over no name (NameSpots); in a crowd one may be left out: FM's tooltip has it
-    private static void Names(G g, VisualElement plot, Vector2[] at, bool[] seen)
+    // Beside each player where it lies over no other and over no name, and across no line if there is such a place (NameSpots; the first
+    // test version of 0.21 looked at no lines: "Rodić" lay across a pass). Where a line can't be helped it stops behind the name; in a crowd one may be left out: FM's tooltip has it
+    private static void Names(G g, VisualElement plot, Vector2[] at, bool[] seen, List<LastMatchPlan.Link> links, float radius)
     {
         if (g.Who == null) return;
+        float mark = 2f * radius + 4f; var lines = new List<NameSpots.Line>();
+        foreach (var l in links) if (seen[l.A] && seen[l.B]) lines.Add(new(at[l.A].x, at[l.A].y, at[l.B].x, at[l.B].y, LastMatchPlan.Thick(l.Level, radius)));
         int n = Math.Min(at.Length, g.Who.Length); float[] x = new float[n], y = new float[n], w = new float[n], h = new float[n]; var said = new string[n];
         for (int i = 0; i < n; i++)
         {
             said[i] = seen[i] ? OfferFigures.Surname(g.Who[i].Who?.Name ?? "") : "";
-            x[i] = at[i] == default ? -1000f : at[i].x - NameSpots.Mark / 2f; y[i] = at[i].y - NameSpots.Mark / 2f;
+            x[i] = at[i] == default ? -1000f : at[i].x - mark / 2f; y[i] = at[i].y - mark / 2f;
             w[i] = said[i] == "" ? 0f : LastMatchPlan.Wide(said[i], NameSize) + 4f; h[i] = 16f;
         }
-        var side = NameSpots.Place(x, y, w, h, g.W, g.E.layout.y + g.H);
+        var side = NameSpots.Place(x, y, w, h, g.W, g.E.layout.y + g.H, lines, mark);
         for (int i = 0; i < n; i++)
         {
             if (said[i] == "" || side[i] == NameSpots.None) continue;
-            var o = NameSpots.At(side[i], w[i], h[i]); float mid = x[i] + o.X + w[i] / 2f, high = y[i] + o.Y + h[i] / 2f;
-            var align = side[i] is NameSpots.Right or 4 or 5 ? TextAnchor.MiddleLeft : side[i] is NameSpots.Left or 6 or 7 ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
+            var o = NameSpots.At(side[i], w[i], h[i], mark); float mid = x[i] + o.X + w[i] / 2f, high = y[i] + o.Y + h[i] / 2f;
+            var align = side[i] is NameSpots.Right or 4 or 5 or 8 or 9 ? TextAnchor.MiddleLeft : side[i] is NameSpots.Left or 6 or 7 or 10 or 11 ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
             var l = Put(plot, said[i], align == TextAnchor.MiddleLeft ? x[i] + o.X + 2f : align == TextAnchor.MiddleRight ? x[i] + o.X + w[i] - 2f : mid, high, w[i] + 40f, 18f, NameSize, Strong, align, true);
             l.style.textShadow = new TextShadow { offset = Vector2.zero, blurRadius = 3f, color = Ground };
+            if (NameSpots.Across(x[i] + o.X, y[i] + o.Y, w[i], h[i], lines) <= 0f) continue;
+            var plate = l.style; plate.left = x[i] + o.X; plate.width = w[i]; plate.top = y[i] + o.Y; plate.height = h[i]; plate.unityTextAlign = TextAnchor.MiddleCenter; plate.backgroundColor = Behind;
         }
     }
 
     private const float NameSize = 12.5f;
+    private static readonly Color Behind = new(0x17 / 255f, 0x21 / 255f, 0x2C / 255f, 0.88f);      // the pitch's own, over a line
 
     // ---- what is round a graph: its tile, the room for its sentence, the clubs' names ----
     private static void Around(G g)
@@ -527,14 +533,14 @@ internal static class LastMatch
         g.Say.text = words;
     }
 
-    // At the right end of the tile's title, short of FM's arrow
+    // At the right end of the tile's title, where the graph under it ends
     private static VisualElement Head(G g)
     {
         var frame = g.Tile?.Q("title area frame", (string)null);
         if (frame == null) return null;
         frame.Q(CapName, (string)null)?.RemoveFromHierarchy();
         var row = new VisualElement { name = CapName, pickingMode = PickingMode.Ignore };
-        var s = row.style; s.position = Position.Absolute; s.right = 30f; s.top = 0f; s.bottom = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
+        var s = row.style; s.position = Position.Absolute; s.right = 14f; s.top = 0f; s.bottom = 0f; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center;
         frame.hierarchy.Add(row);
         return row;
     }
@@ -845,23 +851,24 @@ internal static class LastMatch
             if (shots[i] is > 0f) { any++; most = MathF.Max(most, xg[i] ?? 0f); }
         }
         if (read == 0) { g.Cells = null; return false; }                      // FM's texts aren't written yet
-        float k = g.W / LastMatchPlan.Across, v = g.H / LastMatchPlan.Deep, c = g.W / 2f, w = g.W, h = g.H; var ours = Ours;
+        // as high as the pitches beside it, which keep a pitch's shape
+        float h = MathF.Min(g.H, g.W / 105f * 68f), y0 = (g.H - h) / 2f, k = g.W / LastMatchPlan.Across, v = h / LastMatchPlan.Deep, c = g.W / 2f, w = g.W; var ours = Ours;
         var plot = Plot(g, p =>
         {
-            Fill(p, 0f, 0f, w, h, Ground);
+            Fill(p, 0f, y0, w, h, Ground);
             for (int i = 0; i < 13; i++)
             {
                 if (!(shots[i] > 0f)) continue;
-                var z = LastMatchPlan.Cells[i]; ours.a = LastMatchPlan.Tint(xg[i] ?? 0f, most); Fill(p, z.X * k + 1f, z.Y * v + 1f, z.W * k - 2f, z.H * v - 2f, ours);
+                var z = LastMatchPlan.Cells[i]; ours.a = LastMatchPlan.Tint(xg[i] ?? 0f, most); Fill(p, z.X * k + 1f, y0 + z.Y * v + 1f, z.W * k - 2f, z.H * v - 2f, ours);
             }
             p.strokeColor = Line; p.lineWidth = 1.2f;
-            Edge(p, 0.6f, 0.6f, w - 1.2f, h - 1.2f); Edge(p, c - 20.16f * k, 0.6f, 40.32f * k, 16.5f * v); Edge(p, c - 9.16f * k, 0.6f, 18.32f * k, 5.5f * v);
-            p.strokeColor = Hex(0xDFE5EB); p.lineWidth = 3f; Ln(p, c - 3.66f * k, 1.5f, c + 3.66f * k, 1.5f);
+            Edge(p, 0.6f, y0 + 0.6f, w - 1.2f, h - 1.2f); Edge(p, c - 20.16f * k, y0 + 0.6f, 40.32f * k, 16.5f * v); Edge(p, c - 9.16f * k, y0 + 0.6f, 18.32f * k, 5.5f * v);
+            p.strokeColor = Hex(0xDFE5EB); p.lineWidth = 3f; Ln(p, c - 3.66f * k, y0 + 1.5f, c + 3.66f * k, y0 + 1.5f);
         });
         for (int i = 0; i < 13; i++)
         {
             if (!(shots[i] > 0f)) continue;
-            var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = (z.Y + z.H / 2f) * v, tall = z.H * v; bool low = tall < 44f, one = tall < 34f;
+            var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool low = tall < 44f, one = tall < 34f;
             string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
             if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : "  " + q), x, y, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
             Put(plot, n, x, y - (low ? 7f : 8f), z.W * k, 24f, low ? 15f : 19f, Dot, TextAnchor.MiddleCenter, true);
@@ -920,7 +927,13 @@ internal static class LastMatch
         if (g.Faces >= 11) return;
         g.Faces = 0;
         var pics = UQueryExtensions.Query(list, "PersonPicture", (string)null).ToList();
-        for (int i = 0; i < pics.Count; i++) { pics[i].style.display = DisplayStyle.None; g.Faces++; }
+        for (int i = 0; i < pics.Count; i++)
+        {
+            // with the round plate FM puts behind a face, which stayed as a grey circle (0.21's first test version), and its place
+            VisualElement all = pics[i];
+            for (int k = 0; k < 2 && all.hierarchy.parent is { } up && up.hierarchy.childCount == 1 && up.name is null or ""; k++) all = up;
+            all.style.display = DisplayStyle.None; g.Faces++;
+        }
     }
 
     private static StreamedTable Table(VisualElement list)
@@ -1004,7 +1017,7 @@ internal static class LastMatch
             {
                 home = Dump.Plain(o.Home.text ?? ""); away = Dump.Plain(o.Away?.text ?? "");
                 VisualElement up = o.Tile;
-                for (int i = 0; up != null && i < 40 && result == null; i++) { if (up.name == "GridLayoutElementContent") { for (int k = 0; up != null && k < 14 && result == null; k++) { up = up.hierarchy.parent; result = up?.Q(Prefix + "result", (string)null)?.TryCast<TextElement>(); } break; } up = up.hierarchy.parent; }
+                for (int i = 0; up != null && i < 40 && result == null; i++) { if (up.name == "GridLayoutElementContent") { for (int k = 0; up != null && k < 24 && result == null; k++) { up = up.hierarchy.parent; result = up?.Q(Prefix + "result", (string)null)?.TryCast<TextElement>(); } break; } up = up.hierarchy.parent; }
             }
         return LastMatchPlan.Match(line, home, away, Dump.Plain(result?.text ?? ""));
     }

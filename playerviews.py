@@ -24,7 +24,8 @@ checks that it is up to date. Imported at the end of patches.py."""
 import copy
 import os
 
-from engine import GAMEWORLD, GP_T, TABLE_FACTORIES, TABLE_VIEWS, patch, vs
+import finances
+from engine import GAMEWORLD, GLOBAL, GP_T, TABLE_FACTORIES, TABLE_VIEWS, Tree, patch, vs
 from negotiation import _bare, _kind
 from navigation import _new_object, _preload
 from overview import TYPES, Build, _fn, _swap_arg
@@ -48,6 +49,7 @@ CELLS = {
     'cost': ('WageCashCell', '6d8a39e7b2fd7924db0b38213493e349'),
     'demand': ('StandardLabelCellCashShort_reg14px-bold', '09f442a0c8c9eec4aa6a94e4c05d70ef'),
 }
+STARS = 'stats-star ratings'      # FM's stars, with its own question whether there are any
 LABEL_CELL = '275b9570'      # FM's plain text cell (the first of its number; the rest is read from FM's own rows)
 
 # ---------------------------------------------------------------- the columns FM doesn't have
@@ -131,11 +133,12 @@ WORDS = {'portrait-name': 3, 'club-player-search': 2, 'position': 3, 'scouted-be
 MONEY = ('asking-price', 'min-fee-release-clause', 'context-contract-weekly-wage', 'olr-demand', 'olr-cost', 'scouting-costs')
 DRAWN = ('inf-recruitment', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge', 'form')
 TAG = 'transfer-value'
+GAP = ('club-player-search', 'position')      # long ones ran up to the next column's words
 
 
 def stands(c):
-    """mid: a figure; tag: the value; left: the rest. Then whether its letters, a size smaller in FM's cell, come up to the row's"""
-    how = 'tag' if c == TAG else 'left' if c in WORDS or c in MONEY or c in DRAWN else 'mid'
+    """mid: a figure; tag: the value; gap: words that keep clear of the next column; left: the rest. Then whether its letters, a size smaller in FM's cell, come up to the row's"""
+    how = 'tag' if c == TAG else 'gap' if c in GAP else 'left' if c in WORDS or c in MONEY or c in DRAWN else 'mid'
     return how, c == 'scouted-best-role-ip' or c.endswith('per90')      # FM's cells for these (RoleValueTextCell, StandardFractionLabelCell)
 
 
@@ -153,7 +156,7 @@ VIEWS = [
                              APPS, goals(), assists(), VALUE, WAGE, LEFT, SAYS],
          _ids(assists(), goals(), APPS, NATION, LEFT, ('tactical-effectiveness-gauge',), RATING, WAGE, ROLE, SAYS)),
     view('Transfers', 18425, [CLUB, POSITION, AGE, ABILITY, VALUE, ('asking-price', 94, 'Asking price'),
-                              ('min-fee-release-clause', 98, 'Release clause'), WAGE[:1] + (96, 'Wage'), ('olr-demand', 116, None), ('olr-cost', 100, None), LEFT,
+                              ('min-fee-release-clause', 88, 'Release clause'), WAGE[:1] + (96, 'Wage'), ('olr-demand', 116, None), ('olr-cost', 100, None), LEFT,
                               ('olr-clubs', 86, None), ('transfer-status', 135, 'Transfer status'), ('work-permit-required', 96, 'Work permit'), SAYS],
          _ids(('work-permit-required',), ('olr-clubs',), ('transfer-status',), WAGE, ('min-fee-release-clause',), SAYS)),
     view('Prospects', 25079, [NATION, CLUB, POSITION, ROLE, AGE, ABILITY, POTENTIAL, ('olr-grow', 96, None), CHARACTER,
@@ -331,6 +334,15 @@ class Cell:
         f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode())))
         there, none = self.b._either(rid, ()); return self._named(none, there, path)
 
+    def if_stars(self, ctx, path):
+        """the same for a range of stars, asked as FM's own star cell asks it (its first side draws the stars): the plain switch never saw
+        one, so Room to grow was a dash for players whose stars stood beside it (Nathan's test save, 24 Dec)"""
+        t = Tree(ctx.other(GLOBAL)[STARS]); at = [r for r in t.refs if _kind(t, r) == 'BindableSwitchElement']
+        if len(at) != 1: raise Unexpected(f'{STARS}: {len(at)} switches')
+        rid = _bare(self.t, t, at[0], self.host, self.b._id(), []); f = _fn(_data(self.t, rid)['Binding']); a = bytes(f['m_argumentBytes'])
+        for i, p in enumerate((path, path + '.MaxValue')): a = _swap_arg(a, GP_T, b'\x01' + vs(p.encode()), i)
+        f['m_argumentBytes'] = list(a); there, none = self.b._either(rid, ()); return self._named(none, there, path)
+
     def _named(self, none, there, path):
         self.t.refs[self.t.refs[there]['data']['m_Parent']['rid']]['data']['m_Classes'] = []
         for r in (none, there): self.t.refs[r]['data']['m_Classes'] = []
@@ -362,7 +374,7 @@ def cells(ctx):
     # potential less ability, in FM's half stars
     c = Cell(ctx, b, CELLS['grow'][0], 'now', 'later'); c.shown()
     for k in ('now', 'later'):
-        there = c.if_there(k)[1]; c.unseen(there, 'olr-in-' + k, b.words(there, '[%number#1]|[%number#2]', values=(k + '.MinValue', k + '.MaxValue')))
+        there = c.if_stars(ctx, k)[1]; c.unseen(there, 'olr-in-' + k, b.words(there, '[%number#1]|[%number#2]', values=(k + '.MinValue', k + '.MaxValue')))
     done.append(c)
     # the asking price (else the top of the range) and a year of the most he would want (else of what he has now)
     c = Cell(ctx, b, CELLS['cost'][0], 'range', 'high', 'wage'); c.shown(); there = c.if_there('range')[1]
@@ -404,6 +416,7 @@ def data():
     out = ['# Made by playerviews.py: python playerviews.py']
     out += [f'view|{v["fm"]}|{v["name"]}' for v in VIEWS]
     out += [f'head|*|{c}|{x[0]}' for c, x in COLUMNS.items()]
+    out += [f'head|*|{c}|{h}' for c, h in finances.HEADS.items()]
     out += [f'head|{v["fm"]}|{c}|{h}' for v in VIEWS for c, _, h in v['columns'] if h]
     for c in sorted({c for v in VIEWS for c, *_ in v['columns']}):
         how, up = stands(c)

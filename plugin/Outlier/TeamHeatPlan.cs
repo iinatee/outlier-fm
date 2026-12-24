@@ -112,6 +112,7 @@ internal sealed class TeamHeatPlan
         if (!(most > 0f)) return null;
         int high = rows * Fine, wide = cols * Fine; var f = Smooth(cells, rows, cols); var o = new byte[high * wide * 4];
         uint top = Top(rgb);
+        foreach (float step in From) { Plain(f, high, wide, step * most, 0.012f * most, true); Plain(f, high, wide, step * most, 0.012f * most, false); }
         for (int r = 0; r < high; r++)
             for (int c = 0; c < wide; c++)
             {
@@ -133,6 +134,35 @@ internal sealed class TeamHeatPlan
         // what isn't seen has the colour too, or the picture's edges darken as it is drawn larger
         for (int i = 0; i < o.Length; i += 4) if (o[i + 3] == 0) { o[i] = (byte)(rgb >> 16); o[i + 1] = (byte)(rgb >> 8); o[i + 2] = (byte)rgb; }
         return o;
+    }
+
+    // No specks: a patch of a step smaller than 0.4% of the pitch (a throw-in, a corner taken twice) goes back to the step round it, and a
+    // hole as small is filled. They say nothing about where a team played, and made the picture look dirty (0.21's first test version).
+    internal const float Speck = 0.004f;
+
+    private static void Plain(float[] f, int high, int wide, float step, float clear, bool above)
+    {
+        int few = (int)(Speck * f.Length), n = 0; var been = new bool[f.Length]; var queue = new int[f.Length]; float to = above ? step - clear : step + clear;
+        void Next(int i, bool band)                                           // the patch itself, or the band round it that is nearly over the step
+        {
+            if (been[i] || !(above ? band ? f[i] > to && f[i] <= step : f[i] > step : band ? f[i] < to && f[i] >= step : f[i] < step)) return;
+            been[i] = true; queue[n++] = i;
+        }
+        void Round(int i, bool band)
+        {
+            int c = i % wide;
+            if (c > 0) Next(i - 1, band); if (c < wide - 1) Next(i + 1, band); if (i >= wide) Next(i - wide, band); if (i < f.Length - wide) Next(i + wide, band);
+        }
+        for (int s = 0; s < f.Length; s++)
+        {
+            n = 0; Next(s, false);
+            if (n == 0) continue;
+            for (int at = 0; at < n; at++) Round(queue[at], false);
+            if (n >= few) continue;
+            // its soft edge goes with it, or a pale ring stays; not far, for the edge of a large patch may be near
+            for (int ring = 0, from = 0; ring < Fine; ring++) { int end = n; for (int k = from; k < end; k++) Round(queue[k], true); from = end; }
+            for (int k = 0; k < n; k++) f[queue[k]] = to;
+        }
     }
 
     // Finer by Fine each way, without corners (cubic B-spline, one way and then the other)

@@ -23,7 +23,7 @@ namespace Outlier;
 internal static class RoleMap
 {
     private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Grown = 4f, Longest = 0.05f;
-    private const double Budget = 1.0, Unseen = 4.0;       // milliseconds a frame for reading a picture; while the card is still out of sight
+    private const double Budget = 1.0, Unseen = 2.0;       // milliseconds a frame for reading pictures, both pitches together; while the card is still out of sight
 
     // what a role does, as FM's picture has it: shares of the pitch, on the side FM drew it
     private sealed class Run
@@ -31,6 +31,23 @@ internal static class RoleMap
         public string Name;
         public (float X, float Y)[] My, Ball; public readonly List<(float X, float Y)[]> Men = new();
         public float Seconds; public bool Keeper;          // the last of the men is the goalkeeper
+        // as read; the ways are worked out from it beside the game, once (Whole)
+        public List<Leg> MyLegs, BallLegs, KeeperLegs; public readonly List<List<Leg>> MenLegs = new(); public int Steps; public float End, Wide, High; private bool _whole;
+        public bool Empty => MyLegs == null && KeeperLegs == null;
+        public int Mates => MenLegs.Count + (MyLegs != null && KeeperLegs != null ? 1 : 0);
+
+        public void Whole()
+        {
+            lock (MenLegs)
+            {
+                if (_whole) return; Men.Clear();
+                (float X, float Y)[] Of(List<Leg> l) => l == null ? null : Way(l, End, Steps, Wide, High);
+                foreach (var l in MenLegs) Men.Add(Of(l));
+                My = Of(MyLegs ?? KeeperLegs); Ball = Of(BallLegs);                       // a goalkeeper's own in possession is only "Keeper"
+                if (MyLegs != null && KeeperLegs != null) { Men.Add(Of(KeeperLegs)); Keeper = true; }
+                _whole = true;
+            }
+        }
     }
 
     private sealed class Map
@@ -100,19 +117,30 @@ internal static class RoleMap
             float step = Mathf.Min(now - _last, Longest); _last = now;                 // after a long frame of FM's the men go on from where they were
             bool look = now >= _look; if (look) { _look = now + 0.1f; Look(now); }
             _shape?.Pump(System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000);
+            // one part of the work a frame: in 0.21.0 both pictures were read in one, 8.4 ms at the first opening
+            long read = Stamp() + (long)((Time.realtimeSinceStartup - _from < 0.3f ? Unseen : Budget) / 1000 * System.Diagnostics.Stopwatch.Frequency); bool put = false;
             foreach (var m in Maps)
             {
-                if (m.Box == null) { if (!Build(m)) continue; m.Changed = now; }
+                if (m.Box == null) { long a = Stamp(); if (!Build(m)) continue; m.Changed = now; Took(0, a); break; }
                 Which(m, now, look);
-                if (m.At != null) Read(m);
+                if (m.At != null && Stamp() < read) { long a = Stamp(); Read(m, read); Took(1, a); }
                 if (m.Turn && m.Next != null) Lay(m);
-                if (m.Job is { IsCompleted: true } job) { m.Job = null; if (job.IsFaulted) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(job.Exception.InnerException?.Message)); } else Put(m, job.Result); }
+                if (!put && m.Job is { IsCompleted: true } job) { put = true; long a = Stamp(); m.Job = null; if (job.IsFaulted) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(job.Exception.InnerException?.Message)); } else Put(m, job.Result); Took(2, a); }
                 if (m.Now == null) continue;
                 m.Clock += step; Move(m);
+            }
+            if (!_timed && Maps.Count > 1 && Maps.All(m => m.Now != null && m.Job == null && !m.Turn))
+            {
+                _timed = true;
+                Out.Line($"rolemap: first opening, the longest at once: building {Most[0]:0.0} ms, reading {Most[1]:0.0}, onto the pitch {Most[2]:0.0}; shown after {(now - _from) * 1000f:0} ms");
             }
         }
         catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(e.Message)); Drop(); }
     }
+
+    private static readonly double[] Most = new double[3]; private static bool _timed;
+    private static long Stamp() => System.Diagnostics.Stopwatch.GetTimestamp();
+    private static void Took(int part, long from) { double ms = (Stamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; if (ms > Most[part]) Most[part] = ms; }
 
     private static void Look(float now)
     {
@@ -231,7 +259,7 @@ internal static class RoleMap
     {
         m.Settled = true; m.At = null; m.Before = run.Name;
         m.Fm.m_isPlayerEnabled = false;                    // FM's own pitch is unseen: it needn't move
-        if (run.My == null) { Clear(m); return; }
+        if (run.Empty) { Clear(m); return; }
         if (m.Next == run) return;
         m.Next = run; Lay(m);
     }
@@ -239,32 +267,29 @@ internal static class RoleMap
     // FM's picture of the role: a layer for each man, "Outfield Focus" for the one whose role it is; a goalkeeper's own in possession is only "Keeper"
     private sealed class Reading
     {
-        public Run To; private AnimationData _from; private int _at, _n; private float _wide, _high, _end; private (float X, float Y)[] _keeper; private bool _none;
+        public Run To; private AnimationData _from; private int _at; private bool _none;
 
         public static Reading Of(AnimationData d, string name)
         {
-            var r = new Reading { To = new Run { Name = name }, _from = d, _wide = d.Width, _high = d.Height, _end = (float)d.OutPoint };
+            var o = new Run { Name = name, Wide = d.Width, High = d.Height, End = (float)d.OutPoint }; var r = new Reading { To = o, _from = d };
             float rate = d.FrameRate;
-            r._none = d.Layers == null || !(r._wide > 0 && r._high > 0 && r._end > 1 && rate > 0);
+            r._none = d.Layers == null || !(o.Wide > 0 && o.High > 0 && o.End > 1 && rate > 0);
             if (r._none) return r;
-            r.To.Seconds = r._end / rate; r._n = Mathf.Clamp(Mathf.RoundToInt(r._end / 2f), 8, 120);
+            o.Seconds = o.End / rate; o.Steps = Mathf.Clamp(Mathf.RoundToInt(o.End / 2f), 8, 120);
             return r;
         }
 
         // some of it; true when it is whole
-        public bool More(double budget)
+        public bool More(long until)
         {
             if (_none) return true;
-            long until = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(budget / 1000 * System.Diagnostics.Stopwatch.Frequency);
             var layers = _from.Layers;
             while (_at < layers.Count)
             {
                 Layer(layers[_at++]);
-                if (System.Diagnostics.Stopwatch.GetTimestamp() > until) break;
+                if (Stamp() > until) break;
             }
-            if (_at < layers.Count) return false;
-            if (To.My == null) To.My = _keeper; else if (_keeper != null) { To.Men.Add(_keeper); To.Keeper = true; }
-            return true;
+            return _at >= layers.Count;
         }
 
         private void Layer(FM.UI.Bodymovin.Layer l)
@@ -275,16 +300,15 @@ internal static class RoleMap
             if (!me && !ball && !keeper && !name.Contains("Outfield")) return;
             var legs = Legs(l.Transform);
             if (legs.Count == 0) return;
-            var way = Way(legs, _end, _n, _wide, _high);
-            if (me) To.My = way; else if (ball) To.Ball = way; else if (keeper) _keeper = way; else To.Men.Add(way);
+            if (me) To.MyLegs = legs; else if (ball) To.BallLegs = legs; else if (keeper) To.KeeperLegs = legs; else To.MenLegs.Add(legs);
         }
     }
 
-    private static void Read(Map m)
+    private static void Read(Map m, long until)
     {
-        if (!m.At.More(Time.realtimeSinceStartup - _from < 0.3f ? Unseen : Budget)) return;
+        if (!m.At.More(until)) return;
         var run = m.At.To; Known[run.Name] = run;
-        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.My == null ? "no player" : "player")}, {run.Men.Count} mates, {(run.Ball == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {(m.Middle ? "middle" : m.Side)}, position {m.Mask}, role {m.Role:0}");
+        if (_lines++ < 60) Out.Line($"rolemap: {run.Name}: {(run.Empty ? "no player" : "player")}, {run.Mates} mates, {(run.BallLegs == null ? "no ball" : "ball")}, {run.Seconds:0.0} s, side {(m.Middle ? "middle" : m.Side)}, position {m.Mask}, role {m.Role:0}");
         Settle(m, run);
     }
 
@@ -379,7 +403,7 @@ internal static class RoleMap
 
     private static Laid Work(Run r, int[] eleven, int mask, int side, bool centre, bool with, float w, float h)
     {
-        var o = new Laid { Of = r }; var men = r.Men; var my = r.My; var ball = r.Ball;
+        r.Whole(); var o = new Laid { Of = r }; var men = r.Men; var my = r.My; var ball = r.Ball;
         // everybody starts from his place in the formation shown; is that not known, or he isn't in it, only his side of the pitch counts
         RoleShape.Scene fit = null;
         try { if (eleven != null) fit = RoleShape.Fit(my, ball, men, r.Keeper, eleven, mask, with); } catch (Exception e) { o.Said = "the formation: " + Settings.FirstLine(e.Message); }

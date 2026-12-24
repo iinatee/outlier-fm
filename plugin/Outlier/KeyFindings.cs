@@ -374,6 +374,7 @@ internal static class KeyFindings
         catch { }
         Out.Line("keyfindings: unmounted (" + why + ")");
         _grid = _root = _content = _switch = _host = _head = _sv = _next2 = null;
+        _headOf = null; _headIn = IntPtr.Zero;
         _rulerName = _rulerStat = null;
         _pin = _pinNext = null;
         _steps = null;
@@ -445,6 +446,7 @@ internal static class KeyFindings
 
     private static void Enforce(float now)
     {
+        if (_headOf != null && (HubHeader.Words?.Pointer ?? IntPtr.Zero) != _headIn) Head(_headOf);      // the head's line has come, or gone
         int n = _grid.hierarchy.childCount;
         for (int i = 0; i < n; i++)
         {
@@ -862,13 +864,22 @@ internal static class KeyFindings
         Perf.PartSince("kf-build", t0);
     }
 
+    private static Model _headOf; private static IntPtr _headIn;
+
     private static void Head(Model m)
     {
         // Sized to fit the tab on one screen at Nathan's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
-        var head = _head;
+        _headOf = m;
+        var hub = HubHeader.Words;                                          // 0.21: on the Data Hub's own line, beside the colour key
+        _headIn = hub?.Pointer ?? IntPtr.Zero;
+        _head.Clear();
+        _head.style.display = hub == null ? DisplayStyle.Flex : DisplayStyle.None;
+        _sv.style.marginTop = hub == null ? 0f : 6f;
+        var head = hub ?? _head;
         head.Clear();
         string comp = m.Competition.Replace(", ", " \u00b7 ");
-        Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
+        if (hub != null) Lbl(head, comp, 17, Text, true);                   // the club is named in the bar above
+        else Lbl(head, string.IsNullOrEmpty(_team) || comp.StartsWith(_team) ? comp : _team + " \u00b7 " + comp, 14, Soft);
         var legend = Row(head);
         legend.style.alignItems = Align.Center;
         // third review: the team profile's slices only (General's figures are not drawn as scores); the findings row

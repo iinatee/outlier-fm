@@ -178,7 +178,8 @@ internal static class Warm
                     Insight.Exercise();   // 0.9.2: the Data Hub graphs' plans and layout, the same way
                     CompStatsPlan.Exercise();   // after 0.16: a competition's stats pages, whose first drawing took some 50 ms uncompiled
                     ContinuePlan.Exercise();   // for 0.18: the Continue pop-up
-                    note = $"youth table, Data Hub graph and competition stats code run once in {(Stopwatch.GetTimestamp() - a) * 1000.0 / Stopwatch.Frequency:0.0} ms on its own thread";
+                    RoleShape.Exercise();   // for 0.21.1: a role's run, whose first opening held up a frame (18.6 ms in 0.20, 8.4 in 0.21.0)
+                    note = $"youth table, Data Hub graph and competition stats and role run code run once in {(Stopwatch.GetTimestamp() - a) * 1000.0 / Stopwatch.Frequency:0.0} ms on its own thread";
                 }
                 catch (Exception e) { note = "youth table code not run: " + e.GetType().Name + ": " + e.Message; }
                 _exercise = note;

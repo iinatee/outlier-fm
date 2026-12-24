@@ -135,6 +135,9 @@ public class RoleShapeTests
     }
 
     [Fact]
+    public void TheWarmUpGoesAllTheWay() => Assert.True(Exercise());
+
+    [Fact]
     public void EachHasTheMovementOfTheNearest()
     {
         Assert.Equal(new[] { 1, 0, 2 }, Pair(new[] { (0.1f, 0.5f), (0.5f, 0.5f), (0.9f, 0.5f) }, new[] { (0.55f, 0.5f), (0.2f, 0.5f), (0.8f, 0.4f) }));

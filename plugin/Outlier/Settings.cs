@@ -121,15 +121,22 @@ internal static class Settings
     public static string Path_ = "";
     public static bool Loaded;
 
+    // Pages this version leaves to FM whatever outlier.cfg says, because they don't work yet; the cfg keeps what it says. 0.21.1 in a match (24 Dec
+    // 2026): Tactics lay over FM's pitch, so an injured player's marker couldn't be reached and the match not go on; Penalties showed no
+    // figures; a list on Opposition Instructions opened the player's card behind it. A page that is mended comes off this list.
+    internal static readonly string[] Held = { "TacticsPage", "PenaltiesPage", "OppositionPage" };
+
     public static void Load()
     {
         foreach (var v in Views) ByKey[v.Key] = v;
         Path_ = Path.Combine(Paths.ConfigPath, "outlier.cfg");
         var cfg = new ConfigFile(Path_, true);
+        var held = new List<string>();
         foreach (var v in Views)
         {
             v.On = cfg.Bind("Views", v.Key, true, v.Desc).Value;
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
+            else if (Array.IndexOf(Held, v.Key) >= 0) { v.On = false; foreach (var p in v.Parts) OffParts.Add(p); held.Add(v.Key); }
         }
         Launch.Skip = cfg.Bind("Launch", "SkipIntroVideos", true,
             "Move FM's start-up videos on by themselves, as a mouse click does: only the ones FM lets you skip (the licences video plays in full), " +
@@ -173,10 +180,11 @@ internal static class Settings
         }
         Loaded = true;
         var off = new List<string>();
-        foreach (var v in Views) if (!v.On) off.Add(v.Key);
+        foreach (var v in Views) if (!v.On && !held.Contains(v.Key)) off.Add(v.Key);
         Out.Line((off.Count == 0
-            ? $"settings: all {Views.Length} views on (outlier.cfg)"
-            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count} other views on")
+            ? $"settings: all {Views.Length - held.Count} views on (outlier.cfg)"
+            : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count - held.Count} other views on")
+            + (held.Count > 0 ? "; held back in this version, FM's own shows there: " + string.Join(", ", held) : "")
             + (Out.Names ? "; names in logs" : "; names kept out of the logs, no screen dumps"));
     }
 

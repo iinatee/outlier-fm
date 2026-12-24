@@ -60,4 +60,41 @@ public class NameSpotsTests
         float[] x = { 300, 330, 360 }, y = { 300, 300, 300 }, w = { 80, 80, 80 };
         Assert.True(Left(NameSpots.Place(x, y, w, High(3), 600f, 700f), x, y, w) < 0.5f);
     }
+
+    // The passes of Nathan's match against Utrecht (24 Dec, 0.21's first test version): "Rodić" lay across the thick line to Perez, and in the
+    // pop-up most names across one. In units of the page's pitch, 452 wide: the players' middles and who passed to whom.
+    static readonly (float X, float Y, string Name)[] Eleven =
+    {
+        (37, 147, "Bartlett"), (161, 239, "Gilberto"), (163, 130, "Martelo"), (152, 71, "Spasojević"), (276, 250, "Winklaar"), (256, 178, "Ghorbani"),
+        (248, 107, "Rodić"), (276, 24, "Willems"), (293, 210, "Misffut"), (261, 56, "Perez"), (276, 149, "Cáceres")
+    };
+    static readonly (int A, int B, float Thick)[] Few = { (3, 7, 2.4f), (3, 6, 2.4f), (7, 9, 8f), (9, 6, 8f), (6, 2, 8f), (6, 5, 4.6f), (2, 1, 2.4f), (0, 1, 2.4f), (1, 5, 2.4f), (1, 4, 8f), (5, 4, 2.4f), (8, 4, 2.4f) };
+    static readonly (int A, int B, float Thick)[] Rare = { (0, 3, 1.2f), (3, 2, 1.2f), (2, 9, 1.2f), (2, 5, 1.2f), (5, 8, 1.2f), (9, 10, 1.2f), (10, 8, 1.2f), (1, 6, 1.2f) };
+
+    // In the pop-up, with the rare passes too, Ghorbani stands where five lines meet: a thin one is the least there is.
+    [Theory]
+    [InlineData(1f, 12f, false)]
+    [InlineData(1.475f, 15f, true)]
+    public void NoNameOnAPassMapLiesAcrossAPass(float k, float radius, bool all)
+    {
+        float mark = 2f * radius + 4f; int n = Eleven.Length; float[] x = new float[n], y = new float[n], w = new float[n], h = new float[n];
+        for (int i = 0; i < n; i++) { x[i] = Eleven[i].X * k - mark / 2f; y[i] = Eleven[i].Y * k - mark / 2f; w[i] = LastMatchPlan.Wide(Eleven[i].Name, 12.5f) + 4f; h[i] = 16f; }
+        var lines = new System.Collections.Generic.List<NameSpots.Line>();
+        foreach (var set in all ? new[] { Few, Rare } : new[] { Few }) foreach (var (a, b, t) in set) lines.Add(new(Eleven[a].X * k, Eleven[a].Y * k, Eleven[b].X * k, Eleven[b].Y * k, t * radius / 12f));
+        var side = NameSpots.Place(x, y, w, h, 452f * k, 293f * k, lines, mark); Assert.DoesNotContain(NameSpots.None, side);
+        for (int i = 0; i < n; i++)
+        {
+            Assert.True(NameSpots.Over(i, side[i], side, x, y, w, h, 452f * k, 293f * k, mark) < 1f, Eleven[i].Name + " lies over another");
+            var o = NameSpots.At(side[i], w[i], h[i], mark); float over = NameSpots.Across(x[i] + o.X, y[i] + o.Y, w[i], h[i], lines);
+            float thick = 0f; foreach (var q in lines) if (NameSpots.Across(x[i] + o.X, y[i] + o.Y, w[i], h[i], new[] { q }) > 0f) thick = Math.Max(thick, q.Thick);
+            Assert.True(all ? thick < 3.1f && over < 80f : thick == 0f, $"{Eleven[i].Name} at {side[i]} lies across a line of {thick:0.0} ({over:0})");
+        }
+    }
+
+    [Fact]
+    public void ALineIsMeasuredWhereItLiesInTheName()
+    {
+        var q = new[] { new NameSpots.Line(0f, 0f, 100f, 0f, 2f) };
+        Assert.Equal(0f, NameSpots.Across(10f, 10f, 20f, 16f, q)); Assert.True(NameSpots.Across(10f, -8f, 20f, 16f, q) > 20f); Assert.Equal(0f, NameSpots.Across(110f, -8f, 20f, 16f, q));
+    }
 }

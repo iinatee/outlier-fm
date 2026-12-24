@@ -29,6 +29,7 @@ internal static class HubHeader
 
     private static VisualElement _switch, _host, _header, _fill, _wash, _rule, _line;
     private static Label _count;
+    private static VisualElement _words;                  // Key Findings' own line on the head: what the figures are of, and their key
     private static Button _all, _none;
     private static VisualElement _places;                 // Player Analytics' position filter
     private static IReadOnlyList<string> _names; private static int _chosen = -1;
@@ -46,6 +47,12 @@ internal static class HubHeader
     internal static bool Slim => _slim;
     // The middle of the line, from the top of the page (the colour key stands on it)
     internal static float Middle => Whole / 2f;
+
+    // The colour key and its button end the line (ScaleUi)
+    internal const float KeyRoom = 520f;
+    // 0.21: on Key Findings the line held the colour key alone, with a second line under it. What that second line said stands here
+    // (KeyFindings.Head). Null while there is no such line.
+    internal static VisualElement Words => _slim && !_off && High(0) == Whole && _words?.panel != null ? _words : null;
 
     internal static float High(int part) => part is 2 or 3 || (part is 0 or 6) && Settings.On("ColourKey") ? Whole : Thin;
 
@@ -170,7 +177,11 @@ internal static class HubHeader
         _places = new VisualElement { pickingMode = PickingMode.Ignore }; _names = null;
         _places.style.flexDirection = FlexDirection.Row; _places.style.marginLeft = 28f; _places.style.display = DisplayStyle.None;
         _line.Add(_places);
-        _fill.Add(_wash); _fill.Add(_rule); _fill.Add(_line);
+        _words = Plain("olr-hub-words");
+        var d = _words.style;
+        d.left = 20f; d.right = KeyRoom; d.top = 0f; d.height = Whole; d.overflow = Overflow.Hidden;
+        d.flexDirection = FlexDirection.Row; d.alignItems = Align.Center; d.justifyContent = Justify.SpaceBetween; d.display = DisplayStyle.None;
+        _fill.Add(_wash); _fill.Add(_rule); _fill.Add(_line); _fill.Add(_words);
         _host.hierarchy.Insert(0, _fill);                       // under the page's own parts, which the list of graphs is among
         Tip.Font(_switch, _fill);
         Note("one block in place of FM's header");
@@ -218,6 +229,8 @@ internal static class HubHeader
             var c = ClubTint.Ours.Any ? ClubTint.Ours.Mark : KeyFindings.Hex(0x4A5568);     // not Outlier's pink while FM is asked
             _wash.style.unityBackgroundImageTintColor = new Color(c.r, c.g, c.b, Strength);
         }
+        var shown = _open == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+        if (_words != null && _words.style.display.value != shown) _words.style.display = shown;
         if (!list) { if (_on >= 0) { _on = _of = -1; _line.style.display = _rule.style.display = DisplayStyle.None; } return; }
         Places();
         if (on == _on && of == _of) return;
