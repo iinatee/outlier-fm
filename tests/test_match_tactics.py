@@ -95,6 +95,8 @@ def test_the_plugins_match_page_finds_what_it_needs_of_fms():
     assert '$"OlrNowPass{i}"' in cs and "f'OlrNowPass{i}'" in py
     assert 'or.SetVisible(1)' in cs                                  # the second side is the page of 0.19: _now fills the first
     assert re.search(r"now, at = p\.b\.when\(.*NO,", py)
+    # a name without its flag is none in the game: whatever is looked up gets both
+    assert py.count('self._called(') == 2 and "p._called(_only(t.named('OlrNowOr')" in py
 
 
 def test_what_is_only_read_lies_out_of_reach_of_the_mouse():

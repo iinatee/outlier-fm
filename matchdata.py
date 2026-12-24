@@ -82,9 +82,13 @@ class Page(Parts):
     def _lost(name): raise Unexpected(f'no {name}')
 
     def named(self, src, name, kind=None): return _only([r for r in self.tree(src).named(name) if kind in (None, _kind(self.tree(src), r))], f'{src} #{name}')
-    def bare(self, parent, src, rid, name='', classes=(), **style): return self._styled(_bare(self.t, self.tree(src), rid, parent, self.b._id(), list(classes), name or None), style)
+    # a name counts for the plugin (and for Unity) only with its flag: without it the element has none in the game (0.17's first build)
+    def _called(self, rid, name):
+        if name: _set(self.t, rid, name=name)
+        return rid
+    def bare(self, parent, src, rid, name='', classes=(), **style): return self._styled(self._called(_bare(self.t, self.tree(src), rid, parent, self.b._id(), list(classes)), name), style)
     def copy(self, parent, src, rid, **style): return self._styled(_copy(self.t, self.tree(src), rid, parent, self.b._id()), style)
-    def under(self, parent, name='', **paths): return self.b.names(parent, 'flex-grow-class', name=name, **paths)
+    def under(self, parent, name='', **paths): return self._called(self.b.names(parent, 'flex-grow-class', name=name, **paths), name)
 
     def _styled(self, rid, style):
         if style: self.put(rid, **style)
@@ -443,7 +447,7 @@ def page(ctx):
         for m in _data(t, at)['Mappings']: m['to']['m_path'] = m['to']['m_path'].replace('ActualFixture', 'match')
     # the plugin's page over FM's own parts; the page below only where the plugin asks for it (its setting off, no room, a fault). FM makes a
     # switch's side when it is first shown, so the one that is not seen costs nothing
-    now, at = p.b.when(p.box(at, 'OlrNowRoom', flex_grow=1), NO, 'flex-grow-class', 'align-self-stretch-class', inner=('flex-grow-class',), name='OlrNowOr'); _now(p, now)
+    now, at = p.b.when(p.box(at, 'OlrNowRoom', flex_grow=1), NO, 'flex-grow-class', 'align-self-stretch-class', inner=('flex-grow-class',), name='OlrNowOr'); p._called(_only(t.named('OlrNowOr'), 'the choice'), 'OlrNowOr'); _now(p, now)
     # the page's class: what matchday.uss says about the match's screens goes for this one too
     whole = p.box(at, 'OlrMatchData', ['row-direction-normal', 'olr-matchscr'], flex_grow=1, align_items='stretch', **_pad(6, SIDE, 10))
     _team(p, p.box(whole, 'OlrDataHome', width=LEFT, flex_shrink=0), True)
