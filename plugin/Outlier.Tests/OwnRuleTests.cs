@@ -93,6 +93,8 @@ public class OwnRuleTests
         Assert.Equal("£1.5M", OwnRule.Cost("£0|£1,400,000", "£1.9K p/w", "£1K p/w").Text);                      // no price: the top of the range
         Assert.Equal("£1.55M", OwnRule.Cost("£1,500,000|£1,400,000", "", "£1K p/w").Text);                      // no demand: what he has now
         Assert.Equal("£1.52M", OwnRule.Cost("£1,500,000|£1,400,000", "£23,000 p/a", "£19,000 p/a").Text);       // wages shown by the year
+        Assert.Equal("£1.01M", OwnRule.Cost("(£1)|£1.01M", "-", "£55 p/w").Text);                                // no price, as FM writes it (0.21.0: "(£2.86K )")
+        Assert.Equal("-", OwnRule.Cost("(£1)|(£1)", "-", "£55 p/w").Text);
         Assert.Equal("-", OwnRule.Cost("£0|£0", "£1.9K p/w", "").Text);
         Assert.Equal("-", OwnRule.Cost("£1,500,000|£1,400,000", "", "").Text);
         Assert.Equal("-", OwnRule.Cost("", "£1.9K p/w", "").Text);
@@ -103,7 +105,22 @@ public class OwnRuleTests
     [InlineData("6 months", "6 months", "Bad")] [InlineData("1 year 1 month", "1 yr 1 mth", "Plain")] [InlineData("12 days", "12 days", "Bad")]
     [InlineData("3 weeks, 2 days", "3 weeks", "Bad")] [InlineData("Dos temporadas", "Dos temporadas", "Plain")] [InlineData("", "-", "Soft")] [InlineData("N/A", "-", "Soft")]
     [InlineData("2 yrs 3 mths", "2 yrs 3 mths", "Plain")]
-    public void TimeLeft(string t, string says, string tone) { var s = OwnRule.TimeLeft(t); Assert.Equal(says, s.Text); Assert.Equal(tone, s.Tone.ToString()); }
+    [InlineData("3 years, 83 days", "3 yrs 2 mths", "Plain")] [InlineData("1 year, 264 days", "1 yr 8 mths", "Plain")] [InlineData("264 days", "8 months", "Warn")]
+    [InlineData("1 year, 5 days", "1 year", "Warn")] [InlineData("200 days", "6 months", "Bad")] [InlineData("1 month, 3 days", "1 month", "Bad")]
+    public void TimeLeft(string t, string says, string tone)
+    {
+        var s = OwnRule.TimeLeft(t); Assert.Equal(says, s.Text); Assert.Equal(tone, s.Tone.ToString());
+        if (says != "-") Assert.Equal(s, OwnRule.TimeLeft(s.Text));                                           // what it wrote is read again after a change of view
+    }
+
+    [Theory]
+    [InlineData("£5,750,000", "£5.75M")] [InlineData("£19,500,000", "£19.5M")] [InlineData("£5.75M", "£5.75M")] [InlineData("N/A", "-")] [InlineData("-", "-")]
+    [InlineData("Not for sale", "Not for sale")] [InlineData("£1.5K p/w", "£1.5K p/w")]
+    public void Amounts(string t, string says) => Assert.Equal(says, OwnRule.Amount(t).Text);
+
+    [Theory]
+    [InlineData("37", "37%")] [InlineData("37%", "37%")] [InlineData("0", "0%")] [InlineData("-", "-")] [InlineData("0.71", "0.71")] [InlineData("", "")]
+    public void Shares(string t, string says) => Assert.Equal(says, OwnRule.Share(t));
 
     [Fact]
     public void CountsAndAreas()
@@ -123,7 +140,8 @@ public class OwnRuleTests
         Assert.Equal(new OwnRule.Stand(true, false, true), b.Stands["expected-assists-per90"]);
         Assert.Equal(new OwnRule.Stand(false, false, true), b.Stands["scouted-best-role-ip"]);
         Assert.Equal(new OwnRule.Stand(false, true, false), b.Stands["transfer-value"]);
-        Assert.False(b.Stands.ContainsKey("position"));
+        Assert.Equal(new OwnRule.Stand(false, false, false, true), b.Stands["position"]);
+        Assert.False(b.Stands.ContainsKey("personality"));
     }
 
     [Theory]

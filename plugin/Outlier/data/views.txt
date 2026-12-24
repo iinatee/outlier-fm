@@ -314,6 +314,7 @@ stand|chalkboard-stats-shots-per90|mid|1
 stand|chalkboard-stats-sprints-per90|mid|1
 stand|chalkboard-stats-tackle-completion-ratio|mid|0
 stand|chalkboard-stats-tackles-completed-per90|mid|1
+stand|club-player-search|gap|0
 stand|expected-assists-per90|mid|1
 stand|expected-goals-overperformance|mid|0
 stand|goals|mid|0
@@ -337,6 +338,7 @@ stand|olr-area-vision|mid|0
 stand|olr-clubs|mid|0
 stand|olr-grow|mid|0
 stand|olr-npxgxa|mid|0
+stand|position|gap|0
 stand|scouted-best-role-ip|left|1
 stand|stats-clean-sheets-per90|mid|1
 stand|stats-conceded-per90|mid|1
