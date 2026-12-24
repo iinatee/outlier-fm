@@ -248,7 +248,16 @@ internal static class LastMatchCard
         }
         if (rows.Count == 0) return;
         y = into == t ? y + 14 : t.H - under + 14; Hr(t, 0, y, w); y += 15; T(t, 0, y, 130, "Half by half", 15, Ink, true);
-        const float cw = 56; for (int i = 0; i < 2; i++) { var side = i == 0 ? f.Us : f.Them; string n = side.Short != "" ? side.Short : side.Name; float cx = w - (2 - i) * cw, z = 12; while (z > 10.5f && Wide(n, z) > cw - 4) z -= 0.5f; if (Wide(n, z) <= cw - 4) T(t, cx, y + 2, cw, n, z, Grey, false, 1); else t.Add(new Bx { X = cx + cw - 11, Y = y + 6, W = 10, H = 10, Round = 5, Fill = side.Ink }); }
+        const float cw = 56; string Head(OpenedSide q) => q.Short != "" ? q.Short : q.Name; float free = w - Wide("Half by half", 15, true) - 10, taken = 0;
+        // from the right: a long name may reach over the column beside it as far as that one's own name leaves room
+        for (int i = 1; i >= 0; i--)
+        {
+            var side = i == 0 ? f.Us : f.Them; string n = Head(side); float right = w - (1 - i) * cw, room = i == 1 ? Math.Min(free, cw + cw - 8 - Math.Min(cw - 8, Wide(Head(f.Us), 12))) : free - Math.Max(cw, taken + 8), z = 12;
+            if (i == 0 && taken > cw - 8) right = Math.Min(right, w - taken - 8);
+            while (z > 10.5f && Wide(n, z) > room) z -= 0.5f; float nw = Wide(n, z);
+            if (nw <= room) T(t, right - nw, y + 2, nw, n, z, Grey, false, 1); else { t.Add(new Bx { X = right - 11, Y = y + 6, W = 10, H = 10, Round = 5, Fill = side.Ink }); nw = 11; }
+            if (i == 1) taken = nw;
+        }
         y += 25;
         for (int i = 0; i < rows.Count; i++, y += 28) { T(t, 0, y + 4, w - 2 * cw, rows[i], 13.5f, Quiet); T(t, w - 2 * cw, y + 4, cw, us[i], 13.5f, f.Us.Ink, true, 1); T(t, w - cw, y + 4, cw, them[i], 13.5f, f.Them.Ink, true, 1); }
     }

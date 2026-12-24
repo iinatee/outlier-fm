@@ -56,7 +56,7 @@ public class LastMatchCardTests
     [Fact]
     public void The_story_counts_the_score_and_the_halves()
     {
-        var w = Words(Page("opened-story")); foreach (string s in new[] { "0 - 1", "0 - 2", "1 - 2", "1 - 3", "1 - 4", "1 - 5", "9'", "Renzo (pen)", "xG to 45'", "1.48", "2.45", "40'", "5'" }) Assert.Contains(s, w);
+        var w = Words(Page("opened-story")); foreach (string s in new[] { "0 - 1", "0 - 2", "1 - 2", "1 - 3", "1 - 4", "1 - 5", "9'", "Renzo (pen)", "xG to 45'", "1.48", "2.45", "40'", "5'", "Groningen" }) Assert.Contains(s, w);
         Assert.Contains("On top, extra time", Words(Page("opened-story-many")));
         var (rows, us, them) = LastMatchCard.Halves(new OpenedStory { Length = 98, Bars = new[] { 1f, 1, 1, 1, 1, 0, -1, -1, -1, 1, 1, 1, 1, 1, 1, 1, 1, 1 } });
         Assert.Equal(new[] { "On top, first half", "On top, second half" }, rows); Assert.Equal(new[] { "25'", "45'" }, us); Assert.Equal(new[] { "15'", "0'" }, them);
