@@ -28,7 +28,7 @@ internal static class MatchShape
     private const string Part = "matchshape";
     private const float Hold = 0.12f, Patient = 6f, Veil = 1.4f;
 
-    private sealed class Said { public readonly NowSaid N = new(); public int Slot = -1, Step, Out = -1; public bool Sub; public string Plays = ""; public double Season = double.NaN; }
+    private sealed class Said { public readonly NowSaid N = new(); public int Slot = ShapeMan.Unsaid, Step, Out = -1; public bool Sub; public string Plays = ""; public double Season = double.NaN; }
 
     // What is known of one match's tactic; it stays while the page comes and goes
     private sealed class State
@@ -65,7 +65,7 @@ internal static class MatchShape
     }
     public static void NewSave() { Leave(); _s?.End(); _s = null; }
 
-    private static void Leave() { if (_p is not { } p) return; _p = null; _swap?.A.End(); _swap = null; _role = null; Take(p); }
+    private static void Leave() { if (_p is not { } p) return; _p = null; _swap?.A.End(); _swap = null; _role = null; _check = null; Take(p); }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     private static void Take(Page p)
     {
@@ -99,7 +99,7 @@ internal static class MatchShape
             if (_s.Tactic == null && !Begin(p, _s)) { if (now - p.Since > Patient) { Note("no tactic behind the page: FM's page stays"); Leave(); } return; }
             Read(p, _s, now); Stand(p, _s, now);
             if (_p != p || p.Host == null) return;
-            Colours(p, _s); Paint(p, _s, now); Waits(p, _s); Swapping(p, _s, now); Choosing(p, _s, now);
+            Colours(p, _s); Paint(p, _s, now); Waits(p, _s); Swapping(p, _s, now); if (_p == p) Choosing(p, _s, now); if (_p == p) Checking(p, _s, now); if (_p != p) return;
             if (_drop is { } w) { w.A.Pump(Idle.ForPage(2)); if (_drop == w && now - w.From > 1.5f) { Note("the marker's man didn't come"); w.A.End(); _drop = null; } }
         }
         catch (Exception e)
@@ -376,7 +376,7 @@ internal static class MatchShape
         if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
         if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
-        if (f.Waits || !f.Known) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) q.Held = q.Slot;
+        if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) q.Held = q.Slot;
         if (f.TweakN != s.Asked) { s.Asked = f.TweakN; Tweaks(s); }
         if (now >= p.NextRows) { p.NextRows = now + (p.Built ? 0.35f : 0.05f); Roles(p, s); }
     }
@@ -390,7 +390,7 @@ internal static class MatchShape
             if (q.N.No <= 0) continue;
             bool on = side.Men.Exists(x => x.No == q.N.No); var man = on ? side.Men.Find(x => x.No == q.N.No) : side.Rest.Find(x => x.No == q.N.No); if (man == null) continue;
             var one = f.Of(q.N.No); if (one == null) f.Men.Add(one = new ShapeMan());
-            one.M = man; one.Slot = q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = q.Out is 1 or 2 or 3; if (q.Out == 0) man.Hurt = true;
+            one.M = man; one.Slot = q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
             if (q.Plays != "") one.Plays = q.Plays; if (!double.IsNaN(q.Season)) one.Season = q.Season; one.HappyLevel = q.Step; one.Happy = Happy(q.Step);
         }
         f.Known = f.Men.Count(x => x.On) >= 7; s.Mark(MatchShapePlan.Parts); s.Mark("pop");
@@ -505,6 +505,16 @@ internal static class MatchShape
     // A swap is chosen in FM's own list of who takes his place
     private sealed class Going { public int Off, On; public float From; public SIDropdown Menu; public ClubAsk A = new(Part); public int[] Slots, Recs; public bool Asked; }
     private static Going _swap;
+    // Pressed: did FM take it? A press that changes nothing ends on FM's own page, where the same can be done by hand
+    private sealed class Check { public int Off, On, OffWas, OnWas; public bool Waited; public float From; }
+    private static Check _check;
+    private static void Checking(Page p, State s, float now)
+    {
+        // seen once it is done with: he may take it back a second later
+        if (_check is not { } c) return; if (s.F.Of(c.Off) is not { } off || s.F.Of(c.On) is not { } on || ShapeRule.Took(c.OffWas, off.Slot, c.OnWas, on.Slot, c.Waited, s.F.Waits)) { _check = null; return; }
+        if (now - c.From > 3f) Hand($"{c.On} on for {c.Off}: FM changed nothing in 3 s");
+    }
+    private static void Hand(string why) { Note(why + ": FM's page is shown"); Leave(); }
     private static void Swapped(State s, int off, int on)
     {
         s.F.Picked = -1; Soon(s, "eleven", "bench"); if (s.F.Of(off) == null || s.F.Of(on) == null) return;
@@ -520,11 +530,14 @@ internal static class MatchShape
         {
             // his own row; with a long bench FM may not have made the other's
             var row = RowOf(t.Off, out var cols) ?? RowOf(t.On, out cols); t.Menu = row == null ? null : Menu(Cell(row, cols, "name"));
-            if (t.Menu == null) { if (now - t.From > 1f) Done("FM's table has no list for them"); return; }
+            if (t.Menu == null) { if (now - t.From > 1.5f) { Done("FM's table has no list for them"); Hand("a swap can't be pressed"); } return; }
             if (row != null && Number(row, cols["name"]) == t.On) (t.Off, t.On) = (t.On, t.Off);          // his list then says the same the other way round
             return;
         }
-        if (now - t.From > 2f || t.Menu.panel == null) { bool lost = t.Menu.panel == null; if (!lost) { _role = new Choice { Menu = t.Menu, From = now }; Under(p, _role, p.Host.worldBound.center); } Done(lost ? "the list is gone" : t.Slots == null ? "FM's list came without names; it is opened" : $"not in FM's list ({string.Join(",", t.Slots)}); it is opened"); return; }
+        // FM has made its rows anew: his row is looked for again
+        if (t.Menu.panel == null && now - t.From <= 2f) { t.Menu = null; t.Asked = false; t.Slots = t.Recs = null; t.A.End(); t.A = new ClubAsk(Part); return; }
+        if (t.Menu.panel == null) { Done("the list is gone"); Hand("a swap can't be pressed"); return; }
+        if (now - t.From > 2f) { _role = new Choice { Menu = t.Menu, From = now }; Under(p, _role, p.Host.worldBound.center); Done(t.Slots == null ? "FM's list came without names; it is opened" : $"not in FM's list ({string.Join(",", t.Slots)}); it is opened"); return; }
         if (!t.Asked) { t.Asked = true; if (t.Menu.ChoicesCount == 0) t.Menu.LazyBindChoices(); return; }
         if (t.Menu.ChoicesPending || t.Menu.ChoicesCount == 0) return;
         if (t.Slots == null)
@@ -538,7 +551,7 @@ internal static class MatchShape
             return;
         }
         var want = s.F.Of(t.On); int hit = ShapeRule.Pick(t.Recs.Select(r => s.F.Men.Exists(x => x.M.Rec == r) ? r : -1).ToArray(), t.Slots, want.M.Rec, want.Slot, now - t.From > 0.6f); if (hit < 0) return;
-        t.Menu.TriggerSelectionEvent(hit); Done($"chosen in FM's list, {hit + 1} of {t.Slots.Length}");
+        _check = new Check { Off = t.Off, On = t.On, OffWas = off.Slot, OnWas = on.Slot, Waited = s.F.Waits, From = now }; t.Menu.TriggerSelectionEvent(hit); Done($"chosen in FM's list, {hit + 1} of {t.Slots.Length}");
     }
 
     // FM's own list, opened where it is wanted: the table it belongs to is moved there, out of sight as it is, and the list opened once it has moved

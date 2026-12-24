@@ -11,7 +11,8 @@ namespace Outlier;
 // One of yours: M holds what the match knows of him, the rest is of the tactic and of the season
 internal sealed class ShapeMan
 {
-    public NowMan M = new(); public int Slot = -1, Held = -1;                  // FM's place for him: 0 to 10 on the pitch, then the bench. Held: the one he had before changes waited
+    public NowMan M = new(); public int Slot = Unsaid, Held = Unsaid;          // FM's place for him: 0 to 10 on the pitch, -1 on the bench or gone. Held: the one he had before changes waited
+    internal const int Unsaid = -2;                                          // FM hasn't said
     public bool Sub, Came, Went;                                             // a substitute; came on; went off
     public string With = "", Without = "";                                   // his roles in letters, with the ball and without it
     public string Happy = "", Plays = ""; public int HappyLevel = -1; public double Season = double.NaN; public bool Out;
@@ -48,11 +49,24 @@ internal static class ShapeRule
     // Who comes on for whom, once FM makes the changes: he who takes another's place in FM's list, and one for one in the order of the list else
     internal static List<Swap> Changes(ShapeFacts f)
     {
-        var off = f.Men.Where(m => m.On && !m.Planned && m.Slot >= 0).OrderBy(Seat).ToList(); var on = f.Men.Where(m => !m.On && !m.Went && m.Planned).OrderBy(m => m.Slot).ToList(); var l = new List<Swap>();
+        // whoever goes off has no place any more (-1: 0.21.1 at minute 35, Paul 8 > -1, Misffut -1 > 8)
+        var off = f.Men.Where(m => m.On && !m.Planned && m.Slot > ShapeMan.Unsaid).OrderBy(Seat).ToList(); var on = f.Men.Where(m => !m.On && !m.Went && m.Planned).OrderBy(m => m.Slot).ToList(); var l = new List<Swap>();
+        if (off.Count > on.Count + 3) return l;                              // FM is filling its list again: nobody takes four men off for nothing
         foreach (var x in off.ToList()) if (on.Find(q => q.Slot == x.Held) is { } q) { l.Add(new Swap(x, q, true)); off.Remove(x); on.Remove(q); }
         for (int i = 0; i < Math.Max(off.Count, on.Count); i++) l.Add(new Swap(i < off.Count ? off[i] : null, i < on.Count ? on[i] : null, true));
         return l;
     }
+
+    // FM's list has others on the pitch than play: changes wait, or have been confirmed and wait for the next break. The places of before are kept till then
+    internal static bool Moving(ShapeFacts f) => f.Men.Exists(m => m.On != m.Planned && m.Slot > ShapeMan.Unsaid && !m.Went && !m.M.Red);
+
+    // FM's PlayerTacticsUnavailabilityStatus: -1 nothing, 0 slightly hurt, 1 injured (he has to come off), 2 abroad, 3 suspended, 4 otherwise not available
+    internal static bool Hurt(int status) => status is 0 or 1;
+    internal static bool Out(int status) => status >= 1;
+
+    // Whether FM took a change that was pressed: one of the two has another place, or changes wait that didn't before. Unknown counts as taken
+    internal static bool Took(int offWas, int offIs, int onWas, int onIs, bool waited, bool waits) =>
+        offWas != offIs || onWas != onIs || waits && !waited || waited && (offIs == ShapeMan.Unsaid || onIs == ShapeMan.Unsaid);
 
     // Which line of FM's own list of players is the one wanted, or -1. recs, slots: FM's number of each line's player and his place in the side, below 0
     // while FM hasn't said. The player's own number says who it is; his place may be the one from before the last change, so it counts only where FM
@@ -137,9 +151,10 @@ internal static class ShapeRule
     // Changes that wait, then the likeliest others: who asks most to come off, each for the best of the bench who plays there. One man is named once
     internal static List<Swap> Worth(ShapeFacts f, int most)
     {
-        var l = Changes(f).Where(s => s.Off != null && s.On != null).Take(most).ToList(); int left = f.Subs < 0 ? 5 : f.Subs - l.Count;
-        var used = new HashSet<int>(Changes(f).SelectMany(s => new[] { s.Off?.No ?? -1, s.On?.No ?? -1 }));
-        if (l.Count >= most && l.Count > 0 && f.Men.Exists(m => m.On && m.M.Hurt && !used.Contains(m.No))) l.RemoveAt(l.Count - 1);          // he comes before one that waits already
+        var all = Changes(f); var pairs = all.Where(s => s.Off != null && s.On != null).ToList(); var l = pairs.Take(most).ToList(); int left = f.Subs < 0 ? 5 : f.Subs - pairs.Count;
+        // a hurt man who goes off for nobody can still have somebody come on
+        var used = new HashSet<int>(all.SelectMany(s => new[] { s.On == null && s.Off.M.Hurt ? -1 : s.Off?.No ?? -1, s.On?.No ?? -1 }));
+        if (left > 0 && l.Count >= most && l.Count > 0 && f.Men.Exists(m => m.On && m.M.Hurt && !used.Contains(m.No))) l.RemoveAt(l.Count - 1);          // he comes before one that waits already
         foreach (var m in f.Men.Where(m => m.On && !used.Contains(m.No)).Select(m => (m, Need(m))).Where(x => x.Item2 >= 9).OrderByDescending(x => x.Item2).Select(x => x.m))
         {
             if (l.Count >= most || left <= 0) break;
