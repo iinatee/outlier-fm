@@ -44,7 +44,7 @@ internal static class OwnColumns
 
     private static readonly string[] AreaIn = { "olr-in-number", "olr-in-said" };
 
-    private sealed class Col { public int Index; public string Id, Head; public float Room = float.NaN; public bool Cells; public Kind Kind; public string[] In; }
+    private sealed class Col { public int Index; public string Id, Head; public float Room = float.NaN, Wide; public bool Cells; public Kind Kind; public string[] In; }
     private sealed class Slot
     {
         public VisualElement E, Host;
@@ -273,7 +273,7 @@ internal static class OwnColumns
         {
             string was = Names(t);
             if (!Columns(t, now)) return true;
-            if (Names(t) != was || t.Other || t.Rows.Count == 0 && t.View != 0) { Clear(t); StandList(t); t.First = 0; t.Said = 0; t.Told = false; t.Sample = ""; t.Hot = now + 1.5f; }
+            if (Names(t) != was || t.Other || t.Rows.Count == 0 && t.View != 0) { Clear(t); StandList(t); t.First = 0; t.Said = 0; t.Fitted = 0; t.Told = false; t.Sample = ""; t.Hot = now + 1.5f; }
         }
         if (fresh) { t.ScaleVer = Scale.Version; foreach (var s in t.Slots.Values) s.Raw = null; }
         Heads(t);
@@ -289,7 +289,7 @@ internal static class OwnColumns
         }
         if (all) all = Stands(t, until);
         if (all) t.LookVer = ver; else t.Hot = Mathf.Max(t.Hot, now + 0.1f);   // the rest next frame
-        if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in, {t.Fitted} texts made smaller to fit; {Stood(t)}; {t.Sample}"); }
+        if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in, {t.Fitted} texts made smaller to fit{Cut(t)}; {Stood(t)}; {t.Sample}"); }
         return true;
     }
 
@@ -370,6 +370,15 @@ internal static class OwnColumns
         if (by == r.By) return;
         r.By = by;
         foreach (var c in r.Done.Values) Shift(c, by);
+    }
+
+    // What still ends in "...", for the log
+    private static string Cut(T t)
+    {
+        int n = 0; string first = "";
+        foreach (var s in t.Slots.Values)
+            try { if (s.Full > 0 && s.Shown?.panel != null && s.Shown.isElided && n++ == 0) first = $" (\"{s.Shown.text}\")"; } catch { }
+        return $", {n} still cut{first}";
     }
 
     private static string Stood(T t)
@@ -509,6 +518,8 @@ internal static class OwnColumns
         }, all);
     }
 
+    private static readonly Dictionary<string, float> FullSize = new();     // FM's own size of a column's letters, the most ever read
+
     // A player's name, a club or a list of positions that is wider than its column stands whole, in smaller letters
     private static void Fit(T t, Col col, Slot s)
     {
@@ -520,12 +531,14 @@ internal static class OwnColumns
             if (s.Shown == null) return;
         }
         string now = s.Shown.text ?? "";
-        if (float.IsNaN(col.Room))
+        float wide = s.E.layout.width;
+        if (float.IsNaN(col.Room) || wide > 0 && Mathf.Abs(wide - col.Wide) > 0.5f)
         {
-            // the same for every cell of the column, so it is measured once a look
-            Rect e = s.E.worldBound, h = s.Shown.worldBound; float wide = s.E.layout.width;
+            // the same for every cell of the column, until FM gives the column another width: it does so after a view's cells are in
+            Rect e = s.E.worldBound, h = s.Shown.worldBound;
             if (now == "" || !(wide > 0) || !(e.width > 0) || !(h.width > 0)) return;
             col.Room = Mathf.Floor((e.xMax - h.x) * wide / e.width) - (col.Id == "portrait-name" ? 6f : 12f);
+            col.Wide = wide;
         }
         if (now == s.Raw && s.Room == col.Room) return;
         float size = 0;
@@ -533,7 +546,8 @@ internal static class OwnColumns
         {
             float is_ = s.Shown.resolvedStyle.fontSize;
             if (!(is_ > 0)) return;
-            if (s.Full == 0) s.Full = is_;
+            // letters put back to FM's size still read as the smaller ones until FM has styled them again
+            if (s.Full == 0) { FullSize.TryGetValue(col.Id, out float most); FullSize[col.Id] = s.Full = Mathf.Max(is_, most); }
             float need = s.Shown.MeasureTextSize(now, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * s.Full / is_;
             size = OwnRule.Fit(need, col.Room, s.Full);
         }
