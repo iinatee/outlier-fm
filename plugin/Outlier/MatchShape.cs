@@ -376,7 +376,7 @@ internal static class MatchShape
         if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
         if (s.Men.Version != s.MenAt && now >= s.ReadAt) { s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
-        if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) q.Held = q.Slot;
+        if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
         if (f.TweakN != s.Asked) { s.Asked = f.TweakN; Tweaks(s); }
         if (now >= p.NextRows) { p.NextRows = now + (p.Built ? 0.35f : 0.05f); Roles(p, s); }
     }
@@ -506,13 +506,16 @@ internal static class MatchShape
     private sealed class Going { public int Off, On; public float From; public SIDropdown Menu; public ClubAsk A = new(Part); public int[] Slots, Recs; public bool Asked; }
     private static Going _swap;
     // Pressed: did FM take it? A press that changes nothing ends on FM's own page, where the same can be done by hand
-    private sealed class Check { public int Off, On, OffWas, OnWas; public bool Waited; public float From; }
+    private sealed class Check { public int Off, On, OffWas, OnWas, Rounds, Round; public bool Waited; public float From; }
     private static Check _check;
     private static void Checking(Page p, State s, float now)
     {
         // seen once it is done with: he may take it back a second later
         if (_check is not { } c) return; if (s.F.Of(c.Off) is not { } off || s.F.Of(c.On) is not { } on || ShapeRule.Took(c.OffWas, off.Slot, c.OnWas, on.Slot, c.Waited, s.F.Waits)) { _check = null; return; }
-        if (now - c.From > 3f) Hand($"{c.On} on for {c.Off}: FM changed nothing in 3 s");
+        // while a match stands still FM is asked again only after a press of the mouse, and the choice in its list may come two seconds after that
+        s.M.StirTill = Math.Max(s.M.StirTill, now + 0.6f);
+        if (s.Men.P is { } u && u.Rounds != c.Round) { c.Round = u.Rounds; if (u.Answered("PlayerTeamSelectionIndex")) c.Rounds++; }
+        if (ShapeRule.Late(now - c.From, c.Rounds)) Hand($"{c.On} on for {c.Off}: FM changed nothing in {now - c.From:0.0} s, {c.Rounds} rounds");
     }
     private static void Hand(string why) { Note(why + ": FM's page is shown"); Leave(); }
     private static void Swapped(State s, int off, int on)
@@ -551,7 +554,7 @@ internal static class MatchShape
             return;
         }
         var want = s.F.Of(t.On); int hit = ShapeRule.Pick(t.Recs.Select(r => s.F.Men.Exists(x => x.M.Rec == r) ? r : -1).ToArray(), t.Slots, want.M.Rec, want.Slot, now - t.From > 0.6f); if (hit < 0) return;
-        _check = new Check { Off = t.Off, On = t.On, OffWas = off.Slot, OnWas = on.Slot, Waited = s.F.Waits, From = now }; t.Menu.TriggerSelectionEvent(hit); Done($"chosen in FM's list, {hit + 1} of {t.Slots.Length}");
+        _check = new Check { Off = t.Off, On = t.On, OffWas = off.Slot, OnWas = on.Slot, Waited = s.F.Waits, From = now, Round = s.Men.P?.Rounds ?? 0 }; t.Menu.TriggerSelectionEvent(hit); Done($"chosen in FM's list, {hit + 1} of {t.Slots.Length}");
     }
 
     // FM's own list, opened where it is wanted: the table it belongs to is moved there, out of sight as it is, and the list opened once it has moved

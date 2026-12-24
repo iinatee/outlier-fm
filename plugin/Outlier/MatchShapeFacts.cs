@@ -68,6 +68,10 @@ internal static class ShapeRule
     internal static bool Took(int offWas, int offIs, int onWas, int onIs, bool waited, bool waits) =>
         offWas != offIs || onWas != onIs || waits && !waited || waited && (offIs == ShapeMan.Unsaid || onIs == ShapeMan.Unsaid);
 
+    // Whether FM has had its time to take a press: three seconds, and two rounds in which it said everybody's place (the first may have begun before the
+    // press). Rounds without an answer prove nothing; after eight seconds FM's page is the better one all the same
+    internal static bool Late(float since, int rounds) => since > 3f && rounds >= 2 || since > 8f;
+
     // Which line of FM's own list of players is the one wanted, or -1. recs, slots: FM's number of each line's player and his place in the side, below 0
     // while FM hasn't said. The player's own number says who it is; his place may be the one from before the last change, so it counts only where FM
     // gives no number of one of yours for that line, and only once it has had its time (late)

@@ -176,6 +176,10 @@ public class MatchShapeTests
         InlineData(8, -1, -1, 8, true, true, true), InlineData(-2, -2, -2, -2, true, true, true), InlineData(-2, -2, -2, -2, false, false, false)]
     public void APressIsTakenWhenAPlaceChanges(int offWas, int offIs, int onWas, int onIs, bool waited, bool waits, bool took) => Assert.Equal(took, ShapeRule.Took(offWas, offIs, onWas, onIs, waited, waits));
 
+    // Two seconds may go by from the mouse to the choice in FM's list, and a round may end without FM's answers
+    [Theory, InlineData(2.9f, 5, false), InlineData(3.1f, 0, false), InlineData(3.1f, 1, false), InlineData(3.1f, 2, true), InlineData(7.9f, 1, false), InlineData(8.1f, 0, true)]
+    public void FmHasItsTimeToTakeAPress(float since, int rounds, bool late) => Assert.Equal(late, ShapeRule.Late(since, rounds));
+
     // FM's steps of a man's happiness with his playing time (PlayingTimeHappinessDataCollection): a step holds up to its number
     [Theory, InlineData(double.NaN, 0), InlineData(-101, 0), InlineData(-100, 1), InlineData(-40, 1), InlineData(-39, 2), InlineData(-20, 3), InlineData(0, 4), InlineData(20, 4), InlineData(21, 5), InlineData(74, 6), InlineData(100, 7), InlineData(140, 7)]
     public void HappinessIsFmsOwnStep(double n, int step) { Assert.Equal(step, ShapeRule.Happy(n)); Assert.Equal(ShapeRule.HappyTo.Length, ShapeRule.HappyWords.Length); }

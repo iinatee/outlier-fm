@@ -60,6 +60,13 @@ public class MatchBeatTests
     }
 
     [Fact]
+    public void ARoundSaysWhetherAFigureWasAnswered()
+    {
+        var (b, fm, _) = Make(1, "place"); b.Add("mood", () => { }, () => { }); Assert.False(b.Answered("place")); Play(b, fm, 0, 60);
+        Assert.True(b.Rounds > 0); Assert.True(b.Answered("place")); Assert.False(b.Answered("mood"));
+    }
+
+    [Fact]
     public void AStillMatchIsNotAskedAgain()
     {
         var (b, fm, _) = Make(1, "shots"); float now = Play(b, fm, 0, 30, false); int n = fm.Asks.Count;
