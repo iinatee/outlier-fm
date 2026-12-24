@@ -106,8 +106,8 @@ public class MatchNowTests
     public void WhatHasNothingToShowYetGivesItsPlaceAway()
     {
         static string Heads(StageFacts f) => string.Join("|", MatchStage.Parts.Skip(3).Select(p => All(MatchStage.Part(f, p, 2257, 750)).First(b => !string.IsNullOrEmpty(b.Text)).Text.ToUpperInvariant()));
-        var early = MatchStages.Early(); Assert.Contains("THEIR DANGER MEN", Heads(early)); early.Now.Home.Heat.Pic = null; early.Now.Home.Net = null;
-        Assert.DoesNotContain(All(MatchStage.Part(early, "pitch", 2257, 750)), b => b.Do is "view:heat" or "view:passes"); Assert.Contains("KEEP AN EYE ON", Heads(MatchStages.Late()));
+        var early = MatchStages.Early(); Assert.Contains("OPPOSITION KEY PLAYERS", Heads(early)); early.Now.Home.Heat.Pic = null; early.Now.Home.Net = null;
+        Assert.DoesNotContain(All(MatchStage.Part(early, "pitch", 2257, 750)), b => b.Do is "view:heat" or "view:passes"); Assert.Contains("PLAYER WARNINGS", Heads(MatchStages.Late()));
         Assert.Equal(3, All(MatchStage.Part(MatchStages.Late(), "pitch", 2257, 750)).Count(b => b.Do?.StartsWith("view:") == true));
         var late = MatchStages.Late().Now; var m = early.Now.Man("1:10"); Assert.True(MatchStage.Early(early.Now, m)); Assert.False(MatchStage.Early(late, late.Man("1:10")));
     }

@@ -59,8 +59,8 @@ internal static class MatchShapePlan
     private static Bx Eleven(ShapeFacts f, float w, float h)
     {
         w = Main(w); var (rh, _, _) = Rows(f, h); var l = ShapeRule.Eleven(f); const string title = "On the pitch"; var t = Tile("eleven", 0, 0, w, ElevenH(f, h), title); float iw = w - 2, SaysX = iw > 1150 ? 985 : 860; var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: false };
-        HomePlan.Aside(t, w, title, l.Count == 0 ? "" : choose ? $"Press who goes off for {picked.M.Says}" : picked != null ? $"{picked.M.Says} goes off" : "Press a player for the match behind the rating"); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, f.Known ? "" : "Reading the team", 14, Mute); return t; }
-        foreach (var (x, hw, s) in new[] { (16f, 60f, "Position"), (RoleX, 90f, "Roles"), (FaceX, 100f, "Player"), (CondX, 90f, "Condition"), (MarkX, 60f, "Rating"), (BodyX, 110f, "Body language"), (SaysX, 200f, "What stands out") }) T(t, x, HeadH + 5, Math.Min(hw, iw - x - 6), s, 12.5f, Mute);
+        HomePlan.Aside(t, w, title, l.Count == 0 ? "" : choose ? $"Select who goes off for {picked.M.Says}" : picked != null ? $"{picked.M.Says} goes off" : "Select a player for match stats"); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, f.Known ? "" : "Loading", 14, Mute); return t; }
+        foreach (var (x, hw, s) in new[] { (16f, 60f, "Position"), (RoleX, 90f, "Roles"), (FaceX, 100f, "Player"), (CondX, 90f, "Condition"), (MarkX, 60f, "Rating"), (BodyX, 110f, "Body language"), (SaysX, 200f, "Key stats") }) T(t, x, HeadH + 5, Math.Min(hw, iw - x - 6), s, 12.5f, Mute);
         var all = ShapeRule.All(f); var swaps = ShapeRule.Changes(f); float md = rh / 2;
         for (int i = 0; i < l.Count; i++)
         {
@@ -81,14 +81,14 @@ internal static class MatchShapePlan
     {
         w = Main(w); var (_, br, down) = Rows(f, h); float y = ElevenH(f, h) + Gap, iw = w - 2, cw = iw / 2, md = br / 2; var bench = ShapeRule.Bench(f); const string title = "On the bench"; var t = Tile("bench", 0, y, w, h - y, title); var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: true };
         string left = f.Subs < 0 ? "" : f.Subs == 0 ? "No changes left" : $"{f.Subs} {(f.Subs == 1 ? "change" : "changes")}{(f.Stops < 0 ? "" : $" and {f.Stops} {(f.Stops == 1 ? "stoppage" : "stoppages")}")} left"; if (bench.Count == 0) { HomePlan.Aside(t, w, title, left); return t; }
-        HomePlan.Aside(t, w, title, choose ? $"Press who comes on for {picked.M.Says}" : picked != null ? $"{picked.M.Says} comes on" : f.Subs == 0 ? left : "Drag one onto a player to bring them on" + (left == "" ? "" : ". " + left));
+        HomePlan.Aside(t, w, title, choose ? $"Select who comes on for {picked.M.Says}" : picked != null ? $"{picked.M.Says} comes on" : f.Subs == 0 ? left : "Drag onto a player to substitute" + (left == "" ? "" : ". " + left));
         var swaps = ShapeRule.Changes(f);
         for (int i = 0; i < bench.Count && i < 2 * down; i++)
         {
             var m = bench[i]; var q = m.M; var sw = swaps.FirstOrDefault(s => s.On == m); bool on = sw.On != null, fits = choose && !m.Out && ShapeRule.Fits(m, picked); string id = m.No.ToString(Inv); var r = t.Add(new Bx { X = i / down * cw, Y = HeadH + 3 + i % down * br, W = cw, H = br, Do = choose ? $"swap:{picked.No}:{id}" : "man:" + q.Id, Lit = true });
             if (on || fits || picked == m) { r.Fill = 0x2FBF71; r.FillA = 0.2f; } else if (i % down % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } if (i >= down) r.Add(new Bx { W = 1, H = br, Fill = Line, FillA = 0.1f });
             float fd = Math.Min(28, br - 3); r.Add(new Bx { X = 14, Y = md - fd / 2, W = fd, H = fd, Face = q.P }); float nr = q.Hurt ? 128 : 146; Name(r, 50, md - 10, nr, q, 14); if (q.Hurt) ReportPlan.Cross(r, 180, md - 7, 14, Amber); Fitness(r, 200, md, q.Fit, id + "f");
-            bool rated = m.Season > 0; T(r, 338, md - 10, 44, rated ? m.Season.ToString("0.00", Inv) : "-", 14, rated ? RatingInk(m.Season) : Mute, true, 1); var (st, bad) = on ? (Swapped("On for ", sw.Off, "Comes on", cw - 408), false) : m.Out ? ("Can't play", true) : q.Hurt ? ("Carries a knock", true) : (m.Plays, false);
+            bool rated = m.Season > 0; T(r, 338, md - 10, 44, rated ? m.Season.ToString("0.00", Inv) : "-", 14, rated ? RatingInk(m.Season) : Mute, true, 1); var (st, bad) = on ? (Swapped("On for ", sw.Off, "Comes on", cw - 408), false) : m.Out ? ("Unavailable", true) : q.Hurt ? ("Injured", true) : (m.Plays, false);
             ReportPlan.Fit(r, 398, md - 9.5f, cw - 408, ShapeRule.Within(st, cw - 408, 11), 13.5f, on ? 0x6FE0A2u : bad ? Amber : Soft, on);
         }
         return t;
@@ -102,7 +102,7 @@ internal static class MatchShapePlan
 
     private static Bx Worth(ShapeFacts f, float w, float h)
     {
-        float iw = SideW - 2; var l = ShapeRule.Worth(f, h < 690 ? 2 : 3); var t = Tile("worth", w - SideW, 0, SideW, WorthTile(f, h), "Worth a change"); if (l.Count == 0) { T(t, 16, HeadH + WorthH / 2 - 10, iw - 32, !f.Known ? "" : f.Subs == 0 ? "No changes left" : f.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is hurt, and nobody on the bench can come on" : "Nobody asks to come off", 14, Soft); return t; }
+        float iw = SideW - 2; var l = ShapeRule.Worth(f, h < 690 ? 2 : 3); var t = Tile("worth", w - SideW, 0, SideW, WorthTile(f, h), "Worth a change"); if (l.Count == 0) { T(t, 16, HeadH + WorthH / 2 - 10, iw - 32, !f.Known ? "" : f.Subs == 0 ? "No changes left" : f.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions", 14, Soft); return t; }
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var r = t.Add(new Bx { Y = HeadH + i * WorthH, W = iw, H = WorthH }); if (i > 0) Hair(r, 0, 0, iw, 0.09f); HomePlan.Ringed(r, 12, 15, 42, q.Off.M.P, 0xF0686B, 2); Name(r, 60, 16, 106, q.Off.M, 14); ReportPlan.Fit(r, 60, 37, 106, ShapeRule.Within(ShapeRule.Why(q.Off), 106, 11), 12.5f, Soft);
@@ -114,15 +114,15 @@ internal static class MatchShapePlan
 
     private static Bx Work(ShapeFacts f, float w, float h)
     {
-        var t = Tile("work", w - SideW, WorthTile(f, h) + Gap, SideW, WorkH, "At work now"); if (!f.Known) return t; const float at = 120; float iw = SideW - 2, room = iw - at - 16; int i = 0; var (tweaks, more) = Listed(f.Tweaks, room, 12); if (more > 0) tweaks += $", {more} more"; if (tweaks == "") tweaks = f.TweakN > 0 ? $"{f.TweakN} at work" : "None";
-        foreach (var (what, v) in new[] { ("Mentality", f.Mentality + (f.Bolder > 0 ? ", bolder than at kick-off" : f.Bolder < 0 ? ", calmer than at kick-off" : "")), ("Tweaks", tweaks), ("Last shout", f.Shout == "" ? "None" : f.Shout) })
+        var t = Tile("work", w - SideW, WorthTile(f, h) + Gap, SideW, WorkH, "At work now"); if (!f.Known) return t; const float at = 120; float iw = SideW - 2, room = iw - at - 16; int i = 0; var (tweaks, more) = Listed(f.Tweaks, room, 12); if (more > 0) tweaks += $", {more} more"; if (tweaks == "") tweaks = f.TweakN > 0 ? $"{f.TweakN} active" : "None";
+        foreach (var (what, v) in new[] { ("Mentality", f.Mentality + (f.Bolder > 0 ? ", more attacking than at kick-off" : f.Bolder < 0 ? ", more defensive than at kick-off" : "")), ("Tweaks", tweaks), ("Last shout", f.Shout == "" ? "None" : f.Shout) })
         { if (i > 0) Hair(t, 14, HeadH + 2 + i * 36, iw - 28, 0.09f); T(t, 16, HeadH + 10 + i * 36, 100, what, 14, Soft); ReportPlan.Fit(t, at, HeadH + 9.5f + i++ * 36, room, ShapeRule.Within(v, room, 11), 14.5f, White, true); }
         return t;
     }
 
     private static Bx Them(ShapeFacts f, float w, float h)
     {
-        float y = WorthTile(f, h) + WorkH + 2 * Gap, iw = SideW - 2, high = h - y; var side = f.Match?.Of(!f.Home); string title = side?.Short is { Length: > 0 } s ? s + " now" : "The other side now"; var t = Tile("them", w - SideW, y, SideW, high, title); HomePlan.Aside(t, SideW, title, side?.Shape ?? ""); var l = ShapeRule.Theirs(f); var all = ShapeRule.All(f); float rh = Math.Min(58, (high - 2 - HeadH - 50) / Math.Max(1, l.Count)), md = rh / 2;
+        float y = WorthTile(f, h) + WorkH + 2 * Gap, iw = SideW - 2, high = h - y; var side = f.Match?.Of(!f.Home); string title = side?.Short is { Length: > 0 } s ? s + " now" : "Opposition"; var t = Tile("them", w - SideW, y, SideW, high, title); HomePlan.Aside(t, SideW, title, side?.Shape ?? ""); var l = ShapeRule.Theirs(f); var all = ShapeRule.All(f); float rh = Math.Min(58, (high - 2 - HeadH - 50) / Math.Max(1, l.Count)), md = rh / 2;
         for (int i = 0; i < l.Count; i++)
         {
             var m = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hair(r, 0, 0, iw, 0.09f); float d = Math.Min(30, rh - 4); r.Add(new Bx { X = 14, Y = md - d / 2, W = d, H = d, Face = m.P }); Name(r, 54, md - 10, 140, m, 14); string st = ShapeRule.Within(ShapeRule.Stands(m, all).Text, iw - 254, 11);

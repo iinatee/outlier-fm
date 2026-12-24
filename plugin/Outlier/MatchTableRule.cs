@@ -13,7 +13,7 @@ internal static class MatchTableRule
     internal static readonly Dictionary<string, string> Heads = new()
     {
         ["olr-md-places"] = "Can play", ["olr-md-fitness"] = "Fitness", ["olr-md-rating"] = "Rating", ["olr-md-passes"] = "Passes",
-        ["olr-md-distance"] = "Distance", ["olr-md-goals"] = "Goals", ["olr-md-assists"] = "Assists", ["olr-md-says"] = "What stands out",
+        ["olr-md-distance"] = "Distance", ["olr-md-goals"] = "Goals", ["olr-md-assists"] = "Assists", ["olr-md-says"] = "Key stats",
         ["olr-md-mood"] = "Mood", ["olr-md-form"] = "Form", ["olr-md-season"] = "Season",
     };
 

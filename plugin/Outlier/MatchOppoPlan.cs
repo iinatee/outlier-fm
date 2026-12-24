@@ -53,7 +53,7 @@ internal static class MatchOppoPlan
 
     private static Bx Pitch(OppoFacts f, float h)
     {
-        var s = f.Of(); string their = s.Now.Of(f.Home).Short, title = their == "" ? "Their side now" : their + " now"; float high = h - Gap - Under, ph = high - 2 - HeadH; var t = Tile("pitch", Side, Under, PitchW, high, title); HomePlan.Aside(t, PitchW, title, "Attacking down"); uint c = Mark(s.Now, f.Home); var who = new Dictionary<NowMan, OppoMan>();
+        var s = f.Of(); string their = s.Now.Of(f.Home).Short, title = their == "" ? "Opposition" : their + " now"; float high = h - Gap - Under, ph = high - 2 - HeadH; var t = Tile("pitch", Side, Under, PitchW, high, title); HomePlan.Aside(t, PitchW, title, "Attacking down"); uint c = Mark(s.Now, f.Home); var who = new Dictionary<NowMan, OppoMan>();
         foreach (var m in f.On) { var q = m.M ?? new NowMan { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Pos, Home = f.Home }; who[q] = m; }
         Standing(Grass(t, PitchW - 2, ph, HeadH), who.Keys.ToList(), PitchW - 2, ph, true, m => (Pos(m), ""), _ => c, m => Enumerable.Range(0, 4).Where(k => who[m].Set[k] > 0).Select(k => OppoRule.Tag(who[m], k).Word).ToList(), "man:"); return t;
     }
@@ -64,8 +64,8 @@ internal static class MatchOppoPlan
 
     private static Bx Now(OppoFacts f, float w, float h)
     {
-        float tw = MidW(w), iw = tw - 2, s0 = First(iw); var (rh, _, _) = Rows(f, h); var on = Eleven(f); var t = Tile("now", MidX, Under, tw, NowH(f, h), "On the pitch"); if (on.Count == 0) { T(t, 16, HeadH + 10, 300, "Reading their side", 14, Mute); return t; }
-        T(t, NameX, HeadH + 5, 100, "Player", 12.5f, Mute); T(t, MarkX, HeadH + 5, 50, "Rating", 12.5f, Mute, false, 0); T(t, SaysX, HeadH + 5, 200, "What stands out", 12.5f, Mute); for (int k = 0; k < 4; k++) T(t, s0 + k * (SetW + Between) + 2, HeadH + 5, SetW, OppoRule.Kinds[k].Head, 12.5f, Mute);
+        float tw = MidW(w), iw = tw - 2, s0 = First(iw); var (rh, _, _) = Rows(f, h); var on = Eleven(f); var t = Tile("now", MidX, Under, tw, NowH(f, h), "On the pitch"); if (on.Count == 0) { T(t, 16, HeadH + 10, 300, "Loading", 14, Mute); return t; }
+        T(t, NameX, HeadH + 5, 100, "Player", 12.5f, Mute); T(t, MarkX, HeadH + 5, 50, "Rating", 12.5f, Mute, false, 0); T(t, SaysX, HeadH + 5, 200, "Key stats", 12.5f, Mute); for (int k = 0; k < 4; k++) T(t, s0 + k * (SetW + Between) + 2, HeadH + 5, SetW, OppoRule.Kinds[k].Head, 12.5f, Mute);
         var all = f.Match == null ? new List<NowMan>() : On(f.Match).ToList(); float md = rh / 2;
         for (int i = 0; i < on.Count; i++)
         {
@@ -84,7 +84,7 @@ internal static class MatchOppoPlan
 
     private static Bx Bench(OppoFacts f, float w, float h)
     {
-        float tw = MidW(w), iw = tw - 2, y = Under + NowH(f, h) + Gap, cw = iw / 2, sw = Narrow(iw); var (_, br, down) = Rows(f, h); const string title = "On their bench"; var t = Tile("bench", MidX, y, tw, h - Gap - y, title); var l = f.Bench.ToList(); HomePlan.Aside(t, tw, title, l.Count == 0 ? "" : "Counts from the moment one comes on"); float md = br / 2;
+        float tw = MidW(w), iw = tw - 2, y = Under + NowH(f, h) + Gap, cw = iw / 2, sw = Narrow(iw); var (_, br, down) = Rows(f, h); const string title = "Opposition bench"; var t = Tile("bench", MidX, y, tw, h - Gap - y, title); var l = f.Bench.ToList(); HomePlan.Aside(t, tw, title, l.Count == 0 ? "" : "Applied when they come on"); float md = br / 2;
         for (int i = 0; i < l.Count && i < 2 * down; i++)
         {
             var m = l[i]; var r = t.Add(new Bx { X = i / down * cw, Y = HeadH + 3 + i % down * br, W = cw, H = br }); if (i % down % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } if (i >= down) r.Add(new Bx { W = 1, H = br, Fill = Line, FillA = 0.1f });
@@ -98,7 +98,7 @@ internal static class MatchOppoPlan
     private static Bx Tips(OppoFacts f, float w, float h)
     {
         float high = h - Gap - Under, iw = SideW - 2; const string title = "Staff advice"; var t = Tile("tips", w - Side - SideW, Under, SideW, high, title); HomePlan.Aside(t, SideW, title, f.Adviser); int n = f.Tips.Count, left = OppoRule.Open(f); const float say = 64, buttons = 100; float room = high - 2 - HeadH - buttons, qw = iw - say - 84;
-        if (n == 0) T(t, 16, HeadH + 14, iw - 32, f.Told ? "No advice on these players at the moment" : "", 14, Soft);
+        if (n == 0) T(t, 16, HeadH + 14, iw - 32, f.Told ? "No advice on these players" : "", 14, Soft);
         else
         {
             // in the largest print they all have room in; the list scrolls only where the smallest is too large
@@ -110,6 +110,6 @@ internal static class MatchOppoPlan
                 if (q.Man?.M is { } man) r.Add(new Bx { X = 6, W = iw - 92, H = row, Round = 5, Do = "man:" + man.Id, Lit = true }); if (q.Done) MatchDayPlan.Tick(r, iw - 52, md - 9, 18, 0x6FE0A2); else Button(r, iw - 78, md - 16, 64, 32, "Do it", q.Left ? null : "tip:" + i, true);
             }
         }
-        bool some = f.Men.Exists(m => m.Any); Button(t, 14, high - 92, iw - 28, 34, n == 0 ? "Nothing to do" : left == 0 ? "All done" : left == n ? $"Do all {left}" : left == 1 ? "Do the one that is left" : $"Do the {left} that are left", left > 0 ? "tips" : null, left > 0); Button(t, 14, high - 50, iw - 28, 34, "Clear all instructions", some ? "clear" : null, false); return t;
+        bool some = f.Men.Exists(m => m.Any); Button(t, 14, high - 92, iw - 28, 34, n == 0 ? "No advice" : left == 0 ? "All applied" : left == n ? $"Apply all {left}" : left == 1 ? "Apply the last one" : $"Apply the other {left}", left > 0 ? "tips" : null, left > 0); Button(t, 14, high - 50, iw - 28, 34, "Clear all instructions", some ? "clear" : null, false); return t;
     }
 }

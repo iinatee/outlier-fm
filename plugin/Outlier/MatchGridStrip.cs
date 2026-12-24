@@ -43,7 +43,7 @@ internal static partial class MatchGrid
             string did = Did(m); float dw = did == "" ? 0 : Room(did, 12.5f), room = mw - 16 - (dw > 0 ? dw + 5 : 0); if (did != "") T(c, mw - 8 - dw, 69.5f, dw, did, 12.5f, White, false, 1).Live = "did" + i;
             if (m.Mood != "") { float z = 12.5f; while (z > 9.5f && Room(m.Mood, z) > room) z -= 0.5f; if (Room(m.Mood, z) <= room) T(c, 8, 78 - z * 0.7f, room, m.Mood, z, Mind(m)).Live = "mood" + i; else { c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood) }; } } Injured(c, m);
         }
-        if (s.Men.Count == 0) T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, "Reading the match", Body, Grey);
+        if (s.Men.Count == 0) T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, "Loading", Body, Grey);
     }
     // the condensed letters of FM's own markers, smaller for a long one
     private static void NameOf(Bx p, float x, float mid, float w, NowMan m, float size)
@@ -67,7 +67,7 @@ internal static partial class MatchGrid
         var n = f.Now; var s = n.Of(n.OursHome); const float lab = BenchLab; t.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "BENCH", Size = 17, Ink = Title, Bold = true, Narrow = true });
         // who may still come on, then those who went off
         var men = list ?? s.Rest.OrderBy(m => m.Off > 0 ? 1 : 0).ToList(); int hurt = men.Count(m => m.Hurt), fit = men.Count(m => !m.Hurt && !(m.Off > 0) && !m.Red);
-        if (men.Count == 0) { T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, n.Known ? "Nobody on the bench" : "", Body, Grey); return; }
+        if (men.Count == 0) { T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, n.Known ? "No substitutes" : "", Body, Grey); return; }
         if (!low && h < 86) T(t, 12, 34, 84, hurt > 0 ? $"{fit} fit, {hurt} inj" : $"{fit} fit", 12.5f, Soft).Live = "fit"; else if (!low) { T(t, 12, 38, 54, "Fit", 12.5f, Soft); T(t, 60, 38, 30, fit.ToString(Inv), 13, White, true, 1).Live = "fit"; T(t, 12, 60, 54, "Injured", 12.5f, Soft); T(t, 60, 60, 30, hurt.ToString(Inv), 13, hurt > 0 ? 0xE8862Bu : White, true, 1).Live = "hurt"; }
         var (cols, rows, cw, rh) = Seats(men.Count, w, h); int most = cols * rows; bool more = men.Count > most;
         // in one line of many a sign would take the name's room: then an orange line along the foot of his place says it, for all of them alike
@@ -78,7 +78,7 @@ internal static partial class MatchGrid
             if (more && i == most - 1) { var a = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = "tactics", Lit = true }); Up(a, 0, rh); T(a, 8, rh / 2 - 9.5f, mw - 14, $"{men.Count - i} more", 12.5f, Title); break; }
             var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id, off = m.Off > 0; uint? tone = tint?.Invoke(m); var c = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (open ? Field : Back), FillA = tone != null ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, rh); if (i >= cols) c.Add(new Bx { W = mw, H = 1, Fill = Rule });
             if (rh < 40 && !low) { Lean(c, s, m, mw, rh, i, off); continue; }
-            float nx = 8; if (!low) { Portrait(c, 6, rh / 2, 34, m.P); nx = 45; }
+            float nx = 8; if (!low) { Portrait(c, 6, rh / 2, 34, m.P); nx = 45; if (m.P.Ref != null) { Icon(c, 42, 14.5f, m.P); nx = 58.5f; } }
             float mid = low ? rh / 2 + 1 : 14, tag = m.Hurt && !edge ? InjW + 3 : 0; string v0 = low ? "" : off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vr = v0 == "" ? 0 : Room(v0, 12.5f) + 4; 
             // his condition stands beside his name where the name keeps letters one can read, else on the line under it
             float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - 6 - tag - vr, m, 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = 0xE8862B }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }

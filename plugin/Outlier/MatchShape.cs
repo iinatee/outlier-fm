@@ -379,8 +379,10 @@ internal static class MatchShape
         else
         {
             // the page that is up answers: what is made here outlives this opening of FM's
-            Emptied(); p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (_p is not { Card: not null } q) return; if (what.StartsWith("pick:")) q.Card.Shut(); Clicked(q, what); });
+            Emptied(); p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (_p is not { Card: not null } q) return; if (what.StartsWith("pick:") || what.StartsWith("swap:")) q.Card.Shut(); Clicked(q, what); });
             p.Card.Pick = m => _s is not { } s || s.F.Subs == 0 || s.F.Of(m.No) is not { } q || !ReferenceEquals(q.M, m) || q.Went || m.Red || q.Out && !q.On ? null : q.On ? "Substitute" : "Bring on";
+            // one of the bench: whom they could come on for, and their season (Nathan 24 Dec 21:04: "Subs menu needs to be clearer and cleaner")
+            p.Card.Own = (f, m, k, w, h) => _s is { } s && _p is { Grid: true } && s.F.Of(m.No) is { On: false, Went: false } q && ReferenceEquals(q.M, m) && !m.Red ? MatchGrid.Substitute(s.F, f, q, k, w, h) : null;
             p.View = new ClubView("olr-match-shape-view", Part, what => { if (_p is { } q) Clicked(q, what); }); p.Host.Add(p.View.Root);
         }
         p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.Card.Host);     // last: over FM's page, whose containers take the mouse
@@ -759,12 +761,14 @@ internal static class MatchShape
 
     // FM's own dragging starts at its table, which is under ours: a man of our bench can be dropped on one of our eleven or on FM's pitch, and one of
     // the eleven on the bench. What a press does otherwise is done when it is let go
-    private sealed class Drag { public ShapeMan Man; public bool Bench, On; public Vector2 From; public VisualElement Tag; public TextElement Words; public string Then; }
+    private sealed class Drag { public ShapeMan Man; public bool Bench, On; public Vector2 From; public VisualElement Tag; public TextElement Words; public string Then; public ClubView Aims, Ghost; public VisualElement Beside; public List<MatchGrid.Target> All; public int Over = -2; public float GhostW, GhostH; }
     private sealed class Drop { public int On; public float From; public ClubAsk A = new(Part); }
     private static Drag _drag; private static Drop _drop; private static readonly List<object> Kept = new();
     private const float Far = 9f;
 
-    private static void Dropped(Page p) { try { _drag?.Tag?.RemoveFromHierarchy(); } catch { } _drag = null; _drop?.A.End(); _drop = null; }
+    private static void Dropped(Page p) { Lifted(_drag); _drag = null; _drop?.A.End(); _drop = null; }
+
+    private static void Lifted(Drag d) { if (d == null) return; try { d.Aims?.Dispose(); d.Ghost?.Dispose(); } catch { } d.Aims = d.Ghost = null; try { d.Tag?.RemoveFromHierarchy(); } catch { } }
 
     private static void Drags(Page p)
     {
@@ -781,7 +785,7 @@ internal static class MatchShape
         Listen<PointerUpEvent>(e =>
         {
             if (_drag is not { } d) return;
-            bool on = d.On; string then = d.Then; try { d.Tag?.RemoveFromHierarchy(); } catch { } _drag = null;
+            bool on = d.On; string then = d.Then; Lifted(d); _drag = null;
             if (!on) { if (then != null) Clicked(p, then); return; }
             e.StopPropagation(); Let(p, d, e.position);
         });
@@ -800,17 +804,48 @@ internal static class MatchShape
         if (!d.On)
         {
             if (((Vector2)at - d.From).magnitude < Far) return;
-            d.On = true; var t = d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
+            d.On = true; if (p.Grid) { Aiming(p, d); goto shown; } var t = d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
             q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(0x2C3D54);
             q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 14f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
         }
+        shown: if (d.Aims != null) { Aimed(p, d, at); return; }
         var all = p.Panel.worldBound; d.Tag.style.left = at.x - all.x + 14; d.Tag.style.top = at.y - all.y + 14;
         string say = At(p, at) is { } r && r.Bench != d.Bench ? d.Bench ? $"{d.Man.M.Shirt} for {r.Man.M.Shirt}" : $"{r.Man.M.Shirt} for {d.Man.M.Shirt}" : d.Man.M.Shirt;
         if (d.Words.text != say) d.Words.text = say;
     }
 
+    // On the grid (Nathan 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
+    // under the mouse says that he comes off, and his own card goes along above the mouse. It takes the mouse, so that FM opens nothing under it on the way
+    private static void Aiming(Page p, Drag d)
+    {
+        var s = _s; var o = p.Panel.worldBound; var h = p.Host.worldBound; float k = p.K; d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Position }; var q = d.Tag.style; ClubStage.Dress(d.Tag); q.position = Position.Absolute; q.left = q.top = q.right = q.bottom = 0; p.Panel.hierarchy.Add(d.Tag);
+        d.All = MatchGrid.Aimed(s.F, s.M.Stage.F, d.Man, d.Bench, p.W / k, p.H / k).Select(t => t with { X = t.X + (h.x - o.x) / k, Y = t.Y + (h.y - o.y) / k }).ToList();
+        if (s.Field is { } f) for (int i = 0; i < f.No.Length; i++)
+            if (f.Slot[i] >= 0 && f.Marks[i].panel != null && s.F.Of(f.No[i]) is { } m && (d.Bench || m == d.Man)) { var b = f.Marks[i].worldBound; if (b.width > 4 && b.height > 4) d.All.Add(new MatchGrid.Target(m.No, (b.x - o.x) / k, (b.y - o.y) / k, b.width / k, b.height / k, ShapeRule.Fits(d.Man, m), true)); }
+        d.Aims = new ClubView("olr-match-shape-aims", Part, _ => { }) { Zoom = k }; d.Tag.Add(d.Aims.Root); d.Beside = new VisualElement { pickingMode = PickingMode.Ignore }; d.Beside.style.position = Position.Absolute; d.Tag.Add(d.Beside); d.Ghost = new ClubView("olr-match-shape-ghost", Part, _ => { }) { Zoom = k }; d.Beside.Add(d.Ghost.Root);
+        if (_dragged++ < 4) Note($"dragging {d.Man.No}: {d.All.Count(t => t.Pitch)} places on FM's pitch, {d.All.Count(t => !t.Pitch)} in the lists, {d.All.Count(t => t.Fits)} of them fit");
+    }
+    private static int _dragged;
+    private static ShapeMan Under(Page p, Drag d, Vector3 at)
+    {
+        if (At(p, at) is { } r) return r.Bench != d.Bench ? r.Man : null; if (d.All == null || _s is not { } s) return null;
+        var o = p.Panel.worldBound; float x = (at.x - o.x) / p.K, y = (at.y - o.y) / p.K; foreach (var t in d.All) if (t.Pitch && t.No != d.Man.No && x >= t.X && x < t.X + t.W && y >= t.Y && y < t.Y + t.H) return s.F.Of(t.No); return null;
+    }
+    private static void Aimed(Page p, Drag d, Vector3 at)
+    {
+        var o = p.Panel.worldBound; float k = p.K, x = at.x - o.x, y = at.y - o.y; var over = Under(p, d, at); int no = over?.No ?? -1;
+        if (no != d.Over)
+        {
+            d.Over = no; var aims = MatchGrid.Aims(d.Man, d.Bench, d.All, over, o.width / k, o.height / k); aims.Key = "aims"; d.Aims.Show(new Bx { Kids = new() { aims } }.Zoom(k)); d.Aims.Pump(20);
+            var g = MatchGrid.Ghost(d.Man, d.Bench, over); g.Key = "ghost"; d.Beside.style.width = g.W * k; d.Beside.style.height = g.H * k; d.GhostW = g.W * k; d.GhostH = g.H * k; d.Ghost.Show(new Bx { Kids = new() { g } }.Zoom(k)); d.Ghost.Pump(20);
+        }
+        else { d.Aims.Pump(4); d.Ghost.Pump(4); }
+        float left = Math.Clamp(x + 14 * k, 4, Math.Max(4, o.width - d.GhostW - 4)), top = y - d.GhostH - 46 * k; if (top < 4) top = y + 34 * k; d.Beside.style.left = left; d.Beside.style.top = top;
+    }
+
     private static void Let(Page p, Drag d, Vector3 at)
     {
+        if (d.All != null && Under(p, d, at) is { } to) { Swapped(_s, d.Bench ? to.No : d.Man.No, d.Bench ? d.Man.No : to.No); return; }
         if (At(p, at) is { } r) { if (r.Bench != d.Bench) Swapped(_s, d.Bench ? r.Man.M.No : d.Man.M.No, d.Bench ? d.Man.M.No : r.Man.M.No); return; }
         if (!d.Bench || !p.Pitch.worldBound.Contains((Vector2)at)) return;
         // on FM's pitch: whose marker it is, FM knows

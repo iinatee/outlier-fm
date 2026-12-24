@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -20,6 +21,15 @@ internal static class MatchGrids
         foreach (var (n, l, r) in new[] { ("draw-side", "shape", "match"), ("draw-side-shut", "", "") }) { var g = Told(Roled(Late())); if (l == "") g.Grid.HideLeft = g.Grid.HideRight = true; else { g.Grid.Left = l; g.Grid.Right = r; } var d = Both(g); d.Fill = null; d.H = 945; foreach (var t in d.Kids) t.Y += 48; foreach (var t in MatchGrid.Strip(g, W, MatchGrid.StripH).Kids) { t.Y += 842; d.Add(t); } yield return (n, d); }
         foreach (var (n, no, season) in new[] { ("draw-man", 10, false), ("draw-man-season", 10, true) }) { var g = Roled(Late()); var d = Whole(g, g.Now.Away.Men.Find(q => q.No == no), season); d.Fill = null; yield return (n, d); }
         { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
+        { var g = Roled(Late()); foreach (var o in new[] { g.Now.Home, g.Now.Away }) for (int i = 0; i < 11; i++) { double[] y = { 14 - i % 4, i * 2 % 13, i % 7, i % 3, 6.55 + i * 0.13, i % 2 == 0 ? i : 0 }; Array.Copy(y, o.Men[i].Year, 6); } g.Grid.Set[0] = g.Grid.Set[1] = MatchGrid.Sets.Length - 1; var d = Whole(g, null); d.Fill = null; yield return ("draw-season", d); }
+        { var g = Told(Roled(Late())); var s = Tactic(g); var q = s.Men.Find(m => m.M.Says == "Breant") ?? s.Men.Find(m => m.Sub); g.Grid.Open = "man:" + q.M.Id; var d = new Bx { W = W, H = 945 }; void Put(Bx t, float px, float py) { t.X += 524 + px; t.Y += 172 + py; d.Add(t); } foreach (var t in MatchGrid.ShapePage(s, g, 1704, 670).Kids) Put(t, 0, 0); var (x, y, w, h) = MatchGrid.ShapeCard(1704, 670, false); Put(MatchGrid.Substitute(s, g, q, MatchStages.Paul(), w, h).Kids[0], x, y); yield return ("draw-tac-sub", d); }
+        foreach (bool over in new[] { false, true })
+        {
+            var g = Told(Roled(Late())); var s = Tactic(g); var q = s.Men.Find(m => m.M.Says == "Breant"); var to = s.Men.Find(m => m.M.Says == "Capobianco"); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(s, g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); }
+            var all = MatchGrid.Aimed(s, g, q, true, 1704, 670).Select(t => t with { X = t.X + 524, Y = t.Y + 172 }).ToList();
+            foreach (var (n, mx, my) in new[] { ("Amorim", 270f, 291f), ("Renzo", 210, 366), ("Paul", 329, 378), ("Willems", 89, 565), ("Borowicz", 209, 579), ("Capobianco", 329, 586), ("Ortíz", 449, 560), ("Martelo", 179, 678), ("Flôr", 270, 685), ("Spasojević", 361, 665), ("Bartlett", 269, 772) }) if (s.Men.Find(m => m.M.Says == n) is { } o) all.Add(new MatchGrid.Target(o.No, mx - 46, my - 35, 92, 69, ShapeRule.Fits(q, o), true));
+            foreach (var t in MatchGrid.Aims(q, true, all, over ? to : null, W, 945).Kids) d.Add(t); var gh = MatchGrid.Ghost(q, true, over ? to : null); gh.X = over ? 372 : 430; gh.Y = over ? 480 : 480; d.Add(gh); yield return (over ? "draw-tac-drop" : "draw-tac-drag", d);
+        }
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
     // a side's pitch opened large, the whole team and one player on each, as at the end of a match with two changes; wide-tall: as high as the reports have it

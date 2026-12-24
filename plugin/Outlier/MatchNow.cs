@@ -485,11 +485,14 @@ internal static partial class MatchNow
     }
     private static void Roles(Match m, float now, long until, bool seen)
     {
-        if (m.Roles is not { } r) return; int was = r.Version; r.Tick(now, until, m, seen); if (r.Version == was || r.Rows.Count < 7) return; bool other = false; var us = m.F.Of(m.F.OursHome);
+        if (m.Roles is not { } r) return; int was = r.Version; r.Tick(now, until, m, seen); var us = m.F.Of(m.F.OursHome);
+        // FM says them once, and before the men are known: whoever has none yet gets his as he comes (0.24.0 handed them out that once, to nobody)
+        if (r.Rows.Count < 7 || r.Version == was && !NowRule.Bare(us, r.Rows.Select(q => (q.No, q.Role)))) return; bool other = false;
         foreach (var q in r.Rows) if (q.No > 0 && RoleNames.Short(q.Role) is { } s && (us.Men.Find(x => x.No == q.No) ?? us.Rest.Find(x => x.No == q.No)) is { } man) { man.RoleId = q.Role; if (man.Role != s) { man.Role = s; other = true; } }
         if (!m.RolesTold && r.Rows.All(q => q.No > 0)) { m.RolesTold = true; Note("your roles: " + string.Join(", ", r.Rows.Select(q => $"{q.No} {RoleNames.Short(q.Role) ?? "? " + q.Role}"))); }
-        if (other) m.Mark("pitch");
+        if (other) { m.Mark("pitch"); if (_rolesPut++ < 4) Note($"roles put in for {us.Men.Count(x => x.Role != "")} of {us.Men.Count}"); }
     }
+    private static int _rolesPut;
     // One of theirs: FM never says his mark, his condition or his mood in this list (0.23.0 asked 161 questions for them every three seconds, all match, for nothing)
     private static NowSaid Theirs(ClubAsk a, Pulse u, TypedValue row)
     {

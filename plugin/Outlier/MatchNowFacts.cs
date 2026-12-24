@@ -17,6 +17,7 @@ internal sealed class NowMan
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt, Marked; public object Who;                  // Marked: Rating is FM's mark of the squad bar; Who: FM's own of the player
     public double Fit = double.NaN; public string Mood = "", Doing = "", Role = "", Plays = ""; public double RoleId = double.NaN; public int MoodLevel = -1;      // RoleId: FM's number of his role with the ball; Role: short, as FM's tables have it; Plays: all his positions, as FM writes them
+    public readonly double[] Year = Enumerable.Repeat(double.NaN, 6).ToArray();               // before this match: from the start, goals, assists, best man, average, as a substitute
     public string Id => (Home ? "0:" : "1:") + No.ToString(Sheet.Inv);
     public string Says => Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
 }
@@ -209,6 +210,8 @@ internal static class NowRule
     internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
 
     // "45+2'", "61", "61:20": the minute
+    // One of ours still without a role FM has told us
+    internal static bool Bare(NowSide us, IEnumerable<(int No, double Role)> told) => us.Men.Any(m => m.Role == "") && told.Any(q => RoleNames.Short(q.Role) != null && us.Men.Any(m => m.No == q.No && m.Role == ""));
     // Where the clock may stand when a match last seen in that minute goes on: the added time of a half is played before the next one begins at 45, 90 or 105
     internal static int Resumed(int last) => last switch { >= 120 => 120, >= 105 => 105, >= 90 => 90, >= 45 and < 60 => 45, _ => last };
     internal static int Minute(string s)
@@ -236,9 +239,9 @@ internal static class NowRule
     internal static string Said(NowEvent e) => e.Kind switch
     {
         NowKind.Sub when e.Who.EndsWith(" changes", StringComparison.Ordinal) || e.Other == "" => e.Who + (e.Who.EndsWith(" changes", StringComparison.Ordinal) ? "" : " on"),
-        NowKind.Sub => $"{e.Who} on for {e.Other}", NowKind.Own => e.Who + ", own goal", NowKind.Pen => e.Who + ", penalty", NowKind.Missed => e.Who + " missed a penalty", NowKind.NoGoal => e.Who + ", no goal", NowKind.Hurt => e.Who + " hurt", _ => e.Who
+        NowKind.Sub => $"{e.Who} on for {e.Other}", NowKind.Own => e.Who + ", own goal", NowKind.Pen => e.Who + ", penalty", NowKind.Missed => e.Who + " missed a penalty", NowKind.NoGoal => e.Who + ", no goal", NowKind.Hurt => e.Who + " injured", _ => e.Who
     };
-    internal static string What(NowKind k) => k switch { NowKind.Goal => "Goal", NowKind.Own => "Own goal", NowKind.Pen => "Goal from the spot", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "Goal ruled out", NowKind.Yellow => "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" };
+    internal static string What(NowKind k) => k switch { NowKind.Goal => "Goal", NowKind.Own => "Own goal", NowKind.Pen => "Penalty scored", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "Goal disallowed", NowKind.Yellow => "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" };
 
     // how long the time line is: the half that is played, the match, or with extra time
     internal static int Length(int minute, bool extra, int bars) => extra || minute > 99 || bars > 21 ? 120 : minute > 47 || bars > 10 ? 90 : 45;
@@ -325,7 +328,7 @@ internal static class NowRule
     {
         if (n?.Most is not { } l) return "";
         string a = n.Men[l.A].Name, b = n.Men[l.B].Name;
-        return a == "" || b == "" ? "" : $"{a} and {b} find each other most.";
+        return a == "" || b == "" ? "" : $"{a} and {b}";
     }
 
     // How much of their time a team spent in each third of the pitch, from its own goal up (TeamHeatPlan.Sum: attack at the far end)

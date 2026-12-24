@@ -61,8 +61,8 @@ internal static class MatchPensPlan
         if (taker != null) Man(taker.M, true, "Takes the next one, " + (taker.At.Season == "" ? "none taken this season" : $"{taker.At.Season} this season"), (p, y) => { Figure(p, 20, y, "Penalties", taker.At.Taking); Figure(p, 160, y, "Composure", taker.At.Calm); });
         if (keeper != null) { string their = n.Of(!us).Short; Man(keeper, false, their == "" ? "In goal" : $"In goal for {their}", (p, y) => ReportPlan.Fit(p, 20, y, 480, PenRule.Today(f, keeper), 14, White, true, 1)); }
         if (!f.Known && !f.Listed) return t; float mid = iw / 2 - 260;
-        HomePlan.Big(t, mid, taker == null && f.Quick ? 30 : 44, 520, taker != null ? "Next penalty" : f.Takers.Count > 0 ? "None of your takers is on" : "Nobody chosen yet", 34, White, 0);
-        if (taker != null) T(t, mid, 98, 520, "The first of your takers who is on the pitch", 14, Soft, false, 0); else if (f.Quick) MatchDayPlan.Press(t, iw / 2 - 70, 90, 140, 34, "Quick pick", "quick", true); else T(t, mid, 98, 520, "Press Add beside a player", 14, Soft, false, 0);
+        HomePlan.Big(t, mid, taker == null && f.Quick ? 30 : 44, 520, taker != null ? "Next penalty" : f.Takers.Count > 0 ? "No chosen taker on the pitch" : "No taker chosen", 34, White, 0);
+        if (taker != null) T(t, mid, 98, 520, "First chosen taker on the pitch", 14, Soft, false, 0); else if (f.Quick) MatchDayPlan.Press(t, iw / 2 - 70, 90, 140, 34, "Quick pick", "quick", true); else T(t, mid, 98, 520, "Press Add beside a player", 14, Soft, false, 0);
         return t;
     }
 
@@ -70,7 +70,7 @@ internal static class MatchPensPlan
 
     private static Bx Takers(PenFacts f, float h)
     {
-        float high = TakersH(h), iw = LeftW - 2; var (tr, scrolls) = Rows(f, h); const string title = "Your takers"; var t = Tile("takers", Side, Under, LeftW, high, title); HomePlan.Aside(t, LeftW, title, "In this order"); if (!f.Listed) return t; int now = PenRule.Now(f); uint c = Mark(f.Of().Now, f.Home);
+        float high = TakersH(h), iw = LeftW - 2; var (tr, scrolls) = Rows(f, h); const string title = "Your takers"; var t = Tile("takers", Side, Under, LeftW, high, title); HomePlan.Aside(t, LeftW, title, "In order"); if (!f.Listed) return t; int now = PenRule.Now(f); uint c = Mark(f.Of().Now, f.Home);
         var into = scrolls ? t.Add(new Bx { Y = HeadH, W = iw, H = high - 2 - HeadH, Scrolls = true, Sig = "takers" }) : t; float y0 = scrolls ? 0 : HeadH, md = tr / 2, fd = Math.Min(46, tr - 8);
         for (int i = 0; i < f.Takers.Count; i++)
         {
@@ -90,7 +90,7 @@ internal static class MatchPensPlan
 
     private static Bx Rules(PenFacts f, float h)
     {
-        var t = Tile("rules", Side, h - Gap - RulesH, LeftW, RulesH, "When someone else takes it"); float iw = LeftW - 2;
+        var t = Tile("rules", Side, h - Gap - RulesH, LeftW, RulesH, "Change of taker"); float iw = LeftW - 2;
         for (int i = 0; i < 3; i++)
         {
             float y = HeadH + 2 + i * 40; if (i > 0) Hair(t, 14, y, iw - 28, 0.09f); T(t, 16, y + 10, iw - 100, PenRule.Rules[i], 14, Txt); if (f.Rules[i] is not { } on) continue;
@@ -103,9 +103,9 @@ internal static class MatchPensPlan
 
     private static Bx Men(PenFacts f, float w, float h)
     {
-        float tw = w - Side - MenX, iw = tw - 2, high = h - Gap - Under; const string title = "Who could take one"; var t = Tile("men", MenX, Under, tw, high, title); HomePlan.Aside(t, tw, title, "Best first, by taking penalties and composure"); var l = PenRule.Could(f); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, "Reading the team", 14, Mute); return t; }
+        float tw = w - Side - MenX, iw = tw - 2, high = h - Gap - Under; const string title = "Other penalty takers"; var t = Tile("men", MenX, Under, tw, high, title); HomePlan.Aside(t, tw, title, "Sorted by penalty taking and composure"); var l = PenRule.Could(f); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, "Loading", 14, Mute); return t; }
         var (rh, scrolls) = Lines(l.Count, h); float free = iw - 1516, bar = Math.Clamp(170 + free * 0.18f, 110, 200), pen = 400 + Math.Min(0, free * 0.12f), calm = pen + bar + 86, sea = calm + bar + 86, con = sea + 124, mood = con + 172, z = rh < 25 ? 13 : 14, md = rh / 2;
-        foreach (var (hx, s) in new[] { (100f, "Player"), (pen, "Taking penalties"), (calm, "Composure"), (sea, "This season"), (con, "Condition"), (mood, "Body language") }) T(t, hx, HeadH + 5, 118, s, 12.5f, Mute);
+        foreach (var (hx, s) in new[] { (100f, "Player"), (pen, "Penalty taking"), (calm, "Composure"), (sea, "This season"), (con, "Condition"), (mood, "Body language") }) T(t, hx, HeadH + 5, 118, s, 12.5f, Mute);
         var into = scrolls ? t.Add(new Bx { Y = HeadH + MenHead, W = iw, H = high - 2 - HeadH - MenHead, Scrolls = true, Sig = "men" }) : t; float y0 = scrolls ? 0 : HeadH + MenHead;
         for (int i = 0; i < l.Count; i++)
         {

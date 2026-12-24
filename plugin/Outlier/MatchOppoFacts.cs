@@ -150,7 +150,7 @@ internal static class OppoRule
     internal static (string Count, string Who) Waiting(OppoFacts f)
     {
         if (!f.Waits) return ("", ""); int n = f.Still == null ? 0 : Now(f).Count(x => f.Still.TryGetValue(x.Key, out int was) && was != x.Value);
-        return n == 0 ? ("Changes waiting", "They count once you confirm them") : (n == 1 ? "1 instruction changed" : $"{n} instructions changed", n == 1 ? "It counts once you confirm it" : "They count once you confirm them");
+        return n == 0 ? ("Changes waiting", "Applied once confirmed") : (n == 1 ? "1 instruction changed" : $"{n} instructions changed", n == 1 ? "Applied once confirmed" : "Applied once confirmed");
     }
 
     // ---- what stands out ------------------------------------------------------------------------------------------------------------------------------------------
@@ -167,11 +167,11 @@ internal static class OppoRule
         foreach (var x in on)
         {
             var m = x.M; var l = new List<string>();
-            if (m.Goals > 0) l.Add(m.Goals == 1 ? "Scored" : $"{m.Goals} goals"); if (m.Assists > 0) l.Add(m.Assists == 1 ? "Set one up" : $"{m.Assists} assists");
+            if (m.Goals > 0) l.Add(m.Goals == 1 ? "Scored" : $"{m.Goals} goals"); if (m.Assists > 0) l.Add(m.Assists == 1 ? "1 assist" : $"{m.Assists} assists");
             if (m.Yellow) { int at = f.Match.Events.Find(e => e.Kind == NowKind.Yellow && e.Home == f.Home && (e.Who == m.Says || e.Who == m.P.Name))?.Minute ?? -1; l.Add(at > 0 ? $"Booked, {at}'" : "Booked"); }
             if (m.Hurt) l.Add("Hurt"); if (m.On > 0) l.Add($"On since {m.On}'");
             if (m == xg) l.Add("Most xG"); if (m == past) l.Add($"{m.V[NowRule.Past]:0} dribbles past us"); if (m == key) l.Add("Most key passes"); if (m == best) l.Add("Highest rated"); if (m == worst) l.Add("Lowest rated");
-            if (m == lost) l.Add("Loses it most"); if (m == pass) l.Add($"Most passes, {m.V[NowRule.Pass]:0}"); if (m == cuts) l.Add("Wins it back most"); if (m == tired) l.Add($"Tired, {m.Fit:0}%");
+            if (m == lost) l.Add("Most possession lost"); if (m == pass) l.Add($"Most passes, {m.V[NowRule.Pass]:0}"); if (m == cuts) l.Add("Most possession won"); if (m == tired) l.Add($"Tired, {m.Fit:0}%");
             if (l.Count > 0) o[x] = l.Take(2).ToList();
         }
         return o;

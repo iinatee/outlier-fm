@@ -107,11 +107,11 @@ public class MatchBreakTests
         foreach (float h in new[] { 162f, 178f, 192f }) for (int form = 0; form < Forms.Length; form++)
         {
             var f = MatchStages.Start(); f.Now.Home.Men.Clear(); int no = 1; foreach (int pos in Forms[form]) f.Now.Home.Men.Add(new NowMan { No = no++, Pos = pos, Home = true, Shirt = name, P = N(name) });
-            var page = new Bx { W = 900, H = 900 }; MatchGrid.Shape(page, f, "hshape", true, 0, 0, 312, h); var lawn = page.Kids[0].Kids.First(k => k.Sig == "lawn"); var words = lawn.Kids.Where(k => k.Text != null).ToList(); Assert.Equal(11, words.Count);
-            foreach (var k in words) Check(k.Text == name || k.Text == MatchStage.Brief(name) || int.TryParse(k.Text, out _), $"\"{k.Text}\""); foreach (var k in words) Check(Sheet.Wide(k.Text, k.Size, true) <= k.W && k.Size >= 9 && lawn.X + k.X + (k.W - Sheet.Wide(k.Text, k.Size, true)) / 2 >= 0 && lawn.X + k.X + (k.W + Sheet.Wide(k.Text, k.Size, true)) / 2 <= 312, $"{name}: {k.Text} at {k.X:0} out of the panel");
+            var page = new Bx { W = 900, H = 900 }; MatchGrid.Shape(page, f, "hshape", true, 0, 0, 312, h); var lawn = page.Kids[0].Kids.First(k => k.Sig == "lawn"); var words = lawn.Kids.Where(k => k.Text != null && k.Narrow).ToList(); Assert.Equal(11, words.Count);
+            foreach (var k in words) Check(k.Text == name || k.Text == MatchStage.Brief(name) || int.TryParse(k.Text, out _), $"\"{k.Text}\""); foreach (var k in words) Check(HomePlan.Slim(k.Text, k.Size) * 1.03f <= k.W && k.Size >= 9 && lawn.X + k.X + (k.W - HomePlan.Slim(k.Text, k.Size) * 1.03f) / 2 >= 0 && lawn.X + k.X + (k.W + HomePlan.Slim(k.Text, k.Size) * 1.03f) / 2 <= 312, $"{name}: {k.Text} at {k.X:0} out of the panel");
             for (int i = 0; i < 11; i++) for (int j = i + 1; j < 11; j++)
             {
-                var (a, b) = (words[i], words[j]); if (Math.Abs(a.Y - b.Y) >= 11) continue; float am = a.X + a.W / 2, bm = b.X + b.W / 2; Check(Math.Abs(am - bm) + 1.6f >= (Sheet.Wide(a.Text, a.Size, true) + Sheet.Wide(b.Text, b.Size, true)) / 2, $"form {form}, {h}: {a.Text} on {b.Text}");
+                var (a, b) = (words[i], words[j]); if (Math.Abs(a.Y - b.Y) >= 11) continue; float am = a.X + a.W / 2, bm = b.X + b.W / 2; Check(Math.Abs(am - bm) + 1.6f >= (HomePlan.Slim(a.Text, a.Size) + HomePlan.Slim(b.Text, b.Size)) * 1.03f / 2, $"form {form}, {h}: {a.Text} on {b.Text}");
             }
         }
         Said();
