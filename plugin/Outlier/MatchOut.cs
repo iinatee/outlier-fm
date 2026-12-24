@@ -24,7 +24,7 @@ internal static class MatchOut
     private const string Part = "matchout";
     private sealed class Page
     {
-        public Panel Panel; public VisualElement Root, Host; public string Name = "", From = "", Title = "", Who = "", Drawn = ""; public float At, OutAt = -1, W, H, NextRoom; public bool Inside, Told, Gave;
+        public Panel Panel; public VisualElement Host; public string Name = "", From = "", Title = "", Who = ""; public (string, float, float) Drawn; public float At, OutAt = -1, W, H, NextRoom; public bool Inside, Gave;
         public StyleLength Pad; public ClubView View; public ClubAsk Ask; public readonly MatchLeave Leave = new(); public Action Undo; public readonly List<object> Kept = new();
     }
     private static Page _p; private static int _notes, _faults; private static bool _off;
@@ -56,9 +56,9 @@ internal static class MatchOut
         try
         {
             // shut, by us or by FM (a moment out of the tree isn't its end)
-            if (p.Panel.panel == null) { if (p.OutAt < 0) p.OutAt = now; if (p.Leave.On || now - p.OutAt > 0.3f) { if (p.Leave.On) Note($"{p.Name} closed {(now - p.Leave.From) * 1000:0} ms after the press{(p.From == "" || _toolOf?.panel == null ? "" : ", back on " + _tool)}"); End(); } return; }
+            if (p.Panel.panel == null || p.Leave.On && !p.Panel.areAncestorsAndSelfDisplayed) { if (p.OutAt < 0) p.OutAt = now; if (p.Leave.On || now - p.OutAt > 0.3f) { if (p.Leave.On) Note($"{p.Name} closed {(now - p.Leave.From) * 1000:0} ms after the press{(p.From == "" || _toolOf?.panel == null ? "" : ", back on " + _tool)}"); End(); } return; }
             p.OutAt = -1; p.Ask?.Pump(Idle.ForPage(1)); if (now >= p.NextRoom) { p.NextRoom = now + (p.Host == null ? 0 : 0.2f); Room(p, now); }
-            if (p.Host != null) { string says = $"{p.Title}|{p.Who}|{p.W}|{p.H}"; if (says != p.Drawn) { p.Drawn = says; p.View.Show(MatchOutPlan.Line(p.Title, p.Who, p.W, p.H)); } p.View.Pump(2); }
+            if (p.Host != null) { if (p.Drawn != (p.Who, p.W, p.H)) { p.Drawn = (p.Who, p.W, p.H); p.View.Show(MatchOutPlan.Line(p.Title, p.Who, p.W, p.H)); } p.View.Pump(2); }
             switch (p.Leave.Look(p.Leave.On && p.From != "" && MatchNow.Has(MatchOutRule.Button(p.From)), now))
             {
                 case MatchLeave.Do.Button: if (!MatchNow.Go(MatchOutRule.Button(p.From))) Note("FM's button for " + p.From + " took no press"); break;
@@ -104,10 +104,17 @@ internal static class MatchOut
             p.Ask = new ClubAsk(Part) { At = ClubAsk.PlaceIn(inner) }; p.Ask.Text(Fm.Rewrap(v), "Name", s => p.Who = s, false); break;
         }
         var root = p.Panel.panel.visualTree;
-        Action<PointerDownEvent> safe = e => { try { if (_p != p || e.button != 0 || p.Host?.panel == null) return; var (x, y, w, bh) = MatchOutPlan.Button(p.W, p.H); var o = p.Host.worldBound; if (!new Rect(o.x + x, o.y + y, w, bh).Contains(e.position)) return; e.StopPropagation(); Close(p); } catch (Exception q) { Note("a press: " + Hover.FirstLine(q.Message)); } };
+        Action<PointerDownEvent> safe = e => { try { if (_p != p || e.button != 0 || p.Host?.panel == null) return; var (x, y, w, bh) = MatchOutPlan.Button(p.W, p.H); var o = p.Host.worldBound; if (!new Rect(o.x + x, o.y + y, w, bh).Contains(e.position) || Beneath(e.target?.TryCast<VisualElement>())) return; e.StopPropagation(); Close(p); } catch (Exception q) { Note("a press: " + Hover.FirstLine(q.Message)); } };
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(safe); p.Kept.Add(safe); p.Kept.Add(d); root.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo = () => root.UnregisterCallback(d, TrickleDown.TrickleDown);
     }
 
+    // What was pressed is a card, a question or a menu that lies over the page: the press is theirs. One of FM's layers or what fills it whole isn't: an empty one
+    // may lie over everything, and Close would be dead
+    private static bool Beneath(VisualElement hit)
+    {
+        if (hit == null || hit.panel == null || hit.worldBound.width > hit.panel.visualTree.worldBound.width * 0.9f) return false;
+        for (var e = hit; e != null; e = e.hierarchy.parent) if (e.name is "CardBody" or "Card" or "ModalDialog" or "Overlay") return true; return false;
+    }
     private static void Close(Page p) { if (_p == p) p.Leave.Start(p.From != "", Time.realtimeSinceStartup); }
 }
 
