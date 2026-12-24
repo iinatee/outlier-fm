@@ -25,7 +25,7 @@ internal static partial class MatchGrid
         if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); T(t, right - 136, 9, 136, $"Rating, {NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating))} of {rated.Count}", 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); right -= 148; }
         if (m.Fit > 0) { T(t, right - 74, 9, 74, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= 80; }
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
-        float px = 106; if (m.Pos != 0) { Spot(t, px, 48, 56, m.Pos); px += 64; } string time = played ? MatchNowCard.Time(n, m) : "on the bench"; ReportPlan.Fit(t, px, 38.5f, right - px, $"Number {m.No}, {time}", 13, Soft).Live = "time";
+        float px = 106; if (m.Pos != 0) { Spot(t, px, 48, 56, m.Pos); px += 64; } string time = played ? MatchNowCard.Time(n, m) : "on the bench"; ReportPlan.Fit(t, px, 38.5f, right - px, Wide($"Number {m.No}, {time}", 11) <= right - px ? $"Number {m.No}, {time}" : $"No. {m.No}, {time}", 13, Soft).Live = "time";
         string under = MatchDayPlan.Joined(k.Roles != "" ? k.Roles : m.Plays, m.Mood); if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
 
         const float foot = 46; float half = R(iw * 0.515f), top = hh + 1, mapH; bool map = played && s.Heat.Grids.ContainsKey(m.No); float lh = played ? Math.Max(17, Math.Min(28, (ih - foot - top - 246 - HeadH - 22) / MatchNowCard.Lines(m).Length)) : 0; float mid = played ? ih - foot - HeadH - 22 - lh * MatchNowCard.Lines(m).Length : ih - foot;
@@ -64,7 +64,9 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 9) * sx, py = cy + (d / 2 + 9) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -9 : 10;
-            float room = al == 0 ? 150 : al < 0 ? w - px - 4 : px - 4, lx = al == 0 ? px - 75 : al < 0 ? px : 4; py = Math.Clamp(py, 17, h - 16); T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, l[i].What, 12, Soft, false, al);
+            float room = al == 0 ? 150 : al < 0 ? w - px - 4 : px - 4, lx = al == 0 ? px - 75 : al < 0 ? px : 4; py = Math.Clamp(py, 17, h - 16); // a long name on two lines, in the middle of its place as the short ones are
+            string what = l[i].What, rest = ""; if (Wide(what, 11.5f) > room && what.IndexOf(' ') is > 0 and var cut) { (what, rest) = (what[..cut], what[(cut + 1)..]); py = Math.Clamp(py - 7, 17, h - 30); }
+            T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, what, 12, Soft, false, al); if (rest != "") ReportPlan.Fit(t, lx, py + 13, room, rest, 12, Soft, false, al);
         }
     }
 

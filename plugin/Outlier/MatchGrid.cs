@@ -190,9 +190,9 @@ internal static partial class MatchGrid
         Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
         const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
         // beside a highlight there is no room for all of them: what matters least there goes first
-        foreach (int least in new[] { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists }) if (right - mark - 6 - rx - FaceIcon - 7 - lines.Sum(l => 5 + Math.Max(Wide(l.Name, 12), Wide(l.Of >= 0 && l.How != 't' ? "88/88" : "0.00", 13))) < 92 && lines.Length > 4) lines = lines.Where(l => l.At != least).ToArray();
+        foreach (int least in new[] { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists }) if (right - mark - 6 - rx - FaceIcon - 7 - lines.Sum(l => 5 + Math.Max(Wide(l.Name, 12), Wide(l.Of >= 0 && l.How != 't' ? Widest(s, l) : "0.00", 13))) < 92 && lines.Length > 4) lines = lines.Where(l => l.At != least).ToArray();
         // each column as wide as the widest that may stand in it
-        var words = lines.Select(l => Math.Max(Wide(l.Name, 12), Wide(l.How == 'g' ? "0.00" : l.How == 't' ? "100%" : l.How == 'k' ? "10.0" : l.Of >= 0 ? "88/88" : "88", 13))).ToArray();
+        var words = lines.Select(l => Math.Max(Wide(l.Name, 12), Wide(Widest(s, l), 13))).ToArray();
         // the names come first: the columns stand closer, then the roles go, until a name has room at its full size
         const float name0 = 90; float spare = right - mark - 6 - rx - FaceIcon - 7 - words.Sum(); bool roles = s.Men.Any(m => m.Role != "") && spare - 40 - 4 * lines.Length >= name0; if (roles) spare -= 40; float nx = roles ? rx + 40 : rx, gap = Math.Clamp((spare - name0) / lines.Length, 4, 9); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; float at = right - mark - 6; for (int i = lines.Length - 1; i >= 0; i--) { ends[i] = at; at -= ws[i]; }
         T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); if (roles) T(t, rx, hh + 3, 38, "Role", 12.5f, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); for (int i = 0; i < lines.Length; i++) T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
@@ -210,10 +210,17 @@ internal static partial class MatchGrid
     // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column
     internal static List<Bx> Signs(NowMan m)
     {
-        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? 0xEE5A5Fu : 0xF2C230, Round = 1.5f }); if (m.Hurt) l.Add(Inj());
+        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? 0xEE5A5Fu : 0xF2C230, Round = 1.5f }); if (m.Hurt) { var j = Inj(); j.TipTitle = "Injured"; j.Tip = new(); l.Add(j); }
         if (m.On > 0) { string s = m.On + "'"; float w = Wide(s, 12) + 2; l.Add(new Bx { W = w, H = 17, Text = s, Size = 12, Ink = Good }); } return l;
     }
-    internal static Bx Inj() { float w = Wide("Inj", 11.5f, true) + 6; var b = new Bx { W = w, H = 16, Fill = 0xE8862B, Round = 2 }; T(b, 0, -0.5f, w, "Inj", 11.5f, 0x1A1005, true, 0); return b; }
+    // Hurt: an orange square with a cross, no wider than a card, so that no name gives way to it (it was "Inj" in letters until 24 Dec 2026)
+    internal const float InjW = 13;
+    internal static Bx Inj() { var b = new Bx { W = InjW, H = InjW, Fill = 0xE8862B, Round = 2.5f }; b.Add(new Bx { X = 5, Y = 2.5f, W = 3, H = 8, Fill = 0x1A1005 }); b.Add(new Bx { X = 2.5f, Y = 5, W = 8, H = 3, Fill = 0x1A1005 }); return b; }
+    // The widest that may stand in a column; from a hundred on it is a figure wider, for all eleven alike
+    private static string Widest(NowSide s, Line l)
+    {
+        bool Three(int at) => at >= 0 && s.Men.Any(m => m.V[at] >= 100); return l.How switch { 'g' => "0.00", 't' => "100%", 'k' => "10.0", _ => l.Of >= 0 ? (Three(l.At) ? "888/" : "88/") + (Three(l.Of) ? "888" : "88") : Three(l.At) ? "888" : "88" };
+    }
 
     // The list of what a table can show, open under its field
     internal static Bx Menu(StageFacts f, float w, float h)

@@ -10,7 +10,7 @@ public class MatchGridTests
 {
     private readonly HashSet<string> _bad = new();
     private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
-    private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
+    private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(int.TryParse(Environment.GetEnvironmentVariable("OLR_ALL"), out int most) ? most : 14)));
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
     private static bool Cross(Bx a, Bx b) => a.X + 0.5f < b.X + b.W && b.X + 0.5f < a.X + a.W && a.Y + 0.5f < b.Y + b.H && b.Y + 0.5f < a.Y + a.H;
     private static StageFacts Late() => MatchGrids.Told(MatchStages.Late());
@@ -115,4 +115,35 @@ public class MatchGridTests
 
     [Fact]
     public void ThePagesBesideFmsBarHaveTheirNamesWhole() { var p = MatchGrid.Pages(42); Inside("pages", p, MatchGrid.PagesW, 42); foreach (var b in p.Kids[0].Kids.Where(k => k.Do != null)) Assert.True(Sheet.Wide(b.Kids[0].Text, 14) + 10 <= b.W, b.Kids[0].Text); Assert.Equal(3, p.Kids[0].Kids.Count(k => k.Do?.StartsWith("page:") == true)); Said(); }
+
+    // ---- the words: whole in their boxes, and apart from those on their line -------------------------------------------------------------------------------------------
+
+    // All pages as they are drawn for the pictures, and the hardest there can be: all hurt, booked or just on, three figures of everything, one more narrow
+    private static IEnumerable<(string Name, Bx Page)> Drawn()
+    {
+        foreach (var q in MatchGrids.Pages().Concat(MatchGrids.More()).Concat(MatchGrids.Beside())) yield return q;
+        foreach (var (what, of) in new (string, Action<NowMan>)[] { ("hurt", m => m.Hurt = true), ("booked", m => m.Yellow = true), ("on", m => m.On = 100), ("many", m => { for (int k = 0; k < m.V.Length; k++) if (m.V[k] > 0) m.V[k] = k is NowRule.Pass or NowRule.PassOf ? 118 : k == NowRule.Km ? 13.8 : k is NowRule.Sprint or NowRule.Press ? 104 : k is NowRule.Xg or NowRule.Xa ? 1.88 : 28; }) })
+        {
+            var one = Late(); foreach (var m in one.Now.Home.Men.Concat(one.Now.Away.Men).Concat(one.Now.Away.Rest)) of(m); StageFacts New(bool roles = false) { one.Grid.Roles = roles; return one; }
+            for (int set = 0; set < MatchGrid.Sets.Length; set++) { var f = New(); f.Grid.Set[0] = f.Grid.Set[1] = set; foreach (var (w, h) in new[] { (2258f, 750f), (2100f, 700f) }) yield return ($"{what} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Build(f, w, h)); var t = MatchGrids.Tactic(f); yield return ($"{what} tactics {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1209, 668)); yield return ($"{what} tactics wide {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1697, 668)); f.Grid.Right = "us"; var (_, _, sw, sh) = MatchGrid.SideAt(f.Grid, false, 2258, 750); yield return ($"{what} side {MatchGrid.Sets[set].Name}", MatchGrid.SidePage(f, false, sw, sh)); }
+            foreach (float w in new[] { 1180f, 1209f, 1400f, 1697f, 1900f }) { var f = New(true); yield return ($"{what} roles {w}", MatchGrid.ShapePage(MatchGrids.Tactic(f), f, w, 668)); }
+            foreach (float w in new[] { 2100f, 2258f, 2560f }) foreach (float h in new[] { 94f, 88f, 40f }) yield return ($"{what} strip {w}x{h}", MatchGrid.Strip(New(), w, h));
+            foreach (int no in new[] { 0, 4, 9 }) { var f = New(); var m = f.Now.Away.Men[no]; foreach (bool season in new[] { false, true }) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); yield return ($"{what} man {no} {season}", MatchGrid.Man(f, m, no == 9 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h)); } }
+        }
+    }
+    // what a line of words takes, and from where to where it is drawn in its box
+    private static float Needs(Bx b) => b.Narrow ? HomePlan.Slim(b.Text, b.Size) : Sheet.Wide(b.Text, b.Size, b.Bold);
+    private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => (b.Kids ?? new()).Where(k => k.Sig is not ("lawn" or "upright")).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
+    [Fact]
+    public void EveryWordIsWholeInItsBoxAndNoneTouchesTheNextOnItsLine()
+    {
+        int seen = 0;
+        foreach (var (name, page) in Drawn()) foreach (var tile in page.Kids)
+        {
+            foreach (var b in All(tile)) if (!string.IsNullOrEmpty(b.Text) && !b.Wrap) { seen++; Check(Needs(b) <= b.W + 0.5f, $"{name}/{tile.Key}: '{b.Text}' needs {Needs(b):0}, has {b.W:0}"); }
+            var l = Lines(tile, 0, 0).Select(q => { float n = Needs(q.B), from = q.X + (q.B.Align < 0 ? 0 : q.B.Align == 0 ? (q.B.W - n) / 2 : q.B.W - n); return (q.B, From: from, To: from + n, Mid: q.Y + q.B.H / 2); }).OrderBy(q => q.From).ToList();
+            for (int i = 0; i < l.Count; i++) for (int j = i + 1; j < l.Count && l[j].From < l[i].To + 2; j++) if (Math.Abs(l[i].Mid - l[j].Mid) < 7) Check(false, $"{name}/{tile.Key}: '{l[i].B.Text}' ends at {l[i].To:0}, '{l[j].B.Text}' begins at {l[j].From:0}");
+        }
+        Assert.True(seen > 20000, seen + " words"); Said();
+    }
 }

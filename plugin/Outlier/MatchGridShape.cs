@@ -76,8 +76,8 @@ internal static partial class MatchGrid
 
     private static void Working(Bx page, ShapeFacts s, float x, float y, float w, float h)
     {
-        var t = Panel(page, "work", x, y, w, h, "At work now"); if (!s.Known) return; const float at = 88; float iw = w - 2, room = iw - at - 12; int i = 0; var (tweaks, more) = MatchShapePlan.Listed(s.Tweaks, room, 12); if (more > 0) tweaks += $", {more} more"; if (tweaks == "") tweaks = s.TweakN > 0 ? $"{s.TweakN} at work" : "None";
-        foreach (var (what, v) in new[] { ("Mentality", s.Mentality + (s.Bolder > 0 ? ", bolder than at the start" : s.Bolder < 0 ? ", calmer than at the start" : "")), ("Tweaks", tweaks), ("Last shout", s.Shout == "" ? "None" : s.Shout) }) { float ry = HeadH + 1 + i++ * 23; T(t, 12, ry, 74, what, 13, Soft); ReportPlan.Fit(t, at, ry, room, ShapeRule.Within(v, room, 11), 13, Ink, false, 1); }
+        var t = Panel(page, "work", x, y, w, h, "At work now"); if (!s.Known) return; const float at = 94; float iw = w - 2, room = iw - at - 12; int i = 0; var (tweaks, more) = MatchShapePlan.Listed(s.Tweaks, room, 12); if (more > 0) tweaks += $", {more} more"; if (tweaks == "") tweaks = s.TweakN > 0 ? $"{s.TweakN} at work" : "None";
+        foreach (var (what, v) in new[] { ("Mentality", s.Mentality + (s.Bolder > 0 ? ", bolder than at the start" : s.Bolder < 0 ? ", calmer than at the start" : "")), ("Tweaks", tweaks), ("Last shout", s.Shout == "" ? "None" : s.Shout) }) { float ry = HeadH + 1 + i++ * 23; T(t, 12, ry, 78, what, 13, Soft); ReportPlan.Fit(t, at, ry, room, ShapeRule.Within(v, room, 11), 13, Ink, false, 1); }
     }
 
     // Whom to change, as many as there is room for next to each other
@@ -101,7 +101,7 @@ internal static partial class MatchGrid
     {
         var side = f.Now.Of(s.Home); var t = Panel(page, "own", x, y, w, h); float iw = w - 2, rh = TeamRow(h), right = iw - 8; const float hh = 40, pw = 152; Block(t, f, s.Home, 58, hh, 31); var (name, z) = HomePlan.Name(side.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, RolesName, "menu:own"); Hr(t, 0, hh, iw);
         float nx = RoleX + 2 * (RoleW + RoleGap) + 4, cx = nx + Math.Clamp(iw * 0.2f, 120, 160), sx = right - 48, bar = sx - cx - 92 < 96 ? 0 : 42, mx = cx + 50 + bar; bool stands = sx - mx > 250; float mw = stands ? 104 : sx - mx - 6, wx = mx + mw + 8;
-        foreach (var (hx, s1) in new[] { (RoleX, "With ball"), (RoleX + RoleW + RoleGap, "Without") }) T(t, hx, hh + 3, 90, s1, 12, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); T(t, cx, hh + 3, 80, "Condition", 12.5f, Grey); T(t, mx, hh + 3, mw, "Body language", 12.5f, Grey); if (stands) T(t, wx, hh + 3, 150, "What stands out", 12.5f, Grey); T(t, right - 48, hh + 3, 54, "Rating", 12.5f, Grey, false, 0);
+        foreach (var (hx, s1) in new[] { (RoleX, "With ball"), (RoleX + RoleW + RoleGap, "Without") }) T(t, hx, hh + 3, 90, s1, 12, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); T(t, cx, hh + 3, mx - cx - 4, Wide("Condition", 12.5f) <= mx - cx - 4 ? "Condition" : "Fit", 12.5f, Grey); T(t, mx, hh + 3, mw, Wide("Body language", 12.5f) <= mw ? "Body language" : "Mood", 12.5f, Grey); if (stands) T(t, wx, hh + 3, 150, "What stands out", 12.5f, Grey); T(t, right - 48, hh + 3, 54, "Rating", 12.5f, Grey, false, 0);
         var all = MatchStage.On(f.Now).ToList();
         for (int i = 0; i < side.Men.Count && i < 11; i++)
         {
@@ -109,11 +109,12 @@ internal static partial class MatchGrid
             if (q != null) foreach (bool ball in new[] { true, false }) { string role = ball ? q.With : q.Without; if (role == "") continue; bool can = ball ? s.RolesWith : s.RolesWithout; Pick(r, RoleX + (ball ? 0 : RoleW + RoleGap), mid - fh / 2, RoleW, fh, role, can ? $"role:{(ball ? 1 : 0)}:{m.No}" : null, 12.5f); }
             Icon(r, nx, mid, m.P); var marks = Signs(m); float room = cx - nx - FaceIcon - 13; while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < 60) marks.RemoveAt(marks.Count - 1); float nw = Math.Min(room - marks.Sum(k => k.W + 4), Room(m.Says, Body)); Called(r, nx + FaceIcon + 5, mid, nw, m.Says, Body); float at = nx + FaceIcon + 9 + nw; foreach (var k in marks) { k.X = at; k.Y = mid - k.H / 2; r.Add(k); at += k.W + 4; }
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(r, cx, mid - 9.5f, 38, $"{v:0}%", 13, Ink).Live = "ft" + i; if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar, H = 4, Fill = 0x2B3846, Round = 2 }); if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fb" + i }); }
-            if (m.Mood != "") ReportPlan.Fit(r, mx, mid - 9.5f, mw, ShapeRule.Within(Wide(m.Mood, 11.5f) > mw ? MatchShapePlan.Brief(m.Mood) : m.Mood, mw, 11), 13, Mind(m)).Live = "md" + i;
+            if (m.Mood != "") ReportPlan.Fit(r, mx, mid - 9.5f, mw, ShapeRule.Within(Wide(m.Mood, 11.5f) > mw ? MoodBrief(m.Mood) : m.Mood, mw, 11), 13, Mind(m)).Live = "md" + i;
             if (stands) { string st = ShapeRule.Stands(m, all).Text; if (st != "") ReportPlan.Fit(r, wx, mid - 9.5f, sx - wx - 6, ShapeRule.Within(st, sx - wx - 6, 11.5f), 12.5f, Soft); } Rating(r, right, mid, m.Rating, "mark" + i);
         }
         if (side.Men.Count == 0) Nothing(t, w, h, "Reading the team");
     }
+    private static string MoodBrief(string s) => s.StartsWith("Looks ", StringComparison.Ordinal) && s.Length > 6 ? char.ToUpperInvariant(s[6]) + s[7..] : MatchShapePlan.Brief(s);
     internal const string RolesName = "Roles and condition";
     // Where the field of a man's role stands: FM's own list of roles is opened there
     internal static (float X, float Y, float W, float H)? RoleField(ShapeFacts s, StageFacts f, int no, bool ball, float w, float h)

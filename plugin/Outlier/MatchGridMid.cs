@@ -49,7 +49,7 @@ internal static partial class MatchGrid
         }
         foreach (var e in n.Events) { spots.Add(new TipSpot { X = At(e.Minute), Y = e.Home ? mid - half / 2 : mid + half / 2, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (n.Of(e.Home).Short, NowRule.Said(e)) } }); sig.Append((int)e.Kind).Append(e.Minute); }
         if (spots.Count > 0) b.Add(new Bx { W = iw, H = ih, Spots = spots, Sig = sig.ToString() });
-        for (int m = 0; m <= to; m += to > 90 ? 30 : 15) T(b, At(m) - 40 + (m == 0 ? 40 : m == to ? -40 : 0), ih - 1, 80, m + "'", 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0));
+        for (int m = 0; m <= to; m += to > 90 ? 30 : 15) if (m != 45) T(b, At(m) - 40 + (m == 0 ? 40 : m == to ? -40 : 0), ih - 1, 80, m + "'", 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0));
         T(b, At(45) - (iw < 380 ? 11 : 40), ih - 1, iw < 380 ? 22 : 80, iw < 380 ? "HT" : "Half-time", 12, Grey, false, 0).Fill = Back;
     }
 
@@ -110,7 +110,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < rows.Count; i++)
         {
             var (e, what) = rows[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; bool goal = NowTable.Scores(e); T(r, 8, mid - 9.5f, 32, e.Minute + "'", 13, Grey, false, 1); Crest(r, 48, mid, 17, n.Of(e.Home).Team); float ww = Room(what, Body); T(r, 73, mid - 9.5f, ww, what, Body, goal ? White : Ink, goal);
-            string who = e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; while (z > 11 && Wide(who, z) > room) z -= 0.5f; string all = who; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (all != who) { o.TipTitle = what; o.Tip = new() { ("", all) }; }
+            string who = e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; while (z > 10.5f && Room(who, z) > room) z -= 0.5f; string all = who; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (all != who) { o.TipTitle = what; o.Tip = new() { ("", all) }; }
         }
     }
 
@@ -176,7 +176,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2, nw = half - sw - 22 - 14;
-            Club(r, 12, mid, nw, q.Home, 13, Ink, 1); Crest(r, half - sw - 17, mid, 14, q.Home); T(r, half - sw, mid - 9.5f, 2 * sw, q.Result.Replace(":", " - ") is var s && s.Contains(" - ") ? s : s.Replace("-", " - "), 13, White, false, 0).Live = "s" + i; Crest(r, half + sw + 3, mid, 14, q.Away); Club(r, half + sw + 22, mid, nw, q.Away, 13);
+            var hc = Club(r, 12, mid, nw, q.Home, 13, Ink, 1); hc.X -= 5; hc.W += 5; Crest(r, half - sw - 17, mid, 14, q.Home); T(r, half - sw, mid - 9.5f, 2 * sw, q.Result.Replace(":", " - ") is var s && s.Contains(" - ") ? s : s.Replace("-", " - "), 13, White, false, 0).Live = "s" + i; Crest(r, half + sw + 3, mid, 14, q.Away); Club(r, half + sw + 22, mid, nw, q.Away, 13).W += 5;
         }
     }
 }

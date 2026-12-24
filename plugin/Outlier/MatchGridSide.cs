@@ -93,7 +93,7 @@ internal static partial class MatchGrid
     // ---- your instructions ----------------------------------------------------------------------------------------------------------------------------------------
 
     internal const uint InInk = 0x7FD6C6, OutInk = 0xE9B07F, InFill = 0x1F5F57, OutFill = 0x7A4E2C;
-    private static float FieldW(float w) => Math.Clamp(R(w - 178), 130, 174);
+    private static float FieldW(float w) => Math.Clamp(R(w - 172), 136, 174);
     // Every instruction of one side of the game under the names of its groups, each with a field that opens its choices
     internal static void Column(Bx t, StageFacts f, bool ball, float y, float w, float rh)
     {
@@ -103,7 +103,7 @@ internal static partial class MatchGrid
             var a = SetRule.All[i]; if (a.In != ball) continue; if (a.Group != group) { group = a.Group; T(t, 12, at + rh / 2 - 9.5f, w - 24, group, 14, ball ? InInk : OutInk); at += rh; }
             var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); ReportPlan.Fit(t, 12, at + rh / 2 - 9.5f, (w - pw - 26) * 0.96f, a.Name, Body, Ink); float fh = Math.Min(24, rh - 2);
             var b = t.Add(new Bx { X = w - 12 - pw, Y = R(at + (rh - fh) / 2), W = pw, H = fh, Fill = l is { New: true } ? Field : 0x1F2B39, Edge = l is { New: true } ? 0x9CC3EEu : 0x42556B, Round = 4, Do = l is { Can: true } ? "ins:" + i : null, Lit = l is { Can: true } });
-            ReportPlan.Fit(b, 9, fh / 2 - 10.4f, pw - 38, said == "" ? "-" : said, Body, said == "" ? Nought : l.New ? White : SetRule.Plain(said) ? Soft : ball ? InInk : OutInk).Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
+            var v = ReportPlan.Fit(b, 9, fh / 2 - 10.4f, (pw - 32) * 0.95f, said == "" ? "-" : said, Body, said == "" ? Nought : l.New ? White : SetRule.Plain(said) ? Soft : ball ? InInk : OutInk); v.W = pw - 32; v.Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
         }
     }
     private static readonly int Groups = SetRule.All.Where(a => a.In).Select(a => a.Group).Distinct().Count() + SetRule.All.Count(a => a.In);       // lines of the longer column
