@@ -168,7 +168,7 @@ VIEWS = [
                               ('attribute-determination', 56, 'Determ.'), ('attribute-work-rate', 62, 'Work rate'),
                               APPS, goals(), assists(), RATING, VALUE, LEFT],
          _ids(NATION, assists(), goals(), APPS, RATING, LEFT, ROLE, ('attribute-work-rate',))),
-    view('Scouting', 36181, [CLUB, POSITION, AGE, ('knowledge', 150, 'Knowledge'), ('days-since-last-scouted', 114, 'Last scouted'), ABILITY,
+    view('Scouting', 36181, [CLUB, POSITION, AGE, ('knowledge', 176, 'Knowledge'), ('days-since-last-scouted', 88, 'Last scouted'), ABILITY,
                              POTENTIAL, ROLE, ('scouted-strongest-area-of-game', 134, 'Strongest area'),
                              ('scouted-weakest-area-of-game', 134, 'Weakest area'), CHARACTER, ('scouting-costs', 90, 'Scouting cost'), SAYS],
          _ids(ROLE, ('scouting-costs',), CHARACTER, ('scouted-weakest-area-of-game',), ('scouted-strongest-area-of-game',))),

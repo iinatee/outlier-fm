@@ -46,11 +46,20 @@ internal static class ShapeRule
     internal static readonly int[] HappyTo = { -101, -40, -30, -20, 20, 49, 74, 100 }, HappyWords = { 25565, 31040, 31041, 31042, 31043, 26950, 26949, 26948 };
     internal static int Happy(double n) { if (double.IsNaN(n)) return 0; int i = Array.FindIndex(HappyTo, x => n <= x); return i < 0 ? HappyTo.Length - 1 : i; }
 
+    // Taken off by a change that waits. FM's place for a man who came on is trusted only once it has given him one: its squad bar never does
+    internal static bool Leaves(ShapeMan m) => m.On && !m.Planned && m.Slot > ShapeMan.Unsaid && (!m.Came || m.Held >= 0);
+    // Those FM's list of the squad no longer has, and who don't play: gone off
+    internal static void Gone(ShapeFacts f, IEnumerable<int> listed, IEnumerable<int> playing)
+    {
+        var there = new HashSet<int>(listed); there.UnionWith(playing);
+        foreach (var m in f.Men) if (!there.Contains(m.No)) { m.Sub = true; m.Came = false; m.Went = true; }
+    }
+
     // Who comes on for whom, once FM makes the changes: he who takes another's place in FM's list, and one for one in the order of the list else
     internal static List<Swap> Changes(ShapeFacts f)
     {
         // whoever goes off has no place any more (-1: 0.21.1 at minute 35, Paul 8 > -1, Misffut -1 > 8)
-        var off = f.Men.Where(m => m.On && !m.Planned && m.Slot > ShapeMan.Unsaid).OrderBy(Seat).ToList(); var on = f.Men.Where(m => !m.On && !m.Went && m.Planned).OrderBy(m => m.Slot).ToList(); var l = new List<Swap>();
+        var off = f.Men.Where(Leaves).OrderBy(Seat).ToList(); var on = f.Men.Where(m => !m.On && !m.Went && m.Planned).OrderBy(m => m.Slot).ToList(); var l = new List<Swap>();
         if (off.Count > on.Count + 3) return l;                              // FM is filling its list again: nobody takes four men off for nothing
         foreach (var x in off.ToList()) if (on.Find(q => q.Slot == x.Held) is { } q) { l.Add(new Swap(x, q, true)); off.Remove(x); on.Remove(q); }
         for (int i = 0; i < Math.Max(off.Count, on.Count); i++) l.Add(new Swap(i < off.Count ? off[i] : null, i < on.Count ? on[i] : null, true));
@@ -64,7 +73,7 @@ internal static class ShapeRule
     internal static bool Settled(float still, float since) => still > 0.08f || since > 0.5f;
 
     // FM's list has others on the pitch than play: changes wait, or have been confirmed and wait for the next break. The places of before are kept till then
-    internal static bool Moving(ShapeFacts f) => f.Men.Exists(m => m.On != m.Planned && m.Slot > ShapeMan.Unsaid && !m.Went && !m.M.Red);
+    internal static bool Moving(ShapeFacts f) => f.Men.Exists(m => Leaves(m) || !m.On && m.Planned && !m.Went && !m.M.Red);
 
     // FM's PlayerTacticsUnavailabilityStatus: -1 nothing, 0 slightly hurt, 1 injured (he has to come off), 2 abroad, 3 suspended, 4 otherwise not available
     internal static bool Hurt(int status) => status is 0 or 1;

@@ -36,7 +36,7 @@ internal static class MatchShapePlan
 
     // ---- the two lists ------------------------------------------------------------------------------------------------------------------------------------------
 
-    private const float RoleX = 84, RoleW = 76, FaceX = 260, NameX = 296, CondX = 505, MarkX = 655, BodyX = 730, SaysX = 860;
+    private const float RoleX = 84, RoleW = 76, FaceX = 260, NameX = 296, CondX = 505, MarkX = 655, BodyX = 730;
 
     // Where the field of a man's role stands on the page: FM's own list of roles is opened there
     internal static (float X, float Y, float W, float H)? RoleAt(ShapeFacts f, int no, bool with, float w, float h)
@@ -58,7 +58,7 @@ internal static class MatchShapePlan
 
     private static Bx Eleven(ShapeFacts f, float w, float h)
     {
-        w = Main(w); var (rh, _, _) = Rows(f, h); var l = ShapeRule.Eleven(f); const string title = "On the pitch"; var t = Tile("eleven", 0, 0, w, ElevenH(f, h), title); float iw = w - 2; var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: false };
+        w = Main(w); var (rh, _, _) = Rows(f, h); var l = ShapeRule.Eleven(f); const string title = "On the pitch"; var t = Tile("eleven", 0, 0, w, ElevenH(f, h), title); float iw = w - 2, SaysX = iw > 1150 ? 930 : 860; var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: false };
         HomePlan.Aside(t, w, title, l.Count == 0 ? "" : choose ? $"Press who goes off for {picked.M.Says}" : picked != null ? $"{picked.M.Says} goes off" : "Press a player for the match behind the rating"); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, f.Known ? "" : "Reading the team", 14, Mute); return t; }
         foreach (var (x, hw, s) in new[] { (16f, 60f, "Position"), (RoleX, 90f, "Roles"), (FaceX, 100f, "Player"), (CondX, 90f, "Condition"), (MarkX, 60f, "Rating"), (BodyX, 110f, "Body language"), (SaysX, 200f, "What stands out") }) T(t, x, HeadH + 5, Math.Min(hw, iw - x - 6), s, 12.5f, Mute);
         var all = ShapeRule.All(f); var swaps = ShapeRule.Changes(f); float md = rh / 2;
@@ -71,7 +71,7 @@ internal static class MatchShapePlan
             float face = Math.Min(28, rh - 3); r.Add(new Bx { X = FaceX, Y = md - face / 2, W = face, H = face, Face = q.P }); r.Add(new Bx { X = NameX, Y = md - 11, W = FaceIcon, H = 22, Icon = q.P });
             var marks = MatchNowPlan.Marks(q); float room = CondX - NameX - 21 - 10 - marks.Sum(k => k.W + 4), z = 14.5f; string name = q.Says; if (Sheet.Wide(name, 10.5f, true) > room) name = Brief(name); while (z > 9 && Sheet.Wide(name, z, true) > room) z -= 0.5f; float nw = Math.Min(room, Sheet.Wide(name, z, true));
             T(r, NameX + 21, md - z * 0.72f, nw + 3, name, z, White, true); float nx = NameX + 27 + nw; foreach (var k in marks) { k.X = nx; k.Y = md - k.H / 2; r.Add(k); nx += k.W + 4; }
-            Fitness(r, CondX, md, q.Fit, id + "f"); T(r, MarkX, md - 11, 44, q.Rating > 0 ? q.Rating.ToString("0.0", Inv) : "-", 15.5f, q.Rating > 0 ? RatingInk(q.Rating) : Mute, true, 0).Live = id + "r"; ReportPlan.Fit(r, BodyX, md - 10, SaysX - BodyX - 10, q.Mood == "" ? "-" : q.Mood, 14, q.Mood == "" ? Mute : MoodInk(q.MoodLevel));
+            Fitness(r, CondX, md, q.Fit, id + "f"); T(r, MarkX, md - 11, 44, q.Rating > 0 ? q.Rating.ToString("0.0", Inv) : "-", 15.5f, q.Rating > 0 ? RatingInk(q.Rating) : Mute, true, 0).Live = id + "r"; Mood(r, BodyX, rh, SaysX - BodyX - 10, 14, q);
             var (st, bad) = ShapeRule.Stands(q, all); if (st == "") st = ShapeRule.Fms(m, f); if (off) { st = Swapped("Off for ", sw.On, "Goes off", iw - SaysX - 14); bad = true; } float sr = iw - SaysX - 14; st = ShapeRule.Within(st, sr, 12); ReportPlan.Fit(r, SaysX, md - 10, sr, st == "" ? "-" : st, 14, off ? 0xFF9A9Du : bad ? Amber : st == "" ? Mute : Txt);
         }
         return t;
@@ -134,6 +134,13 @@ internal static class MatchShapePlan
     // ---- colours --------------------------------------------------------------------------------------------------------------------------------------------------
 
     internal static uint FitInk(double v) => double.IsNaN(v) ? Mute : v >= 90 ? 0x17CF7Au : v >= 80 ? 0x46B84Bu : v >= 71 ? 0x93C23Au : v >= 64 ? 0xE8C22Eu : v >= 55 ? 0xF19A2Bu : 0xE8564Eu;
+    // How he looks, in a row as high as that: on one line, else whole on two ("Struggling to meet personal expectations")
+    internal static void Mood(Bx r, float x, float high, float w, float size, NowMan q)
+    {
+        string s = q.Mood == "" ? "-" : q.Mood; uint ink = q.Mood == "" ? Mute : MoodInk(q.MoodLevel); float md = high / 2; if (Sheet.Wide(s, size - 2, false) <= w) { ReportPlan.Fit(r, x, md - size * 0.72f, w, s, size, ink); return; }
+        float z = size - 1.5f; while (z > 8.5f && (ReportPlan.Lines(s, z, w) > 2 || ReportPlan.High(2, z) > high)) z -= 0.5f; float h = ReportPlan.High(ReportPlan.Lines(s, z, w), z);
+        r.Add(new Bx { X = x, Y = md - h / 2, W = w, H = h, Text = s, Size = z, Ink = ink, Wrap = true });
+    }
     // FM's words for how he looks, in its colours: from good to bad its numbers go down (matchdata.py; 12 and 13 are Normal and Calm)
     internal static uint MoodInk(int level) => level < 0 || level is 12 or 13 ? MatchNowPlan.Soft : level > 13 ? 0x2FC47Au : level >= 8 ? 0xF0A03Au : 0xE8664Fu;
 

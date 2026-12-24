@@ -49,7 +49,9 @@ internal static partial class MatchStage
         }
         bool fit = m.Fit > 0, mood = m.Mood != ""; float fy = mood ? 28 : 44, my = fit ? 72 : 52;
         if (fit) { float v = (float)Math.Min(100, m.Fit); T(card, right - 200, fy, 90, "Condition", 13.5f, Soft); T(card, right - 60, fy - 1, 60, $"{v:0}%", 14.5f, White, true, 1).Live = "fits"; card.Add(new Bx { X = right - 200, Y = fy + 24, W = 200, H = 7, Fill = Track, Round = 3.5f }); card.Add(new Bx { X = right - 200, Y = fy + 24, W = 2 * v, H = 7, Fill = MatchShapePlan.FitInk(v), Round = 3.5f, Live = "fit" }); }
-        if (mood) { T(card, right - 200, my, 110, "Body language", 13.5f, Soft); T(card, right - 90, my - 0.5f, 90, m.Mood, 14.5f, MatchShapePlan.MoodInk(m.MoodLevel) is var ink && ink == Soft ? White : ink, true, 1); }
+        if (mood) { uint ink = MatchShapePlan.MoodInk(m.MoodLevel) is var its && its == Soft ? White : its; bool brief = Wide(m.Mood, 14.5f, true) <= 90;
+            // long ones have the whole line, and say by themselves what they are about
+            if (brief) { T(card, right - 200, my, 110, "Body language", 13.5f, Soft); T(card, right - 90, my - 0.5f, 90, m.Mood, 14.5f, ink, true, 1); } else MatchShapePlan.Mood(card.Add(new Bx { X = right - 200, Y = my - 8, W = 200, H = 38 }), 0, 38, 200, 14.5f, m); }
         if (fit || mood) right -= 216;
         float x = 144, room = right - x - 16; string name = m.P.Is ? m.P.Name : m.Says, time = played ? MatchNowCard.Time(n, m) : "on the bench"; float big = 36, tw = Wide(time, 14) + 6; while (big > 20 && HomePlan.Slim(name, big) + 8 + 92 + tw + 16 > room) big--;
         float nw = HomePlan.Slim(name, big) + 8; var plate = HomePlan.Plate(card, x, 14, Math.Min(room, Math.Max(nw + 92 + tw + 16, 560)), 96); plate.FillA = 0.7f;

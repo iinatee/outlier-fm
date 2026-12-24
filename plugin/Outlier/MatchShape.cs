@@ -30,21 +30,25 @@ internal static class MatchShape
 
     private sealed class Said { public readonly NowSaid N = new(); public int Slot = ShapeMan.Unsaid, Step, Out = -1; public bool Sub; public string Plays = ""; public double Season = double.NaN; }
 
+    // Who stands where, by the rows of FM's own table
+    private sealed class Seat { public int No = -1, Slot = ShapeMan.Unsaid; }
+
     // What is known of one match's tactic; it stays while the page comes and goes
     private sealed class State
     {
         public MatchNow.Match M; public readonly ShapeFacts F = new(); public TypedValue Tactic; public ClubAsk A = new(Part) { Stays = true }, Tweaks; public Pulse Now; public ClubAsk.Place At;
-        public MatchNow.Feed<Said> Men; public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new();
-        public int Squad = -1, MenAt = -1, Pitch = -1, Asked = -1, Mentality = -1; public float StillAt = -1, ReadAt;
+        public MatchNow.Feed<Said> Men; public MatchNow.Feed<Seat> Seats; public List<TypedValue> SeatIn, SeatOf; public float SeatAt; public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new();
+        public int Squad = -1, MenAt = -1, SeatsAt = -1, Pitch = -1, Asked = -1, Mentality = -1; public float StillAt = -1, ReadAt;
         public void Mark(params string[] parts) { foreach (string p in parts) New.Add(p); }
-        public void End() { A.End(); Now?.End(); Tweaks?.End(); Men?.End(); }
+        public void Up() { Seats?.End(); Seats = null; SeatIn = SeatOf = null; SeatsAt = -1; SeatAt = 0; }      // FM's table is gone, and with it the place it was asked from
+        public void End() { A.End(); Now?.End(); Tweaks?.End(); Men?.End(); Up(); }
     }
 
     // FM's page and ours on it
     private sealed class Page
     {
-        public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
@@ -66,7 +70,7 @@ internal static class MatchShape
     }
     public static void NewSave() { Leave(); _s?.End(); _s = null; _wish = null; }
 
-    private static void Leave() { if (_p is not { } p) return; _p = null; _swap?.A.End(); _swap = null; _role = null; _check = null; Take(p); }
+    private static void Leave() { if (_p is not { } p) return; _p = null; _swap?.A.End(); _swap = null; _role = null; _check = null; _s?.Up(); Take(p); }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     private static void Take(Page p)
     {
@@ -75,7 +79,7 @@ internal static class MatchShape
         p.Card?.End();
         foreach (var u in p.Undo) try { u(); } catch { }
         p.Undo.Clear();
-        p.PH = p.NavAt = 0; p.Dressed = false; p.Col = 0; p.OverAt = -1; p.Grass = p.Frames = null; p.SmallAt = -1; p.Nav = p.NavL = p.NavR = null; try { p.Under?.Dispose(); } catch { } try { p.Band?.RemoveFromHierarchy(); } catch { } p.Under = null; p.Band = null; p.Heard = -1; p.BandAt = ""; _band = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
+        p.PH = p.NavAt = 0; p.Dressed = false; p.Col = 0; p.OverAt = -1; p.Grass = p.Frames = null; p.Tiles.Clear(); p.PitchN = 0; p.SmallAt = -1; p.Nav = p.NavL = p.NavR = null; try { p.Under?.Dispose(); } catch { } try { p.Band?.RemoveFromHierarchy(); } catch { } p.Under = null; p.Band = null; p.Heard = -1; p.BandAt = ""; _band = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
         foreach (var e in new VisualElement[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
         p.View = null; p.Card = null; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = false;
     }
@@ -146,6 +150,7 @@ internal static class MatchShape
         bool there = p.Table.panel != null && p.Pitch.panel != null && p.Table.areAncestorsAndSelfDisplayed;
         // one pitch or both: ours makes room at once
         if (there && p.Pitch.worldBound.xMax is var edge && !Set(edge, p.Edge)) { p.Edge = edge; p.NextRoom = 0; }
+        if (there && now >= p.PitchesAt) { p.PitchesAt = now + 0.06f; if (Pitches(p) is var n && n != p.PitchN) { p.PitchN = n; p.NextRoom = 0; } }
         if (there && p.Host != null && Over(p, now)) return;
         if (there && (now >= p.NextRoom || !p.Dressed)) { p.NextRoom = now + (p.Shown ? 0.25f : 0.02f); Dress(p, now); Room(p, s, now); if (_p != p) return; }
         if (p.Host == null) return;
@@ -174,13 +179,7 @@ internal static class MatchShape
         {
             // the substitutes are in our list; the pitch in a tile like ours
             if (First(p.Pitch, e => e.ClassListContains("margin-top-8") && e.TryCast<SIVisible>() != null, 0, 5) is { } subs) Put(p, subs, q => { q.maxHeight = 0; q.overflow = Overflow.Hidden; q.marginTop = 0; }, q => { q.maxHeight = StyleKeyword.Null; q.overflow = StyleKeyword.Null; q.marginTop = StyleKeyword.Null; });
-            void Bare(VisualElement e, int deep)
-            {
-                if (deep > 9) return;
-                if (e.ClassListContains("tactics-collapsable-pitch-container")) { Put(p, e, Tiled, Framed); return; }
-                for (int i = 0; i < e.hierarchy.childCount; i++) Bare(e.hierarchy[i], deep + 1);
-            }
-            Bare(p.Pitch, 0); p.Dressed = true;
+            p.Dressed = true;
         }
         p.PH = high; Column(p);
         if (p.Nav?.panel == null) Nav(p); else if (now > p.NavAt) { p.NavAt = now + (p.Shown ? 2f : 0.02f); Fit(p); }
@@ -191,7 +190,9 @@ internal static class MatchShape
     private const float Single = 480, Small = 226, Between = 8;
     private static void Column(Page p)
     {
-        if (p.Frames == null || p.Frames.Any(e => e.panel == null)) p.Frames = With(p.Pitch, "tactics-collapsable-pitch-container"); if (p.Grass == null || p.Grass.Any(e => e.panel == null)) p.Grass = With(p.Pitch, "tactics-planner-pitch-grass");
+        // FM makes the second pitch when "Both" is first picked: looked for afresh each time (0.21.5 knew one only, and it lay under our lists)
+        var frames = With(p.Pitch, Framing, 12); foreach (var e in frames) if (!p.Tiles.Contains(e.Pointer)) { p.Tiles.Add(e.Pointer); Put(p, e, Tiled, Framed); }
+        p.Frames = frames; p.Grass = frames.SelectMany(e => With(e, "tactics-planner-pitch-grass", 22)).ToList();
         int n = p.Frames.Count(e => e.areAncestorsAndSelfDisplayed); if (n == 0) return;
         bool small = p.Grass.Any(e => e.areAncestorsAndSelfDisplayed) && !p.Grass.Any(e => e.areAncestorsAndSelfDisplayed && e.ClassListContains("tactics-collapsable-pitch-expanded"));
         float w = n * (small ? Small : Single) + (n - 1) * Between; if (w == p.Col) return;
@@ -202,9 +203,12 @@ internal static class MatchShape
         var row = p.Pitch.hierarchy.parent.hierarchy; int at = row.IndexOf(p.Pitch) + 1;
         if (at < row.childCount) Put(p, row[at], q => { q.flexBasis = 0; q.minWidth = 0; q.overflow = Overflow.Hidden; }, q => { q.flexBasis = StyleKeyword.Null; q.minWidth = StyleKeyword.Null; q.overflow = StyleKeyword.Null; });
     }
-    private static List<VisualElement> With(VisualElement e, string cls)
+    private const string Framing = "tactics-collapsable-pitch-container";
+    private static int Pitches(Page p) => With(p.Pitch, Framing, 12).Count(e => e.areAncestorsAndSelfDisplayed);
+    // The elements of that class, none of them inside another
+    private static List<VisualElement> With(VisualElement e, string cls, int most)
     {
-        var l = new List<VisualElement>(); void Go(VisualElement x, int deep) { if (deep > 26 || l.Count > 11) return; if (x.ClassListContains(cls)) l.Add(x); for (int i = 0; i < x.hierarchy.childCount; i++) Go(x.hierarchy[i], deep + 1); }
+        var l = new List<VisualElement>(); void Go(VisualElement x, int deep) { if (deep > most || l.Count > 11) return; if (x.ClassListContains(cls)) { l.Add(x); return; } for (int i = 0; i < x.hierarchy.childCount; i++) Go(x.hierarchy[i], deep + 1); }
         Go(e, 0); return l;
     }
 
@@ -241,6 +245,7 @@ internal static class MatchShape
             if (i > 0 && i < last) Put(p, e, q => q.display = DisplayStyle.None, q => q.display = StyleKeyword.Null);                // the line between the two
             else { float grow = i == 0 ? 0 : 1, left = i == 0 ? BadgeW : 0; Put(p, e, q => { q.marginLeft = left; q.width = StyleKeyword.Auto; q.flexGrow = grow; q.flexShrink = 0; }, q => { q.marginLeft = StyleKeyword.Null; q.width = StyleKeyword.Null; q.flexGrow = StyleKeyword.Null; q.flexShrink = StyleKeyword.Null; }); }
         }
+        if (p.NavR.hierarchy.childCount > 0) Put(p, p.NavR.hierarchy[0], q => q.alignItems = Align.Center, q => q.alignItems = StyleKeyword.Null);      // the page's two tabs, as high as the rest
         // your club's colours and its badge, behind FM's own fields and tabs
         p.Band = new VisualElement { name = "olr-match-shape-band", pickingMode = PickingMode.Ignore }; var b = p.Band.style; b.position = Position.Absolute; b.left = b.top = b.right = b.bottom = 0; b.overflow = Overflow.Hidden; ClubStage.Dress(p.Band);
         p.Under = new ClubView("olr-match-shape-band-view", Part, _ => { }); p.Band.Add(p.Under.Root); n.Insert(0, p.Band);
@@ -259,9 +264,10 @@ internal static class MatchShape
         // which tweaks are at work stands at the right of our page, where there is room for that part
         if (p.TweaksOut != p.Wide && p.Panel.Q("active-tweaks-visible", (string)null) is { } tw)
         {
-            static void Seen(IStyle q) { q.maxWidth = StyleKeyword.Null; q.overflow = StyleKeyword.Null; q.marginLeft = StyleKeyword.Null; }
+            static void Seen(IStyle q) { q.maxWidth = q.maxHeight = StyleKeyword.Null; q.overflow = StyleKeyword.Null; q.marginLeft = StyleKeyword.Null; }
             if (p.TweaksOut == null) p.Undo.Add(() => { if (tw.panel != null) Seen(tw.style); });
-            p.TweaksOut = p.Wide; if (p.Wide) { tw.style.maxWidth = 0; tw.style.overflow = Overflow.Hidden; tw.style.marginLeft = 0; } else Seen(tw.style);
+            // without any height too: squeezed to no width its words stood on top of each other, 60 units high, and pushed the page's two tabs up
+            p.TweaksOut = p.Wide; if (p.Wide) { tw.style.maxWidth = tw.style.maxHeight = 0; tw.style.overflow = Overflow.Hidden; tw.style.marginLeft = 0; } else Seen(tw.style);
         }
     }
 
@@ -373,10 +379,10 @@ internal static class MatchShape
         var m = s.M; var f = s.F; s.A.Pump(until); s.Now.Tick(now, until, m, true); f.Home = m.F.OursHome;
         var squad = m.Of(f.Home).Squad;
         if (squad.Version != s.Squad) { s.Squad = squad.Version; var l = squad.Rows.Select(q => q.Row as TypedValue).Where(v => v != null).ToList(); if (l.Count > 0) s.Men.Come(l); s.MenAt = -1; }
-        s.Men.Tick(now, until, m, true); int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version;
+        s.Men.Tick(now, until, m, true); s.Seats?.Tick(now, until, m, true); int pitch = m.Of(true).Pitch.Version + m.Of(false).Pitch.Version;
         if (pitch != s.Pitch) { s.Pitch = pitch; s.MenAt = -1; }
-        if (s.Men.Version == s.MenAt || now < s.ReadAt) return false;
-        s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; People(s); return true;
+        if (s.Men.Version == s.MenAt && (s.Seats == null || s.Seats.Version == s.SeatsAt) || now < s.ReadAt) return false;
+        s.ReadAt = now + 0.15f; s.MenAt = s.Men.Version; s.SeatsAt = s.Seats?.Version ?? -1; People(s); return true;
     }
 
     // The same for the report at half-time (MatchBreak), which has no page of FM's tactic behind it: who asks to come off, and who is there for him
@@ -413,7 +419,7 @@ internal static class MatchShape
 
     private static void Read(Page p, State s, float now)
     {
-        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Places(s, now, until);
+        var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Seated(p, s, now); Places(s, now, until);
         if (p.Table.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
         if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
@@ -421,18 +427,34 @@ internal static class MatchShape
         if (now >= p.NextRows) { p.NextRows = now + (p.Built ? 0.35f : 0.05f); Roles(p, s); }
     }
 
+    // FM's bar has no place for a man who came on (0.21.5: "Goes off" stood beside both of them): the rows of its table have, and that is where the page's
+    // own numbers of the places come from. Asked from where the table stands, as its cells do. The same men in another order are no news
+    private static void Seated(Page p, State s, float now)
+    {
+        if (now < s.SeatAt || List(p) is not { } table) return; s.SeatAt = now + 0.5f;
+        var src = table.SourceData; int n = src == null ? 0 : Math.Min(Fm.N(src), 60); if (n < 11) return;
+        var l = new List<TypedValue>(n); for (int i = 0; i < n; i++) if (Fm.AsTyped(src[i]) is { } v) l.Add(Fm.Rewrap(v) ?? v);      // our own of each, as Pulse.List
+        if (l.Count < 11 || MatchNow.Same(l, s.SeatIn)) return; s.SeatIn = l;
+        try { if (s.SeatOf != null && s.SeatOf.Count == l.Count && l.All(v => s.SeatOf.Exists(w => w.Equals(v)))) return; } catch { }
+        if (s.Seats == null) { if (ClubAsk.PlaceIn(table) is not { } at) { s.SeatIn = null; return; } s.Seats = new("the places in FM's table", 2f, () => at, (a, u, row) => { var q = new Seat(); a.Num(row, "SquadNumber", x => q.No = (int)x); u.Num(row, "PlayerTeamSelectionIndex", x => q.Slot = (int)x); return q; }); }
+        s.SeatOf = l; s.Seats.Come(l);
+    }
+
     private static void People(State s)
     {
         var m = s.M; var f = s.F; var side = m.F.Of(f.Home); if (s.Men.Rows.Count == 0 || side.Men.Count == 0) return;
         m.Book.Squad(f.Home, s.Men.Rows.Select(q => q.N).ToList());
+        var seats = new Dictionary<int, int>(); if (s.Seats != null) foreach (var q in s.Seats.Rows) if (q.No > 0 && q.Slot > ShapeMan.Unsaid) seats[q.No] = q.Slot;
         foreach (var q in s.Men.Rows)
         {
             if (q.N.No <= 0) continue;
             bool on = side.Men.Exists(x => x.No == q.N.No); var man = on ? side.Men.Find(x => x.No == q.N.No) : side.Rest.Find(x => x.No == q.N.No); if (man == null) continue;
             var one = f.Of(q.N.No); if (one == null) f.Men.Add(one = new ShapeMan());
-            one.M = man; one.Slot = q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
+            one.M = man; one.Slot = seats.TryGetValue(q.N.No, out int seat) ? seat : q.Slot; one.Sub = !on || q.Sub || man.On > 0; one.Came = on && one.Sub; one.Went = !on && man.Off > 0; one.Out = ShapeRule.Out(q.Out); if (ShapeRule.Hurt(q.Out)) man.Hurt = true;
             if (q.Plays != "") one.Plays = q.Plays; if (!double.IsNaN(q.Season)) one.Season = q.Season; one.HappyLevel = q.Step; one.Happy = Happy(q.Step);
         }
+        // FM's bar drops who has gone off: nothing would ever be heard of him again, and he stood among the eleven till the end (Renzo in 0.21.5, a twelfth man)
+        if (s.Men.Rows.Count >= 11 && s.Men.Rows.All(q => q.N.No > 0)) ShapeRule.Gone(f, s.Men.Rows.Select(q => q.N.No), side.Men.Select(x => x.No));
         f.Known = f.Men.Count(x => x.On) >= 7; s.Mark(MatchShapePlan.Parts); s.Mark("pop");
     }
 
@@ -467,21 +489,31 @@ internal static class MatchShape
 
     // ---- FM's table, out of sight ----------------------------------------------------------------------------------------------------------------------------------
 
-    private static int Number(VisualElement row, int man) => man >= 0 && man < row.hierarchy.childCount && row.hierarchy[man].Q("OlrManNo", (string)null)?.TryCast<TextElement>() is { } t && int.TryParse(NowRule.Plain(t.text), out int no) ? no : -1;
+    // The page's own table: not the last one FM bound (MatchTable has that), but the one under ours
+    private static StreamedTable List(Page p) => p.List?.panel != null ? p.List : p.List = p.Table?.panel == null ? null : First(p.Table, e => e.TryCast<StreamedTable>() != null)?.TryCast<StreamedTable>();
 
-    private static VisualElement RowOf(int no, out Dictionary<string, int> cols)
+    private static int Number(VisualElement row, int man) => MatchTable.Cell(row, man)?.Q("OlrManNo", (string)null)?.TryCast<TextElement>() is { } t && int.TryParse(NowRule.Plain(t.text), out int no) ? no : -1;
+
+    private static VisualElement RowOf(Page p, int no, out Dictionary<string, int> cols)
     {
-        var rows = MatchTable.Seen(out cols); if (rows == null || !cols.TryGetValue("name", out int man)) return null;
+        var rows = MatchTable.Seen(List(p), out cols); if (rows == null || !cols.TryGetValue("name", out int man)) return null;
         for (int i = 0; i < rows.hierarchy.childCount && i < 60; i++) { var r = rows.hierarchy[i]; if (r.resolvedStyle.display != DisplayStyle.None && Number(r, man) == no) return r; }
         return null;
     }
-    private static VisualElement Cell(VisualElement row, Dictionary<string, int> cols, params string[] ids) { foreach (string id in ids) if (cols.TryGetValue(id, out int i) && i < row.hierarchy.childCount) return row.hierarchy[i]; return null; }
+    private static VisualElement Cell(VisualElement row, Dictionary<string, int> cols, params string[] ids) { foreach (string id in ids) if (cols.TryGetValue(id, out int i) && MatchTable.Cell(row, i) is { } c) return c; return null; }
+    // Where a list wasn't found: what FM's table looks like, for the log
+    private static string Looks(Page p)
+    {
+        var table = List(p); var rows = MatchTable.Seen(table, out var cols); if (rows == null) return table == null ? "no table" : "no rows";
+        var r = rows.hierarchy.childCount > 0 ? rows.hierarchy[0] : null; int man = cols.GetValueOrDefault("name", -1); string In(VisualElement e) { var l = new List<string>(); for (int i = 0; i < e.hierarchy.childCount && i < 6; i++) l.Add($"{e.hierarchy[i].name}/{e.hierarchy[i].GetIl2CppType().Name}"); return string.Join(" ", l); }
+        return $"{rows.hierarchy.childCount} rows, the first holds {(r == null ? "nothing" : In(r))}; columns {string.Join(",", cols.Keys)}; numbers {string.Join(",", Enumerable.Range(0, Math.Min(rows.hierarchy.childCount, 24)).Select(i => Number(rows.hierarchy[i], man)))}; name cell {(MatchTable.Cell(r, man) is { } c ? In(c) : "none")}";
+    }
     private static SIDropdown Menu(VisualElement cell) => First(cell, e => e.TryCast<SIDropdown>() != null)?.TryCast<SIDropdown>();
 
     // Each man's two roles in letters, as FM's table writes them
     private static void Roles(Page p, State s)
     {
-        var rows = MatchTable.Seen(out var cols); if (rows == null || !cols.TryGetValue("name", out int man)) return;
+        var rows = MatchTable.Seen(List(p), out var cols); if (rows == null || !cols.TryGetValue("name", out int man)) return;
         // with one phase on FM's pitch its table has one role of each man, with both none
         bool? one = null; if (cols.ContainsKey("picked-role")) try { if (Fm.Context(rows, "inpossession", out _, true) is { } v && v.Get() != null) one = ClubAsk.Yes(v); } catch { }
         bool a = cols.ContainsKey("ip-role") || one == true, b2 = cols.ContainsKey("oop-role") || one == false, other = a != s.F.RolesWith || b2 != s.F.RolesWithout; s.F.RolesWith = a; s.F.RolesWithout = b2;
@@ -554,9 +586,10 @@ internal static class MatchShape
         if (_check is not { } c) return; if (s.F.Of(c.Off) is not { } off || s.F.Of(c.On) is not { } on || ShapeRule.Took(c.OffWas, off.Slot, c.OnWas, on.Slot, c.Waited, s.F.Waits)) { _check = null; return; }
         // while a match stands still FM is asked again only after a press of the mouse, and the choice in its list may come two seconds after that
         s.M.StirTill = Math.Max(s.M.StirTill, now + 0.6f);
-        if (s.Men.P is { } u && u.Rounds != c.Round) { c.Round = u.Rounds; if (u.Answered("PlayerTeamSelectionIndex")) c.Rounds++; }
+        if (Places(s) is { } u && u.Rounds != c.Round) { c.Round = u.Rounds; if (u.Answered("PlayerTeamSelectionIndex")) c.Rounds++; }
         if (ShapeRule.Late(now - c.From, c.Rounds)) Hand($"{c.On} on for {c.Off}: FM changed nothing in {now - c.From:0.0} s, {c.Rounds} rounds");
     }
+    private static Pulse Places(State s) => s.Seats is { Version: > 0, P: { } seats } ? seats : s.Men.P;
     private static void Hand(string why) { Note(why + ": FM's page is shown"); Leave(); }
     private static void Swapped(State s, int off, int on)
     {
@@ -572,8 +605,8 @@ internal static class MatchShape
         if (t.Menu == null)
         {
             // his own row; with a long bench FM may not have made the other's
-            var row = RowOf(t.Off, out var cols) ?? RowOf(t.On, out cols); t.Menu = row == null ? null : Menu(Cell(row, cols, "name"));
-            if (t.Menu == null) { if (now - t.From > 1.5f) { Done("FM's table has no list for them"); Hand("a swap can't be pressed"); } return; }
+            var row = RowOf(p, t.Off, out var cols) ?? RowOf(p, t.On, out cols); t.Menu = row == null ? null : Menu(Cell(row, cols, "name"));
+            if (t.Menu == null) { if (now - t.From > 1.5f) { Done($"FM's table has no list for them ({Looks(p)})"); Hand("a swap can't be pressed"); } return; }
             if (row != null && Number(row, cols["name"]) == t.On) (t.Off, t.On) = (t.On, t.Off);          // his list then says the same the other way round
             return;
         }
@@ -594,7 +627,7 @@ internal static class MatchShape
             return;
         }
         var want = s.F.Of(t.On); int hit = ShapeRule.Pick(t.Recs.Select(r => s.F.Men.Exists(x => x.M.Rec == r) ? r : -1).ToArray(), t.Slots, want.M.Rec, want.Slot, now - t.From > 0.6f); if (hit < 0) return;
-        _check = new Check { Off = t.Off, On = t.On, OffWas = off.Slot, OnWas = on.Slot, Waited = s.F.Waits, From = now, Round = s.Men.P?.Rounds ?? 0 }; t.Menu.TriggerSelectionEvent(hit); Done($"chosen in FM's list, {hit + 1} of {t.Slots.Length}");
+        _check = new Check { Off = t.Off, On = t.On, OffWas = off.Slot, OnWas = on.Slot, Waited = s.F.Waits, From = now, Round = Places(s)?.Rounds ?? 0 }; t.Menu.TriggerSelectionEvent(hit); Done($"chosen in FM's list, {hit + 1} of {t.Slots.Length}");
     }
 
     // FM's own list, opened where it is wanted: the table it belongs to is moved there, out of sight as it is, and the list opened once it has moved
@@ -611,8 +644,8 @@ internal static class MatchShape
             if (Time.frameCount > c.Moved + 1) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; }
             return;
         }
-        var row = RowOf(c.No, out var cols); c.Menu = row == null ? null : Menu(Cell(row, cols, c.With ? "ip-role" : "oop-role", "picked-role"));
-        if (c.Menu == null || MatchShapePlan.RoleAt(s.F, c.No, c.With, p.W / p.K, p.H / p.K) is not { } at) { if (now - c.From > 1f) { Note($"no list of roles for {c.No}"); Done(); } return; }
+        var row = RowOf(p, c.No, out var cols); c.Menu = row == null ? null : Menu(Cell(row, cols, c.With ? "ip-role" : "oop-role", "picked-role"));
+        if (c.Menu == null || MatchShapePlan.RoleAt(s.F, c.No, c.With, p.W / p.K, p.H / p.K) is not { } at) { if (now - c.From > 1f) { Note($"no list of roles for {c.No} ({Looks(p)})"); Done(); } return; }
         var o = p.Host.worldBound; Under(p, c, new Vector2(o.x + (at.X + at.W / 2) * p.K, o.y + (at.Y + at.H / 2) * p.K));
     }
     private static void Under(Page p, Choice c, Vector2 to)

@@ -125,12 +125,11 @@ internal static class MatchTable
         string set = t.Table.m_streamedTableViewSettingsCollection?.name ?? ""; if (set != t.Set) { t.Set = set; t.Hot = now + 1.5f; t.Picked = -1f; t.Was = -1; }
         var v = t.Table.m_streamedTableView; bool ours = v is not null && !v.IsCustomView && MatchTableRule.Fms.Contains(v.ViewName.GameID);
         if (ours != t.View) t.Hot = now + 1.5f;
-        t.View = ours; t.Ours.Clear(); t.Says = t.Man = -1;
+        t.View = ours; t.Ours.Clear(); var order = Order(t.Table); t.Says = order.GetValueOrDefault(MatchTableRule.Says, -1); t.Man = order.GetValueOrDefault("name", -1);
         for (int i = 0; i < n; i++)
         {
             string id = cols[i]?.ColumnID ?? "";
             if (MatchTableRule.Heads.ContainsKey(id)) t.Ours.Add((i, id));
-            if (id == MatchTableRule.Says) t.Says = i; else if (id == "name") t.Man = i;
         }
     }
 
@@ -217,23 +216,32 @@ internal static class MatchTable
     // ---- the rows ------------------------------------------------------------------------------------------------------------------
 
     // For Outlier's own page over this table (MatchShape): its rows, and which column stands where
-    internal static VisualElement Seen(out Dictionary<string, int> cols)
+    internal static VisualElement Seen(StreamedTable table, out Dictionary<string, int> cols)
     {
-        cols = null; if (_t is not { } t || t.Table.panel == null || Rows(t) is not { } rows) return null;
-        var all = t.Table.m_columns; int n = all?.Count ?? 0; cols = new Dictionary<string, int>(n, StringComparer.Ordinal);
-        for (int i = 0; i < n; i++) cols[all[i]?.ColumnID ?? ""] = i;
-        return rows;
+        cols = null; if (table?.panel == null || Rows(table) is not { } rows) return null;
+        cols = Order(table); return rows;
+    }
+    // FM makes a row's cells in the order of these
+    private static Dictionary<string, int> Order(StreamedTable table)
+    {
+        var all = table.m_columnIDs; int n = all?.Count ?? 0; var cols = new Dictionary<string, int>(n, StringComparer.Ordinal);
+        for (int i = 0; i < n; i++) cols[all[i] ?? ""] = i;
+        return cols;
     }
 
-    private static VisualElement Rows(T t) => t.Table.ListElement?.m_scrollView?.contentContainer is { } cc ? TableFill.RowsIn(cc) : null;
+    // A row's cell. The rows of this table are made from a file of their own (TacticsTeamSelectionDraggableRowElement: what is dragged), and FM puts the cells
+    // into that, not into the row (StreamedTable.OnMakeItem): to 0.21.5 they were looked for one level too high and never found, so no swap was
+    // pressed, no role read, and nobody named who comes on. FM's own way to a cell counts them however deep they are
+    internal static VisualElement Cell(VisualElement row, int col) => row == null || col < 0 ? null : StreamedTable.FindCellAtColumn(row, col);
+
+    private static VisualElement Rows(StreamedTable t) => t.ListElement?.m_scrollView?.contentContainer is { } cc ? TableFill.RowsIn(cc) : null;
 
     private static void Quiet(T t)
     {
-        if (t.Says < 0 || Rows(t) is not { } rows) return;
+        if (t.Says < 0 || Rows(t.Table) is not { } rows) return;
         for (int i = 0; i < rows.hierarchy.childCount && i < 60; i++)
         {
-            var h = rows.hierarchy[i].hierarchy; if (t.Says >= h.childCount) continue;
-            if (Kept(t.Texts, h[t.Says], Words) is not { } te) continue;
+            if (Cell(rows.hierarchy[i], t.Says) is not { } cell || Kept(t.Texts, cell, Words) is not { } te) continue;
             float to = MatchTableRule.Quiet(te.text) ? 0f : 1f; if (te.style.opacity.value != to || te.style.opacity.keyword != StyleKeyword.Undefined) te.style.opacity = to;
         }
     }
@@ -265,13 +273,13 @@ internal static class MatchTable
     private static List<string> OnPitch(T t)
     {
         var l = new List<string>();
-        if (t.Man < 1 || Rows(t) is not { } rows) return l;
+        if (t.Man < 1 || Rows(t.Table) is not { } rows) return l;
         for (int i = 0; i < rows.hierarchy.childCount && i < 60; i++)
         {
-            var row = rows.hierarchy[i]; var h = row.hierarchy;
-            if (t.Man >= h.childCount || row.resolvedStyle.display == DisplayStyle.None) continue;
-            if (Kept(t.Places, h[0], Place) is not { } place || !place.areAncestorsAndSelfDisplayed || string.IsNullOrWhiteSpace(place.text)) continue;
-            if (Kept(t.Mans, h[t.Man], Man) is { } name && !string.IsNullOrWhiteSpace(name.text)) l.Add(Dump.Plain(name.text));
+            var row = rows.hierarchy[i];
+            if (row.resolvedStyle.display == DisplayStyle.None || Cell(row, 0) is not { } first || Cell(row, t.Man) is not { } man) continue;
+            if (Kept(t.Places, first, Place) is not { } place || !place.areAncestorsAndSelfDisplayed || string.IsNullOrWhiteSpace(place.text)) continue;
+            if (Kept(t.Mans, man, Man) is { } name && !string.IsNullOrWhiteSpace(name.text)) l.Add(Dump.Plain(name.text));
         }
         return l;
     }

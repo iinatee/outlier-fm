@@ -96,7 +96,7 @@ internal static partial class MatchNow
     internal sealed class Match
     {
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
-        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public ClubAsk.Place At; public TypedValue Ours;
+        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public SetFor Set; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public Named Adviser = new();
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
@@ -113,7 +113,7 @@ internal static partial class MatchNow
         public void Hurry() { foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.Hurry(); Table?.Hurry(); foreach (var s in S) { s.Pitch?.Hurry(); s.Squad?.Hurry(); s.NetAt = -100; } }
         public void End()
         {
-            Stage?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
+            Stage?.End(); Set?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
             foreach (var s in S) { s.Pitch?.End(); s.Squad?.End(); s.Heat.One?.End(); s.Heat.Who?.End(); s.Incidents?.End(); s.Owners?.End(); }
         }
     }
@@ -136,6 +136,7 @@ internal static partial class MatchNow
 
     public static void Opened(VisualElement panel)
     {
+        if (panel?.name is "MatchTactics" or "MatchPenaltiesTool" or "MatchOppositionInstructionsTool") _over = panel;
         if (panel?.name != "OverviewPrototype") return;
         Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
@@ -244,10 +245,13 @@ internal static partial class MatchNow
             if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); p.Card?.Shut(); }
         }
     }
-    // Tactics, Penalties or Opposition Instructions lie over this page, and begin a little lower: its first line isn't to be seen over theirs
+    // Tactics, Penalties or Opposition Instructions lie over this page, FM's or ours, and begin a little lower: its first line isn't to be seen over theirs, and
+    // a player's card isn't left open behind them
+    private static VisualElement _over;
     private static void Under(Page p)
     {
-        bool under = MatchTool.Lies || MatchShape.Lies; if (under == p.Hidden) return; p.Hidden = under;
+        if (_over != null && _over.panel == null) _over = null;
+        bool under = MatchTool.Lies || MatchShape.Lies || _over is { } fms && fms.areAncestorsAndSelfDisplayed; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under;
         foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null;
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
@@ -495,7 +499,7 @@ internal static partial class MatchNow
         if (_others >= Time.frameCount - 2 && Pressed()) { m.StirTill = now + 3; m.StirAt = now + 0.1f; }
         if (now < m.StirTill && now >= m.StirAt) { m.StirAt = now + 0.5f; m.Step++; m.Stirs++; }
         // FM moves its league table a while after the goal, and the match may stand still by then: no new round would come before play goes on
-        int score = m.F.Events.Count(e => e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen); if (score != m.Score) { if (score > m.Score) { m.FreshTill = now + 45; m.FreshAt = now + 1; } m.Score = score; }
+        int score = m.F.Events.Count(NowTable.Scores); if (score != m.Score) { m.Mark("table"); if (score > m.Score) { m.FreshTill = now + 45; m.FreshAt = now + 1; } m.Score = score; }
         if (now < m.FreshTill && now >= m.FreshAt) { m.FreshAt = now + 2.5f; m.Step++; m.Lists?.Hurry(); m.Table?.Hurry(); }
         if (!m.Sides) { if (m.S[0].Team != null && m.S[1].Team != null) Teams(m); return false; }
         var f = m.F; Before(m); OneByOne(m, now, until);
@@ -525,7 +529,7 @@ internal static partial class MatchNow
     {
         if (_last is not { } l || m.F.Minute < 0) return; _last = null;
         try { if (l.F.Minute > m.F.Minute || l.S[0].Team?.Equals(m.S[0].Team) != true || l.S[1].Team?.Equals(m.S[1].Team) != true) return; } catch { return; }
-        m.Book.Before(l.Book); m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
+        m.Book.Before(l.Book); m.Level ??= l.Level; m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
     }
 
     // Where the bar's list doesn't answer, each of yours by himself, as FM's own condition cell in a match asks for him
@@ -562,6 +566,9 @@ internal static partial class MatchNow
         var l = m.Table.Rows.Where(r => r.Team.Is && r.Place > 0).OrderBy(r => r.Place).ToList();
         if (l.Count < m.Table.Rows.Count || l.Count == 0) return;             // not all of them are in
         static string Whole(double n) => double.IsNaN(n) ? "" : n.ToString("0", Sheet.Inv);
+        int Goals(bool home) => m.F.Events.Count(e => e.Home == home && NowTable.Scores(e)); int us = Goals(true), them = Goals(false); string h = m.F.Home.Team.Name, a = m.F.Away.Team.Name;
+        if (m.Level == null && us + them == 0 && m.F.Minute is >= 0 and < 5 && l.Find(r => r.Team.Name == h) is { } one && l.Find(r => r.Team.Name == a) is { } two && !double.IsNaN(one.Diff + two.Diff)) m.Level = (one.Diff, two.Diff);
+        l = NowTable.Now(l, h, a, m.Level, us, them);
         m.F.Table.Clear(); m.F.Table.AddRange(l); var f = m.Stage.F; f.Table.Clear();
         foreach (var q in l) f.Table.Add(new CompRow { Pos = q.Place, Team = q.Team, Played = Whole(q.Played), Diff = Whole(q.Diff), Points = Whole(q.Points), Zone = q.Zone, Ours = q.Ours, Move = (sbyte)q.Move });
     }
@@ -677,9 +684,9 @@ internal static partial class MatchNow
         var f = m.F; string tip = "", does = ""; bool by = false, has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
         if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) (tip, does, by) = NowRule.Tip(Words(item)); }
         if (has && tip == "") return;                                         // FM is changing it
-        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; var who = by ? m.Adviser : _nobody;
-        if (tip == d.Advice && does == d.Does && who == d.Adviser && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn) return;
-        (d.Advice, d.Does, d.Adviser, d.AdviceAt, d.AdviceOf, f.TipHas, f.TipCan, f.TipBack, f.TipOn) = (tip, does, who, at, of, has, can, back, on); m.Mark("advice");
+        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; var who = by ? m.Adviser : _nobody; bool set = has && IsSet(m, tip);
+        if (tip == d.Advice && does == d.Does && who == d.Adviser && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn && set == f.TipSet) return;
+        (d.Advice, d.Does, d.Adviser, d.AdviceAt, d.AdviceOf, f.TipHas, f.TipCan, f.TipBack, f.TipOn, f.TipSet) = (tip, does, who, at, of, has, can, back, on, set); m.Mark("advice");
     }
     private static readonly Named _nobody = new();
     private static VisualElement First(VisualElement e, Func<VisualElement, bool> of, int deep = 0)

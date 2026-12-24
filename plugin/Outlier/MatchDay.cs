@@ -107,7 +107,7 @@ internal static class MatchDay
         public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
         public ClubView View; public int Which; public bool Home = true, Shown, Known, After;
         public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f; public int Built = -1, Asked;
-        public Press Do;
+        public Press Do; public TextElement Title; public float TitleAt;
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
     }
@@ -208,6 +208,7 @@ internal static class MatchDay
             if (!Room(p)) return;
             if (p.Card && !Plain(p, now)) return;
             if (p.Which == Talk && _r is { Over: false }) Groups(p, _r);
+            if (p.Which == Talk) Titled(p, now);
             // FM opens its opposition instructions a little below its bar: ours would show above them. Back from there they may be others
             if (p.Which == News && _over != null)
             {
@@ -224,6 +225,13 @@ internal static class MatchDay
         if (p.Which is Talk or Interview && r.Speaks == p.Which) Echo(p, r, now);
         if (p.Do != null) { Pressed(p, r, now); if (_p != p) return; }
         Paint(p, r, now);
+    }
+
+    // FM gives every page round a match its name but the team talk's (its bar is a panel of its own, which asks for one and gets none)
+    private static void Titled(Page p, float now)
+    {
+        if (p.Title?.panel == null) { if (now < p.TitleAt) return; p.TitleAt = now + 0.5f; p.Title = p.Panel.panel?.visualTree.Q("BindingRoot_TeamTalkHeaderPanel", (string)null)?.Q("PanelTitleText", (string)null)?.TryCast<TextElement>(); }
+        if (p.Title != null && string.IsNullOrEmpty(p.Title.text)) p.Title.text = "Team Talk";
     }
 
     // ---- the page over FM's ---------------------------------------------------------------------------------------------------------------------------
