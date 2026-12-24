@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Outlier;
 using Xunit;
@@ -83,5 +84,18 @@ public class TileLayoutTests
         Assert.True(TileLayout.Near(TileLayout.Between(mid, c, 1f), c));
         Assert.False(TileLayout.Near(mid, b));
         Assert.Equal(1f, TileLayout.Out(1f, 0f)); Assert.Equal(0f, TileLayout.Out(1f, 0.4f)); Assert.Equal(0f, TileLayout.Out(0.3f, 1f));
+    }
+
+    // Nathan 24 Dec 2026, on 0.20: 11 of 25 graphs, and the page went on for the other 14
+    [Theory]
+    [InlineData(11)]
+    [InlineData(25)]
+    [InlineData(1)]
+    [InlineData(0)]
+    public void A_page_ends_at_the_foot_of_its_last_graph(int n)
+    {
+        var cells = TileLayout.Cells(n, 2034f, 770f, out float total); float end = TileLayout.End(total, 770f);
+        float foot = n == 0 ? 0f : cells.Max(c => c.Y + c.H);
+        Assert.True(MathF.Abs(end - MathF.Max(0f, foot - 770f)) < 1.01f, $"{end} {foot}"); if (n <= 1) Assert.Equal(0f, end);
     }
 }

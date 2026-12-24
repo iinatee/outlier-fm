@@ -61,6 +61,8 @@ public class LastMatchTests
         var goals = new[] { (20f, 200f, 3), (500f, 120f, 51), (512f, 110f, 52), (520f, 100f, 54), (790f, 20f, 91) }.Select(g => new LastMatchPlan.Goal(g.Item1, g.Item2, g.Item3, true)).ToList();
         var tags = LastMatchPlan.Tags(goals, 0f, 800f, 0f, 250f);
         Assert.Equal(5, tags.Count);
+        // over neither line (0.20: "Goal 3'" lay on ours)
+        var low = LastMatchPlan.Tags(goals.Take(1).ToList(), 0f, 800f, 0f, 250f, new[] { (20f, 178f, 800f, 182f), (20f, 198f, 22f, 200f) }); Assert.True(low.Count == 1 && (low[0].Y + LastMatchPlan.TagH <= 178f || low[0].Y >= 182f));
         var r = tags.Select(t => { float w = LastMatchPlan.Wide(t.Text, 12f); return t.Ends ? (t.X - w, t.X, t.Y) : (t.X, t.X + w, t.Y); }).ToList();
         for (int i = 0; i < r.Count; i++)
         {
