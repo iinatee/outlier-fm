@@ -89,6 +89,24 @@ internal static class RoleShape
         return o;
     }
 
+    // Everything a role's run needs, once, on made-up data (Warm.cs, at the start screen, on a thread of its own): .NET compiles it then, and
+    // not when the roles are first opened. True: a run came out
+    internal static bool Exercise()
+    {
+        var even = (0.2f, 0.2f); List<RolePathRule.Leg> Go(float x, float y, float a, float b) => new() { new(0, (x, y), (a, b), true, even, even, (2, 2), default), new(60, (a, b), default, false, even, even, default, default) };
+        var legs = Enumerable.Range(0, 9).Select(i => Go(10 + i * 9, 80 - i * 6, 14 + i * 9, 70 - i * 6)).Append(Go(50, 93, 50, 92)).ToList();
+        (float X, float Y)[] Of(List<RolePathRule.Leg> l) => RolePathRule.Way(l, 80, 20, 100, 100);
+        var men = legs.Select(Of).ToList(); var my = Of(Go(40, 80, 30, 50)); var ball = Of(Go(50, 92, 30, 50));
+        int[] eleven = { 1, 16 | Spots.LeftOf, 16, 16 | Spots.RightOf, 64, 32, 128 | Spots.LeftOf, 128 | Spots.RightOf, 8192 | Spots.LeftOf, 8192 | Spots.RightOf, 16384 };
+        Scene s = null; foreach (bool with in new[] { true, false }) s = Fit(my, ball, men, true, eleven, 16 | Spots.LeftOf, with);
+        if (s == null) return false;
+        var (line, at) = RolePathRule.Rounded(RolePathRule.Clean(s.My.Select(p => (p.X * 40, p.Y * 60)).ToArray(), 2f, 5f));
+        RolePathRule.Patch(line, 40, 60, 5f); if (RolePathRule.Points(line) is { } way) RolePathRule.Room(line[^1], way, 40, 60);
+        float by = RolePathRule.Middle(my); RolePathRule.Across(0.5f, by, 0.4f, 0.6f); RolePathRule.Turned(my, 1); RolePathRule.Clock(1, 4);
+        RolePathRule.Behind(at, 0.5f, 3f); RolePathRule.Along(at, 0.5f); RolePathRule.Glide(at, 0.5f);
+        var stands = new Dictionary<IntPtr, (float X, float Y)> { [IntPtr.Zero] = at[0] }; return stands.TryGetValue(IntPtr.Zero, out _);
+    }
+
     private static (int, int, int) Spot(int mask) { var (row, side) = Spots.Line(mask); return (row, side, mask & (Spots.LeftOf | Spots.RightOf)); }
 
     private static float Spread(IEnumerable<float> v) { var l = v.ToList(); float m = l.Average(); return Math.Max(0.02f, MathF.Sqrt(l.Average(x => (x - m) * (x - m)))); }
