@@ -377,7 +377,7 @@ internal static partial class MatchNow
         void Moved(string at) { if (at == m.Clock) return; if (m.Clock == "" || _clocks++ < 3) Note($"the clock: {at}"); m.Clock = at; m.Step++; }
         a.Text(match, "MatchPlaybackTime", x => { Moved(x); m.ByClock = NowRule.Minute(x); Minute(m); }, false);
         m.When = new Pulse(Part, "the time", 2f, m.At); double was = double.NaN;
-        m.When.Num(match, "MatchTimeInMinutes", n => { if (n == was) return; was = n; m.Step++; m.ByMatch = Math.Max(m.ByMatch, (int)n); Minute(m); }); m.When.Text(match, "MatchTime", x => { m.Step++; m.ByMatch = Math.Max(m.ByMatch, NowRule.Minute(x)); Minute(m); });
+        m.When.Num(match, "MatchTimeInMinutes", n => { if (n == was) return; was = n; m.Step++; m.ByMatch = Math.Max(m.ByMatch, (int)n); Minute(m); }); m.When.Text(match, "MatchTime", x => { m.Step++; if (!string.IsNullOrEmpty(x)) m.Clock = x; m.ByMatch = Math.Max(m.ByMatch, NowRule.Minute(x)); Minute(m); });
         a.Ask(match, "IsInExtraTime", v => { f.Extra = ClubAsk.Yes(v); m.Mark("band"); }, false);
         a.Ask(match, "IsPlaying", v => { bool on = ClubAsk.Yes(v); if (on == m.Playing) return; m.Playing = on; m.Step++; if (!on) { m.Hurry(); m.FreshTill = Math.Max(m.FreshTill, Time.realtimeSinceStartup + 8); } if (!on) { m.Due.Clear(); m.Of(true).NetAt = m.Of(false).NetAt = -100; } }, false);
         a.Ask(match, "ShowReplayBanner", v => m.Replay = ClubAsk.Yes(v), false); a.Text(match, "ReplayBannerDescription", x => m.ReplayOf = x, false);
