@@ -12,7 +12,7 @@ internal static class TabLists
 {
     private static IntPtr _of;
     private static float _since;
-    private static int _asked, _notes;
+    private static int _asked, _put, _notes;
     private static bool _off;
 
     // The bar has another page's tabs (Rail.LoneTab hides them)
@@ -27,13 +27,13 @@ internal static class TabLists
         {
             var list = m == null ? null : m.m_currentSubtabsList;
             if (list == null || list.m_builtSubmenus == null) { Stale = false; _of = IntPtr.Zero; return; }
-            if (list.Pointer != _of) { _of = list.Pointer; _since = now; _asked = 0; }
+            if (list.Pointer != _of) { _of = list.Pointer; _since = now; _asked = _put = 0; }
             bool ready = list.AreAllSubtabsReady();
             bool shown = m.m_currentSecondaryTabsList?.m_value is { } up && up.Pointer == list.m_builtSubmenus.Pointer;
             string name = list.m_keyName ?? "";
-            var next = TabRule.Next(ready, shown, now - _since, _asked, name.StartsWith("Olr", StringComparison.Ordinal));
+            var next = TabRule.Next(ready, shown, now - _since, _asked, _put, name.StartsWith("Olr", StringComparison.Ordinal));
             Stale = !shown && !ready;
-            if (next == TabRule.Do.Show) { Note($"{name}: all there after {now - _since:0.0} s, not in the bar: put there"); m.OnSubtabListChanged(); }
+            if (next == TabRule.Do.Show) { Note($"{name}: all there after {now - _since:0.0} s, not in the bar: put there"); _put++; m.OnSubtabListChanged(); }
             if (next == TabRule.Do.AskAgain)
             {
                 Note($"{name}: not all there after {now - _since:0.0} s ({Missing(list)}); FM fills the list again");
