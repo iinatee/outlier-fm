@@ -26,7 +26,7 @@ internal static partial class MatchGrid
     // The least room across, in menu units, for any of the grid's pages over FM's screen: a 16:9 screen has 1,680 and keeps FM's bars, 21:9 has about 2,250
     internal const float LeastScreen = 1900; internal static bool Broad(float w) => w >= LeastScreen;
     internal const uint Back = 0x10171F, Edging = 0x7891AA, Rule = 0x243040, Grey = 0x8A95A5, Title = 0xA9C4E8, Ink = 0xE3E8EE, Own = 0x4A431D, Nought = 0x5E6A79, Field = 0x3F6690, Good = 0x4CC98A;
-    internal const float BackA = 0.965f, Body = 13.5f;
+    internal const float BackA = 0.90f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);
 
     internal static readonly string[] Parts = { "ground", "hteam", "ateam", "mom", "stats", "table", "hshape", "hnet", "live", "events", "ashape", "anet", "hshots", "hheat", "advice", "best", "scores", "ashots", "aheat" };
@@ -81,7 +81,7 @@ internal static partial class MatchGrid
     }
 
     // What lies behind the panels: the match, darkened, all but the place of FM's small pitch
-    internal const uint Shade = 0x0A0F15; internal const float ShadeA = 0.58f;
+    internal const uint Shade = 0x0A0F15; internal const float ShadeA = 0.40f;
     private static void Ground(Bx page, float w, float h, (float X, float Y, float W, float H) o)
     {
         var t = page.Add(new Bx { Key = "ground", W = w, H = h });
@@ -111,6 +111,9 @@ internal static partial class MatchGrid
     }
     internal static void Hr(Bx t, float x, float y, float w) => t.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Rule });
     internal static void Nothing(Bx t, float w, float h, string s) => T(t, 12, h / 2, w - 26, s, Body, Grey, false, 0);
+    // His face in a ring: in his side's colour where men of both sides stand together
+    internal static void Portrait(Bx t, float x, float mid, float d, Named p, uint? ring = null) { var b = t.Add(new Bx { X = x, Y = R(mid - d / 2), W = d, H = d, Fill = 0x2A3645, Edge = ring ?? 0x3B4A5C, Round = d / 2 }); b.Add(new Bx { X = 0, Y = 0, W = d - 2, H = d - 2, Face = p }); }
+    internal const float FaceD = 23, FaceRoom = 27;
     internal static void Icon(Bx t, float x, float mid, Named p) { if (p?.Ref != null) t.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p }); }
 
     // A name in the room it has: whole, then without what goes before the family's name, then smaller; never cut
@@ -191,14 +194,14 @@ internal static partial class MatchGrid
         const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
         // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (Nathan 24 Dec 18:44: "Why do some show role and some
         // others not?"; 18:59: "Some in match squad views had it, others didn't"): the player's column is as wide as every one of the views leaves it, the role at its end, the figures share the rest
-        float nx = rx, start = nx + FaceIcon + 7 + WhoW(iw), at = start; lines = Shown(lines, iw); var words = lines.Select(l => Need(l, s)).ToArray(); float gap = lines.Length == 0 ? 0 : Math.Max(0, (right - mark - 6 - start - words.Sum()) / lines.Length); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; for (int i = 0; i < lines.Length; i++) { at += ws[i]; ends[i] = at; } at = start;
+        float nx = rx + FaceRoom, start = nx + FaceIcon + 7 + WhoW(iw), at = start; lines = Shown(lines, iw); var words = lines.Select(l => Need(l, s)).ToArray(); float gap = lines.Length == 0 ? 0 : Math.Max(0, (right - mark - 6 - start - words.Sum()) / lines.Length); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; for (int i = 0; i < lines.Length; i++) { at += ws[i]; ends[i] = at; } at = start;
         T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); T(t, at - RoleIn, hh + 3, RoleIn, "Role", 12.5f, Grey, false, 1); for (int i = 0; i < lines.Length; i++) T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
         if (s.Men.Count == 0) { Nothing(t, w, h, "Reading the match"); return; }
         float rh = TeamRow(h);
         for (int i = 0; i < s.Men.Count && i < 11; i++)
         {
             var m = s.Men[i]; bool chosen = f.Grid.Open == "man:" + m.Id; uint? tone = tint?.Invoke(m); var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (chosen ? Field : White), FillA = tone != null ? 0.24f : chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
-            Spot(r, px, mid, 53, m.Pos, Math.Min(20, rh - 4)); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "") T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < Math.Min(74, Room(m.Says, Body - 2))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
+            Spot(r, px, mid, 53, m.Pos, Math.Min(20, rh - 4)); Portrait(r, rx, mid, FaceD, m.P); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "") T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < Math.Min(74, Room(m.Says, Body - 2))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
             float nw = Math.Min(room - need, Room(m.Says, Body)); Called(r, mx, mid, nw, m.Says, Body); mx += nw + 4; foreach (var k in marks) { k.X = mx; k.Y = mid - k.H / 2; r.Add(k); mx += k.W + 4; }
             for (int j = 0; j < lines.Length; j++) { string v = Said(m, lines[j]); T(r, ends[j] - ws[j], mid - 9.5f, ws[j], v, 13, Value(m, lines[j].At) > 0 ? Ink : Nought, false, 1).Live = $"v{i}-{j}"; }
             Rating(r, right, mid, m.Rating, "mark" + i);
@@ -207,7 +210,7 @@ internal static partial class MatchGrid
     // the room of a role in letters, and of the least a name has before it
     internal const float RoleIn = 36, NameIn = 90;
     private static float Need(Line l, NowSide s) => Math.Max(Wide(l.Name, 12), Wide(s == null ? l.How switch { 'g' => "0.00", 't' => "100%", 'k' => "10.0", _ => l.Of >= 0 ? "888/888" : "88" } : Widest(s, l), 13)) + (l.How == 'g' ? 4 : 0);      // apart from the whole figure before it: 1 and 0.03 are not 10.03
-    private static float Figures(float iw) => iw - 8 - 42 - 6 - 67 - FaceIcon - 7;          // what the names and the figures share in a table that wide
+    private static float Figures(float iw) => iw - 8 - 42 - 6 - 67 - FaceRoom - FaceIcon - 7;          // what the names and the figures share in a table that wide
     private static readonly int[] Least = { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists, NowRule.Long, NowRule.OnGoal, NowRule.Key, NowRule.Cut };
     // The figures there is room for: beside a highlight not all of them, and what matters least goes first
     internal static Line[] Shown(Line[] l, float iw) { foreach (int least in Least) if (l.Length > 4 && Figures(iw) - l.Sum(q => Need(q, null) + 4) < NameIn + RoleIn) l = l.Where(q => q.At != least).ToArray(); return l; }
@@ -261,7 +264,7 @@ internal static partial class MatchGrid
         var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h, "Formation", s.Shape); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); float d = Math.Clamp(R(gh * 0.125f), 17, 24);
         for (int i = 0; i < men.Count; i++)
         {
-            var m = men[i]; float px = Along[Spots.Line(m.Pos).Row] * gw, py = Math.Clamp(at[i].X * gh, d / 2 + 2, gh - d / 2 - 15); Disc(b, px, py, d, s, m, "man:"); T(b, px - 20, py + d / 2 - 1.5f, 40, m.Rating > 0 ? Mark(m.Rating) : "", 11.5f, MarkInk(m.Rating), true, 0).Live = "m" + m.No;
+            var m = men[i]; var (row8, side8) = Spots.Line(m.Pos); float px = (Along[row8] + (side8 != 0 && row8 is 1 or 2 && side8 != 0 && row8 == 1 ? 0.075f : 0)) * gw, py = Math.Clamp(at[i].X * gh, d / 2 + 2, gh - d / 2 - 15); d = 24; var c = b.Add(new Bx { X = R(px - d / 2), Y = R(py - d / 2 - 3), W = d, H = d, Do = "man:" + m.Id, Lit = true }); Portrait(c, 0, d / 2, d, m.P, s.One); string n8 = m.Says; float z8 = 11.5f; while (z8 > 9 && HomePlan.Slim(n8, z8) > 70) z8 -= 0.5f; b.Add(new Bx { X = px - 38, Y = R(py + d / 2 - 4), W = 76, H = 15, Text = n8, Size = z8, Ink = White, Bold = true, Narrow = true, Align = 0 });
         }
     }
 

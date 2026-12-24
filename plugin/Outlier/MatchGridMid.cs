@@ -21,16 +21,15 @@ internal static partial class MatchGrid
 
     private static void Momentum(Bx page, StageFacts f, float x, float y, float w, float h)
     {
-        var n = f.Now; var t = Panel(page, "mom", x, y, w, h, "Momentum", w < 400 && OnTop(n).IndexOf(" since", StringComparison.Ordinal) is > 0 and var brief ? OnTop(n)[..brief] : w < 400 && OnTop(n).StartsWith("Neither", StringComparison.Ordinal) ? "Level" : OnTop(n)); const float left = 40, foot = 20; float iw = w - 2 - left - 14, ih = h - 2 - HeadH - foot, top = 15; var b = t.Add(new Bx { X = left, Y = HeadH, W = iw, H = ih + foot });
+        var n = f.Now; var t = Panel(page, "mom", x, y, w, h, "Momentum", w < 290 ? "" : w < 400 && OnTop(n).IndexOf(" since", StringComparison.Ordinal) is > 0 and var brief ? OnTop(n)[..brief] : w < 400 && OnTop(n).StartsWith("Neither", StringComparison.Ordinal) ? "Level" : OnTop(n)); const float left = 40, foot = 20; float iw = w - 2 - left - 14, ih = h - 2 - HeadH - foot, top = 15; var b = t.Add(new Bx { X = left, Y = HeadH, W = iw, H = ih + foot });
         int to = n.Extra || n.Minute > 99 ? 120 : 90; float At(float m) => Math.Clamp(m / to, 0, 1) * iw; float mid = R(top + (ih - 2 * top) / 2), half = (ih - 2 * top) / 2;
         b.Add(new Bx { Y = top, W = iw, H = ih - 2 * top, Fill = White, FillA = 0.022f }); Crest(t, 12, HeadH + mid - half / 2 - 1, 17, n.Home.Team); Crest(t, 12, HeadH + mid + half / 2 + 1, 17, n.Away.Team);
         foreach (int m in to > 90 ? new[] { 45, 90 } : new[] { 45 }) b.Add(new Bx { X = At(m), W = 1, H = ih, Sig = "half", Draw = p => p.Line(0.5f, 0, 0.5f, ih, Grey, 0.6f, 1, true) });
-        double most = Math.Max(0.35, n.Momentum.Select(v => Math.Abs((double)v)).DefaultIfEmpty(0).Max());
-        for (int i = 0; i < n.Momentum.Count; i++)
-        {
-            float v = n.Momentum[i], tall = Math.Max(1.5f, (float)(Math.Abs(v) / most) * half); bool up = v >= 0; float from = At(NowRule.Begins(n.MomentumAt, i)), till = At(Math.Min(NowRule.Begins(n.MomentumAt, i + 1), Math.Max(n.Minute, NowRule.Begins(n.MomentumAt, i) + 0.5f)));
-            b.Add(new Bx { X = from + 1, Y = up ? mid - tall : mid + 1, W = Math.Max(1.5f, till - from - 2), H = tall, Fill = Tint(n, up), Live = "bar" + i });
-        }
+        // one line that swells to the side that is on top. A figure is a figure all match long: the height isn't measured by the strongest spell, so a long siege isn't one block
+        var mx = new List<float>(); var my = new List<float>(); if (n.Momentum.Count > 0) { mx.Add(0); my.Add(0); } for (int i = 0; i < n.Momentum.Count; i++) { float from = NowRule.Begins(n.MomentumAt, i), till = Math.Min(NowRule.Begins(n.MomentumAt, i + 1), Math.Max(n.Minute, from + 0.5f)); mx.Add(At((from + till) / 2)); my.Add((float)Math.Tanh(n.Momentum[i] * 1.25) * half); }
+        if (mx.Count > 1) { mx.Add(At(Math.Max(n.Minute, 1))); my.Add(my[^1]); var (sx, sy) = Curve(mx.ToArray(), my.ToArray());
+            b.Add(new Bx { W = iw, H = ih, Sig = string.Join(",", sy.Select(v => v.ToString("0", Inv))), Draw = p => { foreach (bool up in new[] { true, false }) { uint c = Tint(n, up); var run = new List<float>(); void Flush() { if (run.Count > 2) { var area = new List<float> { run[0], mid }; area.AddRange(run); area.Add(run[^2]); area.Add(mid); p.Area(area.ToArray(), c, 0.30f); p.Path(run.ToArray(), c, 1, 2f); } run.Clear(); }
+                for (int i = 0; i < sx.Length; i++) { bool on = up ? sy[i] >= 0 : sy[i] <= 0; if (on) { run.Add(sx[i]); run.Add(mid - sy[i]); } else Flush(); } Flush(); } p.Disc(sx[^1], mid - sy[^1], 3.5f, Tint(n, sy[^1] >= 0), 1); } }); }
         b.Add(new Bx { Y = mid, W = iw, H = 1, Fill = Nought });
         // goals: a line down to their minute with who scored, the home side's along the top and the away side's along the foot
         var spots = new List<TipSpot>(); var sig = new System.Text.StringBuilder();
@@ -53,6 +52,13 @@ internal static partial class MatchGrid
         T(b, At(45) - (iw < 380 ? 11 : 40), ih - 1, iw < 380 ? 22 : 80, iw < 380 ? "HT" : "Half-time", 12, Grey, false, 0).Fill = Back;
     }
 
+    // A line through all of the points that never swings past one of them
+    internal static (float[] X, float[] Y) Curve(float[] x, float[] y)
+    {
+        int n = x.Length; var d = new float[n - 1]; var m = new float[n]; for (int i = 0; i < n - 1; i++) d[i] = (y[i + 1] - y[i]) / Math.Max(0.01f, x[i + 1] - x[i]); m[0] = d[0]; m[n - 1] = d[n - 2]; for (int i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]);
+        var ox = new List<float>(); var oy = new List<float>(); for (int i = 0; i < n - 1; i++) { float h = x[i + 1] - x[i]; int k = Math.Max(2, (int)(h / 3)); for (int j = 0; j < k; j++) { float t = j / (float)k, a = t * t, c = a * t; ox.Add(x[i] + t * h); oy.Add((2 * c - 3 * a + 1) * y[i] + (c - 2 * a + t) * h * m[i] + (3 * a - 2 * c) * y[i + 1] + (c - a) * h * m[i + 1]); } } ox.Add(x[^1]); oy.Add(y[^1]); return (ox.ToArray(), oy.ToArray());
+    }
+
     // ---- the figures ---------------------------------------------------------------------------------------------------------------------------------------------
 
     private static int Stat(string path) => Array.FindIndex(NowRule.Stats, s => s.Path == path);
@@ -73,7 +79,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < Figure.Length; i++)
         {
             var (k, name) = Figure[i]; var how = NowRule.Stats[k].How; double a = n.Home.S[k] > 0 ? n.Home.S[k] : 0, b = n.Away.S[k] > 0 ? n.Away.S[k] : 0; bool said = !double.IsNaN(n.Home.S[k] + n.Away.S[k]); float bx = 12 + (two ? i / 5 * (cw + 28) : 0), by = HeadH + (two ? i % 5 : i) * rh, ty = by + Math.Max(0, (rh - 24) / 2) - 1, line = ty + 20;
-            T(t, bx, ty, 60, said ? NowRule.Write(a, how) : "", 13.5f, a >= b ? White : Soft).Live = "x" + i; T(t, bx + 60, ty, cw - 120, name, 13, Soft, false, 0); T(t, bx + cw - 60, ty, 60, said ? NowRule.Write(b, how) : "", 13.5f, b >= a ? White : Soft, false, 1).Live = "y" + i;
+            T(t, bx, ty, 44, said ? NowRule.Write(a, how) : "", 13.5f, a >= b ? White : Soft).Live = "x" + i; T(t, bx + 42, ty, cw - 84, name, 13, Soft, false, 0); T(t, bx + cw - 44, ty, 44, said ? NowRule.Write(b, how) : "", 13.5f, b >= a ? White : Soft, false, 1).Live = "y" + i;
             double sum = a + b; float q = sum > 0 ? (float)(a / sum) * (cw - 3) : (cw - 3) / 2;
             t.Add(new Bx { X = bx, Y = line, W = q, H = 3, Fill = sum > 0 ? Tint(n, true) : Rule, Live = "a" + i }); t.Add(new Bx { X = bx + q + 3, Y = line, W = cw - 3 - q, H = 3, Fill = sum > 0 ? Tint(n, false) : Rule, Live = "b" + i });
         }
@@ -110,7 +116,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < rows.Count; i++)
         {
             var (e, what) = rows[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; bool goal = NowTable.Scores(e); T(r, 8, mid - 9.5f, 32, e.Minute + "'", 13, Grey, false, 1); Crest(r, 48, mid, 17, n.Of(e.Home).Team); float ww = Room(what, Body); T(r, 73, mid - 9.5f, ww, what, Body, goal ? White : Ink, goal);
-            string who = e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; while (z > 10.5f && Room(who, z) > room) z -= 0.5f; string all = who; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (all != who) { o.TipTitle = what; o.Tip = new() { ("", all) }; }
+            string who = e.Kind == NowKind.Sub ? e.Other == "" ? e.Who : e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}" : e.Who; float room = iw - 73 - ww - 24; float z = 13; while (z > 9f && Room(who, z) * 1.3f > room) z -= 0.5f; string all = who; if (Wide(who, z) > room) who = ReportPlan.Within(who, z, room, 1); var o = T(r, 73 + ww + 12, mid - z * 0.7f, room, who, z, goal ? White : Soft, false, 1); if (all != who) { o.TipTitle = what; o.Tip = new() { ("", all) }; }
         }
     }
 
@@ -148,8 +154,8 @@ internal static partial class MatchGrid
         var n = f.Now; var t = Panel(page, "best", x, y, w, h, "Standing out", "Both sides"); float iw = w - 2, ih = h - 2 - HeadH - 4; int fit = Math.Max(1, (int)(ih / 28)); var l = Standing(n, fit); if (l.Count == 0) { Nothing(t, w, h, "The first marks come after a few minutes"); return; } float rh = ih / fit;
         for (int i = 0; i < l.Count; i++)
         {
-            var (m, why) = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; Crest(r, 12, mid, 17, n.Of(m.Home).Team); Icon(r, 36, mid, m.P); float nw = Math.Min(iw * 0.42f, Room(m.Says, Body)); Called(r, 57, mid, nw, m.Says, Body, White);
-            float room = iw - 57 - nw - 24, z = 13; while (z > 11 && Wide(why, z) > room) z -= 0.5f; T(r, 57 + nw + 12, mid - z * 0.7f, room, ShapeRule.Within(why, room, z), z, Soft, false, 1);
+            var (m, why) = l[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2; Portrait(r, 12, mid, FaceD, m.P, n.Of(m.Home).One); Icon(r, 41, mid, m.P); float nw = Math.Min(iw * 0.42f, Room(m.Says, Body)); Called(r, 61, mid, nw, m.Says, Body, White);
+            float room = iw - 61 - nw - 24, z = 13; while (z > 11 && Wide(why, z) > room) z -= 0.5f; T(r, 61 + nw + 12, mid - z * 0.7f, room, ShapeRule.Within(why, room, z), z, Soft, false, 1);
         }
     }
 

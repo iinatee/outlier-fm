@@ -57,10 +57,10 @@ internal static partial class MatchGrid
 
     private static void Pie(Bx card, StageFacts f, NowMan m, StageMan k, bool season, List<NowMan> all, float x, float y, float w, float h)
     {
-        var t = card.Add(new Bx { X = x, Y = y, W = w, H = h }); var l = season ? k.Season.ToList() : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (What: q.Name, Value: MatchStage.Told(m, q), Pct: MatchStage.Pct(all, m, q.At, q.Less))).ToList();
+        var t = card.Add(new Bx { X = x, Y = y, W = w, H = h }); var l = season ? k.Season.Select(q => (What: q.Item1.Replace(" / 90", ""), Value: q.Item2, Pct: q.Item3)).ToList() : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (What: q.Name, Value: MatchStage.Told(m, q), Pct: MatchStage.Pct(all, m, q.At, q.Less))).ToList();
         if (l.Count == 0) { T(t, 12, h / 2 - 10, w - 24, k.Settled ? "No figures of this season yet" : "Reading his season", 13, Grey, false, 0); return; }
-        if (season && k.Against != "") { var foot = ReportPlan.Within(k.Against, 12, w - 20, 1); T(t, 10, h - 20, w - 20, foot, 12, Grey, false, 0); h -= 20; }
-        float d = Math.Min(h - 76, w - 190), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
+        if (season && k.Against != "") { T(t, 10, h - 36, w - 20, "Per 90 minutes", 12, Grey, false, 0); float fz = 12; while (fz > 10 && Wide(k.Against, fz) > w - 20) fz -= 0.5f; T(t, 10, h - 19, w - 20, ReportPlan.Within(k.Against, fz, w - 20, 1), fz, Grey, false, 0); h -= 36; }
+        float d = Math.Min(h - 72, w - 176), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
         for (int i = 0; i < l.Count; i++)
         {
             double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 9) * sx, py = cy + (d / 2 + 9) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -9 : 10;

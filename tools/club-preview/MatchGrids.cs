@@ -15,7 +15,11 @@ internal static class MatchGrids
     }
     internal static IEnumerable<(string, Bx)> More()
     {
-        var f = Late(); yield return ("gridm-strip", Whole(f, null)); f = Full(); f.Now.Away.Men[1].Goals = 2; f.Now.Away.Men[1].Assists = 1; yield return ("gridm-strip-full", Whole(f, null)); yield return ("gridm-low", Low(Late()));
+        var f = Late(); yield return ("gridm-strip", Whole(f, null)); f = Full(); f.Now.Away.Men[1].Goals = 2; f.Now.Away.Men[1].Assists = 1; yield return ("gridm-strip-full", Whole(f, null)); yield return ("gridm-low", Low(Late())); { var d = Whole(Roled(Late()), null); d.Fill = null; d.Kids.RemoveAll(k => k.Key == "x"); yield return ("draw-page", d); }
+        { var g = Roled(Late()); var d = Whole(g, null); d.Fill = null; var (x, y, w, h) = MatchGrid.ManAt(W, H, false); var o = MatchGrid.Opened(g, false, "net", w, h).Kids[0]; o.X = x; o.Y = y + 48; d.Add(o); yield return ("draw-open", d); }
+        foreach (var (n, l, r) in new[] { ("draw-side", "shape", "match"), ("draw-side-shut", "", "") }) { var g = Told(Roled(Late())); var d = MatchGrid.Highlight8(g, W, H, l, r); d.H = 945; foreach (var t in d.Kids) t.Y += 48; foreach (var t in MatchGrid.Strip(g, W, MatchGrid.StripH).Kids) { t.Y += 842; d.Add(t); } yield return (n, d); }
+        foreach (var (n, no, season) in new[] { ("draw-man", 10, false), ("draw-man-season", 10, true) }) { var g = Roled(Late()); var d = Whole(g, g.Now.Away.Men.Find(q => q.No == no), season); d.Fill = null; yield return (n, d); }
+        { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.Tactics8(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
     // what stands beside a highlight, one page for each tab, and Tactics (without FM's own pitch)
@@ -50,11 +54,13 @@ internal static class MatchGrids
         if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); var c = MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h).Kids[0]; c.X = x; c.Y = y + 48; p.Add(c); }
         foreach (var t in MatchGrid.Strip(f, W, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
     }
+    private static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }
     private static Bx Low(StageFacts f) { Bench(f); var p = MatchGrid.Strip(f, W, MatchGrid.LowH); p.Fill = 0x2E4A35; return p; }
+    private static readonly (string, string)[] Faces = { ("Trujillo", "f_trujillo"), ("Gilberto", "f_gilberto"), ("Cáceres", "t_caceres"), ("Winklaar", "f_winklaar"), ("Perez", "f_perez"), ("Rodić", "f_rodic"), ("Breant", "f_breant"), ("Misffut", "f_misffut") };
     private static void Bench(StageFacts f)
     {
         var s = f.Now.Away; f.Now.Subs = 5; f.Now.Stops = 3; if (s.Rest.Count > 0) return; int i = 0; string[] moods = { "Normal", "Motivated", "Fired up", "Normal", "Frustrated", "Normal", "Motivated", "Looks nervous", "Normal", "Motivated", "Normal" }; int[] level = { 12, 16, 18, 12, 9, 12, 16, 8, 12, 16, 12 }; foreach (var m in s.Men) { m.Mood = moods[i]; m.MoodLevel = level[i++]; }
-        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); }
+        foreach (string b in MatchStages.Bench) { var p = b.Split('|'); s.Rest.Add(new NowMan { No = int.Parse(p[0]), P = MatchStages.P(p[1], Faces.FirstOrDefault(q => p[1].EndsWith(q.Item1)).Item2 ?? ""), Shirt = p[1][(p[1].IndexOf(' ') + 1)..], Fit = int.Parse(p[3]), Mood = p[4], MoodLevel = int.Parse(p[5]), Plays = p[7], Hurt = p[0] is "8" or "45", Off = p[0] == "27" ? 58 : -1 }); }
     }
     internal static Bx Page(StageFacts f, float w = W, float h = H) { var p = MatchGrid.Build(f, w, h); p.Fill = 0x2E4A35; return p; }
 
