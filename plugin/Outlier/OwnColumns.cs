@@ -377,7 +377,7 @@ internal static class OwnColumns
     {
         int n = 0; string first = "";
         foreach (var s in t.Slots.Values)
-            try { if (s.Full > 0 && s.Shown?.panel != null && s.Shown.isElided && n++ == 0) first = $" (\"{s.Shown.text}\")"; } catch { }
+            try { if (s.Full > 0 && s.Shown?.panel != null && s.Shown.isElided && n++ == 0) first = $" (\"{s.Shown.text}\" has {s.Shown.layout.width:0} of the {s.Room:0} measured, letters {s.Shown.resolvedStyle.fontSize:0.0} of {s.Full:0.0})"; } catch { }
         return $", {n} still cut{first}";
     }
 
@@ -540,7 +540,16 @@ internal static class OwnColumns
             col.Room = Mathf.Floor((e.xMax - h.x) * wide / e.width) - (col.Id == "portrait-name" ? 6f : 12f);
             col.Wide = wide;
         }
-        if (now == s.Raw && s.Room == col.Room) return;
+        if (now == s.Raw && s.Room == col.Room)
+        {
+            // FM still ends it in "...", so it has less room than was measured: half a size down, once it has been drawn at this one
+            if (s.Full == 0 || t.Frames < s.NextTry || !s.Shown.isElided) return;
+            float less = s.Shown.resolvedStyle.fontSize - 0.5f;
+            if (less < 10f) return;
+            s.Shown.style.fontSize = less; s.NextTry = t.Frames + 3;
+            if (!s.Small) { s.Small = true; t.Fitted++; }
+            return;
+        }
         float size = 0;
         if (!OwnRule.Short(now, col.Room))
         {
@@ -551,7 +560,7 @@ internal static class OwnColumns
             float need = s.Shown.MeasureTextSize(now, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * s.Full / is_;
             size = OwnRule.Fit(need, col.Room, s.Full);
         }
-        s.Raw = now; s.Room = col.Room;
+        s.Raw = now; s.Room = col.Room; s.NextTry = t.Frames + 3;
         if (size > 0) { s.Shown.style.fontSize = size; s.Small = true; t.Fitted++; }
         else if (s.Small) { s.Shown.style.fontSize = StyleKeyword.Null; s.Small = false; }
     }
