@@ -7,7 +7,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Transfers > Deals (Nathan 23 Dec 2026 04:51: "one place where I can easily access, manage and negotiate all incoming and outgoing
+// Recruitment > Transfers, called Deals until 24 Dec 2026 (Nathan 23 Dec 2026 04:51: "one place where I can easily access, manage and negotiate all incoming and outgoing
 // transfer offers"): every offer in and out with whose turn it is and FM's buttons to answer it; all there is to know about the chosen
 // one; and under them who else could buy or sell. Boxes only.
 internal static class DealsPlan

@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Transfers > Scouting: do the scouts find who you need, position by position; the focuses, everyone they found, who is free,
+// Recruitment > Scouting: do the scouts find who you need, position by position; the focuses, everyone they found, who is free,
 // and how long the money lasts. A report opens on Targets, beside your own players. Boxes only.
 internal static class ScoutingPlan
 {

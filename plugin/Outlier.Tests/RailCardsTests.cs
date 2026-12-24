@@ -28,7 +28,7 @@ public class RailCardsTests
     }
 
     private static string Told(RailCard c) => string.Join(" | ", new[] { c.Name, c.Figure, c.For }.Concat(c.Lines.Select(l => $"{l.Label}: {l.Value}{(l.Tone == RailTone.None ? "" : " " + l.Tone)}")).Append(c.Under));
-    private static string PageOf(string key) => key switch { "DataHub" => "Data Hub", "Youth" => "Youth Setup", "Players" => "Player Database", "Planner" => "Squad Planner", "Transfers" => "Deals", _ => key };
+    private static string PageOf(string key) => key switch { "DataHub" => "Data Hub", "Youth" => "Youth Setup", "Players" => "Player Database", "Planner" => "Squad Planner", _ => key };
 
     [Theory]
     [InlineData("Home", "Home |  | What needs doing today | Tasks waiting: 3 Look | : Team meeting before FC Groningen | ")]
@@ -45,7 +45,7 @@ public class RailCardsTests
     [InlineData("Players", "Player Database |  | Search every player your club knows | Transfer window: Opens 4 January | ")]
     [InlineData("Scouting", "Scouting | £270K left to spend | Your scouts and what they're looking for | Recruitment focuses: 3 running | Finding too few players: 1 Look | Scouts: 8 | Also here: Scout Reports, Recruitment Focus, Assignments, Scouting Range, Priorities")]
     [InlineData("Planner", "Squad Planner | 2 contracts ending | Depth in every position, now and in later seasons | Contracts end this season:  Look | : Jeff Jones, Rodrigo Huescas | Also here: Best XI, Contracts, Squad Depth")]
-    [InlineData("Transfers", "Deals | £9.2M to spend | Every offer in and out, in one place | Waiting for your answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
+    [InlineData("Transfers", "Transfers | £9.2M to spend | Every offer in and out, in one place | Waiting for your answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
     [InlineData("Club", "Club |  | The board, the supporters and the club's history | The board: Very pleased Good | The supporters: Delighted Good | Also here: Club Profile, Club History, Club Vision, Supporters")]
     [InlineData("Finances", "Finances |  | Money in, money out and wages | Balance: £59.7M | Room in the wage budget: £125K a week | Forecast this season: £30.4M loss Look | Financial Fair Play: Non-compliant Bad | Also here: Wages, Income, Expenditure, Sponsorship, Budgets, Debts and Loans")]
     [InlineData("Staff", "Staff | 34 staff | Your staff, what each is in charge of, and hiring | Empty jobs: 2 Look | Also here: Responsibilities, Staff Recruitment")]
@@ -81,7 +81,7 @@ public class RailCardsTests
         Assert.Equal("None found", RailCards.Page("Targets", "Targets", f).Figure);
         Assert.Equal(RailTone.Look, RailCards.Page("Scouting", "Scouting", f).Lines[0].Tone);
         Assert.Equal("Contracts ending this season: None", RailCards.Page("Planner", "Squad Planner", f).Lines.Select(l => $"{l.Label}: {l.Value}").Single());
-        Assert.Empty(RailCards.Page("Transfers", "Deals", f).Lines);
+        Assert.Empty(RailCards.Page("Transfers", "Transfers", f).Lines);
     }
 
     private static IEnumerable<uint> Bookmarks()
@@ -153,7 +153,7 @@ public class RailCardsTests
     public void Another_currency_or_language_leaves_nothing_wrong()
     {
         var f = Full(); f.Sign = "";
-        Assert.Equal("", RailCards.Page("Transfers", "Deals", f).Figure);
+        Assert.Equal("", RailCards.Page("Transfers", "Transfers", f).Figure);
         Assert.DoesNotContain(RailCards.Page("Finances", "Finances", f).Lines, l => l.Label == "Balance");
         f.When = "Vandaag";
         Assert.Equal("Vandaag", RailCards.Page("Fixtures", "Fixtures", f).Figure);
