@@ -173,6 +173,24 @@ public class MatchNowTests
         Assert.Equal("Man 19 on for Man 11", NowRule.Said(Assert.Single(f.Events))); Assert.Contains(f.Away.Rest, m => m.No == 11); Assert.Equal(11, f.Away.Men.Count);
     }
 
+    // Run 0211: a substitute's card said "all 42 minutes", because FM gave no minute with him
+    [Fact]
+    public void AChangeIsSeenWhereFmGivesNoMinutes()
+    {
+        foreach (bool late in new[] { false, true })
+        {
+            var f = new NowFacts { Minute = 1 }; var was = new NowBook(f); var all = Eleven(); was.Pitch(true, all.Take(9).ToList()); was.Pitch(true, all); Assert.DoesNotContain(f.Home.Men, m => m.On > 0);
+            f.Minute = 38; all[10] = Row(19, Spots.Mask("ST")); was.Pitch(true, all); was.Events();
+            Assert.Equal("Man 19 on for Man 11", NowRule.Said(Assert.Single(f.Events))); Assert.Equal("on since the 38th minute", MatchNowCard.Time(f, f.Home.Men.Find(m => m.No == 19)));
+            var g = new NowFacts { Minute = 46 }; var b = new NowBook(g); all[2] = Row(20, Spots.Mask("DC")); if (!late) b.Before(was); b.Pitch(true, all); if (late) b.Before(was);
+            b.Squad(true, new[] { Row(11, 0), Row(3, 0) }); b.Pitch(true, all); b.Before(new NowBook(g)); b.Events();
+            Assert.Equal(new[] { "Man 19 on for Man 11", "Man 20 on for Man 3" }, g.Events.Select(NowRule.Said)); Assert.Equal(new[] { 38, 46 }, g.Events.Select(e => e.Minute));
+            // a red card, then a change: the one sent off didn't go off for anybody
+            g.Minute = 60; all[5].Red = true; b.Squad(true, new[] { all[5] }); all.RemoveAt(5); b.Pitch(true, all); b.Events(); Assert.Equal(2, g.Events.Count(e => e.Kind == NowKind.Sub));
+            g.Minute = 70; all[0] = Row(21, Spots.Mask("GK")); b.Pitch(true, all); b.Events(); Assert.Equal("Man 21 on for Man 1", NowRule.Said(g.Events.Last()));
+        }
+    }
+
     [Fact]
     public void OneStillOnThePitchIsNotSaidToHaveGoneOff()
     {

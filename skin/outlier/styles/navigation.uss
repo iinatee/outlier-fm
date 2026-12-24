@@ -364,7 +364,7 @@
     margin: 0;
 }
 
-.main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default {
+.main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default.tile-mockups-navigation-secondary-entity-default.tile-mockups-navigation-secondary-entity-default {
     width: auto;
     padding: 0 10px 0 14px;
 }

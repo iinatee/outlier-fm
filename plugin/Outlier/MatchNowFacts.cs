@@ -167,6 +167,7 @@ internal static class NowRule
         foreach (var at in all.Where(m => m.On > 0).GroupBy(m => m.On).OrderBy(g => g.Key))
         {
             var on = at.ToList(); var off = all.Where(m => m.Off == at.Key).ToList();
+            if (off.Count == 0) off = all.Where(m => m.Off > 0 && Math.Abs(m.Off - at.Key) == 1 && !all.Any(q => q.On == m.Off)).ToList();      // one minute from FM, the other seen here
             yield return on.Count == 1 ? new NowEvent { Minute = at.Key, Home = home, Kind = NowKind.Sub, Who = on[0].Says, Other = off.Count == 1 ? off[0].Says : "" }
                 : new NowEvent { Minute = at.Key, Home = home, Kind = NowKind.Sub, Who = $"{char.ToUpperInvariant(DayRule.Count(on.Count)[0])}{DayRule.Count(on.Count)[1..]} changes", Other = string.Join(", ", on.Select(m => m.Says)) };
         }
