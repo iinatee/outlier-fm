@@ -1,7 +1,7 @@
 """The player overview (overview.py): the arguments it writes for FM's functions, on bytes made here (no game files in the repo),
 the pop-up's layout with the banner across it, and that each of its classes has a rule. That it fits FM's own templates shows in
 the patch run: a template it wasn't written for is a SKIP and stays FM's."""
-import copy, os, re, sys
+import copy, os, re, struct, sys
 
 import pytest
 
@@ -77,3 +77,17 @@ def test_every_class_it_gives_has_a_rule_and_every_rule_is_used():
     sheet = re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'overview.uss'), encoding='utf-8').read(), flags=re.S)
     given = set(re.findall(r"olr-ov-[a-z0-9-]*[a-z0-9]", code)) | {'olr-ov-a', 'olr-ov-b'}                  # _uneven puts the letter on
     assert given - {'olr-ov-line'} == set(re.findall(r'\.(olr-ov-[a-z0-9-]+)', sheet))                      # -line: a column, as FM has them
+
+
+def test_a_clubs_colour_fills_evenly_and_its_strength_is_ours():
+    """FM's function takes the colour's path, how strong it begins and how strong it ends: both the same, so there is no fade"""
+    single = O.SINGLE_T; like = O._bytes([(O.GP_T, b'\x01' + O.vs(b'club.TitlebarBackgroundColour')), (single, struct.pack('<f', 0.6)), (single, struct.pack('<f', 0.6))])
+    fn = lambda b: {'m_inputs': {'m_variable': {'m_argumentBytes': list(b)}}}
+    def tree(*records):
+        return type('T', (), {'refs': {i: {'data': {'m_FullTypeName': 'SI.SIGradient'}} for i in range(len(records))}, 'sd': lambda _, ref: ref, 'at': records})()
+    src, t = tree(fn(like)), tree(fn(b''))
+    for x in (src, t): x.refs[0]['data']['BindGradientFunc'] = x.at[0]
+    b = O.Build.__new__(O.Build); b.t, b.club_ground = t, src; b.tone(0, 'team.teamcontainer.TitlebarBackgroundColour', 0.25)
+    path, start, end = (v for _, v in O._args(bytes(O._fn(O._data(t, 0)['BindGradientFunc'])['m_argumentBytes'])))
+    assert path == b'\x01' + O.vs(b'team.teamcontainer.TitlebarBackgroundColour') and start == end == struct.pack('<f', 0.25)
+    assert bytes(O._fn(O._data(src, 0)['BindGradientFunc'])['m_argumentBytes']) == like                                      # FM's own stays as it is

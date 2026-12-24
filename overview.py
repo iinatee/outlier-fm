@@ -20,11 +20,12 @@ import struct
 
 from engine import ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
 from negotiation import _bare, _box, _copy, _kind, _parent, _texts, _text_of
-from pitch import Inline, _instance, _twin
+from pitch import Inline, Share, _instance, _twin
 from popup import Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
 from rework import _move
 
 UID = 1801000001
+SINGLE_T = b'SI.VisualScripting.SingleVisualArg'
 # FM's templates placed here: name, guid
 STARS = ('data_display-cell-ability-regular', '1c6c8a603915545449e9c1bd5b0fe4b5')
 REPUTATION = ('stats-star ratings', '5eeba5af816c3414b9fea75685b55852')
@@ -92,6 +93,7 @@ class Build:
         self.loan, self.risk = tree(gw, 'TransferStatusValueInfoItem'), tree(gw, 'PlayerConditionTooltipBlock')
         self.fit, self.sharp, self.morale = (tree(gw, 'Player%sCell' % n) for n in ('Fitness', 'Sharpness', 'Morale'))
         self.shirts, self.frame = tree(gw, 'PlayerKitSalesItemRow'), tree(gw, 'PlayerReportHeader')
+        self.club_ground, self.logo = tree(gw, 'NewsStoryHeaderDynamicBackground'), tree(gw, 'TeamLogo')
         # one of each kind to copy
         self.like_text = (self.head, _only((r for r, d in _texts(self.head) if _said(d) == 'person.Name'), 'name'))
         self.like_words = (self.head, _only(self.head.named('DashedString'), 'fixed text'))
@@ -172,6 +174,30 @@ class Build:
         f = _fn(_data(self.t, rid)['Binding']); b = _swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(path.encode()))
         if was != new: b = _swap_arg(b, STR_T, b'\x01' + vs(new.encode()))
         f['m_argumentBytes'] = list(b); return rid
+
+    def tone(self, rid, path, strength):
+        """FM's gradient filled evenly with the club colour at path (its own news headers have a club's colour like this)"""
+        src = self.club_ground
+        like = _only((r for r in src.refs if _kind(src, r) == 'SIGradient' and b'club.TitlebarBackgroundColour' in bytes(_fn(_data(src, r)['BindGradientFunc'])['m_argumentBytes'])), 'club colour')
+        f = _data(self.t, rid)['BindGradientFunc'] = copy.deepcopy(_data(src, like)['BindGradientFunc']); b = bytes(_fn(f)['m_argumentBytes'])
+        for tn, v, nth in ((GP_T, b'\x01' + vs(path.encode()), 0), (SINGLE_T, struct.pack('<f', strength), 0), (SINGLE_T, struct.pack('<f', strength), 1)): b = _swap_arg(b, tn, v, nth)
+        _fn(f)['m_argumentBytes'] = list(b); return rid
+
+    def field(self, ink, card, team, size):
+        """the club's field behind a card's words, as on Home (HomePlan.Fields; Nathan 24 Dec 23:05, "Build all four as drawn"): its
+        colour, soft, its badge large (size) and faint towards the end, and a line in the full colour at the edge. A free agent has none.
+        All values are written into the template: they stand on these few elements only"""
+        t = self.t; over = dict(position='absolute', top=0.0, bottom=0.0); all_of = dict(over, left=0.0, right=0.0)
+        ink.put(card, background_color=tuple(c / 255 for c in (18, 26, 35)) + (1.0,))
+        _, has = self.when(card, 'hasContract', '', inner=()); switch = _parent(t, has); _move(t, switch, card, 0); ink.put(switch, **all_of); ink.put(has, **all_of)
+        ground = next(r for r in self.club_ground.refs if _kind(self.club_ground, r) == 'SIGradient'); colour = team + '.teamcontainer.TitlebarBackgroundColour'
+        ink.put(self.tone(self._one((self.club_ground, ground), has, []), colour, 0.36), **all_of)
+        mark = self._one((self.logo, _only((r for r in self.logo.refs if _kind(self.logo, r) == 'SIImage'), 'badge')), has, [])
+        f = _fn(_data(t, mark)['Binding']); b = bytes(f['m_argumentBytes'])
+        for k, path in enumerate(('ObjectLookupData', 'KitHome.BackgroundColour', 'KitHome.ForegroundColour', 'KitHome.outlinecolour')): b = _swap_arg(b, GP_T, b'\x01' + vs(f'{team}.{path}'.encode()), k)
+        f['m_argumentBytes'] = list(b)
+        ink.put(mark, position='absolute', width=size, height=size, right=float(round(4 - 0.38 * size)), top=Share(50), margin_top=-size / 2, opacity=0.16)
+        ink.put(self.tone(self._one((self.club_ground, ground), has, []), colour, 1.0), **dict(over, right=0.0, width=4.0))
 
     def own(self, parent, src, like, path, *classes):
         """a copy of one of FM's texts whose words come through a function of FM's, for another value"""
@@ -341,7 +367,7 @@ def profile(ctx):
     about = b.box(body, 'olr-ov-about', 'align-self-stretch')
     ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0)      # a line without room goes past the card's edge, whole
     for line in (b.text(about, 'person.Personality', 'body-md', SOFT), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
-                 b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0)
+                 b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0, color=(0.863, 0.89, 0.922, 1.0))      # lighter than elsewhere, on the club's colour
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
     ink.put(_only(_instances(t, 'PersonPicture'), 'picture'), width=99.0, height=126.0)
     _, has = b.when(body, 'hasContract', 'flex-no-shrink-class', 'olr-ov-fit', inner=())
@@ -350,6 +376,7 @@ def profile(ctx):
                     ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', '')):       # the name is in the card already
         _data(t, shirt)[k]['m_path'] = path
     ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
+    b.field(ink, who, 'teamtodisplay', 320.0)
     # the facts
     facts = b.names(root, 'olr-ov-card', 'olr-ov-facts', name='OlrFacts', player='person')
     left, right = (b.box(facts, 'olr-ov-col', *c) for c in ((), ('olr-ov-col-2',)))
@@ -442,7 +469,9 @@ def tooltip(ctx):
     # what FM's team finder (words) covers now: the player's card and the facts
     _move(t, words, top); _move(t, tint, words)
     _dress(t, words, ['row-direction-normal', 'flex-grow-class', 'align-self-stretch'])
-    _dress(t, tint, ['olr-ov-card', 'flex-no-shrink-class']); ink.put(tint, width=300.0)
+    _cut(t, _only(veil, 'veil'))
+    # FM's tint gives way to a plain card with the club's field in it
+    card = b.box(words, 'olr-ov-card', 'flex-no-shrink-class', name='OlrPlayer'); ink.put(card, width=300.0); _move(t, row, card); _cut(t, tint)
     _dress(t, row, ['row-direction-normal', 'flex-grow-class', 'align-items-end']); t.refs[row]['data']['m_RuleIndex'] = -1
     ink.put(face, width=99.0, height=126.0, margin_left=6.0, flex_shrink=0)
     about = b.box(row, 'align-self-stretch', 'justify-content-center'); ink.put(about, width=184.0, margin_left=4.0)
@@ -452,6 +481,7 @@ def tooltip(ctx):
     free, has = b.when(about, 'hasContract', 'align-self-stretch', inner=())
     b.words(free, 'Free agent', 'body-md', SOFT)
     club = _club(b, has, 'TeamToDisplay', 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
+    b.field(ink, card, 'TeamToDisplay', 278.0)
     # the facts
     facts = b.box(words, 'olr-ov-card', 'flex-grow-class', name='OlrFacts'); ink.put(facts, margin_right=0.0, padding_top=4.0, padding_bottom=4.0)
     cols = b.box(facts, 'row-direction-normal'); ink.put(cols, flex_grow=4, flex_basis=0.0)

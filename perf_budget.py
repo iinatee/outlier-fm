@@ -89,7 +89,7 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # draws instead (_now) and those tiles are the two sides of a switch: only the one that is shown is made. matchmenus.py and
 # matchtactics.py: a tweak's row stands once in its group instead of once with a pop-up of its own, and the table on Tactics is FM's page
 # with its foot written out, in place of that page.
-REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64, 'PlayerInstructionsCard': 75,
+REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
             'PlayerAbilityCellWithBorder': 5, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
