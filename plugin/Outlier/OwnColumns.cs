@@ -17,6 +17,8 @@ namespace Outlier;
 // a cell can show FM's figures but not add them up. So here:
 //  * the names, in the view menu (Menus holds a menu until it is final) and on its closed field;
 //  * the headings, in our views; our own columns' in any view, as FM has no words for them;
+//  * how the columns of our views stand (Nathan 24 Dec: "Column alignment tidying (where appropriate) and formatting would be nice"):
+//    figures and their headings in the middle, the value's tag as wide as its column (Stand; which column is what: playerviews.stands);
 //  * what our columns say (OwnRule): each cell carries FM's figures as hidden texts beside the text that is shown.
 // All of it is texts FM has already made. Nothing is asked of FM and nothing is made or bound here. Off or broken: FM's nearest
 // words as names and headings, a dash or an empty cell in the five columns that are sums, the eight areas empty and the rest in plain text.
@@ -45,8 +47,18 @@ internal static class OwnColumns
         public string Raw, Wrote;
         public int Tries, NextTry;
     }
+    // A column that doesn't stand as FM puts it
+    private sealed class Row
+    {
+        public int Index; public string Id; public OwnRule.Stand How;
+        public TextElement Head; public float By = float.NaN;                 // its heading, and how far the figures stand from the column's middle
+        public int Next, Count = -1; public bool Again = true;
+        public readonly Dictionary<IntPtr, VisualElement> Done = new();       // the cell -> what was set in it
+    }
     private sealed class T
     {
+        public readonly List<Row> Rows = new();
+        public int FirstRow;
         public StreamedTable Table;
         public readonly List<Col> Cols = new();
         public readonly Dictionary<IntPtr, Slot> Slots = new();
@@ -90,7 +102,7 @@ internal static class OwnColumns
         {
             if (!_on || __instance == null || MatchMode.Live) return;
             float now = Time.realtimeSinceStartup;
-            if (Tables.TryGetValue(__instance.Pointer, out var t)) { t.Hot = now + 1.5f; t.ColsAt = -100f; return; }
+            if (Tables.TryGetValue(__instance.Pointer, out var t)) { t.Hot = now + 1.5f; t.ColsAt = -100f; foreach (var r in t.Rows) r.Again = true; return; }
             if (Bound.Count < 64) Bound[__instance.Pointer] = (__instance, now);
         }
         catch { }
@@ -169,7 +181,7 @@ internal static class OwnColumns
             try { if (!Look(kv.Value, now, until)) (dead ??= new()).Add(kv.Key); }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Note(ref _errs, 4, "dropped a table: " + Settings.FirstLine(e.Message)); }
         }
-        if (dead != null) foreach (var d in dead) Tables.Remove(d);
+        if (dead != null) foreach (var d in dead) { Undo(Tables[d]); Tables.Remove(d); }     // FM may show the page again with another view
     }
 
     private static void CheckBound(float now)
@@ -189,7 +201,7 @@ internal static class OwnColumns
                     var t = new T { Table = st };
                     if (!Columns(t, now)) drop = now - at > 2f;
                     // a table without a column of ours is kept only where the view can change to one that has
-                    else if (t.Cols.Count > 0 || t.Page) { if (Tables.Count >= 16) Tables.Clear(); t.Hot = now + 1.5f; Tables[st.Pointer] = t; }
+                    else if (t.Cols.Count > 0 || t.Page) { StandList(t); if (Tables.Count >= 16) Tables.Clear(); t.Hot = now + 1.5f; Tables[st.Pointer] = t; }
                 }
             }
             catch { }
@@ -226,7 +238,16 @@ internal static class OwnColumns
         return true;
     }
 
-    private static string Names(T t) { var s = new System.Text.StringBuilder().Append(t.View); foreach (var c in t.Cols) s.Append(' ').Append(c.Index).Append(c.Id); return s.ToString(); }
+    // The columns to put in place. Only in our own views: a saved view and FM's other tables stay as they are.
+    private static void StandList(T t)
+    {
+        Undo(t);
+        var cols = t.Table.m_columns;
+        for (int i = 0; t.View != 0 && i < cols.Count; i++)
+            if (cols[i]?.ColumnID is { Length: > 0 } id && _book.Stands.TryGetValue(id, out var how)) t.Rows.Add(new Row { Index = i, Id = id, How = how });
+    }
+
+    private static string Names(T t) { var s = new System.Text.StringBuilder().Append(t.View).Append(' ').Append(t.ColCount); foreach (var c in t.Cols) s.Append(' ').Append(c.Index).Append(c.Id); return s.ToString(); }
 
     // False: the table is gone.
     private static bool Look(T t, float now, long until)
@@ -244,7 +265,7 @@ internal static class OwnColumns
         {
             string was = Names(t);
             if (!Columns(t, now)) return true;
-            if (Names(t) != was) { Clear(t); t.First = 0; t.Said = 0; t.Told = false; t.Sample = ""; t.Hot = now + 1.5f; }
+            if (Names(t) != was || t.Rows.Count == 0 && t.View != 0) { Clear(t); StandList(t); t.First = 0; t.Said = 0; t.Told = false; t.Sample = ""; t.Hot = now + 1.5f; }
         }
         if (fresh) { t.ScaleVer = Scale.Version; foreach (var s in t.Slots.Values) s.Raw = null; }
         Heads(t);
@@ -258,8 +279,9 @@ internal static class OwnColumns
             if (!t.Cols[i].Cells || Column(t, t.Cols[i], until)) continue;
             t.First = i; all = false; break;
         }
+        if (all) all = Stands(t, until);
         if (all) t.LookVer = ver; else t.Hot = Mathf.Max(t.Hot, now + 0.1f);   // the rest next frame
-        if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in; {t.Sample}"); }
+        if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in; {Stood(t)}; {t.Sample}"); }
         return true;
     }
 
@@ -269,6 +291,101 @@ internal static class OwnColumns
         foreach (var s in t.Slots.Values)
             try { if (s.In == null && s.Wrote != null && s.Shown?.panel != null) Ink(s.Shown, null); } catch { }
         t.Slots.Clear();
+    }
+
+    // ---- how the columns stand ---------------------------------------------------------------------------------------
+
+    // False: not round yet.
+    private static bool Stands(T t, long until)
+    {
+        int n = t.Rows.Count;
+        for (int k = 0; k < n; k++)
+        {
+            int i = (t.FirstRow + k) % n;
+            if (Stand(t, t.Rows[i], until)) continue;
+            t.FirstRow = i; return false;
+        }
+        return true;
+    }
+
+    private static bool Stand(T t, Row r, long until)
+    {
+        if (Stopwatch.GetTimestamp() > until) return false;
+        var cols = t.Table.m_columns;
+        if (r.Index >= cols.Count) return true;
+        var col = cols[r.Index];
+        if (r.How.Mid) Under(r, col);
+        int n = Cells(t, r.Index, out var cells, out var rows);
+        // the rows are used again for other players and keep what was set: only new ones are looked for
+        if (!r.Again && n == r.Count) return true;
+        if (n != r.Count) { r.Count = n; r.Again = true; r.Next = 0; }
+        bool whole = true;
+        for (; r.Next < n && r.Next < 400; r.Next++)
+        {
+            if (Stopwatch.GetTimestamp() > until) return false;
+            var e = CellAt(r.Index, r.Next, cells, rows);
+            if (e == null || r.Done.TryGetValue(e.Pointer, out var was) && was.parent != null) continue;
+            if (e.hierarchy.childCount == 0) { whole = false; continue; }      // FM puts a cell's content in after the cell
+            var c = e.hierarchy[0];
+            if (r.How.Tag)
+            {
+                c = e.Q(TagName, (string)null);
+                if (c == null) { whole = false; continue; }
+                c.style.flexGrow = 1f; c.style.justifyContent = Justify.FlexStart; c.style.marginRight = 8f;
+            }
+            else if (r.How.Mid)
+            {
+                c.style.alignSelf = Align.Center; c.style.width = StyleKeyword.Auto; c.style.maxWidth = Length.Percent(100f);
+                Shift(c, r.By);
+            }
+            if (r.How.Up) e.AddToClassList(UpClass);
+            r.Done[e.Pointer] = c;
+        }
+        r.Next = 0; r.Again = !whole;
+        return true;
+    }
+    private const string TagName = "data_display-cell-icon-string-transfer-value-unpacked", UpClass = "olr-cell-up";
+
+    // The heading goes to the middle of the room FM gives it, and the figures under that
+    private static void Under(Row r, StreamedTable.Column col)
+    {
+        var te = col?.Header?.TextLabel; var pane = col?.HeaderElement;
+        if (te == null || pane == null) return;
+        if (r.Head == null || r.Head.Pointer != te.Pointer) { r.Head = te; te.style.unityTextAlign = TextAnchor.MiddleCenter; }
+        Rect h = te.worldBound, p = pane.worldBound;
+        float scale = pane.layout.width > 0 ? p.width / pane.layout.width : 0;
+        if (!(h.width > 0) || !(scale > 0)) return;
+        float by = OwnRule.Under(p.x, p.width, h.x, h.width, scale);
+        if (by == r.By) return;
+        r.By = by;
+        foreach (var c in r.Done.Values) Shift(c, by);
+    }
+
+    private static string Stood(T t)
+    {
+        int cells = 0, open = 0; string by = "";
+        foreach (var r in t.Rows) { cells += r.Done.Count; if (r.Again) open++; if (r.How.Mid && by.Length < 60) by += " " + r.By.ToString("0", System.Globalization.CultureInfo.InvariantCulture); }
+        return $"{t.Rows.Count} columns put in place, {cells} cells, {open} not whole, figures moved{by}";
+    }
+
+    private static void Shift(VisualElement c, float by) { if (!float.IsNaN(by)) c.style.translate = new StyleTranslate(new Translate(by, 0f)); }
+
+    // Another view: FM may use the cells and headings again for other columns, so they go back to how it made them.
+    private static void Undo(T t)
+    {
+        foreach (var r in t.Rows)
+        {
+            try { if (r.Head != null) r.Head.style.unityTextAlign = StyleKeyword.Null; } catch { }
+            foreach (var c in r.Done.Values)
+                try
+                {
+                    if (r.How.Tag) { c.style.flexGrow = StyleKeyword.Null; c.style.justifyContent = StyleKeyword.Null; c.style.marginRight = StyleKeyword.Null; }
+                    else if (r.How.Mid) { c.style.alignSelf = StyleKeyword.Null; c.style.width = StyleKeyword.Null; c.style.maxWidth = StyleKeyword.Null; c.style.translate = StyleKeyword.Null; }
+                    if (r.How.Up) c.parent?.RemoveFromClassList(UpClass);
+                }
+                catch { }
+        }
+        t.Rows.Clear(); t.FirstRow = 0;
     }
 
     private static bool Scrolled(T t, float now)
@@ -296,25 +413,34 @@ internal static class OwnColumns
         }
     }
 
+    // How many cells a column has, and where they are
+    private static int Cells(T t, int col, out Il2CppSystem.Collections.Generic.List<StreamedTable.Cell> cells, out VisualElement rows)
+    {
+        cells = t.Table.m_columns[col]?.Cells; rows = null;
+        int n = cells?.Count ?? 0;
+        if (n > 0) return n;
+        // FM keeps no list of this column's cells: they stand in its rows in the columns' order (as CellColour)
+        var cc = t.Table.ListElement?.m_scrollView?.contentContainer;
+        if (cc == null) return 0;
+        rows = TableFill.RowsIn(cc);
+        return rows.hierarchy.childCount;
+    }
+
+    private static VisualElement CellAt(int col, int i, Il2CppSystem.Collections.Generic.List<StreamedTable.Cell> cells, VisualElement rows)
+    {
+        if (rows == null) return cells[i];
+        var h = rows.hierarchy[i].hierarchy;
+        return col < h.childCount ? h[col] : null;
+    }
+
     private static bool Column(T t, Col col, long until)
     {
-        var cols = t.Table.m_columns;
-        if (col.Index >= cols.Count) return true;
-        var cells = cols[col.Index]?.Cells;
-        int n = cells?.Count ?? 0;
-        VisualElement rows = null;
-        if (n == 0)
-        {
-            // FM keeps no list of this column's cells: they stand in its rows in the columns' order (as CellColour)
-            var cc = t.Table.ListElement?.m_scrollView?.contentContainer;
-            if (cc != null) { rows = TableFill.RowsIn(cc); n = rows.hierarchy.childCount; }
-        }
+        if (col.Index >= t.Table.m_columns.Count) return true;
+        int n = Cells(t, col.Index, out var cells, out var rows);
         for (int i = 0; i < n && i < 400; i++)
         {
             if (Stopwatch.GetTimestamp() > until) return false;
-            VisualElement e;
-            if (rows == null) e = cells[i];
-            else { var h = rows.hierarchy[i].hierarchy; e = col.Index < h.childCount ? h[col.Index] : null; }
+            var e = CellAt(col.Index, i, cells, rows);
             if (e != null) One(t, col, e, i);
         }
         return true;

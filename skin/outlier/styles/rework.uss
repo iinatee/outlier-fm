@@ -790,3 +790,6 @@
 .stages-card #has-no-groups .club-icon-small.club-icon-small { width: 22px; height: 22px; margin-right: 8px; flex-direction: column; align-items: stretch; }
 .stages-card #has-no-groups #ClubLink.cell-medium { height: 24px; max-height: none; }
 .stages-card #has-no-groups .streamed-table__cell .body-sm.text-middle-center { font-size: 16px; }
+
+/* Player Database, our views: the two cells FM writes a size smaller than the rest of the row (OwnColumns.cs marks them) */
+.olr-cell-up .body-sm.body-sm { font-size: 14px; }
