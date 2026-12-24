@@ -152,6 +152,7 @@
     <Compile Include="../Outlier/MatchStageCard.cs" Link="Plugin/MatchStageCard.cs" />
     <Compile Include="../Outlier/MatchStageTools.cs" Link="Plugin/MatchStageTools.cs" />
     <Compile Include="../../tools/club-preview/MatchNows.cs" Link="Preview/MatchNows.cs" />
+    <Compile Include="../../tools/club-preview/MatchGrids.cs" Link="Preview/MatchGrids.cs" />
     <Compile Include="../../tools/club-preview/MatchReports.cs" Link="Preview/MatchReports.cs" />
     <Compile Include="../../tools/club-preview/MatchStages.cs" Link="Preview/MatchStages.cs" />
     <Compile Include="../../tools/club-preview/MatchShapes.cs" Link="Preview/MatchShapes.cs" />

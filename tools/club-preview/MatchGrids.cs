@@ -38,7 +38,7 @@ internal static class MatchGrids
         Bench(f); for (int i = 0; i < Said.Length; i++) { var a = SetRule.All[i]; var l = new SetLine { Can = true }; if (a.Steps != null) { l.Words = Enumerable.Repeat("", 5).ToArray(); l.At = System.Array.IndexOf(a.Steps, Said[i]); l.Value = Said[i]; } else { l.Words = Said[i].Split('|'); l.At = i % l.Words.Length; } f.Set.Add(l); }
         f.Set[1].Was = 2; f.Waits = true; f.Waiting = "Tempo to Much Higher"; return f;
     }
-    private static ShapeFacts Tactic(StageFacts f)
+    internal static ShapeFacts Tactic(StageFacts f)
     {
         var s = new ShapeFacts { Match = f.Now, Home = false, Known = true, Subs = 5, Stops = 3, Mentality = "Positive", Bolder = 1, Shout = "Encourage" }; s.Tweaks.Add("Exploit the Width"); int i = 0; string[] with = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "AP", "SS", "DLF" }, no = { "GK", "WCB", "CCB", "CB", "PWB", "SDM", "DM", "PWB", "AM", "AM", "TCF" };
         foreach (var m in f.Now.Away.Men) { m.Role = with[i]; s.Men.Add(new ShapeMan { M = m, Slot = i, Held = i, With = with[i], Without = no[i++] }); } foreach (var m in f.Now.Away.Rest.Where(m => !(m.Off > 0))) s.Men.Add(new ShapeMan { M = m, Sub = true, Slot = ++i, Held = i, Season = 6.9, Plays = m.Plays }); return s;

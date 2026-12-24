@@ -36,10 +36,10 @@ internal static partial class MatchNow
     private sealed class GridHost
     {
         public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided;      // Again: something was chosen: the whole page looks at itself again
-        public readonly Layer Strip = new(), Left = new(), Right = new(); public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
+        public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
         public VisualElement Bar; public readonly List<object> Kept = new();
         public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = true; }
-        public void End() { foreach (var l in new[] { Strip, Left, Right }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; }
+        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; }
     }
     // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
     private static readonly string[] Everyone = { "hteam", "ateam", "best" };
@@ -126,6 +126,18 @@ internal static partial class MatchNow
         if (bar?.panel != null) Look(bar, 0); if (b == null) { Note("no button of FM's to fold its squad bar"); return; } b.SimulateButtonClick(false); if (p.Grid != null) { p.Grid.Strip.New = true; p.Grid.Strip.At = 0; }
     }
 
+    // ---- FM's bar on top goes on: Set Pieces, Penalties and Opposition, which FM has only once Tactics is open -----------------------------------------------------------
+
+    private static void Pages(Page p, float now)
+    {
+        if (p.Grid is not { } g) return; var l = g.Pages; if (now < l.At) return; l.At = now + 0.1f; var last = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); var first = There(p, "tactic");
+        if (Covered || first == null || last == null || !last.areAncestorsAndSelfDisplayed || !(last.worldBound.width > 1)) { l.Show(false); return; }
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k, w = MatchGrid.PagesW * k;
+        if (x + w > all.width / 2 - 170 * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
+        if (l.Host == null) { Made(p, l, "olr-match-pages", what => { if (_p == p && _m is { } q) Chosen(p, q, what); }, null); l.Host.pickingMode = PickingMode.Ignore; }
+        if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
+    }
+
     // ---- beside a highlight -----------------------------------------------------------------------------------------------------------------------------------------------
 
     private static void Beside(Page p, Match m, float now)
@@ -171,11 +183,9 @@ internal static partial class MatchNow
         switch (what)
         {
             case "strip": Fold(p); return true;
-            case "tactics": if (There(p, "tactic") is { } t) t.SimulateButtonClick(false); else Note("no button for Tactics"); return true;
-            case "undo":
-            {
-                var icon = p.Panel.Q(null, "ui-concepts-delete_small"); SIButton b = null; for (var e = icon; e != null && b == null; e = e.hierarchy.parent) b = e.TryCast<SIButton>(); if (b != null && b.areAncestorsAndSelfDisplayed) b.SimulateButtonClick(false); else Note("FM has no button to undo here"); return true;
-            }
+            case "tactics": if (Way(p) is { } t) t.SimulateButtonClick(false); else Note("no button for Tactics"); return true;
+            case "undo": if (Waiting(p, "ui-concepts-delete_small") is { } back) back.SimulateButtonClick(false); else Note("FM has no button to undo here"); return true;
+            case "page:SetPieces": case "page:Penalties": case "page:OppositionInstructions": Beyond(what[5..]); return true;
         }
         if (!Choose(m, what)) return false; if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
     }

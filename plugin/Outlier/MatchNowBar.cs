@@ -175,7 +175,7 @@ internal static partial class MatchNow
     {
         var q = what.Split(':'); if (q.Length < 3 || !int.TryParse(q[2], out int no)) return;
         p.Card?.Shut();
-        if (q[1] == "oppo") { _oppo = Time.realtimeSinceStartup; _oppoStep = 0; return; }
+        if (q[1] == "oppo") { Beyond("OppositionInstructions"); return; }
         Tell(p, no, q[1] switch { "sub" => Off, "role" => RoleWith, "inst" => Instructions, "shout" => Shout, "tweak" => Tweak, _ => -1 }, q[1]);
     }
 
@@ -258,12 +258,21 @@ internal static partial class MatchNow
 
     private static SIButton There(Page p, string name) => p.Root.panel?.visualTree.Q(name, (string)null)?.TryCast<SIButton>() is { } b && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
 
-    private static float _oppo = -1, _oppoNext; private static int _oppoStep;
+    // One of the pages FM has beside Tactics: its button is there only once Tactics is open
+    private static float _oppo = -1, _oppoNext; private static int _oppoStep; private static string _oppoTo = "OppositionInstructions";
+    private static void Beyond(string to) { _oppo = Time.realtimeSinceStartup; _oppoStep = 0; _oppoTo = to; }
     private static void Opposing(Page p, float now)
     {
         if (_oppo < 0 || now < _oppoNext) return; _oppoNext = now + 0.1f;
-        if (There(p, "OppositionInstructions") is { } it) { it.SimulateButtonClick(false); Note($"Opposition Instructions opened {(now - _oppo) * 1000:0} ms after the press"); _oppo = -1; return; }
-        if (_oppoStep == 0 && There(p, "tactic") is { } tactics) { _oppoStep = 1; tactics.SimulateButtonClick(false); return; }
-        if (now - _oppo > 4) { Note(_oppoStep == 0 ? "FM's button for Tactics isn't there" : "Tactics came without a button for Opposition Instructions"); _oppo = -1; }
+        if (There(p, _oppoTo) is { } it) { it.SimulateButtonClick(false); Note($"{_oppoTo} opened {(now - _oppo) * 1000:0} ms after the press"); _oppo = -1; return; }
+        if (_oppoStep == 0 && Way(p) is { } tactics) { _oppoStep = 1; tactics.SimulateButtonClick(false); return; }
+        if (now - _oppo > 4) { Note(_oppoStep == 0 ? "FM's button for Tactics isn't there" : $"Tactics came without a button for {_oppoTo}"); _oppo = -1; }
+    }
+    // The way to Tactics: FM's button, or, while changes wait and FM has their bar in its place, the pencil on that
+    private static SIButton Way(Page p) => There(p, "tactic") ?? Waiting(p, "ui-concepts-edit_small");
+    private static SIButton Waiting(Page p, string icon)
+    {
+        var bar = p.Root.panel?.visualTree.Q("PendingChanges", (string)null); if (bar == null || !bar.areAncestorsAndSelfDisplayed) return null; SIButton b = null;
+        for (var e = bar.Q((string)null, icon); e != null && b == null && e.Pointer != bar.Pointer; e = e.hierarchy.parent) b = e.TryCast<SIButton>(); return b != null && b.areAncestorsAndSelfDisplayed ? b : null;
     }
 }

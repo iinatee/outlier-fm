@@ -224,9 +224,8 @@ LINE, SEAM, SLATE = (0.227, 0.278, 0.341, 1.0), (0.890, 0.910, 0.933, 0.12), (0.
 SEGMENTS = [f'buttons-me-menu-controls-{k}' for k in ('base--position-leading', 'base--position-middle', 'base--position-trailing', 'active--position-trailing', 'base')]
 
 
-TOP, CLUBS = 48.0, 2.0                                     # the band across the match page, and in it the line in both clubs' colours
-BAND = (0.063, 0.090, 0.122, 1.0)
-# where a band lies behind the bars: over the match page, and over the pages opened from it. A highlight has the match itself behind them
+TOP, CLUBS = 48.0, 2.0                                     # what the groups on top take of the page; the last 2 were the clubs' line to 0.22
+# where a page of FM's lies under the bars: the match page, and those opened from it
 BANDED = ('match.IsInOverview', 'match.Tactic.NeedsConfirmation')
 
 
@@ -243,11 +242,9 @@ def _while(ctx, t, b, ink, parent, path, there=True, at=None, name=''):
 
 
 def _framed(ctx, t, b, ink, box, high=BAR, radius=7.0, behind=None, **more):
-    """the same edge, but only while no band lies behind the bars: during a highlight they stand on the match itself. behind: the frame goes
-    there, before the box, where FM counts what is in the box"""
-    ink.put(box, height=high, align_items='stretch', flex_shrink=0, overflow='hidden', background_color=CLEAR, **_edge(0.0), **_round(radius), **more); host = box if behind is None else behind
-    for path in BANDED: host = _while(ctx, t, b, ink, host, path, False, 0 if host in (box, behind) else None, 'OlrFrameOf'); ink.put(host, bottom=0.0)
-    ink.put(b.box(host, name='OlrFrame'), position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, background_color=SLATE, **_edge(1.0, LINE), **_round(radius))
+    """the same edge round a group that stands on the match itself. behind: the frame goes there, before the box, where FM counts what is in the box"""
+    ink.put(box, height=high, align_items='stretch', flex_shrink=0, overflow='hidden', background_color=CLEAR, **_edge(0.0), **_round(radius), **more)
+    ink.put(b.box(box if behind is None else behind, name='OlrFrame', at=0), position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, background_color=SLATE, **_edge(1.0, LINE), **_round(radius))
 
 
 def _in_tip(t, r):
@@ -352,13 +349,11 @@ def header(ctx):
 
 
 def _band(ctx, t, b, ink, host):
-    """the dark band across the top of the match page, under it a line in both clubs' colours, each half as wide as the screen (v2, drawing 1)"""
-    like = _only([x for x in (Tree(o) for o in ctx.env.objects if o.type.name == 'MonoBehaviour' and o.peek_name() == 'Scoreboard') if x.named('EFLShared')], 'coloured scoreboard')
+    """how far down the groups on top reach, for the pages under them (plugin: MatchLift.cs). To 0.22 a dark band stood here from side to side, with a line
+    in both clubs' colours under it (Nathan, 24 Dec 2026 15:42: "I don't like the strip at the top. It boxes it off horribly like you aren't actually at
+    the match"): nothing is drawn any more, the groups stand on the match in frames of their own"""
     for path in BANDED:
-        band = b.box(_while(ctx, t, b, ink, host, path, at=0, name='OlrBandOf'), name='OlrBand'); ink.put(band, height=TOP, background_color=BAND)
-        for side, left in (('Home', 0.0), ('Away', Share(50.0))):
-            names = b.names(band, name=f'OlrBand{side}', team=f'match.{side}Team', kittype='match.KitShirtStyle'); ink.put(names, position='absolute', left=left, top=TOP - CLUBS, width=Share(50.0), height=CLUBS, **_gap())
-            colour = _bare(t, like, _only(like.named('HomeTeam'), 'colours'), names, b._id(), [], f'OlrBandColour{side}'); ink.put(colour, flex_grow=1); ink.put(b.box(colour, name='OlrBandLine'), flex_grow=1)
+        band = b.box(_while(ctx, t, b, ink, host, path, at=0, name='OlrBandOf'), name='OlrBand'); ink.put(band, height=TOP); _set(t, band, pickingMode=1)
 
 
 def _segments_of(t, ink, box):
@@ -379,20 +374,21 @@ def _all(t, rid):
 def _only_named(t, rid, alias): return any((t.refs[r]['data'].get('m_TemplateAlias') or '') == alias for r in _all(t, rid))
 
 
-@patch(MATCH, "Match > Commentary: dark, with the club's colour at its left end and faintly behind it")
+SAID = 950.0                                               # the commentary, in the middle of the screen (v7, drawings 1 and 2)
+
+
+@patch(MATCH, "Match > Commentary: dark, in the middle, with the club's colour at its left end")
 def commentary(ctx):
     t = _open(ctx, 'MatchCommentaryBar'); b = Build(ctx, t); b.uid = UID + 800; ink = Inline(ctx, t)
     bar = _only(t.named('CommentaryBar'), 'bar'); setter = _parent(t, bar); text = t.children(bar)[0]; seen = _parent(t, setter)
     if _kind(t, setter) != 'SIStyleSetter' or _kind(t, text) != 'SIText': raise Unexpected('bar put together differently')
-    # FM's function colours the first thing in its element: the thin edge, and in a copy of it the faint wash
-    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 6.0, align_self='stretch')
-    wash = _bare(t, t, setter, frame, b._id(), [], 'OlrCommentaryWash'); ink.put(wash, position='absolute', left=0.0, top=0.0, bottom=0.0, right=0.0)
-    fill = b.box(wash, name='OlrCommentaryFill'); ink.put(fill, flex_grow=1, opacity=0.22)
+    # FM's function colours the first thing in its element: the thin edge
+    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 5.0, align_self='center', width=SAID)
     _move(t, setter, frame); ink.put(setter, flex_grow=0, flex_shrink=0, width=6.0, height=None, align_self='stretch')
     edge = b.box(setter, name='OlrCommentaryEdge', at=0); ink.put(edge, flex_grow=1, width=6.0)
     _move(t, text, frame); _cut(t, bar)
     _swap(t, text, ['fm-club-secondary-color', 'tifo-text-neutral-black', 'height-34px'], ['white'])
-    ink.put(text, font_size=15.0, flex_grow=1, flex_shrink=1, height=None, align_self='stretch', margin_right=6.0)
+    ink.put(text, font_size=15.0, text_align='middle-center', flex_grow=1, flex_shrink=1, height=None, align_self='stretch', margin_right=6.0)
     ink.save(); t.save(); return True
 
 

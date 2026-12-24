@@ -1507,6 +1507,7 @@ import matchmenus  # noqa: E402,F401  (Shouts and Tweaks)
 import matchinstructions  # noqa: E402,F401  (a match's Instructions, every choice in view; after tactics.py)
 import matchdata  # noqa: E402,F401  (the paused match's data on one page)
 import matchtactics  # noqa: E402,F401  (Tactics during a match)
+import matchset  # noqa: E402,F401  (the instructions the plugin's match pages read and press; after matchinstructions.py and matchdata.py)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch
 patch(TABLE_VIEWS, aspect169.WIDTHS_NAME)(aspect169.widths_169)   # and the 16:9 widths after it

@@ -15,7 +15,7 @@ internal sealed class MatchSet
 {
     private sealed class One { public VisualElement Root; public SIRadioGroup Radio; public SIButton[] Places; public string[] Words; public int Base = -1; public string BaseSaid = ""; }
 
-    private readonly VisualElement _at; private readonly string _part; private VisualElement _box; private readonly List<One> _all = new(); private float _next, _from = -1, _pressed = -100; private bool _told, _late;
+    private readonly VisualElement _at; private readonly string _part; private VisualElement _box; private readonly List<One> _all = new(); private int _turned; internal const int Groups = 7; private float _next, _from = -1, _pressed = -100; private bool _told, _late;
     private (int I, int To, float At)? _want;
     internal MatchSet(VisualElement at, string part) { _at = at; _part = part; }
     internal bool Known => _all.Count == SetRule.All.Length;
@@ -23,7 +23,7 @@ internal sealed class MatchSet
     // True: something is another than it was. waits: FM says that changes wait to be confirmed
     internal bool Tick(float now, StageFacts f, bool waits)
     {
-        if (now < _next) return false; _next = now + 0.25f; if (_from < 0) _from = now;
+        if (now < _next) return false; _next = now + (Known ? 0.25f : 0.03f); if (_from < 0) _from = now;
         if (!Find()) { if (!_late && now - _from > 6) { _late = true; Out.Line($"{_part}: the instructions didn't come ({_all.Count} of {SetRule.All.Length}): {(_box == null ? "FM's lists aren't on this screen" : "FM hasn't filled them")}"); } return false; }
         bool still = !waits && now - _pressed > 4, other = f.Set.Count != _all.Count; if (other) { f.Set.Clear(); foreach (var _ in _all) f.Set.Add(new SetLine()); }
         for (int i = 0; i < _all.Count; i++)
@@ -48,9 +48,9 @@ internal sealed class MatchSet
     private bool Find()
     {
         if (Known && _all[0].Root.panel != null) return true;
-        _all.Clear(); _box = _at?.Q("OlrTeamSet", (string)null); if (_box == null) return false;
-        // FM makes what a switch holds when it is first shown
-        if (_box.Q("OlrTeamSetOr", (string)null)?.TryCast<BindableSwitchElement>() is { } or && !or.IsVisible(1)) or.SetVisible(1);
+        if (Known) _turned = 0; _all.Clear(); _box = _at?.Q("OlrTeamSet", (string)null); if (_box == null) return false;
+        // FM makes what a switch holds when it is first shown: one switch a look, so that no frame is long with it (four lists at a time)
+        for (; _turned < Groups; _turned++) if (_box.Q("OlrTeamSetOr" + _turned, (string)null)?.TryCast<BindableSwitchElement>() is { } or && !or.IsVisible(1)) { or.SetVisible(1); _turned++; return false; }
         for (int i = 0; i < SetRule.All.Length; i++)
         {
             var e = _box.Q("OlrSet" + i, (string)null); if (e == null) return false; var o = new One { Root = e, Radio = Radio(e, 0) };

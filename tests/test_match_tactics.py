@@ -9,10 +9,10 @@ import pytest
 import engine
 import fmtable
 import patches  # noqa: F401
-import matchbars, matchdata, matchinstructions, matchmenus, matchtactics as mt
+import matchbars, matchdata, matchinstructions, matchmenus, matchset, matchtactics as mt
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-MODULES = (matchbars, matchmenus, matchinstructions, matchdata, mt)
+MODULES = (matchbars, matchmenus, matchinstructions, matchdata, mt, matchset)
 NAMES = [m.__name__ for m in MODULES]
 ORDER = [getattr(fn, '__wrapped__', fn).__module__ for _, _, fn in engine.PATCHES]
 
@@ -74,7 +74,7 @@ def test_the_match_modules_come_after_the_ones_they_build_on():
     assert all(m in NAMES or m == 'aspect169' or i < first for i, m in enumerate(ORDER))
 
 
-@pytest.mark.parametrize('name', ['matchinstructions', 'matchdata', 'matchtactics'])
+@pytest.mark.parametrize('name', ['matchinstructions', 'matchdata', 'matchtactics', 'matchset'])
 def test_pages_laid_out_for_a_wide_screen_leave_fms_at_16_9(name):
     class Ctx: aspect = '16:9'; env = None
     mine = [fn for (_, _, fn), m in zip(engine.PATCHES, ORDER) if m == name]

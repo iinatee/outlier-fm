@@ -57,7 +57,7 @@ internal static partial class MatchGrid
     }
 
     // How the bench stands: so many next to each other in so many rows, each as wide as that, from there
-    private const float BenchLab = 104;
+    internal const float BenchLab = 104;
     internal static (int Cols, int Rows, float W, float H) Seats(int men, float w, float h) { bool low = h < 62; int rows = low ? 1 : 2, cols = Math.Clamp((men + rows - 1) / rows, 5, low ? 12 : Math.Max(5, (int)((w - BenchLab) / 118))); return (cols, rows, (w - BenchLab) / cols, h / rows); }
     // list, act, tint: on Tactics (MatchGridShape.cs), where a press or a drag brings him on
     internal static void Bench(Bx t, StageFacts f, float w, float h, bool low, List<NowMan> list = null, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null)
@@ -96,5 +96,17 @@ internal static partial class MatchGrid
         if (mw > 0 && mw + 34 <= room) { T(c, right - 6 - mw, mid - 8.5f, mw, m.Mood, 12, Mind(m), false, 1).Live = "mood" + i; room -= mw + 6; }
         while (Room(plays, 12) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, 12) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side];
         if (plays != "" && Room(plays, 12) <= room) T(c, at, mid - 8.5f, room, plays, 12, Grey); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Body language", m.Mood) };
+    }
+
+    // What stands beside FM's own group on top, in the same frame (matchbars.py): the pages FM shows only from Tactics
+    internal const float PagesW = 268;
+    internal static Bx Pages(float h)
+    {
+        var page = new Bx { W = PagesW, H = h }; var t = page.Add(new Bx { Key = "pages", W = PagesW, H = h, Fill = 0x121922, FillA = 0.96f, Edge = 0x3A4757, Round = 7 }); float x = 0;
+        foreach (var (name, to, w) in new[] { ("Set Pieces", "SetPieces", 92f), ("Penalties", "Penalties", 82f), ("Opposition", "OppositionInstructions", 92f) })
+        {
+            var b = t.Add(new Bx { X = x, W = w, H = h - 2, Do = "page:" + to, Lit = true }); T(b, 0, h / 2 - 11, w, name, 14, White, false, 0); x += w; if (to != "OppositionInstructions") t.Add(new Bx { X = x - 1, W = 1.5f, H = h - 2, Fill = 0x2A3442 });
+        }
+        return page;
     }
 }

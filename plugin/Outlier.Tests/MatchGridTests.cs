@@ -1,0 +1,108 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// The match on one grid: the page, the strip of your squad, a player, the panels beside a highlight and Tactics. Boxes stand in what holds them, panels apart,
+// nothing is live twice in a tile, a press and a drag find what is drawn there, and what can be chosen is what FM's lists have.
+public class MatchGridTests
+{
+    private readonly HashSet<string> _bad = new();
+    private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
+    private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
+    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
+    private static bool Cross(Bx a, Bx b) => a.X + 0.5f < b.X + b.W && b.X + 0.5f < a.X + a.W && a.Y + 0.5f < b.Y + b.H && b.Y + 0.5f < a.Y + a.H;
+    private static StageFacts Late() => MatchGrids.Told(MatchStages.Late());
+    private void Inside(string at, Bx b, float iw, float ih)
+    {
+        foreach (var k in b.Kids ?? new()) { Check(k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && k.Y + k.H <= ih + 1.5f, $"{at}: {k.Key}{k.Text} {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {iw:0}x{ih:0}"); if (k.Do != null || k.Kids is { Count: > 2 }) Inside($"{at}/{k.Key}", k, k.W, k.H); }
+    }
+    private void Lives(string at, Bx page)
+    {
+        foreach (var t in page.Kids) { var l = All(t).Where(k => !string.IsNullOrEmpty(k.Live)).Select(k => k.Live).ToList(); foreach (var d in l.GroupBy(x => x).Where(g => g.Count() > 1)) Check(false, $"{at}/{t.Key}: {d.Key} is live {d.Count()} times"); }
+        foreach (var d in page.Kids.GroupBy(t => t.Key).Where(g => g.Count() > 1)) Check(false, $"{at}: two tiles {d.Key}"); Check(page.Kids.All(t => !string.IsNullOrEmpty(t.Key)), $"{at}: a tile without a name");
+    }
+
+    public static IEnumerable<object[]> Rooms() => new[] { new object[] { 2258f, 750f }, new object[] { 2100f, 700f }, new object[] { 2560f, 860f }, new object[] { 2258f, 700f } };
+    [Theory, MemberData(nameof(Rooms))]
+    public void PanelsOfThePageAreApartAndOnTheSameLines(float w, float h)
+    {
+        foreach (var f in new[] { MatchStages.Late(), MatchStages.Start(), new StageFacts() })
+        {
+            var page = MatchGrid.Build(f, w, h); Lives("page", page); foreach (var t in page.Kids) Check(t.X >= -0.5f && t.Y >= -0.5f && t.X + t.W <= w + 0.5f && t.Y + t.H <= h + 0.5f, $"{t.Key} leaves the page");
+            var l = page.Kids.Where(t => t.Key is not ("ground" or "menu")).ToList(); Assert.True(l.Count >= 10); foreach (var a in l) foreach (var b in l) if (a != b && !(a.W >= w - 1 || b.W >= w - 1)) Check(!Cross(a, b), $"{a.Key} on {b.Key}");
+            var (px, py, pw, ph) = MatchGrid.Hole(w, h); Assert.True(px > 0 && py >= 0 && px + pw < w && py + ph < h && pw > 200);
+        }
+        Said();
+    }
+
+    [Theory, InlineData(2258f, 88f), InlineData(2258f, 94f), InlineData(2100f, 90f), InlineData(2258f, 36f), InlineData(2258f, 40f)]
+    public void EveryManOfTheSquadAndTheBenchCanBePressedInTheStrip(float w, float h)
+    {
+        var f = Late(); var us = f.Now.Of(f.Now.OursHome); var page = MatchGrid.Strip(f, w, h); Lives("strip", page); Inside("strip", page, w, h);
+        var pressed = All(page).Where(k => k.Do?.StartsWith("man:") == true).Select(k => k.Do).ToList();
+        foreach (var m in us.Men.Take(11).Concat(us.Rest)) Check(pressed.Count(d => d == "man:" + m.Id) == 1, $"{m.Says}: {pressed.Count(d => d == "man:" + m.Id)} cells"); Said();
+    }
+
+    [Fact]
+    public void ABenchOfAnyLengthFitsAndTheRestAreCounted()
+    {
+        for (int n = 0; n <= 20; n++) foreach (float h in new[] { 40f, 66f, 92f }) { var (cols, rows, cw, rh) = MatchGrid.Seats(n, 1100, h); Check(cols * rows >= Math.Min(n, h < 62 ? 12 : 16), $"{n} men at {h}: {cols} x {rows}"); Check(MatchGrid.BenchLab + cols * cw <= 1100.5f && rows * rh <= h + 0.5f, $"{n} at {h}: {cw} x {rh}"); } Said();
+    }
+
+    [Fact]
+    public void EveryTabBesideAHighlightKeepsToItsPanelAndCanBeHiddenAndBroughtBack()
+    {
+        foreach (bool left in new[] { true, false }) foreach (string tab in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) foreach (bool o in new[] { false, true })
+        {
+            var f = Late(); f.Grid.Out = o; if (left) f.Grid.Left = tab; else f.Grid.Right = tab; var (x, y, w, h) = MatchGrid.SideAt(f.Grid, left, 2258, 750); Assert.True(left ? x < 30 : x + w > 2230);
+            var page = MatchGrid.SidePage(f, left, w, h); Lives(tab, page); foreach (var t in page.Kids) Check(t.X >= -0.5f && t.Y >= -0.5f && t.X + t.W <= w + 0.5f && t.Y + t.H <= h + 0.5f, $"{tab}: {t.Key} leaves the panel");
+            Assert.Equal("ground", page.Kids[0].Key); foreach (string other in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) if (other != tab) Check(All(page).Any(k => k.Do == "tab:" + other), $"{tab}: no way to {other}"); Check(All(page).Any(k => k.Do == (left ? "hide:left" : "hide:right")), $"{tab}: can't be hidden");
+        }
+        var g = Late(); g.Grid.HideLeft = g.Grid.HideRight = true; foreach (bool left in new[] { true, false }) { var (_, _, w, h) = MatchGrid.SideAt(g.Grid, left, 2258, 750); Assert.True(w < 60 && h < 60); var page = MatchGrid.SidePage(g, left, w, h); Assert.Contains(page.Kids.Concat(All(page)), k => k.Do == (left ? "hide:left" : "hide:right")); Assert.DoesNotContain(All(page), k => k.Text == "Hide"); }
+        Said();
+    }
+
+    // ---- Tactics -------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    public static IEnumerable<object[]> Beside() => new[] { new object[] { 1697f, 668f }, new object[] { 1697f, 705f }, new object[] { 1209f, 668f }, new object[] { 1180f, 600f }, new object[] { 1900f, 760f } };
+    [Theory, MemberData(nameof(Beside))]
+    public void TacticsShowsEveryInstructionAndADragFindsWhoIsThere(float w, float h)
+    {
+        foreach (bool roles in new[] { false, true })
+        {
+            var f = Late(); f.Grid.Roles = roles; var s = MatchGrids.Tactic(f); Assert.True(MatchGrid.ShapeFits(w, h)); var page = MatchGrid.ShapePage(s, f, w, h); Lives("tactics", page);
+            var l = page.Kids.Where(t => t.Key != "menu").ToList(); foreach (var a in l) { Check(a.X >= -0.5f && a.Y >= -0.5f && a.X + a.W <= w + 0.5f && a.Y + a.H <= h + 0.5f, $"{a.Key} leaves the page"); foreach (var b in l) if (a != b) Check(!Cross(a, b), $"{a.Key} on {b.Key}"); }
+            for (int i = 0; i < SetRule.All.Length; i++) Check(All(page).Count(k => k.Do == $"ins:{i}") == 1, $"{SetRule.All[i].Name} can't be opened");
+            // where he is drawn is where a drag takes him up, and FM's list of his roles opens on its own field
+            foreach (var (k, x, y) in At(page, 0, 0).Where(k => k.B.Do?.StartsWith("man:") == true)) { var m = f.Now.Man(k.Do[4..]); if (m.Home != s.Home || s.Of(m.No) == null) continue; var hit = MatchGrid.ShapeMan(s, f, x + k.W / 2, y + k.H / 2, w, h); if (y + k.H / 2 > h - MatchGrid.BenchH || page.Kids.Find(t => t.Key == "own") is { } own && x >= own.X && y >= own.Y && y < own.Y + own.H) Check(hit?.Man.No == m.No, $"{m.Says}: a drag there takes {hit?.Man.M.Says ?? "nobody"}"); }
+            foreach (var (k, x, y) in At(page, 0, 0).Where(k => k.B.Do?.StartsWith("role:") == true)) { var q = k.Do.Split(':'); var r = MatchGrid.RoleField(s, f, int.Parse(q[2]), q[1] == "1", w, h); Check(r is { } z && Math.Abs(z.X - x) < 2 && Math.Abs(z.Y - y) < 2, $"{k.Do} is at {x:0},{y:0}, FM's list opens at {r}"); }
+            Assert.Equal(roles, All(page).Any(k => k.Do?.StartsWith("role:") == true)); var c = MatchGrid.ShapeCard(w, h, true); Check(c.X >= 0 && c.X + c.W <= w + 0.5f && c.H <= h && c.W > 500, $"the player's page: {c}");
+        }
+        Said();
+    }
+    private static IEnumerable<(Bx B, float X, float Y)> At(Bx b, float x, float y) => (b.Kids ?? new()).SelectMany(k => new[] { (k, x + k.X, y + k.Y) }.Concat(At(k, x + k.X, y + k.Y)));
+
+    [Fact]
+    public void TheListOfEveryInstructionStaysOnThePageWithAllItsChoices()
+    {
+        for (int i = 0; i < SetRule.All.Length; i++)
+        {
+            var f = Late(); var s = MatchGrids.Tactic(f); f.Grid.Menu = $"ins:{i}"; var t = MatchGrid.ShapePart(s, f, "menu", 1697, 668); int n = SetRule.Choices(i, f.Set[i]).Count; Assert.True(n >= 2);
+            for (int k = 0; k < n; k++) Check(At(new Bx { Kids = new() { t } }, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.X >= 0 && q.Y >= 0 && q.X + q.B.W <= 1697 && q.Y + q.B.H <= 668.5f), $"{SetRule.All[i].Name}: choice {k} of {n}");
+            f.Grid.Left = "set"; f.Grid.Out = !SetRule.All[i].In; var (_, _, w, h) = MatchGrid.SideAt(f.Grid, true, 2258, 750); var side = MatchGrid.SidePage(f, true, w, h); for (int k = 0; k < n; k++) Check(At(side, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.Y >= 0 && q.Y + q.B.H <= h + 0.5f), $"beside a highlight, {SetRule.All[i].Name}: choice {k} of {n}");
+        }
+        Said();
+    }
+
+    [Fact]
+    public void WhatWaitsIsSaidInWords()
+    {
+        var l = new List<SetLine>(); foreach (var a in SetRule.All) l.Add(new SetLine { At = 1, Words = a.Steps != null ? new string[5].Select(_ => "").ToArray() : new[] { "One", "Two" } });
+        Assert.Empty(SetRule.Waits(l)); l[1].Was = 2; l[1].At = 4; Assert.Equal(new[] { "Tempo to Much Higher" }, SetRule.Waits(l)); l[1].Was = 4; Assert.Empty(SetRule.Waits(l)); l[3].Was = 0; Assert.Equal(new[] { "Attacking Transition to Two" }, SetRule.Waits(l)); Assert.Equal(28, SetRule.All.Length); Assert.Equal(19, SetRule.All.Count(a => a.In));
+    }
+
+    [Fact]
+    public void ThePagesBesideFmsBarHaveTheirNamesWhole() { var p = MatchGrid.Pages(42); Inside("pages", p, MatchGrid.PagesW, 42); foreach (var b in p.Kids[0].Kids.Where(k => k.Do != null)) Assert.True(Sheet.Wide(b.Kids[0].Text, 14) + 10 <= b.W, b.Kids[0].Text); Assert.Equal(3, p.Kids[0].Kids.Count(k => k.Do?.StartsWith("page:") == true)); Said(); }
+}
