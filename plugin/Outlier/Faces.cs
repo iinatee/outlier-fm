@@ -134,13 +134,13 @@ internal static class Faces
     }
 
     // A club's badge in a row: its shape as it is, nothing behind it, and an empty place where FM has none. find: FM's team.
-    internal static VisualElement Crest(VisualElement parent, float size, string raw, string name, Func<Il2CppSystem.Object> find, Of kind = Of.Team)
+    internal static VisualElement Crest(VisualElement parent, float size, string raw, string name, Func<Il2CppSystem.Object> find, Of kind = Of.Team, int most = 0)
     {
         string id = Id(raw, name);
-        return parent == null || size <= 0f || id == null ? null : Add(parent, size, () => Mark(kind) + id, find, true, kind);
+        return parent == null || size <= 0f || id == null ? null : Add(parent, size, () => Mark(kind) + id, find, true, kind, most);
     }
 
-    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest, Of kind)
+    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest, Of kind, int most = 0)
     {
         var e = new VisualElement { name = crest ? "olr-crest" : "olr-face" };
         e.pickingMode = PickingMode.Ignore;
@@ -152,6 +152,7 @@ internal static class Faces
         parent.Add(e);
         // one made for another width is shown until its own is there
         int px = boxed ? FaceSize.Px(size, _scale) : 0;
+        if (most > 0) px = Math.Min(px, most);
         bool near = false, shown = Known.TryGetValue(SafeId(id) ?? "", out var f) && Put(e, f, px, out near);
         if (px > 0) f?.Want.Add(px);
         if (shown && f.State == St.Ready) return e;

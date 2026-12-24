@@ -37,7 +37,7 @@ public class HomePlanTests
         }
         void Inside(string at, Bx b, float iw, float ih)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}";
                 Assert.True(k.W > 0 && k.H > 0, here + $" is {k.W} x {k.H}");
@@ -122,7 +122,7 @@ public class HomePlanTests
             Walk(page, 0, 0);
             void Walk(Bx b, float x, float y)
             {
-                foreach (var k in b.Kids ?? new())
+                foreach (var k in (b.Clip ? null : b.Kids) ?? new())
                 {
                     float kx = x + k.X, ky = y + k.Y;
                     if (!string.IsNullOrEmpty(k.Text) || k.Badge != null || k.Face != null || k.Do != null)
@@ -233,6 +233,34 @@ public class HomePlanTests
         var t = new Bx(); HomePlan.Blocks(t, 500, 100, 120, new HomeSide(), new HomeSide(), 7, true); Assert.Null(t.Kids);
         HomePlan.Blocks(t, 500, 100, 120, new HomeSide { One = 0xE9C31B }, new HomeSide { One = 0x0E8F58 }, 7, true);
         Assert.Equal(new[] { 0f, 500 - 120 - HomePlan.Trim }, t.Kids.Select(k => k.X));
+    }
+
+    // Nathan 24 Dec 22:27 of the drawing "Club field": "That's the one I wanted"
+    [Fact]
+    public void AFieldHoldsItsClubsBadgeLargeAndFaintAndEndsInItsColour()
+    {
+        var t = new Bx(); HomePlan.Fields(t, 900, 120, 380, new HomeSide(), new HomeSide(), 7, true); Assert.Null(t.Kids);   // not known yet
+        HomeSide Side(string name, uint one) => new() { Team = new Named(name), One = one };
+        HomePlan.Fields(t, 900, 120, 380, Side("Roda", 0xE9C31B), Side("Groningen", 0x0E8F58), 7, true);
+        Assert.Equal(new[] { 0f, 0, 900 - 380 - HomePlan.Rim, 900 - 380 }, t.Kids.Select(k => k.X));
+        Assert.All(t.Kids, k => Assert.True(k.X >= 0 && k.X + k.W <= 900 && k.H == 120));
+        var marks = t.Kids.Where(k => k.Clip).ToList(); Assert.Equal(new[] { "Roda", "Groningen" }, marks.Select(k => Assert.Single(k.Kids).Badge.Name));
+        Assert.All(marks, k => { var b = k.Kids[0]; Assert.True(b.Faint is > 0 and < 0.3f && b.W > k.H && b.X < k.W && b.X + b.W > 0); });
+        // towards the middle of the header on both sides
+        Assert.True(marks[0].Kids[0].X > 380 / 2); Assert.True(marks[1].Kids[0].X < 0);
+        // in a narrow one behind the sharp badge
+        t = new Bx(); HomePlan.Fields(t, 900, 120, 130, Side("Roda", 0xE9C31B), null, 7, true); var mid = t.Kids[1].Kids[0]; Assert.Equal(65, mid.X + mid.W / 2, 1f);
+    }
+
+    [Theory]
+    [InlineData(0xFFFFFFu)] [InlineData(0x000000u)] [InlineData(0xFFE600u)] [InlineData(0xE30613u)] [InlineData(0x6CABDDu)] [InlineData(0x00FF66u)] [InlineData(0xFF7A00u)]
+    public void WordsAreReadableOnAnyClubsField(uint ink)
+    {
+        double Light(uint c) { double Q(uint v) { double q = (v & 255) / 255.0; return q <= 0.04045 ? q / 12.92 : Math.Pow((q + 0.055) / 1.055, 2.4); } return 0.2126 * Q(c >> 16) + 0.7152 * Q(c >> 8) + 0.0722 * Q(c); }
+        double On(uint word, uint ground) => (Light(word) + 0.05) / (Light(ground) + 0.05);
+        uint field = HomePlan.FieldGround(ink), lit = Sheet.Mix(field, 0xFFFFFF, 0.16);   // the lightest a badge can make it
+        Assert.True(On(0xFFFFFF, field) >= 4.5, $"name: {On(0xFFFFFF, field):0.0}"); Assert.True(On(HomePlan.OnField, field) >= 4.5, $"line: {On(HomePlan.OnField, field):0.0}");
+        Assert.True(On(0xFFFFFF, lit) >= 3, $"name on the badge: {On(0xFFFFFF, lit):0.0}");
     }
 
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));

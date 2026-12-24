@@ -10,7 +10,7 @@ internal static class Sound
     internal static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
     internal static (Bx Box, float X, float Y) Where(Bx page, Func<Bx, bool> of)
     {
-        (Bx, float, float)? In(Bx b, float x, float y) { foreach (var k in b.Kids ?? new()) { if (of(k)) return (k, x + k.X, y + k.Y); if (In(k, x + k.X, y + k.Y) is { } r) return r; } return null; }
+        (Bx, float, float)? In(Bx b, float x, float y) { foreach (var k in (b.Clip ? null : b.Kids) ?? new()) { if (of(k)) return (k, x + k.X, y + k.Y); if (In(k, x + k.X, y + k.Y) is { } r) return r; } return null; }
         return In(page, 0, 0) ?? throw new Exception("not on the page");
     }
 
@@ -21,7 +21,7 @@ internal static class Sound
         foreach (var a in parts) foreach (var b in parts) if (a != b) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{a.Key} lies over {b.Key}");
         void Inside(string at, Bx b, bool tall)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}"; Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}");
                 float top = k.Y, foot = k.Y + k.H; if (!string.IsNullOrEmpty(k.Text) && k.Kids == null && !k.Wrap) { float mid = (top + foot) / 2; (top, foot) = (mid - k.Size * 0.62f, mid + k.Size * 0.62f); }

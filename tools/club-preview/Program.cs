@@ -50,7 +50,8 @@ static void Html(StringBuilder o, Bx b, string pics)
     else if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
     if (b.Edge is { } e) s.Append($"border:1px solid {C(e, b.EdgeA)};");
     if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
-    if (b.Text != null || b.Scrolls) s.Append("overflow:hidden;");
+    if (b.Text != null || b.Scrolls || b.Clip) s.Append("overflow:hidden;");
+    if (b.Faint < 1) s.Append($"opacity:{b.Faint};");
     o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
     string Pic(Named w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
     if (b.Pic != null) o.Append($"<img style='width:100%;height:100%;object-fit:fill' src='data:image/png;base64,{Convert.ToBase64String(Png.Of(b.Pic))}'>");

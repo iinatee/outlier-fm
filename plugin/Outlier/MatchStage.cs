@@ -82,8 +82,8 @@ internal static partial class MatchStage
     {
         var n = f.Now; var t = page.Add(new Bx { Key = "band", X = Side, Y = Top, W = w, H = BandH, Fill = Ground, Edge = Edge, Round = 8 });
         float iw = w - 2, ih = BandH - 2, mid = 900, x = R((iw - mid) / 2);
-        HomePlan.Blocks(t, iw, ih, ClubBlock, f.Home, f.Away, 7, true);
-        Club(t, f, true, x - 14, iw, ih); Club(t, f, false, x - 14, iw, ih);
+        HomePlan.Fields(t, iw, ih, x - 16, f.Home, f.Away, 7, true);
+        Club(t, f, true, x - 28, iw, ih); Club(t, f, false, x - 28, iw, ih);
         // the match so far, on a dark plate
         var b = t.Add(new Bx { X = x, Y = 8, W = mid, H = ih - 16, Fill = Dark, FillA = 0.86f, Round = 8 });
         string on = NowRule.OnTop(n.Momentum, n.Minute, n.Home.Short, n.Away.Short, n.MomentumAt);
@@ -94,10 +94,9 @@ internal static partial class MatchStage
     // As the live table beside it has them now; without one, as FM says it of before the match
     internal static string Standing(StageFacts f, Named team, string before) => f.Table.FirstOrDefault(r => r.Team.Is && r.Team.Name == team.Name) is { Pos: > 0, Points: not "" } r ? $"{NowRule.Nth(r.Pos)}, {r.Points} {(r.Points == "1" ? "point" : "points")}" : before;
 
-    private const float ClubBlock = 174;
     private static void Club(Bx t, StageFacts f, bool home, float w, float iw, float ih)
     {
-        var s = f.Now.Of(home); var side = f.Side(home); const float d = 126, edge = 24, tx = ClubBlock + HomePlan.Trim + 17; float tw = w - tx;
+        var s = f.Now.Of(home); var side = f.Side(home); const float d = 126, edge = 24, tx = edge + d + 20; float tw = w - tx;
         float At(float from, float wide) => home ? from : iw - from - wide; sbyte al = home ? (sbyte)-1 : (sbyte)1;
         t.Add(new Bx { X = At(edge, d), Y = R((ih - d) / 2), W = d, H = d, Badge = s.Team });
         var (name, z) = HomePlan.Name(s.Team, tw, 40);
@@ -106,8 +105,8 @@ internal static partial class MatchStage
         var all = f.Now.Events.Where(e => e.Home == home && e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen && e.Home == home).ToList(); float y = 86;
         if (all.Count == 0)
         {
-            string place = Standing(f, s.Team, side.Place); const float sq = 22; float fw = HomePlan.FormW(side.Form, sq), sw = Wide(place, 13.5f) + 4, pw = fw + 11 + sw; var p = t.Add(new Bx { X = At(tx, pw), Y = y, W = pw, H = sq + 6 });
-            HomePlan.Form(p, home ? 0 : pw - fw, 3, sq, side.Form); T(p, home ? fw + 11 : 0, 4.5f, sw, place, 13.5f, Txt, false, al);
+            string place = Standing(f, s.Team, side.Place); const float sq = 22; float fw = HomePlan.FormW(side.Form, sq), sw = Wide(place, 13.5f) + 4, pw = 6 + fw + 11 + sw + 8; var p = HomePlan.Plate(t, At(tx - 2, pw), y, pw, sq + 6);
+            HomePlan.Form(p, home ? 6 : pw - 6 - fw, 3, sq, side.Form); T(p, home ? fw + 17 : 8, 4.5f, sw, place, 13.5f, Txt, false, al);
         }
         else
         {
@@ -119,9 +118,9 @@ internal static partial class MatchStage
                 said = Say(false); if (Wide(said, 12, true) > most) said = Say(true); while (size > 12 && Wide(said, size, true) > most) size -= 0.5f;
                 if (Wide(said, size, true) <= most) break;
             }
-            float sw = Wide(said, size, true) + 2, pw = sw + 23; var p = t.Add(new Bx { X = At(tx, pw), Y = y, W = pw, H = 28 });
-            p.Add(new Bx { X = home ? 0 : pw - 15, Y = 6.5f, W = 15, H = 15, Sig = "ball", Draw = q => MatchNowPlan.Ball(q, 7.5f, 7.5f, 7.2f) });
-            T(p, home ? 23 : 0, 14 - size * 0.7f, sw, said, size, White, true, al);
+            float sw = Wide(said, size, true) + 2, pw = sw + 38; var p = HomePlan.Plate(t, At(tx - 2, pw), y, pw, 28);
+            p.Add(new Bx { X = home ? 8 : pw - 23, Y = 6.5f, W = 15, H = 15, Sig = "ball", Draw = q => MatchNowPlan.Ball(q, 7.5f, 7.5f, 7.2f) });
+            T(p, home ? 30 : 8, 14 - size * 0.7f, sw, said, size, White, true, al);
         }
         T(t, At(tx, tw), y + 36, tw, s.Shape, 13.5f, Txt, false, al);
     }

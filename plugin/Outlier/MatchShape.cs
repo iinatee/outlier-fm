@@ -322,7 +322,7 @@ internal static class MatchShape
         var f = s.M.Stage.F; string at = $"{w:0} {h:0}"; if (s.M.Stage.Version != p.Heard || at != p.BandAt)
         {
             p.Heard = s.M.Stage.Version; p.BandAt = at; var side = f.Side(s.F.Home); var team = s.M.F.Of(s.F.Home).Team; string key = $"{at} {side.One} {side.Two} {team.Name}"; if (key == _band && p.Under.Made > 0) return; _band = key;
-            var t = new Bx { Key = "band", W = w, H = h, Fill = MatchStage.Ground }; HomePlan.Blocks(t, w, h, BadgeW - HomePlan.Trim, side, null, 0, true); t.Add(new Bx { X = (BadgeW - HomePlan.Trim - 46) / 2, Y = h / 2 - 23, W = 46, H = 46, Badge = team }); var page = new Bx { W = w, H = h }; page.Add(t); p.Under.Show(page);
+            var t = new Bx { Key = "band", W = w, H = h, Fill = MatchStage.Ground }; HomePlan.Fields(t, w, h, BadgeW - HomePlan.Rim, side, null, 0, true); t.Add(new Bx { X = (BadgeW - HomePlan.Rim - 46) / 2, Y = h / 2 - 23, W = 46, H = 46, Badge = team }); var page = new Bx { W = w, H = h }; page.Add(t); p.Under.Show(page);
         }
         p.Under.Pump(1);
     }

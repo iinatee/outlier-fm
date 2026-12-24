@@ -27,7 +27,7 @@ public class MatchShapeTests
         Said();
         void Inside(string at, Bx b, float iw, float ih)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}";
                 Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}");
@@ -63,7 +63,7 @@ public class MatchShapeTests
 
     private static (Bx Box, float X, float Y) Where(Bx page, Func<Bx, bool> of)
     {
-        (Bx, float, float)? In(Bx b, float x, float y) { foreach (var k in b.Kids ?? new()) { if (of(k)) return (k, x + k.X, y + k.Y); if (In(k, x + k.X, y + k.Y) is { } r) return r; } return null; }
+        (Bx, float, float)? In(Bx b, float x, float y) { foreach (var k in (b.Clip ? null : b.Kids) ?? new()) { if (of(k)) return (k, x + k.X, y + k.Y); if (In(k, x + k.X, y + k.Y) is { } r) return r; } return null; }
         return In(page, 0, 0) ?? throw new Exception("not on the page");
     }
 

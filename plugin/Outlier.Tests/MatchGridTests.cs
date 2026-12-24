@@ -16,7 +16,7 @@ public class MatchGridTests
     private static StageFacts Late() => MatchGrids.Told(MatchStages.Late());
     private void Inside(string at, Bx b, float iw, float ih)
     {
-        foreach (var k in b.Kids ?? new()) { Check(k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && k.Y + k.H <= ih + 1.5f, $"{at}: {k.Key}{k.Text} {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {iw:0}x{ih:0}"); if (k.Do != null || k.Kids is { Count: > 2 }) Inside($"{at}/{k.Key}", k, k.W, k.H); }
+        foreach (var k in (b.Clip ? null : b.Kids) ?? new()) { Check(k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && k.Y + k.H <= ih + 1.5f, $"{at}: {k.Key}{k.Text} {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {iw:0}x{ih:0}"); if (k.Do != null || k.Kids is { Count: > 2 }) Inside($"{at}/{k.Key}", k, k.W, k.H); }
     }
     private void Lives(string at, Bx page)
     {
@@ -179,7 +179,7 @@ public class MatchGridTests
         }
         Said();
     }
-    private static IEnumerable<(Bx B, float X, float Y)> At(Bx b, float x, float y) => (b.Kids ?? new()).SelectMany(k => new[] { (k, x + k.X, y + k.Y) }.Concat(At(k, x + k.X, y + k.Y)));
+    private static IEnumerable<(Bx B, float X, float Y)> At(Bx b, float x, float y) => ((b.Clip ? null : b.Kids) ?? new()).SelectMany(k => new[] { (k, x + k.X, y + k.Y) }.Concat(At(k, x + k.X, y + k.Y)));
 
     [Fact]
     public void TheListOfEveryInstructionStaysOnThePageWithAllItsChoices()
@@ -233,7 +233,7 @@ public class MatchGridTests
     }
     // what a line of words takes, and from where to where it is drawn in its box
     private static float Needs(Bx b) => b.Narrow ? HomePlan.Slim(b.Text, b.Size) : Sheet.Wide(b.Text, b.Size, b.Bold);
-    private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => (b.Kids ?? new()).Where(k => k.Sig is not ("lawn" or "upright")).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
+    private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => ((b.Clip ? null : b.Kids) ?? new()).Where(k => k.Sig is not ("lawn" or "upright")).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
     [Fact]
     public void EveryWordIsWholeInItsBoxAndNoneTouchesTheNextOnItsLine()
     {

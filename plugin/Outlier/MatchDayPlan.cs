@@ -28,9 +28,9 @@ internal static class MatchDayPlan
     {
         var t = page.Add(new Bx { Key = "band", X = Side, Y = Top, W = w, H = h, Fill = Ground, Edge = Edge, Round = 8 });
         float iw = w - 2, ih = h - 2, mid = 320, side = iw / 2 - mid;
-        HomePlan.Blocks(t, iw, ih, ClubBlock, f.Home.H, f.Away.H, 7, true);
-        Club(t, f.Home, side, ih, iw, false);
-        Club(t, f.Away, side, ih, iw, true);
+        HomePlan.Fields(t, iw, ih, side - 26, f.Home.H, f.Away.H, 7, true);
+        Club(t, f.Home, side - 26, ih, iw, false);
+        Club(t, f.Away, side - 26, ih, iw, true);
         float x = iw / 2 - mid, mw = 2 * mid;
         // the weather goes first where the names are long, then the ground
         string at = string.Join(" at ", new[] { f.League.Name, f.Ground }.Where(s => s != "")), day = f.Day;
@@ -64,7 +64,7 @@ internal static class MatchDayPlan
     private static void Club(Bx t, DaySide s, float w, float h, float iw, bool right)
     {
         if (!s.H.Team.Is) return;
-        float d = 122, edge = 26, tx = ClubBlock + HomePlan.Trim + 17, tw = w - tx;
+        float d = 122, edge = 26, tx = edge + d + 22, tw = w - tx - 12;
         float At(float from, float wide) => right ? iw - from - wide : from;
         sbyte al = right ? (sbyte)1 : (sbyte)-1;
         t.Add(new Bx { X = At(edge, d), Y = R((h - d) / 2), W = d, H = d, Badge = s.H.Team });
@@ -76,10 +76,10 @@ internal static class MatchDayPlan
         HomePlan.Big(t, At(tx, tw), top + (line - z * 1.4f) / 2, tw, name, z, White, al);
         float y = top + line + 4;
         if (fw <= 0 && said == "") return;
-        float z2 = 13.5f, sw = said == "" ? 0 : Math.Min(Wide(said, z2) + 8, tw - fw - 11), pw = fw + (fw > 0 && sw > 0 ? 11 : 0) + sw;
-        var under = t.Add(new Bx { X = At(tx, pw), Y = y - 3, W = pw, H = sq + 6 });
-        if (fw > 0) HomePlan.Form(under, right ? pw - fw : 0, 3, sq, s.H.Form);
-        if (sw > 0) ReportPlan.Fit(under, right ? 0 : pw - sw, 3 + (sq - 19) / 2, sw, said, z2, Txt, false, al);
+        float z2 = 13.5f, sw = said == "" ? 0 : Math.Min(Wide(said, z2) + 8, tw - fw - 30), pw = 6 + fw + (fw > 0 && sw > 0 ? 11 : fw > 0 ? 6 : 0) + (sw > 0 ? sw + 8 : 0);
+        var under = HomePlan.Plate(t, At(tx - 2, pw), y - 3, pw, sq + 6);
+        if (fw > 0) HomePlan.Form(under, right ? pw - 6 - fw : 6, 3, sq, s.H.Form);
+        if (sw > 0) ReportPlan.Fit(under, right ? 8 : pw - sw - 8, 3 + (sq - 19) / 2, sw, said, z2, Txt, false, al);
     }
 
     // What the odds say, in both clubs' colours

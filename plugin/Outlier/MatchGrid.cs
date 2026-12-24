@@ -178,11 +178,12 @@ internal static partial class MatchGrid
         var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = can && main ? Field : 0x1F2B39, FillA = can ? 1 : 0.5f, Edge = can && main ? 0x5F88B4u : 0x42556B, EdgeA = can ? 1 : 0.5f, Round = 4, Do = act, Lit = can }); T(b, 0, h / 2 - 10.8f, w - 2, s, 14, !can ? Nought : main ? White : Ink, false, 0); return x + w + 6;
     }
 
-    // The block behind a club's badge: its first colour, its second as an edge towards the words (Nathan 24 Dec 15:59: "Badge block, everywhere")
-    internal static void Block(Bx t, StageFacts f, bool home, float w, float h, float badge)
+    // The club's field behind its badge and name, which start at w and room says how wide the name can be (HomePlan.Fields); field: how far it reaches, where that is known
+    internal static void Block(Bx t, StageFacts f, bool home, float w, float h, float badge, float room, float field = 0)
     {
-        HomePlan.Blocks(t, t.W - 2, h, w - HomePlan.Trim, f.Side(home), null, 5, false);
-        t.Add(new Bx { X = R((w - HomePlan.Trim - badge) / 2), Y = R((h - badge) / 2), W = badge, H = badge, Badge = f.Now.Of(home).Team });
+        var (name, z) = HomePlan.Name(f.Now.Of(home).Team, room, 20);
+        HomePlan.Fields(t, t.W - 2, h, field > 0 ? field : Math.Min(w + 12 + room, w + 12 + HomePlan.Slim(name, z) + 56), f.Side(home), null, 5, false);
+        t.Add(new Bx { X = R((w - 5 - badge) / 2), Y = R((h - badge) / 2), W = badge, H = badge, Badge = f.Now.Of(home).Team });
     }
     // a man's face in a ring of his side's colour
     internal static void Faced(Bx t, float x, float y, float d, NowMan m, NowFacts n, float rim = 1.5f, uint? ring = null) => HomePlan.Ringed(t, x, R(y), d, m.P, ring ?? MatchNowPlan.Mark(n, m.Home), rim);
@@ -217,7 +218,7 @@ internal static partial class MatchGrid
     {
         // list: other men than those on the pitch, the ones who went off among them
         var s = f.Now.Of(home); var all = list ?? s.Men; var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
-        Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw - spare, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw - spare, name, z); Pick(t, iw - pw - 8 - spare, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
+        float pw = 152; Block(t, f, home, 58, hh, 31, iw - 58 - 24 - pw - spare); var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw - spare, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw - spare, name, z); Pick(t, iw - pw - 8 - spare, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
         const float mark = 42; float right = iw - 8, px = 8, spot = faces ? 48 : 53, rx = px + spot + 6;
         // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (Nathan 24 Dec 18:44: "Why do some show role and some
         // others not?"; 18:59: "Some in match squad views had it, others didn't"): the player's column is as wide as every one of the views leaves it, the role at its end, the figures share the rest

@@ -25,6 +25,8 @@ internal sealed class Bx
     public bool Bold, Narrow, Wrap, Plate;     // Narrow: FM's condensed heading face; Plate: a dark ground, round ends, behind the words only
     public sbyte Align = -1;                   // -1 left, 0 middle, 1 right
     public Named Link;                           // the words are FM's link to it, where the name has one
+    public bool Clip;                          // nothing of what is in it shows outside it
+    public float Faint = 1;                    // with Badge: how much of it shows, where it lies large behind words
     public Named Face, Badge, Icon;              // a player's picture, a club's (or competition's) badge, FM's hover icon: fills the box
     public string Style;                       // one of FM's icon classes: fills the box
     public string Art;                         // one of Outlier's own pictures (ClubArt)

@@ -51,10 +51,10 @@ internal static class MatchPensPlan
     private static Bx Band(PenFacts f, float w)
     {
         var s = f.Of(); var n = s.Now; bool us = f.Home; float iw = w - 2 * Side - 2; const float ph = BandH - 2, d = 124; int now = PenRule.Now(f); var taker = now >= 0 ? f.Takers[now].Man : null; var keeper = PenRule.Keeper(f);
-        var t = new Bx { Key = "band", X = Side, Y = Top, W = iw + 2, H = BandH, Fill = Ground, Edge = Edge, Round = 8 }; const float block = d + 56; HomePlan.Blocks(t, iw, ph, block, s.Side(us), s.Side(!us), 7, true);
+        var t = new Bx { Key = "band", X = Side, Y = Top, W = iw + 2, H = BandH, Fill = Ground, Edge = Edge, Round = 8 }; const float pw = 520, field = 28 + d + 18 + pw + 14; HomePlan.Fields(t, iw, ph, field, s.Side(us), s.Side(!us), 7, true);
         void Man(NowMan m, bool left, string said, Action<Bx, float> more)
         {
-            const float pw = 520; HomePlan.Ringed(t, left ? 28 : iw - 28 - d, (ph - d) / 2, d, m.P, Mark(n, left ? us : !us), 3); const float px = block + HomePlan.Trim; var p = t.Add(new Bx { X = left ? px : iw - px - pw, Y = 18, W = pw, H = ph - 36 }); sbyte a = left ? (sbyte)-1 : (sbyte)1;
+            HomePlan.Ringed(t, left ? 28 : iw - 28 - d, (ph - d) / 2, d, m.P, Mark(n, left ? us : !us), 3); const float px = 28 + d + 18; var p = HomePlan.Plate(t, left ? px : iw - px - pw, 18, pw, ph - 36); sbyte a = left ? (sbyte)-1 : (sbyte)1;
             string name = m.P.Is ? m.P.Name : m.Says; float z = 34; while (z > 18 && HomePlan.Slim(name, z) > pw - 40) z--; HomePlan.Big(p, 20, 8 + (34 - z) * 0.7f, pw - 40, name, z, White, a); T(p, 20, 59, pw - 40, said, 14, Soft, false, a); more(p, 88);
         }
         void Figure(Bx p, float x, float y, string what, double v) { float q = Wide(what, 13.5f) + 10; T(p, x, y, q, what, 13.5f, Soft); HomePlan.Big(p, x + q, y - 5, 34, Said(v), 20, Skill(v)); }

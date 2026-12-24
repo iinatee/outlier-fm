@@ -270,6 +270,7 @@ internal sealed class ClubView
         }
         if (b.Pic != null) s.Append('#').Append(b.Pic.Key);
         if (b.Edge is { } e && b.Live == null) s.Append('e').Append(e);
+        if (b.Faint < 1) s.Append('v').Append(b.Faint);
         Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
@@ -302,6 +303,8 @@ internal sealed class ClubView
         if (b.Fill is { } f) s.backgroundColor = Hex(f, b.FillA);
         if (b.Edge is { } c) Border(e, 1, Hex(c, b.EdgeA));
         if (b.Round > 0) Radius(e, b.Round);
+        if (b.Clip) s.overflow = Overflow.Hidden;
+        if (b.Faint < 1) s.opacity = b.Faint;
         bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null;       // an icon's Tip: who it is, where FM's card doesn't come
         if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
 
@@ -313,7 +316,7 @@ internal sealed class ClubView
         else if (b.Shirt != null) Picture(e, ClubArt.Shirt(b.Shirt.Back, b.Shirt.Fore, (int)Math.Round(b.W * Scale(e))));
         if (b.Style != null) e.AddToClassList(b.Style);
         if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object); }
-        if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind);
+        if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind, b.Faint < 1 ? FaceSize.Behind : 0);
         if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
             e.pickingMode = PickingMode.Ignore;

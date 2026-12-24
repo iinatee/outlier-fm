@@ -209,7 +209,32 @@ internal static partial class HomePlan
         return Apart(a, b) < 60 ? (a, Mix(a, 0x101010, 0.65)) : (a, b);
     }
 
-    // How a header shows its clubs (Nathan, 24 Dec 2026: "Badge block, everywhere", in place of stripes): a block in the club's first colour at the
+    // How a header shows its clubs (Nathan, 24 Dec 2026, 22:27, of the drawing "Club field": "That's the one I wanted"): a flat field in the club's
+    // first colour, darkened, from the side WIDE units in, with its badge large and faint in it and a line in the colour itself where it ends. What
+    // stands between two fields stands on the dark ground. mark: whose badge lies in it, where that isn't the side's club.
+    internal const float Rim = 4;
+    internal static uint FieldGround(uint ink) => Mix(Ground, ink, Dull(ink) ? 0.3 : 0.36);
+    internal const uint OnField = 0xDCE3EB;   // a small line on it
+    internal static void Fields(Bx t, float w, float h, float wide, HomeSide left, HomeSide right, float round, bool foot)
+    {
+        if (Known(left)) Field(t, 0, wide, h, Colours(left).Item1, left.Team, false, round, foot);
+        if (right != null && Known(right)) Field(t, w - wide - Rim, wide, h, Colours(right).Item1, right.Team, true, round, foot);
+    }
+    internal static void Field(Bx t, float x, float wide, float h, uint ink, Named mark, bool right, float round, bool foot)
+    {
+        float w = wide + Rim; uint ground = FieldGround(ink);
+        t.Add(new Bx { X = x, W = w, H = h, Sig = $"field,{ink},{right},{round},{foot}" }).Draw = p =>
+        {
+            p.Area(Shape(w, h, round, right, foot), ground, 1);
+            p.Rect(right ? 0 : wide, 0, Rim, h, ink, 1);
+        };
+        if (!mark.Is) return;
+        // in a narrow field round its middle, in a wide one towards the end, past the badge and the name
+        bool slim = wide < 1.8f * h; float d = R(h * (slim ? 1.5f : 1.9f)), at = R(slim ? (wide - d) / 2 : wide - 0.62f * d);
+        t.Add(new Bx { X = right ? x + Rim : x, W = wide, H = h, Clip = true }).Add(new Bx { X = right ? wide - at - d : at, Y = R((h - d) / 2), W = d, H = d, Badge = mark, Faint = 0.16f });
+    }
+
+    // Breaking News still has the block (Nathan, 24 Dec 2026, 15:59: "Badge block, everywhere"): a block in the club's first colour at the
     // side, WIDE enough for the badge or the face on it, and Trim of the second along it. The rest stays dark, so words need no ground of their own.
     // round: the header's own corners inside its outline, 0 where the block doesn't reach them; foot: the lower ones too.
     internal const float Trim = 5;
@@ -249,10 +274,9 @@ internal static partial class HomePlan
         float w = c.W - 2, h = c.H - 2, band = h - rib;
         int face = f.Face;
         bool alone = face == 2 && f.New.Count > 0 || face != 1 && !f.Opp.Team.Is;
-        Blocks(t, w, band, StageBlock(band), f.Us, alone ? null : f.Opp, 7, false);
-        float side = w / 2 - mid;
-        Team(t, f, f.Us, 0, side, band, false, face);
-        if (!alone) Team(t, f, f.Opp, w - side, side, band, true, face);
+        Fields(t, w, band, StageField(w), f.Us, alone ? null : f.Opp, 7, false);
+        Team(t, f, f.Us, 0, StageField(w), band, false, face);
+        if (!alone) Team(t, f, f.Opp, w - StageField(w), StageField(w), band, true, face);
         else if (face == 2) Newcomers(t, f, w, band);
         Middle(t, f, w / 2 - mid, 2 * mid, band, face);
         Ribbon(t, f, band, w, rib);
@@ -260,12 +284,12 @@ internal static partial class HomePlan
 
     private const float StageEdge = 28;
     private static float StageBadge(float h) => Math.Min(170, h - 66);
-    private static float StageBlock(float h) => 2 * StageEdge + StageBadge(h);
+    private static float StageField(float w) => R(w * 0.35f);
 
     private static void Team(Bx t, HomeFacts f, HomeSide s, float x, float w, float h, bool right, int face)
     {
         if (!s.Team.Is) return;
-        const float edge = StageEdge; float d = StageBadge(h), tx = StageBlock(h) + Trim + 21, tw = w - tx - 8;
+        const float edge = StageEdge; float d = StageBadge(h), tx = edge + d + 24, tw = w - tx - 14;
         float At(float from, float wide) => right ? x + w - from - wide : x + from;
         sbyte al = right ? (sbyte)1 : (sbyte)-1;
         t.Add(new Bx { X = At(edge, d), Y = R((h - d) / 2) + (right ? 8 : 0), W = d, H = d, Badge = s.Team });
@@ -276,10 +300,10 @@ internal static partial class HomePlan
         y += 64;
         if (form)
         {
-            const float sq = 25; float fw = FormW(s.Form, sq), sw = s.Place == "" ? 0 : Wide(s.Place, 14.5f) + 6, pw = fw + (fw > 0 && sw > 0 ? 12 : 0) + sw;
-            var p = t.Add(new Bx { X = At(tx, pw), Y = y, W = pw, H = 34 });
-            Form(p, right ? pw - fw : 0, 4.5f, sq, s.Form);
-            if (sw > 0) T(p, right ? 0 : pw - sw, 6.5f, sw, s.Place, 14.5f, Txt, false, al);
+            const float sq = 25; float fw = FormW(s.Form, sq), sw = s.Place == "" ? 0 : Wide(s.Place, 14.5f) + 6, pw = 12 + fw + (fw > 0 && sw > 0 ? 12 : 0) + sw + (sw > 0 ? 4 : 0);
+            var p = Plate(t, At(tx, pw), y, pw, 34);
+            Form(p, right ? pw - 6 - fw : 6, 4.5f, sq, s.Form);
+            if (sw > 0) T(p, right ? 10 : pw - sw - 4, 6.5f, sw, s.Place, 14.5f);
             y += 40;
         }
         if (!low) return;
@@ -289,12 +313,12 @@ internal static partial class HomePlan
             string said = $"{f.KeyMan.Name}, {f.KeySaid}";
             string shortly = $"{Family(f.KeyMan.Name)}, {f.KeySaid}";
             if (Wide(said, 14) > room * 0.62f) said = shortly;
-            float pw = Math.Min(room, 28 + 9 + Wide(said, 14) + 10);
-            var p = t.Add(new Bx { X = At(left, pw), Y = y, W = pw, H = 34 });
-            p.Add(new Bx { Y = 3, W = 28, H = 28, Face = f.KeyMan });
-            T(p, 37, 7, pw - 37, said, 14);
+            float pw = Math.Min(room, 5 + 28 + 9 + Wide(said, 14) + 12);
+            var p = Plate(t, At(left, pw), y, pw, 34);
+            p.Add(new Bx { X = 5, Y = 3, W = 28, H = 28, Face = f.KeyMan });
+            T(p, 42, 7, pw - 48, said, 14);
             p.Add(new Bx { W = pw, H = 34, TipTitle = f.KeyMan.Name, Tip = new() { ("Top for", f.KeySaid) }, Card = () => ManCard(f.KeyMan, $"{f.KeySaid} for {Or(s.Team.Brief, s.Team.Name)}") });
-            left += pw + 18; room -= pw + 18;
+            left += pw + 9; room -= pw + 9;
         }
         Missing(t, s, room, y, (w1) => At(left, w1));
     }
@@ -309,12 +333,12 @@ internal static partial class HomePlan
         {
             said = string.Join(", ", all.Take(n).Select(o => Surname(o)));
             if (n < all.Count) said += n == 0 ? $"{all.Count} out" : $" and {all.Count - n} more";
-            if (Wide(said, z) + 35 <= room) break;
+            if (Wide(said, z) + 48 <= room) break;
         }
-        float pw = Math.Min(room, Wide(said, z) + 35);
-        var p = t.Add(new Bx { X = at(pw), Y = y, W = pw, H = 34 });
-        ReportPlan.Cross(p, 0, 9, 16, Loss);
-        T(p, 25, 7, pw - 25, said, z);
+        float pw = Math.Min(room, Wide(said, z) + 48);
+        var p = Plate(t, at(pw), y, pw, 34);
+        ReportPlan.Cross(p, 9, 9, 16, Loss);
+        T(p, 34, 7, pw - 40, said, z);
         p.Add(new Bx { W = pw, H = 34, TipTitle = "Unavailable", Tip = all.Select(o => (o.Name, Or(string.Join(", ", new[] { o.State == 2 ? "doubtful" : "", o.Why }.Where(q => q != "")), "out"))).ToList(), Card = () => OutCard(s) });
     }
     internal static string Surname(Absent a) => a.State == 0 ? a.Name : Family(a.Name);
@@ -492,7 +516,7 @@ internal static partial class HomePlan
         const float sq = 21;
         float d = Math.Min(96, h - 58), y = R((h - d - 34) / 2), fw = 5 * (sq + 4) - 4;
         float cx = Math.Max(14, 14 + (fw + 12 - d) / 2), block = 2 * cx + d;
-        Blocks(b, w, h, block, f.Us, two ? f.Opp : null, 0, false);
+        Fields(b, w, h, block, f.Us, two ? f.Opp : null, 0, false);
         if (f.Us.Team.Is) b.Add(new Bx { X = cx, Y = y, W = d, H = d, Badge = f.Us.Team });
         if (two) b.Add(new Bx { X = w - cx - d, Y = y, W = d, H = d, Badge = f.Opp.Team });
         void Five(HomeSide s, bool right)

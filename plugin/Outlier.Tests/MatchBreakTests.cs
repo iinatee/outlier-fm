@@ -28,7 +28,7 @@ public class MatchBreakTests
         Said();
         void Inside(string at, Bx b, float iw, float ih)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}"; float top = k.Y, foot = k.Y + k.H; if (!string.IsNullOrEmpty(k.Text) && k.Kids == null) { float mid = (top + foot) / 2; (top, foot) = (mid - k.Size * 0.62f, mid + k.Size * 0.62f); }
                 float left = k.X, right = k.X + k.W; if (!string.IsNullOrEmpty(k.Text) && k.Align == 0) { float mid = (left + right) / 2, wide = Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)) / 2; (left, right) = (mid - wide, mid + wide); }          // words in the middle of a wide box

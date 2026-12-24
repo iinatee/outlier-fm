@@ -12,7 +12,7 @@ public class PressTests
     private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
     private static float Needs(Bx b) => b.Narrow ? HomePlan.Slim(b.Text, b.Size) : Sheet.Wide(b.Text, b.Size, b.Bold);
-    private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => (b.Kids ?? new()).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
+    private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => ((b.Clip ? null : b.Kids) ?? new()).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
     private static string Words(Bx page, string key) => string.Join("|", All(page.Kids.First(k => k.Key == key)).Where(k => !string.IsNullOrEmpty(k.Text)).Select(k => k.Text));
 
     [Theory] [InlineData(2258, 884)] [InlineData(2100, 800)] [InlineData(2560, 900)]
@@ -31,7 +31,7 @@ public class PressTests
             }
         }
         Said();
-        void Inside(string at, Bx b, float iw, float ih) { foreach (var k in b.Kids ?? new()) { Check(k.X >= -1 && k.Y >= -1 && k.X + k.W <= iw + 1 && (b.Scrolls || k.Y + k.H <= ih + 1), $"{at}: {k.Text ?? k.Sig ?? "box"} {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {iw:0}x{ih:0}"); Inside(at, k, k.W, k.H); } }
+        void Inside(string at, Bx b, float iw, float ih) { foreach (var k in (b.Clip ? null : b.Kids) ?? new()) { Check(k.X >= -1 && k.Y >= -1 && k.X + k.W <= iw + 1 && (b.Scrolls || k.Y + k.H <= ih + 1), $"{at}: {k.Text ?? k.Sig ?? "box"} {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {iw:0}x{ih:0}"); Inside(at, k, k.W, k.H); } }
     }
 
     [Fact]

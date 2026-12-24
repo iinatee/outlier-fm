@@ -28,7 +28,7 @@ public class MatchNowTests
         Said();
         void Inside(string at, Bx b, float iw, float ih)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}";
                 Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}");
@@ -75,7 +75,7 @@ public class MatchNowTests
         {
             x += b.X; y += b.Y;
             if (b.Fill != null || b.Text != null || b.Face != null || b.Pic is { Key: not null } && !at.EndsWith("ground")) Check(x + b.W <= px + 1 || x >= px + pw - 1 || y + b.H <= py + 1 || y >= py + ph - 1, $"{at}: {x},{y} {b.W}x{b.H} {b.Text}");
-            foreach (var k in b.Kids ?? new()) Look(k, x, y, at);
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new()) Look(k, x, y, at);
         }
     }
 

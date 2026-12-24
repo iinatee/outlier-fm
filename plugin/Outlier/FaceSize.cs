@@ -13,6 +13,8 @@ internal static class FaceSize
     public const float Large = 44f;   // 0.10.15: a club's badge in a manager's header (badges only: a player's picture is not kept this large)
     public const float Icon = 18f;    // the hover icon after it: 16 and 2 before the name (PlayerIcon.Room)
 
+    public const int Behind = 384;    // points: a badge lying large and faint behind words is drawn out from a copy no wider than this
+
     // The rows' three sizes, which every picture is made in; in any other only once a page asks for it.
     public static readonly float[] All = { Row, Small, Tiny };
 

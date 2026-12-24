@@ -38,7 +38,7 @@ internal static partial class MatchStage
         float cw = played ? CardW : BenchW; season |= !played;
         var card = page.Add(new Bx { Key = "card", X = R((w - cw) / 2), Y = R((h - CardH) / 2), W = cw, H = CardH, Fill = Ground, Edge = 0x56687D, Round = 10, Do = "card" }); float iw = cw - 2;
         // who he is, in his club's colours
-        const float hh = 124; const float block = 148; HomePlan.Blocks(card, iw, hh, block, f.Side(m.Home), null, 9, false);
+        const float hh = 124; float field = R(iw * 0.45f); HomePlan.Fields(card, iw, hh, field, f.Side(m.Home), null, 9, false);
         HomePlan.Ringed(card, 24, 12, 100, m.P, c, 3);
         // how he is, and his mark among all who are on; only what is known of him
         float right = iw - 24; ClubPlan.Arrow(card, right - 26, "man:next", false); ClubPlan.Arrow(card, right - 58, "man:back", true); right -= 76;
@@ -53,8 +53,8 @@ internal static partial class MatchStage
             // long ones have the whole line, and say by themselves what they are about
             if (brief) { T(card, right - 200, my, 110, "Body language", 13.5f, Soft); T(card, right - 90, my - 0.5f, 90, m.Mood, 14.5f, ink, true, 1); } else MatchShapePlan.Mood(card.Add(new Bx { X = right - 200, Y = my - 8, W = 200, H = 38 }), 0, 38, 200, 14.5f, m); }
         if (fit || mood) right -= 216;
-        float x = block + HomePlan.Trim + 4, room = right - x - 16; string name = m.P.Is ? m.P.Name : m.Says, time = played ? MatchNowCard.Time(n, m) : "on the bench"; float big = 36, tw = Wide(time, 14) + 6; while (big > 20 && HomePlan.Slim(name, big) + 8 + 92 + tw + 16 > room) big--;
-        float nw = HomePlan.Slim(name, big) + 8; var plate = card.Add(new Bx { X = x, Y = 14, W = Math.Min(room, Math.Max(nw + 92 + tw + 16, 560)), H = 96 });
+        float x = 144, room = right - x - 16; string name = m.P.Is ? m.P.Name : m.Says, time = played ? MatchNowCard.Time(n, m) : "on the bench"; float big = 36, tw = Wide(time, 14) + 6; while (big > 20 && HomePlan.Slim(name, big) + 8 + 92 + tw + 16 > room) big--;
+        float nw = HomePlan.Slim(name, big) + 8; var plate = HomePlan.Plate(card, x, 14, Math.Min(room, Math.Max(nw + 92 + tw + 16, field - x - 12)), 96);
         HomePlan.Big(plate, 16, 4 + (36 - big) * 0.7f, nw, name, big); string place = m.Pos != 0 ? NowRule.Place(m.Pos) : ""; if (place != "") Pill(plate, 16 + nw + 6, 31, 58, 23, place, Spots.Colour(m.Pos), 13); T(plate, 16 + nw + (place != "" ? 76 : 6), 21, tw, time, 14, Txt).Live = "time";
         ReportPlan.Fit(plate, 16, 61, plate.W - 32, MatchDayPlan.Joined("Number " + m.No, s.Team.Name, k.Roles), 14.5f, Txt);
         Hair(card, 0, hh, iw, 0.14f);
