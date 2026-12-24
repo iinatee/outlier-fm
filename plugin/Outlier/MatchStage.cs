@@ -407,10 +407,10 @@ internal static partial class MatchStage
     private static void Shade(Bx page, float w, float h) => page.Add(new Bx { Key = "shade", W = w, H = h, Fill = 0x070A0E, FillA = 0.66f, Do = "close" });
 
     // While FM shows a replay: what it is of, and the way out of it
-    internal static Bx Skip(string of)
+    internal static Bx Skip(string of, float high = 54)
     {
-        const string press = "Skip replay"; string s = of == "" ? "Replay" : "Replay: " + of; float bw = Wide(press, 15, true) + 44, tw = Wide(s, 14, true) + 4; var page = new Bx { W = 16 + tw + 14 + bw + 8, H = 54 };
-        var t = page.Add(new Bx { Key = "skip", W = page.W, H = page.H, Fill = Dark, FillA = 0.92f, Edge = 0x56687D, Round = 8 }); T(t, 16, 16, tw, s, 14, White, true); MatchDayPlan.Press(t, 30 + tw, 7, bw, 38, press, "skip", true); return page;
+        const string press = "Skip replay"; string s = of == "" ? "Replay" : "Replay: " + of; float bw = Wide(press, 15, true) + 44, tw = Wide(s, 14, true) + 4; var page = new Bx { W = 16 + tw + 14 + bw + 8, H = high };
+        var t = page.Add(new Bx { Key = "skip", W = page.W, H = page.H, Fill = Dark, FillA = 0.92f, Edge = 0x56687D, Round = 8 }); T(t, 16, high / 2 - 11, tw, s, 14, White, true); float ph = high - (high < 50 ? 10 : 16); MatchDayPlan.Press(t, 30 + tw, (high - 2 - ph) / 2, bw, ph, press, "skip", true); return page;
     }
 
     private static void Advice(Bx page, StageFacts f, float x, float y, float w, float h)

@@ -25,7 +25,7 @@ internal static partial class MatchNow
     {
         public VisualElement El, Squad; public readonly List<object> Kept = new(); public Action Undo = () => { }; public float NextFind, NextArea; public bool Told;
         public bool Held; public SIDropdown Chosen, Menu; public ClubAsk A; public int No = -1; public float At;      // Held: FM isn't to hear of this press; Chosen: whose cell it was
-        public VisualElement Host, Rest; public ClubView Skip; public string Says; public float High = 40; public int Down;
+        public VisualElement Host, Rest; public ClubView Skip; public VisualElement Cog; public float Wide, Left, Top; public string Says; public float High = 40; public int Down;
         public float PressedAt = -1, NextPress; public int Presses;
         public VisualElement Banner; public float NextBanner; public bool Aside;             // Banner: FM's own word of a replay, with its button; Aside: out of sight, ours says it
         public void End() { try { Undo(); if (Aside && Banner?.panel != null) Banner.style.translate = StyleKeyword.Null; } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); Rest?.RemoveFromHierarchy(); } catch { } }
@@ -158,10 +158,18 @@ internal static partial class MatchNow
             if (f.Host == null)
             {
                 f.Host = new VisualElement { name = "olr-match-skip", pickingMode = PickingMode.Ignore }; f.Host.style.position = Position.Absolute; ClubStage.Dress(f.Host);
-                f.Skip = new ClubView("olr-match-skip-view", Part, _ => { f.PressedAt = Time.realtimeSinceStartup; f.NextPress = f.Presses = 0; }); f.Host.Add(f.Skip.Root); p.Root.hierarchy.Add(f.Host);
+                f.Skip = new ClubView("olr-match-skip-view", Part, _ => { f.PressedAt = Time.realtimeSinceStartup; f.NextPress = f.Presses = 0; }); f.Host.Add(f.Skip.Root);
             }
+            // beside FM's own cog, in its bar (Nathan 24 Dec 22:22: "skip replay shouldn't be in the middle, have it top right next to the settings cog"): it stands in what holds the bar, over it, so that the press is its own
+            var cog = Broad(p) ? f.Cog?.panel != null ? f.Cog : f.Cog = p.Root.panel?.visualTree.Q("OlrMatchRight", (string)null) : null; if (cog != null && !(cog.worldBound.height > 10)) cog = null;
+            var room = cog?.hierarchy.parent?.hierarchy.parent ?? p.Root; if (room.Pointer == p.Root.Pointer) cog = null; if (f.Host.hierarchy.parent?.Pointer != room.Pointer) { room.hierarchy.Add(f.Host); f.Says = null; }
             var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), bar = f.Squad?.panel != null ? f.Squad.worldBound.y - all.y : all.height - 100 * k;
-            if (f.Says != m.ReplayOf) { f.Says = m.ReplayOf; var b = MatchStage.Skip(f.Says); f.Skip.Zoom = k; f.Skip.Show(b.Zoom(k)); var s = f.Host.style; s.width = b.W * k; s.height = b.H * k; if (Broad(p)) { s.left = (all.width - b.W * k) / 2; s.top = 58 * k; } else { s.left = all.width - (b.W + 24) * k; s.top = bar - (b.H + 12) * k; } s.display = DisplayStyle.Flex; }
+            if (f.Says != m.ReplayOf) { f.Says = m.ReplayOf; float tall = cog != null ? cog.layout.height : 0; var b = cog != null ? MatchStage.Skip(f.Says, tall / k) : MatchStage.Skip(f.Says); f.Skip.Zoom = k; f.Skip.Show(b.Zoom(k)); var s = f.Host.style; s.width = b.W * k; s.height = b.H * k; f.Wide = b.W * k; f.Left = float.NaN; if (cog != null) { } else if (Broad(p)) { s.left = all.width - (b.W + MatchGrid.Side + MatchGrid.RailW + 6) * k; s.top = 58 * k; } else { s.left = all.width - (b.W + 24) * k; s.top = bar - (b.H + 12) * k; } s.display = DisplayStyle.Flex; }
+            if (cog != null)
+            {
+                // the group is wider while it has a button more
+                var at = cog.worldBound; var of = room.worldBound; float left = at.x - of.x - f.Wide - 6 * k, top = at.y - of.y; if (!(Math.Abs(left - f.Left) < 0.5f && Math.Abs(top - f.Top) < 0.5f) && !float.IsNaN(left + top)) { f.Left = left; f.Top = top; f.Host.style.left = left; f.Host.style.top = top; }
+            }
             f.Skip.Pump(3);
         }
         if (f.PressedAt < 0) return;

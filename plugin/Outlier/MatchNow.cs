@@ -299,11 +299,16 @@ internal static partial class MatchNow
         if (p.Host == null) Mount(p);
         foreach (var e in new[] { p.Under, p.Host }) { var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h; }
         p.View.Zoom = k;
-        p.Flat = !grid; if (grid) p.Grid ??= new GridHost(); else { p.Grid?.End(); p.Grid = null; } var (px, py, pw, ph) = grid ? MatchGrid.Hole(w / k, h / k) : MatchStage.Hole(w / k, h / k);
-        if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; s.left = px * k + at.x - o.x; s.top = py * k + at.y - o.y; s.width = pw * k; s.height = ph * k; }
-        var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
+        p.Flat = !grid; if (grid) p.Grid ??= new GridHost(); else { p.Grid?.End(); p.Grid = null; } Lay(p);
         p.Built = false; p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
         Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large{(grid ? ", on the grid" : "")}");
+    }
+    // FM's small pitch and the grass under it, in the place our page leaves open for them
+    private static void Lay(Page p)
+    {
+        if (p.Host == null || !(p.K > 0)) return; float k = p.K, w = p.W, h = p.H; var (px, py, pw, ph) = p.Grid != null ? MatchGrid.Hole(w / k, h / k, _m.Stage.F.Grid.Large) : MatchStage.Hole(w / k, h / k);
+        if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; s.left = px * k + p.Tiles.worldBound.x - o.x; s.top = py * k + p.Tiles.worldBound.y - o.y; s.width = pw * k; s.height = ph * k; }
+        var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
     }
     // The whole screen's height, in the units of FM's page
     private static float High(Page p) => p.Root.panel?.visualTree.worldBound.height is { } high && high > 100 ? high : p.Root.worldBound.height;
