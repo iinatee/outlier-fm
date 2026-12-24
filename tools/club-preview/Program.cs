@@ -17,7 +17,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
-foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()))
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()).Concat(MatchNows.Pages()))
 {
     if (only != null && !name.StartsWith(only)) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
@@ -53,6 +53,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Text != null || b.Scrolls) s.Append("overflow:hidden;");
     o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
     string Pic(Named w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
+    if (b.Pic != null) o.Append($"<img style='width:100%;height:100%' src='data:image/png;base64,{Convert.ToBase64String(Png.Of(b.Pic))}'>");
     if (b.Face != null) o.Append(Pic(b.Face, "f"));
     if (b.Badge != null) o.Append(Pic(b.Badge, "c"));
     if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
@@ -92,4 +93,25 @@ sealed class Svg : IPen
     public void Area(float[] v, uint c, float a) => O.Append($"<polygon points='{P(v)}' fill='{C(c)}' fill-opacity='{a}'/>");
     public void Disc(float x, float y, float r, uint c, float a) => O.Append($"<circle cx='{x}' cy='{y}' r='{r}' fill='{C(c)}' fill-opacity='{a}'/>");
     public void Ring(float x, float y, float r, uint c, float a, float w) => O.Append($"<circle cx='{x}' cy='{y}' r='{r}' fill='none' stroke='{C(c)}' stroke-opacity='{a}' stroke-width='{w}'/>");
+}
+
+// Bx.Pic as a picture file: the dots the other way up, as a page has them
+static class Png
+{
+    internal static byte[] Of(Dots d)
+    {
+        var raw = new byte[d.H * (d.W * 4 + 1)];
+        for (int r = 0; r < d.H; r++) Array.Copy(d.Rgba, (d.H - 1 - r) * d.W * 4, raw, r * (d.W * 4 + 1) + 1, d.W * 4);
+        var z = new MemoryStream(); using (var q = new System.IO.Compression.ZLibStream(z, System.IO.Compression.CompressionLevel.Fastest, true)) q.Write(raw);
+        var o = new MemoryStream(); o.Write(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
+        void Part(string name, byte[] data)
+        {
+            var all = Encoding.ASCII.GetBytes(name).Concat(data).ToArray(); uint c = 0xFFFFFFFF;
+            foreach (byte b in all) { c ^= b; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? c >> 1 ^ 0xEDB88320 : c >> 1; }
+            o.Write(Big(data.Length)); o.Write(all); o.Write(Big((int)~c));
+        }
+        static byte[] Big(int n) => new[] { (byte)(n >> 24), (byte)(n >> 16), (byte)(n >> 8), (byte)n };
+        Part("IHDR", Big(d.W).Concat(Big(d.H)).Concat(new byte[] { 8, 6, 0, 0, 0 }).ToArray()); Part("IDAT", z.ToArray()); Part("IEND", Array.Empty<byte>());
+        return o.ToArray();
+    }
 }

@@ -148,7 +148,7 @@ internal static class TeamHeat
 
     // FM's rows of values as one block of numbers. An array of two dimensions has no type in the interop DLLs: its size and what it holds
     // are read as they lie there (16 bytes of head, where its sizes are, how many it holds, then the values; seen in Nathan's 0.7.58 log)
-    private static float[] Read(TypedValue v, out int across, out int along)
+    internal static float[] Read(TypedValue v, out int across, out int along)
     {
         across = along = 0;
         var rows = v?.Get()?.TryCast<Il2CppSystem.Collections.Generic.List<TypedValue>>();

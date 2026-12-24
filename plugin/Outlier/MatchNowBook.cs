@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// The match page's memory. FM gives a match in lists that come again and again, each time with nothing in it at first; what has been said once
+// stays here until something else is said, so nothing on the page is ever blank between two of them (Nathan 23 Dec 2026 22:34: "The menu keeps
+// flashing when playing the match"). It also keeps when each thing happened: FM's own list of incidents may be empty while a match is on. No
+// Unity or FM types here (tests: MatchNowTests.cs).
+
+// What FM has said about a player in one of its lists: NaN, "" and null where it hasn't
+internal sealed class NowSaid
+{
+    public int No, Pos, Rec = -1; public Named P = new(); public string Shirt = "", Mood = "", Doing = "";
+    public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();
+    public double Rating = double.NaN, Goals = double.NaN, Assists = double.NaN, On = double.NaN, Off = double.NaN, Fit = double.NaN, MoodLevel = double.NaN;
+    public bool? Yellow, Red, Hurt;
+    public object Row;                                                        // FM's own of it
+}
+
+internal sealed class NowBook
+{
+    private readonly NowFacts _f;
+    private readonly Dictionary<int, NowMan>[] _men = { new(), new() };
+    private readonly Dictionary<(bool Home, int No, NowKind What), int> _had = new();
+    private readonly List<(bool Home, int No, NowKind What, int Nth, int Minute)> _when = new();
+    private readonly List<NowEvent> _told = new();
+
+    public NowBook(NowFacts f) { _f = f; }
+
+    // The eleven as FM has them now. Fewer than seven, or one without his number yet: that list isn't all there
+    public bool Pitch(bool home, IReadOnlyList<NowSaid> rows)
+    {
+        foreach (var r in rows) if (r.No > 0) Take(home, r);
+        if (rows.Count < 7 || rows.Any(r => r.No <= 0)) return false;
+        var s = _f.Of(home); var all = _men[home ? 0 : 1];
+        var on = rows.Select(r => all[r.No]).Distinct().OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).ToList();
+        s.Men.Clear(); s.Men.AddRange(on.Take(11));
+        s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No));
+        return true;
+    }
+
+    // All of a side's: their marks, who came on and who went off
+    public void Squad(bool home, IReadOnlyList<NowSaid> rows) { foreach (var r in rows) if (r.No > 0) Take(home, r); }
+
+    private void Take(bool home, NowSaid r)
+    {
+        var all = _men[home ? 0 : 1];
+        if (!all.TryGetValue(r.No, out var m)) all[r.No] = m = new NowMan { No = r.No, Home = home };
+        if (r.P.Is || r.P.Ref != null && !m.P.Is) m.P = r.P;
+        if (r.Shirt != "") m.Shirt = r.Shirt;
+        if (r.Pos != 0) m.Pos = r.Pos;
+        if (r.Rec >= 0) m.Rec = r.Rec;
+        for (int i = 0; i < m.V.Length; i++) if (!double.IsNaN(r.V[i])) m.V[i] = r.V[i];
+        if (NowRule.Mark(r.Rating) is > 0 and var mark) m.Rating = mark;
+        if (r.On > 0) m.On = (int)r.On;
+        if (r.Off > 0) m.Off = (int)r.Off;
+        if (!double.IsNaN(r.Fit)) m.Fit = r.Fit;
+        if (!double.IsNaN(r.MoodLevel)) m.MoodLevel = (int)r.MoodLevel;
+        if (r.Mood != "") m.Mood = r.Mood;
+        if (r.Doing != "") m.Doing = r.Doing;
+        if (r.Hurt == true) m.Hurt = true;
+        if (r.Goals >= 0) { m.Goals = (int)r.Goals; Count(home, m, NowKind.Goal, m.Goals); }
+        if (r.Assists >= 0) m.Assists = (int)r.Assists;
+        if (r.Yellow is { } y) { m.Yellow = y; Count(home, m, NowKind.Yellow, y ? 1 : 0); }
+        if (r.Red is { } d) { m.Red = d; Count(home, m, NowKind.Red, d ? 1 : 0); }
+    }
+
+    // One more than there was happened just now; what there was as we first looked happened some time before
+    private void Count(bool home, NowMan m, NowKind what, int n)
+    {
+        var k = (home, m.No, what); bool first = !_had.TryGetValue(k, out int had);
+        if (!first && n == had) return;
+        if (n < had) _when.RemoveAll(w => w.Home == home && w.No == m.No && w.What == what && w.Nth > n);      // taken back
+        for (int i = had + 1; i <= n; i++) _when.Add((home, m.No, what, i, first && _f.Minute > 1 ? -1 : Math.Max(1, _f.Minute)));
+        _had[k] = n;
+    }
+
+    // FM's list of what happened to one side
+    public void Told(bool home, IEnumerable<NowEvent> l) { _told.RemoveAll(e => e.Home == home); _told.AddRange(l.Where(e => e.Minute >= 0 && e.Who != "")); }
+
+    // FM's own word for what it lists; what it doesn't, from the players; the changes from the minutes they came on
+    public void Events()
+    {
+        var all = new List<NowEvent>(_told);
+        foreach (bool home in new[] { true, false })
+        {
+            foreach (var g in _when.Where(w => w.Home == home).GroupBy(w => (w.No, w.What)))
+            {
+                var m = _men[home ? 0 : 1][g.Key.No];
+                // a second yellow card is a red one in FM's list
+                int known = _told.Count(e => e.Home == home && e.Who == m.Says && (e.Kind == g.Key.What || g.Key.What == NowKind.Goal && e.Kind == NowKind.Pen));
+                foreach (var w in g.OrderBy(w => w.Nth).Skip(known)) if (w.Minute >= 0) all.Add(new NowEvent { Home = home, Minute = w.Minute, Kind = w.What, Who = m.Says });
+            }
+            all.AddRange(NowRule.Changes(_f.Of(home), home));
+        }
+        _f.Events.Clear(); _f.Events.AddRange(all.OrderBy(e => e.Minute));
+    }
+}

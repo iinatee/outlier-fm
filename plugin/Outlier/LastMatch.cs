@@ -173,7 +173,7 @@ internal static class LastMatch
         catch (Exception x) { Fault("pass map", x); return true; }
     }
 
-    private static IReadOnlyList<(int, float)> PassesOf(FMPassMapPanel.PlayerDataPoint d)
+    internal static IReadOnlyList<(int, float)> PassesOf(FMPassMapPanel.PlayerDataPoint d)
     {
         var list = d.Passes; var to = new List<(int, float)>();
         if (list == null) return to;

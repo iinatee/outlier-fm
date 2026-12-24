@@ -127,6 +127,11 @@
     <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
     <Compile Include="../Outlier/SetPieceKinds.cs" Link="Plugin/SetPieceKinds.cs" />
     <Compile Include="../Outlier/LastMatchPlan.cs" Link="Plugin/LastMatchPlan.cs" />
+    <Compile Include="../Outlier/MatchNowFacts.cs" Link="Plugin/MatchNowFacts.cs" />
+    <Compile Include="../Outlier/MatchNowPlan.cs" Link="Plugin/MatchNowPlan.cs" />
+    <Compile Include="../Outlier/MatchNowBook.cs" Link="Plugin/MatchNowBook.cs" />
+    <Compile Include="../Outlier/MatchNowCard.cs" Link="Plugin/MatchNowCard.cs" />
+    <Compile Include="../../tools/club-preview/MatchNows.cs" Link="Preview/MatchNows.cs" />
     <Compile Include="../Outlier/TeamHeatPlan.cs" Link="Plugin/TeamHeatPlan.cs" />
     <Compile Include="../Outlier/LayoutGuard.cs" Link="Plugin/LayoutGuard.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />

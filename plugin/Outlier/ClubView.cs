@@ -28,9 +28,14 @@ internal sealed class ClubView
         public readonly List<(string Pick, VisualElement El, VisualElement Bar)> Picks = new();
         public ScrollView Scroll;
         public readonly List<Later> Lazy = new();
+        public readonly Dictionary<string, Lively> Live = new();     // what may change in it without its being made again (Bx.Live)
+        public readonly List<Texture2D> Pics = new();                // its own pictures (Bx.Pic)
+        public Bx Now;             // said again while it was still being made: what is live in it is put right once it stands
         public float At;           // where the list was scrolled to
         public int AtLooks;
     }
+
+    private sealed class Lively { public VisualElement El; public TextElement Words; public string Text; public float X, Y, W, H, FillA; public uint? Fill; public uint Ink; }
 
     // A long list: its rows are made as they come near what is in view, a screen ahead
     private sealed class Later
@@ -69,21 +74,7 @@ internal sealed class ClubView
     public void Show(Bx page)
     {
         BlackBox.Made(_part);
-        foreach (var b in page.Kids)
-        {
-            string sig = Sign(b);
-            int at = _making.FindIndex(m => m.Key == b.Key);
-            if (at >= 0)
-            {
-                if (_making[at].T.Sig == sig) continue;
-                Drop(_making[at].T);
-                _making.RemoveAt(at);
-            }
-            if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) continue;
-            var t = new Tile { Sig = sig, Key = b.Key };
-            t.Left.Enqueue((null, b));
-            _making.Add((b.Key, t));
-        }
+        foreach (var b in page.Kids) Take(b);
         // a tile this page is without goes once the others are there
         _over = _shown.Keys.Where(k => !page.Kids.Exists(b => b.Key == k)).ToList();
         for (int i = _making.Count - 1; i >= 0; i--) if (!page.Kids.Exists(b => b.Key == _making[i].Key)) { Drop(_making[i].T); _making.RemoveAt(i); }
@@ -91,6 +82,43 @@ internal sealed class ClubView
         // another row chosen: nothing is made again for it
         _picked = new HashSet<string>((page.Pick ?? "").Split('\n'));
         foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
+    }
+
+    // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
+    public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
+    public bool Has(string key) => _shown.ContainsKey(key);
+
+    private void Take(Bx b)
+    {
+        string sig = Sign(b);
+        int at = _making.FindIndex(m => m.Key == b.Key);
+        if (at >= 0)
+        {
+            if (_making[at].T.Sig == sig) { if (_making[at].T.Live.Count > 0 || _making[at].T.Now != null || b.Any(q => q.Live != null)) _making[at].T.Now = b; return; }
+            Drop(_making[at].T);
+            _making.RemoveAt(at);
+        }
+        if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { if (was.Live.Count > 0) Fresh(was, b); return; }
+        var t = new Tile { Sig = sig, Key = b.Key };
+        t.Left.Enqueue((null, b));
+        _making.Add((b.Key, t));
+    }
+
+    // What is live in a tile, put on the elements that are there; only what is another than it was
+    private static void Fresh(Tile t, Bx b)
+    {
+        if (b.Live != null && t.Live.TryGetValue(b.Live, out var l))
+        {
+            var s = l.El.style;
+            if (l.Words != null && b.Text != l.Text) l.Words.text = l.Text = b.Text;
+            if (l.Words != null && b.Ink != l.Ink) { l.Ink = b.Ink; s.color = Hex(b.Ink); }
+            if (b.X != l.X) s.left = l.X = b.X;
+            if (b.Y != l.Y) s.top = l.Y = b.Y;
+            if (b.W != l.W) s.width = l.W = b.W;
+            if (b.H != l.H) s.height = l.H = b.H;
+            if (b.Fill != l.Fill || b.FillA != l.FillA) { l.Fill = b.Fill; l.FillA = b.FillA; s.backgroundColor = b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0); }
+        }
+        if (b.Kids != null) foreach (var k in b.Kids) Fresh(t, k);
     }
 
     private List<string> _over = new();
@@ -143,8 +171,10 @@ internal sealed class ClubView
                 if (t.Scroll != null && old.Scroll != null && t.List == old.List && old.Scroll.scrollOffset.y is > 0.5f and var y) { t.At = y; _scrolling.Add(t); }
                 Drop(old);
             }
+            if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
             t.El.style.display = DisplayStyle.Flex;
             _shown[key] = t;
+            if (key == "ground") t.El.SendToBack();                          // what all the others lie on, made again after them (a club's colour that came late)
             if (key != "menu" && _shown.TryGetValue("menu", out var menu)) menu.El.BringToFront();    // an open drop-down stays over a tile made again
             if (Stopwatch.GetTimestamp() >= until) break;
         }
@@ -187,6 +217,8 @@ internal sealed class ClubView
         foreach (var i in t.Icons) PlayerIcon.Gone(i);
         foreach (var e in t.Tips) Tip.Gone(e);
         t.Icons.Clear(); t.Tips.Clear();
+        foreach (var x in t.Pics) try { UnityEngine.Object.Destroy(x); } catch { }
+        t.Pics.Clear();
         try { t.El?.RemoveFromHierarchy(); } catch { }
     }
 
@@ -196,10 +228,15 @@ internal sealed class ClubView
     private static void Sign(StringBuilder s, Bx b)
     {
         void Of(char c, Named w) { if (w != null) s.Append(c).Append(w.Name).Append(w.Ref != null ? '+' : '-').Append(w.Raw?.Length ?? 0); }
-        s.Append('[').Append(b.X).Append(',').Append(b.Y).Append(',').Append(b.W).Append(',').Append(b.H);
-        if (b.Fill is { } f) s.Append('f').Append(f).Append('/').Append(b.FillA);
+        if (b.Live != null) { s.Append("[~").Append(b.Live); if (b.Text != null) s.Append('t').Append(b.Size).Append(b.Bold ? 'b' : ' '); }
+        else
+        {
+            s.Append('[').Append(b.X).Append(',').Append(b.Y).Append(',').Append(b.W).Append(',').Append(b.H);
+            if (b.Fill is { } f) s.Append('f').Append(f).Append('/').Append(b.FillA);
+            if (b.Text != null) s.Append('t').Append(b.Text).Append('|').Append(b.Size).Append('|').Append(b.Ink).Append(b.Bold ? 'b' : ' ');
+        }
+        if (b.Pic != null) s.Append('#').Append(b.Pic.Key);
         if (b.Edge is { } e) s.Append('e').Append(e);
-        if (b.Text != null) s.Append('t').Append(b.Text).Append('|').Append(b.Size).Append('|').Append(b.Ink).Append(b.Bold ? 'b' : ' ');
         Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
@@ -235,6 +272,8 @@ internal sealed class ClubView
         bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null;       // an icon's Tip: who it is, where FM's card doesn't come
         if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
 
+        if (b.Live != null) t.Live[b.Live] = new Lively { El = e, Words = b.Text != null ? e as TextElement ?? e.TryCast<TextElement>() : null, Text = b.Text, X = b.X, Y = b.Y, W = b.W, H = b.H, Fill = b.Fill, FillA = b.FillA, Ink = b.Ink };
+        if (b.Pic is { } dots) Dotted(t, e, dots);
         if (b.Plate && b.Text != null) Plate(e, b);
         if (b.Art != null) Picture(e, ClubArt.Get(b.Art));
         if (b.Shirt is { Pic: not null } own) FmShirt(e, own);
@@ -357,6 +396,16 @@ internal sealed class ClubView
         if (t == null) return;
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(t));
         e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(BackgroundSizeType.Contain));
+    }
+
+    // A picture of our own numbers, as large as the box
+    private static void Dotted(Tile t, VisualElement e, Dots d)
+    {
+        var x = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false, false) { name = "olr-dots", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        t.Pics.Add(x);
+        x.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)d.Rgba); x.Apply(false, true);
+        e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(x));
+        e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(new Length(100, LengthUnit.Percent), new Length(100, LengthUnit.Percent)));
     }
 
     // FM's own picture of a shirt, loaded by FM's image as in its Upcoming Match (OppReport reads there which it is)
