@@ -155,7 +155,7 @@ internal static partial class MatchNow
     private static void Leave()
     {
         if (_p is not { } p) return;
-        _p = null; Take(p); MatchGround.End();
+        _p = null; Take(p); MatchGround.Rest();
     }
     private static void Take(Page p)
     {
@@ -168,7 +168,7 @@ internal static partial class MatchNow
 
     public static void Tick(float now)
     {
-        MatchSmooth.Tick(); if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = _last = null; } return; }         // Serve began it, without a page of ours to end it with
+        MatchSmooth.Tick(); if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = _last = null; } if (MatchGround.Holds && !MatchMode.Live) MatchGround.End(); return; }         // Serve began it, without a page of ours to end it with
         try
         {
             // FM says once that it opened this page: ours must not leave it for good over a moment out of the tree, or a match that starts slowly
@@ -181,7 +181,7 @@ internal static partial class MatchNow
             if (_m == null) { Begin(p, now); if (_m == null) return; }
             Read(p, _m, now);
             Bar(p, _m, now);
-            Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, now);
+            Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F.Home, now);
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
