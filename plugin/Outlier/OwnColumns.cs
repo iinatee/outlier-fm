@@ -44,7 +44,7 @@ internal static class OwnColumns
 
     private static readonly string[] AreaIn = { "olr-in-number", "olr-in-said" };
 
-    private sealed class Col { public int Index; public string Id, Head; public float Room = float.NaN, Wide; public bool Cells; public Kind Kind; public string[] In; }
+    private sealed class Col { public int Index; public string Id, Head; public float Room = float.NaN, Wide; public bool Cells; public Kind Kind; public string[] In; public int Next; }
     private sealed class Slot
     {
         public VisualElement E, Host;
@@ -69,7 +69,8 @@ internal static class OwnColumns
         public StreamedTable Table;
         public readonly List<Col> Cols = new();
         public readonly Dictionary<IntPtr, Slot> Slots = new();
-        public int ColCount = -1, View, Frames, ScaleVer = -1, Said, First;
+        public int ColCount = -1, View, Frames, ScaleVer = -1, Said;
+        public readonly OwnRule.Round Round = new();
         public float Hot, NextLook, ColsAt = -100f;
         public uint LookVer;
         public bool Told, Page;
@@ -264,7 +265,7 @@ internal static class OwnColumns
         if (!t.Table.areAncestorsAndSelfDisplayed) return true;
         uint ver = Ui.Ver(t.Table);
         bool changed = ver == 0 || ver != t.LookVer, fresh = t.ScaleVer != Scale.Version;
-        if (!changed && !fresh && now >= t.Hot) return true;                 // nothing on this panel has changed since the last look
+        if (!changed && !fresh && now >= t.Hot && (t.Told || t.Cols.Count == 0)) return true;                 // nothing on this panel has changed since the last look
         bool moved = changed && Scrolled(t, now);
         if (!fresh && !moved && now >= t.Hot && now < t.NextLook) return true;
         t.NextLook = now + 0.1f;
@@ -273,22 +274,15 @@ internal static class OwnColumns
         {
             string was = Names(t);
             if (!Columns(t, now)) return true;
-            if (Names(t) != was || t.Other || t.Rows.Count == 0 && t.View != 0) { Clear(t); StandList(t); t.First = 0; t.Said = 0; t.Fitted = 0; t.Told = false; t.Sample = ""; t.Hot = now + 1.5f; }
+            if (Names(t) != was || t.Other || t.Rows.Count == 0 && t.View != 0) { Clear(t); StandList(t); t.Round.Drop(); t.Said = 0; t.Fitted = 0; t.Told = false; t.Sample = ""; t.Hot = now + 1.5f; }
         }
-        if (fresh) { t.ScaleVer = Scale.Version; foreach (var s in t.Slots.Values) s.Raw = null; }
+        if (fresh) { t.ScaleVer = Scale.Version; t.Round.Drop(); foreach (var s in t.Slots.Values) s.Raw = null; }
         Heads(t);
         Field(t, now);
-        // from the column the last look stopped at, round them once
-        bool all = true;
+        // one round of them, over as many looks as it takes
         int n = t.Cols.Count;
-        for (int k = 0; k < n; k++)
-        {
-            int i = (t.First + k) % n;
-            if (!t.Cols[i].Cells || Column(t, t.Cols[i], until)) continue;
-            t.First = i; all = false; break;
-        }
-        if (all) all = Stands(t, until);
-        if (all) t.LookVer = ver; else t.Hot = Mathf.Max(t.Hot, now + 0.1f);   // the rest next frame
+        bool all = t.Round.Go(n, ver, i => !t.Cols[i].Cells || Column(t, t.Cols[i], until), () => Stands(t, until));
+        if (all) t.LookVer = t.Round.Ver; else t.Hot = Mathf.Max(t.Hot, now + 0.1f);   // the rest next frame
         if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in, {t.Fitted} texts made smaller to fit{Cut(t)}; {Stood(t)}; {t.Sample}"); }
         return true;
     }
@@ -458,12 +452,13 @@ internal static class OwnColumns
     {
         if (col.Index >= t.Table.m_columns.Count) return true;
         int n = Cells(t, col.Index, out var cells, out var rows);
-        for (int i = 0; i < n && i < 400; i++)
+        for (; col.Next < n && col.Next < 400; col.Next++)
         {
             if (Stopwatch.GetTimestamp() > until) return false;
-            var e = CellAt(col.Index, i, cells, rows);
-            if (e != null) One(t, col, e, i);
+            var e = CellAt(col.Index, col.Next, cells, rows);
+            if (e != null) One(t, col, e, col.Next);
         }
+        col.Next = 0;
         return true;
     }
 

@@ -53,6 +53,25 @@ internal static class OwnRule
     // So few letters that they fit whatever they are: not worth measuring
     internal static bool Short(string text, float room) => text.Length * 11f <= room;
 
+    // One round of a table's columns and then how they stand, over as many frames as the time allowed makes it. A round that had to
+    // fit in one frame never ended in a view with many columns of ours, so nothing was put in place there (Profile in 0.21.6).
+    internal sealed class Round
+    {
+        private int _at, _of; private bool _on;
+        public uint Ver;                                                      // the panel's version when the round began
+
+        public void Drop() => _on = false;
+        // part and last answer false when their time is up. True: the round is over, the next call begins another.
+        public bool Go(int n, uint ver, Func<int, bool> part, Func<bool> last)
+        {
+            if (!_on || n != _of) { _on = true; _at = 0; _of = n; Ver = ver; }
+            for (; _at < n; _at++) if (!part(_at)) return false;
+            if (!last()) return false;
+            _on = false;
+            return true;
+        }
+    }
+
     internal static Book Read(string text)
     {
         var b = new Book();
