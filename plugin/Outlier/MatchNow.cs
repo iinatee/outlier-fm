@@ -96,7 +96,7 @@ internal static partial class MatchNow
     internal sealed class Match
     {
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
-        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public SetFor Set; public float SetAt = -1; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
+        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public Feed<RoleOf> Roles; public bool RolesTold; public SetFor Set; public float SetAt = -1; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
@@ -110,10 +110,10 @@ internal static partial class MatchNow
         public SideOf Of(bool home) => S[home ? 0 : 1];
         public void Mark(params string[] parts) { foreach (string p in parts) New.Add(p); }
         // everything as it is now: play has stopped, or a page of ours comes up
-        public void Hurry() { foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.Hurry(); Table?.Hurry(); Scores?.Hurry(); foreach (var s in S) { s.Pitch?.Hurry(); s.Squad?.Hurry(); s.NetAt = -100; } }
+        public void Hurry() { foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.Hurry(); Table?.Hurry(); Scores?.Hurry(); Roles?.Hurry(); foreach (var s in S) { s.Pitch?.Hurry(); s.Squad?.Hurry(); s.NetAt = -100; } }
         public void End()
         {
-            Stage?.End(); Set?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); Scores?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
+            Stage?.End(); Set?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); Scores?.End(); Roles?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
             foreach (var s in S) { s.Pitch?.End(); s.Squad?.End(); s.Heat.One?.End(); s.Heat.Who?.End(); s.Incidents?.End(); s.Owners?.End(); }
         }
     }
@@ -409,7 +409,7 @@ internal static partial class MatchNow
                 a.Ask(s.Team, "KitForMatch.TextBackgroundColour", x => { if (ClubAsk.Colour(x) is { } c && c != d.One) { d.One = c; Coloured(m, home); All(MatchStage.Parts); } }, false, kit);
                 a.Ask(s.Team, "KitForMatch.ForegroundColour", x => { if (ClubAsk.Colour(x) is { } c && c != d.Two) { d.Two = c; All("pitch"); } }, false, kit);
             }, false, at);
-            s.Pitch = new($"{which.ToLowerInvariant()} side's figures", 2.5f, () => s.At, Man); s.Squad = new($"{which.ToLowerInvariant()} side's ratings", 3f, () => s.At, Mate);
+            s.Pitch = new($"{which.ToLowerInvariant()} side's figures", 2.5f, () => s.At, Man); s.Squad = new($"{which.ToLowerInvariant()} side's ratings", 3f, () => s.At, home == f.OursHome ? Mate : Theirs);
             m.Lists.List(v, "PlayerMatchStatsOnPitch", l => s.Pitch.Come(l), at, 11);
             // your own as FM's squad bar has them (0.20 asked the list below for them too, and that knows a player's number and little more)
             List<TypedValue> eleven = null, bench = null;
@@ -434,6 +434,7 @@ internal static partial class MatchNow
                 m.Shots.Num(v, cell + "SubjectStatValue", x => { d.Shots[k] = ((int)x, d.Shots[k].Xg); m.Mark("shots"); }, at); m.Shots.Num(v, cell + "XgValue", x => { d.Shots[k] = (d.Shots[k].N, x); m.Mark("shots"); }, at);
             }
         }
+        if (GridOn) { m.Roles = new("your roles", 5f, () => m.At, Placed); m.Lists.List(v, "Tactic.TacticalPositionsCombined", l => { if (l.Count > 0) m.Roles.Come(l); }, m.At, 11); }
         m.Table = new("the live table", 8f, () => m.At, (q, u, row) => Club(q, u, row, m)); m.Lists.List(v, "MatchLiveLeagueTable", l => m.Table.Come(l), m.At, 30);
         if (GridOn)
         {
@@ -472,6 +473,25 @@ internal static partial class MatchNow
         a.Named(row, "Person", q.P, 0, true, null, v => q.Who = v); a.Text(row, "Person.ShirtName", x => q.Shirt = x);
         if (GridOn) { a.Text(row, "Person.PositionCombinedString", x => q.Plays = NowRule.Plain(x)); u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => q.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", n => q.MoodLevel = n); }
         return q;
+    }
+    // One place of your tactic: whose it is and which role he has with the ball, on every page of the match alike (to 0.23.0 roles were read off Tactics alone, so the
+    // column was there after that page had been opened, and gone again after the break)
+    internal sealed class RoleOf { public int No = -1; public double Role = double.NaN; }
+    private static RoleOf Placed(ClubAsk a, Pulse u, TypedValue row)
+    {
+        var q = new RoleOf(); u.Num(row, "MatchPlayer.SquadNumber", n => q.No = (int)n); u.Num(row, "IPRole", n => q.Role = n); return q;
+    }
+    private static void Roles(Match m, float now, long until, bool seen)
+    {
+        if (m.Roles is not { } r) return; int was = r.Version; r.Tick(now, until, m, seen); if (r.Version == was || r.Rows.Count < 7) return; bool other = false; var us = m.F.Of(m.F.OursHome);
+        foreach (var q in r.Rows) if (q.No > 0 && RoleNames.Short(q.Role) is { } s && (us.Men.Find(x => x.No == q.No) ?? us.Rest.Find(x => x.No == q.No)) is { } man) { man.RoleId = q.Role; if (man.Role != s) { man.Role = s; other = true; } }
+        if (!m.RolesTold && r.Rows.All(q => q.No > 0)) { m.RolesTold = true; Note("your roles: " + string.Join(", ", r.Rows.Select(q => $"{q.No} {RoleNames.Short(q.Role) ?? "? " + q.Role}"))); }
+        if (other) m.Mark("pitch");
+    }
+    // One of theirs: FM never says his mark, his condition or his mood in this list (0.23.0 asked 161 questions for them every three seconds, all match, for nothing)
+    private static NowSaid Theirs(ClubAsk a, Pulse u, TypedValue row)
+    {
+        var q = new NowSaid { Row = row }; a.Num(row, "SquadNumber", n => q.No = (int)n); a.Named(row, "Person", q.P, 0, true, null, v => q.Who = v); a.Text(row, "Person.ShirtName", x => q.Shirt = x); if (GridOn) a.Text(row, "Person.PositionCombinedString", x => q.Plays = NowRule.Plain(x)); return q;
     }
     private static NowRow Club(ClubAsk a, Pulse u, TypedValue row, Match m)
     {
@@ -553,6 +573,7 @@ internal static partial class MatchNow
             if (s.Pitch.Version == m.Seen[i] && s.Squad.Version == m.Seen[2 + i]) continue;
             m.Mark("book" + i);
         }
+        Roles(m, now, until, seen);
         if (m.Scores is { } grounds) { int was = grounds.Version; grounds.Tick(now, until, m, seen); if (grounds.Version != was) { f.Scores.Clear(); f.Scores.AddRange(grounds.Rows.Where(r => r.Home.Is && r.Away.Is)); m.Mark("scores"); } }
         int table = m.Table.Version; m.Table.Tick(now, until, m, seen); if (m.Table.Version != table) m.Mark("table", "band");
         for (int i = 0; i < 2; i++)
@@ -571,7 +592,7 @@ internal static partial class MatchNow
     {
         if (_last is not { } l || m.F.Minute < 0) return; _last = null;
         try { if (l.F.Minute > m.F.Minute || l.S[0].Team?.Equals(m.S[0].Team) != true || l.S[1].Team?.Equals(m.S[1].Team) != true) return; } catch { return; }
-        m.Book.Before(l.Book); for (int i = 0; i < 2; i++) m.F.Of(i == 0).Net ??= l.F.Of(i == 0).Net; m.Level ??= l.Level; m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
+        m.Book.Before(l.Book); m.F.Before(l.F); for (int i = 0; i < 2; i++) if (m.S[i].Told.Count == 0) m.S[i].Told = l.S[i].Told; m.Mark(MatchStage.Parts); m.Mark(MoreParts); m.Level ??= l.Level; m.Grown.InsertRange(0, l.Grown.Where(q => m.Grown.Count == 0 || q.Minute < m.Grown[0].Minute)); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
     }
 
     // Where the bar's list doesn't answer, each of yours by himself, as FM's own condition cell in a match asks for him

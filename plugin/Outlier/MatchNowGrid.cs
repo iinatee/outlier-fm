@@ -37,9 +37,9 @@ internal static partial class MatchNow
     {
         public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided;      // Again: something was chosen: the whole page looks at itself again
         public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
-        public VisualElement Bar, Tweaks, Tactic; public float NextLook; public readonly List<object> Kept = new();
+        public VisualElement Bar, Tweaks, Tactic, Button, Drop; public float NextLook, NextStats; public readonly List<object> Kept = new();
         public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = true; }
-        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; }
+        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; Figures(this, null, 0); }
     }
     // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
     private static readonly string[] Everyone = { "hteam", "ateam", "best" };
@@ -86,7 +86,7 @@ internal static partial class MatchNow
 
     private static void Strip(Page p, Match m, Foot f, float now)
     {
-        if (!Broad(p)) { if (p.Grid is { } was) { Aside(was, false); foreach (var q in new[] { was.Strip, was.Left, was.Right, was.Pages }) q.Show(false); } return; } p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
+        if (!Broad(p)) { if (p.Grid is { } was) { Aside(was, false); if (was.Button != null || was.Drop != null) Figures(was, null, now); foreach (var q in new[] { was.Strip, was.Left, was.Right, was.Pages }) q.Show(false); } return; } p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
         var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
         float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= h is > 26 and < 140;
         if (!there) { Aside(g, false); l.Show(false); return; }
@@ -143,12 +143,26 @@ internal static partial class MatchNow
         if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
     }
 
+    // The match's figures stand in our panel at the right: FM's button for them and what it opens lay under it, a second time (0.23.0). grid null: both back
+    private static void Figures(GridHost g, VisualElement tree, float now)
+    {
+        static void Away(VisualElement e, bool drop, bool on)
+        {
+            if (e?.panel == null) return; var s = e.style; if (drop) { s.translate = on ? new StyleTranslate(new Translate(0, -4000)) : StyleKeyword.Null; return; }
+            if (on) { s.maxWidth = 0; s.overflow = Overflow.Hidden; s.marginRight = 0; s.borderLeftWidth = s.borderRightWidth = 0; } else { s.maxWidth = StyleKeyword.Null; s.overflow = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; s.borderLeftWidth = s.borderRightWidth = StyleKeyword.Null; }
+        }
+        if (tree == null) { try { Away(g.Button, false, false); Away(g.Drop, true, false); } catch { } g.Button = g.Drop = null; return; }
+        if (now < g.NextStats || g.Button?.panel != null && g.Drop?.panel != null) return; g.NextStats = now + 0.5f;
+        if (g.Button?.panel == null && tree.Q("stats-visible", (string)null) is { } b) Away(g.Button = b, false, true); if (g.Drop?.panel == null && tree.Q((string)null, "olr-stats-drop") is { } d) Away(g.Drop = d, true, true);
+    }
+
     // ---- beside a highlight -----------------------------------------------------------------------------------------------------------------------------------------------
 
     private static void Beside(Page p, Match m, float now)
     {
-        if (p.Grid is not { } g || !Broad(p) || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && !m.Replay && p.Root.areAncestorsAndSelfDisplayed;
+        if (p.Grid is not { } g || !Broad(p) || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && p.Root.areAncestorsAndSelfDisplayed;
         if (!alone) { g.Alone = -1; g.Left.Show(false); g.Right.Show(false); return; }
+        Figures(g, p.Root.panel?.visualTree, now);
         if (g.Alone < 0) { g.Alone = now; g.Left.New = g.Right.New = true; g.Left.At = g.Right.At = 0; } if (now - g.Alone < 0.15f) return;      // between two of FM's screens there is nothing to stand beside
         if (f.Grid.Left == "set" && !f.Grid.HideLeft) { g.Set ??= new MatchSet(p.Panel, Part); if (g.Set.Tick(now, f, m.Figures is { Rounds: > 0 } ? f.Waits : null)) { g.Left.New = true; g.Left.At = 0; f.Waiting = string.Join(", ", SetRule.Waits(f.Set)); } }
         var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f)) { g.Left.Show(false); g.Right.Show(false); return; }

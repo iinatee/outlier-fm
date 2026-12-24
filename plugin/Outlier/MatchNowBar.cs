@@ -27,7 +27,8 @@ internal static partial class MatchNow
         public bool Held; public SIDropdown Chosen, Menu; public ClubAsk A; public int No = -1; public float At;      // Held: FM isn't to hear of this press; Chosen: whose cell it was
         public VisualElement Host, Rest; public ClubView Skip; public string Says; public float High = 40; public int Down;
         public float PressedAt = -1, NextPress; public int Presses;
-        public void End() { try { Undo(); } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); Rest?.RemoveFromHierarchy(); } catch { } }
+        public VisualElement Banner; public float NextBanner; public bool Aside;             // Banner: FM's own word of a replay, with its button; Aside: out of sight, ours says it
+        public void End() { try { Undo(); if (Aside && Banner?.panel != null) Banner.style.translate = StyleKeyword.Null; } catch { } Kept.Clear(); A?.End(); try { Skip?.Dispose(); Host?.RemoveFromHierarchy(); Rest?.RemoveFromHierarchy(); } catch { } }
     }
 
     // Every frame of a match, whether our page is there or a highlight
@@ -138,8 +139,19 @@ internal static partial class MatchNow
 
     // ---- replays -----------------------------------------------------------------------------------------------------------------------------------------------------------
 
+    // Whether one runs is read off FM's own banner: its word for it (ShowReplayBanner) isn't said anew as one begins (0.23.0: no button of ours, and FM's under our panel)
+    private static void Banner(Page p, Match m, Foot f, float now)
+    {
+        if (f.Banner?.panel == null) { if (now < f.NextBanner) return; f.NextBanner = now + 0.5f; f.Aside = false; f.Banner = p.Shown ? null : p.Root.panel?.visualTree.Q("buttons-ME-event-banner-default", (string)null); if (f.Banner == null) return; }
+        m.Replay = f.Banner.areAncestorsAndSelfDisplayed; if (!m.Replay) return;
+        var words = new List<string>(); void Read(VisualElement e, int deep) { if (deep > 6) return; if (e.TryCast<TextElement>() is { } t && NowRule.Plain(t.text) is { Length: > 0 } s) words.Add(s); for (int i = 0; i < e.hierarchy.childCount; i++) if (e.hierarchy[i].TryCast<SIButton>() == null) Read(e.hierarchy[i], deep + 1); }
+        if (f.Banner.Q("Panel", (string)null) is { } panel) { Read(panel, 0); if (words.Count > 1) m.ReplayOf = words[^1]; }
+        if (!f.Aside && f.Host != null) { f.Aside = true; f.Banner.style.translate = new StyleTranslate(new Translate(0, -4000)); }
+    }
+
     private static void Replay(Page p, Match m, Foot f, float now)
     {
+        Banner(p, m, f, now);
         if (!m.Replay) { if (f.Says != null) { f.Says = null; f.Host.style.display = DisplayStyle.None; } }
         else
         {
@@ -149,7 +161,7 @@ internal static partial class MatchNow
                 f.Skip = new ClubView("olr-match-skip-view", Part, _ => { f.PressedAt = Time.realtimeSinceStartup; f.NextPress = f.Presses = 0; }); f.Host.Add(f.Skip.Root); p.Root.hierarchy.Add(f.Host);
             }
             var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), bar = f.Squad?.panel != null ? f.Squad.worldBound.y - all.y : all.height - 100 * k;
-            if (f.Says != m.ReplayOf) { f.Says = m.ReplayOf; var b = MatchStage.Skip(f.Says); f.Skip.Zoom = k; f.Skip.Show(b.Zoom(k)); var s = f.Host.style; s.width = b.W * k; s.height = b.H * k; s.left = all.width - (b.W + 24) * k; s.top = bar - (b.H + 12) * k; s.display = DisplayStyle.Flex; }
+            if (f.Says != m.ReplayOf) { f.Says = m.ReplayOf; var b = MatchStage.Skip(f.Says); f.Skip.Zoom = k; f.Skip.Show(b.Zoom(k)); var s = f.Host.style; s.width = b.W * k; s.height = b.H * k; if (Broad(p)) { s.left = (all.width - b.W * k) / 2; s.top = 58 * k; } else { s.left = all.width - (b.W + 24) * k; s.top = bar - (b.H + 12) * k; } s.display = DisplayStyle.Flex; }
             f.Skip.Pump(3);
         }
         if (f.PressedAt < 0) return;

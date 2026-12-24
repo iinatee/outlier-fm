@@ -107,7 +107,7 @@ internal sealed class NowBook
         {
             foreach (var (no, at) in was._came[i]) _came[i].TryAdd(no, at); foreach (var (no, at) in was._went[i]) _went[i].TryAdd(no, at);
             if (was._on[i] is { } then) { var now = _on[i]; _on[i] = then; if (now != null) Swapped(i == 0, now); }
-            Known(i, was._men[i]); Timed(i);
+            Known(i, was._men[i], was._f.Of(i == 0).Men); Timed(i);
         }
         foreach (var w in was._when)
         {
@@ -119,7 +119,7 @@ internal sealed class NowBook
     }
 
     // Who had gone off before this look at the match began is in none of FM's lists any more (0.22.0: off in the 11th minute, missing at full time)
-    private void Known(int i, Dictionary<int, NowMan> was)
+    private void Known(int i, Dictionary<int, NowMan> was, IReadOnlyList<NowMan> then)
     {
         var all = _men[i];
         foreach (var (no, old) in was)
@@ -128,9 +128,11 @@ internal sealed class NowBook
             if (!m.P.Is) m.P = old.P; if (m.Shirt == "") m.Shirt = old.Shirt; if (m.Pos == 0) m.Pos = old.Pos; if (m.Rec < 0) m.Rec = old.Rec; m.Who ??= old.Who;
             for (int k = 0; k < m.V.Length; k++) if (double.IsNaN(m.V[k])) m.V[k] = old.V[k];
             if (!(m.Rating > 0)) { m.Rating = old.Rating; m.Marked = old.Marked; }
-            if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On;
+            if (m.Off <= 0) m.Off = old.Off; if (m.On <= 0) m.On = old.On; if (m.Role == "") (m.Role, m.RoleId) = (old.Role, old.RoleId); if (m.Plays == "") m.Plays = old.Plays;
+            if (double.IsNaN(m.Fit)) m.Fit = old.Fit; if (m.Mood == "") (m.Mood, m.MoodLevel) = (old.Mood, old.MoodLevel); m.Hurt |= old.Hurt;
         }
-        var s = _f.Of(i == 0); if (s.Men.Count > 0) { s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No)); }
+        // nobody is on the pitch as far as FM's new lists say yet: those who were, until they do
+        var s = _f.Of(i == 0); if (s.Men.Count == 0 && then.Count > 0) s.Men.AddRange(then.Select(m => all[m.No])); if (s.Men.Count > 0) { s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No)); }
     }
 
     // FM's list of what happened to one side

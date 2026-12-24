@@ -62,4 +62,12 @@ public class RoleNamesTests
 
     [Fact]
     public void ARoleNobodyKnowsShowsAnEmptyPitch() => Assert.Equal(Do.Nothing, Next(null, Free, Free, Free, false, 2f));
+
+    [Fact]
+    public void ARoleInLettersIsFmsOwnOnceItWasSeen()
+    {
+        Assert.Equal("BCB", RoleNames.Short(16777216)); Assert.Null(RoleNames.Short(0)); Assert.Null(RoleNames.Short(double.NaN)); Assert.Null(RoleNames.Short(3));
+        RoleNames.Learn(144115188075855872, "MPL"); Assert.Equal("MPL", RoleNames.Short(144115188075855872)); RoleNames.Learn(double.NaN, "X"); RoleNames.Learn(0, "X");
+        foreach (var bit in new[] { 0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 24, 27, 31, 32, 35, 38, 40, 41, 43, 44, 45, 46, 48, 49, 51, 52, 53, 54, 55, 56 }) Assert.NotNull(RoleNames.Short(1L << bit));
+    }
 }

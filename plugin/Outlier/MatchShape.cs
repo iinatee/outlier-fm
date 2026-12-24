@@ -68,6 +68,7 @@ internal static class MatchShape
     };
     private static readonly HashSet<string> Fresh = new();
 
+    private static (float X, float Y, float W, float H)? _stood;               // where ours stood once FM's page had settled
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks, _small;
     private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
     internal static bool Up => _p is { Shown: true, Far: false };
@@ -329,7 +330,10 @@ internal static class MatchShape
         if (p.Col > 0 && !Set(pitch.width, p.Col)) { p.NextRoom = 0; if (now - p.Since > Patient && p.Host == null) { Note($"FM's pitch column stays {pitch.width:0} wide, not {p.Col:0}: FM's page stays"); Leave(); } return; }
         float x = pitch.xMax - all.x + gap, y = pitch.y - all.y, w = table.xMax - pitch.xMax - gap, h = p.PH;
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.Since > Patient && p.Host == null) { Note("no room given"); Leave(); } return; }
-        if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y)) return;
+        // FM's row on top is two units lower in its last step: ours is drawn at once for the place it had the last time, and not twice (0.23.0: 1704 x 672, then 1704 x 670,
+        // at every opening after the first)
+        if (_stood is { } then && now - p.From < 1.2f && ShapeRule.Nearly(then, (x, y, w, h))) (x, y, w, h) = then;
+        if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y)) { if (now - p.From > 2) _stood = (x, y, w, h); return; }
         float k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchGrid.ShapeW, h / MatchGrid.ShapeH)); bool grid = GridOn && k >= 0.8f && MatchGrid.ShapeFits(w / k + 0.5f, h / k + 0.5f);
         if (!grid) k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchShapePlan.MinW, h / MatchShapePlan.NeedH));
         if (!grid && k < 0.8f || !grid && !MatchShapePlan.Fits(w / k + 0.5f, h / k + 0.5f))
@@ -587,7 +591,9 @@ internal static class MatchShape
             var r = rows.hierarchy[i]; if (r.resolvedStyle.display == DisplayStyle.None || s.F.Of(Number(r, man)) is not { } m) continue;
             string Letters(string id) => Cell(r, cols, id) is { } c && First(c, e => e.TryCast<SIButton>() != null) is { } b && b.areAncestorsAndSelfDisplayed && First(b, e => e.TryCast<TextElement>() is { } x && !string.IsNullOrWhiteSpace(x.text))?.TryCast<TextElement>() is { } t ? NowRule.Plain(t.text) : "";
             string with = Letters("ip-role"), without = Letters("oop-role"); if (one is { } phase) { if (phase) with = Letters("picked-role"); else without = Letters("picked-role"); }
-            if (with != "" && with != m.With) { m.With = m.M.Role = with; other = true; } if (without != "" && without != m.Without) { m.Without = without; other = true; }
+            // FM's own letters for that role, as Tactics opens: later it may just have been changed here, and the number is still the old one
+            if (with != "" && m.With == "" && m.M.Role != with && !s.F.Waits) { RoleNames.Learn(m.M.RoleId, with); m.M.Role = with; }
+            if (with != "" && with != m.With) { m.With = with; other = true; if (m.M.Role == "") m.M.Role = with; } if (without != "" && without != m.Without) { m.Without = without; other = true; }
         }
         if (other) s.Mark("eleven");
     }

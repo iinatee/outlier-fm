@@ -30,11 +30,11 @@ internal static partial class MatchGrid
 
         const float foot = 46; float half = R(iw * 0.515f), top = hh + 1, mapH; bool map = played && s.Heat.Grids.ContainsKey(m.No); float lh = played ? Math.Max(17, Math.Min(28, (ih - foot - top - 246 - HeadH - 22) / MatchNowCard.Lines(m).Length)) : 0; float mid = played ? ih - foot - HeadH - 22 - lh * MatchNowCard.Lines(m).Length : ih - foot;
         // his figures set against the others' as a pizza: of this match or of his season
-        Head(t, top, half, $"{MatchStage.Whose(m)} {(season ? "season" : "match")}"); if (played) Switch(t, half - 8, top + 6, season); Pie(t, f, m, k, season, all, 4, top + HeadH, half - 8, mid - top - HeadH - 4);
+        Head(t, top, half, season ? "Season profile" : "Match profile"); if (played) Switch(t, half - 8, top + 6, season); Pie(t, f, m, k, season, all, 4, top + HeadH, half - 8, mid - top - HeadH - 4);
         float rx = half + 4, rw = iw - rx - 12;
         if (map)
         {
-            var (al, ac) = MatchNowCard.Middle(s.Heat.Grids[m.No], s.Heat.Across, s.Heat.Along, s.Heat.Turned); var b = t.Add(new Bx { X = rx - 12, Y = top, W = rw + 24, H = mid - top }); Head(b, 0, rw + 24, $"Where {m.Says} played");
+            var (al, ac) = MatchNowCard.Middle(s.Heat.Grids[m.No], s.Heat.Across, s.Heat.Along, s.Heat.Turned); var b = t.Add(new Bx { X = rx - 12, Y = top, W = rw + 24, H = mid - top }); Head(b, 0, rw + 24, "Heat map");
             mapH = Math.Min(R(rw * 0.62f), mid - top - HeadH - 52); var g = Lawn(b, 12, HeadH, rw, mapH); if (s.Heat.Pics.GetValueOrDefault(m.No) is { } pic) g.Add(new Bx { W = rw, H = mapH, Pic = pic });
             T(b, 12, HeadH + mapH + 6, rw, MatchNowCard.Where(al, ac).TrimEnd('.'), 13, Soft); int me = s.Net?.Men.FindIndex(z => z.No == m.No) ?? -1; if (me >= 0 && me < s.Net.From.Count && s.Net.From[me].Count > 0) ReportPlan.Fit(b, 12, HeadH + mapH + 26, rw, "Passed most to " + string.Join(", ", s.Net.From[me].OrderByDescending(z => z.Scale).Take(3).Select(z => s.Net.Men[z.To].Name)), 13, Soft);
         }
@@ -73,7 +73,7 @@ internal static partial class MatchGrid
     // Every figure with all 22 on a line, he in the colour of how he does
     private static void Against(Bx t, NowMan m, List<NowMan> all, float y, float w, float rh)
     {
-        Head(t, y, w, $"Against all {all.Count}", "Each dot is another player"); var l = MatchNowCard.Lines(m); const float nameW = 148, valW = 78, rankW = 44; float sx = 12 + nameW, sw = w - sx - valW - rankW - 34; float hy = y + HeadH - 2;
+        Head(t, y, w, "Compared with the other players", "Each dot is one of them"); var l = MatchNowCard.Lines(m); const float nameW = 148, valW = 78, rankW = 44; float sx = 12 + nameW, sw = w - sx - valW - rankW - 34; float hy = y + HeadH - 2;
         T(t, sx, hy, 60, "Fewer", 12.5f, Grey); T(t, sx + sw - 60, hy, 60, "More", 12.5f, Grey, false, 1); T(t, w - 12 - rankW - 8 - valW, hy, valW, "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, "Rank", 12.5f, Grey, false, 1); y += HeadH + 20;
         for (int i = 0; i < l.Length; i++)
         {
