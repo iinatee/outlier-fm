@@ -133,6 +133,36 @@ public class LastMatchTests
         }
     }
 
+    // 0.22.0, Utrecht: a goal of 4' whose line climbs right after it; then goals at any minute, on lines of any kind
+    [Fact]
+    public void A_goal_alone_says_Goal_wherever_it_is()
+    {
+        static List<(float, float, float, float)> Line(params (float X, float Y)[] s)
+        {
+            var ln = new List<(float, float, float, float)>();
+            for (int i = 1; i < s.Length; i++) { ln.Add((s[i - 1].X, s[i - 1].Y - 2f, s[i].X, s[i - 1].Y + 2f)); ln.Add((s[i].X - 2f, MathF.Min(s[i - 1].Y, s[i].Y), s[i].X + 2f, MathF.Max(s[i - 1].Y, s[i].Y))); }
+            return ln;
+        }
+        static float Px(float x) => (x - 275f) * .1317f; static float Py(float y) => 175f + (y - 630f) * .1317f;
+        var ln = Line((0f, 175f), (Px(470), Py(605)), (Px(515), Py(545)), (Px(620), Py(510)), (607f, 30f)); ln.AddRange(Line((0f, 175f), (Px(520), Py(590)), (Px(1270), Py(580)), (607f, 100f)));
+        Assert.Equal("Goal 4'", Assert.Single(LastMatchPlan.Tags(new[] { new LastMatchPlan.Goal(Px(470), Py(605), 4, true) }, 0f, 607f, -8f, 175f, ln)).Text);
+        var r = new Random(4); int bare = 0;
+        for (int k = 0; k < 4000; k++)
+        {
+            float w = 607f, h = 175f; int minute = 1 + k % 95; var dot = new LastMatchPlan.Goal();
+            List<(float, float)> Side(bool goal)
+            {
+                var at = Enumerable.Range(0, r.Next(3, 14)).Select(_ => r.Next(1, 96)).ToList(); if (goal) at.Add(minute); at.Sort();
+                var s = new List<(float, float)> { (0f, h) }; float y = h, each = h * .9f / at.Count; bool had = false;
+                foreach (int m in at) { y -= (float)r.NextDouble() * each; s.Add((w * m / 96f, y)); if (goal && m == minute && !had) { had = true; dot = new LastMatchPlan.Goal(w * m / 96f, y, m, true); } }
+                s.Add((w, y)); return s;
+            }
+            var all = Line(Side(true).ToArray()); all.AddRange(Line(Side(false).ToArray()));
+            var t = LastMatchPlan.Tags(new[] { dot }, 0f, w, -8f, h, all); if (t.Count == 0 || !t[0].Text.StartsWith("Goal")) bare++;
+        }
+        Assert.True(bare <= 80, $"{bare} of 4000 without the word");
+    }
+
     [Fact]
     public void Two_men_in_nearly_one_place_are_both_seen()
     {
