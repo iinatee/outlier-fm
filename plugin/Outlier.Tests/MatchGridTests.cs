@@ -56,11 +56,11 @@ public class MatchGridTests
     {
         foreach (bool left in new[] { true, false }) foreach (string tab in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) foreach (bool o in new[] { false, true })
         {
-            var f = Late(); f.Grid.Out = o; if (left) f.Grid.Left = tab; else f.Grid.Right = tab; var (x, y, w, h) = MatchGrid.SideAt(f.Grid, left, 2258, 750); Assert.True(left ? x < 30 : x + w > 2230);
+            var f = Late(); f.Grid.Out = o; if (left) f.Grid.Left = tab; else f.Grid.Right = tab; var (x, y, w, h) = MatchGrid.SideAt(f, left, 2258, 750); Assert.True(left ? x < 30 : x + w > 2230);
             var page = MatchGrid.SidePage(f, left, w, h); Lives(tab, page); foreach (var t in page.Kids) Check(t.X >= -0.5f && t.Y >= -0.5f && t.X + t.W <= w + 0.5f && t.Y + t.H <= h + 0.5f, $"{tab}: {t.Key} leaves the panel");
             Assert.Equal("ground", page.Kids[0].Key); foreach (string other in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) if (other != tab) Check(All(page).Any(k => k.Do == "tab:" + other), $"{tab}: no way to {other}"); Check(All(page).Any(k => k.Do == (left ? "hide:left" : "hide:right")), $"{tab}: can't be hidden");
         }
-        var g = Late(); g.Grid.HideLeft = g.Grid.HideRight = true; foreach (bool left in new[] { true, false }) { var (_, _, w, h) = MatchGrid.SideAt(g.Grid, left, 2258, 750); Assert.True(w < 60 && h < 60); var page = MatchGrid.SidePage(g, left, w, h); Assert.Contains(page.Kids.Concat(All(page)), k => k.Do == (left ? "hide:left" : "hide:right")); Assert.DoesNotContain(All(page), k => k.Text == "Hide"); }
+        var g = Late(); g.Grid.HideLeft = g.Grid.HideRight = true; foreach (bool left in new[] { true, false }) { var (_, _, w, h) = MatchGrid.SideAt(g, left, 2258, 750); Assert.True(w < 60 && h < 60); var page = MatchGrid.SidePage(g, left, w, h); Assert.Contains(page.Kids.Concat(All(page)), k => k.Do == (left ? "hide:left" : "hide:right")); Assert.DoesNotContain(All(page), k => k.Text == "Hide"); }
         Said();
     }
 
@@ -91,7 +91,7 @@ public class MatchGridTests
         {
             var f = Late(); var s = MatchGrids.Tactic(f); f.Grid.Menu = $"ins:{i}"; var t = MatchGrid.ShapePart(s, f, "menu", 1697, 668); int n = SetRule.Choices(i, f.Set[i]).Count; Assert.True(n >= 2);
             for (int k = 0; k < n; k++) Check(At(new Bx { Kids = new() { t } }, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.X >= 0 && q.Y >= 0 && q.X + q.B.W <= 1697 && q.Y + q.B.H <= 668.5f), $"{SetRule.All[i].Name}: choice {k} of {n}");
-            f.Grid.Left = "set"; f.Grid.Out = !SetRule.All[i].In; var (_, _, w, h) = MatchGrid.SideAt(f.Grid, true, 2258, 750); var side = MatchGrid.SidePage(f, true, w, h); for (int k = 0; k < n; k++) Check(At(side, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.Y >= 0 && q.Y + q.B.H <= h + 0.5f), $"beside a highlight, {SetRule.All[i].Name}: choice {k} of {n}");
+            f.Grid.Left = "set"; f.Grid.Out = !SetRule.All[i].In; var (_, _, w, h) = MatchGrid.SideAt(f, true, 2258, 750); var side = MatchGrid.SidePage(f, true, w, h); for (int k = 0; k < n; k++) Check(At(side, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.Y >= 0 && q.Y + q.B.H <= h + 0.5f), $"beside a highlight, {SetRule.All[i].Name}: choice {k} of {n}");
         }
         Said();
     }
@@ -125,7 +125,7 @@ public class MatchGridTests
         foreach (var (what, of) in new (string, Action<NowMan>)[] { ("hurt", m => m.Hurt = true), ("booked", m => m.Yellow = true), ("on", m => m.On = 100), ("many", m => { for (int k = 0; k < m.V.Length; k++) if (m.V[k] > 0) m.V[k] = k is NowRule.Pass or NowRule.PassOf ? 118 : k == NowRule.Km ? 13.8 : k is NowRule.Sprint or NowRule.Press ? 104 : k is NowRule.Xg or NowRule.Xa ? 1.88 : 28; }) })
         {
             var one = Late(); foreach (var m in one.Now.Home.Men.Concat(one.Now.Away.Men).Concat(one.Now.Away.Rest)) of(m); StageFacts New(bool roles = false) { one.Grid.Roles = roles; return one; }
-            for (int set = 0; set < MatchGrid.Sets.Length; set++) { var f = New(); f.Grid.Set[0] = f.Grid.Set[1] = set; foreach (var (w, h) in new[] { (2258f, 750f), (2100f, 700f) }) yield return ($"{what} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Build(f, w, h)); var t = MatchGrids.Tactic(f); yield return ($"{what} tactics {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1209, 668)); yield return ($"{what} tactics wide {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1697, 668)); f.Grid.Right = "us"; var (_, _, sw, sh) = MatchGrid.SideAt(f.Grid, false, 2258, 750); yield return ($"{what} side {MatchGrid.Sets[set].Name}", MatchGrid.SidePage(f, false, sw, sh)); }
+            for (int set = 0; set < MatchGrid.Sets.Length; set++) { var f = New(); f.Grid.Set[0] = f.Grid.Set[1] = set; foreach (var (w, h) in new[] { (2258f, 750f), (2100f, 700f) }) yield return ($"{what} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Build(f, w, h)); var t = MatchGrids.Tactic(f); yield return ($"{what} tactics {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1209, 668)); yield return ($"{what} tactics wide {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1697, 668)); f.Grid.Right = "us"; var (_, _, sw, sh) = MatchGrid.SideAt(f, false, 2258, 750); yield return ($"{what} side {MatchGrid.Sets[set].Name}", MatchGrid.SidePage(f, false, sw, sh)); }
             foreach (float w in new[] { 1180f, 1209f, 1400f, 1697f, 1900f }) { var f = New(true); yield return ($"{what} roles {w}", MatchGrid.ShapePage(MatchGrids.Tactic(f), f, w, 668)); }
             foreach (float w in new[] { 2100f, 2258f, 2560f }) foreach (float h in new[] { 94f, 88f, 40f }) yield return ($"{what} strip {w}x{h}", MatchGrid.Strip(New(), w, h));
             foreach (int no in new[] { 0, 4, 9 }) { var f = New(); var m = f.Now.Away.Men[no]; foreach (bool season in new[] { false, true }) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); yield return ($"{what} man {no} {season}", MatchGrid.Man(f, m, no == 9 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h)); } }

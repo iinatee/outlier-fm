@@ -185,7 +185,7 @@ internal static partial class MatchNow
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
-            if (GridOn) { Beside(p, _m, now); Pages(p, now); }
+            if (GridOn) { Widen(p, _m, now); Beside(p, _m, now); Pages(p, now); }
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now);
         }
         catch (Exception e)

@@ -51,7 +51,7 @@ internal static class MatchShape
     {
         public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public MatchLift Lift; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
         public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
-        public bool Grid, Again; public MatchSet Set;                          // Grid: MatchGrid's page rather than MatchShapePlan's; Again: something was chosen on it
+        public bool Grid, Again, Back; public MatchSet Set;                          // Grid: MatchGrid's page rather than MatchShapePlan's; Again: something was chosen on it
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
 
@@ -85,20 +85,25 @@ internal static class MatchShape
         // FM's page as it was laid out isn't shown first and then changed
         if (panel.hierarchy.childCount > 0) { _p.First = panel.hierarchy[0]; _p.First.style.opacity = 0; _p.Veiled = true; }
     }
-    public static void NewSave() { Leave(); _s?.End(); _s = null; _wish = null; }
+    public static void NewSave() { Leave(); Emptied(); _s?.End(); _s = null; _wish = null; }
 
     private static void Leave() { if (_p is not { } p) return; _p = null; Dropping(); _role = null; _check = null; _s?.Up(); Take(p); TabKeep.Release(); }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
-    private static void Take(Page p)
+    private sealed class Spare { public MatchNow.Match M; public VisualElement Host; public ClubView View; public StageCard Card; public void End() { try { View.Dispose(); } catch { } try { Card.End(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } } }
+    private static Spare _spare;
+    private static void Emptied() { _spare?.End(); _spare = null; }
+    private static void Take(Page p, bool fault = false)
     {
         Unveil(p); Dropped(p); p.Lift?.End();
-        try { p.View?.Dispose(); } catch { }
-        p.Card?.End();
+        // drawn once, ours is kept for the next time FM opens its page in this match: then only what is another by then is made again
+        if (p.Grid && p.Shown && p.View != null && p.Card != null && _s != null && !fault) { try { p.Card.Shut(); p.Host.style.display = DisplayStyle.None; _spare?.End(); _spare = new Spare { M = _s.M, Host = p.Host, View = p.View, Card = p.Card }; } catch { _spare = null; } }
+        else { try { p.View?.Dispose(); } catch { } p.Card?.End(); }
         foreach (var u in p.Undo) try { u(); } catch { }
         p.Undo.Clear();
         p.PH = p.NavAt = 0; p.Dressed = false; p.Col = 0; p.OverAt = -1; p.Grass = p.Frames = null; p.Tiles.Clear(); p.PitchN = 0; p.SmallAt = -1; p.Nav = p.NavL = p.NavR = null; try { p.Under?.Dispose(); } catch { } try { p.Band?.RemoveFromHierarchy(); } catch { } p.Under = null; p.Band = null; p.Heard = -1; p.BandAt = ""; _band = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
+        if (p.Card != null) try { p.Card.Host.RemoveFromHierarchy(); } catch { }
         foreach (var e in new VisualElement[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
-        p.View = null; p.Card = null; p.Set = null; p.Grid = p.Again = false; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = p.Far = false; p.Still = 0;
+        p.View = null; p.Card = null; p.Set = null; p.Grid = p.Again = p.Back = false; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = p.Far = false; p.Still = 0;
     }
 
     public static void Tick(float now)
@@ -127,16 +132,16 @@ internal static class MatchShape
         }
         catch (Exception e)
         {
-            if (p.Grid && _p == p) { _gridOff = true; Note($"the grid is off for this session: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Take(p); p.Since = now; return; }
+            if (p.Grid && _p == p) { _gridOff = true; Note($"the grid is off for this session: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Take(p, true); Emptied(); p.Since = now; return; }
             _broken = ++_faults >= ClubStage.MaxFaults;
-            Note($"{(_broken ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Leave();
+            Note($"{(_broken ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Leave(); Emptied();
         }
     }
 
     // The match is over: what was asked of it is given back
     private static void Over(float now)
     {
-        if (_s != null && MatchNow.Past(now)) { _s.End(); _s = null; }
+        if (_s != null && MatchNow.Past(now)) { Emptied(); _s.End(); _s = null; }
     }
 
     // ---- where it stands ----------------------------------------------------------------------------------------------------------------------------------
@@ -329,7 +334,7 @@ internal static class MatchShape
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.Since > Patient && p.Host == null) { Note("no room given"); Leave(); } return; }
         // FM's row on top is two units lower in its last step: ours is drawn at once for the place it had the last time, and not twice (0.23.0: 1704 x 672, then 1704 x 670,
         // at every opening after the first)
-        if (_stood is { } then && now - p.From < 1.2f && ShapeRule.Nearly(then, (x, y, w, h))) (x, y, w, h) = then;
+        bool known = _stood is { } then && now - p.From < 1.2f && ShapeRule.Nearly(then, (x, y, w, h)); if (known) (x, y, w, h) = _stood.Value;
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y)) { if (now - p.From > 2) _stood = (x, y, w, h); return; }
         float k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchGrid.ShapeW, h / MatchGrid.ShapeH)); bool grid = GridOn && k >= 0.8f && MatchGrid.ShapeFits(w / k + 0.5f, h / k + 0.5f);
         if (!grid) k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchShapePlan.MinW, h / MatchShapePlan.NeedH));
@@ -348,9 +353,10 @@ internal static class MatchShape
             if (p.Wide != (grid || MatchShapePlan.Wide(w / k))) { p.Wide = !p.Wide; p.NavAt = 0; }
             bool same = p.Still > 0 && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y) && p.Lift is not { Rests: false };
             p.X = x; p.Y = y; p.W = w; p.H = h; if (same) p.Still++; else { p.Still = 1; p.RoomAt = now; }
-            if (!ShapeRule.Drawn(p.Still, now - p.Since)) { p.NextRoom = 0; return; }
+            if (known) p.RoomAt = now - 1;             // it goes where it stood the last time: nothing to wait for
+            else if (!ShapeRule.Drawn(p.Still, now - p.Since)) { p.NextRoom = 0; return; }
         }
-        else p.RoomAt = now;
+        else if (!known) p.RoomAt = now;
         p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Wide != (grid || MatchShapePlan.Wide(w / k))) { p.Wide = !p.Wide; p.NavAt = 0; }
         if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; p.Grid = grid; if (grid) p.Card.Beside(x, y, w, h, k, MatchGrid.ShapeCard); else { p.Card.Whole(); p.Card.Place(0, 0, all.width, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8))); }
@@ -366,9 +372,14 @@ internal static class MatchShape
             var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
         }
-        p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (what.StartsWith("pick:")) p.Card.Shut(); Clicked(p, what); });
-        p.Card.Pick = m => _s is not { } s || s.F.Subs == 0 || s.F.Of(m.No) is not { } q || !ReferenceEquals(q.M, m) || q.Went || m.Red || q.Out && !q.On ? null : q.On ? "Substitute" : "Bring on";
-        p.View = new ClubView("olr-match-shape-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
+        if (_spare is { } was && was.M == _s?.M) { _spare = null; p.Host = was.Host; p.View = was.View; p.Card = was.Card; p.Host.style.translate = StyleKeyword.Null; p.Host.style.opacity = StyleKeyword.Null; p.Back = true; }
+        else
+        {
+            // the page that is up answers: what is made here outlives this opening of FM's
+            Emptied(); p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (_p is not { Card: not null } q) return; if (what.StartsWith("pick:")) q.Card.Shut(); Clicked(q, what); });
+            p.Card.Pick = m => _s is not { } s || s.F.Subs == 0 || s.F.Of(m.No) is not { } q || !ReferenceEquals(q.M, m) || q.Went || m.Red || q.Out && !q.On ? null : q.On ? "Substitute" : "Bring on";
+            p.View = new ClubView("olr-match-shape-view", Part, what => { if (_p is { } q) Clicked(q, what); }); p.Host.Add(p.View.Root);
+        }
         p.Panel.hierarchy.Add(p.Host); p.Panel.hierarchy.Add(p.Card.Host);     // last: over FM's page, whose containers take the mouse
         Drags(p);
     }
@@ -600,7 +611,7 @@ internal static class MatchShape
     private static void Paint(Page p, State s, float now)
     {
         bool done = p.View.Pump(p.Shown ? 2 : 6); if (p.Built && p.Again) { p.Again = false; s.New.Clear(); p.View.Show(Whole(p, s, p.W / p.K, p.H / p.K).Zoom(p.K)); return; }
-        if (!p.Built) { if (done && s.F.Known) { p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } else if (done && s.New.Count > 0) { s.New.Clear(); p.View.Show(Whole(p, s, p.W / p.K, p.H / p.K).Zoom(p.K)); } return; }
+        if (!p.Built) { if (done && s.F.Known) { p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements{(p.Back ? ", kept from the last time" : "")})"); } else if (done && s.New.Count > 0) { s.New.Clear(); p.View.Show(Whole(p, s, p.W / p.K, p.H / p.K).Zoom(p.K)); } return; }
         if (done && p.Shown)
             foreach (string k in p.Grid ? Translated(s) : MatchShapePlan.Parts)
             {

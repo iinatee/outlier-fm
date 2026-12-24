@@ -17,7 +17,7 @@ namespace Outlier;
 internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
-    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Out, Roles;      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9"); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
+    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Out, Roles; public readonly string[] Wide = { "", "" };      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
 internal static partial class MatchGrid
@@ -55,7 +55,9 @@ internal static partial class MatchGrid
     internal static Bx Part(StageFacts f, string key, float w, float h)
     {
         var page = new Bx { W = w, H = h }; if (key == "ground") { Ground(page, w, h, Hole(w, h)); return page.Kids[0]; }
-        var (x, y, a, b) = Place(key, w, h); Draw(page, f, key, x, y, a, b); return page.Kids[^1];
+        var (x, y, a, b) = Place(key, w, h); Draw(page, f, key, x, y, a, b); var t = page.Kids[^1];
+        // a side's pitch is opened by a press anywhere on it, and shows that by the hand alone
+        if (key.Length > 1 && Views.Any(v => v.Key == key[1..])) t.Do = $"wide:{key[0]}:{key[1..]}"; return t;
     }
 
     // One panel in the place it is given
@@ -187,10 +189,10 @@ internal static partial class MatchGrid
 
     // Where the names begin and the rows stand: MatchGridShape.cs asks it too, for a man dragged out of his row
     internal const float TeamTop = 63; internal static float TeamRow(float h) => (h - 2 - TeamTop - 3) / 11;
-    internal static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null)
+    internal static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null, float spare = 0)
     {
         var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
-        Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
+        Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw - spare, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw - spare, name, z); Pick(t, iw - pw - 8 - spare, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
         const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
         // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (Nathan 24 Dec 18:44: "Why do some show role and some
         // others not?"; 18:59: "Some in match squad views had it, others didn't"): the player's column is as wide as every one of the views leaves it, the role at its end, the figures share the rest
@@ -261,19 +263,27 @@ internal static partial class MatchGrid
 
     private static void Shape(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {
-        var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h, "Formation", s.Shape); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); float d = Math.Clamp(R(gh * 0.125f), 17, 24);
+        var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h, "Formation", s.Shape); var (gx, gy, gw, gh) = Grass(w, h); Lined(Lawn(t, gx, gy, gw, gh), s, gw, gh, 24, 11.5f, 76);
+    }
+    // The eleven in their places: his face in the club's colour, his name under it
+    private static void Lined(Bx b, NowSide s, float w, float h, float d, float size, float room)
+    {
+        var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); float high = R(size * 1.35f);
         for (int i = 0; i < men.Count; i++)
         {
-            var m = men[i]; var (row8, side8) = Spots.Line(m.Pos); float px = (Along[row8] + (side8 != 0 && row8 is 1 or 2 && side8 != 0 && row8 == 1 ? 0.075f : 0)) * gw, py = Math.Clamp(at[i].X * gh, d / 2 + 2, gh - d / 2 - 15); d = 24; var c = b.Add(new Bx { X = R(px - d / 2), Y = R(py - d / 2 - 3), W = d, H = d, Do = "man:" + m.Id, Lit = true }); Portrait(c, 0, d / 2, d, m.P, s.One); string n8 = m.Says; float z8 = 11.5f; while (z8 > 9 && HomePlan.Slim(n8, z8) > 70) z8 -= 0.5f; b.Add(new Bx { X = px - 38, Y = R(py + d / 2 - 4), W = 76, H = 15, Text = n8, Size = z8, Ink = White, Bold = true, Narrow = true, Align = 0 });
+            // the full-backs a little further forward than the men between them
+            var m = men[i]; var (row, side) = Spots.Line(m.Pos); float px = (Along[row] + (side != 0 && row == 1 ? 0.075f : 0)) * w, py = Math.Clamp(at[i].X * h, d / 2 + 2, h - d / 2 - high); var c = b.Add(new Bx { X = R(px - d / 2), Y = R(py - d / 2 - 3), W = d, H = d, Do = "man:" + m.Id, Lit = true, Round = d / 2 }); Portrait(c, 0, d / 2, d, m.P, s.One);
+            float z = size; string n = m.Says; if (HomePlan.Slim(n, z - 2) > room - 6) n = MatchStage.Brief(n); while (z > 8.5f && HomePlan.Slim(n, z) * 1.03f > room - 4) z -= 0.5f; b.Add(new Bx { X = R(px - room / 2), Y = R(py + d / 2 - 4), W = room, H = R(z * 1.35f), Text = n, Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
         }
     }
 
     private static void Net(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {
         var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h, "Passes", "Average positions"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var n = s.Net;
-        if (n == null || n.Men.Count == 0) { b.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, gh / 2 - 9.5f, gw, "Comes after a few minutes", Body, Ink, false, 0); return; }
+        if (n == null || n.Men.Count == 0) { Later(b, gw, gh, "Comes after a few minutes"); return; }
         Passing(b, f, home, gw, gh, Math.Clamp(R(gh * 0.12f), 16, 24), null);
     }
+    private static void Later(Bx b, float w, float h, string s) { b.Add(new Bx { X = w / 2 - 96, Y = h / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, h / 2 - 9.5f, w, s, Body, Ink, false, 0); }
     // Where each stood as he passed, a line between those who found each other often. only: the one it is about
     internal static void Passing(Bx b, StageFacts f, bool home, float w, float h, float d, NowMan only)
     {
@@ -287,19 +297,25 @@ internal static partial class MatchGrid
     private static readonly (float Out, float To, float From, float Till)[] Zone = { (0, 16.5f, 11, 25), (0, 16.5f, 25, 43), (0, 16.5f, 43, 57), (16.5f, 32, 6, 34), (16.5f, 32, 34, 62), (32, 48, 14, 54) };
     private static void Shots(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {
-        var s = f.Now.Of(home); var z = NowRule.Zones(s.Shots); int all = z.Sum(q => q.N); double xg = z.Sum(q => q.Xg); var t = Panel(page, key, x, y, w, h, "Shots", all == 0 ? "None yet" : $"{all}, {xg.ToString("0.00", Inv)} xG"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh);
+        var s = f.Now.Of(home); var z = NowRule.Zones(s.Shots); int all = z.Sum(q => q.N); double xg = z.Sum(q => q.Xg); var t = Panel(page, key, x, y, w, h, "Shots", all == 0 ? "None yet" : $"{all}, {xg.ToString("0.00", Inv)} xG"); var (gx, gy, gw, gh) = Grass(w, h); Boxed(Lawn(t, gx, gy, gw, gh), f, home, z, gw, gh, 1);
+    }
+    private static void Boxed(Bx b, StageFacts f, bool home, (int N, double Xg)[] z, float gw, float gh, float k1)
+    {
         uint c = MatchNowPlan.Mark(f.Now, home); double most = Math.Max(0.15, z.Max(q => q.Xg)); float k = gw / 105, v = gh / 68;
         for (int i = 0; i < z.Length; i++)
         {
             if (z[i].N == 0) continue; var q = Zone[i]; float a = 0.3f + 0.65f * (float)Math.Min(1, z[i].Xg / most), bx = gw - q.To * k, bw = (q.To - q.Out) * k, by = q.From * v, bh = (q.Till - q.From) * v; uint ink = MatchDayPlan.Ink(Mix(0x1C4236, c, a), White);
-            var r = b.Add(new Bx { X = bx, Y = by, W = bw, H = bh, Fill = c, FillA = a, TipTitle = z[i].N == 1 ? "1 shot from here" : $"{z[i].N} shots from here", Tip = new() { ("Expected goals", z[i].Xg.ToString("0.00", Inv)) } }); bool two = bh > 27; T(r, 0, bh / 2 - (two ? 16 : 9.5f), bw, z[i].N.ToString(Inv), 13.5f, ink, true, 0); if (two) T(r, -4, bh / 2 - 1, bw + 8, z[i].Xg.ToString("0.00", Inv), 11, ink, false, 0);
+            var r = b.Add(new Bx { X = bx, Y = by, W = bw, H = bh, Fill = c, FillA = a, TipTitle = z[i].N == 1 ? "1 shot from here" : $"{z[i].N} shots from here", Tip = new() { ("Expected goals", z[i].Xg.ToString("0.00", Inv)) } }); bool two = bh > 27 * k1; T(r, 0, bh / 2 - (two ? 16 : 9.5f) * k1, bw, z[i].N.ToString(Inv), 13.5f * k1, ink, true, 0); if (two) T(r, -4, bh / 2 - 1, bw + 8, z[i].Xg.ToString("0.00", Inv), 11 * k1, ink, false, 0);
         }
     }
 
     private static void Heat(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
     {
-        var s = f.Now.Of(home).Heat; var t = Panel(page, key, x, y, w, h, "Heat map", "All touches"); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); Bx on = b;
-        if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { on.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(on, 0, gh / 2 - 9.5f, gw, s.None ? "FM has none of this match" : "Comes after a few minutes", Body, Ink, false, 0); return; }
+        var t = Panel(page, key, x, y, w, h, "Heat map", "All touches"); var (gx, gy, gw, gh) = Grass(w, h); Warm(Lawn(t, gx, gy, gw, gh), f, home, gw, gh);
+    }
+    private static void Warm(Bx b, StageFacts f, bool home, float gw, float gh)
+    {
+        var s = f.Now.Of(home).Heat; if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { Later(b, gw, gh, s.None ? "FM has none of this match" : "Comes after a few minutes"); return; }
         b.TipTitle = "Where they had the ball"; b.Tip = s.Thirds is { } p ? new() { ("Own third", p[0] + "%"), ("Middle third", p[1] + "%"), ("Final third", p[2] + "%") } : new();
     }
 }
