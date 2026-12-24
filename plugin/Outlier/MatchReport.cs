@@ -69,7 +69,7 @@ internal static partial class MatchStage
     private static void Scored(Bx page, BreakFacts r, float w)
     {
         var f = r.Stage; var t = page.Add(new Bx { Key = "band", X = Side, Y = Top, W = w, H = BandH, Fill = Ground, Edge = Edge, Round = 8 }); float iw = w - 2, ih = BandH - 2, mid = 560, x = R((iw - mid) / 2);
-        HomePlan.Sides(t, iw, ih, f.Home, f.Away, iw * 0.4f, true); Club(t, f, true, x - 14, iw, ih); Club(t, f, false, x - 14, iw, ih);
+        HomePlan.Blocks(t, iw, ih, ClubBlock, f.Home, f.Away, 7, true); Club(t, f, true, x - 14, iw, ih); Club(t, f, false, x - 14, iw, ih);
         HomePlan.Big(t, x, 10, mid, r.Score, 74, White, 0); T(t, x, 109, mid, r.Called, 15, White, true, 0); ReportPlan.Fit(t, x, 131, mid, r.When, 13.5f, Soft, false, 0);
     }
 

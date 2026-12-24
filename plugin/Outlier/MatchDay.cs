@@ -426,7 +426,7 @@ internal static class MatchDay
     {
         var f = r.F; var a = r.A; var d = home ? f.Home : f.Away; var t = s.Team; var at = s.At; bool ours = home == f.OursHome;
         a.Named(t, "", d.H.Team); a.Text(t, "ShortName", x => d.H.Team.Brief = x, false, at);
-        d.H.Led = true; a.Ask(t, "KitHome.BackgroundColour", v => d.H.One = ClubAsk.Colour(v), true, at); a.Ask(t, "KitHome.ForegroundColour", v => d.H.Two = ClubAsk.Colour(v), true, at);
+        a.Ask(t, "KitHome.BackgroundColour", v => d.H.One = ClubAsk.Colour(v), true, at); a.Ask(t, "KitHome.ForegroundColour", v => d.H.Two = ClubAsk.Colour(v), true, at);
         a.Ask(r.Match, "KitShirtStyle", v =>
         {
             if (v.Get() == null) return;
