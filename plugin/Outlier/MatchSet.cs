@@ -24,7 +24,7 @@ internal sealed class MatchSet
     internal bool Tick(float now, StageFacts f, bool waits)
     {
         if (now < _next) return false; _next = now + (Known ? 0.25f : 0.03f); if (_from < 0) _from = now;
-        if (!Find()) { if (!_late && now - _from > 6) { _late = true; Out.Line($"{_part}: the instructions didn't come ({_all.Count} of {SetRule.All.Length}): {(_box == null ? "FM's lists aren't on this screen" : "FM hasn't filled them")}"); } return false; }
+        if (!Find()) { if (_late) _next = now + 2f; if (!_late && now - _from > 6) { _late = true; Out.Line($"{_part}: the instructions didn't come ({_all.Count} of {SetRule.All.Length}): {(_box == null ? "FM's lists aren't on this screen" : "FM hasn't filled them")}"); } return false; }
         bool still = !waits && now - _pressed > 4, other = f.Set.Count != _all.Count; if (other) { f.Set.Clear(); foreach (var _ in _all) f.Set.Add(new SetLine()); }
         for (int i = 0; i < _all.Count; i++)
         {

@@ -94,6 +94,7 @@ REPLACES = {'report-player-banner-max': 134, 'report-player-banner-tooltip': 64,
             'PlayerAbilityCellWithBorder': 5, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
+            'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in

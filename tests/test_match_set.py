@@ -2,6 +2,7 @@
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import patches  # noqa: F401  (registers every patch in its order)
 import matchset as M
 import tactics as T
 
