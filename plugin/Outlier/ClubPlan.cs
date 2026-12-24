@@ -45,13 +45,13 @@ internal static class ClubPlan
 
     private static void Banner(Bx page, ClubFacts f, float w)
     {
-        var b = page.Add(new Bx { Key = "banner", W = w, H = 112, Sig = $"{f.Colour}/{f.Home}" });
-        uint a = Tint(f.Colour, 0.27), m = Tint(f.Colour, 0.18), l = Tint(f.Colour, 0.06);
-        b.Draw = p => { Fade(p, w, 111, (0, a), (0.24f, m), (0.55f, l), (0.85f, Tile), (1, Tile)); p.Rect(0, 111, w, 1, f.Colour ?? Line, f.Colour == null ? 0.12f : 0.35f); };
-        b.Add(new Bx { X = 22, Y = 12, W = 88, H = 88, Badge = f.Club });
+        var b = page.Add(new Bx { Key = "banner", W = w, H = 112, Fill = HomePlan.Ground });
         float big = Wide(f.Club.Name, 26, true) + 4, under = (f.Nation.Is ? 42 + Wide(f.Nation.Name, 14) : 0) + (f.Founded != "" ? Wide("Founded " + f.Founded, 14) + 4 : 0);
-        float nameW = Math.Max(Math.Max(180, under), big <= 430 ? big : Math.Min(560, Wide(f.Club.Name, 21, true) + 4));
-        T(b, 130, 20, nameW, f.Club.Name, big > 430 ? 21 : 26, White, true);
+        float nameW = Math.Max(Math.Max(180, under), big <= 430 ? big : Math.Min(600, Wide(f.Club.Name, 21, true) + 4)), field = 130 + nameW + 130;
+        HomePlan.Fields(b, w, 112, field, new HomeSide { Team = f.Club, One = f.Colour }, null, 0, false);
+        b.Add(new Bx { X = 22, Y = 12, W = 88, H = 88, Badge = f.Club });
+        float bz = big > 430 ? 21 : 26; while (bz > 16 && Wide(f.Club.Name, bz, true) + 4 > nameW) bz -= 0.5f;   // a name is never cut
+        T(b, 130, 20 + (26 - bz) * 0.3f, nameW, f.Club.Name, bz, White, true);
         float x = 130;
         if (f.Nation.Is)
         {
@@ -79,14 +79,14 @@ internal static class ClubPlan
             T(go, 0, 7, bw - 2, way, 13, White, true, 0);
             right -= bw + 20;
         }
-        float at = 130 + nameW + 30, free = right - 20 - at;
+        float at = field + HomePlan.Rim + 5, free = right - 20 - at;
         var facts = new[] { ("Status", f.Status), ("Reputation", f.Reputation), ("Finances", f.Finances), ("Squad personality", f.Mood), ("Stadium", f.Ground), ("Capacity", f.Holds) }
             .Select(q => (q.Item1, Text: Or(q.Item2), W: Math.Max(Wide(q.Item1, 12), Wide(Or(q.Item2), 15)) + 50)).ToList();
         // a long name takes the room of the last of them
         while (facts.Count > 1 && facts.Sum(q => q.W) > free) facts.RemoveAt(facts.Count - 1);
         foreach (var (what, text, fw) in facts)
         {
-            b.Add(new Bx { X = at, Y = 33, W = 1, H = 46, Fill = Line, FillA = 0.14f });
+            if (at > field + HomePlan.Rim + 6) b.Add(new Bx { X = at, Y = 33, W = 1, H = 46, Fill = Line, FillA = 0.14f });
             T(b, at + 25, 33, fw - 28, what, 12, Soft);
             T(b, at + 25, 53, fw - 28, text, 15, Txt);
             at += fw;

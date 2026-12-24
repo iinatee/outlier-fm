@@ -79,7 +79,7 @@ internal static partial class HomePlan
     internal const int Long = 14, Matchday = 0, FrontPage = 1;
     private const float ButtonW = 96, ButtonH = 26;          // the Layout button's (Layouts.cs)
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
-    private const uint Ground = 0x121A23, Dark = 0x0B1016, Theirs = 0x24344A, Now = 0x2A3B50;
+    internal const uint Ground = 0x121A23; private const uint Dark = 0x0B1016, Theirs = 0x24344A, Now = 0x2A3B50;
     private static float R(float v) => (float)Math.Round(v);
 
     internal static int Between((int Y, int M, int D) a, (int Y, int M, int D) b)

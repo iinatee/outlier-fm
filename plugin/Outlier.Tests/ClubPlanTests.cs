@@ -28,7 +28,7 @@ public class ClubPlanTests
         Assert.Equal(12, n);
         void Inside(string at, Bx b, float iw, float ih)
         {
-            foreach (var k in b.Kids ?? new())
+            foreach (var k in (b.Clip ? null : b.Kids) ?? new())
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? k.Style ?? k.Art ?? "box"}";
                 Assert.True(k.W > 0 && k.H > 0, here + $" is {k.W} x {k.H}");
