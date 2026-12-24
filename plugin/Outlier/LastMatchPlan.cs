@@ -116,6 +116,30 @@ internal static class LastMatchPlan
     }
 
     // ---- xG story ----
+    internal static bool Scores(int kind) => NowRule.Kind(kind) is NowKind.Goal or NowKind.Own or NowKind.Pen;
+    // What FM's list of a match says of its goals: their minutes in order, where it knows exactly this many
+    internal static List<int> Scored(IEnumerable<(int Kind, int Minute)> told, int goals)
+    {
+        var m = new List<int>();
+        foreach (var (kind, minute) in told) if (Scores(kind)) m.Add(minute);
+        m.Sort();
+        return m.Count == goals && (m.Count == 0 || m[0] >= 0) ? m : null;
+    }
+
+    // The match's minute for a number on FM's xG chart, which runs ahead of the clock: right at every goal, in between in step, and as far
+    // ahead as at the last goal from there on. at and minutes: the goals on the chart and on the clock, both in order.
+    internal static float Clock(float x, IReadOnlyList<float> at, IReadOnlyList<int> minutes)
+    {
+        float a = 0f, m = 0f;
+        for (int i = 0; minutes != null && i < at.Count && i < minutes.Count; i++)
+        {
+            float b = at[i], n = MathF.Max(m, minutes[i]);
+            if (x <= b) return b > a ? m + (n - m) * (x - a) / (b - a) : n;
+            a = b; m = n;
+        }
+        return m + x - a;
+    }
+
     internal readonly record struct Goal(float X, float Y, int Minute, bool Ours);
     internal readonly record struct Tag(float X, float Y, string Text, bool Ends);      // Ends: the text ends at X
 
@@ -132,7 +156,7 @@ internal static class LastMatchPlan
         var tags = new List<Tag>();
         foreach (var g in goals)
         {
-            foreach (string s in new[] { $"Goal {g.Minute}'", $"{g.Minute}'" })
+            foreach (string s in g.Minute < 0 ? new[] { "Goal" } : new[] { $"Goal {g.Minute}'", $"{g.Minute}'" })      // no minute: not known
             {
                 float w = Wide(s, size); bool put = false;
                 foreach (var (dx, dy) in new[] { (-1, 0f), (-1, -14f), (1, -14f), (1, 14f), (-1, 14f), (1, -30f), (-1, -30f), (1, 0f), (1, -46f), (-1, -46f) })
@@ -179,7 +203,7 @@ internal static class LastMatchPlan
     }
 
     internal static int Length(int bars) => bars > 19 ? 120 : 90;                        // minutes the bars stand for
-    // last: the match's own last minute, which FM's bars share out alike (a goal of 72' stood under the bar before its own in 0.19.0)
+    // a bar is five minutes of the clock, the last one with what was added on (FM's own goals on its bars, 0.19.0 and 0.21.2)
     internal static int BarOf(float minute, int bars, float last) => Math.Clamp((int)(minute * bars / last), 0, bars - 1);
     // Half time between two bars
     internal static float Half(int bars, float last) => MathF.Round(45f * bars / last) / bars;
