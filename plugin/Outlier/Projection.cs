@@ -63,6 +63,8 @@ internal static class Projection
         public InsightPlot.Chrome Chrome;
         // 0.10.13: until when FM may still be putting its dots in, and what the last look saw (Late)
         public float LateUntil; public int LateCount = -1; public IntPtr LateLast;
+        // 0.23.1: the size a pizza was drawn at and its tile's then; until which frame its size is compared in each; that it is to be drawn for its size alone
+        public float W, H, RoomW, RoomH; public int LookTo; public bool Sized;
         public VisualElement Part;   // 0.19: the part of the Data Hub it is in
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
@@ -358,7 +360,41 @@ internal static class Projection
     }
 
     // 0.17: tiles have another size (TileRows)
-    public static void Resized() { foreach (var p in Charts.Values) { p.CheckVer = 0; if (p.CheckAt > 0f && !p.Dirty) p.CheckAt = 0f; } }
+    // 0.23.1 (Nathan 24 Dec 2026, 18:44: "Pizza charts are sometimes buggy when filling out the screen", half a pizza with four graphs): the
+    // tiles have their new sizes now, the charts in them only once this frame is laid out. One look in this very frame found nothing changed,
+    // and the next came a second later. So a pizza takes the size its tile's change will give it at once, as it is drawn, and is compared in
+    // each of the next frames and drawn anew.
+    public static void Resized()
+    {
+        foreach (var p in Charts.Values)
+        {
+            p.CheckVer = 0;
+            if (p.CheckAt > 0f && !p.Dirty) p.CheckAt = 0f;
+            if (p.Spider == null || p.Plot == null) continue;
+            p.LookTo = Time.frameCount + 4;
+            try { if (p.RoomW > 0f && TileRows.Room(p.Chart, out float w, out float h)) Follow(p, TileLayout.With(p.W, p.RoomW, w), TileLayout.With(p.H, p.RoomH, h)); } catch { }
+        }
+    }
+
+    // The pizza as it is drawn, in the middle of a chart of another size and as large as fits, until it is drawn for that size.
+    private static void Follow(P p, float w, float h)
+    {
+        var (x, y, k) = TileLayout.Held(p.W, p.H, w, h);
+        var s = p.Plot.style;
+        s.translate = new Translate(x, y);
+        s.scale = new UnityEngine.UIElements.Scale(new Vector3(k, k, 1f));
+    }
+
+    // In the frames after its tile changed: is the pizza still drawn for another size?
+    private static void Compare(P p)
+    {
+        var l = p.Chart.layout;
+        if (float.IsNaN(l.width) || l.width < 60 || l.height < 40 || p.Chart.panel == null) return;
+        if (Mathf.Abs(p.W - l.width) <= 1f && Mathf.Abs(p.H - l.height) <= 1f) { Follow(p, p.W, p.H); return; }
+        Follow(p, l.width, l.height);
+        p.Dirty = p.Sized = true;
+        p.CheckVer = 0;
+    }
 
     private static void Summary(float now, bool pending)
     {
@@ -386,6 +422,7 @@ internal static class Projection
             // screen is then seen within a second; its 30 s clock was the only thing that read counted for). Early stays
             // set on a chart drawn after FM's was hidden at first sight, and counts only while there is no plot.
             if (p.Scatter != null && (p.Plot != null || p.Early) && now <= p.LateUntil) { try { Late(p, now); } catch { } }
+            if (p.Plot != null && p.Spider != null && Time.frameCount <= p.LookTo) { try { Compare(p); } catch { } }
             if (p.Plot != null && !p.Dirty && p.Off < 0f && now < p.CheckAt) continue;
             if (p.Plot != null && !p.Dirty && HubKeep.Away(p.Part)) { p.CheckAt = now + 1f; continue; }   // 0.19: drawn, and waiting beside the screen
             try
@@ -496,7 +533,7 @@ internal static class Projection
                 if (Captions.Settling(ch)) { pending = true; continue; }
                 // 0.7.84 (review): a Team Analytics pizza waits (up to 1 s from first sight) for the page's scatters on
                 // screen, whose clubs' figures it takes: drawn once with them, not on FM's figures and then again
-                if (p.Spider != null && team)
+                if (p.Spider != null && team && !(p.Sized && p.Plot != null))     // one only drawn for its size waits for nothing
                 {
                     if (p.ReadyAt < 0f) p.ReadyAt = now;
                     if (now - p.ReadyAt < 1f && TeamScatterPending()) { pending = true; continue; }
@@ -590,7 +627,7 @@ internal static class Projection
 
     private static void BuildPizza(P p, VisualElement tile)
     {
-        p.Dirty = false;
+        p.Dirty = p.Sized = false;
         p.CheckAt = Time.realtimeSinceStartup + 1f;
         p.CheckVer = 0;
         var ch = p.Spider;
@@ -607,6 +644,7 @@ internal static class Projection
         if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
         {
             if (refig && _refigDrawNotes < 16) { _refigDrawNotes++; Out.Line($"projection: a team pizza checked against the clubs' figures: unchanged ({lf} of {stats.Count} measures from them), not drawn again"); }
+            if (TileRows.Room(ch, out p.RoomW, out p.RoomH)) Follow(p, p.W, p.H);
             HideFm(p);
             return;
         }
@@ -645,6 +683,8 @@ internal static class Projection
         canvas.style.visibility = Visibility.Visible;
         canvas.pickingMode = PickingMode.Ignore;
         ch.hierarchy.Add(canvas);
+        p.W = w; p.H = h;
+        TileRows.Room(ch, out p.RoomW, out p.RoomH);
         p.Keep = new List<object>();   // the old canvas (and its draw delegate) goes with the old list
         // 0.7.84 (review): the tip's first row and note: a team tile's figures are ours (named after the team), any
         // other's (Player Analytics, a profile) are a player's, with FM's figures only (it showed our team's name)

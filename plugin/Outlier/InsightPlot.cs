@@ -36,6 +36,7 @@ internal static class InsightPlot
         public Insight.Plan Plan;
         public InsightScene.Scene Scene;
         public float From = -1f, LookAt;
+        public int LookTo;                                      // until which frame its size is looked at in each
         public bool Shown, Complete, Seen;
         public readonly Still Still = new();
         public long Sig = long.MinValue, Data;
@@ -177,6 +178,7 @@ internal static class InsightPlot
                 g.LookAt = now + (g.Shown ? LookEvery : 0.05f);
                 if (g.Shown) g.Ch?.Keep(g.Plan);
                 if (Refresh(g, now)) worked++;
+                else if (g.Shown && Time.frameCount <= g.LookTo) g.LookAt = 0f;
             }
             catch (Exception e)
             {
@@ -188,7 +190,8 @@ internal static class InsightPlot
     }
 
     // 0.17: tiles have another size: every graph looks at its own at once (one is laid out a frame, as ever).
-    internal static void Resized() { foreach (var g in Graphs) if (g.Shown) g.LookAt = 0f; }
+    // 0.23.1: and in each of the next frames, since the new sizes are there only once this one is laid out.
+    internal static void Resized() { foreach (var g in Graphs) if (g.Shown) { g.LookAt = 0f; g.LookTo = Time.frameCount + 4; } }
 
     // Moves when anything a graph may be waiting for has come: other tiles' figures, the league's players, club colours.
     private static long Now() => unchecked((ClubFigures.Version * 1_000_003L + League.Reads) * 1_009L + ClubTint.Version + 7_919L * Scale.Version);
