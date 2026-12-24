@@ -25,7 +25,7 @@ namespace Outlier;
 internal static class LastMatch
 {
     private const string Prefix = "olr-lm-", PlotName = "olr-lm-plot", SayName = "olr-lm-say", CapName = "olr-lm-cap";
-    private const float Unsettled = 2f, Quick = 0.06f, Slow = 0.4f, Gone = 120f;
+    private const float Unsettled = 2f, Patient = 1.2f, Quick = 0.06f, Slow = 0.4f, Gone = 120f;
 
     private static readonly Color Ground = Hex(0x17212C), Line = Hex(0x51606F), Rule = Hex(0x26313D), Soft = Hex(0x8E9AA8), Text = Hex(0xC3CCD6),
         Strong = Hex(0xE3E8EE), Dot = Hex(0xFFFFFF), Ring = Hex(0x10171F);
@@ -42,12 +42,13 @@ internal static class LastMatch
         public bool Drawn, Hid;
         public Action<Painter2D> Draw;
         public readonly List<object> Keep = new();
-        public float Last;                               // the match's last minute, there
-        public List<(int Minute, bool Home)> Goals;     // the xG story's, for the momentum graph beside it
+        public int Scored;                               // the goals on the xG story
+        public List<(int Minute, bool Home)> Goals;     // the same with their minutes, for the momentum graph beside it; null: not known
         public int Looks;
         public VisualElement[] Cells;
         public TeamHeat.Match Match; public ulong Base; public int Asked; public readonly List<object> Around = new();       // heat, zones
         public readonly string[] Shirts = new string[11]; public ClubAsk Ask; public (IntPtr At, Named Who)[] Who;        // pass: the players
+        public TeamHeat.Match Told;                                           // xg: the match whose goals are in the log
         public StreamedTable Table; public int Faces; public string Line;      // the pass map's pop-up
     }
 
@@ -455,8 +456,13 @@ internal static class LastMatch
         ulong m = 1469598103934665603UL;
         switch (g.Kind)
         {
-            case "xg": { var c = g.E.TryCast<FMXGMatchStoryChart>(); Bytes(ref m, c.HomeChartData); Bytes(ref m, c.AwayChartData); Mix(ref m, c.m_maxYAxisValue); Mix(ref m, c.m_maxXAxisValue); Mix(ref m, c.ChartSize.x); break; }
-            case "mom": { var c = g.E.TryCast<FMMatchMomentumChart>(); Bytes(ref m, c.m_matchMomentumData); foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) Mix(ref m, o.Mark); break; }
+            case "xg": { var c = g.E.TryCast<FMXGMatchStoryChart>(); Bytes(ref m, c.HomeChartData); Bytes(ref m, c.AwayChartData); Mix(ref m, c.m_maxYAxisValue); Mix(ref m, c.m_maxXAxisValue); Mix(ref m, c.ChartSize.x);
+                if (g.Match == null || m != g.Base || ++g.Asked >= 6) { g.Asked = 0; g.Base = m; g.Match = TeamHeat.Find(g.E); }
+                g.Match?.Goals.Tick(g.Match.Fixture, Time.realtimeSinceStartup);
+                if (g.Match?.Goals.Minutes(g.Scored) is { } when) foreach (int n in when) Mix(ref m, (ulong)n);
+                break;
+            }
+            case "mom": { var c = g.E.TryCast<FMMatchMomentumChart>(); Bytes(ref m, c.m_matchMomentumData); foreach (var o in All.Values) if (o.Kind == "xg" && o.E.panel != null) Mix(ref m, o.Drawn ? o.Mark : 0UL); break; }
             case "zones": case "heat":
             {
                 foreach (var o in All.Values)
@@ -628,10 +634,22 @@ internal static class LastMatch
         float maxX = c.m_maxXAxisValue, maxY = c.m_maxYAxisValue; var o = c.Origin; var size = c.ChartSize;
         if (h.Count == 0 && a.Count == 0 || !(maxX > 1f) || !(maxY > 0f) || !(size.x > 50f) || !(size.y > 30f)) return false;
         bool home = AtHome(g); var us = home ? h : a; var them = home ? a : h; Color ours = Ours, theirs = Theirs;
+        // the goals' minutes from FM's list; the line and all its steps go with them
+        var at = new List<float>(); foreach (var s in new[] { h, a }) foreach (var d in s) if (d.Goal) at.Add(d.X * maxX);
+        at.Sort(); g.Scored = at.Count; g.Goals = null;
+        var when = g.Match?.Goals.Minutes(at.Count);
+        if (when == null && at.Count > 0 && Time.realtimeSinceStartup - g.Born < Patient) return false;
+        float end = maxX;
+        if (when != null && at.Count > 0)
+        {
+            maxX = MathF.Max(90f, LastMatchPlan.Clock(end, at, when)); g.Goals = new();
+            foreach (var s in new[] { h, a }) for (int i = 0; i < s.Count; i++) s[i] = (LastMatchPlan.Clock(s[i].X * end, at, when) / maxX, s[i].Y, s[i].Goal);
+        }
+        if (g.Told != g.Match && at.Count > 0) { g.Told = g.Match; if (_notes < 40) { _notes++; Out.Line($"lastmatch: goals at {string.Join(", ", at.ConvertAll(q => q.ToString("0")))} of {end:0} on FM's xG chart, minutes {(when == null ? "not known" : string.Join(", ", when))}"); } }
         float x0 = o.x, y0 = o.y, w = size.x, high = size.y; float X(float f) => x0 + f * w; float Y(float f) => y0 - f * high;
-        var goals = new List<LastMatchPlan.Goal>(); g.Goals = new(); g.Last = maxX;
+        var goals = new List<LastMatchPlan.Goal>();
         foreach (var (s, mine) in new[] { (us, true), (them, false) })
-            foreach (var d in s) if (d.Goal) { int m = (int)MathF.Round(d.X * maxX); goals.Add(new(X(d.X), Y(d.Y), m, mine)); g.Goals.Add((m, mine == home)); }
+            foreach (var d in s) if (d.Goal) { int m = g.Goals == null ? -1 : (int)MathF.Round(d.X * maxX); goals.Add(new(X(d.X), Y(d.Y), m, mine)); g.Goals?.Add((m, mine == home)); }
         goals.Sort((p, q) => p.X.CompareTo(q.X));
         float step = LastMatchPlan.Step(maxY); var rules = new List<float>();
         for (float v = 0f; v <= maxY + 0.001f; v += step) rules.Add(v);
@@ -714,10 +732,14 @@ internal static class LastMatch
         float w = g.W, h = g.H; Color ours = Ours, theirs = Theirs; float length = LastMatchPlan.Length(all);
         var (bars, zero) = LastMatchPlan.Momentum(v, w, h);
         List<(int Minute, bool Home)> known = null;
-        foreach (var o in All.Values) if (o.Goals != null && o.E.panel != null) { known = o.Goals; if (o.Last > 60f) length = o.Last; }
+        foreach (var o in All.Values) if (o.Kind == "xg" && o.E.panel != null)
+        {
+            if (!o.Drawn && scored.Count > 0 && Time.realtimeSinceStartup - g.Born < Patient + 0.2f) return false;      // drawn once, with them
+            known = o.Goals;
+        }
         // each goal at its own minute, ours over the bars and theirs under them; without the xG story's minutes, over its bar
         var goals = new List<(float X, int Bar, bool Mine, string Text)>();
-        if (known != null) foreach (var k in known) goals.Add((w * MathF.Min(k.Minute / length, 1f), LastMatchPlan.BarOf(k.Minute, all, length), k.Home == home, "Goal " + k.Minute + "'"));
+        if (known != null) foreach (var k in known) goals.Add((MathF.Min(w * k.Minute / length, w - 8f), LastMatchPlan.BarOf(k.Minute, all, length), k.Home == home, "Goal " + k.Minute + "'"));
         else foreach (var (bar, mine) in scored) goals.Add((bars[bar].X + bars[bar].W / 2f, bar, mine, "Goal"));
         var dots = new List<(float X, float Y, bool Mine, string Text)>();
         foreach (var q in goals)
@@ -868,11 +890,11 @@ internal static class LastMatch
         for (int i = 0; i < 13; i++)
         {
             if (!(shots[i] > 0f)) continue;
-            var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool low = tall < 44f, one = tall < 34f;
+            var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool one = tall < 48f;       // the goal line's areas: one line, two touched the goal
             string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
-            if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : "  " + q), x, y, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
-            Put(plot, n, x, y - (low ? 7f : 8f), z.W * k, 24f, low ? 15f : 19f, Dot, TextAnchor.MiddleCenter, true);
-            Put(plot, q, x, y + (low ? 8f : 11f), z.W * k, 16f, low ? 11f : 12f, Strong, TextAnchor.MiddleCenter);
+            if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : "  " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
+            Put(plot, n, x, y - 8f, z.W * k, 24f, 19f, Dot, TextAnchor.MiddleCenter, true);
+            Put(plot, q, x, y + 11f, z.W * k, 16f, 12f, Strong, TextAnchor.MiddleCenter);
         }
         if (any == 0) Put(plot, "No shots", c, h / 2f, w, 20f, 14f, Soft, TextAnchor.MiddleCenter);
         Named(g, "WHERE WE SHOT FROM"); Caption(g, "Their goal at the top");
@@ -979,12 +1001,18 @@ internal static class LastMatch
             var r = KeyFindings.Lbl(row, rest, 14f, Soft); r.style.marginLeft = 14f; r.style.marginTop = 3f;
         }
         else if (row.hierarchy[0].TryCast<Label>() is { } first && first.text != title) first.text = title;
-        row.style.display = DisplayStyle.Flex;
+        row.style.display = DisplayStyle.Flex; Lower(row, true);
         Titles.RemoveAll(t => t.Row.Pointer == row.Pointer); Titles.Add((row, inside));
         var second = row.hierarchy[1].TryCast<Label>();
         if (second != null && second.text != rest) second.text = rest;
         if (fm != null) fm.style.display = DisplayStyle.None;
         return true;
+    }
+
+    // FM's bar, with the button that closes, lies against the pop-up's edge: a little lower while a title of ours is in it
+    private static void Lower(VisualElement row, bool on)
+    {
+        if (row.hierarchy.parent is { } bar) bar.style.translate = on ? new StyleTranslate(new Translate(new Length(0f), new Length(5f))) : new StyleTranslate(StyleKeyword.Null);
     }
 
     // The bar can be FM's one bar for all its pop-ups: a title goes with the pop-up it was written for
@@ -998,11 +1026,11 @@ internal static class LastMatch
             var (row, inside) = Titles[i];
             try
             {
-                if (inside.panel == null || row.panel == null) { row.RemoveFromHierarchy(); Titles.RemoveAt(i); continue; }
+                if (inside.panel == null || row.panel == null) { Lower(row, false); row.RemoveFromHierarchy(); Titles.RemoveAt(i); continue; }
                 bool up = true; var e = inside;
                 for (int k = 0; up && e != null && e.name != "CardController" && k < 40; k++) { up = e.resolvedStyle.display != DisplayStyle.None; e = e.hierarchy.parent; }
                 var want = up ? DisplayStyle.Flex : DisplayStyle.None;
-                if (row.resolvedStyle.display != want) row.style.display = want;
+                if (row.resolvedStyle.display != want) { row.style.display = want; Lower(row, up); }
             }
             catch (Exception x) { Titles.RemoveAt(i); Fault("title", x); }
         }

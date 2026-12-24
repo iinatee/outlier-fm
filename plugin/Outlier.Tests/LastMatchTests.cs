@@ -51,8 +51,25 @@ public class LastMatchTests
         Assert.Equal(18, bars.Length);
         Assert.All(bars, b => Assert.True(b.Y >= LastMatchPlan.Over - .01f && b.Y + b.H <= 272f - LastMatchPlan.Foot + .01f && b.X >= 0 && b.X + b.W <= 978f));
         Assert.True(bars[0].Y < zero && bars[2].Y == zero && !bars[2].Ours && bars[5].H == 0f);
-        foreach (var (minute, bar) in new[] { (5, 0), (53, 10), (72, 13), (82, 15), (95, 17) }) Assert.Equal(bar, LastMatchPlan.BarOf(minute, 18, 95f));   // Nathan's picture of 0.19.0
-        Assert.Equal(.5f, LastMatchPlan.Half(18, 95f));
+        foreach (var (minute, bar) in new[] { (4, 0), (20, 4), (50, 10), (61, 12), (83, 16), (90, 17), (93, 17) }) Assert.Equal(bar, LastMatchPlan.BarOf(minute, 18, LastMatchPlan.Length(18)));   // the test match of 0.21.2
+        Assert.Equal(.5f, LastMatchPlan.Half(18, 90f));
+    }
+
+    // 0.21.2: 24, 53, 65 and 86 on FM's xG chart for goals of 20', 50', 61' and 83'
+    [Fact]
+    public void The_goals_stand_at_the_minutes_the_match_page_has()
+    {
+        var told = new[] { (38, 78), (0, 83), (1, 20), (3, 61), (2, 50), (6, 12), (41, 70), (4, 33) };          // cards, an injury, a goal ruled out, a penalty missed
+        var when = LastMatchPlan.Scored(told, 4); Assert.Equal(new[] { 20, 50, 61, 83 }, when);
+        Assert.Null(LastMatchPlan.Scored(told, 3)); Assert.Null(LastMatchPlan.Scored(told.Append((0, -1)), 5));      // not the goals on the chart, or one whose minute hasn't come
+        Assert.Empty(LastMatchPlan.Scored(new[] { (38, 5) }, 0));
+        var at = new[] { 24f, 53f, 65f, 86f };
+        for (int i = 0; i < 4; i++) Assert.Equal(when[i], LastMatchPlan.Clock(at[i], at, when), .001f);
+        Assert.Equal(0f, LastMatchPlan.Clock(0f, at, when)); Assert.Equal(94f, LastMatchPlan.Clock(97f, at, when), .001f);
+        float was = -1f; for (float x = 0f; x <= 97f; x += .5f) { float m = LastMatchPlan.Clock(x, at, when); Assert.True(m >= was); was = m; }
+        Assert.Equal(40f, LastMatchPlan.Clock(40f, at, null));
+        Assert.Equal(new[] { 5f, 5f }, new[] { 8f, 8f }.Select(x => LastMatchPlan.Clock(x, new[] { 8f, 8f }, new[] { 5, 5 })));      // two in one minute
+        Assert.Equal("Goal", Assert.Single(LastMatchPlan.Tags(new[] { new LastMatchPlan.Goal(200f, 100f, -1, true) }, 0f, 800f, 0f, 250f)).Text);
     }
 
     [Fact]
