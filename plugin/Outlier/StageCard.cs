@@ -21,6 +21,7 @@ internal sealed class StageCard
         _view = new ClubView($"olr-{part}-pop-view", part, what => { if (!Press(what)) pressed(what); }); Host.Add(_view.Root);
     }
     internal Func<NowMan, string> Pick;                                        // what the page under the card can do with a man, in words; null: nothing
+    internal Func<StageFacts, NowMan, StageMan, float, float, Bx> Own;         // a man the page under the card has a card of its own for (a substitute on Tactics); null: the usual one
     internal void End() { try { _view.Dispose(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } Open = ""; }
 
     // On the grid (MatchGrid): exactly over his own side's columns, with the rest of the match still to be seen. The whole page's place; side: where he lies on it
@@ -82,7 +83,7 @@ internal sealed class StageCard
         if (Man(m) is not { } man) return null;
         // his season before there is a match to speak of; what he was opened on, or was asked for, stays
         if (_fresh && !_chosen) _season = MatchStage.Early(m.F, man);
-        _fresh = false; if (_over != null) return MatchGrid.Man(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
+        _fresh = false; if (_over != null && Own?.Invoke(stage.F, man, stage.Of(man), _w / _k, _h / _k) is { } own) return own; if (_over != null) return MatchGrid.Man(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
         return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
     }
 }

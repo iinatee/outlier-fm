@@ -31,7 +31,7 @@ internal static partial class MatchGrid
         float ph = Needed(f, left, Math.Max(h, 1)), iw = SideW - 2, high = ph - 2, off = left ? RailW + RailGap : 0; const float shut = 30; var side = new Bx { W = SideW, H = ph }; var t = Panel(side, "ground", 0, 0, SideW, ph); t.FillA = 0.92f; t.Do = "side"; if (g.Menu != "" && MenuIn(f, left, SideW, ph) is { } menu) side.Add(menu);
         switch (on)
         {
-            case "shape": Head(t, 0, iw - shut, "Your shape", f.Now.Of(ours).Shape); Pitch(side, t, f, HeadH - 4, iw, high - HeadH + 4); break;
+            case "shape": Head(t, 0, iw - shut, "Your formation", f.Now.Of(ours).Shape); Pitch(side, t, f, HeadH - 4, iw, high - HeadH + 4); break;
             case "set": Told(t, f, 0, iw, high, shut); break;
             case "them": Club(side, f, !ours, 0, iw, high, shut); break;
             case "us": Club(side, f, ours, 0, iw, high, shut); break;
@@ -75,13 +75,13 @@ internal static partial class MatchGrid
             var l = c.Add(new Bx { Y = 30, W = cw, H = 19, Fill = Tone(m.Pos) }); T(l, 0, 0, cw, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 13, White, false, 0).Live = "at" + m.No; var q = c.Add(new Bx { Y = 49, W = cw, H = 21, Fill = open ? Field : 0x0A0D11 }); string name = m.Says; if (HomePlan.Slim(name, 12) > cw - 8) name = MatchStage.Brief(name); float z = 15; while (z > 9 && HomePlan.Slim(name, z) * 1.03f + 2 > cw - 6) z -= 0.5f; q.Add(new Bx { X = 3, Y = R(10 - z * 0.68f), W = cw - 6, H = R(z * 1.4f), Text = name, Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); c.Add(new Bx { Y = 70, W = cw, H = 3, Fill = 0x2B3846 }); c.Add(new Bx { Y = 70, W = cw * v / 100, H = 3, Fill = Condition(v), Live = "fit" + m.No }); }
         }
-        if (men.Count == 0) { b.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, gh / 2 - 9.5f, gw, "Reading the match", Body, Ink, false, 0); }
+        if (men.Count == 0) { b.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, gh / 2 - 9.5f, gw, "Loading", Body, Ink, false, 0); }
         Put(page, f, "advice", 0, y + h - foot - dug, w, dug); float by = y + h - foot, bx = 12; Hr(t, 0, by, w); Waiting(t, f, bx, by + 8, w);
     }
     // While the match runs FM takes every change by itself at the next break in play: there is nothing to confirm here, only to take back. And the way to the whole page
     private static void Waiting(Bx t, StageFacts f, float x, float y, float w)
     {
-        x = Press(t, x, y, "Undo", f.Waits ? "undo" : null); float tw = Wide("Tactics", 14) + 22; Press(t, w - 12 - tw, y, "Tactics", "tactics", false, 28, tw); if (f.Waits) { float room = w - 12 - tw - x - 10; ReportPlan.Fit(t, x + 4, y + 4, room, f.Waiting != "" && Wide(f.Waiting, 12) <= room ? f.Waiting : "Goes in at the next break in play", 13, Soft); }
+        x = Press(t, x, y, "Undo", f.Waits ? "undo" : null); float tw = Wide("Tactics", 14) + 22; Press(t, w - 12 - tw, y, "Tactics", "tactics", false, 28, tw); if (f.Waits) { float room = w - 12 - tw - x - 10; ReportPlan.Fit(t, x + 4, y + 4, room, f.Waiting != "" && Wide(f.Waiting, 12) <= room ? f.Waiting : "Applied at the next stoppage", 13, Soft); }
     }
     private static void Upright(IPen p, float w, float h)
     {
@@ -99,10 +99,10 @@ internal static partial class MatchGrid
         string group = ""; float at = y; bool any = f.Set.Count == SetRule.All.Length; float pw = FieldW(w);
         for (int i = 0; i < SetRule.All.Length; i++)
         {
-            var a = SetRule.All[i]; if (a.In != ball) continue; if (a.Group != group) { group = a.Group; T(t, 12, at + rh / 2 - 9.5f, w - 24, group, 14, ball ? InInk : OutInk); at += rh; }
+            var a = SetRule.All[i]; if (a.In != ball) continue; if (a.Group != group) { group = a.Group; T(t, 12, at + rh / 2 - 9.5f, w - 24, group, 14, Title); at += rh; }
             var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); ReportPlan.Fit(t, 12, at + rh / 2 - 9.5f, (w - pw - 26) * 0.96f, a.Name, Body, Ink); float fh = Math.Min(24, rh - 2);
             var b = t.Add(new Bx { X = w - 12 - pw, Y = R(at + (rh - fh) / 2), W = pw, H = fh, Fill = l is { New: true } ? Field : 0x1F2B39, Edge = l is { New: true } ? 0x9CC3EEu : 0x42556B, Round = 4, Do = l is { Can: true } ? "ins:" + i : null, Lit = l is { Can: true } });
-            var v = ReportPlan.Fit(b, 9, fh / 2 - 10.4f, (pw - 32) * 0.95f, said == "" ? "-" : said, Body, said == "" ? Nought : l.New ? White : SetRule.Plain(said) ? Soft : ball ? InInk : OutInk); v.W = pw - 32; v.Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
+            var v = ReportPlan.Fit(b, 9, fh / 2 - 10.4f, (pw - 32) * 0.95f, said == "" ? "-" : said, Body, said == "" ? Nought : Told(said, SetRule.Intent(i, said), l.New)); v.W = pw - 32; v.Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
         }
     }
     private static readonly int Groups = SetRule.All.Where(a => a.In).Select(a => a.Group).Distinct().Count() + SetRule.All.Count(a => a.In);       // lines of the longer column

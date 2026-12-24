@@ -43,7 +43,6 @@ internal static partial class MatchGrid
     // A player's page belongs to the match page and the reports: nothing here answers a press (the hover icons do their own)
     private static void Calm(Bx b) { b.Do = null; b.Lit = false; if (b.Kids != null) foreach (var k in b.Kids) Calm(k); }
     // One of the match page's panels under another heading
-    private static void Headed(Bx t, string title, string key) { title = title.ToUpperInvariant(); t.Key = key; t.Kids[0].Text = title; t.Kids[0].W = HomePlan.Slim(title, 17) + 4; }
 
     // ---- the middle ---------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -243,7 +242,7 @@ internal static partial class MatchGrid
         Put("mom", 0, 0, 2, race ? 1 : 2, (x, y, a, b) => Momentum(page, s, x, y, a, b, to, r.Over ? "Full time" : null, Mostly(n, a - 2 - 12 - 90 - 26))); Put("stats", 0, race ? 1 : 2, 2, 1, (x, y, a, b) => Stats(page, s, x, y, a, b)); if (race) Put("race", 0, 2, 2, 1, (x, y, a, b) => Added(page, r, x, y, a, b, to));
         Put("events", 0, 3, 1, 1, (x, y, a, b) => Happened(page, r, x, y, a, b)); Put("stand", 1, 3, 1, 1, (x, y, a, b) => Best(page, s, x, y, a, b, true, null, r.Over));
         bool table = !talk && n.Table.Count > 0, next = !talk && Ahead(r); if (table) Put("table", 0, 4, 1, 1, (x, y, a, b) => Table(page, s, x, y, a, b, r.Over ? "The table now" : "Live table")); if (next) Put("next", 1, 4, 1, 1, (x, y, a, b) => Ahead(page, r, x, y, a, b));
-        foreach (bool home in new[] { true, false }) if (!(home ? table : next)) Put(home ? "hshots" : "ashots", home ? 0 : 1, 4, 1, 1, (x, y, a, b) => { string key = home ? "hshots" : "ashots", name = n.Of(home).Short; Shots(page, s, key, home, x, y, a, b); if (HomePlan.Slim(("Shots, " + name).ToUpperInvariant(), 17) < a - 26 - 90) Headed(page.Kids[^1], "Shots, " + name, key); });
+        foreach (bool home in new[] { true, false }) if (!(home ? table : next)) Put(home ? "hshots" : "ashots", home ? 0 : 1, 4, 1, 1, (x, y, a, b) => { string key = home ? "hshots" : "ashots", name = n.Of(home).Short; Shots(page, s, key, home, x, y, a, b, HomePlan.Slim(("Shots, " + name).ToUpperInvariant(), 14.5f) < a - 26 - 90 ? "Shots, " + name : "Shots"); });
     }
 
     // ---- the facts before a match: the table, against each other, lately, the other side -----------------------------------------------------------------------------------
@@ -277,7 +276,7 @@ internal static partial class MatchGrid
             var (x, y, a, b) = Cell(t, t.Fx, h, 0, big ? 0 : 4, big ? 2 : 1, big ? 3 : 1); if (!f.Ready || them.Eleven.All(m => m.Pos == 0)) { var p = Panel(page, "shape", x, y, a, b, "Their formation", them.Shape != "" && Wide(them.Shape, 11) < 120 ? them.Shape : ""); if (f.Ready && f.Settled) Nothing(p, a, b, "Not named yet"); }
             else
             {
-                var s = new StageFacts(); bool home = !f.OursHome; var side = s.Now.Of(home); side.Team = them.H.Team; side.One = them.Back ?? them.H.One ?? side.One; side.Two = them.Fore ?? them.H.Two ?? side.Two; side.Men.AddRange(them.Eleven.Where(m => m.Pos != 0).Select(m => new NowMan { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Pos, Home = home, Rating = m.Rating })); Shape(page, s, "shape", home, x, y, a, b); Headed(page.Kids[^1], "Their formation", "shape");
+                var s = new StageFacts(); bool home = !f.OursHome; var side = s.Now.Of(home); side.Team = them.H.Team; side.One = them.Back ?? them.H.One ?? side.One; side.Two = them.Fore ?? them.H.Two ?? side.Two; side.Men.AddRange(them.Eleven.Where(m => m.Pos != 0).Select(m => new NowMan { P = m.P, Shirt = m.Shirt, No = m.No, Pos = m.Pos, Home = home, Rating = m.Rating })); Shape(page, s, "shape", home, x, y, a, b, "Opposition formation");
             }
         }
         {

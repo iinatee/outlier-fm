@@ -73,5 +73,11 @@ public class MatchShotsTests
         }
         Assert.True(named > all * .95, $"{named} of {all} have a name"); Assert.True(wrong <= all * .005, $"{wrong} of {all} are another man's");
     }
+    [Fact]
+    public void AMatchHalfOverAsWeComeIsReadInAMoment()
+    {
+        var r = new Random(5); var s = new Side(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14); for (int i = 0; i < 26; i++) { double xg = Math.Round(.005 + r.NextDouble() * .2, 3); s.Area(r.Next(13), xg); s.Man(r.Next(4, 14), xg, r.Next(3)); }
+        var t = System.Diagnostics.Stopwatch.StartNew(); s.Look(70); Assert.True(t.ElapsedMilliseconds < 400, t.ElapsedMilliseconds + " ms"); Assert.Equal(26, s.Log.All.Count); t.Restart(); for (int i = 0; i < 200; i++) s.Look(70); Assert.True(t.ElapsedMilliseconds < 200, t.ElapsedMilliseconds + " ms for 200 looks at the same");
+    }
     private int wrong;
 }

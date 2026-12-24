@@ -146,11 +146,11 @@ internal static class ShapeRule
         if (m.Yellow) bad.Add(V(NowRule.Foul) >= 2 ? $"Booked, {V(NowRule.Foul):0} fouls" : "Booked");
         if (m.Fit < 66) bad.Add("Tiring");
         if (V(NowRule.AirOf) >= 4 && V(NowRule.Air) < V(NowRule.AirOf) * 0.4) bad.Add($"Lost {V(NowRule.AirOf) - V(NowRule.Air):0} of {V(NowRule.AirOf):0} headers");
-        if (Most(NowRule.Lost, 8)) bad.Add($"Lost the ball {V(NowRule.Lost):0} times");
+        if (Most(NowRule.Lost, 8)) bad.Add($"Possession lost: {V(NowRule.Lost):0}");
         if (V(NowRule.Shot) >= 2 && V(NowRule.OnGoal) == 0) bad.Add($"{V(NowRule.Shot):0} shots, none on target");
         if (m.Goals > 0) good.Add(Times(m.Goals, "Goal", "goals")); if (m.Assists > 0) good.Add(Times(m.Assists, "Assist", "assists"));
         if (V(NowRule.Key) >= 2) good.Add($"{V(NowRule.Key):0} key passes"); if (V(NowRule.OnGoal) >= 2) good.Add($"{V(NowRule.OnGoal):0} shots on target"); if (V(NowRule.Saves) >= 2) good.Add($"{V(NowRule.Saves):0} saves");
-        if (Most(NowRule.Pass, 15)) good.Add("Most passes on the pitch"); if (Most(NowRule.Cut, 3)) good.Add($"Most interceptions: {V(NowRule.Cut):0}");
+        if (Most(NowRule.Pass, 15)) good.Add("Most passes"); if (Most(NowRule.Cut, 3)) good.Add($"Most interceptions: {V(NowRule.Cut):0}");
         if (V(NowRule.TackleOf) >= 4 && V(NowRule.Tackle) >= V(NowRule.TackleOf) * 0.7) good.Add($"Won {V(NowRule.Tackle):0} of {V(NowRule.TackleOf):0} tackles"); if (V(NowRule.Past) >= 3) good.Add($"{V(NowRule.Past):0} dribbles");
         if (praise) bad.Clear();
         // a goal goes before a card; what calls for a change goes before the rest
@@ -204,16 +204,20 @@ internal static class ShapeRule
     internal static string Why(ShapeMan m)
     {
         var q = m.M; var l = new List<string>(); double foul = double.IsNaN(q.V[NowRule.Foul]) ? 0 : q.V[NowRule.Foul];
-        if (q.Hurt) l.Add("Hurt"); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
+        if (q.Hurt) l.Add("Injured"); if (q.Yellow) l.Add(foul >= 2 ? $"Booked, {foul:0} fouls" : "Booked");
         if (!double.IsNaN(q.Fit) && (q.Fit < 70 || l.Count == 0)) l.Add($"{q.Fit:0}%"); if (q.Rating > 0 && l.Sum(x => x.Length) < 9) l.Add($"rated {q.Rating.ToString("0.0", Sheet.Inv)}");
         return string.Join(", ", l.Take(2));
     }
     internal static string Offer(ShapeMan sub, ShapeMan for_) => string.Join(", ", new[] { double.IsNaN(sub.M.Fit) ? "" : $"{sub.M.Fit:0}%", for_ != null && Fits(sub, for_) ? NowRule.Place(for_.M.Pos) : sub.Plays.Split(',')[0].Trim() }.Where(s => s != ""));
 
+    internal static List<ShapeMan> For(ShapeFacts f, ShapeMan sub, int most)
+    {
+        bool keeper = (Places(sub.Plays) & Spots.Mask("GK")) != 0; if (f.Subs == 0) return new(); return f.Men.Where(m => m.On && Fits(sub, m) && (keeper || (Spots.Plain(m.M.Pos) & Spots.Mask("GK")) == 0)).OrderByDescending(Need).Take(most).ToList();
+    }
     // Whom a substitute could come on for, the one who asks for it most first
     internal static (string Text, bool Bad) For(ShapeFacts f, ShapeMan sub)
     {
-        if (sub.Out) return ("Can't play", true); if (sub.M.Hurt) return ("Carries a knock", true);
+        if (sub.Out) return ("Unavailable", true); if (sub.M.Hurt) return ("Injured", true);
         bool keeper = (Places(sub.Plays) & Spots.Mask("GK")) != 0;
         return (string.Join(", ", f.Men.Where(m => m.On && Fits(sub, m) && (!keeper || m.M.Hurt)).OrderByDescending(Need).Take(3).Select(m => m.M.Says)), false);
     }
@@ -229,7 +233,7 @@ internal static class ShapeRule
     internal static (string Count, string Who) Waiting(ShapeFacts f)
     {
         var l = Changes(f); if (!f.Waits) return ("", "");
-        if (l.Count == 0) return ("Changes waiting", "To places, roles or instructions, once you confirm them");
+        if (l.Count == 0) return ("Changes waiting", "Positions, roles or instructions, not confirmed yet");
         string One(Swap s) => s.On == null ? $"{s.Off.M.Says} off" : s.Off == null ? $"{s.On.M.Says} on" : $"{s.On.M.Says} on for {s.Off.M.Says}";
         return (l.Count == 1 ? "1 change waiting" : $"{l.Count} changes waiting", string.Join(", ", l.Select(One)));
     }

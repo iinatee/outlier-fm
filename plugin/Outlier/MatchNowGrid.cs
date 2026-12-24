@@ -80,7 +80,7 @@ internal static partial class MatchNow
             if (l.Host == null) { Made(p, l, home ? "olr-match-wide-h" : "olr-match-wide-a", what => { if (_p == p && _m != null) Clicked(p, what); }, p.Card?.Host); var c = l.Host.style; c.borderTopLeftRadius = c.borderTopRightRadius = c.borderBottomLeftRadius = c.borderBottomRightRadius = 6; }
             if (want != "" && want != l.What) { l.What = want; l.New = true; l.At = 0; } var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
             if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; }
-            if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; l.View.Show(MatchWide.Parts(MatchWide.Build(f, home, want, tw, th)).Zoom(p.K)); }
+            if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; if (MatchWide.Whole(f, home, want, tw, th) is { } large) l.View.Show(MatchWide.Parts(large).Zoom(p.K)); else { Note("large graph: " + MatchWide.Fault); f.Grid.Wide[i] = ""; continue; } }
             bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } continue; }
             float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? 1 : -1) * Math.Min(Time.unscaledDeltaTime, 0.034f) / Grow, 0, 1); if (l.Seen && l.On == was) continue;
             if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; continue; }
@@ -96,7 +96,7 @@ internal static partial class MatchNow
     {
         var s = m.Stage.F.Grid; for (int i = 0; i < 2; i++)
         {
-            if (s.Wide[i] != "heat") continue; bool home = i == 0; int who = s.Pick[i], phase = s.Phase[i], at = i; var heat = m.F.Of(home).Heat; var p = heat.Phases[phase]; if (p.Round == 0) continue;
+            if (s.Wide[i] != "heat") continue; bool home = i == 0; int who = MatchWide.Who(m.Stage.F, home), phase = s.Phase[i], at = i; var heat = m.F.Of(home).Heat; var p = heat.Phases[phase]; if (p.Round == 0) continue;
             uint ink = MatchNowPlan.Mark(m.F, home); var key = (who, phase); if (heat.Big.TryGetValue(key, out var was) && was.Round == p.Round && was.Ink == ink) continue; var job = (m, i, who, phase, ink); if (!_drawing.Add(job)) continue;
             var lying = MatchWide.Lying(heat, who, phase); int round = p.Round; string name = $"wide{i}-{who}-{phase}-{round}-{ink:X6}"; WideMap made = null;
             m.Work.Add((System.Threading.Tasks.Task.Run(() => { try { made = MatchWide.Drawn(lying, ink, round, name); } catch { made = new WideMap { Round = round, Ink = ink }; } return made.Pic ?? _none; }), _ =>

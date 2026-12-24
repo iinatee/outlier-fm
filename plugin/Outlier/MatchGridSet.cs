@@ -36,6 +36,32 @@ internal static class SetRule
     // "Standard" and "Balanced" are written quietly: what stands out is what was chosen
     internal static bool Plain(string s) => s is "Standard" or "Balanced" or "Normal" or "";
 
+    // What an instruction does to how far forward the side plays: 2 and 1 towards the other goal, -1 and -2 towards its own, 0 neither (a matter of style, as whom the goalkeeper
+    // plays to). Nathan 24 Dec 2026 21:04: "Why are some team instructions green and others grey? If coloured, they should indicate offensive of defensive intent."
+    internal static int Intent(int i, string said)
+    {
+        if (Plain(said)) return 0; bool H(params string[] w) => w.Any(x => said.Contains(x, StringComparison.OrdinalIgnoreCase)); int much = H("Much") ? 2 : 1;
+        switch (All[i].Name)
+        {
+            case "Tempo": case "Attacking Width": case "Defensive Line": return H("Higher", "Wider") ? much : H("Lower", "Narrower") ? -much : 0;
+            case "Trigger Press": return H("Less") ? -much : H("More") ? much : 0;
+            case "Attacking Transition": case "Defensive Transition": return H("Counter") ? 1 : H("Hold", "Regroup") ? -1 : 0;
+            case "Creative Freedom": return H("Expressive") ? 1 : H("Disciplined") ? -1 : 0;
+            case "Time Wasting": return H("Less", "Never") ? 1 : H("More", "Often", "Always") ? -1 : 0;
+            case "GK Speed": return H("Quick") ? 1 : H("Slow") ? -1 : 0;
+            case "Overlaps": case "Underlaps": return 1;
+            case "Pass Reception": return H("Space") ? 1 : 0;
+            case "Patience": return H("Early") ? 1 : 0;
+            case "Shots from Distance": case "Dribbling": return H("Encourage", "More") ? 1 : H("Discourage", "Less") ? -1 : 0;
+            case "Line of Engagement": return H("High") ? 1 : H("Low") ? -1 : 0;
+            case "Line Behaviour": return H("Step Up") ? 1 : H("Drop Off") ? -1 : 0;
+            case "Tackling": return H("Stuck In", "Hard") ? 1 : H("Feet", "Ease") ? -1 : 0;
+            case "Cross Engagement": return H("Stop") ? 1 : H("Invite") ? -1 : 0;
+            case "Short GK Distribution": return H("Prevent", "Yes") ? 1 : 0;
+            default: return 0;
+        }
+    }
+
     // Whether what FM's list shows is what the match is played with: nothing waits, and it hasn't moved for a while (FM says a moment later that a change waits). waits
     // null: FM hasn't said yet. first: nothing is known yet, so there was nothing it could have moved from
     internal static bool InForce(bool? waits, bool first, float still) => waits == false && (first || still > 4);

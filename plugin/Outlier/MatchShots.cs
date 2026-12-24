@@ -16,7 +16,7 @@ internal sealed class ShotLog
     private const double Near = 0.0021;                                       // two sums that FM rounds to thousandths
     private const int Patient = 6;                                            // looks: how long a count may stand without its xG, or lower than it was
     public readonly List<NowShot> All = new();
-    private readonly int[] _wait = new int[LastMatchPlan.Cells.Length], _less = new int[LastMatchPlan.Cells.Length]; private int _step;
+    private readonly int[] _wait = new int[LastMatchPlan.Cells.Length], _less = new int[LastMatchPlan.Cells.Length]; private int _step; private long _sig;
 
     private static double Of(double v) => v > 0 ? v : 0;
 
@@ -37,7 +37,8 @@ internal sealed class ShotLog
             for (int i = 0; i < more; i++) All.Add(new NowShot { Cell = c, Minute = before ? -1 : Math.Max(1, minute), Step = _step, Xg = Of(xg) / more, Mean = more > 1 });
             changed = true;
         }
-        changed |= Named(men); foreach (var m in men) changed |= Ended(m, goals); return changed;
+        // whose they are is only gone into again where a figure is another one than at the last look
+        long sig = All.Count; foreach (var m in men) sig = sig * 31 + HashCode.Combine(m.No, m.V[NowRule.Shot], m.V[NowRule.Xg]); if (changed || sig != _sig) { _sig = sig; changed |= Named(men); } foreach (var m in men) changed |= Ended(m, goals); return changed;
     }
 
     private List<NowShot> His(int no) => All.Where(q => q.No == no).ToList();

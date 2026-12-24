@@ -11,13 +11,15 @@ namespace Outlier;
 // line of facts over it and one row of figures under it, both of whom is chosen. No Unity or FM types
 internal static class MatchWide
 {
-    private const float Pad = 12, Bar = 40, Line2 = 32, CapH = 20, ListGap = 14, ListW = 182; private const uint Turf = 0x15291F, Turf2 = 0x172D22, Faint = 0x6F7D8D;
+    private const float Pad = 12, Bar = 40, Line2 = 32, CapH = 20, ListGap = 14, ListW = 185; private const uint Turf = 0x15291F, Turf2 = 0x172D22, Faint = 0x6F7D8D;
     internal static readonly string[] Phases = { "Combined", "In Possession", "Out of Possession" };
     private static float R(float v) => MathF.Round(v);
 
+    // Who is chosen, 0 the whole team: also where he isn't among those who played
+    internal static int Who(StageFacts f, bool home) { int no = f.Grid.Pick[home ? 0 : 1]; var s = f.Now.Of(home); return no > 0 && (s.Men.Exists(m => m.No == no) || s.Rest.Exists(m => m.No == no && (m.Off > 0 || m.On > 0))) ? no : 0; }
     internal static Bx Build(StageFacts f, bool home, string on, float w, float h)
     {
-        int who = f.Grid.Pick[home ? 0 : 1], phase = f.Grid.Phase[home ? 0 : 1];
+        int who = Who(f, home), phase = f.Grid.Phase[home ? 0 : 1];
         var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); IReadOnlyList<NowShot> shots = s.Log.All; string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "side"; float iw = w - 2, ih = h - 2;
         // in five parts, so that a new figure in the list doesn't have the pitch made again (Parts)
         Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
@@ -186,6 +188,9 @@ internal static class MatchWide
         var q = m.Thirds; for (int i = 0; i < 3; i++) { string n = q[2 - i] + "%", of = new[] { "final third", "middle third", "own third" }[i]; float a = Wide(n, 15, true) + 2, b = Room(of, 12); var c = g.Add(new Bx { X = 8, Y = R(gh * i / 3) + 8, W = a + b + 20, H = 24, Fill = 0x0A1016, FillA = 0.78f, Round = 3 }); T(c, 7, 1.5f, a, n, 15, White, true); T(c, 12 + a, 4, b, of, 12, Soft); }
     }
     private static void Say(Bx g, float gw, float gh, string what) { float w = Room(what, 14) + 24; var b = g.Add(new Bx { X = R((gw - w) / 2), Y = R(gh / 2) - 14, W = w, H = 28, Fill = 0x0A1016, FillA = 0.86f, Round = 3 }); T(b, 0, 4, w, what, 14, Soft, false, 0); }
+    // A fault in it costs this view alone, never the page under it: null, and why, for the log
+    internal static string Fault;
+    internal static Bx Whole(StageFacts f, bool home, string on, float w, float h) { try { return Build(f, home, on, w, h); } catch (Exception e) { Fault = $"{on}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n')[0].Trim()}"; return null; } }
     // The parts of a page as tiles of their own, for a view that is lived on: only what has changed is made again
     internal static Bx Parts(Bx page) { var t = page.Kids[0]; var l = t.Kids; t.Kids = new(); foreach (var k in l) { k.X += t.X + 1; k.Y += t.Y + 1; page.Add(k); } return page; }
     internal static int[] Thirds(float[] map) { var t = new double[3]; for (int r = 0; r < 65; r++) for (int c = 0; c < 100; c++) t[Math.Min(2, c * 3 / 100)] += map[r * 100 + c]; double all = t.Sum(); if (all <= 0) return new int[3]; int x = (int)Math.Round(t[0] * 100 / all), z = (int)Math.Round(t[2] * 100 / all); return new[] { x, 100 - x - z, z }; }
@@ -198,21 +203,23 @@ internal static class MatchWide
     private static void List(Bx t, StageFacts f, NowSide s, List<NowMan> went, NowMan man, string on, string side, float x, float y, float w, float h, uint ink, List<NowMan> all, bool under)
     {
         int n = s.Men.Count + went.Count + 1; const float head = 22; float foot = under ? 5 * 21 + 14 + (man != null ? 32 : 0) : 0, rh = Math.Min(36, (h - head - foot - (went.Count > 0 ? 24 : 0)) / n), at = y; if (under && !(man != null)) rh = Math.Min(rh, (h - head - foot - 32 - (went.Count > 0 ? 24 : 0)) / n); string over = on switch { "shape" => "Rating", "net" => "Passes", "shots" => "Shots, xG", _ => "Distance, km" };
-        T(t, x + 8, at - 2, 100, "Player", 12, Grey); T(t, x + w - 116, at - 2, 108, over, 12, Grey, false, 1); at += head;
+        T(t, x + 8, at - 2, 100, "Player", 12, Grey); T(t, x + w - 116, at - 2, 108, on == "net" && all.Exists(m => Wide($"{N(m.V[NowRule.Pass])}/{N(m.V[NowRule.PassOf])}", 13.5f) > 51) ? "Completed" : over, 12, Grey, false, 1); at += head;
+        // the figures' room is what the longest of them takes; the names have the rest
+        string Fig(NowMan m) => on switch { "shape" => Mark(m.Rating), "net" => $"{N(m.V[NowRule.Pass])}/{N(m.V[NowRule.PassOf])}", "shots" => N(m.V[NowRule.Shot]), _ => m.V[NowRule.Km].ToString("0.0", Inv).Replace("NaN", "-") };
+        float vw = MathF.Ceiling(all.Select(m => Wide(Fig(m), 13.5f, on is "shape" or "shots")).DefaultIfEmpty(24).Max()) + 2; bool short_ = on == "net" && vw > 54; if (short_) vw = 30; float xw = on == "shots" ? 32 : 0; if (on == "shots") vw += xw + 6;
         void Row(NowMan m)
         {
             bool lit = m == man; var r = t.Add(new Bx { X = x, Y = at, W = w, H = rh, Do = $"pick:{side}{(lit || m == null ? 0 : m.No)}", Fill = lit ? 0x22364Cu : null, Round = 3 }); if (lit) r.Add(new Bx { W = 3, H = rh, Fill = ink, Round = 1.5f }); if (!lit) Hr(r, 0, 0, w); float mid = rh / 2;
             if (m == null) { T(r, 10, mid - 9.5f, 130, "Whole team", 13.5f, lit ? White : Ink, lit); return; }
             Portrait(r, 10, mid, Math.Min(25, rh - 4), m.P); float nx = 40; if (m.P.Ref != null) { r.Add(new Bx { X = nx, Y = mid - 11, W = FaceIcon, H = 22, Icon = m.P }); nx += FaceIcon + 4; }
-            double a = m.V[NowRule.Pass], b = m.V[NowRule.PassOf]; string v = on switch { "shape" => Mark(m.Rating), "net" => $"{N(a)}/{N(b)}", "shots" => m.V[NowRule.Shot] > 0 ? N(m.V[NowRule.Shot]) : "0", _ => m.V[NowRule.Km].ToString("0.0", Inv) };
-            float vw = on switch { "shots" => 50, "net" => 52, _ => 34 }; { string nm = m.Says; float nw = w - 8 - vw - nx - 3, z = 16; if (HomePlan.Slim(nm, 13) > nw) nm = MatchStage.Brief(nm); while (z > 11 && HomePlan.Slim(nm, z) * 1.03f > nw) z -= 0.5f; r.Add(new Bx { X = nx, Y = mid - z * 0.69f, W = nw, H = R(z * 1.38f), Text = nm, Size = z, Ink = lit ? White : Ink, Bold = true, Narrow = true }); }
+            string v = short_ ? N(m.V[NowRule.Pass]) : Fig(m); { string nm = m.Says; float nw = w - 8 - vw - nx - 3, z = 16; if (HomePlan.Slim(nm, 13) > nw) nm = MatchStage.Brief(nm); while (z > 9.5f && HomePlan.Slim(nm, z) * 1.03f > nw) z -= 0.5f; r.Add(new Bx { X = nx, Y = mid - z * 0.69f, W = nw, H = R(z * 1.38f), Text = nm, Size = z, Ink = lit ? White : Ink, Bold = true, Narrow = true }); }
             if (m.On > 0 || m.Off > 0) { bool came = m.On > 0; var q = r.Add(new Bx { X = 24, Y = mid + 2, W = 13, H = 13, Round = 6.5f, Fill = came ? 0x1E7A4Eu : 0x9A3B34u, Edge = Back }); q.Add(new Bx { X = 1.5f, Y = 1.5f, W = 8, H = 8, Sig = "sub" + came, Draw = p => p.Path(came ? new[] { 1f, 5.5f, 4, 2, 7, 5.5f } : new[] { 1f, 2.5f, 4, 6, 7, 2.5f }, White, 1, 1.6f) }); }
-            if (on == "shots") { bool any = m.V[NowRule.Shot] > 0; T(r, w - 8 - vw, mid - 9.5f, 18, v, 13.5f, any ? White : Nought, any, 1); T(r, w - 8 - 32, mid - 9.5f, 32, any ? X2(m.V[NowRule.Xg]) : "", 13, Soft, false, 1); }
+            if (on == "shots") { bool any = m.V[NowRule.Shot] > 0; T(r, w - 8 - vw, mid - 9.5f, vw - xw - 6, v, 13.5f, any ? White : Nought, any, 1); T(r, w - 8 - xw, mid - 9.5f, xw, any ? X2(m.V[NowRule.Xg]) : "", 13, Soft, false, 1); }
             else T(r, w - 8 - vw, mid - 9.5f, vw, v, 13.5f, on == "shape" ? MarkInk(m.Rating) : White, on == "shape", 1);
         }
         Row(null); at += rh; foreach (var m in s.Men) { Row(m); at += rh; }
         if (went.Count > 0) { T(t, x + 8, at + 4, 120, "Substituted", 12, Grey); at += 24; foreach (var m in went) { Row(m); at += rh; } }
-        if (!under) { if (man != null) Page(t, x + 8, y + h - 24, w - 16, man); return; } float fy = y + h - 5 * 21 - 32; Hr(t, x, fy - 8, w); var set = Told(all, man, on); for (int i = 0; i < 5; i++) { var (name, v) = set[i]; float vw = Wide(v, 13.5f, true); T(t, x + 8, fy + i * 21, w - 16 - vw, name, 12.5f, Grey); T(t, x + w - 8 - vw, fy - 1 + i * 21, vw, v, 13.5f, White, true, 1); }
+        if (!under) { if (man != null) Page(t, x + 8, y + h - 24, w - 16, man); return; } float fy = y + h - 5 * 21 - 32; Hr(t, x, fy - 8, w); var set = Told(all, man, on); for (int i = 0; i < 5; i++) { var (name, v) = set[i]; if (Wide(v, 13.5f, true) + Wide(name, 12.5f) > w - 24) v = v.Replace(" of ", "/"); float vw2 = Wide(v, 13.5f, true) + 1, nz = 12.5f; while (nz > 10 && Wide(name, nz) > w - 22 - vw2) nz -= 0.5f; T(t, x + 8, fy + i * 21, w - 16 - vw2, name, nz, Grey); T(t, x + w - 8 - vw2, fy - 1 + i * 21, vw2, v, 13.5f, White, true, 1); }
         if (man != null) Page(t, x + 8, y + h - 24, w - 16, man);
     }
 

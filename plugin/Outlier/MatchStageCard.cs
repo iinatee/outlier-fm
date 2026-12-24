@@ -88,10 +88,10 @@ internal static partial class MatchStage
     {
         var t = TileAt(card, "pizza", x, y, w, h, $"{Whose(m)} {(season ? "season" : "match")}"); float iw = w - 2, right = iw - 6; if (Played(f.Now, m)) { right = Tab(t, right, "This season", season, "pie:season", c); Tab(t, right, "This match", !season, "pie:match", c); }
         var l = season ? k.Season : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (q.Name, Told(m, q), Pct(all, m, q.At, q.Less))).ToList();
-        if (l.Count == 0) { T(t, 16, h / 2, iw - 32, k.Settled ? "No figures of this season to set beside others" : "Reading this season's figures", 14, Soft, false, 0); return; }
+        if (l.Count == 0) { T(t, 16, h / 2, iw - 32, k.Settled ? "No season stats yet" : "Loading", 14, Soft, false, 0); return; }
         float ih = h - 2 - HeadH - 34, d = Math.Min(ih - 96, iw - 246), cx = iw / 2, cy = HeadH + ih / 2 + 2;
         Slices(t, l, cx, cy, d, iw, HeadH + 24, HeadH + ih - 14, !season);
-        Hair(t, 16, h - 36, iw - 32, 0.1f); string foot = season ? k.Against : $"Against the other {all.Count - 1} on the pitch"; float fz = 13; while (fz > 10 && Wide(foot, fz) > iw - 32) fz -= 0.5f;
+        Hair(t, 16, h - 36, iw - 32, 0.1f); string foot = season ? k.Against : "Compared with all players"; float fz = 13; while (fz > 10 && Wide(foot, fz) > iw - 32) fz -= 0.5f;
         // too long at any size: the score is a word on its own, over the line
         if (Wide(foot, fz) > iw - 32 && foot.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) { T(t, 16, h - 34, iw - 32, foot[..cut], 11.5f, Soft, false, 0); T(t, 16, h - 19, iw - 32, char.ToUpperInvariant(foot[cut + 2]) + foot[(cut + 3)..], 11.5f, Soft, false, 0); }
         else T(t, 16, h - 23 - fz * 0.55f, iw - 32, foot, fz, Soft, false, 0);
@@ -112,7 +112,7 @@ internal static partial class MatchStage
     // Every figure with all 22 on a line, he large and in his colour: how the pop-up's Data shows them
     private static void Lines(Bx card, StageFacts f, NowMan m, List<NowMan> all, float x, float y, float w, float h, uint c)
     {
-        var t = TileAt(card, "lines", x, y, w, h, "Against all 22"); float iw = w - 2; var l = MatchNowCard.Lines(m); const float head = 25; float rh = (h - 2 - HeadH - head - 4) / l.Length; const float nameW = 152, valW = 82, pctW = 52; float sx = 16 + nameW, sw = iw - sx - valW - pctW - 30;
+        var t = TileAt(card, "lines", x, y, w, h, "Compared with all players"); float iw = w - 2; var l = MatchNowCard.Lines(m); const float head = 25; float rh = (h - 2 - HeadH - head - 4) / l.Length; const float nameW = 152, valW = 82, pctW = 52; float sx = 16 + nameW, sw = iw - sx - valW - pctW - 30;
         T(t, sx, HeadH + 5, sw, "Fewer", 12, Mute); T(t, sx, HeadH + 5, sw, "More", 12, Mute, false, 1); T(t, iw - 16 - pctW - 8 - valW, HeadH + 5, valW, "Value", 12, Mute, false, 1); T(t, iw - 12 - pctW, HeadH + 5, pctW, "Rank", 12, Mute, false, 0);
         for (int i = 0; i < l.Length; i++)
         {
@@ -127,14 +127,14 @@ internal static partial class MatchStage
 
     private static void Where(Bx card, StageFacts f, NowMan m, float x, float y, float w, float h, uint c)
     {
-        var n = f.Now; var s = n.Of(m.Home); string title = $"Where {m.Says} played"; if (MatchNowPlan.Caps(title) > w - 32 - MatchNowPlan.Room("Attacking this way", 13) - 28) title = "On the pitch"; var t = TileAt(card, "where", x, y, w, h, title); float iw = w - 2, pw = iw - 28, ph = R(pw * 0.6f);
+        var n = f.Now; var s = n.Of(m.Home); string title = "Heat map"; if (MatchNowPlan.Caps(title) > w - 32 - MatchNowPlan.Room("Attacking this way", 13) - 28) title = "On the pitch"; var t = TileAt(card, "where", x, y, w, h, title); float iw = w - 2, pw = iw - 28, ph = R(pw * 0.6f);
         s.Heat.Grids.TryGetValue(m.No, out var grid);
         MatchNowPlan.Field(t, 14, HeadH + 14, pw, ph, s.Heat.Pics.GetValueOrDefault(m.No));
         var (al, ac) = MatchNowCard.Middle(grid, s.Heat.Across, s.Heat.Along, s.Heat.Turned); T(t, 14, HeadH + 20 + ph, pw, MatchNowCard.Where(al, ac), 13.5f, Soft);
         MatchNowPlan.Way(t, 0, 9, iw - 14, m.Home);
         // whom he found: the three he passed to most
         int me = s.Net?.Men.FindIndex(q => q.No == m.No) ?? -1; if (me < 0 || me >= s.Net.From.Count || s.Net.From[me].Count == 0) return;
-        float y1 = HeadH + 52 + ph, rh = (h - 2 - y1 - 30) / 3; Hair(t, 14, y1, pw, 0.11f); T(t, 14, y1 + 7, pw, "Passed to most", 13.5f, Head, true);
+        float y1 = HeadH + 52 + ph, rh = (h - 2 - y1 - 30) / 3; Hair(t, 14, y1, pw, 0.11f); T(t, 14, y1 + 7, pw, "Most frequent pass target", 13.5f, Head, true);
         var to = s.Net.From[me].OrderByDescending(q => q.Scale).Take(3).ToList();
         for (int i = 0; i < to.Count; i++)
         {
@@ -146,7 +146,7 @@ internal static partial class MatchStage
     // In the first minutes there is no map of him: his season has the room
     private static void This(Bx card, StageMan k, float x, float y, float w, float h)
     {
-        var t = TileAt(card, "season", x, y, w, h, "Coming into this match"); float iw = w - 2, rh = 40, y0 = HeadH + 8;
+        var t = TileAt(card, "season", x, y, w, h, "Season stats"); float iw = w - 2, rh = 40, y0 = HeadH + 8;
         for (int i = 0; i < k.Facts.Count; i++) { var (what, v) = k.Facts[i]; if (i > 0) Hair(t, 16, y0 + i * rh, iw - 32, 0.09f); T(t, 16, y0 + i * rh + 10, 200, what, 14, Soft); T(t, iw - 176, y0 + i * rh + 9, 160, v, 15, White, true, 1); }
         float y1 = y0 + k.Facts.Count * rh + 8; Hair(t, 0, y1, iw, 0.12f); T(t, 16, y1 + 9, iw - 32, "Last five", 13.5f, Head, true); float q = Math.Min(42, (h - 2 - y1 - 38) / 5);
         for (int i = 0; i < k.Last.Count; i++) { var (o, s, r) = k.Last[i]; float yy = y1 + 34 + i * q; T(t, 16, yy + q / 2 - 10, 180, o, 14, Txt); T(t, 200, yy + q / 2 - 10, 70, s, 14, Soft, false, 1); T(t, iw - 76, yy + q / 2 - 10.5f, 60, r.ToString("0.00", Inv), 15, RatingInk(r), true, 1); }
