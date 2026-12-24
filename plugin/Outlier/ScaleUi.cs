@@ -246,7 +246,7 @@ internal static class ScaleUi
     // button, then only the button.
     private static void Place(VisualElement content)
     {
-        if (HubHeader.Slim) { Stand(content, _host.layout.width - 520f, HubHeader.Middle); return; }   // 0.17: on the head's line, the tabs are in the bar
+        if (HubHeader.Slim) { Stand(content, _host.layout.width - HubHeader.KeyRoom, HubHeader.Middle); return; }   // 0.17: on the head's line, the tabs are in the bar
         bool stale = _tabs == null || _tabs.Count == 0;
         if (!stale) foreach (var t in _tabs) if (t.panel == null) { stale = true; break; }
         if (stale) _tabs = Picker.HubTabs(content);

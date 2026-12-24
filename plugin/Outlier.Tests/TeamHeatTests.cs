@@ -72,6 +72,42 @@ public class TeamHeatTests
         }
     }
 
+    // 24 Dec 2026, the first test version of 0.21: a dot in the middle of a step, a corner of the pitch lit by one corner kick
+    [Fact]
+    public void No_specks_and_no_pinholes()
+    {
+        const int rows = 65, cols = 100; var cells = new float[rows * cols];
+        for (int r = 0; r < rows; r++) for (int c = 0; c < cols; c++) cells[r * cols + c] = r is > 15 and < 50 && c is > 20 and < 70 ? 1f : 0f;
+        float[] With(params (int R, int C, float V)[] spots) { var o = (float[])cells.Clone(); foreach (var (r, c, v) in spots) for (int i = 0; i < 9; i++) o[(r + i / 3) * cols + c + i % 3] = v; return o; }
+        var clean = TeamHeatPlan.Picture(With(), rows, cols, 0xFFDE2E); var d = TeamHeatPlan.Picture(With((60, 96, 1f), (32, 45, .6f)), rows, cols, 0xFFDE2E); int wide = cols * TeamHeatPlan.Fine, high = rows * TeamHeatPlan.Fine;
+        int At(int r, int c) => ((high - 1 - r * TeamHeatPlan.Fine) * wide + c * TeamHeatPlan.Fine) * 4 + 3;
+        Assert.Equal(0, d[At(61, 97)]); Assert.True(d[At(33, 46)] >= clean[At(33, 46)] - 1, $"{d[At(33, 46)]} in the hole");
+        // no patch or hole of any step under the limit is left
+        foreach (var picture in new[] { d }) for (int k = 1; k < TeamHeatPlan.Alphas.Length; k++)
+        {
+            int cut = (int)((TeamHeatPlan.Alphas[k] + TeamHeatPlan.Alphas[k - 1]) / 2 * 255);
+            foreach (bool above in new[] { true, false }) Assert.DoesNotContain(Sizes(picture, wide, high, cut, above), n => n < TeamHeatPlan.Speck * wide * high * .5f);
+        }
+    }
+
+    static System.Collections.Generic.List<int> Sizes(byte[] d, int wide, int high, int cut, bool above)
+    {
+        var been = new bool[wide * high]; var all = new System.Collections.Generic.List<int>(); var q = new System.Collections.Generic.Stack<int>();
+        bool In(int i) => !been[i] && d[i * 4 + 3] > cut == above;
+        for (int s = 0; s < been.Length; s++)
+        {
+            if (!In(s)) continue;
+            int n = 0; been[s] = true; q.Push(s);
+            while (q.Count > 0)
+            {
+                int i = q.Pop(); n++; int c = i % wide;
+                foreach (int j in new[] { c > 0 ? i - 1 : -1, c < wide - 1 ? i + 1 : -1, i - wide, i + wide }) if (j >= 0 && j < been.Length && In(j)) { been[j] = true; q.Push(j); }
+            }
+            all.Add(n);
+        }
+        return all;
+    }
+
     [Fact]
     public void Most_in_front_of_their_goal() { var t = new TeamHeatPlan(); for (int i = 0; i < 3; i++) t.Add(Man(.5f, .2f, .2f), 65, 100); Assert.Equal("They were most often in front of their own goal.", t.Says(false)); Assert.Equal("", new TeamHeatPlan().Says(true)); }
 
