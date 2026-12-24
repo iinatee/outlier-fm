@@ -97,12 +97,12 @@ SHORT = {'Cor': 'corners', 'Cro': 'crossing', 'Dri': 'dribbling', 'Fin': 'finish
 
 INF, NAME = ('inf-recruitment', 48, None), ('portrait-name', 206, None)
 NATION, CLUB = ('nation-small-player-search', 78, None), ('club-player-search', 172, None)
-POSITION, ROLE, AGE = ('position', 134, None), ('scouted-best-role-ip', 188, 'Best role'), ('age', 44, None)
+POSITION, ROLE, AGE = ('position', 134, None), ('scouted-best-role-ip', 194, 'Best role'), ('age', 44, None)
 ABILITY, POTENTIAL = ('current-ability-stars', 104, 'Ability'), ('potential-ability-stars', 104, 'Potential')
 VALUE, WAGE = ('transfer-value', 146, 'Value'), ('context-contract-weekly-wage', 98, 'Wage')
-RATING, APPS = ('average-rating', 66, 'Rating'), ('stats-overall-appearances', 62, 'Apps')
+RATING, APPS = ('average-rating', 66, 'Rating'), ('stats-overall-appearances', 68, 'Apps')
 SAYS, LEFT = ('recommendation-short-text', 178, 'Recommendation'), ('olr-time-left', 106, None)
-CHARACTER, HEIGHT = ('personality', 146, None), ('height', 64, 'Height')
+CHARACTER, HEIGHT = ('personality', 142, None), ('height', 64, 'Height')
 SUM = ('olr-npxgxa', 84, None)
 
 
@@ -120,6 +120,25 @@ CROSSES, DRIBBLES, SHOTS = per90('crosses-attempted', 74, 'Crosses /90'), per90(
 HEADERS = ratio('headers-won-ratio', 68, 'Header %')
 
 
+# How a column stands (Nathan 24 Dec, on 0.20: "Column alignment tidying (where appropriate) and formatting would be nice"). One rule in
+# every view: figures stand in the middle under a heading in the middle and keep their width; words, stars and money start at the left
+# under a heading at the left; the value's tag is as wide as its column. Room that is left goes to the words, by weight, where long
+# names, positions and roles were cut off; it used to be shared out over all columns, which made wide gaps between figures.
+WORDS = {'portrait-name': 3, 'club-player-search': 2, 'position': 3, 'scouted-best-role-ip': 1, 'recommendation-short-text': 1,
+         'personality': 1, 'home-grown-status': 1, 'transfer-status': 1, 'scouted-strongest-area-of-game': 1,
+         'scouted-weakest-area-of-game': 1, 'knowledge': 1, 'second-nationality': 1, 'preferred-foot': 0, 'days-since-last-scouted': 0,
+         'work-permit-required': 0, 'olr-time-left': 0}
+MONEY = ('asking-price', 'min-fee-release-clause', 'context-contract-weekly-wage', 'olr-demand', 'olr-cost', 'scouting-costs')
+DRAWN = ('inf-recruitment', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge', 'form')
+TAG = 'transfer-value'
+
+
+def stands(c):
+    """mid: a figure; tag: the value; left: the rest. Then whether its letters, a size smaller in FM's cell, come up to the row's"""
+    how = 'tag' if c == TAG else 'left' if c in WORDS or c in MONEY or c in DRAWN else 'mid'
+    return how, c == 'scouted-best-role-ip' or c.endswith('per90')      # FM's cells for these (RoleValueTextCell, StandardFractionLabelCell)
+
+
 def view(name, fm, columns, drop, line=False):
     """name: what the menu says; fm: FM's words nearest to it; columns in order after the status and the player: (id, width, our
     heading or None for FM's); drop: what a narrower table leaves out, the first named first; line: a line above it in the menu"""
@@ -130,16 +149,16 @@ def _ids(*columns): return [c[0] for c in columns]
 
 
 VIEWS = [
-    view('Overview', 15278, [NATION, CLUB, ('position', 146, None), ROLE, AGE, ABILITY, POTENTIAL, ('tactical-effectiveness-gauge', 92, 'Fits tactic'), RATING,
+    view('Overview', 15278, [NATION, CLUB, ('position', 154, None), ROLE, AGE, ABILITY, POTENTIAL, ('tactical-effectiveness-gauge', 92, 'Fits tactic'), RATING,
                              APPS, goals(), assists(), VALUE, WAGE, LEFT, SAYS],
          _ids(assists(), goals(), APPS, NATION, LEFT, ('tactical-effectiveness-gauge',), RATING, WAGE, ROLE, SAYS)),
     view('Transfers', 18425, [CLUB, POSITION, AGE, ABILITY, VALUE, ('asking-price', 94, 'Asking price'),
                               ('min-fee-release-clause', 98, 'Release clause'), WAGE[:1] + (96, 'Wage'), ('olr-demand', 116, None), ('olr-cost', 100, None), LEFT,
                               ('olr-clubs', 86, None), ('transfer-status', 135, 'Transfer status'), ('work-permit-required', 96, 'Work permit'), SAYS],
          _ids(('work-permit-required',), ('olr-clubs',), ('transfer-status',), WAGE, ('min-fee-release-clause',), SAYS)),
-    view('Prospects', 25079, [NATION, CLUB, POSITION, ROLE, AGE, ABILITY, POTENTIAL, ('olr-grow', 98, None), CHARACTER,
+    view('Prospects', 25079, [NATION, CLUB, POSITION, ROLE, AGE, ABILITY, POTENTIAL, ('olr-grow', 96, None), CHARACTER,
                               ('attribute-determination', 56, 'Determ.'), ('attribute-work-rate', 62, 'Work rate'),
-                              ('home-grown-status', 138, 'Home-grown'), APPS, RATING, VALUE, LEFT],
+                              ('home-grown-status', 134, 'Home-grown'), APPS, RATING, VALUE, LEFT],
          _ids(NATION, APPS, RATING, ('home-grown-status',), LEFT, ROLE, ('attribute-work-rate',))),
     view('Scouting', 36181, [CLUB, POSITION, AGE, ('knowledge', 150, 'Knowledge'), ('days-since-last-scouted', 114, 'Last scouted'), ABILITY,
                              POTENTIAL, ROLE, ('scouted-strongest-area-of-game', 134, 'Strongest area'),
@@ -149,14 +168,14 @@ VIEWS = [
                          ('expected-goals-overperformance', 84, 'G minus xG'), ('form', 86, 'Last five'), RATING,
                          ('stats-player-of-the-match', 82, 'Best player'), ('injuries-percent-missed-text', 98, 'Season missed'), VALUE, SAYS],
          _ids(SAYS, ('injuries-percent-missed-text',), ('stats-player-of-the-match',), ('expected-goals-overperformance',), XA, NPXG)),
-    view('Profile', 24646, [CLUB, POSITION, ROLE, AGE] + [(f'olr-area-{k}', 76, None) for k in AREAS]
-         + [HEIGHT, ('preferred-foot', 110, 'Foot'), CHARACTER, VALUE],
+    view('Profile', 24646, [CLUB, ('position', 186, None), ROLE, AGE] + [(f'olr-area-{k}', 72, None) for k in AREAS]
+         + [HEIGHT, ('preferred-foot', 138, 'Foot'), CHARACTER, VALUE],
          _ids(CHARACTER, ROLE, ('preferred-foot',), HEIGHT, VALUE)),
     view('Goalkeepers', 24866, [CLUB, AGE, ABILITY, POTENTIAL, per90('expected-goals-prevented', 92, 'Goals prev. /90'),
                                 ratio('save-ratio', 62, 'Save %'), ratio('expected-save-percentage', 78, 'Expected %'),
                                 ('stats-conceded-per90', 86, 'Conceded /90'), ('stats-clean-sheets-per90', 98, 'Clean sheets /90'),
                                 ratio('pass-completion-ratio', 62, 'Pass %')]
-         + a('Ref', 'Han', '1v1', 'Aer', 'Cmd', 'Com', 'Kic', 'Thr', 'Pos', 'Cnt', 'Agi') + [VALUE],
+         + a('Ref', 'Han', '1v1', 'Aer', 'Cmd', 'Com', 'Kic', 'Thr', 'Pos', 'Cnt', 'Agi', w=50) + [VALUE],
          _ids(ratio('pass-completion-ratio', 0, ''), ('stats-clean-sheets-per90',), ('stats-conceded-per90',),
               ratio('expected-save-percentage', 0, ''), *a('Agi', 'Cnt', 'Thr', 'Kic')), line=True),
     view('Centre-backs', 24883, [CLUB, POSITION, AGE, ABILITY, WON, HEADERS, TACKLE_WON, INTERCEPT, per90('blocks', 68, 'Blocks /90'),
@@ -229,7 +248,7 @@ def views(ctx):
         tv['m_viewName'] = {'GameID': v['fm']}; tv['m_tableConfig'] = []; pr = priorities(v)
         for cid, w, _ in v['columns']:
             c = copy.deepcopy(fm.get(cid, plain)); c['m_columnID'] = cid; m = c['m_columnMetadata']
-            m.update({'m_widthOverride': float(w), 'm_minWidthOverride': float(w), 'm_growWeight': -1.0, 'm_priority': pr[cid], 'm_required': 0,
+            m.update({'m_widthOverride': float(w), 'm_minWidthOverride': float(w), 'm_growWeight': float(WORDS.get(cid, 0)), 'm_priority': pr[cid], 'm_required': 0,
                       'm_applicableBreakpoints': -1, 'm_alternateGroup': '', 'm_titleTranslationIdOverride': {'GameID': 0}, 'm_takesInitialFocus': 0,
                       'm_sortingDisabled': int(cid in COLUMNS and not COLUMNS[cid][2])})
             # FM's condition on "config.UseFMCBaseLayer" (the console game) is not for this list
@@ -381,11 +400,14 @@ DATA = os.path.join('plugin', 'Outlier', 'data', 'views.txt')
 
 
 def data():
-    """view|FM's words|name, head|view or * for every table|column|heading"""
+    """view|FM's words|name, head|view or * for every table|column|heading, stand|column|how|its size brought up"""
     out = ['# Made by playerviews.py: python playerviews.py']
     out += [f'view|{v["fm"]}|{v["name"]}' for v in VIEWS]
     out += [f'head|*|{c}|{x[0]}' for c, x in COLUMNS.items()]
     out += [f'head|{v["fm"]}|{c}|{h}' for v in VIEWS for c, _, h in v['columns'] if h]
+    for c in sorted({c for v in VIEWS for c, *_ in v['columns']}):
+        how, up = stands(c)
+        if how != 'left' or up: out.append(f'stand|{c}|{how}|{int(up)}')
     return '\n'.join(out) + '\n'
 
 
