@@ -17,7 +17,7 @@ namespace Outlier;
 internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
-    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Out, Roles; public readonly string[] Wide = { "", "" };      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
+    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 };      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
 internal static partial class MatchGrid
@@ -286,19 +286,7 @@ internal static partial class MatchGrid
     {
         var s = f.Now.Of(home); var t = Graph(page, key, x, y, w, h, title, s.Shape); var (gx, gy, gw, gh) = Grass(w, h); var b = Lawn(t, gx, gy, gw, gh); var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); Portraits(b, f, men, Spots.Place(men.Select(m => m.Pos).ToList()), gw, gh);
     }
-    // The eleven in their places on a large pitch: his face in the club's colour, his name under it
-    private static void Lined(Bx b, NowSide s, float w, float h, float d, float size, float room)
-    {
-        var men = s.Men.Where(m => Spots.Line(m.Pos).Row >= 0).ToList(); var at = Spots.Place(men.Select(m => m.Pos).ToList()); float high = R(size * 1.35f);
-        for (int i = 0; i < men.Count; i++)
-        {
-            // the full-backs a little further forward than the men between them
-            var m = men[i]; var (row, side) = Spots.Line(m.Pos); float px = Math.Clamp((Along[row] + (side != 0 && row == 1 ? 0.075f : 0)) * w, room / 2, w - room / 2), py = Math.Clamp(at[i].X * h, d / 2 + 2, h - d / 2 - high); var c = b.Add(new Bx { X = R(px - d / 2), Y = R(py - d / 2 - 3), W = d, H = d, Do = "man:" + m.Id, Lit = true, Round = d / 2 }); Portrait(c, 0, d / 2, d, m.P, s.One);
-            float z = size; string n = m.Says; if (HomePlan.Slim(n, z - 2) > room - 6) n = MatchStage.Brief(n); while (z > 8.5f && HomePlan.Slim(n, z) * 1.03f > room - 4) z -= 0.5f; b.Add(new Bx { X = R(px - room / 2), Y = R(py + d / 2 - 4), W = room, H = R(z * 1.35f), Text = n, Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
-        }
-    }
-
-    // The same with faces, the name under each, whole: men stand a little further forward or back where two names would meet, then the letters get smaller, then a
+    // The eleven with faces, the name under each, whole: men stand a little further forward or back where two names would meet, then the letters get smaller, then a
     // surname stands for two, and where even that has no room the number: a name is never cut off
     private static void Portraits(Bx b, StageFacts f, List<NowMan> men, (float X, float Y, float W)[] at, float gw, float gh)
     {
