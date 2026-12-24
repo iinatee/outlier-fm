@@ -585,12 +585,12 @@ internal static partial class MatchNow
     {
         var list = p.Mom?.m_matchMomentumData; var a = list?._items; int n = list?._size ?? 0;
         if (a == null || n == 0) return;
-        var f = m.F; n = Math.Min(n, a.Length); var at = new int[n]; for (int i = 0; i < n; i++) at[i] = a[i].MatchTime; var when = NowRule.Stretches(at); int most = n; while (most > 0 && f.Minute >= 0 && when[most - 1] > f.Minute) most--;
+        var f = m.F; n = Math.Min(n, a.Length); var at = new int[n]; for (int i = 0; i < n; i++) at[i] = a[i]._MatchTime_k__BackingField; var when = NowRule.Stretches(at); int most = n; while (most > 0 && f.Minute >= 0 && when[most - 1] > f.Minute) most--;
         bool other = f.Momentum.Count != most;
         for (int i = 0; i < most && i < a.Length && !other; i++) other = Math.Abs(a[i].MomentumValue - f.Momentum[i]) > 0.004f;
         if (!other) return;
         // what FM gives, to see why its earlier stretches change (0.21.2)
-        if (_tops++ < 60 && (most != f.Momentum.Count || _tops < 6)) Out.Line($"{Part}: on top at {f.Minute}': {string.Join(" ", Enumerable.Range(0, n).Select(i => $"{at[i]}:{a[i].MomentumValue:0.00}{(a[i].HomeGoals > 0 ? "h" : "")}{(a[i].AwayGoals > 0 ? "a" : "")}"))}");
+        if (_tops++ < 60 && (most != f.Momentum.Count || _tops < 6)) Out.Line($"{Part}: on top at {f.Minute}': {string.Join(" ", Enumerable.Range(0, n).Select(i => $"{at[i]}:{a[i].MomentumValue:0.00}{(a[i]._HomeGoals_k__BackingField > 0 ? "h" : "")}{(a[i]._AwayGoals_k__BackingField > 0 ? "a" : "")}"))}");
         f.MomentumAt = when; f.Momentum.Clear(); for (int i = 0; i < most && i < a.Length; i++) { float v = a[i].MomentumValue; f.Momentum.Add(float.IsNaN(v) ? 0 : v); }
         m.Mark("band");
     }

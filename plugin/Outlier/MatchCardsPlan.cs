@@ -33,7 +33,7 @@ internal static class MatchCardsPlan
         return o;
     }
 
-    internal static float BoxH(DayFacts f) => 142 + 14 + Math.Max(1, Checks(f).Count) * 38 + 24 + 46 + 24 + (Wordy(f) ? Words(f) + 14 : 0);
+    internal static float BoxH(DayFacts f) => 142 + 14 + Math.Max(f.Settled && !f.Picked ? 0 : 1, Checks(f).Count) * 38 + 24 + 46 + 24 + (Wordy(f) ? Words(f) + 14 : 0);
 
     // FM's question is short. Where it has more to say (somebody can't play, too few on the bench) its words stand under the clubs, whole.
     private static bool Wordy(DayFacts f) => HomePlan.Slim(f.Title, 20) > BoxW - 2 - 300;
@@ -53,7 +53,7 @@ internal static class MatchCardsPlan
         const float x = 150; float mw = iw - 2 * x;
         bool wordy = Wordy(f); string title = wordy ? "Proceed to match?" : Or(f.Title, "Proceed to match?"); float z = 33; while (z > 18 && HomePlan.Slim(title, z) > mw) z -= 1;
         HomePlan.Big(t, x, 38 + (46 - z * 1.4f) / 2, mw, title, z, White, 0);
-        string opp = f.Them.H.Team.Is ? f.Them.H.Team.Name + (f.OursHome ? " at home" : " away") : "";
+        string opp = f.Them.H.Team.Is ? f.Them.H.Team.Name + (!f.Known ? "" : f.OursHome ? " at home" : " away") : "";
         string said = new[] { Joined(opp, f.League.Name, f.Time), Joined(opp, f.Time), opp }.First(s => Wide(s, 13) <= mw || s == opp);
         ReportPlan.Fit(t, x, 87, mw, said, 14, Soft, false, 0);
         var all = Checks(f); float y = top + 12;
@@ -68,7 +68,7 @@ internal static class MatchCardsPlan
             CompSitePlan.Words(l, 32 + ww + 12, 19, iw - 52 - 44 - ww, more, 13.5f, Soft, false, 1);
             y += 38;
         }
-        if (all.Count == 0) T(b, 26, y + 9, iw - 52, f.Settled ? "No team picked yet" : "", 14, Soft);
+        if (all.Count == 0) T(b, 26, y + 9, iw - 52, f.Settled && f.Picked ? "No team picked yet" : "", 14, Soft);
         float bw = (iw - 52 - 12) / 2, by = bh - 2 - 22 - 46;
         MatchDayPlan.Press(b, 26, by, bw, 46, Or(f.Yes, "Yes"), "yes", true);
         MatchDayPlan.Press(b, 26 + bw + 12, by, bw, 46, Or(f.No, "No"), "no", false);

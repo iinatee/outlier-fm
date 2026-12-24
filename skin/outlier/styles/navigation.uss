@@ -352,6 +352,23 @@
     background-color: rgba(156, 190, 228, 0.1);
 }
 
+/* the bars of Team Selection and of the other full screens have the same tabs, as FM's small boxes: there too the line lies under the
+   words. Beside them it pushed them out of their box ("rvie", "Piec", "altie": run 0212, 24 Dec); and their name takes the room it needs */
+.olr-nav-sub .olr-tab-line {
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+    margin: 0;
+}
+
+.main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default {
+    width: auto;
+    padding: 0 10px 0 14px;
+}
+
 #MainNavigationBar .olr-tab-line.olr-tab-line {
     position: absolute;
     left: -13px;

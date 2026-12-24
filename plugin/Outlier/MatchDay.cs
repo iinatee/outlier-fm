@@ -58,31 +58,35 @@ internal static class MatchDay
         public readonly List<DayMan> Eleven = new(), Bench = new();
         public bool ElevenIn, BenchIn;
     }
-    private sealed class Told { public Named Who = new(); public string Head = "", Words = ""; public bool Can; }
-    private sealed class Foe { public Named P = new(); public readonly string[] Said = { "", "", "", "" }; }
+    private sealed class Told { public Named Who = new(); public string Head = "", Words = ""; public bool Can; public string Said => Words != "" ? Words : Head; }
+    private sealed class Foe { public Named P = new(); public readonly string[] Said = { "", "", "", "" }; public bool Any => Said.Any(s => s != ""); }
     // a man as FM lists him for the talk
-    private sealed class Heard { public DayMan M; public bool Off; public double Mark = double.NaN; public string Took = ""; public int Level = -1; }
+    private sealed class Heard { public DayMan M; public bool Off, Hurt; public double Mark = double.NaN, On = double.NaN, Went = double.NaN; public string Took = ""; public int Level = -1; }
 
     private sealed class Reading
     {
         public readonly DayFacts F = new();
         public readonly ClubAsk A = new(Part);
-        public readonly Nest Advised = new(), Foes = new(), Men = new(), Chosen = new(), Opt = new(), Req = new(), Exit = new(), More = new(), Bubbles = new(), To = new();
-        public Nest[] Nests => new[] { Advised, Foes, Men, Chosen, Opt, Req, Exit, More, Bubbles, To };
+        public readonly Nest Advised = new(), Orders = new(), Foes = new(), Theirs = new(), Men = new(), Chosen = new(), Opt = new(), Req = new(), Exit = new(), More = new(), Bubbles = new(), To = new();
+        public Nest[] Nests => new[] { Advised, Orders, Foes, Theirs, Men, Chosen, Opt, Req, Exit, More, Bubbles, To };
         public TypedValue Match, Ours, Comp;
         public readonly SideOf[] Side = { new(), new() };       // home, away
         public bool? OursHome;
         public bool Sides, Final, Over, Boxed;
         public float From;
         public readonly List<Game> Met = new();
-        public readonly List<Told> Events = new(); public readonly List<Foe> Against = new();
+        public readonly List<Told> Events = new();
+        // what is set against them, once by the match's tactic and once by the team's; Coming: read once more, shown when all of it is in
+        public readonly List<Foe>[] Against = { new(), new() }, Coming = new List<Foe>[2]; public float OrdersAt = -1f, OrdersEnd, OrdersFrom; public bool OrdersNext;
+        // the box: ours, the other side, and whether the eleven and the bench have come
+        public readonly DaySide Own = new(), Opp = new(); public bool PickedIn;
+        public bool Early = true, Late; public readonly double[] Goals = { double.NaN, double.NaN }; public double Minute;   // the talk: before the match, after it, or neither (at a break), and the goals so far
         // what is said: for whom it is read, and FM's lists of it
         public int Speaks = -1;
         public readonly List<Heard> Heard = new(); public List<string> Picked = new(); public bool MenIn;
         public List<Say> Opts = new(), Reqs = new(), Exits = new(), Mores = new();
         public bool Done, Finished;
         public string Chose = ""; public List<Say> Kept;        // what you said, and what there was to say then
-        public string Valid = "";
         public float Again = -1f;                               // since when what is said is being read once more: the page keeps what it shows until that is in
         public List<Say> Before = new();                        // what stood there to be said until then
         public int Version => A.Version + Nests.Sum(n => n.Version);
@@ -108,6 +112,8 @@ internal static class MatchDay
 
     private static Page _p;
     private static Reading _r, _box;
+    private static readonly HashSet<string> Did = new();      // the staff's advice taken for this match
+    private static VisualElement _over;                       // FM's opposition instructions, open over ours
     private static VisualElement _left;                        // a panel left to FM
     private static bool _broken; private static int _faults, _notes, _cards;
     private static float _goneAt;
@@ -124,6 +130,7 @@ internal static class MatchDay
         string name = panel?.name;
         if (name == null) return false;
         if (name == "OverviewHeader") { Kickoff(); return false; }
+        if (_p is { Which: News } && name.Contains("OppositionInstructions")) { _over = panel; return false; }
         if (!Panels.TryGetValue(name, out int which) || !Wanted(which)) return false;
         Close();
         if (which == News) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
@@ -135,7 +142,7 @@ internal static class MatchDay
     }
 
     // The match is on: nothing is asked from here on
-    private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; }
+    private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; Did.Clear(); }
     public static void NewSave() { Kickoff(); _left = null; }
 
     // FM's own part of the panel: everything beside its top bar
@@ -158,7 +165,7 @@ internal static class MatchDay
     private static void Close()
     {
         if (_p is not { } p) return;
-        _p = null; _goneAt = Time.realtimeSinceStartup;
+        _p = null; _over = null; _goneAt = Time.realtimeSinceStartup;
         try { p.View?.Dispose(); } catch { }
         try { p.Host?.RemoveFromHierarchy(); } catch { }
         foreach (var e in p.Fm) try { e.style.visibility = StyleKeyword.Null; } catch { }
@@ -199,10 +206,17 @@ internal static class MatchDay
             if (!Room(p)) return;
             if (p.Card && !Plain(p, now)) return;
             if (p.Which == Talk && _r is { Over: false }) Groups(p, _r);
+            // FM opens its opposition instructions a little below its bar: ours would show above them. Back from there they may be others
+            if (p.Which == News && _over != null)
+            {
+                bool there = _over.panel != null && _over.areAncestorsAndSelfDisplayed; p.Host.style.visibility = there ? Visibility.Hidden : StyleKeyword.Null;
+                if (!there) { _over = null; if (_r is { Over: false, Sides: true } q) { q.OrdersAt = now; q.OrdersEnd = 0; } }
+            }
         }
         var r = p.Which == Box ? _box : _r;
         if (r == null || r.Over) { Begin(p, now); return; }
         r.Pump();
+        if (p.Which == News && r.Sides) Ordered(r, now);
         Follow(p, r, now);
         if (_p != p) return;
         if (p.Which is Talk or Interview && r.Speaks == p.Which) Echo(p, r, now);
@@ -350,7 +364,7 @@ internal static class MatchDay
         for (int i = 0; i < 2; i++)
         {
             var s = r.Side[i]; var other = r.Side[1 - i].Team; bool home = i == 0;
-            (string, TypedValue)[] Names(bool subs) => new[] { ("ishometeam", V(home)), ("showingsubs", V(subs)), ("oppoteam", other), ("competition", r.Comp), ("teamrequestingreport", r.Ours), ("match", m), ("previousamount", V(6)), ("futureamount", V(0)) };
+            (string, TypedValue)[] Names(bool subs) => new[] { ("ishometeam", V(home)), ("showingsubs", V(subs)), ("oppoteam", other), ("competition", r.Comp), ("teamrequestingreport", r.Ours), ("match", m), ("previousamount", V(6)), ("futureamount", V(0)), ("boolean", V(true)) };
             s.At = ClubAsk.PlaceOf(null, s.Team, null, true, null, Names(false)); s.Subs = ClubAsk.PlaceOf(null, s.Team, null, true, null, Names(true));
             Side(r, home, s, other);
         }
@@ -359,7 +373,7 @@ internal static class MatchDay
         a.Num(m, "MatchReferee.YellowCardsGiven", n => f.Yellows = n.ToString("0", Sheet.Inv), false, ours.At); a.Num(m, "MatchReferee.RedCardsGiven", n => f.Reds = n.ToString("0", Sheet.Inv), false, ours.At);
         a.List(them.Team, "PreviousMeetings.PreviousMeetingsTeamFixtureList", rows => { r.Met.Clear(); foreach (var row in rows) r.Met.Add(HomeSite.Row(a, row)); }, true, them.At, 12);
         a.List(m, "MatchDugoutTimelineEvents", rows => Advise(r, ours.At, rows), true, ours.At, 12);
-        a.List(ours.Team, "Tactic.NextOppositionInstructionsSummary", rows => Oppose(r, ours.At, rows), true, ours.At, 14);
+        Orders(r);
         if (r.Comp == null) return;
         a.List(r.Comp, "CurrentStage.LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(CompSite.Row(a, row)); }, true, ours.At, 40);
         a.List(r.Comp, "CurrentStage.LeagueTableColorGroups", rows =>
@@ -465,15 +479,41 @@ internal static class MatchDay
         }
     }
 
-    private static readonly string[] Orders = { "OppositionPlayerMarkingString", "OppositionPlayerPressingTriggerString", "OppositionPlayerTacklingString", "OppositionPlayerShowOnToFootString" };
-    private static void Oppose(Reading r, ClubAsk.Place at, List<TypedValue> rows)
+    // What is set against theirs. FM keeps it twice: the match's tactic, which "Do it" and the match's own page change, and the team's
+    // (its tile in the game's menus). Of an instruction only the number tells whether there is one, in every language.
+    private static readonly string[] Set = { "OppositionPlayerMarking", "OppositionPlayerPressingTrigger", "OppositionPlayerTackling", "OppositionPlayerShowOnToFoot" };
+    private static void Orders(Reading r)
     {
-        var a = r.Foes.New(at); r.Against.Clear();
+        var at = r.Side[r.F.OursHome ? 0 : 1].At; var a = r.Orders.New(at);
+        a.Ask(r.Match, "Tactic", v => { if (v.Get() != null) a.List(Fm.Rewrap(v), "NextOppositionInstructions.OppositionPredictedLineupInstructions", rows => Oppose(r, r.Foes, 0, at, rows), true, at, 14); }, true, at);
+        a.List(r.Ours, "Tactic.NextOppositionInstructionsSummary", rows => Oppose(r, r.Theirs, 1, at, rows), false, at, 14);
+    }
+    private static void Oppose(Reading r, Nest nest, int which, ClubAsk.Place at, List<TypedValue> rows)
+    {
+        var a = nest.New(at); var l = r.Coming[which] = new List<Foe>();
         foreach (var row in rows)
         {
-            var o = new Foe(); r.Against.Add(o);
+            var o = new Foe(); l.Add(o);
             a.Named(row, "Player", o.P);
-            for (int i = 0; i < Orders.Length; i++) { int k = i; a.Text(row, Orders[k], s => o.Said[k] = s, false); }
+            for (int i = 0; i < Set.Length; i++) { int k = i; a.Num(row, Set[k], n => { if (n > 0 && k == 3) a.Text(row, Set[k] + "String", s => o.Said[k] = DayRule.Order(k, (int)n, s)); else o.Said[k] = DayRule.Order(k, (int)n, ""); }); }
+        }
+    }
+    // Read once more, after a press: what is shown stays until all of the new is in
+    private static void Ordered(Reading r, float now)
+    {
+        // (FM works a figure out afresh only where nobody has it open: let go in one frame, asked in the next)
+        if (r.OrdersNext) { r.OrdersNext = false; r.OrdersFrom = now; Orders(r); return; }
+        if (r.OrdersAt >= 0 && now >= r.OrdersAt)
+        {
+            r.OrdersAt = now + 1.2f <= r.OrdersEnd ? now + 1.2f : -1f; r.OrdersNext = true; r.Coming[0] = r.Coming[1] = null;
+            foreach (var n in new[] { r.Orders, r.Foes, r.Theirs }) n.New(null).End();
+            return;
+        }
+        for (int i = 0; i < 2; i++)
+        {
+            if (r.Coming[i] is not { } l || (i == 0 ? r.Foes : r.Theirs).A is { AllIn: false } && now - Math.Max(r.From, r.OrdersFrom) < Cap) continue;
+            int was = r.Against[i].Count(o => o.Any), n = l.Count(o => o.Any); r.Against[i] = l; r.Coming[i] = null; r.A.Version++;
+            if (r.OrdersEnd > 0) Note($"staff advice: instructions set in the {(i == 0 ? "match's" : "team's")} tactic: {was} before, {n} now");
         }
     }
 
@@ -503,6 +543,8 @@ internal static class MatchDay
                 var t = Fm.Rewrap(v);
                 a.List(t, "Players", rows => Listeners(r, ours, rows), most: 40);
                 a.List(t, "SelectedPlayers", rows => { var b = r.Chosen.New(ours.At); var l = r.Picked = new(); foreach (var row in rows) b.Text(row, "Name", s => { if (!l.Contains(s)) l.Add(s); }); }, false, most: 40);
+                a.Ask(t, "IsPreMatchTalk", x => r.Early = ClubAsk.Yes(x)); a.Ask(t, "IsPostMatchTalk", x => r.Late = ClubAsk.Yes(x));
+                a.Num(r.Match, "MatchHomeScore", n => r.Goals[0] = n, false); a.Num(r.Match, "MatchAwayScore", n => r.Goals[1] = n, false); a.Num(r.Match, "MatchTimeInMinutes", n => r.Minute = n, false);
                 a.Ask(t, "IsCompleted", x => r.Done = ClubAsk.Yes(x), false); a.Ask(t, "IsTeamTalkFinished", x => r.Finished = ClubAsk.Yes(x), false);
                 a.Ask(t, "SpeakTo", x => { if (x.Get() != null) Words(r, a, Fm.Rewrap(x), from ?? ours.At); }, true, from);
             }
@@ -532,7 +574,9 @@ internal static class MatchDay
         foreach (var row in rows)
         {
             var h = new Heard { M = new DayMan() }; r.Heard.Add(h);
-            a.Named(row, "Player", h.M.P);
+            // FM's row has the match's player, who has no name of his own: his person has
+            a.Named(row, "Player.Person", h.M.P);
+            a.Num(row, "Player.CameOnMinute", n => h.On = n, false); a.Num(row, "Player.CameOffMinute", n => h.Went = n, false); a.Num(row, "Player.MatchInjuryType", n => h.Hurt = n > 0, false);
             a.Ask(row, "Disabled", v => h.Off = ClubAsk.Yes(v), false);
             a.Num(row, "MatchRating", n => h.Mark = n, false);
             a.Text(row, "Reaction.InteractionBodyLanguageString", s => h.Took = s, false); a.Num(row, "Reaction.InteractionBodyLanguageLevel", n => h.Level = (int)n, false);
@@ -584,27 +628,30 @@ internal static class MatchDay
         var r = new Reading { From = now, Ours = ClubOurs.Team, Boxed = true }; var a = r.A; var f = r.F; var t = r.Ours;
         a.At = ClubAsk.PlaceOf(ClubOurs.Club, t, null, true, null, ("teamrequestingreport", t));
         const string fix = "NextFixture.";
-        a.Named(t, "", r.F.Home.H.Team);
-        var us = new Named(); var h = new Named(); var w = new Named();
-        a.Named(t, fix + "HomeTeam", f.Home.H.Team, also: v => r.Side[0].Team ??= v); a.Named(t, fix + "AwayTeam", f.Away.H.Team, also: v => r.Side[1].Team ??= v);
+        // Ours is known; the other side by FM's own word for it, as on Home and in the Continue card. (By the fixture's home and away side both came
+        // out with one badge, and with FM's answers in another order ours stood at home where it plays away.)
+        var own = r.Own; a.Named(t, "", own.H.Team); a.Text(t, "ShortName", s => own.H.Team.Brief = s, false); Kit(t, own);
+        a.Ask(t, fix + "TeamOpponent", v =>
+        {
+            if (v.Get() == null || r.Side[1].Team != null) return;
+            var o = r.Side[1].Team = Fm.Rewrap(v); a.Named(o, "", r.Opp.H.Team); Kit(o, r.Opp);
+        });
+        a.Ask(t, fix + "HomeTeam", v => { if (v.Get() != null) r.Side[0].Team ??= Fm.Rewrap(v); });
         a.Named(t, fix + "Competition", f.League, 2); a.Text(t, fix + "KickoffTime", s => f.Time = s);
-        foreach (bool home in new[] { true, false })
+        void Kit(TypedValue of, DaySide d) { a.Ask(of, "KitHome.BackgroundColour", v => d.H.One = ClubAsk.Colour(v)); a.Ask(of, "KitHome.ForegroundColour", v => d.H.Two = ClubAsk.Colour(v)); }
+        // (which of a team's tactics is meant, and which of its two shapes, FM looks for by name: without them it never answers)
+        var at = ClubAsk.PlaceOf(ClubOurs.Club, t, null, true, null, ("teamrequestingreport", t), ("boolean", V(true)), ("inpossession", V(true)));
+        a.Text(t, "Tactic.FormationName", s => r.Side[0].Place = s, true, at);
+        void Men(string path, List<DayMan> l, bool first) => a.List(t, path, rows =>
         {
-            var d = home ? f.Home : f.Away; string of = fix + (home ? "HomeTeam." : "AwayTeam.");
-            a.Ask(t, of + "KitHome.BackgroundColour", v => d.H.One = ClubAsk.Colour(v)); a.Ask(t, of + "KitHome.ForegroundColour", v => d.H.Two = ClubAsk.Colour(v));
-        }
-        a.Text(t, "Name", s => r.Valid = s);          // our name, to know our side by
-        a.Text(t, "Tactic.FormationName", s => r.Side[0].Place = s);
-        a.List(t, "Tactic.FirstTeamPlayers", rows =>
-        {
-            var l = r.Side[0].Eleven; l.Clear();
-            for (int i = 0; i < rows.Count; i++)
+            l.Clear(); r.PickedIn |= first;
+            foreach (var row in rows)
             {
-                var q = new DayMan { Row = i }; l.Add(q); var row = rows[i];
-                a.Num(row, "Index", n => q.Row = (int)n, false); a.Named(row, "Player", q.P); a.Text(row, "Player.ShirtName", s => q.Shirt = s, false);
-                a.Ask(row, "Player.IsInjured", v => q.Hurt = ClubAsk.Yes(v));
+                var q = new DayMan(); l.Add(q);
+                a.Named(row, "Player", q.P, 0, true, at); a.Text(row, "Player.ShirtName", s => q.Shirt = s, false, at); a.Ask(row, "Player.IsInjured", v => q.Hurt = ClubAsk.Yes(v), true, at);
             }
-        }, most: 40);
+        }, true, at, 30);
+        Men("Tactic.TacticalPositionsCombined", r.Side[0].Eleven, true); Men("Tactic.FilteredSubs", r.Side[0].Bench, false);
         return r;
     }
 
@@ -614,7 +661,7 @@ internal static class MatchDay
     {
         if (r.Boxed)
         {
-            if (!r.Final && r.Settled(now, r.F.Home.H.Team.Is && r.Side[0].Eleven.Count > 0)) { r.Final = r.F.Settled = true; r.A.Version++; }
+            if (!r.Final && r.Settled(now, r.Own.H.Team.Is && r.Opp.H.Team.Is && r.Side[0].Team != null && r.PickedIn)) { r.Final = r.F.Settled = true; r.A.Version++; }
             return;
         }
         if (!r.Sides)
@@ -631,6 +678,8 @@ internal static class MatchDay
         if (_notes < 40) Note($"{Called[p.Which]}: all in after {(now - p.From) * 1000:0} ms ({r.A.Count + r.Nests.Sum(n => n.A?.Count ?? 0)} asks; elevens {r.Side[0].Eleven.Count} and {r.Side[1].Eleven.Count}, benches {r.Side[0].Bench.Count} and {r.Side[1].Bench.Count}, table {r.F.Table.Count}, {r.Met.Count} meetings, {r.Events.Count} advice, {r.Heard.Count} to speak to, {r.Opts.Count}+{r.Reqs.Count}+{r.Exits.Count}+{r.Mores.Count} to say; not answered: {r.Missing})");
     }
 
+    private static bool Same(TypedValue a, TypedValue b) { try { if (a.Equals(b)) return true; } catch { } return ClubAsk.Record(a) is { Kind: >= 0 } x && ClubAsk.Record(b) == x; }
+
     private static List<int> Form(IEnumerable<Game> games) => games.Where(g => g.Over && g.Result != 2).OrderBy(g => ClubRead.DayNumber(g.Day)).Select(g => g.Result).TakeLast(5).ToList();
 
     private static void Whole(Page p, Reading r)
@@ -638,10 +687,10 @@ internal static class MatchDay
         var f = r.F;
         if (r.Boxed)
         {
-            f.OursHome = f.Home.H.Team.Name == r.Valid || f.Away.H.Team.Name != r.Valid;
-            var men = r.Side[0].Eleven.Where(q => q.P.Is).OrderBy(q => q.Row).ToList(); var us = f.Us;
-            us.Shape = r.Side[0].Place; us.Eleven.Clear(); us.Bench.Clear();
-            us.Eleven.AddRange(men.Where(q => q.Row < 11)); us.Bench.AddRange(men.Where(q => q.Row >= 11));
+            var home = r.Side[0].Team; f.OursHome = home != null && Same(home, r.Ours); f.Known = home != null;
+            f.Home = f.OursHome ? r.Own : r.Opp; f.Away = f.OursHome ? r.Opp : r.Own; f.Picked = r.PickedIn;
+            r.Own.Shape = r.Side[0].Place; r.Own.Eleven.Clear(); r.Own.Bench.Clear();
+            r.Own.Eleven.AddRange(r.Side[0].Eleven.Where(q => q.P.Is)); r.Own.Bench.AddRange(r.Side[0].Bench.Where(q => q.P.Is));
             return;
         }
         if (!r.Sides) return;
@@ -666,10 +715,10 @@ internal static class MatchDay
         f.Meetings.AddRange(r.Met.Where(g => g.Over && g.Opp.Is && g.Score != "").OrderByDescending(g => ClubRead.DayNumber(g.Day)));
         f.Last.AddRange(r.Side[f.OursHome ? 0 : 1].Games.Where(g => g.Over && g.Opp.Is && g.Score != "").OrderByDescending(g => ClubRead.DayNumber(g.Day)).Take(5));
         f.Advice.Clear();
-        for (int i = 0; i < r.Events.Count; i++) { var t = r.Events[i]; string words = t.Words != "" ? t.Words : t.Head; if (words != "") f.Advice.Add(new Advice { Who = t.Who, Text = words, Can = t.Can, Row = i.ToString(Sheet.Inv) }); }
+        for (int i = 0; i < r.Events.Count; i++) { var t = r.Events[i]; string words = t.Said; if (words != "") f.Advice.Add(new Advice { Who = t.Who, Text = words, Can = t.Can, Done = Did.Contains(words), Row = i.ToString(Sheet.Inv) }); }
         f.AdviceAt = Math.Clamp(f.AdviceAt, 0, Math.Max(0, f.Advice.Count - 1));
         f.Against.Clear();
-        foreach (var o in r.Against.Where(o => o.P.Is)) { string said = DayRule.Orders(o.Said); if (said != "") f.Against.Add(new Against { P = o.P, Said = said, Set = true }); }
+        foreach (var o in r.Against[0].Any(o => o.Any) ? r.Against[0] : r.Against[1]) { string said = o.P.Is ? DayRule.Orders(o.Said) : ""; if (said != "") f.Against.Add(new Against { P = o.P, Said = said, Set = true }); }
         // none set: who of theirs is worth one
         if (f.Against.Count == 0)
         {
@@ -683,6 +732,7 @@ internal static class MatchDay
     private static void Said(Page p, Reading r)
     {
         var f = r.F; bool talk = p.Which == Talk;
+        f.Score = talk && !r.Early && r.Goals.All(n => n >= 0) ? $"{r.Goals[0]:0} \u2013 {r.Goals[1]:0}" : ""; f.Stage = r.Late ? "Full-time" : r.Minute >= 90 ? "Before extra time" : "Half-time"; f.Over = r.Late;
         f.Done = r.Done || r.Finished;
         // popups and what ends it stand in the menu; the answers in their groups, or for the talk one under the other
         var says = new List<Say>(); f.More.Clear(); string name = f.MoreName;
@@ -714,10 +764,14 @@ internal static class MatchDay
         {
             var h = r.Heard[i]; if (!h.M.P.Is) continue;
             var m = known.TryGetValue(h.M.P.Name, out var k) ? k : h.M;
+            // at a break his mark is this match's, and who has gone off sits with the others
+            if (f.Score != "") { m.Rating = h.Mark > 0 ? h.Mark : double.NaN; m.Live = true; m.Hurt |= h.Hurt; if (h.Went > 0) eleven.Remove(m.P.Name); else if (h.On > 0) eleven.Add(m.P.Name); }
             m.Row = i; m.Off = h.Off; m.Took = h.Took; m.TookLevel = h.Level; m.Picked = f.Alone && r.Picked.Contains(m.P.Name);
             (eleven.Contains(m.P.Name) ? first : rest).Add(m);
         }
-        var order = f.Us.Eleven.Select(m => m.P.Name).ToList(); first.Sort((x, y) => order.IndexOf(x.P.Name).CompareTo(order.IndexOf(y.P.Name)));
+        // (who came on stands after those who began)
+        var order = f.Us.Eleven.Select(m => m.P.Name).ToList(); int Place(DayMan m) => order.IndexOf(m.P.Name) is >= 0 and var at ? at : 99;
+        first = first.OrderBy(Place).ToList();
         f.Us.Eleven.Clear(); f.Us.Eleven.AddRange(first); f.Us.Bench.Clear(); f.Us.Bench.AddRange(rest);
     }
 
@@ -792,10 +846,17 @@ internal static class MatchDay
     private static void Advice(Page p, Reading r, string row, bool doIt)
     {
         if (!int.TryParse(row, out int i) || i >= r.Events.Count) return;
-        var t = r.Events[i]; string words = t.Words != "" ? t.Words : t.Head;
+        var t = r.Events[i]; string words = t.Said;
+        if (doIt && Did.Contains(words)) return;
         var all = new List<VisualElement>(); Rows(p.Fm[0], all, 0);
         var hit = all.FirstOrDefault(e => OppReport.Says(e, words, 0)) ?? (i < all.Count ? all[i] : null);
-        if (hit?.Q(doIt ? "DoItDugoutEvent" : "tactic", (string)null)?.TryCast<SIButton>() is { } b) b.SimulateButtonClick(false);
+        if (hit?.Q(doIt ? "DoItDugoutEvent" : "tactic", (string)null)?.TryCast<SIButton>() is { } b)
+        {
+            b.SimulateButtonClick(false);
+            if (!doIt) return;
+            // FM takes it without a word and leaves the advice standing: said here, and what is set against theirs read again
+            Did.Add(words); r.A.Version++; float now = Time.realtimeSinceStartup; r.OrdersAt = now + 0.3f; r.OrdersEnd = now + 3f;
+        }
         else Leave("FM's button for the advice not found");
         static void Rows(VisualElement e, List<VisualElement> into, int depth)
         {
@@ -982,7 +1043,7 @@ internal static class MatchDay
         float since = now - p.From;
         if (!p.Shown)
         {
-            bool some = r.F.Home.H.Team.Is && r.F.Away.H.Team.Is && (p.Which switch
+            bool some = (r.Boxed ? r.Own.H.Team.Is && r.Opp.H.Team.Is : r.F.Home.H.Team.Is && r.F.Away.H.Team.Is) && (p.Which switch
             {
                 LineUp => r.Side[p.Home ? 0 : 1].ElevenIn && p.Known, Table => r.F.Table.Count > 0 && p.Known, Talk => r.MenIn && r.F.Groups.Length > 0, Interview => r.F.Question != "", _ => true,
             });
