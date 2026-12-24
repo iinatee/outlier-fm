@@ -394,8 +394,8 @@ internal static class CompLeaders
             cols.style.flexShrink = 0;
             left = Col(cols); left.style.marginRight = ColGap;
             right = Col(cols);
-            Head(left, "WITH THE BALL");
-            Head(right, "WITHOUT THE BALL");
+            Head(left, "IN POSSESSION");
+            Head(right, "OUT OF POSSESSION");
         });
         foreach (var b in ball) { var b0 = b; Steps.Enqueue(() => BoardRow(left, b0, own, nameW)); }
         foreach (var b in off) { var b0 = b; Steps.Enqueue(() => BoardRow(right, b0, own, nameW)); }

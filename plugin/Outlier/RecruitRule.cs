@@ -152,7 +152,7 @@ internal static class RecruitRule
         int want = n.At.Mask == 1 ? 3 : n.Places * 2, miss = Math.Max(0, want - here.Count);
         var why = new List<(double Much, string Words)>();
         double top = here.Count > 0 ? here[0].Now.Value : double.NaN;
-        if (here.Count == 0) why.Add((3, "Nobody plays here"));
+        if (here.Count == 0) why.Add((3, "No players in this position"));
         else if (miss > 0) why.Add((0.55 * miss, here.Count == 1 ? $"{Count(1)} player only, {here[0].Last}" : $"{Count(here.Count)} players for {(n.Places > 1 ? Count(n.Places).ToLowerInvariant() + " places" : "the place and its cover")}"));
         if (here.Count > 0 && here[0].Injured) why.Add((0.8, "First choice injured" + (here.Count == 1 ? ", and no cover" : "")));
         double below = double.IsNaN(team) || double.IsNaN(n.Stars) ? 0 : team - n.Stars;
@@ -298,13 +298,13 @@ internal static class RecruitRule
             if (p.League != "") r.Tip.Add(("Against", $"{p.Peers} players of the position in {p.League}"));
         }
         var stars = Among(n, p, true);
-        if (!p.Now.Known) Add("Ability", p.Scouted ? "A scout is on it" : "Not scouted yet", p.Scouted ? "" : "Scout first", p.Scouted ? Tone.None : Tone.Fair);
+        if (!p.Now.Known) Add("Ability", p.Scouted ? "Being scouted" : "Not scouted yet", p.Scouted ? "" : "Needs report", p.Scouted ? Tone.None : Tone.Fair);
         else
         {
             double room = p.Could.Known ? p.Could.Value - p.Now.Value : double.NaN;
             var (w, t) = Beside(Ability(p.Now.Value, ours.Select(o => o.Now.Value).ToList(), false), room >= 1);
-            var r = Add("Ability", StarText(p.Now.Value) + (double.IsNaN(room) ? "" : room >= 0.5 ? $", could be {p.Could.Value.ToString("0.#", Inv)}" : ", fully grown"), stars == null ? "" : w, stars == null ? Tone.None : t, stars);
-            if (stars != null) r.Tip.Add(("Beside yours", Place(stars)));
+            var r = Add("Ability", StarText(p.Now.Value) + (double.IsNaN(room) ? "" : room >= 0.5 ? $", could be {p.Could.Value.ToString("0.#", Inv)}" : ", no potential left"), stars == null ? "" : w, stars == null ? Tone.None : t, stars);
+            if (stars != null) r.Tip.Add(("Compared with yours", Place(stars)));
         }
         if (double.IsNaN(p.Value)) Add("Price", "Value not known", "", Tone.None);
         else
@@ -328,7 +328,7 @@ internal static class RecruitRule
         if (p.End.Year == 0) Add("Contract", "Not known", "", Tone.None);
         else Add("Contract", $"To {MonthYear(p.End)}", left <= 12 ? "Ends soon" : left <= 24 ? "Some time left" : "Long", left <= 12 ? Tone.Good : left <= 24 ? Tone.Fair : Tone.Weak);
         if (double.IsNaN(p.Mins)) Add("Minutes", "Not known", "", Tone.None);
-        else Add("Minutes", $"{Sheet.N(p.Mins)} this season", p.Mins >= 600 ? "Plays regularly" : p.Mins > 0 ? "Plays some" : "Hasn\u2019t played", p.Mins >= 600 ? Tone.Good : p.Mins > 0 ? Tone.Fair : Tone.Weak);
+        else Add("Minutes", $"{Sheet.N(p.Mins)} this season", p.Mins >= 600 ? "Regular" : p.Mins > 0 ? "Occasional" : "No minutes", p.Mins >= 600 ? Tone.Good : p.Mins > 0 ? Tone.Fair : Tone.Weak);
         var age = Age(p.Age, p.Group != "" ? p.Group : n.At.Group, p.Could.Known && p.Now.Known ? p.Could.Value - p.Now.Value : double.NaN, false);
         Add("Age", age.Fact, age.Word, age.Tone);
         return l;
@@ -343,10 +343,10 @@ internal static class RecruitRule
         var best = here.Where(o => o.HasData).OrderByDescending(o => o.Score).FirstOrDefault();
         if (best != null) l.Add(("Data score", $"{Math.Min(99, best.Score + 1)} or more", $"{best.Last} has {best.Score}"));
         var (from, to) = Peak(n.At.Group);
-        l.Add(("Age", $"Under {from} to grow, {from} to {to} to play now", "The best years here"));
-        if (!double.IsNaN(purse.Transfer)) l.Add(purse.Transfer > 0 ? ("Price", $"Up to {Money(purse.Transfer, purse.Sign)}", "Your transfer budget") : ("Price", "A free transfer or a loan", "Nothing is left of the transfer budget"));
-        if (!double.IsNaN(purse.Wages)) l.Add(purse.Wages > 0 ? ("Wage", $"Up to {Money(purse.Wages, purse.Sign)} {purse.Per}".Trim(), "What is left of the wages")
-            : ("Wage", "None, until wages are freed", purse.Wages < 0 ? $"You pay {Money(-purse.Wages, purse.Sign)} {purse.Per} too much".Replace("  ", " ") : "Nothing is left of the wages"));
+        l.Add(("Age", $"Under {from} for the future, {from} to {to} for now", "Peak age for this position"));
+        if (!double.IsNaN(purse.Transfer)) l.Add(purse.Transfer > 0 ? ("Price", $"Up to {Money(purse.Transfer, purse.Sign)}", "Your transfer budget") : ("Price", "Free transfer or loan", "No transfer budget left"));
+        if (!double.IsNaN(purse.Wages)) l.Add(purse.Wages > 0 ? ("Wage", $"Up to {Money(purse.Wages, purse.Sign)} {purse.Per}".Trim(), "Wage budget left")
+            : ("Wage", "None, until wages are freed", purse.Wages < 0 ? $"{Money(-purse.Wages, purse.Sign)} {purse.Per} over budget".Replace("  ", " ") : "No wage budget left"));
         return l;
     }
 
@@ -395,20 +395,20 @@ internal static class RecruitRule
         switch (d.Code)
         {
             case 1: case 2:
-                if (d.Answer) return R(0, d.In ? $"{C} answered with new terms" : $"{C} made you an offer", d.In ? "Sent new terms" : "Made you an offer", d.In ? "Take the new terms, or ask for others" : "Accept it, ask for more, or turn it down");
-                return R(0, $"Waiting for {c} to answer", "Waiting for the club to answer", d.In ? "If the club says yes, you agree a contract with the player" : "If the club says yes, it agrees a contract with the player");
-            case 3: return d.In ? R(1, $"{C} said yes to the fee", "The club said yes", "Agree a contract with the player") : R(1, $"You said yes to {c}", "You said yes", "The club agrees a contract with the player");
+                if (d.Answer) return R(0, d.In ? $"{C} answered with new terms" : $"{C} made you an offer", d.In ? "Sent new terms" : "Made you an offer", d.In ? "Accept or negotiate the new terms" : "Accept, negotiate or reject");
+                return R(0, $"Waiting for {c} to answer", "Waiting for the club to answer", d.In ? "Next: agree a contract with the player" : "Next: the club agrees a contract with the player");
+            case 3: return d.In ? R(1, $"{C} accepted the fee", "Fee accepted", "Agree a contract with the player") : R(1, $"You accepted the offer from {c}", "Offer accepted", "The club agrees a contract with the player");
             case 8: return R(2, d.In ? "You are in contract talks with the player" : $"{C} and the player are in contract talks", "In contract talks", when);
             case 9: return R(2, "Waiting for a work permit", "Work permit asked for", when);
             case 10: return R(2, "Waiting for the player to answer the contract", "Waiting for the player", when);
-            case 11: return R(3, "The player said yes to the contract", "The player said yes", when);
-            case 12: return R(3, "Everything is agreed", "", when);
-            case 13: return R(2, "The player said no to the contract", "The player said no", "", true);
-            case 14: return R(2, "No work permit was given", "", "", true);
-            case 4: case 5: case 6: return R(0, d.Status != "" ? Upper(d.Status) : "The offer is off the table", "", "", true);
+            case 11: return R(3, "The player accepted the contract", "Contract accepted", when);
+            case 12: return R(3, "Deal agreed", "", when);
+            case 13: return R(2, "The player rejected the contract", "Contract rejected", "", true);
+            case 14: return R(2, "Work permit refused", "", "", true);
+            case 4: case 5: case 6: return R(0, d.Status != "" ? Upper(d.Status) : "Offer withdrawn", "", "", true);
         }
         int step = Stage(d.Status);
-        return R(step, d.Answer ? (d.In ? $"{C} answered with new terms" : $"{C} made you an offer") : d.Status != "" ? Upper(d.Status) : "Under way", d.Answer ? (d.In ? "Sent new terms" : "Made you an offer") : "", "");
+        return R(step, d.Answer ? (d.In ? $"{C} answered with new terms" : $"{C} made you an offer") : d.Status != "" ? Upper(d.Status) : "In progress", d.Answer ? (d.In ? "Sent new terms" : "Made you an offer") : "", "");
     }
 
     // From FM's words for it alone
@@ -454,5 +454,5 @@ internal static class RecruitRule
         return (d.Loan ? double.NaN : d.In ? -d.Sum : d.Sum * keeps, d.In ? -wage : wage);
     }
 
-    internal static string AllThrough(int n) => n switch { 0 => "What your deals will do", 1 => "If it goes through", 2 => "If both go through", _ => n < 10 ? $"If all {Count(n).ToLowerInvariant()} go through" : $"If all {n} go through" };
+    internal static string AllThrough(int n) => n switch { 0 => "Effect of pending deals", 1 => "If completed", 2 => "If both are completed", _ => n < 10 ? $"If all {Count(n).ToLowerInvariant()} are completed" : $"If all {n} are completed" };
 }

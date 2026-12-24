@@ -75,7 +75,7 @@ internal static class DealRule
     {
         double sum = 0, of = 0; int n = 0;
         foreach (var l in lines) if (!double.IsNaN(l.Points)) { sum += l.Points * l.Weight; of += l.Weight; n++; }
-        if (n < 2 || (must != "" && !lines.Any(l => l.Label == must && !double.IsNaN(l.Points)))) return new Verdict { Word = "Not Enough Known" };
+        if (n < 2 || (must != "" && !lines.Any(l => l.Label == must && !double.IsNaN(l.Points)))) return new Verdict { Word = "Not Enough Data" };
         double m = sum / of;
         int step = m < -1.05 ? 1 : m < -0.3 ? 2 : m <= 0.3 ? 3 : m <= 1.25 ? 4 : 5;
         return new Verdict { Steps = step, Word = (promises ? Kept : Worth)[step - 1], Tone = (Tone)step };
@@ -85,7 +85,7 @@ internal static class DealRule
     // lime "Good" stood over a green one). Short ones: beside a transfer the panel has 229 units for the fact and its word
     private static readonly Dictionary<string, string> Far = new()
     {
-        ["Good"] = "Great", ["Low"] = "Very low", ["Fits"] = "Fits well", ["Spare"] = "Surplus", ["Good time"] = "Best time", ["Frees some"] = "Frees a lot",
+        ["Good"] = "Great", ["Low"] = "Very low", ["Fits"] = "Fits well", ["Spare"] = "Surplus", ["Good time"] = "Best time", ["Saving"] = "Big saving",
         ["Poor"] = "Bad", ["High"] = "Too high", ["Late"] = "Too late", ["Early"] = "Too early",
     };
     private static Line Set(Line l, double points, string word)
@@ -174,7 +174,7 @@ internal static class DealRule
     {
         var l = Among("Quality", score, ours, 0, 100, Scores, selling);
         bool any = ours.Any(v => !double.IsNaN(v));
-        l.Fact = double.IsNaN(score) ? "Too few minutes to tell" : $"Data score {N(score, "0")}" + (any ? ", " + Lower(Place(score, ours)) : "");
+        l.Fact = double.IsNaN(score) ? "Not enough minutes" : $"Data score {N(score, "0")}" + (any ? ", " + Lower(Place(score, ours)) : "");
         if (!double.IsNaN(score)) l.Tip.Add(("Data score", N(score, "0")));
         if (any) l.Tip.Add(("Yours", string.Join(", ", ours.Where(v => !double.IsNaN(v)).OrderByDescending(v => v).Select(v => N(v, "0")))));
         if (!double.IsNaN(score) && league != "") l.Note = $"Against {league} {group}.";
@@ -222,7 +222,7 @@ internal static class DealRule
         var x = Scale(new[] { age }, 15, 40);
         l.Lo = x(from); l.Hi = x(to); l.Dot = x(age);
         l.Tip.Add(("Best years", $"{from} to {to}"));
-        if (!double.IsNaN(room)) l.Tip.Add(("Room to grow", room >= 0.5 ? N(room, "0.#") + (room == 1 ? " star" : " stars") : "None"));
+        if (!double.IsNaN(room)) l.Tip.Add(("Potential to improve", room >= 0.5 ? N(room, "0.#") + (room == 1 ? " star" : " stars") : "None"));
         double p;
         if (a < from) { l.Fact = $"{a}, best years from {from}"; p = room >= 1 ? 2 : 1; }
         else if (a <= to - 2) { l.Fact = $"{a}, at the peak until {to}"; p = 1; }
@@ -248,7 +248,7 @@ internal static class DealRule
         int above = ours.Count(v => v > wage + 0.5);
         l.Fact = above > 0 ? $"{OfferFigures.Nth(above + 1)} highest of {ours.Count + 1}" : wage <= top + 0.5 ? "The same as your highest" : $"{OfferFigures.Short(wage - top, sign)} above yours";
         double p = wage > top * 2 ? -2 : wage > top * 1.15 ? -1 : wage > mid ? 0 : 1;
-        if (selling) return Set(l, -p, p <= -1 ? "Frees some" : p <= 0 ? "Fair" : "Small");
+        if (selling) return Set(l, -p, p <= -1 ? "Saving" : p <= 0 ? "Fair" : "Small");
         return Set(l, p, p <= -1 ? "High" : p <= 0 ? "Fair" : "Low");
     }
 
@@ -309,10 +309,10 @@ internal static class DealRule
         var l = new Line { Label = "Cost", Weight = 2 };
         if (double.IsNaN(wages) || wages <= 0) { l.Fact = "No wage yet"; return l; }
         double all = wages + (double.IsNaN(atOnce) ? 0 : atOnce);
-        l.Tip.Add(("Wages in all", OfferFigures.Short(wages, sign)));
+        l.Tip.Add(("Total wages", OfferFigures.Short(wages, sign)));
         if (atOnce > 0) l.Tip.Add(("Bonus and agent's fee", OfferFigures.Short(atOnce, sign)));
         l.Note = "Without what is paid for games, goals and trophies.";
-        if (double.IsNaN(lo) || lo <= 0) { l.Fact = $"{OfferFigures.Short(all, sign)} in all"; return l; }
+        if (double.IsNaN(lo) || lo <= 0) { l.Fact = $"{OfferFigures.Short(all, sign)} total"; return l; }
         l.Fact = $"{OfferFigures.Short(all, sign)} for a {OfferFigures.Short(lo, sign)} player";
         l.Tip.Add(("Transfer value", lo == hi || double.IsNaN(hi) ? OfferFigures.Short(lo, sign) : $"{OfferFigures.Short(lo, sign)} to {OfferFigures.Short(hi, sign)}"));
         double top = double.IsNaN(hi) ? lo : hi;
@@ -365,13 +365,13 @@ internal static class DealRule
         var x = Scale(others.Select(o => o.Share).Append(share), 0, 1);
         l.Ticks = others.Where(o => !double.IsNaN(o.Share)).Select(o => x(o.Share)).ToList();
         l.Dot = x(share);
-        if (double.IsNaN(need)) { l.Fact = others.Count == 0 ? "No one else" : $"{others.Count} other{(others.Count == 1 ? "" : "s")}"; return l; }
+        if (double.IsNaN(need)) { l.Fact = others.Count == 0 ? "None" : $"{others.Count} other{(others.Count == 1 ? "" : "s")}"; return l; }
         bool starts = need >= 0.5;
         int n = others.Count(o => starts ? Need(o.Status) >= 0.5 : Need(o.Status) >= need);
         int places = Starters(pos);
-        l.Fact = n == 0 ? (starts ? "No other regular starter" : "No one above") : starts ? $"{n} other regular starter{(n == 1 ? "" : "s")}" : $"{n} other{(n == 1 ? "" : "s")} promised as much";
+        l.Fact = n == 0 ? (starts ? "No other regular starter" : "None above") : starts ? $"{n} other regular starter{(n == 1 ? "" : "s")}" : $"{n} other{(n == 1 ? "" : "s")} promised as much";
         l.Tip.Add(("Places in the team", places.ToString(CultureInfo.InvariantCulture)));
-        l.Tip.Add((starts ? "Others promised a start" : "Others promised as much", n.ToString(CultureInfo.InvariantCulture)));
+        l.Tip.Add((starts ? "Other promised starters" : "Same playing time promised", n.ToString(CultureInfo.InvariantCulture)));
         if (!starts) return Set(l, n <= places * 2 ? 1 : 0, n <= places * 2 ? "Fits" : "Watch");
         return n < places ? Set(l, n == 0 ? 2 : 1, "Fits") : n == places ? Set(l, 0, "Watch") : Set(l, -1, "Crowded");
     }

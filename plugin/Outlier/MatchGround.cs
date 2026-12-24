@@ -112,12 +112,14 @@ internal static class MatchGround
         if (l.Round == _round) return; l.Round = _round; var s = l.Pic.style; bool some = Holds && (_had || _own != null) && _whole.width > 1; s.display = some ? DisplayStyle.Flex : DisplayStyle.None; if (!some) { s.backgroundImage = StyleKeyword.None; return; }
         s.left = _whole.x - l.At.x; s.top = _whole.y - l.At.y; s.width = _whole.width; s.height = _whole.height; Shows(l.Pic);
     }
+    // A page that follows is about to borrow it: it is kept over the frames between the two (PressPage)
+    private static float _keep = -1000; internal static void Keep(float now) => _keep = now + 2;
     // Every frame of a break
     internal static void Lending(float now)
     {
         if (_lent.Count > 0) try { Lay(now); } catch (Exception e) { Lost(e); }
         // the interview after the match has it too: it goes once nothing of ours stands before it any more
-        if (_lent.Count == 0 && Holds && !MatchMode.Live && now - MatchMode.EndedAt > 8) End();
+        if (_lent.Count == 0 && Holds && !MatchMode.Live && now - MatchMode.EndedAt > 8 && now > _keep) End();
     }
     private static void Lay(float now)
     {

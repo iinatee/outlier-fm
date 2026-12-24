@@ -214,7 +214,7 @@ def attributes(ctx):
     p.put(top, height=32.0, flex_shrink=0, justify_content='flex-start', margin_bottom=6.0); _dress(t, top, ['row-direction-normal', 'align-items-center'])
     p.drop(*(r for r in t.children(top) if r != pick))
     p.to(top, p.says(top, 'Attributes', GROUP, flex_shrink=0), at=0)
-    p.to(top, p.says(top, 'Tick the ones that matter' if wide else 'Tick what matters', QUIET, margin_left=12.0, flex_shrink=0), at=1)
+    p.to(top, p.says(top, 'Select attributes to filter by' if wide else 'Select attributes', QUIET, margin_left=12.0, flex_shrink=0), at=1)
     p.to(top, p.new(top, **EVEN), at=2)
     p.put(pick, **outset(), flex_grow=0, flex_shrink=1, flex_basis=None); _dress(t, menu, []); p.put(menu, margin_left=12.0, flex_shrink=0)
     p.to(pick, role, at=0); _dress(t, role, ['body-md', 'global-text-primary', 'content-no-wrap', 'content-ellipsis']); p.put(role, flex_shrink=1, **outset(margin_left=12.0))
@@ -262,7 +262,7 @@ def chosen(ctx):
     # beside it, the box to find one by its name: the plugin puts it there (EditSearchPanel.cs), without it nothing is drawn
     p.new(heads['conditions'], 'OlrFind', width=250.0 if ctx.aspect == '21:9' else 220.0, height=32.0, margin_left=8.0, flex_shrink=0)
     h = heads['attributes']; match = p['match-attributes-dropdown']; p.to(h, match, flex_shrink=0); p.new(h, **EVEN)
-    p.says(h, 'All up or down', QUIET, margin_right=9.0)
+    p.says(h, 'Change all', QUIET, margin_right=9.0)
     for k in ('down', 'up'):
         b = p[f'adjust-attributes-{k}-button']; p.to(h, b, flex_shrink=0); _dress(t, b, ['buttons-controls-pc-default--active-true']); p.put(b, margin_right=0.0 if k == 'up' else 4.0)
     p.drop(more, p['TabButtons'], tabs); p.save(); return 'two lists in one panel'
@@ -275,7 +275,7 @@ def page(ctx):
     p = Page(ctx, 'PersonSearchConditionFiltersMainBlock'); t = p.t; tabs = p['tab-group']; held = _parent(t, tabs)
     whole = p.new(held, 'OlrEditSearch', **EVEN, min_height=0.0, flex_direction='column', align_items='stretch')
     head = p.new(whole, **ACROSS, height=36.0, flex_shrink=0, margin_bottom=10.0)
-    p.says(head, 'Search criteria', HEAD); p.says(head, 'Pick at the top. Everything you have set is listed below it.', QUIET, margin_left=14.0)
+    p.says(head, 'Search criteria', HEAD); p.says(head, 'Your criteria are listed below.', QUIET, margin_left=14.0)
     p.new(head, **EVEN); p.to(head, p['find-similar-player-button'])
     top = p.new(whole, flex_direction='row', align_items='stretch', height=404.0, flex_shrink=0, margin_bottom=10.0)
     who = p.new(top, 'OlrWho', width=left, flex_shrink=0, margin_right=10.0, background_color=CARD, **inset(14.0, 16.0), **around(1.0, EDGE, 8.0))

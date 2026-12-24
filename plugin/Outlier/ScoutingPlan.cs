@@ -32,8 +32,8 @@ internal static class ScoutingPlan
 
     private static void Cover(Bx page, Recruiting f, float x, float y, float w, float h)
     {
-        var t = Panel(page, "cover", x, y, w, h, "Are the Scouts Finding Who You Need?", "reports by position, most urgent first");
-        if (f.Needs.Count == 0) { T(t, Pad, 80, w - Pad * 2, f.OwnIn ? "No positions to go by yet" : Wait(f, "Reading your squad\u2026"), 13.5f, Mute, false, 0); return; }
+        var t = Panel(page, "cover", x, y, w, h, "Scouting Coverage by Position", "number of reports, most urgent first");
+        if (f.Needs.Count == 0) { T(t, Pad, 80, w - Pad * 2, f.OwnIn ? "No positions yet" : Wait(f, "Reading your squad\u2026"), 13.5f, Mute, false, 0); return; }
         int n = f.Needs.Count; const float gap = 10;
         float iw = w - 2 - 12 * 2, bw = (float)Math.Floor((iw - gap * (n - 1)) / n), at = 12, bh = h - 2 - 50 - 12;
         foreach (var q in f.Needs)
@@ -46,8 +46,8 @@ internal static class ScoutingPlan
             for (int i = 0; i < show; i++) Grade(b, 10 + i * 31, 53, r[i].Grade);
             if (r.Count > show) T(b, 10 + show * 31, 44, 34, $"+{r.Count - show}", 13, Soft);
             if (r.Count == 0) T(b, 10, 43.5f, bw - 22, f.FoundIn ? "No reports" : f.Done ? "Not known" : "Reading\u2026", 13, Mute);
-            string s = bad ? "Needed, and nobody found" : q.State == 3 ? "Needed most" : q.State == 2 ? "Needed" : q.State == 1 ? "Could be stronger" : "Well covered";
-            if (Wide(s, 13) > bw - 22) s = bad ? "Nobody found" : s;
+            string s = bad ? "Needed, no players found" : q.State == 3 ? "Needed most" : q.State == 2 ? "Needed" : q.State == 1 ? "Could be stronger" : "Well covered";
+            if (Wide(s, 13) > bw - 22) s = bad ? "No players found" : s;
             T(b, 10, bh - 28, bw - 22, s, 13, bad ? Loss : q.State >= 2 ? 0xF0C674u : Soft);
             at += bw + gap;
         }
@@ -65,7 +65,7 @@ internal static class ScoutingPlan
         if (bare.Count == 0) bare = f.Needs.Where(n => n.State >= 2).Take(2).ToList();
         bool any = f.HuntsIn && f.Hunts.All(q => q.Mask == 0) && bare.Count > 0;
         float tip = any ? 92 : 0, room = h - 2 - top - 10 - (any ? tip + 10 : 0);
-        if (f.Hunts.Count == 0) T(t, Pad, top + 18, iw, f.HuntsIn ? "No focus is set. The scouts bring you nobody new." : Wait(f, "Reading the focuses\u2026"), 13.5f, f.HuntsIn ? Amber : Mute);
+        if (f.Hunts.Count == 0) T(t, Pad, top + 18, iw, f.HuntsIn ? "No recruitment focus set." : Wait(f, "Reading the focuses\u2026"), 13.5f, f.HuntsIn ? Amber : Mute);
         var into = t; float at = top, ax = Pad;
         if (f.Hunts.Count * rh > room) { into = t.Add(new Bx { X = Pad, Y = top, W = iw + 8, H = room, Scrolls = true }); at = 0; ax = 0; }
         foreach (var q in f.Hunts)
@@ -107,7 +107,7 @@ internal static class ScoutingPlan
     private static void Reports(Bx page, Recruiting f, float x, float y, float w, float h)
     {
         var all = All(f); int n = all.Count(q => q.P.Grade != ""), without = all.Count - n;
-        string sub = all.Count == 0 ? null : without == 0 ? "click one to judge it beside your own players" : without == 1 ? "and 1 player found without one yet" : $"and {without} players found without one yet";
+        string sub = all.Count == 0 ? null : without == 0 ? "click a report to compare with your players" : without == 1 ? "and 1 player found without one yet" : $"and {without} players found without one yet";
         var t = Panel(page, "reports", x, y, w, h, "Reports", sub, f.FoundIn ? n : -1);
         Fm(t, w - 2 - 12 - 180, 9, 180, Do.Range, f.TeamRef, "Edit Scouting Range", false, 32);
         const float px = 12, top = 78, rh = 38; float iw = w - 2 - px * 2;
@@ -120,14 +120,14 @@ internal static class ScoutingPlan
         int va = among ? 7 : 6, wa = va + 1, da = va + 2;
         void Name(int i, string s, sbyte align) => Label(t, px + c[i].X, 55, c[i].W, s, align);
         Name(0, "Grade", 0); Name(1, "For", -1); Name(2, "Player", -1); Name(3, "Age", 1); Name(4, "Club", -1); Name(5, "Ability", -1); Name(va, "Value", 1); Name(wa, "Wage", 1);
-        if (among) Name(6, "Among your players", -1);
+        if (among) Name(6, "Rank in your squad", -1);
         if (days) Name(da, "Report", 1);
         t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
         var unseen = Unseen(f);
         if (all.Count == 0 && unseen.Count == 0)
         {
             T(t, px, top + (h - top) / 2 - 40, iw, f.FoundIn ? "No reports yet" : Wait(f, "Reading the reports\u2026"), 15, f.FoundIn ? White : Mute, true, 0);
-            if (f.FoundIn) T(t, px, top + (h - top) / 2 - 14, iw, "Set a focus, or send a scout to a player, and the reports land here.", 13.5f, Soft, false, 0);
+            if (f.FoundIn) T(t, px, top + (h - top) / 2 - 14, iw, "Set a focus or scout a player to get reports.", 13.5f, Soft, false, 0);
             return;
         }
         float room = (float)Math.Floor((h - 2 - top - 6) / rh) * rh, at = top, ax = px; var into = t;      // whole rows
@@ -147,17 +147,17 @@ internal static class ScoutingPlan
             bool can = !double.IsNaN(p.Value) && !double.IsNaN(f.Purse.Transfer) && (double.IsNaN(p.Lo) ? p.Hi : p.Lo) <= f.Purse.Transfer;
             T(r, c[va].X, m - 9.5f, c[va].W, Or(p.ValueText), 12.5f, can ? Ink(DealRule.Tone.Good) : Txt, false, 1);
             T(r, c[wa].X, m - 9.5f, c[wa].W, double.IsNaN(p.Wage) ? "-" : OfferFigures.Short(p.Wage, f.Purse.Sign), 13, Txt, false, 1);
-            if (days) T(r, c[da].X, m - 9.5f, c[da].W, p.Grade == "" && p.Scouted ? "On it now" : Or(RecruitRule.Ago(p.Days)), 13, p.Days is >= 0 and <= 1 ? Txt : Soft, false, 1);
+            if (days) T(r, c[da].X, m - 9.5f, c[da].W, p.Grade == "" && p.Scouted ? "Current assignment" : Or(RecruitRule.Ago(p.Days)), 13, p.Days is >= 0 and <= 1 ? Txt : Soft, false, 1);
             r.Add(new Bx { Y = rh - 1, W = iw, H = 1, Fill = Thin });
             at += rh;
         }
         // a short list: what brings more, and who is worth a look
         float left = room - all.Count * rh;
-        if (all.Count == 0) { T(t, px, at + 12, iw, "No reports yet. Set a focus, or send a scout to a player, and they land here.", 13.5f, Soft); at += 40; left -= 40; }
+        if (all.Count == 0) { T(t, px, at + 12, iw, "No reports yet. Set a focus or scout a player to get reports.", 13.5f, Soft); at += 40; left -= 40; }
         if (unseen.Count > 0 && left >= 46 + 2 * rh)
         {
-            T(t, px, at + 18, iw, "Worth Sending a Scout To", 14, White, true);
-            T(t, px + Wide("Worth Sending a Scout To", 14, true) + 12, at + 19, 400, "in your data or on your shortlist, not scouted yet", 13, Soft);
+            T(t, px, at + 18, iw, "Players to Scout", 14, White, true);
+            T(t, px + Wide("Players to Scout", 14, true) + 12, at + 19, 400, "in your data or on your shortlist, not scouted yet", 13, Soft);
             t.Add(new Bx { X = px, Y = at + 45, W = iw, H = 1, Fill = 0x3A4757 });
             at += 46;
             foreach (var (need, p) in unseen.Take((int)((left - 46) / rh))) Row(need, p);
@@ -178,7 +178,7 @@ internal static class ScoutingPlan
         var men = f.Scouts.Select(s => (S: s, Does: RecruitRule.Work(f, s))).OrderByDescending(m => m.Does.State > 0).ThenByDescending(m => m.Does.State)
             .ThenByDescending(m => (double.IsNaN(m.S.Ability) ? 0 : m.S.Ability) + (double.IsNaN(m.S.Potential) ? 0 : m.S.Potential)).ThenBy(m => m.S.P.Name, StringComparer.Ordinal).ToList();
         int free = men.Count(m => m.Does.State == 0), busy = men.Count(m => m.Does.State > 0);
-        string sub = !f.ScoutsIn || men.Count == 0 || free + busy == 0 ? null : free == 0 ? "nobody is free" : busy == 0 ? "all are free" : $"{busy} at work, {free} free";
+        string sub = !f.ScoutsIn || men.Count == 0 || free + busy == 0 ? null : free == 0 ? "none available" : busy == 0 ? "all available" : $"{busy} assigned, {free} available";
         var t = Panel(page, "scouts", x, y, w, h, "Your Scouts", sub, f.ScoutsIn ? f.Scouts.Count : -1);
         float iw = w - 2 - Pad * 2;
         var p = f.Purse;
@@ -212,6 +212,6 @@ internal static class ScoutingPlan
         T(b, 14, 52, bw, RecruitRule.Money(p.Scouting, p.Sign) + " left" + (share ? $" of {RecruitRule.Money(all, p.Sign)} this season" : ""), 13, Soft);
         if (p.Range != "") Pair(b, 14, 74, bw, "Range", p.Range, Txt, 26);
         var (rate, months, until) = RecruitRule.Lasts(p, f.Today);
-        if (!double.IsNaN(rate)) { Pair(b, 14, 100, bw, "Spent a month so far", RecruitRule.Money(rate, p.Sign), Txt, 26); Pair(b, 14, 126, bw, "At that rate it lasts", until, months < 6 ? Amber : Txt, 26); }
+        if (!double.IsNaN(rate)) { Pair(b, 14, 100, bw, "Spent a month so far", RecruitRule.Money(rate, p.Sign), Txt, 26); Pair(b, 14, 126, bw, "Lasts at this rate", until, months < 6 ? Amber : Txt, 26); }
     }
 }

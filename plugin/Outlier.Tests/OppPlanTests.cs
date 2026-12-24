@@ -61,9 +61,9 @@ public class OppPlanTests
         var without = OppPlan.Order(new[] { S("4-4-2", 900, 3), S("4-5-1", 360, 4) });
         var w = OppPlan.Points(with, without);
         Assert.Equal(4, w.Count);
-        Assert.Equal(("With the ball", "Mostly 4-4-2 Diamond Narrow (68% of minutes, 10 starts); also 4-3-3 DM Wide (27%)"), w[0]);
+        Assert.Equal(("In possession", "Mostly 4-4-2 Diamond Narrow (68% of minutes, 10 starts); also 4-3-3 DM Wide (27%)"), w[0]);
         Assert.Equal(("Creating", "Most in 4-3-3 DM Wide: 1.50 clear-cut chances a 90"), w[1]);
-        Assert.Equal(("Without the ball", "Mostly 4-4-2 (71% of minutes)"), w[2]);
+        Assert.Equal(("Out of possession", "Mostly 4-4-2 (71% of minutes)"), w[2]);
         Assert.Equal(("Conceding", "Most in 4-5-1 (1.00 a 90), least in 4-4-2 (0.30)"), w[3]);
     }
 
@@ -73,9 +73,9 @@ public class OppPlanTests
         var with = OppPlan.Order(new[] { S("4-2-3-1", 450, 5, 5) });
         var without = OppPlan.Order(new[] { S("4-4-1-1", 450, 2) });
         var w = OppPlan.Points(with, without);
-        Assert.Equal(("With the ball", "Always 4-2-3-1 so far (5 starts)"), w[0]);
+        Assert.Equal(("In possession", "4-2-3-1 (all minutes, 5 starts)"), w[0]);
         Assert.Equal(("Creating", "1.00 clear-cut chances a 90 in 4-2-3-1"), w[1]);
-        Assert.Equal(("Without the ball", "Always 4-4-1-1 so far"), w[2]);
+        Assert.Equal(("Out of possession", "4-4-1-1 (all minutes)"), w[2]);
         Assert.Equal(("Conceding", "0.40 clear-cut chances a 90 in 4-4-1-1"), w[3]);
     }
 
@@ -85,7 +85,7 @@ public class OppPlanTests
         var with = OppPlan.Order(new[] { S("4-4-2", 900, 5, 1), S("4-3-3", 80, 3, 0) });
         var w = OppPlan.Points(with, new List<OppPlan.Shape>());
         Assert.Equal(2, w.Count);
-        Assert.Equal(("With the ball", "Mostly 4-4-2 (92% of minutes, 1 start)"), w[0]);
+        Assert.Equal(("In possession", "Mostly 4-4-2 (92% of minutes, 1 start)"), w[0]);
         Assert.Equal(("Creating", "0.50 clear-cut chances a 90 in 4-4-2"), w[1]);
     }
 

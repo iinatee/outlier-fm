@@ -283,7 +283,7 @@ internal static class CompTablePlan
         var f = t.F; var games = Round(f.Games, over);
         var b = TileAt(page, key, 0, y, w, h, title, t.Fixtures ? "go:fixtures" : null);
         float iw = w - 2, room = h - 2 - HeadH - 12;
-        if (games.Count == 0) { if (f.GamesIn) None(b, w, HeadH + room / 2, over ? "No match played yet" : "No match arranged"); return; }
+        if (games.Count == 0) { if (f.GamesIn) None(b, w, HeadH + room / 2, over ? "No match played yet" : "No fixture scheduled"); return; }
         At(b, iw - 14 - 300, 19, 300, When(games), 13, Soft, false, 1);
         bool days = games.Any(g => g.Day != games[0].Day);
         // a round of more matches than can be read: yours is always among those shown

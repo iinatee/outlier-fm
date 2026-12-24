@@ -17,7 +17,7 @@ namespace Outlier;
 // foot are FM's files with FM's figures. What they can't hold is done here, and only while that table is on screen in a match:
 //  * our headings and the view's name, as FM has them only as numbers of its own translated words (OwnColumns.cs rests in a match);
 //  * Match view picked for the player once, for each of the page's three tables. After that the choice is theirs, and FM keeps it;
-//  * "Nothing to note at this time" and the bench's dashes out of sight in What stands out;
+//  * "Nothing to note at this time" and the bench's dashes out of sight in Key stats;
 //  * who comes on and who goes off, written out where FM only shows that changes wait for Confirm.
 // Texts FM has already made are read, nothing is asked of FM. Off or broken: FM's nearest words over the columns, FM's view as it was
 // picked, and "Changes wait for Confirm" without names.

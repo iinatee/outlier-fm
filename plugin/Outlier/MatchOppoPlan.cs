@@ -65,7 +65,7 @@ internal static class MatchOppoPlan
     private static Bx Now(OppoFacts f, float w, float h)
     {
         float tw = MidW(w), iw = tw - 2, s0 = First(iw); var (rh, _, _) = Rows(f, h); var on = Eleven(f); var t = Tile("now", MidX, Under, tw, NowH(f, h), "On the pitch"); if (on.Count == 0) { T(t, 16, HeadH + 10, 300, "Loading", 14, Mute); return t; }
-        T(t, NameX, HeadH + 5, 100, "Player", 12.5f, Mute); T(t, MarkX, HeadH + 5, 50, "Rating", 12.5f, Mute, false, 0); T(t, SaysX, HeadH + 5, 200, "What stands out", 12.5f, Mute); for (int k = 0; k < 4; k++) T(t, s0 + k * (SetW + Between) + 2, HeadH + 5, SetW, OppoRule.Kinds[k].Head, 12.5f, Mute);
+        T(t, NameX, HeadH + 5, 100, "Player", 12.5f, Mute); T(t, MarkX, HeadH + 5, 50, "Rating", 12.5f, Mute, false, 0); T(t, SaysX, HeadH + 5, 200, "Key stats", 12.5f, Mute); for (int k = 0; k < 4; k++) T(t, s0 + k * (SetW + Between) + 2, HeadH + 5, SetW, OppoRule.Kinds[k].Head, 12.5f, Mute);
         var all = f.Match == null ? new List<NowMan>() : On(f.Match).ToList(); float md = rh / 2;
         for (int i = 0; i < on.Count; i++)
         {

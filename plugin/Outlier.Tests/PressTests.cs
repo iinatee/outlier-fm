@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// The news after a match: every word whole in its box and apart from the next, panels apart and in the page, and what is worked out of the day
+public class PressTests
+{
+    private readonly HashSet<string> _bad = new();
+    private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
+    private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
+    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
+    private static float Needs(Bx b) => b.Narrow ? HomePlan.Slim(b.Text, b.Size) : Sheet.Wide(b.Text, b.Size, b.Bold);
+    private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => (b.Kids ?? new()).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
+    private static string Words(Bx page, string key) => string.Join("|", All(page.Kids.First(k => k.Key == key)).Where(k => !string.IsNullOrEmpty(k.Text)).Select(k => k.Text));
+
+    [Theory] [InlineData(2258, 884)] [InlineData(2100, 800)] [InlineData(2560, 900)]
+    public void EveryPageStaysInItsBoxesAndEveryWordIsWhole(float w, float h)
+    {
+        foreach (var (name, page) in Presses.Pages(w, h))
+        {
+            Assert.All(page.Kids, k => Assert.Contains(k.Key, PressPlan.Parts)); Assert.Equal(page.Kids.Count, page.Kids.Select(k => k.Key).Distinct().Count());
+            foreach (var a in page.Kids) { Check(a.X >= 0 && a.Y >= 0 && a.X + a.W <= w && a.Y + a.H <= h, $"{name}: {a.Key} leaves the page"); foreach (var b in page.Kids) if (a != b) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} on {b.Key}"); }
+            foreach (var tile in page.Kids)
+            {
+                Inside($"{name}/{tile.Key}", tile, tile.W, tile.H); foreach (var b in All(tile).Where(b => !string.IsNullOrEmpty(b.Text)))
+                    if (b.Wrap) Check(b.Size * 1.3f * ReportPlan.Lines(b.Text, b.Size * (b.Narrow ? 0.8f : 1), b.W, b.Narrow) <= b.H + 3, $"{name}/{tile.Key}: '{b.Text}' is higher than {b.H}"); else Check(Needs(b) <= b.W + 0.5f, $"{name}/{tile.Key}: '{b.Text}' needs {Needs(b):0}, has {b.W:0}");
+                var l = Lines(tile, 0, 0).Select(q => { float n = Needs(q.B), from = q.X + (q.B.Align < 0 ? 0 : q.B.Align == 0 ? (q.B.W - n) / 2 : q.B.W - n); return (q.B, From: from, To: from + n, Mid: q.Y + q.B.H / 2); }).OrderBy(q => q.From).ToList();
+                for (int i = 0; i < l.Count; i++) for (int j = i + 1; j < l.Count && l[j].From < l[i].To + 2; j++) if (Math.Abs(l[i].Mid - l[j].Mid) < 7) Check(false, $"{name}/{tile.Key}: '{l[i].B.Text}' ends at {l[i].To:0}, '{l[j].B.Text}' begins at {l[j].From:0}");
+            }
+        }
+        Said();
+        void Inside(string at, Bx b, float iw, float ih) { foreach (var k in b.Kids ?? new()) { Check(k.X >= -1 && k.Y >= -1 && k.X + k.W <= iw + 1 && (b.Scrolls || k.Y + k.H <= ih + 1), $"{at}: {k.Text ?? k.Sig ?? "box"} {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {iw:0}x{ih:0}"); Inside(at, k, k.W, k.H); } }
+    }
+
+    [Fact]
+    public void TheDayIsSaidAsItWas()
+    {
+        var f = Presses.Day(); var p = PressPlan.Build(f, 2258, 884); Assert.Contains("Eredivisie, Sunday 9 October", Words(p, "lead")); Assert.Contains("8 matches, 20 goals", Words(p, "games"));
+        string games = Words(p, "games"); Assert.Contains("M. Bro Hansen|31' (pen)", games); Assert.Contains("F. Penot|41', 88'", games); Assert.Contains("D. Vermeer|77' (og)", games); Assert.DoesNotContain("Red", games);
+        Assert.Equal(new[] { ("Behind Ajax", "4 points", "1st"), ("Behind AZ", "1 point", "2nd"), ("Ahead of Twente", "2 points", "4th"), ("Matches in hand", "1", "on all 3") }, PressRule.Position(f)); Assert.Contains("3rd of 18", Words(p, "position"));
+        string next = Words(p, "next"); Assert.Contains("Home, in 3 days", next); Assert.Contains("9th", next); Assert.Contains("at Volendam|2\u20132|Result today", next); Assert.Contains("Feyenoord", next);
+    }
+
+    [Fact]
+    public void EveryPressOfFmsPageIsThere()
+    {
+        foreach (var (name, f) in Presses.All().Where(q => q.Item2.Settled && q.Item2.Lead.Is))
+        {
+            var p = PressPlan.Build(f, 2258, 884); var all = All(p).Where(b => b.Do != null).Select(b => b.Do).ToHashSet(); Assert.Contains("lead", all); foreach (string k in new[] { "all:news", "all:games", f.Cup ? "all:players" : "all:table" }) Assert.Contains(k, all);
+            Assert.All(PressRule.Others(f), g => Assert.Contains("game:" + f.Games.IndexOf(g), all)); Assert.All(f.Stories.Where(s => s.Is), s => Assert.Contains("story:" + f.Stories.IndexOf(s), all)); Assert.All(All(p).Where(b => b.Do != null), b => Assert.True(b.Lit));
+        }
+    }
+
+    [Fact]
+    public void NothingIsSaidToBeMissingBeforeFmHasAnswered()
+    {
+        string all = string.Join(" ", PressPlan.Parts.Select(k => Words(PressPlan.Build(Presses.Bare(false), 2258, 884), k))); Assert.DoesNotContain("No ", all); Assert.Contains("FC Groningen", all);
+        string bare = string.Join(" ", PressPlan.Parts.Select(k => Words(PressPlan.Build(Presses.Bare(true), 2258, 884), k))); foreach (string s in new[] { "No match report", "No other news", "No other matches", "No table yet", "No data yet", "No match scheduled" }) Assert.Contains(s, bare);
+    }
+
+    [Fact]
+    public void PositionOfTheLeaderTheLastAndOfTeamsLevel()
+    {
+        var f = Presses.Day(); f.Us = f.Table[0].Team; Assert.Equal(new[] { "Ahead of AZ", "Ahead of Roda JC", "Ahead of Twente", "Matches in hand" }, PressRule.Position(f).Select(l => l.What)); Assert.Equal("None", PressRule.Position(f)[3].Value);
+        f.Us = f.Table[^1].Team; Assert.Equal(new[] { "Behind Volendam", "Behind NEC", "Behind Utrecht" }, PressRule.Position(f).Take(3).Select(l => l.What));
+        f.Us = f.Table[6].Team; Assert.Equal(("Level with ADO", "0 points", "6th"), PressRule.Position(f)[1]); f.Table[5].Played = "9"; Assert.Equal(("Matches in hand", "1", "on ADO"), PressRule.Position(f)[3]);
+        f.Us = new Named("Somebody else"); Assert.Empty(PressRule.Position(f)); foreach (var r in f.Table) r.Points = ""; f.Us = f.Table[3].Team; Assert.Empty(PressRule.Position(f));
+    }
+
+    [Fact]
+    public void WhereFmDoesNotSayWhatHappenedAllOfItIsShown()
+    {
+        var l = new List<PressEvent> { new() { Who = "A. One", When = "12'" }, new() { Who = "B. Two", When = "45+2" } }; Assert.Equal(new[] { ("A. One", "12'"), ("B. Two", "45+2'") }, PressRule.Scorers(l)); l[0].Kind = 3; l[1].Kind = 0; Assert.Equal(new[] { ("B. Two", "45+2'") }, PressRule.Scorers(l));
+    }
+
+    [Fact]
+    public void AMatchStillToComeHasItsTimeAndNoResult()
+    {
+        var f = Presses.Groups(); var g = f.Games[0]; Assert.Null(PressRule.Today(f, g.Home)); string s = Words(PressPlan.Build(f, 2258, 884), "games"); Assert.Contains("20:00", s); Assert.Contains("Group A", s); Assert.Contains("Group B", s);
+        Assert.Equal((0d, 1d), PressRule.Today(f, f.Away.Team) is { } d ? (d.Own, d.Their) : default);
+    }
+}

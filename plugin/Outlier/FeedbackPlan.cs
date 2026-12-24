@@ -15,7 +15,7 @@ internal static partial class FeedbackPlan
 
     private const float X0 = 17, Y0 = 4, Gap = 12, Low = 12, TopH = 84, Pad = 18, Body = 13.5f, Small = 12;
     private const uint Said = 0xDCE3EB, BoardInk = 0x9DB9DA, FansInk = 0xFF5FAE, Stripe = 0xFFFFFF, Up = 0x3DBE5A, Down = 0xE5484D, Dark = 0x10161D;
-    private const string Silent = "FM has not said yet.";
+    private const string Silent = "No data yet.";
 
     internal static Bx Build(FeedbackFacts f, FeedbackView v, float w, float h)
     {
@@ -156,7 +156,7 @@ internal static partial class FeedbackPlan
     private static void Overall(Bx page, FeedbackFacts f, float y, float iw, float half, float end)
     {
         float free = end - y - Gap, bh = (float)Math.Round(free * 0.6f), y2 = y + bh + Gap, h2 = end - y2;
-        var t = TileAt(page, "areas", X0, y, iw, bh, "Area by area");
+        var t = TileAt(page, "areas", X0, y, iw, bh, "Feedback by area");
         float rh = (bh - 2 - HeadH) / Math.Max(1, f.Areas.Count), at = HeadH, fx = half + Gap / 2 - 1;
         t.Add(new Bx { X = fx, Y = HeadH, W = 1, H = bh - 2 - HeadH, Fill = Edge });
         int i = 0;
@@ -208,7 +208,7 @@ internal static partial class FeedbackPlan
         Heads(t, HeadH, hh, w, (Pad, 300, "Player", -1), (c1, 100, "Fee", -1), (c2, 90, "Wage", -1), (c3, 200, "Board", -1), (c3 + cw, 200, "Supporters", -1));
         float top = HeadH + hh, room = h - 2 - top;
         if (shown.Count == 0)
-            T(t, Pad, top + room / 2 - 11, w - 2 * Pad, !known ? "FM has not said which players came and went." : all.Count == 0 ? v.Out ? "No player has left." : "No player has come in." : "No deals of this kind.", 15, Mute, false, 0);
+            T(t, Pad, top + room / 2 - 11, w - 2 * Pad, !known ? "No transfer data yet." : all.Count == 0 ? v.Out ? "No departures." : "No arrivals." : "No deals of this kind.", 15, Mute, false, 0);
         else
         {
             // as high as the room gives, but not so high that a few rows lie far apart
@@ -233,7 +233,7 @@ internal static partial class FeedbackPlan
         }
         // at the right: the money, the grades, the best and the worst
         float x = X0 + tw + Gap, h1 = 146, h2 = 222, h3 = h - h1 - h2 - 2 * Gap, si = sw - 2;
-        var m = TileAt(page, "money", x, y, sw, h1, "Money in these deals");
+        var m = TileAt(page, "money", x, y, sw, h1, "Transfer spending and income");
         double Sum(List<DealSaid> l) => l.Where(d => !d.Loan && d.Fee > 0).Sum(d => d.Fee) * rate;
         double spent = Sum(f.In), got = Sum(f.Out); bool sums = f.InKnown && f.OutKnown && sym != "";
         float mw = (si - 2 * Pad) / 3;
@@ -248,7 +248,7 @@ internal static partial class FeedbackPlan
         Figure(1, "Received", sums ? OfferFigures.Short(got, sym) : "-", f.OutKnown ? $"{f.Out.Count} {(f.Out.Count == 1 ? "player" : "players")} out" : "", White);
         Figure(2, "Balance", sums ? (got > spent ? "+" : "") + OfferFigures.Short(got - spent, sym) : "-", "", got >= spent ? White : Down);
 
-        var g = TileAt(page, "grades", x, y + h1 + Gap, sw, h2, "How the deals were graded");
+        var g = TileAt(page, "grades", x, y + h1 + Gap, sw, h2, "Transfer grades");
         T(g, si - Pad - 120, 10, 120, v.Out ? "Players out" : "Players in", 12.5f, Soft, false, 1);
         const float lab = 96;
         float gw = (si - 2 * Pad - lab) / 2, gy = HeadH + 8;
@@ -270,7 +270,7 @@ internal static partial class FeedbackPlan
             }
         }
 
-        var e = TileAt(page, "ends", x, y + h1 + h2 + 2 * Gap, sw, h3, "Best and worst received");
+        var e = TileAt(page, "ends", x, y + h1 + h2 + 2 * Gap, sw, h3, "Best and worst rated transfers");
         var (bb, bw) = FeedbackRule.Ends(all, d => d.Board.Grade); var (sb, sworst) = FeedbackRule.Ends(all, d => d.Fans.Grade);
         float eh = h3 - 2 - HeadH;
         if (bb == null && sb == null) { T(e, Pad, HeadH + eh / 2 - 11, si - 2 * Pad, all.Count == 0 && known ? "No deals to compare" : "No deal has a grade yet", Body, Mute, false, 0); return; }
@@ -351,23 +351,23 @@ internal static partial class FeedbackPlan
         if (sel == null)
         {
             var none = TileAt(page, "match", x, y, w, h, "Match");
-            T(none, Pad, h / 2 - 11, w - 2 * Pad, f.MatchesKnown ? "What the board and the supporters made of each match will be here once you have played one." : Silent, 15, Mute, false, 0);
+            T(none, Pad, h / 2 - 11, w - 2 * Pad, f.MatchesKnown ? "Match feedback appears here after your first match." : Silent, 15, Mute, false, 0);
             return;
         }
         float ch = sel.Next ? 132 : sel.HomeGoals.Count + sel.AwayGoals.Count > 0 ? 214 : 186, y2 = y + ch + Gap, h2 = end - y2;
         Card(page, f, sel, x, y, w, ch);
         if (sel.Next)
         {
-            Hopes(page, "hope-board", x, half, y2, h2, "What the board expect", sel.BoardExpect, sel.BoardHopes);
-            Hopes(page, "hope-fans", x + half + Gap, half, y2, h2, "What the supporters expect", sel.FansExpect, sel.FansHopes);
+            Hopes(page, "hope-board", x, half, y2, h2, "Board expectations", sel.BoardExpect, sel.BoardHopes);
+            Hopes(page, "hope-fans", x + half + Gap, half, y2, h2, "Supporter expectations", sel.FansExpect, sel.FansHopes);
         }
         else
         {
             // what they say of the match is whole; the same height for both, so that the lists below begin on one line
             float tw = half - 2 - 2 * Pad - 52, size = Math.Max(Lines(sel.Board.Text, 14.5f, tw), Lines(sel.Fans.Text, 14.5f, tw)) > 2 ? Body : 14.5f;
             float say = Math.Clamp(Math.Max(Lines(sel.Board.Text, size, tw), Lines(sel.Fans.Text, size, tw)) * Line(size) + 2, 42, h2 * 0.4f);
-            Side(page, "side-board", x, half, y2, h2, "Board on this match", sel.Board, false, sel.BoardGood, sel.BoardBad, say, size);
-            Side(page, "side-fans", x + half + Gap, half, y2, h2, "Supporters on this match", sel.Fans, true, sel.FansGood, sel.FansBad, say, size);
+            Side(page, "side-board", x, half, y2, h2, "Board feedback on this match", sel.Board, false, sel.BoardGood, sel.BoardBad, say, size);
+            Side(page, "side-fans", x + half + Gap, half, y2, h2, "Supporter feedback on this match", sel.Fans, true, sel.FansGood, sel.FansBad, say, size);
         }
     }
     private static string Cut(string s) => Wide(s, 12) > 74 ? "Next" : s == "" ? "Next" : s;
@@ -441,9 +441,9 @@ internal static partial class FeedbackPlan
         float i = w - 2;
         Para(t, Pad, HeadH + 8, i - 2 * Pad, 56, expect == "" ? Silent : expect, 15, expect == "" ? Mute : Txt, true, true);
         Hair(t, 0, HeadH + 72, i, 0.12f);
-        T(t, Pad, HeadH + 84, 300, "What they hope to see", 14, White, true);
+        T(t, Pad, HeadH + 84, 300, "Expectations", 14, White, true);
         float at = HeadH + 112, room = h - 2 - at - 8, w1 = i - 2 * Pad;
-        if (hopes.All.Count == 0) { Hair(t, Pad, at, w1); T(t, Pad, at + 10, w1, hopes.In ? "Nothing in particular." : Silent, Body, Mute); return; }
+        if (hopes.All.Count == 0) { Hair(t, Pad, at, w1); T(t, Pad, at + 10, w1, hopes.In ? "None." : Silent, Body, Mute); return; }
         float each = Math.Min(84, room / hopes.All.Count);
         var needs = hopes.All.Select(q => Math.Max(each, Lines(q.Text, 14, w1 - 12) * Line(14) + 16)).ToList();
         bool over = needs.Sum() > room + 0.5f;
@@ -460,7 +460,7 @@ internal static partial class FeedbackPlan
     // The grades of the matches played, the oldest at the left
     private static void Graph(Bx page, FeedbackFacts f, float x, float y, float w, float h)
     {
-        var t = TileAt(page, "graph", x, y, w, h, "Match by match");
+        var t = TileAt(page, "graph", x, y, w, h, "Match grades");
         float r = w - 2 - 16;
         foreach (var (s, c) in new[] { ("Supporters", FansInk), ("Board", BoardInk) })
         {
@@ -512,12 +512,12 @@ internal static partial class FeedbackPlan
     private static void Squad(Bx page, FeedbackFacts f, float y, float half, float end)
     {
         float h = end - y, bh = (h - Gap) / 2;
-        Feel(page, "backing", y, half, bh, "Board: how the players back you", f.Backing);
-        Feel(page, "air", y + bh + Gap, half, bh, "Board: mood around the club", f.Air);
+        Feel(page, "backing", y, half, bh, "Board: player support", f.Backing);
+        Feel(page, "air", y + bh + Gap, half, bh, "Board: club atmosphere", f.Air);
         var men = f.Men.Where(m => m.P.Is).OrderByDescending(m => double.IsNaN(m.Average) ? -1 : m.Average).ToList();
-        var t = TileAt(page, "men", X0 + half + Gap, y, half, h, "Supporters: your players");
+        var t = TileAt(page, "men", X0 + half + Gap, y, half, h, "Supporters: player ratings");
         float i = half - 2, cw = i / 2; const float hh = 28;
-        if (men.Count == 0) { T(t, Pad, h / 2 - 11, i - 2 * Pad, f.MenKnown ? "The supporters have no view of a player yet" : Silent, 15, Mute, false, 0); return; }
+        if (men.Count == 0) { T(t, Pad, h / 2 - 11, i - 2 * Pad, f.MenKnown ? "No player ratings yet" : Silent, 15, Mute, false, 0); return; }
         T(t, i - Pad - 300, 10, 300, $"{men.Count} {(men.Count == 1 ? "player" : "players")}, best rated first", 12.5f, Soft, false, 1);
         float room = h - 2 - HeadH - hh; int rows = Math.Max(12, (men.Count + 1) / 2);
         float rh = Math.Max(34, room / rows); bool over = rh * ((men.Count + 1) / 2) > room + 0.5f;
@@ -545,7 +545,7 @@ internal static partial class FeedbackPlan
             double av = m.Average;
             T(row, bx + c2, mid - 10, c3 - 6, av > 0 ? av.ToString("0.00", Inv) : "-", Body, av > 0 ? RatingInk(av) : Mute, true);
             if (m.Fans.Grade > 0 || m.Fans.Text != "") { Mark(row, e - c4, mid, 22, m.Fans.Grade, true); T(row, e - c4 + 28, mid - 9, c4 - 28, FeedbackRule.Word(m.Fans), 12.5f, Said); }
-            else T(row, e - c4, mid - 9, c4, "No view yet", 12.5f, Mute);
+            else T(row, e - c4, mid - 9, c4, "No data yet", 12.5f, Mute);
         }
     }
 
@@ -584,7 +584,7 @@ internal static partial class FeedbackPlan
         float at = gy + g + 6, room = h - 2 - at - 8, cw = (i - 2 * Pad - 26) / 2;
         var good = new Remarks { In = m.Said.In }; var bad = new Remarks { In = m.Said.In };
         foreach (var r in m.Said.All) (r.Good ? good : bad).All.Add(r);
-        Column(t, Pad, at, cw, room, "Going well", good, true, "None", 34);
-        Column(t, Pad + cw + 26, at, cw, room, "Going badly", bad, false, "None", 34);
+        Column(t, Pad, at, cw, room, "Positives", good, true, "None", 34);
+        Column(t, Pad + cw + 26, at, cw, room, "Negatives", bad, false, "None", 34);
     }
 }

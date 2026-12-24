@@ -60,7 +60,7 @@ internal static class MatchShapePlan
     {
         w = Main(w); var (rh, _, _) = Rows(f, h); var l = ShapeRule.Eleven(f); const string title = "On the pitch"; var t = Tile("eleven", 0, 0, w, ElevenH(f, h), title); float iw = w - 2, SaysX = iw > 1150 ? 985 : 860; var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: false };
         HomePlan.Aside(t, w, title, l.Count == 0 ? "" : choose ? $"Select who goes off for {picked.M.Says}" : picked != null ? $"{picked.M.Says} goes off" : "Select a player for match stats"); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, f.Known ? "" : "Loading", 14, Mute); return t; }
-        foreach (var (x, hw, s) in new[] { (16f, 60f, "Position"), (RoleX, 90f, "Roles"), (FaceX, 100f, "Player"), (CondX, 90f, "Condition"), (MarkX, 60f, "Rating"), (BodyX, 110f, "Body language"), (SaysX, 200f, "What stands out") }) T(t, x, HeadH + 5, Math.Min(hw, iw - x - 6), s, 12.5f, Mute);
+        foreach (var (x, hw, s) in new[] { (16f, 60f, "Position"), (RoleX, 90f, "Roles"), (FaceX, 100f, "Player"), (CondX, 90f, "Condition"), (MarkX, 60f, "Rating"), (BodyX, 110f, "Body language"), (SaysX, 200f, "Key stats") }) T(t, x, HeadH + 5, Math.Min(hw, iw - x - 6), s, 12.5f, Mute);
         var all = ShapeRule.All(f); var swaps = ShapeRule.Changes(f); float md = rh / 2;
         for (int i = 0; i < l.Count; i++)
         {
@@ -88,7 +88,7 @@ internal static class MatchShapePlan
             var m = bench[i]; var q = m.M; var sw = swaps.FirstOrDefault(s => s.On == m); bool on = sw.On != null, fits = choose && !m.Out && ShapeRule.Fits(m, picked); string id = m.No.ToString(Inv); var r = t.Add(new Bx { X = i / down * cw, Y = HeadH + 3 + i % down * br, W = cw, H = br, Do = choose ? $"swap:{picked.No}:{id}" : "man:" + q.Id, Lit = true });
             if (on || fits || picked == m) { r.Fill = 0x2FBF71; r.FillA = 0.2f; } else if (i % down % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } if (i >= down) r.Add(new Bx { W = 1, H = br, Fill = Line, FillA = 0.1f });
             float fd = Math.Min(28, br - 3); r.Add(new Bx { X = 14, Y = md - fd / 2, W = fd, H = fd, Face = q.P }); float nr = q.Hurt ? 128 : 146; Name(r, 50, md - 10, nr, q, 14); if (q.Hurt) ReportPlan.Cross(r, 180, md - 7, 14, Amber); Fitness(r, 200, md, q.Fit, id + "f");
-            bool rated = m.Season > 0; T(r, 338, md - 10, 44, rated ? m.Season.ToString("0.00", Inv) : "-", 14, rated ? RatingInk(m.Season) : Mute, true, 1); var (st, bad) = on ? (Swapped("On for ", sw.Off, "Comes on", cw - 408), false) : m.Out ? ("Can't play", true) : q.Hurt ? ("Carries a knock", true) : (m.Plays, false);
+            bool rated = m.Season > 0; T(r, 338, md - 10, 44, rated ? m.Season.ToString("0.00", Inv) : "-", 14, rated ? RatingInk(m.Season) : Mute, true, 1); var (st, bad) = on ? (Swapped("On for ", sw.Off, "Comes on", cw - 408), false) : m.Out ? ("Unavailable", true) : q.Hurt ? ("Injured", true) : (m.Plays, false);
             ReportPlan.Fit(r, 398, md - 9.5f, cw - 408, ShapeRule.Within(st, cw - 408, 11), 13.5f, on ? 0x6FE0A2u : bad ? Amber : Soft, on);
         }
         return t;

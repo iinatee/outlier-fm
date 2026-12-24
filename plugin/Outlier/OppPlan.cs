@@ -191,7 +191,7 @@ internal static class OppPlan
         ["Hdr"] = ("Most headers", "Most hdrs", "Headers won", "Hdrs"), ["Hdr%"] = ("Best header %", "Best hdr %", "Header %", "Hdr %"),
         ["xGP"] = ("Most xG prevented", "Most xGP", "xG prevented", "xGP"), ["Sv%"] = ("Best save %", "Best sv %", "Save %", "Sv %"),
         ["CS"] = ("Most clean sheets", "Most CS", "Clean sheets", "CS"),
-        ["Held%"] = ("Best at holding", "Best held", "Saves held", "Held"), ["Con"] = ("Fewest conceded", "Fewest in", "Goals against", "Conc."),
+        ["Held%"] = ("Best save-hold rate", "Best held", "Saves held", "Held"), ["Con"] = ("Fewest conceded", "Fewest in", "Goals against", "Conc."),
     };
     // a measure without words here takes League's own label
     internal static (string Lead, string LeadShort, string Own, string OwnShort) Say(string key, string label)
@@ -423,10 +423,10 @@ internal static class OppPlan
         {
             var top = withBall[0];
             string starts = !float.IsNaN(top.Starts) && top.Starts > 0 ? $"{top.Starts.ToString("0", CultureInfo.InvariantCulture)} start{(top.Starts == 1 ? "" : "s")}" : "";
-            string s = top.Share >= 0.995f ? $"Always {top.Name} so far" + (starts != "" ? $" ({starts})" : "")
+            string s = top.Share >= 0.995f ? $"{top.Name} (all minutes" + (starts != "" ? $", {starts})" : ")")
                 : $"Mostly {top.Name} ({Pc(top.Share)} of minutes" + (starts != "" ? $", {starts})" : ")");
             if (withBall.Count > 1 && withBall[1].Share >= 0.2f) s += $"; also {withBall[1].Name} ({Pc(withBall[1].Share)})";
-            w.Add(("With the ball", s));
+            w.Add(("In possession", s));
             var rated = withBall.Where(x => x.Rated).ToList();
             if (rated.Count >= 2)
             {
@@ -438,7 +438,7 @@ internal static class OppPlan
         if (without.Count > 0)
         {
             var top = without[0];
-            w.Add(("Without the ball", top.Share >= 0.995f ? $"Always {top.Name} so far" : $"Mostly {top.Name} ({Pc(top.Share)} of minutes)"));
+            w.Add(("Out of possession", top.Share >= 0.995f ? $"{top.Name} (all minutes)" : $"Mostly {top.Name} ({Pc(top.Share)} of minutes)"));
             var rated = without.Where(x => x.Rated).ToList();
             if (rated.Count >= 2)
             {

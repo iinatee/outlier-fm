@@ -1060,10 +1060,10 @@ def penalties(ctx):
     p.style.put(without(p, _only(t.with_class('penaltied-block-bg'), 'list'), 'penaltied'), **inset(0.0))
     head = _only(t.named('PenaltyTakersHeader'), 'heading'); p.style.put(head, align_items='center')
     p.empty(head, t.named('game-concepts-shortlist_small'))
-    p.words(head, 'The first of them on the pitch takes it. Drag a row, or use its arrows, to change the order.', ['body-sm', 'global-text-secondary'], margin_left=12.0)
+    p.words(head, 'Taken by the first player listed who is on the pitch. Drag a row or use the arrows to reorder.', ['body-sm', 'global-text-secondary'], margin_left=12.0)
     table = without(p, _only(t.named('SetPiecePenaltyTakersTable'), 'list'), 'streamed-table__header-hide')       # it has figures now: say which
     first = _only(t.named('VisualElement1'), 'rule'); rules = t.refs[first]['data']['m_Parent']['rid']
-    p.words(rules, 'When someone else takes it', GROUP, margin_left=0.0, margin_bottom=8.0); _move(t, t.children(rules)[-1], rules, 0)
+    p.words(rules, 'Change of taker', GROUP, margin_left=0.0, margin_bottom=8.0); _move(t, t.children(rules)[-1], rules, 0)
     for n in ('VisualElement1', 'VisualElement2', 'VisualElement3'): p.style.put(without(p, _only(t.named(n), n), 'align-self'), width=RULE_WIDE, align_self='flex-start')
     p.save(); return 'two boxes' if table else None
 
@@ -1133,7 +1133,7 @@ def opposition(ctx):
     p.empty(side, [r for r in t.children(side) if t.refs[r]['data'].get('m_TemplateAlias') == 'layout-divider-solid-vertical'])
     _move(t, tabs, right); _move(t, turner, right)
     p.style.put(tabs, margin_bottom=8.0, flex_shrink=0)
-    p.words(tabs, 'Tick several players to change them together', ['body-sm', 'global-text-secondary'], margin_left=None, margin_right=12.0)
+    p.words(tabs, 'Select several players to edit them together', ['body-sm', 'global-text-secondary'], margin_left=None, margin_right=12.0)
     p.instance(tabs, (OI + 'HeaderBlock', '0809b69a2d52b7a4baedc9ca7f66c875'))
     # the advice: one bar
     bar = _only(t.named('AdviceGiver'), 'advice')

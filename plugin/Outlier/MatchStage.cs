@@ -416,7 +416,7 @@ internal static partial class MatchStage
     private static void Advice(Bx page, StageFacts f, float x, float y, float w, float h)
     {
         const string title = "Staff advice"; var t = TileAt(page, "advice", x, y, w, h, title); float iw = w - 2;
-        if (f.Advice == "") { T(t, 16, HeadH + 20, iw - 32, f.Now.Known ? "Nothing from your staff yet" : "", 14, Soft); return; }
+        if (f.Advice == "") { T(t, 16, HeadH + 20, iw - 32, f.Now.Known ? "No staff advice" : "", 14, Soft); return; }
         if (f.AdviceOf > 1) { ClubPlan.Arrow(t, iw - 32, f.Now.TipOn ? "tip:next" : null, false); ClubPlan.Arrow(t, iw - 116, f.Now.TipBack ? "tip:back" : null, true); T(t, iw - 90, 9, 58, $"{f.AdviceAt} of {f.AdviceOf}", 13, Soft, false, 0); }
         const float face = 46; bool by = f.Adviser.Is; float tx = by ? 14 + face + 12 : 16, tw = iw - tx - 14, ty = by ? 33 : 13;
         if (by) { t.Add(new Bx { X = 14, Y = HeadH + 13, W = face, H = face, Face = f.Adviser }); T(t, tx, HeadH + 11, tw, f.Adviser.Name, 14, White, true, -1, f.Adviser); }
