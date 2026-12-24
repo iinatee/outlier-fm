@@ -374,7 +374,7 @@ internal static partial class MatchGrid
     }
     private static void Warm(Bx b, StageFacts f, bool home, float gw, float gh)
     {
-        var s = f.Now.Of(home).Heat; if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { Later(b, gw, gh, s.None ? "FM has none of this match" : "Comes after a few minutes"); return; }
+        var s = f.Now.Of(home).Heat; if ((s.Right ?? (home ? s.Pic : null)) is { } pic) b.Add(new Bx { W = gw, H = gh, Pic = pic }); else { Later(b, gw, gh, s.None ? "FM has none of this match" : f.Now.Minute > 3 ? "On its way" : "Comes after a few minutes"); return; }
         b.TipTitle = "Where they had the ball"; b.Tip = s.Thirds is { } p ? new() { ("Own third", p[0] + "%"), ("Middle third", p[1] + "%"), ("Final third", p[2] + "%") } : new();
     }
 }

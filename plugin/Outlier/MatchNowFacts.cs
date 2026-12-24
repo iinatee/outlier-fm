@@ -41,6 +41,7 @@ internal sealed class NowHeat
     public Dots Pic, Right; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give; Right: the same with the attack to the right, whichever side it is
     public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
     public readonly Dictionary<int, Dots> Pics = new();                       // the same drawn, for those whose page was opened
+    public readonly HashSet<int> Old = new();                                 // whose drawn one is of an earlier reading
     public int Across, Along, Round; public bool Turned; public uint Ink;
 }
 
@@ -208,6 +209,8 @@ internal static class NowRule
     internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
 
     // "45+2'", "61", "61:20": the minute
+    // Where the clock may stand when a match last seen in that minute goes on: the added time of a half is played before the next one begins at 45, 90 or 105
+    internal static int Resumed(int last) => last switch { >= 120 => 120, >= 105 => 105, >= 90 => 90, >= 45 and < 60 => 45, _ => last };
     internal static int Minute(string s)
     {
         int n = 0, i = 0; s ??= "";
