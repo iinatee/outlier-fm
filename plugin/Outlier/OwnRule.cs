@@ -43,6 +43,16 @@ internal static class OwnRule
         return Math.Abs(by) <= 16 ? by : 0;
     }
 
+    // Letters small enough for a text to stand whole in its room (Nathan 23 Dec 00:32: "names should never appear cut off"). need: its
+    // width in letters of the size full. 0: it fits as it is. Never under 10, where letters stop being readable.
+    internal static float Fit(float need, float room, float full)
+    {
+        if (!(need > 0) || !(room > 0) || !(full > 0) || need <= room) return 0;
+        return Math.Min(full, Math.Max(10f, (float)Math.Floor(full * room / (need * 1.01f) * 2) / 2));
+    }
+    // So few letters that they fit whatever they are: not worth measuring
+    internal static bool Short(string text, float room) => text.Length * 11f <= room;
+
     internal static Book Read(string text)
     {
         var b = new Book();

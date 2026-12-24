@@ -97,8 +97,8 @@ SHORT = {'Cor': 'corners', 'Cro': 'crossing', 'Dri': 'dribbling', 'Fin': 'finish
          'Ref': 'reflexes', 'Han': 'handling', '1v1': 'one-on-ones', 'Aer': 'aerial-reach', 'Cmd': 'command-of-area',
          'Com': 'communication', 'Kic': 'kicking', 'Thr': 'throwing'}
 
-INF, NAME = ('inf-recruitment', 48, None), ('portrait-name', 206, None)
-NATION, CLUB = ('nation-small-player-search', 78, None), ('club-player-search', 172, None)
+INF, NAME = ('inf-recruitment', 48, None), ('portrait-name', 216, None)
+NATION, CLUB = ('nation-small-player-search', 78, None), ('club-player-search', 162, None)
 POSITION, ROLE, AGE = ('position', 134, None), ('scouted-best-role-ip', 194, 'Best role'), ('age', 44, None)
 ABILITY, POTENTIAL = ('current-ability-stars', 104, 'Ability'), ('potential-ability-stars', 104, 'Potential')
 VALUE, WAGE = ('transfer-value', 146, 'Value'), ('context-contract-weekly-wage', 98, 'Wage')
@@ -126,7 +126,7 @@ HEADERS = ratio('headers-won-ratio', 68, 'Header %')
 # every view: figures stand in the middle under a heading in the middle and keep their width; words, stars and money start at the left
 # under a heading at the left; the value's tag is as wide as its column. Room that is left goes to the words, by weight, where long
 # names, positions and roles were cut off; it used to be shared out over all columns, which made wide gaps between figures.
-WORDS = {'portrait-name': 3, 'club-player-search': 2, 'position': 3, 'scouted-best-role-ip': 1, 'recommendation-short-text': 1,
+WORDS = {'portrait-name': 4, 'club-player-search': 1, 'position': 3, 'scouted-best-role-ip': 1, 'recommendation-short-text': 1,
          'personality': 1, 'transfer-status': 1, 'scouted-strongest-area-of-game': 1,
          'scouted-weakest-area-of-game': 1, 'knowledge': 1, 'second-nationality': 1, 'preferred-foot': 0, 'days-since-last-scouted': 0,
          'work-permit-required': 0, 'olr-time-left': 0}
