@@ -93,6 +93,13 @@ internal static class MatchTable
     private static bool Look(T t, float now)
     {
         if (t.Table.panel == null) { Plain(t); return false; }
+        if (MatchShape.Up)
+        {
+            // out of sight under Outlier's own page, which reads the roles in it and presses its lists: only its view is seen to
+            if (t.Said != null) Plain(t); if (now < t.Next) return true;
+            t.Next = now + 0.25f; if (t.Table.areAncestorsAndSelfDisplayed) { Columns(t, now); Pick(t, now); }
+            return true;
+        }
         bool open = t.Menu != null && t.Menu.panel != null && t.Menu.IsOpen;
         if (open && !t.Open) { t.Next = 0f; t.Hot = Mathf.Max(t.Hot, now + 0.4f); }      // before the list is seen
         t.Open = open;
@@ -107,7 +114,7 @@ internal static class MatchTable
             if (now - t.ColsAt > 0.5f || (t.Table.m_columns?.Count ?? 0) != t.Cols) Columns(t, now);
             Heads(t); Names(t); Pick(t, now); Quiet(t);
         }
-        Bar(t, now, shown);
+        if (MatchShape.Speaks) { if (t.Said != null) Plain(t); } else Bar(t, now, shown);
         return true;
     }
 
@@ -208,6 +215,15 @@ internal static class MatchTable
     }
 
     // ---- the rows ------------------------------------------------------------------------------------------------------------------
+
+    // For Outlier's own page over this table (MatchShape): its rows, and which column stands where
+    internal static VisualElement Seen(out Dictionary<string, int> cols)
+    {
+        cols = null; if (_t is not { } t || t.Table.panel == null || Rows(t) is not { } rows) return null;
+        var all = t.Table.m_columns; int n = all?.Count ?? 0; cols = new Dictionary<string, int>(n, StringComparer.Ordinal);
+        for (int i = 0; i < n; i++) cols[all[i]?.ColumnID ?? ""] = i;
+        return rows;
+    }
 
     private static VisualElement Rows(T t) => t.Table.ListElement?.m_scrollView?.contentContainer is { } cc ? TableFill.RowsIn(cc) : null;
 

@@ -18,7 +18,7 @@ from matchbars import CLEAR, CONDITION, SINGLE_T, _edge, _gap, _pad, _payload, _
 from matchdata import INT, Page, _on
 from negotiation import _bare, _kind, _move, _parent
 from overview import Build, _fn, _swap_arg
-from pitch import GROUND, PICTURE, RING, Inline, _instance
+from pitch import FACE, GROUND, PICTURE, RING, WIDE, Inline, Share, _instance, _path
 from popup import Unexpected, _classes, _cut, _data, _only, _open, _set
 
 ROW, FIELD = 40.5, 33.0                             # a player's row in a match, and what is boxed in it
@@ -102,21 +102,31 @@ def views(ctx):
 
 
 # ---------------------------------------------------------------- our cells
-class Cell(Page):
+class Figures(Page):
+    def there(self, parent, path, **at):
+        """while FM's figure with decimals at path is more than nought"""
+        s = 'data_display-average_rating-default-default'; r = self.bare(parent, s, _only(self.tree(s).named('ValidRating'), 'rating there'), 'OlrThere', [], flex_shrink=0, **at)
+        return self.ask(r, 'Binding', path=path)
+
+    def rated(self, path, fmt, size, parent=None, at=None, **style):
+        """a rating in the colour of its band, as the squad bar and the paused match have it"""
+        old = _only(self.tree('SquadOverviewPlayerBlock').named('Background'), 'rating')
+        box = self.bare(self.there(parent or self.line, path, **(at or {})), 'SquadOverviewPlayerBlock', old, 'OlrRated', [], justify_content='center'); self.ask(box, 'BindFunction', text='OlrTextStyle', path=path)
+        return self.write(box, fmt, size, path, classes=('condensed-sm-strong', 'olr-sq-rate'), **{'width': 68.0, **_pad(0), **style})
+
+    def fitness(self, parent, path, **style):
+        """how fit he is as a bar, in the colours the squad bar has for it"""
+        s = 'PlayerTacticalSuitabilityBarCell'
+        track = self.bare(parent, s, _only((r for r in self.tree(s).refs if _kind(self.tree(s), r) == 'SIProgressBar'), 'bar'), 'OlrFitness', [], **{'width': None, **style})
+        f = _fn(_data(self.t, track)['BindFunction']); a = bytes(f['m_argumentBytes'])
+        a = _swap_arg(a, ASSET_T, _payload(a, ASSET_T).replace(b'af0079def5c62d04b9c1055e01f9512f', CONDITION[1].encode()))
+        a = _swap_arg(a, SINGLE_T, struct.pack('<f', 100.0), 1); f['m_argumentBytes'] = list(_swap_arg(a, GP_T, b'\x01' + vs(path.encode()))); return track
+
+
+class Cell(Figures):
     def __init__(self, ctx, key, *values, start=0):
         super().__init__(ctx, CELLS[key][0], True, 1796000000 + 20000 * list(CELLS).index(key))
         self.line = self.row(self.expect(*values), 'OlrCell', height=ROW, justify_content='flex-start', **_pad(0, 8, 0, 6))
-
-    def there(self, parent, path):
-        """while FM's figure with decimals at path is more than nought"""
-        s = 'data_display-average_rating-default-default'; r = self.bare(parent, s, _only(self.tree(s).named('ValidRating'), 'rating there'), 'OlrThere', [], flex_shrink=0)
-        return self.ask(r, 'Binding', path=path)
-
-    def rated(self, path, fmt, size):
-        """a rating in the colour of its band, as the squad bar and the paused match have it"""
-        old = _only(self.tree('SquadOverviewPlayerBlock').named('Background'), 'rating')
-        box = self.bare(self.there(self.line, path), 'SquadOverviewPlayerBlock', old, 'OlrRated', [], justify_content='center'); self.ask(box, 'BindFunction', text='OlrTextStyle', path=path)
-        return self.write(box, fmt, size, path, classes=('condensed-sm-strong', 'olr-sq-rate'), width=68.0, **_pad(0))
 
 
 @_on(GAMEWORLD, 'Match > Tactics: the cells of this match\'s columns')
@@ -126,11 +136,7 @@ def cells(ctx):
     c = Cell(ctx, 'text', 'words'); r = c.say(c.line, 'words', 18, QUIET, flex_grow=1, flex_basis=0.0, flex_shrink=1, min_width=0.0, text_align='middle-left'); _set(c.t, r, SquashToFit=1); done.append(c)
 
     # how fit he is, as the squad bar has it, with the figure
-    c = Cell(ctx, 'fitness', 'player'); s = 'PlayerTacticalSuitabilityBarCell'
-    track = c.bare(c.line, s, _only((r for r in c.tree(s).refs if _kind(c.tree(s), r) == 'SIProgressBar'), 'bar'), 'OlrFitness', [], width=None, height=9.0, flex_grow=1, flex_basis=0.0, margin_right=11.0)
-    f = _fn(_data(c.t, track)['BindFunction']); a = bytes(f['m_argumentBytes'])
-    a = _swap_arg(a, ASSET_T, _payload(a, ASSET_T).replace(b'af0079def5c62d04b9c1055e01f9512f', CONDITION[1].encode()))
-    a = _swap_arg(a, SINGLE_T, struct.pack('<f', 100.0), 1); f['m_argumentBytes'] = list(_swap_arg(a, GP_T, b'\x01' + vs(b'player.Condition')))
+    c = Cell(ctx, 'fitness', 'player'); c.fitness(c.line, 'player.Condition', height=9.0, flex_grow=1, flex_basis=0.0, margin_right=11.0)
     c.write(c.line, INT + '%', 18, 'player.Condition', classes=QUIET, width=50.0, flex_shrink=0, margin_right=10.0, text_align='middle-left'); done.append(c)
 
     for key, fmt in (('rating', '[%fraction#1-1.1]'), ('season', '[%fraction#1-1.2]')):
@@ -206,7 +212,7 @@ def _man(ctx):
     like = next(r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') and not t.children(r))
     pic = _instance(t, face, like, *PICTURE, b._id(), ['thumbnails-alt-person-picture-property-1-32px'])
     ink.put(pic, width=33.0, height=33.0, max_width=33.0, max_height=33.0, flex_shrink=0, background_color=GROUND, **_edge(1.5, RING), **_round(16.5))
-    number = b.text(row, 'binding.SquadNumber', *QUIET); _move(t, number, row, at + 1)
+    number = b.text(row, 'binding.SquadNumber', *QUIET); _move(t, number, row, at + 1); _set(t, number, name='OlrManNo')      # MatchShape.cs knows a row by it
     ink.put(number, font_size=18.0, width=38.0, flex_shrink=0, text_align='middle-right', white_space='nowrap', **_gap(0, 6, 0, 0), **_pad(0))
     at += 2
     for name, path, way in (('OlrManOn', 'binding.MatchWasSubbedOn', 'on'), ('OlrManOff', 'binding.MatchWasSubbedOff', 'off')):
@@ -228,6 +234,50 @@ def _man(ctx):
 def fm_cells(ctx):
     for part in (_pill, _role, _man): part(ctx)
     return '3 cells'
+
+
+# ---------------------------------------------------------------- the men on the pitch
+MATE, FIT = 'position.MatchPlayer', 5.0              # there while a match is on, as FM's own mark of a yellow card asks; the bar under his name
+
+
+def _mark(ctx, name):
+    """In a match a man's stars and the ways he runs give way to how he does: his rating beside his face, and under his name how fit he is
+    (Fm Skin/screens/matchday-overhaul/v2, drawing 4). Everywhere else the marker is as it was."""
+    p = Figures(ctx, name, start=1799000000); t = p.t
+
+    def also(parent, new, at=None, no=0, **style):
+        """what is there only in a match (no: only without one. FM shows a row's arrows by such an element too, while nothing says 'locked')"""
+        rid = p.bare(parent, 'TacticsPositionCombined', _only((r for r in p.tree('TacticsPositionCombined').refs if _kind(p.tree('TacticsPositionCombined'), r) == 'SIVisible'
+                     and _path(p.tree('TacticsPositionCombined'), r) == 'position.matchplayer'), 'while a match is on'), new, **style)
+        _set(t, rid, pickingMode=1, InvertDirectBinding=no)
+        if at is not None: _move(t, rid, parent, at)
+        return rid
+
+    def instead(rid, new):
+        """what stands at rid is there only without a match"""
+        row = _parent(t, rid); _move(t, rid, also(row, new, t.children(row).index(rid), 1, flex_shrink=0))
+
+    for face in t.named('ShirtAndRoleMovements'):
+        # FM's yellow card stands to the right of him, where his rating goes
+        card = _only((r for r in t.children(face) if _kind(t, r) == 'SIVisible' and _path(t, r) == 'position.matchplayer'), 'card')
+        for way in ('IPRoleRemapper', 'OOPRoleRemapper'): instead(_only(t.named(way), way), 'OlrWay' + way[:3].rstrip('R'))
+        p.put(card, position='absolute', right=Share(50.0), top=15.0, margin_right=FACE / 2 + 1)
+        p.rated(MATE + '.MatchRating', '[%fraction#1-1.1]', 16, face, dict(position='absolute', left=Share(50.0), top=11.0, margin_left=FACE / 2 + 2), width=30.0, text_align='middle-left')
+    if not t.named('Stars'): p.save(); return
+    stars = _only(t.named('Stars'), 'stars'); rows = _parent(t, stars); instead(stars, 'OlrStarsOf')
+    foot = _only((r for r in t.with_class('tactics-visualiser-player-bottom') if _parent(t, r) in (rows, _parent(t, rows))), 'name bar'); under = _parent(t, foot)
+    p.fitness(also(under, 'OlrMatchFit', t.children(under).index(foot) + 1, width=WIDE, height=FIT, flex_shrink=0, background_color=GROUND), MATE + '.Condition', height=FIT, flex_grow=1)
+    # as high as its rows are: without the stars that is less
+    for c in ('tactics-position-details-layout', 'navigatable-tactics-position'):
+        for r in t.with_class(c): p.put(r, height=None)
+    for r in t.with_class('layout-tile-interaction_border_tactics'): p.put(r, height=None, top=0.0, bottom=0.0)
+    p.save()
+
+
+@_on(GAMEWORLD, "Match > Tactics: on the pitch each man's rating and how fit he is")
+def on_the_pitch(ctx):
+    for name in ('TacticsPositionCombined', 'TacticsPositionDetailed', 'PositionIndicatorDetails'): _mark(ctx, name)
+    return '3 parts of a marker'
 
 
 # ---------------------------------------------------------------- the table's page in a match
