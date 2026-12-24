@@ -725,6 +725,7 @@ internal static class MatchDayPlan
         if (f.Of > 1 && f.Asked > 0) T(t, nx, top + 0.5f, 200, $"Question {Math.Min(f.Asked, f.Of)} of {f.Of}", 14, Soft);
         t.Add(new Bx { X = tx, Y = top + 28, W = qw, H = qh, Text = f.Question, Size = size, Ink = White, Wrap = true });
         Answers(t, f, head + 20, iw - 2, hq - 2 - head - 32);
+        if (f.Report != null) { MatchStage.Behind4(page, f.Report, Side, y + hq + 12, iw, low); if (f.Open != "") Menu(page, f, Side + iw - 28, y + 62, false); return; }
         bool league = f.Table.Count > 0 || !f.Settled;
         float fy = y + hq + 12, fw = R(league ? (iw - 36) / 4 : (iw - 24) / 3);
         Against5(page, f, Side, fy, fw, low);

@@ -37,21 +37,21 @@ internal static class MatchStages
     }
     private static Bx Page(StageFacts f) { var p = MatchStage.Build(f, W, H); p.Fill = 0x10171F; return p; }
 
-    private static Named P(string name, string pic, byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
+    internal static Named P(string name, string pic, byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
 
     // number, name, picture, place, mark, fitness | passes, tried, key, xG, km, tackles, tried, cut out, headers, tried, pressures, lost, shots, on target, dribbles, saves
-    private static readonly string[] Them = {
+    internal static readonly string[] Them = {
         "1|Cristian Santander|g_santander|GK|7.0 98|9 12 0 0 1.1 0 0 0 0 0 0 1 0 0 0 2", "16|Matej Strika|g_strika|DL|6.8 91|14 17 0 0 3.6 1 2 2 0 1 3 3 0 0 1 0", "15|Sem van der Laan|g_vanderlaan|DC|6.9 95|22 24 0 0 3.1 2 2 1 3 4 1 1 0 0 0 0", "5|Joris Blokzijl|g_blokzijl|DC|7.0 95|25 27 0 0.02 3.0 1 1 3 2 3 2 1 0 0 0 0",
         "17|Kevin Castillo|g_castillo|DR|6.7 90|13 18 1 0 3.7 1 3 1 1 2 4 4 0 0 1 0", "8|Sami Aankour|g_aankour|DM|7.1 92|27 30 0 0.01 3.8 3 4 2 1 1 5 2 0 0 0 0", "7|Thiago Helguera|g_thiago|MCL|7.3 91|21 25 2 0.06 3.9 1 2 1 0 1 4 3 1 0 2 0", "6|Eze Onuoha|g_onuoha|MCR|6.8 90|18 22 0 0.04 3.9 2 3 0 1 2 6 4 1 0 1 0",
         "32|Daan Koster|g_koster|AMC|7.4 92|15 19 3 0.11 3.7 0 1 0 0 0 3 4 1 1 2 0", "19|Husain Norchayev|g_norchayev|STL|7.6 93|7 10 1 0.48 3.3 0 0 0 2 4 5 4 2 2 1 0", "18|Adrian Svanbäck|g_svanback|STR|8.1 92|8 11 1 0.71 3.4 0 1 0 1 3 4 3 3 2 1 0" };
-    private static readonly string[] Us = {
+    internal static readonly string[] Us = {
         "1|Thabiso Bartlett|f_bartlett|GK|6.9 98|11 15 0 0 1.2 0 0 0 1 1 0 2 0 0 0 3", "4|Ivandro Flôr|f_flor|DCL|6.6 90|20 23 0 0.03 3.1 1 1 2 2 3 1 1 1 0 0 0", "22|Aleksandar Spasojević|f_spasojevic|DC|6.4 91|24 27 0 0 3.0 0 1 1 2 5 1 2 0 0 0 0", "5|Linson Martelo|f_martelo|DCR|6.5 90|21 25 0 0 3.2 1 3 1 1 4 2 2 0 0 0 0",
         "13|Víctor Manuel Ortíz|f_ortiz|WBR|6.4 79|10 16 0 0 3.8 1 4 0 0 1 4 6 0 0 1 0", "25|Damian Borowicz|f_borowicz|DML|6.7 88|29 33 1 0 3.8 1 2 2 0 0 3 2 0 0 0 0", "2|Nicolò Capobianco|f_capobianco|DMR|6.6 86|23 28 0 0.01 3.9 2 3 1 1 2 5 3 0 0 0 0", "14|Yuri Willems|f_willems|WBL|6.7 84|12 17 1 0.02 3.9 1 2 1 0 1 5 3 0 0 2 0",
         "7|Renzo|f_renzo|AMCR|6.5 83|13 18 0 0.05 3.8 0 1 0 0 1 6 5 2 0 1 0", "10|Moise Vlad Paul|f_paul|AMCL|6.6 85|14 19 1 0.14 3.7 0 0 0 0 0 4 4 1 1 2 0", "9|José Amorim|f_amorim|ST|6.4 88|5 11 0 0.19 3.3 0 0 0 1 5 5 5 2 1 0 0" };
     private static readonly int[] At = { NowRule.Pass, NowRule.PassOf, NowRule.Key, NowRule.Xg, NowRule.Km, NowRule.Tackle, NowRule.TackleOf, NowRule.Cut, NowRule.Air, NowRule.AirOf, NowRule.Press, NowRule.Lost, NowRule.Shot, NowRule.OnGoal, NowRule.Past, NowRule.Saves };
 
-    private static int Pos(string s) => s switch { "MCL" or "MCR" => Spots.Mask("MC"), "STL" or "STR" => Spots.Mask("ST"), "DCL" or "DCR" => Spots.Mask("DC"), "DML" or "DMR" => Spots.Mask("DM"), "AMCL" or "AMCR" => Spots.Mask("AMC"), _ => Spots.Mask(s) };
-    private static NowMan M(string s, bool home)
+    internal static int Pos(string s) => s switch { "MCL" or "MCR" => Spots.Mask("MC"), "STL" or "STR" => Spots.Mask("ST"), "DCL" or "DCR" => Spots.Mask("DC"), "DML" or "DMR" => Spots.Mask("DM"), "AMCL" or "AMCR" => Spots.Mask("AMC"), _ => Spots.Mask(s) };
+    internal static NowMan M(string s, bool home)
     {
         var p = s.Split('|'); var a = p[4].Split(' ').Select(x => double.Parse(x, Sheet.Inv)).ToArray(); var v = p[5].Split(' ').Select(x => double.Parse(x, Sheet.Inv)).ToArray(); string full = p[1];
         var m = new NowMan { No = int.Parse(p[0]), P = P(full, p[2]), Shirt = full switch { "Víctor Manuel Ortíz" => "Ortíz", "Moise Vlad Paul" => "Paul", "Renzo" => "Renzo", "Sem van der Laan" => "Van der Laan", _ => full[(full.IndexOf(' ') + 1)..] }, Pos = Pos(p[3]), Home = home, Rating = a[0], Fit = a[1], Mood = "Normal", MoodLevel = 12 };
@@ -59,9 +59,9 @@ internal static class MatchStages
     }
 
     // up the pitch, across it from their left
-    private const string N1 = "1 .06 .5|16 .33 .1|15 .24 .36|5 .24 .64|17 .35 .9|8 .4 .5|7 .53 .3|6 .5 .72|32 .62 .5|19 .74 .36|18 .77 .63", L1 = "8 5 4,8 7 4,5 15 3,8 15 3,7 32 3,16 7 2,17 6 3,6 8 2,32 18 3,32 19 2,7 19 2,6 18 1,5 17 2,15 16 2,1 5 1,1 15 1",
+    internal const string N1 = "1 .06 .5|16 .33 .1|15 .24 .36|5 .24 .64|17 .35 .9|8 .4 .5|7 .53 .3|6 .5 .72|32 .62 .5|19 .74 .36|18 .77 .63", L1 = "8 5 4,8 7 4,5 15 3,8 15 3,7 32 3,16 7 2,17 6 3,6 8 2,32 18 3,32 19 2,7 19 2,6 18 1,5 17 2,15 16 2,1 5 1,1 15 1",
         N2 = "1 .05 .5|5 .22 .74|22 .19 .5|4 .22 .26|13 .43 .9|2 .36 .62|25 .37 .38|14 .45 .1|7 .56 .34|10 .57 .66|9 .7 .5", L2 = "25 4 4,25 2 3,2 5 3,22 4 3,22 5 2,25 14 3,2 13 2,25 10 2,14 10 2,7 2 2,7 9 1,10 9 1,1 22 2,5 13 1,22 25 2";
-    private static NowNet Net(NowSide s, string men, string links)
+    internal static NowNet Net(NowSide s, string men, string links)
     {
         var n = new NowNet(); foreach (var x in men.Split('|')) { var v = x.Split(' ').Select(q => float.Parse(q, Sheet.Inv)).ToArray(); var m = s.Men.First(q => q.No == (int)v[0]); n.Men.Add(new NowNode { No = m.No, P = m.P, Name = m.Says, X = v[1], Y = v[2], Big = 1 }); }
         foreach (var x in links.Split(',')) { var v = x.Split(' ').Select(int.Parse).ToArray(); n.Links.Add(new LastMatchPlan.Link(n.Men.FindIndex(q => q.No == v[0]), n.Men.FindIndex(q => q.No == v[1]), v[2])); }
@@ -69,11 +69,11 @@ internal static class MatchStages
         n.From = Enumerable.Range(0, n.Men.Count).Select(i => (IReadOnlyList<(int To, float Scale)>)n.Links.Where(l => l.A == i || l.B == i).Select(l => (l.A == i ? l.B : l.A, l.Level * 0.24f)).ToList()).ToList(); return n;
     }
 
-    private const string League = "Ajax 8 13 22 1|AZ 8 16 19 1|FC_Twente 8 12 18 1|Roda_JC_Kerkrade 8 9 18 1|Feyenoord 8 10 16 2|PSV_Eindhoven 8 11 15 2|FC_Groningen 8 0 13 2|ADO_Den_Haag 8 2 12 2|Cambuur 8 -1 11 0|sc_Heerenveen 8 -2 10 0|NAC 8 2 9 0|N.E.C. 8 -3 9 0|FC_Utrecht 8 -4 8 0|Willem_II 8 -5 7 0|FC_Volendam 8 -8 7 3|Go_Ahead_Eagles 8 -7 5 4";
+    internal const string League = "Ajax 8 13 22 1|AZ 8 16 19 1|FC_Twente 8 12 18 1|Roda_JC_Kerkrade 8 9 18 1|Feyenoord 8 10 16 2|PSV_Eindhoven 8 11 15 2|FC_Groningen 8 0 13 2|ADO_Den_Haag 8 2 12 2|Cambuur 8 -1 11 0|sc_Heerenveen 8 -2 10 0|NAC 8 2 9 0|N.E.C. 8 -3 9 0|FC_Utrecht 8 -4 8 0|Willem_II 8 -5 7 0|FC_Volendam 8 -8 7 3|Go_Ahead_Eagles 8 -7 5 4";
     private static readonly Dictionary<string, string> Badge = new() { ["Ajax"] = "c_ajax", ["AZ"] = "c_az", ["FC Twente"] = "c_twente", ["Roda JC Kerkrade"] = "c_roda", ["Feyenoord"] = "c_feye", ["PSV Eindhoven"] = "c_psv", ["FC Groningen"] = "c_gron", ["ADO Den Haag"] = "c_ado", ["Cambuur"] = "c_cambuur", ["sc Heerenveen"] = "c_heer", ["NAC"] = "c_nac", ["N.E.C."] = "c_nec", ["FC Utrecht"] = "c_utrecht", ["Willem II"] = "c_willem", ["FC Volendam"] = "c_volendam", ["Go Ahead Eagles"] = "c_gae" };
-    private static NowEvent E(int m, bool h, NowKind k, string who, string other = "") => new() { Minute = m, Home = h, Kind = k, Who = who, Other = other };
+    internal static NowEvent E(int m, bool h, NowKind k, string who, string other = "") => new() { Minute = m, Home = h, Kind = k, Who = who, Other = other };
 
-    private static StageFacts Start()
+    internal static StageFacts Start()
     {
         var f = new StageFacts(); var n = f.Now; n.Known = true; n.OursHome = false; f.League = P("Eredivisie", "i_ed", 2);
         n.Home.Team = P("FC Groningen", "gron", 0, "Groningen"); n.Away.Team = P("Roda JC Kerkrade", "roda", 0, "Roda JC"); n.Home.One = 0xFFFFFF; n.Home.Two = 0x0A8A4E; n.Away.One = 0xF7D90A; n.Away.Two = 0x15181C;
@@ -86,7 +86,7 @@ internal static class MatchStages
         foreach (var (d, s, r, h) in new[] { ("1 May 33", "2 - 1", 1, true), ("4 Feb 32", "3 - 0", 1, true), ("23 Nov 31", "0 - 3", 1, false), ("22 May 31", "2 - 0", 1, true), ("23 Mar 31", "2 - 1", -1, false) }) f.Meetings.Add(new Game { Day = d, Score = s, Result = r, Home = h, Over = true });
         return f;
     }
-    private static void Shot(NowSide s, params (int At, int N, double Xg)[] z) { foreach (var (at, k, x) in z) s.Shots[at] = (k, x); }
+    internal static void Shot(NowSide s, params (int At, int N, double Xg)[] z) { foreach (var (at, k, x) in z) s.Shots[at] = (k, x); }
 
     // 30:58
     internal static StageFacts Late()
@@ -117,7 +117,7 @@ internal static class MatchStages
     }
 
     // number, name, picture, fitness, mood, its number, season, places, and from the spot: taking, composure
-    private static readonly string[] Bench = { "30|J. Trujillo|11|98|Fired up|18|6.68|GK|3 11", "3|Gilberto|12|99|Fired up|18|7.16|D (RC), M (C)|9 13", "28|Andrey Pinaev|13|99|Nervous|9|6.92|M (L), AM (RL)|12 11", "18|Cristián Cáceres|14|98|Motivated|16|6.64|ST (C)|14 13", "17|Y. Winklaar|15|99|Nervous|9|6.74|D/WB (R)|8 10", "35|Eduardo Perez|16|98|Motivated|16|6.64|AM (RC)|13 12",
+    internal static readonly string[] Bench = { "30|J. Trujillo|11|98|Fired up|18|6.68|GK|3 11", "3|Gilberto|12|99|Fired up|18|7.16|D (RC), M (C)|9 13", "28|Andrey Pinaev|13|99|Nervous|9|6.92|M (L), AM (RL)|12 11", "18|Cristián Cáceres|14|98|Motivated|16|6.64|ST (C)|14 13", "17|Y. Winklaar|15|99|Nervous|9|6.74|D/WB (R)|8 10", "35|Eduardo Perez|16|98|Motivated|16|6.64|AM (RC)|13 12",
         "8|Stefan Rodić|17|84|Normal|12|7.10|DM, M (C)|15 16", "45|José Conesa|18|97|Anxious|9|7.60|D (RC)|7 14", "55|R. Matsunagane|19|99|Normal|12|6.68|DM, M (RLC)|11 13", "40|Kadú|20|99|Normal|12|6.60|GK|2 10", "6|Maël Breant|21|98|Motivated|16|6.92|DM|8 14", "27|Sergio Misffut|22|99|Anxious|9|7.14|M/AM (C)|13 14" };
     // slot, with the ball, without it, mood, its number, from the spot
     private static readonly string[] Role = { "1 0 NGK GK Motivated 16 4 12", "5 1 OCB WCB Normal 12 7 13", "22 2 BCB CB Motivated 16 6 14", "4 3 NCB CCB Motivated 16 8 15", "13 4 AWB PWB Normal 12 9 12", "2 5 DM SDM Normal 12 10 13", "25 6 DLP DM Fired_up 18 12 14", "14 7 WB PWB Normal 12 10 11", "10 8 AP AM Agitated 9 15 16", "7 9 CHM SAM Motivated 16 13 15", "9 10 DLF TCF Normal 12 16 14" };

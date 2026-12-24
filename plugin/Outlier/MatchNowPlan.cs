@@ -201,6 +201,7 @@ internal static class MatchNowPlan
             b.Add(new Bx { X = px[i] - 12, Y = py[i] - 9, W = 24, H = 18, Text = q.No > 0 ? q.No.ToString(Sheet.Inv) : "", Size = r * 1.02f, Ink = on[i] ? s.Two : Sheet.Mix(c, Grass, 0.4), Bold = true, Align = 0 });
             if (side[i] is { } at)
             {
+                b.Add(new Bx { X = at.X - 1, Y = at.Y + 1, W = at.W + 2, H = 16, Round = 4, Fill = Ground, FillA = 0.78f });      // a line under a name doesn't run through its letters
                 if (q.P.Ref != null) b.Add(new Bx { X = at.X, Y = at.Y - 2, W = Sheet.FaceIcon, H = 22, Icon = q.P });
                 b.Add(new Bx { X = at.X + ico, Y = at.Y, W = at.W - ico, H = 18, Text = q.Name, Size = size, Ink = on[i] ? Text : 0x7B8794u, Bold = true });
             }
