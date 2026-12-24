@@ -152,8 +152,8 @@ internal static class MatchStages
         var f = new OppoFacts { Match = t.Now, Home = true, Known = true, Listed = true, Told = true, Waits = true, Adviser = "Rodrigo Méndez" }; string[] words = { "Not set", "Never", "Always" };
         foreach (var q in t.Now.Home.Men) { q.Rec = 500 + q.No; f.Men.Add(new OppoMan { P = q.P, Shirt = q.Shirt, No = q.No, Rec = q.Rec, Pos = q.Pos }); }
         for (int i = 0; i < 12; i++) { var q = new NowMan { P = P(Off[i], "gb_" + i), Shirt = Off[i], No = 60 + i, Rec = 700 + i, Home = true }; t.Now.Home.Rest.Add(q); f.Men.Add(new OppoMan { P = q.P, Shirt = q.Shirt, No = q.No, Rec = q.Rec }); }
-        foreach (var m in f.Men) for (int k = 0; k < 4; k++) { m.Set[k] = 0; m.Words[k] = "Not set"; }
-        void Set(int no, int k, int v, string w) { var m = f.Men.First(q => q.No == no); m.Set[k] = v; m.Words[k] = w; }
+        foreach (var m in f.Men) for (int k = 0; k < 4; k++) m.Set[k] = 0;
+        void Set(int no, int k, int v, string w) { var m = f.Men.First(q => q.No == no); m.Set[k] = v; f.Called[(k, v)] = w; }
         Set(18, 0, 2, "Always"); Set(18, 3, 1, "Left foot"); Set(32, 0, 2, "Always"); Set(32, 1, 2, "Always"); Set(8, 2, 3, "Harder"); Set(5, 1, 1, "Never"); Set(7, 1, 2, "Always");
         void Tip(int no, string said, bool did = false) { var m = f.Men.First(q => q.No == no); f.Tips.Add(new OppoTip { Said = said, Rec = m.Rec, P = m.P, Man = m, Did = did }); }
         Tip(18, "Tight marking on Adrian Svanbäck would limit the space he has.", true); Tip(32, "Triggering a press when the ball goes to Daan Koster would unsettle them.", true); Tip(6, "Tight marking on Eze Onuoha would limit the space he has."); Tip(19, "Triggering a press when the ball goes to Husain Norchayev would unsettle them."); Tip(17, "Showing Kevin Castillo onto his weaker side would limit the threat he poses considerably.");

@@ -173,7 +173,7 @@ internal static partial class MatchStage
         // only what there is can be picked: no heat maps or passes before FM has made them
         float right = iw - 6; bool heat = n.Home.Heat.Pic != null && n.Away.Heat.Pic != null, pass = n.Home.Net != null && n.Away.Net != null;
         string view = f.View == "heat" && !heat || f.View == "passes" && !pass ? "ratings" : f.View;
-        foreach (var (key, name, there) in new[] { ("heat", "Heat maps", heat), ("passes", "Passes", pass), ("live", "Live", true), ("ratings", "Ratings", true) }) if (there) right = Tab(t, right, name, view == key, "view:" + key, ours);
+        foreach (var (key, name, there) in new[] { ("heat", "Heat maps", heat), ("passes", "Passes", pass), ("live", "Live", true), ("ratings", "Ratings", true) }) if (!there) right = Later(t, right, name); else right = Tab(t, right, name, view == key, "view:" + key, ours);
         if (view == "live") { Live(page, f, x, y, w, h, ih); return; }
         var b = t.Add(new Bx { Y = HeadH, W = iw, H = ih });
         if (view is "heat" or "passes")
@@ -191,7 +191,7 @@ internal static partial class MatchStage
                 }
                 MatchNowPlan.Net(b, fx, 38, half, fh, n, home, null); float rh = left / 3;
                 // under the map the three pairs who find each other most
-                var best = s.Net.Links.OrderByDescending(l => l.Level).Take(3).ToList();
+                var best = s.Net.Links.OrderByDescending(l => l.Level).Take(3).ToList(); if (best.Count == 0) T(b, fx, y1 + left / 2 - 10, half, "Lines come once two of them have found each other a few times", 13.5f, Soft, false, 0);
                 for (int i = 0; i < best.Count; i++)
                 {
                     var pair = new[] { s.Net.Men[best[i].A], s.Net.Men[best[i].B] }; var r = b.Add(new Bx { X = fx, Y = y1 + i * rh, W = half, H = rh }); if (i > 0) Hair(r, 0, 0, half, 0.12f);
@@ -209,6 +209,9 @@ internal static partial class MatchStage
         foreach (var (disc, size) in new[] { (50f, 13.5f), (46, 13), (42, 12.5f), (38, 11.5f), (34, 10.5f), (30, 9.5f), (26, 8) }) { one = MatchDayPlan.Try(a.Eleven, iw / 2, ih, disc, size, false); two = MatchDayPlan.Try(c.Eleven, iw / 2, ih, disc, size, false); if (one.Fit && two.Fit) break; }
         Men(b, f, a, one, true, iw, ih); Men(b, f, c, two, false, iw, ih);
     }
+
+    // One that can't be looked at yet: its room is kept, so that the others stay where they are when it comes
+    private static float Later(Bx t, float right, string name) { float w = Wide(name, 13) + 18; T(t, right - w, 9, w, name, 13, 0x4A5666u, false, 0); return right - w - 2; }
 
     private static void Men(Bx b, StageFacts f, DaySide d, (float Disc, float Size, bool Figures, MatchDayPlan.Put[] At, bool Fit) lay, bool home, float w, float h)
     {
@@ -293,14 +296,22 @@ internal static partial class MatchStage
     {
         var n = f.Now; var t = TileAt(page, "best", x, y, w, h, "Standing out"); float iw = w - 2; var all = On(n).Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).ToList();
         HomePlan.Aside(t, w, "Standing out", "Both sides"); if (all.Count == 0) { T(t, 16, h / 2, iw - 32, "The first marks come after a few minutes", 14, Soft, false, 0); return; }
-        var top = all[0]; uint c = Mark(n, top.Home); const float bh = 118, d = 84; var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Fill = Tint(f.Side(top.Home).One, 0.3) });
+        var top = all[0]; const float bh = 118, d = 84;
+        // with the same mark as others and nothing done that others haven't, he is no better than they are
+        bool nobody = all.Count > 1 && all[1].Rating.ToString("0.0", Inv) == top.Rating.ToString("0.0", Inv) && ShapeRule.Stands(top, all).Text == "" && top.Goals + top.Assists == 0;
+        if (nobody) { T(t, 16, HeadH + bh / 2 - 10, iw - 32, "Nobody stands out yet", 15, Soft, false, 0); Led(t, n, new(), iw, h, bh); return; }
+        uint c = Mark(n, top.Home); var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Fill = Tint(HomePlan.Stripes(f.Side(top.Home)).Item1, 0.3) });
         HomePlan.Ringed(b, 18, (bh - d) / 2, d, top.P, c, 3);
         string mark = top.Rating.ToString("0.0", Inv); float mw = HomePlan.Slim(mark, 44) + 8, tw = iw - 118 - mw - 20;
         MatchDayPlan.Who(b, 118, 40, tw, top.P, 0, 16); var said = ShapeRule.Stands(top, all).Text; ReportPlan.Fit(b, 118, 56, tw, said == "" ? "Best on the pitch" : ShapeRule.Within(said, tw, 11.5f), 14, Soft);
         HomePlan.Big(b, iw - 16 - mw, 28, mw, mark, 44, RatingInk(top.Rating), 1).Live = "mark";
         b.Add(new Bx { W = iw, H = bh, Do = "man:" + top.Id, Lit = true });
-        // what is led in, the rarest first
-        var used = new HashSet<string> { top.Id }; var rows = new List<(NowMan M, string What, string V)>();
+        Led(t, n, new() { top.Id }, iw, h, bh);
+    }
+    // What is led in, the rarest first
+    private static void Led(Bx t, NowFacts n, HashSet<string> used, float iw, float h, float bh)
+    {
+        var rows = new List<(NowMan M, string What, string V)>();
         foreach (var (at, what, how, least) in new[] { (NowRule.Xg, "Expected goals", 'g', 0.1), (NowRule.Key, "Key passes", 'n', 1), (NowRule.Saves, "Saves", 'n', 1), (NowRule.Past, "Dribbles", 'n', 2), (NowRule.Tackle, "Tackles won", 'n', 2), (NowRule.Cut, "Interceptions", 'n', 2), (NowRule.Pass, "Passes", 'n', 5) })
             if (On(n).Where(m => !used.Contains(m.Id) && m.V[at] >= least).OrderByDescending(m => m.V[at]).ThenByDescending(m => m.Rating).FirstOrDefault() is { } m) { used.Add(m.Id); rows.Add((m, what, NowRule.Write(m.V[at], how))); }
         float y0 = HeadH + bh, room = h - 2 - y0; int fit = Math.Min(rows.Count, 4); float rh = room / 4;

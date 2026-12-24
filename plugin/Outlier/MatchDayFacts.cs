@@ -43,13 +43,14 @@ internal sealed class Say
     public readonly List<Say> In = new();
 }
 
-internal sealed class Advice { public Named Who = new(); public string Text = "", Do = "", Row = ""; public bool Can, Done; }
+internal sealed class Advice { public Named Who = new(); public string Text = "", Do = "", Row = "", Said = "";     // Said: beside the tick, where it is done
+    public bool Can, Done; }
 // An instruction against one of theirs, or why he is worth one
 internal sealed class Against { public Named P = new(); public string Said = ""; public bool Set; }
 
 internal sealed class DayFacts
 {
-    public DaySide Home = new(), Away = new();
+    public DaySide Home = new(), Away = new(); public bool ForMatch;         // ForMatch: the opposition instructions are the match's, not the team's own list
     public bool OursHome, Known;               // Known: whose match it is and which side is ours
     public bool Settled;
     public string Score = "", Stage = ""; public bool Over;                    // at a break or after the match: how it stands, and whether that is the end
@@ -87,9 +88,9 @@ internal static class DayRule
     // How somebody took it: 1 well, -1 badly, -2 nervous, 0 nothing to say. FM has two scales: 0 to 8 from bad to good (3 to 5 nothing), and in
     // a match 0 to 22 (angry 0 to 3, nervous to 7, sad to 11, calm to 13, too sure of himself to 17, sure to 20, lifted 21 and 22).
     // The words tell which of the two it is; where they are of another language the numbers above 8 do.
-    private static readonly string[] Lifted = { "motivated", "fired up", "confident", "assured", "convinced", "pleased", "happy", "delighted", "positive", "determined", "inspired", "relaxed", "encouraged", "enthusiastic" },
+    private static readonly string[] Lifted = { "motivated", "fired up", "confident", "assured", "convinced", "pleased", "happy", "delighted", "positive", "determined", "inspired", "relaxed", "encouraged", "enthusiastic", "gain confidence", "gained confidence", "interested", "focused", "eager" },
         Uneasy = { "anxious", "nervous", "apprehensive", "panicking", "complacent", "arrogant", "overconfident", "uninterested", "uncertain", "confused", "worried", "tense" },
-        Low = { "angry", "furious", "frustrated", "agitated", "desperate", "despondent", "resigned", "pessimistic", "demotivated", "negative", "annoyed", "disappointed", "unhappy", "upset", "disinterested", "irritated" },
+        Low = { "angry", "furious", "frustrated", "agitated", "desperate", "despondent", "resigned", "pessimistic", "demotivated", "negative", "annoyed", "disappointed", "unhappy", "upset", "disinterested", "irritated", "lost confidence", "losing confidence", "lacking confidence", "lack of confidence", "low on confidence" },
         None = { "no reaction", "nothing specific", "normal", "calm", "neutral", "mixed" };
     internal static int Tone(string said, int level, bool match)
     {

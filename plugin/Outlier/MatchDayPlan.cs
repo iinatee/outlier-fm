@@ -197,7 +197,7 @@ internal static class MatchDayPlan
         if (a.Can && a.Done)
         {
             float by = h - 2 - 13 - 34; var d = t.Add(new Bx { X = 14, Y = by, W = w - 30, H = 34, Fill = 0x174A33, Round = 6 });
-            Tick(d, 12, 10, 14, Good); T(d, 34, 7.5f, w - 30 - 44, "Done, as advised", 14, Good, true);
+            Tick(d, 12, 10, 14, Good); T(d, 34, 7.5f, w - 30 - 44, Or(a.Said, "Done, as advised"), 14, Good, true);
         }
         else if (a.Can)
         {
@@ -215,7 +215,7 @@ internal static class MatchDayPlan
         const string title = "Opposition instructions"; const float row = FoeH;
         int set = f.Against.Count(a => a.Set); var shown = f.Against.Take(most).ToList();
         float h = Foes(shown.Count);
-        var t = Tile2(page, "against", x, y, w, h, title, set == 0 ? f.Settled ? "None set" : "" : $"{set} set");
+        var t = Tile2(page, "against", x, y, w, h, title, set == 0 ? f.Settled ? "None set" : "" : f.ForMatch ? $"{set} set for this match" : $"{set} set");
         float ry = HeadH + 4;
         foreach (var a in shown)
         {
@@ -227,7 +227,7 @@ internal static class MatchDayPlan
             Hair(t, 14, ry + row, w - 30);
             ry += row;
         }
-        CompSitePlan.Words(t, 14, ry + 24, w - 120, shown.Count == 0 ? "Set them for any of the eleven" : "Set more for any of the eleven", 13, Soft);
+        CompSitePlan.Words(t, 14, ry + 24, w - 120, shown.Count == 0 ? "Set them for any of the eleven" : f.ForMatch ? "Your own list is kept apart" : "Set more for any of the eleven", 13, Soft);
         HomePlan.Press(t, w - 2 - 14 - 72, ry + 9, 72, 30, "Open", "go:against", false);
         return h;
     }
@@ -462,7 +462,7 @@ internal static class MatchDayPlan
         {
             var r = rows[i]; bool opp = !r.Ours && r.Team.Is && r.Team.Name == f.Them.H.Team.Name; float mid = row / 2;
             var b = t.Add(new Bx { X = x, Y = y + head + i * row, W = w, H = row });
-            var side = r.Ours ? f.Us : f.Them; uint tint = Accent(side.H.One);
+            var side = r.Ours ? f.Us : f.Them; uint tint = Accent(side.H.One == null ? null : HomePlan.Stripes(side.H).Item1);
             if (r.Ours || opp) { b.Fill = tint; b.FillA = 0.17f; }
             if (CompSitePlan.ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 4, H = row, Fill = zone, TipTitle = f.Zones.FirstOrDefault(q => q.Id == r.Zone)?.Name ?? "", Tip = new() });
             uint ink = r.Ours || opp ? ClubInk.Lift(Mix(tint, White, 0.35), ClubInk.InkRatio) : Txt;
@@ -678,11 +678,18 @@ internal static class MatchDayPlan
                 if (mood > 30) ReportPlan.Fit(b, xo + 17, mid - 9.5f, mood - 17, feels, 13);
                 b.Add(new Bx { X = xo, Y = 0, W = mood, H = row, TipTitle = m.P.Name, Tip = new() { ("Playing time", feels) } });
             }
-            if (after && tone != 0) { string said = m.Took; float cw = ChipW(said); if (cw <= took + 6) Chip(b, iw - pad - cw, mid, said, tone); else { T(b, xt, mid - 9, took, said, 11, Chip(tone).Ink, true, 1); } }
+            if (after && tone != 0) { string said = m.Took; float cw = ChipW(said); if (cw <= took + 6) Chip(b, iw - pad - cw, mid, said, tone); else Took(b, xt, mid, took, said, Chip(tone).Ink); }
             else if (after && m.Took is not ("" or "-")) ReportPlan.Fit(b, xt, mid - 9.5f, took, m.Took, 13, Mute, false, 1);
             if (f.Alone && !m.Off && m.Row >= 0) b.Add(new Bx { W = xp, H = row, Do = "pick:" + m.Row, Lit = true });
             if (f.Alone && !m.Off && m.Row >= 0) b.Add(new Bx { X = xf, W = iw - xf, H = row, Do = "pick:" + m.Row });
         }
+    }
+    // What is too long for its mark: smaller, then on two lines; never cut off
+    private static void Took(Bx b, float x, float mid, float w, string said, uint ink)
+    {
+        float z = 11; while (z > 9.5f && Wide(said, z, true) > w) z -= 0.5f; if (Wide(said, z, true) <= w) { T(b, x, mid - z * 0.82f, w, said, z, ink, true, 1); return; }
+        var words = said.Split(' '); int best = 1; float least = float.MaxValue; for (int i = 1; i < words.Length; i++) if (Math.Max(Wide(string.Join(' ', words.Take(i)), 10.5f, true), Wide(string.Join(' ', words.Skip(i)), 10.5f, true)) is var q && q < least) { least = q; best = i; }
+        float z2 = 10.5f; while (z2 > 8 && least * z2 / 10.5f > w) z2 -= 0.5f; T(b, x, mid - 15, w, string.Join(' ', words.Take(best)), z2, ink, true, 1); T(b, x, mid - 1, w, string.Join(' ', words.Skip(best)), z2, ink, true, 1);
     }
     // "D (RC), M (C)": the first that fits the box
     private static string ShortPos(string s, float w) => Wide(s, 12, true) <= w - 6 ? s : s.Split(',')[0].Trim();

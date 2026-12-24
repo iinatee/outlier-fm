@@ -28,6 +28,7 @@ internal sealed class HomeSide
 {
     public Named Team = new();
     public uint? One, Two;                     // the colours of the home shirt
+    public bool Led;                           // on the match page: the colour first that has one, so that not half of all clubs are grey
     public string Place = "";                  // "2nd, 18 points", or FM's words where the league is another
     public List<int> Form = new();             // the last five, the latest last: 1, 0, -1
     public List<Absent> Out = new();
@@ -200,9 +201,11 @@ internal static partial class HomePlan
         double q = 0; foreach (int s in new[] { 16, 8, 0 }) { double d = (int)((a >> s) & 255) - (int)((b >> s) & 255); q += d * d; }
         return Math.Sqrt(q);
     }
+    // White, grey or black, or so near to it that it says nothing of the club
+    internal static bool Dull(uint c) { int r = (int)(c >> 16 & 255), g = (int)(c >> 8 & 255), b = (int)(c & 255); return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) < 40; }
     internal static (uint, uint) Stripes(HomeSide s)
     {
-        uint a = s.One ?? 0x44586E, b = s.Two ?? 0x1C2733;
+        uint a = s.One ?? 0x44586E, b = s.Two ?? 0x1C2733; if (s.Led && s.One != null && s.Two != null && Dull(a) && !Dull(b)) (a, b) = (b, a);
         return Apart(a, b) < 60 ? (a, Mix(a, 0x101010, 0.65)) : (a, b);
     }
 

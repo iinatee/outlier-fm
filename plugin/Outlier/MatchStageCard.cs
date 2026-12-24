@@ -95,7 +95,10 @@ internal static partial class MatchStage
             float room = al == 0 ? 200 : al < 0 ? iw - px - 8 : px - 8, lx = al == 0 ? px - 100 : al < 0 ? px : 8; py = Math.Clamp(py, HeadH + 24, HeadH + ih - 14);
             T(t, lx, py - 19, room, l[i].Item2, 15, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py, room, l[i].Item1, 12.5f, Soft, false, al);
         }
-        Hair(t, 16, h - 36, iw - 32, 0.1f); T(t, 16, h - 30, iw - 32, season ? k.Against : $"Against the other {all.Count - 1} on the pitch", 13, Soft, false, 0);
+        Hair(t, 16, h - 36, iw - 32, 0.1f); string foot = season ? k.Against : $"Against the other {all.Count - 1} on the pitch"; float fz = 13; while (fz > 10 && Wide(foot, fz) > iw - 32) fz -= 0.5f;
+        // too long at any size: the score is a word on its own, over the line
+        if (Wide(foot, fz) > iw - 32 && foot.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) { T(t, 16, h - 34, iw - 32, foot[..cut], 11.5f, Soft, false, 0); T(t, 16, h - 19, iw - 32, char.ToUpperInvariant(foot[cut + 2]) + foot[(cut + 3)..], 11.5f, Soft, false, 0); }
+        else T(t, 16, h - 23 - fz * 0.55f, iw - 32, foot, fz, Soft, false, 0);
     }
 
     // Every figure with all 22 on a line, he large and in his colour: how the pop-up's Data shows them

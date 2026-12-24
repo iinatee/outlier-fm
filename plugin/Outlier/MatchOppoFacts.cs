@@ -13,7 +13,13 @@ namespace Outlier;
 internal sealed class OppoMan
 {
     public Named P = new(); public string Shirt = ""; public int No = -1, Rec = -1, Pos;
-    public readonly int[] Set = { -1, -1, -1, -1 }; public readonly string[] Words = { "", "", "", "" };     // by OppoRule.Kinds; Set: 0 nothing, -1 FM hasn't said
+    public readonly int[] Set = { -1, -1, -1, -1 };                          // by OppoRule.Kinds; 0 nothing, -1 FM hasn't said
+    private readonly int[] _row = { -1, -1, -1, -1 };                        // what FM's row of him said last
+    // Said by FM's row of him. It may say for long what was set before (FM works a figure out once while anybody has it open, its own page too), so only
+    // another answer than the last tells of a change. True: it did
+    public bool Hear(int kind, int v) { if (v < 0 || _row[kind] == v) return false; _row[kind] = v; if (Set[kind] == v) return false; Set[kind] = v; return true; }
+    // The same man in a list of before: what has been set for him since FM's row said so stays
+    public void After(OppoMan was) { for (int k = 0; k < 4; k++) { if (_row[k] < 0 || _row[k] == was._row[k]) { _row[k] = was._row[k]; Set[k] = was.Set[k]; } } }
     public NowMan M; public bool On, Gone;                                    // M: the same man in this match, with his figures
     public string Says => M?.Says is { Length: > 0 } s ? s : Shirt != "" ? Shirt : OfferFigures.Surname(P.Name);
     public Named Who => P.Name != "" || M == null ? P : M.P;
@@ -34,9 +40,28 @@ internal sealed class OppoFacts
     public NowFacts Match; public bool Home, Known, Listed, Told, Waits;       // Home: they are the home side; Listed: FM's table has come; Told: so has the advice; Waits: something waits for Confirm
     public readonly List<OppoMan> Men = new(); public readonly List<OppoTip> Tips = new(); public string Adviser = "";
     public readonly List<(string Who, string Of)>[] Best = { new(), new(), new() }; public readonly bool[] BestIn = new bool[3];
+    public readonly Dictionary<(int Kind, int Value), string> Called = new();     // FM's word for each value of each field
     public Dictionary<(int Rec, int Kind), int> Still;                        // what was set when nothing waited for Confirm
     public IEnumerable<OppoMan> On => Men.Where(m => m.On && !m.Gone);
     public IEnumerable<OppoMan> Bench => Men.Where(m => !m.On && !m.Gone);
+}
+
+// The fields of FM's own table, read as they stand on its page. FM uses a row again for another man, so what it holds counts once it has held it twice for
+// the same one. A field is only believed if it says the same as FM's row does before anything has been changed
+internal sealed class OppoCells
+{
+    private readonly Dictionary<long, (int Rec, int[] V)> _row = new(); private readonly Dictionary<(int Rec, int Kind), int> _last = new(); private readonly int[] _same = new int[4], _other = new int[4];
+    public void Away() => _row.Clear();                                      // FM's page is gone, its rows with it
+    public bool Settled(long row, int rec, int[] v) { bool same = _row.TryGetValue(row, out var was) && was.Rec == rec && was.V.SequenceEqual(v); _row[row] = (rec, v); return same; }
+    public bool Believed(int kind) => _other[kind] == 0;
+    // calm: nothing has been pressed that may have changed one. True: FM has set something else for him
+    public bool Heard(OppoMan m, int kind, int v, bool calm)
+    {
+        if (v < 0) return false;
+        if (!_last.TryGetValue((m.Rec, kind), out int was)) { if (m.Set[kind] < 0) return false; was = m.Set[kind]; if (was == v) _same[kind]++; else if (calm) _other[kind]++; }
+        _last[(m.Rec, kind)] = v; if (was == v) return false; if (!Believed(kind) || m.Set[kind] == v) return false; m.Set[kind] = v; return true;
+    }
+    public override string ToString() => string.Join(", ", OppoRule.Kinds.Select((k, i) => $"{k.Column} {_same[i]} as its rows say, {_other[i]} not"));
 }
 
 internal static class OppoRule
@@ -51,7 +76,7 @@ internal static class OppoRule
     // and pressing 1 never, 2 always; tackling 1 normal, 2 easy, 3 hard)
     internal static (string Word, bool Against) Tag(OppoMan m, int kind) => (kind, m.Set[kind]) switch { (0 or 1, 1) => ("No " + char.ToLowerInvariant(Kinds[kind].Tag[0]) + Kinds[kind].Tag[1..], true), (2, 2) => ("Ease off", true), _ => (Kinds[kind].Tag, false) };
 
-    internal static string Value(OppoMan m, int kind) => m.Set[kind] <= 0 || m.Words[kind] == "" ? "Not set" : m.Words[kind];
+    internal static string Value(OppoFacts f, OppoMan m, int kind) => m.Set[kind] <= 0 ? "Not set" : f.Called.TryGetValue((kind, m.Set[kind]), out string w) ? w : (kind, m.Set[kind]) switch { (0 or 1, 1) => "Never", (0 or 1, _) => "Always", (2, 1) => "Normal", (2, 2) => "Easy", (2, _) => "Hard", _ => "Set" };
 
     // FM's men put to the match's: by FM's number of the player, his shirt's number or his name. Who is on the pitch is what the match says; where it
     // says nothing yet, whoever has a place in FM's table
@@ -91,6 +116,18 @@ internal static class OppoRule
     private static readonly Regex Mark = new(@"\b(tight(ly)?[- ]mark\w*|mark(ing|ed)?\b.*\btight(ly)?)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex Foot = new(@"\bonto (his|her|their|the) (weaker|weak|left|right)([ -]?(side|foot))?\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex Hard = new(@"\b(tackl\w*( \S+){0,4} hard(er)?|go(ing)? in hard|hard(er)? tackl\w*|hard(er)? in(to)? the tackle)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    // Which of the four a sentence plainly asks for, and the value of it (0: any); null: it doesn't say so plainly
+    internal static (int Kind, int Value)? Asks(string said)
+    {
+        if (string.IsNullOrEmpty(said)) return null; bool press = Press.IsMatch(said), mark = Mark.IsMatch(said), hard = Hard.IsMatch(said), foot = Foot.IsMatch(said); if ((press ? 1 : 0) + (mark ? 1 : 0) + (hard ? 1 : 0) + (foot ? 1 : 0) != 1) return null;
+        int nots = Not.Matches(said).Count; if (press && nots == 1 && NoPress.IsMatch(said)) return (1, 1); if (nots > 0) return null; return press ? (1, 2) : mark ? (0, 2) : hard ? (2, 3) : (3, 0);
+    }
+    // Whether what is set for the one it speaks of is what it asks for; null: that can't be told
+    internal static bool? Follows(string said, IEnumerable<(string Name, int[] Set)> men)
+    {
+        if (Asks(said) is not { } q) return null; var l = men.Where(m => m.Name != "" && said.Contains(m.Name, StringComparison.OrdinalIgnoreCase)).ToList(); if (l.Count != 1 || l[0].Set[q.Kind] < 0) return null;
+        return q.Value == 0 ? l[0].Set[q.Kind] > 0 : l[0].Set[q.Kind] == q.Value;
+    }
     internal static string Short(string said, string who)
     {
         if (string.IsNullOrEmpty(said) || string.IsNullOrEmpty(who)) return said ?? "";

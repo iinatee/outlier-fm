@@ -100,7 +100,7 @@ internal static partial class MatchNow
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public Named Adviser = new();
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
-        public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt;        // Watched: a page of ours that shows them is on the screen
+        public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score;        // Watched: a page of ours that shows them is on the screen
         public int First = -1;                                               // how bold you began: FM's step of the mentality at kick-off, where it was seen
         public readonly List<(System.Threading.Tasks.Task<Dots> Task, Action<Dots> Done)> Work = new();      // pictures on their way
         public StageRead Stage;                                              // what the page says besides the match itself
@@ -122,7 +122,7 @@ internal static partial class MatchNow
     {
         public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom;
         public List<Renewed> Renew; public float SettledAt;
-        public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public float OutAt = -1; public bool Shown, Built, OldSeen;
+        public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen;
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
@@ -175,7 +175,7 @@ internal static partial class MatchNow
             Stand(p, now); if (_p != p) return;
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
-            if (p.Host != null) Paint(p, _m, now);
+            if (p.Host != null) { Paint(p, _m, now); Under(p); }
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(now);
         }
         catch (Exception e)
@@ -242,6 +242,12 @@ internal static partial class MatchNow
             // play goes on: a card opened on this page goes with it, one opened during a highlight wasn't on it
             if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); p.Card?.Shut(); }
         }
+    }
+    // Tactics, Penalties or Opposition Instructions lie over this page, and begin a little lower: its first line isn't to be seen over theirs
+    private static void Under(Page p)
+    {
+        bool under = MatchTool.Lies || MatchShape.Lies; if (under == p.Hidden) return; p.Hidden = under;
+        foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null;
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
 
@@ -336,7 +342,7 @@ internal static partial class MatchNow
         m.When = new Pulse(Part, "the time", 2f, m.At); double was = double.NaN;
         m.When.Num(match, "MatchTimeInMinutes", n => { if (n == was) return; was = n; m.Step++; m.ByMatch = Math.Max(m.ByMatch, (int)n); Minute(m); }); m.When.Text(match, "MatchTime", x => { m.Step++; m.ByMatch = Math.Max(m.ByMatch, NowRule.Minute(x)); Minute(m); });
         a.Ask(match, "IsInExtraTime", v => { f.Extra = ClubAsk.Yes(v); m.Mark("band"); }, false);
-        a.Ask(match, "IsPlaying", v => { bool on = ClubAsk.Yes(v); if (on == m.Playing) return; m.Playing = on; m.Step++; if (!on) m.Hurry(); if (!on) { m.Due.Clear(); m.Of(true).NetAt = m.Of(false).NetAt = -100; } }, false);
+        a.Ask(match, "IsPlaying", v => { bool on = ClubAsk.Yes(v); if (on == m.Playing) return; m.Playing = on; m.Step++; if (!on) { m.Hurry(); m.FreshTill = Math.Max(m.FreshTill, Time.realtimeSinceStartup + 8); } if (!on) { m.Due.Clear(); m.Of(true).NetAt = m.Of(false).NetAt = -100; } }, false);
         a.Ask(match, "ShowReplayBanner", v => m.Replay = ClubAsk.Yes(v), false); a.Text(match, "ReplayBannerDescription", x => m.ReplayOf = x, false);
         a.Num(match, "Tactic.Mentality", n => { if (m.First < 0 && f.Minute is >= 0 and <= 1) m.First = (int)n; }, false);
         a.Ask(match, "MatchHasLiveLeagueTable", v => { bool none = !ClubAsk.Yes(v); if (none == f.NoTable) return; f.NoTable = none; m.Mark("table"); }, false);
@@ -487,6 +493,9 @@ internal static partial class MatchNow
         // a press on Tactics or a page like it changes the side while the match stands still: FM has done it by some time in the next seconds
         if (_others >= Time.frameCount - 2 && Pressed()) { m.StirTill = now + 3; m.StirAt = now + 0.1f; }
         if (now < m.StirTill && now >= m.StirAt) { m.StirAt = now + 0.5f; m.Step++; m.Stirs++; }
+        // FM moves its league table a while after the goal, and the match may stand still by then: no new round would come before play goes on
+        int score = m.F.Events.Count(e => e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen); if (score != m.Score) { if (score > m.Score) { m.FreshTill = now + 45; m.FreshAt = now + 1; } m.Score = score; }
+        if (now < m.FreshTill && now >= m.FreshAt) { m.FreshAt = now + 2.5f; m.Step++; m.Lists?.Hurry(); m.Table?.Hurry(); }
         if (!m.Sides) { if (m.S[0].Team != null && m.S[1].Team != null) Teams(m); return false; }
         var f = m.F; Before(m); OneByOne(m, now, until);
         foreach (var p in new[] { m.Figures, m.Lists, m.Shots }) p.Tick(now, until, m, seen);

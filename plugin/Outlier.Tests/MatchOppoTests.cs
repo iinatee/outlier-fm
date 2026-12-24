@@ -119,4 +119,39 @@ public class MatchOppoTests
     // FM's numbers: 1 is "never" for marking and pressing, 2 "easy" for tackling. The word on the pitch mustn't say the opposite
     [Theory, InlineData(0, 1, "No mark", true), InlineData(0, 2, "Mark", false), InlineData(1, 1, "No press", true), InlineData(1, 2, "Press", false), InlineData(2, 2, "Ease off", true), InlineData(2, 3, "Tackle", false), InlineData(3, 1, "Foot", false)]
     public void TheWordOnThePitchSaysWhatIsSet(int kind, int set, string word, bool against) { var m = new OppoMan(); m.Set[kind] = set; Assert.Equal((word, against), OppoRule.Tag(m, kind)); }
+
+    // The run of 0.21.4: a choice FM had taken still said "Not set" four minutes later. Whichever of FM's two says something new counts
+    [Fact]
+    public void AChoiceIsShownAsSoonAsFmsOwnFieldHasIt()
+    {
+        var m = new OppoMan { Rec = 5 }; var c = new OppoCells(); for (int k = 0; k < 4; k++) m.Hear(k, 0); var no = new[] { 0, 0, 0, 0 }; var one = new[] { 2, 0, 0, 0 };
+        Assert.False(c.Settled(1, 5, no)); Assert.True(c.Settled(1, 5, no)); for (int k = 0; k < 4; k++) Assert.False(c.Heard(m, k, 0, true));
+        Assert.False(c.Settled(1, 5, one)); Assert.True(c.Settled(1, 5, one)); Assert.True(c.Heard(m, 0, 2, false)); Assert.Equal(2, m.Set[0]);
+        Assert.False(m.Hear(0, 0)); Assert.Equal(2, m.Set[0]);                   // FM's row still says what was set before: not news
+        Assert.False(c.Heard(m, 0, 2, false)); Assert.True(c.Heard(m, 0, 0, false)); Assert.Equal(0, m.Set[0]);                                                                            // Undo
+        Assert.True(m.Hear(0, 1)); Assert.Equal(1, m.Set[0]); Assert.False(c.Heard(m, 0, 0, false)); Assert.Equal(1, m.Set[0]);                                                           // the advice, by the row first
+    }
+    // FM's list comes again, made anew: what has been chosen meanwhile stays, what its row says anew counts
+    [Fact]
+    public void AChoiceOutlivesFmsListComingAgain()
+    {
+        var was = new OppoMan { Rec = 5 }; for (int k = 0; k < 4; k++) was.Hear(k, 0); was.Set[0] = 2;
+        var now = new OppoMan { Rec = 5 }; now.Hear(0, 0); now.Hear(1, 1); now.After(was); Assert.Equal(new[] { 2, 1, 0, 0 }, now.Set);
+    }
+    [Fact]
+    public void AFieldThatSaysOtherThanFmsRowsIsNotBelieved()
+    {
+        var c = new OppoCells(); var a = new OppoMan { Rec = 1 }; var b = new OppoMan { Rec = 2 }; foreach (var m in new[] { a, b }) for (int k = 0; k < 4; k++) m.Hear(k, 0);
+        Assert.False(c.Heard(a, 0, 7, true)); Assert.False(c.Believed(0)); Assert.True(c.Believed(1)); Assert.False(c.Heard(a, 0, 8, false)); Assert.Equal(0, a.Set[0]);
+        Assert.True(c.Heard(b, 1, 2, false)); Assert.Equal(2, b.Set[1]);         // a row first seen after a press: what it holds is the choice
+        Assert.False(c.Settled(3, 1, new[] { 0, 0, 0, 0 })); Assert.False(c.Settled(3, 2, new[] { 0, 0, 0, 0 }));                                                                         // the row has gone to another man
+    }
+
+    // Team News, the run of 0.21.4: "Done, as advised" for what had been set before
+    [Theory, InlineData("Add opposition instruction for Eze Onuoha: Always mark tightly", 0, 2, true), InlineData("Add opposition instruction for Eze Onuoha: Always mark tightly", 0, 0, false), InlineData("Add opposition instruction for Eze Onuoha: Always mark tightly", 0, -1, null),
+        InlineData("Tackling Eze Onuoha hard could unsettle him.", 2, 3, true), InlineData("Tackling Eze Onuoha hard could unsettle him.", 2, 2, false), InlineData("Showing Eze Onuoha onto his weaker side would limit him.", 3, 3, true), InlineData("Go more direct against them", 0, 2, null)]
+    public void WhetherAnAdviceIsFollowedIsReadFromWhatIsSet(string said, int kind, int set, bool? follows)
+    {
+        var v = new[] { 0, 0, 0, 0 }; v[kind] = set; Assert.Equal(follows, OppoRule.Follows(said, new[] { ("Eze Onuoha", v), ("Matej Strika", new[] { 2, 2, 3, 3 }) }));
+    }
 }

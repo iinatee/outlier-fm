@@ -123,22 +123,22 @@ internal static class MatchNowPlan
             var all = f.Events.Where(e => e.Home == home && e.Minute >= 0).OrderBy(e => e.Minute).ToList(); var xs = new float[all.Count];
             for (int i = 0; i < all.Count; i++) xs[i] = Math.Clamp(Math.Max(at(all[i].Minute), i > 0 ? xs[i - 1] + 19 : 0), 9, w - 9);
             for (int i = all.Count - 2; i >= 0; i--) xs[i] = Math.Min(xs[i], xs[i + 1] - 19);      // late in the match they move up from the end
-            float free = 0;                                                      // up to here the line is taken
+            // the names of who scored come first, then the others from the left; one there is no room for is told on hover
+            var taken = xs.Select(x => (From: x - 12, To: x + 12)).ToList(); bool Free(int but, float a, float b) { if (a < 0 || b > w) return false; for (int k = 0; k < taken.Count; k++) if (k != but && a < taken[k].To && b > taken[k].From) return false; return true; }
+            foreach (int i in Enumerable.Range(0, all.Count).OrderBy(i => all[i].Kind is NowKind.Goal or NowKind.Own or NowKind.Pen ? 0 : 1).ThenBy(i => i))
+            {
+                var e = all[i]; float x = xs[i];
+                string said = NowRule.Said(e); bool bold = e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen;
+                foreach (string name in e.Other != "" && e.Kind == NowKind.Sub ? new[] { said, e.Who } : new[] { said })
+                {
+                    float q = Room(name, 13, bold); bool after = Free(i, x + 13, x + 13 + q) && !(x + 6 < now && x + 13 + q > now - 3); if (!after && !Free(i, x - 13 - q, x - 13)) continue;
+                    float from = after ? x + 13 : x - 13 - q; t.Add(new Bx { X = from, Y = y - 10, W = q, H = 20, Text = name, Size = 13, Ink = bold ? 0xFFFFFFu : Text, Bold = bold, Align = (sbyte)(after ? -1 : 1) }); taken.Add((from - 6, from + q + 6)); break;
+                }
+            }
             for (int i = 0; i < all.Count; i++)
             {
-                var e = all[i]; float x = xs[i], next = i + 1 < all.Count ? xs[i + 1] - 12 : w; string min = e.Minute + "'";
-                sig.Append((int)e.Kind).Append(e.Minute);
-                string said = NowRule.Said(e); float q = 0; bool right = false, put = false, bold = e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen;
-                foreach (string n in e.Other != "" && e.Kind == NowKind.Sub ? new[] { said, e.Who } : new[] { said })
-                {
-                    said = n; q = Room(said, 13, bold); bool after = x + 13 + q <= next && !(x + 6 < now && x + 13 + q > now - 3), before = x - 13 - q >= free;
-                    if (!after && !before) continue;
-                    put = true; right = after; break;
-                }
-                Mark(t, e, x, y, h / 2);
-                if (put) t.Add(new Bx { X = right ? x + 13 : x - 13 - q, Y = y - 10, W = q, H = 20, Text = said, Size = 13, Ink = bold ? 0xFFFFFFu : Text, Bold = bold, Align = (sbyte)(right ? -1 : 1) });
-                free = put && right ? x + 13 + q + 6 : x + 12;
-                spots.Add(new TipSpot { X = x, Y = y, Title = $"{NowRule.What(e.Kind)}, {min}", Rows = new() { (f.Of(home).Short, e.Other == "" ? e.Who : e.Kind == NowKind.Sub && e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}") } });
+                var e = all[i]; float x = xs[i]; sig.Append((int)e.Kind).Append(e.Minute); Mark(t, e, x, y, h / 2);
+                spots.Add(new TipSpot { X = x, Y = y, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (f.Of(home).Short, e.Other == "" ? e.Who : e.Kind == NowKind.Sub && e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}") } });
             }
         }
         if (spots.Count > 0) t.Add(new Bx { W = w, H = h, Spots = spots, Sig = sig.ToString() });
@@ -184,6 +184,7 @@ internal static class MatchNowPlan
             px[i] = Math.Clamp((home ? q.X : 1 - q.X) * w, pr[i] + 2, w - pr[i] - 2); py[i] = Math.Clamp((home ? q.Y : 1 - q.Y) * h, pr[i] + 2, h - pr[i] - 2);
             on[i] = me < 0 || i == me || n.Links.Exists(l => l.A == me && l.B == i || l.B == me && l.A == i);
         }
+        Apart(px, py, pr, w, h);
         b.Add(new Bx { W = w, H = h, Sig = string.Join(";", px.Select(v => v.ToString("0"))) + string.Join(";", py.Select(v => v.ToString("0"))) + string.Join(";", n.Links.Select(l => $"{l.A}-{l.B}-{l.Level}")) + c + me, Draw = p =>
         {
             foreach (var l in n.Links)
@@ -206,6 +207,22 @@ internal static class MatchNowPlan
                 b.Add(new Bx { X = at.X + ico, Y = at.Y, W = at.W - ico, H = 18, Text = q.Name, Size = size, Ink = on[i] ? Text : 0x7B8794u, Bold = true });
             }
             if (only == null && q.No > 0) b.Add(new Bx { X = px[i] - d / 2, Y = py[i] - d / 2, W = d, H = d, Round = d / 2, Do = $"man:{(home ? 0 : 1)}:{q.No}", Lit = true });
+        }
+    }
+
+    // Two who stood on the same spot, each moved a little so that both numbers can be read
+    internal static void Apart(float[] px, float[] py, float[] pr, float w, float h)
+    {
+        for (int round = 0; round < 40; round++)
+        {
+            bool moved = false;
+            for (int i = 0; i < px.Length; i++) for (int j = i + 1; j < px.Length; j++)
+            {
+                float dx = px[j] - px[i], dy = py[j] - py[i], far = MathF.Sqrt(dx * dx + dy * dy), need = pr[i] + pr[j] + 3; if (far >= need - 0.1f) continue;
+                if (far < 0.5f) { dx = i % 2 == 0 ? 0.6f : -0.6f; dy = 0.8f; far = 1; } float by = (need - far) / 2; dx = dx / far * by; dy = dy / far * by; moved = true;
+                px[i] = Math.Clamp(px[i] - dx, pr[i] + 2, w - pr[i] - 2); px[j] = Math.Clamp(px[j] + dx, pr[j] + 2, w - pr[j] - 2); py[i] = Math.Clamp(py[i] - dy, pr[i] + 2, h - pr[i] - 2); py[j] = Math.Clamp(py[j] + dy, pr[j] + 2, h - pr[j] - 2);
+            }
+            if (!moved) return;
         }
     }
 

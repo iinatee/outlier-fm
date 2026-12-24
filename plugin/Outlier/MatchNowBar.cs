@@ -70,12 +70,18 @@ internal static partial class MatchNow
     {
         var el = p.Root.Q("FooterContainer", (string)null); f.Squad = el?.Q("BindingExpect_SquadOverview", (string)null); if (el == null || f.El?.Pointer == el.Pointer && f.El.panel != null) return;
         f.Undo(); f.Kept.Clear(); f.El = el; f.Undo = () => { };
-        void Listen<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
+        void Listen<T>(Action<T> what, VisualElement on = null) where T : UnityEngine.UIElements.EventBase<T>, new()
         {
             Action<T> safe = e => { if (_p != p || p.Foot != f) return; try { what(e); } catch (Exception x) { f.Held = false; Note("the squad bar: " + Hover.FirstLine(x.Message)); } };
-            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); f.Kept.Add(safe); f.Kept.Add(d); el.RegisterCallback(d, TrickleDown.TrickleDown);
-            var was = f.Undo; f.Undo = () => { was(); el.UnregisterCallback(d, TrickleDown.TrickleDown); };
+            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); f.Kept.Add(safe); f.Kept.Add(d); on ??= el; on.RegisterCallback(d, TrickleDown.TrickleDown);
+            var was = f.Undo; f.Undo = () => { was(); on.UnregisterCallback(d, TrickleDown.TrickleDown); };
         }
+        // beside the card, where FM's commentary and its squad bar are, a press closes it as one on the dark page does. On a player in the bar it opens his
+        Listen<PointerDownEvent>(e =>
+        {
+            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || CellAt(f, e.position) != null) return;
+            card.Shut();
+        }, p.Root);
         // on its way down to FM's cell, which would open its menu
         Listen<PointerDownEvent>(e =>
         {

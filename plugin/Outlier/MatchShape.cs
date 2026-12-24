@@ -51,6 +51,7 @@ internal static class MatchShape
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks, _small;
     private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
     internal static bool Up => _p is { Shown: true };
+    internal static bool Lies => _p is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed;      // on the screen now (MatchNow)
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("TacticsPage");

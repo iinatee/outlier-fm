@@ -28,6 +28,8 @@ internal abstract class MatchTool
 
     private static readonly MatchTool[] All = { new MatchPens(), new MatchOppo() };
     internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
+    // On the screen now, not only until its end is noticed
+    internal static bool Lies { get { foreach (var t in All) if (t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
     public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); }
     public static void Tick(float now) { foreach (var t in All) t.Every(now); }
     public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } }
@@ -58,7 +60,7 @@ internal abstract class MatchTool
     protected virtual string Over(object who, float x, float y) => null;     // what letting go here would do, in words
     protected virtual void Let(object who, float x, float y) { }
 
-    protected void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
+    protected void Note(string s) { if (_notes++ < 120) Out.Line($"{Part}: {s}"); }
     protected void Mark(params string[] parts) { foreach (string p in parts) _new.Add(p); }
     // at once, and not when it is its turn
     protected void Soon(params string[] parts) { foreach (string p in parts) { _new.Add(p); _due.Remove(p); } }
