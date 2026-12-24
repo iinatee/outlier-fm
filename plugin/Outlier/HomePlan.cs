@@ -731,7 +731,7 @@ internal static partial class HomePlan
     // ---- the club ------------------------------------------------------------------------------------------------------------------------------
 
     // The Data Hub's wheel without its words
-    private static void Wheel(Bx t, List<Spoke> s, float x, float y, float d)
+    internal static void Wheel(Bx t, List<Spoke> s, float x, float y, float d)
     {
         int n = s.Count; float half = 180f / n - 1.6f, r = d / 2, core = r * 0.1f;
         var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : ReportPlan.Along(q.Value, q)).ToArray();

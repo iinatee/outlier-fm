@@ -41,7 +41,7 @@ internal static class MatchNowCard
 
     // ---- a player's match ------------------------------------------------------------------------------------------------------------------------------------
 
-    private readonly record struct Line(string Name, int At, int Of, char How, bool Less);
+    internal readonly record struct Line(string Name, int At, int Of, char How, bool Less);
     private static readonly Line[] Back = {
         new("Passes", NowRule.Pass, NowRule.PassOf, 'n', false), new("Progressive passes", NowRule.Forward, -1, 'n', false), new("Key passes", NowRule.Key, -1, 'n', false), new("Expected goals", NowRule.Xg, -1, 'g', false),
         new("Lost the ball", NowRule.Lost, -1, 'n', true), new("Tackles won", NowRule.Tackle, NowRule.TackleOf, 'n', false), new("Interceptions", NowRule.Cut, -1, 'n', false), new("Headers won", NowRule.Air, NowRule.AirOf, 'n', false),
@@ -49,7 +49,7 @@ internal static class MatchNowCard
     private static readonly Line[] Front = {
         Back[0], Back[1], Back[2], Back[3], new("Shots on target", NowRule.OnGoal, NowRule.Shot, 'n', false), new("Dribbles", NowRule.Past, -1, 'n', false), Back[4], Back[5], Back[7], Back[9], Back[10], Back[11] };
     private static readonly Line[] Keeper = { new("Saves", NowRule.Saves, NowRule.Faced, 'n', false), Back[0], Back[1], Back[4], Back[6], Back[7], Back[8], Back[11] };
-    private static Line[] Lines(NowMan m) => Spots.Line(m.Pos).Row switch { 0 => Keeper, >= 5 => Front, _ => Back };
+    internal static Line[] Lines(NowMan m) => Spots.Line(m.Pos).Row switch { 0 => Keeper, >= 5 => Front, _ => Back };
 
     // How he stands among all that are on the pitch: 1 the best; 0 where there is nothing to rank
     internal static (int Rank, float Bar) Rank(NowFacts f, NowMan m, int at, bool less)
