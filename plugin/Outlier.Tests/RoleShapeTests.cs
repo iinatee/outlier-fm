@@ -86,6 +86,54 @@ public class RoleShapeTests
         Assert.Null(Fit(My, null, Men.Take(5).ToList(), true, Three, 16)); Assert.Null(Fit(My, null, Men, true, Three, 16).Ball);
     }
 
+    // forty steps in time: he goes up the left, one of the others straight through where he runs and into a third
+    private static (float X, float Y)[] Slow(float x, float y, float tx, float ty) => Enumerable.Range(0, 41).Select(i => (x + (tx - x) * i / 40, y + (ty - y) * i / 40)).ToArray();
+    private static float Far((float X, float Y) a, (float X, float Y) b) => System.MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) * 1.54f * 1.54f);
+    private static readonly (float X, float Y)[] Runs = Slow(0.3f, 0.8f, 0.3f, 0.45f);
+    private static readonly List<(float X, float Y)[]> Crowd = new[] { Slow(0.12f, 0.75f, 0.3f, 0.5f), Slow(0.5f, 0.8f, 0.3f, 0.6f), Slow(0.7f, 0.8f, 0.5f, 0.6f), Slow(0.35f, 0.65f, 0.35f, 0.65f), Slow(0.65f, 0.65f, 0.35f, 0.6f),
+        Slow(0.88f, 0.6f, 0.8f, 0.4f), Slow(0.35f, 0.4f, 0.35f, 0.4f), Slow(0.65f, 0.4f, 0.4f, 0.4f), Slow(0.5f, 0.3f, 0.5f, 0.2f), Slow(0.5f, 0.93f, 0.5f, 0.93f) }.ToList();
+
+    [Fact]
+    public void NobodyRunsUnderHimOrIntoAnother()
+    {
+        foreach (var eleven in new[] { Three, Four, TwoUp })
+            foreach (int me in eleven.Skip(1))
+            {
+                var s = Fit(Runs, null, Crowd, true, eleven, me);
+                for (int t = 0; t <= 40; t++)
+                    for (int i = 0; i < 9; i++)
+                    {
+                        Assert.True(Far(s.Men[i][t], s.My[t]) > 0.085f, $"{me} {i} {t}: {Far(s.Men[i][t], s.My[t])}");
+                        for (int j = 0; j < i; j++) Assert.True(Far(s.Men[i][t], s.Men[j][t]) > 0.05f, $"{me} {i} {j} {t}: {Far(s.Men[i][t], s.Men[j][t])}");
+                        if (t > 0) Assert.True(Far(s.Men[i][t], s.Men[i][t - 1]) < 0.03f);                   // and nobody jumps to make room
+                    }
+            }
+    }
+
+    [Fact]
+    public void TheBallIsPlayedFromManToManAndNeverDarts()
+    {
+        // the keeper has it, plays it to him, he takes it up and plays it to the striker
+        var ball = Enumerable.Range(0, 41).Select(i => i <= 6 ? (0.5f, 0.92f) : i <= 12 ? (0.5f - 0.2f * (i - 6) / 6, 0.92f + (Runs[12].Y - 0.92f) * (i - 6) / 6)
+            : i <= 28 ? Runs[i] : i <= 34 ? (0.3f + 0.2f * (i - 28) / 6, Runs[28].Y + (Crowd[8][34].Y - Runs[28].Y) * (i - 28) / 6) : Crowd[8][i]).ToArray();
+        float quick = Enumerable.Range(1, 40).Max(t => Far(ball[t], ball[t - 1]));
+        foreach (int me in new[] { 16 | L, 16, 16 | R })
+        {
+            var s = Fit(Runs, ball, Crowd, true, Three, me);
+            Assert.True(Enumerable.Range(1, 40).Max(t => Far(s.Ball[t], s.Ball[t - 1])) < quick * 1.7f);
+            Assert.InRange(Far(s.Ball[3], s.Men[9][3]), 0, 0.045f);
+            for (int t = 16; t <= 24; t++) Assert.InRange(Far(s.Ball[t], s.My[t]), 0, 0.06f);
+            Assert.True(s.Men.Min(m => Far(m[40], s.Ball[40])) < 0.045f);                                    // at somebody's feet at the end
+        }
+    }
+
+    [Fact]
+    public void WithoutTheBallItIsWhereFmHasIt()
+    {
+        var s = Fit(My, Ball, Men, true, Three, 16 | R, false);                                               // recorded on his side already
+        for (int t = 0; t < 3; t++) { Near(s.My[0].X - My[0].X, s.Ball[t].X - Ball[t].X); Near(Ball[t].Y, s.Ball[t].Y); }     // as far across as he is, no further
+    }
+
     [Fact]
     public void EachHasTheMovementOfTheNearest()
     {

@@ -219,13 +219,24 @@ internal static class RolePathRule
         return MathF.Atan2(end.Y - way[i].Y, end.X - way[i].X);
     }
 
-    internal const float Hold = 1.1f, Out = 0.35f, In = 0.3f;
+    internal const float Hold = 1.1f, Out = 0.35f, In = 0.35f, Beat = 0.25f;
 
-    // The run, a moment at its end, and again. Run: how much of it is done; Show: how clearly the men stand there
+    // Everybody comes in, stands a beat (that is the formation), then the run, a moment at its end, everybody goes out, and again. Run: how
+    // much of it is done; Show: how clearly the men stand there. Until 0.20 they ran while they came in
     internal static (float Run, float Show) Clock(float since, float seconds)
     {
-        float all = seconds + Hold + Out, t = since % all;
-        float show = t < In ? t / In : t > all - Out ? (all - t) / Out : 1f;
-        return (Math.Min(t / seconds, 1f), Math.Clamp(show, 0f, 1f));
+        float before = In + Beat, all = before + seconds + Hold + Out, t = since % all;
+        float show = t < In ? t / In : t > all - Out ? (all - t) / Out : 1f; show = Math.Clamp(show, 0f, 1f);
+        return (Math.Clamp((t - before) / seconds, 0f, 1f), show * show * (3 - 2 * show));
+    }
+
+    // The same as Along, but round from one sample to the next: a man changes his pace and his way without a jerk
+    internal static (float X, float Y) Glide((float X, float Y)[] way, float u)
+    {
+        float x = Math.Clamp(u, 0, 1) * (way.Length - 1);
+        int i = Math.Min((int)x, way.Length - 2); float f = x - i;
+        var a = way[Math.Max(0, i - 1)]; var b = way[i]; var c = way[i + 1]; var d = way[Math.Min(way.Length - 1, i + 2)];
+        float One(float p, float q, float r, float s) => q + 0.5f * f * (r - p + f * (2 * p - 5 * q + 4 * r - s + f * (3 * (q - r) + s - p)));
+        return (One(a.X, b.X, c.X, d.X), One(a.Y, b.Y, c.Y, d.Y));
     }
 }

@@ -162,12 +162,25 @@ public class RolePathRuleTests
     }
 
     [Fact]
-    public void RunsWaitsAndStartsAgain()
+    public void TheFormationStandsThenRunsWaitsAndStartsAgain()
     {
-        Near(0.5f, Clock(2, 4).Run); Assert.Equal(1f, Clock(2, 4).Show);
-        Assert.Equal((1f, 1f), Clock(4.5f, 4));
-        Assert.True(Clock(4 + Hold + Out - 0.05f, 4).Show < 0.2f);
-        Near(0.025f, Clock(4 + Hold + Out + 0.1f, 4).Run);
+        const float Before = In + Beat;
+        Assert.Equal(0f, Clock(0, 4).Show); Assert.Equal((0f, 1f), Clock(In + Beat / 2, 4));       // nobody runs before all are there
+        for (float t = 0; t < In; t += 0.05f) Assert.Equal(0f, Clock(t, 4).Run);
+        Near(0.5f, Clock(Before + 2, 4).Run); Assert.Equal(1f, Clock(Before + 2, 4).Show);
+        Assert.Equal((1f, 1f), Clock(Before + 4.5f, 4));
+        Assert.True(Clock(Before + 4 + Hold + Out - 0.05f, 4).Show < 0.2f);
+        Near(0.025f, Clock(Before + 4 + Hold + Out + Before + 0.1f, 4).Run);
+    }
+
+    [Fact]
+    public void AManGlidesWhereTheLineHasCorners()
+    {
+        var way = new[] { (0f, 0f), (10f, 0f), (20f, 0f), (20f, 10f), (20f, 20f) };
+        for (int i = 0; i < way.Length; i++) { var p = Glide(way, i / 4f); Near(way[i].Item1, p.X, 0.001f); Near(way[i].Item2, p.Y, 0.001f); }      // through every place
+        float Kink(System.Func<float, (float X, float Y)> at) { var a = at(0.49f); var b = at(0.5f); var c = at(0.51f); return System.MathF.Abs(c.X - 2 * b.X + a.X) + System.MathF.Abs(c.Y - 2 * b.Y + a.Y); }
+        Assert.True(Kink(u => Glide(way, u)) < Kink(u => Along(way, u)) / 3);
+        Assert.Equal((5f, 5f), Glide(new[] { (5f, 5f), (5f, 5f) }, 0.3f));
     }
 
     [Fact]
