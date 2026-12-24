@@ -117,13 +117,29 @@ internal static class LastMatchPlan
 
     // ---- xG story ----
     internal static bool Scores(int kind) => NowRule.Kind(kind) is NowKind.Goal or NowKind.Own or NowKind.Pen;
-    // What FM's list of a match says of its goals: their minutes in order, where it knows exactly this many
-    internal static List<int> Scored(IEnumerable<(int Kind, int Minute)> told, int goals)
+    // the same in FM's lists of matches that are over: a goal, an own goal, a penalty (then a red card and the shoot-out)
+    internal static bool Ended(int kind) => kind is >= 0 and <= 2;
+    // "61'", "45+2'", "12, 61"
+    internal static List<int> When(string s)
     {
-        var m = new List<int>();
-        foreach (var (kind, minute) in told) if (Scores(kind)) m.Add(minute);
+        var l = new List<int>();
+        foreach (string part in (s ?? "").Split(',')) if (NowRule.Minute(part) is var m && m >= 0) l.Add(m);
+        return l;
+    }
+    // What a list of FM's says of a match's goals: their minutes in order, where it knows exactly this many. Where it doesn't say what
+    // anything was, all it has must be the goals.
+    internal static List<int> Scored(IEnumerable<(int Kind, List<int> At)> told, Func<int, bool> scores, int goals)
+    {
+        var all = new List<(int Kind, List<int> At)>(told); bool kinds = all.Exists(r => r.Kind >= 0); var m = new List<int>();
+        foreach (var (kind, at) in all) { if (kinds && !scores(kind)) continue; if (at == null || at.Count == 0) return null; m.AddRange(at); }
         m.Sort();
-        return m.Count == goals && (m.Count == 0 || m[0] >= 0) ? m : null;
+        return m.Count == goals && goals > 0 ? m : null;
+    }
+    // Minutes the match page kept, and the goals on the chart: of one match? the chart is some minutes ahead, never behind
+    internal static bool Same(IReadOnlyList<float> at, IReadOnlyList<int> minutes)
+    {
+        for (int i = 0; i < at.Count; i++) if (at[i] - minutes[i] is < -1f or > 12f) return false;
+        return true;
     }
 
     // The match's minute for a number on FM's xG chart, which runs ahead of the clock: right at every goal, in between in step, and as far
@@ -138,6 +154,18 @@ internal static class LastMatchPlan
             a = b; m = n;
         }
         return m + x - a;
+    }
+    // The other way round: where a minute stands on the chart
+    internal static float Chart(float minute, IReadOnlyList<float> at, IReadOnlyList<int> minutes)
+    {
+        float a = 0f, m = 0f;
+        for (int i = 0; minutes != null && i < at.Count && i < minutes.Count; i++)
+        {
+            float b = at[i], n = MathF.Max(m, minutes[i]);
+            if (minute <= n) return n > m ? a + (b - a) * (minute - m) / (n - m) : b;
+            a = b; m = n;
+        }
+        return a + minute - m;
     }
 
     internal readonly record struct Goal(float X, float Y, int Minute, bool Ours);
@@ -203,10 +231,11 @@ internal static class LastMatchPlan
     }
 
     internal static int Length(int bars) => bars > 19 ? 120 : 90;                        // minutes the bars stand for
-    // a bar is five minutes of the clock, the last one with what was added on (FM's own goals on its bars, 0.19.0 and 0.21.2)
-    internal static int BarOf(float minute, int bars, float last) => Math.Clamp((int)(minute * bars / last), 0, bars - 1);
-    // Half time between two bars
-    internal static float Half(int bars, float last) => MathF.Round(45f * bars / last) / bars;
+    // Once a match is over FM shares it out alike, added time and all, between its bars (18 for 98 minutes: goals of 61', 68', 72' and 89',
+    // on its xG chart 62, 69, 74 and 91, are in the bars 11, 12, 13 and 16; while it was on they were five minutes each)
+    internal static int BarOf(float chart, int bars, float last) => Math.Clamp((int)(chart * bars / last), 0, bars - 1);
+    // Half time between two bars: in the middle, both halves having their added time; with extra time where it comes
+    internal static float Half(int bars, float last) => bars <= 19 ? MathF.Round(bars / 2f) / bars : MathF.Round(47f * bars / last) / bars;
 
     // ---- shot map: FM's zones in metres, their goal at the top (its layout's order) ----
     internal static readonly (float X, float Y, float W, float H)[] Cells =
