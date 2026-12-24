@@ -27,14 +27,16 @@ internal static partial class MatchNow
             }, false, m.At);
         }
         public void Tick(Match m, float now, long until, bool seen) { _tactic.Pump(until); _list.Tick(now, until, m, seen); _men.Tick(now, until, m, seen); }
+        public bool Known => _men.Rows.Count > 0;
         public bool Has(string tip) => OppoRule.Follows(tip, _men.Rows.Select(o => (o.P.Name, o.Set))) == true;
         public void End() { _tactic.End(); _list.End(); _men.End(); }
     }
 
-    // Whether what the dugout asks for is so already
-    private static bool IsSet(Match m, string tip)
+    // Whether what the dugout asks for is so already. null: not read yet, for a second and a half at the most. Once read it is kept, and read on only while it is asked for
+    private static bool? IsSet(Match m, string tip)
     {
-        if (OppoRule.Asks(tip) == null) { m.Set?.End(); m.Set = null; return false; }
-        float now = Time.realtimeSinceStartup; m.Set ??= new SetFor(m); m.Set.Tick(m, now, Idle.ForPage(1), true); return m.Set.Has(tip);
+        if (OppoRule.Asks(tip) == null) { m.SetAt = -1; return false; }
+        float now = Time.realtimeSinceStartup; m.Set ??= new SetFor(m); if (m.SetAt < 0) m.SetAt = now; m.Set.Tick(m, now, Idle.ForPage(1), true);
+        return m.Set.Known || now - m.SetAt > 1.5f ? m.Set.Has(tip) : null;
     }
 }

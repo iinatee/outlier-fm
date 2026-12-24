@@ -58,6 +58,6 @@ internal static class MatchShapes
         for (int i = 0; i < 12; i++) f.Men.Add(new ShapeMan { Sub = true, Slot = 20 + i, Held = 20 + i, Season = 7.01, Happy = "Slightly Happy", HappyLevel = 5, Plays = "D/WB/M (RL), AM (RLC), ST (C)", M = new NowMan { No = 60 + i, Shirt = "x", Home = true, P = new Named { Name = "x", Ref = "l" + i }, Fit = 100 } });
         int n = 0; foreach (var m in f.Men) { m.M.Shirt = names[n++ % names.Length]; if (m.On) { m.M.Goals = 2; m.M.Yellow = true; m.M.V[NowRule.Foul] = 3; } }
         f.Mentality = "Very Attacking"; f.Bolder = 1; f.Tweaks.AddRange(new[] { "Overload the Left Flank", "Hold a Higher Line", "Swap the Wide Men Over" }); f.TweakN = 4; f.Shout = "Demand More Creativity";
-        return f;
+        f.Of(12).M.Mood = "Seemed calm coming onto the pitch"; f.Of(4).M.Mood = "Struggling to meet personal expectations"; return f;
     }
 }

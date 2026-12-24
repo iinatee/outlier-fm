@@ -209,8 +209,7 @@ internal static partial class MatchNow
             if (!t.Asked) { t.Asked = true; if (t.Menu.ChoicesCount == 0) t.Menu.LazyBindChoices(); if (t.Type is not (0 or Instructions)) t.Menu.ShowDropdown(); }
             if (t.Menu.ChoicesPending || t.Menu.ChoicesCount == 0) return;
             int n = t.Menu.ChoicesCount; t.Types = new int[n]; t.Names = Enumerable.Repeat("", n).ToArray();
-            for (int i = 0; i < n; i++) { int k = i; var line = Fm.Rewrap(t.Menu.m_choices[i]); t.A.Num(line, "Type", x => t.Types[k] = (int)x); t.A.Text(line, "DisplayValue", x => t.Names[k] = NowRule.Plain(x)); }
-            return;
+            for (int i = 0; i < n; i++) (t.Types[i], t.Names[i]) = Line(t.Menu.m_choices[i]);
         }
         if (t.Type == 0)
         {
@@ -224,7 +223,21 @@ internal static partial class MatchNow
         var kids = t.Menu.m_childrenDropdowns; if (kids == null) return;
         for (int i = 0; i < kids.Count; i++) if (kids[i] is { } kid && kid.m_childIndex == at) { kid.ShowDropdown(); Done("FM's menu opened there"); return; }
     }
-    private static int _roles;
+    private static int _roles, _lines;
+
+    // A line of FM's menu is a record of its own making: it holds what it says, and nobody can be asked for it by name (to 0.21.6 it was, and no line ever answered)
+    private static (int Type, string Name) Line(TypedValue v)
+    {
+        int type = 0; string name = "";
+        try
+        {
+            if (v?.Get()?.TryCast<Record>() is not { } r) return (0, "");
+            foreach (var kv in r) switch (Fm.PropName(kv.Key)) { case "Type": if (ClubAsk.Number(kv.Value) is var n && !double.IsNaN(n)) type = (int)n; break; case "DisplayValue": name = NowRule.Plain(ClubAsk.Str(kv.Value) ?? ""); break; }
+        }
+        catch (Exception e) { Note("a line of FM's menu: " + Hover.FirstLine(e.Message)); }
+        if (type == 0 && _lines++ < 2) Note($"a line of FM's menu without a type: {(v?.Get()?.TryCast<Record>() is { } k ? Within(k) : Fm.Cls(v?.Get()))}");
+        return (type, name);
+    }
 
     private static float _oppo = -1, _oppoNext; private static int _oppoStep;
     private static void Opposing(Page p, float now)

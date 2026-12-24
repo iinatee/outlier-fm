@@ -58,7 +58,7 @@ internal static class MatchShapePlan
 
     private static Bx Eleven(ShapeFacts f, float w, float h)
     {
-        w = Main(w); var (rh, _, _) = Rows(f, h); var l = ShapeRule.Eleven(f); const string title = "On the pitch"; var t = Tile("eleven", 0, 0, w, ElevenH(f, h), title); float iw = w - 2, SaysX = iw > 1150 ? 930 : 860; var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: false };
+        w = Main(w); var (rh, _, _) = Rows(f, h); var l = ShapeRule.Eleven(f); const string title = "On the pitch"; var t = Tile("eleven", 0, 0, w, ElevenH(f, h), title); float iw = w - 2, SaysX = iw > 1150 ? 985 : 860; var picked = f.Picked >= 0 ? f.Of(f.Picked) : null; bool choose = picked is { On: false };
         HomePlan.Aside(t, w, title, l.Count == 0 ? "" : choose ? $"Press who goes off for {picked.M.Says}" : picked != null ? $"{picked.M.Says} goes off" : "Press a player for the match behind the rating"); if (l.Count == 0) { T(t, 16, HeadH + 10, 300, f.Known ? "" : "Reading the team", 14, Mute); return t; }
         foreach (var (x, hw, s) in new[] { (16f, 60f, "Position"), (RoleX, 90f, "Roles"), (FaceX, 100f, "Player"), (CondX, 90f, "Condition"), (MarkX, 60f, "Rating"), (BodyX, 110f, "Body language"), (SaysX, 200f, "What stands out") }) T(t, x, HeadH + 5, Math.Min(hw, iw - x - 6), s, 12.5f, Mute);
         var all = ShapeRule.All(f); var swaps = ShapeRule.Changes(f); float md = rh / 2;
@@ -137,9 +137,19 @@ internal static class MatchShapePlan
     // How he looks, in a row as high as that: on one line, else whole on two ("Struggling to meet personal expectations")
     internal static void Mood(Bx r, float x, float high, float w, float size, NowMan q)
     {
-        string s = q.Mood == "" ? "-" : q.Mood; uint ink = q.Mood == "" ? Mute : MoodInk(q.MoodLevel); float md = high / 2; if (Sheet.Wide(s, size - 2, false) <= w) { ReportPlan.Fit(r, x, md - size * 0.72f, w, s, size, ink); return; }
-        float z = size - 1.5f; while (z > 8.5f && (ReportPlan.Lines(s, z, w) > 2 || ReportPlan.High(2, z) > high)) z -= 0.5f; float h = ReportPlan.High(ReportPlan.Lines(s, z, w), z);
+        string s = q.Mood == "" ? "-" : q.Mood; uint ink = q.Mood == "" ? Mute : MoodInk(q.MoodLevel); float md = high / 2; float fit = w / 1.05f; bool One(float least) => Sheet.Wide(s, least, false) <= fit;      // a long line comes out a little wider than reckoned
+        float z = size - 1.5f; while (z > 8.5f && (ReportPlan.Lines(s, z, w) > 2 || ReportPlan.High(2, z) > high)) z -= 0.5f;
+        // two lines in a low row are too small to read: rather one, a little smaller than the rest ("Seemed calm coming onto the pitch"), and where that has no room its word alone
+        if (z < 9 && !One(10)) s = Brief(s);
+        if (One(size - 2) || z < 11 && One(Math.Max(z + 0.5f, 10)) || z < 9) { float o = size; while (o > 9 && !One(o)) o -= 0.25f; T(r, x, md - size * 0.72f + (size - o) * 0.7f, w, s, o, ink); return; }
+        float h = ReportPlan.High(ReportPlan.Lines(s, z, w), z);
         r.Add(new Bx { X = x, Y = md - h / 2, W = w, H = h, Text = s, Size = z, Ink = ink, Wrap = true });
+    }
+    // The word that says it: "Calm" of "Seemed calm coming onto the pitch", "Struggling" of "Struggling to meet personal expectations"
+    internal static string Brief(string s)
+    {
+        var l = s.Split(' ', StringSplitOptions.RemoveEmptyEntries); if (l.Length < 3) return s; int i = l[0] is "Seemed" or "Seems" or "Looks" or "Looking" or "Is" or "Appears" ? 1 : 0; if (l[i] is "very" or "a" && i + 2 < l.Length) i++;
+        return char.ToUpperInvariant(l[i][0]) + l[i][1..].TrimEnd(',', '.');
     }
     // FM's words for how he looks, in its colours: from good to bad its numbers go down (matchdata.py; 12 and 13 are Normal and Calm)
     internal static uint MoodInk(int level) => level < 0 || level is 12 or 13 ? MatchNowPlan.Soft : level > 13 ? 0x2FC47Au : level >= 8 ? 0xF0A03Au : 0xE8664Fu;

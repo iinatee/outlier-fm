@@ -195,6 +195,9 @@ public class MatchShapeTests
     [Theory, InlineData(double.NaN, 0), InlineData(-101, 0), InlineData(-100, 1), InlineData(-40, 1), InlineData(-39, 2), InlineData(-20, 3), InlineData(0, 4), InlineData(20, 4), InlineData(21, 5), InlineData(74, 6), InlineData(100, 7), InlineData(140, 7)]
     public void HappinessIsFmsOwnStep(double n, int step) { Assert.Equal(step, ShapeRule.Happy(n)); Assert.Equal(ShapeRule.HappyTo.Length, ShapeRule.HappyWords.Length); }
 
+    [Theory, InlineData("Seemed calm coming onto the pitch", "Calm"), InlineData("Struggling to meet personal expectations", "Struggling"), InlineData("Looking ill-disciplined", "Looking ill-disciplined"), InlineData("Motivated", "Motivated")]
+    public void ALongLookIsOneWordWhereThereIsNoRoom(string s, string brief) => Assert.Equal(brief, MatchShapePlan.Brief(s));
+
     [Fact]
     public void TweaksThatDontFitAreCounted()
     {
@@ -202,14 +205,29 @@ public class MatchShapeTests
         Assert.Equal((l[0], 2), MatchShapePlan.Listed(l, 260, 13)); Assert.Equal((string.Join(", ", l), 0), MatchShapePlan.Listed(l, 700, 13)); Assert.Equal(("", 0), MatchShapePlan.Listed(Array.Empty<string>(), 300, 13));
     }
 
-    // A swap is chosen by who it is: the places FM has given them may be from before the last change
+    // 0.21.6: FM's bar still had Paul (10) in the eleven when Perez (35) stood in his place on the pitch, and no word said who comes on
     [Fact]
-    public void ASwapIsChosenByThePlayerNotByAnOldPlace()
+    public void ThePitchSaysWhoHasWhichPlace()
     {
-        int[] recs = { 501, 502, 503 }, slots = { 12, 11, 13 }, none = { -1, -1, -1 };
-        Assert.Equal(1, ShapeRule.Pick(recs, slots, 502, 12, true));             // place 12 is another's by now
-        Assert.Equal(-1, ShapeRule.Pick(recs, slots, 777, 12, true)); Assert.Equal(-1, ShapeRule.Pick(none, slots, 502, 12, false));
-        Assert.Equal(0, ShapeRule.Pick(none, slots, 502, 12, true)); Assert.Equal(-1, ShapeRule.Pick(none, slots, 502, -1, true)); Assert.Equal(2, ShapeRule.Pick(recs, slots, -1, 13, true));
+        int[] nos = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 20, 9 }, slots = Enumerable.Range(0, 11).ToArray(); var l = ShapeRule.Stand(nos, slots); Assert.Equal(11, l.Count); Assert.Equal(8, l[10]);
+        int[] after = nos.Select(n => n == 10 ? 35 : n).ToArray(); l = ShapeRule.Stand(after, slots); Assert.Equal(8, l[35]); Assert.False(l.ContainsKey(10));
+        // both pitches: the same twice; while one of them is behind, nothing is said
+        Assert.Equal(11, ShapeRule.Stand(nos.Concat(nos).ToArray(), slots.Concat(slots).ToArray()).Count); Assert.Null(ShapeRule.Stand(after.Concat(nos).ToArray(), slots.Concat(slots).ToArray()));
+        // ten men, and a marker of nobody; no places told; too few heard yet
+        Assert.Equal(10, ShapeRule.Stand(nos.Select(n => n == 7 ? -1 : n).ToArray(), slots).Count); Assert.Equal(8, ShapeRule.Stand(nos, slots.Select(_ => -1).ToArray())[10]);
+        Assert.Null(ShapeRule.Stand(nos.Select((n, i) => i < 6 ? n : -1).ToArray(), slots));
+        l = ShapeRule.Stand(after, slots); Assert.Equal(8, ShapeRule.Slot(l, 35, 16)); Assert.Equal(-1, ShapeRule.Slot(l, 10, 8)); Assert.Equal(14, ShapeRule.Slot(l, 17, 14));
+    }
+
+    // As FM's pitch has it after a change in its list and before Confirm: the lists and the bar say who comes on for whom; and after it nobody "goes off" who came on
+    [Fact]
+    public void AChangeIsToldByThePitch()
+    {
+        var f = AsFm(); f.Waits = true; var off = ShapeRule.Eleven(f).First(m => m.Held == 8 || m.Slot == 8); var on = ShapeRule.Bench(f)[0]; foreach (var m in f.Men) m.Held = m.Slot;
+        var nos = f.Men.Where(m => m.Slot is >= 0 and < 11).ToList(); var stand = ShapeRule.Stand(nos.Select(m => m == off ? on.No : m.No).ToArray(), nos.Select(m => m.Slot).ToArray());
+        foreach (var m in f.Men) m.Slot = ShapeRule.Slot(stand, m.No, m.Slot);
+        var swap = Assert.Single(ShapeRule.Changes(f)); Assert.Same(off, swap.Off); Assert.Same(on, swap.On); Assert.True(ShapeRule.Leaves(off)); Assert.Equal($"{on.M.Says} on for {off.M.Says}", ShapeRule.Waiting(f).Who);
+        on.Came = on.Sub = true; off.Went = true; f.Waits = false; Assert.False(ShapeRule.Leaves(on)); Assert.Empty(ShapeRule.Changes(f)); Assert.False(ShapeRule.Moving(f));
     }
 
     // 0.21.5, minute 31: FM's bar gives no place to the two who came on, and no longer has the two they came on for
