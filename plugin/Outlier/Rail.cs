@@ -187,6 +187,7 @@ internal static class Rail
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
             Parts();
+            TabLists.Look(Marks.Module, now);
             LoneTab(); BarTabs.Fit();
             if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
@@ -206,7 +207,7 @@ internal static class Rail
         if (one == null && !(BarTabs.On && _tabs != null)) return;
         int n = 0;
         _tabs.Query(null, "streamed-list-view-item").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e => { if (e.style.display != DisplayStyle.None) n++; }));
-        var v = n == 1 || BarTabs.On ? Visibility.Hidden : Visibility.Visible;
+        var v = n == 1 || BarTabs.On || TabLists.Stale ? Visibility.Hidden : Visibility.Visible;
         if (_tabs.style.visibility != v) _tabs.style.visibility = v;
     }
 

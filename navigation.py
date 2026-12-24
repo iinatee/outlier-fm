@@ -49,15 +49,22 @@ def hidden(*pages):
     return ('hidden', pages)
 
 
-# const.False is a constant of FM's own
-NEVER = {'m_binding': {'m_path': 'const.False'}, 'm_mode': 0, 'm_invert': 0, 'm_operator': 0, 'm_value': 0}
+# The condition of a hidden page: a number of FM's own constants is -1. Each main page asks for a number of its own, one that FM
+# asks for nowhere. FM fills all these lists again when the manager's job or team is read anew (UpdateSubtabsForHumanJobState), and
+# each list then takes what it asked for out of FM's bindings, with everybody else's callbacks on it (PanelSubtabInfo.UnbindEntry,
+# Bindings.Remove). Up to 0.21.2 all hidden pages asked for const.False: a list that was still waiting for its answer never got it,
+# never counted as ready (AreAllSubtabsReady), and the bar kept the tabs of the page before. Seen in 0.21: Squad with none,
+# Finances with Tactics' tabs. FM's own templates ask for const.False too, by the thousand.
+NEVER = {'m_binding': {'m_path': 'const.'}, 'm_mode': 1, 'm_invert': 0, 'm_operator': 2, 'm_value': -1}      # 1: as a number, 2: equal
+SPARE = {'Fixtures': 'Twelve', 'News': 'Sixteen', 'Squad': 'Eighteen', 'Training': 'Nineteen', 'Youth': 'TwentyOne', 'Finances': 'TwentyTwo'}
 
 
-def never(e):
-    """FM's entry e with a condition that never holds: FM leaves such a tab out of the bar, and still finds its page in the map
-    (PanelSubtabsList.AppendToTypedValueList asks the conditions, ContainsPanelID does not)"""
-    e = copy.deepcopy(e); v = e['PropertyValue']; e['ChildList'] = []
-    v['m_conditionGates'] = [copy.deepcopy(NEVER)]; v['m_conditionArgs'] = []; v['m_isPossiblePrimaryOverride'] = 0
+def never(e, key):
+    """FM's entry e, of the main page key, with a condition that never holds: FM leaves such a tab out of the bar, and still finds
+    its page in the map (PanelSubtabsList.AppendToTypedValueList asks the conditions, ContainsPanelID does not)"""
+    e = copy.deepcopy(e); v = e['PropertyValue']; e['ChildList'] = []; gate = copy.deepcopy(NEVER)
+    gate['m_binding']['m_path'] += SPARE[key]
+    v['m_conditionGates'] = [gate]; v['m_conditionArgs'] = []; v['m_isPossiblePrimaryOverride'] = 0
     return e
 
 
@@ -162,21 +169,21 @@ class Lists:
 
 def plan(lists):
     """[(key, name's number, [(page, [pages in its menu])])] for every main page, all of FM's entries found"""
-    def node(p):
+    def node(p, key):
         if p[0] == 'menu':
             kids = [lists.find(*k) for k in p[2]]
             head = copy.deepcopy(kids[0]); head['ChildList'] = []; head['name'] = head['debug_name'] = 'More' if p[1] == MORE else 'Menu'
             v = head['PropertyValue']; v['m_displayValue'] = {'GameID': p[1]}; v['m_isHyperlink'] = 1; v['m_isPossiblePrimaryOverride'] = 0
             v['m_conditionGates'] = []; v['m_conditionArgs'] = []
             return [(head, kids)]
-        if p[0] == 'hidden': return [(never(lists.find(*k)), []) for k in p[1]]
+        if p[0] == 'hidden': return [(never(lists.find(*k), key), []) for k in p[1]]
         if p[0] == 'alone': return [(lists.find(*p[1:]), [])]
         if p[0] == 'flat': return [(k, []) for k in lists.kids(p[1], lists.find(p[1], p[2]))]
         e = lists.find(*p)
         return [(e, [k for k in lists.kids(p[0], e) if (*p, k['name']) not in LEFT_OUT] if len(p) == 2 else [])]
     out = []
     for key, label, *pages in MAIN:
-        nodes = [n for p in pages for n in node(p) if (p[0] in ('menu', 'hidden', 'alone') or (n[0]['name'] and not _skip(p, n[0])))]
+        nodes = [n for p in pages for n in node(p, key) if (p[0] in ('menu', 'hidden', 'alone') or (n[0]['name'] and not _skip(p, n[0])))]
         parent = pages[0]
         if label is None: label = lists.find(parent[1], parent[2])['PropertyValue']['m_displayValue']['GameID'] if parent[0] == 'flat' else lists.find(*parent[:2])['PropertyValue']['m_displayValue']['GameID']
         out.append((key, label, nodes))
@@ -259,7 +266,18 @@ def full_plan(objs):
         if label in lists.with_values(): raise LookupError(f'{key}: its name {label} needs a value')
         out.append((key, label, guid, nodes))
     if len({g for _, _, g, _ in out}) != len(out): raise LookupError('two main pages share a page')
+    both = shared(out)
+    if both: raise LookupError(f'two main pages share a condition: {both}')
     return out, lists
+
+
+def shared(pages):
+    """conditions that entries of two main pages ask for: each page's list would take the other's answer away (NEVER above)"""
+    at = {}
+    for key, _, _, nodes in pages:
+        for e in [x for head, kids in nodes for x in (head, *kids)]:
+            for g in e['PropertyValue']['m_conditionGates']: at.setdefault(g['m_binding']['m_path'].lower(), set()).add(key)
+    return sorted(p for p, keys in at.items() if len(keys) > 1)
 
 
 @patch(GLOBAL_NAV, 'Navigation: 19 main pages on one level, the others as their tabs (club managers)')

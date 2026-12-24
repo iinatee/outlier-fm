@@ -54,6 +54,7 @@ public class OwnRuleTests
 
     [Theory]
     [InlineData("5|5", "8|8", "+1.5 stars")] [InlineData("4|6", "8|10", "+2 stars")] [InlineData("6|6", "8|8", "+1 star")] [InlineData("6|6", "6|7", "+0.25 stars")]
+    [InlineData("13|13", "18|20", "+3 stars")] [InlineData("14|14", "17|19", "+2 stars")] [InlineData("8|8", "18|20", "-")] [InlineData("9|12", "18|20", "+4 stars")]
     [InlineData("7|7", "7|7", "At peak")] [InlineData("7|7", "6|7", "At peak")] [InlineData("0|0", "8|8", "-")] [InlineData("", "8|8", "-")] [InlineData("6|6", "-1|-1", "-")]
     public void RoomToGrow(string now, string later, string says) => Assert.Equal(says, OwnRule.Grow(now, later).Text);
 
@@ -117,6 +118,10 @@ public class OwnRuleTests
     [InlineData("£5,750,000", "£5.75M")] [InlineData("£19,500,000", "£19.5M")] [InlineData("£5.75M", "£5.75M")] [InlineData("N/A", "-")] [InlineData("-", "-")]
     [InlineData("Not for sale", "Not for sale")] [InlineData("£1.5K p/w", "£1.5K p/w")]
     public void Amounts(string t, string says) => Assert.Equal(says, OwnRule.Amount(t).Text);
+
+    [Theory]
+    [InlineData("6.04", "6.04")] [InlineData("1.1", "1.10")] [InlineData("0", "0.00")] [InlineData("-1.89", "-1.89")] [InlineData("-0.001", "0.00")] [InlineData("-", "-")]
+    public void TwoDecimals(string t, string says) => Assert.Equal(says, OwnRule.Two(t));
 
     [Theory]
     [InlineData("37", "37%")] [InlineData("37%", "37%")] [InlineData("0", "0%")] [InlineData("-", "-")] [InlineData("0.71", "0.71")] [InlineData("", "")]

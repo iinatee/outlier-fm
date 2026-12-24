@@ -65,6 +65,7 @@ internal static class TeamHeat
         public readonly Side Home = new(), Away = new();
         public readonly List<Side> Making = new();
         public bool OursHome, Given;                                          // Given: FM has no maps of this match, or not in time
+        public readonly MatchGoals Goals = new();
         public ClubAsk A; public float Born = -1f, SentAt; public bool Listed;
         public Side Of(bool home) => home ? Home : Away;
     }
@@ -75,7 +76,7 @@ internal static class TeamHeat
     private static int _faults, _notes;
     private static bool Off => _faults >= 4;
 
-    public static void NewSave() { foreach (var m in Known) { m.A?.End(); m.Home.Free(); m.Away.Free(); } Known.Clear(); }
+    public static void NewSave() { foreach (var m in Known) { m.A?.End(); m.Goals.End(); m.Home.Free(); m.Away.Free(); } Known.Clear(); }
 
     // The match a graph of Last Match is of; null when it can't be told
     public static Match Find(VisualElement graph)
@@ -94,7 +95,7 @@ internal static class TeamHeat
                     if (i < Known.Count - 1) { Known.RemoveAt(i); Known.Add(had); }
                     return had;
                 }
-            while (Known.Count >= Keep) { var old = Known[0]; Known.RemoveAt(0); old.A?.End(); old.Home.Free(); old.Away.Free(); }
+            while (Known.Count >= Keep) { var old = Known[0]; Known.RemoveAt(0); old.A?.End(); old.Goals.End(); old.Home.Free(); old.Away.Free(); }
             var m = new Match { Key = key, Fixture = v, OursHome = true };
             Known.Add(m);
             return m;
