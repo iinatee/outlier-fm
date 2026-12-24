@@ -197,7 +197,7 @@ internal static class Program
 
     // ---- the tooltips (Marks.Told, RailCards, RailTip) -------------------------------------------------------------------------------
 
-    private static string Named(string key) => key switch { "DataHub" => "Data Hub", "Youth" => "Youth Setup", "Players" => "Player Database", "Planner" => "Squad Planner", "Transfers" => "Deals", _ => key };
+    private static string Named(string key) => key switch { "DataHub" => "Data Hub", "Youth" => "Youth Setup", "Players" => "Player Database", "Planner" => "Squad Planner", _ => key };
     // As long as FM's words get: a cup's full name, a double surname, a headline
     private static RailFacts Longest()
     {

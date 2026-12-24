@@ -7,7 +7,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Transfers > Targets (Nathan 22 Dec 2026 22:44 "Build it as drawn"): the positions that need someone, most urgent first; everyone
+// Recruitment > Targets (Nathan 22 Dec 2026 22:44 "Build it as drawn"): the positions that need someone, most urgent first; everyone
 // found for the chosen one, whoever found them, under your own players there; and what one of them would be to you. Boxes only.
 internal static class TargetsPlan
 {

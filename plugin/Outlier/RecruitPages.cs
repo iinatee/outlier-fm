@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // 0.10.22: the recruitment section (Nathan 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"): Targets,
-// Scouting and Deals, each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
+// Scouting and Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
 // 0.10.23 (Nathan 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
