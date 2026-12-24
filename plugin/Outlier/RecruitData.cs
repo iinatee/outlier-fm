@@ -699,7 +699,7 @@ internal static partial class RecruitData
             if (c.Col == Col.Measure) cell.style.paddingLeft = HeadPad;     // room for the longest name
             string s = c.Col switch
             {
-                Col.Measure => League.Measures[c.At].Label, Col.Best => c.At == 0 ? "Stands out" : "", Col.Weak => "Weak spot", Col.Pos => "Position", _ => c.Col.ToString(),
+                Col.Measure => League.Measures[c.At].Label, Col.Best => c.At == 0 ? "Strength" : "", Col.Weak => "Weakness", Col.Pos => "Position", _ => c.Col.ToString(),
             };
             if (c.Col == Col.Pos && c.W < 80) s = "Pos";
             bool by = _by.Col == c.Col && _by.At == c.At;
@@ -1002,7 +1002,7 @@ internal static partial class RecruitData
         var t = Row(_side);
         t.style.marginTop = 12; t.style.height = 24; t.style.alignItems = Align.Center; t.style.flexShrink = 0;
         Lbl(t, "SIMILAR PLAYERS", 14, Heading, true);
-        Lbl(t, "closest shape on these measures", 13, Dim).style.marginLeft = 10;
+        Lbl(t, "most similar on these measures", 13, Dim).style.marginLeft = 10;
         if (alike.Count == 0) { Lbl(_side, "None in the leagues listed.", FontSize, Dim).style.marginTop = 6; return; }
         bool badge = InnerW < 460;      // 16:9: the club by its badge, so the names stay whole
         float clubW = badge ? 44 : 140;

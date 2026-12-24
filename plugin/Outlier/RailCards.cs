@@ -123,32 +123,32 @@ internal static class RailCards
         switch (key)
         {
             case "Home":
-                Is("What needs doing today");
+                Is("Your main page: tasks, news and next match");
                 if (f.Tasks >= 0) c.Say("Tasks waiting", f.Tasks == 0 ? "None" : N(f.Tasks), f.Tasks > 0 ? RailTone.Look : RailTone.None);
                 if (f.Tasks != 0) foreach (string t in f.TaskNames.Take(2)) c.Say("", t);
                 break;
             case "Messages":
                 Is("Your inbox");
                 if (f.Unread >= 0) c.Figure = f.Unread == 0 ? "None unread" : N(f.Unread) + " unread";
-                if (f.Answers > 0) c.Say("Waiting for your answer", N(f.Answers), RailTone.Look);
+                if (f.Answers > 0) c.Say("To answer", N(f.Answers), RailTone.Look);
                 if (f.Unread != 0) c.Say("Newest", f.Newest);
                 break;
             case "Fixtures":
                 Is("Your matches and the calendar", "Calendar", "Go On Holiday");
                 if (f.When != "") c.Figure = Next(f.When);
                 if (f.Next is { Opp: not "" }) c.Say(Against(f.Next), List(f.Next.Comp, f.Next.Time));
-                if (f.After is { Opp: not "" } a) c.Say("After that", List(Against(a), Day(a.Day)));
+                if (f.After is { Opp: not "" } a) c.Say("Later match", List(Against(a), Day(a.Day)));
                 if (f.Last is { Score: not "" } l) c.Say("Last match", $"{l.Result switch { 1 => "Won", 0 => "Drew", -1 => "Lost", _ => "" }} {l.Score.Replace(" ", "")}", l.Result switch { 1 => RailTone.Good, -1 => RailTone.Bad, _ => RailTone.None });
                 break;
             case "Competitions":
-                Is("Where you stand in each one");
+                Is("Your competitions and positions");
                 var on = f.Comps.Values.Where(x => x.Name != "" && x.Status != "").ToList();
                 foreach (var (comp, status) in on.Take(on.Count == MostComps + 1 ? MostComps + 1 : MostComps)) c.Say(comp, status);
                 if (on.Count > MostComps + 1) c.Say("", $"And {on.Count - MostComps} more");
                 break;
             case "News":
-                Is("Stories about your club and the rest of football", "For You", "Around The World", "Competitions Hub", "Transfer Hub");
-                c.Say("Newest for you", f.News);
+                Is("Club and world football news", "For You", "Around The World", "Competitions Hub", "Transfer Hub");
+                c.Say("Latest for you", f.News);
                 break;
             case "Squad":
                 Is("First team, youth teams, loans and fitness", "Overview", "Youth teams", "Loans", "Dynamics", "Medical Centre");
@@ -159,7 +159,7 @@ internal static class RailCards
                 if (f.OnLoan > 0) c.Say("Out on loan", N(f.OnLoan));
                 break;
             case "Tactics":
-                Is("How you play, set pieces and penalties", "Set Pieces", "Penalties", "Opposition");
+                Is("Playing style, set pieces and penalties", "Set Pieces", "Penalties", "Opposition");
                 c.Figure = f.Shape;
                 c.Say("Tactic in use", f.Tactic);
                 if (f.Next is { Opp: not "" }) c.Say("Next opponent", f.When == "" ? f.Next.Opp : $"{f.Next.Opp}, {Low(f.When)}");
@@ -170,34 +170,34 @@ internal static class RailCards
                 c.Say("Set to return", f.Returns);
                 break;
             case "DataHub":
-                Is("What the numbers say about your team");
+                Is("Team and player analytics");
                 if (f.Pros > 0 || f.Cons > 0)
                 {
-                    if (f.Pros >= 0) c.Say("Going well, last five", N(f.Pros), f.Pros > 0 ? RailTone.Good : RailTone.None);
-                    if (f.Cons >= 0) c.Say("Going badly, last five", N(f.Cons), f.Cons > 0 ? RailTone.Look : RailTone.None);
+                    if (f.Pros >= 0) c.Say("Strengths, last five matches", N(f.Pros), f.Pros > 0 ? RailTone.Good : RailTone.None);
+                    if (f.Cons >= 0) c.Say("Weaknesses, last five matches", N(f.Cons), f.Cons > 0 ? RailTone.Look : RailTone.None);
                 }
                 break;
             case "Youth":
                 Is("Youth teams and this year's intake");
                 if (f.Ready >= 0) c.Say("Ready for the first team", f.Ready == 0 ? "None" : Many(f.Ready, "player"), f.Ready > 0 ? RailTone.Good : RailTone.None);
                 if (f.IntakeDays >= 0) c.Say("Next intake", List(Day(f.Intake), f.IntakeDays switch { 0 => "today", 1 => "tomorrow", _ => $"in {f.IntakeDays} days" }));
-                c.Say("How it looks", f.IntakeWord, Intake(f.IntakeLevel));
+                c.Say("Intake quality", f.IntakeWord, Intake(f.IntakeLevel));
                 break;
             case "Targets":
-                Is("Everyone your club has found for you to sign", "Shortlist", "Not Interested");
-                if (!f.FoundIn) { if (f.Shortlist > 0) c.Say("On your shortlist", N(f.Shortlist)); break; }
+                Is("Recruitment targets", "Shortlist", "Not Interested");
+                if (!f.FoundIn) { if (f.Shortlist > 0) c.Say("Shortlisted", N(f.Shortlist)); break; }
                 c.Figure = f.Found == 0 ? "None found" : Many(f.Found, "player") + " found";
                 if (f.ByScouts > 0) c.Say("By your scouts", N(f.ByScouts));
                 if (f.ByFocus > 0) c.Say("By recruitment focuses", N(f.ByFocus));
-                if (f.ByShortlist > 0) c.Say("On your shortlist", N(f.ByShortlist));
+                if (f.ByShortlist > 0) c.Say("Shortlisted", N(f.ByShortlist));
                 if (f.ByData > 0) c.Say("From the data", N(f.ByData));
                 break;
             case "Players":
-                Is("Search every player your club knows");
+                Is("Search all known players");
                 Window(c, f);
                 break;
             case "Scouting":
-                Is("Your scouts and what they're looking for", "Scout Reports", "Recruitment Focus", "Assignments", "Scouting Range", "Priorities");
+                Is("Scouts and recruitment focuses", "Scout Reports", "Recruitment Focus", "Assignments", "Scouting Range", "Priorities");
                 if (Cash(f.Scouting, f.Sign) is { Length: > 0 } left) c.Figure = left + " left to spend";
                 Focuses(c, f);
                 if (f.ScoutsIn) c.Say("Scouts", f.Scouts == 0 ? "None" : N(f.Scouts), f.Scouts == 0 ? RailTone.Look : RailTone.None);
@@ -212,27 +212,27 @@ internal static class RailCards
                 }
                 break;
             case "Transfers":
-                Is("Every offer in and out, in one place", "Transfer History", "Transfer Window", "Transfer Room");
+                Is("All incoming and outgoing transfer offers", "Transfer History", "Transfer Window", "Transfer Room");
                 if (Cash(f.Transfer, f.Sign) is { Length: > 0 } spend) c.Figure = spend + " to spend";
-                if (f.DealsIn && f.ToAnswer > 0) c.Say("Waiting for your answer", N(f.ToAnswer), RailTone.Look);
+                if (f.DealsIn && f.ToAnswer > 0) c.Say("To answer", N(f.ToAnswer), RailTone.Look);
                 Window(c, f);
                 break;
             case "Club":
                 Is("The board, the supporters and the club's history", "Club Profile", "Club History", "Club Vision", "Supporters");
-                c.Say("The board", f.Board > 0 ? FeedbackRule.Feeling(f.Board) : "", Feeling(f.Board));
-                c.Say("The supporters", f.Fans > 0 ? FeedbackRule.Feeling(f.Fans) : "", Feeling(f.Fans));
+                c.Say("Board confidence", f.Board > 0 ? FeedbackRule.Feeling(f.Board) : "", Feeling(f.Board));
+                c.Say("Supporter confidence", f.Fans > 0 ? FeedbackRule.Feeling(f.Fans) : "", Feeling(f.Fans));
                 break;
             case "Finances":
-                Is("Money in, money out and wages", "Wages", "Income", "Expenditure", "Sponsorship", "Budgets", "Debts and Loans");
+                Is("Income, expenditure and wages", "Wages", "Income", "Expenditure", "Sponsorship", "Budgets", "Debts and Loans");
                 c.Say("Balance", Cash(f.Balance, f.Sign), f.Balance < 0 ? RailTone.Bad : RailTone.None);
-                Wages(c, "Room in the wage budget", f);
+                Wages(c, "Wage budget left", f);
                 if (Cash(Math.Abs(f.Forecast), f.Sign) is { Length: > 0 } end) c.Say("Forecast this season", end + (f.Forecast < 0 ? " loss" : " profit"), f.Forecast < 0 ? RailTone.Look : RailTone.None);
                 if (f.Fair is { } fair) c.Say("Financial Fair Play", fair ? "Compliant" : "Non-compliant", fair ? RailTone.None : RailTone.Bad);
                 break;
             case "Staff":
                 Is("Your staff, what each is in charge of, and hiring", "Responsibilities", "Staff Recruitment");
                 if (f.Staff > 0) c.Figure = N(f.Staff) + " staff";
-                if (f.Vacancies >= 0) c.Say("Empty jobs", f.Vacancies == 0 ? "None" : N(f.Vacancies), f.Vacancies > 0 ? RailTone.Look : RailTone.None);
+                if (f.Vacancies >= 0) c.Say("Staff vacancies", f.Vacancies == 0 ? "None" : N(f.Vacancies), f.Vacancies > 0 ? RailTone.Look : RailTone.None);
                 break;
             case "Career":
                 Is("Your profile, contract, record and other jobs", "My Contract", "My Relationships", "My History", "Managerial Stats", "Managerial Vacancies");
@@ -253,15 +253,15 @@ internal static class RailCards
         [3199626752] = ("Messages", ""), [837367296] = ("Fixtures", ""), [3574631936] = ("Competitions", ""), [3720559105] = ("News", ""), [1381513472] = ("Squad", ""), [2384599296] = ("DataHub", ""),
         [4045698048] = ("Youth", ""), [305880064] = ("Training", ""), [3173313024] = ("Players", ""), [3689735168] = ("Planner", ""), [1361953024] = ("Transfers", ""), [1204137728] = ("Staff", ""),
         [5585921] = ("Finances", ""),
-        [3146487296] = ("Club", "What your club's own site is reporting"), [3954349056] = ("Competitions", "Your league, stage by stage"),
-        [811968000] = ("Targets", "The players and staff you keep an eye on"), [3400157696] = ("Staff", "Staff you could hire"),
-        [1208069888] = ("Fixtures", "Matches, training and deadlines, day by day"), [1786106624] = ("Scouting", "The kinds of player your scouts look for"),
-        [3638344704] = ("Scouting", "Players your scouts have reported on"), [2263778048] = ("Tactics", "Your routines and who takes them"),
-        [3849794560] = ("Transfers", "Players other clubs are offering"), [3291442688] = ("Transfers", "Players you are offering, and who other clubs look for"),
-        [2703606784] = ("Transfers", "When you can sign players"), [3128627712] = ("Staff", "What you decide and what your staff decide"), [221703168] = ("Staff", "Staff offers in and out"),
-        [3145537024] = ("Finances", "What you can spend on players, wages and scouting"), [3247718912] = ("Staff", "Your job adverts and who applied"),
-        [3720559107] = ("News", "The latest from the other leagues"), [2001025792] = ("News", "Stories from your competitions"), [3720559118] = ("News", "Transfer news"),
-        [3932303360] = ("Career", "Clubs that look for a manager"),
+        [3146487296] = ("Club", "News from your club's website"), [3954349056] = ("Competitions", "League stages"),
+        [811968000] = ("Targets", "Shortlisted players and staff"), [3400157696] = ("Staff", "Available staff"),
+        [1208069888] = ("Fixtures", "Matches, training and deadlines by day"), [1786106624] = ("Scouting", "Your recruitment focuses"),
+        [3638344704] = ("Scouting", "Players your scouts have reported on"), [2263778048] = ("Tactics", "Set piece routines and takers"),
+        [3849794560] = ("Transfers", "Players other clubs are offering"), [3291442688] = ("Transfers", "Players offered out and clubs' requirements"),
+        [2703606784] = ("Transfers", "Transfer window dates"), [3128627712] = ("Staff", "Your responsibilities and your staff's"), [221703168] = ("Staff", "Staff offers in and out"),
+        [3145537024] = ("Finances", "Transfer, wage and scouting budgets"), [3247718912] = ("Staff", "Job adverts and applicants"),
+        [3720559107] = ("News", "News from other leagues"), [2001025792] = ("News", "News from your competitions"), [3720559118] = ("News", "Transfer news"),
+        [3932303360] = ("Career", "Clubs with a manager vacancy"),
     };
 
     internal static bool Knows(uint page) => Marks.ContainsKey(page);
@@ -287,7 +287,7 @@ internal static class RailCards
                 if (f.Shortlist >= 0) c.Say("Players on it", f.Shortlist == 0 ? "None" : N(f.Shortlist));
                 if (f.Shortlist > 0 && f.ShortlistEnding > 0) c.Say("Contract ends within 6 months", N(f.ShortlistEnding), RailTone.Look);
                 break;
-            case 3400157696: if (f.Vacancies >= 0) c.Say("Empty jobs", f.Vacancies == 0 ? "None" : N(f.Vacancies), f.Vacancies > 0 ? RailTone.Look : RailTone.None); break;
+            case 3400157696: if (f.Vacancies >= 0) c.Say("Staff vacancies", f.Vacancies == 0 ? "None" : N(f.Vacancies), f.Vacancies > 0 ? RailTone.Look : RailTone.None); break;
             case 1208069888: if (f.When != "") c.Figure = Next(f.When); if (f.Next is { Opp: not "" }) c.Say(Against(f.Next), List(f.Next.Comp, f.Next.Time)); break;
             case 1786106624: Focuses(c, f); break;
             case 3638344704: if (f.FoundIn && f.ByScouts > 0) c.Figure = Many(f.ByScouts, "player"); break;
@@ -349,7 +349,7 @@ internal static class RailCards
     {
         if (!f.FocusIn) return;
         c.Say("Recruitment focuses", f.Focuses == 0 ? "None" : N(f.Focuses) + " running", f.Focuses == 0 ? RailTone.Look : RailTone.None);
-        if (f.Struggling > 0) c.Say("Finding too few players", N(f.Struggling), RailTone.Look);
+        if (f.Struggling > 0) c.Say("Too few players found", N(f.Struggling), RailTone.Look);
     }
 
     // FM's own colours for these (CompManagerJobStatusCollection, YouthIntakeDataCollection)

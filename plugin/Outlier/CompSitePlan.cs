@@ -171,12 +171,12 @@ internal static class CompSitePlan
         var facts = new List<(string What, string Text, Named Badge, float W)>();
         void Fact(string what, string text, Named badge = null) { if (text != "") facts.Add((what, text, badge, Math.Max(Wide(what, 12.5f), Wide(text, 15, true) + (badge == null ? 0 : 30)) + 50)); }
         Fact("Current holders", f.Holder.Name, f.Holder);
-        Fact("Your place", f.Yours);
+        Fact("Your position", f.Yours);
         Fact("Ranking", f.Ranking); Fact("Teams", f.Teams); Fact("Reputation", f.Reputation);
         Fact("Final", f.Final); Fact("Host nation", f.Hosts);
         while (facts.Count > 1 && facts.Sum(q => q.W) > free) facts.RemoveAt(facts.Count - 1);
         // his place stands last where it has room
-        int own = facts.FindIndex(q => q.What == "Your place");
+        int own = facts.FindIndex(q => q.What == "Your position");
         if (own >= 0) { var q = facts[own]; facts.RemoveAt(own); facts.Add(q); }
         foreach (var (what, text, badge, fw) in facts)
         {
@@ -303,7 +303,7 @@ internal static class CompSitePlan
         {
             Under(t, x, ly, w, l.Title, l.Aside);
             var shown = l.Rows.Where(r => r.Who.Is).Take(per).ToList();
-            if (shown.Count == 0 && l.In && f.Settled) T(t, x, ly + head + row / 2 - 9, w, "Nobody yet", 13, Mute);
+            if (shown.Count == 0 && l.In && f.Settled) T(t, x, ly + head + row / 2 - 9, w, "None yet", 13, Mute);
             for (int i = 0; i < shown.Count; i++) Lead(t, shown[i], x, ly + head + i * row, w, row, labels, i > 0);
             ly += head + per * row + gap;
         }
@@ -372,7 +372,7 @@ internal static class CompSitePlan
             var one = games.Count > 0 ? games[0] : null;
             string title = over ? "Latest results" : one == null ? "Next matches" : one.No > 0 ? $"Matchday {one.No}" : one.Round != "" ? one.Round : "Next matches";
             Under(t, cx, HeadH + 11, w0, title, Span(games, f.Today));
-            if (games.Count == 0) { if (f.Settled) T(t, cx, HeadH + 35 + room / 2 - 10, w0, over ? "No match played yet" : "No match arranged", 13.5f, Soft, false, 0); continue; }
+            if (games.Count == 0) { if (f.Settled) T(t, cx, HeadH + 35 + room / 2 - 10, w0, over ? "No match played yet" : "No fixture scheduled", 13.5f, Soft, false, 0); continue; }
             float row = Math.Min(36, room / Math.Max(games.Count, 6));
             for (int i = 0; i < games.Count; i++) Game(t, f, games[i], cx, HeadH + 35 + i * row, w0, row, i > 0);
         }
@@ -427,7 +427,7 @@ internal static class CompSitePlan
         var now = f.Rounds[on];
         if (now.Ties.Count == 0)
         {
-            None(t, w, top + 60, !now.In ? f.Settled ? "Reading the ties\u2026" : "" : now.Said != "" ? $"The teams are not known yet: {now.Said}" : "The teams are not known yet");
+            None(t, w, top + 60, !now.In ? f.Settled ? "Reading the ties\u2026" : "" : now.Said != "" ? $"Teams not decided yet: {now.Said}" : "Teams not decided yet");
             top += 130; body -= 130;
         }
         else { float used = Grid(t, now.Ties, 0, top, iw, body); top += used; body -= used; }
@@ -539,7 +539,7 @@ internal static class CompSitePlan
     {
         float iw = w - 2, top = HeadH + 6, room = h - 2 - top - 6;
         var rows = f.Bosses.Where(b => b.New.Is || b.Old.Is).Take(Math.Max(1, (int)(room / 50))).ToList();
-        if (rows.Count == 0) { if (f.Settled) None(t, w, top + room / 2, f.BossesIn ? "No manager has come or gone" : "Reading\u2026"); return; }
+        if (rows.Count == 0) { if (f.Settled) None(t, w, top + room / 2, f.BossesIn ? "No manager changes" : "Reading\u2026"); return; }
         float row = Math.Min(62, room / rows.Count);
         for (int i = 0; i < rows.Count; i++)
         {

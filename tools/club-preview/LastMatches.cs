@@ -17,7 +17,7 @@ internal static class LastMatches
         yield return ("opened-heat-team", LastMatchCard.Build(Heat(""), W, H));
         { var f = Heat("", true); f.Phase = 2; yield return ("opened-heat-theirs", LastMatchCard.Build(f, W, H)); }
         // a man who hardly played has no map, and as many as can come on in a match
-        { var f = Heat("18"); f.Pic = null; f.Thirds = null; f.Says = ""; f.Empty = "The game has no map of this"; for (int i = 0; i < 7; i++) f.Us.Men.Add(Man(30 + i, i == 3 ? "Bartholomeus van den Heuvel-Oosterhuis" : "Late Change " + i, true)); yield return ("opened-heat-many", LastMatchCard.Build(f, W, H)); }
+        { var f = Heat("18"); f.Pic = null; f.Thirds = null; f.Says = ""; f.Empty = "No map available for this match"; for (int i = 0; i < 7; i++) f.Us.Men.Add(Man(30 + i, i == 3 ? "Bartholomeus van den Heuvel-Oosterhuis" : "Late Change " + i, true)); yield return ("opened-heat-many", LastMatchCard.Build(f, W, H)); }
         yield return ("opened-story", LastMatchCard.Build(Story(), W, H));
         yield return ("opened-story-many", LastMatchCard.Build(Many(), W, H));
         yield return ("opened-story-bare", LastMatchCard.Build(new OpenedFacts { Kind = "story", Us = { Name = "Roda JC Kerkrade", Ink = Yellow }, Them = { Name = "FC Groningen", Ink = Pale } }, W, H));

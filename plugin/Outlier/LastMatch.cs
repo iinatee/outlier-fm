@@ -198,8 +198,8 @@ internal static class LastMatch
     private static bool NoHeat(G g)
     {
         var plot = Plot(g, p => { float k = MathF.Min(g.W / 105f, g.H / 68f), w = 105f * k, h = 68f * k; Lying(p, (g.W - w) / 2f, (g.H - h) / 2f, w, h); });
-        Put(plot, "The game keeps no map of this match", g.W / 2f, g.H / 2f - 40f, g.W, 20f, 14f, Text, TextAnchor.MiddleCenter);
-        Named(g, "WHERE WE PLAYED"); Head(g); Under(g);
+        Put(plot, "No map available for this match", g.W / 2f, g.H / 2f - 40f, g.W, 20f, 14f, Text, TextAnchor.MiddleCenter);
+        Named(g, "HEAT MAP"); Head(g); Under(g);
         return true;
     }
 
@@ -215,7 +215,7 @@ internal static class LastMatch
         return row;
     }
 
-    private const string Attack = "Attacking this way  \u2192";
+    private const string Attack = "Direction of attack  \u2192";
 
     // ---- where a whole team played: ours in the heat map's tile, theirs in the action zones' ----
     private static bool Team(G g)
@@ -237,7 +237,7 @@ internal static class LastMatch
             warm.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(Length.Percent(100f), Length.Percent(100f)));
         }
         KeyFindings.Paint(Layer(plot), (p, r) => Lines(p, 0f, 0f, w, h, picture == null ? Line : Over), g.Around);      // the pitch's lines over it
-        Named(g, ours ? "WHERE WE PLAYED" : LastMatchPlan.WherePlayed(zones == null ? "" : Name(zones, !AtHome(zones)), g.W - 170f));
+        Named(g, ours ? "HEAT MAP" : LastMatchPlan.WherePlayed(zones == null ? "" : Name(zones, !AtHome(zones)), g.W - 170f));
         Steps(g, colour);
         if (row == null || !side.Done || side.Plan.Thirds() is not { } share) return true;
         row.style.paddingLeft = x; row.style.paddingRight = x;
@@ -274,7 +274,7 @@ internal static class LastMatch
     private static bool Passes(G g)
     {
         if (!Net(g, 12f)) return false;
-        Named(g, "HOW WE PASSED"); Caption(g, Attack);
+        Named(g, "PASSING NETWORK"); Caption(g, Attack);
         var row = Under(g);
         if (row == null) return true;
         for (int i = 2; i <= 4; i++)
@@ -289,7 +289,7 @@ internal static class LastMatch
             }, g.Around);
             KeyFindings.Lbl(row, i == 2 ? "some" : i == 3 ? "many" : "most passes", 12.5f, Soft).style.marginRight = 14f;
         }
-        if (g.W >= 400f) KeyFindings.Lbl(row, "At their average places", 12.5f, Soft).style.marginLeft = StyleKeyword.Auto;
+        if (g.W >= 400f) KeyFindings.Lbl(row, "Average positions", 12.5f, Soft).style.marginLeft = StyleKeyword.Auto;
         return true;
     }
 
@@ -529,8 +529,8 @@ internal static class LastMatch
         if (g.Foot == null) return "";
         if (g.Kind == "passpop") return LastMatchPlan.Eleven(Dump.Plain(g.Fm?.text ?? ""));
         if (g.Kind is "zones" or "heat" && g.Match is { Given: false } team && team.Of(g.Kind == "heat" == team.OursHome) is var side && !(side.Done && !side.Any))
-            return side.Done ? side.Plan.Says(g.Kind == "heat") : "";
-        if (g.Kind == "zones") return "How much of the match was played in each third, and by whom.";
+            return side.Done ? side.Plan.Says() : "";
+        if (g.Kind == "zones") return "Share of play in each third";
         if (g.Kind == "heat") return "";
         string all = g.Fm == null ? "" : Dump.Plain(g.Fm.text ?? "");
         return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * 2f / 7.4f), g.Kind == "pass" ? 2 : 0);
@@ -695,7 +695,7 @@ internal static class LastMatch
         float la = us.Count > 0 ? us[^1].Y : 0f, lb = them.Count > 0 ? them[^1].Y : 0f;
         var (ya, yb) = LastMatchPlan.Apart(Y(la), Y(lb), 34f, 17f, g.H - 17f);
         End(plot, x0 + w + 12f, ya, la * maxY, Name(g, home), ours); End(plot, x0 + w + 12f, yb, lb * maxY, Name(g, !home), theirs);
-        Named(g, "WHO HAD THE BETTER CHANCES"); Caption(g, "xG added up, minute by minute");
+        Named(g, "EXPECTED GOALS (XG)"); Caption(g, "Cumulative xG by minute");
         Divide(g);
         return true;
     }
@@ -777,7 +777,7 @@ internal static class LastMatch
         {
             Put(plot, d.Text, d.Ends ? d.X - 11f : d.X + 11f, d.Y, 110f, 16f, 12f, Strong, d.Ends ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, true);
         }
-        Named(g, "WHO WAS ON TOP"); Key(g, home);
+        Named(g, "MOMENTUM"); Key(g, home);
         return true;
     }
 
@@ -900,13 +900,13 @@ internal static class LastMatch
             if (!(shots[i] > 0f)) continue;
             var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool one = tall < 48f;       // the goal line's areas: one line, two touched the goal
             string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
-            if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : " \u00B7 " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
+            if (one) { Put(plot, (i == 12 ? "Long range: " : "") + n + (q == "" ? "" : " \u00B7 " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
             Put(plot, n, x, y - 8f, z.W * k, 24f, 19f, Dot, TextAnchor.MiddleCenter, true);
             Put(plot, q, x, y + 11f, z.W * k, 16f, 12f, Strong, TextAnchor.MiddleCenter);
         }
         if (any == 0) Put(plot, "No shots", c, h / 2f, w, 20f, 14f, Soft, TextAnchor.MiddleCenter);
-        Named(g, "WHERE WE SHOT FROM"); Caption(g, "Their goal at the top");
-        var under = Under(g); if (under != null && most > 0f) KeyFindings.Lbl(under, "Shots from each area, brighter where the xG is higher", 12.5f, Soft);
+        Named(g, "SHOT MAP"); Caption(g, "Their goal at the top");
+        var under = Under(g); if (under != null && most > 0f) KeyFindings.Lbl(under, "Shots by area. Brighter: higher xG", 12.5f, Soft);
         return true;
     }
 

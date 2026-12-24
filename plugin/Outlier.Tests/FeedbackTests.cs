@@ -212,7 +212,7 @@ public class FeedbackRuleTests
 
     // a line the page has no place for would be asked for and never shown; the two left out are meant
     [Fact]
-    public void Every_line_has_its_area_but_four() => Assert.Equal(new[] { "Fouls won per game", "Passes let into your third", "Fouls per game", "Clean sheets" },
+    public void Every_line_has_its_area_but_four() => Assert.Equal(new[] { "Fouls won per game", "Passes conceded in your defensive third", "Fouls per game", "Clean sheets" },
         TeamFiguresRule.With.Concat(TeamFiguresRule.Without).Where(n => FeedbackRule.Together(Array.Empty<TeamFigure>(), new[] { (n, new Spoke { Value = 1 }) }).Count == 0).Select(n => n.Name));
 
     [Theory, InlineData("5-2-2-1 DM AM", 4), InlineData("4-2-3-1 DM AM Wide", 4), InlineData("4-4-2", 3), InlineData("4-4", 0), InlineData("", 0), InlineData("Custom", 0)]

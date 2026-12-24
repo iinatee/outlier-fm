@@ -46,9 +46,9 @@ internal static class ScoreRule
         R("CS", "CleanSheetsPer90", "Clean sheets", Keeper, "CS"),
 
         R("npxG", "NonPenaltyExpectedGoalsPer90", "Non-pen. xG"), R("G", "GoalsPer90", "Goals"), R("SoT", "ShotsOnTargetPer90", "On target"),
-        R("Ast", "AssistsPer90", "Assists"), R("CC", "ChancesCreatedPer90", "Chances made"), R("OKP", "OpenPlayKeyPassesPer90", "Open-play KP"),
-        R("CrA", "OpenPlayCrossesAttemptedPer90", "Crosses tried"), R("Lost", "PossessionLostPer90", "Poss. lost", low: true),
-        R("FW", Season + "FoulsAgainstPer90", "Fouls won"), R("PrsA", "PressuresAttemptedPer90", "Pressures tried"),
+        R("Ast", "AssistsPer90", "Assists"), R("CC", "ChancesCreatedPer90", "Chances created"), R("OKP", "OpenPlayKeyPassesPer90", "Open-play KP"),
+        R("CrA", "OpenPlayCrossesAttemptedPer90", "Crosses attempted"), R("Lost", "PossessionLostPer90", "Poss. lost", low: true),
+        R("FW", Season + "FoulsAgainstPer90", "Fouls won"), R("PrsA", "PressuresAttemptedPer90", "Pressures attempted"),
         R("Spr", "SprintsPer90", "Sprints"), R("Dist", "DistanceRanPer90", "Distance"),
         R("Tck%", Season + "TackleCompletionPercentage", "Tackle %"), R("KTck", "KeyTacklesPer90", "Key tackles"),
         R("Clr", "ClearancesPer90", "Clearances", Both), R("Blk", "BlocksPer90", "Blocks"), R("KHdr", "KeyHeadersPer90", "Key headers"),
@@ -87,8 +87,8 @@ internal static class ScoreRule
 
     internal static readonly string[] Names =
     {
-        "Finishing", "Creating", "Crossing", "Passing", "On the ball", "Pressing and running", "Winning it back", "Guarding the box", "In the air", "Discipline",
-        "Shot stopping", "With the ball", "Reliability", "Handling", "Keeping them out", "Off the line",
+        "Finishing", "Creating", "Crossing", "Passing", "Ball carrying", "Pressing and work rate", "Winning possession", "Defending the box", "Aerial", "Discipline",
+        "Shot stopping", "Distribution", "Reliability", "Handling", "Preventing goals", "Sweeping",
     };
 
     internal sealed class Fig

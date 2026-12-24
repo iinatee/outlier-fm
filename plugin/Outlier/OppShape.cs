@@ -334,7 +334,7 @@ internal static class OppShape
         s.flexDirection = FlexDirection.Column;
         var cap = Row(_root);
         cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.flexShrink = 0;
-        var t = Lbl(cap, "HOW THEY MIGHT LINE UP", 14, Soft, true);
+        var t = Lbl(cap, "EXPECTED LINE-UP", 14, Soft, true);
         t.style.letterSpacing = 1.2f; t.style.flexGrow = 1;
         _body = new VisualElement();
         _body.style.flexGrow = 1; _body.style.flexDirection = FlexDirection.Column;
@@ -717,9 +717,9 @@ internal static class OppShape
         rule.style.height = 1; rule.style.marginTop = 8; rule.style.marginBottom = RuleH - 9; rule.style.backgroundColor = Line; rule.style.flexShrink = 0;
         _body.Add(rule);
         float nameW = w - MinCol - ChanceCol;
-        Table(_body, "With the ball", with, true, nameW, shown);
+        Table(_body, "In possession", with, true, nameW, shown);
         var gap = new VisualElement(); gap.style.height = TableGap; gap.style.flexShrink = 0; _body.Add(gap);
-        Table(_body, "Without the ball", without, false, nameW, shown);
+        Table(_body, "Out of possession", without, false, nameW, shown);
 
         _drawn = f.Sig(); _builds++;
         _tintVer = ClubTint.Version;
@@ -868,7 +868,7 @@ internal static class OppShape
                 string label = League.Measures[at].Label;
                 i.Row(label.EndsWith("%") ? $"Their best {LowerFirst(label)}" : $"Their most {LowerFirst(label)} a 90", Num(v), Text);
             }
-            if (h.Best >= 0) i.Row("Stands highest in", $"{League.Measures[h.Best].Label}, {OppPlan.Nth(Math.Min(99, h.Pct))} percentile");
+            if (h.Best >= 0) i.Row("Highest percentile", $"{League.Measures[h.Best].Label}, {OppPlan.Nth(Math.Min(99, h.Pct))} percentile");
             if (h.Score is { } sc) i.Row("Data score", sc.ToString(CultureInfo.InvariantCulture));
             if (h.Mins >= 0) i.Row("Minutes", h.Mins.ToString("#,0", CultureInfo.InvariantCulture));
             var note = new List<string>();
@@ -937,12 +937,12 @@ internal static class OppShape
 
     private static Tip.Info ShapeTip(OppPlan.Shape s, bool ball, bool marked)
     {
-        var i = new Tip.Info { Title = s.Name + (ball ? " with the ball" : " without the ball"), Accent = Hex(0x9DB9DA) };
-        i.Row("Their minutes in it", float.IsNaN(s.Min) ? "-" : s.Min.ToString("0", CultureInfo.InvariantCulture) + $"  ({Math.Round(s.Share * 100):0}%)");
+        var i = new Tip.Info { Title = s.Name + (ball ? " in possession" : " out of possession"), Accent = Hex(0x9DB9DA) };
+        i.Row("Minutes used", float.IsNaN(s.Min) ? "-" : s.Min.ToString("0", CultureInfo.InvariantCulture) + $"  ({Math.Round(s.Share * 100):0}%)");
         if (ball && !float.IsNaN(s.Starts)) i.Row("Matches started in it", s.Starts.ToString("0", CultureInfo.InvariantCulture));
-        i.Row(ball ? "Clear-cut chances made" : "Clear-cut chances against them", float.IsNaN(s.Ccc) ? "-" : s.Ccc.ToString("0", CultureInfo.InvariantCulture));
+        i.Row(ball ? "Clear-cut chances created" : "Clear-cut chances against them", float.IsNaN(s.Ccc) ? "-" : s.Ccc.ToString("0", CultureInfo.InvariantCulture));
         i.Row("A 90", s.Rated ? OppPlan.Rate(s.Per90) : $"under {OppPlan.MinMinutes:0} minutes: not rated");
-        if (marked) i.Row(ball ? "Most chances made a 90" : "Most chances let in a 90", "of their shapes with 90+ minutes");
+        if (marked) i.Row(ball ? "Most chances created per 90" : "Most chances conceded per 90", "of their shapes with 90+ minutes");
         return i;
     }
 }

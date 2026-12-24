@@ -171,7 +171,7 @@ internal static class ReportPlan
         if (f.Days != "") Beside(t, w, "Next match", f.Days);
         const float lx = 146;
         float lw = iw - lx - 14, ty = HeadH + 10 + give * 0.6f;
-        if (m == null) T(t, 16, ty + 40, iw - 32, f.Settled ? "No match arranged" : "", 14, Soft, false, 0);
+        if (m == null) T(t, 16, ty + 40, iw - 32, f.Settled ? "No fixture scheduled" : "", 14, Soft, false, 0);
         else
         {
             var kit = m.Home || m.Neutral && f.Away == null ? f.Home ?? f.Away : f.Away ?? f.Home;
@@ -341,7 +341,7 @@ internal static class ReportPlan
 
     private static void LineUp(Bx page, ReportFacts f, float x, float y, float w, float h)
     {
-        const string title = "How they might line up";
+        const string title = "Expected line-up";
         var t = TileAt(page, "eleven", x, y, w, h, title);
         if (f.Shape != "") Beside(t, w, title, f.Shape, Txt, true, 13.5f);
         float pw = w - 2 - 30, ph = h - 2 - HeadH - 30;
@@ -390,7 +390,7 @@ internal static class ReportPlan
 
     private static void Play(Bx page, ReportFacts f, float x, float y, float w, float h)
     {
-        const string title = "How they play";
+        const string title = "Playing style";
         var t = TileAt(page, "play", x, y, w, h, title);
         if (f.With.Count + f.Without.Count > 0) Beside(t, w, title, "This season");
         float iw = w - 2, give = Math.Max(0, (h - 312) / 7), my = HeadH + 14 + give, mid = my + 26;
@@ -419,8 +419,8 @@ internal static class ReportPlan
         float ry = sy + 57 + give;
         Hair(t, 16, ry, iw - 32, 0.1f);
         float tw = (iw - 32 - 32) / 2, ty = ry + 8 + give / 2, room = h - 2 - ty - 8;
-        Shapes(t, "With the ball", "Chances /90", f.With, true, f.Settled, 16, ty, tw, room);
-        Shapes(t, "Without the ball", "Against /90", f.Without, false, f.Settled, 16 + tw + 32, ty, tw, room);
+        Shapes(t, "In possession", "Chances /90", f.With, true, f.Settled, 16, ty, tw, room);
+        Shapes(t, "Out of possession", "Against /90", f.Without, false, f.Settled, 16 + tw + 32, ty, tw, room);
     }
 
     private static void Shapes(Bx t, string name, string last, List<OppPlan.Shape> all, bool ball, bool settled, float x, float y, float w, float h)
@@ -437,7 +437,7 @@ internal static class ReportPlan
         for (int i = 0; i < n; i++)
         {
             var s = all[i]; bool top = i == 0; uint ink = top ? White : Soft;
-            var b = t.Add(new Bx { X = x, Y = y + head + i * row, W = w, H = row - 1, TipTitle = s.Name + (ball ? " with the ball" : " without the ball"), Tip = About(s, ball, s == most) });
+            var b = t.Add(new Bx { X = x, Y = y + head + i * row, W = w, H = row - 1, TipTitle = s.Name + (ball ? " in possession" : " out of possession"), Tip = About(s, ball, s == most) });
             float mid = (row - 1) / 2;
             float nw = w - mins - rate + 8;
             // "4-2-3-1 DM AM Wide Asymmetric (R)": on two lines, not cut
@@ -450,11 +450,11 @@ internal static class ReportPlan
 
     private static List<(string, string)> About(OppPlan.Shape s, bool ball, bool most)
     {
-        var o = new List<(string, string)> { ("Their minutes in it", float.IsNaN(s.Min) ? "-" : $"{s.Min.ToString("0", Inv)}  ({Math.Round(s.Share * 100):0}%)") };
+        var o = new List<(string, string)> { ("Minutes used", float.IsNaN(s.Min) ? "-" : $"{s.Min.ToString("0", Inv)}  ({Math.Round(s.Share * 100):0}%)") };
         if (ball && !float.IsNaN(s.Starts)) o.Add(("Matches started in it", s.Starts.ToString("0", Inv)));
-        o.Add((ball ? "Clear-cut chances made" : "Clear-cut chances against them", float.IsNaN(s.Ccc) ? "-" : s.Ccc.ToString("0", Inv)));
+        o.Add((ball ? "Clear-cut chances created" : "Clear-cut chances against them", float.IsNaN(s.Ccc) ? "-" : s.Ccc.ToString("0", Inv)));
         o.Add(("A 90", s.Rated ? OppPlan.Rate(s.Per90) : $"under {OppPlan.MinMinutes:0} minutes: not rated"));
-        if (most) o.Add((ball ? "Most chances made a 90" : "Most chances let in a 90", "of their shapes with 90+ minutes"));
+        if (most) o.Add((ball ? "Most chances created per 90" : "Most chances conceded per 90", "of their shapes with 90+ minutes"));
         return o;
     }
 
@@ -597,7 +597,7 @@ internal static class ReportPlan
     {
         var o = new List<(string, string)> { ("Theirs", Figure(q.Value)) };
         if (!double.IsNaN(q.Mean)) o.Add(("League average", Figure(q.Mean)));
-        if (q.Less) o.Add(("", "Less is better"));
+        if (q.Less) o.Add(("", "Lower is better"));
         return o;
     }
 

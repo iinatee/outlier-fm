@@ -47,7 +47,7 @@ COLUMNS = {
     'olr-md-distance': ('Distance', 'performance', 'binding.Stats.DistanceRan', 0, 'distance', PLAYER),
     'olr-md-goals': ('Goals', 'goals', 'binding.Goals', 0, 'count', {'number': ('binding.Goals', 0), 'rating': ('binding.MatchRating', 0)}),
     'olr-md-assists': ('Assists', 'assists', 'binding.Assists', 0, 'count', {'number': ('binding.Assists', 0), 'rating': ('binding.MatchRating', 0)}),
-    'olr-md-says': ('What stands out', 'performance', '', 0, 'text', {'words': ('binding.Performance', 0)}),
+    'olr-md-says': ('Key stats', 'performance', '', 0, 'text', {'words': ('binding.Performance', 0)}),
     'olr-md-mood': ('Mood', 'body-language', '', 0, 'mood', PLAYER),
     'olr-md-form': ('Form', 'form', 'binding.Person.LastFiveMatchesForm.LastFiveMatchesRating', 0, 'form', PLAYER),
     'olr-md-season': ('Season', 'last-five-matches-rating', 'binding.Person.averagerating', 0, 'season', {'value': ('binding.Person.averagerating', 0)}),

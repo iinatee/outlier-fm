@@ -96,7 +96,7 @@ public class HomePlanTests
         Assert.True(Array.IndexOf(said, "NAC") < Array.IndexOf(said, "Roda JC Kerkrade"));
         g = f.Games.Last(q => q.Opp.Name == "NAC");
         Assert.Contains("12th in the Eredivisie, 8 points", HomePlan.Known(f, g));
-        Assert.Contains("You won the last one 3 - 0 on 5 September", HomePlan.Known(f, g));
+        Assert.Contains("Last meeting: won 3 - 0 on 5 September", HomePlan.Known(f, g));
     }
 
     // Nathan's picture of 0.18.0: "Chance", "Out" and "In" in the week, for "Chance Creation", "Out of Possession" and "In Possession"
@@ -150,7 +150,7 @@ public class HomePlanTests
         {
             string[] Said(HomeFacts f) => All(HomePlan.Build(f, d, 2061, 889)).Where(b => b.Text != null).Select(b => b.Text).ToArray();
             Assert.DoesNotContain(Said(new HomeFacts()), s => s.StartsWith("No"));
-            Assert.Contains("No match arranged", Said(new HomeFacts { Settled = true }));
+            Assert.Contains("No fixture scheduled", Said(new HomeFacts { Settled = true }));
         }
     }
 
@@ -171,11 +171,11 @@ public class HomePlanTests
     public void TheLastMeetingIsSaidInWords()
     {
         var f = Homes.Days();
-        Assert.Equal(("Eredivisie at Euroborg", "You won the last one 2 - 1, on 1 May"), HomePlan.About(f));
+        Assert.Equal(("Eredivisie at Euroborg", "Last meeting: won 2 - 1, on 1 May"), HomePlan.About(f));
         f.Meeting.Score = "1 - 3"; f.Meeting.Result = -1; f.Meeting.Day = "28/12/2032";
-        Assert.Equal("They won the last one 3 - 1, on 28 December 2032", HomePlan.About(f).Before);
+        Assert.Equal("Last meeting: lost 1 - 3, on 28 December 2032", HomePlan.About(f).Before);
         f.Meeting.Score = "0 - 0"; f.Meeting.Result = 0;
-        Assert.Equal("The last one ended 0 - 0, on 28 December 2032", HomePlan.About(f).Before);
+        Assert.Equal("Last meeting: 0 - 0, on 28 December 2032", HomePlan.About(f).Before);
         Assert.Equal("In 3 days", HomePlan.InDays(f));
         f.Today = (2033, 10, 8); Assert.Equal("Tomorrow", HomePlan.InDays(f));
         f.Today = (2033, 10, 9); Assert.Equal("Today", HomePlan.InDays(f));
@@ -252,7 +252,7 @@ public class HomePlanTests
         Assert.Equal(new[] { "Dearer", "Soon", "Signed", "Next" }, m.Ends.Select(e => e.P.Name));
         Assert.Equal(new[] { true, true, false, false }, m.Ends.Select(e => e.Soon));
         Assert.Equal("June 2034", m.Ends[0].When); Assert.EndsWith("p/w", m.Ends[0].Wage);
-        Assert.StartsWith("Loss", m.ForecastSaid); Assert.Equal("In debt", m.BalanceSaid); Assert.DoesNotContain("-", m.Forecast);
+        Assert.StartsWith("Projected loss", m.ForecastSaid); Assert.Equal("Overdrawn", m.BalanceSaid); Assert.DoesNotContain("-", m.Forecast);
         Assert.Equal(("2", -1), (m.Deals[0].Value, m.Deals[0].Good)); Assert.Equal("Closed", m.Deals[1].Value); Assert.Equal(2, m.Deals.Count);
         Assert.Equal(new[] { 1, -1, 1, 1, 0, -1 }, m.Mood.Select(q => q.Good)); Assert.Equal("June 2036", m.Mood[4].Value);
         string mark = HomeFill.Mark(m); f.ToAnswer = 1; HomeFill.Boardroom(m, f, r); Assert.NotEqual(mark, HomeFill.Mark(m));

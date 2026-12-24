@@ -477,12 +477,12 @@ internal static class ManagerPlan
 
     private static List<Bit>[] Other(Facts f)
     {
-        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Concat(f.Knowledge).Any(x => x.Key) ? "Edge line = key for the job" : ""), Abilities(f) };
+        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Concat(f.Knowledge).Any(x => x.Key) ? "Edge line: key attribute for the job" : ""), Abilities(f) };
         var roles = Best(f.Roles, 3);
-        if (roles.Count > 0) { a.Add(Gap(6)); a.Add(Head("Suited to")); a.Add(new Bit { Kind = K.Roles, Attrs = roles }); }
+        if (roles.Count > 0) { a.Add(Gap(6)); a.Add(Head("Suitable roles")); a.Add(new Bit { Kind = K.Roles, Attrs = roles }); }
         a.Add(Gap(6)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
 
-        var b = new List<Bit> { Head("How they play") };
+        var b = new List<Bit> { Head("Playing style") };
         b.Add(new Bit { Kind = K.Pitches, A = f.Text("PreferredFormationString"), B = f.Text("PreferredOutOfPossessionFormationString") });
         b.Add(Gap(9));
         b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("Mentality", V(f, "PreferredMentality")), Cell("Pressing", V(f, "PreferredPressing")), Cell("Marking", V(f, "PreferredMarking"))));
@@ -491,27 +491,27 @@ internal static class ManagerPlan
         b.Add(new Bit
         {
             Kind = K.Split, Fill = true,
-            Left = new() { new Bit { Kind = K.Sub, A = "Tends to" }, Lines(f.Tends, Green, f) },
-            Right = new() { new Bit { Kind = K.Sub, A = "Tends not to" }, Lines(f.TendsNot, Red, f) },
+            Left = new() { new Bit { Kind = K.Sub, A = "Preferred" }, Lines(f.Tends, Green, f) },
+            Right = new() { new Bit { Kind = K.Sub, A = "Avoided" }, Lines(f.TendsNot, Red, f) },
         });
 
         var c = Deals(f, 15);
         var (left, right) = SetPieces(f);
         if (left.Count + right.Count > 0) { c.Add(Gap(15)); c.Add(Head("Set pieces")); c.Add(Split(new() { Rows(left) }, new() { Rows(right) })); }
         string bond = V(f, "RelationshipWithHuman.RelationshipString"), opinion = f.Text("RelationshipWithHuman.OpinionOfHuman");
-        c.Add(Gap(15)); c.Add(Head("With you"));
+        c.Add(Gap(15)); c.Add(Head("Relationship with you"));
         c.Add(Rows(new[] { new[] { "Relationship", bond } }.Concat(opinion == "" ? Array.Empty<string[]>() : new[] { new[] { "Opinion", opinion } })));
         Story(f, c, 15);
 
         var d = new List<Bit> { Head("Career", f.Career.Count == 0 ? "" : Count(f.Num("NumberOfClubsManaged"), "club managed", "clubs managed")) };
-        d.Add(new Bit { Kind = K.Jobs, Most = 9, Rows = f.Career.Select(j => new[] { j.Years, j.Club, j.Role }).ToList(), Tags = f.Career.Select(j => j.Tag).ToList(), A = f.Settled ? "Nothing on record" : "" });
+        d.Add(new Bit { Kind = K.Jobs, Most = 9, Rows = f.Career.Select(j => new[] { j.Years, j.Club, j.Role }).ToList(), Tags = f.Career.Select(j => j.Tag).ToList(), A = f.Settled ? "No data" : "" });
         Honours(f, d, 15);
         return new[] { a, b, c, d };
     }
 
     private static List<Bit>[] Own(Facts f)
     {
-        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Any(x => x.Key) ? "Edge line = key for the job" : ""), Abilities(f) };
+        var a = new List<Bit> { Head("Attributes", f.Coaching.Concat(f.Mental).Any(x => x.Key) ? "Edge line: key attribute for the job" : ""), Abilities(f) };
         a.Add(Gap(7)); a.Add(Head("Person")); a.Add(Rows(Person(f)));
         var far = new List<string[]>();
         void Far(string what, string v) { if (v != "" && v != "-") far.Add(new[] { what, v }); }
@@ -519,21 +519,21 @@ internal static class ManagerPlan
         Far("Nations led", Whole(f.Num("NumberOfNationsManaged")));
         Far("Earned", Cash(f, "HumanTotalCareerEarnings"));
         double days = f.Num("HumanTotalGameDays");
-        Far("Time in game", days > 0 ? Count(days, "day", "days") : "");
-        if (far.Count > 0) { a.Add(Gap(7)); a.Add(Head("So far")); a.Add(Rows(far)); }
+        Far("Days managed", days > 0 ? Count(days, "day", "days") : "");
+        if (far.Count > 0) { a.Add(Gap(7)); a.Add(Head("Career totals")); a.Add(Rows(far)); }
 
-        var b = new List<Bit> { Head("How you play") };
+        var b = new List<Bit> { Head("Playing style") };
         b.Add(Figures(false, Cell("Style", V(f, "MostLikelyTacticalStyle")), Cell("In possession", V(f, "PreferredFormationString")), Cell("Out of possession", V(f, "PreferredOutOfPossessionFormationString"))));
-        b.Add(Gap(17)); b.Add(Head("Known for", f.Known.Count > 0 ? f.Known.Count.ToString(CultureInfo.InvariantCulture) : ""));
+        b.Add(Gap(17)); b.Add(Head("Reputation", f.Known.Count > 0 ? f.Known.Count.ToString(CultureInfo.InvariantCulture) : ""));
         b.Add(new Bit { Kind = K.Known, Fill = true, Tags = f.Known.ToList(), A = f.Settled ? "Nothing yet" : "" });
 
         var c = Deals(f, 17);
         c.Add(Gap(17)); c.Add(Head("Closest relationships", f.Ties.Count > 7 ? $"{f.Ties.Count} people" : ""));
-        c.Add(new Bit { Kind = K.Ties, Most = 7, Rows = f.Ties.Select(t => new[] { t.Name, t.Text }).ToList(), Tags = f.Ties.Select(t => t.Tag).ToList(), A = f.AllIn ? "None yet" : "" });
+        c.Add(new Bit { Kind = K.Ties, Most = 7, Rows = f.Ties.Select(t => new[] { t.Name, t.Text }).ToList(), Tags = f.Ties.Select(t => t.Tag).ToList(), A = f.AllIn ? "None" : "" });
         Story(f, c, 17);
 
         var clubs = f.Seasons.Select(s => s.Club).Where(x => x != "").Distinct().ToList();
-        var d = new List<Bit> { Head("Season by season", clubs.Count == 1 ? clubs[0] : "") };
+        var d = new List<Bit> { Head("Season history", clubs.Count == 1 ? clubs[0] : "") };
         d.Add(new Bit { Kind = K.Feats, Most = 9, Rows = f.Seasons.Select(s => new[] { s.Year, SeasonText(s, clubs.Count > 1), Ended(s, f.Today), Haul(s) }).ToList(), A = f.Settled ? "No season yet" : "" });
         Honours(f, d, 17);
         return new[] { a, b, c, d };
@@ -550,7 +550,7 @@ internal static class ManagerPlan
             int level = Ladder(badge);
             string study = f.Num("CoachingBadges.IsTakingCoachingCourse") > 0 ? f.Text("CoachingBadges.CoachingQualificationStudyString") : "";
             right.Add(Gap(4)); right.Add(new() { Kind = K.Sub, A = "Qualification" });
-            right.Add(new() { Kind = K.Ladder, A = badge, B = study != "" ? study : level == Badges ? "The highest there is" : "", Most = level });
+            right.Add(new() { Kind = K.Ladder, A = badge, B = study != "" ? study : level == Badges ? "Highest level" : "", Most = level });
         }
         return Split(left, right);
     }
@@ -570,7 +570,7 @@ internal static class ManagerPlan
         var l = new List<string[]>();
         void Add(string what, string v) { if (v != "") l.Add(new[] { what, v }); }
         Add("Personality", V(f, "Personality"));
-        if (!f.Own) Add("With the media", V(f, "MediaHandling"));
+        if (!f.Own) Add("Media relationship", V(f, "MediaHandling"));
         Add("Languages", Languages(V(f, "LanguagesSpokenText"), f.Own ? 40 : 52));
         // the header of your own has no room for them
         string caps = f.Text("InternationalCapsAndGoalsString");
@@ -644,7 +644,7 @@ internal static class ManagerPlan
     private static void Honours(Facts f, List<Bit> d, float gap)
     {
         d.Add(Gap(gap)); d.Add(Head("Honours", Tally(f)));
-        d.Add(new Bit { Kind = K.Feats, Fill = true, Rows = Grouped(f.Feats).Select(x => new[] { x.Year > 0 ? x.Year.ToString(CultureInfo.InvariantCulture) : "", x.Text, x.Times > 1 ? "x" + x.Times : "", "" }).ToList(), A = f.AllIn ? "None yet" : "" });
+        d.Add(new Bit { Kind = K.Feats, Fill = true, Rows = Grouped(f.Feats).Select(x => new[] { x.Year > 0 ? x.Year.ToString(CultureInfo.InvariantCulture) : "", x.Text, x.Times > 1 ? "x" + x.Times : "", "" }).ToList(), A = f.AllIn ? "None" : "" });
     }
 
     // FM's texts carry their links inside: "\x01<data>\x02Arsenal\x01 legend \x01<data>\x02Mikel Arteta\x01 was born": the words, all of
@@ -708,7 +708,7 @@ internal static class ManagerPlan
     }
 
     private static Bit Lines(List<Attr> l, uint ink, Facts f) =>
-        new() { Kind = K.Lines, Ink = ink, Rows = l.Where(x => x.Text != "").Select(x => new[] { x.Text }).ToList(), A = f.Settled ? "Nothing noted" : "" };
+        new() { Kind = K.Lines, Ink = ink, Rows = l.Where(x => x.Text != "").Select(x => new[] { x.Text }).ToList(), A = f.Settled ? "None" : "" };
 
     internal static List<Attr> Best(List<Attr> roles, int n) => roles.Where(r => r.Name != "" && r.Value > 0).GroupBy(r => r.Name).Select(g => g.First()).OrderByDescending(r => r.Value).Take(n).ToList();
 

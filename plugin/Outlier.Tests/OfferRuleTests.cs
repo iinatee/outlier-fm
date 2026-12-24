@@ -120,9 +120,9 @@ public class OfferRuleTests
     }
 
     [Theory]
-    [InlineData(1, true, false, 0, false, "answered with new terms")] [InlineData(1, false, false, 0, false, "Waiting for B to answer")] [InlineData(3, false, false, 1, false, "said yes to the fee")]
-    [InlineData(8, false, false, 2, false, "contract talks")] [InlineData(9, false, false, 2, false, "work permit")] [InlineData(11, false, false, 3, false, "said yes to the contract")]
-    [InlineData(12, false, false, 3, false, "Everything is agreed")] [InlineData(13, false, false, 2, true, "said no")] [InlineData(4, false, false, 0, true, "off the table")]
+    [InlineData(1, true, false, 0, false, "answered with new terms")] [InlineData(1, false, false, 0, false, "Waiting for B to answer")] [InlineData(3, false, false, 1, false, "accepted the fee")]
+    [InlineData(8, false, false, 2, false, "contract talks")] [InlineData(9, false, false, 2, false, "work permit")] [InlineData(11, false, false, 3, false, "accepted the contract")]
+    [InlineData(12, false, false, 3, false, "Deal agreed")] [InlineData(13, false, false, 2, true, "rejected the contract")] [InlineData(4, false, false, 0, true, "withdrawn")]
     public void What_is_happening_comes_from_fms_number(int code, bool answer, bool _, int step, bool over, string says)
     {
         var d = new Dealing { In = true, Code = code, Answer = answer, Club = new Named("B") };

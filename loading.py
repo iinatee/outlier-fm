@@ -110,7 +110,7 @@ def progress_box(ctx):
     bg, box = (one(t, 'Background'), one(t, 'ProcessingPanel')) if t else (None, None)
     if None in (bg, box) or dt is None: print('SKIP: progress box: parts not found'); return None
     t.add_class(bg, 'olr-loadgame'); t.add_class(box, 'olr-loadgame-panel'); _art(t, bg, 1767000201)
-    mark(t, dt, dr, box, 1767000231, 'One moment'); slot(t, box, 1767000241, 'olr-loader-small', 'olr-loader-corner')
+    mark(t, dt, dr, box, 1767000231, 'Please wait'); slot(t, box, 1767000241, 'olr-loader-small', 'olr-loader-corner')
     t.save()
     return 'backdrop, card, wordmark, move'
 

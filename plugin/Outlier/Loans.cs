@@ -359,7 +359,7 @@ internal static class Loans
 
         var statuses = new[] { "On track", "Behind", "At risk", "Not playing", "Unknown" };
         var colA = Col(1.25f);
-        Caption(colA, _count > ps.Count ? $"LOANS AT A GLANCE · {ps.Count} OF {_count} PLAYERS" : $"LOANS AT A GLANCE · {ps.Count} PLAYERS");
+        Caption(colA, _count > ps.Count ? $"LOANS SUMMARY · {ps.Count} OF {_count} PLAYERS" : $"LOANS SUMMARY · {ps.Count} PLAYERS");
         var counts = Row(colA);
         counts.style.alignItems = Align.Center; counts.style.flexWrap = Wrap.Wrap;
         foreach (var st in statuses)
@@ -407,7 +407,7 @@ internal static class Loans
         Stat(figs, float.IsNaN(avg) ? "-" : avg.ToString("0.00", CultureInfo.InvariantCulture), "avg rating", Text, false);
         Stat(figs, apps.ToString("0", CultureInfo.InvariantCulture), "games", Text, false);
         Stat(figs, ga.ToString("0", CultureInfo.InvariantCulture), "goals + assists", Text, false);
-        Stat(figs, $"{playing}/{ps.Count}", "have played", Text, false);
+        Stat(figs, $"{playing}/{ps.Count}", "played", Text, false);
 
         Divider();
         var attention = ps.Where(p => p.Status is "At risk" or "Not playing" or "Behind" || p.Flags.Count > 0)
@@ -521,7 +521,7 @@ internal static class Loans
 
         var top = Row(box);
         top.style.alignItems = Align.Center;
-        var cap = Lbl(top, "LOAN CHECK", 11, Muted, true);
+        var cap = Lbl(top, "LOAN STATUS", 11, Muted, true);
         cap.style.letterSpacing = 1.2f;
         Fill(Lbl(top, "", 1, Muted));
         var pill = Lbl(top, st.ToUpperInvariant(), 11, sc, true);

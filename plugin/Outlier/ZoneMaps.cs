@@ -566,7 +566,7 @@ internal static class ZoneMaps
         string head = said.ToUpperInvariant();
         if (z.Title.text != head) z.Title.text = head;                                  // FM may write its own again
         if (z.Name.style.display.keyword != StyleKeyword.Undefined || z.Name.style.display.value != DisplayStyle.None) z.Name.style.display = DisplayStyle.None;
-        if (shares is { } all) z.Says.text = (all ? "Share in each part of the pitch" : "In each part of the pitch") + ", attacking right  \u2192";
+        if (shares is { } all) z.Says.text = (all ? "Share by area of the pitch" : "By area of the pitch") + ", attacking right  \u2192";
     }
 
     private const string SaysName = "olr-zone-says";

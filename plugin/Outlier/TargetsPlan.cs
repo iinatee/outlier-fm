@@ -38,7 +38,7 @@ internal static class TargetsPlan
         if (n == null)
         {
             var t = Panel(page, "list", x, y, mid + Space + RightW, body, null);
-            Nothing(t, f.OwnIn ? "No players to go by yet" : Wait(f, "Reading your squad\u2026"), f.OwnIn ? "The positions come from your tactic and your players. They show here once FM has them." : "It takes a moment after a save has loaded.");
+            Nothing(t, f.OwnIn ? "No players yet" : Wait(f, "Reading your squad\u2026"), f.OwnIn ? "The positions come from your tactic and your players. They show here once FM has them." : "It takes a moment after a save has loaded.");
             return page;
         }
         // the plot takes what a short list leaves
@@ -91,7 +91,7 @@ internal static class TargetsPlan
 
     // Player, Found by, Age, Club, Ability, Score, Scouts, Among yours, Value, Wage, Ends
     private static (float X, float W)[] Cols(float w) => Columns(w - 8, 8, 222, 92, 30, -1, 88, 40, 46, 142, 108, 56, 41);
-    private static readonly (string Name, sbyte Align)[] Heads = { ("Player", -1), ("Found by", -1), ("Age", 1), ("Club", -1), ("Ability", -1), ("Score", 1), ("Scouts", 0), ("Among your players", -1), ("Value", 1), ("Wage", 1), ("Ends", 1) };
+    private static readonly (string Name, sbyte Align)[] Heads = { ("Player", -1), ("Found by", -1), ("Age", 1), ("Club", -1), ("Ability", -1), ("Score", 1), ("Scouts", 0), ("Rank in your squad", -1), ("Value", 1), ("Wage", 1), ("Ends", 1) };
 
     // how high the list would be with everyone in it
     private static float Needed(Recruiting f, Need n, List<Prospect> list)
@@ -137,8 +137,8 @@ internal static class TargetsPlan
         {
             if (!f.FoundIn) { T(t, px, under + room / 2 - 10, iw, Wait(f, "Reading what your scouts and the data have found\u2026"), 14, Soft, false, 0); return; }
             float my = under + Math.Max(10, room / 2 - 66);
-            T(t, px, my, iw, "Nobody is on your radar for this position", 16, White, true, 0);
-            t.Add(new Bx { X = px + iw / 2 - 260, Y = my + 30, W = 520, H = 40, Text = n.State >= 2 ? "It needs someone. Set a focus and the scouts\u2019 finds land here." : "It can wait. Set a focus and the scouts\u2019 finds land here.", Size = 13.5f, Ink = Soft, Wrap = true, Align = 0 });
+            T(t, px, my, iw, "No targets for this position", 16, White, true, 0);
+            t.Add(new Bx { X = px + iw / 2 - 260, Y = my + 30, W = 520, H = 40, Text = n.State >= 2 ? "Signing needed. Set a recruitment focus to add targets here." : "Low priority. Set a recruitment focus to add targets here.", Size = 13.5f, Ink = Soft, Wrap = true, Align = 0 });
             Fm(t, px + iw / 2 - 110, my + 74, 220, Do.Focus, f.TeamRef, "Create a Focus", true);
             return;
         }
@@ -149,7 +149,7 @@ internal static class TargetsPlan
         if (!few) return;
         var b = t.Add(new Bx { X = px, Y = under + list.Count * RowH + 12, W = iw, H = 54, Fill = 0x1F2935, Round = 6 });
         T(b, 16, 8, iw - 270, n.Targets.Count == 1 ? "Only one target here" : $"Only {RecruitRule.Count(n.Targets.Count).ToLowerInvariant()} targets here", 14, Txt, true);
-        T(b, 16, 28, iw - 270, "Set a focus for this position and the scouts\u2019 finds land in this list.", 13, Soft);
+        T(b, 16, 28, iw - 270, "Set a recruitment focus for this position to add targets here.", 13, Soft);
         Fm(b, iw - 14 - 200, 10, 200, Do.Focus, f.TeamRef, "Create a Focus");
     }
 
@@ -206,7 +206,7 @@ internal static class TargetsPlan
     {
         bool stars = Scale_(n, v.ByStars).Value;
         var t = Panel(page, "plot", x, y, w, h, null);
-        float at = Pad + Head2(t, Pad, 8, "Quality for the Price") + 12;
+        float at = Pad + Head2(t, Pad, 8, "Quality and Price") + 12;
         at = Choice(t, at, 7, "Data score", !stars, "by:score", Has(n, false), 26);
         at = Choice(t, at, 7, "Scouts\u2019 stars", stars, "by:stars", Has(n, true), 26) + 10;
         var on = n.Targets.Where(p => !double.IsNaN(Of(p, stars)) && p.Value > 0).ToList();
@@ -308,7 +308,7 @@ internal static class TargetsPlan
             T(t, px + iw - right, 54, right, p.HasData ? "Data score" : "Scouts", 12.5f, Soft, false, 1);
         }
 
-        Head3(t, px, 90, iw, "Is It Worth It?");
+        Head3(t, px, 90, iw, "Deal Assessment");
         var rows = RecruitRule.Worth(n, p, f.Purse, f.Today);
         const float top = 114; float rh = Math.Clamp((foot - top - 330) / rows.Count, 28, 35), at = top;
         foreach (var r in rows)
@@ -330,8 +330,8 @@ internal static class TargetsPlan
         var with = n.Own.Where(o => o.HasData && !o.LoanOut).ToList();
         if (p.HasData && with.Count > 0) { v.Against = ((v.Against % with.Count) + with.Count) % with.Count; }
         var o = p.HasData && with.Count > 0 ? with[v.Against] : null;
-        Head3(t, px, at, iw - 120, o != null ? $"Against {o.Last}" : p.HasData ? "On the data" : "Beside your players");
-        if (o != null && with.Count > 1) Words(t, px + iw, at, "Next of yours", "next");
+        Head3(t, px, at, iw - 120, o != null ? $"Against {o.Last}" : p.HasData ? "Data score" : "Compared with your players");
+        if (o != null && with.Count > 1) Words(t, px + iw, at, "Your next player", "next");
         at += 26;
         float room = foot - 12 - at;
         if (p.HasData)
@@ -365,8 +365,8 @@ internal static class TargetsPlan
         }
         else
         {
-            T(t, px, at + 20, iw, "Nothing to go on yet", 15, White, true, 0);
-            T(t, px, at + 44, iw, "Not scouted, and no match figures. A report would settle it.", 13, Soft, false, 0);
+            T(t, px, at + 20, iw, "No data yet", 15, White, true, 0);
+            T(t, px, at + 44, iw, "Not scouted, and no match data.", 13, Soft, false, 0);
         }
 
         float bw = (float)Math.Floor((iw - 24) / 4), bat = px;
@@ -382,8 +382,8 @@ internal static class TargetsPlan
 
     private static void Wanting(Bx t, Recruiting f, Need n, float px, float iw, float foot)
     {
-        Head2(t, px, 12, "What Would Improve You Here");
-        T(t, px, 38, iw, "From your own players and what you can spend", 13, Soft);
+        Head2(t, px, 12, "Requirements for This Position");
+        T(t, px, 38, iw, "Based on your players and budget", 13, Soft);
         float at = 70;
         foreach (var (label, fact, why) in RecruitRule.Wanting(n, f.Purse))
         {

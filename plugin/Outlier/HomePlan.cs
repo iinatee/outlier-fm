@@ -293,7 +293,7 @@ internal static partial class HomePlan
             var p = t.Add(new Bx { X = At(left, pw), Y = y, W = pw, H = 34 });
             p.Add(new Bx { Y = 3, W = 28, H = 28, Face = f.KeyMan });
             T(p, 37, 7, pw - 37, said, 14);
-            p.Add(new Bx { W = pw, H = 34, TipTitle = f.KeyMan.Name, Tip = new() { ("Leads them in", f.KeySaid) }, Card = () => ManCard(f.KeyMan, $"{f.KeySaid} for {Or(s.Team.Brief, s.Team.Name)}") });
+            p.Add(new Bx { W = pw, H = 34, TipTitle = f.KeyMan.Name, Tip = new() { ("Top for", f.KeySaid) }, Card = () => ManCard(f.KeyMan, $"{f.KeySaid} for {Or(s.Team.Brief, s.Team.Name)}") });
             left += pw + 18; room -= pw + 18;
         }
         Missing(t, s, room, y, (w1) => At(left, w1));
@@ -315,7 +315,7 @@ internal static partial class HomePlan
         var p = t.Add(new Bx { X = at(pw), Y = y, W = pw, H = 34 });
         ReportPlan.Cross(p, 0, 9, 16, Loss);
         T(p, 25, 7, pw - 25, said, z);
-        p.Add(new Bx { W = pw, H = 34, TipTitle = "Can't play", Tip = all.Select(o => (o.Name, Or(string.Join(", ", new[] { o.State == 2 ? "doubtful" : "", o.Why }.Where(q => q != "")), "out"))).ToList(), Card = () => OutCard(s) });
+        p.Add(new Bx { W = pw, H = 34, TipTitle = "Unavailable", Tip = all.Select(o => (o.Name, Or(string.Join(", ", new[] { o.State == 2 ? "doubtful" : "", o.Why }.Where(q => q != "")), "out"))).ToList(), Card = () => OutCard(s) });
     }
     internal static string Surname(Absent a) => a.State == 0 ? a.Name : Family(a.Name);
     // "Sem van der Laan": van der Laan
@@ -352,7 +352,7 @@ internal static partial class HomePlan
         {
             var (y, mo, d) = TransferPlan.DateOf(m.Day);
             string turned = string.Join(" - ", m.Score.Split(" - ").Reverse());
-            before = (m.Result > 0 ? $"You won the last one {m.Score}" : m.Result < 0 ? $"They won the last one {turned}" : $"The last one ended {m.Score}")
+            before = (m.Result > 0 ? $"Last meeting: won {m.Score}" : m.Result < 0 ? $"Last meeting: lost {m.Score}" : $"Last meeting: {m.Score}")
                    + (y == 0 ? "" : y == f.Today.Y || f.Today.Y == 0 ? $", on {d} {Months[mo]}" : $", on {d} {Months[mo]} {y}");
         }
         return (where.Trim(), before);
@@ -375,7 +375,7 @@ internal static partial class HomePlan
         var next = f.Next;
         if (next == null)
         {
-            if (f.Settled) { Big(t, x, h / 2 - 44, w, "No match arranged", 40, White, 0); if (f.Window != "") Line(h / 2 + 22, f.Window, 15, Soft); }
+            if (f.Settled) { Big(t, x, h / 2 - 44, w, "No fixture scheduled", 40, White, 0); if (f.Window != "") Line(h / 2 + 22, f.Window, 15, Soft); }
             return;
         }
         var (where, before) = About(f);
@@ -437,7 +437,7 @@ internal static partial class HomePlan
         var men = f.New.Where(m => m.P.Is).Take(2).ToList();
         if (men.Count == 0) return;
         float pw = Math.Min(420, men.Max(PersonW)), y = R((h - 28 - men.Count * 66) / 2) + 8, x = w - 30 - pw;
-        T(t, x, y, pw, "New at the club", 14, Soft);
+        T(t, x, y, pw, "Recent signings", 14, Soft);
         for (int i = 0; i < men.Count; i++) Person(t, men[i], x, y + 28 + i * 66, 58, pw);
     }
 
@@ -503,7 +503,7 @@ internal static partial class HomePlan
         }
         Five(f.Us, false); if (two) Five(f.Opp, true);
         float mx = block + Trim + 6, mw = w - mx - (two ? mx : 14);
-        if (g == null) { T(b, mx, h / 2 - 12, mw, f.Settled ? "No match arranged" : "", 14, Soft, false, 0); return; }
+        if (g == null) { T(b, mx, h / 2 - 12, mw, f.Settled ? "No fixture scheduled" : "", 14, Soft, false, 0); return; }
         string big = last ? g.Score : InDays(f), under = last ? f.Until(g) == 0 ? "Today" : "Yesterday" : Brief(g);
         float z = 38; while (z > 20 && Slim(big, z) > mw) z--;
         Big(b, mx, y + 6 + (53 - z * 1.4f) / 2, mw, big, z, White, 0);
@@ -596,7 +596,7 @@ internal static partial class HomePlan
         Aside(t, c.W, Yours, "This season");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var all = Led(f);
-        if (all.Count == 0) { T(t, 16, HeadH + h / 2 - 10, w - 32, f.Settled ? "Nobody has played yet this season" : "", 14, Soft, false, 0); return; }
+        if (all.Count == 0) { T(t, 16, HeadH + h / 2 - 10, w - 32, f.Settled ? "No appearances yet this season" : "", 14, Soft, false, 0); return; }
         float bw = all.Count == 1 ? w : R(w * 0.355f);
         var top = all[0];
         var b = t.Add(new Bx { Y = HeadH, W = bw, H = h, Fill = Tint(f.Colour, 0.2) });
@@ -645,7 +645,7 @@ internal static partial class HomePlan
         Aside(t, c.W, Yours, "This season");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var all = Led(f);
-        if (all.Count == 0) { T(t, 16, HeadH + h / 2 - 10, w - 32, f.Settled ? "Nobody has played yet this season" : "", 14, Soft, false, 0); return; }
+        if (all.Count == 0) { T(t, 16, HeadH + h / 2 - 10, w - 32, f.Settled ? "No appearances yet this season" : "", 14, Soft, false, 0); return; }
         float pw = w / Math.Max(3, all.Count);
         for (int i = 0; i < all.Count; i++)
         {
@@ -791,7 +791,7 @@ internal static partial class HomePlan
             if (wheel) Wheel(t, spokes, 16, HeadH + (top - d) / 2, d);
             if (data)
             {
-                string say = head != "" ? head : "Your figures beside the league's";
+                string say = head != "" ? head : "Your figures compared with the league";
                 int n = Math.Min(2, ReportPlan.Lines(say, 16, w - tx - 14, true));
                 string more = points.Count > 0 ? ReportPlan.Within(points[0], 13.5f, w - tx - 14, 2) : "Data Hub";
                 int m = ReportPlan.Lines(more, 13.5f, w - tx - 14);

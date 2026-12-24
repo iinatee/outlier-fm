@@ -20,9 +20,9 @@ public class InsightTests
         var early = Tackles(79.5f, 6);
         Assert.Equal(Insight.Kind.Funnel, early.Kind);
         Assert.True(early.Limits);
-        Assert.Equal("In line with the league", early.Chip);
-        Assert.Equal("Clearly better than the league", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
-        Assert.Equal("Clearly worse than the league", Tackles(60f, 30).Chip);
+        Assert.Equal("Average", early.Chip);
+        Assert.Equal("Above league average", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
+        Assert.Equal("Below league average", Tackles(60f, 30).Chip);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class InsightTests
     public void A_lower_is_better_rate_reads_the_right_way_round()
     {
         var p = Insight.Choose("Defensive Efficiency", "Shots Faced per Game", "Opposition Conversion Rate (%)", true, Clubs(12, 2, i => 12, i => 12, 30));
-        Assert.Equal("Clearly better than the league", p.Chip);
+        Assert.Equal("Above league average", p.Chip);
         Assert.Contains("1st of 18", p.Take);
     }
 
@@ -82,14 +82,14 @@ public class InsightTests
         Assert.Equal("1st of 18", with.Chip);      // fewest blocks, best share of the shots
         var without = Insight.Choose("Defending", "Blocks per Game", "Clearances per Game", true, Clubs(2, 11, i => 3, i => 20));
         Assert.Equal(Insight.Kind.Map, without.Kind);
-        Assert.Equal("Rarely tested", without.Chip);
+        Assert.Equal("Few clearances, few blocks", without.Chip);
     }
 
     [Fact]
     public void Pressing_is_a_style_not_a_grade_and_fewer_passes_allowed_is_the_high_press()
     {
         var p = Insight.Choose("Pressing Intensity", "Opposition Passes Per Defensive Action", "Average Defensive Line Height per game (Yards)", true, Clubs(10, 49, i => 12 + i, i => 40));
-        Assert.Equal("High press", p.Chip);
+        Assert.Equal("High line, more pressing", p.Chip);
         Assert.True(float.IsNaN(p.Score));
         Assert.Contains("(lowest)", p.Take);
         Assert.Contains("(highest)", p.Take);
@@ -152,7 +152,7 @@ public class InsightTests
         Assert.Equal((Insight.Kind.Columns, head, "75.0%", 50f), (p.Kind, p.Head, p.Value, p.Base));
         Assert.Equal("1st of 18", p.Chip);
         Assert.Equal(style, float.IsNaN(p.Score));
-        Assert.Contains("150 to 50", p.Take);
+        Assert.Contains("150 for, 50 against", p.Take);
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class InsightTests
         var p = Insight.Choose("Possession", "Possession Lost per Game", "Possession Won per Game", true, Clubs(87, 82.5f, i => 90 + i, i => 82));
         Assert.Equal(("\u22124.5", "1st of 18"), (p.Value, p.Chip));
         var q = Insight.Choose("Shooting", "Expected Goals per Shot", "Shots on Target per Game", true, Clubs(.2f, 12.5f, i => .1f, i => 4 + i * .1f));
-        Assert.Equal("Many good chances", q.Chip);
+        Assert.Equal("Many shots, high quality", q.Chip);
         Assert.True(q.Score > 0.9f);
     }
 
@@ -183,10 +183,10 @@ public class InsightTests
     public void Nobody_is_called_the_best_below_the_average_and_losing_the_ball_less_is_named_for_what_it_is()
     {
         var p = Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(80, 5, 81, 6));
-        Assert.Equal("None of ours above average", p.Chip);
-        Assert.Equal("Keeping the ball", p.BName);
-        Assert.DoesNotContain("possession lost", p.Take);
-        Assert.Equal("Player0 leads ours", Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(5, 90, 81, 6)).Chip);
+        Assert.Equal("All our players below average", p.Chip);
+        Assert.Equal("Possession lost (fewest)", p.BName);
+        Assert.Contains("possession lost (fewest)", p.Take);
+        Assert.Equal("Our highest: Player0", Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(5, 90, 81, 6)).Chip);
     }
 
     [Fact]

@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// "How It Is Working" (Nathan 23 Dec 04:45, on 0.12.0: "size them accordingly and include a little bit of analysis next to the tactic";
+// "Tactic Performance" (Nathan 23 Dec 04:45, on 0.12.0: "size them accordingly and include a little bit of analysis next to the tactic";
 // 04:57 "Build all as drawn": Fm Skin/screens/tactics/v8): beside the pitch on Team Instructions, the team's own figures for the side of
 // the game on show as a pizza (14:19, on 0.14.0: "I think "How it is working" should be a pizza chart"; Fm Skin/screens/tactics/v10), one
 // ring for the league's average, each with its value and the instructions that move it, and under them the shapes that were used. tactics.py leaves an empty place for it on both sides (OlrTeamFigures); FM turns the switch between the two (OlrSides, Fade's
@@ -209,7 +209,7 @@ internal static class TeamFigures
         b.Host.Add(p);
 
         var head = Row(p, 32);
-        var title = new Label("How It Is Working") { pickingMode = PickingMode.Ignore };
+        var title = new Label("Tactic Performance") { pickingMode = PickingMode.Ignore };
         title.AddToClassList("fm-universe-20px"); title.AddToClassList("olr-side-word");
         var ts = title.style; ts.marginLeft = 0; ts.paddingLeft = 0; ts.flexGrow = 1;
         head.Add(title);
@@ -219,7 +219,7 @@ internal static class TeamFigures
         var shapes = OppPlan.Order(r.Used[b.Ball ? 1 : 0]).Take(Shapes).ToList();
         if (lines.Count == 0 && shapes.Count == 0)
         {
-            var none = Lbl(p, r.Body == TeamFiguresRule.Body.Waiting ? "The figures aren't in yet." : "No figures yet: they come with the team's matches.", 13f, Soft);
+            var none = Lbl(p, r.Body == TeamFiguresRule.Body.Waiting ? "No data yet." : "No data until matches are played.", 13f, Soft);
             none.style.whiteSpace = WhiteSpace.Normal; none.style.marginTop = 8;
             return;
         }
@@ -252,7 +252,7 @@ internal static class TeamFigures
             Cell(row, q.Name, q.Name.Length > 17 ? 11f : 13f, ink, 0);
             Cell(row, $"{q.Share * 100:0}%", 13f, ink, Minutes, right: true);
             Cell(row, q.Rated ? OppPlan.Rate(q.Per90) : "-", 13f, ink, Rate, right: true);
-            string whole = b.Ball ? "Clear-cut chances made" : "Clear-cut chances against you";
+            string whole = b.Ball ? "Clear-cut chances created" : "Clear-cut chances against you";
             row.pickingMode = PickingMode.Position;
             Tip.Add(row, (_, _) => new Tip.Info { Title = q.Name }.Row("Minutes", $"{q.Min:#,0}").Row(whole, float.IsNaN(q.Ccc) ? "-" : $"{q.Ccc:0}")
                 .Row("A 90", q.Rated ? OppPlan.Rate(q.Per90) : $"under {OppPlan.MinMinutes:0} minutes"));
@@ -274,7 +274,7 @@ internal static class TeamFigures
         var ink = Ink(of);
         var i = new Tip.Info { Title = line.Name, Accent = ink }.Row("Yours", TeamFiguresRule.Say(line, of.Value), ink);
         if (!double.IsNaN(of.Mean)) i.Row("League average", TeamFiguresRule.Say(line, of.Mean));
-        if (of.Less) i.Note = "Less is better, so a longer slice means less of it.";
+        if (of.Less) i.Note = "Lower is better: a longer slice means a lower figure.";
         return i;
     }
 

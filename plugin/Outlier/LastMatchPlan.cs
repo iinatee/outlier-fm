@@ -57,15 +57,15 @@ internal static class LastMatchPlan
     // The heading over the other team's map, short where their name has no room
     internal static string WherePlayed(string them, float room)
     {
-        string s = $"WHERE {them.Trim().ToUpperInvariant()} PLAYED";
-        return them.Trim() == "" || s.Length * 9.2f > room ? "WHERE THEY PLAYED" : s;
+        string s = $"HEAT MAP: {them.Trim().ToUpperInvariant()}";
+        return them.Trim() == "" || s.Length * 9.2f > room ? "HEAT MAP: OPPOSITION" : s;
     }
 
     // ---- pass map: one line for a pair, both ways together ----
     internal readonly record struct Link(int A, int B, int Level);
 
     // Who the pass map's pop-up shows, in short; FM's own words when they say something else
-    internal static string Eleven(string said) => said.Contains("most minutes together", StringComparison.OrdinalIgnoreCase) ? "We attack to the right. The eleven with most minutes together." : said;
+    internal static string Eleven(string said) => said.Contains("most minutes together", StringComparison.OrdinalIgnoreCase) ? "Attacking right. The eleven with the most minutes together." : said;
 
     // "A v B - League - 18/9/2033": with the result for the v when it is the match on the page, and dots between its parts
     internal static string Match(string line, string home, string away, string result)

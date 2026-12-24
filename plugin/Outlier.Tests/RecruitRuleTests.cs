@@ -84,7 +84,7 @@ public class RecruitRuleTests
         var rows = RecruitRule.Worth(dm, dm.Targets.First(t => t.Score == 76), f.Purse, f.Today);
         Assert.Equal(new[] { "Data score", "Ability", "Price", "Wage", "Contract", "Minutes", "Age" }, rows.Select(r => r.Label));
         Assert.Equal("76, best of 4", rows[0].Fact); Assert.Equal("Better", rows[0].Word);
-        Assert.Equal("Scout first", rows[1].Word);
+        Assert.Equal("Needs report", rows[1].Word);
         Assert.Equal("\u00a36.8M over", rows[2].Word); Assert.Equal(DealRule.Tone.Bad, rows[2].Tone);
         Assert.Equal("To June 2035", rows[4].Fact); Assert.Equal("Some time left", rows[4].Word);
         var bare = Recruits.Sparse();
