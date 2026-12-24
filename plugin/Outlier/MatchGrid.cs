@@ -24,7 +24,7 @@ internal static partial class MatchGrid
 {
     internal const float Side = 14, Gap = 10, Top = 8, Foot = 4, HeadH = 32, LeastW = 2100, LeastH = 700;
     // The least room across, in menu units, for any of the grid's pages over FM's screen: a 16:9 screen has 1,680 and keeps FM's bars, 21:9 has about 2,250
-    internal const float Least = 1900; internal static bool Broad(float w) => w >= Least;
+    internal const float LeastScreen = 1900; internal static bool Broad(float w) => w >= LeastScreen;
     internal const uint Back = 0x10171F, Edging = 0x7891AA, Rule = 0x243040, Grey = 0x8A95A5, Title = 0xA9C4E8, Ink = 0xE3E8EE, Own = 0x4A431D, Nought = 0x5E6A79, Field = 0x3F6690, Good = 0x4CC98A;
     internal const float BackA = 0.965f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);
@@ -189,25 +189,30 @@ internal static partial class MatchGrid
         var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
         Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
         const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
-        // beside a highlight there is no room for all of them: what matters least there goes first
-        foreach (int least in new[] { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists }) if (right - mark - 6 - rx - FaceIcon - 7 - lines.Sum(l => 5 + Math.Max(Wide(l.Name, 12), Wide(l.Of >= 0 && l.How != 't' ? Widest(s, l) : "0.00", 13))) < 92 && lines.Length > 4) lines = lines.Where(l => l.At != least).ToArray();
-        // each column as wide as the widest that may stand in it
-        var words = lines.Select(l => Math.Max(Wide(l.Name, 12), Wide(Widest(s, l), 13)) + (l.How == 'g' ? 4 : 0)).ToArray();      // apart from the whole figure before it: 1 and 0.03 are not 10.03
-        // the names come first: the columns stand closer, then the roles go, until a name has room at its full size. A role stands at the end of the name's own column, and
-        // that room is there whether a side's roles are known or not (FM doesn't say theirs): the columns are the same for both, and stay (Nathan 24 Dec 18:44)
-        const float name0 = 90; float spare = right - mark - 6 - rx - FaceIcon - 7 - words.Sum(); const float roleW = 36; bool roles = spare - roleW - 4 * lines.Length >= name0; if (roles) spare -= roleW; float nx = rx, gap = Math.Clamp((spare - name0) / lines.Length, 4, 9); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; float at = right - mark - 6; for (int i = lines.Length - 1; i >= 0; i--) { ends[i] = at; at -= ws[i]; }
-        T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); for (int i = 0; i < lines.Length; i++) T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
+        // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (Nathan 24 Dec 18:44: "Why do some show role and some
+        // others not?"; 18:59: "Some in match squad views had it, others didn't"): the player's column is as wide as every one of the views leaves it, the role at its end, the figures share the rest
+        float nx = rx, start = nx + FaceIcon + 7 + WhoW(iw), at = start; lines = Shown(lines, iw); var words = lines.Select(l => Need(l, s)).ToArray(); float gap = lines.Length == 0 ? 0 : Math.Max(0, (right - mark - 6 - start - words.Sum()) / lines.Length); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; for (int i = 0; i < lines.Length; i++) { at += ws[i]; ends[i] = at; } at = start;
+        T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); T(t, at - RoleIn, hh + 3, RoleIn, "Role", 12.5f, Grey, false, 1); for (int i = 0; i < lines.Length; i++) T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
         if (s.Men.Count == 0) { Nothing(t, w, h, "Reading the match"); return; }
         float rh = TeamRow(h);
         for (int i = 0; i < s.Men.Count && i < 11; i++)
         {
             var m = s.Men[i]; bool chosen = f.Grid.Open == "man:" + m.Id; uint? tone = tint?.Invoke(m); var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (chosen ? Field : White), FillA = tone != null ? 0.24f : chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
-            Spot(r, px, mid, 53, m.Pos, Math.Min(20, rh - 4)); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - (roles ? roleW : 0); if (roles && m.Role != "") T(r, at - roleW, mid - 9, roleW, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < Math.Min(64, Room(m.Says, Body - 2))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
+            Spot(r, px, mid, 53, m.Pos, Math.Min(20, rh - 4)); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "") T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < Math.Min(74, Room(m.Says, Body - 2))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
             float nw = Math.Min(room - need, Room(m.Says, Body)); Called(r, mx, mid, nw, m.Says, Body); mx += nw + 4; foreach (var k in marks) { k.X = mx; k.Y = mid - k.H / 2; r.Add(k); mx += k.W + 4; }
             for (int j = 0; j < lines.Length; j++) { string v = Said(m, lines[j]); T(r, ends[j] - ws[j], mid - 9.5f, ws[j], v, 13, Value(m, lines[j].At) > 0 ? Ink : Nought, false, 1).Live = $"v{i}-{j}"; }
             Rating(r, right, mid, m.Rating, "mark" + i);
         }
     }
+    // the room of a role in letters, and of the least a name has before it
+    internal const float RoleIn = 36, NameIn = 90;
+    private static float Need(Line l, NowSide s) => Math.Max(Wide(l.Name, 12), Wide(s == null ? l.How switch { 'g' => "0.00", 't' => "100%", 'k' => "10.0", _ => l.Of >= 0 ? "888/888" : "88" } : Widest(s, l), 13)) + (l.How == 'g' ? 4 : 0);      // apart from the whole figure before it: 1 and 0.03 are not 10.03
+    private static float Figures(float iw) => iw - 8 - 42 - 6 - 67 - FaceIcon - 7;          // what the names and the figures share in a table that wide
+    private static readonly int[] Least = { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists, NowRule.Long, NowRule.OnGoal, NowRule.Key, NowRule.Cut };
+    // The figures there is room for: beside a highlight not all of them, and what matters least goes first
+    internal static Line[] Shown(Line[] l, float iw) { foreach (int least in Least) if (l.Length > 4 && Figures(iw) - l.Sum(q => Need(q, null) + 4) < NameIn + RoleIn) l = l.Where(q => q.At != least).ToArray(); return l; }
+    // How wide the player's column is, role and all: the same in every view
+    internal static float WhoW(float iw) => R(Math.Clamp(Sets.Min(q => Figures(iw) - Shown(q.Lines, iw).Sum(l => Need(l, null) + 4)), NameIn - 14 + RoleIn, 200));
     // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column
     internal static List<Bx> Signs(NowMan m)
     {

@@ -155,6 +155,17 @@ public class MatchGridTests
         foreach (var m in f.Now.Home.Men) m.Role = "BCB"; Assert.Equal(none, Heads(f, true));
     }
 
+    // Nathan 24 Dec 2026 18:59: "Some in match squad views had it, others didn't"
+    [Theory] [InlineData(630)] [InlineData(560)] [InlineData(470)] [InlineData(738)]
+    public void PositionPlayerRoleAndRatingStandInOnePlaceInEveryViewOfASquad(float w)
+    {
+        var f = Late(); foreach (var m in f.Now.Home.Men) m.Role = "BCB"; string Row(Bx t) => string.Join(" ", t.Kids.Where(k => k.Text is "Rating" or "Player" or "Role").Select(k => $"{k.Text}:{k.X:0}:{k.W:0}").Concat(t.Kids.First(k => k.Live == "row0").Kids.Where(k => k.Text == "BCB" || k.Live == "mark0" || k.Icon != null || k.Kids?.Exists(q => q.Text == NowRule.Place(f.Now.Home.Men[0].Pos)) == true).Select(k => $"{k.X:0}:{k.W:0}")));
+        var seen = new List<string>(); for (int i = 0; i < MatchGrid.Sets.Length; i++) { f.Grid.Set[0] = i; var page = new Bx { W = 900, H = 720 }; MatchGrid.Team(page, f, "t", true, 0, 0, w, 340); seen.Add(Row(page.Kids[0])); Assert.Contains("Role", seen[i]); }
+        Assert.Single(seen.Distinct());
+        if (w < 700) return; var s = new ShapeFacts { Match = f.Now, Home = true, Known = true }; foreach (var m in f.Now.Home.Men) s.Men.Add(new ShapeMan { M = m, With = "BCB", Without = "CB" });
+        string At(bool roles, int set) { f.Grid.Roles = roles; f.Grid.Set[0] = set; return Row(MatchGrid.ShapePart(s, f, "own", 1704, 670)); } Assert.Equal(At(false, 0).Split(' ')[..3], At(true, 0).Split(' ')[..3].OrderBy(v => System.Array.IndexOf(At(false, 0).Split(' '), v)).ToArray());
+    }
+
     [Fact]
     public void AMousePressOnTheVeryEdgeOfTheBenchIsNobody()
     {
