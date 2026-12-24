@@ -19,7 +19,7 @@ internal static class MatchGrids
         { var g = Roled(Late()); var d = Whole(g, null); d.Fill = null; var (x, y, w, h) = MatchGrid.ManAt(W, H, false); var o = MatchGrid.Opened(g, false, "net", w, h).Kids[0]; o.X = x; o.Y = y + 48; d.Add(o); yield return ("draw-open", d); }
         foreach (var (n, l, r) in new[] { ("draw-side", "shape", "match"), ("draw-side-shut", "", "") }) { var g = Told(Roled(Late())); var d = MatchGrid.Highlight8(g, W, H, l, r); d.H = 945; foreach (var t in d.Kids) t.Y += 48; foreach (var t in MatchGrid.Strip(g, W, MatchGrid.StripH).Kids) { t.Y += 842; d.Add(t); } yield return (n, d); }
         foreach (var (n, no, season) in new[] { ("draw-man", 10, false), ("draw-man-season", 10, true) }) { var g = Roled(Late()); var d = Whole(g, g.Now.Away.Men.Find(q => q.No == no), season); d.Fill = null; yield return (n, d); }
-        { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.Tactics8(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
+        { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
     // what stands beside a highlight, one page for each tab, and Tactics (without FM's own pitch)

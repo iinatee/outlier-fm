@@ -74,42 +74,66 @@ internal static partial class MatchGrid
     }
 
     // ---- Tactics: three blocks with room between them. The bench stands at the pitch, then what you ask of them, then how it goes -------------------------------------------
-    internal static Bx Tactics8(ShapeFacts s, StageFacts f, float w, float h)
+    internal const float BenchW = 270, OrdersW = 660, Apart = 20, WorthH = 126; private const float OrderTop = 44, GroupH = 24, GroupPad = 4, GroupGap = 6;
+    internal static bool Blocks(float w) => w >= 1560;
+    private static int Many(bool ball, bool groups) => groups ? SetRule.All.Where(q => q.In == ball).Select(q => q.Group).Distinct().Count() : SetRule.All.Count(q => q.In == ball);
+    private static float OrderRow(float h) => Math.Clamp((h - 2 - OrderTop - Many(true, true) * (GroupH + GroupPad + GroupGap)) / Many(true, false), 19, 26);
+    private static (float X, float Y, float W, float H)? BlocksAt(string key, float w, float h)
     {
-        var page = new Bx { W = w, H = h }; const float apart = 20, bench = 270; float insW = 660, ox = bench + apart + insW + apart, ow = w - ox; Bench8(page, s, f, 0, 0, bench, h);
-        // what you ask of them
-        var t = Panel(page, "orders", bench + apart, 0, insW, h); float iw = insW - 2, cw = (iw - 1) / 2; t.Add(new Bx { X = cw, Y = 0, W = 1, H = h - 2, Fill = 0x33445A });
-        foreach (bool ball in new[] { true, false })
+        float a = BenchW + Apart, o = a + OrdersW + Apart, ow = w - o, half = OrdersW / 2, out_ = R(OrderTop + Many(false, true) * (GroupH + GroupPad + GroupGap) + Many(false, false) * OrderRow(h)), workH = HeadH + 3 * 23 + 8, th = R(Math.Min(338, h * 0.506f)), y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, up = R((ph - Gap) / 2);
+        return key switch
         {
-            var c = t.Add(new Bx { X = ball ? 0 : cw + 1, W = cw, H = h - 2 }); c.Add(new Bx { X = 8, Y = 8, W = cw - 16, H = 28, Fill = ball ? InFill : OutFill, Round = 4 }); T(c, 8, 11.8f, cw - 16, ball ? "In Possession" : "Out of Possession", 14.5f, White, true, 0); float end = Column8(c, f, ball, 44, cw);
-            if (ball) continue; end += 6; var q = new Bx { W = w, H = h }; float wh = HeadH + 3 * 23 + 8; Advice(q, f, 0, end, cw, h - 2 - end - wh); Working(q, s, 0, h - 2 - wh, cw, wh); foreach (var k in q.Kids) { k.Key = null; k.Fill = k.Edge = null; c.Add(k); } Hr(c, 8, end, cw - 16); Hr(c, 8, h - 2 - wh, cw - 16);
-        }
-        // how it goes
-        string side = s.Home ? "h" : "a"; float th = 338; Team(page, f, side + "team", s.Home, ox, 0, ow, th); float y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, half = (ph - Gap) / 2;
-        Draw(page, f, "stats", ox, y, pw, ph); Draw(page, f, "mom", ox + pw + Gap, y, pw, half); Draw(page, f, "events", ox + pw + Gap, y + half + Gap, pw, half); Draw(page, f, side + "net", ox + 2 * (pw + Gap), y, pw, half); Draw(page, f, side + "heat", ox + 2 * (pw + Gap), y + half + Gap, pw, half);
-        var last = page.Kids[^1]; last.Kids.RemoveAll(k => k.Text is "HEAT MAP" or "All touches"); float x = 8; foreach (string n in new[] { "Heat map", "Shots" }) { float tw = Wide(n, 13) + 18; var b = last.Add(new Bx { X = x, Y = 5, W = tw, H = 23, Round = 4, Fill = n == "Shots" ? 0x1F2B39u : Field, Do = "maps:" + n, Lit = true }); T(b, 0, 2, tw, n, 13, n == "Shots" ? Soft : White, false, 0); x += tw + 4; } return page;
+            "seats" => (0, 0, BenchW, h - WorthH - Gap), "worth" => (0, h - WorthH, BenchW, WorthH), "orders" => (a, 0, OrdersW, h), "in" => (a, 0, half, h), "out" => (a + half, 0, half, out_), "dugout" => (a + half, out_, half, h - out_ - workH), "work" => (a + half, h - workH, half, workH),
+            "own" => (o, 0, ow, th), "stats" => (o, y, pw, ph), "mom" => (o + pw + Gap, y, pw, up), "events" => (o + pw + Gap, y + up + Gap, pw, ph - up - Gap), "net" => (o + 2 * (pw + Gap), y, pw, up), "heat" => (o + 2 * (pw + Gap), y + up + Gap, pw, ph - up - Gap), "menu" => (0, 0, w, h), _ => null
+        };
     }
-    // each group by itself: its name on a line of its own over a slightly lighter ground
-    private static float Column8(Bx t, StageFacts f, bool ball, float y, float w)
+    // One side of the game: each group on a ground of its own under its name
+    private static void Orders(Bx page, StageFacts f, bool ball, float x, float y, float w, float h, float all)
     {
-        const float rh = 25.4f, head = 24, gap = 6; string group = ""; Bx b = null; float at = y, pw = 146; int n = 0;
+        var t = page.Add(new Bx { Key = ball ? "in" : "out", X = x, Y = y, W = w, H = h }); t.Add(new Bx { X = 8, Y = 8, W = w - 16, H = 28, Fill = ball ? InFill : OutFill, Round = 4 }); T(t, 8, 11.8f, w - 16, ball ? "In Possession" : "Out of Possession", 14.5f, White, true, 0);
+        float rh = OrderRow(all), at = OrderTop; bool any = f.Set.Count == SetRule.All.Length; string group = ""; Bx b = null; int n = 0;
         for (int i = 0; i < SetRule.All.Length; i++)
         {
             var a = SetRule.All[i]; if (a.In != ball) continue;
-            if (a.Group != group) { if (b != null) at += gap; group = a.Group; n = SetRule.All.Count(q => q.In == ball && q.Group == group); b = t.Add(new Bx { X = 8, Y = at, W = w - 16, H = head + n * rh + 4, Fill = 0x1A2532, FillA = 0.75f, Round = 4 }); T(b, 10, 3, w - 40, group, 14, ball ? InInk : OutInk, true); at += head + n * rh + 4; n = 0; }
-            var l = f.Set[i]; string said = SetRule.Said(i, l); float ry = head + n++ * rh, fh = 22; bool plain = SetRule.Plain(said); T(b, 10, ry + rh / 2 - 9.2f, w - 16 - pw - 18, a.Name, 12.5f, Ink); var v = b.Add(new Bx { X = w - 16 - 8 - pw, Y = R(ry + (rh - fh) / 2), W = pw, H = fh, Fill = l.New ? Field : 0x223041, Edge = l.New ? 0x9CC3EEu : 0x3B4E63, Round = 4, Do = "ins:" + i, Lit = true }); T(v, 8, fh / 2 - 9.9f, pw - 24, said, 12.5f, l.New ? White : plain ? Soft : ball ? InInk : OutInk); Chevron(v, pw - 21, fh / 2 - 4, Soft);
+            if (a.Group != group) { group = a.Group; float gh = GroupH + SetRule.All.Count(q => q.In == ball && q.Group == group) * rh + GroupPad; b = t.Add(new Bx { X = 8, Y = at, W = w - 16, H = gh, Fill = 0x1A2532, FillA = 0.75f, Round = 4 }); T(b, 10, 3, w - 40, group, 14, ball ? InInk : OutInk, true); at += gh + GroupGap; n = 0; }
+            var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); var (fx, fy, fw, fh) = Order(i, w, all); float mid = GroupH + n++ * rh + rh / 2; bool can = l is { Can: true }, fresh = l is { New: true }; T(b, 10, mid - 9.2f, fx - 8 - 14, a.Name, 12.5f, Ink);
+            var v = b.Add(new Bx { X = fx - 8, Y = R(mid - fh / 2), W = fw, H = fh, Fill = fresh ? Field : 0x223041, Edge = fresh ? 0x9CC3EEu : 0x3B4E63, Round = 4, Do = can ? "ins:" + i : null, Lit = can }); T(v, 8, fh / 2 - 9.9f, fw - 26, said == "" ? "-" : said, 12.5f, said == "" ? Nought : fresh ? White : SetRule.Plain(said) ? Soft : ball ? InInk : OutInk).Live = "ins" + i; Chevron(v, fw - 19, fh / 2 - 4, can ? Ink : Nought);
         }
-        return at;
     }
-    private static void Bench8(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h)
+    // Where the field of an instruction stands in its column: FM's list is opened under it
+    private static (float X, float Y, float W, float H) Order(int i, float w, float all)
     {
-        var t = Panel(page, "seats", x, y, w, h, "Bench", s.Subs + " changes left"); float iw = w - 2; var l = ShapeRule.Bench(s).OrderBy(m => m.M.Hurt ? 1 : 0).ToList(); const float swap = 126; float rh = (h - 2 - HeadH - swap - 4) / l.Count, at = HeadH;
-        foreach (var q in l)
-        {
-            var m = q.M; var r = t.Add(new Bx { Y = at, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); Hr(r, 10, 0, iw - 20); float mid = rh / 2; r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Tone8(m.Plays) }); float d = Math.Min(34, rh - 6); Portrait(r, 10, mid, d, m.P); string v = $"{m.Fit:0}%"; NameOf(r, 52, mid - 9, iw - 52 - 62, m, 16); ReportPlan.Fit(r, 52, mid, iw - 52 - 88, m.Plays, 12.5f, Soft);
-            T(r, iw - 60, mid - 18.5f, 50, v, 13, m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1); T(r, iw - 100, mid, 90, m.Hurt ? "Injured" : m.Mood, 12.5f, m.Hurt ? 0xEE9440u : Mind(m), false, 1); at += rh;
-        }
-        at += 4; var b = t.Add(new Bx { X = 0, Y = at, W = iw, H = swap }); Hr(b, 0, 0, iw); Head(b, 0, iw, "Worth a change"); float ry = HeadH; foreach (var q in ShapeRule.Worth(s, 2)) { foreach (var (m, how, c, o) in new[] { (q.On, "On", Good, 0f), (q.Off, "Off", 0xEE7A7Eu, 20f) }) { T(b, 12, ry + o, 26, how, 12.5f, c); T(b, 40, ry + o, 130, m.M.Says, 13.5f, White); } Press(b, iw - 66, ry + 7, "Swap", "swap", true, 28, 54); ry += 45; }
+        float rh = OrderRow(all), at = OrderTop, fw = 148, fh = Math.Min(22, rh - 2); string group = ""; int n = 0; for (int k = 0; k <= i; k++) { var a = SetRule.All[k]; if (a.In != SetRule.All[i].In) continue; if (a.Group != group) { if (group != "") at += GroupH + n * rh + GroupPad + GroupGap; group = a.Group; n = 0; } n++; }
+        return (w - 16 - fw, R(at + GroupH + (n - 1) * rh + (rh - fh) / 2), fw, fh);
     }
-    private static uint Tone8(string plays) => plays.StartsWith("GK", StringComparison.Ordinal) ? 0x7B5488u : plays.StartsWith("DM", StringComparison.Ordinal) || plays.StartsWith("M (", StringComparison.Ordinal) ? 0x4B7F47u : plays.StartsWith("D", StringComparison.Ordinal) ? 0x3A6FA8u : plays.StartsWith("ST", StringComparison.Ordinal) ? 0xA5563Au : 0x8A6A24u;
+
+    // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition and how he feels
+    private static List<ShapeMan> Row8(ShapeFacts s) => ShapeRule.Bench(s).OrderBy(m => m.M.Hurt ? 1 : 0).ToList();
+    private static float SeatH(int men, float h) => Math.Min(46, (h - 2 - HeadH - 2) / Math.Max(1, men));
+    private static void Seats8(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)
+    {
+        var t = Panel(page, "seats", x, y, w, h, "Bench", s.Subs < 0 ? "" : s.Subs == 1 ? "1 change left" : s.Subs + " changes left"); float iw = w - 2; var l = Row8(s); if (l.Count == 0) { Nothing(t, w, h, s.Known ? "Nobody on the bench" : ""); return; } float rh = SeatH(l.Count, h), mid = rh / 2; bool two = rh >= 34; var swaps = ShapeRule.Changes(s); bool choose = picked is { On: true };
+        for (int i = 0; i < l.Count; i++)
+        {
+            var q = l[i]; var m = q.M; bool good = swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked), open = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, Lit = true, Fill = good ? 0x2FBF71u : open ? Field : Back, FillA = good ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Hr(r, 10, 0, iw - 20);
+            r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Kind(m) }); Portrait(r, 10, mid, Math.Min(34, rh - 6), m.P); string v = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : "", mood = m.Hurt ? "Injured" : m.Mood, plays = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; float vw = Room(v, 13), nx = 52; uint mc = m.Hurt ? 0xEE9440u : Mind(m);
+            T(r, iw - 10 - vw, two ? mid - 18.5f : mid - 9, vw, v, 13, m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i;
+            if (!two) { NameOf(r, nx, mid + 0.5f, 104, m, 15); float at = nx + 110; ReportPlan.Fit(r, at, mid - 9, iw - 10 - vw - 8 - at, m.Hurt ? "Injured" : plays, 12, m.Hurt ? 0xEE9440u : Soft); continue; }
+            NameOf(r, nx, mid - 9, iw - nx - 16 - vw, m, 16); float mw = mood == "" ? 0 : Room(mood, 12.5f); if (mood != "") T(r, iw - 10 - mw, mid, mw, mood, 12.5f, mc, false, 1).Live = "mood" + i; float room = iw - nx - 18 - mw, z = 12.5f; string all = plays; while (z > 10.5f && Room(plays, z) > room) z -= 0.5f;
+            while (Room(plays, z) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, z) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side]; if (Room(plays, z) <= room) T(r, nx, mid + 9 - z * 0.7f, room, plays, z, Soft); if (plays != all) { r.TipTitle = m.Says; r.Tip = new() { ("Plays", all) }; }
+        }
+    }
+    private static uint Kind(NowMan m) => m.Pos != 0 ? Tone(m.Pos) : m.Plays is { Length: > 1 } p ? p.StartsWith("GK", StringComparison.Ordinal) ? 0x7B5488u : p.StartsWith("DM", StringComparison.Ordinal) || p.StartsWith("M (", StringComparison.Ordinal) ? 0x4B7F47u : p.StartsWith("D", StringComparison.Ordinal) ? 0x3A6FA8u : p.StartsWith("S", StringComparison.Ordinal) ? 0xA5563Au : 0x8A6A24u : 0x2D3A4A;
+    private static void Worth8(Bx page, ShapeFacts s, float x, float y, float w, float h, ShapeMan picked)
+    {
+        var t = Panel(page, "worth", x, y, w, h, picked != null ? "Change" : "Worth a change"); float iw = w - 2; void Say(string text, uint c) => t.Add(new Bx { X = 12, Y = HeadH + 2, W = iw - 24, H = h - HeadH - 10, Text = text, Size = 13, Ink = c, Wrap = true });
+        if (picked != null) { Say(picked.On ? $"Press who comes on for {picked.M.Says}, in the list above" : $"Press who goes off for {picked.M.Says}, in your team's table", White); return; } var l = ShapeRule.Worth(s, 2);
+        if (l.Count == 0) { Say(!s.Known ? "" : s.Subs == 0 ? "No changes left" : s.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is hurt, and nobody on the bench can come on" : "Nobody asks to come off. Drag one of the bench onto the pitch to bring them on", Soft); return; }
+        float ry = HeadH; foreach (var q in l) { foreach (var (m, how, c, o, why) in new[] { (q.On, "On", Good, 0f, ShapeRule.Offer(q.On, q.Off)), (q.Off, "Off", 0xEE7A7Eu, 20f, ShapeRule.Why(q.Off)) }) { T(t, 12, ry + o, 26, how, 12.5f, c); var b = Called(t, 40, ry + o + 9.5f, iw - 40 - 76, m.M.Says, 13.5f, White); if (why != "") { b.TipTitle = m.M.Says; b.Tip = new() { ("", why) }; } } if (q.Waits) T(t, iw - 74, ry + 11, 62, "Waiting", 13, Good, false, 0); else Press(t, iw - 66, ry + 7, "Swap", $"swap:{q.Off.No}:{q.On.No}", true, 28, 54); ry += 45; }
+    }
+    // The heat map or the shots, in one place
+    private static void Maps8(Bx page, StageFacts f, string side, float x, float y, float w, float h)
+    {
+        bool shots = f.Grid.Map == "shots"; Draw(page, f, side + (shots ? "shots" : "heat"), x, y, w, h); var t = page.Kids[^1]; t.Kids.RemoveAll(k => k.Y < HeadH && k.Text != null); float at = 8; foreach (var (k, n) in new[] { ("heat", "Heat map"), ("shots", "Shots") }) { float tw = Wide(n, 13) + 18; bool lit = shots == (k == "shots"); var b = t.Add(new Bx { X = at, Y = 5, W = tw, H = 23, Round = 4, Fill = lit ? Field : 0x1F2B39, Do = "map:" + k, Lit = true }); T(b, 0, 2, tw, n, 13, lit ? White : Soft, false, 0); at += tw + 4; }
+    }
 }

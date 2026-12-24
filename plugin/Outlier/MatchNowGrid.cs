@@ -190,6 +190,7 @@ internal static partial class MatchNow
             case "ins": s.Menu = s.Menu == what ? "" : what; return true;
             case "set" when q.Length == 3 && int.TryParse(q[1], out int side) && int.TryParse(q[2], out int i): s.Menu = ""; if (i >= MatchGrid.Sets.Length) { s.Roles = true; return true; } s.Roles = false; s.Set[side] = i; m.MoreOf = default; m.MoreAt = -100; return true;
             case "live": s.Totals = q[^1] == "stats"; return true;
+            case "map": s.Map = q[^1]; return true;
             case "phase": s.Out = q[^1] == "out"; s.Menu = ""; return true;
             case "tab": s.Menu = ""; if (MatchGrid.LeftTabs.Contains(q[^1])) s.Left = q[^1]; else s.Right = q[^1]; return true;
             case "hide": s.Menu = ""; if (q[^1] == "left") s.HideLeft = !s.HideLeft; else s.HideRight = !s.HideRight; return true;

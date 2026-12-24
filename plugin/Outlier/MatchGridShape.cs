@@ -11,14 +11,14 @@ namespace Outlier;
 // this on the screen and does what is pressed); without room for it, or with the setting off, the page of 0.22 (MatchShapePlan.cs) stands there.
 internal static partial class MatchGrid
 {
-    internal static readonly string[] ShapeParts = { "in", "out", "dugout", "work", "mom", "stats", "events", "own", "worth", "net", "shots", "heat", "seats", "menu" };
+    internal static readonly string[] ShapeParts = { "orders", "in", "out", "dugout", "work", "mom", "stats", "events", "own", "worth", "net", "shots", "heat", "seats", "menu" };
     internal const float BenchH = 68, ShapeW = 1180, ShapeH = 600;
     internal static bool ShapeFits(float w, float h) => w >= ShapeW && h >= ShapeH;
 
     // Two pitches of FM's leave less room: then the match's own column goes, the rest stays
     internal static (float X, float Y, float W, float H)? ShapeAt(ShapeFacts s, string key, float w, float h)
     {
-        bool all = w >= 1560; float cw = all ? R(Math.Min(330, w * 0.195f)) : R(Math.Min(320, w * 0.265f)), mw = all ? R(Math.Min(300, w * 0.18f)) : 0, up = h - BenchH - Gap, a = cw + Gap, m = 2 * a, o = m + (all ? mw + Gap : 0), ow = w - o;
+        if (Blocks(w)) return BlocksAt(key, w, h); bool all = false; float cw = all ? R(Math.Min(330, w * 0.195f)) : R(Math.Min(320, w * 0.265f)), mw = all ? R(Math.Min(300, w * 0.18f)) : 0, up = h - BenchH - Gap, a = cw + Gap, m = 2 * a, o = m + (all ? mw + Gap : 0), ow = w - o;
         float line = RowOf(up - 2 - HeadH - 6), outH = R(2 + HeadH + 6 + 12 * line), workH = R(HeadH + 3 * 23 + 8), dugY = outH + Gap, momH = R(up * 0.215f), stH = R(up * 0.475f), wh = 62, teamH = R(up * 0.5f), py = teamH + 2 * Gap + wh, ph = up - py; int n = ow >= 620 ? 3 : 2; float pw = (ow - (n - 1) * Gap) / n;
         return key switch
         {
@@ -35,6 +35,15 @@ internal static partial class MatchGrid
     internal static Bx ShapePart(ShapeFacts s, StageFacts f, string key, float w, float h)
     {
         if (ShapeAt(s, key, w, h) is not { } at) return null; var (x, y, a, b) = at; var page = new Bx { W = w, H = h, Kids = new() }; string side = s.Home ? "h" : "a"; var picked = s.Picked >= 0 ? s.Of(s.Picked) : null;
+        if (Blocks(w)) switch (key)
+        {
+            case "orders": { var t = Panel(page, key, x, y, a, b); t.Add(new Bx { X = R(a / 2) - 1, W = 1, H = b - 2, Fill = 0x33445A }); return t; }
+            case "in": case "out": Orders(page, f, key == "in", x, y, a, b, h); return page.Kids[^1];
+            case "seats": Seats8(page, s, f, x, y, a, b, picked); return page.Kids[^1];
+            case "worth": Worth8(page, s, x, y, a, b, picked); return page.Kids[^1];
+            case "heat": Maps8(page, f, side, x, y, a, b); page.Kids[^1].Key = key; return page.Kids[^1];
+            case "dugout": case "work": if (key == "work") Working(page, s, x, y, a, b); else Advice(page, f, x, y, a, b); { var t = page.Kids[^1]; t.Key = key; t.Fill = t.Edge = null; t.Kids.Insert(0, new Bx { X = 8, W = a - 16, H = 1, Fill = Rule }); return t; }
+        }
         switch (key)
         {
             case "in": case "out":
@@ -68,7 +77,8 @@ internal static partial class MatchGrid
     // Whose place is there: one of the eleven in your table, or one on the bench. What a drag onto FM's pitch begins with
     internal static (ShapeMan Man, bool Bench)? ShapeMan(ShapeFacts s, StageFacts f, float x, float y, float w, float h)
     {
-        if (ShapeAt(s, "seats", w, h) is { } b && y >= b.Y && y < b.Y + b.H) { var l = ShapeRule.Bench(s); var (cols, rows, cw, rh) = Seats(l.Count, b.W - 2, b.H - 2); int c = (int)MathF.Floor((x - 1 - BenchLab) / cw), r = (int)MathF.Floor((y - b.Y - 1) / rh), i = r * cols + c; return x < 1 + BenchLab || c >= cols || r < 0 || r >= rows || i >= l.Count ? null : (l[i], true); }
+        if (Blocks(w) && ShapeAt(s, "seats", w, h) is { } q8 && x >= q8.X && x < q8.X + q8.W) { var l = Row8(s); int i = (int)MathF.Floor((y - q8.Y - 1 - HeadH) / SeatH(l.Count, q8.H)); return i < 0 || i >= l.Count ? null : (l[i], true); }
+        if (!Blocks(w) && ShapeAt(s, "seats", w, h) is { } b && y >= b.Y && y < b.Y + b.H) { var l = ShapeRule.Bench(s); var (cols, rows, cw, rh) = Seats(l.Count, b.W - 2, b.H - 2); int c = (int)MathF.Floor((x - 1 - BenchLab) / cw), r = (int)MathF.Floor((y - b.Y - 1) / rh), i = r * cols + c; return x < 1 + BenchLab || c >= cols || r < 0 || r >= rows || i >= l.Count ? null : (l[i], true); }
         if (ShapeAt(s, "own", w, h) is { } o && x >= o.X && x < o.X + o.W && y >= o.Y + 1 + TeamTop) { int i = (int)MathF.Floor((y - o.Y - 1 - TeamTop) / TeamRow(o.H)); var men = f.Now.Of(s.Home).Men; return i < men.Count && i < 11 && s.Of(men[i].No) is { } q ? (q, false) : null; } return null;
     }
 
@@ -131,7 +141,7 @@ internal static partial class MatchGrid
     {
         var g = f.Grid; string mine = s.Home ? "hteam" : "ateam"; int side = s.Home ? 0 : 1;
         if (g.Menu == "own" || g.Menu == mine) { if (ShapeAt(s, "own", w, h) is not { } o) return null; return Lists(w, h, o.X + o.W - 190, o.Y + 36, 180, Sets.Select(q => q.Name).Append(RolesName).ToList(), g.Roles ? Sets.Length : g.Set[side], $"set:{side}:"); }
-        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
+        if (Ins(f) is not { } i || ShapeAt(s, SetRule.All[i].In ? "in" : "out", w, h) is not { } c) return null; if (Blocks(w)) { var (bx, by, bw, bh) = Order(i, c.W, h); return Lists(w, h, c.X + bx, c.Y + by + 2, bw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", bh); } float rh = RowOf(h - BenchH - Gap - 2 - HeadH - 6); var (x, y, fw, fh) = FieldAt(i, HeadH + 4, c.W - 2, rh);
         return Lists(w, h, c.X + 1 + x, c.Y + 1 + y + fh, fw, SetRule.Choices(i, f.Set[i]), f.Set[i].At, $"choose:{i}:", fh);
     }
 }
