@@ -36,7 +36,7 @@ internal static partial class FeedbackPlan
         var a = f.Tactics[k]; var t = TileAt(page, "area" + k, x, y, w, h, a.Name);
         float i = w - 2, sw = SaidW(f, w), top = HeadH + 14, room = h - 2 - top - 14;
         var figs = Figs(f, k);
-        if (a.Said.All.Count == 0) T(t, Pad, top + 8, sw, a.Said.In ? "The board have said nothing about this." : Silent, Body, Mute);
+        if (a.Said.All.Count == 0) T(t, Pad, top + 8, sw, a.Said.In ? "No board feedback." : Silent, Body, Mute);
         else List(t, Pad, top, sw, room, a.Said.All, 44);
         if (figs.Count == 0) return;
         if (k == 2 && f.Figures.Any(g => !float.IsNaN(g.Mean)))
@@ -92,7 +92,7 @@ internal static partial class FeedbackPlan
         float sayH = said.All.Count == 0 ? 30 : Math.Min(130, said.All.Sum(q => RowOf(q.Text, i - 2 * Pad - 40)));
         float sy = bottom - sayH;
         Hair(t, 0, sy - 6, i, 0.12f);
-        if (said.All.Count == 0) T(t, Pad, sy + 4, i - 2 * Pad, said.In ? "The board have said nothing about the formation." : Silent, Body, Mute);
+        if (said.All.Count == 0) T(t, Pad, sy + 4, i - 2 * Pad, said.In ? "No board feedback on the formation." : Silent, Body, Mute);
         else List(t, Pad, sy, i - 2 * Pad, sayH, said.All);
         // one pitch over the other where the box has the page's height, else side by side
         float top = HeadH + 12, room = sy - 6 - 12 - top;
@@ -142,7 +142,7 @@ internal static partial class FeedbackPlan
 
     private static void Posts(Bx page, FeedbackFacts f, float x, float y, float w, float h)
     {
-        var s = TileAt(page, "posts", x, y, w, h, "Supporters: what they are saying");
+        var s = TileAt(page, "posts", x, y, w, h, "Supporters: comments");
         float pi = w - 2, tx = Pad + 50, tw = pi - tx - 82, ph = h - 2 - HeadH, at = 0;
         var ns = f.Posts.Select(p => Math.Max(68, Lines(p.Text, Body, tw) * Line(Body) + 24 + 20)).ToList();
         bool more = ns.Sum() > ph + 0.5f;

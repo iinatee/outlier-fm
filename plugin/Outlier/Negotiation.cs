@@ -14,7 +14,7 @@ namespace Outlier;
 // after "more analysis and a better idea about whether the transfer offer is worth it"). The page is FM's; its look is in the
 // templates and the skin (negotiation.py, negotiation.uss). Outlier fills these places in it:
 //  * under the offer, side by side: the player beside ours of the position (a staff member: beside ours in the job), and
-//    "Is It Worth It?" or "Can You Keep These Promises?", a verdict with what it comes from (DealRule);
+//    "Deal Assessment" or "Promises Assessment", a verdict with what it comes from (DealRule);
 //  * the player's key figures over them, where the terms leave the room for it; on the page of terms in the player's report;
 //  * small notes in FM's own rows: the player's value before the fee, the wage against the present one, how much longer the
 //    contract is, what a yearly rise comes to, what a bonus per appearance comes to in all, when the window opens; "None yet"
@@ -1153,7 +1153,7 @@ internal static class Negotiation
     };
 
     private static void DealDraw(VisualElement box) =>
-        DealView.Verdict(box, _kind == Kind.Promises ? "Can You Keep These Promises?" : "Is It Worth It?", _verdict, OverBudget ? "Over Budget" : "", Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
+        DealView.Verdict(box, _kind == Kind.Promises ? "Promises Assessment" : "Deal Assessment", _verdict, OverBudget ? "Over Budget" : "", Facts, TalksRule.Panel(_place.layout.width), TalksRule.Fact(_high, Facts.Count));
 
     private static double Amount(string s) => OfferFigures.Money(s, out double v, out _) ? v : double.NaN;
 

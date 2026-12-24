@@ -1184,7 +1184,7 @@ internal static class FinanceWages
         if (!double.IsNaN(r.High)) i.Row("Highest", WageTable.Full(r.High, _sym));
         if (!double.IsNaN(r.Adv)) i.Row("Advised maximum", WageTable.Full(r.Adv, _sym));
         double room = WageTable.Room(r.High, r.Adv);
-        if (!double.IsNaN(room)) i.Row(room >= 0 ? "Room under it" : "Over it by", WageTable.Full(Math.Abs(room), _sym));
+        if (!double.IsNaN(room)) i.Row(room >= 0 ? "Below maximum" : "Above maximum", WageTable.Full(Math.Abs(room), _sym));
         i.Note = double.IsNaN(r.Low) && !double.IsNaN(lo) ? "FM's figures; the lowest from the players' contracts" : "FM's figures";
         return i;
     }
@@ -1230,7 +1230,7 @@ internal static class FinanceWages
         bool adv = HasAdvised;
         var cols = new List<(string, float, bool)> { ("Player", 0, false), ("Position", 120, false), ("Age", 60, true), ("Squad status", 170, false),
             ("Basic" + (Per != "" ? " " + Per : ""), 110, true), ("Of the group", 170, true) };
-        if (adv) cols.Add(("Of his type's advised max", 220, true));
+        if (adv) cols.Add(("Of advised maximum", 220, true));
         cols.Add(("Contract ends", 130, true)); cols.Add(("Years left", 110, true));
         HeadRow(_left, cols.Select(c => (c.Item1.ToUpperInvariant(), c.Item2, c.Item3)).ToArray());
         if (list == null || list.Count == 0)
@@ -1311,7 +1311,7 @@ internal static class FinanceWages
         if (d.Type != "") i.Row("Squad status", d.Type);
         i.Row("Basic wage", WageTable.Full(d.Wage, _pSym) + (Per != "" ? " " + Per : _pUnit != "" ? " " + _pUnit : ""));
         double adv = AdvisedFor(d.Type);
-        if (!double.IsNaN(adv)) i.Row("His type's advised maximum", WageTable.Full(adv, _pSym) + $" ({WageTable.Pct(WageTable.OfAdvised(d.Wage, adv), 0)})");
+        if (!double.IsNaN(adv)) i.Row("Advised maximum", WageTable.Full(adv, _pSym) + $" ({WageTable.Pct(WageTable.OfAdvised(d.Wage, adv), 0)})");
         if (p.Ends != "") i.Row("Contract ends", p.Ends);
         if (p.Renewed) i.Row("Renewal", "Agreed");
         if (p.Leaving) i.Row("At the end", "Leaving");
@@ -1415,7 +1415,7 @@ internal static class FinanceWages
         if (g == null) return;
         var col = Colours[_sel];
         var list = Members(_sel);
-        Heading(_rightIn, g.Name + " at a glance", "", 2, false);
+        Heading(_rightIn, g.Name + " summary", "", 2, false);
         var kv = Row(_rightIn);
         kv.style.flexWrap = Wrap.Wrap; kv.style.flexShrink = 0; kv.style.marginTop = 2;
         void KV(string label, string value)

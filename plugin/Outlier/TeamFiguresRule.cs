@@ -30,8 +30,8 @@ internal static class TeamFiguresRule
     internal static readonly Line[] Without =
     {
         new("Their passes per defensive action", "Press", "Line of Engagement, Trigger Press", false, s => Any(s, "ppda", "passes per defensive"), true),
-        new("Possession won per game", "Won back", "Defensive Transition, Pressing Trap", false, s => Any(s, "psn w", "poss w", "possession won")),
-        new("Passes let into your third", "Passes in", "Defensive Line", false, s => Any(s, "f 3rd pas ag", "final third passes against", "final third passes allowed", "final third passes conceded"), true),
+        new("Possession won per game", "Poss. won", "Defensive Transition, Pressing Trap", false, s => Any(s, "psn w", "poss w", "possession won")),
+        new("Passes conceded in your defensive third", "Passes in", "Defensive Line", false, s => Any(s, "f 3rd pas ag", "final third passes against", "final third passes allowed", "final third passes conceded"), true),
         new("Tackles won", "Tackles", "Tackling", true, s => Any(s, "tck %", "tackles won ratio", "tackles won (%)")),
         new("Fouls per game", "Fouls", "Tackling, Trigger Press", false, s => Any(s, "fls/", "|fouls per", "|fouls made", "|fouls committed"), true),
         new("xG against per game", "xGA", "Everything above", false, s => Any(s, "xga", "expected goals against", "expected goals conceded", "xg conceded"), true),

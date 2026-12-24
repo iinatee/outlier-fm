@@ -215,7 +215,7 @@ public class OfferFiguresTests
     public void The_day_the_next_window_opens(string note, string want) => Assert.Equal(want, OfferFigures.WindowDate(note));
 
     [Theory]
-    [InlineData("Star Player (Recommended)", "Star Player")]    // Nathan's log of 22 Dec: the verdict beside it was "Not Enough Known"
+    [InlineData("Star Player (Recommended)", "Star Player")]    // Nathan's log of 22 Dec: the verdict beside it was "Not Enough Data"
     [InlineData("Squad Player", "Squad Player")]
     [InlineData("", "")]
     [InlineData(null, "")]

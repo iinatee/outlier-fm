@@ -31,24 +31,24 @@ public class RailCardsTests
     private static string PageOf(string key) => key switch { "DataHub" => "Data Hub", "Youth" => "Youth Setup", "Players" => "Player Database", "Planner" => "Squad Planner", _ => key };
 
     [Theory]
-    [InlineData("Home", "Home |  | What needs doing today | Tasks waiting: 3 Look | : Team meeting before FC Groningen | ")]
-    [InlineData("Messages", "Messages | 7 unread | Your inbox | Waiting for your answer: 2 Look | Newest: Scouting report: three left backs | ")]
-    [InlineData("Fixtures", "Fixtures | Next match today | Your matches and the calendar | FC Groningen, away: Eredivisie, 16:45 | After that: Feyenoord, home, 12 Oct | Last match: Won 2-0 Good | Also here: Calendar, Go On Holiday")]
-    [InlineData("Competitions", "Competitions |  | Where you stand in each one | Eredivisie: 2nd | Champions League: League Phase | KNVB Beker: Second Round, 30 Nov | ")]
-    [InlineData("News", "News |  | Stories about your club and the rest of football | Newest for you: López injury blow for FC Groningen | Also here: For You, Around The World, Competitions Hub, Transfer Hub")]
+    [InlineData("Home", "Home |  | Your main page: tasks, news and next match | Tasks waiting: 3 Look | : Team meeting before FC Groningen | ")]
+    [InlineData("Messages", "Messages | 7 unread | Your inbox | To answer: 2 Look | Newest: Scouting report: three left backs | ")]
+    [InlineData("Fixtures", "Fixtures | Next match today | Your matches and the calendar | FC Groningen, away: Eredivisie, 16:45 | Later match: Feyenoord, home, 12 Oct | Last match: Won 2-0 Good | Also here: Calendar, Go On Holiday")]
+    [InlineData("Competitions", "Competitions |  | Your competitions and positions | Eredivisie: 2nd | Champions League: League Phase | KNVB Beker: Second Round, 30 Nov | ")]
+    [InlineData("News", "News |  | Club and world football news | Latest for you: López injury blow for FC Groningen | Also here: For You, Around The World, Competitions Hub, Transfer Hub")]
     [InlineData("Squad", "Squad | 33 players | First team, youth teams, loans and fitness | Injured: 5 Bad | Suspended: 1 Bad | Unhappy: 1 Look | Out on loan: 55 | Also here: Overview, Youth teams, Loans, Dynamics, Medical Centre")]
-    [InlineData("Tactics", "Tactics | 4-2-3-1 | How you play, set pieces and penalties | Tactic in use: Gegenpress | Next opponent: FC Groningen, today | Also here: Set Pieces, Penalties, Opposition")]
+    [InlineData("Tactics", "Tactics | 4-2-3-1 | Playing style, set pieces and penalties | Tactic in use: Gegenpress | Next opponent: FC Groningen, today | Also here: Set Pieces, Penalties, Opposition")]
     [InlineData("Training", "Training |  | The week's sessions, individual work and mentoring | At risk of injury: 10 players Look | Set to return: Rodić, Gilberto, Conesa by 12 Oct | Also here: Training Schedule, Next Match Preparation, Individual, Mentoring, Intensity, Coach Assignments")]
-    [InlineData("DataHub", "Data Hub |  | What the numbers say about your team | Going well, last five: 4 Good | Going badly, last five: 2 Look | ")]
-    [InlineData("Youth", "Youth Setup |  | Youth teams and this year's intake | Ready for the first team: 1 player Good | Next intake: 27 Mar, in 169 days | How it looks: Poor Look | ")]
-    [InlineData("Targets", "Targets | 76 players found | Everyone your club has found for you to sign | By your scouts: 41 | By recruitment focuses: 22 | On your shortlist: 9 | From the data: 4 | Also here: Shortlist, Not Interested")]
-    [InlineData("Players", "Player Database |  | Search every player your club knows | Transfer window: Opens 4 January | ")]
-    [InlineData("Scouting", "Scouting | £270K left to spend | Your scouts and what they're looking for | Recruitment focuses: 3 running | Finding too few players: 1 Look | Scouts: 8 | Also here: Scout Reports, Recruitment Focus, Assignments, Scouting Range, Priorities")]
+    [InlineData("DataHub", "Data Hub |  | Team and player analytics | Strengths, last five matches: 4 Good | Weaknesses, last five matches: 2 Look | ")]
+    [InlineData("Youth", "Youth Setup |  | Youth teams and this year's intake | Ready for the first team: 1 player Good | Next intake: 27 Mar, in 169 days | Intake quality: Poor Look | ")]
+    [InlineData("Targets", "Targets | 76 players found | Recruitment targets | By your scouts: 41 | By recruitment focuses: 22 | Shortlisted: 9 | From the data: 4 | Also here: Shortlist, Not Interested")]
+    [InlineData("Players", "Player Database |  | Search all known players | Transfer window: Opens 4 January | ")]
+    [InlineData("Scouting", "Scouting | £270K left to spend | Scouts and recruitment focuses | Recruitment focuses: 3 running | Too few players found: 1 Look | Scouts: 8 | Also here: Scout Reports, Recruitment Focus, Assignments, Scouting Range, Priorities")]
     [InlineData("Planner", "Squad Planner | 2 contracts ending | Depth in every position, now and in later seasons | Contracts end this season:  Look | : Jeff Jones, Rodrigo Huescas | Also here: Best XI, Contracts, Squad Depth")]
-    [InlineData("Transfers", "Transfers | £9.2M to spend | Every offer in and out, in one place | Waiting for your answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
-    [InlineData("Club", "Club |  | The board, the supporters and the club's history | The board: Very pleased Good | The supporters: Delighted Good | Also here: Club Profile, Club History, Club Vision, Supporters")]
-    [InlineData("Finances", "Finances |  | Money in, money out and wages | Balance: £59.7M | Room in the wage budget: £125K a week | Forecast this season: £30.4M loss Look | Financial Fair Play: Non-compliant Bad | Also here: Wages, Income, Expenditure, Sponsorship, Budgets, Debts and Loans")]
-    [InlineData("Staff", "Staff | 34 staff | Your staff, what each is in charge of, and hiring | Empty jobs: 2 Look | Also here: Responsibilities, Staff Recruitment")]
+    [InlineData("Transfers", "Transfers | £9.2M to spend | All incoming and outgoing transfer offers | To answer: 1 Look | Transfer window: Opens 4 January | Also here: Transfer History, Transfer Window, Transfer Room")]
+    [InlineData("Club", "Club |  | The board, the supporters and the club's history | Board confidence: Very pleased Good | Supporter confidence: Delighted Good | Also here: Club Profile, Club History, Club Vision, Supporters")]
+    [InlineData("Finances", "Finances |  | Income, expenditure and wages | Balance: £59.7M | Wage budget left: £125K a week | Forecast this season: £30.4M loss Look | Financial Fair Play: Non-compliant Bad | Also here: Wages, Income, Expenditure, Sponsorship, Budgets, Debts and Loans")]
+    [InlineData("Staff", "Staff | 34 staff | Your staff, what each is in charge of, and hiring | Staff vacancies: 2 Look | Also here: Responsibilities, Staff Recruitment")]
     [InlineData("Career", "Career |  | Your profile, contract, record and other jobs | Job security: Secure Good | Contract ends: 30/6/2036 | Also here: My Contract, My Relationships, My History, Managerial Stats, Managerial Vacancies")]
     public void Each_page_tells_what_the_drawing_shows(string key, string told) => Assert.Equal(told, Told(RailCards.Page(key, PageOf(key), Full())));
 
@@ -73,7 +73,7 @@ public class RailCardsTests
     public void Nothing_to_do_is_told_too()
     {
         var f = new RailFacts { Tasks = 0, Answers = 0, Unread = 0, Injured = 0, Banned = 0, Unhappy = 0, OnLoan = 0, Players = 24, AtRisk = 0, Pros = 0, Cons = 0, Ready = 0, IntakeDays = 0, FoundIn = true, FocusIn = true, ScoutsIn = true, DealsIn = true, Ending = 0, Vacancies = 0 };
-        Assert.Equal("Home |  | What needs doing today | Tasks waiting: None | ", Told(RailCards.Page("Home", "Home", f)));
+        Assert.Equal("Home |  | Your main page: tasks, news and next match | Tasks waiting: None | ", Told(RailCards.Page("Home", "Home", f)));
         Assert.Equal("Messages | None unread | Your inbox | ", Told(RailCards.Page("Messages", "Messages", f)));
         Assert.Equal("Injured: None", string.Join(" ", RailCards.Page("Squad", "Squad", f).Lines.Select(l => $"{l.Label}: {l.Value}")));
         Assert.Empty(RailCards.Page("DataHub", "Data Hub", f).Lines);
@@ -104,13 +104,13 @@ public class RailCardsTests
 
     [Theory]
     [InlineData(1381513472u, "First Team", "First Team | 33 players | In Squad. First team, youth teams, loans and fitness | Injured: 5 Bad | Suspended: 1 Bad | Unhappy: 1 Look | Out on loan: 55 | ")]
-    [InlineData(3199626752u, "Messages", "Messages | 7 unread | Your inbox | Waiting for your answer: 2 Look | Newest: Scouting report: three left backs | ")]
-    [InlineData(3954349056u, "Competition Stages", "Competition Stages |  | In Competitions. Your league, stage by stage | Eredivisie: 2nd, 18 points from 6 | ")]
-    [InlineData(811968000u, "Shortlists", "Shortlists |  | In Targets. The players and staff you keep an eye on | Players on it: 9 | Contract ends within 6 months: 2 Look | ")]
-    [InlineData(1208069888u, "Calendar", "Calendar | Next match today | In Fixtures. Matches, training and deadlines, day by day | FC Groningen, away: Eredivisie, 16:45 | ")]
+    [InlineData(3199626752u, "Messages", "Messages | 7 unread | Your inbox | To answer: 2 Look | Newest: Scouting report: three left backs | ")]
+    [InlineData(3954349056u, "Competition Stages", "Competition Stages |  | In Competitions. League stages | Eredivisie: 2nd, 18 points from 6 | ")]
+    [InlineData(811968000u, "Shortlists", "Shortlists |  | In Targets. Shortlisted players and staff | Players on it: 9 | Contract ends within 6 months: 2 Look | ")]
+    [InlineData(1208069888u, "Calendar", "Calendar | Next match today | In Fixtures. Matches, training and deadlines by day | FC Groningen, away: Eredivisie, 16:45 | ")]
     [InlineData(3638344704u, "Player Recommendations", "Player Recommendations | 41 players | In Scouting. Players your scouts have reported on | ")]
-    [InlineData(3145537024u, "Recruitment Budgets", "Recruitment Budgets |  | In Finances. What you can spend on players, wages and scouting | For transfers: £9.2M | For wages: £125K a week | For scouting: £270K | ")]
-    [InlineData(3932303360u, "Managerial Vacancies", "Managerial Vacancies |  | In Career. Clubs that look for a manager | Jobs open: 4 | You applied for: None | ")]
+    [InlineData(3145537024u, "Recruitment Budgets", "Recruitment Budgets |  | In Finances. Transfer, wage and scouting budgets | For transfers: £9.2M | For wages: £125K a week | For scouting: £270K | ")]
+    [InlineData(3932303360u, "Managerial Vacancies", "Managerial Vacancies |  | In Career. Clubs with a manager vacancy | Jobs open: 4 | You applied for: None | ")]
     public void A_bookmark_tells_what_its_page_does(uint uid, string name, string told) => Assert.Equal(told, Told(RailCards.Mark(uid, name, PageOf, Full())));
 
     [Fact]

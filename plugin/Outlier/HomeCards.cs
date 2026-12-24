@@ -100,7 +100,7 @@ internal static partial class HomePlan
         {
             var (_, m, d) = TransferPlan.DateOf(last.Day);
             string on = m > 0 ? $" on {d} {Months[m]}" : "";
-            o.Add(last.Result == 0 ? $"You drew the last one {last.Score}{on}" : last.Result > 0 ? $"You won the last one {last.Score}{on}" : $"They won the last one {Turned(last.Score)}{on}");
+            o.Add(last.Result == 0 ? $"Last meeting: drew {last.Score}{on}" : last.Result > 0 ? $"Last meeting: won {last.Score}{on}" : $"Last meeting: lost {last.Score}{on}");
         }
         return o;
     }
@@ -114,7 +114,7 @@ internal static partial class HomePlan
         string Why(Absent o) { string y = Or(o.Why, o.State == 2 ? "Doubtful" : "Out"); return o.State == 2 && o.Why != "" ? $"Doubtful, {char.ToLowerInvariant(y[0])}{y.Substring(1)}" : char.ToUpperInvariant(y[0]) + y.Substring(1); }
         float w = Room(300, 470, all.SelectMany(o => new[] { Wide(o.Name, 14.5f, true) + 28, Wide(Why(o), 13.5f) + 28 }));
         var c = CardOf(w);
-        float y = Headed(c, "Can't play", s.Team.Is && Wide(s.Team.Name, 13) < w - 160 ? s.Team.Name : "");
+        float y = Headed(c, "Unavailable", s.Team.Is && Wide(s.Team.Name, 13) < w - 160 ? s.Team.Name : "");
         foreach (var o in all.Take(10))
         {
             if (o.State == 2) c.Add(new Bx { X = CardPad + 1, Y = y + 3, W = 14, H = 14, Fill = 0xF0A05A, Round = 7 }); else ReportPlan.Cross(c, CardPad, y + 2, 16, Loss);
@@ -156,7 +156,7 @@ internal static partial class HomePlan
             if (tw > 0) T(c, iw - CardPad - tw, y, tw, s.Time, 14.5f, White, true, 1);
             y = Say(c, y, Name(s), 14.5f, d.Passed ? Soft : White, s.Kind == 7, -1, x, CardPad + (tw > 0 ? tw + 10 : 0)) + 5;
         }
-        if (d.Sessions.Count == 0) y = Say(c, y, "Nothing planned", 14, Soft) + 5;
+        if (d.Sessions.Count == 0) y = Say(c, y, "No events", 14, Soft) + 5;
         return Closed(c, y + 5);
     }
     // "Thursday 6 October"
@@ -175,7 +175,7 @@ internal static partial class HomePlan
         float y = Headed(c, "Data Hub");
         if (head != "") y = Say(c, y, head, 15, good > 0 ? 0x3DD07Au : good < 0 ? Loss : White, true) + 4;
         foreach (string p in points.Take(5)) { c.Add(new Bx { X = CardPad, Y = y + 7, W = 5, H = 5, Fill = 0x9DB9DA, Round = 2.5f }); y = Say(c, y, p, 13.5f, Txt, false, -1, CardPad + 15) + 4; }
-        if (head == "" && points.Count == 0) y = Say(c, y, "How your team compares with the league", 14, Soft) + 4;
+        if (head == "" && points.Count == 0) y = Say(c, y, "Team performance against the league", 14, Soft) + 4;
         return Closed(c, y + 6);
     }
 }

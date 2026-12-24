@@ -21,13 +21,13 @@ internal static class LayoutRule
 
     internal static readonly Choice Home = new("Home", "Home", "What Portal > Overview looks like: matchday (your next match across the top), frontpage (the news as a front page), squad (the expected team and who can't play), numbers (the team's and the players' figures), boardroom (money, transfers and contracts) or calendar (five weeks).",
         new[] { "matchday", "frontpage", "squad", "numbers", "boardroom", "calendar" }, new[] { "Matchday", "Front page", "Squad", "Numbers", "Boardroom", "Calendar" },
-        new[] { "Your next match across the top", "The big story first", "Who plays and who can't", "Figures, chances, scores", "Money, deals, contracts", "Five weeks at a glance" });
+        new[] { "Your next match across the top", "Main news story first", "Expected team and unavailable players", "Figures, chances, scores", "Finances, transfers, contracts", "Five-week calendar" });
 
     // In the order of Look_ (ContinuePlan). "tiles", FM's eight, was one until 0.19: whoever had it gets the first.
     internal static readonly Choice Continue = new("Continue", "Continue pop-up", "What is shown while the game continues: full (the days ahead, next match, news and table), strip (a low strip, the page stays in view), side (a panel down the right), bar (a slim line at the bottom), match (your next match against you), week (the seven days ahead), news (the news as a front page) or league (the table and the results).",
         new[] { "full", "strip", "side", "bar", "match", "week", "news", "league" },
         new[] { "Full", "Low strip", "Side panel", "Slim bar", "Next match", "Week planner", "Front page", "League" },
-        new[] { "The days ahead, match, news and table", "The page behind stays in view", "Down the right, the page in view", "One line, the page in view", "You and your next opponent compared", "Seven days, side by side", "The big story first", "The whole table and the results" });
+        new[] { "The days ahead, match, news and table", "Page stays visible", "Right side, page stays visible", "One line, page stays visible", "Comparison with your next opponent", "Next seven days", "Main news story first", "The whole table and the results" });
 
     // The small picture of a choice, in a frame of 100 by 44: x, y, width, height, and how strong (0 quiet, 1 a part, 2 what stands out)
     internal static (float X, float Y, float W, float H, int How)[] Sketch(Choice c, int i) => (c == Home, i) switch

@@ -93,11 +93,11 @@ internal static partial class HomePlan
     // Everybody who can't play or may not, with what is wrong
     private static void Away(Bx page, HomeFacts f, Cell c)
     {
-        const string title = "Can't play";
+        const string title = "Unavailable";
         var t = TileAt(page, "away", c.X, c.Y, c.W, c.H, title, "go:squad");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var all = f.Us.Out.Where(o => o.State != 2).Concat(f.Us.Out.Where(o => o.State == 2)).ToList();
-        if (all.Count == 0) { Empty(t, c.W, c.H, "Everybody can play", f.Settled); return; }
+        if (all.Count == 0) { Empty(t, c.W, c.H, "No players unavailable", f.Settled); return; }
         Aside(t, c.W, title, all.Count.ToString(Inv));
         const float least = 46; int fit = Math.Max(1, (int)(h / least)), n = all.Count <= fit ? all.Count : fit - 1;
         float rh = Math.Min(56, h / Math.Max(all.Count <= fit ? n : n + 1, 3));
@@ -120,7 +120,7 @@ internal static partial class HomePlan
     {
         const string title = "Team performance";
         var t = TileAt(page, "compare", c.X, c.Y, c.W, c.H, title, "go:datahub");
-        Aside(t, c.W, title, "Beside the league");
+        Aside(t, c.W, title, "Compared with the league");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var s = f.Wheel.Where(q => !double.IsNaN(q.Value)).ToList();
         var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name);
@@ -167,15 +167,15 @@ internal static partial class HomePlan
         t.Add(new Bx { X = l + ax, Y = y0, W = pw - ax, H = ay, Fill = Win, FillA = 0.07f });
         t.Add(new Bx { X = l, Y = y0 + ay, W = ax, H = ph - ay, Fill = Loss, FillA = 0.07f });
         t.Add(new Bx { X = l + ax, Y = y0, W = 1, H = ph, Fill = Line, FillA = 0.25f }); t.Add(new Bx { X = l, Y = y0 + ay, W = pw, H = 1, Fill = Line, FillA = 0.25f });
-        T(t, l, HeadH + 9, pw / 2, "Gives little away", 12.5f, Soft); T(t, l + pw / 2, HeadH + 9, pw / 2, "Good at both ends", 12.5f, 0x7FD99A, false, 1);
-        T(t, l, y0 + ph + 8, pw / 2, "Trouble at both ends", 12.5f, 0xF08A8D); T(t, l + pw / 2, y0 + ph + 8, pw / 2, "Makes more chances", 12.5f, Soft, false, 1);
+        T(t, l, HeadH + 9, pw / 2, "Low xG, low xG against", 12.5f, Soft); T(t, l + pw / 2, HeadH + 9, pw / 2, "High xG, low xG against", 12.5f, 0x7FD99A, false, 1);
+        T(t, l, y0 + ph + 8, pw / 2, "Low xG, high xG against", 12.5f, 0xF08A8D); T(t, l + pw / 2, y0 + ph + 8, pw / 2, "High xG, high xG against", 12.5f, Soft, false, 1);
         foreach (var (r, x, y) in all.OrderBy(a => a.R.Ours))
         {
             float d = r.Ours ? 36 : 24, qx = l + Px(x), qy = y0 + Py(y);
             if (r.Ours) t.Add(new Bx { X = qx - 23, Y = qy - 23, W = 46, H = 46, Fill = Accent(f.Colour), FillA = 0.35f, Round = 23 });
             t.Add(new Bx { X = qx - d / 2, Y = qy - d / 2, W = d, H = d, Badge = r.Team });
             string us = r.Team.Name; double mine = x, theirs = y;
-            t.Add(new Bx { X = qx - d / 2, Y = qy - d / 2, W = d, H = d, TipTitle = us, Tip = new() { ("Made", x.ToString("0.00", Inv)), ("Given away", y.ToString("0.00", Inv)) }, Card = () => TeamCard(r, mine, theirs) });
+            t.Add(new Bx { X = qx - d / 2, Y = qy - d / 2, W = d, H = d, TipTitle = us, Tip = new() { ("Made", x.ToString("0.00", Inv)), ("xG against", y.ToString("0.00", Inv)) }, Card = () => TeamCard(r, mine, theirs) });
         }
     }
     private static Bx TeamCard(CompRow r, double made, double given)
@@ -194,10 +194,10 @@ internal static partial class HomePlan
     {
         const string title = "Best by data score";
         var t = TileAt(page, "scores", c.X, c.Y, c.W, c.H, title, "go:squad");
-        Aside(t, c.W, title, "Out of 100, against players in the same position");
+        Aside(t, c.W, title, "Out of 100, compared with players in the same position");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var all = f.More.Best.Where(b => b.P.Is).Take(5).ToList();
-        if (all.Count == 0) { Empty(t, c.W, c.H, f.More.BestIn ? "Nobody has played enough yet" : "Reading your squad\u2026", f.Settled); return; }
+        if (all.Count == 0) { Empty(t, c.W, c.H, f.More.BestIn ? "No players with enough minutes yet" : "Reading your squad\u2026", f.Settled); return; }
         float pw = w / Math.Max(4, all.Count);
         for (int i = 0; i < all.Count; i++)
         {
@@ -247,7 +247,7 @@ internal static partial class HomePlan
     {
         var t = TileAt(page, key, c.X, c.Y, c.W, c.H, title, go);
         float w = c.W - 2, h = c.H - 2 - HeadH;
-        if (lines.Count == 0) { Empty(t, c.W, c.H, "Nothing to report", settled); return; }
+        if (lines.Count == 0) { Empty(t, c.W, c.H, "No data", settled); return; }
         int n = Math.Min(lines.Count, (int)(h / 34)); float rh = Math.Min(54, h / n);
         for (int i = 0; i < n; i++)
         {
@@ -266,7 +266,7 @@ internal static partial class HomePlan
         var t = TileAt(page, "ends", c.X, c.Y, c.W, c.H, title, "go:contracts");
         float w = c.W - 2, h = c.H - 2 - HeadH; var all = f.More.Ends;
         if (all.Count == 0) { Empty(t, c.W, c.H, f.More.EndsIn ? "No contract ends this season or next" : "Reading the contracts\u2026", f.Settled); return; }
-        Aside(t, c.W, title, "Soonest first");
+        Aside(t, c.W, title, "By expiry date");
         int n = Math.Min(all.Count, (int)(h / 44)); float rh = Math.Min(54, h / Math.Max(n, 5));
         for (int i = 0; i < n; i++)
         {
@@ -282,9 +282,9 @@ internal static partial class HomePlan
     // What the board and the supporters think, and what follows from it, side by side
     private static void Moods(Bx page, HomeFacts f, Cell c)
     {
-        var t = TileAt(page, "mood", c.X, c.Y, c.W, c.H, "How you stand", "go:vision");
+        var t = TileAt(page, "mood", c.X, c.Y, c.W, c.H, "Manager status", "go:vision");
         float w = c.W - 2, h = c.H - 2 - HeadH; var all = f.More.Mood.Take(6).ToList();
-        if (all.Count == 0) { Empty(t, c.W, c.H, "Nothing to report", f.Settled); return; }
+        if (all.Count == 0) { Empty(t, c.W, c.H, "No data", f.Settled); return; }
         int across = all.Count > 3 ? 3 : all.Count, down = (all.Count + across - 1) / across; float bw = (w - 32 - (across - 1) * 12) / across, bh = Math.Min(104, (h - 28 - (down - 1) * 12) / down), y0 = HeadH + (h - down * bh - (down - 1) * 12) / 2;
         for (int i = 0; i < all.Count; i++)
         {
@@ -303,7 +303,7 @@ internal static partial class HomePlan
         const string title = "Calendar"; const int weeks = 5;
         var t = TileAt(page, "month", c.X, c.Y, c.W, c.H, title, "go:fixtures");
         float w = c.W - 2, h = c.H - 2 - HeadH;
-        if (f.Today.Y == 0) { Empty(t, c.W, c.H, "The day is not known", f.Settled); return; }
+        if (f.Today.Y == 0) { Empty(t, c.W, c.H, "Date not known", f.Settled); return; }
         var today = new DateTime(f.Today.Y, f.Today.M, f.Today.D); var from = today.AddDays(-(((int)today.DayOfWeek + 6) % 7)); var to = from.AddDays(weeks * 7 - 1);
         Aside(t, c.W, title, $"{from.Day} {Months[from.Month]} to {to.Day} {Months[to.Month]}");
         const float head = 28; float cw = w / 7, ch = (h - head) / weeks;

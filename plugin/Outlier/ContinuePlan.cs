@@ -292,7 +292,7 @@ internal static partial class ContinuePlan
         Out(t, f, y, foot);
         if (f.Shape == "") return;
         Hair(t, 0, foot + 2, w, 0.12f);
-        T(t, 0, foot + 12, w * 0.4f, "Their usual shape", 13.5f, Soft);
+        T(t, 0, foot + 12, w * 0.4f, "Usual formation", 13.5f, Soft);
         At(t, w * 0.4f, foot + 21, w * 0.6f, f.Shape, 14, Txt, true, 1);
     }
 
@@ -302,7 +302,7 @@ internal static partial class ContinuePlan
         float w = t.W;
         if (line) { Hair(t, 0, y, w, 0.12f); y += 10; }
         if (!f.OutIn) return;
-        T(t, 0, y, w, f.Out.Count == 0 ? "Everybody is fit" : f.Out.Count == 1 ? "One player out" : $"{f.Out.Count} players out", 13.5f, Soft);
+        T(t, 0, y, w, f.Out.Count == 0 ? "No players unavailable" : f.Out.Count == 1 ? "1 player unavailable" : $"{f.Out.Count} players unavailable", 13.5f, Soft);
         y += 26;
         int n = Math.Min(f.Out.Count, (int)((foot - y) / 27));
         if (n < f.Out.Count && n > 0) n--;          // the last line says how many more there are
@@ -339,7 +339,7 @@ internal static partial class ContinuePlan
         float w = t.W, y = 34, end = t.H;
         var notes = f.Notes.Take(Math.Clamp((int)((end - 34) / 70), 0, 2)).ToList(); var scores = f.Scores.Take(Math.Min(5, Math.Max(0, (int)((end - 34 - notes.Count * 70 - 26) / 25)))).ToList();
         int all = Math.Max(f.NotesN, f.Notes.Count);
-        Title(t, "As it comes in", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
+        Title(t, "New messages", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
         foreach (var n in notes) { Note(t, n, 0, y, w, 62, accent); y += 70; }
         if (scores.Count > 0)
         {
@@ -390,7 +390,7 @@ internal static partial class ContinuePlan
     // ---- worth knowing ---------------------------------------------------------------------------------------------------------------------------
 
     private static readonly Dictionary<string, string> Counts = new() { ["xG"] = "expected goals", ["xA"] = "expected assists", ["KP"] = "key passes", ["Prog"] = "progressive passes", ["Drb"] = "dribbles",
-        ["Tck"] = "tackles", ["Int"] = "interceptions", ["PossW"] = "balls won back", ["Press"] = "pressures", ["Hdr"] = "headers won" };
+        ["Tck"] = "tackles", ["Int"] = "interceptions", ["PossW"] = "possession won", ["Press"] = "pressures", ["Hdr"] = "headers won" };
 
     // All there is to tell, in an order that never changes: the day picks one
     internal static List<ContinueTell> Tells(ContinueFacts f)
@@ -411,9 +411,9 @@ internal static partial class ContinuePlan
                 foreach (var r in (low ? f.Table.OrderBy(r => N(get(r))) : f.Table.OrderByDescending(r => N(get(r)))).ThenBy(r => r.Ours ? 0 : 1).ThenBy(r => r.Pos).Take(5)) t.Rows.Add((r.Team, sub.StartsWith("Goal diff") ? Plus(get(r)) : get(r), Math.Max(0, N(get(r))), r.Ours, false));
                 o.Add(t);
             }
-            Of(r => r.For, false, $"Nobody in the {league} has scored more goals than you", n => $"Yours is the {n} best attack in the {league}", "League goals this season");
-            Of(r => r.Against, true, $"Nobody in the {league} has let in fewer goals than you", n => $"Yours is the {n} best defence in the {league}", "League goals let in this season");
-            Of(r => r.Diff, false, $"Nobody in the {league} has a better goal difference", n => $"You have the {n} best goal difference in the {league}", "Goal difference this season");
+            Of(r => r.For, false, $"Most goals scored in the {league}", n => $"{n} for goals scored in the {league}", "League goals this season");
+            Of(r => r.Against, true, $"Fewest goals conceded in the {league}", n => $"{n} for goals conceded in the {league}", "League goals conceded this season");
+            Of(r => r.Diff, false, $"Best goal difference in the {league}", n => $"{n} for goal difference in the {league}", "Goal difference this season");
         }
         foreach (var b in f.Boards)
         {
@@ -450,17 +450,17 @@ internal static partial class ContinuePlan
         if (us.Pos != 1) other = f.Table.FirstOrDefault(r => r.Pos == 1) ?? other;
         if (other == null || !int.TryParse(other.Points, out int theirs)) return "";
         int d = Math.Abs(mine - theirs); string said = d == 1 ? "1 point" : d + " points";
-        return d == 0 ? $"You are level on points with {other.Team.Name}" : us.Pos == 1 ? $"You are {said} clear of {other.Team.Name}" : $"You are {said} behind {other.Team.Name}";
+        return d == 0 ? $"Level on points with {other.Team.Name}" : us.Pos == 1 ? $"{said} ahead of {other.Team.Name}" : $"{said} behind {other.Team.Name}";
     }
 
     private static void Know(Bx t, ContinueFacts f, uint accent, bool two = false)
     {
         float w = t.W, y = 34;
         var all = Tells(f); var k = Pick(all, f.Today);
-        Title(t, "Worth knowing", k == null ? "" : two && all.Count > 1 ? "New ones each day" : "A new one each day");
+        Title(t, "Statistics", k == null ? "" : two && all.Count > 1 ? "Updated daily" : "Updated daily");
         if (k != null) y = Tell(t, k, y, accent);
         if (k != null && two && all.Count > 1) y = Tell(t, all[(all.IndexOf(k) + 1) % all.Count], y, accent);
-        if (Notes(t, f, y) == 0 && k == null) T(t, 0, y, w, "The season has only just begun", 14, Mute);
+        if (Notes(t, f, y) == 0 && k == null) T(t, 0, y, w, "No data yet", 14, Mute);
     }
     private static float Tell(Bx t, ContinueTell k, float y, uint accent)
     {

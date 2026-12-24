@@ -896,7 +896,7 @@ internal static class TransferHistory
             if (d.Potential > d.Fee && d.Fee >= 0) i.Row("Fee with every add-on", Money(d.Potential * p.Factor, p.Sym));
             if (!d.In && !double.IsNaN(d.Profit) && d.Profit != 0) i.Row("Profit", Signed(d.Profit * p.Factor, p.Sym));
         }
-        if (r.Worth != "" && r.Worth.Any(char.IsDigit)) i.Row("Worth now", r.Worth);
+        if (r.Worth != "" && r.Worth.Any(char.IsDigit)) i.Row("Current value", r.Worth);
         if (r.Board != "") i.Row("Board verdict", r.Board);
         if (p.Stats)
         {
@@ -911,7 +911,7 @@ internal static class TransferHistory
     private static Tip.Info AddOns(Page p, string title, List<Deal> deals)
     {
         double more = deals.Where(d => !d.Loan && d.Fee >= 0 && d.Potential > d.Fee).Sum(d => d.Potential - d.Fee) * p.Factor;
-        return more > 0 ? new Tip.Info { Title = title, Accent = Hex(0x9DB9DA) }.Row("Still to come in add-ons, at most", Money(more, p.Sym)) : null;
+        return more > 0 ? new Tip.Info { Title = title, Accent = Hex(0x9DB9DA) }.Row("Maximum add-ons outstanding", Money(more, p.Sym)) : null;
     }
 
     private static void Figures(Page p)

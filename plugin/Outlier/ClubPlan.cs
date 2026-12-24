@@ -149,7 +149,7 @@ internal static class ClubPlan
         }
         T(t, 16, 242, 200, "Next", 12, Mute, true);
         float row = Math.Min(32, (h - 2 - 262 - 6) / 3);
-        if (f.Next.Count == 0) T(t, 16, 285, iw - 32, f.GamesIn ? "No match arranged" : "Next matches not known", 14, Soft, false, 0);
+        if (f.Next.Count == 0) T(t, 16, 285, iw - 32, f.GamesIn ? "No fixture scheduled" : "Next matches not known", 14, Soft, false, 0);
         for (int i = 0; i < f.Next.Count && i < 3; i++)
         {
             var g = f.Next[i]; float ry = 263 + i * row, mid = ry + row / 2;
@@ -213,7 +213,7 @@ internal static class ClubPlan
             float ww = lw - 84 - vw;
             T(t, lx + 52, HeadH + 11, ww, Wide(l.What, 12) > ww ? l.What.Replace("Best average", "Average") : l.What, 12, Soft);
             if (l.P.Is) Player(t, lx + 52, HeadH + 41, lw - (tight ? 80 : 88 + vw), l.P, 0, 14, true);
-            else T(t, lx + 52, HeadH + 31, lw - 84, "Nobody yet", 14, Mute);
+            else T(t, lx + 52, HeadH + 31, lw - 84, "None yet", 14, Mute);
             if (vw > 0) T(t, (i + 1) * lw - 16 - vw, HeadH + (l.Ink != null ? 20 : 17) - (tight ? 11 : 0), vw, l.Value, l.Ink != null ? 15 : 19, l.Ink ?? White, true, 1).Plate = l.Ink != null;
         }
         Hair(t, 0, HeadH + lh, iw, 0.12f);
@@ -285,7 +285,7 @@ internal static class ClubPlan
     {
         var o = new List<(string, string)>();
         string a = Spots.Name(m.In), b = Spots.Name(m.Out);
-        o.Add(("Position", a == b || b == "" ? a : $"{a}, {b} without the ball"));
+        o.Add(("Position", a == b || b == "" ? a : $"{a}, {b} out of possession"));
         if (m.No > 0) o.Add(("Shirt number", m.No.ToString(Inv)));
         if (m.Rating > 0) o.Add((average ? "Average rating" : "Rating", m.Rating.ToString("0.00", Inv)));
         if (m.Goals > 0) o.Add(("Goals", m.Goals.ToString(Inv)));
@@ -489,7 +489,7 @@ internal static class ClubPlan
         const float cPos = 14, cName = 66, headY = HeadH + 3;
         float cPct = iw - 14 - 34, cBest = cPct - 86, cScore = cBest - 44;
         T(t, cPos, headY, 40, "Pos", 11.5f, Mute); T(t, cName, headY, 90, "Player", 11.5f, Mute);
-        T(t, cScore, headY, 44, "Score", 11.5f, Mute); T(t, cBest, headY, 90, "Best at", 11.5f, Mute); T(t, cPct - 6, headY, 40, "Pct.", 11.5f, Mute, false, 1);
+        T(t, cScore, headY, 44, "Score", 11.5f, Mute); T(t, cBest, headY, 90, "Best measure", 11.5f, Mute); T(t, cPct - 6, headY, 40, "Pct.", 11.5f, Mute, false, 1);
         float from = headY + 19, row = Math.Min(30, (h - 2 - from - 3) / Math.Max(11, men.Count));
         for (int i = 0; i < men.Count; i++)
         {
@@ -565,7 +565,7 @@ internal static class ClubPlan
     internal static (int In, int Out) Share(int ins, int outs, int rows)
     {
         int half = rows / 2;
-        if (ins <= half) return (ins, Math.Min(outs, rows - Math.Max(1, ins)));      // "Nobody signed" takes a row too
+        if (ins <= half) return (ins, Math.Min(outs, rows - Math.Max(1, ins)));      // "No signings" takes a row too
         if (outs <= half) return (Math.Min(ins, rows - Math.Max(1, outs)), outs);
         return (half, half);
     }
@@ -608,7 +608,7 @@ internal static class ClubPlan
         if (n >= 0) T(t, 16 + nw, y + 7, 60, n.ToString(Inv), 13, Soft);
         T(t, iw - 176, y + 6, 160, sum, 15, Txt, true, 1);
         float ry = y + 33;
-        if (rows.Count == 0) { Hair(t, 16, ry, iw - 32); T(t, 16, ry + row / 2 - 9, iw - 32, n != 0 ? "Not known" : name == "In" ? "Nobody signed" : "Nobody sold", 13, Mute); return; }
+        if (rows.Count == 0) { Hair(t, 16, ry, iw - 32); T(t, 16, ry + row / 2 - 9, iw - 32, n != 0 ? "Not known" : name == "In" ? "No signings" : "No sales", 13, Mute); return; }
         for (int i = 0; i < shown; i++, ry += row)
         {
             var m = rows[i]; float mid = ry + row / 2;

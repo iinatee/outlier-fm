@@ -78,7 +78,7 @@ public class DealRuleTests
     {
         Is(Quality(18, new double[] { 55, 72, 47 }, "Premier League", "centre-backs", false), "Data score 18, 4th of 4", "Bad", Tone.Bad);
         Is(Quality(67, new double[] { 66, 53, 62, No }, "Eredivisie", "full-backs", false), "Data score 67, best of 4", "Great", Tone.Great);
-        Is(Quality(No, new double[] { 66 }, "", "", false), "Too few minutes to tell", "", Tone.None);
+        Is(Quality(No, new double[] { 66 }, "", "", false), "Not enough minutes", "", Tone.None);
         Is(Quality(40, new double[0], "", "", false), "Data score 40", "Fair", Tone.Fair);
         Is(Quality(40, new double[] { 30 }, "", "", false), "Data score 40, best of 2", "Fair", Tone.Fair);
         Is(Ability(3, new double[] { 2.5, 3.5, 2 }, false), "3 stars, 2nd of 4", "Good", Tone.Good);
@@ -141,7 +141,7 @@ public class DealRuleTests
     {
         Is(Cost(5.95e6, 651e3, 79e6, 104e6, "£"), "£6.6M for a £79M player", "Very low", Tone.Great);
         Is(Cost(5.95e6, 0, 5e6, 6e6, "£"), "£6M for a £5M player", "High", Tone.Weak);
-        Is(Cost(5.95e6, 0, No, No, "£"), "£6M in all", "", Tone.None);
+        Is(Cost(5.95e6, 0, No, No, "£"), "£6M total", "", Tone.None);
         Is(Cost(No, 0, 5e6, 6e6, "£"), "No wage yet", "", Tone.None);
     }
 
@@ -172,7 +172,7 @@ public class DealRuleTests
         Assert.Equal("Bad Deal", Judge(new[] { P("Price", -2, 3), P("Quality", -1, 2) }, false, "Price").Word);
         Assert.Equal("Likely", Judge(new[] { P("Minutes", 1, 2), P("Rivals", 1), P("Quality", 2, 2), P("Next season", -1) }, true).Word);
         // without a fee, or with one line only, there is nothing to judge
-        Assert.Equal("Not Enough Known", Judge(new[] { P("Price", No, 3), P("Quality", 2, 2), P("Age", 1) }, false, "Price").Word);
+        Assert.Equal("Not Enough Data", Judge(new[] { P("Price", No, 3), P("Quality", 2, 2), P("Age", 1) }, false, "Price").Word);
         Assert.Equal(0, Judge(new[] { P("Price", 1, 3) }, false, "Price").Steps);
     }
 

@@ -67,13 +67,13 @@ public class ContinuePlanTests
     public void What_is_worth_knowing_is_true_and_changes_by_the_day()
     {
         var f = Continues.Day(); var all = ContinuePlan.Tells(f);
-        Assert.Contains(all, t => t.Title == "Nobody in the Eredivisie has scored more goals than you");
-        Assert.Contains(all, t => t.Title == "Nobody in the Eredivisie has let in fewer goals than you");
+        Assert.Contains(all, t => t.Title == "Most goals scored in the Eredivisie");
+        Assert.Contains(all, t => t.Title == "Fewest goals conceded in the Eredivisie");
         Assert.Contains(all, t => t.Title == "Mauricio Reyna leads the Eredivisie for expected assists");
         Assert.All(all, t => Assert.True(t.Rows.Count == 5 && t.Rows.Any(r => r.Ours)));
         Assert.NotEqual(ContinuePlan.Pick(all, (2033, 10, 6)).Title, ContinuePlan.Pick(all, (2033, 10, 7)).Title);
         Assert.Empty(ContinuePlan.Tells(Continues.First()));       // nothing played yet: nothing said of it
-        Assert.Contains("The season has only just begun", Words(Tile(ContinuePlan.Build(Continues.First(), Look_.Full, 1967, 752), "know")));
+        Assert.Contains("No data yet", Words(Tile(ContinuePlan.Build(Continues.First(), Look_.Full, 1967, 752), "know")));
     }
 
     [Theory]
@@ -84,9 +84,9 @@ public class ContinuePlanTests
     [Fact]
     public void The_gap_to_the_top()
     {
-        var f = Continues.Day(); Assert.Equal("You are 1 point behind Ajax", ContinuePlan.Gap(f));
-        (f.Table[0].Pos, f.Table[1].Pos) = (2, 1); f.Table[1].Points = "21"; Assert.Equal("You are 2 points clear of Ajax", ContinuePlan.Gap(f));
-        f.Table[1].Points = "19"; Assert.Equal("You are level on points with Ajax", ContinuePlan.Gap(f));
+        var f = Continues.Day(); Assert.Equal("1 point behind Ajax", ContinuePlan.Gap(f));
+        (f.Table[0].Pos, f.Table[1].Pos) = (2, 1); f.Table[1].Points = "21"; Assert.Equal("2 points ahead of Ajax", ContinuePlan.Gap(f));
+        f.Table[1].Points = "19"; Assert.Equal("Level on points with Ajax", ContinuePlan.Gap(f));
         Assert.Equal("", ContinuePlan.Gap(Continues.First()));
     }
 

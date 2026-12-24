@@ -424,10 +424,10 @@ public class ClubPlanTests
     public void WhatFmHasNotAnsweredIsNotCalledNone(float w, float h)
     {
         var said = Words(ClubPlan.Build(Clubs.Unanswered(), w, h));
-        foreach (var none in new[] { "No match played yet", "Not started", "No match arranged", "No news about this club", "Nobody signed", "Nobody sold" }) Assert.DoesNotContain(none, said);
+        foreach (var none in new[] { "No match played yet", "Not started", "No fixture scheduled", "No news about this club", "No signings", "No sales" }) Assert.DoesNotContain(none, said);
         foreach (var not in new[] { "Points not known", "Results not known", "Next matches not known", "Last match not known", "News not known" }) Assert.Contains(not, said);
         said = Words(ClubPlan.Build(new ClubFacts { GamesIn = true, TableIn = true, NewsIn = true }, w, h));
-        foreach (var none in new[] { "No match played yet", "Not started", "No match arranged", "No news about this club" }) Assert.Contains(none, said);
+        foreach (var none in new[] { "No match played yet", "Not started", "No fixture scheduled", "No news about this club" }) Assert.Contains(none, said);
     }
 
     [Fact]

@@ -45,7 +45,7 @@ internal static class ClubHistoryPlan
         if (won.Count == 0)
         {
             t.Add(new Bx { X = iw / 2 - 60, Y = cy + ch / 2 - 90, W = 100, H = 120, Art = "bowl-none" });
-            T(t, 16, cy + ch / 2 + 42, iw - 32, !f.HonoursIn ? "Trophies not known" : mine ? "No trophies in your time yet" : "No trophies yet", 15, Txt, true, 0);
+            T(t, 16, cy + ch / 2 + 42, iw - 32, !f.HonoursIn ? "Trophies not known" : mine ? "No trophies under you yet" : "No trophies yet", 15, Txt, true, 0);
         }
         var leagues = Leagues(f);
         const float gap = 12;
@@ -81,16 +81,16 @@ internal static class ClubHistoryPlan
         void Say(string s, uint ink, bool bold = false) { float sw_ = Wide(s, 13, bold) + 5; T(t, lx, ly, sw_, s, 13, ink, bold); lx += sw_; }
         int all = f.Honours.Sum(q => q.Won), yours = ClubRead.WonSince(f.Honours, f.Began), rest = won.Count - big - small;
         if (f.Founded > 0) Say($"Founded in {f.Founded}.", 0xC9D2DC);
-        if (f.Began > 0 && all > 0) { Say($"{yours} of {all}", ClubInk.Lift(Accent(f), 4.5), true); Say("trophies won since you took charge.", 0xC9D2DC); }
+        if (f.Began > 0 && all > 0) { Say($"{yours} of {all}", ClubInk.Lift(Accent(f), 4.5), true); Say("trophies won under you.", 0xC9D2DC); }
         else if (all > 0) { Say(all.ToString(Inv), White, true); Say(all == 1 ? "trophy won." : "trophies won.", 0xC9D2DC); }
-        if (rest > 0) Say($"{rest} more {(rest == 1 ? "competition" : "competitions")} won: every one is in the list below.", Soft);
+        if (rest > 0) Say($"{rest} more {(rest == 1 ? "competition" : "competitions")} won, listed below.", Soft);
     }
 
     // ---- every title, by year ----------------------------------------------------------------------------------------------------
 
     private static void Titles(Bx page, HistoryFacts f, float x, float y, float w, float h)
     {
-        var t = TileAt(page, "titles", x, y, w, h, "Every title");
+        var t = TileAt(page, "titles", x, y, w, h, "All titles");
         float iw = w - 2;
         uint accent = Accent(f);
         float r = iw - 16;
@@ -102,8 +102,8 @@ internal static class ClubHistoryPlan
             r -= kw + 34;
         }
         Key("Runner-up", 0x8FA0B3, true);
-        Key(f.Began > 0 ? "Won before" : "Won", Before, false);
-        if (f.Began > 0) Key("Won under you", accent, false);
+        Key(f.Began > 0 ? "Before you" : "Won", Before, false);
+        if (f.Began > 0) Key("Under you", accent, false);
 
         var rows = f.Honours.Where(q => q.WonIn.Count + q.SecondIn.Count > 0).ToList();
         float top = HeadH, foot = 30, ph = h - 2 - top - foot;

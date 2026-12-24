@@ -142,7 +142,7 @@ internal static class FeedbackRule
 
     // The face FM shows for it, 1 to 5, 0 none
     internal static int Smile(int grade) => grade switch { 12 => 5, >= 7 => 4, >= 4 => 3, 3 => 2, > 0 => 1, _ => 0 };
-    internal static string Feeling(int grade) => grade switch { 12 => "Delighted", 9 or 10 or 11 => "Very pleased", 7 or 8 => "Pleased", 5 or 6 => "Content", 4 => "Unsure", 3 => "Unhappy", > 0 => "Angry", _ => "No view yet" };
+    internal static string Feeling(int grade) => grade switch { 12 => "Delighted", 9 or 10 or 11 => "Very pleased", 7 or 8 => "Pleased", 5 or 6 => "Content", 4 => "Unsure", 3 => "Unhappy", > 0 => "Angry", _ => "No data yet" };
     // "Pleased with the manager." reads "Pleased"
     internal static string Word(Verdict v)
     {

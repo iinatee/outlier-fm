@@ -86,7 +86,7 @@ internal static partial class ContinuePlan
         // as many as fit, whole
         string line = "";
         foreach (string s in said) { string next = line == "" ? s : line + ", " + s; if (line != "" && Wide(next, 13.5f) > w) break; line = next; }
-        Words(b, x, mid, w, line != "" ? line : d.Open ? "" : "Nothing planned", 13.5f, line == "" ? Mute : Soft);
+        Words(b, x, mid, w, line != "" ? line : d.Open ? "" : "No events", 13.5f, line == "" ? Mute : Soft);
     }
 
     // ---- Side: down the right edge ------------------------------------------------------------------------------------------------------------
@@ -207,8 +207,8 @@ internal static partial class ContinuePlan
         }
         var c = Columns(page, w, y + hero, h, new[] { "compare", "out", "after" }, new[] { 0.36f, 0.32f, 0.32f });
         Compare(c[0], f, accent);
-        Title(c[1], "Your players out"); if (f.OutIn) Out(c[1], f, 34, c[1].H - (f.Shape != "" ? 36 : 0), false);
-        if (f.Shape != "") { float foot = c[1].H - 32; Hair(c[1], 0, foot, c[1].W, 0.12f); T(c[1], 0, foot + 10, c[1].W * 0.4f, "Their usual shape", 13.5f, Soft); At(c[1], c[1].W * 0.4f, foot + 19, c[1].W * 0.6f, f.Shape, 14, Txt, true, 1); }
+        Title(c[1], "Unavailable players"); if (f.OutIn) Out(c[1], f, 34, c[1].H - (f.Shape != "" ? 36 : 0), false);
+        if (f.Shape != "") { float foot = c[1].H - 32; Hair(c[1], 0, foot, c[1].W, 0.12f); T(c[1], 0, foot + 10, c[1].W * 0.4f, "Usual formation", 13.5f, Soft); At(c[1], c[1].W * 0.4f, foot + 19, c[1].W * 0.6f, f.Shape, 14, Txt, true, 1); }
         After(c[2], f, accent);
     }
     private static string When(string day, (int Year, int Month, int Day) d) => d.Year <= 0 ? "" : $"{day} {d.Day} {MonthNames[d.Month]}";
@@ -219,13 +219,13 @@ internal static partial class ContinuePlan
     {
         var us = Us(f); var them = f.Next == null ? null : RowOf(f, f.Next.Opp); float w = t.W;
         if (us == null || them == null || us.Played is "" or "0") { Know(t, f, accent); return; }     // another league's team, or nothing played yet
-        Title(t, "Side by side", "This season's league");
+        Title(t, "Comparison", "League, this season");
         const float value = 52, label = 128; float bar = (w - label - 2 * value) / 2 - 8, y = 34;
         // as they stand above: the home team at the left
         bool turned = f.Next.At == "A"; var (L, Rt) = turned ? (them, us) : (us, them); uint li = turned ? 0x64789A : accent, ri = turned ? accent : 0x64789A;
         Club(t, 0, y + 10, w / 2 - 20, turned ? f.Next.Opp : f.Club, 13.5f, false, -1, turned ? Txt : Clear(accent), true); Club(t, w / 2 + 20, y + 10, w / 2 - 20, turned ? f.Club : f.Next.Opp, 13.5f, false, 1, turned ? Clear(accent) : Txt, true);
         y += 30; float row = Math.Min(36, (t.H - y) / 7);
-        foreach (var (what, a, b) in new[] { ("Points", L.Points, Rt.Points), ("Won", L.Won, Rt.Won), ("Drawn", L.Drawn, Rt.Drawn), ("Lost", L.Lost, Rt.Lost), ("Goals scored", L.For, Rt.For), ("Goals let in", L.Against, Rt.Against), ("Goal difference", Plus(L.Diff), Plus(Rt.Diff)) })
+        foreach (var (what, a, b) in new[] { ("Points", L.Points, Rt.Points), ("Won", L.Won, Rt.Won), ("Drawn", L.Drawn, Rt.Drawn), ("Lost", L.Lost, Rt.Lost), ("Goals scored", L.For, Rt.For), ("Goals conceded", L.Against, Rt.Against), ("Goal difference", Plus(L.Diff), Plus(Rt.Diff)) })
         {
             if (a == "" || b == "") continue;
             float mid = y + row / 2; double A = Math.Max(0, Num(a)), B = Math.Max(0, Num(b)), most = Math.Max(1, Math.Max(A, B));
@@ -243,7 +243,7 @@ internal static partial class ContinuePlan
     private static void After(Bx t, ContinueFacts f, uint accent)
     {
         float w = t.W, y = 34;
-        Title(t, "After that");
+        Title(t, "Following matches");
         y = Later(t, f, y, 3);
         if (t.H - y < 70) return;
         Hair(t, 0, y + 4, w, 0.12f);
@@ -308,7 +308,7 @@ internal static partial class ContinuePlan
                 Words(b, g != null ? 36 : 12, 18, cw + 8 - (g != null ? 42 : 20), s, 13.5f, Txt);
                 at += 42;
             }
-            if (lines.Count == 0 && !d.Open && !d.Games.Any(g => g.Ours)) T(t, pad, at + 4, cw, "Nothing planned", 13.5f, Mute);
+            if (lines.Count == 0 && !d.Open && !d.Games.Any(g => g.Ours)) T(t, pad, at + 4, cw, "No events", 13.5f, Mute);
         }
         page.Add(new Bx { Key = "rule", X = 1, Y = y + dh, W = w - 2, H = 1, Fill = Sheet.Line, FillA = 0.12f });
         Low(page, f, w, y + dh + 1, foot, accent);
@@ -333,7 +333,7 @@ internal static partial class ContinuePlan
         }
         t = c[1]; Title(t, "More news");
         int n = Math.Min(5, f.News.Count - 1); float row = Math.Min(122, (t.H - 34) / Math.Max(1, n));
-        if (n <= 0) T(t, 0, 40, t.W, "Nothing else today", 14, Mute);
+        if (n <= 0) T(t, 0, 40, t.W, "No other events today", 14, Mute);
         for (int i = 0; i < n; i++) { if (i > 0) Hair(t, 0, 34 + i * row, t.W, 0.12f); Story(t, f.News[i + 1], 0, 34 + i * row, t.W, row, 84); }
         Beside(c[2], f, accent);
     }
@@ -352,9 +352,9 @@ internal static partial class ContinuePlan
     private static void Arrived(Bx t, ContinueFacts f, uint accent)
     {
         float w = t.W, y = 34; int all = Math.Max(f.NotesN, f.Notes.Count);
-        Title(t, "As it comes in", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
+        Title(t, "New messages", all == 0 ? "No new messages" : Many(all, "new message", "new messages"));
         foreach (var n in f.Notes.Take(2)) { Note(t, n, 0, y, w, 62, accent); y += 70; }
-        if (f.Scores.Count == 0) { if (all == 0) T(t, 0, y + 4, w, "Messages and results show here as they arrive", 13.5f, Mute); return; }
+        if (f.Scores.Count == 0) { if (all == 0) T(t, 0, y + 4, w, "Messages and results appear here", 13.5f, Mute); return; }
         T(t, 0, y + 4, w, "Today's results", 13, Mute); y += 30;
         foreach (var g in f.Scores.Take((int)((t.H - y) / 30))) { Result(t, g, 0, y, w); y += 30; }
     }

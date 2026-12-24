@@ -694,7 +694,7 @@ internal static class CompSite
         r.Reads = League.Reads;
         r.F.Per90.Clear();
         if (with.Count + without.Count > 0)
-            foreach (var (title, rows) in new[] { ("With the ball", with), ("Without the ball", without) })
+            foreach (var (title, rows) in new[] { ("In possession", with), ("Out of possession", without) })
             {
                 var l = new CompList { Title = title, Aside = "per 90, all competitions", In = true };
                 r.F.Per90.Add(l);

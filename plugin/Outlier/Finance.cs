@@ -858,7 +858,7 @@ internal static class Finance
         items = items.OrderByDescending(x => x.V).ToList();
         if (items.Count > 6)
         {
-            var other = new Item { Name = "Everything else", V = items.Skip(5).Sum(x => x.V), C = OtherCol };
+            var other = new Item { Name = "Other", V = items.Skip(5).Sum(x => x.V), C = OtherCol };
             double f = MoneyFactor(items);
             other.Shown = double.IsNaN(f) ? "" : Cash(other.V * f);
             items = items.Take(5).Append(other).ToList();
