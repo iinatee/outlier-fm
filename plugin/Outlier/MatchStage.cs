@@ -241,11 +241,11 @@ internal static partial class MatchStage
     // ---- the figures -------------------------------------------------------------------------------------------------------------------------------------------
 
     // Both sides' figures in their colours. A figure nobody has yet isn't listed: no rows of noughts
-    private static void Figures(Bx page, StageFacts f, float x, float y, float w, float h)
+    private static void Figures(Bx page, StageFacts f, float x, float y, float w, float h, int most = 7)
     {
         var n = f.Now; var t = TileAt(page, "stats", x, y, w, h, "Match stats"); float iw = w - 2;
         static double Z(double v) => v > 0 ? v : 0;
-        var rows = NowRule.Stats.Select((s, i) => (s.Name, s.How, A: Z(n.Home.S[i]), B: Z(n.Away.S[i]))).Where(r => (r.A > 0 || r.B > 0) && r.Name is not ("Headers won" or "Distance, km")).Take(7).ToList();
+        var rows = NowRule.Stats.Select((s, i) => (s.Name, s.How, A: Z(n.Home.S[i]), B: Z(n.Away.S[i]))).Where(r => (r.A > 0 || r.B > 0) && (most > 7 || r.Name is not ("Headers won" or "Distance, km"))).Take(most).ToList();
         float top = HeadH + 6, rh = Math.Min(46, (h - 2 - top - 6) / Math.Max(1, rows.Count)); const float val = 58, pad = 16;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -292,9 +292,9 @@ internal static partial class MatchStage
     internal static IEnumerable<NowMan> On(NowFacts n) => n.Home.Men.Concat(n.Away.Men);
 
     // The best of the 22 large, as Home shows your best; under him who leads in what, each named once. Only what somebody has really done
-    private static void Best(Bx page, StageFacts f, float x, float y, float w, float h)
+    private static void Best(Bx page, StageFacts f, float x, float y, float w, float h, NowMan but = null)
     {
-        var n = f.Now; var t = TileAt(page, "best", x, y, w, h, "Standing out"); float iw = w - 2; var all = On(n).Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).ToList();
+        var n = f.Now; var t = TileAt(page, "best", x, y, w, h, "Standing out"); float iw = w - 2; var all = On(n).Where(m => m.Rating > 0 && m != but).OrderByDescending(m => m.Rating).ToList();
         HomePlan.Aside(t, w, "Standing out", "Both sides"); if (all.Count == 0) { T(t, 16, h / 2, iw - 32, "The first marks come after a few minutes", 14, Soft, false, 0); return; }
         var top = all[0]; const float bh = 118, d = 84;
         // with the same mark as others and nothing done that others haven't, he is no better than they are
@@ -306,7 +306,7 @@ internal static partial class MatchStage
         MatchDayPlan.Who(b, 118, 40, tw, top.P, 0, 16); var said = ShapeRule.Stands(top, all).Text; ReportPlan.Fit(b, 118, 56, tw, said == "" ? "Best on the pitch" : ShapeRule.Within(said, tw, 11.5f), 14, Soft);
         HomePlan.Big(b, iw - 16 - mw, 28, mw, mark, 44, RatingInk(top.Rating), 1).Live = "mark";
         b.Add(new Bx { W = iw, H = bh, Do = "man:" + top.Id, Lit = true });
-        Led(t, n, new() { top.Id }, iw, h, bh);
+        Led(t, n, new() { top.Id, but?.Id ?? "" }, iw, h, bh);
     }
     // What is led in, the rarest first
     private static void Led(Bx t, NowFacts n, HashSet<string> used, float iw, float h, float bh)

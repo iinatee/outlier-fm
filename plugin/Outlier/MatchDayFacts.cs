@@ -74,6 +74,7 @@ internal sealed class DayFacts
 
     public uint? LeagueOne, LeagueTwo;          // the competition's own colours
     public string Title = "", Yes = "", No = "";                               // the box before the match, FM's words
+    public BreakFacts Report;                  // after the match: what the interview is about
     public DaySide Us => OursHome ? Home : Away;
     public DaySide Them => OursHome ? Away : Home;
 }
