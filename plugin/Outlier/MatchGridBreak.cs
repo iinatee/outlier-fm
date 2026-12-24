@@ -60,7 +60,7 @@ internal static partial class MatchGrid
         else if (key is "hwide" or "awide")
         {
             // one of the pitches, opened as on the match page
-            bool left = key == "hwide"; string on = f.Grid.Wide[left ? 0 : 1]; if (on != "") { var (x, y, a, b) = BreakMan(w, h, left, r.Over); var t = Opened(f, left, on, a, b).Kids[0]; t.X = x; t.Y = y; page.Add(t); } else page.Add(new Bx()); page.Kids[0].Fade = true;
+            bool left = key == "hwide"; string on = f.Grid.Wide[left ? 0 : 1]; if (on != "") { var (x, y, a, b) = BreakMan(w, h, left, r.Over); var t = MatchWide.Build(f, left, on, a, b).Kids[0]; t.X = x; t.Y = y; page.Add(t); } else page.Add(new Bx()); page.Kids[0].Fade = true;
         }
         else if (key == "menu") { if (f.Grid.Menu is "hteam" or "ateam" && Place(r, f.Grid.Menu, w, h) is { } on) page.Add(SetList(f, on, w, h)); }
         else if (Place(r, key, w, h) is { } p)

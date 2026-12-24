@@ -30,6 +30,10 @@ internal sealed class NowNet
     public List<LastMatchPlan.Link> Links = new(); public (int A, int B)? Most;       // Most: the two who found each other most
 }
 
+// The maps of one phase of play, for each and for all together. None: FM has none to give
+internal sealed class NowPhase { public Dictionary<int, float[]> Grids = new(); public float[] Lying; public int Round; public bool None; }
+internal sealed class WideMap { public Dots Pic; public int[] Thirds; public int Round; public uint Ink; }
+
 internal sealed class NowHeat
 {
     // The same match, known from an earlier look at it
@@ -37,20 +41,23 @@ internal sealed class NowHeat
     {
         if (Pic != null || o.Pic == null) return; (Pic, Right, Thirds, Across, Along, Round, Turned, Ink, None) = (o.Pic, o.Right, o.Thirds, o.Across, o.Along, o.Round, o.Turned, o.Ink, false);
         foreach (var (no, g) in o.Grids) Grids.TryAdd(no, g); foreach (var (no, q) in o.Pics) if (q != null) Pics.TryAdd(no, q);
+        for (int i = 0; i < 3; i++) if (Phases[i].Round == 0) Phases[i] = o.Phases[i]; foreach (var (k, q) in o.Big) Big.TryAdd(k, q);
     }
     public Dots Pic, Right; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give; Right: the same with the attack to the right, whichever side it is
     public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
     public readonly Dictionary<int, Dots> Pics = new();                       // the same drawn, for those whose page was opened
     public readonly HashSet<int> Old = new();                                 // whose drawn one is of an earlier reading
     public int Across, Along, Round; public bool Turned; public uint Ink;
+    // for a side's map opened large: the match, with the ball and without it; and what was drawn of them, by whom (0: the team) and by phase
+    public readonly NowPhase[] Phases = { new(), new(), new() }; public readonly Dictionary<(int No, int Phase), WideMap> Big = new();
 }
 
 internal sealed class NowSide
 {
     public Named Team = new(); public uint One = 0xC8D2DE, Two = 0x141B24;     // the shirt he sees and what stands on it
     public readonly List<NowMan> Men = new(), Rest = new();                   // on the pitch; gone off and on the bench
-    public NowNet Net; public readonly NowHeat Heat = new();
-    public readonly (int N, double Xg)[] Shots = new (int, double)[LastMatchPlan.Cells.Length];      // FM's thirteen places, in that order
+    public NowNet Net; public readonly NowHeat Heat = new(); public ShotLog Log = new();      // Log: every shot by itself (MatchShots.cs)
+    public readonly (int N, double Xg)[] Shots = new (int, double)[LastMatchPlan.Cells.Length]; public readonly bool[] Told = new bool[LastMatchPlan.Cells.Length];      // FM's thirteen places, in that order; Told: FM has answered for it
     public readonly double[] S = Enumerable.Repeat(double.NaN, NowRule.Stats.Length).ToArray();
     public string Shape => NowRule.Shape(Men.Select(m => m.Pos));
     public string Short => Team.Brief != "" ? Team.Brief : Team.Name;
@@ -109,7 +116,7 @@ internal sealed class NowFacts
     {
         for (int i = 0; i < 2; i++)
         {
-            var s = Of(i == 0); var o = was.Of(i == 0); s.Net ??= o.Net; s.Heat.From(o.Heat);
+            var s = Of(i == 0); var o = was.Of(i == 0); s.Net ??= o.Net; s.Heat.From(o.Heat); s.Log = o.Log;
             for (int k = 0; k < s.S.Length; k++) if (double.IsNaN(s.S[k])) s.S[k] = o.S[k];
             if (s.Shots.All(q => q.N == 0)) Array.Copy(o.Shots, s.Shots, s.Shots.Length);
             if (!s.Team.Is) { (s.Team.Raw, s.Team.Name, s.Team.Brief, s.Team.Ref, s.Team.Kind) = (o.Team.Raw, o.Team.Name, o.Team.Brief, o.Team.Ref, o.Team.Kind); (s.One, s.Two) = (o.One, o.Two); }
@@ -329,6 +336,12 @@ internal static class NowRule
     }
 
     // How much of their time a team spent in each third of the pitch, from its own goal up (TeamHeatPlan.Sum: attack at the far end)
+    // How much of one map lies elsewhere than on the other, 0 to 1
+    internal static float Apart(float[] a, float[] b)
+    {
+        if (a == null || b == null || a.Length != b.Length) return 1; double x = a.Sum(v => (double)v), y = b.Sum(v => (double)v), d = 0; if (!(x > 0) || !(y > 0)) return 1;
+        for (int i = 0; i < a.Length; i++) d += Math.Abs(a[i] / x - b[i] / y); return (float)(d / 2);
+    }
     internal static int[] Thirds(TeamHeatPlan p)
     {
         if (p?.Sum == null || p.Players == 0) return null;

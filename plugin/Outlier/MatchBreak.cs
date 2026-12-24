@@ -187,7 +187,7 @@ internal sealed class MatchBreak : MatchTool
         switch (q[0])
         {
             case "menu": case "set": if (MatchNow.Choose(s.M, what)) Soon("menu", "hteam", "ateam"); break;
-            case "wide": if (MatchNow.Choose(s.M, what)) Soon("menu", "hwide", "awide"); break;
+            case "wide": case "pick": case "phase": if (MatchNow.Choose(s.M, what)) Soon("menu", "hwide", "awide"); break;
             // what FM's staff say first, then the changes worth making; FM turns its own over
             case "tip":
                 var f = s.F; int most = f.Changes.Count - 1; f.Tip = Math.Min(f.Tip, most); if (f.Stage.Advice == "" && most >= 0) f.Tip = Math.Max(0, f.Tip);

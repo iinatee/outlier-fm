@@ -20,7 +20,7 @@ internal static partial class MatchNow
 {
     internal static readonly string[] MoreParts = { "scores", "squad", "set" };
     private static GridState _state;                                          // what is chosen on it stays so in the next match
-    private static void Keep(Match m) { _state ??= new GridState(); _state.Menu = _state.Open = ""; m.Stage.F.Grid = _state; }
+    private static void Keep(Match m) { _state ??= new GridState(); _state.Menu = _state.Open = ""; Array.Clear(_state.Pick); Array.Clear(_state.Phase); m.Stage.F.Grid = _state; }
 
     private class Layer
     {
@@ -80,7 +80,7 @@ internal static partial class MatchNow
             if (l.Host == null) { Made(p, l, home ? "olr-match-wide-h" : "olr-match-wide-a", what => { if (_p == p && _m != null) Clicked(p, what); }, p.Card?.Host); var c = l.Host.style; c.borderTopLeftRadius = c.borderTopRightRadius = c.borderBottomLeftRadius = c.borderBottomRightRadius = 6; }
             if (want != "" && want != l.What) { l.What = want; l.New = true; l.At = 0; } var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
             if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; }
-            if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; l.View.Show(MatchGrid.Opened(f, home, want, tw, th).Zoom(p.K)); }
+            if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; l.View.Show(MatchWide.Parts(MatchWide.Build(f, home, want, tw, th)).Zoom(p.K)); }
             bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } continue; }
             float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? 1 : -1) * Math.Min(Time.unscaledDeltaTime, 0.034f) / Grow, 0, 1); if (l.Seen && l.On == was) continue;
             if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; continue; }
@@ -88,6 +88,24 @@ internal static partial class MatchNow
             var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 4); l.Show(true);
         }
     }
+    private static void Wider(GridHost g, int i) { g.Wide[i].New = true; g.Wide[i].At = 0; }
+
+    // The heat map of a pitch that is opened large, for whom and in the phase that is chosen: drawn off the game's thread, kept while a newer one is on its way
+    private static readonly HashSet<(Match, int, int, int, uint)> _drawing = new();
+    private static void Maps(Match m)
+    {
+        var s = m.Stage.F.Grid; for (int i = 0; i < 2; i++)
+        {
+            if (s.Wide[i] != "heat") continue; bool home = i == 0; int who = s.Pick[i], phase = s.Phase[i], at = i; var heat = m.F.Of(home).Heat; var p = heat.Phases[phase]; if (p.Round == 0) continue;
+            uint ink = MatchNowPlan.Mark(m.F, home); var key = (who, phase); if (heat.Big.TryGetValue(key, out var was) && was.Round == p.Round && was.Ink == ink) continue; var job = (m, i, who, phase, ink); if (!_drawing.Add(job)) continue;
+            var lying = MatchWide.Lying(heat, who, phase); int round = p.Round; string name = $"wide{i}-{who}-{phase}-{round}-{ink:X6}"; WideMap made = null;
+            m.Work.Add((System.Threading.Tasks.Task.Run(() => { try { made = MatchWide.Drawn(lying, ink, round, name); } catch { made = new WideMap { Round = round, Ink = ink }; } return made.Pic ?? _none; }), _ =>
+            {
+                _drawing.Remove(job); if (heat.Big.Count >= 8 && !heat.Big.ContainsKey(key)) heat.Big.Clear(); heat.Big[key] = made; m.Mark("pitch"); if (_p?.Grid is { } g) Wider(g, at);
+            }));
+        }
+    }
+    private static readonly Dots _none = new();
     // Whether the grid's pages have a place on this screen: the page is on the grid, and the screen is wide enough. Else all is as before it
     private static bool Broad(Page p) => GridOn && !p.Flat && MatchGrid.Broad(p.Root.worldBound.width / MatchTool.Grown(High(p)));
     private static void Redraw(Page p) { if (p.Grid is not { } g) return; g.Again = g.Strip.New = g.Left.New = g.Right.New = g.Wide[0].New = g.Wide[1].New = true; g.Strip.At = g.Left.At = g.Right.At = g.Wide[0].At = g.Wide[1].At = 0; }
@@ -213,6 +231,9 @@ internal static partial class MatchNow
             case "set" when q.Length == 3 && int.TryParse(q[1], out int side) && int.TryParse(q[2], out int i): s.Menu = ""; if (i >= MatchGrid.Sets.Length) { s.Roles = true; return true; } s.Roles = false; s.Set[side] = i; m.MoreOf = default; m.MoreAt = -100; return true;
             case "live": s.Totals = q[^1] == "stats"; return true;
             case "map": s.Map = q[^1]; return true;
+            // on a pitch opened large: whom it is about, and which phase of play
+            case "pick" when q.Length == 3 && int.TryParse(q[2], out int no): s.Pick[q[1] == "h" ? 0 : 1] = no; return true;
+            case "phase" when q.Length == 3 && int.TryParse(q[2], out int which): s.Phase[q[1] == "h" ? 0 : 1] = Math.Clamp(which, 0, MatchWide.Phases.Length - 1); return true;
             case "phase": s.Out = q[^1] == "out"; s.Menu = ""; return true;
             // the one that is open is put away by its own sign
             case "tab": { s.Menu = ""; string to = q[^1]; if (MatchGrid.LeftTabs.Contains(to)) { s.HideLeft = !s.HideLeft && s.Left == to; s.Left = to; } else { s.HideRight = !s.HideRight && s.Right == to; s.Right = to; } return true; }
@@ -231,6 +252,9 @@ internal static partial class MatchNow
             case "undo": if (Waiting(p, "ui-concepts-delete_small") is { } back) back.SimulateButtonClick(false); else Note("FM has no button to undo here"); return true;
             case "page:SetPieces": case "page:Penalties": case "page:OppositionInstructions": Beyond(what[5..]); return true;
         }
-        if (!Choose(m, what)) return false; if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
+        if (!Choose(m, what)) return false;
+        // nothing but the large pitch is about whom it shows
+        if (what.Split(':') is { Length: 3 } on && on[0] is "pick" or "phase" && p.Grid is { } at) { Wider(at, on[1] == "h" ? 0 : 1); return true; }
+        if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
     }
 }
