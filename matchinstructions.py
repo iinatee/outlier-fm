@@ -39,9 +39,10 @@ def _row(template, start, many):
     @wide(f'Instructions in a match: one of {many} choices next to each other')
     def row(ctx):
         step = many == 5; each = (ROOM + 5.0) / many - (7.0 if step else 13.0)
-        p, root, name = row_of(ctx, template, start, 'TeamInstructionExtraOption', None if step else OPTION + 'Name')
+        # four next to each other: "Whipped Crosses" is wider than its button in the letters of the others (0.21.7: over its neighbour), so narrower ones
+        p, root, name = row_of(ctx, template, start, 'TeamInstructionExtraOption', None if step else OPTION + 'Name', 'condensed-md-regular' if many == 4 else 'body-md')
         p.style.put(root, width=each, **(dict(height=16.0) if step else {}))
-        if name: name(root, text_align='middle-center', font_style='normal')
+        if name: name(root, text_align='middle-center', font_style='normal', **(dict(font_size=14.0) if many == 4 else {}))
         p.save(); return f'{each:.0f} wide'
     return row
 

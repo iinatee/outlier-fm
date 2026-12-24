@@ -16,6 +16,14 @@ internal static class MatchNows
             yield return (n, Stage(f)); if (n is "early" or "new") continue;
             foreach (string v in new[] { "live", "passes", "heat" }) { var s = Stage(f); s.View = v; yield return ($"{n}-{v}", s); }
         }
+        // as in the 0.21.7 match: two goals close to each other, twice, with a substitution between them
+        var close = Full(); close.Minute = 67; close.Events.Clear();
+        foreach (var (home, min, kind, who, off) in new[] { (true, 6, NowKind.Goal, "Hoekstra", ""), (false, 8, NowKind.Goal, "Borowicz", ""), (false, 11, NowKind.Sub, "Winklaar", "Ort\u00edz"), (false, 16, NowKind.Yellow, "Spasojevi\u0107", ""), (false, 37, NowKind.Sub, "Perez", "Paul"),
+            (true, 56, NowKind.Yellow, "Van der Werff", ""), (true, 59, NowKind.Goal, "Van der Werff", ""), (true, 61, NowKind.Yellow, "Hoekstra", ""), (false, 58, NowKind.Yellow, "Capobianco", ""), (false, 60, NowKind.Goal, "Perez", ""), (false, 62, NowKind.Hurt, "Renzo", "") })
+            close.Events.Add(new NowEvent { Home = home, Minute = min, Kind = kind, Who = who, Other = off });
+        yield return ("close", Stage(close));
+        // the last minute before half-time: the line is at its end, the minute stands before it
+        var end = Full(); end.Minute = 44; end.Events.RemoveAll(e => e.Minute > 44); if (end.Momentum.Count > 9) end.Momentum.RemoveRange(9, end.Momentum.Count - 9); yield return ("end", Stage(end));
         var cup = Stage(Early()); cup.Now.NoTable = true; cup.Table.Clear(); yield return ("cup", cup); var first = Stage(new NowFacts { Known = true }); first.Season.Clear(); first.Meetings.Clear(); yield return ("first", first);
     }
     // whose card is opened where: number 1 to 11 of each side, one on the bench, one who came on

@@ -261,8 +261,9 @@ def _mark(ctx, name):
         # FM's yellow card stands to the right of him, where his rating goes
         card = _only((r for r in t.children(face) if _kind(t, r) == 'SIVisible' and _path(t, r) == 'position.matchplayer'), 'card')
         for way in ('IPRoleRemapper', 'OOPRoleRemapper'): instead(_only(t.named(way), way), 'OlrWay' + way[:3].rstrip('R'))
+        # his rating stands clear of FM's button for his instructions, which is 4 wider than the face on that side
         p.put(card, position='absolute', right=Share(50.0), top=15.0, margin_right=FACE / 2 + 1)
-        p.rated(MATE + '.MatchRating', '[%fraction#1-1.1]', 16, face, dict(position='absolute', left=Share(50.0), top=11.0, margin_left=FACE / 2 + 2), width=30.0, text_align='middle-left')
+        p.rated(MATE + '.MatchRating', '[%fraction#1-1.1]', 16, face, dict(position='absolute', left=Share(50.0), top=11.0, margin_left=FACE / 2 + 6), width=30.0, text_align='middle-left')
     if not t.named('Stars'): p.save(); return
     stars = _only(t.named('Stars'), 'stars'); rows = _parent(t, stars); instead(stars, 'OlrStarsOf')
     foot = _only((r for r in t.with_class('tactics-visualiser-player-bottom') if _parent(t, r) in (rows, _parent(t, rows))), 'name bar'); under = _parent(t, foot)

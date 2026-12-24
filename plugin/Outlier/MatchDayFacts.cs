@@ -89,14 +89,15 @@ internal static class DayRule
     // How somebody took it: 1 well, -1 badly, -2 nervous, 0 nothing to say. FM has two scales: 0 to 8 from bad to good (3 to 5 nothing), and in
     // a match 0 to 22 (angry 0 to 3, nervous to 7, sad to 11, calm to 13, too sure of himself to 17, sure to 20, lifted 21 and 22).
     // The words tell which of the two it is; where they are of another language the numbers above 8 do.
-    private static readonly string[] Lifted = { "motivated", "fired up", "confident", "assured", "convinced", "pleased", "happy", "delighted", "positive", "determined", "inspired", "relaxed", "encouraged", "enthusiastic", "gain confidence", "gained confidence", "interested", "focused", "eager" },
+    private static readonly string[] Lifted = { "motivated", "fired up", "confident", "assured", "convinced", "pleased", "happy", "happier", "delighted", "positive", "determined", "inspired", "relaxed", "encouraged", "enthusiastic", "gain confidence", "gained confidence", "interested", "focused", "eager" },
         Uneasy = { "anxious", "nervous", "apprehensive", "panicking", "complacent", "arrogant", "overconfident", "uninterested", "uncertain", "confused", "worried", "tense" },
-        Low = { "angry", "furious", "frustrated", "agitated", "desperate", "despondent", "resigned", "pessimistic", "demotivated", "negative", "annoyed", "disappointed", "unhappy", "upset", "disinterested", "irritated", "lost confidence", "losing confidence", "lacking confidence", "lack of confidence", "low on confidence" },
+        Low = { "angry", "furious", "frustrated", "agitated", "desperate", "despondent", "resigned", "pessimistic", "demotivated", "negative", "annoyed", "disappointed", "unhappy", "unhappier", "upset", "disinterested", "irritated", "lost confidence", "losing confidence", "lacking confidence", "lack of confidence", "low on confidence" },
         None = { "no reaction", "nothing specific", "normal", "calm", "neutral", "mixed" };
     internal static int Tone(string said, int level, bool match)
     {
         string s = (said ?? "").Trim().ToLowerInvariant();
         if (s is "" or "-") return 0;
+        s = s.Replace('-', ' ');       // "Looked fired-up"
         // "unhappy" before "happy", "demotivated" before "motivated"
         foreach (string w in None) if (s.StartsWith(w)) return 0;
         foreach (string w in Low) if (s.Contains(w)) return -1;

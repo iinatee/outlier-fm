@@ -51,6 +51,15 @@ public class MatchNowTests
         Said();
     }
 
+    // 0.21.7: with others close beside them two goals of three were a ball without a name
+    [Theory, MemberData(nameof(Sizes))]
+    public void WhoScoredIsAlwaysNamed(float w, float h)
+    {
+        var f = MatchNows.Stages().First(s => s.Item1 == "close").Item2; string line = string.Join("|", All(MatchStage.Build(f, w, h)).Where(k => k.Size is 12 or 13 && k.Bold).Select(k => k.Text));
+        foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal)) Check(line.Contains(NowRule.Said(e)), $"{NowRule.Said(e)} at {e.Minute} in {w}x{h}: {line}");
+        Said();
+    }
+
     // FM's live pitch is seen through the page: nothing of it lies there but its heading and what it says
     [Theory, MemberData(nameof(Sizes))]
     public void NothingLiesOnFmsPitch(float w, float h)

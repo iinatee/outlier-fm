@@ -595,7 +595,7 @@ internal static class MatchShape
     }
     private static void Soon(State s, params string[] parts) { foreach (string k in parts) { s.New.Add(k); s.Due.Remove(k); } }
 
-    // A swap is a drag in FM's own table, from the row of the one who comes on to the row of the other. Its list of who takes a man's place (to 0.21.6) has the few
+    // A swap is a drag of FM's own, from the row of the one who comes on to the other's place on the pitch. Its list of who takes a man's place (to 0.21.6) has the few
     // who suit it best and no more, and says nothing of whom a line is about
     private sealed class Going { public int Off, On; public float From, Next; public bool Held, Rolled, Veiled; public DragAndDropSubsystem Hub; }
     private static Going _swap;
@@ -620,6 +620,12 @@ internal static class MatchShape
     }
     // FM's row of him, as something to be dragged and dropped on
     private static FMDraggableObject Handle(Page p, int no) => RowOf(p, no, out _) is { } row ? First(row, e => e.TryCast<FMDraggableObject>() != null)?.TryCast<FMDraggableObject>() : null;
+    // Where he is dropped: his marker on FM's pitch, which is always made and always knows whose place it is; his row where the pitch doesn't say
+    private static FMDraggableObject Place(Page p, State s, int no)
+    {
+        if (s.Field is { } f) for (int i = 0; i < f.No.Length; i++) if (f.No[i] == no && f.Slot[i] >= 0 && f.Marks[i].panel != null && f.Marks[i].TryCast<FMDraggableObject>() is { } mark) return mark;
+        return Handle(p, no);
+    }
     // A drag of ours that isn't over: FM's own is never touched
     private static void Dropping()
     {
@@ -640,7 +646,7 @@ internal static class MatchShape
         if (now - t.From > 1.5f) { Done(t.Held ? $"no row for {t.Off} ({Looks(p)})" : $"no row to drag ({Looks(p)})", true); return; }
         t.Hub ??= GameSubsystems.Get<DragAndDropSubsystem>(); if (t.Hub is not { } hub) { Done("FM has no dragging", true); return; }
         if (t.Held && !hub.IsDragging) { t.Held = false; Done("FM let go of him on the way", true); return; }
-        var to = Handle(p, t.Off);
+        var to = Place(p, s, t.Off);
         if (!t.Held)
         {
             if (hub.IsDragging) return;                                       // something else is being dragged
@@ -650,8 +656,8 @@ internal static class MatchShape
         }
         if (to == null) { Reach(false); return; }
         var check = new Check { Off = t.Off, On = t.On, OffWas = off.Slot, OnWas = on.Slot, Waited = s.F.Waits, From = now, Round = Places(s)?.Rounds ?? 0 };
-        to.Interact(); if (hub.IsDragging) { Done("FM doesn't let him be dropped there", true); return; }                      // and again on the other row: he is dropped there
-        _check = check; Done($"dragged from his row to the other's in {(now - t.From) * 1000:0} ms");
+        to.Interact(); if (hub.IsDragging) { Done("FM doesn't let him be dropped there", true); return; }                      // and again on the other: he is dropped there
+        _check = check; Done($"dragged from his row to the other's {(to.name == "tactics-draggable" ? "place on the pitch" : "row")} in {(now - t.From) * 1000:0} ms");
     }
 
     // FM's own list, opened where it is wanted: the table it belongs to is moved there, out of sight as it is, and the list opened once it has moved

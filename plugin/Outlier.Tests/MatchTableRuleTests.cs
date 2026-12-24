@@ -15,6 +15,26 @@ public class MatchTableRuleTests
         Assert.True(e.Known); return e;
     }
 
+    private static Dictionary<int, string> Playing => Eleven.Select((n, i) => (n, i)).ToDictionary(x => x.i + 1, x => x.n);
+    private static List<MatchTableRule.Row> Table(params (int No, string Name)[] bench) => Eleven.Select((n, i) => new MatchTableRule.Row(i + 1, n, true)).Concat(bench.Select(b => new MatchTableRule.Row(b.No, b.Name, false))).ToList();
+    private static void Swap(List<MatchTableRule.Row> t, int on, int off) { int a = t.FindIndex(r => r.No == on), b = t.FindIndex(r => r.No == off); t[a] = t[a] with { On = true }; t[b] = t[b] with { On = false }; }
+
+    [Fact]
+    public void WhoWaitsIsToldFromTheMatchAtTheFirstChange()
+    {
+        var t = Table((17, "Winklaar"), (35, "Perez")); Assert.Null(MatchTableRule.Changes(t, Playing));
+        Swap(t, 17, 5); var w = MatchTableRule.Changes(t, Playing).Value; Assert.Equal(new[] { "Winklaar" }, w.On); Assert.Equal(new[] { "Ortíz" }, w.Off);
+        Swap(t, 35, 9); w = MatchTableRule.Changes(t, Playing).Value; Assert.Equal(new[] { "Winklaar", "Perez" }, w.On.OrderByDescending(x => x)); Assert.Equal(new[] { "Ortíz", "Paul" }, w.Off);
+    }
+
+    [Fact]
+    public void ARowThatIsNotMadeStillGivesHisNameAndADoubtfulTableSaysNothing()
+    {
+        var t = Table((17, "Winklaar")); Swap(t, 17, 5); t.RemoveAll(r => r.No == 5); Assert.Equal(new[] { "Ortíz" }, MatchTableRule.Changes(t, Playing).Value.Off);
+        var unread = Table((17, "Winklaar")); Swap(unread, 17, 5); unread[0] = unread[0] with { No = -1 }; Assert.Null(MatchTableRule.Changes(unread, Playing));
+        Assert.Null(MatchTableRule.Changes(Table((17, "Winklaar")).Take(4).ToList(), Playing));      // the table is still being filled
+    }
+
     [Theory]
     [InlineData("Nothing to note at this time", true)]
     [InlineData("-", true)]

@@ -125,21 +125,29 @@ internal static class MatchNowPlan
             for (int i = all.Count - 2; i >= 0; i--) xs[i] = Math.Min(xs[i], xs[i + 1] - 19);      // late in the match they move up from the end
             // the names of who scored come first, then the others from the left; one there is no room for is told on hover
             var taken = xs.Select(x => (From: x - 12, To: x + 12)).ToList(); bool Free(int but, float a, float b) { if (a < 0 || b > w) return false; for (int k = 0; k < taken.Count; k++) if (k != but && a < taken[k].To && b > taken[k].From) return false; return true; }
+            var under = new List<(float From, float To)>(); var last = new List<Bx>();
             foreach (int i in Enumerable.Range(0, all.Count).OrderBy(i => all[i].Kind is NowKind.Goal or NowKind.Own or NowKind.Pen ? 0 : 1).ThenBy(i => i))
             {
                 var e = all[i]; float x = xs[i];
-                string said = NowRule.Said(e); bool bold = e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen;
+                string said = NowRule.Said(e); bool bold = e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen, there = false;
                 foreach (string name in e.Other != "" && e.Kind == NowKind.Sub ? new[] { said, e.Who } : new[] { said })
                 {
                     float q = Room(name, 13, bold); bool after = Free(i, x + 13, x + 13 + q) && !(x + 6 < now && x + 13 + q > now - 3); if (!after && !Free(i, x - 13 - q, x - 13)) continue;
-                    float from = after ? x + 13 : x - 13 - q; t.Add(new Bx { X = from, Y = y - 10, W = q, H = 20, Text = name, Size = 13, Ink = bold ? 0xFFFFFFu : Text, Bold = bold, Align = (sbyte)(after ? -1 : 1) }); taken.Add((from - 6, from + q + 6)); break;
+                    float from = after ? x + 13 : x - 13 - q; t.Add(new Bx { X = from, Y = y - 10, W = q, H = 20, Text = name, Size = 13, Ink = bold ? 0xFFFFFFu : Text, Bold = bold, Align = (sbyte)(after ? -1 : 1) }); taken.Add((from - 6, from + q + 6)); there = true; break;
                 }
+                // who scored is never left out: with others close beside him his name goes a line further in, over the bars (0.21.7: two goals of three without a name)
+                if (there || !bold || e.Who == "") continue;
+                float u = Room(said, 12, true) + 8, left = Math.Clamp(x - u / 2, 0, w - u); if (now > left - 4 && now < left + u + 4) left = now > x ? now - u - 4 : now + 4;
+                if (left < 0 || left + u > w || under.Any(k => left < k.To && left + u > k.From)) continue;
+                under.Add((left - 4, left + u + 4));
+                last.Add(new Bx { X = left, Y = home ? y + 10 : y - 28, W = u, H = 18, Fill = Ground, FillA = 0.88f, Round = 4 }); last.Add(new Bx { X = left, Y = home ? y + 10 : y - 28, W = u, H = 18, Text = said, Size = 12, Ink = 0xFFFFFFu, Bold = true, Align = 0 });
             }
             for (int i = 0; i < all.Count; i++)
             {
                 var e = all[i]; float x = xs[i]; sig.Append((int)e.Kind).Append(e.Minute); Mark(t, e, x, y, h / 2);
                 spots.Add(new TipSpot { X = x, Y = y, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (f.Of(home).Short, e.Other == "" ? e.Who : e.Kind == NowKind.Sub && e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}") } });
             }
+            foreach (var b in last) t.Add(b);
         }
         if (spots.Count > 0) t.Add(new Bx { W = w, H = h, Spots = spots, Sig = sig.ToString() });
     }

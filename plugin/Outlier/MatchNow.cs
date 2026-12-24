@@ -88,7 +88,7 @@ internal static partial class MatchNow
     internal sealed class SideOf
     {
         public TypedValue Team; public ClubAsk.Place At; public Feed<NowSaid> Pitch, Squad; public readonly HeatRead Heat = new();
-        public List<NowEvent> Told = new(); public ClubAsk Incidents; public int TeltAt;
+        public List<NowEvent> Told = new(), Telling; public float ToldAt; public ClubAsk Incidents; public int TeltAt;
         public ulong NetSum; public float NetAt = -100, OwnAt; public ClubAsk Owners; public (IntPtr At, int No)[] Own;      // Own: whose place each on the passing map is
     }
 
@@ -100,7 +100,7 @@ internal static partial class MatchNow
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
-        public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score;        // Watched: a page of ours that shows them is on the screen
+        public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt, FreshTill = -1, FreshAt; public int Score, Subs;        // Watched: a page of ours that shows them is on the screen
         public readonly List<(float Minute, double Home, double Away)> Chances = new(), Grown = new(); public int ChancesAt;      // expected goals added up: as FM's chart of a break has them, and as they were seen to grow
         public int First = -1;                                               // how bold you began: FM's step of the mentality at kick-off, where it was seen
         public readonly List<(System.Threading.Tasks.Task<Dots> Task, Action<Dots> Done)> Work = new();      // pictures on their way
@@ -127,6 +127,11 @@ internal static partial class MatchNow
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
+    // Those of yours who play at the moment, by their numbers; null while the match isn't known
+    internal static Dictionary<int, string> Playing()
+    {
+        if (_m is not { } m) return null; var l = new Dictionary<int, string>(); foreach (var q in m.F.Of(m.F.OursHome).Men) if (q.No > 0 && !q.Red) l[q.No] = q.Says; return l;
+    }
     private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Ask = new();
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
@@ -453,7 +458,8 @@ internal static partial class MatchNow
     private static void Told(Match m, SideOf s, bool home, List<TypedValue> rows)
     {
         if (rows.Count == 0 && s.Told.Count > 0) return;
-        s.Incidents?.End(); var a = s.Incidents = new ClubAsk(Part) { At = s.At, Stays = true }; var l = new List<NowEvent>(); s.Told = l; m.Mark("book" + (home ? 0 : 1));
+        // what was told before stays till the new list has said it all: a goal was gone from the head of the page for some seconds after half-time (0.21.7)
+        s.Incidents?.End(); var a = s.Incidents = new ClubAsk(Part) { At = s.At, Stays = true }; var l = s.Telling = new List<NowEvent>(); s.ToldAt = Time.realtimeSinceStartup;
         foreach (var row in rows)
         {
             var e = new NowEvent { Home = home, Minute = -1 }; bool shown = false;
@@ -503,6 +509,8 @@ internal static partial class MatchNow
         if (now < m.StirTill && now >= m.StirAt) { m.StirAt = now + 0.5f; m.Step++; m.Stirs++; }
         // FM moves its league table a while after the goal, and the match may stand still by then: no new round would come before play goes on
         int score = m.F.Events.Count(NowTable.Scores); if (score != m.Score) { m.Mark("table"); if (score > m.Score) { m.FreshTill = now + 45; m.FreshAt = now + 1; } m.Score = score; }
+        // and says who is on the pitch now and then only: told at once after a substitution (0.21.7: the man who went off still stood there)
+        int subs = m.F.Events.Count(e => e.Kind == NowKind.Sub); if (subs > m.Subs) { m.FreshTill = Math.Max(m.FreshTill, now + 12); m.FreshAt = now + 0.2f; } m.Subs = subs;
         if (now < m.FreshTill && now >= m.FreshAt) { m.FreshAt = now + 2.5f; m.Step++; m.Lists?.Hurry(); m.Table?.Hurry(); }
         if (!m.Sides) { if (m.S[0].Team != null && m.S[1].Team != null) Teams(m); return false; }
         var f = m.F; Before(m); OneByOne(m, now, until);
@@ -511,7 +519,8 @@ internal static partial class MatchNow
         for (int i = 0; i < 2; i++)
         {
             var s = m.S[i]; bool home = i == 0; s.Incidents?.Pump(until); s.Heat.Who?.Pump(until); s.Pitch.Tick(now, until, m, seen); s.Squad.Tick(now, until, m, seen);
-            if (s.Incidents != null && s.Incidents.Version != s.TeltAt) { s.TeltAt = s.Incidents.Version; m.Mark("book" + i); }
+            if (s.Telling != null && (s.Incidents.AllIn || now - s.ToldAt > 4)) { s.Told = s.Telling; s.Telling = null; s.TeltAt = s.Incidents.Version; m.Mark("book" + i); }
+            if (s.Incidents != null && s.Telling == null && s.Incidents.Version != s.TeltAt) { s.TeltAt = s.Incidents.Version; m.Mark("book" + i); }
             if (s.Pitch.Version == m.Seen[i] && s.Squad.Version == m.Seen[2 + i]) continue;
             m.Mark("book" + i);
         }
@@ -830,6 +839,8 @@ internal static partial class MatchNow
     {
         if (p.Dug == null || !On(p.Dug, name) || Button(p.Dug, name) is not { } b) { Note($"{name} can't be pressed now"); return; }
         b.SimulateButtonClick(false); p.NextRead = Time.realtimeSinceStartup + 0.1f; _m.Due.Remove("advice");
+        // which of how many it is now, with the match standing still too (0.21.7: always "3 of 3")
+        float now = Time.realtimeSinceStartup; _m.StirTill = Math.Max(_m.StirTill, now + 1.5f); _m.StirAt = now + 0.05f;
     }
 
     // ---- the report of a break (MatchBreak) ---------------------------------------------------------------------------------------------------------------------------

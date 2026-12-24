@@ -136,7 +136,12 @@ internal static partial class MatchStage
             b.Add(new Bx { X = from + 2, Y = up ? mid - tall : mid + 1, W = till - from - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 3, Live = "bar" + i });
         }
         b.Add(new Bx { Y = mid, W = w, H = 1, Fill = Line, FillA = 0.45f });
-        float now = At(n.Minute); if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 0, W = 2, H = h, Fill = White, Live = "now" }); T(b, now + 50 > w ? now - 56 : now + 8, mid - 21, 48, n.Minute + "'", 13.5f, White, true, (sbyte)(now + 50 > w ? 1 : -1)).Live = "min"; }
+        float now = At(n.Minute); if (n.Minute >= 0 && now < w - 2) { b.Add(new Bx { X = now, Y = 0, W = 2, H = h, Fill = White, Live = "now" });
+            // at the end of the line it stands before it, over the bars there
+            bool before = now + 50 > w; float aw = Wide(n.Minute + "'", 13.5f, true) + 10;
+            b.Add(new Bx { X = before ? now - 6 - aw : now + 4, Y = mid - 22, W = aw, H = 20, Fill = Ground, FillA = before ? 0.88f : 0, Round = 4, Live = "minback" });
+            T(b, before ? now - 59 : now + 8, mid - 21, 48, n.Minute + "'", 13.5f, White, true, (sbyte)(before ? 1 : -1)).Live = "min";
+        }
         MatchNowPlan.Events(b, n, At, w, h, now);
         for (int m = 0; m <= to; m += 15) T(t, x + At(m) - 30, y + h + 3, 60, m == 45 && to > 45 ? "Half time" : m + "'", 12, Soft, false, 0);
     }
