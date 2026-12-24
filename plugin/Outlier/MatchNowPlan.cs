@@ -4,74 +4,16 @@ using System.Linq;
 
 namespace Outlier;
 
-// Where everything on the match page stands, as drawn (Fm Skin/screens/matchday-overhaul/v2, drawings 1 and 2). In the menus' units, from
-// the foot of the bar down. Each part is a tile of
-// its own and is asked for by itself; what changes from minute to minute in it is Bx.Live, so a part is made again only when something
-// comes or goes: a goal beside a name, a change, another pass map. FM's live pitch is FM's and stands in the middle (Pitch).
+// What the match screens have in common: the marks beside a name, a pitch with its lines, a passing map, a heat map, what happened along the time line.
+// MatchStage.cs puts them on its pages. In the menus' units.
 internal static class MatchNowPlan
 {
-    internal const float MinW = 2236, NeedH = 754, Side = 20, Col = 460, MidX = 508, MapW = 392, MapH = 254, NowW = 418, NowH = 271, HeatH = 284;
-    private const float Rows = 80, RowH = 28.6f, HeatY = 402, PassY = 214, LowY = 528, ShotH = 190, TableRow = 19.7f, StatRow = 21.8f;
     internal const uint Ground = 0x10171F, Rule = 0x2A3643, Title = 0xA9C6EA, Grass = 0x17212C, Chalk = 0x51606F, Text = 0xE3E8EE, Soft = 0xC3CCD6, Mute = 0x8E9AA8, Up = 0x17CF7A, Down = 0xEF5B57, Track = 0x1B2530, Card = 0xF1C40F;
-    internal const int TableRows = 9;
 
-    internal static bool Fits(float w, float h) => w >= MinW && h >= 600;
-    // what of the page there is, in this order; "ground" lies under all the others
-    internal static readonly string[] Parts = { "ground", "team0", "team1", "heat0", "heat1", "mom", "pass0", "now", "pass1", "table", "shots0", "stats", "shots1", "dug" };
-
-    private static float MidW(float w) => w - 2 * MidX;
-    private static float Gap(float w) => (MidW(w) - 2 * MapW - NowW) / 2;
-    // where FM's own live pitch goes
-    internal static (float X, float Y, float W, float H) Pitch(float w) => (MidX + MapW + Gap(w), PassY + 26, NowW, NowH);
-    private static (float X, float W) Low(float w, int at)                       // the five in the bottom row: table, shots, figures, shots, dugout
-    {
-        const float gap = 18; float side = (MidW(w) - NowW) / 2 - gap, table = side * 0.5735f, shot = side - table - gap;
-        return at switch { 0 => (MidX, table), 1 => (MidX + table + gap, shot), 2 => (MidX + side + gap, NowW), 3 => (MidX + side + 2 * gap + NowW, shot), _ => (MidX + side + 3 * gap + NowW + shot, table) };
-    }
-
-    internal static Bx Build(NowFacts f, float w, float h)
-    {
-        var page = new Bx { W = w, H = h };
-        foreach (string k in Parts) page.Add(Part(f, k, w, h));
-        return page;
-    }
-
-    internal static Bx Part(NowFacts f, string key, float w, float h) => key switch
-    {
-        "ground" => Under(f, w, h), "team0" => Team(f, true, w), "team1" => Team(f, false, w), "heat0" => Heat(f, true, w), "heat1" => Heat(f, false, w), "mom" => Momentum(f, w),
-        "pass0" => Passing(f, true, w), "pass1" => Passing(f, false, w), "now" => Now(f, w), "table" => Table(f, w), "shots0" => Shots(f, true, w), "shots1" => Shots(f, false, w), "stats" => Stats(f, w), _ => Dugout(f, w)
-    };
-
-    // how wide words in FM's narrow face come out in capitals, a little over (as Last Match reckons them)
-    private static float Slim(string s, float size) => s.Length * size * 0.57f;
     // a heading's: in capitals, at its size
     internal static float Caps(string s) => HomePlan.Slim(s.ToUpperInvariant(), 17.5f) + 2;
     // room for words that must not be cut: FM's letters come out a little wider here and there than reckoned
     internal static float Room(string s, float size, bool bold = false) => Sheet.Wide(s, size, bold) * 1.04f + 3;
-
-    private static Bx Tile(string key, float x, float y, float w, float h) => new() { Key = key, X = x, Y = y, W = w, H = h };
-
-    // ---- what they all lie on: the clubs' colours from the upper corners, the lines between the parts --------------------------------------------------
-
-    private static Bx Under(NowFacts f, float w, float h)
-    {
-        var t = Tile("ground", 0, 0, w, h);
-        t.Sig = $"{w:0}x{h:0}";
-        t.Draw = p =>
-        {
-            for (float y = 36; y < h; y += 36) p.Rect(0, y, w, 1, 0xFFFFFF, 0.014f);
-            for (float x = 36; x < w; x += 36) p.Rect(x, 0, 1, h, 0xFFFFFF, 0.014f);
-        };
-        // all but the place of FM's live pitch, which lies under the page and is seen through it
-        var (px, py, pw, ph) = Pitch(w);
-        foreach (var (x, y, a, b) in new[] { (0f, 0f, w, py), (0f, py + ph, w, h - py - ph), (0f, py, px, ph), (px + pw, py, w - px - pw, ph) }) t.Add(new Bx { X = x, Y = y, W = a, H = b, Fill = Ground });
-        float half = w / 2;
-        t.Add(new Bx { W = half, H = 200, Pic = Wash(f.Home.One, true) }); t.Add(new Bx { X = half, W = half, H = 200, Pic = Wash(f.Away.One, false) });
-        float mw = MidW(w);
-        foreach (var (x, y, a, b) in new[] { (Side, HeatY, Col, 1f), (w - Side - Col, HeatY, Col, 1f), (MidX, PassY - 10, mw, 1f), (MidX, LowY - 9, mw, 1f), (MidX - 14, 14f, 1f, h - 20), (w - MidX + 13, 14f, 1f, h - 20) })
-            t.Add(new Bx { X = x, Y = y, W = a, H = b, Fill = Rule });
-        return t;
-    }
 
     // A club's colour, strongest in its upper corner
     internal static Dots Wash(uint c, bool left)
@@ -97,55 +39,6 @@ internal static class MatchNowPlan
         if (go != null) { float b = Room(right, 13); r.X = x + w - b; r.W = b; r.Do = go; r.Lit = true; }
         return r;
     }
-    // "How Bournemouth passed", or "How we passed" where the name has no room
-    private static string Of(NowFacts f, bool home, string how, string done, float room)
-    {
-        string s = $"{how} {f.Of(home).Short} {done}";
-        return f.Of(home).Short != "" && Caps(s) <= room ? s : $"{how} {(home == f.OursHome ? "we" : "they")} {done}";
-    }
-
-    // ---- a team: who is on, and how each is doing -----------------------------------------------------------------------------------------------------------
-
-    private static readonly (string Name, float W)[] Columns = { ("Passes", 64), ("Key", 30), ("xG", 42), ("Km", 40), ("Rating", 54) };
-
-    private static Bx Team(NowFacts f, bool home, float w)
-    {
-        var s = f.Of(home); var t = Tile(home ? "team0" : "team1", home ? Side : w - Side - Col, 0, Col, HeatY - 6);
-        t.Add(new Bx { Y = 12, W = 38, H = 38, Badge = s.Team });
-        float room = Col - 50 - 90, big = 27; string name = s.Team.Name; if (Slim(name, big) > room && s.Team.Brief != "") name = s.Team.Brief;
-        while (big > 18 && Slim(name, big) > room) big--;
-        float wide = Math.Min(room, Slim(name, big));
-        t.Add(new Bx { X = 50, Y = 12, W = wide + 8, H = 38, Text = name, Size = big, Ink = Sheet.White, Bold = true, Narrow = true });
-        t.Add(new Bx { X = 50 + wide + 12, Y = 21, W = 90, H = 22, Text = s.Shape, Size = 15, Ink = Mute, Live = "shape" });
-        float x = Col; for (int i = Columns.Length - 1; i >= 0; i--) { x -= Columns[i].W; t.Add(new Bx { X = x - 8, Y = 58, W = Columns[i].W + 8, H = 20, Text = Columns[i].Name, Size = 12.5f, Ink = Mute, Align = 1 }); }
-        float first = x;
-        if (s.Men.Count == 0) { Sheet.T(t, 0, Rows + 6, Col, f.Known ? "" : "Reading the match", 14, Mute); return t; }
-        for (int i = 0; i < s.Men.Count && i < 11; i++) Man(t, s.Men[i], i, first);
-        return t;
-    }
-
-    private static void Man(Bx t, NowMan m, int i, float first)
-    {
-        var r = t.Add(new Bx { X = -6, Y = Rows + i * RowH, W = Col + 12, H = RowH, Do = "man:" + m.Id, Lit = true });
-        const float mid = RowH / 2, face = 24;
-        Sheet.Pill(r, 6, mid, 50, 20, NowRule.Place(m.Pos), Spots.Colour(m.Pos), 11.5f);
-        r.Add(new Bx { X = 62, Y = mid - face / 2, W = face, H = face, Face = m.P });
-        if (m.P.Ref != null) r.Add(new Bx { X = 91, Y = mid - 11, W = Sheet.FaceIcon, H = 22, Icon = m.P });
-        const float at = 110; var marks = Marks(m); float room = first + 6 - at - 4 - marks.Sum(q => q.W + 5) - (marks.Count > 0 ? 3 : 0);
-        string name = Sheet.Fitted(m.Says, room, 14.5f, true); if (Sheet.Wide(name, 10.5f, true) > room) name = NowRule.Halved(name);
-        float size = 14.5f; while (size > 8.5f && Sheet.Wide(name, size, true) > room) size -= 0.5f;
-        float wide = Math.Min(room, Sheet.Wide(name, size, true));
-        r.Add(new Bx { X = at, Y = mid - 11, W = wide + 4, H = 22, Text = name, Size = size, Ink = Sheet.White, Bold = true });
-        float x = at + wide + 6; foreach (var q in marks) { q.X = x; q.Y = mid - q.H / 2; r.Add(q); x += q.W + 5; }
-        // the figures
-        x = first + 6;
-        void Fig(int c, string s, uint ink, float size = 14, bool bold = false) { r.Add(new Bx { X = x, Y = mid - 11, W = Columns[c].W, H = 22, Text = s, Size = size, Ink = ink, Bold = bold, Align = 1, Live = m.Id + Columns[c].Name }); x += Columns[c].W; }
-        double V(int k) => m.V[k]; uint If(double v) => v > 0 ? Soft : 0x66727Fu;
-        Fig(0, double.IsNaN(V(NowRule.Pass)) ? "" : NowRule.Write(V(NowRule.Pass), 'n') + (double.IsNaN(V(NowRule.PassOf)) ? "" : "/" + NowRule.Write(V(NowRule.PassOf), 'n')), If(V(NowRule.PassOf)));
-        Fig(1, NowRule.Write(V(NowRule.Key), 'n'), If(V(NowRule.Key))); Fig(2, NowRule.Write(V(NowRule.Xg), 'g'), If(V(NowRule.Xg))); Fig(3, NowRule.Write(V(NowRule.Km), 'k'), If(V(NowRule.Km)));
-        Fig(4, m.Rating > 0 ? m.Rating.ToString("0.0", Sheet.Inv) : "", Sheet.RatingInk(m.Rating), 15.5f, true);
-    }
-
     // What has happened to a player, beside the name: goals, goals made, a card, the minute he came on
     internal static List<Bx> Marks(NowMan m)
     {
@@ -203,102 +96,58 @@ internal static class MatchNowPlan
         t.Add(new Bx { X = right ? x + w - 15 : x + w - n - 18, Y = y + 4, W = 15, H = 12, Sig = right ? ">" : "<", Draw = p => { float a = right ? 1 : 14, b = right ? 14 : 1, d = right ? -4 : 4; p.Line(a, 6, b, 6, Mute, 1, 1.4f); p.Path(new[] { b + d, 2f, b, 6f, b + d, 10f }, Mute, 1, 1.4f); } });
     }
 
-    private static Bx Heat(NowFacts f, bool home, float w)
+    // Where a team or one man played (as TeamHeatPlan.Lying gives it: attack to the right) as Last Match draws it, in five clear steps; the away side's
+    // turned to attack to the left. 0.4 million dots: off the game's thread
+    internal static Dots Picture(float[] lying, int across, int along, uint c, bool home, string key)
     {
-        var s = f.Of(home); var t = Tile(home ? "heat0" : "heat1", home ? Side : w - Side - Col, HeatY + 8, Col, 30 + HeatH + 30);
-        Head(t, 0, 0, Col, Of(f, home, "Where", "played", Col - Room("Attacking this way", 13) - 32)); Way(t, 0, 2, Col, home);
-        var b = Field(t, 0, 26, Col, HeatH, s.Heat.Pic);
-        if (s.Heat.Pic == null) b.Add(new Bx { Y = HeatH / 2 - 34, W = Col, H = 20, Text = s.Heat.None ? "FM has no heat map of this match" : "Being drawn from every player's own", Size = 14, Ink = Mute, Align = 0 });
-        var third = home ? new[] { 0, 1, 2 } : new[] { 2, 1, 0 };                 // the away side attacks to the left
-        for (int i = 0; i < 3; i++)
-        {
-            string n = new[] { "own third", "middle", "final third" }[third[i]], v = s.Heat.Thirds is { } q ? q[third[i]] + "%" : "";
-            float ww = Room("44%", 15.5f, true), nw = Room(n, 13), x = Col * i / 3 + (Col / 3 - ww - 6 - nw) / 2;
-            t.Add(new Bx { X = x, Y = 26 + HeatH + 6, W = ww, H = 22, Text = v, Size = 15.5f, Ink = Sheet.White, Bold = true, Align = 1, Live = "third" + i });
-            t.Add(new Bx { X = x + ww + 6, Y = 26 + HeatH + 7, W = nw, H = 20, Text = n, Size = 13, Ink = Mute });
-        }
-        return t;
+        if (lying == null) return null;
+        var s = lying; if (!home) { s = (float[])lying.Clone(); Array.Reverse(s); }
+        return TeamHeatPlan.Picture(s, across, along, c) is { } o ? new Dots { W = along * TeamHeatPlan.Fine, H = across * TeamHeatPlan.Fine, Rgba = o, Key = key } : null;
+    }
+    // One man's of his team's: a team that FM gives turned round is turned as a whole. The keeper says so, and one man alone can't
+    internal static float[] Lying(NowHeat heat, NowMan m)
+    {
+        if (!heat.Grids.TryGetValue(m.No, out var grid)) return null;
+        var one = new TeamHeatPlan(); one.Add(grid, heat.Across, heat.Along); var at = one.Lying(); if (at != null && one.Turned != heat.Turned) Array.Reverse(at); return at;
     }
 
-    // Strength of play (0 to 1, as TeamHeatPlan gives it: attack to the right) as a picture; the away side's turned to attack to the left
-    internal static Dots Picture(float[] strength, int across, int along, uint c, bool home, string key)
-    {
-        if (strength == null) return null;
-        var s = strength; if (!home) { s = (float[])strength.Clone(); Array.Reverse(s); }
-        return new Dots { W = along, H = across, Rgba = TeamHeatPlan.Dots(s, across, along, c, 0.88f), Key = key };
-    }
-
-    // ---- who is on top, and what happened ---------------------------------------------------------------------------------------------------------------------
-
-    private const float MomH = 150, BarsH = 132;
-
-    private static Bx Momentum(NowFacts f, float w)
-    {
-        float W = MidW(w), mid = BarsH / 2; var t = Tile("mom", MidX, 12, W, 178); int to = NowRule.Length(f.Minute, f.Extra, f.Momentum.Count), n = to / 5;
-        Head(t, 0, 0, W, "Who is on top");
-        string says = f.Known ? NowRule.OnTop(f.Momentum, f.Minute, f.Home.Short, f.Away.Short) : "";
-        t.Add(new Bx { X = 132, Y = 1, W = 460, H = 21, Text = says, Size = 14, Ink = Soft, Live = "says" });
-        // whose bars go which way
-        float x = W;
-        foreach (bool home in new[] { false, true })
-        {
-            string s = $"{f.Of(home).Short} {(home ? "up" : "down")}"; float q = Room(s, 13); uint c = Mark(f, home);
-            x -= q; t.Add(new Bx { X = x, Y = 2, W = q, H = 20, Text = s, Size = 13, Ink = Mute }); x -= 14; t.Add(new Bx { X = x, Y = 8, W = 8, H = 8, Fill = c, Round = 4 }); x -= 18;
-        }
-        float X(float m) => m / to * W; float now = f.Minute < 0 ? 0 : Math.Min(W, X(f.Minute));
-        var v = Enumerable.Range(0, n).Select(i => i < f.Momentum.Count ? MathF.Round(f.Momentum[i], 2) : 0f).ToArray(); float most = Math.Max(0.5f, v.Select(Math.Abs).DefaultIfEmpty().Max());
-        t.Add(new Bx { X = now, Y = 28, W = W - now, H = BarsH, Fill = Grass, FillA = 0.45f, Live = "rest" });
-        for (int i = 0; i < n; i++)
-        {
-            float each = W / n, tall = Math.Abs(v[i]) / most * (mid - 16); bool up = v[i] > 0;
-            t.Add(new Bx { X = i * each + 2.5f, Y = 28 + (up ? mid - tall : mid), W = Math.Max(0, Math.Min(each - 5, now - i * each - 2.5f)), H = tall, Fill = Mark(f, up), Round = tall > 3 ? 1.5f : 0, Live = "bar" + i });
-        }
-        t.Add(new Bx { Y = 28 + mid, W = W, H = 1, Fill = Chalk });
-        if (to > 45) t.Add(new Bx { X = X(45), Y = 28, W = 1, H = BarsH, Draw = p => p.Line(0.5f, 0, 0.5f, BarsH, 0x7F8D9C, 1, 1, true), Sig = "half" });
-        for (int m = 0; m <= to; m += 15)
-        {
-            string s = m == 45 && to > 45 ? "Half time" : m + "'"; float q = 70;
-            t.Add(new Bx { X = m == 0 ? 0 : m == to ? W - q : X(m) - q / 2, Y = 28 + BarsH + 2, W = q, H = 18, Text = s, Size = 12, Ink = Mute, Align = (sbyte)(m == 0 ? -1 : m == to ? 1 : 0) });
-        }
-        t.Add(new Bx { X = Math.Max(0, now - 1), Y = 28, W = 1.5f, H = BarsH, Fill = Title, FillA = f.Minute >= 0 && f.Minute < to ? 1 : 0, Live = "now" });
-        Events(t, f, X, W, mid, now);
-        return t;
-    }
+    // ---- what happened ----------------------------------------------------------------------------------------------------------------------------------------
 
     // The home side's along the top, the away side's along the bottom; names where they have room, all of it under the mouse
-    private static void Events(Bx t, NowFacts f, Func<float, float> at, float w, float mid, float now)
+    internal static void Events(Bx t, NowFacts f, Func<float, float> at, float w, float h, float now)
     {
         var spots = new List<TipSpot>(); var sig = new System.Text.StringBuilder();
         foreach (bool home in new[] { true, false })
         {
-            float y = home ? 28 + 9 : 28 + BarsH - 9;
+            float y = home ? 9 : h - 9;
             var all = f.Events.Where(e => e.Home == home && e.Minute >= 0).OrderBy(e => e.Minute).ToList(); var xs = new float[all.Count];
             for (int i = 0; i < all.Count; i++) xs[i] = Math.Clamp(Math.Max(at(all[i].Minute), i > 0 ? xs[i - 1] + 19 : 0), 9, w - 9);
+            for (int i = all.Count - 2; i >= 0; i--) xs[i] = Math.Min(xs[i], xs[i + 1] - 19);      // late in the match they move up from the end
             float free = 0;                                                      // up to here the line is taken
             for (int i = 0; i < all.Count; i++)
             {
                 var e = all[i]; float x = xs[i], next = i + 1 < all.Count ? xs[i + 1] - 12 : w; string min = e.Minute + "'";
                 sig.Append((int)e.Kind).Append(e.Minute);
-                string said = NowRule.Said(e); float q = 0; bool right = false, put = false;
+                string said = NowRule.Said(e); float q = 0; bool right = false, put = false, bold = e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen;
                 foreach (string n in e.Other != "" && e.Kind == NowKind.Sub ? new[] { said, e.Who } : new[] { said })
                 {
-                    said = $"{n} {min}"; q = Room(said, 13, true); bool after = x + 13 + q <= next, before = x - 13 - q >= free;
+                    said = n; q = Room(said, 13, bold); bool after = x + 13 + q <= next && !(x + 6 < now && x + 13 + q > now - 3), before = x - 13 - q >= free;
                     if (!after && !before) continue;
-                    put = true; right = after && !(before && x < now && x + 13 + q > now); break;      // not across the line of the moment where it has a choice
+                    put = true; right = after; break;
                 }
-                Mark(t, e, x, y, 28 + mid, f);
-                if (put) t.Add(new Bx { X = right ? x + 13 : x - 13 - q, Y = y - 10, W = q, H = 20, Text = said, Size = 13, Ink = Text, Bold = true, Align = (sbyte)(right ? -1 : 1) });
+                Mark(t, e, x, y, h / 2);
+                if (put) t.Add(new Bx { X = right ? x + 13 : x - 13 - q, Y = y - 10, W = q, H = 20, Text = said, Size = 13, Ink = bold ? 0xFFFFFFu : Text, Bold = bold, Align = (sbyte)(right ? -1 : 1) });
                 free = put && right ? x + 13 + q + 6 : x + 12;
                 spots.Add(new TipSpot { X = x, Y = y, Title = $"{NowRule.What(e.Kind)}, {min}", Rows = new() { (f.Of(home).Short, e.Other == "" ? e.Who : e.Kind == NowKind.Sub && e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : $"{e.Who} for {e.Other}") } });
             }
         }
-        if (spots.Count > 0) t.Add(new Bx { W = w, H = t.H, Spots = spots, Sig = sig.ToString() });
+        if (spots.Count > 0) t.Add(new Bx { W = w, H = h, Spots = spots, Sig = sig.ToString() });
     }
 
-    private static void Mark(Bx t, NowEvent e, float x, float y, float line, NowFacts f)
+    private static void Mark(Bx t, NowEvent e, float x, float y, float line)
     {
-        uint c = Mark(f, e.Home); const float s = 18;
-        if (e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen) t.Add(new Bx { X = x - 0.5f, Y = Math.Min(y, line), W = 1, H = Math.Abs(line - y), Fill = c, FillA = 0.5f });
+        const float s = 18;
+        if (e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen) t.Add(new Bx { X = x - 0.5f, Y = Math.Min(y, line), W = 1, H = Math.Abs(line - y), Fill = 0xFFFFFF, FillA = 0.6f });
         if (e.Kind is NowKind.Yellow or NowKind.Red) { t.Add(new Bx { X = x - 4.5f, Y = y - 6.5f, W = 9, H = 13, Fill = e.Kind == NowKind.Red ? Down : Card, Round = 2 }); return; }
         t.Add(new Bx { X = x - s / 2, Y = y - s / 2, W = s, H = s, Sig = e.Kind.ToString(), Draw = p =>
         {
@@ -322,19 +171,6 @@ internal static class MatchNowPlan
     internal static uint Mark(NowFacts f, bool home) => ClubInk.Lift(f.Of(home).One, ClubInk.MarkRatio);
 
     // ---- how they passed ----------------------------------------------------------------------------------------------------------------------------------------
-
-    private static Bx Passing(NowFacts f, bool home, float w)
-    {
-        var s = f.Of(home); var t = Tile(home ? "pass0" : "pass1", home ? MidX : w - MidX - MapW, PassY, MapW, 304);
-        Head(t, 0, 0, MapW, Of(f, home, "How", "passed", MapW - 170), "At their average places");
-        Net(t, 0, 26, MapW, MapH, f, home, null);
-        double of = s.Men.Concat(s.Rest).Sum(m => m.V[NowRule.PassOf] > 0 ? m.V[NowRule.PassOf] : 0), good = s.Men.Concat(s.Rest).Sum(m => m.V[NowRule.Pass] > 0 ? m.V[NowRule.Pass] : 0);
-        string pair = NowRule.Pair(s.Net), all = of > 0 ? $"{Math.Round(good * 100 / of):0}% of {of:0} found their man." : "";
-        string fact = of > 100 && pair != "" || all == "" ? pair : all, says = s.Net == null ? all : ("Thicker: more passes. " + fact).Trim();
-        if (Sheet.Wide(says, 13) > MapW) says = fact;
-        t.Add(new Bx { Y = 26 + MapH + 2, W = MapW, H = 20, Text = says, Size = 13, Ink = Mute, Live = "says" });
-        return t;
-    }
 
     // The passing map; only: the shirt number of the one it is about (the page of one player)
     internal static void Net(Bx t, float x, float y, float w, float h, NowFacts f, bool home, int? only, float r = 10)
@@ -423,112 +259,6 @@ internal static class MatchNowPlan
         var all = new (float, float, float)?[m];
         for (int i = 0; i < m; i++) if (at[i] >= 0 && ww[i] > 0) { var (x, y) = Place(i, at[i]); all[i] = (x, y, ww[i]); }
         return all;
-    }
-
-    // ---- the pitch of the moment: FM's own, in this frame --------------------------------------------------------------------------------------------------------
-
-    private static Bx Now(NowFacts f, float w)
-    {
-        var (x, _, nw, nh) = Pitch(w); var t = Tile("now", x, PassY, nw, 26 + nh);
-        double a = f.Home.Five, b = f.Away.Five; bool both = a >= 0 && b >= 0 && a + b > 0;
-        Head(t, 0, 0, nw, "The match now", both ? $"Ball, last five minutes: {a:0}% to {b:0}%" : "", "five");
-        return t;
-    }
-
-    // ---- the bottom row --------------------------------------------------------------------------------------------------------------------------------------------
-
-    private static Bx Table(NowFacts f, float w)
-    {
-        var (x, tw) = Low(w, 0); var t = Tile("table", x, LowY, tw, NeedH - LowY);
-        Head(t, 0, 0, tw, "Live table", f.Table.Count > TableRows ? $"All {f.Table.Count} \u203a" : null, null, "table");
-        if (f.Table.Count == 0) { t.Add(new Bx { Y = 32, W = tw, H = 40, Text = f.NoTable ? "This is no league match." : "", Size = 14, Ink = Mute, Wrap = true }); return t; }
-        var (from, to) = NowRule.Window(f.Table, TableRows);
-        TableRowsOf(t, f, from, to, 0, 24, tw, TableRow, 14);
-        return t;
-    }
-
-    internal static void TableRowsOf(Bx t, NowFacts f, int from, int to, float x, float y, float w, float rh, float size)
-    {
-        const float gd = 32, pt = 32; float end = w - gd - pt - 3;
-        t.Add(new Bx { X = x + end, Y = y - 1, W = gd, H = 17, Text = "GD", Size = 12, Ink = Mute, Align = 1 }); t.Add(new Bx { X = x + end + gd, Y = y - 1, W = pt, H = 17, Text = "Pts", Size = 12, Ink = Mute, Align = 1 });
-        for (int i = from; i < to; i++)
-        {
-            var r = f.Table[i]; float at = y + 17 + (i - from) * rh; string k = i.ToString(Sheet.Inv);
-            uint? c = r.Team.Name == f.Home.Team.Name && r.Team.Name != "" ? f.Home.One : r.Team.Name == f.Away.Team.Name && r.Team.Name != "" ? f.Away.One : null;
-            var row = t.Add(new Bx { X = x, Y = at, W = w, H = rh }); if (c is { } club) { row.Fill = club; row.FillA = r.Ours ? 0.22f : 0.13f; }
-            if (r.Zone is { } z) row.Add(new Bx { W = 3, H = rh, Fill = z });
-            row.Add(new Bx { X = 3, W = 24, H = rh, Text = r.Place > 0 ? r.Place.ToString(Sheet.Inv) : "", Size = size, Ink = Text, Bold = true, Align = 0 });
-            row.Add(new Bx { X = 29, Y = (rh - 17) / 2, W = 17, H = 17, Badge = r.Team });
-            float room = end - 51 - (r.Move != 0 ? 13 : 0); string n = r.Team.Name; if (Room(n, size, c != null) > room && r.Team.Brief != "") n = r.Team.Brief;
-            float fit = size; while (fit > 10 && Room(n, fit, c != null) > room) fit -= 0.5f;
-            row.Add(new Bx { X = 51, W = room, H = rh, Text = n, Size = fit, Ink = c != null ? Sheet.White : Soft, Bold = c != null });
-            if (r.Move != 0) { bool up = r.Move > 0; row.Add(new Bx { X = end - 12, Y = rh / 2 - 4, W = 9, H = 8, Sig = up ? "u" : "d", Draw = p => p.Area(up ? new[] { 0f, 8f, 4.5f, 0f, 9f, 8f } : new[] { 0f, 0f, 9f, 0f, 4.5f, 8f }, up ? Up : Down, 1) }); }
-            row.Add(new Bx { X = end, W = gd, H = rh, Text = double.IsNaN(r.Diff) ? "" : r.Diff.ToString("+0;-0;0", Sheet.Inv), Size = size, Ink = Mute, Align = 1, Live = "gd" + k });
-            row.Add(new Bx { X = end + gd, W = pt, H = rh, Text = double.IsNaN(r.Points) ? "" : r.Points.ToString("0", Sheet.Inv), Size = size, Ink = Sheet.White, Bold = true, Align = 1, Live = "pt" + k });
-        }
-    }
-
-    // Before their goal, which is at the top (the middle 48 metres of the pitch: the box is 40 wide): how many shots from each place, and what they were worth
-    private static Bx Shots(NowFacts f, bool home, float w)
-    {
-        var (x, sw) = Low(w, home ? 1 : 3); var s = f.Of(home); var t = Tile(home ? "shots0" : "shots1", x, LowY, sw, NeedH - LowY); uint c = Mark(f, home);
-        var z = NowRule.Zones(s.Shots); int all = z.Sum(q => q.N); double xg = z.Sum(q => q.Xg);
-        Head(t, 0, 0, sw, "Shots", $"{all}, {xg.ToString("0.00", Sheet.Inv)} xG", "sum");
-        var b = t.Add(new Bx { Y = 26, W = sw, H = ShotH, Fill = Grass }); float k = sw / 48, mid = sw / 2, v = ShotH / 32; double most = Math.Max(0.3, z.Max(q => q.Xg));
-        var at = new (float X, float Y, float W, float H)[] { (mid - 20.16f * k, 5.5f, 11, 11), (mid - 9.16f * k, 5.5f, 18.32f, 11), (mid + 9.16f * k, 5.5f, 11, 11), (mid - 20.16f * k, 16.5f, 20.16f, 14), (mid, 16.5f, 20.16f, 14) };
-        for (int i = 0; i < 5; i++)
-        {
-            var q = at[i]; b.Add(new Bx { X = q.X + 1, Y = q.Y * v + 1, W = q.W * k - 2, H = q.H * v - 2, Fill = c, FillA = MathF.Round(z[i].N > 0 ? 0.07f + 0.55f * (float)(z[i].Xg / most) : 0.04f, 2), Live = "z" + i });
-        }
-        b.Add(new Bx { W = sw, H = ShotH, Sig = "half", Draw = p =>
-        {
-            p.Line(0, 0.6f, sw, 0.6f, Chalk, 1, 1.2f);
-            p.Path(new[] { mid - 20.16f * k, 0, mid - 20.16f * k, 16.5f * v, mid + 20.16f * k, 16.5f * v, mid + 20.16f * k, 0 }, Chalk, 1, 1.2f);
-            p.Path(new[] { mid - 9.16f * k, 0, mid - 9.16f * k, 5.5f * v, mid + 9.16f * k, 5.5f * v, mid + 9.16f * k, 0 }, Chalk, 1, 1.2f);
-            p.Line(mid - 3.66f * k, 1.5f, mid + 3.66f * k, 1.5f, 0xDFE5EB, 1, 3);
-        } });
-        for (int i = 0; i < 5; i++)
-        {
-            var q = at[i]; float cy = (q.Y + q.H / 2) * v; bool some = z[i].N > 0;
-            b.Add(new Bx { X = q.X, Y = cy - 21, W = q.W * k, H = 24, Text = some ? z[i].N.ToString(Sheet.Inv) : "\u2013", Size = 17, Ink = some ? Sheet.White : 0x5D6B7Au, Bold = true, Align = 0, Live = "n" + i });
-            b.Add(new Bx { X = q.X, Y = cy + 2, W = q.W * k, H = 17, Text = some ? z[i].Xg.ToString("0.00", Sheet.Inv) : "", Size = 11.5f, Ink = 0xDBE2EA, Align = 0, Live = "x" + i });
-        }
-        // the few from far out: said, for they have no side
-        b.Add(new Bx { X = 0, Y = ShotH - 1.6f * v - 9, W = sw, H = 16, Text = z[5].N > 0 ? $"{z[5].N} from far out" : "", Size = 11, Ink = Mute, Align = 0, Live = "far" });
-        return t;
-    }
-
-    private static Bx Stats(NowFacts f, float w)
-    {
-        var (x, sw) = Low(w, 2); var t = Tile("stats", x, LowY, sw, NeedH - LowY); Head(t, 0, 0, sw, "Match stats");
-        const float say = 138, val = 56, gap = 6; float bar = (sw - say) / 2 - val - gap; uint h = Mark(f, true), a = Mark(f, false);
-        for (int i = 0; i < NowRule.Stats.Length; i++)
-        {
-            var (_, name, how) = NowRule.Stats[i]; double p = f.Home.S[i], q = f.Away.S[i]; float y = 27 + i * StatRow, mid = y + StatRow / 2; bool both = p >= 0 && q >= 0; double sum = both ? p + q : 0;
-            float lp = sum > 0 ? (float)(p / sum) * bar : 0, lq = sum > 0 ? (float)(q / sum) * bar : 0; bool one = !both || p >= q, two = !both || q >= p;
-            t.Add(new Bx { X = val, Y = mid - 3.5f, W = bar, H = 7, Fill = Track, Round = 3.5f }); t.Add(new Bx { X = sw - val - bar, Y = mid - 3.5f, W = bar, H = 7, Fill = Track, Round = 3.5f });
-            t.Add(new Bx { X = val + bar - lp, Y = mid - 3.5f, W = lp, H = 7, Fill = h, FillA = one ? 1 : 0.55f, Round = 3.5f, Live = "a" + i });
-            t.Add(new Bx { X = sw - val - bar, Y = mid - 3.5f, W = lq, H = 7, Fill = a, FillA = two ? 1 : 0.55f, Round = 3.5f, Live = "b" + i });
-            t.Add(new Bx { Y = mid - 11, W = val, H = 22, Text = NowRule.Write(p, how), Size = 15.5f, Ink = one ? Sheet.White : Mute, Bold = true, Live = "h" + i });
-            t.Add(new Bx { X = sw - val - 8, Y = mid - 11, W = val + 8, H = 22, Text = NowRule.Write(q, how), Size = 15.5f, Ink = two ? Sheet.White : Mute, Bold = true, Align = 1, Live = "w" + i });
-            t.Add(new Bx { X = (sw - say) / 2, Y = mid - 10, W = say, H = 20, Text = name, Size = 13.5f, Ink = Soft, Align = 0 });
-        }
-        return t;
-    }
-
-    private static Bx Dugout(NowFacts f, float w)
-    {
-        var (x, tw) = Low(w, 4); var t = Tile("dug", x, LowY, tw, NeedH - LowY);
-        Head(t, 0, 0, tw, "Dugout", f.TipAt, "at");
-        string s = f.Tip == "" && f.Known ? "Nothing from the bench yet." : f.Tip; float size = 14;
-        // whole, in smaller print where it is long (seven lines of room)
-        while (size > 10 && ReportPlan.High(ReportPlan.Lines(s, size, tw), size) > 152) size -= 0.5f;
-        t.Add(new Bx { Y = 27, W = tw, H = 152, Text = s, Size = size, Ink = f.Tip == "" ? Mute : Soft, Wrap = true, Sig = "tip" });
-        if (!f.TipHas) return t;
-        const float y = 184;
-        float at = Button(t, 0, y, "Do it", f.TipCan ? "tip:do" : null, true) + 7; Button(t, at, y, "Dismiss", "tip:off");
-        Button(t, tw - 64, y, "\u2039", f.TipBack ? "tip:back" : null, false, 29); Button(t, tw - 29, y, "\u203a", f.TipOn ? "tip:next" : null, false, 29);
-        return t;
     }
 
     // A button of the page; does null: it can't be pressed now. Returns its right edge

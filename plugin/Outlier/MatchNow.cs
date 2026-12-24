@@ -12,8 +12,9 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// The match page (Nathan 23 Dec 2026 22:34 and 23:09, MatchNowFacts.cs): MatchNowPlan says what goes where, NowBook keeps what FM has said, here
-// is what FM is asked, what is read off FM's own elements, and what is pressed.
+// The match page (Nathan 23 Dec 2026 22:34, 24 Dec 01:57 and 02:15; Fm Skin/screens/matchday-overhaul/v3): MatchStage.cs says what goes where, NowBook keeps
+// what FM has said, here is what FM is asked, what is read off FM's own elements, and what is pressed. MatchNowBar.cs: a player's card from the squad bar,
+// what he can be told, and the replays. MatchStageRead.cs: what was so before the match.
 //
 //  * The page lies in FM's OverviewPrototype, beside what FM hides and shows and not in it (Nathan: "The menu keeps flashing when playing the
 //    match"). It stands while FM's own part of the screen is there; gone for less than Hold, and nothing of it is seen. Its parts are never
@@ -24,10 +25,10 @@ namespace Outlier;
 //    a match is asked once, and all the rest in rounds (Pulse), as often as the match moves on: FM's own clock is one of the few things it keeps
 //    up to date by itself. FM's passing maps and its momentum, which would stand still the same way, are taken off their figures and put on them again.
 //  * A list with others in it is asked about anew beside the old one, which goes once the new one is in (Feed).
-//  * Heat maps: one player at a time (TeamHeat.cs), when the match is paused or ten minutes have gone by.
+//  * Heat maps: one player at a time (TeamHeat.cs), when the match is paused or ten minutes have gone by; drawn off the game's thread.
 //  * A fault, too little room, the setting off: the page of 0.19 in the same place (#OlrNowOr).
 // [Views] MatchPage. Log: "matchnow:".
-internal static class MatchNow
+internal static partial class MatchNow
 {
     private const string Part = "matchnow";
     private const float Hold = 0.12f, Patient = 20f, Slow = 0.6f, Settle = 1.2f, Again = 2f, Stale = 9f, HeatEvery = 10, HeatPaused = 3;
@@ -96,11 +97,14 @@ internal static class MatchNow
     {
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public ClubAsk.Place At; public TypedValue Ours;
-        public bool Sides, Playing = true; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
-        public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1, TipMin = -1;
+        public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
+        public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public Named Adviser = new();
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
         public Pulse When, Figures, Shots, Lists; public bool Watched; public int Stirs; public float StirTill, StirAt;        // Watched: a page of ours that shows them is on the screen
         public int First = -1;                                               // how bold you began: FM's step of the mentality at kick-off, where it was seen
+        public readonly List<(System.Threading.Tasks.Task<Dots> Task, Action<Dots> Done)> Work = new();      // pictures on their way
+        public StageRead Stage;                                              // what the page says besides the match itself
+        public Action<List<TypedValue>> Eleven; public ClubAsk.Place Bar; public bool ByBar; public string Each = ""; public ClubAsk Ones; public float SidesAt;      // yours on the pitch, with their marks
         public Pulse More; public (string, object, object, object, object) MoreOf; public float MoreAt; public int MoreHeard;      // a player's own page
         public SideOf Of(bool home) => S[home ? 0 : 1];
         public void Mark(params string[] parts) { foreach (string p in parts) New.Add(p); }
@@ -108,7 +112,7 @@ internal static class MatchNow
         public void Hurry() { foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.Hurry(); Table?.Hurry(); foreach (var s in S) { s.Pitch?.Hurry(); s.Squad?.Hurry(); s.NetAt = -100; } }
         public void End()
         {
-            A.End(); Table?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
+            Stage?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
             foreach (var s in S) { s.Pitch?.End(); s.Squad?.End(); s.Heat.One?.End(); s.Heat.Who?.End(); s.Incidents?.End(); s.Owners?.End(); }
         }
     }
@@ -116,26 +120,26 @@ internal static class MatchNow
     // FM's page and ours in it
     private sealed class Page
     {
-        public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host, PopHost; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom;
+        public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom;
         public List<Renewed> Renew; public float SettledAt;
-        public ClubView View, Pop; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public float OutAt = -1; public bool Shown, Built, OldSeen; public string Open = ""; public int PopSeen; public float PopAt;
+        public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public float OutAt = -1; public bool Shown, Built, OldSeen;
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
     private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Ask = new();
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
-    // Ours is on the screen: pictures, hover icons and tooltips are served in a match too then (Probe)
-    internal static bool Up => _p is { Shown: true };
+    // Ours is on the screen, the page or a player's card over a highlight: pictures, hover icons and tooltips are served in a match too then (Probe)
+    internal static bool Up => _p is { } p && (p.Shown || p.Card is { Open: not "" });
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("MatchPage");
 
     public static void Opened(VisualElement panel)
     {
         if (panel?.name != "OverviewPrototype") return;
-        Leave(); _m?.End(); _m = null; _old = false; _blinks = 0;
+        Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
     }
-    public static void NewSave() { Leave(); _m?.End(); _m = null; }
+    public static void NewSave() { Leave(); _m?.End(); _m = _last = null; }
     // The match has been over for a while: nothing of FM's comes back to it
     internal static bool Past(float now) => !MatchMode.Live && now - MatchMode.EndedAt > 30f;
 
@@ -146,30 +150,33 @@ internal static class MatchNow
     }
     private static void Take(Page p)
     {
-        try { p.View?.Dispose(); p.Pop?.Dispose(); } catch { }
-        foreach (var e in new[] { p.Under, p.Host, p.PopHost }) try { e?.RemoveFromHierarchy(); } catch { }
-        p.View = p.Pop = null; p.Under = p.Host = p.PopHost = null; p.Shown = p.Built = false; p.Open = "";
+        try { p.View?.Dispose(); } catch { }
+        p.Card?.End(); p.Foot?.End();
+        foreach (var e in new[] { p.Under, p.Host }) try { e?.RemoveFromHierarchy(); } catch { }
+        if (p.Pitch?.panel != null) p.Pitch.style.visibility = StyleKeyword.Null;
+        p.View = null; p.Card = null; p.Foot = null; p.Under = p.Host = null; p.Shown = p.Built = false;
     }
 
     public static void Tick(float now)
     {
-        if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = null; } return; }         // Serve began it, without a page of ours to end it with
+        if (_p is not { } p) { if (_m != null && Past(now)) { _m.End(); _m = _last = null; } return; }         // Serve began it, without a page of ours to end it with
         try
         {
             // FM says once that it opened this page: ours must not leave it for good over a moment out of the tree, or a match that starts slowly
             bool gone = p.Panel.panel == null;
             if (MatchMode.Live || !MatchMode.Hooked) p.OutAt = -1;
             else if (p.OutAt < 0) p.OutAt = now;
-            else if (now - p.OutAt > (gone ? 2f : 30f)) { Leave(); _m?.End(); _m = null; return; }
+            else if (now - p.OutAt > (gone ? 2f : 30f)) { Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; return; }
             if (gone) return;
             if (!Wanted || _old) { Old(p, now); return; }
             if (_m == null) { Begin(p, now); if (_m == null) return; }
             Read(p, _m, now);
-            Stand(p, now);
-            if (p.Host == null) return;
+            Bar(p, _m, now);
+            Stand(p, now); if (_p != p) return;
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
-            if (Time.frameCount - _others > 2 && More(_m, p.Open, false, now)) _m.New.Add("pop");
-            Paint(p, _m, now); Saying(now);
+            if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
+            if (p.Host != null) Paint(p, _m, now);
+            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(now);
         }
         catch (Exception e)
         {
@@ -184,7 +191,7 @@ internal static class MatchNow
     // The page of 0.19 in our place
     private static void Old(Page p, float now)
     {
-        if (p.Host != null) Take(p);
+        if (p.Host != null || p.Card != null) Take(p);
         if (now < p.NextFind) return;
         p.NextFind = now + (p.OldSeen ? 2f : 0.3f);
         var or = p.Panel.Q("OlrNowOr", (string)null)?.TryCast<BindableSwitchElement>();
@@ -232,7 +239,8 @@ internal static class MatchNow
         else if (p.Shown && !there)
         {
             if (p.GoneAt < 0) p.GoneAt = now;
-            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); Close(p); }
+            // play goes on: a card opened on this page goes with it, one opened during a highlight wasn't on it
+            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); p.Card?.Shut(); }
         }
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
@@ -243,8 +251,8 @@ internal static class MatchNow
         float w = at.width, h = at.height, x = at.x - all.x, y = at.y - all.y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.From > Patient && p.Host == null) { Note("no room given"); _old = true; } return; }
         if (Math.Abs(w - p.W) < 0.5f && Math.Abs(h - p.H) < 0.5f && Math.Abs(x - p.X) < 0.5f && Math.Abs(y - p.Y) < 0.5f && p.Host != null) return;
-        float k = Math.Min(w / MatchNowPlan.MinW, h / MatchNowPlan.NeedH);
-        if (k < 0.7f || !MatchNowPlan.Fits(w / k, h / k))
+        float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / MatchStage.LeastW, h / MatchStage.LeastH));
+        if (k < 0.8f)
         {
             if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); }
             else if (now - p.SmallAt > 1.5f) { Note($"{w:0} x {h:0} is too little room, and stays so"); _old = true; Take(p); }
@@ -253,34 +261,45 @@ internal static class MatchNow
         p.SmallAt = -1;
         p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k;
         if (p.Host == null) Mount(p);
-        foreach (var e in new[] { p.Under, p.Host, p.PopHost }) { var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h; }
-        p.View.Zoom = p.Pop.Zoom = k;
-        var (px, py, pw, ph) = MatchNowPlan.Pitch(w / k);
+        foreach (var e in new[] { p.Under, p.Host }) { var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h; }
+        p.View.Zoom = k;
+        var (px, py, pw, ph) = MatchStage.Hole(w / k, h / k);
         if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; s.left = px * k + at.x - o.x; s.top = py * k + at.y - o.y; s.width = pw * k; s.height = ph * k; }
         var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
-        p.Built = false; p.View.Show(MatchNowPlan.Build(_m.F, w / k, h / k).Zoom(k)); _m.New.Clear();
-        Close(p);
-        Note($"{w:0} x {h:0} at {x:0},{y:0}: drawn {k:0.000} times as large");
+        p.Built = false; p.View.Show(MatchStage.Build(_m.Stage.F, w / k, h / k).Zoom(k)); _m.New.Clear(); Pitched(p);
+        Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large");
+    }
+    // The whole screen's height, in the units of FM's page
+    private static float High(Page p) => p.Root.panel?.visualTree.worldBound.height is { } high && high > 100 ? high : p.Root.worldBound.height;
+    // FM's own pitch is there while it is looked at, and out of sight otherwise
+    private static void Pitched(Page p)
+    {
+        var v = _m.Stage.F.View == "live" ? Visibility.Visible : Visibility.Hidden;
+        p.Under.style.visibility = v; if (p.Pitch != null) p.Pitch.style.visibility = v;
+    }
+
+    // Ours over FM's page and under FM's foot: the commentary and the squad bar
+    private static int Below(Page p)
+    {
+        var foot = p.Root.Q("FooterContainer", (string)null); int n = p.Root.hierarchy.childCount;
+        for (int i = 0; i < n; i++) if (foot != null && p.Root.hierarchy[i].Pointer == foot.Pointer) return i;
+        return n;
     }
 
     private static void Mount(Page p)
     {
         BlackBox.Made(Part);
-        VisualElement Layer(string name, bool takes)
+        VisualElement Layer(string name)
         {
-            var e = new VisualElement { name = name, pickingMode = takes ? PickingMode.Position : PickingMode.Ignore };
+            var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e);
             return e;
         }
-        p.Under = Layer("olr-match-now-under", false); p.Host = Layer("olr-match-now", false); p.PopHost = Layer("olr-match-now-pop", true);
+        p.Under = Layer("olr-match-now-under"); p.Host = Layer("olr-match-now");
         // what is seen through the hole while FM has no pitch there
-        var grass = new VisualElement { pickingMode = PickingMode.Ignore }; grass.style.position = Position.Absolute; grass.style.backgroundColor = Hex(0x0C5236); p.Under.Add(grass);
+        var grass = new VisualElement { pickingMode = PickingMode.Ignore }; grass.style.position = Position.Absolute; grass.style.backgroundColor = Hex(0x1D4838); p.Under.Add(grass);
         p.View = new ClubView("olr-match-now-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
-        p.Pop = new ClubView("olr-match-now-pop-view", Part, what => Clicked(p, what)); p.PopHost.Add(p.Pop.Root);
-        // ours over FM's page and under FM's foot: the commentary and the squad bar
-        var foot = p.Root.Q("FooterContainer", (string)null); int n = p.Root.hierarchy.childCount, to = n;
-        for (int i = 0; i < n; i++) if (foot != null && p.Root.hierarchy[i].Pointer == foot.Pointer) to = i;
-        p.Root.hierarchy.Insert(to, p.PopHost); p.Root.hierarchy.Insert(to, p.Host); p.Root.hierarchy.Insert(0, p.Under);
+        p.Root.hierarchy.Insert(Below(p), p.Host); p.Root.hierarchy.Insert(0, p.Under);
     }
 
     // ---- what FM is asked ---------------------------------------------------------------------------------------------------------------------------------------
@@ -307,7 +326,7 @@ internal static class MatchNow
     {
         if (match == null) return;
         Fm.Release(Ask); _wait = -1;
-        var m = _m = new Match { V = match, From = now, Ours = ClubOurs.Team }; m.Book = new NowBook(m.F); var a = m.A; var f = m.F;
+        var m = _m = new Match { V = match, From = now, Ours = ClubOurs.Team }; m.Book = new NowBook(m.F); m.Stage = new StageRead(m); m.Stage.F.View = _view; var a = m.A; var f = m.F;
         a.At = m.At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", match));
         a.Ask(match, "IsHomeTeamHuman", v => f.OursHome = ClubAsk.Yes(v), false);
         a.Ask(match, "HomeTeam", v => { if (v.Get() != null) m.S[0].Team ??= Fm.Rewrap(v); }); a.Ask(match, "AwayTeam", v => { if (v.Get() != null) m.S[1].Team ??= Fm.Rewrap(v); });
@@ -316,24 +335,25 @@ internal static class MatchNow
         a.Text(match, "MatchPlaybackTime", x => { Moved(x); m.ByClock = NowRule.Minute(x); Minute(m); }, false);
         m.When = new Pulse(Part, "the time", 2f, m.At); double was = double.NaN;
         m.When.Num(match, "MatchTimeInMinutes", n => { if (n == was) return; was = n; m.Step++; m.ByMatch = Math.Max(m.ByMatch, (int)n); Minute(m); }); m.When.Text(match, "MatchTime", x => { m.Step++; m.ByMatch = Math.Max(m.ByMatch, NowRule.Minute(x)); Minute(m); });
-        a.Ask(match, "IsInExtraTime", v => { f.Extra = ClubAsk.Yes(v); m.Mark("mom"); }, false);
+        a.Ask(match, "IsInExtraTime", v => { f.Extra = ClubAsk.Yes(v); m.Mark("band"); }, false);
         a.Ask(match, "IsPlaying", v => { bool on = ClubAsk.Yes(v); if (on == m.Playing) return; m.Playing = on; m.Step++; if (!on) m.Hurry(); if (!on) { m.Due.Clear(); m.Of(true).NetAt = m.Of(false).NetAt = -100; } }, false);
+        a.Ask(match, "ShowReplayBanner", v => m.Replay = ClubAsk.Yes(v), false); a.Text(match, "ReplayBannerDescription", x => m.ReplayOf = x, false);
         a.Num(match, "Tactic.Mentality", n => { if (m.First < 0 && f.Minute is >= 0 and <= 1) m.First = (int)n; }, false);
         a.Ask(match, "MatchHasLiveLeagueTable", v => { bool none = !ClubAsk.Yes(v); if (none == f.NoTable) return; f.NoTable = none; m.Mark("table"); }, false);
     }
 
-    private static int _clocks;
+    private static int _clocks; private static string _view = "ratings";       // what he looks at on the pitch stays so in the next match
     // Of the two the later one: a replay takes the clock back, the match goes on
     private static void Minute(Match m)
     {
         int n = Math.Max(m.ByClock, m.ByMatch); if (n < 0 || n <= m.F.Minute || n > 200) return;
-        m.F.Minute = n; m.Mark("mom");
+        m.F.Minute = n; m.Mark("band");
     }
 
     // Both teams known: the rest
     private static void Teams(Match m)
     {
-        m.Sides = true; var f = m.F; var a = m.A; var v = m.V;
+        m.Sides = true; m.SidesAt = Time.realtimeSinceStartup; var f = m.F; var a = m.A; var v = m.V;
         m.Figures = new Pulse(Part, "the teams' figures", 1f, m.At) { Quick = false }; m.Shots = new Pulse(Part, "the shots", 4f, m.At) { Quick = false }; m.Lists = new Pulse(Part, "the lists", 5f, m.At);
         // your own team by itself where it can be told, else FM's word
         try { if (m.Ours != null) { if (m.Ours.Equals(m.S[0].Team)) f.OursHome = true; else if (m.Ours.Equals(m.S[1].Team)) f.OursHome = false; } } catch { }
@@ -342,7 +362,7 @@ internal static class MatchNow
             var s = m.Of(home); var d = f.Of(home); var other = m.Of(!home).Team; int i = home ? 0 : 1; string which = home ? "Home" : "Away";
             var at = s.At = ClubAsk.PlaceOf(null, s.Team, null, null, null, ("ishometeam", V(home)), ("oppoteam", other), ("match", v), ("fixture", v));
             void All(params string[] parts) => m.Mark(parts);
-            a.Named(s.Team, "", d.Team, 0, true, at); a.Text(s.Team, "ShortName", x => { d.Team.Brief = x; All("team" + i, "heat" + i, "mom", "pass" + i, "table"); }, false, at); a.Text(s.Team, "Name", _ => All(MatchNowPlan.Parts), false, at);
+            a.Named(s.Team, "", d.Team, 0, true, at); a.Text(s.Team, "ShortName", x => { d.Team.Brief = x; All("band", "table"); }, false, at); a.Text(s.Team, "Name", _ => All(MatchStage.Parts), false, at);
             TypedValue kitted = null;
             a.Ask(v, "KitShirtStyle", k =>
             {
@@ -350,8 +370,8 @@ internal static class MatchNow
                 try { if (kitted != null && kitted.Equals(k)) return; } catch { }
                 kitted = Fm.Rewrap(k);
                 var kit = ClubAsk.PlaceOf(null, s.Team, null, null, null, ("kittype", Fm.Rewrap(k)), ("oppoteam", other), ("match", v));
-                a.Ask(s.Team, "KitForMatch.TextBackgroundColour", x => { if (ClubAsk.Colour(x) is { } c && c != d.One) { d.One = c; Coloured(m, home); All(MatchNowPlan.Parts); } }, false, kit);
-                a.Ask(s.Team, "KitForMatch.ForegroundColour", x => { if (ClubAsk.Colour(x) is { } c && c != d.Two) { d.Two = c; All("pass" + i); } }, false, kit);
+                a.Ask(s.Team, "KitForMatch.TextBackgroundColour", x => { if (ClubAsk.Colour(x) is { } c && c != d.One) { d.One = c; Coloured(m, home); All(MatchStage.Parts); } }, false, kit);
+                a.Ask(s.Team, "KitForMatch.ForegroundColour", x => { if (ClubAsk.Colour(x) is { } c && c != d.Two) { d.Two = c; All("pitch"); } }, false, kit);
             }, false, at);
             s.Pitch = new($"{which.ToLowerInvariant()} side's figures", 2.5f, () => s.At, Man); s.Squad = new($"{which.ToLowerInvariant()} side's ratings", 3f, () => s.At, Mate);
             m.Lists.List(v, "PlayerMatchStatsOnPitch", l => s.Pitch.Come(l), at, 11);
@@ -360,22 +380,29 @@ internal static class MatchNow
             if (home == f.OursHome)
             {
                 void Mine() { if (eleven?.Count > 0 && bench != null) s.Squad.Come(eleven.Concat(bench).ToList()); }
-                m.Lists.List(v, "Tactic.SquadOverviewPlayerInformation", l => { eleven = l; Mine(); }, m.At, 11); m.Lists.List(v, "Tactic.SquadOverviewPlayerInformationSubsOnly", l => { bench = l; Mine(); }, m.At, 40);
+                // the eleven only answer where it is said whose turn it is on FM's bar, those on the pitch or the bench ("showingsubs": 0.21.1 had no answer, and with it
+                // no condition, mark or body language of anyone, and nobody's name on the bench)
+                var bar = m.Bar = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", v), ("fixture", v), ("showingsubs", V(false)));
+                m.Eleven = l => { eleven = l; Mine(); };
+                m.Lists.List(v, "Tactic.SquadOverviewPlayerInformation", l => { if (l.Count == 0) return; m.ByBar = true; m.Eleven(l); }, bar, 11); m.Lists.List(v, "Tactic.SquadOverviewPlayerInformationSubsOnly", l => { bench = l; Mine(); }, m.At, 40);
             }
             m.Lists.List(v, $"Match{which}TeamPlayers", l => { if (!(eleven?.Count > 0)) s.Squad.Come(l); }, at, 40);
-            m.Lists.List(v, $"Incidents{which}Team", l => Told(m, s, home, l), at, 60);
+            // what happened to the side, every kind of it; where that isn't answered, the shorter list of FM's live scores
+            bool told = false; var kinds = ClubAsk.PlaceOf(null, s.Team, null, null, null, ("ishometeam", V(home)), ("oppoteam", other), ("match", v), ("fixture", v), ("showalleventtypes", V(true)));
+            m.Lists.List(v, $"Incidents{which}Team", l => { told |= l.Count > 0; Told(m, s, home, l); }, kinds, 60); m.Lists.List(v, "TeamIncidents", l => { if (!told) Told(m, s, home, l); }, at, 60);
             a.List(v, $"HeatMap{which}TeamPlayerList", l => { if (l.Count > 0) Listed(m, s, l); }, false, at, 40);
             for (int n = 0; n < NowRule.Stats.Length; n++) { int k = n; m.Figures.Num(v, "Stats." + NowRule.Stats[k].Path, x => { d.S[k] = x; m.Mark("stats"); }, at); }
-            m.Figures.Num(v, "MatchLastFiveMinutesPossession", x => { d.Five = x; m.Mark("now"); }, at);
             for (int n = 0; n < LastMatchPlan.Cells.Length; n++)
             {
                 int k = n; string cell = $"{which}ShotMap.ShotLocationPitch.{NowRule.Cell(k)}.";
-                m.Shots.Num(v, cell + "SubjectStatValue", x => { d.Shots[k] = ((int)x, d.Shots[k].Xg); m.Mark("shots" + i); }, at); m.Shots.Num(v, cell + "XgValue", x => { d.Shots[k] = (d.Shots[k].N, x); m.Mark("shots" + i); }, at);
+                m.Shots.Num(v, cell + "SubjectStatValue", x => { d.Shots[k] = ((int)x, d.Shots[k].Xg); m.Mark("shots"); }, at); m.Shots.Num(v, cell + "XgValue", x => { d.Shots[k] = (d.Shots[k].N, x); m.Mark("shots"); }, at);
             }
         }
         m.Table = new("the live table", 8f, () => m.At, (q, u, row) => Club(q, u, row, m)); m.Lists.List(v, "MatchLiveLeagueTable", l => m.Table.Come(l), m.At, 30);
-        m.Figures.Num(v, "MatchDugoutEventCount", n => { m.Tips = (int)n; m.Mark("dug"); }); m.Figures.Num(v, "MatchDugoutSelectedEventIndex", n => { m.TipAt = (int)n; m.Mark("dug"); });
-        m.Figures.Num(v, "MatchDugoutSelectedEvent.AnalysisFeedbackMinute", n => { m.TipMin = (int)n; m.Mark("dug"); });
+        m.Figures.Num(v, "MatchDugoutEventCount", n => { m.Tips = (int)n; m.Mark("advice"); }); m.Figures.Num(v, "MatchDugoutSelectedEventIndex", n => { m.TipAt = (int)n; m.Mark("advice"); });
+        // whose advice it is
+        const string by = "MatchDugoutSelectedEvent.MatchDugoutSelectedEventData.PropertyValue.AnalysisFeedbackReportingPerson";
+        m.Figures.Text(v, by + ".Name", x => { m.By?.End(); m.By = new ClubAsk(Part) { At = m.At }; m.By.Named(v, by, m.Adviser = new Named()); });
     }
 
     // One on the pitch: PlayerMatchStatsReference
@@ -395,16 +422,17 @@ internal static class MatchNow
     {
         var q = new NowSaid { Row = row };
         a.Num(row, "SquadNumber", n => q.No = (int)n); u.Num(row, "MatchRating", n => q.Rating = n); u.Num(row, "CameOnMinute", n => q.On = n); u.Num(row, "CameOffMinute", n => q.Off = n);
-        a.Named(row, "Person", q.P); a.Text(row, "Person.ShirtName", x => q.Shirt = x);
+        u.Num(row, "Condition", n => q.Fit = n); u.Num(row, "MatchInjuryType", n => { if (n > 0) q.Hurt = true; });
+        a.Named(row, "Person", q.P, 0, true, null, v => q.Who = v); a.Text(row, "Person.ShirtName", x => q.Shirt = x);
         return q;
     }
     private static NowRow Club(ClubAsk a, Pulse u, TypedValue row, Match m)
     {
         var q = new NowRow();
         a.Named(row, "Team", q.Team, 0, true, null, v => { try { q.Ours = m.Ours != null && m.Ours.Equals(v); } catch { } }); a.Text(row, "Team.ShortName", x => q.Team.Brief = x, false);
-        u.Num(row, "TablePosition", n => q.Place = (int)n); u.Num(row, "LeagueGoalDifference", n => q.Diff = n); u.Num(row, "LeaguePoints", n => q.Points = n);
+        u.Num(row, "TablePosition", n => q.Place = (int)n); u.Num(row, "LeagueGamesPlayed", n => q.Played = n); u.Num(row, "LeagueGoalDifference", n => q.Diff = n); u.Num(row, "LeaguePoints", n => q.Points = n);
         u.Yes(row, "IsRisingUpTable", v => { if (v) q.Move = 1; else if (q.Move > 0) q.Move = 0; }); u.Yes(row, "IsFallingDownTable", v => { if (v) q.Move = -1; else if (q.Move < 0) q.Move = 0; });
-        u.Num(row, "StageQualificationPlaceColorGroupId", n => q.Zone = CompSitePlan.ZoneInk((int)n));
+        u.Num(row, "StageQualificationPlaceColorGroupId", n => q.Zone = (int)n);
         return q;
     }
 
@@ -453,15 +481,16 @@ internal static class MatchNow
     // What FM has been asked for, put into the book. False: the two teams aren't known yet
     private static bool Know(Match m, float now, long until)
     {
-        _knew = Time.frameCount; m.A.Pump(until);
+        _knew = Time.frameCount; m.A.Pump(until); if (m.Work.Count > 0) Made(m);
         bool seen = Up || _others >= Time.frameCount - 2; if (seen && !m.Watched) m.Hurry(); m.Watched = seen;
         m.When.Tick(now, until, seen || !m.Sides ? (long)now : (long)(now / 10), m.Clock, true);
         // a press on Tactics or a page like it changes the side while the match stands still: FM has done it by some time in the next seconds
         if (_others >= Time.frameCount - 2 && Pressed()) { m.StirTill = now + 3; m.StirAt = now + 0.1f; }
         if (now < m.StirTill && now >= m.StirAt) { m.StirAt = now + 0.5f; m.Step++; m.Stirs++; }
         if (!m.Sides) { if (m.S[0].Team != null && m.S[1].Team != null) Teams(m); return false; }
-        var f = m.F;
+        var f = m.F; Before(m); OneByOne(m, now, until);
         foreach (var p in new[] { m.Figures, m.Lists, m.Shots }) p.Tick(now, until, m, seen);
+        m.By?.Pump(until); if (m.Stage.Tick(now, until)) m.Mark("band", "shots", "watch", "table");
         for (int i = 0; i < 2; i++)
         {
             var s = m.S[i]; bool home = i == 0; s.Incidents?.Pump(until); s.Heat.Who?.Pump(until); s.Pitch.Tick(now, until, m, seen); s.Squad.Tick(now, until, m, seen);
@@ -474,10 +503,33 @@ internal static class MatchNow
         {
             if (!m.New.Contains("book" + i) || now < m.Due.GetValueOrDefault("book" + i)) continue;
             var s = m.S[i]; bool home = i == 0; m.New.Remove("book" + i); m.Due["book" + i] = now + 0.8f; m.Seen[i] = s.Pitch.Version; m.Seen[2 + i] = s.Squad.Version;
-            m.Book.Squad(home, s.Squad.Rows); m.Book.Pitch(home, s.Pitch.Rows); m.Book.Told(home, s.Told); m.Book.Events(); m.Mark("team" + i, "pass" + i, "mom");
+            m.Book.Squad(home, s.Squad.Rows); m.Book.Pitch(home, s.Pitch.Rows); m.Book.Told(home, s.Told); m.Book.Events(); m.Mark("band", "pitch", "best", "watch");
             f.Known |= f.Of(home).Men.Count > 0;
         }
         return true;
+    }
+
+    // FM opens its page of the match anew after the break: what was seen happen before it stays known
+    private static Match _last;
+    private static void Before(Match m)
+    {
+        if (_last is not { } l || m.F.Minute < 0) return; _last = null;
+        try { if (l.F.Minute > m.F.Minute || l.S[0].Team?.Equals(m.S[0].Team) != true || l.S[1].Team?.Equals(m.S[1].Team) != true) return; } catch { return; }
+        m.Book.Before(l.Book); if (m.First < 0) { m.First = l.First; m.Mark("band"); } m.Mark("book0", "book1");
+    }
+
+    // Where the bar's list doesn't answer, each of yours by himself, as FM's own condition cell in a match asks for him
+    private static void OneByOne(Match m, float now, long until)
+    {
+        m.Ones?.Pump(until); if (m.ByBar || m.Eleven == null || now - m.SidesAt < 4f) return;
+        var on = m.Of(m.F.OursHome).Pitch?.Rows; if (on == null || on.Count < 7 || on.Any(q => q.Who == null || q.No <= 0)) return;
+        string who = string.Join(" ", on.Select(q => q.No)); if (who == m.Each) return; m.Each = who;
+        m.Ones?.End(); var a = m.Ones = new ClubAsk(Part) { Stays = true }; var all = new TypedValue[on.Count]; Note($"FM's bar doesn't say who is on: {on.Count} asked one by one");
+        for (int i = 0; i < on.Count; i++)
+        {
+            int k = i; a.Ask(m.V, "MatchPlayerForPerson", x => { if (x.Get() == null || m.ByBar) return; all[k] = Fm.Rewrap(x); if (all.All(y => y != null)) m.Eleven(all.ToList()); }, false,
+                ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", m.V), ("person", on[k].Who as TypedValue)));
+        }
     }
 
     // The part that has waited longest for its turn is drawn again, one a frame
@@ -486,22 +538,22 @@ internal static class MatchNow
         bool done = p.View.Pump(p.Shown ? 1.5 : 4);
         if (!p.Built) { if (done) { p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } return; }
         if (done && p.Shown)
-            foreach (string k in MatchNowPlan.Parts)
+            foreach (string k in MatchStage.Parts)
             {
                 if (!m.New.Contains(k) || now < m.Due.GetValueOrDefault(k)) continue;
-                m.New.Remove(k); m.New.Add("pop"); m.Due[k] = now + (k is "dug" or "now" ? 0.3f : k == "ground" ? 0 : 1f);
+                m.New.Remove(k); p.Card?.Mark(); m.Due[k] = now + (k == "advice" ? 0.3f : k == "ground" ? 0 : 1f);
                 if (k == "table") Rows(m);
-                p.View.Renew(MatchNowPlan.Part(m.F, k, p.W / p.K, p.H / p.K).Zoom(p.K));
-                break;
+                if (p.View.Renew(MatchStage.Part(m.Stage.F, k, p.W / p.K, p.H / p.K).Zoom(p.K))) break;
             }
-        Popped(p, m, now);
     }
 
     private static void Rows(Match m)
     {
         var l = m.Table.Rows.Where(r => r.Team.Is && r.Place > 0).OrderBy(r => r.Place).ToList();
         if (l.Count < m.Table.Rows.Count || l.Count == 0) return;             // not all of them are in
-        m.F.Table.Clear(); m.F.Table.AddRange(l);
+        static string Whole(double n) => double.IsNaN(n) ? "" : n.ToString("0", Sheet.Inv);
+        m.F.Table.Clear(); m.F.Table.AddRange(l); var f = m.Stage.F; f.Table.Clear();
+        foreach (var q in l) f.Table.Add(new CompRow { Pos = q.Place, Team = q.Team, Played = Whole(q.Played), Diff = Whole(q.Diff), Points = Whole(q.Points), Zone = q.Zone, Ours = q.Ours, Move = (sbyte)q.Move });
     }
 
     // FM's own two passing maps and its momentum work their figures out as they are put on them, like everything else: one after the other they are
@@ -536,10 +588,10 @@ internal static class MatchNow
         for (int i = 0; i < most && i < a.Length && !other; i++) other = Math.Abs(a[i].MomentumValue - f.Momentum[i]) > 0.004f;
         if (!other) return;
         f.Momentum.Clear(); for (int i = 0; i < most && i < a.Length; i++) { float v = a[i].MomentumValue; f.Momentum.Add(float.IsNaN(v) ? 0 : v); }
-        m.Mark("mom");
+        m.Mark("band");
     }
 
-    private static readonly int[] _was = { -1, -1 };
+    private static readonly int[] _was = { -2, -2 };
 
     // Where each stood and to whom he passed. FM moves them all the time: drawn anew when something is really another, at most every 20 s, and as play is stopped
     private static void Passing(Page p, Match m, int i, float now)
@@ -559,9 +611,10 @@ internal static class MatchNow
         // attack to the right, whichever way FM drew it: the goalkeeper stands at the left
         NowRule.Lie(net.Men, net.Men.FindIndex(q => d.Men.Find(x => x.No == q.No) is { } g && Spots.Line(g.Pos).Row == 0), e.m_orientation == FM.UI.PitchDrawing.PitchOrientation.Vertical);
         foreach (var q in net.Men) { sum = sum * 31 + (ulong)q.No; sum = sum * 31 + (ulong)(q.X * 60); sum = sum * 31 + (ulong)(q.Y * 60); }
-        if (net.Men.Count != _was[i] && _notes < 38)
+        int seen = net.Men.Count > 0 ? net.Men.Count : pts[0]?.DataRef == null ? 0 : -1;
+        if (seen != _was[i] && _notes < 38)
         {
-            _was[i] = net.Men.Count; var q = pts[0];
+            _was[i] = seen; var q = pts[0];
             Note($"passing map {i} at {m.Clock}: {net.Men.Count} of {n} players known, outline {o.x:0},{o.y:0} {o.width:0}x{o.height:0}, {e.m_orientation}, the first at {q?.VisualElement?.GetPosition()} (FM: {q?.Position})" + (net.Men.Count > 0 || q?.DataRef == null ? "" : ", with " + Within(q.DataRef)));
         }
         if (net.Men.Count < 5) return;
@@ -574,7 +627,7 @@ internal static class MatchNow
         if (sum == s.NetSum && d.Net != null) return;
         s.NetSum = sum; net.From = from; net.Links = LastMatchPlan.Merge(from, true); net.Most = NowRule.Most(from);
         double all = d.Men.Max(x => x.V[NowRule.PassOf]); foreach (var q in net.Men) if (all > 0 && d.Men.Find(x => x.No == q.No) is { } man && man.V[NowRule.PassOf] >= 0) q.Big = 0.88f + 0.4f * (float)(man.V[NowRule.PassOf] / all);
-        d.Net = net; m.Mark("pass" + i);
+        d.Net = net; m.Mark("pitch");
     }
 
     // Whose place each is, asked once for each of FM's records of them. False: not known yet. FM's own shirts on the map ask their record for
@@ -605,13 +658,14 @@ internal static class MatchNow
     private static void Dugout(Page p, Match m)
     {
         if (p.Dug == null) return;
-        var f = m.F; string tip = ""; bool has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
-        if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) tip = Words(item); }
+        var f = m.F; string tip = "", does = ""; bool by = false, has = On(p.Dug, "RemoveDugoutEvent"), can = has && On(p.Dug, "DoItDugoutEvent"), back = On(p.Dug, "PreviousDugoutEvent"), on = On(p.Dug, "NextDugoutEvent");
+        if (has) { var item = First(p.Dug, e => e.TryCast<DynamicItem>() != null); if (item != null) (tip, does, by) = NowRule.Tip(Words(item)); }
         if (has && tip == "") return;                                         // FM is changing it
-        string at = m.TipMin >= 0 && has ? m.TipMin + "'" : ""; if (has && m.Tips > 1 && m.TipAt >= 0 && m.TipAt < m.Tips) at += $"{(at == "" ? "" : ", ")}{m.TipAt + 1} of {m.Tips}";
-        if (tip == f.Tip && at == f.TipAt && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn) return;
-        (f.Tip, f.TipAt, f.TipHas, f.TipCan, f.TipBack, f.TipOn) = (tip, at, has, can, back, on); m.Mark("dug");
+        int of = has && m.Tips > 1 ? m.Tips : 1, at = m.TipAt >= 0 && m.TipAt < of ? m.TipAt + 1 : 1; var d = m.Stage.F; var who = by ? m.Adviser : _nobody;
+        if (tip == d.Advice && does == d.Does && who == d.Adviser && at == d.AdviceAt && of == d.AdviceOf && has == f.TipHas && can == f.TipCan && back == f.TipBack && on == f.TipOn) return;
+        (d.Advice, d.Does, d.Adviser, d.AdviceAt, d.AdviceOf, f.TipHas, f.TipCan, f.TipBack, f.TipOn) = (tip, does, who, at, of, has, can, back, on); m.Mark("advice");
     }
+    private static readonly Named _nobody = new();
     private static VisualElement First(VisualElement e, Func<VisualElement, bool> of, int deep = 0)
     {
         if (e == null || deep > 24) return null;
@@ -623,18 +677,19 @@ internal static class MatchNow
     private static bool On(VisualElement dug, string name) => Button(dug, name) is { } b && b.enabledInHierarchy && Displayed(b, dug);
     private static bool Displayed(VisualElement e, VisualElement top) { for (var x = e; x != null && x.Pointer != top.Pointer; x = x.hierarchy.parent) if (x.resolvedStyle.display == DisplayStyle.None) return false; return true; }
 
-    // All the words FM shows there, the longest text first: advice may come with a name or a score beside it
-    private static string Words(VisualElement item)
+    // The words FM shows of one event, each with the name of its element; "PersonIcon": somebody says it
+    private static List<(string Name, string Text)> Words(VisualElement item)
     {
-        var l = new List<string>();
+        var l = new List<(string, string)>();
         void Walk(VisualElement e, int deep)
         {
             if (deep > 24 || e.resolvedStyle.display == DisplayStyle.None) return;
-            if (e.TryCast<TextElement>() is { } t) { string s = NowRule.Plain(t.text); if (s.Length > 1 && !l.Contains(s)) l.Add(s); }
+            if (e.name == "PersonIcon") { l.Add((e.name, "")); return; }
+            if (e.TryCast<TextElement>() is { } t) { string s = NowRule.Plain(t.text); if (s.Length > 0) l.Add((e.name ?? "", s)); }
             for (int i = 0; i < e.hierarchy.childCount; i++) Walk(e.hierarchy[i], deep + 1);
         }
         Walk(item, 0);
-        return NowRule.Advice(l);
+        return l;
     }
 
     // ---- heat maps -----------------------------------------------------------------------------------------------------------------------------------------------
@@ -648,7 +703,7 @@ internal static class MatchNow
 
     private static void Heat(Page p, Match m, float now)
     {
-        int minute = m.F.Minute; if (minute < 2 || !p.Shown) return;
+        int minute = m.F.Minute; if (minute < 2 || !Up) return;
         for (int i = 0; i < 2; i++)
         {
             var s = m.S[i]; var h = s.Heat; if (h.Men == null) continue;
@@ -691,21 +746,40 @@ internal static class MatchNow
         {
             h.Way++; h.DoneAt = m.F.Minute - (int)HeatEvery;
             if (h.Way <= 2) return;
-            Note($"heat maps: FM has none for the {(i == 0 ? "home" : "away")} side in the {m.F.Minute}th minute"); if (d.Heat.Pic == null) { d.Heat.None = true; m.Mark("heat" + i); }
+            Note($"heat maps: FM has none for the {(i == 0 ? "home" : "away")} side in the {m.F.Minute}th minute"); if (d.Heat.Pic == null) { d.Heat.None = true; m.Mark("pitch"); }
             return;
         }
         h.DoneAt = m.F.Minute; if (h.Rounds <= 2) Note($"heat maps: {h.Came} of {h.Men.Count} of the {(i == 0 ? "home" : "away")} side's ({h.Plan.Across}x{h.Plan.Along}{(h.Plan.Turned ? ", turned round" : "")}, asked by {(h.Way == 0 ? "the list" : h.Way == 1 ? "player" : "person")}, at most {h.Most:0.0} ms for one)");
         Coloured(m, i == 0);
     }
 
-    // The maps in the club's colour; also when that has come later
+    // The maps in the club's colour; also when that has come later. Drawn on another thread (a team's is 0.4 million dots), put on the page by this one
     private static void Coloured(Match m, bool home)
     {
-        var h = m.Of(home).Heat; var d = m.F.Of(home); if (h.Plan == null || h.Next >= 0 || h.Came == 0 || h.Plan.Strength() is not { } all) return;
-        uint c = MatchNowPlan.Mark(m.F, home); d.Heat.None = false; d.Heat.Thirds = NowRule.Thirds(h.Plan); d.Heat.Pic = MatchNowPlan.Picture(all, h.Plan.Across, h.Plan.Along, c, home, $"heat{(home ? 0 : 1)}-{h.Rounds}-{c:X6}");
-        d.Heat.Grids.Clear(); d.Heat.Across = h.Plan.Across; d.Heat.Along = h.Plan.Along; d.Heat.Turned = h.Plan.Turned; d.Heat.Round = h.Rounds;
+        var h = m.Of(home).Heat; var d = m.F.Of(home); if (h.Plan == null || h.Next >= 0 || h.Came == 0 || h.Plan.Lying() is not { } all) return;
+        uint c = MatchNowPlan.Mark(m.F, home); int across = h.Plan.Across, along = h.Plan.Along; string key = $"heat{(home ? 0 : 1)}-{h.Rounds}-{c:X6}";
+        d.Heat.None = false; d.Heat.Thirds = NowRule.Thirds(h.Plan); d.Heat.Across = across; d.Heat.Along = along; d.Heat.Turned = h.Plan.Turned; d.Heat.Round = h.Rounds;
+        d.Heat.Grids.Clear(); d.Heat.Pics.Clear(); d.Heat.Ink = c;
         foreach (var (rec, g) in h.Grids) if ((d.Men.Find(x => x.Rec == rec) ?? d.Rest.Find(x => x.Rec == rec)) is { } man) d.Heat.Grids[man.No] = g;
-        m.Mark("heat" + (home ? 0 : 1));
+        m.Work.Add((System.Threading.Tasks.Task.Run(() => MatchNowPlan.Picture(all, across, along, c, home, key)), q => { d.Heat.Pic = q; m.Mark("pitch"); }));
+    }
+
+    // One man's map, as his card opens and as there is a newer one
+    private static void Drawn(Match m, NowMan man)
+    {
+        var heat = m.F.Of(man.Home).Heat; if (heat.Pics.ContainsKey(man.No) || !heat.Grids.ContainsKey(man.No)) return;
+        heat.Pics[man.No] = null; int round = heat.Round; uint c = heat.Ink; var one = MatchNowPlan.Lying(heat, man); int across = heat.Across, along = heat.Along; string key = $"man{man.Id}-{round}-{c:X6}"; bool home = man.Home;
+        m.Work.Add((System.Threading.Tasks.Task.Run(() => MatchNowPlan.Picture(one, across, along, c, home, key)), q => { if (heat.Round == round && heat.Ink == c) { heat.Pics[man.No] = q; m.Stage.Version++; } }));
+    }
+
+    // What was made beside the game's thread
+    private static void Made(Match m)
+    {
+        for (int i = m.Work.Count - 1; i >= 0; i--)
+        {
+            var (task, done) = m.Work[i]; if (!task.IsCompleted) continue;
+            m.Work.RemoveAt(i); if (task.IsFaulted) Note("a heat map: " + Hover.FirstLine(task.Exception?.InnerException?.Message ?? "")); else if (task.Result != null) done(task.Result);
+        }
     }
 
     // ---- what is pressed ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -717,8 +791,10 @@ internal static class MatchNow
         {
             case "tip:do": Press(p, "DoItDugoutEvent"); break; case "tip:off": Press(p, "RemoveDugoutEvent"); break;
             case "tip:back": Press(p, "PreviousDugoutEvent"); break; case "tip:next": Press(p, "NextDugoutEvent"); break;
-            case "close": Close(p); break; case "card": break;
-            default: if (what.StartsWith("say:", StringComparison.Ordinal)) Say(p, what); else { p.Open = what; p.PopSeen = -1; } break;
+            default:
+                if (what.StartsWith("view:", StringComparison.Ordinal)) { _view = _m.Stage.F.View = what[5..]; _m.Due.Remove("pitch"); _m.Mark("pitch"); Pitched(p); }
+                else if (what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); else Card(p).Press(what);
+                break;
         }
     }
 
@@ -726,39 +802,24 @@ internal static class MatchNow
     private static void Press(Page p, string name)
     {
         if (p.Dug == null || !On(p.Dug, name) || Button(p.Dug, name) is not { } b) { Note($"{name} can't be pressed now"); return; }
-        b.SimulateButtonClick(false); p.NextRead = Time.realtimeSinceStartup + 0.1f; _m.Due.Remove("dug");
+        b.SimulateButtonClick(false); p.NextRead = Time.realtimeSinceStartup + 0.1f; _m.Due.Remove("advice");
     }
 
-    private static void Close(Page p) { if (p.Open == "") return; p.Open = ""; p.PopHost.style.display = DisplayStyle.None; p.Pop.Show(new Bx { Kids = new() }); p.Pop.Pump(5); }
+    // Tactics or a page like it is on the screen, over this one: it asks for the same
+    internal static bool Over(Match m, string open, float now) { _others = Time.frameCount; return More(m, open, true, now); }
 
-    // What lies over the page: the whole table; a player's own match. It is lived on like the page: once a second where something is another
-    private static void Popped(Page p, Match m, float now)
+    // The rest of everybody's figures: who stands out, who is to be watched, what a man's card sets his against, and how he is. True: something new has come
+    private static bool More(Match m, string open, bool all, float now)
     {
-        if (p.Open == "") return;
-        if (p.PopSeen >= 0 && m.New.Contains("pop") && now > p.PopAt + 1) p.PopSeen = -1;
-        if (p.PopSeen < 0)
-        {
-            m.New.Remove("pop"); p.PopAt = now;
-            if (MatchNowCard.Build(m.F, p.Open, p.W / p.K, p.H / p.K) is not { } page) { Close(p); return; }
-            p.PopSeen = 0; p.Pop.Show(page.Zoom(p.K));
-        }
-        if (p.Pop.Pump(6) && p.PopHost.style.display != DisplayStyle.Flex) p.PopHost.style.display = DisplayStyle.Flex;
-    }
-
-    // What only a player's page shows: the rest of everybody's figures, to set his against, and how he is. Asked for while it is open; all: whoever's
-    // page is open, or none (Tactics). True: something new has come
-    internal static bool More(Match m, string open, bool all, float now)
-    {
-        var man = open.StartsWith("man:", StringComparison.Ordinal) ? m.F.Man(open[4..]) : null;
-        if (all) _others = Time.frameCount;
+        var man = open.StartsWith("man:", StringComparison.Ordinal) ? m.F.Man(open[4..]) : null; if (man != null) Drawn(m, man);
         if (man == null && !all) { m.More?.End(); m.More = null; return false; }
         var of = (man?.Id ?? "", (object)m.S[0].Pitch?.Rows, (object)m.S[1].Pitch?.Rows, (object)m.S[0].Squad?.Rows, (object)m.S[1].Squad?.Rows);
         if (m.More == null || of != m.MoreOf && now > m.MoreAt + 2)
         {
-            m.More?.End(); m.MoreOf = of; m.MoreAt = now; m.MoreHeard = 0; var u = m.More = new Pulse(Part, "every player's other figures", all ? 6f : 4f, m.At) { Quick = false };
+            m.More?.End(); m.MoreOf = of; m.MoreAt = now; m.MoreHeard = 0; var u = m.More = new Pulse(Part, "every player's other figures", man == null ? 6f : 4f, m.At) { Quick = false };
             if (man != null && m.Of(man.Home).Squad?.Rows.Find(q => q.No == man.No)?.Row is TypedValue his)
             {
-                u.Num(his, "Condition", n => man.Fit = n); u.Text(his, "Performance", x => { if (x.Length is > 1 and < 40) man.Doing = NowRule.Plain(x); });
+                u.Text(his, "Performance", x => { if (x.Length is > 1 and < 40) man.Doing = NowRule.Plain(x); });
                 u.Text(his, "BodyLanguage.InteractionBodyLanguageString", x => man.Mood = NowRule.Plain(x)); u.Num(his, "BodyLanguage.InteractionBodyLanguageLevel", n => man.MoodLevel = (int)n);
             }
             foreach (bool home in man == null || man.Home ? new[] { true, false } : new[] { false, true })
@@ -769,54 +830,5 @@ internal static class MatchNow
         m.More.Tick(now, Idle.ForPage(1.5), m, true);
         if (m.More.Version == m.MoreHeard) return false;
         m.MoreHeard = m.More.Version; return true;
-    }
-
-    // ---- what one of yours can be told: FM's own menu of him, in the squad bar -------------------------------------------------------------------------------------
-
-    private sealed class Telling { public SIDropdown Menu; public string Word = ""; public float From; public ClubAsk A = new(Part); public string[] Names; public bool Opens, Asked; }
-    private static Telling _tell;
-
-    // "say:shout:12": the menu of number 12 opens at its Touchline Shouts
-    private static void Say(Page p, string what)
-    {
-        var q = what.Split(':'); if (q.Length < 3 || !int.TryParse(q[2], out int no)) return;
-        var foot = p.Root.Q("FooterContainer", (string)null); if (foot == null) { Note("no squad bar"); return; }
-        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, Word = q[1] switch { "inst" => "Instruction", "shout" => "Shout", "tweak" => "Tweak", _ => "Substitut" }, Opens = q[1] != "inst" };
-        int seen = 0;
-        void Look(VisualElement e, int depth)
-        {
-            if (depth > 60 || seen > 60) return;
-            if (e.TryCast<SIDropdown>() is { } menu)
-            {
-                seen++; TypedValue who = null; try { who = Fm.Context(menu, "playerinfo", out _, true); } catch { }
-                if (who?.Get() != null && menu.areAncestorsAndSelfDisplayed) t.A.Num(Fm.Rewrap(who), "SquadNumber", n => { if ((int)n == no) t.Menu ??= menu; });
-                return;
-            }
-            for (int i = 0; i < e.hierarchy.childCount; i++) Look(e.hierarchy[i], depth + 1);
-        }
-        Look(foot, 0); if (seen == 0) Note("no menus in the squad bar");
-        Close(p);
-    }
-
-    private static void Saying(float now)
-    {
-        if (_tell is not { } t) return;
-        void Done(string s) { if (s != "") Note($"\"{t.Word}\": {s}"); t.A.End(); _tell = null; }
-        t.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 500);
-        if (now - t.From > 1.5f) { Done(t.Menu == null ? "no menu of that player" : t.Names == null ? "FM's menu came without choices" : $"no such line in {string.Join(" | ", t.Names)}"); return; }
-        if (t.Menu == null) return;
-        if (t.Menu.panel == null) { Done("the menu is gone"); return; }
-        if (t.Names == null)
-        {
-            if (!t.Asked) { t.Asked = true; if (t.Menu.ChoicesCount == 0) t.Menu.LazyBindChoices(); if (t.Opens) t.Menu.ShowDropdown(); }
-            if (t.Menu.ChoicesPending || t.Menu.ChoicesCount == 0) return;
-            int n = t.Menu.ChoicesCount; t.Names = Enumerable.Repeat("", n).ToArray();
-            for (int i = 0; i < n; i++) { int k = i; t.A.Text(t.Menu.m_choices[i], "DisplayValue", x => t.Names[k] = NowRule.Plain(x)); }
-            return;
-        }
-        int at = Array.FindLastIndex(t.Names, x => x.Contains(t.Word, StringComparison.OrdinalIgnoreCase)); if (at < 0) return;
-        if (!t.Opens) { t.Menu.TriggerSelectionEvent(at); Done("pressed in FM's menu"); return; }
-        var kids = t.Menu.m_childrenDropdowns; if (kids == null) return;
-        for (int i = 0; i < kids.Count; i++) if (kids[i] is { } kid && kid.m_childIndex == at) { kid.ShowDropdown(); Done("FM's menu opened there"); return; }
     }
 }

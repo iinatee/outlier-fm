@@ -8,7 +8,7 @@ using Xunit;
 // rows and buttons are where a drag and FM's own list of roles look for them; and what is said of changes, of who could come on and of the season.
 public class MatchShapeTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 1734f, 724f }, new object[] { 1715f, 737f }, new object[] { 1738f, 737f }, new object[] { 1277f, 737f }, new object[] { 1560f, 724f }, new object[] { 1080f, 700f }, new object[] { MatchShapePlan.MinW, MatchShapePlan.NeedH }, new object[] { 2300f, 760f } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 1697f, 668f }, new object[] { 1690f, 700f }, new object[] { 1209f, 668f }, new object[] { 1560f, 660f }, new object[] { 1734f, 760f }, new object[] { MatchShapePlan.MinW, MatchShapePlan.NeedH }, new object[] { 2300f, 760f } };
     private readonly HashSet<string> _bad = new();
     private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
     private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
@@ -20,7 +20,7 @@ public class MatchShapeTests
         foreach (var (name, f) in MatchShapes.All())
         {
             var page = MatchShapePlan.Build(f, w, h); Inside(name, page, w, h);
-            var parts = page.Kids.Where(k => k.Key != "ground").ToList(); Assert.Equal(MatchShapePlan.Wide(w) ? 6 : 2, parts.Count);
+            var parts = page.Kids; Assert.Equal(MatchShapePlan.Wide(w) ? 5 : 2, parts.Count);
             foreach (var a in parts) foreach (var b in parts)
                 if (a != b) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
@@ -89,9 +89,8 @@ public class MatchShapeTests
             var page = MatchShapePlan.Build(f, w, h); int n = 0;
             foreach (var m in ShapeRule.Eleven(f).Concat(ShapeRule.Bench(f)))
             {
-                var tile = page.Kids.First(k => k.Key == (m.On ? "eleven" : "bench")); var rows = tile.Kids.Where(k => k.Kids?.Count > 5 && k.W > w * 0.5f).OrderBy(k => k.Y).ToList();
-                var row = rows[m.On ? ShapeRule.Eleven(f).IndexOf(m) : ShapeRule.Bench(f).IndexOf(m)]; var hit = MatchShapePlan.RowAt(f, 300, tile.Y + row.Y + row.H / 2, w, h);
-                Check(hit?.Man == m && hit?.Bench == !m.On, $"{name} {w}x{h}: {m.M.Shirt} {m.No}"); n++;
+                var (row, x, y) = Where(page.Kids.First(k => k.Key == (m.On ? "eleven" : "bench")), k => k.Kids?.Exists(q => ReferenceEquals(q.Face, m.M.P)) == true); var tile = page.Kids.First(k => k.Key == (m.On ? "eleven" : "bench"));
+                var hit = MatchShapePlan.RowAt(f, tile.X + x + 60, tile.Y + y + row.H / 2, w, h); Check(hit?.Man == m && hit?.Bench == !m.On, $"{name} {w}x{h}: {m.M.Shirt} {m.No}, found {hit?.Man.No}"); n++;
             }
             if (n > 0) { Assert.Null(MatchShapePlan.RowAt(f, 300, 6, w, h)); Assert.Null(MatchShapePlan.RowAt(f, w + 20, 100, w, h)); }
         }
@@ -118,6 +117,19 @@ public class MatchShapeTests
         foreach (var s in l.Skip(1)) s.On.Out = true;
         var other = ShapeRule.Worth(f, 3); Assert.DoesNotContain(other, s => s.On.Out); Assert.Equal(("Can't play", true), ShapeRule.For(f, l[1].On));
         f.Subs = 1; Assert.Single(ShapeRule.Worth(f, 3));                          // the one that waits takes the last
+    }
+
+    // FM lets nobody play on before a hurt man has gone off: there is always somebody to press for him while anyone can come on
+    [Fact]
+    public void AHurtManAlwaysHasSomebodyToComeOn()
+    {
+        foreach (int no in new[] { 1, 12, 18, 9 })
+        {
+            var f = MatchShapes.Full(); f.Of(no).M.Hurt = true; foreach (var m in f.Men.Where(m => !m.On)) { m.M.Fit = 60; m.M.Pos = 0; } Assert.Contains(ShapeRule.Worth(f, 2), s => s.Off.No == no && !s.Waits);
+            foreach (var m in f.Men.Where(m => !m.On && m.No != 44)) m.Out = true; Assert.Contains(ShapeRule.Worth(f, 2), s => s.Off.No == no && s.On.No == 44); f.Of(44).Out = true; Assert.DoesNotContain(ShapeRule.Worth(f, 2), s => s.Off.No == no);
+        }
+        var g = MatchShapes.Full(); g.Of(1).M.Hurt = true; Assert.Equal(20, ShapeRule.Worth(g, 3).First(s => s.Off.No == 1).On.No);                              // a goalkeeper for a goalkeeper
+        g = MatchShapes.Full(); g.Of(13).M.Hurt = true; var l = ShapeRule.Worth(g, 1); Assert.Equal(13, Assert.Single(l).Off.No);                                    // before a change that waits already
     }
 
     [Fact]

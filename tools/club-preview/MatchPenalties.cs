@@ -9,10 +9,10 @@ namespace Outlier;
 internal static class MatchPenalties
 {
     internal static IEnumerable<(string, PenFacts)> All() => new[] { ("full", Full()), ("nobody", Nobody()), ("long", Long()), ("new", new PenFacts()) };
-    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 813)
+    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 788)
     {
         foreach (var (n, f) in All()) yield return ("pens-" + n, MatchPensPlan.Build(f, w, h));
-        yield return ("pens-small", MatchPensPlan.Build(Full(), 1850, 640));
+        yield return ("pens-small", MatchPensPlan.Build(Full(), 1900, 640));
     }
 
     // number: taking penalties, composure, scored of taken

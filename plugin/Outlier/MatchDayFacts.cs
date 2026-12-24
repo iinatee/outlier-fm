@@ -17,6 +17,7 @@ internal sealed class DayMan
     public int No, Pos;                        // Pos: where he plays today (Spots), 0 on the bench
     public string Plays = "";                  // FM's words for it: "D (C)"
     public double Rating = double.NaN;         // his average this season
+    public bool Live;                          // Rating is his mark in this match, not his average
     public bool Captain, Hurt; public string Injury = "";
     // for the team talk
     public readonly List<double> Last = new(); // his marks in the last five, the latest last; 0: he didn't play

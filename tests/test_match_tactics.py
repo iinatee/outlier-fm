@@ -113,11 +113,14 @@ def test_what_is_only_read_lies_out_of_reach_of_the_mouse():
 
 
 def test_the_pitch_has_its_place_before_the_plugin_puts_it_there():
-    cs = read('plugin', 'Outlier', 'MatchNowPlan.cs'); n = {k: float(v) for k, v in re.findall(r'(MidX|MapW|NowW|NowH|PassY|MinW|NeedH) = ([\d.]+)f?', cs)}
-    w = 2257; left = n['MidX'] + n['MapW'] + (w - 2 * n['MidX'] - 2 * n['MapW'] - n['NowW']) / 2
-    assert [matchdata.NOW_PITCH[x] for x in ('left', 'top', 'width', 'height')] == pytest.approx([left, n['PassY'] + 26, n['NowW'], n['NowH']], abs=1)
-    # at 3440 x 1440 the page has its full size under the band
-    assert w >= n['MinW'] and 945 - matchbars.TOP - matchbars.SQUAD['21:9']['high'] - 48 >= n['NeedH']
+    """MatchStage.Hole at the size the page is drawn for"""
+    cs = read('plugin', 'Outlier', 'MatchStage.cs'); n = {k: float(v) for k, v in re.findall(r'(Side|Gap|Top|Foot|BandH|PitchW|FullW|FullH|LeastW|LeastH) = ([\d.]+)', cs)}
+    assert '(PitchW - pw) / 2' in cs and 'pw = Math.Min(R(ph * 418 / 271), PitchW - 2 * 196)' in cs and 'ph = R(room - 2 * 8)' in cs
+    head = float(re.search(r'float HeadH = ([\d.]+)', read('plugin', 'Outlier', 'ClubScene.cs')).group(1)); y = n['Top'] + n['BandH'] + n['Gap'] + 1 + head; room = n['FullH'] - n['Foot'] - 1 - y
+    wide = min(round((room - 16) * 418 / 271), n['PitchW'] - 392); high = round(wide * 271 / 418)
+    assert [matchdata.NOW_PITCH[x] for x in ('left', 'top', 'width', 'height')] == pytest.approx([n['Side'] + (n['PitchW'] - wide) / 2, y + (room - high) / 2, wide, high], abs=1)
+    # at 3440 x 1440 the page has its room under the band and over the squad bar
+    assert 2257 >= n['LeastW'] and 945 - matchbars.TOP - matchbars.SQUAD['21:9']['high'] >= n['LeastH']
 
 
 def test_the_bars_stand_in_the_band():

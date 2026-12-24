@@ -34,7 +34,8 @@ internal sealed class NowHeat
 {
     public Dots Pic; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give
     public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
-    public int Across, Along, Round; public bool Turned;
+    public readonly Dictionary<int, Dots> Pics = new();                       // the same drawn, for those whose page was opened
+    public int Across, Along, Round; public bool Turned; public uint Ink;
 }
 
 internal sealed class NowSide
@@ -44,7 +45,6 @@ internal sealed class NowSide
     public NowNet Net; public readonly NowHeat Heat = new();
     public readonly (int N, double Xg)[] Shots = new (int, double)[LastMatchPlan.Cells.Length];      // FM's thirteen places, in that order
     public readonly double[] S = Enumerable.Repeat(double.NaN, NowRule.Stats.Length).ToArray();
-    public double Five = double.NaN;                                          // the ball in the last five minutes, of a hundred
     public string Shape => NowRule.Shape(Men.Select(m => m.Pos));
     public string Short => Team.Brief != "" ? Team.Brief : Team.Name;
 }
@@ -52,7 +52,7 @@ internal sealed class NowSide
 internal enum NowKind { Goal, Own, Pen, Missed, NoGoal, Yellow, Red, Hurt, Sub }
 internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = ""; }
 
-internal sealed class NowRow { public Named Team = new(); public int Place, Move; public double Diff = double.NaN, Points = double.NaN; public uint? Zone; public bool Ours; }
+internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
 
 internal sealed class NowFacts
 {
@@ -62,7 +62,7 @@ internal sealed class NowFacts
     public readonly List<float> Momentum = new();                             // for every five minutes, the home side's over 0
     public readonly List<NowEvent> Events = new();
     public readonly List<NowRow> Table = new(); public bool NoTable;
-    public string Tip = "", TipAt = ""; public bool TipCan, TipHas, TipBack, TipOn;    // the dugout: what is said, whether it can be done, and what stands round it
+    public bool TipCan, TipHas, TipBack, TipOn;                               // the dugout: whether what is said can be done, and what stands round it
     public NowSide Of(bool home) => home ? Home : Away;
     public NowMan Man(string id) => Home.Men.Concat(Home.Rest).Concat(Away.Men).Concat(Away.Rest).FirstOrDefault(m => m.Id == id);
 }
@@ -104,19 +104,43 @@ internal static class NowRule
         "LocationOutsideBoxRightCornerFlag", "LocationOutsideBoxWideLeft", "LocationOutsideBoxLeftCentral", "LocationOutsideBoxRightCentral", "LocationOutsideBoxWideRight", "LocationOutsideBoxFarFromGoal" }[i];
 
     // Words as they stand on one of FM's elements, without the marks for links and colours in them
+    // A sentence of FM's with a name in it that can be pressed has the name's link in the middle: "\x01<link>\x02Thiago Helguera\x01 is ...". All of the
+    // sentence without the links; what else reads such words (Fm.Text) takes the first name alone, which is why the advice of 0.20 said only whom it was about
+    internal static string Linked(string s)
+    {
+        if (string.IsNullOrEmpty(s) || s.IndexOf('\x02') < 0) return s ?? "";
+        var o = new System.Text.StringBuilder(s.Length); int at = 0;
+        while (at < s.Length)
+        {
+            int from = s.IndexOf('\x01', at), mid = from < 0 ? -1 : s.IndexOf('\x02', from + 1); if (mid < 0) { o.Append(s, at, s.Length - at); break; }
+            int to = s.IndexOf('\x01', mid + 1); if (to < 0) to = s.Length; o.Append(s, at, from - at).Append(s, mid + 1, to - mid - 1); at = to + 1;
+        }
+        return o.ToString().Replace("\x01", "").Replace("\x02", "");
+    }
+
     internal static string Plain(string s)
     {
         if (string.IsNullOrEmpty(s)) return "";
+        if (s.IndexOf('\x02') >= 0) s = Linked(s);
         var o = new System.Text.StringBuilder(s.Length); bool tag = false;
         foreach (char c in s) { if (c == '<') tag = true; else if (c == '>' && tag) tag = false; else if (!tag) o.Append(c is '\n' or '\r' or '\t' ? ' ' : c); }
         return o.ToString().Trim();
     }
-    // What the dugout says: the longest of its texts, and what stands beside it (a score, a name) after it
-    internal static string Advice(IReadOnlyList<string> l)
+    // An event of FM's dugout from the words on it: what is said ("Description", or "text" in somebody's speech bubble), what a press does ("verb_text" and the
+    // "text" after it: "Apply", "Play with more patience"; or a score from another ground), and whether somebody says it
+    internal static (string Says, string Does, bool By) Tip(IReadOnlyList<(string Name, string Text)> l)
     {
-        if (l.Count == 0) return "";
-        string main = l.OrderByDescending(s => s.Length).First(); var rest = l.Where(s => s != main && !main.Contains(s, StringComparison.Ordinal)).ToList();
-        return rest.Count == 0 ? main : $"{main}{(main[^1] is '.' or '!' or '?' ? "" : ".")} {string.Join(" ", rest)}";
+        string says = "", does = "", verb = null; bool by = false; var rest = new List<string>();
+        foreach (var (name, s) in l)
+        {
+            if (name == "PersonIcon") by = true;
+            else if (name == "verb_text") verb = s;
+            else if (verb != null && does == "") does = verb.Equals("Apply", StringComparison.OrdinalIgnoreCase) || verb == "" ? s : $"{verb} {s}";
+            else if (name is "Description" or "text" && s.Length > says.Length) says = s;
+            else if (s != says) rest.Add(s);
+        }
+        string more = string.Join(" ", rest); if (says == "") return (more, does, by);
+        return (says, does == "" ? more : does, by);
     }
 
     // FM's mark for a player: 6.9, or 69 or 690 where it is kept as a whole number

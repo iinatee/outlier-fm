@@ -9,14 +9,47 @@ namespace Outlier;
 internal static class MatchNows
 {
     internal static IEnumerable<(string, NowFacts)> All() => new[] { ("full", Full()), ("early", Early()), ("long", Long()), ("new", new NowFacts()) };
-    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 757) { 
-        foreach (var (n, f) in All()) yield return ("now-" + n, On(MatchNowPlan.Build(f, w, h)));
-        foreach (var (n, what) in new[] { ("card", "man:0:12"), ("card-front", "man:0:7"), ("card-keeper", "man:0:1"), ("card-theirs", "man:1:11"), ("table", "table") })
-            yield return ("now-" + n, Over(Full(), what, w, h));
-        yield return ("now-card-long", Over(Long(), "man:0:24", w, h)); yield return ("now-card-early", Over(Early(), "man:0:8", w, h));
-        // FM's live pitch is seen through the page: here a plain green one
-        Bx On(Bx page) { var (x, y, a, b) = MatchNowPlan.Pitch(w); page.Kids.Insert(0, new Bx { X = x, Y = y, W = a, H = b, Fill = 0x0C5236 }); return page; }
-        Bx Over(NowFacts f, string what, float w, float h) { var page = On(MatchNowPlan.Build(f, w, h)); if (MatchNowCard.Build(f, what, w, h) is { } c) page.Add(c); return page; }
+    internal static IEnumerable<(string, StageFacts)> Stages()
+    {
+        foreach (var (n, f) in All())
+        {
+            yield return (n, Stage(f)); if (n is "early" or "new") continue;
+            foreach (string v in new[] { "live", "passes", "heat" }) { var s = Stage(f); s.View = v; yield return ($"{n}-{v}", s); }
+        }
+        var cup = Stage(Early()); cup.Now.NoTable = true; cup.Table.Clear(); yield return ("cup", cup); var first = Stage(new NowFacts { Known = true }); first.Season.Clear(); first.Meetings.Clear(); yield return ("first", first);
+    }
+    // whose card is opened where: number 1 to 11 of each side, one on the bench, one who came on
+    internal static IEnumerable<(string, Bx)> Cards(float w, float h)
+    {
+        foreach (var (n, f, no, home, season) in new[] { ("card", Full(), 12, true, false), ("card-front", Full(), 7, true, true), ("card-keeper", Full(), 1, true, false), ("card-theirs", Full(), 11, false, false), ("card-long", Long(), 24, true, false), ("card-early", Early(), 8, true, true), ("card-bench", Full(), 77, true, true) })
+        {
+            f.Home.Rest.Add(new NowMan { No = 77, P = W("Maximilian Papastathopoulos-Nascimento", "h3"), Shirt = "Papastathopoulos", Home = true, Fit = 96, Mood = "Motivated", MoodLevel = 18 });
+            var s = Stage(f); var m = f.Of(home).Men.Concat(f.Of(home).Rest).First(q => q.No == no); if (m.No != 12) s.Now.Of(home).Heat.Pics[m.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(f.Of(home).Heat, m), 65, 100, MatchNowPlan.Mark(f, home), home, "man" + no);
+            var page = MatchStage.Build(s, w, h); page.Add(MatchStage.Card(s, m, n == "card-front" ? new StageMan() : MatchStages.Paul(), season, w, h)); yield return ("now-" + n, page);
+        }
+        var t = Stage(Full()); var p = MatchStage.Build(t, w, h); p.Add(MatchStage.Whole(t, w, h)); yield return ("now-table", p);
+    }
+    internal static IEnumerable<(string, Bx)> Pages(float w = 2257, float h = 750)
+    {
+        foreach (var (n, f) in Stages())
+        {
+            // FM's live pitch is seen through the page: here a plain green one
+            var page = MatchStage.Build(f, w, h); if (f.View == "live") { var (x, y, a, b) = MatchStage.Hole(w, h); page.Kids.Insert(0, new Bx { X = x, Y = y, W = a, H = b, Fill = 0x0C5236 }); }
+            page.Fill = 0x10171F; yield return ("now-" + n, page);
+        }
+        foreach (var (n, c) in Cards(w, h)) { c.Fill = 0x10171F; yield return (n, c); }
+    }
+    // what the dugout says in each
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NowFacts, string[]> Said = new();
+    internal static StageFacts Stage(NowFacts n)
+    {
+        var tip = Said.TryGetValue(n, out var said) ? said : new[] { "", "" };
+        var f = new StageFacts { Now = n, League = W("Premier League", "", 2), Adviser = W("Rodrigo M\u00e9ndez", "mendez"), Advice = tip[0], Does = tip[1], AdviceAt = n.TipOn ? 2 : 1, AdviceOf = n.TipOn ? 3 : 1 };
+        foreach (bool home in new[] { true, false }) { var s = f.Side(home); s.Team = n.Of(home).Team; s.One = n.Of(home).One; s.Two = n.Of(home).Two; if (n.Known) { s.Form = new() { 1, 0, -1, 1, 1 }; s.Place = home ? "2nd, 32 points" : "10th, 19 points"; } }
+        foreach (var r in n.Table) f.Table.Add(new CompRow { Pos = r.Place, Team = r.Team, Played = "17", Diff = r.Diff.ToString("0", Sheet.Inv), Points = r.Points.ToString("0", Sheet.Inv), Ours = r.Ours, Zone = r.Zone });
+        foreach (var m in n.Away.Men) f.Season[m.Id] = (m.No % 3 == 0 ? "" : $"{m.No} goals", 6.5 + m.No * 0.04);
+        for (int i = 0; i < 5; i++) f.Meetings.Add(new Game { Day = $"{i + 3} Mar 3{i}", Score = $"{i} - 1", Result = i - 1 > 0 ? 1 : i == 1 ? 0 : -1, Home = i % 2 == 0, Over = true });
+        return f;
     }
 
     private static Named W(string name, string pic = "", byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
@@ -71,7 +104,7 @@ internal static class MatchNows
         {
             var g = Grid(m, m.No); plan.Add(g, 65, 100); s.Heat.Grids[m.No] = g;
         }
-        s.Heat.Pic = MatchNowPlan.Picture(plan.Strength(), 65, 100, c, home, "team" + home); s.Heat.Thirds = NowRule.Thirds(plan); s.Heat.Across = 65; s.Heat.Along = 100; s.Heat.Turned = plan.Turned;
+        s.Heat.Pic = MatchNowPlan.Picture(plan.Lying(), 65, 100, c, home, "team" + home); s.Heat.Thirds = NowRule.Thirds(plan); s.Heat.Across = 65; s.Heat.Along = 100; s.Heat.Turned = plan.Turned;
     }
 
     private static void Shots(NowSide s, params (int At, int N, double Xg)[] z) { foreach (var (at, n, x) in z) s.Shots[at] = (n, x); }
@@ -80,7 +113,7 @@ internal static class MatchNows
     private static void Table(NowFacts f, string ours)
     {
         int i = 0;
-        foreach (var x in League.Split('|')) { var p = x.Split(' '); string n = p[0].Replace('_', ' '); f.Table.Add(new NowRow { Team = W(n, "c" + i), Place = ++i, Diff = int.Parse(p[1]), Points = int.Parse(p[2]), Move = int.Parse(p[3]), Zone = i <= 4 ? 0x3B6CF6u : i == 5 ? 0xF59A2Fu : null, Ours = n == ours }); }
+        foreach (var x in League.Split('|')) { var p = x.Split(' '); string n = p[0].Replace('_', ' '); f.Table.Add(new NowRow { Team = W(n, "c" + i), Place = ++i, Diff = int.Parse(p[1]), Points = int.Parse(p[2]), Move = int.Parse(p[3]), Zone = i <= 4 ? 1 : i == 5 ? 2 : 0, Ours = n == ours }); }
     }
     private static NowEvent E(int m, bool h, NowKind k, string who, string other = "") => new() { Minute = m, Home = h, Kind = k, Who = who, Other = other };
 
@@ -100,8 +133,8 @@ internal static class MatchNows
         f.Momentum.AddRange(new[] { -.32f, -.12f, .2f, .55f, .9f, .35f, -.2f, -.45f, -.8f, .15f, .5f, .95f, .42f });
         f.Events.AddRange(new[] { E(12, false, NowKind.Yellow, "Prömel"), E(23, true, NowKind.Goal, "Kroupi Jr."), E(41, false, NowKind.Goal, "Ramazani"), E(49, true, NowKind.Yellow, "Neil"), E(58, true, NowKind.Goal, "Hall"), E(61, false, NowKind.Sub, "Dovbyk", "Flemming") });
         Shots(f.Home, (1, 1, .08), (3, 2, .8), (4, 3, .41), (6, 1, .07), (9, 2, .12), (10, 3, .16)); Shots(f.Away, (2, 2, .18), (4, 1, .37), (9, 3, .24), (11, 1, .09));
-        Stats(f.Home, 1.64, 5, 54, 88, 6, 11, 13, 6, 72); Stats(f.Away, .88, 3, 46, 84, 3, 8, 15, 9, 70.5); f.Home.Five = 61; f.Away.Five = 39;
-        f.Tip = "Hartman is tiring at left-back. Focus play down the right and let Fresneda run at him."; f.TipAt = "60', 2 of 3"; f.TipCan = f.TipHas = f.TipBack = f.TipOn = true;
+        Stats(f.Home, 1.64, 5, 54, 88, 6, 11, 13, 6, 72); Stats(f.Away, .88, 3, 46, 84, 3, 8, 15, 9, 70.5); 
+        Said.Add(f, new[] { "Hartman is tiring at left-back. Focus play down the right and let Fresneda run at him.", "Focus play down the right" }); f.TipCan = f.TipHas = f.TipBack = f.TipOn = true;
         return f;
     }
 
@@ -114,15 +147,15 @@ internal static class MatchNows
         f.Home.Net = Net(f.Home, N1, L1, 2); f.Away.Net = Net(f.Away, N2.Replace("|9 ", "|19 "), L2.Replace(" 9 ", " 19 "), 2);
         f.Momentum.AddRange(new[] { -.32f, -.12f, -.1f, -.75f }); f.Events.Add(E(12, false, NowKind.Yellow, "Prömel"));
         Shots(f.Home, (3, 1, .85), (6, 1, .01), (9, 1, .01), (10, 1, 0)); Shots(f.Away, (6, 1, .13));
-        Stats(f.Home, .86, 2, 46, 82, 4, 3, 5, 1, 20); Stats(f.Away, .13, 1, 54, 90, 2, 0, 3, 1, 19); f.Home.Five = 38; f.Away.Five = 62;
-        f.Tip = "There was not a significant change in the team's body language since receiving your communication."; f.TipAt = "10'"; f.TipHas = f.TipBack = true;
+        Stats(f.Home, .86, 2, 46, 82, 4, 3, 5, 1, 20); Stats(f.Away, .13, 1, 54, 90, 2, 0, 3, 1, 19); 
+        Said.Add(f, new[] { "There was not a significant change in the team's body language since receiving your communication.", "" }); f.TipHas = f.TipBack = true;
         return f;
     }
 
     // Long names, eleven events a side, five goals of one man, extra time
     internal static NowFacts Long()
     {
-        var f = Full(); f.Minute = 117; f.Extra = true;
+        var f = Full(); Said.Remove(f); f.Minute = 117; f.Extra = true;
         f.Home.Team = W("Wolverhampton Wanderers", "b1", 0, "Wolverhampton"); f.Away.Team = W("Borussia Mönchengladbach", "b2", 0, "Mönchengladbach"); f.Home.One = 0x101820; f.Away.One = 0x0A3B1E; f.Away.Two = 0xFFFFFF;
         string[] n = { "van der Laan-Oosterhout", "Papastathopoulos", "Alexander-Arnold", "Vestergaard Jensen", "Błaszczykowski", "Oxlade-Chamberlain", "de la Fuente Ramos", "Mkhitaryan", "Schweinsteiger", "Hennegouwen", "Nascimento Filho" };
         for (int i = 0; i < 11; i++) { f.Home.Men[i].Shirt = n[i]; f.Away.Men[i].Shirt = n[10 - i]; f.Home.Men[i].No += 20; f.Home.Men[i].V[0] = 104 + i; f.Home.Men[i].V[1] = 118 + i; f.Home.Men[i].V[4] = 13.4; f.Home.Men[i].V[2] = 10; f.Home.Men[i].Rating = i == 10 ? 10 : 5.4 + i * 0.4; }
@@ -132,7 +165,7 @@ internal static class MatchNows
         for (int i = 0; i < 10; i++) f.Momentum.Add(i % 3 == 0 ? -.7f : .5f);
         f.Events.Clear(); var k = (NowKind[])Enum.GetValues(typeof(NowKind));
         for (int i = 0; i < 11; i++) { f.Events.Add(E(4 + i * 10 + i % 3, true, k[i % 9], n[i], "Papastathopoulos")); f.Events.Add(E(i < 6 ? 60 + i * 2 : 70 + i * 4, false, k[(i + 3) % 9], n[10 - i], "Hennegouwen")); }
-        f.Tip = "The opposition are getting a lot of joy down our left flank, where Papastathopoulos has been left on his own against both of their attackers. We should consider asking the winger to track back, dropping our defensive line a little deeper and closing down the crosses much sooner than we have been doing so far in this half.";
+        Said.Add(f, new[] { "The opposition are getting a lot of joy down our left flank, where Papastathopoulos has been left on his own against both of their attackers. We should consider asking the winger to track back, dropping our defensive line a little deeper and closing down the crosses much sooner than we have been doing so far in this half.", "" });
         f.Table.Clear(); Table(f, "Aston Villa"); f.Home.Shots[12] = (3, .07);
         return f;
     }

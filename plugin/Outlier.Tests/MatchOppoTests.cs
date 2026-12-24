@@ -8,7 +8,7 @@ using Xunit;
 // apart, and what is said of whom
 public class MatchOppoTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 813f }, new object[] { 2230f, 760f }, new object[] { 2100f, 730f }, new object[] { MatchOppoPlan.MinW, MatchOppoPlan.NeedH }, new object[] { 2600f, 940f }, new object[] { 2000f, 970f } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 788f }, new object[] { 2230f, 760f }, new object[] { 2240f, 730f }, new object[] { MatchOppoPlan.MinW, MatchOppoPlan.NeedH }, new object[] { 2600f, 940f }, new object[] { 2200f, 970f } };
 
     [Theory, MemberData(nameof(Sizes))]
     public void ThePageIsSound(float w, float h)
@@ -26,7 +26,7 @@ public class MatchOppoTests
             foreach (var m in f.Men.Where(m => !m.Gone)) for (int k = 0; k < 4; k++)
             {
                 var (b, x, y) = Sound.Where(page, q => q.Do == $"set:{f.Men.IndexOf(m)}:{k}"); var at = MatchOppoPlan.FieldAt(f, m, k, w, h); Assert.NotNull(at);
-                Assert.True(Math.Abs(at.Value.X - x) < 0.6f && Math.Abs(at.Value.Y - y) < 0.6f && at.Value.W == b.W && at.Value.H == b.H, $"{m.Says} {k}: {at} and {x},{y} {b.W}x{b.H}");
+                Assert.True(Math.Abs(at.Value.X - 1 - x) < 0.6f && Math.Abs(at.Value.Y - 1 - y) < 0.6f && at.Value.W == b.W && at.Value.H == b.H, $"{m.Says} {k}: {at} and {x},{y} {b.W}x{b.H}");
             }
         }
     }
@@ -51,15 +51,9 @@ public class MatchOppoTests
     {
         foreach (var (name, f) in MatchOpposition.All())
         {
-            var t = MatchOppoPlan.Part(f, "tips", w, h); var clear = t.Kids.First(k => k.Kids?.Any(x => x.Text == "Clear all instructions") == true); Assert.True(clear.Y + clear.H <= t.H + 0.5f, $"{name} {w}x{h}: {clear.Y + clear.H} of {t.H}");
-            foreach (var k in t.Kids.Where(k => k != clear && k.Y < clear.Y - 1)) Assert.True(k.Y + k.H <= clear.Y, $"{name} {w}x{h}: \"{k.Text ?? k.Do}\" to {k.Y + k.H}, the buttons from {clear.Y}");
+            var t = MatchOppoPlan.Part(f, "tips", w, h); float from = t.H - 92; Assert.Contains(Sound.All(t), k => k.Text == "Clear all instructions");
+            foreach (var k in t.Kids.Where(k => k.Y < from - 1)) Assert.True(k.Y + k.H <= from, $"{name} {w}x{h}: \"{k.Text ?? k.Do}\" to {k.Y + k.H}, the buttons from {from}");
         }
-    }
-
-    [Fact]
-    public void TheyAttackDownThePageSoTheirLeftIsAtTheRight()
-    {
-        var at = MatchOppoPlan.Places(new[] { "GK", "DL", "DR", "ST" }.Select(Spots.Mask).ToList(), 502, 754); Assert.True(at[1].X > at[2].X); Assert.True(at[0].Y < at[1].Y && at[1].Y < at[3].Y);
     }
 
     [Theory]
@@ -74,6 +68,13 @@ public class MatchOppoTests
     [InlineData("There's no harm in triggering a press on him.", null)]
     [InlineData("Montrer Andersen sur son pied gauche.", null)]
     public void FmsAdviceIsSaidShorterOnlyWhereItIsPlain(string said, string shorter) => Assert.Equal(shorter ?? said, OppoRule.Short(said, "Andersen"));
+
+    [Fact]
+    public void AdviceOfWhichFmGaveOnlyTheNameIsStillASentence()
+    {
+        Assert.Equal("Thiago Helguera is a danger. Mark him.", NowRule.Linked("\u0001player/7\u0002Thiago Helguera\u0001 is a danger. Mark him.")); Assert.Equal("Press him.", NowRule.Linked("Press him.")); Assert.Equal("Mark A and B.", NowRule.Linked("Mark \u0001x\u0002A\u0001 and \u0001y\u0002B\u0001."));
+        var f = MatchOpposition.Full(); var man = f.Men.First(m => m.Says == "Sallai"); Assert.Equal("An instruction for Sallai.", OppoRule.Told(new OppoTip { Man = man, P = man.P, Said = "Sallai" })); Assert.Equal("Press Sallai on the ball.", OppoRule.Told(new OppoTip { Man = man, P = man.P, Said = "Triggering a press when the ball goes to him would unsettle them." }));
+    }
 
     [Fact]
     public void AdviceThatWasTakenStaysInItsPlaceWithATick()

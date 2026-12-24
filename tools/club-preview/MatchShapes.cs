@@ -13,10 +13,10 @@ internal static class MatchShapes
         var picked = Full(); picked.Waits = false; picked.Of(10).Slot = 7; picked.Of(5).Slot = 13; picked.Picked = 16;
         return new[] { ("full", Full()), ("picked", picked), ("long", Long()), ("calm", Calm()), ("new", new ShapeFacts()) };
     }
-    internal static IEnumerable<(string, Bx)> Pages(float w = 1734, float h = 724)
+    internal static IEnumerable<(string, Bx)> Pages(float w = 1697, float h = 668)
     {
         foreach (var (n, f) in All()) yield return ("shape-" + n, On(MatchShapePlan.Build(f, w, h)));
-        yield return ("shape-both", On(MatchShapePlan.Build(Full(), 1230, h)));
+        yield return ("shape-both", On(MatchShapePlan.Build(Full(), 1209, h)));
         static Bx On(Bx page) { page.Kids.Insert(0, new Bx { W = page.W, H = page.H, Fill = MatchNowPlan.Ground }); return page; }
     }
 

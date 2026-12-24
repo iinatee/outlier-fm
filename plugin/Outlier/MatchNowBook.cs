@@ -78,6 +78,18 @@ internal sealed class NowBook
         _had[k] = n;
     }
 
+    // The same match, known from an earlier look at it: the minutes of what this one found done already
+    public void Before(NowBook was)
+    {
+        foreach (var w in was._when)
+        {
+            if (w.Minute < 0) continue; int at = _when.FindIndex(q => q.Home == w.Home && q.No == w.No && q.What == w.What && q.Nth == w.Nth);
+            if (at >= 0) { if (_when[at].Minute < 0) _when[at] = w; continue; }
+            var k = (w.Home, w.No, w.What); if (_had.TryGetValue(k, out int had) && had < w.Nth) continue;      // taken back since
+            _when.Add(w); _had[k] = Math.Max(had, w.Nth);
+        }
+    }
+
     // FM's list of what happened to one side
     public void Told(bool home, IEnumerable<NowEvent> l) { _told.RemoveAll(e => e.Home == home); _told.AddRange(l.Where(e => e.Minute >= 0 && e.Who != "")); }
 

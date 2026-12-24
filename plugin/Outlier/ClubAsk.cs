@@ -87,6 +87,8 @@ internal sealed class ClubAsk
     public void Text(TypedValue from, string path, Action<string> sink, bool counts = true, Place at = null) =>
         Ask(from, path, v => sink(ClubRead.Said(Str(v))), counts, at);
 
+    public void Sentence(TypedValue from, string path, Action<string> sink, bool counts = true, Place at = null) => Ask(from, path, v => sink(ClubRead.Said(Sentence(v))), counts, at);
+
     public void Num(TypedValue from, string path, Action<double> sink, bool counts = true, Place at = null) =>
         Ask(from, path, v => { double d = Number(v); if (!double.IsNaN(d)) sink(d); }, counts, at);
 
@@ -124,6 +126,8 @@ internal sealed class ClubAsk
     public void Words(TypedValue from, string path, Action<string> sink, bool counts = true, Place at = null) =>
         Ask(from, path, v => sink(Whole(v)), counts, at);
 
+    // A whole sentence of FM's, with every name in it (NowRule.Linked)
+    internal static string Sentence(TypedValue v) { try { string s = v?.AsString() ?? ""; return s.IndexOf('\x02') >= 0 ? NowRule.Linked(s).Trim() : (Fm.Text(s) ?? "").Trim(); } catch { return ""; } }
     internal static string Str(TypedValue v) { try { return (Fm.Text(v?.AsString() ?? "") ?? "").Trim(); } catch { return ""; } }
     internal static double Number(TypedValue v) { var x = Fm.Num(v); return x == null || double.IsInfinity(x.Value) ? double.NaN : x.Value; }
     internal static bool Yes(TypedValue v) { double x = Number(v); return !double.IsNaN(x) ? x != 0 : Str(v).Equals("true", StringComparison.OrdinalIgnoreCase); }

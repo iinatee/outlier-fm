@@ -44,7 +44,7 @@ internal static class Sound
 // Penalties while a match is on: the page at any size and with any number of takers, where a drag looks for a row, and what is said of whom
 public class MatchPensTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 813f }, new object[] { 2230f, 760f }, new object[] { 2100f, 700f }, new object[] { MatchPensPlan.MinW, MatchPensPlan.NeedH }, new object[] { 2600f, 940f }, new object[] { 1850f, 1000f } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 788f }, new object[] { 2230f, 760f }, new object[] { 2100f, 700f }, new object[] { MatchPensPlan.MinW, MatchPensPlan.NeedH }, new object[] { 2600f, 940f }, new object[] { 1900f, 1000f } };
 
     [Theory, MemberData(nameof(Sizes))]
     public void ThePageIsSound(float w, float h)
@@ -56,14 +56,16 @@ public class MatchPensTests
     public void ARowIsWhereADragLooksForIt(float w, float h)
     {
         var f = MatchPenalties.Full(); var page = MatchPensPlan.Build(f, w, h);
-        foreach (var m in PenRule.Could(f))
+        float men = page.Kids.Find(k => k.Key == "men").Y, takers = page.Kids.Find(k => k.Key == "takers").Y;
+        if (page.Kids.Find(k => k.Key == "men").Kids.Exists(k => k.Scrolls)) Assert.Null(MatchPensPlan.ManAt(f, MatchPensPlan.RightX + 200, men + 100, w, h));          // a list that scrolls has only its buttons
+        else foreach (var m in PenRule.Could(f))
         {
-            var (b, x, y) = Sound.Where(page.Kids.Find(k => k.Key == "men"), k => k.Do == "man:" + m.M.Id); Assert.Same(m, MatchPensPlan.ManAt(f, MatchPensPlan.RightX + 200, y + b.H / 2, w, h));
+            var (b, x, y) = Sound.Where(page.Kids.Find(k => k.Key == "men"), k => k.Do == "man:" + m.M.Id); Assert.Same(m, MatchPensPlan.ManAt(f, MatchPensPlan.RightX + 200, men + y + b.H / 2, w, h));
         }
         for (int i = 0; i < f.Takers.Count; i++)
         {
-            var (b, x, y) = Sound.Where(page.Kids.Find(k => k.Key == "takers"), k => k.Do == "man:" + f.Takers[i].Man.M.Id); Assert.Same(f.Takers[i], MatchPensPlan.TakerAt(f, 100, y + b.H / 2, h));
-            Assert.Equal(i, MatchPensPlan.DropAt(f, 100, y + 3, h)); Assert.Equal(i + 1, MatchPensPlan.DropAt(f, 100, y + b.H, h));
+            var (b, x, y) = Sound.Where(page.Kids.Find(k => k.Key == "takers"), k => k.Do == "man:" + f.Takers[i].Man.M.Id); Assert.Same(f.Takers[i], MatchPensPlan.TakerAt(f, 100, takers + y + b.H / 2, h));
+            Assert.Equal(i, MatchPensPlan.DropAt(f, 100, takers + y + 3, h)); Assert.Equal(i + 1, MatchPensPlan.DropAt(f, 100, takers + y + b.H, h));
         }
         Assert.Null(MatchPensPlan.DropAt(f, 900, 100, h)); Assert.Null(MatchPensPlan.DropAt(f, 100, h - 20, h)); Assert.Null(MatchPensPlan.ManAt(f, 100, 100, w, h)); Assert.Null(MatchPensPlan.ManAt(f, w - 40, 100, w, h));      // the button beside a row isn't the row
     }

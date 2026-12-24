@@ -57,6 +57,7 @@ internal sealed class ClubView
     private readonly string _part;                                 // whose page it is, for the box (BlackBox)
     public int Made;                                               // elements, for the log
 
+    private int _pressed = -1;                                                  // the frame of the last press that was answered
     public ClubView(string name, string part, Action<string> clicked)
     {
         _part = part;
@@ -309,7 +310,8 @@ internal sealed class ClubView
             }, true);
             t.Tips.Add(e);
         }
-        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => _do(act), t.Keep); }
+        // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
+        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (_pressed == Time.frameCount) return; _pressed = Time.frameCount; _do(act); }, t.Keep); }
         if (b.Stars.Known) DealView.Stars(e, b.Stars);
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
@@ -399,11 +401,12 @@ internal sealed class ClubView
     }
 
     // A picture of our own numbers, as large as the box
-    private static void Dotted(Tile t, VisualElement e, Dots d)
+    private static unsafe void Dotted(Tile t, VisualElement e, Dots d)
     {
         var x = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false, false) { name = "olr-dots", hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
         t.Pics.Add(x);
-        x.LoadRawTextureData((Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>)d.Rgba); x.Apply(false, true);
+        fixed (byte* p = d.Rgba) x.LoadRawTextureData((IntPtr)p, d.Rgba.Length);          // a heat map has 1.7 MB: not copied into an array of the game's first
+        x.Apply(false, true);
         e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(x));
         e.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(new Length(100, LengthUnit.Percent), new Length(100, LengthUnit.Percent)));
     }
