@@ -164,4 +164,23 @@ public class OwnRuleTests
     [InlineData(150, 155, 14, 0)] [InlineData(183, 155, 14, 11.5)] [InlineData(156, 155, 14, 13.5)] [InlineData(400, 155, 14, 10)] [InlineData(0, 155, 14, 0)]
     [InlineData(183, float.NaN, 14, 0)] [InlineData(183, 155, 0, 0)]
     public void LongNamesStandWhole(float need, float room, float full, float size) => Assert.Equal(size, OwnRule.Fit(need, room, full));
+
+    [Fact]
+    public void A_round_ends_however_little_time_a_frame_has()
+    {
+        var r = new OwnRule.Round();
+        int parts = 0, stood = 0, frames = 0;
+        for (bool done = false; !done; frames++)
+        {
+            Assert.True(frames < 50);
+            int time = 3;                                  // three columns a frame, of nineteen
+            done = r.Go(19, (uint)(7 + frames), _ => { if (time-- == 0) return false; parts++; return true; }, () => { if (time <= 0) return false; stood++; return true; });
+        }
+        Assert.Equal((19, 1, 7u), (parts, stood, r.Ver));  // each once, and what changed since the first frame is looked at again
+        Assert.False(r.Go(19, 80, i => i < 5, () => true));
+        r.Drop();
+        int from = -1;
+        Assert.False(r.Go(19, 81, i => { from = i; return false; }, () => true));
+        Assert.Equal((0, 81u), (from, r.Ver));
+    }
 }

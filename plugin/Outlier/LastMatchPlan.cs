@@ -174,30 +174,54 @@ internal static class LastMatchPlan
     internal const float TagH = 16f, TagSide = 11f;
     internal static float Wide(string s, float size) => s.Length * size * 0.56f;
 
-    // The names beside the goals: at the upper left of the dot, else wherever it is free of the other names and dots and inside the
-    // plot; no room anywhere: the dot alone.
+    // The names beside the goals, against their own dot: free of the lines, the other names and dots, and nearer to no other goal; the
+    // minute alone where "Goal" has no room, and no room at all: the dot alone. (0.21.6: "Goal 7'" stood at the goals of 16' and 18'.)
+    private static readonly (int Side, float Down)[] Beside = { (-1, 0f), (-1, -14f), (0, -18f), (1, -14f), (1, 14f), (0, 18f), (-1, 14f), (1, 0f) };
     internal static List<Tag> Tags(IReadOnlyList<Goal> goals, float x0, float x1, float y0, float y1, IReadOnlyList<(float L, float T, float R, float B)> lines = null, float size = 12f)
     {
         var taken = new List<(float L, float T, float R, float B)>();
         foreach (var g in goals) taken.Add((g.X - 8f, g.Y - 8f, g.X + 8f, g.Y + 8f));
         if (lines != null) taken.AddRange(lines);
         var tags = new List<Tag>();
+        static float Off(Goal g, float l, float t, float w) { float x = MathF.Max(MathF.Max(l - g.X, g.X - l - w), 0f), y = MathF.Max(MathF.Max(t - g.Y, g.Y - t - TagH), 0f); return x * x + y * y; }
         foreach (var g in goals)
         {
             foreach (string s in g.Minute < 0 ? new[] { "Goal" } : new[] { $"Goal {g.Minute}'", $"{g.Minute}'" })      // no minute: not known
             {
                 float w = Wide(s, size); bool put = false;
-                foreach (var (dx, dy) in new[] { (-1, 0f), (-1, -14f), (1, -14f), (1, 14f), (-1, 14f), (1, -30f), (-1, -30f), (1, 0f), (1, -46f), (-1, -46f) })
+                foreach (var (side, dy) in Beside)
                 {
-                    float l = dx < 0 ? g.X - TagSide - w : g.X + TagSide, t = g.Y + dy - TagH / 2f;
+                    float l = side < 0 ? g.X - TagSide - w : side > 0 ? g.X + TagSide : g.X - w / 2f, t = g.Y + dy - TagH / 2f;
                     if (l < x0 || l + w > x1 || t < y0 || t + TagH > y1) continue;
                     if (taken.Exists(q => l < q.R && l + w > q.L && t < q.B && t + TagH > q.T)) continue;
-                    taken.Add((l, t, l + w, t + TagH)); tags.Add(new Tag(dx < 0 ? g.X - TagSide : l, t, s, dx < 0)); put = true; break;
+                    float own = Off(g, l, t, w); bool others = false; foreach (var o in goals) others |= o != g && Off(o, l, t, w) < own;
+                    if (others) continue;
+                    taken.Add((l, t, l + w, t + TagH)); tags.Add(new Tag(side < 0 ? g.X - TagSide : l, t, s, side < 0)); put = true; break;
                 }
                 if (put) break;
             }
         }
         return tags;
+    }
+
+    // ---- pass map ----
+    // Two men whose average places are nearly one: their discs moved apart, each half the way, and kept on the pitch
+    internal static void Spread(float[] x, float[] y, bool[] on, float gap, float l, float t, float r, float b)
+    {
+        for (int round = 0; round < 40; round++)
+        {
+            bool moved = false;
+            for (int i = 0; i < x.Length; i++) for (int j = i + 1; j < x.Length; j++)
+            {
+                if (!on[i] || !on[j]) continue;
+                float dx = x[j] - x[i], dy = y[j] - y[i], d = MathF.Sqrt(dx * dx + dy * dy);
+                if (d >= gap - 0.1f) continue;
+                if (d < 0.01f) { dx = 0f; dy = 1f; } else { dx /= d; dy /= d; }
+                float by = (gap - d) / 2f; moved = true;
+                x[i] = Math.Clamp(x[i] - dx * by, l, r); y[i] = Math.Clamp(y[i] - dy * by, t, b); x[j] = Math.Clamp(x[j] + dx * by, l, r); y[j] = Math.Clamp(y[j] + dy * by, t, b);
+            }
+            if (!moved) return;
+        }
     }
 
     // Two totals beside the ends of their lines, never on each other
@@ -216,11 +240,37 @@ internal static class LastMatchPlan
     internal readonly record struct Bar(float X, float W, float Y, float H, bool Ours);
     internal const float BarGap = 8f, Over = 28f, Foot = 26f;
 
-    internal static (Bar[] Bars, float Zero) Momentum(IReadOnlyList<float> ours, float w, float h)
+    internal readonly record struct Mark(float X, float Y, bool Ours, string Text, bool Ends);      // a goal: its dot, and its name to the right of it or (Ends) to the left
+
+    // The bars with the goals over and under them: the bars give way until every goal has its room and none is on the minutes
+    // (0.21.6: a goal under their highest bar lay on "30'")
+    internal static (Bar[] Bars, float Zero, List<Mark> Goals) Momentum(IReadOnlyList<float> ours, IReadOnlyList<(float X, bool Ours, string Text)> goals, float w, float h)
+    {
+        float over = Over, foot = Foot;
+        for (int round = 0; ; round++)
+        {
+            var (bars, zero) = Momentum(ours, w, h, over, foot);
+            var marks = new List<Mark>(); var boxes = new List<(float L, float R, float Y)>();
+            foreach (var q in goals)
+            {
+                // over (or under) every bar its name reaches across, not only its own
+                float l = Wide(q.Text, 12f) + 14f, y = zero; bool ends = q.X + l > w; float from = ends ? q.X - l : q.X - 8f, to = ends ? q.X + 8f : q.X + l;
+                foreach (var b in bars) if (b.X < to && b.X + b.W > from) y = q.Ours ? MathF.Min(y, b.Ours ? b.Y : zero) : MathF.Max(y, b.Ours ? zero : b.Y + b.H);
+                y += q.Ours ? -14f : 14f;
+                while (boxes.Exists(o => o.L < to && o.R > from && MathF.Abs(o.Y - y) < 16f)) y += q.Ours ? -1f : 1f;
+                boxes.Add((from, to, y)); marks.Add(new Mark(q.X, y, q.Ours, q.Text, ends));
+            }
+            float high = 0f, low = 0f; foreach (var k in marks) { high = MathF.Max(high, 8f - k.Y); low = MathF.Max(low, k.Y + 8f - (h - Foot)); }
+            if (round == 6 || high < 0.5f && low < 0.5f || h - over - foot - high - low < h * 0.3f) return (bars, zero, marks);
+            over += high; foot += low;
+        }
+    }
+
+    internal static (Bar[] Bars, float Zero) Momentum(IReadOnlyList<float> ours, float w, float h, float over = Over, float foot = Foot)
     {
         int n = ours.Count; float up = 0.25f, down = 0.25f;
         foreach (float v in ours) { up = MathF.Max(up, v); down = MathF.Max(down, -v); }
-        float u = (h - Over - Foot) / (up + down), zero = Over + up * u, each = w / Math.Max(1, n), gap = MathF.Min(BarGap, each * 0.3f);
+        float u = (h - over - foot) / (up + down), zero = over + up * u, each = w / Math.Max(1, n), gap = MathF.Min(BarGap, each * 0.3f);
         var bars = new Bar[n];
         for (int i = 0; i < n; i++)
         {

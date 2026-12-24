@@ -80,6 +80,51 @@ public class LastMatchTests
         Assert.Equal("Goal", Assert.Single(LastMatchPlan.Tags(new[] { new LastMatchPlan.Goal(200f, 100f, -1, true) }, 0f, 800f, 0f, 250f)).Text);
     }
 
+    // the test match of 0.21.6, 3-6, as it stood in its picture (units: 944 x 244)
+    [Fact]
+    public void Nine_goals_have_their_room()
+    {
+        float w = 944f, h = 244f; float X(int c) => w * c / 97f;
+        var v = new[] { .62f, .64f, .67f, .63f, .77f, -.42f, .22f, .24f, .07f, 1f, .85f, -.3f, .35f, -.2f, .22f, .43f, .12f, 0f };
+        var goals = new[] { (6, true, 7), (15, true, 16), (17, true, 18), (30, false, 31), (33, true, 34), (40, true, 41), (57, true, 55), (70, false, 68), (80, false, 77) }.Select(g => (X(g.Item1), g.Item2, $"Goal {g.Item3}'")).ToList();
+        foreach (var give in new[] { goals, goals.Select(g => (g.Item1, false, g.Item3)).ToList(), goals.Select(g => (g.Item1, true, g.Item3)).ToList() })
+        {
+            var (bars, zero, marks) = LastMatchPlan.Momentum(v, give, w, h); Assert.Equal(9, marks.Count);
+            var r = marks.Select(m => { float l = LastMatchPlan.Wide(m.Text, 12f) + 11f; return (L: m.Ends ? m.X - l : m.X - 6f, R: m.Ends ? m.X + 6f : m.X + l, m.Y); }).ToList();
+            for (int i = 0; i < 9; i++)
+            {
+                Assert.True(r[i].L >= 0f && r[i].R <= w && r[i].Y >= 7f && r[i].Y + 7f <= h - LastMatchPlan.Foot, $"{marks[i]}");
+                Assert.DoesNotContain(bars, b => b.H > 0f && b.X < r[i].R && b.X + b.W > r[i].L && b.Y < r[i].Y + 7f && b.Y + b.H > r[i].Y - 7f);
+                for (int j = 0; j < i; j++) Assert.True(r[i].R <= r[j].L || r[j].R <= r[i].L || MathF.Abs(r[i].Y - r[j].Y) >= 14f);
+            }
+            Assert.True(bars.Max(b => b.H) > 50f);
+        }
+        // the xG lines: each name at its own goal, "Goal 7'" as well
+        float Px(float x) => (x - 218f) * 1.44f; float Py(float y) => (y - 135f) * 1.44f;
+        var dots = new[] { (252f, 266f, 7), (296f, 247f, 16), (306f, 228f, 18), (370f, 254f, 31), (384f, 184f, 34), (419f, 166f, 41), (487f, 159f, 55), (551f, 233f, 68), (595f, 227f, 77) }.Select(d => new LastMatchPlan.Goal(Px(d.Item1), Py(d.Item2), d.Item3, true)).ToList();
+        var ln = new List<(float, float, float, float)>();
+        void Run(params (float X, float Y)[] s) { for (int i = 1; i < s.Length; i++) { float a = Px(s[i - 1].X), b = Px(s[i].X), c = Py(s[i - 1].Y), d = Py(s[i].Y); ln.Add((a, c - 2f, b, c + 2f)); ln.Add((b - 2f, MathF.Min(c, d), b + 2f, MathF.Max(c, d))); } }
+        Run((218, 270), (252, 266), (273, 264), (282, 255), (296, 247), (306, 228), (340, 212), (384, 184), (419, 166), (487, 159), (560, 155), (678, 145)); Run((218, 278), (370, 254), (434, 249), (551, 233), (595, 227), (678, 224));
+        var tags = LastMatchPlan.Tags(dots, 0f, Px(679f), -8f, Py(278f), ln);
+        Assert.Equal(9, tags.Count); Assert.Equal(dots.Select(d => d.Minute), tags.Select(t => int.Parse(new string(t.Text.Where(char.IsDigit).ToArray()))));
+        for (int i = 0; i < 9; i++)
+        {
+            float wide = LastMatchPlan.Wide(tags[i].Text, 12f), l = tags[i].Ends ? tags[i].X - wide : tags[i].X, t = tags[i].Y;
+            float Off(LastMatchPlan.Goal g) => MathF.Max(MathF.Max(l - g.X, g.X - l - wide), 0f) + MathF.Max(MathF.Max(t - g.Y, g.Y - t - LastMatchPlan.TagH), 0f);
+            Assert.True(Off(dots[i]) <= 20f, $"{tags[i]}"); Assert.DoesNotContain(ln, q => l < q.Item3 && l + wide > q.Item1 && t < q.Item4 && t + LastMatchPlan.TagH > q.Item2);
+        }
+    }
+
+    [Fact]
+    public void Two_men_in_nearly_one_place_are_both_seen()
+    {
+        float[] x = { 100, 101, 300, 5, 300, 300 }, y = { 80, 88, 150, 5, 150, 160 }; var on = new[] { true, true, true, true, true, false };
+        LastMatchPlan.Spread(x, y, on, 26f, 12f, 12f, 440f, 290f);
+        for (int i = 0; i < 5; i++) { Assert.InRange(x[i], 5f, 440f); for (int j = 0; j < i; j++) Assert.True(MathF.Sqrt((x[i] - x[j]) * (x[i] - x[j]) + (y[i] - y[j]) * (y[i] - y[j])) > 25.5f); }
+        Assert.True(MathF.Abs(x[0] - 100f) < 10f && MathF.Abs(y[0] - 80f) < 10f && x[5] == 300f && y[5] == 160f);
+        float[] a = { 100, 200 }, b = { 50, 50 }; LastMatchPlan.Spread(a, b, new[] { true, true }, 26f, 12f, 12f, 440f, 290f); Assert.Equal(new[] { 100f, 200f }, a);
+    }
+
     [Fact]
     public void The_names_of_the_goals_stand_clear_of_each_other()
     {

@@ -318,8 +318,9 @@ internal static class LastMatch
         if (there == 0) return false;
         for (int i = 1; i < n; i++) if (from[i] != null && from[0] != null && (at[i] - at[0]).sqrMagnitude > 1f) { there = -1; break; }
         if (there > 1) return false;                                          // FM hasn't placed them yet: all in one spot
-        var links = LastMatchPlan.Merge(from, g.Kind == "pass" || e.HideRareConnections); var ours = ClubTint.Ours.Mark; var ink = ClubInk.Contrast(ClubTint.Ours.MarkRgb, 0x14181D) >= 4.5 ? Ring : Dot;
         float k = MathF.Min(g.W / 105f, g.H / 68f), w = 105f * k, h = 68f * k;
+        Apart(at, from, radius, bx + (g.W - w) / 2f, by + (g.H - h) / 2f, w, h);
+        var links = LastMatchPlan.Merge(from, g.Kind == "pass" || e.HideRareConnections); var ours = ClubTint.Ours.Mark; var ink = ClubInk.Contrast(ClubTint.Ours.MarkRgb, 0x14181D) >= 4.5 ? Ring : Dot;
         var plot = Plot(g, p =>
         {
             Lying(p, bx + (g.W - w) / 2f, by + (g.H - h) / 2f, w, h);
@@ -345,6 +346,14 @@ internal static class LastMatch
         }
         Names(g, plot, at, seen, links, radius);
         return true;
+    }
+
+    private static void Apart(Vector2[] at, IReadOnlyList<(int, float)>[] from, float radius, float l, float t, float w, float h)
+    {
+        int n = at.Length; float[] x = new float[n], y = new float[n]; var on = new bool[n];
+        for (int i = 0; i < n; i++) { x[i] = at[i].x; y[i] = at[i].y; on[i] = from[i] != null; }
+        LastMatchPlan.Spread(x, y, on, 2f * radius + 2f, l + radius, t + radius, l + w - radius, t + h - radius);
+        for (int i = 0; i < n; i++) if (on[i]) at[i] = new Vector2(x[i], y[i]);
     }
 
     private static int _nobody;
@@ -739,7 +748,6 @@ internal static class LastMatch
             if (d._HomeGoals_k__BackingField > 0) scored.Add((i, home)); if (d._AwayGoals_k__BackingField > 0) scored.Add((i, !home));
         }
         float w = g.W, h = g.H; Color ours = Ours, theirs = Theirs; float length = LastMatchPlan.Length(all);
-        var (bars, zero) = LastMatchPlan.Momentum(v, w, h);
         List<(float At, int Minute, bool Home)> known = null; G story = null;
         foreach (var o in All.Values) if (o.Kind == "xg" && o.E.panel != null)
         {
@@ -747,26 +755,17 @@ internal static class LastMatch
             if (o.Goals != null && o.Drawn && o.End > 60f) { known = o.Goals; length = o.End; story = o; }
         }
         // each goal at its own minute, ours over the bars and theirs under them; without the xG story's minutes, over its bar
-        var goals = new List<(float X, int Bar, bool Mine, string Text)>();
-        if (known != null) foreach (var k in known) goals.Add((MathF.Min(w * k.At / length, w - 8f), LastMatchPlan.BarOf(k.At, all, length), k.Home == home, k.Minute < 0 ? "Goal" : "Goal " + k.Minute + "'"));
-        else foreach (var (bar, mine) in scored) goals.Add((bars[bar].X + bars[bar].W / 2f, bar, mine, "Goal"));
-        var dots = new List<(float X, float Y, bool Mine, string Text)>();
-        foreach (var q in goals)
-        {
-            // over (or under) every bar its name reaches across, not only its own
-            float l = LastMatchPlan.Wide(q.Text, 12f) + 14f; bool ends = q.X + l > w; float from = ends ? q.X - l : q.X - 8f, to = ends ? q.X + 8f : q.X + l, y = zero;
-            foreach (var b in bars) if (b.X < to && b.X + b.W > from) y = q.Mine ? MathF.Min(y, b.Ours ? b.Y : zero) : MathF.Max(y, b.Ours ? zero : b.Y + b.H);
-            y += q.Mine ? -14f : 14f;
-            foreach (var d in dots) if (d.Mine == q.Mine && MathF.Abs(d.X - q.X) < 70f && MathF.Abs(d.Y - y) < 15f) y += q.Mine ? -16f : 16f;
-            dots.Add((q.X, y, q.Mine, q.Text));
-        }
+        var goals = new List<(float X, bool Mine, string Text)>();
+        if (known != null) foreach (var k in known) goals.Add((MathF.Min(w * k.At / length, w - 8f), k.Home == home, k.Minute < 0 ? "Goal" : "Goal " + k.Minute + "'"));
+        else foreach (var (bar, mine) in scored) goals.Add((w * (bar + 0.5f) / all, mine, "Goal"));
+        var (bars, zero, dots) = LastMatchPlan.Momentum(v, goals, w, h);
         float half = w * LastMatchPlan.Half(all, length);
         var plot = Plot(g, p =>
         {
             p.strokeColor = Line; p.lineWidth = 1f; Ln(p, 0f, zero, w, zero);
             foreach (var b in bars) Round(p, b, b.Ours ? ours : theirs);
             p.strokeColor = Line; p.lineWidth = 1f; KeyFindings.Dashed(p, new Vector2(half, 4f), new Vector2(half, h - LastMatchPlan.Foot));
-            foreach (var d in dots) GoalDot(p, d.X, d.Y, d.Mine ? ours : theirs);
+            foreach (var d in dots) GoalDot(p, d.X, d.Y, d.Ours ? ours : theirs);
         });
         for (int m = 0; m <= length; m += 15)
         {
@@ -776,8 +775,7 @@ internal static class LastMatch
         }
         foreach (var d in dots)
         {
-            bool ends = d.X + 14f + LastMatchPlan.Wide(d.Text, 12f) > w;
-            Put(plot, d.Text, ends ? d.X - 11f : d.X + 11f, d.Y, 110f, 16f, 12f, Strong, ends ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, true);
+            Put(plot, d.Text, d.Ends ? d.X - 11f : d.X + 11f, d.Y, 110f, 16f, 12f, Strong, d.Ends ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft, true);
         }
         Named(g, "WHO WAS ON TOP"); Key(g, home);
         return true;
@@ -902,7 +900,7 @@ internal static class LastMatch
             if (!(shots[i] > 0f)) continue;
             var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool one = tall < 48f;       // the goal line's areas: one line, two touched the goal
             string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
-            if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : "  " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
+            if (one) { Put(plot, (i == 12 ? "Further out: " : "") + n + (q == "" ? "" : " \u00B7 " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
             Put(plot, n, x, y - 8f, z.W * k, 24f, 19f, Dot, TextAnchor.MiddleCenter, true);
             Put(plot, q, x, y + 11f, z.W * k, 16f, 12f, Strong, TextAnchor.MiddleCenter);
         }
