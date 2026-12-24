@@ -12,7 +12,7 @@ namespace Outlier;
 // asked, and the first that knows as many goals as the chart is taken; else what the match page last knew, if it is of this match.
 internal sealed class MatchGoals
 {
-    private sealed class List { public string Name, Type; public Func<int, bool> Scores; public bool Came; public readonly (int Kind, List<int> At)[][] Sides = { Array.Empty<(int, List<int>)>(), Array.Empty<(int, List<int>)>() }; }
+    private sealed class List { public string Name, Type; public Func<int, bool> Scores; public bool Came; public readonly Named[][] Who = { Array.Empty<Named>(), Array.Empty<Named>() }; public readonly (int Kind, List<int> At)[][] Sides = { Array.Empty<(int, List<int>)>(), Array.Empty<(int, List<int>)>() }; }
 
     private readonly List<List> _lists = new();
     private ClubAsk _a;
@@ -62,13 +62,23 @@ internal sealed class MatchGoals
         list.Came = true;
         if (rows.Count == 0 && list.Sides[side].Length > 0) return;
         var had = new (int Kind, List<int> At)[rows.Count]; for (int i = 0; i < had.Length; i++) had[i] = (-1, null);
-        list.Sides[side] = had;
+        list.Sides[side] = had; var who = new Named[rows.Count]; list.Who[side] = who; bool names = list.Name == "events";
         for (int i = 0; i < rows.Count; i++)
         {
-            int k = i;
+            int k = i; who[k] = new Named(); if (names) _a.Named(rows[k], "Player", who[k], 0, false);      // for the opened graph
             _a.Num(rows[k], list.Type, n => had[k].Kind = (int)n, false);
             _a.Text(rows[k], "TimeString", x => had[k].At = LastMatchPlan.When(x), false);
         }
+    }
+
+    public int Version => _a?.Version ?? 0;
+
+    // The scorers of these goals ("" where FM doesn't say): Last Match's opened story
+    public List<string> Scorers(IReadOnlyList<(int Minute, bool Home)> goals)
+    {
+        var told = new List<(int, List<int>, string, bool)>();
+        foreach (var l in _lists) if (l.Name == "events") for (int s = 0; s < 2; s++) for (int i = 0; i < l.Sides[s].Length; i++) told.Add((l.Sides[s][i].Kind, l.Sides[s][i].At, l.Who[s][i]?.Name ?? "", s == 0));
+        return LastMatchPlan.Scorers(goals, told);
     }
 
     // The minutes of the goals that stand at these places on FM's chart, the first one first; null while nobody knows them all

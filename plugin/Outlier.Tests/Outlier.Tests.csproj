@@ -159,6 +159,8 @@
     <Compile Include="../../tools/club-preview/MatchPenalties.cs" Link="Preview/MatchPenalties.cs" />
     <Compile Include="../../tools/club-preview/MatchOpposition.cs" Link="Preview/MatchOpposition.cs" />
     <Compile Include="../Outlier/TeamHeatPlan.cs" Link="Plugin/TeamHeatPlan.cs" />
+    <Compile Include="../Outlier/LastMatchCard.cs" Link="Plugin/LastMatchCard.cs" />
+    <Compile Include="../../tools/club-preview/LastMatches.cs" Link="Preview/LastMatches.cs" />
     <Compile Include="../Outlier/LayoutGuard.cs" Link="Plugin/LayoutGuard.cs" />
     <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
     <Compile Include="../Outlier/ChangesRule.cs" Link="Plugin/ChangesRule.cs" />

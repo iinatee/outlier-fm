@@ -1044,6 +1044,53 @@ internal static class LastMatch
         }
     }
 
+    // ---- for the graphs when opened (LastMatchOpen.cs): the match of the page behind and what its graphs hold ----
+    internal sealed class Shown { public TeamHeat.Match Match; public string Home = "", Away = "", Result = ""; public bool OursHome; }
+
+    // null: Last Match isn't up, or its match can't be told
+    internal static Shown Now()
+    {
+        if (!On) return null;
+        foreach (var o in All.Values)
+            if (o.Kind == "zones" && o.Home != null && ClubStage.Showing(o.E) && (o.Match ?? TeamHeat.Find(o.E)) is { } m)
+                return new Shown { Match = m, Home = Name(o, true), Away = Name(o, false), OursHome = AtHome(o), Result = Dump.Plain(Result(o)?.text ?? "") };
+        return null;
+    }
+
+    // xG and momentum on the numbers of FM's own axis, as its two graphs have them
+    internal static OpenedStory StoryOf(Shown b)
+    {
+        G xg = null, mom = null; foreach (var o in All.Values) if (o.E.panel != null) { if (o.Kind == "xg") xg = o; else if (o.Kind == "mom") mom = o; }
+        var s = new OpenedStory { OursHome = b.OursHome }; string A(G g) => g?.Fm == null ? "" : LastMatchPlan.Sentence(Dump.Plain(g.Fm.text ?? ""), 125);
+        s.Says = (A(xg) + " " + A(mom)).Trim();
+        if (xg?.E.TryCast<FMXGMatchStoryChart>() is { } c && c.m_maxXAxisValue > 1f && c.m_maxYAxisValue > 0f)
+        {
+            s.Length = c.m_maxXAxisValue; s.Most = c.m_maxYAxisValue; var goals = new List<(float At, float Xg, bool Home)>();
+            foreach (var (list, home) in new[] { (Series(c.HomeChartData), true), (Series(c.AwayChartData), false) })
+            {
+                var to = home == b.OursHome ? s.Ours : s.Theirs;
+                foreach (var d in list) { to.Add((d.X * s.Length, d.Y * s.Most)); if (d.Goal) goals.Add((d.X * s.Length, d.Y * s.Most, home)); }
+                if (to.Count > 0 && to[^1].At < s.Length) to.Add((s.Length, to[^1].Xg));      // to the whistle, not to the last shot
+            }
+            goals.Sort((p, q) => p.At.CompareTo(q.At)); foreach (var g in goals) s.Scored.Add(g.At);
+            s.When = xg.Match?.Goals.Minutes(s.Scored, b.Home, b.Away); var by = new List<(int, bool)>(); for (int i = 0; i < goals.Count; i++) by.Add((s.When == null ? -1 : s.When[i], goals[i].Home));
+            var who = xg.Match?.Goals.Scorers(by);
+            for (int i = 0; i < goals.Count; i++) s.Goals.Add(new OpenedGoal(goals[i].At, goals[i].Xg, by[i].Item1, goals[i].Home == b.OursHome, who == null ? "" : who[i]));
+        }
+        var data = mom?.E.TryCast<FMMatchMomentumChart>()?.m_matchMomentumData; var a = data?._items; int n = data?._size ?? 0; if (a == null || n == 0) return s;
+        s.Bars = new float[Math.Max(18, n)]; for (int i = 0; i < n && i < a.Length; i++) s.Bars[i] = b.OursHome ? a[i].MomentumValue : -a[i].MomentumValue;
+        if (!(s.Length > 1f)) s.Length = LastMatchPlan.Length(s.Bars.Length);
+        return s;
+    }
+
+    private static TextElement Result(G o)
+    {
+        VisualElement up = o.Tile;
+        for (int i = 0; up != null && up.name != "GridLayoutElementContent" && i < 40; i++) up = up.hierarchy.parent;
+        for (int k = 0; up != null && k < 24; k++) { up = up.hierarchy.parent; if (up?.Q(Prefix + "result", (string)null)?.TryCast<TextElement>() is { } r) return r; }
+        return null;
+    }
+
     // "A v B - League - date": with the result in place of the v, when it is the match on the page behind
     private static string WithScore(string line)
     {
@@ -1051,9 +1098,7 @@ internal static class LastMatch
         foreach (var o in All.Values)
             if (o.Kind == "zones" && o.Home != null && o.E.panel != null)
             {
-                home = Dump.Plain(o.Home.text ?? ""); away = Dump.Plain(o.Away?.text ?? "");
-                VisualElement up = o.Tile;
-                for (int i = 0; up != null && i < 40 && result == null; i++) { if (up.name == "GridLayoutElementContent") { for (int k = 0; up != null && k < 24 && result == null; k++) { up = up.hierarchy.parent; result = up?.Q(Prefix + "result", (string)null)?.TryCast<TextElement>(); } break; } up = up.hierarchy.parent; }
+                home = Dump.Plain(o.Home.text ?? ""); away = Dump.Plain(o.Away?.text ?? ""); result = Result(o);
             }
         return LastMatchPlan.Match(line, home, away, Dump.Plain(result?.text ?? ""));
     }

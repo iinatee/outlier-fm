@@ -47,7 +47,7 @@ internal static class Settings
         new("DataHubGraphs", "Outlier's statistical graphs on the Data Hub's scatter tiles (0.9.0). Off: the two measures as Outlier's plain scatter."),
         new("ZoneMaps", "Outlier's zone maps in the Data Hub (Defensive Actions, Set Piece First Contacts). Off: FM's.", "zones"),
         new("SetPieceNotes", "Data Hub > Set Piece Analysis: under each graph, what it shows and what it says about your club. Off: the short verdicts, FM's sentences under the maps."),   // 0.18
-        new("LastMatch", "Data Hub > Last Match: Outlier's drawing on its seven graphs. Off: FM's, on Outlier's page.", "lastmatch"),   // 0.19
+        new("LastMatch", "Data Hub > Last Match: Outlier's drawing on its seven graphs, and what opens on a click. Off: FM's, on Outlier's page.", "lastmatch"),   // 0.19
         new("FormationAnalysis", "Outlier's charts on Data Hub > Formation Analysis.", "formations"),
         new("MatchCard", "Outlier's player card in matches, in place of FM's in-match player panel.", "matchcard"),
         new("FixtureStats", "Player stats on the line-ups of Portal > Calendar > Fixtures match cards.", "fixturestats"),
