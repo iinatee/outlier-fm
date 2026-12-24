@@ -198,7 +198,7 @@ internal static class PressPlan
             const float box = 66, crest = 22, gap = 9; float mid = (h - k * LineH - (k > 0 ? 4 : 0)) / 2 + 1, cx = w / 2, name = cx - box / 2 - gap - crest - gap - 12;
             bool won = !g.Played || g.HomeN >= g.AwayN, lost = !g.Played || g.AwayN >= g.HomeN; Club(b, 12, mid, name, g.Home, 15.5f, won ? White : Soft, 1); Club(b, cx + box / 2 + 2 * gap + crest, mid, name, g.Away, 15.5f, lost ? White : Soft);
             MatchGrid.Crest(b, cx - box / 2 - gap - crest, mid, crest, g.Home); MatchGrid.Crest(b, cx + box / 2 + gap, mid, crest, g.Away);
-            var s = b.Add(new Bx { X = cx - box / 2, Y = mid - 13.5f, W = box, H = 27, Fill = Deep, Edge = 0x33425A, Round = 4, Do = "game:" + f.Games.IndexOf(g), Lit = true }); string said = g.Played ? $"{g.HomeN:0} \u2013 {g.AwayN:0}" : g.Time != "" ? g.Time : "v"; HomePlan.Big(s, 0, 0, box - 2, said, 17.5f, White, 0);
+            var s = b.Add(new Bx { X = cx - box / 2, Y = mid - 13.5f, W = box, H = 27, Fill = Deep, Edge = 0x33425A, Round = 4, Do = g.Played ? "game:" + f.Games.IndexOf(g) : null, Lit = g.Played }); string said = g.Played ? $"{g.HomeN:0} \u2013 {g.AwayN:0}" : g.Time != "" ? g.Time : "v"; HomePlan.Big(s, 0, 0, box - 2, said, 17.5f, White, 0);
             if (g.Agg != "") T(b, cx - 55, mid + 16, 110, "Agg. " + g.Agg, 12, MatchGrid.Grey, false, 0); float sy = mid + 17 + (g.Agg != "" ? LineH : 0); for (int n = 0; n < k; n++, sy += LineH) { if (n < hs.Count) Scorer(b, 12, sy, name + gap + crest, hs[n], true); if (n < aw.Count) Scorer(b, cx + box / 2 + gap, sy, name + gap + crest, aw[n], false); }
         }
     }

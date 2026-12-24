@@ -4,6 +4,7 @@ using System.Linq;
 using FM.UI;
 using SI.Bindable;
 using SI.Core;
+using SI.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -34,7 +35,7 @@ internal static class PressPage
     private sealed class Page
     {
         public VisualElement Panel, Host; public readonly List<VisualElement> Fm = new(); public ClubView View; public bool? Cup;
-        public float From, W, H, Top, K = 1, NextLook, DrawnAt; public float Up = float.NaN; public int Built = -1, Asked; public bool Shown, Framed, Told;
+        public float From, W, H, Top, K = 1, NextLook, DrawnAt; public float Up = float.NaN; public int Built = -1, Asked; public bool Shown, Framed, Told; public Wanted Want;
     }
     private static Page _p; private static Reading _r; private static BreakFacts _kept;
     private static PressFacts _known; private static float _knownOf = -1;      // the page as it last stood, and the end of the match it was about
@@ -84,6 +85,7 @@ internal static class PressPage
         if (p.Cup == null) { if (now - p.From > RoomBy) Leave("neither the league's nor the cup's block was found"); return; }
         if (_r == null) { Begin(p, now); if (_p != p) return; }
         if (_r != null) { _r.A.Pump(Idle.ForPage()); if (!_r.Final) _r.Final = _r.A.Settled(now, _r.Sides && _r.StoriesIn && _r.GamesIn && (_r.F.Cup || _r.TableIn), Cap); }
+        if (p.Want != null) { Seek(p); if (_p != p) return; }
         Paint(p, now);
     }
 
@@ -262,7 +264,7 @@ internal static class PressPage
     {
         p.Told = true; var f = r.F; var all = f.Games.SelectMany(g => g.HomeBy.Concat(g.AwayBy)).ToList();
         Note($"FM says: {(f.Cup ? "a cup's page" : "a league's page")}, what was known at full time {(_kept != null ? "there" : "not there")}; report of {f.Lead.Body.Length} letters, kind \"{f.Lead.Tag}\"; {f.Stories.Count} other stories, {f.Stories.Count(s => s.S.Face.Is)} with a face, {f.Stories.Count(s => !double.IsNaN(s.One))} with a score; {r.Plain.Count} matches today and {r.Grouped.Count} in groups, {all.Count} events of the kinds {string.Join(" ", all.Select(e => e.Kind).Distinct().OrderBy(x => x))}; {f.Table.Count} in the table, {f.Zones.Count} zones, {f.Players.Sum(l => l.Rows.Count)} players; next match {(f.Next != null ? "known" : "not known")}, their colours {(f.Then.One != null ? "known" : "not known")}");
-        Note($"FM's buttons: report {(Lead(p) != null ? "there" : "not found")}, {f.Stories.Count(s => s.Is && Story(p, s) != null)} of {f.Stories.Count} stories, {f.Games.Count(g => Game(p, g) != null)} of {f.Games.Count} matches, headings {string.Join(" ", new[] { "news", "games", f.Cup ? "players" : "table" }.Select(k => k + (Heading(p, k) != null ? " yes" : " no")))}");
+        Note($"FM's buttons: report {(Lead(p) != null ? "there" : "not found")}, {f.Stories.Count(s => s.Is && Story(p, s) != null)} of {f.Stories.Count} stories, {f.Games.Count(g => Game(p, g) != null)} of {f.Games.Count} matches ({News(p).Count} rows of news and {p.Panel.Query<VisualElement>("ResultLink", (string)null).ToList().Count} results made), headings {string.Join(" ", new[] { "news", "games", f.Cup ? "players" : "table" }.Select(k => k + (Heading(p, k) != null ? " yes" : " no")))}");
         if (r.A.Missing is { Length: > 0 } gone && gone != "none") Note("without an answer: " + gone);
     }
 
@@ -273,27 +275,49 @@ internal static class PressPage
         try
         {
             if (_p != p) return; int at = what.IndexOf(':'); string head = at < 0 ? what : what[..at], arg = at < 0 ? "" : what[(at + 1)..]; var f = _r is { Final: true } || _known == null || _knownOf != MatchMode.EndedAt ? _r?.F : _known; if (f == null) return; int.TryParse(arg, out int i);
-            // FM keeps only the rows in view of a long list: where it has no button for one, its page of all of them opens
-            var b = head switch { "lead" => Lead(p) ?? Heading(p, "news"), "story" => i < f.Stories.Count ? Story(p, f.Stories[i]) ?? Heading(p, "news") : null, "game" => i < f.Games.Count ? Game(p, f.Games[i]) ?? Heading(p, "games") : null, "all" => Heading(p, arg), _ => null };
-            if (b == null) { Note($"FM's button for {head} {arg} not found"); return; } b.Submit();
+            if (head == "story" && i < f.Stories.Count) p.Want = new Wanted { Story = f.Stories[i], What = "story " + i }; else if (head == "game" && i < f.Games.Count) p.Want = new Wanted { Game = f.Games[i], What = "match " + i };
+            else { var b = head switch { "lead" => Lead(p) ?? Heading(p, "news"), "all" => Heading(p, arg), _ => null }; if (b == null) { Note($"FM's button for {head} {arg} not found"); return; } b.Submit(); return; }
+            Seek(p);
         }
         catch (Exception e) { Leave($"{what}: {Hover.FirstLine(e.Message)}"); }
     }
 
+    // FM makes only those rows of a list that are in its view: one it has not is brought there first, over the next frames. Where it never comes, FM's page of all opens
+    private sealed class Wanted { public PressStory Story; public PressGame Game; public string What = ""; public int Tries; }
+    private static void Seek(Page p)
+    {
+        if (p.Want is not { } w) return;
+        if (w.Story != null ? Story(p, w.Story) is { } b && Pressed(b) : Game(p, w.Game) is { } l && Pressed(l)) { p.Want = null; if (_told++ < 4) Note($"{w.What} pressed after {w.Tries} looks"); return; }
+        if (w.Tries++ == 0)
+        {
+            int at = w.Story != null ? _r?.Rest.FindIndex(q => q.S.Title == w.Story.S.Title) ?? -1 : _r?.Plain.FindIndex(g => g.Home.Name == w.Game.Home.Name && g.Away.Name == w.Game.Away.Name) ?? -1;
+            if (at >= 0) foreach (string name in w.Story != null ? new[] { "StoriesList", "StoriesListLarge", "StoriesListSmall" } : new[] { "StreamedObjectList_Fixtures" }) try { p.Panel.Q(name, (string)null)?.TryCast<StreamedListView>()?.ListElement?.ScrollTo(at); } catch { }
+        }
+        if (w.Tries < 15) return;
+        p.Want = null; var all = Heading(p, w.Story != null ? "news" : "games"); Note($"FM's button for {w.What} not found{(all == null ? "" : ": its page of all opened")}"); all?.Submit();
+    }
+    private static int _told;
+    private static bool Pressed(SIButton b) { b.Submit(); return true; }
+    private static bool Pressed(NavigatableVisualElement l) { if (l.CanSubmit || l.TryCast<NavigableLink>() is not { } n) l.Submit(); else { Note("FM's link takes no press: its own way is taken"); n.OnClickedOrSubmitted(l); } return true; }
+
     private static SIButton Lead(Page p) => p.Panel.Q("HeadlineRemapper", (string)null)?.Q((string)null, "news-button")?.TryCast<SIButton>();
-    private static SIButton Story(Page p, PressStory s) => s.Is ? OppReport.Button(p.Fm[0], s.S.Title, 0) : null;
+    private static SIButton Story(Page p, PressStory s) => s.Is ? News(p).FirstOrDefault(b => OppReport.Says(b, s.S.Title, 0)) : null;
+    // every story FM has a row for. Asked for by class: they stand deeper in the page than a walk from its top went (0.25.0 found none of twelve)
+    private static List<SIButton> News(Page p)
+    {
+        var l = new List<SIButton>(); var all = p.Panel.Query<VisualElement>((string)null, "news-button").ToList(); for (int i = 0; i < all.Count; i++) if (all[i].TryCast<SIButton>() is { } b) l.Add(b); return l;
+    }
     // the heading of a block: the first button standing directly in it
     private static SIButton Heading(Page p, string which)
     {
         VisualElement e = which switch { "games" => p.Panel.Q("Fixtures", (string)null), "table" => p.Panel.Q("LeagueTable", (string)null), "players" => p.Panel.Q("PlayerStats", (string)null), _ => p.Panel.Q("HeadlineRemapper", (string)null) };
         for (int up = 0; e != null && up < 5; up++, e = e.hierarchy.parent) for (int i = 0; i < e.hierarchy.childCount; i++) if (e.hierarchy[i].TryCast<SIButton>() is { } b) return b; return null;
     }
-    // a match's: the box with its score, in the row that names both sides
-    private static SIButton Game(Page p, PressGame g)
+    // a match's: its score, in the row that names both sides. No button but a link of FM's; a match still to come has none
+    private static NavigatableVisualElement Game(Page p, PressGame g)
     {
         var all = p.Panel.Q("Fixtures", (string)null)?.Query<VisualElement>("Horizontal", (string)null).ToList(); if (all == null) return null;
-        for (int i = 0; i < all.Count; i++) if (Says(all[i], g.Home) && Says(all[i], g.Away)) return First(all[i].Q("TemplateContainer", (string)null), 0); return null;
+        for (int i = 0; i < all.Count; i++) if (Says(all[i], g.Home) && Says(all[i], g.Away)) return all[i].Q("ResultLink", (string)null)?.TryCast<NavigatableVisualElement>(); return null;
         static bool Says(VisualElement e, Named n) => n.Is && (OppReport.Says(e, n.Name, 0) || n.Brief != "" && OppReport.Says(e, n.Brief, 0));
-        static SIButton First(VisualElement e, int depth) { if (e == null || depth > 8) return null; if (e.TryCast<SIButton>() is { } hit) return hit; for (int i = 0; i < e.hierarchy.childCount; i++) if (First(e.hierarchy[i], depth + 1) is { } b) return b; return null; }
     }
 }
