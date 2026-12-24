@@ -409,6 +409,30 @@ def _dugout(p, row):
     p.instance(room, DUGOUT, 'OlrDugoutFm', ['flex-grow-class'], flex_grow=1)
 
 
+# where the plugin's page leaves room for the pitch while its own measure isn't there yet (MatchNowPlan.Pitch at FM's 3,237 units, 1.434 times)
+NOW_PITCH = dict(left=1318.0, top=344.0, width=599.0, height=389.0)
+NOW_AWAY = -4000.0                                 # out of the screen: a press beside something on the page must never reach a button of FM's under it
+
+
+def _now(p, side):
+    """What the plugin's page of a running match (MatchNow.cs) needs of FM, by these names. The pitch is seen, through a hole in that page. The
+    rest is read off FM's elements and stands out of the screen: both passing maps, the momentum, the dugout with its buttons"""
+    t = p.t; now = p.box(side, 'OlrNow', flex_grow=1, overflow='hidden'); s = 'MatchViewer_12x4'
+    named = p.under(now, 'OlrNowPitch', showKitNumber=YES); p.put(named, position='absolute', overflow='hidden', **NOW_PITCH, **_gap())
+    p.bare(named, s, p.find(s, 'FMMatchSimulationWidget'), 'FMMatchSimulationWidget', ['tile-states-match-2d-pitch-12x4'], flex_grow=1)
+    read = p.box(now, 'OlrNowRead', position='absolute', left=NOW_AWAY, top=0.0, width=1200.0, height=760.0, opacity=0.0)
+    s = 'TeamPassMap_4x6'
+    for i, which in enumerate(('Home', 'Away')):
+        # as in _passing: FM's own function finds the side's map from these names
+        names = p.under(read, f'OlrNow{which}', team=f'match.{which}Team', kittype='match.KitShirtStyle', isHomeTeam=NO if i else YES, tactic='match.Tactic')
+        p.put(names, position='absolute', left=i * 560.0, top=0.0, width=525.0, height=340.0, **_gap()); ask = p.bare(names, s, p.find(s, 'BindingSetter'), f'OlrNowPassAsk{i}', ['flex-grow-class'])
+        shown = p.bare(ask, s, p.find(s, 'FMPassMapPanel'), f'OlrNowPass{i}', ['colours-pass-maps-key', 'flex-grow-class'], flex_grow=1, **_gap())
+        _set(t, shown, Orientation=1)                 # lying down, as on Last Match
+    s = 'MatchMomentumTile_4x6_4x8'; names = p.under(read, 'OlrNowMomentumAsk', matchMomentumObservation='match.MatchMomentum'); p.put(names, position='absolute', left=0.0, top=380.0, width=525.0, height=160.0, **_gap())
+    p.bare(names, s, p.find(s, 'FMMatchMomentumChart'), 'OlrNowMomentum', ['graph_datavis_accent_background'], flex_grow=1)
+    p.instance(p.box(read, 'OlrNowDugoutRoom', position='absolute', left=560.0, top=380.0, width=470.0, height=330.0), DUGOUT, 'OlrNowDugout', ['flex-grow-class'], flex_grow=1)
+
+
 @_on(GAMEWORLD, "Match > Paused: both teams' data on one page")
 def page(ctx):
     p = Page(ctx, PAGE[0], True, 1794100000); t = p.t; at = p.root
@@ -417,6 +441,9 @@ def page(ctx):
     for n, name in enumerate(('ReMapper-IsHomeTeam', 'ReMapper-IsAwayTeam')):
         at = p.bare(at, s, p.named(s, name), f'OlrData{n}', ['flex-grow-class', 'align-self-stretch-class'])
         for m in _data(t, at)['Mappings']: m['to']['m_path'] = m['to']['m_path'].replace('ActualFixture', 'match')
+    # the plugin's page over FM's own parts; the page below only where the plugin asks for it (its setting off, no room, a fault). FM makes a
+    # switch's side when it is first shown, so the one that is not seen costs nothing
+    now, at = p.b.when(p.box(at, 'OlrNowRoom', flex_grow=1), NO, 'flex-grow-class', 'align-self-stretch-class', inner=('flex-grow-class',), name='OlrNowOr'); _now(p, now)
     # the page's class: what matchday.uss says about the match's screens goes for this one too
     whole = p.box(at, 'OlrMatchData', ['row-direction-normal', 'olr-matchscr'], flex_grow=1, align_items='stretch', **_pad(6, SIDE, 10))
     _team(p, p.box(whole, 'OlrDataHome', width=LEFT, flex_shrink=0), True)
@@ -425,7 +452,7 @@ def page(ctx):
     _momentum(p, mid)
     row = p.box(mid, 'OlrDataPlay', ['row-direction-normal'], flex_grow=398, flex_basis=0.0, flex_shrink=1, align_items='stretch', margin_top=BETWEEN); _pitch(p, row); _shots(p, row)
     row = p.box(mid, 'OlrDataLow', ['row-direction-normal'], flex_grow=361, flex_basis=0.0, flex_shrink=1, align_items='stretch', margin_top=BETWEEN); _table(p, row); _stats(p, row); _dugout(p, row)
-    p.save(); return 'eleven cards'
+    p.save(); return "the plugin's page, or eleven cards"
 
 
 @_on(MATCH, "Match > Paused: that page in place of FM's grid")

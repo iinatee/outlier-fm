@@ -10,7 +10,7 @@ namespace Outlier;
 // comes or goes: a goal beside a name, a change, another pass map. FM's live pitch is FM's and stands in the middle (Pitch).
 internal static class MatchNowPlan
 {
-    internal const float MinW = 2150, NeedH = 754, Side = 20, Col = 460, MidX = 508, MapW = 392, MapH = 254, NowW = 418, NowH = 271, HeatH = 284;
+    internal const float MinW = 2236, NeedH = 754, Side = 20, Col = 460, MidX = 508, MapW = 392, MapH = 254, NowW = 418, NowH = 271, HeatH = 284;
     private const float Rows = 80, RowH = 28.6f, HeatY = 402, PassY = 214, LowY = 528, ShotH = 190, TableRow = 19.7f, StatRow = 21.8f;
     internal const uint Ground = 0x10171F, Rule = 0x2A3643, Title = 0xA9C6EA, Grass = 0x17212C, Chalk = 0x51606F, Text = 0xE3E8EE, Soft = 0xC3CCD6, Mute = 0x8E9AA8, Up = 0x17CF7A, Down = 0xEF5B57, Track = 0x1B2530, Card = 0xF1C40F;
     internal const int TableRows = 9;
@@ -44,6 +44,8 @@ internal static class MatchNowPlan
 
     // how wide words in FM's narrow face come out in capitals, a little over (as Last Match reckons them)
     private static float Slim(string s, float size) => s.Length * size * 0.57f;
+    // a heading's: in capitals, at its size
+    internal static float Caps(string s) => HomePlan.Slim(s.ToUpperInvariant(), 17.5f) + 2;
     // room for words that must not be cut: FM's letters come out a little wider here and there than reckoned
     private static float Room(string s, float size, bool bold = false) => Sheet.Wide(s, size, bold) * 1.04f + 3;
 
@@ -53,13 +55,16 @@ internal static class MatchNowPlan
 
     private static Bx Under(NowFacts f, float w, float h)
     {
-        var t = Tile("ground", 0, 0, w, h); t.Fill = Ground;
+        var t = Tile("ground", 0, 0, w, h);
         t.Sig = $"{w:0}x{h:0}";
         t.Draw = p =>
         {
             for (float y = 36; y < h; y += 36) p.Rect(0, y, w, 1, 0xFFFFFF, 0.014f);
             for (float x = 36; x < w; x += 36) p.Rect(x, 0, 1, h, 0xFFFFFF, 0.014f);
         };
+        // all but the place of FM's live pitch, which lies under the page and is seen through it
+        var (px, py, pw, ph) = Pitch(w);
+        foreach (var (x, y, a, b) in new[] { (0f, 0f, w, py), (0f, py + ph, w, h - py - ph), (0f, py, px, ph), (px + pw, py, w - px - pw, ph) }) t.Add(new Bx { X = x, Y = y, W = a, H = b, Fill = Ground });
         float half = w / 2;
         t.Add(new Bx { W = half, H = 200, Pic = Wash(f.Home.One, true) }); t.Add(new Bx { X = half, W = half, H = 200, Pic = Wash(f.Away.One, false) });
         float mw = MidW(w);
@@ -85,9 +90,9 @@ internal static class MatchNowPlan
     // A part's heading, and what is said at its right end; the words at the right may change while it stands
     internal static Bx Head(Bx t, float x, float y, float w, string title, string right = null, string live = null, string go = null)
     {
-        t.Add(new Bx { X = x, Y = y, W = Math.Min(w, Slim(title, 17.5f) + 24), H = 22, Text = title.ToUpperInvariant(), Size = 17.5f, Ink = Title, Bold = true, Narrow = true });
+        t.Add(new Bx { X = x, Y = y, W = Math.Min(w, Caps(title)), H = 22, Text = title.ToUpperInvariant(), Size = 17.5f, Ink = Title, Bold = true, Narrow = true });
         if (right == null) return null;
-        float at = Slim(title, 17.5f) + 10;
+        float at = Caps(title) + 6;
         var r = t.Add(new Bx { X = x + at, Y = y + 1, W = w - at, H = 20, Text = right, Size = 13, Ink = Mute, Align = 1, Live = live });
         if (go != null) { float b = Room(right, 13); r.X = x + w - b; r.W = b; r.Do = go; r.Lit = true; }
         return r;
@@ -96,7 +101,7 @@ internal static class MatchNowPlan
     private static string Of(NowFacts f, bool home, string how, string done, float room)
     {
         string s = $"{how} {f.Of(home).Short} {done}";
-        return f.Of(home).Short != "" && Slim(s, 17.5f) <= room ? s : $"{how} {(home == f.OursHome ? "we" : "they")} {done}";
+        return f.Of(home).Short != "" && Caps(s) <= room ? s : $"{how} {(home == f.OursHome ? "we" : "they")} {done}";
     }
 
     // ---- a team: who is on, and how each is doing -----------------------------------------------------------------------------------------------------------
@@ -127,7 +132,8 @@ internal static class MatchNowPlan
         r.Add(new Bx { X = 62, Y = mid - face / 2, W = face, H = face, Face = m.P });
         if (m.P.Ref != null) r.Add(new Bx { X = 91, Y = mid - 11, W = Sheet.FaceIcon, H = 22, Icon = m.P });
         const float at = 110; var marks = Marks(m); float room = first + 6 - at - 4 - marks.Sum(q => q.W + 5) - (marks.Count > 0 ? 3 : 0);
-        string name = Sheet.Fitted(m.Says, room, 14.5f, true); float size = 14.5f; while (size > 10 && Sheet.Wide(name, size, true) > room) size -= 0.5f;
+        string name = Sheet.Fitted(m.Says, room, 14.5f, true); if (Sheet.Wide(name, 10.5f, true) > room) name = NowRule.Halved(name);
+        float size = 14.5f; while (size > 8.5f && Sheet.Wide(name, size, true) > room) size -= 0.5f;
         float wide = Math.Min(room, Sheet.Wide(name, size, true));
         r.Add(new Bx { X = at, Y = mid - 11, W = wide + 4, H = 22, Text = name, Size = size, Ink = Sheet.White, Bold = true });
         float x = at + wide + 6; foreach (var q in marks) { q.X = x; q.Y = mid - q.H / 2; r.Add(q); x += q.W + 5; }
@@ -426,7 +432,6 @@ internal static class MatchNowPlan
         var (x, _, nw, nh) = Pitch(w); var t = Tile("now", x, PassY, nw, 26 + nh);
         double a = f.Home.Five, b = f.Away.Five; bool both = a >= 0 && b >= 0 && a + b > 0;
         Head(t, 0, 0, nw, "The match now", both ? $"Ball, last five minutes: {a:0}% to {b:0}%" : "", "five");
-        t.Add(new Bx { Y = 26, W = nw, H = nh, Fill = 0x0C5236 });
         return t;
     }
 
@@ -517,7 +522,7 @@ internal static class MatchNowPlan
         Head(t, 0, 0, tw, "Dugout", f.TipAt, "at");
         string s = f.Tip == "" && f.Known ? "Nothing from the bench yet." : f.Tip; float size = 14;
         // whole, in smaller print where it is long (seven lines of room)
-        while (size > 11 && Sheet.Wide(s, size) * 0.93f / (tw - 6) > MathF.Floor(150 / (size * 1.4f)) - 0.6f) size -= 0.5f;
+        while (size > 10 && ReportPlan.High(ReportPlan.Lines(s, size, tw), size) > 152) size -= 0.5f;
         t.Add(new Bx { Y = 27, W = tw, H = 152, Text = s, Size = size, Ink = f.Tip == "" ? Mute : Soft, Wrap = true, Sig = "tip" });
         if (!f.TipHas) return t;
         const float y = 184;

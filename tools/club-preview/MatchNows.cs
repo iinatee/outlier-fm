@@ -9,7 +9,15 @@ namespace Outlier;
 internal static class MatchNows
 {
     internal static IEnumerable<(string, NowFacts)> All() => new[] { ("full", Full()), ("early", Early()), ("long", Long()), ("new", new NowFacts()) };
-    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 757) { foreach (var (n, f) in All()) yield return ("now-" + n, MatchNowPlan.Build(f, w, h)); }
+    internal static IEnumerable<(string, Bx)> Pages(float w = 2258, float h = 757) { 
+        foreach (var (n, f) in All()) yield return ("now-" + n, On(MatchNowPlan.Build(f, w, h)));
+        foreach (var (n, what) in new[] { ("card", "man:0:12"), ("card-front", "man:0:7"), ("card-keeper", "man:0:1"), ("card-theirs", "man:1:11"), ("table", "table") })
+            yield return ("now-" + n, Over(Full(), what, w, h));
+        yield return ("now-card-long", Over(Long(), "man:0:24", w, h)); yield return ("now-card-early", Over(Early(), "man:0:8", w, h));
+        // FM's live pitch is seen through the page: here a plain green one
+        Bx On(Bx page) { var (x, y, a, b) = MatchNowPlan.Pitch(w); page.Kids.Insert(0, new Bx { X = x, Y = y, W = a, H = b, Fill = 0x0C5236 }); return page; }
+        Bx Over(NowFacts f, string what, float w, float h) { var page = On(MatchNowPlan.Build(f, w, h)); if (MatchNowCard.Build(f, what, w, h) is { } c) page.Add(c); return page; }
+    }
 
     private static Named W(string name, string pic = "", byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
     private static int Bit(string s) => s switch { "WBR" or "WBL" or "GK" or "DR" or "DL" or "DC" or "DM" or "MC" or "AMR" or "AML" or "AMC" or "ST" => Spots.Mask(s), _ => 0 };
@@ -40,6 +48,7 @@ internal static class MatchNows
         foreach (var x in links.Split(',')) { var v = x.Split(' ').Select(int.Parse).ToArray(); if (v[2] > least) n.Links.Add(new LastMatchPlan.Link(n.Men.FindIndex(q => q.No == v[0]), n.Men.FindIndex(q => q.No == v[1]), v[2])); }
         n.Most = (n.Links[0].A, n.Links[0].B); foreach (var l in n.Links) if (l.Level == 4 && n.Men[l.A].No == 8) n.Most = (l.A, l.B);
         n.Links = n.Links.OrderBy(l => l.Level).ToList();
+        n.From = Enumerable.Range(0, n.Men.Count).Select(i => (IReadOnlyList<(int To, float Scale)>)n.Links.Where(l => l.A == i || l.B == i).Select(l => (l.A == i ? l.B : l.A, l.Level * 0.24f)).ToList()).ToList();
         return n;
     }
 
@@ -60,10 +69,9 @@ internal static class MatchNows
         var s = f.Of(home); var plan = new TeamHeatPlan(); uint c = MatchNowPlan.Mark(f, home);
         foreach (var m in s.Net.Men)
         {
-            var g = Grid(m, m.No); plan.Add(g, 65, 100);
-            var one = new TeamHeatPlan(); one.Add(g, 65, 100); s.Heat.Man[m.No] = MatchNowPlan.Picture(one.Strength(), 65, 100, c, home, $"m{m.No}{home}"); s.Heat.Said[m.No] = "";
+            var g = Grid(m, m.No); plan.Add(g, 65, 100); s.Heat.Grids[m.No] = g;
         }
-        s.Heat.Pic = MatchNowPlan.Picture(plan.Strength(), 65, 100, c, home, "team" + home); s.Heat.Thirds = NowRule.Thirds(plan);
+        s.Heat.Pic = MatchNowPlan.Picture(plan.Strength(), 65, 100, c, home, "team" + home); s.Heat.Thirds = NowRule.Thirds(plan); s.Heat.Across = 65; s.Heat.Along = 100; s.Heat.Turned = plan.Turned;
     }
 
     private static void Shots(NowSide s, params (int At, int N, double Xg)[] z) { foreach (var (at, n, x) in z) s.Shots[at] = (n, x); }

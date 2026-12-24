@@ -86,3 +86,28 @@ def test_every_class_of_ours_has_a_rule():
     code = ''.join(read(n + '.py') for n in NAMES)
     given = set(re.findall(r"'(olr-(?:m[a-z]+|match[a-z-]*|sq[a-z-]*)(?:-[a-z]+)*)'", code)) - set(mt.COLUMNS)
     assert given and not {c for c in given if '.' + c not in sheets}
+
+
+def test_the_plugins_match_page_finds_what_it_needs_of_fms():
+    """MatchNow.cs looks for these by name and reads or presses FM's own; one it can't find leaves a part of the page empty"""
+    cs, py = read('plugin', 'Outlier', 'MatchNow.cs'), read('matchdata.py')
+    for name in ('OlrNowOr', 'OlrNow', 'OlrNowPitch', 'OlrNowDugout', 'OlrNowMomentum'): assert f'"{name}"' in cs and f"'{name}'" in py, name
+    assert '$"OlrNowPass{i}"' in cs and "f'OlrNowPass{i}'" in py
+    assert 'or.SetVisible(1)' in cs                                  # the second side is the page of 0.19: _now fills the first
+    assert re.search(r"now, at = p\.b\.when\(.*NO,", py)
+
+
+def test_what_is_only_read_lies_out_of_reach_of_the_mouse():
+    assert matchdata.NOW_AWAY + 1200 < 0
+
+
+def test_the_pitch_has_its_place_before_the_plugin_puts_it_there():
+    cs = read('plugin', 'Outlier', 'MatchNowPlan.cs'); n = {k: float(v) for k, v in re.findall(r'(MidX|MapW|NowW|NowH|PassY|MinW|NeedH) = ([\d.]+)f?', cs)}
+    k = matchbars.K; w = 3237 / k; left = n['MidX'] + n['MapW'] + (w - 2 * n['MidX'] - 2 * n['MapW'] - n['NowW']) / 2
+    assert [matchdata.NOW_PITCH[x] for x in ('left', 'top', 'width', 'height')] == pytest.approx([left * k, (n['PassY'] + 26) * k, n['NowW'] * k, n['NowH'] * k], abs=2)
+    # at 3440 x 1440 the page has its full size under the band
+    assert w >= n['MinW'] and (1355 - matchbars.TOP - 195) / k >= n['NeedH']
+
+
+def test_the_bars_stand_in_the_band():
+    assert matchbars.BAR + 4 + matchbars.CLUBS <= matchbars.TOP      # the score is four higher than the bars

@@ -12,7 +12,7 @@ namespace Outlier;
 // One of the 22, or one who has gone off
 internal sealed class NowMan
 {
-    public Named P = new(); public string Shirt = ""; public int No, Pos; public bool Home;
+    public Named P = new(); public string Shirt = ""; public int No, Pos, Rec = -1; public bool Home;    // Rec: FM's number of the player
     public readonly double[] V = Enumerable.Repeat(double.NaN, NowRule.Count).ToArray();     // his figures (NowRule.Paths)
     public double Rating = double.NaN; public int Goals, Assists, On = -1, Off = -1;         // On, Off: the minute he came on or went off
     public bool Yellow, Red, Hurt;
@@ -33,8 +33,8 @@ internal sealed class NowNet
 internal sealed class NowHeat
 {
     public Dots Pic; public int[] Thirds; public bool None;                    // Thirds: of a hundred, from their own goal; None: FM has none to give
-    public readonly Dictionary<int, Dots> Man = new();                        // by shirt number, for the page of one player
-    public readonly Dictionary<int, string> Said = new();
+    public readonly Dictionary<int, float[]> Grids = new();                   // each player's own as FM gives it, by shirt number: for the page of one player
+    public int Across, Along, Round; public bool Turned;
 }
 
 internal sealed class NowSide
@@ -99,6 +99,29 @@ internal static class NowRule
         return string.Join("-", n.Skip(1).Where(q => q > 0));
     }
 
+    // FM's names for its thirteen places of shots, in the order of LastMatchPlan.Cells
+    internal static string Cell(int i) => new[] { "LocationOutsideBoxLeftCornerFlag", "LocationPenaltyBoxLeftClose", "LocationPenaltyBoxLeftCorner", "LocationSixYardBox", "LocationPenaltyBoxNearSpot", "LocationPenaltyBoxRightClose", "LocationPenaltyBoxRightCorner",
+        "LocationOutsideBoxRightCornerFlag", "LocationOutsideBoxWideLeft", "LocationOutsideBoxLeftCentral", "LocationOutsideBoxRightCentral", "LocationOutsideBoxWideRight", "LocationOutsideBoxFarFromGoal" }[i];
+
+    // Words as they stand on one of FM's elements, without the marks for links and colours in them
+    internal static string Plain(string s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        var o = new System.Text.StringBuilder(s.Length); bool tag = false;
+        foreach (char c in s) { if (c == '<') tag = true; else if (c == '>' && tag) tag = false; else if (!tag) o.Append(c is '\n' or '\r' or '\t' ? ' ' : c); }
+        return o.ToString().Trim();
+    }
+    // What the dugout says: the longest of its texts, and what stands beside it (a score, a name) after it
+    internal static string Advice(IReadOnlyList<string> l)
+    {
+        if (l.Count == 0) return "";
+        string main = l.OrderByDescending(s => s.Length).First(); var rest = l.Where(s => s != main && !main.Contains(s, StringComparison.Ordinal)).ToList();
+        return rest.Count == 0 ? main : $"{main}{(main[^1] is '.' or '!' or '?' ? "" : ".")} {string.Join(" ", rest)}";
+    }
+
+    // FM's mark for a player: 6.9, or 69 or 690 where it is kept as a whole number
+    internal static double Mark(double v) => double.IsNaN(v) || v <= 0 ? double.NaN : v > 100 ? v / 100 : v > 10 ? v / 10 : v;
+
     // What FM calls the incidents of a match (its MatchIncidentTypeDataCollection); null: not one to show
     internal static NowKind? Kind(int fm) => fm switch { 0 or 1 => NowKind.Goal, 2 => NowKind.Own, 3 => NowKind.Pen, 4 => NowKind.Missed, 5 or 14 or 15 => NowKind.Red, 6 => NowKind.Hurt, 38 => NowKind.Yellow, 41 => NowKind.NoGoal, _ => null };
 
@@ -150,6 +173,22 @@ internal static class NowRule
         return $"{(up ? home : away)}, {(m == 0 ? "from the start" : m is 45 ? "since half time" : $"since the {Nth(m + 1)} minute")}.";
     }
 
+    // The men of a passing map laid out with their attack to the right: turned by quarters until the goalkeeper (his place in the list, -1 where
+    // he isn't known) stands at the left end. Turning keeps left and right as they are. upright: FM's pitch stands, for a map without him
+    internal static void Lie(List<NowNode> l, int keeper, bool upright)
+    {
+        static (float X, float Y) By(int q, float x, float y) => q switch { 1 => (1 - y, x), 2 => (1 - x, 1 - y), 3 => (y, 1 - x), _ => (x, y) };
+        int best = upright ? 1 : 0;
+        if (keeper >= 0)
+        {
+            float least = 9;
+            foreach (int q in new[] { best, 0, 1, 2, 3 }) { var (x, y) = By(q, l[keeper].X, l[keeper].Y); float d = Math.Abs(x - 0.06f) + Math.Abs(y - 0.5f); if (d < least - 0.05f) { least = d; best = q; } }
+        }
+        foreach (var n in l) (n.X, n.Y) = By(best, n.X, n.Y);
+    }
+
+    // A name of two halves, the first as its letter: "O-Chamberlain". For a row where the whole of it has no room even at the smallest size
+    internal static string Halved(string s) { int i = s.IndexOf('-'); return i > 1 && i < s.Length - 1 ? s[..1] + s[i..] : s; }
     internal static string Nth(int n) => n + ((n % 100) is 11 or 12 or 13 ? "th" : (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" });
 
     // FM's places for shots as the page shows them: the box left, middle and right (as they attack), outside it left and right, and from far out

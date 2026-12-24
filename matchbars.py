@@ -18,7 +18,7 @@ from engine import ASSET_T, DATA_COLLECTIONS, GAMEWORLD, GLOBAL, GP_T, STR_T, Tr
 from matchday import MATCH
 from negotiation import _bare, _copy, _kind, _move, _parent, _texts
 from overview import Build, _args, _fn, _swap_arg
-from pitch import EDGES, GROUND, PICTURE, RING, Inline, _instance
+from pitch import EDGES, GROUND, PICTURE, RING, Inline, Share, _instance
 from popup import Unexpected, _classes, _cut, _data, _only, _open, _set, _swap
 
 K = 1.434                                                  # a match's units to one of the menus'
@@ -223,9 +223,30 @@ LINE, SEAM, SLATE = (0.227, 0.278, 0.341, 1.0), (0.890, 0.910, 0.933, 0.12), (0.
 SEGMENTS = [f'buttons-me-menu-controls-{k}' for k in ('base--position-leading', 'base--position-middle', 'base--position-trailing', 'active--position-trailing', 'base')]
 
 
+TOP, CLUBS = 69.0, 3.0                                     # the band across the match page, and in it the line in both clubs' colours
+BAND = (0.063, 0.090, 0.122, 1.0)
+# where a band lies behind the bars: over the match page, and over the pages opened from it. A highlight has the match itself behind them
+BANDED = ('match.IsInOverview', 'match.Tactic.NeedsConfirmation')
+
+
 def _frame(ink, box, high=BAR, radius=10.0, **more):
     """one edge round a row of parts, which are cut to its corners"""
     ink.put(box, height=high, align_items='stretch', flex_shrink=0, overflow='hidden', background_color=SLATE, **_edge(1.5, LINE), **_round(radius), **more)
+
+
+def _while(ctx, t, b, ink, parent, path, there=True, at=None, name=''):
+    """FM's element that shows what is in it while path is true (there=False: while it isn't); it takes no room itself"""
+    like = Tree(ctx.other(MATCH)['OverviewHeader']); rid = _bare(t, like, _only(like.named('stats-visible'), 'while'), parent, b._id(), [], name, at)
+    d = _data(t, rid); d['Binding']['m_direct']['Path']['m_path'] = path; d['InvertDirectBinding'] = 0 if there else 1
+    ink.put(rid, position='absolute', left=0.0, right=0.0, top=0.0, **_gap()); return rid
+
+
+def _framed(ctx, t, b, ink, box, high=BAR, radius=10.0, behind=None, **more):
+    """the same edge, but only while no band lies behind the bars: during a highlight they stand on the match itself. behind: the frame goes
+    there, before the box, where FM counts what is in the box"""
+    ink.put(box, height=high, align_items='stretch', flex_shrink=0, overflow='hidden', background_color=CLEAR, **_edge(0.0), **_round(radius), **more); host = box if behind is None else behind
+    for path in BANDED: host = _while(ctx, t, b, ink, host, path, False, 0 if host in (box, behind) else None, 'OlrFrameOf'); ink.put(host, bottom=0.0)
+    ink.put(b.box(host, name='OlrFrame'), position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, background_color=SLATE, **_edge(1.5, LINE), **_round(radius))
 
 
 def _in_tip(t, r):
@@ -236,7 +257,10 @@ def _in_tip(t, r):
 
 
 def _segment(ink, r, last=False, wide=17.0):
-    """a part of a bar: FM's own background and hover colour, a thin line after it"""
+    """a part of a bar: nothing behind it but the bar itself, FM's own hover colour, a thin line after it. FM's class for a part of a chosen row
+    of buttons comes after the one these have, so its clear ground counts, and the first still dims them while they can't be pressed"""
+    if {f'buttons-me-menu-controls-base--position-{k}' for k in ('leading', 'middle', 'trailing')} & set(_classes(ink.t, r)):
+        ink.t.add_class(r, 'buttons-segmented-button-row-inactive-small-placement-middle'); ink.put(r, flex_grow=0, flex_basis=None)
     ink.put(r, height=None, min_height=0.0, max_height=2000.0, align_self='stretch', flex_shrink=0, justify_content='center', **{**_edge(0.0, SEAM), 'border_right_width': 0.0 if last else 1.5},
             **_round(0.0), **_pad(0, wide), **_gap())
 
@@ -258,7 +282,7 @@ def _segments(t, ink, size=21.0, icon=24.0, wide=17.0):
 @patch(MATCH, 'Match > Menu bar: Tactics, Instructions, mentality, Shouts and Tweaks in one bar')
 def menu_bar(ctx):
     t = _open(ctx, 'MatchUITacticalOptions'); ink = Inline(ctx, t); bar = _only(t.named('Left-part'), 'bar')
-    _frame(ink, bar); parts = _segments(t, ink, wide={'21:9': 17.0, '16:9': 11.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
+    parts = _segments(t, ink, wide={'21:9': 17.0, '16:9': 11.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
     if len(parts) != 7: raise Unexpected(f'{len(parts)} parts')
     lead, orders = _only(t.named('tactic'), 'Tactics'), _only(t.named('instructions'), 'Instructions')
     for r in (t.children(lead)[0], next(r for r in t.with_class('game-concepts-match-preperation_small'))): ink.put(r, margin_right=9.0)
@@ -274,6 +298,7 @@ def menu_bar(ctx):
     for p in parts:
         if 'row-direction-normal' not in _classes(t, _parent(t, p)): ink.put(p, flex_grow=1)
     for r in t.with_class('tile-title-color'): _swap(t, r, ['tile-title-color'], ['global-text-primary'])
+    b = Build(ctx, t); b.uid = UID + 760; _framed(ctx, t, b, ink, bar)
     ink.save(); t.save(); return True
 
 
@@ -304,8 +329,8 @@ def header(ctx):
     top = _only((r for r in t.named('ScoreBug') if _kind(t, r) == 'SICentreAvoidElement'), 'top')
     score = _only(t.named('SIVisible_MatchStatePeriod_ABSOLUTE'), 'score'); stats, dugout = _only(t.named('stats-visible'), 'stats'), _only(t.named('fmc-dugout-platform-visible'), 'dugout')
     play = _only((r for r in t.named('MatchPlaybackControls') if _parent(t, r) == top), 'playback')
-    ink.put(top, margin_top=13.0, margin_bottom=11.0, min_height=BAR, align_items='flex-start'); ink.put(score, top=0.0)
-    right = b.box(top, 'row-direction-normal', name='OlrMatchRight', at=t.children(top).index(stats) + 1); _frame(ink, right)
+    ink.put(top, margin_top=(TOP - CLUBS - BAR) / 2, margin_bottom=(TOP - CLUBS - BAR) / 2 + CLUBS, height=BAR, align_items='flex-start'); ink.put(score, top=0.0, bottom=0.0, justify_content='center')
+    right = b.box(top, 'row-direction-normal', name='OlrMatchRight', at=t.children(top).index(stats) + 1)
     # the figures' button comes and goes with every highlight: in a frame of its own beside the others, which stay where they are
     for r in (dugout, play): _move(t, r, right)
     ink.put(play, margin_left=0.0, align_self='stretch', align_items='stretch', flex_shrink=0)
@@ -317,11 +342,22 @@ def header(ctx):
     _frame(ink, stats, flex_grow=0, align_self='flex-start', margin_right=10.0); _segment(ink, _only(t.named('stats-button'), 'stats button'), last=True)
     for n in ('stats-button', 'fmc-dugout-button'): ink.put(_only(t.named(n), n), flex_grow=1)
     side = _only((r for r in t.refs if _kind(t, r) == 'SISafeAreaElement' and t.children(r) and _only_named(t, r, 'buttons-ME-event-banner-default')), 'what opens under the buttons')
-    ink.put(side, top=BAR + 30.0)
+    ink.put(side, top=TOP + 14.0)
+    _framed(ctx, t, b, ink, right); _band(ctx, t, b, ink, _parent(t, top))
     # nothing can be changed during a replay: FM halves the bar and lays a grey box over it each time. The parts' words grow dim, no more
     _set(t, _only(t.named('CanModifyTacticsEnabled'), 'bar'), IgnoreDisabledOpacity=1)
     grey = t.children(_only(t.named('sivisible_displayedifshowreplay'), 'cover'))[0]; _swap(t, grey, ['match_disabled_not_live_background'])
     ink.save(); t.save(); return True
+
+
+def _band(ctx, t, b, ink, host):
+    """the dark band across the top of the match page, under it a line in both clubs' colours, each half as wide as the screen (v2, drawing 1)"""
+    like = _only([x for x in (Tree(o) for o in ctx.env.objects if o.type.name == 'MonoBehaviour' and o.peek_name() == 'Scoreboard') if x.named('EFLShared')], 'coloured scoreboard')
+    for path in BANDED:
+        band = b.box(_while(ctx, t, b, ink, host, path, at=0, name='OlrBandOf'), name='OlrBand'); ink.put(band, height=TOP, background_color=BAND)
+        for side, left in (('Home', 0.0), ('Away', Share(50.0))):
+            names = b.names(band, name=f'OlrBand{side}', team=f'match.{side}Team', kittype='match.KitShirtStyle'); ink.put(names, position='absolute', left=left, top=TOP - CLUBS, width=Share(50.0), height=CLUBS, **_gap())
+            colour = _bare(t, like, _only(like.named('HomeTeam'), 'colours'), names, b._id(), [], f'OlrBandColour{side}'); ink.put(colour, flex_grow=1); ink.put(b.box(colour, name='OlrBandLine'), flex_grow=1)
 
 
 def _segments_of(t, ink, box):
@@ -416,7 +452,7 @@ def tactics_tabs(ctx):
     t = _open(ctx, 'TopBarTacticsButtonGroup'); ink = Inline(ctx, t); group = _only(t.named('ButtonGroup'), 'pages')
     if _data(t, group)['GroupStyle'] != 1: raise Unexpected('another style')
     _set(t, group, GroupStyle=2)                            # FM's row of joined buttons: the page on show filled, a hover on the rest
-    _swap(t, group, ['largetabs']); _frame(ink, group, flex_direction='row', **_gap())
+    _swap(t, group, ['largetabs'])
     pages = t.children(group)
     if len(pages) != 4: raise Unexpected(f'{len(pages)} pages')
     for r in pages: _segment(ink, r, last=r == pages[-1])
@@ -425,6 +461,8 @@ def tactics_tabs(ctx):
         if _in_tip(t, r): continue
         if _kind(t, r) == 'SIText': ink.put(r, font_size=21.0, white_space='nowrap', flex_shrink=0)
         elif 'margin-right-4' in cls: ink.put(r, width=24.0, height=24.0, margin_right=9.0, flex_shrink=0)
+    # FM counts the pages by their place in the group: the frame goes before it
+    b = Build(ctx, t); b.uid = UID + 820; _framed(ctx, t, b, ink, group, behind=_parent(t, group), flex_direction='row', **_gap())
     ink.save(); t.save(); return True
 
 
@@ -432,11 +470,12 @@ def tactics_tabs(ctx):
 def waiting(ctx):
     t = _open(ctx, 'MatchTacticPendingChanges'); ink = Inline(ctx, t); box = _only(t.named('notifications-toast-default-default'), 'box')
     ink.put(_parent(t, box), width=None, max_width=2000.0, align_items='flex-start')
-    row, line, edit, undo = t.children(box); _frame(ink, box, flex_direction='row', width=None, max_width=2000.0, **_pad(0), **_gap())
+    row, line, edit, undo = t.children(box)
     _cut(t, line); ink.put(row, padding_left=17.0, padding_right=20.0, border_right_width=1.5, border_right_color=SEAM)
     ink.put(_only(t.named('game-concepts-tactic-primary_medium'), 'icon'), width=28.0, height=28.0)
     what, when = t.named('text'); ink.put(what, font_size=19.0); ink.put(when, font_size=15.0)
     for r in (edit, undo): _segment(ink, r, last=r == undo); ink.put(t.children(r)[0], width=23.0, height=23.0)
+    b = Build(ctx, t); b.uid = UID + 860; _framed(ctx, t, b, ink, box, flex_direction='row', width=None, max_width=2000.0, **_pad(0), **_gap())
     ink.save(); t.save(); return True
 
 
