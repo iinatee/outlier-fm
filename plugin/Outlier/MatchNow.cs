@@ -512,7 +512,7 @@ internal static partial class MatchNow
         {
             if (!m.New.Contains("book" + i) || now < m.Due.GetValueOrDefault("book" + i)) continue;
             var s = m.S[i]; bool home = i == 0; m.New.Remove("book" + i); m.Due["book" + i] = now + 0.8f; m.Seen[i] = s.Pitch.Version; m.Seen[2 + i] = s.Squad.Version;
-            m.Book.Squad(home, s.Squad.Rows); m.Book.Pitch(home, s.Pitch.Rows); m.Book.Told(home, s.Told); m.Book.Events(); m.Mark("band", "pitch", "best", "watch");
+            m.Book.Squad(home, s.Squad.Rows); m.Book.Pitch(home, s.Pitch.Rows); m.Book.Told(home, s.Told); m.Book.Events(); MatchGoals.Keep(m.F); m.Mark("band", "pitch", "best", "watch");
             f.Known |= f.Of(home).Men.Count > 0;
         }
         return true;

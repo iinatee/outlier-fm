@@ -24,7 +24,7 @@ namespace Outlier;
 // words as names and headings, a dash or an empty cell in the five columns that are sums, the eight areas empty and the rest in plain text.
 internal static class OwnColumns
 {
-    private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area, Amount, Share, Two }
+    private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area, Amount, Share, Two, Fit }
     private static readonly Dictionary<string, (Kind Kind, string[] In)> Known = new()
     {
         ["olr-npxgxa"] = (Kind.Sum, new[] { "olr-in-one", "olr-in-two" }),
@@ -37,11 +37,14 @@ internal static class OwnColumns
         ["asking-price"] = (Kind.Amount, null),
         ["min-fee-release-clause"] = (Kind.Amount, null),
         ["expected-goals-overperformance"] = (Kind.Two, null),
+        ["portrait-name"] = (Kind.Fit, null),
+        ["club-player-search"] = (Kind.Fit, null),
+        ["position"] = (Kind.Fit, null),
     };
 
     private static readonly string[] AreaIn = { "olr-in-number", "olr-in-said" };
 
-    private sealed class Col { public int Index; public string Id, Head; public bool Cells; public Kind Kind; public string[] In; }
+    private sealed class Col { public int Index; public string Id, Head; public float Room = float.NaN; public bool Cells; public Kind Kind; public string[] In; }
     private sealed class Slot
     {
         public VisualElement E, Host;
@@ -49,6 +52,7 @@ internal static class OwnColumns
         public TextElement[] In;
         public string Raw, Wrote;
         public int Tries, NextTry;
+        public float Room, Full; public bool Small;                           // Kind.Fit: the room it was fitted to, FM's size of its letters
     }
     // A column that doesn't stand as FM puts it
     private sealed class Row
@@ -61,7 +65,7 @@ internal static class OwnColumns
     private sealed class T
     {
         public readonly List<Row> Rows = new();
-        public int FirstRow; public bool Other;                              // Other: a column stands in another's place now
+        public int FirstRow, Fitted; public bool Other;                              // Other: a column stands in another's place now
         public StreamedTable Table;
         public readonly List<Col> Cols = new();
         public readonly Dictionary<IntPtr, Slot> Slots = new();
@@ -184,7 +188,7 @@ internal static class OwnColumns
             try { if (!Look(kv.Value, now, until)) (dead ??= new()).Add(kv.Key); }
             catch (Exception e) { (dead ??= new()).Add(kv.Key); Note(ref _errs, 4, "dropped a table: " + Settings.FirstLine(e.Message)); }
         }
-        if (dead != null) foreach (var d in dead) { Undo(Tables[d]); Tables.Remove(d); }     // FM may show the page again with another view
+        if (dead != null) foreach (var d in dead) { Clear(Tables[d]); Undo(Tables[d]); Tables.Remove(d); }     // FM may show the page again with another view
     }
 
     private static void CheckBound(float now)
@@ -235,7 +239,7 @@ internal static class OwnColumns
             if (string.IsNullOrEmpty(id)) continue;
             var c = new Col { Index = i, Id = id, Head = _book.Head(t.View, id) };
             if (id.StartsWith("olr-area-", StringComparison.Ordinal)) { c.Cells = true; c.Kind = Kind.Area; c.In = AreaIn; }
-            else if (Known.TryGetValue(id, out var k) && (k.Kind is not (Kind.Missed or Kind.Amount or Kind.Two) || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
+            else if (Known.TryGetValue(id, out var k) && (k.Kind is not (Kind.Missed or Kind.Amount or Kind.Two or Kind.Fit) || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
             else if (t.View != 0 && id.StartsWith("chalkboard-stats-", StringComparison.Ordinal) && c.Head != null && c.Head.EndsWith('%')) { c.Cells = true; c.Kind = Kind.Share; }
             if (c.Head != null || c.Cells) t.Cols.Add(c);
         }
@@ -285,7 +289,7 @@ internal static class OwnColumns
         }
         if (all) all = Stands(t, until);
         if (all) t.LookVer = ver; else t.Hot = Mathf.Max(t.Hot, now + 0.1f);   // the rest next frame
-        if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in; {Stood(t)}; {t.Sample}"); }
+        if (!t.Told && now >= t.Hot && n > 0) { t.Told = true; Note(ref _notes, 24, $"{(t.View == 0 ? "a saved view" : _book.View(t.View))}: {n} columns of ours, {t.Slots.Count} cells, {t.Said} filled in, {t.Fitted} texts made smaller to fit; {Stood(t)}; {t.Sample}"); }
         return true;
     }
 
@@ -293,7 +297,7 @@ internal static class OwnColumns
     private static void Clear(T t)
     {
         foreach (var s in t.Slots.Values)
-            try { if (s.In == null && s.Wrote != null && s.Shown?.panel != null) Ink(s.Shown, null); } catch { }
+            try { if (s.Small) s.Shown.style.fontSize = StyleKeyword.Null; if (s.In == null && s.Wrote != null && s.Shown?.panel != null) Ink(s.Shown, null); } catch { }
         t.Slots.Clear();
     }
 
@@ -458,6 +462,7 @@ internal static class OwnColumns
     {
         if (!t.Slots.TryGetValue(e.Pointer, out var s)) t.Slots[e.Pointer] = s = new Slot { E = e, In = col.In == null ? null : new TextElement[col.In.Length] };
         if (s.Shown != null && s.Shown.panel == null || s.Host != null && s.Host.panel == null) { s.Shown = null; s.Host = null; s.Raw = null; s.Tries = 0; s.NextTry = 0; if (s.In != null) Array.Clear(s.In, 0, s.In.Length); }
+        if (col.Kind == Kind.Fit) { Fit(t, col, s); return; }
         // FM's price cell has a text for a price and one for none, and shows one of them
         if (col.Kind == Kind.Amount && s.Shown != null && !s.Shown.areAncestorsAndSelfDisplayed) { s.Shown = null; s.Raw = null; s.Wrote = null; s.Tries = 0; s.NextTry = 0; }
         if (!Whole(s) && t.Frames >= s.NextTry) { s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10); Find(col, s); }
@@ -471,7 +476,7 @@ internal static class OwnColumns
             string raw = s.Raw == null && now == s.Wrote ? null : now;
             s.Raw = now;
             string p = Plain(now);
-            if (col.Kind == Kind.Missed) { Ink(s.Shown, Tone(OwnRule.Missed(p))); s.Wrote = now; }
+            if (col.Kind == Kind.Missed && p != "") Say(t, col, s, OwnRule.Missed(p), p);      // red goes by the skin's colours: also when they change
             else if (raw == null) return;                                      // colours changed: the words are done already
             else if (p == "") { s.Wrote = now; Ink(s.Shown, null); }           // not filled in yet
             else Say(t, col, s, col.Kind switch
@@ -502,6 +507,39 @@ internal static class OwnColumns
             Kind.Cost => OwnRule.Cost(g[0], g[1], g[2]),
             _ => OwnRule.Demand(g[0], g[1]),
         }, all);
+    }
+
+    // A player's name, a club or a list of positions that is wider than its column stands whole, in smaller letters
+    private static void Fit(T t, Col col, Slot s)
+    {
+        if (s.Shown == null)
+        {
+            if (t.Frames < s.NextTry) return;
+            s.NextTry = t.Frames + (++s.Tries < 8 ? 1 : 10);
+            s.Shown = s.E.Q(col.Id == "position" ? "text" : "primary-text", (string)null)?.TryCast<TextElement>();
+            if (s.Shown == null) return;
+        }
+        string now = s.Shown.text ?? "";
+        if (float.IsNaN(col.Room))
+        {
+            // the same for every cell of the column, so it is measured once a look
+            Rect e = s.E.worldBound, h = s.Shown.worldBound; float wide = s.E.layout.width;
+            if (now == "" || !(wide > 0) || !(e.width > 0) || !(h.width > 0)) return;
+            col.Room = Mathf.Floor((e.xMax - h.x) * wide / e.width) - (col.Id == "portrait-name" ? 6f : 12f);
+        }
+        if (now == s.Raw && s.Room == col.Room) return;
+        float size = 0;
+        if (!OwnRule.Short(now, col.Room))
+        {
+            float is_ = s.Shown.resolvedStyle.fontSize;
+            if (!(is_ > 0)) return;
+            if (s.Full == 0) s.Full = is_;
+            float need = s.Shown.MeasureTextSize(now, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * s.Full / is_;
+            size = OwnRule.Fit(need, col.Room, s.Full);
+        }
+        s.Raw = now; s.Room = col.Room;
+        if (size > 0) { s.Shown.style.fontSize = size; s.Small = true; t.Fitted++; }
+        else if (s.Small) { s.Shown.style.fontSize = StyleKeyword.Null; s.Small = false; }
     }
 
     private static void Say(T t, Col col, Slot s, OwnRule.Said said, string from)

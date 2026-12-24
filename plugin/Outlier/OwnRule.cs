@@ -43,6 +43,16 @@ internal static class OwnRule
         return Math.Abs(by) <= 16 ? by : 0;
     }
 
+    // Letters small enough for a text to stand whole in its room (Nathan 23 Dec 00:32: "names should never appear cut off"). need: its
+    // width in letters of the size full. 0: it fits as it is. Never under 10, where letters stop being readable.
+    internal static float Fit(float need, float room, float full)
+    {
+        if (!(need > 0) || !(room > 0) || !(full > 0) || need <= room) return 0;
+        return Math.Min(full, Math.Max(10f, (float)Math.Floor(full * room / (need * 1.01f) * 2) / 2));
+    }
+    // So few letters that they fit whatever they are: not worth measuring
+    internal static bool Short(string text, float room) => text.Length * 11f <= room;
+
     internal static Book Read(string text)
     {
         var b = new Book();
@@ -242,7 +252,14 @@ internal static class OwnRule
     internal static Said Clubs(string t) { double n = Figure(t); return double.IsNaN(n) ? new((t ?? "").Trim(), Tone.Plain) : n <= 0 ? new("None", Tone.Soft) : new(n.ToString("0", CultureInfo.InvariantCulture), Tone.Plain); }
 
     // The part of the season missed through injury: over a fifth of it stands out
-    internal static Tone Missed(string t) { double n = Figure((t ?? "").Replace("%", "")); return n > 20 ? Tone.Bad : Tone.Plain; }
+    // FM says "40% missed"; the heading has the word already
+    internal static Said Missed(string t)
+    {
+        t = (t ?? "").Trim();
+        var m = Regex.Match(t, @"\d+(?:[.,]\d+)?\s*%");
+        if (!m.Success) return new(t, Tone.Plain);
+        return new(m.Value, Figure(m.Value.Replace("%", "")) > 20 ? Tone.Bad : Tone.Plain);
+    }
 
     // An area of the wheel, 1 to 20, from FM's two values for it: a whole number, one with decimals ("13.458", "13,458") or a word.
     // 0: neither is one.

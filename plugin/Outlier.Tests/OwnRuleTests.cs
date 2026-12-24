@@ -131,7 +131,8 @@ public class OwnRuleTests
     public void CountsAndAreas()
     {
         Assert.Equal("None", OwnRule.Clubs("0").Text); Assert.Equal("3", OwnRule.Clubs("3").Text); Assert.Equal("None", OwnRule.Clubs("None").Text);
-        Assert.Equal(OwnRule.Tone.Bad, OwnRule.Missed("22%")); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed("20%")); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed(""));
+        Assert.Equal(OwnRule.Tone.Bad, OwnRule.Missed("22%").Tone); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed("20%").Tone); Assert.Equal(OwnRule.Tone.Plain, OwnRule.Missed("").Tone);
+        Assert.Equal(new OwnRule.Said("40%", OwnRule.Tone.Bad), OwnRule.Missed("40% missed")); Assert.Equal(new OwnRule.Said("0%", OwnRule.Tone.Plain), OwnRule.Missed("0% missed"));
         Assert.Equal(13, OwnRule.Area("13", "Defending")); Assert.Equal(14, OwnRule.Area("13.5", "")); Assert.Equal(13, OwnRule.Area("13,458", "")); Assert.Equal(20, OwnRule.Area("20", "20"));
         Assert.Equal(9, OwnRule.Area("", "9")); Assert.Equal(9, OwnRule.Area("9000", "9"));
         foreach (var no in new[] { "", null, "-", "0", "Defending", "fraction#1", "21", "13458" }) Assert.Equal(0, OwnRule.Area(no, no));
@@ -158,4 +159,9 @@ public class OwnRuleTests
     [InlineData(100, 76, 104, float.NaN, 1, 0)]
     public void Figures_stand_under_the_middle_of_their_heading(float left, float width, float head, float headWidth, float unit, float by) =>
         Assert.Equal(by, OwnRule.Under(left, width, head, headWidth, unit));
+
+    [Theory]
+    [InlineData(150, 155, 14, 0)] [InlineData(183, 155, 14, 11.5)] [InlineData(156, 155, 14, 13.5)] [InlineData(400, 155, 14, 10)] [InlineData(0, 155, 14, 0)]
+    [InlineData(183, float.NaN, 14, 0)] [InlineData(183, 155, 0, 0)]
+    public void LongNamesStandWhole(float need, float room, float full, float size) => Assert.Equal(size, OwnRule.Fit(need, room, full));
 }
