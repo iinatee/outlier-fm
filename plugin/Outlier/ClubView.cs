@@ -370,8 +370,9 @@ internal sealed class ClubView
 
     private static TextElement Words(VisualElement into, Bx b)
     {
-        var l = b.Link is { Is: true } w ? NameLink(into, Sheet.Linked(w.Raw, w.Name, b.Text), b.Text, b.Size, Hex(b.Ink), b.Bold, b.Ink) : Lbl(into, b.Text, b.Size, Hex(b.Ink), b.Bold);
-        if (b.Narrow) l.AddToClassList("thematic-sm");
+        bool bold = b.Bold && !b.Narrow;      // the narrow face is a bold one already: made bold again, its letters run together
+        var l = b.Link is { Is: true } w ? NameLink(into, Sheet.Linked(w.Raw, w.Name, b.Text), b.Text, b.Size, Hex(b.Ink), bold, b.Ink) : Lbl(into, b.Text, b.Size, Hex(b.Ink), bold);
+        if (b.Narrow) { l.AddToClassList("thematic-sm"); l.style.unityFontStyleAndWeight = FontStyle.Normal; }
         var s = l.style;
         s.unityTextAlign = Anchor(b);
         s.overflow = Overflow.Hidden;
