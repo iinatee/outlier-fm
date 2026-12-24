@@ -37,8 +37,9 @@ internal static partial class MatchNow
         var f = p.Foot ??= new Foot();
         if ((f.El?.panel == null || f.Squad?.panel == null) && now >= f.NextFind) { f.NextFind = now + 0.3f; Footed(p, f); }
         if (f.Menu is { } menu && FmMenu.Free(ref f.Down)) { f.Menu = null; if (menu.panel != null && menu.enabledInHierarchy) menu.ShowDropdown(); }
-        Picked(p, m, f, now); Beside(p, f);
+        Picked(p, m, f, now); if (GridOn) f.Rest?.RemoveFromHierarchy(); else Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
+        if (GridOn) Strip(p, m, f, now);
         Replay(p, m, f, now); Opposing(p, now);
     }
 
@@ -65,12 +66,13 @@ internal static partial class MatchNow
     {
         var all = p.Root.worldBound; float w = all.width, k = MatchTool.Grown(High(p)), bar = f?.Squad?.panel != null ? f.Squad.worldBound.y - all.y : float.NaN;
         float h = p.Shown ? p.Y + p.H : bar > 0 ? bar - 44 * k : all.height - 150 * k; if (!(w > 100) || !(h > 100)) return;
-        k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
+        if (GridOn) { float top = p.Shown ? p.Y : p.W > 0 ? p.Y : 48 * k, x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.LeastW, (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
     }
 
+    private static (string What, int Frame) _shut;                              // the card a press beside it has just closed: the same press on the same man doesn't open it again
     private static void Open(Page p, string what)
     {
-        var card = Card(p); if (card.Open == what) { card.Shut(); return; }      // the same one again: put away
+        var card = Card(p); if (card.Open == what || GridOn && _shut == (what, Time.frameCount)) { card.Shut(); return; }      // the same one again: put away
         card.Press(what); if (_m.F.Man(what[4..]) is { } man && man.Home == _m.F.OursHome && _m.F.Of(man.Home).Men.Contains(man)) Tell(p, man.No, 0, "his roles");
     }
 
@@ -89,8 +91,8 @@ internal static partial class MatchNow
         // beside the card, where FM's commentary and its squad bar are, a press closes it as one on the dark page does. On a player in the bar it opens his
         Listen<PointerDownEvent>(e =>
         {
-            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || CellAt(f, e.position) != null) return;
-            card.Shut();
+            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !GridOn && CellAt(f, e.position) != null) return;
+            _shut = (card.Open, Time.frameCount); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
         Listen<PointerDownEvent>(e =>

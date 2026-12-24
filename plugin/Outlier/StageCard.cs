@@ -23,6 +23,12 @@ internal sealed class StageCard
     internal Func<NowMan, string> Pick;                                        // what the page under the card can do with a man, in words; null: nothing
     internal void End() { try { _view.Dispose(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } Open = ""; }
 
+    // On the grid (MatchGrid): exactly over his own side's columns, with the rest of the match still to be seen. The whole page's place; side: where he lies on it
+    private (float X, float Y, float W, float H, float K)? _over; private Func<float, float, bool, (float X, float Y, float W, float H)> _side; private bool _home;
+    internal void Beside(float x, float y, float w, float h, float k, Func<float, float, bool, (float X, float Y, float W, float H)> side = null) { if (_over == (x, y, w, h, k)) return; _over = (x, y, w, h, k); _side = side ?? MatchGrid.ManAt; Lay(); }
+    internal void Whole() => _over = null;
+    private void Lay() { if (_over is not { } o) return; var (x, y, w, h) = _side(o.W / o.K, o.H / o.K, _home); float k = Math.Min(o.K, h * o.K / MatchGrid.ManH); Place(o.X + x * o.K, o.Y + y * o.K, w * o.K, h * o.K, k); }
+
     internal void Place(float x, float y, float w, float h, float k)
     {
         var s = Host.style; s.left = x; s.top = y; s.width = w; s.height = h; if (w == _w && h == _h && k == _k) return;
@@ -58,6 +64,7 @@ internal sealed class StageCard
         _step = 0;
         if (menu != _menu) { _menu = menu; _new = true; }
         if (!_new && (stage.Version != _heard && now > _at + 0.3f || _marked && now > _at + 1)) _new = true;
+        if (_over != null && Man(m) is { } whose && whose.Home != _home) { _home = whose.Home; Lay(); _new = true; }
         if (_new)
         {
             _new = _marked = false; _heard = stage.Version; _at = now;
@@ -75,7 +82,8 @@ internal sealed class StageCard
         if (Man(m) is not { } man) return null;
         // his season before there is a match to speak of; what he was opened on, or was asked for, stays
         if (_fresh && !_chosen) _season = MatchStage.Early(m.F, man);
-        _fresh = false; return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
+        _fresh = false; if (_over != null) return MatchGrid.Man(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
+        return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
     }
 }
 

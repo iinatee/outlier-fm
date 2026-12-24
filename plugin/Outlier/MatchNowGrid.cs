@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Il2CppInterop.Runtime;
+using SI.Bindable;
+using SI.UI;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// The match on one grid (MatchGrid*.cs) on the screen; [Views] MatchGrid. The page itself stands where that of 0.22 stood and is lived on the same way
+// (MatchNow.cs). Here is what it has besides: which of its panels a new figure belongs to, the two panels beside a highlight, the squad and the bench over
+// FM's own squad bar, and what is pressed on them.
+//
+//  * FM's squad bar stays under ours, whole and alive: its button makes it low and high, its menus are opened, and it is what is seen the moment ours has a
+//    fault, no room or nobody to show. Ours is laid exactly over it, so nothing of FM's page moves.
+//  * The panels beside a highlight are as large as they look: what lies between them is FM's, for the mouse too.
+internal static partial class MatchNow
+{
+    internal static readonly string[] MoreParts = { "scores", "squad", "set" };
+    private static GridState _state;                                          // what is chosen on it stays so in the next match
+    private static void Keep(Match m) { _state ??= new GridState(); _state.Menu = _state.Open = ""; m.Stage.F.Grid = _state; }
+
+    private sealed class Layer
+    {
+        public VisualElement Host; public ClubView View; public Bx Page; public bool Seen, New; public float At, X, Y, W, H, K; public string Key;
+        public void End() { try { View?.Dispose(); Host?.RemoveFromHierarchy(); } catch { } View = null; Host = null; }
+        public void Show(bool on) { if (Host == null || on == Seen) return; Seen = on; Host.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
+        public bool Place(float x, float y, float w, float h, float k)
+        {
+            if (Math.Abs(x - X) < 0.5f && Math.Abs(y - Y) < 0.5f && Math.Abs(w - W) < 0.5f && Math.Abs(h - H) < 0.5f && k == K) return false;
+            (X, Y, W, H, K) = (x, y, w, h, k); var s = Host.style; s.left = x; s.top = y; s.width = w; s.height = h; View.Zoom = k; return New = true;
+        }
+    }
+    private sealed class GridHost
+    {
+        public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided;      // Again: something was chosen: the whole page looks at itself again
+        public readonly Layer Strip = new(), Left = new(), Right = new(); public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
+        public VisualElement Bar; public readonly List<object> Kept = new();
+        public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = true; }
+        public void End() { foreach (var l in new[] { Strip, Left, Right }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; }
+    }
+    // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
+    private static readonly string[] Everyone = { "hteam", "ateam", "best" };
+    private static string[] Of(string raw) => raw switch
+    {
+        "band" => new[] { "mom", "events", "live" }, "pitch" => new[] { "hteam", "ateam", "hshape", "ashape", "hnet", "anet", "hheat", "aheat" }, "best" or "watch" => Everyone, "stats" => new[] { "stats" }, "shots" => new[] { "hshots", "ashots" },
+        "table" => new[] { "table" }, "advice" => new[] { "advice" }, "scores" => new[] { "scores" }, _ => Array.Empty<string>()
+    };
+
+    // What has come since: once for all of the grid's pages. While Tactics lies over them it asks first, and passes it on (News)
+    private static void Drain(Page p, Match m)
+    {
+        if (Covered) return; bool any = false; foreach (string k in MatchStage.Parts) if (m.New.Remove(k)) { if (k == "table") Rows(m); p.Grid.Take(k); any = true; }
+        foreach (string k in MoreParts) if (m.New.Remove(k)) p.Grid.Take(k); if (any) p.Card?.Mark();
+    }
+
+    // The page: one of its panels a frame, the one that has waited longest for its turn; at once where something was chosen on it
+    private static void Grids(Page p, Match m, float now)
+    {
+        var g = p.Grid; var f = m.Stage.F; float w = p.W / p.K, h = p.H / p.K;
+        if (g.Again) { g.Again = false; p.View.Show(MatchGrid.Build(f, w, h).Zoom(p.K)); return; }
+        foreach (string k in MatchGrid.Parts)
+        {
+            if (!g.New.Contains(k) || now < g.Due.GetValueOrDefault(k)) continue; g.New.Remove(k); g.Due[k] = now + (k == "advice" ? 0.3f : k is "hteam" or "ateam" ? 1.5f : 1f); if (p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K))) break;
+        }
+    }
+    private static void Redraw(Page p) { if (p.Grid is not { } g) return; g.Again = g.Strip.New = g.Left.New = g.Right.New = true; g.Strip.At = g.Left.At = g.Right.At = 0; }
+
+    private static Layer Made(Page p, Layer l, string name, Action<string> pressed, VisualElement before)
+    {
+        if (l.Host == null)
+        {
+            BlackBox.Made(Part); var e = l.Host = new VisualElement { name = name, pickingMode = PickingMode.Position }; var s = e.style; s.position = Position.Absolute; s.overflow = Overflow.Hidden; s.display = DisplayStyle.None; ClubStage.Dress(e);
+            l.View = new ClubView(name + "-view", Part, pressed); e.Add(l.View.Root); l.Seen = false; l.X = l.W = float.NaN;
+        }
+        if (l.Host.hierarchy.parent?.Pointer != p.Root.Pointer) { if (before != null) l.Host.PlaceBehindIn(p.Root, before); else p.Root.hierarchy.Add(l.Host); }
+        return l;
+    }
+    private static void PlaceBehindIn(this VisualElement e, VisualElement root, VisualElement before) { for (int i = 0; i < root.hierarchy.childCount; i++) if (before != null && root.hierarchy[i].Pointer == before.Pointer) { root.hierarchy.Insert(i, e); return; } root.hierarchy.Add(e); }
+
+    // ---- your squad and your bench, over FM's squad bar ----------------------------------------------------------------------------------------------------------------
+
+    private static void Strip(Page p, Match m, Foot f, float now)
+    {
+        if (p.Flat) return; p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
+        var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
+        float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= w >= MatchGrid.LeastW * 0.8f && h is > 26 and < 140;
+        if (!there) { Aside(g, false); l.Show(false); return; }
+        if (w < MatchGrid.LeastW) { k *= w / MatchGrid.LeastW; w = MatchGrid.LeastW; h = at.height / k; }
+        if (l.Host == null)
+        {
+            Made(p, l, "olr-match-strip", what => { if (_p == p && _m is { } q && !Chosen(p, q, what) && what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); }, null);
+            // the right button: FM's own menu of him, as on FM's bar
+            Action<PointerDownEvent> right = e => { try { if (e.button == 1 && _p == p && l.Page != null && Hit(l.Page, l.Host.WorldToLocal(e.position)) is { } id && _m?.F.Man(id[4..]) is { } man) { e.StopPropagation(); Tell(p, man.No, -1, "his menu"); } } catch (Exception x) { Note("the strip: " + Hover.FirstLine(x.Message)); } };
+            var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(right); g.Kept.Add(right); g.Kept.Add(d); l.Host.RegisterCallback(d, TrickleDown.TrickleDown);
+        }
+        // over FM's foot, under the card and the button that skips a replay
+        if (l.Host.hierarchy.parent?.Pointer != p.Root.Pointer) l.Host.PlaceBehindIn(p.Root, null);
+        foreach (var over in new[] { p.Card?.Host, p.Foot?.Host }) if (over?.hierarchy.parent?.Pointer == p.Root.Pointer && p.Root.hierarchy.IndexOf(over) < p.Root.hierarchy.IndexOf(l.Host)) { p.Root.hierarchy.Remove(l.Host); l.Host.PlaceBehindIn(p.Root, over); }
+        bool moved = l.Place(0, at.y - all.y, all.width, at.height, k);
+        if (l.New && now >= l.At) { l.New = false; l.At = now + 1f; l.Page = MatchGrid.Strip(m.Stage.F, w, h).Zoom(k); l.View.Show(l.Page); }
+        bool done = l.View.Pump(3); if (!done) return;
+        if (!g.Told) { g.Told = true; Note($"your squad and bench over FM's bar: {w:0} x {h:0} at {at.y - all.y:0} ({us.Men.Count} and {us.Rest.Count}, {m.F.Subs} changes and {m.F.Stops} stoppages left)"); }
+        l.Show(true); Aside(g, true, bar);
+    }
+    // FM's bar out of sight under ours. Its menus open out of it: they are to be seen, so it comes back under ours while one is open
+    private static void Aside(GridHost g, bool away, VisualElement bar = null)
+    {
+        if (away && _tell is { Type: not 0 }) { _menuAt = _tell.Menu; away = false; } else if (away && _menuAt != null) { if (_menuAt.panel != null && _menuAt.IsOpen) away = false; else _menuAt = null; }
+        if (g.Bar != null && (g.Bar.panel == null || bar != null && g.Bar.Pointer != bar.Pointer)) { if (g.Under && g.Bar.panel != null) g.Bar.style.opacity = StyleKeyword.Null; g.Under = false; g.Bar = null; }
+        if (bar != null) g.Bar = bar; if (g.Bar == null || away == g.Under) return;
+        g.Under = away; g.Bar.style.opacity = away ? 0f : StyleKeyword.Null;
+    }
+    private static SIDropdown _menuAt;
+    // Whose cell is there: "man:0:9"
+    private static string Hit(Bx b, Vector2 at)
+    {
+        for (int i = (b.Kids?.Count ?? 0) - 1; i >= 0; i--) { var k = b.Kids[i]; if (at.x >= k.X && at.x < k.X + k.W && at.y >= k.Y && at.y < k.Y + k.H) return k.Do?.StartsWith("man:", StringComparison.Ordinal) == true ? k.Do : Hit(k, new Vector2(at.x - k.X, at.y - k.Y)); } return null;
+    }
+    // FM's own button for it: FM keeps which it is, and moves its page
+    private static void Fold(Page p)
+    {
+        var bar = p.Foot?.Squad; SIButton b = null; void Look(VisualElement e, int deep) { if (b != null || deep > 30 || e.resolvedStyle.display == DisplayStyle.None) return; if (e.name == "SIButton_Collapse" && e.TryCast<SIButton>() is { } q && q.areAncestorsAndSelfDisplayed) { b = q; return; } for (int i = 0; i < e.hierarchy.childCount; i++) Look(e.hierarchy[i], deep + 1); }
+        if (bar?.panel != null) Look(bar, 0); if (b == null) { Note("no button of FM's to fold its squad bar"); return; } b.SimulateButtonClick(false); if (p.Grid != null) { p.Grid.Strip.New = true; p.Grid.Strip.At = 0; }
+    }
+
+    // ---- beside a highlight -----------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Beside(Page p, Match m, float now)
+    {
+        if (p.Grid is not { } g || p.Flat || !m.Sides) return; var f = m.Stage.F; bool alone = !p.Shown && !Covered && m.F.Known && MatchMode.Live && p.Tiles?.panel != null && !p.Tiles.areAncestorsAndSelfDisplayed && !m.Replay && p.Root.areAncestorsAndSelfDisplayed;
+        if (!alone) { g.Alone = -1; g.Left.Show(false); g.Right.Show(false); return; }
+        if (g.Alone < 0) { g.Alone = now; g.Left.New = g.Right.New = true; g.Left.At = g.Right.At = 0; } if (now - g.Alone < 0.15f) return;      // between two of FM's screens there is nothing to stand beside
+        if (f.Grid.Left == "set" && !f.Grid.HideLeft) { g.Set ??= new MatchSet(p.Panel, Part); if (g.Set.Tick(now, f, f.Waits)) { g.Left.New = true; g.Left.At = 0; f.Waiting = string.Join(", ", SetRule.Waits(f.Set)); } }
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), y = p.W > 0 ? p.Y : 48 * k, bar = p.Foot?.Squad?.panel != null ? p.Foot.Squad.worldBound.y - all.y - 44 * k : all.height - 150 * k; float h = p.W > 0 ? Math.Min(p.H, bar - y) : bar - y; k = Math.Min(k, h / MatchGrid.LeastH); if (!(k >= 0.6f) || all.width / k < 1900) { g.Left.Show(false); g.Right.Show(false); return; }
+        foreach (bool left in new[] { true, false })
+        {
+            var l = left ? g.Left : g.Right; Made(p, l, left ? "olr-match-left" : "olr-match-right", what => { if (_p == p && _m is { } q && !Chosen(p, q, what)) { if (what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); else Clicked(p, what); } }, p.Root.Q("FooterContainer", (string)null));
+            var (x, sy, w, sh) = MatchGrid.SideAt(f.Grid, left, all.width / k, h / k); l.Place(x * k, y + sy * k, w * k, sh * k, k);
+            // once in a second and a half, a tile or two a frame: the match itself moves beside it
+            if (l.New && now >= l.At) { l.New = false; l.At = now + 1.5f; l.View.Show(MatchGrid.SidePage(f, left, w, sh).Zoom(k)); }
+            if (l.View.Pump(l.Seen ? 1.2 : 3)) l.Show(true);
+        }
+        if (!g.Sided) { g.Sided = true; Note($"beside a highlight: {(now - g.Alone) * 1000:0} ms after it began, drawn {k:0.000} times as large"); }
+    }
+
+    // ---- what is pressed ---------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // What is chosen on any of the grid's pages, Tactics among them. True: it was for this
+    internal static bool Choose(Match m, string what)
+    {
+        var s = m.Stage.F.Grid; var q = what.Split(':');
+        switch (q[0])
+        {
+            case "side": return true;
+            case "menu": if (q.Length > 1 && q[1] == "stay") return true; s.Menu = q.Length < 2 || q[1] == "" || q[1] == s.Menu ? "" : q[1]; return true;
+            case "ins": s.Menu = s.Menu == what ? "" : what; return true;
+            case "set" when q.Length == 3 && int.TryParse(q[1], out int side) && int.TryParse(q[2], out int i): s.Menu = ""; if (i >= MatchGrid.Sets.Length) { s.Roles = true; return true; } s.Roles = false; s.Set[side] = i; m.MoreOf = default; m.MoreAt = -100; return true;
+            case "live": s.Totals = q[^1] == "stats"; return true;
+            case "phase": s.Out = q[^1] == "out"; s.Menu = ""; return true;
+            case "tab": s.Menu = ""; if (MatchGrid.LeftTabs.Contains(q[^1])) s.Left = q[^1]; else s.Right = q[^1]; return true;
+            case "hide": s.Menu = ""; if (q[^1] == "left") s.HideLeft = !s.HideLeft; else s.HideRight = !s.HideRight; return true;
+        }
+        return false;
+    }
+    private static bool Chosen(Page p, Match m, string what)
+    {
+        if (what.StartsWith("choose:", StringComparison.Ordinal) && what.Split(':') is { Length: 3 } c && int.TryParse(c[1], out int i) && int.TryParse(c[2], out int to)) { m.Stage.F.Grid.Menu = ""; p.Grid?.Set?.Choose(i, to); Redraw(p); return true; }
+        switch (what)
+        {
+            case "strip": Fold(p); return true;
+            case "tactics": if (There(p, "tactic") is { } t) t.SimulateButtonClick(false); else Note("no button for Tactics"); return true;
+            case "undo":
+            {
+                var icon = p.Panel.Q(null, "ui-concepts-delete_small"); SIButton b = null; for (var e = icon; e != null && b == null; e = e.hierarchy.parent) b = e.TryCast<SIButton>(); if (b != null && b.areAncestorsAndSelfDisplayed) b.SimulateButtonClick(false); else Note("FM has no button to undo here"); return true;
+            }
+        }
+        if (!Choose(m, what)) return false; if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
+    }
+}

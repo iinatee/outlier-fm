@@ -22,6 +22,8 @@ namespace Outlier;
 //    place (the arrow beside his name), a role is chosen in FM's own list of roles, which is opened under our button.
 //  * It never empties: what FM hasn't said yet, or says no more for a moment, stays as it was (NowBook), and each part is changed in place.
 //  * Off, too little room, a fault: FM's table as 0.19 has it (MatchTable.cs).
+//  * On the grid ([Views] MatchGrid; MatchGridShape.cs) the lists are replaced by every instruction and the match's own figures: FM's lists of choices for them
+//    are read and pressed by MatchSet.cs. Too little room for that, or a fault in it: the two lists as before.
 // [Views] TacticsPage. Log: "matchshape:".
 internal static class MatchShape
 {
@@ -49,8 +51,22 @@ internal static class MatchShape
     {
         public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public MatchLift Lift; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
         public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public bool Grid, Again; public MatchSet Set;                          // Grid: MatchGrid's page rather than MatchShapePlan's; Again: something was chosen on it
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
+
+    private static (string What, int Frame) _shut; private static bool _gridOff;
+    private static bool GridOn => MatchNow.GridOn && !_gridOff;
+    // Either of the two pages, whole or one part of it
+    private static Bx Whole(Page p, State s, float w, float h) => p.Grid ? MatchGrid.ShapePage(s.F, s.M.Stage.F, w, h) : MatchShapePlan.Build(s.F, w, h);
+    private static Bx One(Page p, State s, string k, float w, float h) => p.Grid ? MatchGrid.ShapePart(s.F, s.M.Stage.F, k, w, h) : MatchShapePlan.Part(s.F, k, w, h);
+    // What the match page and the page before call their parts, in this one's
+    private static string[] Here(string raw) => raw switch
+    {
+        "left" => new[] { "seats", "worth" }, "eleven" => new[] { "own" }, "bench" => new[] { "seats" }, "band" => new[] { "mom", "events" }, "pitch" => new[] { "own", "net", "heat" }, "best" or "squad" => new[] { "own", "seats" }, "advice" => new[] { "dugout" },
+        "set" => new[] { "in", "out", "menu" }, "worth" or "work" or "stats" or "shots" => new[] { raw }, _ => Array.Empty<string>()
+    };
+    private static readonly HashSet<string> Fresh = new();
 
     private static Page _p; private static State _s; private static bool _broken; private static int _faults, _notes, _blinks, _small;
     private static void Note(string s) { if (_notes++ < 160) Out.Line($"{Part}: {s}"); }
@@ -81,7 +97,7 @@ internal static class MatchShape
         p.Undo.Clear();
         p.PH = p.NavAt = 0; p.Dressed = false; p.Col = 0; p.OverAt = -1; p.Grass = p.Frames = null; p.Tiles.Clear(); p.PitchN = 0; p.SmallAt = -1; p.Nav = p.NavL = p.NavR = null; try { p.Under?.Dispose(); } catch { } try { p.Band?.RemoveFromHierarchy(); } catch { } p.Under = null; p.Band = null; p.Heard = -1; p.BandAt = ""; _band = null; p.Hid = false; p.Moved = Vector2.zero; p.TweaksOut = null;
         foreach (var e in new VisualElement[] { p.Host, p.Who }) try { e?.RemoveFromHierarchy(); } catch { }
-        p.View = null; p.Card = null; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = p.Far = false; p.Still = 0;
+        p.View = null; p.Card = null; p.Set = null; p.Grid = p.Again = false; p.Host = null; p.Who = null; p.Told = null; p.Shown = p.Built = p.Far = false; p.Still = 0;
     }
 
     public static void Tick(float now)
@@ -110,6 +126,7 @@ internal static class MatchShape
         }
         catch (Exception e)
         {
+            if (p.Grid && _p == p) { _gridOff = true; Note($"the grid is off for this session: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Take(p); p.Since = now; return; }
             _broken = ++_faults >= ClubStage.MaxFaults;
             Note($"{(_broken ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Leave();
         }
@@ -310,8 +327,9 @@ internal static class MatchShape
         float x = pitch.xMax - all.x + gap, y = pitch.y - all.y, w = table.xMax - pitch.xMax - gap, h = p.PH;
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.Since > Patient && p.Host == null) { Note("no room given"); Leave(); } return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y)) return;
-        float k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchShapePlan.MinW, h / MatchShapePlan.NeedH));
-        if (k < 0.8f || !MatchShapePlan.Fits(w / k + 0.5f, h / k + 0.5f))
+        float k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchGrid.ShapeW, h / MatchGrid.ShapeH)); bool grid = GridOn && k >= 0.8f && MatchGrid.ShapeFits(w / k + 0.5f, h / k + 0.5f);
+        if (!grid) k = Math.Min(MatchTool.Grown(all.height), Math.Min(w / MatchShapePlan.MinW, h / MatchShapePlan.NeedH));
+        if (!grid && k < 0.8f || !grid && !MatchShapePlan.Fits(w / k + 0.5f, h / k + 0.5f))
         {
             // FM lays its page out in steps: one of them had 429 units for ours, a tenth of a second after 2453, and 0.20 gave the page up for good on it
             if (p.SmallAt < 0) { p.SmallAt = now; if (_small++ < 6) Note($"{w:0} x {h:0} beside a pitch {pitch.width:0} wide is too little room: waiting for FM's page to settle"); }
@@ -323,17 +341,17 @@ internal static class MatchShape
         // at each step (0.22.0 drew it four times at an opening, the last one after it was shown)
         if (p.Host == null)
         {
-            if (p.Wide != MatchShapePlan.Wide(w / k)) { p.Wide = !p.Wide; p.NavAt = 0; }
+            if (p.Wide != (grid || MatchShapePlan.Wide(w / k))) { p.Wide = !p.Wide; p.NavAt = 0; }
             bool same = p.Still > 0 && Set(w, p.W) && Set(h, p.H) && Set(x, p.X) && Set(y, p.Y) && p.Lift is not { Rests: false };
             p.X = x; p.Y = y; p.W = w; p.H = h; if (same) p.Still++; else { p.Still = 1; p.RoomAt = now; }
             if (!ShapeRule.Drawn(p.Still, now - p.Since)) { p.NextRoom = 0; return; }
         }
         else p.RoomAt = now;
-        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Wide != MatchShapePlan.Wide(w / k)) { p.Wide = !p.Wide; p.NavAt = 0; }
+        p.X = x; p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Wide != (grid || MatchShapePlan.Wide(w / k))) { p.Wide = !p.Wide; p.NavAt = 0; }
         if (p.Host == null) Mount(p);
-        var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, all.width, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
-        p.View.Zoom = k; p.View.Show(MatchShapePlan.Build(s.F, w / k, h / k).Zoom(k)); s.New.Clear(); if (!p.Shown) p.Built = false; p.Card.Shut();
-        if (_blinks < 3) Note($"{w:0} x {h:0} at {x:0},{y:0}: drawn {k:0.000} times as large");
+        var a = p.Host.style; a.left = x; a.top = y; a.width = w; a.height = h; p.Grid = grid; if (grid) p.Card.Beside(x, y, w, h, k, MatchGrid.ShapeCard); else { p.Card.Whole(); p.Card.Place(0, 0, all.width, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8))); }
+        p.View.Zoom = k; p.View.Show(Whole(p, s, w / k, h / k).Zoom(k)); s.New.Clear(); if (!p.Shown) p.Built = false; p.Card.Shut();
+        if (_blinks < 3) Note($"{w:0} x {h:0} at {x:0},{y:0}: drawn {k:0.000} times as large{(grid ? ", on the grid" : "")}");
     }
 
     private static void Mount(Page p)
@@ -440,6 +458,11 @@ internal static class MatchShape
     {
         var m = s.M; var f = s.F; long until = Idle.ForPage(p.Shown ? 1.5 : 4); s.Tweaks?.Pump(until); Standing(p, s, now, until); Places(s, now, until);
         if (There(p) && MatchNow.Over(m, p.Card?.Open ?? "", now)) { s.Mark(MatchShapePlan.Parts); p.Card?.Mark(); }
+        if (p.Grid && There(p))
+        {
+            Fresh.Clear(); MatchNow.News(m, Fresh); foreach (string k in Fresh) s.New.Add(k); if (Fresh.Count > 0) p.Card?.Mark(); var g = m.Stage.F; string open = p.Card?.Open ?? ""; if (g.Grid.Open != open) { g.Grid.Open = open; Soon(s, "eleven", "bench"); }
+            p.Set ??= new MatchSet(p.Panel, Part); if (p.Set.Tick(now, g, f.Waits)) { g.Waiting = string.Join(", ", SetRule.Waits(g.Set)); Soon(s, "set"); }
+        }
         // the places before the first change: FM says that changes wait a moment before or after it has moved the men
         if (f.Waits || !f.Known || ShapeRule.Moving(f)) s.StillAt = -1; else if (s.StillAt < 0) s.StillAt = now; else if (now - s.StillAt > 0.4f) foreach (var q in f.Men) if (q.Slot > ShapeMan.Unsaid) q.Held = q.Slot;
         if (f.TweakN != s.Asked) { s.Asked = f.TweakN; Tweaks(s); }
@@ -561,7 +584,7 @@ internal static class MatchShape
             var r = rows.hierarchy[i]; if (r.resolvedStyle.display == DisplayStyle.None || s.F.Of(Number(r, man)) is not { } m) continue;
             string Letters(string id) => Cell(r, cols, id) is { } c && First(c, e => e.TryCast<SIButton>() != null) is { } b && b.areAncestorsAndSelfDisplayed && First(b, e => e.TryCast<TextElement>() is { } x && !string.IsNullOrWhiteSpace(x.text))?.TryCast<TextElement>() is { } t ? NowRule.Plain(t.text) : "";
             string with = Letters("ip-role"), without = Letters("oop-role"); if (one is { } phase) { if (phase) with = Letters("picked-role"); else without = Letters("picked-role"); }
-            if (with != "" && with != m.With) { m.With = with; other = true; } if (without != "" && without != m.Without) { m.Without = without; other = true; }
+            if (with != "" && with != m.With) { m.With = m.M.Role = with; other = true; } if (without != "" && without != m.Without) { m.Without = without; other = true; }
         }
         if (other) s.Mark("eleven");
     }
@@ -570,17 +593,19 @@ internal static class MatchShape
 
     private static void Paint(Page p, State s, float now)
     {
-        bool done = p.View.Pump(p.Shown ? 2 : 6);
-        if (!p.Built) { if (done && s.F.Known) { p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } else if (done && s.New.Count > 0) { s.New.Clear(); p.View.Show(MatchShapePlan.Build(s.F, p.W / p.K, p.H / p.K).Zoom(p.K)); } return; }
+        bool done = p.View.Pump(p.Shown ? 2 : 6); if (p.Built && p.Again) { p.Again = false; s.New.Clear(); p.View.Show(Whole(p, s, p.W / p.K, p.H / p.K).Zoom(p.K)); return; }
+        if (!p.Built) { if (done && s.F.Known) { p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } else if (done && s.New.Count > 0) { s.New.Clear(); p.View.Show(Whole(p, s, p.W / p.K, p.H / p.K).Zoom(p.K)); } return; }
         if (done && p.Shown)
-            foreach (string k in MatchShapePlan.Parts)
+            foreach (string k in p.Grid ? Translated(s) : MatchShapePlan.Parts)
             {
                 if (!s.New.Contains(k) || now < s.Due.GetValueOrDefault(k)) continue;
                 s.New.Remove(k); s.Due[k] = now + (s.F.Waits ? 0.2f : 0.5f);
-                if (MatchShapePlan.Part(s.F, k, p.W / p.K, p.H / p.K) is { } part && p.View.Renew(part.Zoom(p.K))) break;
+                if (One(p, s, k, p.W / p.K, p.H / p.K) is { } part && p.View.Renew(part.Zoom(p.K))) break;
             }
         p.Card.Tick(s.M, now, false);
     }
+
+    private static string[] Translated(State s) { foreach (string raw in s.New.Where(k => Array.IndexOf(MatchGrid.ShapeParts, k) < 0).ToList()) { s.New.Remove(raw); foreach (string k in Here(raw)) s.New.Add(k); } return MatchGrid.ShapeParts; }
 
     // What waits, in the bar beside FM's Cancel, Undo and Confirm
     private static void Waits(Page p, State s)
@@ -598,6 +623,14 @@ internal static class MatchShape
     {
         if (_p != p || _s is not { } s) return;
         if (_drag is { On: false } held && what.StartsWith("man:")) { held.Then = what; return; }          // it may be the start of a drag
+        if (p.Grid)
+        {
+            var g = s.M.Stage.F.Grid;
+            if (what.StartsWith("tip:")) { MatchNow.Answer(what); return; }
+            if (what.StartsWith("choose:") && what.Split(':') is { Length: 3 } c && int.TryParse(c[1], out int i) && int.TryParse(c[2], out int to)) { g.Menu = ""; p.Set?.Choose(i, to); p.Again = true; return; }
+            if (MatchNow.Choose(s.M, what)) { p.Again = true; return; }
+            if (what.StartsWith("man:") && (p.Card.Open == what || _shut == (what, Time.frameCount))) { p.Card.Shut(); return; }
+        }
         var q = what.Split(':'); int N(int i) => i < q.Length && int.TryParse(q[i], out int n) ? n : -1;
         switch (q[0])
         {
@@ -611,7 +644,7 @@ internal static class MatchShape
                 break;
         }
     }
-    private static void Soon(State s, params string[] parts) { foreach (string k in parts) { s.New.Add(k); s.Due.Remove(k); } }
+    private static void Soon(State s, params string[] parts) { foreach (string k in parts) { s.New.Add(k); s.Due.Remove(k); if (_p is { Grid: true }) foreach (string h in Here(k)) s.Due.Remove(h); } }
 
     // A swap is a drag of FM's own, from the row of the one who comes on to the other's place on the pitch. Its list of who takes a man's place (to 0.21.6) has the few
     // who suit it best and no more, and says nothing of whom a line is about
@@ -693,7 +726,7 @@ internal static class MatchShape
             return;
         }
         var row = RowOf(p, c.No, out var cols); c.Menu = row == null ? null : Menu(Cell(row, cols, c.With ? "ip-role" : "oop-role", "picked-role"));
-        if (c.Menu == null || MatchShapePlan.RoleAt(s.F, c.No, c.With, p.W / p.K, p.H / p.K) is not { } at) { if (now - c.From > 1f) { Note($"no list of roles for {c.No} ({Looks(p)})"); Done(); } return; }
+        if (c.Menu == null || (p.Grid ? MatchGrid.RoleField(s.F, s.M.Stage.F, c.No, c.With, p.W / p.K, p.H / p.K) : MatchShapePlan.RoleAt(s.F, c.No, c.With, p.W / p.K, p.H / p.K)) is not { } at) { if (now - c.From > 1f) { Note($"no list of roles for {c.No} ({Looks(p)})"); Done(); } return; }
         var o = p.Host.worldBound; Under(p, c, new Vector2(o.x + (at.X + at.W / 2) * p.K, o.y + (at.Y + at.H / 2) * p.K));
     }
     private static void Under(Page p, Choice c, Vector2 to)
@@ -721,6 +754,8 @@ internal static class MatchShape
             var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); Kept.Add(safe); Kept.Add(d);
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); Kept.Remove(safe); Kept.Remove(d); });
         }
+        // his page stands beside the others here: a press next to it puts it away
+        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position)) { _shut = (p.Card.Open, Time.frameCount); p.Card.Shut(); } });
         Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Card.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
@@ -735,7 +770,8 @@ internal static class MatchShape
     private static (ShapeMan Man, bool Bench)? At(Page p, Vector3 at)
     {
         if (_s == null || p.Host == null) return null;
-        var o = p.Host.worldBound; return MatchShapePlan.RowAt(_s.F, (at.x - o.x) / p.K, (at.y - o.y) / p.K, p.W / p.K, p.H / p.K);
+        var o = p.Host.worldBound; if (p.Grid) return _s.M.Stage.F.Grid.Menu != "" ? null : MatchGrid.ShapeMan(_s.F, _s.M.Stage.F, (at.x - o.x) / p.K, (at.y - o.y) / p.K, p.W / p.K, p.H / p.K);
+        return MatchShapePlan.RowAt(_s.F, (at.x - o.x) / p.K, (at.y - o.y) / p.K, p.W / p.K, p.H / p.K);
     }
 
     private static void Dragged(Page p, Vector3 at, int buttons)

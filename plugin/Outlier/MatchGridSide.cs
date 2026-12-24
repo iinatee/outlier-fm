@@ -22,21 +22,21 @@ internal static partial class MatchGrid
     {
         var page = new Bx { W = w, H = h }; var g = f.Grid; string key = left ? "left" : "right", on = left ? g.Left : g.Right; bool ours = f.Now.OursHome;
         if (left ? g.HideLeft : g.HideRight) { var s = Panel(page, key, 0, 0, w, h); s.Do = "hide:" + key; s.Lit = true; s.TipTitle = left ? "Show tactics" : "Show the match"; s.Tip = new(); Aside(s, (w - 2 - 20) / 2, (h - 2 - 16) / 2, left, false, Ink); return page; }
-        var t = Panel(page, key, 0, 0, w, h); float iw = w - 2, ih = h - 2; t.Do = "side"; var tabs = left ? LeftTabs : RightTabs; float x = 0, room = iw - 42; var names = tabs.Select(q => Tab(f, q)).ToArray(); float z = 14.5f, pad = 26; while (z > 11.5f && names.Sum(n => Wide(n, z) + pad) > room) { z -= 0.5f; pad -= 2; }
+        var t = Panel(page, "ground", 0, 0, w, h); float iw = w - 2, ih = h - 2; t.Do = "side"; var tabs = left ? LeftTabs : RightTabs; float x = 0, room = iw - 42; var names = tabs.Select(q => Tab(f, q)).ToArray(); float z = 14.5f, pad = 26; while (z > 11.5f && names.Sum(n => Wide(n, z) + pad) > room) { z -= 0.5f; pad -= 2; }
         if (names.Sum(n => Wide(n, z) + pad) > room) for (int i = 0; i < names.Length; i++) if (tabs[i] is "us" or "them") names[i] = tabs[i] == "us" ? "Us" : "Them";
         for (int i = 0; i < tabs.Length; i++) { float tw = R(Wide(names[i], z) + pad); bool lit = tabs[i] == on; var b = t.Add(new Bx { X = x, W = tw, H = TabH, Do = "tab:" + tabs[i], Lit = true, Fill = lit ? Field : Back, FillA = lit ? 0.55f : 0 }); if (lit) b.Add(new Bx { Y = TabH - 2, W = tw, H = 2, Fill = 0x7FA9D6 }); T(b, 0, 17 - z * 0.72f, tw, names[i], z, lit ? White : Soft, false, 0); x += tw; }
         var hide = t.Add(new Bx { X = iw - 40, W = 40, H = TabH, Do = "hide:" + key, Lit = true, TipTitle = "Hide this panel", Tip = new() }); Aside(hide, 10, (TabH - 16) / 2, left, true, Soft); Hr(t, 0, TabH, iw);
         float top = TabH + 2, high = ih - top; if (g.Menu != "" && MenuIn(f, left, w, h) is { } menu) page.Add(menu);
         switch (on)
         {
-            case "shape": Pitch(t, f, top, iw, high); break;
+            case "shape": Pitch(page, t, f, top, iw, high); break;
             case "set": Told(t, f, top, iw, high); break;
-            case "them": Club(t, f, !ours, top, iw, high); break;
-            case "us": Club(t, f, ours, top, iw, high); break;
-            case "match": { float mom = R(high * 0.215f), st = R(high * 0.46f); Put(t, f, "mom", 0, top, iw, mom); Put(t, f, "stats", 0, top + mom, iw, st); Put(t, f, "events", 0, top + mom + st, iw, high - mom - st); break; }
-            case "maps": { const float hh = 34; float cw = iw / 2, rh = (high - hh) / 3; foreach (bool home in new[] { true, false }) { float cx = home ? 0 : cw; var team = f.Now.Of(home).Team; Crest(t, cx + 12, top + hh / 2, 20, team); Club(t, cx + 40, top + hh / 2, cw - 50, team, 15, White); int i = 0; foreach (string q in new[] { "shots", "heat", "net" }) Put(t, f, (home ? "h" : "a") + q, cx, top + hh + rh * i++, cw, rh); } Hr(t, 0, top + hh - 1, iw); break; }
-            case "table": Put(t, f, "table", 0, top, iw, high); break;
-            default: { int n = Math.Max(3, f.Now.Scores.Count); float sh = Math.Min(high * 0.62f, HeadH + n * 26 + 10); Put(t, f, "scores", 0, top, iw, sh); Put(t, f, "best", 0, top + sh, iw, high - sh); break; }
+            case "them": Club(page, f, !ours, top, iw, high); break;
+            case "us": Club(page, f, ours, top, iw, high); break;
+            case "match": { float mom = R(high * 0.215f), st = R(high * 0.46f); Put(page, f, "mom", 0, top, iw, mom); Put(page, f, "stats", 0, top + mom, iw, st); Put(page, f, "events", 0, top + mom + st, iw, high - mom - st); break; }
+            case "maps": { const float hh = 34; float cw = iw / 2, rh = (high - hh) / 3; foreach (bool home in new[] { true, false }) { float cx = home ? 0 : cw; var team = f.Now.Of(home).Team; Crest(t, cx + 12, top + hh / 2, 20, team); Club(t, cx + 40, top + hh / 2, cw - 50, team, 15, White); int i = 0; foreach (string q in new[] { "shots", "heat", "net" }) Put(page, f, (home ? "h" : "a") + q, cx, top + hh + rh * i++, cw, rh); } Hr(t, 0, top + hh - 1, iw); break; }
+            case "table": Put(page, f, "table", 0, top, iw, high); break;
+            default: { int n = Math.Max(3, f.Now.Scores.Count); float sh = Math.Min(high * 0.62f, HeadH + n * 26 + 10); Put(page, f, "scores", 0, top, iw, sh); Put(page, f, "best", 0, top + sh, iw, high - sh); break; }
         }
         return page;
     }
@@ -48,24 +48,23 @@ internal static partial class MatchGrid
         t.Add(new Bx { X = x, Y = y, W = 20, H = 16, Sig = $"aside{left}{open}", Draw = p => { p.Path(new[] { 3.5f, 1f, 16.5f, 1f, 18.2f, 1.8f, 19f, 3.5f, 19f, 12.5f, 18.2f, 14.2f, 16.5f, 15f, 3.5f, 15f, 1.8f, 14.2f, 1f, 12.5f, 1f, 3.5f, 1.8f, 1.8f }, c, 1, 1.5f, true); if (open) p.Rect(left ? 3.5f : 12.5f, 3.5f, 4, 9, c, 1); else p.Line(left ? 6 : 14, 4, left ? 6 : 14, 12, c, 1, 1.5f); } });
     }
 
-    // One of the page's panels as a part of this one: without its ground and edge, its names for what changes set apart from the others'
-    private static void Put(Bx t, StageFacts f, string key, float x, float y, float w, float h)
+    // One of the page's panels in this one: a tile of its own without ground and edge, so that a new figure makes no more than it again
+    private static void Put(Bx page, StageFacts f, string key, float x, float y, float w, float h)
     {
-        var s = new Bx { W = w, H = h }; Draw(s, f, key, 0, 0, w, h); var p = s.Kids[^1]; p.Key = null; p.X = x; p.Y = y; p.Fill = p.Edge = null; Apart(p, key + " "); t.Add(p);
+        Draw(page, f, key, x + 1, y + 1, w, h); var p = page.Kids[^1]; p.Key = "s-" + key; p.Fill = p.Edge = null;
     }
-    private static void Apart(Bx b, string pre) { if (b.Live != null) b.Live = pre + b.Live; if (b.Kids != null) foreach (var k in b.Kids) Apart(k, pre); }
 
     // One club: its table and its four pitches
-    private static void Club(Bx t, StageFacts f, bool home, float y, float w, float h)
+    private static void Club(Bx page, StageFacts f, bool home, float y, float w, float h)
     {
-        string c = home ? "h" : "a"; float th = R(h * 0.455f), ph = (h - th) / 2, pw = w / 2; Put(t, f, c + "team", 0, y, w, th); Hr(t, 0, y + th, w);
-        int i = 0; foreach (string q in new[] { "shape", "net", "shots", "heat" }) { Put(t, f, c + q, i % 2 * pw, y + th + i / 2 * ph, pw, ph); i++; }
+        string c = home ? "h" : "a"; float th = R(h * 0.455f), ph = (h - th) / 2, pw = w / 2; Put(page, f, c + "team", 0, y, w, th); page.Kids[^1].Add(new Bx { Y = th - 1, W = w, H = 1, Fill = Rule });
+        int i = 0; foreach (string q in new[] { "shape", "net", "shots", "heat" }) { Put(page, f, c + q, i % 2 * pw, y + th + i / 2 * ph, pw, ph); i++; }
     }
 
     // ---- your shape: as the pitch on Tactics shows it --------------------------------------------------------------------------------------------------------------
 
     private static readonly float[] Down = { 0.925f, 0.785f, 0.64f, 0.59f, 0.45f, 0.275f, 0.10f };
-    private static void Pitch(Bx t, StageFacts f, float y, float w, float h)
+    private static void Pitch(Bx page, Bx t, StageFacts f, float y, float w, float h)
     {
         const float dug = 150, foot = 44; float gx = 10, gy = y + 6, gw = w - 20, gh = h - dug - foot - 8; var s = f.Now.Of(f.Now.OursHome);
         var b = t.Add(new Bx { X = gx, Y = gy, W = gw, H = gh, Sig = "upright" }); b.Draw = p => { const int n = 12; for (int i = 0; i < n; i++) p.Rect(0, gh * i / n, gw, gh / n + 0.6f, i % 2 == 0 ? 0x1C4236u : 0x1A3E33u, 1); Upright(p, gw, gh); };
@@ -78,12 +77,12 @@ internal static partial class MatchGrid
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); c.Add(new Bx { Y = 70, W = cw, H = 3, Fill = 0x2B3846 }); c.Add(new Bx { Y = 70, W = cw * v / 100, H = 3, Fill = Condition(v), Live = "fit" + m.No }); }
         }
         if (men.Count == 0) { b.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, gh / 2 - 9.5f, gw, "Reading the match", Body, Ink, false, 0); }
-        Put(t, f, "advice", 0, y + h - foot - dug, w, dug); float by = y + h - foot, bx = 12; Hr(t, 0, by, w); Waiting(t, f, bx, by + 8, w);
+        Put(page, f, "advice", 0, y + h - foot - dug, w, dug); float by = y + h - foot, bx = 12; Hr(t, 0, by, w); Waiting(t, f, bx, by + 8, w);
     }
-    // Undo and Confirm while something waits, and the way to the whole page
+    // While the match runs FM takes every change by itself at the next break in play: there is nothing to confirm here, only to take back. And the way to the whole page
     private static void Waiting(Bx t, StageFacts f, float x, float y, float w)
     {
-        x = Press(t, x, y, "Undo", f.Waits ? "undo" : null); x = Press(t, x, y, "Confirm Changes", f.Waits ? "confirm" : null, true); float tw = Wide("Tactics", 14) + 22; Press(t, w - 12 - tw, y, "Tactics", "tactics", false, 28, tw); if (f.Waits && f.Waiting != "") ReportPlan.Fit(t, x + 4, y + 4, w - 12 - tw - x - 10, ShapeRule.Within(f.Waiting, w - 12 - tw - x - 10, 12), 13, Soft);
+        x = Press(t, x, y, "Undo", f.Waits ? "undo" : null); float tw = Wide("Tactics", 14) + 22; Press(t, w - 12 - tw, y, "Tactics", "tactics", false, 28, tw); if (f.Waits) { float room = w - 12 - tw - x - 10; ReportPlan.Fit(t, x + 4, y + 4, room, f.Waiting != "" && Wide(f.Waiting, 12) <= room ? f.Waiting : "Goes in at the next break in play", 13, Soft); }
     }
     private static void Upright(IPen p, float w, float h)
     {

@@ -29,6 +29,8 @@ internal static partial class MatchGrid
         };
     }
 
+    // His page: at the right edge, over your team and the pitches. The instructions and the match stay beside it
+    internal static (float X, float Y, float W, float H) ShapeCard(float w, float h, bool home) { float o = ShapeAt(null, "own", w, h)?.X ?? w / 2, cw = Math.Min(660, w - o); return (w - cw, 0, cw, h); }
     internal static Bx ShapePage(ShapeFacts s, StageFacts f, float w, float h) { var page = new Bx { W = w, H = h }; foreach (string k in ShapeParts) if (ShapePart(s, f, k, w, h) is { } t) page.Add(t); return page; }
     internal static Bx ShapePart(ShapeFacts s, StageFacts f, string key, float w, float h)
     {

@@ -96,7 +96,7 @@ internal static partial class MatchNow
     internal sealed class Match
     {
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
-        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public SetFor Set; public float SetAt = -1; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
+        public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public SetFor Set; public float SetAt = -1; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on
@@ -110,10 +110,10 @@ internal static partial class MatchNow
         public SideOf Of(bool home) => S[home ? 0 : 1];
         public void Mark(params string[] parts) { foreach (string p in parts) New.Add(p); }
         // everything as it is now: play has stopped, or a page of ours comes up
-        public void Hurry() { foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.Hurry(); Table?.Hurry(); foreach (var s in S) { s.Pitch?.Hurry(); s.Squad?.Hurry(); s.NetAt = -100; } }
+        public void Hurry() { foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.Hurry(); Table?.Hurry(); Scores?.Hurry(); foreach (var s in S) { s.Pitch?.Hurry(); s.Squad?.Hurry(); s.NetAt = -100; } }
         public void End()
         {
-            Stage?.End(); Set?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
+            Stage?.End(); Set?.End(); Ones?.End(); By?.End(); A.End(); Table?.End(); Scores?.End(); foreach (var p in new[] { More, When, Figures, Shots, Lists }) p?.End();
             foreach (var s in S) { s.Pitch?.End(); s.Squad?.End(); s.Heat.One?.End(); s.Heat.Who?.End(); s.Incidents?.End(); s.Owners?.End(); }
         }
     }
@@ -123,7 +123,7 @@ internal static partial class MatchNow
     {
         public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom; public FMXGMatchStoryChart Xg;
         public List<Renewed> Renew; public float SettledAt;
-        public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen;
+        public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat;
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
@@ -137,6 +137,8 @@ internal static partial class MatchNow
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
     // Ours is on the screen, the page or a player's card over a highlight: pictures, hover icons and tooltips are served in a match too then (Probe)
     internal static bool Up => _p is { } p && (p.Shown || p.Card is { Open: not "" });
+    // The page on one grid (MatchNowGrid.cs), as long as it is wanted and has had no fault
+    internal static bool GridOn => !_gridOff && Settings.On("MatchGrid"); private static bool _gridOff;
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("MatchPage");
 
     public static void Opened(VisualElement panel)
@@ -146,7 +148,7 @@ internal static partial class MatchNow
         Leave(); if (_m is { Sides: true }) _last = _m; _m?.End(); _m = null; _old = false; _blinks = 0;
         _p = new Page { Panel = panel, From = Time.realtimeSinceStartup };
     }
-    public static void NewSave() { Leave(); _m?.End(); _m = _last = null; _b = null; }
+    public static void NewSave() { Leave(); _m?.End(); _m = _last = null; _b = null; _state = null; }
     // The match has been over for a while: nothing of FM's comes back to it
     internal static bool Past(float now) => !MatchMode.Live && now - MatchMode.EndedAt > 30f;
 
@@ -158,7 +160,7 @@ internal static partial class MatchNow
     private static void Take(Page p)
     {
         try { p.View?.Dispose(); } catch { }
-        p.Card?.End(); p.Foot?.End();
+        p.Card?.End(); p.Foot?.End(); p.Grid?.End(); p.Grid = null;
         foreach (var e in new[] { p.Under, p.Host }) try { e?.RemoveFromHierarchy(); } catch { }
         if (p.Pitch?.panel != null) p.Pitch.style.visibility = StyleKeyword.Null;
         p.View = null; p.Card = null; p.Foot = null; p.Under = p.Host = null; p.Shown = p.Built = false;
@@ -183,10 +185,13 @@ internal static partial class MatchNow
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
+            if (GridOn) Beside(p, _m, now);
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now);
         }
         catch (Exception e)
         {
+            // the new page first: the one before it stands in for it
+            if (GridOn) { _gridOff = true; Note($"the grid is off for this session: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); Take(p); p.W = 0; return; }
             _broken = ++_faults >= ClubStage.MaxFaults;
             Note($"{(_broken ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
             Take(p); _old = _broken;
@@ -267,7 +272,7 @@ internal static partial class MatchNow
         float w = at.width, h = at.height, x = at.x - all.x, y = at.y - all.y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.From > Patient && p.Host == null) { Note("no room given"); _old = true; } return; }
         if (Math.Abs(w - p.W) < 0.5f && Math.Abs(h - p.H) < 0.5f && Math.Abs(x - p.X) < 0.5f && Math.Abs(y - p.Y) < 0.5f && p.Host != null) return;
-        float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / MatchStage.LeastW, h / MatchStage.LeastH));
+        bool grid = GridOn && Math.Min(w / MatchGrid.LeastW, h / MatchGrid.LeastH) >= 0.8f; float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? MatchGrid.LeastW : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
         if (k < 0.8f)
         {
             if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); }
@@ -279,18 +284,18 @@ internal static partial class MatchNow
         if (p.Host == null) Mount(p);
         foreach (var e in new[] { p.Under, p.Host }) { var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h; }
         p.View.Zoom = k;
-        var (px, py, pw, ph) = MatchStage.Hole(w / k, h / k);
+        p.Flat = !grid; if (grid) p.Grid ??= new GridHost(); else { p.Grid?.End(); p.Grid = null; } var (px, py, pw, ph) = grid ? MatchGrid.Hole(w / k, h / k) : MatchStage.Hole(w / k, h / k);
         if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; s.left = px * k + at.x - o.x; s.top = py * k + at.y - o.y; s.width = pw * k; s.height = ph * k; }
         var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
-        p.Built = false; p.View.Show(MatchStage.Build(_m.Stage.F, w / k, h / k).Zoom(k)); _m.New.Clear(); Pitched(p);
-        Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large");
+        p.Built = false; p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
+        Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large{(grid ? ", on the grid" : "")}");
     }
     // The whole screen's height, in the units of FM's page
     private static float High(Page p) => p.Root.panel?.visualTree.worldBound.height is { } high && high > 100 ? high : p.Root.worldBound.height;
     // FM's own pitch is there while it is looked at, and out of sight otherwise
     private static void Pitched(Page p)
     {
-        var v = _m.Stage.F.View == "live" ? Visibility.Visible : Visibility.Hidden;
+        var v = (p.Grid != null ? !_m.Stage.F.Grid.Totals : _m.Stage.F.View == "live") ? Visibility.Visible : Visibility.Hidden;
         p.Under.style.visibility = v; if (p.Pitch != null) p.Pitch.style.visibility = v;
     }
 
@@ -342,7 +347,7 @@ internal static partial class MatchNow
     {
         if (match == null) return;
         Fm.Release(Ask); _wait = -1;
-        var m = _m = new Match { V = match, From = now, Ours = ClubOurs.Team }; m.Book = new NowBook(m.F); m.Stage = new StageRead(m); m.Stage.F.View = _view; var a = m.A; var f = m.F;
+        var m = _m = new Match { V = match, From = now, Ours = ClubOurs.Team }; m.Book = new NowBook(m.F); m.Stage = new StageRead(m); m.Stage.F.View = _view; Keep(m); var a = m.A; var f = m.F;
         a.At = m.At = ClubAsk.PlaceOf(null, m.Ours, null, null, null, ("match", match));
         a.Ask(match, "IsHomeTeamHuman", v => f.OursHome = ClubAsk.Yes(v), false);
         a.Ask(match, "HomeTeam", v => { if (v.Get() != null) m.S[0].Team ??= Fm.Rewrap(v); }); a.Ask(match, "AwayTeam", v => { if (v.Get() != null) m.S[1].Team ??= Fm.Rewrap(v); });
@@ -415,6 +420,13 @@ internal static partial class MatchNow
             }
         }
         m.Table = new("the live table", 8f, () => m.At, (q, u, row) => Club(q, u, row, m)); m.Lists.List(v, "MatchLiveLeagueTable", l => m.Table.Come(l), m.At, 30);
+        if (GridOn)
+        {
+            m.Scores = new("the other grounds", 10f, () => m.At, (q, u, row) => { var o = new NowScore(); q.Named(row, "HomeTeam", o.Home, 0, true, null); q.Named(row, "AwayTeam", o.Away, 0, true, null); q.Text(row, "HomeTeam.ShortName", x => o.Home.Brief = x, false); q.Text(row, "AwayTeam.ShortName", x => o.Away.Brief = x, false); u.Text(row, "Result", x => o.Result = NowRule.Plain(x)); return o; });
+            m.Lists.List(v, "MatchLatestScores", l => m.Scores.Come(l), m.At, 30);
+            m.Figures.Num(v, "Tactic.SubsRemaining", n => { if (f.Subs != (int)n) { f.Subs = (int)n; m.Mark("squad"); } }); m.Figures.Num(v, "Tactic.StoppagesRemaining", n => { if (f.Stops != (int)n) { f.Stops = (int)n; m.Mark("squad"); } });
+            m.Figures.Yes(v, "Tactic.CanRevert", on => { if (m.Stage.F.Waits == on) return; m.Stage.F.Waits = on; m.Mark("set"); });
+        }
         m.Figures.Num(v, "MatchDugoutEventCount", n => { m.Tips = (int)n; m.Mark("advice"); }); m.Figures.Num(v, "MatchDugoutSelectedEventIndex", n => { m.TipAt = (int)n; m.Mark("advice"); });
         // whose advice it is: the list of it has a person to each (Team News reads it so too); those known stay until the new ones are in
         m.Lists.List(v, "MatchDugoutTimelineEvents", l =>
@@ -443,6 +455,7 @@ internal static partial class MatchNow
         a.Num(row, "SquadNumber", n => q.No = (int)n); u.Num(row, "MatchRating", n => q.Rating = n); u.Num(row, "CameOnMinute", n => q.On = n); u.Num(row, "CameOffMinute", n => q.Off = n);
         u.Num(row, "Condition", n => q.Fit = n); u.Num(row, "MatchInjuryType", n => { if (n > 0) q.Hurt = true; });
         a.Named(row, "Person", q.P, 0, true, null, v => q.Who = v); a.Text(row, "Person.ShirtName", x => q.Shirt = x);
+        if (GridOn) { a.Text(row, "Person.PositionCombinedString", x => q.Plays = NowRule.Plain(x)); u.Text(row, "BodyLanguage.InteractionBodyLanguageString", x => q.Mood = NowRule.Plain(x)); u.Num(row, "BodyLanguage.InteractionBodyLanguageLevel", n => q.MoodLevel = n); }
         return q;
     }
     private static NowRow Club(ClubAsk a, Pulse u, TypedValue row, Match m)
@@ -450,6 +463,7 @@ internal static partial class MatchNow
         var q = new NowRow();
         a.Named(row, "Team", q.Team, 0, true, null, v => { try { q.Ours = m.Ours != null && m.Ours.Equals(v); } catch { } }); a.Text(row, "Team.ShortName", x => q.Team.Brief = x, false);
         u.Num(row, "TablePosition", n => q.Place = (int)n); u.Num(row, "LeagueGamesPlayed", n => q.Played = n); u.Num(row, "LeagueGoalDifference", n => q.Diff = n); u.Num(row, "LeaguePoints", n => q.Points = n);
+        if (GridOn) { u.Num(row, "LeagueGamesWon", n => q.Won = n); u.Num(row, "LeagueGamesDrawn", n => q.Drawn = n); u.Num(row, "LeagueGamesLost", n => q.Lost = n); }
         u.Yes(row, "IsRisingUpTable", v => { if (v) q.Move = 1; else if (q.Move > 0) q.Move = 0; }); u.Yes(row, "IsFallingDownTable", v => { if (v) q.Move = -1; else if (q.Move < 0) q.Move = 0; });
         u.Num(row, "StageQualificationPlaceColorGroupId", n => q.Zone = (int)n);
         return q;
@@ -524,6 +538,7 @@ internal static partial class MatchNow
             if (s.Pitch.Version == m.Seen[i] && s.Squad.Version == m.Seen[2 + i]) continue;
             m.Mark("book" + i);
         }
+        if (m.Scores is { } grounds) { int was = grounds.Version; grounds.Tick(now, until, m, seen); if (grounds.Version != was) { f.Scores.Clear(); f.Scores.AddRange(grounds.Rows.Where(r => r.Home.Is && r.Away.Is)); m.Mark("scores"); } }
         int table = m.Table.Version; m.Table.Tick(now, until, m, seen); if (m.Table.Version != table) m.Mark("table", "band");
         for (int i = 0; i < 2; i++)
         {
@@ -563,6 +578,7 @@ internal static partial class MatchNow
     {
         bool done = p.View.Pump(p.Shown ? 1.5 : 4);
         if (!p.Built) { if (done) { p.Built = true; Note($"drawn {(now - p.From) * 1000:0} ms after FM opened its page ({p.View.Made} elements)"); } return; }
+        if (p.Grid != null) { if (done && p.Shown) Grids(p, m, now); return; }
         if (done && p.Shown)
             foreach (string k in MatchStage.Parts)
             {
@@ -806,6 +822,7 @@ internal static partial class MatchNow
         d.Heat.Grids.Clear(); d.Heat.Pics.Clear(); d.Heat.Ink = c;
         foreach (var (rec, g) in h.Grids) if ((d.Men.Find(x => x.Rec == rec) ?? d.Rest.Find(x => x.Rec == rec)) is { } man) d.Heat.Grids[man.No] = g;
         m.Work.Add((System.Threading.Tasks.Task.Run(() => MatchNowPlan.Picture(all, across, along, c, home, key)), q => { d.Heat.Pic = q; m.Mark("pitch"); }));
+        if (GridOn) { m.Work.Add((System.Threading.Tasks.Task.Run(() => MatchNowPlan.Picture(all, across, along, c, true, key + "r")), q => { d.Heat.Right = q; m.Mark("pitch"); })); }
     }
 
     // One man's map, as his card opens and as there is a newer one
@@ -830,7 +847,7 @@ internal static partial class MatchNow
 
     private static void Clicked(Page p, string what)
     {
-        if (_m == null || _p != p) return;
+        if (_m == null || _p != p || p.Grid != null && Chosen(p, _m, what)) return;
         switch (what)
         {
             case "tip:do": Press(p, "DoItDugoutEvent"); break; case "tip:off": Press(p, "RemoveDugoutEvent"); break;
@@ -878,12 +895,14 @@ internal static partial class MatchNow
         p.NextRead = now + 0.35f; Momentum(p, m); for (int i = 0; i < 2; i++) Passing(p, m, i, now); Dugout(p, m); Heat(p, m, now); Chances(p, m);
     }
     internal static void Forget(VisualElement panel) { if (_b != null && (panel == null || _b.Panel.Pointer == panel.Pointer)) _b = null; }
+    // The dugout on Tactics: FM's buttons of it are on the match page, which stays under Tactics
+    internal static void Answer(string what) { if (_p is { } p && _m != null) Clicked(p, what); else Note("no page of the match to answer the dugout on"); }
     internal static void Tip(string what) { if (_b is { } p && _m != null) Press(p, what switch { "do" => "DoItDugoutEvent", "off" => "RemoveDugoutEvent", "back" => "PreviousDugoutEvent", _ => "NextDugoutEvent" }); }
 
     // What has come since for a page that isn't the match page: its own parts by name. The book of the two sides stays where it is
     internal static void News(Match m, HashSet<string> into)
     {
-        foreach (string k in MatchStage.Parts) if (m.New.Remove(k)) { into.Add(k); if (k == "table") Rows(m); }
+        foreach (string k in MatchStage.Parts.Concat(MoreParts)) if (m.New.Remove(k)) { into.Add(k); if (k == "table") Rows(m); if (_p?.Grid is { } g) g.Take(k); }
     }
 
     private static int _charts;
@@ -917,7 +936,7 @@ internal static partial class MatchNow
             foreach (bool home in man == null || man.Home ? new[] { true, false } : new[] { false, true })
                 foreach (var q in m.Of(home).Pitch?.Rows ?? new())
                     if (q.No > 0 && q.Row is TypedValue row && m.F.Of(home).Men.Find(x => x.No == q.No) is { } one)
-                        for (int i = NowRule.Row; i < NowRule.Count; i++) { int k = i; u.Num(row, NowRule.Paths[k], n => one.V[k] = n, m.Of(home).At); }
+                        for (int i = NowRule.Row; i < NowRule.Count; i++) { int k = i; if (GridOn ? !MatchGrid.Wants(m.Stage.F.Grid, k) : k >= NowRule.Sprint) continue; u.Num(row, NowRule.Paths[k], n => one.V[k] = n, m.Of(home).At); }
         }
         m.More.Tick(now, Idle.ForPage(1.5), m, true);
         if (m.More.Version == m.MoreHeard) return false;
