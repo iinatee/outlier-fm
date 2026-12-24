@@ -151,7 +151,7 @@ internal sealed class NowBook
                 int known = _told.Count(e => e.Home == home && e.Who == m.Says && (e.Kind == g.Key.What || g.Key.What == NowKind.Goal && e.Kind == NowKind.Pen));
                 foreach (var w in g.OrderBy(w => w.Nth).Skip(known)) if (w.Minute >= 0) all.Add(new NowEvent { Home = home, Minute = w.Minute, Kind = w.What, Who = m.Says });
             }
-            all.AddRange(NowRule.Changes(_f.Of(home), home));
+            all.AddRange(NowRule.Changes(_f.Of(home), home)); NowRule.Assisted(all, home, _men[home ? 0 : 1].Values);
         }
         _f.Events.Clear(); _f.Events.AddRange(all.OrderBy(e => e.Minute));
     }

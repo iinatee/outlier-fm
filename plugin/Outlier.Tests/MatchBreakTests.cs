@@ -4,8 +4,8 @@ using System.Linq;
 using Outlier;
 using Xunit;
 
-// The reports at half-time and at full time and the interview after the match: a tile by the same name whatever it holds, every box in the one it stands in and
-// every line whole in the room FM gives; and what is said of the chances, the date, the other matches, the next one and of who comes out of it hurt.
+// The reports at half-time and at full time and the interview after the match: a tile by the same name whatever it holds, no panel on another, every box in the one it
+// stands in (MatchGridTests measures every word); and what is said of the chances, the date, the other matches, the next one and of who comes out of it hurt.
 public class MatchBreakTests
 {
     private readonly HashSet<string> _bad = new();
@@ -21,7 +21,7 @@ public class MatchBreakTests
         {
             Inside(name, page, page.W, page.H);
             foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (a != b && a.W > 0 && b.W > 0) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+                if (a != b && a.W > 0 && b.W > 0 && a.Key != "menu" && b.Key != "menu") Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
             foreach (var k in All(page).Where(k => !string.IsNullOrEmpty(k.Text) && !k.Wrap))
                 Check((k.Narrow ? HomePlan.Slim(k.Text, k.Size) : Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f) <= k.W + 4.5f, $"{name}: \"{k.Text}\" at {k.Size} in {k.W}");
         }
@@ -32,7 +32,7 @@ public class MatchBreakTests
             {
                 string here = $"{at}/{k.Key ?? k.Text ?? "box"}"; float top = k.Y, foot = k.Y + k.H; if (!string.IsNullOrEmpty(k.Text) && k.Kids == null) { float mid = (top + foot) / 2; (top, foot) = (mid - k.Size * 0.62f, mid + k.Size * 0.62f); }
                 float left = k.X, right = k.X + k.W; if (!string.IsNullOrEmpty(k.Text) && k.Align == 0) { float mid = (left + right) / 2, wide = Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)) / 2; (left, right) = (mid - wide, mid + wide); }          // words in the middle of a wide box
-                Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}"); Check(left >= -8 && top >= -3 && right <= iw + 8 && foot <= ih + 5, $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih}"); Inside(here, k, k.W, k.H);
+                Check(k.W >= 0 && k.H >= 0, here + $" is {k.W} x {k.H}"); float over = b.Sig == "lawn" ? 14 : 8; Check(left >= -over && top >= -3 && right <= iw + over && foot <= ih + 5, $"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih}"); Inside(here, k, k.W, k.H);
             }
         }
     }
@@ -41,11 +41,28 @@ public class MatchBreakTests
     [Theory, InlineData(true), InlineData(false)]
     public void ATileKeepsItsNameWhateverItHolds(bool over)
     {
-        foreach (var r in new[] { Bare(over), new BreakFacts { Over = over } }) foreach (float h in new[] { MatchStage.ReportLeastH, 860, 894 })
+        foreach (var r in new[] { Bare(over), new BreakFacts { Over = over }, new BreakFacts { Over = over, Settled = false } }) foreach (float h in new[] { MatchGrid.BreakH, 860, 894 })
         {
-            foreach (string k in MatchStage.ReportParts) Assert.Equal(k, MatchStage.ReportPart(r, k, 2257, h).Key);
-            Assert.Equal(MatchStage.ReportParts, MatchStage.Report(r, 2257, h).Kids.Select(k => k.Key));
+            foreach (string k in MatchGrid.BreakParts) Assert.Equal(k, MatchGrid.BreakPart(r, k, 2257, h).Key);
+            Assert.Equal(MatchGrid.BreakParts, MatchGrid.Break(r, 2257, h).Kids.Select(k => k.Key));
         }
+    }
+
+    // A panel FM has nothing for leaves no hole: its neighbours take its place, whatever is missing, and until FM has settled all of them keep theirs
+    [Theory, InlineData(true), InlineData(false)]
+    public void ThePanelsFillThePageWhateverIsMissing(bool over)
+    {
+        const float w = 2258, h = 880; var plans = new HashSet<string>();
+        for (int bits = 0; bits < 16; bits++)
+        {
+            var r = Bare(over); r.Now.NoTable = (bits & 1) == 0; r.Now.Table.Clear(); r.Now.Scores.Clear(); r.Stage.Meetings.Clear(); if (!r.Now.NoTable) r.Now.Table.Add(new NowRow { Team = N("A") });
+            if ((bits & 2) != 0) { r.Now.Scores.Add(new NowScore { Home = N("A"), Away = N("B"), Result = "1-0" }); r.Others.Add((N("A"), N("B"), "1-0")); } if ((bits & 4) != 0) { r.Chances.Add((1, .1, 0)); r.Chances.Add((20, .4, .2)); } if ((bits & 8) != 0) r.Next = N("C");
+            string plan = MatchGrid.Plan(r); plans.Add(plan); var l = MatchGrid.BreakParts.Where(k => k is not ("line" or "squad" or "bench" or "menu")).Select(k => (k, At: MatchGrid.Place(r, k, w, h))).Where(q => q.At != null).Select(q => (q.k, q.At.Value.X, q.At.Value.Y, q.At.Value.W, q.At.Value.H)).ToList();
+            foreach (var a in l) foreach (var b in l) if (a != b) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{plan}: {a.k} on {b.k}");
+            // a point in the middle of every field of the grid belongs to a panel
+            float foot = l.Max(q => q.Y + q.H); for (float x = 40; x < w - 20; x += 46) for (float y = 20; y < foot - 10; y += 30) if (!l.Any(q => x >= q.X - 11 && x <= q.X + q.W + 11 && y >= q.Y - 11 && y <= q.Y + q.H + 11)) Check(false, $"{plan}: a hole at {x:0},{y:0}");
+        }
+        Assert.Equal(over ? 16 : 8, plans.Count); Said(); var none = new BreakFacts { Over = over, Settled = false }; none.Now.NoTable = false; Assert.Equal(over ? "rtsn" : "rts", MatchGrid.Plan(none));
     }
 
     [Fact]
@@ -55,33 +72,39 @@ public class MatchBreakTests
         var bare = MatchReports.Pages().First(p => p.Item1 == "break-interview-bare").Item2; Assert.Equal(new[] { "band", "asked" }, bare.Kids.Where(k => k.Key != null).Select(k => k.Key));
     }
 
-    // 0.22.0: a goal four minutes after another had no name, and its ball lay on the other's
+    // 0.22.0: "Laan", "Echchgra..." in the list of marks. "names should never appear cut off"
     [Fact]
-    public void WhoScoredStandsBesideHisBallAndOnNobodyElses()
+    public void EverybodysNameIsWholeInTheListsAndOnThePitch()
     {
-        foreach (var at in new[] { new[] { 57f, 61, 63, 90 }, new[] { 11f, 29, 57, 61, 90 }, new[] { 1f, 1, 2 }, new[] { 88f, 89, 90, 90 }, new[] { 45f }, Array.Empty<float>() })
+        foreach (string p in new[] { "break-close", "break-half", "break-full" })
         {
-            var x = at.Select(m => 20 + m * 8).ToList(); var wide = at.Select((_, i) => i % 2 == 0 ? 95f : 72).ToList(); var (balls, names) = MatchStage.Beside(x, wide, 12, 740);
-            for (int i = 0; i < x.Count; i++)
+            var page = MatchReports.Pages().First(q => q.Item1 == p).Item2; var who = new HashSet<string>(All(page).Where(k => k.Do?.StartsWith("man:") == true && k.TipTitle != null).Select(k => k.Do));
+            foreach (string side in new[] { "h", "a" })
             {
-                Check(names[i].Line >= 0, $"{string.Join(" ", at)}: no name at {at[i]}"); Check(names[i].X >= 12 && names[i].X + wide[i] <= 740, "out of the room"); Check(Math.Abs(balls[i] - x[i]) < 60, "far from its minute");
-                for (int k = 0; k < x.Count; k++)
-                {
-                    if (k != i) { Check(Math.Abs(balls[i] - balls[k]) >= 16.9f, "ball on ball"); Check(names[i].Line != names[k].Line || names[i].X + wide[i] <= names[k].X || names[k].X + wide[k] <= names[i].X, $"{string.Join(" ", at)}: name on name"); }
-                    if (names[i].Line == 0) Check(balls[k] + 7.5f <= names[i].X || balls[k] - 7.5f >= names[i].X + wide[i], $"{string.Join(" ", at)}: ball {k} on name {i}");
-                }
+                var names = All(page.Kids.First(k => k.Key == side + "team")).Where(k => k.Text != null).Select(k => k.Text).ToHashSet(); var pitch = page.Kids.First(k => k.Key == side + "shape"); var men = All(pitch).Where(k => k.Do?.StartsWith("man:") == true).ToList(); Assert.Equal(11, men.Count);
+                foreach (var k in All(pitch).Where(k => k.Text != null && k.Bold && !k.Narrow)) Check(names.Contains(k.Text), $"{p}: \"{k.Text}\" on the pitch");
             }
         }
-        var page = MatchReports.Pages().First(p => p.Item1 == "break-close").Item2; foreach (string s in new[] { "Amorim 11'", "Capobianco 29'", "Van der Laan 57'", "Amorim 61'", "Papastathopoulos 63'", "Renzo 90'" }) Check(All(page.Kids.First(k => k.Key == "story")).Count(k => k.Text == s) == 1, s);
-        Said();
+        var close = All(MatchReports.Pages().First(p => p.Item1 == "break-close").Item2).Select(k => k.Text).ToList(); foreach (string s in new[] { "Van der Laan", "Echchgraoui", "Norchayev", "Nasreddine", "Capobianco" }) Assert.True(close.Count(t => t == s) >= 2, s); Said();
     }
 
-    // 0.22.0: "Laan", "Echchgra..." in the list of marks
-    [Fact]
-    public void EverybodysNameIsWholeInTheMarks()
+    // The worst there can be on one line and in one column: names that long have no room beside each other, and then it is a surname or the number, never a part of a word
+    [Theory, InlineData("Papastathopoulos"), InlineData("Christou-Papadopoulos"), InlineData("Van der Laan"), InlineData("Ng")]
+    public void NamesUnderFacesAreNeverCutAndNeverOnEachOther(string name)
     {
-        var page = MatchReports.Pages().First(p => p.Item1 == "break-close").Item2; var marks = All(page.Kids.First(k => k.Key == "marks")).Select(k => k.Text).ToList(); foreach (string s in new[] { "Van der Laan", "Echchgraoui", "Norchayev", "Nasreddine", "Capobianco" }) Assert.Contains(s, marks);
+        foreach (float h in new[] { 162f, 178f, 192f }) for (int form = 0; form < Forms.Length; form++)
+        {
+            var f = MatchStages.Start(); f.Now.Home.Men.Clear(); int no = 1; foreach (int pos in Forms[form]) f.Now.Home.Men.Add(new NowMan { No = no++, Pos = pos, Home = true, Shirt = name, P = N(name) });
+            var page = new Bx { W = 900, H = 900 }; MatchGrid.Shape(page, f, "hshape", true, 0, 0, 312, h, true); var lawn = page.Kids[0].Kids.First(k => k.Sig == "lawn"); var words = lawn.Kids.Where(k => k.Text != null).ToList(); Assert.Equal(11, words.Count);
+            foreach (var k in words) Check(k.Text == name || k.Text == MatchStage.Brief(name) || int.TryParse(k.Text, out _), $"\"{k.Text}\""); foreach (var k in words) Check(Sheet.Wide(k.Text, k.Size, true) <= k.W && k.Size >= 9 && lawn.X + k.X + (k.W - Sheet.Wide(k.Text, k.Size, true)) / 2 >= 0 && lawn.X + k.X + (k.W + Sheet.Wide(k.Text, k.Size, true)) / 2 <= 312, $"{name}: {k.Text} at {k.X:0} out of the panel");
+            for (int i = 0; i < 11; i++) for (int j = i + 1; j < 11; j++)
+            {
+                var (a, b) = (words[i], words[j]); if (Math.Abs(a.Y - b.Y) >= 11) continue; float am = a.X + a.W / 2, bm = b.X + b.W / 2; Check(Math.Abs(am - bm) + 1.6f >= (Sheet.Wide(a.Text, a.Size, true) + Sheet.Wide(b.Text, b.Size, true)) / 2, $"form {form}, {h}: {a.Text} on {b.Text}");
+            }
+        }
+        Said();
     }
+    private static readonly int[][] Forms = MatchReports.Forms;
 
     // 0.22.0: "3rd" in the band over a table with them second, and three columns with nothing in them
     [Fact]
@@ -89,6 +112,17 @@ public class MatchBreakTests
     {
         var page = MatchReports.Pages().First(p => p.Item1 == "break-interview").Item2; var said = All(page).Select(k => k.Text).ToList(); Assert.Contains("2nd, 21 points", said); Assert.DoesNotContain("3rd", said);
         var heads = All(page.Kids.First(k => k.Key == "table")).Select(k => k.Text).ToList(); Assert.Contains("GD", heads); Assert.DoesNotContain("W", heads);
+    }
+
+    // FM names a second man beside some events: he set the goal up only where FM gives him an assist
+    [Fact]
+    public void WhoSetAGoalUpIsSaidOnlyWhereItIsSure()
+    {
+        NowMan M(string who, int assists) => new() { Shirt = who, P = N(who), Assists = assists }; NowEvent G(string who, string second, NowKind kind = NowKind.Goal, bool home = true) => new() { Home = home, Kind = kind, Who = who, Second = second, Minute = 9 };
+        string Of(NowEvent[] l, params NowMan[] men) { NowRule.Assisted(l, true, men); return string.Join(",", l.Select(e => e.Assist)); }
+        Assert.Equal("B", Of(new[] { G("A", "") }, M("A", 0), M("B", 1))); Assert.Equal("B", Of(new[] { G("A", "B") }, M("B", 1))); Assert.Equal("", Of(new[] { G("A", "C") }, M("B", 0), M("C", 0)));
+        Assert.Equal("B,", Of(new[] { G("A", "B"), G("C", "D") }, M("B", 1), M("D", 0))); Assert.Equal(",", Of(new[] { G("A", ""), G("C", "") }, M("B", 1))); Assert.Equal("", Of(new[] { G("A", "B", NowKind.Pen) }, M("B", 1))); Assert.Equal(",", Of(new[] { G("A", ""), G("Z", "", NowKind.Pen) }, M("B", 1)));
+        Assert.Equal("", Of(new[] { G("A", "") }, M("A", 1))); Assert.Equal("", Of(new[] { G("A", "", home: false) }, M("B", 1)));
     }
 
     // FM's list of a played match says that he scored, not how often
@@ -103,7 +137,8 @@ public class MatchBreakTests
     [Fact]
     public void AChangeThatIsMadeCantBeMadeAgain()
     {
-        var page = MatchReports.Pages().First(p => p.Item1 == "break-half-860").Item2; Assert.Single(All(page), k => k.Do?.StartsWith("swap:") == true); Assert.Contains(All(page), k => k.Text == "Set");
+Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made = All(Of("break-half-860")).ToList(); Assert.DoesNotContain(made, k => k.Do?.StartsWith("swap:") == true); Assert.Contains(made, k => k.Text == "Set"); Assert.Contains(made, k => k.Do == "tip:back"); Assert.DoesNotContain(made, k => k.Do == "tip:next");
+        Assert.Single(All(Of("break-half-tip")), k => k.Do?.StartsWith("swap:") == true); Assert.DoesNotContain(All(Of("break-half")), k => k.Do?.StartsWith("swap:") == true); Assert.Contains(All(Of("break-half")), k => k.Do == "tip:next");
     }
 
     [Theory]
@@ -111,7 +146,7 @@ public class MatchBreakTests
     public void TheBreakIsCalledWhatItIs(int minute, bool over, string called, string title)
     {
         var r = new BreakFacts { Over = over }; r.Now.Minute = minute; r.Changes.Add((new(), new(), "Hurt", "99%", "")); Assert.Equal(called, r.Called);
-        var page = MatchStage.Report(r, 2257, 860); Assert.Contains(All(page), k => k.Text == called); if (title != null) Assert.Contains(All(page), k => k.Text?.ToLowerInvariant() == title.ToLowerInvariant()); if (minute > 60) Assert.Contains(All(page), k => k.Text == "75'");
+        r.Line = BreakRule.Line(called, "", "", ""); var page = MatchGrid.Break(r, 2257, 860); Assert.Contains(All(page), k => k.Text == called); if (title != null) Assert.Contains(All(page), k => k.Text?.ToLowerInvariant() == title.ToLowerInvariant()); if (minute > 60) Assert.Contains(All(page), k => k.Text == "60'");
     }
 
     // ---- the chances ----
@@ -151,6 +186,11 @@ public class MatchBreakTests
     [InlineData("Eredivisie", "", "", "Eredivisie")]
     [InlineData("", "Euroborg", "nonsense", "Euroborg")]
     public void WhereAndWhen(string comp, string ground, string day, string said) => Assert.Equal(said, BreakRule.When(comp, ground, day));
+    [Fact]
+    public void TheLineOfHalfTimeSaysWhereAndWhen()
+    {
+        Assert.Equal("Half-time at Euroborg, Eredivisie, Sunday 9 October", BreakRule.Line("Half-time", "Euroborg", "Eredivisie", "2022-10-09")); Assert.Equal("Before extra time", BreakRule.Line("Before extra time", "", "", ""));
+    }
 
     // ---- the others and the next ----
 

@@ -55,9 +55,11 @@ internal static partial class MatchGrid
         float a = 58, b = 62, x = right - a - b; var s = t.Add(new Bx { X = x, Y = y, W = a + b, H = 23, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4 }); foreach (bool q in new[] { false, true }) { var o = s.Add(new Bx { X = q ? a : 0, W = (q ? b : a) - 2, H = 21, Do = q ? "pie:season" : "pie:match", Lit = true, Round = 3, Fill = q == season ? Field : 0x1F2B39 }); T(o, 0, 1, (q ? b : a) - 2, q ? "Season" : "Match", 12.5f, q == season ? White : Soft, false, 0); }
     }
 
-    private static void Pie(Bx card, StageFacts f, NowMan m, StageMan k, bool season, List<NowMan> all, float x, float y, float w, float h)
+    // most: no more slices than that, and always an even number of them then
+    private static void Pie(Bx card, StageFacts f, NowMan m, StageMan k, bool season, List<NowMan> all, float x, float y, float w, float h, int most = 0)
     {
         var t = card.Add(new Bx { X = x, Y = y, W = w, H = h }); var l = season ? k.Season.ToList() : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (What: q.Name, Value: MatchStage.Told(m, q), Pct: MatchStage.Pct(all, m, q.At, q.Less))).ToList();
+        if (most > 0) { l = l.Where(q => q.Value != "").Take(most).ToList(); if (l.Count % 2 == 1) l.RemoveAt(l.Count - 1); }
         if (l.Count == 0) { T(t, 12, h / 2 - 10, w - 24, k.Settled ? "No figures of this season yet" : "Reading his season", 13, Grey, false, 0); return; }
         if (season && k.Against != "") { var foot = ReportPlan.Within(k.Against, 12, w - 20, 1); T(t, 10, h - 20, w - 20, foot, 12, Grey, false, 0); h -= 20; }
         float d = Math.Min(h - 76, w - 190), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);

@@ -122,6 +122,7 @@ public class MatchGridTests
     private static IEnumerable<(string Name, Bx Page)> Drawn()
     {
         foreach (var q in MatchGrids.Pages().Concat(MatchGrids.More()).Concat(MatchGrids.Beside())) yield return q;
+        foreach (var q in MatchReports.Pages().Concat(MatchReports.Hard()).Where(q => !q.Item1.StartsWith("break-interview"))) yield return q;
         foreach (var (what, of) in new (string, Action<NowMan>)[] { ("hurt", m => m.Hurt = true), ("booked", m => m.Yellow = true), ("on", m => m.On = 100), ("many", m => { for (int k = 0; k < m.V.Length; k++) if (m.V[k] > 0) m.V[k] = k is NowRule.Pass or NowRule.PassOf ? 118 : k == NowRule.Km ? 13.8 : k is NowRule.Sprint or NowRule.Press ? 104 : k is NowRule.Xg or NowRule.Xa ? 1.88 : 28; }) })
         {
             var one = Late(); foreach (var m in one.Now.Home.Men.Concat(one.Now.Away.Men).Concat(one.Now.Away.Rest)) of(m); StageFacts New(bool roles = false) { one.Grid.Roles = roles; return one; }

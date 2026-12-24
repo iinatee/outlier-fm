@@ -58,7 +58,7 @@ internal abstract class MatchTool
     protected sealed class Page
     {
         public VisualElement Panel, First, Cover, Bar, Line, Waits, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
-        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
+        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, Up = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
     }
@@ -75,6 +75,9 @@ internal abstract class MatchTool
     protected abstract Bx Draw(string part, float w, float h);
     protected abstract (float W, float H) Least { get; }
     protected virtual bool Beneath => false;                                 // what FM opens from here lies over it, and not the other way round
+    protected virtual float Above(VisualElement panel) => 0;                 // how far over FM's panel ours can begin (MatchLift.Above)
+    // on the grid a man's page lies over his own side's columns, and a press anywhere beside it puts it away; null: it has the whole panel
+    protected virtual Func<float, float, bool, (float X, float Y, float W, float H)> CardSide => null;
     protected abstract void Pressed(string what, string[] q);
     protected virtual void Forget() { }
     protected virtual void Away() { }                                        // FM's panel has gone from the screen; it may be back in a moment
@@ -133,7 +136,7 @@ internal abstract class MatchTool
             if (p.Cover?.panel == null) { if (p.Host == null && now - p.Since > Patient) Give("nothing found to stand for"); else if (p.Host != null) Stand(p, now); return; }
             if (MatchNow.Serve(p.Panel, now) is not { Sides: true } m || !Begin(m, now)) { if (p.Host == null && now - p.Since > Patient) Give("the match isn't known"); return; }
             Read(m, now, Idle.ForPage(p.Shown ? 1.5 : 4)); if (P != p || p.Given) return;
-            if (m.Stage.Version != p.Heard) { p.Heard = m.Stage.Version; Mark("band"); }
+            if (m.Stage.Version != p.Heard) { p.Heard = m.Stage.Version; Mark(CardSide != null ? Parts : new[] { "band" }); }
             if (p.Cover.areAncestorsAndSelfDisplayed && MatchNow.Over(m, p.Card?.Open ?? "", now)) { Mark(Parts); p.Card?.Mark(); }
             Stand(p, now); if (P != p || p.Host == null) return;
             Paint(p, m, now);
@@ -199,7 +202,7 @@ internal abstract class MatchTool
         if (p.Waits?.panel == null) p.Waits = p.Panel.Q("OlrWaits", (string)null); var within = p.Waits ?? p.Line;
         if (p.Bar?.panel == null) p.Bar = within == null ? null : TheBar(p.Panel, within, p.Undo);
         var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != within?.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width;
-        if (Beneath) { y = 0; foot = all.yMax; }                                 // it has the panel to itself: how high FM's own page is says nothing
+        if (Beneath) { if (p.Up < 0) { float up = Above(p.Panel); if (float.IsNaN(up) && now - p.From < 0.3f) return; p.Up = float.IsNaN(up) ? 0 : up; } y = -p.Up; foot = all.yMax; }      // it has the panel to itself: how high FM's own page is says nothing
         float h = foot - all.y - y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
@@ -216,7 +219,7 @@ internal abstract class MatchTool
         // FM's page is about to go up to the bar: drawn once it is there, not before it and again after it
         if (p.Host == null && !Beneath && (p.Lift is { Rests: false } || p.Bar == null && within != null) && now - p.From < 0.4f) return;
         p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
-        var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
+        var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; if (CardSide is { } side) p.Card.Beside(0, y, w, h, k, side); else p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
         if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "as wide as the tiles")}");
     }
@@ -256,8 +259,10 @@ internal abstract class MatchTool
     {
         if (P != p) return;
         if (_drag is { On: false } held && what.StartsWith("man:")) { held.Then = what; return; }          // it may be the start of a drag
+        if (CardSide != null && what.StartsWith("man:") && (p.Card.Open == what || _shut == (what, Time.frameCount))) { p.Card.Shut(); return; }      // the same man again: put away
         if (!p.Card.Press(what)) Pressed(what, what.Split(':'));
     }
+    private (string What, int Frame) _shut;                                  // the card a press beside it has just closed: the same press on the same man doesn't open it again
 
     // ---- dragged ------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -277,7 +282,7 @@ internal abstract class MatchTool
             var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); _kept.Add(safe); _kept.Add(d);
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); _kept.Remove(safe); _kept.Remove(d); });
         }
-        Listen<PointerDownEvent>(e => { Dropped(); if (e.button != 0 || !p.Shown || p.Card.Open != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
+        Listen<PointerDownEvent>(e => { Dropped(); if (CardSide != null && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position)) { _shut = (p.Card.Open, Time.frameCount); p.Card.Shut(); } if (e.button != 0 || !p.Shown || p.Card.Open != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {

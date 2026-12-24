@@ -8,24 +8,41 @@ namespace Outlier;
 // team's figures, everybody's marks, the table, the other scores and the question are FM's; a player's own figures and what is said at half-time are made up.
 internal static class MatchReports
 {
-    private const float W = 2257;
+    private const float W = 2258, ReportH = 894;
     private static NowMan Man(this NowSide s, int no) => s.Men.First(m => m.No == no);
     internal static IEnumerable<(string, Bx)> Pages()
     {
-        yield return ("break-full", Page(MatchStage.Report(Facts(true), W, MatchStage.ReportH))); yield return ("break-half", Page(MatchStage.Report(Facts(false), W, MatchStage.ReportH)));
-        foreach (string v in new[] { "heat", "passes" }) { var f = Facts(true); f.View = v; yield return ("break-full-" + v, Page(MatchStage.Report(f, W, MatchStage.ReportH))); }
-        // the room FM gives it on his screen, and at half-time a change that has been made
-        { var f = Facts(false); f.Changes[1] = f.Changes[1] with { State = "Set" }; yield return ("break-half-860", Page(MatchStage.Report(f, W, 860))); }
+        yield return ("break-half", Whole(Facts(false))); yield return ("break-full", Whole(Facts(true)));
+        { var f = Facts(false); f.Tip = 0; yield return ("break-half-tip", Whole(f)); }
+        // the room FM gives it where ours can't begin higher; whose list is open, and a change that has been made
+        { var f = Facts(false); f.Tip = 1; f.Changes[1] = f.Changes[1] with { State = "Set" }; f.Stage.Grid.Set[0] = 3; f.Stage.Grid.Menu = "ateam"; yield return ("break-half-860", Whole(f, 860)); }
         // nothing but what is sure: no chances minute by minute, nobody hurt, no next match, no other scores, no maps
-        var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = null; yield return ("break-bare", Page(MatchStage.Report(g, W, MatchStage.ReportH)));
+        { var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = g.Now.Home.Heat.Right = null; yield return ("break-bare", Whole(g)); }
+        // a cup tie: no table, the last meetings in its place; and one of two who have never met
+        foreach (bool over in new[] { false, true }) { var g = Facts(over); g.Now.Table.Clear(); g.Now.NoTable = true; g.Now.Scores.Clear(); g.Stage.Meetings.Clear(); if (over) g.Stage.Meetings.AddRange(Met()); yield return (over ? "break-cup" : "break-half-cup", Whole(g)); }
         // decided on penalties, and with an own goal
-        { var f = Facts(true); f.Now.Minute = 120; f.Pens = (2, 4); f.Score = "1 \u2013 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Page(MatchStage.Report(f, W, MatchStage.ReportH))); }
+        { var f = Facts(true); f.Now.Minute = 120; f.Now.Extra = true; f.Pens = (2, 4); f.Score = "1 \u2013 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Whole(f)); }
         // as in the 0.22.0 match: goals four minutes apart, one of a man with two, long names, and one who went off in the 11th minute
-        { var f = Facts(true); Close(f); yield return ("break-close", Page(MatchStage.Report(f, W, 860))); }
-        yield return ("break-interview", Page(MatchDayPlan.Build(Interview(), MatchDayPlan.Interview, W, MatchStage.ReportH)));
+        { var f = Facts(true); Close(f); yield return ("break-close", Whole(f, 860)); }
+        yield return ("break-interview", Page(MatchDayPlan.Build(Interview(), MatchDayPlan.Interview, W, ReportH)));
         // the match was left to FM: only what they ask, and the score
-        { var f = Interview(); f.Report = null; yield return ("break-interview-bare", Page(MatchDayPlan.Build(f, MatchDayPlan.Interview, W, MatchStage.ReportH))); }
-        static Bx Page(Bx p) { p.Fill = 0x10171F; return p; }
+        { var f = Interview(); f.Report = null; yield return ("break-interview-bare", Page(MatchDayPlan.Build(f, MatchDayPlan.Interview, W, ReportH))); }
+        static Bx Page(Bx p) { p.Fill = 0x10171F; return p; } static Bx Whole(BreakFacts r, float h = 883) { r.Line = BreakRule.Line(r.Called, "Euroborg", "Eredivisie", "9/10/2033"); var p = MatchGrid.Break(r, W, h); p.Fill = 0x2E4A35; return p; }
+    }
+
+    // the hardest there can be: everybody hurt, booked, just on or with three figures of everything, in every view of the lists and in every room
+    internal static IEnumerable<(string, Bx)> Hard()
+    {
+        foreach (var (what, of) in new (string, Action<NowMan>)[] { ("hurt", m => m.Hurt = true), ("booked", m => m.Yellow = true), ("on", m => { if (m.Off <= 0) m.On = 100; }), ("many", m => { for (int k = 0; k < m.V.Length; k++) if (m.V[k] > 0) m.V[k] = k is NowRule.Pass or NowRule.PassOf ? 118 : k == NowRule.Km ? 13.8 : k is NowRule.Sprint or NowRule.Press ? 104 : k is NowRule.Xg or NowRule.Xa ? 1.88 : 28; }) })
+            foreach (bool over in new[] { false, true }) for (int set = 0; set < MatchGrid.Sets.Length; set++) foreach (var (w, h) in new[] { (2258f, 860f), (2180f, 848f) })
+            { var f = Facts(over); foreach (var m in f.Now.Home.Men.Concat(f.Now.Home.Rest).Concat(f.Now.Away.Men).Concat(f.Now.Away.Rest)) of(m); f.Stage.Grid.Set[0] = f.Stage.Grid.Set[1] = set; f.Tip = set % 3 - 1; yield return ($"break {what} {(over ? "full" : "half")} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Break(f, w, h)); }
+    }
+    // 4-4-2, 5-3-2, 3-4-2-1 and five in one line, as FM's places
+    internal static readonly int[][] Forms = { new[] { 1, 8, 16, 16, 4, 512, 1024, 1024, 256, 16384, 16384 }, new[] { 1, 64, 16, 16, 16, 32, 1024, 1024, 1024, 16384, 16384 }, new[] { 1, 16, 16, 16, 64, 128, 128, 32, 8192, 8192, 16384 }, new[] { 1, 8, 16, 16, 16, 4, 128, 8192, 8192, 8192, 16384 } };
+
+    internal static IEnumerable<Game> Met()
+    {
+        foreach (string s in "1 1/5/2033 2 1 H|1 9/10/2032 1 0 A|1 6/3/2032 3 0 H|1 18/10/2031 2 0 A|1 12/4/2031 1 0 H|1 2/11/2030 3 1 A|-1 15/3/2030 0 1 H|0 28/9/2029 1 1 A|-1 4/5/2029 0 2 A|0 11/11/2028 2 2 H|1 3/3/2028 2 1 H|-1 16/10/2027 1 3 A".Split('|')) { var p = s.Split(' '); yield return new Game { Result = int.Parse(p[0]), Day = p[1], Score = p[2] + " - " + p[3], Home = p[4] == "H", Over = true, Opp = MatchStages.P("FC Groningen", "c_gron") }; }
     }
 
     // marks at half-time and at the end, in the order of MatchStages' elevens
@@ -34,7 +51,7 @@ internal static class MatchReports
 
     private static BreakFacts Facts(bool over)
     {
-        var f = MatchStages.Start(); var n = f.Now; var r = new BreakFacts { Stage = f, Over = over, Score = over ? "0 \u2013 2" : "0 \u2013 1", When = "Eredivisie at Euroborg, Sunday 9 October" }; n.Minute = over ? 90 : 45;
+        var f = MatchStages.Start(); var n = f.Now; var r = new BreakFacts { Stage = f, Over = over, Score = over ? "0 \u2013 2" : "0 \u2013 1", When = "Eredivisie at Euroborg, Sunday 9 October" }; n.Minute = over ? 90 : 45; MatchGrids.Bench(f);
         double k = over ? 2.8 : 1.4; var inv = Sheet.Inv;
         foreach (var (s, marks) in new[] { (n.Home, Theirs), (n.Away, Ours) })
         {
@@ -42,7 +59,7 @@ internal static class MatchReports
             foreach (var m in s.Men) for (int i = 0; i < m.V.Length; i++) if (!double.IsNaN(m.V[i])) m.V[i] = i == NowRule.Xg ? Math.Round(m.V[i] * 0.3, 2) : i == NowRule.Km ? m.V[i] * k : Math.Round(m.V[i] * k);
         }
         n.Home.Man(1).V[NowRule.Saves] = over ? 15 : 7; n.Away.Man(1).V[NowRule.Saves] = over ? 9 : 5; n.Away.Man(9).V[NowRule.Xg] = over ? .41 : .32; n.Away.Man(7).V[NowRule.Xg] = over ? .33 : .1; var o = n.Away.Man(13); o.V[NowRule.Pass] = over ? 52 : 26; o.V[NowRule.PassOf] = over ? 58 : 29; o.V[NowRule.Key] = over ? 4 : 3; o.V[NowRule.Tackle] = over ? 6 : 4; o.V[NowRule.TackleOf] = over ? 7 : 5; o.V[NowRule.Lost] = over ? 5 : 3; o.V[NowRule.Past] = over ? 5 : 3; o.V[NowRule.Cut] = over ? 4 : 2;
-        void Swap(NowSide s, int off, int on, string name, string shirt, string pic, int minute, double mark, double was) { int i = s.Men.FindIndex(m => m.No == off); var a = s.Men[i]; var b = new NowMan { No = on, P = MatchStages.P(name, pic), Shirt = shirt, Pos = a.Pos, Home = a.Home, Rating = mark, On = minute, Fit = 96 }; for (int j = 0; j < a.V.Length; j++) b.V[j] = Math.Round(a.V[j] / 3); a.Off = minute; if (was > 0) a.Rating = was; s.Men[i] = b; s.Rest.Add(a); }
+        void Swap(NowSide s, int off, int on, string name, string shirt, string pic, int minute, double mark, double was) { int i = s.Men.FindIndex(m => m.No == off); var a = s.Men[i]; var b = new NowMan { No = on, P = MatchStages.P(name, pic), Shirt = shirt, Pos = a.Pos, Home = a.Home, Rating = mark, On = minute, Fit = 96 }; for (int j = 0; j < a.V.Length; j++) b.V[j] = Math.Round(a.V[j] / 3); a.Off = minute; if (was > 0) a.Rating = was; s.Men[i] = b; s.Rest.RemoveAll(q => q.No == on); s.Rest.Add(a); }
         Swap(n.Away, 10, 27, "Sergio Misffut", "Misffut", "f_misffut", 35, 6.6, 6.7); Swap(n.Away, 27, 35, "Eduardo Perez", "Perez", "ro_16", 43, over ? 6.5 : 6.6, 6.6); var hurt = n.Away.Rest[^1]; hurt.Hurt = true;
         if (over) { Swap(n.Home, 7, 30, "Isiah Adelij", "Adelij", "gb_2", 60, 6.6, 6.6); Swap(n.Home, 16, 12, "Damyan Nikolov", "Nikolov", "gb_1", 72, 6.8, 6.5); Swap(n.Home, 17, 2, "Karim Nasreddine", "Nasreddine", "gb_3", 72, 6.6, 6.4); }
         void St(NowSide s, params double[] v) => v.CopyTo(s.S, 0);
@@ -57,6 +74,8 @@ internal static class MatchReports
         f.Home.Place = "10th, 10 points"; f.Away.Place = over ? "2nd, 21 points" : "2nd, 18 points"; f.Away.Form = new() { 1, 1, 1, 1, 1 }; if (over) f.Home.Form = new() { -1, 1, 1, -1, -1 }; f.Table.Clear(); int at = 0;
         foreach (string s in ("Ajax 8 7 1 0 13 22 c_ajax 1|Roda_JC_Kerkrade 7 7 0 0 21 21 c_roda 1|AZ 8 5 2 1 13 17 c_az 1|FC_Twente 8 5 1 2 8 16 c_twente 2|Fortuna_Sittard 8 3 4 1 4 13 c_sittard 0|Feyenoord 7 3 4 0 3 13 c_feye 0|PSV_Eindhoven 8 4 1 3 2 13 c_psv 0|NAC 8 3 2 3 4 11 c_nac 0|ADO_Den_Haag 8 2 4 2 -1 10 c_ado 0|FC_Groningen 8 3 1 4 -4 10 c_gron 0|sc_Heerenveen 8 3 1 4 -12 10 c_heer 0|Cambuur 8 3 0 5 -7 9 c_cambuur 0|RKC_Waalwijk 8 2 1 5 -5 7 c_rkc 0|N.E.C. 8 1 3 4 -6 6 c_nec 0|Willem_II 8 2 0 6 -10 6 c_willem 0|FC_Utrecht 8 1 2 5 -7 5 c_utrecht 3|Go_Ahead_Eagles 8 1 2 5 -8 5 c_gae 4|FC_Volendam 8 1 1 6 -8 4 c_volendam 4").Split('|'))
         { var p = s.Split(' '); f.Table.Add(new CompRow { Pos = ++at, Team = MatchStages.P(p[0].Replace('_', ' '), p[7]), Played = p[1], Won = p[2], Drawn = p[3], Lost = p[4], Diff = at == 2 && !over ? "20" : p[5], Points = p[6], Ours = at == 2, Zone = p[8] switch { "1" => 1, "2" => 2, "3" => 8, "4" => 9, _ => 0 } }); }
+        foreach (bool home in new[] { true, false }) NowRule.Assisted(n.Events, home, n.Of(home).Men.Concat(n.Of(home).Rest)); if (over) n.Events[^1].Assist = "Capobianco";
+        MatchGrids.Roled(f); MatchGrids.More(f); foreach (var row in n.Table) if (row.Ours) (row.Won, row.Drawn, row.Lost, row.Points) = (7, 0, 0, 21);
         if (!over)
         {
             f.Advice = "Koster is finding room between our lines. Ask Borowicz to stay closer to them after the break."; f.Does = "Mark tightly"; n.TipCan = n.TipHas = r.CanSwap = true;

@@ -513,7 +513,7 @@ internal static partial class MatchNow
         {
             var e = new NowEvent { Home = home, Minute = -1 }; bool shown = false;
             a.Num(row, "IncidentType", n => { shown = NowRule.Kind((int)n) is { } k; if (shown) { e.Kind = NowRule.Kind((int)n).Value; if (!l.Contains(e)) l.Add(e); } }); a.Text(row, "TimeString", x => e.Minute = NowRule.Minute(x));
-            a.Text(row, "Player.ShirtName", x => e.Who = x);
+            a.Text(row, "Player.ShirtName", x => e.Who = x); a.Text(row, "Player2.ShirtName", x => e.Second = x, false);
         }
     }
 
