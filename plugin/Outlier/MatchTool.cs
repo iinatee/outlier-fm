@@ -31,20 +31,33 @@ internal abstract class MatchTool
     internal static bool AnyUp { get { foreach (var t in All) if (t.P is { Shown: true }) return true; return false; } }
     // On the screen now, not only until its end is noticed
     internal static bool Lies { get { foreach (var t in All) if (!t.Beneath && t.P is { Shown: true, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed) return true; return false; } }
+    // FM's page is there and held out of sight till ours stands on it, or, Set Pieces, till it is laid out
+    internal static bool Veils(VisualElement panel) { foreach (var t in All) if (t.P is { Veiled: true } p && p.Panel.Pointer == panel.Pointer) return true; return _setFirst != null && _setOf.Pointer == panel.Pointer; }
     public static void Opened(VisualElement panel) { foreach (var t in All) t.Open(panel); if (panel?.name == "MatchSetPiecesTool") Set(panel); }
     public static void Tick(float now)
     {
         foreach (var t in All) t.Every(now);
         try { _set?.Tick(now); } catch (Exception e) { _set = null; Out.Line("matchset: " + Hover.FirstLine(e.Message)); }
+        Seen(now); MatchNow.Swapped();
     }
-    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } _set = null; }
+    public static void NewSave() { foreach (var t in All) { t.Leave(); t.Forget(); } _set = null; Seen(float.MaxValue); }
     // Set Pieces stays FM's own page over a match; it begins where the bar ends as the others do (0.22.0: the black strip stood there still)
-    private static MatchLift _set;
-    private static void Set(VisualElement panel) { _set?.End(); _set = MatchMode.Live && !Settings.PartOff("matchset") ? new MatchLift(panel, s => Out.Line("matchset: " + s)) : null; }
+    private static MatchLift _set; private static VisualElement _setOf, _setFirst; private static float _setAt, _setStill;
+    private static void Set(VisualElement panel)
+    {
+        Seen(float.MaxValue); _set?.End(); _set = null; if (!MatchMode.Live || Settings.PartOff("matchset")) return; _set = new MatchLift(panel, s => Out.Line("matchset: " + s));
+        // what was there before it stays till this one has its place and its first rows: it is out of sight for that long, and for no longer than half a second
+        if (panel.hierarchy.childCount == 0) return; _setOf = panel; _setFirst = panel.hierarchy[0]; _setFirst.style.opacity = 0; _setAt = Time.realtimeSinceStartup; _setStill = -1;
+    }
+    private static void Seen(float now)
+    {
+        if (_setFirst is not { } e) return; if (_setStill < 0 && _set is { Rests: true }) _setStill = now; if (_setOf.panel != null && now - _setAt < 0.5f && !(_setStill >= 0 && now - _setStill > 0.05f)) return;
+        _setFirst = null; try { e.style.opacity = StyleKeyword.Null; } catch { }
+    }
 
     protected sealed class Page
     {
-        public VisualElement Panel, First, Cover, Bar, Line, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
+        public VisualElement Panel, First, Cover, Bar, Line, Waits, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
         public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
@@ -182,12 +195,16 @@ internal abstract class MatchTool
     private void Room(Page p, float now)
     {
         if (p.Line?.panel == null) p.Line = p.Panel.Q("OlrWaitLine", (string)null);
-        if (p.Bar?.panel == null) p.Bar = p.Line == null ? null : TheBar(p.Panel, p.Line, p.Undo);
-        var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != p.Line.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width;
+        // the line is there only once changes wait; what it will stand in is there from the start, so the page isn't laid out again at the first change (0.23.0)
+        if (p.Waits?.panel == null) p.Waits = p.Panel.Q("OlrWaits", (string)null); var within = p.Waits ?? p.Line;
+        if (p.Bar?.panel == null) p.Bar = within == null ? null : TheBar(p.Panel, within, p.Undo);
+        var all = p.Panel.worldBound; var at = p.Cover.worldBound; float top = at.y - all.y, y = top < 100 ? 0 : top - 14, foot = p.Bar is { } bar && bar.Pointer != within?.Pointer && bar.worldBound.y > at.y ? bar.worldBound.y : at.yMax, w = all.width;
         if (Beneath) { y = 0; foot = all.yMax; }                                 // it has the panel to itself: how high FM's own page is says nothing
         float h = foot - all.y - y;
         if (!(w > 100) || !(h > 100) || float.IsNaN(y)) { if (now - p.Since > Patient && p.Host == null) Give("no room given"); return; }
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
+        // a line more or less at the foot while FM's page comes to rest: ours needn't be drawn again for it (Penalties was drawn twice, 795 and 794 high)
+        if (p.Host != null && Set(w, p.W) && Set(y, p.Y) && Math.Abs(h - p.H) < 3f) { p.H = h; p.Host.style.height = h; return; }
         var (lw, lh) = Least; float k = Math.Min(Grown(all.height), Math.Min(w / lw, h / lh));
         if (k < 0.8f)
         {
@@ -197,7 +214,7 @@ internal abstract class MatchTool
         }
         p.SmallAt = -1;
         // FM's page is about to go up to the bar: drawn once it is there, not before it and again after it
-        if (p.Host == null && !Beneath && p.Lift is { Rests: false } && now - p.From < 0.4f) return;
+        if (p.Host == null && !Beneath && (p.Lift is { Rests: false } || p.Bar == null && within != null) && now - p.From < 0.4f) return;
         p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();

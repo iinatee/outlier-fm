@@ -102,7 +102,7 @@ internal sealed class MatchPens : MatchTool
     private void List(State s, float now, long until)
     {
         var f = s.F;
-        if (s.EmptyAt >= 0 && now - s.EmptyAt > (f.Listed ? 0.12f : 0.6f)) { s.EmptyAt = -1; f.Takers.Clear(); s.Listed?.End(); s.Listed = null; In(); return; }
+        if (s.EmptyAt >= 0 && now - s.EmptyAt > (f.Listed ? 0.12f : 0.2f)) { s.EmptyAt = -1; f.Takers.Clear(); s.Listed?.End(); s.Listed = null; In(); return; }
         if (s.Coming == null) return;
         s.Coming.Pump(until); if (!s.Coming.Empty || !s.Coming.AllIn && now - s.SentAt < 0.6f) return;
         // what is asked for beside has not come yet: as it was

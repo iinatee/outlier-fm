@@ -91,6 +91,7 @@ internal static partial class MatchNow
         // beside the card, where FM's commentary and its squad bar are, a press closes it as one on the dark page does. On a player in the bar it opens his
         Listen<PointerDownEvent>(e =>
         {
+            if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
             if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null) return;
             _shut = (card.Open, Time.frameCount); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
@@ -258,16 +259,34 @@ internal static partial class MatchNow
 
     private static SIButton There(Page p, string name) => p.Root.panel?.visualTree.Q(name, (string)null)?.TryCast<SIButton>() is { } b && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
 
-    // One of the pages FM has beside Tactics: its button is there only once Tactics is open
-    private static float _oppo = -1, _oppoNext; private static int _oppoStep; private static string _oppoTo = "OppositionInstructions";
-    private static void Beyond(string to) { _oppo = Time.realtimeSinceStartup; _oppoStep = 0; _oppoTo = to; }
+    // One of the pages FM has beside Tactics: its button is there only once Tactics is open (MatchPassRule.cs). Tactics itself is on nobody's screen meanwhile: the match
+    // page stays till the page he wants is there (Covered), and MatchShape draws nothing (Elsewhere)
+    private static readonly MatchPass _pass = new(); private static string _passTo = "OppositionInstructions", _passSaid = ""; private static VisualElement _tabs;
+    private static void Beyond(string to) { _passTo = to; _passSaid = ""; _pass.Start(Time.realtimeSinceStartup); }
     private static void Opposing(Page p, float now)
     {
-        if (_oppo < 0 || now < _oppoNext) return; _oppoNext = now + 0.1f;
-        if (There(p, _oppoTo) is { } it) { it.SimulateButtonClick(false); Note($"{_oppoTo} opened {(now - _oppo) * 1000:0} ms after the press"); _oppo = -1; return; }
-        if (_oppoStep == 0 && Way(p) is { } tactics) { _oppoStep = 1; tactics.SimulateButtonClick(false); return; }
-        if (now - _oppo > 4) { Note(_oppoStep == 0 ? "FM's button for Tactics isn't there" : $"Tactics came without a button for {_oppoTo}"); _oppo = -1; }
+        if (!_pass.On) return; var page = On(p, _passTo); var way = page == null ? Way(p) : null;
+        void Said(string s) => _passSaid += $", {s} {(now - _pass.From) * 1000:0}";
+        switch (_pass.Look(now, way != null, page != null, Covered))
+        {
+            case MatchPass.Do.Tactics: Said("Tactics pressed"); way.SimulateButtonClick(false); return;
+            case MatchPass.Do.Page: Said("the page pressed"); page.SimulateButtonClick(false); return;
+            case MatchPass.Do.There: Said(Covered ? "there" : "NOT there yet"); if (_passes++ < 60) Out.Line($"{Part}: the way to {_passTo}, ms after the press: {_passSaid[2..]}"); return;
+            case MatchPass.Do.Lost: Out.Line($"{Part}: the way to {_passTo} was lost after {_pass.Presses} presses{_passSaid}: {(page != null ? "FM didn't open it" : way != null ? "FM didn't open Tactics" : "FM has no button for it")}"); return;
+        }
     }
+    private static int _passes;
+    // FM's bar has two faces, that of the match and, with Tactics open, its four pages: the element round both, so that a button is looked for in every frame there and not in all
+    // of the screen
+    private static VisualElement Tabs(Page p)
+    {
+        if (_tabs?.panel != null) return _tabs; _tabs = null;
+        for (VisualElement e = There(p, "tactic") ?? There(p, "SetPieces"); e != null && _tabs == null; e = e.hierarchy.parent) if (e.name == "TacticsOpenedSwitch") _tabs = e; return _tabs;
+    }
+    private static SIButton On(Page p, string name) => (Tabs(p) ?? p.Root.panel?.visualTree)?.Q(name, (string)null)?.TryCast<SIButton>() is { } b && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
+    // He pressed one of the four in FM's bar: from one of those pages to the next the match page isn't shown
+    private static float _tabAt = -100;
+    private static bool Tabbed(float now) => now - _tabAt < 2f && _p is { } p && On(p, "SetPieces") != null;
     // The way to Tactics: FM's button, or, while changes wait and FM has their bar in its place, the pencil on that
     private static SIButton Way(Page p) => There(p, "tactic") ?? Waiting(p, "ui-concepts-edit_small");
     private static SIButton Waiting(Page p, string icon)

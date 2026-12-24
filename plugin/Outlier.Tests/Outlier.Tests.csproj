@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
+    <Compile Include="../Outlier/MatchPassRule.cs" Link="Plugin/MatchPassRule.cs" />
     <Compile Include="../Outlier/OwnRule.cs" Link="Plugin/OwnRule.cs" />
     <Compile Include="../Outlier/PizzaLabels.cs" Link="Plugin/PizzaLabels.cs" />
     <Compile Include="../Outlier/Swarm.cs" Link="Plugin/Swarm.cs" />
