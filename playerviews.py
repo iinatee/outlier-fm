@@ -127,11 +127,11 @@ HEADERS = ratio('headers-won-ratio', 68, 'Header %')
 # under a heading at the left; the value's tag is as wide as its column. Room that is left goes to the words, by weight, where long
 # names, positions and roles were cut off; it used to be shared out over all columns, which made wide gaps between figures.
 WORDS = {'portrait-name': 3, 'club-player-search': 2, 'position': 3, 'scouted-best-role-ip': 1, 'recommendation-short-text': 1,
-         'personality': 1, 'home-grown-status': 1, 'transfer-status': 1, 'scouted-strongest-area-of-game': 1,
+         'personality': 1, 'transfer-status': 1, 'scouted-strongest-area-of-game': 1,
          'scouted-weakest-area-of-game': 1, 'knowledge': 1, 'second-nationality': 1, 'preferred-foot': 0, 'days-since-last-scouted': 0,
          'work-permit-required': 0, 'olr-time-left': 0}
 MONEY = ('asking-price', 'min-fee-release-clause', 'context-contract-weekly-wage', 'olr-demand', 'olr-cost', 'scouting-costs')
-DRAWN = ('inf-recruitment', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge', 'form')
+DRAWN = ('inf-recruitment', 'nation-small-player-search', 'current-ability-stars', 'potential-ability-stars', 'tactical-effectiveness-gauge', 'club-form')
 TAG = 'transfer-value'
 GAP = ('club-player-search', 'position')      # long ones ran up to the next column's words
 
@@ -140,6 +140,12 @@ def stands(c):
     """mid: a figure; tag: the value; gap: words that keep clear of the next column; left: the rest. Then whether its letters, a size smaller in FM's cell, come up to the row's"""
     how = 'tag' if c == TAG else 'gap' if c in GAP else 'left' if c in WORDS or c in MONEY or c in DRAWN else 'mid'
     return how, c == 'scouted-best-role-ip' or c.endswith('per90')      # FM's cells for these (RoleValueTextCell, StandardFractionLabelCell)
+
+
+# Two of FM's columns that look right for the list and are not (seen in FM 24 Dec: dashes for nearly everyone). home-grown-status is for
+# the reader's own club's rules. form is LastFiveMatchesForm, which FM asks with a team, the reader's own; club-form asks without one and
+# is what FM's national squads show, whose players are at other clubs.
+NOT_FOR_STRANGERS = ('home-grown-status', 'form')
 
 
 def view(name, fm, columns, drop, line=False):
@@ -161,14 +167,14 @@ VIEWS = [
          _ids(('work-permit-required',), ('olr-clubs',), ('transfer-status',), WAGE, ('min-fee-release-clause',), SAYS)),
     view('Prospects', 25079, [NATION, CLUB, POSITION, ROLE, AGE, ABILITY, POTENTIAL, ('olr-grow', 96, None), CHARACTER,
                               ('attribute-determination', 56, 'Determ.'), ('attribute-work-rate', 62, 'Work rate'),
-                              ('home-grown-status', 134, 'Home-grown'), APPS, RATING, VALUE, LEFT],
-         _ids(NATION, APPS, RATING, ('home-grown-status',), LEFT, ROLE, ('attribute-work-rate',))),
+                              APPS, goals(), assists(), RATING, VALUE, LEFT],
+         _ids(NATION, assists(), goals(), APPS, RATING, LEFT, ROLE, ('attribute-work-rate',))),
     view('Scouting', 36181, [CLUB, POSITION, AGE, ('knowledge', 150, 'Knowledge'), ('days-since-last-scouted', 114, 'Last scouted'), ABILITY,
                              POTENTIAL, ROLE, ('scouted-strongest-area-of-game', 134, 'Strongest area'),
                              ('scouted-weakest-area-of-game', 134, 'Weakest area'), CHARACTER, ('scouting-costs', 90, 'Scouting cost'), SAYS],
          _ids(ROLE, ('scouting-costs',), CHARACTER, ('scouted-weakest-area-of-game',), ('scouted-strongest-area-of-game',))),
     view('Form', 25940, [CLUB, POSITION, AGE, APPS, ('stats-minutes', 66, 'Minutes'), goals(50), assists(54), NPXG, XA, SUM,
-                         ('expected-goals-overperformance', 84, 'G minus xG'), ('form', 86, 'Last five'), RATING,
+                         ('expected-goals-overperformance', 84, 'G minus xG'), ('club-form', 86, 'Last five'), RATING,
                          ('stats-player-of-the-match', 82, 'Best player'), ('injuries-percent-missed-text', 98, 'Season missed'), VALUE, SAYS],
          _ids(SAYS, ('injuries-percent-missed-text',), ('stats-player-of-the-match',), ('expected-goals-overperformance',), XA, NPXG)),
     view('Profile', 24646, [CLUB, ('position', 186, None), ROLE, AGE] + [(f'olr-area-{k}', 72, None) for k in AREAS]
@@ -210,8 +216,8 @@ VIEWS = [
                                   ('international-goals', 54, 'Goals'), ('international-caps-season', 86, 'Caps, season'),
                                   ('international-average-rating', 64, 'Rating'), ('international-youth-caps', 76, 'Youth caps'),
                                   ('international-youth-goals', 78, 'Youth goals'), ('work-permit-required', 110, 'Work permit'),
-                                  ('home-grown-status', 168, 'Home-grown'), ABILITY, VALUE, SAYS],
-         _ids(('international-youth-goals',), ('international-caps-season',), ('home-grown-status',), ('work-permit-required',),
+                                  ABILITY, POTENTIAL, VALUE, SAYS],
+         _ids(('international-youth-goals',), ('international-caps-season',), POTENTIAL, ('work-permit-required',),
               SAYS, ('international-youth-caps',))),
 ]
 

@@ -109,21 +109,19 @@ internal static class OwnRule
         return double.IsNaN(a) || double.IsNaN(b) ? Said.None : new((Math.Round(a, 2) + Math.Round(b, 2)).ToString("0.00", CultureInfo.InvariantCulture), Tone.Plain);
     }
 
-    // "6|8": FM's range of half stars. NaN: not known.
-    private static double Middle(string range)
+    // "13|13", "18|20": FM's range of stars, in its two scales (DealRule.Stars)
+    private static DealRule.Stars Stars(string range)
     {
         var p = (range ?? "").Split('|');
-        if (p.Length != 2) return double.NaN;
-        double lo = Figure(p[0]), hi = Figure(p[1]);
-        return lo >= 0 && hi > 0 && hi <= 10 && lo <= hi ? (lo + hi) / 2 : double.NaN;
+        return p.Length != 2 ? default : new DealRule.Stars(Figure(p[0]), Figure(p[1]));
     }
 
     // How many stars a player may still gain: the middle of what FM thinks he can become less the middle of what he is.
     internal static Said Grow(string now, string later)
     {
-        double a = Middle(now), b = Middle(later);
-        if (double.IsNaN(a) || double.IsNaN(b)) return Said.None;
-        double stars = Math.Round((b - a) / 2 * 4) / 4;                // half stars; a range's middle can be a quarter
+        var a = Stars(now); var b = Stars(later);
+        if (!a.Known || !b.Known || a.Youth != b.Youth) return Said.None;                          // beside two teams: no difference to give
+        double stars = Math.Round((b.Value - a.Value) * 4) / 4;        // half stars; a range's middle can be a quarter
         if (stars <= 0) return new("At peak", Tone.Soft);
         return new("+" + stars.ToString("0.##", CultureInfo.InvariantCulture) + (stars == 1 ? " star" : " stars"), stars >= 1.5 ? Tone.Good : stars >= 1 ? Tone.Better : Tone.Plain);
     }
@@ -229,6 +227,9 @@ internal static class OwnRule
         var m = Parse(t);
         return new(m.Known && m.Year == 0 ? Short(m.Value, m) : t, Tone.Plain);
     }
+
+    // Two decimals in every row: FM writes 6.04, 1.1 and 0 under one another
+    internal static string Two(string t) { double v = Figure(t); return double.IsNaN(v) ? (t ?? "").Trim() : v.ToString("0.00", CultureInfo.InvariantCulture).Replace("-0.00", "0.00"); }
 
     // A share under a heading with "%": FM writes 51% in one column and 37 in the next
     internal static string Share(string t)

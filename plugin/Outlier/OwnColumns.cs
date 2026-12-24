@@ -24,7 +24,7 @@ namespace Outlier;
 // words as names and headings, a dash or an empty cell in the five columns that are sums, the eight areas empty and the rest in plain text.
 internal static class OwnColumns
 {
-    private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area, Amount, Share }
+    private enum Kind { Sum, Grow, Cost, Demand, Time, Clubs, Missed, Area, Amount, Share, Two }
     private static readonly Dictionary<string, (Kind Kind, string[] In)> Known = new()
     {
         ["olr-npxgxa"] = (Kind.Sum, new[] { "olr-in-one", "olr-in-two" }),
@@ -36,6 +36,7 @@ internal static class OwnColumns
         ["injuries-percent-missed-text"] = (Kind.Missed, null),
         ["asking-price"] = (Kind.Amount, null),
         ["min-fee-release-clause"] = (Kind.Amount, null),
+        ["expected-goals-overperformance"] = (Kind.Two, null),
     };
 
     private static readonly string[] AreaIn = { "olr-in-number", "olr-in-said" };
@@ -234,7 +235,7 @@ internal static class OwnColumns
             if (string.IsNullOrEmpty(id)) continue;
             var c = new Col { Index = i, Id = id, Head = _book.Head(t.View, id) };
             if (id.StartsWith("olr-area-", StringComparison.Ordinal)) { c.Cells = true; c.Kind = Kind.Area; c.In = AreaIn; }
-            else if (Known.TryGetValue(id, out var k) && (k.Kind is not (Kind.Missed or Kind.Amount) || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
+            else if (Known.TryGetValue(id, out var k) && (k.Kind is not (Kind.Missed or Kind.Amount or Kind.Two) || t.View != 0)) { c.Cells = true; c.Kind = k.Kind; c.In = k.In; }
             else if (t.View != 0 && id.StartsWith("chalkboard-stats-", StringComparison.Ordinal) && c.Head != null && c.Head.EndsWith('%')) { c.Cells = true; c.Kind = Kind.Share; }
             if (c.Head != null || c.Cells) t.Cols.Add(c);
         }
@@ -475,7 +476,7 @@ internal static class OwnColumns
             else if (p == "") { s.Wrote = now; Ink(s.Shown, null); }           // not filled in yet
             else Say(t, col, s, col.Kind switch
             {
-                Kind.Time => OwnRule.TimeLeft(p), Kind.Amount => OwnRule.Amount(p), Kind.Share => new(OwnRule.Share(p), OwnRule.Tone.Plain), _ => OwnRule.Clubs(p),
+                Kind.Time => OwnRule.TimeLeft(p), Kind.Amount => OwnRule.Amount(p), Kind.Share => new(OwnRule.Share(p), OwnRule.Tone.Plain), Kind.Two => new(OwnRule.Two(p), OwnRule.Tone.Plain), _ => OwnRule.Clubs(p),
             }, p);
             return;
         }
