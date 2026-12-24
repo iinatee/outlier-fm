@@ -1,0 +1,41 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// The team's instructions as the match pages show them (MatchGridShape.cs beside FM's pitch, MatchGridSide.cs during a highlight): every one of both sides of
+// the game with what is set, in a field that opens its choices. What is set and what can be chosen is FM's (matchset.py puts FM's own lists on the
+// screen, out of sight; MatchSet.cs reads and presses them). Only the names of the five steps are ours to write: FM's lists have marks for them, no words.
+internal sealed class SetLine
+{
+    public int At = -1, Was = -1; public bool Can; public string Value = "", Old = ""; public string[] Words = Array.Empty<string>();      // At: which choice is set; Was, Old: the one the match is still played with, -1 where that is the same
+    public bool New => Was >= 0 && Was != At;
+}
+
+internal static class SetRule
+{
+    internal readonly record struct Ins(string Name, string Group, bool In, string[] Steps);
+    private static readonly string[] Pass = { "Much Shorter", "Shorter", "Standard", "More Direct", "Much More Direct" }, Speed = { "Much Lower", "Lower", "Standard", "Higher", "Much Higher" }, Wide = { "Much Narrower", "Narrower", "Standard", "Wider", "Much Wider" }, Often = { "Much Less Often", "Less Often", "Standard", "More Often", "Much More Often" };
+    // in the order they stand, which is the order of matchset.py's lists
+    internal static readonly Ins[] All = {
+        new("Passing Directness", "Overview", true, Pass), new("Tempo", "Overview", true, Speed), new("Attacking Width", "Overview", true, Wide), new("Attacking Transition", "Overview", true, null), new("Creative Freedom", "Overview", true, null), new("Time Wasting", "Overview", true, null), new("Play for Set Pieces", "Overview", true, null),
+        new("Build-Up Strategy", "Buildup", true, null), new("Goal Kicks", "Buildup", true, null), new("GK Distribution", "Buildup", true, null), new("GK Speed", "Buildup", true, null),
+        new("Progress Through", "Progression", true, null), new("Overlaps", "Progression", true, null), new("Underlaps", "Progression", true, null), new("Pass Reception", "Progression", true, null),
+        new("Patience", "Final Third", true, null), new("Shots from Distance", "Final Third", true, null), new("Crossing Style", "Final Third", true, null), new("Dribbling", "Final Third", true, null),
+        new("Line of Engagement", "Where You Defend", false, null), new("Defensive Line", "Where You Defend", false, Speed), new("Line Behaviour", "Where You Defend", false, null),
+        new("Trigger Press", "Pressing", false, Often), new("Pressing Trap", "Pressing", false, null), new("Defensive Transition", "Pressing", false, null),
+        new("Tackling", "Defending", false, null), new("Cross Engagement", "Defending", false, null), new("Short GK Distribution", "Defending", false, null) };
+
+    // the choices as the list under the field has them; the one that is set always in FM's own words
+    internal static List<string> Choices(int i, SetLine l)
+    {
+        var a = All[i]; int n = l.Words.Length; var w = new List<string>(); for (int k = 0; k < n; k++) w.Add(l.Words[k] != "" ? l.Words[k] : k == l.At && l.Value != "" ? l.Value : a.Steps is { } s && s.Length == n ? s[k] : $"Step {k + 1} of {n}"); return w;
+    }
+    internal static string Said(int i, SetLine l) => l.Value != "" ? l.Value : l.At >= 0 && l.At < l.Words.Length ? Choices(i, l)[l.At] : "";
+    // "Standard" and "Balanced" are written quietly: what stands out is what was chosen
+    internal static bool Plain(string s) => s is "Standard" or "Balanced" or "Normal" or "";
+
+    // What waits to be confirmed, in words: "Tempo to Much Higher"
+    internal static List<string> Waits(IReadOnlyList<SetLine> l) { var o = new List<string>(); for (int i = 0; i < l.Count && i < All.Length; i++) if (l[i].New) o.Add($"{All[i].Name} to {Said(i, l[i])}"); return o; }
+}

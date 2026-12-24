@@ -18,6 +18,31 @@ internal static class MatchGrids
         var f = Late(); yield return ("gridm-strip", Whole(f, null)); f = Full(); f.Now.Away.Men[1].Goals = 2; f.Now.Away.Men[1].Assists = 1; yield return ("gridm-strip-full", Whole(f, null)); yield return ("gridm-low", Low(Late()));
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
+    // what stands beside a highlight, one page for each tab, and Tactics (without FM's own pitch)
+    internal static IEnumerable<(string, Bx)> Beside()
+    {
+        foreach (var (l, r) in new[] { ("shape", "match"), ("set", "us"), ("them", "maps"), ("shape", "table"), ("set", "scores") }) { var f = Told(Late()); f.Grid.Left = l; f.Grid.Right = r; f.Grid.Out = r == "scores"; if (r == "us") f.Grid.Menu = "ins:12"; yield return ("side-" + r, Both(f)); }
+        { var f = Told(Late()); f.Grid.HideLeft = f.Grid.HideRight = true; yield return ("side-hid", Both(f)); } { var f = Told(Full()); yield return ("side-full", Both(f)); } yield return ("side-new", Both(new StageFacts()));
+        foreach (var (n, w, h) in new[] { ("tac-wide", 1697f, 668f), ("tac-both", 1209f, 668f), ("tac-high", 1697f, 705f) }) { var f = Told(Late()); var s = Tactic(f); if (n == "tac-both") f.Grid.Roles = true; if (n == "tac-high") { f.Grid.Menu = "ins:1"; s.Picked = 20; } yield return (n, On(MatchGrid.ShapePage(s, f, w, h))); }
+        { var f = Told(Late()); f.Grid.Roles = true; f.Grid.Menu = "own"; yield return ("tac-roles", On(MatchGrid.ShapePage(Tactic(f), f, 1697, 668))); } yield return ("tac-new", On(MatchGrid.ShapePage(new ShapeFacts(), new StageFacts(), 1697, 668)));
+        static Bx On(Bx p) { p.Fill = 0x2E4A35; return p; }
+    }
+    private static Bx Both(StageFacts f)
+    {
+        var p = new Bx { W = W, H = H, Fill = 0x2E6A35 }; foreach (bool left in new[] { true, false }) { var (x, y, w, h) = MatchGrid.SideAt(f.Grid, left, W, H); foreach (var t in MatchGrid.SidePage(f, left, w, h).Kids) { t.X += x; t.Y += y; p.Add(t); } } return p;
+    }
+    private static readonly string[] Said = { "Standard", "Much Higher", "Much Wider", "Counter-Attack|Standard|Hold Shape", "More Expressive|Balanced|More Disciplined", "Less Often|Standard|More Often", "Keep Ball in Play|Balanced", "Play Through Press|Balanced|Bypass Press", "Short|Mixed|Long", "Balanced|Centre-Backs|Full-Backs|Playmaker|Flanks|Target Forward|Over Opposition Defence", "Slower|Balanced|Quickly",
+        "Left|Middle|Right|Both Flanks|Balanced", "Left|Right|Both Flanks|Balanced", "Left|Right|Both Flanks|Balanced", "Pass to Feet|Balanced|Pass Into Space", "Work Ball Into Box|Standard|Hit Early Crosses", "Discourage|Balanced|Encourage", "Balanced|Floated Crosses|Whipped Crosses|Low Crosses", "Discourage|Balanced|Encourage", "High Press|Mid Block|Low Block", "Higher", "Step Up More|Balanced|Drop Off More", "More Often", "Trap Inside|Balanced|Trap Outside", "Counter-Press|Standard|Regroup", "Stay on Feet|Standard|Get Stuck In", "Stop Crosses|Balanced|Invite Crosses", "Prevent|Allow" };
+    internal static StageFacts Told(StageFacts f)
+    {
+        Bench(f); for (int i = 0; i < Said.Length; i++) { var a = SetRule.All[i]; var l = new SetLine { Can = true }; if (a.Steps != null) { l.Words = Enumerable.Repeat("", 5).ToArray(); l.At = System.Array.IndexOf(a.Steps, Said[i]); l.Value = Said[i]; } else { l.Words = Said[i].Split('|'); l.At = i % l.Words.Length; } f.Set.Add(l); }
+        f.Set[1].Was = 2; f.Waits = true; f.Waiting = "Tempo to Much Higher"; return f;
+    }
+    private static ShapeFacts Tactic(StageFacts f)
+    {
+        var s = new ShapeFacts { Match = f.Now, Home = false, Known = true, Subs = 5, Stops = 3, Mentality = "Positive", Bolder = 1, Shout = "Encourage" }; s.Tweaks.Add("Exploit the Width"); int i = 0; string[] with = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "AP", "SS", "DLF" }, no = { "GK", "WCB", "CCB", "CB", "PWB", "SDM", "DM", "PWB", "AM", "AM", "TCF" };
+        foreach (var m in f.Now.Away.Men) { m.Role = with[i]; s.Men.Add(new ShapeMan { M = m, Slot = i, Held = i, With = with[i], Without = no[i++] }); } foreach (var m in f.Now.Away.Rest.Where(m => !(m.Off > 0))) s.Men.Add(new ShapeMan { M = m, Sub = true, Slot = ++i, Held = i, Season = 6.9, Plays = m.Plays }); return s;
+    }
     // the page with your own strip under it, as large as the screen, and one player open
     internal static Bx Whole(StageFacts f, NowMan open, bool season = false)
     {

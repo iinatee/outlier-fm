@@ -56,19 +56,24 @@ internal static partial class MatchGrid
         var l = new List<string>(); if (m.Goals > 0) l.Add(m.Goals > 1 ? m.Goals + " goals" : "Goal"); if (m.Assists > 0) l.Add(m.Assists > 1 ? m.Assists + " assists" : "Assist"); if (l.Count == 0 && m.On > 0) l.Add($"On {m.On}'"); return l.Count == 0 ? "" : l.Count == 1 ? l[0] : m.Goals > 0 && m.Assists > 0 ? $"{m.Goals} G, {m.Assists} A" : l[0];
     }
 
-    private static void Bench(Bx t, StageFacts f, float w, float h, bool low)
+    // How the bench stands: so many next to each other in so many rows, each as wide as that, from there
+    private const float BenchLab = 104;
+    internal static (int Cols, int Rows, float W, float H) Seats(int men, float w, float h) { bool low = h < 62; int rows = low ? 1 : 2, cols = Math.Clamp((men + rows - 1) / rows, 5, low ? 12 : Math.Max(5, (int)((w - BenchLab) / 118))); return (cols, rows, (w - BenchLab) / cols, h / rows); }
+    // list, act, tint: on Tactics (MatchGridShape.cs), where a press or a drag brings him on
+    internal static void Bench(Bx t, StageFacts f, float w, float h, bool low, List<NowMan> list = null, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null)
     {
-        var n = f.Now; var s = n.Of(n.OursHome); const float lab = 104; T(t, 0, 0, 0, "", 1, Grey); t.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "BENCH", Size = 17, Ink = Title, Bold = true, Narrow = true });
+        var n = f.Now; var s = n.Of(n.OursHome); const float lab = BenchLab; t.Add(new Bx { X = 12, Y = low ? h / 2 - 11.5f : 8, W = 58, H = 23, Text = "BENCH", Size = 17, Ink = Title, Bold = true, Narrow = true });
         // who may still come on, then those who went off
-        var men = s.Rest.OrderBy(m => m.Off > 0 ? 1 : 0).ToList(); int hurt = men.Count(m => m.Hurt), fit = men.Count(m => !m.Hurt && !(m.Off > 0) && !m.Red);
+        var men = list ?? s.Rest.OrderBy(m => m.Off > 0 ? 1 : 0).ToList(); int hurt = men.Count(m => m.Hurt), fit = men.Count(m => !m.Hurt && !(m.Off > 0) && !m.Red);
         if (men.Count == 0) { T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, n.Known ? "Nobody on the bench" : "", Body, Grey); return; }
-        if (!low) { T(t, 12, 38, 54, "Fit", 12.5f, Soft); T(t, 60, 38, 30, fit.ToString(Inv), 13, White, true, 1).Live = "fit"; T(t, 12, 60, 54, "Injured", 12.5f, Soft); T(t, 60, 60, 30, hurt.ToString(Inv), 13, hurt > 0 ? 0xE8862Bu : White, true, 1).Live = "hurt"; }
-        int rows = low ? 1 : 2, cols = Math.Clamp((men.Count + rows - 1) / rows, 5, low ? 12 : 9), most = cols * rows; float cw = (w - lab) / cols, rh = h / rows; bool more = men.Count > most;
+        if (!low && h < 86) T(t, 12, 34, 84, hurt > 0 ? $"{fit} fit, {hurt} inj" : $"{fit} fit", 12.5f, Soft).Live = "fit"; else if (!low) { T(t, 12, 38, 54, "Fit", 12.5f, Soft); T(t, 60, 38, 30, fit.ToString(Inv), 13, White, true, 1).Live = "fit"; T(t, 12, 60, 54, "Injured", 12.5f, Soft); T(t, 60, 60, 30, hurt.ToString(Inv), 13, hurt > 0 ? 0xE8862Bu : White, true, 1).Live = "hurt"; }
+        var (cols, rows, cw, rh) = Seats(men.Count, w, h); int most = cols * rows; bool more = men.Count > most;
         for (int i = 0; i < Math.Min(men.Count, most); i++)
         {
             float x = R(lab + i % cols * cw), mw = R(lab + (i % cols + 1) * cw) - x, y = i / cols * rh;
             if (more && i == most - 1) { var a = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = "tactics", Lit = true }); Up(a, 0, rh); T(a, 8, rh / 2 - 9.5f, mw - 14, $"{men.Count - i} more", 12.5f, Title); break; }
-            var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id, off = m.Off > 0; var c = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = "man:" + m.Id, Lit = true, Fill = open ? Field : Back, FillA = open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, rh); if (i >= cols) c.Add(new Bx { W = mw, H = 1, Fill = Rule });
+            var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id, off = m.Off > 0; uint? tone = tint?.Invoke(m); var c = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (open ? Field : Back), FillA = tone != null ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, rh); if (i >= cols) c.Add(new Bx { W = mw, H = 1, Fill = Rule });
+            if (rh < 40 && !low) { Lean(c, s, m, mw, rh, i, off); continue; }
             float nx = 8; if (!low) { c.Add(new Bx { X = 7, Y = 4, W = 19, H = 19, Shirt = new Kit { Back = s.One, Fore = s.Two } }); T(c, 6, 7.5f, 21, m.No.ToString(Inv), 8.5f, s.Two, true, 0); nx = 30; }
             float mid = low ? rh / 2 + 1 : 14, tag = m.Hurt ? 28 : 0; NameOf(c, nx, mid, mw - nx - 6 - tag, m, 15); if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W; j.Y = mid - 8.5f; c.Add(j); }
             if (low) continue;
@@ -82,5 +87,14 @@ internal static partial class MatchGrid
             if (plays != "") { bool whole = Room(plays, z) <= pw + 0.5f; T(c, 8, 33 - z * 0.68f, pw, whole ? plays : ReportPlan.Within(plays, z, pw, 1), z, Grey); if (!whole || plays != all || mw2 == 0 && m.Mood != "") { var q = c; q.TipTitle = m.Says; q.Tip = new() { ("Plays", all), ("Body language", m.Mood) }; } }
             if (mw2 > 0) T(c, at - 5 - mw2, 33 - z * 0.68f, mw2, m.Mood, z, Mind(m), false, 1).Live = "mood" + i;
         }
+    }
+    // on one line, where two rows have to stand close
+    private static void Lean(Bx c, NowSide s, NowMan m, float w, float h, int i, bool off)
+    {
+        float mid = h / 2; c.Add(new Bx { X = 7, Y = R(mid - 10), W = 19, H = 19, Shirt = new Kit { Back = s.One, Fore = s.Two } }); T(c, 6, mid - 6, 21, m.No.ToString(Inv), 8.5f, s.Two, true, 0); string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), right = w - 7 - vw; T(c, right, mid - 9, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i;
+        if (m.Hurt) { var j = Inj(); right -= j.W + 6; j.X = right; j.Y = mid - 8; c.Add(j); } string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float nw = Math.Min((right - 30) * 0.62f, HomePlan.Slim(m.Says, 15) * 1.03f + 4); NameOf(c, 30, mid + 0.5f, nw, m, 15); float at = 30 + nw + 6, room = right - at - 6, mw = m.Mood == "" || off ? 0 : Room(m.Mood, 12);
+        if (mw > 0 && mw + 34 <= room) { T(c, right - 6 - mw, mid - 8.5f, mw, m.Mood, 12, Mind(m), false, 1).Live = "mood" + i; room -= mw + 6; }
+        while (Room(plays, 12) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, 12) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side];
+        if (plays != "" && Room(plays, 12) <= room) T(c, at, mid - 8.5f, room, plays, 12, Grey); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Body language", m.Mood) };
     }
 }

@@ -21,7 +21,7 @@ internal static partial class MatchGrid
 
     private static void Momentum(Bx page, StageFacts f, float x, float y, float w, float h)
     {
-        var n = f.Now; var t = Panel(page, "mom", x, y, w, h, "Momentum", OnTop(n)); const float left = 40, foot = 20; float iw = w - 2 - left - 14, ih = h - 2 - HeadH - foot, top = 15; var b = t.Add(new Bx { X = left, Y = HeadH, W = iw, H = ih + foot });
+        var n = f.Now; var t = Panel(page, "mom", x, y, w, h, "Momentum", w < 400 && OnTop(n).IndexOf(" since", StringComparison.Ordinal) is > 0 and var brief ? OnTop(n)[..brief] : w < 400 && OnTop(n).StartsWith("Neither", StringComparison.Ordinal) ? "Level" : OnTop(n)); const float left = 40, foot = 20; float iw = w - 2 - left - 14, ih = h - 2 - HeadH - foot, top = 15; var b = t.Add(new Bx { X = left, Y = HeadH, W = iw, H = ih + foot });
         int to = n.Extra || n.Minute > 99 ? 120 : 90; float At(float m) => Math.Clamp(m / to, 0, 1) * iw; float mid = R(top + (ih - 2 * top) / 2), half = (ih - 2 * top) / 2;
         b.Add(new Bx { Y = top, W = iw, H = ih - 2 * top, Fill = White, FillA = 0.022f }); Crest(t, 12, HeadH + mid - half / 2 - 1, 17, n.Home.Team); Crest(t, 12, HeadH + mid + half / 2 + 1, 17, n.Away.Team);
         foreach (int m in to > 90 ? new[] { 45, 90 } : new[] { 45 }) b.Add(new Bx { X = At(m), W = 1, H = ih, Sig = "half", Draw = p => p.Line(0.5f, 0, 0.5f, ih, Grey, 0.6f, 1, true) });
@@ -50,7 +50,7 @@ internal static partial class MatchGrid
         foreach (var e in n.Events) { spots.Add(new TipSpot { X = At(e.Minute), Y = e.Home ? mid - half / 2 : mid + half / 2, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (n.Of(e.Home).Short, NowRule.Said(e)) } }); sig.Append((int)e.Kind).Append(e.Minute); }
         if (spots.Count > 0) b.Add(new Bx { W = iw, H = ih, Spots = spots, Sig = sig.ToString() });
         for (int m = 0; m <= to; m += to > 90 ? 30 : 15) T(b, At(m) - 40 + (m == 0 ? 40 : m == to ? -40 : 0), ih - 1, 80, m + "'", 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0));
-        T(b, At(45) - 40, ih - 1, 80, "Half-time", 12, Grey, false, 0).Fill = Back;
+        T(b, At(45) - (iw < 380 ? 11 : 40), ih - 1, iw < 380 ? 22 : 80, iw < 380 ? "HT" : "Half-time", 12, Grey, false, 0).Fill = Back;
     }
 
     // ---- the figures ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -69,7 +69,7 @@ internal static partial class MatchGrid
 
     private static void Stats(Bx page, StageFacts f, float x, float y, float w, float h)
     {
-        var n = f.Now; var t = Panel(page, "stats", x, y, w, h, "Match stats", Chances(n)); bool two = w > 520; float iw = w - 2, cw = two ? (iw - 24 - 28) / 2 : iw - 24; int rows = two ? 5 : 10; float rh = (h - 2 - HeadH - 6) / rows;
+        var n = f.Now; var t = Panel(page, "stats", x, y, w, h, "Match stats", w < 400 ? "" : Chances(n)); bool two = w > 520; float iw = w - 2, cw = two ? (iw - 24 - 28) / 2 : iw - 24; int rows = two ? 5 : 10; float rh = (h - 2 - HeadH - 6) / rows;
         for (int i = 0; i < Figure.Length; i++)
         {
             var (k, name) = Figure[i]; var how = NowRule.Stats[k].How; double a = n.Home.S[k] > 0 ? n.Home.S[k] : 0, b = n.Away.S[k] > 0 ? n.Away.S[k] : 0; bool said = !double.IsNaN(n.Home.S[k] + n.Away.S[k]); float bx = 12 + (two ? i / 5 * (cw + 28) : 0), by = HeadH + (two ? i % 5 : i) * rh, ty = by + Math.Max(0, (rh - 24) / 2) - 1, line = ty + 20;

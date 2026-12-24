@@ -146,6 +146,9 @@
     <Compile Include="../Outlier/MatchGridMid.cs" Link="Plugin/MatchGridMid.cs" />
     <Compile Include="../Outlier/MatchGridStrip.cs" Link="Plugin/MatchGridStrip.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />
+    <Compile Include="../Outlier/MatchGridSet.cs" Link="Plugin/MatchGridSet.cs" />
+    <Compile Include="../Outlier/MatchGridSide.cs" Link="Plugin/MatchGridSide.cs" />
+    <Compile Include="../Outlier/MatchGridShape.cs" Link="Plugin/MatchGridShape.cs" />
     <Compile Include="../Outlier/MatchStageCard.cs" Link="Plugin/MatchStageCard.cs" />
     <Compile Include="../Outlier/MatchStageTools.cs" Link="Plugin/MatchStageTools.cs" />
     <Compile Include="../../tools/club-preview/MatchNows.cs" Link="Preview/MatchNows.cs" />

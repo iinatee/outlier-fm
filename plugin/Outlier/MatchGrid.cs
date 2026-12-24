@@ -17,7 +17,7 @@ namespace Outlier;
 internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
-    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Rank;      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9")
+    public bool Totals; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Out, Roles;      // Totals: the live match's panel as both sides' figures; Open: whose match is open ("man:0:9"); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
 internal static partial class MatchGrid
@@ -180,21 +180,25 @@ internal static partial class MatchGrid
         return l.How == 't' ? of > 0 ? $"{100 * v / of:0}%" : "" : double.IsNaN(of) ? NowRule.Write(v, l.How) : $"{v:0}/{of:0}";
     }
 
-    private static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h)
+    // Where the names begin and the rows stand: MatchGridShape.cs asks it too, for a man dragged out of his row
+    internal const float TeamTop = 63; internal static float TeamRow(float h) => (h - 2 - TeamTop - 3) / 11;
+    internal static void Team(Bx page, StageFacts f, string key, bool home, float x, float y, float w, float h, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null)
     {
         var s = f.Now.Of(home); var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
         Block(t, f, home, 58, hh, 31); float pw = 152; var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw, 20); HomePlan.Big(t, 70, 20 - z * 0.7f, iw - 58 - 24 - pw, name, z); Pick(t, iw - pw - 8, 7, pw, 26, called, "menu:" + key); Hr(t, 0, hh, iw);
         const float mark = 42; float right = iw - 8, px = 8, rx = px + 59;
+        // beside a highlight there is no room for all of them: what matters least there goes first
+        foreach (int least in new[] { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists }) if (right - mark - 6 - rx - FaceIcon - 7 - lines.Sum(l => 5 + Math.Max(Wide(l.Name, 12), Wide(l.Of >= 0 && l.How != 't' ? "88/88" : "0.00", 13))) < 92 && lines.Length > 4) lines = lines.Where(l => l.At != least).ToArray();
         // each column as wide as the widest that may stand in it
         var words = lines.Select(l => Math.Max(Wide(l.Name, 12), Wide(l.How == 'g' ? "0.00" : l.How == 't' ? "100%" : l.How == 'k' ? "10.0" : l.Of >= 0 ? "88/88" : "88", 13))).ToArray();
         // the names come first: the columns stand closer, then the roles go, until a name has room at its full size
         const float name0 = 90; float spare = right - mark - 6 - rx - FaceIcon - 7 - words.Sum(); bool roles = s.Men.Any(m => m.Role != "") && spare - 40 - 4 * lines.Length >= name0; if (roles) spare -= 40; float nx = roles ? rx + 40 : rx, gap = Math.Clamp((spare - name0) / lines.Length, 4, 9); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; float at = right - mark - 6; for (int i = lines.Length - 1; i >= 0; i--) { ends[i] = at; at -= ws[i]; }
         T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); if (roles) T(t, rx, hh + 3, 38, "Role", 12.5f, Grey); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); for (int i = 0; i < lines.Length; i++) T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
         if (s.Men.Count == 0) { Nothing(t, w, h, "Reading the match"); return; }
-        float rh = (ih - hh - th - 3) / 11;
+        float rh = TeamRow(h);
         for (int i = 0; i < s.Men.Count && i < 11; i++)
         {
-            var m = s.Men[i]; bool chosen = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true, Fill = chosen ? Field : White, FillA = chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
+            var m = s.Men[i]; bool chosen = f.Grid.Open == "man:" + m.Id; uint? tone = tint?.Invoke(m); var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (chosen ? Field : White), FillA = tone != null ? 0.24f : chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
             Spot(r, px, mid, 53, m.Pos, Math.Min(20, rh - 4)); if (roles) T(r, rx, mid - 9, 38, m.Role, 12.5f, Soft); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2; var marks = Signs(m); while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < Math.Min(64, Room(m.Says, Body - 2))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
             float nw = Math.Min(room - need, Room(m.Says, Body)); Called(r, mx, mid, nw, m.Says, Body); mx += nw + 4; foreach (var k in marks) { k.X = mx; k.Y = mid - k.H / 2; r.Add(k); mx += k.W + 4; }
             for (int j = 0; j < lines.Length; j++) { string v = Said(m, lines[j]); T(r, ends[j] - ws[j], mid - 9.5f, ws[j], v, 13, Value(m, lines[j].At) > 0 ? Ink : Nought, false, 1).Live = $"v{i}-{j}"; }
@@ -212,9 +216,14 @@ internal static partial class MatchGrid
     // The list of what a table can show, open under its field
     internal static Bx Menu(StageFacts f, float w, float h)
     {
-        string on = f.Grid.Menu; if (on is not ("hteam" or "ateam")) return null; bool home = on == "hteam"; var (x, y, pw, _) = Place(on, w, h); const float lw = 180, rh = 28; int now = f.Grid.Set[home ? 0 : 1];
-        var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x + pw - lw - 9, Y = y + 36, W = lw, H = Sets.Length * rh + 10, Fill = 0x1A2430, Edge = 0x4A5F78, Round = 5, Do = "menu:stay" });
-        for (int i = 0; i < Sets.Length; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 3, Do = $"set:{(home ? 0 : 1)}:{i}", Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); T(r, 9, rh / 2 - 9.5f, lw - 26, Sets[i].Name, Body, i == now ? White : Ink); }
+        string on = f.Grid.Menu; if (on is not ("hteam" or "ateam")) return null; bool home = on == "hteam"; var (x, y, pw, _) = Place(on, w, h); return Lists(w, h, x + pw - 189, y + 36, 180, Sets.Select(s => s.Name).ToList(), f.Grid.Set[home ? 0 : 1], $"set:{(home ? 0 : 1)}:");
+    }
+    // A list under the field it belongs to, or over it where there is no room under it; a press beside it closes it. high: the field's
+    internal static Bx Lists(float w, float h, float x, float y, float lw, IReadOnlyList<string> l, int now, string act, float high = 28)
+    {
+        const float rh = 28; float all = l.Count * rh + 10; if (y + all > h - 2) y = Math.Max(2, y - high - 4 - all); x = Math.Clamp(x, 2, Math.Max(2, w - lw - 2));
+        var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = all, Fill = 0x1A2430, Edge = 0x4A5F78, Round = 5, Do = "menu:stay" });
+        for (int i = 0; i < l.Count; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 3, Do = act + i, Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); ReportPlan.Fit(r, 9, rh / 2 - 9.5f, lw - 28, l[i], Body, i == now ? White : Ink); }
         return page;
     }
 
