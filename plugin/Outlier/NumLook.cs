@@ -13,10 +13,10 @@ namespace Outlier;
 // With Number, nothing is hooked, looked for or written.
 internal static class NumLook
 {
-    private const string Badge = "min-width-28px", Words = "numbers-badge";
+    private const string Badge = "min-width-28px";
     private static readonly Dictionary<IntPtr, (VisualElement El, int N, int Version)> Done = new();       // the badges with something of ours on them: for which number, in which colours
     private static Texture2D _dot;
-    private static int _notes, _errors;
+    private static int _notes, _none, _errors, _most = 3000;
 
     internal static bool On => !Display.Numbers.Is("number") && _errors < 20;
 
@@ -24,16 +24,22 @@ internal static class NumLook
     // The badge of a setter FM has just coloured, or null
     private static VisualElement Of(VisualElement e) => e != null && e.ClassListContains(Badge) ? e : null;
 
+    private static TextElement Words(VisualElement e)
+    {
+        foreach (string name in AttrSteps.Words) if (e.Q(name, (string)null)?.TryCast<TextElement>() is { } t) return t;
+        return null;
+    }
+
     internal static void Set(VisualElement at, int n)
     {
         if (Of(at) is not { } e) return;
         try
         {
             if (Done.TryGetValue(e.Pointer, out var has) && has.N == n && has.Version == Scale.Version) return;
-            var words = e.Q(Words, (string)null)?.TryCast<TextElement>();
-            if (words == null) return;
+            var words = Words(e);
+            if (words == null) { if (_none++ == 0) Out.Line("numlook: a badge without a text of FM's names, left as a number"); return; }
             if (n is < 1 or > 20) { Clear(e); return; }
-            if (Done.Count > 3000) Prune();
+            if (Done.Count > _most) { Prune(); _most = Math.Max(3000, Done.Count * 2); ScaleUi.Look(); }
             Done[e.Pointer] = (e, n, Scale.Version);
             var ink = Hex(Scale.Attr(n)); var s = e.style;
             if (Display.Numbers.Is("box"))
@@ -67,7 +73,7 @@ internal static class NumLook
     private static void Clear(VisualElement e)
     {
         Done.Remove(e.Pointer);
-        try { Bare(e.style); e.style.backgroundColor = StyleKeyword.Null; if (e.Q(Words, (string)null) is { } w) w.style.color = StyleKeyword.Null; } catch { }
+        try { Bare(e.style); e.style.backgroundColor = StyleKeyword.Null; if (Words(e) is { } w) w.style.color = StyleKeyword.Null; } catch { }
     }
 
     // Another way was chosen: what is on goes; ScaleUi's walk puts the new one on what stands on screen (AttrInk.Put)

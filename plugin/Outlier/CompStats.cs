@@ -245,7 +245,7 @@ internal static class CompStats
         var s = _over.style;
         s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Hex(Olr.Deep); s.display = DisplayStyle.None;
         Hub.View = new ClubView("olr-comp-analytics-view", Part, what => Clicked(Hub, what));
-        _over.Add(Hub.View.Root);
+        _over.Add(Hub.View.Root); ThemeUi.Page(_over);
         ClubStage.Into(host, _over);
         Tip.Font(under, _over);
         return true;
