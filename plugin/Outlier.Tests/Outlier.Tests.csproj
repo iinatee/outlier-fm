@@ -18,6 +18,7 @@
     <Compile Include="../Outlier/PngOut.cs" Link="Plugin/PngOut.cs" />
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
+    <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />
     <Compile Include="../Outlier/MatchPassRule.cs" Link="Plugin/MatchPassRule.cs" />
     <Compile Include="../Outlier/OwnRule.cs" Link="Plugin/OwnRule.cs" />
     <Compile Include="../Outlier/PizzaLabels.cs" Link="Plugin/PizzaLabels.cs" />
