@@ -803,7 +803,7 @@ internal static partial class HomePlan
         var t = TileAt(page, "club", c.X, c.Y, c.W, c.H, "Club");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var spokes = f.Wheel.Where(s => !double.IsNaN(s.Value)).ToList();
-        var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name);
+        var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name, f.Wheel);
         
         uint ink = good > 0 ? Olr.Good : good < 0 ? Loss : Txt;
         bool wheel = spokes.Count >= 3, data = wheel || head != "", money = f.Transfer != "" || f.Wages != "";

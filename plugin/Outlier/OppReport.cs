@@ -417,7 +417,8 @@ internal static class OppReport
     {
         if (r.WheelIn || now < r.TilesFrom || now < r.WheelNext || now - r.From > WheelBy) return;
         r.WheelNext = now + (_shown ? 0.1f : 0f);
-        if (Spokes(Tile("GeneralPerformance")) is { } l) { r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l); r.A.Version++; return; }
+        if (ClubScale.Hold(r.Team, now)) { r.WheelNext = now; return; }       // their league's clubs, for its scale
+        if (Spokes(Tile("GeneralPerformance")) is { } l) { ClubScale.Put(l); r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l); r.A.Version++; return; }
         if (r.WheelAsked || now - r.From < WheelAsk) return;
         r.WheelAsked = true;
         r.A.List(r.Team, General + "DataPointList", rows => r.Points = rows, false, most: 16);
@@ -443,7 +444,7 @@ internal static class OppReport
         foreach (var p in r.Points) { Record rec = null; try { rec = p.Get()?.TryCast<Record>(); } catch { } if (Of(rec) is { } s) l.Add(s); }
         r.Points = null;
         if (l.Count < 3) return;
-        r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l);
+        ClubScale.Put(l); r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l);
     }
     private static FMSpiderChart Chart(VisualElement e, int depth)
     {

@@ -171,7 +171,7 @@ internal static partial class HomePlan
 
     internal static Bx FiguresCard(HomeFacts f)
     {
-        var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name);
+        var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name, f.Wheel);
         var c = CardOf(400);
         float y = Headed(c, "Data Hub");
         if (head != "") y = Say(c, y, head, 15, good > 0 ? Olr.Good : good < 0 ? Loss : White, true) + 4;

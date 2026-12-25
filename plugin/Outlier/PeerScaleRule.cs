@@ -1,0 +1,78 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// A pizza of one player's figures, as FM gives them in Key Findings, on Outlier's own scale: the percentile among the players of the
+// position in the player's league, 50 the middle one (Nathan 22 and 25 Dec 2026). FM's figures are known by name here: which of the
+// league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is FM doesn't say in the tile: the one of the squad
+// named in its sentence, or else the one whose own figures these are. No Unity or FM types here: it is tested.
+internal static class PeerScaleRule
+{
+    internal sealed class Of
+    {
+        public readonly Func<float[], float> Get; public readonly bool Low, Total;      // Total: FM's is a sum, ours a 90
+        public Of(Func<float[], float> get, bool low, bool total = false) { Get = get; Low = low; Total = total; }
+    }
+
+    private static bool Known(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
+    private static Of One(string key, bool low = false, bool total = false) { int i = ScoreRule.At(key); return new(r => r[i], low, total); }
+    private static Of Rate(string rate, string won) { int i = ScoreRule.At(rate), j = ScoreRule.At(won); return new(r => OfferFigures.Rate(r[i], r[j]), false); }
+    private static readonly int Sh = ScoreRule.At("Sh"), SoT = ScoreRule.At("SoT"), Pas = ScoreRule.At("Pas"), PasPct = ScoreRule.At("Pas%"), Con = ScoreRule.At("Con"), Xgp = ScoreRule.At("xGP");
+    private static float Hundred(float v) => v > 0f && v <= 1f ? v * 100f : v;
+
+    // by FM's short name and by its whole one, in LeagueFigures.Norm's letters
+    private static readonly Dictionary<string, Of> Named = Build(
+        (One("Sh"), "ShT/90|Shots/90 Minutes|Shots/90"),
+        (Rate("Pas%", "Pas"), "Pas %|Pass Completion (%)|Pass Completion Ratio (%)"),
+        (One("Ast"), "Asts/90|Assists/90 Minutes"), (One("KP"), "K Ps/90|Key Passes/90 Minutes"), (One("Prog"), "Pr Passes/90|Progressive Passes/90 Minutes"),
+        (One("G"), "Gls/90|Goals/90 Minutes"), (One("npxG"), "np-xG/90|Non Penalty xG/90 Minutes|Non Penalty Expected Goals/90 Minutes"),
+        (One("xA"), "OP-xA/90|Open Play Expected Assists/90 Minutes"), (One("Clr"), "Clr/90|Clearances/90 Minutes"),
+        (One("Hdr"), "Hdr W/90|Headers Won/90 Minutes"), (One("Tck"), "Tck/90|Tackles/90 Minutes"), (Rate("Tck%", "Tck"), "Tck %|Tackles Won Ratio (%)|Tackles Won (%)"),
+        (One("Int"), "Int/90|Interceptions/90 Minutes"), (One("Fls", true), "Fls/90|Fouls Made/90 Minutes|Fouls/90 Minutes"), (One("Blk"), "Blk/90|Blocks/90 Minutes"),
+        (One("CS", total: true), "Cln|Cln Sh|Clean Sheets"), (One("Con", true), "Conc/90|Conceded/90 Minutes|Goals Conceded/90 Minutes"),
+        (new Of(r => Known(r[Con]) && Known(r[Xgp]) ? r[Con] + r[Xgp] : float.NaN, true), "xG Conceded/90|Expected Goals Conceded/90 Minutes"),
+        (One("Sv%"), "Sav %|Save Percentage (%)|Save %"), (One("Sav"), "Saves/90|Saves/90 Minutes|Total Saves/90 Minutes"),
+        (new Of(r => Known(r[SoT]) && r[Sh] > 0f ? 100f * Math.Min(1f, r[SoT] / r[Sh]) : float.NaN, false), "Sh Tar %|Shots On Target Ratio (%)|Shots On Target (%)"),
+        (new Of(r => Known(r[Pas]) && Known(r[PasPct]) && r[PasPct] > 0f ? r[Pas] / (Hundred(r[PasPct]) / 100f) : float.NaN, false), "Ps A/90|Passes Attempted/90 Minutes"));
+
+    private static Dictionary<string, Of> Build(params (Of F, string Names)[] all)
+    {
+        var d = new Dictionary<string, Of>();
+        foreach (var (f, names) in all) foreach (string n in names.Split('|')) d[LeagueFigures.Norm(n)] = f;
+        return d;
+    }
+
+    internal static Of For(string shortName, string name) =>
+        Named.TryGetValue(LeagueFigures.Norm(name), out var a) ? a : Named.TryGetValue(LeagueFigures.Norm(shortName), out var b) ? b : null;
+
+    // Do FM's figure and the one of our read say the same? A share is one of 100 or of 1
+    private static bool Level(double fm, float ours) => Known(ours) && (Math.Abs(fm - ours) <= Math.Max(0.06, Math.Abs(fm) * 0.02) || ours <= 1f && Math.Abs(fm - ours * 100) <= 0.6);
+
+    // Which of these players the figures are of, by place in the list; -1: not known. named: is it the one the tile's sentence names?
+    internal static int Whose(IReadOnlyList<(string Short, string Name, double Value)> figs, IReadOnlyList<float[]> rows, Func<int, bool> named)
+    {
+        var known = figs.Select(f => (Of: For(f.Short, f.Name), f.Value)).Where(f => f.Of != null && !f.Of.Total).ToList();
+        int best = -1, most = 0, second = 0;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            if (rows[i] == null) continue;
+            int n = known.Count(f => f.Value != 0 && Level(f.Value, f.Of.Get(rows[i])));
+            if (named(i)) n += 100;
+            if (n > most) { second = most; most = n; best = i; } else if (n > second) second = n;
+        }
+        // named alone, or level in half of the figures and in more than anybody else
+        return most >= 100 ? (second >= 100 ? -1 : best) : most >= 3 && most * 2 >= known.Count(f => f.Value != 0) && most > second ? best : -1;
+    }
+
+    // A figure's percentile among the peers' rows, and the middle one of theirs. Null: under Guards.TooFewPeers have it, or all the same
+    internal static (int Pct, float Median, int Of)? Place(Of f, float[] own, IReadOnlyList<float[]> peers)
+    {
+        if (f == null || own == null || peers == null) return null;
+        float v = f.Get(own); if (!Known(v)) return null;
+        var all = peers.Select(f.Get).Where(Known).OrderBy(x => x).ToList();
+        if (all.Count < Guards.TooFewPeers || all[0] == all[^1]) return null;
+        return (Scale.Percentile(all, v, f.Low, 1e-6f), all[all.Count / 2], all.Count);
+    }
+}

@@ -43,6 +43,9 @@ internal sealed class PeerPool
         return n;
     }
 
+    // The position's players, a row of figures each (PeerScaleRule). Null: not read, or not with all the figures
+    public IReadOnlyList<float[]> Rows(string pos) => pos != null && _rows.TryGetValue(pos, out var r) ? r : null;
+
     // A measure's figures, lowest first. Null: the position wasn't read.
     public float[] Spread(string pos, int measure) => _by.TryGetValue(pos, out var d) && measure >= 0 && measure < d.Length ? d[measure] : null;
 

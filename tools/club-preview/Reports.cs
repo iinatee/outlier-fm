@@ -45,6 +45,7 @@ internal static class Reports
         f.With = OppPlan.Order(new[] { S("4-4-2 Diamond Narrow", 756, 12.3f), S("4-2-3-1 DM AM Wide", 91, 1.06f), S("5-2-1-2 DM AM", 90, 0) });
         f.Without = OppPlan.Order(new[] { S("4-4-2 2DM", 700, 15.5f), S("4-4-2 Diamond Narrow", 98, 1), S("4-2-3-1 DM AM Wide", 91, 0.52f) });
         f.Wheel.AddRange(new[] { K("Pass %", 86.5, 86.8, 72, 92), K("Tackles won %", 76.3, 74, 66, 81), K("Goals", 1.3, 1.3, 0.5, 2), K("xG, no pens", 1.6, 1.3, 0.6, 1.9), K("Conceded", 1.6, 1.5, 0.7, 2.5, true), K("xG against", 1.7, 1.4, 0.8, 2, true), K("Shots", 14.4, 12, 8, 15.5), K("On target %", 53.5, 48, 30, 65) });
+        int at = 0; foreach (var q in f.Wheel) { q.League = true; q.Of = 18; q.Rank = 2 + at++ * 2; }      // on the league's own scale (ClubScale)
         f.Stories.AddRange(new[] { new Story { Title = "L\u00f3pez injury blow for FC Groningen", Age = "19h ago", Opens = true }, new Story { Title = "FC Groningen's Svanb\u00e4ck claims September Player of the Month", Age = "5d ago", Opens = true }, new Story { Title = "Kruys wary of Roda JC Kerkrade", Age = "6d ago" } });
         return f;
     }

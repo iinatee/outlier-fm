@@ -123,7 +123,7 @@ internal static partial class HomePlan
         Aside(t, c.W, title, "Compared with the league");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var s = f.Wheel.Where(q => !double.IsNaN(q.Value)).ToList();
-        var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name);
+        var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name, f.Wheel);
         if (s.Count < 3 && head == "") { Empty(t, c.W, c.H, "No figures yet", f.Settled); return; }
         float foot = head == "" ? 0 : 58, d = Math.Min(h - foot - 84, w - 260), cx = w / 2, cy = HeadH + (h - foot) / 2;
         if (s.Count >= 3)
