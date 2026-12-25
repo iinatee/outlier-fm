@@ -233,7 +233,7 @@ internal static class ClubHistoryPlan
             T(t, cGoals, mid - 9, 46, N(m.Scored), 13, Txt, false, 1);
         }
         float px = 16 + lw + 18, pw = iw - 16 - px, py = HeadH + 10, ph = h - 2 - py - 12;
-        var b = t.Add(new Bx { X = px, Y = py, W = pw, H = ph, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4 });
+        var b = t.Add(new Bx { X = px, Y = py, W = pw, H = ph, Fill = Olr.Pitch, Edge = White, EdgeA = 0.22f, Round = 4 });
         float qw = pw - 2, qh = ph - 2;
         b.Draw = p => Sheet.Pitch(p, qw, qh);
         string Shirt(Man m) => m.Shirt != "" ? m.Shirt : m.P.Name;

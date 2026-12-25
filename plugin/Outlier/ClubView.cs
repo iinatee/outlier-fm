@@ -226,7 +226,7 @@ internal sealed class ClubView
     private readonly List<(Tile New, Tile Old, float From)> _fading = new();
     private void Fade(Tile t, Tile old)
     {
-        if (!Settings.On("Transitions")) { if (old != null) Drop(old); return; }
+        if (!Outlier.Fade.Enabled) { if (old != null) Drop(old); return; }
         if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Time.realtimeSinceStartup));
     }
     private void Fades()

@@ -21,6 +21,9 @@ internal static class Olr
     // a player's line: goalkeeper, defence, midfield, attacking midfield, attack
     internal const uint Keeper = 0x7B5488, Defence = 0x3A6FA8, Midfield = 0x4B7F47, Attacking = 0x8A6A24, Forward = 0xA5563A;
 
+    // the pitch, and its darker stripe: of the player's own choosing (Theme.Pitch)
+    internal const uint Pitch = 0x1D4A3E, PitchMown = 0x1B4438;
+
     // corners: a bar or a mark, a chip, a button or a box in a panel, a panel (its heading bar one less, inside the line)
     internal const float Mark = 2, Chip = 4, Box = 6, Panel = 8, InPanel = 7;
     // the letters of a panel's heading, and of a heading within one

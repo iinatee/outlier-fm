@@ -2,38 +2,38 @@
    The red-to-green scale of attributes and FM's own words (Nathan 21 Dec 2026), as eight steps by the lowest
    attribute value of each, with washes at 16, 26 and 40%. The Data Hub's verdicts, and ratings, are in scale-bands.uss. */
 :root {
-  --olr-attr-1: #F04B54;
-  --olr-attr-1-a16: rgba(240, 75, 84, 0.16);
-  --olr-attr-1-a26: rgba(240, 75, 84, 0.26);
-  --olr-attr-1-a40: rgba(240, 75, 84, 0.40);
-  --olr-attr-5: #F04B54;
-  --olr-attr-5-a16: rgba(240, 75, 84, 0.16);
-  --olr-attr-5-a26: rgba(240, 75, 84, 0.26);
-  --olr-attr-5-a40: rgba(240, 75, 84, 0.40);
-  --olr-attr-8: #F4812F;
-  --olr-attr-8-a16: rgba(244, 129, 47, 0.16);
-  --olr-attr-8-a26: rgba(244, 129, 47, 0.26);
-  --olr-attr-8-a40: rgba(244, 129, 47, 0.40);
+  --olr-attr-1: #EC4650;
+  --olr-attr-1-a16: rgba(236, 70, 80, 0.16);
+  --olr-attr-1-a26: rgba(236, 70, 80, 0.26);
+  --olr-attr-1-a40: rgba(236, 70, 80, 0.40);
+  --olr-attr-5: #F0632F;
+  --olr-attr-5-a16: rgba(240, 99, 47, 0.16);
+  --olr-attr-5-a26: rgba(240, 99, 47, 0.26);
+  --olr-attr-5-a40: rgba(240, 99, 47, 0.40);
+  --olr-attr-8: #F58F2A;
+  --olr-attr-8-a16: rgba(245, 143, 42, 0.16);
+  --olr-attr-8-a26: rgba(245, 143, 42, 0.26);
+  --olr-attr-8-a40: rgba(245, 143, 42, 0.40);
   --olr-attr-10: #F9B52B;
   --olr-attr-10-a16: rgba(249, 181, 43, 0.16);
   --olr-attr-10-a26: rgba(249, 181, 43, 0.26);
   --olr-attr-10-a40: rgba(249, 181, 43, 0.40);
-  --olr-attr-12: #F9B52B;
-  --olr-attr-12-a16: rgba(249, 181, 43, 0.16);
-  --olr-attr-12-a26: rgba(249, 181, 43, 0.26);
-  --olr-attr-12-a40: rgba(249, 181, 43, 0.40);
-  --olr-attr-14: #8CC63A;
-  --olr-attr-14-a16: rgba(140, 198, 58, 0.16);
-  --olr-attr-14-a26: rgba(140, 198, 58, 0.26);
-  --olr-attr-14-a40: rgba(140, 198, 58, 0.40);
-  --olr-attr-16: #18B85C;
-  --olr-attr-16-a16: rgba(24, 184, 92, 0.16);
-  --olr-attr-16-a26: rgba(24, 184, 92, 0.26);
-  --olr-attr-16-a40: rgba(24, 184, 92, 0.40);
-  --olr-attr-20: #18B85C;
-  --olr-attr-20-a16: rgba(24, 184, 92, 0.16);
-  --olr-attr-20-a26: rgba(24, 184, 92, 0.26);
-  --olr-attr-20-a40: rgba(24, 184, 92, 0.40);
+  --olr-attr-12: #E8CF2E;
+  --olr-attr-12-a16: rgba(232, 207, 46, 0.16);
+  --olr-attr-12-a26: rgba(232, 207, 46, 0.26);
+  --olr-attr-12-a40: rgba(232, 207, 46, 0.40);
+  --olr-attr-14: #94C43A;
+  --olr-attr-14-a16: rgba(148, 196, 58, 0.16);
+  --olr-attr-14-a26: rgba(148, 196, 58, 0.26);
+  --olr-attr-14-a40: rgba(148, 196, 58, 0.40);
+  --olr-attr-16: #43B649;
+  --olr-attr-16-a16: rgba(67, 182, 73, 0.16);
+  --olr-attr-16-a26: rgba(67, 182, 73, 0.26);
+  --olr-attr-16-a40: rgba(67, 182, 73, 0.40);
+  --olr-attr-20: #14CC73;
+  --olr-attr-20-a16: rgba(20, 204, 115, 0.16);
+  --olr-attr-20-a26: rgba(20, 204, 115, 0.26);
+  --olr-attr-20-a40: rgba(20, 204, 115, 0.40);
 }
 /* FM's own red-to-green variables */
 :root {
@@ -439,109 +439,3 @@
 .scaling-icons-morale-happiness-5-size-medium-24px-filled-false.scaling-icons-morale-happiness-5-size-medium-24px-filled-false,
 .scaling-icons-morale-happiness-5-size-large-32px-filled-false.scaling-icons-morale-happiness-5-size-large-32px-filled-false,
 .scaling-icons-morale-morale-delighted.scaling-icons-morale-morale-delighted { background-image: url("assets/olr-face-5-64.png"); -unity-background-image-tint-color: var(--olr-attr-20); }
-/* The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */
-/* Full gradient */
-.olr-scale-gradient {
-  --olr-attr-1: #EC4650;
-  --olr-attr-1-a16: rgba(236, 70, 80, 0.16);
-  --olr-attr-1-a26: rgba(236, 70, 80, 0.26);
-  --olr-attr-1-a40: rgba(236, 70, 80, 0.40);
-  --olr-attr-5: #F0632F;
-  --olr-attr-5-a16: rgba(240, 99, 47, 0.16);
-  --olr-attr-5-a26: rgba(240, 99, 47, 0.26);
-  --olr-attr-5-a40: rgba(240, 99, 47, 0.40);
-  --olr-attr-8: #F58F2A;
-  --olr-attr-8-a16: rgba(245, 143, 42, 0.16);
-  --olr-attr-8-a26: rgba(245, 143, 42, 0.26);
-  --olr-attr-8-a40: rgba(245, 143, 42, 0.40);
-  --olr-attr-10: #F9B52B;
-  --olr-attr-10-a16: rgba(249, 181, 43, 0.16);
-  --olr-attr-10-a26: rgba(249, 181, 43, 0.26);
-  --olr-attr-10-a40: rgba(249, 181, 43, 0.40);
-  --olr-attr-12: #E8CF2E;
-  --olr-attr-12-a16: rgba(232, 207, 46, 0.16);
-  --olr-attr-12-a26: rgba(232, 207, 46, 0.26);
-  --olr-attr-12-a40: rgba(232, 207, 46, 0.40);
-  --olr-attr-14: #94C43A;
-  --olr-attr-14-a16: rgba(148, 196, 58, 0.16);
-  --olr-attr-14-a26: rgba(148, 196, 58, 0.26);
-  --olr-attr-14-a40: rgba(148, 196, 58, 0.40);
-  --olr-attr-16: #43B649;
-  --olr-attr-16-a16: rgba(67, 182, 73, 0.16);
-  --olr-attr-16-a26: rgba(67, 182, 73, 0.26);
-  --olr-attr-16-a40: rgba(67, 182, 73, 0.40);
-  --olr-attr-20: #14CC73;
-  --olr-attr-20-a16: rgba(20, 204, 115, 0.16);
-  --olr-attr-20-a26: rgba(20, 204, 115, 0.26);
-  --olr-attr-20-a40: rgba(20, 204, 115, 0.40);
-}
-/* Colour-blind safe */
-.olr-scale-cb {
-  --olr-attr-1: #D55B2D;
-  --olr-attr-1-a16: rgba(213, 91, 45, 0.16);
-  --olr-attr-1-a26: rgba(213, 91, 45, 0.26);
-  --olr-attr-1-a40: rgba(213, 91, 45, 0.40);
-  --olr-attr-5: #E37C3A;
-  --olr-attr-5-a16: rgba(227, 124, 58, 0.16);
-  --olr-attr-5-a26: rgba(227, 124, 58, 0.26);
-  --olr-attr-5-a40: rgba(227, 124, 58, 0.40);
-  --olr-attr-8: #E7A054;
-  --olr-attr-8-a16: rgba(231, 160, 84, 0.16);
-  --olr-attr-8-a26: rgba(231, 160, 84, 0.26);
-  --olr-attr-8-a40: rgba(231, 160, 84, 0.40);
-  --olr-attr-10: #E6C686;
-  --olr-attr-10-a16: rgba(230, 198, 134, 0.16);
-  --olr-attr-10-a26: rgba(230, 198, 134, 0.26);
-  --olr-attr-10-a40: rgba(230, 198, 134, 0.40);
-  --olr-attr-12: #C3D7E6;
-  --olr-attr-12-a16: rgba(195, 215, 230, 0.16);
-  --olr-attr-12-a26: rgba(195, 215, 230, 0.26);
-  --olr-attr-12-a40: rgba(195, 215, 230, 0.40);
-  --olr-attr-14: #89C6EE;
-  --olr-attr-14-a16: rgba(137, 198, 238, 0.16);
-  --olr-attr-14-a26: rgba(137, 198, 238, 0.26);
-  --olr-attr-14-a40: rgba(137, 198, 238, 0.40);
-  --olr-attr-16: #55A8ED;
-  --olr-attr-16-a16: rgba(85, 168, 237, 0.16);
-  --olr-attr-16-a26: rgba(85, 168, 237, 0.26);
-  --olr-attr-16-a40: rgba(85, 168, 237, 0.40);
-  --olr-attr-20: #3C8CF0;
-  --olr-attr-20-a16: rgba(60, 140, 240, 0.16);
-  --olr-attr-20-a26: rgba(60, 140, 240, 0.26);
-  --olr-attr-20-a40: rgba(60, 140, 240, 0.40);
-}
-/* Original Outlier */
-.olr-scale-old {
-  --olr-attr-1: #7A85A3;
-  --olr-attr-1-a16: rgba(122, 133, 163, 0.16);
-  --olr-attr-1-a26: rgba(122, 133, 163, 0.26);
-  --olr-attr-1-a40: rgba(122, 133, 163, 0.40);
-  --olr-attr-5: #8478E0;
-  --olr-attr-5-a16: rgba(132, 120, 224, 0.16);
-  --olr-attr-5-a26: rgba(132, 120, 224, 0.26);
-  --olr-attr-5-a40: rgba(132, 120, 224, 0.40);
-  --olr-attr-8: #288CFF;
-  --olr-attr-8-a16: rgba(40, 140, 255, 0.16);
-  --olr-attr-8-a26: rgba(40, 140, 255, 0.26);
-  --olr-attr-8-a40: rgba(40, 140, 255, 0.40);
-  --olr-attr-10: #3CC4F5;
-  --olr-attr-10-a16: rgba(60, 196, 245, 0.16);
-  --olr-attr-10-a26: rgba(60, 196, 245, 0.26);
-  --olr-attr-10-a40: rgba(60, 196, 245, 0.40);
-  --olr-attr-12: #7AEECA;
-  --olr-attr-12-a16: rgba(122, 238, 202, 0.16);
-  --olr-attr-12-a26: rgba(122, 238, 202, 0.26);
-  --olr-attr-12-a40: rgba(122, 238, 202, 0.40);
-  --olr-attr-14: #4ED67E;
-  --olr-attr-14-a16: rgba(78, 214, 126, 0.16);
-  --olr-attr-14-a26: rgba(78, 214, 126, 0.26);
-  --olr-attr-14-a40: rgba(78, 214, 126, 0.40);
-  --olr-attr-16: #F2D878;
-  --olr-attr-16-a16: rgba(242, 216, 120, 0.16);
-  --olr-attr-16-a26: rgba(242, 216, 120, 0.26);
-  --olr-attr-16-a40: rgba(242, 216, 120, 0.40);
-  --olr-attr-20: #FFD60A;
-  --olr-attr-20-a16: rgba(255, 214, 10, 0.16);
-  --olr-attr-20-a26: rgba(255, 214, 10, 0.26);
-  --olr-attr-20-a40: rgba(255, 214, 10, 0.40);
-}

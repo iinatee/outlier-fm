@@ -338,7 +338,7 @@ internal static partial class MatchNow
         }
         p.Under = Layer("olr-match-now-under"); p.Host = Layer("olr-match-now");
         // what is seen through the hole while FM has no pitch there
-        var grass = new VisualElement { pickingMode = PickingMode.Ignore }; grass.style.position = Position.Absolute; grass.style.backgroundColor = Hex(0x1D4838); p.Under.Add(grass);
+        var grass = new VisualElement { pickingMode = PickingMode.Ignore }; grass.style.position = Position.Absolute; grass.style.backgroundColor = Hex(Olr.Pitch); p.Under.Add(grass);
         p.View = new ClubView("olr-match-now-view", Part, what => Clicked(p, what)); p.Host.Add(p.View.Root);
         p.Root.hierarchy.Insert(Below(p), p.Host); p.Root.hierarchy.Insert(0, p.Under);
     }

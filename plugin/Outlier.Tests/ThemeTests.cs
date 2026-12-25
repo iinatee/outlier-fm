@@ -12,7 +12,7 @@ using Xunit;
 public class ThemeTests : IDisposable
 {
     public ThemeTests() { Theme.Learn(Theme.Own.Neutral.Concat(Theme.Own.Accent)); Theme.Choose("outlier"); }
-    public void Dispose() => Theme.Choose("outlier");
+    public void Dispose() { Theme.Choose("outlier"); Theme.Highlight(null); Theme.Ground("green"); }
 
     private static string Root([System.Runtime.CompilerServices.CallerFilePath] string f = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(f)!, "..", ".."));
     private static double Contrast(uint a, uint b) { double x = Theme.Light(a), y = Theme.Light(b); return (Math.Max(x, y) + .05) / (Math.Min(x, y) + .05); }
@@ -90,7 +90,7 @@ public class ThemeTests : IDisposable
     public void Colours_that_are_not_Outliers_stay()
     {
         Theme.Choose("bordeaux");
-        foreach (uint c in new uint[] { 0xF2C230, 0xE5484D, 0x3DBE5A, 0x123456 }) Assert.Equal(c, Theme.Map(c));
+        foreach (uint c in new uint[] { 0xF2C230, 0xE5484D, 0x2FB9DA, 0x123456 }) Assert.Equal(c, Theme.Map(c));
         Assert.False(Theme.Choose("no such theme"));
         Assert.Equal("outlier", Theme.Choice);
         Assert.Null(Theme.Class);
@@ -121,6 +121,52 @@ public class ThemeTests : IDisposable
         if (Environment.GetEnvironmentVariable("OLR_WRITE") == "1") File.WriteAllText(file, want);
         Assert.Equal(want, File.ReadAllText(file).Replace("\r\n", "\n"));
         Assert.Equal(31, Regex.Matches(want, @"^\.olr-theme-", RegexOptions.Multiline).Count);
+        string marks = Path.Combine(dir, "accents.uss"), own = Theme.Sheet(File.ReadAllText(Path.Combine(dir, "theme.uss")), true);
+        if (Environment.GetEnvironmentVariable("OLR_WRITE") == "1") File.WriteAllText(marks, own);
+        Assert.Equal(own, File.ReadAllText(marks).Replace("\r\n", "\n"));
+        Assert.Equal(Theme.Accents.Length, Regex.Matches(own, @"^\.olr-accent-", RegexOptions.Multiline).Count);
+        Assert.DoesNotContain("--olr-base", own); Assert.Contains("--olr-accent:", own);
         Assert.Contains("themes.uss", File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "main.uss")));
+    }
+
+    [Fact]
+    public void A_highlight_colour_goes_on_any_theme()
+    {
+        Theme.LearnOwn();
+        foreach (var a in Theme.Accents)
+        {
+            Assert.Equal(7, a.Accent.Length);
+            foreach (string k in new[] { "outlier", "pine", "club" })
+            {
+                Theme.Choose(k); uint tile = Theme.Map(Olr.Tile); Assert.True(Theme.Highlight(a.Key));
+                Assert.Equal(tile, Theme.Map(Olr.Tile));
+                Assert.True(Contrast(Theme.Map(Olr.Accent), Theme.Map(Olr.Tile)) >= 6.5, $"{a.Key} words on {k}"); Assert.True(Contrast(0xFFFFFF, a.Accent[3]) >= 4.5, a.Key);
+                uint seen = Theme.Map(Olr.Main); Theme.Highlight(null); Assert.Equal(Theme.Map(Olr.Main), Theme.Live(seen));
+            }
+        }
+        Assert.Equal("olr-accent-blue", Theme.Highlight("blue") ? Theme.AccentClass : ""); Assert.False(Theme.Highlight("theme")); Assert.Null(Theme.AccentClass);
+    }
+
+    [Fact]
+    public void The_pitch_has_three_colours()
+    {
+        Theme.LearnOwn(); Theme.Choose("pine"); uint seen = Theme.Map(Olr.Pitch);
+        Assert.Equal(Olr.Pitch, seen);
+        foreach (string k in new[] { "grass", "theme", "green", "grass" })
+        {
+            Assert.True(Theme.Ground(k)); Assert.Equal(k == "green" ? null : "olr-pitch-" + k, Theme.PitchClass);
+            Assert.Equal(Theme.Map(Olr.Pitch), seen = Theme.Live(seen)); Assert.NotEqual(Theme.Map(Olr.Pitch), Theme.Map(Olr.PitchMown));
+        }
+        Assert.False(Theme.Ground("mud")); Assert.Equal("green", Theme.Pitch);
+        // the skin's sheet has the same
+        string css = File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "styles", "theme.uss"));
+        Assert.Contains($"--olr-pitch: #{Olr.Pitch:X6}", css); Assert.Contains($".olr-pitch-grass {{ --olr-pitch: #{Theme.Lawn:X6}", css);
+    }
+
+    [Fact]
+    public void A_club_fade_stays_dark()
+    {
+        foreach (uint c in new uint[] { 0xFFFFFF, 0xF8D000, 0xE01A22, 0x0000FF, 0x000000, 0x7CFC00 })
+            foreach (var t in Theme.All) { Theme.Choose(t.Key); Assert.True(Theme.Light(Theme.Faded(c)) <= 0.1, $"{c:X6} on {t.Key}"); }
     }
 }

@@ -130,6 +130,7 @@ internal static class Theme
         if (to == Own || to.Neutral == null) return c;
         bool accent = IsAccent(c);
         uint[] from = accent ? Own.Accent : Own.Neutral, row = accent ? to.Accent : to.Neutral;
+        if (row == from) return c;                    // Outlier's own row, beside another theme's highlight colour
         double g = Grey(c);
         int i = 1;
         while (i < from.Length - 1 && Grey(from[i]) < g) i++;
@@ -147,7 +148,7 @@ internal static class Theme
     internal static Set ClubSet => _club;                 // "Your club" as it would be now
 
     // A colour to be shown as it is, whatever the theme (the pictures of the themes): next to it, where it is one of Outlier's
-    internal static uint Raw(uint c) { while (_set.Contains(c)) c = (c & 255) < 128 ? c + 1 : c - 1; return c; }
+    internal static uint Raw(uint c) { while (_set.Contains(c) || Scale.Judge(c) != c) c = (c & 255) < 128 ? c + 1 : c - 1; return c; }
 
     // False: no such theme, Outlier's own stays.
     internal static bool Choose(string key)
@@ -163,10 +164,30 @@ internal static class Theme
 
     private static void Use()
     {
-        var now = Choice == ClubKey ? _club : All.First(s => s.Key == Choice);
-        if (now == Now) return;
-        Now = now; _made.Clear(); Version++;
+        var based = Choice == ClubKey ? _club : All.First(s => s.Key == Choice);
+        if (based == _based && Accent == _accent && Pitch == _pitch) return;
+        _based = based; _accent = Accent; _pitch = Pitch;
+        Now = Accent == null || Accent.Accent == based.Accent ? based : new Set(based.Key, based.Name, based.Neutral, Accent.Accent);
+        _made.Clear(); Version++;
     }
+    private static Set _based = Own, _accent;                    // the theme without a highlight colour of its own
+    private static string _pitch = "green";
+
+    // ---- a highlight colour of its own (headings, buttons, picked rows), on any theme --------------------------------------
+    internal static readonly Set[] Accents =
+    {
+        new("slate", "Slate", null, Own.Accent), new("blue", "Blue", null, All[2].Accent), new("teal", "Teal", null, OfHue(12).Accent), new("green", "Green", null, All[4].Accent),
+        new("amber", "Amber", null, All[6].Accent), new("rose", "Rose", null, All[5].Accent), new("violet", "Violet", null, All[7].Accent), new("grey", "Grey", null, All[1].Accent),
+    };
+    internal static Set Accent { get; private set; }             // null: the theme's
+    internal static bool Highlight(string key) { Accent = Accents.FirstOrDefault(a => string.Equals(a.Key, key?.Trim(), StringComparison.OrdinalIgnoreCase)); Use(); return Accent != null; }
+
+    // ---- the pitch -----------------------------------------------------------------------------------------------------------
+    internal static readonly (string Key, string Name)[] Pitches = { ("green", "Green"), ("theme", "Theme"), ("grass", "Grass") };
+    internal const uint Lawn = 0x3F7A36, LawnMown = 0x397131;
+    internal static string Pitch { get; private set; } = "green";
+    internal static bool Ground(string key) { bool ok = Pitches.Any(p => p.Key == key); Pitch = ok ? key : "green"; Use(); return ok; }
+    internal static uint PitchOf(string key, bool mown = false) => key switch { "grass" => mown ? LawnMown : Lawn, "theme" => Now.Neutral[mown ? 2 : 1], _ => mown ? Olr.PitchMown : Olr.Pitch };
 
     // Only Outlier's own set is changed: any other colour (a club's, a judgement's) comes back as it is. The set is Olr's
     // fields, handed over once (Learn).
@@ -189,10 +210,11 @@ internal static class Theme
     internal static uint Map(uint c) => Map(c, 0);
     private static uint Map(uint c, int deep)
     {
-        if (!_set.Contains(c)) return Again(c, deep);
-        if (Now == Own) return c;
+        if (!_set.Contains(c)) return Scale.Judge(Again(c, deep));
+        bool turf = c is Olr.Pitch or Olr.PitchMown;
+        if (turf ? Pitch == "green" : Now == Own) return c;
         if (_made.TryGetValue(c, out uint m)) return m;
-        m = On(Now, c);
+        m = turf ? PitchOf(Pitch, c == Olr.PitchMown) : On(Now, c);
         // Two colours of Outlier's can meet in one: moved by a hair, so that each can be told again when the theme changes
         for (int k = 0; k < 200; k++)
         {
@@ -210,16 +232,17 @@ internal static class Theme
     // again when it is asked for in another theme. (Plans are made off the main thread too.)
     private static readonly Dictionary<uint, (uint A, uint B, double T, int Version)> _mixed = new();
     private const int MostMixed = 4096;
+    private static int Stamp => Version * 8192 + Scale.Version;       // a judgement's colour is mixed anew with another set too
     internal static uint Mix(uint a, uint b, double t) => Mix(a, b, t, 0);
     private static uint Mix(uint a, uint b, double t, int deep)
     {
         uint x = Map(a, deep), y = Map(b, deep), c = Blend(x, y, t);
         if (c == x || c == y || c == a || c == b || _set.Contains(c)) return c;
         lock (_mixed)
-            if (_set.Contains(a) || _set.Contains(b) || _mixed.ContainsKey(a) || _mixed.ContainsKey(b))
+            if (_set.Contains(a) || _set.Contains(b) || Scale.Judge(a) != a || Scale.Judge(b) != b || _mixed.ContainsKey(a) || _mixed.ContainsKey(b))
             {
                 if (_mixed.Count >= MostMixed) _mixed.Clear();
-                _mixed[c] = (a, b, t, Version);
+                _mixed[c] = (a, b, t, Stamp);
             }
         return c;
     }
@@ -230,9 +253,9 @@ internal static class Theme
     }
     private static uint Again(uint c, int deep)
     {
-        if (Version == 1 || deep > 4) return c;
+        if (deep > 4 || _mixed.Count == 0) return c;
         (uint A, uint B, double T, int Version) m;
-        lock (_mixed) if (!_mixed.TryGetValue(c, out m) || m.Version == Version) return c;
+        lock (_mixed) if (!_mixed.TryGetValue(c, out m) || m.Version == Stamp) return c;
         return Mix(m.A, m.B, m.T, deep + 1);
     }
 
@@ -251,16 +274,26 @@ internal static class Theme
         return P(16) | P(8) | P(0);
     }
     private const double TintShare = 0.075;
+    // and the light over it (Club fade): the theme's own with much of the club's in it, never lighter than a panel's heading
+    internal static uint Faded(uint club)
+    {
+        uint glow = On(Now, 0x1B2430); double share = 0.5;
+        while (share > 0.1 && Light(Blend(glow, club, share)) > 0.06) share -= 0.05;
+        return Blend(glow, club, share);
+    }
 
     // ---- the skin's side ---------------------------------------------------------------------------------------------
 
-    internal static string Class => Now == Own ? null : "olr-theme-" + Now.Key;
+    internal static string Class => _based == Own ? null : "olr-theme-" + _based.Key;
+    internal static string AccentClass => Accent == null ? null : "olr-accent-" + Accent.Key;
+    internal static string PitchClass => Pitch == "green" ? null : "olr-pitch-" + Pitch;
 
     internal static IEnumerable<Set> Sheets => All.Where(s => s != Own && s.Neutral != null).Concat(Enumerable.Range(0, Hues).Select(OfHue));
 
     // styles/themes.uss from theme.uss: every variable there with a colour of Outlier's written out, once for each theme.
     // Kept, as they are no colours of the interface: the pop colour, and what follows another variable.
-    internal static string Sheet(string themeUss)
+    // accents: styles/accents.uss, only the variables a highlight colour changes, once for each of Accents.
+    internal static string Sheet(string themeUss, bool accents = false)
     {
         var vars = new List<(string Name, uint Rgb, string A)>();
         foreach (string raw in themeUss.Split('\n'))
@@ -270,7 +303,7 @@ internal static class Theme
             int colon = l.IndexOf(':'), end = l.IndexOf(';');
             if (colon < 0 || end < colon) continue;
             string name = l[..colon].Trim(), v = l[(colon + 1)..end].Trim();
-            if (name == "--olr-pop") continue;
+            if (name is "--olr-pop" or "--olr-pitch") continue;
             if (v.Length == 7 && v[0] == '#') vars.Add((name, uint.Parse(v.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture), null));
             else if (v.StartsWith("rgba(", StringComparison.Ordinal))
             {
@@ -280,11 +313,13 @@ internal static class Theme
             }
         }
         var b = new StringBuilder("/* Written from Theme.cs and theme.uss by the plugin's tests (OLR_WRITE=1 dotnet test --filter ThemeTests): change the\n   colours there, not here. One class a theme, on the game's root element only. */\n");
-        foreach (var s in Sheets)
+        var all = accents ? Accents.Select(s => new Set("accent-" + s.Key, s.Name, Own.Neutral, s.Accent)) : Sheets.Select(s => new Set("theme-" + s.Key, s.Name, s.Neutral, s.Accent));
+        foreach (var s in all)
         {
-            b.Append(".olr-theme-").Append(s.Key).Append(" {");
+            b.Append(".olr-").Append(s.Key).Append(" {");
             foreach (var (name, rgb, a) in vars)
             {
+                if (accents && !IsAccent(rgb)) continue;
                 uint c = On(s, rgb);
                 b.Append(name).Append(':');
                 if (a == null) b.Append('#').Append(c.ToString("X6", CultureInfo.InvariantCulture));

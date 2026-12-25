@@ -43,7 +43,6 @@ SQUAD_PITCH = (436.0, 724.0)                           # the squad in the format
 # the greys and the accent are classes (olr-su-panel, -bar, -word in tactics.uss), so a colour theme reaches them
 SOFT, WHITE = (0.663, 0.702, 0.753, 1.0), (1.0, 1.0, 1.0, 1.0)
 ROUND, ROUND_EDGE = (0.247, 0.400, 0.565, 1.0), (0.435, 0.576, 0.741, 1.0)
-GRASS = (0.114, 0.290, 0.227, 1.0)
 FACE, WORD, SMALL = ['fm-universe-small-16px-no-wrap'], ['body-md'], ['body-sm']
 SIDE_COLOURS = {None: (ROUND, ROUND_EDGE), True: ((0.133, 0.384, 0.373, 1.0), (0.427, 0.702, 0.675, 1.0)), False: ((0.467, 0.325, 0.227, 1.0), (0.761, 0.604, 0.471, 1.0))}
 PLAIN = dict(margin_left=0.0, margin_right=0.0, white_space='nowrap')
@@ -143,7 +142,7 @@ def style_card(ctx, recommended, start):
     there = yes(p, root, 'Tactic.TacticalStyleIsSuggested', no=not recommended, name='OlrThere'); ignore(p, there)
     card = ignore(p, p.box(there, 'OlrSetupCard', ['olr-su-card'], width=WIDE_CARD if recommended else CARD, height=CARD_HIGH, flex_direction='row', margin_right=BETWEEN, margin_bottom=BETWEEN,
                            **inset(10.0), **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
-    ignore(p, p.box(card, 'OlrSetupStyle', width=STYLE_PICTURE[0], height=STYLE_PICTURE[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
+    ignore(p, p.box(card, 'OlrSetupStyle', ['olr-turf'], width=STYLE_PICTURE[0], height=STYLE_PICTURE[1], flex_shrink=0, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
     words = ignore(p, p.box(card, 'OlrSetupWords', margin_left=12.0, **EVEN))
     _move(t, name, words); t.refs[name]['data']['m_Classes'] = ['body-md-strong', 'global-text-primary']
     p.style.put(name, font_size=15.0, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=1.0, margin_bottom=6.0, flex_grow=0, flex_shrink=0)
@@ -172,7 +171,7 @@ def formation_card(ctx, recommended, start):
     there = ignore(p, yes(p, asks, 'is-suggested', no=not recommended, name='OlrThere'))
     card = ignore(p, p.box(there, 'OlrSetupCard', ['olr-su-card'], width=SHAPE_CARD, height=SHAPE_HIGH, align_items='center', margin_right=SHAPE_BETWEEN, margin_bottom=SHAPE_BETWEEN, padding_top=8.0,
                            **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
-    ignore(p, p.box(card, 'OlrSetupShape', width=SHAPE_PICTURE[0], height=SHAPE_PICTURE[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
+    ignore(p, p.box(card, 'OlrSetupShape', ['olr-turf'], width=SHAPE_PICTURE[0], height=SHAPE_PICTURE[1], flex_shrink=0, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
     hold = ignore(p, p.box(card, 'OlrSetupWords', align_items='center', justify_content='center', width=SHAPE_CARD - 8.0, **EVEN))
     _move(t, name, hold); t.refs[name]['data']['m_Classes'] = ['body-md', 'global-text-primary']
     p.style.put(name, white_space='normal', text_align='middle-center', margin_left=0.0, margin_right=0.0, align_self='stretch', font_size=13.0)
@@ -225,7 +224,7 @@ def style_details(ctx):
     p.style.put(root, **EVEN); old = one('details_container'); widget, said, title, lines = one('widget'), one('selected-tactic-desc'), one('staff-feedback-title'), one('pro-con-list')
     p.text(bar(p, root), STYLE_NAME, FACE + ['olr-su-word'], **PLAIN)
     row = p.box(root, 'OlrAbout', flex_direction='row', flex_shrink=0, height=FM_PITCH[1], margin_top=16.0, margin_left=16.0, margin_right=16.0)
-    hold = p.box(row, 'OlrMoving', width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, overflow='hidden', background_color=GRASS, **{'border_%s_radius' % c: 6.0 for c in CORNERS})
+    hold = p.box(row, 'OlrMoving', ['olr-turf'], width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, overflow='hidden', **{'border_%s_radius' % c: 6.0 for c in CORNERS})
     _move(t, widget, hold); t.refs[widget]['data']['m_Classes'] = ['row-direction-normal']; p.style.put(widget, width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, **inset(0.0), **outset())
     _data(t, widget)['ForcedScale'] = 1.0; _data(t, widget)['ForcedScale_UxmlAttributeFlags'] = 1
     beside = p.box(row, 'OlrBeside', margin_left=18.0, **EVEN)

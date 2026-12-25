@@ -98,7 +98,7 @@ def roles(ctx):
 TABLE = 750.0                              # three columns of 250: "Rushing Out (Tendency)", the arrow and the number
 STATE, SIDE = {'21:9': 352.0, '16:9': 340.0}, 446.0
 BARS = {'21:9': 128.0, '16:9': 96.0}       # the ratings' chart with its scale; lower where the traits stand under the profile
-PROS, CONS = ((0.184, 0.604, 0.361, 1.0), (0.310, 0.851, 0.541, 1.0)), ((0.690, 0.263, 0.314, 1.0), (1.0, 0.541, 0.588, 1.0))      # the line under the heading, the count
+PROS, CONS = ('border-green', 'scouting-pros-text'), ('border-red', 'scouting-cons-text')      # FM's classes for the line under the heading and the count: in the colours chosen (scale.uss)
 PRO_ROW = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4')
 SQUAD_ROW, SQUAD_H, RANK_W, STARS_W = ('BoardPerformanceHighlightEntryTextOnly', '058b058056861884a9bfd87ed44b4acf'), 23.0, 24.0, 84.0      # a player of "In your squad": height, rank, each of the two columns of stars
 HALF_W, DISC, PRO_W, PRO_COLS = (SIDE - 29.0 - 16.0) / 2, 32.0, 39.0, 5            # half of the last column (its edges and the gap between the halves off), a disc, a disc and the gap to the next, and how many stand side by side
@@ -154,9 +154,9 @@ def state(ctx):
     source = _open(ctx, 'PlayerPerformanceDataBlock_12x8'); grid = _only((r for r in source.refs if _kind(source, r) == 'GridSelector'), 'grid')
     both, sides = halves(says); ink.put(both, flex_shrink=0)
     for half, (line, ink_), kind in zip(sides, (PROS, CONS), ('Pros', 'Cons')):
-        top = b.box(half, *ROW); h = b.words(top, kind, *HEADING); _heading(t, h); ink.put(h, font_size=14.0, height=21.0)
-        ink.put(b.words(top, '[%number#1]', 'body-md-strong', 'content-no-wrap', values=[f'report.ScoutedProConsList.{kind}Count']), color=ink_, height=21.0, margin_right=2.0)
-        ink.put(top, border_bottom_width=1.0, border_bottom_color=line, padding_bottom=2.0, margin_bottom=7.0, flex_shrink=0)
+        top = b.box(half, *ROW, line); h = b.words(top, kind, *HEADING); _heading(t, h); ink.put(h, font_size=14.0, height=21.0)
+        ink.put(b.words(top, '[%number#1]', 'body-md-strong', 'content-no-wrap', ink_, values=[f'report.ScoutedProConsList.{kind}Count']), height=21.0, margin_right=2.0)
+        ink.put(top, border_bottom_width=1.0, padding_bottom=2.0, margin_bottom=7.0, flex_shrink=0)
         path = b'\x01' + vs(f'report.ScoutedProConsList.{kind}List'.encode()); switch = listed(half, path, 'None known', 'align-self-stretch', 'flex-no-shrink-class')
         g = _copy(t, source, grid, switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'Cons' else []))
         f = _fn(_data(t, g)['VisualFuncBinding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))

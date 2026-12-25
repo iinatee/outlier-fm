@@ -354,7 +354,7 @@ internal static class MatchDayPlan
     internal static void Grass(IPen p, float w, float h, bool up)
     {
         const int n = 12; const uint line = Olr.White; const float a = 0.3f, th = 1.5f, e = 8;
-        for (int i = 0; i < n; i++) { uint c = i % 2 == 0 ? 0x1F4B3Au : 0x1B4435u; if (up) p.Rect(0, h * i / n, w, h / n + 0.6f, c, 1); else p.Rect(w * i / n, 0, w / n + 0.6f, h, c, 1); }
+        for (int i = 0; i < n; i++) { uint c = i % 2 == 0 ? Olr.Pitch : Olr.PitchMown; if (up) p.Rect(0, h * i / n, w, h / n + 0.6f, c, 1); else p.Rect(w * i / n, 0, w / n + 0.6f, h, c, 1); }
         p.Path(new[] { e, e, w - e, e, w - e, h - e, e, h - e }, line, a, th, true);
         if (up)
         {

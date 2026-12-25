@@ -55,7 +55,7 @@ BEHAVIOUR, TACKLING, CROSS = 15, 12, 22
 P_WIDTH, P_DRIBBLE_WAY, P_DRIBBLE, P_RUNS, P_FREEDOM, P_HOLD_UP, P_SHOOT, P_PASS, P_RISK, P_CROSS, P_CROSS_FROM = range(11)
 P_PRESS, P_MARK, P_TACKLE, P_TARGET, P_BOX_SIDE, P_BOX_DEPTH = range(11, 17)
 
-GRASS, CHALK, SHADE = (0.110, 0.302, 0.227, 1.0), (0.62, 0.75, 0.68, 0.45), (0.055, 0.082, 0.114, 0.72)
+CHALK, SHADE = (0.62, 0.75, 0.68, 0.45), (0.055, 0.082, 0.114, 0.72)
 CARD, EDGE = (0.090, 0.118, 0.157, 1.0), (0.204, 0.251, 0.314, 1.0)
 EDGES, CORNERS = ('top', 'right', 'bottom', 'left'), ('top_left', 'top_right', 'bottom_left', 'bottom_right')
 # FM's own title font: 20 for a panel and the name on a card, 16 for a group in it
@@ -516,7 +516,7 @@ def keeper(p, parent):
     s = set_here(p, parent, GK_TARGET)
     head = p.box(s, 'OlrKeeperHead', ['row-direction-normal'], align_items='center', justify_content='space-between', height=26.0, flex_shrink=0)
     title(p, head); p.choice(head, src, 'Balanced', width=84.0, height=26.0, flex_shrink=0)
-    pitch = p.box(s, 'OlrKeeperPitch', margin_top=5.0, width=COLUMN - 30.0, height=KEEPER_HIGH, align_self='center', flex_shrink=0, overflow='hidden', background_color=GRASS, **around(1.5, CHALK, 4.0))
+    pitch = p.box(s, 'OlrKeeperPitch', ['olr-turf'], margin_top=5.0, width=COLUMN - 30.0, height=KEEPER_HIGH, align_self='center', flex_shrink=0, overflow='hidden', **around(1.5, CHALK, 4.0))
     wide_ = COLUMN - 2 * 14.0 - 2.0 - 3.0                      # within the lines
     line = lambda x, y, w, h, **b: p.box(pitch, 'OlrChalk', position='absolute', left=x, top=y, width=w, height=h, **b)
     line(0.0, KEEPER_HIGH / 2 - 2.0, wide_, 1.5, background_color=CHALK)

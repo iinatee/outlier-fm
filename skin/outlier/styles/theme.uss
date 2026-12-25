@@ -62,6 +62,8 @@
     --olr-act-16: rgba(51, 71, 94, 0.16);
     --olr-act-70: rgba(51, 71, 94, 0.70);
 
+    --olr-pitch: #1D4A3E;           /* the pitch of Tactics, roles and line-ups; its other two colours are below */
+
     /* Pop: data highlight only */
     --olr-pop: #FF5FAE;
 
@@ -69,3 +71,8 @@
     --olr-chip: var(--olr-text);            /* a light box in the top bar with dark words on it (the time, a count) */
     --olr-band-ink: var(--olr-deep);        /* badge text on every band */
 }
+
+/* Preferences > Outlier (ThemeUi.cs), on the root element: the pitch in the theme's panel colour, or as grass */
+.olr-pitch-theme { --olr-pitch: var(--olr-base); }
+.olr-pitch-grass { --olr-pitch: #3F7A36; }
+.olr-turf { background-color: var(--olr-pitch); }

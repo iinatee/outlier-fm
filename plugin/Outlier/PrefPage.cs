@@ -18,10 +18,11 @@ namespace Outlier;
 internal static class PrefPage
 {
     private const string Panel = "PreferencesFMMenuCard", FmTab = "navigation-tab-default-default", FmWords = "navigation-tab-title-text", IsOn = "--active-true", IsOff = "--active-false", Part = "prefs";
+    private const string Button = "buttongroup__button", Chosen = "buttongroup__button--active";      // FM's row is a group of buttons too: the line under the picked one is this class's
     private const float GiveUp = 4;
 
     private static VisualElement _panel, _row, _body, _tab, _host;    // FM's window, its row of tabs, what holds the page under them; ours
-    private static Label _words;
+    private static TextElement _words;
     private static VisualElement _line;
     private static ClubView _view;
     private static readonly PrefPlan.State S = new();
@@ -30,7 +31,9 @@ internal static class PrefPage
     private static readonly List<object> Keep = new();
     private static float _from, _next, _w, _h;
     private static int _notes, _faults, _again, _drawn = -1;
-    private static bool _open, _click, _leave, _off;
+    private static bool _open, _click, _leave, _off, _grouped;       // _grouped: ours is one of the group's buttons too, and takes its line from it
+    private static readonly List<VisualElement> _chosen = new();
+    internal static Action Store;                                    // Settings: writes [Display] to outlier.cfg
     private static string _do;
 
     internal static VisualElement Host => _host;                      // ScaleUi's walk leaves it alone
@@ -75,7 +78,7 @@ internal static class PrefPage
         if (!Put() && now - _from > GiveUp) { Note("FM's tabs were not found: no tab"); Close(); }
     }
 
-    private static int Drawn => Theme.Version * 1000 + Scale.Version * 10 + (S.Percent ? 1 : 0);
+    private static int Drawn => (Theme.Version * 1000 + Scale.Version) * 1000 + Display.Version;
 
     // ---- the tab -------------------------------------------------------------------------------------------------------------------
 
@@ -95,13 +98,13 @@ internal static class PrefPage
         Keep.Clear();
         _tab = new VisualElement { name = "olr-pref-tab" };
         // as FM's, not picked: its sheets give it its room, its colours and what the mouse does to it
-        foreach (string c in Classes(last)) _tab.AddToClassList(c.EndsWith(IsOn, StringComparison.Ordinal) ? c.Substring(0, c.Length - IsOn.Length) + IsOff : c);
+        foreach (string c in Classes(last)) if (c != Chosen) _tab.AddToClassList(c.EndsWith(IsOn, StringComparison.Ordinal) ? c.Substring(0, c.Length - IsOn.Length) + IsOff : c);
         var fm = last.Q(FmWords, (string)null)?.TryCast<TextElement>();
-        _words = new Label(PrefPlan.Tab) { pickingMode = PickingMode.Ignore };
-        if (fm != null) { foreach (string c in Classes(fm)) _words.AddToClassList(c); Tip.Font(fm, _words); _words.style.fontSize = fm.resolvedStyle.fontSize; }
+        _grouped = last.ClassListContains(Button);
+        _words = Words(fm);
         _tab.Add(_words);
         _line = new VisualElement { pickingMode = PickingMode.Ignore };
-        var s = _line.style; s.position = Position.Absolute; s.left = 0; s.right = 0; s.bottom = 0; s.height = 2; s.display = DisplayStyle.None;
+        var s = _line.style; s.position = Position.Absolute; s.left = 0; s.right = 0; s.bottom = 0; s.height = 1.5f; s.display = DisplayStyle.None;
         _tab.Add(_line);
         var like = last.resolvedStyle;
         _tab.style.flexDirection = FlexDirection.Row; _tab.style.alignItems = Align.Center; _tab.style.flexShrink = 0;
@@ -120,6 +123,25 @@ internal static class PrefPage
         row.RegisterCallback(d, TrickleDown.TrickleDown);
         Note($"tab put after FM's {tabs.Count} in #{row.name}, {(Time.realtimeSinceStartup - _from) * 1000:0} ms after the window opened");
         return true;
+    }
+
+    // FM's kind of text, with everything FM's own tab has written on its words: a plain label took its weight and spacing from elsewhere, and
+    // stood lower and wider than FM's (0.32)
+    private static TextElement Words(TextElement fm)
+    {
+        TextElement t = null;
+        if (fm != null) try { t = new SI.Bindable.SIText(); } catch { t = null; }
+        t ??= new Label();
+        t.text = PrefPlan.Tab; t.pickingMode = PickingMode.Ignore;
+        if (fm == null) return t;
+        foreach (string c in Classes(fm)) t.AddToClassList(c);
+        Tip.Font(fm, t);
+        var like = fm.resolvedStyle; var s = t.style;
+        s.fontSize = like.fontSize; s.letterSpacing = like.letterSpacing; s.wordSpacing = like.wordSpacing; s.unityTextAlign = like.unityTextAlign;
+        s.marginTop = like.marginTop; s.marginBottom = like.marginBottom; s.marginLeft = like.marginLeft; s.marginRight = like.marginRight;
+        s.paddingTop = like.paddingTop; s.paddingBottom = like.paddingBottom; s.paddingLeft = like.paddingLeft; s.paddingRight = like.paddingRight;
+        s.whiteSpace = WhiteSpace.NoWrap; s.overflow = Overflow.Visible; s.flexShrink = 0; s.maxWidth = StyleKeyword.None;
+        return t;
     }
 
     private static List<string> Classes(VisualElement e)
@@ -145,7 +167,7 @@ internal static class PrefPage
     {
         if (!Room(out var r)) { Note($"no room for the page: {r.width:0} x {r.height:0}"); return; }
         BlackBox.Made(Part);
-        _open = true; S.Step = -1;
+        _open = true; S.Step = -1; S.Page = 0; S.Sure = false; S.Slots = "load";
         // everything of FM's under the row of tabs, wherever it hangs between the row and the window's body
         float under = _row.worldBound.yMax - 6;
         for (var a = _row; a.Pointer != _body.Pointer; a = a.hierarchy.parent)
@@ -160,7 +182,10 @@ internal static class PrefPage
         }
         var tabs = _row.Query<VisualElement>(FmTab, (string)null).ToList();
         for (int i = 0; i < tabs.Count; i++) if (Classes(tabs[i]).Find(c => c.EndsWith(IsOn, StringComparison.Ordinal)) is { } on) { Look(tabs[i], false); _muted.Add((tabs[i], on)); }
-        Look(_tab, true); _line.style.display = DisplayStyle.Flex;
+        var picked = _row.Query<VisualElement>((string)null, Chosen).ToList();
+        for (int i = 0; i < picked.Count; i++) { picked[i].RemoveFromClassList(Chosen); _chosen.Add(picked[i]); }
+        Look(_tab, true);
+        if (_grouped) _tab.AddToClassList(Chosen); else _line.style.display = DisplayStyle.Flex;
         _host = new VisualElement { name = "olr-prefs" };
         _host.style.position = Position.Absolute; _host.pickingMode = PickingMode.Ignore;
         _view = new ClubView("olr-prefs-view", Part, w => _do = w);
@@ -194,8 +219,8 @@ internal static class PrefPage
     private static void Draw()
     {
         _drawn = Drawn;
-        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen;
-        _line.style.backgroundColor = Hex(PrefPlan.Mark);
+        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Waiting = Settings.Waiting();
+        _line.style.backgroundColor = Hex(Olr.White);
         _view.Zoom = PrefPlan.Zoom(_w, _h);
         _view.Show(PrefPlan.Make(_w, _h, S));
     }
@@ -205,6 +230,8 @@ internal static class PrefPage
     {
         var tabs = _row.Query<VisualElement>(FmTab, (string)null).ToList();
         for (int i = 0; i < tabs.Count; i++) if (Classes(tabs[i]).Exists(c => c.EndsWith(IsOn, StringComparison.Ordinal))) return true;
+        var picked = _row.Query<VisualElement>((string)null, Chosen).ToList();
+        for (int i = 0; i < picked.Count; i++) if (picked[i].Pointer != _tab.Pointer) return true;
         return false;
     }
 
@@ -217,11 +244,11 @@ internal static class PrefPage
         // FM's own tab is told apart again, unless FM has picked another meanwhile
         try
         {
-            if (!Lit()) foreach (var (el, _) in _muted) Look(el, true);
+            if (!Lit()) { foreach (var (el, _) in _muted) Look(el, true); foreach (var el in _chosen) el.AddToClassList(Chosen); }
         }
         catch { }
-        _muted.Clear();
-        try { Look(_tab, false); _line.style.display = DisplayStyle.None; } catch { }
+        _muted.Clear(); _chosen.Clear();
+        try { _tab.RemoveFromClassList(Chosen); Look(_tab, false); _line.style.display = DisplayStyle.None; } catch { }
         try { _view?.Dispose(); _host?.RemoveFromHierarchy(); } catch { }
         _view = null; _host = null;
     }
@@ -240,19 +267,87 @@ internal static class PrefPage
         if (!_open) return;
         var p = what.Split(':'); var r = S.Ramp;
         int N(int i) => int.Parse(p[i], Sheet.Inv);
+        void Show(Action a) { a(); Keep_(); }
+        bool sure = S.Sure; S.Sure = false;
         switch (p[0])
         {
+            case "page": S.Page = N(1); S.Step = -1; break;
             case "theme": ThemeUi.Set(() => Theme.Choose(p[1])); break;
             case "bar": ThemeUi.Set(() => ThemeUi.BarClub = p[1] == "club"); break;
             case "tint": ThemeUi.Set(() => ThemeUi.Tint = p[1] == "on"); break;
             case "from": ThemeUi.Set(() => ThemeUi.Screen = p[1] == "screen"); break;
             case "scale": S.Percent = p[1] == "pct"; S.Step = -1; break;
-            case "look": r.Choose(p[1]); ScaleUi.Save(r); break;
+            case "look": S.Step = -1; Scale.ChooseSet(p[1]); SaveScales(); break;
+            case "mine": if (r.Mine != "") { r.Load(r.Mine); ScaleUi.Save(r); } break;
             case "step": S.Step = S.Step == N(1) ? -1 : N(1); break;
-            case "swatch": if (S.Step >= 0) { if (N(1) >= 0 || r.Own(S.Step) >= 0) { r.Set(S.Step, N(1)); ScaleUi.Save(r); } if (N(1) < 0) S.Step = -1; } break;
+            case "swatch": if (S.Step >= 0 && (N(1) >= 0 || r.Own(S.Step) >= 0)) { r.Set(S.Step, N(1)); ScaleUi.Save(r); } break;
             case "limit": if (r.Limit(N(1), N(2))) ScaleUi.Save(r); break;
-            case "reset": r.Choose(r.Default.Key); if (r.Moved) r.Limits(); S.Step = -1; ScaleUi.Save(r); break;
+            case "numbers": Show(() => Display.Numbers.Choose(p[1])); break;
+            case "rows": Show(() => Display.Rows.Choose(p[1])); break;
+            case "behind": Show(() => Display.Behind.Choose(p[1])); break;
+            case "motion": Show(() => Display.Motion.Choose(p[1])); break;
+            case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
+            case "accent": ThemeUi.Set(() => Theme.Highlight(p[1])); break;
+            case "slots": S.Slots = p[1]; break;
+            case "slot": Slot(N(1)); break;
+            case "screens": S.Page = 2; break;
+            case "screen": Settings.Writes(p[1], !Settings.Reads(p[1])); break;
+            case "reset": if (sure) Reset(); else S.Sure = true; break;
         }
         Draw();
+    }
+
+    private static void Keep_() { try { Store?.Invoke(); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); } }
+    private static void SaveScales() { ScaleUi.Save(Scale.Attributes); ScaleUi.Save(Scale.Percentiles); }
+
+    // What the page on show can set, back to how Outlier comes. Saved looks stay.
+    private static void Reset()
+    {
+        if (S.Page == 2) { foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); return; }
+        if (S.Page == 1)
+        {
+            foreach (var s in Display.All) s.Choose(s.First);
+            Keep_(); ThemeUi.Set(() => { Theme.Ground("green"); Theme.Highlight(null); });
+            return;
+        }
+        ThemeUi.Set(() => { Theme.Choose(Theme.Own.Key); ThemeUi.BarClub = ThemeUi.Tint = ThemeUi.Screen = false; });
+        S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();
+        SaveScales();
+    }
+
+    // A press on one of the saved looks: used, or saved over, or cleared; an empty one is always saved to
+    private static void Slot(int i)
+    {
+        string line = Display.Looks[i], how = line == "" ? "save" : S.Slots;
+        S.Slots = "load";
+        if (how == "load") { Use(Display.Read(line)); return; }
+        Display.Looks[i] = how == "clear" ? "" : Display.Line(Now);
+        Keep_();
+    }
+
+    private static string Now(string field) => field switch
+    {
+        "theme" => Theme.Choice, "accent" => Theme.Accent?.Key ?? "theme", "bar" => ThemeUi.BarClub ? "club" : "theme", "tint" => ThemeUi.Tint ? "on" : "off",
+        "from" => ThemeUi.Screen ? "screen" : "yours", "pitch" => Theme.Pitch, "behind" => Display.Behind.Now, "numbers" => Display.Numbers.Now,
+        "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(), _ => "",
+    };
+
+    private static void Use(Dictionary<string, string> look)
+    {
+        bool Has(string f, out string v) => look.TryGetValue(f, out v) && v != "";
+        ThemeUi.Set(() =>
+        {
+            if (Has("theme", out var v)) Theme.Choose(v);
+            if (Has("accent", out v)) Theme.Highlight(v);
+            if (Has("bar", out v)) ThemeUi.BarClub = v == "club";
+            if (Has("tint", out v)) ThemeUi.Tint = v == "on";
+            if (Has("from", out v)) ThemeUi.Screen = v == "screen";
+            if (Has("pitch", out v)) Theme.Ground(v);
+        });
+        if (Has("behind", out var b)) Display.Behind.Choose(b);
+        if (Has("numbers", out b)) Display.Numbers.Choose(b);
+        if (Has("attributes", out b)) Scale.Attributes.Load(b);
+        if (Has("percentiles", out b)) Scale.Percentiles.Load(b);
+        SaveScales(); Keep_();
     }
 }

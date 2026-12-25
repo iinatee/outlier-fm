@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 306_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 324_000,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -38,9 +38,10 @@ BUDGET = {
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
                                       # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
                                       # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 39 KB of
-                                      # colour themes in one sheet, which only the root element is ever checked against)
+                                      # colour themes in one sheet, which only the root element is ever checked against; after 0.32: 322 KB,
+                                      # the seven colour sets, five accents, pitch and background choices: the root's classes too)
     'sheet_bytes_each': 40_000,       # any one sheet
-    'selectors_total': 1_600,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_660,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -51,10 +52,12 @@ BUDGET = {
                                       # rule checks over the 60 largest in-game dumps, tools/style-cost; 0.10.17: the
                                       # root-only classes are counted on their own below, which leaves 1360 of these; 0.11.0: 1496, its
                                       # last 100 cost 0.10% more rule checks (tools/style-cost). After it, room for Nathan's list of
-                                      # 23 Dec 03:22: 100 more, none of FM's own classes last, 0.5% more rule checks at most)
-    'root_only_selectors': 340,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
+                                      # 23 Dec 03:22: 100 more, none of FM's own classes last, 0.5% more rule checks at most. After 0.32: 1640,
+                                      # condition, sharpness and position marks in the chosen colours, each by a class only those marks have)
+    'root_only_selectors': 350,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
-                                      # the 31 colour themes, 24 of them the hues of "Your club"
+                                      # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with
+                                      # the accents, the pitch and three more colour sets
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
@@ -102,8 +105,9 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
-# .olr-theme-...: a colour theme (Theme.cs, ThemeUi.cs), written by the plugin's ThemeTests.
-ROOT_ONLY = re.compile(r'\.olr-(?:a\d+-c\d\d|b\d-c\d\d|scale-[a-z]+|data-[a-z]+|theme-[a-z]+(?:-\d\d)?)')
+# .olr-theme-..., .olr-accent-...: a colour theme and a highlight colour (Theme.cs, ThemeUi.cs), written by the plugin's ThemeTests;
+# .olr-pitch-...: the pitch's colour (theme.uss).
+ROOT_ONLY = re.compile(r'\.olr-(?:a\d+-c\d\d|b\d-c\d\d|scale-[a-z]+|data-[a-z]+|(?:theme|accent|pitch)-[a-z]+(?:-\d\d)?)')
 
 
 def _strip_comments(css):

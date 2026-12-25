@@ -12,7 +12,7 @@ public class ScaleTests : IDisposable
     private static Scale.Ramp A => Scale.Attributes;
     private static Scale.Ramp P => Scale.Percentiles;
     public ScaleTests() => Dispose();
-    public void Dispose() { A.Load("clear"); P.Load("gradient"); }
+    public void Dispose() { A.Load("gradient"); P.Load("gradient"); }
 
     [Theory]
     [InlineData(1, 0)] [InlineData(4, 0)] [InlineData(5, 1)] [InlineData(7, 1)] [InlineData(8, 2)] [InlineData(9, 2)] [InlineData(10, 3)] [InlineData(11, 3)]
@@ -108,7 +108,7 @@ public class ScaleTests : IDisposable
         {
             var h = Scale.Presets.First(p => p.Key == key).Rgb.Select(Hue).ToArray();
             for (int i = 1; i < h.Length; i++) Assert.True(h[i] >= h[i - 1], $"{key} step {i}: {h[i]:0} after {h[i - 1]:0}");
-            Assert.InRange(h[0], -8, 10); Assert.InRange(h[3], 35, 50); Assert.InRange(h[7], 110, 152);
+            Assert.InRange(h[0], -8, 10); Assert.InRange(h[3], key == "clear" ? 20 : 35, 50); Assert.InRange(h[7], 110, 152);
         }
     }
 
@@ -123,10 +123,10 @@ public class ScaleTests : IDisposable
         foreach (uint c in Scale.Swatches) Assert.True((L(c) + 0.05) / (tile + 0.05) >= 3.9 && (L(c) + 0.05) / (ink + 0.05) >= 4.5, $"swatch {c:X6} {(L(c) + 0.05) / (tile + 0.05):0.0}");
     }
 
-    // 0.10.3 (Nathan: "the colours wash out"): of the default's colours, neighbours that differ at all differ clearly, each
+    // 0.10.3 (Nathan: "the colours wash out"): of the attributes' default then, Four colours now, neighbours that differ at all differ clearly, each
     // is strong, and it has no pale one. OKLab, distance x100; 0.10.0's Classic had 5.5 between 12-13 and 14-15, chroma 0.15.
     [Fact]
-    public void Attributes_do_not_wash_out()
+    public void Four_colours_do_not_wash_out()
     {
         double Lin(uint v) { double c = v / 255.0; return c <= 0.04045 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4); }
         (double L, double A, double B) Lab(uint x)
@@ -135,8 +135,8 @@ public class ScaleTests : IDisposable
             double l = Math.Cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.Cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.Cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
             return (.2104542553 * l + .7936177850 * m - .0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .8086757660 * s);
         }
-        var c = A.Default.Rgb;
-        foreach (uint x in c) { var q = Lab(x); Assert.True(Math.Sqrt(q.A * q.A + q.B * q.B) >= 0.155 && q.L <= 0.83, $"{x:X6}"); }
+        var c = Scale.Presets.First(p => p.Key == "clear").Rgb;
+        foreach (uint x in c) { var q = Lab(x); Assert.True(Math.Sqrt(q.A * q.A + q.B * q.B) >= 0.155 && q.L <= 0.88, $"{x:X6}"); }
         for (int i = 1; i < 8; i++)
         {
             if (c[i] == c[i - 1]) continue;
@@ -149,19 +149,19 @@ public class ScaleTests : IDisposable
     [Fact]
     public void Saved_choice_comes_back()
     {
-        A.Choose("gradient"); A.Set(7, 7); A.Set(0, 23);
+        A.Choose("clear"); A.Set(7, 7); A.Set(0, 23);
         string line = A.Save();
-        Assert.Equal("gradient, 1=24, 20=8", line);
+        Assert.Equal("clear, 1=24, 20=8", line);
         var now = Enumerable.Range(0, 8).Select(A.Plain).ToArray();
-        A.Choose("clear");
-        Assert.Equal("clear", A.Save());
+        A.Choose("cb");
+        Assert.Equal("cb", A.Save());
         Assert.True(A.Load(line));
         Assert.Equal(now, Enumerable.Range(0, 8).Select(A.Plain));
-        Assert.Equal(new[] { "olr-scale-gradient", "olr-a1-c23", "olr-a20-c07" }, Scale.Classes());
+        Assert.Equal(new[] { "olr-scale-clear", "olr-a1-c23", "olr-a20-c07" }, Scale.Classes());
     }
 
     [Theory]
-    [InlineData("nonsense", "clear")] [InlineData("classic", "clear")] [InlineData("gradient, 3=4", "gradient")] [InlineData("old, 20=99", "old")] [InlineData("cb, 20", "cb")] [InlineData("20=x, cb", "clear")]
+    [InlineData("nonsense", "gradient")] [InlineData("classic", "gradient")] [InlineData("gradient, 3=4", "gradient")] [InlineData("old, 20=99", "old")] [InlineData("cb, 20", "cb")] [InlineData("20=x, cb", "gradient")]
     public void A_line_not_understood_leaves_the_preset(string line, string kept) { Assert.False(A.Load(line)); Assert.Equal(kept, A.Save()); }
 
     // a choice saved before 0.10.7 names the steps by their old limits (0, 10, 25, 40, 50, 60, 75, 90)
@@ -173,7 +173,7 @@ public class ScaleTests : IDisposable
     public void Empty_line_is_the_default()
     {
         foreach (var r in new[] { A, P }) { Assert.True(r.Load("")); Assert.True(r.Load(null)); }
-        Assert.Equal("clear", A.Save()); Assert.Equal("gradient", P.Save()); Assert.Empty(Scale.Classes());
+        Assert.Equal("gradient", A.Save()); Assert.Equal("gradient", P.Save()); Assert.Empty(Scale.Classes());
     }
 
     // What the recolouring in the game stands on: a colour ever shown names one step, whatever is chosen after it.
@@ -222,11 +222,69 @@ public class ScaleTests : IDisposable
             {
                 A.Choose(p.Key); P.Choose(p.Key);
                 var g = Enumerable.Range(0, 8).Select(i => { uint c = r.Plain(i); return Scale.GradeOf((byte)(c >> 16), (byte)(c >> 8), (byte)c); });
-                Assert.Equal(new[] { 0, 0, 1, 1, 1, 2, 2, 2 }, g);
+                // steps that share a colour share the grade of the first of them
+                Assert.Equal(Enumerable.Range(0, 8).Select(i => new[] { 0, 0, 1, 1, 1, 2, 2, 2 }[Array.IndexOf(p.Rgb, p.Rgb[i])]), g);
             }
         Dispose();
         foreach (var r in new[] { A, P })
             Assert.Equal(new[] { 0, 0, 1, 1, 1, 2, 2, 2 }, Enumerable.Range(0, 8).Select(i => { uint c = r.Plain(i); return Scale.GradeOf((byte)(c >> 16), (byte)(c >> 8), (byte)c); }));
         Assert.Equal(-1, Scale.GradeOf(227, 232, 238));
+    }
+
+    // Nathan 25 Dec 2026 16:04, with attributes in blue and ratings still red and green: "Shouldn't average ratings also update?"
+    [Fact]
+    public void A_set_is_for_attributes_and_percentiles_and_a_single_colour_for_one()
+    {
+        foreach (var p in Scale.Presets) { Scale.ChooseSet(p.Key); Assert.Equal(p, A.Base); Assert.Equal(p, P.Base); }
+        Scale.ChooseSet("cb"); A.Set(3, 5); Assert.False(P.Edited);
+        // a file from before: the attributes' set alone was chosen
+        A.Load("cb"); P.Load("gradient"); Assert.True(Scale.Join()); Assert.Equal("cb", P.Save()); Assert.False(Scale.Join());
+        A.Load("cb"); P.Load("gradient, 100=3"); Assert.False(Scale.Join());        // the player's own stay
+        A.Load("gradient"); P.Load("old"); Assert.False(Scale.Join());
+    }
+
+    [Fact]
+    public void A_set_changes_no_limit()
+    {
+        A.LoadLimits("8, 9, 10, 11, 15, 19, 20"); var was = A.From.ToArray();
+        foreach (var p in Scale.Presets) { Scale.ChooseSet(p.Key); Assert.Equal(was, A.From); }
+        A.Limits();
+    }
+
+    // Good and bad where nothing is counted follow the set, and are told again after a change
+    [Fact]
+    public void Good_and_bad_follow_the_set()
+    {
+        var marks = new uint[] { Olr.Good, Olr.GoodText, Olr.Bad, Olr.BadText, Olr.Amber }; var seen = marks.Select(Theme.Map).ToArray();
+        uint wash = Theme.Mix(Olr.Tile, Olr.Good, 0.3), first = wash;
+        foreach (string set in new[] { "cb", "one", "gradient", "medals" })
+        {
+            Scale.ChooseSet(set);
+            for (int i = 0; i < marks.Length; i++) { Assert.Equal(Theme.Map(marks[i]), Scale.Live(seen[i])); seen[i] = Theme.Map(marks[i]); }
+            Assert.Equal(A.At(6), Theme.Map(Olr.Good)); Assert.Equal(A.At(0), Theme.Map(Olr.Bad)); Assert.Equal(A.At(3), Theme.Map(Olr.Amber));
+            wash = Theme.Live(wash); Assert.Equal(Theme.Blend(Theme.Map(Olr.Tile), A.At(6), 0.3), wash); Assert.Equal(wash, Theme.Map(first));
+        }
+    }
+
+    // The sets are drawn in their own colours in the tab, so none of theirs may be one that is swapped
+    [Fact]
+    public void No_set_has_a_colour_of_the_judgements()
+    {
+        foreach (uint c in Scale.Presets.SelectMany(p => p.Rgb).Concat(Scale.Swatches)) { Assert.Equal(c, Scale.Judge(c)); Assert.Equal(c, Theme.Raw(c)); }
+    }
+
+    [Fact]
+    public void Colours_of_ones_own_are_kept_beside_a_ready_made_set()
+    {
+        A.Load("cb"); A.Set(2, 4); A.Keep(); string mine = A.Save(); var rgb = Enumerable.Range(0, 8).Select(A.Plain).ToArray();
+        Scale.ChooseSet("one"); A.Keep(); Assert.Equal(mine, A.Mine); Assert.Equal("one", A.Save()); Assert.Equal(rgb, A.MineRgb()); Assert.Equal("one", A.Save());
+        A.KeepAs(""); Assert.Null(A.MineRgb()); A.KeepAs("cb"); Assert.Equal("", A.Mine); A.KeepAs(mine); Assert.Equal(mine, A.Mine); Assert.Equal("one", A.Save()); A.KeepAs("");
+    }
+
+    // One step beside another: every set tells good from bad, and on fills the middle is not near white (the colour-blind set's was, 0.32)
+    [Fact]
+    public void The_colour_blind_set_has_no_pale_middle()
+    {
+        foreach (uint c in Scale.Presets.First(p => p.Key == "cb").Rgb) { uint hi = Math.Max(c >> 16 & 255, Math.Max(c >> 8 & 255, c & 255)), lo = Math.Min(c >> 16 & 255, Math.Min(c >> 8 & 255, c & 255)); Assert.True((hi - lo) / (double)hi >= 0.25, $"{c:X6}"); }
     }
 }

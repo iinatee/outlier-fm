@@ -19,16 +19,16 @@
   --olr-band-top-a26: rgba(20, 204, 115, 0.26);
   --olr-band-top-a40: rgba(20, 204, 115, 0.40);
 }
-/* Clear */
+/* Four colours */
 .olr-data-clear {
   --olr-band-low: #F04B54;
   --olr-band-low-a16: rgba(240, 75, 84, 0.16);
   --olr-band-low-a26: rgba(240, 75, 84, 0.26);
   --olr-band-low-a40: rgba(240, 75, 84, 0.40);
-  --olr-band-middle: #F9B52B;
-  --olr-band-middle-a16: rgba(249, 181, 43, 0.16);
-  --olr-band-middle-a26: rgba(249, 181, 43, 0.26);
-  --olr-band-middle-a40: rgba(249, 181, 43, 0.40);
+  --olr-band-middle: #F4812F;
+  --olr-band-middle-a16: rgba(244, 129, 47, 0.16);
+  --olr-band-middle-a26: rgba(244, 129, 47, 0.26);
+  --olr-band-middle-a40: rgba(244, 129, 47, 0.40);
   --olr-band-good: #18B85C;
   --olr-band-good-a16: rgba(24, 184, 92, 0.16);
   --olr-band-good-a26: rgba(24, 184, 92, 0.26);
@@ -38,24 +38,81 @@
   --olr-band-top-a26: rgba(24, 184, 92, 0.26);
   --olr-band-top-a40: rgba(24, 184, 92, 0.40);
 }
+/* Highlights */
+.olr-data-best {
+  --olr-band-low: #F0555D;
+  --olr-band-low-a16: rgba(240, 85, 93, 0.16);
+  --olr-band-low-a26: rgba(240, 85, 93, 0.26);
+  --olr-band-low-a40: rgba(240, 85, 93, 0.40);
+  --olr-band-middle: #98A4A0;
+  --olr-band-middle-a16: rgba(152, 164, 160, 0.16);
+  --olr-band-middle-a26: rgba(152, 164, 160, 0.26);
+  --olr-band-middle-a40: rgba(152, 164, 160, 0.40);
+  --olr-band-good: #5CCB7C;
+  --olr-band-good-a16: rgba(92, 203, 124, 0.16);
+  --olr-band-good-a26: rgba(92, 203, 124, 0.26);
+  --olr-band-good-a40: rgba(92, 203, 124, 0.40);
+  --olr-band-top: #14CC73;
+  --olr-band-top-a16: rgba(20, 204, 115, 0.16);
+  --olr-band-top-a26: rgba(20, 204, 115, 0.26);
+  --olr-band-top-a40: rgba(20, 204, 115, 0.40);
+}
 /* Colour-blind safe */
 .olr-data-cb {
   --olr-band-low: #D55B2D;
   --olr-band-low-a16: rgba(213, 91, 45, 0.16);
   --olr-band-low-a26: rgba(213, 91, 45, 0.26);
   --olr-band-low-a40: rgba(213, 91, 45, 0.40);
-  --olr-band-middle: #E6C686;
-  --olr-band-middle-a16: rgba(230, 198, 134, 0.16);
-  --olr-band-middle-a26: rgba(230, 198, 134, 0.26);
-  --olr-band-middle-a40: rgba(230, 198, 134, 0.40);
-  --olr-band-good: #55A8ED;
-  --olr-band-good-a16: rgba(85, 168, 237, 0.16);
-  --olr-band-good-a26: rgba(85, 168, 237, 0.26);
-  --olr-band-good-a40: rgba(85, 168, 237, 0.40);
+  --olr-band-middle: #E3BF73;
+  --olr-band-middle-a16: rgba(227, 191, 115, 0.16);
+  --olr-band-middle-a26: rgba(227, 191, 115, 0.26);
+  --olr-band-middle-a40: rgba(227, 191, 115, 0.40);
+  --olr-band-good: #4FA3EE;
+  --olr-band-good-a16: rgba(79, 163, 238, 0.16);
+  --olr-band-good-a26: rgba(79, 163, 238, 0.26);
+  --olr-band-good-a40: rgba(79, 163, 238, 0.40);
   --olr-band-top: #3C8CF0;
   --olr-band-top-a16: rgba(60, 140, 240, 0.16);
   --olr-band-top-a26: rgba(60, 140, 240, 0.26);
   --olr-band-top-a40: rgba(60, 140, 240, 0.40);
+}
+/* One colour */
+.olr-data-one {
+  --olr-band-low: #788A83;
+  --olr-band-low-a16: rgba(120, 138, 131, 0.16);
+  --olr-band-low-a26: rgba(120, 138, 131, 0.26);
+  --olr-band-low-a40: rgba(120, 138, 131, 0.40);
+  --olr-band-middle: #97B9AD;
+  --olr-band-middle-a16: rgba(151, 185, 173, 0.16);
+  --olr-band-middle-a26: rgba(151, 185, 173, 0.26);
+  --olr-band-middle-a40: rgba(151, 185, 173, 0.40);
+  --olr-band-good: #A5F0D6;
+  --olr-band-good-a16: rgba(165, 240, 214, 0.16);
+  --olr-band-good-a26: rgba(165, 240, 214, 0.26);
+  --olr-band-good-a40: rgba(165, 240, 214, 0.40);
+  --olr-band-top: #8CFFDF;
+  --olr-band-top-a16: rgba(140, 255, 223, 0.16);
+  --olr-band-top-a26: rgba(140, 255, 223, 0.26);
+  --olr-band-top-a40: rgba(140, 255, 223, 0.40);
+}
+/* Medals */
+.olr-data-medals {
+  --olr-band-low: #7D8683;
+  --olr-band-low-a16: rgba(125, 134, 131, 0.16);
+  --olr-band-low-a26: rgba(125, 134, 131, 0.26);
+  --olr-band-low-a40: rgba(125, 134, 131, 0.40);
+  --olr-band-middle: #C58A5A;
+  --olr-band-middle-a16: rgba(197, 138, 90, 0.16);
+  --olr-band-middle-a26: rgba(197, 138, 90, 0.26);
+  --olr-band-middle-a40: rgba(197, 138, 90, 0.40);
+  --olr-band-good: #F2C230;
+  --olr-band-good-a16: rgba(242, 194, 48, 0.16);
+  --olr-band-good-a26: rgba(242, 194, 48, 0.26);
+  --olr-band-good-a40: rgba(242, 194, 48, 0.40);
+  --olr-band-top: #FFE27A;
+  --olr-band-top-a16: rgba(255, 226, 122, 0.16);
+  --olr-band-top-a26: rgba(255, 226, 122, 0.26);
+  --olr-band-top-a40: rgba(255, 226, 122, 0.40);
 }
 /* Original Outlier */
 .olr-data-old {
@@ -172,3 +229,45 @@
 .olr-b3-c21 { --olr-band-top: #6AB2BE; --olr-band-top-a16: rgba(106, 178, 190, 0.16); --olr-band-top-a26: rgba(106, 178, 190, 0.26); --olr-band-top-a40: rgba(106, 178, 190, 0.40); }
 .olr-b3-c22 { --olr-band-top: #5D8AB9; --olr-band-top-a16: rgba(93, 138, 185, 0.16); --olr-band-top-a26: rgba(93, 138, 185, 0.26); --olr-band-top-a40: rgba(93, 138, 185, 0.40); }
 .olr-b3-c23 { --olr-band-top: #8E7AB3; --olr-band-top-a16: rgba(142, 122, 179, 0.16); --olr-band-top-a26: rgba(142, 122, 179, 0.26); --olr-band-top-a40: rgba(142, 122, 179, 0.40); }
+/* condition and match sharpness, white pictures as the morale faces (tools/signs.py); the dot of a position */
+.scaling-icons-condition-level-1-size-small-16px.scaling-icons-condition-level-1-size-small-16px { background-image: url("assets/olr-heart-1-32.png"); -unity-background-image-tint-color: var(--olr-attr-1); }
+.scaling-icons-condition-level-1-size-medium-24px.scaling-icons-condition-level-1-size-medium-24px,
+.scaling-icons-condition-level-1-size-large-32px.scaling-icons-condition-level-1-size-large-32px { background-image: url("assets/olr-heart-1-64.png"); -unity-background-image-tint-color: var(--olr-attr-1); }
+.scaling-icons-condition-level-2-size-small-16px.scaling-icons-condition-level-2-size-small-16px { background-image: url("assets/olr-heart-2-32.png"); -unity-background-image-tint-color: var(--olr-attr-8); }
+.scaling-icons-condition-level-2-size-medium-24px.scaling-icons-condition-level-2-size-medium-24px,
+.scaling-icons-condition-level-2-size-large-32px.scaling-icons-condition-level-2-size-large-32px { background-image: url("assets/olr-heart-2-64.png"); -unity-background-image-tint-color: var(--olr-attr-8); }
+.scaling-icons-condition-level-3-size-small-16px.scaling-icons-condition-level-3-size-small-16px { background-image: url("assets/olr-heart-3-32.png"); -unity-background-image-tint-color: var(--olr-attr-10); }
+.scaling-icons-condition-level-3-size-medium-24px.scaling-icons-condition-level-3-size-medium-24px,
+.scaling-icons-condition-level-3-size-large-32px.scaling-icons-condition-level-3-size-large-32px { background-image: url("assets/olr-heart-3-64.png"); -unity-background-image-tint-color: var(--olr-attr-10); }
+.scaling-icons-condition-level-4-size-small-16px.scaling-icons-condition-level-4-size-small-16px { background-image: url("assets/olr-heart-4-32.png"); -unity-background-image-tint-color: var(--olr-attr-14); }
+.scaling-icons-condition-level-4-size-medium-24px.scaling-icons-condition-level-4-size-medium-24px,
+.scaling-icons-condition-level-4-size-large-32px.scaling-icons-condition-level-4-size-large-32px { background-image: url("assets/olr-heart-4-64.png"); -unity-background-image-tint-color: var(--olr-attr-14); }
+.scaling-icons-condition-level-5-size-small-16px.scaling-icons-condition-level-5-size-small-16px { background-image: url("assets/olr-heart-5-32.png"); -unity-background-image-tint-color: var(--olr-attr-20); }
+.scaling-icons-condition-level-5-size-medium-24px.scaling-icons-condition-level-5-size-medium-24px,
+.scaling-icons-condition-level-5-size-large-32px.scaling-icons-condition-level-5-size-large-32px { background-image: url("assets/olr-heart-5-64.png"); -unity-background-image-tint-color: var(--olr-attr-20); }
+.scaling-icons-sharpness-sharpness-1-size-small-16px.scaling-icons-sharpness-sharpness-1-size-small-16px { background-image: url("assets/olr-sharp-down2-32.png"); -unity-background-image-tint-color: var(--olr-attr-1); }
+.scaling-icons-sharpness-sharpness-1-size-medium-24px.scaling-icons-sharpness-sharpness-1-size-medium-24px,
+.scaling-icons-sharpness-sharpness-1-size-large-32px.scaling-icons-sharpness-sharpness-1-size-large-32px { background-image: url("assets/olr-sharp-down2-64.png"); -unity-background-image-tint-color: var(--olr-attr-1); }
+.scaling-icons-sharpness-sharpness-2-size-small-16px.scaling-icons-sharpness-sharpness-2-size-small-16px { background-image: url("assets/olr-sharp-down2-32.png"); -unity-background-image-tint-color: var(--olr-attr-5); }
+.scaling-icons-sharpness-sharpness-2-size-medium-24px.scaling-icons-sharpness-sharpness-2-size-medium-24px,
+.scaling-icons-sharpness-sharpness-2-size-large-32px.scaling-icons-sharpness-sharpness-2-size-large-32px { background-image: url("assets/olr-sharp-down2-64.png"); -unity-background-image-tint-color: var(--olr-attr-5); }
+.scaling-icons-sharpness-sharpness-3-size-small-16px.scaling-icons-sharpness-sharpness-3-size-small-16px { background-image: url("assets/olr-sharp-down-32.png"); -unity-background-image-tint-color: var(--olr-attr-8); }
+.scaling-icons-sharpness-sharpness-3-size-medium-24px.scaling-icons-sharpness-sharpness-3-size-medium-24px,
+.scaling-icons-sharpness-sharpness-3-size-large-32px.scaling-icons-sharpness-sharpness-3-size-large-32px { background-image: url("assets/olr-sharp-down-64.png"); -unity-background-image-tint-color: var(--olr-attr-8); }
+.scaling-icons-sharpness-sharpness-4-size-small-16px.scaling-icons-sharpness-sharpness-4-size-small-16px { background-image: url("assets/olr-sharp-down-32.png"); -unity-background-image-tint-color: var(--olr-attr-10); }
+.scaling-icons-sharpness-sharpness-4-size-medium-24px.scaling-icons-sharpness-sharpness-4-size-medium-24px,
+.scaling-icons-sharpness-sharpness-4-size-large-32px.scaling-icons-sharpness-sharpness-4-size-large-32px { background-image: url("assets/olr-sharp-down-64.png"); -unity-background-image-tint-color: var(--olr-attr-10); }
+.scaling-icons-sharpness-sharpness-5-size-small-16px.scaling-icons-sharpness-sharpness-5-size-small-16px { background-image: url("assets/olr-sharp-up-32.png"); -unity-background-image-tint-color: var(--olr-attr-12); }
+.scaling-icons-sharpness-sharpness-5-size-medium-24px.scaling-icons-sharpness-sharpness-5-size-medium-24px,
+.scaling-icons-sharpness-sharpness-5-size-large-32px.scaling-icons-sharpness-sharpness-5-size-large-32px { background-image: url("assets/olr-sharp-up-64.png"); -unity-background-image-tint-color: var(--olr-attr-12); }
+.scaling-icons-sharpness-sharpness-6-size-small-16px.scaling-icons-sharpness-sharpness-6-size-small-16px { background-image: url("assets/olr-sharp-up2-32.png"); -unity-background-image-tint-color: var(--olr-attr-16); }
+.scaling-icons-sharpness-sharpness-6-size-medium-24px.scaling-icons-sharpness-sharpness-6-size-medium-24px,
+.scaling-icons-sharpness-sharpness-6-size-large-32px.scaling-icons-sharpness-sharpness-6-size-large-32px { background-image: url("assets/olr-sharp-up2-64.png"); -unity-background-image-tint-color: var(--olr-attr-16); }
+.scaling-icons-sharpness-sharpness-7-size-small-16px.scaling-icons-sharpness-sharpness-7-size-small-16px { background-image: url("assets/olr-sharp-tick-32.png"); -unity-background-image-tint-color: var(--olr-attr-20); }
+.scaling-icons-sharpness-sharpness-7-size-medium-24px.scaling-icons-sharpness-sharpness-7-size-medium-24px,
+.scaling-icons-sharpness-sharpness-7-size-large-32px.scaling-icons-sharpness-sharpness-7-size-large-32px { background-image: url("assets/olr-sharp-tick-64.png"); -unity-background-image-tint-color: var(--olr-attr-20); }
+.position-attribute-indicator.position-attribute-rating-natural.position-attribute-rating-natural.position-attribute-rating-natural { background-color: var(--olr-attr-20); }
+.position-attribute-indicator.position-attribute-rating-accomplished.position-attribute-rating-accomplished.position-attribute-rating-accomplished { background-color: var(--olr-attr-16); }
+.position-attribute-indicator.position-attribute-rating-competent.position-attribute-rating-competent.position-attribute-rating-competent { background-color: var(--olr-attr-12); }
+.position-attribute-indicator.position-attribute-rating-unconvincing.position-attribute-rating-unconvincing.position-attribute-rating-unconvincing { background-color: var(--olr-attr-8); }
+.position-attribute-indicator.position-attribute-rating-awkward.position-attribute-rating-awkward.position-attribute-rating-awkward { background-color: var(--olr-attr-5); }

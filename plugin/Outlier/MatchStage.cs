@@ -284,7 +284,7 @@ internal static partial class MatchStage
             // his own words over the goal he shoots at
             T(t, home ? iw / 2 : 14, HeadH + 8, iw / 2 - 14, said, 13.5f, White, true, home ? (sbyte)1 : (sbyte)-1);
         }
-        b.Add(new Bx { W = pw, H = ph, Fill = 0x1D4838, Round = 4 }); b.Add(new Bx { W = pw, H = ph, Sig = "lines", Draw = p => MatchNowPlan.Lines(p, pw, ph, Olr.White, 0.3f, 1.3f) });
+        b.Add(new Bx { W = pw, H = ph, Fill = Olr.Pitch, Round = 4 }); b.Add(new Bx { W = pw, H = ph, Sig = "lines", Draw = p => MatchNowPlan.Lines(p, pw, ph, Olr.White, 0.3f, 1.3f) });
         // left, middle and right of the box, outside it left and right, far out: metres from the goal line and across from their left
         var at = new (float Out, float In)[] { (12, 21), (8, 34), (12, 47), (24, 22), (24, 46), (33, 34) }; float k = pw / 105, v = ph / 68;
         foreach (bool home in new[] { true, false })

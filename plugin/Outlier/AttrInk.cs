@@ -19,13 +19,13 @@ internal static class AttrInk
 
     internal static void Tick()
     {
-        if (_on || H == null || !Scale.Attributes.Moved) return;
+        if (_on || H == null || !Scale.Attributes.Moved && !NumLook.On) return;
         _on = true;
         try
         {
             var m = AccessTools.Method(typeof(SIStyleSetterCore), nameof(SIStyleSetterCore.SetClassStyle), new[] { typeof(string), typeof(bool), typeof(bool) });
             H.Patch(m, prefix: new HarmonyMethod(typeof(AttrInk), nameof(Prefix)));
-            Out.Line($"attrink: limits {Scale.Attributes.SaveLimits()}: following FM's colouring of attributes");
+            Out.Line($"attrink: limits {Scale.Attributes.SaveLimits()}, shown as {Display.Numbers.Now}: following FM's colouring of attributes");
         }
         catch (Exception e) { Out.Line("attrink: FM's numbers keep the limits they came with: " + Settings.FirstLine(e.Message)); }
     }
@@ -36,15 +36,17 @@ internal static class AttrInk
 
     private static void Prefix(SIStyleSetterCore __instance, ref string ussClass)
     {
-        if (ussClass == null || _errors > 20 || !ussClass.StartsWith(Prefix_, StringComparison.Ordinal) || __instance == null) return;
+        if (ussClass == null || _errors > 20 || __instance == null) return;
+        if (!ussClass.StartsWith(Prefix_, StringComparison.Ordinal)) { if (NumLook.On) NumLook.Gone(__instance.Element); return; }
         try
         {
             if (_walked) Clear(__instance);
-            if (!Scale.Attributes.Moved || RatingInk.Read(__instance, InkRule.Kind.Attribute) is not { } v) return;
+            if (!Scale.Attributes.Moved && !NumLook.On || RatingInk.Read(__instance, InkRule.Kind.Attribute) is not { } v) return;
             int n = (int)Math.Round(v);
             // read right: it is the number FM chose its class by
             if (Class(Scale.Attributes.KeyStep(n)) != ussClass) { if (_not++ == 0) Out.Line($"attrink: {ussClass} with {v:0.##}: not the number FM went by, left as it is"); return; }
             ussClass = Class(Scale.Attributes.Step(n));
+            if (NumLook.On) NumLook.Set(__instance.Element, n);
             if (_read++ == 0) Out.Line($"attrink: first number read: {n}, {ussClass}");
         }
         catch (Exception e) { if (_errors++ < 3) Out.Line("attrink: " + Settings.FirstLine(e.Message)); }
@@ -72,6 +74,7 @@ internal static class AttrInk
         }
         Down(e, 0);
         if (float.IsNaN(v)) return;
+        if (NumLook.On) NumLook.Set(e, (int)v);
         int now = Scale.Attributes.Step(v);
         if (now == has) return;
         e.RemoveFromClassList(Class(has)); e.AddToClassList(Class(now)); _walked = true;

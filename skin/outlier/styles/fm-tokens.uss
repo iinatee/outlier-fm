@@ -181,8 +181,8 @@
     --colours-feature-tactics-base-80: var(--olr-deep);
     --interaction-tactics-surface-default: var(--olr-hover);
     --interaction-tactics-surface-hover: var(--olr-action);
-    --pitch-tile-default-background: #1D4A3E;
-    --visualiser-pitch-thematic-background: #1D4A3E;
+    --pitch-tile-default-background: var(--olr-pitch);
+    --visualiser-pitch-thematic-background: var(--olr-pitch);
 
     /* ---- Position colours (Nathan 13 Dec): pastel families GK/DEF/MID/AM/ATT; pastel text, mid fill (>=5:1 white),
        deep tint bg; fills OKLCH L0.53 C0.10 hues 320/250/140/45. */

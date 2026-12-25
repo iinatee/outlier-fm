@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// After 0.32 (Nathan 25 Dec 2026 15:58 on the drawings screens/colour-themes/v2: "The lot looks good"): the settings of Preferences > Outlier
+// beside its colours: how attributes are shown, the height of table rows, the page behind the panels, movement, and looks kept together.
+// The pitch and the highlight colour are the theme's (Theme.cs). What is chosen here, and how it is written down; no Unity or FM types.
+internal static class Display
+{
+    internal sealed class Setting
+    {
+        public readonly string Key; public readonly (string Key, string Name)[] Of; public readonly string First;
+        public string Now { get; private set; }
+        public Setting(string key, string first, params (string, string)[] of) { Key = key; Of = of; First = Now = first; }
+        public bool Choose(string v)
+        {
+            v = v?.Trim().ToLowerInvariant();
+            bool ok = Of.Any(o => o.Key == v); string to = ok ? v : First;
+            if (to != Now) { Now = to; Version++; }
+            return ok;
+        }
+        public bool Is(string v) => Now == v;
+    }
+
+    internal static int Version { get; private set; } = 1;
+    internal static readonly Setting
+        Numbers = new("Attributes", "number", ("number", "Number"), ("box", "Box"), ("bar", "Bar")),
+        Rows = new("TableRows", "normal", ("compact", "Compact"), ("normal", "Normal"), ("tall", "Tall")),
+        Behind = new("PageBackground", "grid", ("plain", "Plain"), ("grid", "Grid"), ("fade", "Club fade")),
+        Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off"));
+    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion };
+
+    // ---- table rows ----------------------------------------------------------------------------------------------------------------
+    // FM's own height of a row (it has one for a mouse and one for a controller), made lower or higher. Rows FM made for a picture (faces in
+    // two lines) and lists of a few big cards are no table rows; so low that the words touch, none becomes.
+    internal const float LeastRow = 24, MostRow = 60;
+    internal static float RowOf(float fm) => fm is < LeastRow or > MostRow || float.IsNaN(fm) ? fm
+        : Rows.Now switch { "compact" => Math.Max(LeastRow, (float)Math.Round(fm * 0.84f)), "tall" => (float)Math.Round(fm * 1.25f), _ => fm };
+
+    // how long a fade takes, of its usual time
+    internal static float Pace => Motion.Is("less") ? 0.5f : 1;
+
+    // ---- saved looks ---------------------------------------------------------------------------------------------------------------
+    // One line each: "theme=pine; bar=club; ...". What a line leaves out stays as it is. The attributes' limits are not in it: they are the
+    // player's own judgement, whatever the look.
+    internal const int Slots = 3;
+    internal static readonly string[] Looks = { "", "", "" };
+    internal static readonly string[] Fields = { "theme", "accent", "bar", "tint", "from", "pitch", "behind", "numbers", "attributes", "percentiles" };
+
+    internal static string Line(Func<string, string> of) => string.Join("; ", Fields.Select(f => f + "=" + Clean(of(f))));
+    private static string Clean(string s) => (s ?? "").Replace(";", "").Replace("\n", "").Trim();
+    internal static Dictionary<string, string> Read(string line)
+    {
+        var d = new Dictionary<string, string>();
+        foreach (string p in (line ?? "").Split(';')) { int e = p.IndexOf('='); if (e > 0 && Array.IndexOf(Fields, p[..e].Trim()) >= 0) d[p[..e].Trim()] = p[(e + 1)..].Trim(); }
+        return d;
+    }
+    // Named by what is in it, so nothing has to be typed: "Pine" and "Full gradient"
+    internal static (string Theme, string Ratings) Named(string line)
+    {
+        var d = Read(line); d.TryGetValue("theme", out var t); d.TryGetValue("attributes", out var a);
+        a ??= ""; string look = a.Split(',')[0].Trim();
+        return ((Theme.All.FirstOrDefault(s => s.Key == t) ?? Theme.Own).Name, a.Contains('=') ? "My own" : (Scale.Presets.FirstOrDefault(p => p.Key == look) ?? Scale.Presets[0]).Name);
+    }
+
+    // the attributes' colours in it, whatever is in use now
+    internal static uint[] Rgb(string line)
+    {
+        Read(line).TryGetValue("attributes", out var a); var p = (a ?? "").Split(',');
+        var c = (uint[])(Scale.Presets.FirstOrDefault(x => x.Key == p[0].Trim()) ?? Scale.Attributes.Default).Rgb.Clone();
+        foreach (string one in p.Skip(1)) { var kv = one.Split('='); if (kv.Length == 2 && int.TryParse(kv[0].Trim(), out int v) && int.TryParse(kv[1].Trim(), out int k) && k >= 1 && k <= Scale.Swatches.Length) c[Scale.Attributes.KeyStep(v)] = Scale.Swatches[k - 1]; }
+        return c;
+    }
+
+    // ---- Outlier's screens, one by one ---------------------------------------------------------------------------------------------
+    // The switches of [Views] that stand for a screen, by the name the skin has for it. The others (hooks, small parts) stay in outlier.cfg.
+    internal static readonly (string Group, (string Key, string Name)[] Of)[] Screens =
+    {
+        ("Season", new[] { ("HomePage", "Home"), ("ContinuePanel", "Continue pop-up"), ("CompetitionOverview", "Competition overview"), ("LeagueTables", "League tables"), ("CompetitionStats", "Competition Analytics"), ("CompetitionsPage", "Competitions") }),
+        ("Team", new[] { ("KeyFindings", "Key Findings"), ("LastMatch", "Last Match"), ("FormationAnalysis", "Formation Analysis"), ("TacticSetup", "Create New Tactic"), ("TeamFigures", "Team Instructions figures"), ("YouthSetup", "Youth Setup") }),
+        ("Recruitment", new[] { ("Recruitment", "Targets, Scouting, Transfers"), ("DatabaseViews", "Player Database columns"), ("TransferHistory", "Transfer History"), ("ContractsTimeline", "Contract timeline"), ("SquadPlanner", "Squad Planner notes"), ("Comparison", "Player comparison") }),
+        ("Club and career", new[] { ("ClubOverview", "Club overview"), ("ClubHistory", "Club history"), ("Finances", "Finances"), ("Feedback", "Performance Feedback"), ("ManagerProfile", "Manager profile"), ("Staff", "Staff comparison") }),
+        ("Match", new[] { ("MatchDayPages", "Before the match"), ("MatchPage", "Match page"), ("TacticsPage", "Tactics in a match"), ("PenaltiesPage", "Penalties"), ("OppositionPage", "Opposition Instructions"), ("MatchBreaks", "Half-time and full-time") }),
+    };
+    internal static int ScreenCount => Screens.Sum(g => g.Of.Length);
+}
