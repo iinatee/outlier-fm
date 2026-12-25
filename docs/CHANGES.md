@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Tactics, the position and the two roles as one set of columns (NOT YET SEEN IN GAME)
+
+Nathan on 0.33, Selection Info: "Can these columns look more uniform." Pkd was a narrower box with centred text that nearly touched its edges, the roles had off-white text at the left and a line before the arrow. Now (`tacticcells.py`):
+- One box for each: the same width, height, corners and place in the column, the text at the left in one white. FM's colours by position are as they were.
+- The arrow stands on the two roles only, where a list opens, without the line before it.
+- Pkd, IP Role and OOP Role are 72 wide each in our four views (they were 64, 70 and 70; the space comes from the name). FM's other views on Tactics had them alike already; views of his own keep their widths, and the longest texts fit there too.
+
 ## 25 Dec 2026: Home, a result's colour along the bottom of its fixture (NOT YET SEEN IN GAME)
 
 Nathan on 0.33: "Put the match result colour strip on the bottom of the fixture." In the row of fixtures on Home the strip of a played match runs along the bottom (`HomePlan.cs`), inside the row's round corners, and so it does in that match's pop-up (`HomeCards.cs`).

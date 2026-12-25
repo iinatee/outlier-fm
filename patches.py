@@ -539,26 +539,27 @@ def table_views_rebuilt(ctx):
     # column. The widths now are what the cells need, measured in that screenshot: role 69, position 62, five stars 71,
     # the effectiveness gauge 61, "WB/M (L), AM (LC)" 108. The name (165 with its icon and arrow) takes what is spare.
     # Ranked columns (TACTIC_SPARE) come in when there is room, such as with the pitch folded away: the last match's
-    # rating is in Form's bars already. Risk stays 100: at 92 "Increased" was cut (B10/06). tests/test_tactic_tables.py
-    sel_tail = [('player-instructions', 32, 32), ('name', 170, 165, 1.0), ('positions', 114, 100), ('inf-team', 50, 40),
+    # rating is in Form's bars already. The position and the two roles are 72 each, so their boxes are one size (tacticcells.py, 25 Dec 2026).
+    # Risk stays 100: at 92 "Increased" was cut (B10/06). tests/test_tactic_tables.py
+    sel_tail = [('player-instructions', 32, 32), ('name', 170, 165, 1.0), ('positions', 110, 100), ('inf-team', 46, 40),
         ('tactical-effectiveness-gauge', 66, 64), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 44),
         ('morale-icon-only', 44, 40), ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 58, 56),
         ('stats-overall-appearances', 55, 50), ('overall-goals', 44, 40), ('expected-goals', 50, 46), ('overall-assists', 44, 40), ('expected-assists', 50, 46),
         ('match-load', 64, 60), ('stats-last-match-rating', 92, 80)]
-    build('TacticTeamSelectionTableViewOverviewSelectionInfo', [('overview-position', 64, 60), ('ip-role', 70, 68), ('oop-role', 70, 68),
+    build('TacticTeamSelectionTableViewOverviewSelectionInfo', [('overview-position', 72, 70), ('ip-role', 72, 70), ('oop-role', 72, 70),
         ('tactic-ability', 84, 80)] + sel_tail)
-    build('TacticTeamSelectionTableViewPossessionSelectionInfo', [('picked-position', 64, 60), ('picked-role', 70, 68),
+    build('TacticTeamSelectionTableViewPossessionSelectionInfo', [('picked-position', 72, 70), ('picked-role', 72, 70),
         ('role-ability', 84, 80)] + sel_tail)
     # Both (two pitches, In and Out of Possession side by side) has its own set: both picked positions, ability and fit,
     # readiness (condition, sharpness, fatigue, morale, risk, match load), form and appearances. Goals, xG, natural
     # positions and player instructions are on the single-pitch views.
-    build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 64, 60), ('oop-position', 64, 60),
+    build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 72, 70), ('oop-position', 72, 70),
         ('tactic-ability', 84, 80), ('name', 165, 160, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 66, 64),
         ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 40), ('morale-icon-only', 40, 36),
         ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 58, 56),
         ('stats-overall-appearances', 55, 50), ('match-load', 64, 60),
         ('stats-last-match-rating', 92, 80)])
-    build('TacticTeamSelectionTableViewOverviewFitness', [('overview-position', 64, 60), ('ip-role', 70, 68), ('oop-role', 70, 68),
+    build('TacticTeamSelectionTableViewOverviewFitness', [('overview-position', 72, 70), ('ip-role', 72, 70), ('oop-role', 72, 70),
         ('name', 175, 165, 2.0), ('positions', 120, 100, 1.0), ('inf-team', 50, 40), ('condition', 44, 40), ('sharpness', 44, 40),
         ('fatigue-icon', 44, 40), ('overall-injury-risk', 100, 96), ('match-load', 72, 70), ('training-load-small', 100, 100),
         ('injury-susceptibility-small', 100, 100), ('injury-time-missed', 96, 90),
@@ -1499,6 +1500,7 @@ import tactic_ability  # noqa: E402,F401  (the ability in the tactic: names for 
 import feet  # noqa: E402,F401  (each foot as a number out of 20; after the pitch's shoe prints and the pop-up's own patches)
 import tactics  # noqa: E402,F401  (team and player instructions with their choices in view)
 import tacticsetup  # noqa: E402,F401  (Create New Tactic: its three steps; after tactics.py)
+import tacticcells  # noqa: E402,F401  (the position and role boxes of the tables on Tactics; after tactics.py)
 import staffduties  # noqa: E402,F401  (Staff > Responsibilities: Overview and Delegation; after tacticsetup.py)
 import preferences  # noqa: E402,F401  (FM's own Preferences, Quick and Detailed, in boxes; after staffduties.py)
 import playerselect  # noqa: E402,F401  (picking a player for a position; after tacticsetup.py)
