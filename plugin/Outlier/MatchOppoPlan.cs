@@ -60,7 +60,7 @@ internal static class MatchOppoPlan
 
     // ---- what your team is told to do about each of them ------------------------------------------------------------------------------------------------------------
 
-    private static void Field(Bx r, float x, float md, float w, float h, OppoFacts f, OppoMan m, int kind) => Picker(r, x, md, w, Math.Min(28, h - 4), w < SetW && OppoRule.Value(f, m, kind) is var v && v.EndsWith(" foot") ? v[..^5] : OppoRule.Value(f, m, kind), $"set:{f.Men.IndexOf(m)}:{kind}", m.Set[kind] > 0);
+    private static void Field(Bx r, float x, float md, float w, float h, OppoFacts f, OppoMan m, int kind) => Choice(r, x, md, w, Math.Min(28, h - 4), w < SetW && OppoRule.Value(f, m, kind) is var v && v.EndsWith(" foot") ? v[..^5] : OppoRule.Value(f, m, kind), $"set:{f.Men.IndexOf(m)}:{kind}", m.Set[kind] > 0);
 
     private static Bx Now(OppoFacts f, float w, float h)
     {

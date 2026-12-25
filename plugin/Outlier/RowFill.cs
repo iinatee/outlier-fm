@@ -13,6 +13,8 @@ namespace Outlier;
 // columns, the number of rows and which template a tile gets stay FM's, for FM counts those by its settings, not by this.
 //  * Only pages beside Outlier's page list, and grids inside a tile that has grown with its page. Matches, team selection,
 //    cards and pop-ups keep FM's rows.
+//  * And the four pages that open over a match, Tactics, Set Pieces, Penalties and Opposition Instructions (Nathan 25 Dec 2026: "They could each use the extra
+//    space at the bottom", "Fill out the bottom of the screen"): 804 of the 897 units under the match's bar were theirs, 47 stayed empty over them and 46 under.
 //  * FM gives a grid its cell height when it is put up, and places tiles by it whenever it builds the grid. So the height is
 //    set right before a build; when the page changes size without a build, or FM gives the height again, the tiles are placed anew.
 internal static class RowFill
@@ -62,9 +64,9 @@ internal static class RowFill
 
     private static int Want(GridLayoutElementBase g, GridLayoutSettings s, Vector2Int cell)
     {
-        if (!Rail.Beside || g.FitHeightToContent || !g.IsRuntimeMode) return cell.y;
         var up = g.hierarchy.parent;
-        if (up == null) return cell.y;
+        if (up == null || g.FitHeightToContent || !g.IsRuntimeMode) return cell.y;
+        bool over = !Rail.Beside && OverMatch(up); if (!Rail.Beside && !over) return cell.y;
         var box = up.resolvedStyle; var own = g.resolvedStyle; var c = g.m_content.resolvedStyle;
         float w = box.width, h = box.height;
         if (float.IsNaN(w) || float.IsNaN(h) || h <= 0f) return cell.y;       // not laid out yet: Changed comes with the first layout
@@ -83,10 +85,10 @@ internal static class RowFill
         h -= c.marginTop + c.marginBottom + own.paddingTop + own.paddingBottom;
         int rows = number, around = g.IgnoreOuterPadding ? 0 : 2 * s.Padding.y;
         int want = RowFit.Cell(cell.y, s.Spacing.y, around, rows, h);
-        if (_notes < 40 && Told.Add($"{w:0}x{h:0}/{rows}"))
+        if ((_notes < 40 || over) && Told.Add($"{w:0}x{h:0}/{rows}{over}"))
         {
             _notes++;
-            Out.Line($"rowfill: {w:0} x {h:0}, {rows} rows of {cell.y} = {RowFit.High(cell.y, s.Spacing.y, around, rows)}, now of {want} = {RowFit.High(want, s.Spacing.y, around, rows)}");
+            Out.Line($"rowfill: {(over ? "over a match, " : "")}{w:0} x {h:0}, {rows} rows of {cell.y} = {RowFit.High(cell.y, s.Spacing.y, around, rows)}, now of {want} = {RowFit.High(want, s.Spacing.y, around, rows)}");
         }
         return want;
     }
@@ -107,6 +109,14 @@ internal static class RowFill
             if (all.minHeight.value.value != height) all.minHeight = height;
             return true;
         }
+        return false;
+    }
+
+    // In one of the match's own four pages. Asked only when a grid is built or changes size
+    private static bool OverMatch(VisualElement e)
+    {
+        if (!MatchMode.Live || Settings.PartOff("matchfill")) return false;
+        for (; e != null; e = e.hierarchy.parent) if (MatchOutRule.Button(e.name) != "") return true;
         return false;
     }
 

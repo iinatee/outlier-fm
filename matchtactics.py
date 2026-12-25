@@ -333,6 +333,8 @@ def bar(ctx):
     waits = b.when(row, 'Tactic.CanRevert', 'flex-no-shrink-class', inner=()); switch = _parent(t, waits[1]); _move(t, switch, row, 0)
     _set(t, switch, name='OlrWaits')                   # MatchTool looks for it before anything waits; a name comes with its flag: without it it is none in the game
     line = b.box(waits[1], 'row-direction-normal', name='OlrWaitLine'); ink.put(line, align_items='center', margin_right=17.0)
-    text = b.words(line, 'Changes wait for Confirm', 'body-lg-strong', 'global-text-primary'); _set(t, text, name='OlrWaitText'); ink.put(text, font_size=14.0, white_space='nowrap', **_gap())
+    text = b.words(line, 'Changes waiting', 'body-lg-strong', 'global-text-primary'); _set(t, text, name='OlrWaitText'); ink.put(text, font_size=14.0, white_space='nowrap', **_gap())
+    # the bar's left end stood empty until something waited (Nathan 25 Dec 2026: "They could each use the extra space at the bottom")
+    ink.put(b.words(waits[0], 'No changes waiting', *QUIET), font_size=14.0, white_space='nowrap', **_gap())
     ink.put(said, flex_shrink=1, min_width=0.0)        # the commentary leaves FM's buttons their room
     ink.save(); t.save(); return True
