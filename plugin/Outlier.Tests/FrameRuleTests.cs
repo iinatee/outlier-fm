@@ -7,7 +7,7 @@ using Xunit;
 public class FrameRuleTests
 {
     [Theory]
-    [InlineData(180, 180.0, 1, 180)] [InlineData(60, 180.0, 3, 60)] [InlineData(120, 180.0, 0, 120)] [InlineData(144, 180.0, 0, 144)]
+    [InlineData(180, 180.0, 1, 180)] [InlineData(60, 180.0, 3, 60)] [InlineData(90, 180.0, 2, 90)] [InlineData(90, 144.0, 0, 90)] [InlineData(120, 180.0, 0, 120)] [InlineData(144, 180.0, 0, 144)]
     [InlineData(180, 179.96, 1, 180)] [InlineData(60, 179.96, 3, 60)] [InlineData(60, 59.94, 1, 60)] [InlineData(180, 60.0, 1, 60)]
     [InlineData(120, 240.0, 2, 120)] [InlineData(60, 240.0, 4, 60)] [InlineData(180, 144.0, 1, 144)] [InlineData(60, 144.0, 0, 60)]
     [InlineData(60, 360.0, 0, 60)] [InlineData(180, 0.0, 0, 180)] [InlineData(120, double.NaN, 0, 120)]
@@ -17,7 +17,7 @@ public class FrameRuleTests
     [Fact]
     public void Something_always_holds_the_game_back()
     {
-        foreach (int rate in new[] { 60, 120, 144, 180 }) foreach (double hz in new[] { 0, 50, 59.94, 60, 75, 100, 120, 144, 165, 180, 240, 360 }) foreach (bool sync in new[] { true, false })
+        foreach (int rate in new[] { 60, 90, 120, 144, 180 }) foreach (double hz in new[] { 0, 50, 59.94, 60, 75, 100, 120, 144, 165, 180, 240, 360 }) foreach (bool sync in new[] { true, false })
         {
             var (v, t) = FrameRule.Plan(rate, hz, sync);
             Assert.InRange(t, 24, rate); Assert.InRange(v, 0, sync ? 4 : 0);
