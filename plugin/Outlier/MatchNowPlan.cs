@@ -108,7 +108,7 @@ internal static class MatchNowPlan
     internal static float[] Lying(NowHeat heat, NowMan m)
     {
         if (!heat.Grids.TryGetValue(m.No, out var grid)) return null;
-        var one = new TeamHeatPlan(); one.Add(grid, heat.Across, heat.Along); var at = one.Lying(); if (at != null && one.Turned != heat.Turned) Array.Reverse(at); return at;
+        var one = new TeamHeatPlan(); one.Add(grid, heat.Across, heat.Along, false); var at = one.Lying(); if (at != null && one.Turned != heat.Turned) Array.Reverse(at); return at;
     }
 
     // ---- what happened ----------------------------------------------------------------------------------------------------------------------------------------

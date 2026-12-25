@@ -862,7 +862,7 @@ internal static partial class MatchNow
                 if (h.Got) return;
                 long from = Stopwatch.GetTimestamp();
                 var grid = TeamHeat.Read(v, out int across, out int along); if (grid == null) return;
-                h.Got = true; h.Came++; h.Plan.Add(grid, across, along); if (s.Heat.No.TryGetValue(k, out int rec) && rec >= 0) h.Grids[rec] = grid;
+                h.Got = true; h.Came++; bool mine = s.Heat.No.TryGetValue(k, out int rec) && rec >= 0; if (mine) h.Grids[rec] = grid; h.Plan.Add(grid, across, along, mine ? Keeps(m.F.Of(home), rec) : null);
                 h.Most = Math.Max(h.Most, (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency);
             }, false, at);
         }
@@ -870,6 +870,9 @@ internal static partial class MatchNow
         if (h.Way == 0) Of(h.Men[k]); else a.Ask(h.Men[k], h.Way == 1 ? "Player" : "Player.Person", v => Of(Fm.Rewrap(v)), false, s.At);
         a.Pump(Stopwatch.GetTimestamp()); a.Pump(Stopwatch.GetTimestamp());
     }
+
+    // Is he the goalkeeper? Null: not one of those known
+    private static bool? Keeps(NowSide d, int rec) => (d.Men.Find(x => x.Rec == rec) ?? d.Rest.Find(x => x.Rec == rec)) is { Pos: > 0 } man ? Spots.Line(man.Pos).Row == 0 : null;
 
     // The maps of one phase have come
     private static void Phased(Match m, int i, HeatRead h)
