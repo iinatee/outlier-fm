@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.34.0";
+    public const string Version = "0.35.0";
 
     internal static ManualLogSource L;
 
