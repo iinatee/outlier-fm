@@ -41,20 +41,26 @@ internal sealed class StageCard
     {
         switch (what)
         {
-            case "card": return true;
+            case "card": if (_list != "") { _list = ""; _new = true; } return true;
+            case "stay": return true;
             case "close": Shut(); return true;
             case "pie:season": case "pie:match": _season = what == "pie:season"; _chosen = _new = true; return true;
-            case "man:next": case "man:back": _step = what == "man:next" ? 1 : -1; return true;
+            case "man:next": case "man:back": _step = what == "man:next" ? 1 : -1; _list = ""; return true;
         }
+        if (what.StartsWith("list:", StringComparison.Ordinal)) { _list = _list == what[5..] ? "" : what[5..]; _new = true; return true; }
+        if (_list != "" && what.StartsWith("say:", StringComparison.Ordinal)) { _list = ""; _new = true; return false; }
         if (what != "table" && !what.StartsWith("man:", StringComparison.Ordinal)) return false;
-        Open = what; _chosen = false; _new = _fresh = true; return true;
+        Open = what; _chosen = false; _new = _fresh = true; _list = ""; return true;
     }
+    // One of his lists, opened over its button; "did:": what FM has just been told, for a moment in its place
+    private string _list = ""; private float _didAt;
+    internal void Did(string what) { if (Open == "") return; _list = "did:" + what; _didAt = Time.realtimeSinceStartup; _new = true; }
     private bool _fresh;                                                       // another one than before: what his pizza begins with is still to be said
 
     internal void Shut()
     {
         if (Open == "") return;
-        Open = ""; _shown = false; Host.style.display = DisplayStyle.None; _view.Show(new Bx { Kids = new() }); _view.Pump(5);
+        Open = _list = ""; _shown = false; Host.style.display = DisplayStyle.None; _view.Show(new Bx { Kids = new() }); _view.Pump(5);
     }
     internal void Mark() => _marked = true;
 
@@ -62,7 +68,7 @@ internal sealed class StageCard
     {
         if (Open == "" || m.Stage is not { } stage || !(_w > 0)) return;
         if (_step != 0 && Man(m) is { } was) { Open = "man:" + MatchStage.Next(m.F, was, _step).Id; _new = _fresh = true; }
-        _step = 0;
+        _step = 0; if (_list.StartsWith("did:", StringComparison.Ordinal) && now > _didAt + 2.5f) { _list = ""; _new = true; }
         if (menu != _menu) { _menu = menu; _new = true; }
         if (!_new && (stage.Version != _heard && now > _at + 0.3f || _marked && now > _at + 1)) _new = true;
         if (_over != null && Man(m) is { } whose && whose.Home != _home) { _home = whose.Home; Lay(); _new = true; }
@@ -83,7 +89,7 @@ internal sealed class StageCard
         if (Man(m) is not { } man) return null;
         // his season before there is a match to speak of; what he was opened on, or was asked for, stays
         if (_fresh && !_chosen) _season = MatchStage.Early(m.F, man);
-        _fresh = false; if (_over != null && Own?.Invoke(stage.F, man, stage.Of(man), _w / _k, _h / _k) is { } own) return own; if (_over != null) return MatchGrid.Man(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
+        _fresh = false; if (_over != null && Own?.Invoke(stage.F, man, stage.Of(man), _w / _k, _h / _k) is { } own) return own; if (_over != null) return MatchGrid.Man(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man), _list);
         return MatchStage.Card(stage.F, man, stage.Of(man), _season, _w / _k, _h / _k, menu, Pick?.Invoke(man));
     }
 }

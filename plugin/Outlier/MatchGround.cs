@@ -8,7 +8,8 @@ namespace Outlier;
 
 // The ground of the match behind the match page (Nathan 24 Dec 2026 18:44, on 0.23.0: "Is a pitch background of sorts possible? You don't feel very in the match
 // between highlights"). FM switches its match camera off between highlights (MatchVisualizationMode.SetEnabledMainMatchCamera) and leaves the screen dark. So one
-// picture, small and therefore soft, is taken while a highlight has the screen, and stands behind the page once that comes back.
+// picture, as large as the screen, is taken while a highlight has the screen, and stands behind the page once that comes back (small and soft until 0.35; Nathan 25 Dec: "could be
+// sharper and from a fixed position each time"): FM's camera is put over the halfway line for that one picture and is back before FM draws its own.
 //
 //  * Only while FM's camera is on and drawing by itself, a second into a highlight and not in a replay: the state FM draws in every frame. A camera that is off is
 //    never asked for a picture: FM's own parts of the drawing run from Unity's side, no catch of ours reaches a fault in there, and FM closes the game over one.
@@ -18,7 +19,7 @@ namespace Outlier;
 //  * Where FM draws its camera into a picture of its own, that is copied and nothing is drawn at all.
 internal static class MatchGround
 {
-    private const string Part = "matchground"; private const int High = 420, Most = 3; private const float Into = 1f;
+    private const string Part = "matchground"; private const int Most = 3; private const float Into = 1f;
     private static VisualElement _at; private static RenderTexture _pic; private static Camera _cam; private static bool _was, _off, _had, _tried; private static Texture2D _own; private static uint _ownOf; private static System.Threading.Tasks.Task<Dots> _making; private static float _since = -1, _born; private static int _empty; private static float _on = -1, _find = -1000, _from;
 
     private static void Note(string s) => Out.Line($"{Part}: {s}");
@@ -103,26 +104,51 @@ internal static class MatchGround
     private static string Club(NowFacts f) => f.Of(f.OursHome).Team.Name;
     private static void Free(RenderTexture t) { t.Release(); UnityEngine.Object.Destroy(t); }
 
-    // What FM's camera sees now, large
-    private static RenderTexture Draw(VisualElement root, out string how)
+    // What FM's camera sees now, large; from: from there instead
+    private static RenderTexture Draw(VisualElement root, out string how, MatchGroundPlan.Sight? from = null)
     {
-        var all = root.worldBound; var (w, h) = StartKeep.Size(all.width, all.height); var to = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-start-shot", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        // Another shape than the screen's, by a few dots: with it Unity forgets where the camera was the frame before, for this picture and for FM's own after it, so that neither is
+        // smeared by the way between the two places
+        var all = root.worldBound; var (w, h) = StartKeep.Size(all.width, all.height); if (from != null) w -= 32;
+        var to = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = from != null ? "olr-match-ground" : "olr-start-shot", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         BlackBox.Made(Part); var was = _cam.targetTexture; float began = Time.realtimeSinceStartup;
-        try { if (was != null) Graphics.Blit(was, to); else try { _cam.targetTexture = to; _cam.Render(); } finally { _cam.targetTexture = null; } } catch { Free(to); throw; }
-        how = $"{w} x {h}, in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms{(was != null ? ", copied from FM's own" : "")}"; return to;
+        try
+        {
+            if (was != null && from == null) Graphics.Blit(was, to);
+            else if (from is not { } s) try { _cam.targetTexture = to; _cam.Render(); } finally { _cam.targetTexture = was; }
+            else
+            {
+                var t = _cam.transform; Vector3 at = t.position; Quaternion turn = t.rotation; float lens = _cam.fieldOfView, focal = _cam.focalLength; bool real = _cam.usePhysicalProperties;
+                try { _cam.usePhysicalProperties = false; _cam.fieldOfView = s.Lens; var eye = new Vector3(s.X, s.Y, s.Z); t.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(s.ToX, s.ToY, s.ToZ) - eye, Vector3.up)); _cam.targetTexture = to; _cam.Render(); }
+                finally { _cam.targetTexture = was; t.SetPositionAndRotation(at, turn); _cam.fieldOfView = lens; if (real) { _cam.usePhysicalProperties = true; _cam.focalLength = focal; } }
+            }
+        }
+        catch { Free(to); throw; }
+        how = $"{w} x {h}, in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms{(was != null && from == null ? ", copied from FM's own" : "")}"; return to;
+    }
+
+    // Over the halfway line of FM's stadium; without one that can be read FM's own view
+    private static MatchGroundPlan.Sight? Stand(out string why)
+    {
+        why = ""; try
+        {
+            foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None))
+            {
+                var b = g.FieldBounds; Vector3 c = b.center, z = b.size, at = _cam.transform.position; why = $", field {z.x:0} x {z.z:0} at {c.x:0},{c.y:0},{c.z:0}, FM's camera at {at.x:0},{at.y:0},{at.z:0}";
+                if (MatchGroundPlan.From((c.x, c.y, c.z), (z.x, z.y, z.z), (at.x, at.y, at.z)) is { } s) { why += $", ours at {s.X:0},{s.Y:0},{s.Z:0}"; return s; }
+            }
+            if (why == "") why = ", no stadium"; return null;
+        }
+        catch (Exception e) { why = ", stadium: " + Hover.FirstLine(e.Message); return null; }
     }
 
     private static void Take(VisualElement root, NowFacts f)
     {
-        var all = root.worldBound; int h = High, w = Mathf.Clamp(Mathf.RoundToInt(h * all.width / Math.Max(1, all.height)), 400, 1600);
-        if (_pic != null && (_pic.width != w || _pic.height != h)) { _pic.Release(); UnityEngine.Object.Destroy(_pic); _pic = null; }
-        if (_pic == null) _pic = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-match-ground", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-        // drawn once: large for the start screen, and the small one made from that
-        if (StartKeep.Free) { var big = Draw(root, out string how); Graphics.Blit(big, _pic); float bright = Light(_pic); Note($"a picture of the ground, {how}, {bright:0.00} bright{(bright > 0.02f ? "" : ": empty")}"); if (bright > 0.02f) StartKeep.Take(big, Club(f)); else { Free(big); _empty++; return; } _empty = 0; _had = true; Shows(); return; }
-        BlackBox.Made(Part); var was = _cam.targetTexture; float began = Time.realtimeSinceStartup; if (was != null) Graphics.Blit(was, _pic); else try { _cam.targetTexture = _pic; _cam.Render(); } finally { _cam.targetTexture = null; }
-        double ms = (Time.realtimeSinceStartup - began) * 1000; float light = Light(_pic); bool some = light > 0.02f; Note($"a picture of the ground, {w} x {h}, in {ms:0.0} ms, {light:0.00} bright{(was != null ? ", copied from FM's own" : "")}{(some ? "" : ": empty")}");
-        if (!some) { _empty++; return; }
-        _empty = 0; _had = true; Shows();
+        // the start screen's is as FM shows the highlight, ours always from the same place
+        if (StartKeep.Free) { var big = Draw(root, out string first); if (Light(big) > 0.02f) { Note($"a picture for the start screen, {first}"); StartKeep.Take(big, Club(f)); } else Free(big); }
+        var from = Stand(out string why); var pic = Draw(root, out string how, from); float light = Light(pic); bool some = light > 0.02f; Note($"a picture of the ground, {how}, {light:0.00} bright{(some ? "" : ": empty")}{(from != null ? ", from the halfway line" : ", FM's own view")}{why}");
+        if (!some) { Free(pic); _empty++; return; }
+        if (_pic != null) Free(_pic); _pic = pic; _empty = 0; _had = true; Shows();
     }
     // How bright it is in the middle, from a few dots of it
     private static float Light(RenderTexture of)
@@ -139,7 +165,7 @@ internal static class MatchGround
         _at = new VisualElement { name = "olr-match-ground", pickingMode = PickingMode.Ignore }; var s = _at.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; s.display = DisplayStyle.None; s.opacity = 0;
         Lit(s); root.hierarchy.Insert(0, _at); Shows(); if (_had || _own != null) _from = Time.realtimeSinceStartup;
     }
-    private static void Lit(IStyle s) { s.unityBackgroundImageTintColor = new Color(0.82f, 0.82f, 0.82f, 1); s.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover); }
+    private static void Lit(IStyle s) { s.unityBackgroundImageTintColor = new Color(0.92f, 0.92f, 0.92f, 1); s.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover); }
 
     // Behind the reports, the talk and the interview after the match too (MatchBreak, MatchDay): the same picture in the same place, as dark as behind the match page's
     // panels. at: where that element begins, before it is laid out. It is given back as the element goes

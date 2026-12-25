@@ -14,6 +14,7 @@ internal sealed class StageMan
     public readonly List<(string What, string Value, int Pct)> Season = new(); public string Against = ""; public int Score;       // the pop-up's pizza
     public readonly List<(string What, string Value)> Facts = new(); public readonly List<(string Opp, string Score, double Mark)> Last = new();
     public bool Settled;                                                    // FM has said what it will of his season
+    public bool Listed; public readonly Dictionary<string, List<(string Name, string Do)>> Lists = new();      // Listed: FM's menu of him was read; Lists: what it offers: "role" and "oop" (his roles), "shout", "tweak"
 }
 
 internal static partial class MatchStage

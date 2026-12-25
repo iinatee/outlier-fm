@@ -185,7 +185,7 @@ internal static partial class MatchNow
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
-            if (GridOn) { Widen(p, _m, now); Beside(p, _m, now); Pages(p, now); }
+            if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now);
         }
         catch (Exception e)
@@ -277,7 +277,7 @@ internal static partial class MatchNow
     {
         bool under = Covered; if (under) p.Card?.Shut(); if (under == p.Hidden) return; p.Hidden = under; if (!under) MatchSmooth.From("back on the match page");
         foreach (var e in new[] { p.Under, p.Host }) e.style.opacity = under ? 0 : StyleKeyword.Null; if (_m != null) Pitched(p);
-        if (p.Grid is { } g) { g.Pages.At = 0; if (under) { Aside(g, false); g.Strip.Show(false); g.Pages.Show(false); } }
+        if (p.Grid is { } g) { g.Pages.At = 0; if (under) { Aside(g, true); g.Strip.Show(false); g.Pages.Show(false); } }
     }
     private static void See(Page p, bool on) { foreach (var e in new[] { p.Under, p.Host }) e.style.display = on ? DisplayStyle.Flex : DisplayStyle.None; }
 
@@ -300,13 +300,13 @@ internal static partial class MatchNow
         foreach (var e in new[] { p.Under, p.Host }) { var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h; }
         p.View.Zoom = k;
         p.Flat = !grid; if (grid) p.Grid ??= new GridHost(); else { p.Grid?.End(); p.Grid = null; } Lay(p);
-        p.Built = false; p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
+        p.Built = false; if (grid) Dims(p, _m.Stage.F.Grid.On); p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
         Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large{(grid ? ", on the grid" : "")}");
     }
     // FM's small pitch and the grass under it, in the place our page leaves open for them
     private static void Lay(Page p)
     {
-        if (p.Host == null || !(p.K > 0)) return; float k = p.K, w = p.W, h = p.H; var (px, py, pw, ph) = p.Grid != null ? MatchGrid.Hole(w / k, h / k, _m.Stage.F.Grid.Large) : MatchStage.Hole(w / k, h / k);
+        if (p.Host == null || !(p.K > 0)) return; float k = p.K, w = p.W, h = p.H; var (px, py, pw, ph) = p.Grid != null ? MatchGrid.Hole(w / k, h / k, _m.Stage.F.Grid.On) : MatchStage.Hole(w / k, h / k);
         if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; s.left = px * k + p.Tiles.worldBound.x - o.x; s.top = py * k + p.Tiles.worldBound.y - o.y; s.width = pw * k; s.height = ph * k; }
         var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
     }
@@ -553,7 +553,7 @@ internal static partial class MatchNow
 
     // A press or a release is said by Unity in one frame only: heard in the frames between two beats as well
     private static bool _pressed;
-    internal static void Between() { if (!_pressed && _others >= Beat.Count - 2 && _m != null) _pressed = Pressed(); }
+    internal static void Between() { if (Growing) Grown(Time.unscaledDeltaTime); if (_ahead != _aheadTo) Aheaded(Time.unscaledDeltaTime); if (MatchShape.Rising) MatchShape.Rose(Time.unscaledDeltaTime); if (!_pressed && _others >= Beat.Count - 2 && _m != null) _pressed = Pressed(); }
 
     private static bool Pressed()
     {

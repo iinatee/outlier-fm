@@ -14,6 +14,18 @@ internal readonly record struct CameraSeen(string Name, bool Main, bool Flat, in
 // its lines in the right places (metres, the middle of the pitch at 0,0). Soft like FM's small still. Plain numbers only: no Unity types.
 internal static class MatchGroundPlan
 {
+    // Where the ground is looked at from, the same in every match (Nathan 25 Dec 2026, of 0.35: "could be sharper and from a fixed position each time"): over the front row at
+    // the halfway line, looking across to the other stand. mid, size: the field as FM's stadium gives it, lying flat, a unit a metre; from: FM's camera at the moment, which says
+    // which of the two long sides has its places for cameras. null: that isn't a field, and FM's own view is taken
+    internal readonly record struct Sight(float X, float Y, float Z, float ToX, float ToY, float ToZ, float Lens);
+    internal static Sight? From((float X, float Y, float Z) mid, (float X, float Y, float Z) size, (float X, float Y, float Z) from)
+    {
+        bool along = size.X >= size.Z; float length = Math.Max(size.X, size.Z), across = Math.Min(size.X, size.Z); if (!(length is > 80 and < 180) || !(across is > 45 and < 130) || !float.IsFinite(mid.X + mid.Y + mid.Z)) return null;
+        float off = along ? from.Z - mid.Z : from.X - mid.X; if (!float.IsFinite(off)) return null; float side = off > across * 0.35f ? 1 : -1, back = across / 2 + 1, far = -across * 0.12f, foot = mid.Y - size.Y / 2;
+        return along ? new Sight(mid.X, foot + Eye, mid.Z + side * back, mid.X, foot + 2, mid.Z + side * far, Wide) : new Sight(mid.X + side * back, foot + Eye, mid.Z, mid.X + side * far, foot + 2, mid.Z, Wide);
+    }
+    private const float Eye = 16, Wide = 42;
+
     // The one that draws the match on the screen: it is as large as the screen and sees in depth; Unity's main one first, then one that draws straight on it, then
     // the one drawn first, since those after it lay something over it. -1: none
     internal static int Camera(System.Collections.Generic.IReadOnlyList<CameraSeen> all, int w, int h)

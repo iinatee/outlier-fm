@@ -15,7 +15,7 @@ internal static partial class MatchGrid
     // Where it lies on a page of this size: over his side's table and pitches
     internal static (float X, float Y, float W, float H) ManAt(float w, float h, bool home) => At(w, h, home ? 0 : 5, 0, 2, 4);
 
-    internal static Bx Man(StageFacts f, NowMan m, StageMan k, bool season, float w, float h, bool menu = true, string pick = null)
+    internal static Bx Man(StageFacts f, NowMan m, StageMan k, bool season, float w, float h, bool menu = true, string pick = null, string list = "")
     {
         var n = f.Now; var s = n.Of(m.Home); bool played = MatchStage.Played(n, m), on = s.Men.Contains(m), ours = m.Home == n.OursHome; season |= !played; var all = MatchStage.On(n).ToList(); if (!all.Contains(m)) all.Add(m);
         var page = new Bx { W = w, H = h }; var t = Panel(page, "card", 0, 0, w, h); t.FillA = 1; t.Do = "card"; float iw = w - 2, ih = h - 2; uint c = MatchNowPlan.Mark(n, m.Home);
@@ -43,11 +43,40 @@ internal static partial class MatchGrid
 
         // what FM lets you do with him
         Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
-        if (ours && on && menu) { Do("Substitute", "say:sub:", true, true); Do("Roles", "say:role:", false, true); Do("Instructions", "say:inst:"); Do("Shout", "say:shout:", false, true); Do("Tweak", "say:tweak:", false, true); }
-        else if (ours && menu && !m.Red && !(m.Off > 0)) Do("Actions", "say:menu:", true, true); else if (pick != null) Do(pick, "pick:", true); else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
+        // a list of its own over the button, read off FM's menu of him: that menu itself lies at the foot of the screen, under the squad (Nathan 25 Dec 2026, 85). What
+        // couldn't be read opens there still
+        float lx = -1; void List(string text, string key, bool main = false) { bool own = key is "sub" or "on" || !k.Listed || k.Lists.ContainsKey(key); if (list == key) lx = bx; Do(text, $"say:{key}:", main, true); if (own) t.Kids[^1].Do = "list:" + key; }
+        if (ours && on && menu) { List("Substitute", "sub", true); List("Roles", "role"); Do("Instructions", "say:inst:"); List("Shout", "shout"); List("Tweak", "tweak"); }
+        else if (ours && menu && !m.Red && !(m.Off > 0)) { List("Bring on", "on", true); Do("Actions", "say:menu:", false, true); } else if (pick != null) Do(pick, "pick:", true); else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
         if (!can) T(t, 12, by + 4, 300, ours ? m.Red ? "Sent off" : m.Off > 0 ? "Substituted off" : "" : "", 13, Grey);
         float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = by, W = 25, H = 28, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "Previous player" : "Next player", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
+        if (list.StartsWith("did:", StringComparison.Ordinal)) { float dw = Math.Min(iw - 24, Wide(list[4..], 14) + 44); var d = t.Add(new Bx { Key = "did", X = 12, Y = by - 40, W = dw, H = 32, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4 }); d.Add(new Bx { X = 11, Y = 9, W = 14, H = 12, Sig = "did", Draw = p => p.Path(new[] { 1f, 6f, 5f, 10f, 12f, 1f }, Olr.Good, 1, 2) }); ReportPlan.Fit(d, 32, 5.2f, dw - 42, list[4..], 14, Ink); }
+        else if (lx >= 0) Listed(t, s, m, k, n, list, lx, by - 5, iw, by - 12);
         return page;
+    }
+
+    private static readonly (string Key, string Head)[] _roles = { ("role", "In possession"), ("oop", "Out of possession") };
+    // What can be chosen, over the button that opened it: his roles side by side, a shout, a tweak, who comes on for him or who goes off
+    private static void Listed(Bx t, NowSide side, NowMan m, StageMan k, NowFacts n, string key, float x, float foot, float iw, float most)
+    {
+        const float rh = 29; var cols = new List<(string Head, List<(string Name, string Do)> L, List<NowMan> Men)>();
+        if (key is "sub" or "on") { var men = (key == "sub" ? side.Rest.Where(q => !(q.Off > 0) && !q.Red) : side.Men.Where(q => !q.Red)).ToList(); if (n.Subs == 0) men.Clear(); cols.Add((n.Subs == 0 ? "No substitutions left" : key == "sub" ? $"On for {m.Says}" : $"Off for {m.Says}", men.Select(q => (q.Says, key == "sub" ? $"say:sub:{m.No}:{q.No}" : $"say:sub:{q.No}:{m.No}")).ToList(), men)); }
+        else foreach (var (q, head) in key == "role" ? _roles : new[] { (key, key == "shout" ? "Touchline shouts" : "Tweaks") }) if (k.Lists.TryGetValue(q, out var l) && l.Count > 0) cols.Add((head, l, null));
+        if (cols.Count == 0) cols.Add(("Loading", new(), null));
+        var wide = cols.Select(c => Math.Max(Wide(c.Head, 13) + 24, c.L.Count == 0 ? 0 : c.L.Max(q => Wide(q.Name, 14)) + (c.Men == null ? 48 : c.Men.Any(q => q.Pos != 0) ? 176 : 134 + c.Men.Max(q => Wide(q.Plays, 13))))).ToList(); float w = Math.Min(wide.Sum() + 2, iw - 16), h = Math.Min(cols.Max(c => c.L.Count) * rh + HeadH + 8, most); bool scroll = cols.Max(c => c.L.Count) * rh + HeadH + 8 > most;
+        var b = t.Add(new Bx { Key = "list", X = Math.Clamp(x, 8, iw - 8 - w), Y = foot - h, W = w, H = h, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 6, Do = "stay" }); float cx = 0, grow = (w - 2) / wide.Sum();
+        for (int c = 0; c < cols.Count; c++)
+        {
+            var (head, l, men) = cols[c]; float cw = wide[c] * grow; T(b, cx + 12, 5, cw - 16, head, 13, Grey); if (c > 0) b.Add(new Bx { X = cx, Y = 8, W = 1, H = h - 18, Fill = Olr.Edge });
+            var into = b.Add(new Bx { X = cx + 1, Y = HeadH, W = cw - 1, H = h - HeadH - 6, Scrolls = scroll && l.Count * rh > h - HeadH - 6, Sig = scroll ? "list" + c : null });
+            for (int i = 0; i < l.Count; i++)
+            {
+                bool now = men == null && k.Roles.Split(", ") is var plays && key == "role" && l[i].Name == plays[Math.Min(c, plays.Length - 1)]; var r = into.Add(new Bx { X = 4, Y = i * rh, W = cw - (into.Scrolls ? 20 : 10), H = rh - 1, Round = 4, Do = now ? "stay" : l[i].Do, Lit = !now, Hot = Olr.Picked, Fill = now ? Olr.Picked : null });
+                if (men == null) { ReportPlan.Fit(r, 9, 4.5f, r.W - 18, l[i].Name, 14, now ? White : Ink); continue; }
+                var q = men[i]; bool spot = men.Any(z => z.Pos != 0); if (q.Pos != 0) Spot(r, 6, 14, 50, q.Pos); float nx = spot ? 64 : 9; ReportPlan.Fit(r, nx, 4.5f, r.W - nx - 92, q.Says, 14, q.Hurt ? Olr.Amber : Ink); if (!spot && q.Plays != "") { float px = 9 + men.Max(z => Wide(z.Says, 14)) + 14; ReportPlan.Fit(r, px, 5, r.W - px - 52, q.Plays, 13, Grey); } if (q.Fit > 0) T(r, r.W - (spot ? 90 : 46), 4.5f, 40, $"{Math.Min(100, q.Fit):0}%", 13, Condition(q.Fit), false, 1); if (q.Rating > 0) T(r, r.W - 44, 4.5f, 36, q.Rating.ToString("0.0", Inv), 13, MarkInk(q.Rating), false, 1);
+            }
+            cx += cw;
+        }
     }
 
     private static void Switch(Bx t, float right, float y, bool season)
@@ -61,7 +90,11 @@ internal static partial class MatchGrid
         var t = card.Add(new Bx { X = x, Y = y, W = w, H = h }); var l = season ? k.Season.Select(q => (What: q.Item1.Replace(" / 90", ""), Value: q.Item2, Pct: q.Item3)).ToList() : MatchNowCard.Lines(m).Where(q => q.At is not (NowRule.Foul or NowRule.Km)).Select(q => (What: q.Name, Value: MatchStage.Told(m, q), Pct: MatchStage.Pct(all, m, q.At, q.Less))).ToList();
         if (most > 0) { l = l.Where(q => q.Value != "").Take(most).ToList(); if (l.Count % 2 == 1) l.RemoveAt(l.Count - 1); }
         if (l.Count == 0) { T(t, 12, h / 2 - 10, w - 24, k.Settled ? "No season stats yet" : "Loading", 13, Grey, false, 0); return; }
-        if (season && k.Against != "") { T(t, 10, h - 36, w - 20, "Per 90 minutes", 12, Grey, false, 0); float fz = 12; while (fz > 10 && Wide(k.Against, fz) > w - 20) fz -= 0.5f; T(t, 10, h - 19, w - 20, ReportPlan.Within(k.Against, fz, w - 20, 1), fz, Grey, false, 0); h -= 36; }
+        if (season && k.Against != "")
+        {
+            // whom he is compared with, whole: on a second line where one is too short
+            var said = Lines(k.Against, w - 20, 12); float under = 4 + 17 * (said.Count + 1); T(t, 10, h - under, w - 20, "Per 90 minutes", 12, Grey, false, 0); for (int i = 0; i < said.Count; i++) ReportPlan.Fit(t, 10, h - under + 17 * (i + 1), w - 20, said[i], 12, Grey, false, 0); h -= under + 6;
+        }
         float d = Math.Min(h - 72, w - 176), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d, "man");
         for (int i = 0; i < l.Count; i++)
         {
@@ -70,6 +103,14 @@ internal static partial class MatchGrid
             string what = l[i].What, rest = ""; if (Wide(what, 11.5f) > room && what.IndexOf(' ') is > 0 and var cut) { (what, rest) = (what[..cut], what[(cut + 1)..]); py = Math.Clamp(py - 7, 17, h - 30); }
             T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, what, 12, Soft, false, al).About("man", l[i].What); if (rest != "") ReportPlan.Fit(t, lx, py + 13, room, rest, 12, Soft, false, al).About("man", l[i].What);
         }
+    }
+
+    // Broken in two at the comma, or else the space, that leaves neither line too long and both about the same
+    private static List<string> Lines(string s, float w, float size)
+    {
+        if (Wide(s, size) <= w) return new() { s }; (int At, float W) best = (-1, float.MaxValue);
+        for (int i = 1; i < s.Length - 1; i++) if (s[i] == ' ') { float wide = Math.Max(Wide(s[..i], size), Wide(s[(i + 1)..], size)); if (wide <= w && s[i - 1] == ',') wide *= 0.7f; if (wide < best.W) best = (i, wide); }
+        return best.At < 0 ? new() { s } : new() { s[..best.At], s[(best.At + 1)..] };
     }
 
     // Every figure with all 22 on a line, he in the colour of how he does
