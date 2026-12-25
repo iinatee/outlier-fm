@@ -100,6 +100,13 @@ internal static class TacticSetupPlan
         return (s, size, Math.Max(30, wide) + 8);
     }
 
+    // A player in a list, w wide: FM's hover icon and the name, smaller where even the last name alone has no room
+    private static void Row(Bx r, float x, float mid, float w, Named p)
+    {
+        float room = w - Sheet.FaceIcon - 5, wide = Sheet.Wide(Sheet.Fitted(p.Name, room, 13), 13);
+        Sheet.Player(r, x, mid, w, p, 0, wide <= room ? 13 : Math.Max(9, 13 * room / wide));
+    }
+
     // each man's middle on the pitch, and the room his name has: up to the nearest one at his height
     private static (float X, float Y, float Room)[] Stand(int[] masks, float w, float h, float words, float disc)
     {
@@ -107,9 +114,13 @@ internal static class TacticSetupPlan
         for (int i = 0; i < o.Length; i++) o[i] = (w * (0.02f + at[i].X * 0.96f), h * (0.035f + at[i].Y * 0.945f) - disc / 2, 0);
         for (int i = 0; i < o.Length; i++)
         {
-            float room = 2 * Math.Min(o[i].X, w - o[i].X) + 12;      // by the touchline the words move in a little
-            for (int j = 0; j < o.Length; j++) if (j != i && Math.Abs(o[j].Y - o[i].Y) < words + (Math.Abs(o[j].X - o[i].X) < disc ? 0 : disc / 2)) room = Math.Min(room, Math.Abs(o[j].X - o[i].X) - 3);
-            o[i].Room = Math.Clamp(room, 60, 118);
+            float edge = 2 * Math.Min(o[i].X, w - o[i].X), room = edge + 12;      // by the touchline the words move in a little, where nobody's are beside them
+            for (int j = 0; j < o.Length; j++)
+            {
+                float down = Math.Abs(o[j].Y - o[i].Y), across = Math.Abs(o[j].X - o[i].X);
+                if (j != i && down < words + (across < disc ? 0 : disc / 2)) room = Math.Min(room, Math.Min(across - 3, down < words + 1 ? edge - 6 : edge + 12));
+            }
+            o[i].Room = Math.Clamp(room, 48, 118);
         }
         return o;
     }
@@ -149,7 +160,7 @@ internal static class TacticSetupPlan
     // Position, player, how many can play there
     private static void Depth(Bx t, Look l, float w, float h)
     {
-        const float place = 38, top = 50, note = 50, dot = 9, apart = 13; float dots = TacticSetupRule.MostDepth * apart - (apart - dot);
+        const float place = 35, top = 50, note = 50, dot = 8, apart = 11; float dots = TacticSetupRule.MostDepth * apart - (apart - dot);
         Heading(t, 0, w, "Squad in this formation", true);
         Sheet.T(t, 0, 27, place, "Pos.", 12, Olr.Mute); Sheet.T(t, place, 27, w - place - dots - 4, "Player", 12, Olr.Mute); Sheet.T(t, w - dots - 4, 27, dots + 4, "Depth", 12, Olr.Mute, false, 1);
         float row = Math.Min(44, (h - top - note) / l.In.Length), y = top;
@@ -159,7 +170,7 @@ internal static class TacticSetupPlan
             Sheet.Hair(t, 0, y - 1, w);
             var r = t.Add(new Bx { Y = y, W = w, H = row - 1 });
             Sheet.T(r, 0, row / 2 - 9, place, Spots.Name(mask), 13, Olr.Soft);
-            if (man != null) Sheet.Player(r, place, row / 2, w - place - dots - 8, man.P, 0, 13);
+            if (man != null) Row(r, place, row / 2, w - place - dots - 6, man.P);
             else Sheet.T(r, place, row / 2 - 9, w - place - dots - 8, l.Squad.Count > 0 ? "No player" : "-", 13, Olr.Mute);
             var box = r.Add(new Bx { X = w - dots, Y = row / 2 - 10, W = dots, H = 20 });
             for (int k = 0; k < TacticSetupRule.MostDepth; k++) box.Add(new Bx { X = k * apart, Y = 10 - dot / 2, W = dot, H = dot, Round = dot / 2, Fill = k < deep ? Side(true).Edge : Olr.Edge });
@@ -206,7 +217,7 @@ internal static class TacticSetupPlan
     // The key, who changes position, and the tactic as chosen
     private static void Changes(Bx t, Look l, float w, float h)
     {
-        const float pos = 42, last = 158; float y = 0;
+        const float pos = 39, last = 158; float y = 0;
         Heading(t, y, w, "Positions", false); y += 28;
         foreach (bool with in new[] { true, false })
         {
@@ -224,7 +235,7 @@ internal static class TacticSetupPlan
             foreach (int i in go)
             {
                 Sheet.Hair(t, 0, y - 1, w); var r = t.Add(new Bx { Y = y, W = w, H = row - 1 });
-                if (l.Men[i] != null) Sheet.Player(r, 0, row / 2, w - 2 * pos - 6, l.Men[i].P, 0, 13); else Sheet.T(r, 0, row / 2 - 9, w - 2 * pos - 6, "-", 13, Olr.Mute);
+                if (l.Men[i] != null) Row(r, 0, row / 2, w - 2 * pos - 4, l.Men[i].P); else Sheet.T(r, 0, row / 2 - 9, w - 2 * pos - 6, "-", 13, Olr.Mute);
                 Sheet.T(r, w - 2 * pos, row / 2 - 9, pos, Spots.Name(l.In[i]), 13, Side(true).Word); Sheet.T(r, w - pos, row / 2 - 9, pos, Spots.Name(l.Out[i]), 13, Side(false).Word);
                 y += row;
             }

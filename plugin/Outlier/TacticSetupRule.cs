@@ -165,15 +165,22 @@ internal static class TacticSetupRule
     internal const int MostDepth = 4;
     internal static int Depth(IEnumerable<Person> squad, int mask) => Math.Min(MostDepth, squad.Count(p => p.Known && (p.Can & Spots.Plain(mask)) != 0));
 
-    // Each of the eleven's place without the ball: the keeper stays, and all the others together go as short a way as can be
+    // The same positions, each of two or three alike with the side it stands on: so it keeps its place when they are put in another order
+    internal static int[] Sided(IReadOnlyList<int> masks)
+    {
+        var at = Spots.Place(masks);
+        return masks.Select((m, i) => Spots.Line(m).Side != 0 ? m : Spots.Plain(m) | (at[i].X < 0.49f ? Spots.LeftOf : at[i].X > 0.51f ? Spots.RightOf : 0)).ToArray();
+    }
+
+    // Each of the eleven's position without the ball: the keeper stays, and all the others together go as short a way as can be
     internal static int[] Partner(IReadOnlyList<int> with, IReadOnlyList<int> without)
     {
-        var a = Spots.Place(with); var b = Spots.Place(without);
+        var a = Spots.Place(with); var b = Spots.Place(without); var sided = Sided(without);
         return Assign(with.Count, without.Count, (i, j) =>
         {
             if (Spots.Plain(with[i]) == 1 || Spots.Plain(without[j]) == 1) return Spots.Plain(with[i]) == Spots.Plain(without[j]) ? 0 : 1e6;
             double x = (a[i].X - b[j].X) * 1.0, y = (a[i].Y - b[j].Y) * 1.3; return x * x + y * y;
-        });
+        }).Select(j => sided[j]).ToArray();
     }
 
     // Rows to columns at the least cost in all (the Hungarian method); no more rows than columns

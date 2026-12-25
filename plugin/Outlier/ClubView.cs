@@ -492,7 +492,7 @@ internal sealed class ClubView
     // ---- drawing ---------------------------------------------------------------------------------------------------------------------
 
     // Rectangles and dots of one colour in a row are one shape: fewer calls into the game, fewer triangles.
-    private sealed class Pen : IPen
+    internal sealed class Pen : IPen
     {
         private readonly Painter2D _p;
         private uint _c; private float _a; private bool _open;

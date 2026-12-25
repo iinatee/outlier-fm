@@ -230,3 +230,17 @@
     border-color: var(--olr-side-edge);
     background-color: var(--olr-side);
 }
+
+.olr-su-panel {
+    border-color: var(--olr-border);
+    background-color: var(--olr-base);
+}
+
+.olr-su-bar {
+    border-color: var(--olr-border);
+    background-color: var(--olr-raised);
+}
+
+.olr-su-word {
+    color: var(--olr-accent);
+}

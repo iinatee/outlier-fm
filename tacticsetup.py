@@ -40,9 +40,9 @@ SHAPE_PICTURE = (112.0, 152.0)
 FM_PITCH = (296.0, 456.0)                              # FM's moving pitch at its own size
 SQUAD_PITCH = (436.0, 724.0)                           # the squad in the formation (TacticSetup.cs draws in the whole box)
 
-TILE, HEADING, LINE = (0.067, 0.098, 0.133, 1.0), (0.114, 0.149, 0.196, 1.0), (0.227, 0.278, 0.341, 1.0)      # --olr-base's panel, --olr-raised, --olr-border
-ACCENT, SOFT, WHITE = (0.616, 0.725, 0.855, 1.0), (0.663, 0.702, 0.753, 1.0), (1.0, 1.0, 1.0, 1.0)
-NOW, ROUND, ROUND_EDGE = (0.145, 0.188, 0.243, 1.0), (0.247, 0.400, 0.565, 1.0), (0.435, 0.576, 0.741, 1.0)
+# the greys and the accent are classes (olr-su-panel, -bar, -word in tactics.uss), so a colour theme reaches them
+SOFT, WHITE = (0.663, 0.702, 0.753, 1.0), (1.0, 1.0, 1.0, 1.0)
+ROUND, ROUND_EDGE = (0.247, 0.400, 0.565, 1.0), (0.435, 0.576, 0.741, 1.0)
 GRASS = (0.114, 0.290, 0.227, 1.0)
 FACE, WORD, SMALL = ['fm-universe-small-16px-no-wrap'], ['body-md'], ['body-sm']
 SIDE_COLOURS = {None: (ROUND, ROUND_EDGE), True: ((0.133, 0.384, 0.373, 1.0), (0.427, 0.702, 0.675, 1.0)), False: ((0.467, 0.325, 0.227, 1.0), (0.761, 0.604, 0.471, 1.0))}
@@ -108,16 +108,19 @@ def about(p, parent, step, **style):
 def named(p, parent, step, classes, **style): return p.text(about(p, parent, step, flex_shrink=1), STYLE_NAME if step == 0 else FORMATION_NAME, classes, **{**PLAIN, **style})
 
 
+def ruled(corner): return {**{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: corner for c in CORNERS}}
+
+
 def panel(p, parent, name='', classes=(), rid=None, **style):
-    look = {**dict(flex_direction='column', overflow='hidden', background_color=TILE), **around(1.0, LINE, 8.0), **inset(0.0), **outset(), **style}
+    look = {**dict(flex_direction='column', overflow='hidden'), **ruled(8.0), **inset(0.0), **outset(), **style}; classes = [*classes, 'olr-su-panel']
     if rid is None: return p.box(parent, name, classes, **look)
     p.t.refs[rid]['data']['m_Classes'] = list(classes); p.style.put(rid, **look); return rid
 
 
 def bar(p, parent, inside=None):
     """a box's heading; the side of the game it is about in its colour"""
-    return p.box(parent, 'OlrBar', height=BAR, flex_shrink=0, flex_direction='row', align_items='center', padding_left=16.0, padding_right=16.0, background_color=HEADING,
-                 border_bottom_width=1.0 if inside is None else 2.0, border_bottom_color=LINE if inside is None else SIDE_COLOURS[inside][0])
+    return p.box(parent, 'OlrBar', ['olr-su-bar'], height=BAR, flex_shrink=0, flex_direction='row', align_items='center', padding_left=16.0, padding_right=16.0,
+                 border_bottom_width=1.0 if inside is None else 2.0, **({} if inside is None else {'border_bottom_color': SIDE_COLOURS[inside][0]}))
 
 
 def group(p, parent, name, items, chosen, card):
@@ -188,9 +191,9 @@ def scroller(p, parent):
     return p.add(parent, 'SIScrollView', 'OlrSetupScroll', PAGE, p.find(PAGE, 'SIScrollView'), (), dict(padding_top=12.0, padding_left=16.0, padding_right=0.0, padding_bottom=0.0, **EVEN))
 
 
-def heading(p, parent, words=None, colour=ACCENT, **style):
+def heading(p, parent, words=None, **style):
     row = p.box(parent, 'OlrHeading', flex_direction='row', align_items='center', height=22.0, margin_bottom=10.0, flex_shrink=0, **style)
-    if words: p.words(row, words, FACE, color=colour, **PLAIN)
+    if words: p.words(row, words, FACE + ['olr-su-word'], **PLAIN)
     return row
 
 
@@ -220,14 +223,14 @@ def style_details(ctx):
     p = become(ctx, STYLE[0], ABOUT_STYLE, 1792050000); t = p.t; one = lambda n: _only(t.named(n), n)
     root = t.children(p.root)[0]; d = _data(t, root); d['Parameters'] = [x for x in d['Parameters'] if x['name'] in ('tactic', 'id')]
     p.style.put(root, **EVEN); old = one('details_container'); widget, said, title, lines = one('widget'), one('selected-tactic-desc'), one('staff-feedback-title'), one('pro-con-list')
-    p.text(bar(p, root), STYLE_NAME, FACE, color=ACCENT, **PLAIN)
+    p.text(bar(p, root), STYLE_NAME, FACE + ['olr-su-word'], **PLAIN)
     row = p.box(root, 'OlrAbout', flex_direction='row', flex_shrink=0, height=FM_PITCH[1], margin_top=16.0, margin_left=16.0, margin_right=16.0)
     hold = p.box(row, 'OlrMoving', width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, overflow='hidden', background_color=GRASS, **{'border_%s_radius' % c: 6.0 for c in CORNERS})
     _move(t, widget, hold); t.refs[widget]['data']['m_Classes'] = ['row-direction-normal']; p.style.put(widget, width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, **inset(0.0), **outset())
     _data(t, widget)['ForcedScale'] = 1.0; _data(t, widget)['ForcedScale_UxmlAttributeFlags'] = 1
     beside = p.box(row, 'OlrBeside', margin_left=18.0, **EVEN)
     _move(t, said, beside); p.style.put(said, font_size=14.0, margin_left=0.0, margin_right=0.0, white_space='normal', flex_shrink=0)
-    _move(t, title, beside); t.refs[title]['data']['m_Classes'] = list(FACE); p.style.put(title, color=ACCENT, flex_grow=0, flex_shrink=0, margin_top=14.0, margin_bottom=4.0, margin_left=0.0, margin_right=0.0)
+    _move(t, title, beside); t.refs[title]['data']['m_Classes'] = [*FACE, 'olr-su-word']; p.style.put(title, flex_grow=0, flex_shrink=0, margin_top=14.0, margin_bottom=4.0, margin_left=0.0, margin_right=0.0)
     _move(t, lines, beside); p.style.put(lines, align_self='stretch', **outset(), **EVEN)
     p.empty(root, [old]); p.save(); return 'name, pitch, description, staff feedback'
 
@@ -243,8 +246,8 @@ def style_side(p, parent):
                  {'DynamicElements': 0, 'FixedElementSize': high, 'RowParamName': 'id', 'NumPreviewElements': 1, 'SetIgnorePickingMode': 1})
     d = _data(p.t, rows); d['Binding']['m_direct']['Path']['m_path'] = three; d['RowTemplate']['m_AssetGUID'] = STYLE[1]
     tag = p.box(first, 'OlrTag', position='absolute', top=0.0, right=16.0, height=BAR, justify_content='center'); p.words(some(p, tag, three), 'Recommended, not selected', SMALL, color=SOFT, **PLAIN)
-    note = p.box(first, 'OlrNote', flex_shrink=0, background_color=HEADING, **outset(margin_top=16.0, margin_left=16.0, margin_right=16.0), **inset(12.0, 16.0), **around(1.0, LINE, 6.0))
-    p.words(note, 'Instructions', FACE, color=ACCENT, **{**PLAIN, 'margin_bottom': 4.0})
+    note = p.box(first, 'OlrNote', ['olr-su-bar'], flex_shrink=0, **outset(margin_top=16.0, margin_left=16.0, margin_right=16.0), **inset(12.0, 16.0), **ruled(6.0))
+    p.words(note, 'Instructions', FACE + ['olr-su-word'], **{**PLAIN, 'margin_bottom': 4.0})
     p.words(note, 'Shown when a style is selected. Every instruction can be changed after the tactic is created.', WORD, color=SOFT, white_space='normal', margin_left=0.0, margin_right=0.0)
     # the one chosen
     has = p.names(both, ('id', CHOSEN[0]), ('showcurrentteaminstructions', 'const.False'), name='OlrSetupStyleChosen'); p.style.put(has, **EVEN)
@@ -252,12 +255,12 @@ def style_side(p, parent):
     tag = p.box(has, 'OlrTag', position='absolute', top=0.0, right=16.0, height=BAR, justify_content='center'); p.words(tag, 'Selected', SMALL, color=SOFT, **PLAIN)
     row = p.box(has, 'OlrLevels', flex_direction='row', flex_shrink=0, **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0))
     for i, (words, pill) in enumerate((('Intensity', 'intensity-pill'), ('Complexity', 'complexity-pill'))):
-        tile = p.box(row, 'OlrLevel', flex_direction='row', align_items='center', justify_content='space-between', height=42.0, margin_left=BETWEEN if i else 0.0, background_color=HEADING,
-                     **inset(0.0, 14.0), **around(1.0, LINE, 6.0), **EVEN)
+        tile = p.box(row, 'OlrLevel', ['olr-su-bar'], flex_direction='row', align_items='center', justify_content='space-between', height=42.0, margin_left=BETWEEN if i else 0.0,
+                     **inset(0.0, 14.0), **ruled(6.0), **EVEN)
         p.words(tile, words, WORD, color=SOFT, **PLAIN); p.whole(tile, ABOUT_STYLE, _only(p.tree(ABOUT_STYLE).named(pill), pill), [], **outset(), flex_shrink=0)
     row = p.box(has, 'OlrSets', flex_direction='row', **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0, margin_bottom=16.0), **EVEN)
     for inside, name in ((True, 'in-possession-instructions'), (False, 'out-of-possession-instructions')):
-        tile = p.box(row, 'OlrSet', [side_class(inside)], margin_left=0.0 if inside else BETWEEN, overflow='hidden', background_color=HEADING, **around(1.0, LINE, 6.0), **EVEN)
+        tile = p.box(row, 'OlrSet', [side_class(inside), 'olr-su-bar'], margin_left=0.0 if inside else BETWEEN, overflow='hidden', **ruled(6.0), **EVEN)
         top = p.box(tile, 'OlrSetHead', height=30.0, flex_shrink=0, justify_content='center', border_bottom_width=2.0, border_bottom_color=SIDE_COLOURS[inside][0], **inset(0.0, 12.0))
         p.words(top, 'In Possession' if inside else 'Out of Possession', FACE + ['olr-side-word'], **PLAIN)
         p.add(tile, 'StreamedObjectList', name, ABOUT_STYLE, _only(p.tree(ABOUT_STYLE).named(name), name), (), dict(**outset(margin_top=6.0, margin_left=6.0, margin_right=4.0, margin_bottom=4.0), **inset(0.0), **EVEN))
@@ -281,14 +284,14 @@ def formation_side(p, parent, step):
 def step_chip(p, parent, step, stage):
     """a step in the strip while the page is at `stage`: its number (a tick once it is behind), its name, what is chosen in it"""
     now, done = step == stage, step < stage; fill, edge = SIDE_COLOURS[(None, True, False)[step]]
-    chip = p.box(parent, 'OlrStep', flex_direction='row', align_items='center', min_width=280.0, height=STRIP - 2.0, border_right_width=1.0, border_right_color=LINE, **inset(0.0, 18.0),
-                 **(dict(background_color=NOW, border_bottom_width=3.0, border_bottom_color=edge) if now else {}))
-    ring = p.box(chip, 'OlrNumber', width=26.0, height=26.0, flex_shrink=0, align_items='center', justify_content='center', margin_right=12.0, background_color=fill if now else HEADING,
+    chip = p.box(parent, 'OlrStep', ['olr-su-bar' if now else 'olr-su-panel'], flex_direction='row', align_items='center', min_width=280.0, height=STRIP - 2.0, border_right_width=1.0, **inset(0.0, 18.0),
+                 **(dict(border_bottom_width=3.0, border_bottom_color=edge) if now else {}))
+    ring = p.box(chip, 'OlrNumber', width=26.0, height=26.0, flex_shrink=0, align_items='center', justify_content='center', margin_right=12.0, **(dict(background_color=fill) if now else {}),
                  **around(1.0, edge if now else (0.337, 0.412, 0.498, 1.0), 13.0))
     if done: p.box(ring, 'OlrTick', ['ui-concepts-tick_small'], flex_shrink=0)
     else: p.words(ring, str(step + 1), WORD, color=WHITE if now else SOFT, **PLAIN)
     words = p.box(chip, 'OlrStepWords'); p.words(words, STEPS[step], ['body-md-strong' if now else 'body-md'], color=WHITE if now or done else SOFT, **PLAIN)
-    both = picked(p, words, step); p.words(both, 'Not selected', SMALL, color=SOFT, **PLAIN); named(p, both, step, SMALL, color=ACCENT)
+    both = picked(p, words, step); p.words(both, 'Not selected', SMALL, color=SOFT, **PLAIN); named(p, both, step, SMALL + ['olr-su-word'])
 
 
 def reword(p, holder, words):
@@ -300,7 +303,7 @@ def reword(p, holder, words):
 def strip(p, parent):
     t = p.t; one = lambda n: _only(t.named(n), n)
     row = panel(p, parent, 'OlrSetupStrip', flex_direction='row', align_items='center', height=STRIP, flex_shrink=0, margin_bottom=GAP); _move(t, row, parent, 0)
-    head = p.box(row, 'OlrSetupTitle', height=STRIP - 2.0, justify_content='center', flex_shrink=0, border_right_width=1.0, border_right_color=LINE, **inset(0.0, 18.0))
+    head = p.box(row, 'OlrSetupTitle', ['olr-su-panel'], height=STRIP - 2.0, justify_content='center', flex_shrink=0, border_right_width=1.0, **inset(0.0, 18.0))
     p.words(head, 'Create New Tactic', ['fm-universe-20px'], color=WHITE, **PLAIN)
     turns = switch(p, row, STAGE, 'OlrSetupSteps', flex_shrink=0)
     for stage in range(3):
@@ -333,7 +336,7 @@ def page(ctx):
     t.refs[turns]['data']['m_Classes'] = ['flex-grow-class']; p.style.put(turns, **EVEN)
     styles, ip, oop = t.children(turns); p.empty(turns, [styles])
     first = p.box(turns, 'OlrSetupStyles', **EVEN); _move(t, first, turns, 0)
-    p.words(bar(p, first), 'TACTICAL STYLES', FACE, color=ACCENT, **PLAIN); view = scroller(p, first)
+    p.words(bar(p, first), 'TACTICAL STYLES', FACE + ['olr-su-word'], **PLAIN); view = scroller(p, first)
     heading(p, some(p, view, 'Tactic.TopThreeRecommendedTacticalStyles'), 'Recommended for your squad')
     group(p, view, 'OlrSetupStylesFirst', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', True))
     heading(p, view, 'Other styles', margin_top=2.0); group(p, view, 'OlrSetupStylesRest', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', False))
