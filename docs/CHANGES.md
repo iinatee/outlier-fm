@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: FM's own Preferences, Quick and Detailed, in boxes (NOT YET SEEN IN GAME)
+
+Nathan: "Preferences in general could use the outlier treatment throughout". Drawn (Fm Skin/screens/colour-themes/v3-quick-detailed), "Build both as drawn". All in `preferences.py`; the settings, lists and buttons are FM's own and stay bound as they were.
+
+- **A box** per subject, with a heading in the theme's accent colour; **a row** per setting: name and explanation at the left, control at the right, a thin line between rows.
+- **Quick**: Display and Graphics at the left; Formats, Saving & Loading and Audio at the right. Meant to fit without scrolling; FM's scroll area stays for a smaller window.
+- **Detailed**: the sections as a list at the left, the open one filled with an accent edge (FM's round marks are gone). Every section in two columns, sorted by what a setting does. Loose settings got a box: Interface, Players, Language, Match processing, News and messages, Continue and tutorials.
+- **Highlights and Replays** stand one under the other in Match and All Preferences instead of behind two tabs.
+- **One kind of switch** in every row, where FM had tick boxes and small switches with On or Off beside them. The two consent settings in Third Party keep their Yes or No, as FM's words ask for one. FM pushes a switch's knob over by half of what it stands in, so what holds a switch must have a width of its own (56), or the row's words get squeezed.
+- FM uses the same rows on the first start, in online games' settings and in a match (Highlights): they get the same look there.
+
 ## 25 Dec 2026: picking a player for a position, as one page (NOT YET SEEN IN GAME)
 
 Nathan on 0.32: "player selection screen needs work". Three drawings (Fm Skin/screens/tactics/player-v1 to v3): "If you won't use the space provided, make it narrower.", "The graph should be data analysis relevant to the position/role being chosen for", "It should use the cleaner outlier graphs but yes that's better".
