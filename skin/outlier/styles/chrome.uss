@@ -329,18 +329,16 @@
 .olr-menu-on #text.sitext.sitext {
     -unity-font-style: bold;
 }
-/* nav rows: FM's 32px item laid over the tick and arrow margins, the text at 14 */
+/* nav rows: FM's 32px item laid over the tick and arrow margins, the text at 14 (preferences.py page_name) */
 ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
     margin: -3px -28px 0 -24px;
     padding: 0;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
 }
-ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default #EntryKindSwitch {
-    flex-grow: 1;
-    height: 26px;
-    justify-content: center;
-    padding: 0 31px 0 14px;
+/* the same item as a list's chosen value (Preferences > Landing Page): no tick beside it, so no pull to the left */
+.si-dropdown__selection-field .navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default.navigation-_navigation-dropdown-menu_item_base-default {
+    margin: 0 0 0 -14px;
 }
 .sub-dropdown-content-container > #RightIconIndicator.indicator.indicator {
     margin-right: 8px;

@@ -35,6 +35,7 @@ internal static class PrefPage
     private static readonly List<VisualElement> _chosen = new();
     internal static Action Store;                                    // Settings: writes [Display] to outlier.cfg
     private static string _do;
+    private static int _mouse;                                         // the last move of the mouse that was answered (PrefHelp)
 
     internal static VisualElement Host => _host;                      // ScaleUi's walk leaves it alone
 
@@ -51,7 +52,7 @@ internal static class PrefPage
     internal static void Opened(VisualElement panel)
     {
         if (panel?.name != Panel) return;
-        Own(panel);
+        Own(panel); PrefHelp.Opened(panel);
         if (_off || !Settings.On("PreferencesTab")) return;
         if (_panel != null && _panel.Pointer == panel.Pointer && _panel.panel != null) return;
         Close();
@@ -75,6 +76,7 @@ internal static class PrefPage
         if (_panel.panel == null) { if (now - _from > 0.6f) Close(); return; }
         if (_leave) { _leave = false; Leave(); }
         if (_click) { _click = false; if (!_open) Open(); }
+        if (_open && PrefHelp.Moved(ref _mouse, out var at)) Point(at);
         if (_do is { } what) { _do = null; Do(what); }
         if (_open) { if (_view.Busy) _view.Pump(Idle.ForPage()); if (_drawn != Drawn || Moved()) Draw(); }
         if (now < _next) return;
@@ -176,7 +178,7 @@ internal static class PrefPage
     {
         if (!Room(out var r)) { Note($"no room for the page: {r.width:0} x {r.height:0}"); return; }
         BlackBox.Made(Part);
-        _open = true; S.Step = -1; S.Page = PrefPlan.Colours; S.Sure = false; S.Slots = "load";
+        _open = true; S.Step = -1; S.Page = PrefPlan.Colours; S.Sure = false; S.Emptied = -1; S.X = S.Y = -1;
         // everything of FM's under the row of tabs, wherever it hangs between the row and the window's body
         float under = _row.worldBound.yMax - 6;
         for (var a = _row; a.Pointer != _body.Pointer; a = a.hierarchy.parent)
@@ -234,6 +236,13 @@ internal static class PrefPage
         _view.Show(PrefPlan.Make(_w, _h, S));
     }
 
+    // Another setting under the mouse: only the line at the foot says something else
+    private static void Point(Vector2 at)
+    {
+        var (was, p) = (S.Said, _host.WorldToLocal(at)); S.X = p.x; S.Y = p.y;
+        if (S.Said != was) _view.Renew(PrefPlan.FootOf(S));
+    }
+
     // One of FM's tabs looks picked
     private static bool Lit()
     {
@@ -277,7 +286,7 @@ internal static class PrefPage
         var p = what.Split(':'); var r = S.Ramp;
         int N(int i) => int.Parse(p[i], Sheet.Inv);
         void Show(Action a) { a(); Keep_(); }
-        bool sure = S.Sure; S.Sure = false;
+        bool sure = S.Sure; int emptied = S.Emptied; S.Sure = false; S.Emptied = -1;
         switch (p[0])
         {
             case "page": S.Page = N(1); S.Step = -1; break;
@@ -298,10 +307,10 @@ internal static class PrefPage
             case "matchrate": Show(() => Display.MatchRate.Choose(p[1])); Note("match frame rate " + Display.MatchRate.Now); break;
             case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1])); break;
-            case "slots": S.Slots = p[1]; break;
-            case "slot": Slot(N(1)); break;
+            case "slot": Slot(N(1), p[2], emptied); break;
             case "screens": S.Page = PrefPlan.List; break;
             case "screen": Settings.Writes(p[1], !Settings.Reads(p[1])); break;
+            case "group": foreach (var (key, _) in Display.Screens[N(1)].Of) Settings.Writes(key, p[2] == "on"); break;
             case "reset": if (sure) Reset(); else S.Sure = true; break;
         }
         Draw();
@@ -328,12 +337,11 @@ internal static class PrefPage
         }
     }
 
-    // A press on one of the saved looks: used, or saved over, or cleared; an empty one is always saved to
-    private static void Slot(int i)
+    // A saved look: used, saved to an empty place, or cleared at the second press
+    private static void Slot(int i, string how, int emptied)
     {
-        string line = Display.Looks[i], how = line == "" ? "save" : S.Slots;
-        S.Slots = "load";
-        if (how == "load") { Use(Display.Read(line)); return; }
+        if (how == "load") { Use(Display.Read(Display.Looks[i])); return; }
+        if (how == "clear" && emptied != i) { S.Emptied = i; return; }
         Display.Looks[i] = how == "clear" ? "" : Display.Line(Now);
         Keep_();
     }

@@ -11,24 +11,32 @@ import preferences as pr  # noqa: E402
 
 read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
 CODE = read('preferences.py')
+ONLY_PLUGIN = {'olr-pref-name'}                       # read by PrefHelp.cs, no rule of its own
 MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
     # Data Language is FM's only window outside it with one of the changed rows, and the window's size stands with FM's layouts
-    assert len(MINE) == 44 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
+    assert len(MINE) == 48 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
 def test_each_template_is_set_out_once():
     # a second patch of the same template would start its new elements at other numbers, but box it twice
     given = [fn.template for _, _, fn in MINE if hasattr(fn, 'template')]
-    assert len(given) == len(set(given)) == len(MINE) - 3
+    assert len(given) == len(set(given)) == len(MINE) - 4
 
 
 def test_every_class_has_a_rule_and_every_rule_is_used():
     rules = re.sub(r'/\*.*?\*/', '', read('skin', 'outlier', 'styles', 'tactics.uss'), flags=re.S)
-    assert set(re.findall(r"'(olr-pref-[a-z-]*)'", CODE)) == set(re.findall(r'\.(olr-pref-[a-z-]*)', rules)) == {'olr-pref-item', 'olr-pref-word', 'olr-pref-short'}
+    assert set(re.findall(r"'(olr-pref-[a-z-]*)'", CODE)) == set(re.findall(r'\.(olr-pref-[a-z-]*)', rules)) | ONLY_PLUGIN == {'olr-pref-item', 'olr-pref-word', 'olr-pref-about'} | ONLY_PLUGIN
+
+
+def test_the_line_at_the_foot_is_the_plugins_and_without_it_fms_words_stay():
+    sheet, code = read('skin', 'outlier', 'styles', 'tactics.uss'), read('plugin', 'Outlier', 'PrefHelp.cs')
+    assert '.olr-own-help .olr-pref-about' in sheet and '.olr-pref-about' not in sheet.replace('.olr-own-help .olr-pref-about', '')
+    for name in ('olr-own-help', pr.NAME[2], pr.ABOUT[2], 'OlrPrefHelp'): assert f'"{name}"' in code
+    assert "p.box(parent, 'OlrPrefHelp'" in CODE and len(re.findall(r'\bfoot\(p, ', CODE)) == 3      # Quick and Detailed
 
 
 def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
@@ -39,21 +47,41 @@ def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
     assert len(re.findall(r"replaced\(p, .*, '", CODE)) == 2
 
 
+def test_a_button_gets_fms_small_picture_and_nothing_else_moves():
+    # the name stands in the binding with its length before it, so only one as long fits
+    assert len(pr.LARGE) == len(pr.SMALL) and pr.LARGE != pr.SMALL
+    assert [a['m_argumentBytes'] for a in pr._arguments({'a': [{'m_argumentBytes': [1]}, {'b': {'m_argumentBytes': [2], 'c': {'m_argumentBytes': [3]}}}]})] == [[1], [2], [3]]
+
+
+def test_a_chosen_page_is_not_pulled_out_of_its_list():
+    # the rule for FM's menus pulls the item over the tick beside it; in a list's own field there is none (Nathan 25 Dec 2026: "Some items are cut off")
+    sheet = re.sub(r'/\*.*?\*/', '', read('skin', 'outlier', 'styles', 'chrome.uss'), flags=re.S); item = '.navigation-_navigation-dropdown-menu_item_base-default'
+    at = {sel.strip(): body for sel, body in re.findall(r'([^{}]+)\{([^}]*)\}', sheet) if item in sel}
+    menu, = [k for k, b in at.items() if 'margin: -3px -28px 0 -24px' in b]; field, = [k for k in at if k.startswith('.si-dropdown__selection-field')]
+    assert f'margin: 0 0 0 -{pr.PAGE_IN:.0f}px' in at[field] and field.count('.') > menu.count('.')
+
+
 def test_no_colour_is_fixed():
     # a box, a heading and the open section follow the chosen theme: the only colours written here are see-through
     assert not re.findall(r'#[0-9A-Fa-f]{6}', CODE)
-    assert pr.LINE[3] < 0.1 and len(re.findall(r'_color\s*=', CODE)) == 2
+    assert pr.LINE[3] < 0.1 < pr.UNDER[3] < 0.3 and set(re.findall(r'_color\s*=\s*(\w+)', CODE)) == {'LINE', 'UNDER'}
 
 
 def test_the_window_fits_every_screen_and_quick_fits_the_window():
     # FM's cells are 82, less one gap; its header and buttons take some 115, and a screen always has 945
     high = pr.WINDOW[1] * 83 - 12
     assert high + 128 <= 945 and pr.WINDOW[0] * 83 <= 1680 * 0.85
-    # three boxes at the right: 9 rows, 7 of them with a line under the name, one of those with two (sizes: 14 and 12, FM's lines are 1.533 as high), at FM's larger text
-    for text in (1, 1.2):
-        name, about, over = 14 * 1.533 * text, 12 * 1.533 * text, 2 * 3 + 1
-        rows = 3 * max(pr.ROW, name + over) + 6 * (name + about + over) + 2 * about
-        assert 3 * (pr.HEAD * text + 1) + 2 * pr.GAP + rows <= high
+    room = high - pr.HELP
+    # three groups at the right, 9 rows of one line, at FM's larger text too
+    for text in (1, 1.2): assert 3 * (pr.HEAD * text + 1) + 2 * pr.GAP + 9 * max(pr.ROW, 14 * 1.533 * text + 7) <= room
+    # without the plugin 7 of them have FM's line under the name, one of those two (sizes: 14 and 12, FM's lines are 1.533 as high)
+    name, about, over = 14 * 1.533, 12 * 1.533, 2 * 3 + 1
+    assert 3 * (pr.HEAD + 1) + 2 * pr.GAP + 3 * max(pr.ROW, name + over) + 6 * (name + about + over) + 2 * about <= room
+
+
+def test_the_outlier_tab_has_the_same_measures():
+    plan = read('plugin', 'Outlier', 'PrefPlan.cs')
+    assert f'Gap = {pr.GAP:.0f}, Across = {pr.ACROSS:.0f}, Head = {pr.HEAD:.0f}, Row = {pr.ROW:.0f}, Help = {pr.HELP:.0f}, Wide_ = {pr.CONTROL:.0f}, Step = {pr.STEP:.0f}, ListW = {pr.LIST:.0f}, Item = {pr.ITEM:.0f};' in plan
 
 
 class Layout:

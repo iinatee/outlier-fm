@@ -5,18 +5,19 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The tab "Outlier" in FM's Preferences: what goes where. After 0.30 (Nathan 25 Dec 2026 13:57, on the drawing screens/colour-themes/v1); in
-// boxes, with seven ready-made colour sets and a second page, after 0.32 (15:50 "Box things off a bit and explore what other options can be
-// put there"; 15:58 on the drawings v2: "The lot looks good ... feels professional throughout - without feeling like a chore").
-// Sorted by what a setting does before 0.33 (17:30 "you need to put the colours with the colours, display settings with the display").
-//   Colours: the themes, and everything else that colours the skin: six boxes, each a picture, a line and a choice.
-//   Rating colours: the ready-made sets, the limits and colours of attributes and percentiles, and a player as an example.
-//   Display: how things are shown, no colours: four boxes of the same kind, and the frame rates in one row under them. Outlier screens opens a list of its own.
-// PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here.
+// The tab "Outlier" in FM's Preferences: what goes where. After 0.30 (Nathan 25 Dec 2026 13:57, on the drawing screens/colour-themes/v1).
+// Sorted by what a setting does (17:30 "you need to put the colours with the colours, display settings with the display"). In the look of all
+// of Preferences since 0.36 (22:53 "A: Two columns, no boxes", screens/colour-themes/v4-cleaner): the pages in a list at the left as FM's Detailed
+// has its sections, two columns of groups without boxes, one row to a setting with its choice at the right, one preview in place of a picture
+// per setting, and what a setting does at the foot for the one under the mouse.
+//   Colours: the themes, the highlight colour, saved looks; what else is coloured, and a small screen in all of it.
+//   Rating colours: the ready-made sets and three players in them; the limits and colours of attributes and percentiles.
+//   Display: tables, movement and frame rates, Outlier's or FM's screens; a table as it will be. Choose screens opens a list of all of them.
+// PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here. The measures are preferences.py's.
 //
-// What a click says (Bx.Do): "page:1", "theme:pine", "bar:club", "tint:screen", "scale:pct", "look:clear", "mine", "step:5",
-// "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "pitch:grass", "accent:blue", "rows:tall", "behind:fade", "motion:off", "menurate:144", "matchrate:60",
-// "slots:save", "slot:2", "screen:HomePage", "screens", "reset".
+// What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue", "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
+// clear), "scale:pct", "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
+// "motion:off", "menurate:144", "matchrate:60", "group:2:on", "screen:HomePage", "screens", "reset".
 internal static class PrefPlan
 {
     internal const string Tab = "Outlier";
@@ -25,55 +26,97 @@ internal static class PrefPlan
 
     internal sealed class State
     {
-        public int Page;                         // one of the four below
+        public int Page;                         // one of the four above
         public bool BarClub, Tint, Screen;       // the top bar in club colour; the tint, and whether it is the club's on screen
-        public bool Percent;                     // which scale the third column shows
+        public bool Percent;                     // which scale the limits are of
         public int Step = -1;                    // the step whose colour is being picked
         public bool Sure;                        // Reset was pressed once
-        public string Slots = "load";            // what a click on a saved look does: load, save, clear
+        public int Emptied = -1;                 // the saved look whose Clear was pressed once
         public uint? Club;                       // your club's colour
         public Func<string, bool> Shows = _ => true; public bool Waiting;     // which screens are Outlier's from the next start; and whether that is a change
+        public float X = -1, Y = -1;             // where the mouse is, in the page
         internal Scale.Ramp Ramp => Percent ? Scale.Percentiles : Scale.Attributes;
+        // What can be pointed at, and what is said about it at the foot; made with the page
+        internal readonly List<(float X, float Y, float W, float H, string Name, string Words)> Helps = new();
+        internal float K = 1, PageW, PageH;
+        internal (string Name, string Words) Said
+        {
+            get { foreach (var a in Helps) if (X >= a.X * K && X < (a.X + a.W) * K && Y >= a.Y * K && Y < (a.Y + a.H) * K) return (a.Name, a.Words); return ("", ""); }
+        }
     }
 
     // FM's own words for its eight bands of attributes, from the highest
     internal static readonly string[] Words = { "Elite", "Outstanding", "Very good", "Good", "Average", "Competent", "Reasonable", "Unsuited" };
 
-    private const uint Page = Olr.Deep, Quiet = Olr.Bar, Rim = Olr.Edge, Strong = Olr.EdgeStrong, Word = Olr.Text, Second = Olr.Soft,
-        On = Olr.Action, Lift = Olr.Lifted, Pure = Olr.White;
+    private const uint Quiet = Olr.Bar, Rim = Olr.Edge, Strong = Olr.EdgeStrong, Word = Olr.Text, Second = Olr.Soft, On = Olr.Action, Lift = Olr.Lifted, Pure = Olr.White;
     internal const uint Mark = Olr.Accent;
 
     // The least room it is laid out for; with less it is drawn smaller (Zoom), down to Least
-    internal const float MinW = 1240, MinH = 560, Least = 0.55f;
+    internal const float MinW = 1240, MinH = 600, Least = 0.55f;
     internal static float Zoom(float w, float h) => Math.Min(1, Math.Min(w / MinW, h / MinH));
-    private const float TopH = 32, Gap = 12, In = 12;
+    // preferences.py's
+    private const float Gap = 18, Across = 36, Head = 30, Row = 38, Help = 34, Wide_ = 224, Step = 30, ListW = 206, Item = 38;
 
     internal static Bx Make(float w, float h, State s)
     {
         float k = Zoom(w, h);
         w /= k; h /= k;
+        s.Helps.Clear(); s.K = k; s.PageW = w; s.PageH = h;
         var page = new Bx { W = w, H = h };
-        Top(page.Add(new Bx { Key = "top", W = w, H = TopH, Sig = Now }), w, s);
-        float y = TopH + Gap, bh = h - y;
-        if (s.Page == List) Screens(page, y, w, bh, s);
-        else if (s.Page == Shown) Settings(page, y, w, bh, s);
-        else if (s.Page == Rating) Ratings(page, y, w, bh, s);
-        else Skin(page, y, w, bh, s);
+        float bh = h - Help - 6, x = ListW + Across, cw = Whole((w - x - Across) / 2), right = w - cw;
+        Pages(page.Add(new Bx { Key = "pages", W = ListW, H = bh, Sig = Now }), bh, s);
+        if (s.Page == List) Screens(page, x, w - x, bh, s);
+        else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); Example(new Column(page, s, right, cw), "example", 6, Display.RowOf(Row - 4), s, false); }
+        else if (s.Page == Rating) { Sets(new Column(page, s, x, cw), s); Limits(new Column(page, s, right, cw), s); }
+        else { Skin(new Column(page, s, x, cw), s); Around(new Column(page, s, right, cw), bh, s); }
+        page.Add(Foot(s));
         return page.Zoom(k);
+    }
+
+    // The line at the foot, by itself: another setting under the mouse changes nothing else (ClubView.Renew)
+    internal static Bx FootOf(State s) => Foot(s).Zoom(s.K);
+    private static Bx Foot(State s)
+    {
+        var (name, words) = s.Said; float nw = name == "" ? 0 : Wide(name, 13, true) + 4;
+        var t = new Bx { Key = "help", Y = s.PageH - Help, W = s.PageW, H = Help };
+        t.Add(new Bx { W = s.PageW, H = 1, Fill = Rim });
+        T(t, 0, 9, nw, name, 13, Word, true).Live = "name"; T(t, nw + (nw > 0 ? 8 : 0), 9, s.PageW - nw - 8, words, 13, Second).Live = "words";
+        return t;
     }
 
     private static float Whole(float v) => (float)Math.Floor(v);
     // Everything of it is made again with another theme, for its pictures are not the theme's
     private static string Now => $"{Theme.Version} {Theme.ClubSet.Key} {Scale.Version} {Display.Version}";
 
-    private static Bx Box(Bx page, string key, float x, float y, float w, float h, string title) { var t = TileAt(page, key, x, y, w, h, title); t.Sig = Now; return t; }
-
-    // As many lines as it needs, y is where what follows begins
-    private static float Say(Bx t, float y, float w, string s, uint ink = Second)
+    // Groups one under the other, each a tile: a heading with a line under it, and rows
+    private sealed class Column
     {
-        float h = ReportPlan.High(ReportPlan.Lines(s, 13, w), 13);
-        t.Add(new Bx { X = In, Y = y, W = w, H = h, Text = s, Size = 13, Ink = ink, Wrap = true });
-        return y + h + 8;
+        public readonly Bx Page; public readonly float X, W; public float Y; private readonly State _s;
+        public Column(Bx page, State s, float x, float w) { Page = page; _s = s; X = x; W = w; }
+
+        public Group Next(string key, string title, float h)
+        {
+            var t = Page.Add(new Bx { Key = key, X = X, Y = Y, W = W, H = Head + h, Sig = Now });
+            t.Add(new Bx { Y = 2, W = Math.Min(W, Wide(title, 16, true) + 8), H = 23, Text = title.ToUpperInvariant(), Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true });
+            t.Add(new Bx { Y = Head - 1, W = W, H = 1, Fill = Strong });
+            var g = new Group { T = t, X = X, Top = Y, W = W, S = _s }; Y += Head + h + Gap; return g;
+        }
+    }
+    private sealed class Group
+    {
+        public Bx T; public float X, Top, W, At = Head; public State S; private int _n;
+        // The next row's top. ink: a row that is the chosen one stands out
+        public float Next(string name, string help, bool strong = false, float room = Wide_, float size = 14)
+        {
+            float y = At; At += Row;
+            if (_n++ > 0) T.Add(new Bx { Y = y, W = W, H = 1, Fill = Rim, FillA = 0.6f });
+            Outlier.Sheet.T(T, 0, y + 9, W - room - 8, name, size, strong ? Pure : Word, strong);
+            if (help != null) Say(0, y, W, Row, name, help);
+            return y;
+        }
+        public void Say(float x, float y, float w, float h, string name, string words) => S.Helps.Add((X + x, Top + y, w, h, name, words));
+        public void Choose(string name, string help, Display.Setting s, string act) => Choose(name, help, Array.FindIndex(s.Of, o => o.Key == s.Now), s.Of.Select(o => (o.Name, act + ":" + o.Key)).ToArray());
+        public void Choose(string name, string help, int on, params (string, string)[] of) { float y = Next(name, help); Choice(T, W - Wide_, y + 4, Wide_, Step, on, of); }
     }
 
     private static Bx Button(Bx t, float x, float y, float w, float h, string text, string act)
@@ -83,176 +126,190 @@ internal static class PrefPlan
         return b;
     }
 
-    // Two or three words of which one is chosen
-    private static float Choice(Bx t, float x, float y, float w, float h, int on, params (string Text, string Do)[] of)
+    // Two or more words of which one is chosen
+    private static void Choice(Bx t, float x, float y, float w, float h, int on, params (string Text, string Do)[] of)
     {
-        var box = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Tile, Edge = Strong, Round = 4 });
-        float one = Whole((w - 2) / of.Length);
+        var box = t.Add(new Bx { X = x, Y = y, W = w, H = h, Edge = Strong, Round = 4 });
+        float one = Whole((w - 2) / of.Length), size = of.Any(o => Wide(o.Text, 13, true) > one - 6) ? 12 : 13;
         for (int i = 0; i < of.Length; i++)
         {
             float cw = i < of.Length - 1 ? one : w - 2 - one * i;
             var c = box.Add(new Bx { X = i * one, W = cw, H = h - 2, Fill = i == on ? On : null, Round = 3 });
             if (i != on) { c.Do = of[i].Do; c.Lit = true; c.Hot = Lift; }
-            T(c, 0, Whole((h - 2 - 19) / 2), cw, of[i].Text, 13, i == on ? Pure : Second, i == on, 0);
-        }
-        return y + h;
-    }
-    private static float Choice(Bx t, float x, float y, float w, float h, Display.Setting s, string act) =>
-        Choice(t, x, y, w, h, Array.FindIndex(s.Of, o => o.Key == s.Now), s.Of.Select(o => (o.Name, act + ":" + o.Key)).ToArray());
-
-    private static void Top(Bx t, float w, State s)
-    {
-        const float tabs = 360;
-        Choice(t, 0, 0, tabs, TopH, Math.Min(s.Page, Shown), ("Colours", "page:0"), ("Rating colours", "page:1"), ("Display", "page:2"));
-        if (s.Page == List)
-        {
-            Button(t, tabs + 12, 0, 80, TopH, "Back", "page:2");
-            T(t, tabs + 108, 7, 420, "Changes apply when FM is next started.", 13, s.Waiting ? Pure : Second, s.Waiting);
-        }
-        const float bw = 170;
-        Button(t, w - bw, 0, bw, TopH, s.Sure ? "Press again to reset" : s.Page == List ? "Outlier everywhere" : "Reset this page", "reset");
-    }
-
-    // ---- the themes ----------------------------------------------------------------------------------------------------------------
-
-    private static void Themes(Bx t, float w, float h)
-    {
-        const int across = 3; const float gap = 8, foot = 30;
-        float iw = w - 2 * In, y = Say(t, HeadH + 8, iw, "Panels, buttons and menus");
-        int rows = (Theme.All.Length + across - 1) / across;
-        float cw = Whole((iw - (across - 1) * gap) / across), ch = Math.Min(176, Whole((h - y - In - (rows - 1) * gap) / rows));
-        for (int i = 0; i < Theme.All.Length; i++)
-        {
-            var set = Theme.All[i]; bool on = Theme.Choice == set.Key;
-            var card = t.Add(new Bx { X = In + i % across * (cw + gap), Y = y + i / across * (ch + gap), W = cw, H = ch, Fill = on ? On : Quiet, Edge = on ? Mark : Rim, Round = 6 });
-            if (!on) { card.Do = "theme:" + set.Key; card.Lit = true; card.Hot = Lift; }
-            var of = set.Neutral == null ? Theme.ClubSet : set;
-            float pw = cw - 12, ph = ch - 2 - 5 - foot;
-            card.Add(new Bx { X = 5, Y = 5, W = pw, H = ph, Draw = p => Small(p, pw, ph, of), Sig = of.Key });
-            T(card, 8, ch - foot + 4, cw - 14, set.Name, 13, on ? Pure : Word, on);
+            if (i > 0 && i != on && i - 1 != on) box.Add(new Bx { X = i * one, W = 1, H = h - 2, Fill = Strong });
+            T(c, 0, Whole((h - 2 - 19) / 2), cw, of[i].Text, size, i == on ? Pure : Second, i == on, 0);
         }
     }
 
-    // A page in the theme's colours: the bar, the list down the left, two panels
-    private static void Small(IPen p, float w, float h, Theme.Set s)
+    // ---- the list at the left ------------------------------------------------------------------------------------------------------
+
+    private static readonly string[] Named = { "Colours", "Rating colours", "Display" };
+    private static void Pages(Bx t, float h, State s)
     {
-        uint N(int i) => Theme.Raw(s.Neutral[i]); uint A(int i) => Theme.Raw(s.Accent[i]);
-        float u = h / 60, bar = 8 * u, left = 0.17f * w;
-        p.Rect(0, 0, w, h, N(0), 1); p.Rect(0, 0, w, bar, N(2), 1); p.Rect(w - 28 * u, 2 * u, 25 * u, 4 * u, A(3), 1);
-        p.Rect(0, bar, left, h - bar, N(1), 1); p.Rect(0, bar + 5 * u, left, 5 * u, A(1), 1);
-        for (int i = 0; i < 5; i++) p.Rect(4 * u, bar + (6.2f + i * 7.5f) * u, left * (i == 0 ? 0.62f : 0.5f - i % 2 * 0.1f), 2.2f * u, i == 0 ? N(9) : N(7), 1);
-        float x = left + 6 * u, pw = (w - x - 12 * u) / 2, y = bar + 6 * u, ph = h - y - 6 * u;
-        for (int i = 0; i < 2; i++, x += pw + 6 * u)
+        t.Add(new Bx { X = ListW - 1, W = 1, H = h, Fill = Rim });
+        for (int i = 0; i < Named.Length; i++)
         {
-            p.Rect(x, y, pw, ph, N(5), 1); p.Rect(x + 1, y + 1, pw - 2, ph - 2, N(1), 1); p.Rect(x + 1, y + 1, pw - 2, 8 * u, N(2), 1);
-            p.Rect(x + 4 * u, y + 3.6f * u, pw * 0.4f, 2.6f * u, A(5), 1);
-            p.Rect(x + 4 * u, y + 13.5f * u, pw * (i == 0 ? 0.76f : 0.6f), 2.6f * u, N(9), 1);
-            if (i == 0) { p.Rect(x + 4 * u, y + 20 * u, pw * 0.6f, 2.4f * u, N(8), 1); p.Rect(x + 4 * u, y + 26 * u, pw * 0.42f, 2.4f * u, N(7), 1); }
-            else p.Rect(x + 1, y + 20 * u, pw - 2, 7 * u, A(2), 1);
+            bool on = i == Math.Min(s.Page, Shown);
+            var b = t.Add(new Bx { Y = i * Item, W = ListW - 1, H = Item, Fill = on ? Lift : null });
+            if (on) b.Add(new Bx { W = 3, H = Item, Fill = Mark });
+            if (!on || s.Page == List) { b.Do = "page:" + i; b.Lit = true; b.Hot = Lift; }
+            T(b, 20, 9, ListW - 30, Named[i], 14, on ? Pure : Second, on);
         }
+        Button(t, 0, h - 34, ListW - 20, 32, s.Sure ? "Press again to reset" : s.Page == List ? "Outlier everywhere" : "Reset this page", "reset");
+        s.Helps.Add((0, h - 34, ListW - 20, 32, s.Page == List ? "Outlier everywhere" : "Reset this page", s.Page switch
+        {
+            List => "Every screen in Outlier's version again.",
+            Colours => "All colours on this page as Outlier comes. Saved looks stay.",
+            Rating => "The colour set and the limits as Outlier comes. Saved looks stay.",
+            _ => "Tables, movement and frame rates as Outlier comes. The screens stay as chosen.",
+        }));
     }
 
     // ---- Colours -------------------------------------------------------------------------------------------------------------------
 
-    private static void Skin(Bx page, float y, float w, float h, State s)
+    private static void Skin(Column c, State s)
     {
-        float a = Whole(w * 0.31f), left = a + Gap;
-        Themes(Box(page, "themes", 0, y, a, h, "Colour theme"), a - 2, h - 2);
-        var g = new Grid(page, left, y, w - left, h, 3);
-        var b = g.Next("accent", "Highlight colour", "Headings, buttons and picked rows, on any theme"); Highlights(b.Pic, b.W, b.H);
-        Choice(b.T, In, b.Foot, b.W, 34, Theme.Accent == null ? 0 : 1, ("Theme", "accent:theme"), ("Own colour", "accent:blue"));
-        b = g.Next("bar", "Top bar", "The bar at the top of every screen"); Bars(b.Pic, b.W, b.H, s);
-        Choice(b.T, In, b.Foot, b.W, 34, s.BarClub ? 1 : 0, ("Theme", "bar:theme"), ("Your club", "bar:club"));
-        b = g.Next("pitch", "Pitch colour", "Tactics, roles and line-ups"); Pitches(b.Pic, b.W, b.H);
-        Choice(b.T, In, b.Foot, b.W, 34, Array.FindIndex(Theme.Pitches, p => p.Key == Theme.Pitch), Theme.Pitches.Select(p => (p.Name, "pitch:" + p.Key)).ToArray());
-        b = g.Next("behind", "Page background", "The page behind the panels"); Behind(b.Pic, b.W, b.H, s); Choice(b.T, In, b.Foot, b.W, 34, Display.Behind, "behind");
-        b = g.Next("tint", "Club tint", "A little of your club's colour, or of the club on screen"); Tints(b.Pic, b.W, b.H, s);
-        Choice(b.T, In, b.Foot, b.W, 34, !s.Tint ? 0 : s.Screen ? 2 : 1, ("Off", "tint:off"), ("Your club", "tint:yours"), ("On screen", "tint:screen"));
-        b = g.Next("looks", "Saved looks", "Everything on this page, and the rating colours"); Looks(b.Pic, b.W, b.H, s);
-        Choice(b.T, In, b.Foot, b.W, 34, Array.IndexOf(Modes, s.Slots), ("Load", "slots:load"), ("Save", "slots:save"), ("Clear", "slots:clear"));
-    }
-
-    // Boxes in two rows, each with a picture, a line and a choice at the foot
-    private sealed class Grid
-    {
-        private readonly Bx _page; private readonly float _x, _y, _w, _h; private readonly int _across, _lines; private int _n;
-        public Grid(Bx page, float x, float y, float w, float h, int across, int lines = 2) { _lines = lines; _page = page; _x = x; _y = y; _across = across; _w = Whole((w - (across - 1) * Gap) / across); _h = Whole((h - Gap) / 2); }
-        public (Bx T, Bx Pic, float W, float H, float Foot) Next(string key, string title, string about)
+        const float gap = 8, card = 50, chip = 34; float cw = Whole((c.W - 2 * gap) / 3);
+        int rows = (Theme.All.Length + 2) / 3;
+        var g = c.Next("themes", "Colour theme", 10 + rows * (card + gap) - gap);
+        for (int i = 0; i < Theme.All.Length; i++)
         {
-            var t = Box(_page, key, _x + _n % _across * (_w + Gap), _y + _n / _across * (_h + Gap), _w, _h, title); _n++;
-            float iw = _w - 2 - 2 * In, foot = _h - 2 - In - 34, ph = Math.Min(230, foot - 6 - ReportPlan.High(_lines, 13) - 8 - HeadH - 10);
-            var pic = t.Add(new Bx { X = In, Y = HeadH + 10, W = iw, H = ph, Fill = Page, Round = 5, Clip = true });
-            Say(t, HeadH + 10 + ph + 8, iw, about);
-            return (t, pic, iw, ph, foot);
+            var set = Theme.All[i]; bool on = Theme.Choice == set.Key; var of = set.Neutral == null ? Theme.ClubSet : set;
+            float x = i % 3 * (cw + gap), y = Head + 10 + i / 3 * (card + gap);
+            var b = g.T.Add(new Bx { X = x, Y = y, W = cw, H = card, Fill = on ? On : null, Edge = on ? Mark : Rim, Round = 6 });
+            if (!on) { b.Do = "theme:" + set.Key; b.Lit = true; b.Hot = Lift; b.HotEdge = Mark; }
+            // its panels, with its highlight colour on them
+            b.Add(new Bx { X = 12, Y = 11, W = 34, H = 26, Fill = Theme.Raw(of.Neutral[2]), Edge = Theme.Raw(of.Neutral[7]), Round = 4 }).Add(new Bx { X = 5, Y = 5, W = 22, H = 14, Fill = Theme.Raw(of.Accent[3]), Round = 2 });
+            T(b, 56, 14, cw - 60, set.Name, 14, on ? Pure : Word, on);
+            g.Say(x, y, cw, card, set.Name, set.Neutral == null ? "Panels, buttons and menus in your club's colour." : "Panels, buttons and menus in this colour.");
+        }
+
+        const int across = 5; float one = Whole((c.W - (across - 1) * gap) / across); int lines = (Theme.Accents.Length + across) / across;
+        g = c.Next("accent", "Highlight colour", 10 + lines * (chip + gap) - gap);
+        for (int i = 0; i <= Theme.Accents.Length; i++)
+        {
+            var a = i == 0 ? null : Theme.Accents[i - 1]; bool on = Theme.Accent == a; var of = (a ?? Theme.Now).Accent;
+            float x = i % across * (one + gap), y = Head + 10 + i / across * (chip + gap);
+            var b = g.T.Add(new Bx { X = x, Y = y, W = one, H = chip, Fill = Theme.Raw(of[2]), Edge = on ? Pure : Theme.Raw(of[3]), Round = 5 });
+            if (!on) { b.Do = "accent:" + (a?.Key ?? "theme"); b.Lit = true; b.Hot = Theme.Raw(of[3]); b.HotEdge = Pure; }
+            T(b, 0, 7, one - 2, a?.Name ?? "Theme", 13, Theme.Raw(of[6]), on, 0);
+            g.Say(x, y, one, chip, a?.Name ?? "Theme", a == null ? "Headings, buttons and picked rows in the theme's own colour." : "Headings, buttons and picked rows in this colour, on any theme.");
+        }
+
+        g = c.Next("looks", "Saved looks", Display.Slots * Row);
+        for (int i = 0; i < Display.Slots; i++)
+        {
+            string line = Display.Looks[i]; const float bw = 92, strip = 60;
+            if (line == "")
+            {
+                float ey = g.Next($"Look {i + 1}", "Keeps everything on this page, and the rating colours.", false, bw); Button(g.T, c.W - bw, ey + 4, bw, Step, "Save here", $"slot:{i}:save"); continue;
+            }
+            var (theme, set) = Display.Named(line); string full = $"{theme}, {set}"; float room = 2 * bw + gap + strip + 14, y;
+            y = g.Next(Wide(full, 14) <= c.W - room - 8 ? full : theme, $"{full}. Load puts all its colours back. Clear makes room for another.", false, room);
+            var d = Display.Read(line); var of = Theme.All.FirstOrDefault(t => t.Key == (d.TryGetValue("theme", out var k) ? k : "")) ?? Theme.Own; if (of.Neutral == null) of = Theme.ClubSet;
+            var high = d.TryGetValue("accent", out var ak) ? Theme.Accents.FirstOrDefault(t => t.Key == ak) : null; var rgb = Display.Rgb(line);
+            Strip(g.T, c.W - room + 4, y + 12, strip, 14, new[] { of.Neutral[2], (high ?? of).Accent[3], rgb[1], rgb[4], rgb[7] });
+            Button(g.T, c.W - 2 * bw - gap, y + 4, bw, Step, "Load", $"slot:{i}:load"); Button(g.T, c.W - bw, y + 4, bw, Step, s.Emptied == i ? "Clear it?" : "Clear", $"slot:{i}:clear");
         }
     }
 
-    // Two screens, the bar in the theme's colour and in the club's
-    private static void Bars(Bx t, float w, float h, State s) => Draw(t, w, h, p =>
+    private static void Around(Column c, float bh, State s)
     {
-        float cw = (w - 40) / 2, ch = h - 16;
-        for (int c = 0; c < 2; c++)
+        var g = c.Next("around", "Pages", 4 * Row);
+        g.Choose("Top bar", "The bar at the top of every screen, in the theme's colour or your club's.", s.BarClub ? 1 : 0, ("Theme", "bar:theme"), ("Your club", "bar:club"));
+        g.Choose("Page background", "The page behind the panels. Club fade is your club's colour from the top down.", Display.Behind, "behind");
+        g.Choose("Club tint", "A little club colour behind every page, of your club or of the club on screen.", !s.Tint ? 0 : s.Screen ? 2 : 1, ("Off", "tint:off"), ("Your club", "tint:yours"), ("On screen", "tint:screen"));
+        g.Choose("Pitch colour", "The pitch in Tactics, roles and line-ups.", Array.FindIndex(Theme.Pitches, p => p.Key == Theme.Pitch), Theme.Pitches.Select(p => (p.Name, "pitch:" + p.Key)).ToArray());
+
+        float ph = Math.Min(290, bh - c.Y - Head - 10), w = c.W;
+        g = c.Next("preview", "Preview", ph + 10); g.T.Sig += $" {s.BarClub} {s.Tint} {s.Club}";
+        uint club = s.Club ?? Theme.ClubSet.Accent[3];
+        var t = g.T.Add(new Bx { Y = Head + 10, W = w, H = ph, Fill = s.Tint ? Theme.Raw(Theme.Tinted(club)) : Olr.Deep, Edge = Rim, Round = 6, Clip = true }); w -= 2; ph -= 2;
+        const float bar = 36; string how = Display.Behind.Now;
+        if (how != "plain") t.Add(new Bx { Y = bar, W = w, H = ph - bar, Sig = how + club, Draw = p =>
         {
-            float x = 10 + c * (cw + 20), bar = Whole(ch * 0.2f), y = 8;
-            p.Rect(x, y, cw, ch, Olr.Edge, 1); p.Rect(x + 1, y + 1, cw - 2, ch - 2, Olr.Tile, 1);
-            p.Rect(x + 1, y + 1, cw - 2, bar, c == 0 ? Olr.Lifted : Theme.Raw(s.Club ?? Theme.ClubSet.Accent[3]), 1);
-            for (int i = 0; i < 3; i++) p.Rect(x + 8 + i * cw * 0.2f, y + bar / 2, cw * 0.13f, 2, Olr.White, 0.9f);
-            p.Rect(x + 1, y + 1 + bar, cw * 0.2f, ch - 2 - bar, Olr.Deep, 1);
-            for (int i = 0; i < 3; i++) p.Rect(x + cw * 0.28f, y + bar + 10 + i * 9, cw * (0.6f - 0.12f * i), 3, Olr.Soft, 0.7f);
+            if (how == "fade") { const int n = 32; float one = (ph - bar) * 0.8f / n; for (int i = 0; i < n; i++) p.Rect(0, i * one, w, one, Theme.Raw(club), 0.5f * (1 - i / (float)n)); return; }
+            for (float x = 24; x < w; x += 24) p.Rect(x, 0, 1, ph - bar, Olr.Text, 0.07f);
+            for (float y = 24; y < ph - bar; y += 24) p.Rect(0, y, w, 1, Olr.Text, 0.07f);
+        } });
+        var top = t.Add(new Bx { W = w, H = bar, Fill = s.BarClub ? Theme.Raw(club) : Olr.Lifted }); uint ink = s.BarClub && Light(club) ? Olr.OnFill : Pure;
+        float tx = 16; foreach (string one in new[] { "Squad", "Tactics", "Training" }) { bool first = tx == 16; float tw = Wide(one, 13, first) + 4; T(top, tx, 8, tw, one, 13, ink, first); if (first) top.Add(new Bx { X = tx, Y = bar - 3, W = tw - 4, H = 3, Fill = s.BarClub ? ink : Mark }); tx += tw + 14; }
+        var go = top.Add(new Bx { X = w - 92, Y = 5, W = 80, H = 26, Fill = On, Edge = Mark, EdgeA = 0.5f, Round = 4 }); T(go, 0, 3, 78, "Continue", 13, Pure, false, 0);
+        float inner = ph - bar - 32, pitch = Whole(Math.Min(w * 0.28f, inner * 0.72f)), pw = w - pitch - 48;
+        var panel = t.Add(new Bx { X = 16, Y = bar + 16, W = pw, H = inner, Fill = Olr.Tile, Edge = Rim, Round = 6 });
+        panel.Add(new Bx { X = 14, Y = 7, W = Wide("First team", 16, true) + 8, H = 23, Text = "FIRST TEAM", Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true });
+        Players(panel, 14, 36, pw - 30, Math.Min(5, (int)((inner - 40) / 32)), 32, s, false, 1);
+        t.Add(new Bx { X = w - 16 - pitch, Y = bar + 16, W = pitch, H = inner, Sig = "pitch" + Theme.Pitch, Draw = p => Grass(p, pitch, inner) });
+    }
+
+    private static bool Light(uint c) => 0.299 * (c >> 16 & 255) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255) > 150;
+
+    private static void Grass(IPen p, float w, float h)
+    {
+        uint ground = Theme.PitchOf(Theme.Pitch), line = Theme.Raw(Theme.Blend(ground, 0xFFFFFF, 0.42));
+        p.Rect(0, 0, w, h, Theme.Raw(ground), 1);
+        void L(float a, float b, float c, float d) => p.Line(5 + a * (w - 10), 5 + b * (h - 10), 5 + c * (w - 10), 5 + d * (h - 10), line, 1, 1);
+        L(0, 0, 1, 0); L(1, 0, 1, 1); L(1, 1, 0, 1); L(0, 1, 0, 0); L(0, .5f, 1, .5f);
+        foreach (int e in new[] { 0, 1 }) { float g = e == 0 ? .16f : .84f; L(.22f, e, .22f, g); L(.22f, g, .78f, g); L(.78f, g, .78f, e); }
+        p.Ring(w / 2, h / 2, w * 0.16f, line, 1, 1);
+    }
+
+    // ---- three players, as the tables show them ------------------------------------------------------------------------------------
+
+    private static readonly (string Name, int[] V, int[] P)[] Squad =
+    {
+        ("J. Bellamy", new[] { 17, 12, 15 }, new[] { 92, 48, 81 }), ("T. Osei", new[] { 9, 18, 6 }, new[] { 22, 95, 12 }), ("M. Lindqvist", new[] { 13, 11, 20 }, new[] { 64, 41, 100 }),
+        ("R. Aldana", new[] { 14, 8, 16 }, new[] { 70, 33, 86 }), ("K. Brandt", new[] { 4, 10, 19 }, new[] { 8, 55, 97 }), ("P. Novak", new[] { 11, 15, 7 }, new[] { 52, 78, 28 }),
+    };
+
+    // picked: the row that is a picked one, -1 none
+    private static void Players(Bx t, float x, float y, float w, int n, float row, State s, bool percent, int picked = -1)
+    {
+        var r = percent ? Scale.Percentiles : Scale.Attributes; const float col = 54; bool box = Display.Numbers.Is("box") && !percent;
+        for (int i = 0; i < n; i++)
+        {
+            var (name, v, share) = Squad[i % Squad.Length]; float ry = y + i * row, mid = ry + Whole((row - 20) / 2);
+            if (i == picked) t.Add(new Bx { X = x - 8, Y = ry, W = w + 16, H = row, Fill = Olr.Picked, Round = 3 }); else if (i > 0 && i != picked + 1) t.Add(new Bx { X = x, Y = ry, W = w, H = 1, Fill = Rim, FillA = 0.6f });
+            T(t, x, mid, w - 3 * col - 8, name, 14, Word);
+            for (int j = 0; j < 3; j++)
+            {
+                int one = percent ? share[j] : v[j]; uint c = Theme.Raw(r.Plain(r.Step(one))); float cx = x + w - (3 - j) * col;
+                if (box) { float bh = Math.Min(24, row - 4); var b = t.Add(new Bx { X = cx + (col - 34) / 2, Y = ry + Whole((row - bh) / 2), W = 34, H = bh, Fill = c, Round = 4 }); T(b, 0, Whole((bh - 20) / 2), 34, one.ToString(Inv), 14, Olr.OnFill, true, 0); }
+                else T(t, cx, mid, col, one.ToString(Inv), 14, c, true, 0);
+            }
         }
-    }, "bars" + s.Club);
-
-    // The page without it, with your club's, with another's
-    private static void Tints(Bx t, float w, float h, State s) => Draw(t, w, h, p =>
-    {
-        float cw = (w - 40) / 3; uint club = s.Club ?? Theme.ClubSet.Accent[3], other = club >> 16 > (club & 0xFF) ? 0x1E5AD6u : 0xD6251Eu;
-        for (int c = 0; c < 3; c++) Screen(p, 10 + c * (cw + 10), 8, cw, h - 16, c == 0 ? Olr.Deep : Theme.Raw(Theme.Tinted(c == 1 ? club : other)));
-    }, "tints" + s.Club);
-
-    // A panel on its page, with an edge round both
-    private static void Screen(IPen p, float x, float y, float cw, float ch, uint? ground)
-    {
-        if (ground is { } g) p.Rect(x, y, cw, ch, g, 1);
-        float px = x + cw * 0.22f, pw = cw * 0.56f, py = y + ch * 0.28f, ph = ch * 0.44f;
-        p.Rect(px, py, pw, ph, Olr.Edge, 1); p.Rect(px + 1, py + 1, pw - 2, ph - 2, Olr.Tile, 1);
-        foreach (var (a, b, d, e) in new[] { (x, y, cw, 1f), (x, y + ch - 1, cw, 1f), (x, y, 1f, ch), (x + cw - 1, y, 1f, ch) }) p.Rect(a, b, d, e, Olr.Edge, 1);
     }
 
-    // ---- the ratings' colours ------------------------------------------------------------------------------------------------------
-
-    private static readonly int[] Marks = { 3, 8, 11, 14, 17, 20 }, Shares = { 8, 35, 52, 82, 95 };
-
-    private static void Ratings(Bx page, float y, float w, float h, State s)
+    private static void Example(Column c, string key, int n, float row, State s, bool percent)
     {
-        float a = Whole(w * 0.31f), b = Whole(w * 0.38f), c = w - 2 * Gap - a - b; var r = s.Ramp;
-        Sets(Box(page, "sets", 0, y, a, h, "Colour sets"), a - 2, h - 2, s, r);
-        var t = Box(page, "limits", a + Gap, y, b, h, "Limits and colours");
-        Choice(t, b - 2 - 220 - 6, 5, 220, HeadH - 10, s.Percent ? 1 : 0, ("Attributes", "scale:attr"), ("Percentiles", "scale:pct"));
-        Limits(t, b - 2, h - 2, s, r);
-        float x = w - c;
-        if (s.Step >= 0) Swatches(Box(page, "pick", x, y, c, h, "Colour for " + r.Names[s.Step]), c - 2, s, r);
-        else Example(Box(page, "example", x, y, c, h, s.Percent ? "Example player, percentiles" : "Example player"), c - 2, h - 2, s, r);
+        var g = c.Next(key, key == "sample" ? "Example players" : "Preview", 10 + n * row + 12);
+        var t = g.T.Add(new Bx { Y = Head + 10, W = c.W, H = n * row + 12, Fill = Olr.Deep, Edge = Rim, Round = 6 });
+        Players(t, 14, 5, c.W - 30, n, row, s, percent);
     }
 
-    private static void Sets(Bx t, float w, float h, State s, Scale.Ramp r)
+    // ---- Rating colours ------------------------------------------------------------------------------------------------------------
+
+    private static string About(string set) => set switch
     {
-        const float gap = 8; const int across = 2;
-        float iw = w - 2 * In, y = Say(t, HeadH + 8, iw, "Attributes, percentiles, match ratings, form and condition"), cw = Whole((iw - gap) / across);
-        int rows = (Scale.Presets.Length + across) / across; float ch = Math.Min(130, Whole((h - y - In - (rows - 1) * gap) / rows)), more = Math.Max(0, Whole((ch - 76) / 4));
-        for (int n = 0; n <= Scale.Presets.Length; n++)
+        "gradient" => "Eight colours from red to green", "clear" => "Red, orange, yellow and green, two steps each", "best" => "Colour only for the highest and the lowest",
+        "cb" => "Orange to blue, for red-green colour blindness", "one" => "One colour, lighter as it gets higher", "medals" => "Bronze, silver and gold for the highest", _ => "Outlier's first colours, from grey to gold",
+    };
+
+    private static void Sets(Column c, State s)
+    {
+        var r = s.Ramp; var g = c.Next("sets", "Colour set", (Scale.Presets.Length + 1) * Row);
+        foreach (var set in Scale.Presets.OrderBy(p => p.Key != "gradient").Append(null))
         {
-            var set = n < Scale.Presets.Length ? Scale.Presets[n] : null;
             bool on = set == null ? r.Edited : r.Base == set && !r.Edited;
             var rgb = set?.Rgb ?? (r.Edited ? Enumerable.Range(0, Scale.Steps).Select(r.Plain).ToArray() : r.MineRgb());
-            var c = t.Add(new Bx { X = In + n % across * (cw + gap), Y = y + n / across * (ch + gap), W = cw, H = ch, Fill = on ? On : rgb == null ? null : Quiet, Edge = on ? Mark : rgb == null ? Strong : Rim, Round = 6 });
-            T(c, 9, 6 + more, cw - 14, set?.Name ?? "My own", 13, on ? Pure : Word, on);
-            if (rgb == null) { c.Add(new Bx { X = 9, Y = 27 + more, W = cw - 18, H = 41, Text = "Change a colour in the list", Size = 12, Ink = Second, Wrap = true }); continue; }
-            if (!on) { c.Do = set == null ? "mine" : "look:" + set.Key; c.Lit = true; c.Hot = Lift; }
-            Strip(c, 9, 29 + 1.5f * more, cw - 20, 8, rgb);
-            var plate = c.Add(new Bx { X = 9, Y = 43 + 2 * more, W = cw - 20, H = 24 + more, Fill = Page, Round = 4 });
-            var nums = s.Percent ? Shares : Marks; float one = (cw - 20) / nums.Length;
-            for (int i = 0; i < nums.Length; i++) plate.Add(new Bx { X = i * one, Y = 2 + more / 2, W = one, H = 20, Text = nums[i].ToString(Inv), Size = 14, Bold = true, Align = 0, Ink = Theme.Raw(rgb[r.Step(nums[i])]) });
+            string name = set?.Name ?? "My own", help = set == null ? "The colours you changed in the list at the right." : About(set.Key) + ", for attributes, percentiles, match ratings, form and condition.";
+            var row = g.T.Add(new Bx { Y = g.At + 1, W = c.W, H = Row - 1, Fill = on ? On : null, Round = 4 });
+            if (!on && rgb != null) { row.Do = set == null ? "mine" : "look:" + set.Key; row.Lit = true; row.Hot = Lift; }
+            float y = g.At; if (y > Head) g.T.Add(new Bx { Y = y, W = c.W, H = 1, Fill = Rim, FillA = 0.6f }); g.At += Row; g.Say(0, y, c.W, Row, name, help);
+            T(row, 10, 8, c.W - Wide_ - 28, name, 14, on ? Pure : Word, on);
+            if (rgb == null) T(row, c.W - Wide_ - 10, 9, Wide_, "Change a colour in the list", 13, Second, false, 1); else Strip(row, c.W - Wide_ - 10, 12, Wide_, 12, rgb);
         }
+        Example(c, "sample", 3, Row - 4, s, s.Percent);
     }
 
     private static void Strip(Bx t, float x, float y, float w, float h, uint[] rgb)
@@ -261,229 +318,79 @@ internal static class PrefPlan
         t.Add(new Bx { X = x, Y = y, W = w, H = h, Draw = p => { for (int i = 0; i < rgb.Length; i++) p.Rect(i * one, 0, one - 1, h, Theme.Raw(rgb[i]), 1); }, Sig = string.Join(",", rgb) });
     }
 
-    private static void Limits(Bx t, float w, float h, State s, Scale.Ramp r)
+    private static void Limits(Column c, State s)
     {
-        bool attr = !s.Percent; const float chip = 40, sign = 26, top = HeadH + 5, num = 62; float row = Math.Min(60, Whole((h - top - 5) / Scale.Steps)), iw = w - 22;
-        for (int n = 0; n < Scale.Steps; n++)
+        var r = s.Ramp; const float chip = 40, sign = 28, num = 62;
+        var g = c.Next("limits", "Limits and colours", (Scale.Steps + 1) * Row); float w = c.W, right = w - chip - 12, left = right - 2 * sign - num;
+        g.Choose("Scale", "Which of the two the list below is about. A colour set is always for both.", s.Percent ? 1 : 0, ("Attributes", "scale:attr"), ("Percentiles", "scale:pct"));
+        for (int step = Scale.Steps - 1; step >= 0; step--)
         {
-            int step = Scale.Steps - 1 - n; float y = top + n * row, mid = Whole((row - 19) / 2);
-            if (n > 0) t.Add(new Bx { X = 11, Y = y, W = iw, H = 1, Fill = Rim, FillA = 0.6f });
-            float right = 11 + iw - chip - 12, left = right - 2 * sign - num;
-            if (attr)
+            string name = s.Percent ? r.Names[step] : Words[Scale.Steps - 1 - step];
+            float y = g.Next(name, s.Percent ? "Press the colour to choose another." : step == 0 ? "Everything under the limit above it. Press the colour to choose another." : "Move where it begins with minus and plus. Press the colour to choose another.", false, w - left);
+            if (!s.Percent)
             {
-                T(t, 11, y + mid, left - 15, Words[n], 13, Word);
-                T(t, left + sign, y + mid, num, r.Names[step], 13, Word, true, 0);
+                T(g.T, left + sign, y + 9, num, r.Names[step], 14, Word, true, 0);
                 if (step > 0) foreach (int by in new[] { -1, 1 })
                 {
                     bool can = r.CanLimit(step, by);
-                    var b = t.Add(new Bx { X = by < 0 ? left : right - sign, Y = y + Whole((row - 26) / 2) + 1, W = sign, H = 26, Round = 4 });
+                    var b = g.T.Add(new Bx { X = by < 0 ? left : right - sign, Y = y + 5, W = sign, H = sign, Round = 4 });
                     if (can) { b.Do = $"limit:{step}:{by}"; b.Lit = true; b.Hot = Lift; }
-                    b.Add(new Bx { W = sign, H = 26, Draw = p => { p.Rect(8, 12, 10, 2, can ? Word : Strong, 1); if (by > 0) p.Rect(12, 8, 2, 10, can ? Word : Strong, 1); }, Sig = can ? "1" : "0" });
+                    b.Add(new Bx { W = sign, H = sign, Draw = p => { p.Rect(9, 13, 10, 2, can ? Word : Strong, 1); if (by > 0) p.Rect(13, 9, 2, 10, can ? Word : Strong, 1); }, Sig = can ? "1" : "0" });
                 }
             }
-            else T(t, 11, y + mid, w - 80, r.Names[step], 13, Word);
-            bool open = s.Step == step; uint c = Theme.Raw(r.Plain(step));
-            t.Add(new Bx { X = 11 + iw - chip, Y = y + Whole((row - 20) / 2) + 1, W = chip, H = 20, Fill = c, Edge = open ? Pure : Page, Round = 4, Do = "step:" + step, Lit = true, Hot = c, HotEdge = Pure });
+            bool open = s.Step == step; uint col = Theme.Raw(r.Plain(step));
+            g.T.Add(new Bx { X = w - chip, Y = y + 9, W = chip, H = 21, Fill = col, Edge = open ? Pure : Olr.Deep, Round = 4, Do = "step:" + step, Lit = true, Hot = col, HotEdge = Pure });
         }
-    }
+        if (s.Step < 0) return;
 
-    // Six across, in the example's place, while a step's own colour is picked
-    private static void Swatches(Bx t, float w, State s, Scale.Ramp r)
-    {
-        const int across = 6; const float gap = 6, h = 40; float iw = w - 22, one = Whole((iw - (across - 1) * gap) / across), y = HeadH + In;
+        const int across = 12; const float gap = 6, high = 30; float one = Whole((w - (across - 1) * gap) / across);
+        g = c.Next("pick", "Colour for " + r.Names[s.Step], 10 + 2 * high + gap);
+        Button(g.T, w - 80, 0, 80, 26, "Done", "step:" + s.Step); if (r.Own(s.Step) >= 0) Button(g.T, w - 80 - 8 - 110, 0, 110, 26, "Undo colour", "swatch:-1");
         for (int k = 0; k < Scale.Swatches.Length; k++)
         {
-            bool on = r.Own(s.Step) == k; uint c = Theme.Raw(Scale.Swatches[k]);
-            t.Add(new Bx { X = 11 + k % across * (one + gap), Y = y + k / across * (h + gap), W = one, H = h, Fill = c, Edge = on ? Pure : Page, Round = 4, Do = "swatch:" + k, Lit = true, Hot = c, HotEdge = Pure });
-        }
-        y += 4 * (h + gap) + 8; float half = Whole((iw - 8) / 2);
-        if (r.Own(s.Step) >= 0) Button(t, 11, y, half, 32, "Undo colour", "swatch:-1");
-        Button(t, 11 + iw - half, y, half, 32, "Done", "step:" + s.Step);
-    }
-
-    private static readonly (string Name, int V)[] Player =
-    {
-        ("Finishing", 17), ("Dribbling", 15), ("First touch", 14), ("Passing", 13), ("Tackling", 8), ("Heading", 6), ("Composure", 16),
-        ("Vision", 12), ("Work rate", 20), ("Pace", 18), ("Strength", 10), ("Stamina", 11), ("Marking", 4), ("Teamwork", 9),
-    };
-    private static readonly (string Name, int V)[] Figures =
-    {
-        ("Goals", 100), ("Shots", 92), ("Assists", 78), ("Passes", 64), ("Tackles", 48), ("Headers", 33), ("Crosses", 12),
-        ("xG", 95), ("xA", 81), ("Dribbles", 70), ("Pressures", 55), ("Blocks", 41), ("Clearances", 22), ("Fouls", 8),
-    };
-
-    private static void Example(Bx t, float w, float h, State s, Scale.Ramp r)
-    {
-        const float top = HeadH + 5, col = 18; float num = s.Percent ? 34 : 28; var of = s.Percent ? Figures : Player; float iw = w - 22, cw = Whole((iw - col) / 2), foot = s.Percent ? 30 : 54, row = Math.Min(54, Whole((h - top - foot - 12) / 7));
-        for (int i = 0; i < of.Length; i++)
-        {
-            float x = 11 + i / 7 * (cw + col), y = top + i % 7 * row, mid = Whole((row - 19) / 2);
-            if (i % 7 > 0) t.Add(new Bx { X = x, Y = y, W = cw, H = 1, Fill = Rim, FillA = 0.6f });
-            T(t, x, y + mid, cw - num, of[i].Name, 13, Word);
-            T(t, x + cw - num, y + mid - 1, num, of[i].V.ToString(Inv), 14, Theme.Raw(r.Plain(r.Step(of[i].V))), true, 1);
-        }
-        float ry = h - foot - 4;
-        if (s.Percent)
-        {
-            // each step as long as what it covers
-            var plain = Enumerable.Range(0, Scale.Steps).Select(r.Plain).ToArray(); var from = r.From.ToArray();
-            t.Add(new Bx { X = 11, Y = ry + 6, W = iw, H = 14, Sig = string.Join(",", plain), Draw = p => { for (int i = 0; i < plain.Length; i++) { float a = from[i] * 0.95f / 100 * iw, b = i < 7 ? from[i + 1] * 0.95f / 100 * iw : iw; p.Rect(a, 0, b - a - 1, 14, Theme.Raw(plain[i]), 1); } } });
-            return;
-        }
-        float one = Whole((iw - 9 * 2) / 10);
-        for (int v = 1; v <= 20; v++)
-        {
-            var b = t.Add(new Bx { X = 11 + (v - 1) % 10 * (one + 2), Y = ry + 2 + (v - 1) / 10 * 23, W = one, H = 21, Fill = Theme.Raw(r.Plain(r.Step(v))), Round = 3 });
-            T(b, 0, 2, one, v.ToString(Inv), 12, Olr.OnFill, true, 0);
+            bool on = r.Own(s.Step) == k; uint col = Theme.Raw(Scale.Swatches[k]);
+            g.T.Add(new Bx { X = k % across * (one + gap), Y = Head + 10 + k / across * (high + gap), W = one, H = high, Fill = col, Edge = on ? Pure : Olr.Deep, Round = 4, Do = "swatch:" + k, Lit = true, Hot = col, HotEdge = Pure });
         }
     }
 
     // ---- Display -------------------------------------------------------------------------------------------------------------------
 
-    private static void Settings(Bx page, float y, float w, float h, State s)
-    {
-        const float slim = 50;
-        var g = new Grid(page, 0, y, w, h - slim - Gap, 2, 1);
-        var a = g.Next("numbers", "Attribute numbers", "How an attribute is shown in lists and on the player page"); Numbers(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Numbers, "numbers");
-        a = g.Next("rows", "Table rows", "Row height in tables on every page"); Rows(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Rows, "rows");
-        a = g.Next("motion", "Movement", "Fades and small animations between screens"); Motion(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Motion, "motion");
-        a = g.Next("screens", "Outlier screens", "Outlier or FM version, screen by screen"); Groups(a.Pic, a.W, a.H, s); Button(a.T, In, a.Foot, a.W, 34, "Choose screens", "screens");
-        // no picture and no line of its own (Nathan 25 Dec 2026 19:31: "They don't need to be so big. People know what a frame rate does")
-        var t = Box(page, "rates", 0, y + h - slim, w, slim, null); float half = Whole((w - Gap) / 2);
-        Rate(t, In, slim, "Menu frame rate", Display.MenuRate, "menurate"); Rate(t, half + Gap + In, slim, "Match frame rate", Display.MatchRate, "matchrate");
-    }
-    private static void Rate(Bx t, float x, float h, string name, Display.Setting s, string act)
-    {
-        const float words = 150;
-        T(t, x, Whole((h - 2 - 20) / 2), words, name, 14, Word, true); Choice(t, x + words + 8, Whole((h - 2 - 32) / 2), 70 * s.Of.Length, 32, s, act);
-    }
-    internal static readonly string[] Modes = { "load", "save", "clear" };
+    private const string Next_ = "Changes apply when FM is next started.";
 
-    private static void Draw(Bx t, float w, float h, Action<IPen> d, string sig) => t.Add(new Bx { W = w, H = h, Draw = d, Sig = Now + sig });
-
-    private static void Numbers(Bx t, float w, float h)
+    private static void Settings(Column c, State s)
     {
-        var r = Scale.Attributes; float cw = w / 3, row = Math.Min(30, Whole((h - 10) / 3)), y0 = Whole((h - 3 * row) / 2);
-        for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++)
-        {
-            int v = new[] { 17, 12, 6 }[i]; uint ink = Theme.Raw(r.Plain(r.Step(v))); float x = Whole(c * cw + (cw - 34) / 2), y = y0 + i * row;
-            var b = t.Add(new Bx { X = x, Y = y + 1, W = 34, H = row - 3, Fill = c == 1 ? ink : null, Round = 4 });
-            T(b, c == 2 ? 4 : 0, Whole((row - 3 - 20) / 2), c == 2 ? 30 : 34, v.ToString(Inv), 14, c == 1 ? Olr.OnFill : ink, true, 0);
-            if (c != 2) continue;
-            float top = Whole((row - 3 - 14) / 2), high = Whole(14 * v / 20f);      // as NumLook's
-            b.Add(new Bx { X = 2, Y = top, W = 3, H = 14, Fill = Olr.Rule }); b.Add(new Bx { X = 2, Y = top + 14 - high, W = 3, H = high, Fill = ink });
-        }
-    }
-
-    private static void Pitches(Bx t, float w, float h) => Draw(t, w, h, p =>
-    {
-        float ph = h - 16, pw = Math.Min(w / 3 - 14, ph * 0.8f);
-        for (int i = 0; i < 3; i++)
-        {
-            string key = Theme.Pitches[i].Key; float x = w * (i + 0.5f) / 3 - pw / 2, y = 8; uint line = Theme.Raw(Theme.Blend(Theme.PitchOf(key), 0xFFFFFF, 0.42));
-            p.Rect(x, y, pw, ph, Theme.Raw(Theme.PitchOf(key)), 1);
-            void L(float a, float b, float c, float d) => p.Line(x + a * pw, y + b * ph, x + c * pw, y + d * ph, line, 1, 1);
-            L(0, 0, 1, 0); L(1, 0, 1, 1); L(1, 1, 0, 1); L(0, 1, 0, 0); L(0, .5f, 1, .5f);
-            foreach (int e in new[] { 0, 1 }) { float g = e == 0 ? .16f : .84f; L(.25f, e, .25f, g); L(.25f, g, .75f, g); L(.75f, g, .75f, e); }
-            p.Ring(x + pw / 2, y + ph / 2, pw * 0.17f, line, 1, 1);
-        }
-    }, "pitch");
-
-    private static void Highlights(Bx t, float w, float h)
-    {
-        const float gap = 8; float cw = Whole((w - 5 * gap) / 4), ch = Whole((h - 3 * gap) / 2);
-        for (int i = 0; i < Theme.Accents.Length; i++)
-        {
-            var a = Theme.Accents[i]; bool on = Theme.Accent == a;
-            uint C(int k) => Theme.Raw(a.Accent[k]);
-            var b = t.Add(new Bx { X = gap + i % 4 * (cw + gap), Y = gap + i / 4 * (ch + gap), W = cw, H = ch, Fill = C(2), Edge = on ? Pure : C(3), Round = 5 });
-            if (!on) { b.Do = "accent:" + a.Key; b.Lit = true; b.Hot = C(3); b.HotEdge = Pure; }
-            T(b, 0, Whole((ch - 2 - 18) / 2), cw - 2, a.Name, 12, C(6), on, 0);
-        }
-    }
-
-    private static void Rows(Bx t, float w, float h) => Draw(t, w, h, p =>
-    {
-        float cw = (w - 40) / 3; var size = new[] { 10f, 13f, 17f };
-        for (int c = 0; c < 3; c++)
-        {
-            float x = 10 + c * (cw + 10), y = 8, rh = size[c];
-            for (int i = 0; y + rh <= h - 6; i++, y += rh)
-            {
-                if (i % 2 == 1) p.Rect(x, y, cw, rh, Olr.Lifted, 1);
-                p.Rect(x + 5, y + rh / 2 - 1.5f, cw * (0.5f - i % 3 * 0.09f), 3, Olr.Soft, 1); p.Rect(x + cw - 17, y + rh / 2 - 1.5f, 12, 3, Olr.Text, 1);
-            }
-        }
-    }, "rows");
-
-    private static void Behind(Bx t, float w, float h, State s) => Draw(t, w, h, p =>
-    {
-        float cw = (w - 40) / 3; uint club = s.Club ?? Theme.ClubSet.Accent[3];
-        for (int c = 0; c < 3; c++)
-        {
-            float x = 10 + c * (cw + 10), y = 8, ch = h - 16;
-            p.Rect(x, y, cw, ch, Olr.Deep, 1);
-            if (c == 2) for (int i = 0; i < 16; i++) p.Rect(x, y + i * ch / 16, cw, ch / 16, Theme.Raw(club), 0.5f * (1 - i / 16f));
-            if (c == 1) { for (float g = 9; g < cw; g += 10) p.Rect(x + g, y, 1, ch, Olr.Text, 0.12f); for (float g = 9; g < ch; g += 10) p.Rect(x, y + g, cw, 1, Olr.Text, 0.12f); }
-            Screen(p, x, y, cw, ch, null);
-        }
-    }, "behind" + s.Club);
-
-    private static void Looks(Bx t, float w, float h, State s)
-    {
-        const float gap = 6, strip = 60; float cw = w - 2 * gap, ch = Whole((h - (Display.Slots + 1) * gap) / Display.Slots), mid = Whole((ch - 2 - 17) / 2);
-        for (int i = 0; i < Display.Slots; i++)
-        {
-            string line = Display.Looks[i]; bool empty = line == "", can = !empty || s.Slots != "clear";
-            var b = t.Add(new Bx { X = gap, Y = gap + i * (ch + gap), W = cw, H = ch, Fill = empty ? null : Quiet, Edge = empty ? Rim : Strong, Round = 5 });
-            if (can) { b.Do = "slot:" + i; b.Lit = true; b.Hot = Lift; b.HotEdge = Mark; }
-            if (empty) { T(b, 10, mid, 80, "Empty", 12, Second); if (can) T(b, cw - 112, mid, 100, "Save here", 12, Word, false, 1); continue; }
-            var (theme, set) = Display.Named(line); var d = Display.Read(line);
-            var of = Theme.All.FirstOrDefault(x => x.Key == (d.TryGetValue("theme", out var k) ? k : "")) ?? Theme.Own; if (of.Neutral == null) of = Theme.ClubSet;
-            var high = d.TryGetValue("accent", out var ak) ? Theme.Accents.FirstOrDefault(x => x.Key == ak) : null;
-            T(b, 10, mid, cw - strip - 28, Wide($"{theme}, {set}", 12) <= cw - strip - 28 ? $"{theme}, {set}" : $"{theme}, {set.Split(' ')[0]}", 12, Word);
-            var rgb = Display.Rgb(line); uint n2 = of.Neutral[2], ac = (high ?? of).Accent[3];
-            b.Add(new Bx { X = cw - strip - 10, Y = Whole((ch - 2 - 14) / 2), W = strip, H = 14, Sig = line + Now, Draw = p => { var cs = new[] { n2, ac, rgb[1], rgb[4], rgb[7] }; float one = strip / cs.Length; for (int j = 0; j < cs.Length; j++) p.Rect(j * one, 0, one - 2, 14, Theme.Raw(cs[j]), 1); } });
-        }
-    }
-
-    private static void Groups(Bx t, float w, float h, State s)
-    {
-        float row = Whole((h - 8) / Display.Screens.Length);
+        var g = c.Next("tables", "Tables", 2 * Row);
+        g.Choose("Attributes", "How an attribute is shown in lists and on the player page.", Display.Numbers, "numbers");
+        g.Choose("Row height", "How high the rows of tables are, on every page.", Display.Rows, "rows");
+        g = c.Next("movement", "Movement", 3 * Row);
+        g.Choose("Animations", "Fades and small animations between screens.", Display.Motion, "motion");
+        g.Choose("Menu frame rate", "The most frames a second outside a match. Never more than your monitor shows.", Display.MenuRate, "menurate");
+        g.Choose("Match frame rate", "The most frames a second during a match. Lower is easier on the graphics card.", Display.MatchRate, "matchrate");
+        g = c.Next("screens", "Outlier screens", (Display.Screens.Length + 1) * Row);
+        if (s.Waiting) T(g.T, c.W - 300, 5, 300, Next_, 13, Pure, false, 1);
         for (int i = 0; i < Display.Screens.Length; i++)
         {
-            var (name, of) = Display.Screens[i]; int on = of.Count(o => s.Shows(o.Key)); float y = 4 + i * row;
-            if (i > 0) t.Add(new Bx { X = 10, Y = y, W = w - 20, H = 1, Fill = Rim, FillA = 0.6f });
-            T(t, 10, y + Whole((row - 17) / 2), w - 130, name, 12, Word); T(t, w - 120, y + Whole((row - 17) / 2), 110, on == of.Length ? "Outlier" : on == 0 ? "FM" : $"{on} of {of.Length} Outlier", 12, on == of.Length ? Mark : Second, false, 1);
+            var (name, of) = Display.Screens[i]; int on = of.Count(o => s.Shows(o.Key));
+            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, string.Join(", ", of.Select(o => o.Name)) + ". " + Next_, on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
         }
+        float y = g.Next("Each screen by itself", "Outlier's or FM's version, screen by screen. " + Next_, false, 130); Button(g.T, c.W - 130, y + 4, 130, Step, "Choose screens", "screens");
     }
 
-    private static void Motion(Bx t, float w, float h) => Draw(t, w, h, p =>
+    // Every one of Outlier's screens
+    private static void Screens(Bx page, float x, float w, float h, State s)
     {
-        float cw = w * 0.27f, ch = h * 0.56f; int n = Display.Motion.Is("on") ? 4 : Display.Motion.Is("less") ? 2 : 1;
-        for (int i = 4 - n; i < 4; i++)
+        const float pair = 108; float cw = Whole((w - 2 * Across) / 3); Column c = null;
+        for (int i = 0; i < Display.Screens.Length; i++)
         {
-            float x = w * 0.12f + i * w * 0.155f, y = h * 0.28f - i * h * 0.035f, a = new[] { .18f, .4f, .7f, 1f }[i];
-            p.Rect(x, y, cw, ch, Mark, a); p.Rect(x + 1, y + 1, cw - 2, ch - 2, Olr.Tile, 1);
-        }
-    }, "motion");
-
-    // ---- Outlier's screens, one by one ---------------------------------------------------------------------------------------------
-
-    private static void Screens(Bx page, float y, float w, float h, State s)
-    {
-        int n = Display.Screens.Length; float bw = Whole((w - (n - 1) * Gap) / n);
-        for (int i = 0; i < n; i++)
-        {
-            var (name, of) = Display.Screens[i]; var t = Box(page, "group" + i, i * (bw + Gap), y, bw, h, name);
-            float iw = bw - 2 - 2 * In, row = Math.Min(92, Whole((h - 2 - HeadH - 10) / of.Length));
-            for (int j = 0; j < of.Length; j++)
+            if (i % 2 == 0) c = new Column(page, s, i == 4 ? x + w - cw : x + i / 2 * (cw + Across), cw);
+            var (name, of) = Display.Screens[i]; var g = c.Next("group" + i, name, of.Length * Row);
+            foreach (var one in of)
             {
-                float ry = HeadH + 5 + j * row;
-                if (j > 0) t.Add(new Bx { X = In, Y = ry, W = iw, H = 1, Fill = Rim, FillA = 0.6f });
-                T(t, In, ry + Whole((row - 54) / 2), iw, of[j].Name, 13, Word);
-                Choice(t, In, ry + Whole((row - 54) / 2) + 23, iw, 28, s.Shows(of[j].Key) ? 0 : 1, ("Outlier", "screen:" + of[j].Key), ("FM", "screen:" + of[j].Key));
+                float y = g.Next(one.Name, "Outlier's version of it or FM's. " + Next_, false, pair, 13);
+                Choice(g.T, cw - pair, y + 4, pair, Step, s.Shows(one.Key) ? 0 : 1, ("Outlier", "screen:" + one.Key), ("FM", "screen:" + one.Key));
             }
         }
+        var t = page.Add(new Bx { Key = "back", X = c.X, Y = c.Y, W = cw, H = 62 });
+        T(t, 0, 0, cw, Next_, 13, s.Waiting ? Pure : Second); Button(t, cw - 130, 28, 130, 32, "Back to Display", "page:2");
     }
 }

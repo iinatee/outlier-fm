@@ -59,4 +59,11 @@ public class PrefReturnRuleTests
         Assert.False(Left(new(squad, true), tactics, player, prefs)); Assert.False(Left(new(club, false), tactics, player, 0)); Assert.False(Left(null, tactics, player, prefs));
         Assert.False(Left(new(0, true), 0, player, prefs));
     }
+
+    // FM reads where a page lies when it opens and once more when it closes: turned in between, it would close another
+    [Fact]
+    public void Where_Preferences_opens_is_only_changed_while_it_is_well_gone()
+    {
+        Assert.False(MayLay(10f, 10f)); Assert.False(MayLay(10f, 10.9f)); Assert.True(MayLay(10f, 11.1f)); Assert.True(MayLay(-100f, 0f));
+    }
 }

@@ -44,6 +44,10 @@ internal sealed class PrefReturnRule
     public static bool Left(Entry? now, uint beneath, uint page, uint prefs)
         => now is { } n && (n.Main ? beneath != 0 && n.Uid == beneath : n.Uid != 0 && (n.Uid == page || n.Uid == prefs));
 
+    // Whether the layer Preferences opens in may be changed now: not while it is up or FM still takes it down
+    public const float Down = 1f;
+    public static bool MayLay(float lastSeen, float now) => now - lastSeen > Down;
+
     // Once a frame. shown: Preferences is on the screen; over: a page lies over the main screen
     public Do Frame(bool shown, bool over, float now)
     {
