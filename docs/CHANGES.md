@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: players who can't play, Instant Result, Load Game (NOT YET SEEN IN GAME)
+
+Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the players with an option to auto-pick each position. Same for instant result & load game." Drawn (Fm Skin/screens/fm-windows/v1), "Build all as drawn".
+
+- **Team Selection** (`TeamGaps.cs`, `TeamGapsPlan.cs`), when a picked player can't play: each place with the player and why, the best one available with his role ability, and Auto-pick; Auto-pick all; Undo. Best available: can play, is not in the eleven, suits the position, then role ability. A substitute who moves into the eleven leaves a bench place, which is filled too. The change is made as by hand, a row dragged on FM's Tactics page behind, else through FM's own Pkd list; it is read back, and what FM did not take says "Not changed. Pick on Tactics". Ok goes on to "Proceed to match?" when everything is right.
+- **Instant Result** (`MatchDay.cs`, `MatchCardsPlan.cs`) looks like "Proceed to match?", with the match plan to choose. Asked during a match it stays FM's.
+- **Load Game** and nearly all of FM's plain questions share one window, `GenericModalDialog`: one box with a heading and equally wide buttons (`messages.py`, `ModalLook.cs`), in FM's own order.
+- Off: Preferences > Outlier, "Before the match" (`[Views] MatchDayPages`) gives the first two back to FM, in the same box as Load Game.
+- Log: "teamgaps:", "matchday:", "modal:".
+
 ## 25 Dec 2026: Create New Tactic, natural cover for each position (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0: "I want to know if I have natural coverage for each position, not whether my best players fit. Don't show anything in the initial formation panel, and have the information appear is the spacious box on the right, showing the larger formation." Drawn (Fm Skin/screens/tactics/setup-v4), "Build it as drawn". Plugin only.
