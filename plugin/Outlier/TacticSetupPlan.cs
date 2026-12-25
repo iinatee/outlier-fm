@@ -39,13 +39,80 @@ internal static class TacticSetupPlan
         float k = w / 100f, up = h / 150f; Lines(p, w, h, 0.55f);
         if (s == null) return;
         if (s.Zone is { } z) p.Rect(8 * k, z.From * up, 84 * k, (z.To - z.From) * up, Side(true).Edge, 0.2f);
-        foreach (var way in s.Ways)
+        for (int i = 0; i < s.Ways.Length; i++)
         {
-            var xy = new float[way.Length]; for (int i = 0; i < xy.Length; i += 2) { xy[i] = way[i] * k; xy[i + 1] = way[i + 1] * up; }
-            int n = xy.Length; float head = 7 * k; p.Path(Shorter(xy, head * 0.7f), Olr.White, 1, 1.7f * k); Head(p, xy[n - 4], xy[n - 3], xy[n - 2], xy[n - 1], head, Olr.White, 1);
+            var way = s.Ways[i]; char kind = s.Kinds[i]; uint c = Ink(kind);
+            var xy = new float[way.Length]; for (int j = 0; j < xy.Length; j += 2) { xy[j] = way[j] * k; xy[j + 1] = way[j + 1] * up; }
+            int n = xy.Length; float head = 7 * k; Trace(p, Shorter(xy, head * 0.7f), c, 1.7f * k, kind == 'r'); Head(p, xy[n - 4], xy[n - 3], xy[n - 2], xy[n - 1], head, c, 1);
         }
         for (int i = 0; i < s.Men.Length; i += 2) { p.Disc(s.Men[i] * k, s.Men[i + 1] * up, 4.2f * k, Olr.Text, 1); p.Disc(s.Men[i] * k, s.Men[i + 1] * up, 3 * k, Olr.Deep, 1); }
     }
+    // the ball white, a run in the colour of the side with the ball, pressing in an orange
+    private static uint Ink(char kind) => kind switch { 'r' => Side(true).Word, 'p' => 0xF0B27Au, _ => Olr.White };
+    private static void Trace(IPen p, float[] xy, uint c, float wide, bool dashed)
+    {
+        if (!dashed) { p.Path(xy, c, 1, wide); return; }
+        // the dashes go on evenly round a bend: four on, four off, whatever the corners are
+        const float on = 4.5f, all = 8; float at = 0;
+        for (int i = 0; i + 3 < xy.Length; i += 2)
+        {
+            float x = xy[i], y = xy[i + 1], dx = xy[i + 2] - x, dy = xy[i + 3] - y, n = (float)Math.Sqrt(dx * dx + dy * dy), d = 0; if (n < 0.01f) continue;
+            while (d < n)
+            {
+                float left = at % all < on ? on - at % all : all - at % all, to = Math.Min(n, d + Math.Max(left, 0.01f));
+                if (at % all < on) p.Line(x + dx * d / n, y + dy * d / n, x + dx * to / n, y + dy * to / n, c, 1, wide);
+                at += to - d; d = to;
+            }
+        }
+    }
+
+    // What the arrows are, in the bar over the styles; it ends at the right edge
+    internal static Bx Key(float w, float h)
+    {
+        var page = new Bx { W = w, H = h, Kids = new() }; var t = page.Add(new Bx { Key = "key", W = w, H = h }); float x = w;
+        foreach (var (kind, said) in new[] { ('z', "Main area"), ('p', "Pressing"), ('r', "Run"), ('b', "Pass") })
+        {
+            float words = Sheet.Wide(said, 12) + 2; x -= words; Sheet.T(t, x, h / 2 - 9, words, said, 12, Olr.Soft); x -= 24; char k = kind;
+            t.Add(new Bx { X = x, Y = h / 2 - 5, W = 18, H = 10, Sig = k.ToString(), Draw = p =>
+            {
+                if (k == 'z') { p.Rect(0, 0, 18, 10, Grass, 1); p.Rect(0, 0, 18, 10, Side(true).Edge, 0.35f); return; }
+                Trace(p, new[] { 0f, 5, 13, 5 }, Ink(k), 1.7f, k == 'r'); Head(p, 0, 5, 18, 5, 7, Ink(k), 1);
+            } });
+            x -= 14;
+        }
+        return page;
+    }
+
+    // Under a style's name: one strength and one weakness of it, at the lower edge. `on`: its card is the chosen one, on the page's blue
+    internal static Bx Says(TacticSetupRule.Style s, float w, float h, bool on)
+    {
+        var page = new Bx { W = w, H = h, Kids = new() }; var t = page.Add(new Bx { Key = "says", W = w, H = h });
+        if (s == null) return page;
+        int a = FeedbackPlan.Lines(s.Good, 12, w - 14), b = FeedbackPlan.Lines(s.Bad, 12, w - 14); float y = h - (a + b) * SaysRow - 4;
+        Sheet.Hair(t, 0, y - 6, w, on ? 0.3f : 0.12f);
+        foreach (var (words, lines, good) in new[] { (s.Good, a, true), (s.Bad, b, false) })
+        {
+            Sheet.T(t, 0, y, 13, good ? "+" : "\u2013", 12, on ? Olr.White : good ? Olr.Good : Olr.Bad, true);
+            t.Add(new Bx { X = 14, Y = y, W = w - 14, H = lines * SaysRow, Text = words, Size = 12, Ink = on ? Olr.White : Olr.Text, Wrap = true }); y += lines * SaysRow + 4;
+        }
+        return page;
+    }
+    private const float SaysRow = 17;
+
+    // Under a formation's name: how the squad fits it, and without the ball how many change position for it
+    internal static Bx Says(int natural, int of, string without, int? moves, float w, float h, bool on)
+    {
+        var page = new Bx { W = w, H = h, Kids = new() }; var t = page.Add(new Bx { Key = "says", W = w, H = h }); float y = h;
+        void Up(string label, string value)
+        {
+            int n = FeedbackPlan.Lines(value, 13, w), m = FeedbackPlan.Lines(label, 12, w); y -= n * 18; t.Add(new Bx { Y = y, W = w, H = n * 18, Text = value, Size = 13, Ink = Olr.White, Wrap = true });
+            y -= m * SaysRow; t.Add(new Bx { Y = y, W = w, H = m * SaysRow, Text = label, Size = 12, Ink = on ? Olr.Text : Olr.Soft, Wrap = true }); y -= 5;
+        }
+        Up("No natural player", without);
+        if (moves is { } go) Up("Position changes", go == 0 ? "None" : go == 1 ? "1 player" : $"{go} players"); else Up("Natural positions", $"{natural} of {of}");
+        return page;
+    }
+
     // the same way ending `by` before its end, so no line shows beside the head's point
     private static float[] Shorter(float[] xy, float by)
     {
@@ -70,6 +137,7 @@ internal static class TacticSetupPlan
         public TacticSetupRule.Person[] Men;                // in the same order; null where nobody is there, or nothing was said of the squad yet
         public IReadOnlyList<TacticSetupRule.Person> Squad = Array.Empty<TacticSetupRule.Person>();
         public string Style = "", InName = "", OutName = "";
+        public bool Only;                                   // shown before one is chosen: the first formation FM recommends
     }
 
     internal static Bx Page(Look l, float w, float h)
@@ -80,6 +148,18 @@ internal static class TacticSetupPlan
         else Moves(page.Add(new Bx { Key = "pitch", W = pw, H = ph, Fill = Grass, Round = Olr.Box }), l, pw, ph);
         var side = page.Add(new Bx { Key = "side", X = pw + Between, W = w - pw - Between, H = ph });
         if (l.With) Depth(side, l, side.W, ph); else Changes(side, l, side.W, ph);
+        return page;
+    }
+
+    // The same before a formation is chosen, in the whole box: its name in the bar, and that it is only recommended
+    internal const float Bar = 38;
+    internal static Bx First(Look l, float w, float h)
+    {
+        var page = Page(l, w - 32, h - Bar - 28); foreach (var k in page.Kids) { k.X += 16; k.Y += Bar + 14; }
+        page.W = w; page.H = h; const string said = "Recommended, not selected"; float wide = Sheet.Wide(said, 12) + 14;
+        var top = page.Add(new Bx { Key = "name", X = 16, W = w - 32, H = Bar - 2 });
+        top.Add(new Bx { Y = 7, W = w - 32 - wide - 10, H = 23, Text = l.With ? l.InName : l.OutName, Size = 16, Ink = Side(l.With).Word, Bold = true, Narrow = true });
+        Sheet.T(top, w - 32 - wide, 10, wide, said, 12, Olr.Soft, false, 1);
         return page;
     }
 
@@ -244,7 +324,7 @@ internal static class TacticSetupPlan
             }
         }
         y = h - last; Sheet.Hair(t, 0, y - 8, w, 0.12f); Heading(t, y, w, "New tactic", false); y += 28;
-        foreach (var (what, name) in new[] { ("Tactical style", l.Style), ("In possession", l.InName), ("Out of possession", l.OutName) })
+        foreach (var (what, name) in new[] { ("Tactical style", l.Style), ("In possession", l.InName), ("Out of possession", l.Only ? "Not selected" : l.OutName) })
         {
             float size = 14; while (size > 11 && Sheet.Wide(name, size) > w) size--;
             Sheet.T(t, 0, y, w, what, 12, Olr.Mute); Sheet.T(t, 0, y + 17, w, Sheet.Or(name), size, Olr.White); y += 43;

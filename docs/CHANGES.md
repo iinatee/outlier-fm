@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Create New Tactic says what each choice does (NOT YET SEEN IN GAME)
+
+Nathan on 0.32: "Better, tidying needed, and it should be clearer what each tactic does. Some formations load slower than others." Drawn (Fm Skin/screens/tactics/setup-v2), "Build it as drawn".
+
+- **Late pictures**: FM never makes what is in a card that isn't to be seen, and the plugin waited two seconds for each such card before it went on to the next. Each card is now looked at by itself, and a list comes to sight once all its cards stand (0.6 s at the most). FM putting another choice into a card that is there is noticed too.
+- **Rows that ended after two cards**: every hidden choice between two shown ones began a new row. The plugin takes those out of the rows. Log: `tacticsetup: their rows: 3` is how many cards each row has.
+- **"Cancel" on Load Tactic**: the button is a copy of FM's Cancel, which writes its own word (`StaticText`) over what is in it. Emptied, on the other buttons of the strip too.
+- **Styles**: one card size, four in a row, all eleven without scrolling. The pitch tells passes, runs and pressing apart (key in the heading bar); under FM's two lines stand one strength and one weakness, FM's own of the style in a few words (`TacticSetupRule.Styles`).
+- **Formations**: five in a row, each with how many of its positions somebody in the squad plays, which have nobody, and in step 3 how many players change position for it (`TacticSetupRule.Fit`, `Moves`).
+- **Before a formation is chosen** the box at the right shows the first recommended one with the squad in it, marked "Recommended, not selected".
+- 3-4-3 DM Narrow (FM's number 63) has its places.
+
 ## 25 Dec 2026: Create New Tactic, and a narrower role selection (NOT YET SEEN IN GAME)
 
 Nathan on 0.30: "the tactic set up screens are poor", "I should be able to load a tactic when none have been built, too", "Role selection needs to be narrower". Drawn (Fm Skin/screens/tactics/setup-v1), "Build all as drawn".

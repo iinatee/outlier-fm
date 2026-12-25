@@ -32,10 +32,16 @@ def test_every_class_has_a_rule_and_every_rule_is_used():
 def test_the_cards_fill_their_rows():
     # the box at the left on Nathan's screen: 2,026 less the one at the right, its outline, its margin and FM's scroll bar
     room = 2026 - su.SIDE - su.GAP - 2 - 16
-    assert 3 * (su.WIDE_CARD + su.BETWEEN) <= room and 4 * (su.CARD + su.BETWEEN) <= room and 9 * (su.SHAPE_CARD + su.SHAPE_BETWEEN) <= room
-    # recommended and other styles end at the same line
-    assert abs(3 * (su.WIDE_CARD + su.BETWEEN) - 4 * (su.CARD + su.BETWEEN)) <= 1
-    assert su.STYLE_PICTURE[1] + 22 <= su.CARD_HIGH and su.SHAPE_PICTURE[1] + 10 + 2 * 13 * 1.45 <= su.SHAPE_HIGH
+    assert 4 * (su.CARD + su.BETWEEN) <= room and 5 * (su.SHAPE_CARD + su.BETWEEN) <= room
+    # a picture and the words' room fit the card's height; three rows of cards and two headings the page's
+    assert su.STYLE_PICTURE[1] + 22 <= su.CARD_HIGH and su.SHAPE_PICTURE[1] + 22 <= su.CARD_HIGH
+    assert su.STYLE_SAYS + 2 * 20 + 3 * 18 <= su.CARD_HIGH - 22 and su.SHAPE_SAYS + 3 * 18 <= su.CARD_HIGH - 22
+    assert 3 * (su.CARD_HIGH + su.BETWEEN) + 32 + 34 + 12 <= 856 - su.STRIP - su.GAP - su.BAR - 2
+
+
+def test_no_button_writes_a_word_of_its_own():
+    # FM's button writes its StaticText over what is in it: "Cancel" stood on "Load Tactic" in 0.32.0
+    assert CODE.count("'StaticText'") >= 2
 
 
 def test_each_new_part_has_numbers_of_its_own():
