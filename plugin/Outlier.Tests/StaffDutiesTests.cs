@@ -19,7 +19,7 @@ public class StaffDutiesTests
         for (int a = 0; a < areas; a++)
         {
             var area = new DutyArea { Name = a % 2 == 0 ? "Transfers & Contracts" : "Set Pieces" }; l.Areas.Add(area);
-            for (int g = 0; g < groups; g++) area.Groups.Add(new DutyGroup { Name = g % 2 == 0 ? "First Team Staff Recruitment and Contracts" : "Takers", All = Enumerable.Range(0, 1 + (a + g) % 5).Select(i => D((a + g + i) % 5, can: i != 2)).ToList() });
+            for (int g = 0; g < groups; g++) area.Groups.Add(new DutyGroup { Name = g % 2 == 0 ? "First Team Staff Recruitment and Contracts" : "Takers", All = Enumerable.Range(0, 1 + (a + g) % 5).Select(i => D((a + g + i) % 5, $"Hiring and Firing the Under 21s Assistant Manager {a} {g} {i}", i != 2)).ToList() });
         }
         for (int i = 0; i < 5; i++) l.Staff.Add(new DutyPerson { P = new Named(Names[i]) { Ref = "x" }, Job = Jobs[i], You = i == 0, Count = l.Areas.Sum(x => x.All.Count(d => d.Who.Name == Names[i])) });
         return l;
@@ -83,5 +83,17 @@ public class StaffDutiesTests
     public void GroupsInTwoColumns()
     {
         var (x, y, high) = Plan.Stack(new float[] { 100, 300, 50, 80 }, 2, 400); Assert.Equal(new float[] { 0, 412, 0, 0 }, x); Assert.Equal(new float[] { 0, 0, 112, 174 }, y); Assert.Equal(300, high);
+    }
+
+    // Two of one person's that read the same: no Change on either, as FM's row for it can't be told from the other's. The same words with someone else don't matter
+    [Theory, InlineData("", "", 1), InlineData("", "Finds players.", 1), InlineData("Finds players.", "Finds players.", 1), InlineData("Finds players.", "Finds staff.", 3)]
+    public void OnesThatReadTheSameHaveNoChange(string first, string second, int buttons)
+    {
+        var l = new Plan.Look { Chosen = Plan.KeyOf(Names[1], Jobs[1]) }; l.Staff.Add(new DutyPerson { P = new Named(Names[1]) { Ref = "x" }, Job = Jobs[1], Count = 3 });
+        l.Areas.Add(new DutyArea { Name = "Staff", Groups = { new DutyGroup { Name = "One", All = { D(1, "Contracts", about: first), D(1, "Interviews"), D(2, "Interviews") } } } });
+        l.Areas.Add(new DutyArea { Name = "Board", Groups = { new DutyGroup { Name = "Two", All = { D(1, "Contracts", about: second) } } } });
+        var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); var page = Plan.Page(l, 1700, 640, changes); Inside(page, "alike");
+        Assert.Equal(buttons, changes.Count); Assert.Contains(changes.Values, c => c.Duty.Name == "Interviews");
+        int Told(Bx b) => (b.Text == "See Delegation" ? 1 : 0) + (b.Kids ?? new()).Sum(Told); Assert.Equal(3 - buttons, Told(page));
     }
 }
