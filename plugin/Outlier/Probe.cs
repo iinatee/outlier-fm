@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PCardCancel = t => CardCancel.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PCardCancel = t => CardCancel.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); }, PPrefs = t => PrefPage.Tick(t), PScale = t => ScaleUi.Tick(t), PLayouts = t => Layouts.Tick(), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -121,6 +121,7 @@ internal static class Probe
         Run("scale", PScale, t);   // 0.10.0: the colour scale and its key
         Run("layouts", PLayouts, t);   // for 0.18: the Layout panel (Home, the Continue pop-up)
         Run("hover", PHover, t);
+        Run("pitchplaces", PPitchPlaces, t);   // 0.32: a marker gliding to its new role's place; nothing otherwise
         Run("pitchstill", PPitchStill, t);   // 0.15: before the names are measured
         Run("pitchnames", PPitchNames, t);   // 0.10.23: long names on the Tactics pitch, in a match too
         Run("tacticstars", PTacticStars, t);   // after 0.30: a player's ability in the tactic where FM has none

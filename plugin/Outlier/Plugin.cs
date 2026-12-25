@@ -97,6 +97,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("StillMarkers")) try { PitchStill.Install(h); }   // 0.15
         catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("RolePlaces")) try { PitchPlaces.Install(h); }   // 0.32
+        catch (Exception e) { Out.Line("pitchplaces: could not install, markers stand where FM puts them: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("PhotoEdges")) try { PhotoEdge.Install(h); }   // after 0.25.0
         catch (Exception e) { Out.Line("photoedge: could not install, players' photos keep a faint line along the top: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("KeepTabs")) try { TabKeep.Install(h); } catch (Exception e) { Out.Line("tabkeep: not installed: " + e.Message); }   // 0.22.1: Tactics in a match

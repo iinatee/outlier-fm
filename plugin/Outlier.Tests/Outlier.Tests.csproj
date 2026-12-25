@@ -33,6 +33,7 @@
     <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
+    <Compile Include="../Outlier/PlaceRule.cs" Link="Plugin/PlaceRule.cs" />
     <Compile Include="../Outlier/TacticStarsRule.cs" Link="Plugin/TacticStarsRule.cs" />
     <Compile Include="../Outlier/NameSpots.cs" Link="Plugin/NameSpots.cs" />
     <Compile Include="../Outlier/FacePace.cs" Link="Plugin/FacePace.cs" />

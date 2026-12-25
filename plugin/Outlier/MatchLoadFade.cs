@@ -140,6 +140,7 @@ internal static class MatchLoadFade
             PitchNames.NewSave();   // 0.10.23
             InstructionData.NewSave(); TeamFigures.NewSave(); CardCancel.NewSave(); RoleMap.NewSave(); EditSearch.NewSave();
             SetPieceNames.NewSave();
+            PitchPlaces.NewSave();   // 0.32
             PitchStill.NewSave();   // 0.15
             Faces.NewSave(opened);
         }
