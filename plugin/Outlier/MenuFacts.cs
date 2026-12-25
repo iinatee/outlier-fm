@@ -45,7 +45,7 @@ internal static class MenuFacts
         }
     }
 
-    // When our club's figures are read again. Figures: the dozen beside the pages. All: with the club itself, which may be another, and
+    // When our club's figures are read again. Figures: the dozen for the menus, two tabs and the list's tooltips. All: with the club itself, which may be another, and
     // the players' contracts, two asks for each player.
     internal enum Reading { None, Figures, All }
     internal sealed class Readings
@@ -133,8 +133,7 @@ internal static class MenuFacts
         }
     }
 
-    // The same figures beside the main pages in the list down the left (Rail.cs), which has room for a word or two; the
-    // whole of it is in the row's tooltip.
+    // The same figures in a word or two: the unread messages in the list down the left and the figures of two tabs (Rail.cs), and the log
     internal static string Short(Fact f, Club c)
     {
         switch (f)

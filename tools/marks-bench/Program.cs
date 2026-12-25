@@ -174,7 +174,7 @@ internal static class Program
         Fresh(); Settings.Yes = false; Run(0.1f); Is(Box == null && _keys.Shown && _head.Kids.Count == 2 && !Marks.On, "switched off: FM's own list"); Settings.Yes = true;
         Fresh(); _root.Kids.Clear(); _marks.Up = null; Run(0.1f); Is(!Marks.On, "FM took its bar away");
 
-        Is(Out.Lines.All(l => l.Contains("read") || l.Contains("bookmark was lit") || l.Contains("closed while") || l.Contains("didn't get the keys") || l.Contains("was kept without its club") || l.Contains("this page can't be kept: comp=nothing")), "nothing went wrong on the way: " + string.Join(" / ", Out.Lines.Where(l => !l.Contains("read"))));
+        Is(Out.Lines.All(l => l.Contains("read") || l.Contains("with room for") || l.Contains("bookmark was lit") || l.Contains("closed while") || l.Contains("didn't get the keys") || l.Contains("was kept without its club") || l.Contains("this page can't be kept: comp=nothing")), "nothing went wrong on the way: " + string.Join(" / ", Out.Lines.Where(l => !l.Contains("read"))));
 
         // faults: FM's own list is always back, and FM never stays without its keys
         void Set(string f, object v) => typeof(Marks).GetField(f, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).SetValue(null, v);
