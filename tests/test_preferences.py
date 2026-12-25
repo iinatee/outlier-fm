@@ -16,14 +16,14 @@ MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
     # Data Language is FM's only window outside it with one of the changed rows, and the window's size stands with FM's layouts
-    assert len(MINE) == 44 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
+    assert len(MINE) == 45 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
 def test_each_template_is_set_out_once():
     # a second patch of the same template would start its new elements at other numbers, but box it twice
     given = [fn.template for _, _, fn in MINE if hasattr(fn, 'template')]
-    assert len(given) == len(set(given)) == len(MINE) - 3
+    assert len(given) == len(set(given)) == len(MINE) - 4
 
 
 def test_every_class_has_a_rule_and_every_rule_is_used():
@@ -37,6 +37,21 @@ def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
     for what in re.findall(r"replaced\(p, .*, '(\w+)'\)", CODE):
         assert f'.olr-own-{what} .olr-fm-{what}' in sheet and f'"olr-own-{what}"' in page
     assert len(re.findall(r"replaced\(p, .*, '", CODE)) == 2
+
+
+def test_a_button_gets_fms_small_picture_and_nothing_else_moves():
+    # the name stands in the binding with its length before it, so only one as long fits
+    assert len(pr.LARGE) == len(pr.SMALL) and pr.LARGE != pr.SMALL
+    assert [a['m_argumentBytes'] for a in pr._arguments({'a': [{'m_argumentBytes': [1]}, {'b': {'m_argumentBytes': [2], 'c': {'m_argumentBytes': [3]}}}]})] == [[1], [2], [3]]
+
+
+def test_a_chosen_page_is_not_pulled_out_of_its_list():
+    # the rule for FM's menus pulls the item over the tick beside it; in a list's own field there is none (Nathan 25 Dec 2026: "Some items are cut off")
+    sheet = re.sub(r'/\*.*?\*/', '', read('skin', 'outlier', 'styles', 'chrome.uss'), flags=re.S); item = '.navigation-_navigation-dropdown-menu_item_base-default'
+    at = {sel.strip(): body for sel, body in re.findall(r'([^{}]+)\{([^}]*)\}', sheet) if item in sel}
+    menu, = [k for k, b in at.items() if 'margin: -3px -28px 0 -24px' in b]; field, = [k for k in at if k.startswith('.si-dropdown__selection-field')]
+    pad = int(re.search(r'padding: 0 \d+px 0 (\d+)px', at[menu + ' #EntryKindSwitch'])[1])
+    assert f'margin: 0 0 0 -{pad}px' in at[field] and field.count('.') > menu.count('.')
 
 
 def test_no_colour_is_fixed():

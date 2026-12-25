@@ -1,6 +1,8 @@
 using System;
 using FM.UI;
+using Il2CppInterop.Runtime;
 using SI.Bindable;
+using SI.UI;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -13,6 +15,11 @@ namespace Outlier;
 // So Tactics showed behind it, and was what there was when it closed. Opened over a main screen nothing is lost: hence only sometimes. The page
 // is noted while it is open, by where it stands in FM's own history, and opened again from there as FM's list of recent pages does it. Not when
 // the player went somewhere else from Preferences: what FM's history stands at once it is gone tells. Log: "prefreturn:".
+//
+// After 0.35 (Nathan 25 Dec 2026, check 12: "It still shows the tactic screen lol. Brings you back when you close but it should never bring you to
+// tactics in the first place."): FM has Preferences in the layer of those pages (ReportBody), which holds one page at a time, so the page is closed
+// for it. FM's pop-up cards are in a layer above (CardBody) and leave the page alone. While a page lies over the main screen, Preferences is
+// one of those (Lay): the page stays where it is, and there is nothing to bring back. What stands above is for when that can't be done.
 internal static class PrefReturn
 {
     private const string Panel = "PreferencesFMMenuCard";
@@ -24,6 +31,11 @@ internal static class PrefReturn
     private static int _at;
     private static float _noteAt = -1f, _shownAt;
     private static int _notes, _faults;
+
+    private const string Guid = "dc59fd18e1eeb6f45ae85c1a3ee5900e", Own = "ReportBody", Above = "CardBody";     // Preferences among FM's pages, and its two layers
+    private static PanelID _card;
+    private static bool _above, _noCard, _told;
+    private static float _seenAt = -10f;                         // when Preferences was last on the screen
 
     private static bool On => _faults < 3 && !MatchMode.Live && !League.BeforeCareer && !MatchLoadFade.Loading && !StartScreen.Up && Settings.On("PreferencesTab");
     private static void Note(string s) { if (_notes++ < 60) Out.Line("prefreturn: " + s); }
@@ -43,7 +55,7 @@ internal static class PrefReturn
         if (e.name == Panel)
         {
             if (!On) { Rule.Reset(); return; }
-            _panel = e; _shownAt = now; _prefs = 0; Rule.Opened(now);
+            _panel = e; _shownAt = _seenAt = now; _prefs = 0; _told = false; Rule.Opened(now);
             return;
         }
         // a main screen says nothing: FM may announce the one that lay beneath as Preferences closes (Stands tells)
@@ -73,16 +85,19 @@ internal static class PrefReturn
 
     private static void Look(float now)
     {
-        if (!On) { if (Rule.Waits) Rule.Reset(); return; }
+        if (_panel != null && ClubStage.Showing(_panel)) _seenAt = now;
+        if (!On) { if (Rule.Waits) Rule.Reset(); Under(false, now); return; }
         if (!Rule.Waits)
         {
             if (_noteAt >= 0f && now >= _noteAt) { _noteAt = -1f; Take(); }
             if (Rule.Page >= 0 && Beneath.Page is { } over && over.name != Panel) Rule.Seen(now);
+            Under(Rule.Page >= 0, now);
             return;
         }
         // on the screen a moment after it is announced
         bool shown = _panel != null && (ClubStage.Showing(_panel) || now - _shownAt < 0.3f);
-        if (shown && _prefs == 0 && now - _shownAt >= PrefReturnRule.Settled) _prefs = Stands(out _, out _) is { Main: false } p ? p.Uid : 0;
+        if (shown && _prefs == 0 && now - _shownAt >= PrefReturnRule.Settled) _prefs = Stands(out _, out _) is { Main: false } p && p.Uid != _uid ? p.Uid : 0;
+        if (shown && _above && !_told && now - _shownAt > 1f) { _told = true; Note(Beneath.Page is { } b && b.name != Panel ? $"Preferences lies over #{b.name}, which stays" : "Preferences is up, but the page under it is gone"); }
         bool page = !shown && Beneath.Page is { } o && o.name != Panel;
         switch (Rule.Frame(shown, page, now))
         {
@@ -94,6 +109,37 @@ internal static class PrefReturn
                 return;
             case PrefReturnRule.Do.Again: Anew(now); return;
         }
+    }
+
+    // Preferences as a card over the page (above) or in the page's place, as FM has it. FM reads it as it opens and again as it closes, so never
+    // between the two
+    private static void Under(bool page, float now)
+    {
+        try { Lay(page, now); }
+        catch (Exception x) { _noCard = true; Note("Preferences is opened as FM does: " + Settings.FirstLine(x.Message)); }
+    }
+
+    private static void Lay(bool above, float now)
+    {
+        if (above == _above && (!above || _card != null) || _noCard || !PrefReturnRule.MayLay(_seenAt, now)) return;
+        if (_card == null) { if (!above) { _above = false; return; } _card = Card(); if (_card == null) { _noCard = true; Note("Preferences is not among FM's pages as expected: opened as FM does"); return; } }
+        if (_card.Description.layer?.Name is not (Own or Above)) { _noCard = true; Note($"Preferences is in FM's layer {_card.Description.layer?.Name}: left there"); return; }
+        _card.Description.layer = PanelLayerSettings.GetLayer(above ? Above : Own); _above = above;
+        if (_card.Description.layer?.Name != (above ? Above : Own)) { _noCard = true; Note("the layer of Preferences can't be changed"); }
+    }
+
+    // FM's own entry for Preferences, from the bundle it is in: the same object FM gets when it opens it
+    private static PanelID Card()
+    {
+        foreach (var b in AssetBundle.GetAllLoadedAssetBundles_Native())
+        {
+            if (b == null || !b.Contains(Guid)) continue;
+            var card = b.LoadAsset_Internal(Guid, Il2CppType.Of<PanelID>())?.TryCast<PanelID>();
+            if (card == null || card.name != Panel) return null;
+            card.hideFlags |= HideFlags.DontUnloadUnusedAsset;            // or FM may load it anew, in its own layer
+            return card;
+        }
+        return null;
     }
 
     // The page FM's history stands at, past the pop-ups over it

@@ -57,6 +57,15 @@ public class DisplayTests : IDisposable
         Assert.Equal(28, Display.Usual(new[] { 28f, 12, 28, 40 })); Assert.Equal(0, Display.Usual(Array.Empty<float>()));
     }
 
+    // Bar is gone (Nathan 25 Dec 2026: "I'm not convinced it has any realistic use case"): who had it chosen has the number again
+    [Fact]
+    public void A_way_to_show_attributes_that_is_no_longer_there_is_the_number()
+    {
+        try { Display.Numbers.Choose("box"); Assert.False(Display.Numbers.Choose("bar")); Assert.True(Display.Numbers.Is("number")); }
+        finally { Display.Numbers.Choose("number"); }
+        Assert.Equal(new[] { "number", "box" }, Display.Numbers.Of.Select(o => o.Item1));
+    }
+
     [Fact]
     public void A_saved_look_comes_back_and_names_itself()
     {

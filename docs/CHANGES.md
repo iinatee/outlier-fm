@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Preferences after the 0.35 test: the page stays, no cut-off lists, no Bar (NOT YET SEEN IN GAME)
+
+- **The page stays behind Preferences** (`PrefReturn.cs`). Nathan: "It still shows the tactic screen lol. Brings you back when you close but it should never bring you to tactics in the first place." FM opens Preferences in the layer of player, club and report pages (`ReportBody`), which holds one page at a time, so the page there was closed and the last main screen showed. While such a page is up, Preferences now opens in FM's layer for pop-ups over it (`CardBody`, where 235 of FM's own cards are). Over a main screen, at the start menu and in a match it opens as before. The layer is only changed while Preferences has been gone for a second, as FM reads it when it opens and again when it closes. The old way back stays for the case that FM closes the page all the same. Log: `prefreturn: Preferences lies over ...`.
+- **Cut-off text** in Landing Page ("irst Team", "verview"): the chosen value is drawn with the item of FM's navigation menus, and Outlier's rule for those menus pulls it 24 units to the left. Not in a list's own field any more (`chrome.uss`).
+- **Large picture on Open and Reset Tutorials**: FM's small one, as on Community and Support (`preferences.py small_pictures`).
+- **Bar is gone** (Preferences > Outlier > Attributes). Nathan: "I'm not convinced it has any realistic use case." Number and Box stay; a saved Bar becomes Number.
+
 ## 25 Dec 2026: the page behind the panels is Outlier's again, whatever FM drew last (NOT YET SEEN IN GAME)
 
 Nathan 25 Dec 21:55, on 0.35, with a picture of the Data Hub on a red page full of blurred letters: "changing the outlier options too much appears to have errored this. No crash."

@@ -26,7 +26,7 @@ internal static class Display
 
     internal static int Version { get; private set; } = 1;
     internal static readonly Setting
-        Numbers = new("Attributes", "number", ("number", "Number"), ("box", "Box"), ("bar", "Bar")),
+        Numbers = new("Attributes", "number", ("number", "Number"), ("box", "Box")),
         Rows = new("TableRows", "normal", ("compact", "Compact"), ("normal", "Normal"), ("tall", "Tall")),
         Behind = new("PageBackground", "grid", ("plain", "Plain"), ("grid", "Grid"), ("fade", "Club fade")),
         Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off")),

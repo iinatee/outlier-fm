@@ -363,15 +363,12 @@ internal static class PrefPlan
 
     private static void Numbers(Bx t, float w, float h)
     {
-        var r = Scale.Attributes; float cw = w / 3, row = Math.Min(30, Whole((h - 10) / 3)), y0 = Whole((h - 3 * row) / 2);
-        for (int c = 0; c < 3; c++) for (int i = 0; i < 3; i++)
+        var r = Scale.Attributes; float cw = w / 2, row = Math.Min(30, Whole((h - 10) / 3)), y0 = Whole((h - 3 * row) / 2);
+        for (int c = 0; c < 2; c++) for (int i = 0; i < 3; i++)
         {
             int v = new[] { 17, 12, 6 }[i]; uint ink = Theme.Raw(r.Plain(r.Step(v))); float x = Whole(c * cw + (cw - 34) / 2), y = y0 + i * row;
             var b = t.Add(new Bx { X = x, Y = y + 1, W = 34, H = row - 3, Fill = c == 1 ? ink : null, Round = 4 });
-            T(b, c == 2 ? 4 : 0, Whole((row - 3 - 20) / 2), c == 2 ? 30 : 34, v.ToString(Inv), 14, c == 1 ? Olr.OnFill : ink, true, 0);
-            if (c != 2) continue;
-            float top = Whole((row - 3 - 14) / 2), high = Whole(14 * v / 20f);      // as NumLook's
-            b.Add(new Bx { X = 2, Y = top, W = 3, H = 14, Fill = Olr.Rule }); b.Add(new Bx { X = 2, Y = top + 14 - high, W = 3, H = high, Fill = ink });
+            T(b, 0, Whole((row - 3 - 20) / 2), 34, v.ToString(Inv), 14, c == 1 ? Olr.OnFill : ink, true, 0);
         }
     }
 

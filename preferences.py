@@ -200,6 +200,33 @@ def switches(ctx):
     return f'{n} switches'
 
 
+OPENS = {'setting_line-type-button_open': 1, 'FormatsPreferencesBlock': 1, 'DetailedPreferencesBlock': 2, 'AllPreferencesBlock': 3, 'PreferencesTabCompactBlock': 1, 'OnlinePreferencesSettingsFrame': 2,
+         'ProcessingPreferencesBlock': 1, 'ThirdPartyPreferencesBlock': 2}         # how many buttons in each have FM's picture for "opens something"
+LARGE, SMALL = b'ui-concepts-open_large', b'ui-concepts-open_small'
+
+
+def _arguments(v):
+    if isinstance(v, dict):
+        if isinstance(v.get('m_argumentBytes'), list): yield v
+        for x in v.values(): yield from _arguments(x)
+    elif isinstance(v, list):
+        for x in v: yield from _arguments(x)
+
+
+@patch(GLOBAL, 'Preferences: the small picture on Open and Reset Tutorials')
+def small_pictures(ctx):
+    """FM's large one fills a button of our height (Nathan 25 Dec 2026, on 0.35: "All preferences should be cleaner"); the small one is what FM has
+    on Community and Support"""
+    done = []
+    for name, many in OPENS.items():
+        t = Both(ctx, name).t; found = [a for r in t.refs.values() for a in _arguments(r.get('data')) if LARGE in bytes(a['m_argumentBytes'])]
+        if len(found) != many: raise Unexpected(f'{name}: {len(found)} of these pictures')
+        for a in found: a['m_argumentBytes'] = list(bytes(a['m_argumentBytes']).replace(LARGE, SMALL))
+        done.append(t)
+    for t in done: t.save()
+    return f'{sum(OPENS.values())} buttons'
+
+
 @patch(GAMEWORLD, 'Preferences: the switch in Data Language')
 def data_language(ctx):
     """the one window with FM's row of a tick box that is in the other bundle: its value goes where the row's now is"""
