@@ -24,7 +24,7 @@ internal static class TacticSetup
     private const float Every = 0.1f, Hold = 1.2f, Names = 2f;
     private const double CardsMs = 1.5, PageMs = 2.0;
 
-    private sealed class Cards { public SIRadioGroup Group; public bool Styles, With; public IntPtr First; public int Count = -1, Next; public float From, Away; }
+    private sealed class Cards { public SIRadioGroup Group; public bool Styles, With; public IntPtr First; public int Count = -1, Next; public float From, Away; public readonly List<int> Unnamed = new(); }
     private sealed class Room { public VisualElement Host, Fm; public bool With; public ClubView View; public string Key = ""; public bool Busy; public float From, Away; }
 
     private static readonly List<Cards> Lists = new();
@@ -34,7 +34,7 @@ internal static class TacticSetup
 
     private static ClubAsk _ask, _men;                       // the tactic being made; the squad
     private static TypedValue _tactic;
-    private static int _style = -1, _in, _out, _version, _cards;
+    private static int _style = -1, _in, _out, _version;
     private static int[] _fmIn, _fmOut;                      // the tactic's own positions, where FM has them already
     private static readonly List<TacticSetupRule.Person> Squad = new();
     private static bool _squadIn;
@@ -129,7 +129,8 @@ internal static class TacticSetup
         _pageAt = now;
         var seen = Lists.Select(l => (VisualElement)l.Group).Concat(Rooms.Select(r => r.Host)).First(e => e.panel != null);
         bool busy = false;
-        foreach (var l in Lists) if (l.Group.panel != null) busy |= Paint(l, now);
+        long until = Idle.ForPage(CardsMs);
+        foreach (var l in Lists) if (l.Group.panel != null) busy |= Paint(l, now, until);
         Read(seen, now);
         if (_ask is { Empty: false }) { _ask.Pump(Idle.ForPage()); busy = true; }
         if (_men is { Empty: false }) { _men.Pump(Idle.ForPage()); busy = true; }
@@ -144,32 +145,47 @@ internal static class TacticSetup
 
     // ---- the cards ---------------------------------------------------------------------------------------------------------------------------
 
-    // Some of a list's cards. True while there are more
-    private static bool Paint(Cards l, float now)
+    // Some of a list's cards, until the frame's time for them is over. True while there are more
+    private static bool Paint(Cards l, float now, long until)
     {
         var made = l.Group.m_radioButtons; var items = l.Group.m_items;
         int n = made == null || items == null ? 0 : Math.Min(made.Count, items.Count);
         if (n == 0) return false;
         var first = made[0].Pointer;
-        if (first != l.First || n != l.Count) { l.First = first; l.Count = n; l.Next = 0; l.From = now; }
-        if (l.Next >= n) return false;
-        BlackBox.Made(Part);
-        long until = Idle.ForPage(CardsMs);
-        do
+        if (first != l.First || n != l.Count) { l.First = first; l.Count = n; l.Next = 0; l.From = now; l.Unnamed.Clear(); }
+        if (l.Next >= n)
         {
-            var card = made[l.Next]; int id = (int)(Fm.Num(items[l.Next]) ?? -1);
-            var host = card?.Q(l.Styles ? "OlrSetupStyle" : "OlrSetupShape", (string)null); string said = Label(card);
-            // FM has not filled the card in yet
-            if ((host == null || said == "") && now - l.From < Names) return true;
+            // FM fills a card in when it is seen first: its name then says whether the places are right
+            for (int k = Math.Min(6, l.Unnamed.Count); k > 0; k--)
+            {
+                int i = l.Unnamed[0]; l.Unnamed.RemoveAt(0);
+                if (Label(made[i]) == "") l.Unnamed.Add(i); else One(l, made[i], items[i]);
+            }
+            return false;
+        }
+        BlackBox.Made(Part);
+        while (l.Next < n && System.Diagnostics.Stopwatch.GetTimestamp() < until)
+        {
+            var card = made[l.Next];
+            if (One(l, card, items[l.Next]) is not { } named) { if (now - l.From < Names) return true; }      // the card is not made yet
+            else if (!named) l.Unnamed.Add(l.Next);
             l.Next++;
-            if (host == null || id < 0) continue;
-            if (said != "") { var names = l.Styles ? StyleNames : ShapeNames; if (!names.TryGetValue(id, out var was) || was != said) { names[id] = said; _version++; } }
-            host.generateVisualContent = Picture(l.Styles, l.With, id, said); host.MarkDirtyRepaint(); _cards++;
-        } while (l.Next < n && System.Diagnostics.Stopwatch.GetTimestamp() < until);
+        }
         if (l.Next < n) return true;
-        Say($"{n} {(l.Styles ? "styles" : l.With ? "formations with the ball" : "formations without the ball")} drawn in {(now - l.From) * 1000:0} ms");
+        Say($"{n} {(l.Styles ? "styles" : l.With ? "formations with the ball" : "formations without the ball")} drawn in {(now - l.From) * 1000:0} ms" + (l.Unnamed.Count > 0 ? $", {l.Unnamed.Count} without their names yet" : ""));
         if (!l.Styles) Unlike();
         return false;
+    }
+
+    // A card's picture. Null: it has no place for one yet; false: drawn without its own name being there
+    private static bool? One(Cards l, VisualElement card, TypedValue item)
+    {
+        var host = card?.Q(l.Styles ? "OlrSetupStyle" : "OlrSetupShape", (string)null); int id = (int)(Fm.Num(item) ?? -1);
+        if (host == null) return null; if (id < 0) return true;
+        var names = l.Styles ? StyleNames : ShapeNames; string said = Label(card); names.TryGetValue(id, out var was);
+        if (said != "" && said != was) { names[id] = said; _version++; }
+        host.generateVisualContent = Picture(l.Styles, l.With, id, said != "" ? said : was ?? ""); host.MarkDirtyRepaint();
+        return said != "";
     }
 
     private static string Label(VisualElement card) => (card?.Q("title", (string)null)?.TryCast<TextElement>()?.text ?? "").Trim();
@@ -200,7 +216,7 @@ internal static class TacticSetup
     private static bool _unlike;
     private static void Unlike()
     {
-        if (_unlike) return; _unlike = true;
+        if (_unlike || ShapeNames.Count < 10) return; _unlike = true;
         var o = ShapeNames.Where(s => TacticSetupRule.Places(s.Key, s.Value) == null).Select(s => $"{s.Key} {s.Value}").ToList();
         Say($"places known for {ShapeNames.Count - o.Count} of {ShapeNames.Count} formations" + (o.Count > 0 ? "; not for " + string.Join(", ", o) : ""));
     }

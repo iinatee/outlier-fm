@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Create New Tactic, and a narrower role selection (NOT YET SEEN IN GAME)
+
+Nathan on 0.30: "the tactic set up screens are poor", "I should be able to load a tactic when none have been built, too", "Role selection needs to be narrower". Drawn (Fm Skin/screens/tactics/setup-v1), "Build all as drawn".
+
+- **`tacticsetup.py`** (patches "Set-up: ..."): FM's page in one strip (title, the three steps with what is chosen in each, Load Tactic, Back, Next) and two boxes. Left the choices as cards, those FM recommends first; right all about the one chosen. FM's own lists, buttons and texts do the work: both lists hold every item always, so FM has no reason to choose again, and the cards themselves know which are recommended (`TacticalStyleIsSuggested`, `CreatorFormationIsSuggested`). Four of FM's unused templates are written over for the cards, one for the style's text.
+- **Load Tactic** opens FM's window of saved tactics with the event FM's own button for saved styles has. Whether FM then loads a tactic while there is none has to be tried in the game.
+- **`TacticSetup.cs`** (`TacticSetupRule.cs`, `TacticSetupPlan.cs`): the pictures on the cards; in step 2 the squad's best eleven in the formation (by ability stars and the positions each can play, all eleven chosen together) and how many can play each position, up to four; in step 3 who stands elsewhere without the ball. A formation's places come from FM's number for it and are held against the figures in its name; where they don't agree, the card shows the name's lines and FM's own pitch stays at the right. Log: `tacticsetup:`, with the tactic's own positions once FM has them. Off: `[Views] TacticSetup = false` (plain cards, FM's pitch).
+- **Role selection**: the card is about 1,372 units wide, was 1,552; names whole.
+- The page's greys and accent are classes (`olr-su-panel`, `-bar`, `-word`), so the colour themes reach them. At 16:9 FM's page stays.
+
 ## 25 Dec 2026: colour themes, in FM's Preferences
 
 A tab of Outlier's after FM's own in Preferences (`PrefPlan.cs`, `PrefPage.cs`), with three columns:

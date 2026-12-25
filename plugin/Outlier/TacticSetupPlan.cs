@@ -90,14 +90,17 @@ internal static class TacticSetupPlan
 
     private static string Who(TacticSetupRule.Person p, int mask) => p == null ? Spots.Name(mask) : p.P.Name;
 
-    // The words under a man: the name whole, with an initial, or the last name alone; then smaller. Never cut
-    private static (string Text, float Size, float Wide) Plate(TacticSetupRule.Person p, int mask, float most)
+    // The words under a man: the name whole, with an initial, or the last name alone; then a little smaller; then in FM's condensed face, as on
+    // its own markers. Never cut
+    internal const float Slim = 0.81f;                     // how wide that face is of the other, at the most (measured in the game: 0.74 to 0.81)
+    private static (string Text, float Size, float Wide, bool Slim) Plate(TacticSetupRule.Person p, int mask, float most)
     {
         string name = Who(p, mask), s = name; most -= 8;
         for (int k = 0; k < 3 && Sheet.Wide(s, 13) > most; k++) s = ManagerPlan.Short(name, k);
         float size = 13; while (size > 11 && Sheet.Wide(s, size) > most) size--;
-        float wide = Sheet.Wide(s, size); if (wide > most) { size = Math.Max(9, size * most / wide); wide = Sheet.Wide(s, size); }
-        return (s, size, Math.Max(30, wide) + 8);
+        bool slim = Sheet.Wide(s, size) > most; float k0 = slim ? Slim : 1;
+        if (slim) { size = 13; while (size > 11 && Sheet.Wide(s, size) * Slim > most) size--; if (Sheet.Wide(s, size) * Slim > most) size = Math.Max(8, 10.9f * most / (Sheet.Wide(s, 10.9f) * Slim)); }
+        return (s, size, Math.Max(30, Sheet.Wide(s, size) * k0) + 8, slim);
     }
 
     // A player in a list, w wide: FM's hover icon and the name, smaller where even the last name alone has no room
@@ -127,9 +130,9 @@ internal static class TacticSetupPlan
 
     private static void Name(Bx pitch, TacticSetupRule.Person p, int mask, float cx, float y, float room, float w)
     {
-        var (s, size, wide) = Plate(p, mask, room); float x = Math.Clamp(cx - wide / 2, 3, w - wide - 3);
+        var (s, size, wide, slim) = Plate(p, mask, room); float x = Math.Clamp(cx - wide / 2, 3, w - wide - 3);
         var b = pitch.Add(new Bx { X = x, Y = y, W = wide, H = 20, Fill = Olr.Tile, FillA = 0.94f, Round = Olr.Chip });
-        Sheet.T(b, 0, (20 - (float)Math.Ceiling(size * 1.4f)) / 2, wide, s, size, p == null ? Olr.Second : Olr.White, false, 0);
+        Sheet.T(b, 0, (20 - (float)Math.Ceiling(size * 1.4f)) / 2, wide, s, size, p == null ? Olr.Second : Olr.White, false, 0).Narrow = slim;
     }
 
     private static List<(string, string)> About(Look l, TacticSetupRule.Person p, int mask, int? other)

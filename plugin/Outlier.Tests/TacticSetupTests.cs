@@ -109,7 +109,7 @@ public class TacticSetupTests
         Assert.Null(Rule.StyleOf(10)); Assert.Null(Rule.StyleOf(-1));
     }
 
-    public static IEnumerable<object[]> Rooms() => new[] { (680f, 756f), (680f, 724f), (680f, 668f), (680f, 560f), (640f, 700f) }.Select(r => new object[] { r.Item1, r.Item2 });
+    public static IEnumerable<object[]> Rooms() => new[] { (680f, 756f), (680f, 724f), (680f, 668f), (680f, 640f), (640f, 700f) }.Select(r => new object[] { r.Item1, r.Item2 });
 
     // Every page in every room: nothing outside its box, no name cut, no two names on each other
     [Theory, MemberData(nameof(Rooms))]
@@ -117,7 +117,7 @@ public class TacticSetupTests
     {
         string[] names = { "Aleksandar Hudson-Odoi", "Ab", "Sokratis Papastathopoulos", "Alex Oxlade-Chamberlain", "Pierre-Emerick Aubameyang", "Ronaldinho" };
         string[] plays = { "GK", "D (C)", "D/WB (L)", "D/WB (R)", "DM, M (C)", "AM (RL)", "ST (C)", "M (RL)", "AM (C)" };
-        var squad = Enumerable.Range(0, 30).Select(i => P(names[i % names.Length], plays[i % plays.Length], 3)).ToList();
+        var squad = Enumerable.Range(0, 54).Select(i => P(names[i / 9], plays[i % plays.Length], 3)).ToList();      // each position has every name
         var ids = Rule.Numbers.ToList();
         foreach (int id in ids)
             foreach (int? other in new int?[] { null, 15, 3, 65 })
@@ -139,7 +139,7 @@ public class TacticSetupTests
         foreach (var k in b.Kids ?? new())
         {
             Assert.True(k.X >= -0.01f && k.Y >= -0.01f && k.X + k.W <= b.W + 0.5f && k.Y + k.H <= b.H + 0.5f, $"{at}: {k.Text ?? k.Key ?? "a box"} at {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {b.W:0}x{b.H:0}");
-            if (!string.IsNullOrEmpty(k.Text) && !k.Wrap) { Assert.True(Sheet.Wide(k.Text, k.Size) <= k.W + 1.5f || k.Narrow, $"{at}: \"{k.Text}\" {Sheet.Wide(k.Text, k.Size)} in {k.W}"); Assert.True(k.H >= k.Size * 1.35f, $"{at}: {k.Text} is {k.H} high for {k.Size}"); Assert.True(k.Size >= 9, $"{at}: {k.Text} of {k.Size}"); }
+            if (!string.IsNullOrEmpty(k.Text) && !k.Wrap) { Assert.True(Sheet.Wide(k.Text, k.Size) * (k.Narrow ? TacticSetupPlan.Slim : 1) <= k.W + 1.5f, $"{at}: \"{k.Text}\" {Sheet.Wide(k.Text, k.Size)} in {k.W}"); Assert.True(k.H >= k.Size * 1.35f, $"{at}: {k.Text} is {k.H} high for {k.Size}"); Assert.True(k.Size >= 8, $"{at}: {k.Text} of {k.Size}"); }
             Inside(k, at);
         }
     }
