@@ -167,6 +167,11 @@ internal static class Fade
             try { CardCancel.Opened(panel, false, true); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }
             return;
         }
+        if (panel?.name == PickPlayer.Card)
+        {
+            try { PickPlayer.Opened(panel); Await(panel, PickPlayer.Ready); } catch (Exception e) { Out.Line("pickplayer: opening: " + Settings.FirstLine(e.Message)); }
+            return;
+        }
         bool roles = panel?.name == "PlayerInstructionRoleEditCard";
         if (!roles && panel?.name != "PlayerInstructionsCard") return;
         try { CardCancel.Opened(panel, roles); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }

@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: picking a player for a position, as one page (NOT YET SEEN IN GAME)
+
+Nathan on 0.32: "player selection screen needs work". Three drawings (Fm Skin/screens/tactics/player-v1 to v3): "If you won't use the space provided, make it narrower.", "The graph should be data analysis relevant to the position/role being chosen for", "It should use the cleaner outlier graphs but yes that's better".
+
+- **One page** (`playerselect.py`): the position with Cancel and "Pick <name>" at the top, the players at the left, the selected one at the right with the role, how well it suits, fitness, discipline, feet and suggested instructions. FM's seven tiles and its description of the role are gone.
+- **The list**: face, name and notes in one cell, ability in the role, positions, condition, sharpness, appearances, goals, rating, Pick; the same in a match. No round buttons: a click on a row selects. The cell for the name is written over FM's `PlayerRecommendedCell`, which only this table used.
+- **Pick** (`PickPlayer.cs`): FM takes two presses, the row and then Confirm in its assistant's panel. "Pick" does both: FM selects, and once its panel speaks of that player its own Confirm is pressed, never for another. The panel is moved out of sight, its words stand at the foot. If no Confirm can be found it comes back. Log: `pickplayer:`.
+- **The graph** (`PickData.cs`, `PickRule.cs`): Outlier's pizza of eight figures chosen by the role, ranked among the players of the position being filled, with the data score by the role's shares (Second Striker has its own now). Under 300 minutes: the role's key attributes. Log: `pickdata:`.
+- `PlayerSelectionCard` has a budget of its own (78 elements more than FM's, in place of tiles from other templates). `[Views] PickPlayer`.
+
 ## 25 Dec 2026: Create New Tactic says what each choice does (NOT YET SEEN IN GAME)
 
 Nathan on 0.32: "Better, tidying needed, and it should be clearer what each tactic does. Some formations load slower than others." Drawn (Fm Skin/screens/tactics/setup-v2), "Build it as drawn".
