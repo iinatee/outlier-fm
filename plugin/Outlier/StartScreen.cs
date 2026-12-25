@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Il2CppInterop.Runtime;
 using SI.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -32,7 +33,7 @@ internal static class StartScreen
     }
     private static void Leave()
     {
-        _round++; Bare(); foreach (var e in new[] { _pic, _facts, _games, _field }) try { e?.RemoveFromHierarchy(); } catch { }
+        _round++; Bare(); _swells.Clear(); _keep.Clear(); _sought = 0; foreach (var e in new[] { _pic, _facts, _games, _field }) try { e?.RemoveFromHierarchy(); } catch { }
         foreach (var t in new[] { _tex, _lastTex, _nextTex, _soft }) if (t != null) UnityEngine.Object.Destroy(t);
         _root = _pic = _facts = _games = _field = _mark = null; _tex = _lastTex = _nextTex = _soft = null; _seen = false; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
     }
@@ -55,6 +56,7 @@ internal static class StartScreen
             if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = StartNotes.FieldDots(); return got; }); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
             if (_pic != null) Move(now); else Ground(now);
+            Swell(now);
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
     }
@@ -100,6 +102,34 @@ internal static class StartScreen
     {
         float t = now - _picAt, on = Math.Clamp(t / Come, 0, 1); if (_pic.style.opacity.value != on) _pic.style.opacity = on;
         if (t > Drift + 1) return; float k = Math.Clamp(t / Drift, 0, 1), g = 1 + Grow * Mathf.Sin(k * Mathf.PI / 2); _pic.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1)));
+    }
+
+    // ---- the buttons grow under the mouse (Nathan 25 Dec 2026 18:32, on 0.33: "Exaggerate the selection blow up"). The style sheet has the same sizes, at once; here
+    // they come and go smoothly, on a value of the element itself, which goes before the sheet's
+    private sealed class Swelling { public VisualElement On; public IntPtr Of; public float Big, P, Shown = -1; public bool Over; }
+    private static readonly List<Swelling> _swells = new(); private static readonly List<object> _keep = new(); private static float _sought, _last;
+    private static void Swell(float now)
+    {
+        // FM fills its tiles some time after it opens the page
+        if (now - _from < 20 && now - _sought > 0.25f)
+        {
+            _sought = now; if (First(_root, "olr-career-button") is { } go && First(go, "olr-primary") is { } button) Add(go, button, StartNotes.ContinueBig);
+            var rows = UQueryExtensions.Query(_root).Class("layout-tile-base-container").ToList(); for (int i = 0; i < rows.Count; i++) Add(rows[i], rows[i], StartNotes.ChoiceBig);
+        }
+        float by = Math.Clamp(now - _last, 0, 0.05f); _last = now;
+        foreach (var s in _swells)
+        {
+            s.P = StartNotes.SwellStep(s.P, s.Over, by); float k = StartNotes.SwellSize(s.P, s.Big); if (k == s.Shown) continue;
+            s.Shown = k; s.On.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(k, k, 1)));
+        }
+    }
+    private static void Add(VisualElement under, VisualElement grows, float big)
+    {
+        foreach (var o in _swells) if (o.Of == under.Pointer) return;
+        var s = new Swelling { On = grows, Of = under.Pointer, Big = big }; _swells.Add(s);
+        Action<PointerEnterEvent> a = _ => s.Over = true; Action<PointerLeaveEvent> z = _ => s.Over = false;
+        var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a); var dz = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(z);
+        _keep.Add(a); _keep.Add(z); _keep.Add(da); _keep.Add(dz); under.RegisterCallback(da); under.RegisterCallback(dz);
     }
 
     // ---- the club's field, while there is no picture
