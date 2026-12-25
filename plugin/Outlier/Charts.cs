@@ -60,9 +60,9 @@ internal static class Charts
 
     private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
 
-    private static readonly Color Disc = Hex(0x0F151D);     // centre hub + gaps (--olr-deep)
-    private static readonly Color Track = Hex(0x1F2935);
-    private static readonly Color Even = Hex(0x8A95A5);     // FM grades it neither better nor worse
+    private static Color Disc => Hex(Olr.Well);     // centre hub + gaps (--olr-deep)
+    private static Color Track => Hex(Olr.Bar);
+    private static Color Even => Hex(Olr.Mute);     // FM grades it neither better nor worse
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
     private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
@@ -156,7 +156,7 @@ internal static class Charts
     // scale's bands: better = good, worse = low, slightly either way = the steps between, level = text white. The number
     // element is found once by its graded (saturated) colour and remembered, because after the first tint its colour is ours.
     private static readonly HashSet<IntPtr> ValueTexts = new();
-    private static readonly Color TintLevel = Hex(0xE3E8EE);
+    private static Color TintLevel => Hex(Olr.Text);
 
     private static Color Tint(Color32 g)
     {

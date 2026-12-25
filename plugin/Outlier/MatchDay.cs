@@ -305,7 +305,7 @@ internal static class MatchDay
         s.position = Position.Absolute; s.left = 0; s.top = top; s.width = w * k; s.height = h * k; if (!p.Speaks) s.opacity = 0;
         s.overflow = Overflow.Hidden;
         if (p.Card || p.Which == Box) p.Host.pickingMode = p.Card ? PickingMode.Ignore : PickingMode.Position;
-        else s.backgroundColor = Hex(p.Speaks ? MatchGrid.Shade : 0x0E141B);
+        else s.backgroundColor = Hex(p.Speaks ? MatchGrid.Shade : Olr.Deep);
         p.View = new ClubView("olr-match-day-view", Part, what => Clicked(p, what)) { Zoom = k };
         p.Host.Add(p.View.Root);
         ClubStage.Dress(p.Host);
@@ -816,7 +816,7 @@ internal static class MatchDay
     private static void Said(Page p, Reading r)
     {
         var f = r.F; bool talk = p.Which == Talk;
-        if (!r.After) { f.Score = talk && !r.Early && r.Goals.All(n => n >= 0) ? $"{r.Goals[0]:0} \u2013 {r.Goals[1]:0}" : ""; f.Stage = r.Late ? "Full-time" : r.Minute >= 90 ? "Before extra time" : "Half-time"; f.Over = r.Late; }
+        if (!r.After) { f.Score = talk && !r.Early && r.Goals.All(n => n >= 0) ? $"{r.Goals[0]:0} - {r.Goals[1]:0}" : ""; f.Stage = r.Late ? "Full-time" : r.Minute >= 90 ? "Before extra time" : "Half-time"; f.Over = r.Late; }
         var w = r.Now; f.Question = w.Question; f.Done = DayRule.Over(talk, w.Done, w.Finished); f.Turning = false;
         // (who asked stays when nothing more is asked)
         if (w.Asker.Is || !w.Done) { f.Asker = w.Asker; f.Paper = w.Paper; f.AskerSaid = w.Took; f.AskerLevel = w.Level; f.Asked = w.Asked; f.Of = w.Of; }

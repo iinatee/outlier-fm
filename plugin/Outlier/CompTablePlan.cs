@@ -22,7 +22,7 @@ internal static class CompTablePlan
 {
     internal const float MinW = 1980, MinH = 760, Left = 14, Top = 8, Right = 16, Gap = 16, DrawnW = 1386, Heads = 26, Key = 40;
     internal const int Most = 40;              // teams: more than that can't be read without scrolling
-    private const uint Num = 0xC9D2DC, Up = 0x7FD99A, Down = 0xF08A8D;
+    private const uint Num = Olr.Second, Up = Olr.GoodText, Down = Olr.BadText;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
     internal static bool Can(CompFacts f) => f.Table.Count is > 1 and <= Most;
 
@@ -154,7 +154,7 @@ internal static class CompTablePlan
     private static void Row(Bx b, TableFacts t, CompRow r, Columns c, int i, float row, int n, double[][] by)
     {
         float z = Math.Min(n < 25 ? 14 : 13, row * 0.66f), badge = Math.Min(n < 25 ? 22 : 17, row - 3), mid = row / 2;
-        if (r.Ours) { b.Fill = OurTeam; b.FillA = 0.12f; }
+        if (r.Ours) { b.Fill = UsMark; b.FillA = UsWash; }
         if (i > 0) Hair(b, 0, 0, b.W, 0.06f);
         if (ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 4, H = row, Fill = zone });
         At(b, 16, mid, 30, r.Pos > 0 ? r.Pos.ToString(Inv) : "", z, White, true);
@@ -175,10 +175,7 @@ internal static class CompTablePlan
         {
             float d = n < 25 ? 20 : 17, dh = Math.Min(d - 1, row - 3);
             for (int k = 0; k < r.Form.Length && k < 5; k++)
-            {
-                var chip = b.Add(new Bx { X = c.Form + k * (d + 4), Y = mid - dh / 2, W = d, H = dh, Round = 3, Fill = r.Form[k] switch { 'W' => 0x23854Au, 'L' => 0xA83A40u, _ => 0x4A5563u } });
-                chip.Add(new Bx { W = d, H = dh, Text = r.Form[k].ToString(), Size = 10.5f, Ink = White, Bold = true, Align = 0 });
-            }
+                Result(b, c.Form + k * (d + 4), mid - dh / 2, d, r.Form[k] switch { 'W' => 1, 'L' => -1, _ => 0 }, dh);
         }
         if (t.Near && !t.Data)
         {

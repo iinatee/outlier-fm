@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Outlier/Theme.cs" Link="Plugin/Theme.cs" />
+    <Compile Include="../Outlier/Olr.cs" Link="Plugin/Olr.cs" />
     <Compile Include="../Outlier/StartNotes.cs" Link="Plugin/StartNotes.cs" />
     <Compile Include="../Outlier/PngOut.cs" Link="Plugin/PngOut.cs" />
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />

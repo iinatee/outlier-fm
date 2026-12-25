@@ -299,7 +299,7 @@ internal abstract class MatchTool
         {
             if (((Vector2)at - d.From).magnitude < Far) return;
             d.On = true; var t = d.Tag = new VisualElement { name = "olr-" + Part + "-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
-            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(0x2C3D54);
+            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(Olr.Picked);
             q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 14f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
         }
         var all = p.Panel.worldBound; d.Tag.style.left = at.x - all.x + 14; d.Tag.style.top = at.y - all.y + 14; var o = At(p, at); string say = Over(d.Who, o.x, o.y) ?? "";

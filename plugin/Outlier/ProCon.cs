@@ -76,7 +76,7 @@ internal static class ProCon
                 var (title, note) = ProConRule.Words(shortly?.text, sentence?.text);
                 if (title == "") return null;
                 var whole = all.worldBound; bool pro = at.x < whole.center.x;      // pros left, cons right
-                return new Tip.Info { Rest = i.ToString(), Title = title, Note = note, Accent = KeyFindings.Hex(pro ? 0x4FD98Au : 0xFF8A96u), Below = pro ? whole : new Rect(whole.center.x + 8f, whole.y, whole.width / 2f, whole.height) };
+                return new Tip.Info { Rest = i.ToString(), Title = title, Note = note, Accent = KeyFindings.Hex(pro ? Olr.GoodText : Olr.BadText), Below = pro ? whole : new Rect(whole.center.x + 8f, whole.y, whole.width / 2f, whole.height) };
             }
             // FM makes the icons when it has them, and more of them for the next player
             float now = Time.realtimeSinceStartup;

@@ -147,7 +147,7 @@ internal static class Contracts
         var ps = _panel.style;
         ps.flexGrow = 1; ps.flexShrink = 1; ps.minHeight = 0; ps.alignSelf = Align.Stretch;
         ps.flexDirection = FlexDirection.Column;
-        ps.backgroundColor = Hex(0x141B24);
+        ps.backgroundColor = Hex(Olr.Well);
         Radius(_panel, 6);
         ps.paddingLeft = 12; ps.paddingRight = 12; ps.paddingTop = 10; ps.paddingBottom = 10;
         ps.marginTop = 4;
@@ -477,7 +477,7 @@ internal static class Contracts
 
     // column widths: name, age, ends, (five seasons share the rest), share of this season's bill
     private const float NameW = 290, AgeW = 48, EndsW = 118, ShareW = 128, RowH = 30;
-    private static readonly Color Gold = Hex(0xFFD60A), Seg = Hex(0x223040), SegCarried = Hex(0x1B2633), Accent = Hex(0x9DB9DA);
+    private static Color Gold => Hex(0xFFD60A); private static Color Seg => Hex(Olr.Lifted); private static Color SegCarried => Hex(Olr.Bar); private static Color Accent => Hex(Olr.Accent);
 
     private static VisualElement Cell(VisualElement row, float w, bool right)
     {
@@ -496,8 +496,7 @@ internal static class Contracts
     {
         var c = Cell(row, w, right);
         if (right) c.style.paddingRight = 8;
-        var l = Lbl(c, text, 10.5f, Muted, true);
-        l.style.letterSpacing = 0.8f;
+        ColLbl(c, text);
     }
 
     private static void DrawCaption()
@@ -507,8 +506,8 @@ internal static class Contracts
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
         accent.style.backgroundColor = Accent;
         _cap.Add(accent);
-        var t = Lbl(_cap, "WAGE TIMELINE", 12, Muted, true);
-        t.style.letterSpacing = 1.2f;
+        var t = HeadLbl(_cap, "WAGE TIMELINE");
+
         t.style.flexGrow = 1;
         string unit = _unit != "" ? " " + _unit : "";
         // FM's own club-wide figures beside ours (the timeline's totals are the listed players' only)
@@ -571,11 +570,11 @@ internal static class Contracts
                 var b = new VisualElement();
                 b.style.height = 16; b.style.paddingLeft = 6; b.style.paddingRight = 6; b.style.marginRight = 8; b.style.flexShrink = 0;
                 b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
-                b.style.backgroundColor = d.Renewed ? Hex(0x33475E) : Gold;
-                Radius(b, 3);
+                b.style.backgroundColor = d.Renewed ? Hex(Olr.Action) : Gold;
+                Radius(b, 4);
                 b.pickingMode = PickingMode.Ignore;
                 seg.Add(b);
-                Lbl(b, chip, 9.5f, d.Renewed ? Text : Deep, true).style.letterSpacing = 0.6f;
+                Lbl(b, chip, 9.5f, d.Renewed ? Text : Deep, true);
                 // the chip first, the wage after it at the right
                 var spacer = new VisualElement(); spacer.style.flexGrow = 1; spacer.pickingMode = PickingMode.Ignore;
                 seg.Insert(0, spacer);
@@ -635,8 +634,7 @@ internal static class Contracts
             var r = Row(_foot);
             r.style.height = 24; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 8; r.style.paddingRight = 8 + Gutter;
-            var l = Lbl(Cell(r, NameW + AgeW + EndsW, false), label, 10.5f, Muted, true);
-            l.style.letterSpacing = 0.8f;
+            ColLbl(Cell(r, NameW + AgeW + EndsW, false), label);
             return r;
         }
         void Value(VisualElement r, string text, Color col, bool bold = false)

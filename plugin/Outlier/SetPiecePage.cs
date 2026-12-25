@@ -15,8 +15,9 @@ internal static class SetPiecePage
 {
     private const string Kinds = "olr-sp-kinds", Attack = "olr-sp-att", Defend = "olr-sp-def", Mixed = "olr-sp-mixed", Ours = "olr-sp-ours", PopName = "olr-sp-pop";
     private const float Unsettled = 2f, Quick = 0.06f, Slow = 0.5f, Empty = 1.2f;
-    private static readonly Color Ink = KeyFindings.Hex(0xE3E8EE), Text = KeyFindings.Hex(0xC3CCD6), Soft = KeyFindings.Hex(0x8E9AA8), Head = KeyFindings.Hex(0xA9C6EA),
-        Rule = KeyFindings.Hex(0x222D39), Split = KeyFindings.Hex(0x2F3B4A), Edge = KeyFindings.Hex(0x5B6B7C), White = KeyFindings.Hex(0xFFFFFF);
+    private static Color Ink => KeyFindings.Hex(Olr.Text); private static Color Text => KeyFindings.Hex(Olr.Second); private static Color Soft => KeyFindings.Hex(Olr.Mute);
+    private static Color Head => KeyFindings.Hex(Olr.Accent); private static Color Rule => KeyFindings.Hex(Olr.Lifted); private static Color Split => KeyFindings.Hex(Olr.Rule);
+    private static Color Edge => KeyFindings.Hex(Olr.Dim); private static Color White => KeyFindings.Hex(Olr.White);
 
     private sealed class Page
     {
@@ -188,7 +189,7 @@ internal static class SetPiecePage
         foreach (var (what, n, of) in rows)
         {
             lines.Add(y);
-            Put(on, what, rx, y, rw - 180f, RowH, 14f, KeyFindings.Hex(0xAEB8C4)); Put(on, n, rx + rw - 180f, y, 60f, RowH, 17f, Ink, TextAnchor.MiddleRight, true);
+            Put(on, what, rx, y, rw - 180f, RowH, 14f, KeyFindings.Hex(Olr.Soft)); Put(on, n, rx + rw - 180f, y, 60f, RowH, 17f, Ink, TextAnchor.MiddleRight, true);
             Put(on, of, rx + rw - 112f, y + 1f, 112f, RowH, 13f, Soft); y += RowH;
         }
         if (rows.Count == 0) Put(on, "No data yet", rx, y, rw, RowH, 14f, Soft);
@@ -227,15 +228,15 @@ internal static class SetPiecePage
                 if (i == 0) p.MoveTo(at); else p.LineTo(at);
             }
             p.Stroke();
-            p.strokeColor = KeyFindings.Hex(0xDFE5EB); p.lineWidth = 3f; p.BeginPath(); p.MoveTo(new Vector2(w / 2f - 3.66f * k, 1.5f)); p.LineTo(new Vector2(w / 2f + 3.66f * k, 1.5f)); p.Stroke();
+            p.strokeColor = KeyFindings.Hex(Olr.Text); p.lineWidth = 3f; p.BeginPath(); p.MoveTo(new Vector2(w / 2f - 3.66f * k, 1.5f)); p.LineTo(new Vector2(w / 2f + 3.66f * k, 1.5f)); p.Stroke();
         }, g.Keep);
         string[] names = { "Near post", "Centre", "Far post" };
         for (int i = 0; i < 3; i++)
         {
             float mid = deep * 0.56f;
             Put(plot, big[i], i * u, mid - size, u, size * 1.3f, size, White, TextAnchor.MiddleCenter, true);
-            Put(plot, names[i], i * u, mid + 6f, u, 18f, 13f, KeyFindings.Hex(0xDBE2EA), TextAnchor.MiddleCenter);
-            if (small[i] != "") Put(plot, small[i], i * u, mid + 24f, u, 16f, 12f, KeyFindings.Hex(0xB4BEC9), TextAnchor.MiddleCenter);
+            Put(plot, names[i], i * u, mid + 6f, u, 18f, 13f, KeyFindings.Hex(Olr.Text), TextAnchor.MiddleCenter);
+            if (small[i] != "") Put(plot, small[i], i * u, mid + 24f, u, 16f, 12f, KeyFindings.Hex(Olr.Soft), TextAnchor.MiddleCenter);
         }
     }
 

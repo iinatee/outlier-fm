@@ -8,10 +8,10 @@ namespace Outlier;
 // MatchStage.cs puts them on its pages. In the menus' units.
 internal static class MatchNowPlan
 {
-    internal const uint Ground = 0x10171F, Rule = 0x2A3643, Title = 0xA9C6EA, Grass = 0x17212C, Chalk = 0x51606F, Text = 0xE3E8EE, Soft = 0xC3CCD6, Mute = 0x8E9AA8, Up = 0x17CF7A, Down = 0xEF5B57, Track = 0x1B2530, Card = 0xF1C40F;
+    internal const uint Ground = Olr.Well, Rule = Olr.Rule, Title = Olr.Accent, Grass = Olr.Tile, Chalk = Olr.EdgeStrong, Text = Olr.Text, Soft = Olr.Second, Mute = Olr.Mute, Up = Olr.Good, Down = Olr.Bad, Track = Olr.Bar, Card = Olr.Gold;
 
     // a heading's: in capitals, at its size
-    internal static float Caps(string s) => HomePlan.Slim(s.ToUpperInvariant(), 17.5f) + 2;
+    internal static float Caps(string s) => HomePlan.Slim(s.ToUpperInvariant(), Olr.HeadSize) + 2;
     // room for words that must not be cut: FM's letters come out a little wider here and there than reckoned
     internal static float Room(string s, float size, bool bold = false) => Sheet.Wide(s, size, bold) * 1.04f + 3;
 
@@ -32,7 +32,7 @@ internal static class MatchNowPlan
     // A part's heading, and what is said at its right end; the words at the right may change while it stands
     internal static Bx Head(Bx t, float x, float y, float w, string title, string right = null, string live = null, string go = null)
     {
-        t.Add(new Bx { X = x, Y = y, W = Math.Min(w, Caps(title)), H = 22, Text = title.ToUpperInvariant(), Size = 17.5f, Ink = Title, Bold = true, Narrow = true });
+        t.Add(new Bx { X = x, Y = y, W = Math.Min(w, Caps(title)), H = 22, Text = title.ToUpperInvariant(), Size = Olr.HeadSize, Ink = Title, Bold = true, Narrow = true });
         if (right == null) return null;
         float at = Caps(title) + 6;
         var r = t.Add(new Bx { X = x + at, Y = y + 1, W = w - at, H = 20, Text = right, Size = 13, Ink = Mute, Align = 1, Live = live });
@@ -55,10 +55,10 @@ internal static class MatchNowPlan
 
     internal static void Ball(IPen p, float x, float y, float r)
     {
-        p.Disc(x, y, r, 0xFFFFFF, 1);
+        p.Disc(x, y, r, Olr.White, 1);
         var v = new float[10]; for (int i = 0; i < 5; i++) { double a = Math.PI * (2 * i / 5.0 - 0.5); v[2 * i] = x + r * 0.42f * (float)Math.Cos(a); v[2 * i + 1] = y + r * 0.42f * (float)Math.Sin(a); }
-        p.Area(v, 0x14181D, 1);
-        for (int i = 0; i < 5; i++) { double a = Math.PI * (2 * i / 5.0 - 0.5); float c = (float)Math.Cos(a), s = (float)Math.Sin(a); p.Line(x + r * 0.42f * c, y + r * 0.42f * s, x + r * 0.95f * c, y + r * 0.95f * s, 0x14181D, 1, r * 0.13f); }
+        p.Area(v, Olr.Well, 1);
+        for (int i = 0; i < 5; i++) { double a = Math.PI * (2 * i / 5.0 - 0.5); float c = (float)Math.Cos(a), s = (float)Math.Sin(a); p.Line(x + r * 0.42f * c, y + r * 0.42f * s, x + r * 0.95f * c, y + r * 0.95f * s, Olr.Well, 1, r * 0.13f); }
     }
 
     // ---- where they played ------------------------------------------------------------------------------------------------------------------------------------
@@ -133,14 +133,14 @@ internal static class MatchNowPlan
                 foreach (string name in e.Other != "" && e.Kind == NowKind.Sub ? new[] { said, e.Who } : new[] { said })
                 {
                     float q = Room(name, 13, bold); bool after = Free(i, x + 13, x + 13 + q); if (!after && !Free(i, x - 13 - q, x - 13)) continue;
-                    float from = after ? x + 13 : x - 13 - q; t.Add(new Bx { X = from, Y = y - 10, W = q, H = 20, Text = name, Size = 13, Ink = bold ? 0xFFFFFFu : Text, Bold = bold, Align = (sbyte)(after ? -1 : 1) }); taken.Add((from - 6, from + q + 6)); there = true; break;
+                    float from = after ? x + 13 : x - 13 - q; t.Add(new Bx { X = from, Y = y - 10, W = q, H = 20, Text = name, Size = 13, Ink = bold ? Olr.White : Text, Bold = bold, Align = (sbyte)(after ? -1 : 1) }); taken.Add((from - 6, from + q + 6)); there = true; break;
                 }
                 // who scored is never left out: with others close beside him his name goes a line further in, where the bars make room (0.21.7: two goals of three without a name)
                 if (there || !bold || e.Who == "") continue;
                 float u = Room(said, 12, true) + 8, left = Math.Clamp(x - u / 2, 0, w - u); if (now > left - 4 && now < left + u + 4) left = now > x ? now - u - 4 : now + 4;
                 if (left < 0 || left + u > w || under.Any(k => left < k.To && left + u > k.From)) continue;
                 under.Add((left - 4, left + u + 4)); further = true;
-                last.Add(new Bx { X = left, Y = home ? y + 8.5f : y - 24.5f, W = u, H = 16, Fill = Ground, FillA = 0.88f, Round = 4 }); last.Add(new Bx { X = left, Y = home ? y + 8.5f : y - 24.5f, W = u, H = 16, Text = said, Size = 12, Ink = 0xFFFFFFu, Bold = true, Align = 0 });
+                last.Add(new Bx { X = left, Y = home ? y + 8.5f : y - 24.5f, W = u, H = 16, Fill = Ground, FillA = 0.88f, Round = 4 }); last.Add(new Bx { X = left, Y = home ? y + 8.5f : y - 24.5f, W = u, H = 16, Text = said, Size = 12, Ink = Olr.White, Bold = true, Align = 0 });
             }
             for (int i = 0; i < all.Count; i++)
             {
@@ -156,7 +156,7 @@ internal static class MatchNowPlan
     private static void Mark(Bx t, NowEvent e, float x, float y, float line)
     {
         const float s = 18;
-        if (e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen) t.Add(new Bx { X = x - 0.5f, Y = Math.Min(y, line), W = 1, H = Math.Abs(line - y), Fill = 0xFFFFFF, FillA = 0.6f });
+        if (e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen) t.Add(new Bx { X = x - 0.5f, Y = Math.Min(y, line), W = 1, H = Math.Abs(line - y), Fill = Olr.White, FillA = 0.6f });
         if (e.Kind is NowKind.Yellow or NowKind.Red) { t.Add(new Bx { X = x - 4.5f, Y = y - 6.5f, W = 9, H = 13, Fill = e.Kind == NowKind.Red ? Down : Card, Round = 2 }); return; }
         t.Add(new Bx { X = x - s / 2, Y = y - s / 2, W = s, H = s, Sig = e.Kind.ToString(), Draw = p =>
         {
@@ -292,8 +292,8 @@ internal static class MatchNowPlan
     internal static float Button(Bx t, float x, float y, string s, string does, bool main = false, float w = 0)
     {
         bool can = does != null; if (w == 0) w = Sheet.Wide(s, 14, true) + 20;
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = 30, Fill = can && main ? 0x3F6690u : 0x1D2632, Edge = can && main ? 0x55799Fu : 0x3A4757, Round = 5, Do = does, Lit = can });
-        b.Add(new Bx { X = -1, Y = -1, W = w, H = 30, Text = s, Size = 14, Ink = !can ? 0x667383u : main ? Sheet.White : Text, Bold = true, Align = 0 });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = 30, Fill = can && main ? Olr.Main : Olr.Bar, Edge = can && main ? 0x55799Fu : Olr.Edge, Round = 6, Do = does, Lit = can });
+        b.Add(new Bx { X = -1, Y = -1, W = w, H = 30, Text = s, Size = 14, Ink = !can ? Olr.Dim : main ? Sheet.White : Text, Bold = true, Align = 0 });
         return x + w;
     }
 }

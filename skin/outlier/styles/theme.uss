@@ -11,6 +11,9 @@
     --olr-raised-2: #25303E;    /* selected rows, popovers */
     --olr-hover: #2D3A4A;       /* hover, pressed */
 
+    --olr-glow: #1B2430;        /* the light on the page behind the panels, over deep (assets/olr-bd-wash.png) */
+    --olr-glow-load: #1E2835;   /* the same on the loading screens and the menu (olr-backdrop.png) */
+
     /* Text */
     --olr-text: #E3E8EE;        /* main text */
     --olr-soft: #A9B3C0;        /* secondary text */

@@ -14,7 +14,7 @@ internal static partial class FeedbackPlan
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
 
     private const float X0 = 17, Y0 = 4, Gap = 12, Low = 12, TopH = 84, Pad = 18, Body = 13.5f, Small = 12;
-    private const uint Said = 0xDCE3EB, BoardInk = 0x9DB9DA, FansInk = 0xFF5FAE, Stripe = 0xFFFFFF, Up = 0x3DBE5A, Down = 0xE5484D, Dark = 0x10161D;
+    private const uint Said = Olr.Text, BoardInk = Olr.Accent, FansInk = 0xFF5FAE, Stripe = Olr.White, Up = Olr.Good, Down = Olr.Bad, Dark = Olr.Well;
     private const string Silent = "No data yet.";
 
     internal static Bx Build(FeedbackFacts f, FeedbackView v, float w, float h)
@@ -54,7 +54,7 @@ internal static partial class FeedbackPlan
         if (!fans || smile == 0)
         {
             b.Draw = d => d.Disc(s / 2, s / 2, s / 2, c, 1);
-            b.Add(new Bx { W = s, H = s, Text = grade > 0 ? TransferPlan.Grade(grade.ToString(Inv)) : "\u2013", Size = (float)Math.Round(s * 0.4f, 1), Ink = ink, Bold = true, Align = 0 });
+            b.Add(new Bx { W = s, H = s, Text = grade > 0 ? TransferPlan.Grade(grade.ToString(Inv)) : "-", Size = (float)Math.Round(s * 0.4f, 1), Ink = ink, Bold = true, Align = 0 });
             return;
         }
         b.Draw = d =>
@@ -340,8 +340,8 @@ internal static partial class FeedbackPlan
                 if (wrap) Para(row, 108, 4, nw - 18, 42, m.Opp.Name, size, Txt, mid: true); else T(row, 108, 15, nw - 18, m.Opp.Name, size, Txt);
                 float hx = 108 + Math.Min(nw - 16, (wrap ? nw - 16 : Wide(m.Opp.Name, size) + 6));
                 T(row, hx, 15, 16, ha, 12.5f, Mute);
-                T(row, 258, 15, 74, m.Next ? Cut(m.When) : m.Score, m.Next ? 12 : Body, m.Next ? Soft : m.Went switch { 1 => Up, -1 => 0xF0676B, _ => Txt }, !m.Next);
-                if (m.Next) { T(row, 330, 15, 52, "\u2013", Body, Mute, false, 0); T(row, 386, 15, 78, "\u2013", Body, Mute, false, 0); }
+                T(row, 258, 15, 74, m.Next ? Cut(m.When) : m.Score, m.Next ? 12 : Body, m.Next ? Soft : m.Went switch { 1 => Up, -1 => Olr.Bad, _ => Txt }, !m.Next);
+                if (m.Next) { T(row, 330, 15, 52, "-", Body, Mute, false, 0); T(row, 386, 15, 78, "-", Body, Mute, false, 0); }
                 else { Mark(row, 330 + 12, rh / 2, 28, m.Board.Grade, false); Mark(row, 386 + 25, rh / 2, 28, m.Fans.Grade, true); }
             }
         }
@@ -574,7 +574,7 @@ internal static partial class FeedbackPlan
             Draw = d =>
             {
                 float[] Arc(double to) { int n = Math.Max(2, (int)Math.Ceiling(48 * to)); var q = new float[2 * n + 2]; for (int k = 0; k <= n; k++) { double a = (135 + 270 * to * k / n) * Math.PI / 180; q[2 * k] = g / 2 + 44 * (float)Math.Cos(a); q[2 * k + 1] = g / 2 + 44 * (float)Math.Sin(a); } return q; }
-                d.Path(Arc(1), 0x2A3542, 1, 10);
+                d.Path(Arc(1), Olr.Lifted, 1, 10);
                 if (of > 0.5) d.Path(Arc(of / 100), c, 1, 10);
             },
         });

@@ -62,8 +62,8 @@ internal static partial class FeedbackPlan
         T(b, w - vw, 1, vw, g.Value, 16, ink, true, 1);
         if (float.IsNaN(g.At)) { Hair(b, 0, 34, w); return; }
         float at = g.At, mean = g.Mean;
-        b.Add(new Bx { Y = 31, W = w, H = 7, Fill = 0x0C1219, Round = 3.5f });
-        b.Add(new Bx { Y = 31, W = Math.Max(7, w * at), H = 7, Fill = ink, Round = 3.5f });
+        b.Add(new Bx { Y = 31, W = w, H = 7, Fill = Olr.Deep, Round = 4 });
+        b.Add(new Bx { Y = 31, W = Math.Max(7, w * at), H = 7, Fill = ink, Round = 4 });
         if (!float.IsNaN(mean)) b.Add(new Bx { X = Math.Clamp(w * mean - 1, 0, w - 2), Y = 28, W = 2, H = 13, Fill = Txt });
     }
 
@@ -123,7 +123,7 @@ internal static partial class FeedbackPlan
         b.Draw = d =>
         {
             Sheet.Pitch(d, iw, ih);
-            void Man(float mx, float my) { d.Disc(mx, my, r + 1.5f, 0x10251F, 1); d.Disc(mx, my, r, 0xC4D6EA, 1); }
+            void Man(float mx, float my) { d.Disc(mx, my, r + 1.5f, 0x10251F, 1); d.Disc(mx, my, r, Olr.Second, 1); }
             if (lines == null) return;
             Man(iw * 0.06f, ih / 2);
             for (int k = 0; k < lines.Length; k++)
@@ -151,8 +151,8 @@ internal static partial class FeedbackPlan
         {
             var p = f.Posts[k]; float rh = ns[k], need = rh - 20, py = at + 10;
             if (k > 0) Hair(pl, 0, at, pi - (more ? 12 : 0));
-            var c = pl.Add(new Bx { X = Pad, Y = at + rh / 2 - 19, W = 38, H = 38, Fill = 0x2A3542, Round = 19 });
-            c.Add(new Bx { W = 38, H = 38, Text = p.Initials != "" ? p.Initials : FeedbackRule.Initials(p.Name), Size = 13, Ink = 0xC4D6EA, Bold = true, Align = 0 });
+            var c = pl.Add(new Bx { X = Pad, Y = at + rh / 2 - 19, W = 38, H = 38, Fill = Olr.Lifted, Round = 19 });
+            c.Add(new Bx { W = 38, H = 38, Text = p.Initials != "" ? p.Initials : FeedbackRule.Initials(p.Name), Size = 13, Ink = Olr.Second, Bold = true, Align = 0 });
             T(pl, tx, py, tw, p.Name == "" ? "A supporter" : p.Name, Body, Txt, true);
             Para(pl, tx, py + 22, tw, need - 22, p.Text, Body, Said);
             if (p.Likes != "") { Thumb(pl, pi - Pad - 58, at + rh / 2 - 8, true, 15); T(pl, pi - Pad - 40, at + rh / 2 - 10, 40, p.Likes, 12.5f, Soft, false, 1); }

@@ -27,8 +27,8 @@ internal static class LastMatch
     private const string Prefix = "olr-lm-", PlotName = "olr-lm-plot", SayName = "olr-lm-say", CapName = "olr-lm-cap";
     private const float Unsettled = 2f, Patient = 1.2f, Quick = 0.06f, Slow = 0.4f, Gone = 120f;
 
-    private static readonly Color Ground = Hex(0x17212C), Line = Hex(0x51606F), Rule = Hex(0x26313D), Soft = Hex(0x8E9AA8), Text = Hex(0xC3CCD6),
-        Strong = Hex(0xE3E8EE), Dot = Hex(0xFFFFFF), Ring = Hex(0x10171F);
+    private static Color Ground => Hex(Olr.Tile); private static Color Line => Hex(Olr.EdgeStrong); private static Color Rule => Hex(Olr.Lifted); private static Color Soft => Hex(Olr.Mute);
+    private static Color Text => Hex(Olr.Second); private static Color Strong => Hex(Olr.Text); private static Color Dot => Hex(Olr.White); private static Color Ring => Hex(Olr.Well);
 
     private sealed class G
     {
@@ -320,7 +320,7 @@ internal static class LastMatch
         if (there > 1) return false;                                          // FM hasn't placed them yet: all in one spot
         float k = MathF.Min(g.W / 105f, g.H / 68f), w = 105f * k, h = 68f * k;
         Apart(at, from, radius, bx + (g.W - w) / 2f, by + (g.H - h) / 2f, w, h);
-        var links = LastMatchPlan.Merge(from, g.Kind == "pass" || e.HideRareConnections); var ours = ClubTint.Ours.Mark; var ink = ClubInk.Contrast(ClubTint.Ours.MarkRgb, 0x14181D) >= 4.5 ? Ring : Dot;
+        var links = LastMatchPlan.Merge(from, g.Kind == "pass" || e.HideRareConnections); var ours = ClubTint.Ours.Mark; var ink = ClubInk.Contrast(ClubTint.Ours.MarkRgb, Olr.Well) >= 4.5 ? Ring : Dot;
         var plot = Plot(g, p =>
         {
             Lying(p, bx + (g.W - w) / 2f, by + (g.H - h) / 2f, w, h);
@@ -570,7 +570,7 @@ internal static class LastMatch
         {
             var dot = new VisualElement { pickingMode = PickingMode.Ignore };
             var s = dot.style; s.width = 10f; s.height = 10f; s.marginRight = 6f; s.marginLeft = i == 0 ? 0f : 16f; s.backgroundColor = i == 0 ? Ours : Theirs; s.flexShrink = 0f;
-            KeyFindings.Radius(dot, 5f);
+            KeyFindings.Radius(dot, 6);
             row.Add(dot);
             KeyFindings.Lbl(row, Name(g, i == 0 == home), 12.5f, Soft);
         }
@@ -713,7 +713,7 @@ internal static class LastMatch
         if (line == null)
         {
             line = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
-            var s = line.style; s.position = Position.Absolute; s.left = 0f; s.bottom = -8f; s.height = 1f; s.backgroundColor = Hex(0x2F3B4A);
+            var s = line.style; s.position = Position.Absolute; s.left = 0f; s.bottom = -8f; s.height = 1f; s.backgroundColor = Hex(Olr.Rule);
             at.hierarchy.Add(line);
         }
         line.style.width = w;
@@ -815,7 +815,7 @@ internal static class LastMatch
         var plot = Plot(g, p =>
         {
             Lying(p, x0, y0, w, high);
-            p.strokeColor = Hex(0x7F8D9C); p.lineWidth = 1f;
+            p.strokeColor = Hex(Olr.Mute); p.lineWidth = 1f;
             for (int i = 1; i < 3; i++) KeyFindings.Dashed(p, new Vector2(x0 + i * u, y0), new Vector2(x0 + i * u, y0 + high));
             for (int i = 0; i < 3; i++)
             {
@@ -893,7 +893,7 @@ internal static class LastMatch
             }
             p.strokeColor = Line; p.lineWidth = 1.2f;
             Edge(p, 0.6f, y0 + 0.6f, w - 1.2f, h - 1.2f); Edge(p, c - 20.16f * k, y0 + 0.6f, 40.32f * k, 16.5f * v); Edge(p, c - 9.16f * k, y0 + 0.6f, 18.32f * k, 5.5f * v);
-            p.strokeColor = Hex(0xDFE5EB); p.lineWidth = 3f; Ln(p, c - 3.66f * k, y0 + 1.5f, c + 3.66f * k, y0 + 1.5f);
+            p.strokeColor = Hex(Olr.Text); p.lineWidth = 3f; Ln(p, c - 3.66f * k, y0 + 1.5f, c + 3.66f * k, y0 + 1.5f);
         });
         for (int i = 0; i < 13; i++)
         {
@@ -977,7 +977,7 @@ internal static class LastMatch
     {
         var s = button.style; s.backgroundColor = new Color(0f, 0f, 0f, 0f); s.paddingLeft = 0f; s.paddingRight = 12f; s.paddingTop = 0f; s.paddingBottom = 0f; s.minWidth = 0f; s.height = 22f;
         s.borderTopWidth = 0f; s.borderBottomWidth = 0f; s.borderLeftWidth = 0f; s.borderRightWidth = 0f;
-        var colour = first ? Hex(0xA9C6EA) : Soft; s.color = colour;
+        var colour = first ? Hex(Olr.Accent) : Soft; s.color = colour;
         var t = Last(button); if (t != null) t.style.color = colour;
     }
 

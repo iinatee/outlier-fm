@@ -334,8 +334,7 @@ internal static class OppShape
         s.flexDirection = FlexDirection.Column;
         var cap = Row(_root);
         cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.flexShrink = 0;
-        var t = Lbl(cap, "EXPECTED LINE-UP", 14, Soft, true);
-        t.style.letterSpacing = 1.2f; t.style.flexGrow = 1;
+        var t = KeyFindings.HeadLbl(cap, "Expected line-up"); t.style.flexGrow = 1;
         _body = new VisualElement();
         _body.style.flexGrow = 1; _body.style.flexDirection = FlexDirection.Column;
         _root.Add(_body);
@@ -650,7 +649,7 @@ internal static class OppShape
     // ---- drawing --------------------------------------------------------------------------------------------------------
 
     // the column's sizes: OppPlan.Col (checked in tools/page-sim/tiles, opp_check.py "lineup", and OppPlanTests)
-    private static readonly Color KeyInk = Hex(0xF2C14E), Injury = Hex(0xE5484D), PitchGround = Hex(0x18232E), Marking = Hex(0xCDDAE8, 0.16f), NoClub = Hex(0x4A5A6E);
+    private static Color KeyInk => Hex(Olr.Gold); private static Color Injury => Hex(Olr.Bad); private static Color PitchGround => Hex(Olr.Bar); private static Color Marking => Hex(Olr.Second, 0.16f); private static Color NoClub => Hex(Olr.EdgeStrong);
 
     private static void Build(Facts f, float now)
     {
@@ -679,7 +678,7 @@ internal static class OppShape
         var (ph, shown) = Pitch(_rect.height, doubts != "", with.Count, without.Count);
         var pe = new VisualElement { name = "olr-opp-pitch" };
         pe.style.marginTop = PitchTop; pe.style.height = ph; pe.style.width = w; pe.style.flexShrink = 0;
-        pe.style.backgroundColor = PitchGround; Radius(pe, 5); pe.style.overflow = Overflow.Hidden;
+        pe.style.backgroundColor = PitchGround; Radius(pe, 6); pe.style.overflow = Overflow.Hidden;
         _body.Add(pe);
         float step = OppPlan.Step(ph);
         Paint(pe, (p, r) => Markings(p, r.width, r.height, OppPlan.Top + 1.55f * step), Keep);
@@ -750,7 +749,7 @@ internal static class OppShape
         var t = ClubTint.For(name);
         return t != null && t.Any ? t.Mark : NoClub;
     }
-    private static Color On(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 0.6f ? Hex(0x15181C) : Color.white;
+    private static Color On(Color c) => 0.299f * c.r + 0.587f * c.g + 0.114f * c.b > 0.6f ? Hex(Olr.Well) : Color.white;
 
     // The key men: those of the eleven FM's three leaders are
     private static void Keys(Facts f, List<Man> men)
@@ -792,12 +791,12 @@ internal static class OppShape
             lab.style.alignItems = Align.Center;
             lab.pickingMode = PickingMode.Ignore;
             var words = new VisualElement();
-            words.style.alignItems = Align.Center; words.style.maxWidth = a.Room; words.style.backgroundColor = PitchGround; Radius(words, 3);
+            words.style.alignItems = Align.Center; words.style.maxWidth = a.Room; words.style.backgroundColor = PitchGround; Radius(words, 4);
             words.pickingMode = PickingMode.Position;
             lab.Add(words);
             float room = a.Room;
             // never cut, never with dots: OppPlan gave it the room it needs
-            var nl = Lbl(words, m.Shown, a.Size, Hex(0xF1F4F7), true);
+            var nl = Lbl(words, m.Shown, a.Size, Hex(Olr.White), true);
             nl.style.height = OppPlan.NameLine; nl.style.whiteSpace = WhiteSpace.NoWrap; nl.style.flexShrink = 0; nl.style.unityTextAlign = TextAnchor.MiddleCenter;
             var kl = m.Line = Lbl(words, "", 11, Muted);
             m.Room = room;
@@ -840,7 +839,7 @@ internal static class OppShape
     private static VisualElement Cross()
     {
         var c = new VisualElement { pickingMode = PickingMode.Ignore };
-        c.style.width = 11; c.style.height = 11; Radius(c, 5.5f); c.style.backgroundColor = Injury;
+        c.style.width = 11; c.style.height = 11; Radius(c, 6); c.style.backgroundColor = Injury;
         foreach (var (x, y, cw, ch) in new[] { (4.75f, 2.5f, 1.5f, 6f), (2.5f, 4.75f, 6f, 1.5f) })
         {
             var b = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -937,7 +936,7 @@ internal static class OppShape
 
     private static Tip.Info ShapeTip(OppPlan.Shape s, bool ball, bool marked)
     {
-        var i = new Tip.Info { Title = s.Name + (ball ? " in possession" : " out of possession"), Accent = Hex(0x9DB9DA) };
+        var i = new Tip.Info { Title = s.Name + (ball ? " in possession" : " out of possession"), Accent = Hex(Olr.Accent) };
         i.Row("Minutes used", float.IsNaN(s.Min) ? "-" : s.Min.ToString("0", CultureInfo.InvariantCulture) + $"  ({Math.Round(s.Share * 100):0}%)");
         if (ball && !float.IsNaN(s.Starts)) i.Row("Matches started in it", s.Starts.ToString("0", CultureInfo.InvariantCulture));
         i.Row(ball ? "Clear-cut chances created" : "Clear-cut chances against them", float.IsNaN(s.Ccc) ? "-" : s.Ccc.ToString("0", CultureInfo.InvariantCulture));

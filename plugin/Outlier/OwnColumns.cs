@@ -82,7 +82,7 @@ internal static class OwnColumns
     private static readonly Dictionary<IntPtr, T> Tables = new();
     private static readonly Dictionary<IntPtr, (StreamedListView L, float At)> Bound = new();
     private const double Ms = 0.25;
-    private const uint SoftInk = 0x8A95A5;                          // --olr text of second rank, as FM's dash
+    private const uint SoftInk = Olr.Mute;                          // --olr text of second rank, as FM's dash
     private static OwnRule.Book _book;
     private static List<string> _fm;                                // FM's words for each of the book's views
     private static bool _on;

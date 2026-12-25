@@ -171,7 +171,7 @@ internal static partial class MatchGrid
     private static void Star(Bx page, BreakFacts r, float x, float y, float w, float h)
     {
         var n = r.Now; var m = r.Best; var t = Panel(page, "star", x, y, w, h, r.Star == m && m != null || !r.Settled ? "Player of the match" : "Highest rating"); float iw = w - 2; if (m == null) { Nothing(t, w, h, r.Settled ? "No ratings" : ""); return; }
-        const float bh = 98, pw = 72, ph = 80; var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); b.Add(new Bx { X = 12, Y = 9, W = pw, H = ph, Fill = 0x223040, Edge = 0x3A4757, Round = 5 }); b.Add(new Bx { X = 14, Y = 11 + (ph - pw) / 2, W = pw - 4, H = pw - 4, Face = m.P });
+        const float bh = 98, pw = 72, ph = 80; var b = t.Add(new Bx { Y = HeadH, W = iw, H = bh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); b.Add(new Bx { X = 12, Y = 9, W = pw, H = ph, Fill = Olr.Lifted, Edge = Olr.Edge, Round = 6 }); b.Add(new Bx { X = 14, Y = 11 + (ph - pw) / 2, W = pw - 4, H = pw - 4, Face = m.P });
         float nx = 12 + pw + 14, room = iw - 12 - nx; Icon(b, nx, 25, m.P); Called(b, nx + FaceIcon + 5, 25, room - FaceIcon - 5, m.P.Is ? m.P.Name : m.Says, 16, White); string did = Why(m); ReportPlan.Fit(b, nx, 36, room, ShapeRule.Within(did == "" ? n.Of(m.Home).Short : did, room, 11.5f), Body, Soft); Rating(b, nx + 42, 72, MarkOf(r, m), "mark");
         Hr(t, 12, HeadH + bh, iw - 24); Pie(t, r.Stage, m, new StageMan { Settled = true }, false, Rated(n), 0, HeadH + bh + 2, iw, h - 2 - HeadH - bh - 4, 8);
     }
@@ -192,15 +192,15 @@ internal static partial class MatchGrid
         int i = Math.Clamp(r.Tip, 0, r.Changes.Count - 1); var (off, on, why, offer, state) = r.Changes[i]; int before = r.Stage.Advice != "" ? Math.Max(1, r.Stage.AdviceOf) : 0, count = before + r.Changes.Count; var t = Panel(page, "advice", x, y, w, h, "Suggested changes", r.Early ? "Second half" : "Extra time"); float iw = w - 2, by = h - 2 - 28 - 8, rh = Math.Min(46, (by - HeadH - 6) / 2);
         foreach (var (m, words, k, act) in new[] { (off, why, 0, "Off"), (on, offer, 1, "On") })
         {
-            var b = t.Add(new Bx { Y = HeadH + k * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); float mid = rh / 2, face = Math.Min(30, rh - 8), nx = 12 + face + 9, aw = 26; Faced(b, 12, mid - face / 2, face, m, r.Now, 1.5f, k == 0 ? 0xEE5A5Fu : Good); T(b, iw - 12 - aw, mid - 9.5f, aw, act, 13, k == 0 ? 0xEE8A8Du : Good, false, 1);
+            var b = t.Add(new Bx { Y = HeadH + k * rh, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); float mid = rh / 2, face = Math.Min(30, rh - 8), nx = 12 + face + 9, aw = 26; Faced(b, 12, mid - face / 2, face, m, r.Now, 1.5f, k == 0 ? Olr.Bad : Good); T(b, iw - 12 - aw, mid - 9.5f, aw, act, 13, k == 0 ? Olr.BadText : Good, false, 1);
             Icon(b, nx, mid - 8, m.P); Called(b, nx + FaceIcon + 5, mid - 8, iw - 24 - aw - nx - FaceIcon - 5, m.Says, Body, White); ReportPlan.Fit(b, nx, mid + 0.5f, iw - 24 - aw - nx, words, 12.5f, Soft);
         }
-        if (state != "") T(t, 12, by + 3, 90, state, 14, state == "Set" ? Good : 0xEE9440); else Press(t, 12, by, "Swap", r.CanSwap ? $"swap:{off.No}:{on.No}" : null, true);
+        if (state != "") T(t, 12, by + 3, 90, state, 14, state == "Set" ? Good : Olr.Amber); else Press(t, 12, by, "Swap", r.CanSwap ? $"swap:{off.No}:{on.No}" : null, true);
         if (count < 2) return; int at = before + i; float ax = iw - 12 - 25 - 28; foreach (bool back in new[] { true, false }) { Arrow(t, ax, by, back, back ? at > 0 ? "tip:back" : null : at < count - 1 ? "tip:next" : null); ax += 28; } T(t, iw - 12 - 25 - 28 - 60, by + 4, 54, $"{at + 1} of {count}", 12.5f, Grey, false, 1);
     }
     private static void Arrow(Bx t, float x, float y, bool back, string act)
     {
-        var a = t.Add(new Bx { X = x, Y = y, W = 25, H = 28, Fill = 0x1F2B39, FillA = act != null ? 1 : 0.5f, Edge = 0x42556B, EdgeA = act != null ? 1 : 0.5f, Round = 4, Do = act, Lit = act != null }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, act != null ? 1 : 0.35f, 1.6f) });
+        var a = t.Add(new Bx { X = x, Y = y, W = 25, H = 28, Fill = Olr.Bar, FillA = act != null ? 1 : 0.5f, Edge = Olr.EdgeStrong, EdgeA = act != null ? 1 : 0.5f, Round = 4, Do = act, Lit = act != null }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, act != null ? 1 : 0.35f, 1.6f) });
     }
 
     // ---- what comes next ------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -211,7 +211,7 @@ internal static partial class MatchGrid
         if (r.Next.Is) { var b = t.Add(new Bx { Y = top, W = iw, H = rh }); Hr(b, 12, 0, iw - 24); Crest(b, 14, rh / 2, 26, r.Next); Club(b, 51, rh / 2 - 8, iw - 63, r.Next, Body, White); ReportPlan.Fit(b, 51, rh / 2 + 0.5f, iw - 63, MatchDayPlan.Joined(r.NextWhen, r.NextWhere), 12.5f, Soft); top += rh; }
         foreach (var (m, why, gone) in l)
         {
-            uint ink = gone ? 0xEE5A5Fu : 0xEE9440; var b = t.Add(new Bx { Y = top, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); float mid = rh / 2; Faced(b, 12, mid - 14, 28, m, r.Now, 1.5f, ink); Icon(b, 51, mid - 8, m.P); Called(b, 51 + FaceIcon + 5, mid - 8, iw - 68 - FaceIcon, m.Says, Body, White); ReportPlan.Fit(b, 51, mid + 0.5f, iw - 63, ShapeRule.Within(why, iw - 63, 11), 12.5f, ink); top += rh;
+            uint ink = gone ? Olr.Bad : Olr.Amber; var b = t.Add(new Bx { Y = top, W = iw, H = rh, Do = "man:" + m.Id, Lit = true }); Hr(b, 12, 0, iw - 24); float mid = rh / 2; Faced(b, 12, mid - 14, 28, m, r.Now, 1.5f, ink); Icon(b, 51, mid - 8, m.P); Called(b, 51 + FaceIcon + 5, mid - 8, iw - 68 - FaceIcon, m.Says, Body, White); ReportPlan.Fit(b, 51, mid + 0.5f, iw - 63, ShapeRule.Within(why, iw - 63, 11), 12.5f, ink); top += rh;
         }
         if (l.Count == 0) { var b = t.Add(new Bx { Y = top, W = iw, H = rh }); Hr(b, 12, 0, iw - 24); T(b, 12, rh / 2 - 9.5f, iw - 24, "No injuries, suspensions or fatigue", Body, Grey); }
     }
@@ -234,8 +234,8 @@ internal static partial class MatchGrid
         float dw = show.Max(g => DayRule.When(g.Day, same) is { Length: > 0 } d ? Room(d, 12.5f) : 0), ww = same ? 0 : show.Max(g => Room(Where(g), 12.5f)); if (dw > 0) dw += 4; if (!same && show.Max(g => Room(g.Opp.Brief != "" ? g.Opp.Brief : g.Opp.Name, Body - 1.5f)) > right - dw - ww - 66 - 14) ww = 0;       // where they were, only if it is beside every name
         for (int i = 0; i < count; i++)
         {
-            var g = show[i]; var b = t.Add(new Bx { Y = y + i * rh, W = w, H = rh }); Hr(b, 12, 0, w - 24); float mid = rh / 2; bool told = g.Result != 2; uint c = !told ? Nought : g.Result > 0 ? 0x3FC873u : g.Result < 0 ? 0xEC5A60u : 0xC9A33Au;
-            var q = b.Add(new Bx { X = 12, Y = mid - 9, W = 20, H = 18, Fill = c, Round = 3 }); T(q, 0, 0, 20, !told ? "" : g.Result > 0 ? "W" : g.Result < 0 ? "L" : "D", 12.5f, 0x0B1016, true, 0); T(b, right, mid - 9.5f, sw, g.Score, Body, White, true, 1); if (dw > 0) T(b, right - dw, mid - 9, dw - 4, DayRule.When(g.Day, same), 12.5f, Grey, false, 1);
+            var g = show[i]; var b = t.Add(new Bx { Y = y + i * rh, W = w, H = rh }); Hr(b, 12, 0, w - 24); float mid = rh / 2; bool told = g.Result != 2;
+            if (told) Result(b, 12, mid - 9, 20, g.Result, 18); else b.Add(new Bx { X = 12, Y = mid - 9, W = 20, H = 18, Fill = Nought, Round = Olr.Chip }); T(b, right, mid - 9.5f, sw, g.Score, Body, White, true, 1); if (dw > 0) T(b, right - dw, mid - 9, dw - 4, DayRule.When(g.Day, same), 12.5f, Grey, false, 1);
             Crest(b, 41, mid, 17, g.Opp); if (same) { T(b, 66, mid - 9.5f, right - dw - 72, w > 450 && g.Comp.Is ? $"{Where(g)}, {g.Comp.Name}" : Where(g), Body, Ink); continue; } if (ww > 0) T(b, right - dw - ww - 6, mid - 9, ww, Where(g), 12.5f, Grey); Club(b, 66, mid, right - dw - (ww > 0 ? ww + 12 : 6) - 66, g.Opp, Body);
         }
     }

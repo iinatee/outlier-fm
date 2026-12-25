@@ -22,7 +22,7 @@ internal static class MatchReports
         // a cup tie: no table, the last meetings in its place; and one of two who have never met
         foreach (bool over in new[] { false, true }) { var g = Facts(over); g.Now.Table.Clear(); g.Now.NoTable = true; g.Now.Scores.Clear(); g.Stage.Meetings.Clear(); if (over) g.Stage.Meetings.AddRange(Met()); yield return (over ? "break-cup" : "break-half-cup", Whole(g)); }
         // decided on penalties, and with an own goal
-        { var f = Facts(true); f.Now.Minute = 120; f.Now.Extra = true; f.Pens = (2, 4); f.Score = "1 \u2013 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Whole(f)); }
+        { var f = Facts(true); f.Now.Minute = 120; f.Now.Extra = true; f.Pens = (2, 4); f.Score = "1 - 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Whole(f)); }
         // as in the 0.22.0 match: goals four minutes apart, one of a man with two, long names, and one who went off in the 11th minute
         { var f = Facts(true); Close(f); yield return ("break-close", Whole(f, 860)); }
         static Bx Whole(BreakFacts r, float h = 883) { r.Line = BreakRule.Line(r.Called, "Euroborg", "Eredivisie", "9/10/2033"); var p = MatchGrid.Break(r, W, h); p.Fill = 0x2E4A35; return p; }
@@ -49,7 +49,7 @@ internal static class MatchReports
 
     internal static BreakFacts Facts(bool over)
     {
-        var f = MatchStages.Start(); var n = f.Now; var r = new BreakFacts { Stage = f, Over = over, Score = over ? "0 \u2013 2" : "0 \u2013 1", When = "Eredivisie at Euroborg, Sunday 9 October" }; n.Minute = over ? 90 : 45; MatchGrids.Bench(f);
+        var f = MatchStages.Start(); var n = f.Now; var r = new BreakFacts { Stage = f, Over = over, Score = over ? "0 - 2" : "0 - 1", When = "Eredivisie at Euroborg, Sunday 9 October" }; n.Minute = over ? 90 : 45; MatchGrids.Bench(f);
         double k = over ? 2.8 : 1.4; var inv = Sheet.Inv;
         foreach (var (s, marks) in new[] { (n.Home, Theirs), (n.Away, Ours) })
         {
@@ -88,7 +88,7 @@ internal static class MatchReports
     internal static void Close(BreakFacts r)
     {
         var n = r.Now; n.Events.Clear(); foreach (var (home, at, kind, who) in new[] { (false, 11, NowKind.Goal, "Amorim"), (false, 29, NowKind.Pen, "Capobianco"), (true, 57, NowKind.Goal, "Van der Laan"), (false, 61, NowKind.Goal, "Amorim"), (false, 63, NowKind.Goal, "Papastathopoulos"), (false, 90, NowKind.Goal, "Renzo") }) n.Events.Add(MatchStages.E(at, home, kind, who));
-        foreach (var (i, name) in new[] { (2, "Van der Laan"), (5, "Echchgraoui"), (7, "Norchayev") }) n.Home.Men[i].Shirt = name; n.Home.Men[2].Goals = 1; n.Home.Men[5].On = 54; n.Home.Men[5].Assists = 1; n.Away.Man(9).Goals = 2; r.Score = "1 \u2013 5";
+        foreach (var (i, name) in new[] { (2, "Van der Laan"), (5, "Echchgraoui"), (7, "Norchayev") }) n.Home.Men[i].Shirt = name; n.Home.Men[2].Goals = 1; n.Home.Men[5].On = 54; n.Home.Men[5].Assists = 1; n.Away.Man(9).Goals = 2; r.Score = "1 - 5";
     }
 
     // The team talk at half-time and after the match, and the interviews that follow it (MatchDays.Pages)

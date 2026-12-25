@@ -39,9 +39,10 @@ internal static class TransferHistory
     private const string InSwitch = "BindableSwitchElement_HasTransfersInList", OutSwitch = "BindableSwitchElement_HasTransferOutList";
     private const float HoldCap = 1.5f, AnswerCap = 0.9f, LateGap = 0.25f, FadeAfter = 0.2f, FontSize = 14f;
 
-    private static readonly Color Name = Hex(0xF1F4F8), ClubC = Hex(0xCDD5DE), Quiet = Hex(0x919EAE), None_ = Hex(0x5F6D7E),
-        Hair = Hex(0xE3E8EE, 0.05f), Rule = Hex(0xE3E8EE, 0.16f), Split = Hex(0xE3E8EE, 0.10f), Hover_ = Hex(0x26313F);
-    private const uint ClubInk = 0xCDD5DE, NameInk = 0xF1F4F8;
+    private static Color Name => Hex(Olr.White); private static Color ClubC => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Mute); private static Color None_ => Hex(Olr.Dim);
+    private static Color Hair => Hex(Olr.Text, 0.05f); private static Color Rule => Hex(Olr.Text, 0.16f); private static Color Split => Hex(Olr.Text, 0.10f);
+    private static Color Hover_ => Hex(Olr.Lifted);
+    private const uint ClubInk = Olr.Second, NameInk = Olr.White;
 
     private sealed class R
     {
@@ -780,7 +781,7 @@ internal static class TransferHistory
                 arrow.style.width = 8; arrow.style.height = 6; arrow.style.marginLeft = 5; arrow.style.flexShrink = 0;
                 Paint(arrow, (g, r) =>
                 {
-                    g.fillColor = Hex(0x9DB3CC);
+                    g.fillColor = Hex(Olr.Accent);
                     g.BeginPath();
                     float y0 = down ? r.yMin : r.yMax, y1 = down ? r.yMax : r.yMin;
                     g.MoveTo(new Vector2(r.xMin, y0)); g.LineTo(new Vector2(r.xMax, y0)); g.LineTo(new Vector2(r.center.x, y1));
@@ -890,7 +891,7 @@ internal static class TransferHistory
     private static Tip.Info Facts(Page p, R r)
     {
         var d = r.D;
-        var i = new Tip.Info { Title = d.Name, Accent = Hex(0x9DB9DA) };
+        var i = new Tip.Info { Title = d.Name, Accent = Hex(Olr.Accent) };
         if (!d.Loan)
         {
             if (d.Potential > d.Fee && d.Fee >= 0) i.Row("Fee with every add-on", Money(d.Potential * p.Factor, p.Sym));
@@ -911,7 +912,7 @@ internal static class TransferHistory
     private static Tip.Info AddOns(Page p, string title, List<Deal> deals)
     {
         double more = deals.Where(d => !d.Loan && d.Fee >= 0 && d.Potential > d.Fee).Sum(d => d.Potential - d.Fee) * p.Factor;
-        return more > 0 ? new Tip.Info { Title = title, Accent = Hex(0x9DB9DA) }.Row("Maximum add-ons outstanding", Money(more, p.Sym)) : null;
+        return more > 0 ? new Tip.Info { Title = title, Accent = Hex(Olr.Accent) }.Row("Maximum add-ons outstanding", Money(more, p.Sym)) : null;
     }
 
     private static void Figures(Page p)

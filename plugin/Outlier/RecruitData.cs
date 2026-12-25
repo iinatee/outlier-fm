@@ -34,10 +34,13 @@ internal static partial class RecruitData
     private static readonly string[] Tables = { "BindableSwitchElement-ClubTeam-IsShortlist", "BindableSwitchElement-NationalTeam-IsShortlist" };
     private const float Head = 28f, TitleH = 36f, Pad = 12f, RowPad = 6f, SideW = 522f, Gap = 14f, FieldH = 33f, FontSize = 15f;
 
-    private static readonly Color Ink = Hex(0xF1F4F8), Quiet = Hex(0xA9B4C2), Dim = Hex(0x8494A7), None_ = Hex(0x5F6D7E), Panel_ = Hex(0x171E27),
-        SideC = Hex(0x1A222D), Edge = Hex(0x46566A), Hair = Hex(0xE3E8EE, 0.07f), Rule = Hex(0xE3E8EE, 0.16f), Hover_ = Hex(0x222D3B), SelC = Hex(0x2C405A), Sel2C = Hex(0x222E3D),
-        On = Hex(0x3A5576), OnEdge = Hex(0x6A8DB5), Field = Hex(0x151C26), FieldEdge = Hex(0x35424F), Trough = Hex(0x0F151C), Heading = Hex(0xA9C1DE), Mark = Hex(0x9DB3CC);
-    private const uint NameInk = 0xF1F4F8, ClubInk = 0xCDD5DE;
+    private static Color Ink => Hex(Olr.White); private static Color Quiet => Hex(Olr.Soft); private static Color Dim => Hex(Olr.Mute); private static Color None_ => Hex(Olr.Dim);
+    private static Color Panel_ => Hex(Olr.Tile); private static Color SideC => Hex(Olr.Bar); private static Color Edge => Hex(Olr.EdgeStrong);
+    private static Color Hair => Hex(Olr.Text, 0.07f); private static Color Rule => Hex(Olr.Text, 0.16f); private static Color Hover_ => Hex(Olr.Lifted);
+    private static Color SelC => Hex(Olr.Picked); private static Color Sel2C => Hex(Olr.Lifted); private static Color On => Hex(Olr.EdgeStrong);
+    private static Color OnEdge => Hex(Olr.MainEdge); private static Color Field => Hex(Olr.Tile); private static Color FieldEdge => Hex(Olr.Edge);
+    private static Color Trough => Hex(Olr.Well); private static Color Heading => Hex(Olr.Accent); private static Color Mark => Hex(Olr.Accent);
+    private const uint NameInk = Olr.White, ClubInk = Olr.Second;
     private static readonly Color Clear = new(0, 0, 0, 0);
 
     // chosen, for the session (Open is kept in outlier.cfg)
@@ -368,7 +371,7 @@ internal static partial class RecruitData
         bool tight = _frame != null && _frame.layout.width < 1900;      // 16:9: smaller buttons, so the menus keep their words
         var sw = Row(_bar);
         sw.style.height = FieldH; sw.style.marginRight = tight ? 10 : 16; sw.style.flexShrink = 0; sw.style.overflow = Overflow.Hidden;
-        Border(sw, 1, Hex(0x4A5A6E)); Radius(sw, 4);
+        Border(sw, 1, Hex(Olr.EdgeStrong)); Radius(sw, 4);
         Half(sw, "Player Database", !Open, false);
         Half(sw, "Data", Open, true);
         if (!Open) return;
@@ -410,7 +413,7 @@ internal static partial class RecruitData
         l.style.whiteSpace = WhiteSpace.NoWrap;
         into.Add(b);
         if (on) return;
-        Tip.Hot(b, Raised, Hex(0x2A3748), Clear, Clear);
+        Tip.Hot(b, Raised, Hex(Olr.Rule), Clear, Clear);
         Slots.Click(b, () => { Open = data; if (!data) { _upAt = -1f; Kept("database"); } else if (_stood) Kept("data"); Show(); }, BarKeep);
     }
 
@@ -419,12 +422,12 @@ internal static partial class RecruitData
         var b = new VisualElement();
         b.style.height = FieldH; b.style.minWidth = min; b.style.paddingLeft = 10; b.style.paddingRight = 10; b.style.flexShrink = 0;
         b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
-        Color bg = on ? On : main ? Hex(0x3F6694) : Field, bd = on || main ? OnEdge : FieldEdge;
+        Color bg = on ? On : main ? Hex(Olr.Main) : Field, bd = on || main ? OnEdge : FieldEdge;
         b.style.backgroundColor = bg;
         Border(b, 1, bd); Radius(b, 4);
         Lbl(b, text, FontSize, on || main ? Color.white : Quiet).style.whiteSpace = WhiteSpace.NoWrap;
         into.Add(b);
-        Tip.Hot(b, bg, on ? Hex(0x456489) : main ? Hex(0x4A76AA) : Hex(0x223040), bd, on || main ? Hex(0x8FB4DE) : Hex(0x5A7090));
+        Tip.Hot(b, bg, on ? Hex(Olr.Main) : main ? Hex(0x4A76AA) : Hex(Olr.Lifted), bd, on || main ? Hex(Olr.Accent) : Hex(Olr.ActionEdge));
         if (click != null) Slots.Click(b, click, keep ?? BarKeep);
         return b;
     }
@@ -434,13 +437,13 @@ internal static partial class RecruitData
     {
         var b = Row(into);
         b.style.height = FieldH; b.style.width = width; b.style.alignItems = Align.Center; b.style.paddingLeft = 11; b.style.paddingRight = 9; b.style.marginRight = 8; b.style.flexShrink = 1; b.style.minWidth = 90;
-        b.style.backgroundColor = Hex(0x1D2632);
-        Border(b, 1, Hex(0x4A5A6E)); Radius(b, 4);
+        b.style.backgroundColor = Hex(Olr.Bar);
+        Border(b, 1, Hex(Olr.EdgeStrong)); Radius(b, 4);
         if (about != "") Lbl(b, about, FontSize, Quiet).style.whiteSpace = WhiteSpace.NoWrap;
         var v = Fill(Lbl(b, chosen, FontSize, Color.white));
         if (about != "") v.style.marginLeft = 6;
-        Arrow(b, true, Hex(0xC3CDD8), BarKeep);
-        Tip.Hot(b, Hex(0x1D2632), Hex(0x28374A), Hex(0x4A5A6E), Hex(0x7A92B4));
+        Arrow(b, true, Hex(Olr.Second), BarKeep);
+        Tip.Hot(b, Hex(Olr.Bar), Hex(Olr.Rule), Hex(Olr.EdgeStrong), Hex(Olr.MainEdge));
         Slots.Click(b, () => { bool same = _menu != null && _menuFor?.Pointer == b.Pointer; CloseMenu(); if (!same) open(b); }, BarKeep);
         return b;
     }
@@ -491,8 +494,8 @@ internal static partial class RecruitData
         var s = _menu.style;
         s.position = Position.Absolute; s.top = top; s.width = width;
         s.left = Math.Max(0, Math.Min(at.x, _root.layout.width - width - 4));
-        s.backgroundColor = Hex(0x212B38);
-        Border(_menu, 1, Hex(0x56687E)); Radius(_menu, 6);
+        s.backgroundColor = Hex(Olr.Lifted);
+        Border(_menu, 1, Hex(Olr.ActionEdge)); Radius(_menu, 6);
         _root.hierarchy.Add(_menu);
         return _menu;
     }
@@ -501,7 +504,7 @@ internal static partial class RecruitData
     {
         Floating(under, Math.Max(width, wide), out float top);
         _menu.style.paddingTop = 8; _menu.style.paddingBottom = 8;
-        var t = Lbl(_menu, title.ToUpperInvariant(), 13, Heading, true);
+        var t = HeadLbl(_menu, title.ToUpperInvariant());
         t.style.marginLeft = 14; t.style.marginBottom = 4;
         VisualElement into = _menu;
         float room = _root.layout.height - top - 86;
@@ -522,13 +525,13 @@ internal static partial class RecruitData
             l.style.marginRight = 10;
             if (c.Fact != "") Lbl(r, c.Fact, 13.5f, c.Able ? Dim : None_).style.whiteSpace = WhiteSpace.NoWrap;
             if (!c.Able) continue;
-            Tip.Hot(r, Clear, Hex(0x30415A), c.On ? Mark : Clear, Mark);
+            Tip.Hot(r, Clear, Hex(Olr.Picked), c.On ? Mark : Clear, Mark);
             Slots.Click(r, c.Do, MenuKeep);
         }
         if (foot == null) return;
         var f = Lbl(_menu, foot, 13, Dim);
         f.style.whiteSpace = WhiteSpace.Normal; f.style.marginTop = 6; f.style.paddingTop = 8; f.style.paddingLeft = 14; f.style.paddingRight = 14;
-        f.style.borderTopWidth = 1; f.style.borderTopColor = Hex(0x35424F);
+        f.style.borderTopWidth = 1; f.style.borderTopColor = Hex(Olr.Edge);
     }
 
     private static void Tick_(VisualElement into, bool on, bool able)
@@ -537,7 +540,7 @@ internal static partial class RecruitData
         b.pickingMode = PickingMode.Ignore;
         b.style.width = 16; b.style.height = 16; b.style.marginRight = 10; b.style.flexShrink = 0;
         b.style.backgroundColor = on ? Hex(0x5D8CC2) : Clear;
-        Border(b, 1.5f, on ? Hex(0x8FB4DE) : able ? Hex(0x7C8DA1) : None_); Radius(b, 3);
+        Border(b, 1.5f, on ? Hex(Olr.Accent) : able ? Hex(Olr.Mute) : None_); Radius(b, 4);
         into.Add(b);
         if (!on) return;
         Paint(b, (g, r) =>
@@ -938,7 +941,7 @@ internal static partial class RecruitData
         h.Add(mid);
         string score = w.Score < 0 ? "-" : w.Score.ToString(), of = _as == null ? "Data score" : "Score as " + _as.Short;
         float room = InnerW - 64 - 14 - 8 - Mathf.Max(Wide(score, 38, true), Wide(of, 13, false));
-        Clip(NameLink(mid, w.Raw, w.Name, Sized(w.Name, room, 23, true, 14, true), Color.white, true, 0xFFFFFF));
+        Clip(NameLink(mid, w.Raw, w.Name, Sized(w.Name, room, 23, true, 14, true), Color.white, true, Olr.White));
         Clip(Lbl(mid, w.Pos + (double.IsNaN(w.Age) ? "" : $" \u00b7 {Whole(w.Age)} years old") + (w.Listed ? " \u00b7 on a shortlist" : ""), FontSize, Quiet));
         var c = Row(mid);
         c.style.alignItems = Align.Center; c.style.height = 22;
@@ -1001,7 +1004,7 @@ internal static partial class RecruitData
 
         var t = Row(_side);
         t.style.marginTop = 12; t.style.height = 24; t.style.alignItems = Align.Center; t.style.flexShrink = 0;
-        Lbl(t, "SIMILAR PLAYERS", 14, Heading, true);
+        HeadLbl(t, "SIMILAR PLAYERS", Olr.HeadSize);
         Lbl(t, "most similar on these measures", 13, Dim).style.marginLeft = 10;
         if (alike.Count == 0) { Lbl(_side, "None in the leagues listed.", FontSize, Dim).style.marginTop = 6; return; }
         bool badge = InnerW < 460;      // 16:9: the club by its badge, so the names stay whole
@@ -1082,7 +1085,7 @@ internal static partial class RecruitData
         var ma = (RecruitStore.Man)a.Tag; var mb = (RecruitStore.Man)b.Tag;
         var t = Row(_side);
         t.style.height = 24; t.style.alignItems = Align.Center; t.style.flexShrink = 0;
-        Lbl(t, "COMPARE", 14, Heading, true);
+        HeadLbl(t, "COMPARE", Olr.HeadSize);
         Fill(Lbl(t, "click another row to swap the second player", 13, Dim)).style.marginLeft = 10;
 
         var hs = Row(_side);
@@ -1093,7 +1096,7 @@ internal static partial class RecruitData
             c.style.flexGrow = 1; c.style.flexBasis = 0; c.style.alignItems = Align.Center; c.style.overflow = Overflow.Hidden;
             hs.Add(c);
             Portrait(c, m, 52);
-            var n = NameLink(c, w.Raw, w.Name, Sized(w.Name, (InnerW - 12) / 2 - 4, w.Name.Length > 22 ? 15 : 18, true, name: true), Color.white, true, 0xFFFFFF);
+            var n = NameLink(c, w.Raw, w.Name, Sized(w.Name, (InnerW - 12) / 2 - 4, w.Name.Length > 22 ? 15 : 18, true, name: true), Color.white, true, Olr.White);
             n.style.marginTop = 4; n.style.whiteSpace = WhiteSpace.NoWrap; n.style.unityTextAlign = TextAnchor.MiddleCenter;
             Lbl(c, w.Pos + (double.IsNaN(w.Age) ? "" : $" \u00b7 {Whole(w.Age)}"), FontSize, Quiet);
             Lbl(c, w.Score < 0 ? "-" : w.Score.ToString(), 28, w.Score < 0 ? None_ : Band(w.Score), true);
@@ -1132,21 +1135,21 @@ internal static partial class RecruitData
             {
                 var c = new VisualElement();
                 c.style.width = 34; c.style.height = Math.Min(20, rh - 3); c.style.marginLeft = 4; c.style.marginRight = 4; c.style.justifyContent = Justify.Center; c.style.flexShrink = 0;
-                Radius(c, 3);
+                Radius(c, 4);
                 if (w.P[i] >= 0) c.style.backgroundColor = Band(w.P[i]);
                 r.Add(c);
-                Lbl(c, w.P[i] < 0 ? "-" : w.P[i].ToString(), 14, w.P[i] < 0 ? Dim : Hex(0x10161E), true).style.unityTextAlign = TextAnchor.MiddleCenter;
+                Lbl(c, w.P[i] < 0 ? "-" : w.P[i].ToString(), 14, w.P[i] < 0 ? Dim : Hex(Olr.Well), true).style.unityTextAlign = TextAnchor.MiddleCenter;
             }
             void Bar_(Who w, bool mirrored)
             {
                 var c = new VisualElement();
                 c.style.width = bar; c.style.height = 5; c.style.flexShrink = 0; c.style.backgroundColor = Trough; c.style.flexDirection = mirrored ? FlexDirection.RowReverse : FlexDirection.Row;
-                Radius(c, 2.5f);
+                Radius(c, 2);
                 r.Add(c);
                 if (w.P[i] < 0) return;
                 var f = new VisualElement();
                 f.style.width = Math.Max(3, bar * w.P[i] / 100f); f.style.height = 5; f.style.backgroundColor = Band(w.P[i]);
-                Radius(f, 2.5f);
+                Radius(f, 2);
                 c.Add(f);
             }
             Fig(a, TextAnchor.MiddleRight); Chip(a); Bar_(a, false);

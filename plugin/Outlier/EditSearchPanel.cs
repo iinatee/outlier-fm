@@ -26,7 +26,7 @@ internal static class EditSearchPanel
 {
     private const float FoundW = 730f, FoundRow = 28f, FoundFoot = 28f, StepMs = 1.0f;
     private const int FoundMost = 10;
-    private static readonly Color Clear = new(0, 0, 0, 0), Mark = Hex(0x8FB4DE), Name_ = Hex(0xC3CDD8), Quiet = Hex(0x93A1B2), Used_ = Hex(0x7E8DA0), Back = Hex(0x212B38), Edge = Hex(0x56687E), Field = Hex(0x4A5A6E);
+    private static Color Clear => new(0, 0, 0, 0); private static Color Mark => Hex(Olr.Accent); private static Color Name_ => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Mute); private static Color Used_ => Hex(Olr.Mute); private static Color Back => Hex(Olr.Lifted); private static Color Edge => Hex(Olr.ActionEdge); private static Color Field => Hex(Olr.EdgeStrong);
 
     // ---- a list of lines that is made once ----
 
@@ -53,8 +53,8 @@ internal static class EditSearchPanel
             Array.Fill(_of, -1); Array.Fill(_tall, 1);
             var s = Box.style;
             s.position = Position.Absolute; s.width = cols * w; s.height = rows * h;
-            _on = Bar(Hex(0x2C3D54), Mark); _on.pickingMode = PickingMode.Ignore;
-            _bar = Bar(Hex(0x30415A), Mark); _bar.AddToClassList("HasSIClickable");          // the hand is over a line, not between two
+            _on = Bar(Hex(Olr.Picked), Mark); _on.pickingMode = PickingMode.Ignore;
+            _bar = Bar(Hex(Olr.Picked), Mark); _bar.AddToClassList("HasSIClickable");          // the hand is over a line, not between two
             // one listener each for the whole list, for as long as FM runs
             Listen<PointerMoveEvent>(e => Light(At(e.position)));
             Listen<PointerLeaveEvent>(_ => Light(-1));
@@ -315,7 +315,7 @@ internal static class EditSearchPanel
             float top = fit.At switch { EditSearchRule.Stand.Under => b.yMax + EditSearchRule.Gap, EditSearchRule.Stand.Over => b.yMin - EditSearchRule.Gap - fit.High, _ => page.y + 4f };
             Put(_panel, page.x, top, fit.Wide, fit.High);
             var line = new VisualElement { pickingMode = PickingMode.Ignore };
-            line.style.position = Position.Absolute; line.style.backgroundColor = Hex(0x35424F);
+            line.style.position = Position.Absolute; line.style.backgroundColor = Hex(Olr.Edge);
             Put(line, EditSearchRule.RailW + 1.5f * EditSearchRule.Pad, 0, 1, fit.High - 2f);
             _panel.Add(line);
             _rail = new Lines(1, _blocks.Count + Extra, EditSearchRule.RailW, EditSearchRule.RailRow, EditSearchRule.Size, Group, 34f, 12f);
@@ -392,7 +392,7 @@ internal static class EditSearchPanel
         Border(box, 1, Field); Radius(box, 4);
         var ring = new VisualElement { pickingMode = PickingMode.Ignore }; var s = ring.style;
         s.position = Position.Absolute; s.left = 11; s.top = 8; s.width = 11; s.height = 11;
-        Border(ring, 1.6f, Quiet); Radius(ring, 5.5f);
+        Border(ring, 1.6f, Quiet); Radius(ring, 6);
         var stem = new VisualElement { pickingMode = PickingMode.Ignore }; s = stem.style;
         s.position = Position.Absolute; s.left = 19.5f; s.top = 19.5f; s.width = 6; s.height = 1.8f; s.backgroundColor = Quiet;
         s.rotate = new Rotate(new Angle(45f, AngleUnit.Degree));

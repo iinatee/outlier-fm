@@ -14,13 +14,14 @@ using Outlier;
 //   args 3, 4 and 5: only the pages whose name begins so; the room the opposition report is given (default his page's)
 // PICTURES: a folder of pictures for the faces and badges (a Named's Ref is a file's name there).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-string to = args[0], pics = args.Length > 1 ? args[1] : null;
+string to = args[0], pics = args.Length > 1 && args[1] != "" ? args[1] : null;
 Directory.CreateDirectory(to);
-Theme.Learn(Theme.Own.Neutral.Concat(Theme.Own.Accent)); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)
-string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
+Theme.LearnOwn(); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)
+string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with (more than one: commas between)
+Sheet.UsMark = Sheet.UsInk = 0xE9C41F;               // ClubTint sets them in the game: the previews' club is Roda JC
 foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Presses.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()).Concat(MatchNows.Pages()).Concat(MatchShapes.Pages()).Concat(MatchPenalties.Pages()).Concat(MatchOpposition.Pages()).Concat(MatchStages.Pages()).Concat(MatchGrids.Pages()).Concat(MatchGrids.More()).Concat(MatchGrids.Wides()).Concat(MatchGrids.Beside()).Concat(MatchReports.Pages()).Concat(MatchReports.Out()).Concat(LastMatches.Pages()).Concat(Prefs.Pages()))
 {
-    if (only != null && !name.StartsWith(only)) continue;
+    if (only != null && !only.Split(',').Any(o => name.StartsWith(o))) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
     var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px'>");
     Html(html, page, pics);
@@ -47,7 +48,7 @@ static void Html(StringBuilder o, Bx b, string pics)
 {
     var s = new StringBuilder($"left:{b.X}px;top:{b.Y}px;width:{b.W}px;height:{b.H}px;");
     bool chosen = b != Look.Page && b.Pick != null && Look.Pick?.Contains(b.Pick) == true;
-    if (chosen) s.Append("background:#2B3D52;box-shadow:inset 3px 0 #F0479E;");
+    if (chosen) s.Append("background:#2B3D52;box-shadow:inset 3px 0 #9DB9DA;");
     else if (b.Fill is { } f) s.Append($"background:{C(f, b.FillA)};");
     if (b.Edge is { } e) s.Append($"border:1px solid {C(e, b.EdgeA)};");
     if (b.Round > 0) s.Append($"border-radius:{b.Round}px;");
@@ -64,7 +65,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Shirt is { Pic: not null } own) o.Append($"<img class=c src='{pics}/{own.Pic}.png'>");
     else if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Stars.Known) for (int i = 0; i < 5; i++) o.Append($"<svg class=star style='position:absolute;left:{i * 14}px;top:0' width=16 height=16 viewBox='0 0 16 16'>{Look.Star(b.Stars.Class(i))}</svg>");
-    if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#7EA3CC" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#202B38")};border-radius:4px'><span style='text-align:center;font-size:15.5px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
+    if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#6F93BD" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#1D2632")};border-radius:4px'><span style='text-align:center;font-size:15.5px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Text != null)
         o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" + (b.Mid ? ";height:auto;top:50%;transform:translateY(-50%)" : "") : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");

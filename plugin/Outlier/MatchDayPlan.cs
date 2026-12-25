@@ -13,7 +13,7 @@ internal static class MatchDayPlan
     internal const int News = 0, Talk = 1, Interview = 2;
     internal const float MinW = 1676, MinH = 830, Side = 20, Gap = 14, Top = 10, Foot = 14;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
-    internal const uint Ground = 0x131A23, Dark = 0x0B1016, Raised = 0x1D2632, Rim = 0x2F3B49, Good = 0x6FE0A2, Amber = 0xF59A2F;
+    internal const uint Ground = Olr.Well, Dark = Olr.Deep, Raised = Olr.Bar, Rim = Olr.Rule, Good = Olr.GoodText, Amber = Olr.Amber;
     private static float R(float v) => (float)Math.Round(v);
 
     internal static Bx Build(DayFacts f, float w, float h)
@@ -46,7 +46,7 @@ internal static class MatchDayPlan
             if (cards)
             {
                 float cx = rx + 28 + sw + 8;
-                foreach (var (n, ink) in new[] { (f.Yellows, 0xF2D43Au), (f.Reds, Loss) })
+                foreach (var (n, ink) in new[] { (f.Yellows, Olr.Gold), (f.Reds, Loss) })
                 {
                     t.Add(new Bx { X = cx, Y = ry + 3, W = 10, H = 14, Fill = ink, Round = 2 });
                     T(t, cx + 15, ry, Wide(n, z) + 2, n, z, Txt);
@@ -85,19 +85,19 @@ internal static class MatchDayPlan
     // What the odds say, in both clubs' colours
     private static void Chances(Bx t, DayFacts f, int[] p, float x, float y, float w, float h)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x3A4757, Round = 5, TipTitle = "Win probability", Tip = new() { ($"{f.Home.H.Team.Name} win", p[0] + "%"), ("Draw", p[1] + "%"), ($"{f.Away.H.Team.Name} win", p[2] + "%") } });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Edge, Round = 6, TipTitle = "Win probability", Tip = new() { ($"{f.Home.H.Team.Name} win", p[0] + "%"), ("Draw", p[1] + "%"), ($"{f.Away.H.Team.Name} win", p[2] + "%") } });
         float a = Math.Clamp(w * p[0] / 100f, 46, w - 150), c = Math.Clamp(w * p[2] / 100f, 46, w - 104 - a);
         var (h1, i1) = Colours(f.Home); var (h2, i2) = Colours(f.Away);
         if (HomePlan.Apart(h1, h2) < 60) (h2, i2) = (i2, h2);
-        b.Add(new Bx { W = a, H = h, Fill = h1, Round = 5 }); b.Add(new Bx { X = a - 6, W = 6, H = h, Fill = h1 });
-        b.Add(new Bx { X = w - c, W = c, H = h, Fill = h2, Round = 5 }); b.Add(new Bx { X = w - c, W = 6, H = h, Fill = h2 });
+        b.Add(new Bx { W = a, H = h, Fill = h1, Round = 6 }); b.Add(new Bx { X = a - 6, W = 6, H = h, Fill = h1 });
+        b.Add(new Bx { X = w - c, W = c, H = h, Fill = h2, Round = 6 }); b.Add(new Bx { X = w - c, W = 6, H = h, Fill = h2 });
         T(b, 10, 4, a - 14, p[0] + "%", 12.5f, Ink(h1, i1), true);
         T(b, a, 4, w - a - c, $"Draw {p[1]}%", 12.5f, Txt, true, 0);
         T(b, w - c + 4, 4, c - 14, p[2] + "%", 12.5f, Ink(h2, i2), true, 1);
     }
 
     // What a side wears today, and what can be read on it
-    internal static (uint Back, uint Fore) Colours(DaySide s) => (s.Back ?? s.H.One ?? 0x44586E, s.Fore ?? s.H.Two ?? White);
+    internal static (uint Back, uint Fore) Colours(DaySide s) => (s.Back ?? s.H.One ?? Olr.EdgeStrong, s.Fore ?? s.H.Two ?? White);
     internal static uint Ink(uint on, uint wish) => ClubInk.Contrast(on, wish) >= 3 ? wish : ClubInk.Contrast(on, White) >= ClubInk.Contrast(on, Dark) ? White : Dark;
 
     internal static void Number(Bx p, float x, float y, float w, float h, int no, DaySide s, float size)
@@ -353,7 +353,7 @@ internal static class MatchDayPlan
 
     internal static void Grass(IPen p, float w, float h, bool up)
     {
-        const int n = 12; const uint line = 0xFFFFFF; const float a = 0.3f, th = 1.5f, e = 8;
+        const int n = 12; const uint line = Olr.White; const float a = 0.3f, th = 1.5f, e = 8;
         for (int i = 0; i < n; i++) { uint c = i % 2 == 0 ? 0x1F4B3Au : 0x1B4435u; if (up) p.Rect(0, h * i / n, w, h / n + 0.6f, c, 1); else p.Rect(w * i / n, 0, w / n + 0.6f, h, c, 1); }
         p.Path(new[] { e, e, w - e, e, w - e, h - e, e, h - e }, line, a, th, true);
         if (up)
@@ -482,14 +482,6 @@ internal static class MatchDayPlan
         return all.GetRange(Math.Clamp(from, 0, all.Count - most), most);
     }
 
-    private static readonly uint[] Results = { 0xEC5A60, 0xC9A33A, 0x3FC873 };
-    private static void Result(Bx b, float x, float mid, float d, int r)
-    {
-        if (r is not (1 or 0 or -1)) return;
-        var q = b.Add(new Bx { X = x, Y = mid - d / 2, W = d, H = d, Fill = Results[r + 1], Round = 4 });
-        T(q, 0, (d - 17) / 2, d, r > 0 ? "W" : r < 0 ? "L" : "D", 12, Dark, true, 0);
-    }
-
     private static void Met(Bx page, DayFacts f, float x, float y, float w, float h, int most, float row)
     {
         var t = Tile2(page, "met", x, y, w, h, "Last meetings", DayRule.Meetings(f.Meetings));
@@ -499,7 +491,7 @@ internal static class MatchDayPlan
         {
             var g = f.Meetings[i];
             var b = t.Add(new Bx { X = 14, Y = HeadH + 5 + i * row, W = w - 30, H = row, TipTitle = Joined(g.Comp.Name, DayRule.When(g.Day)), Tip = new() { ("Score", DayRule.Score(g)) } });
-            Result(b, 0, row / 2, 20, g.Result);
+            if (g.Result != 2) Result(b, 0, row / 2 - 10, 20, g.Result);
             T(b, 30, row / 2 - 9.5f, 88, DayRule.When(g.Day), 13, Soft);
             T(b, 122, row / 2 - 9.5f, 90, g.Neutral ? "Neutral" : g.Home ? "Home" : "Away", 13, Soft);
             T(b, w - 30 - 90, row / 2 - 9.5f, 90, DayRule.Score(g), 13.5f, White, true, 1);

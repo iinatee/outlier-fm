@@ -11,7 +11,7 @@ namespace Outlier;
 internal static class RecruitDraw
 {
     internal const float MinW = 1980, MinH = 800, Left = 14, Top = 12, Space = 12, StripH = 58, Pad = 14;
-    internal const uint Pink = 0xF0479E, Thin = 0x232D39, Picked = 0x2B3D52, Chip = 0x33475E, Main = 0x3F6690, Frame = 0x3F4E60, Amber = 0xF3B23C, Accented = 0x9DB9DA, Ours = 0xF6DD3B;
+    internal const uint Chosen = Olr.Accent, Thin = Olr.Lifted, Picked = Olr.Picked, Chip = Olr.Action, Main = Olr.Main, Frame = Olr.Edge, Amber = Olr.Amber, Accented = Olr.Accent;
 
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
 
@@ -36,30 +36,33 @@ internal static class RecruitDraw
 
     // ---- boxes -----------------------------------------------------------------------------------------------------------------------
 
-    // A tile with its heading inside, as drawn: no bar
+    // A tile with its heading in the bar every page's have
     internal static Bx Panel(Bx page, string key, float x, float y, float w, float h, string title, string sub = null, int count = -1)
     {
         var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Tile, Edge = Edge, Round = 8 });
         if (title == null) return t;
-        float at = Pad + Head2(t, Pad, 12, title);
-        if (count >= 0) at = Badge(t, at + 4, 24, count.ToString(Inv));
-        if (sub != null) T(t, at + 8, 15, w - at - 24, sub, 13, Soft);
+        float at = Pad + Headed(t, w, title);
+        if (count >= 0) at = Badge(t, at + 4, HeadH / 2 - 0.5f, count.ToString(Inv));
+        if (sub != null) T(t, at + 8, 9, w - at - 24, sub, 13, Soft);
         return t;
     }
+    // The bar and the heading in it; returns the heading's width
+    internal static float Headed(Bx t, float w, string title) { Band(t, w - 2, HeadH); return Head2(t, Pad, 7.5f, title); }
     // A heading; returns its width
     internal static float Head2(Bx p, float x, float y, string s)
     {
-        float w = Wide(s, 17, true) * 0.86f + 6;                 // FM's condensed face at this size: 0.74 to 0.81 of the other in the game (Nathan's pictures, 23 Dec: at 0.76, "What to Sort O…")
-        p.Add(new Bx { X = x, Y = y, W = w, H = 25, Text = s, Size = 17, Ink = White, Bold = true, Narrow = true });
+        s = s.ToUpperInvariant();
+        float w = Wide(s, 16, true) * 0.86f + 6;                 // FM's condensed face at this size: 0.74 to 0.81 of the other in the game (Nathan's pictures, 23 Dec: at 0.76, "What to Sort O…")
+        p.Add(new Bx { X = x, Y = y, W = w, H = 23, Text = s, Size = Olr.HeadSize, Ink = Head, Bold = true, Narrow = true });
         return w;
     }
-    internal static void Head3(Bx p, float x, float y, float w, string s) => p.Add(new Bx { X = x, Y = y, W = w, H = 20, Text = s.ToUpperInvariant(), Size = 13.5f, Ink = Head, Bold = true, Narrow = true });
+    internal static void Head3(Bx p, float x, float y, float w, string s) => p.Add(new Bx { X = x, Y = y, W = w, H = 20, Text = s.ToUpperInvariant(), Size = Olr.SubSize, Ink = Head, Bold = true, Narrow = true });
     // A number in a round end box; returns its right edge
     internal static float Badge(Bx p, float x, float mid, string s)
     {
         float w = Wide(s, 12) + 16;
-        var b = p.Add(new Bx { X = x, Y = mid - 9, W = w, H = 18, Fill = 0x2B394A, Round = 9 });
-        b.Add(new Bx { W = w, H = 18, Text = s, Size = 12, Ink = 0xD5DEEA, Align = 0 });
+        var b = p.Add(new Bx { X = x, Y = mid - 9, W = w, H = 18, Fill = Olr.Rule, Round = 9 });
+        b.Add(new Bx { W = w, H = 18, Text = s, Size = 12, Ink = Olr.Text, Align = 0 });
         return x + w;
     }
     internal static void Label(Bx p, float x, float y, float w, string s, sbyte align = -1) => p.Add(new Bx { X = x, Y = y, W = w, H = 18, Text = s, Size = 12, Ink = Soft, Narrow = true, Align = align });
@@ -67,7 +70,7 @@ internal static class RecruitDraw
     internal static void Pos(Bx p, float x, float mid, Posn.Spot s, float w = 56)
     {
         if (s == null) return;
-        var b = p.Add(new Bx { X = x, Y = mid - 10, W = w, H = 20, Fill = s.Ink, Round = 3 });
+        var b = p.Add(new Bx { X = x, Y = mid - 10, W = w, H = 20, Fill = s.Ink, Round = 4 });
         b.Add(new Bx { W = w, H = 20, Text = s.Pill, Size = 12, Ink = White, Bold = true, Narrow = true, Align = 0 });
     }
 
@@ -86,26 +89,26 @@ internal static class RecruitDraw
 
     internal static void Grade(Bx p, float x, float mid, string g)
     {
-        if (g == "") { T(p, x, mid - 9, 28, "\u2013", 13, Mute, false, 0); return; }
+        if (g == "") { T(p, x, mid - 9, 28, "-", 13, Mute, false, 0); return; }
         uint c = GradeInk(g);
         var b = p.Add(new Bx { X = x, Y = mid - 13, W = 27, H = 27, Edge = c, Round = 13.5f });
         b.Add(new Bx { W = 25, H = 25, Text = g, Size = 11.5f, Ink = c, Bold = true, Align = 0 });
     }
 
-    // A place among ours, on one line: ours in the club's yellow, the player in magenta
+    // A place among ours, on one line: ours in the club's colour, the player in white
     internal static void Strip(Bx p, float x, float mid, float w, RecruitRule.Standing s)
     {
         if (s == null) return;
-        var sb = new System.Text.StringBuilder().Append(s.At);
+        var sb = new System.Text.StringBuilder().Append(UsMark).Append(' ').Append(s.At);
         foreach (float o in s.Ours) sb.Append(' ').Append(o);
         p.Add(new Bx
         {
             X = x, Y = mid - 8, W = w, H = 16, Sig = sb.ToString(),
             Draw = d =>
             {
-                d.Rect(0, 7, w, 2, 0x3A4757, 1);
-                foreach (float o in s.Ours) d.Rect(Math.Clamp(o * w - 1, 0, w - 2), 2, 2, 12, Ours, 1);
-                d.Disc(Math.Clamp(s.At * w, 5, w - 5), 8, 5, Pink, 1);
+                d.Rect(0, 7, w, 2, Olr.Edge, 1);
+                foreach (float o in s.Ours) d.Rect(Math.Clamp(o * w - 1, 0, w - 2), 2, 2, 12, UsMark, 1);
+                d.Disc(Math.Clamp(s.At * w, 5, w - 5), 8, 5, White, 1);
             },
         });
     }
@@ -168,7 +171,7 @@ internal static class RecruitDraw
     // Outlier's own button
     internal static Bx Button(Bx p, float x, float y, float w, string text, string act, bool main = false, uint? ink = null, float h = 34)
     {
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? Main : 0x202B38u, Edge = ink ?? (main ? 0x7EA3CCu : 0x56697Fu), Round = 4, Do = act, Lit = true });
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? Main : Olr.Bar, Edge = ink ?? (main ? Olr.MainEdge : Olr.ActionEdge), Round = 4, Do = act, Lit = true });
         b.Add(new Bx { W = w - 2, H = h - 2, Text = text, Size = 13, Ink = ink ?? (main ? White : Txt), Align = 0 });
         return b;
     }
@@ -196,8 +199,8 @@ internal static class RecruitDraw
     internal static float Choice(Bx p, float x, float y, string s, bool on, string act, bool can = true, float h = 28)
     {
         float w = Wide(s, 12.5f) + 22;
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = on ? Chip : Tile, Edge = on ? Accented : Frame, EdgeA = can ? 1 : 0.4f, Round = 4, Do = on || !can ? null : act, Lit = !on && can });
-        b.Add(new Bx { W = w - 2, H = h - 2, Text = s, Size = 12.5f, Ink = on ? White : can ? Soft : 0x56616Fu, Align = 0 });
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = on ? Chip : Tile, Edge = on ? Olr.ActionEdge : Frame, EdgeA = can ? 1 : 0.4f, Round = 4, Do = on || !can ? null : act, Lit = !on && can });
+        b.Add(new Bx { W = w - 2, H = h - 2, Text = s, Size = 12.5f, Ink = on ? White : can ? Soft : Olr.EdgeStrong, Align = 0 });
         return x + w + 5;
     }
 
@@ -218,7 +221,7 @@ internal static class RecruitDraw
     }
 
     // A club: badge, name
-    internal static void ClubAt(Bx row, float x, float mid, float w, Named c, uint ink = 0xC9D3DE)
+    internal static void ClubAt(Bx row, float x, float mid, float w, Named c, uint ink = Olr.Second)
     {
         if (!c.Is) { T(row, x, mid - 9.5f, w, "-", 13, Mute); return; }
         row.Add(new Bx { X = x, Y = mid - 9.5f, W = 19, H = 19, Badge = c });
@@ -276,7 +279,7 @@ internal static class RecruitDraw
         var at = Enumerable.Range(0, Math.Min(p.W.Length, p.Pct.Length)).Where(i => p.W[i] > 0 && i < names.Length).ToArray();
         if (at.Length < 3) return;
         int n = at.Length; const float size = 12.5f; float step = 360f / n;
-        var words = at.Select(i => (Name: names[i], Fig: p.Pct[i] < 0 ? "\u2013" : p.Pct[i].ToString(Inv))).ToArray();
+        var words = at.Select(i => (Name: names[i], Fig: p.Pct[i] < 0 ? "-" : p.Pct[i].ToString(Inv))).ToArray();
         var mids = at.Select((_, i) => (-90 + step * (i + 0.5f)) * MathF.PI / 180).ToArray();
         var sizes = words.Select(l => new Vector2(Wide(l.Name, size) + 7 + Wide(l.Fig, size, true) + 2, 18)).ToArray();
         var c = new Vector2(w / 2, h / 2);
@@ -293,7 +296,7 @@ internal static class RecruitDraw
                 for (int i = 0; i < n; i++)
                 {
                     float a = -90 + step * i, b = a + step;
-                    d.Area(Slice(c.x, c.y, r, a, b), 0x1F2834, 1);
+                    d.Area(Slice(c.x, c.y, r, a, b), Olr.Bar, 1);
                     int v = p.Pct[at[i]];
                     if (v >= 0) d.Area(Slice(c.x, c.y, Reach(v), a, b), Scale.Band(v), 1);
                 }

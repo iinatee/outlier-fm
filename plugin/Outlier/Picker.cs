@@ -300,18 +300,18 @@ internal static class Picker
     private const float SnugL = 3f, SnugR = 2f, SnugGap = 3f, SnugSec = 4f;
     private static readonly (float Font, int Rows, float MinH, bool Snug)[] Tries =
     {
-        (11.5f, 2, 18f, false), (11.5f, 3, 15.5f, false), (11.5f, 3, 15.5f, true), (11.5f, 4, 15f, false), (10.5f, 3, 14f, false), (10.5f, 3, 14f, true), (10.5f, 4, 14f, false), (10.5f, 4, 14f, true),
+        (11f, 2, 18f, false), (11f, 3, 15.5f, false), (11f, 3, 15.5f, true), (11f, 4, 15f, false), (10.5f, 3, 14f, false), (10.5f, 3, 14f, true), (10.5f, 4, 14f, false), (10.5f, 4, 14f, true),
         (10.5f, 3, 12.5f, true),    // 0.18: rather a little close than the strip of buttons (Player Analytics, 0.17: 60 high)
     };
     private const string AllTitle = "ALL VISUALS", SelectAll = "Select all", DeselectAll = "Deselect all";
 
-    private static readonly Color SecLine = KeyFindings.Hex(0x2B3644);
-    private static readonly Color OnBg = new(0f, 0f, 0f, 0f), OnHotBg = KeyFindings.Hex(0x1A2430);
-    private static readonly Color OffBg = new(0f, 0f, 0f, 0f), OffHotBg = KeyFindings.Hex(0x1A2430);
-    private static readonly Color OnText = KeyFindings.Hex(0xE3E8EE), OffText = KeyFindings.Hex(0x8A95A5), OffHotText = KeyFindings.Hex(0xBAC3CF), DimText = KeyFindings.Hex(0x4F5A68);
-    private static readonly Color Ring = KeyFindings.Hex(0x4A5568), HotRing = KeyFindings.Hex(0x7A8899), DimRing = KeyFindings.Hex(0x323C49);
-    private static readonly Color Sky = KeyFindings.Hex(0x3CC4F5), TickCol = KeyFindings.Hex(0x0F151D);
-    private static readonly Color HeadCol = KeyFindings.Hex(0x8A95A5), CountCol = KeyFindings.Hex(0xC9D1DB);
+    private static Color SecLine => KeyFindings.Hex(Olr.Rule);
+    private static Color OnBg => new(0f, 0f, 0f, 0f); private static Color OnHotBg => KeyFindings.Hex(Olr.Bar);
+    private static Color OffBg => new(0f, 0f, 0f, 0f); private static Color OffHotBg => KeyFindings.Hex(Olr.Bar);
+    private static Color OnText => KeyFindings.Hex(Olr.Text); private static Color OffText => KeyFindings.Hex(Olr.Mute); private static Color OffHotText => KeyFindings.Hex(0xBAC3CF); private static Color DimText => KeyFindings.Hex(Olr.EdgeStrong);
+    private static Color Ring => KeyFindings.Hex(Olr.EdgeStrong); private static Color HotRing => KeyFindings.Hex(Olr.Mute); private static Color DimRing => KeyFindings.Hex(Olr.Rule);
+    private static Color Sky => KeyFindings.Hex(0x3CC4F5); private static Color TickCol => KeyFindings.Hex(Olr.Well);
+    private static Color HeadCol => KeyFindings.Hex(Olr.Mute); private static Color CountCol => KeyFindings.Hex(Olr.Second);
 
     private static void Band(P p, float now, bool on)
     {
@@ -326,7 +326,7 @@ internal static class Picker
             return;                                             // measured from the next frame, once FM's font has been applied
         }
         if (p.BandShown) Front(p);
-        if (!Ready(p.M115, 11.5f) || !Ready(p.M105, 10.5f) || !Ready(p.MHead, HeadFont)) return;
+        if (!Ready(p.M115, 11f) || !Ready(p.M105, 10.5f) || !Ready(p.MHead, HeadFont)) return;
         // from where FM's elements stand: on the screen, or beside it (HubKeep). A hidden page has no layout.
         if (!on && !HubKeep.Away(p.Page)) return;
         uint ver = Ui.Ver(p.BandHost);
@@ -405,9 +405,9 @@ internal static class Picker
         p.Meas.style.position = Position.Absolute;
         p.Meas.style.visibility = Visibility.Hidden;
         band.Add(p.Meas);
-        p.M115 = MeasLabel(p.Meas, 11.5f, 0f, false);
+        p.M115 = MeasLabel(p.Meas, 11f, 0f, false);
         p.M105 = MeasLabel(p.Meas, 10.5f, 0f, false);
-        p.MHead = MeasLabel(p.Meas, HeadFont, 0.6f, true);
+        p.MHead = MeasLabel(p.Meas, HeadFont, 0f, false);
         p.Body = new VisualElement { pickingMode = PickingMode.Ignore };
         var s = p.Body.style;
         s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0;
@@ -637,7 +637,7 @@ internal static class Picker
     private static float ChipW(P p, string s, float font, bool snug) => (snug ? SnugL + SnugR : ChipPadL + ChipPadR) + MarkW + MarkGap + TextW(p, s, font);
 
     // A section's header: its name, then its count at the right edge (room for "n/n" with the widest count).
-    private static float HeadW(P p, string title, int n) => TextW(p, title.ToUpperInvariant(), HeadFont) + 12f + TextW(p, $"{n}/{n}", HeadFont);
+    private static float HeadW(P p, string title, int n) => TextW(p, title, HeadFont) + 12f + TextW(p, $"{n}/{n}", HeadFont);
 
     // The sections in band order: FM's categories, then the Select all / Deselect all box.
     private static List<(string Title, List<string> Names)> Layout(P p)
@@ -730,7 +730,7 @@ internal static class Picker
         tick.style.rotate = new StyleRotate(new Rotate(new Angle(45f, AngleUnit.Degree)));
         mark.Add(tick);
         // no clipping on the name: its width is measured, and a clip shorter than FM's line box would cut descenders
-        var t = KeyFindings.Lbl(b, text, 11.5f, OnText, false);
+        var t = KeyFindings.Lbl(b, text, 11f, OnText, false);
         t.style.position = Position.Absolute;
         t.style.whiteSpace = WhiteSpace.NoWrap;
         t.style.unityTextAlign = TextAnchor.MiddleLeft;
@@ -742,9 +742,8 @@ internal static class Picker
 
     private static Label Head(VisualElement box, string text, Color col)
     {
-        var l = KeyFindings.Lbl(box, text, HeadFont, col, true);
+        var l = KeyFindings.Lbl(box, Olr.Words(text), HeadFont, col);
         l.style.position = Position.Absolute;
-        l.style.letterSpacing = 0.6f;
         l.style.whiteSpace = WhiteSpace.NoWrap;
         l.style.unityTextAlign = TextAnchor.MiddleLeft;
         l.style.height = HeadH;
@@ -1272,7 +1271,7 @@ internal static class Picker
                     p.Sig = null;
                     p.Next = 0;
                 }, p.Keep);
-                b.style.height = 26; b.style.fontSize = 12.5f; b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.marginLeft = 6;
+                b.style.height = 26; b.style.fontSize = 12f; b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.marginLeft = 6;
             }
         }
         if (p.Open < 0 || p.Open >= groups.Count) return;
@@ -1287,7 +1286,7 @@ internal static class Picker
             bool v = HubPicks.Has(p.Tab, name);
             var t = KeyFindings.ChipButton(p.List, Short(name), v, () => { Press(p, new[] { name }, !v, $"'{name}'"); p.Next = 0; }, p.Keep);
             t.style.width = 300; t.style.height = 30; t.style.marginLeft = 0; t.style.marginRight = 8; t.style.marginBottom = 8;
-            t.style.unityTextAlign = TextAnchor.MiddleLeft; t.style.paddingLeft = 12; t.style.fontSize = 12.5f;
+            t.style.unityTextAlign = TextAnchor.MiddleLeft; t.style.paddingLeft = 12; t.style.fontSize = 12f;
         }
     }
 
@@ -1301,8 +1300,8 @@ internal static class Picker
         s.alignItems = Align.Center;
         p.Host.hierarchy.Add(strip);
         Tip.Font(p.Grid, strip);
-        var cap = KeyFindings.Lbl(strip, "VISUALS", 11, KeyFindings.Muted, true);
-        cap.style.letterSpacing = 1.2f;
+        var cap = KeyFindings.HeadLbl(strip, "VISUALS");
+
         cap.style.marginRight = 10;
         p.Chips = new VisualElement();
         p.Chips.style.flexDirection = FlexDirection.Row;
@@ -1314,8 +1313,8 @@ internal static class Picker
         var panel = new VisualElement { name = "olr-visuals-panel" };
         var ps = panel.style;
         ps.position = Position.Absolute;
-        ps.backgroundColor = KeyFindings.Hex(0x121922);
-        KeyFindings.Border(panel, 1, KeyFindings.Hex(0x3E4C5E));
+        ps.backgroundColor = KeyFindings.Hex(Olr.Well);
+        KeyFindings.Border(panel, 1, KeyFindings.Hex(Olr.Edge));
         KeyFindings.Radius(panel, 6);
         ps.paddingLeft = 16; ps.paddingRight = 16; ps.paddingTop = 12; ps.paddingBottom = 14;
         p.Host.hierarchy.Add(panel);

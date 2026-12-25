@@ -77,7 +77,7 @@ internal static class Look_
 internal static partial class ContinuePlan
 {
     internal const float FullW = 1967, FullH = 752, StripH = 334, Edge_ = 24, HeadH_ = 66, LineH = 10, DaysH = 168, Narrow = 1800, MinW = 1400, MinH = 640;
-    internal const uint Sheet_ = 0x131A23, Quiet = 0x1B2430, Ours = 0xF2C230;
+    internal const uint Sheet_ = Olr.Well, Quiet = Olr.Bar, Ours = Olr.Gold;
 
     // The club's colour for words: as clear as any text here
     private static uint Clear(uint accent) => ClubInk.Lift(accent, 4.5);
@@ -144,7 +144,7 @@ internal static partial class ContinuePlan
 
     private static void Title(Bx t, string s, string right = "")
     {
-        t.Add(new Bx { W = t.W * 0.62f, H = 24, Text = s.ToUpperInvariant(), Size = 15, Ink = Sheet.Head, Bold = true, Narrow = true });
+        t.Add(new Bx { W = t.W * 0.62f, H = 24, Text = s.ToUpperInvariant(), Size = Olr.HeadSize, Ink = Sheet.Head, Bold = true, Narrow = true });
         if (right == "") return;
         float x = Math.Min(t.W * 0.62f, Wide(s.ToUpperInvariant(), 15, true) + 12);
         Words(t, x, 12, t.W - x, right, 13, Mute, false, 1);
@@ -165,8 +165,8 @@ internal static partial class ContinuePlan
         d.Add(new Bx { W = dw, H = 46, Text = date, Size = size, Ink = White, Bold = true, Narrow = true });
         if (f.Minutes >= 0)
         {
-            var k = page.Add(new Bx { Key = "clock", X = x + dw + 12, Y = 16, W = 86, H = 34, Fill = 0xE8ECF1, Round = 5 });
-            k.Add(new Bx { W = 86, H = 34, Text = Clock(f.Minutes), Size = 20, Ink = 0x10151C, Bold = true, Align = 0 });
+            var k = page.Add(new Bx { Key = "clock", X = x + dw + 12, Y = 16, W = 86, H = 34, Fill = Olr.Text, Round = 6 });
+            k.Add(new Bx { W = 86, H = 34, Text = Clock(f.Minutes), Size = 20, Ink = Olr.Well, Bold = true, Align = 0 });
         }
         string when = bare ? "" : Said(f);
         if (when != "")
@@ -179,7 +179,7 @@ internal static partial class ContinuePlan
     }
     private static void Shut(Bx page, float x, float y)
     {
-        var shut = page.Add(new Bx { Key = "close", X = x, Y = y, W = 32, H = 32, Fill = Tile, Edge = Edge, Round = 5, Do = "close", Lit = true });
+        var shut = page.Add(new Bx { Key = "close", X = x, Y = y, W = 32, H = 32, Fill = Tile, Edge = Edge, Round = 6, Do = "close", Lit = true });
         shut.Add(new Bx { X = 10, Y = 10, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 10, 10, Txt, 1, 1.8f); p.Line(10, 0, 0, 10, Txt, 1, 1.8f); } });
     }
     private static string Said(ContinueFacts f)
@@ -196,10 +196,10 @@ internal static partial class ContinuePlan
         float done = f.Minutes < 0 ? 0 : Whole(dw * f.Minutes / 1440f);
         page.Add(new Bx { Key = "line", X = 1, Y = HeadH_, W = w - 2, H = LineH, Fill = Quiet, Sig = $"{done}/{accent}", Draw = p =>
         {
-            p.Rect(0, 3, w - 2, 4, 0x2B3644, 1);
+            p.Rect(0, 3, w - 2, 4, Olr.Rule, 1);
             if (done > 0) p.Rect(0, 3, done, 4, accent, 1);
             float at = Math.Clamp(done, 5, w - 8);
-            p.Disc(at, LineH / 2, 5, 0x10151C, 1); p.Disc(at, LineH / 2, 3.8f, accent, 1);
+            p.Disc(at, LineH / 2, 5, Olr.Well, 1); p.Disc(at, LineH / 2, 3.8f, accent, 1);
         } });
     }
 
@@ -216,7 +216,7 @@ internal static partial class ContinuePlan
             if (i >= days.Count) continue;
             var d = days[i];
             bool today = f.Today.Year > 0 && Number(d.Date) == Number(f.Today);
-            if (today) t.Fill = 0x1F3347;
+            if (today) t.Fill = Olr.Lifted;
             Day(t, d, today, accent);
         }
     }
@@ -253,8 +253,8 @@ internal static partial class ContinuePlan
 
     private static void Match(Bx t, ContinueGame g, float x, float y, float w, bool today)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = Card, Fill = today ? 0x2E465Fu : 0x263242, Round = 4 });
-        b.Add(new Bx { W = 4, H = Card, Fill = g.Colour is { } c ? ClubInk.Lift(c, 1.6) : 0x56697F, Round = 2 });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = Card, Fill = today ? Olr.Action : Olr.Lifted, Round = 4 });
+        b.Add(new Bx { W = 4, H = Card, Fill = g.Colour is { } c ? ClubInk.Lift(c, 1.6) : Olr.ActionEdge, Round = 2 });
         b.Add(new Bx { X = 14, Y = 9, W = 22, H = 22, Badge = g.Opp });
         Club(b, 43, 20, w - 49, g.Opp, 14.5f, false, -1, White, true);
         Words(b, 14, 43, w - 20, g.Result != "" ? $"{g.Where}, {g.Result}" : string.Join(", ", new[] { g.Where, g.Time }.Where(s => s != "")), 13, Txt);
@@ -324,8 +324,7 @@ internal static partial class ContinuePlan
         float x = align == 0 ? mid - (s.Length * (d + gap) - gap) / 2 : mid;
         foreach (char c in s)
         {
-            var b = t.Add(new Bx { X = x, Y = y, W = d, H = d, Round = 4, Fill = c == 'W' ? 0x2FA85Au : c == 'L' ? 0xD9484Du : 0x5B6878 });
-            b.Add(new Bx { W = d, H = d, Text = c.ToString(), Size = 12, Ink = White, Bold = true, Align = 0 });
+            Sheet.Result(t, x, y, d, c == 'W' ? 1 : c == 'L' ? -1 : 0);
             x += d + gap;
         }
     }
@@ -368,7 +367,7 @@ internal static partial class ContinuePlan
 
     private static void Note(Bx t, ContinueNote n, float x, float y, float w, float h, uint accent)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x26374B, Round = 4 });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Rule, Round = 4 });
         b.Add(new Bx { W = 4, H = h, Fill = accent, Round = 2 });
         Words(b, 18, 19, w - 90, n.From, 13, Soft);
         T(b, w - 70, 10, 56, n.Time, 13, Soft, false, 1);
@@ -474,9 +473,9 @@ internal static partial class ContinuePlan
         foreach (var r in k.Rows)
         {
             t.Add(new Bx { X = 0, Y = y + 3, W = 22, H = 22, Face = r.Face ? r.Who : null, Badge = r.Face ? null : r.Who });
-            if (r.Face) At(t, 30, y + 14, name, Fitted(r.Who.Name, name, 14, r.Ours), 14, r.Ours ? Clear(accent) : Txt, r.Ours);
-            else Club(t, 30, y + 14, name, r.Who, 14, false, -1, r.Ours ? Clear(accent) : Txt, r.Ours);
-            t.Add(new Bx { X = 30 + name + 6, Y = y + 9, W = Math.Max(3, Whole((float)(bar * r.Value / most))), H = 10, Fill = r.Ours ? accent : 0x64789A, Round = 2 });
+            if (r.Face) At(t, 30, y + 14, name, Fitted(r.Who.Name, name, 14, r.Ours), 14, r.Ours ? UsInk : Txt, r.Ours);
+            else Club(t, 30, y + 14, name, r.Who, 14, false, -1, r.Ours ? UsInk : Txt, r.Ours);
+            t.Add(new Bx { X = 30 + name + 6, Y = y + 9, W = Math.Max(3, Whole((float)(bar * r.Value / most))), H = 10, Fill = r.Ours ? accent : Olr.ActionEdge, Round = 2 });
             T(t, w - value, y + 4, value, r.Said, 14, White, true, 1);
             y += 30;
         }
@@ -522,9 +521,9 @@ internal static partial class ContinuePlan
             var r = f.Table[from + i]; float mid = row / 2;
             bool next = f.Next != null && r.Team.Name == f.Next.Opp.Name;
             var b = t.Add(new Bx { Y = top + i * row, W = w, H = row });
-            if (r.Ours) { b.Fill = Mix(Sheet_, accent, 0.2); b.Round = 3; } else if (next) { b.Fill = 0x232E3B; b.Round = 3; }
+            if (r.Ours) { b.Fill = UsMark; b.FillA = UsWash; b.Round = 3; } else if (next) { b.Fill = Olr.Lifted; b.Round = 3; }
             if (ZoneInk(r.Zone) is { } ink) b.Add(new Bx { Y = 1, W = 3, H = row - 2, Fill = ink });
-            uint c = r.Ours ? Clear(accent) : Txt;
+            uint c = r.Ours ? UsInk : Txt;
             At(b, 5, mid, 22, r.Pos.ToString(Inv), z, White, true, 1);
             b.Add(new Bx { X = 34, Y = mid - 8, W = 16, H = 16, Badge = r.Team });
             Club(b, 57, mid, pld - 57, r.Team, z, false, -1, c, r.Ours || next);

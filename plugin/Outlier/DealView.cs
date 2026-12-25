@@ -16,10 +16,10 @@ namespace Outlier;
 // Every text is in FM's own font (its class "sitext" on the box: what is in it inherits it).
 internal static class DealView
 {
-    internal static readonly Color Range = Hex(0x6F93BD), Hair = Hex(0xE3E8EE, 0.055f);
-    private static readonly Color Tinted = Hex(0x9DB9DA, 0.075f);   // the player header's (.olr-neg-odd, .olr-ov-band)
+    internal static Color Range => Hex(Olr.MainEdge); internal static Color Hair => Hex(Olr.Text, 0.055f);
+    private static Color Tinted => Hex(Olr.Accent, 0.075f);   // the player header's (.olr-neg-odd, .olr-ov-band)
     private const float Side = 12;                                  // how far it reaches past the text on both sides
-    private static readonly Color Rail = Hex(0x2B3644), Mark = Hex(0xAEB9C6), Step = Hex(0x2F3A48);
+    private static Color Rail => Hex(Olr.Rule); private static Color Mark => Hex(Olr.Soft); private static Color Step => Hex(Olr.Rule);
 
     // the verdicts' colours are the data's own scale, so they follow the colours picked in the Data Hub
     internal static Color Tint(DealRule.Tone t) => t switch
@@ -233,7 +233,7 @@ internal static class DealView
             {
                 var s = new VisualElement { pickingMode = PickingMode.Ignore };
                 s.style.width = small ? 8 : width < 460 ? 12 : 16; s.style.height = 5; s.style.marginRight = i == 4 ? (small ? 8 : 10) : small ? 2 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
-                Radius(s, 2.5f);
+                Radius(s, 2);
                 right.Add(s);
             }
         if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, size, Tint(v.Tone), v.Steps > 0);
@@ -500,7 +500,7 @@ internal static class DealView
         b.width = new StyleLength(new Length(50, LengthUnit.Percent)); b.flexShrink = 0; b.alignSelf = Align.Stretch;
         b.flexDirection = FlexDirection.Row; b.alignItems = Align.Center; b.marginLeft = Side; b.paddingLeft = Side;
         if (!halves || i is not { Known: true }) return;
-        var line = Bit(box, 0, 6, 1, 0, Hex(0xE3E8EE, 0.2f), 0);
+        var line = Bit(box, 0, 6, 1, 0, Hex(Olr.Text, 0.2f), 0);
         line.style.height = StyleKeyword.Auto; line.style.bottom = 6;
         var all = Plain(box);
         all.style.flexGrow = 1; all.style.flexDirection = FlexDirection.Row; all.style.alignItems = Align.Center; all.style.alignSelf = Align.Stretch;

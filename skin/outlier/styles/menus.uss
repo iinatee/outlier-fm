@@ -63,6 +63,7 @@
 .olr-load {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
@@ -79,6 +80,7 @@
 .olr-loadgame.olr-loadgame.olr-loadgame {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
@@ -158,6 +160,7 @@
 .olr-menu.olr-menu.olr-menu {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
@@ -173,6 +176,7 @@
     align-items: center;
     justify-content: center;
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 

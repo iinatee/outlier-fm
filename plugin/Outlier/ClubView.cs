@@ -136,7 +136,7 @@ internal sealed class ClubView
         _over.Clear();
     }
 
-    private const uint PickFill = 0x2B3D52, PickBar = 0xF0479E;
+    private const uint PickFill = Olr.Picked, PickBar = Olr.Accent;
     private void Mark(string key, VisualElement el, VisualElement bar)
     {
         bool on = _picked.Contains(key);
@@ -339,7 +339,7 @@ internal sealed class ClubView
             Tip.Add(e, null, (at, _) =>
             {
                 if (PlayerIcon.Hovered || TipSpot.Near(spots, at.x, at.y) is not { } p) return null;
-                var info = new Tip.Info { Title = p.Title, Accent = Hex(0x9DB9DA) };
+                var info = new Tip.Info { Title = p.Title, Accent = Hex(Olr.Accent) };
                 foreach (var (q, v) in p.Rows) info.Row(q, v);
                 return info;
             }, true);
@@ -386,7 +386,7 @@ internal sealed class ClubView
 
     private static Tip.Info Says(Bx b, string title, string without)
     {
-        var info = new Tip.Info { Title = b.TipTitle ?? title, Accent = Hex(0x9DB9DA) };
+        var info = new Tip.Info { Title = b.TipTitle ?? title, Accent = Hex(Olr.Accent) };
         if (b.Tip != null) foreach (var (q, v) in b.Tip) info.Row(q, v); else info.Note = without;
         return info;
     }
@@ -425,7 +425,7 @@ internal sealed class ClubView
         s.position = Position.Absolute;
         s.left = b.Align < 0 ? 0 : b.Align > 0 ? b.W - w : (b.W - w) / 2; s.top = (b.H - h) / 2; s.width = w; s.height = h;
         s.unityTextAlign = TextAnchor.MiddleCenter; s.whiteSpace = WhiteSpace.NoWrap;
-        s.backgroundColor = Hex(0x111920, 0.85f);
+        s.backgroundColor = Hex(Olr.Well, 0.85f);
         Radius(l, h / 2);
     }
 
@@ -463,7 +463,7 @@ internal sealed class ClubView
     private void Lit(Tile t, VisualElement e, Bx b)
     {
         bool words = b.Text != null;
-        Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : b.Hot is { } hot ? Hex(hot, b.HotA) : Hex(0xFFFFFF, 0.08f);
+        Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : b.Hot is { } hot ? Hex(hot, b.HotA) : Hex(Olr.White, 0.08f);
         string pick = b.Pick; var live = b.Live != null ? t.Live[b.Live] : null; uint? edge = b.HotEdge;
         // what is live in it may have another colour by the time the mouse leaves
         void Set(bool on) { try { rest = Live(rest); lit = Live(lit); if (edge is { } line) Border(e, on ? 1 : 0, Hex(line)); if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }

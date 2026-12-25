@@ -56,10 +56,10 @@ internal static class ClubPlan
         if (f.Nation.Is)
         {
             b.Add(new Bx { X = x, Y = 65, W = 20, H = 20, Badge = f.Nation });
-            T(b, x + 28, 65, Wide(f.Nation.Name, 14) + 4, f.Nation.Name, 14, 0xD6DBE1);
+            T(b, x + 28, 65, Wide(f.Nation.Name, 14) + 4, f.Nation.Name, 14, Olr.Second);
             x += 28 + Wide(f.Nation.Name, 14) + 14;
         }
-        if (f.Founded != "") T(b, x, 65, 150, "Founded " + f.Founded, 14, 0xD6DBE1);
+        if (f.Founded != "") T(b, x, 65, 150, "Founded " + f.Founded, 14, Olr.Second);
         // After 0.29.0 (Nathan 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
         // last column, the facts spread evenly in a frame over what is between them and the club
         float right = Kits(b, f, x4, w3, w - SideX) - 12;
@@ -101,7 +101,7 @@ internal static class ClubPlan
         float each = kits.Count == 1 ? 212 : (w - apart * (kits.Count - 1)) / kits.Count, from = end - each * kits.Count - apart * (kits.Count - 1);
         for (int i = 0; i < kits.Count; i++)
         {
-            var p = b.Add(new Bx { X = from + i * (each + apart), Y = 8, W = each, H = 96, Fill = 0x243040, Round = 6, Clip = true });
+            var p = b.Add(new Bx { X = from + i * (each + apart), Y = 8, W = each, H = 96, Fill = Olr.Lifted, Round = 6, Clip = true });
             float size = kits[i].Kit.Pic != null ? 130 : 68;            // Outlier's own shirt has nothing on it to read: whole
             p.Add(new Bx { X = (float)Math.Round((each - size) / 2), Y = kits[i].Kit.Pic != null ? 2 : 4, W = size, H = size, Shirt = kits[i].Kit });
             p.Add(new Bx { Y = 74, W = each, H = 22, Fill = Bar });
@@ -259,7 +259,7 @@ internal static class ClubPlan
     // the number is in the tooltip.
     internal static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false, float[] discs = null)
     {
-        T(t, x, y, w, title, 12, 0xC9D2DC, true, 0);
+        T(t, x, y, w, title, 12, Olr.Second, true, 0);
         var b = t.Add(new Bx { X = x, Y = y + 24, W = w, H = h, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4 });
         float iw = w - 2, ih = h - 2;
         b.Draw = p => Sheet.Pitch(p, iw, ih);
@@ -271,8 +271,8 @@ internal static class ClubPlan
         {
             var m = men[i]; var (cx, ty, tx, fit) = at[i];
             string n = OnShirt(m);
-            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d, Fill = 0xC4D6EA, FillA = 0.9f, Round = d / 2 });
-            b.Add(new Bx { X = cx - d / 2 + 2, Y = ty + 2, W = d - 4, H = d - 4, Fill = 0x2C3E50, Round = d / 2 - 2 });
+            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d, Fill = Olr.Second, FillA = 0.9f, Round = d / 2 });
+            b.Add(new Bx { X = cx - d / 2 + 2, Y = ty + 2, W = d - 4, H = d - 4, Fill = Olr.Picked, Round = d / 2 - 2 });
             b.Add(new Bx { X = cx - d / 2 + 2, Y = ty + 2, W = d - 4, H = d - 4, Face = m.P });
             // the words on a ground of their own, so the pitch's lines don't run through them
             bool has = m.Rating > 0;
@@ -615,7 +615,7 @@ internal static class ClubPlan
     internal static void Arrow(Bx t, float x, string act, bool back)
     {
         var b = t.Add(new Bx { X = x, Y = 5, W = 26, H = 27, Do = act, Lit = act != null, Round = 4 });
-        uint c = act != null ? Soft : 0x3E4C5E;
+        uint c = act != null ? Soft : Olr.Edge;
         b.Draw = p => p.Path(back ? new[] { 15.5f, 8, 10, 13.5f, 15.5f, 19 } : new[] { 10.5f, 8, 16, 13.5f, 10.5f, 19 }, c, 1, 2);
     }
     private static void Side(Bx t, string name, int n, string sum, List<Move> rows, int shown, float y, float row, float iw)
@@ -760,11 +760,11 @@ internal static class LeagueGraph
             for (int i = 0; i < s.Count; i++)
             {
                 uint c = Ink(s[i]);
-                p.Disc(pts[i].X, pts[i].Y, 11, c == Before ? 0x2A3543 : c, 1); p.Ring(pts[i].X, pts[i].Y, 11, c, 1, 1.5f);
+                p.Disc(pts[i].X, pts[i].Y, 11, c == Before ? Olr.Lifted : c, 1); p.Ring(pts[i].X, pts[i].Y, 11, c, 1, 1.5f);
             }
         };
         for (int i = 0; i < s.Count; i++)
-            b.Add(new Bx { X = g.X(i) - 12, Y = g.Y(s[i].Level, s[i].Place) - 9, W = 24, H = 18, Text = s[i].Place.ToString(Inv), Size = 11.5f, Bold = true, Align = 0, Ink = Ink(s[i]) == Before ? Txt : 0x0E141B });
+            b.Add(new Bx { X = g.X(i) - 12, Y = g.Y(s[i].Level, s[i].Place) - 9, W = 24, H = 18, Text = s[i].Place.ToString(Inv), Size = 11.5f, Bold = true, Align = 0, Ink = Ink(s[i]) == Before ? Txt : Olr.Deep });
         if (from > 0)
         {
             const string words = "You took charge"; float bx = (g.X(from - 1) + g.X(from)) / 2, ww = Wide(words, 12) + 4;

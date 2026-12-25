@@ -25,7 +25,7 @@ internal static partial class MatchGrid
     internal const float Side = 14, Gap = 10, Top = 8, Foot = 4, HeadH = 32, LeastW = 2100, LeastH = 700;
     // The least room across, in menu units, for any of the grid's pages over FM's screen: a 16:9 screen has 1,680 and keeps FM's bars, 21:9 has about 2,250
     internal const float LeastScreen = 1900; internal static bool Broad(float w) => w >= LeastScreen;
-    internal const uint Back = 0x10171F, Edging = 0x7891AA, Rule = 0x243040, Grey = 0x8A95A5, Title = 0xA9C4E8, Ink = 0xE3E8EE, Own = 0x4A431D, Nought = 0x5E6A79, Field = 0x3F6690, Good = 0x4CC98A;
+    internal const uint Back = Olr.Well, Edging = Olr.MainEdge, Rule = Olr.Lifted, Grey = Olr.Mute, Title = Olr.Accent, Ink = Olr.Text, Nought = Olr.Dim, Field = Olr.Main, Good = Olr.Good;
     internal const float BackA = 0.90f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);
 
@@ -89,7 +89,7 @@ internal static partial class MatchGrid
     }
 
     // What lies behind the panels: the match, darkened, all but the place of FM's small pitch
-    internal const uint Shade = 0x0A0F15; internal const float ShadeA = 0.40f;
+    internal const uint Shade = Olr.Deep; internal const float ShadeA = 0.40f;
     private static void Ground(Bx page, float w, float h, (float X, float Y, float W, float H) o)
     {
         var t = page.Add(new Bx { Key = "ground", W = w, H = h });
@@ -109,13 +109,14 @@ internal static partial class MatchGrid
 
     internal static Bx Panel(Bx page, string key, float x, float y, float w, float h, string title = null, string aside = null, string act = null)
     {
-        var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Back, FillA = BackA, Edge = Edging, EdgeA = 0.24f, Round = 6 });
+        var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Back, FillA = BackA, Edge = Olr.Edge, Round = Olr.Panel });
         if (title != null) Head(t, 0, w - 2, title, aside, act); return t;
     }
     // The heading, and in one grey line at its right what the panel is about at the moment
     internal static void Head(Bx t, float y, float w, string title, string aside = null, string act = null)
     {
-        float tw = HomePlan.Slim(title.ToUpperInvariant(), 17) + 4; t.Add(new Bx { X = 12, Y = y + 5, W = tw, H = 23, Text = title.ToUpperInvariant(), Size = 17, Ink = Title, Bold = true, Narrow = true });
+        if (y == 0) Band(t, t.W - 2, HeadH);
+        float tw = HomePlan.Slim(title.ToUpperInvariant(), 16) + 4; t.Add(new Bx { X = 12, Y = y + 4, W = tw, H = 23, Text = title.ToUpperInvariant(), Size = Olr.HeadSize, Ink = Title, Bold = true, Narrow = true });
         if (string.IsNullOrEmpty(aside)) return;
         float room = w - 12 - tw - 26, z = 13; while (z > 11 && Wide(aside, z) > room) z -= 0.5f; if (Wide(aside, z) > room) aside = ReportPlan.Within(aside, z, room * 0.96f, 1);
         float aw = act != null ? Wide(aside, z) + 4 : room; var b = T(t, w - 12 - aw, y + 16.5f - z * 0.7f, aw, aside, z, act != null ? Title : Grey, false, 1); if (act != null) { b.Do = act; b.Lit = true; } else b.Live = "aside " + title;
@@ -123,13 +124,13 @@ internal static partial class MatchGrid
     // A graph's own: small, and what there is to say of it right behind its name in white, a figure first
     internal static Bx Graph(Bx page, string key, float x, float y, float w, float h, string title, string says)
     {
-        var t = Panel(page, key, x, y, w, h); float tw = HomePlan.Slim(title.ToUpperInvariant(), 14.5f) + 4; t.Add(new Bx { X = 8, Y = 2.5f, W = tw, H = 20, Text = title.ToUpperInvariant(), Size = 14.5f, Ink = Title, Bold = true, Narrow = true });
+        var t = Panel(page, key, x, y, w, h); Band(t, w - 2, GraphH); float tw = HomePlan.Slim(title.ToUpperInvariant(), 14) + 4; t.Add(new Bx { X = 8, Y = 2, W = tw, H = 20, Text = title.ToUpperInvariant(), Size = Olr.SubSize, Ink = Title, Bold = true, Narrow = true });
         if (!string.IsNullOrEmpty(says)) { float at = 8 + tw + 7; ReportPlan.Fit(t, at, 3.6f, w - 2 - at - 8, says, 13, Ink).Live = "aside " + title; } return t;
     }
     internal static void Hr(Bx t, float x, float y, float w) => t.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Rule });
     internal static void Nothing(Bx t, float w, float h, string s) => T(t, 12, h / 2, w - 26, s, Body, Grey, false, 0);
     // His face in a ring: in his side's colour where men of both sides stand together
-    internal static void Portrait(Bx t, float x, float mid, float d, Named p, uint? ring = null) { var b = t.Add(new Bx { X = x, Y = R(mid - d / 2), W = d, H = d, Fill = 0x2A3645, Edge = ring ?? 0x3B4A5C, Round = d / 2 }); b.Add(new Bx { X = 0, Y = 0, W = d - 2, H = d - 2, Face = p }); }
+    internal static void Portrait(Bx t, float x, float mid, float d, Named p, uint? ring = null) { var b = t.Add(new Bx { X = x, Y = R(mid - d / 2), W = d, H = d, Fill = Olr.Rule, Edge = ring ?? Olr.Edge, Round = d / 2 }); b.Add(new Bx { X = 0, Y = 0, W = d - 2, H = d - 2, Face = p }); }
     internal const float FaceD = 23;
     internal static void Icon(Bx t, float x, float mid, Named p) { if (p?.Ref != null) t.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p }); }
 
@@ -150,7 +151,7 @@ internal static partial class MatchGrid
     internal static float Room(string s, float size) => Wide(s, size) * 1.04f + 2;
 
     // How good a mark is, in the same five steps wherever one stands
-    internal static uint MarkInk(double v) => !(v > 0) ? Nought : v >= 7.25 ? 0x22C873u : v >= 6.95 ? 0x7CCB4Bu : v >= 6.65 ? 0xD9C03Cu : v >= 6.35 ? 0xEE9440u : 0xEE5A5Fu;
+    internal static uint MarkInk(double v) => !(v > 0) ? Nought : v >= 7.25 ? Olr.Good : v >= 6.95 ? 0x7CCB4Bu : v >= 6.65 ? 0xD9C03Cu : v >= 6.35 ? Olr.Amber : Olr.Bad;
     internal static string Mark(double v) => v > 0 ? v.ToString("0.0", Inv) : "-";
     internal static void Rating(Bx p, float right, float mid, double v, string live, float w = MarkW) => Framed(p, right, mid, v, Mark(v), live, w);
     internal const float MarkW = 42, MarkLeast = 28; private static float AvgW(float column) => Math.Clamp(column - 4, MarkLeast, MarkW);
@@ -161,21 +162,21 @@ internal static partial class MatchGrid
     }
     internal static void Spot(Bx p, float x, float mid, float w, int mask, float h = 20)
     {
-        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = Tone(mask), Round = 3 }); string s = NowRule.Place(mask); float z = 13; while (z > 10 && Room(s, z) > w - 3) z -= 0.5f; T(b, 0, h / 2 - z * 0.7f, w, s, z, White, false, 0);
+        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = Tone(mask), Round = 4 }); string s = NowRule.Place(mask); float z = 13; while (z > 10 && Room(s, z) > w - 3) z -= 0.5f; T(b, 0, h / 2 - z * 0.7f, w, s, z, White, false, 0);
     }
-    internal static uint Tone(int mask) => Spots.Line(mask).Row switch { 0 => 0x7B5488, 1 => 0x3A6FA8, 2 or 3 or 4 => 0x4B7F47, 5 => 0x8A6A24, 6 => 0xA5563A, _ => 0x2D3A4A };
+    internal static uint Tone(int mask) => Spots.Line(mask).Row switch { 0 => Olr.Keeper, 1 => Olr.Defence, 2 or 3 or 4 => Olr.Midfield, 5 => Olr.Attacking, 6 => Olr.Forward, _ => Olr.Rule };
 
     // A field that opens a list under it
     internal static void Pick(Bx p, float x, float y, float w, float h, string s, string act, float size = Body)
     {
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = act, Lit = act != null }); ReportPlan.Fit(b, 9, h / 2 - 1 - size * 0.7f, w - 32, s, size, act == null ? Nought : Ink); Chevron(b, w - 20, h / 2 - 4);
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = act, Lit = act != null }); ReportPlan.Fit(b, 9, h / 2 - 1 - size * 0.7f, w - 32, s, size, act == null ? Nought : Ink); Chevron(b, w - 20, h / 2 - 4);
     }
-    internal static void Chevron(Bx b, float x, float y, uint c = 0xE3E8EE) => b.Add(new Bx { X = x, Y = y, W = 9, H = 6, Sig = "v", Draw = p => p.Path(new[] { 1f, 1f, 4.5f, 4.5f, 8f, 1f }, c, 1, 1.5f) });
+    internal static void Chevron(Bx b, float x, float y, uint c = Olr.Text) => b.Add(new Bx { X = x, Y = y, W = 9, H = 6, Sig = "v", Draw = p => p.Path(new[] { 1f, 1f, 4.5f, 4.5f, 8f, 1f }, c, 1, 1.5f) });
     // A button; without an act it can't be pressed now
     internal static float Press(Bx p, float x, float y, string s, string act, bool main = false, float h = 28, float w = 0)
     {
         if (w == 0) w = Wide(s, 14) + 22; bool can = act != null;
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = can && main ? Field : 0x1F2B39, FillA = can ? 1 : 0.5f, Edge = can && main ? 0x5F88B4u : 0x42556B, EdgeA = can ? 1 : 0.5f, Round = 4, Do = act, Lit = can }); T(b, 0, h / 2 - 10.8f, w - 2, s, 14, !can ? Nought : main ? White : Ink, false, 0); return x + w + 6;
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = can && main ? Field : Olr.Bar, FillA = can ? 1 : 0.5f, Edge = can && main ? Olr.MainEdge : Olr.EdgeStrong, EdgeA = can ? 1 : 0.5f, Round = 4, Do = act, Lit = can }); T(b, 0, h / 2 - 10.8f, w - 2, s, 14, !can ? Nought : main ? White : Ink, false, 0); return x + w + 6;
     }
 
     // The club's field behind its badge and name, which start at w and room says how wide the name can be (HomePlan.Fields); field: how far it reaches, where that is known
@@ -229,7 +230,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < all.Count && i < rows; i++)
         {
             var m = all[i]; bool chosen = f.Grid.Open == "man:" + m.Id, gone = list != null && m.Off > 0 && !s.Men.Contains(m); uint? tone = tint?.Invoke(m); var r = t.Add(new Bx { Y = hh + th + i * rh, W = iw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (chosen ? Field : White), FillA = tone != null ? 0.24f : chosen ? 0.34f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2;
-            Spot(r, px, mid, spot, m.Pos, Math.Min(20, rh - 4)); if (faces) { float d = Math.Min(FaceIn - 4, rh - 1); Faced(r, rx + (FaceIn - 4 - d) / 2, mid - d / 2, d, m, f.Now, 1, Ring); } if (list != null && i > 0 && m.On > 0 && all[i - 1].On <= 0) r.Add(new Bx { X = 8, W = iw - 16, H = 1, Fill = 0x3A4A5E }); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "") T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); if (gone) marks.Insert(0, Minute(m.Off, 0xEE8A8D)); while (marks.Count > (gone ? 1 : 0) && (faces ? !Whole(m.Says, room - marks.Sum(k => k.W + 4)) : room - marks.Sum(k => k.W + 4) < Math.Min(74, Room(m.Says, Body - 2)))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
+            Spot(r, px, mid, spot, m.Pos, Math.Min(20, rh - 4)); if (faces) { float d = Math.Min(FaceIn - 4, rh - 1); Faced(r, rx + (FaceIn - 4 - d) / 2, mid - d / 2, d, m, f.Now, 1, Ring); } if (list != null && i > 0 && m.On > 0 && all[i - 1].On <= 0) r.Add(new Bx { X = 8, W = iw - 16, H = 1, Fill = Olr.Edge }); Icon(r, nx, mid, m.P); float mx = nx + FaceIcon + 5, room = at - mx - 2 - RoleIn; if (m.Role != "") T(r, at - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); var marks = Signs(m); if (gone) marks.Insert(0, Minute(m.Off, Olr.BadText)); while (marks.Count > (gone ? 1 : 0) && (faces ? !Whole(m.Says, room - marks.Sum(k => k.W + 4)) : room - marks.Sum(k => k.W + 4) < Math.Min(74, Room(m.Says, Body - 2)))) marks.RemoveAt(marks.Count - 1); float need = marks.Sum(k => k.W + 4);
             float nw = Math.Min(room - need, Room(m.Says, Body)); Called(r, mx, mid, nw, m.Says, Body, gone ? Soft : Ink); mx += nw + 4; foreach (var k in marks) { k.X = mx; k.Y = mid - k.H / 2; r.Add(k); mx += k.W + 4; }
             for (int j = 0; j < lines.Length; j++) { string v = Said(m, lines[j]); if (lines[j].How == 'a') { Framed(r, ends[j], mid, Value(m, lines[j].At) is > 0 and var avg ? avg : 0, v, $"v{i}-{j}", AvgW(ws[j])); continue; } T(r, ends[j] - ws[j], mid - 9.5f, ws[j], v, 13, Value(m, lines[j].At) > 0 ? Ink : Nought, false, 1).Live = $"v{i}-{j}"; }
             Rating(r, right, mid, m.Rating, "mark" + i);
@@ -237,7 +238,7 @@ internal static partial class MatchGrid
     }
     // the room of a role in letters, and of the least a name has before it
     internal const float RoleIn = 36, NameIn = 90, FaceIn = 27;
-    internal const uint Ring = 0x3B4A5C;                                       // round a face among his own; where men of both sides stand together it has his club's colour
+    internal const uint Ring = Olr.Edge;                                       // round a face among his own; where men of both sides stand together it has his club's colour
     private static float Need(Line l, NowSide s) => l.How == 'a' ? MarkLeast : Math.Max(Wide(l.Name, 12), Wide(s == null ? l.How switch { 'g' => "0.00", 't' => "100%", 'k' => "10.0", 'm' => "38 (38)", 'a' => "8.88", _ => l.Of == NowRule.PassOf ? "888/888" : l.Of >= 0 ? "88/88" : "88" } : Widest(s, l), 13)) + (l.How == 'g' ? 4 : 0);      // apart from the whole figure before it: 1 and 0.03 are not 10.03
     private static float Figures(float iw, bool faces) => iw - 8 - 42 - 6 - 67 - (faces ? FaceIn - 5 : 0) - FaceIcon - 7;          // what the names and the figures share in a table that wide
     private static readonly int[] Least = { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists, NowRule.Long, NowRule.OnGoal, NowRule.Cross, NowRule.Foul, NowRule.Key, NowRule.Cut };
@@ -248,13 +249,13 @@ internal static partial class MatchGrid
     // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column
     internal static List<Bx> Signs(NowMan m)
     {
-        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? 0xEE5A5Fu : 0xF2C230, Round = 1.5f }); if (m.Hurt) { var j = Inj(); j.TipTitle = "Injured"; j.Tip = new(); l.Add(j); }
+        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Bad : Olr.Gold, Round = 1.5f }); if (m.Hurt) { var j = Inj(); j.TipTitle = "Injured"; j.Tip = new(); l.Add(j); }
         if (m.On > 0) l.Add(Minute(m.On, Good)); return l;
     }
     private static Bx Minute(int at, uint ink) { string s = at + "'"; return new Bx { W = Wide(s, 12) + 2, H = 17, Text = s, Size = 12, Ink = ink }; }
     // Hurt: an orange square with a cross, no wider than a card, so that no name gives way to it (it was "Inj" in letters until 24 Dec 2026)
     internal const float InjW = 13;
-    internal static Bx Inj() { var b = new Bx { W = InjW, H = InjW, Fill = 0xE8862B, Round = 2.5f }; b.Add(new Bx { X = 5, Y = 2.5f, W = 3, H = 8, Fill = 0x1A1005 }); b.Add(new Bx { X = 2.5f, Y = 5, W = 8, H = 3, Fill = 0x1A1005 }); return b; }
+    internal static Bx Inj() { var b = new Bx { W = InjW, H = InjW, Fill = Olr.Amber, Round = 2 }; b.Add(new Bx { X = 5, Y = 2.5f, W = 3, H = 8, Fill = 0x1A1005 }); b.Add(new Bx { X = 2.5f, Y = 5, W = 8, H = 3, Fill = 0x1A1005 }); return b; }
     // The widest that may stand in a column; from a hundred on it is a figure wider, for all eleven alike
     private static string Widest(NowSide s, Line l)
     {
@@ -270,8 +271,8 @@ internal static partial class MatchGrid
     internal static Bx Lists(float w, float h, float x, float y, float lw, IReadOnlyList<string> l, int now, string act, float high = 28)
     {
         const float rh = 28; float all = l.Count * rh + 10; if (y + all > h - 2) y = Math.Max(2, y - high - 4 - all); x = Math.Clamp(x, 2, Math.Max(2, w - lw - 2));
-        var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = all, Fill = 0x1A2430, Edge = 0x4A5F78, Round = 5, Do = "menu:stay" });
-        for (int i = 0; i < l.Count; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 3, Do = act + i, Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); ReportPlan.Fit(r, 9, rh / 2 - 9.5f, lw - 28, l[i], Body, i == now ? White : Ink); }
+        var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = all, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 6, Do = "menu:stay" });
+        for (int i = 0; i < l.Count; i++) { var r = b.Add(new Bx { X = 4, Y = 4 + i * rh, W = lw - 10, H = rh, Round = 4, Do = act + i, Lit = true, Fill = i == now ? Field : Back, FillA = i == now ? 0.6f : 0 }); ReportPlan.Fit(r, 9, rh / 2 - 9.5f, lw - 28, l[i], Body, i == now ? White : Ink); }
         return page;
     }
 
@@ -282,11 +283,11 @@ internal static partial class MatchGrid
     internal static (float X, float Y, float W, float H) Grass(float w, float h) { float ph = h - 2 - GraphH - GraphPad, pw = Math.Min(w - 2 - 2 * GraphPad, R(ph * 2.3f)); return (R((w - 2 - pw) / 2), GraphH, pw, ph); }
     internal static Bx Lawn(Bx t, float x, float y, float w, float h)
     {
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = "lawn" }); b.Draw = p => { const int n = 10; for (int i = 0; i < n; i++) p.Rect(w * i / n, 0, w / n + 0.6f, h, i % 2 == 0 ? 0x1C4236u : 0x1A3E33u, 1); MatchNowPlan.Lines(p, w, h, 0xFFFFFF, 0.4f, 1.1f); }; return b;
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = "lawn" }); b.Draw = p => { const int n = 10; for (int i = 0; i < n; i++) p.Rect(w * i / n, 0, w / n + 0.6f, h, i % 2 == 0 ? 0x1C4236u : 0x1A3E33u, 1); MatchNowPlan.Lines(p, w, h, Olr.White, 0.4f, 1.1f); }; return b;
     }
     private static void Disc(Bx b, float x, float y, float d, NowSide s, NowMan m, string act)
     {
-        string no = m.No.ToString(Inv); var c = b.Add(new Bx { X = R(x - d / 2), Y = R(y - d / 2), W = d, H = d, Fill = s.One, Edge = 0x0B1016, EdgeA = 0.6f, Round = d / 2, Do = act + m.Id, Lit = true, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos) is { Length: > 0 } p ? p : "Player", m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
+        string no = m.No.ToString(Inv); var c = b.Add(new Bx { X = R(x - d / 2), Y = R(y - d / 2), W = d, H = d, Fill = s.One, Edge = Olr.Deep, EdgeA = 0.6f, Round = d / 2, Do = act + m.Id, Lit = true, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos) is { Length: > 0 } p ? p : "Player", m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
         T(c, -3, d / 2 - 1 - d * 0.38f, d + 4, no, d * 0.54f, MatchDayPlan.Ink(s.One, s.Two), true, 0);
     }
     private static readonly float[] Along = { 0.055f, 0.21f, 0.33f, 0.38f, 0.53f, 0.70f, 0.87f };
@@ -341,7 +342,7 @@ internal static partial class MatchGrid
         {
             var m = men[i]; float half = Half(i); Faced(b, R(px[i] - d / 2), y[i] - d / 2, d, m, n);
             // on a dark plate in the letters of FM's own markers (Nathan 24 Dec 21:04: "Can names look clearer on the formation graph")
-            float ox = R(px[i] - half), oy = R(y[i] + d / 2 - 1); b.Add(new Bx { X = ox, Y = oy, W = R(2 * half), H = line, Fill = 0x0A1016, FillA = 0.86f, Round = 3 }); b.Add(new Bx { X = ox, Y = oy + R(line / 2 - z * 0.7f), W = R(2 * half), H = R(z * 1.4f), Text = said[i], Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
+            float ox = R(px[i] - half), oy = R(y[i] + d / 2 - 1); b.Add(new Bx { X = ox, Y = oy, W = R(2 * half), H = line, Fill = Olr.Deep, FillA = 0.86f, Round = 4 }); b.Add(new Bx { X = ox, Y = oy + R(line / 2 - z * 0.7f), W = R(2 * half), H = R(z * 1.4f), Text = said[i], Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
             b.Add(new Bx { X = R(px[i] - d / 2), Y = R(y[i] - d / 2), W = d, H = d, Do = "man:" + m.Id, Lit = true, Round = d / 2, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos), m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
         }
     }

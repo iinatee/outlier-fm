@@ -17,6 +17,7 @@ namespace Outlier;
 internal static class StartScreen
 {
     private const string Part = "startscreen", Pictured = "olr-start-pictured"; private const float Come = 0.7f, Drift = 40, Grow = 0.045f;
+    private static (byte[], int, int)? _dots;               // the field, worked out away from the game's thread
     private static readonly string[] Asks = { "GameSummaryTeamName", "GameSummaryDate", "GameSummaryTeamUniqueID", "TitlebarBackgroundColour" };
     private sealed class Found { public StartNote Note; public (byte[] Rgba, int W, int H)? Picture, Last, Next; public string Said = ""; }
     private static VisualElement _root, _pic, _facts, _games, _field, _mark; private static Texture2D _soft; private static float _fieldAt; private static bool _seen; private static Texture2D _tex, _lastTex, _nextTex; private static string _club, _date, _id, _for; private static uint? _colour; private static float _from, _asked, _picAt; private static int _tries, _round, _faults; private static Task<Found> _looking; private static bool _off;
@@ -51,7 +52,7 @@ internal static class StartScreen
             if (_root.panel == null) { if (now - _from > 3) Leave(); return; }
             // FM may still be reading its last save: asked for again, less and less often
             if (_tries < 5 && now - _asked > _tries * 1.5f) { _asked = now; Ask(); }
-            if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => Look(c, d, i)); }
+            if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = SoftDots(); return got; }); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
             if (_pic != null) Move(now); else Ground(now);
         }
@@ -109,7 +110,7 @@ internal static class StartScreen
             bool none = _club is not { Length: > 0 } && now - _from > 2; if (!none && (!_seen || _colour == null)) return;      // no career yet: a field without a club
             var shade = First(_root, "olr-start-shade"); if (shade?.hierarchy.parent is not { } home) return;
             _soft = Soft(); _field = Plain("olr-start-field"); Fill(_field); _field.style.opacity = 0; _fieldAt = now;
-            uint ink = none ? 0x3A5A7Au : _colour.Value; var c = Plain("olr-start-colour"); Fill(c); c.style.backgroundImage = new StyleBackground(Background.FromTexture2D(_soft)); c.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); c.style.unityBackgroundImageTintColor = KeyFindings.Hex(HomePlan.FieldGround(ink)); _field.Add(c);
+            uint ink = none ? Olr.EdgeStrong : _colour.Value; var c = Plain("olr-start-colour"); Fill(c); c.style.backgroundImage = new StyleBackground(Background.FromTexture2D(_soft)); c.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); c.style.unityBackgroundImageTintColor = KeyFindings.Hex(HomePlan.FieldGround(ink)); _field.Add(c);
             home.hierarchy.Insert(home.hierarchy.IndexOf(shade) + 1, _field);
         }
         float on = Math.Clamp((now - _fieldAt) / Come, 0, 1); if (_field.style.opacity.value != on) _field.style.opacity = on;
@@ -127,12 +128,26 @@ internal static class StartScreen
             _mark = m; _field.style.overflow = Overflow.Hidden; _field.Add(m); m.SetImage(of.m_imageAddressableID, null); return;
         }
     }
-    // White, as see-through as the field is at each place
+    // White, as see-through as the field is at each place. With grain: over so wide and dark a field each step of the screen's colours is some thirty dots wide and stood
+    // as a band (Nathan's picture of 0.30.0). A step here is less than half of one on the screen, so three of them either way hide it and are not seen themselves
+    private static (byte[] Rgba, int W, int H) SoftDots()
+    {
+        const int w = 1376, h = 576; var dots = new byte[w * h * 4]; var across = new float[w]; uint r = 2463534242;
+        for (int x = 0; x < w; x++) across[x] = StartNotes.FieldAt((x + 0.5f) / w, 0) * 255;
+        for (int y = 0, i = 0; y < h; y++)
+        {
+            float down = StartNotes.FieldAt(0.5f, 1 - (y + 0.5f) / h) / StartNotes.FieldAt(0.5f, 0);
+            for (int x = 0; x < w; x++, i += 4)
+            {
+                r ^= r << 13; r ^= r >> 17; r ^= r << 5; float a = across[x] * down;
+                dots[i] = dots[i + 1] = dots[i + 2] = 255; dots[i + 3] = (byte)Math.Clamp(a + 0.5f + ((r & 1023) + (r >> 10 & 1023) - 1023) * (3f / 1023) * Math.Min(1, a / 6), 0, 255);
+            }
+        }
+        return (dots, w, h);
+    }
     private static Texture2D Soft()
     {
-        const int w = 256, h = 64; var dots = new byte[w * h * 4];
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = (y * w + x) * 4; dots[i] = dots[i + 1] = dots[i + 2] = 255; dots[i + 3] = (byte)(StartNotes.FieldAt((x + 0.5f) / w, 1 - (y + 0.5f) / h) * 255 + 0.5f); }
-        return Make((dots, w, h), "olr-start-soft");
+        var d = _dots ?? SoftDots(); _dots = null; return Make(d, "olr-start-soft");
     }
 
     private static float Wide => _root?.layout.width is > 100 and var w ? w : 2257;
@@ -153,8 +168,8 @@ internal static class StartScreen
         _facts = Plain("olr-start-facts", true); if (stands != "") Margin(Word(_facts, stands, 20), 0, 0, 25, 0);
         foreach (int r in n.Form)
         {
-            var l = Word(_facts, r > 0 ? "W" : r < 0 ? "L" : "D", 15); var s = l.style; s.width = s.height = 29; Margin(l, 0, 0, 5, 0); s.color = Color.white; s.unityFontStyleAndWeight = FontStyle.Bold; s.unityTextAlign = TextAnchor.MiddleCenter;
-            s.backgroundColor = KeyFindings.Hex(r > 0 ? 0x2E9A4Bu : r < 0 ? 0xB93A3Au : 0x5B6775u); KeyFindings.Radius(l, 4);
+            var l = Word(_facts, r > 0 ? "W" : r < 0 ? "L" : "D", 15); var s = l.style; s.width = s.height = 29; Margin(l, 0, 0, 5, 0); s.color = KeyFindings.Hex(Olr.OnFill); s.unityFontStyleAndWeight = FontStyle.Bold; s.unityTextAlign = TextAnchor.MiddleCenter;
+            s.backgroundColor = KeyFindings.Hex(Sheet.Went(r)); KeyFindings.Radius(l, 4);
         }
         at.Add(_facts);
     }

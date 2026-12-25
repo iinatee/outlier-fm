@@ -243,7 +243,7 @@ internal static class CompStats
         _hubHost = host; _under = under; Hub.W = w; Hub.H = h; Hub.Built = -1;
         _over = new VisualElement { name = "olr-comp-analytics" };
         var s = _over.style;
-        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Hex(0x0E141B); s.display = DisplayStyle.None;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Hex(Olr.Deep); s.display = DisplayStyle.None;
         Hub.View = new ClubView("olr-comp-analytics-view", Part, what => Clicked(Hub, what));
         _over.Add(Hub.View.Root);
         ClubStage.Into(host, _over);
@@ -711,7 +711,7 @@ internal static class CompStats
         if (s.Built < 0 || s.Built != r.Bump && now - s.DrawnAt >= 0.05f && !s.View.Busy)
         {
             s.Built = r.Bump; s.DrawnAt = now;
-            f.Tint = ClubTint.Ours.Any ? ClubTint.Ours.MarkRgb : 0x4A5568;
+            f.Tint = ClubTint.Ours.Any ? ClubTint.Ours.MarkRgb : Olr.EdgeStrong;
             f.Comps.Clear(); f.At = -1;
             if (s.Hub) { f.Comps.AddRange(Comps.Select(q => q.Who)); f.At = Comps.FindIndex(q => Same(q.Comp, r.Comp)); }
             s.View.Show(CompStatsPlan.Build(f, s.Pick, s.W, s.H));

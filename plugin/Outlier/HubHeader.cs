@@ -167,7 +167,7 @@ internal static class HubHeader
         w.backgroundImage = new StyleBackground(Background.FromTexture2D(Ramp()));
         var e = _rule.style;
         e.left = 14f; e.right = 14f; e.bottom = 0f; e.height = 1f; e.display = DisplayStyle.None;
-        e.backgroundColor = KeyFindings.Hex(0x2F3B4A);
+        e.backgroundColor = KeyFindings.Hex(Olr.Rule);
         var l = _line.style;
         l.left = 20f; l.top = 0f; l.height = Whole;
         l.flexDirection = FlexDirection.Row; l.alignItems = Align.Center; l.display = DisplayStyle.None;
@@ -198,7 +198,7 @@ internal static class HubHeader
     {
         var b = KeyFindings.ChipButton(_line, words, false, () => Picker.Everything(on), Keep);
         b.AddToClassList("HasSIClickable");
-        b.style.height = 26f; b.style.fontSize = 12.5f; b.style.marginLeft = 8f; b.style.paddingLeft = b.style.paddingRight = 14f;
+        b.style.height = 26f; b.style.fontSize = 12f; b.style.marginLeft = 8f; b.style.paddingLeft = b.style.paddingRight = 14f;
         return b;
     }
 
@@ -226,7 +226,7 @@ internal static class HubHeader
         if (_tint != ClubTint.Version)
         {
             _tint = ClubTint.Version;
-            var c = ClubTint.Ours.Any ? ClubTint.Ours.Mark : KeyFindings.Hex(0x4A5568);     // not Outlier's pink while FM is asked
+            var c = ClubTint.Ours.Any ? ClubTint.Ours.Mark : KeyFindings.Hex(Olr.EdgeStrong);     // not Outlier's pink while FM is asked
             _wash.style.unityBackgroundImageTintColor = new Color(c.r, c.g, c.b, Strength);
         }
         var shown = _open == 0 ? DisplayStyle.Flex : DisplayStyle.None;
@@ -253,7 +253,7 @@ internal static class HubHeader
             int at = i;
             var b = KeyFindings.ChipButton(_places, names[i], i == chosen, () => Picker.Filter(at), PlaceKeep);
             b.AddToClassList("HasSIClickable");
-            b.style.height = 26f; b.style.fontSize = 12.5f; b.style.marginLeft = i == 0 ? 0f : 4f; b.style.paddingLeft = b.style.paddingRight = 12f;
+            b.style.height = 26f; b.style.fontSize = 12f; b.style.marginLeft = i == 0 ? 0f : 4f; b.style.paddingLeft = b.style.paddingRight = 12f;
         }
     }
 

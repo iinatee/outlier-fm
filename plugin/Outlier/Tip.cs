@@ -453,7 +453,7 @@ internal static class Tip
         s.position = Position.Absolute;
         s.minWidth = 200;
         s.maxWidth = 360;
-        s.backgroundColor = KeyFindings.Hex(0x0F151D, 0.97f);
+        s.backgroundColor = KeyFindings.Hex(Olr.Well, 0.97f);
         KeyFindings.Border(_box, 1, KeyFindings.LineStrong);
         KeyFindings.Radius(_box, 6);
         s.paddingLeft = 0; s.paddingRight = 12; s.paddingTop = 9; s.paddingBottom = 10;
@@ -505,14 +505,14 @@ internal static class Tip
         {
             var r = KeyFindings.Row(_rows);
             r.pickingMode = PickingMode.Ignore;
-            r.style.alignItems = Align.Center; r.style.height = 21; r.style.borderTopWidth = 1; r.style.borderTopColor = KeyFindings.Hex(0x263240);
+            r.style.alignItems = Align.Center; r.style.height = 21; r.style.borderTopWidth = 1; r.style.borderTopColor = KeyFindings.Hex(Olr.Lifted);
             var name = KeyFindings.Lbl(r, label, 12, KeyFindings.Text);
             name.style.width = 140; name.style.flexShrink = 0; name.style.whiteSpace = WhiteSpace.NoWrap;
             var part = KeyFindings.Lbl(r, share + "%", 11.5f, KeyFindings.Muted);
             part.style.width = 34; part.style.flexShrink = 0;
             var track = new VisualElement { pickingMode = PickingMode.Ignore };
-            var ts = track.style; ts.flexGrow = 1; ts.height = 5; ts.backgroundColor = KeyFindings.Hex(0x1F2935); ts.overflow = Overflow.Hidden;
-            KeyFindings.Radius(track, 2.5f);
+            var ts = track.style; ts.flexGrow = 1; ts.height = 5; ts.backgroundColor = KeyFindings.Hex(Olr.Bar); ts.overflow = Overflow.Hidden;
+            KeyFindings.Radius(track, 2);
             r.Add(track);
             if (score >= 0)
             {

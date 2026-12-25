@@ -55,7 +55,7 @@ internal sealed class FmButton
     {
         _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "";
         _key = Key(act);
-        _bg = Hex(act.Main ? RecruitDraw.Main : 0x202B38u); _hot = Hex(act.Main ? 0x4A76AAu : 0x2B394Au); _edge = Hex(act.Main ? 0x7EA3CCu : 0x56697Fu);
+        _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         _twice = act.Cell is RecruitDraw.Cell.Accept or RecruitDraw.Cell.End && Settings.On("ConfirmAnswers");
@@ -243,7 +243,7 @@ internal sealed class FmButton
     {
         _confirm = on;
         _words.text = on ? "Confirm" : _act.Text;
-        _words.style.color = on ? Hex(0x10161Du) : _act.Main ? Color.white : Hex(Sheet.Txt);
+        _words.style.color = on ? Hex(Olr.Well) : _act.Main ? Color.white : Hex(Sheet.Txt);
         _box.style.backgroundColor = on ? Hex(RecruitDraw.Amber) : _bg; Border(_box, 1, on ? Hex(RecruitDraw.Amber) : _edge);
         if (_able == true) Light();
     }

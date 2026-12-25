@@ -25,9 +25,9 @@ internal static class PrefPlan
     // FM's own words for its eight bands of attributes, from the highest
     internal static readonly string[] Words = { "Elite", "Outstanding", "Very good", "Good", "Average", "Competent", "Reasonable", "Unsuited" };
 
-    private const uint Page = 0x0B1016, Panel = 0x1D2632, Quiet = 0x161E28, Rim = 0x3A4757, Strong = 0x4A5A6E, Word = 0xE3E8EE, Second = 0xA9B3C0, Muted = 0x8A95A5,
-        On = 0x33475E, Lift = 0x25303E, Pure = 0xFFFFFF;
-    internal const uint Mark = 0x9DB9DA;
+    private const uint Page = Olr.Deep, Quiet = Olr.Tile, Rim = Olr.Edge, Strong = Olr.EdgeStrong, Word = Olr.Text, Second = Olr.Soft,
+        On = Olr.Action, Lift = Olr.Lifted, Pure = Olr.White;
+    internal const uint Mark = Olr.Accent;
 
     // The least room it is laid out for; with less it is drawn smaller (Zoom), down to Least
     internal const float MinW = 1120, MinH = 540, Least = 0.62f;

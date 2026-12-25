@@ -114,8 +114,8 @@ internal static class Compare
         var s = _wait.style;
         s.flexShrink = 0; s.marginBottom = 12; s.height = 246;
         s.alignItems = Align.Center; s.justifyContent = Justify.Center;
-        s.backgroundColor = Hex(0x121921);
-        Border(_wait, 1, Hex(0x2F3B4A));
+        s.backgroundColor = Hex(Olr.Well);
+        Border(_wait, 1, Hex(Olr.Rule));
         Radius(_wait, 8);
         _wait.pickingMode = PickingMode.Ignore;
         var who = _r.Pool == null ? _r : _l;
@@ -193,8 +193,8 @@ internal static class Compare
         _panel = new VisualElement { name = PanelName };
         _panel.style.flexShrink = 0;
         _panel.style.marginBottom = 12;
-        _panel.style.backgroundColor = Hex(0x121921);
-        Border(_panel, 1, Hex(0x2F3B4A));
+        _panel.style.backgroundColor = Hex(Olr.Well);
+        Border(_panel, 1, Hex(Olr.Rule));
         Radius(_panel, 8);
         _panel.style.paddingLeft = 16; _panel.style.paddingRight = 16; _panel.style.paddingTop = 10; _panel.style.paddingBottom = 10;
         _panel.pickingMode = PickingMode.Ignore;
@@ -204,10 +204,10 @@ internal static class Compare
         top.style.marginBottom = 4;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
-        accent.style.backgroundColor = Hex(0x9DB9DA);
+        accent.style.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
-        var cap = Lbl(top, "DATA COMPARISON", 12, Muted);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(top, "DATA COMPARISON");
+
         cap.style.flexGrow = 1;
         Lbl(top, Against(_l.Pool, _r.Pool), 11.5f, Muted);
         KeyFindings.LensChips(top, Keep);
@@ -245,9 +245,9 @@ internal static class Compare
         Lbl(c, t?.Name ?? "No template", 12, Soft).style.marginTop = 2;
         int nm = League.Measures.Length;
         float mins = s.Values[nm + 1];
-        Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(0x6B7686)).style.marginTop = 2;
+        Lbl(c, float.IsNaN(mins) || float.IsInfinity(mins) ? "- min" : $"{(int)mins} min", 12, mins >= League.MinMinutes ? Soft : Hex(Olr.Dim)).style.marginTop = 2;
         var sc = t == null ? null : League.Score(t, s.Values, League.View(t), s.Pool);
-        Lbl(c, League.Lens == null || t == null ? "DATA SCORE" : $"DATA SCORE AS {League.Lens.Short}", 10.5f, Muted).style.marginTop = 8;
+        Lbl(c, League.Lens == null || t == null ? "Data score" : $"Data score as {League.Lens.Short}", 12, Muted).style.marginTop = 8;
         if (sc != null && mins >= League.MinMinutes)
         {
             var big = Lbl(c, sc.Value.score.ToString(), 30, Band(sc.Value.score), true);
@@ -275,20 +275,20 @@ internal static class Compare
         t.style.flexGrow = 1;
         t.style.minWidth = 380;
         t.style.marginLeft = 8; t.style.marginRight = 8;
-        Border(t, 1, Hex(0x2B3644));
+        Border(t, 1, Hex(Olr.Rule));
         Radius(t, 6);
         t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
+        t.style.backgroundColor = Hex(Olr.Well);
         body.Add(t);
         var head = Row(t);
         head.style.height = 21; head.style.alignItems = Align.Center;
-        head.style.backgroundColor = Hex(0x1A222D);
+        head.style.backgroundColor = Hex(Olr.Bar);
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
-        Cell(head, 60, "VALUE", 10.5f, Muted, TextAnchor.MiddleLeft);
+        Cell(head, 60, "Value", Olr.ColSize, Muted, TextAnchor.MiddleLeft);
         Cell(head, 40, "PCT", 10.5f, Muted, TextAnchor.MiddleCenter);
-        Cell(head, 0, "MEASURE", 10.5f, Muted, TextAnchor.MiddleCenter);
+        Cell(head, 0, "Measure", Olr.ColSize, Muted, TextAnchor.MiddleCenter);
         Cell(head, 40, "PCT", 10.5f, Muted, TextAnchor.MiddleCenter);
-        Cell(head, 60, "VALUE", 10.5f, Muted, TextAnchor.MiddleRight);
+        Cell(head, 60, "Value", Olr.ColSize, Muted, TextAnchor.MiddleRight);
         foreach (var i in measures)
         {
             float lv = _l.Values[i], rv = _r.Values[i];
@@ -299,13 +299,13 @@ internal static class Compare
             var r = Row(t);
             r.style.height = 19; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
-            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(Olr.Lifted);
             var lcell = Cell(r, 60, Num(lv), 12.5f, lp != null ? Band(lp.Value) : lWins ? Text : Soft, TextAnchor.MiddleLeft);
             lcell.style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
             Edge(lcell, lWins, rWins, true);
             var lc = Box(r, 40); if (lp != null) Badge(lc, lp.Value.ToString(), Band(lp.Value), Deep, 30, 16, 10.5f);
             string lab = League.Measures[i].Label + (League.Measures[i].Label.EndsWith("%") || League.Measures[i].Label == "Clean sheets" ? "" : " / 90");
-            Cell(r, 0, lab, 12, Hex(0xC9D1DB), TextAnchor.MiddleCenter);
+            Cell(r, 0, lab, 12, Hex(Olr.Second), TextAnchor.MiddleCenter);
             var rc = Box(r, 40); if (rp != null) Badge(rc, rp.Value.ToString(), Band(rp.Value), Deep, 30, 16, 10.5f);
             var rcell = Cell(r, 60, Num(rv), 12.5f, rp != null ? Band(rp.Value) : rWins ? Text : Soft, TextAnchor.MiddleRight);
             rcell.style.unityFontStyleAndWeight = rWins ? FontStyle.Bold : FontStyle.Normal;

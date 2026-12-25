@@ -805,7 +805,7 @@ internal static class MatchShape
         {
             if (((Vector2)at - d.From).magnitude < Far) return;
             d.On = true; if (p.Grid) { Aiming(p, d); goto shown; } var t = d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
-            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(0x2C3D54);
+            q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(Olr.Picked);
             q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 14f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
         }
         shown: if (d.Aims != null) { Aimed(p, d, at); return; }

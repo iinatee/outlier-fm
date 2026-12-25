@@ -42,7 +42,7 @@ internal static class Hover
 
     private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
     private static readonly Color Banded = new(157 / 255f, 185 / 255f, 218 / 255f, 0.075f);   // as .olr-ov-band
-    private static readonly Color Deep = Hex(0x0F151D), Rule = Hex(0x3A4757), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Text = Hex(0xE3E8EE), Track = Hex(0x1F2935);
+    private static Color Deep => Hex(Olr.Well); private static Color Rule => Hex(Olr.Edge); private static Color Soft => Hex(Olr.Soft); private static Color Muted => Hex(Olr.Mute); private static Color Text => Hex(Olr.Text); private static Color Track => Hex(Olr.Bar);
     private static Color Band(int p) => Hex(Scale.Band(p));
 
     public static void Install(Harmony h)
@@ -587,9 +587,9 @@ internal static class Hover
         // you can interact with should be visually different") that is the flat one: nothing here opens a page. The colours are
         // --olr-flat, --olr-border and --olr-flat-edge (theme.uss; cards.uss gives FM's blocks the same).
         st.alignItems = Align.Stretch;
-        st.backgroundColor = Hex(0x232D3A, 0.92f);
+        st.backgroundColor = Hex(Olr.Lifted, 0.92f);
         st.borderTopWidth = 1; st.borderBottomWidth = 1; st.borderLeftWidth = 1; st.borderRightWidth = 1;
-        st.borderTopColor = Hex(0x3A4757); st.borderBottomColor = Hex(0x323E4E); st.borderLeftColor = Hex(0x323E4E); st.borderRightColor = Hex(0x323E4E);
+        st.borderTopColor = Hex(Olr.Edge); st.borderBottomColor = Hex(Olr.Rule); st.borderLeftColor = Hex(Olr.Rule); st.borderRightColor = Hex(Olr.Rule);
         st.borderTopLeftRadius = 6; st.borderTopRightRadius = 6;
         st.borderBottomLeftRadius = 6; st.borderBottomRightRadius = 6;
         s.pickingMode = PickingMode.Ignore;
@@ -733,7 +733,7 @@ internal static class Hover
         var cap = takeaway ? Lbl(head, Guards.DataCaption(t.Short, lens, played, peers, pool.League, pool.Ours, true), 11, Muted)
             : Lbl(head, Guards.ProfileCaption(t.Short, lens, played, peers, pool.League, pool.Ours), 13, Muted);
         var cs0 = cap.style;
-        if (takeaway) cs0.letterSpacing = 0.8f; else cs0.unityTextAlign = TextAnchor.MiddleLeft;
+        if (!takeaway) cs0.unityTextAlign = TextAnchor.MiddleLeft;
         cs0.flexGrow = 1;
         // 0.8.1 (WTS idea 7): the takeaway before the chart: "BEST xA 100 · WEAKEST Shots 23", under the same lens as
         // the score. Left out where the header would run short of room (estimated from the characters: caption at
@@ -772,7 +772,7 @@ internal static class Hover
         }
         if (score != null && mins >= League.MinMinutes)
         {
-            Lbl(head, takeaway ? "DATA SCORE" : "Data score", takeaway ? 11 : 13, Muted).style.marginRight = 8;
+            Lbl(head, "Data score", takeaway ? 12 : 13, Muted).style.marginRight = 8;
             var big = Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
             if (!takeaway) Tip.Add(big, (_, __) => ScoreTip.Of("", t, values, w, pool));   // on the profile; the hover card is itself a tip
         }
@@ -841,8 +841,8 @@ internal static class Hover
             var ths = th.style;
             ths.height = 22; ths.alignItems = Align.Center;
             ths.paddingLeft = inL; ths.paddingRight = inR;
-            var h1 = Lbl(th, takeaway ? "MEASURE" : "PER 90", 10.5f, Muted); var h1s = h1.style; h1s.flexGrow = 1; h1s.letterSpacing = 0.8f; h1s.unityTextAlign = TextAnchor.MiddleLeft;
-            var h2 = Lbl(th, "VALUE", 10.5f, Muted); var h2s = h2.style; h2s.width = valueW; h2s.unityTextAlign = TextAnchor.MiddleRight; h2s.marginRight = 8;
+            var h1 = Lbl(th, takeaway ? "Measure" : "Per 90", 11, Muted); var h1s = h1.style; h1s.flexGrow = 1; h1s.unityTextAlign = TextAnchor.MiddleLeft;
+            var h2 = Lbl(th, "Value", 11, Muted); var h2s = h2.style; h2s.width = valueW; h2s.unityTextAlign = TextAnchor.MiddleRight; h2s.marginRight = 8;
             var h3 = Lbl(th, "PCT", 10.5f, Muted); var h3s = h3.style; h3s.width = 30; h3s.unityTextAlign = TextAnchor.MiddleCenter;
             int done = 0;
             foreach (var r in rows.Skip(col * per).Take(per))
@@ -883,7 +883,7 @@ internal static class Hover
                     var track = new VisualElement();
                     var tks = track.style;
                     tks.flexGrow = 1; tks.height = 6; tks.marginLeft = 10; tks.marginRight = 14;
-                    tks.backgroundColor = Hex(0x222C38);
+                    tks.backgroundColor = Hex(Olr.Lifted);
                     tks.borderTopLeftRadius = 3; tks.borderTopRightRadius = 3; tks.borderBottomLeftRadius = 3; tks.borderBottomRightRadius = 3;
                     if (r.P != null)
                     {
@@ -903,7 +903,7 @@ internal static class Hover
                 var b = Lbl(tr, r.P?.ToString() ?? "-", 11, Deep, true);
                 var bst = b.style;
                 bst.width = 30; bst.height = 16; bst.unityTextAlign = TextAnchor.MiddleCenter;
-                bst.backgroundColor = r.P == null ? Hex(0x3E4C5E) : Band(r.P.Value);
+                bst.backgroundColor = r.P == null ? Hex(Olr.Edge) : Band(r.P.Value);
                 bst.borderTopLeftRadius = 3; bst.borderTopRightRadius = 3; bst.borderBottomLeftRadius = 3; bst.borderBottomRightRadius = 3;
                 if (++done % 3 == 0) yield return true;
             }
@@ -1031,7 +1031,7 @@ internal static class Hover
     // Hover tip for a percentile slice: the measure, the player's value and percentile among the peers.
     internal static Tip.Info PctTip(string label, float? value, int? p, string peers, float median = float.NaN)
     {
-        var info = new Tip.Info { Title = label, Accent = p == null ? Hex(0x3E4C5E) : Band(p.Value) };
+        var info = new Tip.Info { Title = label, Accent = p == null ? Hex(Olr.Edge) : Band(p.Value) };
         var col = p == null ? Text : Band(p.Value);
         if (value.HasValue) info.Row("Value", float.IsNaN(value.Value) || float.IsInfinity(value.Value) ? "-" : Num(value.Value), col);
         info.Row("Percentile", p == null ? "-" : Tip.Ord(p.Value) + " percentile", col);

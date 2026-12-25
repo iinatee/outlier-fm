@@ -26,7 +26,7 @@ namespace Outlier;
 internal static class Marks
 {
     private const float LookEvery = 0.25f, Head = 30f, Left = 16f, Indent = 30f, Right = 12f, FontMark = 13.5f, FontLeast = 12f, Faded = 26f;
-    private static readonly Color Name = Hex(0xC9D3DE), Quiet = Hex(0xA9B3C0), Count = Hex(0x7E8A99), Lit = Hex(0x26364A), Edge = Hex(0x9DB9DA), Ground = Hex(0x121922), None = new(0, 0, 0, 0);
+    private static Color Name => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Soft); private static Color Count => Hex(Olr.Mute); private static Color Lit => Hex(Olr.Rule); private static Color Edge => Hex(Olr.Accent); private static Color Ground => Hex(Olr.Well); private static Color None => new(0, 0, 0, 0);
 
     private static MarkBook _book;
     private static VisualElement _marks, _fmList, _plus, _cog, _box, _line, _fade;
@@ -139,10 +139,10 @@ internal static class Marks
             _plus = new VisualElement { name = "olr-marks-add" };
             _plus.AddToClassList("olr-mark");
             var p = _plus.style;
-            p.width = 18; p.height = 18; p.marginLeft = StyleKeyword.Auto; p.marginRight = 7; Radius(_plus, 3);
+            p.width = 18; p.height = 18; p.marginLeft = StyleKeyword.Auto; p.marginRight = 7; Radius(_plus, 4);
             Paint(_plus, (g, r) =>
             {
-                g.strokeColor = Hex(0x8A95A5); g.lineWidth = 1.6f; g.lineCap = LineCap.Round;
+                g.strokeColor = Hex(Olr.Mute); g.lineWidth = 1.6f; g.lineCap = LineCap.Round;
                 g.BeginPath(); g.MoveTo(new Vector2(r.center.x - 4.5f, r.center.y)); g.LineTo(new Vector2(r.center.x + 4.5f, r.center.y));
                 g.MoveTo(new Vector2(r.center.x, r.center.y - 4.5f)); g.LineTo(new Vector2(r.center.x, r.center.y + 4.5f)); g.Stroke();
             }, Keep);
@@ -314,7 +314,7 @@ internal static class Marks
         c.style.width = 9; c.style.height = 9; c.style.flexShrink = 0;
         Paint(c, (g, r) =>
         {
-            g.strokeColor = Hex(0x8A95A5); g.lineWidth = 1.6f; g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
+            g.strokeColor = Hex(Olr.Mute); g.lineWidth = 1.6f; g.lineCap = LineCap.Round; g.lineJoin = LineJoin.Round;
             g.BeginPath();
             if (shut) { g.MoveTo(new Vector2(r.xMin + 3f, r.yMin + 1f)); g.LineTo(new Vector2(r.xMin + 6.5f, r.center.y)); g.LineTo(new Vector2(r.xMin + 3f, r.yMax - 1f)); }
             else { g.MoveTo(new Vector2(r.xMin + 1f, r.yMin + 3f)); g.LineTo(new Vector2(r.center.x, r.yMin + 6.5f)); g.LineTo(new Vector2(r.xMax - 1f, r.yMin + 3f)); }
@@ -447,8 +447,8 @@ internal static class Marks
             d.Moving = true;
             d.Ghost = new VisualElement { pickingMode = PickingMode.Ignore };
             var s = d.Ghost.style;
-            s.position = Position.Absolute; s.height = 22; s.paddingLeft = 10; s.paddingRight = 10; s.justifyContent = Justify.Center; s.backgroundColor = Hex(0x26364A, 0.94f);
-            Radius(d.Ghost, 4); Border(d.Ghost, 1, Hex(0x56687E));
+            s.position = Position.Absolute; s.height = 22; s.paddingLeft = 10; s.paddingRight = 10; s.justifyContent = Justify.Center; s.backgroundColor = Hex(Olr.Rule, 0.94f);
+            Radius(d.Ghost, 4); Border(d.Ghost, 1, Hex(Olr.ActionEdge));
             Lbl(d.Ghost, Words(r.Mark), FontMark, Color.white).style.whiteSpace = WhiteSpace.NoWrap;
             _box.panel.visualTree.Add(d.Ghost); Tip.Font(Texts[d.Row], d.Ghost);
             Els[d.Row].style.opacity = 0.35f;
@@ -631,12 +631,12 @@ internal static class Marks
         _menu = new VisualElement { name = "olr-marks-menu" };
         var s = _menu.style;
         const float width = 288f;
-        s.position = Position.Absolute; s.width = width; s.backgroundColor = Hex(0x212B38); s.paddingTop = 6; s.paddingBottom = 6;
-        Border(_menu, 1, Hex(0x56687E)); Radius(_menu, 6);
+        s.position = Position.Absolute; s.width = width; s.backgroundColor = Hex(Olr.Lifted); s.paddingTop = 6; s.paddingBottom = 6;
+        Border(_menu, 1, Hex(Olr.ActionEdge)); Radius(_menu, 6);
         float h = 14f;
         if (title != "")
         {
-            var t = Cut(Lbl(_menu, title, 13f, Hex(0x9DB9DA), true));
+            var t = Cut(Lbl(_menu, title, 13f, Hex(Olr.Accent), true));
             t.style.marginLeft = 14; t.style.marginRight = 14; t.style.height = 24; t.style.unityTextAlign = TextAnchor.MiddleLeft; h += 24f;
         }
         VisualElement into = _menu;
@@ -655,11 +655,11 @@ internal static class Marks
             any = true;
             var r = new VisualElement();
             r.style.height = i.Text == "" ? 24 : i.Under != "" ? 42 : 28; r.style.flexShrink = 0; r.style.justifyContent = Justify.Center; r.style.paddingLeft = 14; r.style.paddingRight = 14;
-            if (i.Text != "") Cut(Lbl(r, i.Text, 14f, i.Do != null ? Hex(0xE3E8EE) : Hex(0x6B7787)));
-            if (i.Under != "") Cut(Lbl(r, i.Under, 12f, Hex(0x8A95A5)));
+            if (i.Text != "") Cut(Lbl(r, i.Text, 14f, i.Do != null ? Hex(Olr.Text) : Hex(Olr.Dim)));
+            if (i.Under != "") Cut(Lbl(r, i.Under, 12f, Hex(Olr.Mute)));
             into.Add(r);
             if (i.Do == null) continue;
-            Tip.Hot(r, None, Hex(0x30415A), None, None);        // the menu lies outside FM's styles
+            Tip.Hot(r, None, Hex(Olr.Picked), None, None);        // the menu lies outside FM's styles
             var go = i.Do;
             Slots.Click(r, () => { CloseMenu(); Safe(go); }, MenuKeep);
         }
@@ -703,8 +703,8 @@ internal static class Marks
         t.SetValueWithoutNotify(now);
         var s = t.style;
         s.position = Position.Absolute; s.height = 24; s.marginLeft = s.marginRight = s.marginTop = s.marginBottom = 0; s.paddingLeft = s.paddingRight = 7; s.paddingTop = s.paddingBottom = 0;
-        s.backgroundColor = Hex(0x0F151D); s.color = Color.white; s.fontSize = FontMark; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Stretch;
-        Border(t, 1, Edge); Radius(t, 3);
+        s.backgroundColor = Hex(Olr.Well); s.color = Color.white; s.fontSize = FontMark; s.flexDirection = FlexDirection.Row; s.alignItems = Align.Stretch;
+        Border(t, 1, Edge); Radius(t, 4);
         Plain(t, FontMark);
         Action<KeyDownEvent> key = k =>
         {

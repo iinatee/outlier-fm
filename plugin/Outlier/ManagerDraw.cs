@@ -26,8 +26,10 @@ internal static class ManagerDraw
     }
 
     internal const float PadX = 13, PadY = 12, Side = 20, Pitch_ = 222, HeadH = 26, HeadGap = 5;
-    private static readonly Color Ink = Hex(0xFFFFFF), Body = Hex(0xE3E8EE), Soft_ = Hex(0xA9B4C2), Quiet = Hex(0x8E9AAA), Title = Hex(0xB9C7D8),
-        Accent = Hex(0x9DB9DA), Orange = Hex(0xE0A34A), Stripe = Hex(0xE3E8EE, .035f), Hair = Hex(0xE3E8EE, .05f), Rule = Hex(0xE3E8EE, .12f), Edge = Hex(0xE3E8EE, .11f);
+    private static Color Ink => Hex(Olr.White); private static Color Body => Hex(Olr.Text); private static Color Soft_ => Hex(Olr.Soft); private static Color Quiet => Hex(Olr.Mute);
+    private static Color Title => Hex(Olr.Second); private static Color Accent => Hex(Olr.Accent); private static Color Orange => Hex(0xE0A34A);
+    private static Color Stripe => Hex(Olr.Text, .035f); private static Color Hair => Hex(Olr.Text, .05f); private static Color Rule => Hex(Olr.Text, .12f);
+    private static Color Edge => Hex(Olr.Text, .11f);
 
     // ---- a panel -------------------------------------------------------------------------------------------------------------
 
@@ -59,7 +61,7 @@ internal static class ManagerDraw
             case K.Eleven: Eleven(at, b, x, w, h); break;
             case K.Legend: Legend(at, b); break;
             case K.Gap: Box(at).style.height = b.Height; break;
-            case K.Sub: { var l = Lbl(Box(at, 22), b.A.ToUpperInvariant(), 11, Quiet, true); l.style.letterSpacing = .6f; Middle(l, 22); break; }
+            case K.Sub: { var l = HeadLbl(Box(at, 22), b.A.ToUpperInvariant()); Middle(l, 22); break; }
             case K.Attrs: Attributes(at, b.Attrs, 26, x); break;
             case K.Roles: Roles(at, b.Attrs); break;
             case K.Rows: foreach (var r in b.Rows) Fact(at, r[0], r[1], 24); break;
@@ -109,10 +111,10 @@ internal static class ManagerDraw
     {
         var r = Row(at);
         r.style.height = LegendH; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
-        KeyFindings.Fill(Middle(Lbl(r, b.A, 13, Hex(0xD5DCE4)), LegendH));
+        KeyFindings.Fill(Middle(Lbl(r, b.A, 13, Hex(Olr.Second)), LegendH));
         for (int i = 0; i < b.Rows.Count; i++)
         {
-            if (i == 0) Pill(r, 17, 9, Hex(0x3A4653), Body).style.marginLeft = 8;
+            if (i == 0) Pill(r, 17, 9, Hex(Olr.Edge), Body).style.marginLeft = 8;
             Said(r, i, b.Rows[i][0], 12.5f, Body, false, LegendH, i == 0 ? 4 : 8, 4);
         }
     }
@@ -160,7 +162,7 @@ internal static class ManagerDraw
         w -= 2 * PadX + 2; h -= 2 * PadY + 2 + HeadH + HeadGap + LegendH + 6;
         var p = Box(at, h);
         p.style.marginTop = 6;
-        p.style.backgroundColor = Hex(0x0F1A21); p.style.overflow = Overflow.Hidden;
+        p.style.backgroundColor = Hex(Olr.Well); p.style.overflow = Overflow.Hidden;
         Radius(p, 6);
         Paint(p, Marks, new List<object>());
         var stand = Stand(b.Rows.Select(r => int.Parse(r[1], System.Globalization.CultureInfo.InvariantCulture)).ToList(), b.Rows.Select(r => r[0]).ToList(), b.Rows.Select(Wide).ToList(), w, h);
@@ -171,15 +173,15 @@ internal static class ManagerDraw
             var disc = Row(p);
             disc.pickingMode = PickingMode.Ignore;
             disc.style.position = Position.Absolute; disc.style.left = to.X - Disc / 2; disc.style.top = to.Y; disc.style.width = Disc; disc.style.height = Disc;
-            disc.style.backgroundColor = Hex(0x33475A);
-            Radius(disc, Disc / 2); Border(disc, 2, Hex(0xC4D6EA, .85f));
+            disc.style.backgroundColor = Hex(Olr.Action);
+            Radius(disc, Disc / 2); Border(disc, 2, Hex(Olr.Second, .85f));
             x.Badge(disc, Disc - 4, b.Tags[i]);
             // the words, on a ground of their own as wide as they are, so the pitch's lines don't run through them. Their middle is
             // where the name has its room, and nothing here can cut it.
             var place = Box(p);
             place.style.position = Position.Absolute; place.style.left = to.At - w / 2; place.style.width = w; place.style.top = to.Y + Disc + 2; place.style.alignItems = Align.Center;
             var words = Box(place); words.style.alignItems = Align.Center; words.style.paddingLeft = 3; words.style.paddingRight = 3;
-            words.style.backgroundColor = Hex(0x0F1A21, .72f); Radius(words, 4);
+            words.style.backgroundColor = Hex(Olr.Well, .72f); Radius(words, 4);
             Middle(x.Name(words, b.Tags[i], to.Name, NameSize * to.Fit, Ink, true), NameH);
             var line = Row(words); line.style.height = FiguresH; line.style.flexShrink = 0; line.style.alignItems = Align.Center;
             bool first = true;
@@ -196,11 +198,11 @@ internal static class ManagerDraw
             string rating = b.Rows[i][2];
             if (rating == "") continue;
             // FM's pill is its colour at .4 over what is behind it: here over a dark ground, so that the face doesn't show through
-            Color c = Hex(Sheet.RatingInk(Ratings.Parse(rating))), under = Hex(0x141D26);
+            Color c = Hex(Sheet.RatingInk(Ratings.Parse(rating))), under = Hex(Olr.Tile);
             float Part(float a, float z) => a + (z - a) * .4f;
             var pill = Pill(p, PillW, PillH, new Color(Part(under.r, c.r), Part(under.g, c.g), Part(under.b, c.b), 1f), c);
             pill.style.position = Position.Absolute; pill.style.left = stand[i].PillX; pill.style.top = stand[i].PillY;
-            var l = Lbl(pill, rating, 11, Hex(0xFFFFFF), true);
+            var l = Lbl(pill, rating, 11, Hex(Olr.White), true);
             l.style.position = Position.Absolute; l.style.left = -1.3f; l.style.top = -1.3f; l.style.width = PillW; l.style.height = PillH; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         }
     }
@@ -214,9 +216,9 @@ internal static class ManagerDraw
         {
             g.BeginPath(); g.MoveTo(new Vector2(l, t)); g.LineTo(new Vector2(r, t)); g.LineTo(new Vector2(r, d)); g.LineTo(new Vector2(l, d)); g.ClosePath();
         }
-        g.fillColor = Hex(0x182831);
+        g.fillColor = Hex(Olr.Bar);
         for (int i = 0; i < bands; i += 2) { Area(box.xMin, box.yMin + i * band, box.xMax, box.yMin + (i + 1) * band); g.Fill(); }
-        g.strokeColor = Hex(0xE3E8EE, .30f); g.lineWidth = 1.3f;
+        g.strokeColor = Hex(Olr.Text, .30f); g.lineWidth = 1.3f;
         Area(box.xMin + 1, box.yMin + 1, box.xMax - 1, box.yMax - 1); g.Stroke();
         g.BeginPath(); g.MoveTo(new Vector2(box.xMin, box.center.y)); g.LineTo(new Vector2(box.xMax, box.center.y)); g.Stroke();
         g.BeginPath(); g.Arc(box.center, 48, 0f, 360f); g.ClosePath(); g.Stroke();
@@ -264,14 +266,14 @@ internal static class ManagerDraw
     {
         var g = Row(heading);
         g.style.marginLeft = StyleKeyword.Auto; g.style.height = 22; g.style.flexShrink = 0;
-        g.style.backgroundColor = Hex(0x111920); g.style.overflow = Overflow.Hidden;
-        Radius(g, 5); Border(g, 1, Hex(0x9DB9DA, .45f));
+        g.style.backgroundColor = Hex(Olr.Well); g.style.overflow = Overflow.Hidden;
+        Radius(g, 6); Border(g, 1, Hex(Olr.Accent, .45f));
         foreach (var v in b.Rows)
         {
             bool on = v[1] == "on";
             var c = Box(g);
             c.style.height = 20; c.style.paddingLeft = 11; c.style.paddingRight = 11; c.style.flexShrink = 0;
-            if (on) c.style.backgroundColor = Hex(0x9DB9DA, .30f);
+            if (on) c.style.backgroundColor = Hex(Olr.Accent, .30f);
             var l = Middle(Lbl(c, v[0], 12.5f, on ? Ink : Body, true), 20); l.style.whiteSpace = WhiteSpace.NoWrap;
             if (!on) x.Click(c, b.Do);
         }
@@ -286,8 +288,8 @@ internal static class ManagerDraw
         {
             var r = Row(at);
             r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 4; r.style.paddingRight = 3;
-            Radius(r, 3);
-            if (a.Key) { r.style.backgroundColor = Hex(0x9DB9DA, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
+            Radius(r, 4);
+            if (a.Key) { r.style.backgroundColor = Hex(Olr.Accent, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
             else if (i % 2 == 0) r.style.backgroundColor = Stripe;
             i++;
             KeyFindings.Fill(Lbl(r, a.Name, 13, Body));
@@ -308,7 +310,7 @@ internal static class ManagerDraw
             g.pickingMode = PickingMode.Ignore;
             Paint(g, (p, box) =>
             {
-                p.fillColor = Hex(0x3A4A5D);
+                p.fillColor = Hex(Olr.Edge);
                 p.BeginPath(); p.Arc(box.center, 7, 0f, 360f); p.ClosePath(); p.Fill();
                 p.fillColor = Hex(Green);
                 p.BeginPath();
@@ -364,13 +366,13 @@ internal static class ManagerDraw
             if (side == 1) c.style.marginLeft = Side;
             r.Add(c);
             var p = Box(c, Pitch_);
-            p.style.backgroundColor = Hex(0x1B2733);
-            Radius(p, 5); Border(p, 1, Hex(0xE3E8EE, .10f));
+            p.style.backgroundColor = Hex(Olr.Bar);
+            Radius(p, 6); Border(p, 1, Hex(Olr.Text, .10f));
             var men = ManagerPlan.Pitch(name);
             var ink = col;
             Paint(p, (g, box) =>
             {
-                g.strokeColor = Hex(0xE3E8EE, .12f); g.lineWidth = 1;
+                g.strokeColor = Hex(Olr.Text, .12f); g.lineWidth = 1;
                 g.BeginPath(); g.MoveTo(new Vector2(box.center.x, box.yMin)); g.LineTo(new Vector2(box.center.x, box.yMax)); g.Stroke();
                 g.BeginPath(); g.Arc(box.center, 22, 0f, 360f); g.ClosePath(); g.Stroke();
                 void Dot(float px, float py, Color k)
@@ -378,7 +380,7 @@ internal static class ManagerDraw
                     g.fillColor = k; g.BeginPath(); g.Arc(new Vector2(box.xMin + px * box.width, box.yMin + py * box.height), 6.5f, 0f, 360f); g.ClosePath(); g.Fill();
                 }
                 if (men.Count == 0) return;
-                Dot(.06f, .5f, Hex(0x8592A3));
+                Dot(.06f, .5f, Hex(Olr.Mute));
                 foreach (var (px, py) in men) Dot(px, py, ink);
             }, new List<object>());
             var n = Middle(Lbl(c, name == "" ? "-" : name, 13, Body, true), 24); Cut(n);
@@ -415,7 +417,7 @@ internal static class ManagerDraw
     {
         var r = Row(list);
         r.style.height = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center; r.style.paddingLeft = 6; r.style.paddingRight = 6;
-        Radius(r, 3);
+        Radius(r, 4);
         if (i % 2 == 1) r.style.backgroundColor = Stripe;
         return r;
     }
@@ -452,7 +454,7 @@ internal static class ManagerDraw
         var d = new VisualElement();
         d.style.width = 6; d.style.height = 6; d.style.marginRight = 9; d.style.flexShrink = 0; d.style.backgroundColor = c;
         d.pickingMode = PickingMode.Ignore;
-        Radius(d, 3);
+        Radius(d, 4);
         r.Add(d);
     }
 
@@ -487,7 +489,7 @@ internal static class ManagerDraw
             r.style.height = StyleKeyword.Auto; r.style.minHeight = h; r.style.paddingTop = 3; r.style.paddingBottom = 3;
             var what = Lbl(r, f[1], 13, Body);
             Whole_(what);
-            if (f[3] != "") { var t = Lbl(r, f[3], 13, Hex(0xE8C468)); t.style.marginLeft = 10; t.style.flexShrink = 0; }
+            if (f[3] != "") { var t = Lbl(r, f[3], 13, Hex(Olr.Gold)); t.style.marginLeft = 10; t.style.flexShrink = 0; }
             if (f[2] != "") { var v = Lbl(r, f[2], 13, Soft_); v.style.marginLeft = 10; v.style.flexShrink = 0; }
         });
     }
@@ -529,7 +531,7 @@ internal static class ManagerDraw
             {
                 var s = new VisualElement();
                 s.style.height = 7; s.style.flexGrow = 1; s.style.flexShrink = 1; s.style.flexBasis = 0; if (i > 0) s.style.marginLeft = 4;
-                s.style.backgroundColor = i < b.Most ? Accent : Hex(0x2A3646);
+                s.style.backgroundColor = i < b.Most ? Accent : Hex(Olr.Rule);
                 Radius(s, 2);
                 r.Add(s);
             }
@@ -540,7 +542,7 @@ internal static class ManagerDraw
     private static void Story(VisualElement at, Bit b)
     {
         var list = List(at, b, 20, 1);
-        var l = Lbl(list, b.A, 13, Hex(0xD5DCE4));
+        var l = Lbl(list, b.A, 13, Hex(Olr.Second));
         l.style.whiteSpace = WhiteSpace.Normal;
     }
 
@@ -573,11 +575,11 @@ internal static class ManagerDraw
         var b = new VisualElement { name = "olr-manager-box" };
         var s = b.style;
         s.position = Position.Absolute; s.left = at.X; s.width = at.W; s.top = top; s.height = BoxH;
-        s.backgroundColor = Hex(0x090D13, .36f);
+        s.backgroundColor = Hex(Olr.Deep, .36f);
         s.paddingLeft = 18; s.paddingRight = 18; s.paddingTop = 9; s.paddingBottom = 9;
         s.overflow = Overflow.Hidden;
         b.pickingMode = PickingMode.Ignore;
-        Radius(b, 8); Border(b, 1, Hex(0xE3E8EE, .17f));
+        Radius(b, 8); Border(b, 1, Hex(Olr.Text, .17f));
         layer.Add(b);
         return b;
     }
@@ -586,11 +588,11 @@ internal static class ManagerDraw
     {
         var r = Row(box);
         r.pickingMode = PickingMode.Ignore;
-        r.style.marginTop = top; r.style.paddingTop = gap; r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0xE3E8EE, .14f); r.style.flexShrink = 0;
+        r.style.marginTop = top; r.style.paddingTop = gap; r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(Olr.Text, .14f); r.style.flexShrink = 0;
         return r;
     }
 
-    private static readonly Color HeadLabel = Hex(0xB7C0CC);
+    private static Color HeadLabel => Hex(Olr.Soft);
 
     private static VisualElement Fig(VisualElement row, string what, string value, float size, float height, float share, bool first)
     {
@@ -624,7 +626,7 @@ internal static class ManagerDraw
 
     private static void JobBox(VisualElement b, Facts f, HeadFacts h, IExtras ex)
     {
-        Heading(b, "Job and contract", "", 13.5f, 20, 0).style.color = Hex(0xC3CEDB);
+        Heading(b, "Job and contract", "", 13.5f, 20, 0).style.color = Hex(Olr.Second);
         string team = f.Team, c = f.Contract;
         var r = Row(b);
         r.style.height = 50; r.style.marginTop = 6; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
@@ -644,7 +646,7 @@ internal static class ManagerDraw
             var name = ex.Name(t, h.Club, team, 17, Ink, true); Middle(name, 26); Cut(name);
             double days = f.Nation ? double.NaN : f.Num("CurrentClubDaysInCharge");
             string job = f.Text(c + "PrimaryJob.DisplayValue"), since = f.JobFrom.Year > 0 ? Since(job, f.JobFrom, f.Today) : Since(job, days, f.Today);
-            var s = Middle(Lbl(t, since, 13, Hex(0xC9D2DC)), 20); Cut(s);
+            var s = Middle(Lbl(t, since, 13, Hex(Olr.Second)), 20); Cut(s);
         }
         var two = Second(b, 7, 7);
         Fig(two, "Wage", V(f, c + "Wage.DisplayValue"), 14.5f, 24, .95f, true);
@@ -678,7 +680,7 @@ internal static class ManagerDraw
         var bar = Row(w);
         bar.style.height = 8; bar.style.marginTop = 2; bar.style.flexShrink = 0;
         int k = 0;
-        foreach (var (v, c) in new[] { (rec.W, 0x3DBE5Au), (rec.D, 0x8592A3u), (rec.L, 0xE5484Du) })
+        foreach (var (v, c) in new[] { (rec.W, Olr.Good), (rec.D, Olr.Mute), (rec.L, Olr.Bad) })
         {
             if (v <= 0) continue;
             var s = new VisualElement();
@@ -707,7 +709,7 @@ internal static class ManagerDraw
 
     private static void NowBox(VisualElement b, Facts f, HeadFacts h)
     {
-        Heading(b, f.Team == "" ? "The club now" : f.Team + " now", h.League, 13.5f, 20, 0).style.color = h.League == "" ? Hex(0xC3CEDB) : HeadLabel;
+        Heading(b, f.Team == "" ? "The club now" : f.Team + " now", h.League, 13.5f, 20, 0).style.color = h.League == "" ? Hex(Olr.Second) : HeadLabel;
         var one = Row(b);
         one.pickingMode = PickingMode.Ignore; one.style.marginTop = 6; one.style.flexShrink = 0;
         Fig(one, "Position", h.Place, 18, 28, 1, true);
@@ -720,10 +722,10 @@ internal static class ManagerDraw
         r.style.height = 28; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
         foreach (char c in f.Form)
         {
-            var t = Lbl(r, c.ToString(), 11, Hex(0x0E141B), true);
+            var t = Lbl(r, c.ToString(), 11, Hex(Olr.Deep), true);
             t.style.width = 24; t.style.height = 22; t.style.marginRight = 4; t.style.flexShrink = 0; t.style.unityTextAlign = TextAnchor.MiddleCenter;
-            t.style.backgroundColor = Hex(c == 'W' ? 0x3DBE5Au : c == 'D' ? 0x8592A3u : 0xE5484Du);
-            Radius(t, 3);
+            t.style.backgroundColor = Hex(c == 'W' ? Olr.Good : c == 'D' ? Olr.Mute : Olr.Bad);
+            Radius(t, 4);
         }
         Fig(two, "Played", h.Played, 18, 28, 1, false);
     }

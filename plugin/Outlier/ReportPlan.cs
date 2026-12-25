@@ -61,7 +61,7 @@ internal static class ReportPlan
 {
     internal const float MinW = 1900, MinH = 620, Gap = 12, SideX = 17, Top = 12, Foot = 14;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
-    private const uint LineInk = 0xC6D3D2, KeyInk = 0xF7CE4F, Ours = 0x26384C, Amber = 0xF08C2E;
+    private const uint LineInk = Olr.Second, KeyInk = Olr.Gold, Ours = Olr.Rule, Amber = Olr.Amber;
 
     internal static Bx Build(ReportFacts f, float w, float h)
     {
@@ -365,11 +365,11 @@ internal static class ReportPlan
             float rim = m.Key ? 3 : 1.5f, z = NameZ * fit;
             // the words on a ground of their own, so the pitch's lines don't run through them
             float words = Math.Max((Wide(m.Shown, NameZ, true) + 3) * fit, said[i] == "" ? 0 : Wide(said[i], LineZ) + 8), wy = ty + d + 2, wh = said[i] == "" ? 19 : 35;
-            b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = wh, Fill = 0x0C1818, FillA = 0.62f, Round = 5 });
+            b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = wh, Fill = 0x0C1818, FillA = 0.62f, Round = 6 });
             T(b, tx - words / 2, wy + (19 - z * 1.4f) / 2, words, m.Shown, z, White, true, 0);
             if (said[i] != "") T(b, tx - words / 2, wy + 17, words, said[i], LineZ, m.Key ? KeyInk : LineInk, m.Key, 0);
-            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d, Fill = m.Key ? Gold : 0xCFDEF0, FillA = m.Key ? 1 : 0.8f, Round = d / 2 });
-            b.Add(new Bx { X = cx - d / 2 + rim, Y = ty + rim, W = d - 2 * rim, H = d - 2 * rim, Fill = 0x2E3946, Round = d / 2 - rim });
+            b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d, Fill = m.Key ? Gold : Olr.Second, FillA = m.Key ? 1 : 0.8f, Round = d / 2 });
+            b.Add(new Bx { X = cx - d / 2 + rim, Y = ty + rim, W = d - 2 * rim, H = d - 2 * rim, Fill = Olr.Rule, Round = d / 2 - rim });
             b.Add(new Bx { X = cx - d / 2 + rim, Y = ty + rim, W = d - 2 * rim, H = d - 2 * rim, Face = m.P });
             if (m.Hurt) Cross(b, cx - d / 2 - 3, ty - 1, 15, Loss);
             // what is known of him, over his picture and his words
@@ -426,7 +426,7 @@ internal static class ReportPlan
     private static void Shapes(Bx t, string name, string last, List<OppPlan.Shape> all, bool ball, bool settled, float x, float y, float w, float h)
     {
         const float mins = 58, rate = 94, head = 26;
-        T(t, x, y + 3, w - mins - rate, name, 13, 0xC5CEDA, true);
+        T(t, x, y + 3, w - mins - rate, name, 13, Olr.Second, true);
         T(t, x + w - mins - rate, y + 4, mins, "Minutes", 12, Mute, false, 1);
         T(t, x + w - rate, y + 4, rate, last, 12, Mute, false, 1);
         if (all.Count == 0) { T(t, x, y + head + 8, w, settled ? "None yet this season" : "", 13, Mute); return; }
@@ -546,7 +546,7 @@ internal static class ReportPlan
         if (points.Count > 0) t.Add(new Bx { X = left, Y = HeadH, W = iw - left, H = h - 2 - HeadH, TipTitle = head != "" ? head : title, Tip = points.Select(p => ("", p)).ToList() });
     }
 
-    private const uint Hollow = 0x121922, Rim = 0x2C3745;
+    private const uint Hollow = Olr.Well, Rim = Olr.Rule;
     private static void Wheel(Bx t, List<Spoke> s, float x, float y, float w, float h)
     {
         int n = s.Count;
@@ -610,7 +610,7 @@ internal static class ReportPlan
         if (f.AllNews)
         {
             float sw = Wide("See all", 12.5f) + 6;
-            var go = T(t, iw - 14 - sw, 9, sw, "See all", 12.5f, 0xC4D6EA, false, 1);
+            var go = T(t, iw - 14 - sw, 9, sw, "See all", 12.5f, Olr.Second, false, 1);
             go.Do = "news:all"; go.Lit = true;
         }
         if (f.Stories.Count == 0) { t.Add(new Bx { X = 14, Y = h / 2 - 10, W = iw - 28, H = 44, Text = f.Settled ? "No news about them" : "", Size = 13, Ink = Soft, Wrap = true, Align = 0 }); return; }
@@ -625,7 +625,7 @@ internal static class ReportPlan
             float th = High(Math.Min(n, most), z), bh = 9 + th + 19 + 8;
             if (i > 0 && at + bh > end) break;
             if (i > 0) Hair(t, 14, at, iw - 28, 0.1f);
-            var b = t.Add(new Bx { X = 6, Y = at + 1, W = iw - 12, H = bh - 2, Round = 5 });
+            var b = t.Add(new Bx { X = 6, Y = at + 1, W = iw - 12, H = bh - 2, Round = 6 });
             if (told != s.Title) { b.TipTitle = "News"; b.Tip = new() { ("", s.Title) }; }
             if (s.Opens) { b.Do = $"news:{i}"; b.Lit = true; }
             b.Add(new Bx { X = 8, Y = 8, W = iw - 28, H = th, Text = told, Size = z, Bold = true, Wrap = true });

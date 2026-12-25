@@ -279,6 +279,23 @@ internal static partial class HomeSite
             Set(s, q.X + dx, q.Y + dy, q.W, q.H);
         }
         if (news.W > 0 && News(_grid) is { } n) OnlyNews(n);
+        if (messages.W > 0 && Tile(_grid, "Messages") is { } m) Headed(m);
+    }
+    // FM's Messages with the heading of the page's own panels: the bar, its height and its colour. FM's words and count stay, as they are
+    private static void Headed(VisualElement tile)
+    {
+        var bar = UQueryExtensions.Query(tile).Class("headingportal_messages").First(); if (bar == null) return;
+        Change(bar, s =>
+        {
+            s.height = Sheet.HeadH; s.flexShrink = 0; s.marginLeft = 0; s.marginRight = 0; s.paddingLeft = 16; s.translate = new StyleTranslate(new Translate(0, 0, 0)); s.alignItems = Align.Center;
+            s.backgroundColor = Hex(Olr.Bar); s.borderBottomWidth = 1; s.borderBottomColor = Hex(Olr.Text, 0.12f); s.borderTopLeftRadius = Olr.InPanel; s.borderTopRightRadius = Olr.InPanel;
+        }, s =>
+        {
+            s.height = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; s.marginLeft = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; s.paddingLeft = StyleKeyword.Null; s.translate = StyleKeyword.Null; s.alignItems = StyleKeyword.Null;
+            s.backgroundColor = StyleKeyword.Null; s.borderBottomWidth = StyleKeyword.Null; s.borderBottomColor = StyleKeyword.Null; s.borderTopLeftRadius = StyleKeyword.Null; s.borderTopRightRadius = StyleKeyword.Null;
+        });
+        if (bar.hierarchy.childCount > 0) Change(bar.hierarchy[0], s => { s.fontSize = Olr.HeadSize; s.color = Hex(Sheet.Head); }, s => { s.fontSize = StyleKeyword.Null; s.color = StyleKeyword.Null; });
+        Change(tile.Q("Content", (string)null), s => s.paddingTop = 10, s => s.paddingTop = StyleKeyword.Null);
     }
     private static void Set(IStyle s, float x, float y, float w, float h)
     {
@@ -320,7 +337,7 @@ internal static partial class HomeSite
         // (451 high at the least, for the room it had over the fixtures)
         Change(left.Q("News", (string)null), s => s.minHeight = 0, s => s.minHeight = 451);
         // FM's heading is a small underlined link; HomePlan draws one like the other tiles' in its place
-        foreach (string name in new[] { "standard-news-link", "tdd-news-link" }) Change(left.Q(name, (string)null), s => s.visibility = Visibility.Hidden, s => s.visibility = StyleKeyword.Null);
+        foreach (string name in new[] { "standard-news-link", "tdd-news-link" }) Change(left.Q(name, (string)null), s => { s.visibility = Visibility.Hidden; s.marginBottom = 8 + HomePlan.NewsDown; }, s => { s.visibility = StyleKeyword.Null; s.marginBottom = StyleKeyword.Null; });
         if (_design != HomePlan.FrontPage)
         {
             // the story's first words, cut through at the picture's lower edge (Nathan's picture of 0.18.0): the headline says it
@@ -384,7 +401,7 @@ internal static partial class HomeSite
             e.style.color = ink == 0 ? StyleKeyword.Null : new StyleColor(Hex(ink)); Inked[e.Pointer] = (e, cls);
         }
         var heads = UQueryExtensions.Query(tile, "MessageHeadline", (string)null).ToList();
-        for (int i = 0; i < heads.Count && i < 40; i++) { var e = heads[i]; bool read = e.ClassListContains(Read); Ink(e, read ? Read : "", 0xB9C4D1); }
+        for (int i = 0; i < heads.Count && i < 40; i++) { var e = heads[i]; bool read = e.ClassListContains(Read); Ink(e, read ? Read : "", Olr.Second); }
         var tags = UQueryExtensions.Query(tile, null, "message-tag-text").ToList();
         for (int i = 0; i < tags.Count && i < 80; i++)
         {

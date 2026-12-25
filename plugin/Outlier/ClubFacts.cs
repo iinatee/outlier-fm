@@ -358,7 +358,7 @@ internal static class Spots
     // keeper, the middle of the defence, its sides, and so on up: the order the data tile lists them in
     internal static int Order(int mask) { var (r, s) = At(mask); return r < 0 ? 99 : r * 10 + (s == 0 ? 0 : s < 0 ? 1 : 2) + (r > 0 && (mask & RightOf) != 0 ? 1 : 0); }
 
-    internal static uint Colour(int mask) => At(mask).Row switch { 0 => 0x6B4E80, 1 => 0x3E6FA8, 2 or 3 => 0x4A7F45, 4 or 5 => 0x8A6D24, 6 => 0xA5573A, _ => 0x4A5666 };
+    internal static uint Colour(int mask) => At(mask).Row switch { 0 => Olr.Keeper, 1 => Olr.Defence, 2 or 3 => Olr.Midfield, 4 or 5 => Olr.Attacking, 6 => Olr.Forward, _ => Olr.EdgeStrong };
 
     // For each: across (0 left to 1 right) and down (0 their goal to 1 ours), attacking upwards; W: the room its name has, of the width.
     internal static (float X, float Y, float W)[] Place(IReadOnlyList<int> masks)

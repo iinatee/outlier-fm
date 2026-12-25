@@ -74,7 +74,7 @@ internal static class MatchOppoPlan
             {
                 T(r, MarkX, md - 11, 50, q.Rating > 0 ? q.Rating.ToString("0.0", Inv) : "-", 15.5f, q.Rating > 0 ? RatingInk(q.Rating) : Mute, true, 0).Live = q.Id + "r"; float room = s0 - SaysX - 12; string st = ShapeRule.Within(ShapeRule.Stands(q, all).Text, room, 11); ReportPlan.Fit(r, SaysX, md - 10, room, st == "" ? "-" : st, 13.5f, st == "" ? Mute : Txt);
                 // only the name's part of the row opens the player's match, so a press on a field is the field's alone
-                r.Add(new Bx { X = 6, W = s0 - 14, H = rh, Round = 5, Do = "man:" + q.Id, Lit = true });
+                r.Add(new Bx { X = 6, W = s0 - 14, H = rh, Round = 6, Do = "man:" + q.Id, Lit = true });
             }
             for (int k = 0; k < 4; k++) Field(r, s0 + k * (SetW + Between), md, SetW, rh, f, m, k);
         }
@@ -88,7 +88,7 @@ internal static class MatchOppoPlan
         for (int i = 0; i < l.Count && i < 2 * down; i++)
         {
             var m = l[i]; var r = t.Add(new Bx { X = i / down * cw, Y = HeadH + 3 + i % down * br, W = cw, H = br }); if (i % down % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } if (i >= down) r.Add(new Bx { W = 1, H = br, Fill = Line, FillA = 0.1f });
-            float fd = Math.Min(26, br - 3), s0 = cw - 4 * (sw + 5) - 5; r.Add(new Bx { X = 14, Y = md - fd / 2, W = fd, H = fd, Face = m.Who }); Who(r, 48, md, s0 - 56, m, 14); if (m.M != null) r.Add(new Bx { X = 4, W = s0 - 10, H = br, Round = 5, Do = "man:" + m.M.Id, Lit = true }); for (int k = 0; k < 4; k++) Field(r, s0 + k * (sw + 5), md, sw, br, f, m, k);
+            float fd = Math.Min(26, br - 3), s0 = cw - 4 * (sw + 5) - 5; r.Add(new Bx { X = 14, Y = md - fd / 2, W = fd, H = fd, Face = m.Who }); Who(r, 48, md, s0 - 56, m, 14); if (m.M != null) r.Add(new Bx { X = 4, W = s0 - 10, H = br, Round = 6, Do = "man:" + m.M.Id, Lit = true }); for (int k = 0; k < 4; k++) Field(r, s0 + k * (sw + 5), md, sw, br, f, m, k);
         }
         return t;
     }
@@ -107,7 +107,7 @@ internal static class MatchOppoPlan
             for (int i = 0; i < n; i++)
             {
                 var q = f.Tips[i]; var r = into.Add(new Bx { Y = y0 + i * row, W = iw, H = row }); if (i > 0) Hair(r, 0, 0, iw, 0.09f); r.Add(new Bx { X = 14, Y = md - fd / 2, W = fd, H = fd, Face = q.Man?.Who ?? q.P }); float lh = ReportPlan.High(ReportPlan.Lines(texts[i], z, qw), z); r.Add(new Bx { X = say, Y = md - lh / 2, W = qw, H = lh, Text = texts[i], Size = z, Ink = q.Done ? Soft : White, Wrap = true, Mid = true });
-                if (q.Man?.M is { } man) r.Add(new Bx { X = 6, W = iw - 92, H = row, Round = 5, Do = "man:" + man.Id, Lit = true }); if (q.Done) MatchDayPlan.Tick(r, iw - 52, md - 9, 18, 0x6FE0A2); else Button(r, iw - 78, md - 16, 64, 32, "Do it", q.Left ? null : "tip:" + i, true);
+                if (q.Man?.M is { } man) r.Add(new Bx { X = 6, W = iw - 92, H = row, Round = 6, Do = "man:" + man.Id, Lit = true }); if (q.Done) MatchDayPlan.Tick(r, iw - 52, md - 9, 18, Olr.GoodText); else Button(r, iw - 78, md - 16, 64, 32, "Do it", q.Left ? null : "tip:" + i, true);
             }
         }
         bool some = f.Men.Exists(m => m.Any); Button(t, 14, high - 92, iw - 28, 34, n == 0 ? "No advice" : left == 0 ? "All applied" : left == n ? $"Apply all {left}" : left == 1 ? "Apply the last one" : $"Apply the other {left}", left > 0 ? "tips" : null, left > 0); Button(t, 14, high - 50, iw - 28, 34, "Clear all instructions", some ? "clear" : null, false); return t;

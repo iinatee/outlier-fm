@@ -250,7 +250,7 @@ public class MatchGridTests
     [Fact]
     public void BothTeamsHaveTheSameColumnsWhateverIsKnownOfTheirRoles()
     {
-        string Heads(StageFacts f, bool home) { var page = new Bx { W = 900, H = 720 }; MatchGrid.Team(page, f, "t", home, 0, 0, 560, 340); return string.Join(" ", page.Kids[0].Kids.Where(k => k.Text is "Rating" or "Player" || k.Size == 12 && k.Text != null).Select(k => $"{k.Text}:{k.X:0}")); }
+        string Heads(StageFacts f, bool home) { var page = new Bx { W = 900, H = 720 }; MatchGrid.Team(page, f, "t", home, 0, 0, 560, 340); return string.Join(" ", page.Kids[0].Kids.Where(k => k.Text is "Rating" or "Player" || k.Size == 12 && k.Text is not (null or "Role")).Select(k => $"{k.Text}:{k.X:0}")); }
         var f = Late(); foreach (var m in f.Now.Home.Men.Concat(f.Now.Away.Men)) m.Role = ""; string none = Heads(f, true); Assert.Contains("Player", none);
         foreach (var m in f.Now.Home.Men) m.Role = "BCB"; Assert.Equal(none, Heads(f, true));
     }

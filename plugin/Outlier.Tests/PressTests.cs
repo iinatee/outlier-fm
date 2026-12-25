@@ -40,7 +40,7 @@ public class PressTests
         var f = Presses.Day(); var p = PressPlan.Build(f, 2258, 884); Assert.Contains("Eredivisie, Sunday 9 October", Words(p, "lead")); Assert.Contains("8 matches, 20 goals", Words(p, "games"));
         string games = Words(p, "games"); Assert.Contains("M. Bro Hansen|31' (pen)", games); Assert.Contains("F. Penot|41', 88'", games); Assert.Contains("D. Vermeer|77' (og)", games); Assert.DoesNotContain("Red", games);
         Assert.Equal(new[] { ("Behind Ajax", "4 points", "1st"), ("Behind AZ", "1 point", "2nd"), ("Ahead of Twente", "2 points", "4th"), ("Matches in hand", "1", "on all 3") }, PressRule.Position(f)); Assert.Contains("3rd of 18", Words(p, "position"));
-        string next = Words(p, "next"); Assert.Contains("Home, in 3 days", next); Assert.Contains("9th", next); Assert.Contains("at Volendam|2\u20132|Result today", next); Assert.Contains("Feyenoord", next);
+        string next = Words(p, "next"); Assert.Contains("Home, in 3 days", next); Assert.Contains("9th", next); Assert.Contains("at Volendam|2 - 2|Result today", next); Assert.Contains("Feyenoord", next);
     }
 
     [Fact]
