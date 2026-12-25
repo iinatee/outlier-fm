@@ -243,9 +243,9 @@ internal static class CompStats
         _hubHost = host; _under = under; Hub.W = w; Hub.H = h; Hub.Built = -1;
         _over = new VisualElement { name = "olr-comp-analytics" };
         var s = _over.style;
-        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Hex(Olr.Deep); s.display = DisplayStyle.None;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Ground; s.display = DisplayStyle.None;
         Hub.View = new ClubView("olr-comp-analytics-view", Part, what => Clicked(Hub, what));
-        _over.Add(Hub.View.Root); ThemeUi.Page(_over);
+        _over.Add(Hub.View.Root);       // no backdrop of the page's: the Data Hub has one plain ground
         ClubStage.Into(host, _over);
         Tip.Font(under, _over);
         return true;

@@ -82,6 +82,9 @@
 .olr-grid-12 { left: 50%; top: 50%; background-image: url("assets/olr-grid-12.png"); }
 .olr-grid-13 { left: 75%; top: 50%; background-image: url("assets/olr-grid-13.png"); }
 
+/* Data Hub: one plain ground. The last tile, opaque, over tint and lines. */
+.data-hub-padding .olr-grid-13 { display: flex; left: 0; top: 0; width: 100%; height: 100%; background-image: none; background-color: var(--olr-deep); }
+
 /* FM's purple picture behind its windows and dialogs */
 .figma-base-card-modal-surface.figma-base-card-modal-surface.figma-base-card-modal-surface,
 .figma-base-card-modal-surface .figma-base-card-template-inner-frame.figma-base-card-template-inner-frame,

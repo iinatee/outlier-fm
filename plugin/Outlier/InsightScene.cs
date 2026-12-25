@@ -37,7 +37,7 @@ internal static class InsightScene
 
     internal sealed class Scene { public readonly List<Shape> Shapes = new(); public readonly List<Txt> Texts = new(); public readonly List<Hit> Hits = new(); }
 
-    internal const uint CText = Olr.Text, CBack = Olr.Well, CSoft = Olr.Soft, CMuted = Olr.Mute, CBar = Olr.ActionEdge, CTrack = Olr.Lifted,
+    internal const uint CText = Olr.Text, CBack = Olr.Deep, CSoft = Olr.Soft, CMuted = Olr.Mute, CBar = Olr.ActionEdge, CTrack = Olr.Lifted,
         CWhite = Olr.White, CRange = Olr.Mute;   // CRange: the funnel's normal range, not a judgement
 
     // judgements: the scale's bands (0.10.0)

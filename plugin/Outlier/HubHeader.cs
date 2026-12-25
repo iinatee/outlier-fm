@@ -25,7 +25,7 @@ internal static class HubHeader
     private static readonly string[] Parts = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis", "Competition Analytics|Competition" };
     private static readonly int[] Whole_ = { 0, 1, 2, 3, CompStats.HubTab, 4, 5, 6 }, Seven = { 0, 1, 2, 3, 4, 5, 6 };
     private static int[] _row = Seven;                   // the part of each tab in the bar
-    private const float Whole = 42f, Thin = 8f, Settle = 0.6f, Glow = 170f, Strength = 0.17f;
+    private const float Whole = 42f, Thin = 8f, Settle = 0.6f, Glow = Whole, Strength = 0.17f;
 
     private static VisualElement _switch, _host, _header, _fill, _wash, _rule, _line;
     private static Label _count;
@@ -163,7 +163,7 @@ internal static class HubHeader
         var f = _fill.style;
         f.left = 0f; f.right = 0f; f.top = 0f; f.height = _high;
         var w = _wash.style;
-        w.left = 0f; w.right = 0f; w.top = 0f; w.height = Glow;        // as high on every tab, whatever the head is: it doesn't move when the tab changes
+        w.left = 0f; w.right = 0f; w.top = 0f; w.height = Glow;        // the head's height, no further: the graphs stand on the plain ground (Nathan 25 Dec 2026)
         w.backgroundImage = new StyleBackground(Background.FromTexture2D(Ramp()));
         var e = _rule.style;
         e.left = 14f; e.right = 14f; e.bottom = 0f; e.height = 1f; e.display = DisplayStyle.None;

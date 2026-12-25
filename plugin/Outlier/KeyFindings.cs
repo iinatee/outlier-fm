@@ -55,6 +55,9 @@ internal static class KeyFindings
     internal static uint Rgb(Color c) => (uint)((int)(c.r * 255f + 0.5f) << 16 | (int)(c.g * 255f + 0.5f) << 8 | (int)(c.b * 255f + 0.5f));
     // A colour kept since it was made, as it is now: another theme or another look may have come since
     internal static Color Live(Color c) { uint was = Rgb(c), now = Theme.Live(Scale.Live(was)); return now == was ? c : Plain(now, c.a); }
+    // The one ground of the whole Data Hub (Nathan 25 Dec 2026 on 0.35: "Can the data hub have a fixed background throughout so that all graphs are cleanly
+    // visible"): the sheets' --olr-deep, which chrome.uss puts under every tab there, whatever the page background and the club tint are set to
+    internal static Color Ground => Hex(Olr.Deep);
     internal static Color Deep => Hex(Olr.Well); internal static Color Base => Hex(Olr.Tile); internal static Color Raised => Hex(Olr.Bar); internal static Color Line => Hex(Olr.Rule); internal static Color LineStrong => Hex(Olr.Edge);
     internal static Color RowLine => Hex(Olr.Bar);   // between rows: just enough to follow one across
     internal static Color Divide => Hex(Olr.Lifted);    // between the parts of a screen that stand side by side
@@ -220,6 +223,8 @@ internal static class KeyFindings
         // 0.7.85: the tile's other shown texts (as FM has them), for a line FM drew without its usual class (Harvest)
         public List<string> Texts;
         public string Who = "", Raw = "";      // whose pizza it is, once known (Ranked)
+        public VisualElement Chart;            // FM's, which knows whose it is (FindingMen)
+        public bool Waits;                     // the league or the squad is still being read: its panel says so until the pizza can stand on our scale
     }
 
     private sealed class Model
@@ -282,7 +287,7 @@ internal static class KeyFindings
                 // 0.7.86 (0.7.85 run, L1: the clubs' figures came 3-5 s after coming back from Team Analytics): shown
                 // again, FM's tiles are read at once and then every half second until they settle, as on a first visit.
                 // The slow look (every 5 s once settled) is never carried over from before the tab was left.
-                if (on && !_lookOn) { _ranks = null; FindingMen.Shown(); _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
+                if (on && !_lookOn) { _ranks = null; _waitFrom = -1f; _waitOver = false; FindingMen.Shown(); _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
                 else if (!on) { _shownAt = -1f; _buildShownAt = -1f; }
                 _lookOn = on;
                 _lookVer = Ui.Ver(_grid);   // after this look's own changes
@@ -292,6 +297,7 @@ internal static class KeyFindings
             TickPin();
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
+            if (_ranks == false && !_waitOver && (CanRank || now - _waitFrom > WaitCap)) { _next = 0f; if (CanRank) _ranks = null; else _waitOver = true; }   // what a panel waited for is there, or won't be
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.
             _next = now + (_stable >= 2 ? 5f : 0.5f);
@@ -300,7 +306,7 @@ internal static class KeyFindings
             // the league's clubs are still being read: what is on show stays, and the first look waits for them, so that every slice is right from its first frame
             if (ClubScale.Hold(null, now) | FindingMen.Hold(now)) { _next = now + 0.05f; return; }
             var m = Harvest();
-            if (_unlisted && FindingMen.Again(now)) { _ranks = null; _next = now + 0.05f; return; }
+            if (FindingMen.Asking || _unlisted && FindingMen.Again(now)) { _ranks = null; _next = now + 0.05f; return; }
             // 0.7.86 (L1): FM's tiles not drawn yet (none of them could be read): look again in half a second, not 5 s
             if (m == null) { _next = now + 0.5f; return; }
             m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0);
@@ -340,7 +346,7 @@ internal static class KeyFindings
         _root = new VisualElement { name = RootName };
         var s = _root.style;
         s.position = Position.Absolute;
-        s.backgroundColor = Deep;
+        s.backgroundColor = Ground;
         s.overflow = Overflow.Hidden;
         // Nathan 21:14: the key (competition, colour bands) holds at the top while the findings scroll.
         _head = Row(_root);
@@ -575,6 +581,7 @@ internal static class KeyFindings
             }
 
             if (spider != null && !ReadSpider(spider, f)) continue;
+            f.Chart = spider;
             if (scatter != null && !ReadScatter(scatter, f)) continue;
 
             string key = f.Title.Trim().ToLowerInvariant();
@@ -627,13 +634,14 @@ internal static class KeyFindings
             if (shown.Count > 0) (m.OverallChip, m.Overall) = InWords(shown);
         }
 
-        if (found.Count > 0) _ranks ??= Squad.Players.Count > 0 && League.Ready && !FindingMen.Busy;
+        if (found.Count > 0) _ranks ??= CanRank;
+        if (_ranks == false && _waitFrom < 0f) _waitFrom = Time.realtimeSinceStartup;
         _unlisted = false;
         foreach (var f in m.Others) if (f.Scatter == null) Ranked(f);
 
         foreach (var f in found)
         {
-            sig.Append(f.Who).Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
+            sig.Append(f.Who).Append(f.Waits ? "?" : "").Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
             foreach (var s in f.Stats)
             {
                 sig.Append('|').Append(s.Subj.ToString("R")).Append(s.Comp.ToString("R"));
@@ -650,16 +658,21 @@ internal static class KeyFindings
     // A finding's pizza is one player's, on FM's chart range: put on Outlier's own scale, the percentile among the players of the position in our league, all of
     // its slices or none. As FM gave it where the league or the squad is not read yet, or whose it is can't be told
     private static readonly HashSet<string> _whose = new();
+    private const float WaitCap = 40f;      // the league takes 10 to 16 s after a save is loaded; past this FM's own graph is better than none
+    private static float _waitFrom = -1f; private static bool _waitOver;
+    private static bool CanRank => Squad.Players.Count > 0 && League.Ready && !FindingMen.Busy;
     private static bool? _ranks;       // are the league and the squad read? Settled as Key Findings comes into view, so that nothing changes over while it is looked at
     private static bool _unlisted;     // a pizza was not in the list of the page's findings as it was read (FindingMen)
     private static void Ranked(Finding f)
     {
-        if (f.Stats.Count < 3 || _ranks == false) return;
+        if (f.Stats.Count < 3) return;
+        if (_ranks == false) { f.Waits = !_waitOver; return; }
         var men = Squad.Players; string said = " " + f.Summary + " ";
         bool Named(int i) => men[i].Name is { Length: > 3 } n && said.Contains(n, StringComparison.OrdinalIgnoreCase);
-        var listed = FindingMen.Of(f.Stats.ConvertAll(s => (double)s.Subj)); if (listed == null) _unlisted = true;
+        var near = FindingMen.Near(f.Chart, _grid, f.Stats[0].Subj); if (near == null && FindingMen.Asking) return;       // drawn once the tiles have answered (Tick)
+        var listed = near ?? FindingMen.Of(f.Stats.ConvertAll(s => (s.Name, (double)s.Subj))); if (listed == null) _unlisted = true;
         int at = listed is { Name: not "" } l ? men.FindIndex(p => p.Raw == l.Raw) is >= 0 and var him ? him : men.FindIndex(p => p.Name == l.Name) : -1; bool byList = at >= 0;
-        if (at < 0) at = PeerScaleRule.Whose(f.Stats.ConvertAll(s => (s.Short, s.Name, (double)s.Subj)), men.ConvertAll(p => p.Values), Named);
+        if (at < 0) at = PeerScaleRule.Told(men.Count, Named);
         var who = at < 0 ? null : men[at]; var peers = who?.Template == null ? null : League.Home.Rows(who.Template.Short);
         var stats = f.Stats; string swapped = "";
         if (peers != null)
@@ -673,8 +686,8 @@ internal static class KeyFindings
         }
         var on = peers == null ? null : stats.ConvertAll(s => PeerScaleRule.Place(PeerScaleRule.For(s.Short, s.Name), who.Values, peers));
         bool ok = on != null && on.Count(p => p != null) >= Math.Max(3, stats.Count * 0.6);
-        if (_whose.Count < 24 && _whose.Add(f.Title + (ok ? "+" : "-") + f.Stats[0].Subj))
-            Out.Line($"keyfindings: finding '{f.Title}'{(at < 0 ? listed == null ? ", not in FM's list" : listed.Value.Name == "" ? ", of no player in FM's list" : ", of a player not in the squad" : byList ? ", its player from FM's list" : ", its player found by name or figures")}: " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
+        if (_whose.Count < 24 && _whose.Add(f.Title + (ok ? "+" : "-") + (listed == null) + byList + f.Stats[0].Subj))
+            Out.Line($"keyfindings: finding '{f.Title}'{(at < 0 ? listed == null ? ", not in FM's list" : listed.Value.Name == "" ? ", of no player in FM's list" : ", of a player not in the squad" : byList ? near != null ? ", its player from its own tile" : ", its player from FM's list" : ", its player named in its sentence")}: " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
                 : "stays on FM's range: " + (at < 0 ? "whose it is could not be told" : peers == null ? "no players to compare with" : "too few of its figures are known")) +
                 "; " + string.Join(", ", stats.Select(s => s.Short + " " + Num(s.Subj) + (at >= 0 && PeerScaleRule.For(s.Short, s.Name) is { } o ? "/" + Num(PeerScaleRule.Print(s.Short, o.Get(men[at].Values))) : ""))) + (at >= 0 ? " (FM's/ours)" : ""));
         if (!ok) return;
@@ -695,7 +708,7 @@ internal static class KeyFindings
     }
 
     private static float F(Record r, string name) => (float)(Charts.Field(r, null, name) ?? double.NaN);
-    private static string S(Record r, string name)
+    internal static string S(Record r, string name)
     {
         try
         {
@@ -1090,13 +1103,18 @@ internal static class KeyFindings
                 var plan = src == null ? null : InsightPlot.PlanNow(src);
                 if (src != null) src.Named = true;
                 if (i % perRow > 0) Divider(row2, KfFit.Gap);
-                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Who != "" ? f.Who : Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Who != "" ? f.Who : Heading(f), plan != null ? plan.Chip : f.Waits ? "" : f.Chip.Replace(" than average", ""));
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
                 p.Add(body);
                 if (plan != null) InsightBody(body, src, plan);
                 else if (f.Scatter != null) ScatterBody(body, f.Scatter, f);
+                else if (f.Waits)
+                {
+                    body.style.justifyContent = Justify.Center;
+                    Lbl(body, "Reading the league's players", 14f, Muted).style.unityTextAlign = TextAnchor.MiddleCenter;
+                }
                 else if (FindingsAsPizza && f.Stats.Count >= 3) FindingPizza(body, f.Stats, KfFit.PanelW(perRow, cw));
                 else Bars(body, f.Stats);
             }
@@ -1306,7 +1324,7 @@ internal static class KeyFindings
         SquadHead(t, set);
         // the same heads again over the scroll view, shown while the table's own are scrolled past
         pin.Bar.style.position = Position.Absolute;
-        pin.Bar.style.backgroundColor = Deep;
+        pin.Bar.style.backgroundColor = Ground;
         pin.Bar.style.borderBottomWidth = 1; pin.Bar.style.borderBottomColor = Line;
         pin.Bar.style.display = DisplayStyle.None;
         SquadHead(pin.Bar, set);

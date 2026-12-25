@@ -129,6 +129,22 @@ public class ThemeTests : IDisposable
         Assert.Contains("themes.uss", File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "main.uss")));
     }
 
+    // Nathan 25 Dec, on 0.35.0: "Can the data hub have a fixed background throughout so that all graphs are cleanly visible"
+    [Fact]
+    public void Words_and_marks_read_on_the_Data_Hubs_ground_in_every_theme()
+    {
+        foreach (var s in Theme.All)
+        {
+            uint ground = Theme.On(s, Olr.Deep);
+            foreach (uint c in new[] { Olr.Text, Olr.Second, Olr.Soft, Olr.Mute, Olr.Accent }) Assert.True(Contrast(Theme.On(s, c), ground) >= 4.5, $"{s.Key}: word {c:X6} {Contrast(Theme.On(s, c), ground):0.00}");
+            foreach (uint c in new[] { Olr.ActionEdge }) Assert.True(Contrast(Theme.On(s, c), ground) >= 3, $"{s.Key}: bar {c:X6}");
+            foreach (uint c in new[] { Olr.Good, Olr.Bad, Olr.Amber, Olr.Gold, Olr.Card }) Assert.True(Contrast(c, ground) >= 4.5, $"{s.Key}: verdict {c:X6}");
+            // the club's own mark, whatever its colour: reds, navies and black included
+            foreach (uint c in new uint[] { 0xCE0A17, 0xEE2E24, 0x7A0019, 0x003098, 0x0A1A3A, 0x000000, 0x1B5E20, 0xFFDD00, 0xFFFFFF })
+                Assert.True(ClubInk.Contrast(ClubInk.Lift(c, ClubInk.MarkRatio), ground) >= 3, $"{s.Key}: club {c:X6}");
+        }
+    }
+
     // Nathan 25 Dec, on 0.34.0: "Can the role colours update to match the theme?"
     [Fact]
     public void The_positions_colours_follow_the_theme_and_stay_apart()
