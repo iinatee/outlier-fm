@@ -13,6 +13,14 @@ Nathan on 0.32: "Better, tidying needed, and it should be clearer what each tact
 - **Formations**: five in a row, each with how many of its positions somebody in the squad plays, which have nobody, and in step 3 how many players change position for it (`TacticSetupRule.Fit`, `Moves`).
 - **Before a formation is chosen** the box at the right shows the first recommended one with the squad in it, marked "Recommended, not selected".
 - 3-4-3 DM Narrow (FM's number 63) has its places.
+## 25 Dec 2026: Staff Responsibilities, both tabs (NOT YET SEEN IN GAME)
+
+Nathan on 0.32: "overview is AWFUL and so unclear". Drawn (Fm Skin/screens/staff-responsibilities/v1), "Build it as drawn".
+
+- **Overview** (`StaffDuties.cs`, `StaffDutiesPlan.cs`): opens on Everyone. Left the staff with how many responsibilities each has; right every area with who has what. A person picked shows only theirs, by area, with Change on each and Open profile. FM's own page stays behind it and gives the data; Change opens FM's own drop-down. When FM's data doesn't come within 3 seconds, or Change fails twice, FM's page is shown.
+- **Delegation** (`staffduties.py`, patches "Responsibilities: ..."): the areas at the left with how many are yours and how many the staff's; right the groups of the chosen area in two columns, one row for each responsibility: what it is, who has it (FM's drop-down), You or Staff. "Can't be changed" where FM allows no choice. FM's Undo, Redo, Reset and Confirm at the bottom, with "Changes not confirmed".
+- Four of the seven patches are in templates in FM's global bundle. FM's own names for its list and its tab switch are kept, because its code looks for them.
+- Off: [Views] StaffDuties = false leaves FM's Overview and Delegation without the counts.
 
 ## 25 Dec 2026: Create New Tactic, and a narrower role selection (NOT YET SEEN IN GAME)
 

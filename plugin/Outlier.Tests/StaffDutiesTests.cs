@@ -1,0 +1,87 @@
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+using Plan = Outlier.StaffDutiesPlan;
+
+namespace Outlier.Tests;
+
+public class StaffDutiesTests
+{
+    private static readonly string[] Names = { "Al Ba", "Sokratis Papastathopoulos-Hudson", "Teo Lind", "Aleksandar Oxlade-Chamberlain", "Kim Ode" };
+    private static readonly string[] Jobs = { "Manager", "Technical Director", "Under 21s Goalkeeping Coach", "Head Performance Analyst", "Scout" };
+    private static Duty D(int who, string name = "Hiring and Firing the Under 21s Assistant Manager", bool? can = true, string about = "Finds suitable Head of Youth Development candidates, brings them to the club and evaluates their performance.") =>
+        new() { Name = name, About = about, Who = new Named(Names[who]) { Ref = "x" }, Job = Jobs[who], You = who == 0, Can = can };
+
+    private static Plan.Look Look(int areas = 9, int groups = 6, string chosen = Plan.Everyone)
+    {
+        var l = new Plan.Look { Chosen = chosen };
+        for (int a = 0; a < areas; a++)
+        {
+            var area = new DutyArea { Name = a % 2 == 0 ? "Transfers & Contracts" : "Set Pieces" }; l.Areas.Add(area);
+            for (int g = 0; g < groups; g++) area.Groups.Add(new DutyGroup { Name = g % 2 == 0 ? "First Team Staff Recruitment and Contracts" : "Takers", All = Enumerable.Range(0, 1 + (a + g) % 5).Select(i => D((a + g + i) % 5, can: i != 2)).ToList() });
+        }
+        for (int i = 0; i < 5; i++) l.Staff.Add(new DutyPerson { P = new Named(Names[i]) { Ref = "x" }, Job = Jobs[i], You = i == 0, Count = l.Areas.Sum(x => x.All.Count(d => d.Who.Name == Names[i])) });
+        return l;
+    }
+
+    // Nothing outside its box (but what scrolls), no line of words wider than its room
+    private static void Inside(Bx b, string at)
+    {
+        foreach (var k in b.Kids ?? new())
+        {
+            Assert.True(k.X >= -2.01f && k.Y >= -2.01f && k.X + k.W <= b.W + 2.5f && (b.Scrolls || k.Y + k.H <= b.H + 2.5f), $"{at}: {k.Text ?? k.Key ?? "a box"} at {k.X:0},{k.Y:0} {k.W:0}x{k.H:0} in {b.W:0}x{b.H:0}");
+            if (!string.IsNullOrEmpty(k.Text) && !k.Wrap) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) * (k.Narrow ? 0.81f : 1) <= k.W + 1.5f, $"{at}: \"{k.Text}\" {Sheet.Wide(k.Text, k.Size, k.Bold)} in {k.W}");
+            Inside(k, at);
+        }
+    }
+
+    public static IEnumerable<object[]> Rooms() => new[] { (2027f, 863f), (2027f, 819f), (1900f, 700f), (1700f, 640f) }.Select(r => new object[] { r.Item1, r.Item2 });
+
+    [Theory, MemberData(nameof(Rooms))]
+    public void NothingIsCut(float w, float h)
+    {
+        foreach (int areas in new[] { 9, 7, 2 }) foreach (int groups in new[] { 2, 6, 9 })
+        {
+            Inside(Plan.Page(Look(areas, groups), w, h), $"everyone {areas}/{groups} {w}x{h}");
+            for (int i = 0; i < 5; i++) Inside(Plan.Page(Look(areas, groups, Plan.KeyOf(Names[i], Jobs[i])), w, h), $"{Names[i]} {areas}/{groups} {w}x{h}");
+        }
+    }
+
+    [Fact]
+    public void EveryResponsibilityOfOneIsThereOnceWithItsButton()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var l = Look(chosen: Plan.KeyOf(Names[i], Jobs[i])); var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); var page = Plan.Page(l, 2027, 819, changes);
+            var all = l.Areas.SelectMany(a => a.All).Where(d => d.Who.Name == Names[i]).ToList(); Assert.Equal(all.Count(d => d.Can == true), changes.Count); Assert.Equal(changes.Count, changes.Values.Select(c => c.Duty).Distinct().Count());
+            // the place told for FM's list is where the button stands
+            var hold = page.Kids.Single(k => k.Key == "boxes"); foreach (var (act, c) in changes)
+            {
+                (float X, float Y)? at = null; void Look2(Bx b, float x, float y) { foreach (var k in b.Kids ?? new()) { float e = b.Edge != null ? 1 : 0; if (k.Do == act) at = (x + e + k.X, y + e + k.Y); Look2(k, x + e + k.X, y + e + k.Y); } }
+                Look2(hold, 0, 0); Assert.NotNull(at); Assert.Equal(c.At.X, at.Value.X, 0.1f); Assert.Equal(c.At.Y, at.Value.Y, 0.1f);
+            }
+        }
+    }
+
+    [Fact]
+    public void WhoHasAGroup()
+    {
+        var g = new DutyGroup { All = { D(2), D(0), D(2) } }; Assert.Equal("You 1, Teo Lind 2", Plan.Who(g, 300, 13.5f)); Assert.Equal("You", Plan.Who(new() { All = { D(0), D(0) } }, 300, 13.5f));
+        Assert.Equal("You 1, 2 others 3", Plan.Who(new() { All = { D(2), D(0), D(2), D(4) } }, 300, 13.5f)); Assert.True(Sheet.Wide(Plan.Who(new() { All = { D(1), D(3) } }, 160, 13.5f), 13.5f) <= 160);
+    }
+
+    [Fact]
+    public void OpensOnEveryoneAndOnYouWhereTheAreasAreNotKnown()
+    {
+        Assert.Equal("sel:" + Plan.Everyone, Plan.Page(Look(), 2027, 819).Pick);
+        var l = Look(1); Assert.Equal("sel:" + Plan.KeyOf(Names[0], Jobs[0]), Plan.Page(l, 2027, 819).Pick);
+        l = Look(chosen: "gone|nobody"); Assert.Equal("sel:" + Plan.KeyOf(Names[0], Jobs[0]), Plan.Page(l, 2027, 819).Pick);
+    }
+
+    [Fact]
+    public void GroupsInTwoColumns()
+    {
+        var (x, y, high) = Plan.Stack(new float[] { 100, 300, 50, 80 }, 2, 400); Assert.Equal(new float[] { 0, 412, 0, 0 }, x); Assert.Equal(new float[] { 0, 0, 112, 174 }, y); Assert.Equal(300, high);
+    }
+}
