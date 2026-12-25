@@ -1,0 +1,347 @@
+"""Create New Tactic, the three steps before a club has a tactic (Nathan, 25 Dec 2026 14:13, on 0.30.0: "the tactic set up screens are
+poor", "I should be able to load a tactic when none have been built, too"; drawing setup-v1, "Build all as drawn").
+
+One strip over the page: the three steps with what is chosen in each, and every button. Under it what there is to choose from, as cards
+with a picture (what FM's staff recommend first), and beside that all about the one chosen: a style's moving pitch, feedback and
+instructions; a formation with the squad in it. The plugin draws the pictures of the cards and the squad (TacticSetup.cs); everything
+that chooses, goes on or goes back is FM's own.
+
+FM's page: TacticalPlannerCreateNewTactic, its step is tactic.TacticCreatorCurrentStage (0, 1, 2). New templates can't be made, so the
+cards stand in four that nothing in FM refers to."""
+import copy
+
+from engine import path_vf_arg, subtree
+from negotiation import _kind, _move
+from pitch import Inline
+from popup import Unexpected, _data, _only, _open
+from tactics import (CORNERS, EDGES, EQUAL, EVEN, NO_EDGE, ROLE, Parts, around, inset, outset, reference, side_class, when, wide)
+
+PAGE, FORMATIONS = 'TacticalPlannerCreateNewTactic', 'TacticalPlannerCreateNewTacticFormationOptions'
+STYLE_ROW, FORMATION_ROW = 'TacticalStylesOption', 'FormationOption'
+ABOUT_STYLE, ABOUT_FORMATION = 'TacticalStylesEditCardOptionDetailsBlock_8x7', 'CreateNewTacticFormationDetails'
+# FM's templates that nothing refers to, with their numbers
+CARDS = {('style', True): ('CreateNewTacticTacticalStyleCard', 'd1aa991c340ff3b4a8835799bc3aa820'),
+         ('style', False): ('CreateNewTacticNavBarTile', 'bb39aab07721deb47b897c662c7ef54c'),
+         ('formation', True): ('CreateNewTacticIPFormationCard', 'c9ef13bae737649469b350e1db1580d6'),
+         ('formation', False): ('CreateNewTacticOOPFormationCard', '4972dd1513f4741489df5fe293e0f685')}
+STYLE = ('TacticalStylesEditCardSimplifiedDetailsBlock', '57f3cc65574b8ba4695ce6368035f962')
+
+STAGE = 'tactic.TacticCreatorCurrentStage'
+CHOSEN = ('tactic.TacticCreatorTacticalStyle', 'tactic.TacticCreatorIPFormation', 'tactic.TacticCreatorOOPFormation')
+STYLE_NAME, FORMATION_NAME = 'data.TacticalStylesOption.Name', 'data.FormationOption.Name'
+STEPS = ('Tactical Style', 'In Possession Formation', 'Out of Possession Formation')
+
+STRIP, GAP, BAR, SIDE = 52.0, 12.0, 38.0, 714.0         # the strip; between the boxes; a box's heading; the box at the right
+BETWEEN = 12.0                                         # between two cards
+WIDE_CARD, CARD, CARD_HIGH = 409.0, 304.0, 206.0       # three recommended styles in a row, four others
+STYLE_PICTURE = (123.0, 184.0)
+SHAPE_CARD, SHAPE_HIGH, SHAPE_BETWEEN = 131.0, 212.0, 9.0      # a formation: nine in a row
+SHAPE_PICTURE = (112.0, 152.0)
+FM_PITCH = (296.0, 456.0)                              # FM's moving pitch at its own size
+SQUAD_PITCH = (436.0, 724.0)                           # the squad in the formation (TacticSetup.cs draws in the whole box)
+
+TILE, HEADING, LINE = (0.067, 0.098, 0.133, 1.0), (0.114, 0.149, 0.196, 1.0), (0.227, 0.278, 0.341, 1.0)      # --olr-base's panel, --olr-raised, --olr-border
+ACCENT, SOFT, WHITE = (0.616, 0.725, 0.855, 1.0), (0.663, 0.702, 0.753, 1.0), (1.0, 1.0, 1.0, 1.0)
+NOW, ROUND, ROUND_EDGE = (0.145, 0.188, 0.243, 1.0), (0.247, 0.400, 0.565, 1.0), (0.435, 0.576, 0.741, 1.0)
+GRASS = (0.114, 0.290, 0.227, 1.0)
+FACE, WORD, SMALL = ['fm-universe-small-16px-no-wrap'], ['body-md'], ['body-sm']
+SIDE_COLOURS = {None: (ROUND, ROUND_EDGE), True: ((0.133, 0.384, 0.373, 1.0), (0.427, 0.702, 0.675, 1.0)), False: ((0.467, 0.325, 0.227, 1.0), (0.761, 0.604, 0.471, 1.0))}
+PLAIN = dict(margin_left=0.0, margin_right=0.0, white_space='nowrap')
+
+
+# ---------------------------------------------------------------- what the parts are made of
+def become(ctx, slot, source, start):
+    """an unused template of FM's as a copy of another one, with its components and the values written into it. The copy is changed after"""
+    t, s = _open(ctx, slot), _open(ctx, source); keep = {k: t.tt[k] for k in ('m_GameObject', 'm_Enabled', 'm_Script', 'm_Name', 'inlineSheet')}
+    new = copy.deepcopy(s.tt); new.update(keep); t.tt.clear(); t.tt.update(new)
+    t.R = t.tt['references']['RefIds']; t.refs = {r['rid']: r for r in t.R}; t.ids = {r['data'].get('m_Id') for r in t.R if r.get('data')}; t.next = max(t.refs) + 1
+    mine, theirs = Inline(ctx, t), Inline(ctx, s)
+    kept = {k: mine.st[k] for k in ('m_GameObject', 'm_Enabled', 'm_Script', 'm_Name') if k in mine.st}
+    mine.st.clear(); mine.st.update(copy.deepcopy(theirs.st)); mine.st.update(kept); mine.save()
+    return Parts(ctx, t, start=start)
+
+
+def says(p, e): return bytes(((e.get('Binding') or {}).get('m_visualFunction') or {'m_inputs': {'m_variable': {'m_argumentBytes': b''}}})['m_inputs']['m_variable']['m_argumentBytes'])
+
+
+def switch(p, parent, path, name='', classes=(), **style):
+    """FM's switch: shows the child with the number (or yes and no) at this path"""
+    new = p.add(parent, 'BindableSwitchElement', name, PAGE, p.find(PAGE, 'BindableSwitchElement', lambda d, e: e['Binding']['m_direct']['Path']['m_path'] == STAGE), classes, style)
+    _data(p.t, new)['Binding']['m_direct']['Path']['m_path'] = path
+    return new
+
+
+def picked(p, parent, step, name='', **style):
+    """a switch: the first child while nothing is chosen in this step, the second once something is (FM's own two, one counts from -1, one from 0)"""
+    src, was = (ABOUT_STYLE, 'id') if step == 0 else (ABOUT_FORMATION, CHOSEN[1])
+    r = p.find(src, 'BindableSwitchElement', lambda d, e: says(p, e).endswith(path_vf_arg(was)))
+    if r is None: raise Unexpected(f'{src}: no switch for nothing chosen')
+    new = p.add(parent, 'BindableSwitchElement', name, src, r, (), style); e = _data(p.t, new)
+    e['Binding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(says(p, e).replace(path_vf_arg(was), path_vf_arg(CHOSEN[step])))
+    return new
+
+
+def some(p, parent, path, none=False, name='OlrSome', **style):
+    """what is in it shows while the list at this path has something in it (none: while it has nothing)"""
+    r = p.find(ROLE[0], 'SIVisible', lambda d, e: e['name'] == 'PlayerInstructionsListVisible'); new = p.add(parent, 'SIVisible', name, ROLE[0], r, (), style)
+    e = _data(p.t, new); given = says(p, e); was = path_vf_arg('data.playerrole.TacticPlayerInstructionGroup')
+    if not given.endswith(was): raise Unexpected('the check for a list')
+    given = given[:-len(was)] + path_vf_arg(path); at = given.index(b'BooleanVisualArg') + 16
+    if given[at] != 0: raise Unexpected('the check for a list')
+    e['Binding']['m_visualFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(given[:at] + bytes([none]) + given[at + 1:])
+    return new
+
+
+def yes(p, parent, path, no=False, name='', **style):
+    """what is in it shows while the value at this path is true (no: false)"""
+    r = p.find(PAGE, 'SIVisible', lambda d, e: e['name'] == 'cancel-vis'); new = p.add(parent, 'SIVisible', name, PAGE, r, (), style, {'InvertDirectBinding': int(no)})
+    _data(p.t, new)['Binding']['m_direct']['Path']['m_path'] = path; return new
+
+
+def about(p, parent, step, **style):
+    """what is in it knows the choice of this step, as FM's `id`"""
+    r = p.names(parent, ('id', CHOSEN[step]))
+    if style: p.style.put(r, **style)
+    return r
+
+
+def named(p, parent, step, classes, **style): return p.text(about(p, parent, step, flex_shrink=1), STYLE_NAME if step == 0 else FORMATION_NAME, classes, **{**PLAIN, **style})
+
+
+def panel(p, parent, name='', classes=(), rid=None, **style):
+    look = {**dict(flex_direction='column', overflow='hidden', background_color=TILE), **around(1.0, LINE, 8.0), **inset(0.0), **outset(), **style}
+    if rid is None: return p.box(parent, name, classes, **look)
+    p.t.refs[rid]['data']['m_Classes'] = list(classes); p.style.put(rid, **look); return rid
+
+
+def bar(p, parent, inside=None):
+    """a box's heading; the side of the game it is about in its colour"""
+    return p.box(parent, 'OlrBar', height=BAR, flex_shrink=0, flex_direction='row', align_items='center', padding_left=16.0, padding_right=16.0, background_color=HEADING,
+                 border_bottom_width=1.0 if inside is None else 2.0, border_bottom_color=LINE if inside is None else SIDE_COLOURS[inside][0])
+
+
+def group(p, parent, name, items, chosen, card):
+    """FM's list of the choices, a card each, in as many rows as they need. Two of them stand on a page, both with the whole list: the cards
+    themselves know which are recommended. So neither list ever changes, and FM has no reason to choose again for the manager
+    (SIRadioGroup.OnItemsChanged writes the item in the same place of a new list)"""
+    r = p.find(PAGE, 'SIRadioGroup')
+    return p.add(parent, 'SIRadioGroup', name, PAGE, r, ['olr-ti', 'olr-su'], {**inset(0.0), **outset(), 'flex_shrink': 0},
+                 {'RadioButtonStyle': 'olr-ti-unseen', 'DefaultIndex': -1, 'ButtonsLayout': 2, 'ItemsBinding': {'m_path': items}, 'SelectionBinding': {'m_path': chosen},
+                  'ItemTemplate': reference(p, 'TeamInstructionExtraOptions_8x3', CARDS[card][1])})
+
+
+def ignore(p, r): d = _data(p.t, r); d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1; return r
+
+
+# ---------------------------------------------------------------- the cards
+def style_card(ctx, recommended, start):
+    p = become(ctx, CARDS['style', recommended][0], STYLE_ROW, start); t = p.t; one = lambda n, k: _only([r for r in t.named(n) if _kind(t, r) == k], n)
+    root = t.children(p.root)[0]; name, said, old = one('title', 'SIText'), one('descriptions', 'StreamedObjectList'), one('container', 'VisualElement')
+    there = yes(p, root, 'Tactic.TacticalStyleIsSuggested', no=not recommended, name='OlrThere'); ignore(p, there)
+    card = ignore(p, p.box(there, 'OlrSetupCard', ['olr-su-card'], width=WIDE_CARD if recommended else CARD, height=CARD_HIGH, flex_direction='row', margin_right=BETWEEN, margin_bottom=BETWEEN,
+                           **inset(10.0), **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
+    ignore(p, p.box(card, 'OlrSetupStyle', width=STYLE_PICTURE[0], height=STYLE_PICTURE[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
+    words = ignore(p, p.box(card, 'OlrSetupWords', margin_left=12.0, **EVEN))
+    _move(t, name, words); t.refs[name]['data']['m_Classes'] = ['body-md-strong', 'global-text-primary']
+    p.style.put(name, font_size=15.0, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=1.0, margin_bottom=6.0, flex_grow=0, flex_shrink=0)
+    _move(t, said, words); t.refs[said]['data']['m_Classes'] = []; p.style.put(said, **inset(0.0), **outset(), **EVEN)
+    if recommended:
+        chip = ignore(p, p.box(words, 'OlrChip', flex_direction='row', align_items='center', align_self='flex-start', height=22.0, flex_shrink=0, background_color=(0.0, 0.0, 0.0, 0.25), **inset(0.0, 8.0),
+                               **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
+        ignore(p, p.box(chip, 'OlrTick', ['ui-concepts-tick_small'], margin_right=4.0, flex_shrink=0)); ignore(p, p.words(chip, 'Recommended', SMALL + ['global-text-primary'], **PLAIN))
+    p.empty(root, [old]); p.save(); return 'a picture, the name, what it is'
+
+
+@wide('Set-up: a style FM recommends')
+def style_recommended(ctx): return style_card(ctx, True, 1792000000)
+
+
+@wide('Set-up: another style')
+def style_other(ctx): return style_card(ctx, False, 1792010000)
+
+
+def formation_card(ctx, recommended, start):
+    p = become(ctx, CARDS['formation', recommended][0], FORMATION_ROW, start); t = p.t
+    root = t.children(p.root)[0]; asks = _only([r for r in t.refs if _kind(t, r) == 'BindingSetter'], 'is it recommended'); old = _only(t.named('container'), 'container')
+    name = _only([r for r in t.named('title') if _kind(t, r) == 'SIText' and _data(t, r)['DebugDisplay'] == 'Formation Option'], 'name')
+    # its own place in the card had one value of FM's each; here it only knows the answer
+    _move(t, asks, root); p.empty(asks); t.refs[asks]['data']['m_RuleIndex'] = -1; t.refs[asks]['data']['m_Classes'] = []
+    there = ignore(p, yes(p, asks, 'is-suggested', no=not recommended, name='OlrThere'))
+    card = ignore(p, p.box(there, 'OlrSetupCard', ['olr-su-card'], width=SHAPE_CARD, height=SHAPE_HIGH, align_items='center', margin_right=SHAPE_BETWEEN, margin_bottom=SHAPE_BETWEEN, padding_top=8.0,
+                           **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
+    ignore(p, p.box(card, 'OlrSetupShape', width=SHAPE_PICTURE[0], height=SHAPE_PICTURE[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
+    hold = ignore(p, p.box(card, 'OlrSetupWords', align_items='center', justify_content='center', width=SHAPE_CARD - 8.0, **EVEN))
+    _move(t, name, hold); t.refs[name]['data']['m_Classes'] = ['body-md', 'global-text-primary']
+    p.style.put(name, white_space='normal', text_align='middle-center', margin_left=0.0, margin_right=0.0, align_self='stretch', font_size=13.0)
+    p.empty(root, [old]); p.save(); return 'a pitch with the places, the name'
+
+
+@wide('Set-up: a formation FM recommends')
+def formation_recommended(ctx): return formation_card(ctx, True, 1792020000)
+
+
+@wide('Set-up: another formation')
+def formation_other(ctx): return formation_card(ctx, False, 1792030000)
+
+
+def scroller(p, parent):
+    return p.add(parent, 'SIScrollView', 'OlrSetupScroll', PAGE, p.find(PAGE, 'SIScrollView'), (), dict(padding_top=12.0, padding_left=16.0, padding_right=0.0, padding_bottom=0.0, **EVEN))
+
+
+def heading(p, parent, words=None, colour=ACCENT, **style):
+    row = p.box(parent, 'OlrHeading', flex_direction='row', align_items='center', height=22.0, margin_bottom=10.0, flex_shrink=0, **style)
+    if words: p.words(row, words, FACE, color=colour, **PLAIN)
+    return row
+
+
+@wide('Set-up: the formations to choose from')
+def formations(ctx):
+    """FM had two tabs of rows. This block stands on the page twice, for each side of the game"""
+    p = Parts(ctx, FORMATIONS, start=1792040000); t = p.t; root = t.children(p.root)[0]; p.empty(root, [r for r in t.children(root) if _kind(t, r) == 'TabGroup'])
+    p.style.put(root, **outset(), **inset(0.0), **EVEN)
+    top = p.box(root, 'OlrBars', height=BAR, flex_shrink=0)
+    both = switch(p, top, 'inpossession', flex_grow=1)
+    for inside in (False, True): p.words(bar(p, both, inside), 'IN POSSESSION FORMATIONS' if inside else 'OUT OF POSSESSION FORMATIONS', FACE + ['olr-side-word'], **PLAIN)
+    page = scroller(p, root)
+    row = heading(p, yes(p, page, 'has-suggestions'))
+    p.words(row, 'Recommended for', FACE + ['olr-side-word'], **{**PLAIN, 'margin_right': 5.0})
+    which = switch(p, row, 'inpossession')
+    for step in (1, 0): named(p, which, step, FACE + ['olr-side-word'])
+    group(p, page, 'OlrSetupShapesFirst', 'data.FormationOptionList', 'tactic.TacticCreatorContextFormation', ('formation', True))
+    row = heading(p, page, margin_top=2.0); p.words(row, 'Other formations', FACE + ['olr-side-word'], **PLAIN)
+    group(p, page, 'OlrSetupShapes', 'data.FormationOptionList', 'tactic.TacticCreatorContextFormation', ('formation', False))
+    p.save(); return 'the recommended ones, then the others'
+
+
+# ---------------------------------------------------------------- about a style
+@wide('Set-up: about a style')
+def style_details(ctx):
+    """its name in a bar, FM's moving pitch, what it is, what the staff say"""
+    p = become(ctx, STYLE[0], ABOUT_STYLE, 1792050000); t = p.t; one = lambda n: _only(t.named(n), n)
+    root = t.children(p.root)[0]; d = _data(t, root); d['Parameters'] = [x for x in d['Parameters'] if x['name'] in ('tactic', 'id')]
+    p.style.put(root, **EVEN); old = one('details_container'); widget, said, title, lines = one('widget'), one('selected-tactic-desc'), one('staff-feedback-title'), one('pro-con-list')
+    p.text(bar(p, root), STYLE_NAME, FACE, color=ACCENT, **PLAIN)
+    row = p.box(root, 'OlrAbout', flex_direction='row', flex_shrink=0, height=FM_PITCH[1], margin_top=16.0, margin_left=16.0, margin_right=16.0)
+    hold = p.box(row, 'OlrMoving', width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, overflow='hidden', background_color=GRASS, **{'border_%s_radius' % c: 6.0 for c in CORNERS})
+    _move(t, widget, hold); t.refs[widget]['data']['m_Classes'] = ['row-direction-normal']; p.style.put(widget, width=FM_PITCH[0], height=FM_PITCH[1], flex_shrink=0, **inset(0.0), **outset())
+    _data(t, widget)['ForcedScale'] = 1.0; _data(t, widget)['ForcedScale_UxmlAttributeFlags'] = 1
+    beside = p.box(row, 'OlrBeside', margin_left=18.0, **EVEN)
+    _move(t, said, beside); p.style.put(said, font_size=14.0, margin_left=0.0, margin_right=0.0, white_space='normal', flex_shrink=0)
+    _move(t, title, beside); t.refs[title]['data']['m_Classes'] = list(FACE); p.style.put(title, color=ACCENT, flex_grow=0, flex_shrink=0, margin_top=14.0, margin_bottom=4.0, margin_left=0.0, margin_right=0.0)
+    _move(t, lines, beside); p.style.put(lines, align_self='stretch', **outset(), **EVEN)
+    p.empty(root, [old]); p.save(); return 'name, pitch, description, staff feedback'
+
+
+def style_side(p, parent):
+    """the box at the right in the first step"""
+    both = picked(p, panel(p, parent, 'OlrSetupAbout', **EVEN), 0, 'OlrSetupChosen', flex_grow=1)
+    # nothing chosen: the first style FM recommends. FM's list of the three, a row as high as its box, so that only the first is in view
+    first = p.box(both, 'OlrSetupFirst', **EVEN); three = 'Tactic.TopThreeRecommendedTacticalStyles'
+    high = BAR + 16.0 + FM_PITCH[1]
+    seen = some(p, first, three, height=high, flex_shrink=0, overflow='hidden')
+    rows = p.add(seen, 'StreamedObjectList', 'OlrSetupFirstStyle', ABOUT_STYLE, _only(p.tree(ABOUT_STYLE).named('in-possession-instructions'), 'a list'), (), dict(height=high, flex_shrink=0, **outset(), **inset(0.0)),
+                 {'DynamicElements': 0, 'FixedElementSize': high, 'RowParamName': 'id', 'NumPreviewElements': 1, 'SetIgnorePickingMode': 1})
+    d = _data(p.t, rows); d['Binding']['m_direct']['Path']['m_path'] = three; d['RowTemplate']['m_AssetGUID'] = STYLE[1]
+    tag = p.box(first, 'OlrTag', position='absolute', top=0.0, right=16.0, height=BAR, justify_content='center'); p.words(some(p, tag, three), 'Recommended, not selected', SMALL, color=SOFT, **PLAIN)
+    note = p.box(first, 'OlrNote', flex_shrink=0, background_color=HEADING, **outset(margin_top=16.0, margin_left=16.0, margin_right=16.0), **inset(12.0, 16.0), **around(1.0, LINE, 6.0))
+    p.words(note, 'Instructions', FACE, color=ACCENT, **{**PLAIN, 'margin_bottom': 4.0})
+    p.words(note, 'Shown when a style is selected. Every instruction can be changed after the tactic is created.', WORD, color=SOFT, white_space='normal', margin_left=0.0, margin_right=0.0)
+    # the one chosen
+    has = p.names(both, ('id', CHOSEN[0]), ('showcurrentteaminstructions', 'const.False'), name='OlrSetupStyleChosen'); p.style.put(has, **EVEN)
+    p.instance(has, STYLE, 'OlrSetupStyleShown', flex_shrink=0, height=high)
+    tag = p.box(has, 'OlrTag', position='absolute', top=0.0, right=16.0, height=BAR, justify_content='center'); p.words(tag, 'Selected', SMALL, color=SOFT, **PLAIN)
+    row = p.box(has, 'OlrLevels', flex_direction='row', flex_shrink=0, **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0))
+    for i, (words, pill) in enumerate((('Intensity', 'intensity-pill'), ('Complexity', 'complexity-pill'))):
+        tile = p.box(row, 'OlrLevel', flex_direction='row', align_items='center', justify_content='space-between', height=42.0, margin_left=BETWEEN if i else 0.0, background_color=HEADING,
+                     **inset(0.0, 14.0), **around(1.0, LINE, 6.0), **EVEN)
+        p.words(tile, words, WORD, color=SOFT, **PLAIN); p.whole(tile, ABOUT_STYLE, _only(p.tree(ABOUT_STYLE).named(pill), pill), [], **outset(), flex_shrink=0)
+    row = p.box(has, 'OlrSets', flex_direction='row', **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0, margin_bottom=16.0), **EVEN)
+    for inside, name in ((True, 'in-possession-instructions'), (False, 'out-of-possession-instructions')):
+        tile = p.box(row, 'OlrSet', [side_class(inside)], margin_left=0.0 if inside else BETWEEN, overflow='hidden', background_color=HEADING, **around(1.0, LINE, 6.0), **EVEN)
+        top = p.box(tile, 'OlrSetHead', height=30.0, flex_shrink=0, justify_content='center', border_bottom_width=2.0, border_bottom_color=SIDE_COLOURS[inside][0], **inset(0.0, 12.0))
+        p.words(top, 'In Possession' if inside else 'Out of Possession', FACE + ['olr-side-word'], **PLAIN)
+        p.add(tile, 'StreamedObjectList', name, ABOUT_STYLE, _only(p.tree(ABOUT_STYLE).named(name), name), (), dict(**outset(margin_top=6.0, margin_left=6.0, margin_right=4.0, margin_bottom=4.0), **inset(0.0), **EVEN))
+
+
+def formation_side(p, parent, step):
+    """the box at the right in the other two: the formation's name, and under it the room the plugin draws in. FM's own pitch of the formation
+    stands there until then, and stays where the plugin is switched off"""
+    inside = step == 1; box = panel(p, parent, 'OlrSetupAbout', [side_class(inside)], **EVEN)
+    both = picked(p, box, step, 'OlrSetupChosen', flex_grow=1)
+    none = p.box(both, 'OlrSetupNone', **EVEN); p.words(bar(p, none, inside), 'FORMATION', FACE + ['olr-side-word'], **PLAIN)
+    middle = p.box(none, 'OlrMiddle', align_items='center', justify_content='center', **EVEN); p.words(middle, 'No formation selected', WORD, color=SOFT, **PLAIN)
+    has = p.box(both, 'OlrSetupHas', **EVEN); named(p, bar(p, has, inside), step, FACE + ['olr-side-word'])
+    room = p.box(has, 'OlrSetupSquadIn' if inside else 'OlrSetupSquadOut', **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0, margin_bottom=14.0), **EVEN)
+    name = 'TacticInstructionsIP' if inside else 'TacticInstructionsOOP'
+    fm = p.add(room, 'FMTacticInstructionsWidget', 'OlrSetupPitch', ABOUT_FORMATION, _only(p.tree(ABOUT_FORMATION).named(name), name), ['tactics-visualiser-pitch', 'tactics-pitch-widget-constraints-pc'], dict(margin_top=0.0))
+    ignore(p, fm)
+
+
+# ---------------------------------------------------------------- the strip
+def step_chip(p, parent, step, stage):
+    """a step in the strip while the page is at `stage`: its number (a tick once it is behind), its name, what is chosen in it"""
+    now, done = step == stage, step < stage; fill, edge = SIDE_COLOURS[(None, True, False)[step]]
+    chip = p.box(parent, 'OlrStep', flex_direction='row', align_items='center', min_width=280.0, height=STRIP - 2.0, border_right_width=1.0, border_right_color=LINE, **inset(0.0, 18.0),
+                 **(dict(background_color=NOW, border_bottom_width=3.0, border_bottom_color=edge) if now else {}))
+    ring = p.box(chip, 'OlrNumber', width=26.0, height=26.0, flex_shrink=0, align_items='center', justify_content='center', margin_right=12.0, background_color=fill if now else HEADING,
+                 **around(1.0, edge if now else (0.337, 0.412, 0.498, 1.0), 13.0))
+    if done: p.box(ring, 'OlrTick', ['ui-concepts-tick_small'], flex_shrink=0)
+    else: p.words(ring, str(step + 1), WORD, color=WHITE if now else SOFT, **PLAIN)
+    words = p.box(chip, 'OlrStepWords'); p.words(words, STEPS[step], ['body-md-strong' if now else 'body-md'], color=WHITE if now or done else SOFT, **PLAIN)
+    both = picked(p, words, step); p.words(both, 'Not selected', SMALL, color=SOFT, **PLAIN); named(p, both, step, SMALL, color=ACCENT)
+
+
+def reword(p, holder, words):
+    """FM's button with our words in it: what it does and when it can be pressed stay FM's"""
+    t = p.t; button = _only([r for r in subtree(t, holder) if _kind(t, r) == 'SIButton'], 'button'); p.empty(button, [r for r in t.children(button) if _kind(t, r) in ('SIText', 'VisualElement')])
+    p.words(button, words, ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN); return button
+
+
+def strip(p, parent):
+    t = p.t; one = lambda n: _only(t.named(n), n)
+    row = panel(p, parent, 'OlrSetupStrip', flex_direction='row', align_items='center', height=STRIP, flex_shrink=0, margin_bottom=GAP); _move(t, row, parent, 0)
+    head = p.box(row, 'OlrSetupTitle', height=STRIP - 2.0, justify_content='center', flex_shrink=0, border_right_width=1.0, border_right_color=LINE, **inset(0.0, 18.0))
+    p.words(head, 'Create New Tactic', ['fm-universe-20px'], color=WHITE, **PLAIN)
+    turns = switch(p, row, STAGE, 'OlrSetupSteps', flex_shrink=0)
+    for stage in range(3):
+        chips = p.box(turns, 'OlrChips', flex_direction='row')
+        for step in range(3): step_chip(p, chips, step, stage)
+    p.box(row, 'OlrRest', flex_grow=1)
+    ends = p.box(row, 'OlrSetupButtons', flex_direction='row', align_items='center', flex_shrink=0, padding_right=10.0)
+    # FM's own window of saved tactics, as its button for saved styles opens it (TacticsManageTacticalStyle), for the other kind
+    first = when(p, ends, STAGE, EQUAL, 'OlrSetupLoad'); kind = p.setter(first, 'OlrSetupKind')
+    _data(t, kind)['ValueVariables'] = [{'m_name': 'addontype', 'm_scopeValue': {'m_serializedData': 'String|TACTICS_TYPE_HANDLER|'}}]
+    manage = p.tree('TacticsManageTacticalStyle')
+    opens = _only([r['data']['Events']['m_bytes'] for r in manage.R if b'9257d99702212e74d94996d98d379173' in bytes(((r.get('data') or {}).get('Events') or {}).get('m_bytes') or [])], 'the load button')
+    load = p.add(kind, 'SIButton', 'OlrSetupLoadButton', PAGE, p.find(PAGE, 'SIButton', lambda d, e: 'button-size-medium' in (d.get('m_Classes') or [])),
+                 ['global-text-primary', 'buttons-button-base-default', 'button-size-medium'], None, {'Events': {'m_bytes': list(opens)}})
+    p.box(load, 'OlrFolder', ['ui-concepts-folder_small'], margin_right=6.0, flex_shrink=0); p.words(load, 'Load Tactic', ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN)
+    for name, words in (('cancel-vis', 'Cancel'), ('back-vis', 'Back'), ('ip-vis', 'Next: In Possession'), ('oop-vis', 'Next: Out of Possession'), ('confirm-vis', 'Create Tactic')):
+        r = one(name); _move(t, r, ends); p.style.put(r, **outset(margin_left=10.0)); reword(p, r, words)
+
+
+@wide('Set-up: the page')
+def page(ctx):
+    p = Parts(ctx, PAGE, start=1792060000); t = p.t; one = lambda n: _only(t.named(n), n)
+    root = t.children(p.root)[0]; body, header, options, left, right = one('body'), one('header'), one('Options'), one('containment-options'), one('details')
+    p.style.put(root, **outset(), padding_top=0.0, padding_bottom=0.0, padding_left=0.0, padding_right=0.0, **NO_EDGE)
+    strip(p, root); p.empty(root, [header])
+    p.style.put(body, margin_top=0.0, **EVEN)
+    # the choices
+    panel(p, None, rid=left, **EVEN); p.empty(left, [r for r in t.children(left) if r != options]); t.refs[options]['data']['m_Classes'] = []; p.style.put(options, **inset(0.0), **EVEN)
+    turns = _only([r for r in t.children(options) if _kind(t, r) == 'BindableSwitchElement'], 'the three lists'); d = _data(t, turns); d['name'] = 'OlrSetupStages'; d['name_UxmlAttributeFlags'] = 1
+    t.refs[turns]['data']['m_Classes'] = ['flex-grow-class']; p.style.put(turns, **EVEN)
+    styles, ip, oop = t.children(turns); p.empty(turns, [styles])
+    first = p.box(turns, 'OlrSetupStyles', **EVEN); _move(t, first, turns, 0)
+    p.words(bar(p, first), 'TACTICAL STYLES', FACE, color=ACCENT, **PLAIN); view = scroller(p, first)
+    heading(p, some(p, view, 'Tactic.TopThreeRecommendedTacticalStyles'), 'Recommended for your squad')
+    group(p, view, 'OlrSetupStylesFirst', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', True))
+    heading(p, view, 'Other styles', margin_top=2.0); group(p, view, 'OlrSetupStylesRest', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', False))
+    for r, inside in ((ip, True), (oop, False)):
+        t.refs[r]['data']['m_Classes'] = [side_class(inside)]; p.style.put(r, **EVEN); p.style.put(_only(t.children(r), 'the formations'), **EVEN)
+    # about the one chosen
+    t.refs[right]['data']['m_Classes'] = []; p.empty(right, [r for r in t.children(right) if _kind(t, r) in ('BindableSwitchElement', 'VisualElement')])
+    p.style.put(right, width=SIDE, min_width=SIDE, max_width=SIDE, flex_grow=0, flex_shrink=0, **outset(margin_left=GAP))
+    shown = switch(p, right, STAGE, 'OlrSetupDetails', **EVEN); style_side(p, shown)
+    for step in (1, 2): formation_side(p, shown, step)
+    p.save(); return 'a strip with the steps, cards, and all about the one chosen'

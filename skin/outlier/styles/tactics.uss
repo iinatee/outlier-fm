@@ -126,6 +126,7 @@
     height: auto;
     min-height: 0;
     border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
     overflow: visible;
 }
 
@@ -154,7 +155,7 @@
     background-color: var(--olr-side);
 }
 
-.olr-ti .unity-radio-button-group__child-active .global-text-secondary.global-text-secondary.global-text-secondary {
+.olr-ti .unity-radio-button-group__child-active.olr-ti-o .global-text-secondary.global-text-secondary.global-text-secondary {
     color: #FFFFFF;
     -unity-font-style: bold;
 }
@@ -207,4 +208,25 @@
 
 .olr-yes.olr-yes.olr-yes:hover {
     background-color: var(--olr-action-strong);
+}
+
+/* Create New Tactic (tacticsetup.py): the styles and formations, a card each, in as many rows as they need */
+.olr-su .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.olr-su-card {
+    border-color: var(--olr-panel-edge);
+    background-color: var(--olr-raised);
+}
+
+.olr-ti-unseen:hover .olr-su-card {
+    border-color: var(--olr-hover-edge);
+    background-color: var(--olr-hover-soft);
+}
+
+.olr-su .unity-radio-button-group__child-active .olr-su-card {
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
 }
