@@ -69,10 +69,11 @@ MENU_WIDTH = 968                         # 12 cells of 82 less one gap, as FM's 
 CAREER = ('LoadMostRecentSave', 7)       # tile, cells high
 CHOICES = ('MainMenuLoadGame', 'MainMenuStartNewCareer', 'MainMenuOnline')
 FIRST = ('MainMenuStartNewCareer', 'MainMenuLoadGame', 'MainMenuOnline')      # while there is no career
-LAST = ('MarketingBanner', 'MainMenuStore')        # the small ones, behind the manager button (MainMenu's own, which the tile below only repeats)
-LEFT_OUT = ('MainMenuManagerProfiles', 'MainMenuStartNewCareerShuffleDraft', 'MainMenuStartNewCareerNationalTeam')
+LAST = ('MainMenuStore',)                 # the small one, behind the line at the foot (without a connection only)
+# FM's advertising banner is left out too: on 0.28 its animation lay over the words we gave it (Nathan 25 Dec 2026 12:07 "Clunky and blocky")
+LEFT_OUT = ('MarketingBanner', 'MainMenuManagerProfiles', 'MainMenuStartNewCareerShuffleDraft', 'MainMenuStartNewCareerNationalTeam')
 CHOICE_WIDTH = 3                         # columns
-SIZE_FROM = {'LoadMostRecentSave': (8, 4), 'MarketingBanner': (8, 2), 'MainMenuStore': (4, 2)}      # else 4 x 2
+SIZE_FROM = {'LoadMostRecentSave': (8, 4), 'MainMenuStore': (4, 2)}      # else 4 x 2
 MENUS = tuple(f'MainMenu{a}Composition-{size}{im}' for a in ('HasSave', 'NewGame') for size in ('Large', 'Standard', 'Small')
               for im in ('', '-IM')) + tuple(f'MainMenu{a}OfflineCompositionWithWallet-{size}{im}' for a in ('HasSave', 'NewGame')
               for size in ('Large', 'Standard', 'Small') for im in ('', '-IM'))
@@ -163,14 +164,6 @@ def start_menu_rows(ctx):
         row = first[0]; plain_row(t, row); t.add_class(row, 'olr-row'); as_written(t)
         for r in [r for r in t.refs if kind(t, r) == 'SIText']: t.refs[r]['data']['m_Classes'] = ['olr-row-line']      # what the row does
         t.save(); done += 1
-    t = ctx.tree('MarketingBannerTile_8x2'); g = ctx.other(GLOBAL); dt, dr = _dash(g)
-    box = t and one(t, 'container')
-    if box and dt:
-        t.add_class(box, 'olr-row-small'); drop(t, *t.named('banner'), *t.named('SimpleBanner'))        # FM's film strip goes; its link stays
-        t.refs[one(t, 'ClickableBannerButton')]['data']['m_Classes'] = ['olr-row-link']; t.add_class(t.children(box)[0], 'olr-row-fill')
-        lab = _label(t, dt, dr, box, 1763000003, 'Video Guides', ['olr-row-name']); through(t, lab)       # over the button
-        t.save(); done += 1
-    else: print('SKIP: start menu rows: video guides banner has another shape')
     return '%d rows' % done if done else None
 
 

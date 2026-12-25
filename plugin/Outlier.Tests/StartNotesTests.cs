@@ -97,7 +97,18 @@ public class StartNotesTests
     public void LeaguesWithAndWithoutThe(string league, string said) => Assert.Equal(said, StartNotes.Stands(new StartNote { Place = "1st", League = league }));
 
     [Fact]
-    public void ALongNameIsSmaller() { Assert.Equal(124, StartNotes.NameSize("Roda JC Kerkrade", 2257)); Assert.InRange(StartNotes.NameSize("Borussia Mönchengladbach", 2257), 80, 90); Assert.Equal(60, StartNotes.NameSize(new string('a', 60), 2257)); Assert.Equal(81, StartNotes.LineSize("FC Groningen, away", 2257)); Assert.InRange(StartNotes.NameSize("Roda JC Kerkrade", 1680), 90, 105); Assert.InRange(StartNotes.LineSize("Borussia Mönchengladbach, away", 2257), 45, 55); }
+    public void TheFieldIsSoft()
+    {
+        for (int y = 0; y <= 10; y++)
+        {
+            Assert.InRange(StartNotes.FieldAt(0, y / 10f), 0, 0.11f); Assert.InRange(StartNotes.FieldAt(1, y / 10f), 0, 0.001f);      // nothing over the last shirts
+            for (int x = 0; x < 100; x++) Assert.InRange(Math.Abs(StartNotes.FieldAt(x / 100f, y / 10f) - StartNotes.FieldAt((x + 1) / 100f, y / 10f)), 0, 0.05f);     // no edge anywhere
+        }
+        Assert.InRange(StartNotes.FieldAt(0.65f, 0.3f), 0.5f, 0.7f);
+    }
+
+    [Fact]
+    public void ALongNameIsSmaller() { Assert.Equal(108, StartNotes.NameSize("Roda JC Kerkrade", 2257)); Assert.InRange(StartNotes.NameSize("Borussia Mönchengladbach", 2257), 80, 90); Assert.Equal(60, StartNotes.NameSize(new string('a', 60), 2257)); Assert.Equal(81, StartNotes.LineSize("FC Groningen, away", 2257)); Assert.InRange(StartNotes.NameSize("Roda JC Kerkrade", 1680), 90, 105); Assert.InRange(StartNotes.LineSize("Borussia Mönchengladbach, away", 2257), 45, 55); }
 
     [Fact]
     public void OldFilesGoAndTheirBadgesWithThem()

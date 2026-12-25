@@ -27,5 +27,5 @@ def save(folder, name, colour, alpha):
 
 
 if __name__ == '__main__':
-    save(sys.argv[1], 'olr-start-room.png', (11, 15, 20), over(ramp(W, (0, 1), (0.74, 1), (0.84, 0.45), (1, 0.12)), ramp(H, (0, 0.8), (0.24, 0), (0.40, 0), (0.66, 1))))
+    save(sys.argv[1], 'olr-start-room.png', (11, 15, 20), over(ramp(W, (0, 1), (0.70, 1), (0.76, 0.86), (0.83, 0.42), (0.92, 0.14), (1, 0.08)), ramp(H, (0, 0.6), (0.2, 0), (0.58, 0), (1, 0.8))))
     save(sys.argv[1], 'olr-start-match.png', (8, 12, 16), over(ramp(W, (0, 0.93), (0.12, 0.93), (0.32, 0.72), (0.58, 0)), ramp(H, (0, 0.7), (0.16, 0), (0.70, 0), (1, 0.85))))
