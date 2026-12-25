@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: 90 frames a second in a match, and what a highlight costs (NOT YET SEEN IN GAME)
+
+Nathan on 0.35.0, the match at 120, 144 and 180: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card running but so so much smoother". Plugin only (`Display.cs`, `HighlightPace.cs`).
+
+- **Nothing in FM or Outlier limits it to that.** The match was set to 180 with VSync 1, and only `TrySetFrameRate` sets a limit in FM. The one highlight that can be told apart in the log ran at 114 a second, the match page at 178; Outlier's own work was 0.1 ms a frame. So it is what the PC manages, most likely the graphics card: FM's High quality draws 8 samples a dot (Balanced 4) and Radiant GI.
+- **Match frame rate has 90 as well**: every second picture of a 180 Hz monitor, evenly spaced, with less to draw. The first choice stays 60.
+- The log says for each highlight how many frames a second it had and how long the processor and the graphics card took ("highlight:"), and FM's own 3D settings at the start of a match. FM's settings are only read.
+
 ## 25 Dec 2026: the page behind the panels is Outlier's again, whatever FM drew last (NOT YET SEEN IN GAME)
 
 Nathan 25 Dec 21:55, on 0.35, with a picture of the Data Hub on a red page full of blurred letters: "changing the outlier options too much appears to have errored this. No crash."
