@@ -105,7 +105,7 @@ internal static class Rail
 
     private static void Take(VisualElement bar, VisualElement rail)
     {
-        Tip.Gone(_rail); BarTabs.NewBar();
+        Tip.Gone(_rail); BarTabs.NewBar(); BarName.NewBar();
         _bar = bar; _rail = rail; _recent = null; _tabs = null; _height = _free = _want = -1f; Shown.Clear();
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
@@ -183,17 +183,18 @@ internal static class Rail
         {
             _lookAt = now + LookEvery;
             Set();
-            if (_rail.panel == null) { Tip.Gone(_rail); BarTabs.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = null; return; }
+            if (_rail.panel == null) { Tip.Gone(_rail); BarTabs.NewBar(); BarName.NewBar(); Mains.Clear(); _rail = _bar = _recent = _tabs = _pages = _marks = _list = null; return; }
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
             Parts();
             TabLists.Look(Marks.Module, now);
-            LoneTab(); BarTabs.Fit();
+            LoneTab(); BarTabs.Fit(); BarName.Look(_bar);
             if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
         }
         else if (_on && now >= _figuresAt && (_fresh || now < _quickUntil)) Figures();
+        if (_on && now < _quickUntil) BarName.Look(_bar);  // 0.33: a long name, as its page comes up
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
         BarTabs.Frame();
         if (_watchAt >= 0f) Watched(now);

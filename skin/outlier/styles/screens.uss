@@ -34,28 +34,6 @@
     background-color: var(--olr-hover);
 }
 
-/* Club > Responsibilities: each responsibility on one line (name, then descript... */
-.delegation_containment #ResponsMainBlock {
-    flex-direction: row;
-    align-items: center;
-}
-
-.delegation_containment #RespNameText {
-    width: 460px;
-    flex-shrink: 0;
-    margin-right: 16px;
-}
-
-.delegation_containment #RespDescription {
-    flex-grow: 1;
-    flex-shrink: 1;
-}
-
-.delegation_containment #Horizontal1 {
-    padding-top: 4px;
-    padding-bottom: 4px;
-}
-
 /* Facilities tiles (Club overview, press conferences and elsewhere): the rating... */
 #stadium > #container > .max-width-160,
 #training > #container > .max-width-160,

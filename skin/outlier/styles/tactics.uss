@@ -244,3 +244,17 @@
 .olr-su-word {
     color: var(--olr-accent);
 }
+
+.olr-su-bar:disabled {
+    opacity: 0.4;
+}
+
+/* Staff > Responsibilities (staffduties.py): an area in the list; the groups in two columns */
+.olr-duty-row.olr-duty-row {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-duty-two .olr-ti-unseen.olr-ti-unseen.olr-ti-unseen {
+    width: 49%;
+    margin: 0 12px 12px 0;
+}
