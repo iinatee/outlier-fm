@@ -236,6 +236,24 @@ public class HomePlanTests
         Assert.Equal(new[] { 0f, 500 - 120 - HomePlan.Trim }, t.Kids.Select(k => k.X));
     }
 
+    // Nathan 25 Dec 18:32: "Put the match result colour strip on the bottom of the fixture."
+    [Fact]
+    public void AResultsStripRunsAlongTheBottomOfItsFixture()
+    {
+        int seen = 0;
+        foreach (var (name, page) in Homes.Pages(2061, 889).Where(q => q.Item1.StartsWith("home-a")))
+            foreach (var row in All(page).Where(b => b.Kids?.Any(k => k.Do == null && k.Kids?.Any(q => q.Do == "go:fixtures" && q.Card != null) == true) == true))
+            {
+                var played = row.Kids.Where(k => k.Kids?.Any(q => q.Text?.Contains(" - ") == true) == true).ToList();
+                var strips = row.Kids.Where(k => k.Clip).SelectMany(k => k.Kids ?? new()).ToList();
+                Assert.Equal(played.Select(k => (k.X, k.W)), strips.Select(k => (k.X, k.W)));
+                Assert.All(strips, k => Assert.Equal(row.H, k.Y + k.H)); seen += strips.Count;
+            }
+        Assert.True(seen > 0);
+        var c = HomePlan.MatchCard(new HomeFacts(), new Game { Opp = new Named("Utrecht"), Over = true, Result = 1, Score = "2 - 0", Day = "18/9/2033", Home = true });
+        var strip = Assert.Single(c.Kids, k => k.H == 3); Assert.Equal(c.H - 2, strip.Y + strip.H);
+    }
+
     // Nathan 24 Dec 22:27 of the drawing "Club field": "That's the one I wanted"
     [Fact]
     public void AFieldHoldsItsClubsBadgeLargeAndFaintAndEndsInItsColour()

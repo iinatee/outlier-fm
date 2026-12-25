@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Home, a result's colour along the bottom of its fixture (NOT YET SEEN IN GAME)
+
+Nathan on 0.33: "Put the match result colour strip on the bottom of the fixture." In the row of fixtures on Home the strip of a played match runs along the bottom (`HomePlan.cs`), inside the row's round corners, and so it does in that match's pop-up (`HomeCards.cs`).
+
 ## 25 Dec 2026: FM's own Preferences, Quick and Detailed, in boxes (NOT YET SEEN IN GAME)
 
 Nathan: "Preferences in general could use the outlier treatment throughout". Drawn (Fm Skin/screens/colour-themes/v3-quick-detailed), "Build both as drawn". All in `preferences.py`; the settings, lists and buttons are FM's own and stay bound as they were.
