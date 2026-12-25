@@ -1597,7 +1597,7 @@ internal static class Expand
         _root = new VisualElement { name = RootName };
         var s = _root.style;
         s.position = Position.Absolute;
-        s.backgroundColor = Deep;
+        s.backgroundColor = KeyFindings.Ground;
         s.overflow = Overflow.Hidden;
         s.paddingLeft = 10; s.paddingRight = 10; s.paddingTop = 8; s.paddingBottom = 12;
         Tip.Font(_host, _root);

@@ -139,14 +139,13 @@ public class ClubScaleTests
     [Fact]
     public void A_pizza_is_known_in_FMs_list_by_its_figures()
     {
-        var list = new IReadOnlyList<double>[] { null, new double[0], new[] { 2.865, 87.283, .239 }, new[] { 2.865, 87.283, .4 }, new[] { 2.865, 87.283 } };
-        Assert.Equal(3, PeerScaleRule.Same(new[] { (double)2.865f, (double)87.283f, (double).4f }, list));
-        Assert.Equal(-1, PeerScaleRule.Same(new[] { 2.9, 87.283, .4 }, list));
-        Assert.Equal(-1, PeerScaleRule.Same(new double[0], list));
-        // an attacking midfielder of the save of Oct 2033: FM's figures of the league beside ours of all competitions
-        var man = Man(("Sh", 2.4f), ("KP", 4.1f), ("Prog", 2.7f), ("npxG", .18f), ("xA", .60f), ("G", .2f), ("Ast", .3f));
-        var figs = new[] { ("ShT/90", "", 2.865), ("K Ps/90", "", 4.5), ("Pr Passes/90", "", 3.103), ("np-xG/90", "", .25), ("OP-xA/90", "", .55), ("Gls/90", "", .239) };
-        Assert.Equal(-1, PeerScaleRule.Whose(figs, new[] { man }, _ => false));
+        static (string, double)[] L(params double[] v) => v.Select((x, i) => (new[] { "K Ps/90", "Pas %", "Gls/90" }[i], x)).ToArray();
+        var list = new IReadOnlyList<(string, double)>[] { null, L(), L(2.865, 87.283, .239), L(2.865, 87.283, .4).Reverse().ToArray(), L(2.865, 87.283) };
+        Assert.Equal(3, PeerScaleRule.Same(L(2.865f, 87.283f, .4f), list));                     // FM's list may have them in another order
+        Assert.Equal(3, PeerScaleRule.Same(L(2.87, 87.3, .4), list));                           // or rounded
+        Assert.Equal(-1, PeerScaleRule.Same(L(3.0, 87.283, .4), list));
+        Assert.Equal(-1, PeerScaleRule.Same(L(), list));
+        Assert.Equal(-1, PeerScaleRule.Same(L(2.865, 87.283, .4), new[] { list[3], list[3] }));  // two alike: nobody's for certain
     }
 
     [Fact]
@@ -182,12 +181,9 @@ public class ClubScaleTests
     [Fact]
     public void Whose_pizza_it_is()
     {
-        var men = new[] { Man(("KP", 3.164f), ("Prog", 6f), ("Ast", 0.3f), ("xA", 0.31f)), Man(("KP", 1f), ("Prog", 6f), ("Ast", 0.1f), ("xA", 0.1f)), null };
-        var figs = new[] { ("K Ps/90", "", 3.164), ("Pr Passes/90", "", 6.0), ("Asts/90", "", 0.3), ("OP-xA/90", "", 0.25) };
-        Assert.Equal(0, PeerScaleRule.Whose(figs, men, _ => false));
-        Assert.Equal(1, PeerScaleRule.Whose(figs, men, i => i == 1));                         // named in FM's sentence
-        Assert.Equal(-1, PeerScaleRule.Whose(figs, new[] { men[1], men[1] }, _ => false));     // nobody's for certain
-        Assert.Equal(-1, PeerScaleRule.Whose(figs, men, i => i < 2));                          // two are named
+        Assert.Equal(1, PeerScaleRule.Told(3, i => i == 1));        // named in FM's sentence
+        Assert.Equal(-1, PeerScaleRule.Told(3, i => i < 2));        // two are named
+        Assert.Equal(-1, PeerScaleRule.Told(3, _ => false));        // none: never the one whose figures come closest
     }
 
     [Fact]

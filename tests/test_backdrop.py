@@ -60,3 +60,19 @@ def test_a_size_the_tiles_cant_split_is_refused(tmp_path, size):
     r = _draw(tmp_path, '--size', size)
     assert r.returncode != 0
     assert not any(tmp_path.iterdir())
+
+
+def test_the_data_hub_has_one_plain_ground():
+    """Nathan 25 Dec 2026 on 0.35: "Can the data hub have a fixed background throughout so that all graphs are cleanly visible". The backdrop's last
+    tile covers the rest of it there, after the rules that move, picture or hide it, so no setting shows through."""
+    read = lambda f: open(os.path.join(ROOT, f), encoding='utf-8').read()
+    css = read('skin/outlier/styles/chrome.uss')
+    rule = css.index('.data-hub-padding .olr-grid-13 {')
+    body = css[rule:css.index('}', rule)]
+    for part in ('display: flex', 'left: 0', 'top: 0', 'width: 100%', 'height: 100%', 'background-image: none', 'background-color: var(--olr-deep)'):
+        assert part in body
+    assert rule > css.index('.olr-ground-bare .olr-bd-tile {') and rule > css.index('\n.olr-grid-13 {')
+    ground = lambda f: read('plugin/Outlier/' + f)
+    assert 'Color Ground => Hex(Olr.Deep)' in ground('KeyFindings.cs')
+    assert 's.backgroundColor = Ground;' in ground('KeyFindings.cs') and 's.backgroundColor = KeyFindings.Ground;' in ground('Expand.cs')
+    assert 'ThemeUi.Page(_over)' not in ground('CompStats.cs')

@@ -7,8 +7,8 @@ namespace Outlier;
 // A pizza of one player's figures, as FM gives them in Key Findings, on Outlier's own scale: the percentile among the players of the
 // position in the player's league, 50 the middle one (Nathan 22 and 25 Dec 2026). FM's figures are of the league's games, Outlier's of all
 // competitions (0.34: no player was ever found by them), so a pizza on this scale shows ours, those the squad table under it has. They are known by name here: which of the
-// league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is the page's list says (FindingMen); else the one of the squad
-// named in its sentence, or else the one whose own figures these are. No Unity or FM types here: it is tested.
+// league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is FM says (FindingMen); else the one of the squad
+// named in its sentence. Never the one whose figures come closest (0.35: a man of a few minutes was taken for a regular). No Unity or FM types here: it is tested.
 internal static class PeerScaleRule
 {
     internal sealed class Of
@@ -66,36 +66,26 @@ internal static class PeerScaleRule
     // As it is printed: a share is one of 100
     internal static float Print(string shortName, float v) => (shortName ?? "").Contains('%') ? Hundred(v) : v;
 
-    // Which of these lists of figures is this one, each in its place; -1: none
-    internal static int Same(IReadOnlyList<double> figs, IReadOnlyList<IReadOnlyList<double>> all)
+    // Which of these lists of figures is this one, by the names of the figures and as they are printed, in whatever order; -1: none, or more than one
+    internal static int Same(IReadOnlyList<(string Name, double Value)> figs, IReadOnlyList<IReadOnlyList<(string Name, double Value)>> all)
     {
+        int found = -1; if (figs.Count == 0) return -1;
         for (int i = 0; i < all.Count; i++)
         {
-            if (all[i] == null || all[i].Count != figs.Count || figs.Count == 0) continue;
-            bool same = true;
-            for (int k = 0; k < figs.Count && same; k++) same = Math.Abs(figs[k] - all[i][k]) <= 1e-3 * Math.Max(1.0, Math.Abs(figs[k]));
-            if (same) return i;
+            if (all[i] == null || all[i].Count != figs.Count) continue;
+            if (!figs.All(f => all[i].Any(o => LeagueFigures.Norm(o.Name) == LeagueFigures.Norm(f.Name) && Math.Abs(o.Value - f.Value) <= LeagueFigures.Tol((float)f.Value)))) continue;
+            if (found >= 0) return -1;
+            found = i;
         }
-        return -1;
+        return found;
     }
 
-    // Do FM's figure and the one of our read say the same? A share is one of 100 or of 1
-    private static bool Level(double fm, float ours) => Known(ours) && (Math.Abs(fm - ours) <= Math.Max(0.06, Math.Abs(fm) * 0.02) || ours <= 1f && Math.Abs(fm - ours * 100) <= 0.6);
-
-    // Which of these players the figures are of, by place in the list; -1: not known. named: is it the one the tile's sentence names?
-    internal static int Whose(IReadOnlyList<(string Short, string Name, double Value)> figs, IReadOnlyList<float[]> rows, Func<int, bool> named)
+    // Which of so many players the tile's sentence names, by place in the list; -1: none, or more than one
+    internal static int Told(int men, Func<int, bool> named)
     {
-        var known = figs.Select(f => (Of: For(f.Short, f.Name), f.Value)).Where(f => f.Of != null && !f.Of.Total && !f.Of.Few).ToList();
-        int best = -1, most = 0, second = 0;
-        for (int i = 0; i < rows.Count; i++)
-        {
-            if (rows[i] == null) continue;
-            int n = known.Count(f => f.Value != 0 && Level(f.Value, f.Of.Get(rows[i])));
-            if (named(i)) n += 100;
-            if (n > most) { second = most; most = n; best = i; } else if (n > second) second = n;
-        }
-        // named alone, or level in half of the figures and in more than anybody else
-        return most >= 100 ? (second >= 100 ? -1 : best) : most >= 3 && most * 2 >= known.Count(f => f.Value != 0) && most > second ? best : -1;
+        int at = -1;
+        for (int i = 0; i < men; i++) if (named(i)) { if (at >= 0) return -1; at = i; }
+        return at;
     }
 
     // What stands in the slice of a figure that can't be ranked for this keeper (penalties saved %, with under three faced or under five such keepers in the
