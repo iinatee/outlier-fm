@@ -469,8 +469,8 @@ internal static class ClubHistory
         _list = new VisualElement { name = "olr-history-clubs" };
         var s = _list.style;
         s.position = Position.Absolute; s.left = right - wide; s.top = top; s.width = wide; s.height = high;
-        s.backgroundColor = Hex(0x1A222D); s.overflow = Overflow.Hidden;
-        Border(_list, 1, Hex(0x3A4655)); Radius(_list, 6);
+        s.backgroundColor = Hex(Olr.Bar); s.overflow = Overflow.Hidden;
+        Border(_list, 1, Hex(Olr.Edge)); Radius(_list, 6);
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1;
         SlimScroll(sv);
@@ -479,9 +479,9 @@ internal static class ClubHistory
         {
             var e = new VisualElement();
             e.style.height = row; e.style.flexShrink = 0; e.style.justifyContent = Justify.Center; e.style.paddingLeft = 12; e.style.paddingRight = 12;
-            var l = Lbl(e, text, 13.5f, on ? Color.white : Hex(0xCDD5DE), on);
+            var l = Lbl(e, text, 13.5f, on ? Color.white : Hex(Olr.Second), on);
             l.style.overflow = Overflow.Hidden; l.style.textOverflow = TextOverflow.Ellipsis; l.style.whiteSpace = WhiteSpace.NoWrap;
-            ClubView.Light(ListKeep, e, Hex(0x26313F));
+            ClubView.Light(ListKeep, e, Hex(Olr.Lifted));
             Slots.Click(e, () => { try { CloseList(); act(); } catch (Exception x) { Note("compare: " + Hover.FirstLine(x.Message)); } }, ListKeep);
             sv.Add(e);
         }

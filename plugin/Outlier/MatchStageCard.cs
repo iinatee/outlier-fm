@@ -36,7 +36,7 @@ internal static partial class MatchStage
         var page = new Bx { W = w, H = h }; Shade(page, w, h);
         var n = f.Now; var s = n.Of(m.Home); uint c = Mark(n, m.Home); bool ours = m.Home == n.OursHome, played = Played(n, m), on = s.Men.Contains(m); var all = On(n).ToList(); if (!all.Contains(m)) all.Add(m);
         float cw = played ? CardW : BenchW; season |= !played;
-        var card = page.Add(new Bx { Key = "card", X = R((w - cw) / 2), Y = R((h - CardH) / 2), W = cw, H = CardH, Fill = Ground, Edge = 0x56687D, Round = 10, Do = "card" }); float iw = cw - 2;
+        var card = page.Add(new Bx { Key = "card", X = R((w - cw) / 2), Y = R((h - CardH) / 2), W = cw, H = CardH, Fill = Ground, Edge = Olr.ActionEdge, Round = 10, Do = "card" }); float iw = cw - 2;
         // who he is, in his club's colours
         const float hh = 124; float field = R(iw * 0.45f); HomePlan.Fields(card, iw, hh, field, f.Side(m.Home), null, 9, false);
         HomePlan.Ringed(card, 24, 12, 100, m.P, c, 3);
@@ -48,7 +48,7 @@ internal static partial class MatchStage
             var rated = all.Where(q => q.Rating > 0).ToList(); T(card, right - 110, 40, 110, "Rating", 13.5f, Soft, false, 1); T(card, right - 110, 60, 110, $"{NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating))} of {rated.Count}", 14.5f, White, true, 1).Live = "rank"; right -= 150;
         }
         bool fit = m.Fit > 0, mood = m.Mood != ""; float fy = mood ? 28 : 44, my = fit ? 72 : 52;
-        if (fit) { float v = (float)Math.Min(100, m.Fit); T(card, right - 200, fy, 90, "Condition", 13.5f, Soft); T(card, right - 60, fy - 1, 60, $"{v:0}%", 14.5f, White, true, 1).Live = "fits"; card.Add(new Bx { X = right - 200, Y = fy + 24, W = 200, H = 7, Fill = Track, Round = 3.5f }); card.Add(new Bx { X = right - 200, Y = fy + 24, W = 2 * v, H = 7, Fill = MatchShapePlan.FitInk(v), Round = 3.5f, Live = "fit" }); }
+        if (fit) { float v = (float)Math.Min(100, m.Fit); T(card, right - 200, fy, 90, "Condition", 13.5f, Soft); T(card, right - 60, fy - 1, 60, $"{v:0}%", 14.5f, White, true, 1).Live = "fits"; card.Add(new Bx { X = right - 200, Y = fy + 24, W = 200, H = 7, Fill = Track, Round = 4 }); card.Add(new Bx { X = right - 200, Y = fy + 24, W = 2 * v, H = 7, Fill = MatchShapePlan.FitInk(v), Round = 4, Live = "fit" }); }
         if (mood) { uint ink = MatchShapePlan.MoodInk(m.MoodLevel) is var its && its == Soft ? White : its; bool brief = Wide(m.Mood, 14.5f, true) <= 90;
             // long ones have the whole line, and say by themselves what they are about
             if (brief) { T(card, right - 200, my, 110, "Body language", 13.5f, Soft); T(card, right - 90, my - 0.5f, 90, m.Mood, 14.5f, ink, true, 1); } else MatchShapePlan.Mood(card.Add(new Bx { X = right - 200, Y = my - 8, W = 200, H = 38 }), 0, 38, 200, 14.5f, m); }
@@ -119,7 +119,7 @@ internal static partial class MatchStage
             var q = l[i]; var r = t.Add(new Bx { Y = HeadH + head + i * rh, W = iw, H = rh }); if (i % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = Pct(all, m, q.At, q.Less), rank = Place(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Mute;
             T(r, 16, mid - 10, nameW, q.Name, 14, Txt);
             var others = all.Where(z => z != m && !double.IsNaN(z.V[q.At])).Select(z => (float)(z.V[q.At] / most)).Distinct().ToArray(); float at = (float)(v / most);
-            r.Add(new Bx { X = sx, W = sw, H = rh, Sig = string.Join(",", others) + at, Draw = p => { p.Line(6, mid, sw - 6, mid, 0x3A4757, 1, 1.5f); foreach (float o in others) p.Disc(6 + o * (sw - 12), mid, 3, 0x8592A3, 0.75f); if (told) { p.Line(6, mid, 6 + at * (sw - 12), mid, ink, 1, 3); p.Disc(6 + at * (sw - 12), mid, 6.5f, White, 1); } } });
+            r.Add(new Bx { X = sx, W = sw, H = rh, Sig = string.Join(",", others) + at, Draw = p => { p.Line(6, mid, sw - 6, mid, Olr.Edge, 1, 1.5f); foreach (float o in others) p.Disc(6 + o * (sw - 12), mid, 3, Olr.Mute, 0.75f); if (told) { p.Line(6, mid, 6 + at * (sw - 12), mid, ink, 1, 3); p.Disc(6 + at * (sw - 12), mid, 6.5f, White, 1); } } });
             ReportPlan.Fit(r, iw - 16 - pctW - 8 - valW, mid - 10.5f, valW, Told(m, q), 14.5f, v > 0 ? White : Soft, true, 1);
             if (told) { var b = r.Add(new Bx { X = iw - 12 - pctW + 4, Y = mid - 11, W = pctW - 8, H = 22, Fill = ink, Round = 4 }); T(b, 0, 2, pctW - 8, NowRule.Nth(rank), 13, Dark, true, 0); } else T(r, iw - 12 - pctW, mid - 10, pctW, "-", 14, Mute, false, 0);
         }
@@ -139,7 +139,7 @@ internal static partial class MatchStage
         for (int i = 0; i < to.Count; i++)
         {
             var q = s.Net.Men[to[i].To]; var r = t.Add(new Bx { X = 14, Y = y1 + 30 + i * rh, W = pw, H = rh }); r.Add(new Bx { Y = rh / 2 - 14, W = 28, H = 28, Face = q.P }); r.Add(new Bx { X = 38, Y = rh / 2 - 11, W = FaceIcon, H = 22, Icon = q.P }); Named(r, 59, rh / 2 - 10, 126, q.Name, 14);
-            float bw = pw - 196; r.Add(new Bx { X = 190, Y = rh / 2 - 3.5f, W = bw, H = 7, Fill = Track, Round = 3.5f }); r.Add(new Bx { X = 190, Y = rh / 2 - 3.5f, W = bw * Math.Clamp(to[i].Scale / to[0].Scale * 0.95f, 0.05f, 1), H = 7, Fill = c, Round = 3.5f });
+            float bw = pw - 196; r.Add(new Bx { X = 190, Y = rh / 2 - 3.5f, W = bw, H = 7, Fill = Track, Round = 4 }); r.Add(new Bx { X = 190, Y = rh / 2 - 3.5f, W = bw * Math.Clamp(to[i].Scale / to[0].Scale * 0.95f, 0.05f, 1), H = 7, Fill = c, Round = 4 });
         }
     }
 

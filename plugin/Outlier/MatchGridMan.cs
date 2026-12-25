@@ -20,8 +20,8 @@ internal static partial class MatchGrid
         var n = f.Now; var s = n.Of(m.Home); bool played = MatchStage.Played(n, m), on = s.Men.Contains(m), ours = m.Home == n.OursHome; season |= !played; var all = MatchStage.On(n).ToList(); if (!all.Contains(m)) all.Add(m);
         var page = new Bx { W = w, H = h }; var t = Panel(page, "card", 0, 0, w, h); t.FillA = 1; t.Do = "card"; float iw = w - 2, ih = h - 2; uint c = MatchNowPlan.Mark(n, m.Home);
         // who he is: his face where a club has its badge
-        const float hh = 88; HomePlan.Fields(t, iw, hh, 88, f.Side(m.Home), null, 5, false); t.Add(new Bx { X = 6, Y = 5, W = 78, H = 78, Fill = 0x1A2430, Round = 4 }); t.Add(new Bx { X = 8, Y = 7, W = 74, H = 74, Face = m.P });
-        float right = iw - 40; var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
+        const float hh = 88; HomePlan.Fields(t, iw, hh, 88, f.Side(m.Home), null, 5, false); t.Add(new Bx { X = 6, Y = 5, W = 78, H = 78, Fill = Olr.Bar, Round = 4 }); t.Add(new Bx { X = 8, Y = 7, W = 74, H = 74, Face = m.P });
+        float right = iw - 40; var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
         if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); T(t, right - 136, 9, 136, $"Rating, {NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating))} of {rated.Count}", 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); right -= 148; }
         if (m.Fit > 0) { T(t, right - 74, 9, 74, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= 80; }
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
@@ -42,17 +42,17 @@ internal static partial class MatchGrid
         if (played) { Hr(t, 0, mid, iw); Against(t, m, all, mid, iw, lh); }
 
         // what FM lets you do with him
-        Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : 0x1F2B39, Edge = main ? 0x5F88B4u : 0x42556B, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
+        Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
         if (ours && on && menu) { Do("Substitute", "say:sub:", true, true); Do("Roles", "say:role:", false, true); Do("Instructions", "say:inst:"); Do("Shout", "say:shout:", false, true); Do("Tweak", "say:tweak:", false, true); }
         else if (ours && menu && !m.Red && !(m.Off > 0)) Do("Actions", "say:menu:", true, true); else if (pick != null) Do(pick, "pick:", true); else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
         if (!can) T(t, 12, by + 4, 300, ours ? m.Red ? "Sent off" : m.Off > 0 ? "Substituted off" : "" : "", 13, Grey);
-        float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = by, W = 25, H = 28, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "Previous player" : "Next player", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
+        float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = by, W = 25, H = 28, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "Previous player" : "Next player", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
         return page;
     }
 
     private static void Switch(Bx t, float right, float y, bool season)
     {
-        float a = 58, b = 62, x = right - a - b; var s = t.Add(new Bx { X = x, Y = y, W = a + b, H = 23, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4 }); foreach (bool q in new[] { false, true }) { var o = s.Add(new Bx { X = q ? a : 0, W = (q ? b : a) - 2, H = 21, Do = q ? "pie:season" : "pie:match", Lit = true, Round = 3, Fill = q == season ? Field : 0x1F2B39 }); T(o, 0, 1, (q ? b : a) - 2, q ? "Season" : "Match", 12.5f, q == season ? White : Soft, false, 0); }
+        float a = 58, b = 62, x = right - a - b; var s = t.Add(new Bx { X = x, Y = y, W = a + b, H = 23, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4 }); foreach (bool q in new[] { false, true }) { var o = s.Add(new Bx { X = q ? a : 0, W = (q ? b : a) - 2, H = 21, Do = q ? "pie:season" : "pie:match", Lit = true, Round = 4, Fill = q == season ? Field : Olr.Bar }); T(o, 0, 1, (q ? b : a) - 2, q ? "Season" : "Match", 12.5f, q == season ? White : Soft, false, 0); }
     }
 
     // most: no more slices than that, and always an even number of them then
@@ -81,7 +81,7 @@ internal static partial class MatchGrid
         {
             var q = l[i]; var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh }); Hr(r, 0, 0, w - 24); float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = MatchStage.Pct(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Nought;
             T(r, 0, mid - 9.5f, nameW, q.Name, 13, Ink); var others = all.Where(z => z != m && !double.IsNaN(z.V[q.At])).Select(z => (float)(z.V[q.At] / most)).Distinct().ToArray(); float at = double.IsNaN(v) ? 0 : (float)(v / most);
-            r.Add(new Bx { X = sx - 12, W = sw, H = rh, Sig = string.Join(",", others) + at + ink, Draw = p => { p.Line(5, mid, sw - 5, mid, 0x3A4757, 1, 1.2f); foreach (float o in others) p.Disc(5 + o * (sw - 10), mid, 1.9f, 0x8592A3, 0.8f); p.Disc(5 + at * (sw - 10), mid, 5.5f, ink, 1); } });
+            r.Add(new Bx { X = sx - 12, W = sw, H = rh, Sig = string.Join(",", others) + at + ink, Draw = p => { p.Line(5, mid, sw - 5, mid, Olr.Edge, 1, 1.2f); foreach (float o in others) p.Disc(5 + o * (sw - 10), mid, 1.9f, Olr.Mute, 0.8f); p.Disc(5 + at * (sw - 10), mid, 5.5f, ink, 1); } });
             ReportPlan.Fit(r, w - 24 - rankW - 8 - valW, mid - 9.5f, valW, MatchStage.Told(m, q), 13, told ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-", 13, ink, false, 1).Live = "r" + i;
         }
     }

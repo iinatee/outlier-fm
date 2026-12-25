@@ -71,9 +71,9 @@ internal static partial class MatchGrid
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id; float cx = Math.Clamp(at[i].X * gw, cw / 2 + 1, gw - cw / 2 - 1), cy = Math.Clamp(Down[Spots.Line(m.Pos).Row] * gh, high / 2 + 1, gh - high / 2 - 1); var c = b.Add(new Bx { X = R(cx - cw / 2), Y = R(cy - high / 2), W = cw, H = high, Do = "man:" + m.Id, Lit = true, Round = 4 });
-            c.Add(new Bx { X = (cw - face) / 2, W = face, H = face, Fill = 0x223041, Edge = 0x0B1016, Round = face / 2 }); c.Add(new Bx { X = (cw - face) / 2 + 2, Y = 1, W = face - 4, H = face - 3, Face = m.P });
-            var l = c.Add(new Bx { Y = 30, W = cw, H = 19, Fill = Tone(m.Pos) }); T(l, 0, 0, cw, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 13, White, false, 0).Live = "at" + m.No; var q = c.Add(new Bx { Y = 49, W = cw, H = 21, Fill = open ? Field : 0x0A0D11 }); string name = m.Says; if (HomePlan.Slim(name, 12) > cw - 8) name = MatchStage.Brief(name); float z = 15; while (z > 9 && HomePlan.Slim(name, z) * 1.03f + 2 > cw - 6) z -= 0.5f; q.Add(new Bx { X = 3, Y = R(10 - z * 0.68f), W = cw - 6, H = R(z * 1.4f), Text = name, Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
-            if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); c.Add(new Bx { Y = 70, W = cw, H = 3, Fill = 0x2B3846 }); c.Add(new Bx { Y = 70, W = cw * v / 100, H = 3, Fill = Condition(v), Live = "fit" + m.No }); }
+            c.Add(new Bx { X = (cw - face) / 2, W = face, H = face, Fill = Olr.Lifted, Edge = Olr.Deep, Round = face / 2 }); c.Add(new Bx { X = (cw - face) / 2 + 2, Y = 1, W = face - 4, H = face - 3, Face = m.P });
+            var l = c.Add(new Bx { Y = 30, W = cw, H = 19, Fill = Tone(m.Pos) }); T(l, 0, 0, cw, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 13, White, false, 0).Live = "at" + m.No; var q = c.Add(new Bx { Y = 49, W = cw, H = 21, Fill = open ? Field : Olr.Deep }); string name = m.Says; if (HomePlan.Slim(name, 12) > cw - 8) name = MatchStage.Brief(name); float z = 15; while (z > 9 && HomePlan.Slim(name, z) * 1.03f + 2 > cw - 6) z -= 0.5f; q.Add(new Bx { X = 3, Y = R(10 - z * 0.68f), W = cw - 6, H = R(z * 1.4f), Text = name, Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
+            if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); c.Add(new Bx { Y = 70, W = cw, H = 3, Fill = Olr.Rule }); c.Add(new Bx { Y = 70, W = cw * v / 100, H = 3, Fill = Condition(v), Live = "fit" + m.No }); }
         }
         if (men.Count == 0) { b.Add(new Bx { X = gw / 2 - 96, Y = gh / 2 - 13, W = 192, H = 26, Fill = Back, FillA = 0.7f, Round = 4 }); T(b, 0, gh / 2 - 9.5f, gw, "Loading", Body, Ink, false, 0); }
         Put(page, f, "advice", 0, y + h - foot - dug, w, dug); float by = y + h - foot, bx = 12; Hr(t, 0, by, w); Waiting(t, f, bx, by + 8, w);
@@ -85,7 +85,7 @@ internal static partial class MatchGrid
     }
     private static void Upright(IPen p, float w, float h)
     {
-        const uint c = 0xFFFFFF; const float a = 0.4f, l = 1.1f; float X(float m) => m / 68 * w; float Y(float m) => m / 105 * h; void Box(float x, float y, float bw, float bh) => p.Path(new[] { x, y, x + bw, y, x + bw, y + bh, x, y + bh, x, y }, c, a, l);
+        const uint c = Olr.White; const float a = 0.4f, l = 1.1f; float X(float m) => m / 68 * w; float Y(float m) => m / 105 * h; void Box(float x, float y, float bw, float bh) => p.Path(new[] { x, y, x + bw, y, x + bw, y + bh, x, y + bh, x, y }, c, a, l);
         Box(2, 2, w - 4, h - 4); p.Line(2, h / 2, w - 2, h / 2, c, a, l); p.Ring(w / 2, h / 2, X(9.15f), c, a, l); foreach (bool up in new[] { true, false }) { float big = Y(16.5f), small = Y(5.5f); Box(X(13.84f), up ? 2 : h - 2 - big, X(40.3f), big); Box(X(24.84f), up ? 2 : h - 2 - small, X(18.3f), small); }
     }
 
@@ -101,7 +101,7 @@ internal static partial class MatchGrid
         {
             var a = SetRule.All[i]; if (a.In != ball) continue; if (a.Group != group) { group = a.Group; T(t, 12, at + rh / 2 - 9.5f, w - 24, group, 14, Title); at += rh; }
             var l = any ? f.Set[i] : null; string said = l == null ? "" : SetRule.Said(i, l); ReportPlan.Fit(t, 12, at + rh / 2 - 9.5f, (w - pw - 26) * 0.96f, a.Name, Body, Ink); float fh = Math.Min(24, rh - 2);
-            var b = t.Add(new Bx { X = w - 12 - pw, Y = R(at + (rh - fh) / 2), W = pw, H = fh, Fill = l is { New: true } ? Field : 0x1F2B39, Edge = l is { New: true } ? 0x9CC3EEu : 0x42556B, Round = 4, Do = l is { Can: true } ? "ins:" + i : null, Lit = l is { Can: true } });
+            var b = t.Add(new Bx { X = w - 12 - pw, Y = R(at + (rh - fh) / 2), W = pw, H = fh, Fill = l is { New: true } ? Field : Olr.Bar, Edge = l is { New: true } ? Olr.Accent : Olr.EdgeStrong, Round = 4, Do = l is { Can: true } ? "ins:" + i : null, Lit = l is { Can: true } });
             var v = ReportPlan.Fit(b, 9, fh / 2 - 10.4f, (pw - 32) * 0.95f, said == "" ? "-" : said, Body, said == "" ? Nought : Told(said, SetRule.Intent(i, said), l.New)); v.W = pw - 32; v.Live = "ins" + i; Chevron(b, pw - 21, fh / 2 - 4, l is { Can: true } ? Ink : Nought); at += rh;
         }
     }
@@ -114,7 +114,7 @@ internal static partial class MatchGrid
     }
     private static void Told(Bx t, StageFacts f, float y, float w, float h, float spare)
     {
-        float half = (w - 24 - spare) / 2; foreach (bool ball in new[] { true, false }) { bool on = f.Grid.Out != ball; var b = t.Add(new Bx { X = ball ? 8 : 8 + half, Y = y + 5, W = half, H = 28, Do = ball ? "phase:in" : "phase:out", Lit = true, Fill = on ? ball ? InFill : OutFill : 0x1F2B39, Round = 4 }); T(b, 0, 3.5f, half, ball ? "In Possession" : "Out of Possession", 14, on ? White : Soft, false, 0); }
+        float half = (w - 24 - spare) / 2; foreach (bool ball in new[] { true, false }) { bool on = f.Grid.Out != ball; var b = t.Add(new Bx { X = ball ? 8 : 8 + half, Y = y + 5, W = half, H = 28, Do = ball ? "phase:in" : "phase:out", Lit = true, Fill = on ? ball ? InFill : OutFill : Olr.Bar, Round = 4 }); T(b, 0, 3.5f, half, ball ? "In Possession" : "Out of Possession", 14, on ? White : Soft, false, 0); }
         Grouped(t, f, !f.Grid.Out, y + SegH, w, GroupsRow(!f.Grid.Out, h - SegH - Foots)); float by = y + h - Foots; Hr(t, 0, by, w); Waiting(t, f, 12, by + 8, w);
     }
 

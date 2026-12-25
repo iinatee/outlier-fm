@@ -29,7 +29,7 @@ internal static class MatchWide
         const float cell = 50; float top = Head + 10, room = end - top - CapH - Low; float gh = room, gw = gh * 68 / 105, most = iw - 2 * Pad - ListGap - ListW; int rows = 0; if (gw > most) { gw = most; gh = gw * 105 / 68; rows = Math.Min(2, (int)((room - gh - 6) / cell)); }
         gw = R(gw); gh = R(on == "shots" ? Math.Min(gh, gw / 68 * Deep(shots.Count, gw / 68, gh)) : gh); float lx = Pad + gw + ListGap, lw = iw - Pad - lx, full = R(room - (rows > 0 ? rows * cell + 6 : 0));
         Facts(facts, f, home, s, all, man, on, side, iw, phase);
-        var g = field.Add(new Bx { X = Pad, Y = top, W = gw, H = gh, Sig = "turf" + on, Fill = Turf, Round = 3 }); bool half = on == "shots"; g.Draw = p => { for (int i = 1; i < 12; i += 2) p.Rect(0, gh * i / 12, gw, gh / 12, Turf2, 1); Lines(p, gw, gh, half); };
+        var g = field.Add(new Bx { X = Pad, Y = top, W = gw, H = gh, Sig = "turf" + on, Fill = Turf, Round = 4 }); bool half = on == "shots"; g.Draw = p => { for (int i = 1; i < 12; i += 2) p.Rect(0, gh * i / 12, gw, gh / 12, Turf2, 1); Lines(p, gw, gh, half); };
         string cap = "";
         switch (on)
         {
@@ -107,7 +107,7 @@ internal static class MatchWide
         if (lit) g.Add(new Bx { X = R(x - d / 2) - 4, Y = R(y - d / 2) - 4, W = d + 8, H = d + 8, Round = d / 2 + 4, Edge = White_ });
         c.Fill = dim ? 0x1B2822u : 0x2A3645u; c.Edge = dim ? 0x3D4C46u : rim; c.Add(new Bx { W = d - 2, H = d - 2, Face = m.P }); if (dim) c.Add(new Bx { X = -1, Y = -1, W = d, H = d, Round = d / 2, Fill = Turf, FillA = 0.62f });
         string n = m.Says; float z = 14; if (HomePlan.Slim(n, 12) > 96) n = MatchStage.Brief(n); while (z > 10 && HomePlan.Slim(n, z) > 98) z -= 0.5f; float nw = HomePlan.Slim(n, z) * 1.03f + 8, nx = Math.Clamp(x - nw / 2, 1, gw - nw - 1);
-        var b = g.Add(new Bx { X = R(nx), Y = R(y + d / 2) - 1, W = nw, H = 17, Fill = 0x0A1016, FillA = dim ? 0.4f : 0.86f, Round = 3 }); b.Add(new Bx { Y = -1, W = nw, H = 19, Text = n, Size = z, Ink = dim ? 0x7C8A85u : White, Bold = true, Narrow = true, Align = 0 });
+        var b = g.Add(new Bx { X = R(nx), Y = R(y + d / 2) - 1, W = nw, H = 17, Fill = 0x0A1016, FillA = dim ? 0.4f : 0.86f, Round = 4 }); b.Add(new Bx { Y = -1, W = nw, H = 19, Text = n, Size = z, Ink = dim ? 0x7C8A85u : White, Bold = true, Narrow = true, Align = 0 });
     }
 
     private static readonly float[] Up = { 0.935f, 0.775f, 0.66f, 0.625f, 0.46f, 0.30f, 0.13f };
@@ -167,7 +167,7 @@ internal static class MatchWide
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var m = all.Find(v => v.No == q.No); var r = b.Add(new Bx { Y = i * rh, W = w, H = rh, Do = $"pick:{side}{(man?.No == q.No ? 0 : q.No)}" }); if (i > 0) Hr(r, 0, 0, w); float mid = rh / 2; bool dim = man != null && q.No != man.No; uint one = dim ? 0x56616Eu : Ink, two = dim ? 0x4A5560u : Soft;
-            T(r, 0, mid - 9, 26, q.Minute > 0 ? q.Minute + "'" : "-", 13, dim ? two : Grey, false, 1); r.Add(new Bx { X = 36, Y = mid - 5, W = 10, H = 10, Round = 5, Fill = q.Goal ? ink : 0x0F1C16u, FillA = dim ? 0.3f : 1, Edge = q.Goal || q.OnGoal ? ink : 0xA9B6B0u, EdgeA = dim ? 0.3f : 1 });
+            T(r, 0, mid - 9, 26, q.Minute > 0 ? q.Minute + "'" : "-", 13, dim ? two : Grey, false, 1); r.Add(new Bx { X = 36, Y = mid - 5, W = 10, H = 10, Round = 6, Fill = q.Goal ? ink : 0x0F1C16u, FillA = dim ? 0.3f : 1, Edge = q.Goal || q.OnGoal ? ink : 0xA9B6B0u, EdgeA = dim ? 0.3f : 1 });
             Called(r, 54, mid, 112, m?.Says ?? "Not known", 13.5f, m == null ? two : one); T(r, 176, mid - 9, 94, Where[q.Cell], 13, two); T(r, w - 116, mid - 9, 72, q.Goal ? "Goal" : q.OnGoal ? "On target" : q.Unsure ? "Not known" : "", 13, dim ? two : q.Goal ? White : Soft, q.Goal && !dim); T(r, w - 40, mid - 9, 38, q.Mean ? "-" : X2(q.Xg), 13, one, false, 1);
         }
     }
@@ -192,9 +192,9 @@ internal static class MatchWide
         var m = heat.Big.GetValueOrDefault((who, phase)); if (m?.Pic != null) g.Add(new Bx { W = gw, H = gh, Pic = m.Pic });
         g.Add(new Bx { W = gw, H = gh, Sig = "over", Draw = p => { Lines(p, gw, gh, false); p.Line(0, gh / 3, gw, gh / 3, White_, 0.35f, 1, true); p.Line(0, gh * 2 / 3, gw, gh * 2 / 3, White_, 0.35f, 1, true); } });
         if (m?.Pic == null) { var h = heat.Phases[phase]; Say(g, gw, gh, m != null || h.None || heat.None || h.Round > 0 && Lying(heat, who, phase) == null ? "No heat map available" : minute < 2 ? "No data yet" : "Loading"); return; }
-        var q = m.Thirds; for (int i = 0; i < 3; i++) { string n = q[2 - i] + "%", of = new[] { "final third", "middle third", "own third" }[i]; float a = Wide(n, 15, true) + 2, b = Room(of, 12); var c = g.Add(new Bx { X = 8, Y = R(gh * i / 3) + 8, W = a + b + 20, H = 24, Fill = 0x0A1016, FillA = 0.78f, Round = 3 }); T(c, 7, 1.5f, a, n, 15, White, true); T(c, 12 + a, 4, b, of, 12, Soft); }
+        var q = m.Thirds; for (int i = 0; i < 3; i++) { string n = q[2 - i] + "%", of = new[] { "final third", "middle third", "own third" }[i]; float a = Wide(n, 15, true) + 2, b = Room(of, 12); var c = g.Add(new Bx { X = 8, Y = R(gh * i / 3) + 8, W = a + b + 20, H = 24, Fill = 0x0A1016, FillA = 0.78f, Round = 4 }); T(c, 7, 1.5f, a, n, 15, White, true); T(c, 12 + a, 4, b, of, 12, Soft); }
     }
-    private static void Say(Bx g, float gw, float gh, string what) { float w = Room(what, 14) + 24; var b = g.Add(new Bx { X = R((gw - w) / 2), Y = R(gh / 2) - 14, W = w, H = 28, Fill = 0x0A1016, FillA = 0.86f, Round = 3 }); T(b, 0, 4, w, what, 14, Soft, false, 0); }
+    private static void Say(Bx g, float gw, float gh, string what) { float w = Room(what, 14) + 24; var b = g.Add(new Bx { X = R((gw - w) / 2), Y = R(gh / 2) - 14, W = w, H = 28, Fill = 0x0A1016, FillA = 0.86f, Round = 4 }); T(b, 0, 4, w, what, 14, Soft, false, 0); }
     // A fault in it costs this view alone, never the page under it: null, and why, for the log
     internal static string Fault;
     internal static Bx Whole(StageFacts f, bool home, string on, float w, float h) { try { return Build(f, home, on, w, h); } catch (Exception e) { Fault = $"{on}: {e.GetType().Name} {e.Message} {e.StackTrace?.Split('\n')[0].Trim()}"; return null; } }
@@ -216,11 +216,11 @@ internal static class MatchWide
         float vw = MathF.Ceiling(all.Select(m => Wide(Fig(m), 13.5f, on is "shape" or "shots")).DefaultIfEmpty(24).Max()) + 2; bool short_ = on == "net" && vw > 54; if (short_) vw = 30; float xw = on == "shots" ? 32 : 0; if (on == "shots") vw += xw + 6;
         void Row(NowMan m)
         {
-            bool lit = m == man; var r = t.Add(new Bx { X = x, Y = at, W = w, H = rh, Do = $"pick:{side}{(lit || m == null ? 0 : m.No)}", Fill = lit ? 0x22364Cu : null, Round = 3 }); if (lit) r.Add(new Bx { W = 3, H = rh, Fill = ink, Round = 1.5f }); if (!lit) Hr(r, 0, 0, w); float mid = rh / 2;
+            bool lit = m == man; var r = t.Add(new Bx { X = x, Y = at, W = w, H = rh, Do = $"pick:{side}{(lit || m == null ? 0 : m.No)}", Fill = lit ? 0x22364Cu : null, Round = 4 }); if (lit) r.Add(new Bx { W = 3, H = rh, Fill = ink, Round = 1.5f }); if (!lit) Hr(r, 0, 0, w); float mid = rh / 2;
             if (m == null) { T(r, 10, mid - 9.5f, 130, "Whole team", 13.5f, lit ? White : Ink, lit); return; }
             Portrait(r, 10, mid, Math.Min(25, rh - 4), m.P); float nx = 40; if (m.P.Ref != null) { r.Add(new Bx { X = nx, Y = mid - 11, W = FaceIcon, H = 22, Icon = m.P }); nx += FaceIcon + 4; }
             string v = short_ ? N(m.V[NowRule.Pass]) : Fig(m); { string nm = m.Says; float nw = w - 8 - vw - nx - 3, z = 16; if (HomePlan.Slim(nm, 13) > nw) nm = MatchStage.Brief(nm); while (z > 9.5f && HomePlan.Slim(nm, z) * 1.03f > nw) z -= 0.5f; r.Add(new Bx { X = nx, Y = mid - z * 0.69f, W = nw, H = R(z * 1.38f), Text = nm, Size = z, Ink = lit ? White : Ink, Bold = true, Narrow = true }); }
-            if (m.On > 0 || m.Off > 0) { bool came = m.On > 0; var q = r.Add(new Bx { X = 24, Y = mid + 2, W = 13, H = 13, Round = 6.5f, Fill = came ? 0x1E7A4Eu : 0x9A3B34u, Edge = Back }); q.Add(new Bx { X = 1.5f, Y = 1.5f, W = 8, H = 8, Sig = "sub" + came, Draw = p => p.Path(came ? new[] { 1f, 5.5f, 4, 2, 7, 5.5f } : new[] { 1f, 2.5f, 4, 6, 7, 2.5f }, White, 1, 1.6f) }); }
+            if (m.On > 0 || m.Off > 0) { bool came = m.On > 0; var q = r.Add(new Bx { X = 24, Y = mid + 2, W = 13, H = 13, Round = 6, Fill = came ? 0x1E7A4Eu : 0x9A3B34u, Edge = Back }); q.Add(new Bx { X = 1.5f, Y = 1.5f, W = 8, H = 8, Sig = "sub" + came, Draw = p => p.Path(came ? new[] { 1f, 5.5f, 4, 2, 7, 5.5f } : new[] { 1f, 2.5f, 4, 6, 7, 2.5f }, White, 1, 1.6f) }); }
             if (on == "shots") { bool any = m.V[NowRule.Shot] > 0; T(r, w - 8 - vw, mid - 9.5f, vw - xw - 6, v, 13.5f, any ? White : Nought, any, 1); T(r, w - 8 - xw, mid - 9.5f, xw, any ? X2(m.V[NowRule.Xg]) : "", 13, Soft, false, 1); }
             else T(r, w - 8 - vw, mid - 9.5f, vw, v, 13.5f, on == "shape" ? MarkInk(m.Rating) : White, on == "shape", 1);
         }

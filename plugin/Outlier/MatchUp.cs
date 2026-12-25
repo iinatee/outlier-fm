@@ -264,9 +264,9 @@ internal static class MatchUp
         var st = b.style;
         st.marginTop = Top; st.marginLeft = Side; st.marginRight = Side; st.marginBottom = 0;
         // Nathan 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
-        Border(b, 1, Hex(0x2B3644));
+        Border(b, 1, Hex(Olr.Rule));
         Radius(b, 6);
-        st.backgroundColor = Hex(0x141B24);
+        st.backgroundColor = Hex(Olr.Well);
         st.paddingLeft = 12; st.paddingRight = 12; st.paddingTop = 10; st.paddingBottom = 10;
         st.overflow = Overflow.Hidden;
 
@@ -276,11 +276,11 @@ internal static class MatchUp
         var accent = new VisualElement();
         var acs = accent.style;
         acs.width = 3; acs.height = 12; acs.marginRight = 8; acs.flexShrink = 0;
-        acs.backgroundColor = Hex(0x9DB9DA);
+        acs.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
-        var cap = Lbl(top, "KEY PLAYERS", 12, Muted);
+        var cap = HeadLbl(top, "KEY PLAYERS");
         var cs = cap.style;
-        cs.letterSpacing = 1.2f; cs.flexShrink = 0; cs.marginRight = 10;
+        cs.flexShrink = 0; cs.marginRight = 10;
         var gap0 = new VisualElement();
         gap0.style.flexGrow = 1;
         top.Add(gap0);
@@ -301,7 +301,7 @@ internal static class MatchUp
         var head = Row(s.Col);
         var hs = head.style;
         hs.height = 20; hs.marginBottom = 4; hs.alignItems = Align.Center; hs.flexShrink = 0;
-        hs.borderBottomWidth = 1; hs.borderBottomColor = Hex(0x222C38);
+        hs.borderBottomWidth = 1; hs.borderBottomColor = Hex(Olr.Lifted);
         s.Title = Lbl(head, "", 11.5f, Text, true);
         Fill(s.Title);
         s.XiTag = Lbl(head, "XI", 10.5f, Muted);
@@ -321,7 +321,7 @@ internal static class MatchUp
         var st = b.style;
         st.width = w; st.height = h; st.flexShrink = 0;
         st.alignItems = Align.Center; st.justifyContent = Justify.Center;
-        Radius(b, 3);
+        Radius(b, 4);
         parent.Add(b);
         text = Lbl(b, "", size, Deep, true);
         text.style.unityTextAlign = TextAnchor.MiddleCenter;
@@ -333,15 +333,15 @@ internal static class MatchUp
         var r = new RowUi { Row = Row(s.Col) };
         var st = r.Row.style;
         st.height = RowAim; st.flexShrink = 0; st.alignItems = Align.Center; st.display = DisplayStyle.None;
-        if (s.Rows.Count > 0) { st.borderTopWidth = 1; st.borderTopColor = Hex(0x1C2530); }
+        if (s.Rows.Count > 0) { st.borderTopWidth = 1; st.borderTopColor = Hex(Olr.Bar); }
 
         r.Pill = new VisualElement();
         var ps = r.Pill.style;
         ps.width = 34; ps.height = 18; ps.flexShrink = 0; ps.marginRight = 8;
         ps.alignItems = Align.Center; ps.justifyContent = Justify.Center;
-        Radius(r.Pill, 3);
+        Radius(r.Pill, 4);
         r.Row.Add(r.Pill);
-        r.Pos = Lbl(r.Pill, "", 10f, Hex(0xF2F5F8), true);
+        r.Pos = Lbl(r.Pill, "", 10f, Hex(Olr.White), true);
 
         r.Who = Row(r.Row);
         r.Who.style.alignItems = Align.Center; r.Who.style.flexShrink = 0;

@@ -11,7 +11,7 @@ namespace Outlier;
 internal static class MatchCardsPlan
 {
     internal const float BoxW = 700, LineW = 1240, TableW = 1120, CardH = 640;
-    private const uint Ground = 0x131A23, Card = 0x121922, CardRim = 0x4A5A6E, Rim = 0x2F3B49, Raised = 0x1D2632, Dark = 0x0B1016, Green = 0x35C46F, Amber = 0xF59A2F;
+    private const uint Ground = Olr.Well, Card = Olr.Well, CardRim = Olr.EdgeStrong, Rim = Olr.Rule, Raised = Olr.Bar, Dark = Olr.Deep, Green = Olr.Good, Amber = Olr.Amber;
     private static float R(float v) => (float)Math.Round(v);
 
     // ---- "Proceed to match?" ---------------------------------------------------------------------------------------------------------------------------------
@@ -44,7 +44,7 @@ internal static class MatchCardsPlan
     {
         float bh = BoxH(f);
         var page = new Bx { W = w, H = h };
-        page.Add(new Bx { Key = "shade", W = w, H = h, Fill = 0x080C12, FillA = 0.3f, Do = "no" });   // (FM darkens the page behind by itself)
+        page.Add(new Bx { Key = "shade", W = w, H = h, Fill = Olr.Deep, FillA = 0.3f, Do = "no" });   // (FM darkens the page behind by itself)
         var b = page.Add(new Bx { Key = "box", X = R((w - BoxW) / 2), Y = R((h - bh) * 0.46f), W = BoxW, H = bh, Fill = Ground, Edge = CardRim, Round = 10 });
         float iw = BoxW - 2; const float top = 142;
         var t = b.Add(new Bx { W = iw, H = top });
@@ -204,7 +204,7 @@ internal static class MatchCardsPlan
         var page = new Bx { W = w, H = h };
         var c = page.Add(new Bx { Key = "card", X = R((w - TableW) / 2), Y = R((h - CardH) / 2), W = TableW, H = CardH, Fill = Card, Edge = CardRim, Round = 12 });
         float iw = TableW - 2, ih = CardH - 2;
-        uint one = f.LeagueOne ?? 0x24344A; if (HomePlan.Dull(one) && f.LeagueTwo is { } q && !HomePlan.Dull(q)) one = q;
+        uint one = f.LeagueOne ?? Olr.Lifted; if (HomePlan.Dull(one) && f.LeagueTwo is { } q && !HomePlan.Dull(q)) one = q;
         const float block = 82, nx = block + HomePlan.Trim + 14;
         var (name, z) = HomePlan.Name(f.League, 620, 30);
         HomePlan.Field(c, 0, nx + HomePlan.Slim(name, z) + 100, bar, one, f.League, false, 11, false); Hair(c, 0, bar - 1, iw, 0.14f);
@@ -213,7 +213,7 @@ internal static class MatchCardsPlan
         T(c, iw - 22 - 180, bar / 2 - 10, 180, "Before kick-off", 14, Soft, false, 1);
         LeagueRows(c, f, 20, bar + 6, tw, ih - bar - 6 - 12, true, 29);
         float x = 20 + tw + 24, rw = iw - x - 22, y = bar + 18;
-        var ends = new[] { ("Win", 1, 0x35C46Fu), ("Draw", 0, 0xC9A33Au), ("Lose", -1, 0xEC5A60u) }.Select(e => (e.Item1, e.Item3, After(f, e.Item2))).Where(e => e.Item3 != null).ToList();
+        var ends = new[] { ("Win", 1, Olr.Good), ("Draw", 0, Olr.Mute), ("Lose", -1, Olr.Bad) }.Select(e => (e.Item1, e.Item3, After(f, e.Item2))).Where(e => e.Item3 != null).ToList();
         if (ends.Count == 3)
         {
             T(c, x, y, rw, "League position after this match", 14, Soft); y += 32;
@@ -221,7 +221,7 @@ internal static class MatchCardsPlan
             {
                 var (place, points, said) = end.Value;
                 var b = c.Add(new Bx { X = x, Y = y, W = rw, H = 92, Fill = Raised, Round = 8 });
-                b.Add(new Bx { W = 5, H = 92, Fill = colour, Round = 2.5f });
+                b.Add(new Bx { W = 5, H = 92, Fill = colour, Round = 2 });
                 HomePlan.Big(b, 22, 17, 120, what, 20);
                 HomePlan.Big(b, rw - 20 - 110, 9, 110, LeagueGraph.Ordinal(place), 31, White, 1);
                 T(b, rw - 20 - 110, 56, 110, points == 1 ? "1 point" : $"{points} points", 13.5f, Soft, false, 1);

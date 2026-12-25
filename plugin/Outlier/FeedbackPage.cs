@@ -177,7 +177,7 @@ internal static class FeedbackPage
         _host = new VisualElement { name = "olr-feedback" };
         var s = _host.style;
         s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
-        s.backgroundColor = KeyFindings.Hex(0x0E141B);
+        s.backgroundColor = KeyFindings.Hex(Olr.Deep);
         ClubStage.Dress(_host);
         group.hierarchy.Insert(group.hierarchy.IndexOf(under) + 1, _host);
         _seen = true; _seenAt = now; _look = 0f;

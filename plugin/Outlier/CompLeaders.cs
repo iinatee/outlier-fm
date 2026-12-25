@@ -448,8 +448,8 @@ internal static class CompLeaders
     {
         var cap = KeyFindings.Row(c);
         cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.marginBottom = CapGap; cap.style.flexShrink = 0;
-        var t = Lbl(cap, "LEAGUE LEADERS PER 90", 11.5f, Muted, true);
-        t.style.letterSpacing = 1.1f; t.style.flexGrow = 1;
+        var t = HeadLbl(cap, "LEAGUE LEADERS PER 90");
+ t.style.flexGrow = 1;
         Lbl(cap, $"Players with {League.MinMinutes}+ minutes \u00b7 hover a row for the top {TipTop}", 11, Muted);
     }
 
@@ -526,8 +526,7 @@ internal static class CompLeaders
     private static void HeadCell(VisualElement row, string text, float w, bool right)
     {
         var c = Cell(row, w, right);
-        var l = Lbl(c, text, 10, Muted, true);
-        l.style.letterSpacing = 0.6f;
+        ColLbl(c, text);
     }
 
     private static VisualElement Cell(VisualElement row, float w, bool right)
@@ -544,7 +543,7 @@ internal static class CompLeaders
 
     private static Tip.Info BoardTip(string label, int mi, List<LeagueLeaders.Player> top)
     {
-        var i = new Tip.Info { Title = label + " a 90 \u00b7 league leaders", Accent = Hex(0x9DB9DA) };
+        var i = new Tip.Info { Title = label + " a 90 \u00b7 league leaders", Accent = Hex(Olr.Accent) };
         int minI = League.Measures.Length + 1;
         for (int k = 0; k < top.Count; k++)
         {

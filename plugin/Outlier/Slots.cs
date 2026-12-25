@@ -138,8 +138,8 @@ internal static class Slots
     internal static VisualElement Box(VisualElement parent)
     {
         var b = new VisualElement();
-        b.style.backgroundColor = KeyFindings.Hex(0x141B24);
-        KeyFindings.Border(b, 1, KeyFindings.Hex(0x2B3644));
+        b.style.backgroundColor = KeyFindings.Hex(Olr.Well);
+        KeyFindings.Border(b, 1, KeyFindings.Hex(Olr.Rule));
         KeyFindings.Radius(b, 6);
         b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.paddingTop = 9; b.style.paddingBottom = 9;
         parent.Add(b);

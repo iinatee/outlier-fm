@@ -368,8 +368,8 @@ internal static class Staff
             _root.style.alignSelf = Align.Stretch;
             _root.style.marginTop = 14;
             _root.style.paddingLeft = 14; _root.style.paddingRight = 14; _root.style.paddingTop = 12; _root.style.paddingBottom = 12;
-            _root.style.backgroundColor = Hex(0x141B24);
-            Border(_root, 1, Hex(0x2B3644));
+            _root.style.backgroundColor = Hex(Olr.Well);
+            Border(_root, 1, Hex(Olr.Rule));
             Radius(_root, 6);
             Tip.Font(_drop, _root);
             _cont.Add(_root);
@@ -385,10 +385,10 @@ internal static class Staff
         head.style.flexShrink = 0;
         var acc = new VisualElement();
         acc.style.width = 3; acc.style.height = 12; acc.style.marginRight = 8;
-        acc.style.backgroundColor = Hex(0x9DB9DA);
+        acc.style.backgroundColor = Hex(Olr.Accent);
         head.Add(acc);
-        var cap = Lbl(head, "LEAGUE COMPARISON", 11.5f, Muted);
-        cap.style.letterSpacing = 1f;
+        var cap = HeadLbl(head, "LEAGUE COMPARISON");
+
         var sub = Lbl(_root, $"Each club's best three {d.Title} staff at each, out of 20. Hover a dot for the club.", 12, Muted);
         sub.style.marginTop = 4;
         sub.style.whiteSpace = WhiteSpace.Normal;
@@ -421,7 +421,7 @@ internal static class Staff
             bool first = _rows.Count == 0;   // (a measure with no figures has no row)
             _rows.Add(r);
             r.style.marginTop = first ? 10 : 0;
-            r.style.borderTopWidth = first ? 0 : 1; r.style.borderTopColor = Hex(0x222C38);
+            r.style.borderTopWidth = first ? 0 : 1; r.style.borderTopColor = Hex(Olr.Lifted);
             var nm = Lbl(r, d.Measures[m].Name, 12.5f, Soft);
             nm.style.width = 130; nm.style.flexShrink = 0;
             var strip = new VisualElement();
@@ -640,10 +640,10 @@ internal static class Staff
         title.style.height = StaffFit.TitleH; title.style.flexShrink = 0;
         var acc = new VisualElement();
         acc.style.width = 3; acc.style.height = 12; acc.style.marginRight = 8;
-        acc.style.backgroundColor = Hex(0x9DB9DA);
+        acc.style.backgroundColor = Hex(Olr.Accent);
         title.Add(acc);
-        var cap = Lbl(title, "ALL CLUBS", 11.5f, Muted);
-        cap.style.letterSpacing = 1f; cap.style.flexShrink = 0;
+        var cap = HeadLbl(title, "ALL CLUBS");
+ cap.style.flexShrink = 0;
         // (0.7.88 16:9 check: the long form, "...on each club's average of the figures above", was cut with an ellipsis
         //  at "...of the figure". The short form needs at most 269 units, "top 10 of 24 on each club's average, and ours"
         //  measured in FM's ABC Social at 12 px on Larger text, beside the 99-unit caption; the club-by-club list sits
@@ -676,7 +676,7 @@ internal static class Staff
                 var (club, avg) = shown[i];
                 int place = 1 + _rankList.Count(x => x.Avg > avg + 1e-4f);
                 Color band = Charts.Band(n <= 1 ? 0.5f : 1f - (place - 1f) / (n - 1f));
-                if (club.Own) { e.style.backgroundColor = ClubTint.Ours.Wash(0.12f); Radius(e, 3); }
+                if (club.Own) { e.style.backgroundColor = ClubTint.Ours.Wash(0.12f); Radius(e, 4); }
                 var rk = Lbl(e, place.ToString(), 12, Muted);
                 rk.style.width = 22; rk.style.flexShrink = 0; rk.style.unityTextAlign = TextAnchor.MiddleRight;
                 var nm = Lbl(e, club.Name == "" ? "-" : club.Name, 12.5f, club.Own ? ClubTint.Ours.Ink : Soft, club.Own);
@@ -688,11 +688,11 @@ internal static class Staff
                     var bar = new VisualElement();
                     bar.style.flexGrow = 1; bar.style.minWidth = 40; bar.style.flexShrink = 1;
                     bar.style.height = 6; bar.style.marginLeft = 10; bar.style.marginRight = 10;
-                    bar.style.backgroundColor = Track; Radius(bar, 3);
+                    bar.style.backgroundColor = Track; Radius(bar, 4);
                     var fill = new VisualElement();
                     fill.style.height = 6;
                     fill.style.width = new Length(Mathf.Clamp01((avg - 1f) / 19f) * 100f, LengthUnit.Percent);
-                    fill.style.backgroundColor = band; Radius(fill, 3);
+                    fill.style.backgroundColor = band; Radius(fill, 4);
                     bar.Add(fill);
                     e.Add(bar);
                 }
@@ -729,7 +729,7 @@ internal static class Staff
         // 0.7.84: the strip is as tall as its row: a club whose dot would sit on another's goes up or down from the line
         // (one step at a time, nearest first), so every club shows; ours stays on the line
         float reach = Mathf.Max(0f, r.height / 2f - 5f);
-        p.strokeColor = Hex(0x2B3644);
+        p.strokeColor = Hex(Olr.Rule);
         p.lineWidth = 2;
         p.BeginPath(); p.MoveTo(new Vector2(XOf(r, 1), cy)); p.LineTo(new Vector2(XOf(r, 20), cy)); p.Stroke();
         p.strokeColor = new Color(1, 1, 1, 0.08f);
@@ -774,7 +774,7 @@ internal static class Staff
         if (near.Count == 0) return null;
         float v0 = near[0].V;
         var here = figs.Where(x => Mathf.Abs(XOf(r, x.V) - XOf(r, v0)) <= 4f).OrderByDescending(x => x.Club.Own).ThenBy(x => x.Club.Name).ToList();
-        var info = new Tip.Info { Title = title, Accent = here.Any(x => x.Club.Own) ? ClubTint.Ours.Mark : Hex(0x8A95A5) };
+        var info = new Tip.Info { Title = title, Accent = here.Any(x => x.Club.Own) ? ClubTint.Ours.Mark : Hex(Olr.Mute) };
         foreach (var (c, v) in here.Take(6)) info.Row(c.Name == "" ? "-" : c.Name, v.ToString("0.0"), c.Own ? ClubTint.Ours.Ink : Text);
         if (here.Count > 6) info.Row($"and {here.Count - 6} more", "");
         info.Note = $"League average {avg:0.0}. Best three staff at it, out of 20.";

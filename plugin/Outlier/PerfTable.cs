@@ -18,8 +18,8 @@ internal static class PerfTable
     private static int _notes;
 
     private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Line = Hex(0x222C38), Head = Hex(0x1A222D);
-    private static readonly Color Even = Hex(0x8A95A5);
+    private static readonly Color Text = Hex(Olr.Text), Soft = Hex(Olr.Soft), Muted = Hex(Olr.Mute), Line = Hex(Olr.Lifted), Head = Hex(Olr.Bar);
+    private static readonly Color Even = Hex(Olr.Mute);
 
     // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
     private const string RadarCls = "olr-pf-radar";
@@ -96,11 +96,11 @@ internal static class PerfTable
             table.pickingMode = PickingMode.Ignore;
             // Boxed off inside FM's tile (Nathan 14:55), nothing touching the border.
             table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
-            var bc = Hex(0x2B3644);
+            var bc = Hex(Olr.Rule);
             table.style.borderTopColor = bc; table.style.borderBottomColor = bc; table.style.borderLeftColor = bc; table.style.borderRightColor = bc;
             table.style.borderTopLeftRadius = 6; table.style.borderTopRightRadius = 6; table.style.borderBottomLeftRadius = 6; table.style.borderBottomRightRadius = 6;
             table.style.overflow = Overflow.Hidden;
-            table.style.backgroundColor = Hex(0x141B24);
+            table.style.backgroundColor = Hex(Olr.Well);
             ch.hierarchy.Add(table);
             if (!IsRadar(ch)) Inset(ch);
         }
@@ -175,7 +175,7 @@ internal static class PerfTable
             var r = Row(table, false);
             Cell(r, KeyFindings.Nice(s), 13, Soft, 0, TextAnchor.MiddleLeft, false);
             Cell(r, KeyFindings.Num(s.Subj), 13.5f, Text, 72, TextAnchor.MiddleRight, false).style.unityFontStyleAndWeight = FontStyle.Bold;
-            Cell(r, s.OwnAvg ? "\u2013" : KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave no average
+            Cell(r, s.OwnAvg ? "-" : KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave no average
             var c = new VisualElement();
             c.style.width = 34;
             c.style.alignItems = Align.Center;
@@ -410,7 +410,7 @@ internal static class PerfTable
         l.style.marginLeft = 0; l.style.marginRight = 0; l.style.marginTop = 0; l.style.marginBottom = 0;
         l.style.paddingLeft = 10; l.style.paddingRight = 10; l.style.paddingTop = 0; l.style.paddingBottom = 0;
         if (width > 0) { l.style.width = width; l.style.flexShrink = 0; } else l.style.flexGrow = 1;
-        if (header) l.style.letterSpacing = 0.6f;
+        if (header) l.text = Olr.Words(text);
         l.pickingMode = PickingMode.Ignore;
         row.Add(l);
         return l;

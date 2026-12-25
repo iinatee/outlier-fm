@@ -50,11 +50,11 @@ internal static class KeyFindings
 
     // ---- colours (docs/identity.md, mock-up v2) -----------------------------
     internal static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    internal static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
-    internal static readonly Color RowLine = Hex(0x1C2530);   // between rows: just enough to follow one across
-    internal static readonly Color Divide = Hex(0x27323F);    // between the parts of a screen that stand side by side
-    internal static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5);
-    internal static readonly Color Track = Hex(0x1F2935), Pop = Hex(0xFF5FAE), Dot = Hex(0x8A95A5);
+    internal static readonly Color Deep = Hex(Olr.Well), Base = Hex(Olr.Tile), Raised = Hex(Olr.Bar), Line = Hex(Olr.Rule), LineStrong = Hex(Olr.Edge);
+    internal static readonly Color RowLine = Hex(Olr.Bar);   // between rows: just enough to follow one across
+    internal static readonly Color Divide = Hex(Olr.Lifted);    // between the parts of a screen that stand side by side
+    internal static readonly Color Text = Hex(Olr.Text), Soft = Hex(Olr.Soft), Muted = Hex(Olr.Mute);
+    internal static readonly Color Track = Hex(Olr.Bar), Pop = Hex(0xFF5FAE), Dot = Hex(Olr.Mute);
 
     // ---- model --------------------------------------------------------------
     internal sealed class Stat
@@ -996,10 +996,10 @@ internal static class KeyFindings
             capRow.style.alignItems = Align.Center;
             var acc = new VisualElement();
             acc.style.width = 3; acc.style.height = 12; acc.style.marginLeft = 2; acc.style.marginRight = 8;
-            acc.style.backgroundColor = Hex(0x9DB9DA);
+            acc.style.backgroundColor = Hex(Olr.Accent);
             capRow.Add(acc);
-            var fc = Lbl(capRow, "FINDINGS", 12, Muted);
-            fc.style.letterSpacing = 1.2f;
+            var fc = HeadLbl(capRow, "FINDINGS");
+
             // third review: under a league key (the team profile's), these slices still run along FM's own chart range;
             // the bars have no tips (their values are printed), so they say what they show instead
             // (fourth review: Outlier's own range where FM gave none, OwnScaleNote)
@@ -1010,8 +1010,7 @@ internal static class KeyFindings
             Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
             sw.style.alignItems = Align.Center;
-            var sl = Lbl(sw, "SHOW AS", 10.5f, Muted);
-            sl.style.letterSpacing = 1f;
+            var sl = Lbl(sw, "Show as", 12, Muted);
             sl.style.marginRight = 4;
             ChipButton(sw, "Pizzas", FindingsAsPizza, () => { FindingsAsPizza = true; Poke(); }, Keep);
             ChipButton(sw, "Bars", !FindingsAsPizza, () => { FindingsAsPizza = false; Poke(); }, Keep);
@@ -1109,7 +1108,7 @@ internal static class KeyFindings
                 who[new Leaders.Entry { Name = p.Name, V = v, Minutes = p.Minutes }] = p;
             }
             var top = Leaders.Top(who.Keys, 3);
-            string h = mi == -3 && League.Lens != null ? $"DATA SCORE AS {League.Lens.Short}" : head;
+            string h = mi == -3 && League.Lens != null ? $"Data score as {League.Lens.Short}" : head;
             if (top.Count > 0) lists.Add((h, top, who, mi));
         }
         if (lists.Count == 0) yield break;
@@ -1130,10 +1129,10 @@ internal static class KeyFindings
         bar.style.alignItems = Align.Center;
         var acc = new VisualElement();
         acc.style.width = 3; acc.style.height = 12; acc.style.marginLeft = 2; acc.style.marginRight = 8;
-        acc.style.backgroundColor = Hex(0x9DB9DA);
+        acc.style.backgroundColor = Hex(Olr.Accent);
         bar.Add(acc);
-        var cap = Lbl(bar, "SQUAD LEADERS", 12, Muted);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(bar, "SQUAD LEADERS");
+
         Lbl(bar, $"Top three in the squad \u00b7 rating, score and per-90 boards count {League.MinMinutes}+ minutes", 12, Muted).style.marginLeft = 14;
 
         VisualElement row = null;
@@ -1151,8 +1150,7 @@ internal static class KeyFindings
             b.style.paddingBottom = 6;
             if (i % perRow > 0) Divider(row, KfFit.Gap);
             row.Add(b);
-            var hl = Lbl(b, head, 11, Muted);
-            hl.style.letterSpacing = 1f; hl.style.marginBottom = 6;
+            var hl = ColLbl(b, head); hl.style.marginBottom = 6;
             for (int k = 0; k < top.Count; k++)
             {
                 var e = top[k];
@@ -1184,7 +1182,7 @@ internal static class KeyFindings
 
     internal static Color Family(League.Template t) => t?.Short switch
     {
-        "GK" => Hex(0x785480), "CB" or "FB" => Hex(0x3A6FA3), "DM" or "CM" => Hex(0x4B7A40), "AM" => Hex(0x80651B), "W" or "ST" => Hex(0x9B5738), _ => Hex(0x3E4C5E),
+        "GK" => Hex(Olr.Keeper), "CB" or "FB" => Hex(Olr.Defence), "DM" or "CM" => Hex(Olr.Midfield), "AM" => Hex(Olr.Attacking), "W" or "ST" => Hex(Olr.Forward), _ => Hex(Olr.Edge),
     };
 
     // The squad data view's columns by id (KfFit.Squad picks which show and how wide): header and right alignment.
@@ -1215,10 +1213,9 @@ internal static class KeyFindings
         capRow.style.flexShrink = 0;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
-        accent.style.backgroundColor = Hex(0x9DB9DA);
+        accent.style.backgroundColor = Hex(Olr.Accent);
         capRow.Add(accent);
-        var cap = Lbl(capRow, "SQUAD \u00b7 DATA VIEW", 12, Muted);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(capRow, "Squad data");
         string comp = Guards.InLeague(League.Competition, true);
         var lensNote = Lbl(top, League.Lens == null
             ? $"Compared by position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: percentile (0 to 100)"
@@ -1323,7 +1320,7 @@ internal static class KeyFindings
                         Lbl(SquadCell(r, col.W, true), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
                         break;
                     case "mins":
-                        Lbl(SquadCell(r, col.W, true), Whole(p.Minutes), 13, trusted ? Text : Hex(0x6B7686));
+                        Lbl(SquadCell(r, col.W, true), Whole(p.Minutes), 13, trusted ? Text : Hex(Olr.Dim));
                         break;
                     case "rating":
                     {
@@ -1350,7 +1347,7 @@ internal static class KeyFindings
                         {
                             float w = col.W;
                             if (col.W < KfFit.NoteW && set.Has("low")) { w += set.W("low"); lowTaken = true; }
-                            Fill(Lbl(SquadCell(r, w, false), $"Under {League.MinMinutes} minutes: not rated", 12.5f, Hex(0x6B7686)));
+                            Fill(Lbl(SquadCell(r, w, false), $"Under {League.MinMinutes} minutes: not rated", 12.5f, Hex(Olr.Dim)));
                             break;
                         }
                         var c7 = SquadCell(r, col.W, false);
@@ -1360,7 +1357,7 @@ internal static class KeyFindings
                             it.style.alignItems = Align.Center;
                             it.style.width = set.TopItem;
                             Figure(it, pct);
-                            var il = Lbl(it, label, 12.5f, Hex(0xC9D1DB));
+                            var il = Lbl(it, label, 12.5f, Hex(Olr.Second));
                             il.style.marginLeft = 7;
                             Fill(il);
                         }
@@ -1404,8 +1401,7 @@ internal static class KeyFindings
             if (col.Id == "key" && set.KeyN < 4) h = "KEY MEASURES  \u00b7  VALUE AND PERCENTILE";   // three: the long one is cut
             var c = SquadCell(head, col.W, right);
             if (col.Id == "score") c.style.justifyContent = Justify.Center;   // over its badges
-            var l = Lbl(c, h, 11, Muted);
-            l.style.letterSpacing = 0.8f;
+            ColLbl(c, h);
         }
     }
 
@@ -1433,8 +1429,8 @@ internal static class KeyFindings
         var gn = Row(g);
         gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = set.W("pos") + KfFit.PlayerMin;
         gn.style.paddingLeft = 12; gn.style.alignItems = Align.Center;
-        var gl = Lbl(gn, (group?.Name ?? "Other").ToUpperInvariant() + "S", 11.5f, Hex(0x9DB9DA), true);
-        gl.style.letterSpacing = 1f;
+        var gl = HeadLbl(gn, (group?.Name ?? "Other").ToUpperInvariant() + "S");
+
         gl.style.flexShrink = 0;
         var gk = Row(g);
         gk.style.width = set.W("key"); gk.style.flexShrink = 0;
@@ -1442,7 +1438,7 @@ internal static class KeyFindings
         {
             var kc = Row(gk);
             kc.style.width = set.KeyCell; kc.style.flexShrink = 0; kc.style.paddingLeft = 12; kc.style.paddingRight = 6;
-            Clip(Lbl(kc, League.Measures[mi].Label + (League.Measures[mi].Label.EndsWith("%") || League.Measures[mi].Label == "Clean sheets" ? "" : " / 90"), 11f, Hex(0x9AA6B6)));
+            Clip(Lbl(kc, League.Measures[mi].Label + (League.Measures[mi].Label.EndsWith("%") || League.Measures[mi].Label == "Clean sheets" ? "" : " / 90"), 11f, Hex(Olr.Soft)));
         }
         var gr = new VisualElement(); gr.style.width = rest; gr.style.flexShrink = 0; g.Add(gr);
         return g;
@@ -1563,7 +1559,7 @@ internal static class KeyFindings
             bool has = !float.IsNaN(v) && !float.IsInfinity(v);
             int? pc = trusted && has ? League.Pct(p.Template, mi, v) : null;
             // nobody's figure for a player who hasn't played (it read 0.0 all along the row)
-            var vl = Lbl(k, has && p.Minutes > 0 ? Num(v) : "-", 13, !trusted ? Hex(0x6B7686) : pc != null ? Band(pc.Value) : Text, trusted);
+            var vl = Lbl(k, has && p.Minutes > 0 ? Num(v) : "-", 13, !trusted ? Hex(Olr.Dim) : pc != null ? Band(pc.Value) : Text, trusted);
             vl.style.width = 40; vl.style.unityTextAlign = TextAnchor.MiddleRight; vl.style.marginRight = 8;
             if (pc == null) continue;   // no percentile, no empty bar
             var track = new VisualElement();
@@ -1603,7 +1599,7 @@ internal static class KeyFindings
         b.style.height = h; b.style.flexShrink = 0;
         b.style.alignItems = Align.Center; b.style.justifyContent = Justify.Center;
         b.style.backgroundColor = bg;
-        Radius(b, 3);
+        Radius(b, 4);
         parent.Add(b);
         Lbl(b, text, size, fg, true).style.unityTextAlign = TextAnchor.MiddleCenter;
     }
@@ -1646,8 +1642,7 @@ internal static class KeyFindings
                 b.style.borderTopLeftRadius = 3; b.style.borderTopRightRadius = 3; b.style.borderBottomLeftRadius = 3; b.style.borderBottomRightRadius = 3;
             }
         }
-        var head = Lbl(p, "BEST AND WORST MEASURES · SCORE / 100" + scale, 11, Muted);
-        head.style.letterSpacing = 1f; head.style.marginTop = 12;
+        var head = HeadLbl(p, "Best and worst measures, score out of 100" + scale); head.style.marginTop = 12;
         Line("Strongest", scored.Take(top));
         Line("Weakest", Enumerable.Reverse(scored).Take(bottom));
     }
@@ -1686,8 +1681,8 @@ internal static class KeyFindings
         head.style.height = 28;
         head.style.alignItems = Align.Center;
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
-        var h1 = Lbl(head, title, 11, Muted); h1.style.flexGrow = 1; h1.style.letterSpacing = 1f;
-        var h2 = Lbl(head, "VALUE", 11, Muted); h2.style.width = cols.V; h2.style.unityTextAlign = TextAnchor.MiddleRight;
+        var h1 = ColLbl(head, title); h1.style.flexGrow = 1;
+        var h2 = Lbl(head, "Value", 11, Muted); h2.style.width = cols.V; h2.style.unityTextAlign = TextAnchor.MiddleRight;
         var h3 = Lbl(head, "AVG", 11, Muted); h3.style.width = cols.A; h3.style.unityTextAlign = TextAnchor.MiddleRight;
         var h4 = new VisualElement(); h4.style.width = cols.D; head.Add(h4);
         foreach (var s in stats)
@@ -1745,7 +1740,7 @@ internal static class KeyFindings
             r.style.maxHeight = 26;
             r.style.alignItems = Align.Center;
             r.style.borderBottomWidth = 1;
-            r.style.borderBottomColor = Hex(0x222C38);
+            r.style.borderBottomColor = Hex(Olr.Lifted);
             var name = Lbl(r, Nice(s), 12, Soft);
             name.style.width = new StyleLength(new Length(44, LengthUnit.Percent));
             Clip(name);
@@ -2201,10 +2196,10 @@ internal static class KeyFindings
     }
 
     // The average a measure is scored against, marked FM's when it is (tables).
-    internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : s.OwnAvg ? "\u2013" : "FM " + Num(s.Comp);
+    internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : s.OwnAvg ? "-" : "FM " + Num(s.Comp);
     internal static string RangeText(Stat s)
     {
-        if (s.OwnScale) return "\u2013";   // no range from FM (the tip says what the score used)
+        if (s.OwnScale) return "-";   // no range from FM (the tip says what the score used)
         float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
         return (s.League ? "" : "FM ") + $"{Num(lo)} \u2013 {Num(hi)}";
     }
@@ -2260,8 +2255,7 @@ internal static class KeyFindings
         row.style.alignItems = Align.Center;
         row.style.flexShrink = 0;
         row.style.marginLeft = 16;
-        var cap = Lbl(row, "MEASURES", 10.5f, Muted);
-        cap.style.letterSpacing = 1f;
+        var cap = Lbl(row, "Measures", 12, Muted);
         cap.style.marginRight = 4;
         Chip(row, "Own position", null, keep);
         foreach (var t in League.Templates) if (t.Short != "GK") Chip(row, t.Short, t, keep);
@@ -2317,10 +2311,10 @@ internal static class KeyFindings
             if (track != null)
             {
                 Bare(track);
-                track.style.backgroundColor = Hex(0x1F2935);
+                track.style.backgroundColor = Hex(Olr.Bar);
                 track.style.position = Position.Absolute;
                 track.style.left = 0; track.style.width = 6; track.style.top = 0; track.style.bottom = 0; track.style.height = StyleKeyword.Auto;
-                Radius(track, 3);
+                Radius(track, 4);
             }
             var edge = slider.Q("unity-dragger-border", (string)null);
             if (edge != null) edge.style.display = DisplayStyle.None;
@@ -2329,9 +2323,9 @@ internal static class KeyFindings
             {
                 Bare(grip);
                 grip.style.left = 0; grip.style.width = 6; grip.style.minWidth = 6;
-                grip.style.backgroundColor = Hex(0x4A5A6E);
-                Radius(grip, 3);
-                Tip.Hot(grip, Hex(0x4A5A6E), Hex(0x6E829C), Hex(0x4A5A6E), Hex(0x6E829C));
+                grip.style.backgroundColor = Hex(Olr.EdgeStrong);
+                Radius(grip, 4);
+                Tip.Hot(grip, Hex(Olr.EdgeStrong), Hex(0x6E829C), Hex(Olr.EdgeStrong), Hex(0x6E829C));
             }
         }
         catch (Exception e) { Note("scroll bar left as it is: " + e.Message); }
@@ -2358,17 +2352,17 @@ internal static class KeyFindings
         b.style.paddingLeft = 9; b.style.paddingRight = 9; b.style.paddingTop = 0; b.style.paddingBottom = 0;
         b.style.height = 22;
         b.style.minWidth = 34;
-        b.style.fontSize = 11.5f;
+        b.style.fontSize = 12;
         b.style.unityTextAlign = TextAnchor.MiddleCenter;
         b.style.unityFontStyleAndWeight = on ? FontStyle.Bold : FontStyle.Normal;
         b.style.color = on ? Text : Soft;
-        b.style.backgroundColor = on ? Hex(0x33475E) : Hex(0x141B24);
+        b.style.backgroundColor = on ? Hex(Olr.Action) : Hex(Olr.Tile);
         b.style.backgroundImage = new StyleBackground(StyleKeyword.None);
-        Border(b, 1, on ? Hex(0x5A7090) : Hex(0x2F3B4A));
+        Border(b, 1, on ? Hex(Olr.ActionEdge) : Hex(Olr.Edge));
         Radius(b, 4);
         row.Add(b);
-        if (on) Tip.Hot(b, Hex(0x33475E), Hex(0x3E5672), Hex(0x5A7090), Hex(0x7A92B4));
-        else Tip.Hot(b, Hex(0x141B24), Hex(0x223040), Hex(0x2F3B4A), Hex(0x5A7090));
+        if (on) Tip.Hot(b, Hex(Olr.Action), Hex(Olr.EdgeStrong), Hex(Olr.ActionEdge), Hex(Olr.MainEdge));
+        else Tip.Hot(b, Hex(Olr.Tile), Hex(Olr.Lifted), Hex(Olr.Edge), Hex(Olr.ActionEdge));
         return b;
     }
 
@@ -2448,13 +2442,30 @@ internal static class KeyFindings
     internal static Label Lbl(VisualElement parent, string text, float size, Color col, bool bold = false)
     {
         var l = new Label(text ?? "");
-        l.style.fontSize = size;
+        l.style.fontSize = size >= 11 ? Mathf.Floor(size + 0.01f) : size;      // whole units, as the drawn pages (Bx.Size)
         l.style.color = col;
         l.style.marginLeft = 0; l.style.marginRight = 0; l.style.marginTop = 0; l.style.marginBottom = 0;
         l.style.paddingLeft = 0; l.style.paddingRight = 0; l.style.paddingTop = 0; l.style.paddingBottom = 0;
         if (bold) l.style.unityFontStyleAndWeight = FontStyle.Bold;
         l.pickingMode = PickingMode.Ignore;
         parent.Add(l);
+        return l;
+    }
+
+    // A heading, in FM's condensed face and the colour every page's have: Olr.HeadSize for a panel's own, Olr.SubSize for one within it
+    internal static Label HeadLbl(VisualElement parent, string text, float size = Olr.SubSize)
+    {
+        var l = Lbl(parent, (text ?? "").ToUpperInvariant(), size, Hex(Olr.Accent));
+        l.AddToClassList("thematic-sm"); l.style.unityFontStyleAndWeight = FontStyle.Normal;       // that face is a bold one already
+        l.style.whiteSpace = WhiteSpace.NoWrap; l.style.flexShrink = 0;
+        return l;
+    }
+
+    // The name over a column of figures: small, grey and in sentence case, as the drawn pages' tables have theirs
+    internal static Label ColLbl(VisualElement parent, string text)
+    {
+        var l = Lbl(parent, Olr.Words(text), Olr.ColSize, Hex(Olr.Mute));
+        l.style.whiteSpace = WhiteSpace.NoWrap;
         return l;
     }
 
@@ -2505,7 +2516,7 @@ internal static class KeyFindings
     {
         Radius(t, 6);
         t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
+        t.style.backgroundColor = Hex(Olr.Well);
     }
 
     private static VisualElement Panel(VisualElement row, string caption, string heading, string chip)
@@ -2527,10 +2538,9 @@ internal static class KeyFindings
         capRow.style.minWidth = 0;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8; accent.style.flexShrink = 0;
-        accent.style.backgroundColor = Hex(0x9DB9DA);
+        accent.style.backgroundColor = Hex(Olr.Accent);
         capRow.Add(accent);
-        var cap = Lbl(capRow, caption, 12, Muted);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(capRow, caption);
         Clip(cap);
         cap.style.marginRight = 10;
         if (!string.IsNullOrEmpty(chip)) ChipEl(top, chip);

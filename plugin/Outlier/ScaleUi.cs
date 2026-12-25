@@ -18,7 +18,7 @@ namespace Outlier;
 //    the step's new one (Scale.Live knows the step of every colour shown in this session); drawings are painted again.
 internal static class ScaleUi
 {
-    private static readonly Color Ink = Hex(0x0B1016), Panel = Hex(0x1D2632), Edge = Hex(0x4A5A6E), Quiet = Hex(0x141B24);
+    private static readonly Color Ink = Hex(Olr.Deep), Panel = Hex(Olr.Bar), Edge = Hex(Olr.EdgeStrong), Quiet = Hex(Olr.Well);
     internal static Action<bool, string> Store;   // Settings: writes the line to outlier.cfg (true: the percentiles' scale)
 
     // ---- the classes -----------------------------------------------------------------------------------------------
@@ -310,8 +310,8 @@ internal static class ScaleUi
         k.pickingMode = PickingMode.Ignore;
         if (wide == 3)
         {
-            var cap = Lbl(k, "SCORE", 11, Soft, true);
-            cap.style.letterSpacing = 1f; cap.style.width = 58; cap.style.flexShrink = 0;
+            var cap = Lbl(k, "Score", 11, Soft, true);
+            cap.style.width = 58; cap.style.flexShrink = 0;
         }
         if (wide >= 1)
         {
@@ -345,7 +345,7 @@ internal static class ScaleUi
             }
         }
         var b = ChipButton(k, "Colours", false, () => { if (_pop == null) _open = true; else _shut = true; }, KeyKeep);
-        b.style.width = Button; b.style.height = 26; b.style.fontSize = 12.5f; b.style.marginLeft = wide >= 1 ? 18 : 0; b.style.flexShrink = 0;
+        b.style.width = Button; b.style.height = 26; b.style.fontSize = 12f; b.style.marginLeft = wide >= 1 ? 18 : 0; b.style.flexShrink = 0;
         return k;
     }
 
@@ -418,7 +418,7 @@ internal static class ScaleUi
         bool pct = _ramp == Scale.Percentiles;
         var head = Row(_body);
         head.style.alignItems = Align.Center;
-        Lbl(head, "COLOURS", 15, Text, true).style.flexGrow = 1;
+        HeadLbl(head, "COLOURS", Olr.HeadSize).style.flexGrow = 1;
         Tab(head, "Data Hub", Scale.Percentiles);
         Tab(head, "Attributes", Scale.Attributes);
         ChipButton(head, "Close", false, () => _shut = true, PopKeep).style.marginLeft = 16;
@@ -472,16 +472,16 @@ internal static class ScaleUi
             var cs = card.style;
             cs.width = cw; cs.flexShrink = 0; cs.paddingLeft = 12; cs.paddingRight = 12; cs.paddingTop = 9; cs.paddingBottom = 12;
             if (n % 2 == 1) cs.marginLeft = cg;
-            Color bg = on ? Hex(0x2A3A4D) : Quiet, bd = on ? Hex(0x9DB9DA) : Thin;
+            Color bg = on ? Hex(Olr.Rule) : Quiet, bd = on ? Hex(Olr.Accent) : Thin;
             cs.backgroundColor = bg;
             Border(card, 1, bd); Radius(card, 6);
             pair.Add(card);
             Slots.Click(card, () => Pick(() => _ramp.Choose(preset.Key)), PopKeep);
-            Tip.Hot(card, bg, on ? Hex(0x33475E) : Hex(0x1C2735), bd, Hex(0x9DB9DA));
+            Tip.Hot(card, bg, on ? Hex(Olr.Action) : Hex(Olr.Bar), bd, Hex(Olr.Accent));
             var name = Row(card);
             name.style.alignItems = Align.Center; name.style.height = 20;
             var nl = Lbl(name, preset.Name, 13.5f, on ? Text : Soft, on); nl.style.flexGrow = 1; nl.style.whiteSpace = WhiteSpace.NoWrap;
-            if (on) Lbl(name, _ramp.Edited ? "Changed" : "In use", 11.5f, Hex(0x9DB9DA)).style.whiteSpace = WhiteSpace.NoWrap;
+            if (on) Lbl(name, _ramp.Edited ? "Changed" : "In use", 11.5f, Hex(Olr.Accent)).style.whiteSpace = WhiteSpace.NoWrap;
             var bar = Row(card);
             bar.style.marginTop = 7;
             for (int i = 0; i < Scale.Steps; i++)
@@ -495,13 +495,13 @@ internal static class ScaleUi
         }
     }
 
-    private static readonly Color Thin = Hex(0x2F3B4A);
+    private static readonly Color Thin = Hex(Olr.Rule);
 
     // Data Hub or Attributes: which of the two scales the panel shows
     private static void Tab(VisualElement head, string text, Scale.Ramp ramp)
     {
         var b = ChipButton(head, text, _ramp == ramp, () => { _ramp = ramp; _step = -1; _again = true; }, PopKeep);
-        b.style.height = 26; b.style.fontSize = 12.5f; b.style.paddingLeft = 12; b.style.paddingRight = 12;
+        b.style.height = 26; b.style.fontSize = 12f; b.style.paddingLeft = 12; b.style.paddingRight = 12;
     }
 
     private static void Line(float top)
@@ -517,8 +517,7 @@ internal static class ScaleUi
     {
         var row = Row(_body);
         row.style.alignItems = Align.Center; row.style.marginTop = top; row.style.marginBottom = 8; row.style.height = 16;
-        var l = Lbl(row, text, 11, Muted, true);
-        l.style.letterSpacing = 1f; l.style.flexGrow = 1;
+        var l = HeadLbl(row, text); l.style.flexGrow = 1;
         if (hint != "") Lbl(row, hint, 12, Muted).style.whiteSpace = WhiteSpace.NoWrap;
     }
 

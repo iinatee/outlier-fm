@@ -31,7 +31,7 @@ internal sealed class StageFacts
 internal static partial class MatchStage
 {
     internal const float Side = 20, Gap = 14, Top = 10, Foot = 10, BandH = 168, PitchW = 1072;
-    internal const uint Ground = 0x131A23, Dark = 0x0B1016, Amber = 0xF5A83A, Track = 0x2A3543, Yellow = 0xF2D43A;
+    internal const uint Ground = Olr.Well, Dark = Olr.Deep, Amber = Olr.Amber, Track = Olr.Lifted, Yellow = Olr.Gold;
     internal static float R(float v) => MathF.Round(v);
 
     // the room it is drawn for, and the least it can do with at the menus' size
@@ -72,7 +72,7 @@ internal static partial class MatchStage
         var (x, y, a, b) = Hole(w, h); var t = page.Add(new Bx { Key = "ground", W = w, H = h });
         foreach (var (gx, gy, gw, gh) in new[] { (0f, 0f, w, y), (0f, y + b, w, h - y - b), (0f, y, x, b), (x + a, y, w - x - a, b) }) t.Add(new Bx { X = gx, Y = gy, W = gw, H = gh, Fill = Behind });
     }
-    private const uint Behind = 0x10171F;
+    private const uint Behind = Olr.Well;
 
     // ---- both clubs across the top, and who has been on top between them ---------------------------------------------------------------------------------
 
@@ -137,7 +137,7 @@ internal static partial class MatchStage
         for (int i = 0; i < n.Momentum.Count; i++)
         {
             float v = n.Momentum[i], tall = Math.Max(2, (float)(Math.Abs(v) / most) * half); bool up = v >= 0; float from = At(NowRule.Begins(n.MomentumAt, i)), till = Math.Min(At(NowRule.Begins(n.MomentumAt, i + 1)), At(n.Minute));
-            b.Add(new Bx { X = from + 2, Y = up ? mid - tall : mid + 1, W = till - from - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 3, Live = "bar" + i });
+            b.Add(new Bx { X = from + 2, Y = up ? mid - tall : mid + 1, W = till - from - 4 is > 2 and var bw ? bw : 2, H = tall, Fill = Mark(n, up), Round = 4, Live = "bar" + i });
         }
         b.Add(new Bx { Y = mid, W = w, H = 1, Fill = Line, FillA = 0.45f });
         // the line of the minute stands between the two lines of what happened, whose names go on past it
@@ -173,8 +173,8 @@ internal static partial class MatchStage
             var s = f.Now.Of(home); float lw = hx - 12, lx = home ? 6 : hx + hw + 6, rh = Math.Min(44, ph / Math.Max(11, s.Men.Count)), top = HeadH + (ph - 11 * rh) / 2;
             for (int i = 0; i < s.Men.Count && i < 11; i++)
             {
-                var m = s.Men[i]; var r = t.Add(new Bx { X = lx, Y = top + i * rh, W = lw, H = rh, Round = 5, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hair(r, 6, 0, lw - 12, 0.08f);
-                var no = r.Add(new Bx { X = 4, Y = rh / 2 - 10, W = 24, H = 20, Fill = s.One, Round = 3 }); T(no, 0, 1, 24, m.No.ToString(Inv), 13, MatchDayPlan.Ink(s.One, s.Two), true, 0);
+                var m = s.Men[i]; var r = t.Add(new Bx { X = lx, Y = top + i * rh, W = lw, H = rh, Round = 6, Do = "man:" + m.Id, Lit = true }); if (i > 0) Hair(r, 6, 0, lw - 12, 0.08f);
+                var no = r.Add(new Bx { X = 4, Y = rh / 2 - 10, W = 24, H = 20, Fill = s.One, Round = 4 }); T(no, 0, 1, 24, m.No.ToString(Inv), 13, MatchDayPlan.Ink(s.One, s.Two), true, 0);
                 string mark = m.Rating > 0 ? m.Rating.ToString("0.0", Inv) : ""; float mw = Wide("10.0", 14, true) + 4; Named(r, 34, rh / 2 - 9.5f, lw - 34 - mw - 8, m.Says, 13.5f); T(r, lw - mw - 4, rh / 2 - 10, mw, mark, 14, RatingInk(m.Rating), true, 1).Live = m.Id + "mark";
             }
         }
@@ -209,7 +209,7 @@ internal static partial class MatchStage
                 {
                     var pair = new[] { s.Net.Men[best[i].A], s.Net.Men[best[i].B] }; var r = b.Add(new Bx { X = fx, Y = y1 + i * rh, W = half, H = rh }); if (i > 0) Hair(r, 0, 0, half, 0.12f);
                     for (int k = 0; k < 2; k++) { float ax = k * 180; r.Add(new Bx { X = ax, Y = rh / 2 - 13, W = 26, H = 26, Face = pair[k].P }); r.Add(new Bx { X = ax + 32, Y = rh / 2 - 11, W = FaceIcon, H = 22, Icon = pair[k].P }); Named(r, ax + 52, rh / 2 - 10, 122, pair[k].Name, 14); }
-                    float bw = half - 372; r.Add(new Bx { X = 370, Y = rh / 2 - 3.5f, W = bw, H = 7, Fill = Track, Round = 3.5f }); r.Add(new Bx { X = 370, Y = rh / 2 - 3.5f, W = bw * best[i].Level / best[0].Level * 0.95f, H = 7, Fill = Mark(n, home), Round = 3.5f });
+                    float bw = half - 372; r.Add(new Bx { X = 370, Y = rh / 2 - 3.5f, W = bw, H = 7, Fill = Track, Round = 4 }); r.Add(new Bx { X = 370, Y = rh / 2 - 3.5f, W = bw * best[i].Level / best[0].Level * 0.95f, H = 7, Fill = Mark(n, home), Round = 4 });
                 }
             }
             return;
@@ -224,7 +224,7 @@ internal static partial class MatchStage
     }
 
     // One that can't be looked at yet: its room is kept, so that the others stay where they are when it comes
-    private static float Later(Bx t, float right, string name) { float w = Wide(name, 13) + 18; T(t, right - w, 9, w, name, 13, 0x4A5666u, false, 0); return right - w - 2; }
+    private static float Later(Bx t, float right, string name) { float w = Wide(name, 13) + 18; T(t, right - w, 9, w, name, 13, Olr.EdgeStrong, false, 0); return right - w - 2; }
 
     private static void Men(Bx b, StageFacts f, DaySide d, (float Disc, float Size, bool Figures, MatchDayPlan.Put[] At, bool Fit) lay, bool home, float w, float h)
     {
@@ -266,7 +266,7 @@ internal static partial class MatchStage
             if (i > 0) Hair(b, pad, 0, iw - 2 * pad, 0.08f);
             float ty = mid - 18;
             T(b, pad + val, ty, bw, r.Name, 13.5f, Soft, false, 0);
-            b.Add(new Bx { X = pad + val, Y = ty + 23, W = a, H = 7, Fill = Mark(n, true), FillA = r.A >= r.B ? 1 : 0.5f, Round = 3, Live = "a" + i }); b.Add(new Bx { X = pad + val + a + 4, Y = ty + 23, W = bw - 4 - a, H = 7, Fill = Mark(n, false), FillA = r.B >= r.A ? 1 : 0.5f, Round = 3, Live = "b" + i });
+            b.Add(new Bx { X = pad + val, Y = ty + 23, W = a, H = 7, Fill = Mark(n, true), FillA = r.A >= r.B ? 1 : 0.5f, Round = 4, Live = "a" + i }); b.Add(new Bx { X = pad + val + a + 4, Y = ty + 23, W = bw - 4 - a, H = 7, Fill = Mark(n, false), FillA = r.B >= r.A ? 1 : 0.5f, Round = 4, Live = "b" + i });
             HomePlan.Big(b, pad, mid - 15, val, NowRule.Write(r.A, r.How), 21, r.A >= r.B ? White : Soft).Live = "x" + i; HomePlan.Big(b, iw - pad - val, mid - 15, val, NowRule.Write(r.B, r.How), 21, r.B >= r.A ? White : Soft, 1).Live = "y" + i;
         }
         if (rows.Count == 0) T(t, 16, h / 2, iw - 32, "No data yet", 14, Soft, false, 0);
@@ -284,7 +284,7 @@ internal static partial class MatchStage
             // his own words over the goal he shoots at
             T(t, home ? iw / 2 : 14, HeadH + 8, iw / 2 - 14, said, 13.5f, White, true, home ? (sbyte)1 : (sbyte)-1);
         }
-        b.Add(new Bx { W = pw, H = ph, Fill = 0x1D4838, Round = 4 }); b.Add(new Bx { W = pw, H = ph, Sig = "lines", Draw = p => MatchNowPlan.Lines(p, pw, ph, 0xFFFFFF, 0.3f, 1.3f) });
+        b.Add(new Bx { W = pw, H = ph, Fill = 0x1D4838, Round = 4 }); b.Add(new Bx { W = pw, H = ph, Sig = "lines", Draw = p => MatchNowPlan.Lines(p, pw, ph, Olr.White, 0.3f, 1.3f) });
         // left, middle and right of the box, outside it left and right, far out: metres from the goal line and across from their left
         var at = new (float Out, float In)[] { (12, 21), (8, 34), (12, 47), (24, 22), (24, 46), (33, 34) }; float k = pw / 105, v = ph / 68;
         foreach (bool home in new[] { true, false })
@@ -400,16 +400,16 @@ internal static partial class MatchStage
     {
         if (f.Table.Count == 0) return null;
         const float tw = 560; float row = Math.Min(27, (h - 40 - HeadH - 40) / f.Table.Count), th = HeadH + 2 + 34 + f.Table.Count * row; const string title = "Live table";
-        var page = new Bx { W = w, H = h }; Shade(page, w, h); var t = TileAt(page, "card", R((w - tw) / 2), R((h - th) / 2), tw, th, title); t.Edge = 0x56687D; t.Do = "card"; HomePlan.Aside(t, tw, title, f.League.Name);
+        var page = new Bx { W = w, H = h }; Shade(page, w, h); var t = TileAt(page, "card", R((w - tw) / 2), R((h - th) / 2), tw, th, title); t.Edge = Olr.ActionEdge; t.Do = "card"; HomePlan.Aside(t, tw, title, f.League.Name);
         MatchDayPlan.LeagueRows(t, League(f), 0, HeadH, tw - 2, th - 2 - HeadH, false, 27); return page;
     }
-    private static void Shade(Bx page, float w, float h) => page.Add(new Bx { Key = "shade", W = w, H = h, Fill = 0x070A0E, FillA = 0.66f, Do = "close" });
+    private static void Shade(Bx page, float w, float h) => page.Add(new Bx { Key = "shade", W = w, H = h, Fill = Olr.Deep, FillA = 0.66f, Do = "close" });
 
     // While FM shows a replay: what it is of, and the way out of it
     internal static Bx Skip(string of, float high = 54)
     {
         const string press = "Skip replay"; string s = of == "" ? "Replay" : "Replay: " + of; float bw = Wide(press, 15, true) + 44, tw = Wide(s, 14, true) + 4; var page = new Bx { W = 16 + tw + 14 + bw + 8, H = high };
-        var t = page.Add(new Bx { Key = "skip", W = page.W, H = page.H, Fill = Dark, FillA = 0.92f, Edge = 0x56687D, Round = 8 }); T(t, 16, high / 2 - 11, tw, s, 14, White, true); float ph = high - (high < 50 ? 10 : 16); MatchDayPlan.Press(t, 30 + tw, (high - 2 - ph) / 2, bw, ph, press, "skip", true); return page;
+        var t = page.Add(new Bx { Key = "skip", W = page.W, H = page.H, Fill = Dark, FillA = 0.92f, Edge = Olr.ActionEdge, Round = 8 }); T(t, 16, high / 2 - 11, tw, s, 14, White, true); float ph = high - (high < 50 ? 10 : 16); MatchDayPlan.Press(t, 30 + tw, (high - 2 - ph) / 2, bw, ph, press, "skip", true); return page;
     }
 
     private static void Advice(Bx page, StageFacts f, float x, float y, float w, float h)
@@ -427,7 +427,7 @@ internal static partial class MatchStage
         while (High() > room && said.TrimEnd('.', '!', '?').LastIndexOfAny(new[] { '.', '!', '?' }) is > 0 and var end) said = said[..(end + 1)];
         t.Add(new Bx { X = tx, Y = HeadH + ty, W = tw, H = room, Text = said, Size = z, Ink = Txt, Wrap = true, TipTitle = said == f.Advice ? null : f.Advice, Tip = said == f.Advice ? null : new() });
         // what can't be done from here (a score from another ground) can only be read and put away
-        if (set) { MatchDayPlan.Tick(t, 14, h - 41, 18, 0x6FE0A2); T(t, 38, h - 42, bw - 24, so, 14, 0x6FE0A2, true); }
+        if (set) { MatchDayPlan.Tick(t, 14, h - 41, 18, Olr.GoodText); T(t, 38, h - 42, bw - 24, so, 14, Olr.GoodText, true); }
         if (can) MatchDayPlan.Press(t, 14, h - 49, bw, 34, "Do it", "tip:do", true);
         if (f.Now.TipHas) MatchDayPlan.Press(t, can || set ? 22 + bw : 14, h - 49, 100, 34, "Dismiss", "tip:off", false);
         if (does) { if (above) ReportPlan.Fit(t, 16, h - 74, iw - 32, f.Does, 13, Soft); else ReportPlan.Fit(t, bx, h - 42, beside, f.Does, 13, Soft); }

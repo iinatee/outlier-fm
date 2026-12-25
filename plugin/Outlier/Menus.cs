@@ -661,9 +661,9 @@ internal static class Menus
         l.name = "olr-menu-head";
         var s = l.style;
         s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = 0; s.height = HeadH;
-        s.paddingLeft = 16; s.letterSpacing = 0.8f;
+        s.paddingLeft = 16;
         s.unityTextAlign = TextAnchor.MiddleLeft; s.whiteSpace = WhiteSpace.NoWrap;
-        s.borderBottomWidth = 1; s.borderBottomColor = Hex(0xE3E8EE, 0.10f);
+        s.borderBottomWidth = 1; s.borderBottomColor = Hex(Olr.Text, 0.10f);
         return l;
     }
 

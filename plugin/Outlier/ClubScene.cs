@@ -19,7 +19,8 @@ internal sealed class Bx
     public float FillA = 1, EdgeA = 1, Round;
     public uint? Top;  public float TopA = 1, TopW = 1;      // a line along its upper side
     public string Text;                        // one line, cut at the box, or with Wrap as many as fit
-    public float Size;
+    private float _size;                       // whole units from 11 up: the pages had come to some forty sizes a half or a fifth apart (25 Dec 2026)
+    public float Size { get => _size; set => _size = value >= 11 ? (float)Math.Floor(value + 0.01f) : value; }
     public uint Ink = Sheet.Txt;
     public bool Mid;                           // with Wrap: in the middle of the box's height, should FM need fewer lines than were counted
     public bool Bold, Narrow, Wrap, Plate;     // Narrow: FM's condensed heading face; Plate: a dark ground, round ends, behind the words only
@@ -59,7 +60,7 @@ internal sealed class Bx
     internal Bx Zoom(float k)
     {
         if (k == 1) return this;
-        X *= k; Y *= k; W *= k; H *= k; Size *= k; Round *= k; TopW *= k; RowH *= k;
+        X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k;
         if (Draw is { } d) Draw = p => d(new Lens(p, k));
         if (Spots != null) foreach (var s in Spots) { s.X *= k; s.Y *= k; }
         if (Row is { } r) Row = i => r(i).Zoom(k);
@@ -132,8 +133,8 @@ internal sealed class Lens : IPen
 
 internal static class Sheet
 {
-    internal const uint Txt = 0xE8ECF1, Soft = 0xA9B4C2, Mute = 0x8592A3, Head = 0x9DB3CC, White = 0xFFFFFF, Tile = 0x161E28, Bar = 0x1E2733, Edge = 0x3A4655,
-        Line = 0xE3E8EE, Deep = 0x0F151C, Win = 0x3DBE5A, Draw = 0x8592A3, Loss = 0xE5484D, Gold = 0xF2C230, Steel = 0x7F93AB, Before = 0xC6D0DB;
+    internal const uint Txt = Olr.Text, Soft = Olr.Soft, Mute = Olr.Mute, Head = Olr.Accent, White = Olr.White, Tile = Olr.Tile, Bar = Olr.Bar, Edge = Olr.Edge,
+        Line = Olr.Text, Deep = Olr.Well, Win = Olr.Good, Draw = Olr.Mute, Loss = Olr.Bad, Gold = Olr.Gold, Steel = Olr.Mute, Before = Olr.Second;
     internal const float HeadH = 38, FaceIcon = 16;
 
     internal static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -151,14 +152,33 @@ internal static class Sheet
     {
         var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Tile, Edge = Edge, Round = 8 });
         if (title == null) return t;
-        // the bar's upper corners follow the tile's (7 inside its line of 1)
-        var bar = t.Add(new Bx { W = w - 2, H = HeadH - 1, Fill = Bar, Round = 7 });
-        t.Add(new Bx { Y = 12, W = w - 2, H = HeadH - 13, Fill = Bar });
-        t.Add(new Bx { Y = HeadH - 1, W = w - 2, H = 1, Fill = Line, FillA = 0.12f });
+        Band(t, w - 2, HeadH);
         var words = t.Add(new Bx { X = 16, Y = 8, W = Wide(title, 16, true) + 8, H = 23, Text = title.ToUpperInvariant(), Size = 16, Ink = Head, Bold = true, Narrow = true, Do = go });
-        if (go != null) { words.Ink = 0xC4D6EA; words.Lit = true; }
+        if (go != null) words.Lit = true;
         return t;
     }
+
+    // The bar behind a panel's heading, w wide inside its outline: its upper corners follow the panel's
+    internal static void Band(Bx t, float w, float h)
+    {
+        t.Add(new Bx { W = w, H = h - 1, Fill = Bar, Round = Olr.InPanel });
+        t.Add(new Bx { Y = 12, W = w, H = h - 13, Fill = Bar });
+        t.Add(new Bx { Y = h - 1, W = w, H = 1, Fill = Line, FillA = 0.12f });
+    }
+
+    // Won, drawn, lost: one chip for it on every page (r 1, 0, -1), d wide
+    internal static uint Went(int r) => r > 0 ? Win : r < 0 ? Loss : Draw;
+    internal static void Result(Bx p, float x, float y, float d, int r, float h = 0)
+    {
+        if (h == 0) h = d; float z = Math.Min(13, h * 0.62f);
+        var b = p.Add(new Bx { X = x, Y = y, W = d, H = h, Fill = Went(r), Round = Olr.Chip });
+        T(b, 0, (float)Math.Round((h - Math.Ceiling(z * 1.4f)) / 2 - 0.2), d, r > 0 ? "W" : r < 0 ? "L" : "D", z, Olr.OnFill, true, 0);
+    }
+
+    // What is the manager's own, on every page: its row in a wash of the club's colour, its name bold in it. ClubTint sets them; until FM has said
+    // the colour they are the page's blue. UsMark for fills, UsInk for words (as clear as any text)
+    internal static uint UsMark = Olr.Accent, UsInk = Olr.Accent;
+    internal const float UsWash = 0.18f;
 
     // A choice in a tile's bar; its right edge given, its left edge returned for the next
     internal static float Tab(Bx tile, float right, string text, bool on, string act, uint accent)
@@ -246,13 +266,13 @@ internal static class Sheet
         for (int i = 8; i >= 0; i--) { float t = i / 8f, u = 1 - t; collar.Add(29.5f * u * u * u + 3 * 27 * u * u * t + 3 * 13 * u * t * t + 10.5f * t * t * t); collar.Add(5 * u * u * u + 3 * 11 * u * u * t + 3 * 11 * u * t * t + 5 * t * t * t); }
         p.Area(At(collar.ToArray()), trim, 1);
         p.Rect(x + 10 * k, y + 34.5f * k, 20 * k, 2.5f * k, trim, 1);
-        p.Path(all, 0x0A0E13, 1, Math.Max(0.8f, k), true);
+        p.Path(all, Olr.Deep, 1, Math.Max(0.8f, k), true);
     }
 
     // A pitch, w by h, goal at each end of its longer side
     internal static void Pitch(IPen p, float w, float h)
     {
-        const uint c = 0xFFFFFF; const float a = 0.22f, t = 1.3f;
+        const uint c = Olr.White; const float a = 0.22f, t = 1.3f;
         if (h >= w)
         {
             p.Line(0, h / 2, w, h / 2, c, a, t); p.Ring(w / 2, h / 2, w * 0.115f, c, a, t);

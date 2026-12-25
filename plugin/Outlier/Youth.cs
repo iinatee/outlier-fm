@@ -962,9 +962,9 @@ internal static class Youth
         st.display = DisplayStyle.None;
         st.flexShrink = 0; st.marginTop = Gap;
         // Nathan 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
-        Border(b, YouthRank.Border, Hex(0x2B3644));
+        Border(b, YouthRank.Border, Hex(Olr.Rule));
         Radius(b, 6);
-        st.backgroundColor = Hex(0x141B24);
+        st.backgroundColor = Hex(Olr.Well);
         st.paddingLeft = YouthRank.PadH; st.paddingRight = YouthRank.PadH; st.paddingTop = YouthRank.PadV; st.paddingBottom = YouthRank.PadV;
         st.overflow = Overflow.Hidden;
         _inner.Add(b);
@@ -976,10 +976,10 @@ internal static class Youth
         var accent = new VisualElement();
         var acs = accent.style;
         acs.width = 3; acs.height = 12; acs.marginRight = 8; acs.flexShrink = 0;
-        acs.backgroundColor = Hex(0x9DB9DA);
+        acs.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
-        var cap = Lbl(top, "YOUTH TEAMS THIS SEASON", 12, Muted);
-        cap.style.letterSpacing = 1.2f; cap.style.flexShrink = 0; cap.style.marginRight = 10;
+        var cap = HeadLbl(top, "YOUTH TEAMS THIS SEASON");
+ cap.style.flexShrink = 0; cap.style.marginRight = 10;
         var gap = new VisualElement();
         gap.style.flexGrow = 1;
         top.Add(gap);
@@ -1048,7 +1048,7 @@ internal static class Youth
         st.height = YouthRank.RowMin; st.flexShrink = 0; st.alignItems = Align.Center;
         st.paddingLeft = YouthRank.RowPad; st.paddingRight = YouthRank.RowPad;
         st.display = DisplayStyle.None;
-        if (c.Rows.Count % 2 == 1) { st.backgroundColor = new Color(1f, 1f, 1f, 0.03f); Radius(row, 3); }
+        if (c.Rows.Count % 2 == 1) { st.backgroundColor = new Color(1f, 1f, 1f, 0.03f); Radius(row, 4); }
         r.Row = row;
         r.Place = Lbl(row, "", 12, Muted); Cell(r.Place, 0);
         r.NameCell = new VisualElement();
@@ -1086,8 +1086,8 @@ internal static class Youth
                 var st = chip.style;
                 st.height = 22; st.alignItems = Align.Center; st.flexShrink = 1; st.minWidth = 0; st.overflow = Overflow.Hidden;
                 st.paddingLeft = 8; st.paddingRight = 8; st.marginRight = 8;
-                st.backgroundColor = Hex(0x1A222D);
-                Border(chip, 1, Hex(0x2B3644));
+                st.backgroundColor = Hex(Olr.Bar);
+                Border(chip, 1, Hex(Olr.Rule));
                 Radius(chip, 4);
                 var tag = Lbl(chip, s.Tag, 12, Text, true);
                 tag.style.flexShrink = 0; tag.style.marginRight = 8;
@@ -1166,5 +1166,5 @@ internal static class Youth
     private static void Set(Label l, string s) { if (l.text != s) l.text = s; }
 
     // 0.7.86 (L4): a loan row's team cell (the box's accent: apart from the grey of the other cells and from the rating bands)
-    private static readonly Color LoanCol = Hex(0x9DB9DA);
+    private static readonly Color LoanCol = Hex(Olr.Accent);
 }

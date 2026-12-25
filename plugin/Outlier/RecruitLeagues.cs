@@ -15,7 +15,7 @@ internal static partial class RecruitData
 {
     private const float LeaguesW = 816f, LineH = 29f, GroupGap = 9f, ColGap = 13f, ChipH = 30f;
     private const float RowLeft = 11f, RowRight = 9f, TickW = 29f, FlagW = 29f, FactGap = 10f;      // in a row: edge and padding, tick box, flag
-    private static readonly Color Being = Hex(0x8FB4DE), Fact_ = Hex(0x8592A3), Name_ = Hex(0xC3CDD8);
+    private static readonly Color Being = Hex(Olr.Accent), Fact_ = Hex(Olr.Mute), Name_ = Hex(Olr.Second);
 
     private sealed class LeagueRow { public string Key; public VisualElement El, Tick; public Label Name, Fact; public string Was; }
     private sealed class CountryRow { public List<LeaguePick.Entry> Leagues; public Label Say; public bool Hot; }
@@ -146,13 +146,13 @@ internal static partial class RecruitData
         box.style.paddingTop = 10; box.style.paddingBottom = 9;
         var head = Row(box);
         head.style.alignItems = Align.Center; head.style.justifyContent = Justify.SpaceBetween; head.style.height = 22; head.style.marginBottom = 8; head.style.paddingLeft = 16; head.style.paddingRight = 16; head.style.flexShrink = 0;
-        Lbl(head, "LEAGUES TO LIST", 13.5f, Mark, true).style.whiteSpace = WhiteSpace.NoWrap;
+        HeadLbl(head, "LEAGUES TO LIST").style.whiteSpace = WhiteSpace.NoWrap;
         _count = Lbl(head, "", 14, Quiet);
         _count.style.whiteSpace = WhiteSpace.NoWrap;
 
         var chips = Row(box);
         chips.style.flexWrap = Wrap.Wrap; chips.style.paddingLeft = 14; chips.style.paddingRight = 8; chips.style.paddingBottom = 6; chips.style.flexShrink = 0;
-        chips.style.borderBottomWidth = 1; chips.style.borderBottomColor = Hex(0x35424F);
+        chips.style.borderBottomWidth = 1; chips.style.borderBottomColor = Hex(Olr.Edge);
         foreach (var q in quicks)
         {
             var b = new VisualElement();
@@ -185,7 +185,7 @@ internal static partial class RecruitData
         {
             col[c] = new VisualElement();
             col[c].style.width = widths[c] + (c > 0 ? ColGap : 0); col[c].style.flexShrink = columns == 1 ? 1 : 0;
-            if (c > 0) { col[c].style.borderLeftWidth = 1; col[c].style.borderLeftColor = at.Contains(c) ? Hex(0x2E3A48) : Clear; col[c].style.marginLeft = 0; col[c].style.paddingLeft = 6; col[c].style.paddingRight = 6; }
+            if (c > 0) { col[c].style.borderLeftWidth = 1; col[c].style.borderLeftColor = at.Contains(c) ? Hex(Olr.Rule) : Clear; col[c].style.marginLeft = 0; col[c].style.paddingLeft = 6; col[c].style.paddingRight = 6; }
             cols.Add(col[c]);
         }
         for (int i = 0; i < groups.Count; i++) CountryOf(col[at[i]], groups[i].Nation, groups[i].Leagues);
@@ -195,7 +195,7 @@ internal static partial class RecruitData
             : $"The leagues of the players in FM\u2019s search and of those you met. The number is a league\u2019s players with 300+ minutes. Up to {LeaguePick.Most} leagues at once.";
         var f = Lbl(box, say, 13, Fact_);
         f.style.whiteSpace = WhiteSpace.Normal; f.style.flexShrink = 0; f.style.marginTop = 4; f.style.paddingTop = 8; f.style.paddingLeft = 16; f.style.paddingRight = 16;
-        f.style.borderTopWidth = 1; f.style.borderTopColor = Hex(0x35424F);
+        f.style.borderTopWidth = 1; f.style.borderTopColor = Hex(Olr.Edge);
         LeaguesNow();
     }
 
@@ -215,7 +215,7 @@ internal static partial class RecruitData
         var row = new CountryRow { Leagues = leagues, Say = Lbl(r, "", 13.5f, Being) };
         row.Say.style.whiteSpace = WhiteSpace.NoWrap; row.Say.style.flexShrink = 0;
         CountryRows.Add(row);
-        Tip.Hot(r, Clear, Hex(0x30415A), Clear, Mark);
+        Tip.Hot(r, Clear, Hex(Olr.Picked), Clear, Mark);
         Slots.Click(r, () => Took(LeaguePick.Country(leagues, RecruitStore.Picked, RecruitStore.Can), false), MenuKeep);
         Action<PointerEnterEvent> enter = _ => { row.Hot = true; Say(row); };
         Action<PointerLeaveEvent> leave = _ => { row.Hot = false; Say(row); };
@@ -266,10 +266,10 @@ internal static partial class RecruitData
             int lit = LeaguePick.Lit(c.Of, picked, home) ? 1 : 0;
             if (c.Was == lit) continue;
             c.Was = lit;
-            Color bg = lit == 1 ? On : Hex(0x1D2632), bd = lit == 1 ? OnEdge : Hex(0x4A5A6E);
+            Color bg = lit == 1 ? On : Hex(Olr.Bar), bd = lit == 1 ? OnEdge : Hex(Olr.EdgeStrong);
             c.El.style.backgroundColor = bg; Border(c.El, 1, bd);
             c.Text.style.color = lit == 1 ? Color.white : Name_;
-            Tip.Hot(c.El, bg, lit == 1 ? Hex(0x456489) : Hex(0x28374A), bd, lit == 1 ? Hex(0x8FB4DE) : Hex(0x7A92B4));
+            Tip.Hot(c.El, bg, lit == 1 ? Hex(Olr.Main) : Hex(Olr.Rule), bd, lit == 1 ? Hex(Olr.Accent) : Hex(Olr.MainEdge));
         }
         foreach (var r in LeagueRows)
         {
@@ -287,7 +287,7 @@ internal static partial class RecruitData
             r.Name.style.color = on ? Color.white : able ? Name_ : None_;
             r.Fact.text = fact;
             r.Fact.style.color = st == RecruitStore.State.Reading ? Being : Fact_;
-            if (able) Tip.Hot(r.El, Clear, Hex(0x30415A), Clear, Mark); else { Tip.NotHot(r.El); r.El.style.backgroundColor = Clear; r.El.style.borderLeftColor = Clear; }
+            if (able) Tip.Hot(r.El, Clear, Hex(Olr.Picked), Clear, Mark); else { Tip.NotHot(r.El); r.El.style.backgroundColor = Clear; r.El.style.borderLeftColor = Clear; }
         }
         foreach (var r in CountryRows) if (r.Hot) Say(r);
     }

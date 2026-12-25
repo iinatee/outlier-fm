@@ -21,7 +21,7 @@ internal sealed class BreakFacts
     public NowFacts Now => Stage.Now;
     // FM has the same report before extra time and in the middle of it
     public (int Home, int Away)? Pens;                                         // the shoot-out, where there was one
-    private string Shot => Pens is { } p && p.Home != p.Away ? $", {(p.Home > p.Away ? Now.Home : Now.Away).Short} won {Math.Max(p.Home, p.Away)} \u2013 {Math.Min(p.Home, p.Away)} on penalties" : "";
+    private string Shot => Pens is { } p && p.Home != p.Away ? $", {(p.Home > p.Away ? Now.Home : Now.Away).Short} won {Math.Max(p.Home, p.Away)} - {Math.Min(p.Home, p.Away)} on penalties" : "";
     public string Called => Over ? (Now.Minute > 105 ? "After extra time" : "Full time") + Shot : Now.Minute > 100 ? "Half-time in extra time" : Now.Minute > 60 ? "Before extra time" : "Half-time";
     public bool Early => !Over && Now.Minute <= 60;
     public NowMan Best => Star ?? MatchStage.On(Now).Concat(Now.Home.Rest).Concat(Now.Away.Rest).Where(m => m.Rating > 0).OrderByDescending(m => m.Rating).FirstOrDefault();
@@ -65,7 +65,7 @@ internal static class BreakRule
 
     // ---- the head ----------------------------------------------------------------------------------------------------------------------------------------------
 
-    internal static string Score(double home, double away) => double.IsNaN(home) || double.IsNaN(away) ? "" : $"{home.ToString("0", Sheet.Inv)} \u2013 {away.ToString("0", Sheet.Inv)}";
+    internal static string Score(double home, double away) => double.IsNaN(home) || double.IsNaN(away) ? "" : $"{home.ToString("0", Sheet.Inv)} - {away.ToString("0", Sheet.Inv)}";
     // FM's own, else the goals that are known
     internal static string Score(double home, double away, NowFacts n)
     {

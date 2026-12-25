@@ -388,13 +388,13 @@ internal static class FixtureStats
             _head.style.flexDirection = FlexDirection.Row;
             _head.style.justifyContent = Justify.FlexEnd;
             _head.style.height = 20; _head.style.flexShrink = 0;
-            _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = KeyFindings.Hex(0x2B3644);
+            _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = KeyFindings.Hex(Olr.Rule);
             _head.pickingMode = PickingMode.Ignore;
             int at = 0;
             for (int i = 0; i < host.hierarchy.childCount; i++) if (host.hierarchy[i].Pointer == list.Pointer) { at = i; break; }
             host.hierarchy.Insert(at, _head);
             for (int f = 0; f < Wanted.Length; f++)
-                if (_fields[f] != null) { var l = Cell(_head, Wanted[f].Label.ToUpperInvariant(), 10.5f, KeyFindings.Muted); l.style.letterSpacing = 0.6f; }
+                if (_fields[f] != null) Cell(_head, Wanted[f].Label, Olr.ColSize, KeyFindings.Muted);
             Note($"header over the line-up in #{host.name}; {Rows.Count} rows");
         }
         // Right edge of the header = right edge of the strips (the rating pill sits beyond).

@@ -19,7 +19,7 @@ namespace Outlier;
 internal static class EditSearchPitch
 {
     private const float Again = 0.5f;                            // how often the rows are looked through for the field
-    private static readonly Color Plain = Hex(0xE3E8EE), Edge = Hex(0x4A5A6E), EdgeHot = Hex(0x8FB4DE);
+    private static readonly Color Plain = Hex(Olr.Text), Edge = Hex(Olr.EdgeStrong), EdgeHot = Hex(Olr.Accent);
 
     private static FMTacticsPanel _panel;
     private static VisualElement _head, _clear;
@@ -144,7 +144,7 @@ internal static class EditSearchPitch
         s.height = 22; s.paddingLeft = 11; s.paddingRight = 11; s.alignItems = Align.Center; s.flexShrink = 0; s.visibility = Visibility.Hidden;
         Border(_clear, 1, Edge); Radius(_clear, 4);
         Lbl(_clear, "Clear", 13f, Plain).style.whiteSpace = WhiteSpace.NoWrap;
-        Tip.Hot(_clear, new Color(0, 0, 0, 0), Hex(0x30415A), Edge, EdgeHot);
+        Tip.Hot(_clear, new Color(0, 0, 0, 0), Hex(Olr.Picked), Edge, EdgeHot);
         Slots.Click(_clear, ClearAll, Keep);
     }
 
