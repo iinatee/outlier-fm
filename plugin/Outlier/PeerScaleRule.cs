@@ -5,8 +5,9 @@ using System.Linq;
 namespace Outlier;
 
 // A pizza of one player's figures, as FM gives them in Key Findings, on Outlier's own scale: the percentile among the players of the
-// position in the player's league, 50 the middle one (Nathan 22 and 25 Dec 2026). FM's figures are known by name here: which of the
-// league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is FM doesn't say in the tile: the one of the squad
+// position in the player's league, 50 the middle one (Nathan 22 and 25 Dec 2026). FM's figures are of the league's games, Outlier's of all
+// competitions (0.34: no player was ever found by them), so a pizza on this scale shows ours, those the squad table under it has. They are known by name here: which of the
+// league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is the page's list says (FindingMen); else the one of the squad
 // named in its sentence, or else the one whose own figures these are. No Unity or FM types here: it is tested.
 internal static class PeerScaleRule
 {
@@ -32,6 +33,7 @@ internal static class PeerScaleRule
         (One("xA"), "OP-xA/90|Open Play Expected Assists/90 Minutes"), (One("Clr"), "Clr/90|Clearances/90 Minutes"),
         (One("Hdr"), "Hdr W/90|Headers Won/90 Minutes"), (One("Tck"), "Tck/90|Tackles/90 Minutes"), (Rate("Tck%", "Tck"), "Tck %|Tackles Won Ratio (%)|Tackles Won (%)"),
         (One("Int"), "Int/90|Interceptions/90 Minutes"), (One("Fls", true), "Fls/90|Fouls Made/90 Minutes|Fouls/90 Minutes"), (One("Blk"), "Blk/90|Blocks/90 Minutes"),
+        (One("CS"), "Cln/90|Clean Sheets/90 Minutes"), (One("xA"), "xA/90|Expected Assists/90 Minutes"),
         (One("CS", total: true), "Cln|Cln Sh|Clean Sheets"), (One("Con", true), "Conc/90|Conceded/90 Minutes|Goals Conceded/90 Minutes"),
         (new Of(r => Known(r[Con]) && Known(r[Xgp]) ? r[Con] + r[Xgp] : float.NaN, true), "xG Conceded/90|Expected Goals Conceded/90 Minutes"),
         (One("Sv%"), "Sav %|Save Percentage (%)|Save %"), (One("Sav"), "Saves/90|Saves/90 Minutes|Total Saves/90 Minutes"),
@@ -49,6 +51,29 @@ internal static class PeerScaleRule
 
     internal static Of For(string shortName, string name) =>
         Named.TryGetValue(LeagueFigures.Norm(name), out var a) ? a : Named.TryGetValue(LeagueFigures.Norm(shortName), out var b) ? b : null;
+
+    // What a figure is called where ours is of another make than FM's: clean sheets a 90 for their sum, every expected assist for those from open play
+    internal static (string Short, string Name)? Ours(string shortName, string name)
+    {
+        var of = For(shortName, name);
+        return of == null ? null : of == For("Cln", "") ? ("Cln/90", "Clean Sheets per 90") : of == For("OP-xA/90", "") ? ("xA/90", "Expected Assists per 90") : null;
+    }
+
+    // As it is printed: a share is one of 100
+    internal static float Print(string shortName, float v) => (shortName ?? "").Contains('%') ? Hundred(v) : v;
+
+    // Which of these lists of figures is this one, each in its place; -1: none
+    internal static int Same(IReadOnlyList<double> figs, IReadOnlyList<IReadOnlyList<double>> all)
+    {
+        for (int i = 0; i < all.Count; i++)
+        {
+            if (all[i] == null || all[i].Count != figs.Count || figs.Count == 0) continue;
+            bool same = true;
+            for (int k = 0; k < figs.Count && same; k++) same = Math.Abs(figs[k] - all[i][k]) <= 1e-3 * Math.Max(1.0, Math.Abs(figs[k]));
+            if (same) return i;
+        }
+        return -1;
+    }
 
     // Do FM's figure and the one of our read say the same? A share is one of 100 or of 1
     private static bool Level(double fm, float ours) => Known(ours) && (Math.Abs(fm - ours) <= Math.Max(0.06, Math.Abs(fm) * 0.02) || ours <= 1f && Math.Abs(fm - ours * 100) <= 0.6);
