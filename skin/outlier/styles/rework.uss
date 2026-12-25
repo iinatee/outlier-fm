@@ -56,7 +56,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-sp-box.olr-sp-box.olr-sp-box {
@@ -103,7 +103,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
@@ -167,7 +167,7 @@
 
 .olr-cmp-go {
     margin: 0 4px 0 8px;
-    -unity-background-image-tint-color: #CFE0F2;
+    -unity-background-image-tint-color: var(--olr-text);
 }
 
 .olr-cmp-block.olr-cmp-block.olr-cmp-block {
@@ -180,7 +180,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-cmp-stats.olr-cmp-stats.olr-cmp-stats {
@@ -189,7 +189,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* ---- Fixture Sche... */
@@ -199,7 +199,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* Tighter edges round the list */
@@ -251,7 +251,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
@@ -260,7 +260,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* ---- Club Finances */
@@ -292,7 +292,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* Each card leads with its figure: small label, the number large, then what it... */
@@ -372,7 +372,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
     flex-shrink: 0;
     margin-right: 12px;
 }
@@ -390,7 +390,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-ps-catbox.olr-ps-catbox.olr-ps-catbox {
@@ -584,7 +584,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-loan-side.olr-loan-side.olr-loan-side {
@@ -596,7 +596,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-loan-report.olr-loan-report.olr-loan-report {
@@ -630,7 +630,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-fin-table .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular {
@@ -661,7 +661,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 .olr-cp-kit.olr-cp-kit.olr-cp-kit {
     padding: 8px;
@@ -669,7 +669,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 .olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
 #ClubInfoBlock.olr-cp-info.olr-cp-info { width: 380px; min-width: 380px; }
@@ -770,7 +770,7 @@
 /* A1214-S24: relationship opinion line was 0.6 px over its tile */
 .olr-rel-icon.olr-rel-icon { margin-right: 1px; }
 /* A1214-S26: Objective/Status lines readable on any competition colour (dark band, bright labels) */
-.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: rgba(11, 16, 22, 0.55); border-radius: 3px; padding: 2px 6px; }
+.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: var(--olr-well-2); border-radius: 4px; padding: 2px 6px; }
 .olr-cmp-line .global-text-secondary.global-text-secondary.global-text-secondary { color: var(--olr-text); }
 /* A5 F1: news footer labels capped at 112 by FM ("Keuken Kampioe..." with 250 px free) */
 .news-item-footer.news-item-footer.news-item-footer { max-width: 220px; }

@@ -1,10 +1,10 @@
 /* Outlier colour sweep (13 Dec): FM teal/green/purple/pink rules pointed at Outlier colours. */
 :root {
     --colours-brand-accent: var(--olr-accent);                         /* teal accent: selected options, drop previews */
-    --colours-brand-accent-alpha-20: rgba(157, 185, 218, 0.20);
+    --colours-brand-accent-alpha-20: var(--olr-fill-20);
     --colours-tactics-teaminstruction-background: var(--olr-raised);
     --colours-tactics-tweak-pending: var(--olr-accent);
-    --colours-tactics-tweak-pending-background: rgba(157, 185, 218, 0.16);
+    --colours-tactics-tweak-pending-background: var(--olr-fill-16);
     --visualiser-phase-tile-background: var(--olr-raised-2);
     --layout-ui-cell-transfer-offer-player-header-background: var(--olr-raised-2);
     --contract-negotiation-neutral-background: var(--olr-raised-2);
@@ -43,7 +43,7 @@
 }
 
 .tactics-option-selected.tactics-option-selected.tactics-option-selected {
-    background-color: rgba(157, 185, 218, 0.16);
+    background-color: var(--olr-fill-16);
     border-color: var(--olr-accent);
 }
 
@@ -83,7 +83,7 @@
 }
 
 .team-instruction-cell--tweaked.team-instruction-cell--tweaked.team-instruction-cell--tweaked {
-    background-color: rgba(157, 185, 218, 0.16);
+    background-color: var(--olr-fill-16);
 }
 
 /* buttons, tags and controls */

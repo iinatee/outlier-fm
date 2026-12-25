@@ -223,7 +223,7 @@
     width: 90.91%;
     height: 90.91%;
     border-width: 2px;
-    border-radius: 3px;
+    border-radius: 4px;
     border-color: var(--olr-attr-10);
 }
 
@@ -235,7 +235,7 @@
     width: 90.91%;
     height: 90.91%;
     border-width: 2px;
-    border-radius: 3px;
+    border-radius: 4px;
     border-color: var(--olr-attr-1);
 }
 
@@ -247,7 +247,7 @@
     width: 90.91%;
     height: 90.91%;
     border-width: 2px;
-    border-radius: 3px;
+    border-radius: 4px;
     border-color: var(--olr-attr-16);
 }
 
@@ -296,24 +296,24 @@
 .attributes-row-number-key.attributes-row-number-key.attributes-row-number-key,
 .attributes-row-number-key-no-border.attributes-row-number-key-no-border.attributes-row-number-key-no-border,
 .attributes-key-key.attributes-key-key {
-    background-color: rgba(134, 170, 214, 0.22);
-    border-left-color: #A9C8EE;
+    background-color: var(--olr-fill-20);
+    border-left-color: var(--olr-accent);
 }
 
 .attributes-row-number-preference.attributes-row-number-preference.attributes-row-number-preference,
 .attributes-row-number-preference-no-border.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border,
 .attributes-key-preferable.attributes-key-preferable {
-    background-color: rgba(134, 170, 214, 0.09);
-    border-left-color: #5D7A9E;
+    background-color: var(--olr-fill-8);
+    border-left-color: var(--olr-hover-edge);
 }
 
 /* A neutral relationship with you is neither good nor bad: slate (FM's purple stood out from the red to green words) */
 .relationship-with-you-text-colour-neutral.relationship-with-you-text-colour-neutral.relationship-with-you-text-colour-neutral {
-    color: #A9B3C0;
+    color: var(--olr-soft);
 }
 
 .relationship-with-you-icon-colour-neutral.relationship-with-you-icon-colour-neutral.relationship-with-you-icon-colour-neutral {
-    -unity-background-image-tint-color: #A9B3C0;
+    -unity-background-image-tint-color: var(--olr-soft);
 }
 
 /* Tactics screen: the header bar (Tactic, Style, Mentality ... Team Shape / Tea... */
@@ -343,7 +343,7 @@
 }
 
 .tactics-row-highlight-highlighted.tactics-row-highlight-highlighted.tactics-row-highlight-highlighted {
-    background-color: rgba(157, 185, 218, 0.14);
+    background-color: var(--olr-fill-16);
 }
 
 /* Club site > Transfer History: FM gives Transfers In and Transfers Out 50% of... */
@@ -356,7 +356,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
     padding-top: 10px;
     padding-bottom: 10px;
     padding-left: 14px;
@@ -370,7 +370,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* FM's 20 px header keeps 24 px figure cells: Pld..Form sat 2 px low, their underline clipped (B23-s17-bn-table) */
@@ -519,6 +519,6 @@
     color: #F2B84B;
     -unity-font-style: bold;
     background-color: rgba(242, 184, 75, 0.14);
-    border-radius: 3px;
+    border-radius: 4px;
     padding-right: 6px;
 }

@@ -52,8 +52,9 @@ internal static class PrefPlan
     private static float Head(Bx t, float w, float y, string title, string about, int lines)
     {
         t.Add(new Bx { Y = y, W = w, H = 26, Text = title.ToUpperInvariant(), Size = 18, Ink = Mark, Bold = true, Narrow = true });
-        t.Add(new Bx { Y = y + 29, W = w, H = lines * 19, Text = about, Size = 13.5f, Ink = Second, Wrap = true });
-        return y + 29 + lines * 19 + 11;
+        float h = ReportPlan.High(lines, 13.5f);
+        t.Add(new Bx { Y = y + 28, W = w, H = h, Text = about, Size = 13.5f, Ink = Second, Wrap = true });
+        return y + 28 + h + 9;
     }
 
     // ---- the themes ----------------------------------------------------------------------------------------------------------------

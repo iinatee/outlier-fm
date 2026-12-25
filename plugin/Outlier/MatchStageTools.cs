@@ -23,7 +23,7 @@ internal static partial class MatchStage
     internal static void Button(Bx p, float x, float y, float w, float h, string s, string act, bool main)
     {
         if (act != null) { MatchDayPlan.Press(p, x, y, w, h, s, act, main); return; }
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 }); T(b, 0, (h - 22) / 2, w - 2, s, 14, 0x74818Eu, true, 0);
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 }); T(b, 0, (h - 22) / 2, w - 2, s, 14, Olr.Mute, true, 0);
     }
     internal static string Pos(NowMan m) => NowRule.Place(m.Pos);
 

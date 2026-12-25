@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 294_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 306_000,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -37,7 +37,7 @@ BUDGET = {
                                       # contract and transfer talks as one sheet: 10.5 KB; 0.10.14, the same pages put
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
                                       # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
-                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 25 KB of
+                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 39 KB of
                                       # colour themes in one sheet, which only the root element is ever checked against)
     'sheet_bytes_each': 40_000,       # any one sheet
     'selectors_total': 1_600,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the

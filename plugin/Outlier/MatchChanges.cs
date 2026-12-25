@@ -68,7 +68,7 @@ internal static class MatchChanges
         var count = foot.Q("OlrChangeCount", (string)null)?.TryCast<Label>(); var list = foot.Q("OlrChangeList", (string)null)?.TryCast<Label>();
         if (count == null || list == null)
         {
-            count = KeyFindings.Lbl(foot, "", 14f, Color.white, true); count.name = "OlrChangeCount"; list = KeyFindings.Lbl(foot, "", 14f, KeyFindings.Hex(0xA9B4C0)); list.name = "OlrChangeList";
+            count = KeyFindings.Lbl(foot, "", 14f, Color.white, true); count.name = "OlrChangeCount"; list = KeyFindings.Lbl(foot, "", 14f, KeyFindings.Hex(Olr.Soft)); list.name = "OlrChangeList";
             count.style.marginRight = 12; count.style.flexShrink = 0; count.style.whiteSpace = WhiteSpace.NoWrap; list.style.whiteSpace = WhiteSpace.NoWrap;
             list.PlaceBehind(still); count.PlaceBehind(list);
         }

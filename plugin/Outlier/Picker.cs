@@ -308,7 +308,8 @@ internal static class Picker
     private static Color SecLine => KeyFindings.Hex(Olr.Rule);
     private static Color OnBg => new(0f, 0f, 0f, 0f); private static Color OnHotBg => KeyFindings.Hex(Olr.Bar);
     private static Color OffBg => new(0f, 0f, 0f, 0f); private static Color OffHotBg => KeyFindings.Hex(Olr.Bar);
-    private static Color OnText => KeyFindings.Hex(Olr.Text); private static Color OffText => KeyFindings.Hex(Olr.Mute); private static Color OffHotText => KeyFindings.Hex(0xBAC3CF); private static Color DimText => KeyFindings.Hex(Olr.EdgeStrong);
+    private static Color OnText => KeyFindings.Hex(Olr.Text); private static Color OffText => KeyFindings.Hex(Olr.Mute); private static Color OffHotText => KeyFindings.Hex(Olr.Second);
+    private static Color DimText => KeyFindings.Hex(Olr.EdgeStrong);
     private static Color Ring => KeyFindings.Hex(Olr.EdgeStrong); private static Color HotRing => KeyFindings.Hex(Olr.Mute); private static Color DimRing => KeyFindings.Hex(Olr.Rule);
     private static Color Sky => KeyFindings.Hex(0x3CC4F5); private static Color TickCol => KeyFindings.Hex(Olr.Well);
     private static Color HeadCol => KeyFindings.Hex(Olr.Mute); private static Color CountCol => KeyFindings.Hex(Olr.Second);

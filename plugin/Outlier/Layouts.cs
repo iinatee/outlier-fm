@@ -130,7 +130,7 @@ internal static class Layouts
                 var es = e.style;
                 es.position = Position.Absolute;
                 es.left = p.X * PicW / 100; es.top = p.Y * PicH / 44; es.width = p.W * PicW / 100; es.height = p.H * PicH / 44;
-                es.backgroundColor = p.How == 2 ? (on ? Mark : Hex(0x6F86A3)) : p.How == 1 ? Hex(Olr.Picked) : Hex(Olr.Bar);
+                es.backgroundColor = p.How == 2 ? (on ? Mark : Hex(Olr.MainEdge)) : p.How == 1 ? Hex(Olr.Picked) : Hex(Olr.Bar);
                 Radius(e, 2);
                 pic.Add(e);
             }

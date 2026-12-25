@@ -13,7 +13,7 @@
 .zone-map-bar-intensity-6.zone-map-bar-intensity-6.zone-map-bar-intensity-6 { background-color: var(--olr-band-good-a26); }
 .zone-map-bar-intensity-7.zone-map-bar-intensity-7.zone-map-bar-intensity-7 { background-color: var(--olr-band-top-a26); }
 .zone-map-bar-intensity-8.zone-map-bar-intensity-8.zone-map-bar-intensity-8 { background-color: var(--olr-band-top-a40); }
-.zonemap-label-background.zonemap-label-background.zonemap-label-background { background-color: rgb(15, 21, 29); }
+.zonemap-label-background.zonemap-label-background.zonemap-label-background { background-color: var(--olr-deep); }
 
 /* Goal Analysis, Positions boxes. */
 .team-report-goal-analysis-positions-item-goals-scoring.team-report-goal-analysis-positions-item-goals-scoring.team-report-goal-analysis-positions-item-goals-scoring {
@@ -29,8 +29,8 @@
     border-radius: 4px;
 }
 .team-report-goal-analysis-positions-item-no-goals.team-report-goal-analysis-positions-item-no-goals.team-report-goal-analysis-positions-item-no-goals {
-    background-color: rgb(20, 27, 36);
-    border-color: rgb(43, 54, 68);
+    background-color: var(--olr-base);
+    border-color: var(--olr-panel-edge);
     border-width: 1px;
     border-radius: 4px;
 }
@@ -38,15 +38,15 @@
 /* Goal Areas and shot maps. */
 .data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data.data_display-graph-shotmap-data-type-data { background-color: var(--olr-band-good-a26); }
 .data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent.data_display-graph-shotmap-data-type-data-opponent { background-color: var(--olr-band-low-a26); }
-.data_display-graph-shotmap-data.data_display-graph-shotmap-data.data_display-graph-shotmap-data { border-color: rgb(62, 76, 94); }
-.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout { border-color: rgb(62, 76, 94); }
+.data_display-graph-shotmap-data.data_display-graph-shotmap-data.data_display-graph-shotmap-data { border-color: var(--olr-border-strong); }
+.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout.data-display-data_display-graph-shotmap-layout { border-color: var(--olr-border-strong); }
 .shot-map-string.body-language-very-positive-text-colour.body-language-very-positive-text-colour.body-language-very-positive-text-colour { color: var(--olr-band-good); }
 .shot-map-string.general-performance-much-worse.general-performance-much-worse.general-performance-much-worse { color: var(--olr-band-low); }
 
 /* Formation Analysis: clear-cut chances for / against. */
 #ip-data-text { color: var(--olr-band-good); }
 #oop-data-text { color: var(--olr-band-low); }
-.team-report-formation-circle.team-report-formation-circle.team-report-formation-circle { background-color: rgb(169, 179, 192); }
+.team-report-formation-circle.team-report-formation-circle.team-report-formation-circle { background-color: var(--olr-soft); }
 
 /* Set Pieces routine pie chart and legend. */
 .pie-chart-set-piece-colours.pie-chart-set-piece-colours.pie-chart-set-piece-colours {
@@ -60,8 +60,8 @@
 
 /* Expanded scatter popup dots (same as the inline scatter tiles). */
 .scatter-graph-block-circle.scatter-graph-block-circle.scatter-graph-block-circle {
-    background-color: rgb(107, 119, 135);
-    border-color: rgb(29, 38, 50);
+    background-color: var(--olr-muted);
+    border-color: var(--olr-raised);
     border-width: 1px;
     width: 12px;
     height: 12px;

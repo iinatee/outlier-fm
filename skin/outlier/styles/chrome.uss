@@ -18,10 +18,10 @@
     background-color: var(--olr-deep);
 }
 
-/* HT/FT reports draw over the live 3D stadium: near-opaque frame, stadium tint cleared (from matchday.uss, A1214-G01) */
+/* HT/FT reports draw over the live 3D stadium: opaque frame, stadium tint cleared (from matchday.uss, A1214-G01) */
 #HalfTimeReport #Card-frame,
 #FullTimeReport #Card-frame {
-    background-color: rgba(11, 16, 22, 0.97);
+    background-color: var(--olr-deep);
     -unity-background-image-tint-color: rgba(0, 0, 0, 0);
 }
 
@@ -42,7 +42,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(26, 34, 45, 0.6);
+    background-color: var(--olr-over-2);
 }
 
 /* L13 Team Selection: club band at the veil's 40% over the dark bar */
@@ -97,23 +97,31 @@
     height: auto;
 }
 
-.olr-bar-club .nav-on-light {
+.olr-bar-club .nav-on-light.nav-on-light.nav-on-light {
     --olr-text: #12161B;
     --olr-soft: #2B3138;
     --olr-muted: #3E454D;
     --olr-accent: #12161B;
+    --olr-base: rgba(255, 255, 255, 0.28);
     --olr-raised-2: rgba(255, 255, 255, 0.28);
+    --olr-over-2: rgba(255, 255, 255, 0.28);
+    --olr-fill-8: rgba(255, 255, 255, 0.25);
+    --olr-border: rgba(0, 0, 0, 0.25);
     --olr-hover-soft: rgba(255, 255, 255, 0.45);
     --olr-border-strong: rgba(0, 0, 0, 0.35);
     --olr-line: rgba(0, 0, 0, 0.25);
 }
 
-.olr-bar-club .nav-on-dark {
+.olr-bar-club .nav-on-dark.nav-on-dark.nav-on-dark {
     --olr-text: #FFFFFF;
     --olr-soft: #E3E8EE;
     --olr-muted: #D0D6DD;
     --olr-accent: #FFFFFF;
+    --olr-base: rgba(0, 0, 0, 0.3);
     --olr-raised-2: rgba(0, 0, 0, 0.3);
+    --olr-over-2: rgba(0, 0, 0, 0.3);
+    --olr-fill-8: rgba(0, 0, 0, 0.2);
+    --olr-border: rgba(255, 255, 255, 0.25);
     --olr-hover-soft: rgba(0, 0, 0, 0.45);
     --olr-border-strong: rgba(255, 255, 255, 0.35);
     --olr-line: rgba(255, 255, 255, 0.25);
@@ -486,10 +494,10 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 #BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button,
 #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
     height: 24px;
-    background-color: rgba(29, 38, 50, 0.55);
+    background-color: var(--olr-over-2);
     border-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 5px;
+    border-radius: 6px;
     padding-left: 4px;
     padding-right: 4px;
     margin-left: 1px;
@@ -532,7 +540,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 
 /* ---- Navigation tiles (Nathan 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
 .olr-nav-main.olr-nav-main {
-    background-color: #25303E;        /* a step above the header bar (--olr-raised) */
+    background-color: var(--olr-raised-2);        /* a step above the header bar (--olr-raised) */
     border-width: 1px;
     border-color: var(--olr-border-strong);
     border-radius: 6px;
@@ -558,10 +566,10 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     height: 24px;          /* FM's own, set in the template until 0.17 (navigation.py, tab_line) */
     min-height: 24px;
     max-height: 24px;
-    background-color: rgba(29, 38, 50, 0.55);
+    background-color: var(--olr-over-2);
     border-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 5px;
+    border-radius: 6px;
     padding-left: 8px;     /* A1214-L10 */
     padding-right: 8px;
     margin-left: 1px;
