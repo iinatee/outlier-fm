@@ -274,7 +274,7 @@ internal sealed class ClubView
         Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
-        if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic);
+        if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic).Append('/').Append(b.Shirt.Dye?[2] ?? 0);
         if (b.Sig != null && (b.Live == null || b.Draw == null)) s.Append('g').Append(b.Sig);
         if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
         if (b.Do != null) s.Append('d').Append(b.Do);
@@ -457,7 +457,7 @@ internal sealed class ClubView
         e.Add(i);
         static Color32 C(uint c) => new((byte)(c >> 16), (byte)(c >> 8), (byte)c, 255);
         if (k.Dye is { Length: 3 } d) i.SetupImageRecolouring(C(d[0]), C(d[1]), C(d[2])); else i.ClearRecolouring();
-        i.SetImage(k.Pic, null);
+        i.SetImage(k.Pic, k.Made as Il2CppSystem.Object);
     }
 
     private void Lit(Tile t, VisualElement e, Bx b)

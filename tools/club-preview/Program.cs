@@ -60,7 +60,8 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
     if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
     if (b.Icon != null) o.Append("<svg class=hi viewBox='0 0 16 22' fill='#9AA6B5'><circle cx='8' cy='7' r='3.2'/><path d='M2 16.5c0-3.3 2.500-5 6-5s6 1.700 6 5z'/></svg>");
-    if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
+    if (b.Shirt is { Pic: not null } own) o.Append($"<img class=c src='{pics}/{own.Pic}.png'>");
+    else if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Stars.Known) for (int i = 0; i < 5; i++) o.Append($"<svg class=star style='position:absolute;left:{i * 14}px;top:0' width=16 height=16 viewBox='0 0 16 16'>{Look.Star(b.Stars.Class(i))}</svg>");
     if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#7EA3CC" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#202B38")};border-radius:4px'><span style='text-align:center;font-size:15.5px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
     if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }

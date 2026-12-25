@@ -23,10 +23,10 @@ internal static class ClubPlan
     internal static Bx Build(ClubFacts f, float w, float h)
     {
         var page = new Bx { W = w, H = h };
-        Banner(page, f, w);
         float y = 124, low = h - 14, top = (float)Math.Round((low - y - Gap) * 0.516f), y2 = y + top + Gap, bottom = low - y2;
         // (beside the main page list the page is 2,061 wide: the side tiles give some of their room, or the two pitches would lose all of it)
         float give = Math.Clamp((2250 - w) / 190, 0, 1), c1 = SideX, w1 = 430 - 32 * give, w3 = 456 - 24 * give, x4 = w - SideX - w3, x3 = x4 - Gap - w3, x2 = c1 + w1 + Gap, w2 = x3 - Gap - x2;
+        Banner(page, f, w, x4, w3);
         Season(page, f, c1, y, w1, top);
         People(page, f, c1, y2, w1, bottom);
         float news = 119;
@@ -43,7 +43,7 @@ internal static class ClubPlan
 
     // ---- the club, over the page's whole width -----------------------------------------------------------------------------
 
-    private static void Banner(Bx page, ClubFacts f, float w)
+    private static void Banner(Bx page, ClubFacts f, float w, float x4, float w3)
     {
         var b = page.Add(new Bx { Key = "banner", W = w, H = 112, Fill = HomePlan.Ground });
         float big = Wide(f.Club.Name, 26, true) + 4, under = (f.Nation.Is ? 42 + Wide(f.Nation.Name, 14) : 0) + (f.Founded != "" ? Wide("Founded " + f.Founded, 14) + 4 : 0);
@@ -60,37 +60,54 @@ internal static class ClubPlan
             x += 28 + Wide(f.Nation.Name, 14) + 14;
         }
         if (f.Founded != "") T(b, x, 65, 150, "Founded " + f.Founded, 14, 0xD6DBE1);
-        // the kits at the right, the facts between
-        float right = w - 22;
-        string[] names = { "Home", "Away", "Third" };
-        for (int i = 2; i >= 0; i--)
-        {
-            var k = f.Kits[i];
-            if (k == null) continue;
-            b.Add(new Bx { X = right - 58, Y = 15, W = 58, H = 58, Shirt = k });
-            T(b, right - 68, 77, 78, names[i], 12, Soft, false, 0);
-            right -= 80;
-        }
+        // 0.29 (Nathan 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
+        // last column, the facts spread evenly in a frame over what is between them and the club
+        float right = Kits(b, f, x4, w3, w - SideX) - 12;
         if (f.Home)
         {
-            const string way = "Board, staff and finances";
-            float bw = Wide(way, 13, true) + 28;
-            var go = b.Add(new Bx { X = right - bw, Y = 38, W = bw, H = 34, Edge = Edge, Fill = Bar, Round = 6, Do = "fm", Lit = true });
-            T(go, 0, 7, bw - 2, way, 13, White, true, 0);
-            right -= bw + 20;
+            float bw = Wide("staff and finances", 13, true) + 32;
+            var go = b.Add(new Bx { X = right - bw, Y = 8, W = bw, H = 96, Edge = Edge, Fill = Bar, Round = 6, Do = "fm", Lit = true });
+            T(go, 0, 29, bw - 2, "Board,", 13, White, true, 0); T(go, 0, 48, bw - 2, "staff and finances", 13, White, true, 0);
+            right -= bw + 12;
         }
-        float at = field + HomePlan.Rim + 5, free = right - 20 - at;
-        var facts = new[] { ("Status", f.Status), ("Reputation", f.Reputation), ("Finances", f.Finances), ("Squad personality", f.Mood), ("Stadium", f.Ground), ("Capacity", f.Holds) }
-            .Select(q => (q.Item1, Text: Or(q.Item2), W: Math.Max(Wide(q.Item1, 12), Wide(Or(q.Item2), 15)) + 50)).ToList();
+        float from = field + HomePlan.Rim + 12, free = right - from;
+        b.Add(new Bx { X = from, Y = 8, W = free, H = 96, Fill = Tile, Edge = Edge, EdgeA = 0.75f, Round = 6 });
+        var told = new[] { ("Status", f.Status), ("Reputation", f.Reputation), ("Finances", f.Finances), ("Squad personality", f.Mood), ("Stadium", f.Ground), ("Capacity", f.Holds) };
+        float size = 16;
+        List<(string What, string Text, float W)> Sized() => told.Select(q => (q.Item1, Or(q.Item2), Math.Max(Wide(q.Item1, 12), Wide(Or(q.Item2), size)) * 1.05f + 4)).ToList();
+        var facts = Sized();
+        if (facts.Sum(q => q.W + 26) > free) { size = 15; facts = Sized(); }
         // a long name takes the room of the last of them
-        while (facts.Count > 1 && facts.Sum(q => q.W) > free) facts.RemoveAt(facts.Count - 1);
+        while (facts.Count > 1 && facts.Sum(q => q.W + 22) > free) facts.RemoveAt(facts.Count - 1);
+        float air = (free - facts.Sum(q => q.W)) / facts.Count, at = from;
         foreach (var (what, text, fw) in facts)
         {
-            if (at > field + HomePlan.Rim + 6) b.Add(new Bx { X = at, Y = 33, W = 1, H = 46, Fill = Line, FillA = 0.14f });
-            T(b, at + 25, 33, fw - 28, what, 12, Soft);
-            T(b, at + 25, 53, fw - 28, text, 15, Txt);
-            at += fw;
+            if (at > from) b.Add(new Bx { X = (float)Math.Round(at), Y = 30, W = 1, H = 52, Fill = Line, FillA = 0.14f });
+            T(b, at + air / 2, 35, fw, what, 12, Soft);
+            T(b, at + air / 2, 55, fw, text, size, Txt);
+            at += fw + air;
         }
+    }
+
+    // A frame for each kit, together as wide as the column under them: the shirt close up, so that its badge and sponsor can be read (Nathan
+    // 25 Dec 12:24, "B: Close-up of the shirts"), cut off by its name. Lighter than the header: a black third shirt was hardly seen on it.
+    // Gives back where they begin.
+    private static float Kits(Bx b, ClubFacts f, float x, float w, float end)
+    {
+        string[] names = { "Home", "Away", "Third" };
+        var kits = names.Select((n, i) => (Name: n, Kit: f.Kits[i])).Where(k => k.Kit != null).ToList();
+        if (kits.Count == 0) return end + 12;
+        const float apart = 8;
+        float each = kits.Count == 1 ? 212 : (w - apart * (kits.Count - 1)) / kits.Count, from = end - each * kits.Count - apart * (kits.Count - 1);
+        for (int i = 0; i < kits.Count; i++)
+        {
+            var p = b.Add(new Bx { X = from + i * (each + apart), Y = 8, W = each, H = 96, Fill = 0x243040, Round = 6, Clip = true });
+            float size = kits[i].Kit.Pic != null ? 130 : 68;            // Outlier's own shirt has nothing on it to read: whole
+            p.Add(new Bx { X = (float)Math.Round((each - size) / 2), Y = kits[i].Kit.Pic != null ? 2 : 4, W = size, H = size, Shirt = kits[i].Kit });
+            p.Add(new Bx { Y = 74, W = each, H = 22, Fill = Bar });
+            T(p, 0, 76, each, kits[i].Name, 12, Txt, false, 0);
+        }
+        return from;
     }
 
     // ---- the season -----------------------------------------------------------------------------------------------------------

@@ -25,7 +25,7 @@ public class ClubPlanTests
     {
         int n = 0;
         foreach (var (name, page) in Clubs.Pages(w, h)) { Inside(name, page, page.W, page.H); n++; }
-        Assert.Equal(12, n);
+        Assert.Equal(17, n);
         void Inside(string at, Bx b, float iw, float ih)
         {
             foreach (var k in (b.Clip ? null : b.Kids) ?? new())
@@ -220,6 +220,49 @@ public class ClubPlanTests
         Assert.Equal(new byte[] { 0xF2, 0xCF, 0x1D, 255 }, o[8..12]);    // the top row is the last
         Assert.Equal(new byte[] { 0x15, 0x18, 0x1C, 255 }, o[12..16]);
         Assert.Equal(0, o[7]);
+    }
+
+    [Fact]
+    public void AKitHasFmsPictureOnlyWithItsColoursAndOnlyIfItLoads()
+    {
+        var none = new HashSet<string>();
+        Assert.Null(Kit.Of(1, null, null, "liv", false, null, none));                                 // no colours yet: nothing to fall back on
+        var k = Kit.Of(1, 2, null, "liv", false, null, none);
+        Assert.Equal(("liv", 1u, 2u), (k.Pic, k.Back, k.Fore)); Assert.Null(k.Dye);
+        Assert.Equal(new uint[] { 1, 2, 3 }, Kit.Of(1, 2, 3, "g", true, null, none).Dye);
+        Assert.Equal(new uint[] { 1, 2, 2 }, Kit.Of(1, 2, null, "g", true, null, none).Dye);          // FM didn't say its outline
+        foreach (var pic in new[] { null, "", "gone" }) Assert.Null(Kit.Of(1, 2, 3, pic, true, new object(), new HashSet<string> { "gone" }).Pic);
+        Assert.NotNull(Kit.Of(1, 2, 3, "g", true, new object(), none).Made);
+    }
+
+    // ---- the page's header (0.29) ------------------------------------------------------------------------------------------------
+
+    public static IEnumerable<object[]> Headers() =>
+        from who in new[] { "big", "small", "long", "liverpool", "new", "unanswered" } from w in new[] { 1980f, 2061.5f, 2257.5f, 2400f } from home in new[] { true, false } from kits in new[] { 0, 1, 2, 3 } select new object[] { who, w, home, kits };
+
+    [Theory, MemberData(nameof(Headers))]
+    public void TheHeadersFramesFillItsWidthWithoutTouching(string who, float w, bool home, int kits)
+    {
+        var f = who switch { "big" => Clubs.Big(), "small" => Clubs.Small(), "long" => Clubs.Long(), "liverpool" => Clubs.Liverpool(), "new" => new ClubFacts(), _ => Clubs.Unanswered() };
+        f.Home = home; f.Links = !home;
+        for (int i = 0; i < 3; i++) f.Kits[i] = i < kits ? new Kit { Back = 1, Fore = 2 } : null;
+        var page = ClubPlan.Build(f, w, 889f); var b = page.Kids.Single(k => k.Key == "banner"); var deals = page.Kids.Single(k => k.Key == "transfers");
+        var frames = b.Kids.Where(k => k.Y == 8 && k.H == 96).OrderBy(k => k.X).ToList();
+        Assert.Equal(1 + (home ? 1 : 0) + kits, frames.Count);
+        for (int i = 1; i < frames.Count; i++) Assert.InRange(frames[i].X - frames[i - 1].X - frames[i - 1].W, 7.5f, 12.5f);        // no empty stretch between two of them
+        Assert.Equal(deals.X + deals.W, frames[^1].X + frames[^1].W, 0.6f);                                                             // up to the page's right edge
+        if (kits > 1) Assert.Equal(deals.X, frames[^kits].X, 0.6f);                                                                     // the kits over the page's last column
+        var facts = frames[0];
+        Assert.True(facts.W > 200, $"facts {facts.W}");
+        var said = b.Kids.Where(k => k.Text != null && k.X > facts.X).ToList();
+        Assert.NotEmpty(said);
+        foreach (var t in said)
+        {
+            Assert.True(t.W >= Sheet.Wide(t.Text, t.Size), t.Text);                                                                  // never cut
+            Assert.True(t.X >= facts.X + 10 && t.X + t.W <= facts.X + facts.W - 10, $"{t.Text}: {t.X}..{t.X + t.W} in {facts.X}..{facts.X + facts.W}");
+        }
+        foreach (var row in said.GroupBy(t => t.Y)) { var l = row.OrderBy(t => t.X).ToList(); for (int i = 1; i < l.Count; i++) Assert.True(l[i].X - l[i - 1].X - l[i - 1].W > 20, l[i].Text); }
+        if (home) Assert.Single(b.Kids, k => k.Do == "fm");
     }
 
     // ---- the first team (0.10.23) ------------------------------------------------------------------------------------------------

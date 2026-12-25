@@ -11,6 +11,11 @@ internal static class Clubs
     internal static IEnumerable<(string, Bx)> Pages(float w = 2257.5f, float h = 859.7f)
     {
         foreach (var (n, f) in new[] { ("big", Big()), ("small", Small()), ("long", Long()), ("new", new ClubFacts { GamesIn = true, TableIn = true, NewsIn = true }), ("unanswered", Unanswered()) }) { yield return ("club-" + n, ClubPlan.Build(f, w, h)); }
+        yield return ("hd-liverpool", ClubPlan.Build(Liverpool(), w, h));
+        var hd = Liverpool(); foreach (var k in hd.Kits) k.Pic = null; yield return ("hd-drawn", ClubPlan.Build(hd, w, h));
+        hd = Big(); hd.Home = true; hd.Mood = "Very Determined"; hd.Kits[0].Pic = "k_roda_home"; hd.Kits[1].Pic = "k_roda_away"; hd.Kits[2] = null; yield return ("hd-roda", ClubPlan.Build(hd, w, h));
+        hd = Long(); hd.Home = true; hd.Links = false; yield return ("hd-long", ClubPlan.Build(hd, w, h));
+        hd = Liverpool(); hd.Kits = new Kit[3]; yield return ("hd-none", ClubPlan.Build(hd, w, h));
         var e = Big(); e.Chosen = true; e.ExpectedIn = true; yield return ("club-expected", ClubPlan.Build(e, w, h));
         // the same places with the ball and without, as Roda's own tactic has them
         var q = Big(); foreach (var o in q.Played11.Men) o.Out = o.In; q.Played11.OutShape = q.Played11.InShape; yield return ("club-same", ClubPlan.Build(q, w, h));
@@ -65,6 +70,14 @@ internal static class Clubs
     {
         var at = new (int L, int P, int F)[] { (1, 18, 2), (2, 3, 1), (1, 14, 0), (1, 17, 0), (1, 16, 2), (2, 12, 0), (2, 16, 0), (2, 7, 0), (2, 4, 0), (2, 14, 0), (2, 2, 0), (2, 11, 0), (2, 7, 0), (2, 1, 1), (1, 1, 0), (1, 5, 0), (1, 5, 0), (1, 5, 0), (1, 2, 0), (1, 1, 0) };
         return at.Select((q, i) => new LeagueYear { Level = q.L, Place = q.P, Fate = q.F, Teams = q.L == 1 ? 18 : 20, Year = $"{2013 + i}/{(14 + i) % 100:00}", Comp = q.L == 1 ? "Eredivisie" : "Keuken Kampioen Divisie", CompShort = q.L == 1 ? "ED" : "KKD" });
+    }
+
+    internal static ClubFacts Liverpool()
+    {
+        var f = Big();
+        f.Club = W("Liverpool", "c_liv"); f.Nation = W("England", "f_eng"); f.Founded = "1892"; f.Mood = "Very Determined"; f.Ground = "Anfield"; f.Holds = "61,276"; f.Colour = 0xD00027; f.Home = false; f.Links = true; f.Peers = "vs Premier League peers"; f.Played11.Said = "Beat Everton 2 - 0, 18 Sep";
+        f.Kits[0] = new Kit { Back = 0xA31F3D, Fore = 0xFFFFFF, Pic = "k_liv_home" }; f.Kits[1] = new Kit { Back = 0xFFFFFF, Fore = 0xA31F3D, Pic = "k_liv_away" }; f.Kits[2] = new Kit { Back = 0x050505, Fore = 0xBBBBBB, Pic = "k_liv_third" };
+        return f;
     }
 
     internal static ClubFacts Small()

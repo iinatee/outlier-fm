@@ -337,6 +337,7 @@ internal static class ClubPage
             _r.Built = _r.A.Version;
             Derive(_r);
             Stage.View.Show(ClubPlan.Build(_r.F, Stage.W, Stage.H));
+            _shirtsAt = now + ShirtBy;
         }
         long t0 = Stopwatch.GetTimestamp();
         bool done = Stage.View.Pump(_shown ? 1.5 : 12);
@@ -347,7 +348,9 @@ internal static class ClubPage
             if (_lessNotes++ < 6) Note($"FM gave no matches, table or team: asked once more in {Wait:0} s (not answered: {_r.A.Missing})");
             _againAt = now + Wait;
         }
+        if (done && _shown) ShirtsIn(_r, now);
         if (!done || _shown) return;
+        _shirtsAt = now + ShirtBy;
         _shown = true; _faults = 0;
         if (_pages++ < 8)
             Note($"shown {(now - _openedAt) * 1000:0} ms after FM's page ({(_r == _own && _r.Complete && _next != null ? "read ahead" : $"{_r.A.Count} asks")}, {Stage.View.Made} elements in {_making / 1000f:0.0} ms{(_held ? "" : ", in view")}; not answered: {_r.A.Missing})");
@@ -420,10 +423,12 @@ internal static class ClubPage
         string[] kits = { "KitHome", "KitAway", "KitThird" };
         for (int i = 0; i < 3; i++)
         {
-            int at = i; uint? back = null, fore = null;
-            void Set() { if (back is { } b && fore is { } g) f.Kits[at] = new Kit { Back = b, Fore = g }; }
+            int at = i; uint? back = null, fore = null, line = null; string pic = null; bool dyed = false; object made = null;
+            void Set() { if (Kit.Of(back, fore, line, pic, dyed, made, NoShirt) is { } k) f.Kits[at] = k; }
             a.Ask(c, $"MainTeam.{kits[i]}.BackgroundColour", v => { back = ClubAsk.Colour(v); Set(); });
             a.Ask(c, $"MainTeam.{kits[i]}.ForegroundColour", v => { fore = ClubAsk.Colour(v); Set(); });
+            a.Ask(c, $"MainTeam.{kits[i]}.OutlineColour", v => { line = ClubAsk.Colour(v); Set(); });
+            a.Ask(c, "MainTeam." + kits[i], v => { (pic, dyed, made) = Shirt(v, at); Set(); });
         }
         a.Text(c, "MediaPredictionText", s => f.Media = s);
         a.Num(c, "SeasonTicketHolders", n => f.Tickets = Sheet.N(n));
@@ -432,6 +437,51 @@ internal static class ClubPage
         a.Text(c, "YouthFacilityRating.Description", s => f.Youth = ClubRead.Facility(s));
         a.Text(c, "CorporateFacilityRating.Description", s => f.Business = ClubRead.Facility(s));
         ClubAsk.Honours(a, c, f.Honours, () => f.HonoursIn = true);
+    }
+
+    // 0.29 (Nathan 25 Dec 12:08, on 0.28: "we can use kits in game where available"): FM's own picture of a kit, named as FM's kit panels do
+    // (KitsBlock): the shirt's front, and the word for which it is. Read at once: FM can use the value for something else later.
+    private const FM.Graphics.GraphicsUtils.ResourceType Front = FM.Graphics.GraphicsUtils.ResourceType.Kit2DFront;
+    private static readonly string[] KitWords = { "home", "away", "third" };
+    private static readonly HashSet<string> NoShirt = new();       // pictures that did not load
+    private static int _shirtNotes;
+    private static (string, bool, object) Shirt(TypedValue v, int which)
+    {
+        try
+        {
+            var of = v == null ? null : SI.Bindable.BindableWidgetUtils.GetDynamicReference(v);
+            if (of == null) return default;
+            string id = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(of, Front, KitWords[which], false, out var made);
+            bool dyed = FM.UI.DatabaseObjectImageHelpers.RequiresRecolouring(of);
+            if (_shirtNotes++ < 9) Note($"{KitWords[which]} kit: {(string.IsNullOrEmpty(id) ? "FM names no picture" : "FM's picture " + id)}{(dyed ? ", dyed" : "")}{(made != null ? ", made by FM" : "")}");
+            return (id, dyed, made);
+        }
+        catch (Exception e)
+        {
+            if (_shirtNotes++ < 9) Note($"{KitWords[which]} kit's picture: {e.GetType().Name}: {Settings.FirstLine(e.Message)}");
+            return default;
+        }
+    }
+
+    // A picture of FM's that did not come: Outlier's shirt in its place
+    private const float ShirtBy = 2.5f;
+    private static float _shirtsAt = -1f;           // when the shirts shown are looked at; under 0: they have been
+    private static void ShirtsIn(Reading r, float now)
+    {
+        if (_shirtsAt < 0 || now < _shirtsAt) return;
+        _shirtsAt = -1f;
+        bool lost = false;
+        var all = UQueryExtensions.Query(Stage.View.Root, ClubView.ShirtName, (string)null).ToList();
+        for (int n = 0; n < all.Count; n++)
+        {
+            var i = all[n]?.TryCast<SI.UI.Image>();
+            if (i == null || i.image != null || i.sprite != null || string.IsNullOrEmpty(i.m_imageAddressableID)) continue;
+            NoShirt.Add(i.m_imageAddressableID); lost = true;
+        }
+        if (!lost) return;
+        for (int k = 0; k < 3; k++) if (r.F.Kits[k] is { Pic: not null } x && NoShirt.Contains(x.Pic)) r.F.Kits[k] = new Kit { Back = x.Back, Fore = x.Fore };
+        if (_shirtNotes++ < 12) Note("FM's picture of a kit did not load: Outlier's drawn");
+        r.Built = -1;
     }
 
     // What needs the team and the season

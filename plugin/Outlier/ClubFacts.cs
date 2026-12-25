@@ -9,8 +9,20 @@ namespace Outlier;
 // 0.10.16: what a club's page and its history show, as read from FM (ClubPage, ClubHistory), and the reading of FM's own texts and
 // numbers. Anything FM doesn't say stays as it is here: NaN, 0 or "". No Unity or FM types (tests: ClubPlanTests.cs).
 
-// Pic: FM's own picture of the shirt (its name, and the three colours FM dyes it in, where it does); without one it is Outlier's shirt
-internal sealed class Kit { public uint Back, Fore; public string Pic; public uint[] Dye; }
+// Pic: FM's own picture of the shirt (its name, the three colours FM dyes it in, where it does, and what FM makes the picture from, where it
+// makes one); without one it is Outlier's shirt
+internal sealed class Kit
+{
+    public uint Back, Fore; public string Pic; public uint[] Dye; public object Made;
+
+    // As its answers come, in any order: nothing before both colours are there, for Outlier's shirt needs them if FM's picture doesn't load
+    internal static Kit Of(uint? back, uint? fore, uint? line, string pic, bool dyed, object made, ICollection<string> missing)
+    {
+        if (back is not { } b || fore is not { } g) return null;
+        if (string.IsNullOrEmpty(pic) || missing.Contains(pic)) return new Kit { Back = b, Fore = g };
+        return new Kit { Back = b, Fore = g, Pic = pic, Dye = dyed ? new[] { b, g, line ?? g } : null, Made = made };
+    }
+}
 
 internal sealed class Game
 {
