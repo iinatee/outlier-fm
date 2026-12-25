@@ -13,6 +13,7 @@ Nathan on 0.32: "Better, tidying needed, and it should be clearer what each tact
 - **Formations**: five in a row, each with how many of its positions somebody in the squad plays, which have nobody, and in step 3 how many players change position for it (`TacticSetupRule.Fit`, `Moves`).
 - **Before a formation is chosen** the box at the right shows the first recommended one with the squad in it, marked "Recommended, not selected".
 - 3-4-3 DM Narrow (FM's number 63) has its places.
+
 ## 25 Dec 2026: Staff Responsibilities, both tabs (NOT YET SEEN IN GAME)
 
 Nathan on 0.32: "overview is AWFUL and so unclear". Drawn (Fm Skin/screens/staff-responsibilities/v1), "Build it as drawn".
