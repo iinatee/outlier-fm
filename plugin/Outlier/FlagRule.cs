@@ -11,6 +11,7 @@ namespace Outlier;
 internal static class FlagRule
 {
     internal const float RowH = 20, Size = 13, TitleSize = 14, Badge = 44, Gap = 8;      // Badge: FM's own with the space after it
+    internal const float Between = 3, Most = 6;          // the space between two badges, at the least and at the most (Nathan 25 Dec: "The icons shouldn't touch")
 
     // Text: what stands beside the title, "" for nothing. Under: below the title, across the row. Lines: of the whole row. Whole: nothing FM
     // says is left out; otherwise the hint under the mouse has it
@@ -46,6 +47,27 @@ internal static class FlagRule
         return (says, list.Distinct().ToList());
     }
 
+    // whether the reason only says the title again ("Language Course": "Is taking a language course")
+    private static readonly HashSet<string> Small = new(StringComparer.OrdinalIgnoreCase) { "a", "an", "the", "this", "player", "he", "she", "they", "is", "are", "has", "have", "been", "be", "for", "on", "to", "in", "taking", "needs", "wants", "currently" };
+    internal static bool Again(string title, string lead)
+    {
+        static IEnumerable<string> Of(string s) => Regex.Matches((s ?? "").ToLowerInvariant(), @"[\p{L}\p{N}]+").Select(m => m.Value);
+        var said = Of(title).ToHashSet();
+        return lead != "" && Of(lead).All(w => said.Contains(w) || Small.Contains(w));
+    }
+
+    // an injury in as few words as there is room for: what and how long, then how long
+    internal static string[] Injury(string what, string time)
+    {
+        what = Regex.Replace(ProConRule.Plain(what).Trim(Ends), "^(an?|the) ", "", RegexOptions.IgnoreCase); time = ProConRule.Plain(time).Trim(Ends);
+        if (what.Length > 1) what = char.ToUpperInvariant(what[0]) + what.Substring(1);
+        return new[] { what != "" && time != "" ? $"{what}, {time}" : "", time != "" ? "Out for " + time : what, time }.Where(q => q != "").ToArray();
+    }
+
+    // how many lines there are for n badges in so many rows, and the space between those rows
+    private static int Lines(float high, int rows) => Math.Max(1, (int)Math.Floor((high + 1 - Between * Math.Max(0, rows - 1)) / RowH));
+    internal static float Space(float high, int rows, int lines) => rows < 2 ? 0 : Math.Clamp((float)Math.Floor((high - lines * RowH) / (rows - 1)), Between, Most);
+
     // as much of the list as goes into so many lines
     private static (string Text, bool Whole) Say(string lead, List<string> list, float wide, int lines)
     {
@@ -61,8 +83,15 @@ internal static class FlagRule
         return Fits(few) ? (few, false) : ("", false);
     }
 
-    private static Row Of(string title, string lead, List<string> list, float wide, int lines)
+    // brief: other words for the reason, the best first, each said whole or not at all
+    private static Row Of(string title, string lead, List<string> list, string[] brief, float wide, int lines)
     {
+        if (brief is { Length: > 0 })
+        {
+            Row last = default;
+            foreach (string s in brief) { last = Of(title, s, new(), null, wide, lines); if (last.Text != "") return last with { Whole = s == brief[0] }; }
+            return last;
+        }
         if (lead == "" && list.Count == 0) return new Row(true, "", false, 1, true);
         float room = wide - Badge, beside = room - Sheet.Wide(title, TitleSize) - Gap;
         var a = beside < 60 ? (Text: "", Whole: false) : Say(lead, list, beside, lines);
@@ -73,28 +102,31 @@ internal static class FlagRule
     }
 
     // Cols: 1, each on a row of its own; 2, two beside each other, titles only; 0, more than have room for words: the badges side by side
-    internal static (int Cols, List<Row> Rows) Lay(List<(string Title, string Reason)> all, float wide, float high)
+    internal static (int Cols, List<Row> Rows) Lay(List<(string Title, string Reason)> all, float wide, float high) => Lay(all.Select(q => (q.Title, q.Reason, (string[])null)).ToList(), wide, high);
+    internal static (int Cols, List<Row> Rows) Lay(List<(string Title, string Reason, string[] Brief)> all, float wide, float high)
     {
-        int n = all.Count, lines = Math.Max(1, (int)Math.Floor((high + 1) / RowH));
+        int n = all.Count, lines = Lines(high, n);
         if (n == 0) return (1, new());
         if (n > lines)
         {
             float half = wide / 2;
-            bool two = (n + 1) / 2 <= lines && all.All(q => Sheet.Wide(ProConRule.Plain(q.Title), TitleSize) <= half - Badge - 4);
+            bool two = (n + 1) / 2 <= Lines(high, (n + 1) / 2) && all.All(q => Sheet.Wide(ProConRule.Plain(q.Title), TitleSize) <= half - Badge - 4);
             return (two ? 2 : 0, all.Select(q => { var (lead, list) = Parts(q.Title, q.Reason); return new Row(two, "", false, 1, two && lead == "" && list.Count == 0); }).ToList());
         }
-        var parts = all.Select(q => (Title: ProConRule.Plain(q.Title), P: Parts(q.Title, q.Reason))).ToList();
-        var rows = parts.Select(q => Of(q.Title, q.P.Lead, q.P.List, wide, 1)).ToList();
-        // the lines that are left go to the first that says more with them
-        for (int left = lines - n; left > 0;)
+        var parts = all.Select(q => (Title: ProConRule.Plain(q.Title), P: Parts(q.Title, q.Reason), q.Brief)).ToList();
+        var rows = parts.Select(q => Of(q.Title, q.P.Lead, q.P.List, q.Brief, wide, 1)).ToList();
+        // the lines that are left go to the first that says more with them, and only then to one that says its title again
+        bool Same(int i) => parts[i].P.List.Count == 0 && !(parts[i].Brief is { Length: > 0 }) && Again(parts[i].Title, parts[i].P.Lead);
+        int left = lines - n;
+        foreach (bool again in new[] { false, true }) while (left > 0)
         {
             bool gave = false;
             for (int i = 0; i < n && left > 0 && !gave; i++)
             {
-                if (rows[i].Whole) continue;
+                if (rows[i].Whole || Same(i) != again) continue;
                 for (int more = 1; more <= left && !gave; more++)
                 {
-                    var q = Of(parts[i].Title, parts[i].P.Lead, parts[i].P.List, wide, rows[i].Lines + more);
+                    var q = Of(parts[i].Title, parts[i].P.Lead, parts[i].P.List, parts[i].Brief, wide, rows[i].Lines + more);
                     if (q.Text == rows[i].Text || !q.Whole && q.Text.Length <= rows[i].Text.Length) continue;
                     left -= q.Lines - rows[i].Lines; rows[i] = q; gave = true;
                 }
