@@ -97,7 +97,7 @@ internal static class FlagRows
             }
         }
         if (list != null && cols != 1) { list.style.flexDirection = FlexDirection.Row; list.style.flexWrap = Wrap.Wrap; _wrapped = list; }
-        if (_notes++ < 6) Out.Line($"flagrows: {all.Count} badges in {wide:0} x {high:0}, {(cols == 1 ? "a row each" : cols == 2 ? "two beside each other" : "badges only")}, {rows.Count(q => !q.Whole)} with more under the mouse");
+        if (_notes++ < 6) Out.Line($"flagrows: {all.Count} badges in {wide:0} x {high:0}, {(cols == 1 ? "a row each" : cols == 2 ? "two beside each other" : "badges only")}, {rows.Count(q => !q.Whole)} with more under the mouse; FM's words: {string.Join(" | ", all.Select((q, i) => $"{q.Name} / {(q.Reason.Length > 120 ? q.Reason.Substring(0, 120) + "..." : q.Reason)} > {rows[i].Text}")).Replace("\r", "").Replace("\n", " ~ ")}");
     }
 
     // what holds all of the rows: the nearest element above the first that is above the second as well

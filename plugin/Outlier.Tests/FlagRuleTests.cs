@@ -47,7 +47,7 @@ public class FlagRuleTests
         var others = Of(("Injured", "Injured - Damaged cruciate knee ligaments, out for 7 to 9 months"), ("Asked about", ""), ("Transfer Listed", "Transfer listed at \u20ac45M"), ("International", "Away on international duty until 3 October"),
             ("Yellow Card Danger", "One booking away from a suspension"), ("Unhappy", "Unhappy with the state of the squad and wants to leave"), ("Not Registered", "Not registered for the Champions League"), ("Unmatched Fitness", ""), ("Out of Contract", "His contract ends in June"));
         foreach (float w in new[] { Wide, Narrow })
-            foreach (float h in new[] { 22f, 42f, 60f, High, 99f })
+            foreach (float h in new[] { 22f, 42f, 60f, 66f, High, 99f })
                 for (int clubs = 0; clubs <= Clubs.Length; clubs++)
                     for (int more = 0; more <= others.Count; more++)
                     {
