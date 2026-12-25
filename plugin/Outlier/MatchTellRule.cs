@@ -1,0 +1,39 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// Which line of FM's menu of a player is which, in any language (MatchNowBar.cs). FM's own numbers for them: 4 and 5 his roles, 6 his instructions, 7 the change, 8 the
+// shouts, 9 the tweaks. The lines with a list of their own come without a number
+internal static class MatchTellRule
+{
+    internal const int RoleWith = 4, RoleWithout = 5, Instructions = 6, Off = 7, Shout = 8, Tweak = 9;
+
+    internal static int[] Kinds(int[] types, Func<int, List<string>> under, List<string> bench)
+    {
+        var t = (int[])types.Clone(); int at = Array.IndexOf(t, Instructions); if (at < 0) return t;
+        int first = at; while (first > 0 && t[first - 1] == 0) first--;
+        if (at - first is 1 or 2) { t[first] = RoleWith; if (at - first == 2) t[at - 1] = RoleWithout; }
+        var after = Enumerable.Range(at + 1, t.Length - at - 1).Where(i => t[i] == 0).ToList(); if (after.Count == 0) return t;
+        int off = after.FindIndex(i => { var l = under(i); return bench.Any(b => l.Any(x => Is(x, b))); }); if (off < 0 && after.Count == 3) off = 2;
+        if (off >= 0) { if (t.Contains(Off)) return t; t[after[off]] = Off; after.RemoveAt(off); }
+        if (after.Count == 2) { t[after[0]] = Shout; t[after[1]] = Tweak; }
+        return t;
+    }
+
+    // Where what was picked stands in the list as it is now: where it stood, else the only one of that name. full: the whole name of a man, FM may write that one
+    internal static int Found(List<string> names, int at, string pick, string full = null)
+    {
+        if (full == null) return at >= 0 && at < names.Count && names[at] == pick ? at : names.Count(x => x == pick) == 1 ? names.IndexOf(pick) : -1;
+        foreach (string who in new[] { full, pick }) if (!string.IsNullOrEmpty(who)) { var l = Enumerable.Range(0, names.Count).Where(i => Is(names[i], who)).ToList(); if (l.Count == 1) return l[0]; }
+        return -1;
+    }
+
+    // "Number 9, J. Silva (ST)" names Silva; "Silvano" doesn't
+    private static bool Is(string line, string who)
+    {
+        for (int i = line.IndexOf(who, StringComparison.OrdinalIgnoreCase); i >= 0; i = line.IndexOf(who, i + 1, StringComparison.OrdinalIgnoreCase)) if ((i == 0 || !char.IsLetter(line[i - 1])) && (i + who.Length == line.Length || !char.IsLetter(line[i + who.Length]))) return true;
+        return false;
+    }
+}

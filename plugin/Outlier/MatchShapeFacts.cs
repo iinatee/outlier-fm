@@ -230,12 +230,13 @@ internal static class ShapeRule
     }
 
     // The changes in words, for the bar beside FM's buttons
-    internal static (string Count, string Who) Waiting(ShapeFacts f)
+    internal static (string Count, string Who) Waiting(ShapeFacts f, IReadOnlyList<string> orders = null)
     {
         var l = Changes(f); if (!f.Waits) return ("", "");
-        if (l.Count == 0) return ("Changes waiting", "Positions, roles or instructions, not confirmed yet");
+        int all = l.Count + (orders?.Count ?? 0); if (all == 0) return ("Changes waiting", "Positions, roles or instructions, not confirmed yet");
         string One(Swap s) => s.On == null ? $"{s.Off.M.Says} off" : s.Off == null ? $"{s.On.M.Says} on" : $"{s.On.M.Says} on for {s.Off.M.Says}";
-        return (l.Count == 1 ? "1 change waiting" : $"{l.Count} changes waiting", string.Join(", ", l.Select(One)));
+        // who comes on first, then the instructions: "Breant on for Capobianco, Tempo to Higher"; five have room in the bar
+        var said = l.Select(One).Concat(orders ?? Array.Empty<string>()).ToList(); return (all == 1 ? "1 change waiting" : $"{all} changes waiting", string.Join(", ", said.Take(5)) + (all > 5 ? $" and {all - 5} more" : ""));
     }
 }
 

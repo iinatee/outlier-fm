@@ -113,7 +113,11 @@ public class MatchOppoTests
     public void WhatWaitsIsCountedFromWhatWasSetBefore()
     {
         var f = MatchOpposition.Full(); Assert.Equal(("", ""), OppoRule.Waiting(f)); f.Still = OppoRule.Now(f); f.Waits = true; Assert.Equal("Changes waiting", OppoRule.Waiting(f).Count);
-        f.Men[1].Set[0] = 2; Assert.Equal("1 instruction changed", OppoRule.Waiting(f).Count); f.Men[2].Set[1] = 0; f.Men[3].Set[2] = 1; Assert.Equal("3 instructions changed", OppoRule.Waiting(f).Count);
+        string who = f.Men[1].Says; f.Men[1].Set[0] = 2; Assert.Equal(("1 change waiting", who + ": tight marking Always"), OppoRule.Waiting(f)); f.Men[2].Set[1] = 0; f.Men[3].Set[2] = 1; var (count, said) = OppoRule.Waiting(f);
+        Assert.Equal("3 changes waiting", count); Assert.StartsWith($"{who}: tight marking Always; {f.Men[2].Says}: pressing not set; {f.Men[3].Says}: tackling ", said);
+        f.Men[1].Set[1] = 2; Assert.StartsWith($"{who}: tight marking Always, pressing Always; {f.Men[2].Says}: ", OppoRule.Waiting(f).Who);   // his name once
+        // every field of every man changed: as many as the bar has room for, and how many more
+        foreach (var m in f.Men) for (int k = 0; k < 4; k++) m.Set[k] = f.Still[(m.Rec, k)] == 1 ? 2 : 1; (count, said) = OppoRule.Waiting(f); Assert.Equal($"{f.Men.Count * 4} changes waiting", count); Assert.Matches(@" and \d+ more$", said); Assert.True(Sheet.Wide(said, 14) <= 1300);
     }
 
     // FM's numbers: 1 is "never" for marking and pressing, 2 "easy" for tackling. The word on the pitch mustn't say the opposite

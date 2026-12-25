@@ -34,14 +34,14 @@ internal static partial class MatchNow
         }
     }
     // One of a side's pitches opened: it grows out of the small one and goes back into it. On: what of it can be seen, 0 to 1, by itself
-    private sealed class Spread : Layer { public string What = ""; public float On; }
+    private sealed class Spread : Layer { public string What = ""; public float On; public bool Ready; }
     private sealed class GridHost
     {
-        public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided;      // Again: something was chosen: the whole page looks at itself again
-        public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public readonly Spread[] Wide = { new(), new() }; public MatchSet Set; public float Alone = -1; public bool Under;      // Alone: since when a highlight has the screen; Under: FM's bar is out of sight
+        public readonly HashSet<string> New = new(); public readonly Dictionary<string, float> Due = new(); public string Open = "", Menu = ""; public bool Again, Told, Sided, Growing;      // Again: something was chosen: the whole page looks at itself again; Growing: the live match is on its way between small and large
+        public readonly Layer Strip = new(), Left = new(), Right = new(), Pages = new(); public readonly Spread[] Wide = { new(), new() }; public MatchSet Set; public float Alone = -1; public int Away; public readonly List<VisualElement> Lit = new();      // Alone: since when a highlight has the screen; Away: FM's bar is out of sight, 1 under ours, 2 all but what is in Lit
         public VisualElement Bar, Tweaks, Tactic, Button, Drop; public float NextLook, NextStats, NextSaid; public VisualElement Said; public Vector2 SaidBy; public bool SaidTold; public readonly List<object> Kept = new();
         public void Take(string raw) { foreach (string k in Of(raw)) New.Add(k); Strip.New |= raw is "pitch" or "best" or "squad" or "ground" or "watch"; Left.New = Right.New = Wide[0].New = Wide[1].New = true; }
-        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1] }) l.End(); if (Under && Bar?.panel != null) Bar.style.opacity = StyleKeyword.Null; Under = false; Figures(this, null, 0); if (Said?.panel != null) Said.style.translate = StyleKeyword.Null; Said = null; }
+        public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1] }) l.End(); if (Away != 0 && Bar?.panel != null) { Bar.style.opacity = StyleKeyword.Null; Bar.style.visibility = StyleKeyword.Null; } Away = 0; foreach (var e in Lit) if (e.panel != null) e.style.visibility = StyleKeyword.Null; Lit.Clear(); Figures(this, null, 0); if (Said?.panel != null) Said.style.translate = StyleKeyword.Null; Said = null; }
     }
     // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
     private static readonly string[] Everyone = { "hteam", "ateam", "best" };
@@ -62,7 +62,8 @@ internal static partial class MatchNow
     private static void Grids(Page p, Match m, float now)
     {
         var g = p.Grid; var f = m.Stage.F; float w = p.W / p.K, h = p.H / p.K;
-        if (g.Again) { g.Again = false; p.View.Show(MatchGrid.Build(f, w, h).Zoom(p.K)); return; }
+        if (g.Growing && !g.Again) return;                                   // the frames are the live match's
+        if (g.Again) { g.Again = false; Dims(p, f.Grid.On); p.View.Show(MatchGrid.Build(f, w, h).Zoom(p.K)); return; }
         foreach (string k in MatchGrid.Parts)
         {
             if (!g.New.Contains(k) || now < g.Due.GetValueOrDefault(k)) continue; g.New.Remove(k); g.Due[k] = now + (k == "advice" ? 0.3f : k is "hteam" or "ateam" ? 1.5f : 1f); if (p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K))) break;
@@ -70,24 +71,40 @@ internal static partial class MatchNow
     }
     // A side's pitch opened over that side's columns (Nathan 24 Dec 18:44: "should be smoothly expandable when selected"). It is laid out whole, out of sight, and then
     // uncovered from where the small one stands: nothing in it is drawn or laid out again while it grows
-    private const float Grow = 0.2f;
+    private const float Grow = 0.24f;
     private static void Widen(Page p, Match m, float now)
     {
         if (p.Grid is not { } g) return; var f = m.Stage.F; bool here = p.Shown && !Covered && p.Host?.panel != null; float w = p.W / p.K, h = p.H / p.K;
         for (int i = 0; i < 2; i++)
         {
-            var l = g.Wide[i]; bool home = i == 0; string want = f.Grid.Wide[i]; if (!here) { l.Show(false); l.On = 0; l.What = ""; continue; } if (want == "" && l.What == "") continue;
+            var l = g.Wide[i]; bool home = i == 0; string want = f.Grid.Wide[i]; if (!here) { l.Show(false); l.On = 0; l.What = ""; l.Ready = false; continue; } if (want == "" && l.What == "") continue;
             if (l.Host == null) { Made(p, l, home ? "olr-match-wide-h" : "olr-match-wide-a", what => { if (_p == p && _m != null) Clicked(p, what); }, p.Card?.Host); var c = l.Host.style; c.borderTopLeftRadius = c.borderTopRightRadius = c.borderBottomLeftRadius = c.borderBottomRightRadius = 6; }
             if (want != "" && want != l.What) { l.What = want; l.New = true; l.At = 0; } var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
             if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; }
             if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; if (MatchWide.Whole(f, home, want, tw, th) is { } large) l.View.Show(MatchWide.Parts(large).Zoom(p.K)); else { Note("large graph: " + MatchWide.Fault); f.Grid.Wide[i] = ""; continue; } }
-            bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } continue; }
-            float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? 1 : -1) * Math.Min(Beat.Delta, 0.034f) / Grow, 0, 1); if (l.Seen && l.On == was) continue;
-            if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; continue; }
-            var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = 1 - (1 - l.On) * (1 - l.On) * (1 - l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style; s.left = p.X + x; s.top = p.Y + y; s.width = At(sw, tw); s.height = At(sh, th);
-            var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 4); l.Show(true);
+            bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } l.Ready = false; continue; }
+            l.Ready = true;
         }
     }
+    // Every frame, between two beats too: a pitch that opens or closes, and the live match that grows over the three beside and under it or gives them back (Nathan 25 Dec 2026,
+    // of 0.35: "could be smoother. Fade it open instead of instantly opening")
+    private static void Grown(float dt)
+    {
+        if (_p is not { Grid: { } g, Shown: true } p || _m is not { } m || Covered || p.Host?.panel == null || !(p.K > 0)) return; var f = m.Stage.F; float w = p.W / p.K, h = p.H / p.K, step = Math.Min(dt, 0.034f) / Grow;
+        for (int i = 0; i < 2; i++)
+        {
+            var l = g.Wide[i]; if (!l.Ready || l.Host == null) continue; bool home = i == 0; string want = f.Grid.Wide[i]; if (l.What == "") continue; var (tx, ty, tw, th) = MatchGrid.ManAt(w, h, home);
+            float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? step : -step), 0, 1); if (l.Seen && l.On == was) continue;
+            if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; l.Ready = false; continue; }
+            var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = MatchGrid.Eased(l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style; s.left = p.X + x; s.top = p.Y + y; s.width = At(sw, tw); s.height = At(sh, th);
+            var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 2.5f); l.Show(true);
+        }
+        float to = f.Grid.Large ? 1 : 0; if (f.Grid.On == to) { g.Growing = false; return; } g.Growing = true; if (g.Again || p.View.Busy) return;      // first the page as it is about to be, with the three on it
+        float on = f.Grid.On = Math.Clamp(f.Grid.On + (to > 0 ? step : -step), 0, 1); Dims(p, on); Lay(p);
+        foreach (string k in new[] { "ground", "live" }) p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K)); if (on == to) { g.Growing = false; if (to > 0) foreach (string k in MatchGrid.Under) g.New.Add(k); g.Due.Clear(); }
+    }
+    private static void Dims(Page p, float on) { foreach (string k in MatchGrid.Under) p.View.Dim(k, MatchGrid.UnderAt(on)); }
+    internal static bool Growing => _p?.Grid is { } g && (g.Growing || g.Wide[0].Ready && g.Wide[0].On is > 0 and < 1 || g.Wide[1].Ready && g.Wide[1].On is > 0 and < 1);
     private static void Wider(GridHost g, int i) { g.Wide[i].New = true; g.Wide[i].At = 0; }
 
     // The heat map of a pitch that is opened large, for whom and in the phase that is chosen: drawn off the game's thread, kept while a newer one is on its way
@@ -129,7 +146,7 @@ internal static partial class MatchNow
         if (!Broad(p)) { if (p.Grid is { } was) { Aside(was, false); if (was.Button != null || was.Drop != null) Figures(was, null, now); foreach (var q in new[] { was.Strip, was.Left, was.Right, was.Pages, was.Wide[0], was.Wide[1] }) q.Show(false); } return; } p.Grid ??= new GridHost(); var g = p.Grid; Drain(p, m); string open = p.Card?.Open ?? ""; if (open != g.Open) { g.Open = m.Stage.F.Grid.Open = open; Redraw(p); }
         var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
         float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= h is > 26 and < 140;
-        if (!there) { Aside(g, false); l.Show(false); return; }
+        if (!there) { Aside(g, Covered); l.Show(false); return; }
         if (w < MatchGrid.LeastW) { k *= w / MatchGrid.LeastW; w = MatchGrid.LeastW; h = at.height / k; }
         if (l.Host == null)
         {
@@ -147,13 +164,22 @@ internal static partial class MatchNow
         if (!g.Told) { g.Told = true; Note($"your squad and bench over FM's bar: {w:0} x {h:0} at {at.y - all.y:0} ({us.Men.Count} and {us.Rest.Count}, {m.F.Subs} changes and {m.F.Stops} stoppages left)"); }
         l.Show(true); Aside(g, true, bar);
     }
-    // FM's bar out of sight under ours. Its menus open out of it: they are to be seen, so it comes back under ours while one is open
+    // FM's bar out of sight: under ours, and while Tactics, Set Pieces, Penalties or Opposition Instructions are up, where it shone through at the foot. Its menus open out
+    // of it, and to 0.35 it came back while one was open, through ours (Nathan 25 Dec 2026, 85: "this seems to cause a bug with Fm's own menu"): now only the menu does
     private static void Aside(GridHost g, bool away, VisualElement bar = null)
     {
-        if (away && _tell is { Type: not 0 }) { _menuAt = _tell.Menu; away = false; } else if (away && _menuAt != null) { if (_menuAt.panel != null && _menuAt.IsOpen) away = false; else _menuAt = null; }
-        if (g.Bar != null && (g.Bar.panel == null || bar != null && g.Bar.Pointer != bar.Pointer)) { if (g.Under && g.Bar.panel != null) g.Bar.style.opacity = StyleKeyword.Null; g.Under = false; g.Bar = null; }
-        if (bar != null) g.Bar = bar; if (g.Bar == null || away == g.Under) return;
-        g.Under = away; g.Bar.style.opacity = away ? 0f : StyleKeyword.Null;
+        if (away && _tell is { Type: not 0, Quiet: false, Menu: not null }) _menuAt = _tell.Menu; if (_menuAt != null && (_menuAt.panel == null || !_menuAt.IsOpen && _tell?.Menu != _menuAt)) _menuAt = null;
+        if (g.Bar != null && (g.Bar.panel == null || bar != null && g.Bar.Pointer != bar.Pointer)) { if (g.Bar.panel != null) Hide(g, 0); g.Away = 0; g.Bar = null; }
+        if (bar != null) g.Bar = bar; if (g.Bar == null) return;
+        // a menu that hangs in the bar is lost with it by its opacity: then the bar is hidden another way, which what is in it can be excepted from
+        bool within = false; if (away && _menuAt is { IsOpen: true } menu) Popups(menu, at => { for (var e = at; e != null; e = e.hierarchy.parent) if (e.Pointer == g.Bar.Pointer) { within = true; if (g.Lit.All(q => q.Pointer != at.Pointer)) { g.Lit.Add(at); at.style.visibility = Visibility.Visible; } return; } });
+        if (!within && g.Lit.Count > 0) { foreach (var e in g.Lit) if (e.panel != null) e.style.visibility = StyleKeyword.Null; g.Lit.Clear(); }
+        Hide(g, !away ? 0 : within || Covered ? 2 : 1);
+    }
+    private static void Hide(GridHost g, int how) { if (how == g.Away) return; g.Away = how; g.Bar.style.opacity = how == 1 ? 0f : StyleKeyword.Null; if (how == 2) g.Bar.style.visibility = Visibility.Hidden; else g.Bar.style.visibility = StyleKeyword.Null; }
+    private static void Popups(SIDropdown menu, Action<VisualElement> each)
+    {
+        if (menu.m_floatingElement?.Root is { } at) each(at); if (menu.m_childrenDropdowns is { } kids) for (int i = 0; i < kids.Count; i++) if (kids[i]?.m_floatingElement?.Root is { panel: not null } sub) each(sub);
     }
     private static SIDropdown _menuAt;
     // Whose cell is there: "man:0:9"
@@ -161,6 +187,29 @@ internal static partial class MatchNow
     {
         for (int i = (b.Kids?.Count ?? 0) - 1; i >= 0; i--) { var k = b.Kids[i]; if (at.x >= k.X && at.x < k.X + k.W && at.y >= k.Y && at.y < k.Y + k.H) return k.Do?.StartsWith("man:", StringComparison.Ordinal) == true ? k.Do : Hit(k, new Vector2(at.x - k.X, at.y - k.Y)); } return null;
     }
+    // ---- on the way to Tactics ------------------------------------------------------------------------------------------------------------------------------------------
+
+    // At the press the tiles and the strip go and our Tactics, kept from the last time, comes on over the stadium: then FM is asked for its page (MatchShape.Early)
+    private static float _ahead, _aheadTo, _aheadAt; private static bool _aheadPress; private const float AheadFor = 0.12f;
+    private static bool Ahead(Page p)
+    {
+        if (!p.Shown || p.Host == null || Covered || _pass.On || _m == null || !MatchShape.Ready(_m, p.Root)) return false; p.Card?.Shut(); _aheadTo = 1; _aheadAt = Time.realtimeSinceStartup; return true;
+    }
+    private static void Aheaded(float dt)
+    {
+        if (_p is not { Host: not null } p) { _ahead = _aheadTo = 0; _aheadPress = false; return; }
+        _ahead = Math.Clamp(_ahead + (_aheadTo > _ahead ? 1 : -1) * Math.Min(dt, 0.034f) / AheadFor, 0, 1); float on = _ahead * _ahead * (3 - 2 * _ahead); MatchShape.Early(p.Root, on); Tiles(p, on);
+    }
+    private static void Tiles(Page p, float on) { if (!p.Hidden) { if (on > 0) p.Host.style.opacity = 1 - on; else p.Host.style.opacity = StyleKeyword.Null; } if (p.Grid is { } g) foreach (var l in new[] { g.Strip, g.Pages }) if (l.Host != null) { if (on > 0) l.Host.style.opacity = 1 - on; else l.Host.style.opacity = StyleKeyword.Null; } }
+    private static void Going(Page p, float now)
+    {
+        if (_aheadTo == 0 && _ahead == 0) return;
+        if (Covered) { _ahead = _aheadTo = 0; _aheadPress = false; Tiles(p, 0); return; }                               // Tactics is there
+        if (_aheadPress && _ahead >= 1) { _aheadPress = false; _aheadAt = now; if (Way(p) is { } t) t.SimulateButtonClick(false); else _aheadTo = 0; return; }
+        if (_aheadTo > 0 && !MatchShape.Coming && now - _aheadAt > 1f) { _aheadTo = 0; Note("Tactics didn't come after a press on its button: back to the match page"); }
+        if (_aheadTo > 0 && MatchShape.Coming && now - _aheadAt > 4f) _aheadTo = 0;
+    }
+
     // FM's own button for it: FM keeps which it is, and moves its page
     private static void Fold(Page p)
     {
@@ -264,13 +313,13 @@ internal static partial class MatchNow
         switch (what)
         {
             case "strip": Fold(p); return true;
-            case "tactics": if (Way(p) is { } t) t.SimulateButtonClick(false); else Note("no button for Tactics"); return true;
+            case "tactics": if (Way(p) == null) Note("no button for Tactics"); else if (Ahead(p)) _aheadPress = true; else Way(p).SimulateButtonClick(false); return true;
             case "undo": if (Waiting(p, "ui-concepts-delete_small") is { } back) back.SimulateButtonClick(false); else Note("FM has no button to undo here"); return true;
             case "page:SetPieces": case "page:Penalties": case "page:OppositionInstructions": Beyond(what[5..]); return true;
         }
         if (!Choose(m, what)) return false;
         // nothing but the large pitch is about whom it shows
         if (what.Split(':') is { Length: 3 } on && on[0] is "pick" or "phase" && p.Grid is { } at) { Wider(at, on[1] == "h" ? 0 : 1); return true; }
-        if (what.StartsWith("live:", StringComparison.Ordinal)) { Lay(p); Pitched(p); } Redraw(p); return true;
+        if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
     }
 }

@@ -41,7 +41,7 @@ internal static partial class MatchNow
         Picked(p, m, f, now); if (Broad(p)) f.Rest?.RemoveFromHierarchy(); else Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
         if (GridOn) Strip(p, m, f, now);
-        Replay(p, m, f, now); Opposing(p, now);
+        Offered(p); Replay(p, m, f, now); Opposing(p, now);
     }
 
     // The card, over all of FM's page. Made at the first press
@@ -74,7 +74,14 @@ internal static partial class MatchNow
     private static void Open(Page p, string what)
     {
         var card = Card(p); if (card.Open == what || Broad(p) && _shut == (what, Beat.Count)) { card.Shut(); return; }      // the same one again: put away
-        card.Press(what); if (_m.F.Man(what[4..]) is { } man && man.Home == _m.F.OursHome && _m.F.Of(man.Home).Men.Contains(man)) Tell(p, man.No, 0, "his roles");
+        card.Press(what);
+    }
+    // What FM's menu of the man on the card says and offers: read once for each he turns to, and again after something was chosen
+    private static string _offered = "";
+    private static void Offered(Page p)
+    {
+        string open = p.Card?.Open ?? ""; if (!open.StartsWith("man:", StringComparison.Ordinal)) { _offered = ""; return; } if (open == _offered || _tell != null) return; _offered = open;
+        if (_m.F.Man(open[4..]) is { } man && man.Home == _m.F.OursHome && _m.F.Of(man.Home).Men.Contains(man)) Tell(p, man.No, 0, "his roles");
     }
 
     // ---- a press in the squad bar ---------------------------------------------------------------------------------------------------------------------------------------
@@ -93,13 +100,14 @@ internal static partial class MatchNow
         Listen<PointerDownEvent>(e =>
         {
             if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
+            if (e.button == 0 && p.Shown && !Covered && There(p, "tactic") is { } way && way.worldBound.Contains(e.position)) Ahead(p);      // FM opens it as the button comes up again
             if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null) return;
             _shut = (card.Open, Beat.Count); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
         Listen<PointerDownEvent>(e =>
         {
-            f.Held = false; if (e.button > 1 || _m is not { Sides: true } || CellAt(f, e.position) is not { } cell) return;
+            f.Held = false; if (e.button > 1 || p.Grid is { Away: 2 } && Covered || _m is not { Sides: true } || CellAt(f, e.position) is not { } cell) return;
             f.Held = true; e.StopImmediatePropagation();
             if (e.button == 1) { f.Menu = cell; f.Down = Beat.Count; return; }
             f.A?.End(); f.A = null; f.Chosen = cell; f.No = -1; f.At = Time.realtimeSinceStartup;
@@ -187,23 +195,32 @@ internal static partial class MatchNow
     // ---- what one of yours can be told: FM's own menu of him, in the squad bar -------------------------------------------------------------------------------------
 
     // FM's PlayerMenuOption
-    private const int RoleWith = 4, RoleWithout = 5, Instructions = 6, Off = 7, Shout = 8, Tweak = 9;
-    private sealed class Telling { public int No, Type, Down; public string What; public SIDropdown Menu; public float From, Open = -1; public ClubAsk A = new(Part); public int[] Types; public string[] Names; public bool Asked; }
+    private const int RoleWith = MatchTellRule.RoleWith, RoleWithout = MatchTellRule.RoleWithout, Instructions = MatchTellRule.Instructions, Off = MatchTellRule.Off, Shout = MatchTellRule.Shout, Tweak = MatchTellRule.Tweak;
+    private sealed class Telling { public int No, Type, Down; public string What; public SIDropdown Menu; public float From, Open = -1; public ClubAsk A = new(Part); public int[] Types; public string[] Names; public bool Asked; public int Kid = -1; public string Pick; public bool Quiet => Pick != null; public NowMan On; }
     private static Telling _tell;
 
     // "say:shout:12": the menu of number 12 opens at its Touchline Shouts
     private static void Say(Page p, string what)
     {
         var q = what.Split(':'); if (q.Length < 3 || !int.TryParse(q[2], out int no)) return;
+        // one of a list on his card: chosen in FM's menu without it being seen, and the card stays
+        if (q.Length > 3 && int.TryParse(q[3], out int kid) && _m is { } m)
+        {
+            string side = m.F.OursHome ? "0:" : "1:"; NowMan on = null; string pick = null;
+            if (q[1] == "sub") { on = m.F.Man(side + kid.ToString(Sheet.Inv)); pick = on?.Says; } else if (m.F.Man(side + no.ToString(Sheet.Inv)) is { } man && m.Stage.Of(man).Lists.TryGetValue(q[1], out var l)) pick = l.Find(x => x.Do == what).Name;
+            if (string.IsNullOrEmpty(pick)) { Note($"{q[1]}: what was pressed isn't in FM's menu any more"); return; }
+            Tell(p, no, Kind(q[1]), q[1]); _tell.Kid = kid; _tell.Pick = pick; _tell.On = on; return;
+        }
         p.Card?.Shut();
         if (q[1] == "oppo") { Beyond("OppositionInstructions"); return; }
-        Tell(p, no, q[1] switch { "sub" => Off, "role" => RoleWith, "inst" => Instructions, "shout" => Shout, "tweak" => Tweak, _ => -1 }, q[1]);
+        Tell(p, no, Kind(q[1]), q[1]);
     }
+    private static int Kind(string what) => what switch { "sub" => Off, "role" => RoleWith, "oop" => RoleWithout, "inst" => Instructions, "shout" => Shout, "tweak" => Tweak, _ => -1 };
 
     // type: the line it opens at; -1 the menu as it is; 0 nothing opens, his roles are read off it for the card
     private static void Tell(Page p, int no, int type, string what)
     {
-        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what, Down = Beat.Count };
+        _tell?.A.End(); if (_tell is { Quiet: true, Menu: { } before }) Unseen(before, false); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what, Down = Beat.Count };
         if (p.Foot?.Squad?.panel == null) return;
         int seen = 0;
         void Look(VisualElement e, int deep)
@@ -219,7 +236,7 @@ internal static partial class MatchNow
     private static void Saying(Page p, float now)
     {
         if (_tell is not { } t) return;
-        void Done(string s) { if (s != "") Out.Line($"{Part}: number {t.No}, {t.What}: {s}"); t.A.End(); _tell = null; }
+        void Done(string s) { if (t.Quiet && t.Menu != null) Unseen(t.Menu, false); if (s != "") Out.Line($"{Part}: number {t.No}, {t.What}: {s}"); t.A.End(); _tell = null; }
         t.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 500);
         if (t.Open >= 0) { if (now - t.Open > 0.4f) Done(t.Menu.panel != null && t.Menu.IsOpen ? "FM's menu is open" : "FM's menu was opened, and is shut again"); return; }
         if (t.Type != 0 && !FmMenu.Free(ref t.Down)) { t.From = now; return; }
@@ -231,30 +248,81 @@ internal static partial class MatchNow
             bool there = There(p, "tactic") is { } tactics; Done("no menu of his in the squad bar" + (there ? ": Tactics opened instead" : ", and no button for Tactics")); if (there) There(p, "tactic").SimulateButtonClick(false); return;
         }
         if (t.Type == -1) { t.Menu.ShowDropdown(); t.Open = now; return; }
-        if (!t.Asked) { t.Asked = true; FmMenu.Afresh(t.Menu); if (t.Type is not (0 or Instructions)) t.Menu.ShowDropdown(); return; }
+        if (!t.Asked) { t.Asked = true; FmMenu.Afresh(t.Menu); if (t.Type is not (0 or Instructions)) { t.Menu.ShowDropdown(); if (t.Quiet) Unseen(t.Menu, true); } return; }
         if (t.Types == null && !t.Menu.ChoicesPending && t.Menu.ChoicesCount is > 0 and var n)
         {
             t.Types = new int[n]; t.Names = new string[n]; for (int i = 0; i < n; i++) (t.Types[i], t.Names[i]) = Line(t.Menu.m_choices[i]);
+            Kinds(t.Types, i => Under(t.Menu.m_choices[i]).Select(x => x.Name), _m == null ? new() : _m.F.Of(_m.F.OursHome).Rest.Select(q => q.Says).Where(q => q != "").ToList());
             if (_reads++ < 4) Out.Line($"{Part}: FM's menu of number {t.No}: {string.Join(" | ", t.Names.Select((x, i) => $"{t.Types[i]} {x}"))}");
         }
         if (t.Type == 0)
         {
             if (t.Types == null) { if (late) { Done(_reads++ < 4 ? "FM's menu came without lines" : ""); t.Menu.ReleaseLazyChoices(); } return; }
             string Role(int type) => Array.IndexOf(t.Types, type) is >= 0 and var i ? t.Names[i] : "";
-            if (_m?.F.Man((_m.F.OursHome ? "0:" : "1:") + t.No.ToString(Sheet.Inv)) is { } man) _m.Stage.Plays(man, Role(RoleWith), Role(RoleWithout));
+            if (_m?.F.Man((_m.F.OursHome ? "0:" : "1:") + t.No.ToString(Sheet.Inv)) is { } man) { _m.Stage.Plays(man, Role(RoleWith), Role(RoleWithout)); _m.Stage.Offers(man, Lists(t)); }
             if (!t.Menu.IsOpen) t.Menu.ReleaseLazyChoices();
             Done(""); return;
         }
         int at = t.Types == null ? -1 : Array.IndexOf(t.Types, t.Type);
         if (at >= 0 && t.Type == Instructions) { t.Menu.TriggerSelectionEvent(at); Done("pressed in FM's menu"); return; }
+        if (t.Quiet && at >= 0 && t.Menu.m_childrenDropdowns is { } rows)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i] is not { } kid || kid.m_childIndex != at || !(kid.ChoicesCount > 0)) continue;
+                int found = Found(Under(t.Menu.m_choices[at]).Select(x => x.Name).ToList(), t.Kid, t.Pick, t.On); if (found < 0 || found >= kid.ChoicesCount) break;
+                kid.TriggerSelectionEvent(found); Done($"{t.Pick} chosen in FM's menu, unseen, {(now - t.From) * 1000:0} ms"); if (t.Menu.panel != null && t.Menu.IsOpen) t.Menu.HideDropdown();
+                p.Card?.Did(t.Type switch { Off => t.On?.Says + " on", _ => t.Pick }); _offered = ""; return;
+            }
+            if (!late) return; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} isn't found in FM's list ({string.Join(" | ", Under(t.Menu.m_choices[at]).Select(x => x.Name))}): FM's own is opened");
+            Unseen(t.Menu, false); t.Pick = null; p.Card?.Shut();
+        }
         if (at >= 0 && t.Menu.m_childrenDropdowns is { } kids)
             for (int i = 0; i < kids.Count; i++)
                 if (kids[i] is { } kid && kid.m_childIndex == at && (late || kid.hierarchy.parent is { } row && row.worldBound.height > 1)) { kid.ShowDropdown(); t.Open = now; return; }
-        if (!late) return;
+        if (!late) return; if (t.Quiet) { Unseen(t.Menu, false); t.Pick = null; p.Card?.Shut(); }
         Out.Line($"{Part}: number {t.No}, {t.What}: {(t.Types == null ? "FM's menu came without lines" : at < 0 ? "no such line" : "that line has no list of its own")}; all of his menu instead");
         if (!t.Menu.IsOpen) t.Menu.ShowDropdown(); t.Open = now;
     }
     private static int _reads;
+
+    // Out of sight and out of the mouse's way, by what Fade.cs doesn't touch; FM uses the same element the next time
+    private static void Unseen(SIDropdown menu, bool on) { try { if (menu.m_floatingElement?.Root is not { } e) return; if (on) e.style.visibility = Visibility.Hidden; else e.style.visibility = StyleKeyword.Null; } catch (Exception x) { Note("FM's menu out of sight: " + Hover.FirstLine(x.Message)); } }
+
+    // FM gives a line that opens a list no Type. Which is which is known by where it stands: his two roles before Player Instructions, then shouts, tweaks, and the change,
+    // whose list has the men of the bench in it (0.35.0: none was known, and every button opened all of the menu)
+    private static void Kinds(int[] types, Func<int, IEnumerable<string>> under, List<string> bench)
+    {
+        var said = MatchTellRule.Kinds(types, i => under(i).ToList(), bench); for (int i = 0; i < types.Length; i++) types[i] = said[i];
+    }
+    private static int Found(List<string> names, int at, string pick, NowMan on) => MatchTellRule.Found(names, at, pick, on?.P.Name);
+
+    // The list a line opens: the same kind of records. Sub: that one opens a list again
+    private static List<(string Name, bool Sub)> Under(TypedValue line)
+    {
+        var l = new List<(string, bool)>();
+        try
+        {
+            if (line?.Get()?.TryCast<Record>() is not { } r) return l;
+            foreach (var kv in r) if (Fm.PropName(kv.Key) == "ChildList" && Fm.AsList(kv.Value) is { } kids)
+                for (int i = 0; i < Fm.N(kids); i++) { var k = Fm.AsTyped(kids[i]); var (_, name) = Line(k); if (name == "" && _lines++ < 4) Note($"a line of a list in FM's menu without a name: {(k?.Get()?.TryCast<Record>() is { } q ? Within(q) : Fm.Cls(k?.Get()))}"); l.Add((name, Opens(k))); }
+        }
+        catch (Exception e) { Note("a list in FM's menu: " + Hover.FirstLine(e.Message)); }
+        return l;
+    }
+    private static bool Opens(TypedValue line) { if (line?.Get()?.TryCast<Record>() is not { } r) return false; foreach (var kv in r) if (Fm.PropName(kv.Key) == "ChildList" && Fm.AsList(kv.Value) is { } kids && Fm.N(kids) > 0) return true; return false; }
+
+    private static Dictionary<string, List<(string Name, string Do)>> Lists(Telling t)
+    {
+        var d = new Dictionary<string, List<(string, string)>>();
+        foreach (string key in new[] { "role", "oop", "shout", "tweak" })
+        {
+            int at = Array.IndexOf(t.Types, Kind(key)); if (at < 0) continue; var l = Under(t.Menu.m_choices[at]); if (l.Count == 0 || l.Any(x => x.Name == "" || x.Sub)) continue;      // not to be read: FM's own then
+            d[key] = l.Select((x, i) => (x.Name, $"say:{key}:{t.No}:{i}")).ToList();
+        }
+        if (_offers++ < 3) Out.Line($"{Part}: FM's menu of number {t.No} offers {(d.Count == 0 ? "no list that can be read" : string.Join(", ", d.Select(q => $"{q.Key} {q.Value.Count}")))}"); return d;
+    }
+    private static int _offers;
 
     // A line of FM's menu is a record of its own making: what it says stands in one more record in it (RowData), and nobody can be asked for it by name (to
     // 0.21.6 it was; to 0.22.0 the inner one was not looked into, and no line was ever known)
@@ -272,7 +340,7 @@ internal static partial class MatchNow
             }
         }
         try { In(v?.Get()?.TryCast<Record>(), 0); } catch (Exception e) { Note("a line of FM's menu: " + Hover.FirstLine(e.Message)); }
-        if (type == 0 && _lines++ < 2) Note($"a line of FM's menu without a type: {(v?.Get()?.TryCast<Record>() is { } k ? Within(k) : Fm.Cls(v?.Get()))}");
+        if (type == 0 && name == "" && _lines++ < 2) Note($"a line of FM's menu without a type: {(v?.Get()?.TryCast<Record>() is { } k ? Within(k) : Fm.Cls(v?.Get()))}");
         return (type, name);
     }
     private static int _lines;

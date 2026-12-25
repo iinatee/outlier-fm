@@ -50,7 +50,7 @@ internal static class MatchShape
     private sealed class Page
     {
         public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public MatchLift Lift; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Early, Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public bool Grid, Again, Back; public MatchSet Set;                          // Grid: MatchGrid's page rather than MatchShapePlan's; Again: something was chosen on it
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
@@ -74,7 +74,7 @@ internal static class MatchShape
     internal static bool Up => _p is { Shown: true, Far: false };
     // FM's page is there and held out of sight till ours stands on it
     internal static bool Veils(VisualElement panel) => _p is { Veiled: true } p && p.Panel.Pointer == panel.Pointer;
-    internal static bool Lies => _p is { Shown: true, Far: false, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed;      // on the screen now (MatchNow)
+    internal static bool Lies => _p is { Shown: true, Far: false, Veiled: false, Host: { panel: not null } h } && h.areAncestorsAndSelfDisplayed;      // on the screen now (MatchNow)
     // The bar's words about what waits are ours, on both of FM's tabs (MatchTable writes them otherwise)
     internal static bool Speaks => _p is { Built: true };
     private static bool Wanted => !_broken && !Settings.PartOff(Part) && Settings.On("TacticsPage");
@@ -91,14 +91,40 @@ internal static class MatchShape
 
     private static void Leave() { if (_p is not { } p) return; _p = null; Dropping(); _role = null; _check = null; _s?.Up(); Take(p); TabKeep.Release(); }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
-    private sealed class Spare { public MatchNow.Match M; public VisualElement Host; public ClubView View; public StageCard Card; public void End() { try { View.Dispose(); } catch { } try { Card.End(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } } }
+    // ---- opened again ------------------------------------------------------------------------------------------------------------------------------------------------
+
+    // FM builds its page anew each time, and nothing moves on the screen for that long, 0.2 s (Nathan 25 Dec 2026, 93: "Remove FM's short pause and make it smooth"). So
+    // what moves does so before and after: at the press our part of the page, kept from the last time, comes on in place of the match page (MatchNow.Ahead); FM builds under
+    // that picture; then the rest of FM's page comes on round it
+    internal static bool Ready(MatchNow.Match m, VisualElement root) => _p == null && Wanted && _spare is { } was && was.M == m && was.At.width > 100 && was.On == root.worldBound.size;
+    // on: 0 out of sight, 1 there
+    internal static void Early(VisualElement root, float on)
+    {
+        if (_p != null || _spare is not { } was) return; var s = was.Host.style;
+        if (on <= 0) { s.display = DisplayStyle.None; s.opacity = StyleKeyword.Null; was.Host.RemoveFromHierarchy(); return; }
+        if (was.Host.hierarchy.parent?.Pointer != root.Pointer) { root.hierarchy.Add(was.Host); var o = root.worldBound; s.translate = StyleKeyword.Null; s.left = was.At.x - o.x; s.top = was.At.y - o.y; s.width = was.At.width; s.height = was.At.height; s.display = DisplayStyle.Flex; }
+        s.opacity = on;
+    }
+    internal static bool Coming => _p != null;
+
+    private static float _rise = -1; private const float Rise = 0.16f;
+    internal static bool Rising => _rise >= 0;
+    internal static void Rose(float dt)
+    {
+        if (_rise < 0) return; if (_p is not { Veiled: true, First: { panel: not null } first } p) { _rise = -1; return; }
+        _rise = Math.Min(1, _rise + Math.Min(dt, 0.034f) / Rise); float on = _rise * _rise * (3 - 2 * _rise); if (_rise >= 1) { _rise = -1; Unveil(p); if (p.Host != null) p.Host.style.opacity = StyleKeyword.Null; MatchNow.Swapped(); return; }
+        first.style.opacity = on; if (!p.Early && p.Host != null) p.Host.style.opacity = on;
+    }
+    private static void Come(Page p) { if (!p.Veiled || MatchNow.Covered) { Unveil(p); if (p.Host != null) p.Host.style.opacity = StyleKeyword.Null; return; } _rise = 0; if (!p.Early) p.Host.style.opacity = 0; }
+
+    private sealed class Spare { public Rect At; public Vector2 On; public MatchNow.Match M; public VisualElement Host; public ClubView View; public StageCard Card; public void End() { try { View.Dispose(); } catch { } try { Card.End(); } catch { } try { Host.RemoveFromHierarchy(); } catch { } } }
     private static Spare _spare;
     private static void Emptied() { _spare?.End(); _spare = null; }
     private static void Take(Page p, bool fault = false)
     {
         Unveil(p); Dropped(p); p.Lift?.End();
         // drawn once, ours is kept for the next time FM opens its page in this match: then only what is another by then is made again
-        if (p.Grid && p.Shown && p.View != null && p.Card != null && _s != null && !fault) { try { p.Card.Shut(); p.Host.style.display = DisplayStyle.None; _spare?.End(); _spare = new Spare { M = _s.M, Host = p.Host, View = p.View, Card = p.Card }; } catch { _spare = null; } }
+        if (p.Grid && p.Shown && p.View != null && p.Card != null && _s != null && !fault) { try { var at = p.Host.worldBound; var on = p.Panel.worldBound.size; p.Card.Shut(); p.Host.style.display = DisplayStyle.None; _spare?.End(); _spare = new Spare { At = at, On = on, M = _s.M, Host = p.Host, View = p.View, Card = p.Card }; } catch { _spare = null; } }
         else { try { p.View?.Dispose(); } catch { } p.Card?.End(); }
         foreach (var u in p.Undo) try { u(); } catch { }
         p.Undo.Clear();
@@ -197,7 +223,7 @@ internal static class MatchShape
             // FM's table goes on under ours, out of sight
             if (!p.Hid) { p.Hid = true; Put(p, p.Table, q => q.opacity = 0, q => { q.opacity = StyleKeyword.Null; q.translate = StyleKeyword.Null; }); }
             if (p.Shown) return;
-            p.Shown = true; p.Host.style.display = DisplayStyle.Flex; Unveil(p); if (_blinks < 3) Note($"shown {(now - p.From) * 1000:0} ms after FM opened its page");
+            p.Shown = true; p.Host.style.display = DisplayStyle.Flex; Come(p); if (_blinks < 3) Note($"shown {(now - p.From) * 1000:0} ms after FM opened its page");
         }
         else if (p.Shown && !there)
         {
@@ -375,7 +401,7 @@ internal static class MatchShape
             var e = new VisualElement { name = name, pickingMode = PickingMode.Position };
             e.style.position = Position.Absolute; e.style.overflow = Overflow.Hidden; e.style.display = DisplayStyle.None; ClubStage.Dress(e); return e;
         }
-        if (_spare is { } was && was.M == _s?.M) { _spare = null; p.Host = was.Host; p.View = was.View; p.Card = was.Card; p.Host.style.translate = StyleKeyword.Null; p.Host.style.opacity = StyleKeyword.Null; p.Back = true; }
+        if (_spare is { } was && was.M == _s?.M) { _spare = null; p.Host = was.Host; p.View = was.View; p.Card = was.Card; p.Host.style.translate = StyleKeyword.Null; p.Early = p.Host.hierarchy.parent != null; p.Host.style.opacity = StyleKeyword.Null; p.Back = true; }
         else
         {
             // the page that is up answers: what is made here outlives this opening of FM's
@@ -633,7 +659,7 @@ internal static class MatchShape
     private static void Waits(Page p, State s)
     {
         if (!p.Built || p.Line?.panel == null || p.Words == null) return;
-        var (count, who) = ShapeRule.Waiting(s.F); if (count == "") return; string said = count + "\n" + who; if (said == p.Told && p.Words.text == count) return;
+        var (count, who) = ShapeRule.Waiting(s.F, p.Grid ? SetRule.Waits(s.M.Stage.F.Set) : null); if (count == "") return; string said = count + "\n" + who; if (said == p.Told && p.Words.text == count) return;
         p.Told = said; p.Words.text = count;
         if (p.Who?.panel == null) { p.Who = Lbl(p.Line, "", 14f, Hex(MatchNowPlan.Soft)); p.Who.style.whiteSpace = WhiteSpace.NoWrap; p.Who.style.flexShrink = 0; p.Who.style.marginLeft = 13; }
         p.Who.text = who;
@@ -815,7 +841,7 @@ internal static class MatchShape
     }
 
     // On the grid (Nathan 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
-    // under the mouse says that he comes off, and his own card goes along above the mouse. It takes the mouse, so that FM opens nothing under it on the way
+    // under the mouse says that he comes off, and his own card goes along beside the mouse. It takes the mouse, so that FM opens nothing under it on the way
     private static void Aiming(Page p, Drag d)
     {
         var s = _s; var o = p.Panel.worldBound; var h = p.Host.worldBound; float k = p.K; d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Position }; var q = d.Tag.style; ClubStage.Dress(d.Tag); q.position = Position.Absolute; q.left = q.top = q.right = q.bottom = 0; p.Panel.hierarchy.Add(d.Tag);
@@ -840,7 +866,8 @@ internal static class MatchShape
             var g = MatchGrid.Ghost(d.Man, d.Bench, over); g.Key = "ghost"; d.Beside.style.width = g.W * k; d.Beside.style.height = g.H * k; d.GhostW = g.W * k; d.GhostH = g.H * k; d.Ghost.Show(new Bx { Kids = new() { g } }.Zoom(k)); d.Ghost.Pump(20);
         }
         else { d.Aims.Pump(4); d.Ghost.Pump(4); }
-        float left = Math.Clamp(x + 14 * k, 4, Math.Max(4, o.width - d.GhostW - 4)), top = y - d.GhostH - 46 * k; if (top < 4) top = y + 34 * k; d.Beside.style.left = left; d.Beside.style.top = top;
+        // at the mouse, level with it (Nathan 25 Dec 2026, 95: "shows so much higher than the mouse cursor"): beside it, so that whom he is held over is still to be seen
+        float left = x + 14 * k + d.GhostW > o.width - 4 ? x - 12 * k - d.GhostW : x + 14 * k, top = Math.Clamp(y - d.GhostH / 2, 4, Math.Max(4, o.height - d.GhostH - 4)); d.Beside.style.left = left; d.Beside.style.top = top;
     }
 
     private static void Let(Page p, Drag d, Vector3 at)

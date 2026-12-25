@@ -69,7 +69,7 @@ internal static class MatchWide
     // one line at the top: the club, or who of it is chosen, and what the graph says in figures
     private static void Facts(Bx t, StageFacts f, bool home, NowSide s, List<NowMan> all, NowMan man, string on, string side, float iw, int phase)
     {
-        var l = man != null ? new List<NowMan> { man } : all; const float mid = Head / 2; float x = 70;
+        var l = man != null ? new List<NowMan> { man } : all; const float mid = Head / 2 - 1.5f; float x = 70;
         float phases = on == "heat" ? Phases.Sum(p => Room(p, 13)) + 2 * 16 + 16 : 0;
         string fact = on switch
         {
@@ -80,14 +80,14 @@ internal static class MatchWide
         };
         if (man != null && (man.On > 0 || man.Off > 0) && on != "heat") fact += (fact != "" ? ", " : "") + (man.On > 0 ? $"on {man.On}'" : $"off {man.Off}'");
         // a long name gives way to the figures, never the other way round
-        // the way out at the top right too (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), where the side panels have theirs
-        var shut = t.Add(new Bx { Key = "shut", X = iw - 32, Y = R(mid - 12.5f), W = 25, H = 25, Do = "wide:" + side, Lit = true, Round = 4, TipTitle = "Close", Tip = new() }); shut.Add(new Bx { X = 7, Y = 7, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, Soft, 1, 1.7f); p.Line(1, 10, 10, 1, Soft, 1, 1.7f); } });
         float end = iw - 32 - 8;
         float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - Tail; var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); 
-        float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, 30, room, x + said + Tail); Hr(t, 0, Head, iw); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + Tail + HomePlan.Rim + 14;
-        if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, Soft);
+        float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, 30, iw * 0.62f); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + 24;
+        if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, White);
+        // the way out at the top right too (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), where the side panels have theirs
+        var shut = t.Add(new Bx { Key = "shut", X = iw - 32, Y = R(mid - 12.5f), W = 25, H = 25, Do = "wide:" + side, Lit = true, Round = 4, TipTitle = "Close", Tip = new() }); shut.Add(new Bx { X = 7, Y = 7, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, White, 1, 1.7f); p.Line(1, 10, 10, 1, White, 1, 1.7f); } });
         if (on != "heat") return; float r = end - 4;
-        for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? null : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Grey, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = 0x9CC3EE }); r -= 16; }
+        for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? null : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= 16; }
     }
 
     // the lines of a pitch that stands upright, the goal they attack at the top; half: from there to a little short of the middle

@@ -47,7 +47,8 @@ def test_the_plugin_has_a_heading_for_every_column():
 def test_what_the_plugin_looks_for_is_there():
     cs, py = read('plugin', 'Outlier', 'MatchTable.cs'), read('matchtactics.py')
     for name in ('OlrWaitLine', 'OlrWaitText'): assert f'"{name}"' in cs and f"'{name}'" in py
-    assert 'Changes wait for Confirm' in py and '"Changes wait for Confirm"' in read('plugin', 'Outlier', 'MatchTableRule.cs')
+    assert "'Changes waiting'" in py and 'Waits = "Changes waiting"' in read('plugin', 'Outlier', 'MatchTableRule.cs')
+    assert "b.words(waits[0], 'No changes waiting'" in py            # the bar's left end says so while there are none
 
 
 def test_each_cell_is_used_and_has_one_file_of_fms():
