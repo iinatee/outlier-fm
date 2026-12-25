@@ -477,6 +477,8 @@ internal static partial class HomePlan
         var all = Run(f);
         if (all.Count == 0) { T(b, 0, h / 2 - 10, w, f.Settled ? "No matches arranged yet" : "", 14, Soft, false, 0); return; }
         float cw = w / Math.Max(8, all.Count);
+        // how the played ones went, along the bottom, inside the row's round corners
+        var strips = b.Add(new Bx { W = w, H = h, Round = 7, Clip = true });
         var next = f.Next;
         for (int i = 0; i < all.Count; i++)
         {
@@ -485,7 +487,7 @@ internal static partial class HomePlan
             var c = b.Add(new Bx { X = x, W = iw, H = h });
             if (g == next) c.Add(new Bx { Y = 1, W = iw, H = h - 2, Fill = Now });
             if (i > 0) c.Add(new Bx { W = 1, H = h, Fill = Line, FillA = 0.11f });
-            if (g.Over && g.Result != 2) c.Add(new Bx { W = iw, H = 3, Fill = Results[Math.Clamp(g.Result, -1, 1) + 1] });
+            if (g.Over && g.Result != 2) strips.Add(new Bx { X = x, Y = h - 3, W = iw, H = 3, Fill = Results[Math.Clamp(g.Result, -1, 1) + 1] });
             CompSitePlan.Badge(c, 13, h / 2, 34, g.Opp);
             CompSitePlan.Club(c, 57, h / 2 - 10, iw - 62, g.Opp, 14.5f, false, -1, White, true);
             string when = $"{(g == next ? ReportPlan.ShortWhen(g.Day) : ClubRead.ShortDay(g.Day))} {g.Place}", what = g.Over ? Or(g.Score) : g.Time;
