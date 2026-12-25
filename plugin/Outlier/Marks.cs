@@ -230,7 +230,7 @@ internal static class Marks
     private static void Here()
     {
         MarkPages.Refresh(Time.realtimeSinceStartup);
-        try { _here = _history == null ? null : MarkPages.Now(_history, _at, Rail.PageName); }
+        try { _here = _history == null ? null : MarkPages.Now(_history, _at, Rail.PageName); PrefReturn.Kept(_here?.Page); }
         catch (Exception e) { _here = null; Note("the open page could not be read: " + Settings.FirstLine(e.Message)); }
     }
 

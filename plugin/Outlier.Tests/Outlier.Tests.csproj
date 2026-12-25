@@ -63,6 +63,7 @@
     <Compile Include="../Outlier/BackRule.cs" Link="Plugin/BackRule.cs" />
     <Compile Include="../Outlier/HandRule.cs" Link="Plugin/HandRule.cs" />
     <Compile Include="../Outlier/AttrSteps.cs" Link="Plugin/AttrSteps.cs" />
+    <Compile Include="../Outlier/PrefReturnRule.cs" Link="Plugin/PrefReturnRule.cs" />
     <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
     <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
     <Compile Include="../Outlier/TipRule.cs" Link="Plugin/TipRule.cs" />

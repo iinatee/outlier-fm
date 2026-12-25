@@ -26,6 +26,9 @@ internal static class Beneath
     private static IntPtr _was;                       // the page that lay there last
     private static int _turned = int.MaxValue;        // frames since another took its place, seen here and not announced
 
+    // The page that lies over the main screen now, null: none
+    internal static VisualElement Page => _last != null && ClubStage.Showing(_last) ? _last : _root == null ? null : Top();
+
     // A page is out of sight from now on (Fade.Hold), or FM has just opened one (announced)
     public static void Opened(VisualElement e, bool announced)
     {

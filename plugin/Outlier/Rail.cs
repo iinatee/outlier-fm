@@ -78,6 +78,7 @@ internal static class Rail
     private static void HistoryPostfix(PanelHistoryManager __instance, int __0)
     {
         _history = __instance; _historyAt = __0;
+        PrefReturn.Turned(__instance, __0);
         Marks.Turned(__instance, __0);                   // 0.12: the page a new bookmark would be
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         _quickUntil = Time.realtimeSinceStartup + 0.6f;  // 0.19: the figures of the page's own tabs, as they come up
@@ -317,7 +318,7 @@ internal static class Rail
         float now = Time.realtimeSinceStartup;
         if (!_where.Contains(new Vector2(at.x, at.y))) { _over = _left = ""; Rest.On("", now); return; }
         if (Rest.Due(now)) Tip.Again();
-        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); Watch("the press"); }
+        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); Watch("the press"); PrefReturn.Pressed(); }
     }
 
     // 0.19, for the log ("Sidebar is slow to update."): how long after a press, or after a page has begun, FM lights another main page
