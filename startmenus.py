@@ -201,7 +201,13 @@ def start_menu_career(ctx):
     for r in (root, one(t, 'tile-wide-8x4')): t.refs[r]['data']['m_Classes'].remove('overflow-hidden')
     move(t, one(t, 'club_name_data'), club); move(t, save, club)       # under the crest
     drop(t, *tips(t))
-    go = _ve(t, club, ['olr-primary'], 1765000031); colour = club_fill(ctx, t, go, 1765000037, 'app.LastSaveSummary.TitlebarBackgroundColour')
+    # only the Continue box is the button (Nathan 25 Dec 2026 20:27, on 0.34: 'Only the "continue" box should be clickable.'): FM's button holds
+    # the whole tile, so what it holds is put above it, where neither the mouse nor a click finds it
+    press, words = one(t, 'layout-tile-interaction-button'), one(t, 'states-templates-tile-content'); home = up(press); move(t, words, home, t.children(home).index(press))
+    for r in subtree(t, words):
+        c = (t.refs[r].get('data') or {}).get('m_Classes')
+        if c is not None: t.refs[r]['data']['m_Classes'] = [x for x in c if x != 'sitext-hover-cursor']; through(t, r)
+    go = _ve(t, press, ['olr-primary'], 1765000031); colour = club_fill(ctx, t, go, 1765000037, 'app.LastSaveSummary.TitlebarBackgroundColour')
     lab = _label(t, dt, dr, go, 1765000033, 'Continue', ['olr-primary-text']); arrow = _ve(t, go, ['ui-concepts-chevron-right_small'], 1765000035)
     through(t, go, colour, lab, arrow)
     t.save()

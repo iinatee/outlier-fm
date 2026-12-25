@@ -152,18 +152,40 @@ public class TacticSetupTests
         foreach (bool on in new[] { true, false })
         {
             for (int id = 0; id < 10; id++) Inside(TacticSetupPlan.Says(Rule.StyleOf(id), 149, 80, on), Rule.StyleOf(id).Name);
-            foreach (string none in new[] { "None", "DC", "DC (2), DL, AMR", "WBR, WBL +8" }) foreach (int? go in new int?[] { null, 0, 1, 10 }) Inside(TacticSetupPlan.Says(11, 11, none, go, 96, 128, on), none);
+            foreach (string name in new[] { "4-2-3-1 DM Wide", "4-4-2 Diamond Narrow", "4-4-1-1 2 DM", "4-1-4-1 DM Asymmetric AM (R)", "3-1-3-1-2 DM", "4-4-2", "Mit Raute", "" })
+                foreach (int? go in new int?[] { null, 0, 1, 10 }) foreach (int? n in new int?[] { null, 0, 11 }) Inside(TacticSetupPlan.Says(name, n, go, go == null, 96, 184, on), name);
         }
         Assert.Empty(TacticSetupPlan.Says(null, 149, 80, false).Kids[0].Kids ?? new()); Inside(TacticSetupPlan.Key(360, 36), "the key");
     }
 
     [Fact]
-    public void HowASquadFitsAFormation()
+    public void HowAFormationSuitsTheSquad()
     {
-        var m = new[] { 1, 4, 8, 16, 16, 16384 }; var gk = P("K", "GK", 3); var dc = P("C", "D (C)", 3); var dr = P("R", "D (R)", 3); var st = P("S", "ST (C)", 3);
-        Assert.Equal((6, "None"), Rule.Fit(new[] { gk, dr, P("L", "D (L)", 1), dc, dc, st }, m));
-        Assert.Equal((3, "DC (2), DL"), Rule.Fit(new[] { gk, dr, dr, st, null, st }, m));
-        Assert.Equal((0, "GK, DC (2) +3"), Rule.Fit(new Rule.Person[6], m));
+        // ten good men, two of them strikers and one of those the best of all, and a reserve for every place
+        var squad = new List<Rule.Person> { P("K", "GK", 3), P("K2", "GK", 2), P("R", "D (R)", 4), P("L", "D (L)", 4), P("C1", "D (C)", 4), P("C2", "D (C)", 4), P("D1", "DM", 4), P("M1", "M (C)", 4), P("M2", "M (C)", 4),
+            P("W", "AM (L)", 4), P("S1", "ST (C)", 5), P("S2", "ST (C)", 4.5), P("r1", "AM (R)", 2), P("r2", "M (RL)", 2), P("r3", "AM (C)", 2), P("r4", "WB (RL)", 1) };
+        int In(int id, out string left) { var m = Rule.Places(id, ""); var (n, l) = Rule.Suits(Rule.Eleven(squad, m), m, squad); left = string.Join(" ", l.Select(p => p.P.Name)); return n; }
+        // 4-3-3 with a holding midfielder: the second striker has no place, the right winger is a reserve
+        Assert.Equal(10, In(4, out var left)); Assert.Equal("S2", left);
+        Assert.Equal(9, In(3, out left)); Assert.Equal("D1", left);       // the left winger stands at left midfield, which is not his
+        // who shares the last place counts, but isn't said to be left out
+        var (all, sure) = Rule.Best(Enumerable.Range(0, 14).Select(i => P("P" + i, "M (C)", i < 6 ? 4 : 3))); Assert.Equal(14, all.Count); Assert.Equal(6, sure.Count);
+        Assert.Empty(Rule.Best(new List<Rule.Person>()).All); Assert.Equal((0, 0), (Rule.Suits(new Rule.Person[11], Rule.Places(3, ""), new List<Rule.Person>()).In, Rule.Own(new Rule.Person[11], Rule.Places(3, ""))));
+        Assert.Equal(1, Rule.Own(new[] { P("C", "D (C)", 3), P("S", "ST (C)", 3) }, new[] { 16 | Spots.LeftOf, 8 }));
+    }
+
+    [Theory]
+    [InlineData("4-2-3-1 DM Wide", "4-2-3-1", "DM Wide")]
+    [InlineData("4-4-1-1 2 DM", "4-4-1-1", "2 DM")]
+    [InlineData("4-4-2", "4-4-2", "")]
+    [InlineData("4 \u2013 4 \u2013 2 Raute", "4\u20134\u20132", "Raute")]
+    [InlineData("Mit Raute", "Mit Raute", "")]
+    [InlineData(null, "", "")]
+    public void AFormationsNameInTwo(string name, string lines, string kind) => Assert.Equal((lines, kind), Rule.Halves(name));
+
+    [Fact]
+    public void HowManyChangePosition()
+    {
         var a = Rule.Places(29, ""); Assert.Equal(0, Rule.Moves(a, Rule.Partner(a, a))); Assert.Equal(5, Rule.Moves(a, Rule.Partner(a, Rule.Places(3, ""))));
     }
 

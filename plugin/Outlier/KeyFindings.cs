@@ -224,7 +224,7 @@ internal static class KeyFindings
 
     private sealed class Model
     {
-        public string Overall = "", Competition = "";
+        public string Overall = "", OverallChip = "", Competition = "";
         public Finding General, Attacking, Defending;
         public readonly List<Finding> Others = new();
         public string Sig;
@@ -621,7 +621,10 @@ internal static class KeyFindings
         if (ClubScale.Put(m.General?.Stats, m.Attacking?.Stats, m.Defending?.Stats))
         {
             foreach (var t in new[] { m.Attacking, m.Defending, m.General }) if (t != null) (t.Chip, t.Summary) = InWords(t.Stats);
-            if (m.General != null) m.Overall = m.General.Summary;
+            // Overall is about the figures shown on this page, attacking and defending together: FM's own general graph has only eight of them ("7 of 8 measures"
+            // beside sixteen, Nathan 25 Dec 2026 on 0.34: "Are we sure all of these statistics & analysis are accurate")
+            var shown = new List<Stat>(); foreach (var t in new[] { m.Attacking, m.Defending }) if (t != null) shown.AddRange(t.Stats);
+            if (shown.Count > 0) (m.OverallChip, m.Overall) = InWords(shown);
         }
 
         if (found.Count > 0) _ranks ??= Squad.Players.Count > 0 && League.Ready && !FindingMen.Busy;
@@ -639,7 +642,7 @@ internal static class KeyFindings
             if (f.Scatter != null) sig.Append("|sc").Append(f.Scatter.Points.Count).Append('n').Append(f.Scatter.Points.Count(q => !string.IsNullOrEmpty(q.Name)));
         }
         if (m.Attacking == null && m.Defending == null && m.Others.Count == 0) return null;
-        sig.Append("|o").Append(m.Overall.Length);
+        sig.Append("|o").Append(m.OverallChip).Append(m.Overall);
         m.Sig = sig.ToString();
         return m;
     }
@@ -686,7 +689,7 @@ internal static class KeyFindings
             float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(who.Values));
             if (!float.IsNaN(own) && !float.IsInfinity(own)) s.Subj = own;
             s.OwnAvg = on[i] == null; s.Comp = s.OwnAvg ? s.Subj : PeerScaleRule.Print(s.Short, on[i].Value.Median);
-            if (!s.OwnAvg && s.Short.Contains("/90")) s.Peers += ", all competitions";
+            if (!s.OwnAvg && of != null) s.Peers += of.League ? ", league games" : ", all competitions";
         }
         f.Chip = InWords(f.Stats.Where(s => !s.Unranked).ToList()).Chip;      // FM's own compares with FM's average
     }
@@ -832,7 +835,7 @@ internal static class KeyFindings
         ["ShT/90"] = "Shots / 90", ["Asts/90"] = "Assists / 90", ["K Ps/90"] = "Key passes / 90", ["Pr Passes/90"] = "Prog. passes / 90",
         ["Gls/90"] = "Goals / 90", ["OP-xA/90"] = "xA / 90", ["Clr/90"] = "Clearances / 90", ["Hdr W/90"] = "Headers won / 90",
         ["Tck/90"] = "Tackles / 90", ["Int/90"] = "Interceptions / 90", ["Fls/90"] = "Fouls / 90", ["Blk/90"] = "Blocks / 90",
-        ["Cln"] = "Clean sheets", ["Conc/90"] = "Conceded / 90", ["xG Conceded/90"] = "xGA / 90", ["Saves/90"] = "Saves / 90",
+        ["Cln"] = "Clean sheets", ["Drb/90"] = "Dribbles / 90", ["Dribbles/90 Minutes"] = "Dribbles / 90", ["Cr %"] = "Cross %", ["op-xA"] = "xA (open play)", ["Open Play Expected Assists"] = "xA (open play)", ["Conc/90"] = "Conceded / 90", ["xG Conceded/90"] = "xGA / 90", ["Saves/90"] = "Saves / 90",
         ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["xGP/90"] = "xG prevented / 90", ["Poss W/90"] = "Poss. won / 90", ["Cln/90"] = "Clean sheets / 90", ["xA/90"] = "xA / 90", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
     };
 
@@ -1025,7 +1028,7 @@ internal static class KeyFindings
 
         yield return true;
         var right = Panel(row1, "SUMMARY", "", null);
-        Section(right, "Overall", m.General?.Chip ?? "", m.Overall, true);
+        Section(right, "Overall", m.OverallChip != "" ? m.OverallChip : m.General?.Chip ?? "", m.Overall, true);
         Section(right, "Attacking", m.Attacking?.Chip ?? "", m.Attacking?.Summary ?? "", true);
         Section(right, "Defending", m.Defending?.Chip ?? "", m.Defending?.Summary ?? "", teamStats.Count >= 6);
         // A1214-D10 (Gate A5, Nathan 15:02 "target empty space"): the ~90 px under Defending now shows the
@@ -1087,7 +1090,7 @@ internal static class KeyFindings
                 var plan = src == null ? null : InsightPlot.PlanNow(src);
                 if (src != null) src.Named = true;
                 if (i % perRow > 0) Divider(row2, KfFit.Gap);
-                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Head : f.Who != "" ? f.Who : Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Who != "" ? f.Who : Heading(f), plan != null ? plan.Chip : f.Chip.Replace(" than average", ""));
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
@@ -1184,7 +1187,7 @@ internal static class KeyFindings
         acc.style.backgroundColor = Hex(Olr.Accent);
         bar.Add(acc);
         var cap = HeadLbl(bar, "SQUAD LEADERS");
-        Lbl(bar, $"Top three in the squad \u00b7 rating, score and per-90 boards count {League.MinMinutes}+ minutes", 12, Muted).style.marginLeft = 14;
+        Lbl(bar, $"Top three in the squad \u00b7 rating, score and per-90 boards count {League.MinMinutes}+ minutes \u00b7 all competitions", 12, Muted).style.marginLeft = 14;
 
         VisualElement row = null;
         for (int i = 0; i < lists.Count; i++)
@@ -1269,7 +1272,7 @@ internal static class KeyFindings
         var cap = HeadLbl(capRow, "Squad data");
         string comp = Guards.InLeague(League.Competition, true);
         var lensNote = Lbl(top, League.Lens == null
-            ? $"Compared by position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: percentile (0 to 100)"
+            ? $"Compared by position in {comp} \u00b7 {League.MinMinutes}+ minutes \u00b7 data score: percentile (0 to 100) \u00b7 all competitions"
             : $"{League.Lens.Name} measures and weights \u00b7 percentiles by position in {comp}", 12, Muted);
         Clip(lensNote);
         lensNote.style.flexGrow = 1;
@@ -1368,7 +1371,7 @@ internal static class KeyFindings
                         Lbl(SquadCell(r, col.W, true), Whole(p.Age), 13, Soft);
                         break;
                     case "apps":
-                        Lbl(SquadCell(r, col.W, true), !float.IsNaN(p.Apps) ? Whole(p.Apps) : p.AppsText != "" ? p.AppsText : "-", 13, Text);
+                        Lbl(SquadCell(r, col.W, true), !float.IsNaN(p.Apps) ? Whole(p.Apps) : "-", 13, Text);
                         break;
                     case "mins":
                         Lbl(SquadCell(r, col.W, true), Whole(p.Minutes), 13, trusted ? Text : Hex(Olr.Dim));
@@ -1659,7 +1662,7 @@ internal static class KeyFindings
         // the strongest and the weakest never share a measure
         string scale = stats.All(x => x.League) ? "" : " ON FM'S CHART RANGE"; var from = stats;
         int top = Math.Min(3, (from.Count + 1) / 2), bottom = Math.Min(3, from.Count / 2);
-        var scored = from.Select(x => (x.Short != null && x.Short.Length > 0 ? x.Short : x.Name, Score: Mathf.RoundToInt(x.T * 100))).OrderByDescending(x => x.Score).ToList();
+        var scored = from.Select(x => (ShortNice(x).Replace(" \u2193", ""), Score: Mathf.RoundToInt(x.T * 100))).OrderByDescending(x => x.Score).ToList();
         void Line(string label, IEnumerable<(string, int Score)> items)
         {
             var row = Row(p);

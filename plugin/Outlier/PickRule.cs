@@ -47,7 +47,18 @@ internal static class PickRule
         return position;
     }
 
+    // ---- where a player is picked already, by FM's words: "D (C)", "WB (L)", "S3", "Pick"
+    internal static readonly uint[] Colours = { Olr.Keeper, Olr.Defence, Olr.Midfield, Olr.Attacking, Olr.Forward };      // as the position's colour in the squad's tables (KeyFindings.Family)
+    // which of them, -1: not picked in the eleven (free, or a substitute)
+    internal static int Line(string said)
+    {
+        string p = (said ?? "").Trim().ToUpperInvariant(); int i = 0; while (i < p.Length && char.IsLetter(p[i])) i++;
+        return (i < p.Length && char.IsDigit(p[i])) ? -1 : p.Substring(0, i) switch { "GK" => 0, "D" or "WB" or "DC" or "DL" or "DR" or "WBL" or "WBR" => 1, "DM" or "M" or "MC" or "ML" or "MR" => 2, "AM" or "AMC" or "AML" or "AMR" => 3, "ST" or "STC" => 4, _ => -1 };
+    }
+
     // ---- FM's panel of advice: its buttons by their words
+    // the lists its answers stand in: advice, required, optional, exit, additional
+    internal static bool Answers(string name) => name != null && (name.StartsWith("NewsResponse") || name == "AdditionalActionsFocusser");
     // which one puts the player in the team: "Confirm", or the only one there is. -1: none, or it can't be told
     internal static int Confirm(IReadOnlyList<string> actions)
     {

@@ -136,22 +136,26 @@
 }
 
 /* ==== the last career */
-.olr-career-box, .olr-career-button {
+.olr-career-box {
     flex-grow: 1;
     align-self: stretch;
 }
 
 /* FM's own button style (grey, with a margin and a padding) is under every one of its buttons: all of it is undone here */
 .olr-career-button.olr-career-button.olr-career-button {
-    height: 100%;
-    margin: 0;
+    width: 360px;
+    height: 72px;
+    align-self: flex-start;
+    flex-shrink: 0;
+    margin: 40px 0 0 24px;
+    overflow: visible;
     padding: 0;
     border-width: 0;
     background-color: rgba(0, 0, 0, 0);
 }
 
 .olr-career-content {
-    flex-grow: 1;
+    flex-shrink: 0;
     padding: 0 0 0 24px;
 }
 
@@ -204,9 +208,8 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    width: 360px;
-    height: 72px;
-    margin-top: 40px;
+    flex-grow: 1;
+    align-self: stretch;
     padding: 0 22px;
     background-color: var(--olr-action-strong);
     border-width: 0;

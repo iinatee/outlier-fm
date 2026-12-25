@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 324_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 336_000,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -39,8 +39,10 @@ BUDGET = {
                                       # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
                                       # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 39 KB of
                                       # colour themes in one sheet, which only the root element is ever checked against; after 0.32: 322 KB,
-                                      # the seven colour sets, five accents, pitch and background choices: the root's classes too)
-    'sheet_bytes_each': 40_000,       # any one sheet
+                                      # the seven colour sets, five accents, pitch and background choices: the root's classes too; after 0.34: 334 KB,
+                                      # the positions' colours in each theme, 15 variables more in classes only the root has, one of them at a time)
+                                      # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more
+    'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
     'selectors_total': 1_660,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
@@ -101,7 +103,7 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
             'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
-            'PlayerSelectionCard': 80,        # picking a player as one page: the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
+            'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (Nathan 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 

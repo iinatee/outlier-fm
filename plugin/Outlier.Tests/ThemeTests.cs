@@ -129,6 +129,32 @@ public class ThemeTests : IDisposable
         Assert.Contains("themes.uss", File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "main.uss")));
     }
 
+    // Nathan 25 Dec, on 0.34.0: "Can the role colours update to match the theme?"
+    [Fact]
+    public void The_positions_colours_follow_the_theme_and_stay_apart()
+    {
+        double Off(uint a, uint b) { var (l, x, y) = Theme.Lab(a); var (m, z, w) = Theme.Lab(b); return Math.Sqrt((l - m) * (l - m) + (x - z) * (x - z) + (y - w) * (y - w)); }
+        string own = File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "styles", "theme.uss"));
+        var fills = new[] { "gk", "def", "mid", "am", "att" }.Select(k => Convert.ToUInt32(Regex.Match(own, $"--olr-pos-{k}-fill: #(\\w{{6}});").Groups[1].Value, 16)).ToArray();
+        foreach (var s in Theme.Sheets)
+            foreach (var five in new[] { fills, Theme.Positions })
+            {
+                var got = five.Select(c => Theme.Position(s, c)).ToArray();
+                for (int i = 0; i < 5; i++)
+                {
+                    Assert.True(Contrast(0xFFFFFF, got[i]) >= 4.4, $"{s.Key}: white on {got[i]:X6}"); Assert.True(Off(got[i], s.Neutral[1]) > 0.2, $"{s.Key}: {got[i]:X6} on a panel");
+                    for (int j = 0; j < i; j++) Assert.True(Off(got[i], got[j]) >= 0.045, $"{s.Key}: {got[i]:X6} beside {got[j]:X6} {Off(got[i], got[j]):0.000}");
+                }
+                Assert.True(five.Zip(got).Count(p => Off(p.First, p.Second) > 0.015) >= 3, s.Key + " looks as before");
+            }
+        Theme.LearnOwn();
+        foreach (uint c in Theme.Positions)
+        {
+            Assert.Equal(c, Theme.Map(c)); Theme.Choose("pine"); uint pine = Theme.Map(c); Assert.InRange(Off(pine, Theme.Position(Theme.Now, c)), 0, 0.02);
+            Theme.Highlight("rose"); Assert.Equal(pine, Theme.Map(c)); Theme.Highlight(null); Theme.Choose("outlier"); Assert.Equal(c, Theme.Live(pine));
+        }
+    }
+
     [Fact]
     public void A_highlight_colour_goes_on_any_theme()
     {

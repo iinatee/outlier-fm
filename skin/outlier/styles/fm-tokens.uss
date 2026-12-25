@@ -184,23 +184,7 @@
     --pitch-tile-default-background: var(--olr-pitch);
     --visualiser-pitch-thematic-background: var(--olr-pitch);
 
-    /* ---- Position colours (Nathan 13 Dec): pastel families GK/DEF/MID/AM/ATT; pastel text, mid fill (>=5:1 white),
-       deep tint bg; fills OKLCH L0.53 C0.10 hues 320/250/140/45. */
-    --olr-pos-gk: #DCBEE3;
-    --olr-pos-def: #AFD5FE;
-    --olr-pos-mid: #B9DDB1;
-    --olr-pos-att: #F9C3AB;
-    --olr-pos-am: #E4CF9D;
-    --olr-pos-gk-fill: #785480;
-    --olr-pos-def-fill: #3A6FA3;
-    --olr-pos-mid-fill: #4B7A40;
-    --olr-pos-att-fill: #9B5738;
-    --olr-pos-am-fill: #80651B;
-    --olr-pos-gk-deep: #392A3D;
-    --olr-pos-def-deep: #21374E;
-    --olr-pos-mid-deep: #273C23;
-    --olr-pos-att-deep: #4B2D1F;
-    --olr-pos-am-deep: #403414;
+    /* ---- Position colours: --olr-pos-* in theme.uss */
     --colours-tactics-goalkeeper-foreground: var(--olr-pos-gk-fill);
     --colours-tactics-defender-foreground: var(--olr-pos-def-fill);
     --colours-tactics-defensive-midfield-foreground: var(--olr-pos-mid-fill);
