@@ -76,17 +76,19 @@ internal static class StaffDuties
         Overs.Clear(); Sides.Clear(); Leave();
     }
 
+    // The lists are let go of. A page of ours that is brought back keeps what it shows until they are whole again, FM's comes after Cap (Show)
     private static void Leave()
     {
-        _ask?.End(); _ask = null; _areas = new(); _staff = new(); Lists.Clear(); _chosen = StaffDutiesPlan.Everyone; _changed = _own = false; _pageAt = 0f; _version++;
+        foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
+        _said = 0f; _ask?.End(); _ask = null; _areas = new(); _staff = new(); Lists.Clear(); _chosen = StaffDutiesPlan.Everyone; _changed = _own = false; _pageAt = 0f; _version++;
     }
 
     private static bool Here(float now)
     {
         bool any = false;
         bool Old(VisualElement e, ref float away) { if (e.panel != null) { away = 0f; any = true; return false; } if (away == 0f) away = now; return now - away > 10f; }
-        for (int i = Overs.Count - 1; i >= 0; i--) if (Old(Overs[i].Room, ref Overs[i].Away)) { Overs[i].View?.Dispose(); Overs.RemoveAt(i); }
-        for (int i = Sides.Count - 1; i >= 0; i--) if (Old(Sides[i].Right, ref Sides[i].Away)) { foreach (var (v, _) in Sides[i].Tabs) v?.Dispose(); Sides.RemoveAt(i); }
+        for (int i = Overs.Count - 1; i >= 0; i--) if (Old(Overs[i].Room, ref Overs[i].Away)) { Fms(Overs[i]); Overs.RemoveAt(i); }          // FM's page in its place, should FM bring it back
+        for (int i = Sides.Count - 1; i >= 0; i--) if (Old(Sides[i].Right, ref Sides[i].Away)) { foreach (var (v, _) in Sides[i].Tabs) v?.Dispose(); try { Unstack(Sides[i]); } catch { } Sides.RemoveAt(i); }
         return any;
     }
 
@@ -194,7 +196,7 @@ internal static class StaffDuties
         if (!Whole())
         {
             if (_ask is { Empty: true } && !_own && _staff.Count > 0 && _staff.All(p => p.P.Is) && !_areas.Any(x => x.All.Any()) && now - _askedAt > 1f) { ByPerson(); return true; }
-            if (o.View == null) { if (now - Math.Max(o.From, _askedAt) > Cap) { Say($"{_areas.Count} areas, {_areas.Sum(x => x.All.Count())} responsibilities, {_staff.Count} staff after {Cap:0} s, not all said" + (_ask == null ? "; no session" : $"; not answered: {_ask.Missing}") + ": FM's page"); Fms(o); } return true; }
+            if (o.View == null || _said == 0f) { if (now - Math.Max(o.From, _askedAt) > Cap) { Say($"{_areas.Count} areas, {_areas.Sum(x => x.All.Count())} responsibilities, {_staff.Count} staff after {Cap:0} s, not all said" + (_ask == null ? "; no session" : $"; not answered: {_ask.Missing}") + ": FM's page"); Fms(o); } return true; }
             // FM says something of it anew: what is shown stays until it is whole again
             if (o.Partial == 0f) o.Partial = now; if (now - o.Partial < Quiet) return true;
         }
@@ -211,7 +213,7 @@ internal static class StaffDuties
     private static void Pressed(Overview o, string act)
     {
         if (act.StartsWith("sel:")) { _chosen = act.Substring(4); _tick = 0f; return; }
-        if (o.Open != null || !o.Changes.TryGetValue(act, out var c)) return;
+        if (o.Open != null || _said == 0f || !o.Changes.TryGetValue(act, out var c)) return;
         o.Open = new Choice { Duty = c.Duty, At = c.At, Who = c.Duty.Key, From = Time.realtimeSinceStartup, Moved = -1 }; _tick = 0f;
     }
 
@@ -238,7 +240,7 @@ internal static class StaffDuties
         o.Fm.style.translate = new StyleTranslate(new Translate(right - b.xMax, foot - b.yMax)); c.Moved = Time.frameCount;
     }
 
-    // The row of FM's list that is about it: the same value, and its name there
+    // The row of FM's list that is about it, by its words: one that reads like another has no Change (StaffDutiesPlan.Alike)
     private static VisualElement Row(StreamedObjectList list, SI.UI.VirtualisedList rows, Choice c)
     {
         int n = list.SourceData?.TryCast<Il2CppSystem.Collections.IList>() is { } from ? Fm.N(from) : 0; if (n == 0) return null;

@@ -249,6 +249,7 @@ internal sealed class ClubView
         if (t.Buttons.Count > 0) { _buttons.RemoveAll(x => ReferenceEquals(x.T, t)); foreach (var b in t.Buttons) b.Drop(); t.Buttons.Clear(); }
         foreach (var i in t.Icons) PlayerIcon.Gone(i);
         foreach (var e in t.Tips) Tip.Gone(e);
+        foreach (var g in _glows.Values) g.Gone(t);
         t.Icons.Clear(); t.Tips.Clear();
         foreach (var x in t.Pics) try { UnityEngine.Object.Destroy(x); } catch { }
         t.Pics.Clear();
@@ -282,6 +283,8 @@ internal sealed class ClubView
         if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
         if (b.Pick != null) s.Append('P').Append(b.Pick);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
+        if (b.Of != null) s.Append('y').Append(b.Of);
+        if (b.Pie is { } pie) { s.Append('Y'); for (int i = 0; i < pie.N; i++) { s.Append(pie.Keys[i]).Append(pie.Reach[i]); if (pie.Says?.Invoke(i) is { } says) foreach (var (q, v) in says.Rows) s.Append(q).Append('=').Append(v).Append(';'); } }
         if (b.Spots != null) foreach (var q in b.Spots) { s.Append('o').Append(q.Title); foreach (var (_, v) in q.Rows) s.Append(v).Append(';'); }
         if (b.Kids != null) foreach (var k in b.Kids) Sign(s, k);
         s.Append(']');
@@ -329,9 +332,11 @@ internal sealed class ClubView
         {
             var info = Says(b, "", null);
             if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Rest = ""; }
+            if (b.From != null) GlowOf(t, b).Of(info, b.From);
             Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
             t.Tips.Add(e);
         }
+        if (b.Pie != null || b.Of != null) Glows(t, e, b);
         if (b.Spots != null)
         {
             var spots = b.Spots;
@@ -382,6 +387,42 @@ internal sealed class ClubView
             }
         }
         foreach (var k in b.Kids) t.Left.Enqueue((home, k));
+    }
+
+    // A pizza and what stands for its slices round it and beside it light up together (Glow). By name, so that a table in a tile of its own is
+    // found too, whichever of the two is made again
+    private readonly Dictionary<string, Glow> _glows = new();
+    private Glow GlowOf(Tile t, Bx b)
+    {
+        string name = b.Glow ?? t.Key ?? "";
+        if (!_glows.TryGetValue(name, out var g)) _glows[name] = g = new Glow();
+        return g;
+    }
+    private void Glows(Tile t, VisualElement e, Bx b)
+    {
+        var glow = GlowOf(t, b);
+        if (b.Of != null)
+        {
+            if (b.Text != null) glow.Words(b.Of, e, Hex(b.Ink), Hex(Olr.White), t); else glow.Ground(b.Of, e, t);
+            }
+        if (b.Tip != null || b.Pie == null && b.From == null) return;
+        var pie = b.Pie;
+        if (pie != null) glow.Slices(e, () => pie, t.Keep, t);
+        var place = pie != null ? Glow.Beside(e, () => pie) : null;
+        e.pickingMode = PickingMode.Position;
+        Tip.Add(e, null, (at, _) =>
+        {
+            if (PlayerIcon.Hovered) return null;
+            if (pie == null) return glow.Of(new Tip.Info { Quiet = true }, b.From);
+            int i = pie.At(at.x, at.y);
+            if (i < 0) return null;
+            if (pie.Says == null) return glow.Of(new Tip.Info { Quiet = true }, pie.Keys[i]);
+            var (title, rows) = pie.Says(i);
+            var info = new Tip.Info { Title = title, Accent = Hex(pie.Ink[i]), Place = place };
+            foreach (var (q, v) in rows) info.Row(q, v);
+            return glow.Of(info, pie.Keys[i]);
+        }, true);
+        t.Tips.Add(e);
     }
 
     private static Tip.Info Says(Bx b, string title, string without)
