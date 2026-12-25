@@ -141,9 +141,12 @@ internal static class StaffDutiesPlan
         int n = 1; float x = 0, gap = Sheet.Wide(" ", size, bold); foreach (var word in (s ?? "").Split(' ')) { float k = Sheet.Wide(word, size, bold); if (x > 0 && x + gap + k > w) { n++; x = k; } else x += (x > 0 ? gap : 0) + k; } return n;
     }
 
+    // Two that read the same: which of FM's rows is which can't be told, so neither gets a Change here
+    internal static bool Alike(Duty a, Duty b) => !ReferenceEquals(a, b) && a.Name == b.Name && (a.About == b.About || a.About == "" || b.About == "");
+
     private static void One(Bx page, Look l, DutyPerson one, float x, float w, float h, Dictionary<string, (Duty, Spot)> changes)
     {
-        var boxes = l.Areas.Select(a => (Area: a, All: a.All.Where(d => d.Key == one.Key).ToList())).Where(b => b.All.Count > 0).ToList(); int total = boxes.Sum(b => b.All.Count);
+        var boxes = l.Areas.Select(a => (Area: a, All: a.All.Where(d => d.Key == one.Key).ToList())).Where(b => b.All.Count > 0).ToList(); int total = boxes.Sum(b => b.All.Count); var had = boxes.SelectMany(b => b.All).ToList();
         var head = page.Add(new Bx { Key = "head", X = x, Y = 0, W = w, H = HeadH, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = Olr.Panel }); Face(head, 16, 9, 44, one.P);
         float bx = w - 2 - 16; bool open = one.P.Ref != null; if (open) { bx -= 108; var b = head.Add(new Bx { X = bx, Y = 15, W = 108, H = 32, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip }); b.Add(new Bx { Y = 5, W = 106, H = 21, Text = "Open profile", Size = 13, Align = 0, Link = one.P }); bx -= 14; }
         string said = $"{total} {(total == 1 ? "responsibility" : "responsibilities")}" + (l.Areas.Count > 1 ? $" in {boxes.Count} {(boxes.Count == 1 ? "area" : "areas")}" : ""); Sheet.T(head, bx - 260, 21, 260, said, 13.5f, Sheet.Soft, false, 1);
@@ -169,6 +172,7 @@ internal static class StaffDutiesPlan
                 if (al > 0) r.Add(new Bx { X = Side, Y = at + nl * 20, W = words, H = al * 17 + 1, Text = d.About, Size = 12, Ink = Sheet.Soft, Wrap = al > 1 });
                 float cx = cw - 2 - Side - ChangeW, cy = (float)Math.Floor((rh - ChangeH) / 2);
                 if (d.Can == false) r.Add(new Bx { X = cx - 18, Y = cy, W = ChangeW + 18, H = ChangeH, Text = "Can't be changed", Size = 12, Ink = Sheet.Mute, Align = 1, Wrap = false });
+                else if (d.Can == true && had.Any(o => Alike(o, d))) r.Add(new Bx { X = cx - 24, Y = cy, W = ChangeW + 24, H = ChangeH, Text = "See Delegation", Size = 12, Ink = Sheet.Soft, Align = 1, Wrap = false });
                 else if (d.Can == true)
                 {
                     string act = $"change:{changes?.Count ?? 0}"; var k = r.Add(new Bx { X = cx, Y = cy, W = ChangeW, H = ChangeH, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip, Do = act, Lit = true });
