@@ -57,9 +57,10 @@ internal static class Menus
         public VisualElement Padded, Widened;
         public StyleLength MinWas;
         public int Widens;
-        public readonly Dictionary<IntPtr, Action> Undo = new();   // Tidy's changes to FM's own rows and scroll bar
+        public readonly Dictionary<IntPtr, (int Kind, Action Back)> Undo = new();   // Tidy's changes to FM's own rows and scroll bar
         public readonly Dictionary<IntPtr, float> Moved = new();
         public readonly Dictionary<IntPtr, LineRef> Lines = new();
+        public MenuFacts.Joint? Joint;       // a side menu: how it stands against the menu it came from
         public bool Told;
         // the hold: clear until everything in the menu is final; then each row's words stay as they were shown. Held: the
         // menu's box, whose place and size are watched
@@ -164,7 +165,7 @@ internal static class Menus
         o.Held = null; o.Final = true;
         foreach (var l in o.Lines.Values) try { SetLine(l, l.Fm); } catch { }
         o.Lines.Clear();
-        foreach (var u in o.Undo.Values) try { u(); } catch { }
+        foreach (var u in o.Undo.Values) try { u.Back(); } catch { }
         o.Undo.Clear();
         if (o.Nav) Turned();
         Fm.Release(o.Handles);
@@ -515,6 +516,16 @@ internal static class Menus
     private static void Heading(Open o, float now)
     {
         if (o.Head == null && o.Final) return;   // on show already: a heading now would push the rows down
+        // 0.34 (Nathan 25 Dec 18:41: "The name doesn't need to be repeated twice for example."): FM's first row, with the face or
+        // the badge, is the thing clicked. It is the menu's title then (Tidy sets it in bold), whatever name the page used for it
+        if (!o.NoHead && !o.Final && Pictured(o))
+        {
+            o.NoHead = true;
+            if (o.Head == null) return;
+            o.Head.RemoveFromHierarchy(); o.Head = null;
+            o.Padded.style.paddingTop = StyleKeyword.Null; o.Padded = null;
+            return;
+        }
         if (o.Head != null) { Widen(o, o.View, 16 + Measure(o.Head) + 16); return; }
         if (o.NoHead || now - o.Since > 0.4f) return;   // nothing to call it
         var names = new List<string>();
@@ -536,6 +547,97 @@ internal static class Menus
         Note("right-click menu: heading added");
     }
 
+    // Whether the menu's first row is FM's link to the thing clicked: the only kind of row with a picture of its own
+    private static bool Pictured(Open o)
+    {
+        VisualElement first = null;
+        for (int i = 0; i < o.View.hierarchy.childCount && i < 60; i++)
+        {
+            var el = o.View.hierarchy[i];
+            if (!el.ClassListContains("cascading-menu__folder__entry") || el.resolvedStyle.display == DisplayStyle.None || float.IsNaN(el.layout.y)) continue;
+            if (first == null || el.layout.y < first.layout.y) first = el;
+        }
+        return first != null && Part(first, "LeftIndicatorSection") is { } left && left.hierarchy.childCount > 0;
+    }
+
+    private static VisualElement Part(VisualElement row, string name)
+    {
+        for (int k = 0; k < row.hierarchy.childCount; k++) if (row.hierarchy[k].name == name) return row.hierarchy[k];
+        return null;
+    }
+
+    // 0.34: a side menu whose rows all begin with the same words says them once. Only while it is held clear: the rows' words
+    // decide its width, and FM's list never gets narrower by itself (it keeps its greatest width inline).
+    private static void Shorten(Open o, List<VisualElement> rows)
+    {
+        if (o.Final || o.Anchor != null || rows.Count < 3) return;
+        var texts = rows.ConvertAll(r => FirstText(Part(r, "ContentBaseElement")));
+        if (texts.Contains(null)) return;
+        if (MenuFacts.Shorter(texts.ConvertAll(t => MenuFacts.NoDots(t.text) ?? t.text)) is not { } to) return;
+        for (int i = 1; i < to.Length; i++) texts[i].text = to[i];
+        for (var e = o.View; e != null; e = e.hierarchy.parent)
+            if (e.ClassListContains("cascading-menu__folder")) { e.style.minWidth = StyleKeyword.Null; break; }
+        if (_shortened++ < 3) Note($"side menu: {to.Length} rows began with the same words, said once");
+    }
+    private static int _shortened;
+
+    // 0.34: the page showed in a strip between a menu and its side menu, and each had its own edge and round corners there. The
+    // side menu's own ground now reaches the menu, and its rows with it; the corners on that side are square. FM still places both.
+    private static void Join(Open o)
+    {
+        var box = o.F.ContentContainer;
+        if (box == null || o.Anchor != null) return;
+        MenuFacts.Joint? j = null;
+        var b = box.worldBound;
+        for (int i = Opened.IndexOf(o) - 1; i >= 0 && j == null; i--)
+        {
+            var p = Opened[i];
+            if (!p.Context || p.Root.panel == null || !p.F.IsVisible) continue;
+            var m = p.F.ContentContainer.worldBound;
+            j = MenuFacts.Join((m.x, m.y, m.width, m.height), (b.x, b.y, b.width, b.height));
+        }
+        if (j == null ? o.Joint == null : o.Joint is { } was && was.Like(j.Value)) return;
+        Put(o, box, 0, null);
+        o.Joint = j;
+        if (j is not { } n) return;
+        var held = o.View;
+        while (held != null && held.hierarchy.parent?.Pointer != box.Pointer) held = held.hierarchy.parent;
+        if (held == null) return;
+        Put(o, box, 1, () =>
+        {
+            // the box's own side edge, moved onto the menu's: from inside its 1 unit border, over the old edge and its corners
+            var look = box.resolvedStyle;
+            var ground = new VisualElement { name = "olr-menu-join", pickingMode = PickingMode.Ignore };
+            var s = ground.style;
+            s.position = Position.Absolute; s.top = -1; s.bottom = -1; s.width = n.Gap + 9f;
+            s.backgroundColor = look.backgroundColor;
+            s.borderTopWidth = 1; s.borderTopColor = look.borderTopColor;
+            s.borderBottomWidth = 1; s.borderBottomColor = look.borderBottomColor;
+            float top = n.AtTop ? 0 : 6, end = n.AtEnd ? 0 : 6;
+            if (n.Right)
+            {
+                s.left = -n.Gap - 2f; s.borderLeftWidth = 1; s.borderLeftColor = look.borderLeftColor;
+                s.borderTopLeftRadius = top; s.borderBottomLeftRadius = end;
+            }
+            else
+            {
+                s.right = -n.Gap - 2f; s.borderRightWidth = 1; s.borderRightColor = look.borderRightColor;
+                s.borderTopRightRadius = top; s.borderBottomRightRadius = end;
+            }
+            box.style.overflow = Overflow.Visible;
+            box.hierarchy.Insert(0, ground);
+            if (n.Right) held.style.marginLeft = -n.Gap - 1f; else held.style.marginRight = -n.Gap - 1f;
+            return () =>
+            {
+                ground.RemoveFromHierarchy();
+                box.style.overflow = StyleKeyword.Null;
+                if (n.Right) held.style.marginLeft = StyleKeyword.Null; else held.style.marginRight = StyleKeyword.Null;
+            };
+        });
+        if (_joined++ < 3) Note($"side menu joined to its menu: on the {(n.Right ? "right" : "left")}, {n.Gap:0.0} were between them");
+    }
+    private static int _joined;
+
     // 0.10.14 (Nathan 22 Dec 01:37, of the player menu and its Squad side menu: "These also need tidying"): what the sheet
     // can't do for them. Even groups between the lines, the words level with the arrows, a picture beside its name, no dots
     // before an arrow, no scroll bar for a menu that fits, the lit row inside the round corners. Every change is taken back
@@ -553,7 +655,8 @@ internal static class Menus
         }
         if (rows.Count == 0) return;
         rows.Sort((a, b) => a.layout.y.CompareTo(b.layout.y));
-
+        Shorten(o, rows);
+        Join(o);
         bool right = false;
         for (var e = o.View; e != null && !right; e = e.hierarchy.parent) right = e.ClassListContains("cascades-right");
 
@@ -580,7 +683,7 @@ internal static class Menus
             for (int i = 0; i < rows.Count; i++) SetLine(lines[i], keep[i]);
         }
         else foreach (var l in lines) SetLine(l, l.Fm);
-        Put(o, bar, whole && range > 0, () =>
+        Put(o, bar, whole && range > 0 ? 1 : 0, () =>
         {
             var s = bar.style;
             s.visibility = Visibility.Hidden; s.width = 0; s.minWidth = 0;
@@ -592,31 +695,38 @@ internal static class Menus
         {
             var row = rows[i];
             bool more = row.ClassListContains("cascading-menu__folder__entry__has_children");
-            VisualElement left = null, words = null;
-            for (int k = 0; k < row.hierarchy.childCount; k++)
-            {
-                var c = row.hierarchy[k];
-                if (c.name == "LeftIndicatorSection") left = c; else if (c.name == "ContentBaseElement") words = c;
-            }
-            // FM uses rows again for another menu: looked at each time, and put back when it no longer holds
-            bool face = right && left != null && left.hierarchy.childCount > 0;
-            Put(o, left, face || right && more, () =>
+            VisualElement left = Part(row, "LeftIndicatorSection"), words = Part(row, "ContentBaseElement");
+            // FM uses rows again for another menu: looked at each time, and put back when it no longer holds.
+            // 0.34: only arrows and ticks stand at a row's end; FM's own small signs there (the speech bubble of "Discuss New
+            // Contract With Agent") say nothing the words don't
+            bool picture = left != null && left.hierarchy.childCount > 0, face = right && picture;
+            bool sign = left != null && !picture && !row.ClassListContains("cascading-menu__folder__entry__selected");
+            Put(o, left, face ? 1 : sign ? 2 : right && more ? 3 : 0, () =>
             {
                 var s = left.style;
-                if (face) { s.position = Position.Relative; s.right = StyleKeyword.Auto; s.marginRight = 6; } else s.right = 35;
-                return () => { s.position = StyleKeyword.Null; s.right = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; };
+                if (face) { s.position = Position.Relative; s.right = StyleKeyword.Auto; s.marginRight = 6; }
+                else if (sign) s.visibility = Visibility.Hidden;
+                else s.right = 35;
+                return () => { s.position = StyleKeyword.Null; s.right = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; s.visibility = StyleKeyword.Null; };
             });
+            // round where the menu's own corners are: not under a heading, nor where a side menu stands against its menu
             bool top = i == 0 && o.Head == null, end = i == rows.Count - 1;
-            Put(o, row, whole && (top || end), () =>
+            bool atTop = o.Joint is { AtTop: true }, atEnd = o.Joint is { AtEnd: true }, onRight = o.Joint is { Right: true };
+            bool tl = top && !(atTop && onRight), tr = top && !(atTop && !onRight), bl = end && !(atEnd && onRight), br = end && !(atEnd && !onRight);
+            Put(o, row, whole ? (tl ? 1 : 0) + (tr ? 2 : 0) + (bl ? 4 : 0) + (br ? 8 : 0) : 0, () =>
             {
                 var s = row.style;
-                if (top) { s.borderTopLeftRadius = 5; s.borderTopRightRadius = 5; }
-                if (end) { s.borderBottomLeftRadius = 5; s.borderBottomRightRadius = 5; }
+                if (tl) s.borderTopLeftRadius = 5;
+                if (tr) s.borderTopRightRadius = 5;
+                if (bl) s.borderBottomLeftRadius = 5;
+                if (br) s.borderBottomRightRadius = 5;
                 return () => { s.borderTopLeftRadius = StyleKeyword.Null; s.borderTopRightRadius = StyleKeyword.Null; s.borderBottomLeftRadius = StyleKeyword.Null; s.borderBottomRightRadius = StyleKeyword.Null; };
             });
 
             var t = FirstText(words);
             if (t == null) continue;
+            // the row with the face or the badge is the menu's title (its words' box, not the words: their own entry is their place)
+            Put(o, words, i == 0 && picture && o.Anchor != null ? 1 : 0, () => { t.style.unityFontStyleAndWeight = FontStyle.Bold; return () => t.style.unityFontStyleAndWeight = StyleKeyword.Null; });
             if (more && MenuFacts.NoDots(t.text) is { } plain) t.text = plain;
             var rb = row.worldBound; var tb = t.worldBound;
             if (float.IsNaN(tb.height) || tb.height < 1 || rb.height < 1) continue;
@@ -628,7 +738,7 @@ internal static class Menus
             {
                 o.Moved[t.Pointer] = by += d;
                 t.style.translate = new StyleTranslate(new Translate(0, by));
-                o.Undo[t.Pointer] = () => t.style.translate = StyleKeyword.Null;
+                o.Undo[t.Pointer] = (1, () => t.style.translate = StyleKeyword.Null);
             }
         }
         if (o.Head != null && !float.IsNaN(x)) o.Head.style.paddingLeft = Mathf.Clamp(x - o.F.ContentContainer.worldBound.x - 1f, 8f, 40f);
@@ -646,12 +756,15 @@ internal static class Menus
         if (on) l.El.AddToClassList(Line); else l.El.RemoveFromClassList(Line);
     }
 
-    // A change to one of FM's elements while on holds, and its way back.
-    private static void Put(Open o, VisualElement e, bool on, Func<Action> change)
+    // A change to one of FM's elements while it holds, and its way back. kind: which change it is, 0 for none; another kind takes
+    // the one before back first.
+    private static void Put(Open o, VisualElement e, int kind, Func<Action> change)
     {
-        if (e == null || on == o.Undo.ContainsKey(e.Pointer)) return;
-        if (on) { o.Undo[e.Pointer] = change(); return; }
-        o.Undo[e.Pointer](); o.Undo.Remove(e.Pointer);
+        if (e == null) return;
+        bool had = o.Undo.TryGetValue(e.Pointer, out var was);
+        if (kind == (had ? was.Kind : 0)) return;
+        if (had) { was.Back(); o.Undo.Remove(e.Pointer); }
+        if (kind != 0) o.Undo[e.Pointer] = (kind, change());
     }
 
     private static Label HeadLabel(string text)

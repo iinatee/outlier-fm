@@ -145,6 +145,63 @@ public class MenuFactsTests
         Assert.Equal("", MenuFacts.Heading("News", false, club));   // a row's whole name is not a name inside a row
     }
 
+    [Theory]
+    [InlineData("L. Vušković", "Luka Vušković", true)]      // Nathan's picture of 25 Dec 18:41
+    [InlineData("Vušković, Luka", "Luka Vušković", true)]
+    [InlineData("V. van Dijk", "Virgil van Dijk", true)]
+    [InlineData("Luka Vušković", "L. Vušković", true)]
+    [InlineData("FC Groningen", "FC Groningen", true)]
+    [InlineData("L. Vušković", "Mario Vušković", false)]    // his brother
+    [InlineData("L. Hall", "Lewis Marshall", false)]
+    [InlineData("Ajax", "Ajax Overview", false)]
+    [InlineData("L. Hall", "Squad", false)]
+    [InlineData("", "", false)]
+    public void OneNameWrittenTwoWays(string a, string b, bool same) => Assert.Equal(same, MenuFacts.Same(a, b));
+
+    [Fact]
+    public void NoHeadingWhereARowSaysWhoItIs()
+    {
+        Assert.Equal("", MenuFacts.Heading("L. Vušković", true, new[] { "Luka Vušković", "Squad", "Agreed Playing Time" }));
+        Assert.Equal("", MenuFacts.Heading("FC Groningen", true, new[] { "FC Groningen", "Report" }));
+        Assert.Equal("L. VUŠKOVIĆ", MenuFacts.Heading("L. Vušković", true, new[] { "Squad", "Agreed Playing Time" }));
+    }
+
+    [Fact]
+    public void ASideMenuSaysTheSameOnce()
+    {
+        const string u21 = "Available For U21 Squad";
+        Assert.Equal(new[] { u21, "Until Match Fit", "For Next Match" }, MenuFacts.Shorter(new[] { u21, u21 + " Until Match Fit", u21 + " For Next Match" }));
+        Assert.Null(MenuFacts.Shorter(new[] { u21, "Until Match Fit", "For Next Match" }));                    // looked at again
+        Assert.Null(MenuFacts.Shorter(new[] { "Move To U21 Squad", "Move To U18 Squad", "Move To Affiliate" }));
+        Assert.Null(MenuFacts.Shorter(new[] { u21, u21 + " Until Match Fit", "Move To Affiliate" }));
+        Assert.Null(MenuFacts.Shorter(new[] { "Loan", "Loan Out Now", "Loan Out Later" }));                                           // one word is no sentence
+        Assert.Null(MenuFacts.Shorter(new[] { u21 }));
+        Assert.Null(MenuFacts.Shorter(new[] { u21, u21 + "s Only", u21 + " For Next Match" }));
+    }
+
+    [Fact]
+    public void ASideMenuJoinsItsMenu()
+    {
+        // his picture, in units: the menu, the Squad side menu, the one of Available For Under 21s
+        var menu = (12f, 9f, 295f, 417f); var squad = (309.5f, 72f, 213f, 162f); var more = (525f, 136f, 330f, 98f);
+        Assert.Equal(new MenuFacts.Joint(true, 2.5f, true, true), MenuFacts.Join(menu, squad));
+        Assert.Equal(new MenuFacts.Joint(true, 2.5f, true, true), MenuFacts.Join(squad, more));
+        Assert.Null(MenuFacts.Join(menu, more));                          // two menus along
+        // it ends lower than its menu, or starts higher: that corner stays round
+        Assert.Equal(new MenuFacts.Joint(true, 2.5f, true, false), MenuFacts.Join(menu, (309.5f, 380f, 213f, 100f)));
+        Assert.Equal(new MenuFacts.Joint(true, 2.5f, false, true), MenuFacts.Join(menu, (309.5f, 2f, 213f, 100f)));
+        // on the left
+        Assert.Equal(new MenuFacts.Joint(false, 2f, true, true), MenuFacts.Join((500f, 9f, 295f, 417f), (285f, 72f, 213f, 162f)));
+        Assert.Null(MenuFacts.Join(menu, (400f, 72f, 213f, 162f)));       // elsewhere
+        Assert.Null(MenuFacts.Join(menu, (309.5f, 500f, 213f, 162f)));    // below it
+        Assert.Null(MenuFacts.Join(menu, (300f, 72f, 213f, 162f)));       // over it, for want of room
+        Assert.Null(MenuFacts.Join(menu, (float.NaN, 0f, 0f, 0f)));       // not laid out yet
+        // a frame's rounding is no new place
+        var j = MenuFacts.Join(menu, squad).Value;
+        Assert.True(j.Like(MenuFacts.Join(menu, (309.9f, 72.3f, 212.6f, 162f)).Value));
+        Assert.False(j.Like(MenuFacts.Join(menu, (309.5f, 72f, 213f, 400f)).Value));
+    }
+
     private static string Groups(string above) => string.Concat(MenuFacts.Lines(above.Select(c => c == '|').ToList()).Select(b => b ? '|' : '.'));
 
     [Theory]
