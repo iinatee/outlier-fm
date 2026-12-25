@@ -3,14 +3,18 @@ work"; drawing player-v3, 16:24 "It should use the cleaner outlier graphs but ye
 
 The position and the two buttons are in the card's own bar. At the left the players, with everything about each in one row, ending in
 "Pick". At the right the one selected: how well the role suits him, his figures for that role among the players of the position (a pizza of
-the plugin's, PickPlayer.cs), and what may keep him out. The assistant's words stand in one line at the foot.
+the plugin's, PickData.cs), and what may keep him out.
+
+Nathan on it in 0.34 (20:13): "Get rid of the assistant manager pop up that shifts the menu. Graphs need to load quicker between players. Add
+data score to the columns. Highlight when a player is picked in another position, coloured per position. The bits of info on the right need
+to be framed properly and shouldn't move." So everything at the right has a frame and a height of its own, whoever is selected.
 
 FM selects a player with a click on his row and puts him in the team with "Confirm", a button in its panel of advice beside the card. That
 stays the only thing that changes the tactic: the plugin presses it for "Pick" and hides the panel. Without the plugin the panel is there,
 as in FM, "Pick" selects, and the blue button isn't shown.
 
 FM's templates can't be added to. The cell with the name stands in the one that had a thumb for the player the staff recommend, which no
-other table uses."""
+other table uses, the data score in one no view of FM's has."""
 import copy
 
 from engine import GAMEWORLD, TABLE_FACTORIES, TABLE_VIEWS
@@ -19,25 +23,26 @@ from popup import Unexpected, _data, _only
 from tactics import BIG, CARD_NO_GRID, CLOSE, EVEN, HEAD_HIGH, HEAD_UP, TYPES, WHO, Parts, ignored, inset, outset, unpicked, wide
 from tacticsetup import PLAIN, panel
 
-CARD, TABLE, PICK_CELL, NAME_CELL = 'PlayerSelectionCard', 'TacticsPlayerSelectionTableBlock', 'PlayerPickedPositionCellPlayerSelectionTable', 'PlayerRecommendedCell'
-FACTORY, NAME_ROW = 'TacticTeamSelectionTableFactory', 'olr-pick-name'
-TABLE_GUID, NAME_GUID = '8abe13bb62040d64a8672bf14a96431c', 'a16433f6909c1884287a5b58d5880c1a'
+CARD, TABLE, PICK_CELL, NAME_CELL, SCORE_CELL = 'PlayerSelectionCard', 'TacticsPlayerSelectionTableBlock', 'PlayerPickedPositionCellPlayerSelectionTable', 'PlayerRecommendedCell', 'LastMatchMinutesCell'
+FACTORY, NAME_ROW, SCORE_ROW = 'TacticTeamSelectionTableFactory', 'olr-pick-name', 'olr-pick-score'
+TABLE_GUID, NAME_GUID, SCORE_GUID = '8abe13bb62040d64a8672bf14a96431c', 'a16433f6909c1884287a5b58d5880c1a', '5fc9f40b75f2b224388d007d1cfec479'
 WHOSE = WHO[0]                                    # where tactics.py keeps FM's face, hover icon, stars and "nobody, or him": it takes FM's own block of them apart
 FLAGS = ('PlayerStatusFlagsForTeamWidget', '83feedbbc1c3be044896813ca9af7a93')
 
-LIST, ABOUT, GAP, PAD = 884.0, 372.0, 12.0, 16.0                 # the players; the one selected; between them; the card's margin
+LIST, ABOUT, GAP, PAD = 932.0, 404.0, 12.0, 16.0                 # the players; the one selected; between them; the card's margin
 PAGE = LIST + GAP + ABOUT + 2 * PAD
-BODY, SAYS, FOOT = 540.0, 44.0, 6.0                              # both boxes; the assistant's line; the room under it
-HIGH = HEAD_HIGH - HEAD_UP + 6.0 + BODY + SAYS + FOOT
+BODY, FOOT = 612.0, 16.0                                         # both boxes; the room under them
+HIGH = HEAD_HIGH - HEAD_UP + 6.0 + BODY + FOOT
 ROW = 44.0                                                       # a player in the list
-TOP, GRAPH, FACT, LABEL = 58.0, 268.0, 34.0, 112.0               # the name's band; the figures; a line about him, and the words before it
+TOP, ROLE, GRAPH, FACT = 58.0, 60.0, 254.0, 40.0                 # the name's band; the role; the figures; a line about him
+LABEL, ICON, SPACE = 96.0, 30.0, 8.0                             # the words before a line, its picture, and between two frames
 FACE = ['fm-universe-small-16px-no-wrap', 'olr-su-word']
 WORD, SOFT = ['body-md', 'global-text-primary'], ['body-md', 'global-text-secondary']
 SELECTION, TACTIC, POSITION = 1380673909, 2003981122, TYPES['position']
 
 # FM's columns: (id, width, share of the room that is left, FM's own words for the heading or 0)
-COLUMNS = ((NAME_ROW, 222.0, 1.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 188.0, 0.0, 0), ('condition', 70.0, 0.0, 44161), ('sharpness', 74.0, 0.0, 44166),
-           ('apps', 42.0, 0.0, 0), ('overall-goals', 44.0, 0.0, 0), ('average-rating', 68.0, 0.0, 0), ('picked-position-player-selection-table', 72.0, 0.0, 0))
+COLUMNS = ((NAME_ROW, 212.0, 0.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 186.0, 0.0, 0), (SCORE_ROW, 74.0, 0.0, 0), ('condition', 64.0, 0.0, 44161),
+           ('sharpness', 68.0, 0.0, 44166), ('apps', 40.0, 0.0, 0), ('overall-goals', 42.0, 0.0, 0), ('average-rating', 70.0, 0.0, 0), ('picked-position-player-selection-table', 70.0, 0.0, 0))
 IN_MATCH = {'role-ability-player-selection-card': 'role-ability-player-selection-card-match', 'condition': 'condition-in-match', 'sharpness': 'sharpness-in-match'}
 VIEWS = {'PlayerSelectionTableView': {}, 'PlayerSelectionTableMatchView': IN_MATCH}
 
@@ -52,11 +57,18 @@ def scope(p, parent):
     role = p.setter(named, 'OlrPickRole'); _data(p.t, role)['ValueVariables'] = [copy.deepcopy(data)]; p.style.put(role, **EVEN); return role
 
 
+def framed(p, parent, name, high, **style):
+    """a part of the right side: a frame, and a height that no player changes"""
+    return p.box(parent, name, ['olr-su-panel'], **{**dict(height=high, flex_shrink=0, margin_top=SPACE, overflow='hidden', padding_left=12.0, padding_right=12.0), **{'border_%s_width' % e: 1.0 for e in ('top', 'right', 'bottom', 'left')},
+                 **{'border_%s_radius' % c: 6.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')}, **style})
+
+
 def fact(p, parent, words_, first=False):
-    """one line about him: what it is about at the left"""
-    row = p.box(parent, 'OlrFact', ['row-direction-normal', 'olr-su-panel'], min_height=FACT, align_items='center', flex_shrink=0, border_top_width=1.0)
+    """one line about him: what it is about, the room for a picture, and the words, each at the same place in every line"""
+    row = p.box(parent, 'OlrFact', ['row-direction-normal', 'olr-su-panel'], height=FACT, align_items='center', flex_shrink=0, overflow='hidden', border_top_width=0.0 if first else 1.0)
     p.words(row, words_, FACE, width=LABEL, flex_shrink=0, font_size=14.0, **PLAIN)
-    return p.box(row, 'OlrFactIs', ['row-direction-normal'], align_items='center', **EVEN)
+    picture = p.box(row, 'OlrFactPicture', ['row-direction-normal'], width=ICON, flex_shrink=0, align_items='center')
+    return picture, p.box(row, 'OlrFactIs', justify_content='center', align_items='flex-start', **EVEN)
 
 
 def said(p, rid, size='body-md'):
@@ -67,8 +79,8 @@ def said(p, rid, size='body-md'):
 
 
 def fitness(p, parent):
-    src = 'PlayerFitnessTile_4x2'; s = p.tree(src); is_ = fact(p, parent, 'Fitness')
-    icon = p.whole(is_, src, _only(s.named('scaling-icons-condition-medium'), 'condition'), flex_shrink=0, margin_right=8.0)
+    src = 'PlayerFitnessTile_4x2'; s = p.tree(src); at, is_ = fact(p, parent, 'Fitness')
+    icon = p.whole(at, src, _only(s.named('scaling-icons-condition-medium'), 'condition'), flex_shrink=0)
     row = next(r for r in s.refs if icon and _kind(s, r) == 'VisualElement' and _only(s.named('scaling-icons-condition-medium'), 'condition') in s.children(r))
     fit, hurt = s.children(row)[1:]
     for r in (fit, hurt):
@@ -85,25 +97,32 @@ def _under(p, rid):
 
 def discipline(p, parent):
     src = 'PlayerReportBansAndDisciplineTile_2x2'; s = p.tree(src); has = _only(s.named('HasTeam'), 'team')
-    new = p.whole(fact(p, parent, 'Discipline'), src, s.children(has)[0], flex_shrink=1)
+    _, is_ = fact(p, parent, 'Discipline'); new = p.whole(is_, src, s.children(has)[0], flex_shrink=1)
     for r in _under(p, new):
         d = p.t.refs[r]['data']; name = (_data(p.t, r) or {}).get('name') if p.t.sd(p.t.refs[r]) else ''
-        if name in ('YellowCards', 'RedCards'): d['m_Classes'] = ['row-direction-normal']; p.style.put(r, align_items='center')
-        elif name.startswith('game-concepts'): d['m_Classes'] = [c for c in d['m_Classes'] if not c.startswith('margin')]; p.style.put(r, margin_right=8.0, flex_shrink=0)
+        if name in ('YellowCards', 'RedCards'): d['m_Classes'] = ['row-direction-normal']; p.style.put(r, align_items='center', margin_left=-ICON)      # its card is in the same part as its words
+        elif name.startswith('game-concepts'): d['m_Classes'] = [c for c in d['m_Classes'] if not c.startswith('margin')]; p.style.put(r, width=22.0, margin_right=ICON - 22.0, flex_shrink=0)
         said(p, r)
 
 
 def feet(p, parent):
-    src = 'FootednessTile_2x1'; s = p.tree(src); is_ = fact(p, parent, 'Footedness')
+    src = 'FootednessTile_2x1'; s = p.tree(src); at, is_ = fact(p, parent, 'Footedness')
     for name in ('special-footedness-left-foot', 'special-footedness-right-foot'):
-        pic = p.whole(is_, src, _only([r for r in s.children(_only(s.named(name), name)) if _kind(s, r) == 'SIImage'], 'foot'), width=14.0, height=26.0, flex_shrink=0, margin_right=2.0)
+        pic = p.whole(at, src, _only([r for r in s.children(_only(s.named(name), name)) if _kind(s, r) == 'SIImage'], 'foot'), width=12.0, height=24.0, flex_shrink=0, margin_right=2.0)
         _data(p.t, pic)['ScaleMode'] = 2; _data(p.t, pic)['ScaleMode_UxmlAttributeFlags'] = 1
-    p.text(is_, 'player.Footedness.PreferredFootString', WORD, **{**PLAIN, 'margin_left': 8.0})
+    p.text(is_, 'player.Footedness.PreferredFootString', WORD, **PLAIN)
 
 
 def advice(p, parent):
-    src = 'PlayerInstructions_2x2'; s = p.tree(src); is_ = fact(p, parent, 'Instructions')
+    src = 'PlayerInstructions_2x2'; s = p.tree(src); _, is_ = fact(p, parent, 'Instructions')
     said(p, p.whole(is_, src, _only(s.named('SuggestedChangesString'), 'suggested changes'))); p.t.refs[p.t.children(is_)[0]]['data']['m_Classes'] += ['global-text-primary']
+
+
+def suits(p, parent):
+    """how well the role suits him, in FM's words"""
+    src = 'PlayerSuitabilityBlock_4x4'; _, is_ = fact(p, parent, 'Role fit', first=True)
+    named = p.names(is_, ('starrating', 'tactic.PlayerContextRoleAbility'), name='OlrPickFit'); fit = p.whole(named, src, _only(p.tree(src).named('text-0'), 'how well it suits him'), **PLAIN)
+    p.t.refs[fit]['data']['m_Classes'] = list(WORD)
 
 
 def about(p, parent):
@@ -114,26 +133,24 @@ def about(p, parent):
     who = p.box(top, 'OlrPickNamed', justify_content='center', **EVEN)
     p.text(who, 'person.name', BIG, white_space='normal', margin_left=0.0, margin_right=0.0)
     p.text(who, 'person.PositionCombinedString', ['body-sm', 'global-text-secondary'], **PLAIN)
-    page = p.box(inside, 'OlrPickPage', padding_left=14.0, padding_right=14.0, padding_top=8.0, **EVEN)
+    page = p.box(inside, 'OlrPickPage', padding_left=10.0, padding_right=10.0, **EVEN)
 
     # the role, how well it suits him, and what it asks for
     src, tile = 'PlayerSuitabilityBlock_4x4', 'PlayerInstructionRoleTile_4x4'; q, r_ = p.tree(src), p.tree(tile)
-    first = p.box(page, 'OlrPickRoleRow', ['row-direction-normal'], align_items='center', flex_shrink=0, min_height=24.0)
-    role = p.whole(first, src, _only(q.named('role-text'), 'role'), **{**PLAIN, 'white_space': 'normal'}, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_bottom=0.0, align_self='center')
+    frame = framed(p, page, 'OlrPickRoleBox', ROLE, justify_content='center'); first = p.box(frame, 'OlrPickRoleRow', ['row-direction-normal'], align_items='center', flex_shrink=0, height=26.0)
+    role = p.whole(first, src, _only(q.named('role-text'), 'role'), **PLAIN, flex_grow=1, flex_shrink=1, flex_basis=0.0, margin_bottom=0.0, align_self='center')
     p.t.refs[role]['data']['m_Classes'] = list(FACE)
     stars = p.whole(first, WHOSE, next(r for r in s.refs if (s.refs[r].get('data') or {}).get('m_TemplateAlias') == 'stats-star-ratings'), flex_shrink=0)
     rated = p.names(first, ('starrating', 'tactic.PlayerContextRoleAbility'), name='OlrPickStars'); p.style.put(rated, flex_shrink=0); _move(p.t, stars, rated)
-    second = p.names(page, ('starrating', 'tactic.PlayerContextRoleAbility'), name='OlrPickFit', classes=['row-direction-normal']); p.style.put(second, align_items='center', justify_content='space-between', min_height=26.0, flex_shrink=0, padding_bottom=6.0)
-    tags = p.whole(second, tile, _only(r_.named('RoleLabelsList'), 'what it asks for'), flex_shrink=1); p.t.refs[tags]['data']['m_Classes'] = ['row-direction-normal']
-    fit = p.whole(second, src, _only(q.named('text-0'), 'how well it suits him'), **PLAIN, flex_shrink=0); p.t.refs[fit]['data']['m_Classes'] = ['body-sm', 'global-text-primary']
+    tags = p.whole(p.box(frame, 'OlrPickTags', ['row-direction-normal'], height=24.0, align_items='center', flex_shrink=0, overflow='hidden'), tile, _only(r_.named('RoleLabelsList'), 'what it asks for'), flex_shrink=1); p.t.refs[tags]['data']['m_Classes'] = ['row-direction-normal']
 
     # the plugin's figures; until it has them, or with too few minutes, the attributes the role asks for (FM's chart, the plugin draws it as a pizza)
-    hold = p.box(page, 'OlrPickData', ['olr-su-panel'], flex_basis=GRAPH, flex_grow=1, flex_shrink=1, min_height=200.0, border_top_width=1.0, padding_top=6.0)
+    hold = framed(p, page, 'OlrPickData', GRAPH, flex_shrink=1, min_height=200.0, padding_top=6.0)      # what a name of two lines needs comes from here
     keys = p.names(hold, ('keyattributes', 'tactic.KeyAttributesForRole'), name='OlrPickKeys'); p.style.put(keys, **EVEN)
-    p.words(keys, 'Key attributes', FACE, flex_shrink=0, font_size=14.0, **PLAIN)
-    chart = p.whole(keys, src, next(r for r in q.refs if _kind(q, r) == 'FMSpiderChart'), **EVEN); p.t.refs[chart]['data']['m_Classes'] = ['fmspiderchartlarge']
-    facts = p.box(page, 'OlrPickFacts', flex_shrink=0)
-    for one in (fitness, discipline, feet, advice): one(p, facts)
+    p.words(keys, 'KEY ATTRIBUTES', FACE, flex_shrink=0, font_size=14.0, **PLAIN)
+    chart = p.whole(keys, src, next(r for r in q.refs if _kind(q, r) == 'FMSpiderChart'), margin_top=12.0, margin_bottom=2.0, **EVEN); p.t.refs[chart]['data']['m_Classes'] = ['fmspiderchartlarge']
+    facts = framed(p, page, 'OlrPickFacts', 5 * FACT + 2.0)
+    for one in (suits, fitness, discipline, feet, advice): one(p, facts)
 
 
 @wide('Picking a player: the card')
@@ -170,12 +187,7 @@ def card(ctx):
     none = p.box(two, 'OlrPickNobody', align_items='center', justify_content='center', **EVEN); p.words(none, 'No player selected', SOFT, **PLAIN)
     about(p, p.box(two, 'OlrPickSomebody', **EVEN))
 
-    # who advises, and what they say (the plugin writes it: PickPlayer.cs)
-    foot = p.names(page, ('npc', 'speakto.Actions.PrimaryNpcWithActions.NPC', TYPES['person']), ('person', 'speakto.Actions.PrimaryNpcWithActions.NPC', TYPES['person']), name='OlrPickAdvice', classes=['row-direction-normal'])
-    p.style.put(foot, height=SAYS, margin_left=PAD, margin_right=PAD, align_items='center', flex_shrink=0, visibility='hidden')
-    b = p.tree(WHOSE); p.whole(foot, WHOSE, _only(b.named('thumbnails-alt-person-picture'), 'face'), flex_shrink=0, margin_right=8.0)
-    p.text(foot, 'npc.name', SOFT, **PLAIN, flex_shrink=0); p.text(foot, 'npc.JobString', SOFT, **{**PLAIN, 'margin_left': 8.0}, flex_shrink=0)
-    p.box(foot, 'OlrPickSaid', ['row-direction-normal'], align_items='center', margin_left=14.0, **EVEN)
+    p.box(head, 'OlrPickSaid', ['row-direction-normal'], align_items='center', flex_shrink=0); _move(t, _only(t.named('OlrPickSaid'), 'more'), head, t.children(head).index(_only(t.named('OlrPickCancel'), 'cancel')))      # anything more FM's assistant offers
     p.save(); return 'one page: the players, the one selected, two buttons'
 
 
@@ -199,7 +211,9 @@ def table(ctx):
     frame = _only(t.named('Frame'), 'filter'); t.refs[frame]['data']['m_Classes'] = []
     for r in t.refs:
         if _kind(t, r) == 'StreamedTable':
-            d = _data(t, r); d['SelectionCellID'] = ''; d['SelectionCellID_UxmlAttributeFlags'] = 1       # a click on the row selects; so has every table of FM's without round buttons
+            d = _data(t, r); d['SelectionCellID'] = NAME_ROW; d['SelectionCellID_UxmlAttributeFlags'] = 1
+            # FM puts a column for selecting before the others, one of round buttons where none is named (0.34). The name is that column here, as FM's own
+            # is: from the factory, not in the view. Exactly one row stays selected (SelectionMode 2), so a second press on him can't take it away
     p.save(); return 'heading, no round buttons'
 
 
@@ -233,6 +247,16 @@ def name(ctx):
     p.save(); return 'face, name, what there is to know'
 
 
+@wide("Picking a player: a player's data score")
+def score(ctx):
+    """a place for it; the plugin has the figures (PickList.cs)"""
+    p = Parts(ctx, SCORE_CELL, start=1791069000); t = p.t
+    outer = _only([r for r in t.refs if _kind(t, r) == 'BindingExpect'], 'what it asks for'); p.empty(outer); t.refs[outer]['data']['m_Classes'] = []
+    d = _data(t, outer); d['Parameters'] = [dict(d['Parameters'][0], name='binding')]
+    p.box(outer, 'OlrPickScore', height=ROW, justify_content='center', align_items='center')
+    p.save(); return 'its place'
+
+
 @wide('Picking a player: the column with the name', TABLE_FACTORIES)
 def column(ctx):
     o = ctx.objs[FACTORY]; tt = o.read_typetree(); rows = tt['m_rowData']; by = {r['m_id']: r for r in rows}
@@ -240,21 +264,23 @@ def column(ctx):
     r = copy.deepcopy(by['portrait-name']); like = by['is-recommended']
     if like['m_uxmlRef']['m_AssetGUID'] != NAME_GUID: raise Unexpected('the thumb has another cell')
     team = next(b for b in by['inf-team']['m_valueBindings'] if b['from'] == 'team')
-    r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy([*like['m_valueBindings'], team]), m_defaultWidth=222.0, m_minimumWidth=160.0)
-    rows.append(r); o.save_typetree(tt); return 'name with the note beside it'
+    r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy([*like['m_valueBindings'], team]), m_defaultWidth=COLUMNS[0][1], m_minimumWidth=COLUMNS[0][1])
+    score = copy.deepcopy(like); score.update(m_id=SCORE_ROW, m_uxmlRef=dict(like['m_uxmlRef'], m_AssetGUID=SCORE_GUID), m_valueBindings=copy.deepcopy(like['m_valueBindings'][:1]), m_defaultWidth=COLUMNS[3][1], m_minimumWidth=60.0)
+    rows += [r, score]; o.save_typetree(tt); return 'name with the note beside it, data score'
 
 
 @wide('Picking a player: the columns', TABLE_VIEWS)
 def columns(ctx):
-    if NAME_CELL not in ctx.other(GAMEWORLD) or FACTORY not in ctx.other(TABLE_FACTORIES): raise Unexpected('no cell or no factory for the names')
+    if not {NAME_CELL, SCORE_CELL} <= set(ctx.other(GAMEWORLD)) or FACTORY not in ctx.other(TABLE_FACTORIES): raise Unexpected('no cell or no factory for the names')
     for view, other in VIEWS.items():
         o = ctx.objs[view]; tt = o.read_typetree(); old = {c['m_columnID']: c for c in tt['m_tableView']['m_tableConfig']}; new = []
-        for cid, wide_, grow, title in COLUMNS:
-            cid = other.get(cid, cid); like = {NAME_ROW: 'portrait-name', 'picked-position-player-selection-table': 'picked-position' if other else cid}.get(cid, cid)
+        for cid, wide_, grow, title in COLUMNS[1:]:             # the name comes from the table itself (SelectionCellID)
+            cid = other.get(cid, cid); like = {SCORE_ROW: 'portrait-name', 'picked-position-player-selection-table': 'picked-position' if other else cid}.get(cid, cid)
             if like not in old: raise Unexpected(f'{view} has no {like}')
             c = copy.deepcopy(old[like]); c['m_columnID'] = cid; m = c['m_columnMetadata']
             m.update(m_widthOverride=wide_, m_minWidthOverride=wide_, m_growWeight=grow, m_applicableBreakpoints=-1, m_priority=0)
             if title: m['m_titleTranslationIdOverride'] = {'GameID': title}
+            if cid == SCORE_ROW: m['m_sortingDisabled'] = 1             # FM can't sort by a figure of the plugin's
             new.append(c)
         tt['m_tableView']['m_tableConfig'] = new; o.save_typetree(tt)
     return f'{len(COLUMNS)} columns, before a match and in one'

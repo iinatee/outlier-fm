@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: picking a player, after the test of 0.34 (NOT YET SEEN IN GAME)
+
+Nathan on 0.34: "Get rid of the assistant manager pop up that shifts the menu. Graphs need to load quicker between players. Add data score to the columns. Highlight when a player is picked in another position, coloured per position. The bits of info on the right need to be framed properly and shouldn't move." and, on its graph, "Just needs a tidy". (`playerselect.py`, `PickPlayer.cs`, `PickData.cs`, new `PickMen.cs` and `PickList.cs`)
+- **The assistant's panel** came back 2.5 seconds in because none of its buttons was found: only those named action-button were looked for. FM names them in three ways, and the whole panel stands in a button of its own. Every button in FM's lists of answers counts now. The panel takes no room and lies unseen under the card; its line at the foot is gone. It shows only where a press on Pick finds no Confirm, without moving the pop-up.
+- **The graph** uses the squad's figures, which the Data Hub reads at the start, in place of asking FM for 45 at every click. Only a player who is not in them is asked for, once. The key attributes no longer stand under it: their labels were the second set.
+- **Data score** is a column, for the position and role being filled. It can't be sorted by, as FM doesn't know it.
+- **Picked elsewhere**: the box at the row's end takes the position's colour (keeper, defence, midfield, attacking midfield, forward).
+- **The right side**: role, statistics and facts are three framed boxes of fixed heights, and every fact's words start at the same place. How well the role suits him is a line there.
+- The column of round buttons is gone: FM makes it where a list names no column for selecting. The name is named as that column now, so exactly one player stays selected as before.
+
 ## 25 Dec 2026: Preferences no longer leaves you on Tactics (NOT YET SEEN IN GAME)
 
 Nathan on 0.34.0: "Opening preferences in a save automatically brings you back to tactics." and "Only sometimes?". FM lays pages such as a player, a club or a report over the main screen last visited, and Preferences takes such a page's place: what shows behind it, and stays when it closes, is that main screen. Opened over a main screen nothing is lost, hence only sometimes. Read from the 0.34.0 log. `PrefReturn.cs`, `PrefReturnRule.cs` (plugin only): the page is noted by its place in FM's history and opened again when Preferences closes, unless the player went elsewhere (FM's history tells: it stands at the main screen that lay beneath only when Preferences was just closed). While Preferences is open the main screen still shows behind it. Log: "prefreturn:".
