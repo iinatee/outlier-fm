@@ -65,14 +65,15 @@ BUDGET = {
     'image_bytes_each': 256_000,      # any one image file in the skin
     'image_bytes_total': 2_000_000,   # all images in the skin
     'image_px_each': 1024,            # longest side of any one image
-    'bundle_growth_pct': 3.0,         # patched bundle file size vs FM's original
+    'bundle_growth_pct': 3.5,         # patched bundle file size vs FM's original (3.0 until 0.33: preferences.py, 35 KB in the shared bundle)
     'match_growth_pct': 4.0,          # the match's own file (531 KB, a twentieth of the others): its menus and bars are all laid out anew
                                       # (after 0.18: 17 KB, most of it styles written on 5 templates; 19 elements more)
     'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
                                       # once at start and no elements on screen
     'template_growth_elements': 40,   # elements one template may gain (13 Dec: most is 13)
-    'template_growth_total': 300,     # elements all templates of a bundle may gain together, without those in REPLACES (13 Dec: 58;
-                                      # 23 Dec, 0.13: 237 and 236, what was taken away counted against it)
+    'template_growth_total': 400,     # elements all templates of a bundle may gain together, without those in REPLACES (13 Dec: 58;
+                                      # 23 Dec, 0.13: 237 and 236, what was taken away counted against it;
+                                      # 0.33: 383, of which 96 are the boxes of FM's Preferences, made only while that window is open)
 }
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
