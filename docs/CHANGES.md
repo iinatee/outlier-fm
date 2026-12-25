@@ -8,6 +8,7 @@ FM closed at Staff > Responsibilities with a NullReferenceException in SIRadioGr
 
 - **`tools_bindings.py`** fails the build on a list of choices whose template has no such root, also inside the templates it stands on. On 0.34.0's files it finds this one fault; all of FM's own lists of choices pass.
 - **`CrashRule.cs`**: staffduties is one of the pages left to FM at the start after a crash. That covers what the plugin draws, not FM's changed templates.
+
 ## 25 Dec 2026: Create New Tactic, the squad beside the formations, and role colours by theme (NOT YET SEEN IN GAME)
 
 Nathan on 0.34.0: "The natural positions bit doesn't really make sense. Give me an /11. Clean up the display of the formation names. Can the space on the right DO something?", "Can the role colours update to match the theme?". The right side drawn (Fm Skin/screens/tactics/setup-v3), "Build it as drawn".
@@ -18,6 +19,7 @@ Nathan on 0.34.0: "The natural positions bit doesn't really make sense. Give me 
 - **At the right**: the eleven on the pitch (amber ring: not a natural position), the best players without a place, and squad depth by position; in the last step both positions of each player and what changes.
 - **Load Tactic** no longer has "Cancel" over it: FM's button had a translated text too (`BindTextFunction`), which came back after its plain one was emptied (`wordless`).
 - **Role colours by theme** (`Theme.Position`): keeper, defence, midfield, attacking midfield and strikers keep their lightness, and their hues move 28% of the way to the theme's (Graphite has none, so they lose 28% of their colour). A highlight colour changes none of them, and Outlier's own theme is as it was. Tests hold the five apart and white readable on them in all 31. The 15 variables moved from fm-tokens.uss to theme.uss; themes.uss grew by 11 KB in classes only the root has, one of them at a time, so the style budget went up (total 335 KB, one sheet 50 KB).
+
 ## 25 Dec 2026: picking a player, after the test of 0.34 (NOT YET SEEN IN GAME)
 
 Nathan on 0.34: "Get rid of the assistant manager pop up that shifts the menu. Graphs need to load quicker between players. Add data score to the columns. Highlight when a player is picked in another position, coloured per position. The bits of info on the right need to be framed properly and shouldn't move." and, on its graph, "Just needs a tidy". (`playerselect.py`, `PickPlayer.cs`, `PickData.cs`, new `PickMen.cs` and `PickList.cs`)

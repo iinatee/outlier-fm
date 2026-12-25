@@ -106,7 +106,10 @@ internal static class PickPlayer
         Action<PointerDownEvent> down = e => { try { Down(e); } catch (Exception x) { Fault(x); } };
         _down = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down); Keep.Add(down);
         _card.RegisterCallback(_down, TrickleDown.TrickleDown);
-        var s = _speak.style; s.position = Position.Absolute; s.left = Length.Percent(40); s.top = 0; s.bottom = 0; s.opacity = 0f;      // where it is on the screen, so FM keeps filling it, but under the card and unseen
+        // where it is on the screen, so FM keeps filling it, but under the card and unseen. Laid out at its full height, and cut off well inside the
+        // card: what stood out above and below it would take the click beside the card that closes it, or be FM's Confirm, unseen, under the mouse
+        var s = _speak.style; s.position = Position.Absolute; s.left = Length.Percent(40); s.maxWidth = Length.Percent(25); s.top = Length.Percent(30); s.bottom = Length.Percent(30); s.overflow = Overflow.Hidden; s.opacity = 0f;
+        if (_speak.hierarchy.childCount > 0) { var full = _speak.hierarchy[0].style; full.height = Length.Percent(250); full.flexShrink = 0; }
         int crosses = CardCancel.Cross(_card, 0);
         _met = true;
         if (_metLines++ < 3) Say($"the page is there after {(Time.realtimeSinceStartup - _from) * 1000:0} ms; {crosses} of FM's crosses hidden");
@@ -117,7 +120,7 @@ internal static class PickPlayer
     private static void Return(string why)
     {
         Say(why + ": FM's own panel is shown"); _back = true; _want = null; _sent = -1f;
-        try { var s = _speak.style; s.left = 12; s.opacity = 1f; _main.style.visibility = Visibility.Hidden; _said.Clear(); } catch { }
+        try { var s = _speak.style; s.left = 12; s.maxWidth = StyleKeyword.Null; s.top = 0; s.bottom = 0; s.overflow = StyleKeyword.Null; s.opacity = 1f; if (_speak.hierarchy.childCount > 0) { var full = _speak.hierarchy[0].style; full.height = StyleKeyword.Null; full.flexShrink = StyleKeyword.Null; } _main.style.visibility = Visibility.Hidden; _said.Clear(); } catch { }
     }
 
     // ---- what FM's panel says and offers
