@@ -13,7 +13,7 @@ public class PrefPlanTests : IDisposable
 {
     private static Scale.Ramp A => Scale.Attributes;
     public PrefPlanTests() => Dispose();
-    public void Dispose() { A.Load("clear"); A.Limits(); }
+    public void Dispose() { Theme.Choose("outlier"); A.Load("clear"); A.Limits(); }
 
     private static IEnumerable<(string Name, PrefPlan.State S)> States()
     {
@@ -31,7 +31,7 @@ public class PrefPlanTests : IDisposable
     [InlineData(1298, 580)] [InlineData(1120, 540)] [InlineData(1800, 760)] [InlineData(960, 470)] [InlineData(700, 336)]
     public void Everything_is_inside_and_no_line_is_cut(float w, float h)
     {
-        foreach (var (name, s) in States()) Look($"{name} {w}x{h}", PrefPlan.Make(w, h, s));
+        foreach (string t in Theme.All.Select(t => t.Key)) { Theme.Choose(t); foreach (var (name, s) in States()) Look($"{t} {name} {w}x{h}", PrefPlan.Make(w, h, s)); }
         static void Look(string at, Bx b)
         {
             foreach (var k in b.Kids ?? new())

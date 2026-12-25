@@ -23,7 +23,7 @@ foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedb
 {
     if (only != null && !only.Split(',').Any(o => name.StartsWith(o))) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
-    var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px'>");
+    var html = new StringBuilder("<!doctype html><meta charset=utf-8><link rel=stylesheet href=preview.css><body style='width:" + page.W + "px;height:" + page.H + "px;background:#" + Theme.Map(Olr.Bar).ToString("X6") + "'>");
     Html(html, page, pics);
     File.WriteAllText(Path.Combine(to, name + ".html"), html + "</body>");
     var tree = new StringBuilder(); var boxes = new StringBuilder();

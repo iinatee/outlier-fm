@@ -73,8 +73,8 @@ internal static class PrefPlan
             var of = set.Neutral == null ? Theme.ClubSet : set;
             float pw = cw - 14, ph = ch - 2 - 6 - foot;
             card.Add(new Bx { X = 6, Y = 6, W = pw, H = ph, Draw = p => Small(p, pw, ph, of) });
-            T(card, 11, ch - foot + 5, on ? cw - 90 : cw - 20, set.Name, 14, on ? Pure : Word, on);
-            if (on) T(card, cw - 82, ch - foot + 6, 70, "In use", 12.5f, Mark, false, 1);
+            T(card, 11, ch - foot + 5, on ? cw - 72 : cw - 20, set.Name, 14, on ? Pure : Word, on);
+            if (on) T(card, cw - 62, ch - foot + 6, 50, "In use", 12.5f, Mark, false, 1);
         }
     }
 

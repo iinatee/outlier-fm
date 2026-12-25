@@ -96,7 +96,7 @@ internal sealed class ClubView
 
     private void Take(Bx b)
     {
-        string sig = Sign(b);
+        string sig = Theme.Version + Sign(b);     // made again for another theme: a mixed colour can't be told in place
         int at = _making.FindIndex(m => m.Key == b.Key);
         if (at >= 0)
         {

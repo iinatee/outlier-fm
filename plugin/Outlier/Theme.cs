@@ -53,11 +53,12 @@ internal static class Theme
     // ---- a club's own ------------------------------------------------------------------------------------------------
     // A style sheet cannot be given a colour while the game runs, so the club's is taken to the nearest of 24 hues, each with a
     // class of its own. How light each colour of the set is stands fixed, so every club's words are as readable as Graphite's.
+    // Its light accent is a pale one: beside it, the club's own full colour still marks the club (its row, its bars, its key).
     // A club in black, white or grey has Graphite.
 
     internal const int Hues = 24;
     private const double Half = 180.0 / Hues;         // 7.5, 22.5 ...: Roda's yellow and Groningen's green lie near the middle of theirs
-    private static readonly double[] NeutralS = { .34, .32, .32, .31, .30, .28, .27, .15, .16, .24, 0 }, AccentS = { .58, .60, .62, .64, .60, .80, .85 };
+    private static readonly double[] NeutralS = { .34, .32, .32, .31, .30, .28, .27, .15, .16, .24, 0 }, AccentS = { .58, .60, .62, .64, .50, .36, .50 };
     private static readonly Set[] _hues = new Set[Hues];
 
     // -1: no colour to speak of

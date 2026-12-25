@@ -8,7 +8,7 @@ using Xunit;
 
 // The themes (Theme.cs): every colour of Outlier's has a place in each, words stay readable, a colour on screen is told again
 // after a change, and the skin's sheet of them is the one Theme writes.
-[Collection("theme")]
+[Collection("the scale")]      // the tab shows both, and both are one state
 public class ThemeTests : IDisposable
 {
     public ThemeTests() { Theme.Learn(Theme.Own.Neutral.Concat(Theme.Own.Accent)); Theme.Choose("outlier"); }

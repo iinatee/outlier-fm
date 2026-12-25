@@ -241,9 +241,10 @@ internal static class Sheet
 
     internal static uint RatingInk(double r) => Ratings.Step((float)r) is { } s ? Scale.Percentiles.At(s) : Soft;
 
-    // Two colours mixed: t of b
+    // Two colours mixed: t of b. Ours are the theme's before they are mixed, for the mixture is no colour a theme knows
     internal static uint Mix(uint a, uint b, double t)
     {
+        a = Theme.Map(a); b = Theme.Map(b);
         uint C(int sh) => (uint)Math.Clamp((int)Math.Round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t), 0, 255) << sh;
         return C(16) | C(8) | C(0);
     }
