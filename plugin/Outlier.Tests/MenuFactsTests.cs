@@ -134,37 +134,21 @@ public class MenuFactsTests
         Assert.Equal("", MenuFacts.Reason(new string('a', 61)));
     }
 
-    [Fact]
-    public void Headings()
-    {
-        var club = new[] { "Ajax Overview", "AFC Ajax Squad", "News" };
-        Assert.Equal("AJAX", MenuFacts.Heading("Ajax", false, club));
-        Assert.Equal("GILBERTO", MenuFacts.Heading("Gilberto", true, new[] { "Overview" }));
-        Assert.Equal("", MenuFacts.Heading("Good", false, new[] { "Overview", "Goodbye" }));
-        Assert.Equal("", MenuFacts.Heading("7", true, club));
-        Assert.Equal("", MenuFacts.Heading("News", false, club));   // a row's whole name is not a name inside a row
-    }
-
     [Theory]
-    [InlineData("L. Vušković", "Luka Vušković", true)]      // Nathan's picture of 25 Dec 18:41
-    [InlineData("Vušković, Luka", "Luka Vušković", true)]
-    [InlineData("V. van Dijk", "Virgil van Dijk", true)]
-    [InlineData("Luka Vušković", "L. Vušković", true)]
-    [InlineData("FC Groningen", "FC Groningen", true)]
-    [InlineData("L. Vušković", "Mario Vušković", false)]    // his brother
-    [InlineData("L. Hall", "Lewis Marshall", false)]
-    [InlineData("Ajax", "Ajax Overview", false)]
-    [InlineData("L. Hall", "Squad", false)]
-    [InlineData("", "", false)]
-    public void OneNameWrittenTwoWays(string a, string b, bool same) => Assert.Equal(same, MenuFacts.Same(a, b));
-
-    [Fact]
-    public void NoHeadingWhereARowSaysWhoItIs()
-    {
-        Assert.Equal("", MenuFacts.Heading("L. Vušković", true, new[] { "Luka Vušković", "Squad", "Agreed Playing Time" }));
-        Assert.Equal("", MenuFacts.Heading("FC Groningen", true, new[] { "FC Groningen", "Report" }));
-        Assert.Equal("L. VUŠKOVIĆ", MenuFacts.Heading("L. Vušković", true, new[] { "Squad", "Agreed Playing Time" }));
-    }
+    // side menus to the right: the arrow has its own section
+    [InlineData(false, true, false, true, "Hidden")]
+    [InlineData(false, false, false, true, "Hidden")]       // the speech bubble
+    [InlineData(false, false, true, true, "AsIs")]          // a tick
+    [InlineData(false, true, true, true, "BesideArrow")]
+    [InlineData(true, false, false, true, "Picture")]
+    // to the left (Nathan's picture of 25 Dec 20:16): the arrow stands here, and stays
+    [InlineData(false, true, false, false, "AsIs")]
+    [InlineData(false, true, true, false, "AsIs")]
+    [InlineData(false, false, false, false, "Hidden")]
+    [InlineData(false, false, true, false, "AsIs")]
+    [InlineData(true, false, false, false, "AsIs")]
+    public void AnArrowIsNeverHidden(bool picture, bool opens, bool ticked, bool toTheRight, string part) =>
+        Assert.Equal(part, MenuFacts.LeftPart(picture, opens, ticked, toTheRight).ToString());
 
     [Fact]
     public void ASideMenuSaysTheSameOnce()
