@@ -41,7 +41,7 @@ namespace UnityEngine.UIElements
     public enum Overflow { Visible, Hidden } public enum WhiteSpace { Normal, NoWrap } public enum TextOverflow { Clip, Ellipsis } public enum PickingMode { Position, Ignore } public enum TrickleDown { NoTrickleDown, TrickleDown }
     public enum LineCap { Butt, Round } public enum LineJoin { Miter, Round } public enum ScrollViewMode { Vertical } public enum ContextType { Player }
     public struct StyleColor { public object V; public StyleColor(Color c) { V = c; } public StyleColor(StyleKeyword k) { V = k; } }
-    public struct SV
+    public partial struct SV
     {
         public object V;
         public static implicit operator SV(float f) => new() { V = f }; public static implicit operator SV(StyleKeyword k) => new() { V = k }; public static implicit operator SV(Color c) => new() { V = c }; public static implicit operator SV(StyleColor c) => new() { V = c.V };
@@ -49,7 +49,7 @@ namespace UnityEngine.UIElements
         public static implicit operator SV(Justify e) => new() { V = e }; public static implicit operator SV(Overflow e) => new() { V = e }; public static implicit operator SV(WhiteSpace e) => new() { V = e }; public static implicit operator SV(TextOverflow e) => new() { V = e };
         public static implicit operator SV(FontStyle e) => new() { V = e }; public static implicit operator SV(TextAnchor e) => new() { V = e };
     }
-    public class IStyle
+    public partial class IStyle
     {
         public readonly Dictionary<string, object> P = new();
         SV G([System.Runtime.CompilerServices.CallerMemberName] string n = "") => new() { V = P.TryGetValue(n, out var v) ? v : null };
@@ -72,7 +72,11 @@ namespace UnityEngine.UIElements
     public class EventBase { public bool Stopped; public void StopPropagation() => Stopped = true; }
     public class PointerDownEvent : EventBase { public int button; public Vector3 position; }
     public class KeyDownEvent : EventBase { public KeyCode keyCode; }
+#if RAIL
+    public class EventCallback<T> { public Action<T> A; public static implicit operator EventCallback<T>(Action<T> a) => new() { A = a }; }      // as in the plugin: FM's own class, made from ours
+#else
     public delegate void EventCallback<T>(T e);
+#endif
     public static class PointerDeviceState { public static Vector2 At; public static Vector3 GetPointerPosition(int i, ContextType t) => new() { x = At.x, y = At.y }; }
     public class Painter2D
     {
@@ -88,10 +92,10 @@ namespace UnityEngine.UIElements
         public VisualElement parent => _e.Up; public int childCount => _e.Kids.Count; public VisualElement this[int i] => _e.Kids[i];
         public void Add(VisualElement k) => Insert(_e.Kids.Count, k); public void Insert(int i, VisualElement k) { k.RemoveFromHierarchy(); k.Up = _e; _e.Kids.Insert(Math.Min(i, _e.Kids.Count), k); }
     }
-    public class VisualElement
+    public partial class VisualElement
     {
         public string name = ""; public VisualElement Up; public readonly List<VisualElement> Kids = new(); public readonly IStyle style = new(); public PickingMode pickingMode; public readonly HashSet<string> Classes = new();
-        public Action<Painter2D, Rect> Draw; public readonly List<Delegate> Calls = new(); public Sched schedule = new();
+        public Action<Painter2D, Rect> Draw; public readonly List<object> Calls = new(); public Sched schedule = new();
         public virtual VisualElement contentContainer => this; public Hier hierarchy => new(this); public IPanel panel { get { for (var e = this; e != null; e = e.Up) if (e.OwnPanel != null) return e.OwnPanel; return null; } } public IPanel OwnPanel;
         public void Add(VisualElement k) => contentContainer.hierarchy.Add(k); public void Clear() { foreach (var k in Kids.ToList()) k.RemoveFromHierarchy(); }
         public void RemoveFromHierarchy() { Up?.Kids.Remove(this); Up = null; }
@@ -103,7 +107,7 @@ namespace UnityEngine.UIElements
         public IntPtr Pointer => (IntPtr)System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         public void Focus() { if (Steals) return; panel.focusController.focusedElement = this; } public static bool Steals;
         public T TryCast<T>() where T : class => this as T;
-        public Rs resolvedStyle => new() { fontSize = style.F("fontSize", 12) }; public struct Rs { public float fontSize; }
+        public Rs resolvedStyle => new() { fontSize = style.F("fontSize", 12), display = style.Has("display", DisplayStyle.None) ? DisplayStyle.None : DisplayStyle.Flex }; public struct Rs { public float fontSize; public DisplayStyle display; }
         // a stack: every height is set; the rest fills
         public Rect Box; public Rect layout => new(Box.x - (Up?.Box.x ?? 0), Box.y - (Up?.Box.y ?? 0), Box.width, Box.height); public Rect worldBound => Shown ? Box : new Rect(0, 0, 0, 0);
         public bool Shown { get { for (var e = this; e != null; e = e.Up) if (e.style.Has("display", DisplayStyle.None)) return false; return panel != null; } }
@@ -146,7 +150,13 @@ namespace UnityEngine.UIElements
     }
 }
 namespace Il2CppSystem { public class Action { public System.Action A; public static implicit operator Action(System.Action a) => new() { A = a }; } }
-namespace Il2CppInterop.Runtime { public static class DelegateSupport { public static T ConvertDelegate<T>(Delegate d) where T : Delegate => (T)Delegate.CreateDelegate(typeof(T), d.Target, d.Method); } }
+namespace Il2CppInterop.Runtime { public static class DelegateSupport { 
+#if RAIL
+        public static T ConvertDelegate<T>(Delegate d) => (T)typeof(T).GetMethod("op_Implicit").Invoke(null, new object[] { d });
+#else
+        public static T ConvertDelegate<T>(Delegate d) where T : Delegate => (T)Delegate.CreateDelegate(typeof(T), d.Target, d.Method);
+#endif
+    } }
 namespace BepInEx { public static class Paths { public static string ConfigPath; } }
 namespace SI.Core { public static class ManualSingleton<T> where T : class, new() { public static T Instance = new(); } }
 namespace SI.Input { public class InputManager { public static int Held; public void OnExclusiveInputBegin() => Held++; public void OnExclusiveInputEnd() => Held--; } }
@@ -161,23 +171,27 @@ namespace FM.UI
 {
     public class Held<T> { public T m_value; }
     public class GameWorldTabsAndBookmarksModule { public Held<SI.Bindable.BookmarksList> m_currentSelectedBookmarksList = new() { m_value = new() }, m_allBookmarksList = new() { m_value = new() }; }
+#if !RAIL
     public class PanelHistoryManager { }
+#endif
 }
 namespace Outlier
 {
     using UnityEngine; using UnityEngine.UIElements;
     internal static class Out { public static readonly List<string> Lines = new(); public static void Line(string s) => Lines.Add(s); }
-    internal static class Settings { public static bool Yes = true; public static bool On(string k) => Yes; public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
+    internal static class Settings { public static bool Yes = true; public static readonly HashSet<string> Off = new(); public static bool On(string k) => Yes && !Off.Contains(k); public static bool PartOff(string p) => false; public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Fm { public static string Text(string s) => s; }
+#if !RAIL      // tools/rail-bench has the plugin's own Rail.cs, and stand-ins of its own for what that touches
     internal static class RailRead { public static RailFacts Facts = new(); public static RailFacts Now() => Facts; }
     internal static class Rail { public static bool Beside = true, RowsUp = false; public static string PageName = "Squad"; }      // RowsUp: most checks here are about bookmarks of pages the list has too
     internal static class Tip
     {
         public static void Hot(VisualElement e, Color a, Color b, Color c, Color d) => e.Classes.Add("hot"); public static void Font(VisualElement a, VisualElement b) { }
     }
+#endif
     internal static class Slots
     {
-        public static void Click(VisualElement e, Action a, List<object> keep) { EventCallback<PointerDownEvent> c = x => { if (x.button == 0) a(); }; keep.Add(c); e.RegisterCallback(c); }
+        public static void Click(VisualElement e, Action a, List<object> keep) { Action<PointerDownEvent> c = x => { if (x.button == 0) a(); }; keep.Add(c); e.RegisterCallback(Il2CppInterop.Runtime.DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(c)); }
     }
     internal static class KeyFindings
     {

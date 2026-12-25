@@ -8,7 +8,9 @@ What each part does is in its patch below. Two rules run through all of them:
  * a UXML attribute only counts when its `_UxmlAttributeFlags` is 1, so every property set here gets its flag as well. And
    values FM wrote into the template itself (its inline sheet) beat every class: _plain takes them off.
 """
-from engine import GAMEWORLD, GLOBAL, Tree, patch, retarget
+import copy
+
+from engine import GAMEWORLD, GLOBAL, Tree, patch, path_vf_arg, retarget
 from menus import _dash, _label
 from negotiation import _bare, _box, _copy, _kind, _map, _parent, _text_of, _texts
 from rework import _move
@@ -260,6 +262,7 @@ def position_words(ctx):
 HEADLINE = ['row-direction-normal', 'align-items-center', 'align-self-stretch', 'flex-no-shrink-class']
 WORDS = ['tifo-h', 'width-88px', 'sitext-hover-cursor']     # a set width, as UI Toolkit only breaks lines to one ("Very Unhappy")
 LINE = ['tifo-dm']
+WHOLE = 'olr-fin-whole'          # rework.uss: one line, drawn narrower from the left (with FM's SquashToFit)
 
 
 @patch(GAMEWORLD, 'Player pop-up: Career Stats in the small tiles\' pattern')
@@ -338,11 +341,21 @@ def happiness_in_reach(ctx):
     t.save(); return 'team handed down'
 
 
+def _reads(t, rid, was, path):
+    """the text shows another of FM's values, by the same function and with the same colour"""
+    v = _data(t, rid)['TextBinding']['m_visualFunction']['m_inputs']['m_variable']; old, b = path_vf_arg(was), bytes(v['m_argumentBytes'])
+    if b.count(old) != 1: raise Unexpected(f'{was} read {b.count(old)} times')
+    v['m_argumentBytes'] = list(b.replace(old, path_vf_arg(path)))
+
+
 @patch(GAMEWORLD, 'Player pop-up: Fitness in the small tiles\' pattern')
 def fitness(ctx):
-    """The condition (or the injury) beside its icon; under the line how fit the player is for a match and the risk of an injury,
-    in FM's words and colour for it. For an injured player: how long they are out."""
-    t = _open(ctx, 'PlayerFitnessTile_2x2'); more = _open(ctx, 'PlayerConditionTooltipBlock'); port = _open(ctx, 'PortalPlayerReportFitnessBlock')
+    """The condition beside its icon; under the line how fit the player is for a match and the risk of an injury, in FM's words and
+    colour for it. For an injured player: how long they are out beside the icon, in FM's short form, and the injury under the line,
+    as wide as the tile. (Until 0.30 the injury was the headline: "A moderate knee ligament sprain" took five lines there, and
+    "Expected to return in ..." ran out of the tile. Nathan 25 Dec: "it should display the injury and duration out for".)"""
+    t = _open(ctx, 'PlayerFitnessTile_2x2'); more = _open(ctx, 'PlayerConditionTooltipBlock'); port = _open(ctx, 'PortalPlayerReportFitnessBlock'); dash, dr = _dash(ctx.other(GLOBAL))
+    if not dash: raise Unexpected('no source for a label')
     icon = _only(_instances(t, 'scaling-icons-condition-medium'), 'icon'); frame = _parent(t, icon)
     fit, hurt = (_only(t.named(n), n) for n in ('VisibleNoInjury', 'VisibleInjury'))
     if t.children(frame) != [icon, fit, hurt]: raise Unexpected('fitness frame')
@@ -351,14 +364,21 @@ def fitness(ctx):
     _plain(t, *t.children(fit), *t.children(hurt))
     head = _box(t, frame, HEADLINE, 'OlrHeadline', 1760004001, 0)
     for r in (icon, fit, hurt): _move(t, r, head)
-    _dress(t, frame, ['align-self-stretch']); _dress(t, icon, ['margin-right-8'])
-    _dress(t, state, WORDS); _dress(t, injury, ['body-md-strong', 'width-88px', 'sitext-hover-cursor'])
-    _copy(t, more, next(r for r in _instances(more, RULE)), frame, 1760004011, LINE)
+    _dress(t, frame, ['align-self-stretch']); _dress(t, icon, ['margin-right-8']); _dress(t, state, WORDS)
+    line = next(r for r in _instances(more, RULE))
     fit2 = _bare(t, t, fit, frame, 1760004021, ['align-self-stretch'], 'OlrFit'); hurt2 = _bare(t, t, hurt, frame, 1760004031, ['align-self-stretch'], 'OlrInjured')
-    _move(t, comment, fit2); _dress(t, comment, SMALL + ['margin-bottom-4', 'flex-no-shrink-class'])
+    _copy(t, more, line, fit2, 1760004011, LINE); _move(t, comment, fit2); _dress(t, comment, SMALL + ['margin-bottom-4', 'flex-no-shrink-class'])
     risk = _box(t, fit2, LABEL_ROW, 'OlrInjuryRisk', 1760004041)
     _copy(t, port, _only(_shown(port, 'Injury Risk'), 'Injury Risk'), risk, 1760004051, SMALL)
     _copy(t, more, _only(more.named('RiskLevelTxt') or [r for r, d in _texts(more) if d.get('DebugDisplay') == 'Game concept string'], 'risk'),
           risk, 1760004061, ['body-sm-strong', 'content-no-wrap', 'sitext-hover-cursor'])
-    _move(t, out, hurt2); _dress(t, out, ['body-sm', 'sitext-hover-cursor'])
-    t.save(); return 'icon and condition, fit for a match, injury risk'
+    # injured: "Out for" over the time, which keeps FM's colour for how bad it is and one line ("3 weeks - 2 months" is drawn
+    # narrower); less room round the line, so that an injury of three lines still ends in the tile
+    _reads(t, out, 'Player.currentinjury.InjuryDurationLong', 'Player.currentinjury.InjuryDurationShort')
+    _dress(t, out, ['body-md-strong', 'width-88px', 'sitext-hover-cursor', WHOLE]); _set(t, out, SquashToFit=1)
+    _move(t, _label(t, dash, dr, _parent(t, out), 1760004071, 'Out for', SMALL), _parent(t, out), 0)
+    _copy(t, more, line, hurt2, 1760004081, ['align-self-stretch', 'margin-vertical-global-gap-small', 'flex-no-shrink-class'])
+    _move(t, injury, hurt2); _dress(t, injury, ['body-sm', 'white', 'sitext-hover-cursor', 'flex-no-shrink-class'])
+    _data(t, injury)['TextBinding'] = copy.deepcopy(_data(t, comment)['TextBinding'])      # as FM's own injury table reads it, without the colour
+    _data(t, injury)['TextBinding']['m_direct']['Path']['m_path'] = 'Player.currentinjury.InjuryDescription'
+    t.save(); return 'icon and condition, fit for a match, injury risk; injured: time out, injury'
