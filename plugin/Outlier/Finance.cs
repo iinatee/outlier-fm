@@ -677,9 +677,9 @@ internal static class Finance
 
     private static readonly Color[] Palette =
     {
-        Hex(0x3CC4F5), Hex(0x4ED67E), Hex(0xFFD60A), Hex(0x8478E0), Hex(0xE07B39), Hex(0x2FB9A8), Hex(0xFF5FAE), Hex(0x9DB9DA),
+        Plain(0x3CC4F5), Plain(0x4ED67E), Plain(0xFFD60A), Plain(0x8478E0), Plain(0xE07B39), Plain(0x2FB9A8), Plain(0xFF5FAE), Plain(Theme.Raw(0x9DB9DA)),
     };
-    private static readonly Color OtherCol = Hex(Olr.ActionEdge);
+    private static Color OtherCol => Hex(Olr.ActionEdge);
 
     private sealed class Item { public string Name = "", Shown = ""; public double V; public Color C; }
 
@@ -906,7 +906,8 @@ internal static class Finance
                 if (sweep <= 0.05f) continue;
                 float gap = fracs.Length > 1 ? Mathf.Min(1.2f, sweep * 0.3f) : 0f;
                 bool hot = i == st.Hot;
-                Sector(p, c, r0, hot ? R + 6f : R, a + gap / 2f, a + sweep - gap / 2f, hot ? cols[i] : new Color(cols[i].r, cols[i].g, cols[i].b, st.Hot >= 0 ? 0.55f : 1f));
+                var col = Live(cols[i]);
+                Sector(p, c, r0, hot ? R + 6f : R, a + gap / 2f, a + sweep - gap / 2f, hot ? col : new Color(col.r, col.g, col.b, st.Hot >= 0 ? 0.55f : 1f));
                 a += sweep;
             }
         }, Keep);
@@ -938,9 +939,9 @@ internal static class Finance
             if (st.Hot != idx) { st.Hot = idx; canvas.MarkDirtyRepaint(); }
             st.HotFrame = Time.frameCount;
             var it = items[idx];
-            var info = new Tip.Info { Title = it.Name, Accent = it.C };
+            var info = new Tip.Info { Title = it.Name, Accent = Live(it.C) };
             string amount = !string.IsNullOrEmpty(it.Shown) ? it.Shown : double.IsNaN(mf) ? "-" : Cash(it.V * mf);
-            info.Row("Amount", amount, it.C);
+            info.Row("Amount", amount, Live(it.C));
             info.Row("Share", $"{fracs[idx] * 100f:0.0}%");
             if (!double.IsNaN(mf)) info.Row("Of total", Cash(total * mf));
             info.Note = $"{(st.Kind == "income" ? "Income" : "Expenditure")}, {PeriodNames[_period].ToLowerInvariant()}";

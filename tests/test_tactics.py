@@ -70,7 +70,7 @@ def test_the_chart_finds_the_player_the_card_names():
 
 
 def test_both_sides_fit_on_the_roles_card():
-    side = tactics.ROLE_SIDE + 2 * 16 + 2                   # with the padding and edge of its box
+    side = tactics.ROLE_SIDE + 2 * tactics.ROLE_PAD + 2                   # with the padding and edge of its box
     assert 2 * side + 12 + 2 * 16 <= tactics.ROLES_WIDE <= 2061
     assert tactics.ROLES_HIGH + tactics.HEAD_HIGH < 889
 

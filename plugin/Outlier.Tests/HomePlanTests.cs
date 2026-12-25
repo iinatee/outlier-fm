@@ -127,10 +127,11 @@ public class HomePlanTests
                     float kx = x + k.X, ky = y + k.Y;
                     if (!string.IsNullOrEmpty(k.Text) || k.Badge != null || k.Face != null || k.Do != null)
                     {
-                        float tw = k.Text != null && !k.Wrap && k.Align < 0 ? Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)) : k.W;
+                        float tw = k.Text != null && !k.Wrap ? Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)) : k.W;
+                        kx += k.Align == 0 ? (k.W - tw) / 2 : k.Align > 0 ? k.W - tw : 0;      // where the words are, not their box
                         if (k.Badge == null) Assert.False(kx < c.X + c.W && c.X < kx + tw && ky < c.Y + c.H && c.Y < ky + k.H, $"{name} {w}x{h}: {k.Text ?? k.Do ?? "picture"} under the button");
                     }
-                    Walk(k, kx, ky);
+                    Walk(k, x + k.X, ky);
                 }
             }
         }

@@ -150,6 +150,6 @@
     border-left-color: rgba(0, 0, 0, 0);
 }
 .olr-sq-row.player-comparison-row-highlighted.player-comparison-row-highlighted.player-comparison-row-highlighted {
-    background-color: rgb(51, 65, 82);
-    border-left-color: rgb(185, 211, 243);
+    background-color: var(--olr-action);
+    border-left-color: var(--olr-accent);
 }

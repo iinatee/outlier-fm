@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.30.0";
+    public const string Version = "0.32.0";
 
     internal static ManualLogSource L;
 
@@ -97,6 +97,8 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("pagewheel: could not install, the gaps between tiles don't scroll: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("StillMarkers")) try { PitchStill.Install(h); }   // 0.15
         catch (Exception e) { Out.Line("pitchstill: could not install, markers may move a dot at the first hover: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("RolePlaces")) try { PitchPlaces.Install(h); }   // 0.32
+        catch (Exception e) { Out.Line("pitchplaces: could not install, markers stand where FM puts them: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("PhotoEdges")) try { PhotoEdge.Install(h); }   // after 0.25.0
         catch (Exception e) { Out.Line("photoedge: could not install, players' photos keep a faint line along the top: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("KeepTabs")) try { TabKeep.Install(h); } catch (Exception e) { Out.Line("tabkeep: not installed: " + e.Message); }   // 0.22.1: Tactics in a match
@@ -113,6 +115,7 @@ public class Plugin : BasePlugin
         // 0.10.13: the league's limits as last read, so that ratings have their colours before this session's league read
         try { var f = System.IO.Path.Combine(Out.Dir, Ratings.File); if (System.IO.File.Exists(f)) Ratings.Load(System.IO.File.ReadAllText(f)); }
         catch (Exception e) { Out.Line("ratings: the last session's limits not read: " + e.Message); }
+        AttrInk.H = h;            // after 0.30: hooked only once a limit of the attributes was moved
         if (Settings.On("RatingColours")) try { RatingInk.Install(h); }   // 0.10.15: before CellColour, which rests while this works
         catch (Exception e) { Out.Line("ratingink: could not install, ratings are coloured after FM's, as before: " + e.Message); }
         if (Settings.On("RatingColours")) try { CellColour.Install(h); }   // 0.10.7

@@ -92,3 +92,31 @@ def test_no_rule_ends_in_a_class_every_page_has():
 
 def test_shuffle_draft_saves_keep_fms_preferences_tile():
     assert S.SETUP_SIZE_FROM['PreferencesFMMenu'] == (2, 1)       # 4 x 2 is also on the FM menu inside those saves
+
+
+def test_words_inside_fms_buttons_stand_left():
+    """FM's button style centres every text inside it, so on 0.30 each line of a setting stood in the middle of its own box"""
+    import os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    css = open(os.path.join(root, 'skin/outlier/styles/startmenus.uss'), encoding='utf-8').read()
+    b = 'layout-tile-interaction-button'
+    for sel in (f'.olr-set .{b}.{b}.{b}', '.olr-row-lead', '.olr-row-more', '.olr-pick-name'):
+        rules = re.findall(r'(?:^|[,}]\s*)' + re.escape(sel) + r' \{([^}]*)\}', css, re.M)
+        assert any('-unity-text-align: middle-left' in r for r in rules), sel
+
+
+class _Rows:
+    """as much of a template as league_rows reads"""
+    def __init__(self, *classes): self.refs = {i: {'data': {'m_Classes': list(c)}} for i, c in enumerate(classes)}; self.saved = 0
+    def save(self): self.saved += 1
+
+
+def test_a_row_of_leagues_is_as_high_as_its_drop_down_and_a_little():
+    big, gap = 'padding-vertical-global-padding-large', 'margin-bottom-global-gap-regular'
+    t = {n: _Rows([big], [big, 'align-items-center'], [gap], []) for n in S.ROW_CELLS}
+    ctx = type('C', (), {'tree': staticmethod(t.get)})
+    S.league_rows(ctx)
+    for x in t.values():
+        c = [r['data']['m_Classes'] for r in x.refs.values()]
+        assert x.saved == 1 and not any(big in k or gap in k for k in c)
+        assert 'justify-content-center' in c[1] and 'justify-content-center' not in c[0]

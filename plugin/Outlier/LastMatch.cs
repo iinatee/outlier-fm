@@ -27,8 +27,8 @@ internal static class LastMatch
     private const string Prefix = "olr-lm-", PlotName = "olr-lm-plot", SayName = "olr-lm-say", CapName = "olr-lm-cap";
     private const float Unsettled = 2f, Patient = 1.2f, Quick = 0.06f, Slow = 0.4f, Gone = 120f;
 
-    private static readonly Color Ground = Hex(Olr.Tile), Line = Hex(Olr.EdgeStrong), Rule = Hex(Olr.Lifted), Soft = Hex(Olr.Mute), Text = Hex(Olr.Second),
-        Strong = Hex(Olr.Text), Dot = Hex(Olr.White), Ring = Hex(Olr.Well);
+    private static Color Ground => Hex(Olr.Tile); private static Color Line => Hex(Olr.EdgeStrong); private static Color Rule => Hex(Olr.Lifted); private static Color Soft => Hex(Olr.Mute);
+    private static Color Text => Hex(Olr.Second); private static Color Strong => Hex(Olr.Text); private static Color Dot => Hex(Olr.White); private static Color Ring => Hex(Olr.Well);
 
     private sealed class G
     {

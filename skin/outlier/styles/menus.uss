@@ -63,6 +63,7 @@
 .olr-load {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
@@ -79,6 +80,7 @@
 .olr-loadgame.olr-loadgame.olr-loadgame {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
@@ -86,7 +88,7 @@
 .olr-loadgame-panel.olr-loadgame-panel.olr-loadgame-panel {
     width: 880px;
     background-image: none;
-    background-color: rgba(22, 30, 40, 0.96);
+    background-color: var(--olr-over);
     border-width: 1px;
     border-color: var(--olr-border);
     border-top-width: 3px;
@@ -144,7 +146,7 @@
 
 /* a new career's card about the club */
 .olr-newgame-card.olr-newgame-card {
-    background-color: rgba(22, 30, 40, 0.96);
+    background-color: var(--olr-over);
     border-color: var(--olr-border);
 }
 
@@ -158,6 +160,7 @@
 .olr-menu.olr-menu.olr-menu {
     background-color: var(--olr-deep);
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
@@ -173,13 +176,14 @@
     align-items: center;
     justify-content: center;
     background-image: url("assets/olr-backdrop.png");
+    -unity-background-image-tint-color: var(--olr-glow-load);
     -unity-background-scale-mode: scale-and-crop;
 }
 
 .olr-warn-card.olr-warn-card.olr-warn-card {
     width: 600px;
     padding: 28px 36px;
-    background-color: rgba(22, 30, 40, 0.96);
+    background-color: var(--olr-over);
     border-width: 1px;
     border-color: var(--olr-border);
     border-top-width: 3px;

@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 268_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 306_000,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -37,7 +37,8 @@ BUDGET = {
                                       # contract and transfer talks as one sheet: 10.5 KB; 0.10.14, the same pages put
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
                                       # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
-                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB)
+                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 39 KB of
+                                      # colour themes in one sheet, which only the root element is ever checked against)
     'sheet_bytes_each': 40_000,       # any one sheet
     'selectors_total': 1_600,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
@@ -51,8 +52,9 @@ BUDGET = {
                                       # root-only classes are counted on their own below, which leaves 1360 of these; 0.11.0: 1496, its
                                       # last 100 cost 0.10% more rule checks (tools/style-cost). After it, room for Nathan's list of
                                       # 23 Dec 03:22: 100 more, none of FM's own classes last, 0.5% more rule checks at most)
-    'root_only_selectors': 300,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
-                                      # rules by class, so no other element is ever checked against them
+    'root_only_selectors': 340,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
+                                      # rules by class, so no other element is ever checked against them. After 0.30: 294 and
+                                      # the 31 colour themes, 24 of them the hues of "Your club"
     'universal_rightmost': 0,         # `... > *` / `... *` : never
     'type_rightmost': 20,             # selectors ending in a bare element type (13 Dec: 17)
     'max_depth': 5,                   # compound parts in one selector, e.g. `.a .b > .c` is 3
@@ -95,11 +97,13 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
             'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
+            'TacticalPlannerCreateNewTactic': 119,        # its three steps written out in one template, in place of FM's cards and tabs in others; a step is made when it is first shown
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
 # one swatch (.olr-a14-c03, .olr-b2-c03). tools/scale_uss.py writes them.
-ROOT_ONLY = re.compile(r'\.olr-(?:a\d+-c\d\d|b\d-c\d\d|scale-[a-z]+|data-[a-z]+)')
+# .olr-theme-...: a colour theme (Theme.cs, ThemeUi.cs), written by the plugin's ThemeTests.
+ROOT_ONLY = re.compile(r'\.olr-(?:a\d+-c\d\d|b\d-c\d\d|scale-[a-z]+|data-[a-z]+|theme-[a-z]+(?:-\d\d)?)')
 
 
 def _strip_comments(css):

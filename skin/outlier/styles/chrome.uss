@@ -18,10 +18,10 @@
     background-color: var(--olr-deep);
 }
 
-/* HT/FT reports draw over the live 3D stadium: near-opaque frame, stadium tint cleared (from matchday.uss, A1214-G01) */
+/* HT/FT reports draw over the live 3D stadium: opaque frame, stadium tint cleared (from matchday.uss, A1214-G01) */
 #HalfTimeReport #Card-frame,
 #FullTimeReport #Card-frame {
-    background-color: rgba(11, 16, 22, 0.97);
+    background-color: var(--olr-deep);
     -unity-background-image-tint-color: rgba(0, 0, 0, 0);
 }
 
@@ -42,7 +42,7 @@
     top: 0;
     right: 0;
     bottom: 0;
-    background-color: rgba(26, 34, 45, 0.6);
+    background-color: var(--olr-over-2);
 }
 
 /* L13 Team Selection: club band at the veil's 40% over the dark bar */
@@ -57,7 +57,9 @@
     top: 0;
     right: 0;
     bottom: 0;
+    background-color: var(--olr-deep);     /* ThemeUi.cs writes the club tint here */
     background-image: url("assets/olr-bd-wash.png");
+    -unity-background-image-tint-color: var(--olr-glow);
     -unity-background-scale-mode: stretch-to-fill;
 }
 
@@ -86,6 +88,46 @@
     top: auto;
     bottom: 0;
     height: 3px;
+}
+
+/* Preferences > Outlier, Top bar: Club. FM's own stripe fills the bar; FM says itself whether the club's colour is light or dark, and the
+   bar's words, icons and fields take the colours that can be read on it (ThemeUi.cs puts the class on the root). */
+.olr-bar-club #MainNav > .navigation-header-gradient {
+    top: 0;
+    height: auto;
+}
+
+.olr-bar-club .nav-on-light.nav-on-light.nav-on-light {
+    --olr-text: #12161B;
+    --olr-soft: #2B3138;
+    --olr-muted: #3E454D;
+    --olr-accent: #12161B;
+    --olr-base: rgba(255, 255, 255, 0.28);
+    --olr-raised-2: rgba(255, 255, 255, 0.28);
+    --olr-over-2: rgba(255, 255, 255, 0.28);
+    --olr-chip: #FFFFFF;
+    --olr-fill-5: rgba(255, 255, 255, 0.18);
+    --olr-fill-10: rgba(255, 255, 255, 0.32);
+    --olr-border: rgba(0, 0, 0, 0.25);
+    --olr-hover-soft: rgba(255, 255, 255, 0.45);
+    --olr-border-strong: rgba(0, 0, 0, 0.35);
+    --olr-line: rgba(0, 0, 0, 0.25);
+}
+
+.olr-bar-club .nav-on-dark.nav-on-dark.nav-on-dark {
+    --olr-text: #FFFFFF;
+    --olr-soft: #E3E8EE;
+    --olr-muted: #D0D6DD;
+    --olr-accent: #FFFFFF;
+    --olr-base: rgba(0, 0, 0, 0.3);
+    --olr-raised-2: rgba(0, 0, 0, 0.3);
+    --olr-over-2: rgba(0, 0, 0, 0.3);
+    --olr-fill-5: rgba(0, 0, 0, 0.12);
+    --olr-fill-10: rgba(0, 0, 0, 0.25);
+    --olr-border: rgba(255, 255, 255, 0.25);
+    --olr-hover-soft: rgba(0, 0, 0, 0.45);
+    --olr-border-strong: rgba(255, 255, 255, 0.35);
+    --olr-line: rgba(255, 255, 255, 0.25);
 }
 
 /* With a light club colour FM switches the header to dark text and icons (.nav-on-light). The bar is now always dark,
@@ -137,7 +179,7 @@
 }
 
 .nav-on-light .calendar-widget-time-container.calendar-widget-time-container.calendar-widget-time-container {
-    background-color: var(--olr-text);
+    background-color: var(--olr-chip);
 }
 
 .nav-on-light .calendar-widget-time-container .global-text-primary.global-text-primary.global-text-primary {
@@ -189,7 +231,7 @@
 }
 
 .nav-on-light .navigation-chip.navigation-chip.navigation-chip {
-    background-color: var(--olr-text);
+    background-color: var(--olr-chip);
 }
 
 .nav-on-light .navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation.navigation-identity-entity-selector-default-switch-type-nation {
@@ -455,10 +497,10 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 #BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button,
 #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
     height: 24px;
-    background-color: rgba(29, 38, 50, 0.55);
+    background-color: var(--olr-over-2);
     border-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 5px;
+    border-radius: 6px;
     padding-left: 4px;
     padding-right: 4px;
     margin-left: 1px;
@@ -501,7 +543,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 
 /* ---- Navigation tiles (Nathan 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
 .olr-nav-main.olr-nav-main {
-    background-color: #25303E;        /* a step above the header bar (--olr-raised) */
+    background-color: var(--olr-raised-2);        /* a step above the header bar (--olr-raised) */
     border-width: 1px;
     border-color: var(--olr-border-strong);
     border-radius: 6px;
@@ -527,10 +569,10 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     height: 24px;          /* FM's own, set in the template until 0.17 (navigation.py, tab_line) */
     min-height: 24px;
     max-height: 24px;
-    background-color: rgba(29, 38, 50, 0.55);
+    background-color: var(--olr-over-2);
     border-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 5px;
+    border-radius: 6px;
     padding-left: 8px;     /* A1214-L10 */
     padding-right: 8px;
     margin-left: 1px;

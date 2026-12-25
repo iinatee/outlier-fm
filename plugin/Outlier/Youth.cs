@@ -979,7 +979,7 @@ internal static class Youth
         acs.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
         var cap = HeadLbl(top, "YOUTH TEAMS THIS SEASON");
- cap.style.flexShrink = 0; cap.style.marginRight = 10;
+        cap.style.flexShrink = 0; cap.style.marginRight = 10;
         var gap = new VisualElement();
         gap.style.flexGrow = 1;
         top.Add(gap);
@@ -1166,5 +1166,5 @@ internal static class Youth
     private static void Set(Label l, string s) { if (l.text != s) l.text = s; }
 
     // 0.7.86 (L4): a loan row's team cell (the box's accent: apart from the grey of the other cells and from the rating bands)
-    private static readonly Color LoanCol = Hex(Olr.Accent);
+    private static Color LoanCol => Hex(Olr.Accent);
 }

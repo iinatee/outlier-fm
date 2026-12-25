@@ -24,7 +24,7 @@
     width: 196px;
     height: 889px;                 /* 945 less the bar; Rail.cs sets it at other interface sizes */
     padding: 8px 0 0 0;            /* rows run the whole width: the open page's fill and its line reach the left edge */
-    background-color: #121922;
+    background-color: var(--olr-deep);
     border-right-width: 1px;
     border-color: var(--olr-panel-edge);
 }
@@ -80,7 +80,7 @@
 }
 
 .olr-rail .navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {
-    background-color: #26364A;
+    background-color: var(--olr-hover-lit);
 }
 
 .olr-rail-fact.olr-rail-fact {
@@ -107,7 +107,7 @@
 }
 
 .olr-rail .navigation-tab-portal-default-active-true .olr-ico {
-    -unity-background-image-tint-color: #CFE0F2;
+    -unity-background-image-tint-color: var(--olr-text);
 }
 
 #PortalButton .olr-ico { background-image: url("assets/olr-nav-home.png"); }
@@ -208,7 +208,7 @@
 
 /* 0.12: a row of the bookmarks in categories, and the + beside their heading; the rest of their look is set in Marks.cs */
 .olr-mark:hover {
-    background-color: #1D2733;
+    background-color: var(--olr-raised);
 }
 
 /* FM's panel for choosing bookmarks opens beside its button, up from the button's foot: its 64 under it would push it off the top */
@@ -311,9 +311,9 @@
     height: 51px;
     margin: 0;
     padding: 0 0 0 14px;
-    background-color: #17202B;
+    background-color: var(--olr-base);
     border-left-width: 1px;
-    border-color: #343D48;         /* FM's line at its other end */
+    border-color: var(--olr-border);         /* FM's line at its other end */
 }
 
 #MainNavigationBar #ViewedEntityTypeSwitch {
@@ -345,11 +345,11 @@
 }
 
 #MainNavigationBar .olr-nav-sub.olr-nav-sub:hover {
-    background-color: rgba(156, 190, 228, 0.05);
+    background-color: var(--olr-fill-5);
 }
 
 #MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub.olr-nav-sub {
-    background-color: rgba(156, 190, 228, 0.1);
+    background-color: var(--olr-fill-10);
 }
 
 /* the bars of Team Selection and of the other full screens have the same tabs, as FM's small boxes: there too the line lies under the

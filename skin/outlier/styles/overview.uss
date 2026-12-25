@@ -7,9 +7,9 @@
 
 .olr-ov-card {
   margin-right: 10px;
-  background-color: rgba(11, 16, 22, 0.62);
+  background-color: var(--olr-well-2);
   border-width: 1px;
-  border-color: rgba(157, 185, 218, 0.22);
+  border-color: var(--olr-fill-20);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -102,7 +102,7 @@
 }
 
 .olr-ov-band {
-  background-color: rgba(157, 185, 218, 0.075);
+  background-color: var(--olr-fill-8);
   border-radius: 4px;
 }
 
@@ -122,7 +122,7 @@
   flex-shrink: 0;
   margin-right: 8px;
   font-size: 13px;
-  color: rgb(169, 179, 192);
+  color: var(--olr-soft);
   -unity-text-align: middle-left;
   white-space: nowrap;
 }

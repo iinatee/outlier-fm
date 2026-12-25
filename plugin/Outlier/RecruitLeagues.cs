@@ -15,7 +15,7 @@ internal static partial class RecruitData
 {
     private const float LeaguesW = 816f, LineH = 29f, GroupGap = 9f, ColGap = 13f, ChipH = 30f;
     private const float RowLeft = 11f, RowRight = 9f, TickW = 29f, FlagW = 29f, FactGap = 10f;      // in a row: edge and padding, tick box, flag
-    private static readonly Color Being = Hex(Olr.Accent), Fact_ = Hex(Olr.Mute), Name_ = Hex(Olr.Second);
+    private static Color Being => Hex(Olr.Accent); private static Color Fact_ => Hex(Olr.Mute); private static Color Name_ => Hex(Olr.Second);
 
     private sealed class LeagueRow { public string Key; public VisualElement El, Tick; public Label Name, Fact; public string Was; }
     private sealed class CountryRow { public List<LeaguePick.Entry> Leagues; public Label Say; public bool Hot; }

@@ -700,7 +700,7 @@ internal static partial class HomePlan
         if (Has("goalkeep", "handling", "shot stopping", "technique", "ball ")) return 8;
         return 0;
     }
-    private static readonly uint[] Kinds = { 0x5E6B7B, 0xC0566A, 0x9A5FC0, 0x2F9E6B, 0x2B8C9E, 0x3F7BD0, 0x5E6B7B, 0x3F6690, 0xB07A3A };
+    private static readonly uint[] Kinds = { Olr.Dim, 0xC0566A, 0x9A5FC0, 0x2F9E6B, 0x2B8C9E, 0x3F7BD0, Olr.Dim, 0x3F6690, 0xB07A3A };
 
     // The name in the room, whole (Nathan's picture of 0.18.0 had "Chance", "Out" and "In" for names of two and three words, which say
     // nothing): on one line, else on two, else smaller

@@ -26,7 +26,7 @@ namespace Outlier;
 internal static class Marks
 {
     private const float LookEvery = 0.25f, Head = 30f, Left = 16f, Indent = 30f, Right = 12f, FontMark = 13.5f, FontLeast = 12f, Faded = 26f;
-    private static readonly Color Name = Hex(Olr.Second), Quiet = Hex(Olr.Soft), Count = Hex(Olr.Mute), Lit = Hex(Olr.Rule), Edge = Hex(Olr.Accent), Ground = Hex(Olr.Well), None = new(0, 0, 0, 0);
+    private static Color Name => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Soft); private static Color Count => Hex(Olr.Mute); private static Color Lit => Hex(Olr.Rule); private static Color Edge => Hex(Olr.Accent); private static Color Ground => Hex(Olr.Well); private static Color None => new(0, 0, 0, 0);
 
     private static MarkBook _book;
     private static VisualElement _marks, _fmList, _plus, _cog, _box, _line, _fade;
@@ -42,7 +42,7 @@ internal static class Marks
     internal static GameWorldTabsAndBookmarksModule Module => _module;
     private static string _drawn, _lit, _sig = "", _career = "";
     private static bool _broken, _shaky, _more;
-    private static float _lookAt, _hereAt = -1f, _triedAt = -1f, _since;
+    private static float _lookAt, _hereAt = -1f, _triedAt = -1f, _since, _sizeAt = -1f;
     private static int _notes, _finds, _fitIn, _faults;
     private static MarkPages.Found _here;
     private static PanelHistoryManager _history;
@@ -66,7 +66,7 @@ internal static class Marks
             _fmList = list;
             while (_fmList.hierarchy.parent != null && !_fmList.hierarchy.parent.ClassListContains("olr-rail-marks-head") && _fmList.hierarchy.parent.Q(null, "olr-rail-marks-head") == null) _fmList = _fmList.hierarchy.parent;
             Build(marks);
-            _drawn = _lit = null; _sig = ""; _lookAt = 0f; _finds = 0;
+            _drawn = _lit = null; _sig = ""; _lookAt = 0f; _finds = 0; _sizeAt = _since + 2f;
         }
         catch (Exception e) { Fail(e); }
     }
@@ -221,6 +221,9 @@ internal static class Marks
         var bar = _sv.verticalScroller;
         bool more = _sv.contentContainer.layout.height - _sv.layout.height - _sv.scrollOffset.y > 2f && bar != null;
         if (more != _more) { _more = more; _fade.style.SetDisplay(more); }
+        if (_sizeAt < 0f || now < _sizeAt) return;
+        _sizeAt = -1f;                                       // for the log, once each time the list comes up: in 0.30 it was made too low in a new game
+        Note($"{_rows.Count(x => x.Mark != null)} bookmarks and {_rows.Count(x => x.Mark == null)} categories show, {_sv.contentContainer.layout.height:0} high, with room for {_sv.layout.height:0}");
     }
 
     // The page he is on, for "Bookmark this page" and the lit row

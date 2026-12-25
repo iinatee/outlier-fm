@@ -477,7 +477,7 @@ internal static class Contracts
 
     // column widths: name, age, ends, (five seasons share the rest), share of this season's bill
     private const float NameW = 290, AgeW = 48, EndsW = 118, ShareW = 128, RowH = 30;
-    private static readonly Color Gold = Hex(0xFFD60A), Seg = Hex(Olr.Lifted), SegCarried = Hex(Olr.Bar), Accent = Hex(Olr.Accent);
+    private static Color Gold => Hex(0xFFD60A); private static Color Seg => Hex(Olr.Lifted); private static Color SegCarried => Hex(Olr.Bar); private static Color Accent => Hex(Olr.Accent);
 
     private static VisualElement Cell(VisualElement row, float w, bool right)
     {
@@ -507,7 +507,6 @@ internal static class Contracts
         accent.style.backgroundColor = Accent;
         _cap.Add(accent);
         var t = HeadLbl(_cap, "WAGE TIMELINE");
-
         t.style.flexGrow = 1;
         string unit = _unit != "" ? " " + _unit : "";
         // FM's own club-wide figures beside ours (the timeline's totals are the listed players' only)

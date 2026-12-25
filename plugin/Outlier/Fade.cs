@@ -131,6 +131,7 @@ internal static class Fade
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
         try { ContinueCard.Opened(element); } catch { }   // after 0.18: what FM opens while the game continues
+        try { ThemeUi.Opened(element); PrefPage.Opened(element); } catch { }   // after 0.30: the club tint, Preferences > Outlier
         try { StartScreen.Opened(element); } catch { }   // after 0.27: the start menu
         try { ProcTime.Opened(element); } catch { }
         try { Faces.Opened(element); } catch { }   // 0.10.21: where pictures are fetched ahead
@@ -152,7 +153,7 @@ internal static class Fade
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
         try { LastMatchOpen.Opened(element); } catch (Exception e) { Out.Line("lastmatchopen: " + Settings.FirstLine(e.Message)); }
-        try { TacticCheck.Opened(element); } catch { }   // 0.10.21
+        try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
     }
 
@@ -182,8 +183,10 @@ internal static class Fade
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
         try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch
+        try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
         try { TeamFigures.Turned(__instance); } catch { }   // 0.13: the team's figures beside its instructions
+        try { TacticSetup.Turned(__instance); } catch { }   // Create New Tactic, its three steps
         try { EditSearch.Turned(__instance); } catch { }   // 0.15: Edit Search on one page
         try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn

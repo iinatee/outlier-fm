@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+
+namespace Outlier;
+
+// Where a player's marker stands on a tactics pitch for the role he has (PitchPlaces.cs), without FM or Unity.
+//
+// Nathan 25 Dec 2026: "the way each role positions itself just doesn't really make sense. Wouldn't a wide CB drift out, not step
+// forward...?" FM moves a marker up or down only, by a number of steps for each role. Its own descriptions and labels say which roles go
+// out or come inside as well; none says how far. He chose the "Dramatic" drawing (screens/tactics-pitch-positions/v2): FM's steps
+// twice as long, and the way out or in as long for every role, about half a marker.
+internal static class PlaceRule
+{
+    internal const float Up = 2f, Side = 8f;       // FM's step (a fifteenth of a row) times this; steps to the side
+    internal const float Tight = 0.95f;            // FM's height of a marker has some air in it: 123 dots where 115 are drawn
+
+    private const int Out = 1, In = -1;
+
+    // FM.UI.InPossessionRole, one bit each
+    private static readonly Dictionary<ulong, int> With = new()
+    {
+        [1UL << 51] = Out, [1UL << 54] = Out,                       // wide, overlapping centre-back
+        [1UL << 52] = In, [1UL << 44] = In, [1UL << 55] = In,       // inside full-back, inside and playmaking wing-back
+        [1UL << 48] = Out, [1UL << 56] = Out, [1UL << 31] = Out,    // wide central midfielder, channel midfielder, channel forward
+        [1UL << 49] = In, [1UL << 43] = In, [1UL << 27] = In,       // inside and playmaking winger, inside forward
+    };
+
+    // FM.UI.OutOfPossessionRole
+    private static readonly Dictionary<ulong, int> Without = new()
+    {
+        [1UL << 6] = Out, [1UL << 7] = Out, [1UL << 8] = Out,       // wide centre-back, and the stopping and the covering one
+        [1UL << 19] = Out, [1UL << 29] = Out,                       // wide covering defensive and central midfielder
+        [1UL << 33] = Out, [1UL << 45] = Out,                       // splitting outlets
+        [1UL << 40] = In,                                           // inside outlet winger
+    };
+
+    // Steps out towards the touchline (less than none: inside) and up the pitch. fm: FM's own steps for this role
+    internal static (float Side, float Up) Of(bool with, ulong role, int fm)
+    {
+        int side = (with ? With : Without).TryGetValue(role, out int s) ? s : 0;
+        // the one step up FM has all wide centre-backs take is their way out here. The overlapping one does go forward
+        if (with ? role == 1UL << 51 : role is 1UL << 6 or 1UL << 7 or 1UL << 8) fm--;
+        return (side * Side, fm * Up);
+    }
+
+    // Combined: the middle of the two, not rounded as FM has it
+    internal static (float Side, float Up) Both((float Side, float Up) with, (float Side, float Up) without)
+        => ((with.Side + without.Side) / 2f, (with.Up + without.Up) / 2f);
+
+    // -1 left, 1 right, 0 in the middle, where there is no way out
+    internal static int Half(float x, float middle, float slot) => Math.Abs(x - middle) < slot * 0.1f ? 0 : x < middle ? -1 : 1;
+
+    // A marker is never wider than its column. In Nathan's first run (0.32.0) FM gave the goalkeeper's as 451, the whole pitch, on some passes
+    internal static float Wide(float card, float column) => Math.Min(card, column * 0.98f);
+
+    // One marker: the middle of its place, how large it is, and how far it wants to go (dots, right and down are more)
+    internal struct Mark { public float X, Y, W, H, Dx, Dy; }
+
+    // A marker stays on the pitch: a move over its edge ends there, or at spare (FM's own step) where the place itself is that near
+    internal static float Within(float at, float half, float move, float from, float to, float spare)
+    {
+        if (move < 0f) return Math.Min(0f, Math.Max(move, Math.Min(-spare, from - (at - half))));
+        return Math.Max(0f, Math.Min(move, Math.Max(spare, to - (at + half))));
+    }
+
+    // Two markers that would lie over each other both stop short, by the same amount as far as each moves towards the other. So a move
+    // only ever gets shorter, never turns round, and none is pushed by another. Places that lie over each other to begin with stay so.
+    internal static void Settle(Mark[] all, int n)
+    {
+        const float dot = 0.05f;
+        for (int round = 0; round < 60; round++)
+        {
+            bool still = true;
+            for (int i = 0; i < n; i++)
+                for (int j = i + 1; j < n; j++)
+                {
+                    float w = (all[i].W + all[j].W) / 2f, h = (all[i].H + all[j].H) / 2f;
+                    float x = all[j].X - all[i].X, y = all[j].Y - all[i].Y;
+                    float overX = w - Math.Abs(x + all[j].Dx - all[i].Dx), overY = h - Math.Abs(y + all[j].Dy - all[i].Dy);
+                    if (overX <= dot || overY <= dot) continue;
+                    if (Math.Abs(y) >= h) still &= !Shorten(ref all[i].Dy, ref all[j].Dy, Math.Sign(y), overY);
+                    else if (Math.Abs(x) >= w) still &= !Shorten(ref all[i].Dx, ref all[j].Dx, Math.Sign(x), overX);
+                }
+            if (still) return;
+        }
+    }
+
+    // way: where b lies from a. What a goes that way and b comes the other is what there is to take from
+    private static bool Shorten(ref float a, ref float b, int way, float over)
+    {
+        float ga = Math.Max(0f, a * way), gb = Math.Max(0f, -b * way);
+        float ta = Math.Min(ga, Math.Max(over / 2f, over - gb)), tb = Math.Min(gb, over - ta);
+        if (ta + tb <= 0f) return false;
+        a -= way * ta; b += way * tb;
+        return true;
+    }
+
+    // The glide to a new place: how much of the way is left after t of Glide seconds
+    internal const float Glide = 0.18f;
+    internal static float Left(float t) { if (!(t > 0f)) return 1f; if (t >= Glide) return 0f; float k = 1f - t / Glide; return k * k * k; }
+}

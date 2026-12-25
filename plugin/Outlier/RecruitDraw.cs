@@ -65,7 +65,7 @@ internal static class RecruitDraw
         b.Add(new Bx { W = w, H = 18, Text = s, Size = 12, Ink = Olr.Text, Align = 0 });
         return x + w;
     }
-    internal static void Label(Bx p, float x, float y, float w, string s, sbyte align = -1) => p.Add(new Bx { X = x, Y = y, W = w, H = 18, Text = s, Size = 12, Ink = Soft, Narrow = true, Align = align });
+    internal static void Label(Bx p, float x, float y, float w, string s, sbyte align = -1) => p.Add(new Bx { X = x, Y = y, W = w, H = 18, Text = s, Size = Olr.ColSize, Ink = Mute, Align = align });
 
     internal static void Pos(Bx p, float x, float mid, Posn.Spot s, float w = 56)
     {

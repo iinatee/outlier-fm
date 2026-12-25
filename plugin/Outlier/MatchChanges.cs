@@ -20,7 +20,7 @@ internal static class MatchChanges
         public VisualElement Root, Edged; public SIRadioGroup Radio; public SIButton[] Places; public Label Badge; public string Was = "";
     }
 
-    private static readonly Color Edge = KeyFindings.Hex(0x8FB4E0), Fill = KeyFindings.Hex(0x3F6699);
+    private static Color Edge => KeyFindings.Hex(0x8FB4E0); private static Color Fill => KeyFindings.Hex(0x3F6699);
 
     internal static Part Of(VisualElement root, SIRadioGroup radio, SIButton[] places) => new() { Root = root, Radio = radio, Places = places };
 
@@ -68,7 +68,7 @@ internal static class MatchChanges
         var count = foot.Q("OlrChangeCount", (string)null)?.TryCast<Label>(); var list = foot.Q("OlrChangeList", (string)null)?.TryCast<Label>();
         if (count == null || list == null)
         {
-            count = KeyFindings.Lbl(foot, "", 14f, Color.white, true); count.name = "OlrChangeCount"; list = KeyFindings.Lbl(foot, "", 14f, KeyFindings.Hex(0xA9B4C0)); list.name = "OlrChangeList";
+            count = KeyFindings.Lbl(foot, "", 14f, Color.white, true); count.name = "OlrChangeCount"; list = KeyFindings.Lbl(foot, "", 14f, KeyFindings.Hex(Olr.Soft)); list.name = "OlrChangeList";
             count.style.marginRight = 12; count.style.flexShrink = 0; count.style.whiteSpace = WhiteSpace.NoWrap; list.style.whiteSpace = WhiteSpace.NoWrap;
             list.PlaceBehind(still); count.PlaceBehind(list);
         }

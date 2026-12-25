@@ -15,7 +15,7 @@ Three roles get colour, and they never overlap:
 
 | Variable | Value | Use |
 |---|---|---|
-| `--olr-deep` | `#0F151D` | App background |
+| `--olr-deep` | `#0B1016` | App background |
 | `--olr-base` | `#161E28` | Tiles, panels |
 | `--olr-raised` | `#1D2632` | Headers, cards, inputs |
 | `--olr-raised-2` | `#25303E` | Selected rows, popovers |
@@ -24,6 +24,19 @@ Three roles get colour, and they never overlap:
 | `--olr-soft` | `#A9B3C0` | Secondary text (7.9:1 on base) |
 | `--olr-muted` | `#8A95A5` | Labels on base and raised only (about 3.8:1 on hover) |
 | `--olr-pop` | `#FF5FAE` | Data highlight only (6.0:1 on base). Magenta: the one hue the attribute scale leaves free. Since 0.9.4 what is ours on the Data Hub's graphs takes the club's own colour; this is the fallback |
+
+## One look for every screen (Nathan, 25 Dec 2026)
+
+"I just need EVERYTHING we've worked on to look more intentional. It comes off as slightly cobbled together." The screens had been made one at a time. The plugin's screens take these from `plugin/Outlier/Olr.cs` (tested by `LookTests.cs`), the sheets from `theme.uss`:
+
+- **Greys and blues**: only the ones in `Olr.cs`. Exceptions (pictures, scales, series) are listed in the test.
+- **A panel**: tile fill, one edge, corner 8. Its heading stands in a bar (`Sheet.Band`; 38 high, match pages 30): capitals, FM's condensed face, 16, accent. A heading inside a panel: the same at 14 (`KeyFindings.HeadLbl`).
+- **A column's name**: sentence case, 11, muted (`KeyFindings.ColLbl`, `Olr.Words`).
+- **Corners**: 2 a bar or mark, 4 a chip or button, 6 a box in a panel, 8 a panel.
+- **Buttons**: bar fill with the action edge; the one main button of a place in the stronger blue. Not bold.
+- **Won, drawn, lost**: one chip (`Sheet.Result`): green, grey, red, dark letter. **Scores**: "2 - 0". Nothing known: "-".
+- **The manager's own club or player** in a list: a wash of the club's colour and the name bold in it (`Sheet.UsMark`, `UsInk`).
+- **Letters**: whole sizes from 11 up.
 
 ## The two scales: attributes, and percentiles (Nathan, 21 Dec 2026)
 

@@ -89,7 +89,7 @@
 }
 
 #DataHubTabsContent .layout-tile-interaction-button:hover .tile-title-color.tile-title-color.tile-title-color {
-  color: rgb(227, 232, 238);
+  color: var(--olr-text);
 }
 
 #DataHubTabsContent .tile-title-frame.tile-title-frame.tile-title-frame {

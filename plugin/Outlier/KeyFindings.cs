@@ -49,12 +49,17 @@ internal static class KeyFindings
     private static readonly List<object> Keep = new();
 
     // ---- colours (docs/identity.md, mock-up v2) -----------------------------
-    internal static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    internal static readonly Color Deep = Hex(Olr.Well), Base = Hex(Olr.Tile), Raised = Hex(Olr.Bar), Line = Hex(Olr.Rule), LineStrong = Hex(Olr.Edge);
-    internal static readonly Color RowLine = Hex(Olr.Bar);   // between rows: just enough to follow one across
-    internal static readonly Color Divide = Hex(Olr.Lifted);    // between the parts of a screen that stand side by side
-    internal static readonly Color Text = Hex(Olr.Text), Soft = Hex(Olr.Soft), Muted = Hex(Olr.Mute);
-    internal static readonly Color Track = Hex(Olr.Bar), Pop = Hex(0xFF5FAE), Dot = Hex(Olr.Mute);
+    // The one way a colour of Outlier's gets on screen: as the theme in use has it (Theme)
+    internal static Color Hex(uint rgb, float a = 1f) => Plain(Theme.Map(rgb), a);
+    internal static Color Plain(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    internal static uint Rgb(Color c) => (uint)((int)(c.r * 255f + 0.5f) << 16 | (int)(c.g * 255f + 0.5f) << 8 | (int)(c.b * 255f + 0.5f));
+    // A colour kept since it was made, as it is now: another theme or another look may have come since
+    internal static Color Live(Color c) { uint was = Rgb(c), now = Theme.Live(Scale.Live(was)); return now == was ? c : Plain(now, c.a); }
+    internal static Color Deep => Hex(Olr.Well); internal static Color Base => Hex(Olr.Tile); internal static Color Raised => Hex(Olr.Bar); internal static Color Line => Hex(Olr.Rule); internal static Color LineStrong => Hex(Olr.Edge);
+    internal static Color RowLine => Hex(Olr.Bar);   // between rows: just enough to follow one across
+    internal static Color Divide => Hex(Olr.Lifted);    // between the parts of a screen that stand side by side
+    internal static Color Text => Hex(Olr.Text); internal static Color Soft => Hex(Olr.Soft); internal static Color Muted => Hex(Olr.Mute);
+    internal static Color Track => Hex(Olr.Bar); internal static Color Pop => Hex(0xFF5FAE); internal static Color Dot => Hex(Olr.Mute);
 
     // ---- model --------------------------------------------------------------
     internal sealed class Stat
@@ -999,7 +1004,6 @@ internal static class KeyFindings
             acc.style.backgroundColor = Hex(Olr.Accent);
             capRow.Add(acc);
             var fc = HeadLbl(capRow, "FINDINGS");
-
             // third review: under a league key (the team profile's), these slices still run along FM's own chart range;
             // the bars have no tips (their values are printed), so they say what they show instead
             // (fourth review: Outlier's own range where FM gave none, OwnScaleNote)
@@ -1132,7 +1136,6 @@ internal static class KeyFindings
         acc.style.backgroundColor = Hex(Olr.Accent);
         bar.Add(acc);
         var cap = HeadLbl(bar, "SQUAD LEADERS");
-
         Lbl(bar, $"Top three in the squad \u00b7 rating, score and per-90 boards count {League.MinMinutes}+ minutes", 12, Muted).style.marginLeft = 14;
 
         VisualElement row = null;
@@ -1430,7 +1433,6 @@ internal static class KeyFindings
         gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = set.W("pos") + KfFit.PlayerMin;
         gn.style.paddingLeft = 12; gn.style.alignItems = Align.Center;
         var gl = HeadLbl(gn, (group?.Name ?? "Other").ToUpperInvariant() + "S");
-
         gl.style.flexShrink = 0;
         var gk = Row(g);
         gk.style.width = set.W("key"); gk.style.flexShrink = 0;
@@ -2325,7 +2327,7 @@ internal static class KeyFindings
                 grip.style.left = 0; grip.style.width = 6; grip.style.minWidth = 6;
                 grip.style.backgroundColor = Hex(Olr.EdgeStrong);
                 Radius(grip, 4);
-                Tip.Hot(grip, Hex(Olr.EdgeStrong), Hex(0x6E829C), Hex(Olr.EdgeStrong), Hex(0x6E829C));
+                Tip.Hot(grip, Hex(Olr.EdgeStrong), Hex(Olr.ActionEdge), Hex(Olr.EdgeStrong), Hex(Olr.ActionEdge));
             }
         }
         catch (Exception e) { Note("scroll bar left as it is: " + e.Message); }

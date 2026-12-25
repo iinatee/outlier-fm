@@ -345,8 +345,8 @@ internal static class RoleMap
 
     private static IEnumerable<VisualElement> Moving(Map m) { foreach (var e in m.Mates) yield return e; yield return m.Trail; yield return m.Disc; yield return m.BallAt; }
 
-    private static readonly Color Grass = Hex(0x1D4D3F), Line = Hex(0x5F8A7B), White = Color.white, Ink = Hex(0x0C1219);
-    private static Color Hex(uint c, float a = 1f) => new((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, a);
+    private static Color Grass => Hex(0x1D4D3F); private static Color Line => Hex(0x5F8A7B); private static Color White => Color.white; private static Color Ink => Hex(Olr.OnFill);
+    private static Color Hex(uint c, float a = 1f) => KeyFindings.Hex(c, a);
     private static Vector2 V((float X, float Y) p) => new(p.X, p.Y);
 
     // The pitch and the men, once a card: another role only moves them. False: not laid out yet

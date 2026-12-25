@@ -488,7 +488,7 @@ internal static class DealsPlan
         const float px = 14; float iw = w - 2 - px * 2, mid = (LowRow - 1) / 2;
         if (f.Wanted.Count == 0) { T(t, px, 56, iw, f.WantedIn ? "None at the moment" : Wait(f, "Asking TransferRoom\u2026"), 13.5f, f.WantedIn ? Soft : Mute); return; }
         var c = Columns(iw, 12, -1, 56, 128, 124);
-        Label(t, px + c[0].X, 50, c[0].W, "Club"); Label(t, px + c[1].X, 50, c[1].W, "Wants"); Label(t, px + c[2].X, 50, c[2].W, "To be a"); Label(t, px + c[3].X, 50, c[3].W, "Your matching players", 1);
+        Label(t, px + c[0].X, 50, c[0].W, "Club"); Label(t, px + c[1].X, 50, c[1].W, "Wants"); Label(t, px + c[2].X, 50, c[2].W, "To be a"); Label(t, px + c[3].X, 50, c[3].W, "Matching players", 1);
         t.Add(new Bx { X = px, Y = LowTop - 1, W = iw, H = 1, Fill = Olr.Edge });
         Rows_(t, f.Wanted.OrderByDescending(q => q.Count).ToList(), px, LowTop, iw, h - 2 - LowTop - 8, LowRow, (r, q) =>
         {

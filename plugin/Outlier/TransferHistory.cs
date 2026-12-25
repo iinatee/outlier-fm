@@ -39,8 +39,9 @@ internal static class TransferHistory
     private const string InSwitch = "BindableSwitchElement_HasTransfersInList", OutSwitch = "BindableSwitchElement_HasTransferOutList";
     private const float HoldCap = 1.5f, AnswerCap = 0.9f, LateGap = 0.25f, FadeAfter = 0.2f, FontSize = 14f;
 
-    private static readonly Color Name = Hex(Olr.White), ClubC = Hex(Olr.Second), Quiet = Hex(Olr.Mute), None_ = Hex(Olr.Dim),
-        Hair = Hex(Olr.Text, 0.05f), Rule = Hex(Olr.Text, 0.16f), Split = Hex(Olr.Text, 0.10f), Hover_ = Hex(Olr.Lifted);
+    private static Color Name => Hex(Olr.White); private static Color ClubC => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Mute); private static Color None_ => Hex(Olr.Dim);
+    private static Color Hair => Hex(Olr.Text, 0.05f); private static Color Rule => Hex(Olr.Text, 0.16f); private static Color Split => Hex(Olr.Text, 0.10f);
+    private static Color Hover_ => Hex(Olr.Lifted);
     private const uint ClubInk = Olr.Second, NameInk = Olr.White;
 
     private sealed class R

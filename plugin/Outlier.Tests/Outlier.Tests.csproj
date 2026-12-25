@@ -9,6 +9,9 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Outlier/Theme.cs" Link="Plugin/Theme.cs" />
+    <Compile Include="../Outlier/PrefPlan.cs" Link="Plugin/PrefPlan.cs" />
+    <Compile Include="../Outlier/TacticSetupRule.cs;../Outlier/TacticSetupPlan.cs" />
     <Compile Include="../Outlier/Olr.cs" Link="Plugin/Olr.cs" />
     <Compile Include="../Outlier/StartNotes.cs" Link="Plugin/StartNotes.cs" />
     <Compile Include="../Outlier/PngOut.cs" Link="Plugin/PngOut.cs" />
@@ -31,6 +34,8 @@
     <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
     <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
     <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
+    <Compile Include="../Outlier/PlaceRule.cs" Link="Plugin/PlaceRule.cs" />
+    <Compile Include="../Outlier/TacticStarsRule.cs" Link="Plugin/TacticStarsRule.cs" />
     <Compile Include="../Outlier/NameSpots.cs" Link="Plugin/NameSpots.cs" />
     <Compile Include="../Outlier/FacePace.cs" Link="Plugin/FacePace.cs" />
     <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />

@@ -449,7 +449,7 @@ internal static class CompLeaders
         var cap = KeyFindings.Row(c);
         cap.style.height = CapH; cap.style.alignItems = Align.Center; cap.style.marginBottom = CapGap; cap.style.flexShrink = 0;
         var t = HeadLbl(cap, "LEAGUE LEADERS PER 90");
- t.style.flexGrow = 1;
+        t.style.flexGrow = 1;
         Lbl(cap, $"Players with {League.MinMinutes}+ minutes \u00b7 hover a row for the top {TipTop}", 11, Muted);
     }
 

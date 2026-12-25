@@ -14,8 +14,8 @@
 }
 
 .olr-verdict-text-none {
-  color: rgb(169, 179, 192);
-  -unity-background-image-tint-color: rgb(169, 179, 192);
+  color: var(--olr-soft);
+  -unity-background-image-tint-color: var(--olr-soft);
 }
 
 /* scatter plots: no ground of their own whatever the verdict (21 Dec, "one sheet, not tiles": character.uss) */
@@ -40,7 +40,7 @@
 /* your team (or player): magenta, the colour Outlier keeps for "this one", with a slate ring against overlaps */
 .scattergraph_simple_geometry_highlighted.scattergraph_simple_geometry_highlighted.scattergraph_simple_geometry_highlighted {
   background-color: rgb(255, 95, 174);
-  border-color: rgb(29, 38, 50);
+  border-color: var(--olr-raised);
   border-width: 2px;
 }
 
@@ -54,5 +54,5 @@
 
 #olr-lm-list .unity-toggle__input:checked > .unity-toggle__checkmark {
   background-color: #3CC4F5;
-  -unity-background-image-tint-color: #0F151D;
+  -unity-background-image-tint-color: var(--olr-deep);
 }

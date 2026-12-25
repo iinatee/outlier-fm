@@ -94,7 +94,7 @@ internal static class MatchPensPlan
         for (int i = 0; i < 3; i++)
         {
             float y = HeadH + 2 + i * 40; if (i > 0) Hair(t, 14, y, iw - 28, 0.09f); T(t, 16, y + 10, iw - 100, PenRule.Rules[i], 14, Txt); if (f.Rules[i] is not { } on) continue;
-            var q = t.Add(new Bx { X = iw - 60, Y = y + 9, W = 44, H = 22, Fill = on ? 0x3F7BC0u : Olr.Lifted, Edge = on ? 0x6F9FD8u : Olr.EdgeStrong, Round = 11, Do = "rule:" + i, Lit = true }); q.Add(new Bx { X = on ? 23 : 2, Y = 2, W = 16, H = 16, Fill = on ? White : Olr.Soft, Round = 8 });
+            var q = t.Add(new Bx { X = iw - 60, Y = y + 9, W = 44, H = 22, Fill = on ? Olr.Main : Olr.Lifted, Edge = on ? Olr.MainEdge : Olr.EdgeStrong, Round = 11, Do = "rule:" + i, Lit = true }); q.Add(new Bx { X = on ? 23 : 2, Y = 2, W = 16, H = 16, Fill = on ? White : Olr.Soft, Round = 8 });
         }
         return t;
     }

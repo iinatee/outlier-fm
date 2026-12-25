@@ -365,7 +365,7 @@ internal static class ReportPlan
             float rim = m.Key ? 3 : 1.5f, z = NameZ * fit;
             // the words on a ground of their own, so the pitch's lines don't run through them
             float words = Math.Max((Wide(m.Shown, NameZ, true) + 3) * fit, said[i] == "" ? 0 : Wide(said[i], LineZ) + 8), wy = ty + d + 2, wh = said[i] == "" ? 19 : 35;
-            b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = wh, Fill = 0x0C1818, FillA = 0.62f, Round = 6 });
+            b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = wh, Fill = Olr.Deep, FillA = 0.62f, Round = 6 });
             T(b, tx - words / 2, wy + (19 - z * 1.4f) / 2, words, m.Shown, z, White, true, 0);
             if (said[i] != "") T(b, tx - words / 2, wy + 17, words, said[i], LineZ, m.Key ? KeyInk : LineInk, m.Key, 0);
             b.Add(new Bx { X = cx - d / 2, Y = ty, W = d, H = d, Fill = m.Key ? Gold : Olr.Second, FillA = m.Key ? 1 : 0.8f, Round = d / 2 });

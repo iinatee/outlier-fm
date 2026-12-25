@@ -132,14 +132,15 @@ internal static class MatchLoadFade
             Negotiation.NewSave();
             Menus.NewSave();
             CompPage.NewSave();
-            TacticCheck.NewSave();   // 0.10.21
+            TacticCheck.NewSave(); TacticStars.NewSave();   // 0.10.21, after 0.30
             OppReport.NewSave(); CompSite.NewSave(); CompTable.NewSave(); CompStats.NewSave(); ContinueCard.NewSave(); HomeSite.NewSave(); StartKeep.NewSave(); MatchDay.NewSave(); PressPage.NewSave(); MatchNow.NewSave(); MatchShape.NewSave(); MatchTool.NewSave();
             OppShape.NewSave();   // 0.10.23
             Marks.NewSave();   // 0.12
             RailRead.NewSave();   // 0.14
             PitchNames.NewSave();   // 0.10.23
-            InstructionData.NewSave(); TeamFigures.NewSave(); CardCancel.NewSave(); RoleMap.NewSave(); EditSearch.NewSave();
+            InstructionData.NewSave(); TeamFigures.NewSave(); TacticSetup.NewSave(); CardCancel.NewSave(); RoleMap.NewSave(); EditSearch.NewSave();
             SetPieceNames.NewSave();
+            PitchPlaces.NewSave();   // 0.32
             PitchStill.NewSave();   // 0.15
             Faces.NewSave(opened);
         }

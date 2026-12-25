@@ -1268,11 +1268,13 @@ OP_COLUMNS = {'name': (210.0, 2.0), 'condition-icon': (84.0, 0.0, 44161), 'match
 
 # ---------------------------------------------------------------- the roles of a player
 ROLES, ROLE = (P + 'RoleOptionsBlock', 'd192deae76252654ab8e5b2ac87ab2f2'), (P + 'RoleDetailsBlock', 'aa4a6a6c4b3771b4f840007b917ceb7a')
-ROLE_LIST, ROLE_TEXT, ROLE_GAP = 374.0, 330.0, 16.0        # one side: the roles, about the one chosen (drawing v11, 23 Dec 18:34)
-MAP_WIDE, MAP_HIGH = 160.0, 246.5                          # what the role does, on a pitch of FM's proportions (296 by 456: RoleMap.cs draws it)
+# One side: the roles, about the one chosen (drawing v11, 23 Dec 18:34; narrower since 25 Dec 14:19). The list is as wide as "Screening
+# Defensive Midfielder" beside its stars; the four longer names take a second line, as two of them did before
+ROLE_LIST, ROLE_TEXT, ROLE_GAP, ROLE_PAD = 340.0, 284.0, 14.0, 12.0
+MAP_WIDE, MAP_HIGH = 138.0, 212.6                          # what the role does, on a pitch of FM's proportions (296 by 456: RoleMap.cs draws it)
 ROLE_SIDE = ROLE_LIST + ROLE_TEXT + ROLE_GAP
 APPLY_UP = 3.0                                             # "Apply to" over the list's top, to stand in the middle of the band
-ROLES_WIDE, ROLES_HIGH = 2 * (ROLE_SIDE + 2 * 16.0 + 2.0) + 12.0 + 2 * 16.0, 620.0                  # what is in the card under its title bar
+ROLES_WIDE, ROLES_HIGH = 2 * (ROLE_SIDE + 2 * ROLE_PAD + 2.0) + 12.0 + 2 * 16.0, 620.0                  # what is in the card under its title bar
 BARE_BOX = dict(background_color=(0.0, 0.0, 0.0, 0.0), **inset(0.0), **outset(), **NO_EDGE)
 
 
@@ -1289,12 +1291,13 @@ def role_card(ctx):
     body = p.box(page, 'OlrRoles', ['row-direction-normal'], margin_left=16.0, margin_right=16.0, margin_bottom=16.0, margin_top=4.0, **EVEN)
     for inside in (True, False):
         _, row = side_card(p, body, inside, margin_left=0.0 if inside else 12.0, **EVEN)
+        p.style.put(row, padding_left=ROLE_PAD, padding_right=ROLE_PAD)
         p.instance(row, ROLES, 'OlrRoleList', width=ROLE_LIST, flex_shrink=0, margin_right=ROLE_GAP)
         p.instance(row, ROLE, 'OlrRoleShown', width=ROLE_TEXT, flex_shrink=0)
     p.save(); return 'two sides, one place in the formation'
 
 
-SAID = 13.0                # the description's letters: FM's longest take six lines at this width, and there is room for them
+SAID = 13.0                # the description's letters: FM's longest take seven lines at this width, and there is room for them
 
 
 @wide('Roles: the roles to choose from')
@@ -1325,14 +1328,16 @@ def role_row(ctx):
     box = _only(t.named('Container'), 'row'); p.empty(box, [r for r in t.children(box) if t.refs[r]['data'].get('m_TemplateAlias')])      # the line after the round button
     p.style.put(_only(t.named('title-and-suitability'), 'first line'), align_items='center')
     name = _only(t.named('TacticalRole'), 'name'); t.refs[name]['data']['m_Classes'] = list(NAME)
-    # every name FM has fits on one line beside its stars at this size; one that didn't would take a second, never dots
-    p.style.put(name, white_space='normal', font_size=ROLE_NAME, margin_left=0.0, margin_right=4.0, padding_right=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0)
+    stars = _only([r for r in t.children(t.refs[name]['data']['m_Parent']['rid']) if _kind(t, r) == 'BindingRemapper'], 'stars'); p.style.put(stars, min_width=STARS_WIDE, flex_shrink=0)
+    # nearly every name FM has fits on one line beside its stars at this size; one that doesn't takes a second, never dots
+    p.style.put(name, white_space='normal', font_size=ROLE_NAME, margin_left=0.0, margin_right=2.0, padding_right=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0)
     tags = _only(t.named('RoleLabelsList'), 'tags'); t.refs[tags]['data']['m_Classes'] = ['row-direction-normal']
     p.save(); return 'name and stars on one line, what it does under them'
 
 
-ROLE_NAME = 13.5                             # a role's name in the list
-KEY_ROW, KEY_ROWS = 27.0, 8                  # FM's list of key attributes: the height of a row, and the eight it asks for
+STARS_WIDE = 70.0                            # FM's five stars; it kept 74 for them
+ROLE_NAME = 13.0                             # a role's name in the list
+KEY_ROW, KEY_ROWS = 24.0, 8                  # FM's list of key attributes: the height of a row, and the eight it asks for
 
 
 @wide('Roles: about the role chosen')
@@ -1350,7 +1355,7 @@ def role_details(ctx):
     p.style.put(name, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=0.0, margin_bottom=6.0, text_align='middle-left', flex_shrink=0)
     t.refs[name]['data']['m_Classes'] = [*BIG, 'olr-side-word']; _move(t, name, said, 0)
     top = p.box(said, 'OlrRoleTop', ['row-direction-normal'], min_height=MAP_HIGH, align_items='flex-start', flex_shrink=0, margin_bottom=12.0); _move(t, top, said, 1)
-    hold = p.box(top, 'OlrRoleMap', width=MAP_WIDE, height=MAP_HIGH, flex_shrink=0, overflow='hidden', margin_right=16.0)
+    hold = p.box(top, 'OlrRoleMap', width=MAP_WIDE, height=MAP_HIGH, flex_shrink=0, overflow='hidden', margin_right=10.0)
     about = p.box(top, 'OlrRoleAbout', **EVEN)
     widget = one('widget'); _move(t, widget, hold); p.style.put(widget, **inset(0.0), **outset())
     _data(t, widget)['ForcedScale'] = MAP_WIDE / 296.0; _data(t, widget)['ForcedScale_UxmlAttributeFlags'] = 1

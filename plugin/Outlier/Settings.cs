@@ -70,8 +70,10 @@ internal static class Settings
         new("OppositionReport", "A team report's Overview (the next opposition's above all) as one page of Outlier's: the next match and team news, fixtures, the expected eleven on a pitch, how they play, their figures beside the league's and the news. On screens narrower than 21:9, FM's tiles as NextOpposition tidies them. Off: those tiles. Needs NextOpposition.", "oppreport"),
         new("InstructionsChart", "The player's percentile chart and data score beside their instructions (Tactics, a player's instructions). Off: that corner of the card stays empty.", "instructiondata"),   // 0.11
         new("TeamFigures", "How It Is Working: your team's figures this season beside the league's average, and the shapes used, beside the pitch on Tactics, Team Instructions. Off: the instructions take the room.", "teamfigures"),   // 0.13
+        new("TacticSetup", "Create New Tactic: a picture for each tactical style, each formation as a pitch with its places, the squad's best eleven in the formation chosen with the depth for each position, and who changes position without the ball. Off: plain cards, and FM's own pitch of the formation.", "tacticsetup"),   // after 0.31.0
         new("PhotoEdges", "Players' photos read from a graphics folder have no faint line along their top. Off: as FM draws them.", "photoedge"),   // after 0.25.0
         new("StillMarkers", "The player markers on the tactics pitches keep their place when a card opens over one for the first time. Off: FM places them all again, a dot or less to a side.", "pitchstill"),   // 0.15
+        new("RolePlaces", "The player markers on the tactics pitches stand where their roles take them: up and down by FM's steps, twice as far, and out to the flank or inside for the roles that go there (a wide centre-back drifts out). Combined shows the middle of both. Off: FM's places.", "pitchplaces"),   // 0.32
         new("CardCancel", "Cancel on the roles and the player instructions (Tactics) and on a match's Instructions: puts every choice made since the pop-up was opened back as it was, for the player on show. A match's says what was changed, too. Off: no Cancel, and the cross in the corner is back.", "cardcancel"),   // 0.15
         new("RoleAnimation", "What a role does as Outlier's own small animation on the roles pop-up (Tactics): the player's run on the side of the pitch they play on, with team mates and ball behind it. Off: FM's moving pitch at half its size.", "rolemap"),   // 0.15
         new("SetPieceNames", "The names on the Set Pieces pitch moved to another side of their letter where two would lie over each other. Off: every name under its letter.", "setpiecenames"),   // 0.11
@@ -110,6 +112,7 @@ internal static class Settings
         new("ClubHistory", "Club > Club History as Outlier's page: trophies, titles, records, best eleven, league history and managers. Off: FM's page. FM's own is also a click away on the page.", "clubhistory"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
+        new("PreferencesTab", "The Outlier tab in FM's Preferences: colour themes, top bar, club tint, the colours of attributes and percentiles and the attributes' limits. Off: no tab; what is saved under [Theme] and [Colours] still applies.", "prefs"),
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("LoadingAnimation", "The small passing move (three passes and a goal) on Outlier's panels that are still reading and on the loading screens. Off: the words only."),   // 0.10.18
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
@@ -162,7 +165,11 @@ internal static class Settings
         string looks = string.Join(", ", System.Linq.Enumerable.Select(Scale.Presets, p => p.Key));
         var attr = Colours(cfg, "Attributes", Scale.Attributes, $"The colours of attributes and of FM's own ratings and words. Changed in the game: Data Hub, the Colours button at the end of the tabs. A look ({looks}), then any step of its own as <lowest attribute value>=<swatch 1-{Scale.Swatches.Length}>, as in: clear, 20=8, 1=2");
         var pct = Colours(cfg, "Percentiles", Scale.Percentiles, $"The colours of percentiles and scores, in the Data Hub and wherever a player's statistics are compared. Changed in the same place, written the same way with the lowest percentile of a step, as in: gradient, 90=8, 0=2");
-        ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else attr.Value = v; };
+        // after 0.30: the attributes' limits, changed in Preferences > Outlier
+        var limits = cfg.Bind("Colours", "AttributeLimits", Scale.Attributes.SaveLimits(), "The lowest attribute of each step of the attributes' colours, from the second step to the eighth, each higher than the one before. Changed in the game: Preferences, the Outlier tab.");
+        if (!Scale.Attributes.LoadLimits(limits.Value)) Out.Line($"settings: [Colours] AttributeLimits '{limits.Value}' not understood: {Scale.Attributes.SaveLimits()}");
+        ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else { attr.Value = v; limits.Value = Scale.Attributes.SaveLimits(); } };
+        LoadTheme(cfg);
         // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in the Layout panel (Home, top right)
         ConfigEntry<string> Layout(LayoutRule.Choice c) => cfg.Bind("Layouts", c.Key, c.Words[0], c.About + " Changed in the game with the Layout button on Home.");
         var home = Layout(LayoutRule.Home); var proceed = Layout(LayoutRule.Continue);
@@ -194,6 +201,25 @@ internal static class Settings
             : $"settings: off in outlier.cfg: {string.Join(", ", off)} (FM's own shows there); {Views.Length - off.Count - held.Count} other views on")
             + (held.Count > 0 ? "; held back in this version, FM's own shows there: " + string.Join(", ", held) : "")
             + (Out.Names ? "; names in logs" : "; names kept out of the logs, no screen dumps"));
+    }
+
+    // after 0.30: the colour theme and what goes with it, as last picked in Preferences > Outlier
+    private static void LoadTheme(ConfigFile cfg)
+    {
+        const string where = " Changed in the game: Preferences, the Outlier tab.";
+        string keys = string.Join(", ", System.Linq.Enumerable.Select(Theme.All, s => s.Key));
+        var name = cfg.Bind("Theme", "Theme", Theme.Own.Key, $"The colours of panels, buttons and menus: {keys} (club: made from your club's colour)." + where);
+        var bar = cfg.Bind("Theme", "TopBar", "theme", "The colour of the bar at the top of every screen: theme or club." + where);
+        var tint = cfg.Bind("Theme", "ClubTint", false, "A little club colour on the page behind the panels." + where);
+        var from = cfg.Bind("Theme", "TintFrom", "yours", "The club the tint is taken from: yours, or screen (the club on screen)." + where);
+        var club = cfg.Bind("Theme", "ClubColour", "", "Your club's colour as last read from FM, so that the start menu has it before a save is loaded. Written by Outlier.");
+        bool Is(ConfigEntry<string> e, string v) => string.Equals(e.Value?.Trim(), v, StringComparison.OrdinalIgnoreCase);
+        Theme.LearnOwn();
+        if (uint.TryParse(club.Value, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out uint rgb) && rgb <= 0xFFFFFF) ThemeUi.Was(rgb);
+        if (!Theme.Choose(name.Value)) Out.Line($"settings: [Theme] Theme '{name.Value}' is none of {keys}: Outlier's own");
+        ThemeUi.BarClub = Is(bar, "club"); ThemeUi.Tint = tint.Value; ThemeUi.Screen = Is(from, "screen");
+        ThemeUi.Store = () => { name.Value = Theme.Choice; bar.Value = ThemeUi.BarClub ? "club" : "theme"; tint.Value = ThemeUi.Tint; from.Value = ThemeUi.Screen ? "screen" : "yours"; };
+        ThemeUi.Keep = c => club.Value = c.ToString("X6");
     }
 
     private static ConfigEntry<string> Colours(ConfigFile cfg, string key, Scale.Ramp ramp, string about)

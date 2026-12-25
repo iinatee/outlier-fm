@@ -5,25 +5,25 @@
    (EditSearchPitch.cs), keeps them quiet then too */
 .olr-es-off,
 .olr-es-any .olr-es-on {
-    background-color: #14232B;
-    border-color: rgba(190, 215, 235, 0.26);
+    background-color: var(--olr-base);
+    border-color: var(--olr-fill-20);
     -unity-font-style: normal;
 }
 
 .olr-es-off .olr-es-name,
 .olr-es-any .olr-es-name {
-    color: #B5C2CF;
+    color: var(--olr-soft);
 }
 
 .olr-es-on {
-    background-color: #4F7FB3;
-    border-color: #A9CBEF;
+    background-color: var(--olr-action-strong);
+    border-color: var(--olr-accent);
     -unity-font-style: bold;
 }
 
 /* An attribute that is ticked: the whole row */
 .olr-es-tick.olr-es-tick.olr-es-tick:checked {
-    background-color: #2A4260;
+    background-color: var(--olr-action);
 }
 
 /* "And | Or" is one of FM's switches (on = And): no picture of a switch, the word that counts lit */
@@ -33,7 +33,7 @@
 
 .olr-es-either .olr-es-or.olr-es-or,
 .olr-es-either:checked .olr-es-and.olr-es-and {
-    background-color: #3C5D82;
+    background-color: var(--olr-action-strong);
     color: #FFFFFF;
 }
 

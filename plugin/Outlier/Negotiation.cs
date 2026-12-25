@@ -47,7 +47,7 @@ internal static class Negotiation
 
     private enum Kind { Contract, Promises, Staff, Transfer }
 
-    private static readonly Color Bad = Hex(Olr.BadText), Good = Hex(Olr.GoodText);
+    private static Color Bad => Hex(Olr.BadText); private static Color Good => Hex(Olr.GoodText);
 
     // ---- one place on the page: what it shows as text (Key; null: not known yet), drawn when that changes
     private sealed class Part

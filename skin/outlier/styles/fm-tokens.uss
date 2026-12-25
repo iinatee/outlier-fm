@@ -72,13 +72,13 @@
     --brand-theme-primary-soft: var(--olr-action-hover);
     --brand-theme-light: var(--olr-action-hover);
     --brand-theme-primary-0: rgba(51, 71, 94, 0);
-    --brand-theme-primary-08: rgba(51, 71, 94, 0.08);
-    --brand-theme-primary-16: rgba(51, 71, 94, 0.16);
-    --brand-theme-primary-70: rgba(51, 71, 94, 0.70);
+    --brand-theme-primary-08: var(--olr-act-8);
+    --brand-theme-primary-16: var(--olr-act-16);
+    --brand-theme-primary-70: var(--olr-act-70);
     --brand-theme-primary-accent: var(--olr-action-strong);
     --brand-theme-primary-accent-soft: var(--olr-action-strong);
     --brand-theme-accent: var(--olr-accent);
-    --brand-theme-accent-40: rgba(157, 185, 218, 0.40);
+    --brand-theme-accent-40: var(--olr-fill-35);
 
     --colours-brand-foundation-twilight: var(--olr-action);
     --colours-brand-foundation-twilight-base: var(--olr-action);
@@ -96,12 +96,12 @@
     --colours-brand-foundation-horizon: var(--olr-accent);
     --colours-brand-foundation-horizon-soft: var(--olr-accent);
     --colours-brand-foundation-horizon-base-soft: var(--olr-text);
-    --colours-brand-foundation-horizon-base-8: rgba(157, 185, 218, 0.08);
-    --colours-brand-foundation-horizon-base-20: rgba(157, 185, 218, 0.20);
+    --colours-brand-foundation-horizon-base-8: var(--olr-fill-8);
+    --colours-brand-foundation-horizon-base-20: var(--olr-fill-20);
     --colours-brand-tints-horizon-120: var(--olr-accent);
-    --colours-brand-tints-horizon-alpha-8: rgba(157, 185, 218, 0.08);
-    --colours-brand-tints-horizon-alpha-20: rgba(157, 185, 218, 0.20);
-    --colours-brand-tints-horizon-alpha-30: rgba(157, 185, 218, 0.30);
+    --colours-brand-tints-horizon-alpha-8: var(--olr-fill-8);
+    --colours-brand-tints-horizon-alpha-20: var(--olr-fill-20);
+    --colours-brand-tints-horizon-alpha-30: var(--olr-fill-35);
     --colours-brand-highlight-pink-base: var(--olr-accent);
 
     /* ---- Continue: Outlier's strongest chrome colour, no gradient. Its orange "must respond" state stays FM's. */
@@ -122,7 +122,7 @@
     --data-tables-background-odd: rgba(227, 232, 238, 0.045);
     --data-tables-background-accent: rgba(227, 232, 238, 0.045);
     --data-tables-background-hover: rgba(227, 232, 238, 0.06);
-    --data-tables-background-selected: rgba(122, 150, 184, 0.24);
+    --data-tables-background-selected: var(--olr-fill-20);
     --data-tables-background-focus-cell: var(--olr-hover);
     --data-tables-border: var(--olr-line);
     --data-tables-border-selected: rgba(227, 232, 238, 0.35);
@@ -174,7 +174,7 @@
     --colours-tactics-base-60: var(--olr-base);
     --colours-tactics-base-80: var(--olr-deep);
     --colours-feature-tactics-base-20: var(--olr-action-hover);
-    --colours-feature-tactics-base-20-a16: rgba(157, 185, 218, 0.16);
+    --colours-feature-tactics-base-20-a16: var(--olr-fill-16);
     --colours-feature-tactics-base-40: var(--olr-raised-2);
     --colours-feature-tactics-base-50: var(--olr-raised);
     --colours-feature-tactics-base-60: var(--olr-base);

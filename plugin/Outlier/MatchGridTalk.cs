@@ -18,7 +18,7 @@ namespace Outlier;
 internal static partial class MatchGrid
 {
     internal const float SpeakW = 1676, SpeakH = 800;
-    private const uint Rim = Olr.Rule, Laid = Olr.Bar, Blue = Olr.EdgeStrong, BlueRim = Olr.Accent, Hover = Olr.Picked, Faint = 0x6F7B8B, Badly = Olr.Bad, Uneasy = Olr.Amber;
+    private const uint Rim = Olr.Rule, Laid = Olr.Bar, Blue = Olr.EdgeStrong, BlueRim = Olr.Accent, Hover = Olr.Picked, Faint = Olr.Dim, Badly = Olr.Bad, Uneasy = Olr.Amber;
     private static readonly uint[] Tones = { Olr.Good, Olr.Mute, Olr.Bad };
 
     // Where the three stand. Fx, Px, Mx: the left edge of the facts, the people and the middle; Col: one of the two columns of the facts and the people
