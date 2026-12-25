@@ -249,6 +249,21 @@
     opacity: 0.4;
 }
 
+/* Preferences, Detailed: the sections at the left. FM's round marks are gone, so the whole row shows which one is open */
+.olr-pref-item .olr-pref-word {
+    color: var(--olr-soft);
+}
+
+.olr-pref-item.buttongroup__button--active.buttongroup__button--active.buttongroup__button--active {
+    background-color: var(--olr-action);
+    border-left-color: var(--olr-accent);
+}
+
+.olr-pref-item.buttongroup__button--active .olr-pref-word {
+    color: var(--olr-text);
+    -unity-font-style: bold;
+}
+
 /* Staff > Responsibilities (staffduties.py): an area in the list; the groups in two columns */
 .olr-duty-row.olr-duty-row {
     background-color: rgba(0, 0, 0, 0);

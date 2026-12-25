@@ -1500,6 +1500,7 @@ import feet  # noqa: E402,F401  (each foot as a number out of 20; after the pitc
 import tactics  # noqa: E402,F401  (team and player instructions with their choices in view)
 import tacticsetup  # noqa: E402,F401  (Create New Tactic: its three steps; after tactics.py)
 import staffduties  # noqa: E402,F401  (Staff > Responsibilities: Overview and Delegation; after tacticsetup.py)
+import preferences  # noqa: E402,F401  (FM's own Preferences, Quick and Detailed, in boxes; after staffduties.py)
 import playerselect  # noqa: E402,F401  (picking a player for a position; after tacticsetup.py)
 import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on one page)
 import setpieces  # noqa: E402,F401  (Set Piece Analysis: room to explain its graphs; after navigation.py)
