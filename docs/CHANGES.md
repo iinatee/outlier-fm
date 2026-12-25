@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: attribute colours after a reset, and the box or bar on attributes (NOT YET SEEN IN GAME)
+
+Nathan on 0.33.0: "Some attribute colours seem broken": key and preferable attributes and both feet white in the player pop-up, after every page of the Outlier tab had been reset. Plugin only (`AttrInk.cs`, `AttrSteps.cs`, `NumLook.cs`).
+
+- **White figures.** After a limit was moved or reset, Outlier took its colour class off a figure each time FM filled it in, and counted on FM to put it on again. FM remembers what it gave and does not give it twice, so a figure filled in a second time with the same value (FM does that once it knows the role) stayed without a colour. Read from the code and the log, not from FM's machine code. Now only a class that has to change is taken off, and after FM's call the right one is put on if FM left it out (log: "attrink: FM left ... put back").
+- **Box and Bar did nothing on players' attributes.** The number's text has another name in the badge for players than in the one for staff; both are found now.
+- **Club tint and Club fade.** Nathan: "Nor does club tint that I can tell". The tint only coloured the narrow gaps between FM's panels, at 7.5% of the club's colour under a grey light, and Outlier's own pages (club, competitions, recruitment, feedback, opposition report) covered it with a plain ground. Now up to 24%, never as light as a panel, the light over it takes the club's colour as well, and those pages have the same backdrop while tint or fade is on (`ThemeUi.Page`). With both off nothing changes. Match pages stay as they were.
+- The log names the colour set pressed, the page that was reset, the highlight and pitch chosen, the attribute look, row height and movement, and the first tint painted, so the next session shows what reached the screen.
+
 ## 25 Dec 2026: FM's own Preferences, Quick and Detailed, in boxes (NOT YET SEEN IN GAME)
 
 Nathan: "Preferences in general could use the outlier treatment throughout". Drawn (Fm Skin/screens/colour-themes/v3-quick-detailed), "Build both as drawn". All in `preferences.py`; the settings, lists and buttons are FM's own and stay bound as they were.

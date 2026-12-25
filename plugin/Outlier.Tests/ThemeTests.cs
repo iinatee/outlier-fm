@@ -169,4 +169,21 @@ public class ThemeTests : IDisposable
         foreach (uint c in new uint[] { 0xFFFFFF, 0xF8D000, 0xE01A22, 0x0000FF, 0x000000, 0x7CFC00 })
             foreach (var t in Theme.All) { Theme.Choose(t.Key); Assert.True(Theme.Light(Theme.Faded(c)) <= 0.1, $"{c:X6} on {t.Key}"); }
     }
+
+    // Nathan 25 Dec 2026 18:41, on 0.33.0: "Nor does club tint that I can tell"
+    [Fact]
+    public void A_club_tint_is_seen_and_stays_darker_than_the_panels()
+    {
+        int Apart(uint a, uint b) => Enumerable.Range(0, 3).Max(i => Math.Abs((int)(a >> 8 * i & 255) - (int)(b >> 8 * i & 255)));
+        foreach (var t in Theme.All)
+        {
+            Theme.Choose(t.Key); uint page = Theme.Now.Neutral[0], panel = Theme.Now.Neutral[2];
+            foreach (uint c in new uint[] { 0xCE0A17, 0x0046C8, 0xF8D000, 0xFFFFFF, 0x009640, 0x67001A, 0x6CABDD })
+            {
+                uint tint = Theme.Tinted(c); string of = $"{c:X6} on {t.Key}: {page:X6} now {tint:X6}, panel {panel:X6}";
+                Assert.True(Theme.Light(tint) < Theme.Light(panel), of); Assert.True(Apart(tint, page) >= 9, of);
+                if (c == 0xCE0A17 && t.Key == "outlier") Assert.True(Apart(tint, page) >= 28, of);
+            }
+        }
+    }
 }

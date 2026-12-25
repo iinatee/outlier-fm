@@ -276,15 +276,15 @@ internal static class PrefPage
             case "bar": ThemeUi.Set(() => ThemeUi.BarClub = p[1] == "club"); break;
             case "tint": ThemeUi.Set(() => { ThemeUi.Tint = p[1] != "off"; if (ThemeUi.Tint) ThemeUi.Screen = p[1] == "screen"; }); break;
             case "scale": S.Percent = p[1] == "pct"; S.Step = -1; break;
-            case "look": S.Step = -1; Scale.ChooseSet(p[1]); SaveScales(); break;
+            case "look": S.Step = -1; Scale.ChooseSet(p[1]); SaveScales(); Note("colour set: " + p[1]); break;
             case "mine": if (r.Mine != "") { r.Load(r.Mine); ScaleUi.Save(r); } break;
             case "step": S.Step = S.Step == N(1) ? -1 : N(1); break;
             case "swatch": if (S.Step >= 0 && (N(1) >= 0 || r.Own(S.Step) >= 0)) { r.Set(S.Step, N(1)); ScaleUi.Save(r); } break;
             case "limit": if (r.Limit(N(1), N(2))) ScaleUi.Save(r, false); break;
-            case "numbers": Show(() => Display.Numbers.Choose(p[1])); break;
-            case "rows": Show(() => Display.Rows.Choose(p[1])); break;
+            case "numbers": Show(() => Display.Numbers.Choose(p[1])); Note("attributes shown as " + Display.Numbers.Now); break;
+            case "rows": Show(() => Display.Rows.Choose(p[1])); Note("table rows " + Display.Rows.Now); break;
             case "behind": Show(() => Display.Behind.Choose(p[1])); break;
-            case "motion": Show(() => Display.Motion.Choose(p[1])); break;
+            case "motion": Show(() => Display.Motion.Choose(p[1])); Note("movement " + Display.Motion.Now); break;
             case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1])); break;
             case "slots": S.Slots = p[1]; break;
@@ -302,6 +302,7 @@ internal static class PrefPage
     // What the page on show can set, back to how Outlier comes. Saved looks stay.
     private static void Reset()
     {
+        Note("page put back to how Outlier comes: " + S.Page switch { PrefPlan.List => "screens", PrefPlan.Shown => "display", PrefPlan.Rating => "rating colours and limits", _ => "colours" });
         switch (S.Page)
         {
             case PrefPlan.List: foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); break;

@@ -52,7 +52,7 @@ internal static class ThemeUi
     {
         what(); _all = true;
         try { Store?.Invoke(); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
-        Note($"{Theme.Choice} ({Theme.Now.Key}), top bar {(BarClub ? "club" : "theme")}, tint {(Tint ? Screen ? "of the club on screen" : "of your club" : "off")}");
+        Note($"{Theme.Choice} ({Theme.Now.Key}), top bar {(BarClub ? "club" : "theme")}, tint {(Tint ? Screen ? "of the club on screen" : "of your club" : "off")}, highlight {Theme.Accent?.Key ?? "theme"}, pitch {Theme.Pitch}"); _painted = 0;
     }
 
     // ---- the tint ------------------------------------------------------------------------------------------------------------------
@@ -71,7 +71,7 @@ internal static class ThemeUi
 
     internal static void Tick(float now)
     {
-        if (_behind != Display.Behind.Now) { _behind = Display.Behind.Now; _all = true; }
+        if (_behind != Display.Behind.Now) { _behind = Display.Behind.Now; _all = true; _painted = 0; }
         if (_all) { _all = false; All(); }
         else if (_version != Theme.Version) foreach (var t in On) Paint(t);
         _version = Theme.Version;
@@ -85,7 +85,21 @@ internal static class ThemeUi
         }
     }
 
-    private static void Bare(VisualElement e) { e.style.backgroundColor = StyleKeyword.Null; e.style.unityBackgroundImageTintColor = StyleKeyword.Null; }
+    // A page Outlier lays over FM's has a plain ground of its own, which hid the tint and the fade (0.33.0; Nathan 25 Dec 2026 18:41: "Nor does
+    // club tint that I can tell"). It gets the backdrop of FM's pages, out of sight while neither is on.
+    private const string Page_ = "olr-page-ground";
+    private static int _painted;
+    internal static void Page(VisualElement host)
+    {
+        var e = new VisualElement { name = Page_, pickingMode = PickingMode.Ignore };
+        e.AddToClassList(Backdrop); e.style.display = DisplayStyle.None;
+        host.hierarchy.Insert(0, e);
+        if (!Tint && !Fades) return;
+        var one = new Tinted { El = e }; On.Add(one); Paint(one);
+        if (Fresh.Count < 24) Fresh.Add((host, Time.realtimeSinceStartup, 0));      // whose club, once it stands on the page
+    }
+
+    private static void Bare(VisualElement e) { if (e.name == Page_) e.style.display = DisplayStyle.None; e.style.backgroundColor = StyleKeyword.Null; e.style.unityBackgroundImageTintColor = StyleKeyword.Null; }
 
     private static void All()
     {
@@ -122,7 +136,9 @@ internal static class ThemeUi
         {
             if ((t.Club ?? _own) is not { } c) return;
             if (Tint) t.El.style.backgroundColor = Plain(Theme.Tinted(c));
-            if (Fades) t.El.style.unityBackgroundImageTintColor = Plain(Theme.Faded(c));
+            if (Fades || Tint) t.El.style.unityBackgroundImageTintColor = Plain(Fades ? Theme.Faded(c) : Theme.Lit(c));
+            if (t.El.name == Page_) t.El.style.display = DisplayStyle.Flex;
+            if (_painted++ == 0) Out.Line($"theme: page behind the panels: {(Tint ? $"tint #{Theme.Tinted(c):X6}" : "no tint")}, {(Fades ? "club fade" : "no fade")}, for #{c:X6}");
         }
         catch { }
     }

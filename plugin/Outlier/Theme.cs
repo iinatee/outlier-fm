@@ -270,10 +270,16 @@ internal static class Theme
     internal static uint Tinted(uint club)
     {
         uint deep = Now.Neutral[0];
-        uint P(int shift) => Math.Min(255, (uint)Math.Round((deep >> shift & 255) + (club >> shift & 255) * TintShare)) << shift;
-        return P(16) | P(8) | P(0);
+        // as much of it as leaves the page darker than the panels on it: a white or yellow club gives less than a red or blue one
+        for (double share = 0.24; ; share -= 0.01)
+        {
+            uint P(int shift) => Math.Min(255, (uint)Math.Round((deep >> shift & 255) + (club >> shift & 255) * share)) << shift;
+            uint c = P(16) | P(8) | P(0);
+            if (share <= 0.03 || Light(c) <= Light(Now.Neutral[2]) * 0.95) return c;
+        }
     }
-    private const double TintShare = 0.075;
+    // the light over a tinted page: the theme's own would lay grey over the tint
+    internal static uint Lit(uint club) => Blend(Tinted(club), On(Now, 0x1B2430), 0.25);
     // and the light over it (Club fade): the theme's own with much of the club's in it, never lighter than a panel's heading
     internal static uint Faded(uint club)
     {
