@@ -50,9 +50,38 @@ internal static class Setups
         return page;
     }
 
+    private static TacticSetupPlan.Look Only(TacticSetupPlan.Look l) { l.Only = true; return l; }
+
+    // The cards whole, as tacticsetup.py lays them out: the picture, a name, what the plugin writes. The last of each row is the chosen one
+    private static Bx Words()
+    {
+        var page = new Bx { W = 1300, H = 1150, Kids = new() }; page.Add(new Bx { Key = "key", X = 900, Y = 0, W = 360, H = 36, Kids = TacticSetupPlan.Key(360, 36).Kids });
+        Bx Card(string key, float x, float y, float w, float pw, string name, float says, Action<IPen> draw, Bx words, bool on)
+        {
+            var c = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = 206, Fill = on ? 0x3F6690u : Olr.Tile, Edge = Olr.Edge, Round = 6 });
+            c.Add(new Bx { X = 10, Y = 10, W = pw, H = 184, Fill = TacticSetupPlan.Grass, Round = 4, Draw = draw, Sig = key });
+            float tw = w - 2 - 20 - pw - 10; c.Add(new Bx { X = 20 + pw, Y = 10, W = tw, H = 40, Text = name, Size = says < 100 ? 14 : 13, Ink = Olr.White, Bold = true, Wrap = true });
+            c.Add(new Bx { X = 20 + pw, Y = 194 - says, W = tw, H = says, Kids = words.Kids }); return c;
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            var s = TacticSetupRule.StyleOf(i); bool on = i % 4 == 3;
+            Card("s" + i, i % 4 * 316, 44 + i / 4 * 218, 304, 123, s.Name, 80, p => TacticSetupPlan.Draw(p, s, 123, 184), TacticSetupPlan.Says(s, 149, 80, on), on);
+        }
+        var few = Squad(false, 13);
+        for (int i = 0; i < 10; i++)
+        {
+            var (id, name) = Shapes[i + 10]; bool with = i < 5, on = i % 5 == 4; var l = with ? Look(id, null, few) : Look(21, id, few); var at = with ? l.In : l.Out; var (fit, none) = TacticSetupRule.Fit(l.Men, at);
+            Card("f" + i, i % 5 * 252, 700 + i / 5 * 218, 240, 112, name, 128, p => TacticSetupPlan.Draw(p, TacticSetupRule.Dots(id, name), with, 112, 184),
+                TacticSetupPlan.Says(fit, 11, none, with ? null : TacticSetupRule.Moves(l.In, l.Out), 96, 128, on), on);
+        }
+        return page;
+    }
+
     internal static IEnumerable<(string, Bx)> Pages()
     {
-        yield return ("setup-cards", Sheet_());
+        yield return ("setup-cards", Sheet_()); yield return ("setup-says", Words());
+        yield return ("setup-first-in", TacticSetupPlan.First(Only(Look(21, null, Squad())), 712, 790)); yield return ("setup-first-out", TacticSetupPlan.First(Only(Look(21, 3, Squad())), 712, 790));
         foreach (var (w, h, size) in new[] { (680f, 756f, ""), (680f, 668f, "-low"), (680f, 600f, "-16x9") })
         {
             foreach (int a in new[] { 29, 6, 15, 36 }) yield return ($"setup-in{size}-{a}", TacticSetupPlan.Page(Look(a, null, Squad()), w, h));

@@ -33,10 +33,11 @@ STEPS = ('Tactical Style', 'In Possession Formation', 'Out of Possession Formati
 
 STRIP, GAP, BAR, SIDE = 52.0, 12.0, 38.0, 714.0         # the strip; between the boxes; a box's heading; the box at the right
 BETWEEN = 12.0                                         # between two cards
-WIDE_CARD, CARD, CARD_HIGH = 409.0, 304.0, 206.0       # three recommended styles in a row, four others
-STYLE_PICTURE = (123.0, 184.0)
-SHAPE_CARD, SHAPE_HIGH, SHAPE_BETWEEN = 131.0, 212.0, 9.0      # a formation: nine in a row
-SHAPE_PICTURE = (112.0, 152.0)
+CARD, CARD_HIGH = 304.0, 206.0                         # a style: four in a row
+STYLE_PICTURE, STYLE_SAYS = (123.0, 184.0), 80.0       # its pitch; the room for a strength and a weakness (TacticSetup.cs)
+SHAPE_CARD = 240.0                                     # a formation: five in a row
+SHAPE_PICTURE, SHAPE_SAYS = (112.0, 184.0), 128.0      # its pitch; the room for how the squad fits it
+KEY = (360.0, 36.0)                                    # what the arrows on the styles' pitches are
 FM_PITCH = (296.0, 456.0)                              # FM's moving pitch at its own size
 SQUAD_PITCH = (436.0, 724.0)                           # the squad in the formation (TacticSetup.cs draws in the whole box)
 
@@ -137,22 +138,26 @@ def ignore(p, r): d = _data(p.t, r); d['pickingMode'] = 1; d['pickingMode_UxmlAt
 
 
 # ---------------------------------------------------------------- the cards
+def card_box(p, parent, width, name, picture, says):
+    """a card as it is on every step: its pitch at the left (the plugin draws it), at the right the words, and under them the room the plugin
+    writes in. Gives the words' box; what goes over the room is put before it"""
+    card = ignore(p, p.box(parent, 'OlrSetupCard', ['olr-su-card'], width=width, height=CARD_HIGH, flex_direction='row', margin_right=BETWEEN, margin_bottom=BETWEEN,
+                           **inset(10.0), **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
+    ignore(p, p.box(card, name, width=picture[0], height=picture[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
+    words = ignore(p, p.box(card, 'OlrSetupWords', margin_left=10.0, justify_content='space-between', **EVEN))
+    over = ignore(p, p.box(words, 'OlrSetupOver', **EVEN)); ignore(p, p.box(words, 'OlrSetupSays', height=says, flex_shrink=0, align_self='stretch'))
+    return over
+
+
 def style_card(ctx, recommended, start):
     p = become(ctx, CARDS['style', recommended][0], STYLE_ROW, start); t = p.t; one = lambda n, k: _only([r for r in t.named(n) if _kind(t, r) == k], n)
     root = t.children(p.root)[0]; name, said, old = one('title', 'SIText'), one('descriptions', 'StreamedObjectList'), one('container', 'VisualElement')
     there = yes(p, root, 'Tactic.TacticalStyleIsSuggested', no=not recommended, name='OlrThere'); ignore(p, there)
-    card = ignore(p, p.box(there, 'OlrSetupCard', ['olr-su-card'], width=WIDE_CARD if recommended else CARD, height=CARD_HIGH, flex_direction='row', margin_right=BETWEEN, margin_bottom=BETWEEN,
-                           **inset(10.0), **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
-    ignore(p, p.box(card, 'OlrSetupStyle', width=STYLE_PICTURE[0], height=STYLE_PICTURE[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
-    words = ignore(p, p.box(card, 'OlrSetupWords', margin_left=12.0, **EVEN))
+    words = card_box(p, there, CARD, 'OlrSetupStyle', STYLE_PICTURE, STYLE_SAYS)
     _move(t, name, words); t.refs[name]['data']['m_Classes'] = ['body-md-strong', 'global-text-primary']
-    p.style.put(name, font_size=15.0, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=1.0, margin_bottom=6.0, flex_grow=0, flex_shrink=0)
+    p.style.put(name, font_size=14.0, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=0.0, margin_bottom=1.0, flex_grow=0, flex_shrink=0)
     _move(t, said, words); t.refs[said]['data']['m_Classes'] = []; p.style.put(said, **inset(0.0), **outset(), **EVEN)
-    if recommended:
-        chip = ignore(p, p.box(words, 'OlrChip', flex_direction='row', align_items='center', align_self='flex-start', height=22.0, flex_shrink=0, background_color=(0.0, 0.0, 0.0, 0.25), **inset(0.0, 8.0),
-                               **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
-        ignore(p, p.box(chip, 'OlrTick', ['ui-concepts-tick_small'], margin_right=4.0, flex_shrink=0)); ignore(p, p.words(chip, 'Recommended', SMALL + ['global-text-primary'], **PLAIN))
-    p.empty(root, [old]); p.save(); return 'a picture, the name, what it is'
+    p.empty(root, [old]); p.save(); return 'a picture, the name, what it is, a strength and a weakness'
 
 
 @wide('Set-up: a style FM recommends')
@@ -170,13 +175,10 @@ def formation_card(ctx, recommended, start):
     # its own place in the card had one value of FM's each; here it only knows the answer
     _move(t, asks, root); p.empty(asks); t.refs[asks]['data']['m_RuleIndex'] = -1; t.refs[asks]['data']['m_Classes'] = []
     there = ignore(p, yes(p, asks, 'is-suggested', no=not recommended, name='OlrThere'))
-    card = ignore(p, p.box(there, 'OlrSetupCard', ['olr-su-card'], width=SHAPE_CARD, height=SHAPE_HIGH, align_items='center', margin_right=SHAPE_BETWEEN, margin_bottom=SHAPE_BETWEEN, padding_top=8.0,
-                           **{'border_%s_width' % e: 1.0 for e in EDGES}, **{'border_%s_radius' % c: 6.0 for c in CORNERS}))
-    ignore(p, p.box(card, 'OlrSetupShape', width=SHAPE_PICTURE[0], height=SHAPE_PICTURE[1], flex_shrink=0, background_color=GRASS, **{'border_%s_radius' % c: 4.0 for c in CORNERS}))
-    hold = ignore(p, p.box(card, 'OlrSetupWords', align_items='center', justify_content='center', width=SHAPE_CARD - 8.0, **EVEN))
-    _move(t, name, hold); t.refs[name]['data']['m_Classes'] = ['body-md', 'global-text-primary']
-    p.style.put(name, white_space='normal', text_align='middle-center', margin_left=0.0, margin_right=0.0, align_self='stretch', font_size=13.0)
-    p.empty(root, [old]); p.save(); return 'a pitch with the places, the name'
+    words = card_box(p, there, SHAPE_CARD, 'OlrSetupShape', SHAPE_PICTURE, SHAPE_SAYS)
+    _move(t, name, words); t.refs[name]['data']['m_Classes'] = ['body-md-strong', 'global-text-primary']
+    p.style.put(name, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=0.0, font_size=13.0, flex_grow=0, flex_shrink=0)
+    p.empty(root, [old]); p.save(); return 'a pitch with the places, the name, how the squad fits it'
 
 
 @wide('Set-up: a formation FM recommends')
@@ -207,7 +209,7 @@ def formations(ctx):
     for inside in (False, True): p.words(bar(p, both, inside), 'IN POSSESSION FORMATIONS' if inside else 'OUT OF POSSESSION FORMATIONS', FACE + ['olr-side-word'], **PLAIN)
     page = scroller(p, root)
     row = heading(p, yes(p, page, 'has-suggestions'))
-    p.words(row, 'Recommended for', FACE + ['olr-side-word'], **{**PLAIN, 'margin_right': 5.0})
+    p.words(row, 'Recommended for', FACE + ['olr-side-word'], **{**PLAIN, 'margin_right': 2.5})       # one space of this face, with the text's own edge
     which = switch(p, row, 'inpossession')
     for step in (1, 0): named(p, which, step, FACE + ['olr-side-word'])
     group(p, page, 'OlrSetupShapesFirst', 'data.FormationOptionList', 'tactic.TacticCreatorContextFormation', ('formation', True))
@@ -271,8 +273,9 @@ def formation_side(p, parent, step):
     stands there until then, and stays where the plugin is switched off"""
     inside = step == 1; box = panel(p, parent, 'OlrSetupAbout', [side_class(inside)], **EVEN)
     both = picked(p, box, step, 'OlrSetupChosen', flex_grow=1)
-    none = p.box(both, 'OlrSetupNone', **EVEN); p.words(bar(p, none, inside), 'FORMATION', FACE + ['olr-side-word'], **PLAIN)
-    middle = p.box(none, 'OlrMiddle', align_items='center', justify_content='center', **EVEN); p.words(middle, 'No formation selected', WORD, color=SOFT, **PLAIN)
+    # nothing chosen: the plugin puts the first formation FM recommends here, with its name in the bar, in place of these words
+    none = p.box(both, 'OlrSetupFirstIn' if inside else 'OlrSetupFirstOut', **EVEN); word = p.box(bar(p, none, inside), 'OlrSetupNoName'); p.words(word, 'FORMATION', FACE + ['olr-side-word'], **PLAIN)
+    middle = p.box(none, 'OlrSetupNone', align_items='center', justify_content='center', **EVEN); p.words(middle, 'No formation selected', WORD, color=SOFT, **PLAIN)
     has = p.box(both, 'OlrSetupHas', **EVEN); named(p, bar(p, has, inside), step, FACE + ['olr-side-word'])
     room = p.box(has, 'OlrSetupSquadIn' if inside else 'OlrSetupSquadOut', **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0, margin_bottom=14.0), **EVEN)
     name = 'TacticInstructionsIP' if inside else 'TacticInstructionsOOP'
@@ -297,6 +300,7 @@ def step_chip(p, parent, step, stage):
 def reword(p, holder, words):
     """FM's button with our words in it: what it does and when it can be pressed stay FM's"""
     t = p.t; button = _only([r for r in subtree(t, holder) if _kind(t, r) == 'SIButton'], 'button'); p.empty(button, [r for r in t.children(button) if _kind(t, r) in ('SIText', 'VisualElement')])
+    d = _data(t, button); d['StaticText'] = ''; d['StaticText_UxmlAttributeFlags'] = 1       # a button's own word, which it writes over ours ("Cancel" on Load Tactic, 0.32.0)
     p.words(button, words, ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN); return button
 
 
@@ -317,7 +321,7 @@ def strip(p, parent):
     manage = p.tree('TacticsManageTacticalStyle')
     opens = _only([r['data']['Events']['m_bytes'] for r in manage.R if b'9257d99702212e74d94996d98d379173' in bytes(((r.get('data') or {}).get('Events') or {}).get('m_bytes') or [])], 'the load button')
     load = p.add(kind, 'SIButton', 'OlrSetupLoadButton', PAGE, p.find(PAGE, 'SIButton', lambda d, e: 'button-size-medium' in (d.get('m_Classes') or [])),
-                 ['global-text-primary', 'buttons-button-base-default', 'button-size-medium'], None, {'Events': {'m_bytes': list(opens)}})
+                 ['global-text-primary', 'buttons-button-base-default', 'button-size-medium'], None, {'Events': {'m_bytes': list(opens)}, 'StaticText': ''})
     p.box(load, 'OlrFolder', ['ui-concepts-folder_small'], margin_right=6.0, flex_shrink=0); p.words(load, 'Load Tactic', ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN)
     for name, words in (('cancel-vis', 'Cancel'), ('back-vis', 'Back'), ('ip-vis', 'Next: In Possession'), ('oop-vis', 'Next: Out of Possession'), ('confirm-vis', 'Create Tactic')):
         r = one(name); _move(t, r, ends); p.style.put(r, **outset(margin_left=10.0)); reword(p, r, words)
@@ -336,7 +340,7 @@ def page(ctx):
     t.refs[turns]['data']['m_Classes'] = ['flex-grow-class']; p.style.put(turns, **EVEN)
     styles, ip, oop = t.children(turns); p.empty(turns, [styles])
     first = p.box(turns, 'OlrSetupStyles', **EVEN); _move(t, first, turns, 0)
-    p.words(bar(p, first), 'TACTICAL STYLES', FACE + ['olr-su-word'], **PLAIN); view = scroller(p, first)
+    top = bar(p, first); p.words(top, 'TACTICAL STYLES', FACE + ['olr-su-word'], **PLAIN); p.box(top, 'OlrRest', flex_grow=1); ignore(p, p.box(top, 'OlrSetupKey', width=KEY[0], height=KEY[1], flex_shrink=0)); view = scroller(p, first)
     heading(p, some(p, view, 'Tactic.TopThreeRecommendedTacticalStyles'), 'Recommended for your squad')
     group(p, view, 'OlrSetupStylesFirst', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', True))
     heading(p, view, 'Other styles', margin_top=2.0); group(p, view, 'OlrSetupStylesRest', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', False))
