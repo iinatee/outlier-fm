@@ -101,6 +101,31 @@ public class ClubScaleTests
         Assert.Equal(1.5, (double)PeerScaleRule.For("xG Conceded/90", "").Get(Man(("Con", 1.2f), ("xGP", 0.3f))), 3);
     }
 
+    // 0.34 in game: FM's pizza counts the league's games, our figures all competitions, so none was level and nobody was found. Now by FM's own list
+    [Fact]
+    public void A_pizza_is_known_in_FMs_list_by_its_figures()
+    {
+        var list = new IReadOnlyList<double>[] { null, new double[0], new[] { 2.865, 87.283, .239 }, new[] { 2.865, 87.283, .4 }, new[] { 2.865, 87.283 } };
+        Assert.Equal(3, PeerScaleRule.Same(new[] { (double)2.865f, (double)87.283f, (double).4f }, list));
+        Assert.Equal(-1, PeerScaleRule.Same(new[] { 2.9, 87.283, .4 }, list));
+        Assert.Equal(-1, PeerScaleRule.Same(new double[0], list));
+        // an attacking midfielder of the save of Oct 2033: FM's figures of the league beside ours of all competitions
+        var man = Man(("Sh", 2.4f), ("KP", 4.1f), ("Prog", 2.7f), ("npxG", .18f), ("xA", .60f), ("G", .2f), ("Ast", .3f));
+        var figs = new[] { ("ShT/90", "", 2.865), ("K Ps/90", "", 4.5), ("Pr Passes/90", "", 3.103), ("np-xG/90", "", .25), ("OP-xA/90", "", .55), ("Gls/90", "", .239) };
+        Assert.Equal(-1, PeerScaleRule.Whose(figs, new[] { man }, _ => false));
+    }
+
+    [Fact]
+    public void Our_figure_stands_under_its_own_name()
+    {
+        Assert.Equal(("Cln/90", "Clean Sheets per 90"), PeerScaleRule.Ours("Cln", "Clean Sheets"));
+        Assert.Equal(("xA/90", "Expected Assists per 90"), PeerScaleRule.Ours("OP-xA/90", ""));
+        Assert.Null(PeerScaleRule.Ours("K Ps/90", "")); Assert.Null(PeerScaleRule.Ours("?", "?"));
+        Assert.Equal(.6f, PeerScaleRule.For("Cln/90", "Clean Sheets per 90").Get(Man(("CS", .6f)))); Assert.False(PeerScaleRule.For("Cln/90", "").Total);
+        Assert.Equal(.6f, PeerScaleRule.For("xA/90", "Expected Assists per 90").Get(Man(("xA", .6f))));
+        Assert.Equal(91f, PeerScaleRule.Print("Sav %", .91f)); Assert.Equal(91f, PeerScaleRule.Print("Sav %", 91f)); Assert.Equal(.6f, PeerScaleRule.Print("Cln/90", .6f));
+    }
+
     // Nathan 25 Dec 2026: "If penalties saved % can be calculated, it can be ranked", else "Replace it, don't just remove"
     [Fact]
     public void Penalties_saved_is_ranked_among_keepers_who_faced_some_and_else_another_figure_stands_there()
