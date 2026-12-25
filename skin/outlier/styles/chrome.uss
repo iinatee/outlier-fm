@@ -25,16 +25,6 @@
     -unity-background-image-tint-color: rgba(0, 0, 0, 0);
 }
 
-/* L31 club screens: FM's club gradient band over the backdrop, fading down (menus.club_screen_band) */
-.olr-club-band {
-    position: absolute;
-    left: 0;
-    top: 0;
-    right: 0;
-    height: 240px;
-    opacity: 0.5;
-}
-
 /* club headers toned, not removed (menus.club_headers_toned) */
 .olr-hdr-tone {
     position: absolute;

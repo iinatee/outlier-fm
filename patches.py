@@ -1423,7 +1423,9 @@ def _frame_backdrop(ctx, names):
         frames = [rid for rid in t.named('Card-frame') if t.refs[rid]['data'].get('m_FullTypeName', '').endswith('SIImage')]
         if len(frames) != 1: print(f'SKIP: backdrop: {name}: #Card-frame not found once', len(frames)); continue
         f = frames[0]
-        box, _ = t.add_ve(f, ['olr-bd'], '', 1763000001)
+        # material-reset: FM's sheets give #Card-frame a material (its club picture effect), which every element inside takes on and
+        # which then paints whatever picture FM drew last, letters among them, over ours. FM's own parts of the frame all have the class.
+        box, _ = t.add_ve(f, ['olr-bd', 'material-reset'], '', 1763000001)
         t.refs[f]['data']['m_Children'].insert(0, {'rid': box})
         for r in range(2):
             for c in range(4):

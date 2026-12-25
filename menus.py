@@ -437,29 +437,6 @@ def report_headers_toned(ctx):
     return _tone_headers(ctx, REPORT_HEADERS, 1760000201, (b'TitlebarBackgroundColour', b'SecondaryColor'))
 
 
-# Club screens (A1215-L31, Nathan 22:59: "Club colours should be back when on club pages"). Club > Overview and the other
-# ClubScreen pages have no header: FM's club colour was the club picture behind them, which Outlier's backdrop covers.
-# A band of FM's club-colour gradient (ClubSiteHeader's, bound to club.TitlebarBackgroundColour, left to right as on the
-# hover banner) goes over the backdrop, under the content, fading out downwards (child .olr-bd = the backdrop's wash).
-@patch(GAMEWORLD, 'Club screens: muted club-colour band at the top, over the backdrop')
-def club_screen_band(ctx):
-    t, src = ctx.tree('ClubScreen'), ctx.tree('ClubSiteHeader')
-    if not t or not src or t.with_class('olr-club-band'): print('SKIP: club band: templates not found'); return None
-    g = [r for r in src.refs.values() if b'club.TitlebarBackgroundColour' in bytes(((src.sd(r) or {}).get('data', {}).get('BindGradientFunc') or {}).get('m_inputs', {}).get('m_variable', {}).get('m_argumentBytes') or [])]
-    frame = t.named('Card-frame')
-    if len(g) != 1 or len(frame) != 1: print('SKIP: club band: gradient or frame not found once'); return None
-    kids = t.refs[frame[0]]['data']['m_Children']
-    at = [i for i, k in enumerate(kids) if 'olr-bd' in (t.refs[k['rid']]['data'].get('m_Classes') or [])]
-    if len(at) != 1: print('SKIP: club band: backdrop not found'); return None
-    sd = copy.deepcopy(src.sd(g[0])); d = sd['data']
-    d['GradientDirection'] = 10; d['pickingMode'] = 1; d['pickingMode_UxmlAttributeFlags'] = 1
-    band, _ = t.add_ve(frame[0], ['olr-club-band'], 'OlrClubBand', 1760000301, type_name=g[0]['data']['m_FullTypeName'], sd_template=sd)
-    fade, _ = t.add_ve(band, ['olr-bd'], 'OlrClubBandFade', 1760000311)
-    t.refs[band]['data']['m_Children'].append({'rid': fade})
-    kids.insert(at[0] + 1, {'rid': band})
-    t.save(); return 'band under the club screen content'
-
-
 # ---------------------------------------------------------------- hover card block titles in capitals (Look, A1215-L28)
 # Nathan 15 Dec 22:40: "Make all of the headings upper-case? ie Happiness." The tile titles (FORM, CONTRACT) are FM's
 # SIText with TextCase 1 (upper); the three block titles (Coach Report / Scout Report, Positional Ability, Happiness) are
