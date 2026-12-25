@@ -62,6 +62,25 @@ internal static class ScoreRule
 
     internal const int Shown = 18;      // the first ones are on screens for every player
 
+    // Asked of what FM calls the selected competitions: in every log so far the league's games (11 of a keeper's 17). The figures a 90 are of all competitions
+    internal static bool OfLeague(int i) => Raws[i].Field.StartsWith(Season, StringComparison.Ordinal);
+
+    // A season's appearances as FM writes them, "3 (8)" being 11; NaN: none in it
+    internal static float Games(string s)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"^\s*(\d+)\s*(?:\((\d+)\))?\s*$");
+        return m.Success ? int.Parse(m.Groups[1].Value) + (m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0) : float.NaN;
+    }
+
+    // Appearances and average rating for a table that has the minutes and figures of all competitions beside them: those of all competitions too. FM's league
+    // figures stand in where it gives no others, or fewer games than the league's (a player who came during the season)
+    internal static (float Apps, float Rating) InAll(float all, float allRating, float league, float leagueRating)
+    {
+        bool whole = !float.IsNaN(all) && (float.IsNaN(league) || all >= league);
+        bool rated = whole && !float.IsNaN(allRating) && allRating > 0f;
+        return (whole ? all : league, rated ? allRating : leagueRating);
+    }
+
     internal static int At(string key)
     {
         for (int i = 0; i < Raws.Length; i++) if (Raws[i].Key == key) return i;

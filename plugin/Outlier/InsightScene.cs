@@ -69,7 +69,7 @@ internal static class InsightScene
         // top line: what is drawn, and ours
         float vw = p.Value == "" ? 0 : WidthOf(p.Value, fs + 1, true) + 8;
         string own = p.Bars.FirstOrDefault(b => b.Own)?.Name ?? (p.Dots.Count(d => d.Own) == 1 ? p.Dots.First(d => d.Own).Name : null);
-        string head = !named || p.Kind is Insight.Kind.Pairs or Insight.Kind.Strips ? p.Head : p.Value == "" ? "" : p.Dots.Count(d => d.Own) > 1 ? "Our players" : p.Dots.Count > 0 ? "Ours" : own ?? "Ours";
+        string head = !named || p.Heading != p.Head ? p.Head : p.Value == "" ? "" : p.Dots.Count(d => d.Own) > 1 ? "Our players" : p.Dots.Count > 0 ? "Ours" : own ?? "Ours";
         Put(s, pad, big ? 10 : 4, head, fs, named && head == own ? p.Ink : CSoft, -1, named && head == own, w - 2 * pad - vw);
         if (p.Value != "") Put(s, w - pad, (big ? 10 : 4) - 0.5f, p.Value, fs + 1, float.IsNaN(p.Score) || p.Kind == Insight.Kind.Funnel && p.Dots.Count(d => d.Own) > 1 ? CText : Band(p.Score), 1, true);
         float top = (big ? 10 : 4) + fs * LineH + (big ? 10 : 4), foot = fs * LineH + (big ? 8 : 3);

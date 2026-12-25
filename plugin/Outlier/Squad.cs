@@ -12,8 +12,9 @@ internal static class Squad
 {
     public sealed class Player
     {
-        public string Name = "", Raw = "", Pos = "", AppsText = "", RatingFrom = "", AppsFrom = "";
-        public float Age = float.NaN, Rating = float.NaN, Apps = float.NaN;
+        public string Name = "", Raw = "", Pos = "";
+        public float Age = float.NaN, Rating = float.NaN, Apps = float.NaN;      // of all competitions, as the minutes are
+        internal (float Apps, float Rating) All = (float.NaN, float.NaN), Lge = (float.NaN, float.NaN);
         public float[] Values;
         public League.Template Template;
         public Il2CppSystem.Object Obj;   // FM's player object (for FM's hover icon)
@@ -135,17 +136,13 @@ internal static class Squad
             }));
             Ask(src, "Name", tv => { p.Raw = tv?.AsString() ?? ""; p.Name = Fm.Text(p.Raw); });
             Ask(src, "Age", tv => p.Age = (float)(Fm.Num(tv) ?? double.NaN));
-            // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33);
-            // they live on the player's season stats row. Several paths are asked; the first number wins.
-            foreach (var path in new[] { "SeasonStatsCombinedRow.AverageRating", "SeasonStatsSelectedCompetitionsData.AverageRating", "SeasonStats.AverageRating" })
-                Ask(src, path, tv => { var x = Fm.Num(tv); if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Rating)) { p.Rating = (float)x.Value; p.RatingFrom = path; } });
-            foreach (var path in new[] { "SeasonStatsSelectedCompetitionsData.Appearances", "SeasonStatsCombinedRow.Appearances", "SeasonStats.Appearances" })
-                Ask(src, path, tv =>
-                {
-                    var x = Fm.Num(tv);
-                    if (x != null && !double.IsNaN(x.Value) && float.IsNaN(p.Apps)) { p.Apps = (float)x.Value; p.AppsFrom = path; }
-                    else if (p.AppsText == "" && tv != null) { try { var t = Fm.Text(tv.AsString() ?? ""); if (t.Length > 0 && t.Length < 12 && char.IsDigit(t[0])) { p.AppsText = t; p.AppsFrom = path; } } catch { } }
-                });
+            // AverageRating / Appearances don't answer on the player itself (0.5.4: NaN for all 33); they live on the player's season stats: a row of
+            // all competitions, and the league's. Both are kept and one is chosen when all are in (Finish): the first to answer won until 0.35, so the
+            // table had the league's 13 appearances beside the minutes of 19 games
+            Ask(src, "SeasonStatsCombinedRow.AverageRating", tv => p.All.Rating = (float)(Fm.Num(tv) ?? double.NaN));
+            Ask(src, "SeasonStatsSelectedCompetitionsData.AverageRating", tv => p.Lge.Rating = (float)(Fm.Num(tv) ?? double.NaN));
+            Ask(src, "SeasonStatsCombinedRow.Appearances", tv => p.All.Apps = Games(tv));
+            Ask(src, "SeasonStatsSelectedCompetitionsData.Appearances", tv => p.Lge.Apps = Games(tv));
             _playerTicks = System.Diagnostics.Stopwatch.GetTimestamp() - t0;
         }
     }
@@ -169,6 +166,13 @@ internal static class Squad
         catch { _answered++; }
     }
 
+    private static float Games(TypedValue tv)
+    {
+        if (tv == null) return float.NaN;
+        if (Fm.Num(tv) is { } n && !double.IsNaN(n)) return (float)n;
+        try { return ScoreRule.Games(Fm.Text(tv.AsString() ?? "")); } catch { return float.NaN; }
+    }
+
     private static void Finish()
     {
         _busy = false;
@@ -178,6 +182,7 @@ internal static class Squad
         foreach (var p in Reading)
         {
             p.Values = League.Trusted(p.Values);   // 0.10.14: no figure where FM left a success rate at 0
+            (p.Apps, p.Rating) = ScoreRule.InAll(p.All.Apps, p.All.Rating, p.Lge.Apps, p.Lge.Rating);
             float pos = p.Values[nm];
             p.Template = float.IsNaN(pos) || float.IsInfinity(pos) ? null : League.For((int)pos);
             p.Pos = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
@@ -191,7 +196,7 @@ internal static class Squad
         long f2 = System.Diagnostics.Stopwatch.GetTimestamp();
         double ms(long d) => d * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         Out.Line($"squad: {Players.Count} players read ({_answered}/{_issued} answers); finishing {ms(f2 - f0):0.0} ms (templates and names {ms(f1 - f0):0.0}, scores {ms(f2 - f1):0.0}); scored {Players.Count(p => p.Score != null)}; " +
-                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} ({p.RatingFrom}) apps {p.Apps}/{p.AppsText} ({p.AppsFrom})")));
+                 string.Join(", ", Players.Take(4).Select(p => $"{p.Name} {p.Pos} {p.Template?.Short} {p.Score?.ToString() ?? "-"} age {p.Age} rat {p.Rating} (all {p.All.Rating}, league {p.Lge.Rating}) apps {p.Apps} (all {p.All.Apps}, league {p.Lge.Apps}) mins {p.Minutes}")));
         Faces.Yours(Players);   // 0.10.21
     }
 

@@ -195,6 +195,8 @@ public class InsightTests
         Assert.Equal("All our players below average", p.Chip);
         Assert.Equal("Possession lost (fewest)", p.BName);
         Assert.Contains("possession lost (fewest)", p.Take);
+        Assert.Contains("(540 minutes)", p.Take);
+        Assert.Equal("Percentile among 60 players", p.Head); Assert.DoesNotContain("Percentile", p.Heading);      // the panel says what, the graph how
         Assert.Equal("Our highest: Player0", Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(5, 90, 81, 6)).Chip);
     }
 
