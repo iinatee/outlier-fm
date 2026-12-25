@@ -1,3 +1,5 @@
+using System;
+
 namespace Outlier;
 
 // Where a tip stands that must leave something free to be read (Nathan 23 Dec 2026 14:19, on 0.14.0: the hint of a graph on the
@@ -24,6 +26,31 @@ internal static class TipRule
         float at = System.Math.Clamp(x + (wide - w) / 2, Edge, System.Math.Max(Edge, pw - w - Edge)), low = y + high + Edge;
         if (low + h > ph - Edge) low = y - Edge - h >= Edge ? y - Edge - h : System.Math.Max(Edge, ph - h - Edge);
         return ((float)System.Math.Round(at), (float)System.Math.Round(low));
+    }
+
+    // A tip about a slice of a pizza, or its row (Nathan 25 Dec 2026 16:08: his picture has it over the rows of the very table it belongs to). One
+    // width, so that it stands still while what it says changes. Low: the most it needs in height, with a name on two lines
+    internal const float Slim = 260, Low = 170, Off = 12;
+
+    // Clear of a panel (l, t, r, b): under it, over it or at its side, whichever comes first with room. x, y: the middle of what the mouse is
+    // on. null: no side has the room
+    internal static Spot? Clear(float l, float t, float r, float b, float x, float y, float w, float h)
+    {
+        float left = Math.Clamp(x - Slim / 2, Edge, Math.Max(Edge, w - Edge - Slim)), top = Math.Clamp(y - Low / 2, Edge, Math.Max(Edge, h - Edge - Low));
+        if (b + Edge + Low <= h - Edge) return new Spot(left, null, b + Edge, null);
+        if (t - Edge - Low >= Edge) return new Spot(left, null, null, h - t + Edge);
+        if (r + Off + Slim <= w - Edge) return new Spot(r + Off, null, top, null);
+        if (l - Off - Slim >= Edge) return new Spot(null, w - l + Off, top, null);
+        return null;
+    }
+
+    // Clear of a pizza that stands by itself: at its right, or its left
+    internal static Spot? Beside(float x, float y, float r, float w, float h)
+    {
+        float top = Math.Clamp(y - Low / 2, Edge, Math.Max(Edge, h - Edge - Low));
+        if (x + r + Off + Slim <= w - Edge) return new Spot(x + r + Off, null, top, null);
+        if (x - r - Off - Slim >= Edge) return new Spot(null, w - x + r + Off, top, null);
+        return null;
     }
 
     // l, t, r, b: what stays free. from, to: the line the mouse is on, from its top to its foot. w, h: the page

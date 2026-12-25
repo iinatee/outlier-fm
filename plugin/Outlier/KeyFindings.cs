@@ -2051,7 +2051,7 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null)
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, bool tables = false)
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -2082,7 +2082,22 @@ internal static class KeyFindings
             p.Arc(c, r0 + 1, Angle.Degrees(0), Angle.Degrees(360));
             p.Fill();
         }, keep);
-        Tip.Add(canvas, tipScope, (lp, rect) => { int i = Tip.PizzaSlice(lp, c, r0, R, n); return i < 0 ? null : StatTip(stats[i], who); });
+        // what lights up under the mouse: the slice, its name and, with glow, its rows in the tables beside it
+        glow ??= new Glow(); glow.Gone(canvas);
+        var pie = new Pie
+        {
+            X = c.x, Y = c.y, Core = r0, R = R, Keys = stats.Select((s, i) => stats.FindIndex(q => Nice(q) == Nice(s)) is var first && first == i ? Nice(s) : Nice(s) + i).ToArray(), Ink = ts.Select(t => Scale.Band(t)).ToArray(),
+            Reach = ts.Select(t => r0 + (R - r0) * Mathf.Max(t, 0.03f)).ToArray(),
+        };
+        glow.Slices(canvas, () => pie, keep ?? Keep, canvas);
+        var place = tables ? Glow.Clear(canvas, canvas) : Glow.Beside(canvas, () => pie);      // tables: at both sides, so it stands over or under
+        Tip.Add(canvas, tipScope, (lp, rect) =>
+        {
+            int i = pie.At(lp.x, lp.y);
+            if (i < 0) return null;
+            var info = StatTip(stats[i], who); info.Place = place;
+            return glow.Of(info, pie.Keys[i]);
+        });
 
         // 0.7.59 (Projection: Data Hub pizzas drawn by Outlier): with bounds, labels are placed by PizzaLabels (kept
         // apart, off the pizza, inside the canvas) and each value takes its slice's band colour.
@@ -2107,6 +2122,7 @@ internal static class KeyFindings
                 foreach (var line in names[i].Split('\n'))
                 {
                     var nl = Lbl(block, line, nSize, Soft); nl.style.unityTextAlign = ta; nl.style.whiteSpace = WhiteSpace.NoWrap;
+                    glow.Words(pie.Keys[i], nl, Soft, Hex(Olr.White), canvas);
                 }
             }
             return;
@@ -2131,9 +2147,10 @@ internal static class KeyFindings
             block.style.top = top;
             block.style.alignItems = al;
             canvas.Add(block);
-            if (namesOnly) { Lbl(block, Nice(s).Replace(" / 90", ""), nSize, Soft).style.unityTextAlign = ta; continue; }
-            Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
-            Lbl(block, Nice(s), nSize, Soft).style.unityTextAlign = ta;
+            if (!namesOnly) Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
+            var name = Lbl(block, namesOnly ? Nice(s).Replace(" / 90", "") : Nice(s), nSize, Soft); name.style.unityTextAlign = ta;
+            glow.Words(pie.Keys[i], name, Soft, Hex(Olr.White), canvas);
+            if (namesOnly) continue;
             if (aSize > 0 && !s.OwnAvg) Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
         }
     }

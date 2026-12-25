@@ -287,10 +287,12 @@ internal static class RecruitDraw
         var spots = PizzaLabels.Place(c, r, 10, mids, sizes, new Rect(0, 0, w, h), 6);
         const float hub = 10;
         float Reach(int v) => hub + (r - hub) * Math.Max(0, v) / 100f;
+        string lit = "pizza " + p.P.Name;
         bool line = ours != null && ours.Pct.Length == p.Pct.Length && at.Any(i => ours.Pct[i] >= 0);
         into.Add(new Bx
         {
-            X = x, Y = y, W = w, H = h, Sig = string.Join(",", at.Select(i => $"{i}:{p.Pct[i]}/{(line ? ours.Pct[i] : -1)}")) + Scale.Band(20) + Scale.Band(90),
+            X = x, Y = y, W = w, H = h, Sig = string.Join(",", at.Select(i => $"{i}:{p.Pct[i]}/{(line ? ours.Pct[i] : -1)}")) + Scale.Band(20) + Scale.Band(90), Glow = lit,
+            Pie = new Pie { X = c.x, Y = c.y, Core = hub, R = r, Keys = at.Select(i => names[i]).ToArray(), Ink = at.Select(i => Scale.Band(Math.Max(0, p.Pct[i]))).ToArray(), Reach = at.Select(i => p.Pct[i] < 0 ? 0 : Reach(p.Pct[i])).ToArray() },
             Draw = d =>
             {
                 WheelGround.Draw(d, c.x, c.y, r, n, 0f, hub);
@@ -309,7 +311,7 @@ internal static class RecruitDraw
         {
             var s = spots[i]; int v = p.Pct[at[i]];
             float nw = Wide(words[i].Name, size) + 7;
-            T(into, x + s.x, y + s.y, nw, words[i].Name, size, Soft);
+            T(into, x + s.x, y + s.y, nw, words[i].Name, size, Soft).About(lit, names[at[i]]);
             T(into, x + s.x + nw, y + s.y, s.width - nw, words[i].Fig, size, v < 0 ? Mute : Scale.Band(v), true);
         }
     }

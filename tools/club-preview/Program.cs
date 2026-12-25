@@ -66,7 +66,11 @@ static void Html(StringBuilder o, Bx b, string pics)
     else if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Stars.Known) for (int i = 0; i < 5; i++) o.Append($"<svg class=star style='position:absolute;left:{i * 14}px;top:0' width=16 height=16 viewBox='0 0 16 16'>{Look.Star(b.Stars.Class(i))}</svg>");
     if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#6F93BD" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#1D2632")};border-radius:4px'><span style='text-align:center;font-size:15.5px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
-    if (b.Draw != null) { var p = new Svg(); b.Draw(p); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
+    // OLR_LIT: a pizza's slice as under the mouse, with the words and rows that light up with it
+    string lit = Environment.GetEnvironmentVariable("OLR_LIT");
+    if (lit != null && b.Of == lit && b.Text != null) b.Ink = Olr.White;
+    if (lit != null && b.Of == lit && b.Text == null) o.Append($"<div style='left:0;top:0;width:100%;height:100%;background:{C(Olr.White, 0.1f)}'></div>");
+    if (b.Draw != null) { var p = new Svg(); b.Draw(p); if (lit != null && b.Pie != null) b.Pie.Light(p, Array.IndexOf(b.Pie.Keys, lit)); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Text != null)
         o.Append($"<span class='{(b.Narrow ? "n" : "")} {(b.Wrap ? "w" : "")}' style='text-align:{(b.Align < 0 ? "left" : b.Align > 0 ? "right" : "center")};font-size:{b.Size * (b.Narrow ? 1.2f : 1.19f)}px;color:{C(b.Ink)};{(b.Bold ? "font-weight:650;" : "")}{(b.Wrap ? $"line-height:{b.Size * 1.3f}px" + (b.Mid ? ";height:auto;top:50%;transform:translateY(-50%)" : "") : $"line-height:{b.H}px")}'>{(b.Plate ? "<u>" : "")}{WebUtility.HtmlEncode(b.Text)}{(b.Plate ? "</u>" : "")}</span>");
     foreach (var k in b.Every()) Html(o, k, pics);

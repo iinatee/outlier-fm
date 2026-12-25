@@ -41,6 +41,10 @@ internal static class Tip
         // for 0.19 (Nathan 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
         // Into, under what it is about or over it, not beside the mouse. The rows are then only what it depends on. Part: whose page (BlackBox)
         public Func<Bx> Drawn; public VisualElement Into; public string Part = "";
+        // 25 Dec 2026: what lights up while the mouse is on it (Glow), and which of it. Quiet: only that, no tip: what it would say stands there
+        public Glow Glow; public string Key; public bool Quiet;
+        // where it stands, in the page's units (TipRule), of one width; asked each time. null, or none found: beside the mouse
+        public Func<VisualElement, TipRule.Spot?> Place;
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
@@ -83,6 +87,7 @@ internal static class Tip
         Targets[el.Pointer] = new Target { El = el, Hit = hit, Scope = scope, Kept = kept };
         _gen++;
     }
+    internal static bool Has(VisualElement el) => el != null && Targets.ContainsKey(el.Pointer);
     internal static void Gone(VisualElement el) { if (el != null && Targets.Remove(el.Pointer)) _gen++; }
     // what a tip says has changed without the mouse moving
     internal static void Again() => _gen++;
@@ -221,9 +226,11 @@ internal static class Tip
             try { info = t.Hit(local, el.contentRect); }
             catch (Exception e) { if (_notes++ < 10) Out.Line("tip: hit test failed: " + e.Message); continue; }
             if (info == null) continue;
+            if (info.Quiet) { Rested.On("", 0f); Hide(info); return; }
             if (info.Rest != null) { waits = true; if (!Rested.On(el.Pointer + info.Rest, Time.realtimeSinceStartup)) break; }
             _ownerEl = el;
             Show(panel, info, pos, el.Pointer);
+            Light(info);
             if (!waits) Rested.On("", 0f);
             return;
         }
@@ -317,15 +324,20 @@ internal static class Tip
             box.left = At(at.Left); box.right = At(at.Right); box.top = At(at.Top); box.bottom = At(at.Bottom);
             return;
         }
+        // while a match is loaded FM's screen has more units, each smaller (MatchDay.Measure): the box keeps its size on the monitor
+        float k = MatchMode.Live ? root.layout.height / 945f : 1f; k = k > 1.02f && k < 3f ? k : 1f;
+        if (k != _zoom) { _zoom = k; box.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); box.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(k, k, 1))); }
+        if (k == 1f && info.Place?.Invoke(root) is { } on_)
+        {
+            box.left = At(on_.Left); box.right = At(on_.Right); box.top = At(on_.Top); box.bottom = At(on_.Bottom);
+            return;
+        }
         box.right = StyleKeyword.Auto; box.bottom = StyleKeyword.Auto;
 
         // Beside the pointer, flipped to stay inside the panel.
         var rb = root.worldBound;
         var size = _box.layout.size;
         if (float.IsNaN(size.x) || size.x < 10) size = new Vector2(240, 90);
-        // while a match is loaded FM's screen has more units, each smaller (MatchDay.Measure): the box keeps its size on the monitor
-        float k = MatchMode.Live ? root.layout.height / 945f : 1f; k = k > 1.02f && k < 3f ? k : 1f;
-        if (k != _zoom) { _zoom = k; box.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); box.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(k, k, 1))); }
         size *= k;
         float x = pos.x + 18, y = pos.y + 14;
         if (x + size.x > rb.xMax - 8) x = pos.x - 18 - size.x;
@@ -425,8 +437,18 @@ internal static class Tip
         if (_drawnUp) _drawn.Root.style.opacity = t;
     }
 
-    private static void Hide()
+    private static Glow _glow;
+    private static void Light(Info info)
     {
+        if (_glow != null && !ReferenceEquals(_glow, info?.Glow)) _glow.Set(null);
+        _glow = info?.Glow;
+        _glow?.Set(info.Key);
+    }
+
+    // lit: what stays lit without a tip
+    private static void Hide(Info lit = null)
+    {
+        Light(lit);
         if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
         HideCard();
         HideDrawn();
@@ -485,8 +507,8 @@ internal static class Tip
         _bar.style.backgroundColor = info.Accent;
         _title.Clear(); _rows.Clear(); _note.Clear();
         // a tip with bars has one width whatever they say; the others are as wide as their words
-        _box.style.minWidth = info.Bars.Count > 0 ? 392 : 200;
-        _box.style.maxWidth = info.Bars.Count > 0 ? 392 : 360;
+        _box.style.minWidth = info.Bars.Count > 0 ? 392 : info.Place != null ? TipRule.Slim : 200;
+        _box.style.maxWidth = info.Bars.Count > 0 ? 392 : info.Place != null ? TipRule.Slim : 360;
         var top = info.Big == null ? _title : KeyFindings.Row(_title);
         if (info.Big != null) { top.pickingMode = PickingMode.Ignore; top.style.justifyContent = Justify.SpaceBetween; top.style.alignItems = Align.Center; }
         var t = KeyFindings.Lbl(top, info.Title, 13.5f, KeyFindings.Text, true);
