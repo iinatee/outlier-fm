@@ -35,7 +35,7 @@ internal static class Theme
         Own,
         new("graphite", "Graphite", new uint[] { 0x0D0D0E, 0x191A1B, 0x212224, 0x2A2B2E, 0x343639, 0x43464A, 0x565A5F, 0x94979C, 0xB2B5B9, 0xE9EAEC, 0xFFFFFF },
             new uint[] { 0x2A2C2F, 0x35383C, 0x474B51, 0x666C75, 0x8E949D, 0xC6CBD2, 0xF0F2F4 }),
-        new("black", "Black", new uint[] { 0x000000, 0x0B0D10, 0x121519, 0x1A1E24, 0x242931, 0x2E343D, 0x424A56, 0x848C98, 0xA6ADB7, 0xECEFF3, 0xFFFFFF },
+        new("black", "Black", new uint[] { 0x000001, 0x0B0D10, 0x121519, 0x1A1E24, 0x242931, 0x2E343D, 0x424A56, 0x848C98, 0xA6ADB7, 0xECEFF3, 0xFFFFFF },
             new uint[] { 0x0C2138, 0x13304F, 0x1B4574, 0x2468B4, 0x4A8AD6, 0x86B8F2, 0xDCEBFC }),
         new("harbour", "Harbour", new uint[] { 0x080F1B, 0x101B2E, 0x16243B, 0x1E2F4A, 0x27395A, 0x33486C, 0x465D84, 0x8798B8, 0xA9B8D2, 0xE4EBF7, 0xFFFFFF },
             new uint[] { 0x17365C, 0x1E4474, 0x285A98, 0x2F74C8, 0x5B9AE4, 0x93C4FA, 0xDFEEFE }),
@@ -186,9 +186,11 @@ internal static class Theme
     private static readonly Dictionary<uint, uint> _made = new();     // Outlier's -> as shown now
     private static readonly Dictionary<uint, uint> _from = new();     // as shown in any theme of this session -> Outlier's
 
-    internal static uint Map(uint c)
+    internal static uint Map(uint c) => Map(c, 0);
+    private static uint Map(uint c, int deep)
     {
-        if (Now == Own || !_set.Contains(c)) return c;
+        if (!_set.Contains(c)) return Again(c, deep);
+        if (Now == Own) return c;
         if (_made.TryGetValue(c, out uint m)) return m;
         m = On(Now, c);
         // Two colours of Outlier's can meet in one: moved by a hair, so that each can be told again when the theme changes
@@ -202,7 +204,37 @@ internal static class Theme
     }
 
     // A colour put on screen earlier, in whatever theme, as it is now.
-    internal static uint Live(uint shown) => _from.TryGetValue(shown, out uint c) ? Map(c) : shown;
+    internal static uint Live(uint shown) => _from.TryGetValue(shown, out uint c) ? Map(c) : Again(shown, 0);
+
+    // Two colours mixed, t of the second. What is made of one of Outlier's is a colour no theme has: it is written down what of, and mixed
+    // again when it is asked for in another theme. (Plans are made off the main thread too.)
+    private static readonly Dictionary<uint, (uint A, uint B, double T, int Version)> _mixed = new();
+    private const int MostMixed = 4096;
+    internal static uint Mix(uint a, uint b, double t) => Mix(a, b, t, 0);
+    private static uint Mix(uint a, uint b, double t, int deep)
+    {
+        uint x = Map(a, deep), y = Map(b, deep), c = Blend(x, y, t);
+        if (c == x || c == y || c == a || c == b || _set.Contains(c)) return c;
+        lock (_mixed)
+            if (_set.Contains(a) || _set.Contains(b) || _mixed.ContainsKey(a) || _mixed.ContainsKey(b))
+            {
+                if (_mixed.Count >= MostMixed) _mixed.Clear();
+                _mixed[c] = (a, b, t, Version);
+            }
+        return c;
+    }
+    internal static uint Blend(uint a, uint b, double t)
+    {
+        uint C(int sh) => (uint)Math.Clamp((int)Math.Round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t), 0, 255) << sh;
+        return C(16) | C(8) | C(0);
+    }
+    private static uint Again(uint c, int deep)
+    {
+        if (Version == 1 || deep > 4) return c;
+        (uint A, uint B, double T, int Version) m;
+        lock (_mixed) if (!_mixed.TryGetValue(c, out m) || m.Version == Version) return c;
+        return Mix(m.A, m.B, m.T, deep + 1);
+    }
 
     private static uint Nudge(uint rgb, int k)
     {
@@ -254,12 +286,12 @@ internal static class Theme
             foreach (var (name, rgb, a) in vars)
             {
                 uint c = On(s, rgb);
-                b.Append(' ').Append(name).Append(": ");
+                b.Append(name).Append(':');
                 if (a == null) b.Append('#').Append(c.ToString("X6", CultureInfo.InvariantCulture));
-                else b.Append("rgba(").Append(c >> 16 & 255).Append(", ").Append(c >> 8 & 255).Append(", ").Append(c & 255).Append(", ").Append(a).Append(')');
+                else b.Append("rgba(").Append(c >> 16 & 255).Append(',').Append(c >> 8 & 255).Append(',').Append(c & 255).Append(',').Append(a).Append(')');
                 b.Append(';');
             }
-            b.Append(" }\n");
+            b.Append("}\n");
         }
         return b.ToString();
     }

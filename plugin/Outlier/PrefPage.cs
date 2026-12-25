@@ -25,7 +25,7 @@ internal static class PrefPage
     private static VisualElement _line;
     private static ClubView _view;
     private static readonly PrefPlan.State S = new();
-    private static readonly List<VisualElement> _hidden = new();
+    private static readonly List<(VisualElement El, StyleEnum<Visibility> Was)> _hidden = new();
     private static readonly List<(VisualElement El, string On)> _muted = new();
     private static readonly List<object> Keep = new();
     private static float _from, _next, _w, _h;
@@ -67,6 +67,7 @@ internal static class PrefPage
         if (_open) { if (_view.Busy) _view.Pump(Idle.ForPage()); if (_drawn != Drawn || Moved()) Draw(); }
         if (now < _next) return;
         _next = now + (_tab?.panel == null ? 0.05f : 0.25f);
+        if (_open && Lit()) Leave();                                       // FM went to a tab of its own without the mouse
         if (_tab?.panel != null) return;
         // FM made its row anew (or has not made it yet)
         if (_open) Leave();
@@ -154,7 +155,7 @@ internal static class PrefPage
             {
                 var e = p.hierarchy[i];
                 if (e.Pointer == a.Pointer || e.worldBound.yMin < under) continue;
-                e.style.visibility = Visibility.Hidden; _hidden.Add(e);
+                _hidden.Add((e, e.style.visibility)); e.style.visibility = Visibility.Hidden;
             }
         }
         var tabs = _row.Query<VisualElement>(FmTab, (string)null).ToList();
@@ -199,19 +200,24 @@ internal static class PrefPage
         _view.Show(PrefPlan.Make(_w, _h, S));
     }
 
+    // One of FM's tabs looks picked
+    private static bool Lit()
+    {
+        var tabs = _row.Query<VisualElement>(FmTab, (string)null).ToList();
+        for (int i = 0; i < tabs.Count; i++) if (Classes(tabs[i]).Exists(c => c.EndsWith(IsOn, StringComparison.Ordinal))) return true;
+        return false;
+    }
+
     private static void Leave()
     {
         if (!_open) return;
         _open = false;
-        foreach (var e in _hidden) try { e.style.visibility = StyleKeyword.Null; } catch { }
+        foreach (var (e, was) in _hidden) try { e.style.visibility = was; } catch { }
         _hidden.Clear();
         // FM's own tab is told apart again, unless FM has picked another meanwhile
         try
         {
-            bool other = false;
-            var tabs = _row.Query<VisualElement>(FmTab, (string)null).ToList();
-            for (int i = 0; i < tabs.Count; i++) other |= Classes(tabs[i]).Exists(c => c.EndsWith(IsOn, StringComparison.Ordinal));
-            if (!other) foreach (var (el, _) in _muted) Look(el, true);
+            if (!Lit()) foreach (var (el, _) in _muted) Look(el, true);
         }
         catch { }
         _muted.Clear();

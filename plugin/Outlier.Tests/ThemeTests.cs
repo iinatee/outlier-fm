@@ -70,6 +70,23 @@ public class ThemeTests : IDisposable
     }
 
     [Fact]
+    public void A_mixed_colour_follows_the_theme()
+    {
+        uint club = 0xE01A22, tile = Theme.Own.Neutral[1], first = Theme.Mix(tile, club, .3), seen = first, twice = Theme.Mix(first, 0xFFFFFF, .2);
+        foreach (string k in new[] { "bordeaux", "pine", "black", "outlier" })
+        {
+            Theme.Choose(k);
+            Assert.Equal(Theme.Blend(Theme.Map(tile), club, .3), seen = Theme.Live(seen));
+            Assert.Equal(seen, Theme.Map(first));                                    // drawn anew from a page made before
+            Assert.Equal(Theme.Blend(seen, 0xFFFFFF, .2), Theme.Live(twice));         // a mixture of a mixture
+            Assert.Equal(seen, Theme.Live(seen));
+        }
+        Assert.Equal(first, seen);
+        uint two = Theme.Mix(0xE01A22, 0x123456, .5); Theme.Choose("dusk"); Assert.Equal(two, Theme.Live(two));      // none of ours in it
+        Assert.Equal(0u, Theme.Live(0));                                             // black is nobody's, after Black too
+    }
+
+    [Fact]
     public void Colours_that_are_not_Outliers_stay()
     {
         Theme.Choose("bordeaux");

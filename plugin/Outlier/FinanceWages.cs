@@ -69,7 +69,7 @@ internal static class FinanceWages
     private static float _next, _builtAt;
     private static bool _broken;
 
-    private static readonly Color[] Colours = { Plain(0x3CC4F5), Plain(0x8478E0), Plain(0x9DB9DA), Plain(0xFFD60A), Plain(0x6B7686) };
+    private static readonly Color[] Colours = { Plain(0x3CC4F5), Plain(0x8478E0), Plain(Theme.Raw(0x9DB9DA)), Plain(0xFFD60A), Plain(Theme.Raw(0x6B7686)) };
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("financewages: " + s); }   // 0.10.14: 40 (the page's own lines)
 

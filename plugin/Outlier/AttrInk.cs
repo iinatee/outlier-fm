@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using SI.Bindable;
 using UnityEngine.UIElements;
@@ -30,7 +30,9 @@ internal static class AttrInk
         catch (Exception e) { Out.Line("attrink: FM's numbers keep the limits they came with: " + Settings.FirstLine(e.Message)); }
     }
 
-    private static string Class(int step) => Prefix_ + Scale.Attributes.Key(step);
+    // the skin's own limits, which never move
+    private static readonly string[] Names = Enumerable.Range(0, Scale.Steps).Select(i => Prefix_ + Scale.Attributes.Key(i)).ToArray();
+    private static string Class(int step) => Names[step];
 
     private static void Prefix(SIStyleSetterCore __instance, ref string ussClass)
     {

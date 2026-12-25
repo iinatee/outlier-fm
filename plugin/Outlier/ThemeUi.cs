@@ -21,7 +21,7 @@ internal static class ThemeUi
     internal static Action Store;                               // Settings: writes [Theme] to outlier.cfg
     internal static Action<uint> Keep;                          // and the club's colour, for the next start
 
-    private const string BarClass = "olr-bar-club", Backdrop = "olr-bd", BandFade = "OlrClubBandFade";
+    private const string BarClass = "olr-bar-club", Backdrop = "olr-bd";
     private static uint? _own;                                  // the managed club's colour
     private static int _notes;
 
@@ -52,7 +52,7 @@ internal static class ThemeUi
 
     // ---- the tint ------------------------------------------------------------------------------------------------------------------
 
-    private sealed class Tinted { public VisualElement El; public uint? Club; }
+    private sealed class Tinted { public VisualElement El; public uint? Club; public bool Asked; public int Ask; }
     private static readonly List<Tinted> On = new();
     private static readonly List<(VisualElement Panel, float At, int Look)> Fresh = new();     // screens FM has just opened
     private static readonly float[] Looks = { 0, 0.05f, 0.25f, 0.8f };                          // a page's frame can come a moment after it
@@ -73,7 +73,7 @@ internal static class ThemeUi
             var (panel, at, look) = Fresh[i];
             if (now - at < Looks[look]) continue;
             bool found = false;
-            try { found = Find(panel); } catch (Exception e) { Note("tint: " + Settings.FirstLine(e.Message)); }
+            try { found = Find(panel, look == 0, look == Looks.Length - 1); } catch (Exception e) { Note("tint: " + Settings.FirstLine(e.Message)); }
             if (found || look == Looks.Length - 1) Fresh.RemoveAt(i); else Fresh[i] = (panel, at, look + 1);
         }
     }
@@ -83,23 +83,27 @@ internal static class ThemeUi
         foreach (var t in On) try { t.El.style.backgroundColor = StyleKeyword.Null; } catch { }
         On.Clear(); Fm.Release(Asks);
         if (!Tint) { Fresh.Clear(); return; }
-        foreach (var r in ScaleUi.Roots_) if (r.panel != null) try { Find(r); } catch (Exception e) { Note("tint: " + Settings.FirstLine(e.Message)); }
+        foreach (var r in ScaleUi.Roots_) if (r.panel != null) try { Find(r, true, true); } catch (Exception e) { Note("tint: " + Settings.FirstLine(e.Message)); }
     }
 
-    private static bool Find(VisualElement under)
+    // anew: FM has just opened it, perhaps with another club on a frame it had; last: what has no club by now is your own's
+    private static bool Find(VisualElement under, bool anew, bool last)
     {
         On.RemoveAll(t => { try { return t.El.panel == null; } catch { return true; } });
         if (On.Count == 0 && Asks.Count > 0) Fm.Release(Asks);
         var all = under.Query<VisualElement>((string)null, Backdrop).ToList();
+        bool done = all.Count > 0;
         for (int i = 0; i < all.Count; i++)
         {
             var e = all[i];
-            if (e.name == BandFade || On.Exists(t => t.El.Pointer == e.Pointer)) continue;
-            var one = new Tinted { El = e };
-            On.Add(one); Paint(one);
-            if (Screen) Whose(one);
+            var one = On.Find(t => t.El.Pointer == e.Pointer);
+            if (one == null) { On.Add(one = new Tinted { El = e }); Paint(one); }
+            else if (anew) one.Asked = false;
+            if (!Screen || one.Asked) continue;
+            Whose(one);
+            if (!one.Asked) { done = false; if (last && one.Club != null) { one.Club = null; Paint(one); } }
         }
-        return all.Count > 0;
+        return done;
     }
 
     private static void Paint(Tinted t)
@@ -117,7 +121,8 @@ internal static class ThemeUi
             try { v = Fm.Context(t.El, name, out _, true); } catch { }
             if (v?.Get() == null) continue;
             if (Asks.Count > 60) Fm.Release(Asks);
-            Asks.Add(Fm.Request(Fm.Rewrap(v), path, a => { if (ClubAsk.Colour(a) is { } c) { t.Club = c; Paint(t); } }));
+            t.Asked = true; int ask = ++t.Ask;
+            Asks.Add(Fm.Request(Fm.Rewrap(v), path, a => { if (ask == t.Ask && ClubAsk.Colour(a) is { } c) { t.Club = c; Paint(t); } }));
             return;
         }
     }

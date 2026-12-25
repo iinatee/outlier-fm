@@ -72,7 +72,7 @@
     --brand-theme-primary-soft: var(--olr-action-hover);
     --brand-theme-light: var(--olr-action-hover);
     --brand-theme-primary-0: rgba(51, 71, 94, 0);
-    --brand-theme-primary-08: var(--olr-act-16);
+    --brand-theme-primary-08: var(--olr-act-8);
     --brand-theme-primary-16: var(--olr-act-16);
     --brand-theme-primary-70: var(--olr-act-70);
     --brand-theme-primary-accent: var(--olr-action-strong);

@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: colour themes, in FM's Preferences
+
+A tab of Outlier's after FM's own in Preferences (`PrefPlan.cs`, `PrefPage.cs`), with three columns:
+
+- **Colour theme**: Outlier (as before), Graphite, Black, Harbour, Pine, Bordeaux, Umber, Dusk, Your club. Panels, lines, words, buttons and menus change at once, in FM's own screens and the plugin's. Ratings, form, position and club colours stay. `Theme.cs` holds the colours, `styles/themes.uss` is written from it by the tests (`OLR_WRITE=1 dotnet test plugin/Outlier.Tests --filter ThemeTests`).
+- **Top bar** (theme, or the club's title-bar colour), **Club tint** (a little club colour on the page behind the panels) and whose club it is taken from. `ThemeUi.cs`.
+- **Rating colours**: the looks and single colours that the Data Hub's Colours button has, and the limits of the eight attribute bands (`AttrInk.cs`, only at work once a limit has been moved).
+
+Kept in `outlier.cfg`, [Theme] and [Colours] AttributeLimits. Off: [Views] PreferencesTab = false; the theme goes back with [Theme] Theme = outlier.
+
+For whoever writes a screen: take colours from `Olr.cs`, and write `static Color X => Hex(..)`, not `static readonly`: a kept colour stays the old theme's (tested). Mix colours with `Theme.Mix` (`ClubScene.Mix`), show one as it is with `Plain`. In the sheets use the `--olr-` variables, the see-through ones too (`--olr-fill-8`, `--olr-well` ...).
+
 ## 25 Dec 2026: one look for every screen
 
 No layout is new. Every screen of the plugin takes its greys and blues, corners and heading sizes from `plugin/Outlier/Olr.cs`, and the sheets take theirs from `theme.uss` (rules: `identity.md`). Seen most: every panel has the same heading bar, FM's Messages and News on Home too; table headings are sentence case; result chips, scores, buttons and the manager's own row are the same everywhere; the Layout button on Home stands on the dark ground between the clubs; the start screen's colour field and room shade fade without bands or an edge.

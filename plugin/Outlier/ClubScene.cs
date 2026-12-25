@@ -241,13 +241,8 @@ internal static class Sheet
 
     internal static uint RatingInk(double r) => Ratings.Step((float)r) is { } s ? Scale.Percentiles.At(s) : Soft;
 
-    // Two colours mixed: t of b. Ours are the theme's before they are mixed, for the mixture is no colour a theme knows
-    internal static uint Mix(uint a, uint b, double t)
-    {
-        a = Theme.Map(a); b = Theme.Map(b);
-        uint C(int sh) => (uint)Math.Clamp((int)Math.Round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t), 0, 255) << sh;
-        return C(16) | C(8) | C(0);
-    }
+    // Two colours mixed: t of b, in the theme's colours
+    internal static uint Mix(uint a, uint b, double t) => Theme.Mix(a, b, t);
 
     // ---- shapes used by both pages -------------------------------------------------------------------------------------------
 
@@ -293,14 +288,14 @@ internal static class Sheet
     // Colour to colour, left to right, in opaque strips that lap over each other (no seams where a strip ends between points)
     internal static void Fade(IPen p, float w, float h, params (float At, uint C)[] stops)
     {
-        const int n = 48;
+        const int n = 48; stops = Array.ConvertAll(stops, s => (s.At, Theme.Map(s.C)));
         for (int i = 0; i < n; i++)
         {
             float t = (i + 0.5f) / n; int k = 0;
             while (k < stops.Length - 2 && t > stops[k + 1].At) k++;
             var (a, ca) = stops[k]; var (b, cb) = stops[k + 1];
             float x = w * i / n;
-            p.Rect(x, 0, Math.Min(w - x, w / n + 1.5f), h, Mix(ca, cb, Math.Clamp((t - a) / (b - a), 0, 1)), 1);
+            p.Rect(x, 0, Math.Min(w - x, w / n + 1.5f), h, Theme.Blend(ca, cb, Math.Clamp((t - a) / (b - a), 0, 1)), 1);
         }
     }
 

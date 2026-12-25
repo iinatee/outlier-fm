@@ -48,7 +48,9 @@
 
     /* See-through, so that they follow the theme too: a light fill of the accent (hover, every other row, picked), a darker
        well in a panel, a panel over a picture, an action's own fill */
+    --olr-fill-5: rgba(157, 185, 218, 0.05);
     --olr-fill-8: rgba(157, 185, 218, 0.08);
+    --olr-fill-10: rgba(157, 185, 218, 0.10);
     --olr-fill-16: rgba(157, 185, 218, 0.16);
     --olr-fill-20: rgba(157, 185, 218, 0.20);
     --olr-fill-35: rgba(157, 185, 218, 0.35);
@@ -56,6 +58,7 @@
     --olr-well-2: rgba(11, 16, 22, 0.58);
     --olr-over: rgba(22, 30, 40, 0.96);
     --olr-over-2: rgba(29, 38, 50, 0.55);
+    --olr-act-8: rgba(51, 71, 94, 0.08);
     --olr-act-16: rgba(51, 71, 94, 0.16);
     --olr-act-70: rgba(51, 71, 94, 0.70);
 
@@ -63,5 +66,6 @@
     --olr-pop: #FF5FAE;
 
     /* The attribute scale and the percentile bands: scale.uss (red to green, changeable in game) */
+    --olr-chip: var(--olr-text);            /* a light box in the top bar with dark words on it (the time, a count) */
     --olr-band-ink: var(--olr-deep);        /* badge text on every band */
 }
