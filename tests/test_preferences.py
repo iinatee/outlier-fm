@@ -15,14 +15,15 @@ MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
-    assert len(MINE) == 42 and all(b == engine.GLOBAL for b, _, _ in MINE)
+    # Data Language is FM's only window outside it with one of the changed rows
+    assert len(MINE) == 43 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
 def test_each_template_is_set_out_once():
     # a second patch of the same template would start its new elements at other numbers, but box it twice
     given = [fn.template for _, _, fn in MINE if hasattr(fn, 'template')]
-    assert len(given) == len(set(given)) == len(MINE) - 1
+    assert len(given) == len(set(given)) == len(MINE) - 2
 
 
 def test_every_class_has_a_rule_and_every_rule_is_used():

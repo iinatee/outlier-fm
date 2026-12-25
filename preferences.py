@@ -4,7 +4,7 @@ own and stays bound as it was: they are only moved into boxes, one row each. The
 
 A row: what it is and a line about it at the left, the control at the right, a thin line between two rows. A box: a heading and its rows.
 FM uses its rows and blocks in several sections (All Preferences has them all once more), so each is set out once, in its own template."""
-from engine import GLOBAL, patch
+from engine import GAMEWORLD, GLOBAL, Tree, patch
 from negotiation import _kind, _move, _parent
 from popup import Unexpected, _data, _instances, _only
 from staffduties import Both, dress, one, put
@@ -24,6 +24,7 @@ TICK, TICK_IN, LABELLED, LABEL_IN, LABEL_WORD = 249269463, 862781842, -202691249
 WITH_SWITCHES = ('AccessibilityPreferencesBlock-fmc', 'MatchPreferencesBlock-fmc', 'SoundsPreferencesBlock', 'FormatsPreferencesBlock', 'DetailedPreferencesBlock', 'DisplayPlayerInfoPreferencesBlock',
                  'AccessibilityPreferencesBlock', 'AllPreferencesBlock', 'AudioVisualPreferencesBlock', 'PreferencesTabCompactBlock', 'OnlinePreferencesSettingsFrame', 'DisplayPositionAndRolePreferencesBlock',
                  'ProcessingPreferencesBlock', 'In-machPreferencesBlock', 'AnimTransitionSpeedPreferencesBlock', 'ThirdPartyPreferencesBlock')
+ELSEWHERE = 'DataLanguagePreferences'
 starts = iter(range(1794000000, 1795000000, 20000))
 
 
@@ -74,9 +75,9 @@ def stack(p, rid, **style):
     p.style.put(rid, **{**line_over(flex_shrink=0, align_self='stretch', justify_content='center'), **outset(), 'padding_top': 9.0, 'padding_bottom': 11.0, **style}); return rid
 
 
-def joined(p, bar, height=STEP):
-    """FM's joined buttons, equally wide"""
-    t = p.t; dress(p, bar, ['row-direction-normal'], align_self='stretch', align_items='stretch', justify_content='center', flex_grow=1, flex_shrink=1, min_width=0.0, height=height, **outset(), **inset(0.0))
+def joined(p, bar, height=STEP, least=255.0):
+    """FM's joined buttons, equally wide. least: FM's own, where nothing round them has a width (a match's Preferences)"""
+    t = p.t; dress(p, bar, ['row-direction-normal'], align_self='stretch', align_items='stretch', justify_content='center', flex_grow=1, flex_shrink=1, min_width=least, height=height, **outset(), **inset(0.0))
     for r in t.children(bar):
         todo = [r]; p.style.put(r, width=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0, flex_direction='row', align_items='stretch')
         while todo:
@@ -163,9 +164,17 @@ def switches(ctx):
     for name in WITH_SWITCHES:
         t = Both(ctx, name).t
         n += remap(t, (TICK, TICK_IN), (TICK, SWITCH[2])) + remap(t, (LABELLED, *LABEL_IN), (LABELLED, SWITCH[2])); remap(t, (LABELLED, LABEL_WORD), None); done.append(t)
-    if n != 40 + 6: raise Unexpected(f'{n} switches')
+    if n != 40 + 6 or remap(Tree(ctx.other(GAMEWORLD)[ELSEWHERE]), (TICK, TICK_IN), (TICK, SWITCH[2])) != 1: raise Unexpected(f'{n} switches')
     for x in done: x.save()
     return f'{n} switches'
+
+
+@patch(GAMEWORLD, 'Preferences: the switch in Data Language')
+def data_language(ctx):
+    """the one window with FM's row of a tick box that is in the other bundle: its value goes where the row's now is"""
+    t = ctx.tree(ELSEWHERE); row_ = Tree(ctx.other(GLOBAL)['setting_line-type-checkbox'])
+    if TICK not in [(r.get('data') or {}).get('m_Id') for r in row_.refs.values()] or remap(t, (TICK, TICK_IN), (TICK, SWITCH[2])) != 1: raise Unexpected('the switch in Data Language')
+    t.save(); return 'one switch'
 
 
 @prefs('setting_line-type-dropdown-chevron')
@@ -246,7 +255,7 @@ def text_size(p):
 def beside(p):
     """a name at the left, two joined buttons at the right"""
     t = p.t; left, right = t.children(p.root); says(p, left); p.style.put(left, margin_right=16.0)
-    control(p, right, flex_direction='row', align_items='stretch'); joined(p, only(p, right, 'VisualElement'), 32.0)
+    control(p, right, flex_direction='row', align_items='stretch'); joined(p, only(p, right, 'VisualElement'), 32.0, 0.0)
 
 
 @prefs('DisplayModePreferencesBlock')
@@ -288,8 +297,13 @@ def animation(p):
     plain(p, top(p)); ticks(p, panel(p, one(p, 'setting_block'), one(p, 'blocktitle')))
 
 
+def bare(p, r):
+    """a row's place, without room of its own. FM's class for a row with no line about it stays: it hides that line"""
+    dress(p, r, [c for c in p.t.refs[r]['data'].get('m_Classes') or [] if c == 'setting_line_no_description'], **inset(0.0), **outset())
+
+
 def ticks(p, rows):
-    for r in p.t.children(rows): dress(p, r, [], **inset(0.0), **outset())
+    for r in p.t.children(rows): bare(p, r)
 
 
 @prefs('AttributeColoursPreferencesBlock')
@@ -457,7 +471,7 @@ def title_path(p, what):
 def section(p):
     """a section in the list: its name, without the ring of a choice"""
     t = p.t; button = top(p); inner = only(p, button); name = one(p, 'navigation-tab-title-text'); p.empty(inner, [r for r in t.children(inner) if r != name])
-    dress(p, inner, ['sitext-hover-cursor'], flex_direction='row', align_items='center', align_self='stretch', height=ITEM, flex_grow=1, flex_shrink=0); dress(p, name, ['body-md', 'olr-pref-word'], font_size=14.5, **{**PLAIN, 'margin_left': 16.0})
+    dress(p, inner, ['sitext-hover-cursor'], flex_direction='row', align_items='center', align_self='stretch', height=ITEM, min_width=200.0, flex_grow=1, flex_shrink=0); dress(p, name, ['body-md', 'olr-pref-word'], font_size=14.5, **{**PLAIN, 'margin_left': 16.0})
     p.style.put(button, border_left_width=3.0, border_right_width=0.0, border_top_width=0.0, border_bottom_width=0.0, justify_content='flex-start')
     p.t.refs[button]['data']['m_Classes'] = ['fmc-preferences-radio-buttons', 'olr-pref-item']
 
@@ -563,7 +577,7 @@ def everything(p):
                  'FormatPreferencesBlock', 'SeparatorPreferencesBlock', 'PositivePreferencesBlock', 'NegativePreferencesBlock', 'DecimalSymbolPreferencesBlock', 'DigitGroupingSymbolPreferencesBlock',
                  'DataLanguagePreferencesBlock', 'SortAttributesPreferencesBlock')
     # two of them had a box of their own
-    plain(p, lists[0]); plain(p, only(p, lists[0])); inner = only(p, lists[13]); plain(p, inner); plain(p, only(p, inner)); [dress(p, r, []) for r in (only(p, only(p, lists[0])), only(p, only(p, inner)))]
+    plain(p, lists[0]); plain(p, only(p, lists[0])); inner = only(p, lists[13]); plain(p, inner); plain(p, only(p, inner)); [bare(p, r) for r in (only(p, only(p, lists[0])), only(p, only(p, inner)))]
     new_panel(p, left, 'Formats', lists); fill(p, left, *take('AutoSavePreferencesBlock', 'SaveLocationPreferencesBlock'))
     new_panel(p, left, 'Interface', take('GameEditorMenuBarPreferencesBlock', 'ShowScreenIDsPreferencesBlock', 'HyperlinksPreferencesBlock', 'ShortcutsPreferencesBlock', 'OnlineGamePreferencesBlock'))
     new_panel(p, left, 'Players', take('DisplayPlayerInfoPreferencesBlock', 'DisplayPositionAndRolePreferencesBlock')); sound, = take('SoundsPreferencesBlock'); new_panel(p, left, 'Sounds', [sound]); dress(p, sound, [], margin_bottom=0.0)
