@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
@@ -13,7 +15,8 @@ namespace Outlier;
 // The stars on a player's marker and in the Tactic Ability column are FM's tactic.PlayerContextTacticAbility. After a save is loaded
 // over a running one FM sometimes has no such figure for anybody, and works a player's out again only when their role or position
 // changes. Asked afresh it still has none, so it is no fault of a page; others report it without Outlier (SI's forum, 15 Dec 2026).
-// The abilities in the player's two roles FM does still have, and its figure is the average of those two (TacticStarsRule).
+// The abilities in the player's two roles FM does still have, and its figure is the average of those two, taken before it rounds them
+// (TacticStarsRule): from the two alone ours can be half a star low. So FM's own is noted whenever it has one (Recall), and used here.
 //
 // So where FM writes its word for "unknown" in one of these places, the stars are worked out here and stand in the word's place, inside
 // FM's own element for it: as soon as FM has its figure again it hides that element, and ours with it. The table's cells FM leaves empty
@@ -25,14 +28,14 @@ namespace Outlier;
 // (Nathan 25 Dec 15:51: "Still no luck on the unknown issue"; on a later visit the parts were there, and all eleven had their stars).
 // So a marker is kept from the moment it is met and its parts are looked for until they are there, and the page itself is searched too.
 //
-// Nothing is read from FM while the abilities show, but for one comparison a session of FM's figures with ours, for the log.
+// While the abilities show, FM is asked for them once at an opening of Tactics, to be noted.
 internal static class TacticStars
 {
     private const string Part = "tacticstars", Root = "OlrTacticAbility", Switch = "OlrStarsOr", None = "RangeInvalidVisible", TipText = "TacticAbilityTooltipText",
         Tip = "TacticAbilityTooltip", Around = "tactics-draggable", Page = "TacticalPlannerTool", Pad = "padding-horizontal-global-padding-small";     // Pad: what FM's button in a cell keeps left of its stars
-    private const int Most = 160, AFrame = 4;
+    private const int Most = 160, AFrame = 4, Brisk = 24;                      // places looked at in a frame; and while a page opens
     private const float High = 20f;                                             // our row's in a cell
-    private const float Sure = 0.6f, Again = 2f, Rest = 3f, Every = 3f, WordSize = 10f;     // how long the word has stood before it counts; whose place it is looked up again; a reading nobody uses stops; FM asked anew
+    private const float Hush = 0.8f, Again = 2f, Rest = 3f, Every = 3f, WordSize = 10f;     // the longest the word is held back while the stars are read; whose place it is looked up again; a reading nobody uses stops; FM asked anew
 
     // a place that shows this ability: where FM writes its word when it has none
     private sealed class Spot
@@ -41,7 +44,7 @@ internal static class TacticStars
         public int Tries; public float TryAt;                                   // how often its parts were looked for, and when they are again
         public VisualElement Root, In, Here; public TextElement Word, Tip;      // Here: ours in a bare one
         public Reading Of; public int Slot = -1;
-        public VisualElement Row; public string Key = "", Said;                // what we put there
+        public VisualElement Row; public string Key = "", Said; public bool Held;                // what we put there; Held: FM's word is out of sight
         public float Since = -1f, WhoseAt;
     }
     private sealed class Man
@@ -50,9 +53,9 @@ internal static class TacticStars
         public readonly TypedValue[] Spot = new TypedValue[2], Role = new TypedValue[2];                                  // in possession, out of it
         public readonly (double Lo, double Hi)[] Is = { (double.NaN, double.NaN), (double.NaN, double.NaN) };
         public readonly string[] Said = { "", "" };                            // the same in FM's words
-        public double Fm = double.NaN;
+        public double FmLo = double.NaN, Fm = double.NaN; public bool Noted;    // FM's own, the least and the most; Noted: ours is one of FM's own, from before
         public bool Whole => Slot >= 0 && Who != null && Spot.All(x => x != null) && Role.All(x => x != null);
-        public DealRule.Stars Stars => TacticStarsRule.Of(Is[0], Is[1]);
+        public string Key(int team) => TacticStarsRule.Key(team, ClubAsk.Record(Who).No, ClubAsk.Number(Spot[0]), ClubAsk.Number(Role[0]), ClubAsk.Number(Spot[1]), ClubAsk.Number(Role[1]), Is[0], Is[1]);
     }
     // the eleven of one tactic
     private sealed class Reading
@@ -61,7 +64,8 @@ internal static class TacticStars
         public Pulse Eleven, Roles, Stars;
         public List<Man> Men = new(); public Dictionary<int, DealRule.Stars> Figures = new();
         public bool Missing(int slot) => !Men.Exists(m => m.Slot == slot && TacticStarsRule.Known(m.Fm));       // FM's own figure
-        public bool New; public float Used, RowsAt = -100f; public int Heard;
+        public bool New; public float Used, RowsAt = -100f; public int Came, Heard, Rounds, Team = -1;      // Came: answers so far
+        public readonly List<(string Key, double Lo, double Hi)> Fms = new(); public int FmsAt;      // FM's own, to be noted once the places and roles have been read this often
     }
 
     private static readonly List<Spot> Spots = new();
@@ -69,13 +73,13 @@ internal static class TacticStars
     private static readonly List<Reading> Readings = new();
     private static readonly Dictionary<int, string> Words = new();             // FM's word for each number of half stars, as it gives them
     private static int _i, _errors, _lines, _loads, _readings;
-    private static float _checkAt = -1f, _sayAt = -1f; private static bool _checked; private static int _placed;
+    private static float _briskTill = -1f, _checkAt = -1f, _sayAt = -1f, _checkedAt = -100f; private static bool _checked; private static int _placed;
     private static VisualElement _page; private static float _searchAt = -1f, _faultAt = -100f; private static int _searches, _found, _opened;     // the page that is searched; when FM last had no figure in a place we know
 
     public static void NewSave()
     {
         foreach (var r in Readings) Stop(r);
-        Readings.Clear(); Spots.Clear(); Met.Clear(); _checkAt = _sayAt = _searchAt = -1f; _faultAt = -100f; _page = null; _check = null; _loads++;
+        Readings.Clear(); Spots.Clear(); Met.Clear(); _checkAt = _sayAt = _searchAt = -1f; _checkedAt = -100f; _faultAt = -100f; _page = null; _check = null; _loads++;
     }
 
     // ---- where it is shown --------------------------------------------------------------------------------------------------------
@@ -109,17 +113,18 @@ internal static class TacticStars
             if (Spots.Count >= Most) Forget(0);
         }
         Spots.Add(new Spot { At = at, Bare = cell, Pitch = !cell, Root = cell ? at : null });
+        _briskTill = Time.realtimeSinceStartup + 1.5f;
         return true;
     }
     private static void Forget(int i) { Met.Remove(Spots[i].At.Pointer); Spots.RemoveAt(i); }
 
-    // Tactics has opened: its markers are looked for by name too, and once a session FM's figures are compared with ours
+    // Tactics has opened: its markers are looked for by name too, and FM's figures are noted
     public static void Opened(VisualElement page)
     {
         if (page?.name != Page) return;
         float now = Time.realtimeSinceStartup;
-        _page = page; _searches = 0; _searchAt = now + 1f;
-        if (!_checked) _checkAt = now + 6f;
+        _page = page; _searches = 0; _searchAt = now + 1f; _briskTill = now + 1.5f;
+        if (now - _checkedAt > 30f) _checkAt = now + 3f;
     }
 
     // Markers the names didn't tell of; and, while FM has no figures, the table's cells, which FM leaves empty without a word to anybody.
@@ -160,8 +165,9 @@ internal static class TacticStars
         try
         {
             if (_searchAt > 0f && now > _searchAt) Search(now);
-            for (int n = Math.Min(AFrame, Spots.Count); n > 0; n--) { if (_i >= Spots.Count) _i = 0; Look(Spots[_i++], now); }
+            for (int n = Math.Min(now < _briskTill ? Brisk : AFrame, Spots.Count); n > 0; n--) { if (_i >= Spots.Count) _i = 0; Look(Spots[_i++], now); }
             if (_checkAt > 0f && now > _checkAt) Check(now);
+            if (_keepAt > 0f && now > _keepAt) Keep();
             if (_sayAt > 0f && now > _sayAt) Tell(now);
             if (Readings.Count == 0) return;
             long until = Idle.ForPage(1.0);
@@ -174,7 +180,7 @@ internal static class TacticStars
 
     private static void Look(Spot s, float now)
     {
-        if (s.At.panel == null) { s.Since = -1f; return; }                    // FM keeps a page it left, and brings it back
+        if (s.At.panel == null) { s.Since = -1f; s.TryAt = 0f; return; }      // FM keeps a page it left, and brings it back
         if (s.Bare) { LookBare(s, now); return; }
         if (s.In == null)
         {
@@ -192,15 +198,24 @@ internal static class TacticStars
         }
         if (s.Word.panel == null || !Seen(s.Word)) { s.Since = -1f; s.WhoseAt = 0f; if (s.Row != null) Clear(s); return; }
         if (s.Since < 0f) s.Since = now;
-        // a page that opens may show it for a moment; once the eleven are known there is nothing to wait for
-        if (s.Of == null && now - s.Since < Sure && !Readings.Exists(r => r.Figures.Count > 0)) return;
         if (now >= s.WhoseAt) { s.WhoseAt = now + Again; Whose(s, s.Word, now); }
-        if (s.Of == null) { if (s.Row != null) Clear(s); return; }
+        if (s.Of == null) { if (s.Row != null) Clear(s); Hold(s, false); return; }
         s.Of.Used = now; Fault(now);
-        if (s.Of.Figures.TryGetValue(s.Slot, out var stars) && stars.Known) Show(s, stars); else if (s.Row != null) Clear(s);
+        bool read = s.Of.Figures.TryGetValue(s.Slot, out var stars);
+        if (stars.Known) { Show(s, stars); return; }
+        if (s.Row != null) Clear(s);
+        Hold(s, !read && now - s.Since < Hush);
     }
 
-    private static void Fault(float now) { _faultAt = now; if (_searchAt < 0f) _searchAt = now; }
+    private static void Fault(float now) { if (_searchAt < 0f || now - _faultAt > 3f) _searchAt = now; _faultAt = now; }      // the table's cells at once, when it is new
+
+    // FM's word out of sight, where our stars stand and while they are read: "Unknown" isn't to flash up before them (Nathan 25 Dec 18:34,
+    // on 0.33: "The stars didn't show initially but soon did - maybe half a second")
+    private static void Hold(Spot s, bool on)
+    {
+        if (s.Held == on || s.Word == null) return;
+        s.Held = on; s.Word.style.color = on ? Color.clear : new StyleColor(StyleKeyword.Null);
+    }
 
     // whose ability stands there: the tactic, and the place in it
     private static void Whose(Spot s, VisualElement at, float now)
@@ -216,21 +231,26 @@ internal static class TacticStars
     private static void LookBare(Spot s, float now)
     {
         if (now < s.TryAt) return;
-        s.TryAt = now + 0.1f;
+        s.TryAt = now + (now < _briskTill ? 0.03f : 0.1f);
         if (!Seen(s.Root) || !s.Pitch && !s.Told && s.Row == null && now - _faultAt > 3f) { s.Since = -1f; return; }
         TextElement word = null; VisualElement room = null; bool drawn = Drawn(s.Root, ref word, ref room);
         int slot = drawn ? s.Slot : Slot(s.Root);
         if (slot != s.Slot || drawn) { s.Since = -1f; s.WhoseAt = 0f; s.Slot = slot; if (s.Row != null) Clear(s); }      // FM's own; or scrolled, sorted: somebody else's now
         if (drawn) { s.TryAt = now + 0.4f; return; }
         if (s.Since < 0f) s.Since = now;
-        if (s.Of == null && now - s.Since < Sure && !Readings.Exists(r => r.Figures.Count > 0)) return;
+        if (s.Of == null && now - s.Since < (word != null ? 0f : 0.2f) && now - _faultAt > 3f) return;      // empty as the page opens
         if (now >= s.WhoseAt) { s.WhoseAt = now + Again; Whose(s, s.Root, now); }
-        if (s.Of == null) { if (s.Row != null) Clear(s); return; }
+        if (s.Word?.Pointer != word?.Pointer) { Hold(s, false); s.Word = word; }
+        if (s.Of == null) { if (s.Row != null) Clear(s); Hold(s, false); return; }
         if (s.Pitch || s.Told || now - _faultAt < 3f) s.Of.Used = now;
-        s.Of.Figures.TryGetValue(s.Slot, out var stars);
-        if (!TacticStarsRule.Fills(s.Of.Missing(s.Slot), stars.Known, now - s.Since)) { if (s.Row != null) Clear(s); return; }
+        bool read = s.Of.Figures.TryGetValue(s.Slot, out var stars);
+        if (!TacticStarsRule.Fills(s.Of.Missing(s.Slot), stars.Known, now - s.Since, word != null || Spots.Exists(x => x.Word != null && x.Since > 0f && x.Slot == s.Slot && x.Of == s.Of)))
+        {
+            if (s.Row != null) Clear(s);
+            Hold(s, (!read || stars.Known) && now - s.Since < Hush); return;
+        }
         Fault(now);
-        if (s.Word?.Pointer != word?.Pointer) { if (s.Word != null) s.Word.style.color = new StyleColor(StyleKeyword.Null); s.Word = word; if (word != null) word.style.color = Color.clear; }
+        Hold(s, true);
         if (s.Row != null && s.Key == stars.Key) return;
         s.Row?.RemoveFromHierarchy();
         s.Here ??= Place(s, room ?? word); if (s.Here == null) { s.Row = null; return; }
@@ -294,7 +314,7 @@ internal static class TacticStars
         if (s.Row == null || s.Key != stars.Key)
         {
             s.Row?.RemoveFromHierarchy();
-            s.Word.style.color = Color.clear;                                   // the word stays FM's to write and to hide
+            Hold(s, true);                                                      // the word stays FM's to write and to hide
             s.Row = DealView.Stars(s.Word, stars); s.Key = stars.Key;
         }
         // the column's hover text says the same in one word, and is as empty
@@ -303,7 +323,7 @@ internal static class TacticStars
     private static void Clear(Spot s)
     {
         s.Row.RemoveFromHierarchy(); s.Row = null; s.Key = "";
-        if (s.Word != null) s.Word.style.color = new StyleColor(StyleKeyword.Null);
+        Hold(s, false);
         if (s.Bare) { s.Word = null; s.Here?.RemoveFromHierarchy(); s.Here = null; }      // placed afresh next time
         if (s.Said != null && s.Tip != null && s.Tip.text == s.Said) s.Tip.text = "";
         s.Said = null;
@@ -316,7 +336,8 @@ internal static class TacticStars
     {
         foreach (var r in Readings) try { if (r.Tactic.Equals(tactic)) return r; } catch { }
         if (Readings.Count >= 4) { var old = Readings.OrderBy(r => r.Used).First(); Stop(old); foreach (var s in Spots) if (s.Of == old) s.Of = null; Readings.Remove(old); }
-        var made = new Reading { Tactic = tactic, Used = now, At = Names(("tactic", tactic), ("team", Fm.Rewrap(Fm.Context(at, "team", out _, true)) ?? ClubOurs.Team)) };
+        var team = Fm.Rewrap(Fm.Context(at, "team", out _, true)) ?? ClubOurs.Team;
+        var made = new Reading { Tactic = tactic, Used = now, Team = ClubAsk.Record(team).No, At = Names(("tactic", tactic), ("team", team)) };
         Readings.Add(made); return made;
     }
 
@@ -341,14 +362,35 @@ internal static class TacticStars
         long mark = (long)(now * 10);
         r.Eleven.Tick(now, until, mark, "", true);
         r.Roles?.Tick(now, until, mark, "", true);
+        if (r.New) r.Fms.Clear();
         if (r.New && r.Roles.Rounds > 0 && r.Men.Any(m => m.Whole)) { r.New = false; Ask(r); }      // an empty place has nobody to ask for
         r.Stars?.Tick(now, until, mark, "", true);
-        if (r.Stars == null || r.Stars.Rounds == 0 || r.Stars.Version == r.Heard) return;
-        r.Heard = r.Stars.Version;
+        // FM's own is noted under the roles it goes with: a role may have been changed that hasn't been read yet, so they are read again first
+        if (r.Fms.Count > 0)
+        {
+            if (r.Roles.Rounds < r.FmsAt) r.Roles.Hurry();
+            else { foreach (var (key, lo, hi) in r.Fms) if (Own.Note(key, lo, hi)) _keepAt = now + 2f; r.Fms.Clear(); }
+        }
+        // each as it is answered: a round ends only after FM has had its time for the figures it has lost
+        if (r.Stars == null || r.Came == r.Heard && r.Stars.Rounds == r.Rounds) return;
+        r.Heard = r.Came; r.Rounds = r.Stars.Rounds;
         var all = new Dictionary<int, DealRule.Stars>();
         foreach (var m in r.Men)
         {
-            if (m.Whole) all[m.Slot] = m.Stars;
+            if (m.Whole)
+            {
+                var ours = TacticStarsRule.Of(m.Is[0], m.Is[1]); m.Noted = false;
+                if (ours.Known)
+                {
+                    string key = m.Key(r.Team);
+                    if (key != null && TacticStarsRule.Known(m.Fm) && TacticStarsRule.Known(m.FmLo))
+                    {
+                        if (!Own.Has(key, m.FmLo, m.Fm) && !r.Fms.Exists(x => x.Key == key)) { r.Fms.Add((key, m.FmLo, m.Fm)); r.FmsAt = r.Roles.Rounds + 2; }
+                    }
+                    else if (key != null && Own.Of(key) is { Known: true } fms) { ours = fms; m.Noted = true; }
+                }
+                if (ours.Known || r.Rounds > 0) all[m.Slot] = ours; else if (r.Figures.TryGetValue(m.Slot, out var was)) all[m.Slot] = was;      // not all of theirs yet
+            }
             for (int k = 0; k < 2; k++) if (m.Said[k] != "" && TacticStarsRule.Known(m.Is[k].Hi)) Words[(int)m.Is[k].Hi] = m.Said[k];
         }
         r.Figures = all;
@@ -361,7 +403,7 @@ internal static class TacticStars
     private static void Rows(Reading r, List<TypedValue> rows, float now)
     {
         if (rows.Count == 0 || rows.Count == r.Men.Count && r.Roles != null && now - r.RowsAt < 20f) return;
-        r.RowsAt = now; r.Roles?.End(); r.New = false;
+        r.RowsAt = now; r.Roles?.End(); r.New = false; r.Fms.Clear();
         var men = rows.Select(x => new Man { Row = x }).ToList(); r.Men = men;
         var p = r.Roles = Asks("their places and roles", r);
         foreach (var m in men)
@@ -380,24 +422,47 @@ internal static class TacticStars
 
     private static void Ask(Reading r)
     {
-        r.Stars?.End(); r.Heard = 0;
+        r.Stars?.End(); r.Rounds = 0;
         var p = r.Stars = Asks("their abilities", r);
         foreach (var m in r.Men.Where(m => m.Whole))
         {
-            m.Fm = double.NaN;
+            m.Fm = m.FmLo = double.NaN;
             for (int k = 0; k < 2; k++)
             {
                 int side = k; m.Is[side] = (double.NaN, double.NaN); m.Said[side] = "";
                 var at = Names(("tactic", r.Tactic), ("person", m.Who), ("positionmask", m.Spot[side]), ("rolemask", m.Role[side]));
-                p.Num(r.Tactic, "PlayerContextRoleAbility.MinValue", x => m.Is[side].Lo = x, at);
-                p.Num(r.Tactic, "PlayerContextRoleAbility.MaxValue", x => m.Is[side].Hi = x, at);
-                p.Text(r.Tactic, "PlayerContextRoleAbilityRatingString", w => m.Said[side] = w, at);
+                p.Num(r.Tactic, "PlayerContextRoleAbility.MinValue", x => { m.Is[side].Lo = x; r.Came++; }, at);
+                p.Num(r.Tactic, "PlayerContextRoleAbility.MaxValue", x => { m.Is[side].Hi = x; r.Came++; }, at);
+                p.Text(r.Tactic, "PlayerContextRoleAbilityRatingString", w => { m.Said[side] = w; r.Came++; }, at);
             }
-            p.Num(r.Tactic, "PlayerContextTacticAbility.MaxValue", x => m.Fm = x, Names(("tactic", r.Tactic), ("teamselectionindex", TypedValue.Create(m.Slot))));
+            var own = Names(("tactic", r.Tactic), ("teamselectionindex", TypedValue.Create(m.Slot)));
+            p.Num(r.Tactic, "PlayerContextTacticAbility.MinValue", x => { m.FmLo = x; r.Came++; }, own);
+            p.Num(r.Tactic, "PlayerContextTacticAbility.MaxValue", x => { m.Fm = x; r.Came++; }, own);
         }
     }
 
-    private static void Stop(Reading r) { r.Eleven?.End(); r.Roles?.End(); r.Stars?.End(); r.Eleven = r.Roles = r.Stars = null; r.New = false; }
+    private static void Stop(Reading r) { r.Eleven?.End(); r.Roles?.End(); r.Stars?.End(); r.Eleven = r.Roles = r.Stars = null; r.New = false; r.Fms.Clear(); }
+
+    // ---- FM's own figures, as it had them ---------------------------------------------------------------------------------------------
+
+    private static TacticStarsRule.Recall _own; private static float _keepAt = -1f;
+    private static string Kept => Path.Combine(Out.Dir, "tacticstars.txt");
+    private static TacticStarsRule.Recall Own
+    {
+        get
+        {
+            if (_own != null) return _own;
+            try { _own = File.Exists(Kept) ? TacticStarsRule.Recall.Read(File.ReadAllText(Kept)) : new(); }
+            catch (Exception e) { _own = new(); Out.Line($"{Part}: FM's figures from before not read: {Settings.FirstLine(e.Message)}"); }
+            return _own;
+        }
+    }
+    // Away from the game's thread. The file is whole or not there: it gets its name once it is written
+    private static void Keep()
+    {
+        _keepAt = -1f; string text = Own.Write(), to = Kept;
+        Task.Run(() => { try { File.WriteAllText(to + ".part", text); File.Move(to + ".part", to, true); } catch (Exception e) { Out.Line($"{Part}: FM's figures not kept: {Settings.FirstLine(e.Message)}"); } });
+    }
 
     // ---- the log --------------------------------------------------------------------------------------------------------------------
 
@@ -408,12 +473,12 @@ internal static class TacticStars
         var cells = Spots.Where(s => !s.Pitch && s.At.panel != null && Seen(s.Root)).ToList();
         _sayAt = now + 120f;
         var r = up.Select(s => s.Of).FirstOrDefault(x => x != null);
-        if (_lines++ < 40) Out.Line($"{Part}: FM has no ability in {up.Count} places after {_loads} loading screens; {up.Count(s => s.Row != null)} show it from the two roles{(up.All(s => s.Row != null) ? "" : " (of the others " + string.Join(", ", up.Where(s => s.Row == null).Select(Why).GroupBy(w => w).Select(g => $"{g.Count()} {g.Key}")) + ")")}"
+        if (_lines++ < 40) Out.Line($"{Part}: FM has no ability in {up.Count} places after {_loads} loading screens; {up.Count(s => s.Row != null)} show it from the two roles, {(up.Select(s => s.Of).FirstOrDefault(x => x != null)?.Men.Count(m => m.Noted) ?? 0)} of the eleven as FM had it before{(up.All(s => s.Row != null) ? "" : " (of the others " + string.Join(", ", up.Where(s => s.Row == null).Select(Why).GroupBy(w => w).Select(g => $"{g.Count()} {g.Key}")) + ")")}"
             + $"; the table: {cells.Count} cells, {cells.Count(s => s.Row != null)} show it, {cells.Count(s => s.Row == null && s.Since > 0f && s.Of?.Figures.ContainsKey(s.Slot) == true)} of the eleven's empty, {cells.Count(s => s.Slot < 0)} without a place; {_searches} searches, {_found} found by them"
             + $"; the eleven, in and out of possession > shown (FM's): {(r == null ? "not read" : Men(r))}; against FM's own: {(r == null ? "-" : Against(r))}");
     }
     private static string Why(Spot s) => s.Slot < 0 ? "without a place" : s.Of == null ? "without a tactic" : !s.Of.Figures.ContainsKey(s.Slot) ? "not read" : "without the two";
-    private static string Men(Reading r) => string.Join(", ", r.Men.Select(m => $"{TacticStarsRule.Say(m.Is[0].Hi)} {TacticStarsRule.Say(m.Is[1].Hi)} > {TacticStarsRule.Say(TacticStarsRule.Both(m.Is[0].Hi, m.Is[1].Hi))} ({TacticStarsRule.Say(m.Fm)})"));
+    private static string Men(Reading r) => string.Join(", ", r.Men.Select(m => $"{TacticStarsRule.Say(m.Is[0].Hi)} {TacticStarsRule.Say(m.Is[1].Hi)} > {TacticStarsRule.Say(TacticStarsRule.Both(m.Is[0].Hi, m.Is[1].Hi))} ({TacticStarsRule.Say(m.Fm)}{(m.Noted ? ", before " + TacticStarsRule.Say(Own.Half(m.Key(r.Team))) : "")})"));
     private static string Against(Reading r) => TacticStarsRule.Compare(r.Men.Select(m => (m.Fm, TacticStarsRule.Both(m.Is[0].Hi, m.Is[1].Hi))).ToList());
 
     private static Reading _check;
@@ -428,9 +493,11 @@ internal static class TacticStars
         }
         if (_check.Stars is { Rounds: > 0 })
         {
-            _checked = true; Out.Line($"{Part}: FM's ability in the tactic and the average of the two roles: {Against(_check)}; the eleven, in and out of possession > ours (FM's): {Men(_check)}");
+            _checkedAt = now;
+            if (!_checked) Out.Line($"{Part}: FM's ability in the tactic and the average of the two roles: {Against(_check)}; the eleven, in and out of possession > ours (FM's): {Men(_check)}; {Own.Count} of FM's own noted in all");
+            _checked = true;
         }
-        else if (now < _checkAt + 6f && Readings.Contains(_check)) { _check.Used = now; return; }
+        else if (now < _checkAt + 8f && Readings.Contains(_check)) { _check.Used = now; return; }
         else if (_lines++ < 40) Out.Line($"{Part}: the eleven could not be read to compare ({_check.Men.Count} men, {_check.Men.Count(m => m.Whole)} with places and roles)");
         _check = null; _checkAt = -1f;
     }
