@@ -1,3 +1,4 @@
+using System;
 using Outlier;
 using Xunit;
 using static Outlier.TipRule;
@@ -66,4 +67,38 @@ public class TipRuleTests
     [InlineData(40, false)]
     [InlineData(200, false)]
     public void AHintOpensAroundItsGraph(float x, bool open) => Assert.Equal(open, Over(x, 82, 162));
+
+    // the data panel of the player page and pages like it, at any place: the tip about a slice or a row never lies on the panel, nor off the page
+    [Theory]
+    [InlineData(300, 100, 1000, 350)]
+    [InlineData(300, 660, 1000, 930)]
+    [InlineData(8, 40, 420, 940)]
+    [InlineData(1700, 40, 2240, 940)]
+    [InlineData(900, 300, 1800, 600)]
+    public void ATipAboutASliceIsClearOfItsPanel(float l, float t, float r, float b)
+    {
+        foreach (float x in new[] { l + 60, (l + r) / 2, r - 60 })
+        {
+            var at = Clear(l, t, r, b, x, (t + b) / 2, W, H);
+            Assert.NotNull(at);
+            var box = Box(at.Value, Slim, Low);
+            Assert.False(Meets(box, l, t, r, b));
+            Assert.True(box.L >= Edge - 0.1f && box.R <= W - Edge + 0.1f && box.T >= Edge - 0.1f && box.B <= H - Edge + 0.1f, box.ToString());
+        }
+    }
+
+    [Fact]
+    public void WithoutRoomRoundThePanelItGoesWithTheMouse() => Assert.Null(Clear(100, 60, 2200, 900, 500, 400, W, H));
+
+    [Theory]
+    [InlineData(400, 300, 90)]
+    [InlineData(2150, 300, 90)]
+    [InlineData(1200, 60, 40)]
+    [InlineData(1200, 900, 40)]
+    public void ATipAboutAPizzaIsClearOfIt(float x, float y, float r)
+    {
+        var box = Box(Beside(x, y, r, W, H)!.Value, Slim, Low);
+        Assert.False(Meets(box, x - r, y - r, x + r, y + r));
+        Assert.True(box.L >= Edge && box.R <= W - Edge && box.T >= Edge && box.B <= H - Edge);
+    }
 }

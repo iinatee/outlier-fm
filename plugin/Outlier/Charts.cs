@@ -61,10 +61,8 @@ internal static class Charts
     private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
 
     private static Color Disc => Hex(Olr.Well);     // centre hub + gaps (--olr-deep)
-    private static Color Track => Hex(Olr.Bar);
     private static Color Even => Hex(Olr.Mute);     // FM grades it neither better nor worse
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
-    private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
     // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
     // "I want these colours used for the data hub"), on the stat's place between the
@@ -121,6 +119,7 @@ internal static class Charts
             if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
+            Lights(__instance);
             Log(__instance, c);
             // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
             // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
@@ -804,14 +803,15 @@ internal static class Charts
         p.Arc(centre, R + 2f, Angle.Degrees(0), Angle.Degrees(360));
         p.Fill();
 
+        float Mid(int i) => axes != null && axes.Count == c.N
+            ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
+            : -90f + i * 2 * half;
+        WheelGround.Draw(new ClubView.Pen(p), centre.x, centre.y, R, c.N, Mid(0) + 90f - half, r0);
+
         for (int i = 0; i < c.N; i++)
         {
-            float mid = axes != null && axes.Count == c.N
-                ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
-                : -90f + i * 2 * half;
-            float a0 = mid - half + gap, a1 = mid + half - gap;
+            float mid = Mid(i), a0 = mid - half + gap, a1 = mid + half - gap;
 
-            Sector(p, centre, r0, R, a0, a1, Track);
             Sector(p, centre, r0, r0 + (R - r0) * Mathf.Max(c.Len[i], 0.04f), a0, a1, c.Fill[i]);
 
             if (!float.IsNaN(c.Avg[i]))
@@ -823,12 +823,6 @@ internal static class Charts
                 p.Stroke();
             }
         }
-
-        p.strokeColor = Ring;
-        p.lineWidth = 1f;
-        p.BeginPath();
-        p.Arc(centre, R + 1.5f, Angle.Degrees(0), Angle.Degrees(360));
-        p.Stroke();
 
         p.fillColor = Disc;
         p.BeginPath();
@@ -849,6 +843,43 @@ internal static class Charts
     // ---- hover tip (Nathan 13 Dec 20:05) ---------------------------------------
 
     private static readonly HashSet<IntPtr> Tipped = new();
+
+    // FM prints each value round its wheel, so there is no tip, only the light on the slice (Nathan 25 Dec 2026 16:10). Asked for as the wheel
+    // is drawn: the tips let go of one that has left the page, and FM draws it again when it is back.
+    private static void Lights(FMSpiderChart chart)
+    {
+        if (Tip.Has(chart)) return;
+        var glow = new Glow(); var keep = new List<object>();
+        glow.Slices(chart, () => PieOf(chart), keep);
+        Tip.Add(chart, (lp, _) =>
+        {
+            GC.KeepAlive(keep);
+            var pie = PerfTable.Is(chart) || Projection.Owns(chart) ? null : PieOf(chart);
+            int i = pie?.At(lp.x, lp.y) ?? -1;
+            return i < 0 ? null : glow.Of(new Tip.Info { Quiet = true }, pie.Keys[i]);
+        });
+    }
+
+    // its slices as Draw lays them out
+    private static Pie PieOf(FMSpiderChart chart)
+    {
+        if (!Seen.TryGetValue(chart.Pointer, out var c) || c.N < 1) return null;
+        var (centre, R) = Frame(chart);
+        if (R < 6) return null;
+        float r0 = Mathf.Max(3f, R * 0.12f), half = 180f / c.N;
+        var axes = chart.m_axisDirections;
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : new Orient();
+        float Mid(int i) => axes != null && axes.Count == c.N ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg : -90f + i * 2 * half;
+        // where FM's axes run the other way round, so do the slices
+        bool back = c.N > 2 && Mathf.DeltaAngle(Mid(0), Mid(1)) < 0;
+        int At(int k) => back ? (c.N - k) % c.N : k;
+        return new Pie
+        {
+            X = centre.x, Y = centre.y, Core = r0, R = R, First = Mid(0) + 90f - half,
+            Keys = Enumerable.Range(0, c.N).Select(k => At(k).ToString()).ToArray(), Ink = Enumerable.Range(0, c.N).Select(k => KeyFindings.Rgb(c.Fill[At(k)])).ToArray(),
+            Reach = Enumerable.Range(0, c.N).Select(k => r0 + (R - r0) * Mathf.Max(c.Len[At(k)], 0.04f)).ToArray(),
+        };
+    }
 
     // The slice under the mouse, found the same way Draw lays the slices out.
     private static Tip.Info SpiderTip(FMSpiderChart chart, Vector2 lp)

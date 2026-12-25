@@ -62,13 +62,13 @@ internal static partial class MatchGrid
         if (most > 0) { l = l.Where(q => q.Value != "").Take(most).ToList(); if (l.Count % 2 == 1) l.RemoveAt(l.Count - 1); }
         if (l.Count == 0) { T(t, 12, h / 2 - 10, w - 24, k.Settled ? "No season stats yet" : "Loading", 13, Grey, false, 0); return; }
         if (season && k.Against != "") { T(t, 10, h - 36, w - 20, "Per 90 minutes", 12, Grey, false, 0); float fz = 12; while (fz > 10 && Wide(k.Against, fz) > w - 20) fz -= 0.5f; T(t, 10, h - 19, w - 20, ReportPlan.Within(k.Against, fz, w - 20, 1), fz, Grey, false, 0); h -= 36; }
-        float d = Math.Min(h - 72, w - 176), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
+        float d = Math.Min(h - 72, w - 176), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d, "man");
         for (int i = 0; i < l.Count; i++)
         {
             double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 9) * sx, py = cy + (d / 2 + 9) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -9 : 10;
             float room = al == 0 ? 150 : al < 0 ? w - px - 4 : px - 4, lx = al == 0 ? px - 75 : al < 0 ? px : 4; py = Math.Clamp(py, 17, h - 16); // a long name on two lines, in the middle of its place as the short ones are
             string what = l[i].What, rest = ""; if (Wide(what, 11.5f) > room && what.IndexOf(' ') is > 0 and var cut) { (what, rest) = (what[..cut], what[(cut + 1)..]); py = Math.Clamp(py - 7, 17, h - 30); }
-            T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, what, 12, Soft, false, al); if (rest != "") ReportPlan.Fit(t, lx, py + 13, room, rest, 12, Soft, false, al);
+            T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, what, 12, Soft, false, al).About("man", l[i].What); if (rest != "") ReportPlan.Fit(t, lx, py + 13, room, rest, 12, Soft, false, al).About("man", l[i].What);
         }
     }
 
@@ -79,7 +79,7 @@ internal static partial class MatchGrid
         T(t, sx, hy, 60, "Fewer", 12.5f, Grey); T(t, sx + sw - 60, hy, 60, "More", 12.5f, Grey, false, 1); T(t, w - 12 - rankW - 8 - valW, hy, valW, "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, "Rank", 12.5f, Grey, false, 1); y += HeadH + 20;
         for (int i = 0; i < l.Length; i++)
         {
-            var q = l[i]; var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh }); Hr(r, 0, 0, w - 24); float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = MatchStage.Pct(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Nought;
+            var q = l[i]; var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh }).About("man", q.Name); Hr(r, 0, 0, w - 24); float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = MatchStage.Pct(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Nought;
             T(r, 0, mid - 9.5f, nameW, q.Name, 13, Ink); var others = all.Where(z => z != m && !double.IsNaN(z.V[q.At])).Select(z => (float)(z.V[q.At] / most)).Distinct().ToArray(); float at = double.IsNaN(v) ? 0 : (float)(v / most);
             r.Add(new Bx { X = sx - 12, W = sw, H = rh, Sig = string.Join(",", others) + at + ink, Draw = p => { p.Line(5, mid, sw - 5, mid, Olr.Edge, 1, 1.2f); foreach (float o in others) p.Disc(5 + o * (sw - 10), mid, 1.9f, Olr.Mute, 0.8f); p.Disc(5 + at * (sw - 10), mid, 5.5f, ink, 1); } });
             ReportPlan.Fit(r, w - 24 - rankW - 8 - valW, mid - 9.5f, valW, MatchStage.Told(m, q), 13, told ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-", 13, ink, false, 1).Live = "r" + i;

@@ -128,7 +128,7 @@ internal static partial class HomePlan
         float foot = head == "" ? 0 : 58, d = Math.Min(h - foot - 84, w - 260), cx = w / 2, cy = HeadH + (h - foot) / 2;
         if (s.Count >= 3)
         {
-            Wheel(t, s, cx - d / 2, cy - d / 2, d);
+            Wheel(t, s, cx - d / 2, cy - d / 2, d, "compare");
             for (int i = 0; i < s.Count; i++)
             {
                 double a = i * 2 * Math.PI / s.Count; float px = cx + (d / 2 + 14) * (float)Math.Sin(a), py = cy - (d / 2 + 14) * (float)Math.Cos(a), sx = (float)Math.Sin(a);
@@ -138,7 +138,7 @@ internal static partial class HomePlan
                 py = Math.Clamp(py, HeadH + 21, cy + (h - foot) / 2 - 21);
                 if (al == 0) py += Math.Cos(a) > 0 ? -5 : 5;
                 T(t, lx, py - 19, room, v, 14.5f, White, true, al);
-                ReportPlan.Fit(t, lx, py, room, say, 12.5f, Soft, false, al);
+                ReportPlan.Fit(t, lx, py, room, say, 12.5f, Soft, false, al).About("compare", s[i].Label);
             }
         }
         if (head == "") return;

@@ -214,9 +214,10 @@ internal static class Compare
         var body = Row(_panel);
         body.style.alignItems = Align.Center;
         Head(body, _l, lt, true);
-        Piz(body, lt, _l, measures, P);
-        Table(body, measures, lt, rt, P);
-        Piz(body, rt, _r, measures, P);
+        var glow = new Glow();        // a measure's two slices and its row
+        Piz(body, lt, _l, measures, P, glow);
+        Table(body, measures, lt, rt, P, glow);
+        Piz(body, rt, _r, measures, P, glow);
         Head(body, _r, rt, false);
 
         try { _wait?.RemoveFromHierarchy(); } catch { }
@@ -255,7 +256,7 @@ internal static class Compare
         else Lbl(c, mins < League.MinMinutes ? "too few min" : "-", 13, Muted).style.marginTop = 4;
     }
 
-    private static void Piz(VisualElement body, League.Template t, Side s, List<int> measures, Func<League.Template, Side, int, int?> P)
+    private static void Piz(VisualElement body, League.Template t, Side s, List<int> measures, Func<League.Template, Side, int, int?> P, Glow glow)
     {
         var canvas = new VisualElement();
         canvas.style.width = 312; canvas.style.height = 206; canvas.style.flexShrink = 0;
@@ -265,10 +266,10 @@ internal static class Compare
         var idx = measures.Where(i => w.W[i] > 0).ToList();
         var slices = idx.Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
         Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f,
-            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t, s.Pool), t.Short, s.Pool.League, s.Pool.Ours, League.MinMinutes)));
+            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t, s.Pool), t.Short, s.Pool.League, s.Pool.Ours, League.MinMinutes)), glow: glow, panel: body);
     }
 
-    private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P)
+    private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P, Glow glow)
     {
         var t = new VisualElement();
         t.style.flexGrow = 1;
@@ -299,6 +300,7 @@ internal static class Compare
             r.style.height = 19; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(Olr.Lifted);
+            glow.Row(League.Measures[i].Label, r, () => new Tip.Info { Quiet = true });      // the row says it all itself
             var lcell = Cell(r, 60, Num(lv), 12.5f, lp != null ? Band(lp.Value) : lWins ? Text : Soft, TextAnchor.MiddleLeft);
             lcell.style.unityFontStyleAndWeight = lWins ? FontStyle.Bold : FontStyle.Normal;
             Edge(lcell, lWins, rWins, true);

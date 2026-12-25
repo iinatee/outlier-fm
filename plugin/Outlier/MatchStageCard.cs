@@ -100,12 +100,12 @@ internal static partial class MatchStage
     // A pizza with what each slice stands for written round it: name, value, how it compares (0 to 100)
     private static void Slices(Bx t, List<(string, string, int)> l, float cx, float cy, float d, float iw, float top, float bottom, bool live)
     {
-        HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.Item1, Value = q.Item3, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d);
+        HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.Item1, Value = q.Item3, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d, "man");
         for (int i = 0; i < l.Count; i++)
         {
             double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 14) * sx, py = cy + (d / 2 + 14) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -12 : 10;
             float room = al == 0 ? 200 : al < 0 ? iw - px - 8 : px - 8, lx = al == 0 ? px - 100 : al < 0 ? px : 8; py = Math.Clamp(py, top, bottom);
-            T(t, lx, py - 19, room, l[i].Item2, 15, White, true, al).Live = live ? "pv" + i : null; ReportPlan.Fit(t, lx, py, room, l[i].Item1, 12.5f, Soft, false, al);
+            T(t, lx, py - 19, room, l[i].Item2, 15, White, true, al).Live = live ? "pv" + i : null; ReportPlan.Fit(t, lx, py, room, l[i].Item1, 12.5f, Soft, false, al).About("man", l[i].Item1);
         }
     }
 
@@ -116,7 +116,7 @@ internal static partial class MatchStage
         T(t, sx, HeadH + 5, sw, "Fewer", 12, Mute); T(t, sx, HeadH + 5, sw, "More", 12, Mute, false, 1); T(t, iw - 16 - pctW - 8 - valW, HeadH + 5, valW, "Value", 12, Mute, false, 1); T(t, iw - 12 - pctW, HeadH + 5, pctW, "Rank", 12, Mute, false, 0);
         for (int i = 0; i < l.Length; i++)
         {
-            var q = l[i]; var r = t.Add(new Bx { Y = HeadH + head + i * rh, W = iw, H = rh }); if (i % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = Pct(all, m, q.At, q.Less), rank = Place(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Mute;
+            var q = l[i]; var r = t.Add(new Bx { Y = HeadH + head + i * rh, W = iw, H = rh }).About("man", q.Name); if (i % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = Pct(all, m, q.At, q.Less), rank = Place(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Mute;
             T(r, 16, mid - 10, nameW, q.Name, 14, Txt);
             var others = all.Where(z => z != m && !double.IsNaN(z.V[q.At])).Select(z => (float)(z.V[q.At] / most)).Distinct().ToArray(); float at = (float)(v / most);
             r.Add(new Bx { X = sx, W = sw, H = rh, Sig = string.Join(",", others) + at, Draw = p => { p.Line(6, mid, sw - 6, mid, Olr.Edge, 1, 1.5f); foreach (float o in others) p.Disc(6 + o * (sw - 12), mid, 3, Olr.Mute, 0.75f); if (told) { p.Line(6, mid, 6 + at * (sw - 12), mid, ink, 1, 3); p.Disc(6 + at * (sw - 12), mid, 6.5f, White, 1); } } });
