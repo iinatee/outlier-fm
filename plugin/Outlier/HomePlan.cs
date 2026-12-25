@@ -766,7 +766,7 @@ internal static partial class HomePlan
             X = x, Y = y, W = d, H = d, Sig = string.Join(";", len.Select((l, i) => $"{l:0.00},{ink[i]}")),
             Draw = p =>
             {
-                p.Disc(r, r, r, Olr.Well, 1);
+                WheelGround.Draw(p, r, r, r - 1.3f, n, 180f / n, core);
                 for (int i = 0; i < n; i++)
                 {
                     float q = core + (r - 1 - core) * Math.Max(len[i], 0.08f), a = i * 360f / n;
@@ -774,7 +774,6 @@ internal static partial class HomePlan
                     for (int k = 0; k <= 8; k++) { double g = (a - half + k * half / 4) * Math.PI / 180; v.Add(r + q * (float)Math.Sin(g)); v.Add(r - q * (float)Math.Cos(g)); }
                     p.Area(v.ToArray(), ink[i], 1);
                 }
-                p.Ring(r, r, r - 0.6f, Olr.Rule, 1, 1.2f);
             },
         });
     }

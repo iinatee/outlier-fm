@@ -59,7 +59,7 @@ internal static class KeyFindings
     internal static Color RowLine => Hex(Olr.Bar);   // between rows: just enough to follow one across
     internal static Color Divide => Hex(Olr.Lifted);    // between the parts of a screen that stand side by side
     internal static Color Text => Hex(Olr.Text); internal static Color Soft => Hex(Olr.Soft); internal static Color Muted => Hex(Olr.Mute);
-    internal static Color Track => Hex(Olr.Bar); internal static Color Pop => Hex(0xFF5FAE); internal static Color Dot => Hex(Olr.Mute);
+    internal static Color Track => Hex(Olr.Rule); internal static Color Pop => Hex(0xFF5FAE); internal static Color Dot => Hex(Olr.Mute);
 
     // ---- model --------------------------------------------------------------
     internal sealed class Stat
@@ -2060,10 +2060,10 @@ internal static class KeyFindings
         var noAvg = stats.Select(s => s.OwnAvg).ToArray();   // third review: FM gave no average: no arc (it sat on the value)
         Paint(canvas, (p, rect) =>
         {
+            WheelGround.Draw(new ClubView.Pen(p), c.x, c.y, R, n, 0f, r0);
             for (int i = 0; i < n; i++)
             {
                 float a0 = -90 + i * step + gap, a1 = -90 + (i + 1) * step - gap;
-                Sector(p, c, r0, R, a0, a1, Track);
                 Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ts[i], 0.03f), a0, a1, Charts.Band(ts[i]));
                 if (noAvg[i]) continue;
                 p.strokeColor = new Color(1, 1, 1, 0.92f);

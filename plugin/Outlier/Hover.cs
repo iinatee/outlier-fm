@@ -42,7 +42,7 @@ internal static class Hover
 
     private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
     private static readonly Color Banded = new(157 / 255f, 185 / 255f, 218 / 255f, 0.075f);   // as .olr-ov-band
-    private static Color Deep => Hex(Olr.Well); private static Color Rule => Hex(Olr.Edge); private static Color Soft => Hex(Olr.Soft); private static Color Muted => Hex(Olr.Mute); private static Color Text => Hex(Olr.Text); private static Color Track => Hex(Olr.Bar);
+    private static Color Deep => Hex(Olr.Well); private static Color Rule => Hex(Olr.Edge); private static Color Soft => Hex(Olr.Soft); private static Color Muted => Hex(Olr.Mute); private static Color Text => Hex(Olr.Text); private static Color Track => Hex(Olr.Rule);
     private static Color Band(int p) => Hex(Scale.Band(p));
 
     public static void Install(Harmony h)
@@ -980,10 +980,10 @@ internal static class Hover
             try
             {
                 var p = ctx.painter2D;
+                WheelGround.Draw(new ClubView.Pen(p), c.x, c.y, R, n, 0f, r0);
                 for (int i = 0; i < n; i++)
                 {
                     float a0 = -90 + i * step + 0.8f, a1 = -90 + (i + 1) * step - 0.8f;
-                    Sector(p, c, r0, R, a0, a1, Track);
                     if (slices[i].P == null) continue;      // no figure: no wedge, not a red one
                     Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ps[i], 3) / 100f, a0, a1, Band(ps[i]));
                 }

@@ -546,7 +546,7 @@ internal static class ReportPlan
         if (points.Count > 0) t.Add(new Bx { X = left, Y = HeadH, W = iw - left, H = h - 2 - HeadH, TipTitle = head != "" ? head : title, Tip = points.Select(p => ("", p)).ToList() });
     }
 
-    private const uint Hollow = Olr.Well, Rim = Olr.Rule;
+    private const uint Hollow = WheelGround.Ground;
     private static void Wheel(Bx t, List<Spoke> s, float x, float y, float w, float h)
     {
         int n = s.Count;
@@ -569,7 +569,7 @@ internal static class ReportPlan
         var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = string.Join(";", len.Select((l, i) => $"{l:0.000},{avg[i]:0.000},{ink[i]}")) });
         b.Draw = p =>
         {
-            p.Disc(cx, cy, R, Hollow, 1); p.Ring(cx, cy, R + 0.5f, Rim, 1, 1.2f);
+            WheelGround.Draw(p, cx, cy, R, n, step / 2, core);
             for (int i = 0; i < n; i++)
             {
                 var v = Slice(i, At(len[i]));

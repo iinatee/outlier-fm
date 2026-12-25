@@ -61,10 +61,8 @@ internal static class Charts
     private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
 
     private static Color Disc => Hex(Olr.Well);     // centre hub + gaps (--olr-deep)
-    private static Color Track => Hex(Olr.Bar);
     private static Color Even => Hex(Olr.Mute);     // FM grades it neither better nor worse
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
-    private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
     // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
     // "I want these colours used for the data hub"), on the stat's place between the
@@ -804,14 +802,15 @@ internal static class Charts
         p.Arc(centre, R + 2f, Angle.Degrees(0), Angle.Degrees(360));
         p.Fill();
 
+        float Mid(int i) => axes != null && axes.Count == c.N
+            ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
+            : -90f + i * 2 * half;
+        WheelGround.Draw(new ClubView.Pen(p), centre.x, centre.y, R, c.N, Mid(0) + 90f - half, r0);
+
         for (int i = 0; i < c.N; i++)
         {
-            float mid = axes != null && axes.Count == c.N
-                ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
-                : -90f + i * 2 * half;
-            float a0 = mid - half + gap, a1 = mid + half - gap;
+            float mid = Mid(i), a0 = mid - half + gap, a1 = mid + half - gap;
 
-            Sector(p, centre, r0, R, a0, a1, Track);
             Sector(p, centre, r0, r0 + (R - r0) * Mathf.Max(c.Len[i], 0.04f), a0, a1, c.Fill[i]);
 
             if (!float.IsNaN(c.Avg[i]))
@@ -823,12 +822,6 @@ internal static class Charts
                 p.Stroke();
             }
         }
-
-        p.strokeColor = Ring;
-        p.lineWidth = 1f;
-        p.BeginPath();
-        p.Arc(centre, R + 1.5f, Angle.Degrees(0), Angle.Degrees(360));
-        p.Stroke();
 
         p.fillColor = Disc;
         p.BeginPath();

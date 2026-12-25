@@ -293,14 +293,14 @@ internal static class RecruitDraw
             X = x, Y = y, W = w, H = h, Sig = string.Join(",", at.Select(i => $"{i}:{p.Pct[i]}/{(line ? ours.Pct[i] : -1)}")) + Scale.Band(20) + Scale.Band(90),
             Draw = d =>
             {
+                WheelGround.Draw(d, c.x, c.y, r, n, 0f, hub);
                 for (int i = 0; i < n; i++)
                 {
                     float a = -90 + step * i, b = a + step;
-                    d.Area(Slice(c.x, c.y, r, a, b), Olr.Bar, 1);
                     int v = p.Pct[at[i]];
                     if (v >= 0) d.Area(Slice(c.x, c.y, Reach(v), a, b), Scale.Band(v), 1);
                 }
-                for (int i = 0; i < n; i++) { float a = (-90 + step * i) * MathF.PI / 180; d.Line(c.x, c.y, c.x + r * MathF.Cos(a), c.y + r * MathF.Sin(a), Tile, 1, 2); }
+                for (int i = 0; i < n; i++) { float a = (-90 + step * i) * MathF.PI / 180; d.Line(c.x, c.y, c.x + r * MathF.Cos(a), c.y + r * MathF.Sin(a), WheelGround.Split, 1, 1.5f); }
                 if (line) for (int i = 0; i < n; i++) if (ours.Pct[at[i]] >= 0) d.Path(Arc(c.x, c.y, Reach(ours.Pct[at[i]]), -90 + step * i + 1, -90 + step * (i + 1) - 1), White, 1, 2.2f);
                 d.Disc(c.x, c.y, 7, Deep, 1);
             },
