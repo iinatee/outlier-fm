@@ -94,7 +94,7 @@ internal static partial class MatchGrid
             }
             return;
         }
-        var t = Graph(page, "live", x, y, w, h, "Live match", f.Grid.Large ? Latest(f.Now) : null); if (f.Grid.Large && t.Kids[^1].Live != null) t.Kids[^1].W = w - 270; float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - Sizer(t, w, 3.6f, f.Grid.Large) - 14 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
+        var t = Graph(page, "live", x, y, w, h, "Live match", f.Grid.On >= 1 ? Latest(f.Now) : null); if (f.Grid.On >= 1 && t.Kids[^1].Live != null) t.Kids[^1].W = w - 270; float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - Sizer(t, w, 3.6f, f.Grid.Large) - 14 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
         t.Kids.InsertRange(0, new[] { new Bx { W = jw, H = hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { Y = hy, W = hx, H = jh - hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { X = hx + hw, Y = hy, W = jw - hx - hw, H = jh - hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { X = hx, Y = hy + hh, W = hw, H = jh - hy - hh, Fill = Back, FillA = BackA } });
     }
 

@@ -75,12 +75,74 @@ public class MatchGridTests
     {
         foreach (bool sums in new[] { false, true })
         {
-            var f = MatchStages.Late(); f.Grid.Totals = sums; Assert.Contains(All(MatchGrid.Build(f, w, h)), k => k.Do == "live:large"); f.Grid.Large = true; var page = MatchGrid.Build(f, w, h); Lives("large", page);
+            var f = MatchStages.Late(); f.Grid.Totals = sums; Assert.Contains(All(MatchGrid.Build(f, w, h)), k => k.Do == "live:large"); f.Grid.Large = true; f.Grid.On = 1; var page = MatchGrid.Build(f, w, h); Lives("large", page);
             var t = page.Kids.Find(k => k.Key == "live"); Inside("large", t, t.W, t.H); foreach (string k in MatchGrid.Under) { Assert.Null(page.Kids.Find(q => q.Key == k).Kids); var (x, y, a, b) = MatchGrid.Place(k, w, h); Check(x >= t.X && y >= t.Y && x + a <= t.X + t.W && y + b <= t.Y + t.H, $"{k} isn't covered"); }
             foreach (var o in page.Kids.Where(k => k != t && k.W > 0 && k.W < w - 1)) Check(!Cross(t, o), $"live on {o.Key}"); Assert.Contains(All(t), k => k.Do == "live:small"); Assert.Contains(All(t), k => k.Do == (sums ? "live:match" : "live:stats"));
-            var (px, py, pw, ph) = MatchGrid.Hole(w, h, true); var small = MatchGrid.Hole(w, h); Check(pw > 1.8f * small.W && px >= t.X && py >= t.Y && px + pw <= t.X + t.W && py + ph <= t.Y + t.H, "the pitch isn't in its panel"); Check(Math.Abs(pw / ph - 418 / 271f) < 0.02f, "the pitch is out of shape");
+            var (px, py, pw, ph) = MatchGrid.Hole(w, h, 1); var small = MatchGrid.Hole(w, h); Check(pw > 1.8f * small.W && px >= t.X && py >= t.Y && px + pw <= t.X + t.W && py + ph <= t.Y + t.H, "the pitch isn't in its panel"); Check(Math.Abs(pw / ph - 418 / 271f) < 0.02f, "the pitch is out of shape");
         }
         Said();
+    }
+
+    // On the way from small to large everything keeps to the panel, which grows evenly (Nathan 25 Dec 2026, 79: "Fade it open instead of instantly opening")
+    [Theory, MemberData(nameof(Rooms))]
+    public void TheLiveMatchGrowsStepByStep(float w, float h)
+    {
+        float was = 0; var small = MatchGrid.Hole(w, h); var large = MatchGrid.Hole(w, h, 1);
+        for (float on = 0; on <= 1.001f; on += 0.1f)
+        {
+            var f = Late(); f.Grid.Large = true; f.Grid.On = Math.Min(1, on); var t = MatchGrid.Part(f, "live", w, h); if (on is 0 or >= 1) Inside($"live at {on:0.0}", t, t.W, t.H); Check(t.W > was, $"narrower at {on:0.0}"); was = t.W; var (x, y, a, b) = MatchGrid.Hole(w, h, f.Grid.On); Check(a >= small.W - 0.5f && a <= large.W + 0.5f && x >= t.X && y >= t.Y && x + a <= t.X + t.W + 0.5f && y + b <= t.Y + t.H + 0.5f, $"the pitch leaves its panel at {on:0.0}"); Check(t.Do is "live:small" or "live:large", "the tile can't be clicked");
+        }
+        Said();
+    }
+
+    // "Take away the tooltips from the small graphs. Clicking a player icon on a graph should bring up the graph, not the player info" (Nathan 25 Dec 2026, 80)
+    [Fact]
+    public void ASmallGraphHasNoTooltipsAndOpensAnywhere()
+    {
+        var f = MatchStages.Late(); var page = MatchGrid.Build(f, 2258, 750); int n = 0;
+        foreach (string side in new[] { "h", "a" }) foreach (var (v, _) in MatchGrid.Views) foreach (var t in page.Kids.Where(k => k.Do == $"wide:{side}:{v}")) { n++; foreach (var b in All(t)) { Check(b.TipTitle == null && b.Tip == null, $"{t.Key}: a tooltip on {b.TipTitle}"); Check(b.Do?.StartsWith("man:") != true, $"{t.Key}: {b.Do}"); } }
+        Assert.True(n >= 6, n + " graphs"); Said();
+    }
+
+    // His lists on the card: inside it, every line whole and to be pressed, the shut card without them (Nathan 25 Dec 2026, 85)
+    [Fact]
+    public void WhatAPlayerCanBeToldOpensOnHisCard()
+    {
+        var f = Late(); MatchGrids.Bench(f); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, f.Now.OursHome); var us = f.Now.Of(f.Now.OursHome); var k = MatchStages.Paul(); var m = us.Men[8];
+        foreach (string list in new[] { "", "sub", "role", "shout", "tweak", "did:Encourage" })
+        {
+            var card = MatchGrid.Man(f, m, k, false, w, h, true, null, list); Inside("list " + list, card, w, h); var acts = All(card).Where(b => b.Do != null).Select(b => b.Do).ToList(); foreach (string b in new[] { "list:sub", "list:role", "list:shout", "list:tweak", "say:inst:" + m.No }) Check(acts.Contains(b), $"{list}: no {b}");
+            int lines = acts.Count(a => a.StartsWith("say:") && a.Split(':').Length == 4), want = list switch { "sub" => us.Rest.Count(q => !(q.Off > 0) && !q.Red), "role" => k.Lists["role"].Count + k.Lists["oop"].Count - 2, "shout" => k.Lists["shout"].Count, "tweak" => k.Lists["tweak"].Count, _ => 0 }; Check(lines == want, $"{list}: {lines} lines, not {want}");
+        }
+        var on = MatchGrid.Man(f, us.Rest[1], k, true, w, h, true, null, "on"); Inside("on", on, w, h); Assert.Equal(us.Men.Count(q => !q.Red), All(on).Count(b => b.Do?.StartsWith("say:sub:") == true && b.Do.EndsWith(":" + us.Rest[1].No)));
+        // what couldn't be read is FM's to show
+        var none = new StageMan { Settled = true, Listed = true }; Assert.Contains(All(MatchGrid.Man(f, m, none, false, w, h)), b => b.Do == "say:shout:" + m.No); Said();
+    }
+
+    [Fact]
+    public void TheLinesOfFMsMenuAreKnownByWhereTheyStand()
+    {
+        var bench = new List<string> { "Silva", "Breant" }; List<string> Kids(int i) => i == 8 ? new() { "J. Silva", "Maël Breant" } : new() { "Encourage" };
+        Assert.Equal(new[] { 1, 2, 3, 4, 5, 6, 8, 9, 7 }, MatchTellRule.Kinds(new[] { 1, 2, 3, 0, 0, 6, 0, 0, 0 }, Kids, bench)); Assert.Equal(new[] { 1, 2, 3, 4, 5, 6, 8, 9, 7 }, MatchTellRule.Kinds(new[] { 1, 2, 3, 0, 0, 6, 0, 0, 0 }, _ => new(), bench));
+        Assert.Equal(new[] { 4, 6, 8, 9 }, MatchTellRule.Kinds(new[] { 0, 6, 0, 0 }, _ => new(), bench)); Assert.Equal(new[] { 1, 0 }, MatchTellRule.Kinds(new[] { 1, 0 }, _ => new(), bench)); Assert.Equal(new[] { 4, 5, 6, 8, 9, 7 }, MatchTellRule.Kinds(new[] { 4, 5, 6, 8, 9, 7 }, _ => new(), bench));
+        var l = new List<string> { "J. Silva", "Silvano", "Praise", "Focus" }; Assert.Equal(0, MatchTellRule.Found(l, 7, "Silva", "João Silva")); Assert.Equal(-1, MatchTellRule.Found(l, 0, "Pinaev", "A. Pinaev")); Assert.Equal(3, MatchTellRule.Found(l, 2, "Focus")); Assert.Equal(-1, MatchTellRule.Found(new() { "A", "A" }, 3, "A"));
+        Assert.Equal(-1, MatchTellRule.Found(new() { "A. Silva", "B. Silva" }, 0, "Silva", "João Silva"));
+    }
+
+    // The stadium's picture is taken from the same place in every match, whatever FM's camera looks at (Nathan 25 Dec 2026, 77)
+    [Fact]
+    public void TheStadiumIsAlwaysSeenFromTheHalfwayLine()
+    {
+        var a = MatchGroundPlan.From((0, 0, 0), (105, 2, 68), (30, 25, -60)).Value; Assert.Equal(a, MatchGroundPlan.From((0, 0, 0), (105, 2, 68), (-44, 9, -38)).Value); Assert.Equal((0f, 0f, -35f), (a.X, a.ToX, a.Z)); Assert.True(a.Y > 10 && a.ToZ > a.Z);
+        var turned = MatchGroundPlan.From((5, 0, 3), (68, 2, 105), (70, 25, 0)).Value; Assert.Equal((40f, 3f), (turned.X, turned.Z)); Assert.True(turned.ToX < turned.X); Assert.Null(MatchGroundPlan.From((0, 0, 0), (10, 2, 10), (0, 0, 0))); Assert.Null(MatchGroundPlan.From((float.NaN, 0, 0), (105, 2, 68), (0, 0, 0)));
+    }
+
+    // A substitute with many positions or with nobody to replace: what is under it stays where it is, and whom he is compared with is said whole (Nathan 25 Dec 2026, 94)
+    [Fact]
+    public void ASubstitutesFiguresStayWhereTheyAre()
+    {
+        var f = Late(); var s = MatchGrids.Tactic(f); var card = MatchGrid.ShapeCard(1704, 670, false); float at = -1;
+        foreach (var q in s.Men.Where(m => !m.On)) foreach (int subs in new[] { 5, 0 }) { s.Subs = subs; var page = MatchGrid.Substitute(s, f, q, MatchStages.Paul(), card.W, card.H); var head = page.Kids[0].Kids.First(b => All(b).Any(z => string.Equals(z.Text, "Season stats", StringComparison.OrdinalIgnoreCase))); if (at < 0) at = head.Y; Assert.Equal(at, head.Y); Assert.DoesNotContain(All(page), b => b.Text?.Contains("...") == true || b.Text?.Contains("…") == true); }
     }
 
     [Fact]
@@ -289,9 +351,9 @@ public class MatchGridTests
     public void AnInstructionsColourSaysWhichWayItLeans()
     {
         int At(string name) => Array.FindIndex(SetRule.All, a => a.Name == name);
-        foreach (var (name, said, way) in new[] { ("Tempo", "Much Higher", 2), ("Tempo", "Lower", -1), ("Tempo", "Standard", 0), ("Attacking Width", "Much Narrower", -2), ("Defensive Line", "Higher", 1), ("Trigger Press", "Much Less Often", -2), ("Trigger Press", "More Often", 1), ("Time Wasting", "More Often", -1),
-            ("Time Wasting", "Less Often", 1), ("Attacking Transition", "Counter-Attack", 1), ("Attacking Transition", "Hold Shape", -1), ("Defensive Transition", "Counter-Press", 1), ("Defensive Transition", "Regroup", -1), ("Creative Freedom", "More Disciplined", -1), ("Line of Engagement", "High Press", 1), ("Line of Engagement", "Low Block", -1), ("Line of Engagement", "Mid Block", 0),
-            ("Line Behaviour", "Drop Off More", -1), ("Cross Engagement", "Invite Crosses", -1), ("Dribbling", "Discourage", -1), ("Shots from Distance", "Encourage", 1), ("Overlaps", "Left", 1), ("Overlaps", "Balanced", 0), ("Pressing Trap", "Trap Outside", 0), ("Goal Kicks", "Long", 0), ("Pass Reception", "Pass Into Space", 1), ("Patience", "Work Ball Into Box", 0) })
+        foreach (var (name, said, way) in new[] { ("Tempo", "Much Higher", 0), ("Tempo", "Lower", 0), ("Tempo", "Standard", 0), ("Attacking Width", "Much Narrower", 0), ("Defensive Line", "Higher", 1), ("Trigger Press", "Much Less Often", 0), ("Trigger Press", "More Often", 1), ("Time Wasting", "More Often", -1),
+            ("Time Wasting", "Less Often", 0), ("Attacking Transition", "Counter-Attack", 1), ("Attacking Transition", "Hold Shape", 0), ("Defensive Transition", "Counter-Press", 1), ("Defensive Transition", "Regroup", -1), ("Creative Freedom", "More Disciplined", 0), ("Line of Engagement", "High Press", 1), ("Line of Engagement", "Low Block", -1), ("Line of Engagement", "Mid Block", 0),
+            ("Line Behaviour", "Drop Off More", -1), ("Cross Engagement", "Invite Crosses", 0), ("Dribbling", "Discourage", 0), ("Shots from Distance", "Encourage", 0), ("Defensive Line", "Much Lower", -2), ("Overlaps", "Left", 1), ("Overlaps", "Balanced", 0), ("Pressing Trap", "Trap Outside", 0), ("Goal Kicks", "Long", 0), ("Pass Reception", "Pass Into Space", 0), ("Patience", "Work Ball Into Box", 0) })
         { int i = At(name); Assert.True(i >= 0, name); Assert.True(SetRule.Intent(i, said) == way, $"{name}, {said}: {SetRule.Intent(i, said)}"); }
     }
 

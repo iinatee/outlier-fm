@@ -217,6 +217,15 @@ internal static partial class HomePlan
         if (Known(left)) Field(t, 0, wide, h, Colours(left).Item1, left.Team, false, round, foot);
         if (right != null && Known(right)) Field(t, w - wide - Rim, wide, h, Colours(right).Item1, right.Team, true, round, foot);
     }
+    // The field over the whole of a heading (Nathan 25 Dec 2026, of 0.35: "Can the colour be expanded, and added to each analysis graph"): in the club's first colour,
+    // darkened, with a line in the colour itself along its foot; mark: the badge large and faint in it, its middle there
+    internal static void Across(Bx t, float w, float h, HomeSide side, float round, float mark = 0, float line = 3)
+    {
+        if (!Known(side)) return; uint ink = Colours(side).Item1, ground = FieldGround(ink);
+        t.Add(new Bx { W = w, H = h, Sig = $"across,{ink},{round},{line}" }).Draw = p => { p.Area(Crown(w, h, round), ground, 1); p.Rect(0, h - line, w, line, ink, 1); };
+        if (mark <= 0 || !side.Team.Is) return; float d = R(h * 2.1f);
+        t.Add(new Bx { W = w, H = h - line, Clip = true }).Add(new Bx { X = R(mark - d / 2), Y = R((h - line - d) / 2), W = d, H = d, Badge = side.Team, Faint = 0.16f });
+    }
     internal static void Field(Bx t, float x, float wide, float h, uint ink, Named mark, bool right, float round, bool foot)
     {
         float w = wide + Rim; uint ground = FieldGround(ink);
@@ -250,6 +259,12 @@ internal static partial class HomePlan
             p.Area(Shape(w, h, round, right, foot), a, 1);
             p.Rect(right ? 0 : wide, 0, Trim, h, b, 1);
         };
+    }
+    // With both upper corners round
+    private static float[] Crown(float w, float h, float round)
+    {
+        var o = new List<float> { 0, h }; const int n = 5; if (round <= 0) { o.AddRange(new[] { 0f, 0, w, 0 }); } else for (int i = 0; i <= 2 * n + 1; i++) { bool right = i > n; double q = Math.PI / 2 * (right ? i - n - 1 : i) / n; float a = round * (float)(right ? Math.Sin(q) : Math.Cos(q)), b = round * (float)(right ? Math.Cos(q) : Math.Sin(q)); o.Add(right ? w - round + a : round - a); o.Add(round - b); }
+        o.Add(w); o.Add(h); return o.ToArray();
     }
     // A block with its outer corners round
     internal static float[] Shape(float w, float h, float round, bool right, bool foot)

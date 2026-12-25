@@ -18,9 +18,11 @@ internal static class MatchGrids
     {
         var f = Late(); yield return ("gridm-strip", Whole(f, null)); f = Full(); f.Now.Away.Men[1].Goals = 2; f.Now.Away.Men[1].Assists = 1; yield return ("gridm-strip-full", Whole(f, null)); yield return ("gridm-low", Low(Late())); { var d = Whole(Roled(Late()), null); d.Fill = null; d.Kids.RemoveAll(k => k.Key == "x"); yield return ("draw-page", d); }
         { foreach (var (v, _) in MatchGrid.Views) { var g = Roled(Late()); var d = Whole(g, null); d.Fill = null; foreach (bool home in new[] { true, false }) { var (x, y, w, h) = MatchGrid.ManAt(W, H, home); var o = Wide(g, home, v, w, h).Kids[0]; o.X = x; o.Y = y + 48; o.Key = "opened" + home; d.Add(o); } yield return ("draw-open-" + v, d); } }
-        foreach (bool sums in new[] { false, true }) { var g = Roled(Late()); g.Grid.Large = true; g.Grid.Totals = sums; var d = Whole(g, null); d.Fill = null; yield return (sums ? "draw-page-large-sums" : "draw-page-large", d); }
+        foreach (bool sums in new[] { false, true }) { var g = Roled(Late()); g.Grid.Large = true; g.Grid.On = 1; g.Grid.Totals = sums; var d = Whole(g, null); d.Fill = null; yield return (sums ? "draw-page-large-sums" : "draw-page-large", d); }
         foreach (var (n, l, r) in new[] { ("draw-side", "shape", "match"), ("draw-side-shut", "", "") }) { var g = Told(Roled(Late())); if (l == "") g.Grid.HideLeft = g.Grid.HideRight = true; else { g.Grid.Left = l; g.Grid.Right = r; } var d = Both(g); d.Fill = null; d.H = 945; foreach (var t in d.Kids) t.Y += 48; foreach (var t in MatchGrid.Strip(g, W, MatchGrid.StripH).Kids) { t.Y += 842; d.Add(t); } { var sk = MatchStage.Skip("Goal", 40.7f).Kids[0]; sk.X = 2116.8f - 6 - sk.W; sk.Y = 2.6f; d.Add(sk); } yield return (n, d); }
         foreach (var (n, no, season) in new[] { ("draw-man", 10, false), ("draw-man-season", 10, true) }) { var g = Roled(Late()); var d = Whole(g, g.Now.Away.Men.Find(q => q.No == no), season); d.Fill = null; yield return (n, d); }
+        foreach (string list in new[] { "sub", "role", "shout", "did:Encourage" }) { var g = Roled(Late()); g.Now.Subs = 5; Bench(g); var d = Whole(g, g.Now.Away.Men.Find(q => q.No == 10), false, list); d.Fill = null; yield return ("draw-man-" + list.Split(':')[0], d); }
+        { var g = Roled(Late()); Bench(g); var d = Whole(g, g.Now.Away.Rest[1], true, "on"); d.Fill = null; yield return ("draw-man-on", d); }
         { var g = Told(Roled(Late())); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(Tactic(g), g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); } yield return ("draw-tac", d); }
         { var g = Roled(Late()); foreach (var o in new[] { g.Now.Home, g.Now.Away }) for (int i = 0; i < 11; i++) { double[] y = { 14 - i % 4, i * 2 % 13, i % 7, i % 3, 6.55 + i * 0.13, i % 2 == 0 ? i : 0 }; Array.Copy(y, o.Men[i].Year, 6); } g.Grid.Set[0] = g.Grid.Set[1] = MatchGrid.Sets.Length - 1; var d = Whole(g, null); d.Fill = null; yield return ("draw-season", d); }
         { var g = Told(Roled(Late())); var s = Tactic(g); var q = s.Men.Find(m => m.M.Says == "Breant") ?? s.Men.Find(m => m.Sub); g.Grid.Open = "man:" + q.M.Id; var d = new Bx { W = W, H = 945 }; void Put(Bx t, float px, float py) { t.X += 524 + px; t.Y += 172 + py; d.Add(t); } foreach (var t in MatchGrid.ShapePage(s, g, 1704, 670).Kids) Put(t, 0, 0); var (x, y, w, h) = MatchGrid.ShapeCard(1704, 670, false); Put(MatchGrid.Substitute(s, g, q, MatchStages.Paul(), w, h).Kids[0], x, y); yield return ("draw-tac-sub", d); }
@@ -29,7 +31,7 @@ internal static class MatchGrids
             var g = Told(Roled(Late())); var s = Tactic(g); var q = s.Men.Find(m => m.M.Says == "Breant"); var to = s.Men.Find(m => m.M.Says == "Capobianco"); var d = new Bx { W = W, H = 945 }; foreach (var t in MatchGrid.ShapePage(s, g, 1704, 670).Kids) { t.X += 524; t.Y += 172; d.Add(t); }
             var all = MatchGrid.Aimed(s, g, q, true, 1704, 670).Select(t => t with { X = t.X + 524, Y = t.Y + 172 }).ToList();
             foreach (var (n, mx, my) in new[] { ("Amorim", 270f, 291f), ("Renzo", 210, 366), ("Paul", 329, 378), ("Willems", 89, 565), ("Borowicz", 209, 579), ("Capobianco", 329, 586), ("Ortíz", 449, 560), ("Martelo", 179, 678), ("Flôr", 270, 685), ("Spasojević", 361, 665), ("Bartlett", 269, 772) }) if (s.Men.Find(m => m.M.Says == n) is { } o) all.Add(new MatchGrid.Target(o.No, mx - 46, my - 35, 92, 69, ShapeRule.Fits(q, o), true));
-            foreach (var t in MatchGrid.Aims(q, true, all, over ? to : null, W, 945).Kids) d.Add(t); var gh = MatchGrid.Ghost(q, true, over ? to : null); gh.X = over ? 372 : 430; gh.Y = over ? 480 : 480; d.Add(gh); yield return (over ? "draw-tac-drop" : "draw-tac-drag", d);
+            foreach (var t in MatchGrid.Aims(q, true, all, over ? to : null, W, 945).Kids) d.Add(t); var gh = MatchGrid.Ghost(q, true, over ? to : null); gh.X = (over ? 329 : 420) + 14; gh.Y = (over ? 586 : 480) - gh.H / 2; d.Add(gh); yield return (over ? "draw-tac-drop" : "draw-tac-drag", d);
         }
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
@@ -58,6 +60,7 @@ internal static class MatchGrids
         { var plan = new TeamHeatPlan { Turn = heat.Turned }; foreach (var g in heat.Grids.Values) plan.Add(g, 65, 100); heat.Phases[0] = new NowPhase { Grids = new(heat.Grids), Lying = plan.Lying(), Round = 1 }; heat.Big[(who, 0)] = MatchWide.Drawn(MatchWide.Lying(heat, who, 0), MatchNowPlan.Mark(f.Now, home), 1, "wide" + who); }
         return MatchWide.Build(f, home, on, w, h);
     }
+    internal static Bx ShapePage(float w, float h) { var g = Told(Roled(Late())); return MatchGrid.ShapePage(Tactic(g), g, w, h); }
     // what stands beside a highlight, one page for each tab, and Tactics (without FM's own pitch)
     internal static IEnumerable<(string, Bx)> Beside()
     {
@@ -84,10 +87,10 @@ internal static class MatchGrids
         foreach (var m in f.Now.Away.Men) { m.Role = with[i]; s.Men.Add(new ShapeMan { M = m, Slot = i, Held = i, With = with[i], Without = no[i++] }); } foreach (var m in f.Now.Away.Rest.Where(m => !(m.Off > 0))) s.Men.Add(new ShapeMan { M = m, Sub = true, Slot = ++i, Held = i, Season = 6.9, Plays = m.Plays }); return s;
     }
     // the page with your own strip under it, as large as the screen, and one player open
-    internal static Bx Whole(StageFacts f, NowMan open, bool season = false)
+    internal static Bx Whole(StageFacts f, NowMan open, bool season = false, string list = "")
     {
         Bench(f); if (open != null) f.Grid.Open = "man:" + open.Id; var p = MatchGrid.Build(f, W, H); p.H = 945; p.Fill = 0x2E4A35; foreach (var t in p.Kids) t.Y += 48;
-        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); var c = MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h).Kids[0]; c.X = x; c.Y = y + 48; p.Add(c); }
+        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); foreach (var c in MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h, true, null, list).Kids) { c.X += x; c.Y += y + 48; p.Add(c); } }
         foreach (var t in MatchGrid.Strip(f, W, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
     }
     private static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }

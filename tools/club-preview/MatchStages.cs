@@ -30,10 +30,17 @@ internal static class MatchStages
     // as his pop-up has him in Nathan's picture
     internal static StageMan Paul()
     {
-        var k = new StageMan { Settled = true, Roles = "Advanced Playmaker, Attacking Midfielder", Against = "Against 23 attacking midfielders of the Eredivisie, data score 85", Score = 85 };
+        var k = new StageMan { Settled = true, Roles = "Advanced Playmaker, Attacking Midfielder", Against = "Against 50 attacking midfielders in your league, Eredivisie (300+ min), data score 85", Score = 85 };
         foreach (var s in "xG / 90|0.18|36;Shots / 90|2.4|45;xA / 90|0.60|100;Key passes / 90|4.1|95;Crosses / 90|0.87|95;Prog. passes / 90|2.7|36;Dribbles / 90|1.6|68;Passes / 90|34.3|18;Pass %|87|91;Poss. won / 90|3.8|27".Split(';')) { var p = s.Split('|'); k.Season.Add((p[0], p[1], int.Parse(p[2]))); }
         foreach (var s in "Matches|8 (1);Goals|1;Assists|3;Player of the match|2;Average rating|7.49".Split(';')) { var p = s.Split('|'); k.Facts.Add((p[0], p[1])); }
-        k.Last.Add(("FC Utrecht", "2 - 0", 6.80)); k.Last.Add(("Napoli", "2 - 0", 8.80)); k.Last.Add(("FC Barcelona", "2 - 0", 6.70)); k.Last.Add(("Cambuur", "3 - 1", 7.80)); k.Last.Add(("RKC", "2 - 0", 6.60)); return k;
+        k.Last.Add(("FC Utrecht", "2 - 0", 6.80)); k.Last.Add(("Napoli", "2 - 0", 8.80)); k.Last.Add(("FC Barcelona", "2 - 0", 6.70)); k.Last.Add(("Cambuur", "3 - 1", 7.80)); k.Last.Add(("RKC", "2 - 0", 6.60)); Offers(k); return k;
+    }
+    // what FM's menu of a player offers
+    private static void Offers(StageMan k)
+    {
+        k.Listed = true; List<(string, string)> L(string key, string all) => all.Split('|').Select((x, i) => (x, $"say:{key}:10:{i}")).ToList();
+        k.Lists["role"] = L("role", "Advanced Playmaker|Attacking Midfielder|Channel Midfielder|Free Role|Second Striker"); k.Lists["oop"] = L("oop", "Attacking Midfielder|Central Outlet Attacking Midfielder|Splitting Outlet Attacking Midfielder|Tracking Attacking Midfielder");
+        k.Lists["shout"] = L("shout", "Encourage|Demand More|Focus|Praise|Fire Up|Berate"); k.Lists["tweak"] = L("tweak", "Get Further Forward|Hold Position|Take More Risks|Take Fewer Risks|Shoot More Often|Shoot Less Often|Mark Tighter");
     }
     private static Bx Page(StageFacts f) { var p = MatchStage.Build(f, W, H); p.Fill = 0x10171F; return p; }
 

@@ -33,7 +33,7 @@ internal static class MatchPenalties
     }
     private static PenTaker Taker(PenMan m) => new() { P = m.M.P, Shirt = m.M.Shirt, No = m.No, At = m.At };
 
-    private static PenFacts Nobody() { var f = Full(); f.Takers.Clear(); f.Quick = true; f.Rules[0] = f.Rules[1] = f.Rules[2] = null; return f; }
+    internal static PenFacts Nobody() { var f = Full(); f.Takers.Clear(); f.Quick = true; f.Rules[0] = f.Rules[1] = f.Rules[2] = null; return f; }
 
     internal static PenFacts Long()
     {
