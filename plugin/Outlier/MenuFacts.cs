@@ -284,12 +284,78 @@ internal static class MenuFacts
 
     // The clicked words as a heading (upper case, as every pop-up's), only when they are a name: FM made them a link, or the
     // menu's own rows use them ("Ajax" and "Ajax Overview"). A figure or a word such as "Good" in a player's row is not one.
-    internal static string Heading(string clicked, bool link, IEnumerable<string> rows)
+    // 0.34: nor when a row of FM's says who it is already (Nathan 25 Dec 2026 18:41: "The name doesn't need to be repeated twice").
+    internal static string Heading(string clicked, bool link, IReadOnlyCollection<string> rows)
     {
         clicked = (clicked ?? "").Trim();
         if (clicked.Length < 2 || clicked.Length > 48 || clicked.Count(char.IsLetter) < 2) return "";
+        if (rows.Any(r => Same(clicked, r))) return "";
         if (!link && !rows.Any(r => Holds(r, clicked))) return "";
         return clicked.ToUpper(CultureInfo.InvariantCulture);
+    }
+
+    // One name written two ways: "L. Vušković", "Vušković, Luka" and "Luka Vušković"
+    internal static bool Same(string a, string b)
+    {
+        static string Straight(string s)
+        {
+            s = (s ?? "").Trim();
+            int i = s.IndexOf(", ", StringComparison.Ordinal);
+            return i > 0 ? s.Substring(i + 2) + " " + s.Substring(0, i) : s;
+        }
+        static bool Initial(string s, string whole)
+        {
+            int i = s.IndexOf(". ", StringComparison.Ordinal);
+            if (i is < 1 or > 4) return false;
+            return whole.Length > s.Length - i && whole.StartsWith(s.Substring(0, 1), StringComparison.OrdinalIgnoreCase) && whole.EndsWith(s.Substring(i + 1), StringComparison.OrdinalIgnoreCase);
+        }
+        a = Straight(a); b = Straight(b);
+        return a.Length > 1 && (string.Equals(a, b, StringComparison.OrdinalIgnoreCase) || Initial(a, b) || Initial(b, a));
+    }
+
+    // ---- a side menu that says the same in every row ----
+
+    // "Available For U21 Squad", "Available For U21 Squad Until Match Fit", "Available For U21 Squad For Next Match": the first
+    // row stays, the others say what they add. Only in a menu of three or more where every row begins with the whole of the first.
+    // null: nothing to shorten.
+    internal static string[] Shorter(IReadOnlyList<string> rows)
+    {
+        if (rows.Count < 3 || string.IsNullOrWhiteSpace(rows[0]) || !rows[0].Trim().Contains(' ')) return null;
+        string first = rows[0].Trim();
+        var to = new string[rows.Count];
+        to[0] = first;
+        for (int i = 1; i < rows.Count; i++)
+        {
+            string s = (rows[i] ?? "").Trim();
+            if (s.Length < first.Length + 4 || !s.StartsWith(first + " ", StringComparison.Ordinal)) return null;
+            s = s.Substring(first.Length).TrimStart();
+            to[i] = char.ToUpper(s[0], CultureInfo.InvariantCulture) + s.Substring(1);
+        }
+        return to;
+    }
+
+    // ---- a side menu beside its menu ----
+
+    // FM leaves 2 to 3 units between the two, and the page behind shows in it. How the side menu stands to its menu: on which side
+    // of it, how far off, and whether its upper and lower corner there are beside the menu (then they are square).
+    internal readonly record struct Joint(bool Right, float Gap, bool AtTop, bool AtEnd)
+    {
+        // the same but for a frame's rounding
+        internal bool Like(Joint o) => Right == o.Right && AtTop == o.AtTop && AtEnd == o.AtEnd && Math.Abs(Gap - o.Gap) < 0.75f;
+    }
+    private const float MostGap = 12f, Beside = 14f;
+
+    // both on the panel: x, y, width, height. null: they don't stand side by side
+    internal static Joint? Join((float X, float Y, float W, float H) menu, (float X, float Y, float W, float H) side)
+    {
+        if (!(side.W > Beside) || !(side.H > Beside)) return null;
+        float after = side.X - (menu.X + menu.W), before = menu.X - (side.X + side.W);
+        bool right = Math.Abs(after) <= MostGap;
+        float gap = right ? after : before;
+        if (!(gap >= -1.5f && gap <= MostGap)) return null;   // elsewhere, or one lies over the other
+        float end = side.Y + side.H, menuEnd = menu.Y + menu.H;
+        if (Math.Min(end, menuEnd) - Math.Max(side.Y, menu.Y) < Beside) return null;
+        return new Joint(right, gap, side.Y >= menu.Y - 0.6f, end <= menuEnd + 0.6f);
     }
 
     // ---- the lines between a right-click menu's groups ----
