@@ -152,6 +152,12 @@ def plain_row(t, row):
         if c: r['data']['m_Classes'] = [x for x in c if x not in ('startnewcareer_custom_bg_tile', 'shuffle-draft-player-tile-background', 'start-screen-shuffle-draft-content')]
 
 
+def tips(t):
+    """FM's pop-ups under the mouse ("Choose this option to load ..."): they say what the button already says, and stand away from
+    it since our buttons left FM's tiles (Nathan 25 Dec 2026 18:32 "The hover pop up doesn't make sense anymore")"""
+    return [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'StandardTextTooltip']
+
+
 @patch(INTRO, 'Start menu: tiles as rows of a list')
 def start_menu_rows(ctx):
     done = 0
@@ -163,7 +169,7 @@ def start_menu_rows(ctx):
         if len(first) != 1: print('SKIP: start menu rows: %s has another shape' % name); continue
         row = first[0]; plain_row(t, row); t.add_class(row, 'olr-row'); as_written(t)
         for r in [r for r in t.refs if kind(t, r) == 'SIText']: t.refs[r]['data']['m_Classes'] = ['olr-row-line']      # what the row does
-        t.save(); done += 1
+        drop(t, *tips(t)); t.save(); done += 1
     return '%d rows' % done if done else None
 
 
@@ -194,6 +200,7 @@ def start_menu_career(ctx):
     restyle(t, one(t, 'unemplyedImage'), 'game-concepts-manager_large', 'olr-career-crest')
     for r in (root, one(t, 'tile-wide-8x4')): t.refs[r]['data']['m_Classes'].remove('overflow-hidden')
     move(t, one(t, 'club_name_data'), club); move(t, save, club)       # under the crest
+    drop(t, *tips(t))
     go = _ve(t, club, ['olr-primary'], 1765000031); colour = club_fill(ctx, t, go, 1765000037, 'app.LastSaveSummary.TitlebarBackgroundColour')
     lab = _label(t, dt, dr, go, 1765000033, 'Continue', ['olr-primary-text']); arrow = _ve(t, go, ['ui-concepts-chevron-right_small'], 1765000035)
     through(t, go, colour, lab, arrow)
@@ -231,7 +238,7 @@ def start_menu_frame(ctx):
     if dt is None or None in (head, who, content) or len(logo) != 1 or len(links) != 1 or len(small) != 3 or len(boxes) != 2:
         print('SKIP: start menu frame: parts not found'); return None
     t.add_class(head, 'olr-top'); t.add_class(links[0], 'olr-links'); restyle(t, who, 'edit-manager-button-position', 'olr-menu-who')
-    drop(t, *logo)                                         # FM's logo and version number
+    drop(t, *logo, *tips(t))                               # FM's logo and version number, the pop-ups of Preferences and Quit
     foot = _ve(t, t.refs[who]['data']['m_Parent']['rid'], ['olr-links', 'olr-foot'], 1762000301); through(t, foot)
     for r in small: move(t, r, foot)
     for i, b in enumerate(boxes): loose(t, b, 'olr-list-box'); done.append(start_menu_states(t, b, dt, dr, 1762000201 + 40 * i))
