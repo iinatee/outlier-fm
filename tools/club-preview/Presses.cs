@@ -25,7 +25,7 @@ internal static class Presses
 
     internal static PressFacts Day()
     {
-        var f = new PressFacts { Settled = true, Score = "1 \u2013 0", Day = "9/10/2033", Comp = W("Eredivisie", "i_ed", 2), Us = Team["roda"] }; f.Home.Team = Team["gron"]; f.Home.One = 0x0C7A45; f.Home.Two = 0xFFFFFF; f.Away.Team = Team["roda"]; f.Away.One = 0xF5D400; f.Away.Two = 0x15140A;
+        var f = new PressFacts { Settled = true, Score = "1 - 0", Day = "9/10/2033", Comp = W("Eredivisie", "i_ed", 2), Us = Team["roda"] }; f.Home.Team = Team["gron"]; f.Home.One = 0x0C7A45; f.Home.Two = 0xFFFFFF; f.Away.Team = Team["roda"]; f.Away.One = 0xF5D400; f.Away.Two = 0x15140A;
         foreach (string q in Results.Split('|')) { var p = q.Split(' '); var g = new PressGame { Home = Team[p[0]], HomeN = int.Parse(p[1]), AwayN = int.Parse(p[2]), Away = Team[p[3]] }; g.HomeBy.AddRange(By(p[4])); g.AwayBy.AddRange(By(p[5])); f.Games.Add(g); }
         int i = 0; foreach (string q in Rows.Split('|')) { var p = q.Split(' '); f.Table.Add(new CompRow { Pos = ++i, Team = Team[p[0]], Move = sbyte.Parse(p[1]), Played = p[2], Won = p[3], Drawn = p[4], Lost = p[5], Diff = p[6], Points = p[7], Zone = int.Parse(p[8]) }); }
         foreach (var (id, name) in new[] { (1, "UCL"), (2, "UEL"), (8, "Bottom P/O"), (9, "Rel.") }) f.Zones.Add(new CompZone { Id = id, Name = name });
@@ -35,14 +35,14 @@ internal static class Presses
     }
     internal static PressFacts Cup()
     {
-        var f = Day(); f.Cup = true; f.Table.Clear(); f.Zones.Clear(); f.Comp = W("KNVB Beker", null, 2); f.Pens = "Penalties 4 \u2013 3"; f.Score = "1 \u2013 1"; f.Stories.Insert(0, Told("Second Round draw: Ajax at home to Feyenoord", "ajax", "Just now", Team["ajax"], Team["feye"])); f.Games[2].Agg = "5 \u2013 1"; f.Games[6].Agg = "2 \u2013 2";
+        var f = Day(); f.Cup = true; f.Table.Clear(); f.Zones.Clear(); f.Comp = W("KNVB Beker", null, 2); f.Pens = "Penalties 4 - 3"; f.Score = "1 - 1"; f.Stories.Insert(0, Told("Second Round draw: Ajax at home to Feyenoord", "ajax", "Just now", Team["ajax"], Team["feye"])); f.Games[2].Agg = "5 - 1"; f.Games[6].Agg = "2 - 2";
         string[] who = { "Memphis Reyna", "Troy Parrott", "Jo\u00e3o Martelo" }, pic = { "f_reyna", "f_trujillo", "f_martelo" }, set = { "Goals 4 3 3", "Assists 3 2 2", "Average_rating 8.12 7.96 7.90", "Player_of_the_match 2 1 1", "Clean_sheets 2 2 1" };
         foreach (string s in set) { var p = s.Split(' '); var l = new CompList { Title = p[0].Replace('_', ' '), In = true }; for (int i = 0; i < 3; i++) l.Rows.Add(new CompLead { Who = W(who[i], pic[i]), Value = p[i + 1] }); f.Players.Add(l); } return f;
     }
     // the longest there can be: 24 clubs, everybody scoring, eleven stories, headlines of two lines, a report of a page
     internal static PressFacts Long()
     {
-        var f = Day(); var big = W("Brighton & Hove Albion Under-21s", "c_ajax", 0, "Brighton U21s"); f.Home.Team = big; f.Score = "10 \u2013 11"; f.Pens = "Penalties 14 \u2013 13"; f.Lead.S.Title = "Brighton & Hove Albion Under-21s come from behind to beat Wolverhampton Wanderers in the most remarkable match of the season so far at a packed stadium"; f.Lead.Body = string.Join(" ", Enumerable.Repeat(f.Lead.Body, 6)); f.Lead.Club = W("Brighton & Hove Albion Under-21s", "c_ajax", 1); f.Lead.Tag = "Competition news";
+        var f = Day(); var big = W("Brighton & Hove Albion Under-21s", "c_ajax", 0, "Brighton U21s"); f.Home.Team = big; f.Score = "10 - 11"; f.Pens = "Penalties 14 - 13"; f.Lead.S.Title = "Brighton & Hove Albion Under-21s come from behind to beat Wolverhampton Wanderers in the most remarkable match of the season so far at a packed stadium"; f.Lead.Body = string.Join(" ", Enumerable.Repeat(f.Lead.Body, 6)); f.Lead.Club = W("Brighton & Hove Albion Under-21s", "c_ajax", 1); f.Lead.Tag = "Competition news";
         for (int i = 18; i < 24; i++) f.Table.Add(new CompRow { Pos = i + 1, Team = big, Move = -1, Zone = 9, Played = "46", Won = "38", Drawn = "28", Lost = "38", Diff = "-104", Points = "110" }); foreach (var r in f.Table) { r.Diff = "+104"; r.Points = "110"; } foreach (var z in f.Zones) z.Name += " play-offs";
         foreach (var s in f.Stories) s.S.Title += " as the season reaches a stage at which nobody can say what comes next for either of them"; f.Stories.Add(f.Stories[1]); f.Stories.Add(f.Stories[2]); f.Stories.Add(f.Stories[3]);
         foreach (var g in f.Games) { g.Home = g.Home == Team["roda"] ? g.Home : big; g.HomeN = 11; for (int k = 0; k < 6; k++) { g.HomeBy.Add(new PressEvent { Who = "P. Vennegoor of Hesselink-" + k, When = "90+" + k, Kind = 0 }); g.AwayBy.Add(new PressEvent { Who = "P. Aubameyang", When = "9" + k, Kind = 2 }); } } f.Us = big; f.Next.Opp = big; f.Next.Comp = W("Johan Cruyff Schaal Cup Qualification"); return f;

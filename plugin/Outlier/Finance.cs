@@ -485,7 +485,7 @@ internal static class Finance
 
         double f = double.IsNaN(factor) ? LineFactor() : factor;
         var p = pts[best];
-        var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Charts.BandLow : title == "Income" ? Charts.BandGood : Hex(0x9DB9DA) };
+        var info = new Tip.Info { Title = title, Accent = title == "Expenditure" ? Charts.BandLow : title == "Income" ? Charts.BandGood : Hex(Olr.Accent) };
         string lab = WithYear(pts, best);
         if (!string.IsNullOrWhiteSpace(lab)) info.Row("When", lab);
         int shown = 0;
@@ -552,7 +552,7 @@ internal static class Finance
             _markerDot.style.position = Position.Absolute;
             _markerDot.style.width = 10; _markerDot.style.height = 10;
             _markerDot.style.backgroundColor = Text;
-            Radius(_markerDot, 5);
+            Radius(_markerDot, 6);
             Border(_markerDot, 2, Deep);
             root.Add(_marker);
             root.Add(_markerDot);
@@ -679,7 +679,7 @@ internal static class Finance
     {
         Hex(0x3CC4F5), Hex(0x4ED67E), Hex(0xFFD60A), Hex(0x8478E0), Hex(0xE07B39), Hex(0x2FB9A8), Hex(0xFF5FAE), Hex(0x9DB9DA),
     };
-    private static readonly Color OtherCol = Hex(0x5B6676);
+    private static readonly Color OtherCol = Hex(Olr.ActionEdge);
 
     private sealed class Item { public string Name = "", Shown = ""; public double V; public Color C; }
 
@@ -824,8 +824,8 @@ internal static class Finance
         host.style.paddingLeft = 10; host.style.paddingRight = 10; host.style.paddingTop = 8; host.style.paddingBottom = 8;
         if (!host.ClassListContains("olr-fin-in-slot"))
         {
-            host.style.backgroundColor = Hex(0x141B24);
-            Border(host, 1, Hex(0x2B3644));
+            host.style.backgroundColor = Hex(Olr.Well);
+            Border(host, 1, Hex(Olr.Rule));
             Radius(host, 6);
         }
         host.style.minHeight = 196;   // chips 26 + gap 6 + donut 150 + padding 16: held while loading too
@@ -877,7 +877,7 @@ internal static class Finance
             {
                 var c = rect.center;
                 float R = Mathf.Min(rect.width, rect.height) / 2f - 7f;
-                Sector(p, c, R * 0.6f, R, -90f, 269.9f, Hex(0x1F2935));
+                Sector(p, c, R * 0.6f, R, -90f, 269.9f, Hex(Olr.Bar));
             }, Keep);
             var msg = Lbl(body, loading ? "Reading FM's breakdown…" : $"Nothing recorded for {PeriodNames[_period].ToLowerInvariant()}.", 12.5f, Muted);
             msg.style.marginLeft = 16;

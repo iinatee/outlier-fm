@@ -12,7 +12,7 @@ namespace Outlier;
 // one; and under them who else could buy or sell. Boxes only.
 internal static class DealsPlan
 {
-    private const float RightW = 660, HeadLine = 52, Labels = 24, GroupH = 30, RowH = 56, NextH = 46, Between = 5, LowRow = 34, LowTop = 74;
+    private const float RightW = 660, HeadLine = 44, Labels = 24, GroupH = 30, RowH = 56, NextH = 46, Between = 5, LowRow = 34, LowTop = 74;
 
     private static float High(Batch b) => b.Offers.Count == 1 ? RowH : b.Offers.Count * NextH + 2;
 
@@ -58,23 +58,23 @@ internal static class DealsPlan
         int need = f.Deals.Count(d => d.Answer), ins = f.Deals.Count(d => d.In), all = f.Deals.Count;
         var t = Panel(page, "offers", x, y, w, h, "Transfer Offers");
         const float px = 12; float iw = w - 2 - px * 2, bx = w - 2 - Pad - 130;
-        Button(t, bx, 11, 130, "Find a Player", "go:Targets", false, null, 30);
-        Button(t, bx - 138, 11, 130, "Transfer History", "go:History", false, null, 30);
+        Button(t, bx, 4, 130, "Find a Player", "go:Targets", false, null, 28);
+        Button(t, bx - 138, 4, 130, "Transfer History", "go:History", false, null, 28);
         if (all == 0)
         {
             T(t, Pad, 60, iw, f.DealsIn ? "No active transfer offers." : Wait(f, "Reading your offers\u2026"), 14, f.DealsIn ? Txt : Mute);
             if (f.DealsIn) T(t, Pad, 84, iw, "Make one from Targets, or offer one of your own to other clubs from the list below.", 13.5f, Soft);
             return;
         }
-        float cx = Pad + Wide("Transfer Offers", 17, true) * 0.86f + 22;
+        float cx = Pad + Wide("TRANSFER OFFERS", 16, true) * 0.86f + 22;
         foreach (var (key, name, n) in new[] { ("", "All", all), ("need", "Needs You", need), ("in", "Players In", ins), ("out", "Players Out", all - ins) })
-            cx = Choice(t, cx, 12, $"{name}  {n}", v.Show == key, "show:" + key, n > 0);
+            cx = Choice(t, cx, 4, $"{name}  {n}", v.Show == key, "show:" + key, n > 0);
 
         var c = Columns(iw - 2 - 16, 14, 222, 116, -1.15f, 118, -1, Bw * 4 + 18);
         string[] heads = { "Player", "Value", "Club", "Fee", "Status", "" };
         for (int i = 0; i < c.Length; i++) Label(t, px + 9 + c[i].X, HeadLine + 1, c[i].W, heads[i], (sbyte)(i is 3 ? 1 : -1));
         float top = HeadLine + Labels, room = h - 2 - top - 4, at = top, ax = px, full = Need(into) + Need(outs);
-        t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
+        t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
         var to = t;
         if (full > room + 0.5f) { to = t.Add(new Bx { X = px, Y = top, W = iw + 8, H = room, Scrolls = true }); at = 0; ax = 0; }
         foreach (var (l, title) in new[] { (into, "Players in"), (outs, "Players out") })
@@ -90,7 +90,7 @@ internal static class DealsPlan
     private static void Block(Bx to, Recruiting f, Batch b, (float X, float W)[] c, float x, float y, float iw)
     {
         var p = b.P; int n = b.Offers.Count; float h = High(b); bool gone = b.Offers.TrueForAll(d => Where(d).Over);
-        var r = to.Add(new Bx { X = x, Y = y, W = iw, H = h, Edge = 0x2C3846, Round = 5, Do = "offer:" + b.Key, Pick = "offer:" + b.Key, Lit = true });
+        var r = to.Add(new Bx { X = x, Y = y, W = iw, H = h, Edge = Olr.Rule, Round = 6, Do = "offer:" + b.Key, Pick = "offer:" + b.Key, Lit = true });
         const float a = 17, s = 40; float px = 8 + c[0].X, pw = c[0].W;
         r.Add(new Bx { X = px, Y = 8, W = 40, H = 40, Face = p.P });
         Who(r, px + 48, a - 1, pw - 48, p.P, 0, 14, true, gone ? Soft : White, Facts(p, f.Purse.Sign));
@@ -103,7 +103,7 @@ internal static class DealsPlan
         float at = 0;
         foreach (var d in b.Offers)
         {
-            if (at > 0) r.Add(new Bx { X = 8 + c[2].X - 6, Y = at, W = iw - 2 - 8 - c[2].X, H = 1, Fill = 0x2C3846 });
+            if (at > 0) r.Add(new Bx { X = 8 + c[2].X - 6, Y = at, W = iw - 2 - 8 - c[2].X, H = 1, Fill = Olr.Rule });
             float rh = n == 1 ? RowH - 2 : NextH;
             Offer(r, f, d, c, at + rh / 2 - 11.5f, at + rh / 2 + 11.5f, at + (rh - 32) / 2);
             at += NextH;
@@ -115,7 +115,7 @@ internal static class DealsPlan
     private static void Offer(Bx r, Recruiting f, Dealing d, (float X, float W)[] c, float a, float b, float by)
     {
         var k = Where(d, f.Purse.Window); bool gone = k.Over;
-        ClubAt(r, 8 + c[2].X, a, c[2].W, d.Club, gone ? Soft : 0xC9D3DEu);
+        ClubAt(r, 8 + c[2].X, a, c[2].W, d.Club, gone ? Soft : Olr.Second);
         string kind = Kind(d); var (word, tone) = Fee(d); float kw = Wide(kind, 13) + 2;
         T(r, 8 + c[2].X, b - 9.5f, Math.Min(kw, c[2].W), kind, 13, Soft);
         if (!gone && tone != DealRule.Tone.None && kw + 10 + Wide(word, 13) < c[2].W) T(r, 8 + c[2].X + kw + 10, b - 9.5f, c[2].W - kw - 10, word, 13, Ink(tone));
@@ -123,7 +123,7 @@ internal static class DealsPlan
         T(r, 8 + c[3].X, b - 9.5f, c[3].W, d.FeeMore, 13, Soft, false, 1);
         // how far, and whose turn it is: more room where there is less to answer
         float lx = 8 + c[4].X, bx = 8 + c[5].X, sw = (gone ? bx + (Bw + 6) * 3 : d.Answer ? bx : bx + Bw + 6) - 14 - lx;
-        for (int i = 0; i < 4; i++) r.Add(new Bx { X = lx + i * 29, Y = a - 2.5f, W = 26, H = 5, Fill = gone ? 0x3A4757u : i < k.Step ? Accented : i == k.Step ? d.Answer ? Amber : White : 0x3A4757u, Round = 2.5f });
+        for (int i = 0; i < 4; i++) r.Add(new Bx { X = lx + i * 29, Y = a - 2.5f, W = 26, H = 5, Fill = gone ? Olr.Edge : i < k.Step ? Accented : i == k.Step ? d.Answer ? Amber : White : Olr.Edge, Round = 2 });
         string stage = gone ? "Over" : Stages[k.Step];
         if (Wide(stage, 13) <= sw - 126) T(r, lx + 126, a - 9.5f, sw - 126, stage, 13, Soft);
         string says = Wide(k.Says, 13.5f, d.Answer) <= sw ? k.Says : k.Brief;
@@ -168,7 +168,7 @@ internal static class DealsPlan
 
         // the fee, on the player's value
         float at = 88;
-        var b = t.Add(new Bx { X = px, Y = at, W = iw, H = 86, Fill = 0x1F2935, Edge = 0x313E4D, Round = 6 });
+        var b = t.Add(new Bx { X = px, Y = at, W = iw, H = 86, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 });
         T(b, 16, 9, 200, d.Loan ? "Loan" : d.In ? "You offer" : "They offer", 13, Soft);
         T(b, 16, 27, 206, Or(d.Fee), 24, White, true);
         T(b, 16, 60, 206, d.Loan && d.Length != "" ? d.Length : d.FeeMore != "" ? d.FeeMore : "No add-ons", 13, Soft);
@@ -181,8 +181,8 @@ internal static class DealsPlan
         for (int i = 0; i < 4; i++)
         {
             bool now = i == k.Step, done = i < k.Step;
-            uint ink = k.Over ? 0x3A4757u : done ? Accented : now ? d.Answer ? Amber : White : 0x3A4757u;
-            t.Add(new Bx { X = px + i * (seg + 6), Y = at, W = seg, H = 6, Fill = ink, Round = 3 });
+            uint ink = k.Over ? Olr.Edge : done ? Accented : now ? d.Answer ? Amber : White : Olr.Edge;
+            t.Add(new Bx { X = px + i * (seg + 6), Y = at, W = seg, H = 6, Fill = ink, Round = 4 });
             T(t, px + i * (seg + 6), at + 10, seg, Stages[i], 13, now && !k.Over ? White : done && !k.Over ? Txt : Mute, now && !k.Over);
         }
         at += 38;
@@ -248,11 +248,11 @@ internal static class DealsPlan
         for (int i = 0; i < n; i++)
         {
             var d = l[i]; var k = Where(d, purse.Window);
-            var c = t.Add(new Bx { X = Cx(i), Y = top, W = cw, H = colH, Fill = 0x1F2935, Edge = 0x313E4D, Round = 6 });
+            var c = t.Add(new Bx { X = Cx(i), Y = top, W = cw, H = colH, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 });
             c.Add(new Bx { X = cw / 2 - 1 - 14, Y = 9, W = 28, H = 28, Badge = d.Club });
             c.Add(new Bx { X = 8, Y = 42, W = cw - 18, H = nameH, Text = d.Club.Name, Size = 13.5f, Ink = k.Over ? Soft : White, Bold = true, Wrap = nameH > 20, Align = 0, Link = d.Club.Raw == "" ? null : d.Club });
             float seg = (cw - 22 - 9) / 4, sy = 42 + nameH + 4;
-            for (int j = 0; j < 4; j++) c.Add(new Bx { X = 10 + j * (seg + 3), Y = sy, W = seg, H = 4, Fill = k.Over ? 0x3A4757u : j < k.Step ? Accented : j == k.Step ? d.Answer ? Amber : White : 0x3A4757u, Round = 2 });
+            for (int j = 0; j < 4; j++) c.Add(new Bx { X = 10 + j * (seg + 3), Y = sy, W = seg, H = 4, Fill = k.Over ? Olr.Edge : j < k.Step ? Accented : j == k.Step ? d.Answer ? Amber : White : Olr.Edge, Round = 2 });
             c.Add(new Bx { X = 8, Y = sy + 8, W = cw - 18, H = saysH, Text = Now(d), Size = 13, Ink = k.Over ? Soft : d.Answer ? Amber : Txt, Bold = d.Answer && !k.Over, Wrap = saysH > 20, Align = 0 });
         }
         float at = top + headH;
@@ -261,21 +261,21 @@ internal static class DealsPlan
             float lh = High(what);
             if (lh > LineH) t.Add(new Bx { X = px, Y = at + 1, W = lab - 8, H = 36, Text = what, Size = 13, Ink = Soft, Wrap = true }); else T(t, px, at + 5.5f, lab - 8, what, 13, Soft);
             for (int i = 0; i < n; i++) { var (s, ink, bold) = of(l[i]); T(t, Cx(i) + 6, at + (lh - size * 1.4f) / 2, cw - 12, s, size, ink, bold, 0); }
-            t.Add(new Bx { X = px, Y = at + lh - 1, W = iw, H = 1, Fill = 0x2C3846 });
+            t.Add(new Bx { X = px, Y = at + lh - 1, W = iw, H = 1, Fill = Olr.Rule });
             at += lh;
         }
-        string M(double v) => double.IsNaN(v) ? "\u2013" : RecruitRule.Money(v, purse.Sign);
+        string M(double v) => double.IsNaN(v) ? "-" : RecruitRule.Money(v, purse.Sign);
         Line_("Fee", d => (Or(d.Fee), Where(d).Over ? Soft : White, true), 15);
-        Line_("Against value", d => { var (word, tone) = Fee(d); return (d.Loan ? "Loan" : word == "" ? "\u2013" : tone == DealRule.Tone.None ? "In line" : word.Split(' ')[0], tone == DealRule.Tone.None ? Txt : Ink(tone), false); });
+        Line_("Against value", d => { var (word, tone) = Fee(d); return (d.Loan ? "Loan" : word == "" ? "-" : tone == DealRule.Tone.None ? "In line" : word.Split(' ')[0], tone == DealRule.Tone.None ? Txt : Ink(tone), false); });
         float end = top + colH - bh - 9 - 12;
         int left = labels.Count;
         foreach (string s in labels)
         {
             if (at + High(s) + LineH * (left > 1 ? 3 : 2) > end + 0.5f) break;
             left--;
-            Line_(s, d => (d.Terms.Find(q => q.What == s) is { Much: { Length: > 0 } m } ? m : "\u2013", Txt, false));
+            Line_(s, d => (d.Terms.Find(q => q.What == s) is { Much: { Length: > 0 } m } ? m : "-", Txt, false));
         }
-        if (left > 0) Line_($"{left} more", d => (labels.Skip(labels.Count - left).Count(s => d.Terms.Exists(q => q.What == s)) is > 0 and var c ? $"{c} more" : "\u2013", Soft, false));
+        if (left > 0) Line_($"{left} more", d => (labels.Skip(labels.Count - left).Count(s => d.Terms.Exists(q => q.What == s)) is > 0 and var c ? $"{c} more" : "-", Soft, false));
         Line_("Budget after", d => (M(purse.Transfer + Does(d, purse).Budget), Txt, false));
         Line_("Wages after", d => (M(purse.Wages + Does(d, purse).Wages), Txt, false));
         for (int i = 0; i < n; i++)
@@ -320,10 +320,10 @@ internal static class DealsPlan
         double fee = d.Loan ? double.NaN : d.Sum, most = Math.Max(hi, double.IsNaN(fee) ? 0 : fee) * 1.18, least = Math.Min(lo, double.IsNaN(fee) ? lo : fee) * 0.72;
         float At(double v) => (float)((v - least) / Math.Max(1, most - least) * w);
         b.Add(new Bx { X = x, Y = 46, W = w, H = 8, Fill = Deep, Round = 4 });
-        b.Add(new Bx { X = x + At(lo), Y = 46, W = Math.Max(6, At(hi) - At(lo)), H = 8, Fill = 0x5B7390, Round = 4 });
+        b.Add(new Bx { X = x + At(lo), Y = 46, W = Math.Max(6, At(hi) - At(lo)), H = 8, Fill = Olr.Dim, Round = 4 });
         if (double.IsNaN(fee)) return;
         float m = At(fee); string s = RecruitRule.Money(fee, sign); float sw = Wide(s, 13, true) + 2;
-        b.Add(new Bx { X = x + m - 7, Y = 43, W = 14, H = 14, Sig = "mark", Draw = q => { q.Disc(7, 7, 7, 0x1F2935, 1); q.Disc(7, 7, 5.5f, Pink, 1); } });
+        b.Add(new Bx { X = x + m - 7, Y = 43, W = 14, H = 14, Sig = "mark", Draw = q => { q.Disc(7, 7, 7, Olr.Bar, 1); q.Disc(7, 7, 5.5f, White, 1); } });
         T(b, x + Math.Clamp(m - sw / 2, 0, w - sw), 60, sw, s, 13, White, true, 0);
     }
 
@@ -398,7 +398,7 @@ internal static class DealsPlan
             var r = t.Add(new Bx { X = x, Y = y, W = w, H = LineH, Fill = me_ ? Picked : null });
             T(r, 6, 5.5f, 24, (i + 1).ToString(Inv), 13, me_ ? White : Soft);
             Who(r, 30, (LineH - 1) / 2, w - 30 - (data ? 164 : 120), o.P, 0, 13.5f, me_, me_ ? White : Txt, Facts(o, f.Purse.Sign));
-            if (data) T(r, w - 40, 5.5f, 34, o.HasData ? o.Score.ToString(Inv) : "\u2013", 14, o.HasData ? Scale.Band(o.Score) : Mute, true, 1);
+            if (data) T(r, w - 40, 5.5f, 34, o.HasData ? o.Score.ToString(Inv) : "-", 14, o.HasData ? Scale.Band(o.Score) : Mute, true, 1);
             if (o.Now.Known || !data) Stars(r, w - (data ? 124 : 80), (LineH - 1) / 2, o.Now, o.Could, "", 72);
             r.Add(new Bx { Y = LineH - 1, W = w, H = 1, Fill = Thin });
             y += LineH;
@@ -424,7 +424,7 @@ internal static class DealsPlan
     {
         var t = Panel(page, "offer", x, y, w, h, "Transfer Targets");
         const float px = Pad, rh = 58; float iw = w - 2 - px * 2, at = 72;
-        T(t, px, 38, iw, "The best target for each position you need, most urgent first", 13, Soft);
+        T(t, px, 44, iw, "The best target for each position you need, most urgent first", 13, Soft);
         var l = f.Needs.Where(n => n.Targets.Count > 0).Select(n => (N: n, P: n.Targets[0])).ToList();
         if (l.Count == 0) { T(t, px, at, iw, f.FoundIn ? "No targets yet. They come from scouting, data and your shortlist." : Wait(f, "Reading your targets\u2026"), 14, f.FoundIn ? Txt : Mute); return; }
         l = l.Take((int)((h - 2 - at - 10) / rh)).ToList();
@@ -468,7 +468,7 @@ internal static class DealsPlan
         var c = Columns(iw, 12, -1, 56, 112, 104, 106);
         string[] heads = { "Player", "", "Value", "Clubs", "" };
         for (int i = 0; i < 5; i++) Label(t, px + c[i].X, 50, c[i].W, heads[i], (sbyte)(i == 2 ? 1 : -1));
-        t.Add(new Bx { X = px, Y = LowTop - 1, W = iw, H = 1, Fill = 0x3A4757 });
+        t.Add(new Bx { X = px, Y = LowTop - 1, W = iw, H = 1, Fill = Olr.Edge });
         Rows_(t, l, px, LowTop, iw, h - 2 - LowTop - 8, LowRow, (r, p) =>
         {
             Who(r, c[0].X, mid, c[0].W, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
@@ -488,8 +488,8 @@ internal static class DealsPlan
         const float px = 14; float iw = w - 2 - px * 2, mid = (LowRow - 1) / 2;
         if (f.Wanted.Count == 0) { T(t, px, 56, iw, f.WantedIn ? "None at the moment" : Wait(f, "Asking TransferRoom\u2026"), 13.5f, f.WantedIn ? Soft : Mute); return; }
         var c = Columns(iw, 12, -1, 56, 128, 124);
-        Label(t, px + c[0].X, 50, c[0].W, "Club"); Label(t, px + c[1].X, 50, c[1].W, "Wants"); Label(t, px + c[2].X, 50, c[2].W, "To be a"); Label(t, px + c[3].X, 50, c[3].W, "Your matching players", 1);
-        t.Add(new Bx { X = px, Y = LowTop - 1, W = iw, H = 1, Fill = 0x3A4757 });
+        Label(t, px + c[0].X, 50, c[0].W, "Club"); Label(t, px + c[1].X, 50, c[1].W, "Wants"); Label(t, px + c[2].X, 50, c[2].W, "To be a"); Label(t, px + c[3].X, 50, c[3].W, "Matching players", 1);
+        t.Add(new Bx { X = px, Y = LowTop - 1, W = iw, H = 1, Fill = Olr.Edge });
         Rows_(t, f.Wanted.OrderByDescending(q => q.Count).ToList(), px, LowTop, iw, h - 2 - LowTop - 8, LowRow, (r, q) =>
         {
             ClubAt(r, c[0].X, mid, c[0].W, q.Club, Txt);

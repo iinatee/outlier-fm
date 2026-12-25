@@ -122,7 +122,7 @@
   flex-shrink: 0;
   margin-right: 8px;
   font-size: 13px;
-  color: rgb(169, 179, 192);
+  color: var(--olr-soft);
   -unity-text-align: middle-left;
   white-space: nowrap;
 }

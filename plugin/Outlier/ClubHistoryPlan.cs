@@ -54,7 +54,7 @@ internal static class ClubHistoryPlan
         for (int i = 0; i < big; i++)
         {
             var q = won[i]; var (shape, gold) = ClubRead.Art(q.Comp.Name, leagues);
-            var c = t.Add(new Bx { X = 16 + i * (cab + gap), Y = cy, W = cab, H = ch, Fill = 0x18212B, Edge = Edge, Round = 8, TipTitle = q.Comp.Name, Tip = ClubPlan.TrophyTip(q) });
+            var c = t.Add(new Bx { X = 16 + i * (cab + gap), Y = cy, W = cab, H = ch, Fill = Olr.Tile, Edge = Edge, Round = 8, TipTitle = q.Comp.Name, Tip = ClubPlan.TrophyTip(q) });
             float ih = ch - 2, th = ih - 88, tw = th / 1.2f;
             c.Add(new Bx { X = (cab - 2 - tw) / 2, Y = 14, W = tw, H = th, Art = $"{shape}-{(gold ? "gold" : "silver")}" });
             string n = Count(q).ToString(Inv); float nw = Wide(n, 38, true) * 0.85f + 4;
@@ -67,7 +67,7 @@ internal static class ClubHistoryPlan
         for (int i = 0; i < small; i++)
         {
             var q = won[3 + i]; var (shape, gold) = ClubRead.Art(q.Comp.Name, leagues);
-            var c = t.Add(new Bx { X = sx, Y = cy + i * (sh + 8.5f), W = sw, H = sh, Fill = 0x18212B, Edge = Edge, Round = 8, TipTitle = q.Comp.Name, Tip = ClubPlan.TrophyTip(q) });
+            var c = t.Add(new Bx { X = sx, Y = cy + i * (sh + 8.5f), W = sw, H = sh, Fill = Olr.Tile, Edge = Edge, Round = 8, TipTitle = q.Comp.Name, Tip = ClubPlan.TrophyTip(q) });
             float ih = sh - 2, th = ih - 14;
             c.Add(new Bx { X = 14, Y = 7, W = th / 1.2f, H = th, Art = $"{shape}-{(gold ? "gold" : "silver")}" });
             string n = Count(q).ToString(Inv); float nw = Wide(n, 30, true) * 0.85f + 4, tx = 14 + th / 1.2f + 12, tw = sw - 2 - 14 - nw - 8 - tx;
@@ -80,9 +80,9 @@ internal static class ClubHistoryPlan
         float ly = h - 2 - 34, lx = 16;
         void Say(string s, uint ink, bool bold = false) { float sw_ = Wide(s, 13, bold) + 5; T(t, lx, ly, sw_, s, 13, ink, bold); lx += sw_; }
         int all = f.Honours.Sum(q => q.Won), yours = ClubRead.WonSince(f.Honours, f.Began), rest = won.Count - big - small;
-        if (f.Founded > 0) Say($"Founded in {f.Founded}.", 0xC9D2DC);
-        if (f.Began > 0 && all > 0) { Say($"{yours} of {all}", ClubInk.Lift(Accent(f), 4.5), true); Say("trophies won under you.", 0xC9D2DC); }
-        else if (all > 0) { Say(all.ToString(Inv), White, true); Say(all == 1 ? "trophy won." : "trophies won.", 0xC9D2DC); }
+        if (f.Founded > 0) Say($"Founded in {f.Founded}.", Olr.Second);
+        if (f.Began > 0 && all > 0) { Say($"{yours} of {all}", ClubInk.Lift(Accent(f), 4.5), true); Say("trophies won under you.", Olr.Second); }
+        else if (all > 0) { Say(all.ToString(Inv), White, true); Say(all == 1 ? "trophy won." : "trophies won.", Olr.Second); }
         if (rest > 0) Say($"{rest} more {(rest == 1 ? "competition" : "competitions")} won, listed below.", Soft);
     }
 
@@ -101,7 +101,7 @@ internal static class ClubHistoryPlan
             t.Add(hollow ? new Bx { X = r - kw - 15, Y = 11, W = 8, H = 16, Edge = c, Round = 2 } : new Bx { X = r - kw - 15, Y = 11, W = 8, H = 16, Fill = c, Round = 2 });
             r -= kw + 34;
         }
-        Key("Runner-up", 0x8FA0B3, true);
+        Key("Runner-up", Olr.Mute, true);
         Key(f.Began > 0 ? "Before you" : "Won", Before, false);
         if (f.Began > 0) Key("Under you", accent, false);
 
@@ -136,7 +136,7 @@ internal static class ClubHistoryPlan
             float bw = Math.Clamp((iw - left - right) / (y1 - y0) - 2, 4, 8), hw = Math.Min(22, rh - 4), hs = Math.Min(14, rh - 8);
             b.Add(new Bx { W = iw, H = rh, Sig = $"{y0}-{y1}/{f.Began}/{accent}/{string.Join(",", q.WonIn)}/{string.Join(",", q.SecondIn)}", Draw = p =>
             {
-                foreach (var z in q.SecondIn) p.Path(Rect(X(z) - bw / 2 + 0.8f, rh / 2 - hs / 2, bw - 1.6f, hs), 0x8FA0B3, 1, 1.5f, true);
+                foreach (var z in q.SecondIn) p.Path(Rect(X(z) - bw / 2 + 0.8f, rh / 2 - hs / 2, bw - 1.6f, hs), Olr.Mute, 1, 1.5f, true);
                 foreach (var z in q.WonIn) p.Rect(X(z) - bw / 2, rh / 2 - hw / 2, bw, hw, f.Began > 0 && z >= f.Began ? accent : Before, 1);
             } });
         }
@@ -168,7 +168,7 @@ internal static class ClubHistoryPlan
     {
         var t = TileAt(page, "records", x, y, w, h, "Records");
         float iw = w - 2, cw = (iw - 36 + 20) / 4, rh = (h - 2 - HeadH - 10) / 2;
-        T(t, iw - 176, 9, 160, "All of FM's records", 13, 0xC4D6EA, false, 1).Do = "fm";
+        T(t, iw - 176, 9, 160, "All of FM's records", 13, Olr.Second, false, 1).Do = "fm";
         t.Kids[^1].Lit = true;
         for (int i = 0; i < 8; i++)
         {
@@ -242,8 +242,8 @@ internal static class ClubHistoryPlan
         for (int i = 0; i < men.Count; i++)
         {
             var m = men[i]; var (cx, ty, tx, fit) = at[i];
-            b.Add(new Bx { X = cx - disc / 2, Y = ty, W = disc, H = disc, Fill = Mix(Spots.Colour(m.In), 0xFFFFFF, 0.15), Round = disc / 2 });
-            b.Add(new Bx { X = cx - disc / 2 + 2, Y = ty + 2, W = disc - 4, H = disc - 4, Fill = 0x22303A, Round = disc / 2 - 2 });
+            b.Add(new Bx { X = cx - disc / 2, Y = ty, W = disc, H = disc, Fill = Mix(Spots.Colour(m.In), Olr.White, 0.15), Round = disc / 2 });
+            b.Add(new Bx { X = cx - disc / 2 + 2, Y = ty + 2, W = disc - 4, H = disc - 4, Fill = Olr.Lifted, Round = disc / 2 - 2 });
             b.Add(new Bx { X = cx - disc / 2 + 2, Y = ty + 2, W = disc - 4, H = disc - 4, Face = m.P });
             float size = ClubPlan.NameSize * fit, words = ClubPlan.NameWide(Shirt(m)) * fit + 4, wy = ty + disc + 1;
             b.Add(new Bx { X = tx - words / 2, Y = wy, W = words, H = ClubPlan.NameLine, Fill = 0x10251F, FillA = 0.72f, Round = 4 });
@@ -296,8 +296,8 @@ internal static class ClubHistoryPlan
             T(view, cGames, mid - 9, 46, m.Games < 0 ? "-" : m.Games.ToString(Inv), 13, Txt, false, 1);
             T(view, cWdl, mid - 9, tight ? 98 : 106, m.Games < 0 ? "-" : $"{m.W}-{Math.Max(0, m.D)}-{Math.Max(0, m.L)}", 13, Txt, false, 1);
             double pct = m.Games > 0 ? 100.0 * m.W / m.Games : m.Pct;
-            view.Add(new Bx { X = cRate, Y = mid - 3.5f, W = 90, H = 7, Fill = Deep, Round = 3 });
-            if (pct > 1) view.Add(new Bx { X = cRate, Y = mid - 3.5f, W = 90 * (float)Math.Min(1, pct / 100), H = 7, Fill = Steel, Round = 3 });
+            view.Add(new Bx { X = cRate, Y = mid - 3.5f, W = 90, H = 7, Fill = Deep, Round = 4 });
+            if (pct > 1) view.Add(new Bx { X = cRate, Y = mid - 3.5f, W = 90 * (float)Math.Min(1, pct / 100), H = 7, Fill = Steel, Round = 4 });
             T(view, cRate + 98, mid - 10, 56, double.IsNaN(pct) ? "-" : $"{Math.Round(pct).ToString("0", Inv)}%", 14, Txt, true);
             T(view, cWon, mid - 10, 60, m.Won < 0 ? "-" : m.Won.ToString(Inv), 14, m.Won > 0 ? White : Mute, true, 1);
         }

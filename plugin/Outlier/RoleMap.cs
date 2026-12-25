@@ -345,7 +345,7 @@ internal static class RoleMap
 
     private static IEnumerable<VisualElement> Moving(Map m) { foreach (var e in m.Mates) yield return e; yield return m.Trail; yield return m.Disc; yield return m.BallAt; }
 
-    private static readonly Color Grass = Hex(0x1D4D3F), Line = Hex(0x5F8A7B), White = Color.white, Ink = Hex(0x0C1219);
+    private static readonly Color Grass = Hex(0x1D4D3F), Line = Hex(0x5F8A7B), White = Color.white, Ink = Hex(Olr.OnFill);
     private static Color Hex(uint c, float a = 1f) => new((c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f, a);
     private static Vector2 V((float X, float Y) p) => new(p.X, p.Y);
 

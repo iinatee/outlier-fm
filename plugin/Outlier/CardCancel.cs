@@ -333,7 +333,7 @@ internal static class CardCancel
     {
         Say($"cancel: {string.Join(' ', left.Select(x => x.Key + ":" + x.At))} not as it was{(c.Lost ? ", the lists are others now" : "")}, after {c.Round} steps");
         c.Back = false; c.Told = true; Hide(c, false);
-        c.Word = KeyFindings.Lbl(c.Button.hierarchy.parent, "Some choices could not be put back", 13f, KeyFindings.Hex(0xE8B44A));
+        c.Word = KeyFindings.Lbl(c.Button.hierarchy.parent, "Some choices could not be put back", 13f, KeyFindings.Hex(Olr.Amber));
         c.Word.PlaceBehind(c.Button); c.Word.style.whiteSpace = WhiteSpace.NoWrap; c.Word.style.flexShrink = 0;
     }
 

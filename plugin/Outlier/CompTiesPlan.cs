@@ -93,20 +93,20 @@ internal static class CompTiesPlan
         string say = Yours(f);
         if (say == "" || !f.Us.Is) return;
         float sw = Math.Min(Wide(say, 13.5f) + 4, 420), nw = Math.Min(Wide(f.Us.Name, 13.5f, true) + 8, 240);
-        Words(b, w - 18 - sw, mid, sw, say, 13.5f, 0xC9D2DC, false, 1);
+        Words(b, w - 18 - sw, mid, sw, say, 13.5f, Olr.Second, false, 1);
         Club(b, w - 18 - sw - 6 - nw, mid, nw, f.Us, 13.5f, true, 1);
     }
 
     private static void Day(Bx b, string day, string aside)
     {
         float w = Wide(day, 15, true) + 6;
-        b.Add(new Bx { Y = 6, W = w, H = 21, Text = day.ToUpperInvariant(), Size = 15, Ink = Sheet.Head, Bold = true, Narrow = true });
+        b.Add(new Bx { Y = 6, W = w, H = 21, Text = day.ToUpperInvariant(), Size = Olr.SubSize, Ink = Sheet.Head, Bold = true, Narrow = true });
         At(b, w + 8, 17, 120, aside, 12.5f, Mute);
     }
 
     private static void Row(Bx b, CompTie q, float w, float h, bool hair)
     {
-        if (q.Ours) { b.Fill = OurTeam; b.FillA = 0.12f; }
+        if (q.Ours) { b.Fill = UsMark; b.FillA = UsWash; }
         if (hair) Hair(b, 0, 0, w, 0.06f);
         bool big = h >= 90; float mid = h / 2, bw = big ? 88 : 76, bh = h < 28 ? h : Math.Min(big ? 38 : 32, h - 6), crest = Math.Min(big ? 58 : 28, h - 6), gap = big ? 14 : 8;
         float side = (w - bw) / 2 - crest - 2 * gap - 10, z = big ? 19 : Math.Min(15, h * 0.6f), small = big ? 13 : 12;

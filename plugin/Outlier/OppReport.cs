@@ -192,7 +192,7 @@ internal static class OppReport
         var s = _host.style;
         s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h;
         s.overflow = Overflow.Hidden;
-        s.backgroundColor = Hex(0x0E141B);
+        s.backgroundColor = Hex(Olr.Deep);
         _page = new ClubView("olr-opp-report-view", Part, Clicked);
         _host.Add(_page.Root);
         ClubStage.Into(view, _host);

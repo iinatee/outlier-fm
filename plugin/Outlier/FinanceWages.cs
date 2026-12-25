@@ -446,10 +446,9 @@ internal static class FinanceWages
         cap.style.alignItems = Align.Center; cap.style.marginBottom = 8;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
-        accent.style.backgroundColor = Hex(0x9DB9DA);
+        accent.style.backgroundColor = Hex(Olr.Accent);
         cap.Add(accent);
-        var t = Lbl(cap, "WAGES BY SQUAD STATUS", 12, Muted, true);
-        t.style.letterSpacing = 1.2f;
+        var t = HeadLbl(cap, "WAGES BY SQUAD STATUS");
         t.style.flexGrow = 1;
         Lbl(cap, $"Basic wages{(unit != "" ? " " + unit : "")} of {players} players, {ContractPlan.Money(all, sym)} in all, from FM's table  \u00b7  click a group for its players and contracts", 11, Muted);
 
@@ -874,8 +873,8 @@ internal static class FinanceWages
 
     private const float SideW = 676, SideGap = 30, WideFrom = 1970;   // the right column, shown where the page is this wide (1,976 beside the main page list)
     private const float RowH = 26, GroupH = 30, HeadH = 28, PRowH = 27, TextSz = 12.5f;
-    private static readonly Color White = Hex(0xF4F7FA), Body = Hex(0xD5DCE4), Head = Hex(0xC9D2DC), Gold = Hex(0xFFD60A);
-    private static readonly Color Warm = Hex(0xF2B84B), Hot = Hex(0xF07067), Calm = Hex(0x9DB9DA), LeftInk = Hex(0x2A3646), LeftEdge = Hex(0x3E4C5E);
+    private static readonly Color White = Hex(Olr.White), Body = Hex(Olr.Second), Head = Hex(Olr.Second), Gold = Hex(0xFFD60A);
+    private static readonly Color Warm = Hex(Olr.Gold), Hot = Hex(Olr.Bad), Calm = Hex(Olr.Accent), LeftInk = Hex(Olr.Rule), LeftEdge = Hex(Olr.Edge);
 
     private static VisualElement _body, _left, _leftView, _right, _rightIn;
     private static bool _shown, _redraw, _barUp;
@@ -1026,8 +1025,7 @@ internal static class FinanceWages
         {
             var c = Cell(h, w, right);
             c.style.alignItems = Align.FlexEnd; c.style.paddingBottom = 6;
-            var l = Lbl(c, t, 10f, Muted, true);
-            l.style.letterSpacing = 0.6f; l.style.whiteSpace = WhiteSpace.NoWrap;
+            var l = ColLbl(c, t); l.style.whiteSpace = WhiteSpace.NoWrap;
             l.style.unityTextAlign = right ? TextAnchor.LowerRight : TextAnchor.LowerLeft;
         }
         return h;
@@ -1074,8 +1072,8 @@ internal static class FinanceWages
             Radius(m, 1);
             h.Add(m);
         }
-        var t = Lbl(h, caps.ToUpperInvariant(), 11, Head, true);
-        t.style.letterSpacing = 1f; t.style.whiteSpace = WhiteSpace.NoWrap;
+        var t = HeadLbl(h, caps.ToUpperInvariant());
+        t.style.whiteSpace = WhiteSpace.NoWrap;
         if (!string.IsNullOrEmpty(after)) { var a = Lbl(h, after, 11, Muted); a.style.marginLeft = 8; a.style.whiteSpace = WhiteSpace.NoWrap; }
         return h;
     }
@@ -1217,8 +1215,7 @@ internal static class FinanceWages
         m.style.width = 3; m.style.height = 12; m.style.marginRight = 8; m.style.backgroundColor = Muted; m.style.flexShrink = 0;
         head.Add(m);
         Swatch(head, col);
-        var t = Lbl(head, WageMix.Groups[_sel].ToUpperInvariant(), 11, White, true);
-        t.style.letterSpacing = 1f;
+        var t = HeadLbl(head, WageMix.Groups[_sel].ToUpperInvariant());
         var list = Members(_sel);
         string facts = g == null ? "" :
             $"{g.Players} player{(g.Players == 1 ? "" : "s")}  \u00b7  {WageTable.Short(g.Total, _sym)}{APer} in basic wages  \u00b7  {WageTable.Pct(g.Share)} of the club's bill"

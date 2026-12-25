@@ -2080,10 +2080,9 @@ internal static class Expand
         NavButton(lh, "Next  ›", idx >= 0 && idx < tiles.Count - 1, () => Go(1)).style.marginLeft = 6;
         var acc = new VisualElement();
         acc.style.width = 3; acc.style.height = 14; acc.style.marginLeft = 22; acc.style.marginRight = 10;
-        acc.style.backgroundColor = Hex(0x9DB9DA);
+        acc.style.backgroundColor = Hex(Olr.Accent);
         lh.Add(acc);
-        var cap = Lbl(lh, m.Caption.ToUpperInvariant(), 14, Text, true);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(lh, m.Caption.ToUpperInvariant(), Olr.HeadSize);
         if (idx >= 0) Lbl(lh, $"   {idx + 1} of {tiles.Count}", 13, Muted);
         var centre = Row(_bar);
         centre.style.alignItems = Align.Center;
@@ -2097,7 +2096,6 @@ internal static class Expand
         {
             var cl = Lbl(centre, comp, 14, Text, true);
             cl.style.marginRight = 14;
-            cl.style.letterSpacing = 0.4f;
         }
         if (m.Chip != "") Verdict(centre, m.Chip, m.ChipCol);
         var rh = new VisualElement(); rh.style.flexGrow = 1; rh.style.flexBasis = 0; _bar.Add(rh);
@@ -2352,10 +2350,10 @@ internal static class Expand
         b.style.height = 30;
         b.style.paddingLeft = 14; b.style.paddingRight = 14;
         b.style.fontSize = 13;
-        b.style.color = enabled ? Text : Hex(0x5B6676);
-        b.style.backgroundColor = enabled ? Hex(0x1D2632) : Hex(0x121820);
+        b.style.color = enabled ? Text : Hex(Olr.ActionEdge);
+        b.style.backgroundColor = enabled ? Hex(Olr.Bar) : Hex(Olr.Well);
         Border(b, 1, enabled ? LineStrong : Line);
-        if (enabled) Tip.Hot(b, Hex(0x1D2632), Hex(0x2C3A4C), LineStrong, Hex(0x7A92B4));
+        if (enabled) Tip.Hot(b, Hex(Olr.Bar), Hex(Olr.Rule), LineStrong, Hex(Olr.MainEdge));
         else Tip.NotHot(b);
         b.style.marginLeft = 0;
         return b;
@@ -2392,10 +2390,9 @@ internal static class Expand
         top.style.flexShrink = 0;
         var a = new VisualElement();
         a.style.width = 3; a.style.height = 12; a.style.marginRight = 8;
-        a.style.backgroundColor = Hex(0x9DB9DA);
+        a.style.backgroundColor = Hex(Olr.Accent);
         top.Add(a);
-        var c = Lbl(top, caption, 12, Muted);
-        c.style.letterSpacing = 1.2f;
+        var c = HeadLbl(top, caption);
         Clip(c);
         return p;
     }
@@ -2438,7 +2435,7 @@ internal static class Expand
         else
         {
             var t = Table(left, 14);
-            THead(t, (Marked(1).ToUpperInvariant(), 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
+            THead(t, (Marked(1), 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
             TRow(t, false, (ShortY(sc), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
             TRow(t, false, (ShortX(sc), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
@@ -2449,8 +2446,8 @@ internal static class Expand
             if (rel.Count > 0)
             {
                 string cat = Picker.GroupOf(_grid, m.Caption);
-                var rh = Lbl(left, cat != null ? "MORE " + cat.ToUpperInvariant() : "RELATED MEASURES", 10.5f, Muted, true);
-                rh.style.letterSpacing = 1f; rh.style.marginTop = 14; rh.style.marginBottom = 4;
+                var rh = HeadLbl(left, cat != null ? "MORE " + cat.ToUpperInvariant() : "RELATED MEASURES");
+                rh.style.marginTop = 14; rh.style.marginBottom = 4; Clip(rh);
                 var rsv = new ScrollView(ScrollViewMode.Vertical);
                 rsv.style.flexGrow = 1;
                 SlimScroll(rsv);
@@ -2474,7 +2471,7 @@ internal static class Expand
                         bar.style.flexGrow = 1; bar.style.marginLeft = 10; bar.style.marginRight = 8;
                         // 0.7.31 (A1214-D06): one kind of figure in the column: league rank, or a dash where FM gives
                         // no rank (the bar and the hover tip still give its score).
-                        var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : "\u2013", 12, it.Rank > 0 ? Charts.Band(st.T) : Muted, true);
+                        var rk = Lbl(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}" : "-", 12, it.Rank > 0 ? Charts.Band(st.T) : Muted, true);
                         rk.style.width = 40; rk.style.unityTextAlign = TextAnchor.MiddleRight; rk.style.flexShrink = 0;
                         Tip.Add(r, (_, __) => MeasureTip(it));
                     });
@@ -2524,7 +2521,7 @@ internal static class Expand
         legend.style.flexShrink = 0;
         // 0.7.83 (review): named for what they are (it said "Selected" for Player Analytics' several players of ours)
         if (owns.Count > 0) Swatch(legend, _tint.Mark, Marked(owns.Count), true);
-        Swatch(legend, Hex(0x8A95A5), "Others", false);
+        Swatch(legend, Hex(Olr.Mute), "Others", false);
         var dl = new VisualElement(); dl.style.width = 18; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.5f); dl.style.marginLeft = 18; dl.style.marginRight = 7;
         legend.Add(dl);
         Lbl(legend, "League average", 12, Soft);
@@ -2542,8 +2539,7 @@ internal static class Expand
         sortRow.style.alignItems = Align.Center;
         sortRow.style.marginTop = 10;
         sortRow.style.flexShrink = 0;
-        var sl = Lbl(sortRow, "SORT BY", 10.5f, Muted);
-        sl.style.letterSpacing = 1f;
+        var sl = Lbl(sortRow, "Sort by", 12, Muted);
         sl.style.marginRight = 2;
         sortRow.style.flexWrap = Wrap.Wrap;
         foreach (var sb2 in new[]
@@ -2611,8 +2607,8 @@ internal static class Expand
     private static void OurPlayers(VisualElement left, Sc sc, List<Pt> owns)
     {
         int n = sc.Pts.Count;
-        var h = Lbl(left, owns.Count == 1 ? Marked(1).ToUpperInvariant() : $"{Marked(owns.Count).ToUpperInvariant()}  ·  {owns.Count}", 10.5f, Muted, true);
-        h.style.letterSpacing = 1f; h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
+        var h = HeadLbl(left, owns.Count == 1 ? Marked(1).ToUpperInvariant() : $"{Marked(owns.Count).ToUpperInvariant()}  ·  {owns.Count}");
+        h.style.marginTop = 14; h.style.marginBottom = 4; Clip(h); h.style.flexShrink = 0;
         var t = Table(left, 0);
         THead(t, ("NAME", 0, false), ("Y", 62, true), ("RANK", 72, true), ("X", 62, true), ("RANK", 72, true));
         foreach (var p in _sortByX ? owns.OrderBy(q => q.RankX) : owns.OrderBy(q => q.RankY))
@@ -2636,8 +2632,8 @@ internal static class Expand
     {
         if (sc.Quads.Count != 4 || sc.Quads.All(q => string.IsNullOrWhiteSpace(q.X) && string.IsNullOrWhiteSpace(q.Y))) return;
         int hi = sc.Quads.Max(q => q.Score), lo = sc.Quads.Min(q => q.Score);
-        var h = Lbl(left, "BY QUADRANT", 10.5f, Muted, true);
-        h.style.letterSpacing = 1f; h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
+        var h = HeadLbl(left, "BY QUADRANT");
+        h.style.marginTop = 14; h.style.marginBottom = 4; Clip(h); h.style.flexShrink = 0;
         var t = Table(left, 0);
         string who = Players ? "PLAYERS" : "TEAMS";
         string mine = "OURS";
@@ -2709,7 +2705,7 @@ internal static class Expand
             var pr = Plot(rect);
             Vector2 At(float x, float y) => new(pr.x + pr.width * (x - xlo) / (xhi - xlo), pr.yMax - pr.height * (y - ylo) / (yhi - ylo));
             // plot area
-            p.fillColor = Hex(0x141B24);
+            p.fillColor = Hex(Olr.Well);
             p.BeginPath(); p.MoveTo(new Vector2(pr.x, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.yMax)); p.LineTo(new Vector2(pr.x, pr.yMax)); p.ClosePath(); p.Fill();
             var mean = At(sc.XM, sc.YM);
             // the best and worst quadrants, faintly tinted
@@ -2734,7 +2730,7 @@ internal static class Expand
             DashedLine(p, new Vector2(mean.x, pr.y), new Vector2(mean.x, pr.yMax));
             DashedLine(p, new Vector2(pr.x, mean.y), new Vector2(pr.xMax, mean.y));
             // frame
-            p.strokeColor = Hex(0x2B3644);
+            p.strokeColor = Hex(Olr.Rule);
             p.lineWidth = 1;
             p.BeginPath(); p.MoveTo(new Vector2(pr.x, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.yMax)); p.LineTo(new Vector2(pr.x, pr.yMax)); p.ClosePath(); p.Stroke();
             // dots: others first, ours on top
@@ -2744,7 +2740,7 @@ internal static class Expand
                 float rr = pt.Own ? 9f : 6.5f;
                 p.fillColor = Deep;
                 p.BeginPath(); p.Arc(c, rr + 2f, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
-                p.fillColor = pt.Own ? _tint.Mark : Hex(0x8A95A5);
+                p.fillColor = pt.Own ? _tint.Mark : Hex(Olr.Mute);
                 p.BeginPath(); p.Arc(c, rr, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
                 if (pt.Own)
                 {
@@ -2933,7 +2929,7 @@ internal static class Expand
             row.style.justifyContent = over ? Justify.Center : spot.Value.x < c.x ? Justify.FlexEnd : Justify.FlexStart;
             row.pickingMode = PickingMode.Ignore;
             // ours may lie over other dots: a plate of the graph's ground keeps it readable
-            if (pt.Own && least > 0f) { row.style.backgroundColor = Hex(0x141B24, 0.85f); Radius(row, 3); }
+            if (pt.Own && least > 0f) { row.style.backgroundColor = Hex(Olr.Well, 0.85f); Radius(row, 4); }
             DotNames.Add(row);
             if (Players)
             {
@@ -2969,7 +2965,7 @@ internal static class Expand
         }
         if (best == null) return null;
         int n = sc.Pts.Count;
-        var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? _tint.Mark : Hex(0x8A95A5) };
+        var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? _tint.Mark : Hex(Olr.Mute) };
         info.Row(ShortY(sc), $"{Num(best.V.y)}  ·  {Tip.Ord(best.RankY)} of {n}");
         info.Row(ShortX(sc), $"{Num(best.V.x)}  ·  {Tip.Ord(best.RankX)} of {n}");
         info.Note = $"League average {Num(sc.YM)} and {Num(sc.XM)}";
@@ -3243,9 +3239,9 @@ internal static class Expand
                 {
                     var gh = Row(t);
                     gh.style.height = 21; gh.style.alignItems = Align.Center; gh.style.paddingLeft = 12;
-                    gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(0x222C38);
+                    gh.style.borderTopWidth = 1; gh.style.borderTopColor = Hex(Olr.Lifted);
                     gh.style.flexShrink = 0;
-                    var gl = Lbl(gh, head, 10.5f, Muted, true); gl.style.letterSpacing = 1f;
+                    ColLbl(gh, head);
                 }
                 var s = it.S;
                 var r = TRowEl(t, false);
@@ -3326,9 +3322,8 @@ internal static class Expand
         h.style.paddingLeft = 4; h.style.paddingRight = 4;
         foreach (var c in cols)
         {
-            var l = Cell(h, c.Text, c.W, c.Right, Muted);
-            l.style.fontSize = 10.5f;
-            l.style.letterSpacing = 0.8f;
+            var l = Cell(h, Olr.Words(c.Text), c.W, c.Right, Hex(Olr.Mute));
+            l.style.fontSize = Olr.ColSize;
         }
     }
 
@@ -3343,7 +3338,7 @@ internal static class Expand
         var r = Row(t);
         r.style.height = 30;
         r.style.alignItems = Align.Center;
-        r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+        r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(Olr.Lifted);
         r.style.paddingLeft = 4; r.style.paddingRight = 4;
         if (own) r.style.backgroundColor = _tint.Wash(0.10f);
         return r;

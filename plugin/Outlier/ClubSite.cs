@@ -53,8 +53,8 @@ internal static class ClubSite
         _root = new VisualElement { name = RootName };
         _root.style.position = Position.Absolute;
         _root.style.display = DisplayStyle.None;
-        _root.style.backgroundColor = Hex(0x121921);
-        Border(_root, 1, Hex(0x2F3B4A));
+        _root.style.backgroundColor = Hex(Olr.Well);
+        Border(_root, 1, Hex(Olr.Rule));
         Radius(_root, 8);
         _root.style.paddingLeft = 14; _root.style.paddingRight = 14; _root.style.paddingTop = 12; _root.style.paddingBottom = 12;
         _root.style.overflow = Overflow.Hidden;
@@ -146,10 +146,9 @@ internal static class ClubSite
         top.style.marginBottom = 8;
         var accent = new VisualElement();
         accent.style.width = 3; accent.style.height = 12; accent.style.marginRight = 8;
-        accent.style.backgroundColor = Hex(0x9DB9DA);
+        accent.style.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
-        var cap = Lbl(top, "SQUAD DATA", 12, Muted);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(top, "SQUAD DATA");
         cap.style.flexGrow = 1;
         if (!ranked) { Loader.Wait(_body, $"Reading {Guards.InLeague(Array.Find(_whose.Names, x => x != null), false)}\u2026", 180f, false); return; }
         var theirs = Pools.Values.FirstOrDefault(p => !p.Ours) ?? League.Home;
@@ -157,14 +156,14 @@ internal static class ClubSite
 
         // Nathan 14:55: a table inside a larger tile is boxed off, with room inside the border.
         var t = new VisualElement();
-        Border(t, 1, Hex(0x2B3644));
+        Border(t, 1, Hex(Olr.Rule));
         Radius(t, 6);
         t.style.overflow = Overflow.Hidden;
-        t.style.backgroundColor = Hex(0x141B24);
+        t.style.backgroundColor = Hex(Olr.Well);
         _body.Add(t);
         var head = Row(t);
         head.style.height = 26; head.style.alignItems = Align.Center;
-        head.style.backgroundColor = Hex(0x1A222D);
+        head.style.backgroundColor = Hex(Olr.Bar);
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
         // Fixed widths from the panel's width, the same in every row (flex shares let content shift them per row).
         // 0.7.72: the name cell also holds the player hover icon (IconW), so it takes a larger share and SCORE is narrower
@@ -183,23 +182,23 @@ internal static class ClubSite
             var r = Row(t);
             r.style.height = 30; r.style.alignItems = Align.Center;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
-            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(0x222C38);
+            r.style.borderTopWidth = 1; r.style.borderTopColor = Hex(Olr.Lifted);
 
             var pc = Cell(r, 42, false);
             var pill = new VisualElement();
             pill.style.width = 38; pill.style.height = 18;
             pill.style.alignItems = Align.Center; pill.style.justifyContent = Justify.Center;
             pill.style.backgroundColor = Family(tpl);
-            Radius(pill, 3);
+            Radius(pill, 4);
             pc.Add(pill);
             string pn = float.IsNaN(pos) || float.IsInfinity(pos) ? "" : League.PosName((int)pos);
-            Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(0xF2F5F8), true);
+            Lbl(pill, pn != "" ? pn : tpl?.Short ?? "-", 10.5f, Hex(Olr.White), true);
 
             var score = tpl == null ? null : League.Score(tpl, k.Values, null, Pool(tpl));
             var nc = Cell(r, nameW, false);
             Icon(nc, k, tpl, trusted, score);
             Fill(Lbl(nc, League.ShortForm(k.Name), 12.5f, Text, true));
-            Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(0x6B7686));
+            Lbl(Cell(r, 40, true), float.IsNaN(mins) || float.IsInfinity(mins) ? "-" : ((int)mins).ToString(), 12, trusted ? Soft : Hex(Olr.Dim));
 
             var sc = Cell(r, 44, true);
             if (score != null && trusted)
@@ -213,7 +212,7 @@ internal static class ClubSite
 
             var so = Cell(r, bestW, false);
             so.style.paddingLeft = 10;
-            if (!trusted) Fill(Lbl(so, "Too few mins", 11.5f, Hex(0x6B7686)));
+            if (!trusted) Fill(Lbl(so, "Too few mins", 11.5f, Hex(Olr.Dim)));
             else if (tpl != null)
             {
                 int best = -1, bp = -1;
@@ -226,7 +225,7 @@ internal static class ClubSite
                 if (best >= 0)
                 {
                     Badge(so, bp.ToString(), Band(bp), Deep, 28, 16, 10.5f);
-                    var l = Lbl(so, League.Measures[best].Short, 12, Hex(0xC9D1DB));
+                    var l = Lbl(so, League.Measures[best].Short, 12, Hex(Olr.Second));
                     l.style.marginLeft = 6;
                     Fill(l);
                 }
@@ -377,8 +376,7 @@ internal static class ClubSite
     private static VisualElement H(VisualElement row, string text, float w, bool right, float grow = 1f)
     {
         var c = Cell(row, w, right, grow);
-        var l = Lbl(c, text, 10.5f, Muted);
-        l.style.letterSpacing = 0.8f;
+        var l = ColLbl(c, text);
         return c;
     }
 

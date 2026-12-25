@@ -85,7 +85,7 @@ internal sealed class ClubStage
         Host = new VisualElement { name = _name };
         var s = Host.style;
         s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
-        s.backgroundColor = Hex(0x0E141B);
+        s.backgroundColor = Hex(Olr.Deep);
         View = new ClubView(_name + "-view", _part, _clicked);
         Host.Add(View.Root);
         Into(card, Host);
@@ -109,10 +109,10 @@ internal sealed class ClubStage
         var s = _back.style;
         s.position = Position.Absolute; s.right = 16; s.top = 1; s.height = 24;   // in the gap over FM's tiles
         s.paddingLeft = 16; s.paddingRight = 16; s.justifyContent = Justify.Center;
-        s.backgroundColor = Hex(0x1E2733);
-        Border(_back, 1, Hex(0x3A4655));
+        s.backgroundColor = Hex(Olr.Bar);
+        Border(_back, 1, Hex(Olr.Edge));
         Radius(_back, 6);
-        Lbl(_back, back, 13, Hex(0xE8ECF1), true);
+        Lbl(_back, back, 13, Hex(Olr.Text), true);
         Slots.Click(_back, () => { try { Return(); } catch { } }, _keep);
         Into(Card, _back);
     }

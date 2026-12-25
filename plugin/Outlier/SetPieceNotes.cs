@@ -42,8 +42,8 @@ internal static class SetPieceNotes
                 column.hierarchy.Add(box);
             }
             box.Clear();
-            Part(box, n.Shows, 13f, 0x8E9AA8);
-            Part(box, n.Says, 14f, 0xE3E8EE);
+            Part(box, n.Shows, 13f, Olr.Mute);
+            Part(box, n.Says, 14f, Olr.Text);
             if (_notes++ < 8) Out.Line("setpieces: " + n.Says);
             return true;
         }
@@ -87,7 +87,7 @@ internal static class SetPieceNotes
         if (words == "") { ours?.RemoveFromHierarchy(); fm.style.opacity = StyleKeyword.Null; return; }
         if (ours == null)
         {
-            ours = KeyFindings.Lbl(frame, "", 14f, KeyFindings.Hex(0xA9C6EA), true); ours.name = Titled;
+            ours = KeyFindings.Lbl(frame, "", 14f, KeyFindings.Hex(Olr.Accent), true); ours.name = Titled;
             var s = ours.style; s.position = Position.Absolute; s.top = 0f; s.bottom = 0f; s.unityTextAlign = TextAnchor.MiddleLeft; s.whiteSpace = WhiteSpace.NoWrap; s.letterSpacing = 0.3f;
         }
         fm.style.opacity = 0f;

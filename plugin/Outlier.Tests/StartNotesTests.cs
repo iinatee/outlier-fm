@@ -84,7 +84,7 @@ public class StartNotesTests
         var n = Roda();
         Assert.Equal("3rd in the Eredivisie, 18 points", StartNotes.Stands(n)); n.League = ""; Assert.Equal("3rd, 18 points", StartNotes.Stands(n)); n.Place = ""; Assert.Equal("", StartNotes.Stands(n));
         Assert.Equal("Next match, Sunday 9 October", StartNotes.NextHead(n)); Assert.Equal("FC Groningen, away", StartNotes.NextLine(n));
-        Assert.Equal("Sunday 9 October, 16:45, Eredivisie", StartNotes.NextMore(n)); Assert.Equal("FC Utrecht 2 \u2013 0", StartNotes.LastLine(n));
+        Assert.Equal("Sunday 9 October, 16:45, Eredivisie", StartNotes.NextMore(n)); Assert.Equal("FC Utrecht 2 - 0", StartNotes.LastLine(n));
         n.Next.Home = true; Assert.Equal("FC Groningen, home", StartNotes.NextLine(n)); n.Next.Neutral = true; Assert.Equal("FC Groningen", StartNotes.NextLine(n));
     }
 

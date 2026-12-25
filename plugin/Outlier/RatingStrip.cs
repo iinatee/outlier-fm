@@ -216,7 +216,7 @@ internal static class RatingStrip
         for (int v = RatingForm.Low; v <= RatingForm.High; v++)
         {
             float y = Under + RatingForm.At(v, h);
-            Part(_strip, Scale, Avg, y, 1).style.backgroundColor = Hex(v == RatingForm.Low ? 0x4A5666u : 0x2C3846u);
+            Part(_strip, Scale, Avg, y, 1).style.backgroundColor = Hex(v == RatingForm.Low ? Olr.EdgeStrong : Olr.Rule);
             var n = Lbl(_strip, v.ToString(CultureInfo.InvariantCulture), 11, Muted);
             n.style.position = Position.Absolute; n.style.left = 0; n.style.width = Scale - 8; n.style.bottom = y - 8; n.style.height = 17;
             n.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -236,7 +236,7 @@ internal static class RatingStrip
             slot.pickingMode = PickingMode.Ignore;
             var bar = new VisualElement();
             bar.pickingMode = PickingMode.Ignore;
-            if (float.IsNaN(m.Rating)) { bar.style.height = 2; bar.style.backgroundColor = Hex(0x7C8898); }
+            if (float.IsNaN(m.Rating)) { bar.style.height = 2; bar.style.backgroundColor = Hex(Olr.Mute); }
             else { bar.style.height = RatingForm.Height(m.Rating, h); bar.style.backgroundColor = RatingCol(m.Rating); Radius(bar, 1.5f); }
             slot.Add(bar);
             _bars.Add(slot);
@@ -251,7 +251,7 @@ internal static class RatingStrip
             for (int i = 0; i < 26; i++)
             {
                 var d = new VisualElement { pickingMode = PickingMode.Ignore };
-                d.style.width = 5; d.style.height = 1.5f; d.style.flexShrink = 0; d.style.backgroundColor = Hex(0xE3E8EE);
+                d.style.width = 5; d.style.height = 1.5f; d.style.flexShrink = 0; d.style.backgroundColor = Hex(Olr.Text);
                 line.Add(d);
             }
             var says = Lbl(_strip, "Avg " + RatingForm.Fmt(sum.Avg), 11.5f, Text);
@@ -266,7 +266,7 @@ internal static class RatingStrip
         if (none > 0)
         {
             var mark = new VisualElement { pickingMode = PickingMode.Ignore };
-            mark.style.width = 9; mark.style.height = 2; mark.style.marginRight = 6; mark.style.backgroundColor = Hex(0x7C8898);
+            mark.style.width = 9; mark.style.height = 2; mark.style.marginRight = 6; mark.style.backgroundColor = Hex(Olr.Mute);
             foot.Add(mark);
             Lbl(foot, RatingForm.Unrated(none), 11, Muted).style.whiteSpace = WhiteSpace.NoWrap;
         }

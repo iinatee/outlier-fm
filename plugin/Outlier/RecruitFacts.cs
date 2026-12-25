@@ -124,7 +124,7 @@ internal static class Posn
 {
     internal sealed class Spot { public int Mask; public string Key = "", Pill = "", Title = "", Group = "", Many = "", One = ""; public float X, Y; public uint Ink; }
 
-    private const uint Gk = 0x7C4A8C, Back = 0x2F6FA8, Wide = 0x3F7D3F, Mid = 0x2F7F78, Att = 0x8A6A1C, Str = 0xA1532F;
+    private const uint Gk = Olr.Keeper, Back = Olr.Defence, Wide = Olr.Midfield, Mid = Olr.Midfield, Att = Olr.Attacking, Str = Olr.Forward;
     private static Spot S(int mask, string key, string pill, string title, string one, string many, string group, float x, float y, uint ink) =>
         new() { Mask = mask, Key = key, Pill = pill, Title = title, One = one, Many = many, Group = group, X = x, Y = y, Ink = ink };
 

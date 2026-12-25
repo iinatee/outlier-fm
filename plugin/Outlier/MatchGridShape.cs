@@ -38,7 +38,7 @@ internal static partial class MatchGrid
         if (ShapeAt(s, key, w, h) is not { } at) return null; var (x, y, a, b) = at; var page = new Bx { W = w, H = h, Kids = new() }; string side = s.Home ? "h" : "a"; var picked = s.Picked >= 0 ? s.Of(s.Picked) : null;
         if (Blocks(w)) switch (key)
         {
-            case "orders": { var t = Panel(page, key, x, y, a, b); t.Add(new Bx { X = R(a / 2) - 1, W = 1, H = b - 2, Fill = 0x33445A }); return t; }
+            case "orders": { var t = Panel(page, key, x, y, a, b); t.Add(new Bx { X = R(a / 2) - 1, W = 1, H = b - 2, Fill = Olr.Action }); return t; }
             case "in": case "out": Orders(page, f, key == "in", x, y, a, b, h); return page.Kids[^1];
             case "seats": Benched(page, s, f, x, y, a, b, picked); return page.Kids[^1];
             case "worth": WorthIt(page, s, x, y, a, b, picked); return page.Kids[^1];
@@ -49,7 +49,7 @@ internal static partial class MatchGrid
         {
             case "in": case "out":
             {
-                bool ball = key == "in"; var t = Panel(page, key, x, y, a, b); t.Add(new Bx { X = 7, Y = 6, W = a - 16, H = HeadH - 6, Fill = ball ? InFill : OutFill, Round = 3 }); T(t, 16, 9, a - 40, ball ? "In Possession" : "Out of Possession", 14.5f, White);
+                bool ball = key == "in"; var t = Panel(page, key, x, y, a, b); t.Add(new Bx { X = 7, Y = 6, W = a - 16, H = HeadH - 6, Fill = ball ? InFill : OutFill, Round = 4 }); T(t, 16, 9, a - 40, ball ? "In Possession" : "Out of Possession", 14.5f, White);
                 Column(t, f, ball, HeadH + 4, a - 2, RowOf(h - BenchH - Gap - 2 - HeadH - 6)); break;
             }
             case "dugout": Advice(page, f, x, y, a, b); page.Kids[^1].Key = key; break;
@@ -66,14 +66,14 @@ internal static partial class MatchGrid
 
     // A press on one of the eleven: his page, or with a substitute chosen the change of the two
     private static string Act(ShapeFacts s, ShapeMan picked, NowMan m) => picked is { On: false } ? $"swap:{m.No}:{picked.No}" : "man:" + m.Id;
-    private static uint? Hue(ShapeFacts s, ShapeMan picked, NowMan m) => s.Of(m.No) is not { } q ? null : ShapeRule.Changes(s).Any(c => c.Off == q) || picked == q ? 0xF0686Bu : picked is { On: false } && ShapeRule.Fits(picked, q) ? 0x2FBF71u : null;
+    private static uint? Hue(ShapeFacts s, ShapeMan picked, NowMan m) => s.Of(m.No) is not { } q ? null : ShapeRule.Changes(s).Any(c => c.Off == q) || picked == q ? Olr.Bad : picked is { On: false } && ShapeRule.Fits(picked, q) ? Olr.Good : null;
 
     // ---- the bench -------------------------------------------------------------------------------------------------------------------------------------------------
 
     private static void Seated(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)
     {
         var t = Panel(page, "seats", x, y, w, h); var l = ShapeRule.Bench(s); var swaps = ShapeRule.Changes(s); bool choose = picked is { On: true };
-        Bench(t, f, w - 2, h - 2, false, l.Select(m => m.M).ToList(), m => choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, m => s.Of(m.No) is not { } q ? null : swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked) ? 0x2FBF71u : null);
+        Bench(t, f, w - 2, h - 2, false, l.Select(m => m.M).ToList(), m => choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, m => s.Of(m.No) is not { } q ? null : swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked) ? Olr.Good : null);
     }
     // Whose place is there: one of the eleven in your table, or one on the bench. What a drag onto FM's pitch begins with
     internal static (ShapeMan Man, bool Bench)? ShapeMan(ShapeFacts s, StageFacts f, float x, float y, float w, float h)
@@ -99,7 +99,7 @@ internal static partial class MatchGrid
         if (l.Count == 0) { ReportPlan.Fit(t, lab, ih / 2 - 10, iw - lab - 12, !s.Known ? "" : s.Subs == 0 ? "No changes left" : s.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions. Drag a bench player onto the pitch to substitute", 13, Soft); return; }
         for (int i = 0; i < l.Count; i++)
         {
-            var q = l[i]; var r = t.Add(new Bx { X = lab + i * cw, W = cw, H = ih }); Up(r, 0, ih); float nw = cw - 78; Line(8, q.On, "On", Good, ShapeRule.Offer(q.On, q.Off)); Line(30, q.Off, "Off", 0xEE7A7E, ShapeRule.Why(q.Off));
+            var q = l[i]; var r = t.Add(new Bx { X = lab + i * cw, W = cw, H = ih }); Up(r, 0, ih); float nw = cw - 78; Line(8, q.On, "On", Good, ShapeRule.Offer(q.On, q.Off)); Line(30, q.Off, "Off", Olr.BadText, ShapeRule.Why(q.Off));
             if (q.Waits) T(r, cw - 70, ih / 2 - 9.5f, 62, "Waiting", 13, Good, false, 0); else Press(r, cw - 64, ih / 2 - 14, "Swap", $"swap:{q.Off.No}:{q.On.No}", true, 28, 54);
             void Line(float ly, ShapeMan m, string how, uint c, string why) { T(r, 10, ly, 26, how, 12.5f, c); float mw = Math.Min(Room(m.M.Says, 13.5f), (nw - 36) * 0.55f); Called(r, 38, ly + 10, mw, m.M.Says, 13.5f, White); float room = nw - 36 - mw - 10; if (room > 24) ReportPlan.Fit(r, 38 + mw + 8, ly, room, ShapeRule.Within(why, room, 11), 12.5f, Grey); }
         }
@@ -121,7 +121,7 @@ internal static partial class MatchGrid
             var m = side.Men[i]; var q = s.Of(m.No); uint? hue = Hue(s, picked, m); var r = t.Add(new Bx { Y = TeamTop + i * rh, W = iw, H = rh, Do = Act(s, picked, m), Lit = true, Fill = hue ?? White, FillA = hue != null ? 0.24f : i % 2 == 0 ? 0.022f : 0, Live = "row" + i }); float mid = rh / 2, fh = Math.Min(24, rh - 2); Spot(r, 8, mid, 48, m.Pos, Math.Min(20, rh - 4)); Portrait(r, 62, mid, Math.Min(FaceD, rh - 1), m.P);
             if (q != null) foreach (bool ball in new[] { true, false }) { string role = ball ? q.With : q.Without; if (role == "") continue; bool can = ball ? s.RolesWith : s.RolesWithout; Pick(r, roleX + (ball ? 0 : rw + rg), mid - fh / 2, rw, fh, role, can ? $"role:{(ball ? 1 : 0)}:{m.No}" : null, 12.5f); }
             Icon(r, nx, mid, m.P); var marks = Signs(m); if (m.Role != "") T(r, at0 - RoleIn, mid - 9, RoleIn, m.Role, 12.5f, Soft, false, 1); float room = at0 - RoleIn - nx - FaceIcon - 7; while (marks.Count > 0 && room - marks.Sum(k => k.W + 4) < 60) marks.RemoveAt(marks.Count - 1); float nw = Math.Min(room - marks.Sum(k => k.W + 4), Room(m.Says, Body)); Called(r, nx + FaceIcon + 5, mid, nw, m.Says, Body); float at = nx + FaceIcon + 9 + nw; foreach (var k in marks) { k.X = at; k.Y = mid - k.H / 2; r.Add(k); at += k.W + 4; }
-            if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(r, cx, mid - 9.5f, 38, $"{v:0}%", 13, Ink).Live = "ft" + i; if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar, H = 4, Fill = 0x2B3846, Round = 2 }); if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fb" + i }); }
+            if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(r, cx, mid - 9.5f, 38, $"{v:0}%", 13, Ink).Live = "ft" + i; if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar, H = 4, Fill = Olr.Rule, Round = 2 }); if (bar > 0) r.Add(new Bx { X = cx + 38, Y = mid - 2, W = bar * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fb" + i }); }
             if (m.Mood != "") ReportPlan.Fit(r, mx, mid - 9.5f, mw, ShapeRule.Within(Wide(m.Mood, 11.5f) > mw ? MoodBrief(m.Mood) : m.Mood, mw, 11), 13, Mind(m)).Live = "md" + i;
             if (stands) { string st = ShapeRule.Stands(m, all).Text; if (st != "") ReportPlan.Fit(r, wx, mid - 9.5f, sx - wx - 6, ShapeRule.Within(st, sx - wx - 6, 11.5f), 12.5f, Soft); } Rating(r, right, mid, m.Rating, "mark" + i);
         }
