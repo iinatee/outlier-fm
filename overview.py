@@ -448,7 +448,9 @@ def flag_row(ctx):
     like = _bare(t, b.head, next(r for r in b.head.refs if _kind(b.head, r) == 'VisualElement'), root, b._id(), [])      # it has no plain box to copy either
     words = b.box(root, 'olr-fc', 'row-direction-normal', 'flex-grow-class', name='OlrFlag')
     title = b.text(words, 'StatusFlag.StatusTitleFull', 'body-md', 'white', 'content-no-wrap', 'flex-no-shrink-class'); _set(t, title, name='OlrFlagTitle')
-    why = b.text(b.box(words, 'olr-neg-figures'), 'StatusFlag.StatusReason', 'content-no-wrap'); _set(t, why, name='OlrFlagWhy', pickingMode=1)
+    unseen = b.box(words, 'olr-neg-figures')       # the reason, and what FM knows besides: for the row or the hint
+    for name, path in (('OlrFlagWhy', 'StatusFlag.StatusReason'), ('OlrFlagInjury', 'person.CurrentInjury.InjuryDescription'), ('OlrFlagOut', 'person.CurrentInjury.InjuryDurationShort'),
+                       ('OlrFlagSpeaks', 'person.LanguagesSpokenText')): _set(t, b.text(unseen, path, 'content-no-wrap'), name=name, pickingMode=1)
     _cut(t, like); t.save(); return 'title and reason'
 
 
