@@ -30,6 +30,8 @@ def test_every_team_graph_asks_for_the_scale_and_waits_for_it():
         text = read(name)
         assert "ClubScale.Put(" in text and "ClubScale.Hold(" in text, name
     assert "ClubScale.Put(" in read("Expand.cs")
+    # both are asked in the same look: neither waits for the other to be done
+    assert "ClubScale.Hold(null, now) | FindingMen.Hold(now)" in read("KeyFindings.cs")
 
 
 def test_fms_average_is_never_called_the_leagues():

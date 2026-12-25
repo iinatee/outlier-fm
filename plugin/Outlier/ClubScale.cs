@@ -80,6 +80,7 @@ internal static class ClubScale
 
     // The next opponent's league, once your own is known: its report opens with it
     internal static TypedValue Soon;
+    internal static bool OursIn => !On || _now == null && Tables.Exists(t => t.Ours && !t.Old);      // your own league is read: another reading can have its turn
 
     private static void Start(TypedValue team, bool ours, float now, bool page)
     {

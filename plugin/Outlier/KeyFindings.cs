@@ -282,7 +282,7 @@ internal static class KeyFindings
                 // 0.7.86 (0.7.85 run, L1: the clubs' figures came 3-5 s after coming back from Team Analytics): shown
                 // again, FM's tiles are read at once and then every half second until they settle, as on a first visit.
                 // The slow look (every 5 s once settled) is never carried over from before the tab was left.
-                if (on && !_lookOn) { _ranks = null; _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
+                if (on && !_lookOn) { _ranks = null; FindingMen.Shown(); _next = 0f; _stable = 0; _shownAt = now; if (_steps != null) _buildShownAt = now; }
                 else if (!on) { _shownAt = -1f; _buildShownAt = -1f; }
                 _lookOn = on;
                 _lookVer = Ui.Ver(_grid);   // after this look's own changes
@@ -298,8 +298,9 @@ internal static class KeyFindings
             Squad.Relens();
             _seenSquad = Squad.Version; _seenLens = League.LensVersion;
             // the league's clubs are still being read: what is on show stays, and the first look waits for them, so that every slice is right from its first frame
-            if (ClubScale.Hold(null, now)) { _next = now + 0.05f; return; }
+            if (ClubScale.Hold(null, now) | FindingMen.Hold(now)) { _next = now + 0.05f; return; }
             var m = Harvest();
+            if (_unlisted && FindingMen.Again(now)) { _ranks = null; _next = now + 0.05f; return; }
             // 0.7.86 (L1): FM's tiles not drawn yet (none of them could be read): look again in half a second, not 5 s
             if (m == null) { _next = now + 0.5f; return; }
             m.Sig += "|squad" + Squad.Version + "|lens" + League.LensVersion + "|view" + (FindingsAsPizza ? 1 : 0);
@@ -623,7 +624,8 @@ internal static class KeyFindings
             if (m.General != null) m.Overall = m.General.Summary;
         }
 
-        if (found.Count > 0) _ranks ??= Squad.Players.Count > 0 && League.Ready;
+        if (found.Count > 0) _ranks ??= Squad.Players.Count > 0 && League.Ready && !FindingMen.Busy;
+        _unlisted = false;
         foreach (var f in m.Others) if (f.Scatter == null) Ranked(f);
 
         foreach (var f in found)
@@ -646,18 +648,21 @@ internal static class KeyFindings
     // its slices or none. As FM gave it where the league or the squad is not read yet, or whose it is can't be told
     private static readonly HashSet<string> _whose = new();
     private static bool? _ranks;       // are the league and the squad read? Settled as Key Findings comes into view, so that nothing changes over while it is looked at
+    private static bool _unlisted;     // a pizza was not in the list of the page's findings as it was read (FindingMen)
     private static void Ranked(Finding f)
     {
         if (f.Stats.Count < 3 || _ranks == false) return;
         var men = Squad.Players; string said = " " + f.Summary + " ";
         bool Named(int i) => men[i].Name is { Length: > 3 } n && said.Contains(n, StringComparison.OrdinalIgnoreCase);
-        int at = PeerScaleRule.Whose(f.Stats.ConvertAll(s => (s.Short, s.Name, (double)s.Subj)), men.ConvertAll(p => p.Values), Named);
+        var listed = FindingMen.Of(f.Stats.ConvertAll(s => (double)s.Subj)); if (listed == null) _unlisted = true;
+        int at = listed is { Name: not "" } l ? men.FindIndex(p => p.Raw == l.Raw) is >= 0 and var him ? him : men.FindIndex(p => p.Name == l.Name) : -1; bool byList = at >= 0;
+        if (at < 0) at = PeerScaleRule.Whose(f.Stats.ConvertAll(s => (s.Short, s.Name, (double)s.Subj)), men.ConvertAll(p => p.Values), Named);
         var who = at < 0 ? null : men[at]; var peers = who?.Template == null ? null : League.Home.Rows(who.Template.Short);
         var stats = f.Stats; string swapped = "";
         if (peers != null)
         {
             // penalties saved % where it can't be ranked: another figure of the keeper's in its place
-            stats = new List<Stat>(f.Stats);
+            stats = f.Stats.ConvertAll(s => PeerScaleRule.Ours(s.Short, s.Name) is { } n ? new Stat { Short = n.Short, Name = n.Name, Subj = s.Subj, Comp = s.Comp } : s);
             for (int i = 0; i < stats.Count; i++)
                 if (PeerScaleRule.For(stats[i].Short, stats[i].Name) is { Few: true } few && PeerScaleRule.Place(few, who.Values, peers) == null
                     && PeerScaleRule.Instead(stats.ConvertAll(s => (s.Short, s.Name)), who.Values, peers) is { } q)
@@ -666,8 +671,9 @@ internal static class KeyFindings
         var on = peers == null ? null : stats.ConvertAll(s => PeerScaleRule.Place(PeerScaleRule.For(s.Short, s.Name), who.Values, peers));
         bool ok = on != null && on.Count(p => p != null) >= Math.Max(3, stats.Count * 0.6);
         if (_whose.Count < 24 && _whose.Add(f.Title + (ok ? "+" : "-") + f.Stats[0].Subj))
-            Out.Line($"keyfindings: finding '{f.Title}': " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
-                : "stays on FM's range: " + (at < 0 ? "whose it is could not be told" : peers == null ? "no players to compare with" : "too few of its figures are known")));
+            Out.Line($"keyfindings: finding '{f.Title}'{(at < 0 ? listed == null ? ", not in FM's list" : listed.Value.Name == "" ? ", of no player in FM's list" : ", of a player not in the squad" : byList ? ", its player from FM's list" : ", its player found by name or figures")}: " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
+                : "stays on FM's range: " + (at < 0 ? "whose it is could not be told" : peers == null ? "no players to compare with" : "too few of its figures are known")) +
+                "; " + string.Join(", ", stats.Select(s => s.Short + " " + Num(s.Subj) + (at >= 0 && PeerScaleRule.For(s.Short, s.Name) is { } o ? "/" + Num(PeerScaleRule.Print(s.Short, o.Get(men[at].Values))) : ""))) + (at >= 0 ? " (FM's/ours)" : ""));
         if (!ok) return;
         (f.Who, f.Raw) = (who.Name, who.Raw);
         for (int i = 0; i < on.Count; i++) f.Stats[i] = stats[i];
@@ -676,8 +682,13 @@ internal static class KeyFindings
             var s = f.Stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
             s.Peers = $"{Guards.Group(who.Template.Short)} in {(League.Home.League == "" ? "the league" : League.Home.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
             s.Pct = on[i]?.Pct; s.Neg = of?.Low ?? s.Neg;
-            s.OwnAvg = on[i] == null || of.Total; s.Comp = s.OwnAvg ? s.Subj : on[i].Value.Median;      // a total has no middle one to print: the others' are not of as many games
+            // ours for FM's, so that the figure, its percentile and the middle one are of the same games
+            float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(who.Values));
+            if (!float.IsNaN(own) && !float.IsInfinity(own)) s.Subj = own;
+            s.OwnAvg = on[i] == null; s.Comp = s.OwnAvg ? s.Subj : PeerScaleRule.Print(s.Short, on[i].Value.Median);
+            if (!s.OwnAvg && s.Short.Contains("/90")) s.Peers += ", all competitions";
         }
+        f.Chip = InWords(f.Stats.Where(s => !s.Unranked).ToList()).Chip;      // FM's own compares with FM's average
     }
 
     private static float F(Record r, string name) => (float)(Charts.Field(r, null, name) ?? double.NaN);
@@ -705,6 +716,7 @@ internal static class KeyFindings
     {
         ClubFigures.Clear();   // 0.9.0: the same figures kept club by club
         if (why == "Continue" || why.StartsWith("a match")) ClubScale.Stale(); else ClubScale.NewSave();
+        FindingMen.NewSave();
         ClubTint.Stale();      // 0.9.4: another save, another club
         int n = LeagueFigures.Count;
         if (n == 0) return;
@@ -821,7 +833,7 @@ internal static class KeyFindings
         ["Gls/90"] = "Goals / 90", ["OP-xA/90"] = "xA / 90", ["Clr/90"] = "Clearances / 90", ["Hdr W/90"] = "Headers won / 90",
         ["Tck/90"] = "Tackles / 90", ["Int/90"] = "Interceptions / 90", ["Fls/90"] = "Fouls / 90", ["Blk/90"] = "Blocks / 90",
         ["Cln"] = "Clean sheets", ["Conc/90"] = "Conceded / 90", ["xG Conceded/90"] = "xGA / 90", ["Saves/90"] = "Saves / 90",
-        ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["xGP/90"] = "xG prevented / 90", ["Poss W/90"] = "Poss. won / 90", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
+        ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["xGP/90"] = "xG prevented / 90", ["Poss W/90"] = "Poss. won / 90", ["Cln/90"] = "Clean sheets / 90", ["xA/90"] = "xA / 90", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
     };
 
     // Nice name without the "/ game", "/ 90" unit (the tip names the measure in full): pizza labels in small tiles.
@@ -1045,7 +1057,7 @@ internal static class KeyFindings
             // the bars have no tips (their values are printed), so they say what they show instead (Outlier's own range where FM gave none, OwnScaleNote)
             string range = m.Others.Any(f => f.Stats.Any(x => x.OwnScale)) ? "FM's own chart range (Outlier's where FM gave none)" : "FM's own chart range";
             var players = m.Others.Where(f => f.Scatter == null).ToList(); bool ranked = players.Count > 0 && players.All(f => f.Who != "");
-            string findCap = ranked ? $"Percentile among the league's players in the same position; the white {(FindingsAsPizza ? "line" : "tick")} is the middle one"
+            string findCap = ranked ? $"Percentile among the league's players in the same position; the white {(FindingsAsPizza ? "line" : "tick")} is the middle one. The figures are those of the squad table below"
                 : !FindingsAsPizza ? $"Each bar runs along {range}; the white tick is FM's average" : "Hover a slice for its value, average and range";
             Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
