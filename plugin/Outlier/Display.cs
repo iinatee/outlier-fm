@@ -30,10 +30,12 @@ internal static class Display
         Rows = new("TableRows", "normal", ("compact", "Compact"), ("normal", "Normal"), ("tall", "Tall")),
         Behind = new("PageBackground", "grid", ("plain", "Plain"), ("grid", "Grid"), ("fade", "Club fade")),
         Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off")),
-        MenuRate = Of60("MenuFrameRate", "180"), MatchRate = Of60("MatchFrameRate", "60");
+        MenuRate = Of60("MenuFrameRate", "180"), MatchRate = new("MatchFrameRate", "60", ("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"), ("180", "180"));
     internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate };
 
     // ---- frames a second (Nathan 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
+    // A match has 90 too (after 0.35: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): every second picture of a 180 Hz
+    // monitor, and the card managed about 110 on 0.35, so evenly spaced and with less to draw.
     // More than the monitor shows is the monitor's own rate (FrameRule), so the highest is a good first choice for menus on any of them.
     private static Setting Of60(string key, string first) => new(key, first, ("60", "60"), ("120", "120"), ("144", "144"), ("180", "180"));
     internal static int Rate(bool match) => int.Parse((match ? MatchRate : MenuRate).Now);

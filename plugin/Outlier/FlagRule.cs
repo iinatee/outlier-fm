@@ -64,6 +64,15 @@ internal static class FlagRule
         return new[] { what != "" && time != "" ? $"{what}, {time}" : "", time != "" ? "Out for " + time : what, time }.Where(q => q != "").ToArray();
     }
 
+    // which of the places the mouse is on: where some lie over others, the one that begins last before it. -1: none
+    internal static int At(IReadOnlyList<(float X, float Y, float Right, float Bottom)> all, float x, float y)
+    {
+        int at = -1;
+        for (int i = 0; i < all.Count; i++)
+            if (x >= all[i].X && x < all[i].Right && y >= all[i].Y && y < all[i].Bottom && (at < 0 || all[i].X > all[at].X)) at = i;
+        return at;
+    }
+
     // how many lines there are for n badges in so many rows, and the space between those rows
     private static int Lines(float high, int rows) => Math.Max(1, (int)Math.Floor((high + 1 - Between * Math.Max(0, rows - 1)) / RowH));
     internal static float Space(float high, int rows, int lines) => rows < 2 ? 0 : Math.Clamp((float)Math.Floor((high - lines * RowH) / (rows - 1)), Between, Most);

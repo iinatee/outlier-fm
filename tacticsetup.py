@@ -179,7 +179,7 @@ def formation_card(ctx, recommended, start):
     p.style.put(words, position='absolute', left=0.0, right=0.0, top=0.0)
     _move(t, name, words); t.refs[name]['data']['m_Classes'] = ['body-md-strong', 'global-text-primary']
     p.style.put(name, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=0.0, font_size=13.0, flex_grow=0, flex_shrink=0)
-    p.empty(root, [old]); p.save(); return 'a pitch with the places, the name, how the squad fits it'
+    p.empty(root, [old]); p.save(); return 'a pitch with the places and the name'
 
 
 @wide('Set-up: a formation FM recommends')

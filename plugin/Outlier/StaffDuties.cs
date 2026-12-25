@@ -13,31 +13,34 @@ namespace Outlier;
 // Delegation how each area is split and the groups in two columns without gaps.
 //  * What is shown is what FM says of its own list of responsibilities, asked once for a page and again only when FM says it anew.
 //  * Nothing is written to FM. Change opens FM's own list of who can take it, in FM's own row under the page; Undo to Confirm are FM's.
-//  * Where FM doesn't say it in time, or its row isn't found, FM's own page comes back.
+//  * Where FM doesn't say it in time its own page shows, until it is known. A row of FM's that isn't found (Change) only costs that Change:
+//    until 0.35 FM's page came in place of ours for it, which read as "doesn't hold when a staff member is selected" (Nathan 25 Dec 22:25).
 //  * [Views] StaffDuties. Log: "staffduties:".
 internal static class StaffDuties
 {
     private const string Part = "staffduties", ListName = "StaffResponsibilitiesRadioGroup";       // FM's name for its list at the left, in both tabs
-    private const float Every = 0.1f, Cap = 3f, Quiet = 0.6f;
+    private const float Every = 0.1f, Cap = 5f, Quiet = 0.6f;
     private const double PageMs = 2.0;
 
     private sealed class Overview { public VisualElement Room, Host, Fm, Foot; public ClubView View; public string Key = ""; public bool Busy, Fms; public float From, Away, Partial; public Dictionary<string, (Duty Duty, StaffDutiesPlan.Spot At)> Changes = new(); public Choice Open; }
     private sealed class Delegation { public VisualElement Right, Page; public float From, Away; public string Key = ""; public readonly List<(ClubView View, string Key)> Tabs = new(); public IntPtr First; public bool Chose; }
-    private sealed class Choice { public Duty Duty; public StaffDutiesPlan.Spot At; public string Who; public SIDropdown Menu; public int Moved = -1, Look; public bool Open; public float From; }
+    private sealed class Choice { public Duty Duty; public StaffDutiesPlan.Spot At; public string Who; public SIDropdown Menu; public VisualElement Row; public int Moved = -1, Look = -1; public float Looked; public bool Open; public float From; public string How = ""; public readonly List<string> Seen = new(); }
 
     private static readonly List<Overview> Overs = new();
     private static readonly List<Delegation> Sides = new();
     private static ClubAsk _ask;
     private static List<DutyArea> _areas = new(); private static List<DutyPerson> _staff = new();
     private static readonly Dictionary<object, List<TypedValue>> Lists = new();      // the lists as they came, to know the same one when FM says it again
+    private static readonly HashSet<string> Lost = new();                            // whose row of FM's wasn't found: "See Delegation" in place of Change
+    private static ClubAsk.Place _team;                                              // FM gives a job only beside a team and who is looking
     private static string _chosen = StaffDutiesPlan.Everyone;
     private static bool _changed, _own;
-    private static int _version, _faults, _lines, _fails;
+    private static int _version, _faults, _lines;
     private static float _tick, _pageAt, _askedAt, _said;
 
     private static bool On => _faults < 4 && !MatchMode.Live && Settings.On("StaffDuties") && !Settings.PartOff(Part);
     private static void Say(string s) { if (_lines++ < 40) Out.Line($"{Part}: {s}"); }
-    internal static void NewSave() { End(); _faults = _fails = 0; }
+    internal static void NewSave() { End(); _faults = 0; Lost.Clear(); }
 
     // ---- where it is -------------------------------------------------------------------------------------------------------------------------
 
@@ -70,6 +73,12 @@ internal static class StaffDuties
         try { o.Fm.style.opacity = StyleKeyword.Null; o.Fm.style.translate = StyleKeyword.Null; o.Host.style.width = o.Host.style.height = 0f; o.Foot.style.display = StyleKeyword.Null; } catch { }
     }
 
+    // FM said it all after its page was put up: ours again
+    private static void Back(Overview o)
+    {
+        o.Fms = false; o.Key = ""; o.From = o.Partial = 0f; o.Fm.style.opacity = 0f; o.Host.style.width = o.Host.style.height = new StyleLength(new Length(100, LengthUnit.Percent));
+    }
+
     private static void End()
     {
         foreach (var o in Overs) Fms(o);
@@ -81,7 +90,7 @@ internal static class StaffDuties
     private static void Leave()
     {
         foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
-        _said = 0f; _ask?.End(); _ask = null; _areas = new(); _staff = new(); Lists.Clear(); _chosen = StaffDutiesPlan.Everyone; _changed = _own = false; _pageAt = 0f; _version++;
+        _said = 0f; _ask?.End(); _ask = null; _team = null; _areas = new(); _staff = new(); Lists.Clear(); _chosen = StaffDutiesPlan.Everyone; _changed = _own = false; _pageAt = 0f; _version++;
     }
 
     private static bool Here(float now)
@@ -108,7 +117,7 @@ internal static class StaffDuties
         Read(Overs.Select(o => o.Room).Concat(Sides.Select(s => s.Right)).First(e => e.panel != null), now);
         if (_ask is { Empty: false }) { _ask.Pump(Idle.ForPage()); busy = true; }
         foreach (var s in Sides) if (s.Right.panel != null) busy |= Split(s, now);
-        foreach (var o in Overs) if (o.Room.panel != null && !o.Fms) busy |= Show(o, now);
+        foreach (var o in Overs) if (o.Room.panel != null) { if (o.Fms && Whole()) Back(o); if (!o.Fms) busy |= Show(o, now); }
         if (busy) _tick = now;
     }
 
@@ -127,6 +136,8 @@ internal static class StaffDuties
         if (_ask is { Count: > 12000 }) { Say("read afresh"); _ask.End(); _ask = null; Lists.Clear(); }      // FM has said its lists many times over
         if (_ask != null) return;
         var session = Fm.Rewrap(Fm.Context(at, "teamsettings", out _, true)); if (session == null) return;
+        if (!ClubOurs.Who(now)) return;
+        _team = ClubOurs.Team == null ? null : ClubAsk.PlaceOf(null, ClubOurs.Team, null);
         _askedAt = now; _said = 0f; var a = _ask = new ClubAsk(Part) { Stays = true }; a.At = ClubAsk.PlaceIn(at);
         a.Ask(session, "CanRevert", v => { bool yes = ClubAsk.Yes(v); if (yes != _changed) { _changed = yes; _version++; } }, false);
         a.List(session, "responsibilitytablist", rows =>
@@ -134,13 +145,13 @@ internal static class StaffDuties
             if (Again(Tabs, rows)) return; var areas = new List<DutyArea>();
             foreach (var row in rows)
             {
-                var area = new DutyArea(); areas.Add(area); a.Text(row, "ResponsibilityName", s => { area.Name = s; _version++; });
+                var area = new DutyArea(); areas.Add(area); a.Words(row, "ResponsibilityName", s => { area.Name = s; _version++; });
                 a.List(row, "ResponsibilityGroupList", groups =>
                 {
                     if (Again(area, groups)) return; var all = new List<DutyGroup>();
                     foreach (var g in groups)
                     {
-                        var into = new DutyGroup(); all.Add(into); a.Text(g, "ResponsibilityName", s => { into.Name = s; _version++; });
+                        var into = new DutyGroup(); all.Add(into); a.Words(g, "ResponsibilityName", s => { into.Name = s; _version++; });
                         a.List(g, "ResponsibilityList", duties => { if (Again(into, duties)) return; into.All = duties.Select(d => One(a, d)).ToList(); _version++; }, most: 80);
                     }
                     area.Groups = all; _version++;
@@ -153,8 +164,8 @@ internal static class StaffDuties
             if (Again(People, rows)) return; var staff = new List<DutyPerson>();
             foreach (var row in rows)
             {
-                var p = new DutyPerson { Tag = row }; staff.Add(p); a.Named(row, "StaffMemberInCharge", p.P, also: v => { p.You = ClubOurs.IsYou(v); _version++; });
-                a.Text(row, "StaffMemberInCharge.JobString", s => { p.Job = s; _version++; }); a.Num(row, "ResponsibilitiesAssignedToStaffCount", n => { p.Count = (int)n; _version++; });
+                var p = new DutyPerson { Tag = row }; staff.Add(p); a.Named(row, "StaffMemberInCharge", p.P, also: v => { p.No = StaffDutiesPlan.IdOf(ClubAsk.Record(v)); p.You = ClubOurs.IsYou(v); _version++; });
+                a.Text(row, "StaffMemberInCharge.JobString", s => { if (p.Job != s) { p.Job = s; _version++; } }, false, _team); a.Num(row, "ResponsibilitiesAssignedToStaffCount", n => { p.Count = (int)n; _version++; });
             }
             _staff = staff; _version++;
         }, most: 80);
@@ -163,12 +174,20 @@ internal static class StaffDuties
     private static Duty One(ClubAsk a, TypedValue v)
     {
         var d = new Duty { Tag = v };
-        a.Text(v, "ResponsibilityName", s => { d.Name = s; _version++; }); a.Text(v, "ResponsibilityDescription", s => { d.About = s; _version++; }, false);
+        // the club's name is a link inside these words, and Text would give the link's alone ("Roda JC Kerkrade" for seven of them, 0.35)
+        a.Words(v, "ResponsibilityName", s => { d.Name = s; _version++; }); a.Words(v, "ResponsibilityDescription", s => { d.About = s; _version++; }, false);
         a.Ask(v, "StaffMemberInCharge.Name", n => { string raw = n.AsString() ?? ""; d.Who = new Named { Raw = raw, Name = ClubRead.Said(Fm.Text(raw)), Ref = d.Who.Ref }; _version++; });
-        a.Ask(v, "StaffMemberInCharge", n => { d.Who = new Named { Raw = d.Who.Raw, Name = d.Who.Name, Ref = n.Get() }; _version++; });
-        a.Text(v, "StaffMemberInCharge.JobString", s => { d.Job = s; _version++; }); a.Ask(v, "IsUserInControl", n => { d.You = ClubAsk.Yes(n); _version++; });
+        a.Ask(v, "StaffMemberInCharge", n => { d.Who = new Named { Raw = d.Who.Raw, Name = d.Who.Name, Ref = n.Get() }; d.No = StaffDutiesPlan.IdOf(ClubAsk.Record(n)); _version++; });
+        a.Ask(v, "IsUserInControl", n => { d.You = ClubAsk.Yes(n); _version++; });
         a.Ask(v, "CanHumanChange", n => { d.Can = ClubAsk.Yes(n); _version++; });
         return d;
+    }
+
+    // What one of the staff has, in the order of FM's own list of it: where in it a row is that Change is pressed for
+    private static void Rows(DutyPerson p)
+    {
+        if (p.Rows != null || p.Tag is not TypedValue row || _ask is not { } a) return; p.Rows = new();
+        a.List(row, "ResponsibilityList", duties => p.Rows = duties.Select(v => { var d = new Duty(); a.Words(v, "ResponsibilityName", s => d.Name = s, false); a.Words(v, "ResponsibilityDescription", s => d.About = s, false); return d; }).ToList(), false, most: 200);
     }
 
     // FM gives an area's responsibilities only while it is the one chosen: then what each of the staff has, without the areas
@@ -182,7 +201,7 @@ internal static class StaffDuties
         _areas = new() { one };
     }
 
-    private static bool Whole() => _staff.Count > 0 && _staff.All(p => p.P.Is) && _areas.Any(x => x.All.Any()) && _areas.All(x => x.Name != "" && x.All.All(d => d.Name != "" && d.Can != null));
+    private static bool Whole() => _staff.Count > 0 && _staff.All(p => p.P.Is && p.P.Ref != null) && _areas.Any(x => x.All.Any()) && _areas.All(x => x.Name != "" && x.All.All(d => d.Name != "" && d.Can != null && (d.Who.Name == "" || d.Who.Ref != null)));
 
     // ---- Overview ----------------------------------------------------------------------------------------------------------------------------
 
@@ -205,15 +224,16 @@ internal static class StaffDuties
         if (_said == 0f) { _said = now; Say($"{_areas.Count} areas, {_areas.Sum(x => x.All.Count())} responsibilities (you {_areas.Sum(x => x.All.Count(d => d.You))}), {_staff.Count} staff with {_staff.Sum(p => p.Count)}, known after {(now - _askedAt) * 1000:0} ms"); }
         o.Key = key; o.Changes = new();
         if (o.View == null) { o.View = new ClubView("olr-duties", Part, act => Pressed(o, act)); o.Host.Add(o.View.Root); }
+        StaffDutiesPlan.Tell(_areas, _staff);
         // you are told by FM with each responsibility; the list of staff doesn't say
         var you = _areas.SelectMany(x => x.All).FirstOrDefault(d => d.You)?.Key; foreach (var p in _staff) if (p.Key == you) p.You = true;
-        o.View.Show(StaffDutiesPlan.Page(new() { Areas = _areas, Staff = _staff, Chosen = _own && _chosen == StaffDutiesPlan.Everyone ? you ?? "" : _chosen }, w, h, o.Changes));
+        o.View.Show(StaffDutiesPlan.Page(new() { Areas = _areas, Staff = _staff, Chosen = _own && _chosen == StaffDutiesPlan.Everyone ? you ?? "" : _chosen, Lost = Lost }, w, h, o.Changes));
         o.Busy = !o.View.Pump(PageMs); return o.Busy;
     }
 
     private static void Pressed(Overview o, string act)
     {
-        if (act.StartsWith("sel:")) { _chosen = act.Substring(4); _tick = 0f; return; }
+        if (act.StartsWith("sel:")) { _chosen = act.Substring(4); _tick = 0f; if (_staff.FirstOrDefault(p => p.Key == _chosen) is { } p) Rows(p); return; }
         if (o.Open != null || _said == 0f || !o.Changes.TryGetValue(act, out var c)) return;
         o.Open = new Choice { Duty = c.Duty, At = c.At, Who = c.Duty.Key, From = Time.realtimeSinceStartup, Moved = -1 }; _tick = 0f;
     }
@@ -225,16 +245,16 @@ internal static class StaffDuties
     {
         var c = o.Open;
         if (c.Open) { if (now - c.From > 0.3f && (c.Menu.panel == null || !c.Menu.IsOpen)) Closed(o); return; }
-        if (c.Moved >= 0) { if (c.Menu.panel == null) { Closed(o); return; } if (FmMenu.Free(ref c.Moved)) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; _fails = 0; } return; }
-        if (now - c.From > 2f)
+        if (c.Moved >= 0) { if (c.Menu.panel == null) { Closed(o); return; } if (FmMenu.Free(ref c.Moved)) { if (!Is(c.Row, c.Duty)) { c.Moved = -1; c.Menu = null; return; } c.Menu.ShowDropdown(); c.Open = true; c.From = now; Say($"FM's list for \"{c.Duty.Name}\""); } return; }
+        if (now - c.From > 3f)
         {
-            Say($"no row of FM's for \"{c.Duty.Name}\""); if (++_fails >= 2) { Say("FM's page"); Fms(o); } else Closed(o); return;
+            Say($"no row of FM's for \"{c.Duty.Name}\", {c.How}; its last ones say: {string.Join(" | ", c.Seen)}"); Lost.Add(c.Duty.Name); _version++; Closed(o); return;
         }
-        int at = _staff.FindIndex(p => p.Key == c.Who); var group = o.Fm.Q(ListName, (string)null)?.TryCast<SIRadioGroup>(); var made = group?.m_radioButtons; if (at < 0 || made == null || made.Count != _staff.Count) return;
-        if (made[at].TryCast<SIRadioButton>() is not { } who) return; if (!who.value) { who.value = true; return; }
-        var list = o.Fm.Q("OlrDutyRows", (string)null)?.TryCast<StreamedObjectList>(); if (list?.ListElement is not { } rows) return;
-        if (Row(list, rows, c) is not { } row) return;
-        c.Menu = Find<SIDropdown>(row, e => e.TryCast<SIDropdown>()); if (c.Menu == null || !(c.Menu.worldBound.height > 1f)) { c.Menu = null; return; }
+        int at = _staff.FindIndex(p => p.Key == c.Who); var group = o.Fm.Q(ListName, (string)null)?.TryCast<SIRadioGroup>(); var made = group?.m_radioButtons; if (at < 0 || made == null || made.Count != _staff.Count) { c.How = $"person {at} of {_staff.Count}, {made?.Count ?? -1} in FM's list"; return; }
+        if (made[at].TryCast<SIRadioButton>() is not { } who) return; if (!who.value) { c.How = "the person not turned to"; who.value = true; return; }
+        var list = o.Fm.Q("OlrDutyRows", (string)null)?.TryCast<StreamedObjectList>(); if (list?.ListElement is not { } rows) { c.How = "no list of FM's"; return; }
+        c.How = $"looked at from {c.Look} of {_staff[at].Count}"; Rows(_staff[at]); if (Row(rows, _staff[at], c, now) is not { } row) return; c.Row = row;
+        c.Menu = Find<SIDropdown>(row, e => e.TryCast<SIDropdown>()); if (c.Menu == null || !(c.Menu.worldBound.height > 1f)) { c.How = "its row is there, no list in it"; c.Menu = null; return; }
         // FM opens a list under the lower left corner of what it belongs to: its right edge under our button's
         var home = o.Host.worldBound; var b = c.Menu.worldBound; float down = 0f; if (Scroller(o.View.Root, home.x + StaffDutiesPlan.Left + StaffDutiesPlan.Gap) is { } s) down = s.scrollOffset.y;
         float right = home.x + StaffDutiesPlan.Left + StaffDutiesPlan.Gap + c.At.X + c.At.W, foot = home.y + StaffDutiesPlan.HeadH + StaffDutiesPlan.Gap + c.At.Y + c.At.H - down;
@@ -242,20 +262,21 @@ internal static class StaffDuties
     }
 
     // The row of FM's list that is about it, by its words: one that reads like another has no Change (StaffDutiesPlan.Alike)
-    private static VisualElement Row(StreamedObjectList list, SI.UI.VirtualisedList rows, Choice c)
+    private static VisualElement Row(SI.UI.VirtualisedList rows, DutyPerson of, Choice c, float now)
     {
-        int n = list.SourceData?.TryCast<Il2CppSystem.Collections.IList>() is { } from ? Fm.N(from) : 0; if (n == 0) return null;
-        int seen = rows.GetVisibleCount(), last = -1;
+        int seen = rows.GetVisibleCount(), last = -1; c.Seen.Clear();
         for (int k = 0; k < seen; k++)
         {
             if (rows.GetVisibleItem(k) is not { } e || e.Content == null) continue; last = Math.Max(last, e.Index);
-            if (Says(e.Content, "text", c.Duty.Name) && (c.Duty.About == "" || Says(e.Content, "text-1", c.Duty.About))) return e.Content;
+            if (Is(e.Content, c.Duty)) return e.Content; if (c.Seen.Count < 4) { string name = Words(e.Content, "text"); c.Seen.Add(name.Length > 60 ? name.Substring(0, 60) : name); }
         }
-        // further down, a view at a time; round again for rows FM hadn't filled in yet
-        if (Beat.Count % 3 == 0) { c.Look = last + 1 >= n ? 0 : Math.Min(n - 1, last + Math.Max(1, seen - 2)); rows.EnsureRowVisible(c.Look); }
-        return null;
+        // to its place in FM's list; where that isn't known or holds another, a view at a time, round again. Each view has a moment for FM to fill in its rows
+        if (now - c.Looked < 0.15f) return null; int n = of.Count; if (n <= 0) return null; bool first = c.Looked == 0f; c.Looked = now;
+        int known = first && of.Rows != null ? of.Rows.FindIndex(d => d.Name == c.Duty.Name && (c.Duty.About == "" || d.About == c.Duty.About)) : -1;
+        c.Look = known >= 0 ? known : last + 1 >= n ? 0 : Math.Min(n - 1, last + Math.Max(1, seen - 2)); rows.EnsureRowVisible(c.Look); return null;
     }
-    private static bool Says(VisualElement row, string name, string words) => row.Q(name, (string)null)?.TryCast<TextElement>()?.text is { } s && ClubRead.Said(Fm.Text(s)) == words;
+    private static bool Is(VisualElement row, Duty d) => StaffDutiesPlan.Same(Words(row, "text"), d.Name) && (d.About == "" || StaffDutiesPlan.Same(Words(row, "text-1"), d.About));
+    private static string Words(VisualElement row, string name) => NowRule.Plain(row.Q(name, (string)null)?.TryCast<TextElement>()?.text ?? "");
 
     private static T Find<T>(VisualElement e, Func<VisualElement, T> of, int deep = 0) where T : class
     {

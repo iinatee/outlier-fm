@@ -101,9 +101,16 @@ internal static class PlaceRule
         return known > 0f && Math.Abs(mid - known) <= known * 0.06f ? known : mid;
     }
 
-    // The glide to a new place: how much of the way is left after t of Glide seconds. The seconds are those of frames that were drawn: FM
-    // takes 0.1 to 0.25 s over the frame in which a role changes, so by the clock the glide was over before it was seen (0.34.0)
-    internal const float Glide = 0.3f, Frame = 1f / 30f;
-    internal static float On(float t, float frame) => t + Math.Max(0f, Math.Min(Frame, frame));
-    internal static float Left(float t) { if (!(t > 0f)) return 1f; if (t >= Glide) return 0f; float k = 1f - t / Glide; return k * k * k; }
+    // The glide to a new place: a spring that doesn't swing. It starts from rest, slows down before it is there, and where a second role is
+    // picked on the way it bends towards the new place at the speed it has. off is how far the marker still is from its place, speed in
+    // dots a second. The seconds are those of frames that were drawn: FM takes 0.1 to 0.25 s over the frame in which a role changes, and
+    // no frame counts for more than Frame, so a long one doesn't show as a leap (0.34.0 and 0.35.0: a cubic ease at full speed from its
+    // first frame, which counted for 1/30 s, so the first step was 30% of the way)
+    internal const float Stiff = 15f, Frame = 1f / 50f;
+    internal static void Glide(ref float off, ref float speed, float frame)
+    {
+        float t = Math.Max(0f, Math.Min(Frame, frame)), e = MathF.Exp(-Stiff * t), a = speed + Stiff * off;
+        speed = (speed - Stiff * a * t) * e; off = (off + a * t) * e;
+    }
+    internal static bool There(float off, float speed) => Math.Abs(off) < 0.05f && Math.Abs(speed) < 1f;
 }

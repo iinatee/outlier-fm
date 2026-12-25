@@ -28,7 +28,7 @@ public class TeamHeatTests
         var s = t.Strength();
         Assert.Equal(6500, s.Length); Assert.All(s, v => Assert.InRange(v, 0f, 1f));
         float At(float across, float along) => s[(int)(across * 65) * 100 + (int)(along * 100)];
-        Assert.True(At(.88f, .7f) > .9f && At(.5f, .06f) > .3f && At(.1f, .7f) == 0f);
+        Assert.True(At(.88f, .7f) > .9f && At(.1f, .7f) == 0f); Assert.Equal(0f, At(.5f, .06f));        // the goalkeeper isn't in it
     }
 
     [Fact]
@@ -37,7 +37,29 @@ public class TeamHeatTests
         var t = new TeamHeatPlan(); t.Add(Man(.5f, .94f), 65, 100); t.Add(Man(.1f, .3f), 65, 100);
         Assert.True(t.Turned);
         var s = t.Strength();
-        Assert.True(s[(int)(.5f * 65) * 100 + 6] > .5f && s[(int)(.9f * 65) * 100 + 70] > .5f);
+        Assert.True(s[(int)(.5f * 65) * 100 + 6] == 0f && s[(int)(.9f * 65) * 100 + 70] > .5f);
+    }
+
+    // Nathan 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_goalkeeper_is_left_out_of_a_teams_map_and_never_of_his_own(bool turned)
+    {
+        float A(float v) => turned ? 1 - v : v;
+        float[] keeper = Man(.5f, A(.07f)), second = Man(.5f, A(.1f)), back = Man(.4f, A(.3f)), striker = Man(.5f, A(.85f));
+        float Own(TeamHeatPlan p) { var s = p.Lying(); float o = 0; for (int i = 0; i < s.Length; i++) if (i % 100 < 18) o += s[i]; return o; }
+        var t = new TeamHeatPlan(); foreach (var g in new[] { striker, keeper, back, second }) t.Add(g, 65, 100);
+        Assert.Equal(turned, t.Turned); Assert.Equal(0f, Own(t)); Assert.Equal(0, t.Thirds()[0] > 60 ? 1 : 0); Assert.True(t.Thirds()[2] > 30);       // both keepers out, the striker in
+        // said by FM's position: one who has come up the field is out, a defender kept in his own box is in
+        var u = new TeamHeatPlan { Turn = turned }; u.Add(Man(.5f, A(.4f)), 65, 100, true); u.Add(keeper, 65, 100, false); Assert.True(Own(u) > 1f); Assert.Equal(100, u.Thirds()[0]);
+        var own = new TeamHeatPlan { Turn = turned }; own.Add(keeper, 65, 100, false); Assert.True(Own(own) > 1f);
+        byte[] B(float[] g) => g.Select(v => (byte)(v * 255)).ToArray();
+        Assert.Equal(new[] { false, true, false, true, false }, TeamHeatPlan.Keepers(new[] { B(striker), B(keeper), B(back), B(second), null }, 100, turned));
+        // with the ball he stands far up the pitch: known from the whole match
+        var up = new[] { B(Man(.5f, A(.35f))), B(back) }; int[] with = LastMatchCard.MapOf(up, -1, 65, 100, turned, 0xFFDF2B, true, "k", new[] { true, false }).Thirds, alone = LastMatchCard.MapOf(new[] { B(back) }, -1, 65, 100, turned, 0xFFDF2B, true, "k").Thirds;
+        Assert.Equal(alone, with);
+        Assert.NotNull(LastMatchCard.MapOf(new[] { B(keeper) }, 0, 65, 100, turned, 0xFFDF2B, true, "k").Pic);
     }
 
     [Fact]

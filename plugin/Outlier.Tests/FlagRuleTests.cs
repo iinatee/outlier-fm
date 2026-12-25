@@ -107,4 +107,19 @@ public class FlagRuleTests
     [InlineData("Asking To Leave", "Wants initially agreed playing time", false)]
     [InlineData("Injured", "", false)]
     public void What_only_says_the_title_again(string title, string reason, bool again) => Assert.Equal(again, FlagRule.Again(title, FlagRule.Parts(title, reason).Lead));
+
+    // Nathan 25 Dec 2026 on 0.35, five badges side by side: "I can't hover over any other options - I'm hovering over Wnt here", under the first one's hint:
+    // the first row was as wide as the card and lay over the others
+    [Fact]
+    public void The_badge_under_the_mouse_is_the_one_that_is_meant()
+    {
+        var wide = Enumerable.Range(0, 5).Select(i => (i * 44f, 0f, i * 44f + 250, 23f)).ToList();
+        for (int i = 0; i < 5; i++) { Assert.Equal(i, FlagRule.At(wide, i * 44 + 1, 10)); Assert.Equal(i, FlagRule.At(wide, i * 44 + 43, 10)); }
+        var badges = Enumerable.Range(0, 5).Select(i => (i * 44f, 3f, i * 44f + 40, 23f)).ToList();
+        Assert.Equal(1, FlagRule.At(badges, 60, 10)); Assert.Equal(-1, FlagRule.At(badges, 42, 10)); Assert.Equal(-1, FlagRule.At(badges, 60, 40));
+        var under = Enumerable.Range(0, 3).Select(i => (0f, i * 25f, 250f, i * 25f + 25)).ToList();
+        for (int i = 0; i < 3; i++) Assert.Equal(i, FlagRule.At(under, 200, i * 25 + 12));
+        var two = Enumerable.Range(0, 5).Select(i => (i % 2 * 125f, i / 2 * 25f, i % 2 * 125f + 250, i / 2 * 25f + 25)).ToList();
+        for (int i = 0; i < 5; i++) Assert.Equal(i, FlagRule.At(two, i % 2 * 125 + 60, i / 2 * 25 + 12));
+    }
 }

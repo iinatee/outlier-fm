@@ -11,10 +11,9 @@ namespace Outlier;
 
 // Create New Tactic (Nathan 25 Dec 14:13, on 0.30.0: "the tactic set up screens are poor"; 14:30 "Build all as drawn":
 // Fm Skin/screens/tactics/setup-v1). tacticsetup.py makes the page out of FM's own lists, buttons and texts; this draws what FM has no
-// picture of: what a style does and where a formation's eleven stand on the cards, and at the right the squad's best eleven in the formation
-// chosen (TacticSetupPlan), over FM's own pitch of it. Since 0.33 (Nathan 25 Dec 15:50: "it should be clearer what each tactic does. Some
-// formations load slower than others", 16:03 "Build it as drawn": setup-v2) also a strength and a weakness on a style's card, how the squad fits
-// on a formation's, and at the right the first formation FM recommends while none is chosen.
+// picture of: what a style does and where a formation's eleven stand on the cards, and at the right the formation
+// chosen with those in the squad each position is natural to (TacticSetupPlan), over FM's own pitch of it. Since 0.33 (Nathan 25 Dec 15:50: "it should be clearer what each tactic does. Some
+// formations load slower than others", 16:03 "Build it as drawn": setup-v2) also a strength and a weakness on a style's card, and at the right the first formation FM recommends while none is chosen.
 //  * Everything is found from FM turning the page's two switches (Fade's hook), nothing is searched for, and nothing is written to FM.
 //  * A picture is drawn once for all the cards that show it. Each card is looked at by itself: FM never makes what is in a card that is not to
 //    be seen (the others of its list), and waiting for one held up all behind it for two seconds (0.32). A list comes to sight once all its
@@ -31,7 +30,7 @@ internal static class TacticSetup
 
     private sealed class Card { public VisualElement Button, There, Host, Says, Title; public ClubView View; public int Id = -1; public string Name = "", Old = "", Drawn = "", Said = ""; public bool Seen, Out; }
     private sealed class Cards { public SIRadioGroup Group; public bool Styles, With, First, Hidden, Told; public IntPtr One; public int Count = -1; public float From, Changed, Away; public readonly List<Card> All = new(); }
-    private sealed class Room { public VisualElement Host, Fm, NoName, NoShape; public bool First; public bool With; public ClubView View; public string Key = ""; public bool Busy; public float From, Away; }
+    private sealed class Room { public VisualElement Host, Fm, NoName, NoShape; public bool First; public bool With; public ClubView View; public string Key = ""; public bool Busy, Told; public float From, Away; }
 
     private static readonly List<Cards> Lists = new();
     private static readonly List<Room> Rooms = new();
@@ -47,7 +46,6 @@ internal static class TacticSetup
     private static float _tick, _squadAt, _pageAt;
     private static int _faults, _lines;
     private static string _said = "";
-    private static readonly Dictionary<int, TacticSetupRule.Person[]> Elevens = new();     // of the squad, by formation
     private static ClubView _key;
 
     private static bool On => _faults < 4 && !MatchMode.Live && Settings.On("TacticSetup") && !Settings.PartOff(Part);
@@ -69,13 +67,12 @@ internal static class TacticSetup
     internal static void Turned(BindableSwitchElement turner)
     {
         string name = turner.name;
-        if (name is not ("OlrSetupStages" or "OlrSetupDetails") || !On) return;
+        if (name is not ("OlrSetupStages" or "OlrSetupDetails" or "OlrSetupChosen") || !On) return;
         try
         {
             // a page made anew may be of another tactic
             if (_ask != null && !Lists.Any(l => l.Group.panel != null) && !Rooms.Any(r => r.Host.panel != null)) Leave();
             if (name == "OlrSetupStages")
-            {
             {
                 if (turner.Q("OlrSetupKey", (string)null) is { } key && key.childCount == 0)
                 {
@@ -88,23 +85,40 @@ internal static class TacticSetup
                         Lists.Add(new Cards { Group = g, Styles = styles, With = i == 1, First = group.EndsWith("First") });
                     }
             }
-            }
             else
-                foreach (bool with in new[] { true, false })
-                {
-                    var host = turner.Q(with ? "OlrSetupSquadIn" : "OlrSetupSquadOut", (string)null);
-                    if (host == null || Rooms.Any(r => r.Host.Pointer == host.Pointer)) continue;
-                    // FM's pitch is out of sight from the start: seen for a moment and then replaced, it would flicker
-                    var fm = host.Q("OlrSetupPitch", (string)null); if (fm != null) fm.style.display = DisplayStyle.None;
-                    Rooms.Add(new Room { Host = host, Fm = fm, With = with });
-                    var none = turner.Q(with ? "OlrSetupFirstIn" : "OlrSetupFirstOut", (string)null);
-                    if (none == null) continue;
-                    var one = new Room { Host = none, With = with, First = true, NoName = none.Q("OlrSetupNoName", (string)null), NoShape = none.Q("OlrSetupNone", (string)null) };
-                    Plain(one, false); Rooms.Add(one);
-                }
+            {
+                // FM makes what is in a side of a switch only when that side is first shown: the box for a formation once there is one chosen
+                // (OlrSetupChosen), long after the step came (OlrSetupDetails). Up to 0.35.0 only the step was heard, so FM's bare pitch stayed
+                Boxes(turner); Sought.RemoveAll(t => t.At.Pointer == turner.Pointer); Sought.Add((turner, 5));
+            }
             _tick = 0f;
         }
         catch (Exception e) { Fault(e); }
+    }
+
+    // Looked for as the switch turns, and a few times more in case FM fills that side a little later
+    private static readonly List<(VisualElement At, int Left)> Sought = new();
+    private static void Again()
+    {
+        for (int i = Sought.Count - 1; i >= 0; i--) { var (at, left) = Sought[i]; if (at.panel != null) Boxes(at); if (left <= 1) Sought.RemoveAt(i); else Sought[i] = (at, left - 1); }
+    }
+
+    private static void Boxes(VisualElement turner)
+    {
+        foreach (bool with in new[] { true, false })
+        {
+            string side = with ? "with the ball" : "without the ball";
+            if (turner.Q(with ? "OlrSetupSquadIn" : "OlrSetupSquadOut", (string)null) is { } host && !Rooms.Any(r => r.Host.Pointer == host.Pointer))
+            {
+                // FM's pitch is out of sight from the start: seen for a moment and then replaced, it would flicker
+                var room = new Room { Host = host, Fm = host.Q("OlrSetupPitch", (string)null), With = with }; Plain(room, false); Rooms.Add(room); Say($"the box for a formation {side} is there");
+            }
+            if (turner.Q(with ? "OlrSetupFirstIn" : "OlrSetupFirstOut", (string)null) is { } none && !Rooms.Any(r => r.Host.Pointer == none.Pointer))
+            {
+                var one = new Room { Host = none, With = with, First = true, NoName = none.Q("OlrSetupNoName", (string)null), NoShape = none.Q("OlrSetupNone", (string)null) };
+                Plain(one, false); Rooms.Add(one); Say($"the box for the first recommended {side} is there");
+            }
+        }
     }
 
     private static void Fault(Exception e)
@@ -133,12 +147,12 @@ internal static class TacticSetup
         foreach (var r in Rooms) try { r.View?.Dispose(); r.View = null; Plain(r, true); } catch { }
         foreach (var l in Lists) Drop(l);
         try { _key?.Dispose(); } catch { }
-        _key = null; Rooms.Clear(); Lists.Clear(); Leave();
+        _key = null; Rooms.Clear(); Lists.Clear(); Sought.Clear(); Leave();
     }
 
     private static void Leave()
     {
-        _ask?.End(); _men?.End(); _ask = _men = null; _tactic = null; _squadIn = false; Squad.Clear(); Elevens.Clear();
+        _ask?.End(); _men?.End(); _ask = _men = null; _tactic = null; _squadIn = false; Squad.Clear();
         _style = -1; _in = _out = 0; _fmIn = _fmOut = null; _strip = null; _picked = ""; Array.Fill(_given, -1); _pageAt = 0f; _said = "";
     }
 
@@ -164,9 +178,12 @@ internal static class TacticSetup
         if (_men is { Empty: false }) { _men.Pump(Idle.ForPage()); busy = true; }
         if (!_squadIn && _men != null && _men.Count > 0 && _men.Settled(now, Squad.Any(p => p.Known), Hold))
         {
-            _squadIn = true; _version++; Elevens.Clear();
+            _squadIn = true; _version++;
             Say($"{Squad.Count(p => p.Known)} of {Squad.Count} players known after {(now - _squadAt) * 1000:0} ms" + (_men.AllIn ? "" : $"; not answered: {_men.Missing}"));
+            int Bits(int m) => System.Numerics.BitOperations.PopCount((uint)m); var some = Squad.Where(p => p.Nat != 0).ToList();
+            Say($"natural positions of {some.Count}: {some.Sum(p => Bits(p.Nat))}, more than one for {some.Count(p => Bits(p.Nat) > 1)}; all they can play {some.Sum(p => Bits(p.Can))}");
         }
+        Again();
         foreach (var r in Rooms) if (r.Host.panel != null) busy |= Show(r, now);
         if (busy) _tick = now;                               // every frame while there is something to do
     }
@@ -234,17 +251,12 @@ internal static class TacticSetup
     {
         if (c.Says == null) return true;
         bool on = l.Styles ? id == _style : id == (l.With ? _in : _out);
-        string key = l.Styles ? $"{id} {on} {Theme.Version}" : $"{id} {name} {on} {_in} {_version} {Theme.Version}";
+        string key = l.Styles ? $"{id} {on} {Theme.Version}" : $"{id} {name} {on} {Theme.Version}";
         if (key == c.Said) return c.View == null || c.View.Pump(PageMs);
         var size = c.Says.layout; float w = size.width, h = size.height; if (!(w > 40f) || !(h > 40f)) return false;
         Bx page = null;
         if (l.Styles) { if (TacticSetupRule.StyleOf(id) is { } s) page = TacticSetupPlan.Says(s, w, h, on); }
-        else if (_squadIn && Now(l.With, id, on) is { } look && look.Men.Any(m => m != null))
-        {
-            int fit = l.With ? TacticSetupRule.Suits(look.Men, look.In, Squad).In : TacticSetupRule.Own(look.Men, look.Out);
-            page = TacticSetupPlan.Says(name, fit, l.With ? null : TacticSetupRule.Moves(look.In, look.Out), l.With, w, h, on);
-        }
-        else if (name != "") page = TacticSetupPlan.Says(name, null, null, l.With, w, h, on);
+        else if (name != "") page = TacticSetupPlan.Says(name, w, h, on);
         c.Said = key;
         if (page == null) { c.View?.Dispose(); c.View = null; return true; }
         if (c.View == null) { c.View = new ClubView("olr-setup-says", Part, _ => { }); c.Says.Add(c.View.Root); }
@@ -318,13 +330,13 @@ internal static class TacticSetup
         a.List(team, "Players", rows =>
         {
             if (read) return;                                // the squad as it is when the page opens
-            read = true; Squad.Clear(); Elevens.Clear();
+            read = true; Squad.Clear();
             foreach (var row in rows)
             {
                 var p = new TacticSetupRule.Person(); Squad.Add(p); double lo = double.NaN, hi = double.NaN;
                 a.Named(row, "", p.P);
-                a.Words(row, "PositionCombinedString", s => { p.Can = Posn.Parse(s); if (p.Best == 0) p.Best = Posn.First(s); });
-                a.Num(row, "BestSinglePositionMask", n => { int b = RecruitRule.Base((int)n); if (b != 0) p.Best = b & -b; });
+                a.Words(row, "PositionCombinedString", s => p.Can = Posn.Parse(s));
+                a.Num(row, "NaturalPositionMask", n => p.Nat = RecruitRule.Base((int)n));
                 void Set() => p.Stars = new DealRule.Stars(lo, hi).Value;
                 a.Num(row, "CurrentAbilityStarRange.MinValue", n => { lo = n; Set(); }); a.Num(row, "CurrentAbilityStarRange.MaxValue", n => { hi = n; Set(); });
             }
@@ -416,8 +428,9 @@ internal static class TacticSetup
             r.View?.Dispose(); r.View = null; r.Busy = false; Plain(r, true);
             return false;
         }
-        Plain(r, false); look.Only = r.First;
+        Plain(r, false);
         if (r.View == null) { r.View = new ClubView(r.With ? "olr-setup-squad" : "olr-setup-changes", Part, _ => { }); r.Host.Add(r.View.Root); }
+        if (!r.Told) { r.Told = true; Say($"the box at the right{(r.First ? ", the first recommended," : "")} is drawn at {w:0} x {h:0}"); }
         r.View.Show(r.First ? TacticSetupPlan.First(look, w, h) : TacticSetupPlan.Page(look, w, h)); r.Busy = !r.View.Pump(PageMs);
         return r.Busy;
     }
@@ -440,14 +453,8 @@ internal static class TacticSetup
         // who goes where without the ball is the tactic's own, once FM has put the two formations together
         bool own = chosen && !with && Same(a, _fmIn) && Same(b, _fmOut); if (chosen) Told(a, b, inside, outside);
         if (a == null || !with && b == null) return null;
-        TacticSetupRule.Person[] men;
-        if (own) { a = _fmIn; b = _fmOut; men = TacticSetupRule.Eleven(Squad, a); }
-        else
-        {
-            if (!Elevens.TryGetValue(ball, out men)) { men = TacticSetupRule.Eleven(Squad, a); if (_squadIn) Elevens[ball] = men; }
-            if (!with) b = TacticSetupRule.Partner(a, b);
-        }
-        return new TacticSetupPlan.Look { With = with, In = a, Out = b, Squad = Squad, Men = men, Style = NameOf(StyleNames, _style), InName = inside, OutName = outside };
+        if (own) { a = _fmIn; b = _fmOut; } else if (!with) b = TacticSetupRule.Partner(a, b);
+        return new TacticSetupPlan.Look { With = with, In = a, Out = b, Squad = Squad, InName = inside, OutName = outside };
     }
 
     // For the log: whether the tactic FM makes stands as drawn here

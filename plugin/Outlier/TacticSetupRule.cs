@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Outlier;
 
 // What the pages of Create New Tactic show (TacticSetup.cs), worked out without FM: a picture for each tactical style, the places of each
-// formation FM offers, the best eleven of a squad for them, and who stands elsewhere without the ball.
+// formation FM offers, who in the squad each position is natural to, and which change without the ball.
 internal static class TacticSetupRule
 {
     // ---- the styles --------------------------------------------------------------------------------------------------------------------------
@@ -124,68 +124,33 @@ internal static class TacticSetupRule
 
     // ---- the squad ---------------------------------------------------------------------------------------------------------------------------
 
-    internal sealed class Person { public Named P = new(); public int Can, Best; public double Stars = double.NaN; public bool Known => P.Is && Can != 0; }
+    // Can: all FM lists him for; Nat: those natural to him, 0 where FM gave none
+    internal sealed class Person { public Named P = new(); public int Can, Nat; public double Stars = double.NaN; public bool Known => P.Is && Can != 0; }
 
-    private static readonly (int Bit, float Row, float Side)[] Grid =
-    {
-        (4, 1, 1), (8, 1, -1), (16, 1, 0), (32, 2, 1), (64, 2, -1), (128, 3, 0), (256, 4, 1), (512, 4, -1), (1024, 4, 0), (2048, 5, 1), (4096, 5, -1), (8192, 5, 0), (16384, 6, 0),
-    };
-    // how far two positions lie apart: 0 the same, about 1 beside each other
-    private static double Apart(int a, int b)
-    {
-        if (a == b) return 0;
-        if (a == 1 || b == 1) return 50;
-        var p = Array.Find(Grid, g => g.Bit == a); var q = Array.Find(Grid, g => g.Bit == b);
-        return p.Bit == 0 || q.Bit == 0 ? 9 : Math.Abs(p.Row - q.Row) + 1.6 * Math.Abs(p.Side - q.Side);
-    }
+    internal static bool Natural(Person p, int mask) => p != null && ((p.Nat != 0 ? p.Nat : p.Can) & Pos(mask)) != 0;
+    // left and right of two strikers are strikers
+    private static int Pos(int mask) => RecruitRule.Base(Spots.Plain(mask));
 
-    // What a player is worth in a position: their stars, less for one they don't play, by how far the nearest they do play is
-    internal static double Worth(Person p, int mask)
-    {
-        mask = Spots.Plain(mask); double stars = double.IsNaN(p.Stars) ? 1 : p.Stars;
-        if ((p.Can & mask) != 0) return 10 + stars + (p.Best == mask ? 0.3 : 0);
-        double near = 50;
-        foreach (var g in Grid) if ((p.Can & g.Bit) != 0) near = Math.Min(near, Apart(g.Bit, mask));
-        if ((p.Can & 1) != 0 || mask == 1) near = 50;
-        return stars - 2 * near;
-    }
+    // One position of a formation, its places (their numbers among the eleven), and all of the squad it is natural to, the best first.
+    // Without the ball: a position with the ball and the one after it, natural to him both
+    internal sealed class Cover { public int In, Out; public List<int> Places = new(); public List<Person> Men = new(); public int Short => Math.Max(0, Places.Count - Men.Count); }
 
-    // The best eleven for these positions, each player once: the choice with the most worth in all, not the best man for each place in turn.
-    // Null in a place nobody is left for, or that only somebody of another trade could take
-    internal static Person[] Eleven(IReadOnlyList<Person> squad, IReadOnlyList<int> masks)
+    // Nathan 25 Dec 22:20, on 0.35: "I want to know if I have natural coverage for each position, not whether my best players fit"
+    internal static List<Cover> Covers(IReadOnlyList<int> with, IReadOnlyList<int> without, IEnumerable<Person> squad)
     {
-        var o = new Person[masks.Count];
-        var all = squad.Where(p => p.Known).ToList();
-        if (all.Count == 0) return o;
-        int cols = Math.Max(all.Count, masks.Count);
-        var got = Assign(masks.Count, cols, (i, j) => j < all.Count ? -Worth(all[j], masks[i]) : 40);
-        for (int i = 0; i < o.Length; i++) if (got[i] < all.Count && Worth(all[got[i]], masks[i]) > -40) o[i] = all[got[i]];
-        return o;
-    }
-
-    // The squad's eleven best: the best keeper and the ten best of the others, by stars. Where several share the last place all of them are in,
-    // for nothing says which is better. Sure: those who are in whoever shares it
-    internal static (HashSet<Person> All, List<Person> Sure) Best(IEnumerable<Person> squad)
-    {
-        var all = new HashSet<Person>(); var sure = new List<Person>(); static double Of(Person p) => double.IsNaN(p.Stars) ? 0 : p.Stars;
-        foreach (var part in squad.Where(p => p.Known).GroupBy(p => (p.Can & 1) != 0))
+        var known = squad.Where(p => p.Known).OrderByDescending(p => double.IsNaN(p.Stars) ? 0 : p.Stars).ToList(); var o = new List<Cover>();
+        for (int i = 0; i < with.Count; i++)
         {
-            var o = part.OrderByDescending(Of).ToList(); int most = part.Key ? 1 : 10; double last = Of(o[Math.Min(most, o.Count) - 1]);
-            var got = o.Where(p => Of(p) >= last).ToList(); all.UnionWith(got); sure.AddRange(got.Count <= most ? got : got.Where(p => Of(p) > last));
+            int a = Pos(with[i]), b = without == null ? a : Pos(without[i]); var c = o.Find(c => c.In == a && c.Out == b);
+            if (c == null) o.Add(c = new Cover { In = a, Out = b, Men = known.Where(p => Natural(p, a) && Natural(p, b)).ToList() });
+            c.Places.Add(i);
         }
-        return (all, sure);
+        return o.OrderBy(c => Spots.Order(c.In)).ThenBy(c => Spots.Order(c.Out)).ToList();
     }
-    internal static bool Natural(Person p, int mask) => p != null && (p.Can & Spots.Plain(mask)) != 0;
-
-    // How a formation suits the squad (Nathan 25 Dec 20:06, on 0.34, where every card said "11 of 11": "doesn't really make sense. Give me an
-    // /11"): how many of its places are filled by one of the eleven best in a position of his own, and which of the best have no place
-    internal static (int In, List<Person> Left) Suits(IReadOnlyList<Person> men, IReadOnlyList<int> masks, IEnumerable<Person> squad)
-    {
-        var (all, sure) = Best(squad);
-        return (Enumerable.Range(0, masks.Count).Count(i => Natural(men[i], masks[i]) && all.Contains(men[i])), sure.Where(p => !men.Contains(p)).OrderByDescending(p => p.Stars).ToList());
-    }
-    // Without the ball: how many of the same eleven stand in a position of their own
-    internal static int Own(IReadOnlyList<Person> men, IReadOnlyList<int> masks) => Enumerable.Range(0, masks.Count).Count(i => Natural(men[i], masks[i]));
+    // How many of the eleven places have somebody
+    internal static int Filled(IEnumerable<Cover> covers) => covers.Sum(c => Math.Min(c.Places.Count, c.Men.Count));
+    // Those of a position shared out over its places: four centre-backs for two are two each
+    internal static int Each(Cover c, int place) { int k = c.Places.IndexOf(place), n = c.Places.Count; return (c.Men.Count + n - 1 - k) / n; }
 
     // "4-2-3-1 DM Wide" is "4-2-3-1" and "DM Wide"; a name without figures is whole
     internal static (string Lines, string Kind) Halves(string name)
@@ -193,13 +158,6 @@ internal static class TacticSetupRule
         var m = Regex.Match(name ?? "", @"^\s*(\d(?:\s?[-\u2010-\u2013]\s?\d)+)(?:\s+(.*))?$");
         return m.Success ? (m.Groups[1].Value.Replace(" ", ""), m.Groups[2].Value.Trim()) : ((name ?? "").Trim(), "");
     }
-
-    // How many of the eleven change position between the two
-    internal static int Moves(IReadOnlyList<int> with, IReadOnlyList<int> without) => Enumerable.Range(0, with.Count).Count(i => Spots.Name(with[i]) != Spots.Name(without[i]));
-
-    // How many can play there, up to four
-    internal const int MostDepth = 4;
-    internal static int Depth(IEnumerable<Person> squad, int mask) => Math.Min(MostDepth, squad.Count(p => p.Known && (p.Can & Spots.Plain(mask)) != 0));
 
     // The same positions, each of two or three alike with the side it stands on: so it keeps its place when they are put in another order
     internal static int[] Sided(IReadOnlyList<int> masks)
