@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Outlier.Tests;
+
+// Preferences > Outlier (PrefPlan.cs) and the attributes' limits behind it (Scale.cs)
+[Collection("the scale")]
+public class PrefPlanTests : IDisposable
+{
+    private static Scale.Ramp A => Scale.Attributes;
+    public PrefPlanTests() => Dispose();
+    public void Dispose() { Theme.Choose("outlier"); A.Load("clear"); A.Limits(); }
+
+    private static IEnumerable<(string Name, PrefPlan.State S)> States()
+    {
+        foreach (bool pct in new[] { false, true })
+        {
+            yield return (pct ? "percentiles" : "attributes", new() { Percent = pct });
+            yield return (pct ? "percentiles, club" : "attributes, club", new() { Percent = pct, BarClub = true, Tint = true, Screen = true });
+            for (int i = 0; i < 8; i++) yield return ($"step {i}", new() { Percent = pct, Step = i });
+        }
+    }
+    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+
+    // FM's window at 21:9 and 16:9 (1298 x 580 on Nathan's), larger, and the least it is drawn in
+    [Theory]
+    [InlineData(1298, 580)] [InlineData(1120, 540)] [InlineData(1800, 760)] [InlineData(960, 470)] [InlineData(700, 336)]
+    public void Everything_is_inside_and_no_line_is_cut(float w, float h)
+    {
+        foreach (string t in Theme.All.Select(t => t.Key)) { Theme.Choose(t); foreach (var (name, s) in States()) Look($"{t} {name} {w}x{h}", PrefPlan.Make(w, h, s)); }
+        static void Look(string at, Bx b)
+        {
+            foreach (var k in b.Kids ?? new())
+            {
+                string who = $"{at}/{k.Text ?? k.Key ?? "box"}";
+                Assert.True(k.X >= -.6f && k.Y >= -.6f && k.X + k.W <= b.W + .6f && k.Y + k.H <= b.H + .6f, $"{who}: {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}");
+                if (k.Text != null && !k.Wrap && !k.Narrow) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f <= k.W + 1, $"{who} at {k.Size} in {k.W}");
+                if (k.Text != null && k.Wrap) Assert.True(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1.5f, $"{who} wraps past {k.H}");
+                Look(who, k);
+            }
+        }
+    }
+
+    [Fact]
+    public void Nine_themes_and_every_setting_can_be_clicked()
+    {
+        var plain = All(PrefPlan.Make(1298, 580, new())).Where(b => b.Do != null).Select(b => b.Do).ToList();
+        Assert.Equal(Theme.All.Select(t => t.Key).Where(t => t != Theme.Choice).OrderBy(t => t), plain.Where(d => d.StartsWith("theme:")).Select(d => d[6..]).OrderBy(t => t));
+        foreach (string d in new[] { "bar:club", "tint:on", "scale:pct", "step:0", "step:7" }) Assert.Contains(d, plain);
+        Assert.Equal(plain.Count, plain.Distinct().Count());
+        // whatever is said is something PrefPage does
+        var said = States().SelectMany(s => All(PrefPlan.Make(1298, 580, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|bar:(club|theme)|tint:(on|off)|from:(screen|yours)|scale:(pct|attr)|look:[a-z]+|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset)$", d));
+    }
+
+    [Fact]
+    public void A_limit_that_cannot_move_has_no_button()
+    {
+        while (A.Limit(7, -1)) { }
+        var limits = All(PrefPlan.Make(1298, 580, new())).Where(b => b.Do != null && b.Do.StartsWith("limit:")).Select(b => b.Do).ToList();
+        for (int i = 1; i < 8; i++) foreach (int by in new[] { -1, 1 }) Assert.Equal(A.CanLimit(i, by), limits.Contains($"limit:{i}:{by}"));
+        Assert.DoesNotContain("limit:7:-1", limits);
+    }
+
+    [Fact]
+    public void Limits_move_one_at_a_time_and_every_step_keeps_a_value()
+    {
+        string was = string.Join("|", A.Names);
+        Assert.False(A.Moved);
+        Assert.True(A.Limit(7, -1)); Assert.True(A.Moved);
+        Assert.Equal(7, A.Step(19)); Assert.Equal(6, A.KeyStep(19)); Assert.Equal("19\u201320", A.Names[7]);
+        for (int i = 1; i < 8; i++) foreach (int by in new[] { 1, -1 }) while (A.Limit(i, by)) { }
+        for (int i = 1; i < 8; i++) Assert.True(A.From[i] > A.From[i - 1]);
+        Assert.InRange(A.From[7], 1, 20);
+        A.Limits(); Assert.False(A.Moved); Assert.Equal(was, string.Join("|", A.Names));
+    }
+
+    [Fact]
+    public void Limits_are_kept_and_nonsense_is_not()
+    {
+        A.Limit(7, -1); A.Limit(6, -1); string kept = A.SaveLimits(); var from = A.From.ToArray();
+        A.Limits(); Assert.True(A.LoadLimits(kept)); Assert.Equal(from, A.From);
+        foreach (string bad in new[] { "1, 2, 3", "5, 4, 10, 12, 14, 16, 20", "5, 8, 10, 12, 14, 16, 21", "a, b" }) { Assert.False(A.LoadLimits(bad)); Assert.False(A.Moved); }
+        Assert.True(A.LoadLimits("")); Assert.False(A.Moved);
+    }
+
+    // The colours of steps are saved under the skin's own limits, so moving one does not lose them
+    [Fact]
+    public void A_colour_of_a_step_stays_when_its_limit_moves()
+    {
+        A.Load("clear, 20=8"); uint c = A.Plain(7); A.Limit(7, -1);
+        string kept = A.Save(); A.Load("clear"); A.Load(kept);
+        Assert.Equal(c, A.Plain(7));
+    }
+
+    // A colour kept in a field stays the old theme's: "static Color X => Hex(..)", not "static readonly Color X = Hex(..)"
+    [Fact]
+    public void No_colour_is_kept_from_before_a_change()
+    {
+        string dir = Path.Combine(Path.GetDirectoryName(Here())!, "..", "Outlier");
+        var kept = Directory.GetFiles(dir, "*.cs").SelectMany(f => Regex.Matches(File.ReadAllText(f), @"static readonly (?:Color|StyleColor)(?:\[\])? [^;]*?(?<!\w)Hex\([^;]*;").Select(m => $"{Path.GetFileName(f)}: {m.Value.Split('\n')[0]}")).ToList();
+        Assert.True(kept.Count == 0, string.Join("\n", kept));
+    }
+    private static string Here([System.Runtime.CompilerServices.CallerFilePath] string f = "") => f;
+}

@@ -34,9 +34,12 @@ internal static partial class RecruitData
     private static readonly string[] Tables = { "BindableSwitchElement-ClubTeam-IsShortlist", "BindableSwitchElement-NationalTeam-IsShortlist" };
     private const float Head = 28f, TitleH = 36f, Pad = 12f, RowPad = 6f, SideW = 522f, Gap = 14f, FieldH = 33f, FontSize = 15f;
 
-    private static readonly Color Ink = Hex(Olr.White), Quiet = Hex(Olr.Soft), Dim = Hex(Olr.Mute), None_ = Hex(Olr.Dim), Panel_ = Hex(Olr.Tile),
-        SideC = Hex(Olr.Bar), Edge = Hex(Olr.EdgeStrong), Hair = Hex(Olr.Text, 0.07f), Rule = Hex(Olr.Text, 0.16f), Hover_ = Hex(Olr.Lifted), SelC = Hex(Olr.Picked), Sel2C = Hex(Olr.Lifted),
-        On = Hex(Olr.EdgeStrong), OnEdge = Hex(Olr.MainEdge), Field = Hex(Olr.Tile), FieldEdge = Hex(Olr.Edge), Trough = Hex(Olr.Well), Heading = Hex(Olr.Accent), Mark = Hex(Olr.Accent);
+    private static Color Ink => Hex(Olr.White); private static Color Quiet => Hex(Olr.Soft); private static Color Dim => Hex(Olr.Mute); private static Color None_ => Hex(Olr.Dim);
+    private static Color Panel_ => Hex(Olr.Tile); private static Color SideC => Hex(Olr.Bar); private static Color Edge => Hex(Olr.EdgeStrong);
+    private static Color Hair => Hex(Olr.Text, 0.07f); private static Color Rule => Hex(Olr.Text, 0.16f); private static Color Hover_ => Hex(Olr.Lifted);
+    private static Color SelC => Hex(Olr.Picked); private static Color Sel2C => Hex(Olr.Lifted); private static Color On => Hex(Olr.EdgeStrong);
+    private static Color OnEdge => Hex(Olr.MainEdge); private static Color Field => Hex(Olr.Tile); private static Color FieldEdge => Hex(Olr.Edge);
+    private static Color Trough => Hex(Olr.Well); private static Color Heading => Hex(Olr.Accent); private static Color Mark => Hex(Olr.Accent);
     private const uint NameInk = Olr.White, ClubInk = Olr.Second;
     private static readonly Color Clear = new(0, 0, 0, 0);
 

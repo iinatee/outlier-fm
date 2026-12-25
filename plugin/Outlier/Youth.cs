@@ -1166,5 +1166,5 @@ internal static class Youth
     private static void Set(Label l, string s) { if (l.text != s) l.text = s; }
 
     // 0.7.86 (L4): a loan row's team cell (the box's accent: apart from the grey of the other cells and from the rating bands)
-    private static readonly Color LoanCol = Hex(Olr.Accent);
+    private static Color LoanCol => Hex(Olr.Accent);
 }

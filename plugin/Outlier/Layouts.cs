@@ -19,7 +19,7 @@ internal static class Layouts
     internal static event Action Changed;
     internal static Action<LayoutRule.Choice, string> Store;                // Settings: writes it to outlier.cfg
 
-    private static readonly Color Panel = Hex(Olr.Bar), Edge = Hex(Olr.EdgeStrong), Quiet = Hex(Olr.Well), Thin = Hex(Olr.Rule), Mark = Hex(Olr.Accent);
+    private static Color Panel => Hex(Olr.Bar); private static Color Edge => Hex(Olr.EdgeStrong); private static Color Quiet => Hex(Olr.Well); private static Color Thin => Hex(Olr.Rule); private static Color Mark => Hex(Olr.Accent);
     private const int Across = 4;                                           // cards in a row: with three, six and eight choices were taller than the screen
     private const float Pad = 18, CardW = 178, Gap = 8, Wide = Across * CardW + (Across - 1) * Gap + 2 * Pad + 2, PicW = CardW - 2, PicH = 78;
 

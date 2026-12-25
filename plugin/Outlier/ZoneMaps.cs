@@ -66,9 +66,9 @@ internal static class ZoneMaps
     private static int _errNotes, _drawNotes, _backNotes, _sumNotes, _classNotes;
 
     // Outlier's colours (KeyFindings' palette, Charts' bands)
-    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Surface = Hex(Olr.Well, 0.55f), LineCol = Hex(Olr.Edge, 0.95f), Track = new(1f, 1f, 1f, 0.035f);
-    private static readonly Color ChipBg = Hex(Olr.Well, 0.92f), ChipText = Hex(Olr.Text), Goal = Hex(Olr.Soft, 0.85f);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
+    private static Color Surface => Hex(Olr.Well, 0.55f); private static Color LineCol => Hex(Olr.Edge, 0.95f); private static Color Track => new(1f, 1f, 1f, 0.035f);
+    private static Color ChipBg => Hex(Olr.Well, 0.92f); private static Color ChipText => Hex(Olr.Text); private static Color Goal => Hex(Olr.Soft, 0.85f);
     private static Color BarColour(int k) => Hex(ZoneText.Share(k), 0.92f);
 
     public static void Install(Harmony h)
@@ -664,7 +664,7 @@ internal static class ZoneMaps
     }
 
     private const float KeyH = 22f, NameH = 18f;
-    private static readonly Color Soft = Hex(Olr.Soft);
+    private static Color Soft => Hex(Olr.Soft);
 
     private static void Chip(VisualElement plot, Zone q, float top)
     {

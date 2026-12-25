@@ -69,7 +69,7 @@ internal static class FinanceWages
     private static float _next, _builtAt;
     private static bool _broken;
 
-    private static readonly Color[] Colours = { Hex(0x3CC4F5), Hex(0x8478E0), Hex(0x9DB9DA), Hex(0xFFD60A), Hex(0x6B7686) };
+    private static readonly Color[] Colours = { Plain(0x3CC4F5), Plain(0x8478E0), Plain(Theme.Raw(0x9DB9DA)), Plain(0xFFD60A), Plain(Theme.Raw(0x6B7686)) };
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("financewages: " + s); }   // 0.10.14: 40 (the page's own lines)
 
@@ -873,8 +873,8 @@ internal static class FinanceWages
 
     private const float SideW = 676, SideGap = 30, WideFrom = 1970;   // the right column, shown where the page is this wide (1,976 beside the main page list)
     private const float RowH = 26, GroupH = 30, HeadH = 28, PRowH = 27, TextSz = 12.5f;
-    private static readonly Color White = Hex(Olr.White), Body = Hex(Olr.Second), Head = Hex(Olr.Second), Gold = Hex(0xFFD60A);
-    private static readonly Color Warm = Hex(Olr.Gold), Hot = Hex(Olr.Bad), Calm = Hex(Olr.Accent), LeftInk = Hex(Olr.Rule), LeftEdge = Hex(Olr.Edge);
+    private static Color White => Hex(Olr.White); private static Color Body => Hex(Olr.Second); private static Color Head => Hex(Olr.Second); private static Color Gold => Hex(0xFFD60A);
+    private static Color Warm => Hex(Olr.Gold); private static Color Hot => Hex(Olr.Bad); private static Color Calm => Hex(Olr.Accent); private static Color LeftInk => Hex(Olr.Rule); private static Color LeftEdge => Hex(Olr.Edge);
 
     private static VisualElement _body, _left, _leftView, _right, _rightIn;
     private static bool _shown, _redraw, _barUp;

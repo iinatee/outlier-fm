@@ -20,7 +20,7 @@ internal static class MatchChanges
         public VisualElement Root, Edged; public SIRadioGroup Radio; public SIButton[] Places; public Label Badge; public string Was = "";
     }
 
-    private static readonly Color Edge = KeyFindings.Hex(0x8FB4E0), Fill = KeyFindings.Hex(0x3F6699);
+    private static Color Edge => KeyFindings.Hex(0x8FB4E0); private static Color Fill => KeyFindings.Hex(0x3F6699);
 
     internal static Part Of(VisualElement root, SIRadioGroup radio, SIButton[] places) => new() { Root = root, Radio = radio, Places = places };
 

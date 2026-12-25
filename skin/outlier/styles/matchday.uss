@@ -268,7 +268,7 @@
 .olr-sq-mood.scaling-icons-body_language_neutral_normal.scaling-icons-body_language_neutral_normal.scaling-icons-body_language_neutral_normal,
 .olr-sq-mood.scaling-icons-body_language_neutral_calm.scaling-icons-body_language_neutral_calm.scaling-icons-body_language_neutral_calm { display: none; }
 /* Shouts and Tweaks (matchmenus.py): the row under the mouse */
-.olr-tw-row.tactical-tweak-row--hovered.tactical-tweak-row--hovered.tactical-tweak-row--hovered { background-color: rgba(76, 122, 178, 0.30); border-left-color: var(--olr-accent); }
+.olr-tw-row.tactical-tweak-row--hovered.tactical-tweak-row--hovered.tactical-tweak-row--hovered { background-color: var(--olr-fill-20); border-left-color: var(--olr-accent); }
 /* Tactics during a match (matchtactics.py): FM's headings, the foot's texts and buttons, and the form bars */
 .olr-mt .table-header-xs.table-header-xs.table-header-xs { font-size: 12px; }
 .olr-mt .data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default { height: 24px; }

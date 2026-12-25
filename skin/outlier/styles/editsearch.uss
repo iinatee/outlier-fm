@@ -6,7 +6,7 @@
 .olr-es-off,
 .olr-es-any .olr-es-on {
     background-color: var(--olr-base);
-    border-color: rgba(190, 215, 235, 0.26);
+    border-color: var(--olr-fill-20);
     -unity-font-style: normal;
 }
 

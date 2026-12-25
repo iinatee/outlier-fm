@@ -5,6 +5,6 @@
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><NoWarn>CS0649;CS0414;CS0169;CS8632;CS0660;CS0661</NoWarn><DefineConstants>$(DefineConstants);BENCH</DefineConstants></PropertyGroup>
   <ItemGroup>
     <Compile Include="../../plugin/Outlier/Olr.cs" />
-    <Compile Include="../../plugin/Outlier/ManagerPage.cs;../../plugin/Outlier/ManagerPlan.cs;../../plugin/Outlier/Answers.cs;../../plugin/Outlier/TransferPlan.cs;../../plugin/Outlier/ContractPlan.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/ClubPlan.cs;../../plugin/Outlier/FaceSize.cs;../../plugin/Outlier/OppLeague.cs;../../plugin/Outlier/OfferFigures.cs;../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/Scale.cs;../../plugin/Outlier/DealRule.cs;../../plugin/Outlier/Ratings.cs;../../plugin/Outlier/ClubInk.cs" />
+    <Compile Include="../../plugin/Outlier/ManagerPage.cs;../../plugin/Outlier/ManagerPlan.cs;../../plugin/Outlier/Answers.cs;../../plugin/Outlier/TransferPlan.cs;../../plugin/Outlier/ContractPlan.cs;../../plugin/Outlier/ClubFacts.cs;../../plugin/Outlier/ClubPlan.cs;../../plugin/Outlier/FaceSize.cs;../../plugin/Outlier/OppLeague.cs;../../plugin/Outlier/OfferFigures.cs;../../plugin/Outlier/ClubScene.cs;../../plugin/Outlier/Theme.cs;../../plugin/Outlier/Scale.cs;../../plugin/Outlier/DealRule.cs;../../plugin/Outlier/Ratings.cs;../../plugin/Outlier/ClubInk.cs" />
   </ItemGroup>
 </Project>

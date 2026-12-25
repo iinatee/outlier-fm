@@ -28,7 +28,7 @@ internal static class ScatterPop
     private static bool _chainLogged;
     private static readonly List<VisualElement> Styled = new();
 
-    private static readonly Color Deep = KeyFindings.Hex(Olr.Well, 0.97f), LineC = KeyFindings.LineStrong;
+    private static Color Deep => KeyFindings.Hex(Olr.Well, 0.97f); private static Color LineC => KeyFindings.LineStrong;
 
     // From Hover's Tooltip.Visuals.Show postfix, for every tooltip FM shows.
     public static void Shown(Tooltip tip)

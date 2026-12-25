@@ -22,7 +22,7 @@
 .olr-neg-title.olr-neg-title.olr-neg-title { -unity-font-definition: var(--thematic-sm-family); -unity-font-style: normal; font-size: 14px; }
 .olr-neg-kv.olr-neg-kv.olr-neg-kv { height: 28px; flex-direction: row; align-items: center; justify-content: space-between; align-self: stretch; padding: 0 10px; border-radius: 4px; background-color: rgba(0, 0, 0, 0); }
 /* every other line has the tint of the player header's */
-.olr-neg-tool .olr-neg-odd.olr-neg-odd.olr-neg-odd { background-color: rgba(157, 185, 218, 0.075); }
+.olr-neg-tool .olr-neg-odd.olr-neg-odd.olr-neg-odd { background-color: var(--olr-fill-8); }
 .olr-neg-on #contents { flex-direction: column; align-items: stretch; padding: 8px 12px 12px 12px; margin: 0; }
 .olr-neg-sub.olr-neg-sub.olr-neg-sub { font-size: 14px; color: var(--olr-text); margin: 8px 10px 4px 10px; -unity-font-style: bold; }
 .olr-neg-info #cell-button { margin: 0; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
@@ -193,7 +193,7 @@
 .olr-neg-on #inputs-combobox-controls-default-99 { justify-content: center; }
 .olr-neg-on .si-combobox.si-combobox.si-combobox { min-width: 0; }
 .olr-neg-on #inputs-combobox-controls-default .si-combobox__binding-root { border-radius: 6px; background-color: var(--olr-raised-2); }
-.olr-neg-on .si-combobox__button.si-combobox__button.si-combobox__button { width: 28px; min-width: 28px; height: 28px; min-height: 28px; margin: 0; padding: 0; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 0; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-on .si-combobox__button.si-combobox__button.si-combobox__button { width: 28px; min-width: 28px; height: 28px; min-height: 28px; margin: 0; padding: 0; border-width: 0 0 0 1px; border-color: var(--olr-well-2); border-radius: 0; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on .si-combobox__raise-button.si-combobox__raise-button.si-combobox__raise-button.si-combobox__raise-button { border-radius: 0 5px 5px 0; }
 .olr-neg-on #inputs-combobox-default-default-77,
 .olr-neg-on #inputs-combobox-default-default-78 { width: 230px; }
@@ -201,7 +201,7 @@
 .olr-neg-on .olr-nf-wide.olr-nf-wide { flex-grow: 1; min-width: 90px; }
 .olr-neg-on .olr-nf-next.olr-nf-next { margin-left: 10px; }
 /* a date: the words at the left, the arrow at the right, like the choices */
-.olr-neg-on #calendar-button { height: 28px; margin: 0; padding: 0 6px 0 10px; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 6px; flex-direction: row-reverse; justify-content: space-between; }
+.olr-neg-on #calendar-button { height: 28px; margin: 0; padding: 0 6px 0 10px; border-width: 0 0 0 1px; border-color: var(--olr-well-2); border-radius: 6px; flex-direction: row-reverse; justify-content: space-between; }
 .olr-neg-on #ui-concepts-calendar-button { display: none; }
 /* longer words: "Important Player (Recommended)" */
 #contract-promises-visible #inputs-combobox-default-default-base-77,

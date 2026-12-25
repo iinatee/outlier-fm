@@ -92,7 +92,7 @@ internal static class PlayerIcon
     private static int _renewNotes, _guardNotes, _renewedInBatch;
     private static string _batchWhy;
 
-    private static readonly Color Idle = KeyFindings.Hex(Olr.Mute), HotC = KeyFindings.Hex(Olr.Text);
+    private static Color Idle => KeyFindings.Hex(Olr.Mute); private static Color HotC => KeyFindings.Hex(Olr.Text);
 
     // face: the size of the player's picture before the icon (0: none), kept under id (Faces.Id).
     // kept: the page it is on may be put away for long and come back; it goes when its maker says so (Gone).

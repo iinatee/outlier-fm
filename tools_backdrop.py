@@ -47,8 +47,13 @@ yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
 u, v = xx / w, yy / h
 deep, lift = np.array([11, 16, 22], np.float32), np.array([30, 40, 53], np.float32)
 g = np.exp(-(((u - 0.76) / 0.30) ** 2 + ((v - 0.52) / 0.55) ** 2)) * np.clip((u - 0.30) / 0.35, 0, 1) ** 1.5
-wash = deep + (lift - deep) * g[..., None] + 0.5 + np.random.default_rng(1).uniform(-0.5, 0.5, (h, w, 1))  # dither vs banding
-if WASHES: Image.fromarray(np.clip(wash, 0, 255).astype(np.uint8), 'RGB').save(os.path.join(out, 'olr-backdrop.png'))
+# After 0.30: only the light, white with g as its alpha. The sheets put it over a plain colour and tint it (theme.uss --olr-deep, --olr-glow,
+# --olr-glow-load: the values above), so that a colour theme reaches both. In whole steps of
+# the colour it makes, dithered against banding (more steps than can be seen only make the file bigger).
+def light(g, seed, steps):
+    a = np.round(g * steps + np.random.default_rng(seed).uniform(-0.5, 0.5, g.shape)) * 255 / steps
+    return Image.fromarray(np.dstack([np.full(g.shape + (3,), 255, np.uint8), np.clip(a + 0.5, 0, 255).astype(np.uint8)]), 'RGBA')
+if WASHES: light(g, 1, float((lift - deep).max())).save(os.path.join(out, 'olr-backdrop.png'), optimize=True)
 
 # ---- the marks, on transparent
 img = Image.new('RGBA', (W * S, H * S), (0, 0, 0, 0))
@@ -90,13 +95,10 @@ gh, gw = 215, 512
 yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32); u, v = xx / gw, yy / gh
 lift = np.array([27, 36, 48], np.float32)
 g = np.exp(-(((u - 0.5) / 0.55) ** 2 + ((v + 0.05) / 0.75) ** 2))
-rgb = deep + (lift - deep) * g[..., None] + 0.5 + np.random.default_rng(2).uniform(-0.5, 0.5, (gh, gw, 1))
 # 21:50 Nathan: "Why are some screens completely dark and some screens yellow - pick one or the other": the club picture
 # behind differs per screen (club pattern on club screens, dark on competition screens), so the see-through top made
-# screens inconsistent. The wash is now opaque everywhere; the club colour stays in the header stripe and crests.
-alpha = np.full(v.shape, 1.0, np.float32)[..., None] * 255
-if WASHES:
-    Image.fromarray(np.clip(np.concatenate([rgb, alpha], 2), 0, 255).astype(np.uint8), 'RGBA').save(os.path.join(out, 'olr-bd-wash.png'))
+# screens inconsistent. The wash is opaque everywhere (its plain colour is); the club colour stays in the header stripe and crests.
+if WASHES: light(g, 2, float((lift - deep).max())).save(os.path.join(out, 'olr-bd-wash.png'), optimize=True)
 grid = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(grid)
 cell = 48
 for x in range(0, W, cell): d.line([(x, 0), (x, H)], fill=(200, 215, 232, 22 if (x // cell) % 4 == 0 else 9))
