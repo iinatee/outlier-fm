@@ -235,7 +235,7 @@ public class ClubPlanTests
         Assert.NotNull(Kit.Of(1, 2, 3, "g", true, new object(), none).Made);
     }
 
-    // ---- the page's header (0.29) ------------------------------------------------------------------------------------------------
+    // ---- the page's header (after 0.29.0) ------------------------------------------------------------------------------------------------
 
     public static IEnumerable<object[]> Headers() =>
         from who in new[] { "big", "small", "long", "liverpool", "new", "unanswered" } from w in new[] { 1980f, 2061.5f, 2257.5f, 2400f } from home in new[] { true, false } from kits in new[] { 0, 1, 2, 3 } select new object[] { who, w, home, kits };

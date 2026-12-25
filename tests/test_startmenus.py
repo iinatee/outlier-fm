@@ -13,16 +13,16 @@ OFFLINE = ['MainMenuStore', 'MainMenuManagerProfiles', 'MainMenuStartNewCareer',
 
 def test_the_choices_stand_in_one_row_under_the_last_career():
     plan = S.menu_plan(ONLINE + ['LoadMostRecentSave'])
-    assert [(p[0], p[2]) for p in plan] == [('LoadMostRecentSave', 0), ('MainMenuLoadGame', 7), ('MainMenuStartNewCareer', 7), ('MainMenuOnline', 7), ('MarketingBanner', 8)]
+    assert [(p[0], p[2]) for p in plan] == [('LoadMostRecentSave', 0), ('MainMenuLoadGame', 7), ('MainMenuStartNewCareer', 7), ('MainMenuOnline', 7)]
     for tiles in (ONLINE, OFFLINE, ONLINE + ['LoadMostRecentSave'], OFFLINE + ['LoadMostRecentSave']):
         plan = S.menu_plan(tiles); assert not _overlaps(plan) and max(x + w for _, x, _, w, _ in plan) <= S.MENU_COLUMNS
         assert sorted({r for _, _, y, _, h in plan for r in range(y, y + h)}) == list(range(max(y + h for _, _, y, _, h in plan)))      # no empty row
 
 
 def test_every_choice_but_the_ones_reached_elsewhere_stays():
-    """the draft and the national team are under Start New Game, the manager profiles have a button of their own"""
+    """the draft and the national team are under Start New Game, the manager profiles have a button of their own; FM's advertising banner went"""
     for tiles in (ONLINE, OFFLINE): assert {p[0] for p in S.menu_plan(tiles)} == set(tiles) - set(S.LEFT_OUT)
-    assert set(S.LEFT_OUT) == {'MainMenuStartNewCareerShuffleDraft', 'MainMenuStartNewCareerNationalTeam', 'MainMenuManagerProfiles'}
+    assert set(S.LEFT_OUT) == {'MarketingBanner', 'MainMenuStartNewCareerShuffleDraft', 'MainMenuStartNewCareerNationalTeam', 'MainMenuManagerProfiles'}
 
 
 def test_without_a_career_a_new_one_comes_first():

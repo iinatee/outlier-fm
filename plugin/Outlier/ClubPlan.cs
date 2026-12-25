@@ -60,7 +60,7 @@ internal static class ClubPlan
             x += 28 + Wide(f.Nation.Name, 14) + 14;
         }
         if (f.Founded != "") T(b, x, 65, 150, "Founded " + f.Founded, 14, 0xD6DBE1);
-        // 0.29 (Nathan 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
+        // After 0.29.0 (Nathan 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
         // last column, the facts spread evenly in a frame over what is between them and the club
         float right = Kits(b, f, x4, w3, w - SideX) - 12;
         if (f.Home)

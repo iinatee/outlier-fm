@@ -114,7 +114,16 @@ internal static class StartNotes
     internal static string LastLine(StartNote n) => $"{n.Last.Opp} {n.Last.Score.Replace(" - ", " \u2013 ")}".Trim();
 
     // The club's name as large as its place beside the next match takes it: FM's narrow face is just under half as wide as it is high
-    internal static float NameSize(string club, float screen) => Math.Clamp((float)Math.Floor(0.42f * screen / (0.45f * Math.Max(1, club.Length))), 60, 124);
+    internal static float NameSize(string club, float screen) => Math.Clamp((float)Math.Floor(0.42f * screen / (0.45f * Math.Max(1, club.Length))), 60, 108);
+
+    // How strong the club's field is at a place of the screen (0 to 1 from the left and from the top): it comes up behind the club, is strongest where the wall of the
+    // dressing room begins and has gone before the last shirts. The middle of its badge
+    internal const float MarkAt = 0.60f;
+    internal static float FieldAt(float x, float y)
+    {
+        static float Step(float a, float b, float v) { float t = Math.Clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
+        return (0.05f + 0.55f * Step(0.05f, 0.66f, x)) * (1 - Step(0.68f, 0.97f, x)) * (1 - 0.45f * Step(0.45f, 1, y));
+    }
 
     // The next match, large: as far as the shirts at the right edge
     internal static float LineSize(string line, float screen) => Math.Clamp((float)Math.Floor(0.27f * screen / (0.41f * Math.Max(1, line.Length))), 41, 81);

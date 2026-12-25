@@ -12,13 +12,14 @@ namespace Outlier;
 // FM's start screen (Nathan 25 Dec 2026 00:04: "Go with 1" = a picture from your last match behind it; "If it can't hold an image through restarts of the game, use
 // this idea" = the dressing room's dimmed shirts at the edge). The skin's template has the club, its date, Continue and FM's own choices (startmenus.py) and works
 // without any of this. Here come the picture, where the club stands, its form, the last and the next match, from the files StartKeep.cs has made. Without a picture
-// FM's own dressing room shows at the right edge, and the next match stands large beside the club.
+// FM's own dressing room shows at the right edge, and the next match stands large beside the club, on the club's field: its colour, darkened, with its badge large and
+// faint in it, running softly into the room (the "Club field" of Home and the match page; Nathan 25 Dec 2026 12:07, on 0.28: "Clunky and blocky. Make it better").
 internal static class StartScreen
 {
     private const string Part = "startscreen", Pictured = "olr-start-pictured"; private const float Come = 0.7f, Drift = 40, Grow = 0.045f;
     private static readonly string[] Asks = { "GameSummaryTeamName", "GameSummaryDate", "GameSummaryTeamUniqueID", "TitlebarBackgroundColour" };
     private sealed class Found { public StartNote Note; public (byte[] Rgba, int W, int H)? Picture, Last, Next; public string Said = ""; }
-    private static VisualElement _root, _pic, _facts, _games; private static Texture2D _tex, _lastTex, _nextTex; private static string _club, _date, _id, _for; private static uint? _colour; private static float _from, _asked, _picAt; private static int _tries, _round, _faults; private static Task<Found> _looking; private static bool _off;
+    private static VisualElement _root, _pic, _facts, _games, _field, _mark; private static Texture2D _soft; private static float _fieldAt; private static bool _seen; private static Texture2D _tex, _lastTex, _nextTex; private static string _club, _date, _id, _for; private static uint? _colour; private static float _from, _asked, _picAt; private static int _tries, _round, _faults; private static Task<Found> _looking; private static bool _off;
     private static void Say(string s) => Out.Line($"{Part}: {s}");
 
     // Every screen FM opens
@@ -30,16 +31,16 @@ internal static class StartScreen
     }
     private static void Leave()
     {
-        _round++; Bare(); foreach (var e in new[] { _pic, _facts, _games }) try { e?.RemoveFromHierarchy(); } catch { }
-        foreach (var t in new[] { _tex, _lastTex, _nextTex }) if (t != null) UnityEngine.Object.Destroy(t);
-        _root = _pic = _facts = _games = null; _tex = _lastTex = _nextTex = null; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
+        _round++; Bare(); foreach (var e in new[] { _pic, _facts, _games, _field }) try { e?.RemoveFromHierarchy(); } catch { }
+        foreach (var t in new[] { _tex, _lastTex, _nextTex, _soft }) if (t != null) UnityEngine.Object.Destroy(t);
+        _root = _pic = _facts = _games = _field = _mark = null; _tex = _lastTex = _nextTex = _soft = null; _seen = false; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
     }
 
     private static void Ask()
     {
         int round = _round; _tries++;
         void One(int i, Action<TypedValue> to) => Fm.Once("app.LastSaveSummary." + Asks[i], v => { if (round == _round) to(v); });
-        One(0, v => { _club = ClubAsk.Str(v); if (_club != "" && _root?.Q("club_name_data", (string)null) is { } l) l.style.fontSize = StartNotes.NameSize(_club, Wide); }); One(1, v => _date = ClubAsk.Str(v)); One(2, v => _id = StartKeep.Number(v)); One(3, v => { _colour = ClubAsk.Colour(v); Ink(); });
+        One(0, v => { _club = ClubAsk.Str(v); if (_club != "" && _root?.Q("club_name_data", (string)null) is { } l) l.style.fontSize = StartNotes.NameSize(_club, Wide); }); One(1, v => _date = ClubAsk.Str(v)); One(2, v => _id = StartKeep.Number(v)); One(3, v => { if (ClubAsk.Colour(v) is { } c) _colour = c; Ink(); });
     }
 
     internal static void Tick(float now)
@@ -52,7 +53,7 @@ internal static class StartScreen
             if (_tries < 5 && now - _asked > _tries * 1.5f) { _asked = now; Ask(); }
             if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => Look(c, d, i)); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
-            if (_pic != null) Move(now);
+            if (_pic != null) Move(now); else Ground(now);
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
     }
@@ -89,6 +90,7 @@ internal static class StartScreen
             _root.hierarchy.Insert(0, _pic); _picAt = now; _root.AddToClassList(Pictured);
         }
         else Bare();
+        _seen = true; if (_pic != null && _field != null) { _field.RemoveFromHierarchy(); _field = _mark = null; }
         if (f.Note is { } n) { Facts(n); Games(n, _tex != null); }
         Say($"{f.Said}; shown {(now - _from) * 1000:0} ms after FM opened it, in {(Time.realtimeSinceStartup - t0) * 1000:0.0} ms");
     }
@@ -97,6 +99,40 @@ internal static class StartScreen
     {
         float t = now - _picAt, on = Math.Clamp(t / Come, 0, 1); if (_pic.style.opacity.value != on) _pic.style.opacity = on;
         if (t > Drift + 1) return; float k = Math.Clamp(t / Drift, 0, 1), g = 1 + Grow * Mathf.Sin(k * Mathf.PI / 2); _pic.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1)));
+    }
+
+    // ---- the club's field, while there is no picture
+    private static void Ground(float now)
+    {
+        if (_field == null)
+        {
+            bool none = _club is not { Length: > 0 } && now - _from > 2; if (!none && (!_seen || _colour == null)) return;      // no career yet: a field without a club
+            var shade = First(_root, "olr-start-shade"); if (shade?.hierarchy.parent is not { } home) return;
+            _soft = Soft(); _field = Plain("olr-start-field"); Fill(_field); _field.style.opacity = 0; _fieldAt = now;
+            uint ink = none ? 0x3A5A7Au : _colour.Value; var c = Plain("olr-start-colour"); Fill(c); c.style.backgroundImage = new StyleBackground(Background.FromTexture2D(_soft)); c.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); c.style.unityBackgroundImageTintColor = KeyFindings.Hex(HomePlan.FieldGround(ink)); _field.Add(c);
+            home.hierarchy.Insert(home.hierarchy.IndexOf(shade) + 1, _field);
+        }
+        float on = Math.Clamp((now - _fieldAt) / Come, 0, 1); if (_field.style.opacity.value != on) _field.style.opacity = on;
+        if (_mark == null && now - _fieldAt < 20 && Time.frameCount % 10 == 0) Mark();
+    }
+    private static void Fill(VisualElement e) { var s = e.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; }
+    // The badge FM shows over the club's name, once it has one, in a size of its own
+    private static void Mark()
+    {
+        foreach (string name in new[] { "Club", "Nation" })
+        {
+            if (_root.Q(name, (string)null)?.TryCast<SI.Bindable.SIImage>() is not { } of || string.IsNullOrEmpty(of.m_imageAddressableID) || !of.areAncestorsAndSelfDisplayed) continue;
+            const float size = 1040; var m = new SI.Bindable.SIImage { name = "olr-start-mark", pickingMode = PickingMode.Ignore, scaleMode = ScaleMode.ScaleToFit }; var s = m.style;
+            s.position = Position.Absolute; s.width = s.height = size; s.left = StartNotes.MarkAt * Wide - size / 2; s.top = Length.Percent(50); s.marginTop = -size / 2; s.paddingLeft = s.paddingRight = s.paddingTop = s.paddingBottom = 0; s.opacity = 0.035f; s.flexShrink = 0;
+            _mark = m; _field.style.overflow = Overflow.Hidden; _field.Add(m); m.SetImage(of.m_imageAddressableID, null); return;
+        }
+    }
+    // White, as see-through as the field is at each place
+    private static Texture2D Soft()
+    {
+        const int w = 256, h = 64; var dots = new byte[w * h * 4];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = (y * w + x) * 4; dots[i] = dots[i + 1] = dots[i + 2] = 255; dots[i + 3] = (byte)(StartNotes.FieldAt((x + 0.5f) / w, 1 - (y + 0.5f) / h) * 255 + 0.5f); }
+        return Make((dots, w, h), "olr-start-soft");
     }
 
     private static float Wide => _root?.layout.width is > 100 and var w ? w : 2257;

@@ -60,8 +60,14 @@
     border-color: rgba(0, 0, 0, 0);
 }
 
-.olr-links SIGradient, .olr-links #leading-icon {
+.olr-links SIGradient {
     display: none;
+}
+
+/* FM's code shows its icons again itself, so they are taken out of the line and made invisible */
+.olr-links #leading-icon, .olr-menu-who #leading-icon, .olr-menu-who #trailing-icon {
+    position: absolute;
+    opacity: 0;
 }
 
 .olr-links #label.sitext {
@@ -73,10 +79,10 @@
     margin: 0 12px 0 20px;
 }
 
-/* the small line at the foot: the manager button, the video guides (a tile), then FM's news and club */
+/* the small line at the foot: the manager button, then FM's news and club */
 .olr-foot {
     position: absolute;
-    left: 369px;
+    left: 234px;
     top: 881px;
     flex-direction: row;
 }
@@ -125,7 +131,7 @@
 .olr-list-new > .olr-page-title {
     position: absolute;
     left: 57px;
-    top: -96px;
+    top: -118px;
     font-size: 90px;
 }
 
@@ -135,8 +141,13 @@
     align-self: stretch;
 }
 
-.olr-career-button {
+/* FM's own button style (grey, with a margin and a padding) is under every one of its buttons: all of it is undone here */
+.olr-career-button.olr-career-button.olr-career-button {
     height: 100%;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .olr-career-content {
@@ -147,18 +158,18 @@
 .olr-career-stack {
     flex-grow: 1;
     align-items: flex-start;
-    justify-content: flex-end;
+    justify-content: flex-start;
 }
 
 .olr-career-crest {
-    width: 164px;
-    height: 164px;
-    margin: 0;
+    width: 152px;
+    height: 152px;
+    margin: 20px 0 0 -4px;
     flex-shrink: 0;
 }
 
 .olr-career #club_name_data {
-    font-size: 124px;
+    font-size: 108px;
     white-space: nowrap;
     max-width: 960px;
     overflow: hidden;
@@ -193,13 +204,12 @@
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    width: 454px;
-    height: 89px;
-    margin-top: 48px;
-    padding: 0 28px;
+    width: 360px;
+    height: 72px;
+    margin-top: 40px;
+    padding: 0 22px;
     background-color: var(--olr-action-strong);
-    border-width: 1px;
-    border-color: rgba(255, 255, 255, 0.28);
+    border-width: 0;
     border-radius: 6px;
     overflow: hidden;
 }
@@ -214,24 +224,24 @@
 }
 
 .olr-primary-text {
-    font-size: 44px;
+    font-size: 36px;
     -unity-font-definition: var(--thematic-lg-family);
     color: #FFFFFF;
 }
 
 .olr-career-button:hover .olr-primary {
-    border-color: #FFFFFF;
+    scale: 1.02 1.02;
 }
 
 /* ==== the choices: FM's cells are 82 apart, each is moved to where the words before it end */
-#MainMenuLoadGame { translate: 0 -27px; }
-#MainMenuStartNewCareer { translate: -74px -27px; }
-#MainMenuOnline { translate: -93px -27px; }
-.olr-list-new #MainMenuStartNewCareer { translate: 0 -27px; }
-.olr-list-new #MainMenuLoadGame { translate: -19px -27px; }
-#MarketingBanner, #MainMenuStore { translate: 162px 64px; }
+#MainMenuLoadGame { translate: 0 -49px; }
+#MainMenuStartNewCareer { translate: -74px -49px; }
+#MainMenuOnline { translate: -93px -49px; }
+.olr-list-new #MainMenuStartNewCareer { translate: 0 -49px; }
+.olr-list-new #MainMenuLoadGame { translate: -19px -49px; }
+#MainMenuStore { translate: 367px 64px; }
 
-.olr-row .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button, .olr-row-link {
+.olr-row .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button {
     flex-direction: row;
     align-items: center;
     padding-left: 21px;
@@ -240,7 +250,7 @@
 }
 
 /* the accent edge is on the box round FM's button: some of FM's buttons fix their own border at 0 */
-.olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container, .olr-row-small {
+.olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container {
     background-color: rgba(0, 0, 0, 0);
     border-width: 0 0 0 3px;
     border-color: rgba(0, 0, 0, 0);
@@ -271,7 +281,7 @@
     border-width: 0;
 }
 
-.olr-row .tile-title-color.tile-title-color.tile-title-color, .olr-row-name {
+.olr-row .tile-title-color.tile-title-color.tile-title-color {
     font-size: 33px;
     -unity-font-definition: var(--thematic-lg-family);
     -unity-text-align: middle-left;
@@ -317,24 +327,8 @@
     font-size: 28px;
 }
 
-/* the small line: FM's Manager Profiles button and its video guides banner (without a connection FM's store) */
-.olr-row-small {
-    height: 32px;
-    max-height: 32px;
-}
-
-.olr-row-fill, .olr-row-link {
-    flex-grow: 1;
-}
-
-.olr-row-small > .olr-row-name {
-    position: absolute;
-    left: 21px;
-    top: 0;
-    height: 32px;
-}
-
-.olr-row-small > .olr-row-name, .olr-menu-who #label.sitext.sitext,
+/* the small line: FM's Manager Profiles button (without a connection FM's store too) */
+.olr-menu-who #label.sitext.sitext,
 .olr-start #MainMenuStore .olr-row .tile-title-color.tile-title-color.tile-title-color {
     font-size: 15px;
     -unity-font-definition: var(--body-sm-family);
@@ -345,7 +339,7 @@
     translate: 0 -13px;
 }
 
-.olr-row-small:hover > .olr-row-name, .olr-menu-who:hover #label.sitext.sitext {
+.olr-menu-who:hover #label.sitext.sitext {
     color: var(--olr-text);
 }
 
@@ -363,7 +357,7 @@
     border-width: 0;
 }
 
-.olr-menu-who SIGradient, .olr-menu-who #leading-icon, .olr-menu-who #trailing-icon {
+.olr-menu-who SIGradient {
     display: none;
 }
 

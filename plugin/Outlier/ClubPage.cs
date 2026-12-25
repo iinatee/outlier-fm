@@ -439,7 +439,7 @@ internal static class ClubPage
         ClubAsk.Honours(a, c, f.Honours, () => f.HonoursIn = true);
     }
 
-    // 0.29 (Nathan 25 Dec 12:08, on 0.28: "we can use kits in game where available"): FM's own picture of a kit, named as FM's kit panels do
+    // After 0.29.0 (Nathan 25 Dec 12:08, on 0.28: "we can use kits in game where available"): FM's own picture of a kit, named as FM's kit panels do
     // (KitsBlock): the shirt's front, and the word for which it is. Read at once: FM can use the value for something else later.
     private const FM.Graphics.GraphicsUtils.ResourceType Front = FM.Graphics.GraphicsUtils.ResourceType.Kit2DFront;
     private static readonly string[] KitWords = { "home", "away", "third" };
