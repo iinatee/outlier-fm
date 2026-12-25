@@ -32,7 +32,7 @@ internal static class Probe
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
         PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PClubScale = t => ClubScale.Tick(t), PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
-        PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => PrefPage.Tick(t), PScale = t => ScaleUi.Tick(t), PLayouts = t => Layouts.Tick(), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
+        PFrameRate = t => FrameRate.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => PrefPage.Tick(t), PScale = t => ScaleUi.Tick(t), PLayouts = t => Layouts.Tick(), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
     {
@@ -40,6 +40,7 @@ internal static class Probe
         Idle.BeginFrame(t);   // 0.8.0: this frame's budget for background reads
         // Each part runs on its own, so one fault can't stop the rest; its error is logged a few times, not every frame.
         Run("match", PMatch, t);
+        Run("framerate", PFrameRate, t);   // after 0.33: how many frames a second FM draws
         Run("launch", PLaunch, t);   // 0.10.9: FM's start-up clips; nothing once they are over
         // 0.7.79: .NET collections paced (GcPace): a small one at the start of the frame, not a large one in any part
         Run("gc", PGc, t);
@@ -154,6 +155,34 @@ internal static class Probe
         Run("ltdiag", PLtDiag, t);
         Run("dump", PDump, t);
         Run("release", PRelease, t);
+    }
+
+    private static readonly Action<float> BFade = t => Fade.Between(), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(t), BHover = t => Hover.Between(t),
+        BDay = t => MatchDay.Between(t), BTip = t => Tip.Between(t), BStart = t => StartScreen.Between(t), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen();
+
+    // After 0.33: a frame between two beats (Beat). What is moving goes on, so that it is as smooth as the monitor allows; everything else waits
+    // for the beat. Each asks nothing of the game while nothing of its own moves.
+    public static void Between()
+    {
+        FrameParts.Clear(); _frameMs = 0;
+        float t = Time.realtimeSinceStartup;
+        if (Fade.Moving) Run("fade", BFade, t);
+        if (ClubView.Moving) Run("pages", BPages, t);
+        if (ContinueCard.Moving) Run("continue", BContinue, t);
+        if (ProcTime.Moving) Run("proctime", BProc, t);
+        if (TileRows.Moving) Run("sections", BTiles, t);
+        if (Hover.Moving) Run("hover", BHover, t);
+        if (Tip.Moving) Run("tip", BTip, t);
+        if (CardCancel.Moving) Run("cardcancel", BCancel, t);
+        if (RoleMap.Runs) Run("rolemap", BRoles, t);
+        if (PitchPlaces.Moving) Run("pitchplaces", PPitchPlaces, t);
+        if (MatchDay.Moving) Run("matchday", BDay, t);
+        if (StartScreen.Moving) Run("startscreen", BStart, t);
+        if (Loader.Moving) Run("loader", PLoader, t);
+        if (MatchMode.Live) Run("matchnow", BPress, t); else if (HubKeep.Listens) Run("sections", BWheel, t);
+        if (MatchMode.Live) MatchMode.Frame(Time.unscaledDeltaTime, _lastPluginMs, _frameMs, TopNow);
+        _lastPluginMs = _frameMs;
+        PrevParts.Clear(); PrevParts.AddRange(FrameParts);
     }
 
     private static readonly Dictionary<string, int> Errors = new();

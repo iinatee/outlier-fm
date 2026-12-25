@@ -138,6 +138,19 @@ internal static class RoleMap
         catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(e.Message)); Drop(); }
     }
 
+    internal static bool Runs { get { if (_card != null) foreach (var m in Maps) if (m.Now != null) return true; return false; } }
+    // The men on their runs, in a frame between two beats
+    internal static void Between(float now)
+    {
+        try
+        {
+            if (_card.panel == null) return;
+            float step = Mathf.Min(now - _last, Longest); _last = now;
+            foreach (var m in Maps) if (m.Box != null && m.Now != null) { m.Clock += step; Move(m); }
+        }
+        catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(e.Message)); Drop(); }
+    }
+
     private static readonly double[] Most = new double[3]; private static bool _timed;
     private static long Stamp() => System.Diagnostics.Stopwatch.GetTimestamp();
     private static void Took(int part, long from) { double ms = (Stamp() - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency; if (ms > Most[part]) Most[part] = ms; }

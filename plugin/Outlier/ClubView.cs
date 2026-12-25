@@ -227,8 +227,12 @@ internal sealed class ClubView
     private void Fade(Tile t, Tile old)
     {
         if (!Outlier.Fade.Enabled) { if (old != null) Drop(old); return; }
-        if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Time.realtimeSinceStartup));
+        if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Time.realtimeSinceStartup)); if (!Fading.Contains(this)) Fading.Add(this);
     }
+    // The pages with a tile that comes on: also in the frames between two beats
+    private static readonly List<ClubView> Fading = new();
+    internal static bool Moving => Fading.Count > 0;
+    internal static void Between() { for (int i = Fading.Count - 1; i >= 0; i--) { var v = Fading[i]; if (v._fading.Count == 0) Fading.RemoveAt(i); else try { v.Fades(); } catch { Fading.RemoveAt(i); throw; } } }
     private void Fades()
     {
         float now = Time.realtimeSinceStartup;
@@ -351,7 +355,7 @@ internal sealed class ClubView
             t.Tips.Add(e);
         }
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
-        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Time.frameCount) return; _pressed = Time.frameCount; _do(act); }, t.Keep); }
+        if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Beat.Count) return; _pressed = Beat.Count; _do(act); }, t.Keep); }
         if (b.Stars.Known) DealView.Stars(e, b.Stars);
         if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)

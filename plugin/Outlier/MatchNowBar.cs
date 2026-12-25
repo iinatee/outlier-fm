@@ -73,7 +73,7 @@ internal static partial class MatchNow
     private static (string What, int Frame) _shut;                              // the card a press beside it has just closed: the same press on the same man doesn't open it again
     private static void Open(Page p, string what)
     {
-        var card = Card(p); if (card.Open == what || Broad(p) && _shut == (what, Time.frameCount)) { card.Shut(); return; }      // the same one again: put away
+        var card = Card(p); if (card.Open == what || Broad(p) && _shut == (what, Beat.Count)) { card.Shut(); return; }      // the same one again: put away
         card.Press(what); if (_m.F.Man(what[4..]) is { } man && man.Home == _m.F.OursHome && _m.F.Of(man.Home).Men.Contains(man)) Tell(p, man.No, 0, "his roles");
     }
 
@@ -94,14 +94,14 @@ internal static partial class MatchNow
         {
             if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
             if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null) return;
-            _shut = (card.Open, Time.frameCount); card.Shut();
+            _shut = (card.Open, Beat.Count); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
         Listen<PointerDownEvent>(e =>
         {
             f.Held = false; if (e.button > 1 || _m is not { Sides: true } || CellAt(f, e.position) is not { } cell) return;
             f.Held = true; e.StopImmediatePropagation();
-            if (e.button == 1) { f.Menu = cell; f.Down = Time.frameCount; return; }
+            if (e.button == 1) { f.Menu = cell; f.Down = Beat.Count; return; }
             f.A?.End(); f.A = null; f.Chosen = cell; f.No = -1; f.At = Time.realtimeSinceStartup;
         });
         Listen<PointerUpEvent>(e => { if (f.Held) e.StopImmediatePropagation(); });
@@ -203,7 +203,7 @@ internal static partial class MatchNow
     // type: the line it opens at; -1 the menu as it is; 0 nothing opens, his roles are read off it for the card
     private static void Tell(Page p, int no, int type, string what)
     {
-        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what, Down = Time.frameCount };
+        _tell?.A.End(); var t = _tell = new Telling { From = Time.realtimeSinceStartup, No = no, Type = type, What = what, Down = Beat.Count };
         if (p.Foot?.Squad?.panel == null) return;
         int seen = 0;
         void Look(VisualElement e, int deep)

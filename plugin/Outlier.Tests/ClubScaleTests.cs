@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// Outlier's own scale: a team graph's figures between the league's worst club (0) and its best (100), all of them or none; and a
+// player's figures as percentiles among the players of the position (PeerScaleRule)
+public class ClubScaleTests
+{
+    private static ClubScaleRule.Figure F(string n, double v, bool less = false) => new(n, v, less);
+
+    // eight clubs; club i has i more of everything
+    private static ClubScaleRule League(int clubs = 8)
+    {
+        var t = new ClubScaleRule(clubs);
+        for (int i = 0; i < clubs; i++) { t.Add(i, "Goals per Game", 1 + i * 0.25); t.Add(i, "Shots per Game", 8 + i); t.Add(i, "Conceded per Game", 2.5 - i * 0.2); t.Add(i, "Pass Completion Ratio (%)", 70 + i * 2); }
+        return t;
+    }
+
+    [Fact]
+    public void Every_figure_of_a_graph_gets_the_leagues_ends_average_and_place()
+    {
+        var at = League().Fit(new[] { F("Goals per Game", 2.75), F("Shots per Game", 15), F("Conceded per Game", 1.1, true) }, out string why);
+        Assert.Equal("", why); Assert.Equal(3, at.Length);
+        Assert.Equal((1.0, 2.75, 1, 8), (at[0].Low, at[0].High, at[0].Rank, at[0].Of));
+        Assert.Equal(11.5, at[1].Mean, 6);
+        Assert.Equal((1, 1.1), (at[2].Rank, Math.Round(at[2].Low, 6)));      // fewest conceded is first
+    }
+
+    [Fact]
+    public void One_figure_that_cant_be_placed_leaves_the_whole_graph_as_it_was()
+    {
+        var t = League();
+        Assert.Null(t.Fit(new[] { F("Goals per Game", 2.75), F("Clean Sheets", 4) }, out string why)); Assert.Contains("Clean Sheets", why);
+        t.Add(0, "Clean Sheets", 1); t.Add(7, "Clean Sheets", 4);
+        Assert.Null(t.Fit(new[] { F("Goals per Game", 2.75), F("Clean Sheets", 4) }, out why)); Assert.Contains("2 of 8", why);
+        for (int i = 1; i < 7; i++) if (i != 3) t.Add(i, "Clean Sheets", 2);
+        var at = t.Fit(new[] { F("Goals per Game", 2.75), F("Clean Sheets", 4) }, out _); Assert.Equal(7, at[1].Of);      // one club without it is no harm
+    }
+
+    [Fact]
+    public void Figures_of_another_day_or_competition_match_no_club()
+    {
+        Assert.Null(League().Fit(new[] { F("Goals per Game", 2.75), F("Shots per Game", 14) }, out string why));      // one club's goals with another's shots
+        Assert.Equal("no club has these figures", why);
+        Assert.NotNull(League().Fit(new[] { F("Goals per Game", 1.5), F("Shots per Game", 10) }, out _));               // another club's own, for its report
+    }
+
+    [Fact]
+    public void A_reading_with_too_few_clubs_or_one_clubs_figures_for_two_is_not_used()
+    {
+        Assert.Equal("", League().Fault());
+        var few = new ClubScaleRule(20); for (int i = 0; i < 9; i++) few.Add(i, "Goals per Game", i); Assert.Contains("9 of 20", few.Fault());
+        var same = new ClubScaleRule(6); for (int c = 0; c < 6; c++) for (int m = 0; m < 8; m++) same.Add(c, "Figure " + m, c < 2 ? m + 1 : m + c);
+        Assert.Contains("the very same", same.Fault());
+        var start = new ClubScaleRule(6); for (int c = 0; c < 6; c++) for (int m = 0; m < 8; m++) start.Add(c, "Figure " + m, 0); Assert.Equal("", start.Fault());      // nobody has played yet
+    }
+
+    [Fact]
+    public void Its_verdict_and_words_come_from_the_same_scale()
+    {
+        var all = new[] { new ClubScaleRule.Said("Shots", 1f, 0.5f, 1, 20), new ClubScaleRule.Said("Goals", 0.8f, 0.5f, 3, 20), new ClubScaleRule.Said("Crosses", 0.1f, 0.4f, 19, 20), new ClubScaleRule.Said("Tackles", 0.6f, 0.5f, 8, 20) };
+        Assert.Equal((1, "Better than average"), ClubScaleRule.Verdict(all));
+        Assert.Equal("Better than the league average in 3 of 4 measures. In the league's top three for Shots and Goals. In its bottom three for Crosses.", ClubScaleRule.Summary(all));
+        Assert.Equal("Shots: 1st of 20", ClubScaleRule.Points(all)[0]);
+    }
+
+    [Fact]
+    public void A_wheel_on_the_leagues_scale_speaks_for_itself()
+    {
+        Spoke S(string n, double v, bool league) => new() { Label = n, Whole = n, Value = v, Mean = 5, Low = 0, High = 10, Rank = 2, Of = 18, League = league };
+        var ours = new[] { S("Shots", 9, true), S("Goals", 9, true), S("Passes", 9, true) };
+        var (head, good, points) = ReportPlan.Told("Roda are performing below average statistically.", "Roda", ours);
+        Assert.Equal(("Much better than average", 1, 3), (head, good, points.Count));
+        ours[1].League = false;
+        Assert.Equal("Below average", ReportPlan.Told("Roda are performing below average statistically.", "Roda", ours).Head, true);      // one without: FM's words for FM's range
+    }
+
+    // ---- a player's ------------------------------------------------------------------------------------------------------------------------
+
+    private static float[] Man(params (string Key, float V)[] figs)
+    {
+        var r = Enumerable.Repeat(float.NaN, ScoreRule.Raws.Length + 2).ToArray();
+        foreach (var (k, v) in figs) r[ScoreRule.At(k)] = v;
+        return r;
+    }
+
+    [Theory]
+    [InlineData("ShT/90", "Shots/90 Minutes", "Sh")]
+    [InlineData("K Ps/90", "", "KP")]
+    [InlineData("OP-xA/90", "", "xA")]
+    [InlineData("Saves/90", "", "Sav")]
+    public void FMs_figures_are_known_by_name(string s, string name, string key) => Assert.Equal(7f, PeerScaleRule.For(s, name).Get(Man((key, 7f))));
+
+    [Fact]
+    public void Figures_made_of_two_of_ours()
+    {
+        Assert.Equal(40.0, (double)PeerScaleRule.For("Sh Tar %", "").Get(Man(("Sh", 2.5f), ("SoT", 1f))), 3);
+        Assert.Equal(50.0, (double)PeerScaleRule.For("Ps A/90", "").Get(Man(("Pas", 40f), ("Pas%", 80f))), 3);
+        Assert.Equal(1.5, (double)PeerScaleRule.For("xG Conceded/90", "").Get(Man(("Con", 1.2f), ("xGP", 0.3f))), 3);
+        Assert.Null(PeerScaleRule.For("Pens S %", "Penalties Saved (%)"));
+    }
+
+    [Fact]
+    public void Whose_pizza_it_is()
+    {
+        var men = new[] { Man(("KP", 3.164f), ("Prog", 6f), ("Ast", 0.3f), ("xA", 0.31f)), Man(("KP", 1f), ("Prog", 6f), ("Ast", 0.1f), ("xA", 0.1f)), null };
+        var figs = new[] { ("K Ps/90", "", 3.164), ("Pr Passes/90", "", 6.0), ("Asts/90", "", 0.3), ("OP-xA/90", "", 0.25) };
+        Assert.Equal(0, PeerScaleRule.Whose(figs, men, _ => false));
+        Assert.Equal(1, PeerScaleRule.Whose(figs, men, i => i == 1));                         // named in FM's sentence
+        Assert.Equal(-1, PeerScaleRule.Whose(figs, new[] { men[1], men[1] }, _ => false));     // nobody's for certain
+        Assert.Equal(-1, PeerScaleRule.Whose(figs, men, i => i < 2));                          // two are named
+    }
+
+    [Fact]
+    public void A_players_figure_is_his_percentile_and_none_without_enough_others()
+    {
+        var peers = Enumerable.Range(0, 11).Select(i => Man(("Fls", i))).ToList(); var f = PeerScaleRule.For("Fls/90", "");
+        Assert.Equal((100, 5f, 11), PeerScaleRule.Place(f, peers[0], peers));                  // fewest fouls
+        Assert.Equal(50, PeerScaleRule.Place(f, peers[5], peers)?.Pct);
+        Assert.Null(PeerScaleRule.Place(f, peers[0], peers.Take(3).ToList()));
+        Assert.Null(PeerScaleRule.Place(f, Man(), peers));
+    }
+}

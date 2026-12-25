@@ -86,6 +86,7 @@ internal static class Fade
         {
             var root = __instance.Root;
             if (root == null) return;
+            Beat.Wake();
             float now = Time.realtimeSinceStartup;
             string kind = KindOf(__instance, root);
             bool recent = FloatLast.TryGetValue(root.Pointer, out var last) && now - last < ReshowGap;
@@ -128,6 +129,7 @@ internal static class Fade
 
     private static void PanelPostfix(VisualElement element)
     {
+        Beat.Wake();
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
         try { ContinueCard.Opened(element); } catch { }   // after 0.18: what FM opens while the game continues
@@ -219,6 +221,7 @@ internal static class Fade
             if (Shown.Count > 400) Shown.Clear();
             Shown[key] = index;
             if (!known || was == index) return;
+            Beat.Wake();
             if (HubKeep.Back && __instance.name == "DataHubTabsContent")
             {
                 // 0.19: it stands as it was left: nothing to wait for
@@ -426,7 +429,7 @@ internal static class Fade
         }
         foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
-        if (!r.Page.Look(Time.unscaledDeltaTime, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
+        if (!r.Page.Look(Beat.Delta, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
         if (r.Page.Why.StartsWith("cap")) _pageCaps++;
         if (_pageNotes++ < 20)
@@ -529,26 +532,54 @@ internal static class Fade
                 }
                 // by frames: one long frame is not the whole fade; the first is where it starts from
                 if (r.Begun) r.T += step; else r.Begun = true;
-                bool hidden = r.Under is { Page: not null };   // the screen around it is still out of sight: there at once
-                float t = hidden || r.Dur <= 0.001f ? 1f : Mathf.Clamp01(r.T / (r.Dur * Display.Pace));
-                if (t >= 1f || r.El.panel == null)
-                {
-                    FloatRuns.Remove(r.El.Pointer);
-                    r.El.style.opacity = new StyleFloat(StyleKeyword.Null);
-                    Runs.RemoveAt(i);
-                    continue;
-                }
-                float e = r.From + (1f - r.From) * PageReveal.Ease(t);
-                r.El.style.opacity = e;
-                r.Last = e;
+                Go(r, i);
             }
-            catch
-            {
-                // whatever failed, the element is never left out of sight
-                Runs.Remove(r); Pages.Remove(r); r.Page = null;
-                try { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
-            }
+            catch { Lost(r); }
         }
+    }
+
+    // A frame between two beats: the fades under way go on, nothing else
+    internal static bool Moving { get { foreach (var r in Runs) if (Goes(r)) return true; return false; } }
+    private static bool Goes(Run r) => r.Begun && r.Page == null && r.Ready == null && !r.Settling;
+    internal static void Between()
+    {
+        float step = PageReveal.Step(Time.unscaledDeltaTime);
+        for (int i = Runs.Count - 1; i >= 0; i--)
+        {
+            var r = Runs[i];
+            if (!Goes(r)) continue;
+            try
+            {
+                var s = r.El.style.opacity;
+                if (s.keyword != StyleKeyword.Undefined || Mathf.Abs(s.value - r.Last) > 0.001f) continue;      // someone else's now: seen to at the next beat
+                r.T += step;
+                Go(r, i);
+            }
+            catch { Lost(r); }
+        }
+    }
+
+    private static void Go(Run r, int i)
+    {
+        bool hidden = r.Under is { Page: not null };   // the screen around it is still out of sight: there at once
+        float t = hidden || r.Dur <= 0.001f ? 1f : Mathf.Clamp01(r.T / (r.Dur * Display.Pace));
+        if (t >= 1f || r.El.panel == null)
+        {
+            FloatRuns.Remove(r.El.Pointer);
+            r.El.style.opacity = new StyleFloat(StyleKeyword.Null);
+            Runs.RemoveAt(i);
+            return;
+        }
+        float e = r.From + (1f - r.From) * PageReveal.Ease(t);
+        r.El.style.opacity = e;
+        r.Last = e;
+    }
+
+    // whatever failed, the element is never left out of sight
+    private static void Lost(Run r)
+    {
+        Runs.Remove(r); Pages.Remove(r); r.Page = null;
+        try { r.El.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
     }
 
     // One frame of the hold: true once the panel may fade (its clock then starts from now).

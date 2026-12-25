@@ -60,6 +60,8 @@ internal static class StartScreen
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
     }
+    internal static bool Moving => _root != null && (_pic != null || Growing());
+    internal static void Between(float now) { if (_root.panel == null) return; if (_pic != null) Move(now); Swelled(now); }
     private static void Bare() => _root?.RemoveFromClassList(Pictured);
 
     // Away from the game's thread: only files
@@ -116,6 +118,11 @@ internal static class StartScreen
             _sought = now; if (First(_root, "olr-career-button") is { } go && First(go, "olr-primary") is { } button) Add(go, button, StartNotes.ContinueBig);
             var rows = UQueryExtensions.Query(_root).Class("layout-tile-base-container").ToList(); for (int i = 0; i < rows.Count; i++) Add(rows[i], rows[i], StartNotes.ChoiceBig);
         }
+        Swelled(now);
+    }
+    private static bool Growing() { foreach (var s in _swells) if (s.Over ? s.P < 1 : s.P > 0) return true; return false; }
+    private static void Swelled(float now)
+    {
         float by = Math.Clamp(now - _last, 0, 0.05f); _last = now;
         foreach (var s in _swells)
         {
@@ -144,7 +151,7 @@ internal static class StartScreen
             home.hierarchy.Insert(home.hierarchy.IndexOf(shade) + 1, _field);
         }
         float on = Math.Clamp((now - _fieldAt) / Come, 0, 1); if (_field.style.opacity.value != on) _field.style.opacity = on;
-        if (_mark == null && now - _fieldAt < 20 && Time.frameCount % 10 == 0) Mark();
+        if (_mark == null && now - _fieldAt < 20 && Beat.Count % 10 == 0) Mark();
     }
     private static void Fill(VisualElement e) { var s = e.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; }
     // The badge FM shows over the club's name, once it has one, in a size of its own

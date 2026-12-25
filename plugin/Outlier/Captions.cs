@@ -84,7 +84,7 @@ internal static class Captions
     {
         if (chart == null) return false;
         var key = chart.Pointer;
-        if (Changed.TryGetValue(key, out var f) && Time.frameCount - f < 2) return true;
+        if (Changed.TryGetValue(key, out var f) && Beat.Count - f < 2) return true;
         float now = Time.realtimeSinceStartup;
         foreach (var (el, _, at) in Pending) if (el.Pointer == key) return now - at < HoldFor;   // never holds a graph long
         return false;
@@ -344,7 +344,7 @@ internal static class Captions
             }
             bool was = c.Hidden;
             c.Hidden = hide;
-            Changed[c.Chart.Pointer] = Time.frameCount;
+            Changed[c.Chart.Pointer] = Beat.Count;
             return was != hide;
         }
         catch { return false; }

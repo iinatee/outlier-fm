@@ -69,8 +69,8 @@ public class ScoreRuleTests
     public void The_figures_of_a_kind_are_asked_of_that_kind_only()
     {
         int Asks(int pos) => Enumerable.Range(0, N).Count(i => ScoreRule.Asked(i, pos));
-        Assert.Equal(13, Asks(1));
-        Assert.Equal(N - 6, Asks(16384));
+        Assert.Equal(14, Asks(1));      // its saves are in no score (PeerScaleRule)
+        Assert.Equal(N - 7, Asks(16384));
         Assert.Equal(Enumerable.Range(0, N).Count(), ScoreRule.Raws.Select(r => r.Key).Distinct().Count());
         // the first 18 as every screen has them, in that order
         Assert.Equal("xG Sh xA KP Cr Prog Drb Pas Pas% Press PossW Tck Int Hdr Hdr% xGP Sv% CS".Split(' '), ScoreRule.Raws.Take(ScoreRule.Shown).Select(r => r.Key));

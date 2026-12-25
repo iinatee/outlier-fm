@@ -20,7 +20,7 @@ namespace Outlier;
 internal static class ClubScale
 {
     private const string Part = "clubscale";
-    private const float Cap = 1.5f, PageBy = 3f, AheadBy = 12f, Seen = 20f;
+    private const float Cap = 1.1f, PageBy = 3f, AheadBy = 12f, Seen = 20f;
     private const int PageClubs = 3, Most = 3, MostClubs = 40;
 
     private sealed class Table
@@ -46,7 +46,7 @@ internal static class ClubScale
 
     // ---- when it is out of date ----------------------------------------------------------------------------------------------------------
 
-    internal static void NewSave() { _now?.A.End(); _now = null; Tables.Clear(); Drawn.Clear(); }
+    internal static void NewSave() { _now?.A.End(); _now = null; Soon = null; Tables.Clear(); Drawn.Clear(); }
     internal static void Stale()
     {
         if (_now != null) { _now.A.End(); _now = null; }
@@ -119,7 +119,7 @@ internal static class ClubScale
     {
         long until;
         if (t.Page) until = Idle.ForPage(3.0);
-        else if (!Calm.MayRead(Part) || !Idle.Take(now, out until)) { t.From += Time.unscaledDeltaTime; return; }       // its clock waits with it
+        else if (!Calm.MayRead(Part) || !Idle.Take(now, out until)) { t.From += Beat.Delta; return; }       // its clock waits with it
         long began = Stopwatch.GetTimestamp();
         for (int i = 0; i < (t.Page ? PageClubs : 1) && t.Next < t.Teams.Count; i++) Club(t, t.Next++);
         t.A.Pump(until);

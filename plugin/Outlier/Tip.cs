@@ -428,6 +428,8 @@ internal static class Tip
     // 0.7.81: the tip's box (Show keeps it last in its panel's root; Finance's marker sits just under it)
     internal static IntPtr BoxPtr { get { try { return _box == null ? IntPtr.Zero : _box.Pointer; } catch { return IntPtr.Zero; } } }
 
+    internal static bool Moving => _comeAt >= 0f;
+    internal static void Between(float now) => Coming(now);
     private static void Coming(float now)
     {
         float t = Mathf.Clamp01((now - _comeAt) / Come);

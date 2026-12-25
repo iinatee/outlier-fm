@@ -107,7 +107,7 @@ internal sealed class ClubScaleRule
         return o;
     }
 
-    // One line a figure, those furthest from the average first: "Shots: 2nd of 20 clubs"
+    // One line a figure, those furthest from the average first: "Shots: 2nd of 20"
     internal static List<string> Points(IEnumerable<Said> all) =>
-        all.Where(s => s.Rank > 0).OrderByDescending(s => Math.Abs(s.At - s.Mean)).Select(s => $"{s.Name}: {OppLeague.Ordinal(s.Rank)} of {s.Of} clubs").ToList();
+        all.Where(s => s.Rank > 0).OrderByDescending(s => Math.Abs(s.At - s.Mean)).Select(s => $"{s.Name}: {OppLeague.Ordinal(s.Rank)} of {s.Of}").ToList();
 }

@@ -651,7 +651,7 @@ internal static class MatchShape
             if (what.StartsWith("tip:")) { MatchNow.Answer(what); return; }
             if (what.StartsWith("choose:") && what.Split(':') is { Length: 3 } c && int.TryParse(c[1], out int i) && int.TryParse(c[2], out int to)) { g.Menu = ""; p.Set?.Choose(i, to); p.Again = true; return; }
             if (MatchNow.Choose(s.M, what)) { p.Again = true; return; }
-            if (what.StartsWith("man:") && (p.Card.Open == what || _shut == (what, Time.frameCount))) { p.Card.Shut(); return; }
+            if (what.StartsWith("man:") && (p.Card.Open == what || _shut == (what, Beat.Count))) { p.Card.Shut(); return; }
         }
         var q = what.Split(':'); int N(int i) => i < q.Length && int.TryParse(q[i], out int n) ? n : -1;
         switch (q[0])
@@ -754,7 +754,7 @@ internal static class MatchShape
     private static void Under(Page p, Choice c, Vector2 to)
     {
         var at = c.Menu.worldBound.center; p.Moved = new Vector2(p.Moved.x + to.x - at.x, p.Moved.y + to.y - at.y);
-        p.Table.style.translate = new StyleTranslate(new Translate(p.Moved.x, p.Moved.y)); c.Moved = Time.frameCount;
+        p.Table.style.translate = new StyleTranslate(new Translate(p.Moved.x, p.Moved.y)); c.Moved = Beat.Count;
     }
 
     // ---- dragged from the bench ----------------------------------------------------------------------------------------------------------------------------------
@@ -779,7 +779,7 @@ internal static class MatchShape
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); Kept.Remove(safe); Kept.Remove(d); });
         }
         // his page stands beside the others here: a press next to it puts it away
-        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position)) { _shut = (p.Card.Open, Time.frameCount); p.Card.Shut(); } });
+        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } });
         Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Card.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>

@@ -203,7 +203,7 @@ internal sealed class MatchOppo : MatchTool
         if (_s is not { } s) return; var f = s.F; int N(int i) => i < q.Length && int.TryParse(q[i], out int x) ? x : -1; float now = Time.realtimeSinceStartup;
         switch (q[0])
         {
-            case "set": if (N(1) is >= 0 and var i && i < f.Men.Count && N(2) is >= 0 and < 4 and var k) { Closed(); _open = new Choice { Man = f.Men[i], Kind = k, From = now, Asked = Time.frameCount }; } break;
+            case "set": if (N(1) is >= 0 and var i && i < f.Men.Count && N(2) is >= 0 and < 4 and var k) { Closed(); _open = new Choice { Man = f.Men[i], Kind = k, From = now, Asked = Beat.Count }; } break;
             case "tip": if (_job == null && N(1) is >= 0 and var t && t < f.Tips.Count) _job = new Job { Kind = "tip", Tip = f.Tips[t], From = now }; break;
             case "tips": case "clear": _job ??= new Job { Kind = q[0], From = now }; break;
         }
@@ -215,7 +215,7 @@ internal sealed class MatchOppo : MatchTool
     {
         if (_job is not { } j) return; var f = s.F; string who = j.Tip == null ? "" : " for " + j.Tip.Rec;
         void Done(string say) { Note($"{j.Kind}{who}: {say}, {(now - j.From) * 1000:0} ms"); _job = null; _fails = 0; Soon("tips"); }
-        void Press(SIButton b, int step) { j.Step = step; j.Frame = Time.frameCount; j.Heard = s.NowN; j.Moves = s.Moves; j.Lists = s.TipsN; j.Was = (int[])j.Tip?.Man?.Set.Clone(); j.Waits = f.Waits; j.From = now; b.SimulateButtonClick(false); }
+        void Press(SIButton b, int step) { j.Step = step; j.Frame = Beat.Count; j.Heard = s.NowN; j.Moves = s.Moves; j.Lists = s.TipsN; j.Was = (int[])j.Tip?.Man?.Set.Clone(); j.Waits = f.Waits; j.From = now; b.SimulateButtonClick(false); }
         if (j.Step == 9)
         {
             bool moved = j.Kind == "tip" ? s.TipsN != j.Lists || j.Tip.Man is { } he && (j.Was == null || !he.Set.SequenceEqual(j.Was)) : s.Moves != j.Moves || j.Kind == "tips" && s.TipsN != j.Lists; float since = now - j.From;
@@ -236,7 +236,7 @@ internal sealed class MatchOppo : MatchTool
             case "tips": if (Of("ApplyAllAdviceButton") is { } all) Press(all, 9); return;
         }
         // both things FM says of the next one have come, or it has had the time for them
-        if (j.Step == 1 && (s.NowN == j.Heard || s.NowN < j.Heard + 2 && now - j.From < 0.15f || Time.frameCount < j.Frame + 2)) return;
+        if (j.Step == 1 && (s.NowN == j.Heard || s.NowN < j.Heard + 2 && now - j.From < 0.15f || Beat.Count < j.Frame + 2)) return;
         if (s.Now.Said != "" && OppoRule.Same(s.Now, j.Tip)) { if (Of("ApplyAdviceButton") is { } go) Press(go, 9); return; }
         int to = s.Order.FindIndex(t => OppoRule.Same(t, j.Tip)), at = s.Order.FindIndex(t => OppoRule.Same(t, s.Now)); if (to < 0 || ++j.Turns > s.Order.Count + 2) { Failed($"tip{who}: {(to < 0 ? "not in FM's list now" : "not found by turning FM's pages")}"); return; }
         var next = Of("NextAdviceButton"); var back = Of("PreviousAdviceButton"); if ((at >= 0 && to < at ? back ?? next : next ?? back) is { } turn) Press(turn, 1); else j.Turns--;
@@ -258,13 +258,13 @@ internal sealed class MatchOppo : MatchTool
             if (FmMenu.Free(ref c.Moved)) { c.Menu.ShowDropdown(); c.Open = true; c.From = now; _fails = 0; }
             return;
         }
-        if (Time.frameCount < c.Asked + 2) return;                           // the table may just have been put back from another field
+        if (Beat.Count < c.Asked + 2) return;                           // the table may just have been put back from another field
         // the row of him now: FM's table may have come again since
         if (s.F.Men.IndexOf(c.Man) is var i && i < 0 && (i = s.F.Men.FindIndex(m => m.Rec >= 0 && m.Rec == c.Man.Rec)) < 0) { Closed(); return; }
         c.Table ??= Table(); c.Menu = c.Table == null ? null : Menu(s, c.Table, i, c.Kind);
         if (c.Menu == null || MatchOppoPlan.FieldAt(s.F, s.F.Men[i], c.Kind, P.Wide, P.High) is not { } at) { if (now - c.From > 1.2f) Failed($"no list of FM's for {OppoRule.Kinds[c.Kind].Column} in row {i + 1}"); return; }
         // FM opens a list under the lower left corner of what it belongs to
-        var o = P.Host.worldBound; var b = c.Menu.worldBound; float k = P.K; c.Table.style.translate = new StyleTranslate(new Translate(o.x + at.X * k - b.x, o.y + (at.Y + at.H) * k - b.yMax)); c.Moved = Time.frameCount;
+        var o = P.Host.worldBound; var b = c.Menu.worldBound; float k = P.K; c.Table.style.translate = new StyleTranslate(new Translate(o.x + at.X * k - b.x, o.y + (at.Y + at.H) * k - b.yMax)); c.Moved = Beat.Count;
     }
 
     private StreamedTable Table() => P.Cover?.Q("table-block", (string)null) is { } block ? First(block, e => e.TryCast<StreamedTable>() != null && e.areAncestorsAndSelfDisplayed)?.TryCast<StreamedTable>() : null;

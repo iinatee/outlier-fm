@@ -262,7 +262,7 @@ internal static class RatingInk
     {
         k.Try = 0;
         if (k.Look < 0) Due.Add(k);
-        k.Look = Time.frameCount + Looks[0];
+        k.Look = Beat.Count + Looks[0];
     }
 
     private static int _scale = -1, _ratings = -1;
@@ -277,7 +277,7 @@ internal static class RatingInk
             _scale = Scale.Version; _ratings = Ratings.Version;
             foreach (var k in All) if (!k.Leave && !float.IsNaN(k.Figure)) try { Paint(k); } catch { }
         }
-        int frame = Time.frameCount;
+        int frame = Beat.Count;
         if (Due.Count > 0)
         {
             long until = TableFill.Budget(CheckMs);

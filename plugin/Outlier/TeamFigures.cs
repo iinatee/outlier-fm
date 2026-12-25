@@ -34,7 +34,7 @@ internal static class TeamFigures
         public readonly List<OppPlan.Shape>[] Used = { new(), new() };       // out of possession, in possession
         public readonly List<(TeamFiguresRule.Line Line, Spoke Of)>[] Lines = { new(), new() };
         public int Read = -1;
-        public bool? League;       // its figures are on the league's scale: settled when it is first shown
+        public readonly bool?[] League = new bool?[2];      // are its figures on the league's scale, a side each: settled when it is first shown
         public bool Came;          // FM gave at least one of the lists, if only an empty one; an answer without a value is none
         public TeamFiguresRule.Body Body => TeamFiguresRule.Now(Any, Came && A.AllIn);
         public bool Any => Lines[0].Count + Lines[1].Count > 0 || Used[0].Count + Used[1].Count > 0;
@@ -116,7 +116,8 @@ internal static class TeamFigures
     private static void Take(float now)
     {
         Work(_next);
-        _next.League = _next.Lines.All(l => l.Count == 0 || l.All(x => x.Of.League)); _next.Final = true;
+        for (int k = 0; k < 2; k++) if (_next.Lines[k].Count > 0) _next.League[k] = _next.Lines[k].All(x => x.Of.League);
+        _next.Final = true;
         _last = now;
         if (_next.Body == TeamFiguresRule.Body.Waiting && _lines < 12) Out.Line($"{Part}: FM has not answered, " + (_again < TeamFiguresRule.Tries ? $"asked again in {TeamFiguresRule.Apart:0} s if the page is still open" : "not asked again until the page is opened anew"));
         if (_lines++ < 6) Out.Line($"{Part}: in possession {_next.Lines[1].Count} figures and {_next.Used[1].Count} shapes, out of it {_next.Lines[0].Count} and {_next.Used[0].Count}, after {(now - _next.From) * 1000:0} ms" +
@@ -168,9 +169,10 @@ internal static class TeamFigures
                 if (r.Points.TryGetValue(list, out var rows)) foreach (var p in rows) if (OppReport.Of(p) is { } s) all.Add((OppReport.ShortOf(p), s));
             var l = TeamFiguresRule.Pick(ball, all);
             // on the scale the panel was first drawn on, or as it is
-            bool ours = r.League != false && ClubScale.Put(l.Select(x => x.Of).ToList());
-            if (r.Final && r.League == true && !ours && l.Count > 0) continue;
-            r.Lines[ball ? 1 : 0].Clear(); r.Lines[ball ? 1 : 0].AddRange(l);
+            int k = ball ? 1 : 0; bool ours = r.League[k] != false && ClubScale.Put(l.Select(x => x.Of).ToList());
+            if (r.League[k] == true && !ours) continue;
+            if (l.Count > 0 && r.Final) r.League[k] ??= ours;
+            r.Lines[k].Clear(); r.Lines[k].AddRange(l);
         }
     }
 

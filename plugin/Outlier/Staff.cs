@@ -269,9 +269,9 @@ internal static class Staff
     // one ask a frame), so a read takes a few tenths of a second and no frame asks more than about a millisecond's worth.
     private static void Pump(Read rd, float now)
     {
-        if (_pumpFrame != Time.frameCount)
+        if (_pumpFrame != Beat.Count)
         {
-            _pumpFrame = Time.frameCount;
+            _pumpFrame = Beat.Count;
             long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             long until = t0 + (long)(System.Diagnostics.Stopwatch.Frequency * AskMs / 1000.0);
             bool first = true;

@@ -47,17 +47,20 @@ public class TeamFiguresRuleTests
     }
 
     [Fact]
-    public void TheLeaguesAverageIsHalfOfEverySlice()
+    public void TheWorstClubIsTheMiddleAndTheBestTheRimWithTheAverageBetween()
     {
         foreach (double mean in new[] { 0.4, 1.5, 2.6 })
             foreach (bool less in new[] { false, true })
             {
                 int? At(double v) => TeamFiguresRule.Slice(new Spoke { Value = v, Mean = mean, Low = 0, High = 3, Less = less });
-                Assert.Equal(50, At(mean));
+                Assert.Equal((int)System.Math.Round(100 * (less ? 3 - mean : mean) / 3), At(mean));
+                Assert.Equal(less ? 1 - mean / 3 : mean / 3, (double)TeamFiguresRule.Bar(new Spoke { Value = 1, Mean = mean, Low = 0, High = 3, Less = less }).Mean, 3);
                 Assert.InRange(At(3).Value, less ? 0 : 100, less ? 8 : 100);      // the worst still has a stub (Bar)
-                Assert.True(less ? At(mean - 0.2) > 50 : At(mean - 0.2) < 50);
+                Assert.True(less ? At(mean - 0.2) > At(mean) : At(mean - 0.2) < At(mean));
             }
         Assert.Null(TeamFiguresRule.Slice(new Spoke { Value = 2 }));
+        Assert.Null(TeamFiguresRule.Slice(new Spoke { Value = 2, Low = 2, High = 2 }));
+        Assert.Equal(50, TeamFiguresRule.Slice(new Spoke { Value = 2, Mean = 2, Low = 2, High = 2, League = true }));      // every club level
         Assert.Equal(67, TeamFiguresRule.Slice(new Spoke { Value = 2, Low = 0, High = 3 }));
     }
 
