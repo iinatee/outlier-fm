@@ -85,6 +85,15 @@ public class InsightTests
         Assert.Equal("Few clearances, few blocks", without.Chip);
     }
 
+    // Nathan 25 Dec 2026, on 0.33: "Why do these graphs change?"
+    [Theory, InlineData("Defending", "Blocks per Game", "Clearances per Game"), InlineData("Goalkeeping", "Conceded per Game", "Shots Faced per Game")]
+    public void A_graph_that_is_seen_keeps_its_measure_when_another_tiles_figures_come(string title, string x, string y)
+    {
+        var known = Clubs(2, 11, i => 3, i => 20, 6, i => i == 0 ? 4 : 12); var first = Insight.Choose(title, x, y, true, Clubs(2, 11, i => 3, i => 20)); var fresh = Insight.Choose(title, x, y, true, known);
+        Assert.NotEqual(first.Head, fresh.Head); Assert.Equal(first.Head, Insight.Stay(first.Head, title, x, y, true, known).Head); Assert.Equal(fresh.Head, Insight.Stay(fresh.Head, title, x, y, true, known).Head);
+        Assert.All(known, p => Assert.False(float.IsNaN(p.Joined)));
+    }
+
     [Fact]
     public void Pressing_is_a_style_not_a_grade_and_fewer_passes_allowed_is_the_high_press()
     {
