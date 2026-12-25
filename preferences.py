@@ -343,7 +343,7 @@ def players(p):
 
 def tick(p, rid):
     """FM's tick box, not in a row's template: the same switch"""
-    dress(p, rid, [ON_OFF], align_self='center', flex_shrink=0)
+    dress(p, rid, [ON_OFF, 'align-items-stretch', 'justify-content-start'], align_self='center', flex_shrink=0)
 
 
 @prefs('AutoSavePreferencesBlock')
