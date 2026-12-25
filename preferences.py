@@ -384,7 +384,7 @@ def highlights(p):
     """Highlights"""
     t = p.t; block = one(p, 'VisualElement'); rows = panel(p, block, one(p, 'HeaderText'), flex_grow=0); inner = only(p, rows); dress(p, inner, [], align_items='stretch')
     choice, live, past = t.children(inner); p.style.put(one(p, 'HighlightModes'), margin_top=8.0, margin_bottom=8.0)
-    smart = _only([r for r in t.children(only(p, choice, 'SIEnabled') if False else choice) if _kind(t, r) == 'SIVisible'], 'Dynamic Mode'); frame, said = t.children(smart); line = only(p, frame); name, right = t.children(line); off, switch = t.children(right)
+    smart = _only([r for r in t.children(choice) if _kind(t, r) == 'SIVisible'], 'Dynamic Mode'); frame, said = t.children(smart); line = only(p, frame); name, right = t.children(line); off, switch = t.children(right)
     dress(p, frame, []); row(p, line); left = p.box(line, 'OlrPrefSays'); _move(t, left, line, 0); _move(t, name, left); _move(t, said, left); says(p, left); dress(p, right, [], flex_shrink=0, width=SWITCH_WIDE); p.empty(right, [off])
     for part in (live, past):
         when, *speeds = t.children(only(p, part)); dress(p, only(p, part), [], align_items='stretch'); p.style.put(when, margin_top=8.0, margin_bottom=4.0); word(p, only(p, when))
