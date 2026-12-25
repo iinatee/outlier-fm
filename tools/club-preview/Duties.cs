@@ -1,0 +1,53 @@
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+
+// Staff > Responsibilities (StaffDutiesPlan.cs): everyone, and what one person has. All made up
+static class Duties
+{
+    private static readonly (string Name, string Job)[] Who = { ("Alex Marlow", "Manager"), ("Teodor Lindqvist", "Technical Director"), ("Ivo Marchetti", "Under 18s Manager"), ("Keiko Tanabe", "Chairperson"), ("Per Halvorsen", "Director of Football"),
+        ("Tom Ardley", "Under 21s Assistant Manager"), ("Aaron Delacroix", "Assistant Manager"), ("Domenico Vernazza", "Head Performance Analyst"), ("Markus Pilarski", "Chief Scout"), ("Riccardo Adami", "Scout"), ("Milan Mustic", "Under 21s Manager"),
+        ("Sam Okafor", "Head Physio"), ("Luis Barrientos", "Set Piece Coach"), ("Jonas Weide", "Loan Manager"), ("Pavel Hruby", "Goalkeeping Coach"), ("Ciaran Doyle", "Fitness Coach") };
+    // group: who has each of its responsibilities, a letter each
+    private static readonly (string Area, string[] Groups)[] All =
+    {
+        ("Board", new[] { "Club Business:DDDDE", "Budgets:AD", "Club Friendlies:AC" }),
+        ("Staff", new[] { "Manage Team Selections:AKC", "Recruit Directors:AA", "First Team Staff Recruitment:AAAAAAA", "Youth Staff Recruitment:BBBBB", "Staff Contracts:BBB" }),
+        ("Scouting", new[] { "Scouting Assignments:IIJ", "Scout Reports:AJ", "Scouting Budget:EEE" }),
+        ("Transfers & Contracts", new[] { "Transfers In:AAEE", "Transfers Out:AEEN", "First Team Contracts:AAAA", "Youth Contracts:BBBBBB", "Squad Registration:AA" }),
+        ("Media", new[] { "Press Conferences:AAG", "Interviews:AG", "Club Statements:DDD" }),
+        ("Training", new[] { "First Team Training:AAAOP", "Under 21s Training:FFF", "Under 18s Training:CCC", "Medical:LLL", "Player Development:BBBBBB" }),
+        ("Tactics", new[] { "First Team Tactics:AAAAA", "Opposition:HHG", "Youth Tactics:KCF", "Playing Style:B" }),
+        ("Match Day", new[] { "First Team Matches:AAAAA", "Under 21s Matches:FFF", "Under 18s Matches:CC" }),
+        ("Set Pieces", new[] { "Routines:AAAAA", "Takers:AAA", "Set Piece Training:MM" }),
+    };
+
+    internal static StaffDutiesPlan.Look Look(string chosen = StaffDutiesPlan.Everyone, bool longer = false, bool areas = true)
+    {
+        var l = new StaffDutiesPlan.Look { Chosen = chosen };
+        Named Man(int i) => new(longer && i == 1 ? "Aleksandar Papastathopoulos-Hudson" : Who[i].Name) { Ref = "x" };
+        foreach (var (name, groups) in All)
+        {
+            var a = new DutyArea { Name = name }; l.Areas.Add(a);
+            foreach (string s in groups)
+            {
+                var p = s.Split(':'); var g = new DutyGroup { Name = p[0] }; a.Groups.Add(g); int n = 0;
+                foreach (char c in p[1]) { int i = c - 'A'; n++; g.All.Add(new Duty { Name = p[1].Length < 2 ? p[0] : $"{p[0]} {n}", About = longer || p[0].Contains("Recruitment") ? "Finds suitable Head of Youth Development candidates, brings them to the club and evaluates their performance." : "Negotiates with the player and agent.", Who = Man(i), Job = Who[i].Job, You = i == 0, Can = !(p[0] == "Manage Team Selections" && i > 0) }); }
+            }
+        }
+        for (int i = 0; i < Who.Length; i++) l.Staff.Add(new DutyPerson { P = Man(i), Job = Who[i].Job, You = i == 0, Count = l.Areas.Sum(a => a.All.Count(d => d.Who.Name == Man(i).Name)) });
+        if (!areas) l.Areas = new() { new DutyArea { Name = "Responsibilities", Groups = { new DutyGroup { All = l.Areas.SelectMany(a => a.All).Where(d => d.You).ToList() } } } };
+        return l;
+    }
+
+    internal static IEnumerable<(string, Bx)> Pages()
+    {
+        foreach (var (w, h) in new[] { (2027f, 820f), (2027f, 863f), (1900f, 760f) })
+        {
+            yield return ($"duties-all{h}", StaffDutiesPlan.Page(Look(), w, h)); yield return ($"duties-one{h}", StaffDutiesPlan.Page(Look("Teodor Lindqvist|Technical Director"), w, h));
+        }
+        yield return ("duties-you", StaffDutiesPlan.Page(Look("Alex Marlow|Manager"), 2027, 820)); yield return ("duties-long", StaffDutiesPlan.Page(Look("Aleksandar Papastathopoulos-Hudson|Technical Director", true), 2027, 820));
+        yield return ("duties-few", StaffDutiesPlan.Page(Look("Markus Pilarski|Chief Scout"), 2027, 820));
+        yield return ("duties-tab", StaffDutiesPlan.Tab(Look().Areas[3], 260));
+    }
+}
