@@ -521,7 +521,6 @@ internal static class Loans
         var top = Row(box);
         top.style.alignItems = Align.Center;
         var cap = HeadLbl(top, "LOAN STATUS");
-
         Fill(Lbl(top, "", 1, Muted));
         var pill = Lbl(top, st.ToUpperInvariant(), 11, sc, true);
         pill.style.paddingLeft = 8; pill.style.paddingRight = 8; pill.style.paddingTop = 2; pill.style.paddingBottom = 2;
@@ -617,7 +616,6 @@ internal static class Loans
     private static void Section(VisualElement box, string t)
     {
         var l = HeadLbl(box, t);
-
         l.style.marginTop = 10; l.style.marginBottom = 5; l.style.paddingTop = 8;
         l.style.borderTopWidth = 1; l.style.borderTopColor = Hex(Olr.Bar);
     }

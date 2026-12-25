@@ -999,7 +999,6 @@ internal static class KeyFindings
             acc.style.backgroundColor = Hex(Olr.Accent);
             capRow.Add(acc);
             var fc = HeadLbl(capRow, "FINDINGS");
-
             // third review: under a league key (the team profile's), these slices still run along FM's own chart range;
             // the bars have no tips (their values are printed), so they say what they show instead
             // (fourth review: Outlier's own range where FM gave none, OwnScaleNote)
@@ -1132,7 +1131,6 @@ internal static class KeyFindings
         acc.style.backgroundColor = Hex(Olr.Accent);
         bar.Add(acc);
         var cap = HeadLbl(bar, "SQUAD LEADERS");
-
         Lbl(bar, $"Top three in the squad \u00b7 rating, score and per-90 boards count {League.MinMinutes}+ minutes", 12, Muted).style.marginLeft = 14;
 
         VisualElement row = null;
@@ -1430,7 +1428,6 @@ internal static class KeyFindings
         gn.style.flexGrow = 1; gn.style.flexBasis = 0; gn.style.minWidth = set.W("pos") + KfFit.PlayerMin;
         gn.style.paddingLeft = 12; gn.style.alignItems = Align.Center;
         var gl = HeadLbl(gn, (group?.Name ?? "Other").ToUpperInvariant() + "S");
-
         gl.style.flexShrink = 0;
         var gk = Row(g);
         gk.style.width = set.W("key"); gk.style.flexShrink = 0;
