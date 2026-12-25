@@ -110,7 +110,11 @@ def all_button(p, parent, holder, button):
 
 @wide('Responsibilities: a group with its responsibilities', GLOBAL)
 def group(ctx):
-    p = Both(ctx, GROUP, start=1793020000); t = p.t; content, head, name, rows, more = (one(p, n) for n in ('Content', 'Header', 'ResponsibilityGroupName', 'StreamedObjectList_IndividualResponsibilities', 'BindingRemapper-HumanPreferences'))
+    p = Both(ctx, GROUP, start=1793020000); t = p.t; expect = _only(t.children(p.root), 'what it is told')
+    # FM's list of choices fills only a template with a root for bindings (SIRadioGroup.Build closes FM without: 0.34.0); FM's rows of a plain list do without
+    root = p.add(p.root, 'BindingRoot', 'OlrDutyGroup', TAB, p.find(TAB, 'BindingRoot'), t.refs[expect]['data']['m_Classes'], None,
+                 {'Parameters': [q for q in _data(t, expect)['Parameters'] if q['name'] == 'responsibilitygroup']}); _move(t, expect, root)
+    content, head, name, rows, more = (one(p, n) for n in ('Content', 'Header', 'ResponsibilityGroupName', 'StreamedObjectList_IndividualResponsibilities', 'BindingRemapper-HumanPreferences'))
     can, take, give = one(p, 'CanHumanChange'), one(p, 'CanHumanTakeControl'), one(p, 'ResponsibilityGroupNotDelegated')
     old = [r for r in t.children(content) if r not in (head, rows, more)]
     dress(p, content, ['olr-su-panel'], flex_direction='column', align_self='stretch', overflow='hidden', **ruled(8.0), **inset(0.0), **outset())
