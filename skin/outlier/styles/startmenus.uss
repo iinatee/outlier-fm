@@ -212,6 +212,7 @@
     border-width: 0;
     border-radius: 6px;
     overflow: hidden;
+    transform-origin: left;
 }
 
 /* the club's own colour */
@@ -229,8 +230,9 @@
     color: #FFFFFF;
 }
 
+/* the plugin (StartScreen.Swell) brings the growth in and out smoothly; the sizes are in both places */
 .olr-career-button:hover .olr-primary {
-    scale: 1.02 1.02;
+    scale: 1.12 1.12;
 }
 
 /* ==== the choices: FM's cells are 82 apart, each is moved to where the words before it end */
@@ -255,6 +257,7 @@
     border-width: 0 0 0 3px;
     border-color: rgba(0, 0, 0, 0);
     border-radius: 0;
+    transform-origin: 24px 50%;
 }
 
 .olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover {
@@ -317,6 +320,7 @@
 .olr-start .olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover {
     background-image: none;
     border-color: rgba(0, 0, 0, 0);
+    scale: 1.14 1.14;
 }
 
 .olr-start .olr-row .states-templates-tile-content.states-templates-tile-content.states-templates-tile-content {
