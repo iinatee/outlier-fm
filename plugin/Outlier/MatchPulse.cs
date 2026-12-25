@@ -47,6 +47,9 @@ internal sealed class Pulse
         Add(from, path, v => ClubAsk.Yes(v) ? "yes" : "no", v => sink(ClubAsk.Yes(v)), at);
     public void Text(TypedValue from, string path, Action<string> sink, ClubAsk.Place at = null) =>
         Add(from, path, v => ClubRead.Said(ClubAsk.Str(v)), v => sink(ClubRead.Said(ClubAsk.Str(v))), at);
+    // One of FM's records (a player): another one is another number
+    public void Record(TypedValue from, string path, Action<TypedValue> sink, ClubAsk.Place at = null) =>
+        Add(from, path, v => ClubAsk.Record(v) is { Kind: >= 0 } r ? $"{r.Kind}/{r.No}" : null, sink, at);
     // A list: whether it is another one is for the caller to say (FM makes a new one each time)
     public void List(TypedValue from, string path, Action<List<TypedValue>> sink, ClubAsk.Place at = null, int most = 200)
     {
@@ -66,7 +69,7 @@ internal sealed class Pulse
     }
 
     // Quick: also as soon as something has been pressed on Tactics or a page like it (Match.Stirs), where the match may be standing still
-    public bool Quick = true; private int _stirs = -1;
+    public bool Quick = true, Silent; private int _stirs = -1;                 // Silent: no lines in the log
     public void Tick(float now, long until, MatchNow.Match m, bool seen)
     {
         if (Quick && m.Stirs != _stirs) { _stirs = m.Stirs; _beat.Hurry(); }
@@ -83,7 +86,7 @@ internal sealed class Pulse
         if (!round) return;
         if (_beat.Last.Count > 0) Version++;
         // the first rounds, those that say it moves, then one now and then
-        if (_notes < 6 || now - _saidAt > 120f)
+        if (!Silent && (_notes < 6 || now - _saidAt > 120f))
         {
             _notes++; _saidAt = now;
             Out.Line($"{_part}: {_name}, round {_beat.Rounds} at {clock}: {_beat.Last.Count} of {_beat.Count} new{(_beat.Silent.Count > 0 ? $", {_beat.Silent.Count} without an answer ({string.Join(", ", _beat.Silent.Distinct().Take(6))})" : "")}, {_spent * 1000.0 / Stopwatch.Frequency:0.0} ms{(_beat.Last.Count > 0 ? ": " + string.Join(", ", _beat.Last.Take(6)) : "")}");

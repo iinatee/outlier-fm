@@ -152,7 +152,7 @@ internal static class Fade
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
         try { LastMatchOpen.Opened(element); } catch (Exception e) { Out.Line("lastmatchopen: " + Settings.FirstLine(e.Message)); }
-        try { TacticCheck.Opened(element); } catch { }   // 0.10.21
+        try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
     }
 
@@ -182,6 +182,7 @@ internal static class Fade
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
         try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch
+        try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
         try { TeamFigures.Turned(__instance); } catch { }   // 0.13: the team's figures beside its instructions
         try { EditSearch.Turned(__instance); } catch { }   // 0.15: Edit Search on one page
