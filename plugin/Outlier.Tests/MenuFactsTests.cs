@@ -150,6 +150,35 @@ public class MenuFactsTests
     public void AnArrowIsNeverHidden(bool picture, bool opens, bool ticked, bool toTheRight, string part) =>
         Assert.Equal(part, MenuFacts.LeftPart(picture, opens, ticked, toTheRight).ToString());
 
+    // Nathan 25 Dec 2026, on 0.35.0: "The first 3 times you right click a player are each different."
+    [Theory]
+    [InlineData(false, false, true, "Head")]     // the first right-click: FM has not said which picture it is
+    [InlineData(false, true, true, "Copy")]      // it is known, FM is loading it, Outlier has it
+    [InlineData(false, false, false, "None")]    // a club: a head would be wrong
+    [InlineData(false, true, false, "Copy")]
+    [InlineData(true, true, true, "None")]       // FM's own is drawn
+    [InlineData(true, false, true, "None")]
+    public void SomethingStandsWhereTheFaceComes(bool drawn, bool kept, bool person, string stands) =>
+        Assert.Equal(stands, MenuFacts.StandIn(drawn, kept, person).ToString());
+
+    [Fact]
+    public void TheTitleIsTheRowWithFmsLinkWhetherOrNotItsPictureIsThere()
+    {
+        Assert.True(MenuFacts.HasTitle(sideMenu: false, link: true, picture: false));
+        Assert.True(MenuFacts.HasTitle(false, false, true));      // what the row does can't be read: by its picture, as before
+        Assert.False(MenuFacts.HasTitle(false, false, false));    // "Report": the thing's own page has no link row
+        Assert.False(MenuFacts.HasTitle(true, true, true));
+    }
+
+    [Fact]
+    public void AMenuIsHeldForItsFaceForAMomentOnly()
+    {
+        Assert.True(MenuFacts.FaceDue(title: true, picture: false, held: 0.01f));
+        Assert.False(MenuFacts.FaceDue(true, true, 0.01f));
+        Assert.False(MenuFacts.FaceDue(false, false, 0.01f));
+        Assert.False(MenuFacts.FaceDue(true, false, 0.06f));         // 0.35.0 waited 0.11 s, for nothing
+    }
+
     [Fact]
     public void ASideMenuSaysTheSameOnce()
     {

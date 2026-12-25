@@ -974,7 +974,7 @@ internal static class Hover
 
     // wide: how wide a name is as FM draws it, where that was measured; else it is estimated, on the wide side
     internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f, Func<string, float> wide = null,
-        Glow glow = null, VisualElement panel = null, string[] keys = null, float[] avg = null)      // avg: each slice's own average, 0 to 1, in place of the ring at half
+        Glow glow = null, VisualElement panel = null, string[] keys = null, float[] avg = null, uint[] ink = null)      // avg: each slice's own average, 0 to 1, in place of the ring at half; ink: colours of another scale (attributes)
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -985,7 +985,7 @@ internal static class Hover
         glow ??= new Glow(); keep ??= Keep;
         var pie = new Pie
         {
-            X = c.x, Y = c.y, Core = r0, R = R, Keys = keys ?? slices.Select(x => x.Label).ToArray(), Ink = ps.Select(q => Scale.Band(q)).ToArray(),
+            X = c.x, Y = c.y, Core = r0, R = R, Keys = keys ?? slices.Select(x => x.Label).ToArray(), Ink = ink ?? ps.Select(q => Scale.Band(q)).ToArray(),
             Reach = slices.Select(x => x.P == null ? 0f : r0 + (R - r0) * Mathf.Max(x.P.Value, 3) / 100f).ToArray(),
         };
         Rect[] rects = null;
@@ -1009,7 +1009,7 @@ internal static class Hover
                 {
                     float a0 = -90 + i * step + 0.8f, a1 = -90 + (i + 1) * step - 0.8f;
                     if (slices[i].P == null) continue;      // no figure: no wedge, not a red one
-                    Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ps[i], 3) / 100f, a0, a1, Band(ps[i]));
+                    Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ps[i], 3) / 100f, a0, a1, ink != null ? Hex(ink[i]) : Band(ps[i]));
                     if (avg == null || float.IsNaN(avg[i])) continue;
                     p.strokeColor = new Color(1, 1, 1, 0.92f); p.lineWidth = 1.5f;
                     p.BeginPath(); p.Arc(c, r0 + (R - r0) * avg[i], Angle.Degrees(a0), Angle.Degrees(a1)); p.Stroke();

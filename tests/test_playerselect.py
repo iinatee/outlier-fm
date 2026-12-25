@@ -56,6 +56,11 @@ def test_fm_makes_no_round_buttons():
     assert ps.COLUMNS[0][0] == ps.NAME_ROW and "d['SelectionCellID'] = NAME_ROW" in CODE and 'in COLUMNS[1:]' in CODE and "d['SelectionMode']" not in CODE
 
 
+def test_the_data_score_can_be_sorted_by():
+    # FM needs a figure of its own for each player; the plugin puts the scores in its place
+    assert "m_sortBinding={'m_path': 'binding.Player.Appearances'}" in CODE and "m_sortingDisabled" not in CODE and 'PostSortingDataChanged()' in SHARP
+
+
 def test_the_plugin_part_can_be_switched_off():
     assert 'new("PickPlayer"' in read('plugin', 'Outlier', 'Settings.cs') and 'Settings.On("PickPlayer")' in SHARP
     for f, call in (('Fade.cs', 'PickPlayer.Opened('), ('Probe.cs', 'PickPlayer.Tick('), ('MatchLoadFade.cs', 'PickPlayer.NewSave(')): assert call in read('plugin', 'Outlier', f)
