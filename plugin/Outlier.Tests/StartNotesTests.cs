@@ -108,6 +108,22 @@ public class StartNotesTests
     }
 
     [Fact]
+    public void TheFieldsPictureHasGrainButNoSpeckle()
+    {
+        var (dots, w, h) = StartNotes.FieldDots(); Assert.Equal(w * h * 4, dots.Length); int moved = 0; float worst = 0; double sum = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4; float want = StartNotes.FieldAt((x + 0.5f) / w, 1 - (y + 0.5f) / h) * 255, off = dots[i + 3] - want;
+                worst = Math.Max(worst, Math.Abs(off)); sum += off; if (Math.Abs(off) > 1) moved++;
+            }
+        Assert.InRange(worst, 0, StartNotes.FieldGrain + 1);                    // never far from the field itself (0.31 and 0.32: every second dot at 255)
+        Assert.InRange(sum / (w * h), -0.1, 0.1);                               // no lighter or darker for it
+        Assert.InRange(moved / (double)(w * h), 0.2, 0.8);                      // and there is grain
+        for (int y = 0; y < h; y++) Assert.InRange(dots[(y * w + w - 1) * 4 + 3], 0, 1);                                                                    // it ends in nothing
+    }
+
+    [Fact]
     public void ALongNameIsSmaller() { Assert.Equal(108, StartNotes.NameSize("Roda JC Kerkrade", 2257)); Assert.InRange(StartNotes.NameSize("Borussia Mönchengladbach", 2257), 80, 90); Assert.Equal(60, StartNotes.NameSize(new string('a', 60), 2257)); Assert.Equal(81, StartNotes.LineSize("FC Groningen, away", 2257)); Assert.InRange(StartNotes.NameSize("Roda JC Kerkrade", 1680), 90, 105); Assert.InRange(StartNotes.LineSize("Borussia Mönchengladbach, away", 2257), 45, 55); }
 
     [Fact]
