@@ -40,6 +40,48 @@ internal static class MatchCardsPlan
     private static bool Wordy(DayFacts f) => HomePlan.Slim(f.Title, 20) > BoxW - 2 - 2 * BoxSide;
     private static float Words(DayFacts f) => ReportPlan.High(ReportPlan.Lines(f.Title, 14, BoxW - 54), 14);
 
+    // ---- Instant Result: the same clubs over FM's question and, where there are any, its match plans (Nathan 25 Dec 2026; screens/fm-windows/v1)
+    private const float PlanH = 38;
+    private static float AskH(DayFacts f) => Math.Max(24, ReportPlan.High(ReportPlan.Lines(f.Title, 15, BoxW - 54), 15));
+    internal static float InstantH(DayFacts f) => 142 + 18 + AskH(f) + 18 + (f.Plan != "" ? PlanH + 22 : 0) + 46 + 26;
+    // where the list of match plans stands in the page: FM's own is opened there
+    internal static (float X, float Y, float W, float H) PlanAt(DayFacts f, float w, float h) => (R((w - BoxW) / 2) + 1 + 26 + 110, R((h - InstantH(f)) * 0.46f) + 1 + 142 + 18 + AskH(f) + 18, BoxW - 2 - 52 - 110, PlanH);
+
+    internal static Bx Instant(DayFacts f, float w, float h)
+    {
+        float bh = InstantH(f), iw = BoxW - 2; const float top = 142;
+        var page = new Bx { W = w, H = h };
+        page.Add(new Bx { Key = "shade", W = w, H = h, Fill = Olr.Deep, FillA = 0.3f });
+        var b = page.Add(new Bx { Key = "box", X = R((w - BoxW) / 2), Y = R((h - bh) * 0.46f), W = BoxW, H = bh, Fill = Ground, Edge = CardRim, Round = 10 });
+        Clubs(b, f, iw, top, Or(f.Heading, "Instant Result"));
+        b.Add(new Bx { X = 26, Y = top + 18, W = iw - 52, H = AskH(f), Text = f.Title, Size = 15, Ink = Txt, Wrap = true });
+        if (f.Plan != "")
+        {
+            float y = top + 18 + AskH(f) + 18; T(b, 26, y + 8, 104, "Match plan", 14, Soft);
+            var l = b.Add(new Bx { X = 136, Y = y, W = iw - 52 - 110, H = PlanH, Fill = Raised, Edge = Olr.ActionEdge, Round = Olr.Chip }); float lw = iw - 52 - 112;
+            T(l, 13, 8, lw - 48, f.Plan, 14, Txt);
+            l.Add(new Bx { X = lw - 28, Y = 12, W = 14, H = 12, Sig = "down" }).Draw = p => p.Path(new[] { 2f, 3f, 7f, 8f, 12f, 3f }, Txt, 1, 1.8f);
+            l.Add(new Bx { W = lw, H = PlanH - 2, Round = Olr.Chip, Do = "plan", Lit = true });
+        }
+        float bw = (iw - 52 - 12) / 2, by = bh - 2 - 24 - 46;
+        MatchDayPlan.Press(b, 26, by, bw, 46, Or(f.Yes, "Confirm"), "yes", true); MatchDayPlan.Press(b, 26 + bw + 12, by, bw, 46, Or(f.No, "Cancel"), "no", false);
+        return page;
+    }
+
+    // Both clubs over a box, the question between them and which match it is about
+    private static void Clubs(Bx b, DayFacts f, float iw, float top, string title)
+    {
+        var t = b.Add(new Bx { W = iw, H = top });
+        HomePlan.Fields(t, iw, top, BoxBlock, f.Home.H, f.Away.H, 9, false);
+        if (f.Home.H.Team.Is) t.Add(new Bx { X = 28, Y = 23, W = 96, H = 96, Badge = f.Home.H.Team });
+        if (f.Away.H.Team.Is) t.Add(new Bx { X = iw - 28 - 96, Y = 23, W = 96, H = 96, Badge = f.Away.H.Team });
+        const float x = BoxSide; float mw = iw - 2 * x, z = 33; while (z > 18 && HomePlan.Slim(title, z) > mw) z -= 1;
+        HomePlan.Big(t, x, 38 + (46 - z * 1.4f) / 2, mw, title, z, White, 0);
+        string opp = f.Them.H.Team.Is ? f.Them.H.Team.Name + (!f.Known ? "" : f.OursHome ? " at home" : " away") : "";
+        string said = new[] { Joined(opp, f.League.Name, f.Time), Joined(opp, f.Time), opp }.First(s => Wide(s, 13) <= mw || s == opp);
+        ReportPlan.Fit(t, x, 87, mw, said, 14, Soft, false, 0);
+    }
+
     internal static Bx Box(DayFacts f, float w, float h)
     {
         float bh = BoxH(f);
@@ -47,16 +89,7 @@ internal static class MatchCardsPlan
         page.Add(new Bx { Key = "shade", W = w, H = h, Fill = Olr.Deep, FillA = 0.3f, Do = "no" });   // (FM darkens the page behind by itself)
         var b = page.Add(new Bx { Key = "box", X = R((w - BoxW) / 2), Y = R((h - bh) * 0.46f), W = BoxW, H = bh, Fill = Ground, Edge = CardRim, Round = 10 });
         float iw = BoxW - 2; const float top = 142;
-        var t = b.Add(new Bx { W = iw, H = top });
-        HomePlan.Fields(t, iw, top, BoxBlock, f.Home.H, f.Away.H, 9, false);
-        if (f.Home.H.Team.Is) t.Add(new Bx { X = 28, Y = 23, W = 96, H = 96, Badge = f.Home.H.Team });
-        if (f.Away.H.Team.Is) t.Add(new Bx { X = iw - 28 - 96, Y = 23, W = 96, H = 96, Badge = f.Away.H.Team });
-        const float x = BoxSide; float mw = iw - 2 * x;
-        bool wordy = Wordy(f); string title = wordy ? "Proceed to match?" : Or(f.Title, "Proceed to match?"); float z = 33; while (z > 18 && HomePlan.Slim(title, z) > mw) z -= 1;
-        HomePlan.Big(t, x, 38 + (46 - z * 1.4f) / 2, mw, title, z, White, 0);
-        string opp = f.Them.H.Team.Is ? f.Them.H.Team.Name + (!f.Known ? "" : f.OursHome ? " at home" : " away") : "";
-        string said = new[] { Joined(opp, f.League.Name, f.Time), Joined(opp, f.Time), opp }.First(s => Wide(s, 13) <= mw || s == opp);
-        ReportPlan.Fit(t, x, 87, mw, said, 14, Soft, false, 0);
+        bool wordy = Wordy(f); Clubs(b, f, iw, top, wordy ? "Proceed to match?" : Or(f.Title, "Proceed to match?"));
         var all = Checks(f); float y = top + 12;
         if (wordy) { float wh = Words(f); b.Add(new Bx { X = 26, Y = y + 4, W = iw - 52, H = wh, Text = f.Title, Size = 14, Ink = Amber, Wrap = true }); y += wh + 14; }
         for (int i = 0; i < all.Count; i++)

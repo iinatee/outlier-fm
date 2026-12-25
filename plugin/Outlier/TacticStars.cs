@@ -342,7 +342,7 @@ internal static class TacticStars
     }
 
     // Names to ask from, on a node of our own (Fm.Place)
-    private static ClubAsk.Place Names(params (string Name, TypedValue Value)[] names)
+    internal static ClubAsk.Place Names(params (string Name, TypedValue Value)[] names)
     {
         var p = new ClubAsk.Place { Ours = true };
         foreach (var (_, v) in names) if (v != null) p.Held.Add(v);

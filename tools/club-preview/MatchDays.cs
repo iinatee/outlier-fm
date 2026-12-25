@@ -17,13 +17,36 @@ internal static class MatchDays
                 yield return ($"day-{"nti"[p]}-{n}", p == 0 ? MatchDayPlan.Build(f, w, h) : MatchGrid.Speak(f, p == 1, w, Math.Min(h, 883)));
             }
         foreach (var (n, talk, f) in MatchReports.Spoken()) yield return (n, MatchGrid.Speak(f, talk, w, Math.Min(h, 883)));
+        foreach (var (n, g) in Gaps()) yield return ("card-gaps-" + n, TeamGapsPlan.Page(g, w, h + 54));
         // the box and the two cards lie over the whole screen (945 high)
         foreach (var (n, f) in All().Where(q => q.Item1 is not "alone" and not "after" and not "given" and not "group"))
         {
             yield return ("card-box-" + n, MatchCardsPlan.Box(f, w, h + 54));
+            f.Heading = "Instant Result"; string title = f.Title; f.Title = "Are you sure you want to leave this match to your staff?"; f.Plan = n is "bare" or "new" ? "" : "Do not use match plan"; yield return ("card-instant-" + n, MatchCardsPlan.Instant(f, w, h + 54)); f.Title = title;
             yield return ("card-home-" + n, MatchCardsPlan.LineUp(f, true, w, h + 54)); yield return ("card-away-" + n, MatchCardsPlan.LineUp(f, false, w, h + 54));
             yield return ("card-table-" + n, MatchCardsPlan.League(f, w, h + 54));
         }
+    }
+    // Team Selection while somebody picked can't play (screens/fm-windows/v1): as it opens, all replaced, one of them not taken by FM, a place in the eleven that is empty, a long list
+    internal static IEnumerable<(string, GapFacts)> Gaps()
+    {
+        GapMan G(string name, string pic, string plays, double stars, int status = 0, string injury = "", string how = "") => new() { P = W(name, pic), Plays = plays, Status = status, Hurt = status == 1, Injury = injury, Long = how, Best = DealRule.Stars.Halves(stars * 2, stars * 2) };
+        GapFacts F(bool longer = false)
+        {
+            var reyna = G("Mauricio Reyna", "f_reyna", "WB (L)", 4, 1, "Pulled hamstring", "3 weeks"); var gho = G(longer ? "Aleksandar Papastathopoulos-Mitrovi\u0107" : "Farshad Ghorbani", "f_ghorbani", "DM, M (C)", 2.5, 1, longer ? "Fractured cheekbone and a dislocated shoulder" : "Twisted ankle", "10 days");
+            var willems = G("Youri Willems", "f_willems", "WB/AM (L)", 4); var romio = G("Romio Matsunagane", "f_matsunagane", "DM, M (RLC)", 2); var pinaev = G("Andrey Pinaev", "f_pinaev", "M (L), AM (RL)", 1); var keeper = G("Kad\u00fa", "", "GK", 2);
+            var who = new Dictionary<int, GapMan> { [5] = reyna, [6] = longer ? null : G("Damian Borowicz", "", "DM", 3), [14] = willems, [15] = gho }; if (longer) { who[7] = G("Moise Vlad Paul", "f_paul", "AM (C)", 3, 3); who[8] = G("Renzo", "f_renzo", "AM (C)", 3, 2); who[0] = G("Thabiso Bartlett", "f_bartlett", "GK", 3, 4); }
+            willems.As[5] = DealRule.Stars.Halves(8, 8); romio.As[5] = DealRule.Stars.Halves(3, 3); pinaev.As[5] = DealRule.Stars.Halves(4, 4); romio.As[6] = pinaev.As[7] = keeper.As[0] = DealRule.Stars.Halves(5, 6);
+            var f = new GapFacts { Auto = true, Said = longer ? "Mauricio Reyna, Aleksandar Papastathopoulos-Mitrovi\u0107, Moise Vlad Paul, Renzo and Thabiso Bartlett are unavailable for this match, and there are not enough players selected to play it." : "Mauricio Reyna and Farshad Ghorbani are injured, and are unavailable for this match." };
+            f.Rows.AddRange(GapRule.Find(who, new Dictionary<int, int> { [0] = 1, [5] = 64, [6] = 128, [7] = 8192, [8] = 8192 })); GapRule.Plan(f.Rows, who, who.Values.Where(m => m != null).Concat(new[] { romio, pinaev, keeper }).ToList());
+            return f;
+        }
+        yield return ("opens", F()); yield return ("long", F(true));
+        var n = F(); n.Auto = false; yield return ("notable", n);
+        var last = G("Andrey Pinaev", "f_pinaev", "M (L), AM (RL)", 1); var d = F(); foreach (var g in d.Rows) g.Done = true;
+        d.Rows.Add(new GapPlace { Slot = 14, Label = "S4", Was = d.Rows[0].For, For = last, Stars = last.Best, Done = true, After = d.Rows[0], Moved = "Moved to WB (L)" }); yield return ("done", d);
+        var e = F(); e.Rows[0].Done = true; e.Rows[1].Failed = "Not changed. Pick on Tactics"; yield return ("failed", e);
+        var b = F(); b.Rows[0].Busy = true; yield return ("busy", b);
     }
     internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("given", Given()), ("group", OneGroup()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
 

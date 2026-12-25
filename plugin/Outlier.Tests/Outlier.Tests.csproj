@@ -99,6 +99,7 @@
     <Compile Include="../Outlier/MatchDayFacts.cs" Link="Plugin/MatchDayFacts.cs" />
     <Compile Include="../Outlier/MatchDayPlan.cs" Link="Plugin/MatchDayPlan.cs" />
     <Compile Include="../Outlier/MatchCardsPlan.cs" Link="Plugin/MatchCardsPlan.cs" />
+    <Compile Include="../Outlier/TeamGapsPlan.cs" Link="Plugin/TeamGapsPlan.cs" />
     <Compile Include="../../tools/club-preview/MatchDays.cs" Link="Plugin/MatchDays.cs" />
     <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
     <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
