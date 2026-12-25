@@ -7,27 +7,36 @@ namespace Outlier;
 // One responsibility, as FM says it, and who has it. Tag: FM's own value
 internal sealed class Duty
 {
-    public string Name = "", About = "", Job = ""; public Named Who = new(); public bool You; public bool? Can; public object Tag;
-    public string Key => StaffDutiesPlan.KeyOf(Who.Name, Job);
+    public string Name = "", About = "", Id = "", No = ""; public Named Who = new(); public bool You; public bool? Can; public object Tag;
+    public string Key => StaffDutiesPlan.KeyOf(Who.Name, Id);
 }
 internal sealed class DutyGroup { public string Name = ""; public List<Duty> All = new(); }
 internal sealed class DutyArea { public string Name = ""; public List<DutyGroup> Groups = new(); public IEnumerable<Duty> All => Groups.SelectMany(g => g.All); }
-internal sealed class DutyPerson { public Named P = new(); public string Job = ""; public int Count; public bool You; public object Tag; public string Key => StaffDutiesPlan.KeyOf(P.Name, Job); }
+internal sealed class DutyPerson { public Named P = new(); public string Job = "", Id = "", No = ""; public List<Duty> Rows; public int Count; public bool You; public object Tag; public string Key => StaffDutiesPlan.KeyOf(P.Name, Id); }
 
 // Staff > Responsibilities > Overview (drawings screens/staff-responsibilities/v1, "Build it as drawn", 25 Dec 2026): the staff at the left; at
 // the right every area with who has what in it, or all that one person has, by area. No Unity or FM types here (StaffDutiesTests.cs)
 internal static class StaffDutiesPlan
 {
     internal const float Gap = 12, Left = 372, RowH = 46, HeadH = 64, GroupH = 41, Side = 14, ChangeW = 98, ChangeH = 30;
-    internal const string Everyone = "all";
+    internal const string Everyone = "all", Padlock = "ui-concepts-padlock-closed_small";
 
     // FM's icons for the areas, in the order of its list (ResponsibilityTabTypeDataCollection)
     private static readonly string[] Icons = { "game-concepts-board_small", "ui-concepts-object-preview_small", "game-concepts-scouting-magnifying-glass_small", "game-concepts-transfer_small", "game-concepts-tv_small",
         "game-concepts-training-general_small", "game-concepts-training-tactics_small", "game-concepts-formation_small", "game-concepts-training-set-pieces_small" };
 
-    internal sealed class Look { public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public string Chosen = Everyone; }
+    internal sealed class Look { public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public string Chosen = Everyone; public HashSet<string> Lost = new(); }
 
-    internal static string KeyOf(string name, string job) => name + "|" + job;
+    // Two of the staff can have one name: then FM's number for each (No) tells them apart, else the name alone
+    internal static void Tell(List<DutyArea> areas, List<DutyPerson> staff)
+    {
+        bool twins = staff.Select(p => p.P.Name).Distinct().Count() < staff.Count; foreach (var p in staff) p.Id = twins ? p.No : ""; foreach (var d in areas.SelectMany(a => a.All)) d.Id = twins ? d.No : "";
+    }
+    internal static string KeyOf(string name, string id) => name + "|" + id;
+    internal static string IdOf((int Kind, int No) r) => r.Kind < 0 ? "" : $"{r.Kind}.{r.No}";
+
+    // FM's own row shows a name with its links and styles in it, and may set another space or mark: the letters and numbers count
+    internal static bool Same(string shown, string words) { static string Of(string s) => string.Concat(NowRule.Plain(s).Where(char.IsLetterOrDigit)).ToLowerInvariant(); string a = Of(shown); return a != "" && a == Of(words); }
     internal static bool ByArea(Look l) => l.Areas.Count > 1 && l.Areas.Any(a => a.All.Any());
     internal static (int You, int Staff) Split(DutyArea a) { int you = a.All.Count(d => d.You); return (you, a.All.Count() - you); }
     internal static string Said((int You, int Staff) n) => $"You {n.You}, staff {n.Staff}";
@@ -171,8 +180,13 @@ internal static class StaffDutiesPlan
                 float at = (float)Math.Floor((rh - high) / 2) - 1; r.Add(new Bx { X = Side, Y = at, W = words, H = nl * 20, Text = d.Name, Size = 14, Bold = true, Wrap = nl > 1 });
                 if (al > 0) r.Add(new Bx { X = Side, Y = at + nl * 20, W = words, H = al * 17 + 1, Text = d.About, Size = 12, Ink = Sheet.Soft, Wrap = al > 1 });
                 float cx = cw - 2 - Side - ChangeW, cy = (float)Math.Floor((rh - ChangeH) / 2);
-                if (d.Can == false) r.Add(new Bx { X = cx - 18, Y = cy, W = ChangeW + 18, H = ChangeH, Text = "Can't be changed", Size = 12, Ink = Sheet.Mute, Align = 1, Wrap = false });
-                else if (d.Can == true && had.Any(o => Alike(o, d))) r.Add(new Bx { X = cx - 24, Y = cy, W = ChangeW + 24, H = ChangeH, Text = "See Delegation", Size = 12, Ink = Sheet.Soft, Align = 1, Wrap = false });
+                if (d.Can == false)
+                {
+                    // a dark row with a padlock: nothing to press
+                    r.Fill = Olr.Well; r.Add(new Bx { X = cx - 20, Y = cy, W = ChangeW + 20, H = ChangeH, Text = "Can't be changed", Size = 12, Ink = Sheet.Soft, Align = 1, Wrap = false });
+                    r.Add(new Bx { X = cx - 30, Y = cy + 8, W = 14, H = 14, Style = Padlock });
+                }
+                else if (d.Can == true && (l.Lost.Contains(d.Name) || had.Any(o => Alike(o, d)))) r.Add(new Bx { X = cx - 24, Y = cy, W = ChangeW + 24, H = ChangeH, Text = "See Delegation", Size = 12, Ink = Sheet.Soft, Align = 1, Wrap = false });
                 else if (d.Can == true)
                 {
                     string act = $"change:{changes?.Count ?? 0}"; var k = r.Add(new Bx { X = cx, Y = cy, W = ChangeW, H = ChangeH, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip, Do = act, Lit = true });
@@ -183,13 +197,13 @@ internal static class StaffDutiesPlan
             }
         }
     }
-    private static float WordsW(float cw) => cw - 2 - Side * 2 - ChangeW - 24;
+    private static float WordsW(float cw) => cw - 2 - Side * 2 - ChangeW - 38;
     private static float RowHigh(Duty d, float cw) { float w = WordsW(cw); return Math.Max(54, Lines(d.Name, w, 14, true) * 20 + (d.About == "" ? 0 : Lines(d.About, w, 12) * 17) + 14); }
 
-    // An area in Delegation's list: how it is split, beside its name and under it
+    // An area in Delegation's list: how it is split, under its name
     internal static Bx Tab(DutyArea a, float w)
     {
-        var page = new Bx { W = w, H = 59 }; var n = Split(a); var t = page.Add(new Bx { Key = "split", W = w, H = 59 }); Sheet.T(t, w - 110, 14, 110, Said(n), 12, Sheet.Soft, false, 1); Bar(t, 0, 40, w, n); return page;
+        var page = new Bx { W = w, H = 59 }; var n = Split(a); var t = page.Add(new Bx { Key = "split", W = w, H = 59 }); string s = Said(n); float sw = Sheet.Wide(s, 12) * 1.13f + 4; Sheet.T(t, w - sw, 30, sw, s, 12, Sheet.Soft, false, 1); Bar(t, 0, 37, w - sw - 12, n); return page;
     }
 
     // Boxes in columns, each put where the most room is: x and y of each, and how high it all is

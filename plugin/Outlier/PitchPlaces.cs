@@ -29,7 +29,7 @@ internal static class PitchPlaces
         public (float Side, float Up) Want; public float BaseX, BaseY;
     }
     private sealed class Seen { public (float Side, float Up) Want; public float X, Y, Dx, Dy, Gone; }     // Gone: since when the place has nobody
-    private sealed class Move { public FMPitchIndicator Slot; public float X, Y, FromX, FromY, T; }
+    private sealed class Move { public FMPitchIndicator Slot; public float X, Y, OffX, OffY, VX, VY, Way, Took, Slow, Step; public int Frames; }     // X, Y: FM's own; from Way on for the log
 
     private static readonly List<One> Now = new();
     private static readonly PlaceRule.Mark[] Marks = new PlaceRule.Mark[Most];
@@ -37,8 +37,7 @@ internal static class PitchPlaces
     private static readonly List<Move> Moves = new();
     private static readonly Dictionary<IntPtr, float> Heights = new();     // of a pitch's markers
     private static readonly float[] High = new float[Most];
-    private static float _last;
-    private static int _errors, _said, _changes, _offset = -1, _size;
+    private static int _errors, _said, _changes, _ends, _offset = -1, _size;
     private static bool _glide => Fade.Enabled;
 
     public static void Install(Harmony h)
@@ -164,35 +163,46 @@ internal static class PitchPlaces
         float dx = k.Dx - m.Dx, dy = k.Dy - m.Dy; var under = Moves.Find(v => v.Slot.Pointer == id);
         if (_glide && here && Math.Abs(dx) + Math.Abs(dy) > 0.3f && o.Slot.panel != null)
         {
-            float x, y; way = Math.Abs(dx) + Math.Abs(dy);
-            if (under == null) { var own = o.Slot.resolvedStyle.translate; x = own.x; y = own.y; }       // none, unless FM's style has one
-            else { x = under.X; y = under.Y; float left = PlaceRule.Left(under.T); dx += under.FromX * left; dy += under.FromY * left; Moves.Remove(under); }
-            var move = new Move { Slot = o.Slot, X = x, Y = y, FromX = dx, FromY = dy };
-            Moves.Add(move); Set(move, 1f);
+            way = Math.Abs(dx) + Math.Abs(dy);
+            if (under == null)
+            {
+                var own = o.Slot.resolvedStyle.translate;       // none, unless FM's style has one
+                Moves.Add(under = new Move { Slot = o.Slot, X = own.x, Y = own.y });
+            }
+            under.OffX += dx; under.OffY += dy; under.Way = Math.Max(under.Way, way);        // on from where it is seen, at the speed it has
+            Set(under);
         }
-        else if (!here && under != null) under.T = PlaceRule.Glide;       // another formation: the glide under way ends
+        else if (!here && under != null) under.OffX = under.OffY = under.VX = under.VY = 0f;       // another formation: the glide under way ends
         k.Want = o.Want; k.X = o.BaseX; k.Y = o.BaseY; k.Dx = m.Dx; k.Dy = m.Dy; k.Gone = 0f;
         return way;
     }
 
     internal static bool Moving => Moves.Count > 0;
+    // In every frame, also between two beats. By the frame's own length: the clock at the moment this runs comes a little earlier or later in
+    // each frame, which at 180 a second made the steps uneven
     public static void Tick(float now)
     {
-        float frame = now - _last; _last = now;
+        if (Moves.Count == 0) return;
+        float real = Time.unscaledDeltaTime, frame = real / Display.Pace;
         for (int i = Moves.Count - 1; i >= 0; i--)
         {
             var m = Moves[i];
             try
             {
-                m.T = PlaceRule.On(m.T, frame); float left = m.Slot.panel == null ? 0f : PlaceRule.Left(m.T);
-                if (left > 0f) { Set(m, left); continue; }
+                float x = m.OffX, y = m.OffY;
+                PlaceRule.Glide(ref m.OffX, ref m.VX, frame); PlaceRule.Glide(ref m.OffY, ref m.VY, frame);
+                // the first frame is the one in which FM changed the role: its length is no part of what is seen moving
+                if (m.Frames++ > 0) { m.Took += real; m.Slow = Math.Max(m.Slow, real); }
+                m.Step = Math.Max(m.Step, Math.Abs(m.OffX - x) + Math.Abs(m.OffY - y));
+                if (m.Slot.panel != null && !(PlaceRule.There(m.OffX, m.VX) && PlaceRule.There(m.OffY, m.VY))) { Set(m); continue; }
                 m.Slot.style.translate = StyleKeyword.Null; Moves.RemoveAt(i);
+                if (m.Frames > 1 && _ends++ < 20) Out.Line($"pitchplaces: a glide of {m.Way:0} ended: {m.Frames} frames in {m.Took * 1000f:0} ms, the slowest {m.Slow * 1000f:0} ms, the longest step {m.Step:0.0}");
             }
             catch (Exception e) { Moves.RemoveAt(i); Fault(e); }
         }
     }
 
-    private static void Set(Move m, float left) => m.Slot.style.translate = new StyleTranslate(new Translate(new Length(m.X + m.FromX * left), new Length(m.Y + m.FromY * left)));
+    private static void Set(Move m) => m.Slot.style.translate = new StyleTranslate(new Translate(new Length(m.X + m.OffX), new Length(m.Y + m.OffY)));
 
     // The proof in the log: each marker's size, what its role asks for and what it got, in FM's units
     private static void Say(int n, Rect pitch, float step, long t0)

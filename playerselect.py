@@ -265,7 +265,8 @@ def column(ctx):
     if like['m_uxmlRef']['m_AssetGUID'] != NAME_GUID: raise Unexpected('the thumb has another cell')
     team = next(b for b in by['inf-team']['m_valueBindings'] if b['from'] == 'team')
     r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy([*like['m_valueBindings'], team]), m_defaultWidth=COLUMNS[0][1], m_minimumWidth=COLUMNS[0][1])
-    score = copy.deepcopy(like); score.update(m_id=SCORE_ROW, m_uxmlRef=dict(like['m_uxmlRef'], m_AssetGUID=SCORE_GUID), m_valueBindings=copy.deepcopy(like['m_valueBindings'][:1]), m_defaultWidth=COLUMNS[3][1], m_minimumWidth=60.0)
+    score = copy.deepcopy(like); score.update(m_id=SCORE_ROW, m_uxmlRef=dict(like['m_uxmlRef'], m_AssetGUID=SCORE_GUID), m_valueBindings=copy.deepcopy(like['m_valueBindings'][:1]), m_defaultWidth=COLUMNS[3][1], m_minimumWidth=60.0,
+                                             m_sortBinding={'m_path': 'binding.Player.Appearances'}, m_sortAscending=0)      # FM sorts by nothing of the plugin's: it takes this figure, and PickList.cs puts the scores in its place
     rows += [r, score]; o.save_typetree(tt); return 'name with the note beside it, data score'
 
 
@@ -280,7 +281,6 @@ def columns(ctx):
             c = copy.deepcopy(old[like]); c['m_columnID'] = cid; m = c['m_columnMetadata']
             m.update(m_widthOverride=wide_, m_minWidthOverride=wide_, m_growWeight=grow, m_applicableBreakpoints=-1, m_priority=0)
             if title: m['m_titleTranslationIdOverride'] = {'GameID': title}
-            if cid == SCORE_ROW: m['m_sortingDisabled'] = 1             # FM can't sort by a figure of the plugin's
             new.append(c)
         tt['m_tableView']['m_tableConfig'] = new; o.save_typetree(tt)
     return f'{len(COLUMNS)} columns, before a match and in one'

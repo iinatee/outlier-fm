@@ -4,18 +4,31 @@ namespace Outlier;
 
 // A whole team's heat map (Nathan 23 Dec 2026 22:34: "I want whole-team heat maps."). FM has one for each player only: a grid of where he
 // was in the match, 65 across the pitch by 100 along it, attack at the far end, his left touchline first, each cell 0 to 1. All of a
-// team's are added up here, each counting alike. Plain numbers only (TeamHeatTests.cs); TeamHeat.cs reads and draws.
+// team's are added up here, each counting alike, but for the goalkeeper (Nathan 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."): he is the
+// brightest spot of every team's map and says nothing of how it played. His own map stays. Plain numbers only (TeamHeatTests.cs); TeamHeat.cs reads and draws.
 internal sealed class TeamHeatPlan
 {
     public int Across, Along, Players;
-    public float[] Sum;
+    // of all but the goalkeepers
+    public float[] Sum
+    {
+        get
+        {
+            if (_sum != null || _rest == null) return _sum;
+            var more = Turned ? _low : _high; if (more == null) return _sum = _rest;      // who stood as far ahead is a striker
+            var o = (float[])_rest.Clone(); for (int i = 0; i < o.Length; i++) o[i] += more[i];
+            return _sum = o;
+        }
+    }
+    private float[] _sum, _rest, _low, _high;                                 // those who stood by one goal or the other are kept apart till it is known which is theirs
+    internal const float ByGoal = 0.3f;                                       // of the pitch from its middle: no field player's average place is within 21 m of his own goal line
     private float _far;                                                       // how far from the middle line the last man stood, + ahead
 
-    // one player's grid, row by row; false when it isn't of the size of those before
-    public bool Add(float[] grid, int across, int along)
+    // one player's grid, row by row; false when it isn't of the size of those before. keeper: is he one? Null: his place says so. One man's map alone: false
+    public bool Add(float[] grid, int across, int along, bool? keeper = null)
     {
         if (grid == null || across < 2 || along < 2 || grid.Length != across * along) return false;
-        if (Sum == null) { Across = across; Along = along; Sum = new float[grid.Length]; }
+        if (_rest == null) { Across = across; Along = along; _rest = new float[grid.Length]; }
         else if (across != Across || along != Along) return false;
         double all = 0, at = 0;
         for (int a = 0, i = 0; a < across; a++)
@@ -23,18 +36,34 @@ internal sealed class TeamHeatPlan
             {
                 float v = grid[i];
                 if (!(v > 0f)) continue;                                      // also what is no number
-                v = MathF.Min(v, 1f); Sum[i] += v; all += v; at += v * (double)(l + 0.5f);
+                v = MathF.Min(v, 1f); all += v; at += v * (double)(l + 0.5f);
             }
         if (all <= 0) return true;                                            // on the list and never on the pitch
         Players++;
         float far = (float)(at / all / along - 0.5);
         if (MathF.Abs(far) > MathF.Abs(_far)) _far = far;
+        _sum = null; if (keeper == true) return true;
+        var to = keeper == false || MathF.Abs(far) < ByGoal ? _rest : far < 0 ? _low ??= new float[grid.Length] : _high ??= new float[grid.Length];
+        for (int i = 0; i < grid.Length; i++) if (grid[i] > 0f) to[i] += MathF.Min(grid[i], 1f);
         return true;
+    }
+
+    // Which of a team's players (their maps of the whole match, a byte to a cell) kept goal: with the ball alone one may stand far up the pitch
+    internal static bool[] Keepers(byte[][] grids, int along, bool turned)
+    {
+        var o = new bool[grids?.Length ?? 0];
+        for (int m = 0; m < o.Length; m++)
+        {
+            if (grids[m] is not { } g) continue; double all = 0, at = 0; for (int i = 0; i < g.Length; i++) { all += g[i]; at += g[i] * (i % along + 0.5); }
+            if (all > 0) { double far = at / all / along - 0.5; o[m] = turned ? far >= ByGoal : far <= -ByGoal; }
+        }
+        return o;
     }
 
     // The man furthest from the middle is the goalkeeper: a team that has him ahead is drawn from the other side
     public bool Turned => Turn ?? _far > 0.2f;
-    public bool? Turn;                                                        // one man's map alone: as his team's, for a striker stands ahead too
+    public bool? Turn { get => _turn; set { _turn = value; _sum = null; } }
+    private bool? _turn;                                                        // one man's map alone: as his team's, for a striker stands ahead too
 
     // How much of the time was spent in each cell, as it lies on the screen: from the top left, attack to the right, their left touchline at
     // the top; a little softened, no colour yet

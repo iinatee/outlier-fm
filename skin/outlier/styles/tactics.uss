@@ -276,3 +276,9 @@
     width: 49%;
     margin: 0 12px 12px 0;
 }
+
+/* FM's list of who can take one: its own white outline, two wide, cut the name and the job in it */
+.olr-duty-list .si-dropdown__selection-field.si-dropdown__selection-field {
+    border-width: 0;
+    padding: 0 6px;
+}
