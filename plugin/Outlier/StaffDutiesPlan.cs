@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// One responsibility, as FM says it, and who has it. Tag: FM's own value
+internal sealed class Duty
+{
+    public string Name = "", About = "", Job = ""; public Named Who = new(); public bool You; public bool? Can; public object Tag;
+    public string Key => StaffDutiesPlan.KeyOf(Who.Name, Job);
+}
+internal sealed class DutyGroup { public string Name = ""; public List<Duty> All = new(); }
+internal sealed class DutyArea { public string Name = ""; public List<DutyGroup> Groups = new(); public IEnumerable<Duty> All => Groups.SelectMany(g => g.All); }
+internal sealed class DutyPerson { public Named P = new(); public string Job = ""; public int Count; public bool You; public object Tag; public string Key => StaffDutiesPlan.KeyOf(P.Name, Job); }
+
+// Staff > Responsibilities > Overview (drawings screens/staff-responsibilities/v1, "Build it as drawn", 25 Dec 2026): the staff at the left; at
+// the right every area with who has what in it, or all that one person has, by area. No Unity or FM types here (StaffDutiesTests.cs)
+internal static class StaffDutiesPlan
+{
+    internal const float Gap = 12, Left = 372, RowH = 46, HeadH = 64, GroupH = 41, Side = 14, ChangeW = 98, ChangeH = 30;
+    internal const string Everyone = "all";
+
+    // FM's icons for the areas, in the order of its list (ResponsibilityTabTypeDataCollection)
+    private static readonly string[] Icons = { "game-concepts-board_small", "ui-concepts-object-preview_small", "game-concepts-scouting-magnifying-glass_small", "game-concepts-transfer_small", "game-concepts-tv_small",
+        "game-concepts-training-general_small", "game-concepts-training-tactics_small", "game-concepts-formation_small", "game-concepts-training-set-pieces_small" };
+
+    internal sealed class Look { public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public string Chosen = Everyone; }
+
+    internal static string KeyOf(string name, string job) => name + "|" + job;
+    internal static bool ByArea(Look l) => l.Areas.Count > 1 && l.Areas.Any(a => a.All.Any());
+    internal static (int You, int Staff) Split(DutyArea a) { int you = a.All.Count(d => d.You); return (you, a.All.Count() - you); }
+    internal static string Said((int You, int Staff) n) => $"You {n.You}, staff {n.Staff}";
+    internal static List<DutyPerson> Order(IEnumerable<DutyPerson> staff) => staff.OrderByDescending(p => p.Count).ToList();     // (stays in FM's order where the counts are the same)
+
+    // Where each Change stands in the boxes at the right, for FM's list to open under it: within the part that scrolls
+    internal readonly record struct Spot(float X, float Y, float W, float H);
+
+    internal static Bx Page(Look l, float w, float h, Dictionary<string, (Duty Duty, Spot At)> changes = null)
+    {
+        var page = new Bx { W = w, H = h }; bool all = l.Chosen == Everyone && ByArea(l); var one = all ? null : l.Staff.FirstOrDefault(p => p.Key == l.Chosen) ?? l.Staff.FirstOrDefault(p => p.You) ?? l.Staff.FirstOrDefault();
+        page.Pick = "sel:" + (all || one == null ? Everyone : one.Key);
+        Staff(page, l, h); float x = Left + Gap, room = w - x;
+        if (all) Areas(page, l, x, room, h); else if (one != null) One(page, l, one, x, room, h, changes);
+        return page;
+    }
+
+    // ---- the staff ------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Staff(Bx page, Look l, float h)
+    {
+        var t = Sheet.TileAt(page, "staff", 0, 0, Left, h, "Staff"); float w = Left - 2; Sheet.T(t, w - 160 - Side, 10, 160, "Responsibilities", 13, Sheet.Soft, false, 1);
+        var staff = Order(l.Staff); bool every = ByArea(l); int rows = staff.Count + (every ? 1 : 0); float room = h - 2 - Sheet.HeadH; int most = Math.Max(1, staff.Count == 0 ? 1 : staff.Max(p => p.Count));
+        var list = t.Add(new Bx { Y = Sheet.HeadH, W = w, H = room, Scrolls = rows * RowH > room, Clip = true, Sig = "staff" }); float y = 0;
+        if (every)
+        {
+            var r = Row(list, y, w, Everyone); y += RowH; var ring = r.Add(new Bx { X = Side, Y = 7, W = 32, H = 32, Fill = Olr.Lifted, Round = 16 });
+            for (int i = 0; i < 3; i++) ring.Add(new Bx { X = 10, Y = 11 + i * 5, W = 12, H = 1, Fill = Sheet.Soft });
+            Sheet.T(r, Side + 42, 12, 180, "Everyone", 15, Sheet.Txt, true); Count(r, w, l.Areas.Sum(a => a.All.Count()));
+        }
+        foreach (var p in staff)
+        {
+            var r = Row(list, y, w, p.Key); y += RowH; Face(r, Side, 7, 32, p.P); float x = Side + 42, bar = 80f * p.Count / most, end = w - Side - 44 - 80 - 10, wide = w - Side - 44 - bar - 10;
+            float most1 = (p.You ? end - 34 : wide) - x; string name = Cut(Sheet.Fitted(p.P.Name, most1, 14, true), most1, 14, true); Sheet.T(r, x, 4, most1, name, 14, Sheet.Txt, true);
+            if (p.You) Sheet.T(r, Math.Min(end - 34, x + Sheet.Wide(name, 14, true) + 2), 5, 34, "You", 12, Sheet.Head, true);
+            Sheet.T(r, x, 23, wide - x, Cut(p.Job, wide - x, 12), 12, Sheet.Soft);
+            r.Add(new Bx { X = w - Side - 44 - bar, Y = 21, W = Math.Max(2, bar), H = 5, Round = 2, Fill = p.You ? Sheet.Head : Olr.EdgeStrong }); Count(r, w, p.Count);
+        }
+    }
+
+    private static Bx Row(Bx list, float y, float w, string key)
+    {
+        var r = list.Add(new Bx { Y = y, W = w, H = RowH, Do = "sel:" + key, Pick = "sel:" + key, Lit = true }); Sheet.Hair(r, 0, RowH - 1, w); return r;
+    }
+    private static void Count(Bx r, float w, int n) => Sheet.T(r, w - Side - 40, 12, 40, Sheet.N(n), 15, Sheet.Txt, true, 1);
+    private static void Face(Bx p, float x, float y, float d, Named who, float ring = 0)
+    {
+        var b = p.Add(new Bx { X = x - ring, Y = y - ring, W = d + 2 * ring, H = d + 2 * ring, Fill = ring > 0 ? Sheet.Tile : Olr.Lifted, Round = d / 2 + ring }); b.Add(new Bx { X = ring, Y = ring, W = d, H = d, Face = who, Fill = Olr.Lifted, Round = d / 2 });
+    }
+
+    // Words that don't fit end in dots
+    internal static string Cut(string s, float w, float size, bool bold = false)
+    {
+        if (Sheet.Wide(s, size, bold) <= w) return s; int n = s.Length; while (n > 1 && Sheet.Wide(s.Substring(0, n).TrimEnd() + "\u2026", size, bold) > w) n--; return s.Substring(0, n).TrimEnd() + "\u2026";
+    }
+
+    // ---- everyone: who has what ----------------------------------------------------------------------------------------------------------------
+
+    private static void Areas(Bx page, Look l, float x, float w, float h)
+    {
+        var areas = l.Areas.Where(a => a.All.Any()).ToList(); int cols = 3, rows = Math.Max(1, (areas.Count + cols - 1) / cols); float cw = (float)Math.Floor((w - Gap * (cols - 1)) / cols), ch = (float)Math.Floor((h - Gap * (rows - 1)) / rows);
+        for (int i = 0; i < areas.Count; i++)
+        {
+            var a = areas[i]; var t = Heading(page, "area" + i, x + i % cols * (cw + Gap), i / cols * (ch + Gap), cw, ch, a.Name, Icon(l, a)); var n = Split(a); float iw = cw - 2, right = iw - Side;
+            Bar(t, right - 110, 17, 110, n); string said = Said(n); Sheet.T(t, right - 122 - 130, 10, 130, said, 13, Sheet.Soft, false, 1);
+            float room = ch - 2 - Sheet.HeadH; var list = t.Add(new Bx { Y = Sheet.HeadH, W = iw, H = room, Scrolls = a.Groups.Count * GroupH > room + 1, Clip = true, Sig = "area" + i }); float y = 0;
+            foreach (var g in a.Groups) { Group(list, y, iw, g); y += GroupH; }
+        }
+    }
+
+    internal static void Bar(Bx p, float x, float y, float w, (int You, int Staff) n)
+    {
+        p.Add(new Bx { X = x, Y = y, W = w, H = 5, Fill = Olr.Edge, Round = 2 }); if (n.You > 0) p.Add(new Bx { X = x, Y = y, W = (float)Math.Round(w * n.You / (n.You + n.Staff)), H = 5, Fill = Sheet.Head, Round = 2 });
+    }
+
+    private static Bx Heading(Bx page, string key, float x, float y, float w, float h, string name, string icon)
+    {
+        var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = Olr.Panel }); Sheet.Band(t, w - 2, Sheet.HeadH); float at = Side; string s = name.ToUpperInvariant();
+        if (icon != null) { t.Add(new Bx { X = at, Y = 10, W = 18, H = 18, Style = icon }); at += 28; }
+        t.Add(new Bx { X = at, Y = 8, W = Math.Min(w - at - 60, Sheet.Wide(s, 16, true) + 8), H = 23, Text = s, Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true }); return t;
+    }
+    private static string Icon(Look l, DutyArea a) => l.Areas.Count == Icons.Length ? Icons[l.Areas.IndexOf(a)] : null;
+
+    // Who has the group: you first, then who has the most of it
+    internal static List<(Duty One, int N)> Holders(DutyGroup g) => g.All.GroupBy(d => d.Key).Select(k => (One: k.First(), N: k.Count())).OrderByDescending(k => k.One.You).ThenByDescending(k => k.N).ToList();
+    private static string Called(Duty d, int brief) => d.You ? "You" : string.IsNullOrEmpty(d.Who.Name) ? "Nobody" : brief == 0 ? d.Who.Name : ManagerPlan.Short(d.Who.Name, brief - 1);
+    internal static string Who(DutyGroup g, float w, float size)
+    {
+        var o = Holders(g); if (o.Count == 0) return ""; string s = "";
+        for (int k = 0; k < 3; k++)
+        {
+            string a = Called(o[0].One, k); s = o.Count == 1 ? a : o.Count == 2 ? $"{a} {o[0].N}, {Called(o[1].One, k)} {o[1].N}" : $"{a} {o[0].N}, {o.Count - 1} others {o.Skip(1).Sum(p => p.N)}";
+            if (Sheet.Wide(s, size) <= w) return s;
+        }
+        return o.Count == 2 && Sheet.Wide(s = $"{Called(o[0].One, 2)} {o[0].N}, 1 other {o[1].N}", size) <= w ? s : Cut(s, w, size);
+    }
+
+    private static void Group(Bx list, float y, float w, DutyGroup g)
+    {
+        var r = list.Add(new Bx { Y = y, W = w, H = GroupH, TipTitle = g.Name, Tip = Holders(g).Select(h => (h.One.You ? "You" : h.One.Who.Name, Sheet.N(h.N))).ToList() }); Sheet.Hair(r, 0, GroupH - 1, w);
+        var o = Holders(g); int faces = Math.Min(3, o.Count); float right = w - Side, words = right - 64 - 8, room = words - Side, name = Math.Min(room * 0.62f, Sheet.Wide(g.Name, 14) + 10), left = room - name - 12;
+        string who = Who(g, left, 13.5f); bool you = o.Count == 1 && o[0].One.You; float need = Math.Min(left, Sheet.Wide(who, 13.5f, you) + 2); name = Math.Min(Sheet.Wide(g.Name, 14) + 10, room - need - 12);
+        Sheet.T(r, Side, 10, name, Cut(g.Name, name, 14), 14); Sheet.T(r, words - need, 11, need, who, 13.5f, you ? Sheet.Head : Sheet.Soft, you, 1);
+        for (int i = 0; i < faces; i++) Face(r, right - 26 - (faces - 1 - i) * 17, 7, 26, o[i].One.Who, i > 0 ? 2 : 0);
+    }
+
+    // ---- one person: all they have ---------------------------------------------------------------------------------------------------------------
+
+    private static int Lines(string s, float w, float size, bool bold = false)
+    {
+        int n = 1; float x = 0, gap = Sheet.Wide(" ", size, bold); foreach (var word in (s ?? "").Split(' ')) { float k = Sheet.Wide(word, size, bold); if (x > 0 && x + gap + k > w) { n++; x = k; } else x += (x > 0 ? gap : 0) + k; } return n;
+    }
+
+    private static void One(Bx page, Look l, DutyPerson one, float x, float w, float h, Dictionary<string, (Duty, Spot)> changes)
+    {
+        var boxes = l.Areas.Select(a => (Area: a, All: a.All.Where(d => d.Key == one.Key).ToList())).Where(b => b.All.Count > 0).ToList(); int total = boxes.Sum(b => b.All.Count);
+        var head = page.Add(new Bx { Key = "head", X = x, Y = 0, W = w, H = HeadH, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = Olr.Panel }); Face(head, 16, 9, 44, one.P);
+        float bx = w - 2 - 16; bool open = one.P.Ref != null; if (open) { bx -= 108; var b = head.Add(new Bx { X = bx, Y = 15, W = 108, H = 32, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip }); b.Add(new Bx { Y = 5, W = 106, H = 21, Text = "Open profile", Size = 13, Align = 0, Link = one.P }); bx -= 14; }
+        string said = $"{total} {(total == 1 ? "responsibility" : "responsibilities")}" + (l.Areas.Count > 1 ? $" in {boxes.Count} {(boxes.Count == 1 ? "area" : "areas")}" : ""); Sheet.T(head, bx - 260, 21, 260, said, 13.5f, Sheet.Soft, false, 1);
+        Sheet.T(head, 74, 8, bx - 260 - 90, Sheet.Fitted(one.P.Name, bx - 350, 18, true), 18, Sheet.Txt, true); Sheet.T(head, 74, 34, bx - 260 - 90, one.Job, 13, Sheet.Soft);
+
+        float top = HeadH + Gap, room = h - top; int cols = boxes.Count >= 3 || boxes.Sum(b => b.All.Count) > 9 ? 3 : Math.Max(2, boxes.Count); float cw = 0; float[] highs = null;
+        // beside FM's scroll bar only where there is one
+        foreach (float bar in new[] { 0f, 14f })
+        {
+            cw = (float)Math.Floor((w - bar - Gap * (cols - 1)) / cols); highs = new float[cols]; foreach (float b in boxes.Select(b => Sheet.HeadH + 2 + b.All.Sum(d => RowHigh(d, cw))).OrderByDescending(v => v)) highs[Array.IndexOf(highs, highs.Min())] += b + Gap;
+            if (highs.Max() - Gap <= room) break;
+        }
+        bool more = highs.Max() - Gap > room; highs = new float[cols]; var hold = page.Add(new Bx { Key = "boxes", X = x, Y = top, W = w, H = room, Scrolls = more, Clip = true, Sig = "boxes " + one.Key });
+        var tall = boxes.Select(b => (b.Area, b.All, H: Sheet.HeadH + 2 + b.All.Sum(d => RowHigh(d, cw)))).OrderByDescending(b => b.H).ToList();
+        foreach (var b in tall)
+        {
+            int c = Array.IndexOf(highs, highs.Min()); float bx0 = c * (cw + Gap), by = highs[c]; var t = Heading(hold, null, bx0, by, cw, b.H, b.Area.Name, Icon(l, b.Area)); highs[c] += b.H + Gap;
+            Sheet.T(t, cw - 2 - Side - 40, 10, 40, Sheet.N(b.All.Count), 13, Sheet.Soft, false, 1); float y = Sheet.HeadH;
+            foreach (var d in b.All)
+            {
+                float rh = RowHigh(d, cw), words = WordsW(cw); int nl = Lines(d.Name, words, 14, true), al = d.About == "" ? 0 : Lines(d.About, words, 12), high = nl * 20 + al * 17; var r = t.Add(new Bx { Y = y, W = cw - 2, H = rh }); Sheet.Hair(r, 0, rh - 1, cw - 2);
+                float at = (float)Math.Floor((rh - high) / 2) - 1; r.Add(new Bx { X = Side, Y = at, W = words, H = nl * 20, Text = d.Name, Size = 14, Bold = true, Wrap = nl > 1 });
+                if (al > 0) r.Add(new Bx { X = Side, Y = at + nl * 20, W = words, H = al * 17 + 1, Text = d.About, Size = 12, Ink = Sheet.Soft, Wrap = al > 1 });
+                float cx = cw - 2 - Side - ChangeW, cy = (float)Math.Floor((rh - ChangeH) / 2);
+                if (d.Can == false) r.Add(new Bx { X = cx - 18, Y = cy, W = ChangeW + 18, H = ChangeH, Text = "Can't be changed", Size = 12, Ink = Sheet.Mute, Align = 1, Wrap = false });
+                else if (d.Can == true)
+                {
+                    string act = $"change:{changes?.Count ?? 0}"; var k = r.Add(new Bx { X = cx, Y = cy, W = ChangeW, H = ChangeH, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip, Do = act, Lit = true });
+                    Sheet.T(k, 12, 4, 60, "Change", 13); k.Add(new Bx { X = ChangeW - 25, Y = 9, W = 12, H = 12, Draw = p => p.Path(new float[] { 2, 4, 6, 8, 10, 4 }, Sheet.Soft, 1, 1.6f), Sig = "v" });
+                    if (changes != null) changes[act] = (d, new Spot(bx0 + 1 + cx, by + 1 + y + cy, ChangeW, ChangeH));
+                }
+                y += rh;
+            }
+        }
+    }
+    private static float WordsW(float cw) => cw - 2 - Side * 2 - ChangeW - 24;
+    private static float RowHigh(Duty d, float cw) { float w = WordsW(cw); return Math.Max(54, Lines(d.Name, w, 14, true) * 20 + (d.About == "" ? 0 : Lines(d.About, w, 12) * 17) + 14); }
+
+    // An area in Delegation's list: how it is split, beside its name and under it
+    internal static Bx Tab(DutyArea a, float w)
+    {
+        var page = new Bx { W = w, H = 59 }; var n = Split(a); var t = page.Add(new Bx { Key = "split", W = w, H = 59 }); Sheet.T(t, w - 110, 14, 110, Said(n), 12, Sheet.Soft, false, 1); Bar(t, 0, 40, w, n); return page;
+    }
+
+    // Boxes in columns, each put where the most room is: x and y of each, and how high it all is
+    internal static (float[] X, float[] Y, float High) Stack(IReadOnlyList<float> highs, int cols, float cw)
+    {
+        var at = new float[cols]; var x = new float[highs.Count]; var y = new float[highs.Count];
+        for (int i = 0; i < highs.Count; i++) { int c = 0; for (int k = 1; k < cols; k++) if (at[k] < at[c] - 0.5f) c = k; x[i] = c * (cw + Gap); y[i] = at[c]; at[c] += highs[i] + Gap; }
+        return (x, y, highs.Count == 0 ? 0 : at.Max() - Gap);
+    }
+}

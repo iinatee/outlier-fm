@@ -192,6 +192,7 @@ internal static class Fade
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
         try { TeamFigures.Turned(__instance); } catch { }   // 0.13: the team's figures beside its instructions
         try { TacticSetup.Turned(__instance); } catch { }   // Create New Tactic, its three steps
+        try { StaffDuties.Turned(__instance); } catch { }   // Staff > Responsibilities
         try { EditSearch.Turned(__instance); } catch { }   // 0.15: Edit Search on one page
         try { SetPieceNames.Turned(__instance); } catch { }   // names on the Set Pieces pitch
         try { TransferHistory.Turned(__instance); } catch { }   // 0.10.14: FM's transfer history, before it is drawn

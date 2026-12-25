@@ -31,7 +31,7 @@ internal static class Probe
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
         PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
-        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PTacticSetup = t => TacticSetup.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
+        PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); }, PPrefs = t => PrefPage.Tick(t), PScale = t => ScaleUi.Tick(t), PLayouts = t => Layouts.Tick(), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
@@ -128,6 +128,7 @@ internal static class Probe
         Run("instructiondata", PInstructionData, t);   // 0.11: the chart on a player's instructions
         Run("teamfigures", PTeamFigures, t);   // 0.13: the team's figures beside its instructions
         Run("tacticsetup", PTacticSetup, t);   // Create New Tactic: the pictures on its cards, the squad in the formation
+        Run("staffduties", PStaffDuties, t);   // Staff > Responsibilities: who has what
         Run("editsearch", PEditSearch, t);   // 0.15: Edit Search on one page
         Run("cardcancel", PCardCancel, t);   // 0.15: Cancel on the roles and a player's instructions
         Run("pickplayer", PPickPlayer, t);   // after 0.32: picking a player for a position; only while that pop-up is open
