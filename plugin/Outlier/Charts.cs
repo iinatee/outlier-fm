@@ -643,6 +643,21 @@ internal static class Charts
         return c;
     }
 
+    // The names and values, 1 to 20, of a chart of attributes, for a drawing of our own (PickData.cs). Null: none yet, or another kind of chart
+    internal static List<(string Name, int V)> Attributes(FMSpiderChart chart)
+    {
+        var series = chart?.m_dataSeriesList; if (series == null || series.Count == 0) return null;
+        var dps = series[0]?.DataPoints; if (dps == null || dps.Count < 3) return null;
+        var all = new List<(string, int)>();
+        for (int i = 0; i < dps.Count; i++)
+        {
+            var d = dps[i]; string name = Fm.Text(d.Label ?? "").Trim(); if (name == "") name = Fm.Text(d.LongLabel ?? "").Trim();
+            if (name == "" || !(d.StatValue >= 0.5f && d.StatValue <= 20.01f)) return null;
+            all.Add((name, Mathf.RoundToInt(d.StatValue)));
+        }
+        return all;
+    }
+
     private static Record Rec(IDataReference r)
     {
         if (r == null) return null;

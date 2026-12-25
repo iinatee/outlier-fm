@@ -19,7 +19,7 @@ internal static class PickMen
         public float Minutes => Values[League.Measures.Length + 1];
     }
     private static readonly List<Man> All = new();
-    private static int _version = -1;
+    private static int _version = -1, _told;
 
     internal static void Clear() { foreach (var m in All) Fm.Release(m.Handles); All.Clear(); _version = -1; }
 
@@ -33,9 +33,22 @@ internal static class PickMen
         var named = had.Count == 0 ? Squad.Players.Where(s => s.Name == name).ToList() : new();
         if (named.Count == 1) return Add(new Man { Name = name, Values = named[0].Values, Ours = true, Done = true });
         var who = p?.Invoke(); if (who == null) return null;
+        // in 0.35 none of them was known by name, so all 45 figures were asked for each: by FM's own player then
+        if (had.Count == 0)
+        {
+            var his = Squads(who);
+            if (_told++ < 2) Out.Line($"pickmen: {named.Count} of that name among the squad's {Squad.Players.Count}, {(his == null ? "nobody" : "found")} by FM's player");
+            if (his != null) return Add(new Man { Name = name, Values = his.Values, Ours = true, Done = true });
+        }
         if (had.FirstOrDefault(m => m.P != null && PickPlayer.Same(m.P, who)) is { } known) return known;
         if (All.Count > 120) return null;
         return Add(Ask(new Man { Name = name, P = who }));
+    }
+
+    private static Squad.Player Squads(TypedValue who)
+    {
+        try { var o = who.Get(); return o == null ? null : Squad.Players.FirstOrDefault(s => s.Obj != null && (s.Obj.Pointer == o.Pointer || s.Obj.Equals(o))); }
+        catch { return null; }
     }
 
     private static Man Add(Man m) { All.Add(m); return m; }

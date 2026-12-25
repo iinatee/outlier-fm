@@ -79,7 +79,7 @@ internal static class PickPlayer
 
         if (_sent >= 0)
         {
-            switch (PickRule.Then(_acts.Count, now - _sent))
+            switch (PickRule.Then(_acts.Count(a => !PickRule.Clears(a.Text)), now - _sent))
             {
                 case PickRule.After.Close: Say("Confirm is done, the card is closed"); _sent = -1f; _cancel?.TryCast<SIButton>()?.SimulateButtonClick(false); break;
                 case PickRule.After.Stay: Say($"after Confirm FM still asks: [{string.Join(", ", _acts.Select(a => a.Text))}]"); _sent = -1f; break;
@@ -93,7 +93,7 @@ internal static class PickPlayer
         switch (PickRule.Next(chosen, _words != _want.Words || PickRule.Names(_words, _want.Name), at >= 0, now - _want.At, now - _want.Still))
         {
             case PickRule.Do.Confirm: Say($"Pick: selected and confirmed in {(now - _want.At) * 1000:0} ms{(same ? "" : ", known by name")}"); _want = null; Confirm(at); break;
-            case PickRule.Do.Leave: Say($"Pick: not confirmed (selected {chosen}, words {_words != _want.Words}, Confirm {at >= 0})"); _want = null; if (at < 0) Return(None()); break;
+            case PickRule.Do.Leave: Say($"Pick: not confirmed (selected {chosen}, words {_words != _want.Words}, Confirm {at >= 0})"); _want = null; if (_acts.Count == 0) Return(None()); break;
         }
     }
 
@@ -144,7 +144,7 @@ internal static class PickPlayer
             for (int i = 0; i < e.hierarchy.childCount; i++) Go(e.hierarchy[i], deep + 1, seen, answers);
         }
         Go(_speak, 0, true, false); _words = last != "" ? last : string.Join(" ", words);
-        if (PickRule.Confirm(_acts.Select(a => a.Text).ToList()) < 0 && folded.FindIndex(a => PickRule.Confirm(new[] { "", a.Item2 }) == 1) is var f && f >= 0) _acts.Add(folded[f]);
+        if (PickRule.Confirm(_acts.Select(a => a.Text).ToList()) < 0 && folded.FindIndex(a => PickRule.Confirm(new[] { a.Item2 }) == 0) is var f && f >= 0) _acts.Add(folded[f]);
         if (_acts.Count > 0 && _told++ < 2) Say($"FM offers [{string.Join(", ", _acts.Select(a => $"{a.Text} ({a.B.name})"))}] of {folded.Count} more folded away");
     }
 
@@ -177,7 +177,7 @@ internal static class PickPlayer
         {
             if (i == at) continue;
             var b = new VisualElement { name = "olr-pick-act" + i }; var s = b.style;      // anything more FM offers here
-            s.height = 26; s.flexShrink = 0; s.justifyContent = Justify.Center; s.marginLeft = 0; s.marginRight = 0; s.paddingLeft = s.paddingRight = 12; s.backgroundColor = KeyFindings.Raised;
+            s.height = 26; s.flexShrink = 0; s.justifyContent = Justify.Center; s.marginLeft = 0; s.marginRight = 10; s.paddingLeft = s.paddingRight = 12; s.backgroundColor = KeyFindings.Raised;
             s.borderTopWidth = s.borderRightWidth = s.borderBottomWidth = s.borderLeftWidth = 1; s.borderTopColor = s.borderRightColor = s.borderBottomColor = s.borderLeftColor = KeyFindings.LineStrong;
             s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 4;
             KeyFindings.Lbl(b, _acts[i].Text, 13f, KeyFindings.Text); _said.Add(b);
@@ -198,7 +198,7 @@ internal static class PickPlayer
             if (a.Pointer == _main.Pointer)
             {
                 e.StopImmediatePropagation(); Read(); int i = PickRule.Confirm(_acts.Select(x => x.Text).ToList());
-                if (i >= 0) { Say("the blue button"); Confirm(i); } else if (_without > 0 && Time.realtimeSinceStartup - _without > 1f) Return(None());
+                if (i >= 0) { Say("the blue button"); Confirm(i); } else if (_acts.Count == 0 && _without > 0 && Time.realtimeSinceStartup - _without > 1f) Return(None());
                 return;
             }
             string n = a.name ?? "";

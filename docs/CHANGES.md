@@ -9,6 +9,13 @@ Nathan on 0.35.0, the match at 120, 144 and 180: "Mid-highlight seems capped at 
 - **Nothing in FM or Outlier limits it to that.** The match was set to 180 with VSync 1, and only `TrySetFrameRate` sets a limit in FM. The one highlight that can be told apart in the log ran at 114 a second, the match page at 178; Outlier's own work was 0.1 ms a frame. So it is what the PC manages, most likely the graphics card: FM's High quality draws 8 samples a dot (Balanced 4) and Radiant GI.
 - **Match frame rate has 90 as well**: every second picture of a 180 Hz monitor, evenly spaced, with less to draw. The first choice stays 60.
 - The log says for each highlight how many frames a second it had and how long the processor and the graphics card took ("highlight:"), and FM's own 3D settings at the start of a match. FM's settings are only read.
+## 25 Dec 2026: picking a player, after the test of 0.35 (NOT YET SEEN IN GAME)
+
+Nathan on 0.35: "Better, I can't sort by rec" and, on the graph for players with few minutes, "Attributes just need a tidy when used."
+- **Sorting by Data score** (`PickList.cs`, `playerselect.py`): FM's heading "Rec" stood over that column, as FM writes it again after us; ours is kept there now. A click on it sorts by the score, best first, a second click the other way round. FM asks a figure for each player before it sorts; the scores are put in the place of those, and FM's own sorting does the rest.
+- **Key attributes** (`PickData.cs`) are drawn as the statistics are, with the values beside the names: no name cut off, even gaps, the attributes' own colours. FM's chart stays under it unseen for its figures.
+- **"Clear Selection"** (`PickRule.cs`): for the player who is in the position already FM's panel offers that alone, and the blue button would have pressed it, which empties the position. The button presses Confirm and nothing else now; Clear Selection is a button of its own at the top.
+- The squad's figures are found by FM's player where the name doesn't match (log "pickmen:"): in 0.35 all 45 were asked for each player.
 
 ## 25 Dec 2026: the page behind the panels is Outlier's again, whatever FM drew last (NOT YET SEEN IN GAME)
 
