@@ -125,6 +125,26 @@ internal static class StartNotes
         return (0.05f + 0.55f * Step(0.05f, 0.66f, x)) * (1 - Step(0.68f, 0.97f, x)) * (1 - 0.45f * Step(0.45f, 1, y));
     }
 
+    // The field as a picture: white, as see-through as it is at each place. With grain: over so wide and dark a field each step of the screen's colours is some thirty
+    // dots wide and stood as a band (Nathan's picture of 0.30.0). A step here is less than half of one on the screen, so three of them either way hide it and are not seen
+    // themselves. The grain is a signed number: kept unsigned, as in 0.31 and 0.32, every second dot wrapped round to full strength and the screen was speckled
+    internal static (byte[] Rgba, int W, int H) FieldDots()
+    {
+        const int w = 1376, h = 576; var dots = new byte[w * h * 4]; var across = new float[w]; uint r = 2463534242;
+        for (int x = 0; x < w; x++) across[x] = FieldAt((x + 0.5f) / w, 0) * 255;
+        for (int y = 0, i = 0; y < h; y++)
+        {
+            float down = FieldAt(0.5f, 1 - (y + 0.5f) / h) / FieldAt(0.5f, 0);
+            for (int x = 0; x < w; x++, i += 4)
+            {
+                r ^= r << 13; r ^= r >> 17; r ^= r << 5; float a = across[x] * down, grain = ((int)(r & 1023) + (int)(r >> 10 & 1023) - 1023) * (FieldGrain / 1023) * Math.Min(1, a / 6);
+                dots[i] = dots[i + 1] = dots[i + 2] = 255; dots[i + 3] = (byte)Math.Clamp(a + 0.5f + grain, 0, 255);
+            }
+        }
+        return (dots, w, h);
+    }
+    internal const float FieldGrain = 3;
+
     // The next match, large: as far as the shirts at the right edge
     internal static float LineSize(string line, float screen) => Math.Clamp((float)Math.Floor(0.27f * screen / (0.41f * Math.Max(1, line.Length))), 41, 81);
 

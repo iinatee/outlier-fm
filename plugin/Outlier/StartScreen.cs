@@ -52,7 +52,7 @@ internal static class StartScreen
             if (_root.panel == null) { if (now - _from > 3) Leave(); return; }
             // FM may still be reading its last save: asked for again, less and less often
             if (_tries < 5 && now - _asked > _tries * 1.5f) { _asked = now; Ask(); }
-            if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = SoftDots(); return got; }); }
+            if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = StartNotes.FieldDots(); return got; }); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
             if (_pic != null) Move(now); else Ground(now);
         }
@@ -128,26 +128,9 @@ internal static class StartScreen
             _mark = m; _field.style.overflow = Overflow.Hidden; _field.Add(m); m.SetImage(of.m_imageAddressableID, null); return;
         }
     }
-    // White, as see-through as the field is at each place. With grain: over so wide and dark a field each step of the screen's colours is some thirty dots wide and stood
-    // as a band (Nathan's picture of 0.30.0). A step here is less than half of one on the screen, so three of them either way hide it and are not seen themselves
-    private static (byte[] Rgba, int W, int H) SoftDots()
-    {
-        const int w = 1376, h = 576; var dots = new byte[w * h * 4]; var across = new float[w]; uint r = 2463534242;
-        for (int x = 0; x < w; x++) across[x] = StartNotes.FieldAt((x + 0.5f) / w, 0) * 255;
-        for (int y = 0, i = 0; y < h; y++)
-        {
-            float down = StartNotes.FieldAt(0.5f, 1 - (y + 0.5f) / h) / StartNotes.FieldAt(0.5f, 0);
-            for (int x = 0; x < w; x++, i += 4)
-            {
-                r ^= r << 13; r ^= r >> 17; r ^= r << 5; float a = across[x] * down;
-                dots[i] = dots[i + 1] = dots[i + 2] = 255; dots[i + 3] = (byte)Math.Clamp(a + 0.5f + ((r & 1023) + (r >> 10 & 1023) - 1023) * (3f / 1023) * Math.Min(1, a / 6), 0, 255);
-            }
-        }
-        return (dots, w, h);
-    }
     private static Texture2D Soft()
     {
-        var d = _dots ?? SoftDots(); _dots = null; return Make(d, "olr-start-soft");
+        var d = _dots ?? StartNotes.FieldDots(); _dots = null; return Make(d, "olr-start-soft");
     }
 
     private static float Wide => _root?.layout.width is > 100 and var w ? w : 2257;
