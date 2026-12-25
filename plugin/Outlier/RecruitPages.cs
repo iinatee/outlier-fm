@@ -318,7 +318,8 @@ internal static class RecruitPages
         // the league's figures came after it
         if (now < _figuresAt || now - _readAt < OldAfter) return false;
         _figuresAt = now + 1f;
-        return _own.Late || Squad.Players.Count > 0 && !_own.F.Own.Exists(p => p.HasData);
+        // (as Settle takes them: in a new season nobody has a figure or the minutes for one, then there is nothing to read again for. The log of 0.30.0 has it every 18 s in a new save)
+        return _own.Late || !_own.F.Own.Exists(p => p.HasData) && Squad.Players.Exists(p => p.Score is >= 0 && p.Minutes >= League.MinMinutes);
     }
 
     private static void Take(float now, bool open)
@@ -489,9 +490,5 @@ internal static class RecruitPages
 
     private static void Position(string key) { V.Pos = key; V.Sel = ""; V.From = By.None; V.Against = 0; }
 
-    // ---- beside the pages' names in the list (Rail) ------------------------------------------------------------------------------------------
-
-    internal static string TargetsBeside() => _own?.F is { FoundIn: true } f && f.Found.Count is > 0 and var n ? n.ToString(Sheet.Inv) : null;
-    internal static string DealsBeside() => (_own?.F ?? _nobody) is { DealsIn: true } f && f.Deals.Count(d => d.Answer) is > 0 and var n ? $"{n} to answer" : null;
     internal static Recruiting Ours => _own?.F ?? _nobody;      // for the list's tooltips (RailRead)
 }

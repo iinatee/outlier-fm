@@ -17,12 +17,12 @@ namespace Outlier;
 //    choice made there wins. For FM's old Recruitment tab that setting no longer counts (0.10.22): its page is Targets, and
 //    the pages it could be set to are rows of the list themselves.
 //  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
-//  * Our club's figures, muted at the right of their rows and after two of the tabs (they were beside the rows of FM's
-//    drop-down menus): players, next match, budgets, contracts ending; injured and out on loan. Placed over free room, so
-//    nothing moves when one arrives.
+//  * Messages: how many are unread, in a small red pill (0.10.23). The only figure beside a row: the grey ones (players, next match,
+//    budgets, contracts ending, targets found) went after 0.30 (Nathan 25 Dec 14:19: "icons such as '2 days' for fixtures etc can be
+//    removed. Message notifications can remain."); they stand in the tooltips.
+//  * Two of the tabs have a figure after them: injured and out on loan.
 //  * 0.14: every row, bookmark and button of the list has a tooltip (RailCards.cs: what it says; RailRead.cs: the facts; RailTip.cs:
 //    how it looks). One look for the whole list, and only while the mouse is on it.
-//  * Messages: how many are unread, in a small red pill (0.10.23).
 //  * The bookmarks are FM's own list, under the main pages (navigation.py). It takes the height that is left and scrolls; when
 //    its rows need less, it gets just that.
 //    0.12: in categories, with pages of his own among them (Marks.cs); FM's list then lies hidden under those.
@@ -110,7 +110,7 @@ internal static class Rail
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
-        _on = false; _parts = 0; Rows.Clear(); Mains.Clear(); TabTags.Clear(); _over = _left = ""; _watchAt = -1f;
+        _on = false; _parts = 0; _mail = null; Mains.Clear(); TabTags.Clear(); _over = _left = ""; _watchAt = -1f;
         Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
     }
@@ -126,6 +126,7 @@ internal static class Rail
         if (!last && (_pages == null || _list == null || _rail.Q("OlrTransfersButton", (string)null)?.Q(null, "portal-text") == null)) return;
         if (_parts > 1) Note($"the list was filled after {_parts} looks");
         _parts = -1;
+        Fill();
         if (_pages == null || _list == null) Note("the bookmarks were not found under the pages: no recent pages");
         else Marks.Take(_marks, _list);                  // 0.12: in categories
         Facts();
@@ -211,10 +212,22 @@ internal static class Rail
         if (_tabs.style.visibility != v) _tabs.style.visibility = v;
     }
 
+    // The bookmarks take all that is left, with nothing under them, until Room() says otherwise
+    private static void Fill()
+    {
+        _want = _free = -1f;
+        if (_marks == null) return;
+        _marks.style.flexGrow = 1f; _marks.style.flexBasis = new StyleLength(0f); _marks.style.height = new StyleLength(StyleKeyword.Auto);
+        _marks.hierarchy.parent?.Q("olr-rail-recent", (string)null)?.RemoveFromHierarchy();
+        _recent = null; Shown.Clear();
+    }
+
     // How high the bookmarks are and what that leaves for the last pages. True when the room for those changed.
+    // Not before the list is filled. In a new game FM has its bar up with a row or two of its bookmarks 6 s before the pages' names: up to
+    // 0.30 they were made as high as those rows then, and stayed so once the categories stood there (Nathan 25 Dec 14:13).
     private static bool Room()
     {
-        if (_pages == null || _list == null || _height < 0f) return false;
+        if (_pages == null || _list == null || _height < 0f || _parts >= 0) return false;
         if (Marks.On) return false;                      // 0.12: the categories fill what is left, and scroll
         float room = _height - 8f - _pages.layout.height - MarkTop, list = _list.layout.height;
         if (float.IsNaN(room) || float.IsNaN(list)) return false;
@@ -240,33 +253,23 @@ internal static class Rail
         return true;
     }
 
-    // ---- our club's figures ------------------------------------------------------------------------------------------
+    // ---- the unread messages, and the figures of two tabs ------------------------------------------------------------
 
-    private sealed class Row { public MenuFacts.Fact Fact; public VisualElement Frame; public TextElement Name; public Label Tag; public Func<string> Ours; public bool Pill; }   // Ours: Outlier's own figure, before FM's
-    private static readonly List<Row> Rows = new();
+    private sealed class Row { public VisualElement Frame; public TextElement Name; public Label Tag; }
+    private static Row _mail;
     private static readonly Dictionary<IntPtr, (TextElement Name, Label Tag)> TabTags = new();
     private static readonly Color Muted = new(0.56f, 0.61f, 0.67f);
 
     private static void Facts()
     {
-        Rows.Clear(); TabTags.Clear();
-        void Put(string button, MenuFacts.Fact fact, Func<string> ours = null)
-        {
-            var frame = _rail.Q(button, (string)null)?.Q(null, "olr-nav-main");
-            var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
-            if (name == null) { Note(button + " was not found: no figure there"); return; }
-            var tag = Tag(frame, 12f);
-            tag.style.right = 16; tag.style.top = 0; tag.style.bottom = 0;
-            Rows.Add(new Row { Fact = fact, Frame = frame, Name = name, Tag = tag, Ours = ours });
-        }
-        Put("OlrMessagesButton", MenuFacts.Fact.Unread);
-        if (Rows.Count > 0) Pill(Rows[0]);
-        Put("SquadButton", MenuFacts.Fact.Players);
-        Put("OlrFixturesButton", MenuFacts.Fact.NextMatch);
-        Put("OlrScoutingButton", MenuFacts.Fact.ScoutingBudget);
-        Put("OlrPlannerButton", MenuFacts.Fact.Ending);
-        Put("RecruitmentButton", MenuFacts.Fact.None, RecruitPages.TargetsBeside);
-        Put("OlrTransfersButton", MenuFacts.Fact.TransferBudget, RecruitPages.DealsBeside);
+        _mail = null; TabTags.Clear();
+        var frame = _rail.Q("OlrMessagesButton", (string)null)?.Q(null, "olr-nav-main");
+        var name = frame?.Q(null, "portal-text")?.TryCast<TextElement>();
+        if (name == null) { Note("OlrMessagesButton was not found: no count there"); return; }
+        var tag = Tag(frame, 11f);
+        tag.style.right = 16;
+        Pill(tag);
+        _mail = new Row { Frame = frame, Name = name, Tag = tag };
     }
 
     // ---- the tooltips (0.14) -----------------------------------------------------------------------------------------
@@ -352,13 +355,12 @@ internal static class Rail
         return l;
     }
 
-    private static void Pill(Row r)
+    private static void Pill(Label l)
     {
-        r.Pill = true;
-        var s = r.Tag.style;
+        var s = l.style;
         s.top = 4; s.bottom = StyleKeyword.Auto; s.height = 16; s.minWidth = 16; s.paddingLeft = s.paddingRight = 5; s.paddingTop = s.paddingBottom = 0;
         s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 8;
-        s.backgroundColor = new Color(0.71f, 0.25f, 0.29f); s.color = Color.white; s.fontSize = 11f;
+        s.backgroundColor = new Color(0.71f, 0.25f, 0.29f); s.color = Color.white;
         s.unityFontStyleAndWeight = FontStyle.Bold; s.unityTextAlign = TextAnchor.MiddleCenter;
         s.display = DisplayStyle.None;
     }
@@ -373,28 +375,26 @@ internal static class Rail
     // 0.19.1: there is one unread message more or fewer: written in the frame FM says so (Mail.cs)
     internal static void Mailed()
     {
-        if (_on && _rail?.panel != null) foreach (var r in Rows) if (r.Fact == MenuFacts.Fact.Unread) { Write(r); return; }
-        _fresh = true;
+        if (_on && _rail?.panel != null && _mail != null) Unread(); else _fresh = true;
     }
 
     // Whether the rows of a club's manager stand in the list (without a job, FM has others there); true until they are known not to
-    internal static bool RowsUp => Rows.Count == 0 || Rows[0].Frame.panel == null || Up(Rows[0].Frame);
+    internal static bool RowsUp => _mail == null || _mail.Frame.panel == null || Up(_mail.Frame);
 
-    private static void Write(Row r)
+    private static void Unread()
     {
-        string s = r.Ours?.Invoke() ?? (r.Fact == MenuFacts.Fact.None ? "" : Menus.Beside(r.Fact));
+        string s = Menus.Beside(MenuFacts.Fact.Unread);
         // a name in another language may need the room
-        float free = r.Frame.layout.width - Around - r.Name.layout.width - 8f;
-        Say(r.Tag, float.IsNaN(free) || s.Length * 6.6f + (r.Pill ? 10f : 0f) > free ? "" : s);
-        if (!r.Pill) return;
-        var d = r.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
-        if (r.Tag.style.display != d) r.Tag.style.display = d;
+        float free = _mail.Frame.layout.width - Around - _mail.Name.layout.width - 8f;
+        Say(_mail.Tag, float.IsNaN(free) || s.Length * 6.6f + 10f > free ? "" : s);
+        var d = _mail.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;
+        if (_mail.Tag.style.display != d) _mail.Tag.style.display = d;
     }
 
     private static void Figures()
     {
         _fresh = false; _figuresAt = Time.realtimeSinceStartup + 0.06f;
-        foreach (var r in Rows) Write(r);
+        if (_mail != null) Unread();
         if (_tabs == null) return;
         _tabs.Query(null, "secondary-navigation-tab-text").ForEach((Il2CppSystem.Action<VisualElement>)(Action<VisualElement>)(e =>
         {
