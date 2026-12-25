@@ -213,7 +213,7 @@
 /* ---- fields: a fill. Buttons that add or do something: an outline */
 .olr-neg-on #SelectionField { height: 28px; min-height: 28px; border-width: 0; border-radius: 6px; background-color: var(--olr-raised-2); }
 .olr-neg-on .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field,
-.olr-neg-on .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field { min-width: 0; padding: 0 0 0 10px; border-width: 0; border-radius: 6px 0 0 5px; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-on .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field { min-width: 0; padding: 0 0 0 10px; border-width: 0; border-radius: 6px 0 0 6px; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on .si-combobox__preview-element.si-combobox__preview-element.si-combobox__preview-element { padding: 0 24px 0 0; }
 .olr-neg-on .inputs-combobox-default-default-validation-default #SelectionField .sitext.sitext.sitext,
 .olr-neg-on .inputs-combobox-default-default-base #fixed-text.sitext.sitext { font-size: 13px; }
