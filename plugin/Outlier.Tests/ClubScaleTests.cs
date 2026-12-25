@@ -99,7 +99,25 @@ public class ClubScaleTests
         Assert.Equal(40.0, (double)PeerScaleRule.For("Sh Tar %", "").Get(Man(("Sh", 2.5f), ("SoT", 1f))), 3);
         Assert.Equal(50.0, (double)PeerScaleRule.For("Ps A/90", "").Get(Man(("Pas", 40f), ("Pas%", 80f))), 3);
         Assert.Equal(1.5, (double)PeerScaleRule.For("xG Conceded/90", "").Get(Man(("Con", 1.2f), ("xGP", 0.3f))), 3);
-        Assert.Null(PeerScaleRule.For("Pens S %", "Penalties Saved (%)"));
+    }
+
+    // Nathan 25 Dec 2026: "If penalties saved % can be calculated, it can be ranked", else "Replace it, don't just remove"
+    [Fact]
+    public void Penalties_saved_is_ranked_among_keepers_who_faced_some_and_else_another_figure_stands_there()
+    {
+        var f = PeerScaleRule.For("Pens S %", "Penalties Saved (%)");
+        float[] K(float faced, float saved, float xgp) => Man(("PenF", faced), ("PenS", saved), ("xGP", xgp), ("Prog", 1f + xgp), ("Con", 1f));
+        Assert.Equal(25f, f.Get(K(4, 1, 0f))); Assert.Equal(0f, f.Get(K(3, 0, 0f)));
+        Assert.True(float.IsNaN(f.Get(K(2, 2, 0f)))); Assert.True(float.IsNaN(f.Get(K(0, 0, 0f)))); Assert.True(float.IsNaN(f.Get(Man())));
+        var peers = new[] { K(4, 0, -.2f), K(5, 1, -.1f), K(4, 1, 0f), K(6, 2, .1f), K(4, 2, .2f), K(1, 1, .3f), K(0, 0, .4f) };
+        Assert.Equal(5, PeerScaleRule.Place(f, peers[4], peers)?.Of);                           // the one with a single penalty saved is not the best
+        Assert.True(PeerScaleRule.Place(f, peers[4], peers)?.Pct > PeerScaleRule.Place(f, peers[1], peers)?.Pct);
+        Assert.Null(PeerScaleRule.Place(f, peers[5], peers));
+        Assert.Null(PeerScaleRule.Place(f, peers[4], peers.Skip(1).ToList()));                  // four such keepers are too few
+        var shown = new[] { ("Conc/90", ""), ("Pens S %", ""), ("Sav %", "") };
+        Assert.Equal(("xGP/90", .3f), PeerScaleRule.Instead(shown, peers[5], peers) is { } a ? (a.Short, a.Value) : default);
+        Assert.Equal("Pr Passes/90", PeerScaleRule.Instead(shown.Append(("xGP/90", "")).ToArray(), peers[5], peers)?.Short);   // never one the pizza has
+        Assert.Null(PeerScaleRule.Instead(shown, peers[5], peers.Take(2).ToList()));
     }
 
     [Fact]

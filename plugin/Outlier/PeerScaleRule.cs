@@ -12,14 +12,15 @@ internal static class PeerScaleRule
 {
     internal sealed class Of
     {
-        public readonly Func<float[], float> Get; public readonly bool Low, Total;      // Total: FM's is a sum, ours a 90
-        public Of(Func<float[], float> get, bool low, bool total = false) { Get = get; Low = low; Total = total; }
+        public readonly Func<float[], float> Get; public readonly bool Low, Total, Few;      // Total: FM's is a sum, ours a 90. Few: a share of so few tries that many have none to rank
+        public Of(Func<float[], float> get, bool low, bool total = false, bool few = false) { Get = get; Low = low; Total = total; Few = few; }
     }
 
     private static bool Known(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
     private static Of One(string key, bool low = false, bool total = false) { int i = ScoreRule.At(key); return new(r => r[i], low, total); }
     private static Of Rate(string rate, string won) { int i = ScoreRule.At(rate), j = ScoreRule.At(won); return new(r => OfferFigures.Rate(r[i], r[j]), false); }
-    private static readonly int Sh = ScoreRule.At("Sh"), SoT = ScoreRule.At("SoT"), Pas = ScoreRule.At("Pas"), PasPct = ScoreRule.At("Pas%"), Con = ScoreRule.At("Con"), Xgp = ScoreRule.At("xGP");
+    private static readonly int Sh = ScoreRule.At("Sh"), SoT = ScoreRule.At("SoT"), Pas = ScoreRule.At("Pas"), PasPct = ScoreRule.At("Pas%"), Con = ScoreRule.At("Con"), Xgp = ScoreRule.At("xGP"), PenF = ScoreRule.At("PenF"), PenS = ScoreRule.At("PenS");
+    internal const int MinPenalties = 3;      // one or two faced say nothing of a keeper: 0, 50 or 100 %
     private static float Hundred(float v) => v > 0f && v <= 1f ? v * 100f : v;
 
     // by FM's short name and by its whole one, in LeagueFigures.Norm's letters
@@ -34,6 +35,8 @@ internal static class PeerScaleRule
         (One("CS", total: true), "Cln|Cln Sh|Clean Sheets"), (One("Con", true), "Conc/90|Conceded/90 Minutes|Goals Conceded/90 Minutes"),
         (new Of(r => Known(r[Con]) && Known(r[Xgp]) ? r[Con] + r[Xgp] : float.NaN, true), "xG Conceded/90|Expected Goals Conceded/90 Minutes"),
         (One("Sv%"), "Sav %|Save Percentage (%)|Save %"), (One("Sav"), "Saves/90|Saves/90 Minutes|Total Saves/90 Minutes"),
+        (new Of(r => Known(r[PenS]) && Known(r[PenF]) && r[PenF] >= MinPenalties ? 100f * Math.Min(1f, r[PenS] / r[PenF]) : float.NaN, false, few: true), "Pens S %|Penalties Saved (%)|Penalties Saved Ratio (%)"),
+        (One("xGP"), "xGP/90|Expected Goals Prevented/90 Minutes"), (One("PossW"), "Poss W/90|Possession Won/90 Minutes"),
         (new Of(r => Known(r[SoT]) && r[Sh] > 0f ? 100f * Math.Min(1f, r[SoT] / r[Sh]) : float.NaN, false), "Sh Tar %|Shots On Target Ratio (%)|Shots On Target (%)"),
         (new Of(r => Known(r[Pas]) && Known(r[PasPct]) && r[PasPct] > 0f ? r[Pas] / (Hundred(r[PasPct]) / 100f) : float.NaN, false), "Ps A/90|Passes Attempted/90 Minutes"));
 
@@ -53,7 +56,7 @@ internal static class PeerScaleRule
     // Which of these players the figures are of, by place in the list; -1: not known. named: is it the one the tile's sentence names?
     internal static int Whose(IReadOnlyList<(string Short, string Name, double Value)> figs, IReadOnlyList<float[]> rows, Func<int, bool> named)
     {
-        var known = figs.Select(f => (Of: For(f.Short, f.Name), f.Value)).Where(f => f.Of != null && !f.Of.Total).ToList();
+        var known = figs.Select(f => (Of: For(f.Short, f.Name), f.Value)).Where(f => f.Of != null && !f.Of.Total && !f.Of.Few).ToList();
         int best = -1, most = 0, second = 0;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -64,6 +67,20 @@ internal static class PeerScaleRule
         }
         // named alone, or level in half of the figures and in more than anybody else
         return most >= 100 ? (second >= 100 ? -1 : best) : most >= 3 && most * 2 >= known.Count(f => f.Value != 0) && most > second ? best : -1;
+    }
+
+    // What stands in the slice of a figure that can't be ranked for this keeper (penalties saved %, with under three faced or under five such keepers in the
+    // league; Nathan 25 Dec 2026: "Replace it, don't just remove"): the first of these the pizza doesn't show yet and that has a rank
+    private static readonly (string Short, string Name, string Key)[] Spare = { ("xGP/90", "Expected Goals Prevented per 90", "xGP"), ("Pr Passes/90", "Progressive Passes per 90", "Prog"), ("Poss W/90", "Possession Won per 90", "PossW") };
+    internal static (string Short, string Name, float Value)? Instead(IReadOnlyList<(string Short, string Name)> shown, float[] own, IReadOnlyList<float[]> peers)
+    {
+        var has = shown.Select(f => For(f.Short, f.Name)).ToList();
+        foreach (var (s, n, k) in Spare)
+        {
+            var of = For(s, "");
+            if (!has.Contains(of) && Place(of, own, peers) != null) return (s, n, own[ScoreRule.At(k)]);
+        }
+        return null;
     }
 
     // A figure's percentile among the peers' rows, and the middle one of theirs. Null: under Guards.TooFewPeers have it, or all the same

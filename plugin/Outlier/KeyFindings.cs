@@ -653,17 +653,28 @@ internal static class KeyFindings
         bool Named(int i) => men[i].Name is { Length: > 3 } n && said.Contains(n, StringComparison.OrdinalIgnoreCase);
         int at = PeerScaleRule.Whose(f.Stats.ConvertAll(s => (s.Short, s.Name, (double)s.Subj)), men.ConvertAll(p => p.Values), Named);
         var who = at < 0 ? null : men[at]; var peers = who?.Template == null ? null : League.Home.Rows(who.Template.Short);
-        var on = peers == null ? null : f.Stats.ConvertAll(s => PeerScaleRule.Place(PeerScaleRule.For(s.Short, s.Name), who.Values, peers));
-        bool ok = on != null && on.Count(p => p != null) >= Math.Max(3, f.Stats.Count * 0.6);
+        var stats = f.Stats; string swapped = "";
+        if (peers != null)
+        {
+            // penalties saved % where it can't be ranked: another figure of the keeper's in its place
+            stats = new List<Stat>(f.Stats);
+            for (int i = 0; i < stats.Count; i++)
+                if (PeerScaleRule.For(stats[i].Short, stats[i].Name) is { Few: true } few && PeerScaleRule.Place(few, who.Values, peers) == null
+                    && PeerScaleRule.Instead(stats.ConvertAll(s => (s.Short, s.Name)), who.Values, peers) is { } q)
+                { swapped += $", {q.Short} in place of {stats[i].Short}"; stats[i] = new Stat { Short = q.Short, Name = q.Name, Subj = q.Value, Comp = q.Value }; }
+        }
+        var on = peers == null ? null : stats.ConvertAll(s => PeerScaleRule.Place(PeerScaleRule.For(s.Short, s.Name), who.Values, peers));
+        bool ok = on != null && on.Count(p => p != null) >= Math.Max(3, stats.Count * 0.6);
         if (_whose.Count < 24 && _whose.Add(f.Title + (ok ? "+" : "-") + f.Stats[0].Subj))
-            Out.Line($"keyfindings: finding '{f.Title}': " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + (on.Contains(null) ? ", not ranked: " + string.Join(", ", f.Stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
+            Out.Line($"keyfindings: finding '{f.Title}': " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
                 : "stays on FM's range: " + (at < 0 ? "whose it is could not be told" : peers == null ? "no players to compare with" : "too few of its figures are known")));
         if (!ok) return;
         (f.Who, f.Raw) = (who.Name, who.Raw);
+        for (int i = 0; i < on.Count; i++) f.Stats[i] = stats[i];
         for (int i = 0; i < on.Count; i++)
         {
             var s = f.Stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
-            s.Peers = $"{Guards.Group(who.Template.Short)} in {(League.Home.League == "" ? "the league" : League.Home.League)} with {League.MinMinutes}+ minutes";
+            s.Peers = $"{Guards.Group(who.Template.Short)} in {(League.Home.League == "" ? "the league" : League.Home.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
             s.Pct = on[i]?.Pct; s.Neg = of?.Low ?? s.Neg;
             s.OwnAvg = on[i] == null || of.Total; s.Comp = s.OwnAvg ? s.Subj : on[i].Value.Median;      // a total has no middle one to print: the others' are not of as many games
         }
@@ -810,7 +821,7 @@ internal static class KeyFindings
         ["Gls/90"] = "Goals / 90", ["OP-xA/90"] = "xA / 90", ["Clr/90"] = "Clearances / 90", ["Hdr W/90"] = "Headers won / 90",
         ["Tck/90"] = "Tackles / 90", ["Int/90"] = "Interceptions / 90", ["Fls/90"] = "Fouls / 90", ["Blk/90"] = "Blocks / 90",
         ["Cln"] = "Clean sheets", ["Conc/90"] = "Conceded / 90", ["xG Conceded/90"] = "xGA / 90", ["Saves/90"] = "Saves / 90",
-        ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
+        ["Sav %"] = "Save %", ["Pens S %"] = "Penalties saved %", ["xGP/90"] = "xG prevented / 90", ["Poss W/90"] = "Poss. won / 90", ["Ps A/90"] = "Passes / 90", ["Sh Tar %"] = "On target %",
     };
 
     // Nice name without the "/ game", "/ 90" unit (the tip names the measure in full): pizza labels in small tiles.
