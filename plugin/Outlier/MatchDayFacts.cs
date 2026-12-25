@@ -96,7 +96,7 @@ internal static class DayRule
     // FM's scale for happiness (its OverallHappinessDataCollection): the highest number each word stands for
     private static readonly (int Most, string Word)[] Moods = { (-81, "Devastated"), (-61, "Very unhappy"), (-41, "Unhappy"), (-21, "Slightly unhappy"), (19, "Content"), (39, "Slightly happy"), (59, "Happy"), (79, "Very happy"), (100, "Delighted") };
     internal static string Mood(double v) { if (double.IsNaN(v) || v < -100) return ""; foreach (var (most, word) in Moods) if (v <= most) return word; return Moods[^1].Word; }
-    internal static uint MoodInk(double v) => double.IsNaN(v) ? Sheet.Mute : v <= -41 ? Sheet.Loss : v <= -21 ? 0xE08A3C : v <= 19 ? Olr.Soft : v <= 39 ? 0xD9B43Cu : v <= 59 ? 0x8FCB4Eu : Olr.Good;
+    internal static uint MoodInk(double v) => double.IsNaN(v) ? Sheet.Mute : v <= -41 ? Sheet.Loss : v <= -21 ? Scale.Attributes.At(2) : v <= 19 ? Olr.Soft : v <= 39 ? Scale.Attributes.At(4) : v <= 59 ? Scale.Attributes.At(5) : Olr.Good;
 
     // How somebody took it: 1 well, -1 badly, -2 nervous, 0 nothing to say. FM has two scales: 0 to 8 from bad to good (3 to 5 nothing), and in
     // a match 0 to 22 (angry 0 to 3, nervous to 7, sad to 11, calm to 13, too sure of himself to 17, sure to 20, lifted 21 and 22).

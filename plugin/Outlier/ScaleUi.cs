@@ -187,7 +187,7 @@ internal static class ScaleUi
     private static void Swap(VisualElement e)
     {
         var s = e.style;
-        if (_was.Count > 0) Limits(e, s); else if (NumLook.On) AttrInk.Put(e);
+        if (_was.Count > 0) Limits(e, s); else if (NumLook.On && NumLook.IsBadge(e)) AttrInk.Put(e);
         if (New(s.color, out var c)) s.color = c;
         if (New(s.backgroundColor, out c)) s.backgroundColor = c;
         if (New(s.unityBackgroundImageTintColor, out c)) s.unityBackgroundImageTintColor = c;
@@ -569,9 +569,10 @@ internal static class ScaleUi
     }
 
     // A scale as it is now, written to outlier.cfg (its colours, and the attributes' limits)
-    internal static void Save(Scale.Ramp r)
+    // made: the player has just coloured a step, which makes it a set of their own (a saved look that is loaded is not one)
+    internal static void Save(Scale.Ramp r, bool made = true)
     {
-        r.Keep();
+        if (made) r.Keep();
         try { Store?.Invoke(r == Scale.Percentiles, r.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
     }
 

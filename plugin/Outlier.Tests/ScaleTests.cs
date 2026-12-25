@@ -281,6 +281,21 @@ public class ScaleTests : IDisposable
         A.KeepAs(""); Assert.Null(A.MineRgb()); A.KeepAs("cb"); Assert.Equal("", A.Mine); A.KeepAs(mine); Assert.Equal(mine, A.Mine); Assert.Equal("one", A.Save()); A.KeepAs("");
     }
 
+    // The tab looks at the kept set each time it is drawn, and draws anew whenever a scale has changed
+    [Fact]
+    public void Looking_at_ones_own_set_changes_nothing()
+    {
+        A.KeepAs("cb, 20=8"); Scale.ChooseSet("medals"); int was = Scale.Version;
+        Assert.Equal(Scale.Swatches[7], A.MineRgb()[7]); A.KeepAs("clear, 1=3"); Assert.Equal(was, Scale.Version); Assert.Equal("medals", A.Save()); A.KeepAs("");
+    }
+
+    // What a thing is, not how good: no set changes it
+    [Fact]
+    public void Cards_and_injuries_keep_their_colour()
+    {
+        foreach (var p in Scale.Presets) { Scale.ChooseSet(p.Key); Assert.Equal(Olr.Card, Theme.Map(Olr.Card)); Assert.Equal(Olr.Still, Theme.Map(Olr.Still)); }
+    }
+
     // One step beside another: every set tells good from bad, and on fills the middle is not near white (the colour-blind set's was, 0.32)
     [Fact]
     public void The_colour_blind_set_has_no_pale_middle()

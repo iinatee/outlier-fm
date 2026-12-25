@@ -85,9 +85,11 @@ internal static class ThemeUi
         }
     }
 
+    private static void Bare(VisualElement e) { e.style.backgroundColor = StyleKeyword.Null; e.style.unityBackgroundImageTintColor = StyleKeyword.Null; }
+
     private static void All()
     {
-        foreach (var t in On) try { t.El.style.backgroundColor = StyleKeyword.Null; t.El.style.unityBackgroundImageTintColor = StyleKeyword.Null; } catch { }
+        foreach (var t in On) try { Bare(t.El); } catch { }
         On.Clear(); Fm.Release(Asks);
         if (!Tint && !Fades) { Fresh.Clear(); return; }
         foreach (var r in ScaleUi.Roots_) if (r.panel != null) try { Find(r, true, true); } catch (Exception e) { Note("tint: " + Settings.FirstLine(e.Message)); }
@@ -96,7 +98,8 @@ internal static class ThemeUi
     // anew: FM has just opened it, perhaps with another club on a frame it had; last: what has no club by now is your own's
     private static bool Find(VisualElement under, bool anew, bool last)
     {
-        On.RemoveAll(t => { try { return t.El.panel == null; } catch { return true; } });
+        // FM keeps pages it doesn't show: one that is forgotten here must not come back with a colour of ours
+        On.RemoveAll(t => { try { if (t.El.panel != null) return false; Bare(t.El); } catch { } return true; });
         if (On.Count == 0 && Asks.Count > 0) Fm.Release(Asks);
         var all = under.Query<VisualElement>((string)null, Backdrop).ToList();
         bool done = all.Count > 0;

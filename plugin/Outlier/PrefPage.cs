@@ -281,7 +281,7 @@ internal static class PrefPage
             case "mine": if (r.Mine != "") { r.Load(r.Mine); ScaleUi.Save(r); } break;
             case "step": S.Step = S.Step == N(1) ? -1 : N(1); break;
             case "swatch": if (S.Step >= 0 && (N(1) >= 0 || r.Own(S.Step) >= 0)) { r.Set(S.Step, N(1)); ScaleUi.Save(r); } break;
-            case "limit": if (r.Limit(N(1), N(2))) ScaleUi.Save(r); break;
+            case "limit": if (r.Limit(N(1), N(2))) ScaleUi.Save(r, false); break;
             case "numbers": Show(() => Display.Numbers.Choose(p[1])); break;
             case "rows": Show(() => Display.Rows.Choose(p[1])); break;
             case "behind": Show(() => Display.Behind.Choose(p[1])); break;
@@ -298,7 +298,7 @@ internal static class PrefPage
     }
 
     private static void Keep_() { try { Store?.Invoke(); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); } }
-    private static void SaveScales() { ScaleUi.Save(Scale.Attributes); ScaleUi.Save(Scale.Percentiles); }
+    private static void SaveScales() { ScaleUi.Save(Scale.Attributes, false); ScaleUi.Save(Scale.Percentiles, false); }
 
     // What the page on show can set, back to how Outlier comes. Saved looks stay.
     private static void Reset()

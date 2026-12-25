@@ -174,7 +174,7 @@ internal static class PrefPlan
 
     // ---- the ratings' colours ------------------------------------------------------------------------------------------------------
 
-    private static readonly int[] Marks = { 3, 8, 11, 14, 17, 20 }, Shares = { 8, 35, 52, 82, 95 };
+    private static readonly int[] Marks = { 3, 8, 11, 14, 17 }, Shares = { 8, 35, 52, 82, 95 };
 
     private static void Ratings(Bx t, float w, float h, State s)
     {

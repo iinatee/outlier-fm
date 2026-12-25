@@ -14,7 +14,7 @@ internal static partial class FeedbackPlan
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
 
     private const float X0 = 17, Y0 = 4, Gap = 12, Low = 12, TopH = 84, Pad = 18, Body = 13.5f, Small = 12;
-    private const uint Said = Olr.Text, BoardInk = Olr.Accent, FansInk = Olr.Amber, Stripe = Olr.White, Up = Olr.Good, Down = Olr.Bad, Dark = Olr.Well;
+    private const uint Said = Olr.Text, BoardInk = Olr.Accent, FansInk = Olr.Still, Stripe = Olr.White, Up = Olr.Good, Down = Olr.Bad, Dark = Olr.Well;
     private const string Silent = "No data yet.";
 
     internal static Bx Build(FeedbackFacts f, FeedbackView v, float w, float h)

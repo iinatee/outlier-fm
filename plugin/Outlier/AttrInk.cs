@@ -36,15 +36,17 @@ internal static class AttrInk
 
     private static void Prefix(SIStyleSetterCore __instance, ref string ussClass)
     {
-        if (ussClass == null || _errors > 20 || __instance == null) return;
-        if (!ussClass.StartsWith(Prefix_, StringComparison.Ordinal)) { if (NumLook.On) NumLook.Gone(__instance.Element); return; }
+        if (_errors > 20 || __instance == null) return;
+        if (ussClass == null || !ussClass.StartsWith(Prefix_, StringComparison.Ordinal)) { if (NumLook.On) NumLook.Gone(__instance.Element); return; }
         try
         {
             if (_walked) Clear(__instance);
-            if (!Scale.Attributes.Moved && !NumLook.On || RatingInk.Read(__instance, InkRule.Kind.Attribute) is not { } v) return;
+            if (!Scale.Attributes.Moved && !NumLook.On) return;
+            // a figure that can't be read never keeps the box or bar of the last one there
+            if (RatingInk.Read(__instance, InkRule.Kind.Attribute) is not { } v) { NumLook.Gone(__instance.Element); return; }
             int n = (int)Math.Round(v);
             // read right: it is the number FM chose its class by
-            if (Class(Scale.Attributes.KeyStep(n)) != ussClass) { if (_not++ == 0) Out.Line($"attrink: {ussClass} with {v:0.##}: not the number FM went by, left as it is"); return; }
+            if (Class(Scale.Attributes.KeyStep(n)) != ussClass) { NumLook.Gone(__instance.Element); if (_not++ == 0) Out.Line($"attrink: {ussClass} with {v:0.##}: not the number FM went by, left as it is"); return; }
             ussClass = Class(Scale.Attributes.Step(n));
             if (NumLook.On) NumLook.Set(__instance.Element, n);
             if (_read++ == 0) Out.Line($"attrink: first number read: {n}, {ussClass}");

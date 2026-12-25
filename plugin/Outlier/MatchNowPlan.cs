@@ -47,8 +47,8 @@ internal static class MatchNowPlan
         if (m.Goals > 0) { l.Add(new Bx { W = 15, H = 15, Draw = p => Ball(p, 7.5f, 7.5f, 7), Sig = "g" }); More(m.Goals); }
         if (m.Assists > 0) { var b = new Bx { W = 15, H = 15, Edge = Soft, Round = 7.5f }; b.Add(new Bx { X = -1, Y = -1, W = 15, H = 15, Text = "A", Size = 10, Ink = Text, Bold = true, Align = 0 }); l.Add(b); More(m.Assists); }
         if (m.Yellow && !m.Red) l.Add(new Bx { W = 9, H = 13, Fill = Card, Round = 2 });
-        if (m.Red) l.Add(new Bx { W = 9, H = 13, Fill = Down, Round = 2 });
-        if (m.Hurt) l.Add(new Bx { W = 13, H = 13, Draw = p => { p.Rect(5, 1, 3, 11, Down, 1); p.Rect(1, 5, 11, 3, Down, 1); }, Sig = "h" });
+        if (m.Red) l.Add(new Bx { W = 9, H = 13, Fill = Olr.Card, Round = 2 });
+        if (m.Hurt) l.Add(new Bx { W = 13, H = 13, Draw = p => { p.Rect(5, 1, 3, 11, Olr.Card, 1); p.Rect(1, 5, 11, 3, Olr.Card, 1); }, Sig = "h" });
         if (m.On > 0) { string s = m.On + "'"; l.Add(new Bx { W = Room(s, 13, true), H = 20, Text = s, Size = 13, Ink = Up, Bold = true }); }
         return l;
     }
@@ -157,7 +157,7 @@ internal static class MatchNowPlan
     {
         const float s = 18;
         if (e.Kind is NowKind.Goal or NowKind.Own or NowKind.Pen) t.Add(new Bx { X = x - 0.5f, Y = Math.Min(y, line), W = 1, H = Math.Abs(line - y), Fill = Olr.White, FillA = 0.6f });
-        if (e.Kind is NowKind.Yellow or NowKind.Red) { t.Add(new Bx { X = x - 4.5f, Y = y - 6.5f, W = 9, H = 13, Fill = e.Kind == NowKind.Red ? Down : Card, Round = 2 }); return; }
+        if (e.Kind is NowKind.Yellow or NowKind.Red) { t.Add(new Bx { X = x - 4.5f, Y = y - 6.5f, W = 9, H = 13, Fill = e.Kind == NowKind.Red ? Olr.Card : Card, Round = 2 }); return; }
         t.Add(new Bx { X = x - s / 2, Y = y - s / 2, W = s, H = s, Sig = e.Kind.ToString(), Draw = p =>
         {
             const float m = s / 2;

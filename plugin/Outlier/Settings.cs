@@ -33,7 +33,7 @@ internal static class Settings
         public readonly string Key, Desc;
         public readonly string[] Parts;
         public string Also;        // a part that has work to do with the view off as well: the file's switch doesn't stop it
-        public bool On = true;
+        public bool On = true, Was = true;      // Was: what the file said when FM started
         public Func<bool> Reads; public Action<bool> Writes;      // what the file says, which is for the next start of FM
         public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
     }
@@ -113,7 +113,7 @@ internal static class Settings
         new("ClubHistory", "Club > Club History as Outlier's page: trophies, titles, records, best eleven, league history and managers. Off: FM's page. FM's own is also a click away on the page.", "clubhistory"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
-        new("PreferencesTab", "The Outlier tab in FM's Preferences: colour themes, top bar, club tint, the colours of attributes and percentiles and the attributes' limits. Off: no tab; what is saved under [Theme] and [Colours] still applies.", "prefs"),
+        new("PreferencesTab", "The Outlier tab in FM's Preferences: colour themes, top bar, club tint, the colours of attributes and percentiles, the attributes' limits, how figures, tables, pitches and the page behind look, and which screens are Outlier's. Off: no tab; what is saved under [Theme], [Colours] and [Display] still applies.", "prefs"),
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("LoadingAnimation", "The small passing move (three passes and a goal) on Outlier's panels that are still reading and on the loading screens. Off: the words only."),   // 0.10.18
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
@@ -147,7 +147,7 @@ internal static class Settings
         foreach (var v in Views)
         {
             var entry = cfg.Bind("Views", v.Key, true, v.Desc);
-            v.On = entry.Value; v.Reads = () => entry.Value; v.Writes = on => { if (entry.Value != on) entry.Value = on; };
+            v.On = v.Was = entry.Value; v.Reads = () => entry.Value; v.Writes = on => { if (entry.Value != on) entry.Value = on; };
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
             else if (Array.IndexOf(Held, v.Key) >= 0) { v.On = false; foreach (var p in v.Parts) OffParts.Add(p); held.Add(v.Key); }
         }
@@ -171,12 +171,11 @@ internal static class Settings
         var limits = cfg.Bind("Colours", "AttributeLimits", Scale.Attributes.SaveLimits(), "The lowest attribute of each step of the attributes' colours, from the second step to the eighth, each higher than the one before. Changed in the game: Preferences, the Outlier tab.");
         if (!Scale.Attributes.LoadLimits(limits.Value)) Out.Line($"settings: [Colours] AttributeLimits '{limits.Value}' not understood: {Scale.Attributes.SaveLimits()}");
         ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else { attr.Value = v; limits.Value = Scale.Attributes.SaveLimits(); } };
-        if (Scale.Join()) { pct.Value = Scale.Percentiles.Save(); Out.Line($"settings: [Colours] Percentiles now {pct.Value} too, as Attributes: a set is for both"); }
-        // after 0.32: the last colours of the player's own, kept while a ready-made set is in use
-        var mineA = cfg.Bind("Colours", "AttributesOwn", "", "Your own colours for attributes as last made, for \"My own\" in Preferences > Outlier. Written by Outlier.");
-        var mineP = cfg.Bind("Colours", "PercentilesOwn", "", "The same for percentiles. Written by Outlier.");
-        if (Scale.Attributes.Edited) Scale.Attributes.Keep(); else Scale.Attributes.KeepAs(mineA.Value);
-        if (Scale.Percentiles.Edited) Scale.Percentiles.Keep(); else Scale.Percentiles.KeepAs(mineP.Value);
+        // after 0.32: the last colours of the player's own, kept while a ready-made set is in use. "-": a file from before that, read once
+        var mineA = cfg.Bind("Colours", "AttributesOwn", "-", "Your own colours for attributes as last made, for \"My own\" in Preferences > Outlier. Written by Outlier.");
+        var mineP = cfg.Bind("Colours", "PercentilesOwn", "-", "The same for percentiles. Written by Outlier.");
+        if (mineA.Value == "-" && Scale.Join()) { pct.Value = Scale.Percentiles.Save(); Out.Line($"settings: [Colours] Percentiles now {pct.Value} too, as Attributes: a set is for both"); }
+        foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
         var store = ScaleUi.Store;
         ScaleUi.Store = (p, v) => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; };
         LoadTheme(cfg);
@@ -263,8 +262,7 @@ internal static class Settings
     public static bool Reads(string key) => ByKey.TryGetValue(key, out var v) && (v.Reads?.Invoke() ?? v.On);
     public static void Writes(string key, bool on) { if (ByKey.TryGetValue(key, out var v)) v.Writes?.Invoke(on); }
     // one or more are not as this session of FM started with
-    public static bool Waiting() { foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) if (ByKey.TryGetValue(key, out var v) && v.Reads != null && !LeftOut(v) && v.Reads() != v.On) return true; return false; }
-    private static bool LeftOut(View v) => Array.IndexOf(Held, v.Key) >= 0 || Array.Exists(v.Parts, p => OffParts.Contains(p)) && !v.On && v.Reads();
+    public static bool Waiting() { foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) if (ByKey.TryGetValue(key, out var v) && v.Reads != null && v.Reads() != v.Was) return true; return false; }
 
     private static ConfigEntry<string> Colours(ConfigFile cfg, string key, Scale.Ramp ramp, string about)
     {

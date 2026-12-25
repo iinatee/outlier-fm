@@ -151,7 +151,7 @@ internal static partial class MatchGrid
     internal static float Room(string s, float size) => Wide(s, size) * 1.04f + 2;
 
     // How good a mark is, in the same five steps wherever one stands
-    internal static uint MarkInk(double v) => !(v > 0) ? Nought : v >= 7.25 ? Olr.Good : v >= 6.95 ? 0x7CCB4Bu : v >= 6.65 ? 0xD9C03Cu : v >= 6.35 ? Olr.Amber : Olr.Bad;
+    internal static uint MarkInk(double v) => !(v > 0) ? Nought : v >= 7.25 ? Olr.Good : v >= 6.95 ? Scale.Attributes.At(5) : v >= 6.65 ? Scale.Attributes.At(4) : v >= 6.35 ? Scale.Attributes.At(2) : Olr.Bad;
     internal static string Mark(double v) => v > 0 ? v.ToString("0.0", Inv) : "-";
     internal static void Rating(Bx p, float right, float mid, double v, string live, float w = MarkW) => Framed(p, right, mid, v, Mark(v), live, w);
     internal const float MarkW = 42, MarkLeast = 28; private static float AvgW(float column) => Math.Clamp(column - 4, MarkLeast, MarkW);
@@ -249,13 +249,13 @@ internal static partial class MatchGrid
     // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column
     internal static List<Bx> Signs(NowMan m)
     {
-        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Bad : Olr.Gold, Round = 1.5f }); if (m.Hurt) { var j = Inj(); j.TipTitle = "Injured"; j.Tip = new(); l.Add(j); }
+        var l = new List<Bx>(); if (m.Red || m.Yellow) l.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); if (m.Hurt) { var j = Inj(); j.TipTitle = "Injured"; j.Tip = new(); l.Add(j); }
         if (m.On > 0) l.Add(Minute(m.On, Good)); return l;
     }
     private static Bx Minute(int at, uint ink) { string s = at + "'"; return new Bx { W = Wide(s, 12) + 2, H = 17, Text = s, Size = 12, Ink = ink }; }
     // Hurt: an orange square with a cross, no wider than a card, so that no name gives way to it (it was "Inj" in letters until 24 Dec 2026)
     internal const float InjW = 13;
-    internal static Bx Inj() { var b = new Bx { W = InjW, H = InjW, Fill = Olr.Amber, Round = 2 }; b.Add(new Bx { X = 5, Y = 2.5f, W = 3, H = 8, Fill = 0x1A1005 }); b.Add(new Bx { X = 2.5f, Y = 5, W = 8, H = 3, Fill = 0x1A1005 }); return b; }
+    internal static Bx Inj() { var b = new Bx { W = InjW, H = InjW, Fill = Olr.Still, Round = 2 }; b.Add(new Bx { X = 5, Y = 2.5f, W = 3, H = 8, Fill = 0x1A1005 }); b.Add(new Bx { X = 2.5f, Y = 5, W = 8, H = 3, Fill = 0x1A1005 }); return b; }
     // The widest that may stand in a column; from a hundred on it is a figure wider, for all eleven alike
     private static string Widest(NowSide s, Line l)
     {

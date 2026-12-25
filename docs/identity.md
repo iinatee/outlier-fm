@@ -42,6 +42,8 @@ Three roles get colour, and they never overlap:
 
 "Can attribute and statistic colours be reworked throughout the game such that they follow a fairly standard RAG gradient, pleasing on the eye and on theme with the rest of the skin." This replaces the 12 Dec scale (gold, mint, sky, indigo), kept as the look "Original Outlier". The first version, Classic, was rejected in the game ("the colours wash out"): eight pale steps of nearly one lightness. Nathan then chose five strong colours for attributes and the full gradient for the Data Hub, with percentiles split into eight.
 
+**After 0.32 (Nathan, 25 Dec 2026: "clearer" difference, "a few standard options") both scales start in "Full gradient", "Clear" became "Four colours", and one choice sets both.** The values are in `Scale.cs`; the tables below are those of 0.10 to 0.32. Anything that means good or bad takes its colour from the set: `Olr.Good`, `Olr.Bad`, `Olr.Amber` in the plugin, `--olr-attr-*` in the sheets.
+
 **Attributes, FM's own ratings and words: "Clear".** Neighbouring colours are at least 9 apart (OKLab x 100; Classic had 5.5), none is pale.
 
 | Range | Variable | Colour | On base | On raised 2 |

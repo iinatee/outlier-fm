@@ -20,6 +20,7 @@ internal static class NumLook
 
     internal static bool On => !Display.Numbers.Is("number") && _errors < 20;
 
+    internal static bool IsBadge(VisualElement e) => e.ClassListContains(Badge);
     // The badge of a setter FM has just coloured, or null
     private static VisualElement Of(VisualElement e) => e != null && e.ClassListContains(Badge) ? e : null;
 

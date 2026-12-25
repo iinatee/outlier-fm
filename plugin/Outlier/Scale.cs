@@ -87,8 +87,9 @@ internal static class Scale
         // A set of the player's own: the last one with a step in a swatch, kept while a ready-made one is in use
         internal string Mine { get; private set; } = "";
         internal void Keep() { if (Edited) Mine = Save(); }
-        internal void KeepAs(string line) { string now = Save(); Mine = Load(line) && Edited ? Save() : ""; Load(now); }
-        internal uint[] MineRgb() { string now = Save(); if (Mine == "") return null; Load(Mine); var c = Enumerable.Range(0, Steps).Select(Plain).ToArray(); Load(now); return c; }
+        internal void KeepAs(string line) { var own = new int[Steps]; Mine = Read(line, own, out var of) && own.Any(o => o >= 0) ? Line(of, own) : ""; }
+        // (looked at while the page is drawn: nothing of the scale in use is touched)
+        internal uint[] MineRgb() { if (Mine == "") return null; var own = new int[Steps]; Read(Mine, own, out var of); return own.Select((o, i) => o >= 0 ? Swatches[o] : of.Rgb[i]).ToArray(); }
         internal void Choose(string key) { Base = Find(key) ?? Default; Array.Fill(_own, -1); Apply(); }
         internal void Set(int step, int swatch)
         {
@@ -151,26 +152,27 @@ internal static class Scale
 
         // ---- outlier.cfg ("clear" or "clear, 20=8, 1=2": swatches counted from 1) ----------------------------------
 
-        internal string Save() => Base.Key + string.Concat(Enumerable.Range(0, Steps).Where(i => _own[i] >= 0).Select(i => $", {_key[i]}={_own[i] + 1}"));
+        internal string Save() => Line(Base, _own);
+        private string Line(Preset of, int[] own) => of.Key + string.Concat(Enumerable.Range(0, Steps).Where(i => own[i] >= 0).Select(i => $", {_key[i]}={own[i] + 1}"));
 
         // Reads what Save wrote (or a hand-edited line): anything not understood is left at the preset's. False: something was.
-        internal bool Load(string text)
+        internal bool Load(string text) { bool ok = Read(text, _own, out var of); Base = of; Apply(); return ok; }
+        private bool Read(string text, int[] own, out Preset of)
         {
             bool ok = true;
             var parts = (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
-            Array.Fill(_own, -1);
-            Base = Default;
+            Array.Fill(own, -1);
+            of = Default;
             // one limit only the old scale had: the whole line was written by it
             bool old = _was != null && parts.Any(p => int.TryParse(p.Split('=')[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int f) && Array.IndexOf(_key, f) < 0 && Array.IndexOf(_was, f) >= 0);
             for (int k = 0; k < parts.Count; k++)
             {
-                if (k == 0 && !parts[k].Contains('=')) { var b = Find(parts[k]); if (b != null) Base = b; else ok = false; continue; }
+                if (k == 0 && !parts[k].Contains('=')) { var b = Find(parts[k]); if (b != null) of = b; else ok = false; continue; }
                 var kv = parts[k].Split('=');
                 int step = kv.Length == 2 && int.TryParse(kv[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from) ? Array.IndexOf(old ? _was : _key, from) : -1;
-                if (step >= 0 && int.TryParse(kv[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sw) && sw >= 1 && sw <= Swatches.Length) _own[step] = sw - 1;
+                if (step >= 0 && int.TryParse(kv[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sw) && sw >= 1 && sw <= Swatches.Length) own[step] = sw - 1;
                 else ok = false;
             }
-            Apply();
             return ok;
         }
     }

@@ -23,8 +23,9 @@ internal static class TableRows
         if (l == null || _errors > 5 || MatchMode.Live) return;
         foreach (var t in All) if (t.L.Pointer == l.Pointer) { t.At = Time.realtimeSinceStartup; t.Asked = false; return; }
         if (l.TryCast<StreamedTable>() == null) return;
-        if (All.Count >= 60) All.RemoveAll(t => { try { return !t.Changed && t.L.panel == null; } catch { return true; } });
-        if (All.Count >= 60) All.RemoveAt(0);
+        // room for it: those not on screen go first; one that goes has FM's height again, which is read anew if it is ever filled again
+        if (All.Count >= 60) All.RemoveAll(t => { try { if (t.L.panel != null) return false; Back(t); } catch { } return true; });
+        if (All.Count >= 60) { try { Back(All[0]); } catch { } All.RemoveAt(0); }
         All.Add(new T { L = l, At = Time.realtimeSinceStartup });
     }
 
@@ -35,9 +36,16 @@ internal static class TableRows
         {
             var t = All[i];
             if (t.Asked) continue;
-            try { t.Asked = Fit(t) || now - t.At > Wait; }
+            // a page FM keeps out of sight waits until it is back
+            try { if (t.L.panel == null) t.At = now; t.Asked = Fit(t) || now - t.At > Wait; }
             catch (Exception e) { All.RemoveAt(i); if (_errors++ < 3) Out.Line("tablerows: " + Settings.FirstLine(e.Message)); }
         }
+    }
+
+    private static void Back(T t)
+    {
+        if (!t.Changed) return;
+        t.L.FixedElementSize = t.Fm; t.L.FixedElementSizeControllerOrTouch = t.FmPad; t.L.ApplyResolvedElementSize(true); t.Changed = false;
     }
 
     // True: decided
