@@ -135,11 +135,12 @@ internal static class Loader
         for (int i = 0, n = h.childCount; i < n; i++) if (h[i] is { } c) Find(c, into, depth + 1);
     }
 
+    internal static bool Moving => All.Count > 0;
     public static void Tick(float now)
     {
         for (int i = Screens.Count - 1; i >= 0; i--)
             if (now > Screens[i].Until || Screens[i].Screen.panel != null && Fill(Screens[i].Screen)) Screens.RemoveAt(i);
-        if (All.Count == 0 || now - _drawnAt < 0.0155f) return;
+        if (All.Count == 0 || now - _drawnAt < 0.01f) return;
         _clock = LoaderPlan.Step(_clock, now - _drawnAt);
         _drawnAt = now;
         var a = LoaderPlan.Of(_clock);

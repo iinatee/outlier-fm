@@ -313,6 +313,9 @@ internal static class Hover
         _watchRect = r;
     }
 
+    internal static bool Moving => _veil != null && _fadeFrom >= 0;
+    internal static void Between(float now) { if (_veil.panel != null) _veil.style.opacity = Mathf.Clamp01((now - _fadeFrom) / FadeTime); }      // its end is for the next beat
+
     private static void TickVeil(float now)
     {
         TickWatch(now);

@@ -28,7 +28,7 @@ internal static class Perf
     public const double ChartDrawMsAvg = 0.5;
     public const double UpdateMsMax = 0.25;       // Runner.Update, all of Outlier's per-frame work
 
-    private const int Cap = 8192;                 // frames held per window (about 2 min at 60 fps)
+    private const int Cap = 32768;                // frames held per window (a minute at up to 500 a second)
     private static readonly float[] Frames = new float[Cap];
     private static readonly float[] Sorted = new float[Cap];
     private static int _n;
@@ -86,14 +86,15 @@ internal static class Perf
         if (d > _updMaxTicks) _updMaxTicks = d;
     }
 
-    public static void Frame()
+    // beat: false for a frame in which only what moves went on
+    public static void Frame(bool beat = true)
     {
         float t = Time.realtimeSinceStartup;
         // each part's worst single frame (a part may be timed more than once in a frame); the frame's biggest part kept
         // for ScreenTime (name and ms, no string made per frame)
         double best = 0; string bestName = null;
         foreach (var kv in Parts) { var a = kv.Value; if (a.Frame > a.Max) a.Max = a.Frame; if (a.Frame > best) { best = a.Frame; bestName = kv.Key; } a.Frame = 0; }
-        _lastMs = (float)Ms(_updTicks); _lastPart = bestName; _lastPartMs = (float)best;
+        if (beat) { _lastMs = (float)Ms(_updTicks); _lastPart = bestName; _lastPartMs = (float)best; }
         if (_windowStart < 0) { _windowStart = t; return; }
         if (_n < Cap) { Frames[_n] = Time.unscaledDeltaTime; Costs[_n] = (float)Ms(_updTicks); _n++; }
         if (t - _windowStart >= 60f) Flush(t);

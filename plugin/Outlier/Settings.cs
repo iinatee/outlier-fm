@@ -119,6 +119,7 @@ internal static class Settings
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("LoadingAnimation", "The small passing move (three passes and a goal) on Outlier's panels that are still reading and on the loading screens. Off: the words only."),   // 0.10.18
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
+        new("FrameRate", "How many frames a second FM draws, in menus and in matches, as chosen in Preferences > Outlier > Display. Off: FM's own Frame Rate setting for both.", "framerate"),   // after 0.33
         new("SmoothScreens", "A screen FM opens appears once, filled, with one fade: it stays out of sight for the few frames FM needs to fill it, about a third of a second at most (0.6 s where the game itself stalls). Off: it is there at once and fills in view. Goes with Transitions."),   // 0.10.17
         new("FullHeight", "Pages of tiles fill the screen down to its foot: each row of tiles is a little higher than FM's. Off: FM's rows, with the same empty strip above and below them. On screens as wide as 21:9 only."),   // 0.12
         new("GraphOrder", "Team and Player Analytics keep the graphs you select in one order: overview pizzas, general, goalkeeping, defence, possession, creating, scoring; together they fill the page, however many are selected, and Deselect all leaves none. Off: FM's order and size, and FM's own Choose Visuals button."),   // 0.16
@@ -249,6 +250,8 @@ internal static class Settings
             One(Display.Rows, "The height of the rows in FM's large tables"),
             One(Display.Behind, "The page behind the panels; fade: a light in your club's colour"),
             One(Display.Motion, "Fades and small animations between screens; [Views] Transitions = false switches them off as well"),
+            One(Display.MenuRate, "Frames a second in FM's menus, in place of FM's own Frame Rate setting; never more than the monitor shows. [Views] FrameRate = false: FM's own"),
+            One(Display.MatchRate, "The same during a match"),
         };
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];

@@ -949,7 +949,7 @@ internal static class Expand
         if (Refilled.Count > 0)
             foreach (var kv in Refilled.ToList())
                 if (kv.Value <= s.Gen) Refilled.Remove(kv.Key);
-        _tilesHeld = Time.frameCount;
+        _tilesHeld = Beat.Count;
         if (!same) _tilesVer++;
         if (_scanNotes++ < 8)
             Out.Line($"expand: {_tiles.Count} tiles found on #{s.Grid.name} {how} ({s.Seen} elements, {s.Frames} frame(s), {s.Ms:0.0} ms, at most {s.Max:0.0} ms a frame{(s.Found.Count > _tiles.Count ? $"; {s.Found.Count - _tiles.Count} other tile box(es) with a chart hidden or empty" : "")}; {_gridFills} chart fill(s) seen on the page so far)");
@@ -992,7 +992,7 @@ internal static class Expand
     private static bool TilesHold(VisualElement grid)
     {
         if (_tiles == null || _tileAll == null || _tilesGrid != grid.Pointer || StaleCharts.Count > 0) return false;
-        if (_tilesHeld == Time.frameCount && _tilesGen == _dataGen) return true;
+        if (_tilesHeld == Beat.Count && _tilesGen == _dataGen) return true;
         try
         {
             if (Boxes(grid) != _tilesBoxes) return false;
@@ -1011,7 +1011,7 @@ internal static class Expand
             Refilled.Clear();   // every refilled pizza a tile draws from was read exactly above
             _tiles = Order(_tileAll.Where(t => t.Kind != 0 && t.Shown)).Select(t => t.Tile).ToList();
             _tilesGen = _dataGen;
-            _tilesHeld = Time.frameCount;
+            _tilesHeld = Beat.Count;
             return true;
         }
         catch { return false; }

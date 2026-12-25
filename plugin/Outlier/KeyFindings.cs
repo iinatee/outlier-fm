@@ -1853,7 +1853,7 @@ internal static class KeyFindings
                 if (d < bd || (Math.Abs(d - bd) < 0.5f && owns[i])) { bd = d; best = i; }
             }
             if (best != hot) { hot = best; plot.MarkDirtyRepaint(); }
-            hotFrame = Time.frameCount;
+            hotFrame = Beat.Count;
             if (best < 0) return null;
             var pt = points[best].Pt;
             var info = new Tip.Info { Title = pt.Name ?? (pt.Own ? "Ours" : "Another player"), Accent = pt.Own ? TintOf(sc).Mark : Dot };
@@ -1908,9 +1908,9 @@ internal static class KeyFindings
         {
             var (plot, frame, clear) = ScatterHot[i];
             if (plot.panel == null) { ScatterHot.RemoveAt(i); continue; }
-            if (Time.frameCount - frame() > 1 && !Tip.Showing(plot)) clear();   // 0.7.81: Tip skips still frames
+            if (Beat.Count - frame() > 1 && !Tip.Showing(plot)) clear();   // 0.7.81: Tip skips still frames
         }
-        bool look = Time.frameCount % 6 == 0;
+        bool look = Beat.Count % 6 == 0;
         // 0.9.4: a club's colour came in or changed: the dots drawn again, their names and the keys' dots recoloured
         if (_tintVer != ClubTint.Version)
         {
@@ -1942,7 +1942,7 @@ internal static class KeyFindings
             else
             {
                 bool named = pts.All(q => !q.Pt.Own || !string.IsNullOrEmpty(q.Pt.Name));
-                if (!named && Time.frameCount - LabelWait(plot) < 180) continue;   // names still arriving
+                if (!named && Beat.Count - LabelWait(plot) < 180) continue;   // names still arriving
             }
             ScatterLabels[i] = (plot, pts, r, sc);
             PlaceNames(plot, pts, r, TintOf(sc).Ink);
@@ -1954,7 +1954,7 @@ internal static class KeyFindings
     private static readonly Dictionary<IntPtr, int> LabelFirst = new();
     private static int LabelWait(VisualElement plot)
     {
-        if (!LabelFirst.TryGetValue(plot.Pointer, out var f)) { if (LabelFirst.Count > 500) LabelFirst.Clear(); LabelFirst[plot.Pointer] = f = Time.frameCount; }
+        if (!LabelFirst.TryGetValue(plot.Pointer, out var f)) { if (LabelFirst.Count > 500) LabelFirst.Clear(); LabelFirst[plot.Pointer] = f = Beat.Count; }
         return f;
     }
 

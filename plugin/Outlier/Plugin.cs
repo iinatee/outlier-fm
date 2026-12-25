@@ -142,6 +142,12 @@ public class Runner : MonoBehaviour
     private void Update()
     {
         long t0 = Perf.Now();
+        if (!Beat.Now)      // after 0.33: more than 60 frames a second
+        {
+            try { Probe.Between(); } catch (Exception e) { if (_errors++ < 5) Out.Line("tick error: " + e.Message); }
+            Perf.Update(t0); Perf.Frame(false);
+            return;
+        }
         BlackBox.Frame(t0 / (double)System.Diagnostics.Stopwatch.Frequency);
         // 0.7.79: BeginFrame inside the try (an exception there reached Unity's Update every frame)
         try { Probe.BeginFrame(); Probe.Tick(); }

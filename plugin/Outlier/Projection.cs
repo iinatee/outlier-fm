@@ -365,7 +365,7 @@ internal static class Projection
             p.CheckVer = 0;
             if (p.CheckAt > 0f && !p.Dirty) p.CheckAt = 0f;
             if (p.Spider == null || p.Plot == null) continue;
-            p.LookTo = Time.frameCount + 4;
+            p.LookTo = Beat.Count + 4;
             try { if (p.RoomW > 0f && TileRows.Room(p.Chart, out float w, out float h)) Follow(p, TileLayout.With(p.W, p.RoomW, w), TileLayout.With(p.H, p.RoomH, h)); } catch { }
         }
     }
@@ -415,7 +415,7 @@ internal static class Projection
             // screen is then seen within a second; its 30 s clock was the only thing that read counted for). Early stays
             // set on a chart drawn after FM's was hidden at first sight, and counts only while there is no plot.
             if (p.Scatter != null && (p.Plot != null || p.Early) && now <= p.LateUntil) { try { Late(p, now); } catch { } }
-            if (p.Plot != null && p.Spider != null && Time.frameCount <= p.LookTo) { try { Compare(p); } catch { } }
+            if (p.Plot != null && p.Spider != null && Beat.Count <= p.LookTo) { try { Compare(p); } catch { } }
             if (p.Plot != null && !p.Dirty && p.Off < 0f && now < p.CheckAt) continue;
             if (p.Plot != null && !p.Dirty && HubKeep.Away(p.Part)) { p.CheckAt = now + 1f; continue; }   // 0.19: drawn, and waiting beside the screen
             try

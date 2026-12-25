@@ -29,8 +29,14 @@ internal static class Display
         Numbers = new("Attributes", "number", ("number", "Number"), ("box", "Box"), ("bar", "Bar")),
         Rows = new("TableRows", "normal", ("compact", "Compact"), ("normal", "Normal"), ("tall", "Tall")),
         Behind = new("PageBackground", "grid", ("plain", "Plain"), ("grid", "Grid"), ("fade", "Club fade")),
-        Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off"));
-    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion };
+        Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off")),
+        MenuRate = Of60("MenuFrameRate", "180"), MatchRate = Of60("MatchFrameRate", "60");
+    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate };
+
+    // ---- frames a second (Nathan 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
+    // More than the monitor shows is the monitor's own rate (FrameRule), so the highest is a good first choice for menus on any of them.
+    private static Setting Of60(string key, string first) => new(key, first, ("60", "60"), ("120", "120"), ("144", "144"), ("180", "180"));
+    internal static int Rate(bool match) => int.Parse((match ? MatchRate : MenuRate).Now);
 
     // ---- table rows ----------------------------------------------------------------------------------------------------------------
     // FM's own height of a row (it has one for a mouse and one for a controller), made lower or higher. Rows FM made for a picture (faces in

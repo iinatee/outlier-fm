@@ -120,15 +120,15 @@ internal static partial class ContinueCard
         try { m.ProcessCurrentContinueFlowState(e); }
         catch (Exception x) { Note("FM on the press: " + Hover.FirstLine(x.Message)); }
         finally { _pass = false; }
-        _inCall = Ms(at); _calledAt = Time.realtimeSinceStartup; _callFrame = Time.frameCount;
+        _inCall = Ms(at); _calledAt = Time.realtimeSinceStartup; _callFrame = Beat.Count;
     }
 
     // ---- each frame ------------------------------------------------------------------------------------------------------------------------
 
     private static void Run(float now)
     {
-        float dt = Math.Min(Time.unscaledDeltaTime, 0.034f);
-        _spent += dt;
+        float dt = Math.Min(Time.unscaledDeltaTime, 0.034f);      // the panel's fade goes on in the frames between two beats too (Between)
+        _spent += Math.Min(Beat.Delta, 0.034f);
         if (_host?.panel == null && _at != At.Off) { HandOn(); Off(); return; }
         switch (_at)
         {
@@ -146,8 +146,8 @@ internal static partial class ContinueCard
                 HandOn();
                 return;
             case At.Called:
-                if (Time.frameCount - _callFrame is > 0 and < 30 && Time.unscaledDeltaTime > _longest) _longest = Time.unscaledDeltaTime;
-                if (_live == null && Time.frameCount - _callFrame > 1) Listen();
+                if (Beat.Count - _callFrame is > 0 and < 30 && Time.unscaledDeltaTime > _longest) _longest = Time.unscaledDeltaTime;
+                if (_live == null && Beat.Count - _callFrame > 1) Listen();
                 Live(now);
                 // FM opened no card: it is at work without one, or there was nothing to do
                 if (_spent > NoCard && !Works() || _spent > NoCardMost) { Told("no card of FM's"); ProcTime.DayWent(); Ended(); }
@@ -166,6 +166,15 @@ internal static partial class ContinueCard
                 if (_alpha <= 0) Off();
                 return;
         }
+    }
+
+    internal static bool Moving => _at is At.Coming or At.Card && _alpha < 1 || _at == At.Going;
+    // The panel coming and going, in a frame between two beats. What follows on it is for the next beat
+    internal static void Between()
+    {
+        if (_host?.panel == null) return;
+        float dt = Math.Min(Time.unscaledDeltaTime, 0.034f);
+        Alpha(_at == At.Going ? Math.Max(0f, _alpha - dt / OutDur) : Math.Min(1f, _alpha + dt / InDur));
     }
 
     private static bool Works()

@@ -9,6 +9,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Outlier/FrameRule.cs" Link="Plugin/FrameRule.cs" />
     <Compile Include="../Outlier/Theme.cs" Link="Plugin/Theme.cs" />
     <Compile Include="../Outlier/PrefPlan.cs" Link="Plugin/PrefPlan.cs" />
     <Compile Include="../Outlier/Display.cs" Link="Plugin/Display.cs" />

@@ -166,7 +166,7 @@ internal sealed class MatchPens : MatchTool
         void Done(string say) { Note(say); c.A.End(); _do = null; _fails = 0; }
         if (c.Step == 9)                                                     // pressed: FM's list says when it is so
         {
-            if (c.Table?.ListElement is { } sel && Time.frameCount > c.Frame + 2) { c.Table = null; try { sel.ClearSelection(); } catch { } }
+            if (c.Table?.ListElement is { } sel && Beat.Count > c.Frame + 2) { c.Table = null; try { sel.ClearSelection(); } catch { } }
             if (s.Lists == c.Lists) { if (now - c.From > 1.8f) Failed($"{c.Kind} of {c.No}: FM's list didn't change"); return; }
             int at = Of(f, c);
             if (c.Kind == "add" && at < 0) { if (now - c.From > 1.8f) Failed($"add of {c.No}: FM's list changed, without him"); return; }
@@ -174,7 +174,7 @@ internal sealed class MatchPens : MatchTool
             c.Kind = "move"; c.Step = 0; c.From = now;                       // one place at a time
         }
         if (now - c.From > 1.8f) { Failed($"{c.Kind} of {c.No}: FM has no button for it now (step {c.Step})"); return; }
-        void Press(SIButton b, StreamedTable chosen = null) { c.Lists = s.Lists; c.Step = 9; c.Frame = Time.frameCount; c.From = now; c.Table = chosen; b.SimulateButtonClick(false); }
+        void Press(SIButton b, StreamedTable chosen = null) { c.Lists = s.Lists; c.Step = 9; c.Frame = Beat.Count; c.From = now; c.Table = chosen; b.SimulateButtonClick(false); }
         switch (c.Kind)
         {
             case "add": Add(s, c, Press); break;
@@ -213,10 +213,10 @@ internal sealed class MatchPens : MatchTool
         if (c.Step == 0)
         {
             int at = Array.IndexOf(c.Nos, c.No), view = at < 0 ? -1 : t.ViewIndexOfSourceIndex(at); if (view < 0 || t.ListElement is not { } list) return;
-            list.SetSelection(view); c.Step = 1; c.Frame = Time.frameCount; return;
+            list.SetSelection(view); c.Step = 1; c.Frame = Beat.Count; return;
         }
         // FM says a moment after whether the one who is chosen can be added
-        if (Time.frameCount > c.Frame + 2 && P.Cover?.Q("Buttons", (string)null) is { } b && Button(b) is { } add) press(add, t);
+        if (Beat.Count > c.Frame + 2 && P.Cover?.Q("Buttons", (string)null) is { } b && Button(b) is { } add) press(add, t);
     }
 
     // ---- dragged -------------------------------------------------------------------------------------------------------------------------------------------------

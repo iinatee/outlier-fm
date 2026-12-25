@@ -224,7 +224,7 @@ internal static partial class ContinueCard
             return;
         }
         var r = _next;
-        if (!Calm.MayRead(Part)) { r.From += Time.unscaledDeltaTime; return; }
+        if (!Calm.MayRead(Part)) { r.From += Beat.Delta; return; }
         if (!Idle.Take(now, out long until)) return;
         r.A.Pump(until);
         if (!r.A.Empty) return;

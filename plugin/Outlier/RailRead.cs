@@ -60,10 +60,10 @@ internal static class RailRead
     private static ClubAsk _mail;
     private static int _mailAt = -1;
     private static string _newest = "";
-    internal static void Mailed() { _mail?.End(); _mail = null; _mailAt = Time.frameCount + 3; }
+    internal static void Mailed() { _mail?.End(); _mail = null; _mailAt = Beat.Count + 3; }
     private static void Newest()
     {
-        if (_mailAt < 0 || Time.frameCount < _mailAt || _own == null || ClubOurs.Human == null) return;
+        if (_mailAt < 0 || Beat.Count < _mailAt || _own == null || ClubOurs.Human == null) return;
         _mailAt = -1;
         _mail = new ClubAsk("rail") { At = _own.Kept.At, Stays = true };
         _mail.Words(ClubOurs.Human, "HumanPortalNewestUnreadMessage.NewsTitleString", s => { if (_newest == s) return; _newest = s; Tip.Again(); }, false);
@@ -88,13 +88,13 @@ internal static class RailRead
         var r = _next;
         float frame = Time.unscaledDeltaTime * 1000f;
         if (r.Group != "" && frame > r.Slowest) { r.Slowest = frame; r.SlowOf = r.Group; }
-        if (!Calm.MayRead("rail")) { r.From += Time.unscaledDeltaTime; return; }
+        if (!Calm.MayRead("rail")) { r.From += Beat.Delta; return; }
         if (!Idle.Take(now, out long until)) return;
         r.Kept.Pump(until); r.Once.Pump(until);
         if (!r.Once.Empty || !r.Kept.Empty) return;
         if (r.Groups.Count > 0) { r.Groups.Dequeue()(); return; }
         int got = r.Kept.Version + r.Once.Version;
-        if (got != r.Got) { r.Got = got; r.Quiet = 0f; } else r.Quiet += Math.Min(Time.unscaledDeltaTime, Frame);      // a frame FM was busy in counts as one: answers come between frames
+        if (got != r.Got) { r.Got = got; r.Quiet = 0f; } else r.Quiet += Math.Min(Beat.Delta, Frame);      // a frame FM was busy in counts as one: answers come between frames
         if (!r.AllIn && r.Quiet < (got == 0 ? 10f * Still : Still)) return;
         if (r.Kept.Version + r.Once.Version == 0)
         {

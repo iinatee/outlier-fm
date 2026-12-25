@@ -60,10 +60,10 @@ internal static class Mail
         if (Pressed()) Stir(now, "a press");
         var club = Menus.Ours; var (you, at) = Menus.Asker;
         if (club == null || you == null || at == null) return;
-        if (_letAt >= 0) { if (Time.frameCount > _letAt) { _letAt = -1; Ask(you, at, now); } return; }
+        if (_letAt >= 0) { if (Beat.Count > _letAt) { _letAt = -1; Ask(you, at, now); } return; }
         if (_waiting && now - _askedAt < Patience || !Pace.Due(now, _open, card)) return;
         if (_unsaid >= Unsaid && club.Unread >= 0) { club.Unread = -1; Rail.Mailed(); Note("FM no longer says how many are unread"); }
-        if (_ask?.Open == true) { _ask.Let(); _letAt = Time.frameCount; } else Ask(you, at, now);
+        if (_ask?.Open == true) { _ask.Let(); _letAt = Beat.Count; } else Ask(you, at, now);
     }
 
     private static void Ask(TypedValue you, ClubAsk.Place at, float now)

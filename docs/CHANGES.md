@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: 60, 120, 144 or 180 frames a second (NOT YET SEEN IN GAME)
+
+Nathan: "Can you find a way to heighten the 60fps cap of the game and smoothen transitions further", "Add menu frame rate options if you can. 60, 120, 144, 180 (same for mid match)". Plugin only.
+
+- **What held FM at 60**: its own setting Frame Rate (Preferences, 3D), 60 as it comes, for menus and matches alike (`URPQualityManager.TrySetFrameRate`). It is handed to Unity at the start and when FM's graphics settings or window change, not in between.
+- **Preferences > Outlier > Display**: Menu frame rate (first choice 180) and Match frame rate (first choice 60). A change counts at once. Outlier's choice stands in place of FM's setting, which is neither read nor changed; `[Views] FrameRate = false` leaves it to FM. No more than the monitor shows. Where the monitor's rate is a whole multiple of the choice, VSync paces it (60 and 180 on 180 Hz); other rates are timed by Unity (`FrameRule.cs`, `FrameRate.cs`).
+- **Outlier still works 60 times a second** (`Beat.cs`): its waits count beats in place of frames (`Beat.Count` for `Time.frameCount`, a test forbids the old one), so nothing runs out sooner and nothing is read more often. At 60 every frame is a beat, as before. When FM opens a screen, a large tab or a menu, the next frame is a beat whatever the rate.
+- **Every frame**: what moves (`Probe.Between`): fades, the Continue pop-up, tooltips, the player pop-up, Data Hub graphs moving to their places, Cancel's fade, the men on role pictures, markers gliding, match day pages, the start picture and the start screen's growing buttons, the loading move.
+- Log: `framerate:` lines say what was set and how many frames a second were drawn.
+
 ## 25 Dec 2026: Tactics, the position and the two roles as one set of columns (NOT YET SEEN IN GAME)
 
 Nathan on 0.33, Selection Info: "Can these columns look more uniform." Pkd was a narrower box with centred text that nearly touched its edges, the roles had off-white text at the left and a line before the arrow. Now (`tacticcells.py`):

@@ -96,8 +96,8 @@ internal static class FmMenu
     // nothing that way; the clicks of the test runs have no length, and left it open. down: the last frame with a button of the mouse held
     internal static bool Free(ref int down)
     {
-        if (Mouse.current is { } m && (m.leftButton.isPressed || m.rightButton.isPressed)) down = Time.frameCount;
-        return Time.frameCount > down + 2;
+        if (Mouse.current is { } m && (m.leftButton.isPressed || m.rightButton.isPressed)) down = Beat.Count;
+        return Beat.Count > down + 2;
     }
 
     // What FM would put in it now. FM asks for the lines only while a menu is open, and leaves the old ones in it when it lets go: they are never brought up to

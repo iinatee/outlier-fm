@@ -16,7 +16,7 @@ internal sealed class MatchLift
     internal MatchLift(VisualElement panel, Action<string> note) { _panel = panel; _note = note; }
 
     // It is decided and laid out: what is measured from now on is what the page gets
-    internal bool Rests => _over || _on && Time.frameCount > _frame + 1;
+    internal bool Rests => _over || _on && Beat.Count > _frame + 1;
     private int _frame;
 
     internal void Tick(float now)
@@ -34,7 +34,7 @@ internal sealed class MatchLift
         if (!(Math.Abs(gap - _gap) < 0.1f)) { _gap = gap; return; }
         if (!ShapeRule.Lifts(gap)) { if (Math.Abs(gap) > 1f) _note($"FM's page begins {gap:0} under the bar: left there"); _over = true; return; }
         if (Cut(_panel, under) is { } name) { _note($"FM's page can't go up by {gap:0}: #{name} cuts it off"); _over = true; return; }
-        _on = true; _at = now; _frame = Time.frameCount; _was = _panel.style.marginTop; _foot = at.yMax; _panel.style.marginTop = _panel.resolvedStyle.marginTop - gap; _note($"FM's page begins {gap:0} further up, where the bar ends");
+        _on = true; _at = now; _frame = Beat.Count; _was = _panel.style.marginTop; _foot = at.yMax; _panel.style.marginTop = _panel.resolvedStyle.marginTop - gap; _note($"FM's page begins {gap:0} further up, where the bar ends");
     }
 
     private float Under()
