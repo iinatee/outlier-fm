@@ -11,7 +11,7 @@ namespace Outlier;
 // Sorted by what a setting does before 0.33 (17:30 "you need to put the colours with the colours, display settings with the display").
 //   Colours: the themes, and everything else that colours the skin: six boxes, each a picture, a line and a choice.
 //   Rating colours: the ready-made sets, the limits and colours of attributes and percentiles, and a player as an example.
-//   Display: how things are shown, no colours: six boxes of the same kind. Outlier screens opens a list of its own.
+//   Display: how things are shown, no colours: four boxes of the same kind, and the frame rates in one row under them. Outlier screens opens a list of its own.
 // PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here.
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "bar:club", "tint:screen", "scale:pct", "look:clear", "mine", "step:5",
@@ -175,12 +175,12 @@ internal static class PrefPlan
     // Boxes in two rows, each with a picture, a line and a choice at the foot
     private sealed class Grid
     {
-        private readonly Bx _page; private readonly float _x, _y, _w, _h; private readonly int _across; private int _n;
-        public Grid(Bx page, float x, float y, float w, float h, int across) { _page = page; _x = x; _y = y; _across = across; _w = Whole((w - (across - 1) * Gap) / across); _h = Whole((h - Gap) / 2); }
+        private readonly Bx _page; private readonly float _x, _y, _w, _h; private readonly int _across, _lines; private int _n;
+        public Grid(Bx page, float x, float y, float w, float h, int across, int lines = 2) { _lines = lines; _page = page; _x = x; _y = y; _across = across; _w = Whole((w - (across - 1) * Gap) / across); _h = Whole((h - Gap) / 2); }
         public (Bx T, Bx Pic, float W, float H, float Foot) Next(string key, string title, string about)
         {
             var t = Box(_page, key, _x + _n % _across * (_w + Gap), _y + _n / _across * (_h + Gap), _w, _h, title); _n++;
-            float iw = _w - 2 - 2 * In, foot = _h - 2 - In - 34, ph = Math.Min(230, foot - 6 - ReportPlan.High(2, 13) - 8 - HeadH - 10);
+            float iw = _w - 2 - 2 * In, foot = _h - 2 - In - 34, ph = Math.Min(230, foot - 6 - ReportPlan.High(_lines, 13) - 8 - HeadH - 10);
             var pic = t.Add(new Bx { X = In, Y = HeadH + 10, W = iw, H = ph, Fill = Page, Round = 5, Clip = true });
             Say(t, HeadH + 10 + ph + 8, iw, about);
             return (t, pic, iw, ph, foot);
@@ -342,25 +342,21 @@ internal static class PrefPlan
 
     private static void Settings(Bx page, float y, float w, float h, State s)
     {
-        var g = new Grid(page, 0, y, w, h, 3);
+        const float slim = 50;
+        var g = new Grid(page, 0, y, w, h - slim - Gap, 2, 1);
         var a = g.Next("numbers", "Attribute numbers", "How an attribute is shown in lists and on the player page"); Numbers(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Numbers, "numbers");
         a = g.Next("rows", "Table rows", "Row height in large tables"); Rows(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Rows, "rows");
         a = g.Next("motion", "Movement", "Fades and small animations between screens"); Motion(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Motion, "motion");
         a = g.Next("screens", "Outlier screens", "Outlier or FM version, screen by screen"); Groups(a.Pic, a.W, a.H, s); Button(a.T, In, a.Foot, a.W, 34, "Choose screens", "screens");
-        a = g.Next("menurate", "Menu frame rate", "Frames a second in menus, in place of FM's own setting"); Rates(a.Pic, a.W, a.H, Display.MenuRate); Choice(a.T, In, a.Foot, a.W, 34, Display.MenuRate, "menurate");
-        a = g.Next("matchrate", "Match frame rate", "Frames a second in matches, in place of FM's own setting"); Rates(a.Pic, a.W, a.H, Display.MatchRate); Choice(a.T, In, a.Foot, a.W, 34, Display.MatchRate, "matchrate");
+        // no picture and no line of its own (Nathan 25 Dec 2026 19:31: "They don't need to be so big. People know what a frame rate does")
+        var t = Box(page, "rates", 0, y + h - slim, w, slim, null); float half = Whole((w - Gap) / 2);
+        Rate(t, In, slim, "Menu frame rate", Display.MenuRate, "menurate"); Rate(t, half + Gap + In, slim, "Match frame rate", Display.MatchRate, "matchrate");
     }
-
-    // The same move at each rate: a ball drawn once for every frame, the chosen one lit
-    private static void Rates(Bx t, float w, float h, Display.Setting s) => Draw(t, w, h, p =>
+    private static void Rate(Bx t, float x, float h, string name, Display.Setting s, string act)
     {
-        float row = h / s.Of.Length, x0 = w * 0.08f, x1 = w * 0.92f;
-        for (int i = 0; i < s.Of.Length; i++)
-        {
-            bool on = s.Is(s.Of[i].Key); int n = int.Parse(s.Of[i].Key) / 6; float r = Math.Min(row * 0.24f, 5), y = row * (i + 0.5f);
-            for (int k = 0; k <= n; k++) p.Disc(x0 + (x1 - x0) * k / n, y, k == n ? r : r * 0.45f, on ? Mark : Strong, on || k == n ? 1 : 0.8f);
-        }
-    }, s.Key + s.Now);
+        const float words = 150;
+        T(t, x, Whole((h - 2 - 20) / 2), words, name, 14, Word, true); Choice(t, x + words + 8, Whole((h - 2 - 32) / 2), 280, 32, s, act);
+    }
     internal static readonly string[] Modes = { "load", "save", "clear" };
 
     private static void Draw(Bx t, float w, float h, Action<IPen> d, string sig) => t.Add(new Bx { W = w, H = h, Draw = d, Sig = Now + sig });
