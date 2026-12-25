@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the plugin's own TacticStars.cs without the game: Stand.cs stands in for the few parts of Unity and FM it touches. FM's order
+       is kept: what is inside an SIVisible or a switch is made only when that is first shown.   dotnet run (in this folder) -->
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><LangVersion>latest</LangVersion><Nullable>disable</Nullable><NoWarn>CS0649;CS0414;CS0169;CS8632</NoWarn></PropertyGroup>
+  <ItemGroup><Compile Include="../../plugin/Outlier/TacticStars.cs;../../plugin/Outlier/TacticStarsRule.cs;../../plugin/Outlier/DealRule.cs;../../plugin/Outlier/OfferFigures.cs" /></ItemGroup>
+</Project>
