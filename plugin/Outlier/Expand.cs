@@ -2503,7 +2503,7 @@ internal static class Expand
             centre.style.flexDirection = wide > 1950f ? FlexDirection.Row : FlexDirection.Column;
             Divider(_body, 14);   // 0.10.8: the view's parts side by side have a thin line between them
             _body.Add(centre);
-            var gb = Box(centre, plan.Head.ToUpperInvariant(), 0);
+            var gb = Box(centre, plan.Heading.ToUpperInvariant(), 0);
             if (centre.style.flexDirection.value == FlexDirection.Column) gb.style.marginBottom = 14;
             else Divider(centre, 14);
             var graph = new VisualElement { name = "olr-expand-insight" };

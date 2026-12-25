@@ -280,38 +280,18 @@ internal static class MenuFacts
         return s;
     }
 
-    // ---- the name at the top of a right-click menu ----
+    // ---- the small section at the left of a right-click menu's row ----
 
-    // The clicked words as a heading (upper case, as every pop-up's), only when they are a name: FM made them a link, or the
-    // menu's own rows use them ("Ajax" and "Ajax Overview"). A figure or a word such as "Good" in a player's row is not one.
-    // 0.34: nor when a row of FM's says who it is already (Nathan 25 Dec 2026 18:41: "The name doesn't need to be repeated twice").
-    internal static string Heading(string clicked, bool link, IReadOnlyCollection<string> rows)
-    {
-        clicked = (clicked ?? "").Trim();
-        if (clicked.Length < 2 || clicked.Length > 48 || clicked.Count(char.IsLetter) < 2) return "";
-        if (rows.Any(r => Same(clicked, r))) return "";
-        if (!link && !rows.Any(r => Holds(r, clicked))) return "";
-        return clicked.ToUpper(CultureInfo.InvariantCulture);
-    }
-
-    // One name written two ways: "L. Vušković", "Vušković, Luka" and "Luka Vušković"
-    internal static bool Same(string a, string b)
-    {
-        static string Straight(string s)
-        {
-            s = (s ?? "").Trim();
-            int i = s.IndexOf(", ", StringComparison.Ordinal);
-            return i > 0 ? s.Substring(i + 2) + " " + s.Substring(0, i) : s;
-        }
-        static bool Initial(string s, string whole)
-        {
-            int i = s.IndexOf(". ", StringComparison.Ordinal);
-            if (i is < 1 or > 4) return false;
-            return whole.Length > s.Length - i && whole.StartsWith(s.Substring(0, 1), StringComparison.OrdinalIgnoreCase) && whole.EndsWith(s.Substring(i + 1), StringComparison.OrdinalIgnoreCase);
-        }
-        a = Straight(a); b = Straight(b);
-        return a.Length > 1 && (string.Equals(a, b, StringComparison.OrdinalIgnoreCase) || Initial(a, b) || Initial(b, a));
-    }
+    // It holds the picture of FM's link row, a tick, a sign of FM's own (the speech bubble of "Discuss New Contract With Agent") or,
+    // where side menus open to the LEFT, the arrow; where they open to the right the arrow has a section of its own. Our sheet moves
+    // the section to the row's right end there. Signs go: they say nothing the words don't (0.34). An arrow never does: 0.34 hid those
+    // on the left too (Nathan 25 Dec 2026: "I can't tell which ones I can pop out.").
+    internal enum Left { AsIs, Picture, Hidden, BesideArrow }
+    internal static Left LeftPart(bool picture, bool opens, bool ticked, bool toTheRight) =>
+        picture ? toTheRight ? Left.Picture : Left.AsIs
+        : opens && !toTheRight ? Left.AsIs
+        : !ticked ? Left.Hidden
+        : opens ? Left.BesideArrow : Left.AsIs;
 
     // ---- a side menu that says the same in every row ----
 
@@ -387,15 +367,6 @@ internal static class MenuFacts
         string cut = t.EndsWith("...", StringComparison.Ordinal) ? t.Substring(0, t.Length - 3) : t.EndsWith("\u2026", StringComparison.Ordinal) ? t.Substring(0, t.Length - 1) : null;
         cut = cut?.TrimEnd(' ', '.');
         return string.IsNullOrEmpty(cut) ? null : cut;
-    }
-
-    // The words stand in the row as whole words.
-    private static bool Holds(string row, string words)
-    {
-        int i = (row ?? "").IndexOf(words, StringComparison.Ordinal);
-        if (i < 0 || row.Length == words.Length) return false;
-        int j = i + words.Length;
-        return (i == 0 || !char.IsLetterOrDigit(row[i - 1])) && (j == row.Length || !char.IsLetterOrDigit(row[j]));
     }
 
     // "Distance/90 Minutes" -> "Distance/90": the stat picker's names on one line. Null when there is nothing to shorten.
