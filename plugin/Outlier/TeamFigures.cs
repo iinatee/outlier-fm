@@ -223,13 +223,14 @@ internal static class TeamFigures
             none.style.whiteSpace = WhiteSpace.Normal; none.style.marginTop = 8;
             return;
         }
+        var glow = new Glow();
         if (lines.Any(l => TeamFiguresRule.Slice(l.Of) != null))
         {
             var pizza = new VisualElement { name = "OlrFiguresPizza" }; var z = pizza.style;
             z.width = Across; z.height = High; z.flexShrink = 0; z.marginLeft = (Wide - Across) / 2f - 15f; z.marginTop = 2;
             p.Add(pizza);
             b.Keep.Clear();
-            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of));
+            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of), 0f, null, glow, p, lines.Select(l => l.Line.Name).ToArray());
             if (lines.Any(l => !float.IsNaN(TeamFiguresRule.Bar(l.Of).Mean)))
             {
                 var key = Row(p, 20); key.style.justifyContent = Justify.Center; key.style.marginBottom = 6;
@@ -240,7 +241,7 @@ internal static class TeamFigures
                 Lbl(key, "League average", 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
             }
         }
-        foreach (var (line, of) in lines) Figure(p, line, of);
+        foreach (var (line, of) in lines) Figure(p, line, of, glow);
 
         if (shapes.Count == 0) return;
         var rest = new VisualElement { pickingMode = PickingMode.Ignore }; rest.style.flexGrow = 1; p.Add(rest);
@@ -279,7 +280,7 @@ internal static class TeamFigures
     }
 
     // a figure under the pizza: its name and value, and what moves it
-    private static void Figure(VisualElement into, TeamFiguresRule.Line line, Spoke of)
+    private static void Figure(VisualElement into, TeamFiguresRule.Line line, Spoke of, Glow glow)
     {
         var one = new VisualElement(); var s = one.style;
         s.flexShrink = 0; s.borderTopWidth = 1; s.borderTopColor = Line; s.paddingTop = 3; s.paddingBottom = 3; into.Add(one);
@@ -287,6 +288,6 @@ internal static class TeamFigures
         Cell(top, line.Name, 13f, Text, 0); Cell(top, TeamFiguresRule.Say(line, of.Value), 14f, Ink(of), 0, true).style.flexGrow = 0;
         top[1].style.flexShrink = 0; top[1].style.flexBasis = StyleKeyword.Auto;
         if (line.Moves != "") Lbl(one, line.Moves, 12f, Muted);
-        Tip.Add(one, (_, _) => About(line, of));
+        glow.Row(line.Name, one, () => { var i = About(line, of); i.Place = Glow.Clear(into, one); return i; });
     }
 }

@@ -43,6 +43,9 @@ internal sealed class Bx
     // under the other. Holds: a number that is another one as soon as any row says something else (what Sig is for a drawing; Sig is then which list it is)
     public Func<int, Bx> Row; public int Rows; public float RowH; public ulong Holds;
     public List<TipSpot> Spots;                   // points in it to be pointed at: the nearest one within reach has its tip
+    // A pizza's slices, for the light under the mouse (25 Dec 2026); Glow: a name for the pizza within the page, where a table has rows about its
+    // slices. Those have the same Glow; Of and From are the slice's key: Of lights up with it, and the mouse on From lights it
+    public Pie Pie; public string Glow, Of, From;
     public DealRule.Stars Stars;               // FM's ability stars, 72 by 16 (0.10.22, the recruitment pages)
     public FmAct Act;                          // one of FM's own buttons: fills the box
     public string Pick;                        // a row that can be the chosen one ("sel:" and what it stands for): ClubView.Pick lights it, nothing is made again
@@ -54,6 +57,7 @@ internal sealed class Bx
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public List<Bx> Kids;
 
+    internal Bx About(string glow, string of) { Glow = glow; Of = From = of; return this; }
     public Bx Add(Bx b) { (Kids ??= new()).Add(b); return b; }
     // The whole of it k times as large. In a match FM has another scale (1.063 dots to a unit where the menus have 1.524: his log of 0.17, 23 Dec
     // 2026), so a page laid out for the menus' units would be small print there. Outlines stay one unit wide.
@@ -62,6 +66,7 @@ internal sealed class Bx
         if (k == 1) return this;
         X *= k; Y *= k; W *= k; H *= k; _size *= k; Round *= k; TopW *= k; RowH *= k;
         if (Draw is { } d) Draw = p => d(new Lens(p, k));
+        Pie?.Zoom(k);
         if (Spots != null) foreach (var s in Spots) { s.X *= k; s.Y *= k; }
         if (Row is { } r) Row = i => r(i).Zoom(k);
         if (Kids != null) foreach (var b in Kids) b.Zoom(k);

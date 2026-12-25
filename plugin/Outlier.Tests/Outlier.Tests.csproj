@@ -13,6 +13,7 @@
     <Compile Include="../Outlier/PrefPlan.cs" Link="Plugin/PrefPlan.cs" />
     <Compile Include="../Outlier/TacticSetupRule.cs;../Outlier/TacticSetupPlan.cs" />
     <Compile Include="../Outlier/Olr.cs" Link="Plugin/Olr.cs" />
+    <Compile Include="../Outlier/WheelGround.cs" Link="Plugin/WheelGround.cs" />
     <Compile Include="../Outlier/StartNotes.cs" Link="Plugin/StartNotes.cs" />
     <Compile Include="../Outlier/PngOut.cs" Link="Plugin/PngOut.cs" />
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />

@@ -756,17 +756,19 @@ internal static partial class HomePlan
     // ---- the club ------------------------------------------------------------------------------------------------------------------------------
 
     // The Data Hub's wheel without its words
-    internal static void Wheel(Bx t, List<Spoke> s, float x, float y, float d)
+    // lit: its slices light up under the mouse, the words and rows of that name with them (Bx.Glow)
+    internal static void Wheel(Bx t, List<Spoke> s, float x, float y, float d, string lit = null)
     {
         int n = s.Count; float half = 180f / n - 1.6f, r = d / 2, core = r * 0.1f;
         var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : ReportPlan.Along(q.Value, q)).ToArray();
         var ink = len.Select(l => Scale.Band(l)).ToArray();
         t.Add(new Bx
         {
-            X = x, Y = y, W = d, H = d, Sig = string.Join(";", len.Select((l, i) => $"{l:0.00},{ink[i]}")),
+            X = x, Y = y, W = d, H = d, Sig = string.Join(";", len.Select((l, i) => $"{l:0.00},{ink[i]}")), Glow = lit,
+            Pie = lit == null ? null : new Pie { X = r, Y = r, Core = core, R = r - 1.3f, First = -180f / n, Keys = s.Select(q => q.Label).ToArray(), Ink = ink, Reach = len.Select(l => core + (r - 1 - core) * Math.Max(l, 0.08f)).ToArray() },
             Draw = p =>
             {
-                p.Disc(r, r, r, Olr.Well, 1);
+                WheelGround.Draw(p, r, r, r - 1.3f, n, 180f / n, core);
                 for (int i = 0; i < n; i++)
                 {
                     float q = core + (r - 1 - core) * Math.Max(len[i], 0.08f), a = i * 360f / n;
@@ -774,7 +776,6 @@ internal static partial class HomePlan
                     for (int k = 0; k <= 8; k++) { double g = (a - half + k * half / 4) * Math.PI / 180; v.Add(r + q * (float)Math.Sin(g)); v.Add(r - q * (float)Math.Cos(g)); }
                     p.Area(v.ToArray(), ink[i], 1);
                 }
-                p.Ring(r, r, r - 0.6f, Olr.Rule, 1, 1.2f);
             },
         });
     }

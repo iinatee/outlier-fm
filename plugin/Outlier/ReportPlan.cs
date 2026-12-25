@@ -546,7 +546,7 @@ internal static class ReportPlan
         if (points.Count > 0) t.Add(new Bx { X = left, Y = HeadH, W = iw - left, H = h - 2 - HeadH, TipTitle = head != "" ? head : title, Tip = points.Select(p => ("", p)).ToList() });
     }
 
-    private const uint Hollow = Olr.Well, Rim = Olr.Rule;
+    private const uint Hollow = WheelGround.Ground;
     private static void Wheel(Bx t, List<Spoke> s, float x, float y, float w, float h)
     {
         int n = s.Count;
@@ -566,10 +566,12 @@ internal static class ReportPlan
         var avg = s.Select(q => double.IsNaN(q.Mean) || double.IsNaN(q.Low) || double.IsNaN(q.High) ? float.NaN : Along(q.Mean, q)).ToArray();
         var ink = len.Select(l => Scale.Band(l)).ToArray();
         float At(float l) => core + (R - core) * Math.Max(l, 0.05f);
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = string.Join(";", len.Select((l, i) => $"{l:0.000},{avg[i]:0.000},{ink[i]}")) });
+        const string lit = "performance";
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = string.Join(";", len.Select((l, i) => $"{l:0.000},{avg[i]:0.000},{ink[i]}")), Glow = lit,
+            Pie = new Pie { X = cx, Y = cy, Core = core, R = R, First = -step / 2, Keys = s.Select(q => q.Label).ToArray(), Ink = ink, Reach = len.Select(At).ToArray(), Says = i => (s[i].Whole != "" ? s[i].Whole : s[i].Label, Of(s[i])) } });
         b.Draw = p =>
         {
-            p.Disc(cx, cy, R, Hollow, 1); p.Ring(cx, cy, R + 0.5f, Rim, 1, 1.2f);
+            WheelGround.Draw(p, cx, cy, R, n, step / 2, core);
             for (int i = 0; i < n; i++)
             {
                 var v = Slice(i, At(len[i]));
@@ -585,12 +587,9 @@ internal static class ReportPlan
             float px = cx + (R + 12) * sin, room = al == 0 ? 130 : al < 0 ? w - 4 - px : px - 8, py = cos > 0.9f ? cy - R - 8 - block : cos < -0.9f ? cy + R + 7 : cy - (R + 16) * cos - block / 2;
             room = Math.Max(30, Math.Min(room, 150));
             float bx = al == 0 ? px - room / 2 : al < 0 ? px : px - room;
-            var l = b.Add(new Bx { X = bx, Y = py, W = room, H = block, TipTitle = q.Whole != "" ? q.Whole : q.Label, Tip = Of(q) });
+            var l = b.Add(new Bx { X = bx, Y = py, W = room, H = block, Glow = lit, From = q.Label, TipTitle = q.Whole != "" ? q.Whole : q.Label, Tip = Of(q) });
             T(l, 0, 0, room, Figure(q.Value), value, ink[i], true, al);
-            Fit(l, 0, 16, room, q.Label, label, Soft, false, al);
-            // and over the slice itself, in the middle of its outer half
-            float m = R * 0.62f, z = Math.Min(R * 0.42f, 2 * m * Sin(half));
-            b.Add(new Bx { X = cx + m * sin - z / 2, Y = cy - m * cos - z / 2, W = z, H = z, TipTitle = q.Whole != "" ? q.Whole : q.Label, Tip = Of(q) });
+            var name = Fit(l, 0, 16, room, q.Label, label, Soft, false, al); name.Glow = lit; name.Of = q.Label;
         }
     }
     private static List<(string, string)> Of(Spoke q)

@@ -202,16 +202,17 @@ internal static class InstructionData
         var canvas = new VisualElement();
         var cs = canvas.style; cs.width = wide; cs.height = high; cs.flexShrink = 0; cs.marginLeft = -Past;
         _panel.Add(canvas);
-        Hover.Pizza(canvas, rows.Select(x => (x.Label, x.P)).ToList(), new Vector2(wide / 2f, high / 2f), r, Keep, Label,
-            i => Hover.PctTip(rows[i].Label + (rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? "" : " / 90"), rows[i].V, rows[i].P, against,
-                Guards.Median(League.Spread(t, rows[i].I, pool))), Split, s => Sheet.Wide(s, Label) * 0.93f);
-        Listed(rows, room.height - 26f - 34f - high, row);
+        Tip.Info Says(int i) => Hover.PctTip(rows[i].Label + (rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? "" : " / 90"), rows[i].V, rows[i].P, against,
+            Guards.Median(League.Spread(t, rows[i].I, pool)));
+        var glow = new Glow();
+        Hover.Pizza(canvas, rows.Select(x => (x.Label, x.P)).ToList(), new Vector2(wide / 2f, high / 2f), r, Keep, Label, Says, Split, s => Sheet.Wide(s, Label) * 0.93f, glow, _host);
+        Listed(rows, glow, Says, room.height - 26f - 34f - high, row);
         Fade.In(_panel, 0.12f, 0f);
         if (_lines++ < 8) Out.Line($"instructiondata: {t.Short}, {rows.Count} measures, score {score?.score.ToString() ?? "-"}, {_got}/{_asked} values, box {room.width:0} x {room.height:0}, pizza {r:0}");
     }
 
     // Under the chart what it is made of, the best first (Nathan 23 Dec 12:46: "tidying needed"; the lower half was empty): as many as have room
-    private static void Listed(List<(string Label, float V, int? P, int I)> rows, float room, float high)
+    private static void Listed(List<(string Label, float V, int? P, int I)> rows, Glow glow, Func<int, Tip.Info> says, float room, float high)
     {
         int n = Mathf.Min(rows.Count, Mathf.FloorToInt((room - high - ListTop + 0.5f) / high));
         if (n < 3) return;
@@ -220,7 +221,9 @@ internal static class InstructionData
         foreach (var r in rows.OrderByDescending(x => x.P ?? -1).Take(n))
         {
             string v = float.IsNaN(r.V) || float.IsInfinity(r.V) ? "-" : Hover.Num(r.V) + (r.Label.EndsWith("%") ? "%" : "");
-            Of(_panel, r.Label, v, r.P == null ? "-" : Tip.Ord(r.P.Value), KeyFindings.Soft, r.P == null ? KeyFindings.Muted : KeyFindings.Hex(Scale.Band(r.P.Value)), 13f, high);
+            var row = Of(_panel, r.Label, v, r.P == null ? "-" : Tip.Ord(r.P.Value), KeyFindings.Soft, r.P == null ? KeyFindings.Muted : KeyFindings.Hex(Scale.Band(r.P.Value)), 13f, high);
+            int at = rows.IndexOf(r);
+            glow.Row(r.Label, row, () => { var i = says(at); i.Place = Glow.Clear(_host, row); return i; });
         }
     }
 

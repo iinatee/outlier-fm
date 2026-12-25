@@ -3170,6 +3170,7 @@ internal static class Expand
         string cat = Picker.GroupOf(_grid, m.Caption);
         int extra = items.Count(i => !i.Here);
 
+        var glow = _pie = new Glow();       // a measure's slice, its bar at the left and its row at the right light up together
         // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
         var left = Box(_body, "LEAGUE RANK", 440);
         if (m.Summary != "") Para(left, m.Summary, 13.5f, Text).style.marginTop = 10;
@@ -3196,7 +3197,7 @@ internal static class Expand
                 bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
                 var sl = Lbl(r, sc.ToString(CultureInfo.InvariantCulture), 12.5f, Charts.Band(s.T), true);
                 sl.style.width = 30; sl.style.unityTextAlign = TextAnchor.MiddleRight; sl.style.flexShrink = 0;
-                Tip.Add(r, (_, __) => MeasureTip(it));
+                glow.Row(Nice(s), r, () => MeasureTip(it, left, r));
             });
         }
         // (0.7.28: no footnote. Nathan 00:39 on "Bold: this tile...": jargon. The score scale is in the
@@ -3255,7 +3256,7 @@ internal static class Expand
                 Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
                 var pc = CellBox(r, 58, true);
                 Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
-                Tip.Add(r, (_, __) => MeasureTip(it));
+                glow.Row(Nice(s), r, () => MeasureTip(it, right, r));
             });
         }
         _rowFirst = RowQ.Count;   // all of both tables show at once
@@ -3285,6 +3286,15 @@ internal static class Expand
         Note($"expand: EVERY MEASURE table {tb.height:0} of {avail:0} px available{(tb.height > avail ? " (OVERFLOW)" : "")}; {cut} of {rows} labels need more width than they have");
     }
 
+    private static Glow _pie;
+
+    // panel, row: from one of the two tables beside the pizza: the tip keeps clear of the table
+    private static Tip.Info MeasureTip(PoolItem it, VisualElement panel, VisualElement row)
+    {
+        var i = MeasureTip(it); i.Place = Glow.Clear(panel, row);
+        return i;
+    }
+
     private static Tip.Info MeasureTip(PoolItem it)
     {
         var i = StatTip(it.S, TipWho);   // 0.7.84: with the league rank when the figures are the clubs' own
@@ -3298,7 +3308,7 @@ internal static class Expand
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, tables: true);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------
