@@ -100,7 +100,7 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
             'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
-            'TacticalPlannerCreateNewTactic': 119,        # its three steps written out in one template, in place of FM's cards and tabs in others; a step is made when it is first shown
+            'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in

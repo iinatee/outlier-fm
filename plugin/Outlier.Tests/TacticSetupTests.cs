@@ -104,6 +104,7 @@ public class TacticSetupTests
         for (int id = 0; id < 10; id++)
         {
             var s = Rule.StyleOf(id); Assert.NotNull(s); Assert.All(s.Men.Concat(s.Ways.SelectMany(w => w)), v => Assert.InRange(v, 5, 145));
+            Assert.Equal(s.Ways.Length, s.Kinds.Length); Assert.All(s.Kinds, k => Assert.Contains(k, "brp"));
             Assert.All(s.Ways, w => Assert.True(w.Length >= 4 && w.Length % 2 == 0));
         }
         Assert.Null(Rule.StyleOf(10)); Assert.Null(Rule.StyleOf(-1));
@@ -142,6 +143,41 @@ public class TacticSetupTests
             if (!string.IsNullOrEmpty(k.Text) && !k.Wrap) { Assert.True(Sheet.Wide(k.Text, k.Size) * (k.Narrow ? TacticSetupPlan.Slim : 1) <= k.W + 1.5f, $"{at}: \"{k.Text}\" {Sheet.Wide(k.Text, k.Size)} in {k.W}"); Assert.True(k.H >= k.Size * 1.35f, $"{at}: {k.Text} is {k.H} high for {k.Size}"); Assert.True(k.Size >= 8, $"{at}: {k.Text} of {k.Size}"); }
             Inside(k, at);
         }
+    }
+
+    // What a card says has room in it, whatever the style, the formation and the squad
+    [Fact]
+    public void ACardsWordsHaveRoom()
+    {
+        foreach (bool on in new[] { true, false })
+        {
+            for (int id = 0; id < 10; id++) Inside(TacticSetupPlan.Says(Rule.StyleOf(id), 149, 80, on), Rule.StyleOf(id).Name);
+            foreach (string none in new[] { "None", "DC", "DC (2), DL, AMR", "WBR, WBL +8" }) foreach (int? go in new int?[] { null, 0, 1, 10 }) Inside(TacticSetupPlan.Says(11, 11, none, go, 96, 128, on), none);
+        }
+        Assert.Empty(TacticSetupPlan.Says(null, 149, 80, false).Kids[0].Kids ?? new()); Inside(TacticSetupPlan.Key(360, 36), "the key");
+    }
+
+    [Fact]
+    public void HowASquadFitsAFormation()
+    {
+        var m = new[] { 1, 4, 8, 16, 16, 16384 }; var gk = P("K", "GK", 3); var dc = P("C", "D (C)", 3); var dr = P("R", "D (R)", 3); var st = P("S", "ST (C)", 3);
+        Assert.Equal((6, "None"), Rule.Fit(new[] { gk, dr, P("L", "D (L)", 1), dc, dc, st }, m));
+        Assert.Equal((3, "DC (2), DL"), Rule.Fit(new[] { gk, dr, dr, st, null, st }, m));
+        Assert.Equal((0, "GK, DC (2) +3"), Rule.Fit(new Rule.Person[6], m));
+        var a = Rule.Places(29, ""); Assert.Equal(0, Rule.Moves(a, Rule.Partner(a, a))); Assert.Equal(5, Rule.Moves(a, Rule.Partner(a, Rule.Places(3, ""))));
+    }
+
+    // Before one is chosen: the first recommended in the whole box, under its name
+    [Fact]
+    public void TheFirstRecommendedFillsTheBox()
+    {
+        foreach (int id in Rule.Numbers)
+            foreach (bool with in new[] { true, false })
+            {
+                var a = Rule.Places(id, ""); var l = new TacticSetupPlan.Look { With = with, Only = true, In = a, Out = with ? null : Rule.Partner(a, Rule.Places(3, "")), Men = new Rule.Person[11], InName = "4-1-4-1 DM Asymmetric AM (R)", OutName = "4-4-2" };
+                var page = TacticSetupPlan.First(l, 712, 790); Inside(page, id.ToString()); Assert.Equal(new[] { "pitch", "side", "name" }, page.Kids.Select(k => k.Key));
+                Assert.Equal(with ? 0 : 1, page.Kids[1].Every().Count(b => b.Text == "Not selected"));
+            }
     }
 
     [Fact]

@@ -11,32 +11,34 @@ internal static class TacticSetupRule
 {
     // ---- the styles --------------------------------------------------------------------------------------------------------------------------
 
-    // On a pitch of 100 by 150, attacking upwards. Zone: where the style wants the game (from, to); Men; Ways: of the ball, or of a run, as lines
-    internal sealed class Style { public string Name; public (float From, float To)? Zone; public float[] Men; public float[][] Ways; }
+    // On a pitch of 100 by 150, attacking upwards. Zone: where the style wants the game (from, to); Men; Ways: lines, and what each is by a letter
+    // of Kinds: b the ball, r a run, p pressing. Good and Bad: one strength and one weakness, FM's own of the style in a few words
+    internal sealed class Style { public string Name, Kinds, Good, Bad; public (float From, float To)? Zone; public float[] Men; public float[][] Ways; }
 
-    private static Style S(string name, (float, float)? zone, float[] men, params float[][] ways) => new() { Name = name, Zone = zone, Men = men, Ways = ways };
+    private static Style S(string name, string good, string bad, (float, float)? zone, string kinds, float[] men, params float[][] ways) =>
+        new() { Name = name, Good = good, Bad = bad, Kinds = kinds, Zone = zone, Men = men, Ways = ways };
 
     // by FM's number (TacticalStyles). None for a blank tactic: it has no way of playing yet
     private static readonly Dictionary<int, Style> Styles = new()
     {
-        [0] = S("Control Possession", (45, 105), new float[] { 50, 118, 28, 104, 72, 104, 50, 84, 26, 66, 74, 66, 50, 46 },
+        [0] = S("Control Possession", "Keeps possession and dictates play", "Risky passes out of defence", (45, 105), "bbbb", new float[] { 50, 118, 28, 104, 72, 104, 50, 84, 26, 66, 74, 66, 50, 46 },
             new float[] { 50, 118, 28, 104 }, new float[] { 28, 104, 50, 84 }, new float[] { 50, 84, 74, 66 }, new float[] { 74, 66, 50, 46 }),
-        [1] = S("Gegenpress", (12, 62), new float[] { 50, 28, 26, 36, 74, 36, 38, 54, 62, 54, 50, 74 },
+        [1] = S("Gegenpress", "Wins the ball high up the pitch", "Very tiring for the players", (12, 62), "ppppp", new float[] { 50, 28, 26, 36, 74, 36, 38, 54, 62, 54, 50, 74 },
             new float[] { 50, 46, 50, 32 }, new float[] { 22, 58, 25, 41 }, new float[] { 78, 58, 75, 41 }, new float[] { 36, 72, 38, 59 }, new float[] { 64, 72, 62, 59 }),
-        [2] = S("Tiki-Taka", (30, 100), new float[] { 50, 100, 34, 88, 66, 88, 50, 74, 32, 60, 68, 60, 50, 44 },
+        [2] = S("Tiki-Taka", "Dominates possession", "Needs very high technical quality", (30, 100), "bbbbb", new float[] { 50, 100, 34, 88, 66, 88, 50, 74, 32, 60, 68, 60, 50, 44 },
             new float[] { 50, 100, 66, 88 }, new float[] { 66, 88, 50, 74 }, new float[] { 50, 74, 32, 60 }, new float[] { 32, 60, 50, 44 }, new float[] { 50, 44, 68, 60 }),
-        [3] = S("Vertical Tiki-Taka", (34, 116), new float[] { 50, 120, 40, 96, 60, 96, 44, 70, 56, 70, 50, 42 },
+        [3] = S("Vertical Tiki-Taka", "Quick combinations in the middle", "Can get congested in tight spaces", (34, 116), "bbbr", new float[] { 50, 120, 40, 96, 60, 96, 44, 70, 56, 70, 50, 42 },
             new float[] { 50, 120, 40, 96 }, new float[] { 40, 96, 56, 70 }, new float[] { 56, 70, 50, 44 }, new float[] { 50, 42, 50, 20 }),
-        [4] = S("Wing Play", null, new float[] { 14, 92, 86, 92, 50, 34, 38, 42 },
+        [4] = S("Wing Play", "Regular supply of crosses", "Weak against tall defences", null, "rrbb", new float[] { 14, 92, 86, 92, 50, 34, 38, 42 },
             new float[] { 14, 90, 14, 30 }, new float[] { 86, 90, 86, 30 }, new float[] { 16, 26, 23, 23, 30, 22, 37, 23, 44, 26 }, new float[] { 84, 26, 77, 23, 70, 22, 63, 23, 56, 26 }),
-        [5] = S("Route One", null, new float[] { 50, 132, 50, 38, 34, 46, 66, 46 },
+        [5] = S("Route One", "Quick pressure on the defence", "Relies on strong forwards", null, "brr", new float[] { 50, 132, 50, 38, 34, 46, 66, 46 },
             new float[] { 50, 128, 50, 46 }, new float[] { 34, 44, 30, 22 }, new float[] { 66, 44, 70, 22 }),
-        [6] = S("Fluid Counter-Attack", (92, 136), new float[] { 30, 122, 50, 126, 70, 122, 38, 104, 62, 104, 50, 84 },
+        [6] = S("Fluid Counter-Attack", "Unpredictable on the counter", "Weak against defensive teams", (92, 136), "rrb", new float[] { 30, 122, 50, 126, 70, 122, 38, 104, 62, 104, 50, 84 },
             new float[] { 38, 100, 29.5f, 84, 25, 68, 24, 52, 26, 36 }, new float[] { 62, 100, 70.5f, 84, 75, 68, 76, 52, 74, 36 }, new float[] { 50, 80, 53, 66, 54, 53, 53, 41, 50, 30 }),
-        [7] = S("Direct Counter-Attack", (92, 136), new float[] { 30, 122, 50, 126, 70, 122, 38, 104, 62, 104, 50, 76 },
+        [7] = S("Direct Counter-Attack", "Attacks with speed and directness", "Less possession", (92, 136), "br", new float[] { 30, 122, 50, 126, 70, 122, 38, 104, 62, 104, 50, 76 },
             new float[] { 38, 100, 62, 60 }, new float[] { 50, 72, 50, 28 }),
-        [8] = S("Catenaccio", (100, 140), new float[] { 50, 134, 26, 120, 42, 122, 58, 122, 74, 120, 36, 104, 64, 104, 50, 70 }, new float[] { 50, 66, 50, 34 }),
-        [9] = S("Park The Bus", (108, 143), new float[] { 20, 130, 35, 132, 50, 133, 65, 132, 80, 130, 22, 114, 38, 115, 54, 115, 70, 114, 50, 94 }),
+        [8] = S("Catenaccio", "Little space for the opponent", "Creates fewer chances", (100, 140), "r", new float[] { 50, 134, 26, 120, 42, 122, 58, 122, 74, 120, 36, 104, 64, 104, 50, 70 }, new float[] { 50, 66, 50, 34 }),
+        [9] = S("Park The Bus", "Hard to counter-attack", "Much less possession", (108, 143), "", new float[] { 20, 130, 35, 132, 50, 133, 65, 132, 80, 130, 22, 114, 38, 115, 54, 115, 70, 114, 50, 94 }),
     };
     internal static Style StyleOf(int id) => Styles.TryGetValue(id, out var s) ? s : null;
 
@@ -75,7 +77,7 @@ internal static class TacticSetupRule
         [40] = Men("4", "2", "", "3", 1), [41] = Men("5w", "", "2", "1", 2), [42] = Men("5", "1", "2", "", 2), [43] = Men("2", "", "w1", "w0", 3), [44] = Men("2", "", "w2", "w0", 2),
         [45] = Men("3", "", "2", "w0", 3), [46] = Men("3", "", "w1", "w0", 2), [47] = Men("5", "", "2", "", 3), [50] = Men("4", "1", "l2", "r0", 1), [51] = Men("4", "2", "", "w2", 0),
         [52] = Men("4", "1", "w1", "", 2), [53] = Men("4", "1", "r2", "l0", 1), [56] = Men("5w", "1", "3", "", 1), [57] = Men("5", "2", "w0", "", 1), [59] = Men("5w", "", "2", "2", 1),
-        [60] = Men("3", "1", "w2", "", 2), [61] = Men("5w", "", "2", "w0", 1), [62] = Men("4", "", "2", "2", 2), [64] = Men("5w", "2", "", "1", 2), [65] = Men("3", "2", "", "w2", 1),
+        [60] = Men("3", "1", "w2", "", 2), [61] = Men("5w", "", "2", "w0", 1), [62] = Men("4", "", "2", "2", 2), [63] = Men("3", "2", "w0", "", 3), [64] = Men("5w", "2", "", "1", 2), [65] = Men("3", "2", "", "w2", 1),
         [66] = Men("5", "2", "", "1", 2), [67] = Men("5", "2", "", "2", 1), [68] = Men("5", "2", "", "w0", 1), [69] = Men("5", "", "3", "", 2),
     };
     internal static IEnumerable<int> Numbers => Known.Keys;
@@ -160,6 +162,17 @@ internal static class TacticSetupRule
         for (int i = 0; i < o.Length; i++) if (got[i] < all.Count && Worth(all[got[i]], masks[i]) > -40) o[i] = all[got[i]];
         return o;
     }
+
+    // How a squad fits a formation: how many of its positions have somebody in them who plays there, and which have nobody. Three and more
+    // without anybody are the first two and how many others
+    internal static (int Natural, string Without) Fit(IReadOnlyList<Person> men, IReadOnlyList<int> masks)
+    {
+        var none = Enumerable.Range(0, masks.Count).Where(i => men[i] == null || (men[i].Can & Spots.Plain(masks[i])) == 0).OrderBy(i => Spots.Order(masks[i])).GroupBy(i => Spots.Name(masks[i])).ToList();
+        int all = none.Sum(g => g.Count()); var each = none.Select(g => g.Count() > 1 ? $"{g.Key} ({g.Count()})" : g.Key).ToList();
+        return (masks.Count - all, all == 0 ? "None" : each.Count <= 3 ? string.Join(", ", each) : $"{each[0]}, {each[1]} +{all - none[0].Count() - none[1].Count()}");
+    }
+    // How many of the eleven change position between the two
+    internal static int Moves(IReadOnlyList<int> with, IReadOnlyList<int> without) => Enumerable.Range(0, with.Count).Count(i => Spots.Name(with[i]) != Spots.Name(without[i]));
 
     // How many can play there, up to four
     internal const int MostDepth = 4;

@@ -569,6 +569,26 @@ def page_heading(ctx):
     t.save(); return f'{len(names)} names'
 
 
+@patch(GAMEWORLD, "Navigation: the name of a player, club or competition in the top bar has a panel of one width")
+def one_name_panel(ctx):
+    """Nathan, 25 Dec 15:59, on 0.32: "Can this not have the arrows move each time. The panel should be the same size irrespective of
+    length." The panel was as wide as the name, so FM's arrows (the next or previous player) and the tabs stood elsewhere after each
+    press. The row has the width now (.olr-nav-who, navigation.uss), on every page with these arrows whose name they change; the name
+    takes what its picture and the arrows leave of it (FM's own class), so the arrows are always at the panel's end"""
+    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
+    t = ctx.tree(SB); switch = t.named('ViewedEntityTypeSwitch') if t else []
+    if len(switch) != 1: print(f'SKIP: name panel: {len(switch)} of them'); return None
+    called = lambda r: (t.sd(t.refs[r]) or {'data': {}})['data'].get('name') or ''
+    found = []
+    for row in t.children(switch[0]):
+        kids = t.children(row); arrows = [k for r in kids for k in t.children(r) if called(k).endswith('QuickFlick')]
+        name = [r for r in kids if 'thematic-xs' in t.refs[r]['data']['m_Classes']]
+        if len(name) == len(arrows) == 1: found.append((row, name[0]))
+    if len(found) != 6: print(f'SKIP: name panel: {len(found)} kinds of page, not 6'); return None
+    for row, name in found: t.add_class(row, 'olr-nav-who'); t.add_class(name, 'base-template-grow')
+    t.save(); return '6 kinds of page'
+
+
 @patch(GAMEWORLD, "News: one heading, the top bar's")
 def news_home(ctx):
     """the page said "News Home" with a picture right under the top bar's "News". That line goes, and the header is as much lower

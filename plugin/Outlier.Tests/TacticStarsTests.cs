@@ -41,4 +41,19 @@ public class TacticStarsTests
         Assert.Equal("the same for 1 of 2 (FM has 4 not 3.5)", TacticStarsRule.Compare(new[] { (17.0, 17.0), (18.0, 17.0), (double.NaN, 17.0) }));
         Assert.Equal("no player has both", TacticStarsRule.Compare(new[] { (double.NaN, 17.0) }));
     }
+
+    // How it is found and taken away again is tried on TacticStars.cs itself, in tools/stars-bench
+    [Theory]
+    [InlineData(true, true, 1, true)]
+    [InlineData(true, true, 0.1f, false)]       // just scrolled into sight
+    [InlineData(false, true, 1, false)]         // FM has its own figure and is about to draw it
+    [InlineData(true, false, 1, false)]
+    public void AnEmptyCellIsFilledOnlyWhereFmHasNoFigure(bool missing, bool known, float empty, bool fills) => Assert.Equal(fills, TacticStarsRule.Fills(missing, known, empty));
+
+    [Fact]
+    public void AMarkersPartsAreLookedForUntilTheyAreThere()
+    {
+        float first = 0; for (int i = 0; i < 10; i++) first += TacticStarsRule.Wait(i);
+        Assert.InRange(first, 0.5f, 1.5f); Assert.Equal(3f, TacticStarsRule.Wait(10000));
+    }
 }

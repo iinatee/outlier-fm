@@ -320,6 +320,13 @@
     padding-right: 6px;            /* 14 with FM's own before the line */
 }
 
+/* a player, club, competition or nation: one width whatever the name, so the arrows at its end and the tabs after it stay where they
+   are from one to the next (Nathan, 25 Dec 15:59). Holds a picture (20), the arrows (18) and names of up to 140, which is about 25 letters;
+   the tabs of a player or a club still end before Search */
+.olr-nav-who {
+    width: 178px;
+}
+
 /* FM's narrow letters stand 2 above the middle of their line */
 #MainNavigationBar #MainTabText,
 #MainNavigationBar #ViewedEntityTypeSwitch .thematic-xs {
