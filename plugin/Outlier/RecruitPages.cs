@@ -490,9 +490,5 @@ internal static class RecruitPages
 
     private static void Position(string key) { V.Pos = key; V.Sel = ""; V.From = By.None; V.Against = 0; }
 
-    // ---- beside the pages' names in the list (Rail) ------------------------------------------------------------------------------------------
-
-    internal static string TargetsBeside() => _own?.F is { FoundIn: true } f && f.Found.Count is > 0 and var n ? n.ToString(Sheet.Inv) : null;
-    internal static string DealsBeside() => (_own?.F ?? _nobody) is { DealsIn: true } f && f.Deals.Count(d => d.Answer) is > 0 and var n ? $"{n} to answer" : null;
     internal static Recruiting Ours => _own?.F ?? _nobody;      // for the list's tooltips (RailRead)
 }
