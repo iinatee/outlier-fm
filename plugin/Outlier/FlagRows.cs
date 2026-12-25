@@ -23,7 +23,7 @@ internal static class FlagRows
     private static float _at, _since;
     private static string _sig;
     private static bool _broken;
-    private static int _notes;
+    private static int _notes, _cols = 1;
 
     public static void Notice(VisualElement e)
     {
@@ -82,6 +82,7 @@ internal static class FlagRows
         if (_wrapped != null) { try { _wrapped.style.flexDirection = StyleKeyword.Null; _wrapped.style.flexWrap = StyleKeyword.Null; } catch { } _wrapped = null; }
         if (all.Count == 0) return;
         var (cols, rows) = FlagRule.Lay(all.Select(q => (q.Name, q.Reason, q.Brief)).ToList(), wide, high);
+        _cols = cols;
         int deep = cols == 1 ? all.Count : cols == 2 ? (all.Count + 1) / 2 : 1;
         float space = FlagRule.Space(high, deep, cols == 1 ? rows.Sum(q => q.Lines) : deep);
         VisualElement list = null;
@@ -126,13 +127,21 @@ internal static class FlagRows
     private static Tip.Info Hint(VisualElement room, Vector2 local)
     {
         var at = room.LocalToWorld(local);
-        for (int i = 0; i < Shown.Count; i++)
+        // side by side, a row of FM's still reaches over those after it: the badge's own place counts, not how wide its row is
+        var places = new List<(float, float, float, float)>(Shown.Count); float under = room.worldBound.yMin;
+        foreach (var q in Shown)
         {
-            var l = Shown[i];
-            if (l.Row.panel == null || !l.Row.worldBound.Contains(at)) continue;
+            if (q.Row.panel == null) { places.Add((0, 0, 0, 0)); continue; }
+            var b = (_cols == 0 && q.Row.hierarchy.childCount > 0 ? q.Row.hierarchy[0] : q.Row).worldBound;
+            places.Add((b.xMin, b.yMin, b.xMax, b.yMax)); if (b.yMax > under) under = b.yMax;
+        }
+        int i = FlagRule.At(places, at.x, at.y);
+        if (i >= 0)
+        {
+            var l = Shown[i]; var all = room.worldBound; all.yMax = Mathf.Min(under, all.yMax);
             string note = l.Reason.TrimEnd('.') == l.Title || l.More.Count > 0 && l.More[0].Label == "Injury" && l.Reason.Contains(l.More[0].Value, StringComparison.OrdinalIgnoreCase) ? "" : l.Reason;
             if (note == "" && l.More.Count == 0) return null;
-            var tip = new Tip.Info { Rest = i.ToString(), Title = l.Title, Lead = note, Below = room.worldBound };
+            var tip = new Tip.Info { Rest = i.ToString(), Title = l.Title, Lead = note, Below = all };
             foreach (var (label, value) in l.More) tip.Row(label, value);
             return tip;
         }
