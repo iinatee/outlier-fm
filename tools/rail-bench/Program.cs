@@ -67,6 +67,37 @@ internal static class Program
     private static string Beside() => string.Join(", ", Buttons.SelectMany(b => _rail.Q(b, null).All().OfType<Label>().Where(l => l.Shown && l.text != "").Select(l => b + " " + l.text)));
     private static void Told(string what, bool there) => Is(Out.Lines.Any(l => l.Contains(what)) == there, $"the log {(there ? "has" : "hasn't")} \"{what}\": " + string.Join(" / ", Out.Lines.TakeLast(4)));
 
+    // The name in the top bar (BarName.cs) after a page has begun: FM's size, 12 here, or as small as it takes. FM makes the row of a kind
+    // when it first shows it; the stand-in for Unity takes 6.576 for a letter at 12
+    private static void Names()
+    {
+        var sw = E(E(_bar, "", "main-nav-secondary-bar"), "ViewedEntityTypeSwitch"); var heading = new TextElement { text = "A main page's name, however long it may be" }; heading.style.width = 50; E(sw, "BaseLayer").Add(heading);
+        TextElement Shown(string kind, string name, float room, float after = 0.1f)
+        {
+            Page(); Run(after); foreach (var k in sw.Kids) k.style.display = DisplayStyle.None;
+            var row = sw.Kids.FirstOrDefault(k => k.name == kind); TextElement te;
+            if (row == null) { row = E(sw, kind, "olr-nav-who"); row.style.flexDirection = FlexDirection.Row; te = new TextElement { name = kind + "Name" }; te.Classes.Add("thematic-xs"); te.style.width = room; te.style.height = 20; row.Add(te); }
+            else te = row.All().OfType<TextElement>().First();
+            row.style.display = DisplayStyle.Flex; te.text = name; Lay(); Run(after > 0.6f ? 0.3f : 0.04f); return te;
+        }
+        void Fits(TextElement te, bool full, string when)
+        {
+            float size = te.resolvedStyle.fontSize, wide = te.MeasureTextSize(te.text, 0, 0, 0, 0).x;
+            Is(size == 12 == full && wide <= te.Box.width, $"{when}: \"{te.text}\" at {size} takes {wide:0.#} of {te.Box.width}");
+        }
+        Fits(Shown("Player", "L. Hall", 160), true, "a short name");
+        Fits(Shown("Player", "V. Milosavljević", 160), true, "a longer one");
+        Fits(Shown("Player", "J. Vennegoor of Hesselink-Smit", 160), false, "one that is longer than its place");
+        Fits(Shown("Player", "J. Vennegoor of Hesselink-Smith Jnr", 160), false, "a still longer one after it");
+        Fits(Shown("Player", "L. Hall", 160), true, "a short one after a long one");
+        Fits(Shown("Nation", "Saint Vincent and The Grenadines", 140), false, "another kind of page");
+        Fits(Shown("Nation", "Malta", 140), true, "and a short one there");
+        Fits(Shown("Nation", "Saint Vincent and The Grenadines", 140, 2f), false, "a name that comes late");
+        Is(heading.resolvedStyle.fontSize == 12, "a main page's name is left alone");
+        Told("barname: \"Saint Vincent", true);
+        sw.hierarchy.parent.RemoveFromHierarchy();
+    }
+
     private static int Main()
     {
         BepInEx.Paths.ConfigPath = Directory.CreateTempSubdirectory("rail-bench").FullName;
@@ -80,6 +111,8 @@ internal static class Program
         Is(Beside() == "OlrMessagesButton 3", "only the unread messages stand beside a page's name: " + Beside());
         Menus.Mail = 0; Rail.Mailed(); Is(Beside() == "", "none unread, no pill: " + Beside());
         Menus.Mail = 4; Rail.Mailed(); Is(Beside() == "OlrMessagesButton 4", "a new message shows at once: " + Beside());
+
+        Names();
 
         // a new game: FM puts its bar up with its bookmarks in it and its pages' names not (0.30.0's log: "the list was filled after 23 looks")
         foreach (int rows in new[] { 0, 1, 2, 4, 9, 13 })

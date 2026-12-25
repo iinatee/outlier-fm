@@ -23,6 +23,18 @@ public class PitchFitTests
         Assert.Equal(size, PitchFit.Size(14f, size, need * size / 14f));                 // measured again at that size, it stays
     }
 
+    // the name in the top bar (BarName): 13 there, in the 140 that a picture and the arrows leave of its panel, or 160 without a picture
+    [Theory]
+    [InlineData(138f, 140f, 13f)]           // Wolverhampton Wanderers
+    [InlineData(117f, 160f, 13f)]           // J. Rothwell-Hutchinson
+    [InlineData(146f, 140f, 12.25f)]        // Saint Vincent and The Grenadines
+    [InlineData(220f, 140f, 8f)]            // a competition of about 40 letters
+    public void ALongNameInTheTopBarFitsItsPanel(float need, float room, float size)
+    {
+        Assert.Equal(size, PitchFit.Size(13f, 13f, need, room - 1f));
+        Assert.True(need * size / 13f <= room);
+    }
+
     [Fact]
     public void TheFullSizeComesBackForAShorterName() => Assert.Equal(14f, PitchFit.Size(14f, 9.75f, 40f * 9.75f / 14f));
 
