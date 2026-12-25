@@ -83,15 +83,17 @@ internal static class FlagRows
             var ts = title.style; ts.display = r.Title ? DisplayStyle.Flex : DisplayStyle.None; ts.height = FlagRule.RowH; ts.unityTextAlign = TextAnchor.MiddleLeft; ts.marginLeft = 0; ts.paddingLeft = 0;
             var say = First(w, "OlrFlagSays")?.TryCast<Label>();
             if (say == null) { say = KeyFindings.Lbl(w, "", FlagRule.Size, KeyFindings.Soft); say.name = "OlrFlagSays"; say.pickingMode = PickingMode.Ignore; }
-            var ss = say.style; ss.display = r.Text == "" ? DisplayStyle.None : DisplayStyle.Flex; ss.whiteSpace = WhiteSpace.Normal; ss.unityTextAlign = TextAnchor.UpperLeft; ss.flexShrink = 1; ss.minWidth = 0;
-            ss.flexGrow = r.Under ? 0 : 1; ss.flexBasis = r.Under ? StyleKeyword.Auto : 0; ss.marginLeft = r.Under ? 0 : FlagRule.Gap; ss.paddingTop = r.Under ? 0 : 2; ss.color = KeyFindings.Soft;
+            var ss = say.style; ss.display = r.Text == "" ? DisplayStyle.None : DisplayStyle.Flex; ss.whiteSpace = WhiteSpace.Normal; bool one = r.Under ? r.Lines == 2 : r.Lines == 1; ss.height = one ? FlagRule.RowH : StyleKeyword.Auto; ss.unityTextAlign = one ? TextAnchor.MiddleLeft : TextAnchor.UpperLeft; ss.flexShrink = 1; ss.minWidth = 0;
+            ss.flexGrow = r.Under ? 0 : 1; ss.flexBasis = r.Under ? StyleKeyword.Auto : 0; ss.marginLeft = r.Under ? 0 : FlagRule.Gap; ss.paddingTop = r.Under || one ? 0 : 1; ss.color = KeyFindings.Soft;
             if (say.text != r.Text) say.text = r.Text;
             Shown.Add(new Line { Row = row, Title = ProConRule.Plain(name), Reason = FlagRule.Whole(reason), Whole = r.Whole });
             list ??= Holder(row, all.Count > 1 ? all[1].Words.hierarchy.parent : null);
             // more of them than there are lines: two beside each other, or only the badges
             for (var c = row.hierarchy.parent; cols != 1 && c != null && list != null && c.Pointer != list.Pointer; c = c.hierarchy.parent)
             {
-                Moved.Add((c, c.style.width)); c.style.width = cols == 2 ? Length.Percent(50) : new StyleLength(FlagRule.Badge);
+                // FM's own list, scroll view and item in each of its rows are as wide as that row
+                Moved.Add((c, c.style.width)); bool whole = c.hierarchy.parent.Pointer != list.Pointer;
+                c.style.width = whole ? Length.Percent(100) : cols == 2 ? Length.Percent(50) : new StyleLength(FlagRule.Badge);
             }
         }
         if (list != null && cols != 1) { list.style.flexDirection = FlexDirection.Row; list.style.flexWrap = Wrap.Wrap; _wrapped = list; }
