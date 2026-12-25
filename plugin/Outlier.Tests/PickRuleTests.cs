@@ -47,6 +47,32 @@ public class PickRuleTests
         Assert.Equal(-1, PickRule.Confirm(new[] { "Yes", "No" })); Assert.Equal(-1, PickRule.Confirm(new string[0]));
     }
 
+    [Theory]
+    [InlineData("NewsResponseOptionalButtons", true)]
+    [InlineData("NewsResponseRequiredActions", true)]
+    [InlineData("NewsResponseAdviceActions", true)]
+    [InlineData("SIButton", false)]          // the button round the whole panel
+    [InlineData("SenderFrame", false)]
+    [InlineData(null, false)]
+    public void Only_FMs_answers_count(string name, bool yes) => Assert.Equal(yes, PickRule.Answers(name));
+
+    [Theory]
+    [InlineData("GK", 0)]
+    [InlineData("D (C)", 1)]
+    [InlineData("WB (L)", 1)]
+    [InlineData("DM", 2)]
+    [InlineData("M (C)", 2)]
+    [InlineData("AM (R)", 3)]
+    [InlineData("ST (C)", 4)]
+    [InlineData("S3", -1)]
+    [InlineData("Pick", -1)]
+    [InlineData("", -1)]
+    [InlineData(null, -1)]
+    public void A_place_has_its_positions_colour(string said, int line) => Assert.Equal(line, PickRule.Line(said));
+
+    [Fact]
+    public void The_colours_differ() => Assert.Equal(5, PickRule.Colours.Distinct().Count());
+
     [Fact]
     public void Confirm_waits_for_the_player_whose_Pick_it_was()
     {

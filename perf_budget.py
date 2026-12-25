@@ -102,7 +102,7 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
             'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
-            'PlayerSelectionCard': 80,        # picking a player as one page: the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
+            'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (Nathan 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 

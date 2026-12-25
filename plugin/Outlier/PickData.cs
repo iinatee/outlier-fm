@@ -18,15 +18,11 @@ internal static class PickData
 
     private static VisualElement _top, _host, _keys, _panel;
     private static UnityEngine.UIElements.Label _note;
-    private static TypedValue _player;
-    private static float[] _values;
-    private static OtherLeagues.Whose _whose;
+    private static PickMen.Man _man; private static TextElement _named; private static VisualElement _old;
     private static bool _settled;
-    private static int _asked, _got, _errors, _lines, _mask, _drawn;
+    private static int _errors, _lines, _mask;
     private static double _role; private static bool _with;
-    private static float _since, _next, _look, _from;
-    private static readonly Still Quiet = new();
-    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Handles = new();
+    private static float _since, _next, _look, _from, _soon;
     private static readonly List<object> Keep = new();
 
     internal static void Opened(VisualElement card) { Close(); _top = card; _next = _look = 0; _from = Time.realtimeSinceStartup; }
@@ -34,14 +30,9 @@ internal static class PickData
     // the pizza is there, or it is known that none comes, or nobody is selected: the pop-up waits no longer
     internal static bool Ready => _errors > 3 || _top == null || _settled || _note != null || Time.realtimeSinceStartup - _from > 0.6f;
 
-    internal static void Close() { Drop(); if (_keys != null) Seen(_keys, true); _top = _host = _keys = null; }
+    internal static void Close() { Drop(); if (_keys != null) Seen(_keys, true); _top = _host = _keys = null; _named = null; _mask = 0; _role = 0; }
 
-    private static void Drop()
-    {
-        try { _panel?.RemoveFromHierarchy(); _note?.RemoveFromHierarchy(); } catch { }
-        Fm.Release(Handles); Keep.Clear();
-        _panel = null; _note = null; _player = null; _values = null; _settled = false;
-    }
+    private static void Drop() { Away(); _man = null; _settled = false; }
 
     internal static void Tick(float now)
     {
@@ -50,97 +41,87 @@ internal static class PickData
         catch (Exception e) { if (_errors++ < 3) Out.Line("pickdata: " + Settings.FirstLine(e.Message)); Close(); }
     }
 
+    // somebody is about to be selected: look at every frame for a moment
+    internal static void Soon(float now) => _soon = now + 1f;
+
     private static void Look(float now)
     {
-        _next = _settled ? now + Every : now;
+        _next = now < _soon || !_settled ? now : now + Every;
         if (_host == null || _host.panel == null)
         {
             // FM makes that side once somebody is selected
-            Drop(); _next = now + 0.05f; _host = _top.Q("OlrPickData", (string)null); _keys = _host?.Q("OlrPickKeys", (string)null);
+            Drop(); _next = now + 0.03f; _host = _top.Q("OlrPickData", (string)null); _keys = _host?.Q("OlrPickKeys", (string)null); _named = null;
             if (_host == null) return;
             Seen(_keys, false);
         }
+        var stop = _top.hierarchy.parent;
         if (now >= _look)
         {
             _look = now + Every;
-            var stop = _top.hierarchy.parent;
-            var p = Fm.Rewrap(Fm.Context(_host, "person", out _, true, stop));
-            if (p == null) { if (_player != null) { Drop(); Seen(_keys, false); } return; }
             var at = Fm.Context(_host, "positionmask", out _, true, stop); double n = ClubAsk.Number(at);
             int mask = !double.IsNaN(n) ? (int)n : at == null ? 0 : Spots.Mask(ClubAsk.Str(at));
             double role = Fm.Num(Fm.Context(_host, "role", out _, true, stop)) ?? 0;
             bool with = ClubAsk.Yes(Fm.Context(_host, "inpossession", out _, true, stop));
-            bool other = mask != _mask || role != _role || with != _with; _mask = mask; _role = role; _with = with;
-            if (_player == null || !PickPlayer.Same(p, _player)) { Drop(); Seen(_keys, false); _player = p; Ask(p, now); return; }
-            if (other && _settled) { Unsettle(); }
+            if (mask != _mask || role != _role || with != _with) { _mask = mask; _role = role; _with = with; Unsettle(); }
+            if (League.For(_mask) is { } to) PickList.For(to, PickRule.Set(_role, _with, to.Short));
         }
-        if (_values == null || _settled) return;
+        if (_named == null || _named.panel == null) _named = Name(_top.Q("OlrPickNamed", (string)null));
+        string name = _named == null ? "" : Fm.Text(_named.text ?? "").Trim();
+        if (name == "") { if (_man != null) { Drop(); Seen(_keys, false); } return; }
+        if (_man == null || name != _man.Name || now < _soon && !_man.Ours)
+        {
+            var man = PickMen.Of(name, () => Fm.Rewrap(Fm.Context(_host, "person", out _, true, stop)));
+            if (man == null) return;
+            if (man != _man) { Unsettle(); _man = man; _since = now; }
+        }
+        if (_settled) return;
         if (!League.Ready) { Attributes("Statistics once the league has been read", false); return; }
-        if (!(_got >= _asked || ScoreRule.Had(_values) || Quiet.Look(_got, now) && _got > 0 || now - _since > 1.5f)) return;
-        var t = League.For(_mask) ?? Hover.Template(_values);
+        if (!PickMen.Come(_man, now)) { if (now - _since > 0.4f) Attributes("Reading statistics", false); return; }
+        var t = League.For(_mask) ?? Hover.Template(_man.Values);
         if (t == null) { Attributes("No statistics", true); return; }
-        float mins = _values[League.Measures.Length + 1];
-        if (!(mins >= League.MinMinutes)) { Attributes($"Statistics after {League.MinMinutes} minutes", true); return; }
-        var pool = OtherLeagues.For(_whose, t);
-        if (pool == null) { if (now - _since > 0.3f) Attributes(OtherLeagues.Reading(_whose, t), false); return; }
+        if (!(_man.Minutes >= League.MinMinutes)) { Attributes($"Statistics after {League.MinMinutes} minutes", true); return; }
+        var pool = PickMen.Pool(_man, t);
+        if (pool == null) { if (now - _since > 0.3f) Attributes(OtherLeagues.Reading(_man.Whose, t), false); return; }
         if (!(_host.contentRect.height > 60f)) { if (now - _since > 3f) Attributes("", true); return; }
-        Fm.Release(Handles);
         Build(t, pool);
     }
 
-    private static void Unsettle()
+    private static TextElement Name(VisualElement e)
     {
-        try { _panel?.RemoveFromHierarchy(); _note?.RemoveFromHierarchy(); } catch { }
-        _panel = null; _note = null; Keep.Clear(); _settled = false;
+        if (e == null) return null;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (e.hierarchy[i].TryCast<TextElement>() is { } t) return t;
+        return null;
     }
 
-    private static void Seen(VisualElement e, bool yes) { try { if (e != null) e.style.visibility = yes ? StyleKeyword.Null : Visibility.Hidden; } catch { } }
+    // what is drawn stays until what replaces it is ready, in the same frame wherever the figures are here already
+    private static void Unsettle() { _settled = false; _old = _panel ?? _old; _panel = null; try { _note?.RemoveFromHierarchy(); } catch { } _note = null; }
+    private static void Away() { try { _old?.RemoveFromHierarchy(); _panel?.RemoveFromHierarchy(); _note?.RemoveFromHierarchy(); } catch { } _old = _panel = null; _note = null; Keep.Clear(); }
+
+    // not only unseen: the chart's names see to their own visibility, and stood over the pizza's in 0.34
+    private static void Seen(VisualElement e, bool yes) { try { if (e != null) e.style.display = yes ? StyleKeyword.Null : DisplayStyle.None; } catch { } }
 
     // the attributes the role asks for, and why there are no figures. last: it stays so for this player
     private static void Attributes(string why, bool last)
     {
-        if (last) { _settled = true; Fm.Release(Handles); }
+        if (last) _settled = true;
         if (_note != null) { if (_note.text != why) _note.text = why; return; }
+        Away();
         Seen(_keys, true);
         _note = KeyFindings.Lbl(_host, why, 12f, KeyFindings.Muted);
-        var s = _note.style; s.position = Position.Absolute; s.right = 0; s.top = 8; s.whiteSpace = WhiteSpace.NoWrap;
-    }
-
-    private static void Ask(TypedValue player, float now)
-    {
-        var vals = new float[League.Fields.Length];
-        for (int i = 0; i < vals.Length; i++) vals[i] = float.NaN;
-        _values = vals; _asked = _got = 0; _since = now; Quiet.Clear();
-        _whose = OtherLeagues.Ask(player, Handles);
-        League.Asks(vals, (fi, what) =>
-        {
-            _asked++;
-            try
-            {
-                Handles.Add(Fm.Request(player, what, v =>
-                {
-                    if (!float.IsNaN(vals[fi])) return;
-                    if (ReferenceEquals(vals, _values)) _got++;
-                    vals[fi] = (float)(Fm.Num(v) ?? double.NaN);
-                    if (float.IsNaN(vals[fi])) vals[fi] = float.NegativeInfinity;
-                }));
-            }
-            catch { _got++; }
-        });
+        var s = _note.style; s.position = Position.Absolute; s.right = 12; s.top = 9; s.whiteSpace = WhiteSpace.NoWrap;
     }
 
     private static void Build(League.Template t, PeerPool pool)
     {
-        var values = League.Trusted(_values);
+        var values = _man.Values;
         string set = PickRule.Set(_role, _with, t.Short);
-        var w = set == t.Short ? t : League.Roles.FirstOrDefault(r => r.Short == set) ?? new League.Template { Name = set == "SS" ? "Second striker" : t.Name, Short = set, W = t.W };
+        var w = PickMen.Shares(set, t);
         var rows = PickRule.Measures(set).Select(i => (I: i, League.Measures[i].Label, V: values[i], P: League.Pct(t, i, values[i], pool))).ToList();
         if (rows.Count(r => r.P != null) < 3) { Attributes("No statistics for this position", true); return; }      // a goalkeeper up front
         BlackBox.Made("pickdata");
-        try { _note?.RemoveFromHierarchy(); } catch { }
-        _note = null; Seen(_keys, false); _settled = true;
+        Away(); Seen(_keys, false); _settled = true;
         _panel = new VisualElement { name = "olr-pick-data", pickingMode = PickingMode.Ignore };
-        var s = _panel.style; s.position = Position.Absolute; s.left = 0; s.right = 0; s.top = 6; s.bottom = 0;
+        var s = _panel.style; s.position = Position.Absolute; s.left = 12; s.right = 12; s.top = 4; s.bottom = 2;
         _host.Add(_panel);
 
         var head = KeyFindings.Row(_panel); head.pickingMode = PickingMode.Ignore; head.style.alignItems = Align.Center; head.style.height = Head; head.style.flexShrink = 0;
@@ -163,7 +144,6 @@ internal static class PickData
         string among = $"Percentiles among {peers} {Guards.Group(t.Short, peers)}", whole = $"{among}, {pool.League}";
         var foot = KeyFindings.Lbl(_panel, string.IsNullOrEmpty(pool.League) || Sheet.Wide(whole, 11f) > wide ? among : whole, 11f, KeyFindings.Muted);
         foot.style.height = Foot; foot.style.flexShrink = 0; foot.style.unityTextAlign = TextAnchor.MiddleCenter; foot.style.whiteSpace = WhiteSpace.NoWrap;
-        if (_drawn++ > 0) Fade.In(_panel, 0.1f, 0f);
-        if (_lines++ < 12) Out.Line($"pickdata: position {_mask} ({t.Short}), role {_role:0} {(_with ? "in" : "out of")} possession, as {set}; {_got}/{_asked} values, {rows.Count(x => x.P != null)} of {rows.Count} ranked, box {wide:0} x {high:0}, pizza {r:0}");
+        if (_lines++ < 12) Out.Line($"pickdata: position {_mask} ({t.Short}), role {_role:0} {(_with ? "in" : "out of")} possession, as {set}; {(_man.Ours ? "the squad's figures" : $"{_man.Got}/{_man.Asked} values")} in {(Time.realtimeSinceStartup - _since) * 1000:0} ms, {rows.Count(x => x.P != null)} of {rows.Count} ranked, box {wide:0} x {high:0}, pizza {r:0}");
     }
 }
