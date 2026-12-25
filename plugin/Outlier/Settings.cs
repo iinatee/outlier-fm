@@ -248,7 +248,7 @@ internal static class Settings
         var all = new[]
         {
             One(Display.Numbers, "How an attribute is shown in lists and on the player page"),
-            One(Display.Rows, "The height of the rows in FM's large tables"),
+            One(Display.Rows, "The height of the rows in FM's tables"),
             One(Display.Behind, "The page behind the panels; fade: a light in your club's colour"),
             One(Display.Motion, "Fades and small animations between screens; [Views] Transitions = false switches them off as well"),
             One(Display.MenuRate, "Frames a second in FM's menus, in place of FM's own Frame Rate setting; never more than the monitor shows. [Views] FrameRate = false: FM's own"),

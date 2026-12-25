@@ -345,7 +345,7 @@ internal static class PrefPlan
         const float slim = 50;
         var g = new Grid(page, 0, y, w, h - slim - Gap, 2, 1);
         var a = g.Next("numbers", "Attribute numbers", "How an attribute is shown in lists and on the player page"); Numbers(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Numbers, "numbers");
-        a = g.Next("rows", "Table rows", "Row height in large tables"); Rows(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Rows, "rows");
+        a = g.Next("rows", "Table rows", "Row height in tables on every page"); Rows(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Rows, "rows");
         a = g.Next("motion", "Movement", "Fades and small animations between screens"); Motion(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Motion, "motion");
         a = g.Next("screens", "Outlier screens", "Outlier or FM version, screen by screen"); Groups(a.Pic, a.W, a.H, s); Button(a.T, In, a.Foot, a.W, 34, "Choose screens", "screens");
         // no picture and no line of its own (Nathan 25 Dec 2026 19:31: "They don't need to be so big. People know what a frame rate does")
@@ -368,8 +368,10 @@ internal static class PrefPlan
         {
             int v = new[] { 17, 12, 6 }[i]; uint ink = Theme.Raw(r.Plain(r.Step(v))); float x = Whole(c * cw + (cw - 34) / 2), y = y0 + i * row;
             var b = t.Add(new Bx { X = x, Y = y + 1, W = 34, H = row - 3, Fill = c == 1 ? ink : null, Round = 4 });
-            T(b, 0, Whole((row - 3 - 20) / 2) - (c == 2 ? 2 : 0), 34, v.ToString(Inv), 14, c == 1 ? Olr.OnFill : ink, true, 0);
-            if (c == 2) b.Add(new Bx { Y = row - 6, W = 34 * v / 20f, H = 3, Fill = ink });
+            T(b, c == 2 ? 4 : 0, Whole((row - 3 - 20) / 2), c == 2 ? 30 : 34, v.ToString(Inv), 14, c == 1 ? Olr.OnFill : ink, true, 0);
+            if (c != 2) continue;
+            float top = Whole((row - 3 - 14) / 2), high = Whole(14 * v / 20f);      // as NumLook's
+            b.Add(new Bx { X = 2, Y = top, W = 3, H = 14, Fill = Olr.Rule }); b.Add(new Bx { X = 2, Y = top + 14 - high, W = 3, H = high, Fill = ink });
         }
     }
 

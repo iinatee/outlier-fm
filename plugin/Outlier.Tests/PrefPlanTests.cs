@@ -29,9 +29,9 @@ public class PrefPlanTests : IDisposable
     }
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 
-    // FM's window at 21:9 and 16:9 (1298 x 580 on Nathan's), larger, and the least it is drawn in
+    // FM's window at 21:9 and 16:9 (1320 x 651 on Nathan's), larger, and the least it is drawn in
     [Theory]
-    [InlineData(1298, 580)] [InlineData(1120, 540)] [InlineData(1800, 760)] [InlineData(960, 470)] [InlineData(700, 336)]
+    [InlineData(1320, 651)] [InlineData(1120, 540)] [InlineData(1800, 760)] [InlineData(960, 470)] [InlineData(700, 336)]
     public void Everything_is_inside_and_no_line_is_cut(float w, float h)
     {
         var bad = new List<string>(); void Need(bool ok, string what) { if (!ok) bad.Add(what); }
@@ -56,12 +56,12 @@ public class PrefPlanTests : IDisposable
     [Fact]
     public void Nine_themes_and_every_setting_can_be_clicked()
     {
-        var plain = All(PrefPlan.Make(1298, 580, new())).Where(b => b.Do != null).Select(b => b.Do).ToList();
+        var plain = All(PrefPlan.Make(1320, 651, new())).Where(b => b.Do != null).Select(b => b.Do).ToList();
         Assert.Equal(Theme.All.Select(t => t.Key).Where(t => t != Theme.Choice).OrderBy(t => t), plain.Where(d => d.StartsWith("theme:")).Select(d => d[6..]).OrderBy(t => t));
         foreach (string d in new[] { "bar:club", "tint:yours", "tint:screen", "pitch:grass", "accent:blue", "behind:fade", "slots:save", "slot:0", "page:1", "page:2", "reset" }) Assert.Contains(d, plain);
         Assert.Equal(plain.Count - 1, plain.Distinct().Count());        // "Own colour" begins with Blue, which is one of the colours too
         // whatever is said is something PrefPage does
-        var said = States().SelectMany(s => All(PrefPlan.Make(1298, 580, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
+        var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
         Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[012]|(menurate|matchrate):(60|120|144|180)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:[a-z]+|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slots:(load|save|clear)|slot:[0-2]|screens|screen:[A-Za-z]+)$", d));
     }
 
@@ -69,7 +69,7 @@ public class PrefPlanTests : IDisposable
     [Fact]
     public void Colours_are_with_the_colours_and_display_with_display()
     {
-        var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1298, 580, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
+        var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1320, 651, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
         Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "slots", "theme", "tint" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
         Assert.Equal(new[] { "matchrate", "menurate", "motion", "numbers", "rows", "screens" }, on[2]);
@@ -80,7 +80,7 @@ public class PrefPlanTests : IDisposable
     public void A_limit_that_cannot_move_has_no_button()
     {
         while (A.Limit(7, -1)) { }
-        var limits = All(PrefPlan.Make(1298, 580, new() { Page = PrefPlan.Rating })).Where(b => b.Do != null && b.Do.StartsWith("limit:")).Select(b => b.Do).ToList();
+        var limits = All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Rating })).Where(b => b.Do != null && b.Do.StartsWith("limit:")).Select(b => b.Do).ToList();
         for (int i = 1; i < 8; i++) foreach (int by in new[] { -1, 1 }) Assert.Equal(A.CanLimit(i, by), limits.Contains($"limit:{i}:{by}"));
         Assert.DoesNotContain("limit:7:-1", limits);
     }

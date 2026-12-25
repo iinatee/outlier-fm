@@ -82,6 +82,15 @@
 .olr-grid-12 { left: 50%; top: 50%; background-image: url("assets/olr-grid-12.png"); }
 .olr-grid-13 { left: 75%; top: 50%; background-image: url("assets/olr-grid-13.png"); }
 
+/* FM's purple picture behind its windows and dialogs */
+.figma-base-card-modal-surface.figma-base-card-modal-surface.figma-base-card-modal-surface,
+.figma-base-card-modal-surface .figma-base-card-template-inner-frame.figma-base-card-template-inner-frame,
+.notifications-modal-dialog-default-default.notifications-modal-dialog-default-default.notifications-modal-dialog-default-default,
+.notifications-modal-large-default-default.notifications-modal-large-default-default.notifications-modal-large-default-default,
+.panel-load-game-style-bar.panel-load-game-style-bar.panel-load-game-style-bar {
+    background-image: none;
+}
+
 /* ---- Header slate; the club's title-bar colour stays as a 3px bottom stripe. */
 #MainNav {
     background-color: var(--olr-raised);

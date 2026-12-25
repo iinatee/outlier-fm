@@ -796,3 +796,14 @@
 
 /* Player Database, our views: the two cells FM writes a size smaller than the rest of the row (OwnColumns.cs marks them) */
 .olr-cell-up .body-sm.body-sm { font-size: 14px; }
+
+/* Compact and Tall rows (TableRows.cs) */
+.olr-low-24 > .virtualised-list__item.virtualised-list__item { max-height: 24px; }
+.olr-low-27 > .virtualised-list__item.virtualised-list__item { max-height: 27px; }
+.olr-low-30 > .virtualised-list__item.virtualised-list__item { max-height: 30px; }
+.olr-low-36 > .virtualised-list__item.virtualised-list__item { max-height: 36px; }
+.olr-low-44 > .virtualised-list__item.virtualised-list__item { max-height: 44px; }
+.olr-high-30 > .virtualised-list__item.virtualised-list__item { min-height: 30px; }
+.olr-high-35 > .virtualised-list__item.virtualised-list__item { min-height: 35px; }
+.olr-high-45 > .virtualised-list__item.virtualised-list__item { min-height: 45px; }
+.olr-high-60 > .virtualised-list__item.virtualised-list__item { min-height: 60px; }

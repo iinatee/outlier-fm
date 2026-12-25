@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 335_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 336_000,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -41,6 +41,7 @@ BUDGET = {
                                       # colour themes in one sheet, which only the root element is ever checked against; after 0.32: 322 KB,
                                       # the seven colour sets, five accents, pitch and background choices: the root's classes too; after 0.34: 334 KB,
                                       # the positions' colours in each theme, 15 variables more in classes only the root has, one of them at a time)
+                                      # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
     'selectors_total': 1_660,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity

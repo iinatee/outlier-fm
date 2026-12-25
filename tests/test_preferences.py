@@ -15,20 +15,28 @@ MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
-    # Data Language is FM's only window outside it with one of the changed rows
-    assert len(MINE) == 43 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: the switch in Data Language']
+    # Data Language is FM's only window outside it with one of the changed rows, and the window's size stands with FM's layouts
+    assert len(MINE) == 44 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
 def test_each_template_is_set_out_once():
     # a second patch of the same template would start its new elements at other numbers, but box it twice
     given = [fn.template for _, _, fn in MINE if hasattr(fn, 'template')]
-    assert len(given) == len(set(given)) == len(MINE) - 2
+    assert len(given) == len(set(given)) == len(MINE) - 3
 
 
 def test_every_class_has_a_rule_and_every_rule_is_used():
     rules = re.sub(r'/\*.*?\*/', '', read('skin', 'outlier', 'styles', 'tactics.uss'), flags=re.S)
-    assert set(re.findall(r"'(olr-pref-[a-z-]*)'", CODE)) == set(re.findall(r'\.(olr-pref-[a-z-]*)', rules)) == {'olr-pref-item', 'olr-pref-word'}
+    assert set(re.findall(r"'(olr-pref-[a-z-]*)'", CODE)) == set(re.findall(r'\.(olr-pref-[a-z-]*)', rules)) == {'olr-pref-item', 'olr-pref-word', 'olr-pref-short'}
+
+
+def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
+    # without it, or with its tab off, FM's own is the only one there is
+    sheet, page = read('skin', 'outlier', 'styles', 'tactics.uss'), read('plugin', 'Outlier', 'PrefPage.cs')
+    for what in re.findall(r"replaced\(p, .*, '(\w+)'\)", CODE):
+        assert f'.olr-own-{what} .olr-fm-{what}' in sheet and f'"olr-own-{what}"' in page
+    assert len(re.findall(r"replaced\(p, .*, '", CODE)) == 2
 
 
 def test_no_colour_is_fixed():
@@ -37,11 +45,40 @@ def test_no_colour_is_fixed():
     assert pr.LINE[3] < 0.1 and len(re.findall(r'_color\s*=', CODE)) == 2
 
 
-def test_the_right_side_of_quick_fits_the_window():
-    # three boxes in the 580 there are at 21:9: 9 rows, 7 of them with a line under the name, one of those with two (sizes: 14 and 12, FM's lines are 1.533 as high)
-    name, about, over = 14 * 1.533, 12 * 1.533, 2 * 3 + 1
-    rows = 3 * max(pr.ROW, name + over) + 6 * (name + about + over) + 2 * about
-    assert 3 * (pr.HEAD + 1) + 2 * pr.GAP + rows <= 580
+def test_the_window_fits_every_screen_and_quick_fits_the_window():
+    # FM's cells are 82, less one gap; its header and buttons take some 115, and a screen always has 945
+    high = pr.WINDOW[1] * 83 - 12
+    assert high + 128 <= 945 and pr.WINDOW[0] * 83 <= 1680 * 0.85
+    # three boxes at the right: 9 rows, 7 of them with a line under the name, one of those with two (sizes: 14 and 12, FM's lines are 1.533 as high), at FM's larger text
+    for text in (1, 1.2):
+        name, about, over = 14 * 1.533 * text, 12 * 1.533 * text, 2 * 3 + 1
+        rows = 3 * max(pr.ROW, name + over) + 6 * (name + about + over) + 2 * about
+        assert 3 * (pr.HEAD * text + 1) + 2 * pr.GAP + rows <= high
+
+
+class Layout:
+    def __init__(self, tt): self.tt = tt; self.saved = None
+    def read_typetree(self): return self.tt
+    def save_typetree(self, tt): self.saved = tt
+
+
+def layouts(size=(12, 6)):
+    at = lambda: dict(zip('xy', size))
+    objs = {}
+    for g, d in (('QuickPreferencesFMMenuCardGridComposition', 'QuickPreferencesBlockDescriptionFM'), ('AllPreferencesOverviewPreferencesFMMenuCardGridComposition', 'DetailedPreferencesBlockDescription')):
+        objs[g] = Layout({'m_gridComponents': [{'m_location': {'x': 0, 'y': 0, 'width': size[0], 'height': size[1]}, 'm_gridElementConfigs': [{'Size': at()}], 'm_minSize': at(), 'm_maxSize': at()}]})
+        objs[d] = Layout({'<Configurations>k__BackingField': [{'Size': at()}]})
+    return type('Ctx', (), {'objs': objs})()
+
+
+def test_the_window_gets_its_size_and_another_one_of_fms_stops_the_build():
+    ctx = layouts(); pr.window_size(ctx)
+    for o in ctx.objs.values():
+        assert o.saved is o.tt and "'x': 12" not in str(o.tt) and "'width': 12" not in str(o.tt)
+    ctx = layouts((10, 6))
+    try: pr.window_size(ctx)
+    except pr.Unexpected: assert all(o.saved is None for o in ctx.objs.values())
+    else: raise AssertionError('another size was taken')
 
 
 class Tree:

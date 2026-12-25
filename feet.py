@@ -30,7 +30,7 @@ PLAIN = ('global-text-primary',)                    # a colour of the word's own
 def _number(t, src, text, parent, uid, path, classes=()):
     """the foot's number, dressed as FM's attribute badge is, last in parent. src: a tree with FM's class-by-value element;
     text: (tree, rid) of a text bound to a path"""
-    box = _bare(t, src, _only(src.named('unavilablePlayerStyle'), 'class by value'), parent, uid, list(classes), 'OlrFootNumber')
+    box = _bare(t, src, _only(src.named('unavilablePlayerStyle'), 'class by value'), parent, uid, [*classes, 'olr-foot-number'], 'OlrFootNumber')      # the class: NumLook.cs finds it by it
     _data(t, box)['BindFunction']['m_inputs']['m_variable']['m_argumentBytes'] = list(
         b'\x06' + arg(KEY_T, b'\x00') + asset_arg(ATTRIBUTES) + arg(STR_T, b'\x01' + vs(b'ColourColumn')) + arg(BOOL_T, b'\x01')
         + path_vf_arg(path) + arg(BOOL_T, b'\x00'))

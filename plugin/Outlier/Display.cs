@@ -41,9 +41,23 @@ internal static class Display
     // ---- table rows ----------------------------------------------------------------------------------------------------------------
     // FM's own height of a row (it has one for a mouse and one for a controller), made lower or higher. Rows FM made for a picture (faces in
     // two lines) and lists of a few big cards are no table rows; so low that the words touch, none becomes.
-    internal const float LeastRow = 24, MostRow = 60;
-    internal static float RowOf(float fm) => fm is < LeastRow or > MostRow || float.IsNaN(fm) ? fm
-        : Rows.Now switch { "compact" => Math.Max(LeastRow, (float)Math.Round(fm * 0.84f)), "tall" => (float)Math.Round(fm * 1.25f), _ => fm };
+    internal const float LeastRow = 24, SmallRow = 20, MostRow = 60;
+    internal static float RowOf(float fm) => fm is < SmallRow or > MostRow || float.IsNaN(fm) ? fm
+        : Rows.Now switch { "compact" => Math.Min(fm, Math.Max(LeastRow, (float)Math.Round(fm * 0.84f))), "tall" => (float)Math.Round(fm * 1.25f), _ => fm };
+
+    // Where FM has no number for a table's rows, and each is as high as what is in it (Squad): a class of ours for the nearest step (rework.uss),
+    // as the most a row may have or the least. fm: how high the row is without it. Null: left as it is
+    internal static readonly int[] LowSteps = { 24, 27, 30, 36, 44 }, HighSteps = { 30, 35, 45, 60 };
+    internal const string LowRow = "olr-low-", HighRow = "olr-high-";
+    internal static string RowClass(float fm)
+    {
+        float to = RowOf(fm); if (to == fm || float.IsNaN(to)) return null;
+        bool low = to < fm; int at = (low ? LowSteps : HighSteps).OrderBy(n => Math.Abs(n - to)).First();
+        return low ? at < fm ? LowRow + at : null : at > fm ? HighRow + at : null;
+    }
+
+    // The height most of them have (the lowest of those as many have), 0 without any
+    internal static float Usual(IEnumerable<float> heights) => heights.GroupBy(h => h).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => g.Key).FirstOrDefault();
 
     // how long a fade takes, of its usual time
     internal static float Pace => Motion.Is("less") ? 0.5f : 1;
