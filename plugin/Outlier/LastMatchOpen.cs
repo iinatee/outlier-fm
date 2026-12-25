@@ -234,8 +234,8 @@ internal static class LastMatchOpen
             var made = _making.IsFaulted ? new OpenedMap(null, null, "") : _making.Result; Maps.Add((_makes, made)); if (Maps.Count > 8) Maps.RemoveAt(0); _making = null;
             if (_makes == key) { coming = false; return made; }
         }
-        int across = side.Plan.Across, along = side.Plan.Along; bool turned = side.Plan.Turned, ours = home == _of.OursHome; var copy = (byte[][])grids.Clone(); _makes = key;
-        _making = Task.Run(() => LastMatchCard.MapOf(copy, only, across, along, turned, rgb, ours, key));
+        int across = side.Plan.Across, along = side.Plan.Along; bool turned = side.Plan.Turned, ours = home == _of.OursHome; var copy = (byte[][])grids.Clone(); var whole = (byte[][])side.Phases[0].Grids?.Clone(); _makes = key;
+        _making = Task.Run(() => LastMatchCard.MapOf(copy, only, across, along, turned, rgb, ours, key, whole == null ? null : TeamHeatPlan.Keepers(whole, along, turned)));
         return null;
     }
 

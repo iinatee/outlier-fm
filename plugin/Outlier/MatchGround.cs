@@ -31,7 +31,7 @@ internal static class MatchGround
         {
             if (!Settings.On("MatchGround") || root?.panel == null) { End(); return; }
             if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.worldBound is { width: > 100 } all) _whole = all; Stands(root); if (!_had) Own(home, now);
-            if (!shown) { _was = false; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
+            if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
             if (!_was) { _was = true; _tried = false; _on = -1; _from = !_had && _own == null ? -1 : now - _lentAt < 1 ? now - 1 : now; }      // it stood behind the page just before: no coming on
             bool any = _had || _own != null; if (any && _from < 0) _from = now; Seen(any && !under); if (any && _at != null) { float on = Math.Clamp((now - _from) / 0.4f, 0, 1); if (_at.style.opacity.value != on) _at.style.opacity = on; }
         }
@@ -39,6 +39,8 @@ internal static class MatchGround
     }
     // The match page has the screen: no highlight is on
     internal static bool Page => _was;
+    // When a highlight last had it (HighlightPace)
+    internal static float HighlightAt { get; private set; } = -1000;
     private static void Seen(bool on) { if (_at == null) return; var d = on ? DisplayStyle.Flex : DisplayStyle.None; if (_at.style.display.value != d) _at.style.display = d; }
 
     // Ours, in the colours the home side plays in: they come some frames after the page, and where FM doesn't say them it is drawn without after a second
