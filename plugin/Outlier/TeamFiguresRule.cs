@@ -70,20 +70,18 @@ internal static class TeamFiguresRule
         return ReportPlan.Figure(v);
     }
 
-    // How much of its slice of the pizza a figure fills, 0 to 100: half is the league's average for every figure, so that one ring says
-    // it for all of them, the rim the best end of FM's scale and the middle its worst. Null: FM gave no scale
+    // How much of its slice of the pizza a figure fills, 0 to 100: the middle the worst club of the league, the rim the best (ClubScale; else the
+    // ends of FM's scale). The average has its own line in every slice (Bar). Null: no scale
     internal static int? Slice(Spoke s)
     {
-        var (at, mean) = Bar(s);
-        if (float.IsNaN(at)) return null;
-        float t = float.IsNaN(mean) || mean <= 0.001f || mean >= 0.999f ? at : at <= mean ? 0.5f * at / mean : 0.5f + 0.5f * (at - mean) / (1f - mean);
-        return (int)Math.Round(Math.Clamp(t, 0f, 1f) * 100f);
+        float at = Bar(s).At;
+        return float.IsNaN(at) ? null : (int)Math.Round(at * 100f);
     }
 
-    // Where a figure ends on FM's scale, and where the league's average stands on it; NaN: FM gave no scale
+    // Where a figure ends on its scale, and where the average stands on it; NaN: no scale
     internal static (float At, float Mean) Bar(Spoke s)
     {
-        if (double.IsNaN(s.Low) || double.IsNaN(s.High) || Math.Abs(s.High - s.Low) < 1e-6) return (float.NaN, float.NaN);
+        if (double.IsNaN(s.Low) || double.IsNaN(s.High) || !s.League && Math.Abs(s.High - s.Low) < 1e-6) return (float.NaN, float.NaN);      // all the clubs level: half
         return (Math.Max(0.02f, ReportPlan.Along(s.Value, s)), double.IsNaN(s.Mean) ? float.NaN : ReportPlan.Along(s.Mean, s));
     }
 }

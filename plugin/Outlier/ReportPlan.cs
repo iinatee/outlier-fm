@@ -27,8 +27,9 @@ internal sealed class Likely
 // Somebody missing or doubtful. State: 1 out, 2 doubtful, 0 FM's own words in Name
 internal sealed class Absent { public string Name = "", Why = "", More = ""; public int State; }
 
-// A figure of theirs beside the league's average. Low, High: the ends of FM's scale; Less: less of it is better
-internal sealed class Spoke { public string Label = "", Whole = ""; public double Value = double.NaN, Mean = double.NaN, Low = double.NaN, High = double.NaN; public bool Less; }
+// A figure of theirs beside the average. Low, High: the ends of its scale; Less: less of it is better. League: mean and ends are those of the league's clubs, with the
+// team's place among them (ClubScale); otherwise FM's own
+internal sealed class Spoke { public string Label = "", Whole = ""; public double Value = double.NaN, Mean = double.NaN, Low = double.NaN, High = double.NaN; public bool Less, League; public int Rank, Of; }
 
 internal sealed class ReportFacts
 {
@@ -489,6 +490,15 @@ internal static class ReportPlan
 
     // FM's summary in short: "FC Groningen are performing above average statistically. FC Groningen: Takes a high number of shots per 90
     // minutes compared to average. Has a higher xG conceded per 90 minutes than average."
+    // on the league's own scale the figures speak for themselves: FM's words compare them with FM's average
+    internal static (string Head, int Good, List<string> Points) Told(string s, string team, IReadOnlyCollection<Spoke> wheel)
+    {
+        var l = wheel.Where(q => !double.IsNaN(q.Value)).ToList();
+        if (l.Count < 3 || !l.All(q => q.League)) return Told(s, team);
+        var said = l.ConvertAll(q => new ClubScaleRule.Said(q.Label, Along(q.Value, q), Along(q.Mean, q), q.Rank, q.Of));
+        var (good, words) = ClubScaleRule.Verdict(said);
+        return (words, Math.Sign(good), ClubScaleRule.Points(said));
+    }
     internal static (string Head, int Good, List<string> Points) Told(string s, string team)
     {
         var o = new List<string>(); string head = ""; int good = 0;
@@ -521,9 +531,9 @@ internal static class ReportPlan
         var t = TileAt(page, "performance", x, y, w, h, title);
         float iw = w - 2;
         var spokes = f.Wheel.Where(s => !double.IsNaN(s.Value)).ToList();
-        var (head, good, points) = Told(f.Summary, f.Team.Name);
+        var (head, good, points) = Told(f.Summary, f.Team.Name, f.Wheel);
         bool wheel = spokes.Count >= 3;
-        if (wheel) Beside(t, w, title, "Per game, league average in white");
+        if (wheel) Beside(t, w, title, spokes.All(q => q.League) ? "Per game, league average in white" : "Per game, average in white");
         if (!wheel && head == "" && points.Count == 0) { T(t, 16, h / 2, iw - 32, f.Settled ? "No figures yet this season" : "", 14, Soft, false, 0); return; }
         float left = wheel ? Round(iw * 0.72f) : 0;
         if (wheel) Wheel(t, spokes, 0, HeadH, left, h - 2 - HeadH);
@@ -595,7 +605,8 @@ internal static class ReportPlan
     private static List<(string, string)> Of(Spoke q)
     {
         var o = new List<(string, string)> { ("Theirs", Figure(q.Value)) };
-        if (!double.IsNaN(q.Mean)) o.Add(("League average", Figure(q.Mean)));
+        if (!double.IsNaN(q.Mean)) o.Add((q.League ? "League average" : "Average", Figure(q.Mean)));
+        if (q.League) { o.Add(("League best", Figure(q.Less ? q.Low : q.High))); o.Add(("League worst", Figure(q.Less ? q.High : q.Low))); o.Add(("League rank", $"{OppLeague.Ordinal(q.Rank)} of {q.Of}")); }
         if (q.Less) o.Add(("", "Lower is better"));
         return o;
     }

@@ -37,7 +37,7 @@ internal static partial class HomeSite
         public readonly HomeFacts F = new();
         public readonly ClubAsk A = new(Part);
         public float From;
-        public bool ChancesDone, Final, Nation, GamesIn, DayIn, OppAsked, Extra, WheelIn, WheelAsked, NamesAsked;
+        public bool ChancesDone, Final, Nation, GamesIn, DayIn, OppAsked, Extra, WheelIn, WheelAsked, NamesAsked, Waits;
         public readonly List<Game> Games = new(), Theirs = new();
         public Game Met;
         public readonly List<(string Text, string Hint)> Notes = new(), OppNotes = new();
@@ -602,7 +602,7 @@ internal static partial class HomeSite
         if (now >= _linkAt || r.WheelNext == 0) { _linkAt = now + (now - r.From < 2f ? 0.1f : 1f); Money(r); }
         Figures(r, now);
         if (r.Final || !r.A.Settled(now, r.OppAsked && f.Us.Team.Is, Cap) || r.In.Count > 0 && !r.NamesAsked && now - r.From < Cap) return;
-        if (!r.OppAsked && now - r.From < Cap) return;
+        if ((!r.OppAsked || r.Waits) && now - r.From < Cap) return;
         if (!r.NamesAsked && r.In.Count > 0) { New(r); return; }
         r.Final = f.Settled = true; a.Version++;
         Whole(r);
@@ -613,7 +613,7 @@ internal static partial class HomeSite
     private static void Them(Reading r, TypedValue them, Game g)
     {
         var a = r.A; var s = r.Opp; var at = ClubAsk.PlaceOf(null, them, null, true, null, ("teamrequestingreport", ClubOurs.Team), ("previousamount", TypedValue.Create(6)), ("futureamount", TypedValue.Create(2)));
-        s.Team = g.Opp;
+        s.Team = g.Opp; ClubScale.Soon = them;       // the league of the next opponent, for their report
         a.Ask(them, "KitHome.BackgroundColour", v => s.One = ClubAsk.Colour(v), true, at);
         a.Ask(them, "KitHome.ForegroundColour", v => s.Two = ClubAsk.Colour(v), true, at);
         a.Text(them, "LeaguePositionString", x => r.OppPlace = x, true, at);
@@ -710,14 +710,16 @@ internal static partial class HomeSite
     private static void Figures(Reading r, float now)
     {
         if (r.WheelIn || now < r.WheelNext || now - r.From > WheelBy) return;
-        r.WheelNext = now + 0.1f;
+        r.Waits = ClubScale.Hold(null, now);       // the league's clubs, for its scale
+        r.WheelNext = now + (r.Waits ? 0.03f : 0.1f);
+        if (r.Waits) return;
         var l = OppReport.Spokes(Tile(_grid, "DataHub"));
         if (l == null && r.Points != null)
         {
             l = r.Points.Select(OppReport.Of).Where(s => s != null).ToList();
             r.Points = null;
         }
-        if (l is { Count: >= 3 }) { r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l); r.A.Version++; return; }
+        if (l is { Count: >= 3 }) { ClubScale.Put(l); r.WheelIn = true; r.F.Wheel.Clear(); r.F.Wheel.AddRange(l); r.A.Version++; return; }
         if (r.WheelAsked || now - r.From < WheelAsk) return;
         r.WheelAsked = true;
         r.A.List(ClubOurs.Team, General + "DataPointList", rows => r.Points = rows, false, most: 16);

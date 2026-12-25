@@ -58,6 +58,13 @@ internal sealed class FeedbackRead
     {
         if (_over) return;
         _a.Pump(until);
+        if (_ownDue)
+        {
+            if (ClubScale.Hold(null, now)) return;
+            _ownDue = false;
+            ClubScale.Put(_own.Select(o => o.Of).ToList());
+            Figured(); _a.Version++;
+        }
         if (!Complete)
         {
             if (!_a.Settled(now, F.Board.Known && (F.Fans.Known || now - _open > 1f), 1.6f)) return;
@@ -291,6 +298,7 @@ internal sealed class FeedbackRead
     // The team's figures: the league table's own, a game
     private List<TeamFigure> _table = new();
     private readonly List<(TeamFiguresRule.Line Line, Spoke Of)> _own = new();
+    private bool _ownDue;       // the team's own figures came and are not on the page yet: they wait for the league's clubs, for their scale
     private void Figured() { F.Figures.Clear(); F.Figures.AddRange(FeedbackRule.Together(_table, _own)); }
 
     private void Table() => _a.List(_team, "Division.CurrentStage.LeagueTable", rows =>
@@ -323,7 +331,7 @@ internal sealed class FeedbackRead
                 _own.Clear();
                 foreach (bool ball in new[] { true, false })
                     _own.AddRange(TeamFiguresRule.Pick(ball, new[] { ball ? TeamFigures.With : TeamFigures.Without, TeamFigures.General }.Where(points.ContainsKey).SelectMany(k => points[k])));
-                Figured();
+                _ownDue = true;
             }, true, at, 16);
         }
         foreach (bool ball in new[] { true, false })

@@ -18,6 +18,8 @@
     <Compile Include="../Outlier/StartNotes.cs" Link="Plugin/StartNotes.cs" />
     <Compile Include="../Outlier/PngOut.cs" Link="Plugin/PngOut.cs" />
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
+    <Compile Include="../Outlier/ClubScaleRule.cs" Link="Plugin/ClubScaleRule.cs" />
+    <Compile Include="../Outlier/PeerScaleRule.cs" Link="Plugin/PeerScaleRule.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
     <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />
     <Compile Include="../Outlier/MatchPassRule.cs" Link="Plugin/MatchPassRule.cs" />

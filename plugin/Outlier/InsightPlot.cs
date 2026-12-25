@@ -401,10 +401,10 @@ internal static class InsightPlot
         private StyleKeyword _thumbKw;   // kept in parts, as Projection keeps the chart's visibility
         private DisplayStyle _thumbVal;
 
-        private Chrome(VisualElement chart, VisualElement panel, List<VisualElement> axes, TextElement chip, VisualElement chipRow, VisualElement thumb, TextElement take)
+        private Chrome(VisualElement chart, VisualElement panel, List<VisualElement> axes, TextElement chip, VisualElement chipRow, VisualElement thumb, TextElement take, bool notes = true)
         {
             Chart = chart; _panel = panel; _axes = axes; _chip = chip; _thumb = thumb; _take = take; _chipBox = chip?.hierarchy.parent; _chipRow = chipRow;
-            _notes = SetPieceNotes.On && SetPieceNotes.Page(chart);
+            _notes = notes && SetPieceNotes.On && SetPieceNotes.Page(chart);
         }
 
         // Null when the tile is not laid out as the skin's scatter tile (then only the graph is drawn).
@@ -432,6 +432,22 @@ internal static class InsightPlot
                 }
             }
             return new Chrome(chart, panel, axes, chip, row, thumb, take);
+        }
+
+        // The same of a tile with a pizza: only its verdict and its sentence
+        internal static Chrome OfPizza(VisualElement chart, VisualElement tile)
+        {
+            if (tile == null) return null;
+            var hv = tile.Q("HasPerformanceValue", (string)null); var chip = hv?.Q("Label", (string)null)?.TryCast<TextElement>();
+            TextElement take = null;
+            var texts = UQueryExtensions.Query(tile, "text", (string)null).ToList();
+            for (int i = 0; i < texts.Count && take == null; i++)
+            {
+                bool empty = false;
+                for (var a = texts[i].hierarchy.parent; a != null && a.Pointer != tile.Pointer; a = a.hierarchy.parent) if (a.name == "empty-content") { empty = true; break; }
+                if (!empty) take = texts[i].TryCast<TextElement>();
+            }
+            return chip == null && take == null ? null : new Chrome(chart, null, new List<VisualElement>(), chip, null, hv?.Q("ThumbsUp", (string)null), take, false);
         }
 
         internal void Room()

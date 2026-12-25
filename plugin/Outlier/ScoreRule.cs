@@ -55,7 +55,7 @@ internal static class ScoreRule
         R("Fls", Season + "FoulsPer90", "Fouls", low: true), R("Mis", Season + "GoalMistakes", "Mistakes", Both, low: true),
         R("YC", Season + "YellowCards", "Yellow cards", low: true), R("RC", "RedCards", "Red cards", low: true),
         R("xSv%", "TotalExpectedSavePercentage", "Expected save %", Keeper), R("Held%", Season + "SavesHeldPercentage", "Saves held %", Keeper, "Held %"),
-        R("Con", "ConcededPer90", "Conceded", Keeper, low: true),
+        R("Con", "ConcededPer90", "Conceded", Keeper, low: true), R("Sav", "TotalSavesPer90", "Saves", Keeper),      // Sav: for Key Findings' pizza of a keeper (PeerScaleRule); in no score
     };
 
     internal const int Shown = 18;      // the first ones are on screens for every player

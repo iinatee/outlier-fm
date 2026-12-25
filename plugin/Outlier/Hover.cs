@@ -971,7 +971,7 @@ internal static class Hover
 
     // wide: how wide a name is as FM draws it, where that was measured; else it is estimated, on the wide side
     internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f, Func<string, float> wide = null,
-        Glow glow = null, VisualElement panel = null, string[] keys = null)
+        Glow glow = null, VisualElement panel = null, string[] keys = null, float[] avg = null)      // avg: each slice's own average, 0 to 1, in place of the ring at half
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -1007,12 +1007,18 @@ internal static class Hover
                     float a0 = -90 + i * step + 0.8f, a1 = -90 + (i + 1) * step - 0.8f;
                     if (slices[i].P == null) continue;      // no figure: no wedge, not a red one
                     Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ps[i], 3) / 100f, a0, a1, Band(ps[i]));
+                    if (avg == null || float.IsNaN(avg[i])) continue;
+                    p.strokeColor = new Color(1, 1, 1, 0.92f); p.lineWidth = 1.5f;
+                    p.BeginPath(); p.Arc(c, r0 + (R - r0) * avg[i], Angle.Degrees(a0), Angle.Degrees(a1)); p.Stroke();
                 }
-                p.strokeColor = new Color(1, 1, 1, 0.35f);
-                p.lineWidth = 1;
-                p.BeginPath();
-                p.Arc(c, r0 + (R - r0) * 0.5f, Angle.Degrees(0), Angle.Degrees(360));
-                p.Stroke();
+                if (avg == null)
+                {
+                    p.strokeColor = new Color(1, 1, 1, 0.35f);
+                    p.lineWidth = 1;
+                    p.BeginPath();
+                    p.Arc(c, r0 + (R - r0) * 0.5f, Angle.Degrees(0), Angle.Degrees(360));
+                    p.Stroke();
+                }
                 p.fillColor = Deep;
                 p.BeginPath();
                 p.Arc(c, r0, Angle.Degrees(0), Angle.Degrees(360));

@@ -56,6 +56,7 @@ internal static class Projection
         public bool Team;
         // 0.9.0: the tile's own texts while Insight's graph is on it (one per chart, whatever its graphs)
         public InsightPlot.Chrome Chrome;
+        public Insight.Plan Words;      // a team pizza's verdict and sentence, in place of FM's
         // 0.10.13: until when FM may still be putting its dots in, and what the last look saw (Late)
         public float LateUntil; public int LateCount = -1; public IntPtr LateLast;
         // 0.23.1: the size a pizza was drawn at and its tile's then; until which frame its size is compared in each; that it is to be drawn for its size alone
@@ -506,6 +507,7 @@ internal static class Projection
                     {
                         HideChart(p);
                         HideFm(p);
+                        if (p.Words != null) p.Chrome?.Keep(p.Words);
                         p.CheckVer = Ui.Ver(ch);   // after its own changes, if it made any
                     }
                 }
@@ -523,6 +525,13 @@ internal static class Projection
                 if (!Captions.Known(ch)) Captions.Seen(ch, p.Spider != null ? "pizza" : "scatter");
                 // 0.7.68: the competition line above it was just hidden or shown (Captions): drawn once its new size is in
                 if (Captions.Settling(ch)) { pending = true; continue; }
+                // the league's clubs are still being read: a team pizza is drawn once, on the scale it keeps
+                if (p.Spider != null && team && p.Plot == null && ClubScale.Hold(null, now))
+                {
+                    if (p.Chrome == null) { p.Chrome = InsightPlot.Chrome.OfPizza(ch, tile); p.Chrome?.Hush(); }
+                    p.EarlyAt = now; pending = true;
+                    continue;
+                }
                 work++;
                 p.Team = team;
                 if (p.Spider != null) BuildPizza(p, tile); else Build(p, tile);
@@ -566,7 +575,15 @@ internal static class Projection
         p.CheckVer = 0;
         var ch = p.Spider;
         var stats = KeyFindings.Stats(ch);
-        if (p.Team) KeyFindings.ForClubs(stats, Captions.LineOf(ch));      // our place among the clubs, for the tips
+        Insight.Plan words = null;
+        if (p.Team)
+        {
+            KeyFindings.ForClubs(stats, Captions.LineOf(ch));
+            // Outlier's own scale; FM's verdict and sentence are about FM's average, so the tile says ours
+            if (stats != null && ClubScale.Put(stats)) { var (chip, said) = KeyFindings.InWords(stats); words = new() { Chip = chip, Take = said, Score = 0.5f + stats.Average(s => s.T - s.TC) }; }
+            p.Chrome ??= InsightPlot.Chrome.OfPizza(ch, tile);
+        }
+        p.Words = words;
         var lr = ch.layout;
         float w = lr.width, h = lr.height;
         // 0.7.62: unchanged data and size = nothing to redo (FM refills its labels often; each refill used to refit
@@ -576,6 +593,7 @@ internal static class Projection
         {
             if (TileRows.Room(ch, out p.RoomW, out p.RoomH)) Follow(p, p.W, p.H);
             HideFm(p);
+            if (words != null) p.Chrome?.Keep(words);
             return;
         }
         var c = new Vector2(w / 2f, h / 2f);
@@ -619,6 +637,7 @@ internal static class Projection
         // 0.7.84 (review): the tip's first row and note: a team tile's figures are ours (named after the team), any
         // other's (Player Analytics, a profile) are a player's, with FM's figures only (it showed our team's name)
         KeyFindings.PizzaWithLabels(canvas, stats, c, R, 0f, 0f, PizzaFont, 0f, p.Keep, inner, tile ?? ch.hierarchy.parent?.hierarchy.parent, wrap, who: p.Team ? null : "Value");
+        if (words != null) p.Chrome?.Keep(words, true); else p.Chrome?.Restore();
         HideChart(p);
         p.Plot = canvas;
         int hidden = HideFm(p);

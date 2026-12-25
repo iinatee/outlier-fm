@@ -1711,7 +1711,11 @@ internal static class Expand
         {
             m.Stats = KeyFindings.Stats(spider);
             if (m.Stats == null || m.Stats.Count < 3) return null;
-            if (team ?? TeamGrid) KeyFindings.ForClubs(m.Stats, Captions.LineOf(spider));      // our place among the clubs, not the slices' scale
+            if (team ?? TeamGrid)
+            {
+                KeyFindings.ForClubs(m.Stats, Captions.LineOf(spider));
+                if (ClubScale.Put(m.Stats)) (m.Chip, m.Summary) = InWords(m.Stats);      // the scale and the words the tile has
+            }
             foreach (var s in m.Stats) sig.Append('|').Append(s.Subj.ToString("R", CultureInfo.InvariantCulture));
         }
         else return null;
@@ -3163,10 +3167,11 @@ internal static class Expand
     private static void BuildSpider(Model m)
     {
         var items = Related(m, 18);
-        // the wheel has one scale: what FM's pizzas hold, along FM's own chart range. A scatter's measure is known by the clubs' worst and best: in the tables only
-        var stats = items.Where(i => i.Here || !i.S.League).Select(i => i.S).ToList();
+        // the wheel has one scale, the opened pizza's own: the league's clubs (a scatter's measures are on it too), or FM's chart range where those could not be read
+        bool league = items.Any(i => i.Here && i.S.League);
+        var stats = items.Where(i => i.Here || i.S.League == league).Select(i => i.S).ToList();
         string cat = Picker.GroupOf(_grid, m.Caption);
-        int extra = items.Count(i => !i.Here && !i.S.League);
+        int extra = items.Count(i => !i.Here && i.S.League == league);
 
         var glow = _pie = new Glow();       // a measure's slice, its bar at the left and its row at the right light up together
         // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).

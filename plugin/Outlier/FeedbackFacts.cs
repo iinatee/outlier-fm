@@ -59,7 +59,7 @@ internal sealed class AreaSaid { public string Name = ""; public readonly Remark
 internal sealed class Post { public string Name = "", Initials = "", Text = "", Likes = ""; }
 
 // A figure of the team's in its league. Area: which row of the Tactics tab it stands beside.
-internal sealed class TeamFigure { public int Area, Order; public string What = "", Value = "", MeanText = ""; public int Place, Of; public float At = float.NaN, Mean = float.NaN; }
+internal sealed class TeamFigure { public int Area, Order; public string What = "", Value = "", MeanText = ""; public int Place, Of; public float At = float.NaN, Mean = float.NaN; public bool League; }      // League: its mean is that of the league's clubs
 
 internal sealed class Mood
 {
@@ -231,7 +231,7 @@ internal static class FeedbackRule
             if (t != null) o.Remove(t);
             var (end, mean) = TeamFiguresRule.Bar(of);
             o.Add(new TeamFigure { Area = at.Area, Order = at.Order, What = line.Name, Value = TeamFiguresRule.Say(line, of.Value), MeanText = double.IsNaN(of.Mean) ? "" : TeamFiguresRule.Say(line, of.Mean),
-                At = end, Mean = mean, Place = t?.Place ?? 0, Of = t?.Of ?? 0 });
+                At = end, Mean = mean, Place = of.League ? of.Rank : t?.Place ?? 0, Of = of.League ? of.Of : t?.Of ?? 0, League = of.League });
         }
         return o;
     }
@@ -249,7 +249,7 @@ internal static class FeedbackRule
             double v = of(all[ours]) / all[ours].Played;
             if (double.IsNaN(v)) return;
             var per = all.Where(t => t.Played > 0).Select(t => of(t) / t.Played).Where(x => !double.IsNaN(x)).ToList();
-            var g = new TeamFigure { Area = area, Order = order, What = what, Value = v.ToString("0.0", Sheet.Inv), Place = per.Count > 1 ? Place(per, v, low) : 0, Of = per.Count };
+            var g = new TeamFigure { League = true, Area = area, Order = order, What = what, Value = v.ToString("0.0", Sheet.Inv), Place = per.Count > 1 ? Place(per, v, low) : 0, Of = per.Count };
             if (per.Count > 1 && per.Max() - per.Min() > 1e-6)
             {
                 float At(double z) { double t = (z - per.Min()) / (per.Max() - per.Min()); return (float)(low ? 1 - t : t); }

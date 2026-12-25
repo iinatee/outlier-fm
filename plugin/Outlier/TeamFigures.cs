@@ -34,6 +34,7 @@ internal static class TeamFigures
         public readonly List<OppPlan.Shape>[] Used = { new(), new() };       // out of possession, in possession
         public readonly List<(TeamFiguresRule.Line Line, Spoke Of)>[] Lines = { new(), new() };
         public int Read = -1;
+        public bool? League;       // its figures are on the league's scale: settled when it is first shown
         public bool Came;          // FM gave at least one of the lists, if only an empty one; an answer without a value is none
         public TeamFiguresRule.Body Body => TeamFiguresRule.Now(Any, Came && A.AllIn);
         public bool Any => Lines[0].Count + Lines[1].Count > 0 || Used[0].Count + Used[1].Count > 0;
@@ -108,13 +109,14 @@ internal static class TeamFigures
         }
         if (!_next.A.Empty) _next.A.Pump(Idle.ForPage());
         if (!_next.A.Settled(now, _next.Points.Count > 0, Cap)) return;
-        _next.Final = true;
+        if (ClubScale.Hold(null, now)) return;         // the league's clubs, for the scale
         Take(now);
     }
 
     private static void Take(float now)
     {
         Work(_next);
+        _next.League = _next.Lines.All(l => l.Count == 0 || l.All(x => x.Of.League)); _next.Final = true;
         _last = now;
         if (_next.Body == TeamFiguresRule.Body.Waiting && _lines < 12) Out.Line($"{Part}: FM has not answered, " + (_again < TeamFiguresRule.Tries ? $"asked again in {TeamFiguresRule.Apart:0} s if the page is still open" : "not asked again until the page is opened anew"));
         if (_lines++ < 6) Out.Line($"{Part}: in possession {_next.Lines[1].Count} figures and {_next.Used[1].Count} shapes, out of it {_next.Lines[0].Count} and {_next.Used[0].Count}, after {(now - _next.From) * 1000:0} ms" +
@@ -164,7 +166,11 @@ internal static class TeamFigures
             var all = new List<(string, Spoke)>();
             foreach (string list in new[] { ball ? With : Without, General })
                 if (r.Points.TryGetValue(list, out var rows)) foreach (var p in rows) if (OppReport.Of(p) is { } s) all.Add((OppReport.ShortOf(p), s));
-            var l = r.Lines[ball ? 1 : 0]; l.Clear(); l.AddRange(TeamFiguresRule.Pick(ball, all));
+            var l = TeamFiguresRule.Pick(ball, all);
+            // on the scale the panel was first drawn on, or as it is
+            bool ours = r.League != false && ClubScale.Put(l.Select(x => x.Of).ToList());
+            if (r.Final && r.League == true && !ours && l.Count > 0) continue;
+            r.Lines[ball ? 1 : 0].Clear(); r.Lines[ball ? 1 : 0].AddRange(l);
         }
     }
 
@@ -230,7 +236,7 @@ internal static class TeamFigures
             z.width = Across; z.height = High; z.flexShrink = 0; z.marginLeft = (Wide - Across) / 2f - 15f; z.marginTop = 2;
             p.Add(pizza);
             b.Keep.Clear();
-            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of), 0f, null, glow, p, lines.Select(l => l.Line.Name).ToArray());
+            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of), 0f, null, glow, p, lines.Select(l => l.Line.Name).ToArray(), lines.Select(l => TeamFiguresRule.Bar(l.Of).Mean).ToArray());
             if (lines.Any(l => !float.IsNaN(TeamFiguresRule.Bar(l.Of).Mean)))
             {
                 var key = Row(p, 20); key.style.justifyContent = Justify.Center; key.style.marginBottom = 6;
@@ -238,7 +244,7 @@ internal static class TeamFigures
                 var rs = ring.style; Color pale = new(1, 1, 1, 0.5f);
                 rs.borderTopWidth = rs.borderBottomWidth = rs.borderLeftWidth = rs.borderRightWidth = 1.3128f;
                 rs.borderTopColor = rs.borderBottomColor = rs.borderLeftColor = rs.borderRightColor = pale;
-                Lbl(key, "League average", 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+                Lbl(key, AverageOf(lines[0].Of), 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
             }
         }
         foreach (var (line, of) in lines) Figure(p, line, of, glow);
@@ -270,11 +276,14 @@ internal static class TeamFigures
 
     private static Color Ink(Spoke of) => TeamFiguresRule.Slice(of) is { } p ? Band(p) : Text;
 
+    private static string AverageOf(Spoke of) => of.League ? "League average" : "Average";
+
     private static Tip.Info About(TeamFiguresRule.Line line, Spoke of)
     {
         var ink = Ink(of);
         var i = new Tip.Info { Title = line.Name, Accent = ink }.Row("Yours", TeamFiguresRule.Say(line, of.Value), ink);
-        if (!double.IsNaN(of.Mean)) i.Row("League average", TeamFiguresRule.Say(line, of.Mean));
+        if (!double.IsNaN(of.Mean)) i.Row(AverageOf(of), TeamFiguresRule.Say(line, of.Mean));
+        if (of.League) i.Row("League best", TeamFiguresRule.Say(line, of.Less ? of.Low : of.High)).Row("League worst", TeamFiguresRule.Say(line, of.Less ? of.High : of.Low)).Row("League rank", $"{Tip.Ord(of.Rank)} of {of.Of}", ink);
         if (of.Less) i.Note = "Lower is better: a longer slice means a lower figure.";
         return i;
     }
