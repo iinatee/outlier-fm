@@ -99,18 +99,28 @@ internal static class TacticSetupPlan
     }
     private const float SaysRow = 17;
 
-    // Under a formation's name: how the squad fits it, and without the ball how many change position for it
-    internal static Bx Says(int natural, int of, string without, int? moves, float w, float h, bool on)
+    // Beside a formation's pitch: its lines large, what kind it is under them, and at the lower edge how it suits the squad out of eleven.
+    // score null: the squad isn't known
+    internal static Bx Says(string name, int? score, int? moves, bool with, float w, float h, bool on)
     {
-        var page = new Bx { W = w, H = h, Kids = new() }; var t = page.Add(new Bx { Key = "says", W = w, H = h }); float y = h;
-        void Up(string label, string value)
-        {
-            int n = FeedbackPlan.Lines(value, 13, w), m = FeedbackPlan.Lines(label, 12, w); y -= n * 18; t.Add(new Bx { Y = y, W = w, H = n * 18, Text = value, Size = 13, Ink = Olr.White, Wrap = true });
-            y -= m * SaysRow; t.Add(new Bx { Y = y, W = w, H = m * SaysRow, Text = label, Size = 12, Ink = on ? Olr.Text : Olr.Soft, Wrap = true }); y -= 5;
-        }
-        Up("No natural player", without);
-        if (moves is { } go) Up("Position changes", go == 0 ? "None" : go == 1 ? "1 player" : $"{go} players"); else Up("Natural positions", $"{natural} of {of}");
+        var page = new Bx { W = w, H = h, Kids = new() }; var t = page.Add(new Bx { Key = "says", W = w, H = h }); var (lines, kind) = TacticSetupRule.Halves(name); uint soft = on ? Olr.Text : Olr.Soft;
+        float size = kind == "" && TacticSetupRule.Digits(name).Length == 0 ? 15 : 23; while (size > 13 && Sheet.Wide(lines, size) * Slim > w) size--;
+        bool wrap = Sheet.Wide(lines, size) * Slim > w; float high = wrap ? 40 : (float)Math.Ceiling(size * 1.35f);
+        t.Add(new Bx { W = w, H = high, Text = lines, Size = size, Ink = Olr.White, Bold = true, Narrow = true, Wrap = wrap });
+        if (kind != "") t.Add(new Bx { Y = high - 2, W = w, H = FeedbackPlan.Lines(kind, 13, w) * 18, Text = kind, Size = 13, Ink = soft, Wrap = true });
+        if (score is not { } n) return page;
+        float y = h - 34; t.Add(new Bx { Y = y, W = w, H = 34, Text = with ? "Best players in position" : "Players in position", Size = 12, Ink = soft, Wrap = true });
+        Score(t, 0, y - 44, w, n, with, 25, on); y -= 44;
+        if (moves is { } go) { t.Add(new Bx { Y = y - 26, W = w, H = 18, Text = go == 1 ? "1 change" : $"{go} changes", Size = 13, Ink = Olr.White }); }
         return page;
+    }
+
+    // "9/11" and under it eleven parts, nine of them full
+    private static void Score(Bx t, float x, float y, float w, int n, bool with, float size, bool on)
+    {
+        float high = (float)Math.Ceiling(size * 1.35f); var ink = Side(with); t.Add(new Bx { X = x, Y = y, W = w, H = high, Text = $"{n}/11", Size = size, Ink = Olr.White, Bold = true, Narrow = true });
+        const float gap = 2; float one = (w - 10 * gap) / 11;
+        for (int i = 0; i < 11; i++) t.Add(new Bx { X = x + i * (one + gap), Y = y + high, W = one, H = 5, Round = 1.5f, Fill = i < n ? on ? Olr.White : ink.Edge : on ? ink.Edge : Olr.Edge });
     }
 
     // the same way ending `by` before its end, so no line shows beside the head's point
@@ -219,6 +229,7 @@ internal static class TacticSetupPlan
     {
         var o = new List<(string, string)> { (other == null ? "Position" : "In possession", Spots.Name(mask)) };
         if (other is { } b) o.Add(("Out of possession", Spots.Name(b)));
+        if (p != null) o.Add(("Natural position", TacticSetupRule.Natural(p, other ?? mask) ? "Yes" : "No"));
         if (p != null && !double.IsNaN(p.Stars)) o.Add(("Current ability", p.Stars.ToString("0.#", Sheet.Inv) + (p.Stars == 1 ? " star" : " stars")));
         return o;
     }
@@ -230,7 +241,7 @@ internal static class TacticSetupPlan
         for (int i = 0; i < at.Length; i++)
         {
             var (cx, cy, room) = at[i]; var man = l.Men[i];
-            t.Add(new Bx { X = cx - d / 2, Y = cy - d / 2, W = d, H = d, Fill = ink.Edge, Round = d / 2 });
+            t.Add(new Bx { X = cx - d / 2, Y = cy - d / 2, W = d, H = d, Fill = Off(man, l.In[i]) ? Olr.Amber : ink.Edge, Round = d / 2 });
             t.Add(new Bx { X = cx - d / 2 + 2, Y = cy - d / 2 + 2, W = d - 4, H = d - 4, Fill = Olr.Well, Round = d / 2 - 2 });
             if (man != null) t.Add(new Bx { X = cx - d / 2 + 2, Y = cy - d / 2 + 2, W = d - 4, H = d - 4, Face = man.P });
             Name(t, man, l.In[i], cx, cy + d / 2 + 2, room, w);
@@ -238,15 +249,38 @@ internal static class TacticSetupPlan
         }
     }
 
+    // he stands where he doesn't play
+    private static bool Off(TacticSetupRule.Person p, int mask) => p != null && !TacticSetupRule.Natural(p, mask);
+    // what the amber rings are, where there is one; gives the height it took
+    private static float Rings(Bx t, float y, float w)
+    {
+        var o = t.Add(new Bx { X = 1, Y = y + 4, W = 12, H = 12, Fill = Olr.Amber, Round = 6 }); o.Add(new Bx { X = 2, Y = 2, W = 8, H = 8, Fill = Olr.Well, Round = 4 });
+        Sheet.T(t, 19, y + 1, w - 19, "Not a natural position", 13, Olr.Soft).Narrow = true; return 22;
+    }
+
     private static int[] Order(int[] masks) => Enumerable.Range(0, masks.Length).OrderBy(i => Spots.Order(masks[i])).ToArray();
 
-    // Position, player, how many can play there
+    // How the formation suits the squad, which of the best have no place in it, and for each position who plays there and how many can
     private static void Depth(Bx t, Look l, float w, float h)
     {
-        const float place = 35, top = 50, note = 50, dot = 8, apart = 11; float dots = TacticSetupRule.MostDepth * apart - (apart - dot);
-        Heading(t, 0, w, "Squad in this formation", true);
-        Sheet.T(t, 0, 27, place, "Pos.", 12, Olr.Mute); Sheet.T(t, place, 27, w - place - dots - 4, "Player", 12, Olr.Mute); Sheet.T(t, w - dots - 4, 27, dots + 4, "Depth", 12, Olr.Mute, false, 1);
-        float row = Math.Min(44, (h - top - note) / l.In.Length), y = top;
+        const float place = 35, dot = 8, apart = 11; float dots = TacticSetupRule.MostDepth * apart - (apart - dot), y = 0;
+        bool known = l.Men.Any(m => m != null); var (fit, left) = TacticSetupRule.Suits(l.Men, l.In, l.Squad);
+        Heading(t, 0, w, "Best players in position", true);
+        if (known) Score(t, 0, 25, w, fit, true, 28, false); else Sheet.T(t, 0, 28, w, "-", 13, Olr.Mute);
+        y = 82; Sheet.T(t, 0, y, w, "Best players without a place", 12, Olr.Mute); y += 21; int most = h > 700 ? 3 : 2;
+        if (left.Count == 0) { Sheet.T(t, 0, y + 2, w, known ? "None" : "-", 13, Olr.White); y += 25; }
+        foreach (var p in left.Take(left.Count > most ? most - 1 : most))
+        {
+            var r = t.Add(new Bx { Y = y, W = w, H = 25 }); Row(r, 0, 12.5f, w - 40, p.P); Sheet.T(r, w - 38, 3, 38, Spots.Name(p.Best), 13, Olr.Soft, false, 1); y += 25;
+        }
+        if (left.Count > most)
+        {
+            var more = t.Add(new Bx { Y = y, W = w, H = 22, TipTitle = "Best players without a place", Tip = left.Skip(most - 1).Take(8).Select(p => (p.P.Name, Spots.Name(p.Best))).ToList() });
+            Sheet.T(more, 0, 2, w, $"{left.Count - most + 1} more", 13, Olr.Soft); y += 25;
+        }
+        y += 14; Heading(t, y, w, "Squad depth", true); y += 27;
+        Sheet.T(t, 0, y, place, "Pos.", 12, Olr.Mute); Sheet.T(t, place, y, w - place - dots - 4, "Player", 12, Olr.Mute); Sheet.T(t, w - dots - 4, y, dots + 4, "Depth", 12, Olr.Mute, false, 1); y += 22;
+        bool off = Enumerable.Range(0, l.In.Length).Any(i => Off(l.Men[i], l.In[i])); float row = Math.Min(40, (h - y - (off ? 28 : 2)) / l.In.Length);
         foreach (int i in Order(l.In))
         {
             int mask = l.In[i]; var man = l.Men[i]; int deep = TacticSetupRule.Depth(l.Squad, mask);
@@ -261,8 +295,7 @@ internal static class TacticSetupPlan
             if (can.Count > 0) { box.TipTitle = $"Can play {Spots.Name(mask)}"; box.Tip = can.Select(p => (p.P.Name, double.IsNaN(p.Stars) ? "" : p.Stars.ToString("0.#", Sheet.Inv) + (p.Stars == 1 ? " star" : " stars"))).ToList(); }
             y += row;
         }
-        Sheet.Hair(t, 0, y - 1, w);
-        t.Add(new Bx { Y = y + 8, W = w, H = 38, Text = "Depth: players in the squad who can play the position, up to four.", Size = 12, Ink = Olr.Soft, Wrap = true });
+        Sheet.Hair(t, 0, y - 1, w); if (off) Rings(t, y + 4, w);
     }
 
     private static bool Moved(Look l, int i) => Spots.Name(l.In[i]) != Spots.Name(l.Out[i]);
@@ -290,7 +323,7 @@ internal static class TacticSetupPlan
         for (int i = 0; i < to.Length; i++)
         {
             var (cx, cy, room) = to[i]; var man = l.Men[i];
-            var b = t.Add(new Bx { X = cx - d / 2, Y = cy - d / 2, W = d, H = d, Fill = Way, Round = d / 2 });
+            var b = t.Add(new Bx { X = cx - d / 2, Y = cy - d / 2, W = d, H = d, Fill = Off(man, l.Out[i]) ? Olr.Amber : Way, Round = d / 2 });
             b.Add(new Bx { X = 2, Y = 2, W = d - 4, H = d - 4, Fill = none.Fill, Round = d / 2 - 2 });
             Name(t, man, l.Out[i], cx, cy + d / 2 + 2, room, w);
             t.Add(new Bx { X = cx - d / 2, Y = cy - d / 2, W = d, H = d, TipTitle = Who(man, l.Out[i]), Tip = About(l, man, l.In[i], l.Out[i]) });
@@ -300,21 +333,23 @@ internal static class TacticSetupPlan
     // The key, who changes position, and the tactic as chosen
     private static void Changes(Bx t, Look l, float w, float h)
     {
-        const float pos = 39, last = 158; float y = 0;
-        Heading(t, y, w, "Positions", false); y += 28;
+        const float pos = 39, last = 158; float y = 0; bool known = l.Men.Any(m => m != null);
+        Heading(t, y, w, "Players in position", false);
+        if (known) Score(t, 0, 25, w, TacticSetupRule.Own(l.Men, l.Out), false, 28, false); else Sheet.T(t, 0, 28, w, "-", 13, Olr.Mute);
+        y = 78; float half = w * 0.44f, key = 13; while (key > 10 && Sheet.Wide("Out of possession", key) * Slim > w - half - 18) key -= 0.5f;
         foreach (bool with in new[] { true, false })
         {
-            var ink = Side(with); var o = t.Add(new Bx { X = 1, Y = y + 4, W = 14, H = 14, Fill = with ? ink.Edge : Way, Round = 7 });
-            o.Add(new Bx { X = 1.5f, Y = 1.5f, W = 11, H = 11, Fill = ink.Fill, Round = 5.5f });
-            Sheet.T(t, 24, y + 2, w - 24, with ? "In possession" : "Out of possession", 13); y += 24;
+            var ink = Side(with); float x = with ? 0 : half; var o = t.Add(new Bx { X = x + 1, Y = y + 4, W = 12, H = 12, Fill = with ? ink.Edge : Way, Round = 6 });
+            o.Add(new Bx { X = 1.5f, Y = 1.5f, W = 9, H = 9, Fill = ink.Fill, Round = 4.5f }); Sheet.T(t, x + 18, y + 1, (with ? half : w - half) - 18, with ? "In possession" : "Out of possession", key, Olr.Soft).Narrow = true;
         }
-        y += 12; Heading(t, y, w, "Position changes", false); y += 27;
+        y += 22; if (Enumerable.Range(0, l.Out.Length).Any(i => Off(l.Men[i], l.Out[i]))) y += Rings(t, y, w);
+        y += 10; Heading(t, y, w, "Position changes", false); y += 27;
         var go = Order(l.In).Where(i => Moved(l, i)).ToArray();
         if (go.Length == 0) Sheet.T(t, 0, y, w, "None", 13, Olr.Soft);
         else
         {
             Sheet.T(t, 0, y, w - 2 * pos, "Player", 12, Olr.Mute); Sheet.T(t, w - 2 * pos, y, pos, "In", 12, Olr.Mute); Sheet.T(t, w - pos, y, pos, "Out", 12, Olr.Mute); y += 22;
-            float row = Math.Clamp((h - last - 14 - y) / go.Length, 22, 38);
+            float row = Math.Clamp((h - last - 14 - y) / go.Length, 19, 38);
             foreach (int i in go)
             {
                 Sheet.Hair(t, 0, y - 1, w); var r = t.Add(new Bx { Y = y, W = w, H = row - 1 });

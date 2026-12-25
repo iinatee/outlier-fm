@@ -163,14 +163,37 @@ internal static class TacticSetupRule
         return o;
     }
 
-    // How a squad fits a formation: how many of its positions have somebody in them who plays there, and which have nobody. Three and more
-    // without anybody are the first two and how many others
-    internal static (int Natural, string Without) Fit(IReadOnlyList<Person> men, IReadOnlyList<int> masks)
+    // The squad's eleven best: the best keeper and the ten best of the others, by stars. Where several share the last place all of them are in,
+    // for nothing says which is better. Sure: those who are in whoever shares it
+    internal static (HashSet<Person> All, List<Person> Sure) Best(IEnumerable<Person> squad)
     {
-        var none = Enumerable.Range(0, masks.Count).Where(i => men[i] == null || (men[i].Can & Spots.Plain(masks[i])) == 0).OrderBy(i => Spots.Order(masks[i])).GroupBy(i => Spots.Name(masks[i])).ToList();
-        int all = none.Sum(g => g.Count()); var each = none.Select(g => g.Count() > 1 ? $"{g.Key} ({g.Count()})" : g.Key).ToList();
-        return (masks.Count - all, all == 0 ? "None" : each.Count <= 3 ? string.Join(", ", each) : $"{each[0]}, {each[1]} +{all - none[0].Count() - none[1].Count()}");
+        var all = new HashSet<Person>(); var sure = new List<Person>(); static double Of(Person p) => double.IsNaN(p.Stars) ? 0 : p.Stars;
+        foreach (var part in squad.Where(p => p.Known).GroupBy(p => (p.Can & 1) != 0))
+        {
+            var o = part.OrderByDescending(Of).ToList(); int most = part.Key ? 1 : 10; double last = Of(o[Math.Min(most, o.Count) - 1]);
+            var got = o.Where(p => Of(p) >= last).ToList(); all.UnionWith(got); sure.AddRange(got.Count <= most ? got : got.Where(p => Of(p) > last));
+        }
+        return (all, sure);
     }
+    internal static bool Natural(Person p, int mask) => p != null && (p.Can & Spots.Plain(mask)) != 0;
+
+    // How a formation suits the squad (Nathan 25 Dec 20:06, on 0.34, where every card said "11 of 11": "doesn't really make sense. Give me an
+    // /11"): how many of its places are filled by one of the eleven best in a position of his own, and which of the best have no place
+    internal static (int In, List<Person> Left) Suits(IReadOnlyList<Person> men, IReadOnlyList<int> masks, IEnumerable<Person> squad)
+    {
+        var (all, sure) = Best(squad);
+        return (Enumerable.Range(0, masks.Count).Count(i => Natural(men[i], masks[i]) && all.Contains(men[i])), sure.Where(p => !men.Contains(p)).OrderByDescending(p => p.Stars).ToList());
+    }
+    // Without the ball: how many of the same eleven stand in a position of their own
+    internal static int Own(IReadOnlyList<Person> men, IReadOnlyList<int> masks) => Enumerable.Range(0, masks.Count).Count(i => Natural(men[i], masks[i]));
+
+    // "4-2-3-1 DM Wide" is "4-2-3-1" and "DM Wide"; a name without figures is whole
+    internal static (string Lines, string Kind) Halves(string name)
+    {
+        var m = Regex.Match(name ?? "", @"^\s*(\d(?:\s?[-\u2010-\u2013]\s?\d)+)(?:\s+(.*))?$");
+        return m.Success ? (m.Groups[1].Value.Replace(" ", ""), m.Groups[2].Value.Trim()) : ((name ?? "").Trim(), "");
+    }
+
     // How many of the eleven change position between the two
     internal static int Moves(IReadOnlyList<int> with, IReadOnlyList<int> without) => Enumerable.Range(0, with.Count).Count(i => Spots.Name(with[i]) != Spots.Name(without[i]));
 

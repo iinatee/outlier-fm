@@ -29,7 +29,7 @@ internal static class TacticSetup
     private const float Every = 0.1f, Hold = 1.2f, Longest = 0.6f, Still = 0.08f;      // a list comes to sight after `Longest` whatever is missing
     private const double CardsMs = 1.5, PageMs = 2.0;
 
-    private sealed class Card { public VisualElement Button, There, Host, Says; public ClubView View; public int Id = -1; public string Name = "", Old = "", Drawn = "", Said = ""; public bool Seen, Out; }
+    private sealed class Card { public VisualElement Button, There, Host, Says, Title; public ClubView View; public int Id = -1; public string Name = "", Old = "", Drawn = "", Said = ""; public bool Seen, Out; }
     private sealed class Cards { public SIRadioGroup Group; public bool Styles, With, First, Hidden, Told; public IntPtr One; public int Count = -1; public float From, Changed, Away; public readonly List<Card> All = new(); }
     private sealed class Room { public VisualElement Host, Fm, NoName, NoShape; public bool First; public bool With; public ClubView View; public string Key = ""; public bool Busy; public float From, Away; }
 
@@ -57,7 +57,7 @@ internal static class TacticSetup
 
     private static void Drop(Cards l)
     {
-        foreach (var c in l.All) { try { c.View?.Dispose(); if (c.Out) Back(c); } catch { } }
+        foreach (var c in l.All) { try { c.View?.Dispose(); if (c.Title != null) c.Title.style.visibility = StyleKeyword.Null; if (c.Out) Back(c); } catch { } }
         l.All.Clear(); Veil(l, false);
     }
     private static void Back(Card c) { c.Out = false; c.Button.style.position = StyleKeyword.Null; c.Button.style.visibility = StyleKeyword.Null; }
@@ -139,7 +139,7 @@ internal static class TacticSetup
     private static void Leave()
     {
         _ask?.End(); _men?.End(); _ask = _men = null; _tactic = null; _squadIn = false; Squad.Clear(); Elevens.Clear();
-        _style = -1; _in = _out = 0; _fmIn = _fmOut = null; _pageAt = 0f; _said = "";
+        _style = -1; _in = _out = 0; _fmIn = _fmOut = null; _strip = null; _picked = ""; Array.Fill(_given, -1); _pageAt = 0f; _said = "";
     }
 
     internal static void Tick(float now)
@@ -159,7 +159,7 @@ internal static class TacticSetup
         bool busy = false;
         long until = Idle.ForPage(CardsMs);
         foreach (var l in Lists) if (l.Group.panel != null) busy |= Paint(l, now, until);
-        Read(seen, now);
+        Read(seen, now); Chosen(seen);
         if (_ask is { Empty: false }) { _ask.Pump(Idle.ForPage()); busy = true; }
         if (_men is { Empty: false }) { _men.Pump(Idle.ForPage()); busy = true; }
         if (!_squadIn && _men != null && _men.Count > 0 && _men.Settled(now, Squad.Any(p => p.Known), Hold))
@@ -232,22 +232,26 @@ internal static class TacticSetup
 
     private static bool Words(Cards l, Card c, int id, string name)
     {
-        if (c.Says == null || !l.Styles && !_squadIn) return true;
+        if (c.Says == null) return true;
         bool on = l.Styles ? id == _style : id == (l.With ? _in : _out);
         string key = l.Styles ? $"{id} {on} {Theme.Version}" : $"{id} {name} {on} {_in} {_version} {Theme.Version}";
         if (key == c.Said) return c.View == null || c.View.Pump(PageMs);
         var size = c.Says.layout; float w = size.width, h = size.height; if (!(w > 40f) || !(h > 40f)) return false;
         Bx page = null;
         if (l.Styles) { if (TacticSetupRule.StyleOf(id) is { } s) page = TacticSetupPlan.Says(s, w, h, on); }
-        else if (Now(l.With, id, on) is { } look && look.Men.Any(m => m != null))
+        else if (_squadIn && Now(l.With, id, on) is { } look && look.Men.Any(m => m != null))
         {
-            var masks = l.With ? look.In : look.Out; var (fit, none) = TacticSetupRule.Fit(look.Men, masks);
-            page = TacticSetupPlan.Says(fit, masks.Length, none, l.With ? null : TacticSetupRule.Moves(look.In, look.Out), w, h, on);
+            int fit = l.With ? TacticSetupRule.Suits(look.Men, look.In, Squad).In : TacticSetupRule.Own(look.Men, look.Out);
+            page = TacticSetupPlan.Says(name, fit, l.With ? null : TacticSetupRule.Moves(look.In, look.Out), l.With, w, h, on);
         }
+        else if (name != "") page = TacticSetupPlan.Says(name, null, null, l.With, w, h, on);
         c.Said = key;
         if (page == null) { c.View?.Dispose(); c.View = null; return true; }
         if (c.View == null) { c.View = new ClubView("olr-setup-says", Part, _ => { }); c.Says.Add(c.View.Root); }
-        c.View.Show(page); return c.View.Pump(PageMs);
+        c.View.Show(page);
+        // a formation's name stands in ours; FM's is still read, so it is only not seen
+        if (!l.Styles && c.Title == null && c.Button.Q("title", (string)null) is { } title) { c.Title = title; title.style.visibility = Visibility.Hidden; }
+        return c.View.Pump(PageMs);
     }
 
     private static string Label(VisualElement card) => (card?.Q("title", (string)null)?.TryCast<TextElement>()?.text ?? "").Trim();
@@ -295,9 +299,15 @@ internal static class TacticSetup
             _tactic = tactic;
             _ask = new ClubAsk(Part) { Stays = true };
             // FM says these again whenever another card is chosen
-            _ask.Num(tactic, "TacticCreatorTacticalStyle", n => { _style = (int)n; _version++; });
-            _ask.Num(tactic, "TacticCreatorIPFormation", n => { _in = (int)n; _version++; });
-            _ask.Num(tactic, "TacticCreatorOOPFormation", n => { _out = (int)n; _version++; });
+            for (int i = 0; i < 3; i++)
+            {
+                int k = i;
+                _ask.Ask(tactic, Paths[k], v =>
+                {
+                    double n = ClubAsk.Number(v); if (!_told[k]) { _told[k] = true; Say($"{Paths[k]} is given as {Fm.Describe(v)}"); }
+                    _given[k] = double.IsNaN(n) ? -1 : (int)n;
+                }, false);
+            }
             _ask.List(tactic, "TacticalPositionsCombined", Own, false, most: 11);
         }
         if (_men != null || !ClubOurs.Who(now)) return;
@@ -319,6 +329,51 @@ internal static class TacticSetup
                 a.Num(row, "CurrentAbilityStarRange.MinValue", n => { lo = n; Set(); }); a.Num(row, "CurrentAbilityStarRange.MaxValue", n => { hi = n; Set(); });
             }
         }, most: 80);
+    }
+
+    // ---- what is chosen ----------------------------------------------------------------------------------------------------------------------
+    // In 0.32.0 and 0.34.0 FM's answer to these three was never one the plugin could read, so the box at the right kept FM's bare pitch and the
+    // cards of the last step had no figures (Nathan 25 Dec 20:06: "Can the space on the right DO something?"). What FM itself writes into the
+    // strip over the page is therefore what counts; the answer only where the strip says nothing the cards have named.
+    private static readonly string[] Paths = { "TacticCreatorTacticalStyle", "TacticCreatorIPFormation", "TacticCreatorOOPFormation" };
+    private static readonly int[] _given = { -1, -1, -1 };
+    private static readonly bool[] _told = new bool[3];
+    private static VisualElement _strip;
+    private static string _picked = "";
+
+    private static void Chosen(VisualElement at)
+    {
+        if (_strip?.panel == null) { _strip = null; for (var e = at; e != null && _strip == null; e = e.hierarchy.parent) _strip = e.Q("OlrSetupStrip", (string)null); }
+        var id = new int[3]; var said = new string[3];
+        for (int i = 0; i < 3; i++)
+        {
+            said[i] = Written(i); int from = said[i] == "" ? -1 : i == 0 ? Numbered(StyleNames, said[i], null) : Numbered(ShapeNames, said[i], i == 1);
+            id[i] = from >= 0 ? from : _strip != null && said[i] == "" ? -1 : _given[i];
+        }
+        int b = Math.Max(0, id[1]), c = Math.Max(0, id[2]); if (id[0] == _style && b == _in && c == _out) return;
+        _style = id[0]; _in = b; _out = c; _version++;
+        string s = $"chosen: {string.Join(", ", said.Select((w, i) => w == "" ? "nothing" : $"{w} ({id[i]})"))}"; if (s != _picked) { _picked = s; Say(s); }
+    }
+
+    // What the strip says is chosen in a step; "" while nothing is. It stands there once for each step the page can be in, and one of them is seen
+    private static string Written(int step)
+    {
+        if (_strip == null) return "";
+        var all = _strip.Query<VisualElement>("OlrSetupPicked" + step, (string)null).ToList();
+        for (int i = 0; i < all.Count; i++)
+        {
+            bool seen = true; for (var e = all[i]; e != null && e.Pointer != _strip.Pointer && seen; e = e.hierarchy.parent) seen = e.resolvedStyle.display != DisplayStyle.None;
+            if (seen && all[i].TryCast<TextElement>()?.text?.Trim() is { Length: > 0 } s) return s;
+        }
+        return "";
+    }
+
+    // FM's number for a name: that of a card on show, else of one seen before. with: the step whose cards are looked at first
+    private static int Numbered(Dictionary<int, string> names, string name, bool? with)
+    {
+        foreach (var l in Lists) if (l.Styles == (with == null) && (with == null || l.With == with)) foreach (var c in l.All) if (c.Name == name) return c.Id;
+        foreach (var (k, n) in names) if (n == name) return k;
+        return -1;
     }
 
     // The tactic's own eleven, each with his position on both sides of the game

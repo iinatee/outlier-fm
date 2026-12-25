@@ -21,6 +21,7 @@ def test_at_16_9_fms_page_stays():
 
 def test_the_plugin_looks_for_names_that_are_there():
     wanted = set(re.findall(r'"(OlrSetup\w+)"', SHARP)); given = set(re.findall(r"'(OlrSetup\w+)'", CODE))
+    if "f'OlrSetupPicked{step}'" in CODE: given.add('OlrSetupPicked')         # one a step: the number is put behind it on both sides
     assert len(wanted) > 8 and wanted <= given
 
 
@@ -35,13 +36,15 @@ def test_the_cards_fill_their_rows():
     assert 4 * (su.CARD + su.BETWEEN) <= room and 5 * (su.SHAPE_CARD + su.BETWEEN) <= room
     # a picture and the words' room fit the card's height; three rows of cards and two headings the page's
     assert su.STYLE_PICTURE[1] + 22 <= su.CARD_HIGH and su.SHAPE_PICTURE[1] + 22 <= su.CARD_HIGH
-    assert su.STYLE_SAYS + 2 * 20 + 3 * 18 <= su.CARD_HIGH - 22 and su.SHAPE_SAYS + 3 * 18 <= su.CARD_HIGH - 22
+    assert su.STYLE_SAYS + 2 * 20 + 3 * 18 <= su.CARD_HIGH - 22
     assert 3 * (su.CARD_HIGH + su.BETWEEN) + 32 + 34 + 12 <= 856 - su.STRIP - su.GAP - su.BAR - 2
 
 
 def test_no_button_writes_a_word_of_its_own():
     # FM's button writes its StaticText over what is in it: "Cancel" stood on "Load Tactic" in 0.32.0
-    assert CODE.count("'StaticText'") >= 2
+    # and its translated word (BindTextFunction) comes back after an empty StaticText: still "Cancel" in 0.34.0
+    part = CODE[CODE.index('def wordless('):]; part = part[:part.index('\ndef ')]
+    assert "'StaticText'" in part and "'BindTextFunction'" in part and CODE.count('wordless(p, ') >= 3
 
 
 def test_each_new_part_has_numbers_of_its_own():

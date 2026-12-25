@@ -36,7 +36,7 @@ BETWEEN = 12.0                                         # between two cards
 CARD, CARD_HIGH = 304.0, 206.0                         # a style: four in a row
 STYLE_PICTURE, STYLE_SAYS = (123.0, 184.0), 80.0       # its pitch; the room for a strength and a weakness (TacticSetup.cs)
 SHAPE_CARD = 240.0                                     # a formation: five in a row
-SHAPE_PICTURE, SHAPE_SAYS = (112.0, 184.0), 128.0      # its pitch; the room for how the squad fits it
+SHAPE_PICTURE = (112.0, 184.0)                         # its pitch; beside it the plugin writes in the whole height
 KEY = (360.0, 36.0)                                    # what the arrows on the styles' pitches are
 FM_PITCH = (296.0, 456.0)                              # FM's moving pitch at its own size
 SQUAD_PITCH = (436.0, 724.0)                           # the squad in the formation (TacticSetup.cs draws in the whole box)
@@ -174,7 +174,9 @@ def formation_card(ctx, recommended, start):
     # its own place in the card had one value of FM's each; here it only knows the answer
     _move(t, asks, root); p.empty(asks); t.refs[asks]['data']['m_RuleIndex'] = -1; t.refs[asks]['data']['m_Classes'] = []
     there = ignore(p, yes(p, asks, 'is-suggested', no=not recommended, name='OlrThere'))
-    words = card_box(p, there, SHAPE_CARD, 'OlrSetupShape', SHAPE_PICTURE, SHAPE_SAYS)
+    words = card_box(p, there, SHAPE_CARD, 'OlrSetupShape', SHAPE_PICTURE, SHAPE_PICTURE[1])
+    # FM's name of it gives its place to the plugin, which writes it in two sizes; without the plugin it stands here
+    p.style.put(words, position='absolute', left=0.0, right=0.0, top=0.0)
     _move(t, name, words); t.refs[name]['data']['m_Classes'] = ['body-md-strong', 'global-text-primary']
     p.style.put(name, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=0.0, font_size=13.0, flex_grow=0, flex_shrink=0)
     p.empty(root, [old]); p.save(); return 'a pitch with the places, the name, how the squad fits it'
@@ -293,13 +295,20 @@ def step_chip(p, parent, step, stage):
     if done: p.box(ring, 'OlrTick', ['ui-concepts-tick_small'], flex_shrink=0)
     else: p.words(ring, str(step + 1), WORD, color=WHITE if now else SOFT, **PLAIN)
     words = p.box(chip, 'OlrStepWords'); p.words(words, STEPS[step], ['body-md-strong' if now else 'body-md'], color=WHITE if now or done else SOFT, **PLAIN)
-    both = picked(p, words, step); p.words(both, 'Not selected', SMALL, color=SOFT, **PLAIN); named(p, both, step, SMALL + ['olr-su-word'])
+    both = picked(p, words, step); p.words(both, 'Not selected', SMALL, color=SOFT, **PLAIN); chosen = _data(p.t, named(p, both, step, SMALL + ['olr-su-word'])); chosen['name'] = f'OlrSetupPicked{step}'; chosen['name_UxmlAttributeFlags'] = 1        # the plugin reads it
+
+
+def wordless(p, button):
+    """a button's own word, which it writes over ours ("Cancel" on Load Tactic, seen in 0.32.0 and 0.34.0): FM gives it twice, as plain text and as a
+    text in the player's language, and the second wins"""
+    d = _data(p.t, button); d['StaticText'] = ''; d['StaticText_UxmlAttributeFlags'] = 1; f = d['BindTextFunction']
+    f['m_target']['m_guid'] = ''; f['m_inputs']['m_variable']['m_argumentBytes'] = []; f['m_outputs']['m_variable']['m_argumentBytes'] = []; d['BindTextFunction_UxmlAttributeFlags'] = 0
 
 
 def reword(p, holder, words):
     """FM's button with our words in it: what it does and when it can be pressed stay FM's"""
     t = p.t; button = _only([r for r in subtree(t, holder) if _kind(t, r) == 'SIButton'], 'button'); p.empty(button, [r for r in t.children(button) if _kind(t, r) in ('SIText', 'VisualElement')])
-    d = _data(t, button); d['StaticText'] = ''; d['StaticText_UxmlAttributeFlags'] = 1       # a button's own word, which it writes over ours ("Cancel" on Load Tactic, 0.32.0)
+    wordless(p, button)
     p.words(button, words, ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN); return button
 
 
@@ -321,6 +330,7 @@ def strip(p, parent):
     opens = _only([r['data']['Events']['m_bytes'] for r in manage.R if b'9257d99702212e74d94996d98d379173' in bytes(((r.get('data') or {}).get('Events') or {}).get('m_bytes') or [])], 'the load button')
     load = p.add(kind, 'SIButton', 'OlrSetupLoadButton', PAGE, p.find(PAGE, 'SIButton', lambda d, e: 'button-size-medium' in (d.get('m_Classes') or [])),
                  ['global-text-primary', 'buttons-button-base-default', 'button-size-medium'], None, {'Events': {'m_bytes': list(opens)}, 'StaticText': ''})
+    wordless(p, load)
     p.box(load, 'OlrFolder', ['ui-concepts-folder_small'], margin_right=6.0, flex_shrink=0); p.words(load, 'Load Tactic', ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN)
     for name, words in (('cancel-vis', 'Cancel'), ('back-vis', 'Back'), ('ip-vis', 'Next: In Possession'), ('oop-vis', 'Next: Out of Possession'), ('confirm-vis', 'Create Tactic')):
         r = one(name); _move(t, r, ends); p.style.put(r, **outset(margin_left=10.0)); reword(p, r, words)

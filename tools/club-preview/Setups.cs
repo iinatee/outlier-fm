@@ -68,18 +68,35 @@ internal static class Setups
             var s = TacticSetupRule.StyleOf(i); bool on = i % 4 == 3;
             Card("s" + i, i % 4 * 316, 44 + i / 4 * 218, 304, 123, s.Name, 80, p => TacticSetupPlan.Draw(p, s, 123, 184), TacticSetupPlan.Says(s, 149, 80, on), on);
         }
-        var few = Squad(false, 13);
-        for (int i = 0; i < 10; i++)
+        return page;
+    }
+
+    // The last two steps as they stand in FM, without FM's strip over them: the cards at the left, the box at the right
+    private static Bx Step(bool with)
+    {
+        var men = Squad(); var page = new Bx { W = 2038, H = 800, Kids = new() }; var side = TacticSetupPlan.Side(with); int chosen = with ? 29 : 33;
+        Bx Box(string key, float x, float w, string head) { var b = page.Add(new Bx { Key = key, X = x, W = w, H = 800, Fill = Olr.Tile, Edge = Olr.Edge, Round = 8 }); b.Add(new Bx { W = w, H = 38, Fill = Olr.Bar, Round = 8 });
+            b.Add(new Bx { Y = 37, W = w, H = 2, Fill = side.Fill }); Sheet.T(b, 16, 8, w - 32, head, 16, side.Word, true).Narrow = true; return b; }
+        var left = Box("left", 0, 1312, with ? "IN POSSESSION FORMATIONS" : "OUT OF POSSESSION FORMATIONS");
+        var right = Box("right", 1324, 714, Shapes.First(s => s.Id == chosen).Name);
+        void Card(int i, float x, float y, int id)
         {
-            var (id, name) = Shapes[i + 10]; bool with = i < 5, on = i % 5 == 4; var l = with ? Look(id, null, few) : Look(21, id, few); var at = with ? l.In : l.Out; var (fit, none) = TacticSetupRule.Fit(l.Men, at);
-            Card("f" + i, i % 5 * 252, 700 + i / 5 * 218, 240, 112, name, 128, p => TacticSetupPlan.Draw(p, TacticSetupRule.Dots(id, name), with, 112, 184),
-                TacticSetupPlan.Says(fit, 11, none, with ? null : TacticSetupRule.Moves(l.In, l.Out), 96, 128, on), on);
+            string name = Shapes.First(s => s.Id == id).Name; bool on = id == chosen; var l = with ? Look(id, null, men) : Look(29, id, men);
+            var c = page.Add(new Bx { Key = "c" + i, X = x, Y = y, W = 240, H = 206, Fill = on ? side.Fill : Olr.Bar, Edge = on ? side.Edge : Olr.Edge, Round = 6 });
+            c.Add(new Bx { X = 10, Y = 10, W = 112, H = 184, Fill = TacticSetupPlan.Grass, Round = 4, Draw = p => TacticSetupPlan.Draw(p, TacticSetupRule.Dots(id, name), with, 112, 184), Sig = "c" + id });
+            c.Add(new Bx { X = 132, Y = 10, W = 96, H = 184, Kids = TacticSetupPlan.Says(name, with ? TacticSetupRule.Suits(l.Men, l.In, men).In : TacticSetupRule.Own(l.Men, l.Out), with ? null : TacticSetupRule.Moves(l.In, l.Out), with, 96, 184, on).Kids });
         }
+        Sheet.T(left, 16, 50, 500, with ? "Recommended for Vertical Tiki-Taka" : "Recommended for 4-2-3-1 DM AM Wide", 16, side.Word, true).Narrow = true; Sheet.T(left, 16, 302, 500, "Other formations", 16, side.Word, true).Narrow = true;
+        var first = with ? new[] { 29, 4, 7 } : new[] { 3, 33, 4 }; var rest = with ? new[] { 65, 24, 5, 12, 6, 41, 9, 11, 30 } : new[] { 32, 7, 12, 41, 36, 9, 30 };
+        for (int i = 0; i < first.Length; i++) Card(i, 16 + i * 252, 82, first[i]);
+        for (int i = 0; i < rest.Length; i++) Card(10 + i, 16 + i % 5 * 252, 334 + i / 5 * 218, rest[i]);
+        right.Add(new Bx { X = 16, Y = 52, W = 682, H = 734, Kids = TacticSetupPlan.Page(with ? Look(29, null, men, "Vertical Tiki-Taka") : Look(29, 33, men, "Vertical Tiki-Taka"), 682, 734).Kids });
         return page;
     }
 
     internal static IEnumerable<(string, Bx)> Pages()
     {
+        yield return ("setup-step2", Step(true)); yield return ("setup-step3", Step(false));
         yield return ("setup-cards", Sheet_()); yield return ("setup-says", Words());
         yield return ("setup-first-in", TacticSetupPlan.First(Only(Look(21, null, Squad())), 712, 790)); yield return ("setup-first-out", TacticSetupPlan.First(Only(Look(21, 3, Squad())), 712, 790));
         foreach (var (w, h, size) in new[] { (680f, 756f, ""), (680f, 668f, "-low"), (680f, 600f, "-16x9") })
