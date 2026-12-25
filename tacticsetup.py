@@ -340,7 +340,7 @@ def page(ctx):
     t.refs[turns]['data']['m_Classes'] = ['flex-grow-class']; p.style.put(turns, **EVEN)
     styles, ip, oop = t.children(turns); p.empty(turns, [styles])
     first = p.box(turns, 'OlrSetupStyles', **EVEN); _move(t, first, turns, 0)
-    top = bar(p, first); p.words(top, 'TACTICAL STYLES', FACE + ['olr-su-word'], **PLAIN); p.box(top, 'OlrRest', flex_grow=1); ignore(p, p.box(top, 'OlrSetupKey', width=KEY[0], height=KEY[1], flex_shrink=0)); view = scroller(p, first)
+    top = bar(p, first); p.words(top, 'TACTICAL STYLES', FACE + ['olr-su-word'], **PLAIN); p.style.put(top, justify_content='space-between'); ignore(p, p.box(top, 'OlrSetupKey', width=KEY[0], height=KEY[1], flex_shrink=0)); view = scroller(p, first)
     heading(p, some(p, view, 'Tactic.TopThreeRecommendedTacticalStyles'), 'Recommended for your squad')
     group(p, view, 'OlrSetupStylesFirst', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', True))
     heading(p, view, 'Other styles', margin_top=2.0); group(p, view, 'OlrSetupStylesRest', 'data.TacticalStylesOptionList', CHOSEN[0], ('style', False))
