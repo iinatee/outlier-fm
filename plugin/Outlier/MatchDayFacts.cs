@@ -73,7 +73,7 @@ internal sealed class DayFacts
     public Named Asker = new(); public string Paper = "", AskerSaid = "", Question = ""; public int AskerLevel = -1, Asked, Of;
 
     public uint? LeagueOne, LeagueTwo;          // the competition's own colours
-    public string Title = "", Yes = "", No = "";                               // the box before the match, FM's words
+    public string Title = "", Yes = "", No = "", Heading = "", Plan = "";       // the box before the match and Instant Result, FM's words; Plan: the match plan chosen, "" where there are none
     public BreakFacts Report;                  // from a break on: the match as the report just before had it
     public bool Bare;                          // after a match nothing is known of: only what is asked, and the score
     public bool Ready = true;                  // enough has come for the panels to be filled; until then they stand empty in their places
