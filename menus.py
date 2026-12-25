@@ -218,6 +218,22 @@ def _art(t, parent, uid):
     return box
 
 
+FILL = 458752   # background-color, by Unity's id
+
+
+def _own_ground(ctx, t, rid):
+    """take away the background colour FM wrote into the template for this element, so that the class's own shows (what is
+    written there beats every class). Another element may share the values: this one gets its own set. False: none written."""
+    data = t.refs[rid]['data']; i = data.get('m_RuleIndex', -1)
+    if i is None or i < 0: return False
+    sh = next(x for x in ctx.env.objects if x.path_id == t.tt['inlineSheet']['m_PathID']); st = sh.read_typetree()
+    props = st['m_Rules'][i]['m_Properties']; keep = [p for p in props if p.get('m_Id') != FILL]
+    if len(keep) == len(props): return False
+    st['m_Rules'].append({**st['m_Rules'][i], 'm_Properties': copy.deepcopy(keep)}); data['m_RuleIndex'] = len(st['m_Rules']) - 1
+    sh.save_typetree(st)
+    return True
+
+
 @patch(GLOBAL, 'Loading screens: Outlier frame and wordmark')
 def loading_screens(ctx):
     """FM's two loading screens: LoadingScreen (the picture and a pulsing FM logo, shown while FM starts and between
@@ -232,6 +248,7 @@ def loading_screens(ctx):
         img = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.SIImage']
         if len(root) == 1 and img:
             t.add_class(root[0], 'olr-load'); t.add_class(img[0], 'olr-load-picture')
+            _own_ground(ctx, t, root[0])   # see-through as FM has it: the save before showed round the light (0.34)
             _art(t, root[0], 1761000201)
             mark = _ve(t, root[0], ['olr-load-mark'], 1761000001)
             _label(t, dt, dr, mark, 1761000003, 'OUTLIER', ['olr-wordmark'])
@@ -244,6 +261,7 @@ def loading_screens(ctx):
         img = [rid for rid, r in t.refs.items() if (r.get('data') or {}).get('m_FullTypeName') == 'SI.Bindable.SIImage']
         if len(bg) == 1 and len(panel) == 1 and img:
             t.add_class(bg[0], 'olr-loadgame'); t.add_class(img[0], 'olr-load-picture'); t.add_class(panel[0], 'olr-loadgame-panel')
+            _own_ground(ctx, t, bg[0])
             _art(t, bg[0], 1761000301)
             mark = _ve(t, panel[0], ['olr-load-mark', 'olr-load-mark-panel'], 1761000101)
             t.refs[panel[0]]['data']['m_Children'].insert(0, t.refs[panel[0]]['data']['m_Children'].pop())
