@@ -47,6 +47,7 @@ internal static class StaffDuties
         if (turner.name != "OlrDutyChanges" || !On) return;
         try
         {
+            BlackBox.Made("staffduties");       // FM is filling the page from here on
             var foot = turner.hierarchy.parent; var frame = foot?.hierarchy.parent; if (frame == null) return;
             if (_ask != null && !Overs.Any(o => o.Room.panel != null) && !Sides.Any(s => s.Right.panel != null)) Leave();
             if (frame.name == "OlrDutyRight") { if (!Sides.Any(s => s.Right.Pointer == frame.Pointer)) Sides.Add(new Delegation { Right = frame, Page = frame.hierarchy.parent }); }

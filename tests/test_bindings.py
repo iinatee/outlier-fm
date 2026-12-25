@@ -141,3 +141,21 @@ def test_an_object_that_cannot_be_read_or_is_gone_is_a_fault(tmp_path, monkeypat
     for d in held: (tmp_path / d).mkdir(); (tmp_path / d / 'x.bundle').write_bytes(b'')
     monkeypatch.setattr(engine, 'load', lambda folder, f: types.SimpleNamespace(objects=held[os.path.basename(folder)], container={}))
     assert [(o, why) for _, o, _, why in T.check(str(tmp_path / 'fm'), str(tmp_path / 'ours'), log=lambda m: None)] == [('2', "can't be read"), ('3', "FM's object is gone")]
+
+
+def test_a_list_of_choices_needs_a_template_with_a_root_for_bindings(monkeypatch):
+    """0.34.0 closed at Staff > Responsibilities: SIRadioGroup.Build asks each item for its IBindingRoot and doesn't look whether there is one"""
+    def rows(*parts, usings=()): t = template(element(1, 'Box', -2, [p[0]['rid'] for p in parts]), *parts, usings=usings); t['m_Name'] = 'Row'; return t
+    page = template(element(1, 'Box', -2, (2,)), element(2, 'SIRadioGroup', 1, name='Groups', ItemTemplate={'m_AssetGUID': 'a' * 32}))
+    component = {'rid': 300, 'type': {'class': 'BindingRootComponent/UxmlSerializedData'}, 'data': {'x': 1}}
+    def says(row, inner=None):
+        files = [('b.bundle', 'Page', page, 5), ('b.bundle', 'Row', row, 5)] + ([('b.bundle', 'Inner', inner, 5)] if inner else [])
+        def objects(folder, *a):
+            if len(a) > 3: a[3].update({'a' * 32: ('b.bundle', 'Row'), 'b' * 32: ('b.bundle', 'Inner')})
+            return files
+        monkeypatch.setattr(T, 'objects', objects); return [why for *_, why in T.check('fm', 'ours', log=lambda m: None)]
+    why, = says(rows(element(2, 'BindingExpect', 1))); assert "'Groups'" in why and 'Row' in why and 'no root for bindings' in why
+    assert says(rows(element(2, 'BindingRoot', 1))) == []
+    with_component = rows(element(2, 'ComponentElement', 1)); with_component['references']['RefIds'].append(component); assert says(with_component) == []
+    standing_on = rows(element(2, 'Box', 1, alias='inner'), usings=[('inner', 'b' * 32)])
+    assert says(standing_on, rows(element(2, 'BindingRoot', 1))) == [] and len(says(standing_on, rows(element(2, 'Box', 1)))) == 1

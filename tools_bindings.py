@@ -23,7 +23,9 @@ so whatever we write must be a combination FM already has:
 - pictures and templates asked for by a number that FM has, a template only by the number of a template;
 - a comparison, or another choice from a fixed list, that FM makes itself;
 - a value FM is told to read (its UxmlAttributeFlags say so);
-- every record once, and every object readable, and none of FM's objects gone.
+- every record once, and every object readable, and none of FM's objects gone;
+- the template a list of choices (SIRadioGroup) fills itself with has a root for bindings in it. FM takes that for granted, and
+  its own always have one: without it 0.34.0 closed at Staff > Responsibilities, with a NullReferenceException.
 
 patches.py runs it after every build and fails the build on a fault. It reads files only.
 """
@@ -187,9 +189,21 @@ def names(tt):
     return out
 
 
-def objects(folder, there=None, lost=None, known=None):
+ROOTS = {'BindingRoot', 'BindingRootComponent'}       # all there is of SI.Bindable.IBindingRoot
+
+
+def parts(tt):
+    """(whether the template has a root for bindings, the templates it stands on, [(record, name, template) of its lists of choices])"""
+    refs = {r['rid']: r for r in (tt.get('references') or {}).get('RefIds', []) if r.get('data')}; groups = []
+    for rid, r in refs.items():
+        d = refs.get((r['data'].get('m_SerializedData') or {}).get('rid')) if 'm_FullTypeName' in r['data'] else None
+        if d and kind_of(d) == 'SIRadioGroup': groups.append((rid, d['data'].get('name', ''), (d['data'].get('ItemTemplate') or {}).get('m_AssetGUID', '')))
+    return any(kind_of(r) in ROOTS for r in refs.values()), {u['path'] for u in tt.get('m_Usings') or []}, groups
+
+
+def objects(folder, there=None, lost=None, known=None, numbers=None):
     """there: gets (bundle, object number) of every object; lost: of those that can't be read; known: gets the asset numbers of
-    what is in the files"""
+    what is in the files; numbers: gets the (bundle, name) of the template with each number"""
     import engine
     for f in sorted(os.listdir(folder)):
         if not f.endswith('.bundle'): continue
@@ -200,6 +214,9 @@ def objects(folder, there=None, lost=None, known=None):
             try: trees[o.path_id] = o.read_typetree()
             except Exception:
                 if lost is not None: lost.add((f, o.path_id))
+        if numbers is not None:
+            for number, o in env.container.items():
+                if GUID.match(number) and 'm_VisualTree' in trees.get(o.path_id, ()): numbers[number] = (f, trees[o.path_id].get('m_Name', ''))
         if known is not None:
             for number, o in env.container.items():
                 if not GUID.match(number): continue
@@ -239,10 +256,11 @@ def learn(folder):
 def faults(known, odd, folder, asked=None):
     """[(bundle, object, record, what is wrong)]. asked: a list that gets what FM never does in this way, though it
     may well be able to: (what it is, bundle, object, record)"""
-    out, there, lost, waits = [], set(), set(), []
+    out, there, lost, waits, numbers, made = [], set(), set(), [], {}, {}
     inside = defaultdict(set, {k: set(v) for k, v in known.inside.items()})      # what stands where, FM's and ours
-    for f, name, tt, rules in objects(folder, there, lost):
+    for f, name, tt, rules in objects(folder, there, lost, None, numbers):
         def bad(rid, why): out.append((f, name, rid, why))
+        if 'm_VisualTree' in tt: made[f, name] = parts(tt)
         for what, key, rid in facts(tt):
             if what == 'broken': bad(rid, f'{key[0]}.{key[1]}: arguments of {key[2]} {key[3]}')
             elif what == 'on' and key not in known.on: bad(rid, f'{key[0]}.{key[1]}: FM never puts function {key[2]} there')
@@ -265,6 +283,11 @@ def faults(known, odd, folder, asked=None):
             if why != LOOSE and (f, name, why) not in odd: bad(rid, why)
     for f, name, rid, (_, path, kind) in waits:       # an override of our own: right if an element of that kind stands there
         if not path or kind not in inside[path[-1]]: out.append((f, name, rid, f'changes element {path[-1] if path else "none"} inside its template as if it were {kind or "nothing"}'))
+    def rooted(number, seen=()):                      # a template that isn't in these files is FM's own
+        t = made.get(numbers.get(number))
+        return t is None or t[0] or any(u not in seen and u in numbers and rooted(u, (*seen, number)) for u in t[1])
+    for (f, name), (_, _, groups) in made.items():
+        out += [(f, name, rid, f'the list of choices {what!r} fills itself with {numbers[number][1]}, which has no root for bindings: FM closes') for rid, what, number in groups if not rooted(number)]
     out += [(f, str(p), 0, 'can\'t be read') for f, p in sorted(lost - known.lost)]
     files = {f for f, _ in there}
     out += [(f, str(p), 0, 'FM\'s object is gone') for f, p in sorted(known.there - there) if f in files]
