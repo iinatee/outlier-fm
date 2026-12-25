@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: the page behind the panels is Outlier's again, whatever FM drew last (NOT YET SEEN IN GAME)
+
+Nathan 25 Dec 21:55, on 0.35, with a picture of the Data Hub on a red page full of blurred letters: "changing the outlier options too much appears to have errored this. No crash."
+
+- **Cause.** FM's sheets give `#Card-frame`, the frame of every page, a `-unity-material` for its club picture. In Unity 6.3 elements inside inherit it, and it paints whatever picture was drawn last over their colours and pictures. FM's own parts of the frame all carry `.material-reset`; Outlier's backdrop (`.olr-bd`) did not. After new texts were made (many options changed) the last picture was a font's, hence the letters. It is also why the page stayed red with Page background Plain and Club tint off, and why club tint showed little.
+- **Fix.** `.olr-bd` has `.material-reset` in all 15 page templates (its tiles take it from there), and so has the ground `ThemeUi.Page` puts under Outlier's own pages. Nothing on a page's frame is left without it.
+- **Gone:** `OlrClubBand` on `ClubScreen` (patch `club_screen_band`, rule `.olr-club-band`), which had the same fault; without the material its own fade, a full backdrop by now, would halve the grid's lines on the top 240 units. Club colour on the page is Preferences > Outlier: Club tint, or Page background Club fade.
+- **To see in FM:** the page is dark slate with Plain, has thin lines with Grid, and changes with Club tint and Club fade; nothing red with all of them off.
+- Files: `patches.py`, `menus.py`, `chrome.uss`, plugin `ThemeUi.cs`; checks in `tests/test_backdrop.py`.
+
 ## 25 Dec 2026: Preferences after the 0.34 test: larger window, no purple, one place for each setting, rows and bars (NOT YET SEEN IN GAME)
 
 Nathan on 0.34.0: Quick "Doesn't fit without scrolling, Uses odd purple background", Detailed "could still be a lot tidier. Some settings are obsolete as replaced by outlier - can these be hidden. Same purple hue", "I'm not sure bar is very clean", and of Row height "Rows don't update on all pages - kinda pointless if that's the case".

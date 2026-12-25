@@ -92,7 +92,7 @@ internal static class ThemeUi
     internal static void Page(VisualElement host)
     {
         var e = new VisualElement { name = Page_, pickingMode = PickingMode.Ignore };
-        e.AddToClassList(Backdrop); e.style.display = DisplayStyle.None;
+        e.AddToClassList(Backdrop); ClubStage.Dress(e); e.style.display = DisplayStyle.None;
         host.hierarchy.Insert(0, e);
         if (!Tint && !Fades) return;
         var one = new Tinted { El = e }; On.Add(one); Paint(one);

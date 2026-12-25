@@ -60,3 +60,29 @@ def test_a_size_the_tiles_cant_split_is_refused(tmp_path, size):
     r = _draw(tmp_path, '--size', size)
     assert r.returncode != 0
     assert not any(tmp_path.iterdir())
+
+
+# FM's sheets give #Card-frame, the frame of every page, a material of its own, and every element inside takes it on: it paints
+# whatever picture FM drew last over ours (0.35, Nathan 25 Dec 2026: red with blurred letters across the page). FM's class
+# material-reset ends it, for an element and what stands in it.
+def test_the_backdrop_is_out_of_the_page_frames_material():
+    import types
+    sys.path.insert(0, ROOT)
+    import patches
+    made, refs = [], {0: {'data': {'m_FullTypeName': 'SI.UI.SIImage', 'm_Children': [{'rid': 9}]}}}
+
+    def add_ve(parent, classes, name, uid):
+        rid = 100 + len(made); made.append((rid, parent, classes)); refs[rid] = {'data': {'m_Children': []}}
+        return rid, None
+    tree = types.SimpleNamespace(refs=refs, named=lambda n: [0], with_class=lambda c: [], add_ve=add_ve, save=lambda: None)
+    assert patches._frame_backdrop(types.SimpleNamespace(tree=lambda n: tree), ['Page']) == 'Page'
+    box = made[0]
+    assert refs[0]['data']['m_Children'] == [{'rid': box[0]}, {'rid': 9}]
+    assert {'olr-bd', 'material-reset'} <= set(box[2])
+    assert all(parent == box[0] for _, parent, _ in made[1:]) and len(made) == 9
+
+
+def test_the_plugins_own_ground_is_out_of_it_too():
+    with open(os.path.join(ROOT, 'plugin', 'Outlier', 'ThemeUi.cs'), encoding='utf-8') as f: src = f.read()
+    page = src[src.index('internal static void Page('):]
+    assert 'ClubStage.Dress(e)' in page[:page.index('host.hierarchy.Insert')]
