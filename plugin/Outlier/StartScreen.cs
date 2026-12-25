@@ -62,6 +62,7 @@ internal static class StartScreen
     }
     internal static bool Moving => _root != null && (_pic != null || Growing());
     internal static void Between(float now) { if (_root.panel == null) return; if (_pic != null) Move(now); Swelled(now); }
+    internal static bool Up => _root != null && ClubStage.Showing(_root);
     private static void Bare() => _root?.RemoveFromClassList(Pictured);
 
     // Away from the game's thread: only files

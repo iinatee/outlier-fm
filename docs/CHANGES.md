@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Preferences no longer leaves you on Tactics (NOT YET SEEN IN GAME)
+
+Nathan on 0.34.0: "Opening preferences in a save automatically brings you back to tactics." and "Only sometimes?". FM lays pages such as a player, a club or a report over the main screen last visited, and Preferences takes such a page's place: what shows behind it, and stays when it closes, is that main screen. Opened over a main screen nothing is lost, hence only sometimes. Read from the 0.34.0 log. `PrefReturn.cs`, `PrefReturnRule.cs` (plugin only): the page is noted by its place in FM's history and opened again when Preferences closes, unless the player went elsewhere (FM's history tells: it stands at the main screen that lay beneath only when Preferences was just closed). While Preferences is open the main screen still shows behind it. Log: "prefreturn:".
+
 ## 25 Dec 2026: 60, 120, 144 or 180 frames a second (NOT YET SEEN IN GAME)
 
 Nathan: "Can you find a way to heighten the 60fps cap of the game and smoothen transitions further", "Add menu frame rate options if you can. 60, 120, 144, 180 (same for mid match)". Plugin only.
