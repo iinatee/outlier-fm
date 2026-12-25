@@ -181,7 +181,7 @@ internal static partial class MatchNow
             if (_m == null) { Begin(p, now); if (_m == null) return; }
             Read(p, _m, now);
             Bar(p, _m, now);
-            Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F.Home, now);
+            Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F, now);
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }

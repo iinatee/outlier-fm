@@ -1,6 +1,21 @@
 /* The start menu and the new-game screens (startmenus.py): plain lists on the backdrop, a row lit from the left under the mouse */
 
-/* ==== top line: wordmark over the version, quiet links */
+/* ==== the start menu: the last career large at the left, over the picture of its last match or the dressing room's edge */
+.olr-start-shade {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("assets/olr-start-room.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* the plugin has put the picture under it */
+.olr-start-pictured > .olr-start-shade {
+    background-image: url("assets/olr-start-match.png");
+}
+
 .mainmenu-headerbar.olr-top.olr-top {
     width: auto;
     max-width: none;
@@ -9,28 +24,23 @@
     align-self: stretch;
     flex-grow: 1;
     justify-content: space-between;
-    margin: 14px 40px 0 60px;
+    margin: 4px 73px 0 60px;
     padding: 0;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
 }
 
 .olr-top #logo_container {
-    flex-direction: column-reverse;
-    align-items: flex-start;
     flex-grow: 0;
     margin-left: 0;
 }
 
-.olr-menu-mark {
-    margin-bottom: 2px;
-}
-
 .olr-wordmark-menu {
-    font-size: 29px;
+    font-size: 27px;
     letter-spacing: 9px;
 }
 
+/* on Start your journey */
 .olr-top-game {
     height: 22px;
     font-size: 14px;
@@ -55,6 +65,23 @@
 }
 
 .olr-links #label.sitext {
+    font-size: 16px;
+    color: var(--olr-text);
+}
+
+.olr-links #more_button {
+    margin: 0 12px 0 20px;
+}
+
+/* the small line at the foot: the manager button, the video guides (a tile), then FM's news and club */
+.olr-foot {
+    position: absolute;
+    left: 369px;
+    top: 881px;
+    flex-direction: row;
+}
+
+.olr-foot #label.sitext {
     font-size: 15px;
     color: var(--olr-row-text);
 }
@@ -74,7 +101,7 @@
     width: 968px;
     flex-grow: 1;
     margin-top: 16px;
-    translate: 0 32px;
+    translate: 33px 32px;
 }
 
 .olr-row {
@@ -83,13 +110,10 @@
     flex-shrink: 0;
 }
 
-.olr-list-hold {
-    flex-grow: 1;
-}
-
-/* with no career yet the list keeps its place, under a heading */
+/* with no career yet the choices keep their place, under a heading */
 .olr-list-new {
-    translate: 0 246px;
+    flex-grow: 1;
+    translate: 0 574px;
 }
 
 .olr-page-title {
@@ -101,19 +125,11 @@
 .olr-list-new > .olr-page-title {
     position: absolute;
     left: 57px;
-    top: -148px;
+    top: -96px;
+    font-size: 90px;
 }
 
 /* ==== the last career */
-.olr-career-wash {
-    position: absolute;
-    left: -36px;
-    top: 60px;
-    width: 1060px;
-    height: 241px;
-    opacity: 0.15;
-}
-
 .olr-career-box, .olr-career-button {
     flex-grow: 1;
     align-self: stretch;
@@ -125,29 +141,30 @@
 
 .olr-career-content {
     flex-grow: 1;
-    padding: 24px 0 0 57px;
+    padding: 0 0 0 24px;
+}
+
+.olr-career-stack {
+    flex-grow: 1;
+    align-items: flex-start;
+    justify-content: flex-end;
 }
 
 .olr-career-crest {
-    width: 108px;
-    height: 108px;
-    margin-right: 28px;
+    width: 164px;
+    height: 164px;
+    margin: 0;
     flex-shrink: 0;
 }
 
-.olr-career-text {
-    flex-grow: 1;
-    flex-shrink: 1;
-    align-items: flex-start;
-}
-
 .olr-career #club_name_data {
-    font-size: 69px;
+    font-size: 124px;
     white-space: nowrap;
-    max-width: 740px;
+    max-width: 960px;
     overflow: hidden;
     text-overflow: ellipsis;
-    margin-top: -4px;
+    margin: 12px 0 0 -4px;
+    flex-shrink: 0;
 }
 
 .olr-career #save_container {
@@ -156,64 +173,63 @@
 
 .olr-career-facts {
     align-items: center;
-    margin-top: 6px;
+    height: 32px;
 }
 
 .olr-career-fact {
     white-space: nowrap;
     flex-shrink: 0;
-    font-size: 17px;
+    font-size: 20px;
     color: var(--olr-text);
-}
-
-.olr-career-soft {
-    color: var(--olr-soft);
 }
 
 .olr-career-gap {
     flex-shrink: 0;
     flex-direction: row;
-    margin-right: 22px;
-}
-
-#last_saved_label.olr-career-soft {
-    margin-right: 6px;
+    margin-right: 25px;
 }
 
 .olr-primary {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
-    width: 250px;
-    height: 48px;
-    margin-top: 22px;
-    padding: 0 17px;
+    width: 454px;
+    height: 89px;
+    margin-top: 48px;
+    padding: 0 28px;
     background-color: var(--olr-action-strong);
     border-width: 1px;
-    border-color: #5C84AF;
-    border-radius: 5px;
+    border-color: rgba(255, 255, 255, 0.28);
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+/* the club's own colour */
+.olr-primary-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
 .olr-primary-text {
-    font-size: 17px;
-    color: var(--olr-text);
+    font-size: 44px;
+    -unity-font-definition: var(--thematic-lg-family);
+    color: #FFFFFF;
 }
 
 .olr-career-button:hover .olr-primary {
-    background-color: #4A769F;
-    border-color: var(--olr-accent);
+    border-color: #FFFFFF;
 }
 
-/* ==== the rows: FM's cells are 82 apart, these sit 60 apart */
-#MainMenuStartNewCareer { translate: 33px 36px; }
-#MainMenuLoadGame { translate: 33px 14px; }
-#MainMenuOnline { translate: 33px -8px; }
-#MainMenuStartNewCareerShuffleDraft { translate: 33px -30px; }
-#MainMenuStartNewCareerNationalTeam { translate: 33px -52px; }
-#MarketingBanner { translate: 33px 5px; }
-
-/* without a connection FM has other tiles after Load Game */
-#offline-layout #MainMenuStartNewCareerNationalTeam, #MainMenuManagerProfiles, #MainMenuStore { translate: 33px -8px; }
+/* ==== the choices: FM's cells are 82 apart, each is moved to where the words before it end */
+#MainMenuLoadGame { translate: 0 -27px; }
+#MainMenuStartNewCareer { translate: -74px -27px; }
+#MainMenuOnline { translate: -93px -27px; }
+.olr-list-new #MainMenuStartNewCareer { translate: 0 -27px; }
+.olr-list-new #MainMenuLoadGame { translate: -19px -27px; }
+#MarketingBanner, #MainMenuStore { translate: 162px 64px; }
 
 .olr-row .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button, .olr-row-link {
     flex-direction: row;
@@ -231,7 +247,7 @@
     border-radius: 0;
 }
 
-.olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover, .olr-row-small:hover {
+.olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover {
     background-image: url("assets/olr-row-fade.png");
     -unity-background-scale-mode: stretch-to-fill;
     border-color: var(--olr-accent);
@@ -274,8 +290,7 @@
     opacity: 1;
 }
 
-.olr-row .layout-tile-interaction-button:hover .tile-title-color.tile-title-color.tile-title-color,
-.olr-row-small:hover > .olr-row-name {
+.olr-row .layout-tile-interaction-button:hover .tile-title-color.tile-title-color.tile-title-color {
     color: var(--olr-text);
 }
 
@@ -288,44 +303,61 @@
     white-space: nowrap;
 }
 
-/* the two small rows under them: FM's Manager Profiles button and its video guides banner */
+/* on the start menu they are words side by side: no line, no description */
+.olr-start .olr-row .layout-tile-base-container.layout-tile-base-container.layout-tile-base-container:hover {
+    background-image: none;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.olr-start .olr-row .states-templates-tile-content.states-templates-tile-content.states-templates-tile-content {
+    display: none;
+}
+
+.olr-start .olr-row .tile-title-color.tile-title-color.tile-title-color {
+    font-size: 28px;
+}
+
+/* the small line: FM's Manager Profiles button and its video guides banner (without a connection FM's store) */
 .olr-row-small {
-    height: 42px;
-    max-height: 42px;
+    height: 32px;
+    max-height: 32px;
 }
 
 .olr-row-fill, .olr-row-link {
     flex-grow: 1;
 }
 
-.olr-row-small > .olr-row-name, .olr-menu-who #label.sitext.sitext {
-    font-size: 23px;
-    -unity-font-definition: var(--thematic-lg-family);
-    color: var(--olr-row-text);
-}
-
 .olr-row-small > .olr-row-name {
     position: absolute;
     left: 21px;
     top: 0;
-    height: 42px;
+    height: 32px;
 }
 
-.olr-menu-who:hover #label.sitext.sitext {
+.olr-row-small > .olr-row-name, .olr-menu-who #label.sitext.sitext,
+.olr-start #MainMenuStore .olr-row .tile-title-color.tile-title-color.tile-title-color {
+    font-size: 15px;
+    -unity-font-definition: var(--body-sm-family);
+    color: var(--olr-row-text);
+}
+
+.olr-start #MainMenuStore .olr-row {
+    translate: 0 -13px;
+}
+
+.olr-row-small:hover > .olr-row-name, .olr-menu-who:hover #label.sitext.sitext {
     color: var(--olr-text);
 }
 
 .olr-menu-who {
     position: absolute;
-    left: 69px;
-    top: 779px;
-    width: 968px;
+    left: 72px;
+    top: 881px;
 }
 
 .olr-menu-who .buttons-button-primary-default.buttons-button-primary-default.buttons-button-primary-default {
-    width: 965px;
-    height: 42px;
-    max-height: 42px;
+    height: 32px;
+    max-height: 32px;
     padding: 0 0 0 21px;
     background-color: rgba(0, 0, 0, 0);
     border-width: 0;
@@ -336,8 +368,8 @@
 }
 
 .olr-primary .ui-concepts-chevron-right_small.ui-concepts-chevron-right_small.ui-concepts-chevron-right_small {
-    width: 18px;
-    height: 18px;
+    width: 26px;
+    height: 26px;
 }
 
 /* ==== Start your journey: the same rows, taller, two lines each */

@@ -1,0 +1,153 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// FM's start screen (Nathan 25 Dec 2026 00:04: "Go with 1" = a picture from your last match behind it; "If it can't hold an image through restarts of the game, use
+// this idea" = the dressing room's dimmed shirts at the edge). The skin's template has the club, its date, Continue and FM's own choices (startmenus.py) and works
+// without any of this. Here come the picture, where the club stands, its form, the last and the next match, from the files StartKeep.cs has made. Without a picture
+// FM's own dressing room shows at the right edge, and the next match stands large beside the club.
+internal static class StartScreen
+{
+    private const string Part = "startscreen", Pictured = "olr-start-pictured"; private const float Come = 0.7f, Drift = 40, Grow = 0.045f;
+    private static readonly string[] Asks = { "GameSummaryTeamName", "GameSummaryDate", "GameSummaryTeamUniqueID", "TitlebarBackgroundColour" };
+    private sealed class Found { public StartNote Note; public (byte[] Rgba, int W, int H)? Picture, Last, Next; public string Said = ""; }
+    private static VisualElement _root, _pic, _facts, _games; private static Texture2D _tex, _lastTex, _nextTex; private static string _club, _date, _id, _for; private static uint? _colour; private static float _from, _asked, _picAt; private static int _tries, _round, _faults; private static Task<Found> _looking; private static bool _off;
+    private static void Say(string s) => Out.Line($"{Part}: {s}");
+
+    // Every screen FM opens
+    internal static void Opened(VisualElement e)
+    {
+        if (_off || e == null || !StartKeep.On || !(e.name ?? "").Contains("MainMenu") && e.name != "intro-panel") return;
+        var root = e.ClassListContains("olr-start") ? e : First(e, "olr-start"); if (root == null || _root != null && _root.Pointer == root.Pointer && _root.panel != null) return;
+        Leave(); _root = root; _from = _asked = Time.realtimeSinceStartup; _tries = 0; Ask();
+    }
+    private static void Leave()
+    {
+        _round++; Bare(); foreach (var e in new[] { _pic, _facts, _games }) try { e?.RemoveFromHierarchy(); } catch { }
+        foreach (var t in new[] { _tex, _lastTex, _nextTex }) if (t != null) UnityEngine.Object.Destroy(t);
+        _root = _pic = _facts = _games = null; _tex = _lastTex = _nextTex = null; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
+    }
+
+    private static void Ask()
+    {
+        int round = _round; _tries++;
+        void One(int i, Action<TypedValue> to) => Fm.Once("app.LastSaveSummary." + Asks[i], v => { if (round == _round) to(v); });
+        One(0, v => { _club = ClubAsk.Str(v); if (_club != "" && _root?.Q("club_name_data", (string)null) is { } l) l.style.fontSize = StartNotes.NameSize(_club, Wide); }); One(1, v => _date = ClubAsk.Str(v)); One(2, v => _id = StartKeep.Number(v)); One(3, v => { _colour = ClubAsk.Colour(v); Ink(); });
+    }
+
+    internal static void Tick(float now)
+    {
+        if (_root == null) return;
+        try
+        {
+            if (_root.panel == null) { if (now - _from > 3) Leave(); return; }
+            // FM may still be reading its last save: asked for again, less and less often
+            if (_tries < 5 && now - _asked > _tries * 1.5f) { _asked = now; Ask(); }
+            if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => Look(c, d, i)); }
+            if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
+            if (_pic != null) Move(now);
+        }
+        catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
+    }
+    private static void Bare() => _root?.RemoveFromClassList(Pictured);
+
+    // Away from the game's thread: only files
+    private static Found Look(string club, string date, string id)
+    {
+        var f = new Found(); string dir = StartKeep.Dir; if (!Directory.Exists(dir)) { f.Said = "nothing kept yet"; return f; }
+        var notes = new List<StartNote>(); foreach (string p in Directory.GetFiles(dir, "note-*.txt")) try { notes.Add(StartNotes.Read(File.ReadAllText(p))); } catch { }
+        f.Note = StartNotes.For(notes, id, club, StartNotes.DateOf(date));
+        (byte[], int, int)? Read(string name) { try { return string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || !File.Exists(Path.Combine(dir, name)) ? null : PngOut.Read(File.ReadAllBytes(Path.Combine(dir, name))); } catch (Exception e) { f.Said += $" {name}: {e.Message}"; return null; } }
+        // the picture is kept under the name the match gave the club, which may be the short one
+        string pic = Directory.GetFiles(dir, "picture-*.png").Where(p => StartNotes.Same("", Path.GetFileNameWithoutExtension(p).Substring(8), "", club)).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        f.Picture = Read(pic == null ? null : Path.GetFileName(pic)); f.Last = Read(f.Note?.Last?.Badge); f.Next = Read(f.Note?.Next?.Badge);
+        f.Said = $"{notes.Count} notes, {(f.Note == null ? "none for this save" : $"one of {f.Note.Date}")}, {(f.Picture == null ? "no picture" : $"picture {f.Picture.Value.W} x {f.Picture.Value.H}")}{f.Said}"; return f;
+    }
+
+    private static Texture2D Make((byte[] Rgba, int W, int H)? of, string name)
+    {
+        if (of is not { } p) return null;
+        var t = new Texture2D(p.W, p.H, TextureFormat.RGBA32, false, false) { name = name, hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        unsafe { fixed (byte* b = p.Rgba) t.LoadRawTextureData((IntPtr)b, p.Rgba.Length); } t.Apply(false, true); return t;
+    }
+
+    private static void Show(Found f, float now)
+    {
+        float t0 = Time.realtimeSinceStartup; BlackBox.Made(Part); foreach (var e in new[] { _pic, _facts, _games }) e?.RemoveFromHierarchy(); _pic = _facts = _games = null;
+        foreach (var t in new[] { _tex, _lastTex, _nextTex }) if (t != null) UnityEngine.Object.Destroy(t);
+        _tex = Make(f.Picture, "olr-start-picture"); _lastTex = Make(f.Last, "olr-start-last"); _nextTex = Make(f.Next, "olr-start-next");
+        if (_tex != null)
+        {
+            _pic = Plain("olr-start-picture"); var s = _pic.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; s.opacity = 0; s.backgroundImage = new StyleBackground(Background.FromTexture2D(_tex)); s.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
+            _root.hierarchy.Insert(0, _pic); _picAt = now; _root.AddToClassList(Pictured);
+        }
+        else Bare();
+        if (f.Note is { } n) { Facts(n); Games(n, _tex != null); }
+        Say($"{f.Said}; shown {(now - _from) * 1000:0} ms after FM opened it, in {(Time.realtimeSinceStartup - t0) * 1000:0.0} ms");
+    }
+    // It comes on, and then grows by a little over the first forty seconds
+    private static void Move(float now)
+    {
+        float t = now - _picAt, on = Math.Clamp(t / Come, 0, 1); if (_pic.style.opacity.value != on) _pic.style.opacity = on;
+        if (t > Drift + 1) return; float k = Math.Clamp(t / Drift, 0, 1), g = 1 + Grow * Mathf.Sin(k * Mathf.PI / 2); _pic.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1)));
+    }
+
+    private static float Wide => _root?.layout.width is > 100 and var w ? w : 2257;
+    private static VisualElement First(VisualElement e, string cls) => UQueryExtensions.Query(e).Class(cls).First();
+    // Placed and sized here, not in a style sheet: every rule there is looked at on every page of the game
+    private static VisualElement Plain(string name, bool row = false) { var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore }; e.style.flexShrink = 0; if (row) { e.style.flexDirection = FlexDirection.Row; e.style.alignItems = Align.Center; } return e; }
+    private static void Margin(VisualElement e, float left, float top, float right, float bottom) { var s = e.style; s.marginLeft = left; s.marginTop = top; s.marginRight = right; s.marginBottom = bottom; }
+    private static Label Word(VisualElement into, string text, float size, bool narrow = false)
+    {
+        var l = KeyFindings.Lbl(into, text, size, KeyFindings.Text); l.enableRichText = false; l.style.whiteSpace = WhiteSpace.NoWrap; if (!narrow) return l;
+        l.AddToClassList("thematic-sm"); l.style.unityFontStyleAndWeight = FontStyle.Normal; return l;
+    }
+
+    // Behind the date: where the club stands, and its last five results
+    private static void Facts(StartNote n)
+    {
+        var at = First(_root, "olr-career-facts"); if (at == null) return; string stands = StartNotes.Stands(n); if (stands == "" && n.Form.Count == 0) return;
+        _facts = Plain("olr-start-facts", true); if (stands != "") Margin(Word(_facts, stands, 20), 0, 0, 25, 0);
+        foreach (int r in n.Form)
+        {
+            var l = Word(_facts, r > 0 ? "W" : r < 0 ? "L" : "D", 15); var s = l.style; s.width = s.height = 29; Margin(l, 0, 0, 5, 0); s.color = Color.white; s.unityFontStyleAndWeight = FontStyle.Bold; s.unityTextAlign = TextAnchor.MiddleCenter;
+            s.backgroundColor = KeyFindings.Hex(r > 0 ? 0x2E9A4Bu : r < 0 ? 0xB93A3Au : 0x5B6775u); KeyFindings.Radius(l, 4);
+        }
+        at.Add(_facts);
+    }
+
+    // Over a picture both matches stand at the foot, side by side; beside the dressing room the next one is large, the last one under it
+    private static void Games(StartNote n, bool pictured)
+    {
+        if (n.Last == null && n.Next == null) return; _games = Plain("olr-start-games", pictured); var at = _games.style; at.position = Position.Absolute; if (pictured) { at.right = 81; at.bottom = 40; } else { at.left = 0.48f * Wide; at.top = 189; }
+        void One(Texture2D badge, string head, string line, string more, bool large)
+        {
+            var g = Plain("olr-start-game", !large); if (large) { g.style.alignItems = Align.FlexStart; Margin(g, 0, 0, 0, 72); } else if (pictured) Margin(g, 58, 0, 0, 0);
+            if (badge != null)
+            {
+                var b = Plain("olr-start-badge"); b.style.width = b.style.height = large ? 145 : 62; if (large) Margin(b, -8, 0, 0, 20); else Margin(b, 0, 0, 17, 0);
+                b.style.backgroundImage = new StyleBackground(Background.FromTexture2D(badge)); b.style.backgroundSize = new BackgroundSize(BackgroundSizeType.Contain); g.Add(b);
+            }
+            var w = Plain("olr-start-words"); Word(w, head, large ? 20 : 16); Word(w, line, large ? StartNotes.LineSize(line, Wide) : 41, true); if (more != "") Word(w, more, 20); g.Add(w); _games.Add(g);
+        }
+        void Last() { if (n.Last != null) One(_lastTex, "Last match", StartNotes.LastLine(n), "", false); }
+        if (pictured) Last();
+        if (n.Next != null) One(_nextTex, pictured ? StartNotes.NextHead(n) : "Next match", StartNotes.NextLine(n), pictured ? "" : StartNotes.NextMore(n), !pictured);
+        if (!pictured) Last();
+        _root.hierarchy.Add(_games);
+    }
+
+    // The words on Continue, on the club's own colour
+    private static void Ink()
+    {
+        if (_root == null || _colour is not { } c) return; var ink = KeyFindings.Hex(StartNotes.InkOn(c));
+        foreach (var go in UQueryExtensions.Query(_root).Class("olr-primary").ToList()) { if (First(go, "olr-primary-text") is { } l) l.style.color = ink; if (First(go, "ui-concepts-chevron-right_small") is { } a) a.style.unityBackgroundImageTintColor = ink; }
+    }
+}

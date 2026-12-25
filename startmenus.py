@@ -7,8 +7,9 @@ and sizes, tag them for the styles and add a few fixed words. Nothing here reads
 while FM is open.
 """
 import copy
+import struct
 
-from engine import patch, drop_records, subtree, Tree, GAMEWORLD, GLOBAL, INTRO, TILE_LAYOUTS, retarget
+from engine import patch, drop_records, subtree, Tree, GAMEWORLD, GLOBAL, INTRO, TILE_LAYOUTS, retarget, vs
 from menus import _ve, _label, _dash, _arg_bytes, _art, _tag
 
 
@@ -59,15 +60,18 @@ def through(t, *rids):
 
 
 # ---------------------------------------------------------------- the start menu's list
-# One tile a row, 12 columns wide: the last career over three rows of cells, then one row for each choice. FM's page is 8
-# columns in a box of 640 (its values, in MainMenu and MainMenuGridTemplate), so the box grows with the columns and the
-# cells keep their size. menus.uss draws the rows closer together than the cells are.
+# The last career over seven rows of cells, 12 columns wide; under it the choices side by side in one row, and the small ones in
+# another (Nathan 25 Dec 2026 00:04, the drawing with the picture from the last match). FM's page is 8 columns in a box of 640
+# (its values, in MainMenu and MainMenuGridTemplate), so the box grows with the columns and the cells keep their size.
+# startmenus.uss moves each choice to where its words end. The draft and the national team are left out: Start New Game has both.
 MENU_COLUMNS = 12
 MENU_WIDTH = 968                         # 12 cells of 82 less one gap, as FM's 640 is 8 less one
-CAREER = ('LoadMostRecentSave', 3)       # tile, cells high
-ROWS = ('MainMenuStartNewCareer', 'MainMenuLoadGame', 'MainMenuOnline', 'MainMenuStartNewCareerShuffleDraft',
-        'MainMenuStartNewCareerNationalTeam')
-LAST = ('MainMenuManagerProfiles', 'MarketingBanner', 'MainMenuStore')      # after them
+CAREER = ('LoadMostRecentSave', 7)       # tile, cells high
+CHOICES = ('MainMenuLoadGame', 'MainMenuStartNewCareer', 'MainMenuOnline')
+FIRST = ('MainMenuStartNewCareer', 'MainMenuLoadGame', 'MainMenuOnline')      # while there is no career
+LAST = ('MarketingBanner', 'MainMenuStore')        # the small ones, behind the manager button (MainMenu's own, which the tile below only repeats)
+LEFT_OUT = ('MainMenuManagerProfiles', 'MainMenuStartNewCareerShuffleDraft', 'MainMenuStartNewCareerNationalTeam')
+CHOICE_WIDTH = 3                         # columns
 SIZE_FROM = {'LoadMostRecentSave': (8, 4), 'MarketingBanner': (8, 2), 'MainMenuStore': (4, 2)}      # else 4 x 2
 MENUS = tuple(f'MainMenu{a}Composition-{size}{im}' for a in ('HasSave', 'NewGame') for size in ('Large', 'Standard', 'Small')
               for im in ('', '-IM')) + tuple(f'MainMenu{a}OfflineCompositionWithWallet-{size}{im}' for a in ('HasSave', 'NewGame')
@@ -76,15 +80,17 @@ MENUS = tuple(f'MainMenu{a}Composition-{size}{im}' for a in ('HasSave', 'NewGame
 
 def menu_plan(tiles):
     """[(tile, x, y, w, h)] for the tiles a start menu has; None when it has one this was not written for"""
-    known = (CAREER[0],) + ROWS + LAST
-    if any(t not in known for t in tiles): return None
+    if any(t not in (CAREER[0],) + CHOICES + LAST + LEFT_OUT for t in tiles): return None
     out = [(CAREER[0], 0, 0, MENU_COLUMNS, CAREER[1])] if CAREER[0] in tiles else []; y = CAREER[1] if out else 0
-    for i, t in enumerate(t for t in ROWS + LAST if t in tiles): out.append((t, 0, y + i, MENU_COLUMNS, 1))     # no empty row: FM closes them
+    for row in (CHOICES if out else FIRST, LAST):
+        x = 0
+        for t in (t for t in row if t in tiles): out.append((t, x, y, CHOICE_WIDTH, 1)); x += CHOICE_WIDTH
+        y += x > 0                              # no empty row: FM closes them
     return out
 
 
 def place(o, by_id, name, planner, size_from):
-    """gives a grid's tiles the planned places; a size FM has no template for uses the template of size_from(tile)"""
+    """gives a grid's tiles the planned places (a tile without one goes); a size FM has no template for uses the template of size_from(tile)"""
     tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
     plan = planner(list(by))
     if not plan: print('SKIP: %s has other tiles' % name); return False
@@ -106,7 +112,7 @@ def place(o, by_id, name, planner, size_from):
     return True
 
 
-@patch(TILE_LAYOUTS, 'Start menu: the last career, then one row for each choice')
+@patch(TILE_LAYOUTS, 'Start menu: the last career, the choices in a row under it')
 def start_menu_layout(ctx):
     by_id = {o.path_id: o for o in ctx.objs.values()}; done = 0
     for name in MENUS:
@@ -168,100 +174,88 @@ def start_menu_rows(ctx):
     return '%d rows' % done if done else None
 
 
-@patch(INTRO, 'Start menu: the last career as one band')
+@patch(INTRO, 'Start menu: the last career, large')
 def start_menu_career(ctx):
-    """Crest, club, then game date, manager and last save on one line, and a Continue button (FM's whole tile is the
-    button; this one is its picture). The manager comes from the save summary FM shows while a career loads."""
+    """Crest, club, game date (the plugin adds the position and the last five results), and a Continue button in the club's
+    colour (FM's whole tile is the button; this one is its picture)."""
     t = ctx.tree('MainMenuLoadMostRecentTile_8x4')
-    if not t or t.with_class('olr-career'): print('SKIP: career band: tile missing or already done'); return None
-    g = ctx.other(GLOBAL); dt, dr = _dash(g)
-    if dt is None or 'LoadGameLoadingScreen' not in g: print('SKIP: career band: sources missing'); return None
-    lg = Tree(g['LoadGameLoadingScreen'])
-    man = [r for r in lg.refs if kind(lg, r) == 'SIText' and b'savegamesummary.GameSummaryLastMatchManager' in _arg_bytes(lg.sd(lg.refs[r]))]
-    rem = [r for r in lg.refs if kind(lg, r) == 'BindingRemapper']
+    if not t or t.with_class('olr-career'): print('SKIP: last career: tile missing or already done'); return None
+    dt, dr = _dash(ctx.other(GLOBAL))
+    if dt is None: print('SKIP: last career: sources missing'); return None
     root = one(t, 'BindingExpect_MainMenuLoadMostRecentTile_8x4')
     club, save, date, day = one(t, 'club_container'), one(t, 'save_container'), one(t, 'game_date_label'), one(t, 'last_saved_data')
-    if len(man) != 1 or len(rem) != 1 or None in (root, club, save, date, day):
-        print('SKIP: career band: parts not found', len(man), len(rem), root, club, save, date, day); return None
+    if None in (root, club, save, date, day): print('SKIP: last career: parts not found', root, club, save, date, day); return None
     up = lambda r: t.refs[r]['data']['m_Parent']['rid']
-    t.add_class(root, 'olr-career')
+    t.add_class(root, 'olr-career'); t.refs[club]['data']['m_Classes'] = ['olr-career-stack']
     facts = up(up(date)); t.add_class(facts, 'olr-career-facts')
     # classes of their own: a rule that ends in FM's text class is looked at by every text in the game
-    for r in (up(one(t, 'game_date_data')), up(day)): t.refs[r]['data']['m_Classes'] = ['olr-career-gap']
+    t.refs[up(one(t, 'game_date_data'))]['data']['m_Classes'] = ['olr-career-gap']
     t.refs[one(t, 'game_date_data')]['data']['m_Classes'] = ['olr-career-fact']
-    for r in (one(t, 'last_saved_label'), day): t.refs[r]['data']['m_Classes'] = ['olr-career-fact', 'olr-career-soft']
-    # one box in place of the tile's: its fill, frame, title, file name and the words "Game date" go
+    # its fill, frame, title, file name, the words "Game date" and the day it was saved go
     drop(t, *(r for r in t.with_class('startscreen-load-most-recent-opacity') if kind(t, r) == 'SIImage'), *t.named('Border_TIle'),
-         *t.with_class('tile-title-frame'), date, *(k for k in t.children(save) if kind(t, k) == 'SIVisible'))
+         *t.with_class('tile-title-frame'), date, up(day), *(k for k in t.children(save) if kind(t, k) == 'SIVisible'))
     restyle(t, one(t, 'layout-tile-interaction-button'), 'layout-tile-interaction-button', 'olr-career-button')
     restyle(t, one(t, 'layout-tile-base-container'), 'layout-tile-base-container', 'olr-career-box')
     restyle(t, one(t, 'states-templates-tile-content'), 'states-templates-tile-content', 'olr-career-content')
     for n in ('Club', 'Nation'): restyle(t, one(t, n), 'game-concepts-size-hero', 'olr-career-crest')
     restyle(t, one(t, 'unemplyedImage'), 'game-concepts-manager_large', 'olr-career-crest')
     for r in (root, one(t, 'tile-wide-8x4')): t.refs[r]['data']['m_Classes'].remove('overflow-hidden')
-    # beside the crest: the name, the facts, the button
-    text = _ve(t, club, ['olr-career-text'], 1765000001); through(t, text)
-    move(t, one(t, 'club_name_data'), text); move(t, save, text)
-    kids = lg.refs[rem[0]]['data']['m_Children']; lg.refs[rem[0]]['data']['m_Children'] = []        # the remapper alone
-    try: who = t.clone(lg, rem[0], facts, 1765000011, classes=['olr-career-gap'])
-    finally: lg.refs[rem[0]]['data']['m_Children'] = kids
-    props(t, who)['Mappings'] = [{'m_serialisedType': 0, 'from': 'savegamesummary', 'to': {'m_path': 'app.LastSaveSummary'}, 'type': {'id': 0}}]
-    t.refs[who]['data']['m_Children'].append({'rid': t.clone(lg, man[0], who, 1765000021, classes=['olr-career-fact', 'olr-career-soft'])})
-    t.refs[facts]['data']['m_Children'].insert(1, {'rid': who})
-    go = _ve(t, text, ['olr-primary'], 1765000031)
+    move(t, one(t, 'club_name_data'), club); move(t, save, club)       # under the crest
+    go = _ve(t, club, ['olr-primary'], 1765000031); colour = club_fill(ctx, t, go, 1765000037, 'app.LastSaveSummary.TitlebarBackgroundColour')
     lab = _label(t, dt, dr, go, 1765000033, 'Continue', ['olr-primary-text']); arrow = _ve(t, go, ['ui-concepts-chevron-right_small'], 1765000035)
-    through(t, who, go, lab, arrow)
+    through(t, go, colour, lab, arrow)
     t.save()
-    return 'crest, one line of facts, Continue'
+    return 'crest, name, date, Continue'
 
 
-@patch(INTRO, 'Start menu: quiet links, wider list')
+def club_fill(ctx, t, parent, uid, path):
+    """FM's gradient filled evenly with the club's colour at path (its own news headers have a club's colour like this)"""
+    from overview import _data, _fn, _kind, _swap_arg, GP_T, SINGLE_T
+    src = Tree(ctx.other(GAMEWORLD)['NewsStoryHeaderDynamicBackground'])
+    like = [r for r in src.refs if _kind(src, r) == 'SIGradient' and b'club.TitlebarBackgroundColour' in bytes(_fn(_data(src, r)['BindGradientFunc'])['m_argumentBytes'])]
+    if len(like) != 1: raise ValueError("a club's even colour not found")
+    sd = copy.deepcopy(src.sd(src.refs[like[0]])); f = _fn(sd['data']['BindGradientFunc']); b = bytes(f['m_argumentBytes'])
+    for tn, v, nth in ((GP_T, b'\x01' + vs(path.encode()), 0), (SINGLE_T, struct.pack('<f', 1), 0), (SINGLE_T, struct.pack('<f', 1), 1)): b = _swap_arg(b, tn, v, nth)
+    f['m_argumentBytes'] = list(b)
+    w, _ = t.add_ve(parent, ['olr-primary-fill'], 'OlrClubFill', uid, type_name=src.refs[like[0]]['data']['m_FullTypeName'], sd_template=sd)
+    t.refs[parent]['data']['m_Children'].append({'rid': w})
+    return w
+
+
+@patch(INTRO, 'Start menu: wordmark, links at the top and the foot')
 def start_menu_frame(ctx):
-    """MainMenu: the wordmark over FM's version number at the left, FM's buttons as plain links at the right, the manager
-    button at the end of the list. FM's fixed 640 (see MENU_COLUMNS) goes from the boxes round the list."""
+    """MainMenu: the wordmark alone at the left, Preferences, More and Quit as plain links at the right, FM's news and club
+    buttons in the small line at the foot, behind the manager button. FM's fixed 640 (see MENU_COLUMNS) goes from the boxes
+    round the list."""
     t, g = ctx.tree('MainMenu'), ctx.tree('MainMenuGridTemplate')
     if not t or not g: print('SKIP: start menu frame: templates missing'); return None
     dt, dr = _dash(ctx.other(GLOBAL)); done = []
-    head, links, who = one(t, 'fm-header'), None, one(t, 'manager-button-container')
+    head, who = one(t, 'fm-header'), one(t, 'manager-button-container')
     logo = [r for r in t.named('FM27LogoVisible') if head in _above(t, r)]
     links = [r for r in t.named('button_container') if head in _above(t, r)]
+    small = [r for n in ('WhatsNewButton', 'FMFCButtonSignedIn', 'FMFCButtonSignedOut') for r in t.named(n) if head in _above(t, r)]
     boxes = t.named('last-save-switch'); content = one(g, 'Content')
-    if dt is None or None in (head, who, content) or len(logo) != 1 or len(links) != 1 or len(boxes) != 2:
+    if dt is None or None in (head, who, content) or len(logo) != 1 or len(links) != 1 or len(small) != 3 or len(boxes) != 2:
         print('SKIP: start menu frame: parts not found'); return None
-    t.add_class(head, 'olr-top'); t.add_class(links[0], 'olr-links'); restyle(t, who, 'edit-manager-button-position', 'olr-menu-who'); t.add_class(who, 'olr-row-small')
-    drop(t, *(r for r in t.named('FM27Logo') if logo[0] in _above(t, r)))
-    for r in t.named('Version'):
-        if logo[0] in _above(t, r): t.refs[r]['data']['m_Classes'] = ['olr-top-game']
-    game = _label(t, dt, dr, logo[0], 1762000101, 'Football Manager 27  ·', ['olr-top-game'])
-    t.refs[logo[0]]['data']['m_Children'].insert(0, t.refs[logo[0]]['data']['m_Children'].pop())
-    for i, b in enumerate(boxes): loose(t, b, 'olr-list-box'); done.append(start_menu_states(ctx, t, b, dt, dr, 1762000201 + 40 * i))
+    t.add_class(head, 'olr-top'); t.add_class(links[0], 'olr-links'); restyle(t, who, 'edit-manager-button-position', 'olr-menu-who')
+    drop(t, *logo)                                         # FM's logo and version number
+    foot = _ve(t, t.refs[who]['data']['m_Parent']['rid'], ['olr-links', 'olr-foot'], 1762000301); through(t, foot)
+    for r in small: move(t, r, foot)
+    for i, b in enumerate(boxes): loose(t, b, 'olr-list-box'); done.append(start_menu_states(t, b, dt, dr, 1762000201 + 40 * i))
     if not all(done): return None
     loose(g, content, 'olr-list'); t.save(); g.save()
-    return 'links, version line, list %d wide' % MENU_WIDTH
+    return 'wordmark, links, list %d wide' % MENU_WIDTH
 
 
-def start_menu_states(ctx, t, box, dt, dr, uid):
-    """FM shows one of the box's two children: the list with a last career, or the list without one. Each goes in a holder
-    of its own: with the club's colour behind it from the left edge of the screen, or with a heading where the career would be."""
-    kids = t.children(box); gw = ctx.other(GAMEWORLD)
-    if len(kids) != 2 or 'ClubSiteHeader' not in gw: print('SKIP: start menu frame: two lists expected'); return False
-    head = Tree(gw['ClubSiteHeader'])
-    wash = [r for r in head.refs if head.sd(head.refs[r]) and b'club.TitlebarBackgroundColour' in _arg_bytes(props(head, r).get('BindGradientFunc'))]
-    if len(wash) != 1: print('SKIP: start menu frame: gradient not found'); return False
-    sd = copy.deepcopy(head.sd(head.refs[wash[0]])); f = sd['data']['BindGradientFunc']['m_inputs']['m_variable']
-    f['m_argumentBytes'] = list(retarget(bytes(f['m_argumentBytes']), 'app.LastSaveSummary.TitlebarBackgroundColour'))
-    sd['data'].update({'GradientDirection': 10, 'GradientDirection_UxmlAttributeFlags': 1})
-    for i, k in enumerate(kids):
-        hold = _ve(t, box, ['olr-list-hold'] + (['olr-list-new'] if i else []), uid + 8 * i); through(t, hold)
-        if i: through(t, _label(t, dt, dr, hold, uid + 10, 'Start a career', ['olr-page-title']))
-        else:
-            w, _ = t.add_ve(hold, ['olr-career-wash'], 'OlrCareerWash', uid + 2, type_name=head.refs[wash[0]]['data']['m_FullTypeName'], sd_template=sd)
-            t.refs[hold]['data']['m_Children'].append({'rid': w}); through(t, w)
-        move(t, k, hold)
+def start_menu_states(t, box, dt, dr, uid):
+    """FM shows one of the box's two children: the list with a last career, or the list without one, which gets a heading
+    where the career would be."""
+    kids = t.children(box)
+    if len(kids) != 2: print('SKIP: start menu frame: two lists expected'); return False
     first = _above(t, box)[0]; rest = [k for k in t.children(first) if k != box]       # and the list on FM's very first start
     if len(rest) != 1: print('SKIP: start menu frame: first start has another shape'); return False
-    hold = _ve(t, first, ['olr-list-hold', 'olr-list-new'], uid + 16); through(t, hold, _label(t, dt, dr, hold, uid + 18, 'Start a career', ['olr-page-title']))
-    move(t, rest[0], hold)
+    for home, k, u in ((box, kids[1], uid + 8), (first, rest[0], uid + 16)):
+        hold = _ve(t, home, ['olr-list-new'], u); through(t, hold, _label(t, dt, dr, hold, u + 2, 'Start a career', ['olr-page-title'])); move(t, k, hold)
     return True
 
 

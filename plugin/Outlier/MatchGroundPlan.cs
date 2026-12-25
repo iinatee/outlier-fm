@@ -2,12 +2,31 @@ using System;
 
 namespace Outlier;
 
+// A camera that is on, as Unity describes it
+internal readonly record struct CameraSeen(string Name, bool Main, bool Flat, int W, int H, bool Into, float Depth)
+{
+    public override string ToString() => $"{Name} {W} x {H}{(Main ? " main" : "")}{(Flat ? " flat" : "")}{(Into ? " into a picture" : "")}";
+}
+
 // A ground of our own behind the match page, from the kick-off until the match's first highlight, when FM's own picture of it takes the place (MatchGround.cs). Nathan
 // 24 Dec 2026 20:09: "The stadium background should appear before the first highlight is shown - not all games begin with a highlight."
 // Drawn from numbers, seen from where FM's main camera stands: a stand full of people, a good part of them in the home club's two colours, boards, and the grass with
 // its lines in the right places (metres, the middle of the pitch at 0,0). Soft like FM's small still. Plain numbers only: no Unity types.
 internal static class MatchGroundPlan
 {
+    // The one that draws the match on the screen: it is as large as the screen and sees in depth; Unity's main one first, then one that draws straight on it, then
+    // the one drawn first, since those after it lay something over it. -1: none
+    internal static int Camera(System.Collections.Generic.IReadOnlyList<CameraSeen> all, int w, int h)
+    {
+        int best = -1;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var c = all[i]; if (c.Flat || c.W < 0.6 * w || c.H < 0.6 * h || c.Name.Contains("UI", StringComparison.Ordinal)) continue;
+            if (best < 0 || (c.Main, !c.Into, -c.Depth).CompareTo((all[best].Main, !all[best].Into, -all[best].Depth)) > 0) best = i;
+        }
+        return best;
+    }
+
     internal const int W = 1000, H = 420;
     // the camera: the far touchline (34) stands at Far of the height, the ground goes down to Near metres before the camera's foot
     private const float Far = 0.335f, Horizon = -0.075f, Lens = 41f, Tall = 18f, Middle = 66f, Boards = 0.035f, Ledge = 0.125f;

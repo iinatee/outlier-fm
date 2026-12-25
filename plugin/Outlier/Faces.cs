@@ -315,6 +315,9 @@ internal static class Faces
         else if (_scale > 0f) f.Want.Add(FaceSize.Px(size, _scale));   // on its way: in this size too
     }
 
+    // The largest there is of a badge or a picture asked for before, or null. It stays this class's own
+    internal static Texture2D Kept(string raw, string name, Of kind) => Id(raw, name) is { } id && Known.TryGetValue(Mark(kind) + id, out var f) ? f.Tex.Where(t => t.Value != null).OrderByDescending(t => t.Key).Select(t => t.Value).FirstOrDefault() : null;
+
     // One a page that is opening will have, before it makes its row: on: an element of the page (what it is asked from).
     internal static void Now(VisualElement on, string id, Func<Il2CppSystem.Object> find)
     {

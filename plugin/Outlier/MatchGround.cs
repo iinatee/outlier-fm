@@ -1,5 +1,6 @@
 using System;
 using FM.Match.Camera;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -23,14 +24,14 @@ internal static class MatchGround
     private static void Note(string s) => Out.Line($"{Part}: {s}");
 
     // Each frame of the match page. root: the whole of FM's screen of the match; shown: the page has it; under: something else lies over it; replay: FM shows something again
-    internal static void Tick(VisualElement root, bool shown, bool under, bool replay, NowSide home, float now)
+    internal static void Tick(VisualElement root, bool shown, bool under, bool replay, NowFacts f, float now)
     {
-        if (_off) return;
+        if (_off) return; var home = f.Home;
         try
         {
             if (!Settings.On("MatchGround") || root?.panel == null) { End(); return; }
             if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.worldBound is { width: > 100 } all) _whole = all; Stands(root); if (!_had) Own(home, now);
-            if (!shown) { _was = false; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, now); return; }
+            if (!shown) { _was = false; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
             if (!_was) { _was = true; _tried = false; _on = -1; _from = !_had && _own == null ? -1 : now - _lentAt < 1 ? now - 1 : now; }      // it stood behind the page just before: no coming on
             bool any = _had || _own != null; if (any && _from < 0) _from = now; Seen(any && !under); if (any && _at != null) { float on = Math.Clamp((now - _from) / 0.4f, 0, 1); if (_at.style.opacity.value != on) _at.style.opacity = on; }
         }
@@ -53,25 +54,67 @@ internal static class MatchGround
     }
 
     // FM's camera has the screen: a picture once it has had it for a second without a break
-    private static void Highlight(VisualElement root, bool other, float now)
+    private static void Highlight(VisualElement root, bool other, NowFacts f, float now)
     {
         if (_tried) return;
-        if (_cam == null)
-        {
-            if (now - _find < 3) return; _find = now;
-            var from = UnityEngine.Object.FindFirstObjectByType<CameraDirectorComponent>(FindObjectsInactive.Include); _cam = from == null ? null : from.m_mainMatchCamera;
-            if (_cam == null) { _empty++; Note("no camera of FM's"); return; }
-        }
-        if (other || !_cam.isActiveAndEnabled) { _on = -1; return; }
+        if (other) { _on = -1; return; }
+        if (!Sees(now)) { _on = -1; return; }
         if (_on < 0) _on = now; if (now - _on < Into) return;
-        _tried = true; Take(root);
+        _tried = true; _goals = Ours(f); Take(root, f);
     }
 
-    private static void Take(VisualElement root)
+    // The camera that draws the highlight now. FM's director names one, but in Nathan's matches on 0.24 and 0.25 that one was never on while a highlight was shown, so no
+    // picture was ever taken: then the one that does draw the screen is taken from Unity's own list, which has only cameras that are on
+    private static string _by = ""; private static float _none = -1; private static bool _told;
+    private static bool Sees(float now)
+    {
+        if (_cam != null && _cam.isActiveAndEnabled) { _none = -1; return true; }
+        if (now - _find < (_told ? 3 : 0.5f)) return false; _find = now; _cam = null; string by = "", named = "";
+        foreach (var d in UnityEngine.Object.FindObjectsByType<CameraDirectorComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            var c = d.m_mainMatchCamera; named += $" {(c == null ? "none" : $"{c.name} {(c.isActiveAndEnabled ? "on" : "off")}")}"; if (_cam == null && c != null && c.isActiveAndEnabled) { _cam = c; by = "the director's"; }
+        }
+        var all = Camera.allCameras; var seen = new CameraSeen[all.Length];
+        for (int i = 0; i < all.Length; i++) { var c = all[i]; seen[i] = new CameraSeen(c.name, c.CompareTag("MainCamera"), c.orthographic, c.pixelWidth, c.pixelHeight, c.targetTexture != null, c.depth); }
+        if (_cam == null && MatchGroundPlan.Camera(seen, Screen.width, Screen.height) is >= 0 and var at) { _cam = all[at]; by = "the one that draws the screen"; }
+        if (_cam == null)
+        {
+            if (_none < 0) _none = now; if (now - _none < 2 || _told) return false; _told = true;
+            Note($"no camera draws this highlight; the director's:{named}; on: {string.Join(", ", seen)}"); return false;
+        }
+        _none = -1; if (_by != by + _cam.name) { _by = by + _cam.name; Note($"camera {_cam.name}, {by}; the director's:{named}; on: {string.Join(", ", seen)}"); }
+        return true;
+    }
+
+    // Your side scores while FM's camera has the screen: another one for the start screen (StartKeep.cs), a moment into it. The ground stays as it is
+    private static int _goals; private static float _goalAt = -1;
+    private static int Ours(NowFacts f) => f.Events.Count(e => e.Home == f.OursHome && NowTable.Scores(e));
+    private static void Goal(VisualElement root, bool other, NowFacts f, float now)
+    {
+        int n = Ours(f); if (n > _goals) _goalAt = now; _goals = n; if (_goalAt < 0) return;
+        if (now - _goalAt > 4 || !StartKeep.Again) { _goalAt = -1; return; }
+        if (now - _goalAt < 0.6f || other || !Sees(now)) return;
+        _goalAt = -1; var pic = Draw(root, out string how); if (pic == null) return; float light = Light(pic); Note($"a picture of your goal, {how}, {light:0.00} bright"); if (light > 0.02f) StartKeep.Take(pic, Club(f)); else Free(pic);
+    }
+    private static string Club(NowFacts f) => f.Of(f.OursHome).Team.Name;
+    private static void Free(RenderTexture t) { t.Release(); UnityEngine.Object.Destroy(t); }
+
+    // What FM's camera sees now, large
+    private static RenderTexture Draw(VisualElement root, out string how)
+    {
+        var all = root.worldBound; var (w, h) = StartKeep.Size(all.width, all.height); var to = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-start-shot", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        BlackBox.Made(Part); var was = _cam.targetTexture; float began = Time.realtimeSinceStartup;
+        try { if (was != null) Graphics.Blit(was, to); else try { _cam.targetTexture = to; _cam.Render(); } finally { _cam.targetTexture = null; } } catch { Free(to); throw; }
+        how = $"{w} x {h}, in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms{(was != null ? ", copied from FM's own" : "")}"; return to;
+    }
+
+    private static void Take(VisualElement root, NowFacts f)
     {
         var all = root.worldBound; int h = High, w = Mathf.Clamp(Mathf.RoundToInt(h * all.width / Math.Max(1, all.height)), 400, 1600);
         if (_pic != null && (_pic.width != w || _pic.height != h)) { _pic.Release(); UnityEngine.Object.Destroy(_pic); _pic = null; }
         if (_pic == null) _pic = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = "olr-match-ground", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        // drawn once: large for the start screen, and the small one made from that
+        if (StartKeep.Free) { var big = Draw(root, out string how); Graphics.Blit(big, _pic); float bright = Light(_pic); Note($"a picture of the ground, {how}, {bright:0.00} bright{(bright > 0.02f ? "" : ": empty")}"); if (bright > 0.02f) StartKeep.Take(big, Club(f)); else { Free(big); _empty++; return; } _empty = 0; _had = true; Shows(); return; }
         BlackBox.Made(Part); var was = _cam.targetTexture; float began = Time.realtimeSinceStartup; if (was != null) Graphics.Blit(was, _pic); else try { _cam.targetTexture = _pic; _cam.Render(); } finally { _cam.targetTexture = null; }
         double ms = (Time.realtimeSinceStartup - began) * 1000; float light = Light(_pic); bool some = light > 0.02f; Note($"a picture of the ground, {w} x {h}, in {ms:0.0} ms, {light:0.00} bright{(was != null ? ", copied from FM's own" : "")}{(some ? "" : ": empty")}");
         if (!some) { _empty++; return; }
@@ -129,7 +172,7 @@ internal static class MatchGround
     // The page is gone, at the break or for good: what was drawn waits for it to come back
     internal static void Rest() { _at?.RemoveFromHierarchy(); _at = null; _cam = null; _was = _tried = false; _on = -1; _find = -1000; }
     // The match is over
-    internal static void End() { Rest(); Forget(); }
+    internal static void End() { Rest(); Forget(); _told = false; _by = ""; _none = -1; }
     private static void Forget()
     {
         _round++; foreach (var l in _lent) { l.Pic.style.backgroundImage = StyleKeyword.None; l.Pic.style.display = DisplayStyle.None; }

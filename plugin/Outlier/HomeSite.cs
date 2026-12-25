@@ -448,7 +448,7 @@ internal static partial class HomeSite
         {
             _built = version; _drawnAt = now;
             HomeFacts f;
-            if (early) { f = _known; Shown(f); Extra(f, _r); } else { Whole(_r); Extra(_r.F, _r); f = _r.F; if (_r.Final && !_stale) _known = f; }
+            if (early) { f = _known; Shown(f); Extra(f, _r); } else { Whole(_r); Extra(_r.F, _r); f = _r.F; if (_r.Final && !_stale) { _known = f; StartKeep.Keep(f); } }
             _page.Show(HomePlan.Build(f, _design, _w, _h));
         }
         bool done = _page.Pump(_shown ? 1.5 : 12);

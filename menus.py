@@ -283,9 +283,9 @@ def match_loading(ctx):
 
 @patch(INTRO, 'Main menu: Outlier wordmark in the header')
 def main_menu_mark(ctx):
-    """The main menu's header (MainMenu, #fm-header) gets Outlier's wordmark after FM's logo and version. The menu's root
-    (olr-menu) draws Outlier's backdrop, wash and sharp layer, over FM's 3D club room and manager (Nathan 13 Dec 20:59:
-    "the background here should be the outlier skin"). FM's picture element (MainMenuBackground) is only tagged."""
+    """The main menu's header (MainMenu, #fm-header) gets Outlier's wordmark. Behind the menu (olr-start) stands a shade alone:
+    the plugin puts the picture of the last match under it, and without one FM's own dressing room shows at the right edge
+    (Nathan 25 Dec 2026 00:04, in place of the opaque backdrop of 13 Dec). FM's picture element (MainMenuBackground) is only tagged."""
     done = []
     g = ctx.other(GLOBAL); dt, dr = _dash(g)
     if dt is None: print('SKIP: main menu: label source missing'); return None
@@ -293,8 +293,9 @@ def main_menu_mark(ctx):
     if t and not t.with_class('olr-menu-mark'):
         logos = t.named('logo_container'); root = t.named('intro-panel')
         if logos and len(root) == 1:
-            t.add_class(root[0], 'olr-menu')
-            _art(t, root[0], 1762000201)
+            t.add_class(root[0], 'olr-start')
+            _ve(t, root[0], ['olr-start-shade'], 1762000201)
+            kids = t.refs[root[0]]['data']['m_Children']; kids.insert(0, kids.pop())
             for i, lc in enumerate(logos):
                 m = _ve(t, lc, ['olr-menu-mark'], 1762000001 + i * 10)
                 _label(t, dt, dr, m, 1762000003 + i * 10, 'OUTLIER', ['olr-wordmark', 'olr-wordmark-menu'])
