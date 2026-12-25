@@ -449,7 +449,8 @@ internal static class ClubPage
     {
         try
         {
-            var of = v == null ? null : SI.Bindable.BindableWidgetUtils.GetDynamicReference(v);
+            // a club without a third kit (Roda): FM answers with nothing, and its own function throws on that (log of 0.30.0)
+            var of = v?.Get() is not { } kit || kit.TryCast<SI.Bindable.NullReference>() != null ? null : SI.Bindable.BindableWidgetUtils.GetDynamicReference(v);
             if (of == null) return default;
             string id = FM.UI.DatabaseObjectImageHelpers.ConvertDynamicReferenceToAddressableID(of, Front, KitWords[which], false, out var made);
             bool dyed = FM.UI.DatabaseObjectImageHelpers.RequiresRecolouring(of);
