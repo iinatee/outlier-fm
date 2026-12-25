@@ -55,11 +55,11 @@ namespace FM.UI { public class FMStarRatingTemp : UnityEngine.UIElements.VisualE
 namespace Outlier
 {
     using SI.Bindable; using SI.Core; using UnityEngine.UIElements;
-    internal static class Out { public static readonly List<string> Lines = new(); public static void Line(string s) { Lines.Add(s); if (Environment.GetEnvironmentVariable("SAY") != null) Console.WriteLine(s); } }
+    internal static class Out { public static string Dir = System.IO.Directory.CreateTempSubdirectory("stars").FullName; public static readonly List<string> Lines = new(); public static void Line(string s) { Lines.Add(s); if (Environment.GetEnvironmentVariable("SAY") != null) Console.WriteLine(s); } }
     internal static class Settings { public static string FirstLine(string s) => s.Split('\n')[0]; }
     internal static class Idle { public static long ForPage(double ms) => 0; }
-    internal static class ClubOurs { public static TypedValue Team, Human; }
-    internal static class ClubAsk { public class Place { public bool Ours; public List<TypedValue> Held = new(); public Dictionary<string, TypedValue> Key; } public static double Number(TypedValue v) => v?.V is double d ? d : double.NaN; }
+    internal static class ClubOurs { public static TypedValue Team = new() { V = "our team" }, Human; }
+    internal static class ClubAsk { public class Place { public bool Ours; public List<TypedValue> Held = new(); public Dictionary<string, TypedValue> Key; } public static (int Kind, int No) Record(TypedValue v) => v?.V is string s ? (1, s.Aggregate(7, (h, c) => (h * 31 + c) & 0xffffff)) : (-1, -1); public static double Number(TypedValue v) => v?.V is double d ? d : double.NaN; }
     internal static class DealView { public static VisualElement Stars(VisualElement p, DealRule.Stars s) => p.With(new VisualElement { name = "ours " + s.Key }); }
     internal static class Fm
     {
@@ -68,15 +68,25 @@ namespace Outlier
         public static TypedValue Rewrap(TypedValue v) => v == null ? null : new() { V = v.V };
         public static Dictionary<string, TypedValue> Place(Action<string, Exception> _, params (string N, TypedValue V)[] names) => names.Where(x => x.V != null).ToDictionary(x => x.N, x => x.V);
     }
-    // FM's answers come some time after they are asked for, and again every few seconds
+    // The plugin's own MatchBeat keeps the time. FM answers in the next frame, and says nothing at all where it has no figure
     internal sealed class Pulse
     {
-        public bool Silent; public int Rounds, Version; readonly float _every; readonly ClubAsk.Place _at; float _next = -1; bool _over; readonly List<Func<bool>> _asks = new();
-        public static int Live, Reads; public Pulse(string part, string what, float every, ClubAsk.Place at) { _every = every; _at = at; Live++; }
-        public void End() { if (!_over) Live--; _over = true; }
-        void Ask(TypedValue from, string path, Action<TypedValue> sink, ClubAsk.Place at) { object was = null; _asks.Add(() => { Reads++; var v = Game.Answer(from.V, path, (at ?? _at).Key); if (v == null || Equals(v, was)) return false; was = v; sink(new() { V = v }); return true; }); }
+        public bool Silent; public int Version; readonly MatchBeat _beat; readonly ClubAsk.Place _at; bool _over; readonly List<(int Frame, Action Do)> _due = new();
+        public static int Live, Reads, Frame; public int Rounds => _beat.Rounds; public void Hurry() => _beat.Hurry();
+        public Pulse(string part, string what, float every, ClubAsk.Place at) { _beat = new MatchBeat(every, Frame); _at = at; Live++; }
+        public void End() { if (_over) return; Live--; _over = true; _beat.End(); }
+        void Ask(TypedValue from, string path, Action<TypedValue> sink, ClubAsk.Place at)
+        {
+            MatchBeat.Figure f = null;
+            f = _beat.Add(path, () => { Reads++; _due.Add((Frame + 1, () => { if (!_over && Game.Answer(from.V, path, (at ?? _at).Key) is { } v && _beat.Heard(f, v is object[] l ? "list " + l.GetHashCode() : v.ToString())) sink(new() { V = v }); })); }, () => { });
+        }
         public void Num(TypedValue f, string p, Action<double> s, ClubAsk.Place at = null) => Ask(f, p, v => s(ClubAsk.Number(v)), at); public void Any(TypedValue f, string p, Action<TypedValue> s, ClubAsk.Place at = null) => Ask(f, p, s, at); public void Record(TypedValue f, string p, Action<TypedValue> s, ClubAsk.Place at = null) => Ask(f, p, s, at);
         public void Text(TypedValue f, string p, Action<string> s, ClubAsk.Place at = null) => Ask(f, p, v => s((string)v.V), at); public void List(TypedValue f, string p, Action<List<TypedValue>> s, ClubAsk.Place at = null, int most = 200) => Ask(f, p, v => s(((object[])v.V).Select(x => new TypedValue { V = x }).ToList()), at);
-        public void Tick(float now, long until, long mark, string a, bool b) { if (_over) return; if (_next < 0) { _next = now + 0.2f; return; } if (now < _next) return; _next = now + _every; Rounds++; bool any = false; foreach (var x in _asks.ToList()) any |= x(); if (any) Version++; }
+        public void Tick(float now, long until, long mark, string a, bool b)
+        {
+            if (_over) return;
+            foreach (var d in _due.Where(d => d.Frame <= Frame).ToList()) { _due.Remove(d); d.Do(); if (_over) return; }
+            if (_beat.Tick(now, Frame, mark, true, () => true) && _beat.Last.Count > 0) Version++;
+        }
     }
 }

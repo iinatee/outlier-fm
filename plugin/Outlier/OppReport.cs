@@ -194,7 +194,7 @@ internal static class OppReport
         s.overflow = Overflow.Hidden;
         s.backgroundColor = Hex(Olr.Deep);
         _page = new ClubView("olr-opp-report-view", Part, Clicked);
-        _host.Add(_page.Root);
+        _host.Add(_page.Root); ThemeUi.Page(_host);
         ClubStage.Into(view, _host);
         ShowTiles(false);
         return true;

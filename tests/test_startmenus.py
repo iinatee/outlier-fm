@@ -120,3 +120,12 @@ def test_a_row_of_leagues_is_as_high_as_its_drop_down_and_a_little():
         c = [r['data']['m_Classes'] for r in x.refs.values()]
         assert x.saved == 1 and not any(big in k or gap in k for k in c)
         assert 'justify-content-center' in c[1] and 'justify-content-center' not in c[0]
+
+
+def test_a_grown_choice_covers_no_words_beside_it():
+    """the choices stand side by side; at 1.14 the widest must end before the next"""
+    import os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    css = open(os.path.join(root, 'skin/outlier/styles/startmenus.uss'), encoding='utf-8').read()
+    big = max(float(x) for x in re.findall(r'scale: ([\d.]+) [\d.]+;', css)); words = {'Load Game': (120, 53), 'Start New Game': (180, 48)}      # wide, and room to the next (his picture of 0.33)
+    assert 1.1 < big < 1.2 and all(w * (big - 1) < room - 15 for w, room in words.values())

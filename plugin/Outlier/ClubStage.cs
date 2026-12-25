@@ -87,7 +87,7 @@ internal sealed class ClubStage
         s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
         s.backgroundColor = Hex(Olr.Deep);
         View = new ClubView(_name + "-view", _part, _clicked);
-        Host.Add(View.Root);
+        Host.Add(View.Root); ThemeUi.Page(Host);
         Into(card, Host);
         ShowFm(false);
         return true;

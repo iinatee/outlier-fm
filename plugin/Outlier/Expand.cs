@@ -1711,11 +1711,8 @@ internal static class Expand
         {
             m.Stats = KeyFindings.Stats(spider);
             if (m.Stats == null || m.Stats.Count < 3) return null;
-            // 0.7.84: our team's pizza: the clubs' own figures where Team Analytics' scatters gave them (and the view is
-            // made again when more of them come)
-            int lf = (team ?? TeamGrid) ? KeyFindings.ApplyLeague(m.Stats, Captions.LineOf(spider), "tile '" + m.Caption + "'") : 0;
+            if (team ?? TeamGrid) KeyFindings.ForClubs(m.Stats, Captions.LineOf(spider));      // our place among the clubs, not the slices' scale
             foreach (var s in m.Stats) sig.Append('|').Append(s.Subj.ToString("R", CultureInfo.InvariantCulture));
-            sig.Append("|lf").Append(lf);
         }
         else return null;
         m.Sig = sig.ToString();
@@ -3066,7 +3063,7 @@ internal static class Expand
         if (mm == null) return;
         b.Read++;
         if (mm.Stats != null)
-            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.League ? st.Rank : -1, N = st.League ? st.N : 0, Pizza = true });
+            foreach (var st in mm.Stats) b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = PlaceOf(st).Rank, N = PlaceOf(st).N, Pizza = true });
         else if (mm.Scatter != null && b.Team)
         {
             var sc = mm.Scatter;
@@ -3151,7 +3148,7 @@ internal static class Expand
         // borrowed from another tile's measure of the same name, whose figures may be another day's
         if (m.Stats != null)
             foreach (var s in m.Stats)
-                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = s.League ? s.Rank : -1, N = s.League ? s.N : 0, Here = true });
+                here.Add(new PoolItem { Tile = m.Caption, Cat = cat, S = s, Rank = PlaceOf(s).Rank, N = PlaceOf(s).N, Here = true });
         var keys = new HashSet<string>(here.Select(i => Key(i.S.Name)));
         var others = pool.Where(i => !keys.Contains(Key(i.S.Name)) && i.Tile != m.Caption).ToList();
         var same = cat == null ? new List<PoolItem>() : others.Where(i => i.Cat == cat).ToList();
@@ -3166,9 +3163,10 @@ internal static class Expand
     private static void BuildSpider(Model m)
     {
         var items = Related(m, 18);
-        var stats = items.Select(i => i.S).ToList();
+        // the wheel has one scale: what FM's pizzas hold, along FM's own chart range. A scatter's measure is known by the clubs' worst and best: in the tables only
+        var stats = items.Where(i => i.Here || !i.S.League).Select(i => i.S).ToList();
         string cat = Picker.GroupOf(_grid, m.Caption);
-        int extra = items.Count(i => !i.Here);
+        int extra = items.Count(i => !i.Here && !i.S.League);
 
         var glow = _pie = new Glow();       // a measure's slice, its bar at the left and its row at the right light up together
         // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
@@ -3209,7 +3207,7 @@ internal static class Expand
         legend.style.alignItems = Align.Center;
         legend.style.marginTop = 8;
         legend.style.flexShrink = 0;
-        var key = Lbl(legend, KeyFor(stats, clubs: TipWho == null), 12, Soft);   // 0.7.84 (reviews): the key for these measures
+        var key = Lbl(legend, KeyFor(stats), 12, Soft);
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;

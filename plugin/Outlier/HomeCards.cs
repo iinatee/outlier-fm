@@ -50,7 +50,6 @@ internal static partial class HomePlan
         var more = Known(f, g);
         float w = Room(370, 460, new[] { Wide(when, 14.5f, true), Wide(where, 13.5f) }.Concat(more.Select(m => Wide(m, 13.5f))));
         var c = CardOf(w); float iw = w - 2;
-        if (g.Over && g.Result != 2) c.Add(new Bx { X = 8, W = iw - 16, H = 3, Fill = Results[Math.Clamp(g.Result, -1, 1) + 1] });
         Named left = g.Home || g.Neutral ? f.Us.Team : g.Opp, right = g.Home || g.Neutral ? g.Opp : f.Us.Team;
         // as FM's scores of ours put us first, one played away is turned round to stand under its badges
         string mid = g.Over ? g.Home || g.Neutral ? g.Score : Turned(g.Score) : g.Time != "" ? g.Time : "v";
@@ -78,7 +77,9 @@ internal static partial class HomePlan
             Hair(c, CardPad, y + 6, iw - 2 * CardPad, 0.12f); y += 14;
             foreach (string s in more) y = Say(c, y, s, 13.5f, Txt, false, 0);
         }
-        return Closed(c, y + 9);
+        Closed(c, y + 9);
+        if (g.Over && g.Result != 2) c.Add(new Bx { X = 8, Y = c.H - 5, W = iw - 16, H = 3, Fill = Results[Math.Clamp(g.Result, -1, 1) + 1] });
+        return c;
     }
     internal static string Turned(string score) { var p = (score ?? "").Split('-'); return p.Length == 2 ? $"{p[1].Trim()} - {p[0].Trim()}" : score ?? ""; }
     private static string Placed(Game g)

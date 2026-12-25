@@ -124,6 +124,24 @@ public class StartNotesTests
     }
 
     [Fact]
+    public void AButtonGrowsSmoothlyUnderTheMouseAndBack()
+    {
+        float p = 0, was = 1; int frames = 0;
+        while (p < 1) { p = StartNotes.SwellStep(p, true, 1 / 60f); float k = StartNotes.SwellSize(p, StartNotes.ContinueBig); Assert.InRange(k - was, 0, 0.03f); was = k; Assert.True(++frames < 15); }
+        Assert.InRange(was, StartNotes.ContinueBig - 0.0001f, StartNotes.ContinueBig + 0.0001f);
+        p = StartNotes.SwellStep(p, false, 0.05f); float back = StartNotes.SwellSize(p, StartNotes.ContinueBig); Assert.InRange(back, 1.01f, was);            // turns round where it stands
+        while (p > 0) p = StartNotes.SwellStep(p, false, 1 / 60f); Assert.Equal(1f, StartNotes.SwellSize(p, StartNotes.ContinueBig));
+    }
+
+    [Fact]
+    public void TheSheetHasTheSameSizesForAPluginThatIsOff()
+    {
+        string dir = AppContext.BaseDirectory; while (dir != null && !File.Exists(Path.Combine(dir, "startmenus.py"))) dir = Path.GetDirectoryName(dir); Assert.NotNull(dir);
+        string css = File.ReadAllText(Path.Combine(dir, "skin/outlier/styles/startmenus.uss"));
+        foreach (float big in new[] { StartNotes.ContinueBig, StartNotes.ChoiceBig }) { string n = big.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture); Assert.Contains($"scale: {n} {n};", css); }
+    }
+
+    [Fact]
     public void ALongNameIsSmaller() { Assert.Equal(108, StartNotes.NameSize("Roda JC Kerkrade", 2257)); Assert.InRange(StartNotes.NameSize("Borussia Mönchengladbach", 2257), 80, 90); Assert.Equal(60, StartNotes.NameSize(new string('a', 60), 2257)); Assert.Equal(81, StartNotes.LineSize("FC Groningen, away", 2257)); Assert.InRange(StartNotes.NameSize("Roda JC Kerkrade", 1680), 90, 105); Assert.InRange(StartNotes.LineSize("Borussia Mönchengladbach, away", 2257), 45, 55); }
 
     [Fact]

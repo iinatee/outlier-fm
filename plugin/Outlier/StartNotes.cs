@@ -125,6 +125,11 @@ internal static class StartNotes
         return (0.05f + 0.55f * Step(0.05f, 0.66f, x)) * (1 - Step(0.68f, 0.97f, x)) * (1 - 0.45f * Step(0.45f, 1, y));
     }
 
+    // How far a button has grown under the mouse, and how large it is then: quick at first, slower at the end, from wherever it stands. Sizes as in startmenus.uss
+    internal const float ContinueBig = 1.12f, ChoiceBig = 1.14f, SwellTime = 0.16f;
+    internal static float SwellStep(float p, bool over, float by) => Math.Clamp(p + (over ? by : -by) / SwellTime, 0, 1);
+    internal static float SwellSize(float p, float big) => 1 + (big - 1) * p * (2 - p);
+
     // The field as a picture: white, as see-through as it is at each place. With grain: over so wide and dark a field each step of the screen's colours is some thirty
     // dots wide and stood as a band (Nathan's picture of 0.30.0). A step here is less than half of one on the screen, so three of them either way hide it and are not seen
     // themselves. The grain is a signed number: kept unsigned, as in 0.31 and 0.32, every second dot wrapped round to full strength and the screen was speckled

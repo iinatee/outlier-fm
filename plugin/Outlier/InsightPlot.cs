@@ -225,7 +225,7 @@ internal static class InsightPlot
         if (g.Shown && !sized && data == g.Data) return false;
         g.Data = data;
         g.W = w; g.H = h;
-        var plan = Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) ?? g.Plan;
+        var plan = (g.Shown ? Insight.Stay(g.Plan.Head, g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) : Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts)) ?? g.Plan;
         plan.Mark = tint.MarkRgb; plan.Ink = tint.InkRgb;
         foreach (var p in pts) if (p.Own) { plan.Games = p.Played; break; }
         var scene = InsightScene.Build(plan, w, h, g.Src.Named);

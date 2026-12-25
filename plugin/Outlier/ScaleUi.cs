@@ -120,7 +120,7 @@ internal static class ScaleUi
     // ---- what is already drawn -------------------------------------------------------------------------------------
 
     private static Stack<VisualElement> _walk;
-    private static bool _paint;
+    private static bool _paint, _limits;     // _limits: a limit was moved in this session, so a page FM kept out of sight may come back with the old steps
     private static float _againAt, _lookedAt;
     private static int _idle;              // looks in a row that found no old colour
     private static uint _hv;
@@ -131,9 +131,12 @@ internal static class ScaleUi
     {
         Charts.Recolour();
         _idle = 0;
-        if (!_from.AsSpan().SequenceEqual(Scale.Attributes.From)) { _was.Add(_from); _from = (int[])Scale.Attributes.From.Clone(); }
+        if (!_from.AsSpan().SequenceEqual(Scale.Attributes.From)) { _was.Add(_from); _limits = true; _from = (int[])Scale.Attributes.From.Clone(); }
         Begin(true);
     }
+
+    // What comes back on screen is looked through from now on, as after a change
+    internal static void Look() { _changed = true; _idle = 0; }
 
     private static void Begin(bool paint)
     {
@@ -187,7 +190,7 @@ internal static class ScaleUi
     private static void Swap(VisualElement e)
     {
         var s = e.style;
-        if (_was.Count > 0) Limits(e, s); else if (NumLook.On && NumLook.IsBadge(e)) AttrInk.Put(e);
+        if (_was.Count > 0) Limits(e, s); else if (_limits || NumLook.On && NumLook.IsBadge(e)) AttrInk.Put(e);
         if (New(s.color, out var c)) s.color = c;
         if (New(s.backgroundColor, out c)) s.backgroundColor = c;
         if (New(s.unityBackgroundImageTintColor, out c)) s.unityBackgroundImageTintColor = c;
