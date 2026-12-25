@@ -138,8 +138,8 @@ internal static class Tip
             bool over = (ptrPanel == IntPtr.Zero || panel.Pointer == ptrPanel) && h.El.worldBound.Contains(pos) && Picked(panel, h.El, pos);
             if (over == h.On) continue;
             h.On = over;
-            h.El.style.backgroundColor = over ? h.BgHot : h.Bg;
-            KeyFindings.Border(h.El, 1, over ? h.BdHot : h.Bd);
+            h.El.style.backgroundColor = KeyFindings.Live(over ? h.BgHot : h.Bg);
+            KeyFindings.Border(h.El, 1, KeyFindings.Live(over ? h.BdHot : h.Bd));
         }
         if (dead != null) { foreach (var k in dead) Hots.Remove(k); _gen++; }
     }

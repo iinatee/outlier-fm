@@ -17,7 +17,7 @@ internal static class PerfTable
     private static readonly Dictionary<IntPtr, int> Sigs = new();
     private static int _notes;
 
-    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
     private static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Line = Hex(0x222C38), Head = Hex(0x1A222D);
     private static readonly Color Even = Hex(0x8A95A5);
 

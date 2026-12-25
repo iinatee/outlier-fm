@@ -164,6 +164,7 @@ internal static class ClubTint
         Open.Remove(t);
         bool first = !t.Settled;
         t.Settled = true;
+        if (t == _ours) ThemeUi.Ours(t.Got);
         uint? pick = ClubInk.Pick(t.Got);
         if (pick is { } c)
         {

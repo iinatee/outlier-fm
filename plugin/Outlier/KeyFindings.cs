@@ -49,7 +49,12 @@ internal static class KeyFindings
     private static readonly List<object> Keep = new();
 
     // ---- colours (docs/identity.md, mock-up v2) -----------------------------
-    internal static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    // The one way a colour of Outlier's gets on screen: as the theme in use has it (Theme)
+    internal static Color Hex(uint rgb, float a = 1f) => Plain(Theme.Map(rgb), a);
+    internal static Color Plain(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    internal static uint Rgb(Color c) => (uint)((int)(c.r * 255f + 0.5f) << 16 | (int)(c.g * 255f + 0.5f) << 8 | (int)(c.b * 255f + 0.5f));
+    // A colour kept since it was made, as it is now: another theme or another look may have come since
+    internal static Color Live(Color c) { uint was = Rgb(c), now = Theme.Live(Scale.Live(was)); return now == was ? c : Plain(now, c.a); }
     internal static readonly Color Deep = Hex(0x0F151D), Base = Hex(0x161E28), Raised = Hex(0x1D2632), Line = Hex(0x2F3B4A), LineStrong = Hex(0x3E4C5E);
     internal static readonly Color RowLine = Hex(0x1C2530);   // between rows: just enough to follow one across
     internal static readonly Color Divide = Hex(0x27323F);    // between the parts of a screen that stand side by side

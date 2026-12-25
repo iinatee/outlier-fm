@@ -16,8 +16,9 @@ using Outlier;
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string to = args[0], pics = args.Length > 1 ? args[1] : null;
 Directory.CreateDirectory(to);
+Theme.Learn(Theme.Own.Neutral.Concat(Theme.Own.Accent)); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with
-foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Presses.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()).Concat(MatchNows.Pages()).Concat(MatchShapes.Pages()).Concat(MatchPenalties.Pages()).Concat(MatchOpposition.Pages()).Concat(MatchStages.Pages()).Concat(MatchGrids.Pages()).Concat(MatchGrids.More()).Concat(MatchGrids.Wides()).Concat(MatchGrids.Beside()).Concat(MatchReports.Pages()).Concat(MatchReports.Out()).Concat(LastMatches.Pages()))
+foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Presses.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()).Concat(MatchNows.Pages()).Concat(MatchShapes.Pages()).Concat(MatchPenalties.Pages()).Concat(MatchOpposition.Pages()).Concat(MatchStages.Pages()).Concat(MatchGrids.Pages()).Concat(MatchGrids.More()).Concat(MatchGrids.Wides()).Concat(MatchGrids.Beside()).Concat(MatchReports.Pages()).Concat(MatchReports.Out()).Concat(LastMatches.Pages()).Concat(Prefs.Pages()))
 {
     if (only != null && !name.StartsWith(only)) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
@@ -31,7 +32,7 @@ foreach (var (name, page) in Clubs.Pages().Concat(Recruits.Pages()).Concat(Feedb
     Console.WriteLine($"{name}: {boxes.ToString().Split('\n').Length - 1} boxes");
 }
 
-static string C(uint c, float a = 1) => a >= 1 ? "#" + c.ToString("X6") : $"rgba({c >> 16 & 255},{c >> 8 & 255},{c & 255},{a})";
+static string C(uint c, float a = 1) => (c = Theme.Map(c)) >= 0 && a >= 1 ? "#" + c.ToString("X6") : $"rgba({c >> 16 & 255},{c >> 8 & 255},{c & 255},{a})";
 
 static void Lines(StringBuilder t, StringBuilder o, Bx b, int depth, string tile)
 {
@@ -87,7 +88,7 @@ static class Look
 sealed class Svg : IPen
 {
     public readonly StringBuilder O = new();
-    static string C(uint c) => "#" + c.ToString("X6");
+    static string C(uint c) => "#" + Theme.Map(c).ToString("X6");
     static string P(float[] v) => string.Join(" ", v);
     public void Rect(float x, float y, float w, float h, uint c, float a) => O.Append($"<rect x='{x}' y='{y}' width='{w}' height='{h}' fill='{C(c)}' fill-opacity='{a}'/>");
     public void Line(float x0, float y0, float x1, float y1, uint c, float a, float w, bool d = false) => O.Append($"<line x1='{x0}' y1='{y0}' x2='{x1}' y2='{y1}' stroke='{C(c)}' stroke-opacity='{a}' stroke-width='{w}' {(d ? "stroke-dasharray='4 4'" : "")}/>");

@@ -24,10 +24,14 @@ internal static class ScaleUi
     // ---- the classes -----------------------------------------------------------------------------------------------
 
     private static readonly List<VisualElement> _roots = new();
+    internal static List<VisualElement> Roots_ => _roots;
     private static readonly List<string> _on = new();     // the classes the roots have now
     private static readonly HashSet<string> _told = new();
     private static float _rootsAt;
     private static int _notes, _version = 1, _colourNotes;
+    private static int _theme = 1;                        // Theme.Version the screens are in
+    private static bool _bar;
+    private static int[] _from = (int[])Scale.Attributes.From.Clone(), _was;     // the attributes' limits as last drawn; while numbers are put right after a move, the ones before
     private static bool _changed;                         // the colours were changed in this session (not only read at start)
 
     private static void Roots(float now)
@@ -74,6 +78,7 @@ internal static class ScaleUi
     private static void Classes()
     {
         var want = Scale.Classes();
+        ThemeUi.Classes(want);
         foreach (var r in _roots)
         {
             if (r.panel == null) continue;
@@ -89,10 +94,10 @@ internal static class ScaleUi
     internal static void Tick(float now)
     {
         Roots(now);
-        if (_version != Scale.Version)
+        if (_version != Scale.Version || _theme != Theme.Version || _bar != ThemeUi.BarClub)
         {
             bool first = _version == 1 && !_changed;
-            _version = Scale.Version;
+            _version = Scale.Version; _theme = Theme.Version; _bar = ThemeUi.BarClub;
             Classes();
             for (int i = 0; i < Bars.Count; i++) Bars[i].style.backgroundColor = Hex(Percent.At(i));
             if (!first || _pop != null) { _changed = true; Repaint(); }
@@ -117,6 +122,7 @@ internal static class ScaleUi
     {
         Charts.Recolour();
         _idle = 0;
+        if (!_from.AsSpan().SequenceEqual(Scale.Attributes.From)) { _was = _from; _from = (int[])Scale.Attributes.From.Clone(); }
         Begin(true);
     }
 
@@ -150,6 +156,7 @@ internal static class ScaleUi
         while (_walk.Count > 0)
         {
             var e = _walk.Pop();
+            if (PrefPage.Host is { } own && e.Pointer == own.Pointer) continue;     // so does the tab in Preferences, which is made again
             if (_pop != null && e.Pointer == _pop.Pointer) continue;   // the panel shows every preset's colours as they are
             _walked++;
             try
@@ -163,7 +170,7 @@ internal static class ScaleUi
         }
         _walkMs += (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
         if (_walk.Count > 0) return;
-        _walk = null;
+        _walk = null; _was = null;
         if (!_paint) _idle = _swapped == 0 ? _idle + 1 : 0;
         if (_walkNotes++ < 6) Out.Line($"scale: {(_paint ? "recoloured" : "looked through again")}: {_walked} elements, {_swapped} colours swapped, {_walkMs:0} ms");
     }
@@ -171,6 +178,7 @@ internal static class ScaleUi
     private static void Swap(VisualElement e)
     {
         var s = e.style;
+        if (_was != null) Limits(e, s);
         if (New(s.color, out var c)) s.color = c;
         if (New(s.backgroundColor, out c)) s.backgroundColor = c;
         if (New(s.unityBackgroundImageTintColor, out c)) s.unityBackgroundImageTintColor = c;
@@ -181,6 +189,19 @@ internal static class ScaleUi
         if (_paint && e.generateVisualContent != null) e.MarkDirtyRepaint();
     }
 
+    // A limit of the attributes was moved: FM's numbers by their class, the plugin's by their text where it had the colour of that number
+    private static void Limits(VisualElement e, IStyle s)
+    {
+        AttrInk.Put(e);
+        var c = s.color;
+        if (c.keyword != StyleKeyword.Undefined) return;
+        int had = Scale.AttrOf(Rgb(c.value));
+        if (had < 0) return;
+        if (e.TryCast<TextElement>()?.text is not { Length: 1 or 2 } t || !int.TryParse(t, out int n) || n is < 1 or > 20) return;
+        int was = 0; while (was < Scale.Steps - 1 && n >= _was[was + 1]) was++;
+        if (was == had) s.color = Hex(Scale.Attr(n));
+    }
+
     private static bool New(StyleColor was, out Color now)
     {
         now = default;
@@ -188,9 +209,9 @@ internal static class ScaleUi
         var v = was.value;
         if (v.a <= 0f) return false;
         uint rgb = (uint)((int)(v.r * 255f + 0.5f) << 16 | (int)(v.g * 255f + 0.5f) << 8 | (int)(v.b * 255f + 0.5f));
-        uint live = Scale.Live(rgb);
+        uint live = Theme.Live(Scale.Live(rgb));
         if (live == rgb) return false;
-        now = Hex(live, v.a);
+        now = Plain(live, v.a);
         _swapped++;
         return true;
     }
@@ -536,10 +557,16 @@ internal static class ScaleUi
         return b;
     }
 
+    // A scale as it is now, written to outlier.cfg (its colours, and the attributes' limits)
+    internal static void Save(Scale.Ramp r)
+    {
+        try { Store?.Invoke(r == Scale.Percentiles, r.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
+    }
+
     private static void Pick(Action a)
     {
         a();
-        try { Store?.Invoke(_ramp == Scale.Percentiles, _ramp.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
+        Save(_ramp);
         _again = true;
     }
 

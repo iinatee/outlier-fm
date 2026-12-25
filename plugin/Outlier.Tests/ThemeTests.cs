@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Outlier;
+using Xunit;
+
+// The themes (Theme.cs): every colour of Outlier's has a place in each, words stay readable, a colour on screen is told again
+// after a change, and the skin's sheet of them is the one Theme writes.
+[Collection("theme")]
+public class ThemeTests : IDisposable
+{
+    public ThemeTests() { Theme.Learn(Theme.Own.Neutral.Concat(Theme.Own.Accent)); Theme.Choose("outlier"); }
+    public void Dispose() => Theme.Choose("outlier");
+
+    private static string Root([System.Runtime.CompilerServices.CallerFilePath] string f = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(f)!, "..", ".."));
+    private static double Contrast(uint a, uint b) { double x = Theme.Light(a), y = Theme.Light(b); return (Math.Max(x, y) + .05) / (Math.Min(x, y) + .05); }
+
+    [Fact]
+    public void Nine_themes_with_Outlier_first()
+    {
+        Assert.Equal(new[] { "outlier", "graphite", "black", "harbour", "pine", "bordeaux", "umber", "dusk", "club" }, Theme.All.Select(s => s.Key));
+        foreach (var s in Theme.Sheets) { Assert.Equal(Theme.Own.Neutral.Length, s.Neutral.Length); Assert.Equal(Theme.Own.Accent.Length, s.Accent.Length); }
+    }
+
+    [Fact]
+    public void Words_are_readable_in_every_theme()
+    {
+        foreach (var s in Theme.Sheets.Append(Theme.Own))
+        {
+            Assert.True(Contrast(s.Neutral[9], s.Neutral[1]) >= 12, s.Key + " text on tiles");
+            Assert.True(Contrast(s.Neutral[8], s.Neutral[2]) >= 6, s.Key + " second words");
+            Assert.True(Contrast(s.Neutral[7], s.Neutral[2]) >= 4.5, s.Key + " muted words");
+            Assert.True(Contrast(0xFFFFFF, s.Accent[3]) >= 4.5, s.Key + " white on the main button");
+            Assert.True(Contrast(s.Accent[5], s.Neutral[1]) >= 7, s.Key + " accent words");
+        }
+    }
+
+    [Fact]
+    public void Each_row_runs_from_dark_to_light()
+    {
+        foreach (var s in Theme.Sheets.Append(Theme.Own))
+            foreach (var row in new[] { s.Neutral, s.Accent })
+                for (int i = 1; i < row.Length; i++) Assert.True(Theme.Light(row[i]) > Theme.Light(row[i - 1]), $"{s.Key} {row[i]:X6}");
+    }
+
+    [Fact]
+    public void An_anchor_goes_to_its_counterpart()
+    {
+        foreach (var s in Theme.Sheets)
+        {
+            for (int i = 0; i < 11; i++) Assert.Equal(s.Neutral[i], Theme.On(s, Theme.Own.Neutral[i]));
+            for (int i = 0; i < 7; i++) Assert.Equal(s.Accent[i], Theme.On(s, Theme.Own.Accent[i]));
+        }
+    }
+
+    [Fact]
+    public void A_colour_on_screen_is_told_again_through_every_change()
+    {
+        var own = Theme.Own.Neutral.Concat(Theme.Own.Accent).Distinct().ToArray();
+        var shown = own.ToDictionary(c => c, c => c);
+        foreach (string k in new[] { "graphite", "black", "club", "dusk", "pine", "outlier", "umber", "outlier" })
+        {
+            Assert.True(Theme.Choose(k));
+            foreach (uint c in own) { uint now = Theme.Live(shown[c]); Assert.Equal(Theme.Map(c), now); shown[c] = now; }
+            Assert.Equal(own.Length, shown.Values.Distinct().Count());
+        }
+        foreach (uint c in own) Assert.Equal(c, shown[c]);
+    }
+
+    [Fact]
+    public void Colours_that_are_not_Outliers_stay()
+    {
+        Theme.Choose("bordeaux");
+        foreach (uint c in new uint[] { 0xF2C230, 0xE5484D, 0x3DBE5A, 0x123456 }) Assert.Equal(c, Theme.Map(c));
+        Assert.False(Theme.Choose("no such theme"));
+        Assert.Equal("outlier", Theme.Choice);
+        Assert.Null(Theme.Class);
+    }
+
+    [Theory]
+    [InlineData(0xF8D000u, true), InlineData(0x009640u, true), InlineData(0xD71920u, true), InlineData(0x000000u, false), InlineData(0xFFFFFFu, false), InlineData(0x808080u, false)]
+    public void A_club_without_a_colour_has_Graphite(uint rgb, bool own)
+    {
+        Assert.Equal(own, Theme.HueOf(rgb) >= 0);
+        Assert.Equal(own ? "club-" : "graphite", own ? Theme.ForClub(rgb).Key[..5] : Theme.ForClub(rgb).Key);
+        Assert.Equal(Theme.OfHue(Theme.HueOf(0xD71920)), Theme.ForClub(0xFFFFFF, null, 0xD71920));
+    }
+
+    [Fact]
+    public void Your_club_follows_the_club()
+    {
+        Theme.Choose("club"); Theme.Club(0xF8D000); int v = Theme.Version; string was = Theme.Class;
+        Theme.Club(0xF8D000); Assert.Equal(v, Theme.Version);
+        Theme.Club(0x009640); Assert.NotEqual(v, Theme.Version); Assert.NotEqual(was, Theme.Class);
+    }
+
+    [Fact]
+    public void The_skin_has_the_same_themes()
+    {
+        string dir = Path.Combine(Root(), "skin", "outlier", "styles"), file = Path.Combine(dir, "themes.uss");
+        string want = Theme.Sheet(File.ReadAllText(Path.Combine(dir, "theme.uss")));
+        if (Environment.GetEnvironmentVariable("OLR_WRITE") == "1") File.WriteAllText(file, want);
+        Assert.Equal(want, File.ReadAllText(file).Replace("\r\n", "\n"));
+        Assert.Equal(31, Regex.Matches(want, @"^\.olr-theme-", RegexOptions.Multiline).Count);
+        Assert.Contains("themes.uss", File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "main.uss")));
+    }
+}

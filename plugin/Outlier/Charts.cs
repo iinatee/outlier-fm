@@ -58,8 +58,7 @@ internal static class Charts
     private static readonly Dictionary<IntPtr, Orient> Orients = new();
     private static int _logged, _notes, _orientNotes;
 
-    private static Color Hex(uint rgb, float a = 1f) =>
-        new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
 
     private static readonly Color Disc = Hex(0x0F151D);     // centre hub + gaps (--olr-deep)
     private static readonly Color Track = Hex(0x1F2935);
