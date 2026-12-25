@@ -293,6 +293,21 @@ internal static class MenuFacts
         : !ticked ? Left.Hidden
         : opens ? Left.BesideArrow : Left.AsIs;
 
+    // ---- the title of a right-click menu ----
+
+    // Whether FM's first row is the menu's title, its link to the thing clicked with its face or badge. link: that is what the row does;
+    // picture: it has one, which no other row has. The picture alone is too late: FM learns its name after the row is made, at the first
+    // right-click of a session always (Nathan 25 Dec 2026, on 0.35: "The first 3 times you right click a player are each different.").
+    internal static bool HasTitle(bool sideMenu, bool link, bool picture) => !sideMenu && (link || picture);
+
+    // The menu is held for the picture's name, which FM has within a few frames. Its place is kept, so nothing moves if it comes later.
+    internal static bool FaceDue(bool title, bool picture, float held) => title && !picture && held <= 0.05f;
+
+    // What stands in the picture's place until FM's own is drawn (0.3 to 0.5 s the first time it shows someone): Outlier's copy of the
+    // same picture, else head and shoulders for a person.
+    internal enum Stand { None, Copy, Head }
+    internal static Stand StandIn(bool drawn, bool kept, bool person) => drawn ? Stand.None : kept ? Stand.Copy : person ? Stand.Head : Stand.None;
+
     // ---- a side menu that says the same in every row ----
 
     // "Available For U21 Squad", "Available For U21 Squad Until Match Fit", "Available For U21 Squad For Next Match": the first
