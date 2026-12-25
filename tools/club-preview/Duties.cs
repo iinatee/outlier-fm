@@ -32,7 +32,7 @@ static class Duties
             foreach (string s in groups)
             {
                 var p = s.Split(':'); var g = new DutyGroup { Name = p[0] }; a.Groups.Add(g); int n = 0;
-                foreach (char c in p[1]) { int i = c - 'A'; n++; g.All.Add(new Duty { Name = p[1].Length < 2 ? p[0] : $"{p[0]} {n}", About = longer || p[0].Contains("Recruitment") ? "Finds suitable Head of Youth Development candidates, brings them to the club and evaluates their performance." : "Negotiates with the player and agent.", Who = Man(i), Job = Who[i].Job, You = i == 0, Can = !(p[0] == "Manage Team Selections" && i > 0) }); }
+                foreach (char c in p[1]) { int i = c - 'A'; n++; g.All.Add(new Duty { Name = p[1].Length < 2 ? p[0] : $"{p[0]} {n}", About = longer || p[0].Contains("Recruitment") ? "Finds suitable Head of Youth Development candidates, brings them to the club and evaluates their performance." : "Negotiates with the player and agent.", Who = Man(i), You = i == 0, Can = !(p[0] == "Manage Team Selections" && i > 0) }); }
             }
         }
         for (int i = 0; i < Who.Length; i++) l.Staff.Add(new DutyPerson { P = Man(i), Job = Who[i].Job, You = i == 0, Count = l.Areas.Sum(a => a.All.Count(d => d.Who.Name == Man(i).Name)) });
