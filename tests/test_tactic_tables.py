@@ -40,3 +40,11 @@ def test_only_the_spare_columns_go():
     one = built['OverviewSelectionInfo']
     assert {c.id for c in one} - set(T.layout(one, ONE)) == {'stats-last-match-rating'}
     assert not {c.id for c in one} - set(T.layout(one, ONE + 300))      # the pitch folded away: every column
+
+
+def test_position_and_roles_are_one_width():
+    """Nathan, 25 Dec 2026: "Can these columns look more uniform" (their boxes: tacticcells.py)"""
+    for n, cols in _built().items():
+        for area in (BOTH,) if n == 'BothSelectionInfo' else (ONE, ONE + 300):
+            got = T.layout(cols, area); wide = {got[c.id] for c in cols if c.id.endswith(('-position', '-role'))}
+            assert wide == {72.0}, (n, area, wide)
