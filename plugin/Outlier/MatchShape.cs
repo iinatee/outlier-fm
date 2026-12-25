@@ -659,7 +659,7 @@ internal static class MatchShape
     private static void Waits(Page p, State s)
     {
         if (!p.Built || p.Line?.panel == null || p.Words == null) return;
-        var (count, who) = ShapeRule.Waiting(s.F); if (count == "") return; string said = count + "\n" + who; if (said == p.Told && p.Words.text == count) return;
+        var (count, who) = ShapeRule.Waiting(s.F, p.Grid ? SetRule.Waits(s.M.Stage.F.Set) : null); if (count == "") return; string said = count + "\n" + who; if (said == p.Told && p.Words.text == count) return;
         p.Told = said; p.Words.text = count;
         if (p.Who?.panel == null) { p.Who = Lbl(p.Line, "", 14f, Hex(MatchNowPlan.Soft)); p.Who.style.whiteSpace = WhiteSpace.NoWrap; p.Who.style.flexShrink = 0; p.Who.style.marginLeft = 13; }
         p.Who.text = who;

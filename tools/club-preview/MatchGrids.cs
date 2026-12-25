@@ -89,7 +89,7 @@ internal static class MatchGrids
     internal static Bx Whole(StageFacts f, NowMan open, bool season = false, string list = "")
     {
         Bench(f); if (open != null) f.Grid.Open = "man:" + open.Id; var p = MatchGrid.Build(f, W, H); p.H = 945; p.Fill = 0x2E4A35; foreach (var t in p.Kids) t.Y += 48;
-        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); var c = MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h, true, null, list).Kids[0]; c.X = x; c.Y = y + 48; p.Add(c); }
+        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); foreach (var c in MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h, true, null, list).Kids) { c.X += x; c.Y += y + 48; p.Add(c); } }
         foreach (var t in MatchGrid.Strip(f, W, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
     }
     private static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }

@@ -100,7 +100,7 @@ public class MatchGridTests
     public void ASmallGraphHasNoTooltipsAndOpensAnywhere()
     {
         var f = MatchStages.Late(); var page = MatchGrid.Build(f, 2258, 750); int n = 0;
-        foreach (string side in new[] { "h", "a" }) foreach (var (v, _) in MatchGrid.Views) foreach (var t in page.Kids.Where(k => All(k).Any(b => b.Do == $"wide:{side}:{v}"))) { n++; foreach (var b in All(t)) { Check(b.TipTitle == null && b.Tip == null, $"{t.Key}: a tooltip on {b.TipTitle}"); Check(b.Do?.StartsWith("man:") != true, $"{t.Key}: {b.Do}"); } }
+        foreach (string side in new[] { "h", "a" }) foreach (var (v, _) in MatchGrid.Views) foreach (var t in page.Kids.Where(k => k.Do == $"wide:{side}:{v}")) { n++; foreach (var b in All(t)) { Check(b.TipTitle == null && b.Tip == null, $"{t.Key}: a tooltip on {b.TipTitle}"); Check(b.Do?.StartsWith("man:") != true, $"{t.Key}: {b.Do}"); } }
         Assert.True(n >= 6, n + " graphs"); Said();
     }
 
@@ -142,7 +142,7 @@ public class MatchGridTests
     public void ASubstitutesFiguresStayWhereTheyAre()
     {
         var f = Late(); var s = MatchGrids.Tactic(f); var card = MatchGrid.ShapeCard(1704, 670, false); float at = -1;
-        foreach (var q in s.Men.Where(m => !m.On)) foreach (int subs in new[] { 5, 0 }) { s.Subs = subs; var page = MatchGrid.Substitute(s, f, q, MatchStages.Paul(), card.W, card.H); var head = page.Kids[0].Kids.First(b => All(b).Any(z => z.Text == "Season stats")); if (at < 0) at = head.Y; Assert.Equal(at, head.Y); Assert.DoesNotContain(All(page), b => b.Text?.Contains("...") == true || b.Text?.Contains("…") == true); }
+        foreach (var q in s.Men.Where(m => !m.On)) foreach (int subs in new[] { 5, 0 }) { s.Subs = subs; var page = MatchGrid.Substitute(s, f, q, MatchStages.Paul(), card.W, card.H); var head = page.Kids[0].Kids.First(b => All(b).Any(z => string.Equals(z.Text, "Season stats", StringComparison.OrdinalIgnoreCase))); if (at < 0) at = head.Y; Assert.Equal(at, head.Y); Assert.DoesNotContain(All(page), b => b.Text?.Contains("...") == true || b.Text?.Contains("…") == true); }
     }
 
     [Fact]
@@ -186,7 +186,9 @@ public class MatchGridTests
             foreach (var (key, name) in MatchGrid.Views) foreach (int no in new[] { 0, 9 })
             {
                 var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var tabs = At(MatchGrids.Wide(f, home, key, 638, h), 0, 0).Where(p => p.Item1.Do?.StartsWith("wide:") == true).Select(p => (p.Item1.Do, p.Item2, p.Item3, p.Item1.W, p.Item1.H)).ToList();
-                Assert.Equal(5, tabs.Count); foreach (var t in tabs) Check(t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
+                // the four kinds and the way out at the foot; the way out at the top right too (Nathan 25 Dec, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph.")
+                Assert.Equal(6, tabs.Count); var top = Assert.Single(tabs, t => t.Item3 < 50); Check(top.Item1 == $"wide:{side}:" && top.Item2 > 638 - 40 && top.Item2 + top.Item4 < 638, $"{side} {name}: no way out at the top right");
+                foreach (var t in tabs) Check(t == top || t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
             }
         }
         Said();

@@ -89,20 +89,37 @@ public class PlaceRuleTests
     [InlineData(150f, 58f, -35f, 17f, -17f)]
     public void AMoveEndsAtTheEdgeOfThePitch(float at, float half, float move, float spare, float got) => Assert.Equal(got, PlaceRule.Within(at, half, move, 87f, 879f, spare));
 
-    [Fact]
-    public void TheGlideStartsAtTheOldPlaceAndEndsAtTheNew()
+    // 41 dots is the longest way in Nathan's 0.35 run; the first frame is the long one in which FM changes the role
+    [Theory]
+    [InlineData(60)] [InlineData(120)] [InlineData(144)] [InlineData(180)]
+    public void TheGlideStartsFromRestAndNeverLeaps(int rate)
     {
-        Assert.Equal(1f, PlaceRule.Left(0f)); Assert.Equal(0f, PlaceRule.Left(PlaceRule.Glide)); Assert.InRange(PlaceRule.Left(0.15f), 0.1f, 0.2f);
+        float off = 41f, speed = 0f, last = 41f, step = 0f, t = 0f, most = 0f;
+        PlaceRule.Glide(ref off, ref speed, 0.25f); Assert.InRange(last - off, 0.1f, 2f); last = off;
+        while (!PlaceRule.There(off, speed) && t < 2f)
+        {
+            PlaceRule.Glide(ref off, ref speed, 1f / rate); t += 1f / rate;
+            Assert.InRange(off, -0.001f, last); most = Math.Max(most, Math.Abs(last - off - step) * (step > 0f ? 1f : 0f)); step = last - off; last = off;
+        }
+        Assert.InRange(t, 0.4f, 0.8f); Assert.InRange(most, 0f, 41f * 15f * 15f / rate / rate);      // no step differs much from the one before
     }
 
-    // The frames of Nathan's 0.34 run in which a role changed took 122 to 265 ms: longer than the whole glide was
-    [Theory]
-    [InlineData(0.122f)] [InlineData(0.265f)] [InlineData(3f)]
-    public void ALongFrameDoesNotEatTheGlide(float slow)
+    [Fact]
+    public void TheGlideIsTheSameAtEveryRate()
     {
-        float t = PlaceRule.On(0f, slow); Assert.InRange(PlaceRule.Left(t), 0.6f, 0.8f);
-        int frames = 1; while (PlaceRule.Left(t) > 0f) { t = PlaceRule.On(t, 1f / 60f); frames++; }
-        Assert.InRange(frames, 15, 19);
+        float At(int rate) { float off = 41f, speed = 0f; for (int i = 0; i < rate / 6; i++) PlaceRule.Glide(ref off, ref speed, 1f / rate); return off; }
+        Assert.InRange(At(180) - At(60), -0.01f, 0.01f);
+    }
+
+    [Fact]
+    public void AnotherRoleOnTheWayKeepsTheSpeed()
+    {
+        float off = 41f, speed = 0f; for (int i = 0; i < 18; i++) PlaceRule.Glide(ref off, ref speed, 1f / 180f);
+        float before = speed; off += -60f; float at = off;          // its new place lies the other way
+        PlaceRule.Glide(ref off, ref speed, 1f / 180f);
+        Assert.True(before < 0f && speed < 0f && off < at);          // still on its way, turning
+        for (int i = 0; i < 180; i++) PlaceRule.Glide(ref off, ref speed, 1f / 180f);
+        Assert.True(PlaceRule.There(off, speed));
     }
 
     [Fact]

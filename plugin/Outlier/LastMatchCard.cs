@@ -105,10 +105,10 @@ internal static class LastMatchCard
     }
 
     // One map: a whole team's (only < 0) or one man's, of the grids FM gave for its players (a byte to a cell). Beside the game: 0.4 million dots
-    internal static OpenedMap MapOf(byte[][] grids, int only, int across, int along, bool turned, uint rgb, bool ours, string key)
+    internal static OpenedMap MapOf(byte[][] grids, int only, int across, int along, bool turned, uint rgb, bool ours, string key, bool[] keepers = null)
     {
         var p = new TeamHeatPlan { Turn = turned }; var cells = new float[across * along];
-        for (int i = 0; i < grids.Length; i++) { if (only >= 0 && i != only || grids[i] is not { } g || g.Length != cells.Length) continue; for (int k = 0; k < g.Length; k++) cells[k] = g[k] / 255f; p.Add(cells, across, along); }
+        for (int i = 0; i < grids.Length; i++) { if (only >= 0 && i != only || grids[i] is not { } g || g.Length != cells.Length) continue; for (int k = 0; k < g.Length; k++) cells[k] = g[k] / 255f; p.Add(cells, across, along, only >= 0 ? false : keepers != null && i < keepers.Length ? keepers[i] : null); }
         var lying = p.Lying(); var rgba = lying == null ? null : TeamHeatPlan.Picture(lying, across, along, rgb); if (rgba == null) return new OpenedMap(null, null, "");
         return new OpenedMap(new Dots { W = along * TeamHeatPlan.Fine, H = across * TeamHeatPlan.Fine, Rgba = rgba, Key = key }, p.Thirds(), only < 0 ? p.Says() : "");
     }
@@ -132,7 +132,7 @@ internal static class LastMatchCard
             string of = i == 1 ? "middle" : (i == 0 == !f.Theirs ? "our" : "their") + " third", n = s[i] + "%"; float a = Wide(n, 17, true), b = Wide(of, 13), x = gw * (i + 0.5f) / 3 - (a + 7 + b) / 2;
             T(u, R(x), 0, a, n, 17, Ink, true); T(u, R(x + a + 7), 3, b, of, 13, Grey);
         }
-        T(u, 0, 33, 200, "Direction of attack  \u2192", 13, Grey);
+        T(u, 0, 33, 300, "Direction of attack  \u2192" + (f.Man == "" ? "   Outfield players" : ""), 13, Grey);
         float at = gw - Wide("more", 13); T(u, at, 33, Wide("more", 13), "more", 13, Grey); at -= 7 + 5 * 20 - 2; uint c = f.Side.Ink;
         for (int i = 1; i <= 5; i++) u.Add(new Bx { X = at + (i - 1) * 20, Y = 38, W = 18, H = 9, Fill = i == 5 ? TeamHeatPlan.Top(c) : c, FillA = TeamHeatPlan.Alphas[i] });
         float less = Wide("less", 13); T(u, at - 7 - less, 33, less, "less", 13, Grey);

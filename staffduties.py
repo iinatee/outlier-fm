@@ -18,13 +18,17 @@ GROUP_ID = '64e1038e825d0574eb5c27274bc372cd'
 WHO, SESSION = ('ResponsibilityPersonSelectorRow', 'dc1582fd4819f93438e73528ad99e665'), ('TeamSettingsEditSessionActionsButtons', '2f62e39706d74d641998c4436070ba63')
 
 AREAS, AREA_HIGH = 320.0, 60.0                         # the list at the left; an area in it
-ROW, SIDE = 66.0, 14.0                                 # a responsibility: a name and two lines about it; free at its left and right
+ROW, SIDE = 84.0, 14.0                                 # a responsibility: up to two lines of its name and two about it; free at its left and right
 LIST, HALF, BETWEEN = 236.0, 58.0, 8.0                 # who has it; one half of You | Staff; between the two
-CONTROL = 34.0
+CONTROL = 44.0                                         # a name and a job under each other, with room round them (34 until 0.35: both were cut)
+SUNK = (0.043, 0.063, 0.086, 0.45)                     # the ground of one that can't be changed
 ENDS = LIST + BETWEEN + 2 * HALF + 2.0
 FOOT = 44.0
 LINE = (0.890, 0.910, 0.933, 0.07)                     # between rows
 BRIGHT = ['body-md-strong', 'global-text-primary']
+
+
+CARD = 'StaffResponsibilitiesCard'
 
 
 class Both(Parts):
@@ -61,6 +65,17 @@ def foot(p, parent):
     return row
 
 
+@wide('Responsibilities: opens on Overview')
+def opens(ctx):
+    """FM opens the page on what the game has for it (OverviewOrDelegation), which was Delegation every time (0.35). Without that the tabs open on their first"""
+    p = Parts(ctx, CARD, start=1793070000); t = p.t
+    tabs = [x['data'] for x in t.refs.values() if x['type']['class'].startswith('TabbedGridLayoutElement') and x['data'].get('SelectionBinding', {}).get('m_path') == 'teamsettings.OverviewOrDelegation']
+    tabs = _only(tabs, "the page's tabs")
+    if len(tabs['GridCompositionSets']) != 2: raise LookupError('the page has other tabs now')
+    tabs['SelectionBinding']['m_path'] = ''; tabs['DefaultSelection'] = 0; tabs['DefaultSelection_UxmlAttributeFlags'] = 1
+    p.save(); return 'its first tab'
+
+
 # ---------------------------------------------------------------- Delegation
 @wide('Responsibilities: Delegation')
 def delegation(ctx):
@@ -72,7 +87,7 @@ def delegation(ctx):
     p.empty(frame, [r for r in t.children(frame) if r not in (view, turns)])
     left = panel(p, frame, 'OlrDutyAreas', width=AREAS, flex_shrink=0, **outset(margin_right=GAP)); _move(t, left, frame, 0)
     p.words(bar(p, left), 'AREAS', FACE + ['olr-su-word'], **PLAIN)
-    _move(t, view, left); dress(p, view, [], **outset(), **inset(0.0), **EVEN)
+    _move(t, view, left); dress(p, view, [], **outset(), **inset(0.0), **EVEN); put(p, view, horizontalScrollerVisibility=2, verticalScrollerVisibility=2)     # nine areas always fit, and FM kept 8 free for a bar
     dress(p, tabs, ['olr-ti', 'olr-su'], width=AREAS - 2.0, max_width=AREAS - 2.0, flex_shrink=0, **outset(), **inset(0.0)); put(p, tabs, RadioButtonStyle='olr-ti-unseen', ButtonsLayout=2)
     # the area picked
     right = p.box(frame, 'OlrDutyRight', **EVEN); _move(t, turns, right); dress(p, turns, [], **EVEN)
@@ -94,7 +109,7 @@ def area(ctx):
     old = t.children(hold); row = ignore(p, p.box(hold, 'OlrDutyArea', ['olr-su-card', 'olr-duty-row'], flex_direction='row', align_items='center', width=AREAS - 2.0, height=AREA_HIGH,
                                                     border_bottom_width=1.0, **inset(0.0, 12.0)))
     _move(t, icon, row); p.style.put(icon, margin_left=0.0, margin_right=10.0, flex_shrink=0)
-    words = ignore(p, p.box(row, 'OlrDutyWords', height=AREA_HIGH - 1.0, **EVEN)); top = ignore(p, p.box(words, 'OlrDutyTop', height=22.0, margin_top=12.0, justify_content='center'))
+    words = ignore(p, p.box(row, 'OlrDutyWords', height=AREA_HIGH - 1.0, **EVEN)); top = ignore(p, p.box(words, 'OlrDutyTop', height=22.0, margin_top=8.0, justify_content='center'))
     _move(t, name, top); dress(p, name, BRIGHT, font_size=15.0, flex_shrink=1, **PLAIN)
     ignore(p, p.box(words, 'OlrDutySplit', position='absolute', left=0.0, right=0.0, top=0.0, height=AREA_HIGH - 1.0))
     p.empty(hold, old); p.save(); return 'icon, name, room for how it is split'
@@ -147,10 +162,12 @@ def duty(ctx):
     t.refs[root]['data']['m_Classes'] = []
     dress(p, content, [], flex_direction='row', align_items='center', height=ROW, border_bottom_width=1.0, border_bottom_color=LINE, **inset(0.0, SIDE), **outset())
     dress(p, about, [], align_items='stretch', justify_content='center', margin_right=SIDE, overflow='hidden', **inset(0.0), **EVEN)
-    dress(p, name, BRIGHT, font_size=14.5, **PLAIN); dress(p, said, SMALL, color=SOFT, font_size=12.0, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=1.0)
-    # can't be changed: who has it
+    dress(p, name, BRIGHT, font_size=14.0, **{**PLAIN, 'white_space': 'normal'}); dress(p, said, SMALL, color=SOFT, font_size=12.0, white_space='normal', margin_left=0.0, margin_right=0.0, margin_top=1.0)
+    # can't be changed: a dark row with a padlock, and who has it without a box
+    p.style.put(yes(p, content, 'individualresponsibility.CanHumanChange', no=True, name='OlrDutySunk'), position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0, background_color=SUNK); _move(t, one(p, 'OlrDutySunk'), content, 0)
     fixed = yes(p, content, 'individualresponsibility.CanHumanChange', no=True, name='OlrDutyFixed', width=ENDS, flex_shrink=0, flex_direction='row', align_items='center')
-    person(p, fixed, **EVEN); p.words(fixed, "Can't be changed", SMALL, color=SOFT, **PLAIN)
+    person(p, fixed, padding_left=8.0, **EVEN)
+    p.box(fixed, 'OlrDutyLock', ['ui-concepts-padlock-closed_small'], width=14.0, height=14.0, flex_shrink=0, margin_right=6.0); p.words(fixed, "Can't be changed", SMALL, color=SOFT, **PLAIN)
     # can be
     free = yes(p, content, 'individualresponsibility.CanHumanChange', name='OlrDutyFree', width=ENDS, flex_shrink=0)
     _move(t, can, free); dress(p, can, []); line = one(p, 'Horizontal1'); dress(p, line, [], flex_direction='row', align_items='center', height=CONTROL, **inset(0.0), **outset())
@@ -170,7 +187,7 @@ def listed(p, ours):
     dress(p, nobody, [], justify_content='center', **EVEN); first, *more = t.children(nobody); p.empty(nobody, more)
     dress(p, first, []); dress(p, _only(t.children(first), 'its words'), SMALL, color=SOFT, **PLAIN)
     field = p.box(turns, 'OlrDutyField', ['olr-su-bar'], **ruled(4.0), **EVEN); inner = _only(t.children(setter), 'the list'); _move(t, inner, field); p.empty(turns, [setter]); dress(p, inner, [], **EVEN)
-    menu = _only([r for r in t.refs if _kind(t, r) == 'SIDropdown'], 'the list'); dress(p, menu, ['olr-press'], **{'border_%s_width' % e: 0.0 for e in EDGES}, **{'border_%s_radius' % c: 3.0 for c in CORNERS}, **EVEN)
+    menu = _only([r for r in t.refs if _kind(t, r) == 'SIDropdown'], 'the list'); dress(p, menu, ['olr-press', 'olr-duty-list', 'selection-field-height-100-percent'], **{'border_%s_width' % e: 0.0 for e in EDGES}, **{'border_%s_radius' % c: 3.0 for c in CORNERS}, **EVEN)
     return menu
 
 

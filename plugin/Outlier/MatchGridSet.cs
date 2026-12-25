@@ -53,7 +53,7 @@ internal static class SetRule
             case "Defensive Transition": return H("Counter") ? 1 : H("Regroup") ? -1 : 0;
             case "Overlaps": case "Underlaps": return 1;                          // the full-backs go forward
             case "Short GK Distribution": return H("Prevent", "Yes") ? 1 : 0;     // a press up to their goal
-            case "Time Wasting": return H("More", "Often", "Always") ? -1 : 0;    // a result is held
+            case "Time Wasting": return !H("Less") && H("More", "Often", "Always") ? -1 : 0;    // a result is held
             default: return 0;
         }
     }

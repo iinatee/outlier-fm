@@ -50,8 +50,8 @@ internal static partial class MatchGrid
         else if (ours && menu && !m.Red && !(m.Off > 0)) { List("Bring on", "on", true); Do("Actions", "say:menu:", false, true); } else if (pick != null) Do(pick, "pick:", true); else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
         if (!can) T(t, 12, by + 4, 300, ours ? m.Red ? "Sent off" : m.Off > 0 ? "Substituted off" : "" : "", 13, Grey);
         float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = by, W = 25, H = 28, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "Previous player" : "Next player", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
-        if (list.StartsWith("did:", StringComparison.Ordinal)) { float dw = Math.Min(iw - 24, Wide(list[4..], 14) + 44); var d = t.Add(new Bx { Key = "did", X = 12, Y = by - 40, W = dw, H = 32, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4 }); d.Add(new Bx { X = 11, Y = 9, W = 14, H = 12, Sig = "did", Draw = p => p.Path(new[] { 1f, 6f, 5f, 10f, 12f, 1f }, Olr.Good, 1, 2) }); ReportPlan.Fit(d, 32, 5.2f, dw - 42, list[4..], 14, Ink); }
-        else if (lx >= 0) Listed(t, s, m, k, n, list, lx, by - 5, iw, by - 12);
+        if (list.StartsWith("did:", StringComparison.Ordinal)) { float dw = Math.Min(iw - 24, Wide(list[4..], 14) + 44); var d = page.Add(new Bx { Key = "did", X = 12, Y = by - 40, W = dw, H = 32, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4 }); d.Add(new Bx { X = 11, Y = 9, W = 14, H = 12, Sig = "did", Draw = p => p.Path(new[] { 1f, 6f, 5f, 10f, 12f, 1f }, Olr.Good, 1, 2) }); ReportPlan.Fit(d, 32, 5.2f, dw - 42, list[4..], 14, Ink); }
+        else if (lx >= 0) Listed(page, s, m, k, n, list, lx, by - 5, iw, by - 12);
         return page;
     }
 
