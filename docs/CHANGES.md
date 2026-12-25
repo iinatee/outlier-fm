@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: picking a player, after the test of 0.35 (NOT YET SEEN IN GAME)
+
+Nathan on 0.35: "Better, I can't sort by rec" and, on the graph for players with few minutes, "Attributes just need a tidy when used."
+- **Sorting by Data score** (`PickList.cs`, `playerselect.py`): FM's heading "Rec" stood over that column, as FM writes it again after us; ours is kept there now. A click on it sorts by the score, best first, a second click the other way round. FM asks a figure for each player before it sorts; the scores are put in the place of those, and FM's own sorting does the rest.
+- **Key attributes** (`PickData.cs`) are drawn as the statistics are, with the values beside the names: no name cut off, even gaps, the attributes' own colours. FM's chart stays under it unseen for its figures.
+- **"Clear Selection"** (`PickRule.cs`): for the player who is in the position already FM's panel offers that alone, and the blue button would have pressed it, which empties the position. The button presses Confirm and nothing else now; Clear Selection is a button of its own at the top.
+- The squad's figures are found by FM's player where the name doesn't match (log "pickmen:"): in 0.35 all 45 were asked for each player.
+
 ## 25 Dec 2026: the page behind the panels is Outlier's again, whatever FM drew last (NOT YET SEEN IN GAME)
 
 Nathan 25 Dec 21:55, on 0.35, with a picture of the Data Hub on a red page full of blurred letters: "changing the outlier options too much appears to have errored this. No crash."

@@ -57,13 +57,15 @@ internal static class PickRule
     }
 
     // ---- FM's panel of advice: its buttons by their words
+    internal static bool Clears(string action) => string.Equals(action?.Trim(), "Clear Selection", StringComparison.OrdinalIgnoreCase);      // offered for whoever is in the place, so after Confirm too
     // the lists its answers stand in: advice, required, optional, exit, additional
     internal static bool Answers(string name) => name != null && (name.StartsWith("NewsResponse") || name == "AdditionalActionsFocusser");
-    // which one puts the player in the team: "Confirm", or the only one there is. -1: none, or it can't be told
+    // which one puts the player in the team. -1: none. Never the only one there is, whatever its word: for the player who is there already FM offers
+    // "Clear Selection" alone (seen in 0.35), which empties the place
     internal static int Confirm(IReadOnlyList<string> actions)
     {
         for (int i = 0; i < actions.Count; i++) if (string.Equals(actions[i]?.Trim(), "Confirm", StringComparison.OrdinalIgnoreCase)) return i;
-        return actions.Count == 1 ? 0 : -1;
+        return -1;
     }
 
     // ---- "Pick" in a row: FM selects the player, then its panel is about him, then Confirm is pressed. Never for another player than the one pressed
