@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Tactics, Set Pieces, Penalties and Opposition Instructions reach the bottom of the screen in a match; what isn't set fades; "Assistant's choice" is a mark (NOT YET SEEN IN GAME)
+
+Nathan on 0.35.0: "They could each use the extra space at the bottom." and, on Tactics, "Fill out the bottom of the screen. Improvement."; on Opposition Instructions "It should be clearer which instructions aren't selected. Fade them out more."; on Team Talk "Assistant's choice should be slightly clearer". 22:51, on the drawings: "Build all as drawn".
+
+- **Cause of the empty strip.** The same as outside a match (0.12): FM lays a page in whole rows of tiles, ten of 66 = 804, and puts them in the middle of the 897 units under the match's bar. 47 stayed empty above, 46 below. The plugin's fix for it was only used beside Outlier's page list, which isn't there in a match.
+- **Height** (`RowFill.cs`): the four pages of a match count too. Ten rows of 72 = 864, 16 above and below. FM's page and FM's bar move down with them; Outlier's Penalties, Opposition Instructions and Tactics read their height from FM's and fill it (rows, pitch, graphs). On Tactics an instruction's row may be 30 high (was 26) and a row of the bench 52 (was 46) (`MatchGridV8.cs`).
+- **The bar with Cancel, Undo and Confirm Changes** (`matchtactics.py bar`): its left end says "No changes waiting"; when something waits, how many and what: "2 changes waiting", "Hannibal: pressing Always, show onto Right foot", as many as there is room for (`OppoRule.Waiting`).
+- **Opposition Instructions** (`MatchStage.Choice`): a choice that isn't set has no fill, a faint edge and dim words; one that is set has the action colour and white words.
+- **Team Talk and interviews** (`MatchGridTalk.cs`): "Assistant's choice" is a mark in the action colour, and the line it stands in has a stronger edge.
+- **Way back:** `[Views] FullHeight = false` (FM's rows on every page).
+- **In the log:** "rowfill: over a match, 2258 x 897, 10 rows of 66 = 828, now of 72 = 888".
+
 ## 25 Dec 2026: the page behind the panels is Outlier's again, whatever FM drew last (NOT YET SEEN IN GAME)
 
 Nathan 25 Dec 21:55, on 0.35, with a picture of the Data Hub on a red page full of blurred letters: "changing the outlier options too much appears to have errored this. No crash."

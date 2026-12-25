@@ -147,10 +147,14 @@ internal static class OppoRule
     // ---- what waits ------------------------------------------------------------------------------------------------------------------------------------------------
 
     internal static Dictionary<(int, int), int> Now(OppoFacts f) { var d = new Dictionary<(int, int), int>(); foreach (var m in f.Men) for (int k = 0; k < Kinds.Length; k++) if (m.Rec >= 0 && m.Set[k] >= 0) d[(m.Rec, k)] = m.Set[k]; return d; }
+    private const float WaitW = 1300;                                       // of the bar's 2,218, beside its three buttons
     internal static (string Count, string Who) Waiting(OppoFacts f)
     {
-        if (!f.Waits) return ("", ""); int n = f.Still == null ? 0 : Now(f).Count(x => f.Still.TryGetValue(x.Key, out int was) && was != x.Value);
-        return n == 0 ? ("Changes waiting", "Applied once confirmed") : (n == 1 ? "1 instruction changed" : $"{n} instructions changed", n == 1 ? "Applied once confirmed" : "Applied once confirmed");
+        if (!f.Waits) return ("", ""); var l = f.Still == null ? new() : Now(f).Where(x => f.Still.TryGetValue(x.Key, out int was) && was != x.Value).Select(x => (Man: f.Men.Find(m => m.Rec == x.Key.Item1), Kind: x.Key.Item2)).ToList(); if (l.Count == 0) return ("Changes waiting", "Applied once confirmed");
+        // each man by name with what is new for him, as far as the bar has room: "Koster: pressing Always, tackling Hard; Strika: tackling Hard"
+        string Next(int i) { var (m, kind) = l[i]; string v = Value(f, m, kind); return (i == 0 ? m.Says + ": " : l[i - 1].Man == m ? ", " : $"; {m.Says}: ") + Kinds[kind].Head.ToLowerInvariant() + " " + (v == "Not set" ? "not set" : v); }
+        string said = Next(0); int k = 1; for (; k < l.Count && Sheet.Wide($"{said}{Next(k)} and 99 more", 14) <= WaitW; k++) said += Next(k);
+        return (l.Count == 1 ? "1 change waiting" : $"{l.Count} changes waiting", k < l.Count ? $"{said} and {l.Count - k} more" : said);
     }
 
     // ---- what stands out ------------------------------------------------------------------------------------------------------------------------------------------

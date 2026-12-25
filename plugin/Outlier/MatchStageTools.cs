@@ -16,8 +16,18 @@ internal static partial class MatchStage
     // a field with a list behind it: FM's own list opens there
     internal static float Picker(Bx p, float x, float mid, float w, float h, string value, string act, bool set = true)
     {
-        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = set ? Olr.Lifted : Olr.Bar, Edge = set ? Olr.Main : Olr.Edge, Round = 6, Do = act, Lit = act != null }); float cy = h / 2 - 1; bool tight = w < 95;
-        ReportPlan.Fit(b, tight ? 7 : 9, cy - 10, w - (tight ? 27 : 39), value, 13.5f, set ? White : Soft, set); b.Add(new Bx { X = w - (tight ? 17 : 20), Y = cy - 3.5f, W = 10, H = 7, Sig = "v", Draw = z => z.Path(new[] { 1f, 1f, 5f, 5.5f, 9f, 1f }, Soft, 1, 1.6f) }); return x + w + 8;
+        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = set ? Olr.Lifted : Olr.Bar, Edge = set ? Olr.Main : Olr.Edge, Round = 6, Do = act, Lit = act != null }); return Picked(b, value, set ? White : Soft, Soft, set);
+    }
+    // the same where most of them hold nothing: what is chosen stands out, and one with nothing chosen steps back to its outline (Nathan 25 Dec 2026, on Opposition
+    // Instructions: "It should be clearer which instructions aren't selected. Fade them out more.")
+    internal static float Choice(Bx p, float x, float mid, float w, float h, string value, string act, bool set)
+    {
+        var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = set ? Olr.Action : null, Edge = set ? Olr.MainEdge : Olr.Rule, EdgeA = set ? 1 : 0.75f, Round = 6, Do = act, Lit = act != null }); return Picked(b, value, set ? White : Olr.Dim, set ? White : Olr.Dim, set);
+    }
+    private static float Picked(Bx b, string value, uint ink, uint arrow, bool bold)
+    {
+        float w = b.W, cy = b.H / 2 - 1; bool tight = w < 95; ReportPlan.Fit(b, tight ? 7 : 9, cy - 10, w - (tight ? 27 : 39), value, 13.5f, ink, bold);
+        b.Add(new Bx { X = w - (tight ? 17 : 20), Y = cy - 3.5f, W = 10, H = 7, Sig = arrow == Soft ? "v" : "v" + bold, Draw = z => z.Path(new[] { 1f, 1f, 5f, 5.5f, 9f, 1f }, arrow, 1, 1.6f) }); return b.X + w + 8;
     }
     // a button, or without an act what it would be: nothing to be pressed now
     internal static void Button(Bx p, float x, float y, float w, float h, string s, string act, bool main)

@@ -52,7 +52,7 @@ internal static partial class MatchGrid
     internal const float BenchW = 270, OrdersW = 660, Aisle = 20, WorthH = 126; private const float OrderTop = 44, GroupH = 24, GroupPad = 4, GroupGap = 6;
     internal static bool Blocks(float w) => w >= 1560;
     private static int Many(bool ball, bool groups) => groups ? SetRule.All.Where(q => q.In == ball).Select(q => q.Group).Distinct().Count() : SetRule.All.Count(q => q.In == ball);
-    private static float OrderRow(float h) => Math.Clamp((h - 2 - OrderTop - Many(true, true) * (GroupH + GroupPad + GroupGap)) / Many(true, false), 19, 26);
+    private static float OrderRow(float h) => Math.Clamp((h - 2 - OrderTop - Many(true, true) * (GroupH + GroupPad + GroupGap)) / Many(true, false), 19, 30);
     private static (float X, float Y, float W, float H)? BlocksAt(string key, float w, float h)
     {
         float a = BenchW + Aisle, o = a + OrdersW + Aisle, ow = w - o, half = OrdersW / 2, out_ = R(OrderTop + Many(false, true) * (GroupH + GroupPad + GroupGap) + Many(false, false) * OrderRow(h)), workH = HeadH + 3 * 23 + 8, th = R(Math.Min(338, h * 0.506f)), y = th + Gap, ph = h - y, pw = (ow - 2 * Gap) / 3, up = R((ph - Gap) / 2);
@@ -102,11 +102,11 @@ internal static partial class MatchGrid
     }
     // How high all of a side's groups are, and how high a row of them is where there is that much room
     internal static float GroupsH(bool ball, float rh) => Many(ball, true) * (GroupH + GroupPad + GroupGap) + Many(ball, false) * rh;
-    internal static float GroupsRow(bool ball, float room) => Math.Clamp((room - Many(ball, true) * (GroupH + GroupPad + GroupGap)) / Many(ball, false), 19, 26);
+    internal static float GroupsRow(bool ball, float room) => Math.Clamp((room - Many(ball, true) * (GroupH + GroupPad + GroupGap)) / Many(ball, false), 19, 30);
 
     // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition and how he feels
     private static List<ShapeMan> Seating(ShapeFacts s) => ShapeRule.Bench(s).OrderBy(m => m.M.Hurt ? 1 : 0).ToList();
-    private static float SeatH(int men, float h) => Math.Min(46, (h - 2 - HeadH - 2) / Math.Max(1, men));
+    private static float SeatH(int men, float h) => Math.Min(52, (h - 2 - HeadH - 2) / Math.Max(1, men));
     private static void Benched(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)
     {
         var t = Panel(page, "seats", x, y, w, h, "Bench", s.Subs < 0 ? "" : s.Subs == 1 ? "1 change left" : s.Subs + " changes left"); float iw = w - 2; var l = Seating(s); if (l.Count == 0) { Nothing(t, w, h, s.Known ? "No substitutes" : ""); return; } float rh = SeatH(l.Count, h), mid = rh / 2; bool two = rh >= 34; var swaps = ShapeRule.Changes(s); bool choose = picked is { On: true };

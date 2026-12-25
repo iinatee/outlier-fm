@@ -58,6 +58,7 @@ internal static class MatchGrids
         { var plan = new TeamHeatPlan { Turn = heat.Turned }; foreach (var g in heat.Grids.Values) plan.Add(g, 65, 100); heat.Phases[0] = new NowPhase { Grids = new(heat.Grids), Lying = plan.Lying(), Round = 1 }; heat.Big[(who, 0)] = MatchWide.Drawn(MatchWide.Lying(heat, who, 0), MatchNowPlan.Mark(f.Now, home), 1, "wide" + who); }
         return MatchWide.Build(f, home, on, w, h);
     }
+    internal static Bx ShapePage(float w, float h) { var g = Told(Roled(Late())); return MatchGrid.ShapePage(Tactic(g), g, w, h); }
     // what stands beside a highlight, one page for each tab, and Tactics (without FM's own pitch)
     internal static IEnumerable<(string, Bx)> Beside()
     {
