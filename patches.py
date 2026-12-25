@@ -1499,6 +1499,7 @@ import tactic_ability  # noqa: E402,F401  (the ability in the tactic: names for 
 import feet  # noqa: E402,F401  (each foot as a number out of 20; after the pitch's shoe prints and the pop-up's own patches)
 import tactics  # noqa: E402,F401  (team and player instructions with their choices in view)
 import tacticsetup  # noqa: E402,F401  (Create New Tactic: its three steps; after tactics.py)
+import playerselect  # noqa: E402,F401  (picking a player for a position; after tacticsetup.py)
 import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on one page)
 import setpieces  # noqa: E402,F401  (Set Piece Analysis: room to explain its graphs; after navigation.py)
 import lastmatch  # noqa: E402,F401  (Last Match: two wide graphs over five, each with its sentence)

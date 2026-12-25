@@ -98,14 +98,14 @@ internal static class CardCancel
     }
 
     // Two buttons, two meanings, no cross; the bar keeps its height. FM's card has a bar for each kind of it (a card, the whole screen, a phone), each with a cross
-    private static int Cross(VisualElement e, int deep)
+    internal static int Cross(VisualElement e, int deep)
     {
         int n = 0;
         for (int i = 0; deep < 40 && i < e.hierarchy.childCount; i++)
         {
             var k = e.hierarchy[i]; string name = k.name ?? "";
             if (name == "close-button") { k.style.visibility = Visibility.Hidden; n++; }
-            else if (name is not ("OlrPlayer" or "OlrRoles" or "OlrInstructions")) n += Cross(k, deep + 1);
+            else if (name is not ("OlrPlayer" or "OlrRoles" or "OlrInstructions" or "OlrPickBody")) n += Cross(k, deep + 1);
         }
         return n;
     }
