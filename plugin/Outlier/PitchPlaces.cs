@@ -93,11 +93,11 @@ internal static class PitchPlaces
                 float w = Len(s.width, o.Slot.layout.width, column), h = Len(s.height, o.Slot.layout.height, row);
                 o.BaseX = s.left.value.value; o.BaseY = s.top.value.value;
                 Vector2 card = __instance.GetCardSize(o.Index, new Rect(o.BaseX, o.BaseY, w, h));
-                float x = o.BaseX + w / 2f, y = o.BaseY + h / 2f, tall = card.y * PlaceRule.Tight;
+                float x = o.BaseX + w / 2f, y = o.BaseY + h / 2f, wide = PlaceRule.Wide(card.x, column), tall = card.y * PlaceRule.Tight;
                 float dx = o.Want.Side * step * PlaceRule.Half(x, pitch.x + pitch.width / 2f, column), dy = -o.Want.Up * step;
                 Marks[i] = new PlaceRule.Mark
                 {
-                    X = x, Y = y, W = card.x, H = tall, Dx = PlaceRule.Within(x, card.x / 2f, dx, pitch.x, pitch.xMax, 0f),
+                    X = x, Y = y, W = wide, H = tall, Dx = PlaceRule.Within(x, wide / 2f, dx, pitch.x, pitch.xMax, 0f),
                     Dy = PlaceRule.Within(y, tall / 2f, dy, pitch.y, pitch.yMax, Math.Abs(dy) / PlaceRule.Up),
                 };
             }

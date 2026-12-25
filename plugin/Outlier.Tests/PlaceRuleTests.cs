@@ -75,6 +75,10 @@ public class PlaceRuleTests
         }
     }
 
+    [Theory]
+    [InlineData(88f, 88f)] [InlineData(450.8f, 88.4f)]
+    public void AMarkerIsNeverWiderThanItsColumn(float card, float wide) => Assert.Equal(wide, PlaceRule.Wide(card, 90.2f), 0.1f);
+
     [Fact]
     public void PlacesTooCloseToBeginWithAreLeft()
     {

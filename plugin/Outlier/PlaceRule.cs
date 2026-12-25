@@ -50,6 +50,9 @@ internal static class PlaceRule
     // -1 left, 1 right, 0 in the middle, where there is no way out
     internal static int Half(float x, float middle, float slot) => Math.Abs(x - middle) < slot * 0.1f ? 0 : x < middle ? -1 : 1;
 
+    // A marker is never wider than its column. In Nathan's first run (0.32.0) FM gave the goalkeeper's as 451, the whole pitch, on some passes
+    internal static float Wide(float card, float column) => Math.Min(card, column * 0.98f);
+
     // One marker: the middle of its place, how large it is, and how far it wants to go (dots, right and down are more)
     internal struct Mark { public float X, Y, W, H, Dx, Dy; }
 
