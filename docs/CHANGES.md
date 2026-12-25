@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Create New Tactic, the squad beside the formations, and role colours by theme (NOT YET SEEN IN GAME)
+
+Nathan on 0.34.0: "The natural positions bit doesn't really make sense. Give me an /11. Clean up the display of the formation names. Can the space on the right DO something?", "Can the role colours update to match the theme?". The right side drawn (Fm Skin/screens/tactics/setup-v3), "Build it as drawn".
+
+- **The right side never showed.** The squad in the formation was built for 0.32, but FM's answer to which formation is chosen was not one the plugin could read, so FM's bare pitch stayed, and the cards of the last step had no figures. The plugin now reads the names FM writes into the strip at the top (`TacticSetup.Chosen`). Log: `tacticsetup: chosen: ...`, and once what FM's own answer looks like (`is given as`).
+- **Out of 11** (`TacticSetupRule.Best`, `Suits`): how many of the squad's best keeper and ten best outfielders (by ability stars, ties included) have a place in the formation they play naturally. In the last step: how many of the eleven chosen stay in a natural position, and how many change position.
+- **Names in two**: "4-2-3-1" large, "DM AM Wide" under it.
+- **At the right**: the eleven on the pitch (amber ring: not a natural position), the best players without a place, and squad depth by position; in the last step both positions of each player and what changes.
+- **Load Tactic** no longer has "Cancel" over it: FM's button had a translated text too (`BindTextFunction`), which came back after its plain one was emptied (`wordless`).
+- **Role colours by theme** (`Theme.Position`): keeper, defence, midfield, attacking midfield and strikers keep their lightness, and their hues move 28% of the way to the theme's (Graphite has none, so they lose 28% of their colour). A highlight colour changes none of them, and Outlier's own theme is as it was. Tests hold the five apart and white readable on them in all 31. The 15 variables moved from fm-tokens.uss to theme.uss; themes.uss grew by 11 KB in classes only the root has, one of them at a time, so the style budget went up (total 335 KB, one sheet 50 KB).
+
 ## 25 Dec 2026: Preferences no longer leaves you on Tactics (NOT YET SEEN IN GAME)
 
 Nathan on 0.34.0: "Opening preferences in a save automatically brings you back to tactics." and "Only sometimes?". FM lays pages such as a player, a club or a report over the main screen last visited, and Preferences takes such a page's place: what shows behind it, and stays when it closes, is that main screen. Opened over a main screen nothing is lost, hence only sometimes. Read from the 0.34.0 log. `PrefReturn.cs`, `PrefReturnRule.cs` (plugin only): the page is noted by its place in FM's history and opened again when Preferences closes, unless the player went elsewhere (FM's history tells: it stands at the main screen that lay beneath only when Preferences was just closed). While Preferences is open the main screen still shows behind it. Log: "prefreturn:".

@@ -8,7 +8,7 @@ namespace Outlier;
 
 // After 0.30 (Nathan 25 Dec 2026 13:48, with a picture of another skin's colour themes: "Something like this would be really
 // nice"; 13:57, on the drawings screens/colour-themes/v1: "Build it, dark themes first"): the colours of panels, lines, words
-// and buttons as a set that can be changed in the game. Attribute, percentile, form and club colours are not in it.
+// and buttons as a set that can be changed in the game. Attribute, percentile, form and club colours are not in it; the positions' follow in part (Position).
 //
 // A theme is two rows: Neutral (page, panels, lines, words) and Accent (picked rows, buttons, headings), each from dark to
 // light. Outlier's own colours lie on the same two rows, so every one of them has a place in every theme: between the two
@@ -139,6 +139,39 @@ internal static class Theme
         return Mix(16) | Mix(8) | Mix(0);
     }
 
+    // ---- the positions' colours ----------------------------------------------------------------------------------------
+    // Nathan 25 Dec 2026, on 0.34.0: "Can the role colours update to match the theme?" Five families (keeper, defence, midfield, attacking
+    // midfield, strikers), as light as they were in every theme, so white words on them stay as readable; their hues come nearer to the theme's
+    // own, all by the same share, so they keep their order and stay apart (tests). A theme without a hue takes some of their colour instead.
+    private const double HueKept = 0.72, PaleKept = 0.72;
+    internal static readonly uint[] Positions = { Olr.Keeper, Olr.Defence, Olr.Midfield, Olr.Attacking, Olr.Forward };
+
+    internal static uint Position(Set to, uint c)
+    {
+        if (to == Own || to.Neutral == null) return c;
+        var (l, a, b) = Lab(c); var (_, x, y) = Lab(to.Accent[3]); double chroma = Math.Sqrt(a * a + b * b), hue = Math.Atan2(b, a);
+        if (Math.Sqrt(x * x + y * y) < 0.03) chroma *= PaleKept;
+        else { double at = Math.Atan2(y, x); hue = at + Math.IEEERemainder(hue - at, 2 * Math.PI) * HueKept; }
+        for (; chroma > 0; chroma -= 0.002)           // less of it where the screen has no such colour
+            if (FromLab(l, chroma * Math.Cos(hue), chroma * Math.Sin(hue)) is { } o) return o;
+        return c;
+    }
+
+    // Oklab: how light, and how much green to red and blue to yellow, in even steps to the eye
+    internal static (double L, double A, double B) Lab(uint c)
+    {
+        double F(int shift) { double v = (c >> shift & 255) / 255.0; return v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4); }
+        double r = F(16), g = F(8), b = F(0), l = Math.Cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.Cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.Cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+        return (.2104542553 * l + .7936177850 * m - .0040720468 * s, 1.9779984951 * l - 2.4285922050 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .8086757660 * s);
+    }
+    private static uint? FromLab(double L, double a, double b)
+    {
+        double l = Math.Pow(L + .3963377774 * a + .2158037573 * b, 3), m = Math.Pow(L - .1055613458 * a - .0638541728 * b, 3), s = Math.Pow(L - .0894841775 * a - 1.2914855480 * b, 3); bool no = false;
+        uint F(double v) { if (v < -1e-4 || v > 1.0001) no = true; v = Math.Clamp(v, 0, 1); return (uint)Math.Round(255 * (v <= .0031308 ? 12.92 * v : 1.055 * Math.Pow(v, 1 / 2.4) - .055)); }
+        uint o = F(4.0767416621 * l - 3.3077115913 * m + .2309699292 * s) << 16 | F(-1.2684380046 * l + 2.6097574011 * m - .3413193965 * s) << 8 | F(-.0041960863 * l - .7034186147 * m + 1.7076147010 * s);
+        return no ? null : o;
+    }
+
     // ---- the theme in use --------------------------------------------------------------------------------------------
 
     internal static string Choice { get; private set; } = Own.Key;
@@ -193,9 +226,9 @@ internal static class Theme
     // fields, handed over once (Learn).
     private static readonly HashSet<uint> _set = new();
     internal static void Learn(IEnumerable<uint> colours) { foreach (uint c in colours) { _set.Add(c); _from[c] = c; } }
-    // What counts as Outlier's: the two rows, and every ground, line, word and button of Olr. Its judgements (good, bad, amber, gold) and the
-    // positions' colours are the same in every theme.
-    private static readonly string[] Kept = { "Good", "GoodText", "Bad", "BadText", "Amber", "Gold", "Keeper", "Defence", "Midfield", "Attacking", "Forward" };
+    // What counts as Outlier's: the two rows, and every ground, line, word and button of Olr. Its judgements (good, bad, amber, gold) are
+    // the same in every theme.
+    private static readonly string[] Kept = { "Good", "GoodText", "Bad", "BadText", "Amber", "Gold" };
     internal static void LearnOwn()
     {
         Learn(Own.Neutral); Learn(Own.Accent);
@@ -212,9 +245,10 @@ internal static class Theme
     {
         if (!_set.Contains(c)) return Scale.Judge(Again(c, deep));
         bool turf = c is Olr.Pitch or Olr.PitchMown;
-        if (turf ? Pitch == "green" : Now == Own) return c;
+        bool man = Array.IndexOf(Positions, c) >= 0;                 // (a highlight colour changes none of these)
+        if (turf ? Pitch == "green" : man ? _based == Own : Now == Own) return c;
         if (_made.TryGetValue(c, out uint m)) return m;
-        m = turf ? PitchOf(Pitch, c == Olr.PitchMown) : On(Now, c);
+        m = turf ? PitchOf(Pitch, c == Olr.PitchMown) : man ? Position(_based, c) : On(Now, c);
         // Two colours of Outlier's can meet in one: moved by a hair, so that each can be told again when the theme changes
         for (int k = 0; k < 200; k++)
         {
@@ -325,8 +359,8 @@ internal static class Theme
             b.Append(".olr-").Append(s.Key).Append(" {");
             foreach (var (name, rgb, a) in vars)
             {
-                if (accents && !IsAccent(rgb)) continue;
-                uint c = On(s, rgb);
+                bool man = name.StartsWith("--olr-pos-", StringComparison.Ordinal); if (accents && (man || !IsAccent(rgb))) continue;
+                uint c = man ? Position(s, rgb) : On(s, rgb);
                 b.Append(name).Append(':');
                 if (a == null) b.Append('#').Append(c.ToString("X6", CultureInfo.InvariantCulture));
                 else b.Append("rgba(").Append(c >> 16 & 255).Append(',').Append(c >> 8 & 255).Append(',').Append(c & 255).Append(',').Append(a).Append(')');
