@@ -15,8 +15,8 @@ namespace Outlier;
 // FM's pitch (FMTacticsPanel) keeps for every place how many steps up the role goes (VerticalPositionAdjustment) and works all places out
 // in one go, SetPitchSlotsToPositions, when a player, a role or a marker's size changes. Before that runs, the steps are set to none
 // here, so FM puts every marker on its place in the formation; after it, each is moved from there, and FM's own steps are put back. So
-// the formation, the size of the pitch and dragging stay FM's, and nothing is worked out in the frames between. A marker whose role
-// has just changed glides to its new place: a transform, no layout.
+// the formation, the size of the pitch and dragging stay FM's, and nothing is worked out in the frames between. When a role
+// changes, that marker and any that make room for it glide to their new places: a transform, no layout.
 internal static class PitchPlaces
 {
     // FM's names for what a place knows, as its code has them
@@ -26,16 +26,19 @@ internal static class PitchPlaces
     private sealed class One
     {
         public FMPitchIndicator Slot; public int Index; public IntPtr Steps; public int Was;
-        public (float Side, float Up) Want; public ulong Key; public float BaseX, BaseY;
+        public (float Side, float Up) Want; public float BaseX, BaseY;
     }
-    private sealed class Seen { public ulong Key; public float X, Y, Dx, Dy; }
-    private sealed class Move { public FMPitchIndicator Slot; public float X, Y, FromX, FromY, At; }
+    private sealed class Seen { public (float Side, float Up) Want; public float X, Y, Dx, Dy, Gone; }     // Gone: since when the place has nobody
+    private sealed class Move { public FMPitchIndicator Slot; public float X, Y, FromX, FromY, T; }
 
     private static readonly List<One> Now = new();
     private static readonly PlaceRule.Mark[] Marks = new PlaceRule.Mark[Most];
     private static readonly Dictionary<IntPtr, Seen> Known = new();
     private static readonly List<Move> Moves = new();
-    private static int _errors, _said, _offset = -1, _size;
+    private static readonly Dictionary<IntPtr, float> Heights = new();     // of a pitch's markers
+    private static readonly float[] High = new float[Most];
+    private static float _last;
+    private static int _errors, _said, _changes, _offset = -1, _size;
     private static bool _glide => Fade.Enabled;
 
     public static void Install(Harmony h)
@@ -51,7 +54,7 @@ internal static class PitchPlaces
             prefix: new HarmonyMethod(typeof(PitchPlaces), nameof(Before)), postfix: new HarmonyMethod(typeof(PitchPlaces), nameof(After)));
     }
 
-    public static void NewSave() { Now.Clear(); Known.Clear(); Moves.Clear(); }
+    public static void NewSave() { Now.Clear(); Known.Clear(); Moves.Clear(); Heights.Clear(); }
 
     private static void Before(FMTacticsPanel __instance)
     {
@@ -63,13 +66,17 @@ internal static class PitchPlaces
             if (!__instance.AllowRoleAdjustments || __instance.FlipPositions || __instance.IsDrawnInPerspective
                 || __instance.Orientation != PitchDrawing.PitchOrientation.Vertical || __instance.LayoutMode != FMTacticsPanel.PitchLayoutMode.Positional) return;
             var all = __instance.m_positions; if (all == null) return;
-            bool with = __instance.m_inPossession;
+            bool with = __instance.m_inPossession; float now = Time.realtimeSinceStartup;
             for (int i = 0, n = all.Length; i < n && Now.Count < Most; i++)
             {
-                var p = all[i]; var slot = p?._PitchIndicatorSlot_k__BackingField; var data = p?._Data_k__BackingField;
-                if (slot == null || data == null) continue;
-                if (Read(data, with, out var want, out ulong key) && Steps(all.Pointer, i, (int)p._VerticalPositionAdjustment_k__BackingField) is var at && at != IntPtr.Zero)
-                    Now.Add(new One { Slot = slot, Index = i, Steps = at, Was = Int(at), Want = want, Key = key });
+                var p = all[i]; var slot = p?._PitchIndicatorSlot_k__BackingField; if (slot == null) continue;
+                Known.TryGetValue(slot.Pointer, out var k);
+                var data = p._Data_k__BackingField;
+                if (data == null) { if (k is { Gone: 0f }) k.Gone = now; continue; }
+                // between two of FM's answers a place can have its player but not his roles yet: he stays where he is
+                if (!Read(data, with, out var want)) { if (k is not { Gone: 0f }) continue; want = k.Want; }
+                var at = Steps(all.Pointer, i, (int)p._VerticalPositionAdjustment_k__BackingField);
+                if (at != IntPtr.Zero) Now.Add(new One { Slot = slot, Index = i, Steps = at, Was = Int(at), Want = want });
             }
             foreach (var o in Now) Put(o.Steps, 0);
         }
@@ -86,13 +93,15 @@ internal static class PitchPlaces
             Rect pitch = __instance.GetOutlineForAbsoluteChildren();
             if (!(pitch.width > 0f) || !(pitch.height > 0f)) return;
             float step = pitch.height / 90f, column = pitch.width / 5f, row = pitch.height / 6f; int n = Now.Count;
+            for (int i = 0; i < n; i++) High[i] = __instance.GetCardSize(Now[i].Index, new Rect(0f, 0f, column, row)).y * PlaceRule.Tight;
+            Heights.TryGetValue(__instance.Pointer, out float known); if (Heights.Count > 60) Heights.Clear();
+            float wide = column * 0.975f, tall = Heights[__instance.Pointer] = PlaceRule.Steady(known, High, n);      // 88 of 90 on Tactics
             for (int i = 0; i < n; i++)
             {
                 var o = Now[i]; var s = o.Slot.style;
                 float w = Len(s.width, o.Slot.layout.width, column), h = Len(s.height, o.Slot.layout.height, row);
                 o.BaseX = s.left.value.value; o.BaseY = s.top.value.value;
-                Vector2 card = __instance.GetCardSize(o.Index, new Rect(o.BaseX, o.BaseY, w, h));
-                float x = o.BaseX + w / 2f, y = o.BaseY + h / 2f, wide = PlaceRule.Wide(card.x, column), tall = card.y * PlaceRule.Tight;
+                float x = o.BaseX + w / 2f, y = o.BaseY + h / 2f;
                 float dx = o.Want.Side * step * PlaceRule.Half(x, pitch.x + pitch.width / 2f, column), dy = -o.Want.Up * step;
                 Marks[i] = new PlaceRule.Mark
                 {
@@ -101,28 +110,29 @@ internal static class PitchPlaces
                 };
             }
             PlaceRule.Settle(Marks, n);
-            float now = Time.realtimeSinceStartup;
+            float now = Time.realtimeSinceStartup; int glides = 0; float far = 0f;
             for (int i = 0; i < n; i++)
             {
                 var o = Now[i]; var m = Marks[i];
                 if (!float.IsFinite(m.Dx) || !float.IsFinite(m.Dy)) continue;
                 if (m.Dx != 0f) o.Slot.style.left = o.BaseX + m.Dx;
                 if (m.Dy != 0f) o.Slot.style.top = o.BaseY + m.Dy;
-                Remember(o, m, now);
+                float went = Remember(o, m, now); if (went > 0f) { glides++; far = Math.Max(far, went); }
             }
+            if (glides > 0 && _changes++ < 20) Out.Line($"pitchplaces: a change: {glides} markers glide, the longest way {far:0}; the frame before took {Time.unscaledDeltaTime * 1000f:0} ms");
             if (_said < Lines) { _said++; Say(n, pitch, step, t0); }
         }
         catch (Exception e) { Fault(e); }
         finally { Now.Clear(); }
     }
 
-    private static bool Read(DynamicReference data, bool with, out (float, float) want, out ulong key)
+    private static bool Read(DynamicReference data, bool with, out (float, float) want)
     {
-        want = default; key = 0;
+        want = default;
         var of = FMPositionHelper.PosMaskToPosID((PlayingDataFlags.PositionMask)(Value(data, Position) ?? 0));
-        if (Value(data, Role) is { } one) { want = Steps(with, one, of); key = one; return true; }
+        if (Value(data, Role) is { } one) { want = Steps(with, one, of); return true; }
         if (Value(data, RoleWith) is not { } a || Value(data, RoleWithout) is not { } b) return false;
-        want = PlaceRule.Both(Steps(true, a, of), Steps(false, b, of)); key = a * 31 + b; return true;
+        want = PlaceRule.Both(Steps(true, a, of), Steps(false, b, of)); return true;
     }
 
     private static (float Side, float Up) Steps(bool with, ulong role, FMPositionHelper.PositionID at) => PlaceRule.Of(with, role,
@@ -144,33 +154,37 @@ internal static class PitchPlaces
     private static unsafe void Put(IntPtr at, int v) => *(int*)at = v;
     private static void Back() { foreach (var o in Now) Put(o.Steps, o.Was); }
 
-    // Another role on the same place of the formation: glide there. Everything else (a page opened, a formation changed) is at its place at once
-    private static void Remember(One o, PlaceRule.Mark m, float now)
+    // Another way to go from the same place of the formation: glide there, and say how far. Everything else (a page opened, a formation
+    // changed, a player put on an empty place) is at its place at once
+    private static float Remember(One o, PlaceRule.Mark m, float now)
     {
-        IntPtr id = o.Slot.Pointer;
-        if (!Known.TryGetValue(id, out var k)) { if (Known.Count > 200) Known.Clear(); Known[id] = k = new Seen(); }
-        bool other = k.Key != 0 && k.Key != o.Key && Math.Abs(k.X - o.BaseX) < 1f && Math.Abs(k.Y - o.BaseY) < 1f;
-        float dx = k.Dx - m.Dx, dy = k.Dy - m.Dy;
-        if (_glide && other && Math.Abs(dx) + Math.Abs(dy) > 1f && o.Slot.panel != null)
+        IntPtr id = o.Slot.Pointer; float way = 0f;
+        bool here = Known.TryGetValue(id, out var k) && !(k.Gone > 0f && now - k.Gone > 0.5f) && Math.Abs(k.X - o.BaseX) < 1f && Math.Abs(k.Y - o.BaseY) < 1f;
+        if (k == null) { if (Known.Count > 200) Known.Clear(); Known[id] = k = new Seen(); }
+        float dx = k.Dx - m.Dx, dy = k.Dy - m.Dy; var under = Moves.Find(v => v.Slot.Pointer == id);
+        if (_glide && here && Math.Abs(dx) + Math.Abs(dy) > 0.3f && o.Slot.panel != null)
         {
-            var under = Moves.Find(v => v.Slot.Pointer == id); float x, y;
+            float x, y; way = Math.Abs(dx) + Math.Abs(dy);
             if (under == null) { var own = o.Slot.resolvedStyle.translate; x = own.x; y = own.y; }       // none, unless FM's style has one
-            else { x = under.X; y = under.Y; float left = PlaceRule.Left(now - under.At); dx += under.FromX * left; dy += under.FromY * left; Moves.Remove(under); }
-            var move = new Move { Slot = o.Slot, X = x, Y = y, FromX = dx, FromY = dy, At = now };
+            else { x = under.X; y = under.Y; float left = PlaceRule.Left(under.T); dx += under.FromX * left; dy += under.FromY * left; Moves.Remove(under); }
+            var move = new Move { Slot = o.Slot, X = x, Y = y, FromX = dx, FromY = dy };
             Moves.Add(move); Set(move, 1f);
         }
-        k.Key = o.Key; k.X = o.BaseX; k.Y = o.BaseY; k.Dx = m.Dx; k.Dy = m.Dy;
+        else if (!here && under != null) under.T = PlaceRule.Glide;       // another formation: the glide under way ends
+        k.Want = o.Want; k.X = o.BaseX; k.Y = o.BaseY; k.Dx = m.Dx; k.Dy = m.Dy; k.Gone = 0f;
+        return way;
     }
 
     internal static bool Moving => Moves.Count > 0;
     public static void Tick(float now)
     {
+        float frame = now - _last; _last = now;
         for (int i = Moves.Count - 1; i >= 0; i--)
         {
             var m = Moves[i];
             try
             {
-                float left = m.Slot.panel == null ? 0f : PlaceRule.Left(now - m.At);
+                m.T = PlaceRule.On(m.T, frame); float left = m.Slot.panel == null ? 0f : PlaceRule.Left(m.T);
                 if (left > 0f) { Set(m, left); continue; }
                 m.Slot.style.translate = StyleKeyword.Null; Moves.RemoveAt(i);
             }

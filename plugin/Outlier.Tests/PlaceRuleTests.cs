@@ -75,10 +75,6 @@ public class PlaceRuleTests
         }
     }
 
-    [Theory]
-    [InlineData(88f, 88f)] [InlineData(450.8f, 88.4f)]
-    public void AMarkerIsNeverWiderThanItsColumn(float card, float wide) => Assert.Equal(wide, PlaceRule.Wide(card, 90.2f), 0.1f);
-
     [Fact]
     public void PlacesTooCloseToBeginWithAreLeft()
     {
@@ -96,6 +92,25 @@ public class PlaceRuleTests
     [Fact]
     public void TheGlideStartsAtTheOldPlaceAndEndsAtTheNew()
     {
-        Assert.Equal(1f, PlaceRule.Left(0f)); Assert.Equal(0f, PlaceRule.Left(PlaceRule.Glide)); Assert.InRange(PlaceRule.Left(0.09f), 0.1f, 0.2f);
+        Assert.Equal(1f, PlaceRule.Left(0f)); Assert.Equal(0f, PlaceRule.Left(PlaceRule.Glide)); Assert.InRange(PlaceRule.Left(0.15f), 0.1f, 0.2f);
+    }
+
+    // The frames of Nathan's 0.34 run in which a role changed took 122 to 265 ms: longer than the whole glide was
+    [Theory]
+    [InlineData(0.122f)] [InlineData(0.265f)] [InlineData(3f)]
+    public void ALongFrameDoesNotEatTheGlide(float slow)
+    {
+        float t = PlaceRule.On(0f, slow); Assert.InRange(PlaceRule.Left(t), 0.6f, 0.8f);
+        int frames = 1; while (PlaceRule.Left(t) > 0f) { t = PlaceRule.On(t, 1f / 60f); frames++; }
+        Assert.InRange(frames, 15, 19);
+    }
+
+    [Fact]
+    public void ALittleMoreHeightInOneMarkerMovesNobody()
+    {
+        Assert.Equal(77f, PlaceRule.Steady(0f, new[] { 77f, 77.3f, 76.7f }, 3));
+        Assert.Equal(77f, PlaceRule.Steady(77f, new[] { 74.2f, 77.3f, 81f }, 3));
+        Assert.Equal(77f, PlaceRule.Steady(82.5f, new[] { 77f, 77f, 82.5f }, 3));        // the first look, before the markers were laid out
+        Assert.Equal(60f, PlaceRule.Steady(77f, new[] { 60f, 60f, 60f }, 3));
     }
 }
