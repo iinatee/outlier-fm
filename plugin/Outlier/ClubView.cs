@@ -94,6 +94,10 @@ internal sealed class ClubView
     public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
     public bool Has(string key) => _shown.ContainsKey(key);
 
+    // How much of a tile can be seen; it stays so when the tile is made again
+    private readonly Dictionary<string, float> _dim = new();
+    public void Dim(string key, float a) { if (a >= 1) { if (!_dim.Remove(key)) return; } else _dim[key] = a; if (_shown.TryGetValue(key, out var t)) t.El.style.opacity = a >= 1 ? StyleKeyword.Null : a; }
+
     private void Take(Bx b)
     {
         string sig = Theme.Version + Sign(b);     // made again for another theme
@@ -182,7 +186,7 @@ internal sealed class ClubView
                 if (!t.Fades) Drop(old);
             }
             if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
-            t.El.style.display = DisplayStyle.Flex;
+            t.El.style.display = DisplayStyle.Flex; if (_dim.TryGetValue(key, out float dim)) t.El.style.opacity = dim;
             _shown[key] = t; if (t.Fades) Fade(t, old);
             if (key == "ground") t.El.SendToBack();                          // what all the others lie on, made again after them (a club's colour that came late)
             if (key != "menu" && _shown.TryGetValue("menu", out var menu)) menu.El.BringToFront();    // an open drop-down stays over a tile made again

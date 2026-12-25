@@ -40,24 +40,20 @@ internal static class SetRule
     // plays to). Nathan 24 Dec 2026 21:04: "Why are some team instructions green and others grey? If coloured, they should indicate offensive of defensive intent."
     internal static int Intent(int i, string said)
     {
+        // Only what really sends the team forward or holds it back (Nathan 25 Dec 2026, 96: "Less =/= defensive. Ie narrow"). How it plays the ball, its width, tempo, freedom,
+        // dribbling, shooting, tackling or crosses, more or less of it, is a style and stays without a colour
         if (Plain(said)) return 0; bool H(params string[] w) => w.Any(x => said.Contains(x, StringComparison.OrdinalIgnoreCase)); int much = H("Much") ? 2 : 1;
         switch (All[i].Name)
         {
-            case "Tempo": case "Attacking Width": case "Defensive Line": return H("Higher", "Wider") ? much : H("Lower", "Narrower") ? -much : 0;
-            case "Trigger Press": return H("Less") ? -much : H("More") ? much : 0;
-            case "Attacking Transition": case "Defensive Transition": return H("Counter") ? 1 : H("Hold", "Regroup") ? -1 : 0;
-            case "Creative Freedom": return H("Expressive") ? 1 : H("Disciplined") ? -1 : 0;
-            case "Time Wasting": return H("Less", "Never") ? 1 : H("More", "Often", "Always") ? -1 : 0;
-            case "GK Speed": return H("Quick") ? 1 : H("Slow") ? -1 : 0;
-            case "Overlaps": case "Underlaps": return 1;
-            case "Pass Reception": return H("Space") ? 1 : 0;
-            case "Patience": return H("Early") ? 1 : 0;
-            case "Shots from Distance": case "Dribbling": return H("Encourage", "More") ? 1 : H("Discourage", "Less") ? -1 : 0;
+            case "Defensive Line": return H("Higher") ? much : H("Lower") ? -much : 0;
             case "Line of Engagement": return H("High") ? 1 : H("Low") ? -1 : 0;
             case "Line Behaviour": return H("Step Up") ? 1 : H("Drop Off") ? -1 : 0;
-            case "Tackling": return H("Stuck In", "Hard") ? 1 : H("Feet", "Ease") ? -1 : 0;
-            case "Cross Engagement": return H("Stop") ? 1 : H("Invite") ? -1 : 0;
-            case "Short GK Distribution": return H("Prevent", "Yes") ? 1 : 0;
+            case "Trigger Press": return H("More") ? much : 0;                    // less of it: they wait, where they stand is said by the lines
+            case "Attacking Transition": return H("Counter") ? 1 : 0;             // holding the shape keeps the ball
+            case "Defensive Transition": return H("Counter") ? 1 : H("Regroup") ? -1 : 0;
+            case "Overlaps": case "Underlaps": return 1;                          // the full-backs go forward
+            case "Short GK Distribution": return H("Prevent", "Yes") ? 1 : 0;     // a press up to their goal
+            case "Time Wasting": return !H("Less") && H("More", "Often", "Always") ? -1 : 0;    // a result is held
             default: return 0;
         }
     }

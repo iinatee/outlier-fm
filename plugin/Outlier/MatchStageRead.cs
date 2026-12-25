@@ -74,6 +74,13 @@ internal sealed class StageRead
         string says = MatchDayPlan.Joined(with, without == with ? "" : without); var k = Of(m); if (says == "" || k.Roles == says) return; k.Roles = says; Version++;
     }
 
+    // What FM's menu of him offers, for the lists on his card. Nothing: the buttons open FM's own
+    internal void Offers(NowMan m, Dictionary<string, List<(string Name, string Do)>> lists)
+    {
+        var k = Of(m); if (k.Listed && k.Lists.Count == lists.Count && lists.All(q => k.Lists.TryGetValue(q.Key, out var was) && was.SequenceEqual(q.Value))) return;
+        k.Listed = true; k.Lists.Clear(); foreach (var (key, l) in lists) k.Lists[key] = l; Version++;
+    }
+
     private bool _toldGames;
     private void Told()
     {

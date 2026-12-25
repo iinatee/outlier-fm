@@ -106,7 +106,8 @@ public class MatchShapeTests
         f.Of(18).Slot = 16; f.Of(16).Slot = 5; Assert.Equal(new[] { (18, 16), (10, 5) }.OrderBy(x => x.Item1), ShapeRule.Changes(f).Select(x => (x.Off.No, x.On.No)).OrderBy(x => x.Item1));
         // only a place or a role: no name is made up
         var g = MatchShapes.Full(); g.Of(10).Slot = 9; g.Of(5).Slot = 14; Assert.Empty(ShapeRule.Changes(g)); Assert.Equal("Changes waiting", ShapeRule.Waiting(g).Count);
-        g.Waits = false; Assert.Equal(("", ""), ShapeRule.Waiting(g));
+        Assert.Equal(("1 change waiting", "Tempo to Higher"), ShapeRule.Waiting(g, new[] { "Tempo to Higher" })); Assert.Equal(("7 changes waiting", "a, b, c, d, e and 2 more"), ShapeRule.Waiting(g, "a b c d e f g".Split(' ')));
+        g.Waits = false; Assert.Equal(("", ""), ShapeRule.Waiting(g, new[] { "Tempo to Higher" }));
     }
 
     [Fact]

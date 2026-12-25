@@ -9,7 +9,7 @@ namespace Outlier;
 // over team instructions next to the bench"; 21:05: "Should be more apparent when dragging subs"). Plain numbers and boxes; MatchShape.cs puts them on the screen.
 internal static partial class MatchGrid
 {
-    internal const uint Off = Olr.BadText; private const float ForH = 47;
+    internal const uint Off = Olr.BadText; private const float ForH = 42;
 
     // Who he could come on for, each with a press that does it, and his season
     internal static Bx Substitute(ShapeFacts s, StageFacts f, ShapeMan q, StageMan k, float w, float h)
@@ -20,19 +20,21 @@ internal static partial class MatchGrid
         if (m.Hurt) Fact("Injury", "Injured", Olr.Amber, "hurt"); if (m.Mood != "") Fact("Body language", m.Mood, m.Mood is "Normal" ? Ink : Mind(m), "mood"); if (m.Fit > 0) Fact("Condition", $"{Math.Min(100, m.Fit):0}%", Condition(m.Fit), "fit");
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 84, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 84, 27 - big * 0.7f, room, name, big); ReportPlan.Fit(t, 84, 43, room, $"{(m.Plays != "" ? m.Plays : q.Plays)}, number {m.No}", 13.5f, Soft); Hr(t, 0, hh, iw);
 
-        // the three it would suit, the one who asks for it most first
+        // the three it would suit, the one who asks for it most first. Always the room of three: what is under them stays where it is from one man to the next (Nathan 25 Dec
+        // 2026, 94: "Statistics can be cut off if multiple positions. Needs to be locked in place")
         var men = q.Out ? new() : ShapeRule.For(s, q, 3); float y = hh + 1; Head(t, y, iw, "Replace", s.Subs < 0 ? "" : s.Subs == 1 ? "1 change left" : s.Subs + " changes left"); y += HeadH;
-        if (men.Count == 0) { T(t, 12, y + 8, iw - 24, q.Out ? "Unavailable" : s.Subs == 0 ? "No changes left" : "No player in a matching position", 13.5f, Soft); y += ForH; }
+        if (men.Count == 0) { T(t, 12, y + 8, iw - 24, q.Out ? "Unavailable" : s.Subs == 0 ? "No changes left" : "No player in a matching position", 13.5f, Soft); }
         for (int i = 0; i < men.Count; i++)
         {
             var o = men[i].M; var r = t.Add(new Bx { X = 0, Y = y, W = iw, H = ForH, Live = "for" + i }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = ForH / 2; Spot(r, 12, mid, 54, o.Pos, 22); Portrait(r, 74, mid, 34, o.P); Icon(r, 116, mid, o.P); Called(r, 137, mid, 170, o.Says, 15, White); if (o.Role != "") T(r, 312, mid - 9.5f, 44, o.Role, 13, Soft);
             if (o.Fit > 0) { T(r, 366, mid - 9.5f, 40, $"{o.Fit:0}%", 13.5f, Condition(o.Fit), false, 1); } if (o.Rating > 0) Rating(r, 470, mid, o.Rating, "mark" + i, 44); string why = o.Hurt ? "Injured" : o.Yellow ? "Booked" : ""; if (why != "") T(r, 480, mid - 9.5f, 62, why, 13, o.Hurt ? Olr.Amber : Olr.Gold);
             Press(r, iw - 12 - 90, mid - 14, "Bring on", $"swap:{o.No}:{m.No}", i == 0, 28, 90); y += ForH;
         }
+        y += (3 - men.Count) * ForH;
         Hr(t, 0, y, iw);
 
         // his season: the figures at the left, how they compare at the right
-        float left = R(iw * 0.36f), end = ih - foot; Season(t, k, 0, y + 1, left, end - y - 1, false, "Season stats"); t.Add(new Bx { X = left, Y = y, W = 1, H = end - y, Fill = Rule }); var side = t.Add(new Bx { X = left + 1, Y = y + 1, W = iw - left - 1, H = end - y - 1 }); Head(side, 0, iw - left - 1, "Compared with position"); Pie(side, f, m, k, true, new List<NowMan>(), 0, HeadH - 6, iw - left - 1, end - y - HeadH + 4);
+        float left = R(iw * 0.36f), end = ih - foot; Season(t, k, 0, y + 1, left, end - y - 1, false, "Season stats"); t.Add(new Bx { X = left, Y = y, W = 1, H = end - y, Fill = Rule }); var side = t.Add(new Bx { X = left + 1, Y = y + 1, W = iw - left - 1, H = end - y - 1 }); Head(side, 0, iw - left - 1, "Compared with position"); Pie(side, f, m, k, true, new List<NowMan>(), 0, HeadH, iw - left - 1, end - y - HeadH - 2);
         Hr(t, 0, end, iw); Press(t, 12, end + 9, "Other player", "pick:" + m.No, false, 28); float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = end + 9, W = 25, H = 28, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "Previous player" : "Next player", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
         return page;
     }
