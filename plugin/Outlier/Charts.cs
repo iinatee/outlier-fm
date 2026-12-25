@@ -119,7 +119,7 @@ internal static class Charts
             if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
-            Lights(__instance);
+            if (!Lit.ContainsKey(__instance.Pointer)) Unlit[__instance.Pointer] = __instance;      // Tick has the rest: nothing may be added or taken out here
             Log(__instance, c);
             // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
             // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
@@ -209,6 +209,7 @@ internal static class Charts
 
     public static void Tick(float now)
     {
+        if (Unlit.Count > 0 || Lit.Count > 0) LightTick(now);
         if (Live.Count == 0) return;
         // Every frame: colours only (a cheap compare per label), so a colour FM re-applies is replaced next frame.
         // Every 0.5 s: label fitting on analysis charts.
@@ -844,20 +845,39 @@ internal static class Charts
 
     private static readonly HashSet<IntPtr> Tipped = new();
 
-    // FM prints each value round its wheel, so there is no tip, only the light on the slice (Nathan 25 Dec 2026 16:10). Asked for as the wheel
-    // is drawn: the tips let go of one that has left the page, and FM draws it again when it is back.
+    // FM prints each value round its wheel, so there is no tip, only the light on the slice (Nathan 25 Dec 2026 16:10). A wheel asks for it when it
+    // is drawn, and gets it in the next Tick: Unity lets nothing be added to a page or taken out of it while it draws. The light and what
+    // draws it are held here for as long as the wheel is on a page; one that has left it loses both, and asks again when it is drawn again.
+    private sealed class Wheel { public FMSpiderChart Chart; public Glow Glow; public List<object> Keep; }
+    private static readonly Dictionary<IntPtr, Wheel> Lit = new();
+    private static readonly Dictionary<IntPtr, FMSpiderChart> Unlit = new();
+    private static float _litAt;
+
+    private static void LightTick(float now)
+    {
+        if (now >= _litAt)
+        {
+            _litAt = now + 0.5f;
+            List<IntPtr> gone = null;
+            foreach (var kv in Lit) { bool on; try { on = kv.Value.Chart.panel != null; } catch { on = false; } if (!on) (gone ??= new()).Add(kv.Key); }
+            if (gone != null) foreach (var k in gone) { var w = Lit[k]; Lit.Remove(k); try { Tip.Gone(w.Chart); w.Glow.Out(w.Chart); } catch { } }
+        }
+        if (Unlit.Count == 0) return;
+        foreach (var chart in Unlit.Values) try { if (chart.panel != null) Lights(chart); } catch (Exception e) { Note("charts: no light on a wheel: " + e.Message); }
+        Unlit.Clear();
+    }
+
     private static void Lights(FMSpiderChart chart)
     {
-        if (Tip.Has(chart)) return;
-        var glow = new Glow(); var keep = new List<object>();
-        glow.Slices(chart, () => PieOf(chart), keep);
-        Tip.Add(chart, (lp, _) =>
+        if (Lit.ContainsKey(chart.Pointer)) return;
+        var w = Lit[chart.Pointer] = new Wheel { Chart = chart, Glow = new Glow(), Keep = new List<object>() };
+        w.Glow.Slices(chart, () => PieOf(chart), w.Keep);
+        Tip.Add(chart, null, (lp, _) =>
         {
-            GC.KeepAlive(keep);
             var pie = PerfTable.Is(chart) || Projection.Owns(chart) ? null : PieOf(chart);
             int i = pie?.At(lp.x, lp.y) ?? -1;
-            return i < 0 ? null : glow.Of(new Tip.Info { Quiet = true }, pie.Keys[i]);
-        });
+            return i < 0 ? null : w.Glow.Of(new Tip.Info { Quiet = true }, pie.Keys[i]);
+        }, kept: true);
     }
 
     // its slices as Draw lays them out

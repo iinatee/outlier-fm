@@ -114,4 +114,17 @@ public class WheelGroundTests
             Assert.True(Contrast(Pie.Edge(ink), WheelGround.Ground) >= 4.5);
         }
     }
+
+    // Unity refuses to add or take out an element while it draws: a wheel of FM's only asks for its light there, and Tick gives it
+    [Fact]
+    public void NothingIsAddedToAWheelWhileItIsDrawn()
+    {
+        string s = System.IO.File.ReadAllText(System.IO.Path.Combine(Source(), "Charts.cs"));
+        int a = s.IndexOf("void DrawPostfix("), b = s.IndexOf("private static void PointsPostfix(");
+        Assert.True(a > 0 && b > a);
+        string drawn = s.Substring(a, b - a);
+        Assert.Contains("Unlit[", drawn);
+        foreach (string no in new[] { "Lights(", ".Slices(", "Tip.Add(", "new Glow(", ".Out(" }) Assert.DoesNotContain(no, drawn);
+    }
+    private static string Source([System.Runtime.CompilerServices.CallerFilePath] string here = "") => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(here), "..", "Outlier");
 }
