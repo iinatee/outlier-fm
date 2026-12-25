@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Create New Tactic, natural cover for each position (NOT YET SEEN IN GAME)
+
+Nathan on 0.35.0: "I want to know if I have natural coverage for each position, not whether my best players fit. Don't show anything in the initial formation panel, and have the information appear is the spacious box on the right, showing the larger formation." Drawn (Fm Skin/screens/tactics/setup-v4), "Build it as drawn". Plugin only.
+
+- **Why the right side still showed FM's bare pitch.** FM makes what is in a side of a switch only when that side is first shown: the box for a formation once one is chosen (`OlrSetupChosen`). The plugin looked for it when the step came (`OlrSetupDetails`) and never again. The chosen formation has been read right since 0.35 (log), but that was half of it. It looks at both now (`TacticSetup.Boxes`). Log: `the box for a formation with the ball is there`, `the box at the right is drawn at ...`.
+- **Cards**: the pitch and the name, no figures.
+- **At the right**: the formation large, in each place how many in the squad are natural there (those of a position with two places shared out between them), and a list of the positions with the players' names, best first. Amber: nobody, or fewer than there are places. The score out of 11 counts places with a natural player.
+- **Without the ball** a player counts where both his positions are natural to him; arrows show which positions change.
+- **Natural** is FM's own `NaturalPositionMask`; only where FM gives none for a player, the positions it lists him for. Log: `natural positions of ...`.
+- The best eleven, squad depth and players without a place are gone (`TacticSetupRule.Covers` in their place).
+
 ## 25 Dec 2026: 90 frames a second in a match, and what a highlight costs (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0, the match at 120, 144 and 180: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card running but so so much smoother". Plugin only (`Display.cs`, `HighlightPace.cs`).
