@@ -207,6 +207,7 @@ class Build:
 
 # ---------------------------------------------------------------- the pairs, the same in both places
 SOFT = 'global-text-secondary'
+FLAG_ROW, FLAG_W = ('PlayerStatusFlagCell', '7103c94834d45b74eb6d9b818d543368'), {'21:9': 250.0, '16:9': 210.0}      # a badge's row in the verdict, and its width there
 FEE = ('person.LastTransferFee', 'cash')
 OWN = 'player.CanViewPlayerInjuryRisk'
 
@@ -418,7 +419,15 @@ def profile(ctx):
     not_yet, scouted, coach = _reported(b, r, 'olr-ov-line', inner=('olr-ov-line',))
     b.text(not_yet, 'report.NoScoutedInfoString', 'olr-ov-verdict', SOFT)
     for side in (scouted, coach): b.text(side, 'report.ScoutedGradeInfo.GradeString', 'olr-ov-verdict')
-    _move(t, flags, says); _dress(t, flags, ['margin-top-10'])
+    # the badges with what they mean (Nathan 25 Dec 16:05: "Can the info icons under coach report be expanded - where there is space"): FM
+    # showed one, and a sliver of the next that came out under the mouse. A row each, all of them; the plugin's part is FlagRows.cs
+    _move(t, flags, says); _dress(t, flags, ['align-self-stretch']); _set(t, flags, name='OlrFlags'); listed = _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges'); _dress(t, listed, ['align-self-stretch'])
+    ink.put(flags, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=8.0, overflow='hidden')
+    for part in t.children(listed): _cut(t, part)
+    source = Tree(ctx.other(GAMEWORLD)['PlayerPerformanceDataBlock_12x8']); g = _copy(t, source, _only((r for r in source.refs if _kind(source, r) == 'GridSelector'), 'grid'), listed, b._id(), ['align-self-stretch', 'olr-fc-list'])
+    f = _fn(_data(t, g)['VisualFuncBinding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, b'\x01' + vs(b'Person.PlayerStatusFlagsForTeam')))
+    _set(t, g, name='OlrFlagList', ItemTemplate={**_data(t, g)['ItemTemplate'], 'm_AssetGUID': FLAG_ROW[1]}, ItemParamName='statusflag', Columns=1, FixedElementSize=FLAG_W[ctx.aspect or '21:9'], DisableSelection=1, AlternateRows=0)
+    ink.put(g, flex_shrink=0, **{f'{k}_{side}': 0.0 for k in ('margin', 'padding') for side in ('top', 'right', 'bottom', 'left')})
     end = b.box(says, 'row-direction-normal', 'align-items-center', 'olr-ov-end')
     _, may = b.when(end, 'person.CanViewCoachScoutReport', 'flex-no-shrink-class', inner=())
     ask, _, _ = _reported(b, _report_names(b, may), 'flex-no-shrink-class', inner=())
@@ -426,6 +435,21 @@ def profile(ctx):
     _copy(t, b.scout, club, ask, b._id())
     for part in old: _cut(t, part)
     ink.save(); t.save(); return '3 cards'
+
+
+@patch(GAMEWORLD, 'Player profile header: a badge with its meaning')
+def flag_row(ctx):
+    """FM's badge in a cell of its own (in no template of FM's) gets the words FM has for it. They are hidden (.olr-fc) but in the
+    header's list (.olr-fc-list). The reason is a list on lines of its own ("Wanted by:", "(Transfer - Rennes)"): the plugin
+    writes it in one line, from the text here that isn't to be seen."""
+    t = _open(ctx, FLAG_ROW[0]); b = Build(ctx, t)      # it has no inline sheet: classes only
+    root = _only((r for r in t.refs if _kind(t, r) == 'BindingExpect'), 'row'); badge, = t.children(root)
+    text = _only((r for r in t.refs if _kind(t, r) == 'SIText'), 'badge text'); t.add_class(text, 'body-sm-strong')       # as the badges elsewhere have it
+    like = _bare(t, b.head, next(r for r in b.head.refs if _kind(b.head, r) == 'VisualElement'), root, b._id(), [])      # it has no plain box to copy either
+    words = b.box(root, 'olr-fc', 'row-direction-normal', 'flex-grow-class', name='OlrFlag')
+    title = b.text(words, 'StatusFlag.StatusTitleFull', 'body-md', 'white', 'content-no-wrap', 'flex-no-shrink-class'); _set(t, title, name='OlrFlagTitle')
+    why = b.text(b.box(words, 'olr-neg-figures'), 'StatusFlag.StatusReason', 'content-no-wrap'); _set(t, why, name='OlrFlagWhy', pickingMode=1)
+    _cut(t, like); t.save(); return 'title and reason'
 
 
 @patch(GAMEWORLD, 'Player profile header: its picture stands in the card, not beside it')
