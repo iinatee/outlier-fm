@@ -547,6 +547,8 @@ def setup_rows(ctx):
         art = [r for r in t.refs if any(c.startswith(('menu-tile-background', 'continue-flow-icon')) for c in (t.refs[r].get('data') or {}).get('m_Classes') or [])]
         art += [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'new-badge']
         art += [r for r in t.named('Custom') + t.named('Description') if kind(t, r) == 'VisualElement']
+        # a switch whose pictures all go, goes with them: FM asks it for its second child and logs an error when only one is left (0.30)
+        art = [r for r in t.refs if kind(t, r) == 'BindableSwitchElement' and any(r in _above(t, x) for x in art)] + art
         for r in art:
             if r in t.refs: drop(t, r)
         for r in [r for r in t.refs if kind(t, r) == 'SIText']:
@@ -557,17 +559,16 @@ def setup_rows(ctx):
 
 
 def setup_facts(ctx, t, parent, uid):
-    """how fast the game will be, how many players it holds, how many nations are on: FM's own values with its own words"""
-    src = ctx.tree('DatabaseSummaryTile'); dt, dr = _dash(ctx.objs); by = {}
+    """how fast the game will be, how many players it holds: FM's own values with its own words (its count of the leagues is a bare
+    number that a text shows as nothing, seen in 0.30, and the page's heading counts the nations)"""
+    src = ctx.tree('DatabaseSummaryTile'); by = {}
     for r in src.refs:
         if kind(src, r) == 'SIText': by.setdefault(props(src, r).get('DebugDisplay'), r)
     strip = _ve(t, parent, ['olr-stats'], uid)
-    for i, (word, value) in enumerate((('Estimated Game Speed', 'Great'), ('Approx. Player Count', '25,760'), (None, '25,760'))):
+    for i, (word, value) in enumerate((('Estimated Game Speed', 'Great'), ('Approx. Player Count', '25,760'))):
         box = _ve(t, strip, ['olr-stat'], uid + 10 * i + 2)
-        if word: r = t.clone(src, by[word], box, uid + 10 * i + 4, classes=['olr-soft-line']); t.refs[box]['data']['m_Children'].append({'rid': r})
-        else: _label(t, dt, dr, box, uid + 10 * i + 4, 'Nations', ['olr-soft-line'])
-        r = t.clone(src, by[value], box, uid + 10 * i + 6, classes=['olr-panel-title']); t.refs[box]['data']['m_Children'].append({'rid': r})
-        if not word: _path(t, r, 'setupgame.NumberSelectedRuleGroups')
+        for j, (what, look) in enumerate(((word, 'olr-soft-line'), (value, 'olr-panel-title'))):
+            r = t.clone(src, by[what], box, uid + 10 * i + 4 + 2 * j, classes=[look]); t.refs[box]['data']['m_Children'].append({'rid': r})
     return strip
 
 
@@ -600,6 +601,28 @@ def setup_leagues(ctx):
     through(t, _label(t, dt, dr, stats, 1768100301, 'Change leagues', ['olr-set-go'])); move(t, bar, hold); move(t, lst[0], hold); drop(t, box)
     t.add_class(root, 'olr-set'); t.add_class(root, 'olr-set-panel'); t.save(); row.save()
     return 'one table, settings in words'
+
+
+# The table of nations: FM gives a row 56 for a drop-down of 32, so nine of a list of 31 fit. 40 a row shows thirteen, with the
+# name, the two drop-downs and the bin on one line. The words FM adds under a row that joins or leaves still open it further.
+ROW_CELLS = ('AddRemoveLeaguesNationsCell', 'AddRemoveLeaguesNationsCell-NoClick', 'AddRemoveLeaguesRuleGroupCell', 'AddRemoveLeaguesSettingsCell')
+
+
+@patch(GAMEWORLD, 'Leagues to load: lower rows, everything on one line')
+def league_rows(ctx):
+    done = 0
+    for name in ROW_CELLS:
+        t = ctx.tree(name)
+        if t is None: print('SKIP: league rows: %s missing' % name); continue
+        for r in t.refs:
+            c = (t.refs[r].get('data') or {}).get('m_Classes')
+            if not c: continue
+            if 'margin-bottom-global-gap-regular' in c: c.remove('margin-bottom-global-gap-regular'); done += 1
+            if 'padding-vertical-global-padding-large' in c:
+                c[c.index('padding-vertical-global-padding-large')] = 'padding-vertical-global-padding-small'; done += 1
+                if 'align-items-center' in c: c.append('justify-content-center')          # the bin
+        t.save()
+    return '%d changes' % done if done else None
 
 
 def _band(t, grad, uid):
@@ -642,7 +665,8 @@ def advanced_frame(ctx):
     # leagues
     root = [r for r in block.refs if kind(block, r) == 'BindingExpect'][0]; drop(block, *(r for r in block.children(root) if (block.refs[r].get('data') or {}).get('m_TemplateAlias')))
     block.refs[root]['data'].update(m_Classes=['olr-panel', 'olr-leagues'], m_RuleIndex=-1)
-    setup_facts(ctx, block, root, 1768300001); kids = block.refs[root]['data']['m_Children']; kids.insert(0, kids.pop())
+    setup_facts(ctx, block, root, 1768300001)
+    kids = block.refs[root]['data']['m_Children']; kids.insert(0, kids.pop())
     hold = [r for r in block.refs if kind(block, r) == 'ComponentElement'][0]; block.add_class(hold, 'olr-leagues-in')
     # the foot: FM's line of choices and buttons, without its rule (the page has one)
     root = [r for r in foot.refs if kind(foot, r) == 'BindingExpect'][0]; info = one(foot, 'Info'); foot.refs[info]['data'].update(m_Classes=['row-direction-normal', 'justify-content-space-between', 'align-items-center', 'olr-setup-line'], m_RuleIndex=-1)
