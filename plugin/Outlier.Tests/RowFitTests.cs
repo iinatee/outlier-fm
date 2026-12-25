@@ -14,6 +14,15 @@ public class RowFitTests
         Assert.Equal(888, RowFit.High(c, G, A, 10));   // FM's 12 over the first tile and under the last, as on the club's page
     }
 
+    [Fact]
+    public void A_page_over_a_match_goes_to_the_foot_of_the_screen()
+    {
+        // 48 to 945 under the match's bar, ten of FM's rows: 804 with 46 empty over and under them, now 864 with 16
+        Assert.Equal(804, RowFit.High(C, G, 0, 10));
+        int c = RowFit.Cell(C, G, A, 10, 897f);
+        Assert.Equal(72, c); Assert.Equal(864, RowFit.High(c, G, 0, 10));
+    }
+
     [Theory]
     [InlineData(8, 733f)]    // a Data Hub page under its header
     [InlineData(9, 813f)]

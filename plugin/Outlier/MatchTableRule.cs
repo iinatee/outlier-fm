@@ -7,7 +7,7 @@ namespace Outlier;
 // The table on Tactics during a match (MatchTable.cs) in words, without FM or Unity.
 internal static class MatchTableRule
 {
-    internal const string View = "Match view", Waits = "Changes wait for Confirm", Says = "olr-md-says";
+    internal const string View = "Match view", Waits = "Changes waiting", Says = "olr-md-says";
 
     // matchtactics.py makes the columns with FM's nearest words; these are ours (tests/test_match_tactics.py holds the two together)
     internal static readonly Dictionary<string, string> Heads = new()
