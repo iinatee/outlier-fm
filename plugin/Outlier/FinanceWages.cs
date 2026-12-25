@@ -449,7 +449,6 @@ internal static class FinanceWages
         accent.style.backgroundColor = Hex(Olr.Accent);
         cap.Add(accent);
         var t = HeadLbl(cap, "WAGES BY SQUAD STATUS");
-
         t.style.flexGrow = 1;
         Lbl(cap, $"Basic wages{(unit != "" ? " " + unit : "")} of {players} players, {ContractPlan.Money(all, sym)} in all, from FM's table  \u00b7  click a group for its players and contracts", 11, Muted);
 
@@ -1074,7 +1073,7 @@ internal static class FinanceWages
             h.Add(m);
         }
         var t = HeadLbl(h, caps.ToUpperInvariant());
- t.style.whiteSpace = WhiteSpace.NoWrap;
+        t.style.whiteSpace = WhiteSpace.NoWrap;
         if (!string.IsNullOrEmpty(after)) { var a = Lbl(h, after, 11, Muted); a.style.marginLeft = 8; a.style.whiteSpace = WhiteSpace.NoWrap; }
         return h;
     }
@@ -1217,7 +1216,6 @@ internal static class FinanceWages
         head.Add(m);
         Swatch(head, col);
         var t = HeadLbl(head, WageMix.Groups[_sel].ToUpperInvariant());
-
         var list = Members(_sel);
         string facts = g == null ? "" :
             $"{g.Players} player{(g.Players == 1 ? "" : "s")}  \u00b7  {WageTable.Short(g.Total, _sym)}{APer} in basic wages  \u00b7  {WageTable.Pct(g.Share)} of the club's bill"

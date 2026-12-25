@@ -207,7 +207,6 @@ internal static class Compare
         accent.style.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
         var cap = HeadLbl(top, "DATA COMPARISON");
-
         cap.style.flexGrow = 1;
         Lbl(top, Against(_l.Pool, _r.Pool), 11.5f, Muted);
         KeyFindings.LensChips(top, Keep);

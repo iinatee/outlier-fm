@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: one look for every screen
+
+No layout is new. Every screen of the plugin takes its greys and blues, corners and heading sizes from `plugin/Outlier/Olr.cs`, and the sheets take theirs from `theme.uss` (rules: `identity.md`). Seen most: every panel has the same heading bar, FM's Messages and News on Home too; table headings are sentence case; result chips, scores, buttons and the manager's own row are the same everywhere; the Layout button on Home stands on the dark ground between the clubs; the start screen's colour field and room shade fade without bands or an edge.
+
 ## Skin folder (`skin/outlier/`)
 
 | File | Change |

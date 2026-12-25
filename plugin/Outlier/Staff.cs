@@ -388,7 +388,6 @@ internal static class Staff
         acc.style.backgroundColor = Hex(Olr.Accent);
         head.Add(acc);
         var cap = HeadLbl(head, "LEAGUE COMPARISON");
-
         var sub = Lbl(_root, $"Each club's best three {d.Title} staff at each, out of 20. Hover a dot for the club.", 12, Muted);
         sub.style.marginTop = 4;
         sub.style.whiteSpace = WhiteSpace.Normal;
@@ -643,7 +642,7 @@ internal static class Staff
         acc.style.backgroundColor = Hex(Olr.Accent);
         title.Add(acc);
         var cap = HeadLbl(title, "ALL CLUBS");
- cap.style.flexShrink = 0;
+        cap.style.flexShrink = 0;
         // (0.7.88 16:9 check: the long form, "...on each club's average of the figures above", was cut with an ellipsis
         //  at "...of the figure". The short form needs at most 269 units, "top 10 of 24 on each club's average, and ours"
         //  measured in FM's ABC Social at 12 px on Larger text, beside the 99-unit caption; the club-by-club list sits

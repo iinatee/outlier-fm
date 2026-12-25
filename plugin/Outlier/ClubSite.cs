@@ -149,7 +149,6 @@ internal static class ClubSite
         accent.style.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
         var cap = HeadLbl(top, "SQUAD DATA");
-
         cap.style.flexGrow = 1;
         if (!ranked) { Loader.Wait(_body, $"Reading {Guards.InLeague(Array.Find(_whose.Names, x => x != null), false)}\u2026", 180f, false); return; }
         var theirs = Pools.Values.FirstOrDefault(p => !p.Ours) ?? League.Home;

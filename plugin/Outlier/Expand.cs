@@ -2083,7 +2083,6 @@ internal static class Expand
         acc.style.backgroundColor = Hex(Olr.Accent);
         lh.Add(acc);
         var cap = HeadLbl(lh, m.Caption.ToUpperInvariant(), Olr.HeadSize);
-
         if (idx >= 0) Lbl(lh, $"   {idx + 1} of {tiles.Count}", 13, Muted);
         var centre = Row(_bar);
         centre.style.alignItems = Align.Center;
@@ -2448,7 +2447,7 @@ internal static class Expand
             {
                 string cat = Picker.GroupOf(_grid, m.Caption);
                 var rh = HeadLbl(left, cat != null ? "MORE " + cat.ToUpperInvariant() : "RELATED MEASURES");
- rh.style.marginTop = 14; rh.style.marginBottom = 4;
+                rh.style.marginTop = 14; rh.style.marginBottom = 4; Clip(rh);
                 var rsv = new ScrollView(ScrollViewMode.Vertical);
                 rsv.style.flexGrow = 1;
                 SlimScroll(rsv);
@@ -2609,7 +2608,7 @@ internal static class Expand
     {
         int n = sc.Pts.Count;
         var h = HeadLbl(left, owns.Count == 1 ? Marked(1).ToUpperInvariant() : $"{Marked(owns.Count).ToUpperInvariant()}  ·  {owns.Count}");
- h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
+        h.style.marginTop = 14; h.style.marginBottom = 4; Clip(h); h.style.flexShrink = 0;
         var t = Table(left, 0);
         THead(t, ("NAME", 0, false), ("Y", 62, true), ("RANK", 72, true), ("X", 62, true), ("RANK", 72, true));
         foreach (var p in _sortByX ? owns.OrderBy(q => q.RankX) : owns.OrderBy(q => q.RankY))
@@ -2634,7 +2633,7 @@ internal static class Expand
         if (sc.Quads.Count != 4 || sc.Quads.All(q => string.IsNullOrWhiteSpace(q.X) && string.IsNullOrWhiteSpace(q.Y))) return;
         int hi = sc.Quads.Max(q => q.Score), lo = sc.Quads.Min(q => q.Score);
         var h = HeadLbl(left, "BY QUADRANT");
- h.style.marginTop = 14; h.style.marginBottom = 4; h.style.flexShrink = 0;
+        h.style.marginTop = 14; h.style.marginBottom = 4; Clip(h); h.style.flexShrink = 0;
         var t = Table(left, 0);
         string who = Players ? "PLAYERS" : "TEAMS";
         string mine = "OURS";

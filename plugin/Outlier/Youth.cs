@@ -979,7 +979,7 @@ internal static class Youth
         acs.backgroundColor = Hex(Olr.Accent);
         top.Add(accent);
         var cap = HeadLbl(top, "YOUTH TEAMS THIS SEASON");
- cap.style.flexShrink = 0; cap.style.marginRight = 10;
+        cap.style.flexShrink = 0; cap.style.marginRight = 10;
         var gap = new VisualElement();
         gap.style.flexGrow = 1;
         top.Add(gap);

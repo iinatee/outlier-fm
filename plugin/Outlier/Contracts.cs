@@ -507,7 +507,6 @@ internal static class Contracts
         accent.style.backgroundColor = Accent;
         _cap.Add(accent);
         var t = HeadLbl(_cap, "WAGE TIMELINE");
-
         t.style.flexGrow = 1;
         string unit = _unit != "" ? " " + _unit : "";
         // FM's own club-wide figures beside ours (the timeline's totals are the listed players' only)

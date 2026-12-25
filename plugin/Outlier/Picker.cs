@@ -1302,7 +1302,6 @@ internal static class Picker
         p.Host.hierarchy.Add(strip);
         Tip.Font(p.Grid, strip);
         var cap = KeyFindings.HeadLbl(strip, "VISUALS");
-
         cap.style.marginRight = 10;
         p.Chips = new VisualElement();
         p.Chips.style.flexDirection = FlexDirection.Row;
