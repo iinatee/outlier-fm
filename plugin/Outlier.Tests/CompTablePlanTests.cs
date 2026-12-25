@@ -5,6 +5,7 @@ using Xunit;
 
 // Competition > Stages: every box inside the one it stands in, no line cut and every team in view, from 10 teams to 40, in the sizes the page
 // can have; which stage FM's figures are asked for and when they are not shown; the matchday beside it.
+[Collection("the scale")]      // compares colours of the chosen set, which ScaleTests changes
 public class CompTablePlanTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2257.5f, 859f }, new object[] { 1980f, 760f }, new object[] { 2560f, 1000f } };
