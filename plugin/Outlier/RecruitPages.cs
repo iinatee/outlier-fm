@@ -318,7 +318,8 @@ internal static class RecruitPages
         // the league's figures came after it
         if (now < _figuresAt || now - _readAt < OldAfter) return false;
         _figuresAt = now + 1f;
-        return _own.Late || Squad.Players.Count > 0 && !_own.F.Own.Exists(p => p.HasData);
+        // (in a new season nobody has a figure: then there is nothing to read again for. The log of 0.30.0 has it every 18 s in a new save)
+        return _own.Late || !_own.F.Own.Exists(p => p.HasData) && Squad.Players.Exists(p => p.Score is >= 0);
     }
 
     private static void Take(float now, bool open)
