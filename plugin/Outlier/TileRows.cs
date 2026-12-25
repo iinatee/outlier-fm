@@ -314,6 +314,16 @@ internal static class TileRows
         foreach (var p in Gone) { Fm.Release(Grids[p].Asks); Grids.Remove(p); }
     }
 
+    // The graphs on their way to their places, in a frame between two beats
+    internal static bool Moving { get { foreach (var s in Grids.Values) if (s.Moved >= 0f) return true; return false; } }
+    internal static void Between()
+    {
+        if (_undo) return;
+        double now = Now;
+        try { foreach (var s in Grids.Values) if (s.Moved >= 0f && s.Held == null && s.G.panel != null) Step(s, now); }
+        catch (Exception e) { Fault(e); }
+    }
+
     // Titles that came after the grid was made
     private static void Learn(Grid s)
     {

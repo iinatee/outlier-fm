@@ -216,6 +216,9 @@ internal static class MatchDay
         }
     }
 
+    internal static bool Moving => _p is { FadeFrom: >= 0 } && Fade.Enabled;
+    internal static void Between(float now) => _p.Host.style.opacity = Mathf.Clamp01((now - _p.FadeFrom) / FadeIn);      // its end is for the next beat
+
     private static void Live(Page p, float now)
     {
         if (p.Panel.panel == null) { if (now - p.From > 0.6f || p.Shown) Close(); return; }

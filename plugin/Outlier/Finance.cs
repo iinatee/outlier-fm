@@ -582,13 +582,13 @@ internal static class Finance
             _marker.BringToFront();
             _markerDot.BringToFront();
         }
-        _markerFrame = Time.frameCount;
+        _markerFrame = Beat.Count;
         _markerFor = el.Pointer;
     }
 
     private static void TickMarker()
     {
-        if (_marker == null || Time.frameCount - _markerFrame <= 1) return;
+        if (_marker == null || Beat.Count - _markerFrame <= 1) return;
         if (Tip.Showing(_markerFor)) return;   // 0.7.81: the mouse is still on the chart (Tip skips still frames)
         if (_marker.style.display.value != DisplayStyle.None) _marker.style.display = DisplayStyle.None;
         if (_markerDot != null && _markerDot.style.display.value != DisplayStyle.None) _markerDot.style.display = DisplayStyle.None;
@@ -700,7 +700,7 @@ internal static class Finance
         public void TickHot()
         {
             // 0.7.81: kept while the tip still shows for the donut (Tip skips still frames)
-            if (Hot >= 0 && Time.frameCount - HotFrame > 1 && Canvas != null && !Tip.Showing(Canvas))
+            if (Hot >= 0 && Beat.Count - HotFrame > 1 && Canvas != null && !Tip.Showing(Canvas))
             {
                 Hot = -1;
                 try { Canvas.MarkDirtyRepaint(); } catch { }
@@ -937,7 +937,7 @@ internal static class Finance
             for (int i = 0; i < fracs.Length; i++) { acc2 += fracs[i] * 360f; if (ang <= acc2) { idx = i; break; } }
             if (idx < 0) return null;
             if (st.Hot != idx) { st.Hot = idx; canvas.MarkDirtyRepaint(); }
-            st.HotFrame = Time.frameCount;
+            st.HotFrame = Beat.Count;
             var it = items[idx];
             var info = new Tip.Info { Title = it.Name, Accent = Live(it.C) };
             string amount = !string.IsNullOrEmpty(it.Shown) ? it.Shown : double.IsNaN(mf) ? "-" : Cash(it.V * mf);

@@ -82,7 +82,7 @@ internal static partial class MatchNow
             if (tx * p.K != l.X || ty * p.K != l.Y || tw * p.K != l.W || th * p.K != l.H || l.K != p.K) { (l.X, l.Y, l.W, l.H, l.K) = (tx * p.K, ty * p.K, tw * p.K, th * p.K, p.K); l.View.Zoom = p.K; l.New = true; var r = l.View.Root.style; r.right = r.bottom = StyleKeyword.Auto; r.width = l.W; r.height = l.H; }
             if (want != "" && l.New && now >= l.At) { l.New = false; l.At = now + 1f; if (MatchWide.Whole(f, home, want, tw, th) is { } large) l.View.Show(MatchWide.Parts(large).Zoom(p.K)); else { Note("large graph: " + MatchWide.Fault); f.Grid.Wide[i] = ""; continue; } }
             bool done = l.View.Pump(l.Seen ? 2 : 6); if (!l.Seen && (want == "" || !done)) { if (want == "") { l.What = ""; l.On = 0; } continue; }
-            float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? 1 : -1) * Math.Min(Time.unscaledDeltaTime, 0.034f) / Grow, 0, 1); if (l.Seen && l.On == was) continue;
+            float was = l.On; l.On = Math.Clamp(l.On + (want != "" ? 1 : -1) * Math.Min(Beat.Delta, 0.034f) / Grow, 0, 1); if (l.Seen && l.On == was) continue;
             if (l.On <= 0 && want == "") { l.Show(false); l.What = ""; continue; }
             var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = 1 - (1 - l.On) * (1 - l.On) * (1 - l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style; s.left = p.X + x; s.top = p.Y + y; s.width = At(sw, tw); s.height = At(sh, th);
             var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 4); l.Show(true);

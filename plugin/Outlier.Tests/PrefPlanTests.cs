@@ -62,7 +62,7 @@ public class PrefPlanTests : IDisposable
         Assert.Equal(plain.Count - 1, plain.Distinct().Count());        // "Own colour" begins with Blue, which is one of the colours too
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1298, 580, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[012]|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:[a-z]+|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slots:(load|save|clear)|slot:[0-2]|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[012]|(menurate|matchrate):(60|120|144|180)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:[a-z]+|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slots:(load|save|clear)|slot:[0-2]|screens|screen:[A-Za-z]+)$", d));
     }
 
     // Nathan 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
@@ -72,7 +72,7 @@ public class PrefPlanTests : IDisposable
         var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1298, 580, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
         Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "slots", "theme", "tint" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
-        Assert.Equal(new[] { "motion", "numbers", "rows", "screens" }, on[2]);
+        Assert.Equal(new[] { "matchrate", "menurate", "motion", "numbers", "rows", "screens" }, on[2]);
         Assert.DoesNotContain("numbers", Display.Fields);
     }
 

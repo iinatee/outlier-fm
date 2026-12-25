@@ -131,6 +131,16 @@ internal static class CardCancel
         c.Frame != null && c.Fms != null && at.Pointer != c.Frame.Pointer && Inside(at, c.Fms) && Inside(c.Frame, at)
         && !(c.Fms.m_content is { } own && Inside(at, own)) && !c.Fms.DisallowClickToClose;
 
+    internal static bool Moving { get { foreach (var c in Cards) if (c.Going >= 0) return true; return false; } }
+    // The fade in a frame between two beats; what was pressed is done at a beat
+    internal static void Between()
+    {
+        if (!Fade.Enabled) return;
+        float step = PageReveal.Step(Time.unscaledDeltaTime) / CancelRule.FadeOut;
+        foreach (var c in Cards)
+            if (c.Going >= 0 && c.Card.panel != null) { c.Going += step; try { c.Card.style.opacity = c.Going < 1f ? CancelRule.Seen(c.Going) : 0f; } catch { } }
+    }
+
     // The fade, by frames (one long frame is not the whole of it); then what was pressed
     private static void Go(One c, float now)
     {

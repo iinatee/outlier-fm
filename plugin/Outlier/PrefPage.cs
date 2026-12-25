@@ -285,6 +285,8 @@ internal static class PrefPage
             case "rows": Show(() => Display.Rows.Choose(p[1])); break;
             case "behind": Show(() => Display.Behind.Choose(p[1])); break;
             case "motion": Show(() => Display.Motion.Choose(p[1])); break;
+            case "menurate": Show(() => Display.MenuRate.Choose(p[1])); break;
+            case "matchrate": Show(() => Display.MatchRate.Choose(p[1])); break;
             case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1])); break;
             case "slots": S.Slots = p[1]; break;
@@ -305,7 +307,7 @@ internal static class PrefPage
         switch (S.Page)
         {
             case PrefPlan.List: foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); break;
-            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion }) s.Choose(s.First); Keep_(); break;
+            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate }) s.Choose(s.First); Keep_(); break;
             case PrefPlan.Rating:
                 S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();
                 SaveScales(); break;

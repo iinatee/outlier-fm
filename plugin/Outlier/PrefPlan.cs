@@ -11,11 +11,11 @@ namespace Outlier;
 // Sorted by what a setting does before 0.33 (17:30 "you need to put the colours with the colours, display settings with the display").
 //   Colours: the themes, and everything else that colours the skin: six boxes, each a picture, a line and a choice.
 //   Rating colours: the ready-made sets, the limits and colours of attributes and percentiles, and a player as an example.
-//   Display: how things are shown, no colours: four boxes of the same kind. Outlier screens opens a list of its own.
+//   Display: how things are shown, no colours: six boxes of the same kind. Outlier screens opens a list of its own.
 // PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here.
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "bar:club", "tint:screen", "scale:pct", "look:clear", "mine", "step:5",
-// "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "pitch:grass", "accent:blue", "rows:tall", "behind:fade", "motion:off",
+// "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "pitch:grass", "accent:blue", "rows:tall", "behind:fade", "motion:off", "menurate:144", "matchrate:60",
 // "slots:save", "slot:2", "screen:HomePage", "screens", "reset".
 internal static class PrefPlan
 {
@@ -342,12 +342,25 @@ internal static class PrefPlan
 
     private static void Settings(Bx page, float y, float w, float h, State s)
     {
-        var g = new Grid(page, 0, y, w, h, 2);
+        var g = new Grid(page, 0, y, w, h, 3);
         var a = g.Next("numbers", "Attribute numbers", "How an attribute is shown in lists and on the player page"); Numbers(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Numbers, "numbers");
         a = g.Next("rows", "Table rows", "Row height in large tables"); Rows(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Rows, "rows");
         a = g.Next("motion", "Movement", "Fades and small animations between screens"); Motion(a.Pic, a.W, a.H); Choice(a.T, In, a.Foot, a.W, 34, Display.Motion, "motion");
         a = g.Next("screens", "Outlier screens", "Outlier or FM version, screen by screen"); Groups(a.Pic, a.W, a.H, s); Button(a.T, In, a.Foot, a.W, 34, "Choose screens", "screens");
+        a = g.Next("menurate", "Menu frame rate", "Frames a second in menus, in place of FM's own setting"); Rates(a.Pic, a.W, a.H, Display.MenuRate); Choice(a.T, In, a.Foot, a.W, 34, Display.MenuRate, "menurate");
+        a = g.Next("matchrate", "Match frame rate", "Frames a second in matches, in place of FM's own setting"); Rates(a.Pic, a.W, a.H, Display.MatchRate); Choice(a.T, In, a.Foot, a.W, 34, Display.MatchRate, "matchrate");
     }
+
+    // The same move at each rate: a ball drawn once for every frame, the chosen one lit
+    private static void Rates(Bx t, float w, float h, Display.Setting s) => Draw(t, w, h, p =>
+    {
+        float row = h / s.Of.Length, x0 = w * 0.08f, x1 = w * 0.92f;
+        for (int i = 0; i < s.Of.Length; i++)
+        {
+            bool on = s.Is(s.Of[i].Key); int n = int.Parse(s.Of[i].Key) / 6; float r = Math.Min(row * 0.24f, 5), y = row * (i + 0.5f);
+            for (int k = 0; k <= n; k++) p.Disc(x0 + (x1 - x0) * k / n, y, k == n ? r : r * 0.45f, on ? Mark : Strong, on || k == n ? 1 : 0.8f);
+        }
+    }, s.Key + s.Now);
     internal static readonly string[] Modes = { "load", "save", "clear" };
 
     private static void Draw(Bx t, float w, float h, Action<IPen> d, string sig) => t.Add(new Bx { W = w, H = h, Draw = d, Sig = Now + sig });

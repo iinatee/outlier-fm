@@ -58,6 +58,8 @@ internal static class StartScreen
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
     }
+    internal static bool Moving => _root != null && _pic != null;
+    internal static void Between(float now) { if (_root.panel != null) Move(now); }
     private static void Bare() => _root?.RemoveFromClassList(Pictured);
 
     // Away from the game's thread: only files
@@ -114,7 +116,7 @@ internal static class StartScreen
             home.hierarchy.Insert(home.hierarchy.IndexOf(shade) + 1, _field);
         }
         float on = Math.Clamp((now - _fieldAt) / Come, 0, 1); if (_field.style.opacity.value != on) _field.style.opacity = on;
-        if (_mark == null && now - _fieldAt < 20 && Time.frameCount % 10 == 0) Mark();
+        if (_mark == null && now - _fieldAt < 20 && Beat.Count % 10 == 0) Mark();
     }
     private static void Fill(VisualElement e) { var s = e.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; }
     // The badge FM shows over the club's name, once it has one, in a size of its own

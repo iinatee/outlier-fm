@@ -106,7 +106,7 @@ internal static class TabKeep
 internal static class MatchSmooth
 {
     private static string _what; private static int _frame, _notes; private static Smooth _s;
-    internal static void From(string what) { if (_notes >= 120) return; End(); _what = what; _frame = Time.frameCount; _s = new Smooth(); }
-    internal static void Tick() { if (_what != null && Time.frameCount > _frame && _s.Add(Time.unscaledDeltaTime * 1000)) End(); }
+    internal static void From(string what) { if (_notes >= 120) return; End(); _what = what; _frame = Beat.Count; _s = new Smooth(); }
+    internal static void Tick() { if (_what != null && Beat.Count > _frame && _s.Add(Beat.Delta * 1000)) End(); }
     private static void End() { if (_what == null) return; if (_s.Frames > 0) { _notes++; Out.Line($"smooth: {_what}: {_s.Says}"); } _what = null; }
 }

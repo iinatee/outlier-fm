@@ -115,7 +115,7 @@ internal static class StartKeep
         {
             if (_pic != null) { Read(); return; }
             if (_id == "" && ClubOurs.Team is { } t && !ReferenceEquals(t, _askedOf)) { _askedOf = t; Fm.Request(t, "UniqueId", v => _id = Number(v)); }
-            if (_badges.Count > 0 && !MatchMode.Live && Time.frameCount % 5 == 0) Badges(now);
+            if (_badges.Count > 0 && !MatchMode.Live && Beat.Count % 5 == 0) Badges(now);
         }
         catch (Exception e) { Drop(); Fault("fault", e); }
     }

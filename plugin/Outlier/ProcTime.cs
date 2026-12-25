@@ -254,7 +254,7 @@ internal static class ProcTime
         DayWent();
         ContinueCard.Shown(c, now);   // for 0.18: Outlier's panel in place of the tiles, before the fade begins
         _root = c; _t0 = now; _rootLaid = -1; _summed = false; _cards++; _collectAt = 0; _walkAt = 0.1f;
-        _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false; _f0 = Time.frameCount;   // FM's display change can read a frame late: looked at from 0.25 s and 2 frames
+        _vis = true; _visAt = now + 0.25f; _hideAt = -1f; _hiddenBy = ""; _tilesUp = false; _f0 = Beat.Count;   // FM's display change can read a frame late: looked at from 0.25 s and 2 frames
         for (int i = 0; i < 8; i++) { Exists[i] = Laid[i] = Filled[i] = -1; El[i] = null; TableTile[i] = false; }
         // A1214-L22 attempt 2 (a): the card fades in from 0 over 0.18 s from the moment it is seen (never waiting for
         // data), paced by the clock (Fade), so a stall jumps it forward instead of holding it faint; not on a slow frame.
@@ -265,7 +265,7 @@ internal static class ProcTime
         _inWhy = eased ? "" : ContinueCard.On ? "out of sight under Outlier's panel" : !fade ? "shown as FM drew it (found on screen by the 0.5 s look)" : slow ? $"shown at once (slow frame {Time.unscaledDeltaTime * 1000:0} ms)" : "shown at once (opacity already set by something else)";
         if (_smoothNotes++ < 4) Out.Line($"proc: card #{_cards} {(eased ? $"fades in from 0 over {InDur:0.00} s" : _inWhy)}");
         var l = c.layout;
-        Line($"card #{_cards} '{c.name}' {Fm.Cls(c)} seen via {via}; {(reused ? "SAME instance as an earlier Continue (FM keeps it alive)" : "NEW instance (built for this Continue)")}; layout {l.width:0}x{l.height:0}, opacity {c.resolvedStyle.opacity:0.00}, display {c.resolvedStyle.display}, frame {Time.frameCount}");
+        Line($"card #{_cards} '{c.name}' {Fm.Cls(c)} seen via {via}; {(reused ? "SAME instance as an earlier Continue (FM keeps it alive)" : "NEW instance (built for this Continue)")}; layout {l.width:0}x{l.height:0}, opacity {c.resolvedStyle.opacity:0.00}, display {c.resolvedStyle.display}, frame {Beat.Count}");
     }
 
     public static void Tick(float now)
@@ -317,7 +317,7 @@ internal static class ProcTime
         int ms(float t) => (int)((t - _t0) * 1000);
         // 0.7.77: FM's display change can read a frame late, and a stalled frame can pass 0.25 s: the card is judged by
         // its display, or as detached, only from 2 frames and 0.25 s after it was tracked
-        bool settled = now - _t0 >= 0.25f && Time.frameCount - _f0 >= 2;
+        bool settled = now - _t0 >= 0.25f && Beat.Count - _f0 >= 2;
         if (settled && now >= _visAt)
         {
             _visAt = now + 0.25f;
@@ -341,7 +341,7 @@ internal static class ProcTime
             Calm.Screen("after the Continue card");   // FM fills the screen under it next
             return;
         }
-        if (_rootLaid < 0 && _root.layout.width > 1 && _root.layout.height > 1) { _rootLaid = now; Line($"card #{_cards} first layout {_root.layout.width:0}x{_root.layout.height:0} at {ms(now)} ms (frame {Time.frameCount})"); }
+        if (_rootLaid < 0 && _root.layout.width > 1 && _root.layout.height > 1) { _rootLaid = now; Line($"card #{_cards} first layout {_root.layout.width:0}x{_root.layout.height:0} at {ms(now)} ms (frame {Beat.Count})"); }
         // for 0.18: Outlier's own panel stands there whole, and FM's tiles are out of sight: nothing of theirs to wait for or fade in
         if (ContinueCard.On) { _tilesUp = ContinueCard.Laid; return; }
         bool missing = false;
@@ -808,6 +808,8 @@ internal static class ProcTime
         catch { _outReenter = false; return true; }
     }
 
+    internal static bool Moving => _out != null;
+    internal static void Between(float now) => TickOut(now);
     private static void TickOut(float now)
     {
         try

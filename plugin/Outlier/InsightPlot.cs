@@ -164,7 +164,7 @@ internal static class InsightPlot
             var g = Graphs[i];
             try
             {
-                if (g.Hot >= 0 && Time.frameCount - g.HotFrame > 1 && !Tip.Showing(g.Host)) { g.Hot = -1; g.Lit.MarkDirtyRepaint(); }
+                if (g.Hot >= 0 && Beat.Count - g.HotFrame > 1 && !Tip.Showing(g.Host)) { g.Hot = -1; g.Lit.MarkDirtyRepaint(); }
                 if (now < g.LookAt) continue;
                 if (g.Host.panel == null)
                 {
@@ -178,7 +178,7 @@ internal static class InsightPlot
                 g.LookAt = now + (g.Shown ? LookEvery : 0.05f);
                 if (g.Shown) g.Ch?.Keep(g.Plan);
                 if (Refresh(g, now)) worked++;
-                else if (g.Shown && Time.frameCount <= g.LookTo) g.LookAt = 0f;
+                else if (g.Shown && Beat.Count <= g.LookTo) g.LookAt = 0f;
             }
             catch (Exception e)
             {
@@ -191,7 +191,7 @@ internal static class InsightPlot
 
     // 0.17: tiles have another size: every graph looks at its own at once (one is laid out a frame, as ever).
     // 0.23.1: and in each of the next frames, since the new sizes are there only once this one is laid out.
-    internal static void Resized() { foreach (var g in Graphs) if (g.Shown) { g.LookAt = 0f; g.LookTo = Time.frameCount + 4; } }
+    internal static void Resized() { foreach (var g in Graphs) if (g.Shown) { g.LookAt = 0f; g.LookTo = Beat.Count + 4; } }
 
     // Moves when anything a graph may be waiting for has come: other tiles' figures, the league's players, club colours.
     private static long Now() => unchecked((ClubFigures.Version * 1_000_003L + League.Reads) * 1_009L + ClubTint.Version + 7_919L * Scale.Version);
@@ -366,7 +366,7 @@ internal static class InsightPlot
 
     private static Tip.Info Hover(G g, Vector2 lp, Rect r)
     {
-        g.HotFrame = Time.frameCount;
+        g.HotFrame = Beat.Count;
         int hit = -1;
         var at = new Vector2(lp.x - r.x, lp.y - r.y);
         bool icon = false;

@@ -19,7 +19,7 @@ internal sealed class Pulse
     private long _spent; private float _saidAt; private int _notes;
     public ClubAsk.Place At; public int Version;                              // Version: up by one with every round that brought something new
 
-    public Pulse(string part, string name, float every, ClubAsk.Place at) { _part = part; _name = name; _beat = new MatchBeat(every, Time.frameCount); At = at; }
+    public Pulse(string part, string name, float every, ClubAsk.Place at) { _part = part; _name = name; _beat = new MatchBeat(every, Beat.Count); At = at; }
     public int Rounds => _beat.Rounds;
     public int Count => _beat.Count;
     public void Hurry() => _beat.Hurry();
@@ -81,7 +81,7 @@ internal sealed class Pulse
     {
         if (_over || _beat.Count == 0) return;
         long from = Stopwatch.GetTimestamp();
-        bool round = _beat.Tick(now, Time.frameCount, mark, seen, () => Stopwatch.GetTimestamp() < until);
+        bool round = _beat.Tick(now, Beat.Count, mark, seen, () => Stopwatch.GetTimestamp() < until);
         _spent += Stopwatch.GetTimestamp() - from;
         if (!round) return;
         if (_beat.Last.Count > 0) Version++;

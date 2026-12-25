@@ -162,6 +162,7 @@ internal static class PitchPlaces
         k.Key = o.Key; k.X = o.BaseX; k.Y = o.BaseY; k.Dx = m.Dx; k.Dy = m.Dy;
     }
 
+    internal static bool Moving => Moves.Count > 0;
     public static void Tick(float now)
     {
         for (int i = Moves.Count - 1; i >= 0; i--)

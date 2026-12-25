@@ -501,7 +501,7 @@ internal static class MatchUp
         if (!same) step = 0;
         if (l != null && l.text != texts[step]) l.text = texts[step];
         _fitLooks = 10;
-        _fitFrame = Time.frameCount;
+        _fitFrame = Beat.Count;
     }
 
     // True while the label should be looked at again: not laid out yet, or a shorter text was just put in (its layout
@@ -510,7 +510,7 @@ internal static class MatchUp
     {
         if (l == null || ladder == null || step >= ladder.Length - 1) return false;
         // code review: not in the frame a text went in (its layout is the old text's until FM lays the panel out)
-        if (Time.frameCount == _fitFrame) return true;
+        if (Beat.Count == _fitFrame) return true;
         float w = l.layout.width;
         if (float.IsNaN(w) || w <= 0) return true;
         float need = l.MeasureTextSize(l.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x * slack;
@@ -518,7 +518,7 @@ internal static class MatchUp
         if (_fitNotes++ < 6) Note($"'{l.text}' needs {need:0} of {w:0} units: '{ladder[step + 1]}'");
         step++;
         l.text = ladder[step];
-        _fitFrame = Time.frameCount;
+        _fitFrame = Beat.Count;
         return true;
     }
 

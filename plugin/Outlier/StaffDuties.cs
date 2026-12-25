@@ -237,7 +237,7 @@ internal static class StaffDuties
         // FM opens a list under the lower left corner of what it belongs to: its right edge under our button's
         var home = o.Host.worldBound; var b = c.Menu.worldBound; float down = 0f; if (Scroller(o.View.Root, home.x + StaffDutiesPlan.Left + StaffDutiesPlan.Gap) is { } s) down = s.scrollOffset.y;
         float right = home.x + StaffDutiesPlan.Left + StaffDutiesPlan.Gap + c.At.X + c.At.W, foot = home.y + StaffDutiesPlan.HeadH + StaffDutiesPlan.Gap + c.At.Y + c.At.H - down;
-        o.Fm.style.translate = new StyleTranslate(new Translate(right - b.xMax, foot - b.yMax)); c.Moved = Time.frameCount;
+        o.Fm.style.translate = new StyleTranslate(new Translate(right - b.xMax, foot - b.yMax)); c.Moved = Beat.Count;
     }
 
     // The row of FM's list that is about it, by its words: one that reads like another has no Change (StaffDutiesPlan.Alike)
@@ -251,7 +251,7 @@ internal static class StaffDuties
             if (Says(e.Content, "text", c.Duty.Name) && (c.Duty.About == "" || Says(e.Content, "text-1", c.Duty.About))) return e.Content;
         }
         // further down, a view at a time; round again for rows FM hadn't filled in yet
-        if (Time.frameCount % 3 == 0) { c.Look = last + 1 >= n ? 0 : Math.Min(n - 1, last + Math.Max(1, seen - 2)); rows.EnsureRowVisible(c.Look); }
+        if (Beat.Count % 3 == 0) { c.Look = last + 1 >= n ? 0 : Math.Min(n - 1, last + Math.Max(1, seen - 2)); rows.EnsureRowVisible(c.Look); }
         return null;
     }
     private static bool Says(VisualElement row, string name, string words) => row.Q(name, (string)null)?.TryCast<TextElement>()?.text is { } s && ClubRead.Said(Fm.Text(s)) == words;

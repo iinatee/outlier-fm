@@ -205,12 +205,18 @@ internal static class HubKeep
         if (m != null)
         {
             var at = m.position.ReadValue();
-            if ((at - _mouse).sqrMagnitude > 4f || m.leftButton.isPressed || m.scroll.ReadValue().y != 0f) { _mouse = at; _moved = now; }
+            if ((at - _mouse).sqrMagnitude > 4f || m.leftButton.isPressed || _turned || m.scroll.ReadValue().y != 0f) { _mouse = at; _moved = now; }
+            _turned = false;
         }
         if (now < _since || now - _moved < Rest || Fade.Busy) return;
         _since = now + Between;
         foreach (int i in Ready) if (!Opened.Contains(i)) { Ahead(sw, i); return; }
     }
+
+    // The wheel says a notch in one frame only: heard in the frames between two beats as well, while a part is to be made ahead
+    private static bool _turned;
+    internal static bool Listens => _since > 0f && !_turned;
+    internal static void Listen() { if (Mouse.current is { } m && m.scroll.ReadValue().y != 0f) _turned = true; }
 
     private static void Ahead(VisualElement hub, int index)
     {

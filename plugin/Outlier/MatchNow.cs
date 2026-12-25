@@ -183,7 +183,7 @@ internal static partial class MatchNow
             Bar(p, _m, now);
             Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F, now);
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
-            if (Time.frameCount - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
+            if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
             if (GridOn) { Widen(p, _m, now); Beside(p, _m, now); Pages(p, now); }
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now);
@@ -539,7 +539,7 @@ internal static partial class MatchNow
             if (match?.Get() == null) return null;
             Start(Fm.Rewrap(match), now); if (_m == null) return null;
         }
-        if (_knew != Time.frameCount) Know(_m, now, Idle.ForPage(2));
+        if (_knew != Beat.Count) Know(_m, now, Idle.ForPage(2));
         return _m;
     }
     private static int _knew, _others = -100, _shots;
@@ -551,8 +551,13 @@ internal static partial class MatchNow
         Momentum(p, m); for (int i = 0; i < 2; i++) Passing(p, m, i, now); Dugout(p, m);
     }
 
+    // A press or a release is said by Unity in one frame only: heard in the frames between two beats as well
+    private static bool _pressed;
+    internal static void Between() { if (!_pressed && _others >= Beat.Count - 2 && _m != null) _pressed = Pressed(); }
+
     private static bool Pressed()
     {
+        if (_pressed) { _pressed = false; return true; }
         var mouse = UnityEngine.InputSystem.Mouse.current; if (mouse != null && (mouse.leftButton.wasReleasedThisFrame || mouse.rightButton.wasReleasedThisFrame)) return true;
         var keys = UnityEngine.InputSystem.Keyboard.current; return keys != null && keys.anyKey.wasPressedThisFrame;
     }
@@ -560,11 +565,11 @@ internal static partial class MatchNow
     // What FM has been asked for, put into the book. False: the two teams aren't known yet
     private static bool Know(Match m, float now, long until)
     {
-        _knew = Time.frameCount; m.A.Pump(until); if (m.Work.Count > 0) Made(m);
-        bool seen = Up || _others >= Time.frameCount - 2; if (seen && !m.Watched) m.Hurry(); m.Watched = seen;
+        _knew = Beat.Count; m.A.Pump(until); if (m.Work.Count > 0) Made(m);
+        bool seen = Up || _others >= Beat.Count - 2; if (seen && !m.Watched) m.Hurry(); m.Watched = seen;
         m.When.Tick(now, until, seen || !m.Sides ? (long)now : (long)(now / 10), m.Clock, true);
         // a press on Tactics or a page like it changes the side while the match stands still: FM has done it by some time in the next seconds
-        if (_others >= Time.frameCount - 2 && Pressed()) { m.StirTill = now + 3; m.StirAt = now + 0.1f; }
+        if (_others >= Beat.Count - 2 && Pressed()) { m.StirTill = now + 3; m.StirAt = now + 0.1f; }
         if (now < m.StirTill && now >= m.StirAt) { m.StirAt = now + 0.5f; m.Step++; m.Stirs++; }
         // FM moves its league table a while after the goal, and the match may stand still by then: no new round would come before play goes on
         int score = m.F.Events.Count(NowTable.Scores); if (score != m.Score) { m.Mark("table"); if (score > m.Score) { m.FreshTill = now + 45; m.FreshAt = now + 1; } m.Score = score; }
@@ -679,11 +684,11 @@ internal static partial class MatchNow
                 p.Renew.Add(new Renewed { Every = 6, Take = () => xg.UnbindChartData(c), Put = () => { if (xg.panel != null && !xg.m_xgDatasetKey.IsValid()) xg.BindChartData(c, BindingUtils.GetViewKey(xg)); } });
             foreach (var r in p.Renew) r.At = now + 2;
         }
-        if (p.Renew.Find(r => r.Off >= 0) is { } off) { if (Time.frameCount >= off.Off + MatchBeat.Gap) { off.Off = -1; off.Put(); p.SettledAt = now + 0.35f; } return true; }
+        if (p.Renew.Find(r => r.Off >= 0) is { } off) { if (Beat.Count >= off.Off + MatchBeat.Gap) { off.Off = -1; off.Put(); p.SettledAt = now + 0.35f; } return true; }
         if (now < p.SettledAt) return true;
         if (!p.Shown) return false;
         var due = p.Renew.Where(r => r.Step != m.Step && now >= r.At).OrderBy(r => r.At).FirstOrDefault(); if (due == null) return false;
-        due.Step = m.Step; due.At = now + due.Every; due.Off = Time.frameCount; due.Take(); return true;
+        due.Step = m.Step; due.At = now + due.Every; due.Off = Beat.Count; due.Take(); return true;
     }
 
     // ---- what is read off FM's own elements ------------------------------------------------------------------------------------------------------------------------
@@ -996,7 +1001,7 @@ internal static partial class MatchNow
     }
 
     // Tactics or a page like it is on the screen, over this one: it asks for the same
-    internal static bool Over(Match m, string open, float now) { _others = Time.frameCount; return More(m, open, true, now); }
+    internal static bool Over(Match m, string open, float now) { _others = Beat.Count; return More(m, open, true, now); }
 
     // The rest of everybody's figures: who stands out, who is to be watched, what a man's card sets his against, and how he is. True: something new has come
     private static bool More(Match m, string open, bool all, float now)

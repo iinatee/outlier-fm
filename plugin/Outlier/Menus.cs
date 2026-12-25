@@ -719,14 +719,14 @@ internal static class Menus
             if (_ends.Due(t)) { _ends.Settle(); _endsRead(); }
             if (_ends.Over(t)) { if (_club != null && _club.Ending != _ends.Ending()) { _club.Ending = _ends.Ending(); Rail.Fresh(); } _endsStory = _ends.Story; _ends = null; Fm.Release(EndHandles); }
         }
-        if (_askFrame >= 0) { if (Time.frameCount > _askFrame) { _askFrame = -1; AskFigures(false); } return; }
+        if (_askFrame >= 0) { if (Beat.Count > _askFrame) { _askFrame = -1; AskFigures(false); } return; }
         Tell(now);
         bool known = _club is { Players: >= 0 } && _us != null, card = ProcTime.Up;
         var due = _when.Due(now, known, card, () => Calm.MayRead("menus"));
         if (due == MenuFacts.Reading.None) { if (!card && Stand.Look(now)) Rail.Fresh(); return; }
         _why = card ? "while the days go by" : _when.AfterDay ? "after a Continue" : due == MenuFacts.Reading.All ? "in a quiet moment" : "with another page";
         _when.Begun(due, now, known, card);
-        if (due == MenuFacts.Reading.All) AskClub(); else { _reading++; Fm.Release(ClubHandles); _askFrame = Time.frameCount; }     // the last asks are let go first: FM works each out afresh
+        if (due == MenuFacts.Reading.All) AskClub(); else { _reading++; Fm.Release(ClubHandles); _askFrame = Beat.Count; }     // the last asks are let go first: FM works each out afresh
     }
 
     // Everything, from the club on
