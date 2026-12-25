@@ -256,6 +256,14 @@ internal static class Insight
     }
 
     // enough clubs have the other tile's figure, ours among them
+    // The plan for a graph that is already seen: it goes on showing the measure it began with, also when another tile's figures come that would have made it another one
+    // (blocks for each shot faced, goals prevented): the next time it is opened is soon enough (Nathan 25 Dec 2026: "Why do these graphs change?")
+    internal static Plan Stay(string head, string title, string x, string y, bool team, List<Pt> pts)
+    {
+        var now = Choose(title, x, y, team, pts); if (now == null || now.Head == head || !pts.Exists(p => Ok(p.Joined))) return now;
+        var kept = pts.Select(p => p.Joined).ToList(); foreach (var p in pts) p.Joined = float.NaN;
+        try { var was = Choose(title, x, y, team, pts); return was != null && was.Head == head ? was : now; } finally { for (int i = 0; i < pts.Count; i++) pts[i].Joined = kept[i]; }
+    }
     private static bool Joined(List<Pt> pts) => pts.Count(p => Ok(p.Joined)) >= Math.Max(6, pts.Count * 9 / 10) && pts.Where(p => p.Own).All(p => Ok(p.Joined));
 
     // ---- each graph ------------------------------------------------------------------------------------------------
