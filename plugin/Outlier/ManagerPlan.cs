@@ -14,7 +14,7 @@ namespace Outlier;
 // know"; the drawing he approved at 19:13 is Fm Skin/screens/manager/v3-*.png.
 internal static class ManagerPlan
 {
-    internal const uint Win = 0x4CC26A, Draw = 0xC9D2DC, Loss = 0xF07067, Green = 0x4CC26A, Red = 0xE5605A;
+    internal const uint Win = Olr.Good, Draw = Olr.Second, Loss = Olr.Bad, Green = Olr.Good, Red = Olr.Bad;
 
     internal sealed class Attr { public string Name = "", Text = ""; public double Value = double.NaN; public bool Key; }
     internal sealed class Job { public string Years = "", Club = "", Role = ""; public object Tag; public (int Year, int Month, int Day) From, To; }

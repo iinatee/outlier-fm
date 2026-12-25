@@ -79,7 +79,7 @@ internal static partial class HomePlan
     internal const int Long = 14, Matchday = 0, FrontPage = 1;
     private const float ButtonW = 96, ButtonH = 26;          // the Layout button's (Layouts.cs)
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
-    internal const uint Ground = 0x121A23; private const uint Dark = 0x0B1016, Theirs = 0x24344A, Now = 0x2A3B50;
+    internal const uint Ground = Olr.Well; private const uint Dark = Olr.Deep, Theirs = Olr.Lifted, Now = Olr.Picked;
     private static float R(float v) => (float)Math.Round(v);
 
     internal static int Between((int Y, int M, int D) a, (int Y, int M, int D) b)
@@ -128,7 +128,7 @@ internal static partial class HomePlan
             p.Players = new(x, y, d, h1);
             p.Week = new(x, y + h1 + Gap, d, h2);
             p.Club = new(x, y + h1 + h2 + 2 * Gap, d, low - h1 - h2 - 2 * Gap);
-            p.Button = new(x1 - 10 - ButtonW, Top + 10, ButtonW, ButtonH);
+            p.Button = new(x1 - 1 - StageField(x1 - x0 - 2) - Rim - 12 - ButtonW, Top + 12, ButtonW, ButtonH);      // on the dark ground between the clubs, not on the other one's colour
         }
         return p;
     }
@@ -137,7 +137,8 @@ internal static partial class HomePlan
     internal static (Cell Messages, Cell News, Cell Week, Cell Button) Cells(int design, float w, float h) { var p = Lay(design, w, h); return (p.Messages, p.News, p.Week, p.Button); }
 
     // FM's news tile, one over the other: its heading, the picture, and three stories of the list (88 each; it scrolls)
-    internal static float Picture(float tile) => Math.Clamp(tile - 2 - 8 - 24 - 8 - 12 - 8 - 3 * 88, 170, 312);
+    internal const float NewsDown = 14;                      // FM's picture goes this much lower than FM has it: under the bar of our heading
+    internal static float Picture(float tile) => Math.Clamp(tile - 2 - 8 - 24 - NewsDown - 8 - 12 - 8 - 3 * 88, 170, 312);
 
     internal static Bx Build(HomeFacts f, int design, float w, float h)
     {
@@ -147,8 +148,8 @@ internal static partial class HomePlan
         if (design == FrontPage) { Card(page, f, p.Stage); Row(page, f, p.Players); }
         else { Stage(page, f, p.Stage); Players(page, f, p.Players); }
         // the heading of FM's news, over FM's tile
-        var head = page.Add(new Bx { Key = "newshead", X = p.News.X + 1, Y = p.News.Y + 7, W = 120, H = 24 });
-        Big(head, 16, 0, 60, "NEWS", 16); head.Add(new Bx { X = 8, W = 66, H = 24, Round = 5, Do = "go:news", Lit = true });
+        var head = page.Add(new Bx { Key = "newshead", X = p.News.X + 1, Y = p.News.Y + 1, W = p.News.W - 2, H = HeadH }); Band(head, head.W, HeadH);
+        head.Add(new Bx { X = 16, Y = 8, W = 60, H = 23, Text = "NEWS", Size = Olr.HeadSize, Ink = Head, Bold = true, Narrow = true, Do = "go:news", Lit = true });
         Table(page, f, p.Table);
         if (!f.FmWeek) Week(page, f, p.Week);
         Club(page, f, p.Club, design == FrontPage);
@@ -175,22 +176,18 @@ internal static partial class HomePlan
 
     internal static void Press(Bx p, float x, float y, float w, float h, string s, string act, bool main)
     {
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? 0x3F6690u : 0x33475Eu, Edge = main ? 0x5A86B8u : 0x4A5A6Eu, Round = 5 });
-        T(b, 0, (h - 2 - 20) / 2, w - 2, s, 14, White, true, 0);
-        b.Add(new Bx { W = w - 2, H = h - 2, Round = 5, Do = act, Lit = true });
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = main ? Olr.Main : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.ActionEdge, Round = Olr.Chip });
+        T(b, 0, (h - 2 - 20) / 2, w - 2, s, 14, main ? White : Txt, false, 0);
+        b.Add(new Bx { W = w - 2, H = h - 2, Round = Olr.Chip, Do = act, Lit = true });
     }
 
     internal static Bx Plate(Bx p, float x, float y, float w, float h) => p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Dark, FillA = 0.82f, Round = 6 });
 
-    private static readonly uint[] Results = { Loss, 0x9AA6B4, Win };
+    private static readonly uint[] Results = { Loss, Draw, Win };
     internal static void Form(Bx p, float x, float y, float d, List<int> form)
     {
         for (int i = 0; i < form.Count; i++)
-        {
-            int r = Math.Clamp(form[i], -1, 1);
-            var b = p.Add(new Bx { X = x + i * (d + 4), Y = y, W = d, H = d, Fill = Results[r + 1], Round = 4 });
-            T(b, 0, (d - 18) / 2, d, r > 0 ? "W" : r < 0 ? "L" : "D", 12.5f, Dark, true, 0);
-        }
+            Result(p, x + i * (d + 4), y, d, Math.Clamp(form[i], -1, 1));
     }
     internal static float FormW(List<int> form, float d) => form.Count == 0 ? 0 : form.Count * (d + 4) - 4;
 
@@ -205,8 +202,8 @@ internal static partial class HomePlan
     // The club's two colours, the one that says most of it first: of a white, grey or black shirt the other one, where that has a colour
     internal static (uint, uint) Colours(HomeSide s)
     {
-        uint a = s.One ?? 0x44586E, b = s.Two ?? 0x1C2733; if (s.One != null && s.Two != null && Dull(a) && !Dull(b)) (a, b) = (b, a);
-        return Apart(a, b) < 60 ? (a, Mix(a, 0x101010, 0.65)) : (a, b);
+        uint a = s.One ?? Olr.EdgeStrong, b = s.Two ?? Olr.Bar; if (s.One != null && s.Two != null && Dull(a) && !Dull(b)) (a, b) = (b, a);
+        return Apart(a, b) < 60 ? (a, Mix(a, Olr.Deep, 0.65)) : (a, b);
     }
 
     // How a header shows its clubs (Nathan, 24 Dec 2026, 22:27, of the drawing "Club field": "That's the one I wanted"): a flat field in the club's
@@ -214,7 +211,7 @@ internal static partial class HomePlan
     // stands between two fields stands on the dark ground. mark: whose badge lies in it, where that isn't the side's club.
     internal const float Rim = 4;
     internal static uint FieldGround(uint ink) => Mix(Ground, ink, Dull(ink) ? 0.3 : 0.36);
-    internal const uint OnField = 0xDCE3EB;   // a small line on it
+    internal const uint OnField = Olr.Text;   // a small line on it
     internal static void Fields(Bx t, float w, float h, float wide, HomeSide left, HomeSide right, float round, bool foot)
     {
         if (Known(left)) Field(t, 0, wide, h, Colours(left).Item1, left.Team, false, round, foot);
@@ -474,8 +471,8 @@ internal static partial class HomePlan
 
     private static void Ribbon(Bx t, HomeFacts f, float y, float w, float h)
     {
-        var b = t.Add(new Bx { Y = y, W = w, H = h, Fill = 0x0E141B, FillA = 0.94f, Round = 7 });
-        b.Add(new Bx { W = w, H = 8, Fill = 0x0E141B });
+        var b = t.Add(new Bx { Y = y, W = w, H = h, Fill = Olr.Deep, FillA = 0.94f, Round = 7 });
+        b.Add(new Bx { W = w, H = 8, Fill = Olr.Deep });
         Hair(b, 0, 0, w, 0.12f);
         var all = Run(f);
         if (all.Count == 0) { T(b, 0, h / 2 - 10, w, f.Settled ? "No matches arranged yet" : "", 14, Soft, false, 0); return; }
@@ -588,14 +585,14 @@ internal static partial class HomePlan
         {
             var r = rows[i]; bool opp = !r.Ours && f.Opp.Team.Is && r.Team.Name == f.Opp.Team.Name;
             var b = t.Add(new Bx { Y = HeadH + head + i * row, W = w, H = row });
-            if (r.Ours) { b.Fill = Accent(f.Colour); b.FillA = 0.24f; } else if (opp) b.Fill = Theirs; else if (i % 2 == 1) { b.Fill = White; b.FillA = 0.02f; }
+            if (r.Ours) { b.Fill = UsMark; b.FillA = UsWash; } else if (opp) b.Fill = Theirs; else if (i % 2 == 1) { b.Fill = White; b.FillA = 0.02f; }
             if (CompSitePlan.ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 3, H = row, Fill = zone });
             float mid = row / 2; bool strong = r.Ours || opp;
             CompSitePlan.At(b, 8, mid, 27, r.Pos > 0 ? r.Pos.ToString(Inv) : "", z, White, true, 1);
             CompSitePlan.Moved(b, 43, mid, r.Move);
             CompSitePlan.Badge(b, 62, mid, badge, r.Team);
             var (name, nz) = CompSitePlan.NameFor(r.Team, w - pad - cols.Sum() - nx - 4, z, strong);
-            T(b, nx, mid - nz * 0.7f, w - pad - cols.Sum() - nx - 4, name, nz, strong ? White : Txt, strong, -1, r.Team);
+            T(b, nx, mid - nz * 0.7f, w - pad - cols.Sum() - nx - 4, name, nz, r.Ours ? UsInk : strong ? White : Txt, strong, -1, r.Team);
             float at = w - pad;
             string[] v = { r.Played, r.Diff, r.Points };
             for (int k = 2; k >= 0; k--) { at -= cols[k]; CompSitePlan.At(b, at, mid, cols[k], v[k], z, k == 2 ? White : strong ? Txt : Soft, k == 2, 1); }
@@ -610,7 +607,7 @@ internal static partial class HomePlan
     internal static void Ringed(Bx p, float x, float y, float d, Named who, uint ring, float rim)
     {
         p.Add(new Bx { X = x, Y = y, W = d, H = d, Fill = ring, Round = d / 2 });
-        p.Add(new Bx { X = x + rim, Y = y + rim, W = d - 2 * rim, H = d - 2 * rim, Fill = 0x2B3440, Round = d / 2 - rim });
+        p.Add(new Bx { X = x + rim, Y = y + rim, W = d - 2 * rim, H = d - 2 * rim, Fill = Olr.Lifted, Round = d / 2 - rim });
         p.Add(new Bx { X = x + rim, Y = y + rim, W = d - 2 * rim, H = d - 2 * rim, Face = who });
     }
 
@@ -631,13 +628,13 @@ internal static partial class HomePlan
         T(b, x, y + d + 31, lw, top.What, 14, Soft);
         Big(b, x + lw, y + d + 26, vw, top.Value, 21, top.Ink ?? White);
         if (top.Note != "") b.Add(new Bx { X = 0, Y = 0, W = bw, H = h, TipTitle = top.P.Name, Tip = new() { (top.What, top.Value), ("Injury", top.Note) }, Card = () => ManCard(top.P, $"{top.What} {top.Value}", top.Note) });
-        float rh = h / Math.Max(3, all.Count - 1);
+        float rh = h / (all.Count - 1);                    // as many as FM has leaders for: they share the room
         for (int i = 1; i < all.Count; i++)
         {
             var l = all[i];
             var r = t.Add(new Bx { X = bw, Y = HeadH + (i - 1) * rh, W = w - bw, H = rh });
             if (i > 1) Hair(r, 0, 0, r.W, 0.09f);
-            float face = Math.Min(38, rh - 8), mid = rh / 2, big = Slim(l.Value, 29) + 6;
+            float face = Math.Min(46, rh - 8), mid = rh / 2, big = Slim(l.Value, 29) + 6;
             r.Add(new Bx { X = 16, Y = mid - face / 2, W = face, H = face, Face = l.P });
             Player2(r, 16 + face + 12, mid - 20, r.W - face - 44 - big - 10, l.P, 15);
             T(r, 16 + face + 12, mid, r.W - face - 44 - big, l.What, 13.5f, Soft);
@@ -678,11 +675,11 @@ internal static partial class HomePlan
             if (i > 0) b.Add(new Bx { W = 1, H = h, Fill = Line, FillA = 0.11f });
             float d = Math.Min(82, h - 66), under = 28 + (l.Note != "" ? 20 : 0), y = R((h - d - 8 - under) / 2);
             float vw = Math.Max(Slim(l.Value, 40), Wide(l.What, 14)) + 4, gap = 14, at = Math.Max(6, (iw - d - gap - vw) / 2);
-            Ringed(b, at, y, d, l.P, i == 0 ? Accent(f.Colour) : 0x46566Au, i == 0 ? 3 : 2);
+            Ringed(b, at, y, d, l.P, i == 0 ? Accent(f.Colour) : Olr.EdgeStrong, i == 0 ? 3 : 2);
             Big(b, at + d + gap, y + d / 2 - 44, Math.Min(vw, iw - at - d - gap), l.Value, 40, l.Ink ?? White);
             ReportPlan.Fit(b, at + d + gap, y + d / 2 + 10, Math.Min(vw, iw - at - d - gap), l.What, 14, Soft);
             Who(b, 6, y + d + 8, iw - 12, l.P, 15.5f);
-            if (l.Note != "") ReportPlan.Fit(b, 6, y + d + 32, iw - 12, l.Note, 13.5f, 0xF08A8D, false, 0);
+            if (l.Note != "") ReportPlan.Fit(b, 6, y + d + 32, iw - 12, l.Note, 13.5f, Olr.BadText, false, 0);
         }
     }
 
@@ -703,13 +700,13 @@ internal static partial class HomePlan
         if (Has("goalkeep", "handling", "shot stopping", "technique", "ball ")) return 8;
         return 0;
     }
-    private static readonly uint[] Kinds = { 0x5E6B7B, 0xC0566A, 0x9A5FC0, 0x2F9E6B, 0x2B8C9E, 0x3F7BD0, 0x5E6B7B, 0x3F6690, 0xB07A3A };
+    private static readonly uint[] Kinds = { Olr.Dim, 0xC0566A, 0x9A5FC0, 0x2F9E6B, 0x2B8C9E, 0x3F7BD0, Olr.Dim, 0x3F6690, 0xB07A3A };
 
     // The name in the room, whole (Nathan's picture of 0.18.0 had "Chance", "Out" and "In" for names of two and three words, which say
     // nothing): on one line, else on two, else smaller
     private static void Session(Bx b, float w, float h, HomeSession s, bool passed)
     {
-        uint ink = passed ? 0x9AA6B4u : White; float room = w - 4, most = Math.Min(13, h / 1.4f);
+        uint ink = passed ? Olr.Soft : White; float room = w - 4, most = Math.Min(13, h / 1.4f);
         float z = most; while (z > 11 && Wide(s.Name, z) > room) z -= 0.5f;
         if (Wide(s.Name, z) <= room) { T(b, 0, (h - z * 1.4f) / 2, w, s.Name, z, ink, false, 0); return; }
         var words = s.Name.Split(' ');
@@ -744,7 +741,7 @@ internal static partial class HomePlan
             for (int k = 0; k < all.Count; k++)
             {
                 var s = all[k]; bool game = s.Kind == 7;
-                var q = b.Add(new Bx { X = 2, Y = head + k * sh, W = iw - 4, H = sh - 3, Fill = game && f.Opp.One is { } o && !d.Passed ? Mix(o, 0x101820, 0.35) : Kinds[Math.Clamp(s.Kind, 0, 8)], FillA = game ? 1 : d.Passed ? 0.2f : 0.42f, Round = 4, TipTitle = d.Date, Tip = d.Sessions.Select(n => (n.Time, n.Name)).ToList(), Card = () => DayCard(f, d) });
+                var q = b.Add(new Bx { X = 2, Y = head + k * sh, W = iw - 4, H = sh - 3, Fill = game && f.Opp.One != null && !d.Passed ? Mix(Colours(f.Opp).Item1, Olr.Well, 0.35) : Kinds[Math.Clamp(s.Kind, 0, 8)], FillA = game ? 1 : d.Passed ? 0.2f : 0.42f, Round = 4, TipTitle = d.Date, Tip = d.Sessions.Select(n => (n.Time, n.Name)).ToList(), Card = () => DayCard(f, d) });
                 if (game && s.Team is { Is: true } && s.Time != "")
                 {
                     float bd = Math.Min(26, q.H - 3), tw = Wide(s.Time, 13, true) + 4, from = (q.W - bd - 5 - tw) / 2;
@@ -769,7 +766,7 @@ internal static partial class HomePlan
             X = x, Y = y, W = d, H = d, Sig = string.Join(";", len.Select((l, i) => $"{l:0.00},{ink[i]}")),
             Draw = p =>
             {
-                p.Disc(r, r, r, 0x121922, 1);
+                p.Disc(r, r, r, Olr.Well, 1);
                 for (int i = 0; i < n; i++)
                 {
                     float q = core + (r - 1 - core) * Math.Max(len[i], 0.08f), a = i * 360f / n;
@@ -777,7 +774,7 @@ internal static partial class HomePlan
                     for (int k = 0; k <= 8; k++) { double g = (a - half + k * half / 4) * Math.PI / 180; v.Add(r + q * (float)Math.Sin(g)); v.Add(r - q * (float)Math.Cos(g)); }
                     p.Area(v.ToArray(), ink[i], 1);
                 }
-                p.Ring(r, r, r - 0.6f, 0x2C3745, 1, 1.2f);
+                p.Ring(r, r, r - 0.6f, Olr.Rule, 1, 1.2f);
             },
         });
     }
@@ -790,9 +787,9 @@ internal static partial class HomePlan
         float by = y + 58;
         if (!double.IsNaN(part))
         {
-            t.Add(new Bx { X = x, Y = by, W = w, H = 6, Fill = 0x33404F, Round = 3 });
+            t.Add(new Bx { X = x, Y = by, W = w, H = 6, Fill = Olr.Picked, Round = 4 });
             float q = R(w * (float)Math.Clamp(part, 0, 1));
-            if (q >= 6) t.Add(new Bx { X = x, Y = by, W = q, H = 6, Fill = 0x9DB9DA, Round = 3 });
+            if (q >= 6) t.Add(new Bx { X = x, Y = by, W = q, H = 6, Fill = Olr.Accent, Round = 4 });
             by += 10;
         }
         if (under != "") ReportPlan.Fit(t, x, by, w, under, 13, Mute);
@@ -805,7 +802,7 @@ internal static partial class HomePlan
         var spokes = f.Wheel.Where(s => !double.IsNaN(s.Value)).ToList();
         var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name);
         
-        uint ink = good > 0 ? 0x3DD07Au : good < 0 ? Loss : Txt;
+        uint ink = good > 0 ? Olr.Good : good < 0 ? Loss : Txt;
         bool wheel = spokes.Count >= 3, data = wheel || head != "", money = f.Transfer != "" || f.Wages != "";
         if (!data && !money) { T(t, 16, HeadH + h / 2 - 10, w - 32, f.Settled ? "No figures yet" : "", 14, Soft, false, 0); return; }
         const float block = 87;
@@ -822,12 +819,12 @@ internal static partial class HomePlan
                 float hh = ReportPlan.High(n, 16) + ReportPlan.High(m, 13.5f), y = HeadH + (top - hh) / 2;
                 t.Add(new Bx { X = tx, Y = y, W = w - tx - 14, H = ReportPlan.High(n, 16), Text = say, Size = 16, Bold = true, Wrap = true, Ink = ink });
                 t.Add(new Bx { X = tx, Y = y + ReportPlan.High(n, 16), W = w - tx - 14, H = ReportPlan.High(m, 13.5f), Text = more, Size = 13.5f, Wrap = true, Ink = Soft });
-                t.Add(new Bx { X = 6, Y = HeadH + 4, W = w - 12, H = top - 8, Round = 5, Do = "go:datahub", Lit = true, TipTitle = "Data Hub", Tip = Says(points), Card = () => FiguresCard(f) });
+                t.Add(new Bx { X = 6, Y = HeadH + 4, W = w - 12, H = top - 8, Round = 6, Do = "go:datahub", Lit = true, TipTitle = "Data Hub", Tip = Says(points), Card = () => FiguresCard(f) });
             }
             if (!money) return;
             if (data) Hair(t, 16, HeadH + top, w - 32, 0.11f);
             Both(t, f, 16, HeadH + top + 11, w - 32);
-            t.Add(new Bx { X = 6, Y = HeadH + top + 5, W = w - 12, H = h - top - 9, Round = 5, Do = "go:finances", Lit = true });
+            t.Add(new Bx { X = 6, Y = HeadH + top + 5, W = w - 12, H = h - top - 9, Round = 6, Do = "go:finances", Lit = true });
             return;
         }
         float dw = data ? money ? R(w * 0.375f) : w : 0, my = HeadH + (h - block) / 2;
@@ -840,12 +837,12 @@ internal static partial class HomePlan
             int n = ReportPlan.Lines(say, z, tw, true); float hh = ReportPlan.High(n, z) + 20;
             t.Add(new Bx { X = tx, Y = HeadH + (h - hh) / 2, W = tw, H = ReportPlan.High(n, z), Text = say, Size = z, Bold = true, Wrap = true, Ink = ink });
             T(t, tx, HeadH + (h + hh) / 2 - 20, tw, "Data Hub", 13.5f, Soft);
-            t.Add(new Bx { X = 5, Y = HeadH + 4, W = dw - 10, H = h - 8, Round = 5, Do = "go:datahub", Lit = true, TipTitle = "Data Hub", Tip = Says(points), Card = () => FiguresCard(f) });
+            t.Add(new Bx { X = 5, Y = HeadH + 4, W = dw - 10, H = h - 8, Round = 6, Do = "go:datahub", Lit = true, TipTitle = "Data Hub", Tip = Says(points), Card = () => FiguresCard(f) });
         }
         if (!money) return;
         if (data) t.Add(new Bx { X = dw, Y = HeadH + 12, W = 1, H = h - 24, Fill = Line, FillA = 0.11f });
         Both(t, f, dw + 17, my, w - dw - 17 - 16);
-        t.Add(new Bx { X = dw + 6, Y = HeadH + 4, W = w - dw - 12, H = h - 8, Round = 5, Do = "go:finances", Lit = true });
+        t.Add(new Bx { X = dw + 6, Y = HeadH + 4, W = w - dw - 12, H = h - 8, Round = 6, Do = "go:finances", Lit = true });
     }
     private static List<(string, string)> Says(List<string> points) => points.Count > 0 ? points.Select(p => ("", p)).ToList() : new() { ("", "Opens the Data Hub") };
     private static void Both(Bx t, HomeFacts f, float x, float y, float w)

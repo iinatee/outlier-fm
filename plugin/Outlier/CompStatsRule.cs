@@ -32,7 +32,7 @@ internal sealed class CsFacts
     public bool Mixed;                                                 // FM's figures count other rounds than the table: only the table's are the teams'
     public bool Qualifying;                                            // and those are qualifying rounds
     public bool TableIn, PlayersIn, Settled, None;                     // None: it has not begun
-    public uint Tint = 0x4A5568;                                       // the club's colour
+    public uint Tint = Olr.EdgeStrong;                                       // the club's colour
 }
 
 // What is chosen on the page

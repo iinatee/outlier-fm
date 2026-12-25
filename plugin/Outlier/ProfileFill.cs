@@ -201,8 +201,8 @@ internal static class ProfileFill
         {
             _panel.style.marginLeft = 12; _panel.style.marginRight = 12; _panel.style.marginTop = 6; _panel.style.marginBottom = 12;
             _panel.style.paddingLeft = 14; _panel.style.paddingRight = 14; _panel.style.paddingTop = 10; _panel.style.paddingBottom = 12;
-            _panel.style.backgroundColor = KeyFindings.Hex(0x121921);
-            KeyFindings.Border(_panel, 1, KeyFindings.Hex(0x2B3644));
+            _panel.style.backgroundColor = KeyFindings.Hex(Olr.Well);
+            KeyFindings.Border(_panel, 1, KeyFindings.Hex(Olr.Rule));
             KeyFindings.Radius(_panel, 6);
         }
         _host.hierarchy.Add(_panel);

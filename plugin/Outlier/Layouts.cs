@@ -19,7 +19,7 @@ internal static class Layouts
     internal static event Action Changed;
     internal static Action<LayoutRule.Choice, string> Store;                // Settings: writes it to outlier.cfg
 
-    private static readonly Color Panel = Hex(0x1D2632), Edge = Hex(0x4A5A6E), Quiet = Hex(0x141B24), Thin = Hex(0x2F3B4A), Mark = Hex(0x9DB9DA);
+    private static readonly Color Panel = Hex(Olr.Bar), Edge = Hex(Olr.EdgeStrong), Quiet = Hex(Olr.Well), Thin = Hex(Olr.Rule), Mark = Hex(Olr.Accent);
     private const int Across = 4;                                           // cards in a row: with three, six and eight choices were taller than the screen
     private const float Pad = 18, CardW = 178, Gap = 8, Wide = Across * CardW + (Across - 1) * Gap + 2 * Pad + 2, PicW = CardW - 2, PicH = 78;
 
@@ -39,8 +39,10 @@ internal static class Layouts
         home.style.width = ButtonW; home.style.height = ButtonH; home.style.flexShrink = 0; home.style.flexDirection = FlexDirection.Row;
         var b = ChipButton(home, "Layout", false, () => { if (_pop == null) _open = true; else _shut = true; }, _buttonKeep);
         var s = b.style;
-        s.width = ButtonW; s.height = ButtonH; s.fontSize = 12.5f; s.flexShrink = 0;
+        s.width = ButtonW; s.height = ButtonH; s.fontSize = 12f; s.flexShrink = 0;
         s.marginLeft = 0; s.marginRight = 0; s.marginTop = 0; s.marginBottom = 0;
+        // as the page's other buttons
+        s.color = Hex(Olr.Text); s.backgroundColor = Hex(Olr.Bar); Border(b, 1, Hex(Olr.ActionEdge)); Tip.Hot(b, Hex(Olr.Bar), Hex(Olr.Rule), Hex(Olr.ActionEdge), Hex(Olr.MainEdge));
         _button = home;
         return home;
     }
@@ -93,7 +95,7 @@ internal static class Layouts
         _pop.Add(_body);
         var head = Row(_body);
         head.style.alignItems = Align.Center;
-        Lbl(head, "LAYOUT", 15, Hex(Sheet.Txt), true).style.flexGrow = 1;
+        HeadLbl(head, "LAYOUT", Olr.HeadSize).style.flexGrow = 1;
         ChipButton(head, "Close", false, () => _shut = true, Keep);
         Choices(LayoutRule.Home, Home);
         Choices(LayoutRule.Continue, Continue);
@@ -113,14 +115,14 @@ internal static class Layouts
             var s = card.style;
             s.width = CardW; s.flexShrink = 0; s.paddingBottom = 10; s.overflow = Overflow.Hidden;
             if (i % Across > 0) s.marginLeft = Gap;
-            Color bg = on ? Hex(0x2A3A4D) : Quiet, bd = on ? Mark : Thin;
+            Color bg = on ? Hex(Olr.Rule) : Quiet, bd = on ? Mark : Thin;
             s.backgroundColor = bg;
             Border(card, 1, bd); Radius(card, 6);
             row.Add(card);
             Slots.Click(card, () => Pick(c, pick), Keep);
-            Tip.Hot(card, bg, on ? Hex(0x33475E) : Hex(0x1C2735), bd, Mark);
+            Tip.Hot(card, bg, on ? Hex(Olr.Action) : Hex(Olr.Bar), bd, Mark);
             var pic = new VisualElement { pickingMode = PickingMode.Ignore };
-            pic.style.height = PicH; pic.style.width = PicW; pic.style.flexShrink = 0; pic.style.backgroundColor = Hex(0x0E141B);
+            pic.style.height = PicH; pic.style.width = PicW; pic.style.flexShrink = 0; pic.style.backgroundColor = Hex(Olr.Deep);
             card.Add(pic);
             foreach (var p in LayoutRule.Sketch(c, i))
             {
@@ -128,7 +130,7 @@ internal static class Layouts
                 var es = e.style;
                 es.position = Position.Absolute;
                 es.left = p.X * PicW / 100; es.top = p.Y * PicH / 44; es.width = p.W * PicW / 100; es.height = p.H * PicH / 44;
-                es.backgroundColor = p.How == 2 ? (on ? Mark : Hex(0x6F86A3)) : p.How == 1 ? Hex(0x334153) : Hex(0x1A222D);
+                es.backgroundColor = p.How == 2 ? (on ? Mark : Hex(Olr.MainEdge)) : p.How == 1 ? Hex(Olr.Picked) : Hex(Olr.Bar);
                 Radius(e, 2);
                 pic.Add(e);
             }

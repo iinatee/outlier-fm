@@ -58,7 +58,7 @@ internal sealed class OpenedFacts
 internal static class LastMatchCard
 {
     internal const float List = 262, Gap = 28, Top = 14, TabH = 30; private static float Pad = 8;
-    private const uint Ground = 0x161E28, Field = 0x17212C, Chalk = 0x8593A3, Edge = 0x51606F, Rule = 0x26313D, Split = 0x2F3B4A, Ink = 0xE3E8EE, Words = 0xC3CCD6, Quiet = 0xAEB8C4, Grey = 0x8E9AA8, Chosen = 0xA9C6EA, Dark = 0x14181D;
+    private const uint Ground = Olr.Tile, Field = Olr.Tile, Chalk = Olr.Mute, Edge = Olr.EdgeStrong, Rule = Olr.Lifted, Split = Olr.Rule, Ink = Olr.Text, Words = Olr.Second, Quiet = Olr.Soft, Grey = Olr.Mute, Chosen = Olr.Accent, Dark = Olr.Well;
     internal static readonly string[] Phases = { "Combined", "In Possession", "Out of Possession" };
     private static float R(float v) => MathF.Round(v);
 
@@ -156,7 +156,7 @@ internal static class LastMatchCard
     private static void Pick(Bx t, float y, float rh, OpenedMan m, bool on, string act, uint ink)
     {
         var r = t.Add(new Bx { Y = y, W = List - 8, H = rh, Do = on ? null : act }); float mid = rh / 2; uint c = on ? Ink : Quiet;
-        var n = r.Add(new Bx { Y = mid - 11, W = 22, H = 22, Round = 11, Fill = on ? ink : null, Edge = on ? ink : 0x5B6877 });
+        var n = r.Add(new Bx { Y = mid - 11, W = 22, H = 22, Round = 11, Fill = on ? ink : null, Edge = on ? ink : Olr.Dim });
         uint dark = ClubInk.Contrast(ink, Dark) >= 4.5 ? Dark : White;
         if (m == null) { if (on) n.Add(new Bx { X = 4, Y = 5, W = 12, H = 10, Sig = "on" + dark, Draw = p => p.Path(new[] { 1f, 5f, 4.5f, 8.5f, 11f, 1.5f }, dark, 1, 1.8f) }); T(r, 32, mid - 9.5f, 200, "Whole team", 13.5f, c, on); return; }
         if (m.No > 0) T(n, -3, 2, 26, m.No.ToString(Inv), 11, on ? dark : Quiet, true, 0);
@@ -191,7 +191,7 @@ internal static class LastMatchCard
         {
             string n = line.Count > 0 ? Xg(line[^1].Xg) : ""; float nw = n == "" ? 0 : Wide(n, 14, true), ww = Wide(side.Name, 13); if (at - nw - ww - 24 < 278 && side.Short != "") ww = Wide(side.Short, 13);
             if (n != "") { at -= nw; T(top, at, 1, nw, n, 14, side.Ink, true); at -= 7; }
-            at -= ww; T(top, at, 2, ww, Wide(side.Name, 13) <= ww ? side.Name : side.Short, 13, Grey); at -= 16; top.Add(new Bx { X = at, Y = 7, W = 10, H = 10, Round = 5, Fill = side.Ink }); at -= 16;
+            at -= ww; T(top, at, 2, ww, Wide(side.Name, 13) <= ww ? side.Name : side.Short, 13, Grey); at -= 16; top.Add(new Bx { X = at, Y = 7, W = 10, H = 10, Round = 6, Fill = side.Ink }); at -= 16;
         }
         float y0 = Top + 36, room = h - SaysH - 10 - y0; var t = Tile(page, "graphs", Pad, y0, w, room);
         if (!s.Any) { T(t, 0, room / 2 - 10, w, "No minute data for this match", 14, Words, false, 0); Says(page, w, h, s.Says); return; }
@@ -242,7 +242,7 @@ internal static class LastMatchCard
         foreach (var g in s.Goals)
         {
             if (g.Ours == s.OursHome) a++; else b++; float mid = y + rh / 2; string score = $"{a} - {b}"; float sw = Wide(score, 13.5f, true);
-            T(into, 0, mid - 9.5f, 36, g.Minute < 0 ? "" : g.Minute + "'", 13.5f, Grey); into.Add(new Bx { X = 38, Y = mid - 5, W = 10, H = 10, Round = 5, Fill = g.Ours ? f.Us.Ink : f.Them.Ink });
+            T(into, 0, mid - 9.5f, 36, g.Minute < 0 ? "" : g.Minute + "'", 13.5f, Grey); into.Add(new Bx { X = 38, Y = mid - 5, W = 10, H = 10, Round = 6, Fill = g.Ours ? f.Us.Ink : f.Them.Ink });
             var by = g.Ours ? f.Us : f.Them; float room = w - 58 - sw - 8, z = 13.5f; string who = Whose(g.Who, by, room, z); while (z > 11 && Wide(who, z) > room) z -= 0.5f; T(into, 58, mid - z * 0.7f, room, who, z, Ink);
             T(into, w - sw, mid - 9.5f, sw, score, 13.5f, Ink, true, 1); y += rh;
         }
@@ -255,7 +255,7 @@ internal static class LastMatchCard
             var side = i == 0 ? f.Us : f.Them; string n = Head(side); float right = w - (1 - i) * cw, room = i == 1 ? Math.Min(free, cw + cw - 8 - Math.Min(cw - 8, Wide(Head(f.Us), 12))) : free - Math.Max(cw, taken + 8), z = 12;
             if (i == 0 && taken > cw - 8) right = Math.Min(right, w - taken - 8);
             while (z > 10.5f && Wide(n, z) > room) z -= 0.5f; float nw = Wide(n, z);
-            if (nw <= room) T(t, right - nw, y + 2, nw, n, z, Grey, false, 1); else { t.Add(new Bx { X = right - 11, Y = y + 6, W = 10, H = 10, Round = 5, Fill = side.Ink }); nw = 11; }
+            if (nw <= room) T(t, right - nw, y + 2, nw, n, z, Grey, false, 1); else { t.Add(new Bx { X = right - 11, Y = y + 6, W = 10, H = 10, Round = 6, Fill = side.Ink }); nw = 11; }
             if (i == 1) taken = nw;
         }
         y += 25;
@@ -293,14 +293,14 @@ internal static class LastMatchCard
         t.Add(new Bx { W = w, H = ph, Sig = "box", Draw = p =>
         {
             p.Path(new[] { 0.6f, 0.6f, w - 0.6f, 0.6f, w - 0.6f, ph - 0.6f, 0.6f, ph - 0.6f }, Edge, 1, 1.2f, true); p.Path(new[] { m - 20.16f * k, 0, m - 20.16f * k, 16.5f * v, m + 20.16f * k, 16.5f * v, m + 20.16f * k, 0 }, Edge, 1, 1.2f);
-            p.Path(new[] { m - 9.16f * k, 0, m - 9.16f * k, 5.5f * v, m + 9.16f * k, 5.5f * v, m + 9.16f * k, 0 }, Edge, 1, 1.2f); p.Line(m - 3.66f * k, 2, m + 3.66f * k, 2, 0xDFE5EB, 1, 4);
+            p.Path(new[] { m - 9.16f * k, 0, m - 9.16f * k, 5.5f * v, m + 9.16f * k, 5.5f * v, m + 9.16f * k, 0 }, Edge, 1, 1.2f); p.Line(m - 3.66f * k, 2, m + 3.66f * k, 2, Olr.Text, 1, 4);
             var arc = new float[34]; for (int i = 0; i < 17; i++) { float g = -1 + i / 8f, d = MathF.Sqrt(Math.Max(0, 9.15f * 9.15f - 53.4f * g * g)); arc[i * 2] = m + 7.31f * g * k; arc[i * 2 + 1] = (11 + Math.Max(5.5f, d)) * v; } p.Path(arc, Edge, 1, 1.2f);
         } });
         for (int i = 0; i < 13; i++) if (s.N[i] > 0)
         {
             var q = LastMatchPlan.Cells[i]; float cx = (q.X + q.W / 2) * k, cy = (q.Y + q.H / 2) * v, cw = q.W * k; string x = double.IsNaN(s.Xg[i]) ? "" : Xg(s.Xg[i]) + " xG";
             if (i == 12) { T(t, cx - cw / 2, cy - 9, cw, $"Long range: {s.N[i]:0}" + (x == "" ? "" : " \u00B7 " + x), 13, Ink, true, 0); continue; }
-            T(t, cx - cw / 2, cy - (x == "" ? 15 : 24), cw, s.N[i].ToString("0", Inv), 21, White, true, 0); if (x != "") T(t, cx - cw / 2, cy + 6, cw, x, 12.5f, 0xDBE2EA, false, 0);
+            T(t, cx - cw / 2, cy - (x == "" ? 15 : 24), cw, s.N[i].ToString("0", Inv), 21, White, true, 0); if (x != "") T(t, cx - cw / 2, cy + 6, cw, x, 12.5f, Olr.Text, false, 0);
         }
         if (s.Any && s.N.All(n => !(n > 0))) T(t, 0, ph / 2 - 10, w, "No shots", 14, Words, false, 0);
         var u = Tile(page, "key", Pad, y0 + ph + 8, w, 20); T(u, 0, 0, w - 170, "Shots by area. Brighter: higher xG", 13, Grey); T(u, w - 170, 0, 170, f.Theirs ? "Our goal at the top" : "Their goal at the top", 13, Grey, false, 1);
@@ -317,8 +317,8 @@ internal static class LastMatchCard
             if (rows.All(r => double.IsNaN(r.Item2))) return; if (y > 70) { Hr(t, 0, y + 4, w); y += 18; } T(t, 0, y, w, head, 15, Ink, true); y += 30;
             foreach (var (n, v) in rows)
             {
-                if (double.IsNaN(v)) continue; T(t, 0, y, w - 50, n, 13.5f, Quiet); T(t, w - 50, y, 50, N(v), 13.5f, Ink, true, 1); t.Add(new Bx { Y = y + 22, W = w, H = 5, Round = 2.5f, Fill = 0x24303C });
-                float b = R(w * (float)Math.Clamp(v / all, 0, 1)); if (b > 0) t.Add(new Bx { Y = y + 22, W = Math.Max(5, b), H = 5, Round = 2.5f, Fill = f.Side.Ink }); y += 37;
+                if (double.IsNaN(v)) continue; T(t, 0, y, w - 50, n, 13.5f, Quiet); T(t, w - 50, y, 50, N(v), 13.5f, Ink, true, 1); t.Add(new Bx { Y = y + 22, W = w, H = 5, Round = 2, Fill = Olr.Lifted });
+                float b = R(w * (float)Math.Clamp(v / all, 0, 1)); if (b > 0) t.Add(new Bx { Y = y + 22, W = Math.Max(5, b), H = 5, Round = 2, Fill = f.Side.Ink }); y += 37;
             }
         }
         Part("Shot outcome", ("Goals", s.Goals), ("Saved", s.Saved), ("Blocked", s.Blocked), ("Missed", s.Missed)); Part("Shot type", ("Foot", s.Feet), ("Header", s.Head), ("Direct set pieces", s.Direct));

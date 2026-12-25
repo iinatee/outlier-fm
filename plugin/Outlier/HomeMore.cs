@@ -105,7 +105,7 @@ internal static partial class HomePlan
         {
             var o = all[i]; var r = t.Add(new Bx { Y = HeadH + i * rh, W = w, H = rh });
             if (i > 0) Hair(r, 0, 0, w, 0.09f);
-            if (o.State == 2) r.Add(new Bx { X = 17, Y = rh / 2 - 8, W = 16, H = 16, Fill = 0xF0A05A, Round = 8 }); else ReportPlan.Cross(r, 16, rh / 2 - 9, 18, Loss);
+            if (o.State == 2) r.Add(new Bx { X = 17, Y = rh / 2 - 8, W = 16, H = 16, Fill = Olr.Amber, Round = 8 }); else ReportPlan.Cross(r, 16, rh / 2 - 9, 18, Loss);
             ReportPlan.Fit(r, 48, rh / 2 - 21, w - 64, o.Name, 15, White, true);
             string why = Or(o.Why, "Out");
             ReportPlan.Fit(r, 48, rh / 2 + 1, w - 64, o.State == 2 ? $"Doubtful{(o.Why == "" ? "" : ", " + char.ToLowerInvariant(why[0]) + why.Substring(1))}" : char.ToUpperInvariant(why[0]) + why.Substring(1), 13.5f, Soft);
@@ -143,7 +143,7 @@ internal static partial class HomePlan
         }
         if (head == "") return;
         Hair(t, 16, HeadH + h - foot, w - 32, 0.11f);
-        ReportPlan.Fit(t, 16, HeadH + h - foot + 7, w - 32, head, 15, good > 0 ? 0x3DD07Au : good < 0 ? Loss : White, true, 0);
+        ReportPlan.Fit(t, 16, HeadH + h - foot + 7, w - 32, head, 15, good > 0 ? Olr.Good : good < 0 ? Loss : White, true, 0);
         ReportPlan.Fit(t, 16, HeadH + h - foot + 30, w - 32, points.Count > 0 ? points[0] : "", 13.5f, Soft, false, 0);
     }
 
@@ -163,12 +163,12 @@ internal static partial class HomePlan
         double ex = Math.Max(0.1, (x1 - x0) * 0.09), ez = Math.Max(0.1, (z1 - z0) * 0.09); x0 -= ex; x1 += ex; z0 -= ez; z1 += ez;
         float Px(double v) => (float)((v - x0) / (x1 - x0)) * pw; float Py(double v) => (float)((v - z0) / (z1 - z0)) * ph;       // fewer given away: higher
         float ax = Px(mx), ay = Py(mz);
-        t.Add(new Bx { X = l, Y = y0, W = pw, H = ph, Fill = 0x111822, Round = 4 });
+        t.Add(new Bx { X = l, Y = y0, W = pw, H = ph, Fill = Olr.Well, Round = 4 });
         t.Add(new Bx { X = l + ax, Y = y0, W = pw - ax, H = ay, Fill = Win, FillA = 0.07f });
         t.Add(new Bx { X = l, Y = y0 + ay, W = ax, H = ph - ay, Fill = Loss, FillA = 0.07f });
         t.Add(new Bx { X = l + ax, Y = y0, W = 1, H = ph, Fill = Line, FillA = 0.25f }); t.Add(new Bx { X = l, Y = y0 + ay, W = pw, H = 1, Fill = Line, FillA = 0.25f });
-        T(t, l, HeadH + 9, pw / 2, "Low xG, low xG against", 12.5f, Soft); T(t, l + pw / 2, HeadH + 9, pw / 2, "High xG, low xG against", 12.5f, 0x7FD99A, false, 1);
-        T(t, l, y0 + ph + 8, pw / 2, "Low xG, high xG against", 12.5f, 0xF08A8D); T(t, l + pw / 2, y0 + ph + 8, pw / 2, "High xG, high xG against", 12.5f, Soft, false, 1);
+        T(t, l, HeadH + 9, pw / 2, "Low xG, low xG against", 12.5f, Soft); T(t, l + pw / 2, HeadH + 9, pw / 2, "High xG, low xG against", 12.5f, Olr.GoodText, false, 1);
+        T(t, l, y0 + ph + 8, pw / 2, "Low xG, high xG against", 12.5f, Olr.BadText); T(t, l + pw / 2, y0 + ph + 8, pw / 2, "High xG, high xG against", 12.5f, Soft, false, 1);
         foreach (var (r, x, y) in all.OrderBy(a => a.R.Ours))
         {
             float d = r.Ours ? 36 : 24, qx = l + Px(x), qy = y0 + Py(y);
@@ -206,7 +206,7 @@ internal static partial class HomePlan
             if (i > 0) b.Add(new Bx { W = 1, H = h, Fill = Line, FillA = 0.11f });
             const float d = 84; string v = s.Score.ToString(Inv); float vw = Slim(v, 44) + 6, at = (iw - d - 14 - vw) / 2;
             uint ink = Scale.Band(s.Score);
-            Ringed(b, at, 18, d, s.P, i == 0 ? Accent(f.Colour) : 0x46566Au, i == 0 ? 3 : 2);
+            Ringed(b, at, 18, d, s.P, i == 0 ? Accent(f.Colour) : Olr.EdgeStrong, i == 0 ? 3 : 2);
             Big(b, at + d + 14, 29, vw, v, 44, ink);
             Who(b, 6, 112, iw - 12, s.P, 15.5f);
             ReportPlan.Fit(b, 8, 135, iw - 16, s.Pos, 13.5f, Soft, false, 0);
@@ -215,8 +215,8 @@ internal static partial class HomePlan
             {
                 string p = Nth(pct); float nw = Wide(p, 13, true) + 4;
                 ReportPlan.Fit(b, 16, y, iw - 36 - nw, what, 13, Txt); T(b, iw - 16 - nw, y, nw, p, 13, Scale.Band(pct), true, 1);
-                b.Add(new Bx { X = 16, Y = y + 22, W = iw - 32, H = 6, Fill = 0x33404F, Round = 3 });
-                b.Add(new Bx { X = 16, Y = y + 22, W = Math.Max(6, (iw - 32) * pct / 100f), H = 6, Fill = Scale.Band(pct), Round = 3 });
+                b.Add(new Bx { X = 16, Y = y + 22, W = iw - 32, H = 6, Fill = Olr.Picked, Round = 4 });
+                b.Add(new Bx { X = 16, Y = y + 22, W = Math.Max(6, (iw - 32) * pct / 100f), H = 6, Fill = Scale.Band(pct), Round = 4 });
                 y += step;
             }
         }
@@ -242,7 +242,7 @@ internal static partial class HomePlan
         }
     }
 
-    private static uint Shade(int good) => good > 0 ? 0x3DD07Au : good < 0 ? 0xF2B04Au : White;
+    private static uint Shade(int good) => good > 0 ? Olr.Good : good < 0 ? Olr.Amber : White;
     private static void Lines(Bx page, string key, string title, string go, List<HomeLine> lines, Cell c, bool settled)
     {
         var t = TileAt(page, key, c.X, c.Y, c.W, c.H, title, go);
@@ -256,7 +256,7 @@ internal static partial class HomePlan
             float vw = Math.Min(w * 0.6f, Wide(l.Value, 15, true) + 6);
             ReportPlan.Fit(r, 16, rh / 2 - 10.5f, w - vw - 44, l.What, 14.5f, Txt);
             ReportPlan.Fit(r, w - 16 - vw, rh / 2 - 10.5f, vw, l.Value, 15, Shade(l.Good), true, 1);
-            if (l.Go != "") r.Add(new Bx { X = 4, Y = 2, W = w - 8, H = rh - 4, Round = 5, Do = l.Go, Lit = true });
+            if (l.Go != "") r.Add(new Bx { X = 4, Y = 2, W = w - 8, H = rh - 4, Round = 6, Do = l.Go, Lit = true });
         }
     }
 
@@ -275,7 +275,7 @@ internal static partial class HomePlan
             float d = Math.Min(38, rh - 8), vw = Math.Max(Wide(e.When, 14.5f, true), Wide(e.Wage, 13)) + 6;
             r.Add(new Bx { X = 14, Y = (rh - d) / 2, W = d, H = d, Face = e.P });
             Player2(r, 26 + d, rh / 2 - 10.5f, w - d - 58 - vw, e.P, 15);
-            T(r, w - 16 - vw, rh / 2 - 20, vw, e.When, 14.5f, e.Soon ? 0xF2B04A : White, true, 1); T(r, w - 16 - vw, rh / 2 + 1, vw, e.Wage, 13, Soft, false, 1);
+            T(r, w - 16 - vw, rh / 2 - 20, vw, e.When, 14.5f, e.Soon ? Olr.Amber : White, true, 1); T(r, w - 16 - vw, rh / 2 + 1, vw, e.Wage, 13, Soft, false, 1);
         }
     }
 
@@ -288,7 +288,7 @@ internal static partial class HomePlan
         int across = all.Count > 3 ? 3 : all.Count, down = (all.Count + across - 1) / across; float bw = (w - 32 - (across - 1) * 12) / across, bh = Math.Min(104, (h - 28 - (down - 1) * 12) / down), y0 = HeadH + (h - down * bh - (down - 1) * 12) / 2;
         for (int i = 0; i < all.Count; i++)
         {
-            var b = t.Add(new Bx { X = 16 + i % across * (bw + 12), Y = y0 + i / across * (bh + 12), W = bw, H = bh, Fill = 0x1D2733, Round = 6 });
+            var b = t.Add(new Bx { X = 16 + i % across * (bw + 12), Y = y0 + i / across * (bh + 12), W = bw, H = bh, Fill = Olr.Bar, Round = 6 });
             b.Add(new Bx { X = 0, Y = 8, W = 3, H = bh - 16, Fill = Shade(all[i].Good), Round = 1.5f });
             T(b, 18, bh / 2 - 27, bw - 30, all[i].What, 13.5f, Soft);
             ReportPlan.Fit(b, 18, bh / 2 - 3, bw - 30, all[i].Value, 18, Shade(all[i].Good), true);
@@ -314,7 +314,7 @@ internal static partial class HomePlan
             string day = $"{on.Day}/{on.Month}/{on.Year}"; var g = f.Games.FirstOrDefault(q => ClubRead.DayNumber(q.Day) == ClubRead.DayNumber(day)); var d = f.Week.FirstOrDefault(q => q.Date == day);
             bool now = on == today, past = on < today;
             var b = t.Add(new Bx { X = x, Y = y, W = iw, H = ch });
-            if (now) b.Add(new Bx { X = 1, Y = 1, W = iw - 1, H = ch - 1, Fill = Now }); else if (g != null && !past) b.Add(new Bx { X = 1, Y = 1, W = iw - 1, H = ch - 1, Fill = 0x1C2A38 });
+            if (now) b.Add(new Bx { X = 1, Y = 1, W = iw - 1, H = ch - 1, Fill = Now }); else if (g != null && !past) b.Add(new Bx { X = 1, Y = 1, W = iw - 1, H = ch - 1, Fill = Olr.Bar });
             Hair(b, 0, 0, iw, 0.11f); if (i % 7 > 0) b.Add(new Bx { W = 1, H = ch, Fill = Line, FillA = 0.11f });
             T(b, 10, 7, iw - 20, now ? "Today" : on.Day == 1 || i == 0 ? $"{on.Day} {Months[on.Month].Substring(0, 3)}" : on.Day.ToString(Inv), 13.5f, now ? White : past ? Mute : Soft, now);
             if (g != null)
@@ -325,7 +325,7 @@ internal static partial class HomePlan
                 b.Add(new Bx { X = (iw - bd) / 2, Y = by, W = bd, H = bd, Badge = g.Opp });
                 var (n, z) = CompSitePlan.NameFor(g.Opp, iw - 12, 14.5f, true);
                 T(b, 6, by + bd + 13 - z * 0.7f, iw - 12, n, z, White, true, 0);
-                T(b, 6, by + bd + 26, iw - 12, g.Over ? g.Score : g.Time, 14, g.Over ? White : 0xC4D6EA, true, 0);
+                T(b, 6, by + bd + 26, iw - 12, g.Over ? g.Score : g.Time, 14, g.Over ? White : Olr.Second, true, 0);
                 b.Add(new Bx { W = iw, H = ch, TipTitle = g.Opp.Name, Tip = Told(f, g), Card = () => MatchCard(f, g), Do = "go:fixtures", Lit = true });
             }
             else if (d != null)

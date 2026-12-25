@@ -55,7 +55,7 @@ internal sealed class NowHeat
 
 internal sealed class NowSide
 {
-    public Named Team = new(); public uint One = 0xC8D2DE, Two = 0x141B24;     // the shirt he sees and what stands on it
+    public Named Team = new(); public uint One = Olr.Second, Two = Olr.Well;     // the shirt he sees and what stands on it
     public readonly List<NowMan> Men = new(), Rest = new();                   // on the pitch; gone off and on the bench
     public NowNet Net; public readonly NowHeat Heat = new(); public ShotLog Log = new();      // Log: every shot by itself (MatchShots.cs)
     public readonly (int N, double Xg)[] Shots = new (int, double)[LastMatchPlan.Cells.Length]; public readonly bool[] Told = new bool[LastMatchPlan.Cells.Length];      // FM's thirteen places, in that order; Told: FM has answered for it

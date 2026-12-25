@@ -65,14 +65,14 @@ internal static class MatchShapePlan
         for (int i = 0; i < l.Count; i++)
         {
             var m = l[i]; var q = m.M; var sw = swaps.FirstOrDefault(s => s.Off == m); bool off = sw.Off != null, fits = choose && ShapeRule.Fits(picked, m); string id = m.No.ToString(Inv);
-            var r = Row(t, HeadH + Head + i * rh, iw, rh, i, off || picked == m ? 0xF0686Bu : fits ? 0x2FBF71u : null, choose ? $"swap:{m.No}:{picked.No}" : "man:" + q.Id); Pill(r, 14, md, 58, Math.Min(23, rh - 5), Pos(q), Spots.Colour(q.Pos), 12.5f);
+            var r = Row(t, HeadH + Head + i * rh, iw, rh, i, off || picked == m ? Olr.Bad : fits ? Olr.Good : null, choose ? $"swap:{m.No}:{picked.No}" : "man:" + q.Id); Pill(r, 14, md, 58, Math.Min(23, rh - 5), Pos(q), Spots.Colour(q.Pos), 12.5f);
             // with one phase on FM's pitch its table can change only that one's roles
             float high = Math.Min(28, rh - 4); if (m.With != "") Picker(r, RoleX, md, RoleW, high, m.With, f.RolesWith ? "role:1:" + id : null, f.RolesWith); if (m.Without != "") Picker(r, RoleX + RoleW + 6, md, RoleW, high, m.Without, f.RolesWithout ? "role:0:" + id : null, f.RolesWithout);
             float face = Math.Min(28, rh - 3); r.Add(new Bx { X = FaceX, Y = md - face / 2, W = face, H = face, Face = q.P }); r.Add(new Bx { X = NameX, Y = md - 11, W = FaceIcon, H = 22, Icon = q.P });
             var marks = MatchNowPlan.Marks(q); float room = CondX - NameX - 21 - 10 - marks.Sum(k => k.W + 4), z = 14.5f; string name = q.Says; if (Sheet.Wide(name, 10.5f, true) > room) name = Brief(name); while (z > 9 && Sheet.Wide(name, z, true) > room) z -= 0.5f; float nw = Math.Min(room, Sheet.Wide(name, z, true));
             T(r, NameX + 21, md - z * 0.72f, nw + 3, name, z, White, true); float nx = NameX + 27 + nw; foreach (var k in marks) { k.X = nx; k.Y = md - k.H / 2; r.Add(k); nx += k.W + 4; }
             Fitness(r, CondX, md, q.Fit, id + "f"); T(r, MarkX, md - 11, 44, q.Rating > 0 ? q.Rating.ToString("0.0", Inv) : "-", 15.5f, q.Rating > 0 ? RatingInk(q.Rating) : Mute, true, 0).Live = id + "r"; Mood(r, BodyX, rh, SaysX - BodyX - 10, 14, q);
-            var (st, bad) = ShapeRule.Stands(q, all); if (st == "") st = ShapeRule.Fms(m, f); if (off) { st = Swapped("Off for ", sw.On, "Goes off", iw - SaysX - 14); bad = true; } float sr = iw - SaysX - 14; st = ShapeRule.Within(st, sr, 12); ReportPlan.Fit(r, SaysX, md - 10, sr, st == "" ? "-" : st, 14, off ? 0xFF9A9Du : bad ? Amber : st == "" ? Mute : Txt);
+            var (st, bad) = ShapeRule.Stands(q, all); if (st == "") st = ShapeRule.Fms(m, f); if (off) { st = Swapped("Off for ", sw.On, "Goes off", iw - SaysX - 14); bad = true; } float sr = iw - SaysX - 14; st = ShapeRule.Within(st, sr, 12); ReportPlan.Fit(r, SaysX, md - 10, sr, st == "" ? "-" : st, 14, off ? Olr.BadText : bad ? Amber : st == "" ? Mute : Txt);
         }
         return t;
     }
@@ -86,10 +86,10 @@ internal static class MatchShapePlan
         for (int i = 0; i < bench.Count && i < 2 * down; i++)
         {
             var m = bench[i]; var q = m.M; var sw = swaps.FirstOrDefault(s => s.On == m); bool on = sw.On != null, fits = choose && !m.Out && ShapeRule.Fits(m, picked); string id = m.No.ToString(Inv); var r = t.Add(new Bx { X = i / down * cw, Y = HeadH + 3 + i % down * br, W = cw, H = br, Do = choose ? $"swap:{picked.No}:{id}" : "man:" + q.Id, Lit = true });
-            if (on || fits || picked == m) { r.Fill = 0x2FBF71; r.FillA = 0.2f; } else if (i % down % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } if (i >= down) r.Add(new Bx { W = 1, H = br, Fill = Line, FillA = 0.1f });
+            if (on || fits || picked == m) { r.Fill = Olr.Good; r.FillA = 0.2f; } else if (i % down % 2 == 0) { r.Fill = White; r.FillA = 0.022f; } if (i >= down) r.Add(new Bx { W = 1, H = br, Fill = Line, FillA = 0.1f });
             float fd = Math.Min(28, br - 3); r.Add(new Bx { X = 14, Y = md - fd / 2, W = fd, H = fd, Face = q.P }); float nr = q.Hurt ? 128 : 146; Name(r, 50, md - 10, nr, q, 14); if (q.Hurt) ReportPlan.Cross(r, 180, md - 7, 14, Amber); Fitness(r, 200, md, q.Fit, id + "f");
             bool rated = m.Season > 0; T(r, 338, md - 10, 44, rated ? m.Season.ToString("0.00", Inv) : "-", 14, rated ? RatingInk(m.Season) : Mute, true, 1); var (st, bad) = on ? (Swapped("On for ", sw.Off, "Comes on", cw - 408), false) : m.Out ? ("Unavailable", true) : q.Hurt ? ("Injured", true) : (m.Plays, false);
-            ReportPlan.Fit(r, 398, md - 9.5f, cw - 408, ShapeRule.Within(st, cw - 408, 11), 13.5f, on ? 0x6FE0A2u : bad ? Amber : Soft, on);
+            ReportPlan.Fit(r, 398, md - 9.5f, cw - 408, ShapeRule.Within(st, cw - 408, 11), 13.5f, on ? Olr.GoodText : bad ? Amber : Soft, on);
         }
         return t;
     }
@@ -105,9 +105,9 @@ internal static class MatchShapePlan
         float iw = SideW - 2; var l = ShapeRule.Worth(f, h < 690 ? 2 : 3); var t = Tile("worth", w - SideW, 0, SideW, WorthTile(f, h), "Worth a change"); if (l.Count == 0) { T(t, 16, HeadH + WorthH / 2 - 10, iw - 32, !f.Known ? "" : f.Subs == 0 ? "No changes left" : f.Men.Find(m => m.On && m.M.Hurt) is { } hurt ? $"{hurt.M.Says} is injured, no substitutes available" : "No suggestions", 14, Soft); return t; }
         for (int i = 0; i < l.Count; i++)
         {
-            var q = l[i]; var r = t.Add(new Bx { Y = HeadH + i * WorthH, W = iw, H = WorthH }); if (i > 0) Hair(r, 0, 0, iw, 0.09f); HomePlan.Ringed(r, 12, 15, 42, q.Off.M.P, 0xF0686B, 2); Name(r, 60, 16, 106, q.Off.M, 14); ReportPlan.Fit(r, 60, 37, 106, ShapeRule.Within(ShapeRule.Why(q.Off), 106, 11), 12.5f, Soft);
+            var q = l[i]; var r = t.Add(new Bx { Y = HeadH + i * WorthH, W = iw, H = WorthH }); if (i > 0) Hair(r, 0, 0, iw, 0.09f); HomePlan.Ringed(r, 12, 15, 42, q.Off.M.P, Olr.Bad, 2); Name(r, 60, 16, 106, q.Off.M, 14); ReportPlan.Fit(r, 60, 37, 106, ShapeRule.Within(ShapeRule.Why(q.Off), 106, 11), 12.5f, Soft);
             r.Add(new Bx { X = 168, Y = WorthH / 2 - 6, W = 16, H = 12, Sig = ">", Draw = z => { z.Line(0, 6, 14, 6, Soft, 1, 1.6f); z.Path(new[] { 9f, 1.5f, 14f, 6f, 9f, 10.5f }, Soft, 1, 1.6f); } });
-            HomePlan.Ringed(r, 187, 15, 42, q.On.M.P, 0x2FBF71, 2); Name(r, 235, 16, 105, q.On.M, 14); ReportPlan.Fit(r, 235, 37, 105, ShapeRule.Offer(q.On, q.Off), 12.5f, Soft); if (q.Waits) T(r, iw - 74, WorthH / 2 - 9.5f, 62, "Waiting", 13.5f, 0x6FE0A2, true, 0); else MatchDayPlan.Press(r, iw - 76, WorthH / 2 - 16, 62, 32, "Swap", $"swap:{q.Off.No}:{q.On.No}", true);
+            HomePlan.Ringed(r, 187, 15, 42, q.On.M.P, Olr.Good, 2); Name(r, 235, 16, 105, q.On.M, 14); ReportPlan.Fit(r, 235, 37, 105, ShapeRule.Offer(q.On, q.Off), 12.5f, Soft); if (q.Waits) T(r, iw - 74, WorthH / 2 - 9.5f, 62, "Waiting", 13.5f, Olr.GoodText, true, 0); else MatchDayPlan.Press(r, iw - 76, WorthH / 2 - 16, 62, 32, "Swap", $"swap:{q.Off.No}:{q.On.No}", true);
         }
         return t;
     }

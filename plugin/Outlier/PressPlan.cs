@@ -109,7 +109,7 @@ internal static class PressPlan
 {
     internal const float LeastW = 2100, LeastH = 800; internal static bool Fits(float w, float h) => w >= LeastW && h >= LeastH;
     private static readonly float[] Rows = { 158, 158, 130, 190, 191 };
-    private const uint Deep = 0x0D131A, Up = 0x3FC873, Level = 0xC9A33A, Down = 0xEC5A60; private const float LineH = 20;
+    private const uint Deep = Olr.Deep, Up = Olr.Good, Level = Draw, Down = Olr.Bad; private const float LineH = 20;
     internal static readonly string[] Parts = { "lead", "stories", "games", "table", "position", "next" };
 
     internal static Bx Build(PressFacts f, float w, float h)
@@ -149,7 +149,7 @@ internal static class PressPlan
         float hh = (float)Math.Ceiling(hz * (rows == 2 ? 2.7f : 1.4f));
         t.Add(new Bx { X = 18, Y = y, W = tw, H = hh, Text = title, Size = hz, Ink = White, Bold = true, Narrow = true, Wrap = rows == 2 }); y += hh + 4;
         const float bz = 16.5f; int fit = (int)((foot - 8 - y) / (bz * 1.5f)); float pw = Math.Min(tw, 800);
-        if (l.Body != "" && fit > 0) { string s = ReportPlan.Within(l.Body, bz, pw, fit); t.Add(new Bx { X = 18, Y = y, W = pw, H = ReportPlan.High(ReportPlan.Lines(s, bz, pw), bz), Text = s, Size = bz, Ink = 0xC5CED9, Wrap = true }); }
+        if (l.Body != "" && fit > 0) { string s = ReportPlan.Within(l.Body, bz, pw, fit); t.Add(new Bx { X = 18, Y = y, W = pw, H = ReportPlan.High(ReportPlan.Lines(s, bz, pw), bz), Text = s, Size = bz, Ink = Olr.Second, Wrap = true }); }
         const string go = "Read article"; float gw = Wide(go, 14) + 28; MatchGrid.Press(t, iw - 18 - gw, foot, go, "lead", false, 32, gw);
         float fx = 18, fm = foot + 16, right = iw - 18 - gw - 16; foreach (string s in new[] { l.S.Age, PressRule.Kind(l.Tag) }) if (s != "" && fx + MatchGrid.Room(s, 13.5f) < right) { T(t, fx, fm - 9.5f, MatchGrid.Room(s, 13.5f), s, 13.5f, Soft); fx += MatchGrid.Room(s, 13.5f) + 18; }
         if (l.Club.Is && right - fx > 80) { MatchGrid.Crest(t, fx, fm, 18, l.Club); MatchGrid.Club(t, fx + 25, fm, right - fx - 25, l.Club, 13.5f, White); }
@@ -180,7 +180,7 @@ internal static class PressPlan
     {
         if (s.S.Face.Is || !s.S.One.Is || !s.S.Two.Is || double.IsNaN(s.One) || double.IsNaN(s.Two) || s.One < 0 || s.Two < 0) { CompSitePlan.Picture(b, s.S, x, y, w, h); return; }
         var p = b.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Deep, Round = 4 }); float d = Math.Min(26, h * 0.42f), up = h * 0.12f; p.Add(new Bx { X = w / 4 - d / 2, Y = up, W = d, H = d, Badge = s.S.One }); p.Add(new Bx { X = w * 3 / 4 - d / 2, Y = up, W = d, H = d, Badge = s.S.Two });
-        float z = Math.Min(20, h * 0.33f); HomePlan.Big(p, 0, h - z * 1.4f - 1, w, $"{s.One:0} \u2013 {s.Two:0}", z, White, 0);
+        float z = Math.Min(20, h * 0.33f); HomePlan.Big(p, 0, h - z * 1.4f - 1, w, $"{s.One:0} - {s.Two:0}", z, White, 0);
     }
 
     // ---- the day's other matches ------------------------------------------------------------------------------------------------------------------------------------
@@ -198,14 +198,14 @@ internal static class PressPlan
             const float box = 66, crest = 22, gap = 9; float mid = (h - k * LineH - (k > 0 ? 4 : 0)) / 2 + 1, cx = w / 2, name = cx - box / 2 - gap - crest - gap - 12;
             bool won = !g.Played || g.HomeN >= g.AwayN, lost = !g.Played || g.AwayN >= g.HomeN; Club(b, 12, mid, name, g.Home, 15.5f, won ? White : Soft, 1); Club(b, cx + box / 2 + 2 * gap + crest, mid, name, g.Away, 15.5f, lost ? White : Soft);
             MatchGrid.Crest(b, cx - box / 2 - gap - crest, mid, crest, g.Home); MatchGrid.Crest(b, cx + box / 2 + gap, mid, crest, g.Away);
-            var s = b.Add(new Bx { X = cx - box / 2, Y = mid - 13.5f, W = box, H = 27, Fill = Deep, Edge = 0x33425A, Round = 4, Do = g.Played ? "game:" + f.Games.IndexOf(g) : null, Lit = g.Played }); string said = g.Played ? $"{g.HomeN:0} \u2013 {g.AwayN:0}" : g.Time != "" ? g.Time : "v"; HomePlan.Big(s, 0, 0, box - 2, said, 17.5f, White, 0);
+            var s = b.Add(new Bx { X = cx - box / 2, Y = mid - 13.5f, W = box, H = 27, Fill = Deep, Edge = Olr.Action, Round = 4, Do = g.Played ? "game:" + f.Games.IndexOf(g) : null, Lit = g.Played }); string said = g.Played ? $"{g.HomeN:0} - {g.AwayN:0}" : g.Time != "" ? g.Time : "v"; HomePlan.Big(s, 0, 0, box - 2, said, 17.5f, White, 0);
             if (g.Agg != "") T(b, cx - 55, mid + 16, 110, "Agg. " + g.Agg, 12, MatchGrid.Grey, false, 0); float sy = mid + 17 + (g.Agg != "" ? LineH : 0); for (int n = 0; n < k; n++, sy += LineH) { if (n < hs.Count) Scorer(b, 12, sy, name + gap + crest, hs[n], true); if (n < aw.Count) Scorer(b, cx + box / 2 + gap, sy, name + gap + crest, aw[n], false); }
         }
     }
     private static void Scorer(Bx b, float x, float y, float w, (string Who, string When) s, bool right)
     {
         float z = 13, ww = s.When == "" ? 0 : MatchGrid.Room(s.When, z), room = w - ww - 5; string who = s.Who; if (MatchGrid.Room(who, z) > room) who = MatchStage.Brief(who); while (z > 9 && MatchGrid.Room(who, z) > room) { z -= 0.5f; ww = s.When == "" ? 0 : MatchGrid.Room(s.When, z); room = w - ww - 5; } float nw = Math.Min(room, MatchGrid.Room(who, z));
-        float at = right ? x + w - ww - 5 - nw : x; T(b, at, y, nw, who, z, 0xC5CED9); if (ww > 0) T(b, at + nw + 5, y, ww, s.When, z, MatchGrid.Grey);
+        float at = right ? x + w - ww - 5 - nw : x; T(b, at, y, nw, who, z, Olr.Second); if (ww > 0) T(b, at + nw + 5, y, ww, s.When, z, MatchGrid.Grey);
     }
 
     // ---- the table --------------------------------------------------------------------------------------------------------------------------------------------------
@@ -215,18 +215,18 @@ internal static class PressPlan
         var l = PressRule.Ranked(f); var t = Panel(page, "table", at, "League table", null, "all:table"); float iw = at.W - 2, top = MatchGrid.HeadH; if (l.Count == 0) { Nothing(t, at.W, at.H, f, "No table yet"); return; }
         // what the colours at the edge stand for, from the right; those there is no room for are left out
         float right = iw - 12, left = 12 + t.Kids[0].W + 20; foreach (var z in f.Zones.Where(z => z.Name != "" && CompSitePlan.ZoneInk(z.Id) != null && l.Any(r => r.Zone == z.Id)).Reverse()) { float zw = MatchGrid.Room(z.Name, 12.5f); if (right - zw - 9 < left) break; T(t, right - zw, 8, zw, z.Name, 12.5f, MatchGrid.Grey); t.Add(new Bx { X = right - zw - 9, Y = 11, W = 3, H = 12, Fill = CompSitePlan.ZoneInk(z.Id) }); right -= zw + 9 + 12; }
-        string[] heads = { "Pld", "W", "D", "L", "GD", "Pts" }; float[] ws = { 34, 28, 28, 28, 42, 40 }; float end = iw - 12, from = end - ws.Sum(), today = from - 108; const float hh = 24;
+        string[] heads = { "Pld", "W", "D", "L", "GD", "Pts" }; float[] ws = { 34, 28, 28, 28, 42, 40 }; float end = iw - 12, from = end - ws.Sum(), today = from - 114; const float hh = 24;
         T(t, 88, top + 3, 80, "Team", 12.5f, MatchGrid.Grey); T(t, today, top + 3, 70, "Today", 12.5f, MatchGrid.Grey); float x = from; for (int i = 0; i < ws.Length; i++) { T(t, x, top + 3, ws[i], heads[i], 12.5f, MatchGrid.Grey, false, 1); x += ws[i]; }
         float rh = Math.Min(36, (at.H - 2 - top - hh - 2) / l.Count), sz = rh >= 24 ? 14 : 13;
         for (int i = 0; i < l.Count; i++)
         {
-            var r = l[i]; bool us = PressRule.Same(r.Team, f.Us); var b = t.Add(new Bx { Y = top + hh + i * rh, W = iw, H = rh }); if (us) b.Add(new Bx { W = iw, H = rh, Fill = MatchGrid.Own }); b.Add(new Bx { W = iw, H = 1, Fill = 0x1D2733 }); if (CompSitePlan.ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 3, H = rh, Fill = zone }); float mid = rh / 2;
-            T(b, 8, mid - sz * 0.7f, 28, r.Pos > 0 ? r.Pos.ToString(Inv) : "", sz, White, false, 0); int move = r.Move; b.Add(new Bx { X = 42, Y = mid - 5, W = 11, H = 10, Sig = "move" + move, Draw = p => { if (move == 0) p.Rect(2, 4, 7, 2, 0x4A5866, 1); else p.Path(move > 0 ? new[] { 1.5f, 7, 5.5f, 3, 9.5f, 7 } : new[] { 1.5f, 3, 5.5f, 7, 9.5f, 3 }, move > 0 ? Up : Down, 1, 2); } });
-            MatchGrid.Crest(b, 61, mid, Math.Min(19, rh - 3), r.Team); Club(b, 88, mid, today - 88 - 8, r.Team, sz + 0.5f, White).Bold = us; if (us) { var n = b.Kids[^1]; while (n.Size > 10 && Wide(n.Text, n.Size, true) > n.W) n.Size -= 0.5f; }
+            var r = l[i]; bool us = PressRule.Same(r.Team, f.Us); var b = t.Add(new Bx { Y = top + hh + i * rh, W = iw, H = rh }); if (us) b.Add(new Bx { W = iw, H = rh, Fill = UsMark, FillA = UsWash }); b.Add(new Bx { W = iw, H = 1, Fill = Olr.Bar }); if (CompSitePlan.ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 3, H = rh, Fill = zone }); float mid = rh / 2;
+            T(b, 8, mid - sz * 0.7f, 28, r.Pos > 0 ? r.Pos.ToString(Inv) : "", sz, White, false, 0); int move = r.Move; b.Add(new Bx { X = 42, Y = mid - 5, W = 11, H = 10, Sig = "move" + move, Draw = p => { if (move == 0) p.Rect(2, 4, 7, 2, Olr.EdgeStrong, 1); else p.Path(move > 0 ? new[] { 1.5f, 7, 5.5f, 3, 9.5f, 7 } : new[] { 1.5f, 3, 5.5f, 7, 9.5f, 3 }, move > 0 ? Up : Down, 1, 2); } });
+            MatchGrid.Crest(b, 61, mid, Math.Min(19, rh - 3), r.Team); Club(b, 88, mid, today - 88 - 8, r.Team, sz + 0.5f, us ? UsInk : White).Bold = us; if (us) { var n = b.Kids[^1]; while (n.Size > 10 && Wide(n.Text, n.Size, true) > n.W) n.Size -= 0.5f; }
             if (PressRule.Today(f, r.Team) is { } d)
             {
-                var c = b.Add(new Bx { X = today, Y = mid - Math.Min(18, rh - 3) / 2, W = 19, H = Math.Min(18, rh - 3), Fill = d.Own > d.Their ? Up : d.Own < d.Their ? Down : Level, Round = 3 }); T(c, 0, c.H / 2 - 8, 19, d.Own > d.Their ? "W" : d.Own < d.Their ? "L" : "D", 11.5f, 0x0B1016, true, 0);
-                { string score = $"{d.Own:0}\u2013{d.Their:0}"; float cz = 13; while (cz > 10 && Wide(score, cz) > 40) cz -= 0.5f; T(b, today + 25, mid - cz * 0.7f, 40, score, cz, White); } MatchGrid.Crest(b, today + 68, mid, Math.Min(16, rh - 4), d.Opp);
+                float ch = Math.Min(18, rh - 3); Result(b, today, mid - ch / 2, 20, d.Own.CompareTo(d.Their), ch);
+                { string score = $"{d.Own:0} - {d.Their:0}"; float cz = 13; while (cz > 10 && Wide(score, cz) > 42) cz -= 0.5f; T(b, today + 25, mid - cz * 0.7f, 42, score, cz, White); } MatchGrid.Crest(b, today + 75, mid, Math.Min(16, rh - 4), d.Opp);
             }
             else T(b, today, mid - 9, 19, "-", 13, MatchGrid.Nought, false, 0);
             string[] v = { r.Played, r.Won, r.Drawn, r.Lost, r.Diff, r.Points }; x = from; for (int k = 0; k < v.Length; k++) { T(b, x, mid - sz * 0.7f, ws[k], v[k], sz, k == 5 ? White : Soft, k == 5, 1); x += ws[k]; }
@@ -254,7 +254,7 @@ internal static class PressPlan
         Club(t, tx, mid - 11, tw, g.Opp, 16.5f, White); string when = PressRule.When(f); float z = 13.5f; while (z > 11 && MatchGrid.Room(when, z) > tw) z -= 0.5f; T(t, tx, mid + 1, tw, when, z, known ? HomePlan.OnField : Soft);
         var row = f.Table.Find(r => PressRule.Same(r.Team, g.Opp)); float y = at.H - 2 - 2 - 2 * rh; var lines = new List<(string, string, string)>();
         if (row is { Pos: > 0 }) lines.Add(("League position", NowRule.Nth(row.Pos), row.Points == "" ? "" : row.Points == "1" ? "1 point" : row.Points + " points"));
-        if (PressRule.Today(f, g.Opp) is { } today) lines.Add(("Result today", $"{today.Own:0}\u2013{today.Their:0}", $"{(today.Home ? "v" : "at")} {(today.Opp.Brief != "" ? today.Opp.Brief : today.Opp.Name)}"));
+        if (PressRule.Today(f, g.Opp) is { } today) lines.Add(("Result today", $"{today.Own:0} - {today.Their:0}", $"{(today.Home ? "v" : "at")} {(today.Opp.Brief != "" ? today.Opp.Brief : today.Opp.Name)}"));
         if (lines.Count < 2 && PressRule.Dated(g.Day) is { Length: > 0 } day) lines.Add(("Date", day, "")); if (lines.Count < 2 && g.Time != "") lines.Add(("Kick-off", g.Time, ""));
         foreach (var (what, value, note) in lines) { Line(t, iw, y, rh, what, value, note); y += rh; }
     }

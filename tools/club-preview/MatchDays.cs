@@ -90,7 +90,7 @@ internal static class MatchDays
     // Half-time: the score, this match's marks, one gone off for another, the staff's advice taken
     internal static DayFacts Break()
     {
-        var f = After(); f.Score = "0 \u2013 1"; f.Stage = "Half-time"; f.Advice[0].Done = true; f.Against[0] = new Against { P = f.Against[0].P, Said = "Mark tightly, press", Set = true };
+        var f = After(); f.Score = "0 - 1"; f.Stage = "Half-time"; f.Advice[0].Done = true; f.Against[0] = new Against { P = f.Against[0].P, Said = "Mark tightly, press", Set = true };
         var off = f.Us.Eleven[8]; var on = f.Us.Bench[5]; f.Us.Eleven[8] = on; f.Us.Bench.Remove(on); f.Us.Bench.Add(off);
         int i = 0; foreach (var m in f.Us.Eleven) { m.Live = true; m.Rating = 6.4 + i++ % 5 * 0.4; } foreach (var m in f.Us.Bench) { m.Live = true; m.Rating = m == off ? 6.8 : double.NaN; } off.Hurt = true;
         return f;

@@ -284,8 +284,7 @@ internal static class Formations
         var head = Row(box);
         head.style.alignItems = Align.Center;
         head.style.height = 22;
-        var cap = Lbl(head, s.Ip ? "IN POSSESSION · FORMATIONS COMPARED" : "OUT OF POSSESSION · FORMATIONS COMPARED", 11, Muted, true);
-        cap.style.letterSpacing = 1.1f;
+        var cap = KeyFindings.HeadLbl(head, s.Ip ? "Formations in possession" : "Formations out of possession");
         Fill(Lbl(head, "", 1, Muted));
         Lbl(head, $"{ok.Count} rated · {MinMinutes:0}+ min", 11, Muted);
 
@@ -305,11 +304,11 @@ internal static class Formations
         colHead.style.height = 20;
         colHead.style.alignItems = Align.Center;
         colHead.style.borderBottomWidth = 1; colHead.style.borderBottomColor = Line;
-        Cell(colHead, "FORMATION", 0, false, 10.5f, Muted, true).style.flexGrow = 1.1f;
-        Cell(colHead, "MINUTES", 0, false, 10.5f, Muted, true).style.flexGrow = 0.9f;
-        Cell(colHead, sm == null ? "" : sm.Short.ToUpperInvariant(), 0, false, 10.5f, Soft, true).style.flexGrow = 1.4f;
-        Cell(colHead, "SCORE", 54, true, 10.5f, Text, true);
-        for (int ci = 0; ci < colHead.childCount; ci++) { var l = colHead[ci]; if (ci < 3) l.style.flexBasis = 0; l.style.letterSpacing = 0.6f; }
+        Cell(colHead, "Formation", 0, false, Olr.ColSize, Muted, false).style.flexGrow = 1.1f;
+        Cell(colHead, "Minutes", 0, false, Olr.ColSize, Muted, false).style.flexGrow = 0.9f;
+        Cell(colHead, sm == null ? "" : sm.Short, 0, false, Olr.ColSize, Muted, false).style.flexGrow = 1.4f;
+        Cell(colHead, "Score", 54, true, Olr.ColSize, Muted, false);
+        for (int ci = 0; ci < colHead.childCount; ci++) { var l = colHead[ci]; if (ci < 3) l.style.flexBasis = 0; }
 
         foreach (var f in order.Take(shownRows))
         {
@@ -317,7 +316,7 @@ internal static class Formations
             var r = Row(box);
             r.style.height = 24; r.style.flexShrink = 0;
             r.style.alignItems = Align.Center;
-            r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(0x1C2530);
+            r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(Olr.Bar);
             s.RowEls[f.Index] = r;
 
             var nameCell = Row(r);
@@ -329,7 +328,7 @@ internal static class Formations
 
             var minCell = Row(r);
             minCell.style.flexGrow = 0.9f; minCell.style.flexBasis = 0; minCell.style.minWidth = 0; minCell.style.alignItems = Align.Center; minCell.style.paddingLeft = 6; minCell.style.paddingRight = 10;
-            var mt = Slots.Bar(minCell, float.IsNaN(f.Min) ? 0 : f.Min / maxMin, Hex(0x5B6B7E), 5, Track);
+            var mt = Slots.Bar(minCell, float.IsNaN(f.Min) ? 0 : f.Min / maxMin, Hex(Olr.Dim), 5, Track);
             mt.style.flexGrow = 1; mt.style.minWidth = 12;
             var ml = Lbl(minCell, float.IsNaN(f.Min) ? "-" : f.Min.ToString("#,0", CultureInfo.InvariantCulture) + "'", 11.5f, Soft);
             ml.style.width = 50; ml.style.flexShrink = 0; ml.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -339,7 +338,7 @@ internal static class Formations
             float v = sm == null ? float.NaN : sm.Get(f);
             bool has = sm != null && f.Places.TryGetValue(sm.Key, out var place);
             int pl = has ? f.Places[sm.Key] : -1;
-            var col = pl >= 0 ? Band(pl) : Hex(0x3A4656);
+            var col = pl >= 0 ? Band(pl) : Hex(Olr.Edge);
             var vb = Slots.Bar(valCell, float.IsNaN(v) ? 0 : v / maxV, col, 8, Track);
             vb.style.flexGrow = 1; vb.style.minWidth = 12;
             var vl = Lbl(valCell, float.IsNaN(v) ? "-" : v.ToString(sm.Fmt, CultureInfo.InvariantCulture), 12.5f, pl >= 0 ? col : Muted, pl >= 0);
@@ -349,7 +348,7 @@ internal static class Formations
 
             var ff = f;
             Slots.Click(r, () => Select(s, ff.Index), s.Keep);
-            Tip.Hot(r, Color.clear, Hex(0x1D2734), Color.clear, Color.clear);
+            Tip.Hot(r, Color.clear, Hex(Olr.Bar), Color.clear, Color.clear);
             Tip.Add(r, (_, __) => TipFor(s, ff, ms, ranked.Count, ranked.IndexOf(ff)));
         }
         string more = order.Count > shownRows ? $"{order.Count - shownRows} more with fewer minutes. " : "";
@@ -378,8 +377,7 @@ internal static class Formations
         l.style.marginLeft = 6;
         l.style.paddingLeft = 4; l.style.paddingRight = 4; l.style.paddingTop = 1; l.style.paddingBottom = 1;
         KeyFindings.Border(l, 1, new Color(c.r, c.g, c.b, 0.6f));
-        KeyFindings.Radius(l, 3);
-        l.style.letterSpacing = 0.6f;
+        KeyFindings.Radius(l, 4);
     }
 
     private static Tip.Info TipFor(Side s, F f, List<M> ms, int n, int rankFromWorst)

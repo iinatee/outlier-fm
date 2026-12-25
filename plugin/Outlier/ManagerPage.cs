@@ -1262,7 +1262,7 @@ internal static class ManagerPage
 
         public uint Attribute(double v) => Outlier.Scale.Attr((float)v);
         public void Later(VisualElement at, Action make) => Rest.Enqueue((at, make));
-        public void Click(VisualElement at, Action what) { Slots.Click(at, what, _keep); ClubView.Light(_keep, at, Hex(0x9DB9DA, .16f)); }
+        public void Click(VisualElement at, Action what) { Slots.Click(at, what, _keep); ClubView.Light(_keep, at, Hex(Olr.Accent, .16f)); }
 
         public void Badge(VisualElement at, float size, object tag)
         {
@@ -1306,7 +1306,7 @@ internal static class ManagerPage
                 bind?.Bind(ref key);
                 _bound.Add(bind);
                 var text = el.Q("text", (string)null);
-                if (text != null) { text.style.fontSize = 13; text.style.color = Hex(0xD5DCE4); }
+                if (text != null) { text.style.fontSize = 13; text.style.color = Hex(Olr.Second); }
             }
             catch (Exception e) { _noKnown = true; Note("known for: " + Hover.FirstLine(e.Message)); }
         }

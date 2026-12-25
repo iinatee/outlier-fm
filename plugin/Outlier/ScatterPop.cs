@@ -28,7 +28,7 @@ internal static class ScatterPop
     private static bool _chainLogged;
     private static readonly List<VisualElement> Styled = new();
 
-    private static readonly Color Deep = KeyFindings.Hex(0x0F151D, 0.97f), LineC = KeyFindings.LineStrong;
+    private static readonly Color Deep = KeyFindings.Hex(Olr.Well, 0.97f), LineC = KeyFindings.LineStrong;
 
     // From Hover's Tooltip.Visuals.Show postfix, for every tooltip FM shows.
     public static void Shown(Tooltip tip)
@@ -198,7 +198,7 @@ internal static class ScatterPop
         v.style.fontSize = 17;
         var sub = new Label(Tip.Ord(pct) + " percentile") { name = Mark + "-pct" };
         sub.pickingMode = PickingMode.Ignore;
-        sub.style.fontSize = 11.5f;
+        sub.style.fontSize = 11f;
         sub.style.color = col;
         sub.style.marginTop = 1;
         sub.style.paddingLeft = 0; sub.style.marginLeft = 0;

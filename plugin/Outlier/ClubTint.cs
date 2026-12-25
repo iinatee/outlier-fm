@@ -171,7 +171,7 @@ internal static class ClubTint
             uint mark = ClubInk.Lift(c, ClubInk.MarkRatio), ink = ClubInk.Lift(c, ClubInk.InkRatio);
             if (mark != t.MarkRgb || ink != t.InkRgb)
             {
-                t.MarkRgb = mark; t.InkRgb = ink;
+                t.MarkRgb = mark; t.InkRgb = ink; if (t == _ours) { Sheet.UsMark = mark; Sheet.UsInk = ink; }
                 t.Mark = KeyFindings.Hex(mark); t.Ink = KeyFindings.Hex(ink);
                 first = true;
             }

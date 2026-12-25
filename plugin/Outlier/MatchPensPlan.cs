@@ -78,14 +78,14 @@ internal static class MatchPensPlan
             r.Add(new Bx { X = 60, Y = md - fd / 2, W = fd, H = fd, Face = k.Man?.M.P ?? k.P }); if (k.Man != null) Name(r, 118, md - 20, 160, k.Man.M, 15); else Named(r, 118, md - 20, 160, k.Says, 15); ReportPlan.Fit(r, 118, md + 1, 160, PenRule.Where(k), 13, Soft);
             foreach (var (bx, v) in new[] { (290f, k.At.Taking), (396f, k.At.Calm) }) { Bar(r, bx, md, 60, v, 20, Skill(v)); T(r, bx + 64, md - 10.5f, 28, Said(v), 15, Skill(v), true, 1); }
             // only the row up to its buttons opens his match
-            if (k.Man != null) r.Add(new Bx { X = 6, Y = 2, W = iw - 135, H = tr - 4, Round = 5, Do = "man:" + k.Man.M.Id, Lit = true });
+            if (k.Man != null) r.Add(new Bx { X = 6, Y = 2, W = iw - 135, H = tr - 4, Round = 6, Do = "man:" + k.Man.M.Id, Lit = true });
             float at = iw - 14 - 3 * 34 - 2 * 5; for (int b = 0; b < 3; b++)
             {
-                int kind = b; bool can = b == 0 ? i > 0 : b == 1 ? i < f.Takers.Count - 1 : true; var q = r.Add(new Bx { X = at + b * 39, Y = md - 16, W = 34, H = 32, Fill = can ? 0x33475Eu : 0x1E2733, Edge = can ? 0x4A5A6Eu : 0x2C3744, Round = 5, Do = can ? new[] { "up:", "down:", "off:" }[b] + i : null, Lit = can }); uint ink = can ? White : 0x56636F;
+                int kind = b; bool can = b == 0 ? i > 0 : b == 1 ? i < f.Takers.Count - 1 : true; var q = r.Add(new Bx { X = at + b * 39, Y = md - 16, W = 34, H = 32, Fill = can ? Olr.Action : Olr.Bar, Edge = can ? Olr.EdgeStrong : Olr.Rule, Round = 6, Do = can ? new[] { "up:", "down:", "off:" }[b] + i : null, Lit = can }); uint ink = can ? White : Olr.ActionEdge;
                 q.Add(new Bx { X = 9, Y = 8, W = 14, H = 14, Sig = "b" + b + can, Draw = z => { if (kind == 2) { z.Line(2, 2, 12, 12, ink, 1, 1.8f); z.Line(12, 2, 2, 12, ink, 1, 1.8f); } else z.Path(kind == 0 ? new[] { 2f, 10f, 7f, 4f, 12f, 10f } : new[] { 2f, 4f, 7f, 10f, 12f, 4f }, ink, 1, 1.8f); } });
             }
         }
-        float ay = y0 + f.Takers.Count * tr; if (f.Takers.Count > 0) Hair(into, 0, ay, iw, 0.09f); HomePlan.Big(into, 14, ay + md - 19, 34, (f.Takers.Count + 1).ToString(Inv), 27, 0x5D6B7A, 0); T(into, 60, ay + md - 10, 500, "Press Add beside a player, or drag one here", 14, Soft); return t;
+        float ay = y0 + f.Takers.Count * tr; if (f.Takers.Count > 0) Hair(into, 0, ay, iw, 0.09f); HomePlan.Big(into, 14, ay + md - 19, 34, (f.Takers.Count + 1).ToString(Inv), 27, Olr.Dim, 0); T(into, 60, ay + md - 10, 500, "Press Add beside a player, or drag one here", 14, Soft); return t;
     }
 
     private static Bx Rules(PenFacts f, float h)
@@ -94,7 +94,7 @@ internal static class MatchPensPlan
         for (int i = 0; i < 3; i++)
         {
             float y = HeadH + 2 + i * 40; if (i > 0) Hair(t, 14, y, iw - 28, 0.09f); T(t, 16, y + 10, iw - 100, PenRule.Rules[i], 14, Txt); if (f.Rules[i] is not { } on) continue;
-            var q = t.Add(new Bx { X = iw - 60, Y = y + 9, W = 44, H = 22, Fill = on ? 0x3F7BC0u : 0x2A3543, Edge = on ? 0x6F9FD8u : 0x4A5A6E, Round = 11, Do = "rule:" + i, Lit = true }); q.Add(new Bx { X = on ? 23 : 2, Y = 2, W = 16, H = 16, Fill = on ? White : 0x9AA6B5u, Round = 8 });
+            var q = t.Add(new Bx { X = iw - 60, Y = y + 9, W = 44, H = 22, Fill = on ? Olr.Main : Olr.Lifted, Edge = on ? Olr.MainEdge : Olr.EdgeStrong, Round = 11, Do = "rule:" + i, Lit = true }); q.Add(new Bx { X = on ? 23 : 2, Y = 2, W = 16, H = 16, Fill = on ? White : Olr.Soft, Round = 8 });
         }
         return t;
     }
@@ -109,12 +109,12 @@ internal static class MatchPensPlan
         var into = scrolls ? t.Add(new Bx { Y = HeadH + MenHead, W = iw, H = high - 2 - HeadH - MenHead, Scrolls = true, Sig = "men" }) : t; float y0 = scrolls ? 0 : HeadH + MenHead;
         for (int i = 0; i < l.Count; i++)
         {
-            var m = l[i]; var q = m.M; string id = m.No.ToString(Inv); var r = Row(into, y0 + i * rh, iw, rh, i); float fd = Math.Min(28, rh - 3); int place = PenRule.Place(f, m); Pill(r, 14, md, 58, Math.Min(22, rh - 4), m.On ? Pos(q) : "Bench", m.On ? Spots.Colour(q.Pos) : 0x33404F, 12, m.On ? White : Soft);
+            var m = l[i]; var q = m.M; string id = m.No.ToString(Inv); var r = Row(into, y0 + i * rh, iw, rh, i); float fd = Math.Min(28, rh - 3); int place = PenRule.Place(f, m); Pill(r, 14, md, 58, Math.Min(22, rh - 4), m.On ? Pos(q) : "Bench", m.On ? Spots.Colour(q.Pos) : Olr.Picked, 12, m.On ? White : Soft);
             r.Add(new Bx { X = 100, Y = md - fd / 2, W = fd, H = fd, Face = q.P }); r.Add(new Bx { X = 136, Y = md - 11, W = FaceIcon, H = 22, Icon = q.P }); ReportPlan.Fit(r, 157, md - z * 0.7f, pen - 170, Wide(q.P.Name, 10.5f, true) > pen - 170 ? q.Says : q.P.Name == "" ? q.Says : q.P.Name, z, White, true);
             foreach (var (bx, v) in new[] { (pen, m.At.Taking), (calm, m.At.Calm) }) { Bar(r, bx, md, bar, v, 20, Skill(v)); T(r, bx + bar + 6, md - z * 0.7f, 28, Said(v), z + 0.5f, Skill(v), true, 1); }
             T(r, sea, md - z * 0.7f, 100, m.At.Season == "" ? "-" : m.At.Season, z, m.At.Season == "" ? Mute : White); Fitness(r, con, md, q.Fit, id + "f"); MatchShapePlan.Mood(r, mood, rh, iw - 96 - mood, z, q);
-            r.Add(new Bx { X = 6, W = iw - 96, H = rh, Round = 5, Do = "man:" + q.Id, Lit = true });
-            if (place >= 0) T(r, iw - 84, md - z * 0.7f, 70, NowRule.Nth(place + 1), z + 0.5f, 0x9DC3F0, true, 0); else MatchDayPlan.Press(r, iw - 80, md - (rh - 3) / 2, 62, rh - 3, "Add", "add:" + id, false);
+            r.Add(new Bx { X = 6, W = iw - 96, H = rh, Round = 6, Do = "man:" + q.Id, Lit = true });
+            if (place >= 0) T(r, iw - 84, md - z * 0.7f, 70, NowRule.Nth(place + 1), z + 0.5f, Olr.Accent, true, 0); else MatchDayPlan.Press(r, iw - 80, md - (rh - 3) / 2, 62, rh - 3, "Add", "add:" + id, false);
         }
         return t;
     }

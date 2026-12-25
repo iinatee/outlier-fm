@@ -39,7 +39,7 @@ internal static class ScoutingPlan
         foreach (var q in f.Needs)
         {
             var r = Of(q); bool bad = r.Count == 0 && q.State >= 2 && f.FoundIn;
-            var b = t.Add(new Bx { X = at, Y = 50, W = bw, H = bh, Fill = bad ? 0x2A1B22u : 0x1F2935u, Edge = bad ? 0xB5474Eu : 0x313E4Du, Round = 6, Do = "need:" + q.At.Key, Lit = true });
+            var b = t.Add(new Bx { X = at, Y = 50, W = bw, H = bh, Fill = bad ? 0x2A1B22u : Olr.Bar, Edge = bad ? 0xB5474Eu : Olr.Rule, Round = 6, Do = "need:" + q.At.Key, Lit = true });
             Pos(b, 10, 20, q.At);
             if (!double.IsNaN(q.Stars)) Stars(b, bw - 2 - 10 - 72, 20, DealRule.Stars.Halves(q.Stars * 2, q.Stars * 2));
             int room = Math.Max(1, (int)((bw - 22) / 31)), show = r.Count <= room ? r.Count : room - 1;
@@ -48,7 +48,7 @@ internal static class ScoutingPlan
             if (r.Count == 0) T(b, 10, 43.5f, bw - 22, f.FoundIn ? "No reports" : f.Done ? "Not known" : "Reading\u2026", 13, Mute);
             string s = bad ? "Needed, no players found" : q.State == 3 ? "Needed most" : q.State == 2 ? "Needed" : q.State == 1 ? "Could be stronger" : "Well covered";
             if (Wide(s, 13) > bw - 22) s = bad ? "No players found" : s;
-            T(b, 10, bh - 28, bw - 22, s, 13, bad ? Loss : q.State >= 2 ? 0xF0C674u : Soft);
+            T(b, 10, bh - 28, bw - 22, s, 13, bad ? Loss : q.State >= 2 ? Olr.Gold : Soft);
             at += bw + gap;
         }
     }
@@ -58,7 +58,7 @@ internal static class ScoutingPlan
     private static void Focuses(Bx page, Recruiting f, float x, float y, float w, float h)
     {
         var t = Panel(page, "focus", x, y, w, h, "Focuses", null, f.HuntsIn ? f.Hunts.Count : -1);
-        Fm(t, w - 2 - 12 - 150, 9, 150, Do.Focus, f.TeamRef, "Create a Focus", true, 32);
+        Fm(t, w - 2 - 12 - 150, 4, 150, Do.Focus, f.TeamRef, "Create a Focus", true, 28);
         const float top = 52, rh = 62; float iw = w - 2 - Pad * 2;
         // a word on the positions nobody looks for
         var bare = f.Needs.Where(n => n.State >= 2 && Of(n).Count == 0).Take(2).ToList();
@@ -72,14 +72,14 @@ internal static class ScoutingPlan
         {
             var r = into.Add(new Bx { X = ax, Y = at, W = iw, H = rh });
             T(r, 0, 9, iw - 70, q.Name, 14, White, true);
-            T(r, 0, 32, iw - 70, About(q, iw - 70), 13, q.Struggling ? 0xF0C674u : Soft);
+            T(r, 0, 32, iw - 70, About(q, iw - 70), 13, q.Struggling ? Olr.Gold : Soft);
             if (q.Found >= 0) { T(r, iw - 60, 7, 60, q.Found.ToString(Inv), 18, q.Found > 0 ? White : Mute, true, 1); T(r, iw - 60, 33, 60, "found", 12.5f, Soft, false, 1); }
             if (q.Near > 0) { r.TipTitle = q.Name; r.Tip = new() { ("Found", q.Found.ToString(Inv)), ("Nearly fit", q.Near.ToString(Inv)) }; }
             r.Add(new Bx { Y = rh - 1, W = iw, H = 1, Fill = Thin });
             at += rh;
         }
         if (!any) return;
-        var b = t.Add(new Bx { X = Pad, Y = Math.Min(h - 2 - 10 - tip, (ReferenceEquals(into, t) ? at : top + room) + (f.Hunts.Count == 0 ? 56 : 14)), W = iw, H = tip, Fill = 0x1F2935, Edge = 0x313E4D, Round = 6 });
+        var b = t.Add(new Bx { X = Pad, Y = Math.Min(h - 2 - 10 - tip, (ReferenceEquals(into, t) ? at : top + room) + (f.Hunts.Count == 0 ? 56 : 14)), W = iw, H = tip, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 });
         T(b, 14, 10, iw - 30, "No focus is set for a position", 14, Txt, true);
         string who = bare.Count == 2 ? $"{RecruitRule.Aone(bare[0].At.One)} and {RecruitRule.Aone(bare[1].At.One)}" : RecruitRule.Aone(bare[0].At.One);
         b.Add(new Bx { X = 14, Y = 33, W = iw - 30, H = 54, Text = $"You need {who}. A focus on {(bare.Count == 2 ? "each position" : "that position")} sends the scouts after one.", Size = 13, Ink = Soft, Wrap = true });
@@ -109,7 +109,7 @@ internal static class ScoutingPlan
         var all = All(f); int n = all.Count(q => q.P.Grade != ""), without = all.Count - n;
         string sub = all.Count == 0 ? null : without == 0 ? "click a report to compare with your players" : without == 1 ? "and 1 player found without one yet" : $"and {without} players found without one yet";
         var t = Panel(page, "reports", x, y, w, h, "Reports", sub, f.FoundIn ? n : -1);
-        Fm(t, w - 2 - 12 - 180, 9, 180, Do.Range, f.TeamRef, "Edit Scouting Range", false, 32);
+        Fm(t, w - 2 - 12 - 180, 4, 180, Do.Range, f.TeamRef, "Edit Scouting Range", false, 28);
         const float px = 12, top = 78, rh = 38; float iw = w - 2 - px * 2;
         // how long ago, where FM says it; the place among ours, where a club's name keeps its room beside it
         bool days = all.Any(q => q.P.Days >= 0) || all.Count == 0;
@@ -122,7 +122,7 @@ internal static class ScoutingPlan
         Name(0, "Grade", 0); Name(1, "For", -1); Name(2, "Player", -1); Name(3, "Age", 1); Name(4, "Club", -1); Name(5, "Ability", -1); Name(va, "Value", 1); Name(wa, "Wage", 1);
         if (among) Name(6, "Rank in your squad", -1);
         if (days) Name(da, "Report", 1);
-        t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
+        t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
         var unseen = Unseen(f);
         if (all.Count == 0 && unseen.Count == 0)
         {
@@ -158,14 +158,14 @@ internal static class ScoutingPlan
         {
             T(t, px, at + 18, iw, "Players to Scout", 14, White, true);
             T(t, px + Wide("Players to Scout", 14, true) + 12, at + 19, 400, "in your data or on your shortlist, not scouted yet", 13, Soft);
-            t.Add(new Bx { X = px, Y = at + 45, W = iw, H = 1, Fill = 0x3A4757 });
+            t.Add(new Bx { X = px, Y = at + 45, W = iw, H = 1, Fill = Olr.Edge });
             at += 46;
             foreach (var (need, p) in unseen.Take((int)((left - 46) / rh))) Row(need, p);
             return;
         }
         if (all.Count > 5 || left < 80) return;
         var bare = f.Needs.Where(q => q.State >= 1 && Of(q).Count == 0).Take(3).ToList();
-        var b = t.Add(new Bx { X = px, Y = at + 14, W = iw, H = 54, Fill = 0x1F2935, Edge = 0x313E4D, Round = 6 });
+        var b = t.Add(new Bx { X = px, Y = at + 14, W = iw, H = 54, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 });
         T(b, 16, 8, iw - 34, all.Count == 1 ? "Only one so far" : $"Only {RecruitRule.Count(all.Count).ToLowerInvariant()} so far", 14, Txt, true);
         T(b, 16, 28, iw - 34, bare.Count == 0 ? "A focus on a position, or a wider scouting range, brings more." : $"Nobody yet for {string.Join(", ", bare.Select(q => q.At.Title.ToLowerInvariant()))}. A focus on the position, or a wider range, brings more.", 13, Soft);
     }
@@ -187,7 +187,7 @@ internal static class ScoutingPlan
         var c = Columns(iw, 8, 184, 30, 30, -1);
         string[] heads = { "Name", "Abi", "Pot", "Working on" };
         for (int i = 0; i < 4; i++) Label(t, Pad + c[i].X, 55, c[i].W, heads[i], (sbyte)(i is 1 or 2 ? 1 : -1));
-        t.Add(new Bx { X = Pad, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
+        t.Add(new Bx { X = Pad, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
         if (f.Scouts.Count == 0) T(t, Pad, top + 14, iw, f.ScoutsIn ? "You have no scouts" : Wait(f, "Reading your scouts\u2026"), 13.5f, f.ScoutsIn ? Amber : Mute);
         float at = top, ax = Pad; var into = t;
         if (f.Scouts.Count * rh > room) { into = t.Add(new Bx { X = Pad, Y = top, W = iw + 8, H = room, Scrolls = true }); at = 0; ax = 0; }
@@ -203,7 +203,7 @@ internal static class ScoutingPlan
             at += rh;
         }
         if (!money) return;
-        var b = t.Add(new Bx { X = Pad, Y = h - 2 - 12 - mh, W = iw, H = mh, Fill = 0x1F2935, Edge = 0x313E4D, Round = 6 });
+        var b = t.Add(new Bx { X = Pad, Y = h - 2 - 12 - mh, W = iw, H = mh, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 });
         float bw = iw - 2 - 28;
         Head3(b, 14, 9, bw, "The scouting budget");
         double all = p.Scouting + (double.IsNaN(p.ScoutedThisSeason) ? 0 : p.ScoutedThisSeason);

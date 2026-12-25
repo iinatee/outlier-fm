@@ -12,7 +12,7 @@ public class MatchBreakTests
     private void Check(bool ok, string what) { if (!ok) _bad.Add(what); }
     private void Said() => Assert.True(_bad.Count == 0, _bad.Count + ":\n" + string.Join("\n", _bad.Take(14)));
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => new[] { k }.Concat(All(k)));
-    private static BreakFacts Bare(bool over) => new() { Over = over, Score = "0 \u2013 0", Stage = MatchStages.Start() };
+    private static BreakFacts Bare(bool over) => new() { Over = over, Score = "0 - 0", Stage = MatchStages.Start() };
 
     [Fact]
     public void EveryPageStaysInItsBoxesAndItsLinesAreWhole()
@@ -124,7 +124,7 @@ public class MatchBreakTests
     {
         var day = MatchDays.Pages(2258, 883).ToDictionary(p => p.Item1, p => p.Item2); string[] Keys(string of) => day[of].Kids.Select(k => k.Key).ToArray(); List<string> Says(string of) => All(day[of]).Select(k => k.Text).ToList();
         foreach (string of in new[] { "day-t-half", "day-t-full" }) foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }) Assert.Contains(k, Keys(of));
-        foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "table", "next" }) Assert.Contains(k, Keys("day-i-over")); Assert.Contains("After the match, Groningen 0 \u2013 2 Roda JC", Says("day-i-over")); Assert.Contains("Talk reaction", Says("day-i-over")); Assert.DoesNotContain("Talk reaction", Says("day-i-over-left"));
+        foreach (string k in new[] { "mom", "stats", "race", "events", "stand", "table", "next" }) Assert.Contains(k, Keys("day-i-over")); Assert.Contains("After the match, Groningen 0 - 2 Roda JC", Says("day-i-over")); Assert.Contains("Talk reaction", Says("day-i-over")); Assert.DoesNotContain("Talk reaction", Says("day-i-over-left"));
         // the first look at the talk has the match, and the places of all the rest
         Assert.Equal(new[] { "ground", "mom", "stats", "race", "events", "stand", "hshots", "ashots", "people", "others" }, Keys("day-t-half-first"));
     }
@@ -193,7 +193,7 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
     public void TheScoreIsFmsOrTheGoalsThatAreKnown()
     {
         var n = MatchStages.Start().Now; n.Events.Clear(); n.Events.Add(MatchStages.E(8, false, NowKind.Goal, "A")); n.Events.Add(MatchStages.E(20, false, NowKind.Pen, "B")); n.Events.Add(MatchStages.E(30, true, NowKind.Own, "C")); n.Events.Add(MatchStages.E(31, true, NowKind.Missed, "D"));
-        Assert.Equal("3 \u2013 2", BreakRule.Score(3, 2, n)); Assert.Equal("1 \u2013 2", BreakRule.Score(double.NaN, 2, n)); Assert.Equal(new[] { 8, 20, 30 }, BreakRule.Scored(n));
+        Assert.Equal("3 - 2", BreakRule.Score(3, 2, n)); Assert.Equal("1 - 2", BreakRule.Score(double.NaN, 2, n)); Assert.Equal(new[] { 8, 20, 30 }, BreakRule.Scored(n));
     }
 
     [Theory]
@@ -218,7 +218,7 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
             new BreakRule.Other { Home = N("AZ"), Away = N("NEC"), HomeN = 2, AwayN = 1, Final = true }, new BreakRule.Other { Home = N("Groningen"), Away = N("Roda"), HomeN = 0, AwayN = 2, Final = true },
             new BreakRule.Other { Home = N("PSV"), Away = N("Ajax"), Ahead = true, HomeN = 0, AwayN = 0 }, new BreakRule.Other { Home = N("NAC"), Away = N("Twente"), Result = "1 - 1" }, new BreakRule.Other { Home = N("Utrecht"), Away = N("Sparta"), Result = "20:00" }, new BreakRule.Other { Home = N("Heerenveen") },
         }, N("Groningen"), N("Roda"));
-        Assert.Equal(new[] { "AZ 2 \u2013 1 NEC", "NAC 1 \u2013 1 Twente" }, l.Select(o => $"{o.Home.Name} {o.Score} {o.Away.Name}"));
+        Assert.Equal(new[] { "AZ 2 - 1 NEC", "NAC 1 - 1 Twente" }, l.Select(o => $"{o.Home.Name} {o.Score} {o.Away.Name}"));
     }
 
     [Fact]
@@ -245,7 +245,7 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
     public void AMatchDecidedOnPenaltiesSaysSo()
     {
         var f = new BreakFacts { Over = true }; f.Stage.Now = new NowFacts(); f.Now.Minute = 120; f.Now.Home.Team = new Named { Name = "FC Groningen", Brief = "Groningen" }; f.Now.Away.Team = new Named { Name = "Roda JC Kerkrade", Brief = "Roda JC" };
-        Assert.Equal("After extra time", f.Called); f.Pens = (2, 4); Assert.Equal($"After extra time, {f.Now.Away.Short} won 4 \u2013 2 on penalties", f.Called); f.Pens = (0, 0); Assert.Equal("After extra time", f.Called);
+        Assert.Equal("After extra time", f.Called); f.Pens = (2, 4); Assert.Equal($"After extra time, {f.Now.Away.Short} won 4 - 2 on penalties", f.Called); f.Pens = (0, 0); Assert.Equal("After extra time", f.Called);
         f.Now.Minute = 94; f.Pens = null; Assert.Equal("Full time", f.Called);
     }
 }

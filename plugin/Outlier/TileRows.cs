@@ -659,7 +659,7 @@ internal static class TileRows
                 var l = new VisualElement { name = "olr-dh-line", pickingMode = PickingMode.Ignore };
                 var st = l.style;
                 st.position = Position.Absolute; st.left = 0f; st.right = 0f; st.height = 1f;
-                st.backgroundColor = KeyFindings.Hex(0x2F3B4A);
+                st.backgroundColor = KeyFindings.Hex(Olr.Rule);
                 s.Lines.Add(l);
             }
             var line = s.Lines[rows];

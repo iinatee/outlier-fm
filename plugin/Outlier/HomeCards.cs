@@ -11,7 +11,7 @@ namespace Outlier;
 internal static partial class HomePlan
 {
     private const float CardPad = 16;
-    private const uint CardFill = 0x121A23, CardEdge = 0x56687D;
+    private const uint CardFill = Olr.Well, CardEdge = Olr.ActionEdge;
 
     private static Bx CardOf(float w) => new() { Key = "card", W = w, Fill = CardFill, Edge = CardEdge, Round = 8 };
     private static Bx Closed(Bx c, float y) { c.H = R(y) + 2; return c; }
@@ -117,7 +117,7 @@ internal static partial class HomePlan
         float y = Headed(c, "Unavailable", s.Team.Is && Wide(s.Team.Name, 13) < w - 160 ? s.Team.Name : "");
         foreach (var o in all.Take(10))
         {
-            if (o.State == 2) c.Add(new Bx { X = CardPad + 1, Y = y + 3, W = 14, H = 14, Fill = 0xF0A05A, Round = 7 }); else ReportPlan.Cross(c, CardPad, y + 2, 16, Loss);
+            if (o.State == 2) c.Add(new Bx { X = CardPad + 1, Y = y + 3, W = 14, H = 14, Fill = Olr.Amber, Round = 7 }); else ReportPlan.Cross(c, CardPad, y + 2, 16, Loss);
             y = Say(c, y, o.Name, 14.5f, White, true, -1, CardPad + 28);
             y = Say(c, y - 1, Why(o), 13.5f, Soft, false, -1, CardPad + 28) + 7;
         }
@@ -131,11 +131,11 @@ internal static partial class HomePlan
     {
         float w = Room(270, 440, new[] { Wide(who.Name, 16, true) + 70, Wide(said, 14) + 70, Wide(note, 13.5f) + 70 });
         var c = CardOf(w);
-        c.Add(new Bx { X = CardPad, Y = 14, W = 54, H = 54, Fill = 0x2B3440, Round = 27 });
+        c.Add(new Bx { X = CardPad, Y = 14, W = 54, H = 54, Fill = Olr.Lifted, Round = 27 });
         c.Add(new Bx { X = CardPad, Y = 14, W = 54, H = 54, Face = who });
         float y = Say(c, note == "" ? 18 : 12, who.Name, 16, White, true, -1, CardPad + 68);
         y = Say(c, y, said, 14, Txt, false, -1, CardPad + 68);
-        y = Say(c, y, note, 13.5f, 0xF08A8D, false, -1, CardPad + 68);
+        y = Say(c, y, note, 13.5f, Olr.BadText, false, -1, CardPad + 68);
         return Closed(c, Math.Max(y + 8, 82));
     }
 
@@ -173,8 +173,8 @@ internal static partial class HomePlan
         var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name);
         var c = CardOf(400);
         float y = Headed(c, "Data Hub");
-        if (head != "") y = Say(c, y, head, 15, good > 0 ? 0x3DD07Au : good < 0 ? Loss : White, true) + 4;
-        foreach (string p in points.Take(5)) { c.Add(new Bx { X = CardPad, Y = y + 7, W = 5, H = 5, Fill = 0x9DB9DA, Round = 2.5f }); y = Say(c, y, p, 13.5f, Txt, false, -1, CardPad + 15) + 4; }
+        if (head != "") y = Say(c, y, head, 15, good > 0 ? Olr.Good : good < 0 ? Loss : White, true) + 4;
+        foreach (string p in points.Take(5)) { c.Add(new Bx { X = CardPad, Y = y + 7, W = 5, H = 5, Fill = Olr.Accent, Round = 2 }); y = Say(c, y, p, 13.5f, Txt, false, -1, CardPad + 15) + 4; }
         if (head == "" && points.Count == 0) y = Say(c, y, "Team performance against the league", 14, Soft) + 4;
         return Closed(c, y + 6);
     }

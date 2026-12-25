@@ -24,7 +24,7 @@ internal static class EditSearch
 {
     private const string Switch = "OlrAttributesSwitch", Page = "OlrEditSearch";
     private const float Every = 0.1f, After = 0.3f, Patience = 4f, AskMs = 1.5f;
-    private static readonly Color Clear = new(0, 0, 0, 0), Mark = Hex(0x8FB4DE), White = new(1, 1, 1, 0.10f);
+    private static readonly Color Clear = new(0, 0, 0, 0), Mark = Hex(Olr.Accent), White = new(1, 1, 1, 0.10f);
 
     private sealed class Field { public SIDropdown Of; public VisualElement Any; public int Was = -1; }
     private sealed class List_ { public StreamedListView Of; public VisualElement None; public int Was = -1; }

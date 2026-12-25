@@ -50,7 +50,7 @@ internal static class StartNotes
         return new StartNote
         {
             Club = G("club"), Id = G("id"), Date = DayOf(G("date")), Place = G("place"), League = G("league"), Last = M("last."), Next = M("next."),
-            Colour = uint.TryParse(G("colour"), NumberStyles.HexNumber, Inv, out uint c) ? c & 0xFFFFFF : null,
+            Colour = uint.TryParse(G("colour"), NumberStyles.HexNumber, Inv, out uint c) ? c & Olr.White : null,
             Form = G("form").Split(',').Select(s => int.TryParse(s, NumberStyles.Integer, Inv, out int x) && x is >= -1 and <= 1 ? x : 2).Where(x => x != 2).ToList(),
         };
     }
@@ -111,7 +111,7 @@ internal static class StartNotes
     internal static string NextHead(StartNote n) => DayText(n.Next.Date) is { Length: > 0 } d ? "Next match, " + d : "Next match";
     internal static string NextLine(StartNote n) => n.Next.Opp + (n.Next.Neutral ? "" : n.Next.Home ? ", home" : ", away");
     internal static string NextMore(StartNote n) => string.Join(", ", new[] { DayText(n.Next.Date), n.Next.Time, n.Next.Comp }.Where(s => s != ""));
-    internal static string LastLine(StartNote n) => $"{n.Last.Opp} {n.Last.Score.Replace(" - ", " \u2013 ")}".Trim();
+    internal static string LastLine(StartNote n) => $"{n.Last.Opp} {n.Last.Score}".Trim();
 
     // The club's name as large as its place beside the next match takes it: FM's narrow face is just under half as wide as it is high
     internal static float NameSize(string club, float screen) => Math.Clamp((float)Math.Floor(0.42f * screen / (0.45f * Math.Max(1, club.Length))), 60, 108);
@@ -129,7 +129,7 @@ internal static class StartNotes
     internal static float LineSize(string line, float screen) => Math.Clamp((float)Math.Floor(0.27f * screen / (0.41f * Math.Max(1, line.Length))), 41, 81);
 
     // Black or white on the club's colour: the one that is read more easily, white where both are
-    internal static uint InkOn(uint c) { const uint dark = 0x14130A; double w = ClubInk.Contrast(0xFFFFFF, c); return w >= 4.5 || w >= ClubInk.Contrast(dark, c) ? 0xFFFFFF : dark; }
+    internal static uint InkOn(uint c) { const uint dark = 0x14130A; double w = ClubInk.Contrast(Olr.White, c); return w >= 4.5 || w >= ClubInk.Contrast(dark, c) ? Olr.White : dark; }
 
     // ---- the files
     internal static string Slug(string s)

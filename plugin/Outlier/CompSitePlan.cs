@@ -69,8 +69,7 @@ internal sealed class CompFacts
 internal static class CompSitePlan
 {
     internal const float MinW = 1980, MinH = 760, Gap = 12, Side = 16, BannerH = 104, Foot = 8;
-    internal const uint OurTeam = 0xEE6A35, OurMan = 0xF2E30F;
-    private const uint Down = 0xF08A8D;
+    private const uint Down = Olr.BadText;
     internal const int OneTable = 24;          // more teams than this stand in two halves
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
     // What Outlier's page can say: a table of up to 64, or ties
@@ -101,7 +100,7 @@ internal static class CompSitePlan
         return page;
     }
     // A way on to one of FM's pages, where FM's own link to it is there. Returns the right edge for the next
-    private static float Go(Bx t, float right, CompFacts f, string text, string to) => f.Links.Contains(to) ? Tab(t, right, text, false, "go:" + to, OurMan) : right;
+    private static float Go(Bx t, float right, CompFacts f, string text, string to) => f.Links.Contains(to) ? Tab(t, right, text, false, "go:" + to, Olr.Accent) : right;
     internal static float Whole(float v) => (float)Math.Round(v);
 
     // ---- words that are never cut --------------------------------------------------------------------------------------------------------
@@ -122,7 +121,7 @@ internal static class CompSitePlan
     {
         if (!n.Is) return;
         var (s, z) = NameFor(n, w, size, ours || bold);
-        T(p, x, mid - z * 0.7f, w, s, z, ours ? OurTeam : ink, ours || bold, align, n);
+        T(p, x, mid - z * 0.7f, w, s, z, ours ? UsInk : ink, ours || bold, align, n);
     }
     internal static Bx At(Bx p, float x, float mid, float w, string s, float size, uint ink = Txt, bool bold = false, sbyte align = -1)
     {
@@ -165,7 +164,7 @@ internal static class CompSitePlan
         {
             bool flag = f.Place.Ref != null && f.Place.Kind == 3;
             if (flag) b.Add(new Bx { X = 120, Y = 63, W = 20, H = 20, Badge = f.Place });
-            At(b, flag ? 148 : 120, 73, nw - (flag ? 28 : 0), f.Place.Name, 13.5f, 0xD6DBE1);
+            At(b, flag ? 148 : 120, 73, nw - (flag ? 28 : 0), f.Place.Name, 13.5f, Olr.Second);
         }
         float at = 120 + nw + 32, free = w - 24 - at;
         var facts = new List<(string What, string Text, Named Badge, float W)>();
@@ -181,7 +180,7 @@ internal static class CompSitePlan
         foreach (var (what, text, badge, fw) in facts)
         {
             b.Add(new Bx { X = at, Y = 29, W = 1, H = 46, Fill = Line, FillA = 0.14f });
-            T(b, at + 25, 28, fw - 28, what, 12.5f, 0xB6C0CC);
+            T(b, at + 25, 28, fw - 28, what, 12.5f, Olr.Soft);
             float tx = at + 25;
             if (badge != null) { b.Add(new Bx { X = tx, Y = 50, W = 22, H = 22, Badge = badge }); tx += 30; }
             T(b, tx, 50, at + fw - 3 - tx, text, 15, f.IsUs(badge ?? new()) ? White : Txt, true, -1, badge);
@@ -221,7 +220,7 @@ internal static class CompSitePlan
         {
             var r = rows[i];
             var b = t.Add(new Bx { X = x0 + (x0 > 0 ? 1 : 0), Y = y + 26 + i * row, W = w - (x0 > 0 ? 1 : 0), H = row });
-            if (r.Ours) { b.Fill = OurTeam; b.FillA = 0.12f; }
+            if (r.Ours) { b.Fill = UsMark; b.FillA = UsWash; }
             if (i > 0) Hair(b, 0, 0, b.W, 0.06f);
             if (ZoneInk(r.Zone) is { } zone) b.Add(new Bx { W = 4, H = row, Fill = zone });
             float mid = row / 2;
@@ -231,7 +230,7 @@ internal static class CompSitePlan
             Club(b, nx, mid, nw - 4, r.Team, z, r.Ours);
             string[] v = brief ? new[] { r.Played, r.Won, r.Drawn, r.Lost, r.Diff, r.Points } : new[] { r.Played, r.Won, r.Drawn, r.Lost, r.For, r.Against, r.Diff, r.Points };
             float at = w - pad - (x0 > 0 ? 1 : 0);
-            for (int c = cols.Length - 1; c >= 0; at -= cols[c--]) { bool last = c == cols.Length - 1; if (v[c] != "") At(b, at - cols[c], mid, cols[c], v[c], z, last ? White : 0xC9D2DC, last, 1); }
+            for (int c = cols.Length - 1; c >= 0; at -= cols[c--]) { bool last = c == cols.Length - 1; if (v[c] != "") At(b, at - cols[c], mid, cols[c], v[c], z, last ? White : Olr.Second, last, 1); }
         }
     }
 
@@ -325,7 +324,7 @@ internal static class CompSitePlan
             while (z > 11.5f && Wide(l.Who.Name, z, l.Ours) > room - 6) z -= 0.5f;
             string s = Fitted(l.Who.Name, room, z, l.Ours);
             while (z > 8 && Wide(s, z, l.Ours) > room - 6) z -= 0.5f;
-            Player(b, at, mid, nw, l.Who, 24, z, l.Ours, l.Ours ? OurMan : Txt);
+            Player(b, at, mid, nw, l.Who, 24, z, l.Ours, l.Ours ? UsInk : Txt);
         }
     }
 
@@ -421,7 +420,7 @@ internal static class CompSitePlan
             var b = t.Add(new Bx { X = 6 + i * rw, Y = HeadH, W = rw, H = strip, Do = me ? null : $"round:{from + i}", Lit = !me });
             if (me) { b.Fill = Head; b.FillA = 0.07f; b.Add(new Bx { Y = strip - 3, W = rw, H = 3, Fill = 0xE9C31B }); }
             Words(b, 14, 20, rw - 20, r.Name, 13.5f, me ? White : Soft, true);
-            Words(b, 14, 40, rw - 20, About(r), 12, me ? 0xC9D2DC : Mute);
+            Words(b, 14, 40, rw - 20, About(r), 12, me ? Olr.Second : Mute);
         }
         Hair(t, 0, HeadH + strip, iw, 0.12f);
         var now = f.Rounds[on];
@@ -467,10 +466,10 @@ internal static class CompSitePlan
 
     private static void Tie(Bx b, CompTie q, float w, float h, bool tight)
     {
-        if (q.Ours) { b.Fill = OurTeam; b.FillA = 0.12f; }
+        if (q.Ours) { b.Fill = UsMark; b.FillA = UsWash; }
         float mid = h / 2, bw = tight ? 62 : 78, bh = Math.Min(46, h - 8), crest = tight ? Math.Min(24, h - 10) : Math.Min(34, h - 12), gap = tight ? 6 : 10, pad = tight ? 8 : 12;
         float side = (w - bw) / 2 - crest - 2 * gap - pad, z = tight ? 12.5f : 14;
-        var m = b.Add(new Bx { X = (w - bw) / 2, Y = mid - bh / 2, W = bw, H = bh, Fill = Bar, Edge = Edge, Round = 5 });
+        var m = b.Add(new Bx { X = (w - bw) / 2, Y = mid - bh / 2, W = bw, H = bh, Fill = Bar, Edge = Edge, Round = 6 });
         bool under = q.Under != "" && bh >= 34;
         At(m, 2, under ? bh / 2 - 9 : bh / 2 - 1, bw - 6, Or(q.Main), 14, White, true, 0);
         if (under) At(m, 2, bh / 2 + 9, bw - 6, q.Under, 11, Soft, false, 0);
@@ -491,8 +490,8 @@ internal static class CompSitePlan
     private static void Deals(Bx page, CompFacts f, float x, float y, float w, float h)
     {
         var t = TileAt(page, "deals", x, y, w, h, "Transfers");
-        float right = Tab(t, w - 8, "Managers", f.ShowBosses, "tab:bosses", OurMan);
-        Tab(t, right, "Clubs", !f.ShowBosses, "tab:clubs", OurMan);
+        float right = Tab(t, w - 8, "Managers", f.ShowBosses, "tab:bosses", Olr.Accent);
+        Tab(t, right, "Clubs", !f.ShowBosses, "tab:clubs", Olr.Accent);
         float iw = w - 2;
         if (f.ShowBosses) { Bosses(t, f, w, h); return; }
         // the window in four figures
@@ -522,8 +521,8 @@ internal static class CompSitePlan
             float mid = row / 2, ew = iw - 28;
             Badge(b, 0, mid, 20, r.Team);
             Club(b, 28, mid, ew - 28 - net - 2 * num, r.Team, 13, r.Ours);
-            At(b, ew - net - 2 * num, mid, num, r.In < 0 ? "-" : r.In.ToString(Inv), 13, 0xC9D2DC, false, 1);
-            At(b, ew - net - num, mid, num, r.Out < 0 ? "-" : r.Out.ToString(Inv), 13, 0xC9D2DC, false, 1);
+            At(b, ew - net - 2 * num, mid, num, r.In < 0 ? "-" : r.In.ToString(Inv), 13, Olr.Second, false, 1);
+            At(b, ew - net - num, mid, num, r.Out < 0 ? "-" : r.Out.ToString(Inv), 13, Olr.Second, false, 1);
             At(b, ew - net, mid, net, Or(r.NetSaid), 13, r.Net < 0 ? Down : Txt, true, 1);
         }
     }
@@ -553,7 +552,7 @@ internal static class CompSitePlan
             while (z > 8 && Wide(s, z, true) > nw) z -= 0.5f;
             T(b, 38, mid - 10 - z * 0.7f, nw, s, z, Txt, true, -1, who);
             string more = r.New.Is ? r.Old.Is ? $"{Short(r.Team)}, in place of {ManagerPlan.Short(r.Old.Name, 1)}" : $"to {Short(r.Team)}" : $"left {Short(r.Team)}";
-            At(b, 38, mid + 10, nw + day, more, 12, r.Ours ? OurTeam : Soft);
+            At(b, 38, mid + 10, nw + day, more, 12, r.Ours ? UsInk : Soft);
             At(b, ew - day, mid - 10, day, r.Day, 12, Mute, false, 1);
         }
     }
@@ -627,7 +626,7 @@ internal static class CompSitePlan
     // Who the story is about, on their colour
     internal static void Picture(Bx b, CompStory s, float x, float y, float w, float h)
     {
-        var p = b.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = s.Colour is { } c ? Mix(Tile, c, 0.62) : 0x313B48, Round = 5 });
+        var p = b.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = s.Colour is { } c ? Mix(Tile, c, 0.62) : Olr.Rule, Round = 6 });
         float d = Math.Min(w, h);
         if (s.Face.Is) { float q = d * 0.84f; p.Add(new Bx { X = (w - q) / 2, Y = (h - q) / 2, W = q, H = q, Face = s.Face }); }
         else if (s.Two.Is && s.One.Is)

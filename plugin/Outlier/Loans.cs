@@ -352,8 +352,7 @@ internal static class Loans
         }
         Label Caption(VisualElement parent, string t)
         {
-            var l = Lbl(parent, t, 10.5f, Muted, true);
-            l.style.letterSpacing = 1.2f; l.style.marginBottom = 4;
+            var l = HeadLbl(parent, t); l.style.marginBottom = 4;
             return l;
         }
 
@@ -380,7 +379,7 @@ internal static class Loans
         }
         var share = Row(colA);
         share.style.height = 6; share.style.marginTop = 6; share.style.marginRight = 4;
-        KeyFindings.Radius(share, 3);
+        KeyFindings.Radius(share, 4);
         share.style.overflow = Overflow.Hidden;
         share.style.backgroundColor = Track;
         foreach (var st in statuses)
@@ -434,7 +433,7 @@ internal static class Loans
                 tag.style.alignItems = Align.Center;
                 tag.style.marginRight = 6; tag.style.marginTop = 2; tag.style.marginBottom = 2;
                 tag.style.paddingLeft = 8; tag.style.paddingRight = 8; tag.style.height = 22;
-                tag.style.backgroundColor = Hex(0x1A222D);
+                tag.style.backgroundColor = Hex(Olr.Bar);
                 KeyFindings.Border(tag, 1, new Color(c.r, c.g, c.b, 0.55f));
                 KeyFindings.Radius(tag, 4);
                 var who = p;
@@ -521,15 +520,13 @@ internal static class Loans
 
         var top = Row(box);
         top.style.alignItems = Align.Center;
-        var cap = Lbl(top, "LOAN STATUS", 11, Muted, true);
-        cap.style.letterSpacing = 1.2f;
+        var cap = HeadLbl(top, "LOAN STATUS");
         Fill(Lbl(top, "", 1, Muted));
         var pill = Lbl(top, st.ToUpperInvariant(), 11, sc, true);
         pill.style.paddingLeft = 8; pill.style.paddingRight = 8; pill.style.paddingTop = 2; pill.style.paddingBottom = 2;
         pill.style.backgroundColor = new Color(sc.r, sc.g, sc.b, 0.14f);
         KeyFindings.Border(pill, 1, new Color(sc.r, sc.g, sc.b, 0.6f));
         KeyFindings.Radius(pill, 4);
-        pill.style.letterSpacing = 0.8f;
 
         var why = Lbl(box, Reason(p), 12, Soft);
         why.style.whiteSpace = WhiteSpace.Normal;
@@ -544,7 +541,7 @@ internal static class Loans
 
         // Playing time: agreed vs actual on FM's ladder.
         Section(box, "PLAYING TIME");
-        Ladder2(box, "Agreed", p.Agreed, p.AgreedLv, Hex(0x5B6B7E));
+        Ladder2(box, "Agreed", p.Agreed, p.AgreedLv, Hex(Olr.Dim));
         Ladder2(box, "Actual", p.Actual, p.ActualLv, p.ActualLv > 0 ? sc : Muted);
 
         // Rating: loan average, last five and trend, then the division percentile.
@@ -618,10 +615,9 @@ internal static class Loans
 
     private static void Section(VisualElement box, string t)
     {
-        var l = Lbl(box, t, 10.5f, Muted, true);
-        l.style.letterSpacing = 1f;
+        var l = HeadLbl(box, t);
         l.style.marginTop = 10; l.style.marginBottom = 5; l.style.paddingTop = 8;
-        l.style.borderTopWidth = 1; l.style.borderTopColor = Hex(0x1F2935);
+        l.style.borderTopWidth = 1; l.style.borderTopColor = Hex(Olr.Bar);
     }
 
     private static void Ladder2(VisualElement box, string label, string text, int lv, Color c)

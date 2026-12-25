@@ -73,7 +73,7 @@ internal static class MatchOutPlan
         string big = (title ?? "").ToUpperInvariant(); float z = 17; while (z > 12 && HomePlan.Slim(big, z) + 4 > room) z -= 0.5f; float tw = HomePlan.Slim(big, z) + 4;
         if (big != "") t.Add(new Bx { X = Side, Y = mid - 11.5f, W = tw, H = 23, Text = big, Size = z, Ink = MatchGrid.Title, Bold = true, Narrow = true, Mid = true });
         if (!string.IsNullOrEmpty(who) && who != title && Wide(who, 14) + 4 <= room - tw - 12) T(t, Side + (big != "" ? tw + 12 : 0), mid - 9.8f, Wide(who, 14) + 4, who, 14, MatchGrid.Ink);
-        var b = t.Add(new Bx { X = x, Y = y, W = bw, H = bh, Fill = 0x1F2B39, Edge = 0x42556B, Round = 4, Do = "close", Lit = true, Hot = 0x2A3A4D });
+        var b = t.Add(new Bx { X = x, Y = y, W = bw, H = bh, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, Hot = Olr.Rule });
         b.Add(new Bx { X = 13, Y = bh / 2 - 6, W = 10, H = 10, Draw = p => { p.Path(new[] { 1f, 1f, 9f, 9f }, MatchGrid.Ink, 1, 1.6f); p.Path(new[] { 9f, 1f, 1f, 9f }, MatchGrid.Ink, 1, 1.6f); } }); T(b, 31, bh / 2 - 10.8f, bw - 35, "Close", 14, MatchGrid.Ink); return page;
     }
 }

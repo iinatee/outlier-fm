@@ -152,7 +152,7 @@ internal static class FeedbackRule
     }
     // In the colours Nathan has chosen for percentages: F and E the lowest, B's the first of the good ones, A and A+ the highest
     private static readonly int[] StepOf = { 0, 0, 0, 1, 2, 3, 3, 5, 5, 5, 6, 7, 7 };
-    internal static uint Ink(int grade) => grade is > 0 and < 13 ? Scale.Percentiles.At(StepOf[grade]) : 0x5A6878;
+    internal static uint Ink(int grade) => grade is > 0 and < 13 ? Scale.Percentiles.At(StepOf[grade]) : Olr.Dim;
 
     // What a tab is drawn from before FM has said anything
     internal static FeedbackFacts Unsaid(Fb t)

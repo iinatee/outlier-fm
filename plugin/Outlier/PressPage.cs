@@ -141,7 +141,7 @@ internal static class PressPage
     {
         var r = _r = new Reading { Fixture = fixture, From = now, Ours = ClubOurs.Team }; var a = r.A; var f = r.F; f.Cup = p.Cup == true;
         a.At = ClubAsk.PlaceOf(ClubOurs.Club, r.Ours, null, true, null, ("fixture", fixture), ("number", TypedValue.Create(0)));
-        if (_kept is { } k) { f.Home = k.Stage.Home; f.Away = k.Stage.Away; f.Score = k.Score; f.Comp = k.Stage.League; if (k.Pens is { } q) f.Pens = $"Penalties {q.Home} \u2013 {q.Away}"; }
+        if (_kept is { } k) { f.Home = k.Stage.Home; f.Away = k.Stage.Away; f.Score = k.Score; f.Comp = k.Stage.League; if (k.Pens is { } q) f.Pens = $"Penalties {q.Home} - {q.Away}"; }
         else foreach (bool home in new[] { true, false }) { var s = home ? f.Home : f.Away; string side = home ? "HomeTeam" : "AwayTeam"; a.Named(fixture, side, s.Team); a.Text(fixture, side + ".ShortName", x => s.Team.Brief = x, false); a.Ask(fixture, side + ".KitHome.BackgroundColour", v => s.One = ClubAsk.Colour(v), false); a.Ask(fixture, side + ".KitHome.ForegroundColour", v => s.Two = ClubAsk.Colour(v), false); }
         if (r.Ours != null) a.Named(r.Ours, "", f.Us);
         if (f.Score == "") { a.Num(fixture, "HomeScore", n => { r.HomeN = n; Score(r); }); a.Num(fixture, "AwayScore", n => { r.AwayN = n; Score(r); }); }
@@ -153,7 +153,7 @@ internal static class PressPage
         if (r.Ours != null) a.List(r.Ours, "FixtureList", rows => { r.Ahead.Clear(); foreach (var row in rows) r.Ahead.Add(HomeSite.Row(a, row)); }, true, ClubAsk.PlaceOf(null, r.Ours, null, true, null, ("previousamount", TypedValue.Create(0)), ("futureamount", TypedValue.Create(3))), 5);
     }
     private static void Score(Reading r) { if (BreakRule.Score(r.HomeN, r.AwayN) is { Length: > 0 } s && r.HomeN >= 0 && r.AwayN >= 0) r.F.Score = s; }
-    private static string Agg(string h, string a) { string N(string s) => new((s ?? "").Where(char.IsDigit).ToArray()); return N(h) != "" && N(a) != "" ? $"{N(h)} \u2013 {N(a)}" : ""; }
+    private static string Agg(string h, string a) { string N(string s) => new((s ?? "").Where(char.IsDigit).ToArray()); return N(h) != "" && N(a) != "" ? $"{N(h)} - {N(a)}" : ""; }
 
     // All that hangs on the competition
     private static void Rest(Reading r)

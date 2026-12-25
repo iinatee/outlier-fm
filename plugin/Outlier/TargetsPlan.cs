@@ -11,7 +11,7 @@ namespace Outlier;
 // found for the chosen one, whoever found them, under your own players there; and what one of them would be to you. Boxes only.
 internal static class TargetsPlan
 {
-    private const float LeftW = 366, RightW = 478, HeadLine = 52, Labels = 26, OwnH = 31, RowH = 35, PlotH = 266;
+    private const float LeftW = 366, RightW = 478, HeadLine = 44, Labels = 26, OwnH = 31, RowH = 35, PlotH = 266;
     private const int MostOwn = 5;
 
     // The choice as it can be shown: a position the tactic has, a source with someone in it, a player who is there
@@ -61,7 +61,7 @@ internal static class TargetsPlan
     private static void Needs(Bx page, Recruiting f, float x, float y, float w, float h)
     {
         var t = Panel(page, "needs", x, y, w, h, "Where You Need Players");
-        T(t, Pad, 36, w - Pad * 2, f.Formation != "" ? $"Your {f.Formation}, most urgent first" : "By your own players, most urgent first", 13, Soft);
+        T(t, Pad, 43, w - Pad * 2, f.Formation != "" ? $"Your {f.Formation}, most urgent first" : "By your own players, most urgent first", 13, Soft);
         if (f.Needs.Count == 0) { T(t, Pad, 72, w - Pad * 2, f.OwnIn ? "No players yet" : Wait(f, "Reading your squad\u2026"), 13, Mute); return; }
         const float top = 66;
         float room = h - 2 - top - 6, rh = Math.Clamp((float)Math.Floor(room / f.Needs.Count), 58, 96), at = top;
@@ -70,14 +70,14 @@ internal static class TargetsPlan
         foreach (var n in f.Needs)
         {
             float rw = w - 2 - 12;
-            var r = into.Add(new Bx { X = 6, Y = at, W = rw, H = rh - 4, Round = 5, Do = "pos:" + n.At.Key, Pick = "pos:" + n.At.Key, Lit = true });
+            var r = into.Add(new Bx { X = 6, Y = at, W = rw, H = rh - 4, Round = 6, Do = "pos:" + n.At.Key, Pick = "pos:" + n.At.Key, Lit = true });
             float a = rh * 0.22f, b = rh * 0.5f, c = rh * 0.76f;
             Pos(r, 8, a, n.At);
             Stars(r, rw - 8 - 72, a, DealRule.Stars.Halves(n.Stars * 2, n.Stars * 2), default, "", 72);
             T(r, 74, a - 10.5f, rw - 74 - 88, n.At.Title, 15, White, true);
-            T(r, 8, b - 9.5f, rw - 16, Brief(n.Why, rw - 16, 13), 13, n.State >= 2 ? 0xF0C674u : Soft);
+            T(r, 8, b - 9.5f, rw - 16, Brief(n.Why, rw - 16, 13), 13, n.State >= 2 ? Olr.Gold : Soft);
             int own = RecruitRule.Here(n).Count, dots = Math.Min(own, 8);
-            for (int i = 0; i < dots; i++) r.Add(new Bx { X = 8 + i * 11, Y = c - 4, W = 8, H = 8, Fill = 0x6E88A6, Round = 4 });
+            for (int i = 0; i < dots; i++) r.Add(new Bx { X = 8 + i * 11, Y = c - 4, W = 8, H = 8, Fill = Olr.MainEdge, Round = 4 });
             T(r, 8 + dots * 11 + (dots > 0 ? 4 : 0), c - 9.5f, 90, own == 1 ? "1 player" : own == 0 ? "No players" : $"{own} players", 13, Soft);
             string g = n.Targets.Count == 0 ? f.FoundIn ? "No targets" : "" : n.Targets.Count == 1 ? "1 target" : $"{n.Targets.Count} targets";
             T(r, rw - 8 - 110, c - 9.5f, 110, g, 13, n.Targets.Count == 0 ? Amber : Txt, true, 1);
@@ -103,21 +103,21 @@ internal static class TargetsPlan
     private static void List(Bx page, Recruiting f, RecruitView v, Need n, List<Prospect> list, float x, float y, float w, float h)
     {
         var t = Panel(page, "list", x, y, w, h, null);
-        float at = Pad + Head2(t, Pad, 13, n.At.Title) + 14;
-        at = Choice(t, at, 11, $"All  {n.Targets.Count}", v.From == By.None, "from:0", n.Targets.Count > 0);
+        float at = Pad + Headed(t, w, n.At.Title) + 14;
+        at = Choice(t, at, 4, $"All  {n.Targets.Count}", v.From == By.None, "from:0", n.Targets.Count > 0);
         foreach (var (by, name, _) in RecruitRule.Sources)
         {
             int k = n.Targets.Count(p => (p.By & by) != 0);
-            at = Choice(t, at, 11, $"{name}  {k}", v.From == by, "from:" + (int)by, k > 0);
+            at = Choice(t, at, 4, $"{name}  {k}", v.From == by, "from:" + (int)by, k > 0);
         }
-        Button(t, w - 2 - 12 - 244, 9, 244, "Find More in Player Database", "go:Players", h: 32);
+        Button(t, w - 2 - 12 - 244, 4, 244, "Find More in Player Database", "go:Players", h: 28);
 
         const float px = 12;
         float iw = w - 2 - px * 2;
         var c = Cols(iw);
         for (int i = 0; i < c.Length; i++) Label(t, px + c[i].X, HeadLine + 3, c[i].W, Heads[i].Name, Heads[i].Align);
         float top = HeadLine + Labels;
-        t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = 0x3A4757 });
+        t.Add(new Bx { X = px, Y = top - 1, W = iw, H = 1, Fill = Olr.Edge });
 
         // ours, best first, always in sight
         var here = RecruitRule.Here(n); int own = Math.Min(here.Count, h < 420 ? 3 : MostOwn), rest = here.Count - own, lent = n.Own.Count - here.Count;
@@ -127,7 +127,7 @@ internal static class TargetsPlan
         else if (rest + lent > 0)
         {
             string s = rest > 0 && lent > 0 ? $"{rest} more of yours here, and {lent} on loan" : rest > 0 ? $"{rest} more of yours" : $"{lent} more of yours on loan";
-            t.Add(new Bx { X = px, Y = under, W = iw, H = 20, Fill = RecruitDraw.Ours, FillA = 0.055f });
+            t.Add(new Bx { X = px, Y = under, W = iw, H = 20, Fill = UsMark, FillA = 0.08f });
             T(t, px + 39, under + 1, iw - 60, s, 12, Mute); under += 20;
         }
         t.Add(new Bx { X = px, Y = under, W = iw, H = 2, Fill = 0x55501F }); under += 2;
@@ -147,7 +147,7 @@ internal static class TargetsPlan
         if (list.Count * RowH > room) { into = t.Add(new Bx { X = px, Y = under, W = iw + 8, H = room, Scrolls = true }); ry = 0; rx = 0; }
         foreach (var p in list) { Row_(into, f, n, p, rx, ry, c, iw); ry += RowH; }
         if (!few) return;
-        var b = t.Add(new Bx { X = px, Y = under + list.Count * RowH + 12, W = iw, H = 54, Fill = 0x1F2935, Round = 6 });
+        var b = t.Add(new Bx { X = px, Y = under + list.Count * RowH + 12, W = iw, H = 54, Fill = Olr.Bar, Round = 6 });
         T(b, 16, 8, iw - 270, n.Targets.Count == 1 ? "Only one target here" : $"Only {RecruitRule.Count(n.Targets.Count).ToLowerInvariant()} targets here", 14, Txt, true);
         T(b, 16, 28, iw - 270, "Set a recruitment focus for this position to add targets here.", 13, Soft);
         Fm(b, iw - 14 - 200, 10, 200, Do.Focus, f.TeamRef, "Create a Focus");
@@ -155,7 +155,7 @@ internal static class TargetsPlan
 
     private static void Ours_(Bx t, Recruiting f, Prospect p, float x, float y, (float X, float W)[] c, float w)
     {
-        var r = t.Add(new Bx { X = x, Y = y, W = w, H = OwnH, Fill = RecruitDraw.Ours, FillA = 0.055f });
+        var r = t.Add(new Bx { X = x, Y = y, W = w, H = OwnH, Fill = UsMark, FillA = 0.08f });
         const float m = OwnH / 2;
         Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
         T(r, c[1].X, m - 9.5f, c[1].W, p.Injured ? "Injured" : p.Leaving ? "Leaving" : p.LoanIn ? "On loan" : p.Listed ? "For sale" : "Yours", 13, p.Injured || p.Leaving ? Ink(Tone.Bad) : p.Listed ? Amber : Mute);
@@ -170,7 +170,7 @@ internal static class TargetsPlan
     }
 
     private static string Pay(Prospect p, Recruiting f) => double.IsNaN(p.Wage) ? "-" : OfferFigures.Short(p.Wage, f.Purse.Sign);
-    private static void Score(Bx r, (float X, float W) c, float m, int score) => T(r, c.X, m - 10, c.W, score < 0 ? "\u2013" : score.ToString(Inv), 14, score < 0 ? Mute : Scale.Band(score), true, 1);
+    private static void Score(Bx r, (float X, float W) c, float m, int score) => T(r, c.X, m - 10, c.W, score < 0 ? "-" : score.ToString(Inv), 14, score < 0 ? Mute : Scale.Band(score), true, 1);
 
     private static void Row_(Bx t, Recruiting f, Need n, Prospect p, float x, float y, (float X, float W)[] c, float w)
     {
@@ -179,7 +179,7 @@ internal static class TargetsPlan
         r.Add(new Bx { Y = RowH - 1, W = w, H = 1, Fill = Thin });
         Who(r, c[0].X + 8, m, c[0].W - 8, p.P, 24, 13.5f, true, facts: Facts(p, f.Purse.Sign));
         var (by, ink) = RecruitRule.Source(p.By);
-        r.Add(new Bx { X = c[1].X, Y = m - 3.5f, W = 7, H = 7, Fill = ink, Round = 3.5f });
+        r.Add(new Bx { X = c[1].X, Y = m - 3.5f, W = 7, H = 7, Fill = ink, Round = 4 });
         T(r, c[1].X + 12, m - 9.5f, c[1].W - 12, by, 13, Soft);
         T(r, c[2].X, m - 9.5f, c[2].W, double.IsNaN(p.Age) ? "-" : N(p.Age), 13, Txt, false, 1);
         ClubAt(r, c[3].X, m, c[3].W, p.Club);
@@ -206,12 +206,12 @@ internal static class TargetsPlan
     {
         bool stars = Scale_(n, v.ByStars).Value;
         var t = Panel(page, "plot", x, y, w, h, null);
-        float at = Pad + Head2(t, Pad, 8, "Quality and Price") + 12;
-        at = Choice(t, at, 7, "Data score", !stars, "by:score", Has(n, false), 26);
-        at = Choice(t, at, 7, "Scouts\u2019 stars", stars, "by:stars", Has(n, true), 26) + 10;
+        float at = Pad + Headed(t, w, "Quality and Price") + 12;
+        at = Choice(t, at, 4, "Data score", !stars, "by:score", Has(n, false), 28);
+        at = Choice(t, at, 4, "Scouts\u2019 stars", stars, "by:stars", Has(n, true), 28) + 10;
         var on = n.Targets.Where(p => !double.IsNaN(Of(p, stars)) && p.Value > 0).ToList();
         string say = $"{on.Count} of {n.Targets.Count} {(on.Count == 1 ? "has" : "have")} one. " + (double.IsNaN(f.Purse.Transfer) || f.Purse.Transfer <= 0 ? "Higher is better." : "Higher is better. The green corner beats your best and is in budget.");
-        T(t, at, 11, w - at - 16, say, 13, Soft);
+        T(t, at, 9, w - at - 16, say, 13, Soft);
 
         const float x0 = 56, y1 = 48;
         float x1 = w - 2 - 24, y0 = h - 2 - 30, iw = w - 2, ih = h - 2;
@@ -233,13 +233,13 @@ internal static class TargetsPlan
             Draw = d =>
             {
                 if (line) d.Rect(x0, y1 - 8, bx - x0, Math.Max(0, by - y1 + 8), 0x43B649, 0.10f);
-                d.Line(x0, y0, x1, y0, 0x3A4757, 1, 1);
+                d.Line(x0, y0, x1, y0, Olr.Edge, 1, 1);
                 if (line) d.Line(bx, y1 - 8, bx, y0, Accented, 0.9f, 1.2f, true);
-                d.Line(x0, by, x1, by, RecruitDraw.Ours, 0.6f, 1.2f);
+                d.Line(x0, by, x1, by, UsInk, 0.6f, 1.2f);
                 foreach (var q in dots)
                 {
                     d.Disc(q.X, q.Y, q.Me ? 8.5f : 7, Tile, 1);
-                    d.Disc(q.X, q.Y, q.Me ? 7 : 5.5f, q.Me ? Pink : Accented, 1);
+                    d.Disc(q.X, q.Y, q.Me ? 7 : 5.5f, q.Me ? White : Accented, 1);
                 }
             },
         });
@@ -258,7 +258,7 @@ internal static class TargetsPlan
         string yb = $"Your best, {(stars ? best.ToString("0.#", Inv) : best.ToString("0", Inv))}", bb = line ? $"Budget {RecruitRule.Money(budget, f.Purse.Sign)}" : "";
         float yw = Wide(yb, 12.5f) + 6, bw = Wide(bb, 12.5f) + 6, bLeft = bx + 7 + bw < x1 ? bx + 7 : bx - 7 - bw;
         float yTop = by - 19 < y1 - 10 ? by + 2 : by - 19;
-        T(t, x1 - yw, yTop, yw, yb, 12.5f, RecruitDraw.Ours, false, 1); taken.Add((x1 - yw, yTop, x1, yTop + 18));
+        T(t, x1 - yw, yTop, yw, yb, 12.5f, UsInk, false, 1); taken.Add((x1 - yw, yTop, x1, yTop + 18));
         if (line) { T(t, bLeft, y0 - 21, bw, bb, 12.5f, Accented); taken.Add((bLeft, y0 - 21, bLeft + bw, y0 - 3)); }
         foreach (var d in Enumerable.Reverse(dots))
         {
@@ -299,7 +299,7 @@ internal static class TargetsPlan
         {
             t.Add(new Bx { X = nx, Y = 57, W = 19, H = 19, Badge = p.Club });
             string end = p.End.Year > 0 ? $"to {p.End.Year}" : ""; float ew = end == "" ? 0 : Wide(end, 13) + 4, cw = Math.Min(nw - 26 - ew - 6, Wide(p.Club.Name, 13) + 2);
-            T(t, nx + 26, 57, cw, p.Club.Name, 13, 0xC9D3DE, false, -1, p.Club);
+            T(t, nx + 26, 57, cw, p.Club.Name, 13, Olr.Second, false, -1, p.Club);
             if (end != "") T(t, nx + 26 + cw + 6, 57, ew, end, 13, Soft);
         }
         if (big != "")

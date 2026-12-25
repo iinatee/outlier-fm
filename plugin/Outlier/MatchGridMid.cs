@@ -95,7 +95,7 @@ internal static partial class MatchGrid
             return;
         }
         var t = Graph(page, "live", x, y, w, h, "Live match", f.Grid.Large ? Latest(f.Now) : null); if (f.Grid.Large && t.Kids[^1].Live != null) t.Kids[^1].W = w - 270; float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - Sizer(t, w, 3.6f, f.Grid.Large) - 14 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
-        t.Kids.InsertRange(0, new[] { new Bx { W = jw, H = hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { Y = hy, W = hx, H = jh - hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { X = hx + hw, Y = hy, W = jw - hx - hw, H = jh - hy, Fill = Back, FillA = BackA, Round = 5 }, new Bx { X = hx, Y = hy + hh, W = hw, H = jh - hy - hh, Fill = Back, FillA = BackA } });
+        t.Kids.InsertRange(0, new[] { new Bx { W = jw, H = hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { Y = hy, W = hx, H = jh - hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { X = hx + hw, Y = hy, W = jw - hx - hw, H = jh - hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { X = hx, Y = hy + hh, W = hw, H = jh - hy - hh, Fill = Back, FillA = BackA } });
     }
 
     // The last thing that happened, in the heading of the large live match: the events lie under it
@@ -181,7 +181,7 @@ internal static partial class MatchGrid
         float right = iw - 10, names = right - cols.Sum(c => c.Item2); float at = names; foreach (var (c, cw) in cols) { T(t, at, HeadH + 1, cw, c, 12.5f, Grey, false, 1); at += cw; }
         for (int i = from; i < to; i++)
         {
-            var q = n.Table[i]; var r = t.Add(new Bx { Y = HeadH + 22 + (i - from) * rh, W = iw, H = rh, Fill = q.Ours ? Own : White, FillA = q.Ours ? 1 : q.Team.Name == n.Home.Team.Name || q.Team.Name == n.Away.Team.Name ? 0.09f : 0 }); float mid = rh / 2; if (i > from && !q.Ours) Hr(r, 12, 0, iw - 24);
+            var q = n.Table[i]; var r = t.Add(new Bx { Y = HeadH + 22 + (i - from) * rh, W = iw, H = rh, Fill = q.Ours ? UsMark : White, FillA = q.Ours ? UsWash : q.Team.Name == n.Home.Team.Name || q.Team.Name == n.Away.Team.Name ? 0.09f : 0 }); float mid = rh / 2; if (i > from && !q.Ours) Hr(r, 12, 0, iw - 24);
             if (Zoned(q.Zone) is { } z) r.Add(new Bx { X = 0, Y = 1, W = 3, H = rh - 2, Fill = z }); T(r, 5, mid - 9.5f, 24, q.Place.ToString(Inv), 13, Soft, false, 1).Live = "p" + i; Crest(r, 36, mid, 16, q.Team); Club(r, 58, mid, names - 58 + (full && cols[0].Item2 < 20 ? 6 : -1), q.Team, Body, q.Ours ? White : Ink);
             static string N(double v) => double.IsNaN(v) ? "" : v.ToString("0", Inv); at = names; int k = 0; foreach (string v in full ? new[] { N(q.Played), N(q.Won), N(q.Drawn), N(q.Lost), N(q.Diff), N(q.Points) } : new[] { N(q.Played), N(q.Diff), N(q.Points) }) { bool pts = k == cols.Length - 1; T(r, at, mid - 9.5f, cols[k].Item2, v, 13, pts ? White : Soft, pts, 1).Live = $"t{i}-{k}"; at += cols[k++].Item2; }
         }

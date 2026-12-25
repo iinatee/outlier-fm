@@ -69,7 +69,7 @@ internal static partial class ContinuePlan
     private static void DayRow(Bx b, ContinueDay d, bool today, uint accent)
     {
         float mid = b.H / 2;
-        if (today) { b.Fill = 0x1F3347; b.Round = 4; b.Add(new Bx { W = 4, H = b.H, Fill = accent, Round = 2 }); }
+        if (today) { b.Fill = Olr.Lifted; b.Round = 4; b.Add(new Bx { W = 4, H = b.H, Fill = accent, Round = 2 }); }
         b.Add(new Bx { X = 14, Y = mid - 12, W = 66, H = 24, Text = Shortly(d), Size = 16, Ink = White, Bold = true, Narrow = true });
         float x = 86, w = b.W - x - 12;
         var g = d.Games.FirstOrDefault(q => q.Ours);
@@ -127,7 +127,7 @@ internal static partial class ContinuePlan
         float lit = Whole(w * 0.3f);
         page.Add(new Bx { Key = "ground", X = 1, Y = top, W = w - 2, H = h - top - 1, Fill = Sheet_, Round = 7, Sig = $"{a}", Draw = p => Fade(p, lit, h - top - 1, (0, a), (0.28f, a), (1, Sheet_)) });
         float dw = w - 2, done = f.Minutes < 0 ? 0 : Whole(dw * f.Minutes / 1440f);
-        page.Add(new Bx { Key = "line", X = 1, Y = 1, W = dw, H = LineH - 1, Fill = Quiet, Round = 6, Sig = $"{done}/{accent}", Draw = p => { p.Rect(4, 2, dw - 8, 4, 0x2B3644, 1); if (done > 4) p.Rect(4, 2, done - 4, 4, accent, 1); float at = Math.Clamp(done, 8, dw - 8); p.Disc(at, 4, 4, accent, 1); } });
+        page.Add(new Bx { Key = "line", X = 1, Y = 1, W = dw, H = LineH - 1, Fill = Quiet, Round = 6, Sig = $"{done}/{accent}", Draw = p => { p.Rect(4, 2, dw - 8, 4, Olr.Rule, 1); if (done > 4) p.Rect(4, 2, done - 4, 4, accent, 1); float at = Math.Clamp(done, 8, dw - 8); p.Disc(at, 4, 4, accent, 1); } });
         page.Add(new Bx { Key = "badge", X = Edge_, Y = mid - 26, W = 52, H = 52, Badge = f.Club });
         string day = f.Today.Year <= 0 ? "" : DayName(f.Today).ToUpperInvariant(), date = f.Today.Year <= 0 ? "" : $"{f.Today.Day} {MonthNames[f.Today.Month]}";
         var t = page.Add(new Bx { Key = "date", X = Edge_ + 68, Y = mid - 28, W = 150, H = 56 });
@@ -136,8 +136,8 @@ internal static partial class ContinuePlan
         float x = Edge_ + 68 + 158;
         if (f.Minutes >= 0)
         {
-            var k = page.Add(new Bx { Key = "clock", X = x, Y = mid - 18, W = 90, H = 36, Fill = 0xE8ECF1, Round = 5 });
-            k.Add(new Bx { W = 90, H = 36, Text = Clock(f.Minutes), Size = 21, Ink = 0x10151C, Bold = true, Align = 0 });
+            var k = page.Add(new Bx { Key = "clock", X = x, Y = mid - 18, W = 90, H = 36, Fill = Olr.Text, Round = 6 });
+            k.Add(new Bx { W = 90, H = 36, Text = Clock(f.Minutes), Size = 21, Ink = Olr.Well, Bold = true, Align = 0 });
             x += 90;
         }
         x += 44;
@@ -178,7 +178,7 @@ internal static partial class ContinuePlan
     private static void Ahead(Bx page, ContinueFacts f, float w, float y, float h, uint accent)
     {
         const float hero = 262;
-        var t = page.Add(new Bx { Key = "next", X = 1, Y = y, W = w - 2, H = hero, Fill = 0x17202B });
+        var t = page.Add(new Bx { Key = "next", X = 1, Y = y, W = w - 2, H = hero, Fill = Olr.Tile });
         if (f.Next == null) T(t, 0, hero / 2 - 14, w - 2, "No match in the days ahead", 18, Soft, false, 0);
         else
         {
@@ -281,7 +281,7 @@ internal static partial class ContinuePlan
             if (i > 0) t.Add(new Bx { W = 1, H = dh, Fill = Sheet.Line, FillA = 0.1f });
             if (i >= days.Count) continue;
             var d = days[i]; bool today = f.Today.Year > 0 && Number(d.Date) == Number(f.Today);
-            if (today) t.Fill = 0x1F3347;
+            if (today) t.Fill = Olr.Lifted;
             const float pad = 14; float cw = t.W - 2 * pad, at = 14;
             t.Add(new Bx { X = pad, Y = at, W = 46, H = 40, Text = d.Date.Day.ToString(Inv), Size = 30, Ink = White, Bold = true, Narrow = true });
             T(t, pad + 48, at + 3, cw - 48, DayName(d.Date), 14.5f, Txt, true);
@@ -289,8 +289,8 @@ internal static partial class ContinuePlan
             at += 56;
             foreach (var g in d.Games.Where(g => g.Ours).Take(1))
             {
-                var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 168, Fill = today ? 0x2E465Fu : 0x263242, Round = 5 });
-                b.Add(new Bx { W = 4, H = 168, Fill = g.Colour is { } c ? ClubInk.Lift(c, 1.6) : 0x56697F, Round = 2 });
+                var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 168, Fill = today ? Olr.Action : Olr.Lifted, Round = 6 });
+                b.Add(new Bx { W = 4, H = 168, Fill = g.Colour is { } c ? ClubInk.Lift(c, 1.6) : Olr.ActionEdge, Round = 2 });
                 float bw = b.W;
                 b.Add(new Bx { X = (bw - 66) / 2, Y = 14, W = 66, H = 66, Badge = g.Opp });
                 Club(b, 12, 98, bw - 20, g.Opp, 16, false, 0, White, true);
@@ -303,7 +303,7 @@ internal static partial class ContinuePlan
                 .Concat(d.Other.Select(s => (S: s, G: (ContinueGame)null))).ToList();
             foreach (var (s, g) in lines.Take((int)((dh - 6 - at) / 42)))
             {
-                var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 36, Fill = today ? 0x2A4159u : 0x1D2733, Round = 4 });
+                var b = t.Add(new Bx { X = pad - 4, Y = at, W = cw + 8, H = 36, Fill = today ? Olr.Picked : Olr.Bar, Round = 4 });
                 if (g != null) b.Add(new Bx { X = 10, Y = 9, W = 18, H = 18, Badge = g.Opp });
                 Words(b, g != null ? 36 : 12, 18, cw + 8 - (g != null ? 42 : 20), s, 13.5f, Txt);
                 at += 42;

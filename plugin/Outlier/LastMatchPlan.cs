@@ -8,7 +8,7 @@ namespace Outlier;
 // graphs stands and what the one sentence under each says. Plain numbers and text only (LastMatchTests.cs); LastMatch.cs draws.
 internal static class LastMatchPlan
 {
-    internal const uint Theirs = 0xC9D2DC, TheirsBeside = 0x7C8CA0;      // the other club; the second when our own colour is near the first
+    internal const uint Theirs = Olr.Second, TheirsBeside = Olr.Mute;      // the other club; the second when our own colour is near the first
 
     internal static uint Other(uint ours)
     {
