@@ -174,6 +174,44 @@ def test_the_open_pages_name_is_the_one_heading():
     assert "head.add_class(row[0], 'olr-hide')" in src and "page.add_class(root[0], 'olr-news-home')" in src
 
 
+class _Bar:
+    """FM's rows for the name in the top bar (SecondaryNavigationBar), as one_name_panel reads them: a row, its picture, name and arrows"""
+    KINDS = ('Player', 'Comp', 'Club', 'Nation', 'continent', 'nationalteam')
+
+    def __init__(self, flick='QuickFlick'):
+        self.refs, self.kids, self.names, self.saved = {}, {}, {}, False
+        def el(name, up=None, classes=()):
+            r = len(self.refs) + 1; self.refs[r] = {'data': {'m_Classes': list(classes)}}; self.kids[r] = []; self.names[r] = name
+            if up: self.kids[up].append(r)
+            return r
+        self.switch = el('ViewedEntityTypeSwitch'); base = el('BaseLayer', self.switch); el('MainTabText', base, ['thematic-xl'])
+        for k in self.KINDS:
+            row = el(k, self.switch); el('', row); el(k + 'Name', row, ['thematic-xs']); el(k + flick, el('', row))
+        el('', el('Fixture', self.switch), ['thematic-xs'])
+
+    def named(self, name): return [r for r, n in self.names.items() if n == name]
+    def children(self, r): return self.kids[r]
+    def sd(self, ref): return {'data': {'name': next(self.names[r] for r in self.refs if self.refs[r] is ref)}}
+    def add_class(self, r, c): self.refs[r]['data']['m_Classes'].append(c)
+    def having(self, c): return [self.names[r] for r in self.refs if c in self.refs[r]['data']['m_Classes']]
+    def save(self): self.saved = True
+
+
+def test_the_name_panel_has_one_width_whatever_the_name():
+    """Nathan, 25 Dec 15:59, of a player's name in the top bar: "Can this not have the arrows move each time. The panel should be the
+    same size irrespective of length." The row has the width, the name takes what the arrows leave"""
+    class Ctx: aspect = '21:9'
+    ctx = Ctx(); bar = _Bar(); ctx.tree = lambda name: bar
+    assert N.one_name_panel(ctx) and bar.saved
+    assert bar.having('olr-nav-who') == list(_Bar.KINDS)                          # not Squad, Tactics ...: their names never change
+    assert bar.having('base-template-grow') == [k + 'Name' for k in _Bar.KINDS]
+    wide = int(re.search(r'\.olr-nav-who \{\s*width: (\d+)px', CSS).group(1))
+    assert wide - 20 - 18 >= 140                                                 # a picture, the arrows; "Wolverhampton Wanderers" is 138
+    for other in (_Bar('Arrows'), None):                                         # not what FM ships: left alone
+        ctx.tree = lambda name: other
+        assert N.one_name_panel(ctx) is None and not (other and other.saved)
+
+
 class _Switch:
     """FM's switch between a plain tab and one with a menu (SecondaryTabButton), as lone_choice reads it"""
     def __init__(self, count):
