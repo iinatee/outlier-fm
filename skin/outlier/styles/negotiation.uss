@@ -139,7 +139,7 @@
 
 /* transfer or loan */
 .olr-neg-on #offer-type-buttons-frame { height: 46px; flex-grow: 0; flex-shrink: 0; align-items: center; padding: 0 24px; background-color: rgba(0, 0, 0, 0); }
-.olr-neg-tab.olr-neg-tab.olr-neg-tab { width: 134px; height: 28px; justify-content: center; margin: 0 6px 0 0; border-width: 1px; border-radius: 5px; border-color: var(--olr-border-strong); background-color: var(--olr-raised-2); }
+.olr-neg-tab.olr-neg-tab.olr-neg-tab { width: 134px; height: 28px; justify-content: center; margin: 0 6px 0 0; border-width: 1px; border-radius: 6px; border-color: var(--olr-border-strong); background-color: var(--olr-raised-2); }
 #offer-type-buttons-frame .buttons-segmented-button-row-active-regular-placement-leading,
 #offer-type-buttons-frame .buttons-segmented-button-row-active-regular-placement-trailing { border-color: var(--olr-hover-edge); background-color: var(--olr-action-hover); }
 
@@ -192,7 +192,7 @@
 .olr-neg-on #inputs-combobox-controls-default { width: 230px; height: 28px; align-items: stretch; }
 .olr-neg-on #inputs-combobox-controls-default-99 { justify-content: center; }
 .olr-neg-on .si-combobox.si-combobox.si-combobox { min-width: 0; }
-.olr-neg-on #inputs-combobox-controls-default .si-combobox__binding-root { border-radius: 5px; background-color: var(--olr-raised-2); }
+.olr-neg-on #inputs-combobox-controls-default .si-combobox__binding-root { border-radius: 6px; background-color: var(--olr-raised-2); }
 .olr-neg-on .si-combobox__button.si-combobox__button.si-combobox__button { width: 28px; min-width: 28px; height: 28px; min-height: 28px; margin: 0; padding: 0; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 0; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on .si-combobox__raise-button.si-combobox__raise-button.si-combobox__raise-button.si-combobox__raise-button { border-radius: 0 5px 5px 0; }
 .olr-neg-on #inputs-combobox-default-default-77,
@@ -201,7 +201,7 @@
 .olr-neg-on .olr-nf-wide.olr-nf-wide { flex-grow: 1; min-width: 90px; }
 .olr-neg-on .olr-nf-next.olr-nf-next { margin-left: 10px; }
 /* a date: the words at the left, the arrow at the right, like the choices */
-.olr-neg-on #calendar-button { height: 28px; margin: 0; padding: 0 6px 0 10px; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 5px; flex-direction: row-reverse; justify-content: space-between; }
+.olr-neg-on #calendar-button { height: 28px; margin: 0; padding: 0 6px 0 10px; border-width: 0 0 0 1px; border-color: rgba(11, 16, 22, 0.55); border-radius: 6px; flex-direction: row-reverse; justify-content: space-between; }
 .olr-neg-on #ui-concepts-calendar-button { display: none; }
 /* longer words: "Important Player (Recommended)" */
 #contract-promises-visible #inputs-combobox-default-default-base-77,
@@ -211,15 +211,15 @@
 #contract-promises-visible #inputs-combobox-default-default-base-77 #text,
 #target-visible #inputs-combobox-default-default-base-2 #text { font-size: 13px; }
 /* ---- fields: a fill. Buttons that add or do something: an outline */
-.olr-neg-on #SelectionField { height: 28px; min-height: 28px; border-width: 0; border-radius: 5px; background-color: var(--olr-raised-2); }
+.olr-neg-on #SelectionField { height: 28px; min-height: 28px; border-width: 0; border-radius: 6px; background-color: var(--olr-raised-2); }
 .olr-neg-on .si-combobox__selection-field.si-combobox__selection-field.si-combobox__selection-field,
-.olr-neg-on .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field { min-width: 0; padding: 0 0 0 10px; border-width: 0; border-radius: 5px 0 0 5px; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-on .si-combobox__input-field.si-combobox__input-field.si-combobox__input-field { min-width: 0; padding: 0 0 0 10px; border-width: 0; border-radius: 6px 0 0 5px; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on .si-combobox__preview-element.si-combobox__preview-element.si-combobox__preview-element { padding: 0 24px 0 0; }
 .olr-neg-on .inputs-combobox-default-default-validation-default #SelectionField .sitext.sitext.sitext,
 .olr-neg-on .inputs-combobox-default-default-base #fixed-text.sitext.sitext { font-size: 13px; }
 .olr-neg-on .buttons-dropdown-secondary-default #SelectionField,
 .olr-neg-on .inputs-combobox-default-default-secondary #SelectionField,
-.olr-neg-on #button-secondary-label { height: 28px; padding-top: 0; padding-bottom: 0; border-width: 1px; border-color: var(--olr-border-strong); border-radius: 5px; background-color: rgba(0, 0, 0, 0); }
+.olr-neg-on #button-secondary-label { height: 28px; padding-top: 0; padding-bottom: 0; border-width: 1px; border-color: var(--olr-border-strong); border-radius: 6px; background-color: rgba(0, 0, 0, 0); }
 .olr-neg-on #SelectionField:hover,
 .olr-neg-on #inputs-combobox-controls-default .si-combobox__binding-root:hover,
 .olr-neg-on #button-secondary-label:hover { background-color: var(--olr-hover-lit); }
@@ -244,7 +244,7 @@
 .olr-neg-squad-contract { height: 226px; }
 .olr-neg-on #ContainerActions { height: 52px; flex-grow: 0; flex-shrink: 0; border-top-width: 1px; border-top-color: var(--olr-border); }
 .olr-neg-on #ContainerActions .transfer-offer-action-footer { height: 51px; flex-shrink: 0; padding: 0 24px; }
-.olr-neg-foot.olr-neg-foot.olr-neg-foot { height: 52px; flex-shrink: 0; justify-content: center; padding: 0 24px; border-top-width: 1px; border-top-color: var(--olr-border); background-color: #141D27; }
+.olr-neg-foot.olr-neg-foot.olr-neg-foot { height: 52px; flex-shrink: 0; justify-content: center; padding: 0 24px; border-top-width: 1px; border-top-color: var(--olr-border); background-color: var(--olr-base); }
 .olr-neg-end.olr-neg-end.olr-neg-end { margin-right: 0; }
 /* offering a player to clubs: two choices in one row */
 .olr-neg-on #offer-to-clubs-visible { padding: 0 0 0 12px; justify-content: center; }

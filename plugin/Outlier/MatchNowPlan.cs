@@ -84,7 +84,7 @@ internal static class MatchNowPlan
     {
         var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Grass });
         if (heat != null) b.Add(new Bx { W = w, H = h, Pic = heat });
-        b.Add(new Bx { W = w, H = h, Draw = p => Lines(p, w, h, heat == null ? Chalk : 0x96A5B4, heat == null ? 1 : 0.45f), Sig = heat == null ? "l" : "h" });
+        b.Add(new Bx { W = w, H = h, Draw = p => Lines(p, w, h, heat == null ? Chalk : Olr.Soft, heat == null ? 1 : 0.45f), Sig = heat == null ? "l" : "h" });
         return b;
     }
 
@@ -213,7 +213,7 @@ internal static class MatchNowPlan
             {
                 b.Add(new Bx { X = at.X - 1, Y = at.Y + 1, W = at.W + 2, H = 16, Round = 4, Fill = Ground, FillA = 0.78f });      // a line under a name doesn't run through its letters
                 if (q.P.Ref != null) b.Add(new Bx { X = at.X, Y = at.Y - 2, W = Sheet.FaceIcon, H = 22, Icon = q.P });
-                b.Add(new Bx { X = at.X + ico, Y = at.Y, W = at.W - ico, H = 18, Text = q.Name, Size = size, Ink = on[i] ? Text : 0x7B8794u, Bold = true });
+                b.Add(new Bx { X = at.X + ico, Y = at.Y, W = at.W - ico, H = 18, Text = q.Name, Size = size, Ink = on[i] ? Text : Olr.Mute, Bold = true });
             }
             if (only == null && q.No > 0) b.Add(new Bx { X = px[i] - d / 2, Y = py[i] - d / 2, W = d, H = d, Round = d / 2, Do = $"man:{(home ? 0 : 1)}:{q.No}", Lit = true });
         }
@@ -292,7 +292,7 @@ internal static class MatchNowPlan
     internal static float Button(Bx t, float x, float y, string s, string does, bool main = false, float w = 0)
     {
         bool can = does != null; if (w == 0) w = Sheet.Wide(s, 14, true) + 20;
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = 30, Fill = can && main ? Olr.Main : Olr.Bar, Edge = can && main ? 0x55799Fu : Olr.Edge, Round = 6, Do = does, Lit = can });
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = 30, Fill = can && main ? Olr.Main : Olr.Bar, Edge = can && main ? Olr.MainEdge : Olr.Edge, Round = 6, Do = does, Lit = can });
         b.Add(new Bx { X = -1, Y = -1, W = w, H = 30, Text = s, Size = 14, Ink = !can ? Olr.Dim : main ? Sheet.White : Text, Bold = true, Align = 0 });
         return x + w;
     }

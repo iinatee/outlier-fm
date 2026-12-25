@@ -167,7 +167,7 @@
 
 .olr-cmp-go {
     margin: 0 4px 0 8px;
-    -unity-background-image-tint-color: #CFE0F2;
+    -unity-background-image-tint-color: var(--olr-text);
 }
 
 .olr-cmp-block.olr-cmp-block.olr-cmp-block {
@@ -770,7 +770,7 @@
 /* A1214-S24: relationship opinion line was 0.6 px over its tile */
 .olr-rel-icon.olr-rel-icon { margin-right: 1px; }
 /* A1214-S26: Objective/Status lines readable on any competition colour (dark band, bright labels) */
-.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: rgba(11, 16, 22, 0.55); border-radius: 3px; padding: 2px 6px; }
+.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: rgba(11, 16, 22, 0.55); border-radius: 4px; padding: 2px 6px; }
 .olr-cmp-line .global-text-secondary.global-text-secondary.global-text-secondary { color: var(--olr-text); }
 /* A5 F1: news footer labels capped at 112 by FM ("Keuken Kampioe..." with 250 px free) */
 .news-item-footer.news-item-footer.news-item-footer { max-width: 220px; }

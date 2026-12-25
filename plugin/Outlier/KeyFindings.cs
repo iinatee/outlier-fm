@@ -2325,7 +2325,7 @@ internal static class KeyFindings
                 grip.style.left = 0; grip.style.width = 6; grip.style.minWidth = 6;
                 grip.style.backgroundColor = Hex(Olr.EdgeStrong);
                 Radius(grip, 4);
-                Tip.Hot(grip, Hex(Olr.EdgeStrong), Hex(0x6E829C), Hex(Olr.EdgeStrong), Hex(0x6E829C));
+                Tip.Hot(grip, Hex(Olr.EdgeStrong), Hex(Olr.ActionEdge), Hex(Olr.EdgeStrong), Hex(Olr.ActionEdge));
             }
         }
         catch (Exception e) { Note("scroll bar left as it is: " + e.Message); }

@@ -458,7 +458,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     background-color: rgba(29, 38, 50, 0.55);
     border-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 5px;
+    border-radius: 6px;
     padding-left: 4px;
     padding-right: 4px;
     margin-left: 1px;
@@ -501,7 +501,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
 
 /* ---- Navigation tiles (Nathan 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
 .olr-nav-main.olr-nav-main {
-    background-color: #25303E;        /* a step above the header bar (--olr-raised) */
+    background-color: var(--olr-raised-2);        /* a step above the header bar (--olr-raised) */
     border-width: 1px;
     border-color: var(--olr-border-strong);
     border-radius: 6px;
@@ -530,7 +530,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     background-color: rgba(29, 38, 50, 0.55);
     border-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 5px;
+    border-radius: 6px;
     padding-left: 8px;     /* A1214-L10 */
     padding-right: 8px;
     margin-left: 1px;

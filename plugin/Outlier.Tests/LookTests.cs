@@ -21,10 +21,14 @@ public class LookTests
         return hi - lo <= 48 && b >= g && g >= r - 2 && c != 0xFFFFFF && c != 0;
     }
 
+    // Not a page's greys: pictures (a shirt, a stadium, a pitch's markings), scales and series that need steps of their own, the start-up screen
+    // (drawn before the plugin is there), and what a club's colour is measured against
+    private static readonly string[] Own = { "ShirtArt.cs", "MatchGroundPlan.cs", "ZoneText.cs", "Scale.cs", "FinanceWages.cs", "Loader.cs", "ClubInk.cs" };
+
     [Fact]
     public void NoScreenHasAGreyOfItsOwn()
     {
-        var own = Lines().SelectMany(l => Regex.Matches(l.Line, @"0x([0-9A-Fa-f]{6})u?\b(?![0-9A-Fa-f])").Select(m => (l.File, l.No, C: Convert.ToUInt32(m.Groups[1].Value, 16))))
+        var own = Lines().Where(l => !Own.Contains(l.File)).SelectMany(l => Regex.Matches(l.Line, @"0x([0-9A-Fa-f]{6})u?\b(?![0-9A-Fa-f])").Select(m => (l.File, l.No, C: Convert.ToUInt32(m.Groups[1].Value, 16))))
             .Where(x => Slate(x.C)).Select(x => $"{x.File}:{x.No} {x.C:X6}").ToList();
         Assert.True(own.Count == 0, "take these from Olr.cs:\n" + string.Join("\n", own));
     }
