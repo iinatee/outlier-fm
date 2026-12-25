@@ -87,7 +87,6 @@ internal static class Tip
         Targets[el.Pointer] = new Target { El = el, Hit = hit, Scope = scope, Kept = kept };
         _gen++;
     }
-    internal static bool Has(VisualElement el) => el != null && Targets.ContainsKey(el.Pointer);
     internal static void Gone(VisualElement el) { if (el != null && Targets.Remove(el.Pointer)) _gen++; }
     // what a tip says has changed without the mouse moving
     internal static void Again() => _gen++;

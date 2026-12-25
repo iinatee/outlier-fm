@@ -26,11 +26,16 @@ internal sealed class Glow
     // a part whose element has gone meanwhile
     private static void Try(Action<string> set, string key) { try { set(key); } catch { } }
 
-    // the lit slice, drawn over host; its element is made when it is first needed
+    private static void Clean(VisualElement host) { for (int i = host.hierarchy.childCount - 1; i >= 0; i--) if (host.hierarchy[i].name == Over) host.hierarchy.RemoveAt(i); }
+    // for good: nothing lit, and nothing of it left on host
+    internal void Out(VisualElement host) { Set(null); _parts.Clear(); Clean(host); }
+
+    // the lit slice, drawn over host; its element is made when it is first needed. Never to be
+    // called while Unity draws: host's children can't be changed then
     internal void Slices(VisualElement host, Func<Pie> pie, List<object> keep, object of = null)
     {
         VisualElement over = null; int at = -1;
-        for (int i = host.hierarchy.childCount - 1; i >= 0; i--) if (host.hierarchy[i].name == Over) host.hierarchy.RemoveAt(i);     // drawn again in the same place
+        Clean(host);            // drawn again in the same place
         Part(key =>
         {
             var p = pie();
@@ -39,6 +44,7 @@ internal sealed class Glow
             at = i;
             if (over == null || over.hierarchy.parent == null)
             {
+                if (i < 0) return;
                 over = new VisualElement { name = Over, pickingMode = PickingMode.Ignore };
                 var s = over.style; s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0; s.visibility = Visibility.Visible;
                 host.hierarchy.Add(over);
