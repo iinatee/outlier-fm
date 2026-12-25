@@ -96,7 +96,7 @@ internal sealed class ClubView
 
     private void Take(Bx b)
     {
-        string sig = Sign(b);
+        string sig = Theme.Version + Sign(b);     // made again for another theme
         int at = _making.FindIndex(m => m.Key == b.Key);
         if (at >= 0)
         {
@@ -466,7 +466,7 @@ internal sealed class ClubView
         Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : b.Hot is { } hot ? Hex(hot, b.HotA) : Hex(Olr.White, 0.08f);
         string pick = b.Pick; var live = b.Live != null ? t.Live[b.Live] : null; uint? edge = b.HotEdge;
         // what is live in it may have another colour by the time the mouse leaves
-        void Set(bool on) { try { if (edge is { } line) Border(e, on ? 1 : 0, Hex(line)); if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
+        void Set(bool on) { try { rest = Live(rest); lit = Live(lit); if (edge is { } line) Border(e, on ? 1 : 0, Hex(line)); if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
         var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);

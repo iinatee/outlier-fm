@@ -26,7 +26,7 @@ namespace Outlier;
 internal static class Marks
 {
     private const float LookEvery = 0.25f, Head = 30f, Left = 16f, Indent = 30f, Right = 12f, FontMark = 13.5f, FontLeast = 12f, Faded = 26f;
-    private static readonly Color Name = Hex(Olr.Second), Quiet = Hex(Olr.Soft), Count = Hex(Olr.Mute), Lit = Hex(Olr.Rule), Edge = Hex(Olr.Accent), Ground = Hex(Olr.Well), None = new(0, 0, 0, 0);
+    private static Color Name => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Soft); private static Color Count => Hex(Olr.Mute); private static Color Lit => Hex(Olr.Rule); private static Color Edge => Hex(Olr.Accent); private static Color Ground => Hex(Olr.Well); private static Color None => new(0, 0, 0, 0);
 
     private static MarkBook _book;
     private static VisualElement _marks, _fmList, _plus, _cog, _box, _line, _fade;

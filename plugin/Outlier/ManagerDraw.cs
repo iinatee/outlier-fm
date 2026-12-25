@@ -26,8 +26,10 @@ internal static class ManagerDraw
     }
 
     internal const float PadX = 13, PadY = 12, Side = 20, Pitch_ = 222, HeadH = 26, HeadGap = 5;
-    private static readonly Color Ink = Hex(Olr.White), Body = Hex(Olr.Text), Soft_ = Hex(Olr.Soft), Quiet = Hex(Olr.Mute), Title = Hex(Olr.Second),
-        Accent = Hex(Olr.Accent), Orange = Hex(0xE0A34A), Stripe = Hex(Olr.Text, .035f), Hair = Hex(Olr.Text, .05f), Rule = Hex(Olr.Text, .12f), Edge = Hex(Olr.Text, .11f);
+    private static Color Ink => Hex(Olr.White); private static Color Body => Hex(Olr.Text); private static Color Soft_ => Hex(Olr.Soft); private static Color Quiet => Hex(Olr.Mute);
+    private static Color Title => Hex(Olr.Second); private static Color Accent => Hex(Olr.Accent); private static Color Orange => Hex(0xE0A34A);
+    private static Color Stripe => Hex(Olr.Text, .035f); private static Color Hair => Hex(Olr.Text, .05f); private static Color Rule => Hex(Olr.Text, .12f);
+    private static Color Edge => Hex(Olr.Text, .11f);
 
     // ---- a panel -------------------------------------------------------------------------------------------------------------
 
@@ -590,7 +592,7 @@ internal static class ManagerDraw
         return r;
     }
 
-    private static readonly Color HeadLabel = Hex(Olr.Soft);
+    private static Color HeadLabel => Hex(Olr.Soft);
 
     private static VisualElement Fig(VisualElement row, string what, string value, float size, float height, float share, bool first)
     {

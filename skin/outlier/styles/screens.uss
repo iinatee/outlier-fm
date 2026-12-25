@@ -296,14 +296,14 @@
 .attributes-row-number-key.attributes-row-number-key.attributes-row-number-key,
 .attributes-row-number-key-no-border.attributes-row-number-key-no-border.attributes-row-number-key-no-border,
 .attributes-key-key.attributes-key-key {
-    background-color: rgba(134, 170, 214, 0.22);
+    background-color: var(--olr-fill-20);
     border-left-color: var(--olr-accent);
 }
 
 .attributes-row-number-preference.attributes-row-number-preference.attributes-row-number-preference,
 .attributes-row-number-preference-no-border.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border,
 .attributes-key-preferable.attributes-key-preferable {
-    background-color: rgba(134, 170, 214, 0.09);
+    background-color: var(--olr-fill-8);
     border-left-color: var(--olr-hover-edge);
 }
 
@@ -343,7 +343,7 @@
 }
 
 .tactics-row-highlight-highlighted.tactics-row-highlight-highlighted.tactics-row-highlight-highlighted {
-    background-color: rgba(157, 185, 218, 0.14);
+    background-color: var(--olr-fill-16);
 }
 
 /* Club site > Transfer History: FM gives Transfers In and Transfers Out 50% of... */
@@ -356,7 +356,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
     padding-top: 10px;
     padding-bottom: 10px;
     padding-left: 14px;
@@ -370,7 +370,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* FM's 20 px header keeps 24 px figure cells: Pld..Form sat 2 px low, their underline clipped (B23-s17-bn-table) */

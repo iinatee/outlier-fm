@@ -61,19 +61,21 @@ internal static class Scale
 
     internal static readonly Ramp Attributes, Percentiles;
     internal static int Version { get; private set; }
+    internal static int LimitVersion { get; private set; }     // moves with a limit only
 
     internal sealed class Ramp
     {
         private readonly int _first;                 // this scale's first number in _stepOf
         private readonly int[] _was;                 // the limits a line in outlier.cfg may still name (null: never moved)
-        internal readonly int[] From;
+        private readonly int[] _key;                 // the skin's limits: the skin's classes and outlier.cfg name a step by them, wherever it begins now
+        internal readonly int[] From;                // where each step begins now (Limit)
         internal readonly string[] Names;            // how the key names each step
         internal readonly Preset Default;
         internal Preset Base { get; private set; }
         private readonly int[] _own = { -1, -1, -1, -1, -1, -1, -1, -1 };   // step -> swatch, -1: the preset's
         private readonly uint[] _now = new uint[Steps];
 
-        internal Ramp(int first, int[] from, string[] names, string look, int[] was = null) { _first = first; _was = was; From = from; Names = names; Base = Default = Find(look); Apply(); }
+        internal Ramp(int first, int[] from, string[] names, string look, int[] was = null) { _first = first; _was = was; _key = (int[])from.Clone(); From = from; Names = names; Base = Default = Find(look); Apply(); }
 
         internal int Own(int step) => _own[step];
         internal bool Edited => _own.Any(o => o >= 0);
@@ -105,9 +107,41 @@ internal static class Scale
         // by the whole number it is shown as, so a figure and its colour always agree (as Mathf.RoundToInt)
         internal int Step(float v) => float.IsNaN(v) ? 0 : Step((int)MathF.Round(Math.Clamp(v, -1f, 1000f), MidpointRounding.ToEven));
 
+        // ---- the limits (Preferences > Outlier: the attributes' can be moved) ----------------------------------------
+
+        internal int Key(int step) => _key[step];
+        // the step a number had by the skin's limits
+        internal int KeyStep(int v) { int s = 0; while (s < Steps - 1 && v >= _key[s + 1]) s++; return s; }
+        internal bool Moved => !From.AsSpan().SequenceEqual(_key);
+
+        // How far step i's lowest value can go: every step keeps at least one value of its own, the last ends at the highest
+        internal bool CanLimit(int step, int by) => step > 0 && step < Steps && by is 1 or -1
+            && From[step] + by > From[step - 1] && From[step] + by < (step < Steps - 1 ? From[step + 1] : _key[^1] + 1);
+
+        internal bool Limit(int step, int by) { if (!CanLimit(step, by)) return false; From[step] += by; Named(); return true; }
+        internal void Limits() { _key.CopyTo(From, 0); Named(); }
+
+        private void Named()
+        {
+            for (int i = 0; i < Steps; i++) { int to = i < Steps - 1 ? From[i + 1] - 1 : _key[^1]; Names[i] = to > From[i] ? $"{From[i]}\u2013{to}" : $"{From[i]}"; }
+            LimitVersion++; Version++;
+        }
+
+        // "5, 8, 10, 12, 14, 16, 20": where the second step and those after it begin; false (and the skin's) for anything else
+        internal string SaveLimits() => string.Join(", ", From.Skip(1));
+        internal bool LoadLimits(string text)
+        {
+            var n = (text ?? "").Split(',').Select(p => int.TryParse(p.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : -1).ToArray();
+            bool ok = n.Length == Steps - 1; int last = _key[0];
+            if (ok) foreach (int v in n) { ok &= v > last && v <= _key[^1]; last = v; }
+            if (!ok) { if (Moved) Limits(); return string.IsNullOrWhiteSpace(text); }
+            if (n.AsSpan().SequenceEqual(From.AsSpan(1))) return true;
+            n.CopyTo(From, 1); Named(); return true;
+        }
+
         // ---- outlier.cfg ("clear" or "clear, 20=8, 1=2": swatches counted from 1) ----------------------------------
 
-        internal string Save() => Base.Key + string.Concat(Enumerable.Range(0, Steps).Where(i => _own[i] >= 0).Select(i => $", {From[i]}={_own[i] + 1}"));
+        internal string Save() => Base.Key + string.Concat(Enumerable.Range(0, Steps).Where(i => _own[i] >= 0).Select(i => $", {_key[i]}={_own[i] + 1}"));
 
         // Reads what Save wrote (or a hand-edited line): anything not understood is left at the preset's. False: something was.
         internal bool Load(string text)
@@ -117,12 +151,12 @@ internal static class Scale
             Array.Fill(_own, -1);
             Base = Default;
             // one limit only the old scale had: the whole line was written by it
-            bool old = _was != null && parts.Any(p => int.TryParse(p.Split('=')[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int f) && Array.IndexOf(From, f) < 0 && Array.IndexOf(_was, f) >= 0);
+            bool old = _was != null && parts.Any(p => int.TryParse(p.Split('=')[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int f) && Array.IndexOf(_key, f) < 0 && Array.IndexOf(_was, f) >= 0);
             for (int k = 0; k < parts.Count; k++)
             {
                 if (k == 0 && !parts[k].Contains('=')) { var b = Find(parts[k]); if (b != null) Base = b; else ok = false; continue; }
                 var kv = parts[k].Split('=');
-                int step = kv.Length == 2 && int.TryParse(kv[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from) ? Array.IndexOf(old ? _was : From, from) : -1;
+                int step = kv.Length == 2 && int.TryParse(kv[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from) ? Array.IndexOf(old ? _was : _key, from) : -1;
                 if (step >= 0 && int.TryParse(kv[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sw) && sw >= 1 && sw <= Swatches.Length) _own[step] = sw - 1;
                 else ok = false;
             }
@@ -167,6 +201,9 @@ internal static class Scale
         int b = Math.Clamp((int)(rgb & 255) + d(k), 0, 255), g = Math.Clamp((int)(rgb >> 8 & 255) + d(k / 7), 0, 255), r = Math.Clamp((int)(rgb >> 16 & 255) + d(k / 49), 0, 255);
         return (uint)(r << 16 | g << 8 | b);
     }
+
+    // The attributes' step a colour was given for (-1: none)
+    internal static int AttrOf(uint rgb) => _stepOf.TryGetValue(rgb, out int s) && s is >= 0 and < Steps ? s : -1;
 
     // A colour drawn earlier, as it is now.
     internal static uint Live(uint rgb) => !_stepOf.TryGetValue(rgb, out int s) || s < 0 ? rgb : s < Steps ? Attributes.At(s) : Percentiles.At(s - Steps);
@@ -228,7 +265,7 @@ internal static class Scale
         var l = new List<string>();
         var a = Attributes; var p = Percentiles;
         if (a.Base != a.Default) l.Add("olr-scale-" + a.Base.Key);   // the default is the skin's own
-        for (int i = 0; i < Steps; i++) if (a.Own(i) >= 0) l.Add($"olr-a{a.From[i]}-c{a.Own(i):00}");
+        for (int i = 0; i < Steps; i++) if (a.Own(i) >= 0) l.Add("olr-a" + a.Key(i) + $"-c{a.Own(i):00}");
         if (p.Base != p.Default) l.Add("olr-data-" + p.Base.Key);
         for (int b = 0; b < 4; b++) { int o = p.Own(p.Base.Bands[b]); if (o >= 0) l.Add($"olr-b{b}-c{o:00}"); }
         return l;

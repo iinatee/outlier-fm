@@ -176,7 +176,7 @@ internal static class RatingInk
 
     // The figure FM's binding holds for this setter: of a comparison the setter's own, which is asked for before the other
     // player's (the bag's list starts with the last one asked for).
-    private static unsafe double? Read(SIStyleSetterCore core, InkRule.Kind kind)
+    internal static unsafe double? Read(SIStyleSetterCore core, InkRule.Kind kind)
     {
         var h = core.m_bindingHandler;
         if (h == null) return null;

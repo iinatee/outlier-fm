@@ -26,7 +26,7 @@ internal static class EditSearchPanel
 {
     private const float FoundW = 730f, FoundRow = 28f, FoundFoot = 28f, StepMs = 1.0f;
     private const int FoundMost = 10;
-    private static readonly Color Clear = new(0, 0, 0, 0), Mark = Hex(Olr.Accent), Name_ = Hex(Olr.Second), Quiet = Hex(Olr.Mute), Used_ = Hex(Olr.Mute), Back = Hex(Olr.Lifted), Edge = Hex(Olr.ActionEdge), Field = Hex(Olr.EdgeStrong);
+    private static Color Clear => new(0, 0, 0, 0); private static Color Mark => Hex(Olr.Accent); private static Color Name_ => Hex(Olr.Second); private static Color Quiet => Hex(Olr.Mute); private static Color Used_ => Hex(Olr.Mute); private static Color Back => Hex(Olr.Lifted); private static Color Edge => Hex(Olr.ActionEdge); private static Color Field => Hex(Olr.EdgeStrong);
 
     // ---- a list of lines that is made once ----
 

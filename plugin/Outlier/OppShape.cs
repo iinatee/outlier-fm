@@ -649,7 +649,7 @@ internal static class OppShape
     // ---- drawing --------------------------------------------------------------------------------------------------------
 
     // the column's sizes: OppPlan.Col (checked in tools/page-sim/tiles, opp_check.py "lineup", and OppPlanTests)
-    private static readonly Color KeyInk = Hex(Olr.Gold), Injury = Hex(Olr.Bad), PitchGround = Hex(Olr.Bar), Marking = Hex(Olr.Second, 0.16f), NoClub = Hex(Olr.EdgeStrong);
+    private static Color KeyInk => Hex(Olr.Gold); private static Color Injury => Hex(Olr.Bad); private static Color PitchGround => Hex(Olr.Bar); private static Color Marking => Hex(Olr.Second, 0.16f); private static Color NoClub => Hex(Olr.EdgeStrong);
 
     private static void Build(Facts f, float now)
     {

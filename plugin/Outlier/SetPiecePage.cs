@@ -15,8 +15,9 @@ internal static class SetPiecePage
 {
     private const string Kinds = "olr-sp-kinds", Attack = "olr-sp-att", Defend = "olr-sp-def", Mixed = "olr-sp-mixed", Ours = "olr-sp-ours", PopName = "olr-sp-pop";
     private const float Unsettled = 2f, Quick = 0.06f, Slow = 0.5f, Empty = 1.2f;
-    private static readonly Color Ink = KeyFindings.Hex(Olr.Text), Text = KeyFindings.Hex(Olr.Second), Soft = KeyFindings.Hex(Olr.Mute), Head = KeyFindings.Hex(Olr.Accent),
-        Rule = KeyFindings.Hex(Olr.Lifted), Split = KeyFindings.Hex(Olr.Rule), Edge = KeyFindings.Hex(Olr.Dim), White = KeyFindings.Hex(Olr.White);
+    private static Color Ink => KeyFindings.Hex(Olr.Text); private static Color Text => KeyFindings.Hex(Olr.Second); private static Color Soft => KeyFindings.Hex(Olr.Mute);
+    private static Color Head => KeyFindings.Hex(Olr.Accent); private static Color Rule => KeyFindings.Hex(Olr.Lifted); private static Color Split => KeyFindings.Hex(Olr.Rule);
+    private static Color Edge => KeyFindings.Hex(Olr.Dim); private static Color White => KeyFindings.Hex(Olr.White);
 
     private sealed class Page
     {

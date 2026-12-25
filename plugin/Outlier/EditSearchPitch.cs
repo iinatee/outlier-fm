@@ -19,7 +19,7 @@ namespace Outlier;
 internal static class EditSearchPitch
 {
     private const float Again = 0.5f;                            // how often the rows are looked through for the field
-    private static readonly Color Plain = Hex(Olr.Text), Edge = Hex(Olr.EdgeStrong), EdgeHot = Hex(Olr.Accent);
+    private static Color Plain => Hex(Olr.Text); private static Color Edge => Hex(Olr.EdgeStrong); private static Color EdgeHot => Hex(Olr.Accent);
 
     private static FMTacticsPanel _panel;
     private static VisualElement _head, _clear;

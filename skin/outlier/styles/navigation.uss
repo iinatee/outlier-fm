@@ -345,11 +345,11 @@
 }
 
 #MainNavigationBar .olr-nav-sub.olr-nav-sub:hover {
-    background-color: rgba(156, 190, 228, 0.05);
+    background-color: var(--olr-fill-5);
 }
 
 #MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub.olr-nav-sub {
-    background-color: rgba(156, 190, 228, 0.1);
+    background-color: var(--olr-fill-10);
 }
 
 /* the bars of Team Selection and of the other full screens have the same tabs, as FM's small boxes: there too the line lies under the

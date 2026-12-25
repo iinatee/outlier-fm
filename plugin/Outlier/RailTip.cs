@@ -11,7 +11,7 @@ internal static class RailTip
 {
     internal const float Wide = 304f, Gap = 8f, Bar = 62f, Edge = 10f;       // Bar: under the top bar; Edge: free under it at the screen's lower end
     private const float Pad = 14f, Body = 13f, Letter = 7.1f, Tall = 10f, Full = Wide - 2 * Pad - 2;      // Letter, Tall: about as wide as one is at 13, and in the name, for the height before it is laid out
-    private static readonly Color Ground = Hex(Olr.Bar), Side = Hex(Olr.Action), Hair = new(0.89f, 0.91f, 0.93f, 0.13f), Quiet = Hex(Olr.Soft), Clear = Hex(Olr.Text), Figure = Hex(Olr.Second);
+    private static Color Ground => Hex(Olr.Bar); private static Color Side => Hex(Olr.Action); private static Color Hair => new(0.89f, 0.91f, 0.93f, 0.13f); private static Color Quiet => Hex(Olr.Soft); private static Color Clear => Hex(Olr.Text); private static Color Figure => Hex(Olr.Second);
 
     internal static Color Ink(RailTone t) => t switch { RailTone.Look => Hex(Olr.Amber), RailTone.Bad => Hex(Olr.BadText), RailTone.Good => Hex(Olr.GoodText), _ => Clear };
 

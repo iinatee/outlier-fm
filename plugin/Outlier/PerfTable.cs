@@ -17,9 +17,9 @@ internal static class PerfTable
     private static readonly Dictionary<IntPtr, int> Sigs = new();
     private static int _notes;
 
-    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Text = Hex(Olr.Text), Soft = Hex(Olr.Soft), Muted = Hex(Olr.Mute), Line = Hex(Olr.Lifted), Head = Hex(Olr.Bar);
-    private static readonly Color Even = Hex(Olr.Mute);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
+    private static Color Text => Hex(Olr.Text); private static Color Soft => Hex(Olr.Soft); private static Color Muted => Hex(Olr.Mute); private static Color Line => Hex(Olr.Lifted); private static Color Head => Hex(Olr.Bar);
+    private static Color Even => Hex(Olr.Mute);
 
     // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
     private const string RadarCls = "olr-pf-radar";

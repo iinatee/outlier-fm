@@ -172,7 +172,7 @@
     border-width: 1px;
     border-radius: 4px;
     border-color: var(--olr-panel-edge);
-    background-color: rgba(15, 22, 30, 0.9);
+    background-color: var(--olr-deep);
 }
 
 .olr-ti-place .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button:hover {

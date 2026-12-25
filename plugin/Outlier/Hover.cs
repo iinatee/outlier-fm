@@ -40,9 +40,9 @@ internal static class Hover
     private static int _notes;
     private static readonly List<object> Keep = new();
 
-    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
     private static readonly Color Banded = new(157 / 255f, 185 / 255f, 218 / 255f, 0.075f);   // as .olr-ov-band
-    private static readonly Color Deep = Hex(Olr.Well), Rule = Hex(Olr.Edge), Soft = Hex(Olr.Soft), Muted = Hex(Olr.Mute), Text = Hex(Olr.Text), Track = Hex(Olr.Bar);
+    private static Color Deep => Hex(Olr.Well); private static Color Rule => Hex(Olr.Edge); private static Color Soft => Hex(Olr.Soft); private static Color Muted => Hex(Olr.Mute); private static Color Text => Hex(Olr.Text); private static Color Track => Hex(Olr.Bar);
     private static Color Band(int p) => Hex(Scale.Band(p));
 
     public static void Install(Harmony h)

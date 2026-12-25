@@ -1,5 +1,5 @@
 /* Outlier for Football Manager 27. Entry sheet: imports the others in order.
-   theme.uss: Outlier's own variables. fm-tokens.uss: FM's design tokens pointed at them.
+   theme.uss: Outlier's own variables; themes.uss: the same in the other colour themes. fm-tokens.uss: FM's design tokens pointed at them.
    chrome.uss: background, header, navigation, tooltips and dropdown lists.
    screens.uss: screen-by-screen width fixes and attribute colours.
    ultrawide.uss: the rest of ctrl27-ultrawide's rules (Nathan's add-on), for its layout patches. datahub-look.uss: Data Hub
@@ -12,6 +12,7 @@
    (negotiation.py). tactics.uss: team and player instructions (tactics.py). navigation.uss: the page list down the left and the single top bar (navigation.py). scale*.uss: the red-to-green
    scale of attributes and statistics, written by tools/scale_uss.py. character.uss stays last. */
 @import url("styles/theme.uss");
+@import url("styles/themes.uss");
 @import url("styles/fm-tokens.uss");
 @import url("styles/chrome.uss");
 @import url("styles/screens.uss");

@@ -16,10 +16,10 @@ namespace Outlier;
 // Every text is in FM's own font (its class "sitext" on the box: what is in it inherits it).
 internal static class DealView
 {
-    internal static readonly Color Range = Hex(Olr.MainEdge), Hair = Hex(Olr.Text, 0.055f);
-    private static readonly Color Tinted = Hex(Olr.Accent, 0.075f);   // the player header's (.olr-neg-odd, .olr-ov-band)
+    internal static Color Range => Hex(Olr.MainEdge); internal static Color Hair => Hex(Olr.Text, 0.055f);
+    private static Color Tinted => Hex(Olr.Accent, 0.075f);   // the player header's (.olr-neg-odd, .olr-ov-band)
     private const float Side = 12;                                  // how far it reaches past the text on both sides
-    private static readonly Color Rail = Hex(Olr.Rule), Mark = Hex(Olr.Soft), Step = Hex(Olr.Rule);
+    private static Color Rail => Hex(Olr.Rule); private static Color Mark => Hex(Olr.Soft); private static Color Step => Hex(Olr.Rule);
 
     // the verdicts' colours are the data's own scale, so they follow the colours picked in the Data Hub
     internal static Color Tint(DealRule.Tone t) => t switch
