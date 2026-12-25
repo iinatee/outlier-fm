@@ -1,4 +1,4 @@
-"""Writes the skin's two red-to-green scales (styles/scale.uss, scale-swatches.uss, scale-bands.uss) from
+"""Writes the skin's two red-to-green scales (styles/scale.uss, scale-sets.uss, scale-swatches.uss, scale-bands.uss) from
 plugin/Outlier/Scale.cs, so the skin and the plugin can never disagree on a colour. Run after changing a colour there:
 
     python tools/scale_uss.py            # writes the sheets
@@ -167,6 +167,25 @@ def faces():
     return out
 
 
+# Condition (a heart, fuller the fitter) and match sharpness (a square with a sign): FM's are pictures in green, yellow and red of their own.
+# Drawn white by tools/signs.py. FM's level or stage -> the picture, the step it is coloured by.
+HEARTS = ((1, 1, 1), (2, 2, 8), (3, 3, 10), (4, 4, 14), (5, 5, 20))
+SHARP = ((1, 'down2', 1), (2, 'down2', 5), (3, 'down', 8), (4, 'down', 10), (5, 'up', 12), (6, 'up2', 16), (7, 'tick', 20))
+
+
+def signs():
+    out = []
+    for frm, pic, rows in (('scaling-icons-condition-level-', 'olr-heart-', HEARTS), ('scaling-icons-sharpness-sharpness-', 'olr-sharp-', SHARP)):
+        for level, shape, n in rows:
+            for sizes, px in ((('small-16px',), 32), (('medium-24px', 'large-32px'), 64)):
+                out.append(',\n'.join(boosted(f'.{frm}{level}-size-{s}') for s in sizes) + f' {{ background-image: url("assets/{pic}{shape}-{px}.png"); {TINT}: var(--olr-attr-{n}); }}')
+    return out
+
+
+# the dot of a position by how well the player plays there
+PLACES = (('natural', 20), ('accomplished', 16), ('competent', 12), ('unconvincing', 8), ('awkward', 5))
+
+
 def boosted(sel):
     """FM's rule of the same specificity wins over the skin's, so a class is repeated: once is enough over a rule of one
     class, which all of RULES are; selectors of more parts go through tools_specificity.py like the other sheets"""
@@ -200,9 +219,11 @@ def sheets():
     for sel, d in more.items(): a.append(boosted(sel) + ' { ' + ' '.join(d) + ' }')
     a.append('/* the morale faces, white pictures in the colour of their step */')
     a += faces()
-    a.append("/* The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */")
+    more = ['/* condition and match sharpness, white pictures as the morale faces (tools/signs.py); the dot of a position */'] + signs()
+    more += [boosted(f'.position-attribute-indicator.position-attribute-rating-{word}') + f' {{ {FILL}: var(--olr-attr-{n}); }}' for word, n in PLACES]
+    sets = [head + "   The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */"]
     for p in presets:
-        if p[0] != attr: a.append(f'/* {p[1]} */\n' + block(f'.olr-scale-{p[0]}', steps(p)))
+        if p[0] != attr: sets.append(f'/* {p[1]} */\n' + block(f'.olr-scale-{p[0]}', steps(p)))
     s = [head + '   One step in one swatch: .olr-a<lowest value of the step>-c<swatch>. Only on the root element, only when chosen in game. */']
     for f in froms:
         for i, c in enumerate(swatches):
@@ -214,7 +235,8 @@ def sheets():
         if p[0] != pct: b.append(f'/* {p[1]} */\n' + block(f'.olr-data-{p[0]}', bands_of(p)))
     for k, name in enumerate(BANDS):
         for i, c in enumerate(swatches): b.append(f'.olr-b{k}-c{i:02d} {{ ' + ' '.join(band_vars(name, c)) + ' }')
-    return {n: '\n'.join(x) + '\n' for n, x in (('scale.uss', a), ('scale-swatches.uss', s), ('scale-bands.uss', b))}
+    b += more
+    return {n: '\n'.join(x) + '\n' for n, x in (('scale.uss', a), ("scale-sets.uss", sets), ('scale-swatches.uss', s), ('scale-bands.uss', b))}
 
 
 if __name__ == '__main__':

@@ -13,7 +13,7 @@ public class PrefPlanTests : IDisposable
 {
     private static Scale.Ramp A => Scale.Attributes;
     public PrefPlanTests() => Dispose();
-    public void Dispose() { Theme.Choose("outlier"); A.Load("clear"); A.Limits(); }
+    public void Dispose() { Theme.Choose("outlier"); Theme.Highlight(null); Theme.Ground("green"); foreach (var s in Display.All) s.Choose(s.First); Array.Fill(Display.Looks, ""); Scale.ChooseSet("gradient"); A.Limits(); A.KeepAs(""); }
 
     private static IEnumerable<(string Name, PrefPlan.State S)> States()
     {
@@ -21,8 +21,10 @@ public class PrefPlanTests : IDisposable
         {
             yield return (pct ? "percentiles" : "attributes", new() { Percent = pct });
             yield return (pct ? "percentiles, club" : "attributes, club", new() { Percent = pct, BarClub = true, Tint = true, Screen = true });
-            for (int i = 0; i < 8; i++) yield return ($"step {i}", new() { Percent = pct, Step = i });
+            for (int i = 0; i < 8; i++) yield return ($"step {i}", new() { Percent = pct, Step = i, Sure = i == 1 });
         }
+        foreach (string m in PrefPlan.Modes) yield return ("display " + m, new() { Page = 1, Slots = m, Club = 0xE01A22 });
+        yield return ("screens", new() { Page = 2, Shows = k => k.Length % 2 == 0, Waiting = true });
     }
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 
@@ -31,15 +33,19 @@ public class PrefPlanTests : IDisposable
     [InlineData(1298, 580)] [InlineData(1120, 540)] [InlineData(1800, 760)] [InlineData(960, 470)] [InlineData(700, 336)]
     public void Everything_is_inside_and_no_line_is_cut(float w, float h)
     {
+        var bad = new List<string>(); void Need(bool ok, string what) { if (!ok) bad.Add(what); }
+        Display.Looks[0] = "theme=bordeaux; attributes=cb"; Display.Looks[1] = "theme=club; accent=blue; attributes=cb, 20=8";
+        A.Load("cb, 20=8"); A.Keep(); Scale.ChooseSet("gradient");
         foreach (string t in Theme.All.Select(t => t.Key)) { Theme.Choose(t); foreach (var (name, s) in States()) Look($"{t} {name} {w}x{h}", PrefPlan.Make(w, h, s)); }
-        static void Look(string at, Bx b)
+        Assert.True(bad.Count == 0, string.Join("\n", bad.DistinctBy(b => b[(b.IndexOf('/') + 1)..]).Take(12)));
+        void Look(string at, Bx b)
         {
             foreach (var k in b.Kids ?? new())
             {
                 string who = $"{at}/{k.Text ?? k.Key ?? "box"}";
-                Assert.True(k.X >= -.6f && k.Y >= -.6f && k.X + k.W <= b.W + .6f && k.Y + k.H <= b.H + .6f, $"{who}: {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}");
-                if (k.Text != null && !k.Wrap && !k.Narrow) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f <= k.W + 1, $"{who} at {k.Size} in {k.W}");
-                if (k.Text != null && k.Wrap) Assert.True(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1.5f, $"{who} wraps past {k.H}");
+                Need(k.X >= -.6f && k.Y >= -.6f && k.X + k.W <= b.W + .6f && k.Y + k.H <= b.H + .6f, $"{who}: {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}");
+                if (k.Text != null && !k.Wrap && !k.Narrow) Need(Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f <= k.W + 1, $"{who} at {k.Size} in {k.W}");
+                if (k.Text != null && k.Wrap) Need(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1.5f, $"{who} wraps past {k.H}");
                 Look(who, k);
             }
         }
@@ -50,11 +56,11 @@ public class PrefPlanTests : IDisposable
     {
         var plain = All(PrefPlan.Make(1298, 580, new())).Where(b => b.Do != null).Select(b => b.Do).ToList();
         Assert.Equal(Theme.All.Select(t => t.Key).Where(t => t != Theme.Choice).OrderBy(t => t), plain.Where(d => d.StartsWith("theme:")).Select(d => d[6..]).OrderBy(t => t));
-        foreach (string d in new[] { "bar:club", "tint:on", "scale:pct", "step:0", "step:7" }) Assert.Contains(d, plain);
+        foreach (string d in new[] { "bar:club", "tint:on", "scale:pct", "step:0", "step:7", "page:1", "reset", "look:cb" }) Assert.Contains(d, plain);
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1298, 580, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|bar:(club|theme)|tint:(on|off)|from:(screen|yours)|scale:(pct|attr)|look:[a-z]+|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|bar:(club|theme)|tint:(on|off)|from:(screen|yours)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[01]|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:[a-z]+|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slots:(load|save|clear)|slot:[0-2]|screens|screen:[A-Za-z]+)$", d));
     }
 
     [Fact]
@@ -92,8 +98,8 @@ public class PrefPlanTests : IDisposable
     [Fact]
     public void A_colour_of_a_step_stays_when_its_limit_moves()
     {
-        A.Load("clear, 20=8"); uint c = A.Plain(7); A.Limit(7, -1);
-        string kept = A.Save(); A.Load("clear"); A.Load(kept);
+        A.Load("cb, 20=8"); uint c = A.Plain(7); A.Limit(7, -1);
+        string kept = A.Save(); A.Load("old"); A.Load(kept);
         Assert.Equal(c, A.Plain(7));
     }
 

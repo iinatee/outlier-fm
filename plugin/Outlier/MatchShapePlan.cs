@@ -133,7 +133,7 @@ internal static class MatchShapePlan
 
     // ---- colours --------------------------------------------------------------------------------------------------------------------------------------------------
 
-    internal static uint FitInk(double v) => double.IsNaN(v) ? Mute : v >= 90 ? 0x17CF7Au : v >= 80 ? 0x46B84Bu : v >= 71 ? 0x93C23Au : v >= 64 ? 0xE8C22Eu : v >= 55 ? 0xF19A2Bu : 0xE8564Eu;
+    internal static uint FitInk(double v) => double.IsNaN(v) ? Mute : Scale.Attributes.At(v >= 90 ? 7 : v >= 80 ? 6 : v >= 71 ? 5 : v >= 64 ? 4 : v >= 55 ? 2 : 0);
     // How he looks, in a row as high as that: on one line, else whole on two ("Struggling to meet personal expectations")
     internal static void Mood(Bx r, float x, float high, float w, float size, NowMan q)
     {
@@ -153,7 +153,7 @@ internal static class MatchShapePlan
         return char.ToUpperInvariant(l[i][0]) + l[i][1..].TrimEnd(',', '.');
     }
     // FM's words for how he looks, in its colours: from good to bad its numbers go down (matchdata.py; 12 and 13 are Normal and Calm)
-    internal static uint MoodInk(int level) => level < 0 || level is 12 or 13 ? MatchNowPlan.Soft : level > 13 ? 0x2FC47Au : level >= 8 ? 0xF0A03Au : 0xE8664Fu;
+    internal static uint MoodInk(int level) => level < 0 || level is 12 or 13 ? MatchNowPlan.Soft : Scale.Attributes.At(level > 13 ? 6 : level >= 8 ? 3 : 0);
 
     // The names that have the room at a size to be read, and how many are left over
     internal static (string Text, int More) Listed(IReadOnlyList<string> l, float w, float size)

@@ -16,10 +16,15 @@ internal static class Olr
     internal const uint Accent = 0x9DB9DA, Picked = 0x2B3D52, Action = 0x33475E, ActionEdge = 0x56697F, Main = 0x3F6690, MainEdge = 0x6F93BD;
     // good and bad: on a ground of their own, and as words
     internal const uint Good = 0x3DBE5A, GoodText = 0x6FE0A2, Bad = 0xEC5A60, BadText = 0xF08A8D, Amber = 0xF2A53A, Gold = 0xF2C230;
+    // a red card, an injury and the supporters' part of a page: what they are, not how good, so no colour set changes them
+    internal const uint Card = 0xE5484D, Still = 0xF0A63E;
     // letters on a fill of its own (a result, a grade): not the page's colour, though it is as dark
     internal const uint OnFill = 0x0B1016;
     // a player's line: goalkeeper, defence, midfield, attacking midfield, attack
     internal const uint Keeper = 0x7B5488, Defence = 0x3A6FA8, Midfield = 0x4B7F47, Attacking = 0x8A6A24, Forward = 0xA5563A;
+
+    // the pitch, and its darker stripe: of the player's own choosing (Theme.Pitch)
+    internal const uint Pitch = 0x1D4A3E, PitchMown = 0x1B4438;
 
     // corners: a bar or a mark, a chip, a button or a box in a panel, a panel (its heading bar one less, inside the line)
     internal const float Mark = 2, Chip = 4, Box = 6, Panel = 8, InPanel = 7;

@@ -150,6 +150,7 @@ internal static class ScreenTime
         {
             try { CompPage.Bound(__instance); } catch { }
             try { Fade.Bound(__instance); } catch { }   // 0.10.17
+            try { TableRows.Bound(__instance); } catch { }   // after 0.32
             try { FinanceWages.Bound(__instance); } catch { }   // 0.10.15
             float now = Time.realtimeSinceStartup;
             if (_root != null) { Adopt(__instance, now); return; }

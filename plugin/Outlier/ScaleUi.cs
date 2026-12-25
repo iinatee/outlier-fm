@@ -31,8 +31,11 @@ internal static class ScaleUi
     private static int _notes, _version = 1, _colourNotes;
     private static int _theme = 1;                        // Theme.Version the screens are in
     private static bool _bar;
+    private static int _display = 1;                      // Display.Version, and how attributes are shown
+    private static string _numbers = "number";
     private static int[] _from = (int[])Scale.Attributes.From.Clone();     // the attributes' limits as last drawn
     private static readonly List<int[]> _was = new();     // while numbers are put right after a move: the limits since they were last all right
+    private static bool _begun;                           // the first look is over: what comes now is a choice of the player's
     private static bool _changed;                         // the colours were changed in this session (not only read at start)
 
     private static void Roots(float now)
@@ -98,14 +101,16 @@ internal static class ScaleUi
     internal static void Tick(float now)
     {
         Roots(now);
-        if (_version != Scale.Version || _theme != Theme.Version || _bar != ThemeUi.BarClub)
+        if (_version != Scale.Version || _theme != Theme.Version || _bar != ThemeUi.BarClub || _display != Display.Version)
         {
-            bool first = _version == 1 && !_changed;
-            _version = Scale.Version; _theme = Theme.Version; _bar = ThemeUi.BarClub;
+            bool first = !_begun, colours = _version != Scale.Version || _theme != Theme.Version || _numbers != Display.Numbers.Now;
+            if (!first && _numbers != Display.Numbers.Now) NumLook.Turned();
+            _version = Scale.Version; _theme = Theme.Version; _bar = ThemeUi.BarClub; _display = Display.Version; _numbers = Display.Numbers.Now;
             Classes();
             for (int i = 0; i < Bars.Count; i++) Bars[i].style.backgroundColor = Hex(Percent.At(i));
-            if (!first || _pop != null) { _changed = true; Repaint(); }
+            if (colours && !first) { _changed = true; Repaint(); }
         }
+        _begun = true;
         if (_walk != null) Walk();
         else if (_changed && !MatchMode.Live && now >= _againAt) Again(now);
         TickKey(now);
@@ -182,7 +187,7 @@ internal static class ScaleUi
     private static void Swap(VisualElement e)
     {
         var s = e.style;
-        if (_was.Count > 0) Limits(e, s);
+        if (_was.Count > 0) Limits(e, s); else if (NumLook.On && NumLook.IsBadge(e)) AttrInk.Put(e);
         if (New(s.color, out var c)) s.color = c;
         if (New(s.backgroundColor, out c)) s.backgroundColor = c;
         if (New(s.unityBackgroundImageTintColor, out c)) s.unityBackgroundImageTintColor = c;
@@ -488,13 +493,13 @@ internal static class ScaleUi
             }
         }
 
-        Cap("LOOK", _ramp.Edited ? $"Click {_ramp.Base.Name} to undo your changes to it" : "", 16);
+        Cap("LOOK", _ramp.Edited ? $"Changed from {_ramp.Base.Name}" : "For attributes and percentiles", 16);
         const float cg = 8f, cw = (Inner - cg) / 2f;
         VisualElement pair = null;
         for (int n = 0; n < Scale.Presets.Length; n++)
         {
             var preset = Scale.Presets[n];
-            bool on = _ramp.Base == preset;
+            bool on = _ramp.Base == preset && !_ramp.Edited;
             if (n % 2 == 0) { pair = Row(_body); if (n > 0) pair.style.marginTop = cg; }
             var card = new VisualElement();
             var cs = card.style;
@@ -504,12 +509,12 @@ internal static class ScaleUi
             cs.backgroundColor = bg;
             Border(card, 1, bd); Radius(card, 6);
             pair.Add(card);
-            Slots.Click(card, () => Pick(() => _ramp.Choose(preset.Key)), PopKeep);
+            Slots.Click(card, () => { Scale.ChooseSet(preset.Key); Save(Scale.Attributes); Save(Scale.Percentiles); _again = true; }, PopKeep);
             Tip.Hot(card, bg, on ? Hex(Olr.Action) : Hex(Olr.Bar), bd, Hex(Olr.Accent));
             var name = Row(card);
             name.style.alignItems = Align.Center; name.style.height = 20;
             var nl = Lbl(name, preset.Name, 13.5f, on ? Text : Soft, on); nl.style.flexGrow = 1; nl.style.whiteSpace = WhiteSpace.NoWrap;
-            if (on) Lbl(name, _ramp.Edited ? "Changed" : "In use", 11.5f, Hex(Olr.Accent)).style.whiteSpace = WhiteSpace.NoWrap;
+            if (on) Lbl(name, "In use", 11.5f, Hex(Olr.Accent)).style.whiteSpace = WhiteSpace.NoWrap;
             var bar = Row(card);
             bar.style.marginTop = 7;
             for (int i = 0; i < Scale.Steps; i++)
@@ -564,8 +569,10 @@ internal static class ScaleUi
     }
 
     // A scale as it is now, written to outlier.cfg (its colours, and the attributes' limits)
-    internal static void Save(Scale.Ramp r)
+    // made: the player has just coloured a step, which makes it a set of their own (a saved look that is loaded is not one)
+    internal static void Save(Scale.Ramp r, bool made = true)
     {
+        if (made) r.Keep();
         try { Store?.Invoke(r == Scale.Percentiles, r.Save()); } catch (Exception e) { Note("scale: not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
     }
 

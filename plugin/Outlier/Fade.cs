@@ -131,7 +131,7 @@ internal static class Fade
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
         try { ContinueCard.Opened(element); } catch { }   // after 0.18: what FM opens while the game continues
-        try { ThemeUi.Opened(element); PrefPage.Opened(element); } catch { }   // after 0.30: the club tint, Preferences > Outlier
+        try { ThemeUi.Opened(element); Shade.Opened(element); PrefPage.Opened(element); } catch { }   // after 0.30: the club tint, Preferences > Outlier
         try { StartScreen.Opened(element); } catch { }   // after 0.27: the start menu
         try { ProcTime.Opened(element); } catch { }
         try { Faces.Opened(element); } catch { }   // 0.10.21: where pictures are fetched ahead
@@ -263,7 +263,7 @@ internal static class Fade
     }
 
     // 0.8.0: Transitions off in outlier.cfg: no fade starts (callers then show at once, as when Fade has no room)
-    public static bool Enabled = true;
+    public static bool Enabled => Settings.On("Transitions") && !Display.Motion.Is("off");
 
     // ---- reveal when ready (0.8.0, WTS idea 1) ----
     // For Outlier's own panels: the panel stays at its starting opacity until it is laid out and has kept the same place,
@@ -530,7 +530,7 @@ internal static class Fade
                 // by frames: one long frame is not the whole fade; the first is where it starts from
                 if (r.Begun) r.T += step; else r.Begun = true;
                 bool hidden = r.Under is { Page: not null };   // the screen around it is still out of sight: there at once
-                float t = hidden || r.Dur <= 0.001f ? 1f : Mathf.Clamp01(r.T / r.Dur);
+                float t = hidden || r.Dur <= 0.001f ? 1f : Mathf.Clamp01(r.T / (r.Dur * Display.Pace));
                 if (t >= 1f || r.El.panel == null)
                 {
                     FloatRuns.Remove(r.El.Pointer);

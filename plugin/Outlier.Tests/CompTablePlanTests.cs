@@ -5,6 +5,7 @@ using Xunit;
 
 // Competition > Stages: every box inside the one it stands in, no line cut and every team in view, from 10 teams to 40, in the sizes the page
 // can have; which stage FM's figures are asked for and when they are not shown; the matchday beside it.
+[Collection("the scale")]      // compares colours of the chosen set, which ScaleTests changes
 public class CompTablePlanTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2257.5f, 859f }, new object[] { 1980f, 760f }, new object[] { 2560f, 1000f } };
@@ -79,7 +80,7 @@ public class CompTablePlanTests
         Assert.Equal(12.4, CompTablePlan.Figure("12,4")); Assert.Equal(57, CompTablePlan.Figure("57%")); Assert.True(double.IsNaN(CompTablePlan.Figure("-")));
         Assert.Equal("+4.7", CompTablePlan.One(4.7, true)); Assert.Equal("0.0", CompTablePlan.One(-0.01, true)); Assert.Equal("-", CompTablePlan.One(double.NaN));
         var v = new double[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 };
-        Assert.Equal(0x1FBF75u, CompTablePlan.Heat(10, v, false)); Assert.Equal(0xF08A8Du, CompTablePlan.Heat(10, v, true)); Assert.Equal(CompTablePlan.Heat(double.NaN, v, true), CompTablePlan.Heat(5.5, v, false));
+        Assert.Equal(Scale.Attributes.At(7), CompTablePlan.Heat(10, v, false)); Assert.Equal(0xF08A8Du, CompTablePlan.Heat(10, v, true)); Assert.Equal(CompTablePlan.Heat(double.NaN, v, true), CompTablePlan.Heat(5.5, v, false));
     }
 
     [Fact]

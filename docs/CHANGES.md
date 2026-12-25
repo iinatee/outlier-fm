@@ -12,6 +12,16 @@ Nathan on 0.32: "player selection screen needs work". Three drawings (Fm Skin/sc
 - **The graph** (`PickData.cs`, `PickRule.cs`): Outlier's pizza of eight figures chosen by the role, ranked among the players of the position being filled, with the data score by the role's shares (Second Striker has its own now). Under 300 minutes: the role's key attributes. Log: `pickdata:`.
 - `PlayerSelectionCard` has a budget of its own (78 elements more than FM's, in place of tiles from other templates). `[Views] PickPlayer`.
 
+## 25 Dec 2026: the Outlier tab in boxes, and one colour set for everything judged (NOT YET SEEN IN GAME)
+
+Nathan on 0.32: "Very nice colours. Can the difference between full gradient and clear be... clearer? I'd like the attribute colours to contain a few standard options", then "Shouldn't average ratings also update?" and "Some more colour oddities". Drawn (Fm Skin/screens/colour-themes/v2), "The lot looks good".
+
+- **Two pages and a list** (`PrefPlan.cs`, `PrefPage.cs`): Colours (theme, top bar, club tint, colour set, limits), Display, and which screens are Outlier's. Reset is per page and takes two presses.
+- **Seven colour sets** (`Scale.cs`, `styles/scale-sets.uss`): Full gradient, Four colours (was Clear), Highlights, Colour-blind safe, One colour, Medals, Original Outlier. One press sets attributes and percentiles; single colours can still differ. A set never moves a limit.
+- **What is judged follows the set** (`Scale.Judge`, `tools/scale_uss.py`): match and average ratings, form, Season Stats, Condition and Sharpness (white pictures of ours, `tools/signs.py`, tinted), Pros and Cons, table heat colours, the dot of a position (its FM class is a best reading, to be confirmed in the game).
+- **Display** (`Display.cs`, [Display] in outlier.cfg): figures plain, in a box or with a bar (`NumLook.cs`), row height in tables (`TableRows.cs`), page background, animation, highlight colour and pitch colour ([Theme] Highlight, Pitch), three saved looks. A look never holds limits.
+- **FM's Quick tab stayed underlined** beside ours: FM's class `buttongroup__button--active` drew it; it is taken off while our tab is open and put back.
+
 ## 25 Dec 2026: Create New Tactic says what each choice does (NOT YET SEEN IN GAME)
 
 Nathan on 0.32: "Better, tidying needed, and it should be clearer what each tactic does. Some formations load slower than others." Drawn (Fm Skin/screens/tactics/setup-v2), "Build it as drawn".

@@ -117,7 +117,7 @@ internal static partial class FeedbackPlan
 
     private static void Field(Bx p, float x, float y, float w, float h, int[] lines)
     {
-        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4, Sig = lines == null ? "" : string.Join("-", lines) });
+        var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = Olr.Pitch, Edge = White, EdgeA = 0.22f, Round = 4, Sig = lines == null ? "" : string.Join("-", lines) });
         float iw = w - 2, ih = h - 2, r = Math.Clamp(ih / 26, 4, 8.5f);
         // seen from the side, the goal kept at the left
         b.Draw = d =>

@@ -36,7 +36,7 @@ internal static class PitchPlaces
     private static readonly Dictionary<IntPtr, Seen> Known = new();
     private static readonly List<Move> Moves = new();
     private static int _errors, _said, _offset = -1, _size;
-    private static bool _glide;
+    private static bool _glide => Fade.Enabled;
 
     public static void Install(Harmony h)
     {
@@ -47,7 +47,6 @@ internal static class PitchPlaces
         if (field == IntPtr.Zero || _size <= 0) throw new Exception("FM's places are not as they were");
         _offset = (int)IL2CPP.il2cpp_field_get_offset(field) - 2 * IntPtr.Size;      // FM counts the head of an object, which an entry of a list hasn't got
         if (_offset < 0 || _offset + 4 > _size) throw new Exception("FM's places are not as they were");
-        _glide = Settings.On("Transitions");
         h.Patch(AccessTools.Method(typeof(FMTacticsPanel), nameof(FMTacticsPanel.SetPitchSlotsToPositions)),
             prefix: new HarmonyMethod(typeof(PitchPlaces), nameof(Before)), postfix: new HarmonyMethod(typeof(PitchPlaces), nameof(After)));
     }

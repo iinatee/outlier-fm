@@ -43,7 +43,7 @@ public class ReportPlanTests
     {
         foreach (var (name, page) in Reports.Pages(w, h))
         {
-            var pitch = page.Kids.First(k => k.Key == "eleven").Kids.First(k => k.Fill == 0x1D453A);
+            var pitch = page.Kids.First(k => k.Key == "eleven").Kids.First(k => k.Fill == Olr.Pitch);
             var names = pitch.Kids.Where(k => k.Text != null && k.Bold && k.Ink == Sheet.White).ToList();
             if (names.Count == 0) continue;
             Assert.Equal(11, names.Count);

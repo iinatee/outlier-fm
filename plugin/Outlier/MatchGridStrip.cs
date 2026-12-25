@@ -35,7 +35,7 @@ internal static partial class MatchGrid
             var m = s.Men[i]; float x = R(lab + i * cw), mw = R(lab + (i + 1) * cw) - x; bool open = f.Grid.Open == "man:" + m.Id; var c = t.Add(new Bx { X = x, W = mw, H = h, Do = "man:" + m.Id, Lit = true, Fill = open ? Field : Back, FillA = open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, h); uint tone = Tone(m.Pos);
             c.Add(new Bx { X = 1, W = mw - 1, H = 3, Fill = tone, Live = "line" + i });
             if (low) { float r = 28; NameOf(c, 7, h / 2 + 1, mw - r - 12, m, 15); T(c, mw - r - 4, h / 2 - 8.5f, r, Mark(m.Rating), 13, MarkInk(m.Rating), true, 1).Live = "mark" + i; continue; }
-            Portrait(c, 5, 25, 32, m.P); ReportPlan.Fit(c, 39, 8.5f, mw - 73, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; Rating(c, mw - 4, 16.5f, m.Rating, "mark" + i, 31); var signs = new List<Bx>(); if (m.Red || m.Yellow) signs.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Bad : Olr.Gold, Round = 1.5f }); if (m.Hurt) signs.Add(Inj()); NameOf(c, 39, 36, mw - 43, m, 15.5f);
+            Portrait(c, 5, 25, 32, m.P); ReportPlan.Fit(c, 39, 8.5f, mw - 73, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; Rating(c, mw - 4, 16.5f, m.Rating, "mark" + i, 31); var signs = new List<Bx>(); if (m.Red || m.Yellow) signs.Add(new Bx { W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); if (m.Hurt) signs.Add(Inj()); NameOf(c, 39, 36, mw - 43, m, 15.5f);
             // a card or an injury ends the line of his condition: the name has the whole of its own
             float sx = mw - 8; foreach (var q in signs) { sx -= q.W; q.X = sx; q.Y = R(61 - q.H / 2); c.Add(q); sx -= 5; }
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit), bw = sx - 45; T(c, 8, 51.5f, 38, $"{v:0}%", 12.5f, Ink).Live = "fits" + i; c.Add(new Bx { X = 45, Y = 59, W = bw, H = 4, Fill = Olr.Rule, Round = 2 }); c.Add(new Bx { X = 45, Y = 59, W = bw * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fit" + i }); }
@@ -51,7 +51,7 @@ internal static partial class MatchGrid
         string s = m.Says; float Need(string q, float z) => HomePlan.Slim(q, z) * 1.03f + 2; if (Need(s, size - 3) > w) s = MatchStage.Brief(s); if (Need(s, size - 3) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..]; float z = size; while (z > 8 && Need(s, z) > w) z -= 0.5f;
         p.Add(new Bx { X = x, Y = R(mid - z * 0.68f), W = w, H = R(z * 1.4f), Text = s, Size = z, Ink = White, Bold = true, Narrow = true });
     }
-    internal static uint Condition(double v) => v >= 88 ? Olr.Good : v >= 78 ? 0x9CCB3Cu : v >= 70 ? 0xE0C23Cu : Olr.Amber;
+    internal static uint Condition(double v) => v >= 88 ? Olr.Good : v >= 78 ? Scale.Attributes.At(5) : v >= 70 ? Scale.Attributes.At(4) : Scale.Attributes.At(2);
     internal static uint Mind(NowMan m) => m.MoodLevel < 0 || m.MoodLevel is 12 or 13 ? Grey : m.MoodLevel > 13 ? Good : m.MoodLevel >= 8 ? Olr.Amber : Olr.Bad;
     internal static string Did(NowMan m)
     {

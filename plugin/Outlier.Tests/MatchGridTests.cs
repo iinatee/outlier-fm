@@ -6,6 +6,7 @@ using Xunit;
 
 // The match on one grid: the page, the strip of your squad, a player, the panels beside a highlight and Tactics. Boxes stand in what holds them, panels apart,
 // nothing is live twice in a tile, a press and a drag find what is drawn there, and what can be chosen is what FM's lists have.
+[Collection("the scale")]      // compares colours of the chosen set, which ScaleTests changes
 public class MatchGridTests
 {
     private readonly HashSet<string> _bad = new();

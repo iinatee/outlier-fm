@@ -138,11 +138,11 @@
 
 /* 23 Dec, the player's page (playerpage.pro_con): the round ground of a pro's icon, and of a con's */
 .olr-pc-disc {
-    background-color: rgb(16, 54, 37);
+    background-color: var(--olr-attr-16-a16);
 }
 
 .olr-pc-cons .olr-pc-disc {
-    background-color: rgb(66, 24, 30);
+    background-color: var(--olr-attr-1-a16);
 }
 
 /* the squad list beside it (playerpage.squad_row): the player the page is about, as a key attribute is marked */

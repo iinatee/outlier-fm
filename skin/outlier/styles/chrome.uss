@@ -70,6 +70,9 @@
     -unity-background-scale-mode: stretch-to-fill;
 }
 
+/* Preferences > Outlier, page background: no lines (Plain, Club fade) */
+.olr-ground-bare .olr-bd-tile { display: none; }
+
 .olr-grid-00 { left: 0; top: 0; background-image: url("assets/olr-grid-00.png"); }
 .olr-grid-01 { left: 25%; top: 0; background-image: url("assets/olr-grid-01.png"); }
 .olr-grid-02 { left: 50%; top: 0; background-image: url("assets/olr-grid-02.png"); }

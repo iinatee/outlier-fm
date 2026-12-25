@@ -8,7 +8,7 @@ namespace Outlier;
 // formation with the ball, and in the last step who stands elsewhere without it. As boxes, so it is laid out and tested without FM.
 internal static class TacticSetupPlan
 {
-    internal const uint Grass = 0x1D4A3A;
+    internal const uint Grass = Olr.Pitch;
     // the two sides of the game, as in tactics.uss (olr-in, olr-out): fill, edge, words
     internal static (uint Fill, uint Edge, uint Word) Side(bool with) => with ? (0x22625Fu, 0x6DB3ACu, 0x9BD8D0u) : (0x77533Au, 0xC29A78u, 0xD9B596u);
     internal static uint Dot(bool with) => with ? 0x2F8580u : 0xA8754Fu;       // on the small pitches

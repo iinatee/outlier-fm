@@ -42,7 +42,7 @@ internal static class CompTablePlan
         var others = all.Where(x => !double.IsNaN(x)).ToList();
         if (double.IsNaN(v) || others.Count < 5) return Num;
         double q = 1 - (double)others.Count(x => less ? x < v : x > v) / (others.Count - 1);
-        return q > 0.85 ? 0x1FBF75u : q > 0.65 ? 0x4ED67Eu : q > 0.35 ? Num : q > 0.15 ? 0xE6B25Au : Down;
+        return q > 0.85 ? Scale.Attributes.At(7) : q > 0.65 ? Olr.GoodText : q > 0.35 ? Num : q > 0.15 ? Olr.Amber : Down;
     }
     internal static double Diff(CompRow r) => Math.Round(r.Xg, 1) - Math.Round(r.Xga, 1);
     private static string Signed(string s) => s != "" && s[0] is not ('-' or '+') && s != "0" ? "+" + s : s;

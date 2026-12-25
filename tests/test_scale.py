@@ -20,8 +20,8 @@ def test_sheets_are_up_to_date():
 
 def test_every_choice_has_its_class():
     froms, presets, swatches, (attr, pct) = scale_uss.read()
-    s, w, d = css('scale.uss'), css('scale-swatches.uss'), css('scale-bands.uss')
-    assert attr != pct
+    s, w, d = css('scale-sets.uss'), css('scale-swatches.uss'), css('scale-bands.uss')
+    assert attr == pct      # a set is for both (after 0.32)
     for key, *_ in presets:
         assert (f'.olr-scale-{key} {{' in s) == (key != attr) and (f'.olr-data-{key} {{' in d) == (key != pct)
     for b in range(4):
@@ -43,7 +43,7 @@ def test_every_variable_used_is_defined():
 
 def test_scale_is_imported_just_before_character():
     order = re.findall(r'@import url\("styles/([\w-]+)\.uss"\)', open(os.path.join(HERE, 'skin', 'outlier', 'main.uss'), encoding='utf-8').read())
-    assert order[-4:] == ['scale', 'scale-swatches', 'scale-bands', 'character']
+    assert order[-5:] == ['scale', 'scale-sets', 'scale-swatches', 'scale-bands', 'character']
 
 
 def test_only_scale_sets_the_scale():

@@ -266,7 +266,7 @@
 }
 
 .tactics-collapsable-pitch-grass-colour.tactics-collapsable-pitch-grass-colour.tactics-collapsable-pitch-grass-colour {
-    background-color: #1D4A3E;
+    background-color: var(--olr-pitch);
 }
 
 /* Attribute rows marked Key and Preferable (profile, training, hover card), and their key under the attributes: slate, a

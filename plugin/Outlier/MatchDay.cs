@@ -1196,7 +1196,7 @@ internal static class MatchDay
         if (p.FadeFrom >= 0)
         {
             float k = Mathf.Clamp01((now - p.FadeFrom) / FadeIn);
-            if (!Settings.On("Transitions")) k = 1;
+            if (!Fade.Enabled) k = 1;
             p.Host.style.opacity = k;
             if (k >= 1) p.FadeFrom = -1f;
         }

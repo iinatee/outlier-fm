@@ -345,7 +345,7 @@ internal static class ReportPlan
         var t = TileAt(page, "eleven", x, y, w, h, title);
         if (f.Shape != "") Beside(t, w, title, f.Shape, Txt, true, 13.5f);
         float pw = w - 2 - 30, ph = h - 2 - HeadH - 30;
-        var b = t.Add(new Bx { X = 15, Y = HeadH + 15, W = pw, H = ph, Fill = 0x1D453A, Edge = White, EdgeA = 0.14f, Round = 6 });
+        var b = t.Add(new Bx { X = 15, Y = HeadH + 15, W = pw, H = ph, Fill = Olr.Pitch, Edge = White, EdgeA = 0.14f, Round = 6 });
         float iw = pw - 2, ih = ph - 2, half = Round(ih * 0.31f);
         b.Draw = p =>
         {
@@ -532,7 +532,7 @@ internal static class ReportPlan
         if (head != "")
         {
             int n = Lines(head, 13.5f, pw, true); float ph = High(n, 13.5f);
-            t.Add(new Bx { X = px, Y = py, W = pw, H = ph, Text = head, Size = 13.5f, Bold = true, Wrap = true, Ink = good > 0 ? 0x4ED67Eu : good < 0 ? Loss : Txt });
+            t.Add(new Bx { X = px, Y = py, W = pw, H = ph, Text = head, Size = 13.5f, Bold = true, Wrap = true, Ink = good > 0 ? Olr.GoodText : good < 0 ? Loss : Txt });
             py += ph + 10;
         }
         for (int i = 0; i < points.Count; i++)

@@ -33,7 +33,8 @@ internal static class Settings
         public readonly string Key, Desc;
         public readonly string[] Parts;
         public string Also;        // a part that has work to do with the view off as well: the file's switch doesn't stop it
-        public bool On = true;
+        public bool On = true, Was = true;      // Was: what the file said when FM started
+        public Func<bool> Reads; public Action<bool> Writes;      // what the file says, which is for the next start of FM
         public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
     }
 
@@ -114,7 +115,7 @@ internal static class Settings
         new("ClubHistory", "Club > Club History as Outlier's page: trophies, titles, records, best eleven, league history and managers. Off: FM's page. FM's own is also a click away on the page.", "clubhistory"),
         new("Comparison", "Outlier's percentile comparison on the player comparison screen.", "compare"),
         new("PlayerPictures", "The small player picture at the start of a player's row on Outlier's screens, as on FM's squad screen. Off: the hover icon and the name only.", "faces"),   // 0.10.8
-        new("PreferencesTab", "The Outlier tab in FM's Preferences: colour themes, top bar, club tint, the colours of attributes and percentiles and the attributes' limits. Off: no tab; what is saved under [Theme] and [Colours] still applies.", "prefs"),
+        new("PreferencesTab", "The Outlier tab in FM's Preferences: colour themes, top bar, club tint, the colours of attributes and percentiles, the attributes' limits, how figures, tables, pitches and the page behind look, and which screens are Outlier's. Off: no tab; what is saved under [Theme], [Colours] and [Display] still applies.", "prefs"),
         new("ColourKey", "The colour key beside the Data Hub's tabs, and its Colours button, which changes the colours of attributes and statistics everywhere. Off: no key; the colours saved under [Colours] still apply."),
         new("LoadingAnimation", "The small passing move (three passes and a goal) on Outlier's panels that are still reading and on the loading screens. Off: the words only."),   // 0.10.18
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
@@ -147,7 +148,8 @@ internal static class Settings
         var held = new List<string>();
         foreach (var v in Views)
         {
-            v.On = cfg.Bind("Views", v.Key, true, v.Desc).Value;
+            var entry = cfg.Bind("Views", v.Key, true, v.Desc);
+            v.On = v.Was = entry.Value; v.Reads = () => entry.Value; v.Writes = on => { if (entry.Value != on) entry.Value = on; };
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
             else if (Array.IndexOf(Held, v.Key) >= 0) { v.On = false; foreach (var p in v.Parts) OffParts.Add(p); held.Add(v.Key); }
         }
@@ -171,7 +173,15 @@ internal static class Settings
         var limits = cfg.Bind("Colours", "AttributeLimits", Scale.Attributes.SaveLimits(), "The lowest attribute of each step of the attributes' colours, from the second step to the eighth, each higher than the one before. Changed in the game: Preferences, the Outlier tab.");
         if (!Scale.Attributes.LoadLimits(limits.Value)) Out.Line($"settings: [Colours] AttributeLimits '{limits.Value}' not understood: {Scale.Attributes.SaveLimits()}");
         ScaleUi.Store = (p, v) => { if (p) pct.Value = v; else { attr.Value = v; limits.Value = Scale.Attributes.SaveLimits(); } };
+        // after 0.32: the last colours of the player's own, kept while a ready-made set is in use. "-": a file from before that, read once
+        var mineA = cfg.Bind("Colours", "AttributesOwn", "-", "Your own colours for attributes as last made, for \"My own\" in Preferences > Outlier. Written by Outlier.");
+        var mineP = cfg.Bind("Colours", "PercentilesOwn", "-", "The same for percentiles. Written by Outlier.");
+        if (mineA.Value == "-" && Scale.Join()) { pct.Value = Scale.Percentiles.Save(); Out.Line($"settings: [Colours] Percentiles now {pct.Value} too, as Attributes: a set is for both"); }
+        foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
+        var store = ScaleUi.Store;
+        ScaleUi.Store = (p, v) => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; };
         LoadTheme(cfg);
+        LoadDisplay(cfg);
         // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in the Layout panel (Home, top right)
         ConfigEntry<string> Layout(LayoutRule.Choice c) => cfg.Bind("Layouts", c.Key, c.Words[0], c.About + " Changed in the game with the Layout button on Home.");
         var home = Layout(LayoutRule.Home); var proceed = Layout(LayoutRule.Continue);
@@ -214,15 +224,47 @@ internal static class Settings
         var bar = cfg.Bind("Theme", "TopBar", "theme", "The colour of the bar at the top of every screen: theme or club." + where);
         var tint = cfg.Bind("Theme", "ClubTint", false, "A little club colour on the page behind the panels." + where);
         var from = cfg.Bind("Theme", "TintFrom", "yours", "The club the tint is taken from: yours, or screen (the club on screen)." + where);
+        var high = cfg.Bind("Theme", "Highlight", "theme", $"The colour of headings, buttons and picked rows: theme (the theme's own), {string.Join(", ", System.Linq.Enumerable.Select(Theme.Accents, a => a.Key))}." + where);
+        var pitch = cfg.Bind("Theme", "Pitch", "green", $"The colour of the pitch on Tactics, roles and line-ups: {string.Join(", ", System.Linq.Enumerable.Select(Theme.Pitches, p => p.Key))}." + where);
         var club = cfg.Bind("Theme", "ClubColour", "", "Your club's colour as last read from FM, so that the start menu has it before a save is loaded. Written by Outlier.");
         bool Is(ConfigEntry<string> e, string v) => string.Equals(e.Value?.Trim(), v, StringComparison.OrdinalIgnoreCase);
         Theme.LearnOwn();
         if (uint.TryParse(club.Value, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out uint rgb) && rgb <= 0xFFFFFF) ThemeUi.Was(rgb);
         if (!Theme.Choose(name.Value)) Out.Line($"settings: [Theme] Theme '{name.Value}' is none of {keys}: Outlier's own");
+        if (!Is(high, "theme") && !Theme.Highlight(high.Value)) Out.Line($"settings: [Theme] Highlight '{high.Value}' not understood: the theme's");
+        if (!Theme.Ground(pitch.Value?.Trim().ToLowerInvariant())) Out.Line($"settings: [Theme] Pitch '{pitch.Value}' not understood: green");
         ThemeUi.BarClub = Is(bar, "club"); ThemeUi.Tint = tint.Value; ThemeUi.Screen = Is(from, "screen");
-        ThemeUi.Store = () => { name.Value = Theme.Choice; bar.Value = ThemeUi.BarClub ? "club" : "theme"; tint.Value = ThemeUi.Tint; from.Value = ThemeUi.Screen ? "screen" : "yours"; };
+        ThemeUi.Store = () => { name.Value = Theme.Choice; bar.Value = ThemeUi.BarClub ? "club" : "theme"; tint.Value = ThemeUi.Tint; from.Value = ThemeUi.Screen ? "screen" : "yours"; high.Value = Theme.Accent?.Key ?? "theme"; pitch.Value = Theme.Pitch; };
         ThemeUi.Keep = c => club.Value = c.ToString("X6");
     }
+
+    // after 0.32: the second page of Preferences > Outlier
+    private static void LoadDisplay(ConfigFile cfg)
+    {
+        const string where = " Changed in the game: Preferences, the Outlier tab, Display.";
+        ConfigEntry<string> One(Display.Setting s, string about) => cfg.Bind("Display", s.Key, s.First, $"{about} ({string.Join(", ", System.Linq.Enumerable.Select(s.Of, o => o.Key))})." + where);
+        var all = new[]
+        {
+            One(Display.Numbers, "How an attribute is shown in lists and on the player page"),
+            One(Display.Rows, "The height of the rows in FM's large tables"),
+            One(Display.Behind, "The page behind the panels; fade: a light in your club's colour"),
+            One(Display.Motion, "Fades and small animations between screens; [Views] Transitions = false switches them off as well"),
+        };
+        for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
+        var looks = new ConfigEntry<string>[Display.Slots];
+        for (int i = 0; i < looks.Length; i++) { looks[i] = cfg.Bind("Display", "Look" + (i + 1), "", "A look saved in Preferences > Outlier: theme, highlight, top bar, tint, pitch, background, numbers and colours. Empty: none."); Display.Looks[i] = looks[i].Value ?? ""; }
+        PrefPage.Store = () =>
+        {
+            for (int i = 0; i < all.Length; i++) if (all[i].Value != Display.All[i].Now) all[i].Value = Display.All[i].Now;
+            for (int i = 0; i < looks.Length; i++) if (looks[i].Value != Display.Looks[i]) looks[i].Value = Display.Looks[i];
+        };
+    }
+
+    // Preferences > Outlier > Outlier screens: what outlier.cfg says of a view, and saying it. FM reads it when it starts.
+    public static bool Reads(string key) => ByKey.TryGetValue(key, out var v) && (v.Reads?.Invoke() ?? v.On);
+    public static void Writes(string key, bool on) { if (ByKey.TryGetValue(key, out var v)) v.Writes?.Invoke(on); }
+    // one or more are not as this session of FM started with
+    public static bool Waiting() { foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) if (ByKey.TryGetValue(key, out var v) && v.Reads != null && v.Reads() != v.Was) return true; return false; }
 
     private static ConfigEntry<string> Colours(ConfigFile cfg, string key, Scale.Ramp ramp, string about)
     {

@@ -260,7 +260,7 @@ internal static class ClubPlan
     internal static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false, float[] discs = null)
     {
         T(t, x, y, w, title, 12, Olr.Second, true, 0);
-        var b = t.Add(new Bx { X = x, Y = y + 24, W = w, H = h, Fill = 0x1D453A, Edge = White, EdgeA = 0.22f, Round = 4 });
+        var b = t.Add(new Bx { X = x, Y = y + 24, W = w, H = h, Fill = Olr.Pitch, Edge = White, EdgeA = 0.22f, Round = 4 });
         float iw = w - 2, ih = h - 2;
         b.Draw = p => Sheet.Pitch(p, iw, ih);
         var men = e.Men;

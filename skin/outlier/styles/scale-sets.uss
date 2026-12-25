@@ -1,0 +1,212 @@
+/* Written by tools/scale_uss.py from plugin/Outlier/Scale.cs: change the colours there, not here.
+   The other presets: the plugin puts the chosen one's class on the game's root element (ScaleUi.cs) */
+/* Four colours */
+.olr-scale-clear {
+  --olr-attr-1: #F04B54;
+  --olr-attr-1-a16: rgba(240, 75, 84, 0.16);
+  --olr-attr-1-a26: rgba(240, 75, 84, 0.26);
+  --olr-attr-1-a40: rgba(240, 75, 84, 0.40);
+  --olr-attr-5: #F04B54;
+  --olr-attr-5-a16: rgba(240, 75, 84, 0.16);
+  --olr-attr-5-a26: rgba(240, 75, 84, 0.26);
+  --olr-attr-5-a40: rgba(240, 75, 84, 0.40);
+  --olr-attr-8: #F4812F;
+  --olr-attr-8-a16: rgba(244, 129, 47, 0.16);
+  --olr-attr-8-a26: rgba(244, 129, 47, 0.26);
+  --olr-attr-8-a40: rgba(244, 129, 47, 0.40);
+  --olr-attr-10: #F4812F;
+  --olr-attr-10-a16: rgba(244, 129, 47, 0.16);
+  --olr-attr-10-a26: rgba(244, 129, 47, 0.26);
+  --olr-attr-10-a40: rgba(244, 129, 47, 0.40);
+  --olr-attr-12: #F5D13D;
+  --olr-attr-12-a16: rgba(245, 209, 61, 0.16);
+  --olr-attr-12-a26: rgba(245, 209, 61, 0.26);
+  --olr-attr-12-a40: rgba(245, 209, 61, 0.40);
+  --olr-attr-14: #F5D13D;
+  --olr-attr-14-a16: rgba(245, 209, 61, 0.16);
+  --olr-attr-14-a26: rgba(245, 209, 61, 0.26);
+  --olr-attr-14-a40: rgba(245, 209, 61, 0.40);
+  --olr-attr-16: #18B85C;
+  --olr-attr-16-a16: rgba(24, 184, 92, 0.16);
+  --olr-attr-16-a26: rgba(24, 184, 92, 0.26);
+  --olr-attr-16-a40: rgba(24, 184, 92, 0.40);
+  --olr-attr-20: #18B85C;
+  --olr-attr-20-a16: rgba(24, 184, 92, 0.16);
+  --olr-attr-20-a26: rgba(24, 184, 92, 0.26);
+  --olr-attr-20-a40: rgba(24, 184, 92, 0.40);
+}
+/* Highlights */
+.olr-scale-best {
+  --olr-attr-1: #F0555D;
+  --olr-attr-1-a16: rgba(240, 85, 93, 0.16);
+  --olr-attr-1-a26: rgba(240, 85, 93, 0.26);
+  --olr-attr-1-a40: rgba(240, 85, 93, 0.40);
+  --olr-attr-5: #D98A84;
+  --olr-attr-5-a16: rgba(217, 138, 132, 0.16);
+  --olr-attr-5-a26: rgba(217, 138, 132, 0.26);
+  --olr-attr-5-a40: rgba(217, 138, 132, 0.40);
+  --olr-attr-8: #98A4A0;
+  --olr-attr-8-a16: rgba(152, 164, 160, 0.16);
+  --olr-attr-8-a26: rgba(152, 164, 160, 0.26);
+  --olr-attr-8-a40: rgba(152, 164, 160, 0.40);
+  --olr-attr-10: #98A4A0;
+  --olr-attr-10-a16: rgba(152, 164, 160, 0.16);
+  --olr-attr-10-a26: rgba(152, 164, 160, 0.26);
+  --olr-attr-10-a40: rgba(152, 164, 160, 0.40);
+  --olr-attr-12: #98A4A0;
+  --olr-attr-12-a16: rgba(152, 164, 160, 0.16);
+  --olr-attr-12-a26: rgba(152, 164, 160, 0.26);
+  --olr-attr-12-a40: rgba(152, 164, 160, 0.40);
+  --olr-attr-14: #B9DDBB;
+  --olr-attr-14-a16: rgba(185, 221, 187, 0.16);
+  --olr-attr-14-a26: rgba(185, 221, 187, 0.26);
+  --olr-attr-14-a40: rgba(185, 221, 187, 0.40);
+  --olr-attr-16: #5CCB7C;
+  --olr-attr-16-a16: rgba(92, 203, 124, 0.16);
+  --olr-attr-16-a26: rgba(92, 203, 124, 0.26);
+  --olr-attr-16-a40: rgba(92, 203, 124, 0.40);
+  --olr-attr-20: #14CC73;
+  --olr-attr-20-a16: rgba(20, 204, 115, 0.16);
+  --olr-attr-20-a26: rgba(20, 204, 115, 0.26);
+  --olr-attr-20-a40: rgba(20, 204, 115, 0.40);
+}
+/* Colour-blind safe */
+.olr-scale-cb {
+  --olr-attr-1: #D55B2D;
+  --olr-attr-1-a16: rgba(213, 91, 45, 0.16);
+  --olr-attr-1-a26: rgba(213, 91, 45, 0.26);
+  --olr-attr-1-a40: rgba(213, 91, 45, 0.40);
+  --olr-attr-5: #E37C3A;
+  --olr-attr-5-a16: rgba(227, 124, 58, 0.16);
+  --olr-attr-5-a26: rgba(227, 124, 58, 0.26);
+  --olr-attr-5-a40: rgba(227, 124, 58, 0.40);
+  --olr-attr-8: #E7A054;
+  --olr-attr-8-a16: rgba(231, 160, 84, 0.16);
+  --olr-attr-8-a26: rgba(231, 160, 84, 0.26);
+  --olr-attr-8-a40: rgba(231, 160, 84, 0.40);
+  --olr-attr-10: #E3BF73;
+  --olr-attr-10-a16: rgba(227, 191, 115, 0.16);
+  --olr-attr-10-a26: rgba(227, 191, 115, 0.26);
+  --olr-attr-10-a40: rgba(227, 191, 115, 0.40);
+  --olr-attr-12: #A9CDE6;
+  --olr-attr-12-a16: rgba(169, 205, 230, 0.16);
+  --olr-attr-12-a26: rgba(169, 205, 230, 0.26);
+  --olr-attr-12-a40: rgba(169, 205, 230, 0.40);
+  --olr-attr-14: #7ABBEA;
+  --olr-attr-14-a16: rgba(122, 187, 234, 0.16);
+  --olr-attr-14-a26: rgba(122, 187, 234, 0.26);
+  --olr-attr-14-a40: rgba(122, 187, 234, 0.40);
+  --olr-attr-16: #4FA3EE;
+  --olr-attr-16-a16: rgba(79, 163, 238, 0.16);
+  --olr-attr-16-a26: rgba(79, 163, 238, 0.26);
+  --olr-attr-16-a40: rgba(79, 163, 238, 0.40);
+  --olr-attr-20: #3C8CF0;
+  --olr-attr-20-a16: rgba(60, 140, 240, 0.16);
+  --olr-attr-20-a26: rgba(60, 140, 240, 0.26);
+  --olr-attr-20-a40: rgba(60, 140, 240, 0.40);
+}
+/* One colour */
+.olr-scale-one {
+  --olr-attr-1: #788A83;
+  --olr-attr-1-a16: rgba(120, 138, 131, 0.16);
+  --olr-attr-1-a26: rgba(120, 138, 131, 0.26);
+  --olr-attr-1-a40: rgba(120, 138, 131, 0.40);
+  --olr-attr-5: #82968F;
+  --olr-attr-5-a16: rgba(130, 150, 143, 0.16);
+  --olr-attr-5-a26: rgba(130, 150, 143, 0.26);
+  --olr-attr-5-a40: rgba(130, 150, 143, 0.40);
+  --olr-attr-8: #8AA59B;
+  --olr-attr-8-a16: rgba(138, 165, 155, 0.16);
+  --olr-attr-8-a26: rgba(138, 165, 155, 0.26);
+  --olr-attr-8-a40: rgba(138, 165, 155, 0.40);
+  --olr-attr-10: #97B9AD;
+  --olr-attr-10-a16: rgba(151, 185, 173, 0.16);
+  --olr-attr-10-a26: rgba(151, 185, 173, 0.26);
+  --olr-attr-10-a40: rgba(151, 185, 173, 0.40);
+  --olr-attr-12: #A2CDBE;
+  --olr-attr-12-a16: rgba(162, 205, 190, 0.16);
+  --olr-attr-12-a26: rgba(162, 205, 190, 0.26);
+  --olr-attr-12-a40: rgba(162, 205, 190, 0.40);
+  --olr-attr-14: #A9E0CC;
+  --olr-attr-14-a16: rgba(169, 224, 204, 0.16);
+  --olr-attr-14-a26: rgba(169, 224, 204, 0.26);
+  --olr-attr-14-a40: rgba(169, 224, 204, 0.40);
+  --olr-attr-16: #A5F0D6;
+  --olr-attr-16-a16: rgba(165, 240, 214, 0.16);
+  --olr-attr-16-a26: rgba(165, 240, 214, 0.26);
+  --olr-attr-16-a40: rgba(165, 240, 214, 0.40);
+  --olr-attr-20: #8CFFDF;
+  --olr-attr-20-a16: rgba(140, 255, 223, 0.16);
+  --olr-attr-20-a26: rgba(140, 255, 223, 0.26);
+  --olr-attr-20-a40: rgba(140, 255, 223, 0.40);
+}
+/* Medals */
+.olr-scale-medals {
+  --olr-attr-1: #7D8683;
+  --olr-attr-1-a16: rgba(125, 134, 131, 0.16);
+  --olr-attr-1-a26: rgba(125, 134, 131, 0.26);
+  --olr-attr-1-a40: rgba(125, 134, 131, 0.40);
+  --olr-attr-5: #7D8683;
+  --olr-attr-5-a16: rgba(125, 134, 131, 0.16);
+  --olr-attr-5-a26: rgba(125, 134, 131, 0.26);
+  --olr-attr-5-a40: rgba(125, 134, 131, 0.40);
+  --olr-attr-8: #929A97;
+  --olr-attr-8-a16: rgba(146, 154, 151, 0.16);
+  --olr-attr-8-a26: rgba(146, 154, 151, 0.26);
+  --olr-attr-8-a40: rgba(146, 154, 151, 0.40);
+  --olr-attr-10: #C58A5A;
+  --olr-attr-10-a16: rgba(197, 138, 90, 0.16);
+  --olr-attr-10-a26: rgba(197, 138, 90, 0.26);
+  --olr-attr-10-a40: rgba(197, 138, 90, 0.40);
+  --olr-attr-12: #C58A5A;
+  --olr-attr-12-a16: rgba(197, 138, 90, 0.16);
+  --olr-attr-12-a26: rgba(197, 138, 90, 0.26);
+  --olr-attr-12-a40: rgba(197, 138, 90, 0.40);
+  --olr-attr-14: #CBD5DC;
+  --olr-attr-14-a16: rgba(203, 213, 220, 0.16);
+  --olr-attr-14-a26: rgba(203, 213, 220, 0.26);
+  --olr-attr-14-a40: rgba(203, 213, 220, 0.40);
+  --olr-attr-16: #F2C230;
+  --olr-attr-16-a16: rgba(242, 194, 48, 0.16);
+  --olr-attr-16-a26: rgba(242, 194, 48, 0.26);
+  --olr-attr-16-a40: rgba(242, 194, 48, 0.40);
+  --olr-attr-20: #FFE27A;
+  --olr-attr-20-a16: rgba(255, 226, 122, 0.16);
+  --olr-attr-20-a26: rgba(255, 226, 122, 0.26);
+  --olr-attr-20-a40: rgba(255, 226, 122, 0.40);
+}
+/* Original Outlier */
+.olr-scale-old {
+  --olr-attr-1: #7A85A3;
+  --olr-attr-1-a16: rgba(122, 133, 163, 0.16);
+  --olr-attr-1-a26: rgba(122, 133, 163, 0.26);
+  --olr-attr-1-a40: rgba(122, 133, 163, 0.40);
+  --olr-attr-5: #8478E0;
+  --olr-attr-5-a16: rgba(132, 120, 224, 0.16);
+  --olr-attr-5-a26: rgba(132, 120, 224, 0.26);
+  --olr-attr-5-a40: rgba(132, 120, 224, 0.40);
+  --olr-attr-8: #288CFF;
+  --olr-attr-8-a16: rgba(40, 140, 255, 0.16);
+  --olr-attr-8-a26: rgba(40, 140, 255, 0.26);
+  --olr-attr-8-a40: rgba(40, 140, 255, 0.40);
+  --olr-attr-10: #3CC4F5;
+  --olr-attr-10-a16: rgba(60, 196, 245, 0.16);
+  --olr-attr-10-a26: rgba(60, 196, 245, 0.26);
+  --olr-attr-10-a40: rgba(60, 196, 245, 0.40);
+  --olr-attr-12: #7AEECA;
+  --olr-attr-12-a16: rgba(122, 238, 202, 0.16);
+  --olr-attr-12-a26: rgba(122, 238, 202, 0.26);
+  --olr-attr-12-a40: rgba(122, 238, 202, 0.40);
+  --olr-attr-14: #4ED67E;
+  --olr-attr-14-a16: rgba(78, 214, 126, 0.16);
+  --olr-attr-14-a26: rgba(78, 214, 126, 0.26);
+  --olr-attr-14-a40: rgba(78, 214, 126, 0.40);
+  --olr-attr-16: #F2D878;
+  --olr-attr-16-a16: rgba(242, 216, 120, 0.16);
+  --olr-attr-16-a26: rgba(242, 216, 120, 0.26);
+  --olr-attr-16-a40: rgba(242, 216, 120, 0.40);
+  --olr-attr-20: #FFD60A;
+  --olr-attr-20-a16: rgba(255, 214, 10, 0.16);
+  --olr-attr-20-a26: rgba(255, 214, 10, 0.26);
+  --olr-attr-20-a40: rgba(255, 214, 10, 0.40);
+}

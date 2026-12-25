@@ -131,7 +131,7 @@ internal static partial class MatchGrid
 
     // How all of them took it, in one bar
     private static readonly string[] Unmoved = { "", "-" };
-    private static uint Toned(string said, int tone) => tone > 0 ? said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? Olr.Good : 0x7CCB4Bu : tone == -2 ? Uneasy : tone < 0 ? Badly : Olr.EdgeStrong;
+    private static uint Toned(string said, int tone) => tone > 0 ? said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? Olr.Good : Scale.Attributes.At(5) : tone == -2 ? Uneasy : tone < 0 ? Badly : Olr.EdgeStrong;
     private static void Taken(Bx page, DayFacts f, float x, float y, float w)
     {
         var men = f.Us.Eleven.Concat(f.Us.Bench).Where(m => !Unmoved.Contains(m.Took)).ToList(); if (men.Count == 0) return; var t = page.Add(new Bx { Key = "taken", X = x, Y = y, W = w, H = TookH }); Hr(t, 0, 0, w); Head(t, 8, w + 24, "Player reactions", DayRule.Sum(men)); foreach (var b in t.Kids.Skip(1)) b.X -= 12;

@@ -21,13 +21,18 @@ internal static class ThemeUi
     internal static Action Store;                               // Settings: writes [Theme] to outlier.cfg
     internal static Action<uint> Keep;                          // and the club's colour, for the next start
 
-    private const string BarClass = "olr-bar-club", Backdrop = "olr-bd";
+    private const string BarClass = "olr-bar-club", BareClass = "olr-ground-bare", Backdrop = "olr-bd";
+    internal static uint? Own => _own;
     private static uint? _own;                                  // the managed club's colour
     private static int _notes;
 
     private static void Note(string s) { if (_notes++ < 20) Out.Line("theme: " + s); }
 
-    internal static void Classes(List<string> to) { if (Theme.Class is { } c) to.Add(c); if (BarClub) to.Add(BarClass); }
+    internal static void Classes(List<string> to)
+    {
+        foreach (string c in new[] { Theme.Class, Theme.AccentClass, Theme.PitchClass, BarClub ? BarClass : null, Display.Behind.Is("grid") ? null : BareClass }) if (c != null) to.Add(c);
+    }
+    private static bool Fades => Display.Behind.Is("fade");     // the light on the page behind the panels in the club's colour
 
     // ClubTint has asked FM for the managed club's colours: the title bar's, its first and its second
     internal static void Ours(uint?[] got)
@@ -39,7 +44,7 @@ internal static class ThemeUi
         Theme.Club(rgb);
         try { Keep?.Invoke(rgb); } catch { }
         Note($"your club's colour #{rgb:X6}: {Theme.ClubSet.Key}");
-        if (Tint) _all = true;
+        if (Tint || Fades) _all = true;
     }
     internal static void Was(uint rgb) { _own = rgb; Theme.Club(rgb); }        // the last session's club
 
@@ -59,12 +64,14 @@ internal static class ThemeUi
     private static readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Asks = new();
     private static bool _all;
     private static int _version = 1;
+    private static string _behind = "grid";
 
     // Fade's hook for every panel FM opens
-    internal static void Opened(VisualElement panel) { if (Tint && panel != null && Fresh.Count < 24) Fresh.Add((panel, Time.realtimeSinceStartup, 0)); }
+    internal static void Opened(VisualElement panel) { if ((Tint || Fades) && panel != null && Fresh.Count < 24) Fresh.Add((panel, Time.realtimeSinceStartup, 0)); }
 
     internal static void Tick(float now)
     {
+        if (_behind != Display.Behind.Now) { _behind = Display.Behind.Now; _all = true; }
         if (_all) { _all = false; All(); }
         else if (_version != Theme.Version) foreach (var t in On) Paint(t);
         _version = Theme.Version;
@@ -78,18 +85,21 @@ internal static class ThemeUi
         }
     }
 
+    private static void Bare(VisualElement e) { e.style.backgroundColor = StyleKeyword.Null; e.style.unityBackgroundImageTintColor = StyleKeyword.Null; }
+
     private static void All()
     {
-        foreach (var t in On) try { t.El.style.backgroundColor = StyleKeyword.Null; } catch { }
+        foreach (var t in On) try { Bare(t.El); } catch { }
         On.Clear(); Fm.Release(Asks);
-        if (!Tint) { Fresh.Clear(); return; }
+        if (!Tint && !Fades) { Fresh.Clear(); return; }
         foreach (var r in ScaleUi.Roots_) if (r.panel != null) try { Find(r, true, true); } catch (Exception e) { Note("tint: " + Settings.FirstLine(e.Message)); }
     }
 
     // anew: FM has just opened it, perhaps with another club on a frame it had; last: what has no club by now is your own's
     private static bool Find(VisualElement under, bool anew, bool last)
     {
-        On.RemoveAll(t => { try { return t.El.panel == null; } catch { return true; } });
+        // FM keeps pages it doesn't show: one that is forgotten here must not come back with a colour of ours
+        On.RemoveAll(t => { try { if (t.El.panel != null) return false; Bare(t.El); } catch { } return true; });
         if (On.Count == 0 && Asks.Count > 0) Fm.Release(Asks);
         var all = under.Query<VisualElement>((string)null, Backdrop).ToList();
         bool done = all.Count > 0;
@@ -108,7 +118,13 @@ internal static class ThemeUi
 
     private static void Paint(Tinted t)
     {
-        try { if ((t.Club ?? _own) is { } c) t.El.style.backgroundColor = Plain(Theme.Tinted(c)); } catch { }
+        try
+        {
+            if ((t.Club ?? _own) is not { } c) return;
+            if (Tint) t.El.style.backgroundColor = Plain(Theme.Tinted(c));
+            if (Fades) t.El.style.unityBackgroundImageTintColor = Plain(Theme.Faded(c));
+        }
+        catch { }
     }
 
     // The club a page is about, under the names FM's pages have it: until it answers, and on a page about none, your own

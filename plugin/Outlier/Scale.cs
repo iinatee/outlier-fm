@@ -30,12 +30,17 @@ internal static class Scale
     // read by tools/scale_uss.py: one preset a line
     // 0.10.3 (Nathan 21 Dec 22:19, on 0.10.0's Classic in the game: "the colours wash out"): its eight steps were nearly one
     // lightness and a little pale, so thin figures ran together where most attributes are (8 to 15), and its mint filled the
-    // pizzas. Clear has five colours, each far from its neighbours; Full gradient keeps eight, deeper and without the mint.
+    // pizzas. Full gradient keeps eight, deeper and without the mint.
+    // After 0.32 (Nathan 25 Dec 2026 15:50: "Can the difference between full gradient and clear be... clearer?"): Clear is Four colours, two steps
+    // each, and three more sets (drawing screens/colour-themes/v2).
     internal static readonly Preset[] Presets =
     {
-        new("clear", "Clear", RagBands, 0xF04B54, 0xF04B54, 0xF4812F, 0xF9B52B, 0xF9B52B, 0x8CC63A, 0x18B85C, 0x18B85C),
+        new("clear", "Four colours", RagBands, 0xF04B54, 0xF04B54, 0xF4812F, 0xF4812F, 0xF5D13D, 0xF5D13D, 0x18B85C, 0x18B85C),
         new("gradient", "Full gradient", RagBands, 0xEC4650, 0xF0632F, 0xF58F2A, 0xF9B52B, 0xE8CF2E, 0x94C43A, 0x43B649, 0x14CC73),
-        new("cb", "Colour-blind safe", RagBands, 0xD55B2D, 0xE37C3A, 0xE7A054, 0xE6C686, 0xC3D7E6, 0x89C6EE, 0x55A8ED, 0x3C8CF0),
+        new("best", "Highlights", RagBands, 0xF0555D, 0xD98A84, 0x98A4A0, 0x98A4A0, 0x98A4A0, 0xB9DDBB, 0x5CCB7C, 0x14CC73),
+        new("cb", "Colour-blind safe", RagBands, 0xD55B2D, 0xE37C3A, 0xE7A054, 0xE3BF73, 0xA9CDE6, 0x7ABBEA, 0x4FA3EE, 0x3C8CF0),
+        new("one", "One colour", RagBands, 0x788A83, 0x82968F, 0x8AA59B, 0x97B9AD, 0xA2CDBE, 0xA9E0CC, 0xA5F0D6, 0x8CFFDF),
+        new("medals", "Medals", RagBands, 0x7D8683, 0x7D8683, 0x929A97, 0xC58A5A, 0xC58A5A, 0xCBD5DC, 0xF2C230, 0xFFE27A),
         new("old", "Original Outlier", new[] { 1, 3, 5, 7 }, 0x7A85A3, 0x8478E0, 0x288CFF, 0x3CC4F5, 0x7AEECA, 0x4ED67E, 0xF2D878, 0xFFD60A),
     };
 
@@ -57,7 +62,7 @@ internal static class Scale
     private static readonly int[] AttrFrom = { 1, 5, 8, 10, 12, 14, 16, 20 };
     private static readonly int[] PctFrom = { 0, 15, 30, 45, 60, 75, 90, 100 };
     private static readonly int[] PctFromOld = { 0, 10, 25, 40, 50, 60, 75, 90 };   // until 0.10.6, in a line saved then
-    private const string AttrLook = "clear", PctLook = "gradient";
+    private const string AttrLook = "gradient", PctLook = "gradient";
 
     internal static readonly Ramp Attributes, Percentiles;
     internal static int Version { get; private set; }
@@ -79,6 +84,12 @@ internal static class Scale
 
         internal int Own(int step) => _own[step];
         internal bool Edited => _own.Any(o => o >= 0);
+        // A set of the player's own: the last one with a step in a swatch, kept while a ready-made one is in use
+        internal string Mine { get; private set; } = "";
+        internal void Keep() { if (Edited) Mine = Save(); }
+        internal void KeepAs(string line) { var own = new int[Steps]; Mine = Read(line, own, out var of) && own.Any(o => o >= 0) ? Line(of, own) : ""; }
+        // (looked at while the page is drawn: nothing of the scale in use is touched)
+        internal uint[] MineRgb() { if (Mine == "") return null; var own = new int[Steps]; Read(Mine, own, out var of); return own.Select((o, i) => o >= 0 ? Swatches[o] : of.Rgb[i]).ToArray(); }
         internal void Choose(string key) { Base = Find(key) ?? Default; Array.Fill(_own, -1); Apply(); }
         internal void Set(int step, int swatch)
         {
@@ -141,26 +152,27 @@ internal static class Scale
 
         // ---- outlier.cfg ("clear" or "clear, 20=8, 1=2": swatches counted from 1) ----------------------------------
 
-        internal string Save() => Base.Key + string.Concat(Enumerable.Range(0, Steps).Where(i => _own[i] >= 0).Select(i => $", {_key[i]}={_own[i] + 1}"));
+        internal string Save() => Line(Base, _own);
+        private string Line(Preset of, int[] own) => of.Key + string.Concat(Enumerable.Range(0, Steps).Where(i => own[i] >= 0).Select(i => $", {_key[i]}={own[i] + 1}"));
 
         // Reads what Save wrote (or a hand-edited line): anything not understood is left at the preset's. False: something was.
-        internal bool Load(string text)
+        internal bool Load(string text) { bool ok = Read(text, _own, out var of); Base = of; Apply(); return ok; }
+        private bool Read(string text, int[] own, out Preset of)
         {
             bool ok = true;
             var parts = (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).Where(p => p.Length > 0).ToList();
-            Array.Fill(_own, -1);
-            Base = Default;
+            Array.Fill(own, -1);
+            of = Default;
             // one limit only the old scale had: the whole line was written by it
             bool old = _was != null && parts.Any(p => int.TryParse(p.Split('=')[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int f) && Array.IndexOf(_key, f) < 0 && Array.IndexOf(_was, f) >= 0);
             for (int k = 0; k < parts.Count; k++)
             {
-                if (k == 0 && !parts[k].Contains('=')) { var b = Find(parts[k]); if (b != null) Base = b; else ok = false; continue; }
+                if (k == 0 && !parts[k].Contains('=')) { var b = Find(parts[k]); if (b != null) of = b; else ok = false; continue; }
                 var kv = parts[k].Split('=');
                 int step = kv.Length == 2 && int.TryParse(kv[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int from) ? Array.IndexOf(old ? _was : _key, from) : -1;
-                if (step >= 0 && int.TryParse(kv[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sw) && sw >= 1 && sw <= Swatches.Length) _own[step] = sw - 1;
+                if (step >= 0 && int.TryParse(kv[1].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int sw) && sw >= 1 && sw <= Swatches.Length) own[step] = sw - 1;
                 else ok = false;
             }
-            Apply();
             return ok;
         }
     }
@@ -181,6 +193,23 @@ internal static class Scale
         Attributes = new Ramp(0, AttrFrom, new[] { "1\u20134", "5\u20137", "8\u20139", "10\u201311", "12\u201313", "14\u201315", "16\u201319", "20" }, AttrLook);
         Percentiles = new Ramp(Steps, PctFrom, new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, PctLook, PctFromOld);
     }
+
+    // A ready-made set is for both scales (Nathan 25 Dec 2026 16:04, attributes blue and orange, ratings still red and green: "Shouldn't average
+    // ratings also update?"). A single step's colour, and the limits, stay each scale's own.
+    internal static void ChooseSet(string key) { Attributes.Choose(key); Percentiles.Choose(key); }
+    // A line saved before that, with a set for the attributes alone: the ratings follow it
+    internal static bool Join()
+    {
+        if (Percentiles.Base == Attributes.Base || Percentiles.Edited || Percentiles.Base != Percentiles.Default) return false;
+        Percentiles.Choose(Attributes.Base.Key); return true;
+    }
+
+    // Good and bad where nothing is counted (pros and cons, a result, a lamp): Outlier's own green, red and amber (Olr) are steps of the
+    // attributes' scale too, so that no set leaves them behind.
+    internal static uint Judge(uint c) => c switch
+    {
+        Olr.Good => Attributes.At(6), Olr.GoodText => Attributes.At(6), Olr.Bad => Attributes.At(0), Olr.BadText => Attributes.At(0), Olr.Amber => Attributes.At(3), _ => c,
+    };
 
     // The colour, moved by a hair's breadth (1 in 255 of one channel) while another step has it in this session.
     private static uint Issue(uint rgb, int step)
