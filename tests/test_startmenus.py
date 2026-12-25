@@ -129,3 +129,16 @@ def test_a_grown_choice_covers_no_words_beside_it():
     css = open(os.path.join(root, 'skin/outlier/styles/startmenus.uss'), encoding='utf-8').read()
     big = max(float(x) for x in re.findall(r'scale: ([\d.]+) [\d.]+;', css)); words = {'Load Game': (120, 53), 'Start New Game': (180, 48)}      # wide, and room to the next (his picture of 0.33)
     assert 1.1 < big < 1.2 and all(w * (big - 1) < room - 15 for w, room in words.values())
+
+
+def test_only_the_continue_box_is_the_button():
+    """FM's button is as large as the box drawn in it, so the club, the date and the form above it take no click (Nathan on 0.34)"""
+    import os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    css = open(os.path.join(root, 'skin/outlier/styles/startmenus.uss'), encoding='utf-8').read()
+    rule = lambda sel: re.search(r'^' + re.escape(sel) + r' \{([^}]*)\}', css, re.M).group(1)
+    b = rule('.olr-career-button.olr-career-button.olr-career-button')
+    assert 'width: 360px' in b and 'height: 72px' in b and 'flex-grow' not in b and 'height: 100%' not in b
+    assert 'overflow: visible' in b                             # FM's button cuts off what sticks out, and the box grows under the mouse
+    code = open(os.path.join(root, 'startmenus.py'), encoding='utf-8').read()
+    assert "go = _ve(t, press, ['olr-primary']" in code and 'move(t, words, home' in code
