@@ -50,9 +50,6 @@ internal static class PlaceRule
     // -1 left, 1 right, 0 in the middle, where there is no way out
     internal static int Half(float x, float middle, float slot) => Math.Abs(x - middle) < slot * 0.1f ? 0 : x < middle ? -1 : 1;
 
-    // A marker is never wider than its column. In Nathan's first run (0.32.0) FM gave the goalkeeper's as 451, the whole pitch, on some passes
-    internal static float Wide(float card, float column) => Math.Min(card, column * 0.98f);
-
     // One marker: the middle of its place, how large it is, and how far it wants to go (dots, right and down are more)
     internal struct Mark { public float X, Y, W, H, Dx, Dy; }
 
@@ -95,7 +92,18 @@ internal static class PlaceRule
         return true;
     }
 
-    // The glide to a new place: how much of the way is left after t of Glide seconds
-    internal const float Glide = 0.18f;
+    // How high the markers of a pitch are counted: once known it stays, though a role's small arrow or a longer word makes one of them a
+    // little higher. Otherwise a new role would move the men around it by a dot, and again when its words are there
+    internal static float Steady(float known, float[] seen, int n)
+    {
+        if (n == 0) return known;
+        var by = new float[n]; Array.Copy(seen, by, n); Array.Sort(by); float mid = by[n / 2];
+        return known > 0f && Math.Abs(mid - known) <= known * 0.06f ? known : mid;
+    }
+
+    // The glide to a new place: how much of the way is left after t of Glide seconds. The seconds are those of frames that were drawn: FM
+    // takes 0.1 to 0.25 s over the frame in which a role changes, so by the clock the glide was over before it was seen (0.34.0)
+    internal const float Glide = 0.3f, Frame = 1f / 30f;
+    internal static float On(float t, float frame) => t + Math.Max(0f, Math.Min(Frame, frame));
     internal static float Left(float t) { if (!(t > 0f)) return 1f; if (t >= Glide) return 0f; float k = 1f - t / Glide; return k * k * k; }
 }
