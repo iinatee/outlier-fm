@@ -11,7 +11,7 @@ public class StaffDutiesTests
     private static readonly string[] Names = { "Al Ba", "Sokratis Papastathopoulos-Hudson", "Teo Lind", "Aleksandar Oxlade-Chamberlain", "Kim Ode" };
     private static readonly string[] Jobs = { "Manager", "Technical Director", "Under 21s Goalkeeping Coach", "Head Performance Analyst", "Scout" };
     private static Duty D(int who, string name = "Hiring and Firing the Under 21s Assistant Manager", bool? can = true, string about = "Finds suitable Head of Youth Development candidates, brings them to the club and evaluates their performance.") =>
-        new() { Name = name, About = about, Who = new Named(Names[who]) { Ref = "x" }, Job = Jobs[who], You = who == 0, Can = can };
+        new() { Name = name, About = about, Who = new Named(Names[who]) { Ref = "x" }, You = who == 0, Can = can };
 
     private static Plan.Look Look(int areas = 9, int groups = 6, string chosen = Plan.Everyone)
     {
@@ -44,7 +44,7 @@ public class StaffDutiesTests
         foreach (int areas in new[] { 9, 7, 2 }) foreach (int groups in new[] { 2, 6, 9 })
         {
             Inside(Plan.Page(Look(areas, groups), w, h), $"everyone {areas}/{groups} {w}x{h}");
-            for (int i = 0; i < 5; i++) Inside(Plan.Page(Look(areas, groups, Plan.KeyOf(Names[i], Jobs[i])), w, h), $"{Names[i]} {areas}/{groups} {w}x{h}");
+            for (int i = 0; i < 5; i++) Inside(Plan.Page(Look(areas, groups, Plan.KeyOf(Names[i], "")), w, h), $"{Names[i]} {areas}/{groups} {w}x{h}");
         }
     }
 
@@ -53,7 +53,7 @@ public class StaffDutiesTests
     {
         for (int i = 0; i < 5; i++)
         {
-            var l = Look(chosen: Plan.KeyOf(Names[i], Jobs[i])); var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); var page = Plan.Page(l, 2027, 819, changes);
+            var l = Look(chosen: Plan.KeyOf(Names[i], "")); var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); var page = Plan.Page(l, 2027, 819, changes);
             var all = l.Areas.SelectMany(a => a.All).Where(d => d.Who.Name == Names[i]).ToList(); Assert.Equal(all.Count(d => d.Can == true), changes.Count); Assert.Equal(changes.Count, changes.Values.Select(c => c.Duty).Distinct().Count());
             // the place told for FM's list is where the button stands
             var hold = page.Kids.Single(k => k.Key == "boxes"); foreach (var (act, c) in changes)
@@ -75,8 +75,8 @@ public class StaffDutiesTests
     public void OpensOnEveryoneAndOnYouWhereTheAreasAreNotKnown()
     {
         Assert.Equal("sel:" + Plan.Everyone, Plan.Page(Look(), 2027, 819).Pick);
-        var l = Look(1); Assert.Equal("sel:" + Plan.KeyOf(Names[0], Jobs[0]), Plan.Page(l, 2027, 819).Pick);
-        l = Look(chosen: "gone|nobody"); Assert.Equal("sel:" + Plan.KeyOf(Names[0], Jobs[0]), Plan.Page(l, 2027, 819).Pick);
+        var l = Look(1); Assert.Equal("sel:" + Plan.KeyOf(Names[0], ""), Plan.Page(l, 2027, 819).Pick);
+        l = Look(chosen: "gone|nobody"); Assert.Equal("sel:" + Plan.KeyOf(Names[0], ""), Plan.Page(l, 2027, 819).Pick);
     }
 
     [Fact]
@@ -89,11 +89,31 @@ public class StaffDutiesTests
     [Theory, InlineData("", "", 1), InlineData("", "Finds players.", 1), InlineData("Finds players.", "Finds players.", 1), InlineData("Finds players.", "Finds staff.", 3)]
     public void OnesThatReadTheSameHaveNoChange(string first, string second, int buttons)
     {
-        var l = new Plan.Look { Chosen = Plan.KeyOf(Names[1], Jobs[1]) }; l.Staff.Add(new DutyPerson { P = new Named(Names[1]) { Ref = "x" }, Job = Jobs[1], Count = 3 });
+        var l = new Plan.Look { Chosen = Plan.KeyOf(Names[1], "") }; l.Staff.Add(new DutyPerson { P = new Named(Names[1]) { Ref = "x" }, Job = Jobs[1], Count = 3 });
         l.Areas.Add(new DutyArea { Name = "Staff", Groups = { new DutyGroup { Name = "One", All = { D(1, "Contracts", about: first), D(1, "Interviews"), D(2, "Interviews") } } } });
         l.Areas.Add(new DutyArea { Name = "Board", Groups = { new DutyGroup { Name = "Two", All = { D(1, "Contracts", about: second) } } } });
         var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); var page = Plan.Page(l, 1700, 640, changes); Inside(page, "alike");
         Assert.Equal(buttons, changes.Count); Assert.Contains(changes.Values, c => c.Duty.Name == "Interviews");
         int Told(Bx b) => (b.Text == "See Delegation" ? 1 : 0) + (b.Kids ?? new()).Sum(Told); Assert.Equal(3 - buttons, Told(page));
+    }
+
+    // FM's row shows the club's name as a link: what stands in it is still the same responsibility (0.35: never found, and FM's page came)
+    [Theory, InlineData("Finalising player sales for <link=\"1\"><style=\"x\">Roda JC Kerkrade</style></link>", true), InlineData("Finalising player sales for \u0001BAAA\u0002Roda JC Kerkrade\u0001", true),
+        InlineData("Finalising player sales for  Roda JC Kerkrade ", true), InlineData("Finalising player sales for <b>Roda JC Kerkrade B</b>", false), InlineData("Roda JC Kerkrade", false), InlineData("", false)]
+    public void ARowOfFmsIsKnownByItsWords(string shown, bool same) => Assert.Equal(same, Plan.Same(shown, "Finalising player sales for Roda JC Kerkrade"));
+
+    [Fact]
+    public void OneWhoseRowWasNotFoundPointsToDelegation()
+    {
+        var l = Look(chosen: Plan.KeyOf(Names[1], "")); string lost = l.Areas.SelectMany(a => a.All).First(d => d.Who.Name == Names[1]).Name; l.Lost.Add(lost); var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); Inside(Plan.Page(l, 2027, 819, changes), "lost");
+        Assert.NotEmpty(changes); Assert.DoesNotContain(changes.Values, c => c.Duty.Name == lost);
+    }
+
+    [Fact]
+    public void TwoOfOneNameAreToldApartByTheirNumber()
+    {
+        var a = new DutyArea { Groups = { new DutyGroup { All = { new Duty { Who = new("Al Ba"), No = "1.4" }, new Duty { Who = new("Al Ba"), No = "1.9" } } } } }; var one = new DutyPerson { P = new("Al Ba"), No = "1.4" }; var two = new DutyPerson { P = new("Al Ba"), No = "1.9" };
+        Plan.Tell(new() { a }, new() { one, two }); var d = a.All.ToList(); Assert.Equal(one.Key, d[0].Key); Assert.Equal(two.Key, d[1].Key); Assert.NotEqual(one.Key, two.Key);
+        Plan.Tell(new() { a }, new() { one }); Assert.Equal(d[0].Key, one.Key); Assert.Equal(d[1].Key, one.Key);
     }
 }

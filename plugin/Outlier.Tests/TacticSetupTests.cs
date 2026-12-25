@@ -5,7 +5,7 @@ using Outlier;
 using Xunit;
 using Rule = Outlier.TacticSetupRule;
 
-// Create New Tactic: the formations' places, the best eleven, who moves without the ball, and the box at the right laid out
+// Create New Tactic: the formations' places, who each position is natural to, who moves without the ball, and the box at the right laid out
 public class TacticSetupTests
 {
     [Fact]
@@ -49,39 +49,35 @@ public class TacticSetupTests
         Assert.Null(Rule.Dots(23, "")); Assert.Null(Rule.Dots(23, "4-3-3-2"));
     }
 
-    private static Rule.Person P(string name, string plays, double stars) => new() { P = new Named(name), Can = Posn.Parse(plays), Best = Posn.First(plays), Stars = stars };
+    private static Rule.Person P(string name, string plays, double stars, string natural = null) => new() { P = new Named(name), Can = Posn.Parse(plays), Nat = natural == null ? 0 : Posn.Parse(natural), Stars = stars };
+    private static string Of(IEnumerable<Rule.Person> men) => string.Join(" ", men.Select(p => p.P.Name));
 
     [Fact]
-    public void TheBestElevenIsTheBestOfAll()
+    public void CoverCountsThoseAPositionIsNaturalTo()
     {
-        // the better man on the right is the only one for the left: he goes there
-        var squad = new List<Rule.Person> { P("Both", "D (RL)", 4), P("Right", "D (R)", 3), P("Keeper", "GK", 2), P("Spare", "D (R)", 2.5) };
-        var got = Rule.Eleven(squad, new[] { 1, 4, 8 });
-        Assert.Equal(new[] { "Keeper", "Right", "Both" }, got.Select(p => p.P.Name));
-        // a keeper is never an outfield player, nor the other way round
-        got = Rule.Eleven(new List<Rule.Person> { P("Keeper", "GK", 5), P("Back", "D (C)", 1) }, new[] { 1, 16, 16 });
-        Assert.Equal("Keeper", got[0].P.Name); Assert.Single(got.Skip(1).Where(p => p != null));
-        Assert.All(Rule.Eleven(new List<Rule.Person>(), new[] { 1, 4 }), Assert.Null);
-        Assert.Null(Rule.Eleven(new List<Rule.Person> { P("Back", "D (C)", 1) }, new[] { 1 })[0]);
+        var squad = new List<Rule.Person> { P("K", "GK", 3, "GK"), P("C1", "D (C)", 2, "D (C)"), P("C2", "D (C)", 4), P("C3", "D (C)", 3, "D (C)"), P("B", "D (RLC)", 5, "D (R)"), P("W", "M/AM (L)", 3, "M/AM (L)"), P("A", "AM (L)", 4, "AM (L)"), P("S", "ST (C)", 4, "ST (C)"), new() };
+        var a = Rule.Places(29, ""); var all = Rule.Covers(a, null, squad); Rule.Cover At(int mask) => all.Single(c => c.In == mask);
+        Assert.Equal(11, all.Sum(c => c.Places.Count)); Assert.Equal(all.Count, all.Select(c => c.In).Distinct().Count()); Assert.All(all, c => Assert.Equal(c.In, c.Out));
+        // the best first; one who can play there but isn't a natural doesn't count, unless FM named no natural position of his
+        Assert.Equal("C2 C3 C1", Of(At(16).Men)); Assert.Equal("B", Of(At(4).Men)); Assert.Empty(At(8).Men); Assert.Equal(1, At(8).Short); Assert.Equal(2, At(128).Short); Assert.Equal(0, At(16).Short);
+        Assert.Equal(new[] { 2, 1 }, At(16).Places.Select(i => Rule.Each(At(16), i))); Assert.Equal("A W", Of(At(4096).Men));
+        Assert.Equal(6, Rule.Filled(all));                 // keeper, two centre-backs, right back, left wing, striker
+        // without the ball: natural to him in both
+        var both = Rule.Covers(a, Rule.Partner(a, Rule.Places(3, "")), squad); Assert.Equal("W", Of(both.Single(c => c.In == 4096 && c.Out == 512).Men)); Assert.Equal(11, both.Sum(c => c.Places.Count));
+        // two strikers with sides of their own are strikers
+        var two = Rule.Covers(new[] { 32768, 65536 }, null, squad); Assert.Equal(2, Assert.Single(two).Places.Count); Assert.Equal("S", Of(two[0].Men)); Assert.Equal(new[] { 1, 0 }, two[0].Places.Select(i => Rule.Each(two[0], i)));
+        Assert.Equal(0, Rule.Filled(Rule.Covers(a, null, new List<Rule.Person>())));
     }
 
     [Fact]
-    public void ASquadOfAnySizeIsPlacedOnce()
+    public void EveryPlaceIsInOneCover()
     {
-        var plays = new[] { "GK", "D (C)", "D/WB (L)", "DM, M (C)", "AM (RL)", "ST (C)", "D (R)", "M (RL)", "AM (C)" };
-        foreach (int n in new[] { 1, 5, 11, 25, 80 })
+        var squad = Enumerable.Range(0, 40).Select(i => P("P" + i, new[] { "GK", "D (C)", "D/WB (RL)", "DM, M (C)", "AM (RLC)", "ST (C)", "M (RL)" }[i % 7], i % 9 / 2.0)).ToList();
+        foreach (int id in Rule.Numbers) foreach (int? to in new int?[] { null, 3, 15 })
         {
-            var squad = Enumerable.Range(0, n).Select(i => P("P" + i, plays[i % plays.Length], i % 9 / 2.0)).ToList();
-            foreach (int id in Rule.Numbers) { var got = Rule.Eleven(squad, Rule.Places(id, "")).Where(p => p != null).ToList(); Assert.Equal(got.Count, got.Distinct().Count()); }
+            var a = Rule.Places(id, ""); var all = Rule.Covers(a, to is { } o ? Rule.Partner(a, Rule.Places(o, "")) : null, squad);
+            Assert.Equal(Enumerable.Range(0, 11), all.SelectMany(c => c.Places).OrderBy(i => i)); Assert.All(all, c => Assert.Equal(c.Men.Count, c.Places.Sum(i => Rule.Each(c, i)))); Assert.InRange(Rule.Filled(all), 0, 11);
         }
-    }
-
-    [Fact]
-    public void DepthCountsThosePlayingThere()
-    {
-        var squad = new List<Rule.Person> { P("A", "D/WB (L)", 3), P("B", "D (LC)", 3), P("C", "WB (L)", 3) };
-        Assert.Equal(2, Rule.Depth(squad, 8)); Assert.Equal(2, Rule.Depth(squad, 64)); Assert.Equal(1, Rule.Depth(squad, 16 | Spots.LeftOf)); Assert.Equal(0, Rule.Depth(squad, 1));
-        Assert.Equal(Rule.MostDepth, Rule.Depth(Enumerable.Repeat(squad[0], 9), 8));
     }
 
     [Fact]
@@ -112,7 +108,7 @@ public class TacticSetupTests
 
     public static IEnumerable<object[]> Rooms() => new[] { (680f, 756f), (680f, 724f), (680f, 668f), (680f, 640f), (640f, 700f) }.Select(r => new object[] { r.Item1, r.Item2 });
 
-    // Every page in every room: nothing outside its box, no name cut, no two names on each other
+    // Every page in every room: nothing outside its box, no word cut, no two positions' names on each other
     [Theory, MemberData(nameof(Rooms))]
     public void NothingIsCut(float w, float h)
     {
@@ -120,13 +116,13 @@ public class TacticSetupTests
         string[] plays = { "GK", "D (C)", "D/WB (L)", "D/WB (R)", "DM, M (C)", "AM (RL)", "ST (C)", "M (RL)", "AM (C)" };
         var squad = Enumerable.Range(0, 54).Select(i => P(names[i / 9], plays[i % plays.Length], 3)).ToList();      // each position has every name
         var ids = Rule.Numbers.ToList();
-        foreach (int id in ids)
+        foreach (bool few in new[] { false, true }) foreach (int id in ids)
             foreach (int? other in new int?[] { null, 15, 3, 65 })
             {
                 var a = Rule.Places(id, ""); var b = other is { } o ? Rule.Partner(a, Rule.Places(o, "")) : null;
-                var page = TacticSetupPlan.Page(new() { With = b == null, In = a, Out = b, Squad = squad, Men = Rule.Eleven(squad, a), Style = "Fluid Counter-Attack", InName = "4-1-4-1 DM Asymmetric AM (R)", OutName = "4-2-3-1 DM AM Wide" }, w, h);
+                var page = TacticSetupPlan.Page(new() { With = b == null, In = a, Out = b, Squad = few ? squad.Take(7).ToList() : squad, InName = "4-1-4-1 DM Asymmetric AM (R)", OutName = "4-2-3-1 DM AM Wide" }, w, h);
                 string at = $"{id}/{other} in {w}x{h}";
-                Assert.Equal(new[] { "pitch", "side" }, page.Kids.Select(k => k.Key));
+                Assert.Equal(new[] { "pitch", "marks", "side" }, page.Kids.Select(k => k.Key));
                 Inside(page, at);
                 var plates = page.Kids[0].Kids.Where(k => k.H == 20).ToList(); Assert.Equal(11, plates.Count);
                 for (int i = 0; i < 11; i++) for (int j = 0; j < i; j++)
@@ -153,25 +149,9 @@ public class TacticSetupTests
         {
             for (int id = 0; id < 10; id++) Inside(TacticSetupPlan.Says(Rule.StyleOf(id), 149, 80, on), Rule.StyleOf(id).Name);
             foreach (string name in new[] { "4-2-3-1 DM Wide", "4-4-2 Diamond Narrow", "4-4-1-1 2 DM", "4-1-4-1 DM Asymmetric AM (R)", "3-1-3-1-2 DM", "4-4-2", "Mit Raute", "" })
-                foreach (int? go in new int?[] { null, 0, 1, 10 }) foreach (int? n in new int?[] { null, 0, 11 }) Inside(TacticSetupPlan.Says(name, n, go, go == null, 96, 184, on), name);
+                Inside(TacticSetupPlan.Says(name, 96, 184, on), name);
         }
-        Assert.Empty(TacticSetupPlan.Says(null, 149, 80, false).Kids[0].Kids ?? new()); Inside(TacticSetupPlan.Key(360, 36), "the key");
-    }
-
-    [Fact]
-    public void HowAFormationSuitsTheSquad()
-    {
-        // ten good men, two of them strikers and one of those the best of all, and a reserve for every place
-        var squad = new List<Rule.Person> { P("K", "GK", 3), P("K2", "GK", 2), P("R", "D (R)", 4), P("L", "D (L)", 4), P("C1", "D (C)", 4), P("C2", "D (C)", 4), P("D1", "DM", 4), P("M1", "M (C)", 4), P("M2", "M (C)", 4),
-            P("W", "AM (L)", 4), P("S1", "ST (C)", 5), P("S2", "ST (C)", 4.5), P("r1", "AM (R)", 2), P("r2", "M (RL)", 2), P("r3", "AM (C)", 2), P("r4", "WB (RL)", 1) };
-        int In(int id, out string left) { var m = Rule.Places(id, ""); var (n, l) = Rule.Suits(Rule.Eleven(squad, m), m, squad); left = string.Join(" ", l.Select(p => p.P.Name)); return n; }
-        // 4-3-3 with a holding midfielder: the second striker has no place, the right winger is a reserve
-        Assert.Equal(10, In(4, out var left)); Assert.Equal("S2", left);
-        Assert.Equal(9, In(3, out left)); Assert.Equal("D1", left);       // the left winger stands at left midfield, which is not his
-        // who shares the last place counts, but isn't said to be left out
-        var (all, sure) = Rule.Best(Enumerable.Range(0, 14).Select(i => P("P" + i, "M (C)", i < 6 ? 4 : 3))); Assert.Equal(14, all.Count); Assert.Equal(6, sure.Count);
-        Assert.Empty(Rule.Best(new List<Rule.Person>()).All); Assert.Equal((0, 0), (Rule.Suits(new Rule.Person[11], Rule.Places(3, ""), new List<Rule.Person>()).In, Rule.Own(new Rule.Person[11], Rule.Places(3, ""))));
-        Assert.Equal(1, Rule.Own(new[] { P("C", "D (C)", 3), P("S", "ST (C)", 3) }, new[] { 16 | Spots.LeftOf, 8 }));
+        Assert.Empty(TacticSetupPlan.Says((Rule.Style)null, 149, 80, false).Kids[0].Kids ?? new()); Inside(TacticSetupPlan.Key(360, 36), "the key");
     }
 
     [Theory]
@@ -183,12 +163,6 @@ public class TacticSetupTests
     [InlineData(null, "", "")]
     public void AFormationsNameInTwo(string name, string lines, string kind) => Assert.Equal((lines, kind), Rule.Halves(name));
 
-    [Fact]
-    public void HowManyChangePosition()
-    {
-        var a = Rule.Places(29, ""); Assert.Equal(0, Rule.Moves(a, Rule.Partner(a, a))); Assert.Equal(5, Rule.Moves(a, Rule.Partner(a, Rule.Places(3, ""))));
-    }
-
     // Before one is chosen: the first recommended in the whole box, under its name
     [Fact]
     public void TheFirstRecommendedFillsTheBox()
@@ -196,17 +170,19 @@ public class TacticSetupTests
         foreach (int id in Rule.Numbers)
             foreach (bool with in new[] { true, false })
             {
-                var a = Rule.Places(id, ""); var l = new TacticSetupPlan.Look { With = with, Only = true, In = a, Out = with ? null : Rule.Partner(a, Rule.Places(3, "")), Men = new Rule.Person[11], InName = "4-1-4-1 DM Asymmetric AM (R)", OutName = "4-4-2" };
-                var page = TacticSetupPlan.First(l, 712, 790); Inside(page, id.ToString()); Assert.Equal(new[] { "pitch", "side", "name" }, page.Kids.Select(k => k.Key));
-                Assert.Equal(with ? 0 : 1, page.Kids[1].Every().Count(b => b.Text == "Not selected"));
+                var a = Rule.Places(id, ""); var l = new TacticSetupPlan.Look { With = with, In = a, Out = with ? null : Rule.Partner(a, Rule.Places(3, "")), InName = "4-1-4-1 DM Asymmetric AM (R)", OutName = "4-4-2" };
+                var page = TacticSetupPlan.First(l, 712, 790); Inside(page, id.ToString()); Assert.Equal(new[] { "pitch", "marks", "side", "name" }, page.Kids.Select(k => k.Key));
             }
     }
 
+    // A position that changes stands with both its names, any other once; a position too thin says how many more it needs
     [Fact]
-    public void OnlyThoseWhoChangePositionAreListed()
+    public void TheListSaysWhatIsMissing()
     {
-        var a = Rule.Places(29, ""); var men = new Rule.Person[11];
-        int Moves(int to) => TacticSetupPlan.Page(new() { In = a, Out = Rule.Partner(a, Rule.Places(to, "")), Men = men }, 680, 724).Kids[1].Every().SelectMany(k => k.Every()).Count(k => k.Text is "AML" or "AMR" or "AMC" or "DM");
-        Assert.Equal(5, Moves(3)); Assert.Equal(0, Moves(29));
+        var a = Rule.Places(29, ""); var squad = new List<Rule.Person> { P("K", "GK", 3), P("C", "D (C)", 3), P("S", "ST (C)", 3) };
+        IEnumerable<Bx> In(Bx b) => (b.Kids ?? new()).SelectMany(k => In(k).Prepend(k));
+        List<string> Of(int? to) => In(TacticSetupPlan.Page(new() { With = to == null, In = a, Out = to is { } o ? Rule.Partner(a, Rule.Places(o, "")) : null, Squad = squad }, 680, 724).Kids[2]).Select(k => k.Text).Where(t => t != null).ToList();
+        var with = Of(null); Assert.Contains("3/11", with); Assert.Contains("1 more needed", with); Assert.Equal(6, with.Count(t => t == "None")); Assert.DoesNotContain("/", with);
+        Assert.Equal(4, Of(3).Count(t => t == "/")); Assert.DoesNotContain("/", Of(29));
     }
 }

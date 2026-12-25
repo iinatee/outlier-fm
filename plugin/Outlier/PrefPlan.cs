@@ -355,7 +355,7 @@ internal static class PrefPlan
     private static void Rate(Bx t, float x, float h, string name, Display.Setting s, string act)
     {
         const float words = 150;
-        T(t, x, Whole((h - 2 - 20) / 2), words, name, 14, Word, true); Choice(t, x + words + 8, Whole((h - 2 - 32) / 2), 280, 32, s, act);
+        T(t, x, Whole((h - 2 - 20) / 2), words, name, 14, Word, true); Choice(t, x + words + 8, Whole((h - 2 - 32) / 2), 70 * s.Of.Length, 32, s, act);
     }
     internal static readonly string[] Modes = { "load", "save", "clear" };
 

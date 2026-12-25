@@ -58,6 +58,7 @@ internal static class Faces
         public bool Early;        // asked for before a row was there (Fetch)
         public bool Squad;        // of those, one of your own squad's
         public float Next, Held = -1f;   // not to be started before; when it was first held back for your names
+        public string Fm = "";    // FM's name for the picture ("person_1234")
         public bool Has(int px) => Tex.TryGetValue(px, out var t) && t != null;
     }
 
@@ -317,6 +318,31 @@ internal static class Faces
 
     // The largest there is of a badge or a picture asked for before, or null. It stays this class's own
     internal static Texture2D Kept(string raw, string name, Of kind) => Id(raw, name) is { } id && Known.TryGetValue(Mark(kind) + id, out var f) ? f.Tex.Where(t => t.Value != null).OrderByDescending(t => t.Key).Select(t => t.Value).FirstOrDefault() : null;
+
+    // For the title of a right-click menu (Menus.cs): the copy of the very picture FM is loading, by FM's own name for it, as wide as size
+    // wants it. Null: there is none. It stays this class's own
+    internal static Texture2D OfFm(VisualElement on, string fm, float size)
+    {
+        if (string.IsNullOrEmpty(fm) || !Scale(on)) return null;
+        foreach (var f in Known.Values)
+        {
+            if (f.Fm != fm) continue;
+            int px = FaceSize.Near(FaceSize.Px(size, _scale), f.Tex.Where(t => t.Value != null).Select(t => t.Key));
+            if (px > 0) return f.Tex[px];
+        }
+        return null;
+    }
+
+    // Head and shoulders, or the picture itself, with nothing behind it and no circle: as FM shows it there.
+    internal static VisualElement Still(string name, float size, Texture2D tex)
+    {
+        var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore };
+        var s = e.style;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = size; s.height = size;
+        if (tex != null) Show(e, tex);
+        else { KeyFindings.Radius(e, size / 2f); Blank(e, size); }
+        return e;
+    }
 
     // One a page that is opening will have, before it makes its row: on: an element of the page (what it is asked from).
     internal static void Now(VisualElement on, string id, Func<Il2CppSystem.Object> find)
@@ -664,6 +690,7 @@ internal static class Faces
             else
             {
                 s.For.State = St.Ready;
+                s.For.Fm = seen;
                 _done++;
                 _came += now - s.At; _cameMax = Math.Max(_cameMax, now - s.At);
                 SquadIn(s.For, true);

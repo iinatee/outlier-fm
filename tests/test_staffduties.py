@@ -16,7 +16,7 @@ MINE = [p for p in engine.PATCHES if p[1].startswith('Responsibilities:')]
 
 def test_at_16_9_fms_page_stays():
     class Ctx: aspect = '16:9'; env = None
-    assert len(MINE) == 7 and all(isinstance(fn(Ctx()), engine.Unused) for _, _, fn in MINE)
+    assert len(MINE) == 8 and all(isinstance(fn(Ctx()), engine.Unused) for _, _, fn in MINE)
 
 
 def test_the_plugin_looks_for_names_that_are_there():
@@ -33,13 +33,24 @@ def test_a_row_has_room_for_its_words():
     # half of the page on Nathan's screen (2,027), less the areas, FM's scroll bar, the gap, the outline
     half = (2027 - sd.AREAS - sd.GAP - 14 - sd.GAP) / 2 - 2
     assert half - 3 * sd.SIDE - sd.ENDS >= 400
-    assert 14.5 * 1.51 + 2 * 12 * 1.51 + 1 <= sd.ROW
+    assert 2 * 14 * 1.51 + 2 * 12 * 1.51 + 1 + 4 <= sd.ROW          # two lines each: "Decide which <club> Under 19s staff should undertake coaching courses"
 
 
 def test_each_new_part_has_numbers_of_its_own():
-    starts = sorted(int(x) for x in re.findall(r'1793\d{6}', CODE)); assert len(starts) == 7 and all(b - a >= 10000 for a, b in zip(starts, starts[1:]))
+    starts = sorted(int(x) for x in re.findall(r'1793\d{6}', CODE)); assert len(starts) == 8 and all(b - a >= 10000 for a, b in zip(starts, starts[1:]))
 
 
 def test_the_plugin_part_can_be_switched_off():
     assert 'new("StaffDuties"' in read('plugin', 'Outlier', 'Settings.cs') and 'Settings.On("StaffDuties")' in SHARP
     for f, call in (('Fade.cs', 'StaffDuties.Turned('), ('Probe.cs', 'StaffDuties.Tick('), ('MatchLoadFade.cs', 'StaffDuties.NewSave(')): assert call in read('plugin', 'Outlier', f)
+
+
+def test_a_person_has_room_in_the_box():
+    # Nathan 25 Dec 22:25, on 0.35: "the outline is too tight": a name and a job under each other, FM's own outline in the box gone
+    assert sd.CONTROL >= 14 * 1.51 + 12 * 1.51 + 4 and sd.CONTROL + 2 * 12 <= sd.ROW
+    assert re.search(r'\.olr-duty-list \.si-dropdown__selection-field[^{]*\{\s*border-width: 0;', read('skin', 'outlier', 'styles', 'tactics.uss')) and "'olr-duty-list'" in CODE
+
+
+def test_a_change_that_finds_no_row_never_brings_fms_page():
+    choosing = SHARP[SHARP.index('private static void Choosing('):SHARP.index('private static VisualElement Row(')]
+    assert 'Lost.Add(' in choosing and 'Fms(' not in choosing and 'a.Words(v, "ResponsibilityName"' in SHARP and 'Text(v, "ResponsibilityName"' not in SHARP

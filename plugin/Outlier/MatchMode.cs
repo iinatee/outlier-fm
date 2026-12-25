@@ -141,6 +141,7 @@ internal static class MatchMode
         Minute.Add(dt, prevOutMs, outMs, top);
         Whole.Add(dt, prevOutMs, outMs, top);
         float now = Time.realtimeSinceStartup;
+        HighlightPace.Frame(dt, now);
         if (now - _minuteAt < 60f) return;
         if (_minuteNotes++ < 20) Out.Line($"perf: match minute {(now - _since) / 60f:0}: {Minute.Text()}");
         Minute.Clear();

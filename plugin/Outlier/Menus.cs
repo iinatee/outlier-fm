@@ -17,7 +17,7 @@ namespace Outlier;
 //  * a menu in contract or transfer talks: why a row is greyed out (FM's own reason, or that the clause is already in the
 //    offer), and in a list of amounts the offer as it stands and the wage now;
 //  * any drop-down: the choice FM ticks in bold, the row whose side menu is open kept lit;
-//  * a right-click menu: tidied (Tidy), its first row in bold as the title.
+//  * a right-click menu: tidied (Tidy), its first row in bold as the title, with its face from the first moment (Face).
 // Nothing here acts on a menu: labels ignore the mouse, and all of it goes when the menu closes (FM uses rows again).
 // 0.10.13 (Nathan 21 Dec 23:56: the details "take a split second to load and cause it to jitter"): a menu is held clear from
 // the moment FM shows it until its rows, details and size are final (Guards.SettleStep, 0.2 s at most), and after that
@@ -48,7 +48,11 @@ internal static class Menus
         public FloatingElement F;
         public VisualElement Root, Anchor, View, List;
         public float Since, Next;
-        public bool Context, Nav, Talks, Money, Sorted, Faced;
+        public bool Context, Nav, Talks, Money, Sorted;
+        // a right-click menu's title, whether FM's picture in it is drawn, and what stands in its place until then
+        public VisualElement Title, Stand;
+        public bool Person, Faced;
+        public MenuFacts.Stand Stands;
         public string Parent = "", Offer = "", Now = "";
         public readonly Dictionary<IntPtr, RowRef> Rows = new();
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
@@ -149,7 +153,7 @@ internal static class Menus
     private static void Settle(Open o, float now)
     {
         float held = now - o.Since;
-        bool ready = o.Sorted && (o.Waiting <= 0 || held > AnswerCap) && (o.Context ? !FaceDue(o, held) : o.Rows.Count > 0);
+        bool ready = o.Sorted && (o.Waiting <= 0 || held > AnswerCap) && (o.Context ? !MenuFacts.FaceDue(o.Title != null, Picture(o.Title) != null, held) : o.Rows.Count > 0);
         if (!ready && held < HoldCap) { o.Prev = null; return; }
         var b = o.Held.worldBound;
         var box = new[] { b.x, b.y, b.width, b.height };
@@ -164,6 +168,8 @@ internal static class Menus
         o.Held = null; o.Final = true;
         foreach (var l in o.Lines.Values) try { SetLine(l, l.Fm); } catch { }
         o.Lines.Clear();
+        try { o.Stand?.RemoveFromHierarchy(); } catch { }
+        o.Stand = o.Title = null;
         foreach (var u in o.Undo.Values) try { u.Back(); } catch { }
         o.Undo.Clear();
         if (o.Nav) Turned();
@@ -219,8 +225,7 @@ internal static class Menus
                 // FM can take a menu away with its screen, without Hide
                 if (now - o.Since > 0.5f && (o.Root.panel == null || !o.F.IsVisible)) { Close(o); Opened.RemoveAt(i); continue; }
                 if (o.Held != null && now - o.Since > HoldCap * 2) Reveal(o, now, "cap");   // whatever happens, it shows
-                // the face came after all: the name moves beside it in the same frame
-                if (o.Context && o.Final && !o.Faced && o.Sorted && o.Anchor != null && now - o.Since < 1.5f && Picture(First(o)) != null) o.Next = 0;
+                if (o.Title != null && !o.Faced && now - o.Since < 5f) Face(o, now);
                 if (o.Held == null && now < o.Next || o.Root.panel == null) continue;
                 o.Next = now + (o.Context && o.Final ? 0.25f : 0.05f);
                 if (!o.Sorted && !Sort(o, now))
@@ -229,7 +234,7 @@ internal static class Menus
                     if (now - o.Since > 1.5f) { Close(o); Opened.RemoveAt(i); }
                     continue;
                 }
-                if (o.Context) Tidy(o); else Work(o, now);
+                if (o.Context) Tidy(o, now); else Work(o, now);
                 if (o.Held != null) Settle(o, now);
             }
         }
@@ -511,41 +516,100 @@ internal static class Menus
 
     // ---- right-click menus ---------------------------------------------------------------------------------------------
 
-    // The menu's title is FM's own first row, its link to the thing clicked, with the face or the badge: the only kind of row with a
-    // picture of its own. 0.10.13 to 0.34 put a heading of ours above it where that row was not told apart in time, so the first
-    // right-click of a session said the name twice (Nathan 25 Dec, on 0.33 and on 0.34: "First right click repeats the name"). There
-    // is no heading of ours any more. FM leaves the row out on that thing's own page, which has the name at the top.
-    private static VisualElement First(Open o)
+    // The menu's title is FM's own first row, its link to the thing clicked, with the face or the badge: its name in bold, its picture
+    // beside it. 0.10.13 to 0.34 had a heading of ours above it at the first right-click of a session, and 0.35 left that one menu as
+    // FM's: both told the row by its picture, which FM adds only once it knows whether faces are switched off. At the first right-click
+    // that answer comes after the row is made, and FM's menu isn't told of it (MenuDescription.SetIconPath only writes the picture's
+    // name down), so that menu never had its face. Now the row is known by what it does, looks the same with and without its picture,
+    // and is told of the picture here (Face). FM leaves the row out on that thing's own page, which has the name at the top.
+    private const string StandName = "olr-menu-face";
+    private static VisualElement Picture(VisualElement row)
     {
-        VisualElement first = null;
-        for (int i = 0; o.View != null && i < o.View.hierarchy.childCount && i < 60; i++)
+        if (row == null || Part(row, "LeftIndicatorSection") is not { } left) return null;
+        for (int i = 0; i < left.hierarchy.childCount; i++) if (left.hierarchy[i].name != StandName) return left.hierarchy[i];
+        return null;
+    }
+
+    // Whether clicking a row opens the page of the thing clicked (FM's action ObjectLink), and whether that is a person
+    private static bool Link(VisualElement row, out bool person)
+    {
+        person = false;
+        if (_noLink) return false;
+        try
         {
-            var el = o.View.hierarchy[i];
-            if (!el.ClassListContains("cascading-menu__folder__entry") || el.resolvedStyle.display == DisplayStyle.None || float.IsNaN(el.layout.y)) continue;
-            if (first == null || el.layout.y < first.layout.y) first = el;
+            if (Bound(row) is not { } e) return false;
+            var does = e.m_controller.Description.m_entries[e.Target.Index]?.HandleInteraction?.Target?.TryCast<FM.Game.PluginContextMenuContributor.__c__DisplayClass48_0>();
+            if (does == null || does.actionID != FM.GamePlugin.ActionID.ObjectLink) return false;
+            person = does.__4__this?.m_objectsType == FM.UI.DatabaseTableType.Person;
+            return true;
         }
-        return first;
+        catch (Exception ex)
+        {
+            _noLink = true;
+            Note("right-click menu: what its rows do can't be read, the title is told by its picture: " + Hover.FirstLine(ex.ToString()));
+            return false;
+        }
     }
+    private static bool _noLink;
 
-    private static VisualElement Picture(VisualElement row) => row != null && Part(row, "LeftIndicatorSection") is { } left && left.hierarchy.childCount > 0 ? left.hierarchy[0] : null;
-
-    // FM adds the picture with an answer of its own, a frame or two after the rows and later still at the first right-click of a
-    // session. The menu is held for it, 0.1 s at most, so that the name doesn't move on show. A first row that stands alone but
-    // got none ("Report") is not waited for again.
-    private static bool FaceDue(Open o, float held)
+    // FM's row, while it stands for something in its menu
+    private static CascadingMenu.EntryElement Bound(VisualElement row)
     {
-        if (o.Anchor == null || First(o) is not { } row || Picture(row) != null || row.ClassListContains(More)) return false;
-        string name = FirstText(Part(row, "ContentBaseElement"))?.text ?? "";
-        if (Faceless.Contains(name)) return false;
-        bool alone = false;                              // FM has a line under it
-        foreach (var l in o.Lines.Values) alone |= l.Now && l.El.panel != null && Mathf.Abs(l.El.layout.y - row.layout.y - row.layout.height) < 2f;
-        if (!alone) return false;
-        if (held <= AnswerCap) return true;
-        if (Faceless.Count < 200) Faceless.Add(name);
-        Note($"right-click menu: no picture on its first row after {held * 1000:0} ms");
-        return false;
+        var e = row?.TryCast<CascadingMenu.EntryElement>();
+        return e?.m_controller?.Description is { } d && d.HasEntry(e.Target) ? e : null;
     }
-    private static readonly HashSet<string> Faceless = new();
+
+    // Each frame until FM's picture is drawn in the title: FM's row is told to look at its picture's name again (it does nothing where
+    // that is the same), and until FM has loaded the picture (0.3 to 0.5 s the first time it shows someone), Outlier's copy of it or a
+    // head and shoulders stands in its place.
+    private static void Face(Open o, float now)
+    {
+        if (_noFace || o.Title.panel == null || Part(o.Title, "LeftIndicatorSection") is not { } left) return;
+        try
+        {
+            var picture = Picture(o.Title);
+            if (picture == null && Bound(o.Title) is { } row)
+            {
+                row.EntryChanged(MenuDescription.EntryChangeKind.Icon);
+                picture = Picture(o.Title);
+                if (picture != null && _named++ < 3) Note($"right-click menu: FM's picture named {(now - o.Since) * 1000:0} ms after it opened, after its row was made");
+            }
+            var img = picture?.TryCast<UnityEngine.UIElements.Image>();
+            o.Faced = img != null && (img.sprite != null || img.image != null);
+            bool has = o.Stands == MenuFacts.Stand.Copy;
+            var copy = o.Faced || has ? null : Faces.OfFm(left, img?.TryCast<SI.UI.Image>()?.m_imageAddressableID, FaceSide);
+            StandIn(o, left, MenuFacts.StandIn(o.Faced, has || copy != null, o.Person), copy);
+            if (o.Faced && _drawn++ < 6) Note($"right-click menu: FM's picture drawn {(now - o.Since) * 1000:0} ms after it opened");
+        }
+        catch (Exception e)
+        {
+            _noFace = true;
+            StandIn(o, left, MenuFacts.Stand.None, null);
+            Note("right-click menu: the title's picture is left to FM: " + Hover.FirstLine(e.ToString()));
+        }
+    }
+    private static bool _noFace;
+
+    private static void StandIn(Open o, VisualElement left, MenuFacts.Stand what, Texture2D copy)
+    {
+        if (what == o.Stands) return;
+        o.Stand?.RemoveFromHierarchy();
+        o.Stand = what == MenuFacts.Stand.None ? null : Faces.Still(StandName, FaceSide, copy);
+        if (o.Stand != null) left.hierarchy.Add(o.Stand);
+        o.Stands = what;
+    }
+    private const float FaceSide = 16f;      // FM's own for it, in units
+    private static int _named, _drawn;
+
+    // The title is another row, or none: FM fills its rows again while the menu is still being made up
+    private static void Entitle(Open o, VisualElement row, bool person, float now)
+    {
+        if (o.Title?.Pointer == row?.Pointer && o.Person == person) return;
+        StandIn(o, null, MenuFacts.Stand.None, null);
+        o.Faced = false;
+        o.Title = row; o.Person = person;
+        if (row != null) Face(o, now);
+    }
 
     private static VisualElement Part(VisualElement row, string name)
     {
@@ -631,7 +695,7 @@ internal static class Menus
     // when the menu closes, or made again by FM when it fills the row.
     private const float FitsAnyway = 12f;   // a scroll bar with less than this to scroll is hidden (FM hides it under 4)
 
-    private static void Tidy(Open o)
+    private static void Tidy(Open o, float at)
     {
         if (o.View == null || o.View.panel == null) { o.Sorted = false; return; }
         var rows = new List<VisualElement>();
@@ -677,6 +741,8 @@ internal static class Menus
             return () => { s.visibility = StyleKeyword.Null; s.width = StyleKeyword.Null; s.minWidth = StyleKeyword.Null; };
         });
 
+        bool titled = MenuFacts.HasTitle(o.Anchor == null, Link(rows[0], out bool person), Picture(rows[0]) != null);
+        Entitle(o, titled ? rows[0] : null, person, at);
         float off = 0;
         for (int i = 0; i < rows.Count; i++)
         {
@@ -684,8 +750,7 @@ internal static class Menus
             bool more = row.ClassListContains(More);
             VisualElement left = Part(row, "LeftIndicatorSection"), words = Part(row, "ContentBaseElement");
             // FM uses rows again for another menu: looked at each time, and put back when it no longer holds
-            bool picture = left != null && left.hierarchy.childCount > 0;
-            if (i == 0) o.Faced = picture;
+            bool title = titled && i == 0, picture = title || Picture(row) != null;    // the title's place for it is kept
             var part = left == null ? MenuFacts.Left.AsIs : MenuFacts.LeftPart(picture, more, row.ClassListContains("cascading-menu__folder__entry__selected"), right);
             Put(o, left, (int)part, () =>
             {
@@ -711,8 +776,8 @@ internal static class Menus
 
             var t = FirstText(words);
             if (t == null) continue;
-            // the row with the face or the badge is the menu's title (its words' box, not the words: their own entry is their place)
-            Put(o, words, i == 0 && picture && o.Anchor != null ? 1 : 0, () => { t.style.unityFontStyleAndWeight = FontStyle.Bold; return () => t.style.unityFontStyleAndWeight = StyleKeyword.Null; });
+            // the title in bold (its words' box, not the words: their own entry is their place)
+            Put(o, words, title ? 1 : 0, () => { t.style.unityFontStyleAndWeight = FontStyle.Bold; return () => t.style.unityFontStyleAndWeight = StyleKeyword.Null; });
             if (more && MenuFacts.NoDots(t.text) is { } plain) t.text = plain;
             var rb = row.worldBound; var tb = t.worldBound;
             if (float.IsNaN(tb.height) || tb.height < 1 || rb.height < 1) continue;

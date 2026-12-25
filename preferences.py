@@ -248,6 +248,15 @@ def title_row(p):
     root = top(p); left, right = p.t.children(root); row(p, root); says(p, left); control(p, right)
 
 
+PAGE_IN = 14.0                                          # a page's name in FM's menus: how far in, over the margins chrome.uss gives the row (a list's own field takes it back)
+
+
+@prefs('MainTabDropdownItem')
+def page_name(p):
+    """a page's name in FM's menus and in Landing Page"""
+    p.style.put(one(p, 'EntryKindSwitch'), flex_grow=1, height=26.0, justify_content='center', padding_top=0.0, padding_right=31.0, padding_bottom=0.0, padding_left=PAGE_IN)
+
+
 def slider(p):
     root = top(p); left, right = p.t.children(root); row(p, root); says(p, left); control(p, right); bar, value = p.t.children(right)
     p.style.put(right, flex_direction='row', align_items='center'); p.style.put(bar, **EVEN); word(p, value); p.style.put(value, width=64.0, flex_shrink=0, text_align='middle-right', align_self='center', margin_top=0.0)

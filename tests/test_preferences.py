@@ -16,7 +16,7 @@ MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
     # Data Language is FM's only window outside it with one of the changed rows, and the window's size stands with FM's layouts
-    assert len(MINE) == 45 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
+    assert len(MINE) == 46 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
@@ -50,8 +50,7 @@ def test_a_chosen_page_is_not_pulled_out_of_its_list():
     sheet = re.sub(r'/\*.*?\*/', '', read('skin', 'outlier', 'styles', 'chrome.uss'), flags=re.S); item = '.navigation-_navigation-dropdown-menu_item_base-default'
     at = {sel.strip(): body for sel, body in re.findall(r'([^{}]+)\{([^}]*)\}', sheet) if item in sel}
     menu, = [k for k, b in at.items() if 'margin: -3px -28px 0 -24px' in b]; field, = [k for k in at if k.startswith('.si-dropdown__selection-field')]
-    pad = int(re.search(r'padding: 0 \d+px 0 (\d+)px', at[menu + ' #EntryKindSwitch'])[1])
-    assert f'margin: 0 0 0 -{pad}px' in at[field] and field.count('.') > menu.count('.')
+    assert f'margin: 0 0 0 -{pr.PAGE_IN:.0f}px' in at[field] and field.count('.') > menu.count('.')
 
 
 def test_no_colour_is_fixed():

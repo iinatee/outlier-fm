@@ -41,9 +41,10 @@ public class PickRuleTests
     }
 
     [Fact]
-    public void Confirm_is_found_by_its_word_or_by_being_alone()
+    public void Confirm_is_found_by_its_word_alone()
     {
-        Assert.Equal(1, PickRule.Confirm(new[] { "Ask again", "Confirm" })); Assert.Equal(0, PickRule.Confirm(new[] { "Bestätigen" }));
+        Assert.Equal(1, PickRule.Confirm(new[] { "Ask again", "Confirm" })); Assert.Equal(0, PickRule.Confirm(new[] { "confirm " }));
+        Assert.Equal(-1, PickRule.Confirm(new[] { "Clear Selection" }));          // what FM offers for the player who is there already: it empties the place
         Assert.Equal(-1, PickRule.Confirm(new[] { "Yes", "No" })); Assert.Equal(-1, PickRule.Confirm(new string[0]));
     }
 
