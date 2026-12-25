@@ -36,13 +36,15 @@ internal static class Insight
 
     internal sealed class Bar { public string Name; public bool Own; public float V, Up, Down; public int Rank; }
     internal sealed class Dot { public string Name; public bool Own; public float X, Y; public float Z = float.NaN; }
-    internal sealed class Pair { public string Name; public float A, B; public int PctA, PctB; }
+    internal sealed class Pair { public string Name; public float A, B, Minutes = float.NaN; public int PctA, PctB; }
 
     internal sealed class Plan
     {
         public Kind Kind;
         public bool Players;           // the names are players (not clubs): FM's player card can be asked for them
         public string Head = "";       // what is drawn, on the graph's top line
+        // the heading of a panel round the graph: what is compared, where the graph's own top line says how (0.34 had "Percentile among 83 players" twice)
+        public string Heading => Kind == Kind.Pairs && !SameScale ? $"{AName} and {LowerFirst(BName)}" : Kind == Kind.Strips ? $"{YName} and {LowerFirst(XName)}" : Head;
         public string Value = "";      // ours, at the right of that line
         public string Chip = "";       // in place of FM's verdict
         public string Take = "";       // in place of FM's sentence
@@ -474,7 +476,7 @@ internal static class Insight
         var aa = pts.Select(A).ToArray();
         var bb = pts.Select(B).ToArray();
         foreach (var p in pts.Where(q => q.Own))
-            plan.Pairs.Add(new Pair { Name = p.Name, A = A(p), B = B(p), PctA = Pct(aa, A(p), la), PctB = Pct(bb, B(p), lb) });
+            plan.Pairs.Add(new Pair { Name = p.Name, A = A(p), B = B(p), PctA = Pct(aa, A(p), la), PctB = Pct(bb, B(p), lb), Minutes = p.Played * 90f });
         plan.Pairs = (same ? plan.Pairs.OrderByDescending(p => p.A - p.B) : plan.Pairs.OrderByDescending(p => p.PctA + p.PctB)).ThenBy(p => p.Name ?? "", StringComparer.Ordinal).ToList();
         var best = plan.Pairs[0];
         if (same)
@@ -490,7 +492,7 @@ internal static class Insight
             plan.Score = (best.PctA + best.PctB) / 200f;
             bool any = plan.Pairs.Any(q => q.PctA + q.PctB >= 100);
             plan.Chip = any ? $"Our highest: {Short(best.Name)}" : "All our players below average";
-            plan.Take = $"{Short(best.Name)}: {LowerFirst(plan.AName)} {Ord(best.PctA)} percentile, {LowerFirst(plan.BName)} {Ord(best.PctB)}.";
+            plan.Take = $"{Short(best.Name)}: {LowerFirst(plan.AName)} {Ord(best.PctA)} percentile, {LowerFirst(plan.BName)} {Ord(best.PctB)}{(best.Minutes > 0f ? $" ({best.Minutes:0} minutes)" : "")}.";
         }
         return plan;
     }

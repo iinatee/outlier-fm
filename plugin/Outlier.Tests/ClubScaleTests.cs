@@ -67,6 +67,40 @@ public class ClubScaleTests
     }
 
     [Fact]
+    public void Three_top_places_are_named_and_the_rest_counted()
+    {
+        string Said(int top) => ClubScaleRule.Summary(Enumerable.Range(0, 16).Select(i => new ClubScaleRule.Said("M" + i, i < 15 ? 0.8f : 0.1f, 0.5f, i < top ? 2 : 9, 20)).ToList());
+        Assert.Equal("Better than the league average in 15 of 16 measures. In the league's top three for M0, M1, M2 and 2 more.", Said(5));
+        Assert.EndsWith("top three for M0, M1, M2 and M3.", Said(4));
+        Assert.EndsWith("top three for M0, M1 and M2.", Said(3));
+    }
+
+    [Fact]
+    public void A_defenders_attacking_figures_are_known_too()
+    {
+        Assert.Equal(("xA/90", "Expected Assists per 90"), PeerScaleRule.Ours("op-xA", "Open Play Expected Assists"));      // FM's is a sum, ours a 90
+        Assert.Equal(7f, PeerScaleRule.For("Drb/90", "").Get(Man(("Drb", 7f))));
+        var cr = PeerScaleRule.For("Cr %", "Cross Completion (%)");
+        var man = Man(("Cr", 1f), ("CrA", 4f)); man[ScoreRule.Raws.Length + 1] = 900f; Assert.Equal(25f, cr.Get(man));
+        man[ScoreRule.Raws.Length + 1] = 90f; Assert.True(float.IsNaN(cr.Get(man)));      // four crosses say nothing
+        Assert.True(PeerScaleRule.For("Pas %", "").League); Assert.True(PeerScaleRule.For("Fls/90", "").League); Assert.False(PeerScaleRule.For("Clr/90", "").League);
+    }
+
+    // 0.34's log: a keeper with 11 league games of 17, 6.97 in the league
+    [Theory]
+    [InlineData(17, 7.01f, 11, 6.97f, 17, 7.01f)]
+    [InlineData(17, float.NaN, 11, 6.97f, 17, 6.97f)]
+    [InlineData(0, float.NaN, 6, 6.77f, 6, 6.77f)]
+    [InlineData(1, 5.7f, float.NaN, float.NaN, 1, 5.7f)]
+    [InlineData(float.NaN, float.NaN, 6, 6.8f, 6, 6.8f)]
+    public void Appearances_and_rating_are_of_the_same_games_as_the_minutes(float all, float allRating, float league, float leagueRating, float apps, float rating) =>
+        Assert.Equal((apps, rating), ScoreRule.InAll(all, allRating, league, leagueRating));
+
+    [Theory]
+    [InlineData("19", 19)] [InlineData("3 (8)", 11)] [InlineData("0(5)", 5)] [InlineData("-", float.NaN)] [InlineData(null, float.NaN)]
+    public void Appearances_as_text_count_the_substitutes(string s, float n) => Assert.Equal(n, ScoreRule.Games(s));
+
+    [Fact]
     public void A_wheel_on_the_leagues_scale_speaks_for_itself()
     {
         Spoke S(string n, double v, bool league) => new() { Label = n, Whole = n, Value = v, Mean = 5, Low = 0, High = 10, Rank = 2, Of = 18, League = league };

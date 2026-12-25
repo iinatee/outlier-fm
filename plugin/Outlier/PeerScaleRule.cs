@@ -14,13 +14,15 @@ internal static class PeerScaleRule
     internal sealed class Of
     {
         public readonly Func<float[], float> Get; public readonly bool Low, Total, Few;      // Total: FM's is a sum, ours a 90. Few: a share of so few tries that many have none to rank
+        public bool League;      // of the league's games only, as FM keeps it; the rest are of all competitions
         public Of(Func<float[], float> get, bool low, bool total = false, bool few = false) { Get = get; Low = low; Total = total; Few = few; }
     }
 
     private static bool Known(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
-    private static Of One(string key, bool low = false, bool total = false) { int i = ScoreRule.At(key); return new(r => r[i], low, total); }
-    private static Of Rate(string rate, string won) { int i = ScoreRule.At(rate), j = ScoreRule.At(won); return new(r => OfferFigures.Rate(r[i], r[j]), false); }
-    private static readonly int Sh = ScoreRule.At("Sh"), SoT = ScoreRule.At("SoT"), Pas = ScoreRule.At("Pas"), PasPct = ScoreRule.At("Pas%"), Con = ScoreRule.At("Con"), Xgp = ScoreRule.At("xGP"), PenF = ScoreRule.At("PenF"), PenS = ScoreRule.At("PenS");
+    private static Of One(string key, bool low = false, bool total = false) { int i = ScoreRule.At(key); return new(r => r[i], low, total) { League = ScoreRule.OfLeague(i) }; }
+    private static Of Rate(string rate, string won) { int i = ScoreRule.At(rate), j = ScoreRule.At(won); return new(r => OfferFigures.Rate(r[i], r[j]), false) { League = ScoreRule.OfLeague(i) }; }
+    private static readonly int Sh = ScoreRule.At("Sh"), SoT = ScoreRule.At("SoT"), Pas = ScoreRule.At("Pas"), PasPct = ScoreRule.At("Pas%"), Con = ScoreRule.At("Con"), Xgp = ScoreRule.At("xGP"), PenF = ScoreRule.At("PenF"), PenS = ScoreRule.At("PenS"), Cr = ScoreRule.At("Cr"), CrA = ScoreRule.At("CrA"), Mins = ScoreRule.Raws.Length + 1;
+    internal const int MinCrosses = 10;       // tried in the season, for a share of them to say something
     internal const int MinPenalties = 3;      // one or two faced say nothing of a keeper: 0, 50 or 100 %
     private static float Hundred(float v) => v > 0f && v <= 1f ? v * 100f : v;
 
@@ -28,9 +30,11 @@ internal static class PeerScaleRule
     private static readonly Dictionary<string, Of> Named = Build(
         (One("Sh"), "ShT/90|Shots/90 Minutes|Shots/90"),
         (Rate("Pas%", "Pas"), "Pas %|Pass Completion (%)|Pass Completion Ratio (%)"),
-        (One("Ast"), "Asts/90|Assists/90 Minutes"), (One("KP"), "K Ps/90|Key Passes/90 Minutes"), (One("Prog"), "Pr Passes/90|Progressive Passes/90 Minutes"),
+        (One("Ast"), "Asts/90|Assists/90 Minutes"), (One("Drb"), "Drb/90|Dribbles/90 Minutes"),
+        (new Of(r => r.Length > Mins && Known(r[Cr]) && r[CrA] * r[Mins] / 90f >= MinCrosses ? 100f * Math.Min(1f, r[Cr] / r[CrA]) : float.NaN, false), "Cr %|Cross Completion (%)|Crosses Completed Ratio (%)"),
+        (One("KP"), "K Ps/90|Key Passes/90 Minutes"), (One("Prog"), "Pr Passes/90|Progressive Passes/90 Minutes"),
         (One("G"), "Gls/90|Goals/90 Minutes"), (One("npxG"), "np-xG/90|Non Penalty xG/90 Minutes|Non Penalty Expected Goals/90 Minutes"),
-        (One("xA"), "OP-xA/90|Open Play Expected Assists/90 Minutes"), (One("Clr"), "Clr/90|Clearances/90 Minutes"),
+        (One("xA"), "OP-xA/90|OP-xA|Open Play Expected Assists/90 Minutes|Open Play Expected Assists"), (One("Clr"), "Clr/90|Clearances/90 Minutes"),
         (One("Hdr"), "Hdr W/90|Headers Won/90 Minutes"), (One("Tck"), "Tck/90|Tackles/90 Minutes"), (Rate("Tck%", "Tck"), "Tck %|Tackles Won Ratio (%)|Tackles Won (%)"),
         (One("Int"), "Int/90|Interceptions/90 Minutes"), (One("Fls", true), "Fls/90|Fouls Made/90 Minutes|Fouls/90 Minutes"), (One("Blk"), "Blk/90|Blocks/90 Minutes"),
         (One("CS"), "Cln/90|Clean Sheets/90 Minutes"), (One("xA"), "xA/90|Expected Assists/90 Minutes"),
