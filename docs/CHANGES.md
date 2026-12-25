@@ -143,6 +143,15 @@ Nathan on 0.32: "Better, tidying needed, and it should be clearer what each tact
 - **Before a formation is chosen** the box at the right shows the first recommended one with the squad in it, marked "Recommended, not selected".
 - 3-4-3 DM Narrow (FM's number 63) has its places.
 
+## 25 Dec 2026: Staff Responsibilities after the 0.35 test (NOT YET SEEN IN GAME)
+
+Nathan on 0.35: "Doesn't hold when a staff member is selected", Change: "Nothing happens when clicked", Delegation: "the outline is too tight. Whether or not you can change a responsibility should have a clearer way of being presented."
+
+- **One cause for the first two**: a club's name is a link inside a responsibility's words, and `ClubAsk.Text` gives the first link's alone, so rows read only the club's name, FM's own row was never found, and after that FM's page was put in place of ours. Names are read whole now (`ClubAsk.Words`), a row is known by its letters and numbers (`StaffDutiesPlan.Same`), and looked for at its place in FM's list first. One not found says "See Delegation"; it never brings FM's page. FM's page that showed because the data was late gives way once it is there.
+- **Opens on Overview** (new patch): the tabs no longer follow the game's `OverviewOrDelegation`.
+- **Job titles** in the Overview: FM gives one only beside a team, which is now said.
+- **Delegation**: the person's box is 44 high (34) without FM's own white outline in it, rows are 84 high with two lines for the name, an area's split stands under its name. What can't be changed: a dark row, a padlock and no box.
+
 ## 25 Dec 2026: Staff Responsibilities, both tabs (NOT YET SEEN IN GAME)
 
 Nathan on 0.32: "overview is AWFUL and so unclear". Drawn (Fm Skin/screens/staff-responsibilities/v1), "Build it as drawn".
