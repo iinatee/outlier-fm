@@ -70,7 +70,7 @@ internal static class MatchWide
     private static void Facts(Bx t, StageFacts f, bool home, NowSide s, List<NowMan> all, NowMan man, string on, string side, float iw, int phase)
     {
         var l = man != null ? new List<NowMan> { man } : all; const float mid = Head / 2; float x = 70;
-        float phases = on == "heat" ? Phases.Sum(p => Room(p, 13)) + 2 * 16 + 12 : 0;
+        float phases = on == "heat" ? Phases.Sum(p => Room(p, 13)) + 2 * 16 + 16 : 0;
         string fact = on switch
         {
             "shape" => man != null ? NowRule.Place(man.Pos) + (man.Role != "" ? ", " + man.Role : "") : s.Shape,
@@ -80,10 +80,13 @@ internal static class MatchWide
         };
         if (man != null && (man.On > 0 || man.Off > 0) && on != "heat") fact += (fact != "" ? ", " : "") + (man.On > 0 ? $"on {man.On}'" : $"off {man.Off}'");
         // a long name gives way to the figures, never the other way round
-        float room = iw - x - Pad - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - Tail; var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); 
+        // the way out at the top right too (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), where the side panels have theirs
+        var shut = t.Add(new Bx { Key = "shut", X = iw - 32, Y = R(mid - 12.5f), W = 25, H = 25, Do = "wide:" + side, Lit = true, Round = 4, TipTitle = "Close", Tip = new() }); shut.Add(new Bx { X = 7, Y = 7, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, Soft, 1, 1.7f); p.Line(1, 10, 10, 1, Soft, 1, 1.7f); } });
+        float end = iw - 32 - 8;
+        float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - Tail; var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); 
         float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, 30, room, x + said + Tail); Hr(t, 0, Head, iw); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + Tail + HomePlan.Rim + 14;
-        if (fact != "") T(t, x, mid - 9.5f, iw - x - Pad, fact, 13.5f, Soft);
-        if (on != "heat") return; float r = iw - Pad;
+        if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, Soft);
+        if (on != "heat") return; float r = end - 4;
         for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? null : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Grey, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = 0x9CC3EE }); r -= 16; }
     }
 
@@ -176,7 +179,7 @@ internal static class MatchWide
     internal static float[] Lying(NowHeat h, int who, int phase)
     {
         var p = h.Phases[phase]; if (who == 0) return p.Lying; if (!p.Grids.TryGetValue(who, out var grid)) return null;
-        var one = new TeamHeatPlan { Turn = h.Turned }; return one.Add(grid, Rows, Cols) ? one.Lying() : null;
+        var one = new TeamHeatPlan { Turn = h.Turned }; return one.Add(grid, Rows, Cols, false) ? one.Lying() : null;
     }
     private const int Rows = 65, Cols = 100;
     // The picture of it, 0.4 million dots: off the game's thread. From lying (attack to the right, their left at the top) to upright (attack upwards, their left at the
@@ -203,7 +206,7 @@ internal static class MatchWide
     internal static int[] Thirds(float[] map) { var t = new double[3]; for (int r = 0; r < 65; r++) for (int c = 0; c < 100; c++) t[Math.Min(2, c * 3 / 100)] += map[r * 100 + c]; double all = t.Sum(); if (all <= 0) return new int[3]; int x = (int)Math.Round(t[0] * 100 / all), z = (int)Math.Round(t[2] * 100 / all); return new[] { x, 100 - x - z, z }; }
     private static void Scale(Bx t, float x, float y, float w, uint ink, NowMan man)
     {
-        T(t, x, y - 1, 190, "Time spent in each area", 12, Grey); float at = x + w - Wide("more", 12); T(t, at - 3, y - 1, Wide("more", 12) + 4, "more", 12, Grey); at -= 6 + 5 * 18 - 2; for (int i = 1; i <= 5; i++) t.Add(new Bx { X = at + (i - 1) * 18, Y = y + 4, W = 16, H = 8, Fill = i == 5 ? TeamHeatPlan.Top(ink) : ink, FillA = TeamHeatPlan.Alphas[i] }); float l = Wide("less", 12); T(t, at - 6 - l, y - 1, l, "less", 12, Grey);
+        T(t, x, y - 1, 190, man == null ? "Time spent, outfield players" : "Time spent in each area", 12, Grey); float at = x + w - Wide("more", 12); T(t, at - 3, y - 1, Wide("more", 12) + 4, "more", 12, Grey); at -= 6 + 5 * 18 - 2; for (int i = 1; i <= 5; i++) t.Add(new Bx { X = at + (i - 1) * 18, Y = y + 4, W = 16, H = 8, Fill = i == 5 ? TeamHeatPlan.Top(ink) : ink, FillA = TeamHeatPlan.Alphas[i] }); float l = Wide("less", 12); T(t, at - 6 - l, y - 1, l, "less", 12, Grey);
     }
 
     // Every player, with the figure the graph is about: whoever played, on the pitch and gone off, so the column adds up to the team's

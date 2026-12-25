@@ -223,6 +223,7 @@ internal static class KeyFindings
         // 0.7.85: the tile's other shown texts (as FM has them), for a line FM drew without its usual class (Harvest)
         public List<string> Texts;
         public string Who = "", Raw = "";      // whose pizza it is, once known (Ranked)
+        public string Called = "";             // the same, also where his pizza can't be put on our scale: the panel always says whose it is (Nathan's "?" on 0.35.0)
         public VisualElement Chart;            // FM's, which knows whose it is (FindingMen)
         public bool Waits;                     // the league or the squad is still being read: its panel says so until the pizza can stand on our scale
     }
@@ -641,7 +642,7 @@ internal static class KeyFindings
 
         foreach (var f in found)
         {
-            sig.Append(f.Who).Append(f.Waits ? "?" : "").Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
+            sig.Append(f.Called).Append(f.Who).Append(f.Waits ? "?" : "").Append(f.Title).Append('|').Append(f.Chip).Append('|').Append(f.Summary.Length);
             foreach (var s in f.Stats)
             {
                 sig.Append('|').Append(s.Subj.ToString("R")).Append(s.Comp.ToString("R"));
@@ -673,6 +674,7 @@ internal static class KeyFindings
         var listed = near ?? FindingMen.Of(f.Stats.ConvertAll(s => (s.Name, (double)s.Subj))); if (listed == null) _unlisted = true;
         int at = listed is { Name: not "" } l ? men.FindIndex(p => p.Raw == l.Raw) is >= 0 and var him ? him : men.FindIndex(p => p.Name == l.Name) : -1; bool byList = at >= 0;
         if (at < 0) at = PeerScaleRule.Told(men.Count, Named);
+        f.Called = at >= 0 ? men[at].Name : listed?.Name ?? "";
         var who = at < 0 ? null : men[at]; var peers = who?.Template == null ? null : League.Home.Rows(who.Template.Short);
         var stats = f.Stats; string swapped = "";
         if (peers != null)
@@ -1103,7 +1105,7 @@ internal static class KeyFindings
                 var plan = src == null ? null : InsightPlot.PlanNow(src);
                 if (src != null) src.Named = true;
                 if (i % perRow > 0) Divider(row2, KfFit.Gap);
-                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Who != "" ? f.Who : Heading(f), plan != null ? plan.Chip : f.Waits ? "" : f.Chip.Replace(" than average", ""));
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Called != "" ? f.Called : Heading(f), plan != null ? plan.Chip : f.Waits ? "" : f.Chip.Replace(" than average", ""));
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
