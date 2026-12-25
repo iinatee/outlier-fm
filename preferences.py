@@ -4,7 +4,7 @@ own and stays bound as it was: they are only moved into boxes, one row each. The
 
 A row: what it is and a line about it at the left, the control at the right, a thin line between two rows. A box: a heading and its rows.
 FM uses its rows and blocks in several sections (All Preferences has them all once more), so each is set out once, in its own template."""
-from engine import GAMEWORLD, GLOBAL, Tree, patch
+from engine import GAMEWORLD, GLOBAL, TILE_LAYOUTS, Tree, patch
 from negotiation import _kind, _move, _parent
 from popup import Unexpected, _data, _instances, _only
 from staffduties import Both, dress, one, put
@@ -126,6 +126,16 @@ def plain(p, rid):
     dress(p, rid, [], **outset(), **inset(0.0)); return rid
 
 
+def short(p, *rows):
+    """rows without the line about them, where it only says the name again. (FM's own class for that does not reach the line in a row with a list)"""
+    for r in rows: d = p.t.refs[r]['data']; d['m_Classes'] = [*(d.get('m_Classes') or []), 'olr-pref-short']
+
+
+def replaced(p, rid, what):
+    """a setting of FM's that the Outlier tab has too: out of sight while the plugin offers its own (PrefPage.Own), there without it"""
+    d = p.t.refs[rid]['data']; d['m_Classes'] = [*(d.get('m_Classes') or []), 'olr-fm-' + what]
+
+
 def alias(p, rid, template):
     """an instance of FM's as one of another template (its values are given on by remap)"""
     t = p.t; name, guid = template[:2]
@@ -147,6 +157,27 @@ def remap(t, old, new, among=None):
             o['m_ElementIdsPath'] = path[:-len(old)] + list(new); o['m_ElementId'] = q['data']['uxmlAssetId'] = new[-1]; keep.append(o)
         if 'm_SerializedDataOverride' in d: d['m_SerializedDataOverride'] = keep
     return n
+
+
+# ---------------------------------------------------------------- the window
+WINDOW, FMS = (16, 8), (12, 6)            # columns and rows of FM's 82: some 1,320 x 663, 778 with FM's header and buttons, of the 945 a screen always has
+
+
+@patch(TILE_LAYOUTS, 'Preferences: a window as large as what is in it')
+def window_size(ctx):
+    """FM gives the window the size of its grid. Quick did not fit without scrolling (Nathan 25 Dec 2026, on 0.34), and in Detailed the words
+    beside a list broke into four and five lines"""
+    size = dict(zip('xy', WINDOW)); todo = []
+    for layout, part in (('QuickPreferencesFMMenuCardGridComposition', 'QuickPreferencesBlockDescriptionFM'), ('AllPreferencesOverviewPreferencesFMMenuCardGridComposition', 'DetailedPreferencesBlockDescription')):
+        o, d = ctx.objs.get(layout), ctx.objs.get(part)
+        if o is None or d is None: raise Unexpected(f'no {layout}')
+        tt, dt = o.read_typetree(), d.read_typetree(); g = _only(tt['m_gridComponents'], 'its part'); own = _only(dt['<Configurations>k__BackingField'], 'its template')
+        if (g['m_location']['width'], g['m_location']['height']) != FMS or any(c['Size'] != dict(zip('xy', FMS)) for c in [own, *g['m_gridElementConfigs']]): raise Unexpected(f'{layout}: another size')
+        for c in [own, *g['m_gridElementConfigs']]: c['Size'] = dict(size)
+        g['m_location'].update(width=WINDOW[0], height=WINDOW[1]); g['m_minSize'] = dict(size); g['m_maxSize'] = {k: max(v, size[k]) for k, v in g['m_maxSize'].items()}
+        todo += [(o, tt), (d, dt)]
+    for o, tt in todo: o.save_typetree(tt)
+    return '%d x %d' % WINDOW
 
 
 # ---------------------------------------------------------------- the rows
@@ -322,6 +353,13 @@ def three_d(p):
     panel(p, block, head); p.empty(device, [left]); row(p, device); dress(p, right, [], width=None, flex_direction='row', align_items='center', align_self='center', **EVEN)
     inner = only(p, right); dress(p, inner, [], flex_direction='row', align_items='center', justify_content='space-between', **EVEN); words, power = t.children(inner)
     dress(p, words, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); p.style.put(power, width=CONTROL, flex_shrink=0)
+    replaced(p, one(p, 'FPS'), 'rate')
+    short(p, *by_name(p, *SAID))
+
+
+SAID = ('GraphicsQuality', 'MeshDetail', 'ShadowQuality', 'TextureQuality', 'AntiAliasing', 'Crowd', 'RadiantGI')      # FM's line about it says the name again: "Choose the quality of shadows in the 3D match"
+
+
 
 
 @prefs('SoundsPreferencesBlock')
@@ -489,6 +527,7 @@ def detailed(p):
 def display(p):
     """Detailed, Display"""
     t = p.t; page = only(p, top(p)); plain(p, page); size, window_, solid, moves, marks, numbers, ids, editor, links, who, where = t.children(page); left, right = two(p, page)
+    replaced(p, marks, 'colours')
     fill(p, left, window_, size, moves); new_panel(p, left, 'Interface', [ids, editor, links]); fill(p, right, solid, marks); new_panel(p, right, 'Players', [numbers, who, where])
 
 
@@ -497,6 +536,7 @@ def formats(p):
     """Detailed, Formats"""
     t = p.t; page = top(p); plain(p, page); general, dates, spoken, numerics, money, order, where = t.children(page); left, right = two(p, page)
     for r in (general, dates, numerics, money): panel(p, r, texts(p, r)[0])
+    short(p, *[one(p, n + 'PreferencesBlock') for n in ('Currency', 'Wages', 'Temperature', 'Height', 'ShortDistance', 'LongDistance', 'Format', 'Separator', 'DecimalSymbol', 'DigitGroupingSymbol', 'Positive', 'Negative')])
     fill(p, left, general); new_panel(p, left, 'Language', [spoken, order, where]); fill(p, right, dates, numerics, money)
     for r in (general, dates, numerics, money): p.style.put(r, margin_bottom=GAP)
     plain(p, only(p, spoken)); plain(p, one(p, 'setting_block'))
@@ -521,7 +561,7 @@ def processing(p):
     p.empty(flow, _instances_in(p, flow, 'layout-divider-solid-horizontal')); rows = panel(p, flow, texts(p, flow)[0]); ours = t.children(rows); ticks(p, rows); fill(p, left, flow); p.style.put(flow, margin_bottom=GAP)
     news = [r for r in ours if _data(t, r).get('name') in NEWS]
     if len(ours) != 17 or len(news) != len(NEWS): raise Unexpected('the options for Continue')
-    new_panel(p, right, 'News and messages', news)
+    short(p, *ours[1:]); new_panel(p, right, 'News and messages', news)            # "Choose how often to visit the ... screen", sixteen times
     more = [button, timeout, must, lessons]; new_panel(p, right, 'Continue and tutorials', more)
     for r in (button, must, only(p, timeout)): dress(p, r, [], **outset(), **inset(0.0)); [dress(p, k, [], **inset(0.0)) for k in t.children(r)]
     tutorials = one(p, 'ResetTutorialsPreferencesBlock'); inner = only(p, tutorials); plain(p, inner); inner = only(p, inner); plain(p, inner); button_line(p, only(p, only(p, inner)))
@@ -534,8 +574,8 @@ NEWS = ('stop_for_news', 'stop_for_news_for_you', 'stop_for_around_the_world', '
 @prefs('MatchDayPreferencesBlock')
 def match(p):
     """Detailed, Match"""
-    t = p.t; page = top(p); plain(p, page); films, during, size, solid, dates, speed, room = t.children(page); left, right = two(p, page); fill(p, left, films); fill(p, right, during, size, solid)
-    p.style.put(only(p, size), padding_bottom=0.0); new_panel(p, left, 'Match processing', [dates, speed, room]); p.style.put(speed, padding_bottom=0.0)
+    t = p.t; page = top(p); plain(p, page); films, during, size, solid, dates, speed, room = t.children(page); left, right = two(p, page); fill(p, left, films, size); fill(p, right, during, solid)
+    p.style.put(only(p, size), padding_bottom=0.0); new_panel(p, right, 'Match processing', [dates, speed, room]); p.style.put(speed, padding_bottom=0.0)
 
 
 @prefs('AccessibilityPreferencesBlock')
@@ -578,7 +618,7 @@ def everything(p):
                  'DataLanguagePreferencesBlock', 'SortAttributesPreferencesBlock')
     # two of them had a box of their own
     plain(p, lists[0]); plain(p, only(p, lists[0])); inner = only(p, lists[13]); plain(p, inner); plain(p, only(p, inner)); [bare(p, r) for r in (only(p, only(p, lists[0])), only(p, only(p, inner)))]
-    new_panel(p, left, 'Formats', lists); fill(p, left, *take('AutoSavePreferencesBlock', 'SaveLocationPreferencesBlock'))
+    short(p, *lists[:13]); new_panel(p, left, 'Formats', lists); fill(p, left, *take('AutoSavePreferencesBlock', 'SaveLocationPreferencesBlock'))
     new_panel(p, left, 'Interface', take('GameEditorMenuBarPreferencesBlock', 'ShowScreenIDsPreferencesBlock', 'HyperlinksPreferencesBlock', 'ShortcutsPreferencesBlock', 'OnlineGamePreferencesBlock'))
     new_panel(p, left, 'Players', take('DisplayPlayerInfoPreferencesBlock', 'DisplayPositionAndRolePreferencesBlock')); sound, = take('SoundsPreferencesBlock'); new_panel(p, left, 'Sounds', [sound]); dress(p, sound, [], margin_bottom=0.0)
     blind, = take('ColorBlindModePreferencesBlock'); dress(p, blind, [])

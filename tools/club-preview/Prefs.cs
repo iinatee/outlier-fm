@@ -8,24 +8,24 @@ internal static class Prefs
     internal static IEnumerable<(string, Bx)> Pages()
     {
         Theme.Club(0xF8D000);
-        yield return ("prefs-tab", PrefPlan.Make(1298, 580, new()));
-        yield return ("prefs-pct", PrefPlan.Make(1298, 580, new() { Page = 1, Percent = true, BarClub = true, Tint = true, Screen = true }));
-        yield return ("prefs-pick", PrefPlan.Make(1298, 580, new() { Page = 1, Step = 5 }));
+        yield return ("prefs-tab", PrefPlan.Make(1320, 651, new()));
+        yield return ("prefs-pct", PrefPlan.Make(1320, 651, new() { Page = 1, Percent = true, BarClub = true, Tint = true, Screen = true }));
+        yield return ("prefs-pick", PrefPlan.Make(1320, 651, new() { Page = 1, Step = 5 }));
         yield return ("prefs-small", PrefPlan.Make(960, 470, new()));
         yield return ("prefs-wide", PrefPlan.Make(1800, 760, new()));
-        foreach (var set in Scale.Presets) { Scale.ChooseSet(set.Key); yield return ("prefs-set-" + set.Key, PrefPlan.Make(1298, 580, new() { Page = 1 })); }
+        foreach (var set in Scale.Presets) { Scale.ChooseSet(set.Key); yield return ("prefs-set-" + set.Key, PrefPlan.Make(1320, 651, new() { Page = 1 })); }
         Scale.ChooseSet("gradient");
-        yield return ("prefs-display", PrefPlan.Make(1298, 580, new() { Page = 2 }));
+        yield return ("prefs-display", PrefPlan.Make(1320, 651, new() { Page = 2 }));
         Display.Numbers.Choose("box"); Display.Rows.Choose("compact"); Display.Behind.Choose("fade"); Display.Motion.Choose("less"); Theme.Ground("grass"); Theme.Highlight("amber");
         Display.Looks[0] = "theme=pine; accent=theme; attributes=gradient"; Display.Looks[1] = "theme=dusk; accent=amber; attributes=cb, 20=8";
-        yield return ("prefs-chosen", PrefPlan.Make(1298, 580, new() { Club = 0xE01A22, Sure = true, Slots = "save" }));
+        yield return ("prefs-chosen", PrefPlan.Make(1320, 651, new() { Club = 0xE01A22, Sure = true, Slots = "save" }));
         foreach (var d in Display.All) d.Choose(d.First); Theme.Ground("green"); Theme.Highlight(null);
-        yield return ("prefs-screens", PrefPlan.Make(1298, 580, new() { Page = 3, Shows = k => k != "Finances" && k != "ClubHistory", Waiting = true }));
+        yield return ("prefs-screens", PrefPlan.Make(1320, 651, new() { Page = 3, Shows = k => k != "Finances" && k != "ClubHistory", Waiting = true }));
         var a = Scale.Attributes;
         a.Limit(7, -1); a.Limit(6, -1); a.Limit(6, -1);
-        yield return ("prefs-limits", PrefPlan.Make(1298, 580, new() { Page = 1 }));
+        yield return ("prefs-limits", PrefPlan.Make(1320, 651, new() { Page = 1 }));
         a.Set(4, 9); a.Keep();
-        yield return ("prefs-mine", PrefPlan.Make(1298, 580, new() { Page = 1 }));
+        yield return ("prefs-mine", PrefPlan.Make(1320, 651, new() { Page = 1 }));
         a.Limits(); Scale.ChooseSet("gradient"); a.KeepAs("");
     }
 }

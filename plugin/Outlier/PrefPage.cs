@@ -40,10 +40,19 @@ internal static class PrefPage
 
     private static void Note(string s) { if (_notes++ < 30) Out.Line("prefs: " + s); }
 
+    // FM's settings that the tab has too are out of sight while the tab is there (preferences.py `replaced`, tactics.uss)
+    private static void Own(VisualElement panel)
+    {
+        bool tab = !_off && Settings.On("PreferencesTab");
+        try { panel.EnableInClassList("olr-own-colours", tab); panel.EnableInClassList("olr-own-rate", tab && Settings.On("FrameRate")); } catch { }
+    }
+
     // Fade's hook for every panel FM opens
     internal static void Opened(VisualElement panel)
     {
-        if (panel?.name != Panel || _off || !Settings.On("PreferencesTab")) return;
+        if (panel?.name != Panel) return;
+        Own(panel);
+        if (_off || !Settings.On("PreferencesTab")) return;
         if (_panel != null && _panel.Pointer == panel.Pointer && _panel.panel != null) return;
         Close();
         _panel = panel; _from = Time.realtimeSinceStartup; _next = 0; _again = 0;
@@ -57,7 +66,7 @@ internal static class PrefPage
         {
             _off = ++_faults >= 3;
             Note($"{(_off ? "off for this session" : "fault")}: {Settings.FirstLine(e.Message)}");
-            Close();
+            var panel = _panel; Close(); if (_off && panel != null) Own(panel);
         }
     }
 
@@ -74,7 +83,7 @@ internal static class PrefPage
         if (_tab?.panel != null) return;
         // FM made its row anew (or has not made it yet)
         if (_open) Leave();
-        if (_again > 12) { Note("FM makes its tabs again and again: no tab"); _off = true; Close(); return; }
+        if (_again > 12) { Note("FM makes its tabs again and again: no tab"); _off = true; Own(_panel); Close(); return; }
         if (!Put() && now - _from > GiveUp) { Note("FM's tabs were not found: no tab"); Close(); }
     }
 

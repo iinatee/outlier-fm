@@ -190,7 +190,7 @@ internal static class ScaleUi
     private static void Swap(VisualElement e)
     {
         var s = e.style;
-        if (_was.Count > 0) Limits(e, s); else if (_limits || NumLook.On && NumLook.IsBadge(e)) AttrInk.Put(e);
+        if (_was.Count > 0) Limits(e, s); else if (_limits || NumLook.On && NumLook.Shown(e)) AttrInk.Put(e);
         if (New(s.color, out var c)) s.color = c;
         if (New(s.backgroundColor, out c)) s.backgroundColor = c;
         if (New(s.unityBackgroundImageTintColor, out c)) s.unityBackgroundImageTintColor = c;

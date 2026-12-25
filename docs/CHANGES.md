@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: Preferences after the 0.34 test: larger window, no purple, one place for each setting, rows and bars (NOT YET SEEN IN GAME)
+
+Nathan on 0.34.0: Quick "Doesn't fit without scrolling, Uses odd purple background", Detailed "could still be a lot tidier. Some settings are obsolete as replaced by outlier - can these be hidden. Same purple hue", "I'm not sure bar is very clean", and of Row height "Rows don't update on all pages - kinda pointless if that's the case".
+- **Window** (`preferences.py window_size`): FM gives the window the size of its grid, 12 x 6 cells of 82. Now 16 x 8 (about 1,320 x 663 units; a screen has 945 in height and 1,680 or more in width).
+- **Purple**: a picture of FM's behind its windows, dialogs and the Load Game bar; taken off in `chrome.uss`.
+- **Hidden because Outlier has the setting**: FM's Attribute Colours (custom colours, preview and Edit Colours; Outlier > Rating colours) and FM's Frame Rate (Outlier > Display, Menu and Match frame rate). FM keeps the values it had. The plugin hides them (`PrefPage.Own`), so they are there without it, or with the tab or the frame rate switched off in outlier.cfg.
+- **Tidier**: a line that only says a setting's name again is hidden (class `olr-pref-short`: 3D quality, Formats, the stops for Continue); on Match, scaling moved to the left and processing to the right so that both sides end nearer to each other.
+- **Row height** (`TableRows.cs`, `Display.RowClass`, `rework.uss`): FM's tables are of two kinds. Most have one number for their rows, which 0.34 changed; some 260 (Squad, the youth teams) have none and let each row be as high as what is in it, so nothing happened there. They now get a class with the most (Compact) or least (Tall) height of a row, by the height the rows have by themselves. Tables from 600 x 280 units on count (was 900 x 420); smaller ones are tiles whose rows fit them and stay. Log: "tablerows:" names every table changed and the small ones left.
+- **Bar** (`NumLook.cs`): a small upright bar in front of the number, 20 steps high with the empty part faint, in place of the line under it that ran through the digits. The feet's numbers have it (and the box) too (`feet.py`, class `olr-foot-number`).
+
 ## 25 Dec 2026: Preferences no longer leaves you on Tactics (NOT YET SEEN IN GAME)
 
 Nathan on 0.34.0: "Opening preferences in a save automatically brings you back to tactics." and "Only sometimes?". FM lays pages such as a player, a club or a report over the main screen last visited, and Preferences takes such a page's place: what shows behind it, and stays when it closes, is that main screen. Opened over a main screen nothing is lost, hence only sometimes. Read from the 0.34.0 log. `PrefReturn.cs`, `PrefReturnRule.cs` (plugin only): the page is noted by its place in FM's history and opened again when Preferences closes, unless the player went elsewhere (FM's history tells: it stands at the main screen that lay beneath only when Preferences was just closed). While Preferences is open the main screen still shows behind it. Log: "prefreturn:".

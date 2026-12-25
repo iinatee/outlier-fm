@@ -264,6 +264,9 @@
     -unity-font-style: bold;
 }
 
+/* a row without FM's line about it, where that only says the name again */
+.olr-pref-short #description, .olr-own-rate .olr-fm-rate, .olr-own-colours .olr-fm-colours { display: none; }
+
 /* Staff > Responsibilities (staffduties.py): an area in the list; the groups in two columns */
 .olr-duty-row.olr-duty-row {
     background-color: rgba(0, 0, 0, 0);
