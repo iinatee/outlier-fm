@@ -43,11 +43,11 @@ internal static class Display
     internal static float Pace => Motion.Is("less") ? 0.5f : 1;
 
     // ---- saved looks ---------------------------------------------------------------------------------------------------------------
-    // One line each: "theme=pine; bar=club; ...". What a line leaves out stays as it is. The attributes' limits are not in it: they are the
+    // One line each: "theme=pine; bar=club; ...". What a line leaves out stays as it is. A look is colours only. The attributes' limits are not in it: they are the
     // player's own judgement, whatever the look.
     internal const int Slots = 3;
     internal static readonly string[] Looks = { "", "", "" };
-    internal static readonly string[] Fields = { "theme", "accent", "bar", "tint", "from", "pitch", "behind", "numbers", "attributes", "percentiles" };
+    internal static readonly string[] Fields = { "theme", "accent", "bar", "tint", "from", "pitch", "behind", "attributes", "percentiles" };
 
     internal static string Line(Func<string, string> of) => string.Join("; ", Fields.Select(f => f + "=" + Clean(of(f))));
     private static string Clean(string s) => (s ?? "").Replace(";", "").Replace("\n", "").Trim();

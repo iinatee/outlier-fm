@@ -167,7 +167,7 @@ internal static class PrefPage
     {
         if (!Room(out var r)) { Note($"no room for the page: {r.width:0} x {r.height:0}"); return; }
         BlackBox.Made(Part);
-        _open = true; S.Step = -1; S.Page = 0; S.Sure = false; S.Slots = "load";
+        _open = true; S.Step = -1; S.Page = PrefPlan.Colours; S.Sure = false; S.Slots = "load";
         // everything of FM's under the row of tabs, wherever it hangs between the row and the window's body
         float under = _row.worldBound.yMax - 6;
         for (var a = _row; a.Pointer != _body.Pointer; a = a.hierarchy.parent)
@@ -274,8 +274,7 @@ internal static class PrefPage
             case "page": S.Page = N(1); S.Step = -1; break;
             case "theme": ThemeUi.Set(() => Theme.Choose(p[1])); break;
             case "bar": ThemeUi.Set(() => ThemeUi.BarClub = p[1] == "club"); break;
-            case "tint": ThemeUi.Set(() => ThemeUi.Tint = p[1] == "on"); break;
-            case "from": ThemeUi.Set(() => ThemeUi.Screen = p[1] == "screen"); break;
+            case "tint": ThemeUi.Set(() => { ThemeUi.Tint = p[1] != "off"; if (ThemeUi.Tint) ThemeUi.Screen = p[1] == "screen"; }); break;
             case "scale": S.Percent = p[1] == "pct"; S.Step = -1; break;
             case "look": S.Step = -1; Scale.ChooseSet(p[1]); SaveScales(); break;
             case "mine": if (r.Mine != "") { r.Load(r.Mine); ScaleUi.Save(r); } break;
@@ -290,7 +289,7 @@ internal static class PrefPage
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1])); break;
             case "slots": S.Slots = p[1]; break;
             case "slot": Slot(N(1)); break;
-            case "screens": S.Page = 2; break;
+            case "screens": S.Page = PrefPlan.List; break;
             case "screen": Settings.Writes(p[1], !Settings.Reads(p[1])); break;
             case "reset": if (sure) Reset(); else S.Sure = true; break;
         }
@@ -303,16 +302,18 @@ internal static class PrefPage
     // What the page on show can set, back to how Outlier comes. Saved looks stay.
     private static void Reset()
     {
-        if (S.Page == 2) { foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); return; }
-        if (S.Page == 1)
+        switch (S.Page)
         {
-            foreach (var s in Display.All) s.Choose(s.First);
-            Keep_(); ThemeUi.Set(() => { Theme.Ground("green"); Theme.Highlight(null); });
-            return;
+            case PrefPlan.List: foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); break;
+            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion }) s.Choose(s.First); Keep_(); break;
+            case PrefPlan.Rating:
+                S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();
+                SaveScales(); break;
+            default:
+                Display.Behind.Choose(Display.Behind.First); Keep_();
+                ThemeUi.Set(() => { Theme.Choose(Theme.Own.Key); Theme.Ground("green"); Theme.Highlight(null); ThemeUi.BarClub = ThemeUi.Tint = ThemeUi.Screen = false; });
+                break;
         }
-        ThemeUi.Set(() => { Theme.Choose(Theme.Own.Key); ThemeUi.BarClub = ThemeUi.Tint = ThemeUi.Screen = false; });
-        S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();
-        SaveScales();
     }
 
     // A press on one of the saved looks: used, or saved over, or cleared; an empty one is always saved to
@@ -328,7 +329,7 @@ internal static class PrefPage
     private static string Now(string field) => field switch
     {
         "theme" => Theme.Choice, "accent" => Theme.Accent?.Key ?? "theme", "bar" => ThemeUi.BarClub ? "club" : "theme", "tint" => ThemeUi.Tint ? "on" : "off",
-        "from" => ThemeUi.Screen ? "screen" : "yours", "pitch" => Theme.Pitch, "behind" => Display.Behind.Now, "numbers" => Display.Numbers.Now,
+        "from" => ThemeUi.Screen ? "screen" : "yours", "pitch" => Theme.Pitch, "behind" => Display.Behind.Now,
         "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(), _ => "",
     };
 
@@ -345,7 +346,6 @@ internal static class PrefPage
             if (Has("pitch", out v)) Theme.Ground(v);
         });
         if (Has("behind", out var b)) Display.Behind.Choose(b);
-        if (Has("numbers", out b)) Display.Numbers.Choose(b);
         if (Has("attributes", out b)) Scale.Attributes.Load(b);
         if (Has("percentiles", out b)) Scale.Percentiles.Load(b);
         SaveScales(); Keep_();

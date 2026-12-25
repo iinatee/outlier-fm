@@ -12,6 +12,14 @@ Nathan on 0.32: "player selection screen needs work". Three drawings (Fm Skin/sc
 - **The graph** (`PickData.cs`, `PickRule.cs`): Outlier's pizza of eight figures chosen by the role, ranked among the players of the position being filled, with the data score by the role's shares (Second Striker has its own now). Under 300 minutes: the role's key attributes. Log: `pickdata:`.
 - `PlayerSelectionCard` has a budget of its own (78 elements more than FM's, in place of tiles from other templates). `[Views] PickPlayer`.
 
+## 25 Dec 2026: the Outlier tab sorted by what a setting does (NOT YET SEEN IN GAME)
+
+Nathan 17:30 on the pictures of the tab: "if you're going to split colours and display then you need to put the colours with the colours, display settings with the display settings". Three pages (`PrefPlan.cs`):
+- Colours: colour theme, highlight colour, top bar, pitch colour, page background, club tint, saved looks. Club tint is one choice now: Off, Your club, On screen.
+- Rating colours: the ready-made sets, limits and colours, example player. They don't fit beside the others, and are one subject.
+- Display: attribute numbers, table rows, movement, Outlier screens.
+A saved look is colours only: it no longer holds Attribute numbers. "Reset this page" resets what is on that page.
+
 ## 25 Dec 2026: the Outlier tab in boxes, and one colour set for everything judged (NOT YET SEEN IN GAME)
 
 Nathan on 0.32: "Very nice colours. Can the difference between full gradient and clear be... clearer? I'd like the attribute colours to contain a few standard options", then "Shouldn't average ratings also update?" and "Some more colour oddities". Drawn (Fm Skin/screens/colour-themes/v2), "The lot looks good".
