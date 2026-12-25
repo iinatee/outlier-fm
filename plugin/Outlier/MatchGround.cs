@@ -37,6 +37,8 @@ internal static class MatchGround
         }
         catch (Exception e) { _off = true; Note($"off for this session: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { End(); } catch { } }
     }
+    // The match page has the screen: no highlight is on
+    internal static bool Page => _was;
     private static void Seen(bool on) { if (_at == null) return; var d = on ? DisplayStyle.Flex : DisplayStyle.None; if (_at.style.display.value != d) _at.style.display = d; }
 
     // Ours, in the colours the home side plays in: they come some frames after the page, and where FM doesn't say them it is drawn without after a second
@@ -65,11 +67,12 @@ internal static class MatchGround
 
     // The camera that draws the highlight now. FM's director names one, but in Nathan's matches on 0.24 and 0.25 that one was never on while a highlight was shown, so no
     // picture was ever taken: then the one that does draw the screen is taken from Unity's own list, which has only cameras that are on
-    private static string _by = ""; private static float _none = -1; private static bool _told;
+    private static string _by = ""; private static float _none = -1; private static bool _told; private static int _tries; private const int Tries = 5;
     private static bool Sees(float now)
     {
         if (_cam != null && _cam.isActiveAndEnabled) { _none = -1; return true; }
-        if (now - _find < (_told ? 3 : 0.5f)) return false; _find = now; _cam = null; string by = "", named = "";
+        if (_tries > Tries || now - _find < (_told ? 20 : 0.5f)) return false; _find = now;       // looking goes through everything there is: a few times in a match, spread over its highlights
+        _cam = null; string by = "", named = "";
         foreach (var d in UnityEngine.Object.FindObjectsByType<CameraDirectorComponent>(FindObjectsInactive.Include, FindObjectsSortMode.None))
         {
             var c = d.m_mainMatchCamera; named += $" {(c == null ? "none" : $"{c.name} {(c.isActiveAndEnabled ? "on" : "off")}")}"; if (_cam == null && c != null && c.isActiveAndEnabled) { _cam = c; by = "the director's"; }
@@ -79,7 +82,8 @@ internal static class MatchGround
         if (_cam == null && MatchGroundPlan.Camera(seen, Screen.width, Screen.height) is >= 0 and var at) { _cam = all[at]; by = "the one that draws the screen"; }
         if (_cam == null)
         {
-            if (_none < 0) _none = now; if (now - _none < 2 || _told) return false; _told = true;
+            if (_none < 0) _none = now; if (_told) { if (++_tries >= Tries) { _tries = Tries + 1; Note($"no camera after {Tries} more tries: no more looking in this match; on: {string.Join(", ", seen)}"); } return false; }
+            if (now - _none < 2) return false; _told = true;
             Note($"no camera draws this highlight; the director's:{named}; on: {string.Join(", ", seen)}"); return false;
         }
         _none = -1; if (_by != by + _cam.name) { _by = by + _cam.name; Note($"camera {_cam.name}, {by}; the director's:{named}; on: {string.Join(", ", seen)}"); }
@@ -172,7 +176,7 @@ internal static class MatchGround
     // The page is gone, at the break or for good: what was drawn waits for it to come back
     internal static void Rest() { _at?.RemoveFromHierarchy(); _at = null; _cam = null; _was = _tried = false; _on = -1; _find = -1000; }
     // The match is over
-    internal static void End() { Rest(); Forget(); _told = false; _by = ""; _none = -1; }
+    internal static void End() { Rest(); Forget(); _told = false; _tries = 0; _by = ""; _none = -1; }
     private static void Forget()
     {
         _round++; foreach (var l in _lent) { l.Pic.style.backgroundImage = StyleKeyword.None; l.Pic.style.display = DisplayStyle.None; }

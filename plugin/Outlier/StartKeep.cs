@@ -10,13 +10,14 @@ namespace Outlier;
 
 // What the start screen shows of the last career, kept in files while the career is played (outlier-probe\start), so that it is there after a restart of the game:
 //  * a picture of the last match: FM's own match camera a second into the first highlight, then again as your side scores (MatchGround.cs says when that camera may be
-//    asked). It is read back from the graphics card in strips, one a frame and the first some frames later, and written away from the game's thread. The game stops for none of it.
+//    asked). It waits on the graphics card till the highlight is over: each strip read back holds the game up for a
+//    moment, so they are read, one a frame, only while the match page has the screen or once the match is over. It is written away from the game's thread.
 //  * a note of where the club stands and its last and next match, as Home has read them (HomeSite), with the two badges as Outlier has them already (Faces).
 // StartScreen.cs shows them.
 internal static class StartKeep
 {
     private const string Part = "startkeep"; internal const string Setting = "StartScreen";
-    private const int High = 1440, Strip = 90, Wait = 4, Most = 4; private const float BadgeSize = 110, BadgeBy = 40;
+    private const int High = 1440, Strip = 90, Wait = 30, Most = 4; private const float BadgeSize = 110, BadgeBy = 40;
     internal static string Dir => Path.Combine(Out.Dir, "start");
     private static bool _off; private static int _faults;
     private static void Note(string s) => Out.Line($"{Part}: {s}");
@@ -24,26 +25,29 @@ internal static class StartKeep
     internal static bool On => !_off && Settings.On(Setting);
 
     // ---- the picture
-    private static RenderTexture _pic; private static Texture2D _strip; private static byte[] _dots; private static int _row, _wait, _shots; private static float _matchAt = -1; private static string _file; private static Task _writing;
+    private static RenderTexture _pic; private static Texture2D _strip; private static byte[] _dots; private static int _row, _calm, _shots; private static float _matchAt = -1; private static string _file; private static Task _writing;
 
     // How large FM's camera is to draw, where one is wanted: the screen's shape and at most 1,440 rows
     internal static (int W, int H) Size(float w, float h) { int high = Math.Clamp(Screen.height, 720, High); return (Mathf.Clamp(Mathf.RoundToInt(high * w / Math.Max(1, h)), 960, 3440) & ~3, high); }
     internal static bool Free => On && _pic == null && (_writing == null || _writing.IsCompleted);
-    internal static bool Again { get { if (_matchAt < MatchMode.EndedAt) _shots = 0; return Free && _shots is > 0 and < Most; } }
+    // One more of this match: in place of one that still waits, never of one that is being read
+    internal static bool Again { get { if (_matchAt < MatchMode.EndedAt) _shots = 0; return On && _row == 0 && (_writing == null || _writing.IsCompleted) && _shots is > 0 and < Most; } }
 
     // MatchGround has drawn one: it is ours from here on
     internal static void Take(RenderTexture pic, string club)
     {
         if (_matchAt < MatchMode.EndedAt) _shots = 0; _matchAt = Time.realtimeSinceStartup; _shots++;
-        string name = club != "" ? club : _club; _pic = pic; _row = 0; _wait = Wait; _dots = new byte[pic.width * pic.height * 4]; _file = StartNotes.Slug(name) is { Length: > 0 } s ? $"picture-{s}.png" : null;
+        Drop(); string name = club != "" ? club : _club; _pic = pic; _calm = 0; _file = StartNotes.Slug(name) is { Length: > 0 } s ? $"picture-{s}.png" : null;
         if (_file == null) { Note("no club's name for the picture"); Drop(); }
     }
-    private static void Drop() { try { if (_pic != null) { _pic.Release(); UnityEngine.Object.Destroy(_pic); } if (_strip != null) UnityEngine.Object.Destroy(_strip); } catch { } _pic = null; _strip = null; _dots = null; }
+    private static void Drop() { try { if (_pic != null) { _pic.Release(); UnityEngine.Object.Destroy(_pic); } if (_strip != null) UnityEngine.Object.Destroy(_strip); } catch { } _pic = null; _strip = null; _dots = null; _row = 0; }
 
     private static void Read()
     {
-        if (_wait-- > 0) return;
-        int w = _pic.width, h = _pic.height, rows = Math.Min(Strip, h - _row);
+        // never in a highlight, not even the rest of one begun
+        if (MatchMode.Live && !MatchGround.Page) { _calm = 0; return; }
+        if (_calm++ < Wait) return;
+        int w = _pic.width, h = _pic.height; _dots ??= new byte[w * h * 4]; int rows = Math.Min(Strip, h - _row);
         if (_strip == null || _strip.height != rows) { if (_strip != null) UnityEngine.Object.Destroy(_strip); _strip = new Texture2D(w, rows, TextureFormat.RGBA32, false, false) { hideFlags = HideFlags.HideAndDontSave }; }
         // the strip is drawn by itself first: where a part of a picture begins differs between graphics systems, a whole one is read the same in all
         BlackBox.Made(Part); var before = RenderTexture.active; var part = RenderTexture.GetTemporary(w, rows, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
