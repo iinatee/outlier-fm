@@ -274,7 +274,7 @@ def formation_side(p, parent, step):
     inside = step == 1; box = panel(p, parent, 'OlrSetupAbout', [side_class(inside)], **EVEN)
     both = picked(p, box, step, 'OlrSetupChosen', flex_grow=1)
     # nothing chosen: the plugin puts the first formation FM recommends here, with its name in the bar, in place of these words
-    none = p.box(both, 'OlrSetupFirstIn' if inside else 'OlrSetupFirstOut', **EVEN); word = p.box(bar(p, none, inside), 'OlrSetupNoName'); p.words(word, 'FORMATION', FACE + ['olr-side-word'], **PLAIN)
+    none = p.box(both, 'OlrSetupFirstIn' if inside else 'OlrSetupFirstOut', **EVEN); d = _data(p.t, p.words(bar(p, none, inside), 'FORMATION', FACE + ['olr-side-word'], **PLAIN)); d['name'] = 'OlrSetupNoName'; d['name_UxmlAttributeFlags'] = 1
     middle = p.box(none, 'OlrSetupNone', align_items='center', justify_content='center', **EVEN); p.words(middle, 'No formation selected', WORD, color=SOFT, **PLAIN)
     has = p.box(both, 'OlrSetupHas', **EVEN); named(p, bar(p, has, inside), step, FACE + ['olr-side-word'])
     room = p.box(has, 'OlrSetupSquadIn' if inside else 'OlrSetupSquadOut', **outset(margin_top=14.0, margin_left=16.0, margin_right=16.0, margin_bottom=14.0), **EVEN)
