@@ -252,7 +252,7 @@ internal static class Settings
         };
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];
-        for (int i = 0; i < looks.Length; i++) { looks[i] = cfg.Bind("Display", "Look" + (i + 1), "", "A look saved in Preferences > Outlier: theme, highlight, top bar, tint, pitch, background, numbers and colours. Empty: none."); Display.Looks[i] = looks[i].Value ?? ""; }
+        for (int i = 0; i < looks.Length; i++) { looks[i] = cfg.Bind("Display", "Look" + (i + 1), "", "A look saved in Preferences > Outlier: theme, highlight, top bar, tint, pitch, background and rating colours. Empty: none."); Display.Looks[i] = looks[i].Value ?? ""; }
         PrefPage.Store = () =>
         {
             for (int i = 0; i < all.Length; i++) if (all[i].Value != Display.All[i].Now) all[i].Value = Display.All[i].Now;
