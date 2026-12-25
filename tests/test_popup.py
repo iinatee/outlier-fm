@@ -144,3 +144,12 @@ def test_career_stats_stay_fms_where_the_tiles_open_something_else(small, wide):
     ctx = Ctx({'CareerStatsTile_2x2': _pressing(small), 'CareerStatsTile_4x2': _pressing(wide)})
     with pytest.raises(P.Unexpected): P.career_in_match(ctx)
     assert ctx.objs['CareerStatsTile_2x2'].saved is None
+
+
+def test_a_text_reads_the_short_time_out_and_keeps_its_colour(t):
+    rid = _named(t, 'text'); long, short, colour = ('Player.currentinjury.' + n for n in ('InjuryDurationLong', 'InjuryDurationShort', 'InjuryAvailability'))
+    v = {'m_argumentBytes': list(b'\x02' + engine.path_vf_arg(long) + engine.path_vf_arg(colour))}
+    P._data(t, rid)['TextBinding'] = {'m_visualFunction': {'m_inputs': {'m_variable': v}}}
+    P._reads(t, rid, long, short)
+    assert bytes(v['m_argumentBytes']) == b'\x02' + engine.path_vf_arg(short) + engine.path_vf_arg(colour)
+    with pytest.raises(P.Unexpected): P._reads(t, rid, long, short)          # no longer there: FM's template changed
