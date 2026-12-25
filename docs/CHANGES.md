@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 25 Dec 2026: all of Preferences in two columns without boxes (NOT YET SEEN IN GAME)
+
+Nathan on 0.35.0: "All preferences should be cleaner." Drawn two ways (Fm Skin/screens/colour-themes/v4-cleaner), Nathan chose "A: Two columns, no boxes". Templates (`preferences.py`), one rule of `tactics.uss`, and the plugin.
+
+- **Quick and every section of Detailed**: a heading with a line under it, one row to a setting, a thin line between two, every control at the right and equally wide. No box round a group any more.
+- **What a setting does** is said at the foot of the window, for the one under the mouse (`PrefHelp.cs`, `PrefHelpRule.cs`; line `OlrPrefHelp`). The words are FM's own, read from its row, in FM's language. While that works the window has the class `olr-own-help` and they are out of sight in the rows; without the plugin, or should it fail, they are in the rows. Legal texts and the save folder always stay in sight. Log: "prefhelp:" only when something is wrong.
+- **Sorted**: Display has the 3D settings, Match has highlights, replays and match processing, Formats has the location and data language; online play stands in Display. The section All Preferences is out of the list: each setting in it stands in its own section.
+- **Outlier tab** (`PrefPlan.cs`): its three pages are a list at the left, as the sections of Detailed. One preview in place of a picture for each setting: a small screen in the chosen colours, and a table with the chosen numbers and row height. A saved look has Load and Clear (pressed twice) of its own, an empty one Save here. Outlier's or FM's screens can be chosen by area; Choose screens still has each by itself.
+- Nothing of what is saved changes: same settings, same names in `outlier.cfg`.
+
 ## 25 Dec 2026: Preferences after the 0.35 test: the page stays, no cut-off lists, no Bar (NOT YET SEEN IN GAME)
 
 - **The page stays behind Preferences** (`PrefReturn.cs`). Nathan: "It still shows the tactic screen lol. Brings you back when you close but it should never bring you to tactics in the first place." FM opens Preferences in the layer of player, club and report pages (`ReportBody`), which holds one page at a time, so the page there was closed and the last main screen showed. While such a page is up, Preferences now opens in FM's layer for pop-ups over it (`CardBody`, where 235 of FM's own cards are). Over a main screen, at the start menu and in a match it opens as before. The layer is only changed while Preferences has been gone for a second, as FM reads it when it opens and again when it closes. The old way back stays for the case that FM closes the page all the same. Log: `prefreturn: Preferences lies over ...`.
