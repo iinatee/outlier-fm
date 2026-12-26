@@ -140,6 +140,7 @@ internal static class Charts
             // 0.7.52 (Nathan 17:58 "Colours are wrong"): attribute pizzas too, so each number takes its wedge's colour.
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
+            Hold(__instance, true);
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
@@ -191,6 +192,7 @@ internal static class Charts
             if (Build(__instance) == null) return;
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
+            Hold(__instance);
         }
         catch { }
         finally { Perf.Chart(t0); }
@@ -218,7 +220,7 @@ internal static class Charts
         List<IntPtr> dead = null;
         // 0.7.59 (B54 charttint 8.1 ms): label fitting is spread, at most 3 charts per 0.5 s pass (round robin), plus
         // charts FM has just refilled; charts Outlier draws whole (Projection) are skipped.
-        int idx = 0, fits = 0, count = Live.Count;
+        int idx = 0, fits = 0, soon = 0, count = Live.Count;
         if (fit) _fitCursor = count == 0 ? 0 : (_fitCursor + 3) % count;
         foreach (var kv in Live)
         {
@@ -235,11 +237,13 @@ internal static class Charts
                 int n = Colour(kv.Value);
                 if (n > 0 && hot && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
                 bool turn = count <= 3 || ((my - _fitCursor + count) % count) < 3;
-                if (fit && (turn || hot) && fits < 6) { fits++; TintLabels(kv.Value); }
+                bool early = !fit && hot && soon < 2 && Fresh.TryGetValue(kv.Key, out int left) && left > 0;
+                if (early) { soon++; Fresh[kv.Key]--; TintLabels(kv.Value); }
+                else if (fit && (turn || hot) && fits < 6) { fits++; TintLabels(kv.Value); }
             }
             catch { (dead ??= new()).Add(kv.Key); }
         }
-        if (dead != null) foreach (var k in dead) Live.Remove(k);
+        if (dead != null) foreach (var k in dead) { Live.Remove(k); Forms.Remove(k); Fresh.Remove(k); }
     }
 
     // Colours each label's number: the slice's own colour (attribute and analysis pizzas alike), or FM's grade in
@@ -317,9 +321,60 @@ internal static class Charts
         for (int i = 0; i < labels.Count; i++)
         {
             var el = labels[i]?.m_element;
-            if (el != null && Unclipped.Add(el.Pointer)) Unclip(el, 0);
+            if (el != null && el.hierarchy.childCount > 0 && Unclipped.Add(el.Pointer)) Unclip(el, 0);
         }
         FitLabels(ch);
+    }
+
+    private static readonly Dictionary<IntPtr, LabelForm> Forms = new();
+    // Pizzas new on the page or of a new size, and how many looks they still get in the next frames, not half a second apart: short names and smaller
+    // letters are settled while the page is still coming in
+    private static readonly Dictionary<IntPtr, int> Fresh = new();
+    private static LabelForm FormOf(FMSpiderChart ch)
+    {
+        if (Forms.Count > 400) Forms.Clear();
+        return Forms.TryGetValue(ch.Pointer, out var f) ? f : Forms[ch.Pointer] = new LabelForm();
+    }
+
+    // FM has just placed the labels, as it does each time it draws the pizza: SIChartPoint.ChangeFlexDirection has put every one at a side back in a row
+    // (Row on the right, RowReverse on the left), and may have written its name anew. They get this pizza's own form and words again before
+    // anything of it is seen (LabelForm).
+    private static void Hold(FMSpiderChart ch, bool placed = false)
+    {
+        if (!Seen.TryGetValue(ch.Pointer, out var c) || c.Kind == Kind.Attribute) return;
+        var labels = ch.m_chartLabels; var places = ch.m_labelPositions;
+        if (labels == null || places == null) return;
+        int n = Math.Min(labels.Count, places.Count);
+        float wide = ch.contentRect.width, room = float.MaxValue;
+        var sides = new List<(VisualElement Root, Fit F)>(n);
+        for (int i = 0; i < n; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null || el.hierarchy.childCount == 0) continue;
+            if (Unclipped.Add(el.Pointer)) Unclip(el, 0);
+            var root = el.hierarchy[0];
+            var way = root.style.flexDirection;
+            if (way.keyword != StyleKeyword.Undefined) continue;
+            Fits.TryGetValue(root.Pointer, out var f);
+            // a row is FM's own word on which side it stands; under one another is FM's for the top and bottom, or Outlier's where FM hasn't placed it just now
+            int side = way.value == FlexDirection.RowReverse ? -1 : way.value == FlexDirection.Row ? 1 : !placed && f != null && f.Stacked ? f.Side : 0;
+            if (f == null) Fits[root.Pointer] = f = new Fit { X = el.layout.x, Y = el.layout.y };
+            f.Side = side;
+            if (f.Short != null && Named(root, "Label", 0)?.TryCast<TextElement>() is { } name && name.text == f.Full) name.text = f.Short;
+            if (side == 0) { f.Stacked = false; continue; }
+            float x = places[i].x;
+            room = Mathf.Min(room, side < 0 ? x : wide - x);
+            sides.Add((root, f));
+        }
+        if (sides.Count == 0) return;
+        var form = FormOf(ch); bool under = form.For(room);
+        if (form.Fresh) Fresh[ch.Pointer] = 4;
+        foreach (var (root, f) in sides)
+        {
+            f.Stacked = under;
+            var want = under ? FlexDirection.Column : f.Side < 0 ? FlexDirection.RowReverse : FlexDirection.Row;
+            if (root.style.flexDirection.value != want) root.style.flexDirection = want;
+        }
     }
 
     // ---- A1214-D03 (Reviewer): keep every label whole AND inside the chart ---------------------------------------
@@ -336,8 +391,8 @@ internal static class Charts
     // ("Psn W/Gm", "OpPPDA" lose their first letter; "Conc/Gm" its last). Square tiles hit it: the radar leaves
     // ~110-125 px per side, "82.5 Psn W/Gm" needs ~150.
     // Fix: measure each label against that room every tick (FM re-lays labels on data/picker/tab changes):
-    //   1. fits in one row -> leave FM's row;
-    //   2. too wide -> stack it (BindingRoot Column: value over name, both centred; the pinned edge stays on the
+    //   1. all fit in one row -> leave FM's rows;
+    //   2. one too wide -> stack every label at a side (after 0.39.1: the whole pizza at once, LabelForm) (BindingRoot Column: value over name, both centred; the pinned edge stays on the
     //      anchor, so the label grows away from the chart edge, never towards it);
     //   3. name alone still too wide -> scale the name's font down to fit (never below 11 px), never wrap, never cut.
     // Top/bottom labels are checked the same way against twice the distance to the nearer edge.
@@ -399,6 +454,7 @@ internal static class Charts
             }
             if (f == null)
             {
+                // FM hasn't placed it since Outlier has known the pizza
                 int side = dir == FlexDirection.RowReverse ? -1 : dir == FlexDirection.Row ? 1 : 0;
                 f = new Fit { Side = side, X = el.layout.x, Y = el.layout.y };
                 Fits[root.Pointer] = f;
@@ -433,20 +489,10 @@ internal static class Charts
 
             if (f.Side != 0 && !f.Stacked && sum > room)
             {
-                root.style.flexDirection = FlexDirection.Column;
-                f.Stacked = true;
-                stacked++;
-                continue; // widths are re-measured on the stacked layout next tick
+                if (FormOf(ch).Long()) stacked++;
+                Hold(ch);                // the whole pizza; its widths are measured again on the next look
+                break;
             }
-            // Back to one row only with clear room to spare, so a pixel of re-layout can't flip it back and forth.
-            if (f.Side != 0 && f.Stacked && sum < room - 10f)
-            {
-                root.style.flexDirection = new StyleEnum<FlexDirection>(StyleKeyword.Null);
-                f.Stacked = false;
-                continue;
-            }
-            if (f.Side != 0 && f.Stacked && root.resolvedStyle.flexDirection != FlexDirection.Column)
-                root.style.flexDirection = FlexDirection.Column; // FM re-applied its row without moving the label
 
             // Name alone still wider than the room (stacked side label, or a top/bottom label): scale its font.
             float need = f.Side == 0 || f.Stacked ? widest : sum;
