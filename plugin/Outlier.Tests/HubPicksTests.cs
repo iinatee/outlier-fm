@@ -13,6 +13,27 @@ public class HubPicksTests
 
     private static List<string> All(string tab) => HubPicks.Groups(tab).SelectMany(g => g.Items).ToList();
 
+    // A player's own page (Nathan 26 Dec 2026: "a similar visual selection screen as in the data hub"): one selection for each kind of player
+    [Fact]
+    public void A_players_own_page_has_a_selection_for_each_kind_of_player()
+    {
+        string[] mid = { "General Performance", "Assisting - Midfielders", "Tackling - Midfielders" }, gk = { "General Performance", "Goalkeeping - Goalkeepers" };
+        HubPicks.Listed("player", new[] { "Aerial - Defenders" });
+        Assert.True(HubPicks.Kind(mid)); HubPicks.Listed(HubPicks.Man, mid);
+        Assert.Equal(3, HubPicks.Count(HubPicks.Man));
+        Assert.True(HubPicks.OnePlace(HubPicks.Groups(HubPicks.Man))); Assert.False(HubPicks.OnePlace(HubPicks.Groups("player")));
+        Assert.DoesNotContain(All(HubPicks.Man), n => n.EndsWith("Defenders") || n.EndsWith("Goalkeepers"));
+        Assert.True(HubPicks.Set(HubPicks.Man, new[] { "Tackling - Midfielders" }, false));
+        Assert.True(HubPicks.Kind(gk)); Assert.False(HubPicks.Started(HubPicks.Man));
+        HubPicks.Listed(HubPicks.Man, gk); Assert.True(HubPicks.Has(HubPicks.Man, gk[1])); Assert.False(HubPicks.Kind(gk));
+        var kept = _kept;
+        HubPicks.Load(Array.Empty<string>()); HubPicks.Load(kept);           // after FM was started again
+        Assert.Equal(1, HubPicks.Count("player"));
+        HubPicks.Kind(mid); HubPicks.Listed(HubPicks.Man, All(HubPicks.Man));
+        Assert.Equal(2, HubPicks.Count(HubPicks.Man)); Assert.False(HubPicks.Has(HubPicks.Man, mid[2])); Assert.True(HubPicks.Has(HubPicks.Man, mid[1]));
+        HubPicks.ManOff = true; Assert.True(HubPicks.Has(HubPicks.Man, mid[2])); Assert.False(HubPicks.Has("player", mid[2]));
+    }
+
     [Fact]
     public void The_list_is_there_before_FM_has_said_anything()
     {

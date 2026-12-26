@@ -21,7 +21,7 @@ internal static class TileOrder
         ("possession gained", 20), ("possession lost", 29), ("possession", 21), ("pitch tilt", 22),
         ("passing dynamics", 23), ("passing progression", 30), ("passing", 24), ("passes attempted", 25),
         ("movement", 26), ("physical", 27),
-        ("crossing", 31), ("assisting", 32),
+        ("creativity", 30), ("crossing", 31), ("assisting", 32),
         ("expected attacking", 40), ("team attacking", 40), ("attacking efficiency", 41), ("shooting", 42), ("scoring", 43),
     };
 

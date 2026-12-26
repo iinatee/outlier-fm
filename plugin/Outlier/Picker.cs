@@ -27,7 +27,8 @@ namespace Outlier;
 internal static class Picker
 {
     private const string Guid = "0f635d6d2047db842988c048b2ac0cff";   // DataHubAnalyticsPopupWidget
-    private static readonly string[] Pages = { "team", "player" };
+    private const string Man = HubPicks.Man;                  // a player's own page (Performance > Player Analytics), 0.41
+    private static readonly string[] Pages = { "team", "player", Man };
     private static VisualTreeAsset _vta;
     private static bool _loadFailed;
     private static readonly List<object> Keep = new();
@@ -67,6 +68,7 @@ internal static class Picker
     {
         public string Tab = "";
         public VisualElement Grid, Host, Btn, Page, Switch, BandHost;
+        public readonly List<object> LineKeep = new();
         public readonly List<object> Keep = new();           // this list's callbacks
         public float FirstAt, OnAt, Next, BtnAt;
         public bool Failed, Compact, Forced;
@@ -101,6 +103,13 @@ internal static class Picker
         public int Open = -1;
         public string Sig, ListSig;
         public Rect Placed;
+        // a player's own page: the line beside its title, and the room the list has
+        public VisualElement Line, BtnBox;
+        public Label Count;
+        public Button All, None;
+        public float High;
+        public bool Wait, OnePlace;                          // FM's names for this kind of player aren't in yet; all of them end in one position
+        public string Kind = "";
         // FM's own pop-up, out of sight
         public VisualElement Holder, Stash, Content;
         public IBindingRoot Root;
@@ -116,13 +125,7 @@ internal static class Picker
     // The group a graph's name belongs to, for this page's grid (Expand); null: none.
     internal static string GroupOf(VisualElement grid, string title)
     {
-        string tab = null;
-        for (var a = grid; a != null && tab == null; a = a.hierarchy.parent)
-        {
-            string n = a.name ?? "";
-            if (n.Contains("PlayerAnalytics")) tab = "player";
-            else if (n.Contains("TeamAnalysis") || n.Contains("TeamAnalytics")) tab = "team";
-        }
+        string tab = TileRows.TabOf(grid);
         return tab == null ? null : HubPicks.GroupOf(tab, title);
     }
 
@@ -146,6 +149,7 @@ internal static class Picker
             if (p == null || p.Grid.Pointer != grid.Pointer)
             {
                 if (p != null) RemoveAll(p, false);
+                if (tab == Man && HubPicks.ManOff) { ByTab.Remove(tab); continue; }      // it failed once: FM's own for this session
                 ByTab[tab] = p = new P { Grid = grid, Tab = tab, FirstAt = now, Ask = true, Due = true, Read = TileRows.Unknown(tab) };
             }
             if (p.Failed) continue;
@@ -160,7 +164,7 @@ internal static class Picker
         if (p.BandReady)
         {
             if (p.Version != HubPicks.Version) Tick(p);
-            bool want = !Expand.ViewUp && (now < p.ForcedUntil ? p.Forced : on);
+            bool want = !Expand.ViewUp && !p.Wait && (now < p.ForcedUntil ? p.Forced : on);
             if (want != p.BandShown) Show(p, want);
         }
         if (!on) p.OnAt = 0f;
@@ -170,7 +174,7 @@ internal static class Picker
         {
             p.Next = now + 0.3f;
             if (p.Page == null || p.Page.panel == null || p.BandHost == null || p.BandHost.panel == null)
-                if (!FindPage(p) && now - p.FirstAt > 3f) { Fail(p, "FM's Data Hub tab switch was not found above the grid"); return; }
+                if (!FindPage(p) && now - p.FirstAt > 3f) { Fail(p, p.Tab == Man ? "the place for the list was not found beside the graphs" : "FM's Data Hub tab switch was not found above the grid"); return; }
             if ((p.Btn == null || p.Btn.panel == null) && now >= p.BtnAt && !FindButton(p)) p.BtnAt = now + (now - p.FirstAt < 2f ? 0f : 1f);
             HideButton(p);
             FilterRow(p);
@@ -207,7 +211,18 @@ internal static class Picker
     {
         if (!ByTab.TryGetValue(tab, out var p)) return;
         if (unknown) p.Read = p.Ask = true;
-        if (TileRows.Pinning(tab)) p.Due = p.Ask = true;       // FM may have changed from its own set to the pins: the others are pinned too
+        if (TileRows.Pinning(tab) || tab == Man) p.Due = p.Ask = true;       // FM may have changed from its own set to the pins: the others are pinned too
+    }
+
+    // Another player stands on the page now: FM's pop-up is asked again, for them.
+    internal static void Another(string tab)
+    {
+        if (!ByTab.TryGetValue(tab, out var p) || p.Failed) return;
+        Uncopy(p);
+        p.NoCopy = p.Again = false;
+        p.Ask = p.Due = true;
+        p.LookAt = Time.realtimeSinceStartup + 0.25f;           // once FM has told the page who it is
+        p.Next = 0f;
     }
 
     private static void Show(P p, bool on)
@@ -231,6 +246,7 @@ internal static class Picker
         uint v = Ui.Ver(p.Page);
         if (v != 0 && v == p.PageVer) return p.PageVal;
         p.PageVer = v;
+        if (p.Tab == Man) return p.PageVal = p.Page.areAncestorsAndSelfDisplayed;
         var d = p.Page.style.display;
         bool off = d.keyword == StyleKeyword.Undefined ? d.value == DisplayStyle.None : p.Page.resolvedStyle.display == DisplayStyle.None;
         return p.PageVal = !off && (p.Switch == null || p.Switch.resolvedStyle.display != DisplayStyle.None);
@@ -251,9 +267,9 @@ internal static class Picker
     private static List<string> Names(P p) => HubPicks.Groups(p.Tab).SelectMany(g => g.Items).ToList();
 
     // Select all and Deselect all on the head's line (HubHeader)
-    internal static void Everything(bool want)
+    internal static void Everything(string tab, bool want)
     {
-        foreach (var p in ByTab.Values) if (p.BandShown && p.BandReady) { Press(p, Names(p), want, "all"); return; }
+        if (ByTab.TryGetValue(tab, out var p) && p.BandShown && p.BandReady) Press(p, Names(p), want, "all");
     }
 
     // The ticks as HubPicks has them
@@ -286,6 +302,9 @@ internal static class Picker
     private static void HideButton(P p)
     {
         if (p.Btn == null || p.Btn.panel == null) return;
+        if (p.Line != null && p.BtnBox?.panel == null)          // its room beside the title goes to the line
+            for (var a = p.Btn; a?.hierarchy.parent != null; a = a.hierarchy.parent)
+                if (a.hierarchy.parent.Pointer == p.Line.hierarchy.parent?.Pointer) { p.BtnBox = a; a.style.position = Position.Absolute; a.style.right = 0f; break; }
         var v = p.Btn.style.visibility;
         if (v.keyword != StyleKeyword.Undefined || v.value != Visibility.Hidden || p.Btn.resolvedStyle.visibility != Visibility.Hidden) p.Btn.style.visibility = Visibility.Hidden;
     }
@@ -317,8 +336,10 @@ internal static class Picker
     private static void Band(P p, float now, bool on)
     {
         // with the head as one block (HubHeader), Select all and Deselect all stand on its line, not in the list
-        if (p.WithAll == HubHeader.Slim) { p.WithAll = !HubHeader.Slim; p.Groups = null; p.LayoutSig = null; p.PlaceVer = 0; }
+        bool apart = p.Tab == Man || HubHeader.Slim;            // a player's own page has them beside its title
+        if (p.WithAll == apart) { p.WithAll = !apart; p.Groups = null; p.LayoutSig = null; p.PlaceVer = 0; }
         if (p.Tab == "player" && HubHeader.Slim && p.Places == null && now - p.FirstAt < 3f) return;      // FM is still writing its filter
+        if (p.Tab == Man && Unread(p)) return;
         var groups = HubPicks.Groups(p.Tab);
         if (p.BandReady && ReferenceEquals(groups, p.Groups) && p.PlaceVer != 0 && p.PlaceVer == Ui.Ver(p.BandHost)) return;
         if (p.Band == null || p.Band.panel == null || p.Band.hierarchy.parent?.Pointer != p.BandHost.Pointer)
@@ -347,7 +368,14 @@ internal static class Picker
             return;
         }
         p.Groups = groups;
+        p.OnePlace = p.Tab == Man && HubPicks.OnePlace(groups);
         var plan = MakePlan(p, area.width, area.height);
+        if (plan == null && p.Tab == Man)
+        {
+            if (p.High < Four) { Room(p, Four); p.Groups = null; p.PendingSig = null; p.PlaceVer = 0; return; }
+            Fail(p, $"the room ({area.width:0} x {area.height:0}) can't hold {groups.Sum(g => g.Items.Count)} names");
+            return;
+        }
         if (plan == null)
         {
             Note($"{p.Tab}: the room ({area.width:0} x {area.height:0}) can't hold {groups.Sum(g => g.Items.Count)} names in 4 rows; a row of buttons instead");
@@ -372,6 +400,7 @@ internal static class Picker
     // FM's Data Hub tab switch above the grid, the page (the switch's child) the grid is in, and the switch's parent, where the list goes.
     private static bool FindPage(P p)
     {
+        if (p.Tab == Man) return FindMan(p);
         var sw = Expand.DataHubSwitch;
         for (var a = p.Grid; a != null; a = a.hierarchy.parent)
         {
@@ -384,6 +413,83 @@ internal static class Picker
             return true;
         }
         return false;
+    }
+
+    // ---- a player's own page -------------------------------------------------------------------------------------------
+    // Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." The
+    // page has two places for it from playergraphs.py: a line between its title and FM's button, and the list's room under that.
+
+    private const string Slot = "OlrGraphList", LineName = "OlrGraphLine";
+    private const float Low = 62f;                               // two rows of names at their largest
+    private static readonly Dictionary<string, float> Rooms = new();             // by the kind of player: what their list took last time
+
+    private static bool FindMan(P p)
+    {
+        int up = 0;
+        for (var a = p.Grid.hierarchy.parent; a != null && up < 10; a = a.hierarchy.parent, up++)
+            for (int i = 0; i < a.hierarchy.childCount; i++)
+            {
+                if (a.hierarchy[i] is not { } c || c.name != Slot) continue;
+                p.Page = a; p.Switch = null; p.BandHost = c;
+                p.Line = a.Q(LineName, (string)null);
+                p.PageVer = p.PlaceVer = 0;
+                RoomFor(p);
+                return true;
+            }
+        return false;
+    }
+
+    private static void RoomFor(P p) { p.Kind = HubPicks.Whose; Room(p, Rooms.TryGetValue(p.Kind, out float h) ? h : Low); }
+
+    private static void Room(P p, float h)
+    {
+        p.High = h;
+        var s = p.BandHost.style;
+        s.height = h + 11f; s.marginBottom = 14f;
+        s.borderBottomWidth = 1f; s.borderBottomColor = SecLine;
+    }
+
+    // Until FM's names for this kind of player have been read once there is no list, rather than one that changes under the mouse.
+    private static bool Unread(P p)
+    {
+        bool wait = !HubPicks.Checked(Man) && !p.NoCopy;
+        if (wait) p.Ask = true;
+        if (p.Kind != HubPicks.Whose) { RoomFor(p); p.PlaceVer = 0; }
+        if (wait != p.Wait) { p.Wait = wait; if (wait && p.BandShown) Show(p, false); }
+        return wait;
+    }
+
+    // Beside the page's title: how many are selected, Select all and Deselect all, as on the Data Hub's head
+    private static void Line(P p)
+    {
+        if (p.Tab != Man || p.Line?.panel == null) return;
+        if (p.Count == null || p.Count.panel == null)
+        {
+            p.Line.Clear();
+            p.Count = KeyFindings.Lbl(p.Line, "", 14f, KeyFindings.Text, true);
+            p.Count.style.whiteSpace = WhiteSpace.NoWrap; p.Count.style.marginRight = 16f;
+            p.All = Press("Select all", true); p.None = Press("Deselect all", false);
+            Tip.Font(p.Grid, p.Line);
+        }
+        string t = $"{p.On} of {p.Of} graphs";
+        if (p.Count.text != t) p.Count.text = t;
+        HubHeader.Dim(p.All, p.On == p.Of); HubHeader.Dim(p.None, p.On == 0);
+        Button Press(string words, bool on)
+        {
+            var b = KeyFindings.ChipButton(p.Line, words, false, () => Everything(Man, on), p.LineKeep);
+            b.AddToClassList("HasSIClickable");
+            b.style.height = 26f; b.style.fontSize = 12f; b.style.marginLeft = 8f; b.style.paddingLeft = b.style.paddingRight = 14f;
+            return b;
+        }
+    }
+
+    // That line while the page is on the screen, and where what stands on it ends (the colour key goes to its other end, ScaleUi)
+    internal static VisualElement ManLine(out float end)
+    {
+        end = 0f;
+        if (!ByTab.TryGetValue(Man, out var p) || !p.BandShown || p.None?.panel == null) return null;
+        end = p.None.layout.xMax;
+        return float.IsNaN(end) ? null : p.Line;
     }
 
     private const string BandName = "olr-visuals-band";
@@ -515,6 +621,7 @@ internal static class Picker
     private static Rect Area(P p, float now, uint ver)
     {
         var none = new Rect(0, 0, float.NaN, 0);
+        if (p.Tab == Man) return new Rect(0f, 0f, p.BandHost.layout.width, p.High);
         var host = p.BandHost;
         Rect cb = host.worldBound, sb = p.Switch.worldBound, hb = p.Host.worldBound, gb = p.Grid.worldBound;
         if (float.IsNaN(cb.width) || cb.width < 10 || float.IsNaN(sb.yMin) || sb.height < 10 || float.IsNaN(hb.width) || hb.width < 10 || float.IsNaN(gb.yMin) || gb.width < 10) return none;
@@ -540,10 +647,10 @@ internal static class Picker
     }
 
     // The name as the list shows it: "Aerial - Defenders" is "Aerial · DEF"
-    private static string Short(string name)
+    private static string Short(P p, string name)
     {
         var (topic, _, abbr) = TileOrder.SplitPos(name);
-        return abbr != null ? topic + " · " + abbr : name;
+        return abbr != null && p.OnePlace ? topic : abbr != null ? topic + " · " + abbr : name;
     }
 
     private static void Populate(P p)
@@ -555,7 +662,7 @@ internal static class Picker
         foreach (var g in p.Groups)
         {
             var sec = NewSec(p, g.Name, false);
-            foreach (string n in g.Items) { var c = NewChip(p, sec, Short(n), 0); c.Name = n; c.On = HubPicks.Has(p.Tab, n); }
+            foreach (string n in g.Items) { var c = NewChip(p, sec, Short(p, n), 0); c.Name = n; c.On = HubPicks.Has(p.Tab, n); }
         }
         if (!p.WithAll) return;
         var all = NewSec(p, AllTitle, true);
@@ -644,7 +751,7 @@ internal static class Picker
     private static List<(string Title, List<string> Names)> Layout(P p)
     {
         var l = new List<(string, List<string>)>();
-        foreach (var g in p.Groups) l.Add((g.Name, g.Items.Select(Short).ToList()));
+        foreach (var g in p.Groups) l.Add((g.Name, g.Items.Select(n => Short(p, n)).ToList()));
         if (p.WithAll) l.Add((AllTitle, new List<string> { SelectAll, DeselectAll }));
         return l;
     }
@@ -758,6 +865,7 @@ internal static class Picker
         float y = area.y + Mathf.Max(0f, (area.height - plan.Height) / 2f);
         bs.left = area.x; bs.top = y; bs.width = area.width; bs.height = plan.Height;
         p.Foot = y + plan.Height;
+        if (p.Tab == Man) Rooms[p.Kind] = p.High;
         // the room left over goes to the visuals' columns alike (not the Select all box), so the sections fill the
         // band edge to edge with every column of a section the same width
         float colGap = plan.Snug ? SnugGap : ColGap, padL = plan.Snug ? SnugL : ChipPadL, padR = plan.Snug ? SnugR : ChipPadR;
@@ -845,6 +953,7 @@ internal static class Picker
             on += sec.Chips.Count(c => c.On);
         }
         p.On = on; p.Of = all;
+        Line(p);
         if (act == null) return;
         string t = $"{on}/{all}";
         if (act.Count.text != t) act.Count.text = t;
@@ -914,12 +1023,12 @@ internal static class Picker
         p.LookAt = now + 0.1f;
         bool names = p.Read || !HubPicks.Checked(p.Tab), pin = p.Due && Missing(p).Count > 0;
         if (!names && !pin) { p.Ask = p.Due = p.Now = false; return; }
-        if (!on || now - p.OnAt < 1.2f && !p.Now || Fade.Busy) return;
+        if (!on || now - p.OnAt < (p.Wait ? 0.2f : 1.2f) && !p.Now || Fade.Busy) return;
         Consts();
         if (p.Stash == null || p.Stash.panel == null)
         {
             if (_vta == null && (_loadFailed || !Load())) { NoCopy(p, "its template did not load"); return; }
-            if (p.Btn == null || p.Btn.panel == null) return;
+            if ((p.Btn == null || p.Btn.panel == null) && p.Tab != Man) return;
             Copy(p);
             p.CopyAt = now;
             p.Boxes = null;
@@ -939,6 +1048,13 @@ internal static class Picker
                 return;
             }
             CancelPending(p, p.Tab);
+            if (p.Tab == Man)
+            {
+                // the names say what kind of player it is, also where the page has too few graphs to tell
+                bool other = HubPicks.Kind(groups.SelectMany(g => g.Items));
+                if (!HubPicks.Started(Man)) HubPicks.Listed(Man, TileRows.Titles(Man));
+                if (other) TileRows.Picked(Man);
+            }
             if (HubPicks.Learn(p.Tab, groups)) Note($"{p.Tab}: FM's list is another than the one kept: {groups.Sum(g => g.Items.Count)} graphs in {groups.Count} groups");
             p.Read = false;
         }
@@ -976,7 +1092,7 @@ internal static class Picker
         // a tick without a graph says something that isn't so
         var gone = p.Due ? Missing(p) : new List<string>();
         Note($"{p.Tab}: FM's own list could not be read: {why}{(gone.Count > 0 ? $"; {gone.Count} it doesn't hand over are not selected" : "")}");
-        if (gone.Count > 0) HubPicks.Set(p.Tab, gone, false);
+        if (gone.Count > 0 && p.Tab != Man) HubPicks.Set(p.Tab, gone, false);    // a player's own page: the selection is everyone's of their kind
     }
 
     private static void Uncopy(P p)
@@ -1025,7 +1141,7 @@ internal static class Picker
             for (int i = 0; i < a.hierarchy.childCount; i++)
             {
                 var c = a.hierarchy[i];
-                if (c == null || IsAncestor(c, p.Grid) || (c.name ?? "").StartsWith("olr-")) continue;
+                if (c == null || IsAncestor(c, p.Grid) || (c.name ?? "").StartsWith("olr", StringComparison.OrdinalIgnoreCase)) continue;
                 foreach (var e in Walk(c, 0, 10))
                     if (e.TryCast<SIFloatingPopupWidget>() != null) { p.Host = a; p.Btn = e; return true; }
             }
@@ -1122,16 +1238,18 @@ internal static class Picker
     private static void Bind(P p, string tab, float now)
     {
         if (p.Content.panel == null) return;
-        bool teamTab = tab == "team";
-        var team = Fm.Context(p.Btn, "pinTargetHandlerTeam", out var wt, true);
+        bool teamTab = tab == "team", man = tab == Man;
+        var from = man ? p.Grid : p.Btn;                        // what FM's button is told, the graphs are told too
+        var team = Fm.Context(from, "pinTargetHandlerTeam", out var wt, true);
+        if (team == null && man) { team = NullPlayer(p, now, out wt); if (wt == null) return; }     // never the club: its own pins would change
         if (team == null) { team = Fm.Context(p.Btn, "team", out wt, true); if (team != null) wt += " as 'team'"; }
-        var player = Fm.Context(p.Btn, "pinTargetHandlerPlayer", out var wp, true);
-        if (player == null)
+        var player = Fm.Context(from, "pinTargetHandlerPlayer", out var wp, true) ?? (man ? Fm.Context(from, "player", out wp, true) : null);
+        if (player == null && !man)
         {
             player = NullPlayer(p, now, out wp);
             if (wp == null) return;   // FM's const.NullRef is on its way
         }
-        var isTeam = Fm.Context(p.Btn, "IsTeamVisuals", out _, true) ?? (teamTab ? _true : _false);
+        var isTeam = Fm.Context(from, "IsTeamVisuals", out _, true) ?? (teamTab ? _true : _false);
         if (isTeam == null && now - p.CopyAt < 1.5f) return;   // FM's const.True / const.False are on their way
         if (team == null || player == null)
         {
@@ -1144,7 +1262,7 @@ internal static class Picker
         Bindings.Key view = default;
         string vfrom = null;
         var views = p.OutsidePages
-            ? new[] { (p.BandHost, "Data Hub screen, outside the tab pages"), (p.Host, "block"), (p.Btn, "button"), (p.Grid, "grid") }
+            ? new[] { (p.BandHost, man ? "player's page" : "Data Hub screen, outside the tab pages"), (p.Host, "block"), (p.Btn, "button"), (p.Grid, "grid") }
             : new[] { (p.Host, "block"), (p.Btn, "button"), (p.Grid, "grid") };
         foreach (var (el, nm) in views)
         {
@@ -1285,7 +1403,7 @@ internal static class Picker
         foreach (string name in g.Items)
         {
             bool v = HubPicks.Has(p.Tab, name);
-            var t = KeyFindings.ChipButton(p.List, Short(name), v, () => { Press(p, new[] { name }, !v, $"'{name}'"); p.Next = 0; }, p.Keep);
+            var t = KeyFindings.ChipButton(p.List, Short(p, name), v, () => { Press(p, new[] { name }, !v, $"'{name}'"); p.Next = 0; }, p.Keep);
             t.style.width = 300; t.style.height = 30; t.style.marginLeft = 0; t.style.marginRight = 8; t.style.marginBottom = 8;
             t.style.unityTextAlign = TextAnchor.MiddleLeft; t.style.paddingLeft = 12; t.style.fontSize = 12f;
         }
@@ -1400,6 +1518,7 @@ internal static class Picker
     private static void Fail(P p, string why)
     {
         p.Failed = true;
+        if (p.Tab == Man && !HubPicks.ManOff) { HubPicks.ManOff = true; TileRows.Picked(Man); }      // FM's button is the way to choose again: all it lists is shown
         Note($"{p.Tab}: {why}; FM's own button is back");
         RemoveAll(p, true);
     }
@@ -1410,6 +1529,8 @@ internal static class Picker
         try { p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); } catch { }
         Uncopy(p);
         try { if (button && p.Btn?.panel != null) p.Btn.style.visibility = StyleKeyword.Null; } catch { }
+        try { if (button && p.BtnBox?.panel != null) { p.BtnBox.style.position = StyleKeyword.Null; p.BtnBox.style.right = StyleKeyword.Null; } } catch { }
+        try { if (button && p.Tab == Man && p.BandHost?.panel != null) { p.BandHost.style.height = 0f; p.BandHost.style.marginBottom = 0f; p.BandHost.style.borderBottomWidth = 0f; p.Line?.Clear(); } } catch { }
         try { if (button && p.Row?.panel != null) { p.Row.style.visibility = StyleKeyword.Null; p.Row.style.minHeight = StyleKeyword.Null; } } catch { }
         p.Band = null;
         p.BandReady = p.BandShown = false;

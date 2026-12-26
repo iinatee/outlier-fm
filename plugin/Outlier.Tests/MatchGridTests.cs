@@ -286,6 +286,7 @@ public class MatchGridTests
             string side = home ? "h" : "a"; var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var page = MatchGrids.Wide(f, home, key, 638, 742); var all = At(page, 0, 0).ToList();
             // the innermost that answers a press there, the last drawn first
             string Press(float x, float y) => all.LastOrDefault(p => p.Item1.Do != null && x >= p.Item2 && x < p.Item2 + p.Item1.W && y >= p.Item3 && y < p.Item3 + p.Item1.H).Item1?.Do;
+            Assert.Null(all.Single(p => p.Item1.Key == "shut").Item1.Tip);      // Nathan 26 Dec, on 0.40.0: "'Close' doesn't need a pop up."
             Assert.Equal($"shut:{side}:", Press(18, 60)); Assert.Equal($"shut:{side}:", Press(630, 60));      // a corner of the pitch, the edge
             foreach (var (b, x, y) in all.Where(p => p.Item1.Face != null && p.Item1.Face.Name != "")) Check(Press(x + b.W / 2, y + b.H / 2)?.StartsWith("pick:") == true, $"{side} {key}: a press on {b.Face.Name} does {Press(x + b.W / 2, y + b.H / 2)}");
             // his name under his face too, and the phase that is chosen already

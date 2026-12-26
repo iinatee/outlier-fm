@@ -56,10 +56,51 @@ internal static class HubPicks
 
     private static Tab Of(string tab)
     {
+        if (tab == Man) tab += _kind;
         if (Tabs.TryGetValue(tab, out var t)) return t;
         Tabs[tab] = t = new Tab();
-        Name(t, Parse(tab == "player" ? PlayerNames : TeamNames));
+        Name(t, tab.StartsWith(Man, StringComparison.Ordinal) ? OfOne(tab.Substring(Man.Length)) : Parse(tab == "player" ? PlayerNames : TeamNames));
         return t;
+    }
+
+    // ---- a player's own page (Performance > Player Analytics) --------------------------------------------------------
+    // Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." FM has
+    // other graphs for a goalkeeper than for a midfielder, so each kind of player has a selection of its own, the same for all of that kind.
+
+    internal const string Man = "man";
+    private static string _kind = "";                               // "-MID": whose page it is
+    internal static string Whose => _kind;
+    internal static bool ManOff;                                    // that page is FM's own: all it lists is shown
+
+    // The kind of player these graphs are for: the position most of them name. True: it is another than before.
+    internal static bool Kind(IEnumerable<string> titles)
+    {
+        var most = titles.Where(n => n != null).Select(n => TileOrder.SplitPos(n).Abbr).Where(a => a != null).GroupBy(a => a).OrderByDescending(g => g.Count()).FirstOrDefault();
+        string kind = most == null ? "" : "-" + most.Key;
+        if (kind == _kind) return false;
+        _kind = kind;
+        Version++;
+        return true;
+    }
+
+    // What FM is likely to have for them, until its own list has been read
+    private static List<Group> OfOne(string kind)
+    {
+        var l = Parse(PlayerNames);
+        foreach (var g in l) g.Items.RemoveAll(n => TileOrder.SplitPos(n).Abbr is not { } a || "-" + a != kind);
+        l[0].Items.Insert(0, "General Performance");
+        l.RemoveAll(g => g.Items.Count == 0);
+        return l;
+    }
+
+    // Its names as the list shows them: every one ends in the same position, which then goes without saying.
+    internal static bool OnePlace(IReadOnlyList<Group> groups) => groups.SelectMany(g => g.Items).Select(n => TileOrder.SplitPos(n).Abbr).Where(a => a != null).Distinct().Count() < 2;
+
+    // By the name it is kept under
+    private static Tab At(string key)
+    {
+        if (key.StartsWith(Man, StringComparison.Ordinal)) _kind = key.Substring(Man.Length);
+        try { return Of(key.StartsWith(Man, StringComparison.Ordinal) ? Man : key); } finally { _kind = ""; }
     }
 
     private static List<Group> Parse(string s) => s.Split('|').Select(g =>
@@ -147,7 +188,7 @@ internal static class HubPicks
         Save();
     }
 
-    internal static bool Has(string tab, string name) => Of(tab).On is not { } on || on.Contains(Norm(name));
+    internal static bool Has(string tab, string name) => ManOff && tab == Man || Of(tab).On is not { } on || on.Contains(Norm(name));
     internal static bool Started(string tab) => Of(tab).On != null;
 
     internal static int Count(string tab) => Of(tab).Groups.Sum(g => g.Items.Count(n => Has(tab, n)));
@@ -199,20 +240,21 @@ internal static class HubPicks
     internal static void Load(IEnumerable<string> lines)
     {
         Tabs.Clear();
+        _kind = ""; ManOff = false;
         var has = new Dictionary<string, List<Group>>();
         foreach (string l in lines ?? Array.Empty<string>())
         {
             var p = l.Split('|');
-            if (p.Length < 2 || p[0] is not ("team" or "player")) continue;
+            if (p.Length < 2 || p[0] is not ("team" or "player") && !p[0].StartsWith(Man, StringComparison.Ordinal)) continue;
             if (p[1] == "has" && p.Length > 3)
             {
                 if (!has.TryGetValue(p[0], out var gs)) has[p[0]] = gs = new();
                 gs.Add(new Group { Name = p[2], Items = p.Skip(3).Where(x => x != "").ToList() });
             }
-            else if (p[1] == "read") Of(p[0]).Checked = true;
-            else if (p[1] == "on") Of(p[0]).On = new HashSet<string>(p.Skip(2).Where(x => x != ""));
+            else if (p[1] == "read") At(p[0]).Checked = true;
+            else if (p[1] == "on") At(p[0]).On = new HashSet<string>(p.Skip(2).Where(x => x != ""));
         }
-        foreach (var (tab, gs) in has) if (gs.Sum(g => g.Items.Count) > 0) Name(Of(tab), gs);
+        foreach (var (tab, gs) in has) if (gs.Sum(g => g.Items.Count) > 0) Name(At(tab), gs);
         Version++;
     }
 }
