@@ -196,7 +196,7 @@ public class StaffDutiesTests
         var look = Look(chosen: Plan.KeyOf(Names[2], "")); var asked = new List<string>(); look.Card = p => { asked.Add(p.P.Name); return null; }; var icons = Icons(look);
         Assert.Equal(5, icons.Count); Assert.All(icons, i => { Assert.Null(i.Card()); Assert.NotEqual(Names[0], i.TipTitle); Assert.Null(i.Icon); }); Assert.DoesNotContain(Names[0], asked);
         // from the list at the left it opens beside the list
-        Assert.Equal(4, icons.Count(i => i.Aside == Plan.Left + Plan.Gap)); Assert.Equal((356f, 292f), TipRule.Under(60, 300, 16, 22, 1160, 450, 2027, 819, 356)); Assert.Equal((356f, 361f), TipRule.Under(60, 700, 16, 22, 1160, 450, 2027, 819, 356));
+        Assert.Equal(5, icons.Count(i => i.Aside == Plan.Left + Plan.Gap)); Assert.Equal((356f, 292f), TipRule.Under(60, 300, 16, 22, 1160, 450, 2027, 819, 356)); Assert.Equal((356f, 361f), TipRule.Under(60, 700, 16, 22, 1160, 450, 2027, 819, 356));
         look.Bare = p => p.P.Name == Names[2]; Assert.Equal(3, Icons(look).Count);
     }
 
@@ -209,6 +209,7 @@ public class StaffDutiesTests
     }
 
     private static List<ManagerPlan.Attr> Attrs(int n, string name = "Judging Player Potential") => Enumerable.Range(0, n).Select(i => new ManagerPlan.Attr { Name = name, Value = 1 + i % 20, Key = i % 3 == 0 }).ToList();
+    private static void Within(Bx b) { foreach (var k in b.Kids ?? new()) { Assert.True(k.X >= 0 && k.Y >= 0 && k.X + k.W <= b.W + 2.5f && k.Y + k.H <= b.H + 2.5f, $"{k.Text ?? "a box"} at {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}"); if (!string.IsNullOrEmpty(k.Text)) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) * (k.Narrow ? 0.81f : 0.92f) <= k.W + 1.5f, $"\"{k.Text}\" in {k.W}"); Within(k); } }
     private static StaffFacts Facts(int own, int areas = 5) => new()
     {
         P = new Named("Sokratis Papastathopoulos-Hudson"), Club = new Named("Wolverhampton Wanderers"), Nation = new Named("NED"), Job = "Under 21s Assistant Manager", Age = "54", Born = "12/11/1977", Wage = "\u00a3112.5K p/w", Until = "30 Jun 2035", Reputation = "Continental",
@@ -226,7 +227,6 @@ public class StaffDutiesTests
         // little known: nothing stands there for it, and nothing breaks
         var few = StaffCardPlan.Card(new StaffFacts { P = new Named("Al Ba"), Mental = Attrs(5) }); Within(few); var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(few);
         Assert.DoesNotContain(words, w => w.Contains("Until") || w is "PREFERRED JOBS" or "Reputation" or "TENDENCIES" or "()"); Assert.False(new StaffFacts().Any); Assert.True(new StaffFacts { Mental = Attrs(1) }.Any);
-        void Within(Bx b) { foreach (var k in b.Kids ?? new()) { Assert.True(k.X >= 0 && k.Y >= 0 && k.X + k.W <= b.W + 2.5f && k.Y + k.H <= b.H + 2.5f, $"{k.Text ?? "a box"} at {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}"); if (!string.IsNullOrEmpty(k.Text)) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) * (k.Narrow ? 0.81f : 0.92f) <= k.W + 1.5f, $"\"{k.Text}\" in {k.W}"); Within(k); } }
     }
 
     // 0.39.1: the button was about an earlier answer of FM's, and the second change waited for FM
@@ -236,6 +236,39 @@ public class StaffDutiesTests
         var kept = new Plan.Kept(); var was = Look(); kept.Take(was.Areas, was.Staff); var now = Look(); kept.Take(now.Areas, now.Staff);
         foreach (var d in was.Areas.SelectMany(a => a.All)) { var x = Plan.Now(now.Areas, d); Assert.NotNull(x); Assert.NotSame(d, x); Assert.Equal((d.Name, d.Slot, d.Who.Name), (x.Name, x.Slot, x.Who.Name)); }
         Assert.Null(Plan.Now(now.Areas, new Duty()));
+    }
+
+    // Nathan 26 Dec, on 0.40: "Directors have no attributes - account for that." FM gives them all, each 0, a contract of "N/A" and a coach's qualification
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    [InlineData(9)]
+    public void ADirectorHasNoAttributes(int areas)
+    {
+        var f = Facts(9, areas); f.Jobs.Clear(); f.Wage = "N/A"; f.Until = "N/A"; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge)) { a.Value = 0; a.Text = "0"; } Assert.True(f.Plain);
+        var card = StaffCardPlan.Card(f); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.True(card.W < StaffCardPlan.W); Within(card);
+        var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(card); Assert.DoesNotContain(words, w => w is "0" or "-" or "MENTAL" or "KNOWLEDGE" or "Qualification" || w.Contains("N/A")); Assert.Contains("Reputation", words); Assert.Contains("RESPONSIBILITIES", words);
+        f.Own[0].Value = 12; f.Own[0].Text = "12"; Assert.False(f.Plain); Assert.Equal(StaffCardPlan.W, StaffCardPlan.Card(f).W);
+    }
+
+    // The same note: "I should be able to click the staff member's name and be taken to their overview", and the hand over what does something
+    [Fact]
+    public void ANameOpensTheirProfile()
+    {
+        var l = Look(); foreach (var p in l.Staff) p.P.Raw = "\x01p\x02" + p.P.Name + "\x01"; l.Chosen = l.Staff[1].Key;
+        var head = Plan.Page(l, 2027, 819).Kids.Single(k => k.Key == "head"); var name = head.Kids.Single(k => k.Text == Names[1]); Assert.Same(l.Staff[1].P, name.Link); Assert.True(name.Hand);
+        var icon = head.Kids.Single(k => k.Card != null); Assert.True(icon.Hand); Assert.Equal(Plan.Left + Plan.Gap, icon.Aside);
+        l.Staff[1].P.Raw = ""; name = Plan.Page(l, 2027, 819).Kids.Single(k => k.Key == "head").Kids.Single(k => k.Text == Names[1]); Assert.Null(name.Link); Assert.False(name.Hand);
+        // from the heading the pop-up opens under it and leaves the staff list free
+        Assert.Equal((356f, 40f), TipRule.Under(430, 10, 16, 22, 1160, 450, 2027, 819, 356));
+    }
+
+    // 0.40: FM's own figure said 16 where the areas hold 15
+    [Fact]
+    public void TheCountsAreOfWhatStandsHere()
+    {
+        var l = Look(); foreach (var p in l.Staff) p.Count += 3; new Plan.Kept().Take(l.Areas, l.Staff); Assert.Equal(l.Areas.Sum(a => a.All.Count()), l.Staff.Sum(p => p.Count));
+        l.Areas.Clear(); l.Staff[0].Count = 7; Plan.Counted(l.Areas, l.Staff); Assert.Equal(7, l.Staff[0].Count);
     }
 
     [Fact]
