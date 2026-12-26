@@ -39,8 +39,8 @@ internal static class StaffCard
         void Text(string path, Action<string> into) => a.Text(p, path, into);
         Text("Age", s => f.Age = s); a.Ask(p, "DateOfBirth", v => f.Born = ManagerPlan.Date(TransferPlan.DateOf(ClubAsk.Str(v)))); a.Named(p, "Nation", f.Nation, 3); Text("Nation.ThreeLetterName", s => f.Code = s);
         Text("FullContract.Wage.DisplayValue", s => f.Wage = s); Text("FullContract.EndDateShortText", s => f.Until = s);
-        // FM has it as a word in the one and may have it as a figure in the other: a word, or nothing
-        foreach (string path in new[] { "NonPlayerDisplayableReputation", "Reputation" }) Text(path, s => { if (f.Reputation == "" && s.Any(char.IsLetter) && !s.Any(char.IsDigit) && !s.Contains("Reference")) f.Reputation = s; });
+        // a figure: FM's own pages have the word for it from a table
+        a.Num(p, "NonPlayerDisplayableReputation", n => { if (StaffCardPlan.Standing(n) is > 0 and var id) try { f.Reputation = Dump.Plain(Fm.Text(new SI.Translation.TranslationID { GameID = id }.GetTranslatedString() ?? "")); } catch { } });
         Text("CoachingBadges.CoachingQualificationBadgeString", s => f.Badge = s); Text("Personality", s => f.Personality = s); Text("MediaHandling", s => f.Media = s);
         Text("PreferredFormationString", s => f.Formation = s); Text("MostLikelyTacticalStyle", s => f.Style = s);
         a.List(p, "TendenciesTendsTo", rows => { f.Tends.Clear(); foreach (var r in rows) a.Text(r, "DisplayString", s => { if (s != "" && !f.Tends.Contains(s)) f.Tends.Add(s); }); }, most: 6);

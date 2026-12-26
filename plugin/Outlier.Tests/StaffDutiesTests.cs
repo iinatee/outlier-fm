@@ -221,13 +221,25 @@ public class StaffDutiesTests
     {
         foreach (int own in new[] { 0, 1, 7, 12 }) foreach (int areas in new[] { 0, 2, 9 })
         {
-            var card = StaffCardPlan.Card(Facts(own, areas)); Assert.Equal(StaffCardPlan.W, card.W); Assert.True(card.H <= 520, $"{card.H}"); Within(card);
+            var card = StaffCardPlan.Card(Facts(own, areas)); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.Equal(StaffCardPlan.W, card.W); Assert.True(card.H <= 520, $"{card.H}"); Within(card);
         }
         // little known: nothing stands there for it, and nothing breaks
         var few = StaffCardPlan.Card(new StaffFacts { P = new Named("Al Ba"), Mental = Attrs(5) }); Within(few); var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(few);
         Assert.DoesNotContain(words, w => w.Contains("Until") || w is "PREFERRED JOBS" or "Reputation" or "TENDENCIES" or "()"); Assert.False(new StaffFacts().Any); Assert.True(new StaffFacts { Mental = Attrs(1) }.Any);
         void Within(Bx b) { foreach (var k in b.Kids ?? new()) { Assert.True(k.X >= 0 && k.Y >= 0 && k.X + k.W <= b.W + 2.5f && k.Y + k.H <= b.H + 2.5f, $"{k.Text ?? "a box"} at {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}"); if (!string.IsNullOrEmpty(k.Text)) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) * (k.Narrow ? 0.81f : 0.92f) <= k.W + 1.5f, $"\"{k.Text}\" in {k.W}"); Within(k); } }
     }
+
+    // 0.39.1: the button was about an earlier answer of FM's, and the second change waited for FM
+    [Fact]
+    public void AResponsibilityIsFoundInALaterAnswer()
+    {
+        var kept = new Plan.Kept(); var was = Look(); kept.Take(was.Areas, was.Staff); var now = Look(); kept.Take(now.Areas, now.Staff);
+        foreach (var d in was.Areas.SelectMany(a => a.All)) { var x = Plan.Now(now.Areas, d); Assert.NotNull(x); Assert.NotSame(d, x); Assert.Equal((d.Name, d.Slot, d.Who.Name), (x.Name, x.Slot, x.Who.Name)); }
+        Assert.Null(Plan.Now(now.Areas, new Duty()));
+    }
+
+    [Fact]
+    public void AReputationHasFmsWord() => Assert.Equal(new[] { -1, -1, 27110, 27110, 27111, 27112, 27114, 27114, 27115, -1 }, new[] { double.NaN, 0, 1, 3249, 3250, 5999, 8000, 8999, 10000, 10001 }.Select(StaffCardPlan.Standing));
 
     // The job they have, by its name: which attributes are shown and which are lit goes by it
     [Fact]

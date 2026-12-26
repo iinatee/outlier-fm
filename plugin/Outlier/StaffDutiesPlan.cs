@@ -65,6 +65,9 @@ internal static class StaffDutiesPlan
     internal static string KeyOf(string name, string id) => name + "|" + id;
     internal static string IdOf((int Kind, int No) r) => r.Kind < 0 ? "" : $"{r.Kind}.{r.No}";
 
+    // The same responsibility in what FM said last
+    internal static Duty Now(List<DutyArea> areas, Duty d) => d.Slot == "" ? null : areas.SelectMany(a => a.All).FirstOrDefault(x => x.Slot == d.Slot);
+
     // It is p's from now on, before FM says so
     internal static void Give(Duty d, DutyPerson p, List<DutyPerson> staff)
     {
