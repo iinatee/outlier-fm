@@ -26,13 +26,13 @@ internal static class Loader
         public readonly IStyle[] Lines = new IStyle[LoaderPlan.Passes];
         public readonly float[] Drawn = new float[LoaderPlan.Passes];
         public readonly List<object> Keep = new();
-        public float K, Show = -1f, RingAt = -1f, X = float.NaN, Y, In, Look, Off = -1f;
+        public float K, Come, Show = -1f, RingAt = -1f, X = float.NaN, Y, In, Look, Off = -1f;
         public bool On;
     }
 
     private static readonly List<One> All = new();
     private static readonly List<(VisualElement Screen, float Until)> Screens = new();
-    private static float _clock, _drawnAt = -1f, _lastOn = -10f;
+    private static float _clock, _lastOn = -10f;
     private static int _notes;
 
     // The move, width units wide, as parent's last child. now: a loading screen, no delay.
@@ -48,7 +48,7 @@ internal static class Loader
         bool goesOn = t - _lastOn < 0.5f;
         if (!goesOn && All.Count == 0) _clock = 0f;
         o.In = goesOn ? t - FadeFor : now ? t : t + Delay;
-        o.SBox.opacity = goesOn ? 1f : 0f;
+        o.Come = goesOn ? 1f : 0f; o.SBox.opacity = o.Come;
 
         var pitch = Part(box, 0, 0, width, LoaderPlan.H * k);
         KeyFindings.Paint(pitch, (p, _) => Pitch(p, k), o.Keep);
@@ -140,9 +140,8 @@ internal static class Loader
     {
         for (int i = Screens.Count - 1; i >= 0; i--)
             if (now > Screens[i].Until || Screens[i].Screen.panel != null && Fill(Screens[i].Screen)) Screens.RemoveAt(i);
-        if (All.Count == 0 || now - _drawnAt < 0.01f) return;
-        _clock = LoaderPlan.Step(_clock, now - _drawnAt);
-        _drawnAt = now;
+        if (All.Count == 0) return;
+        _clock = LoaderPlan.Step(_clock, Beat.Step);
         var a = LoaderPlan.Of(_clock);
         for (int i = All.Count - 1; i >= 0; i--)
         {
@@ -165,7 +164,7 @@ internal static class Loader
             if (!o.On) continue;
             _lastOn = now;
             if (now < o.In) continue;
-            if (o.Show < 0f || now - o.In < FadeFor + 0.1f) o.SBox.opacity = Mathf.Clamp01((now - o.In) / FadeFor);
+            if (o.Come < 1f) { o.Come = Mathf.Min(1f, o.Come + Beat.Step / FadeFor); o.SBox.opacity = o.Come; }
             Draw(o, a);
         }
     }

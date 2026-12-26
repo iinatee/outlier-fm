@@ -44,9 +44,12 @@ internal static class PrefHelp
     // The mouse has moved since the caller last asked: where it is (PrefPage, for the Outlier tab's own line)
     internal static bool Moved(ref int seen, out Vector2 at) { at = _mouse; bool now = seen != _moves; seen = _moves; return now; }
 
+    // The row that is lit comes and goes: in every frame
+    internal static bool Moving { get { foreach (var g in Rows) if (!g.On || g.K < 1) return true; return false; } }
+    internal static void Between() { try { Light(); } catch (Exception e) { Dark(); Fault(e, ++_faults >= 3); } }
+
     internal static void Tick()
     {
-        try { Light(); } catch (Exception e) { Dark(); Fault(e, ++_faults >= 3); }
         if (_off || _at == null || _was != null && _was.Pointer == _at.Pointer) return;
         try
         {
@@ -91,7 +94,7 @@ internal static class PrefHelp
     {
         if (Rows.Count == 0) return;
         if (_panel?.panel == null) { Dark(); return; }
-        float step = Fade.Enabled ? Time.unscaledDeltaTime / For : 1;
+        float step = Fade.Enabled ? Beat.Step / For : 1;
         for (int i = Rows.Count - 1; i >= 0; i--)
         {
             var g = Rows[i]; float k = Mathf.Clamp01(g.K + (g.On ? step : -step));

@@ -73,5 +73,40 @@ public class FrameRuleTests
         var own = new[] { "Beat.cs", "FrameRate.cs" };
         Assert.Empty(Directory.GetFiles(dir, "*.cs").Where(f => !own.Contains(Path.GetFileName(f)) && File.ReadAllText(f).Contains("Time.frameCount")).Select(Path.GetFileName));
     }
+
+    // A pop-up that takes FM 100 ms to build is not a third of a second of what moves behind it
+    [Fact]
+    public void What_moves_goes_on_from_where_it_was_after_a_long_frame()
+    {
+        var c = new FrameRule.Clock(); for (int i = 0; i < 9; i++) c.Frame(1f / 180);
+        Assert.Equal(0.05, c.At, 4); Assert.Equal(1f / 180, c.Step);
+        c.Frame(0.4f); Assert.Equal(0.05 + 1 / 30.0, c.At, 4);
+        c.Frame(float.NaN); c.Frame(-1); Assert.Equal(0, c.Step); Assert.Equal(0.05 + 1 / 30.0, c.At, 4);
+    }
+    // The time of day in a float has steps of 2 ms after five hours; a frame at 180 takes 5.6
+    [Fact]
+    public void Its_steps_are_as_even_after_hours_as_at_the_start()
+    {
+        var c = new FrameRule.Clock(); for (int i = 0; i < 5 * 3600 * 30; i++) c.Frame(1f / 30);
+        double at = c.At; c.Frame(1f / 180); Assert.True(at > 17000); Assert.Equal(1 / 180.0, c.At - at, 6);
+    }
+    [Fact]
+    public void An_uneven_movement_names_its_longest_frame()
+    {
+        var e = new FrameRule.Even(); Assert.False(e.Frame(true, 0.3f, 9)); Assert.True(e.On);      // the frame before it began
+        for (int i = 0; i < 20; i++) e.Frame(true, 1f / 180, 0.1);
+        Assert.False(e.Uneven); Assert.True(e.Frame(true, 0.04f, 7)); Assert.False(e.Frame(false, 1f / 180, 0.1));
+        Assert.False(e.On); Assert.True(e.Uneven); Assert.Equal(1, e.Long); Assert.Equal(22, e.Frames); Assert.Equal(7, e.Own); Assert.Equal(0.04f, e.Worst);
+        e.Frame(true, 0.3f, 9); for (int i = 0; i < 5; i++) e.Frame(true, 1f / 60, 0.1); e.Frame(false, 1f / 60, 0.1); Assert.False(e.Uneven);
+    }
+    // A step that is only in the frames between two beats is missing in every third frame at 180, and at 60 never comes
+    [Fact]
+    public void What_has_no_step_of_its_own_in_a_beat_is_moved_in_both()
+    {
+        string probe = File.ReadAllText(Path.Combine(Path.GetDirectoryName(Here())!, "..", "Outlier", "Probe.cs"));
+        int between = probe.IndexOf("public static void Between()"), tick = probe.IndexOf("public static void Tick()");
+        Assert.True(tick > 0 && between > tick);
+        Assert.Contains("        Moves(t);", probe[tick..between]); Assert.Contains("        Moves(t);", probe[between..]);
+    }
     private static string Here([System.Runtime.CompilerServices.CallerFilePath] string f = "") => f;
 }

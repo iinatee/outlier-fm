@@ -9,6 +9,7 @@ internal static class Beat
 {
     internal static bool On;                  // from the first time Outlier sets a rate. Until then every frame is a beat
     private static readonly FrameRule.Pace _pace = new();
+    private static readonly FrameRule.Clock _clock = new();
     private static int _seen = -1, _count;
     private static bool _is, _wake;
     private static float _delta;
@@ -19,6 +20,11 @@ internal static class Beat
     // followed by a beat, so asking whether FM is busy goes by Time.unscaledDeltaTime as before.)
     internal static float Delta { get { Look(); return _delta; } }
 
+    // For what moves, in every frame: a clock without jumps, and how far it went in this frame. Only for movement: it falls behind the time of day with
+    // every long frame, so a moment noted from one is never compared with the other.
+    internal static double Clock { get { Look(); return _clock.At; } }
+    internal static float Step { get { Look(); return _clock.Step; } }
+
     // FM has opened something: the next frame is a beat, however short ago the last one was, so that nothing is seen as FM first drew it for longer
     // than before
     internal static void Wake() => _wake = true;
@@ -28,7 +34,7 @@ internal static class Beat
         int f = Time.frameCount;
         if (f == _seen) return;
         _seen = f;
-        float dt = Time.unscaledDeltaTime;
+        float dt = Time.unscaledDeltaTime; _clock.Frame(dt);
         if (On) { _is = _pace.Frame(dt, _wake); if (_is) _delta = _pace.Took; } else { _is = true; _delta = dt; }
         if (!_is) return;
         _wake = false; _count++;

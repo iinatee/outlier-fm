@@ -153,14 +153,45 @@ internal static class Probe
         Run("mload", PMload, t);
         Run("fade", PFade, t);
         Run("hometurn", PHomeTurn, t);     // after 0.37, right after the fades: is Home in sight yet?
+        Moves(t);
         Run("loader", PLoader, t);   // 0.10.18: the passing move while something loads
         Run("ltdiag", PLtDiag, t);
         Run("dump", PDump, t);
         Run("release", PRelease, t);
     }
 
-    private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(t), BHover = t => Hover.Between(t),
-        BDay = t => MatchDay.Between(t), BTip = t => Tip.Between(t), BStart = t => StartScreen.Between(t), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen();
+    private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(), BHover = t => Hover.Between(),
+        BDay = t => MatchDay.Between(), BTip = t => Tip.Between(), BStart = t => StartScreen.Between(), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen(),
+        BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between();
+
+    // What moves whatever its page does: in every frame, a beat or not. A page that lies under a pop-up isn't looked at in each beat, and its tiles
+    // stood still in every third frame for it.
+    private static void Moves(float t)
+    {
+        if (ClubView.Moving) Run("pages", BPages, t);
+        if (MatchNow.Turning) Run("matchnow", BTurns, t);
+        if (MatchGround.Moving) Run("matchnow", BGround, t);
+        if (PrefHelp.Moving) Run("prefs", BLit, t);
+        if (MatchLoadFade.Moving) Run("mload", BMload, t);
+        Watched();
+    }
+
+    // Something is on its way that will be over in a moment
+    internal static bool Fading => Fade.Moving || HomeTurn.Moving || ClubView.Moving || ContinueCard.Moving || TileRows.Moving || Hover.Moving || Tip.Moving || CardCancel.Moving
+        || PitchPlaces.Moving || MatchDay.Moving || MatchNow.Turning || MatchNow.Growing || MatchGround.Moving;
+
+    // For the log: a movement that did not go evenly, and whose the long frame was. A frame's length is known in the next one
+    private static readonly FrameRule.Even _even = new();
+    private static int _unevenNotes;
+    private static void Watched()
+    {
+        bool moves = Fading;
+        if (!moves && !_even.On) return;
+        if (_even.Frame(moves, Time.unscaledDeltaTime, _lastPluginMs)) _evenParts = Top(PrevParts);
+        if (_even.On || !_even.Uneven || _unevenNotes++ >= 40) return;
+        Out.Line($"moves: {_even.Frames} frames in {_even.Took * 1000:0} ms, {_even.Long} long, the longest {_even.Worst * 1000:0} ms, Outlier {_even.Own:0.0} ms of it ({_evenParts})");
+    }
+    private static string _evenParts = "";
 
     // After 0.33: a frame between two beats (Beat). What is moving goes on, so that it is as smooth as the monitor allows; everything else waits
     // for the beat. Each asks nothing of the game while nothing of its own moves.
@@ -170,7 +201,7 @@ internal static class Probe
         float t = Time.realtimeSinceStartup;
         if (Fade.Moving) Run("fade", BFade, t);
         if (HomeTurn.Moving) Run("hometurn", BHomeTurn, t);
-        if (ClubView.Moving) Run("pages", BPages, t);
+        Moves(t);
         if (ContinueCard.Moving) Run("continue", BContinue, t);
         if (ProcTime.Moving) Run("proctime", BProc, t);
         if (TileRows.Moving) Run("sections", BTiles, t);

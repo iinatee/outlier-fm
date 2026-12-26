@@ -118,7 +118,7 @@ internal static class MatchDay
     {
         public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
         public ClubView View; public int Which; public bool Home = true, Shown, Known, After, Framed, Light;      // Framed: its panels stand; Light: what was pressed is to be seen at once
-        public float From, W, H, Top, K = 1, NextLook, DrawnAt, FadeFrom = -1f, Up = -1f, GroupTill, TurnTill; public int Built = -1, Asked;
+        public float From, W, H, Top, K = 1, NextLook, DrawnAt, Up = -1f, GroupTill, TurnTill; public double FadeFrom = -1; public int Built = -1, Asked;
         public Press Do; public TextElement Title; public float TitleAt;
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
@@ -220,7 +220,7 @@ internal static class MatchDay
     }
 
     internal static bool Moving => _p is { FadeFrom: >= 0 } && Fade.Enabled;
-    internal static void Between(float now) => _p.Host.style.opacity = Mathf.Clamp01((now - _p.FadeFrom) / FadeIn);      // its end is for the next beat
+    internal static void Between() => _p.Host.style.opacity = Mathf.Clamp01((float)((Beat.Clock - _p.FadeFrom) / FadeIn));      // its end is for the next beat
 
     private static void Live(Page p, float now)
     {
@@ -962,7 +962,7 @@ internal static class MatchDay
         if (p.Built != g.Version && !p.View.Busy) { p.Built = g.Version; p.View.Show(TeamGapsPlan.Page(g.F, p.W, p.H).Zoom(p.K)); }
         bool done = p.View.Pump(p.Shown ? 3 : 12); Faded(p, now);
         if (!done || p.Shown || p.Built < 0) return;
-        p.Shown = true; p.FadeFrom = now; _faults = 0; Note($"{Called[Gaps]}: shown {(now - p.From) * 1000:0} ms after FM's, {p.View.Made} elements");
+        p.Shown = true; p.FadeFrom = Beat.Clock; _faults = 0; Note($"{Called[Gaps]}: shown {(now - p.From) * 1000:0} ms after FM's, {p.View.Made} elements");
     }
     private static void Chosen(Page p, string what)
     {
@@ -1260,15 +1260,15 @@ internal static class MatchDay
         bool done = p.View.Pump(!p.Shown ? 12 : p.Speaks ? 3 : 1.5);
         Faded(p, now);
         if (!done || p.Shown || p.Built < 0) return;
-        p.Shown = true; if (!p.Speaks) p.FadeFrom = now; _faults = 0;
+        p.Shown = true; if (!p.Speaks) p.FadeFrom = Beat.Clock; _faults = 0;
         if (_notes < 40) Note($"{Called[p.Which]}: shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.Missing + ")")}");
     }
 
     private static void Faded(Page p, float now)
     {
         if (p.FadeFrom < 0) return;
-        float k = Fade.Enabled ? Mathf.Clamp01((now - p.FadeFrom) / FadeIn) : 1;
-        p.Host.style.opacity = k; if (k >= 1) p.FadeFrom = -1f;
+        float k = Fade.Enabled ? Mathf.Clamp01((float)((Beat.Clock - p.FadeFrom) / FadeIn)) : 1;
+        p.Host.style.opacity = k; if (k >= 1) p.FadeFrom = -1;
     }
 
     // FM's own words in the box

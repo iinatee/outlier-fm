@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: what moves behind a pop-up (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "All animations/transitions should be smoother - things happening behind a pop up seem to stutter." Found by reading the code; 0.38's log had no line for it, so which of these was seen is not known.
+
+- **Movement jumped when FM built a pop-up.** Most fades and the loading move went by the time of day. FM's frame that builds a pop-up takes 100 ms or more, most of a fade. What moves now goes by a clock of its own (`Beat.Clock`, `FrameRule.Clock`) that counts such a frame as two at most.
+- **Steps were uneven at high rates**: that time was read whenever Outlier's turn came in a frame, and gets coarser the longer FM is open. The new clock goes by each frame's own length.
+- **A page under a pop-up missed every third frame at 180**: its tiles got no step in the frames where Outlier does its reading. They do now (`Probe.Moves`).
+- **Tactics opening in a match** had no step in those frames either: uneven at 90 and up, and at 60 none at all, so the press ran into its 1 s limit.
+- **Every frame now, not 60 a second**: the match background coming on, the lit row in Preferences (which also took three times as long at 180), the match loading box. The loading move ran at half the rate.
+- Outlier clears its memory after a fade, not in the middle of one (`GcPace`), up to 2 MB.
+- Not changed: when FM itself works, as for 0.2 s on a Continue press, nothing on the screen can move.
+- Log: "moves:" for each movement with a long frame, how long, and how much of it was Outlier's.
+
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
