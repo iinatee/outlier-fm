@@ -331,7 +331,7 @@ internal sealed class ClubView
         if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
             e.pickingMode = PickingMode.Ignore;
-            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, b.Icon.Staff ? "FM's staff card isn't available here." : "FM's player card isn't available here."), kept: true, staff: b.Icon.Staff);
+            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
             if (i != null) t.Icons.Add(i);
             if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
         }
@@ -339,7 +339,7 @@ internal sealed class ClubView
         if (b.Tip != null && !icon)
         {
             var info = Says(b, "", null);
-            if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Rest = ""; }
+            if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Aside = b.Aside; info.Rest = ""; }
             if (b.From != null) GlowOf(t, b).Of(info, b.From);
             Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
             t.Tips.Add(e);

@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Staff Responsibilities after the 0.38 test (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "Better, design a staff outlier pop up. It not being available is fine."; "Staff is missing an icon. Change works but takes a split second to update - should be instant."
+
+- **A pop-up of our own for staff** (`StaffCard`, `StaffCardPlan`; drawing `staff-responsibilities/popup-v1`) at the hover icons in Overview, in the style of the player's: who they are, club and contract; attributes with the key ones for their job lit; reputation, qualification, personality, media handling; preferred jobs; tendencies and style of play where there is room; what they are responsible for. It takes the place of FM's card, whose heading said "Unknown Template": that template comes only with FM's staff tables. FM is asked when the mouse first comes to an icon. Nothing comes up before it has answered, and there is no icon for one it knows nothing of. From the list it opens beside the list (`Bx.Aside`).
+- **Change shows at once** (`StaffDuties.Guess`, `StaffDutiesPlan.Give`): who is chosen in FM's list has it on the page in the same frame, with both counts. Until now FM was asked first, 120 ms after the list had closed, and answered 50 to 80 ms later. It is still asked and what it says stands in the end. In Delegation the split of an area is asked for 40 ms after a click.
+- **The Staff icon** is drawn here, two people: FM's class `game-concepts-staff_small` has no picture.
+- Log: "staffduties: ... shown as changed N ms after the choice"; "staffcard: known after N ms".
+
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
