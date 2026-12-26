@@ -31,10 +31,10 @@ internal static class MatchGround
         try
         {
             if (!Settings.On("MatchGround") || root?.panel == null) { End(); return; }
-            if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.worldBound is { width: > 100 } all) _whole = all; Stands(root); if (!_had) Own(home, now);
+            if (_born < MatchMode.EndedAt) Forget(); if (_since < 0) _since = _born = now; if (root.panel.visualTree.worldBound is { width: > 100 } all) _whole = all; Stands(root); Laid(root, now); if (!_had) Own(home, now);
             if (!shown) { _was = false; if (!under && MatchMode.Live) HighlightAt = now; Seen(false); if (!_had && _empty < Most) Highlight(root, under || replay || !MatchMode.Live, f, now); else if (_had) Goal(root, under || replay || !MatchMode.Live, f, now); return; }
             if (!_was) { _was = true; _tried = false; _on = -1; _from = !_had && _own == null ? -1 : now - _lentAt < 1 ? now - 1 : now; }      // it stood behind the page just before: no coming on
-            bool any = _had || _own != null; if (any && _from < 0) _from = now; Seen(any && !under); if (any && _at != null) { float on = Math.Clamp((now - _from) / 0.4f, 0, 1); if (_at.style.opacity.value != on) _at.style.opacity = on; }
+            bool any = _had || _own != null; if (any && _from < 0) _from = now; Seen(any && !under); if (any && _at != null) { float on = Math.Clamp((now - _from) / 0.4f, 0, 1); if (_at.style.opacity.value != on) _at.style.opacity = on; if (_top != null && _top.style.opacity.value != on) _top.style.opacity = on; }
         }
         catch (Exception e) { _off = true; Note($"off for this session: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { End(); } catch { } }
     }
@@ -42,7 +42,7 @@ internal static class MatchGround
     internal static bool Page => _was;
     // When a highlight last had it (HighlightPace)
     internal static float HighlightAt { get; private set; } = -1000;
-    private static void Seen(bool on) { if (_at == null) return; var d = on ? DisplayStyle.Flex : DisplayStyle.None; if (_at.style.display.value != d) _at.style.display = d; }
+    private static void Seen(bool on) { if (_at == null) return; var d = on ? DisplayStyle.Flex : DisplayStyle.None; if (_at.style.display.value != d) _at.style.display = d; if (_top != null && _top.style.display.value != d) _top.style.display = d; }
 
     // Ours, in the colours the home side plays in: they come some frames after the page, and where FM doesn't say them it is drawn without after a second
     private static void Own(NowSide home, float now)
@@ -111,22 +111,39 @@ internal static class MatchGround
     {
         // Another shape than the screen's, by a few dots: with it Unity forgets where the camera was the frame before, for this picture and for FM's own after it, so that neither is
         // smeared by the way between the two places
-        var all = root.worldBound; var (w, h) = StartKeep.Size(all.width, all.height); if (from != null) w -= 32;
+        var all = _whole.width > 100 ? _whole : root.worldBound; var (w, h) = StartKeep.Size(all.width, all.height); if (from != null) w -= 32;
         var to = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { name = from != null ? "olr-match-ground" : "olr-start-shot", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-        BlackBox.Made(Part); var was = _cam.targetTexture; float began = Time.realtimeSinceStartup;
+        BlackBox.Made(Part); var was = _cam.targetTexture; float began = Time.realtimeSinceStartup; string fans = "";
         try
         {
             if (was != null && from == null) Graphics.Blit(was, to);
-            else if (from is not { } s) try { _cam.targetTexture = to; _cam.Render(); } finally { _cam.targetTexture = was; }
+            else if (from is not { } s) try { fans = Fans(); _cam.targetTexture = to; _cam.Render(); } finally { _cam.targetTexture = was; }
             else
             {
                 var t = _cam.transform; Vector3 at = t.position; Quaternion turn = t.rotation; float lens = _cam.fieldOfView, focal = _cam.focalLength; bool real = _cam.usePhysicalProperties;
-                try { _cam.usePhysicalProperties = false; _cam.fieldOfView = s.Lens; var eye = new Vector3(s.X, s.Y, s.Z); t.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(s.ToX, s.ToY, s.ToZ) - eye, Vector3.up)); _cam.targetTexture = to; _cam.Render(); }
+                try { _cam.usePhysicalProperties = false; _cam.fieldOfView = s.Lens; var eye = new Vector3(s.X, s.Y, s.Z); t.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(s.ToX, s.ToY, s.ToZ) - eye, Vector3.up)); fans = Fans(); _cam.targetTexture = to; _cam.Render(); }
                 finally { _cam.targetTexture = was; t.SetPositionAndRotation(at, turn); _cam.fieldOfView = lens; if (real) { _cam.usePhysicalProperties = true; _cam.focalLength = focal; } }
             }
         }
         catch { Free(to); throw; }
-        how = $"{w} x {h}, in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms{(was != null && from == null ? ", copied from FM's own" : "")}"; return to;
+        how = $"{w} x {h}, in {(Time.realtimeSinceStartup - began) * 1000:0.0} ms{(was != null && from == null ? ", copied from FM's own" : "")}{fans}"; return to;
+    }
+
+    // The crowd isn't part of the stadium: FM works out who is in view and hands them to the camera anew in every frame, after all of ours has run (CrowdController.LateUpdate),
+    // so a picture taken here had empty stands (Nathan 26 Dec 2026, of 0.37: "Where are the fans?"). It is asked for them now, for where the camera stands now; twice, because
+    // what it works out the first time is only drawn by the second. The time it is told is none, so nobody moves
+    private static string Fans()
+    {
+        try
+        {
+            foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None))
+            {
+                var c = g.m_crowdController; if (c == null || !c.isActiveAndEnabled) continue; if (c.m_isBuilding) return ", the fans aren't in yet"; if (c.m_emptyStands) return ", played without fans";
+                if (c.m_crowdRender is not { } r) return ", nobody draws the fans"; r.Update(0); r.Update(0); return ", with the fans";
+            }
+            return ", no fans found";
+        }
+        catch (Exception e) { return ", fans: " + Hover.FirstLine(e.Message); }
     }
 
     // Over the halfway line of FM's stadium; without one that can be read FM's own view
@@ -160,12 +177,39 @@ internal static class MatchGround
         finally { RenderTexture.active = before; RenderTexture.ReleaseTemporary(small); if (t != null) UnityEngine.Object.Destroy(t); }
     }
     private static void Stands(VisualElement root) { if (_at == null || _at.panel == null || _at.hierarchy.parent?.Pointer != root.Pointer) { _at?.RemoveFromHierarchy(); Mount(root); } }
-    private static void Shows() { _round++; if (_at != null) Shows(_at); }
+    private static void Shows() { _round++; if (_at != null) Shows(_at.hierarchy[0]); if (_top != null) Shows(_top.hierarchy[0]); }
     private static void Shows(VisualElement e) { if (_had) e.style.backgroundImage = new StyleBackground(Background.FromRenderTexture(_pic)); else if (_own != null) e.style.backgroundImage = new StyleBackground(Background.FromTexture2D(_own)); e.MarkDirtyRepaint(); }
-    private static void Mount(VisualElement root)
+    private static void Mount(VisualElement root) { _at = Pane("olr-match-ground"); root.hierarchy.Insert(0, _at); _laid = default; Shows(); if (_had || _own != null) _from = Time.realtimeSinceStartup; }
+    // A window on the picture, which lies behind it as large as the screen
+    private static VisualElement Pane(string name)
     {
-        _at = new VisualElement { name = "olr-match-ground", pickingMode = PickingMode.Ignore }; var s = _at.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; s.display = DisplayStyle.None; s.opacity = 0;
-        Lit(s); root.hierarchy.Insert(0, _at); Shows(); if (_had || _own != null) _from = Time.realtimeSinceStartup;
+        VisualElement Layer(string n) { var e = new VisualElement { name = n, pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; return e; }
+        var at = Layer(name); at.style.overflow = Overflow.Hidden; at.style.display = DisplayStyle.None; at.style.opacity = 0; var still = Layer(name + "-still"); Lit(still.style); at.hierarchy.Add(still); return at;
+    }
+    // FM's match page begins under its bar, some 74 units down, and what is above it was black: a strip across the top of the stadium (Nathan 26 Dec 2026, of 0.37: "I don't
+    // understand the strip at the top?"). The picture reaches to the top of the screen. Where FM's bar lies over the page it simply begins higher; where it doesn't, or something on
+    // the way up would cut it off, the piece above the page stands in the bar itself, under its buttons
+    private static VisualElement _top, _band; private static (Rect Root, Rect Whole, IntPtr Band) _laid; private static float _look;
+    private static void Laid(VisualElement root, float now)
+    {
+        var r = root.worldBound; if (!(r.width > 100) || !(_whole.width > 100)) return;
+        if ((_band?.panel == null || !_band.areAncestorsAndSelfDisplayed) && now >= _look) { _look = now + 0.25f; _band = MatchLift.Seen(root.panel.visualTree); }
+        var now_ = (r, _whole, _band?.Pointer ?? IntPtr.Zero); if (_laid == now_) return; _laid = now_; _top?.RemoveFromHierarchy(); _top = null;
+        float up = r.y - _whole.y; bool over = false; if (up > 1 && _band != null) { over = Over(_band, root) && MatchLift.Cut(root, _whole.y) == null && !root.ShouldClip(); }
+        void Put(VisualElement pane, Rect at, Vector2 from)
+        {
+            var s = pane.style; s.left = at.x - from.x; s.top = at.y - from.y; s.width = at.width; s.height = at.height; var i = pane.hierarchy[0].style; i.left = _whole.x - at.x; i.top = _whole.y - at.y; i.width = _whole.width; i.height = _whole.height;
+        }
+        Put(_at, over ? _whole : r, r.position); if (!over && up > 1 && _band != null) { _top = Pane("olr-match-ground-top"); _band.hierarchy.Insert(0, _top); Put(_top, new Rect(_whole.x, _whole.y, _whole.width, up), _band.worldBound.position); Shows(_top.hierarchy[0]); _top.style.display = _at.style.display; _top.style.opacity = _at.style.opacity; }
+        if (_lays++ < 6) Note($"it lies {(over ? "behind the whole screen" : _top != null ? "behind the page and, apart, behind the bar" : "behind the page")}: the page begins at {r.y:0}, the screen is {_whole.width:0} x {_whole.height:0}");
+    }
+    private static int _lays;
+    // Is a drawn after b?
+    private static bool Over(VisualElement a, VisualElement b)
+    {
+        var line = new System.Collections.Generic.List<VisualElement>(); for (var e = b; e != null; e = e.hierarchy.parent) line.Add(e);
+        for (var e = a; e.hierarchy.parent is { } up; e = up) { int k = line.FindIndex(q => q.Pointer == up.Pointer); if (k == 0) return true; if (k > 0) return up.hierarchy.IndexOf(e) > up.hierarchy.IndexOf(line[k - 1]); }
+        return false;
     }
     private static void Lit(IStyle s) { s.unityBackgroundImageTintColor = new Color(0.92f, 0.92f, 0.92f, 1); s.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover); }
 
@@ -208,7 +252,7 @@ internal static class MatchGround
     }
 
     // The page is gone, at the break or for good: what was drawn waits for it to come back
-    internal static void Rest() { _at?.RemoveFromHierarchy(); _at = null; _cam = null; _was = _tried = false; _on = -1; _find = -1000; }
+    internal static void Rest() { _at?.RemoveFromHierarchy(); _top?.RemoveFromHierarchy(); _at = _top = _band = null; _laid = default; _look = 0; _cam = null; _was = _tried = false; _on = -1; _find = -1000; }
     // The match is over
     internal static void End() { Rest(); Forget(); _told = false; _tries = 0; _by = ""; _none = -1; }
     private static void Forget()

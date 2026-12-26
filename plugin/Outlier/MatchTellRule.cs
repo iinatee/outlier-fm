@@ -10,6 +10,15 @@ internal static class MatchTellRule
 {
     internal const int RoleWith = 4, RoleWithout = 5, Instructions = 6, Off = 7, Shout = 8, Tweak = 9;
 
+// What shows that FM took a shout or a tweak: an answer that is another one than before the press, or a shout of that name where there was no answer before. null: nothing
+    internal static string Proof(string what, string pick, IReadOnlyDictionary<string, string> was, IReadOnlyDictionary<string, string> now)
+    {
+        foreach (var (k, v) in now)
+            if (was != null && was.TryGetValue(k, out string before)) { if (before != v) return $"{k} went from {(before == "" ? "nothing" : before)} to {(v == "" ? "nothing" : v)}"; }
+            else if (what == "shout" && pick != "" && k.EndsWith(".Title", StringComparison.Ordinal) && v.Equals(pick, StringComparison.OrdinalIgnoreCase)) return $"{k} is {v}";
+        return null;
+    }
+
     internal static int[] Kinds(int[] types, Func<int, List<string>> under, List<string> bench)
     {
         var t = (int[])types.Clone(); int at = Array.IndexOf(t, Instructions); if (at < 0) return t;

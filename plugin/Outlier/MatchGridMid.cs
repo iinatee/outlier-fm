@@ -73,8 +73,8 @@ internal static partial class MatchGrid
         {
             var (k, name) = Figure[i]; var how = NowRule.Stats[k].How; double a = n.Home.S[k] > 0 ? n.Home.S[k] : 0, b = n.Away.S[k] > 0 ? n.Away.S[k] : 0; bool said = !double.IsNaN(n.Home.S[k] + n.Away.S[k]); float bx = 12 + (two ? i / 5 * (cw + 28) : 0), by = HeadH + (two ? i % 5 : i) * rh, ty = by + Math.Max(0, (rh - 24) / 2) - 1, line = ty + 20;
             T(t, bx, ty, 44, said ? NowRule.Write(a, how) : "", 13.5f, a >= b ? White : Soft).Live = "x" + i; T(t, bx + 37, ty, cw - 74, name, 13, Soft, false, 0); T(t, bx + cw - 44, ty, 44, said ? NowRule.Write(b, how) : "", 13.5f, b >= a ? White : Soft, false, 1).Live = "y" + i;
-            double sum = a + b; float q = sum > 0 ? (float)(a / sum) * (cw - 3) : (cw - 3) / 2;
-            t.Add(new Bx { X = bx, Y = line, W = q, H = 3, Fill = sum > 0 ? Tint(n, true) : Rule, Live = "a" + i }); t.Add(new Bx { X = bx + q + 3, Y = line, W = cw - 3 - q, H = 3, Fill = sum > 0 ? Tint(n, false) : Rule, Live = "b" + i });
+            double sum = a + b; float q = sum > 0 ? (float)(a / sum) * (cw - 3) : cw / 2;      // one quiet line while neither has any
+            t.Add(new Bx { X = bx, Y = line, W = q, H = 3, Fill = sum > 0 ? Tint(n, true) : Rule, Live = "a" + i }); float gap = sum > 0 ? 3 : 0; t.Add(new Bx { X = bx + q + gap, Y = line, W = cw - gap - q, H = 3, Fill = sum > 0 ? Tint(n, false) : Rule, Live = "b" + i });
         }
     }
 
@@ -103,18 +103,20 @@ internal static partial class MatchGrid
     private static Bx Full(StageFacts f, float w, float h)
     {
         var (x, y, a, b) = StatsAt(w, h, f.Grid.Full); float to = StatsAt(w, h, 1).H; var n = f.Now; var page = new Bx { W = w, H = h }; var t = Panel(page, "full", x, y, a, b, "Match stats"); t.FillA = 1; t.Clip = true; t.Do = "stats:small"; float iw = a - 2, ih = to - 2; Shut(t, a - 33, 4, "stats:small", 24);
-        // whose figures stand on which side
-        const float names = 34, head = 24, pad = 16; Crest(t, pad, HeadH + names / 2, 20, n.Home.Team); Club(t, pad + 28, HeadH + names / 2, iw / 2 - pad - 40, n.Home.Team, 15, White); Crest(t, iw - pad - 20, HeadH + names / 2, 20, n.Away.Team); Club(t, iw / 2 + 12, HeadH + names / 2, iw / 2 - pad - 40, n.Away.Team, 15, White, 1);
-        int rows = Every.Sum(g => g.L.Length), k = 0; float rh = (ih - HeadH - names - Every.Length * head - 8) / rows, at = HeadH + names, bw = iw - 2 * pad;
+        // whose figures stand on which side. Of each figure one line: its name in the middle, each side's share of it from there outwards, the numbers at the ends, and
+        // no bar while neither has any (Nathan 26 Dec 2026, of 0.37: "I'd like it cleaner")
+        const float names = 40, head = 26, pad = 16, num = 48, mid = 164; Crest(t, pad, HeadH + names / 2, 22, n.Home.Team); Club(t, pad + 30, HeadH + names / 2, iw / 2 - pad - 42, n.Home.Team, 15, White); Crest(t, iw - pad - 22, HeadH + names / 2, 22, n.Away.Team); Club(t, iw / 2 + 12, HeadH + names / 2, iw / 2 - pad - 42, n.Away.Team, 15, White, 1);
+        int rows = Every.Sum(g => g.L.Length), k = 0; const float air = 5; float rh = (ih - HeadH - names - Every.Length * (head + 2 * air)) / rows, at = HeadH + names, long_ = (iw - mid) / 2 - pad - num;
         foreach (var (group, l) in Every)
         {
-            Hr(t, 0, at, iw); T(t, 0, at + 3, iw, group, 13, Grey, false, 0); at += head;
+            t.Add(new Bx { Y = at, W = iw, H = head, Fill = Olr.Bar }); T(t, 0, at + head / 2 - 9.5f, iw, group, 13, Title, true, 0); at += head + air;
             foreach (var (stat, sum, name) in l)
             {
-                double Of(bool home) { var s = n.Of(home); return stat >= 0 ? s.S[stat] : s.Men.Concat(s.Rest).Where(m => m.V[sum] > 0).Sum(m => m.V[sum]); } double p = Of(true), q = Of(false); bool said = !double.IsNaN(p + q); if (!(p > 0)) p = 0; if (!(q > 0)) q = 0; char how = stat >= 0 ? NowRule.Stats[stat].How : 'n'; float ty = at + Math.Max(0, (rh - 25) / 2) - 1, line = ty + 21; double all = p + q; float part = all > 0 ? (float)(p / all) * (bw - 3) : (bw - 3) / 2;
-                T(t, pad, ty, 70, said ? NowRule.Write(p, how) : "", 14.5f, p >= q ? White : Soft).Live = "fx" + k; T(t, pad + 74, ty, bw - 148, name, 13.5f, Soft, false, 0); T(t, pad + bw - 70, ty, 70, said ? NowRule.Write(q, how) : "", 14.5f, q >= p ? White : Soft, false, 1).Live = "fy" + k;
-                t.Add(new Bx { X = pad, Y = line, W = part, H = 3, Fill = all > 0 ? Tint(n, true) : Rule, Live = "fa" + k }); t.Add(new Bx { X = pad + part + 3, Y = line, W = bw - 3 - part, H = 3, Fill = all > 0 ? Tint(n, false) : Rule, Live = "fb" + k }); k++; at += rh;
+                double Of(bool home) { var s = n.Of(home); return stat >= 0 ? s.S[stat] : s.Men.Concat(s.Rest).Where(m => m.V[sum] > 0).Sum(m => m.V[sum]); } double p = Of(true), q = Of(false); bool said = !double.IsNaN(p + q); if (!(p > 0)) p = 0; if (!(q > 0)) q = 0; char how = stat >= 0 ? NowRule.Stats[stat].How : 'n'; float c = at + rh / 2, ty = c - 10; double all = p + q; float part = all > 0 ? (float)(p / all) : 0;
+                T(t, pad, ty, num, said ? NowRule.Write(p, how) : "", 14.5f, all > 0 && p >= q ? White : all > 0 ? Soft : Grey).Live = "fx" + k; T(t, iw / 2 - mid / 2, ty + 0.5f, mid, name, 13.5f, all > 0 ? Ink : Soft, false, 0).Live = "fn" + k; T(t, iw - pad - num, ty, num, said ? NowRule.Write(q, how) : "", 14.5f, all > 0 && q >= p ? White : all > 0 ? Soft : Grey, false, 1).Live = "fy" + k;
+                float a1 = part * long_, a2 = all > 0 ? long_ - a1 : 0; t.Add(new Bx { X = iw / 2 - mid / 2 - a1, Y = c - 2.5f, W = a1, H = 5, Fill = Tint(n, true), Live = "fa" + k }); t.Add(new Bx { X = iw / 2 + mid / 2, Y = c - 2.5f, W = a2, H = 5, Fill = Tint(n, false), Live = "fb" + k }); k++; at += rh;
             }
+            at += air;
         }
         return t;
     }

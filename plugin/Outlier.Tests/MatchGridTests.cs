@@ -100,8 +100,8 @@ public class MatchGridTests
     [Fact]
     public void TheDarkBehindThePanelsHasNoEdge()
     {
-        Assert.True(MatchGrid.Shaded(1) < 0.001f); Assert.True(MatchGrid.Shaded(0) > 0.9f); float was = MatchGrid.Shaded(0); for (int i = 1; i <= 1000; i++) { float v = MatchGrid.Shaded(i / 1000f); Assert.True(v <= was + 1e-5f && was - v < 0.006f, $"{i}: {was} to {v}"); was = v; }
-        var d = MatchGrid.Dark; Assert.True(d.Rgba[3] <= 1 && d.Rgba[^1] > 230); for (int j = 1; j < d.H; j++) Assert.True(d.Rgba[j * d.W * 4 + 3] >= d.Rgba[(j - 1) * d.W * 4 + 3]);
+        Assert.True(MatchGrid.Shaded(1) < 0.001f); Assert.True(MatchGrid.Shaded(0) < 0.001f); Assert.InRange(MatchGrid.Shaded(0.4f), 0.3f, 0.4f); float was = 0; for (int i = 1; i <= 1000; i++) { float v = MatchGrid.Shaded(i / 1000f); Assert.True(Math.Abs(was - v) < 0.006f, $"{i}: {was} to {v}"); was = v; }
+        var d = MatchGrid.Dark; Assert.True(d.Rgba[3] <= 1 && d.Rgba[^1] <= 1); for (int j = 1; j < d.H; j++) Assert.True(Math.Abs(d.Rgba[j * d.W * 4 + 3] - d.Rgba[(j - 1) * d.W * 4 + 3]) < 6);
     }
 
     // "I only wanted the bright yellow strip under Roda graphs. The actual graph header ... should be the colour of the theme" (Nathan 26 Dec 2026, of 0.36)
@@ -109,6 +109,18 @@ public class MatchGridTests
     public void ASmallGraphHasTheThemesHeadingAndTheClubsLineUnderIt()
     {
         var f = MatchStages.Late(); foreach (bool home in new[] { true, false }) { var t = MatchGrid.Part(f, home ? "hshape" : "ashape", 2258, 750); uint ink = HomePlan.Colours(f.Side(home)).Item1; var line = Assert.Single(t.Kids, k => k.Fill == ink && k.H == 2); Assert.Equal(t.W - 2, line.W); Assert.Contains(t.Kids, k => k.Fill == Olr.Bar && k.W == t.W - 2); Assert.Contains(t.Kids, k => k.Text == "FORMATION" && k.Ink == Olr.Accent); }
+    }
+
+    // Whether FM took a shout or a tweak from the card is read back from it (Nathan's 0.37: neither left a trace)
+    [Fact]
+    public void AShoutOrATweakIsProvenByWhatFmSaysAfterIt()
+    {
+        static Dictionary<string, string> D(params string[] kv) => Enumerable.Range(0, kv.Length / 2).ToDictionary(i => kv[2 * i], i => kv[2 * i + 1]);
+        Assert.Contains("0 to 1", MatchTellRule.Proof("tweak", "Run At Defence", D("ActiveIndividualTweakCount", "0"), D("ActiveIndividualTweakCount", "1")));
+        Assert.Null(MatchTellRule.Proof("tweak", "Run At Defence", D("ActiveIndividualTweakCount", "1"), D("ActiveIndividualTweakCount", "1")));
+        Assert.Null(MatchTellRule.Proof("tweak", "Run At Defence", D(), D("ActiveIndividualTweakCount", "1")));      // a first answer proves nothing
+        Assert.NotNull(MatchTellRule.Proof("shout", "Well Done", D(), D("RecentTouchlineShout.Title", "Well done"))); Assert.Null(MatchTellRule.Proof("shout", "Well Done", D(), D("RecentTouchlineShout.Title", "Wake Up"))); Assert.Null(MatchTellRule.Proof("shout", "Well Done", null, D()));
+        Assert.Contains("nothing to Well Done", MatchTellRule.Proof("shout", "Well Done", D("PendingTeamTouchlineShout.Title", ""), D("PendingTeamTouchlineShout.Title", "Well Done")));
     }
 
     // A change FM has taken is made at the next break in play: who comes on for whom is read off its squad bar (Nathan 26 Dec 2026, of 0.36: "I don't think any actually make any change")

@@ -34,6 +34,7 @@ internal static class MatchGrids
             foreach (var (n, mx, my) in new[] { ("Amorim", 270f, 291f), ("Renzo", 210, 366), ("Paul", 329, 378), ("Willems", 89, 565), ("Borowicz", 209, 579), ("Capobianco", 329, 586), ("Ortíz", 449, 560), ("Martelo", 179, 678), ("Flôr", 270, 685), ("Spasojević", 361, 665), ("Bartlett", 269, 772) }) if (s.Men.Find(m => m.M.Says == n) is { } o) all.Add(new MatchGrid.Target(o.No, mx - 46, my - 35, 92, 69, ShapeRule.Fits(q, o), true));
             foreach (var t in MatchGrid.Aims(q, true, all, over ? to : null, W, 945).Kids) d.Add(t); var gh = MatchGrid.Ghost(q, true, over ? to : null); gh.X = (over ? 329 : 420) + 14; gh.Y = (over ? 586 : 480) - gh.H / 2; d.Add(gh); yield return (over ? "draw-tac-drop" : "draw-tac-drag", d);
         }
+        foreach (var q in MatchMenusDraw.Pages(() => Told(Roled(Late())))) yield return q;
         f = Late(); yield return ("gridm-man", Whole(f, f.Now.Away.Men[4])); f = Late(); yield return ("gridm-man-season", Whole(f, f.Now.Away.Men[9], true)); f = Late(); yield return ("gridm-man-keeper", Whole(f, f.Now.Home.Men[0])); f = Late(); Bench(f); yield return ("gridm-man-bench", Whole(f, f.Now.Away.Rest[1]));
     }
     // a side's pitch opened large, the whole team and one player on each, as at the end of a match with two changes; wide-tall: as high as the reports have it

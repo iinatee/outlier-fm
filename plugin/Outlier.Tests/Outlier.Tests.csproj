@@ -181,6 +181,7 @@
     <Compile Include="../Outlier/MatchStageTools.cs" Link="Plugin/MatchStageTools.cs" />
     <Compile Include="../../tools/club-preview/MatchNows.cs" Link="Preview/MatchNows.cs" />
     <Compile Include="../../tools/club-preview/MatchGrids.cs" Link="Preview/MatchGrids.cs" />
+    <Compile Include="../../tools/club-preview/MatchMenusDraw.cs" Link="Preview/MatchMenusDraw.cs" />
     <Compile Include="../Outlier/PressPlan.cs" Link="Plugin/PressPlan.cs" />
     <Compile Include="../../tools/club-preview/Presses.cs" Link="Preview/Presses.cs" />
     <Compile Include="../../tools/club-preview/MatchReports.cs" Link="Preview/MatchReports.cs" />

@@ -10,10 +10,17 @@ namespace Outlier;
 // beside it. StageCard.cs puts it on the screen, MatchNowBar.cs does what its buttons say.
 internal static partial class MatchGrid
 {
-    internal const float ManH = 640;                                          // under this the lines stand too close: the whole is drawn smaller
+    internal const float ManH = 660;                                          // under this the lines stand too close: the whole is drawn smaller
 
     // Where it lies on a page of this size: over his side's table and pitches
     internal static (float X, float Y, float W, float H) ManAt(float w, float h, bool home) => At(w, h, home ? 0 : 5, 0, 2, 4);
+
+    // A part of the card in a frame of its own, with its heading as a bar (Nathan 26 Dec 2026, of 0.37: "The card could use slightly more framing throughout")
+    private const float Skirt = 8;
+    private static Bx Boxed(Bx t, float x, float y, float w, float h, string title = null, string aside = null)
+    {
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Edge = Olr.Edge, Round = 5 }); if (title != null) Head(b, 0, w - 2, title, aside); return b;
+    }
 
     internal static Bx Man(StageFacts f, NowMan m, StageMan k, bool season, float w, float h, bool menu = true, string pick = null, string list = "")
     {
@@ -21,31 +28,32 @@ internal static partial class MatchGrid
         var page = new Bx { W = w, H = h }; var t = Panel(page, "card", 0, 0, w, h); t.FillA = 1; t.Do = "card"; float iw = w - 2, ih = h - 2; uint c = MatchNowPlan.Mark(n, m.Home);
         // who he is: his face where a club has its badge
         const float hh = 88; HomePlan.Fields(t, iw, hh, 88, f.Side(m.Home), null, 5, false); t.Add(new Bx { X = 6, Y = 5, W = 78, H = 78, Fill = Olr.Bar, Round = 4 }); t.Add(new Bx { X = 8, Y = 7, W = 74, H = 74, Face = m.P });
-        float right = iw - 40; var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
-        if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); string nth = NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating)); float nw = Room(nth, 13), ow = 52 + 6 + nw; T(t, right - 60, 9, 60, "Rating", 13, Grey, false, 1); T(t, right - ow, 33.5f, nw, nth, 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); t.Add(new Bx { X = right - ow, Y = 5, W = ow, H = 54, Lit = true, TipTitle = "Rating", Tip = new() { ("Rank", $"{nth} of {rated.Count}") } }); right -= ow + 18; }
-        if (m.Fit > 0) { float cw = Room("Condition", 13); T(t, right - cw, 9, cw, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= cw + 12; }
+        float right = iw - 40; void Between(float at) => t.Add(new Bx { X = at, Y = 10, W = 1, H = 44, Fill = Olr.Edge }); var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
+        if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); string nth = NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating)); float nw = Room(nth, 13), ow = 52 + 6 + nw; T(t, right - 60, 9, 60, "Rating", 13, Grey, false, 1); T(t, right - ow, 33.5f, nw, nth, 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); t.Add(new Bx { X = right - ow, Y = 5, W = ow, H = 54, Lit = true, TipTitle = "Rating", Tip = new() { ("Rank", $"{nth} of {rated.Count}") } }); right -= ow + 14; Between(right + 7); }
+        if (m.Fit > 0) { float cw = Room("Condition", 13); T(t, right - cw, 9, cw, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= cw + 14; Between(right + 7); }
         // how he feels has a place and a name of its own, not beside where he plays (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
-        if (m.Mood != "") { float mw = Math.Clamp(Math.Max(Room("Body language", 13), Room(m.Mood, 15)), 60, 132); T(t, right - mw, 9, mw, "Body language", 13, Grey, false, 1); ReportPlan.Fit(t, right - mw, 32, mw, m.Mood, 15, m.Mood is "Normal" ? Ink : Mind(m), false, 1).Live = "mood"; right -= mw + 14; }
+        if (m.Mood != "") { float mw = Math.Clamp(Math.Max(Room("Body language", 13), Room(m.Mood, 15)), 60, 132); T(t, right - mw, 9, mw, "Body language", 13, Grey, false, 1); ReportPlan.Fit(t, right - mw, 32, mw, m.Mood, 15, m.Mood is "Normal" ? Ink : Mind(m), false, 1).Live = "mood"; right -= mw + 14; Between(right + 7); }
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
         if (m.Pos != 0) Spot(t, 106, 48, 56, m.Pos);
         // under it what he plays, and at its end his number and his time: they have the whole width there
         string under = k.Roles != "" ? k.Roles : m.Plays, time = $"Number {m.No}, {(played ? MatchNowCard.Time(n, m) : "on the bench")}"; float tw = Math.Min(Room(time, 13), 220); ReportPlan.Fit(t, iw - 12 - tw, 61, tw, time, 13, Soft, false, 1).Live = "time"; if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118 - tw - 16, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
 
-        const float foot = 46; float half = R(iw * 0.515f), top = hh + 1, mapH; bool map = played && s.Heat.Grids.ContainsKey(m.No); float lh = played ? Math.Max(17, Math.Min(28, (ih - foot - top - 246 - HeadH - 22) / MatchNowCard.Lines(m).Length)) : 0; float mid = played ? ih - foot - HeadH - 22 - lh * MatchNowCard.Lines(m).Length : ih - foot;
+        const float foot = 46; int lines = MatchNowCard.Lines(m).Length; float top = hh + 1 + Skirt, end = ih - foot - Skirt, lw = R((iw - 3 * Skirt) * 0.515f), mapH; bool map = played && s.Heat.Grids.ContainsKey(m.No); const float own = HeadH + 24;      // own: what the table has over and under its lines
+        float lh = played ? Math.Max(17, Math.Min(28, (end - top - 286 - Skirt - own) / lines)) : 0, mid = played ? end - own - lh * lines : end + Skirt, high = mid - Skirt - top;
         // his figures set against the others' as a pizza: of this match or of his season
-        Head(t, top, half, season ? "Season profile" : "Match profile"); if (played) Switch(t, half - 8, top + 6, season); Pie(t, f, m, k, season, all, 4, top + HeadH, half - 8, mid - top - HeadH - 4);
-        float rx = half + 4, rw = iw - rx - 12;
+        var pie = Boxed(t, Skirt, top, lw, high, season ? "Season profile" : "Match profile"); if (played) Switch(pie, lw - 9, (HeadH - 24) / 2, season); Pie(pie, f, m, k, season, all, 2, HeadH, lw - 6, high - HeadH - 4);
+        float rx = 2 * Skirt + lw, rw = iw - rx - Skirt;
         if (map)
         {
-            var (al, ac) = MatchNowCard.Middle(s.Heat.Grids[m.No], s.Heat.Across, s.Heat.Along, s.Heat.Turned); var b = t.Add(new Bx { X = rx - 12, Y = top, W = rw + 24, H = mid - top }); Head(b, 0, rw + 24, "Heat map");
-            mapH = Math.Min(R(rw * 0.62f), mid - top - HeadH - 52); var g = Lawn(b, 12, HeadH, rw, mapH); if (s.Heat.Pics.GetValueOrDefault(m.No) is { } pic) g.Add(new Bx { W = rw, H = mapH, Pic = pic });
-            T(b, 12, HeadH + mapH + 6, rw, MatchNowCard.Where(al, ac).TrimEnd('.'), 13, Soft); int me = s.Net?.Men.FindIndex(z => z.No == m.No) ?? -1; if (me >= 0 && me < s.Net.From.Count && s.Net.From[me].Count > 0) ReportPlan.Fit(b, 12, HeadH + mapH + 26, rw * 0.94f, "Main pass targets: " + string.Join(", ", s.Net.From[me].OrderByDescending(z => z.Scale).Take(3).Select(z => s.Net.Men[z.To].Name)), 13, Soft);
+            var (al, ac) = MatchNowCard.Middle(s.Heat.Grids[m.No], s.Heat.Across, s.Heat.Along, s.Heat.Turned); var b = Boxed(t, rx, top, rw, high, "Heat map"); float gw = rw - 18;
+            mapH = Math.Min(R(gw * 0.62f), high - HeadH - 62); var g = Lawn(b, 8, HeadH + 8, gw, mapH); if (s.Heat.Pics.GetValueOrDefault(m.No) is { } pic) g.Add(new Bx { W = gw, H = mapH, Pic = pic });
+            T(b, 10, HeadH + mapH + 13, gw - 4, MatchNowCard.Where(al, ac).TrimEnd('.'), 13, Soft); int me = s.Net?.Men.FindIndex(z => z.No == m.No) ?? -1; if (me >= 0 && me < s.Net.From.Count && s.Net.From[me].Count > 0) ReportPlan.Fit(b, 10, HeadH + mapH + 33, (gw - 4) * 0.96f, "Main pass targets: " + string.Join(", ", s.Net.From[me].OrderByDescending(z => z.Scale).Take(3).Select(z => s.Net.Men[z.To].Name)), 13, Soft);
         }
-        else Season(t, k, rx - 12, top, rw + 24, mid - top, played);
-        if (played) { Hr(t, 0, mid, iw); Against(t, m, all, mid, iw, lh); }
+        else { Season(t, k, rx, top, rw, high, played); var b = t.Kids[^1]; b.Edge = Olr.Edge; b.Round = 5; }
+        if (played) Against(Boxed(t, Skirt, mid, iw - 2 * Skirt, end - mid), m, all, 0, iw - 2 * Skirt - 2, lh);
 
         // what FM lets you do with him
-        Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
+        t.Add(new Bx { Y = ih - foot, W = iw, H = foot, Fill = Olr.Bar, Round = 5 }); Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
         // a list of its own over the button, read off FM's menu of him: that menu itself lies at the foot of the screen, under the squad (Nathan 25 Dec 2026, 85). What
         // couldn't be read opens there still
         float lx = -1; void List(string text, string key, bool main = false) { bool own = key is "sub" or "on" || !k.Listed || k.Lists.ContainsKey(key); if (list == key) lx = bx; Do(text, $"say:{key}:", main, true); if (own) t.Kids[^1].Do = "list:" + key; }
@@ -103,11 +111,24 @@ internal static partial class MatchGrid
             var said = Lines(k.Against, w - 20, 12); float under = 4 + 17 * (said.Count + 1); T(t, 10, h - under, w - 20, "Per 90 minutes", 12, Grey, false, 0); for (int i = 0; i < said.Count; i++) ReportPlan.Fit(t, 10, h - under + 17 * (i + 1), w - 20, said[i], 12, Grey, false, 0); h -= under + 6;
         }
         float d = Math.Min(h - 72, w - 176), cx = w / 2, cy = h / 2; HomePlan.Wheel(t, l.Select(q => new Spoke { Label = q.What, Value = q.Pct, Low = 0, High = 100 }).ToList(), cx - d / 2, cy - d / 2, d, "man");
+        var at = new List<(int I, float X, float Room, sbyte Al, string What, string Under, float Y)>();
         for (int i = 0; i < l.Count; i++)
         {
             double a = i * 2 * Math.PI / l.Count; float sx = (float)Math.Sin(a), sy = -(float)Math.Cos(a), px = cx + (d / 2 + 9) * sx, py = cy + (d / 2 + 9) * sy; sbyte al = Math.Abs(sx) < 0.2f ? (sbyte)0 : sx > 0 ? (sbyte)-1 : (sbyte)1; if (al == 0) py += sy < 0 ? -9 : 10;
             float room = al == 0 ? 150 : al < 0 ? w - px - 4 : px - 4, lx = al == 0 ? px - 75 : al < 0 ? px : 4; py = Math.Clamp(py, 17, h - 16); // a long name on two lines, in the middle of its place as the short ones are
             string what = l[i].What, rest = ""; if (Wide(what, 11.5f) > room && what.IndexOf(' ') is > 0 and var cut) { (what, rest) = (what[..cut], what[(cut + 1)..]); py = Math.Clamp(py - 7, 17, h - 30); }
+            at.Add((i, lx, room, al, what, rest, py));
+        }
+        // those of one side one under another: where two would touch, both give way, the upper one first
+        foreach (sbyte side in new sbyte[] { -1, 1 })
+        {
+            var those = Enumerable.Range(0, at.Count).Where(i => at[i].Al == side).OrderBy(i => at[i].Y).ToList(); float Tall(int i) => at[i].Under != "" ? 44 : 30; float free = those.Count < 2 ? 0 : Math.Min(2, (h - those.Sum(Tall)) / (those.Count - 1));
+            void To(int i, float y) { var q = at[i]; q.Y = y; at[i] = q; }
+            for (int j = those.Count - 2; j >= 0; j--) { float over = at[those[j]].Y + Tall(those[j]) + free - at[those[j + 1]].Y; if (over > 0) To(those[j], Math.Max(17, at[those[j]].Y - over)); }
+            for (int j = 1; j < those.Count; j++) { float over = at[those[j - 1]].Y + Tall(those[j - 1]) + free - at[those[j]].Y; if (over > 0) To(those[j], at[those[j]].Y + over); }
+        }
+        foreach (var (i, lx, room, al, what, rest, py) in at)
+        {
             T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, what, 12, Soft, false, al).About("man", l[i].What); if (rest != "") ReportPlan.Fit(t, lx, py + 13, room, rest, 12, Soft, false, al).About("man", l[i].What);
         }
     }

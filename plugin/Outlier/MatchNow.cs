@@ -187,7 +187,7 @@ internal static partial class MatchNow
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
             if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
-            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now);
+            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now); Proving(p, now);
         }
         catch (Exception e)
         {
@@ -252,8 +252,9 @@ internal static partial class MatchNow
         else if (p.Shown && !there)
         {
             if (p.GoneAt < 0) p.GoneAt = now;
-            // play goes on: a card opened on this page goes with it, one opened during a highlight wasn't on it
-            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); p.Card?.Shut(); }
+            // play goes on, and a card that is open stays open over the highlight, with the list he was in (Nathan 26 Dec 2026, of 0.37, on Substitute: "it will disappear on
+            // it's own if the highlight progresses"). Only the older page, whose card stands on the page itself, takes it with it
+            if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); if (!Broad(p)) p.Card?.Shut(); else if (p.Card is { Open: not "" }) Note("a highlight begins: the open card stays"); }
         }
     }
     // Tactics, Set Pieces, Penalties or Opposition Instructions lie over this page, FM's or ours, and begin a little lower: its first line isn't to be seen over theirs, and
