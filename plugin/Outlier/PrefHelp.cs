@@ -13,6 +13,7 @@ namespace Outlier;
 internal static class PrefHelp
 {
     private const string Own = "olr-own-help", Name = "olr-pref-name", About = "olr-pref-about", Line = "OlrPrefHelp", Row = "olr-pref-row";
+    internal const string Column = "OlrMatchPrefList";                   // one of the columns of the settings during a match (matchprefs.py): they have one line between them
 
     private static VisualElement _panel, _at, _was;                    // FM's window; what is under the mouse, and what was when the line was last written
     private static Vector2 _mouse;
@@ -22,7 +23,7 @@ internal static class PrefHelp
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("prefhelp: " + s); }
 
-    // Every time FM opens Preferences (PrefPage.Opened)
+    // Every time FM opens Preferences (PrefPage.Opened), or the settings during a match (MatchPrefs.Opened)
     internal static void Opened(VisualElement panel)
     {
         try
@@ -57,6 +58,7 @@ internal static class PrefHelp
             for (; top != null; top = top.hierarchy.parent)
             {
                 for (int i = top.hierarchy.childCount - 1; i >= 0 && line == null; i--) if (top.hierarchy[i].name == Line) line = top.hierarchy[i];
+                if (line == null && top.name == Column) line = _panel.Q(Line, (string)null);
                 if (line != null || top.Pointer == _panel.Pointer) break;
             }
             if (line == null) return;                                   // the tabs, the buttons under the page, the Outlier tab

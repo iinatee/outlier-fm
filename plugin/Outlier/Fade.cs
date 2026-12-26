@@ -133,7 +133,7 @@ internal static class Fade
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
         try { ContinueCard.Opened(element); } catch { }   // after 0.18: what FM opens while the game continues
-        try { ThemeUi.Opened(element); Shade.Opened(element); PrefPage.Opened(element); PrefReturn.Opened(element); } catch { }   // after 0.30: the club tint, Preferences > Outlier
+        try { ThemeUi.Opened(element); Shade.Opened(element); PrefPage.Opened(element); MatchPrefs.Opened(element); PrefReturn.Opened(element); } catch { }   // after 0.30: the club tint, Preferences > Outlier; after 0.37: the settings during a match
         try { StartScreen.Opened(element); } catch { }   // after 0.27: the start menu
         try { ProcTime.Opened(element); } catch { }
         try { Faces.Opened(element); } catch { }   // 0.10.21: where pictures are fetched ahead

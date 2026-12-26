@@ -78,6 +78,25 @@ public class PrefPlanTests : IDisposable
         Assert.DoesNotContain("numbers", Display.Fields);
     }
 
+    // Nathan 26 Dec 2026 16:14, on the settings during a match: "The FPS setting is another one"
+    [Fact]
+    public void The_settings_during_a_match_offer_the_same_frame_rates_as_the_tab()
+    {
+        static List<string> Of(Bx b) => All(b).Where(x => x.Do?.StartsWith("matchrate:") == true).Select(x => x.Do).ToList();
+        string was = Display.MatchRate.Now;
+        try
+        {
+            foreach (var (key, _) in Display.MatchRate.Of)
+            {
+                Display.MatchRate.Choose(key); var page = PrefPlan.Choices(Display.MatchRate, "matchrate");
+                Assert.Equal(Of(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Shown })), Of(page));
+                Assert.Equal(Display.MatchRate.Of.Select(o => "matchrate:" + o.Key).Where(d => d != "matchrate:" + key), Of(page));
+                Assert.Single(page.Kids); Assert.All(All(page), b => Assert.True(b.W <= page.W && b.H <= page.H));
+            }
+        }
+        finally { Display.MatchRate.Choose(was); }
+    }
+
     // Nathan 25 Dec 2026 22:53, drawing A: what a setting does stands at the foot, for the one under the mouse
     [Theory] [InlineData(1320, 651)] [InlineData(960, 470)]
     public void Whatever_can_be_clicked_is_explained_at_the_foot(float w, float h)

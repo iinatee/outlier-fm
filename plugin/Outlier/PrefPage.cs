@@ -112,7 +112,7 @@ internal static class PrefPage
         foreach (string c in Classes(last)) if (c != Chosen) _tab.AddToClassList(c.EndsWith(IsOn, StringComparison.Ordinal) ? c.Substring(0, c.Length - IsOn.Length) + IsOff : c);
         var fm = last.Q(FmWords, (string)null)?.TryCast<TextElement>();
         _grouped = last.ClassListContains(Button);
-        _words = Words(fm);
+        _words = Words(fm, PrefPlan.Tab);
         _tab.Add(_words);
         _line = new VisualElement { pickingMode = PickingMode.Ignore };
         var s = _line.style; s.position = Position.Absolute; s.left = 0; s.right = 0; s.bottom = 0; s.height = 1.5f; s.display = DisplayStyle.None;
@@ -138,12 +138,12 @@ internal static class PrefPage
 
     // FM's kind of text, with everything FM's own tab has written on its words: a plain label took its weight and spacing from elsewhere, and
     // stood lower and wider than FM's (0.32)
-    private static TextElement Words(TextElement fm)
+    internal static TextElement Words(TextElement fm, string text)
     {
         TextElement t = null;
         if (fm != null) try { t = new SI.Bindable.SIText(); } catch { t = null; }
         t ??= new Label();
-        t.text = PrefPlan.Tab; t.pickingMode = PickingMode.Ignore;
+        t.text = text; t.pickingMode = PickingMode.Ignore;
         if (fm == null) return t;
         foreach (string c in Classes(fm)) t.AddToClassList(c);
         Tip.Font(fm, t);
