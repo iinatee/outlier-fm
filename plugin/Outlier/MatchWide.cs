@@ -20,7 +20,8 @@ internal static class MatchWide
     internal static Bx Build(StageFacts f, bool home, string on, float w, float h)
     {
         int who = Who(f, home), phase = f.Grid.Phase[home ? 0 : 1];
-        var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); IReadOnlyList<NowShot> shots = s.Log.All; string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "side"; float iw = w - 2, ih = h - 2;
+        var page = new Bx { W = w, H = h }; var s = f.Now.Of(home); IReadOnlyList<NowShot> shots = s.Log.All; string side = home ? "h:" : "a:"; var t = Panel(page, "opened", 0, 0, w, h); t.FillA = 1; t.Do = "shut:" + side;      // a press on nothing in particular closes it
+        float iw = w - 2, ih = h - 2;
         // in five parts, so that a new figure in the list doesn't have the pitch made again (Parts)
         Bx Layer(string key) => t.Add(new Bx { Key = key, W = iw, H = ih }); var bar = Layer("bar"); var facts = Layer("facts"); var field = Layer("field"); var list = Layer("list"); var foot = Layer("foot");
         Tabs(bar, on, side, ih - Bar, iw); float end = ih - Bar;
@@ -47,17 +48,18 @@ internal static class MatchWide
     // how much of the half the shots are drawn on, in metres: less of it where many shots have to be listed under it
     private static float Deep(int shots, float k, float room) => Math.Clamp((room - 30 - shots * 30) / k, 40, 52);
 
-    // The four kinds and the way out, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (Nathan 24 Dec 2026
-    // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves
+    // The four kinds, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (Nathan 24 Dec 2026
+    // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves.
+    // The way out is a press on any empty part, or the X at the top right (Nathan 26 Dec, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph
+    // also close? Would remove the need for two Xs")
     private static void Tabs(Bx t, string on, string side, float y, float iw)
     {
-        const float shut = 46; float tw = MathF.Floor((iw - shut) / Views.Length); Hr(t, 0, y, iw);
+        float tw = MathF.Floor(iw / Views.Length); Hr(t, 0, y, iw);
         for (int i = 0; i < Views.Length; i++)
         {
             var (k, n) = Views[i]; bool lit = k == on; float w = Wide(n, 14) + 6; var b = t.Add(new Bx { X = i * tw, Y = y, W = tw, H = Bar, Do = "wide:" + side + k });
             if (lit) b.Add(new Bx { X = R((tw - w) / 2) - 8, W = w + 16, H = 2, Fill = 0x9CC3EE }); T(b, 0, 9.5f, tw, n, 14, lit ? White : Soft, lit, 0);
         }
-        var c = t.Add(new Bx { X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = Olr.Rule }); c.Add(new Bx { X = 18, Y = 14, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
     }
 
     private static double Sum(IEnumerable<NowMan> l, int at) => l.Where(m => m.V[at] > 0).Sum(m => m.V[at]);
@@ -84,10 +86,10 @@ internal static class MatchWide
         float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - Tail; var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); 
         float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, 30, iw * 0.62f); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + 24;
         if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, White);
-        // the way out at the top right too (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), where the side panels have theirs
+        // the way out, at the top right (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), where the side panels have theirs
         var shut = t.Add(new Bx { Key = "shut", X = iw - 32, Y = R(mid - 12.5f), W = 25, H = 25, Do = "wide:" + side, Lit = true, Round = 4, TipTitle = "Close", Tip = new() }); shut.Add(new Bx { X = 7, Y = 7, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, White, 1, 1.7f); p.Line(1, 10, 10, 1, White, 1, 1.7f); } });
         if (on != "heat") return; float r = end - 4;
-        for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? null : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= 16; }
+        for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? "side" : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= 16; }
     }
 
     // the lines of a pitch that stands upright, the goal they attack at the top; half: from there to a little short of the middle
@@ -110,7 +112,7 @@ internal static class MatchWide
         if (lit) g.Add(new Bx { X = R(x - d / 2) - 4, Y = R(y - d / 2) - 4, W = d + 8, H = d + 8, Round = d / 2 + 4, Edge = White_ });
         c.Fill = dim ? 0x1B2822u : Olr.Rule; c.Edge = dim ? 0x3D4C46u : rim; c.Add(new Bx { W = d - 2, H = d - 2, Face = m.P }); if (dim) c.Add(new Bx { X = -1, Y = -1, W = d, H = d, Round = d / 2, Fill = Turf, FillA = 0.62f });
         string n = m.Says; float z = 14; if (HomePlan.Slim(n, 12) > 96) n = MatchStage.Brief(n); while (z > 10 && HomePlan.Slim(n, z) > 98) z -= 0.5f; float nw = HomePlan.Slim(n, z) * 1.03f + 8, nx = Math.Clamp(x - nw / 2, 1, gw - nw - 1);
-        var b = g.Add(new Bx { X = R(nx), Y = R(y + d / 2) - 1, W = nw, H = 17, Fill = Olr.Deep, FillA = dim ? 0.4f : 0.86f, Round = 4 }); b.Add(new Bx { Y = -1, W = nw, H = 19, Text = n, Size = z, Ink = dim ? 0x7C8A85u : White, Bold = true, Narrow = true, Align = 0 });
+        var b = g.Add(new Bx { X = R(nx), Y = R(y + d / 2) - 1, W = nw, H = 17, Fill = Olr.Deep, FillA = dim ? 0.4f : 0.86f, Round = 4, Do = act }); b.Add(new Bx { Y = -1, W = nw, H = 19, Text = n, Size = z, Ink = dim ? 0x7C8A85u : White, Bold = true, Narrow = true, Align = 0 });
     }
 
     private static readonly float[] Up = { 0.935f, 0.775f, 0.66f, 0.625f, 0.46f, 0.30f, 0.13f };
@@ -166,7 +168,7 @@ internal static class MatchWide
     // every shot by the minute, his or theirs
     private static void Every(Bx t, List<NowMan> all, NowMan man, IReadOnlyList<NowShot> shots, float x, float y, float w, float h, uint ink, string side)
     {
-        var l = shots.OrderBy(q => q.Minute).ToList(); float rh = Math.Clamp(h / Math.Max(1, l.Count), 23, 34); var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Scrolls = l.Count * rh > h, Sig = "every" });
+        var l = shots.OrderBy(q => q.Minute).ToList(); float rh = Math.Clamp(h / Math.Max(1, l.Count), 23, 34); var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Scrolls = l.Count * rh > h, Sig = "every", Do = "side" });      // its scroll bar is no empty part
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var m = all.Find(v => v.No == q.No); var r = b.Add(new Bx { Y = i * rh, W = w, H = rh, Do = $"pick:{side}{(man?.No == q.No ? 0 : q.No)}" }); if (i > 0) Hr(r, 0, 0, w); float mid = rh / 2; bool dim = man != null && q.No != man.No; uint one = dim ? Olr.Dim : Ink, two = dim ? Olr.EdgeStrong : Soft;

@@ -302,7 +302,9 @@ internal static partial class MatchNow
             case "phase": s.Out = q[^1] == "out"; s.Menu = ""; return true;
             // the one that is open is put away by its own sign
             case "tab": { s.Menu = ""; string to = q[^1]; if (MatchGrid.LeftTabs.Contains(to)) { s.HideLeft = !s.HideLeft && s.Left == to; s.Left = to; } else { s.HideRight = !s.HideRight && s.Right == to; s.Right = to; } return true; }
-            case "wide" when q.Length == 3: s.Menu = ""; s.Wide[q[1] == "h" ? 0 : 1] = q[2]; return true;
+            case "wide" when q.Length == 3: { s.Menu = ""; int at = q[1] == "h" ? 0 : 1; if (s.Wide[at] == "" && q[2] != "") m.WideAt[at] = Time.realtimeSinceStartup; s.Wide[at] = q[2]; return true; }
+            // an empty part of it was pressed; not the second press of a double click on the small one
+            case "shut" when q.Length == 3: { int at = q[1] == "h" ? 0 : 1; if (Time.realtimeSinceStartup - m.WideAt[at] < 0.45f) return true; s.Menu = ""; s.Wide[at] = ""; return true; }
             case "hide": s.Menu = ""; if (q[^1] == "left") s.HideLeft = !s.HideLeft; else s.HideRight = !s.HideRight; return true;
         }
         return false;
