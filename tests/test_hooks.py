@@ -9,7 +9,8 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'hook-check'))
 import hooks                                    # noqa: E402
 
 # The jump at the beginning is only taken where FM's function is given nothing to work on, and there a prefix of ours keeps FM's function from being called
-GUARDED = {'SIChartPoint.Initialise': ('Projection.cs', 'private static bool PointPrefix(VisualElement parent) => parent != null;')}
+# (here: test rdx,rdx, the first argument after the point itself, which is the template)
+GUARDED = {'SIChartPoint.Initialise': ('Projection.cs', 'private static bool PointPrefix(UnityEngine.AddressableAssets.AssetReferenceT<VisualTreeAsset> template) => template != null;')}
 
 
 def tried():
