@@ -54,3 +54,20 @@ def test_a_person_has_room_in_the_box():
 def test_a_change_that_finds_no_row_never_brings_fms_page():
     choosing = SHARP[SHARP.index('private static void Choosing('):SHARP.index('private static VisualElement Row(')]
     assert 'Lost.Add(' in choosing and 'Fms(' not in choosing and 'a.Words(v, "ResponsibilityName"' in SHARP and 'Text(v, "ResponsibilityName"' not in SHARP
+
+
+def test_both_tabs_have_one_width_at_the_left_and_one_foot():
+    # Nathan 26 Dec, on 0.36: "jumpy between windows"
+    plan = read('plugin', 'Outlier', 'StaffDutiesPlan.cs'); left, foot = re.search(r'Left = (\d+), Foot = (\d+)', plan).groups()
+    assert float(left) == sd.AREAS and float(foot) == sd.FOOT and 'Foot.style.display' not in SHARP
+
+
+def test_who_has_it_is_asked_again_after_a_click_and_the_old_answers_let_go_first():
+    # on 0.36: "Changes don't take immediate affect"; FM works nothing out anew for an ask that is still open
+    read_ = SHARP[SHARP.index('private static bool Read('):SHARP.index('private static void Take(')]
+    assert 0 < read_.index('_b.End(); _letGo = true;') < read_.index('_n = Asked(at, now)') and 'wasReleasedThisFrame' in SHARP and 'Refresh(' in SHARP[SHARP.index('private static void Closed('):][:200]
+
+
+def test_the_tabs_are_given_back_as_soon_as_the_page_is_gone():
+    tick = SHARP[SHARP.index('internal static void Tick('):SHARP.index('private static void Look(')]
+    assert tick.index('Free();') < tick.index('now < _tick')

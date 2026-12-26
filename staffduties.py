@@ -17,7 +17,8 @@ GROUP, DUTY, TAB, MINE = 'ResponsibilityGroupResponsibilitiesRow', 'Responsibili
 GROUP_ID = '64e1038e825d0574eb5c27274bc372cd'
 WHO, SESSION = ('ResponsibilityPersonSelectorRow', 'dc1582fd4819f93438e73528ad99e665'), ('TeamSettingsEditSessionActionsButtons', '2f62e39706d74d641998c4436070ba63')
 
-AREAS, AREA_HIGH = 320.0, 60.0                         # the list at the left; an area in it
+AREAS, AREA_HIGH = 344.0, 60.0                         # the list at the left, as wide as the staff in Overview (StaffDutiesPlan.Left); an area in it
+ABOVE = 8.0                                            # more room between FM's top bar and the row of tabs, with the counts at its right (0.36: "close to the upper bar")
 ROW, SIDE = 84.0, 14.0                                 # a responsibility: up to two lines of its name and two about it; free at its left and right
 LIST, HALF, BETWEEN = 236.0, 58.0, 8.0                 # who has it; one half of You | Staff; between the two
 CONTROL = 44.0                                         # a name and a job under each other, with room round them (34 until 0.35: both were cut)
@@ -65,7 +66,7 @@ def foot(p, parent):
     return row
 
 
-@wide('Responsibilities: opens on Overview')
+@wide('Responsibilities: opens on Overview, with room above')
 def opens(ctx):
     """FM opens the page on what the game has for it (OverviewOrDelegation), which was Delegation every time (0.35). Without that the tabs open on their first"""
     p = Parts(ctx, CARD, start=1793070000); t = p.t
@@ -73,7 +74,8 @@ def opens(ctx):
     tabs = _only(tabs, "the page's tabs")
     if len(tabs['GridCompositionSets']) != 2: raise LookupError('the page has other tabs now')
     tabs['SelectionBinding']['m_path'] = ''; tabs['DefaultSelection'] = 0; tabs['DefaultSelection_UxmlAttributeFlags'] = 1
-    p.save(); return 'its first tab'
+    p.style.put(one(p, 'TabbedCard'), margin_top=ABOVE)
+    p.save(); return 'its first tab, lower'
 
 
 # ---------------------------------------------------------------- Delegation
@@ -197,9 +199,10 @@ def overview(ctx):
     """FM's two parts under the page the plugin draws (StaffDuties.cs), and FM's Undo to Confirm below, which this tab did without"""
     p = Parts(ctx, OVERVIEW, start=1793040000); t = p.t; root = t.children(p.root)[0]; frame = _only([r for r in t.children(root) if _kind(t, r) == 'VisualElement'], 'the page'); fm = _only(t.children(frame), "FM's parts")
     dress(p, frame, [], **inset(0.0), **outset(), **EVEN)
-    room = p.box(frame, 'OlrDutyRoom', **EVEN); _move(t, fm, room); put(p, fm, name='OlrDutyFm'); p.style.put(fm, **EVEN)
+    room = p.box(frame, 'OlrDutyRoom', **EVEN); _move(t, fm, room); put(p, fm, name='OlrDutyFm'); p.style.put(fm, margin_bottom=FOOT, **EVEN)
     p.box(room, 'OlrDutyPage', position='absolute', left=0.0, top=0.0, width=0.0, height=0.0)
-    p.instance(foot(p, frame), SESSION, 'OlrDutySession', flex_shrink=0)
+    ends = foot(p, frame); p.style.put(ends, position='absolute', right=0.0, bottom=0.0)      # over the page's lower right corner, which it leaves free
+    p.instance(ends, SESSION, 'OlrDutySession', flex_shrink=0)
     rows = _only([r for r in t.refs if _kind(t, r) == 'StreamedObjectList'], 'what one has'); put(p, rows, name='OlrDutyRows')
     p.save(); return "room for the plugin's page, FM's under it"
 

@@ -116,4 +116,34 @@ public class StaffDutiesTests
         Plan.Tell(new() { a }, new() { one, two }); var d = a.All.ToList(); Assert.Equal(one.Key, d[0].Key); Assert.Equal(two.Key, d[1].Key); Assert.NotEqual(one.Key, two.Key);
         Plan.Tell(new() { a }, new() { one }); Assert.Equal(d[0].Key, one.Key); Assert.Equal(d[1].Key, one.Key);
     }
+
+    // 0.36: "Changes don't take immediate affect": the answers that came after a change are told from those before it, and the same ones aren't drawn again
+    [Fact]
+    public void AChangeOfHandsIsSeen()
+    {
+        var was = Look(); var now = Look(); Assert.Equal(Plan.Says(was.Areas, was.Staff), Plan.Says(now.Areas, now.Staff));
+        var d = now.Areas.SelectMany(a => a.All).First(x => x.You); d.You = false; d.Who = new Named(Names[4]) { Ref = "x" }; Assert.NotEqual(Plan.Says(was.Areas, was.Staff), Plan.Says(now.Areas, now.Staff));
+        // from one of the staff to another FM's two totals stay as they are, and it is still seen
+        was = Look(); now = Look(); now.Areas.SelectMany(a => a.All).First(x => x.Who.Name == Names[2]).Who = new Named(Names[4]) { Ref = "x" }; Assert.NotEqual(Plan.Says(was.Areas, was.Staff), Plan.Says(now.Areas, now.Staff));
+    }
+
+    // Both sides end where they end in Delegation, whoever is chosen: Undo to Confirm have their room at the right and nothing moves
+    [Theory, MemberData(nameof(Rooms))]
+    public void NothingMovesWhenAnotherIsChosen(float w, float h)
+    {
+        foreach (string who in new[] { Plan.Everyone }.Concat(Names.Select(n => Plan.KeyOf(n, ""))))
+        {
+            var page = Plan.Page(Look(chosen: who), w, h); var staff = page.Kids.Single(k => k.Key == "staff"); Assert.Equal(h, staff.H); Assert.Equal(Plan.Left, staff.W);
+            foreach (var k in page.Kids.Where(k => k != staff)) Assert.True(k.X >= Plan.Left + Plan.Gap && k.Y + k.H <= h - Plan.Foot + 0.5f, $"{who}: {k.Key} ends at {k.Y + k.H} of {h}");
+        }
+    }
+
+    // A name FM draws in one line has room for one, where the guess took it for two (0.36: holes under half of the names)
+    [Fact]
+    public void LinesGoByFmsOwnWidth()
+    {
+        const string name = "Initiating player signings for Roda"; float guess = Sheet.Wide(name, 14, true); var l = new Plan.Look(); Assert.Equal(2, Plan.Lines(l, name, guess - 5, 14, true));
+        l.Measured = (_, _) => guess * 0.92f; Assert.Equal(1, Plan.Lines(l, name, guess - 5, 14, true)); l.Measured = (_, _) => guess * 1.1f; Assert.Equal(2, Plan.Lines(l, name, guess + 5, 14, true));
+        l.Measured = (_, _) => float.NaN; Assert.Equal(2, Plan.Lines(l, name, guess - 5, 14, true));
+    }
 }
