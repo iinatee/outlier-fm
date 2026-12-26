@@ -22,7 +22,7 @@ namespace Outlier;
 internal static class StaffDuties
 {
     private const string Part = "staffduties", ListName = "StaffResponsibilitiesRadioGroup";       // FM's name for its list at the left, in both tabs
-    private const float Every = 0.1f, Cap = 5f, Quiet = 0.6f;
+    private const float Every = 0.1f, Cap = 5f, Quiet = 0.6f, Above = 16f;
     private const double PageMs = 2.0;
 
     private sealed class Overview { public VisualElement Room, Host, Fm; public ClubView View; public string Key = ""; public bool Busy, Fms; public float From, Away, Partial; public Dictionary<string, (Duty Duty, StaffDutiesPlan.Spot At)> Changes = new(); public Choice Open; }
@@ -40,6 +40,7 @@ internal static class StaffDuties
         public bool Whole => Staff.Count > 0 && Staff.All(p => p.P.Is && p.P.Ref != null) && Areas.Any(x => x.All.Any()) && Areas.All(x => x.Name != "" && x.All.All(d => d.Name != "" && d.Can != null && (d.Who.Name == "" || d.Who.Ref != null)));
         public void End() { Ask?.End(); Ask = null; }
     }
+    private static StaffDutiesPlan.Kept _kept = new();                              // what the page showed since it was opened
     private static Book _b, _n;                                                     // what is shown; what is being read to take its place
     private static List<DutyArea> _areas => _b?.Areas ?? None; private static List<DutyPerson> _staff => _b?.Staff ?? Nobody;
     private static readonly List<DutyArea> None = new(); private static readonly List<DutyPerson> Nobody = new();
@@ -65,6 +66,8 @@ internal static class StaffDuties
         {
             BlackBox.Made("staffduties");       // FM is filling the page from here on
             var foot = turner.hierarchy.parent; var frame = foot?.hierarchy.parent; if (frame == null) return;
+            // more room above the tabs and the counts, inside the page's own ground: above it, the ground under the page showed as a black strip (0.37)
+            for (var a = frame; a != null; a = a.hierarchy.parent) if (a.name == "Card-frame") { for (int i = 0; i < a.hierarchy.childCount; i++) if (a.hierarchy[i].name == "Header") a.hierarchy[i].style.marginTop = Above; break; }
             if (_b != null && !Overs.Any(o => o.Room.panel != null) && !Sides.Any(s => s.Right.panel != null)) Leave();
             if (frame.name == "OlrDutyRight") { if (!Sides.Any(s => s.Right.Pointer == frame.Pointer)) { var s = new Delegation { Right = frame, Page = frame.hierarchy.parent, Scroll = frame.Q("OlrDutyScroll", (string)null) }; Sides.Add(s); Dimmed(s, true); if (frame.Q("NotSelected", (string)null) is { } none) none.style.opacity = 0f; } }
             else if (frame.Q("OlrDutyRoom", (string)null) is { } room && !Overs.Any(o => o.Room.Pointer == room.Pointer) && room.Q("OlrDutyPage", (string)null) is { } host && room.Q("OlrDutyFm", (string)null) is { } fm)
@@ -103,7 +106,7 @@ internal static class StaffDuties
     private static void Leave()
     {
         foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
-        _said = _due = _twice = _picked = 0f; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _chosen = StaffDutiesPlan.Everyone; _pageAt = 0f; _version++;
+        _said = _due = _twice = _picked = 0f; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _kept = new(); _chosen = StaffDutiesPlan.Everyone; _pageAt = 0f; _version++;
         foreach (var l in new[] { _ruler, _bold }) try { l?.RemoveFromHierarchy(); } catch { }
         _ruler = _bold = null;
     }
@@ -198,7 +201,7 @@ internal static class StaffDuties
 
     private static void Settle(Book b)
     {
-        StaffDutiesPlan.Tell(b.Areas, b.Staff);
+        _kept.Take(b.Areas, b.Staff);
         // you are told by FM with each responsibility; the list of staff doesn't say
         var you = b.Areas.SelectMany(x => x.All).FirstOrDefault(d => d.You)?.Key; if (you != null) foreach (var p in b.Staff) if (p.Key == you) p.You = true;
     }
@@ -291,7 +294,7 @@ internal static class StaffDuties
         o.Key = key; o.Changes = new();
         if (o.View == null) { o.View = new ClubView("olr-duties", Part, act => Pressed(o, act)); o.Host.Add(o.View.Root); }
         Rulers(o.Room); Settle(_b); var you = _areas.SelectMany(x => x.All).FirstOrDefault(d => d.You)?.Key;
-        o.View.Show(StaffDutiesPlan.Page(new() { Areas = _areas, Staff = _staff, Chosen = _own && _chosen == StaffDutiesPlan.Everyone ? you ?? "" : _chosen, Lost = Lost, Measured = Measured }, w, h, o.Changes));
+        o.View.Show(StaffDutiesPlan.Page(new() { Areas = _areas, Staff = _staff, Chosen = _own && _chosen == StaffDutiesPlan.Everyone ? you ?? "" : _chosen, Lost = Lost, Measured = Measured, Kept = _kept }, w, h, o.Changes));
         o.Busy = !o.View.Pump(PageMs); return o.Busy;
     }
 
@@ -330,7 +333,7 @@ internal static class StaffDuties
         {
             Say($"no row of FM's for \"{c.Duty.Name}\", {c.How}; its last ones say: {string.Join(" | ", c.Seen)}"); Lost.Add(c.Duty.Name); _version++; Closed(o); return;
         }
-        int at = _staff.FindIndex(p => p.Key == c.Who); var group = o.Fm.Q(ListName, (string)null)?.TryCast<SIRadioGroup>(); var made = group?.m_radioButtons; if (at < 0 || made == null || made.Count != _staff.Count) { c.How = $"person {at} of {_staff.Count}, {made?.Count ?? -1} in FM's list"; return; }
+        int at = _staff.FindIndex(p => p.Key == c.Who), fms = _staff.Count(p => p.Tag != null); var group = o.Fm.Q(ListName, (string)null)?.TryCast<SIRadioGroup>(); var made = group?.m_radioButtons; if (at < 0 || made == null || at >= fms || made.Count != fms) { c.How = $"person {at} of {fms}, {made?.Count ?? -1} in FM's list"; return; }
         if (made[at].TryCast<SIRadioButton>() is not { } who) return; if (!who.value) { c.How = "the person not turned to"; who.value = true; return; }
         var list = o.Fm.Q("OlrDutyRows", (string)null)?.TryCast<StreamedObjectList>(); if (list?.ListElement is not { } rows) { c.How = "no list of FM's"; return; }
         c.How = $"looked at from {c.Look} of {_staff[at].Count}"; Rows(_staff[at]); if (Row(rows, _staff[at], c, now) is not { } row) return; c.Row = row;
@@ -385,11 +388,22 @@ internal static class StaffDuties
             {
                 if (made[i].Q("OlrDutySplit", (string)null) is not { } host || !(host.layout.width > 100f)) { busy = true; if (s.Tabs.Count <= i) break; continue; }
                 if (s.Tabs.Count <= i) { var v = new ClubView("olr-duty-split", Part, _ => { }); host.Add(v.Root); s.Tabs.Add((v, "")); }
+                if (i == 1 && n == 9) Staffed(made[i], true);
                 var (you, staff) = StaffDutiesPlan.Split(_areas[i]); string key = $"{you} {staff} {host.layout.width:0} {Theme.Version}"; if (you + staff == 0) continue;
                 if (s.Tabs[i].Key != key) { s.Tabs[i].View.Show(StaffDutiesPlan.Tab(_areas[i], host.layout.width)); s.Tabs[i] = (s.Tabs[i].View, key); }
                 if (s.Tabs[i].View.Busy) busy |= !s.Tabs[i].View.Pump(PageMs);
             }
         return busy | Stack(s);
+    }
+
+    // The area Staff has the person of FM's hover icons for its icon: FM's icon for staff in its place, as in Overview. FM's stays, unseen, for FM goes on setting it
+    private static void Staffed(VisualElement tab, bool yes)
+    {
+        if (tab?.Q("TabIcon", (string)null) is not { } icon || icon.hierarchy.parent is not { } row) return; var ours = row.Q("olr-duty-staff", (string)null);
+        if (!yes) { ours?.RemoveFromHierarchy(); icon.style.display = StyleKeyword.Null; return; }
+        float w = icon.layout.width, h = icon.layout.height; if (ours != null || !(w > 4f) || !(h > 4f)) return;
+        ours = new VisualElement { name = "olr-duty-staff", pickingMode = PickingMode.Ignore }; ours.AddToClassList(StaffDutiesPlan.StaffIcon); var st = ours.style; st.width = w; st.height = h; st.marginRight = 10f; st.flexShrink = 0f;
+        row.Insert(row.IndexOf(icon), ours); icon.style.display = DisplayStyle.None;
     }
 
     // Every beat: another area, or its groups made anew. They are out of sight until each stands in its place with its words in
@@ -436,6 +450,7 @@ internal static class StaffDuties
 
     private static void Unstack(Delegation s)
     {
+        if (s.Areas?.m_radioButtons is { Count: 9 } tabs) Staffed(tabs[1], false);
         Dimmed(s, false); if (s.Right.Q("NotSelected", (string)null) is { } note) note.style.opacity = StyleKeyword.Null;
         var made = s.Right.Q("OlrDutyGroups", (string)null)?.TryCast<SIRadioGroup>()?.m_radioButtons; if (made == null) return;
         for (int i = 0; i < made.Count; i++) { var st = made[i].style; st.position = StyleKeyword.Null; st.left = st.top = st.width = st.marginRight = st.marginBottom = StyleKeyword.Null; if (i == 0 && made[i].hierarchy.parent is { } hold) hold.style.height = StyleKeyword.Null; }

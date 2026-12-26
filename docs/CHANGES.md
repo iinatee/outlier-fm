@@ -5,6 +5,16 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 ## 26 Dec 2026: picking a player, Pkd first (NOT YET SEEN IN GAME)
 
 Nathan on 0.37: "Better, move the pkd column to be the first" (`playerselect.py`). "Pick", or where the player is picked, stands before his name now, in a match too. It is the table's own first column (`SelectionCellID`), which the name was until now.
+## 26 Dec 2026: Staff Responsibilities after the 0.37 test (NOT YET SEEN IN GAME)
+
+Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the member's name where available, such as with the players. Works otherwise."; "Responsibilities that change shouldn't be moved off the screen until it is closed"; "the text above the responsibilities table is still close - what's with the black line? Responsibilities doesn't need repeating".
+
+- **A changed responsibility keeps its place** (`StaffDutiesPlan.Kept`) with whoever had it when the page was opened, says "Now with ..." and still has its Change button, until the page is closed. Its row is as high as before, so nothing moves. The staff keep their order too, and one who has none left stays in the list.
+- **FM's staff card at a hover icon** beside each name in Overview (`PlayerIcon`, `Named.Staff`): FM's `NonPlayerReportPreviewTooltip`. Not beside you: FM has none for a human manager. Where FM's card doesn't come, Outlier's tip has the name and job.
+- **The area Staff** has FM's icon for staff. FM's own for it was the person of the hover icons, which looked like one that didn't work. In Delegation too.
+- **The black line** was the ground under the page: 0.37 had moved the whole page down by 8. The room is now inside the page, 16 above the row of tabs.
+- "Responsibilities" over the staff's numbers is gone.
+- Log: "playericon: FM's staff card template loaded".
 
 ## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
 

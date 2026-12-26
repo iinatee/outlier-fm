@@ -47,6 +47,9 @@ static class Duties
             yield return ($"duties-all{h}", StaffDutiesPlan.Page(Look(), w, h)); yield return ($"duties-one{h}", StaffDutiesPlan.Page(Look("Teodor Lindqvist|Technical Director"), w, h));
         }
         yield return ("duties-you", StaffDutiesPlan.Page(Look("Alex Marlow|Manager"), 2027, 820)); yield return ("duties-long", StaffDutiesPlan.Page(Look("Aleksandar Papastathopoulos-Hudson|Technical Director", true), 2027, 820));
+        // two given away since the page was opened: they keep their places
+        var kept = new StaffDutiesPlan.Kept(); var was = Look(); kept.Take(was.Areas, was.Staff); var now = Look("Alex Marlow|"); foreach (var d in now.Areas.SelectMany(a => a.All).Where(d => d.You).Skip(3).Take(2)) { d.You = false; d.Who = new Named("Ivo Marchetti") { Ref = "x" }; }
+        kept.Take(now.Areas, now.Staff); now.Kept = kept; foreach (var p in now.Staff) p.Count = now.Areas.Sum(a => a.All.Count(d => d.Who.Name == p.P.Name)); yield return ("duties-kept", StaffDutiesPlan.Page(now, 2027, 820));
         yield return ("duties-few", StaffDutiesPlan.Page(Look("Markus Pilarski|Chief Scout"), 2027, 820));
         yield return ("duties-tab", StaffDutiesPlan.Tab(Look().Areas[3], 260));
     }

@@ -106,6 +106,7 @@ internal sealed class Named
     public string Raw = "", Name = "";
     public object Ref;
     public string Brief = "";                  // a shorter name of theirs, for where the whole one has no room (the competition pages)
+    public bool Staff;                         // not a player: FM's card for staff at the icon (PlayerIcon)
     public byte Kind;                          // whose badge: 0 a team's, 1 a club's, 2 a competition's, 3 a nation's flag
     public bool Is => !string.IsNullOrEmpty(Name);
     public Named() { }
