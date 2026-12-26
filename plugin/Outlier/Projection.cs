@@ -94,10 +94,14 @@ internal static class Projection
         try
         {
             h.Patch(AccessTools.Method(typeof(SI.Bindable.Charts.SIChartPoint), nameof(SI.Bindable.Charts.SIChartPoint.Initialise)),
-                postfix: new HarmonyMethod(typeof(Projection), nameof(PointPostfix)));
+                prefix: new HarmonyMethod(typeof(Projection), nameof(PointPrefix)), postfix: new HarmonyMethod(typeof(Projection), nameof(PointPostfix)));
         }
         catch (Exception e) { Out.Line("projection: could not watch FM's dots being made (looked for every frame instead): " + e.Message); }
     }
+
+    // Without a parent FM's function does nothing and returns, by a jump at its very beginning that the hook library moves to the wrong place: FM would
+    // close. So it isn't called then (tools/hook-check).
+    private static bool PointPrefix(VisualElement parent) => parent != null;
 
     // FM made one dot in 'parent': out of sight at once when the graph is Outlier's.
     private static void PointPostfix(SI.Bindable.Charts.SIChartPoint __instance, VisualElement parent)

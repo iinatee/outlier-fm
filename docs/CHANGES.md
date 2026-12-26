@@ -2,6 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: 0.39.0 closed FM while it was starting (fixed in 0.39.1, NOT YET SEEN IN GAME)
+
+- **Cause.** From page to page (`PageStay`) also hooked `Panel.OnForcedActivation`, only to write in the log when FM's own time limit had run out. That function begins with a short jump. The hook library (dobby.dll) moves such a jump 4 bytes too far, and FM takes it whenever a page is ready in time, so at its very first screen. FM's "Application Error" window, no line in any log.
+- **Fix.** That hook is gone; going from page to page works as before without it. FM's `SIChartPoint.Initialise` has the same weakness where it is given no graph, which FM never seems to do: it isn't called then any more.
+- **Check.** `tools/hook-check` runs the hook library itself on every function Outlier hooks (71) and compares where the moved beginning leads. `tests/test_hooks.py` fails on a hook that wasn't tried or came out wrong: it fails on 0.39.0.
+
 ## 26 Dec 2026: Match day after the 0.38 test (NOT YET SEEN IN GAME)
 
 - **Shouts and Tweaks, nothing under the heading.** FM clears width and height of the tab being left (`TabGroup`), and ours were set there, so the menu fell in on its heading. The size now sits on a box inside the tab (`matchmenus.py`: `_room`). `pitch.py`'s `Inline.put` refuses a size on any tab page, so no other screen can fall in the same way.

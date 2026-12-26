@@ -40,15 +40,14 @@ internal static class PageStay
     private static float _since, _off;
     // for the log
     private static float _press = -1f, _had, _whole, _long, _longAt;
-    private static bool _forced;
 
     public static void Install(Harmony h)
     {
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.SetState), new[] { typeof(Panel.State), typeof(bool) }), prefix: new HarmonyMethod(typeof(PageStay), nameof(Begins)));
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.PanelClosed), new[] { typeof(Panel), typeof(bool) }), prefix: new HarmonyMethod(typeof(PageStay), nameof(Shuts)));
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(PageStay), nameof(Hides)));
-        try { h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.OnForcedActivation), new[] { typeof(bool), typeof(Panel) }), postfix: new HarmonyMethod(typeof(PageStay), nameof(Forced))); }
-        catch (Exception e) { Out.Line("pagestay: FM's own time limit isn't logged: " + Hover.FirstLine(e.Message)); }
+        // Never Panel.OnForcedActivation (it was hooked here in 0.39.0, only for a word in the log): it begins with a short jump, which the hook library moves
+        // wrongly, and FM closed at its first screen. tools/hook-check has every function Outlier hooks.
         Out.Line("pagestay: a page gives way to the next one, and goes when that one is there");
     }
 
@@ -111,7 +110,7 @@ internal static class PageStay
         }
         else Rule.Next(closes);
         foreach (var u in under) if (u.style.opacity.keyword == StyleKeyword.Null) { u.style.opacity = 0f; Under.Add(u); }
-        _next = next; _nextAt = next.Pointer; _above = above; _shown = _forced = false; _off = 0f;
+        _next = next; _nextAt = next.Pointer; _above = above; _shown = false; _off = 0f;
         _since = Time.realtimeSinceStartup; _had = _whole = _long = _longAt = 0f;
         if (above) Beneath.Bare();
         Beat.Wake();
@@ -145,8 +144,6 @@ internal static class PageStay
         }
         catch (Exception x) { Fail(x); }
     }
-
-    private static void Forced(bool __0, Panel __1) { if (__0 && _page != null && __1 != null && __1.Pointer == _nextAt) _forced = true; }
 
     // ---- FM takes a page off the screen; false: not yet --------------------------------------------------------------------------------------
 
@@ -220,7 +217,7 @@ internal static class PageStay
     {
         float now = Time.realtimeSinceStartup;
         string Ms(float at) => at <= 0f ? "never" : $"{(at - _since) * 1000:0} ms";
-        Note($"#{_page.name} to #{_next?.name}: FM had it after {Ms(_had)}{(_forced ? " (its own time limit)" : "")}, seen after {Ms(_whole)}, done after {(now - _since) * 1000:0} ms; longest frame {_long * 1000:0} ms, ended at {Ms(_longAt)}"
+        Note($"#{_page.name} to #{_next?.name}: FM had it after {Ms(_had)}, seen after {Ms(_whole)}, done after {(now - _since) * 1000:0} ms; longest frame {_long * 1000:0} ms, ended at {Ms(_longAt)}"
             + (_press > 0f && _since - _press is >= 0f and < 0.5f ? $"; FM began {(_since - _press) * 1000:0} ms after the press" : "") + (Rule.Why == "" ? "" : $" ({Rule.Why})"));
         _press = -1f;
     }
