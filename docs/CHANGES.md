@@ -26,6 +26,16 @@ Nathan on 0.39.1: "Have every screen react how Messages>Home feels. Have it feel
 - **15 to 34 ms in one frame of a page change were spent by the tooltips** (`Tip`): asking what is under the mouse makes FM lay out the new page first. They don't look while a page is on its way.
 - **Read messages on Home** have the same grey headline and label as on the Messages page (`HomeSite.Brighten`).
 
+## 26 Dec 2026: Preferences after the test of 0.39.1 (NOT YET SEEN IN GAME)
+
+- **Saved only with Confirm.** Nathan: "Preferences shouldn't save unless confirm is clicked. Make it smooth." FM's own settings already waited for Confirm; the Outlier tab wrote each click to outlier.cfg. What is picked there is still seen at once, but it is written only as Confirm is clicked (`PrefHold.cs`), in one go. Closing without it (the X, Escape, another page) puts back what was changed, and only that, in the frame FM takes the window off, so the page beneath is made once and not again after it is seen. If FM closes in between, the last confirmed settings stand. While something waits, the foot of the tab says so.
+  - Everything on the tab: theme, highlight, top bar, tint, pitch, background, rating colours and limits, saved looks, attributes and table rows, movement, both frame rates, which screens are Outlier's, and Reset this page.
+  - The settings during a match have no Confirm button, so the frame rate there is saved as it is picked, as before.
+  - FM's own that act at once and can't be held back: Reset To Default, Reset Layouts, the skin chooser and Reload Skin, and new keys under Shortcuts. Read in FM's code; Landing Page probably too.
+- **3D settings.** "I suspect that the 3D settings being greyed out is a bug or intended feature that we can unlock?" It is FM's rule: they open with Graphics Quality on Custom. A line under Graphics Quality says so, in Detailed > Display and in All Preferences (`preferences.py`). The settings during a match show the same group, so the plugin's own line there is gone.
+- **Sections at the left of Detailed** light up under the mouse as the rows do (`PrefHelp.cs`).
+- No new hook. Log: "prefs: saved with Confirm", "prefs: closed without Confirm: n put back".
+
 ## 26 Dec 2026: The staff pop-up, and every other tooltip, after the 0.39.1 test (NOT YET SEEN IN GAME)
 
 - **Nothing came up at a staff member's hover icon.** The pop-up (`StaffCardPlan.Card`) had no key, and `ClubView` finds its tiles by key: an error in every frame. After twenty, all of `tip` was stopped for the session, so every Outlier tooltip was gone too, on the graphs as well. The card has its key now.

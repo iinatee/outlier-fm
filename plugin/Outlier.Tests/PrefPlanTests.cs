@@ -28,6 +28,7 @@ public class PrefPlanTests : IDisposable
         yield return ("display", new() { Page = 2 });
         yield return ("display, some of FM's", new() { Page = 2, Shows = k => k.Length % 2 == 0, Waiting = true });
         yield return ("screens", new() { Page = 3, Shows = k => k.Length % 2 == 0, Waiting = true });
+        for (int i = 0; i < 4; i++) yield return ("not saved " + i, new() { Page = i, Unsaved = true, X = 900, Y = 60 });
     }
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 

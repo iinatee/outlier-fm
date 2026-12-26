@@ -21,7 +21,7 @@ internal static class Prefs
         yield return ("prefs-display", PrefPlan.Make(1320, 651, new() { Page = 2 }));
         Display.Numbers.Choose("box"); Display.Rows.Choose("compact"); Display.Behind.Choose("fade"); Display.Motion.Choose("less"); Theme.Ground("grass"); Theme.Highlight("amber");
         Display.Looks[0] = "theme=pine; accent=theme; attributes=gradient"; Display.Looks[1] = "theme=dusk; accent=amber; attributes=cb, 20=8";
-        yield return ("prefs-chosen", PrefPlan.Make(1320, 651, new() { Club = 0xE01A22, BarClub = true, Sure = true, Emptied = 1, X = 800, Y = 90 }));
+        yield return ("prefs-chosen", PrefPlan.Make(1320, 651, new() { Club = 0xE01A22, BarClub = true, Sure = true, Emptied = 1, Unsaved = true, X = 800, Y = 90 }));
         foreach (var d in Display.All) d.Choose(d.First); Theme.Ground("green"); Theme.Highlight(null);
         yield return ("prefs-screens", PrefPlan.Make(1320, 651, new() { Page = 3, Shows = k => k != "Finances" && k != "ClubHistory", Waiting = true }));
         var a = Scale.Attributes;
