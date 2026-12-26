@@ -5,6 +5,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 ## 26 Dec 2026: picking a player, Pkd first (NOT YET SEEN IN GAME)
 
 Nathan on 0.37: "Better, move the pkd column to be the first" (`playerselect.py`). "Pick", or where the player is picked, stands before his name now, in a match too. It is the table's own first column (`SelectionCellID`), which the name was until now.
+
 ## 26 Dec 2026: Staff Responsibilities after the 0.37 test (NOT YET SEEN IN GAME)
 
 Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the member's name where available, such as with the players. Works otherwise."; "Responsibilities that change shouldn't be moved off the screen until it is closed"; "the text above the responsibilities table is still close - what's with the black line? Responsibilities doesn't need repeating".
@@ -15,6 +16,7 @@ Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the mem
 - **The black line** was the ground under the page: 0.37 had moved the whole page down by 8. The room is now inside the page, 16 above the row of tabs.
 - "Responsibilities" over the staff's numbers is gone.
 - Log: "playericon: FM's staff card template loaded".
+
 ## 26 Dec 2026: Preferences after the 0.37 test (NOT YET SEEN IN GAME)
 
 - **The setting under the mouse is lit** (`PrefHelp.cs`, `PrefPlan.Light`), in Quick, Detailed and the Outlier tab: a light band with a bar at its left, which come and go in a tenth of a second. Nathan: "slight hover like the start menu but not as exaggerated." `preferences.py` gives each row the class `olr-pref-row` and the room for it.
@@ -33,6 +35,7 @@ Nathan on 0.36: "Changes don't take immediate affect." (43 at the top right, 44 
 - **8 more above the row of tabs**, with the counts and Advice and Reports in it.
 - A name FM draws in one line no longer has room for two: its width is measured in FM's own letters.
 - Log: "staffduties: changed: you had 44, now 43 ...", "tabkeep:". Off: `[Views] StaffDuties`; the kept tabs alone: `[Views] KeepTabs`.
+
 ## 26 Dec 2026: Preferences after the 0.36 test (NOT YET SEEN IN GAME)
 
 - **The page you were on stays behind Preferences** (`PrefReturn.cs`). Nathan: "It seems to default to (maybe) the most recently used FM page?" In 0.36.0 the change never took effect: `AssetBundle.Contains` and `LoadAsset` are not in FM's copy of Unity ("Method not found"), so Preferences opened as FM does. FM's entry is now asked for with `LoadAssetAsync`, as FM itself does; until it is there (the first time Preferences opens) FM's way is used. `tools/interop-check` now finds such calls (OLR002). Log: "prefreturn: FM's entry for Preferences is there after .. ms".
