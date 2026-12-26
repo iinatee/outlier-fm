@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Match day after the 0.40 test (NOT YET SEEN IN GAME)
+
+- **Commentary** is an oval again ("Preferred the oval."), in FM's bar (`matchbars.commentary`) and on our page (`Commented`). The frame round FM's bar has no ground of its own now: that was what stood dark in the corners up to 0.39.
+- **Player card and Instructions.** The card stays under FM's window and is there when it closes. Two things closed it: the button itself, and any press in the window, which counted as beside the card (`MatchNow.InWindow`: a press in FM's windows and menus doesn't, on Tactics neither).
+- **Player card, Season.** Bars on the real scale, from nothing to the most anyone of his position in the league has, with the line at their average, as for the match (`Guards.Among`). Columns for his figure, the average and his rank in both. No words about the line. Before: percentiles with the line in the middle of every row.
+- **Shouts and Tweaks** begin in line with FM's bar over them. FM centres them under their button and, with no room for that, laid them against the side of the screen (`Fade.Inwards`, called in `MatchNow.Pages`; log line "began at the edge of the screen: moved in").
+- To try: `screens/matchday-overhaul/0410-round/README.md` in the project files.
+
 ## 26 Dec 2026: The staff pop-up after the 0.40 test (NOT YET SEEN IN GAME)
 
 - **Directors.** FM lists every attribute for somebody who has none, each as 0 (attributes go from 1 to 20). Where all of them are 0 the pop-up is a smaller one: who they are, reputation, personality, media handling and their responsibilities (`StaffCardPlan.Plain`). A contract without a figure in it ("N/A") is left out, for everybody. A single attribute of 0 is a dash.

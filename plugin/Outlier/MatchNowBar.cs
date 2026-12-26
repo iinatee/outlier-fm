@@ -187,7 +187,7 @@ internal static partial class MatchNow
         {
             if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
             if (e.button == 0 && p.Shown && !Covered && There(p, "tactic") is { } way && way.worldBound.Contains(e.position)) Ahead(p);      // FM opens it as the button comes up again
-            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null || OnTop(p.Root, e.position)) return;
+            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null || OnTop(p.Root, e.position) || InWindow(p.Root, e.target)) return;
             _shut = (card.Open, Beat.Count); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
@@ -211,6 +211,13 @@ internal static partial class MatchNow
         return _topBar is { } bar && at.y <= bar.worldBound.yMax;
     }
     private static VisualElement _topBar;
+    // In a window or a menu of FM's over the match (a player's instructions, Preferences), not on the page beside the card
+    internal static bool InWindow(VisualElement root, IEventHandler target)
+    {
+        for (var e = target?.TryCast<VisualElement>(); e != null; e = e.hierarchy.parent)
+            if (e.ClassListContains("floating-element") || Array.IndexOf(PagePicture.Over, e.name) >= 0) return root == null || !e.Contains(root);
+        return false;
+    }
 
     // By where it is: during a replay FM lays a cover over the bar, and the press never reaches the cell itself
     private static SIDropdown CellAt(Foot f, Vector3 at)
@@ -306,7 +313,8 @@ internal static partial class MatchNow
             if (string.IsNullOrEmpty(pick)) { Note($"{q[1]}: what was pressed isn't in FM's menu any more"); return; }
             Tell(p, no, Kind(q[1]), q[1]); _tell.Kid = kid; _tell.Pick = pick; _tell.On = on; Prove(m, no, q[1], pick); return;
         }
-        p.Card?.Shut();
+        // his instructions lie over the card, which is there again when they close (Nathan 26 Dec 2026, of 0.40: "brings up the instructions page as intended, but closes the player card")
+        if (q[1] != "inst") p.Card?.Shut();
         if (q[1] == "oppo") { Beyond("OppositionInstructions"); return; }
         Tell(p, no, Kind(q[1]), q[1]);
     }
