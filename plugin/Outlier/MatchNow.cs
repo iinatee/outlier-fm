@@ -124,7 +124,7 @@ internal static partial class MatchNow
     {
         public VisualElement Panel, Root, Tiles, Fm, Pitch, Dug, Under, Host; public readonly FMPassMapPanel[] Net = new FMPassMapPanel[2]; public FMMatchMomentumChart Mom; public FMXGMatchStoryChart Xg;
         public List<Renewed> Renew; public float SettledAt;
-        public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat;
+        public VisualElement Said, Band; public TextElement Words; public float Up, Down; public bool Cut; public ClubView View; public StageCard Card; public Foot Foot; public float X, Y, W, H, K = 1, From, NextFind, NextRoom, GoneAt = -1, OpenAt = -1, SmallAt = -1, NextRead; public GridHost Grid; public float OutAt = -1; public bool Hidden, Shown, Built, OldSeen, Flat;
     }
 
     private static Page _p; private static Match _m; private static bool _broken, _old; private static int _faults, _notes, _blinks; private static float _wait = -1;
@@ -185,7 +185,7 @@ internal static partial class MatchNow
             Stand(p, now); if (_p != p) return; MatchGround.Tick(p.Root, p.Shown && p.Grid != null, Covered, _m.Replay, _m.F, now);
             // Tactics and the pages like it, over this one, ask for the same and more: it isn't ended under them
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
-            if (p.Host != null) { Paint(p, _m, now); Under(p); }
+            Comments(p, _m); if (p.Host != null) { Paint(p, _m, now); Under(p); }
             if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now); Proving(p, now);
         }
@@ -287,6 +287,7 @@ internal static partial class MatchNow
     {
         var all = p.Root.worldBound; var at = p.Tiles.worldBound;
         float w = at.width, h = at.height, x = at.x - all.x, y = at.y - all.y;
+        if (w > 100 && h > 100 && !float.IsNaN(x + y)) Reach(p, all, ref y, ref h);
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.From > Patient && p.Host == null) { Note("no room given"); _old = true; } return; }
         if (Math.Abs(w - p.W) < 0.5f && Math.Abs(h - p.H) < 0.5f && Math.Abs(x - p.X) < 0.5f && Math.Abs(y - p.Y) < 0.5f && p.Host != null) return;
         bool grid = GridOn && MatchGrid.Broad(all.width / MatchTool.Grown(High(p))) && Math.Min(w / MatchGrid.LeastW, h / MatchGrid.LeastH) >= 0.8f; float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? MatchGrid.LeastW : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
@@ -305,11 +306,34 @@ internal static partial class MatchNow
         p.Built = false; if (grid) Dims(p, _m.Stage.F.Grid); p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
         Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large{(grid ? ", on the grid" : "")}");
     }
+    // FM leaves a strip over its page, under its bar, and one under it, where the commentary comes and goes: ours goes on into both. What was measured once stays, so
+    // that nothing moves while a bar is away
+    private static void Reach(Page p, Rect all, ref float y, ref float h)
+    {
+        if (!GridOn || !MatchGrid.Broad(all.width / MatchTool.Grown(High(p)))) return; float foot = y + h;
+        if ((p.Band is { panel: not null } known && known.areAncestorsAndSelfDisplayed ? known : p.Band = MatchLift.Seen(p.Root.panel.visualTree)) is { } band && band.worldBound.yMax is var under && ShapeRule.Lifts(all.y + y - under))
+        {
+            string cut = MatchLift.Cut(p.Root, under) ?? (p.Root.ShouldClip() ? "the page itself" : null); if (cut == null) p.Up = all.y + y - under; else if (!p.Cut) { p.Cut = true; Note($"the page can't begin at FM's bar: #{cut} cuts it off"); }
+        }
+        if (p.Said?.panel == null) p.Said = p.Root.Q("OlrCommentary", (string)null); if (p.Said is { panel: not null } said && said.worldBound is { height: > 10 } s && s.yMax - all.y + MatchGrid.Foot - foot is > 4 and < 90 and var more) p.Down = more;
+        y -= p.Up; h += p.Up + p.Down;
+    }
+    // What FM's commentary says, and on which colour: read as it is shown, in highlights too
+    private static void Comments(Page p, Match m)
+    {
+        if (p.Said is not { panel: not null } bar || bar.resolvedStyle.visibility != Visibility.Visible || !bar.areAncestorsAndSelfDisplayed) return;
+        if (p.Words?.panel == null) { p.Words = null; void Look(VisualElement e) { if (p.Words == null && e.TryCast<TextElement>() is { } t) p.Words = t; for (int i = 0; i < e.hierarchy.childCount && p.Words == null; i++) Look(e.hierarchy[i]); } Look(bar); }
+        if (p.Words is not { } words) return; string says = NowRule.Plain(words.text); if (says == "") return; var f = m.Stage.F; uint on = Seen(words.hierarchy.parent.resolvedStyle.backgroundColor), ink = Seen(words.resolvedStyle.color);
+        if (says == f.Said && on == f.SaidOn && ink == f.SaidInk) return; (f.Said, f.SaidOn, f.SaidInk) = (says, on, ink); p.Grid?.New.Add("said"); if (_comments++ < 3) Note($"the commentary is on {on & 0xFFFFFF:X6} in {ink & 0xFFFFFF:X6}");
+    }
+    private static int _comments;
+    private static uint Seen(Color c) => c.a < 0.5f ? 0 : 0xFF000000 | (uint)Mathf.RoundToInt(c.r * 255) << 16 | (uint)Mathf.RoundToInt(c.g * 255) << 8 | (uint)Mathf.RoundToInt(c.b * 255);
+
     // FM's small pitch and the grass under it, in the place our page leaves open for them
     private static void Lay(Page p)
     {
         if (p.Host == null || !(p.K > 0)) return; float k = p.K, w = p.W, h = p.H; var (px, py, pw, ph) = p.Grid != null ? MatchGrid.Hole(w / k, h / k, _m.Stage.F.Grid.On) : MatchStage.Hole(w / k, h / k);
-        if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; s.left = px * k + p.Tiles.worldBound.x - o.x; s.top = py * k + p.Tiles.worldBound.y - o.y; s.width = pw * k; s.height = ph * k; }
+        if (p.Pitch != null) { var o = p.Fm.worldBound; var s = p.Pitch.style; var all = p.Root.worldBound; s.left = px * k + all.x + p.X - o.x; s.top = py * k + all.y + p.Y - o.y; s.width = pw * k; s.height = ph * k; }
         var g = p.Under.hierarchy[0].style; g.left = px * k; g.top = py * k; g.width = pw * k; g.height = ph * k;
     }
     // The whole screen's height, in the units of FM's page

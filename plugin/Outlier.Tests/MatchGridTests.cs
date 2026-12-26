@@ -47,6 +47,15 @@ public class MatchGridTests
     }
 
     [Fact]
+    public void ThePageReachesTheSquadBarAndKeepsTheCommentarysPlaceFree()
+    {
+        const float w = 2258, h = 786; var said = MatchGrid.Place("said", w, h); var graph = MatchGrid.Place("hshots", w, h); float foot = graph.Y + graph.H;
+        Assert.Equal(h - MatchGrid.Foot, foot, 1f); Assert.Equal(foot, said.Y + said.H, 1f); Assert.InRange(said.W, 945, 955);                // as wide as FM's bar (matchbars.py: SAID)
+        foreach (string k in new[] { "advice", "best", "scores" }) { var p = MatchGrid.Place(k, w, h); Assert.Equal(said.Y - MatchGrid.Gap, p.Y + p.H, 1f); Assert.Equal(graph.Y, p.Y); }
+        foreach (float on in new[] { 0f, 0.5f, 1f }) { var a = MatchGrid.StatsAt(w, h, on); var b = MatchGrid.LiveAt(w, h, on); Assert.True(a.Y + a.H < said.Y && b.Y + b.H < said.Y); }
+    }
+
+    [Fact]
     public void ABenchOfAnyLengthFitsAndTheRestAreCounted()
     {
         for (int n = 0; n <= 20; n++) foreach (float h in new[] { 40f, 66f, 92f }) { var (cols, rows, cw, rh) = MatchGrid.Seats(n, 1100, h); Check(cols * rows >= Math.Min(n, h < 62 ? 12 : 16), $"{n} men at {h}: {cols} x {rows}"); Check(MatchGrid.BenchLab + cols * cw <= 1100.5f && rows * rh <= h + 0.5f, $"{n} at {h}: {cw} x {rh}"); } Said();

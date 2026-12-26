@@ -7,7 +7,7 @@ namespace Outlier;
 // The match page on one grid (MatchGrid*.cs), with the same match as MatchStages.cs and what only the grid shows made up here
 internal static class MatchGrids
 {
-    internal const float W = 2258, H = 750;
+    internal const float W = 2258, H = 786;      // from FM's bar down to the squad's, since 0.39
     internal static IEnumerable<(string, Bx)> Pages()
     {
         yield return ("grid-late", Page(Late())); yield return ("grid-early", Page(Early())); yield return ("grid-start", Page(MatchStages.Start()));
@@ -113,7 +113,7 @@ internal static class MatchGrids
     private static readonly string[] Extra = { "Fortuna Sittard|c_sittard|8 1 1 6 -9 4", "RKC Waalwijk|c_rkc|8 0 3 5 -11 3" };
     private static readonly string[] Wdl = { "7 1 0", "6 1 1", "6 0 2", "6 0 2", "5 1 2", "4 3 1", "4 1 3", "3 3 2", "3 2 3", "3 1 4", "2 3 3", "2 3 3", "2 2 4", "2 1 5", "2 1 5", "1 2 5" };
     internal static void More(StageFacts f)
-    {
+    { (f.Said, f.SaidOn, f.SaidInk) = ("Onuoha plays backwards towards Van der Laan", 0xFF00763C, 0xFFFFFFFF);
         var n = f.Now; int i = 0;
         foreach (var r in f.Table)
         {

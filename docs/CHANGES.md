@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Match day after the 0.38 test (NOT YET SEEN IN GAME)
+
+- **Shouts and Tweaks, nothing under the heading.** FM clears width and height of the tab being left (`TabGroup`), and ours were set there, so the menu fell in on its heading. The size now sits on a box inside the tab (`matchmenus.py`: `_room`). `pitch.py`'s `Inline.put` refuses a size on any tab page, so no other screen can fall in the same way.
+- **Tweaks, nothing after picking a player.** FM hands over a player's tweaks only where the name `isgoalkeeper` is in scope. Our template did not give it. Now it does, for the list and for the explanation beside it.
+- **Match page, no blank strips.** The page begins where FM's bar ends and ends at the squad bar, measured from FM's own elements while the match runs. The room goes to the lists and graphs.
+- **Commentary.** The whole bar is in the club's colour with the words in its second colour, no stripes. The last line stays there between lines, as a panel of the page.
+- To try: `screens/matchday-overhaul/0390-round/README.md` in the project files.
+
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
