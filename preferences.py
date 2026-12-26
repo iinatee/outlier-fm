@@ -439,6 +439,9 @@ def colours(p):
     dress(p, one(p, 'PreviewContainer'), [], flex_direction='row', flex_shrink=0); dress(p, right, [], flex_shrink=0, margin_left=12.0)
 
 
+CUSTOM = 'The settings below can be changed when Graphics Quality is set to Custom.'
+
+
 @prefs('3DPreferencesBlock')
 def three_d(p):
     """3D"""
@@ -447,6 +450,9 @@ def three_d(p):
     inner = only(p, right); dress(p, inner, [], flex_direction='row', align_items='center', justify_content='space-between', **EVEN); words, power = t.children(inner)
     dress(p, words, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); dress(p, power, [], width=CONTROL, flex_shrink=0, align_items='stretch', justify_content='center'); capability(p, only(p, power))
     replaced(p, one(p, 'FPS'), 'rate')
+    # FM's own rule, which it doesn't say (Nathan 26 Dec 2026, on 0.39.1: "I suspect that the 3D settings being greyed out is a bug"). Always there, so that nothing moves when Custom is chosen
+    note = row(p, p.box(names, 'OlrCustomNote'), min_height=28.0); _move(t, note, names, t.children(names).index(one(p, 'GraphicsQuality')) + 1); p.t.refs[note]['data']['m_Classes'] = []
+    p.words(note, CUSTOM, ['body-sm', 'global-text-secondary'], white_space='normal', **outset(), **inset(0.0), **EVEN)
 
 
 

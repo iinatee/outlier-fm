@@ -35,7 +35,7 @@ internal static class PrefPlan
         public bool Sure;                        // Reset was pressed once
         public int Emptied = -1;                 // the saved look whose Clear was pressed once
         public uint? Club;                       // your club's colour
-        public Func<string, bool> Shows = _ => true; public bool Waiting;     // which screens are Outlier's from the next start; and whether that is a change
+        public Func<string, bool> Shows = _ => true; public bool Waiting, Unsaved;     // which screens are Outlier's from the next start; and whether that is a change
         public float X = -1, Y = -1;             // where the mouse is, in the page
         internal Scale.Ramp Ramp => Percent ? Scale.Percentiles : Scale.Attributes;
         // What can be pointed at, and what is said about it at the foot; made with the page
@@ -89,13 +89,17 @@ internal static class PrefPlan
     }
 
     // The line at the foot, by itself: another setting under the mouse changes nothing else (ClubView.Renew)
+    // while something waits for Confirm (PrefHold.cs); the first words of it where a setting has much to say
+    internal const string NotYet = "Not saved yet", Click = ". Click Confirm to keep changes.";
     internal static Bx FootOf(State s) => Foot(s).Zoom(s.K);
     private static Bx Foot(State s)
     {
         var (name, words) = s.Said; float nw = name == "" ? 0 : Wide(name, 13, true) + 4;
         var t = new Bx { Key = "help", Y = s.PageH - Help, W = s.PageW, H = Help };
         t.Add(new Bx { W = s.PageW, H = 1, Fill = Rim });
-        T(t, 0, 9, nw, name, 13, Word, true).Live = "name"; T(t, nw + (nw > 0 ? 8 : 0), 9, s.PageW - nw - 8, words, 13, Second).Live = "words";
+        float left = nw + (nw > 0 ? 8 : 0), room = s.PageW - left; bool all = Wide(words, 13) + 24 + 340 <= room; float uw = !s.Unsaved ? 0 : all ? 340 : 110;
+        T(t, 0, 9, nw, name, 13, Word, true).Live = "name"; T(t, left, 9, room - uw - (uw > 0 ? 16 : 0), words, 13, Second).Live = "words";
+        if (s.Unsaved) T(t, s.PageW - uw, 9, uw, all ? NotYet + Click : NotYet, 13, Pure, false, 1).Live = "saved";
         return t;
     }
 

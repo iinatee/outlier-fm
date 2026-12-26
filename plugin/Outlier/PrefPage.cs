@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Il2CppInterop.Runtime;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -13,6 +14,8 @@ namespace Outlier;
 // a press on any of FM's tabs, or the window closing, puts both back. Nothing of FM's settings is read or changed.
 //
 //   #PreferencesFMMenuCard > ... > TabbedGridLayoutElement > ... > the row of tabs > (template) > SIButton #navigation-tab-default-default
+//
+// Saved with FM's Confirm button, and put back when the window closes without it (PrefHold.cs).
 //
 // Not made as expected: no tab, and a line in the log. [Views] PreferencesTab. Log: "prefs:".
 internal static class PrefPage
@@ -35,6 +38,9 @@ internal static class PrefPage
     private static readonly List<VisualElement> _chosen = new();
     internal static Action Store;                                    // Settings: writes [Display] to outlier.cfg
     private static string _do;
+    private static VisualElement _heard, _confirm; private static readonly List<object> Ears = new();      // the window whose Confirm is listened to
+    private static bool _pressed;
+    private static float _goes = -10;                                  // when FM began to close the window
     private static int _mouse;                                         // the last move of the mouse that was answered (PrefHelp)
 
     internal static VisualElement Host => _host;                      // ScaleUi's walk leaves it alone
@@ -56,7 +62,62 @@ internal static class PrefPage
         if (_off || !Settings.On("PreferencesTab")) return;
         if (_panel != null && _panel.Pointer == panel.Pointer && _panel.panel != null) return;
         Close();
-        _panel = panel; _from = Time.realtimeSinceStartup; _next = 0; _again = 0;
+        _panel = panel; _from = Time.realtimeSinceStartup; _next = 0; _again = 0; _goes = -10;
+        try { Listen(); } catch (Exception e) { Note("Confirm can't be heard, so what is picked is saved at once: " + Settings.FirstLine(e.Message)); _heard = null; }
+    }
+
+    // ---- saved with Confirm ----------------------------------------------------------------------------------------------------------
+
+    private const string ConfirmButton = "ConfirmButton";
+
+    // FM's button acts as the mouse comes up on it, and the window may be gone by then: heard on the way down to the button, before FM does. While the
+    // button holds the mouse only the button itself may be told, so it is asked too; and a window that goes with the button down goes by the button
+    private static void Listen()
+    {
+        if (_heard != null && _heard.Pointer == _panel.Pointer) return;
+        _heard = _confirm = null; Ears.Clear(); _pressed = false;
+        Action<PointerUpEvent> up = e => { bool both = _pressed && e.button == 0 && Confirms((Vector2)e.position); _pressed = false; if (both) Confirmed(); };
+        Hear<PointerDownEvent>(_panel, e =>
+        {
+            _pressed = e.button == 0 && Confirms((Vector2)e.position);
+            if (!_pressed || _heard.Q(ConfirmButton, (string)null) is not { } b || _confirm != null && _confirm.Pointer == b.Pointer) return;
+            _confirm = b; Hear(b, up);
+        });
+        Hear(_panel, up);
+        Hear<NavigationSubmitEvent>(_panel, e => { for (var a = e.target?.TryCast<VisualElement>(); a != null; a = a.hierarchy.parent) if (a.name == ConfirmButton) { if (a.enabledInHierarchy) Confirmed(); return; } });
+        _heard = _panel;
+    }
+
+    private static void Hear<T>(VisualElement at, Action<T> what) where T : EventBase<T>, new()
+    {
+        Action<T> safe = e => { try { what(e); } catch (Exception x) { Note("fault at Confirm: " + Settings.FirstLine(x.Message)); } };
+        var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); Ears.Add(safe); Ears.Add(d);
+        at.RegisterCallback(d, TrickleDown.TrickleDown);
+    }
+
+    private static bool Confirms(Vector2 at) => _heard?.Q(ConfirmButton, (string)null) is { } b && b.enabledInHierarchy && b.worldBound.Contains(at);
+
+    private static void Confirmed()
+    {
+        if (_do is { } what) { _do = null; Do(what); }                     // picked in this very frame
+        if (!PrefHold.On) return;
+        try { PrefHold.Keep(Settings.Once); Note("saved with Confirm"); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
+        _drawn = -1;
+    }
+
+    // FM takes the window off (PageStay's hooks): what was not confirmed goes back in this frame, so that the page beneath is seen once, as it was
+    internal static void Goes(IntPtr panel)
+    {
+        if (_panel == null || panel != _panel.Pointer || !PrefHold.On) return;
+        _goes = Time.realtimeSinceStartup; Undo();
+    }
+
+    private static void Undo()
+    {
+        if (!PrefHold.On) return;
+        if (_pressed) { _pressed = false; Confirmed(); return; }
+        try { int n = PrefHold.Back(Now, Use); if (n > 0) { Note($"closed without Confirm: {n} put back"); Beat.Wake(); } }
+        catch (Exception e) { Note("not all of it was put back: " + Settings.FirstLine(e.Message)); }
     }
 
     internal static void Tick(float now)
@@ -73,12 +134,12 @@ internal static class PrefPage
 
     private static void Live(float now)
     {
-        if (_panel.panel == null) { if (now - _from > 0.6f) Close(); return; }
+        if (_panel.panel == null) { Undo(); if (now - _from > 0.6f) Close(); return; }
         if (_leave) { _leave = false; Leave(); }
         if (_click) { _click = false; if (!_open) Open(); }
         if (_open && PrefHelp.Moved(ref _mouse, out var at)) Point(at);
         if (_do is { } what) { _do = null; Do(what); }
-        if (_open) { if (_view.Busy) _view.Pump(Idle.ForPage()); if (_drawn != Drawn || Moved()) Draw(); }
+        if (_open) { if (_view.Busy) _view.Pump(Idle.ForPage()); if (now - _goes > 1 && (_drawn != Drawn || Moved())) Draw(); }
         if (now < _next) return;
         _next = now + (_tab?.panel == null ? 0.05f : 0.25f);
         if (_open && Lit()) Leave();                                       // FM went to a tab of its own without the mouse
@@ -230,7 +291,7 @@ internal static class PrefPage
     private static void Draw()
     {
         _drawn = Drawn;
-        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Waiting = Settings.Waiting();
+        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Waiting = Settings.Waiting(); S.Unsaved = PrefHold.Changed(Now, Settings.Saved);
         _line.style.backgroundColor = Hex(Olr.White);
         _view.Zoom = PrefPlan.Zoom(_w, _h);
         _view.Show(PrefPlan.Make(_w, _h, S));
@@ -274,7 +335,7 @@ internal static class PrefPage
 
     private static void Close()
     {
-        Leave();
+        Leave(); Undo();
         try { _tab?.RemoveFromHierarchy(); } catch { }
         _panel = _row = _body = _tab = _line = null; _words = null; _click = _leave = false; _do = null; Keep.Clear();
     }
@@ -284,6 +345,8 @@ internal static class PrefPage
     private static void Do(string what)
     {
         if (!_open) return;
+        if (_heard != null) PrefHold.Begin(Kept, Now);
+        _goes = -10;
         var p = what.Split(':'); var r = S.Ramp;
         int N(int i) => int.Parse(p[i], Sheet.Inv);
         void Show(Action a) { a(); Keep_(); }
@@ -352,13 +415,25 @@ internal static class PrefPage
     {
         "theme" => Theme.Choice, "accent" => Theme.Accent?.Key ?? "theme", "bar" => ThemeUi.BarClub ? "club" : "theme", "tint" => ThemeUi.Tint ? "on" : "off",
         "from" => ThemeUi.Screen ? "screen" : "yours", "pitch" => Theme.Pitch, "behind" => Display.Behind.Now,
-        "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(), _ => "",
+        "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(),
+        "attributes, own" => Scale.Attributes.Mine, "percentiles, own" => Scale.Percentiles.Mine, "limits" => Scale.Attributes.SaveLimits(),
+        _ => field.StartsWith(Look_, StringComparison.Ordinal) ? Display.Looks[field[^1] - '0'] : Array.Find(Display.All, s => s.Key == field)?.Now ?? "",
     };
+
+    // What the tab can change: a look, and what isn't part of one
+    private const string Look_ = "look ";
+    private static readonly string[] Kept = Display.Fields.Concat(new[] { "attributes, own", "percentiles, own", "limits" }).Concat(Display.All.Where(s => s != Display.Behind).Select(s => s.Key)).Concat(Enumerable.Range(0, Display.Slots).Select(i => Look_ + i)).ToArray();
 
     private static void Use(Dictionary<string, string> look)
     {
         bool Has(string f, out string v) => look.TryGetValue(f, out v) && v != "";
-        ThemeUi.Set(() =>
+        // (Undo's: a place for a look, and a set of one's own, may have been empty)
+        for (int i = 0; i < Display.Slots; i++) if (look.TryGetValue(Look_ + i, out var was)) Display.Looks[i] = was;
+        if (look.TryGetValue("attributes, own", out var own)) Scale.Attributes.KeepAs(own);
+        if (look.TryGetValue("percentiles, own", out own)) Scale.Percentiles.KeepAs(own);
+        if (Has("limits", out var from)) Scale.Attributes.LoadLimits(from);
+        foreach (var s in Display.All) if (Has(s.Key, out var to)) s.Choose(to);
+        if (new[] { "theme", "accent", "bar", "tint", "from", "pitch" }.Any(look.ContainsKey)) ThemeUi.Set(() =>
         {
             if (Has("theme", out var v)) Theme.Choose(v);
             if (Has("accent", out v)) Theme.Highlight(v);

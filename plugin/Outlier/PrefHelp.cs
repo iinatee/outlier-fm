@@ -12,7 +12,7 @@ namespace Outlier;
 // Anything wrong: the class goes, and the explanations are in the rows again. Log: "prefhelp:".
 internal static class PrefHelp
 {
-    private const string Own = "olr-own-help", Name = "olr-pref-name", About = "olr-pref-about", Line = "OlrPrefHelp", Row = "olr-pref-row";
+    private const string Own = "olr-own-help", Name = "olr-pref-name", About = "olr-pref-about", Line = "OlrPrefHelp", Row = "olr-pref-row", Item = "olr-pref-item", Chapter = "OlrPrefChapter", Chosen = "buttongroup__button--active";
     internal const string Column = "OlrMatchPrefList";                   // one of the columns of the settings during a match (matchprefs.py): they have one line between them
 
     private static VisualElement _panel, _at, _was;                    // FM's window; what is under the mouse, and what was when the line was last written
@@ -78,18 +78,20 @@ internal static class PrefHelp
 
     // The row under the mouse is lit, with a bar at its left (Nathan 26 Dec 2026, on 0.37: "slightly more apparent which setting is being selected - slight
     // hover like the start menu but not as exaggerated"). preferences.py gives each row the class and the room for it; here are only the two colours,
-    // which come and go in a moment. A setting that can't be used now is not lit.
+    // which come and go in a moment. A setting that can't be used now is not lit. The sections at the left of Detailed too (on 0.39.1: "Headers down the
+    // left should also highlight"), but for the one that is open, which has its own colours from the sheet; so has a section's name in All Preferences.
     private const float Lit = 0.13f, For = 0.09f;
-    private sealed class Glow { public VisualElement E; public float K; public bool On; }
+    private sealed class Glow { public VisualElement E; public float K; public bool On, Item; }
     private static readonly List<Glow> Rows = new();
 
     private static void Over(VisualElement at)
     {
-        VisualElement row = null;
-        for (var e = at; e != null && e.Pointer != _panel.Pointer; e = e.hierarchy.parent) if (e.ClassListContains(Row)) { if (e.enabledInHierarchy) row = e; break; }
+        VisualElement row = null; bool item = false;
+        for (var e = at; e != null && e.Pointer != _panel.Pointer; e = e.hierarchy.parent)
+            if (e.ClassListContains(Row) || (item = e.ClassListContains(Item))) { if (e.enabledInHierarchy && !(item && (e.name == Chapter || e.ClassListContains(Chosen)))) row = e; break; }
         bool there = false;
         foreach (var g in Rows) { g.On = row != null && g.E.Pointer == row.Pointer; there |= g.On; }
-        if (row != null && !there) Rows.Add(new Glow { E = row, On = true });
+        if (row != null && !there) Rows.Add(new Glow { E = row, On = true, Item = item });
     }
 
     private static void Light()
@@ -99,15 +101,18 @@ internal static class PrefHelp
         float step = Fade.Enabled ? Beat.Step / For : 1;
         for (int i = Rows.Count - 1; i >= 0; i--)
         {
-            var g = Rows[i]; float k = Mathf.Clamp01(g.K + (g.On ? step : -step));
+            var g = Rows[i];
+            if (g.Item && g.E.ClassListContains(Chosen)) { Bare(g.E); Rows.RemoveAt(i); continue; }       // it was clicked
+            float k = Mathf.Clamp01(g.K + (g.On ? step : -step));
             if (k == g.K && g.On) continue;
             g.K = k; Paint(g.E, k);
-            if (k <= 0 && !g.On) Rows.RemoveAt(i);
+            if (k <= 0 && !g.On) { if (g.Item) Bare(g.E); Rows.RemoveAt(i); }
         }
     }
 
     private static void Paint(VisualElement e, float k) { e.style.backgroundColor = KeyFindings.Hex(Olr.Accent, Lit * k); e.style.borderLeftColor = KeyFindings.Hex(Olr.Accent, k); }
-    private static void Dark() { foreach (var g in Rows) try { Paint(g.E, 0); } catch { } Rows.Clear(); }
+    private static void Bare(VisualElement e) { e.style.backgroundColor = StyleKeyword.Null; e.style.borderLeftColor = StyleKeyword.Null; }     // the sheet's again
+    private static void Dark() { foreach (var g in Rows) try { if (g.Item) Bare(g.E); else Paint(g.E, 0); } catch { } Rows.Clear(); }
 
     private static string Text(El e) => e?.E.TryCast<TextElement>()?.text?.Trim() ?? "";
     private static void Say(VisualElement line, int i, string s)

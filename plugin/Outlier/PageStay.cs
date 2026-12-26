@@ -149,13 +149,18 @@ internal static class PageStay
 
     private static bool Shuts(Panel __0, bool __1)
     {
+        if (__0 != null) PrefPage.Goes(__0.Pointer);
         if (_page == null || __0 == null || __0.Pointer != _at) return true;
         if (!__1) return !Keeps();
         Let();                                         // it is to go at once
         return true;
     }
 
-    private static bool Hides(Panel __instance) => _page == null || __instance == null || __instance.Pointer != _at || !Keeps();
+    private static bool Hides(Panel __instance)
+    {
+        if (__instance != null) PrefPage.Goes(__instance.Pointer);
+        return _page == null || __instance == null || __instance.Pointer != _at || !Keeps();
+    }
 
     private static bool Keeps()
     {

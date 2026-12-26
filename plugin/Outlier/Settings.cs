@@ -34,7 +34,7 @@ internal static class Settings
         public readonly string[] Parts;
         public string Also;        // a part that has work to do with the view off as well: the file's switch doesn't stop it
         public bool On = true, Was = true;      // Was: what the file said when FM started
-        public Func<bool> Reads; public Action<bool> Writes;      // what the file says, which is for the next start of FM
+        public Func<bool> Reads, Saved; public Action<bool> Writes;      // what the file says, which is for the next start of FM; Reads: or will say with Confirm (PrefHold)
         public View(string key, string desc, params string[] parts) { Key = key; Desc = desc; Parts = parts; }
     }
 
@@ -149,12 +149,12 @@ internal static class Settings
     {
         foreach (var v in Views) ByKey[v.Key] = v;
         Path_ = Path.Combine(Paths.ConfigPath, "outlier.cfg");
-        var cfg = new ConfigFile(Path_, true);
+        var cfg = _cfg = new ConfigFile(Path_, true);
         var held = new List<string>();
         foreach (var v in Views)
         {
             var entry = cfg.Bind("Views", v.Key, true, v.Desc);
-            v.On = v.Was = entry.Value; v.Reads = () => entry.Value; v.Writes = on => { if (entry.Value != on) entry.Value = on; };
+            v.On = v.Was = entry.Value; v.Reads = () => PrefHold.Switch(v.Key) ?? entry.Value; v.Saved = () => entry.Value; v.Writes = on => PrefHold.Write(v.Key, on, () => { if (entry.Value != on) entry.Value = on; });
             if (!v.On) foreach (var p in v.Parts) OffParts.Add(p);
             else if (Array.IndexOf(Held, v.Key) >= 0) { v.On = false; foreach (var p in v.Parts) OffParts.Add(p); held.Add(v.Key); }
         }
@@ -184,7 +184,7 @@ internal static class Settings
         if (mineA.Value == "-" && Scale.Join()) { pct.Value = Scale.Percentiles.Save(); Out.Line($"settings: [Colours] Percentiles now {pct.Value} too, as Attributes: a set is for both"); }
         foreach (var (r, own) in new[] { (Scale.Attributes, mineA), (Scale.Percentiles, mineP) }) { r.KeepAs(own.Value); if (r.Mine == "") r.Keep(); own.Value = r.Mine; }
         var store = ScaleUi.Store;
-        ScaleUi.Store = (p, v) => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; };
+        ScaleUi.Store = (p, v) => PrefHold.Write(p ? "percentiles" : "attributes", () => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; });
         LoadTheme(cfg);
         LoadDisplay(cfg);
         // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in the Layout panel (Home, top right)
@@ -239,7 +239,7 @@ internal static class Settings
         if (!Is(high, "theme") && !Theme.Highlight(high.Value)) Out.Line($"settings: [Theme] Highlight '{high.Value}' not understood: the theme's");
         if (!Theme.Ground(pitch.Value?.Trim().ToLowerInvariant())) Out.Line($"settings: [Theme] Pitch '{pitch.Value}' not understood: green");
         ThemeUi.BarClub = Is(bar, "club"); ThemeUi.Tint = tint.Value; ThemeUi.Screen = Is(from, "screen");
-        ThemeUi.Store = () => { name.Value = Theme.Choice; bar.Value = ThemeUi.BarClub ? "club" : "theme"; tint.Value = ThemeUi.Tint; from.Value = ThemeUi.Screen ? "screen" : "yours"; high.Value = Theme.Accent?.Key ?? "theme"; pitch.Value = Theme.Pitch; };
+        ThemeUi.Store = () => PrefHold.Write("theme", () => { name.Value = Theme.Choice; bar.Value = ThemeUi.BarClub ? "club" : "theme"; tint.Value = ThemeUi.Tint; from.Value = ThemeUi.Screen ? "screen" : "yours"; high.Value = Theme.Accent?.Key ?? "theme"; pitch.Value = Theme.Pitch; });
         ThemeUi.Keep = c => club.Value = c.ToString("X6");
     }
 
@@ -260,18 +260,27 @@ internal static class Settings
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];
         for (int i = 0; i < looks.Length; i++) { looks[i] = cfg.Bind("Display", "Look" + (i + 1), "", "A look saved in Preferences > Outlier: theme, highlight, top bar, tint, pitch, background and rating colours. Empty: none."); Display.Looks[i] = looks[i].Value ?? ""; }
-        PrefPage.Store = () =>
+        PrefPage.Store = () => PrefHold.Write("display", () =>
         {
             for (int i = 0; i < all.Length; i++) if (all[i].Value != Display.All[i].Now) all[i].Value = Display.All[i].Now;
             for (int i = 0; i < looks.Length; i++) if (looks[i].Value != Display.Looks[i]) looks[i].Value = Display.Looks[i];
-        };
+        });
     }
 
     // Preferences > Outlier > Outlier screens: what outlier.cfg says of a view, and saying it. FM reads it when it starts.
     public static bool Reads(string key) => ByKey.TryGetValue(key, out var v) && (v.Reads?.Invoke() ?? v.On);
+    public static bool Saved(string key) => ByKey.TryGetValue(key, out var v) && (v.Saved?.Invoke() ?? v.On);
     public static void Writes(string key, bool on) { if (ByKey.TryGetValue(key, out var v)) v.Writes?.Invoke(on); }
     // one or more are not as this session of FM started with
     public static bool Waiting() { foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) if (ByKey.TryGetValue(key, out var v) && v.Reads != null && v.Reads() != v.Was) return true; return false; }
+
+    // several settings, and the file written once
+    private static ConfigFile _cfg;
+    public static void Once(Action write)
+    {
+        bool was = _cfg.SaveOnConfigSet; _cfg.SaveOnConfigSet = false;
+        try { write(); } finally { _cfg.SaveOnConfigSet = was; _cfg.Save(); }
+    }
 
     private static ConfigEntry<string> Colours(ConfigFile cfg, string key, Scale.Ramp ramp, string about)
     {

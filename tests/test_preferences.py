@@ -47,6 +47,23 @@ def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
     assert len(re.findall(r"replaced\(p, .*, '", CODE)) == 2
 
 
+def test_the_tab_is_saved_with_fms_confirm_button():
+    # Nathan 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is clicked." Every way from the tab to outlier.cfg waits for it
+    page, kept, stay = (read('plugin', 'Outlier', n) for n in ('PrefPage.cs', 'Settings.cs', 'PageStay.cs'))
+    for store in ('ThemeUi.Store = () => ', 'PrefPage.Store = () => ', 'ScaleUi.Store = (p, v) => ', 'v.Writes = on => '): assert store + 'PrefHold.Write(' in kept
+    assert 'ConfirmButton = "ConfirmButton"' in page and stay.count('PrefPage.Goes(') == 2
+
+
+def test_the_3d_settings_say_when_they_can_be_changed():
+    # and only once: the window during a match shows the same group
+    assert pr.CUSTOM.endswith('Custom.') and 'Custom' not in read('plugin', 'Outlier', 'MatchPrefs.cs').split('internal static class')[1]
+
+
+def test_the_sections_at_the_left_light_up_too():
+    code = read('plugin', 'Outlier', 'PrefHelp.cs')
+    for name in ('olr-pref-item', 'OlrPrefChapter', 'buttongroup__button--active'): assert f'"{name}"' in code and name in CODE
+
+
 def test_a_button_gets_fms_small_picture_and_nothing_else_moves():
     # the name stands in the binding with its length before it, so only one as long fits
     assert len(pr.LARGE) == len(pr.SMALL) and pr.LARGE != pr.SMALL
