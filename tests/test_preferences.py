@@ -11,13 +11,13 @@ import preferences as pr  # noqa: E402
 
 read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
 CODE = read('preferences.py')
-ONLY_PLUGIN = {'olr-pref-name'}                       # read by PrefHelp.cs, no rule of its own
+ONLY_PLUGIN = {'olr-pref-name', 'olr-pref-row'}       # read by PrefHelp.cs, no rule of their own
 MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
     # Data Language is FM's only window outside it with one of the changed rows, and the window's size stands with FM's layouts
-    assert len(MINE) == 49 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
+    assert len(MINE) == 53 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
@@ -35,7 +35,7 @@ def test_every_class_has_a_rule_and_every_rule_is_used():
 def test_the_line_at_the_foot_is_the_plugins_and_without_it_fms_words_stay():
     sheet, code = read('skin', 'outlier', 'styles', 'tactics.uss'), read('plugin', 'Outlier', 'PrefHelp.cs')
     assert '.olr-own-help .olr-pref-about' in sheet and '.olr-pref-about' not in sheet.replace('.olr-own-help .olr-pref-about', '')
-    for name in ('olr-own-help', pr.NAME[2], pr.ABOUT[2], 'OlrPrefHelp'): assert f'"{name}"' in code
+    for name in ('olr-own-help', pr.NAME[2], pr.ABOUT[2], 'OlrPrefHelp', pr.SETTING): assert f'"{name}"' in code
     assert "p.box(parent, 'OlrPrefHelp'" in CODE and len(re.findall(r'\bfoot\(p, ', CODE)) == 3      # Quick and Detailed
 
 
@@ -64,7 +64,7 @@ def test_a_chosen_page_is_not_pulled_out_of_its_list():
 def test_no_colour_is_fixed():
     # a box, a heading and the open section follow the chosen theme: the only colours written here are see-through
     assert not re.findall(r'#[0-9A-Fa-f]{6}', CODE)
-    assert pr.LINE[3] < 0.1 < pr.UNDER[3] < 0.3 and set(re.findall(r'_color\s*=\s*(\w+)', CODE)) == {'LINE', 'UNDER'}
+    assert pr.LINE[3] < 0.1 < pr.UNDER[3] < 0.4 and pr.NONE[3] == 0 and set(re.findall(r'_color\s*=\s*(\w+)', CODE)) == {'LINE', 'UNDER', 'NONE'}
 
 
 def test_the_window_fits_every_screen_and_quick_fits_the_window():

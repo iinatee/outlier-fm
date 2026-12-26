@@ -100,6 +100,20 @@ public class PrefPlanTests : IDisposable
         Assert.Contains(PrefPlan.FootOf(one).Kids, k => k.Text == "Top bar");
     }
 
+    // Nathan 26 Dec 2026, on 0.37.0: "slightly more apparent which setting is being selected"
+    [Fact]
+    public void The_row_under_the_mouse_is_lit_and_no_other()
+    {
+        var s = new PrefPlan.State(); var page = PrefPlan.Make(1320, 651, s); Assert.Equal("ground", page.Kids[0].Key); Assert.Equal(0, page.Kids[0].H);
+        Assert.NotEmpty(s.Rows); Assert.Equal(s.Rows.Count, s.Rows.Distinct().Count());
+        foreach (var r in s.Rows.ToArray())
+        {
+            s.X = r.X + 5; s.Y = r.Y + 5; var lit = PrefPlan.LightOf(s);
+            Assert.True(lit.X < r.X && lit.X + lit.W > r.X + r.W && lit.Y == r.Y && lit.H == r.H && lit.FillA > 0 && lit.X + lit.W <= 1320); Assert.NotEqual("", s.Said.Name);
+        }
+        s.X = 5; s.Y = 5; Assert.Equal(0, PrefPlan.LightOf(s).H);
+    }
+
     [Fact]
     public void A_saved_look_is_cleared_at_the_second_press()
     {
