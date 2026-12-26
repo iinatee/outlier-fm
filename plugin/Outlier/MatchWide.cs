@@ -61,7 +61,7 @@ internal static class MatchWide
             var (k, n) = Views[i]; bool lit = k == on; float w = Wide(n, 14) + 6; var b = t.Add(new Bx { X = i * tw, Y = y, W = tw, H = Bar, Do = "wide:" + side + k, Lit = !lit, Fill = lit ? Olr.White : null, FillA = lit ? 0.06f : 1 });
             if (lit) b.Add(new Bx { X = R((tw - w) / 2) - 8, W = w + 16, H = 2, Fill = 0x9CC3EE }); T(b, 0, 9.5f, tw, n, 14, lit ? White : Soft, lit, 0);
         }
-        var c = t.Add(new Bx { Key = "shut", X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side, Lit = true, TipTitle = "Close", Tip = new() }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = Olr.Rule });
+        var c = t.Add(new Bx { Key = "shut", X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side, Lit = true }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = Olr.Rule });
         c.Add(new Bx { X = 18, Y = 14, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, White, 1, 1.7f); p.Line(1, 10, 10, 1, White, 1, 1.7f); } });
     }
 

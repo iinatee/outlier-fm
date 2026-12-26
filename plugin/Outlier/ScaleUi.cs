@@ -268,6 +268,9 @@ internal static class ScaleUi
                 }
         }
         catch { host = null; }
+        VisualElement man = null; _manEnd = 0f;
+        if (!MatchMode.Live) try { man = Picker.ManLine(out _manEnd); } catch { }     // a player's own Player Analytics: at the end of the line beside its title
+        if (man != null) content = host = man;
         if (host == null) { ShowKey(false); return; }
         if (_host == null || _host.Pointer != host.Pointer || _key?.panel == null)
         {
@@ -275,8 +278,10 @@ internal static class ScaleUi
             _key?.RemoveFromHierarchy();
             _host = host; _key = null; _tabs = null; _keyWide = -1; _keyOn = false; _keyPos = new(-1f, -1f);
         }
-        Place(content);
+        if (man != null) Stand(man, _manEnd, man.layout.height / 2f, 0f);
+        else Place(content);
     }
+    private static float _manEnd;
 
     // Right of the last tab, on the tabs' middle line. Without room for all of it: no caption, then only the colours and the
     // button, then only the button.
@@ -299,9 +304,9 @@ internal static class ScaleUi
     }
 
     // x: where what is left of it ends; y: its middle
-    private static void Stand(VisualElement content, float x, float y)
+    private static void Stand(VisualElement content, float x, float y, float edge = KeyEdge)
     {
-        float room = _host.layout.width - x - KeyGap - KeyEdge;
+        float room = _host.layout.width - x - KeyGap - edge;
         int wide = room >= Widths[3] ? 3 : room >= Widths[2] ? 2 : room >= Widths[1] ? 1 : room >= Widths[0] ? 0 : -1;
         if (wide < 0) { ShowKey(false); if (_keyWide != -2) { _keyWide = -2; Note($"scale: no room for the colour key beside the tabs ({room:0} units)"); } return; }
         if (wide != _keyWide || _key == null)
@@ -315,7 +320,7 @@ internal static class ScaleUi
             Tip.Font(content, _key);
             Note($"scale: colour key beside the Data Hub's tabs (form {wide} of 3, {room:0} units of room, middle at {y:0})");
         }
-        var at = new Vector2(KeyEdge, y - KeyH / 2f);
+        var at = new Vector2(edge, y - KeyH / 2f);
         if ((at - _keyPos).sqrMagnitude > 0.25f) { _keyPos = at; _key.style.right = at.x; _key.style.top = at.y; }
         ShowKey(true);
     }
