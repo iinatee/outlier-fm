@@ -9,6 +9,7 @@ Nathan on 0.39.1: "I changed it mid-game and the fans disappeared, changing it a
 - **Cause, read in FM's code.** Each change of quality makes FM build its crowd again. A second change while it is still building is noted and then dropped (`CrowdController.OnConfigurationChanged`). So Very Low, which has no people, and straight on to another choice left the stands empty until the next change.
 - **Fix.** (`CrowdKeep`, `CrowdRule`) When FM is done building and the crowd isn't what the setting asks for, it is told to build once more, for the last choice. A match whose settings nobody touched is left alone, and one change at a time is FM's own work, as before. The stands are still empty for the moment it builds.
 - Log: "crowd:" for each change, what it asked for and how long FM built.
+- **What the crowd costs.** Nathan: "they seem to be the FPS bottleneck." FM draws every fan in view, at any distance, the far ones already with its simplest figure, and the crowd casts no shadow. Radiant GI has it drawn once more, and the card smooths every edge 8 times on High. The log ("highlight:") now begins a new count when a 3D setting changes and says what was set, so the crowd, anti-aliasing and Radiant GI can be compared. Nothing is made plainer yet.
 - To try: in a match, during a highlight, go through all Graphics Quality choices quickly and stop on High. The fans should be back a moment later.
 
 ## 26 Dec 2026: 0.39.0 closed FM while it was starting (fixed in 0.39.1, NOT YET SEEN IN GAME)
