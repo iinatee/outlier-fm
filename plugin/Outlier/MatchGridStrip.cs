@@ -40,7 +40,7 @@ internal static partial class MatchGrid
             float sx = mw - 8; foreach (var q in signs) { sx -= q.W; q.X = sx; q.Y = R(61 - q.H / 2); c.Add(q); sx -= 5; }
             if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit), bw = sx - 45; T(c, 8, 51.5f, 38, $"{v:0}%", 12.5f, Ink).Live = "fits" + i; c.Add(new Bx { X = 45, Y = 59, W = bw, H = 4, Fill = Olr.Rule, Round = 2 }); c.Add(new Bx { X = 45, Y = 59, W = bw * v / 100, H = 4, Fill = Condition(v), Round = 2, Live = "fit" + i }); }
             // how he is at the left, what he did at the right: a goal is what one looks for, and the mood gives way to it
-            string did = Did(m); float dw = did == "" ? 0 : Room(did, 12.5f), room = mw - 16 - (dw > 0 ? dw + 5 : 0); if (did != "") T(c, mw - 8 - dw, 69.5f, dw, did, 12.5f, White, false, 1).Live = "did" + i;
+            string did = Did(m); if (f.Coming.Find(c => c.Off == m) is { On: { } next }) { c.TipTitle = m.Says; c.Tip = new() { ("Goes off at the next stoppage", "for " + next.Says) }; T(c, 8, 69.5f, mw - 16, "Going off", 12.5f, Olr.BadText); Injured(c, m); continue; } float dw = did == "" ? 0 : Room(did, 12.5f), room = mw - 16 - (dw > 0 ? dw + 5 : 0); if (did != "") T(c, mw - 8 - dw, 69.5f, dw, did, 12.5f, White, false, 1).Live = "did" + i;
             if (m.Mood != "") { float z = 12.5f; while (z > 9.5f && Room(m.Mood, z) > room) z -= 0.5f; if (Room(m.Mood, z) <= room) T(c, 8, 78 - z * 0.7f, room, m.Mood, z, Mind(m)).Live = "mood" + i; else { c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood) }; } } Injured(c, m);
         }
         if (s.Men.Count == 0) T(t, lab + 12, h / 2 - 9.5f, w - lab - 24, "Loading", Body, Grey);
@@ -83,14 +83,13 @@ internal static partial class MatchGrid
             // his condition stands beside his name where the name keeps letters one can read, else on the line under it
             float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - 6 - tag - vr, m, 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = Olr.Amber }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
             if (low) { Injured(c, m); continue; }
-            // his positions, how he feels, how fit: the positions give way first, whole under the mouse
-            string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; T(c, at, under ? 24.5f : 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52; at = mw - 2; if (under) { left -= vw + 7; at -= vw + 7; }
-            string mood = off ? "" : m.Mood; float z = 12.5f; bool Fits(string p, string q) { for (z = 12.5f; z >= 10.5f; z -= 0.5f) if ((p == "" ? 0 : Room(p, z)) + (q == "" ? 0 : Room(q, z) + (p == "" ? 0 : 5)) <= left) return true; return false; }
-            // all of them smaller, then fewer, then without the side he plays on, then without how he feels
+            // his positions and how fit; how he feels is under the mouse and on his card (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work": there was room for it with one or two)
+            string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; bool comes = f.Coming.Any(q => q.On == m); if (!(comes && under)) T(c, at, under ? 24.5f : 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52; at = mw - 2; if (under && !comes) { left -= vw + 7; at -= vw + 7; }
+            if (comes) { T(c, 45, 24.5f, left, "Coming on", 12.5f, Good); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Condition", v), ("Comes on at the next stoppage", "") }; Injured(c, m); continue; }
+            float z = 12.5f; bool Fits(string p) { for (z = 12.5f; z >= 10.5f; z -= 0.5f) if (p == "" || Room(p, z) <= left) return true; return false; }
+            // all of them smaller, then fewer, then without the side he plays on
             var ways = new List<string> { all }; while (ways[^1].LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) ways.Add(ways[^1][..cut]); if (ways[^1].IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) ways.Add(ways[^1][..side]);
-            bool found = false; foreach (string q in new[] { mood, "" }) { foreach (string p in ways) if (Fits(p, q)) { (plays, mood) = (p, q); found = true; break; } if (found) break; } if (!found) (plays, mood) = ("", ""); Fits(plays, mood);
-            if (plays != "") T(c, 45, 33 - z * 0.68f, Room(plays, z), plays, z, Grey); if (plays != all || mood != m.Mood && !off) { c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Body language", m.Mood) }; }
-            if (mood != "") { float mw2 = Room(mood, z); T(c, at - 5 - mw2, 33 - z * 0.68f, mw2, mood, z, Mind(m), false, 1).Live = "mood" + i; }
+            plays = ways.Find(Fits) ?? ""; Fits(plays); if (plays != "") T(c, 45, 33 - z * 0.68f, Room(plays, z), plays, z, Grey); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all) }; if (m.Mood != "" && !off) c.Tip.Add(("Body language", m.Mood));
             Injured(c, m);
         }
     }
@@ -99,8 +98,7 @@ internal static partial class MatchGrid
     private static void Lean(Bx c, NowSide s, NowMan m, float w, float h, int i, bool off)
     {
         float mid = h / 2; c.Add(new Bx { X = 7, Y = R(mid - 10), W = 19, H = 19, Shirt = new Kit { Back = s.One, Fore = s.Two } }); T(c, 6, mid - 6, 21, m.No.ToString(Inv), 8.5f, s.Two, true, 0); string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), right = w - 7 - vw; T(c, right, mid - 9, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i;
-        if (m.Hurt) { var j = Inj(); right -= j.W + 6; j.X = right; j.Y = R(mid - InjW / 2); c.Add(j); } string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float nw = Math.Min((right - 30) * 0.62f, HomePlan.Slim(m.Says, 15) * 1.03f + 4); NameOf(c, 30, mid + 0.5f, nw, m, 15); float at = 30 + nw + 6, room = right - at - 6, mw = m.Mood == "" || off ? 0 : Room(m.Mood, 12);
-        if (mw > 0 && mw + 34 <= room) { T(c, right - 6 - mw, mid - 8.5f, mw, m.Mood, 12, Mind(m), false, 1).Live = "mood" + i; room -= mw + 6; }
+        if (m.Hurt) { var j = Inj(); right -= j.W + 6; j.X = right; j.Y = R(mid - InjW / 2); c.Add(j); } string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float nw = Math.Min((right - 30) * 0.62f, HomePlan.Slim(m.Says, 15) * 1.03f + 4); NameOf(c, 30, mid + 0.5f, nw, m, 15); float at = 30 + nw + 6, room = right - at - 6;
         while (Room(plays, 12) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, 12) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side];
         if (plays != "" && Room(plays, 12) <= room) T(c, at, mid - 8.5f, room, plays, 12, Grey); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Body language", m.Mood) }; Injured(c, m);
     }

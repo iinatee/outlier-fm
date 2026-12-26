@@ -22,11 +22,14 @@ internal static partial class MatchGrid
         // who he is: his face where a club has its badge
         const float hh = 88; HomePlan.Fields(t, iw, hh, 88, f.Side(m.Home), null, 5, false); t.Add(new Bx { X = 6, Y = 5, W = 78, H = 78, Fill = Olr.Bar, Round = 4 }); t.Add(new Bx { X = 8, Y = 7, W = 74, H = 74, Face = m.P });
         float right = iw - 40; var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
-        if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); T(t, right - 136, 9, 136, $"Rating, {NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating))} of {rated.Count}", 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); right -= 148; }
-        if (m.Fit > 0) { T(t, right - 74, 9, 74, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= 80; }
+        if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); string nth = NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating)); float nw = Room(nth, 13), ow = 52 + 6 + nw; T(t, right - 60, 9, 60, "Rating", 13, Grey, false, 1); T(t, right - ow, 33.5f, nw, nth, 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); t.Add(new Bx { X = right - ow, Y = 5, W = ow, H = 54, Lit = true, TipTitle = "Rating", Tip = new() { ("Rank", $"{nth} of {rated.Count}") } }); right -= ow + 18; }
+        if (m.Fit > 0) { float cw = Room("Condition", 13); T(t, right - cw, 9, cw, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= cw + 12; }
+        // how he feels has a place and a name of its own, not beside where he plays (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
+        if (m.Mood != "") { float mw = Math.Clamp(Math.Max(Room("Body language", 13), Room(m.Mood, 15)), 60, 132); T(t, right - mw, 9, mw, "Body language", 13, Grey, false, 1); ReportPlan.Fit(t, right - mw, 32, mw, m.Mood, 15, m.Mood is "Normal" ? Ink : Mind(m), false, 1).Live = "mood"; right -= mw + 14; }
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
-        float px = 106; if (m.Pos != 0) { Spot(t, px, 48, 56, m.Pos); px += 64; } string time = played ? MatchNowCard.Time(n, m) : "on the bench"; ReportPlan.Fit(t, px, 38.5f, right - px, Wide($"Number {m.No}, {time}", 11) <= right - px ? $"Number {m.No}, {time}" : $"No. {m.No}, {time}", 13, Soft).Live = "time";
-        string under = MatchDayPlan.Joined(k.Roles != "" ? k.Roles : m.Plays, m.Mood); if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
+        if (m.Pos != 0) Spot(t, 106, 48, 56, m.Pos);
+        // under it what he plays, and at its end his number and his time: they have the whole width there
+        string under = k.Roles != "" ? k.Roles : m.Plays, time = $"Number {m.No}, {(played ? MatchNowCard.Time(n, m) : "on the bench")}"; float tw = Math.Min(Room(time, 13), 220); ReportPlan.Fit(t, iw - 12 - tw, 61, tw, time, 13, Soft, false, 1).Live = "time"; if (under != "") ReportPlan.Fit(t, 106, 61, iw - 118 - tw - 16, under, 13, Grey).Live = "under"; Hr(t, 0, hh, iw);
 
         const float foot = 46; float half = R(iw * 0.515f), top = hh + 1, mapH; bool map = played && s.Heat.Grids.ContainsKey(m.No); float lh = played ? Math.Max(17, Math.Min(28, (ih - foot - top - 246 - HeadH - 22) / MatchNowCard.Lines(m).Length)) : 0; float mid = played ? ih - foot - HeadH - 22 - lh * MatchNowCard.Lines(m).Length : ih - foot;
         // his figures set against the others' as a pizza: of this match or of his season
@@ -46,21 +49,25 @@ internal static partial class MatchGrid
         // a list of its own over the button, read off FM's menu of him: that menu itself lies at the foot of the screen, under the squad (Nathan 25 Dec 2026, 85). What
         // couldn't be read opens there still
         float lx = -1; void List(string text, string key, bool main = false) { bool own = key is "sub" or "on" || !k.Listed || k.Lists.ContainsKey(key); if (list == key) lx = bx; Do(text, $"say:{key}:", main, true); if (own) t.Kids[^1].Do = "list:" + key; }
-        if (ours && on && menu) { List("Substitute", "sub", true); List("Roles", "role"); Do("Instructions", "say:inst:"); List("Shout", "shout"); List("Tweak", "tweak"); }
+        // a change FM has taken waits for the next break in play: till then he is no longer in FM's squad bar, or already is, and nothing can be told to him (Nathan 26 Dec 2026, of
+        // 0.36: "I don't think any actually make any change". It had been made, and nothing here said so)
+        var (off, next) = f.Coming.Find(c => c.Off == m || c.On == m); bool waits = off != null;
+        if (waits) { float uw = Wide(f.Coming.Count > 1 ? "Undo all" : "Undo", 14) + 24; ReportPlan.Fit(t, 12, by + 4, iw - 24 - 60 - uw - 12, off == m ? $"{next.Says} comes on for {m.Says} at the next stoppage" : $"Comes on for {off.Says} at the next stoppage", 14, Good); bx = iw - 12 - 60 - uw; Press(t, bx, by, f.Coming.Count > 1 ? "Undo all" : "Undo", "undo", false, 28, uw); can = true; list = list.StartsWith("did:", StringComparison.Ordinal) ? list : ""; }
+        else if (ours && on && menu) { List("Substitute", "sub", true); List("Roles", "role"); Do("Instructions", "say:inst:"); List("Shout", "shout"); List("Tweak", "tweak"); }
         else if (ours && menu && !m.Red && !(m.Off > 0)) { List("Bring on", "on", true); Do("Actions", "say:menu:", false, true); } else if (pick != null) Do(pick, "pick:", true); else if (!ours && menu) Do("Opposition instructions", "say:oppo:", true);
         if (!can) T(t, 12, by + 4, 300, ours ? m.Red ? "Sent off" : m.Off > 0 ? "Substituted off" : "" : "", 13, Grey);
         float ax = iw - 12 - 53; foreach (bool back in new[] { true, false }) { var a = t.Add(new Bx { X = ax, Y = by, W = 25, H = 28, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = back ? "man:back" : "man:next", Lit = true, TipTitle = back ? "Previous player" : "Next player", Tip = new() }); a.Add(new Bx { X = 7, Y = 7, W = 9, H = 13, Sig = back ? "<" : ">", Draw = p => p.Path(back ? new[] { 7f, 1f, 2f, 6.5f, 7f, 12f } : new[] { 2f, 1f, 7f, 6.5f, 2f, 12f }, Ink, 1, 1.6f) }); ax += 28; }
         if (list.StartsWith("did:", StringComparison.Ordinal)) { float dw = Math.Min(iw - 24, Wide(list[4..], 14) + 44); var d = page.Add(new Bx { Key = "did", X = 12, Y = by - 40, W = dw, H = 32, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4 }); d.Add(new Bx { X = 11, Y = 9, W = 14, H = 12, Sig = "did", Draw = p => p.Path(new[] { 1f, 6f, 5f, 10f, 12f, 1f }, Olr.Good, 1, 2) }); ReportPlan.Fit(d, 32, 5.2f, dw - 42, list[4..], 14, Ink); }
-        else if (lx >= 0) Listed(page, s, m, k, n, list, lx, by - 5, iw, by - 12);
+        else if (lx >= 0) Listed(page, s, m, k, n, list, lx, by - 5, iw, by - 12, f.Coming);
         return page;
     }
 
     private static readonly (string Key, string Head)[] _roles = { ("role", "In possession"), ("oop", "Out of possession") };
     // What can be chosen, over the button that opened it: his roles side by side, a shout, a tweak, who comes on for him or who goes off
-    private static void Listed(Bx t, NowSide side, NowMan m, StageMan k, NowFacts n, string key, float x, float foot, float iw, float most)
+    private static void Listed(Bx t, NowSide side, NowMan m, StageMan k, NowFacts n, string key, float x, float foot, float iw, float most, List<(NowMan Off, NowMan On)> coming)
     {
         const float rh = 29; var cols = new List<(string Head, List<(string Name, string Do)> L, List<NowMan> Men)>();
-        if (key is "sub" or "on") { var men = (key == "sub" ? side.Rest.Where(q => !(q.Off > 0) && !q.Red) : side.Men.Where(q => !q.Red)).ToList(); if (n.Subs == 0) men.Clear(); cols.Add((n.Subs == 0 ? "No substitutions left" : key == "sub" ? $"On for {m.Says}" : $"Off for {m.Says}", men.Select(q => (q.Says, key == "sub" ? $"say:sub:{m.No}:{q.No}" : $"say:sub:{q.No}:{m.No}")).ToList(), men)); }
+        if (key is "sub" or "on") { var men = (key == "sub" ? side.Rest.Where(q => !(q.Off > 0) && !q.Red && !coming.Any(c => c.On == q)) : side.Men.Where(q => !q.Red && !coming.Any(c => c.Off == q))).ToList(); if (n.Subs == 0) men.Clear(); cols.Add((n.Subs == 0 ? "No substitutions left" : key == "sub" ? $"On for {m.Says}" : $"Off for {m.Says}", men.Select(q => (q.Says, key == "sub" ? $"say:sub:{m.No}:{q.No}" : $"say:sub:{q.No}:{m.No}")).ToList(), men)); }
         else foreach (var (q, head) in key == "role" ? _roles : new[] { (key, key == "shout" ? "Touchline shouts" : "Tweaks") }) if (k.Lists.TryGetValue(q, out var l) && l.Count > 0) cols.Add((head, l, null));
         if (cols.Count == 0) cols.Add(("Loading", new(), null));
         var wide = cols.Select(c => Math.Max(Wide(c.Head, 13) + 24, c.L.Count == 0 ? 0 : c.L.Max(q => Wide(q.Name, 14)) + (c.Men == null ? 48 : c.Men.Any(q => q.Pos != 0) ? 176 : 134 + c.Men.Max(q => Wide(q.Plays, 13))))).ToList(); float w = Math.Min(wide.Sum() + 2, iw - 16), h = Math.Min(cols.Max(c => c.L.Count) * rh + HeadH + 8, most); bool scroll = cols.Max(c => c.L.Count) * rh + HeadH + 8 > most;

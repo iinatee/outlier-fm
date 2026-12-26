@@ -80,22 +80,43 @@ internal static partial class MatchGrid
 
     // ---- the small live pitch ------------------------------------------------------------------------------------------------------------------------------------
 
-    // What the panel says of the men taken together, in place of the pitch
-    private static readonly (string Name, int At, char How)[] Sum = { ("Progressive passes", NowRule.Forward, 'n'), ("Key passes", NowRule.Key, 'n'), ("Dribbles", NowRule.Past, 'n'), ("Interceptions", NowRule.Cut, 'n'), ("Headers won", NowRule.Air, 'n'), ("Pressures", NowRule.Press, 'n') };
     private static void Live(Bx page, StageFacts f, float x, float y, float w, float h)
     {
-        if (f.Grid.Totals)
-        {
-            var p = Panel(page, "live", x, y, w, h, "Team totals", "View match", "live:match"); p.Kids.Find(k => k.Do == "live:match").X -= Sizer(p, w, 7.4f, f.Grid.Large) + 14; float rh = (h - 2 - HeadH - 6) / Sum.Length, iw = w - 2;
-            for (int i = 0; i < Sum.Length; i++)
-            {
-                var (name, at, how) = Sum[i]; double Of(bool home) => f.Now.Of(home).Men.Concat(f.Now.Of(home).Rest).Where(m => m.V[at] > 0).Sum(m => m.V[at]); double a = Of(true), b = Of(false); float ty = HeadH + i * rh; if (i > 0) Hr(p, 12, ty, iw - 24);
-                T(p, 12, ty + rh / 2 - 9.5f, 50, NowRule.Write(a, how), Body, a >= b ? White : Soft).Live = "x" + i; T(p, 62, ty + rh / 2 - 9.5f, iw - 124, name, Body, Soft, false, 0); T(p, iw - 62, ty + rh / 2 - 9.5f, 50, NowRule.Write(b, how), Body, b >= a ? White : Soft, false, 1).Live = "y" + i;
-            }
-            return;
-        }
-        var t = Graph(page, "live", x, y, w, h, "Live match", f.Grid.On >= 1 ? Latest(f.Now) : null); if (f.Grid.On >= 1 && t.Kids[^1].Live != null) t.Kids[^1].W = w - 270; float vw = Wide("View stats", 13) + 4; var v = T(t, w - 10 - Sizer(t, w, 3.6f, f.Grid.Large) - 14 - vw, 3.6f, vw, "View stats", 13, Title, false, 1); v.Do = "live:stats"; v.Lit = true; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null;
+        var t = Graph(page, "live", x, y, w, h, "Live match", f.Grid.On >= 1 ? Latest(f.Now) : null); if (f.Grid.On >= 1 && t.Kids[^1].Live != null) t.Kids[^1].W = w - 150; var (hx, hy, hw, hh) = Hole(x, y, w, h); hx -= x + 1; hy -= y + 1; float jw = w - 2, jh = h - 2; t.Fill = null; if (f.Grid.Large) Shut(t, w - 26, 1.5f, "live:small", 20);
         t.Kids.InsertRange(0, new[] { new Bx { W = jw, H = hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { Y = hy, W = hx, H = jh - hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { X = hx + hw, Y = hy, W = jw - hx - hw, H = jh - hy, Fill = Back, FillA = BackA, Round = 6 }, new Bx { X = hx, Y = hy + hh, W = hw, H = jh - hy - hh, Fill = Back, FillA = BackA } });
+    }
+    // The X at the upper right of what has been opened large
+    private static void Shut(Bx t, float x, float y, string act, float size)
+    {
+        float in_ = (size - 11) / 2; var b = t.Add(new Bx { X = x, Y = y, W = size, H = size, Do = act, Lit = true, Round = 4, TipTitle = "Close", Tip = new() }); b.Add(new Bx { X = in_, Y = in_, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, Ink, 1, 1.6f); p.Line(1, 10, 10, 1, Ink, 1, 1.6f); } });
+    }
+
+    // ---- all of the figures, over the four panels under them -------------------------------------------------------------------------------------------------------
+
+    // What the men of a side have done taken together stands beside what FM counts for the side
+    private static readonly (string Head, (int Stat, int Sum, string Name)[] L)[] Every = {
+        ("Attack", new[] { (Stat("ExpectedGoals"), -1, "Expected goals"), (Stat("TotalShots"), -1, "Shots"), (Stat("ShotsOnTarget"), -1, "On target"), (Stat("Corners"), -1, "Corners"), (-1, NowRule.Past, "Dribbles") }),
+        ("Passing", new[] { (Stat("TotalPossession"), -1, "Possession"), (Stat("PassCompletionPercentage"), -1, "Passes completed"), (-1, NowRule.Forward, "Progressive passes"), (-1, NowRule.Key, "Key passes") }),
+        ("Defence and discipline", new[] { (Stat("TackleCompleted"), -1, "Tackles won"), (-1, NowRule.Cut, "Interceptions"), (-1, NowRule.Air, "Headers won"), (-1, NowRule.Press, "Pressures"), (Stat("FoulsMade"), -1, "Fouls"), (Stat("YellowCards"), -1, "Yellow cards"), (Stat("DistanceRan"), -1, "Distance, km") }) };
+    internal static IEnumerable<string> FullNames => Every.SelectMany(g => g.L).Select(l => l.Name);
+    // It is laid out as large as it will be from the start and uncovered from above: nothing in it moves while it grows
+    private static Bx Full(StageFacts f, float w, float h)
+    {
+        var (x, y, a, b) = StatsAt(w, h, f.Grid.Full); float to = StatsAt(w, h, 1).H; var n = f.Now; var page = new Bx { W = w, H = h }; var t = Panel(page, "full", x, y, a, b, "Match stats"); t.FillA = 1; t.Clip = true; t.Do = "stats:small"; float iw = a - 2, ih = to - 2; Shut(t, a - 33, 4, "stats:small", 24);
+        // whose figures stand on which side
+        const float names = 34, head = 24, pad = 16; Crest(t, pad, HeadH + names / 2, 20, n.Home.Team); Club(t, pad + 28, HeadH + names / 2, iw / 2 - pad - 40, n.Home.Team, 15, White); Crest(t, iw - pad - 20, HeadH + names / 2, 20, n.Away.Team); Club(t, iw / 2 + 12, HeadH + names / 2, iw / 2 - pad - 40, n.Away.Team, 15, White, 1);
+        int rows = Every.Sum(g => g.L.Length), k = 0; float rh = (ih - HeadH - names - Every.Length * head - 8) / rows, at = HeadH + names, bw = iw - 2 * pad;
+        foreach (var (group, l) in Every)
+        {
+            Hr(t, 0, at, iw); T(t, 0, at + 3, iw, group, 13, Grey, false, 0); at += head;
+            foreach (var (stat, sum, name) in l)
+            {
+                double Of(bool home) { var s = n.Of(home); return stat >= 0 ? s.S[stat] : s.Men.Concat(s.Rest).Where(m => m.V[sum] > 0).Sum(m => m.V[sum]); } double p = Of(true), q = Of(false); bool said = !double.IsNaN(p + q); if (!(p > 0)) p = 0; if (!(q > 0)) q = 0; char how = stat >= 0 ? NowRule.Stats[stat].How : 'n'; float ty = at + Math.Max(0, (rh - 25) / 2) - 1, line = ty + 21; double all = p + q; float part = all > 0 ? (float)(p / all) * (bw - 3) : (bw - 3) / 2;
+                T(t, pad, ty, 70, said ? NowRule.Write(p, how) : "", 14.5f, p >= q ? White : Soft).Live = "fx" + k; T(t, pad + 74, ty, bw - 148, name, 13.5f, Soft, false, 0); T(t, pad + bw - 70, ty, 70, said ? NowRule.Write(q, how) : "", 14.5f, q >= p ? White : Soft, false, 1).Live = "fy" + k;
+                t.Add(new Bx { X = pad, Y = line, W = part, H = 3, Fill = all > 0 ? Tint(n, true) : Rule, Live = "fa" + k }); t.Add(new Bx { X = pad + part + 3, Y = line, W = bw - 3 - part, H = 3, Fill = all > 0 ? Tint(n, false) : Rule, Live = "fb" + k }); k++; at += rh;
+            }
+        }
+        return t;
     }
 
     // The last thing that happened, in the heading of the large live match: the events lie under it
@@ -104,12 +125,6 @@ internal static partial class MatchGrid
         var e = n.Events.Where(e => e.Minute >= 0 && e.Who != "").OrderBy(e => e.Minute).LastOrDefault(); if (e == null) return null;
         string what = e.Kind switch { NowKind.Goal => "Goal", NowKind.Own => "Own goal", NowKind.Pen => "Penalty", NowKind.Missed => "Penalty missed", NowKind.NoGoal => "No goal", NowKind.Yellow => "Yellow card", NowKind.Red => "Red card", NowKind.Hurt => "Injury", _ => "Change" }; return $"{e.Minute}' {what}, {(e.Who.EndsWith(" changes", StringComparison.Ordinal) ? e.Other : e.Who)}";
     }
-    // The word at the right end of its heading that makes it large and small again; how wide it is
-    private static float Sizer(Bx t, float w, float y, bool large)
-    {
-        string s = large ? "Reduce" : "Expand"; float sw = Wide(s, 13) + 4; var b = T(t, w - 10 - sw, y, sw, s, 13, Title, false, 1); b.Do = large ? "live:small" : "live:large"; b.Lit = true; return sw;
-    }
-
     // ---- what happened -------------------------------------------------------------------------------------------------------------------------------------------
 
     // some, aside, shot: after a half or the whole of it: which of them, in the order they came, what is said of them, and how a shoot-out ended

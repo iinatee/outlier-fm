@@ -176,8 +176,14 @@ internal static class MatchGround
     internal static void Lend(VisualElement to, Vector2 at)
     {
         VisualElement Layer(string name) { var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; return e; }
-        var dark = Layer("olr-ground-dark"); var d = dark.style; d.left = d.top = d.right = d.bottom = 0; var c = KeyFindings.Hex(MatchGrid.Shade); c.a = MatchGrid.ShadeA; d.backgroundColor = c;
+        var dark = Layer("olr-ground-dark"); var d = dark.style; d.left = d.top = d.right = d.bottom = 0; d.backgroundImage = new StyleBackground(Background.FromTexture2D(Shade())); d.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100));
         var l = new Loan { Of = to, Pic = Layer("olr-ground-still"), At = at }; Lit(l.Pic.style); to.hierarchy.Insert(0, dark); to.hierarchy.Insert(0, l.Pic); _lent.Add(l); try { Lies(l); } catch (Exception e) { Lost(e); }
+    }
+    private static Texture2D _shade;
+    private static unsafe Texture2D Shade()
+    {
+        if (_shade != null) return _shade; var d = MatchGrid.Dark; _shade = new Texture2D(d.W, d.H, TextureFormat.RGBA32, false, false) { name = "olr-ground-shade", hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+        fixed (byte* p = d.Rgba) _shade.LoadRawTextureData((IntPtr)p, d.Rgba.Length); _shade.Apply(false, true); return _shade;
     }
     // A fault costs the picture behind these pages, not the page: they are dark then
     private static void Lost(Exception e) { Note($"behind a break: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); foreach (var l in _lent) try { l.Pic.RemoveFromHierarchy(); } catch { } _lent.Clear(); }

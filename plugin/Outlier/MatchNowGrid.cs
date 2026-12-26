@@ -19,8 +19,8 @@ namespace Outlier;
 internal static partial class MatchNow
 {
     internal static readonly string[] MoreParts = { "scores", "squad", "set" };
-    private static GridState _state;                                          // what is chosen on it stays so in the next match
-    private static void Keep(Match m) { _state ??= new GridState(); _state.Menu = _state.Open = ""; Array.Clear(_state.Pick); Array.Clear(_state.Phase); m.Stage.F.Grid = _state; }
+    private static GridState _state;                                          // what is chosen on it stays so in the next match, but for what was opened: that begins shut
+    private static void Keep(Match m) { _state ??= new GridState(); _state.Large = _state.Stats = false; _state.On = _state.Full = 0; _state.HideLeft = _state.HideRight = true; _state.Menu = _state.Open = ""; Array.Clear(_state.Pick); Array.Clear(_state.Phase); m.Stage.F.Grid = _state; }
 
     private class Layer
     {
@@ -44,10 +44,10 @@ internal static partial class MatchNow
         public void End() { foreach (var l in new[] { Strip, Left, Right, Pages, Wide[0], Wide[1] }) l.End(); if (Away != 0 && Bar?.panel != null) { Bar.style.opacity = StyleKeyword.Null; Bar.style.visibility = StyleKeyword.Null; } Away = 0; foreach (var e in Lit) if (e.panel != null) e.style.visibility = StyleKeyword.Null; Lit.Clear(); Figures(this, null, 0); if (Said?.panel != null) Said.style.translate = StyleKeyword.Null; Said = null; }
     }
     // The page of 0.22 names its parts by what stands together there: which of the grid's a new figure is for
-    private static readonly string[] Everyone = { "hteam", "ateam", "best" };
+    private static readonly string[] Everyone = { "hteam", "ateam", "best", "full" };
     private static string[] Of(string raw) => raw switch
     {
-        "band" => new[] { "mom", "events", "live" }, "pitch" => new[] { "hteam", "ateam", "hshape", "ashape", "hnet", "anet", "hheat", "aheat" }, "best" or "watch" => Everyone, "stats" => new[] { "stats" }, "shots" => new[] { "hshots", "ashots" },
+        "band" => new[] { "mom", "events", "live" }, "pitch" => new[] { "hteam", "ateam", "hshape", "ashape", "hnet", "anet", "hheat", "aheat" }, "best" or "watch" => Everyone, "stats" => new[] { "stats", "full" }, "shots" => new[] { "hshots", "ashots" },
         "table" => new[] { "table" }, "advice" => new[] { "advice" }, "scores" => new[] { "scores" }, _ => Array.Empty<string>()
     };
 
@@ -63,7 +63,7 @@ internal static partial class MatchNow
     {
         var g = p.Grid; var f = m.Stage.F; float w = p.W / p.K, h = p.H / p.K;
         if (g.Growing && !g.Again) return;                                   // the frames are the live match's
-        if (g.Again) { g.Again = false; Dims(p, f.Grid.On); p.View.Show(MatchGrid.Build(f, w, h).Zoom(p.K)); return; }
+        if (g.Again) { g.Again = false; Dims(p, f.Grid); p.View.Show(MatchGrid.Build(f, w, h).Zoom(p.K)); return; }
         foreach (string k in MatchGrid.Parts)
         {
             if (!g.New.Contains(k) || now < g.Due.GetValueOrDefault(k)) continue; g.New.Remove(k); g.Due[k] = now + (k == "advice" ? 0.3f : k is "hteam" or "ateam" ? 1.5f : 1f); if (p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K))) break;
@@ -99,11 +99,15 @@ internal static partial class MatchNow
             var (sx, sy, sw, sh) = MatchGrid.Place((home ? "h" : "a") + l.What, w, h); float e = MatchGrid.Eased(l.On); float At(float a, float b) => (a + (b - a) * e) * p.K; float x = At(sx, tx), y = At(sy, ty); var s = l.Host.style; s.left = p.X + x; s.top = p.Y + y; s.width = At(sw, tw); s.height = At(sh, th);
             var o = l.View.Root.style; o.left = l.X - x; o.top = l.Y - y; s.opacity = Math.Min(1, l.On * 2.5f); l.Show(true);
         }
-        float to = f.Grid.Large ? 1 : 0; if (f.Grid.On == to) { g.Growing = false; return; } g.Growing = true; if (g.Again || p.View.Busy) return;      // first the page as it is about to be, with the three on it
-        float on = f.Grid.On = Math.Clamp(f.Grid.On + (to > 0 ? step : -step), 0, 1); Dims(p, on); Lay(p);
-        foreach (string k in new[] { "ground", "live" }) p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K)); if (on == to) { g.Growing = false; if (to > 0) foreach (string k in MatchGrid.Under) g.New.Add(k); g.Due.Clear(); }
+        // the live match and the match stats, each by itself: one goes back while the other comes
+        float to = f.Grid.Large ? 1 : 0, full = f.Grid.Stats ? 1 : 0; bool live = f.Grid.On != to, stats = f.Grid.Full != full; if (!live && !stats) { g.Growing = false; return; } g.Growing = true; if (g.Again || p.View.Busy) return;      // first the page as it is about to be, with the panels under it on it
+        if (live) f.Grid.On = Math.Clamp(f.Grid.On + (to > 0 ? step : -step), 0, 1); if (stats) f.Grid.Full = Math.Clamp(f.Grid.Full + (full > 0 ? step : -step), 0, 1); Dims(p, f.Grid); if (live) Lay(p); if (stats) Pitched(p);
+        foreach (string k in live ? stats ? _both : _lives : _stats) p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K));
+        if (f.Grid.On == to && f.Grid.Full == full) { g.Growing = false; foreach (string k in MatchGrid.Beneath) g.New.Add(k); g.Due.Clear(); }
     }
-    private static void Dims(Page p, float on) { foreach (string k in MatchGrid.Under) p.View.Dim(k, MatchGrid.UnderAt(on)); }
+    private static readonly string[] _lives = { "ground", "live" }, _stats = { "full" }, _both = { "ground", "live", "full" };
+    // How much can be seen of what lies under the one that grows; the match stats come on as they begin to
+    private static void Dims(Page p, GridState s) { foreach (string k in MatchGrid.Under) p.View.Dim(k, MatchGrid.UnderAt(s.On)); p.View.Dim("full", Math.Min(1, s.Full * 4)); }
     internal static bool Growing => _p?.Grid is { } g && (g.Growing || g.Wide[0].Ready && g.Wide[0].On is > 0 and < 1 || g.Wide[1].Ready && g.Wide[1].On is > 0 and < 1);
     private static void Wider(GridHost g, int i) { g.Wide[i].New = true; g.Wide[i].At = 0; }
 
@@ -294,7 +298,8 @@ internal static partial class MatchNow
             case "menu": if (q.Length > 1 && q[1] == "stay") return true; s.Menu = q.Length < 2 || q[1] == "" || q[1] == s.Menu ? "" : q[1]; return true;
             case "ins": s.Menu = s.Menu == what ? "" : what; return true;
             case "set" when q.Length == 3 && int.TryParse(q[1], out int side) && int.TryParse(q[2], out int i): s.Menu = ""; if (i >= MatchGrid.Sets.Length) { s.Roles = true; return true; } s.Roles = false; s.Set[side] = i; m.MoreOf = default; m.MoreAt = -100; return true;
-            case "live": if (q[^1] is "large" or "small") s.Large = q[^1] == "large"; else s.Totals = q[^1] == "stats"; return true;
+            case "live": s.Large = q[^1] == "large"; if (s.Large) s.Stats = false; return true;
+            case "stats": s.Stats = q[^1] == "large"; if (s.Stats) s.Large = false; return true;
             case "map": s.Map = q[^1]; return true;
             // on a pitch opened large: whom it is about, and which phase of play
             case "pick" when q.Length == 3 && int.TryParse(q[2], out int no): s.Pick[q[1] == "h" ? 0 : 1] = no; return true;
@@ -322,6 +327,6 @@ internal static partial class MatchNow
         if (!Choose(m, what)) return false;
         // nothing but the large pitch is about whom it shows
         if (what.Split(':') is { Length: 3 } on && on[0] is "pick" or "phase" && p.Grid is { } at) { Wider(at, on[1] == "h" ? 0 : 1); return true; }
-        if (what.StartsWith("live:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
+        if (what.StartsWith("stats:", StringComparison.Ordinal)) Pitched(p); Redraw(p); return true;
     }
 }

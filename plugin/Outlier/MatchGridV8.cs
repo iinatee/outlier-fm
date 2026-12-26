@@ -104,7 +104,7 @@ internal static partial class MatchGrid
     internal static float GroupsH(bool ball, float rh) => Many(ball, true) * (GroupH + GroupPad + GroupGap) + Many(ball, false) * rh;
     internal static float GroupsRow(bool ball, float room) => Math.Clamp((room - Many(ball, true) * (GroupH + GroupPad + GroupGap)) / Many(ball, false), 19, 30);
 
-    // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition and how he feels
+    // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition, and how he feels under the mouse (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
     private static List<ShapeMan> Seating(ShapeFacts s) => ShapeRule.Bench(s).OrderBy(m => m.M.Hurt ? 1 : 0).ToList();
     private static float SeatH(int men, float h) => Math.Min(52, (h - 2 - HeadH - 2) / Math.Max(1, men));
     private static void Benched(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)
@@ -113,11 +113,11 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var m = q.M; bool good = swaps.Any(c => c.On == q) || picked == q || choose && !q.Out && ShapeRule.Fits(q, picked), open = f.Grid.Open == "man:" + m.Id; var r = t.Add(new Bx { Y = HeadH + i * rh, W = iw, H = rh, Do = choose ? $"swap:{picked.No}:{m.No}" : "man:" + m.Id, Lit = true, Fill = good ? Olr.Good : open ? Field : Back, FillA = good ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Hr(r, 10, 0, iw - 20);
-            r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Kind(m) }); Portrait(r, 10, mid, Math.Min(34, rh - 6), m.P); string v = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : "", mood = m.Hurt ? "Injured" : m.Mood, plays = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; float vw = Room(v, 13), nx = 52; uint mc = m.Hurt ? Olr.Amber : Mind(m);
+            r.Add(new Bx { X = 0, Y = 3, W = 3, H = rh - 6, Fill = Kind(m) }); Portrait(r, 10, mid, Math.Min(34, rh - 6), m.P); string v = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : "", mood = m.Hurt ? "Injured" : "", plays = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : ""; float vw = Room(v, 13), nx = 52; 
             T(r, iw - 10 - vw, two ? mid - 18.5f : mid - 9, vw, v, 13, m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i;
             if (!two) { Icon(r, nx - 2, mid, m.P); NameOf(r, nx + 17, mid + 0.5f, 87, m, 15); float at = nx + 110; ReportPlan.Fit(r, at, mid - 9, iw - 10 - vw - 8 - at, m.Hurt ? "Injured" : plays, 12, m.Hurt ? Olr.Amber : Soft); continue; }
-            Icon(r, nx - 2, mid - 9, m.P); NameOf(r, nx + 17, mid - 9, iw - nx - 33 - vw, m, 16); float mw = mood == "" ? 0 : Room(mood, 12.5f); if (mood != "") T(r, iw - 10 - mw, mid, mw, mood, 12.5f, mc, false, 1).Live = "mood" + i; float room = iw - nx - 18 - mw, z = 12.5f; string all = plays; while (z > 10.5f && Room(plays, z) > room) z -= 0.5f;
-            while (Room(plays, z) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, z) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side]; if (Room(plays, z) <= room) T(r, nx, mid + 9 - z * 0.7f, room, plays, z, Soft); if (plays != all) { r.TipTitle = m.Says; r.Tip = new() { ("Plays", all) }; }
+            Icon(r, nx - 2, mid - 9, m.P); NameOf(r, nx + 17, mid - 9, iw - nx - 33 - vw, m, 16); float mw = mood == "" ? 0 : Room(mood, 12.5f); if (mood != "") T(r, iw - 10 - mw, mid, mw, mood, 12.5f, Olr.Amber, false, 1).Live = "mood" + i; float room = iw - nx - 18 - mw, z = 12.5f; string all = plays; while (z > 10.5f && Room(plays, z) > room) z -= 0.5f;
+            while (Room(plays, z) > room && plays.LastIndexOf(", ", StringComparison.Ordinal) is > 0 and var cut) plays = plays[..cut]; if (Room(plays, z) > room && plays.IndexOf(" (", StringComparison.Ordinal) is > 0 and var side) plays = plays[..side]; if (Room(plays, z) <= room) T(r, nx, mid + 9 - z * 0.7f, room, plays, z, Soft); r.TipTitle = m.Says; r.Tip = new() { ("Plays", all) }; if (m.Mood != "") r.Tip.Add(("Body language", m.Mood));
         }
     }
     private static uint Kind(NowMan m) => m.Pos != 0 ? Tone(m.Pos) : m.Plays is { Length: > 1 } p ? p.StartsWith("GK", StringComparison.Ordinal) ? Olr.Keeper : p.StartsWith("DM", StringComparison.Ordinal) || p.StartsWith("M (", StringComparison.Ordinal) ? Olr.Midfield : p.StartsWith("D", StringComparison.Ordinal) ? Olr.Defence : p.StartsWith("S", StringComparison.Ordinal) ? Olr.Forward : Olr.Attacking : Olr.Rule;
