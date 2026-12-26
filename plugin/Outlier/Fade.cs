@@ -78,6 +78,23 @@ internal static class Fade
     private static void FloatHide(SI.UI.FloatingElement __instance)
     {
         try { var r = __instance.Root; if (r != null) { FloatLast[r.Pointer] = Time.realtimeSinceStartup; } } catch { }
+        for (int i = Up.Count - 1; i >= 0; i--) if (Up[i].Pointer == __instance.Pointer) Up.RemoveAt(i);
+    }
+
+    // The floating elements that are up: a menu, a tooltip, a hover card (PagePicture)
+    private static readonly List<SI.UI.FloatingElement> Up = new();
+    internal static bool Floats
+    {
+        get
+        {
+            for (int i = Up.Count - 1; i >= 0; i--)
+            {
+                bool on; try { on = Up[i].IsVisible && Up[i].Root?.panel != null; } catch { on = false; }
+                if (on) return true;
+                Up.RemoveAt(i);
+            }
+            return false;
+        }
     }
 
     private static void FloatPost(SI.UI.FloatingElement __instance, bool __state)
@@ -87,6 +104,7 @@ internal static class Fade
             var root = __instance.Root;
             if (root == null) return;
             Beat.Wake();
+            if (Up.Count < 20 && !Up.Exists(f => f.Pointer == __instance.Pointer)) Up.Add(__instance);
             float now = Time.realtimeSinceStartup;
             string kind = KindOf(__instance, root);
             bool recent = FloatLast.TryGetValue(root.Pointer, out var last) && now - last < ReshowGap;
@@ -150,7 +168,7 @@ internal static class Fade
         bool club = false;
         try { club = !proc && (MatchDay.Opened(element) || PressPage.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
-        try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, 0.14f))) _panels++; } catch { }
+        try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, PagePicture.Covers ? 0.001f : 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
@@ -158,6 +176,7 @@ internal static class Fade
         try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
         PageStay.Opened(element);        // after 0.38.1: the page it takes the place of
+        PagePicture.Opened(element);     // after 0.39.1: the page a picture of it is up for
     }
 
     // Outlier's two cards on Tactics (tactics.py), and the one of a match, each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
@@ -356,6 +375,7 @@ internal static class Fade
     private static readonly Queue<(StreamedListView L, float At)> Early = new();
     private static int _pageNotes, _pagesShown, _pageCaps;
     private static float _pageHeld;
+    private static readonly Dictionary<string, int> Shorts = new();      // by page: how many of its tables FM leaves rows of empty (PageReveal.Short)
 
     private static bool Page(VisualElement el, float dur)
     {
@@ -364,7 +384,7 @@ internal static class Fade
         if (!Holds || Plain(el.name)) return In(el, dur + 0.02f);
         if (Within(el) != null || !In(el, dur)) return false;
         var r = Runs[Runs.Count - 1];
-        r.Page = new PageReveal(Flow.Calm) { Quick = el.name == "PortalMessagesTool" };
+        r.Page = new PageReveal(Flow.Calm) { Quick = el.name == "PortalMessagesTool", Short = el.name != null && Shorts.TryGetValue(el.name, out int few) ? few : 0 };
         r.Tables = new List<TableFill>(); r.Parts = new List<Func<bool>>();
         Pages.Add(r);
         // FM binds a screen's tables before it announces the screen
@@ -449,8 +469,9 @@ internal static class Fade
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
         if (!r.Page.Look(Beat.Delta, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
+        if (r.El.name is { } known && r.Page.Without(Flow.Pending) is >= 0 and var none) { if (Shorts.Count > 300) Shorts.Clear(); Shorts[known] = none; }
         if (r.Page.Why.StartsWith("cap")) _pageCaps++;
-        if (_pageNotes++ < 20)
+        if (_pageNotes++ < 60)
             Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full; {(Flow.Known ? $"{r.Page.Open(Flow.Pending)} asks open, {r.Page.Asked} at most" : "FM's asks not followed")}"
                 + (parts > 0 ? $"; {parts} parts of Outlier's still open" : ""));
         return false;

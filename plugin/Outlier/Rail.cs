@@ -149,14 +149,14 @@ internal static class Rail
     // up, 35 to 50 ms after it went down in his log. A row of the list acts as it goes down: the same as its click (SIButton.Submit), and FM's own handler
     // doesn't hear of that press, so nothing opens twice. The list hears it first, as a card does (CardCancel). Rows that can't be pressed now, other
     // buttons of the mouse, the bookmarks and whatever fails: FM's way.
-    private static readonly Dictionary<IntPtr, SIButton> Rows = new();
+    private static readonly Dictionary<IntPtr, (SIButton Of, string Button)> Rows = new();
     private static EventCallback<PointerDownEvent> _down;
     private static object _downKept;
     private static void Listen()
     {
         Rows.Clear();
         foreach (var (button, _) in RailCards.Pages)
-            if (ButtonOf(_rail.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail.Q(button, (string)null)) is { } b) Rows[b.Pointer] = b;
+            if (ButtonOf(_rail.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail.Q(button, (string)null)) is { } b) Rows[b.Pointer] = (b, button);
         if (Rows.Count == 0) return;
         if (_down == null)
         {
@@ -173,9 +173,9 @@ internal static class Rail
         for (var a = at; a != null && up < 12 && a.Pointer != _rail.Pointer; a = a.hierarchy.parent, up++)
         {
             if (!Rows.TryGetValue(a.Pointer, out var row)) continue;
-            if (Marks.Busy || !row.CanSubmit || !row.enabledInHierarchy) return;
-            PrefReturn.Pressed(); PageStay.Pressed();
-            row.Submit();
+            if (Marks.Busy || !row.Of.CanSubmit || !row.Of.enabledInHierarchy) return;
+            PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); PagePicture.Press(row.Button);
+            row.Of.Submit();
             e.StopImmediatePropagation();
             return;
         }
@@ -193,6 +193,20 @@ internal static class Rail
 
     // Pages stand beside the list (olr-railed): not in matches, team selection and full-screen pages.
     public static bool Beside => _on;
+    // Where the pages stand, right of the list and under the bar
+    internal static Rect Pages
+    {
+        get
+        {
+            if (_rail?.panel == null || _holder?.panel == null) return default;
+            var all = _holder.worldBound; float left = Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
+            return new Rect(left, top, all.xMax - left, all.yMax - top);
+        }
+    }
+    internal static bool MouseIn
+    {
+        get { if (!_on || _rail?.panel == null) return false; var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); return _rail.worldBound.Contains(new Vector2(at.x, at.y)); }
+    }
     // The open main page, as the bar has it
     internal static string PageName
     {

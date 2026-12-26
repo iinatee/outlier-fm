@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using SI.Bindable;
 using SI.Bindable.Events;
@@ -18,12 +19,25 @@ namespace Outlier;
 //    page: FM closes that page, notes the visit in its history as always and tells the bar and the list, but makes nothing.
 //  * A page FM closes over Home stays until Home is there whole, then fades away over it (HomeTurnRule). FM takes a page off the screen with
 //    Panel.Hide, asked again every frame until it has: it is told later. Everything else of the closing is FM's own.
+// After 0.39.1 (Nathan 26 Dec 2026, on 0.39.1: "Messages to home is great, almost instant", and "Have every screen react how Messages>Home feels."): the same for
+// Tactics, Training and Recruitment, which stay open under other pages as Home does. In his log FM made Tactics anew three times out of four while it stood under the
+// Data Hub or Squad, 0.37 to 0.55 s each. Only for their own rows in the list: a link may open one to show something of its own. And whichever main screen a page is
+// closed over (Back), the page fades away over it, where it went in one frame.
 // Not in a match, not for Preferences (PrefReturn), not for the screens around a match. Whatever fails, FM goes on as without this.
 // [Views] HomeStays. Log: "hometurn:".
 internal static class HomeTurn
 {
-    private const string Home = "PortalScreen", HomeId = "2d1049f4571df444eb050b39a5b8aaec";
-    private const uint HomeUid = 989379584;
+    private const string Home = "PortalScreen";
+    // The main screens that are kept for their row of the list: its button, FM's name for the page, its GUID in FM's files (navigation.py, PANELS) and its number.
+    // Not Club: what stands there may be another club's
+    private sealed record Main(string Row, string Name, string Id, uint Uid);
+    private static readonly Main[] Mains =
+    {
+        new("PortalButton", Home, "2d1049f4571df444eb050b39a5b8aaec", 989379584), new("ClubTacticsButton", "TacticalPlannerTool", "a69d2d19d0ea8054b82d191ecfea01be", 195478016),
+        new("TrainingButton", "TrainingScreen", "ceb0e5333c8c69c448f04279129fdb38", 305880064), new("RecruitmentButton", "RecruitmentScreen", "fba8a55c175acc34d9b0eb9ea1eb6671", 445212160),
+    };
+    // and those a page closed over them fades away from
+    private static readonly string[] Under = { Home, "TacticalPlannerTool", "TrainingScreen", "RecruitmentScreen", "ClubScreen", "SquadScreen", "NationScreen" };
     // not the page of a match or one of the talks around it, which FM closes to go on
     private static readonly string[] Others = { "Match", "Preferences", "Press", "Talk", "Interview", "Loading", "Highlights" };
     private const float Late = 2f;                 // a page still kept after this long is let go, whoever failed to look after it
@@ -36,7 +50,10 @@ internal static class HomeTurn
     private static bool _broken, _kept;            // _kept: Home stayed at the last ask for it
     private static IntPtr _over;                   // the page that lay over it then, until it is seen to go
     private const float Closes = 0.8f;             // it is closed by then
-    private static bool _always;                   // Home is left to FM for this session
+    private static readonly HashSet<string> Always = new();       // left to FM for this session
+    private static Main _for = Mains[0];           // the main screen that was asked for
+    private static string _main = Home;            // the one the page gives way to
+    private static string _row = ""; private static float _rowAt = -100f;      // the row of the list pressed last
     private static int _notes;
 
     public static void Install(Harmony h)
@@ -44,38 +61,70 @@ internal static class HomeTurn
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.OnOpenPanelEvent), new[] { typeof(OpenPanelEvent) }), prefix: new HarmonyMethod(typeof(HomeTurn), nameof(Asked)));
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(HomeTurn), nameof(Hides)));
         _on = true;
-        Out.Line("hometurn: Home stays open under other pages, which fade away over it");
+        Out.Line("hometurn: Home and the other main screens stay open under other pages, which fade away over them");
     }
 
-    private static void Note(string s) { if (_notes++ < 40) Out.Line("hometurn: " + s); }
+    private static void Note(string s) { if (_notes++ < 60) Out.Line("hometurn: " + s); }
     internal static bool On => _on && !_broken;
     private static bool _on;
     private static bool Resting => _broken || Closing.Gone || MatchMode.Live || League.BeforeCareer;
 
-    // ---- Home is asked for -----------------------------------------------------------------------------------------------------------------
+    // Rail: a row of the list is pressed
+    internal static void Pressed(string row) { _row = row; _rowAt = Time.realtimeSinceStartup; }
+    // PagePicture: this row's page will be there by itself
+    internal static bool Stands(string row)
+    {
+        try { foreach (var m in Mains) if (m.Row == row) return On && Settings.On("HomeStays") && Why(m) == null; } catch { }
+        return false;
+    }
+    internal static bool Holds => _page != null;
+
+    // ---- one of them is asked for ------------------------------------------------------------------------------------------------------------
+
+    // Why it can't be kept, null: it can
+    private static string Why(Main m)
+    {
+        // FM leaves the page over it alone where its history says that this one is what is open (PanelHistoryManager.OnPanelOpening)
+        uint open = Rail.OpenPage();
+        return Resting ? "a match, or no career yet" : Always.Contains(m.Name) ? "it failed before" : Beneath.Page == null ? "nothing lies over it" : Beneath.Main(m.Name) == null ? "it isn't open"
+            : open == 0 || open == m.Uid ? "FM's history doesn't know the page over it" : null;
+    }
 
     private static void Asked(OpenPanelEvent __0)
     {
         if (_broken || __0 == null) return;
         try
         {
-            if (__0.PanelID?.AssetGUID != HomeId) return;
+            string id = __0.PanelID?.AssetGUID;
+            Main m = null; foreach (var x in Mains) if (x.Id == id) { m = x; break; }
+            if (m == null) return;
+            bool home = m.Name == Home;
+            if (!home && (_row != m.Row || Time.realtimeSinceStartup - _rowAt > 1f)) return;       // by a link: FM's way
+            _row = "";
             _asked = Time.realtimeSinceStartup;
-            PageStay.ForHome();
+            if (home) PageStay.ForHome();
             _over = IntPtr.Zero;
-            // FM leaves the page over it alone where its history says that Home is what is open (PanelHistoryManager.OnPanelOpening)
-            uint open = Rail.OpenPage();
-            string why = Resting ? "a match, or no career yet" : _always ? "it failed before" : __0.RebindMethod != RebindMethod.None ? "FM says how itself" : (__0.Arguments?.Count ?? 0) > 0 || !string.IsNullOrEmpty(__0.Anchor) ? "it is to show something of its own"
-                : Beneath.Page == null ? "nothing lies over it" : Beneath.Main(Home) == null ? "it isn't open" : open is 0 or HomeUid ? "FM's history doesn't know the page over it" : null;
-            _kept = why == null;
-            if (!_kept) { Note("Home is opened as FM does: " + why); return; }
+            string why = __0.RebindMethod != RebindMethod.None ? "FM says how itself" : home && (__0.Arguments?.Count ?? 0) > 0 || !string.IsNullOrEmpty(__0.Anchor) ? "it is to show something of its own" : Why(m);
+            _kept = why == null; _for = m;
+            if (!_kept) { Note($"{Said(m.Name)} is opened as FM does: {why}"); return; }
+            if (!home) PageStay.Let();                       // a page may be giving way to one that isn't there yet
             _over = Beneath.Page.Pointer;
             __0.RebindMethod = RebindMethod.MaintainPanel;
-            HomeSite.Kept();
-            Note($"Home stays as it is under #{Beneath.Page?.name}");
+            if (home) HomeSite.Kept();
+            Note($"{Said(m.Name)} stays as it is under #{Beneath.Page?.name}");
         }
         catch (Exception x) { Fail(x); }
     }
+    private static string Said(string name) => name == Home ? "Home" : "#" + name;
+
+    // The main screen that is up under the pages. Home may be on its way there; another one that is, is PageStay's
+    private static VisualElement Up(out string name)
+    {
+        foreach (string n in Under) if (Beneath.Main(n, n == Home) is { } e) { name = n; return e; }
+        name = ""; return null;
+    }
+    // Nothing of it is still to come
+    private static bool Whole(VisualElement main) => (_main != Home || HomeSite.There) && ClubStage.Showing(main) && !Fade.Under(main);
 
     // ---- the page over it gives way --------------------------------------------------------------------------------------------------------
 
@@ -119,8 +168,9 @@ internal static class HomeTurn
                 return true;
             }
             if (__0 != Panel.HideTransition.None || Resting || !Fits(__instance)) return true;
-            var home = Beneath.Main(Home, true);
-            if (home == null || Beneath.Covered) return true;
+            var main = Up(out string name);
+            if (main == null || Beneath.Covered || name != Home && PageStay.Has(__instance)) return true;
+            _main = name;
             var o = __instance.style.opacity;
             float seen = o.keyword == StyleKeyword.Null ? 1f : o.keyword == StyleKeyword.Undefined && Fade.Has(__instance) ? o.value : 0f;
             if (seen < 0.05f) return true;                       // it was never seen, or something else looks after it
@@ -130,7 +180,7 @@ internal static class HomeTurn
             Rule.Begin(seen);
             Beneath.Bare();
             Beat.Wake();
-            if (now - _asked > 1f && HomeSite.There && ClubStage.Showing(home)) Told(home);
+            if (now - _asked > 1f && ClubStage.Showing(main) && (name != Home || HomeSite.There)) Told(main);
             return false;
         }
         catch (Exception x) { Fail(x); return true; }
@@ -138,10 +188,10 @@ internal static class HomeTurn
 
     // By Continue or Back FM tells the bar and the list only once the page is off: they change with it now. (Asked for by its row, they have been told.)
     // FM asks again then, which changes nothing.
-    private static void Told(VisualElement home)
+    private static void Told(VisualElement main)
     {
-        HomeSite.Kept();
-        try { if (home.TryCast<Panel>() is { } p) Marks.Module?.OnNewHighestPanelAfterClosing(p); }
+        if (_main == Home) HomeSite.Kept();
+        try { if (main.TryCast<Panel>() is { } p) Marks.Module?.OnNewHighestPanelAfterClosing(p); }
         catch (Exception x) { Note("the bar was not told: " + Hover.FirstLine(x.Message)); }
     }
 
@@ -155,10 +205,10 @@ internal static class HomeTurn
             else if (Beneath.Page is not { } p || p.Pointer != _over) _over = IntPtr.Zero;
             else if (now - _asked >= Closes)
             {
-                // never seen, and not to be waited for by anybody: Home was asked for and the page is still there. Asked again, FM's way
-                _over = IntPtr.Zero; _always = true;
-                Note($"#{p.name} was not closed for Home: it is opened as FM does from now on");
-                Rail.Press("PortalButton");
+                // never seen, and not to be waited for by anybody: it was asked for and the page is still there. Asked again, FM's way
+                _over = IntPtr.Zero; Always.Add(_for.Name);
+                Note($"#{p.name} was not closed for {Said(_for.Name)}: it is opened as FM does from now on");
+                Rail.Press(_for.Row);
             }
         }
         catch (Exception x) { Fail(x); }
@@ -170,8 +220,8 @@ internal static class HomeTurn
     {
         if (_page.panel == null) { Done(now); return; }          // FM has taken it
         bool waits = Rule.At == HomeTurnRule.Is.Waits;
-        var home = waits ? Beneath.Main(Home, true) : null;
-        Rule.Look(dt, !waits || home != null && !Beneath.Covered, waits && home != null && HomeSite.There && ClubStage.Showing(home) && !Fade.Under(home), Fade.Enabled ? Display.Pace : 0f);
+        var main = waits ? Beneath.Main(_main, true) : null;
+        Rule.Look(dt, !waits || main != null && !Beneath.Covered, waits && main != null && Whole(main), Fade.Enabled ? Display.Pace : 0f);
         if (Rule.Keeps || Rule.At == HomeTurnRule.Is.Goes) _page.style.opacity = Rule.Alpha;
         if (Rule.Keeps) _last = now;
         if (Rule.Stuck) { Note($"FM left #{_page.name} where it was: given back"); Back(); }
@@ -179,8 +229,8 @@ internal static class HomeTurn
 
     private static void Done(float now)
     {
-        Note($"#{_page.name} gave way to Home: {(Rule.Waited > 0.001f ? $"kept {Rule.Waited * 1000:0} ms until Home was whole, " : "")}faded in {Rule.Faded * 1000:0} ms and {Rule.Frames} frames, off {(now - _last) * 1000:0} ms later"
-            + (_since - _asked < 1f ? $"; {(now - _asked) * 1000:0} ms after Home was asked for{(_kept ? "" : ", made anew")}" : "") + (Rule.Why == "" ? "" : $" ({Rule.Why})"));
+        Note($"#{_page.name} gave way to {Said(_main)}: {(Rule.Waited > 0.001f ? $"kept {Rule.Waited * 1000:0} ms until it was whole, " : "")}faded in {Rule.Faded * 1000:0} ms and {Rule.Frames} frames, off {(now - _last) * 1000:0} ms later"
+            + (_since - _asked < 1f ? $"; {(now - _asked) * 1000:0} ms after it was asked for{(_kept ? "" : ", made anew")}" : "") + (Rule.Why == "" ? "" : $" ({Rule.Why})"));
         Back();
     }
 
@@ -192,7 +242,7 @@ internal static class HomeTurn
         if (p != null) p.style.opacity = new StyleFloat(StyleKeyword.Null);
     }
 
-    public static void NewSave() { try { Back(); } catch { } _asked = -100f; _over = IntPtr.Zero; }
+    public static void NewSave() { try { Back(); } catch { } _asked = _rowAt = -100f; _row = ""; _over = IntPtr.Zero; }
 
     // Whatever failed, no page is left half seen, and FM closes its pages as without this
     private static void Fail(Exception x)

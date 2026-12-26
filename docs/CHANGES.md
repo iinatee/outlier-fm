@@ -16,6 +16,16 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 - The three letters of each team in a match took FM's colour away with a word Unity can't read as a colour: 72 errors with a stack trace in the 0.39.1 session. The colour is now left out (`pitch.py`, `Inline.put`). Not seen in FM yet.
 
+## 26 Dec 2026: Every page of the side list as quick as Messages to Home (NOT YET SEEN IN GAME)
+
+Nathan on 0.39.1: "Have every screen react how Messages>Home feels. Have it feel like home>messages if that's not possible." His log: Messages 0.17 s, back to Home 0.2 s, Squad, Tactics, Fixtures, Competitions and News 0.3 to 0.55 s.
+
+- **A page you have been on is there at once** (`PagePicture`, `PagePictureRule`). FM makes every page anew at each visit, and that can't be made shorter from outside. So a picture of the page as you last saw it comes up as the mouse goes down on its row, FM makes the page under it, and the picture fades away once the page is whole. Drawn by Unity's own drawing of FM's screens into a picture, once after a page has come to rest and once as the mouse comes back to the list. Eight pictures at most, let go when a match begins, another save is loaded, or colours or screen size change. The first visit to a page goes as in 0.39.1. No new hook. `[Views] PagePictures`, log `pagepicture:`.
+- **Tactics, Training and Recruitment stay open under other pages, as Home does** (`HomeTurn`). In his log Tactics was made anew three times out of four while it stood open under the Data Hub or Squad. Only for their own rows in the list. A page closed over any main screen (Back) now fades away over it.
+- **Fixtures waited 80 to 100 ms for a table FM never fills.** How many tables a page was shown without is remembered and not waited for again (`PageReveal.Short`).
+- **15 to 34 ms in one frame of a page change were spent by the tooltips** (`Tip`): asking what is under the mouse makes FM lay out the new page first. They don't look while a page is on its way.
+- **Read messages on Home** have the same grey headline and label as on the Messages page (`HomeSite.Brighten`).
+
 ## 26 Dec 2026: The staff pop-up, and every other tooltip, after the 0.39.1 test (NOT YET SEEN IN GAME)
 
 - **Nothing came up at a staff member's hover icon.** The pop-up (`StaffCardPlan.Card`) had no key, and `ClubView` finds its tiles by key: an error in every frame. After twenty, all of `tip` was stopped for the session, so every Outlier tooltip was gone too, on the graphs as well. The card has its key now.

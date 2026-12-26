@@ -105,7 +105,7 @@ internal static partial class HomeSite
     {
         if (element == null || !Wanted) return false;
         _held = _ours = false;
-        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, HomeTurn.Covers() ? 0.001f : 0.14f); }) is { } p) { _ours = true; Notice(p); }
+        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, HomeTurn.Covers() || PagePicture.Covers ? 0.001f : 0.14f); }) is { } p) { _ours = true; Notice(p); }
         return _held;
     }
     private static bool Ready() => _broken || _shown || (_ours ? _page == null && _found == null : !Watch.Waiting);
@@ -382,7 +382,7 @@ internal static partial class HomeSite
         foreach (var (e, undo) in Undone) try { undo(e.style); } catch { }
         Undone.Clear(); Touched.Clear();
         foreach (var (e, _) in Inked.Values) try { e.style.color = StyleKeyword.Null; } catch { }
-        Inked.Clear();
+        Inked.Clear(); Labels.Clear(); Quiet.Clear();
         if (_grid.panel == null) return;
         var home = Holder(_grid);
         if (home != null) home.style.overflow = StyleKeyword.Null;
@@ -392,8 +392,9 @@ internal static partial class HomeSite
         if (g != null) RowFill.Place(g);
     }
 
-    // FM greys the headline of a message once it is read, and its labels are all nearly white. Here a read one is only a little quieter than
-    // a new one (which is bold), and each label has its own colour, FM's for that kind. Rows are used again for others as the list moves.
+    // FM greys the headline of a message once it is read, and its labels are all nearly white. Here each label of a new one has its own colour, FM's for that kind.
+    // A read one is as on the Messages page, headline and label (Nathan 26 Dec 2026, on 0.39.1: "read messages need to have the same hue under home as they do in
+    // messages"; until then its headline was nearly white here). Rows are used again for others as the list moves.
     private static readonly Dictionary<IntPtr, (VisualElement E, string Class)> Inked = new();
     private static readonly (string Class, uint Ink)[] Tags =
     {
@@ -401,6 +402,23 @@ internal static partial class HomeSite
         ("message-tag-orange", 0xF0A05A), ("message-tag-purple", 0xCB86E4), ("message-tag-induction", 0xBFED26),
     };
     private const string Read = "portal-messages-item-message-text-read";
+
+    private static readonly HashSet<IntPtr> Quiet = new();         // the labels of read messages
+    private static readonly Dictionary<IntPtr, (VisualElement Head, IntPtr Label)> Labels = new();       // of each headline: a row keeps its parts
+    private static IntPtr LabelOf(VisualElement head)
+    {
+        if (Labels.TryGetValue(head.Pointer, out var kept)) return kept.Label;
+        if (Labels.Count > 80) Labels.Clear();
+        var a = head.hierarchy.parent; VisualElement label = null;
+        for (int up = 0; a != null && up < 7 && label == null; a = a.hierarchy.parent, up++)
+        {
+            label = UQueryExtensions.Query(a, null, "message-tag-text").First();
+            if (label != null && UQueryExtensions.Query(a, "MessageHeadline", (string)null).ToList().Count > 1) return IntPtr.Zero;      // that is the list: this message has no label
+        }
+        var of = label?.Pointer ?? IntPtr.Zero;
+        if (of != IntPtr.Zero) Labels[head.Pointer] = (head, of);
+        return of;
+    }
 
     private static void Brighten()
     {
@@ -413,12 +431,14 @@ internal static partial class HomeSite
             e.style.color = ink == 0 ? StyleKeyword.Null : new StyleColor(Hex(ink)); Inked[e.Pointer] = (e, cls);
         }
         var heads = UQueryExtensions.Query(tile, "MessageHeadline", (string)null).ToList();
-        for (int i = 0; i < heads.Count && i < 40; i++) { var e = heads[i]; bool read = e.ClassListContains(Read); Ink(e, read ? Read : "", Olr.Second); }
+        Quiet.Clear();
+        for (int i = 0; i < heads.Count && i < 40; i++) if (heads[i].ClassListContains(Read) && LabelOf(heads[i]) is var label && label != IntPtr.Zero) Quiet.Add(label);
         var tags = UQueryExtensions.Query(tile, null, "message-tag-text").ToList();
         for (int i = 0; i < tags.Count && i < 80; i++)
         {
             var e = tags[i]; string cls = ""; uint ink = 0;
             bool Has(string c) { var a = e.hierarchy.parent; for (int up = 0; a != null && up < 4; a = a.hierarchy.parent, up++) if (a.ClassListContains(c)) return true; return false; }
+            if (Quiet.Contains(e.Pointer)) { Ink(e, Read, 0); continue; }
             if (Inked.TryGetValue(e.Pointer, out var was) && Has(was.Class)) continue;
             foreach (var (c, k) in Tags) if (Has(c)) { cls = c; ink = k; break; }
             Ink(e, cls, ink);

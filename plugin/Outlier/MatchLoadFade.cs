@@ -119,7 +119,7 @@ internal static class MatchLoadFade
             if (opened < 0f || MatchMode.Live || Now - MatchMode.EndedAt < 60f) return;
             League.NewSave(opened);
             Squad.NewSave(opened);
-            PrefReturn.NewSave(); HomeTurn.NewSave(); PageStay.NewSave(); Beneath.NewSave();   // 0.14
+            PrefReturn.NewSave(); HomeTurn.NewSave(); PageStay.NewSave(); PagePicture.NewSave(); Beneath.NewSave();   // 0.14
             Loans.NewSave();
             Staff.NewSave();
             Youth.NewSave();

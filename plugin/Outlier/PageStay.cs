@@ -51,7 +51,7 @@ internal static class PageStay
         Out.Line("pagestay: a page gives way to the next one, and goes when that one is there");
     }
 
-    private static void Note(string s) { if (_notes++ < 80) Out.Line("pagestay: " + s); }
+    private static void Note(string s) { if (_notes++ < 200) Out.Line("pagestay: " + s); }
     private static bool Resting => _broken || Closing.Gone || MatchMode.Live || League.BeforeCareer || ContinueCard.On || !Fade.HoldsPages;
 
     private static bool Other(string name)
@@ -182,6 +182,7 @@ internal static class PageStay
     // ---- each frame ------------------------------------------------------------------------------------------------------------------------
 
     internal static bool Moving => _page != null;
+    internal static bool Has(VisualElement page) => _page != null && page != null && page.Pointer == _at;
     // a movement that is to go evenly, for the log: not while FM makes the page
     internal static bool Even => _page != null && (_whole > 0f || Rule.At == PageStayRule.Is.Comes);
     // Beneath: this page is on its way out, and the main screen under it is the one that is coming

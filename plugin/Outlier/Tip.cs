@@ -171,6 +171,9 @@ internal static class Tip
             if (dead != null) { foreach (var k in dead) Targets.Remove(k); _gen++; }
         }
         if (Targets.Count == 0 && Hots.Count == 0) { Hide(); return; }
+        // A page is on its way: no look. Asking a panel what is under the mouse makes it lay out the new page first, 15 to 34 ms of FM's work in 0.39.1's log, done again
+        // as FM fills in the rest. A tip of the list stays up meanwhile
+        if (PageStay.Moving || HomeTurn.Holds || PagePicture.Covers) { if (!Rail.MouseIn) Hide(); return; }
 
         Vector2 pos;
         IntPtr ptrPanel = IntPtr.Zero;
@@ -445,6 +448,7 @@ internal static class Tip
     internal static IntPtr BoxPtr { get { try { return _box == null ? IntPtr.Zero : _box.Pointer; } catch { return IntPtr.Zero; } } }
 
     internal static bool Moving => _comeAt >= 0;
+    internal static bool Up => _boxShown || _cardShown || _drawnUp;
     internal static void Between() => Coming();
     private static void Coming()
     {
