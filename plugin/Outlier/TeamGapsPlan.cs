@@ -77,7 +77,7 @@ internal static class GapRule
     internal static GapMan Best(GapPlace g, IEnumerable<GapMan> free)
     {
         bool keeper = g.Bench ? g.Was != null && Keeper(g.Was) : (g.Mask & 1) != 0;
-        var all = free.Where(m => !m.Out && Keeper(m) == keeper).ToList();
+        var all = free.Where(m => m.P.Is && !m.Out && Keeper(m) == keeper).ToList();
         if (!g.Bench) return all.Where(m => m.As.TryGetValue(g.Slot, out var s) && s.Known).OrderByDescending(m => Value(m.As[g.Slot])).ThenByDescending(m => (Posn.Parse(m.Plays) & g.Mask) != 0).ThenByDescending(m => Value(m.Best)).ThenBy(m => m.P.Name, StringComparer.Ordinal).FirstOrDefault();
         var lines = LinesOf(g.Was); var like = all.Where(m => LinesOf(m).Overlaps(lines)).ToList();
         return (like.Count > 0 ? like : all).OrderByDescending(m => Value(m.Best)).ThenBy(m => m.P.Name, StringComparer.Ordinal).FirstOrDefault();
@@ -125,6 +125,7 @@ internal static class TeamGapsPlan
         float lh = bh - 2 - ListAt - FootH + 2; var list = b.Add(new Bx { Y = ListAt, W = iw, H = lh, Scrolls = f.Rows.Count * RowH > lh + 1 });
         for (int i = 0; i < f.Rows.Count; i++) Row(list, i * RowH, iw, f, f.Rows[i]);
         b.Add(new Bx { Y = ListAt + lh, W = iw, H = 1, Fill = Line, FillA = 0.16f });
+        if (!f.Auto && !f.AllDone) T(b, Side, bh - 2 - 15 - 28, Right - 150 - 2 * Side, "Auto-pick needs the player list on Tactics > Team Shape.", 13, Soft);
         Button(b, Right - 150, bh - 2 - 15 - 36, 150, 36, f.Ok, f.Busy ? null : "ok", f.AllDone);
         return page;
     }

@@ -97,6 +97,7 @@ internal static partial class MatchNow
     {
         public TypedValue V; public readonly NowFacts F = new(); public NowBook Book; public readonly ClubAsk A = new(Part) { Stays = true };
         public readonly SideOf[] S = { new(), new() }; public Feed<NowRow> Table; public Feed<NowScore> Scores; public Feed<RoleOf> Roles; public bool RolesTold; public SetFor Set; public float SetAt = -1, EachAt; public (double, double)? Level; public ClubAsk.Place At; public TypedValue Ours;      // Level: the two goal differences before a goal had fallen (NowTable)
+        public readonly float[] WideAt = { -9, -9 };      // when each side's large pitch was opened
         public bool Sides, Playing = true, Replay; public string ReplayOf = ""; public float From; public readonly Dictionary<string, float> Due = new(); public readonly HashSet<string> New = new();
         public readonly int[] Seen = new int[5]; public int Tips, TipAt = -1; public ClubAsk By; public List<(Named Who, string[] Words)> Advisers = new(), Coming;
         public string Clock = ""; public long Step = 1; public int ByClock = -1, ByMatch = -1;      // where the match is: FM's own words, and a number that is another one whenever it has moved on

@@ -12,6 +12,22 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 - **Club fade** has more of the club's colour and no spots ("More fade, less pixels"): `olr-bd-wash.png` in full steps, `Theme.Faded` up to three quarters club. The preview shows it as the page has it.
 - **The preview's** Squad, Tactics and Training open a page each; Continue goes to the next.
 
+## 26 Dec 2026: picking a player, after the test of 0.36 (NOT YET SEEN IN GAME)
+
+Nathan on 0.36: "Sorts by player data score, not position data score (?)". The scores shown were right, for the position being picked; the order was FM's by appearances, as ours was never put in.
+- **Cause** (`PickList.cs`): FM empties the list's own figures (`m_sortData`) in the moment it has sorted, so there was nothing for the scores to replace. The part that compares the players (`m_sortComparer`) keeps them: the scores go in there now, and FM sorts once more.
+- Every way out of the sorting now has a line in the log ("picklist: not by data score: ..."), and the line for a sorted list gives the first eight scores in FM's order.
+
+## 26 Dec 2026: the injured players window opens at once and has its buttons (NOT YET SEEN IN GAME)
+
+Nathan on 0.36.0: "Comes up but takes AGES. Needs to be near instant. No change pop up appears?" Plugin only (`TeamGaps.cs`, `TeamGapsPlan.cs`, `MatchDay.cs`).
+
+- **Slow** (3.0 and 2.2 s in his log): an empty place on the bench is a player to FM, one it never says anything about, and each of three waits ran to its end over him. What the window needs is what is waited for now. And the squad, who can't play and the abilities are read as FM's team selection before the match opens, so when its box comes only who stands where is asked again. Log: "teamgaps: read ahead in ...", then "N to replace after ... ms, read ahead".
+- **No Auto-pick**: the buttons show where FM's player list is there to make the change in, and it was looked for by a column it has only with one phase on the pitch. With "Combined", as Nathan has it, that column has another name. The list is known by its class now, whatever view it is in.
+- **The change itself**: a row is found by the player FM would drag from it (its table shortens names, so by name he would often not have been found), and he is dropped on the other's marker on the pitch, as in a match in 0.36.
+- An empty place on the bench is never offered as a player, and counts as free when a substitute moves up.
+- Where the player list isn't open (Team Instructions), the window says so.
+
 ## 25 Dec 2026: players who can't play, Instant Result, Load Game (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the players with an option to auto-pick each position. Same for instant result & load game." Drawn (Fm Skin/screens/fm-windows/v1), "Build all as drawn".
@@ -21,6 +37,7 @@ Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the
 - **Load Game** and nearly all of FM's plain questions share one window, `GenericModalDialog`: one box with a heading and equally wide buttons (`messages.py`, `ModalLook.cs`), in FM's own order.
 - Off: Preferences > Outlier, "Before the match" (`[Views] MatchDayPages`) gives the first two back to FM, in the same box as Load Game.
 - Log: "teamgaps:", "matchday:", "modal:".
+
 ## 25 Dec 2026: all of Preferences in two columns without boxes (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0: "All preferences should be cleaner." Drawn two ways (Fm Skin/screens/colour-themes/v4-cleaner), Nathan chose "A: Two columns, no boxes". Templates (`preferences.py`), one rule of `tactics.uss`, and the plugin.
@@ -68,6 +85,7 @@ Nathan on 0.35.0, the match at 120, 144 and 180: "Mid-highlight seems capped at 
 - **Nothing in FM or Outlier limits it to that.** The match was set to 180 with VSync 1, and only `TrySetFrameRate` sets a limit in FM. The one highlight that can be told apart in the log ran at 114 a second, the match page at 178; Outlier's own work was 0.1 ms a frame. So it is what the PC manages, most likely the graphics card: FM's High quality draws 8 samples a dot (Balanced 4) and Radiant GI.
 - **Match frame rate has 90 as well**: every second picture of a 180 Hz monitor, evenly spaced, with less to draw. The first choice stays 60.
 - The log says for each highlight how many frames a second it had and how long the processor and the graphics card took ("highlight:"), and FM's own 3D settings at the start of a match. FM's settings are only read.
+
 ## 25 Dec 2026: picking a player, after the test of 0.35 (NOT YET SEEN IN GAME)
 
 Nathan on 0.35: "Better, I can't sort by rec" and, on the graph for players with few minutes, "Attributes just need a tidy when used."
@@ -905,3 +923,4 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | Tactics pitch: the markers' glide starts from rest and runs evenly at every frame rate (Nathan 25 Dec 2026, on 0.35.0: "Better, it's still jumpy even at 180hz. Smooooth."; for the build after 0.36.0). NOT YET SEEN IN GAME | `PlaceRule.Glide`, `PitchPlaces.Tick`. In 0.35.0 the first frame counted for a thirtieth of a second at the glide's highest speed, so a marker leapt 30% of its way (12 of 41 dots) before it glided; roles picked one after the other every 0.3 to 0.5 s, as in the log, started it anew each time; and its steps went by the clock at the moment Outlier's turn came, which differs from frame to frame. Now it is a spring without a swing: from rest, on at the speed it has when another role is picked on the way, by the frame's own length, none counted for more than 1/50 s. Log: "pitchplaces: a glide of ... ended" with its frames, the slowest of them and the longest step (20 lines at most) |
 | A team's heat map without the goalkeeper (Nathan 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."): the match page's small and large ones and Last Match's, both sides, every phase, shares of the thirds and words too; his own map stays. NOT YET SEEN IN GAME. In a match FM's position says who he is, else (and in Last Match) that his average place over the match is within a fifth of the pitch from his own goal line; substitute goalkeepers too. The large maps say "outfield players" | `TeamHeatPlan.cs` (Add's keeper, Keepers), `MatchNow.cs` (Keeps), `LastMatchCard.cs`, `LastMatchOpen.cs`, `MatchWide.cs`, `MatchNowPlan.cs` | `TeamHeatTests` |
 | An X at the top right of each graph opened large from the match page (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), the same way out as the one at the foot, which stays. NOT YET SEEN IN GAME. Key Findings: a player's panel has his name also where his graph can't be put on our scale (his "?" on 0.35.0) | `MatchWide.cs`, `KeyFindings.cs` (Called) | `MatchGridTests` (one place in every view) |
+| A large match graph closes at a press on any empty part of it (Nathan 26 Dec 2026, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph also close? Would remove the need for two Xs"). NOT YET SEEN IN GAME. A press on a player (his name plate now too), a shot, a row, a tab or a phase does what it did; the X at the foot is gone, the one at the top right stays, the four tabs have the whole width. The second press of a double click on the small graph doesn't close it again (0.45 s). At half-time and full time too | `MatchWide.cs`, `MatchNowGrid.cs` (Choose, "shut"), `MatchNow.cs` (WideAt), `MatchBreak.cs` | `MatchGridTests` (what a press does, on every graph) |
