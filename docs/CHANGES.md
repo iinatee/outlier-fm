@@ -13,6 +13,15 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 - **A second change in a row waited for FM.** When FM's next answer was the same as before, the page kept its buttons, which still belonged to the answer before. The responsibility is now found by its place in FM's list (`StaffDutiesPlan.Now`). For somebody who had none yet, the page now waits up to 0.3 s for their name before it asks FM again.
 - **Reputation.** FM gives a figure here, so the row was always missing. It is now FM's own word for that figure, from the limits of FM's table (`StaffCardPlan.Standing`).
 
+## 26 Dec 2026: the fans stay after quick changes of the graphics settings (NOT YET SEEN IN GAME)
+
+Nathan on 0.39.1: "I changed it mid-game and the fans disappeared, changing it again brought them back", "They disappeared when changing too quickly between options."
+
+- **Cause, read in FM's code.** Each change of quality makes FM build its crowd again. A second change while it is still building is noted and then dropped (`CrowdController.OnConfigurationChanged`). So Very Low, which has no people, and straight on to another choice left the stands empty until the next change.
+- **Fix.** (`CrowdKeep`, `CrowdRule`) When FM is done building and the crowd isn't what the setting asks for, it is told to build once more, for the last choice. One change at a time is FM's own work, as before. The stands are still empty for the moment it builds.
+- Log: "crowd:" for each change, what it asked for and how long FM built.
+- To try: in a match, during a highlight, go through all Graphics Quality choices quickly and stop on High. The fans should be back a moment later.
+
 ## 26 Dec 2026: 0.39.0 closed FM while it was starting (fixed in 0.39.1, NOT YET SEEN IN GAME)
 
 - **Cause.** From page to page (`PageStay`) also hooked `Panel.OnForcedActivation`, only to write in the log when FM's own time limit had run out. That function begins with a short jump. The hook library (dobby.dll) moves such a jump 4 bytes too far, and FM takes it whenever a page is ready in time, so at its very first screen. FM's "Application Error" window, no line in any log.
