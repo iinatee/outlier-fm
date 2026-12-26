@@ -183,7 +183,7 @@ internal static class PitchPlaces
     public static void Tick(float now)
     {
         if (Moves.Count == 0) return;
-        float real = Time.unscaledDeltaTime, frame = real / Display.Pace;
+        float real = Time.unscaledDeltaTime, frame = Beat.Step / Display.Pace;
         for (int i = Moves.Count - 1; i >= 0; i--)
         {
             var m = Moves[i];

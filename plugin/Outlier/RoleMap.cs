@@ -22,7 +22,7 @@ namespace Outlier;
 // role's: RoleNames.cs, for FM keeps the last one when it finds none (Nathan 23 Dec 17:12, Second Striker).
 internal static class RoleMap
 {
-    private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Grown = 4f, Longest = 0.05f;
+    private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Grown = 4f;
     private const double Budget = 1.0, Unseen = 2.0;       // milliseconds a frame for reading pictures, both pitches together; while the card is still out of sight
 
     // what a role does, as FM's picture has it: shares of the pitch, on the side FM drew it
@@ -81,7 +81,7 @@ internal static class RoleMap
     private static readonly List<Map> Maps = new();
     private static readonly Dictionary<string, Run> Known = new();       // every role's once read, for the session
     private static VisualElement _card; private static ClubAsk _shape;
-    private static float _from, _look, _last, _side;
+    private static float _from, _look, _side;
     private static int _errors, _lines;
     private static bool _told;
 
@@ -89,7 +89,7 @@ internal static class RoleMap
     public static void Opened(VisualElement card)
     {
         if (_errors > 5 || !Settings.On("RoleAnimation") || _card != null && _card.Pointer == card.Pointer) return;
-        Drop(); _told = false; _card = card; _from = _last = Time.realtimeSinceStartup; _look = _side = 0;
+        Drop(); _told = false; _card = card; _from = Time.realtimeSinceStartup; _look = _side = 0;
     }
 
     // drawn, or not coming soon: the card may be shown
@@ -114,7 +114,7 @@ internal static class RoleMap
         try
         {
             if (_card.panel == null) { if (now - _from > 1f) Drop(); return; }
-            float step = Mathf.Min(now - _last, Longest); _last = now;                 // after a long frame of FM's the men go on from where they were
+            float step = Beat.Step;                 // after a long frame of FM's the men go on from where they were
             bool look = now >= _look; if (look) { _look = now + 0.1f; Look(now); }
             _shape?.Pump(System.Diagnostics.Stopwatch.GetTimestamp() + System.Diagnostics.Stopwatch.Frequency / 1000);
             // one part of the work a frame: in 0.21.0 both pictures were read in one, 8.4 ms at the first opening
@@ -140,12 +140,12 @@ internal static class RoleMap
 
     internal static bool Runs { get { if (_card != null) foreach (var m in Maps) if (m.Now != null) return true; return false; } }
     // The men on their runs, in a frame between two beats
-    internal static void Between(float now)
+    internal static void Between()
     {
         try
         {
             if (_card.panel == null) return;
-            float step = Mathf.Min(now - _last, Longest); _last = now;
+            float step = Beat.Step;
             foreach (var m in Maps) if (m.Box != null && m.Now != null) { m.Clock += step; Move(m); }
         }
         catch (Exception e) { if (_errors++ < 4) Out.Line("rolemap: " + Settings.FirstLine(e.Message)); Drop(); }

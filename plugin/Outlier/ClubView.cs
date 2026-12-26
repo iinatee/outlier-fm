@@ -227,11 +227,11 @@ internal sealed class ClubView
 
     // A tile that comes on: over the one it replaces, which stays whole beneath a panel with a ground of its own and goes as fast where there is none
     internal const float FadeFor = 0.12f;
-    private readonly List<(Tile New, Tile Old, float From)> _fading = new();
+    private readonly List<(Tile New, Tile Old, double From)> _fading = new();
     private void Fade(Tile t, Tile old)
     {
         if (!Outlier.Fade.Enabled) { if (old != null) Drop(old); return; }
-        if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Time.realtimeSinceStartup)); if (!Fading.Contains(this)) Fading.Add(this);
+        if (old != null) old.Gone = true; t.El.style.opacity = 0; _fading.Add((t, old, Beat.Clock)); if (!Fading.Contains(this)) Fading.Add(this);
     }
     // The pages with a tile that comes on: also in the frames between two beats
     private static readonly List<ClubView> Fading = new();
@@ -239,10 +239,10 @@ internal sealed class ClubView
     internal static void Between() { for (int i = Fading.Count - 1; i >= 0; i--) { var v = Fading[i]; if (v._fading.Count == 0) Fading.RemoveAt(i); else try { v.Fades(); } catch { Fading.RemoveAt(i); throw; } } }
     private void Fades()
     {
-        float now = Time.realtimeSinceStartup;
+        double now = Beat.Clock;
         for (int i = _fading.Count - 1; i >= 0; i--)
         {
-            var (t, old, from) = _fading[i]; float k = Mathf.Clamp01((now - from) / FadeFor);
+            var (t, old, from) = _fading[i]; float k = Mathf.Clamp01((float)((now - from) / FadeFor));
             if (k >= 1) { _fading.RemoveAt(i); t.El.style.opacity = StyleKeyword.Null; if (old != null) Drop(old); continue; }
             t.El.style.opacity = k; if (old != null && !t.Ground) old.El.style.opacity = Mathf.Clamp01(1 - 2 * k);
         }
@@ -331,7 +331,7 @@ internal sealed class ClubView
         if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
             e.pickingMode = PickingMode.Ignore;
-            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, b.Icon.Staff ? "FM's staff card isn't available here." : "FM's player card isn't available here."), kept: true, staff: b.Icon.Staff);
+            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
             if (i != null) t.Icons.Add(i);
             if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
         }
@@ -339,7 +339,7 @@ internal sealed class ClubView
         if (b.Tip != null && !icon)
         {
             var info = Says(b, "", null);
-            if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Rest = ""; }
+            if (b.Card != null) { info.Drawn = b.Card; info.Part = _part; info.Into = Root; info.Aside = b.Aside; info.Rest = ""; }
             if (b.From != null) GlowOf(t, b).Of(info, b.From);
             Tip.Add(e, null, (_, __) => PlayerIcon.Hovered ? null : info, true);
             t.Tips.Add(e);

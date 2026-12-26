@@ -40,7 +40,7 @@ internal static class Tip
         public string Rest;
         // for 0.19 (Nathan 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
         // Into, under what it is about or over it, not beside the mouse. The rows are then only what it depends on. Part: whose page (BlackBox)
-        public Func<Bx> Drawn; public VisualElement Into; public string Part = "";
+        public Func<Bx> Drawn; public float? Aside; public VisualElement Into; public string Part = "";
         // 25 Dec 2026: what lights up while the mouse is on it (Glow), and which of it. Quiet: only that, no tip: what it would say stands there
         public Glow Glow; public string Key; public bool Quiet;
         // where it stands, in the page's units (TipRule), of one width; asked each time. null, or none found: beside the mouse
@@ -73,7 +73,7 @@ internal static class Tip
     private static float _sweepAt;
     private const float Stay = 0.3f, Come = 0.12f;
     private static readonly RailRest Rested = new(Stay);
-    private static float _comeAt = -1f;          // when the tip that is fading in began to; below 0: none is
+    private static double _comeAt = -1;          // when the tip that is fading in began to (Beat.Clock); below 0: none is
     private static bool _broken;
     private static int _notes;
 
@@ -189,7 +189,7 @@ internal static class Tip
         }
         if (float.IsNaN(pos.x) || float.IsInfinity(pos.x)) { Hide(); return; }
         if (Rested.Due(now)) _gen++;             // the mouse has stayed: a look, though nothing moved
-        if (_comeAt >= 0f) Coming(now);
+        if (_comeAt >= 0) Coming();
         // 0.7.81 (0.7.80 run: 99-120 ms a minute on a still Data Hub page, hit-testing its 32 graphs every frame): the mouse
         // where it was, over the same panel, nothing at all changed on that panel since the last look (its version counts
         // every style, layout, text, picking and hierarchy change, the tip's own included) and no target or button added
@@ -307,7 +307,7 @@ internal static class Tip
         if (!_boxShown || fresh)
         {
             bool soft = info.Rest != null && Fade.Enabled;
-            _comeAt = soft ? Time.realtimeSinceStartup : -1f;
+            _comeAt = soft ? Beat.Clock : -1;
             _box.style.opacity = soft ? 0f : 1f;
         }
         _box.style.display = DisplayStyle.Flex;
@@ -397,15 +397,15 @@ internal static class Tip
         }
         int key = Key(info);
         if (key == _shownKey && owner == _shownFor && _drawnUp) { if (_drawn.Busy) _drawn.Pump(2); return; }
+        var card = info.Drawn(); if (card == null) { HideDrawn(); return; }      // not known yet: whoever asked for it says when (Again)
         _shownKey = key; _shownFor = owner;
-        var card = info.Drawn();
         var on = _drawnIn.WorldToLocal(_ownerEl.worldBound);
-        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height);
+        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height, info.Aside);
         _drawn.Show(new Bx { Kids = new() { card } });
         _drawn.Pump(30);
         // a tile of the page made again since stands after it
         if (_drawnIn.hierarchy.IndexOf(_drawn.Root) != _drawnIn.hierarchy.childCount - 1) _drawn.Root.BringToFront();
-        _comeAt = Fade.Enabled ? Time.realtimeSinceStartup : -1f;
+        _comeAt = Fade.Enabled ? Beat.Clock : -1;
         _drawn.Root.style.opacity = Fade.Enabled ? 0f : 1f;
         _drawn.Root.style.display = DisplayStyle.Flex;
         _drawnUp = true;
@@ -428,12 +428,12 @@ internal static class Tip
     // 0.7.81: the tip's box (Show keeps it last in its panel's root; Finance's marker sits just under it)
     internal static IntPtr BoxPtr { get { try { return _box == null ? IntPtr.Zero : _box.Pointer; } catch { return IntPtr.Zero; } } }
 
-    internal static bool Moving => _comeAt >= 0f;
-    internal static void Between(float now) => Coming(now);
-    private static void Coming(float now)
+    internal static bool Moving => _comeAt >= 0;
+    internal static void Between() => Coming();
+    private static void Coming()
     {
-        float t = Mathf.Clamp01((now - _comeAt) / Come);
-        if (t >= 1f || !_boxShown && !_drawnUp) _comeAt = -1f;
+        float t = Mathf.Clamp01((float)((Beat.Clock - _comeAt) / Come));
+        if (t >= 1f || !_boxShown && !_drawnUp) _comeAt = -1;
         if (_boxShown) _box.style.opacity = t;
         if (_drawnUp) _drawn.Root.style.opacity = t;
     }
