@@ -5,9 +5,11 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 ## 26 Dec 2026: picking a player, the badges in a column (NOT YET SEEN IN GAME)
 
 Nathan on 0.38: "Better. Can it look more structured - the player info icons aren't great." (`playerselect.py`) Injured, wanted, best player and the like stood after each name, so at another place in every row. They have FM's own column now, "Inf", between the name and the role ability, and it can be sorted by. The name has the whole of its column, so most stand on one line. The pop-up is as wide as before.
+
 ## 26 Dec 2026: the bar on Tactics in boxes (NOT YET SEEN IN GAME)
 
 Nathan on 0.38: "Cleanly box these off." (`tactics.py`, `header_boxes`). Set For with All Matches and Next Match stands in one box, the next match (badge, club, venue, day) in another. Both have the height, edge and corners of Advice, Undo and Quick Pick, with the same gap between all five. FM's own class for it (`te-gauge-32`), so it follows the colour themes and costs the style sheets nothing. With no match to come its box is gone too.
+
 ## 26 Dec 2026: what moves behind a pop-up (NOT YET SEEN IN GAME)
 
 Nathan on 0.38: "All animations/transitions should be smoother - things happening behind a pop up seem to stutter." Found by reading the code; 0.38's log had no line for it, so which of these was seen is not known.
