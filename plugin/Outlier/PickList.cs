@@ -113,7 +113,7 @@ internal static class PickList
         }
         if (unknown > 0) { _open = true; if (unknown == n) { Held($"FM names none of the {n} players"); return; } }
         if (!over && _by != null && _sortWhat == _what && scores.SequenceEqual(_by)) return;
-        var ours = new TypedValue[n]; for (int i = 0; i < n; i++) values[i * wide + at] = ours[i] = TypedValue.Create(scores[i]);
+        var ours = new TypedValue[n]; for (int i = 0; i < n; i++) Fm.SetItem(values, i * wide + at, ours[i] = TypedValue.Create(scores[i]));
         _ours = ours; _by = scores; _sortWhat = _what;
         _table.m_receivedSortingData = n;      // it sorts only with all of them in, and has gone back to 0
         _table.PostSortingDataChanged(); _why = null; _held = 0;

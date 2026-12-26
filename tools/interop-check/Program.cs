@@ -6,8 +6,12 @@
 // error, no log line and no try/catch that helps. 0.10.22's Targets and Player Database fell over exactly this.
 // Setters and methods that aren't generic unbox the wrapper and are safe; so is reading.
 //
+// A setter for a FIELD of such a kind copies the value there without telling FM's collector (OLR003): what the value refers to can be cleared away while
+// FM's object still points at it. 0.38.0 closed like that when Preferences was opened. Fm.SetValue is the way.
+//
 // Exit code 1 and one line for each place where the plugin gives such a value to a generic method or keeps it in an array, or calls what FM's copy lacks.
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 if (args.Length != 2) { Console.Error.WriteLine("interop-check <Outlier.dll> <fm libs>"); return 2; }
 var found = new DefaultAssemblyResolver();
@@ -49,6 +53,17 @@ string Lacks(MethodReference call)
     return lacks;
 }
 
+var setters = new Dictionary<MethodDefinition, bool>();
+bool Untold(MethodReference call)
+{
+    if (!call.Name.StartsWith("set_") || call.Parameters.Count != 1 || !Wrapped(call.Parameters[0].ParameterType)) return false;
+    MethodDefinition d;
+    try { d = call.Resolve(); } catch (AssemblyResolutionException) { return false; }
+    if (d is not { HasBody: true } || d.Module == plugin.MainModule) return false;
+    if (!setters.TryGetValue(d, out bool copies)) setters[d] = copies = d.Body.Instructions.Any(i => i.OpCode == OpCodes.Cpblk);
+    return copies;
+}
+
 int bad = 0, read = 0;
 foreach (var t in plugin.MainModule.GetTypes())
     foreach (var m in t.Methods.Where(m => m.HasBody))
@@ -60,6 +75,17 @@ foreach (var t in plugin.MainModule.GetTypes())
             {
                 bad++;
                 Console.Error.WriteLine($"{t.FullName}.{m.Name}: error OLR002: {call.DeclaringType.Name}.{call.Name} calls {lacks}, which FM doesn't have: it throws \"Method not found\"");
+            }
+            if (Untold(call))
+            {
+                bad++;
+                Console.Error.WriteLine($"{t.FullName}.{m.Name}: error OLR003: {call.DeclaringType.Name}.{call.Name} writes a {call.Parameters[0].ParameterType.Name} without telling FM's collector, which can clear away what is in it: use Fm.SetValue");
+            }
+            // the same for a place in one of FM's arrays, unless plain values are in it
+            if (call.Name == "set_Item" && call.DeclaringType is GenericInstanceType { ElementType.Namespace: "Il2CppInterop.Runtime.InteropTypes.Arrays" } held && held.GenericArguments[0].Resolve() is not { IsValueType: true })
+            {
+                bad++;
+                Console.Error.WriteLine($"{t.FullName}.{m.Name}: error OLR003: a {held.GenericArguments[0].Name} is put in FM's array without telling FM's collector, which can clear it away: use Fm.SetItem");
             }
             string from = call.DeclaringType.Namespace ?? "";
             // .NET's own collections hold the wrapper itself, and Fm.AddValue is what passes such a value right: fine

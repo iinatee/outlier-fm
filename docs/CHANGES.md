@@ -6,6 +6,14 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
 
+## 26 Dec 2026: 0.38.1, FM closed on opening Preferences (NOT YET SEEN IN GAME)
+
+- **Cause** (0.38.0, 18:05:54, read in FM's code). `PrefReturn.Lay` puts Preferences in another layer while a page is open. A layer (`PanelLayerSettings.Layer`) is one text, and `GetLayer` hands back the very text it is given: ours. The interop's setter copies it into FM's entry without a word to FM's collector, which works in slices (`gc-max-time-slice=3`) and looks again only at what it was told about. The text was cleared away while the entry still pointed at it: "Length cannot be less than zero" in our log at 18:04:42, and FM read the same place to open Preferences. When the collector runs is chance: 0.37 had the same fault and opened well.
+- **Fix**: `Fm.SetValue` writes such a value as FM's own code does and tells the collector. Both layers are kept for the session too, and if anything goes wrong FM's own layer is put back.
+- **The same fault in FM's action buttons** on Outlier's pages (`FmButton`, `RecordsBinding`), found by looking for it everywhere: fixed too, not known to have closed FM. And the scores put into FM's figures for sorting the player list (`PickList`, `Fm.SetItem`).
+- `tools/interop-check` fails the build on such a write from now on (OLR003). It names all three places in 0.38.0 and none now.
+- The settings during a match write no such value: they can't close FM this way.
+
 ## 26 Dec 2026: picking a player, Pkd first (NOT YET SEEN IN GAME)
 
 Nathan on 0.37: "Better, move the pkd column to be the first" (`playerselect.py`). "Pick", or where the player is picked, stands before his name now, in a match too. It is the table's own first column (`SelectionCellID`), which the name was until now.

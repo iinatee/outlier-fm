@@ -117,7 +117,12 @@ internal static class PrefReturn
     private static void Under(bool page, float now)
     {
         try { Lay(page, now); }
-        catch (Exception x) { _noCard = true; Note("Preferences is opened as FM does: " + Settings.FirstLine(x.Message)); }
+        catch (Exception x)
+        {
+            _noCard = true; Note("Preferences is opened as FM does: " + Settings.FirstLine(x.Message));
+            // FM reads what stands there the next time it opens Preferences: its own layer again, whatever was found
+            if (_card != null) try { Put(false); } catch (Exception y) { Note("FM's own layer could not be put back: " + Settings.FirstLine(y.Message)); }
+        }
     }
 
     private static void Lay(bool above, float now)
@@ -132,8 +137,17 @@ internal static class PrefReturn
             Note($"FM's entry for Preferences is there after {(now - _askedAt) * 1000:0} ms");
         }
         if (_card.Description.layer?.Name is not (Own or Above)) { _noCard = true; Note($"Preferences is in FM's layer {_card.Description.layer?.Name}: left there"); return; }
-        _card.Description.layer = PanelLayerSettings.GetLayer(above ? Above : Own); _above = above;
+        Put(above);
         if (_card.Description.layer?.Name != (above ? Above : Own)) { _noCard = true; Note("the layer of Preferences can't be changed"); }
+    }
+
+    // A layer of FM's is a text and nothing else, and GetLayer hands back the very one it is given: ours. Written as FM's collector wants it (Fm.SetValue),
+    // and both are kept for the session besides. Until 0.38.0 neither was so: FM cleared the text away and closed on opening Preferences.
+    private static PanelLayerSettings.Layer _ownLayer, _aboveLayer;
+    private static void Put(bool above)
+    {
+        _ownLayer ??= PanelLayerSettings.GetLayer(Own); _aboveLayer ??= PanelLayerSettings.GetLayer(Above);
+        Fm.SetValue(_card.Description, nameof(PanelID.PanelDescription.layer), above ? _aboveLayer : _ownLayer); _above = above;
     }
 
     // FM's own entry for Preferences, from the bundle it is in: the same object FM gets when it opens it. Asked for in the way FM itself does, which takes

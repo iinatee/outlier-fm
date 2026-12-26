@@ -125,8 +125,9 @@ internal sealed class FmButton
         if (!view.IsValid()) return false;
         VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : new FMActionButton
         {
-            ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true, RecordsBinding = new BindingPath(Names[0]),
+            ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true,
         };
+        if (part.TryCast<FMActionButton>() is { } act) Fm.SetValue(act, nameof(FMActionButton.RecordsBinding), new BindingPath(Names[0]));
         if (_act.Cell != "" && part.Q((string)null, "si-error") != null && _none++ < 4) Note($"{_act.Text}: FM's cell for it did not load");
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(part);
         var el = wrapped.Item1 ?? part;
