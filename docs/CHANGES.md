@@ -7,7 +7,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 Nathan on 0.39.1: "I changed it mid-game and the fans disappeared, changing it again brought them back", "They disappeared when changing too quickly between options."
 
 - **Cause, read in FM's code.** Each change of quality makes FM build its crowd again. A second change while it is still building is noted and then dropped (`CrowdController.OnConfigurationChanged`). So Very Low, which has no people, and straight on to another choice left the stands empty until the next change.
-- **Fix.** (`CrowdKeep`, `CrowdRule`) When FM is done building and the crowd isn't what the setting asks for, it is told to build once more, for the last choice. One change at a time is FM's own work, as before. The stands are still empty for the moment it builds.
+- **Fix.** (`CrowdKeep`, `CrowdRule`) When FM is done building and the crowd isn't what the setting asks for, it is told to build once more, for the last choice. A match whose settings nobody touched is left alone, and one change at a time is FM's own work, as before. The stands are still empty for the moment it builds.
 - Log: "crowd:" for each change, what it asked for and how long FM built.
 - To try: in a match, during a highlight, go through all Graphics Quality choices quickly and stop on High. The fans should be back a moment later.
 

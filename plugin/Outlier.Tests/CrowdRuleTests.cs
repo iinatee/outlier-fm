@@ -58,6 +58,18 @@ public class CrowdRuleTests
     [Fact]
     public void AMatchThatIsBuiltAsItComesIsLeftAlone() { var fm = new Fm(new()); fm.Frames(600); Assert.Equal(0, fm.Builds); }
 
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void WithoutAChangeOfTheSettingsFmsMarksAreItsOwn(bool people, bool seats) { var fm = new Fm(new()) { People = people, Seats = seats }; fm.Frames(3000); Assert.Equal(0, fm.Builds); }
+
     [Fact]
-    public void WhereBuildingDoesntHelpItStops() { var fm = new Fm(new()) { Broken = true, People = false }; fm.Frames(3000); Assert.Equal(CrowdRule.Tries, fm.Again); }
+    public void AChangeDuringTheMatchsFirstBuildCountsToo()
+    {
+        var rule = new CrowdRule(); Assert.False(rule.Step(VeryLow, false, true, true, 0)); Assert.False(rule.Step(High, false, true, true, 0.1f)); Assert.True(rule.Step(High, false, true, false, 0.2f));
+    }
+
+    [Fact]
+    public void WhereBuildingDoesntHelpItStops() { var fm = new Fm(new()) { Broken = true }; fm.Frames(5); fm.Set(VeryLow); fm.Frames(3000); Assert.Equal(CrowdRule.Tries, fm.Again); }
 }
