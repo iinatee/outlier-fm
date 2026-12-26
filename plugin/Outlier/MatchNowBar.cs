@@ -41,13 +41,13 @@ internal static partial class MatchNow
         Picked(p, m, f, now); if (Broad(p)) f.Rest?.RemoveFromHierarchy(); else Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
         if (GridOn) Strip(p, m, f, now);
-        Offered(p); Replay(p, m, f, now); Opposing(p, now);
+        if (GridOn) Coming(p, m, f, now); Offered(p); Replay(p, m, f, now); Opposing(p, now);
     }
 
     // The card, over all of FM's page. Made at the first press
     private static StageCard Card(Page p)
     {
-        if (p.Card == null) { BlackBox.Made(Part); p.Card = new StageCard(Part, what => { if (what.StartsWith("say:", StringComparison.Ordinal)) Say(p, what); }); }
+        if (p.Card == null) { BlackBox.Made(Part); p.Card = new StageCard(Part, what => { if (what.StartsWith("say:", StringComparison.Ordinal)) Say(p, what); else if (what == "undo" && _m is { } q) Chosen(p, q, what); }); }
         if (p.Card.Host.hierarchy.parent?.Pointer != p.Root.Pointer) p.Root.hierarchy.Add(p.Card.Host); else if (p.Root.hierarchy[p.Root.hierarchy.childCount - 1].Pointer != p.Card.Host.Pointer) p.Card.Host.BringToFront();
         Area(p, p.Foot); return p.Card;
     }
@@ -81,7 +81,56 @@ internal static partial class MatchNow
     private static void Offered(Page p)
     {
         string open = p.Card?.Open ?? ""; if (!open.StartsWith("man:", StringComparison.Ordinal)) { _offered = ""; return; } if (open == _offered || _tell != null) return; _offered = open;
+        if (_m.Stage.F.Coming.Any(c => open == "man:" + c.Off.Id)) return;                                      // not in FM's bar any more
         if (_m.F.Man(open[4..]) is { } man && man.Home == _m.F.OursHome && _m.F.Of(man.Home).Men.Contains(man)) Tell(p, man.No, 0, "his roles");
+    }
+
+    // ---- what waits for the next break in play -----------------------------------------------------------------------------------------------------------------------------
+
+    // FM takes a change at once and makes it at the next break in play ("Tactical Changes Pending. Will take place at the next break of play", with a pencil and an undo in its bar
+    // on top). Meanwhile its squad bar has the one who comes on in the other's place already, and offers him to nobody else. So: whom FM's bar has against who is on the pitch
+    // (Nathan 26 Dec 2026, of 0.36: "I don't think any actually make any change": his substitution waited, his card said nothing and five more presses on it found nobody)
+    private static VisualElement _pend; private static float _pendAt, _barAt; private static ClubAsk _barAsk; private static Match _barOf; private static readonly List<int> _barNow = new(), _barWas = new(); private static bool _pended; private static int _comings;
+    private static bool Pends(Page p, float now)
+    {
+        if (_pend?.panel == null) { if (now < _pendAt) return false; _pendAt = now + 0.5f; _pend = p.Root.panel?.visualTree.Q("PendingChanges", (string)null); }
+        return _pend is { panel: not null } e && e.areAncestorsAndSelfDisplayed;
+    }
+    private static void Coming(Page p, Match m, Foot f, float now)
+    {
+        if (_barOf != m) { _barOf = m; _barAsk?.End(); _barAsk = null; _barNow.Clear(); _barWas.Clear(); _barAt = 0; _pended = false; }
+        var s = m.Stage.F; var us = m.F.Of(m.F.OursHome); bool wait = Pends(p, now) || (Covered || s.Waits) && s.Coming.Count > 0;
+        if (wait != _pended) { _pended = wait; _barAt = 0; _barAsk?.End(); _barAsk = null; if (!wait && s.Coming.Count > 0) { Note("nothing waits any more: made or taken back"); Comes(p, m, new()); } }
+        if (f.Squad?.panel == null || Covered || us.Men.Count == 0) return;
+        if (_barAsk == null)
+        {
+            if (now < _barAt) return; _barAt = now + (wait ? 0.5f : 5f); _barAsk = new ClubAsk(Part) { At = m.At }; _barNow.Clear(); int seen = 0;
+            void Look(VisualElement e, int deep)
+            {
+                if (deep > 60 || seen > 80 || e.resolvedStyle.display == DisplayStyle.None) return;
+                if (e.TryCast<SIDropdown>() is { } menu) { seen++; if (menu.areAncestorsAndSelfDisplayed && Whose(menu) is { } who) { int at = _barNow.Count; _barNow.Add(0); _barAsk.Num(Fm.Rewrap(who), "SquadNumber", n => { if (at < _barNow.Count) _barNow[at] = (int)n; }); } return; }
+                for (int i = 0; i < e.hierarchy.childCount; i++) Look(e.hierarchy[i], deep + 1);
+            }
+            Look(f.Squad, 0); _barFrom = now; return;
+        }
+        _barAsk.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000);
+        if (_barNow.Contains(0) && now - _barFrom < 1) return; bool whole = _barNow.Count > 0 && !_barNow.Contains(0); _barAsk.End(); _barAsk = null; if (!whole) return;
+        var eleven = us.Men.Select(q => q.No).ToList(); if (!wait) { if (eleven.All(_barNow.Contains)) { _barWas.Clear(); _barWas.AddRange(_barNow); } return; }
+        NowMan Of(int no) => us.Men.Concat(us.Rest).FirstOrDefault(q => q.No == no); Comes(p, m, MatchTellRule.Coming(eleven, _barWas, _barNow).Select(c => (Of(c.Off), Of(c.On))).Where(c => c.Item1 != null && c.Item2 != null).ToList());
+    }
+    private static float _barFrom;
+    private static void Comes(Page p, Match m, List<(NowMan Off, NowMan On)> l)
+    {
+        var was = m.Stage.F.Coming; if (l.SequenceEqual(was)) return; was.Clear(); was.AddRange(l); _offered = ""; m.Mark("squad"); m.Stage.Version++; p.Card?.Mark(); if (p.Grid is { } g) { g.Strip.New = true; g.Strip.At = 0; }
+        if (l.Count > 0 && _comings++ < 12) Note("waits for the next break in play: " + string.Join(", ", l.Select(c => $"{c.On.Says} on for {c.Off.Says}")));
+    }
+
+    // Whether FM took what was chosen: its bar says so within a moment. Not for a shout, which waits for nothing
+    private static (int No, string What, string Pick, float At)? _took;
+    private static void Took(Page p, float now)
+    {
+        if (_took is not { } t) return; if (Pends(p, now)) { _took = null; Out.Line($"{Part}: number {t.No}, {t.What}: FM took it after {(now - t.At) * 1000:0} ms: {t.Pick} waits for the next break in play"); return; }
+        if (now - t.At < 1.5f) return; _took = null; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} was chosen, and FM's bar says nothing of it 1.5 s later"); _offered = "";
     }
 
     // ---- a press in the squad bar ---------------------------------------------------------------------------------------------------------------------------------------
@@ -245,7 +294,7 @@ internal static partial class MatchNow
         {
             if (!late) return;
             if (t.Type == 0) { Done(_reads++ < 4 ? "no menu of his in the squad bar" : ""); return; }
-            bool there = There(p, "tactic") is { } tactics; Done("no menu of his in the squad bar" + (there ? ": Tactics opened instead" : ", and no button for Tactics")); if (there) There(p, "tactic").SimulateButtonClick(false); return;
+            var way = Way(p); Done("no menu of his in the squad bar" + (way != null ? ": Tactics opened instead" : ", and no button for Tactics")); way?.SimulateButtonClick(false); return;
         }
         if (t.Type == -1) { t.Menu.ShowDropdown(); t.Open = now; return; }
         if (!t.Asked) { t.Asked = true; FmMenu.Afresh(t.Menu); if (t.Type is not (0 or Instructions)) { t.Menu.ShowDropdown(); if (t.Quiet) Unseen(t.Menu, true); } return; }
@@ -272,7 +321,7 @@ internal static partial class MatchNow
                 if (rows[i] is not { } kid || kid.m_childIndex != at || !(kid.ChoicesCount > 0)) continue;
                 int found = Found(Under(t.Menu.m_choices[at]).Select(x => x.Name).ToList(), t.Kid, t.Pick, t.On); if (found < 0 || found >= kid.ChoicesCount) break;
                 kid.TriggerSelectionEvent(found); Done($"{t.Pick} chosen in FM's menu, unseen, {(now - t.From) * 1000:0} ms"); if (t.Menu.panel != null && t.Menu.IsOpen) t.Menu.HideDropdown();
-                p.Card?.Did(t.Type switch { Off => t.On?.Says + " on", _ => t.Pick }); _offered = ""; return;
+                p.Card?.Did(t.Type switch { Off => $"{t.On?.Says} on at the next stoppage", RoleWith or RoleWithout => $"{t.Pick} from the next stoppage", _ => t.Pick }); _offered = ""; _barAt = 0; if (t.Type != Shout && !Pends(p, now)) _took = (t.No, t.What, t.Pick, now); return;
             }
             if (!late) return; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} isn't found in FM's list ({string.Join(" | ", Under(t.Menu.m_choices[at]).Select(x => x.Name))}): FM's own is opened");
             Unseen(t.Menu, false); t.Pick = null; p.Card?.Shut();

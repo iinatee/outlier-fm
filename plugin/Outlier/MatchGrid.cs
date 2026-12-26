@@ -17,7 +17,7 @@ namespace Outlier;
 internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
-    public bool Totals, Large; public float On; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft, HideRight, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 };      // Totals: the live match's panel as both sides' figures; Large: that panel over the three beside and under it; On: how far it has grown there, 0 to 1; Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
+    public bool Large, Stats; public float On, Full; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft = true, HideRight = true, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 };      // Large: the live match over the three beside and under it; On: how far it has grown there, 0 to 1; Stats, Full: the same of the match stats, over those and the live match; HideLeft, HideRight: the panels beside a highlight are shut until he opens one (Nathan 26 Dec 2026, of 0.36: "These tables shouldn't appear by default"); Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
 internal static partial class MatchGrid
@@ -29,7 +29,7 @@ internal static partial class MatchGrid
     internal const float BackA = 0.90f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);
 
-    internal static readonly string[] Parts = { "ground", "hteam", "ateam", "mom", "stats", "table", "hshape", "hnet", "live", "events", "ashape", "anet", "hshots", "hheat", "advice", "best", "scores", "ashots", "aheat" };
+    internal static readonly string[] Parts = { "ground", "hteam", "ateam", "mom", "stats", "table", "hshape", "hnet", "live", "events", "ashape", "anet", "hshots", "hheat", "advice", "best", "scores", "ashots", "aheat", "full" };
 
     // ---- the grid -----------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -59,11 +59,14 @@ internal static partial class MatchGrid
     internal static Bx Part(StageFacts f, string key, float w, float h)
     {
         var page = new Bx { W = w, H = h }; if (key == "ground") { Ground(page, w, h, Hole(w, h, f.Grid.On)); return Moves(page.Kids[0]); }
-        // under the live match once it is large: nothing is taken off the page, so that they are back at once
-        if (f.Grid.Large && f.Grid.On >= 1 && Under.Contains(key)) return new Bx { Key = key };
+        // under the live match or the match stats once they are large: nothing is taken off the page, so that they are back at once
+        if (f.Grid.Large && f.Grid.On >= 1 && Under.Contains(key) || f.Grid.Stats && f.Grid.Full >= 1 && Beneath.Contains(key)) return new Bx { Key = key };
+        if (key == "full") return f.Grid.Stats || f.Grid.Full > 0 ? Moves(Full(f, w, h)) : new Bx { Key = key };
         var (x, y, a, b) = key == "live" ? LiveAt(w, h, f.Grid.On) : Place(key, w, h); Draw(page, f, key, x, y, a, b); var t = page.Kids[^1];
         // the live match grows and shrinks by a press anywhere on it (Nathan 25 Dec 2026, of 0.35: "just click the tile and it expands"), its parts moving with it
         if (key == "live") { t.Do = f.Grid.Large ? "live:small" : "live:large"; return Moves(t); }
+        // and so do the match stats, over the four under them (Nathan 26 Dec 2026, of 0.36: "'view stats' is what happens when the match stats graph is selected, and then expands over these 4 tiles")
+        if (key == "stats") t.Do = "stats:large";
         // a side's pitch is opened by a press anywhere on it, on a player too ("Clicking a player icon on a graph should bring up the graph, not the player info"), and shows that by the hand alone
         if (key.Length > 1 && Views.Any(v => v.Key == key[1..])) { Quiet(t, true); t.Do = $"wide:{key[0]}:{key[1..]}"; } return t;
     }
@@ -95,17 +98,34 @@ internal static partial class MatchGrid
         if (key.Length > 1 && Views.Any(v => v.Key == key[1..])) Quiet(page.Kids[^1], false);
     }
 
-    // What lies behind the panels: the match, darkened, all but the place of FM's small pitch
-    internal const uint Shade = Olr.Deep; internal const float ShadeA = 0.40f;
+    // What lies behind the panels: the match, darkened, all but the place of FM's small pitch. It comes out of FM's bar on top and is gone before the ticker, without an edge
+    // anywhere (Nathan 26 Dec 2026, of 0.36: "I don't like the faint darkening behind the tiles. That should fade smoother")
+    internal const uint Shade = Olr.Deep; internal const float ShadeTop = 0.95f, ShadeA = 0.34f; private const float ShadeIn = 0.24f, ShadeOut = 0.42f;
+    // How dark it is so far down the page, 0 to 1
+    internal static float Shaded(float at)
+    {
+        static float Soft(float v) { v = Math.Clamp(v, 0, 1); return v * v * v * (v * (6 * v - 15) + 10); }
+        return at < ShadeIn ? ShadeTop + (ShadeA - ShadeTop) * Soft(at / ShadeIn) : at < 1 - ShadeOut ? ShadeA : ShadeA * (1 - Soft((at - 1 + ShadeOut) / ShadeOut));
+    }
+    // As a picture, a dot wide and drawn as large as the page: the lowest row first
+    internal static readonly Dots Dark = Shades(256);
+    private static Dots Shades(int rows)
+    {
+        const int across = 2; var d = new Dots { W = across, H = rows, Rgba = new byte[across * rows * 4], Key = "shade" };
+        for (int j = 0; j < rows; j++) for (int i = 0; i < across; i++) { int n = (j * across + i) * 4; d.Rgba[n] = (byte)(Shade >> 16); d.Rgba[n + 1] = (byte)(Shade >> 8 & 255); d.Rgba[n + 2] = (byte)(Shade & 255); d.Rgba[n + 3] = (byte)Math.Round(255 * Shaded(1 - (j + 0.5f) / rows)); }
+        return d;
+    }
     private static void Ground(Bx page, float w, float h, (float X, float Y, float W, float H) o)
     {
         var t = page.Add(new Bx { Key = "ground", W = w, H = h });
-        foreach (var (gx, gy, gw, gh) in new[] { (0f, 0f, w, o.Y), (0f, o.Y + o.H, w, h - o.Y - o.H), (0f, o.Y, o.X, o.H), (o.X + o.W, o.Y, w - o.X - o.W, o.H) }) t.Add(new Bx { X = gx, Y = gy, W = gw, H = gh, Fill = Shade, FillA = ShadeA });
+        foreach (var (gx, gy, gw, gh) in new[] { (0f, 0f, w, o.Y), (0f, o.Y + o.H, w, h - o.Y - o.H), (0f, o.Y, o.X, o.H), (o.X + o.W, o.Y, w - o.X - o.W, o.H) }) t.Add(new Bx { X = gx, Y = gy, W = gw, H = gh, Clip = true }).Add(new Bx { X = -gx, Y = -gy, W = w, H = h, Pic = Dark });
     }
     // FM's own small pitch with the men moving on it: in the middle of its panel, in the shape FM draws it
     internal static (float X, float Y, float W, float H) Hole(float w, float h, float on = 0) { var (x, y, a, b) = LiveAt(w, h, on); return Hole(x, y, a, b); }
     // The live match in its own place, or over the events, the dugout and the notable players as well (Nathan 24 Dec 22:22: "Can live match be able to expand to fill the panels")
-    internal static readonly string[] Under = { "events", "advice", "best" };
+    internal static readonly string[] Under = { "events", "advice", "best" }, Beneath = { "stats", "live", "events", "advice", "best" };
+    // The match stats in their own place, or down over the four under them as well
+    internal static (float X, float Y, float W, float H) StatsAt(float w, float h, float on) { var a = Place("stats", w, h); var b = At(w, h, 2, 1, 2, 3); return (a.X, a.Y, a.W, a.H + (b.H - a.H) * Eased(Math.Clamp(on, 0, 1))); }
     internal static (float X, float Y, float W, float H) LiveAt(float w, float h, float on)
     {
         var a = Place("live", w, h); if (on <= 0) return a; var b = At(w, h, 2, 2, 2, 2); if (on >= 1) return b; float e = Eased(on); float Of(float p, float q) => p + (q - p) * e; return (Of(a.X, b.X), Of(a.Y, b.Y), Of(a.W, b.W), Of(a.H, b.H));
@@ -141,11 +161,12 @@ internal static partial class MatchGrid
         var t = Panel(page, key, x, y, w, h); Band(t, w - 2, GraphH); float tw = HomePlan.Slim(title.ToUpperInvariant(), 14) + 4; t.Add(new Bx { X = 8, Y = 2, W = tw, H = 20, Text = title.ToUpperInvariant(), Size = Olr.SubSize, Ink = Title, Bold = true, Narrow = true });
         if (!string.IsNullOrEmpty(says)) { float at = 8 + tw + 7; ReportPlan.Fit(t, at, 3.6f, w - 2 - at - 8, says, 13, Ink).Live = "aside " + title; } return t;
     }
-    // One side's: its name on the club's field and nothing else (Nathan 25 Dec 2026, of 0.35: "Just show the graph name"; 22:34, of the drawing: "the club colour strip without the badge"); the figures are on the graph opened large
+    // One side's: its name on a heading like any other and a line in the club's colour under it, nothing else (Nathan 25 Dec 2026, of 0.35: "Just show the graph name"; 26 Dec, of 0.36:
+    // "I only wanted the bright yellow strip under Roda graphs. The actual graph header containing 'Formation' etc should be the colour of the theme"); the figures are on the graph opened large
     internal static Bx Graph(Bx page, StageFacts f, bool home, string key, float x, float y, float w, float h, string title)
     {
-        var t = Panel(page, key, x, y, w, h); if (f.Side(home) is var s && (s.Team.Is || s.One != null)) HomePlan.Across(t, w - 2, GraphH, s, Olr.InPanel, 0, 2); else Band(t, w - 2, GraphH);
-        t.Add(new Bx { X = 8, Y = 1.5f, W = HomePlan.Slim(title.ToUpperInvariant(), 14) + 4, H = 20, Text = title.ToUpperInvariant(), Size = Olr.SubSize, Ink = White, Bold = true, Narrow = true }); return t;
+        var t = Panel(page, key, x, y, w, h); Band(t, w - 2, GraphH); if (f.Side(home) is { One: not null, Two: not null } s) t.Add(new Bx { Y = GraphH - 2, W = w - 2, H = 2, Fill = HomePlan.Colours(s).Item1 });
+        t.Add(new Bx { X = 8, Y = 1.5f, W = HomePlan.Slim(title.ToUpperInvariant(), 14) + 4, H = 20, Text = title.ToUpperInvariant(), Size = Olr.SubSize, Ink = Title, Bold = true, Narrow = true }); return t;
     }
     internal static void Hr(Bx t, float x, float y, float w) => t.Add(new Bx { X = x, Y = y, W = w, H = 1, Fill = Rule });
     internal static void Nothing(Bx t, float w, float h, string s) => T(t, 12, h / 2, w - 26, s, Body, Grey, false, 0);

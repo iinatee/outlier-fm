@@ -23,7 +23,7 @@ internal sealed class StageFacts
     public readonly List<CompRow> Table = new();
     public Named Adviser = new(); public string Advice = "", Does = ""; public int AdviceAt = 1, AdviceOf = 1;
     public GridState Grid = new();                                    // what is chosen on the match page of 0.23 (MatchGrid.cs)
-    public readonly List<SetLine> Set = new(); public bool Waits; public string Waiting = "";      // the team's instructions, in the order of SetRule.All; whether anything waits to be confirmed, and what
+    public readonly List<SetLine> Set = new(); public bool Waits; public string Waiting = ""; public readonly List<(NowMan Off, NowMan On)> Coming = new();      // Coming: changes FM makes at the next break in play; the team's instructions, in the order of SetRule.All; whether anything waits to be confirmed, and what
     public string View = "ratings";                                          // the pitch: ratings, live, passes, heat
     public HomeSide Side(bool home) => home ? Home : Away;
 }

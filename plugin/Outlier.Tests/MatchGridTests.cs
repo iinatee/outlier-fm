@@ -57,14 +57,14 @@ public class MatchGridTests
     {
         foreach (bool left in new[] { true, false }) foreach (string tab in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) foreach (bool o in new[] { false, true })
         {
-            var f = Late(); f.Grid.Out = o; if (left) f.Grid.Left = tab; else f.Grid.Right = tab; var (x, y, w, h) = MatchGrid.SideAt(f, left, 2258, 750); Assert.True(left ? x < 30 : x + w > 2230);
+            var f = Late(); Assert.True(f.Grid.HideLeft && f.Grid.HideRight, "a panel beside a highlight is open by itself"); f.Grid.HideLeft = f.Grid.HideRight = false; f.Grid.Out = o; if (left) f.Grid.Left = tab; else f.Grid.Right = tab; var (x, y, w, h) = MatchGrid.SideAt(f, left, 2258, 750); Assert.True(left ? x < 30 : x + w > 2230);
             var page = MatchGrid.SidePage(f, left, w, h); Lives(tab, page); foreach (var t in page.Kids) Check(t.X >= -0.5f && t.Y >= -0.5f && t.X + t.W <= w + 0.5f && t.Y + t.H <= h + 0.5f, $"{tab}: {t.Key} leaves the panel");
             Assert.Contains(page.Kids, k => k.Key == "ground"); foreach (string other in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) if (other != tab) Check(All(page).Any(k => k.Do == "tab:" + other), $"{tab}: no way to {other}"); Check(All(page).Any(k => k.Do == (left ? "hide:left" : "hide:right")), $"{tab}: can't be hidden");
         }
         // open or shut, its rail stands in the same corner with the same signs on it (Nathan 24 Dec 18:44: "The icons are weirdly positioned when opened and closed")
         foreach (bool left in new[] { true, false })
         {
-            var g = Late(); (float, float) Rail(out Bx page) { var (x, y, w, h) = MatchGrid.SideAt(g, left, 2258, 750); page = MatchGrid.SidePage(g, left, w, h); var r = page.Kids.Find(k => k.Key == (left ? "lrail" : "rrail")); return (x + r.X, y + r.Y); }
+            var g = Late(); g.Grid.HideLeft = g.Grid.HideRight = false; (float, float) Rail(out Bx page) { var (x, y, w, h) = MatchGrid.SideAt(g, left, 2258, 750); page = MatchGrid.SidePage(g, left, w, h); var r = page.Kids.Find(k => k.Key == (left ? "lrail" : "rrail")); return (x + r.X, y + r.Y); }
             var open = Rail(out _); g.Grid.HideLeft = g.Grid.HideRight = true; Assert.Equal(open, Rail(out var shut)); Assert.Single(shut.Kids); foreach (string tab in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) Assert.Contains(All(shut), k => k.Do == "tab:" + tab);
         }
         Said();
@@ -73,14 +73,54 @@ public class MatchGridTests
     [Theory, MemberData(nameof(Rooms))]
     public void TheLiveMatchGrowsOverTheThreePanelsBesideItAndGoesBack(float w, float h)
     {
-        foreach (bool sums in new[] { false, true })
-        {
-            var f = MatchStages.Late(); f.Grid.Totals = sums; Assert.Contains(All(MatchGrid.Build(f, w, h)), k => k.Do == "live:large"); f.Grid.Large = true; f.Grid.On = 1; var page = MatchGrid.Build(f, w, h); Lives("large", page);
-            var t = page.Kids.Find(k => k.Key == "live"); Inside("large", t, t.W, t.H); foreach (string k in MatchGrid.Under) { Assert.Null(page.Kids.Find(q => q.Key == k).Kids); var (x, y, a, b) = MatchGrid.Place(k, w, h); Check(x >= t.X && y >= t.Y && x + a <= t.X + t.W && y + b <= t.Y + t.H, $"{k} isn't covered"); }
-            foreach (var o in page.Kids.Where(k => k != t && k.W > 0 && k.W < w - 1)) Check(!Cross(t, o), $"live on {o.Key}"); Assert.Contains(All(t), k => k.Do == "live:small"); Assert.Contains(All(t), k => k.Do == (sums ? "live:match" : "live:stats"));
-            var (px, py, pw, ph) = MatchGrid.Hole(w, h, 1); var small = MatchGrid.Hole(w, h); Check(pw > 1.8f * small.W && px >= t.X && py >= t.Y && px + pw <= t.X + t.W && py + ph <= t.Y + t.H, "the pitch isn't in its panel"); Check(Math.Abs(pw / ph - 418 / 271f) < 0.02f, "the pitch is out of shape");
-        }
+        var f = MatchStages.Late(); var before = All(MatchGrid.Build(f, w, h)).ToList(); Assert.Contains(before, k => k.Do == "live:large"); Assert.DoesNotContain(before, k => k.Text is "Expand" or "View stats"); f.Grid.Large = true; f.Grid.On = 1; var page = MatchGrid.Build(f, w, h); Lives("large", page);
+        var t = page.Kids.Find(k => k.Key == "live"); Inside("large", t, t.W, t.H); foreach (string k in MatchGrid.Under) { Assert.Null(page.Kids.Find(q => q.Key == k).Kids); var (x, y, a, b) = MatchGrid.Place(k, w, h); Check(x >= t.X && y >= t.Y && x + a <= t.X + t.W && y + b <= t.Y + t.H, $"{k} isn't covered"); }
+        foreach (var o in page.Kids.Where(k => k != t && k.W > 0 && k.W < w - 1)) Check(!Cross(t, o), $"live on {o.Key}"); Assert.Contains(All(t), k => k.Do == "live:small");
+        var (px, py, pw, ph) = MatchGrid.Hole(w, h, 1); var small = MatchGrid.Hole(w, h); Check(pw > 1.8f * small.W && px >= t.X && py >= t.Y && px + pw <= t.X + t.W && py + ph <= t.Y + t.H, "the pitch isn't in its panel"); Check(Math.Abs(pw / ph - 418 / 271f) < 0.02f, "the pitch is out of shape");
         Said();
+    }
+
+    // "'view stats' is what happens when the match stats graph is selected, and then expands over these 4 tiles" (Nathan 26 Dec 2026, of 0.36)
+    [Theory, MemberData(nameof(Rooms))]
+    public void TheMatchStatsGrowOverTheFourPanelsUnderThem(float w, float h)
+    {
+        Assert.Contains(All(MatchGrid.Build(MatchStages.Late(), w, h)), k => k.Key == "stats" && k.Do == "stats:large"); float was = 0, top = -1;
+        for (int i = 0; i <= 10; i++)
+        {
+            var f = Late(); f.Grid.Stats = true; f.Grid.Full = i / 10f; var page = MatchGrid.Build(f, w, h); var t = page.Kids.Find(k => k.Key == "full"); Assert.Same(t, page.Kids.FindLast(k => k.W > 0)); Check(t.H > was, $"lower at {i}"); was = t.H; Assert.Equal("stats:small", t.Do); Assert.Equal(1, t.FillA);
+            // what is in it stands still while it is uncovered
+            float y = All(t).First(k => k.Text == "Yellow cards").Y; if (top < 0) top = y; Assert.Equal(top, y); if (i < 10) continue;
+            Lives("full", page); t.Clip = false; Inside("full", t, t.W, t.H); foreach (string k in MatchGrid.Beneath) { Assert.Null(page.Kids.Find(q => q.Key == k).Kids); var (x, y0, a, b) = MatchGrid.Place(k, w, h); Check(x >= t.X - 0.5f && y0 >= t.Y - 0.5f && x + a <= t.X + t.W + 0.5f && y0 + b <= t.Y + t.H + 0.5f, $"{k} isn't covered"); }
+            foreach (string name in MatchGrid.FullNames.Concat(new[] { "Expected goals", "Distance, km", "Key passes" })) Check(All(t).Count(k => k.Text == name) == 1, name); foreach (var o in page.Kids.Where(k => k != t && k.W > 0 && k.W < w - 1)) Check(!Cross(t, o), $"full on {o.Key}");
+        }
+        var none = new StageFacts(); none.Grid.Stats = true; none.Grid.Full = 1; Inside("full of nothing", MatchGrid.Part(none, "full", w, h), 9999, 9999); Said();
+    }
+
+    // "I don't like the faint darkening behind the tiles. That should fade smoother" (Nathan 26 Dec 2026, of 0.36)
+    [Fact]
+    public void TheDarkBehindThePanelsHasNoEdge()
+    {
+        Assert.True(MatchGrid.Shaded(1) < 0.001f); Assert.True(MatchGrid.Shaded(0) > 0.9f); float was = MatchGrid.Shaded(0); for (int i = 1; i <= 1000; i++) { float v = MatchGrid.Shaded(i / 1000f); Assert.True(v <= was + 1e-5f && was - v < 0.006f, $"{i}: {was} to {v}"); was = v; }
+        var d = MatchGrid.Dark; Assert.True(d.Rgba[3] <= 1 && d.Rgba[^1] > 230); for (int j = 1; j < d.H; j++) Assert.True(d.Rgba[j * d.W * 4 + 3] >= d.Rgba[(j - 1) * d.W * 4 + 3]);
+    }
+
+    // "I only wanted the bright yellow strip under Roda graphs. The actual graph header ... should be the colour of the theme" (Nathan 26 Dec 2026, of 0.36)
+    [Fact]
+    public void ASmallGraphHasTheThemesHeadingAndTheClubsLineUnderIt()
+    {
+        var f = MatchStages.Late(); foreach (bool home in new[] { true, false }) { var t = MatchGrid.Part(f, home ? "hshape" : "ashape", 2258, 750); uint ink = HomePlan.Colours(f.Side(home)).Item1; var line = Assert.Single(t.Kids, k => k.Fill == ink && k.H == 2); Assert.Equal(t.W - 2, line.W); Assert.Contains(t.Kids, k => k.Fill == Olr.Bar && k.W == t.W - 2); Assert.Contains(t.Kids, k => k.Text == "FORMATION" && k.Ink == Olr.Accent); }
+    }
+
+    // A change FM has taken is made at the next break in play: who comes on for whom is read off its squad bar (Nathan 26 Dec 2026, of 0.36: "I don't think any actually make any change")
+    [Fact]
+    public void AChangeThatWaitsIsKnownAndSaidOnBothCards()
+    {
+        var eleven = new[] { 1, 13, 22, 14, 25 }; Assert.Equal(new[] { (22, 5) }, MatchTellRule.Coming(eleven, eleven, new[] { 1, 13, 5, 14, 25 })); Assert.Equal(new[] { (22, 5), (14, 7) }, MatchTellRule.Coming(eleven, eleven, new[] { 1, 13, 5, 7, 25, 99, 98 })); Assert.Equal(new[] { (22, 7), (14, 5) }, MatchTellRule.Coming(eleven, new[] { 25, 14, 22, 13, 1 }, new[] { 25, 5, 7, 13, 1 }));
+        Assert.Empty(MatchTellRule.Coming(eleven, eleven, eleven)); Assert.Empty(MatchTellRule.Coming(eleven, eleven, new[] { 1, 13 })); Assert.Equal(new[] { (22, 5) }, MatchTellRule.Coming(eleven, new int[0], new[] { 1, 13, 5, 14, 25 })); Assert.Equal(new[] { (13, 5) }, MatchTellRule.Coming(eleven, eleven, new[] { 5, 1, 22, 14, 25 }));
+        var f = Late(); MatchGrids.Bench(f); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, f.Now.OursHome); var us = f.Now.Of(f.Now.OursHome); var k2 = MatchStages.Paul(); var off = us.Men[8]; var on = us.Rest.First(q => !(q.Off > 0) && !q.Red); f.Coming.Add((off, on));
+        foreach (var m in new[] { off, on }) { var card = MatchGrid.Man(f, m, k2, false, w, h, true, null, "sub"); Inside("waits", card, w, h); Assert.Contains(All(card), b => b.Do == "undo"); Assert.DoesNotContain(All(card), b => b.Do?.StartsWith("say:") == true || b.Do?.StartsWith("list:") == true); Assert.Contains(All(card), b => b.Text?.EndsWith("at the next stoppage") == true); }
+        // nobody else is offered the one who is on his way
+        Assert.DoesNotContain(All(MatchGrid.Man(f, us.Men[7], k2, false, w, h, true, null, "sub")), b => b.Do == $"say:sub:{us.Men[7].No}:{on.No}"); var strip = All(MatchGrid.Strip(f, 2258, 94)).ToList(); Assert.Contains(strip, b => b.Text == "Going off"); Assert.Contains(strip, b => b.Text == "Coming on"); Said();
     }
 
     // On the way from small to large everything keeps to the panel, which grows evenly (Nathan 25 Dec 2026, 79: "Fade it open instead of instantly opening")
@@ -271,7 +311,7 @@ public class MatchGridTests
         {
             var f = Late(); var s = MatchGrids.Tactic(f); f.Grid.Menu = $"ins:{i}"; var t = MatchGrid.ShapePart(s, f, "menu", 1697, 668); int n = SetRule.Choices(i, f.Set[i]).Count; Assert.True(n >= 2);
             for (int k = 0; k < n; k++) Check(At(new Bx { Kids = new() { t } }, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.X >= 0 && q.Y >= 0 && q.X + q.B.W <= 1697 && q.Y + q.B.H <= 668.5f), $"{SetRule.All[i].Name}: choice {k} of {n}");
-            f.Grid.Left = "set"; f.Grid.Out = !SetRule.All[i].In; var (_, _, w, h) = MatchGrid.SideAt(f, true, 2258, 750); var side = MatchGrid.SidePage(f, true, w, h); for (int k = 0; k < n; k++) Check(At(side, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.Y >= 0 && q.Y + q.B.H <= h + 0.5f), $"beside a highlight, {SetRule.All[i].Name}: choice {k} of {n}");
+            f.Grid.HideLeft = false; f.Grid.Left = "set"; f.Grid.Out = !SetRule.All[i].In; var (_, _, w, h) = MatchGrid.SideAt(f, true, 2258, 750); var side = MatchGrid.SidePage(f, true, w, h); for (int k = 0; k < n; k++) Check(At(side, 0, 0).Any(q => q.B.Do == $"choose:{i}:{k}" && q.Y >= 0 && q.Y + q.B.H <= h + 0.5f), $"beside a highlight, {SetRule.All[i].Name}: choice {k} of {n}");
         }
         Said();
     }

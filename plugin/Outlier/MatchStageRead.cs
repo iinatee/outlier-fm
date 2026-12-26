@@ -33,7 +33,7 @@ internal sealed class StageRead
     // Both teams are known. True: something new has come for the page
     internal bool Tick(float now, long until)
     {
-        if (_from < 0) { _from = now; _a.At = _m.At; _a.Named(_m.V, "Competition", F.League, 2, true, null, v => _comp ??= v); }
+        if (_from < 0) { _from = now; _a.At = _m.At; Hues(); _a.Named(_m.V, "Competition", F.League, 2, true, null, v => _comp ??= v); }
         if (!_sides && (_comp != null || now - _from > 1.5f)) { _sides = true; Sides(); }
         _a.Pump(until); if (_a.Empty) _men.Pump(until);
         foreach (bool home in new[] { true, false }) foreach (var m in F.Now.Of(home).Men) { Season(m); if (_said.TryGetValue(m.Id, out var y)) Array.Copy(y.Year, m.Year, m.Year.Length); }
@@ -41,6 +41,22 @@ internal sealed class StageRead
         if (more) Version++;
         if (_a.Version == _heard && _men.Version == _heardMen) return false;
         _heard = _a.Version; _heardMen = _men.Version; Told(); Version++; return true;
+    }
+
+    // Both clubs' colours before anything else: with the rest they were asked once the competition had been told, and the headings of the page got theirs one after another (Nathan
+    // 26 Dec 2026, of 0.36: "Should load instantly"). Asked of the match, as the pages before it do; and a club seen before has them from the first frame
+    private static readonly Dictionary<string, (uint? One, uint? Two)> _hues = new(); internal bool Hued;        // Hued: one of them is new, all of the page has it at once
+    private void Hues()
+    {
+        foreach (bool home in new[] { true, false })
+        {
+            string side = home ? "HomeTeam" : "AwayTeam", name = F.Now.Of(home).Team.Name; if (name != "" && _hues.TryGetValue(name, out var had)) { var s = F.Side(home); s.Team = F.Now.Of(home).Team; (s.One, s.Two) = had; Hued = true; }
+            _a.Ask(_m.V, side + ".KitHome.BackgroundColour", v => Hue(home, true, ClubAsk.Colour(v)), false); _a.Ask(_m.V, side + ".KitHome.ForegroundColour", v => Hue(home, false, ClubAsk.Colour(v)), false);
+        }
+    }
+    private void Hue(bool home, bool first, uint? c)
+    {
+        if (c == null) return; var s = F.Side(home); if ((first ? s.One : s.Two) == c) return; if (first) s.One = c; else s.Two = c; Hued = true; string name = F.Now.Of(home).Team.Name; if (name == "") return; if (_hues.Count > 200) _hues.Clear(); _hues[name] = (s.One, s.Two);
     }
 
     private void Sides()
@@ -52,7 +68,7 @@ internal sealed class StageRead
             // the names FM's own page before a match gives (MatchDay.Teams)
             var at = ClubAsk.PlaceOf(null, t, null, true, null, ("ishometeam", V(home)), ("showingsubs", V(false)), ("oppoteam", other), ("competition", _comp), ("teamrequestingreport", ours), ("match", _m.V), ("previousamount", V(6)), ("futureamount", V(0)));
             _a.Text(t, "LeaguePositionString", x => side.Place = x, true, at);
-            _a.Ask(t, "KitHome.BackgroundColour", v => side.One = ClubAsk.Colour(v), true, at); _a.Ask(t, "KitHome.ForegroundColour", v => side.Two = ClubAsk.Colour(v), true, at);
+            _a.Ask(t, "KitHome.BackgroundColour", v => Hue(home, true, ClubAsk.Colour(v)), true, at); _a.Ask(t, "KitHome.ForegroundColour", v => Hue(home, false, ClubAsk.Colour(v)), true, at);
             _a.List(t, "FixtureList", rows => { games.Clear(); foreach (var row in rows) games.Add(mine ? HomeSite.Row(_a, row) : HomeSite.Result(_a, row, at)); }, true, at, 10);
             if (!mine) _a.List(t, "PreviousMeetings.PreviousMeetingsTeamFixtureList", rows => { _met.Clear(); foreach (var row in rows) _met.Add(HomeSite.Row(_a, row)); }, true, at, 12);
         }

@@ -187,7 +187,7 @@ internal static partial class MatchNow
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             if (p.Host != null) { Paint(p, _m, now); Under(p); }
             if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
-            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now);
+            p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now);
         }
         catch (Exception e)
         {
@@ -301,7 +301,7 @@ internal static partial class MatchNow
         foreach (var e in new[] { p.Under, p.Host }) { var s = e.style; s.left = x; s.top = y; s.width = w; s.height = h; }
         p.View.Zoom = k;
         p.Flat = !grid; if (grid) p.Grid ??= new GridHost(); else { p.Grid?.End(); p.Grid = null; } Lay(p);
-        p.Built = false; if (grid) Dims(p, _m.Stage.F.Grid.On); p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
+        p.Built = false; if (grid) Dims(p, _m.Stage.F.Grid); p.View.Show((grid ? MatchGrid.Build(_m.Stage.F, w / k, h / k) : MatchStage.Build(_m.Stage.F, w / k, h / k)).Zoom(k)); _m.New.Clear(); Pitched(p);
         Note($"{w:0} x {h:0} at {x:0},{y:0} of a screen {High(p):0} high: drawn {k:0.000} times as large{(grid ? ", on the grid" : "")}");
     }
     // FM's small pitch and the grass under it, in the place our page leaves open for them
@@ -316,7 +316,7 @@ internal static partial class MatchNow
     // FM's own pitch is there while it is looked at, and out of sight otherwise
     private static void Pitched(Page p)
     {
-        var v = !p.Hidden && (p.Grid != null ? !_m.Stage.F.Grid.Totals : _m.Stage.F.View == "live") ? Visibility.Visible : Visibility.Hidden;
+        var v = !p.Hidden && (p.Grid != null ? !(_m.Stage.F.Grid.Stats && _m.Stage.F.Grid.Full >= 1) : _m.Stage.F.View == "live") ? Visibility.Visible : Visibility.Hidden;
         p.Under.style.visibility = v; if (p.Pitch != null) p.Pitch.style.visibility = v;
     }
 
@@ -580,7 +580,7 @@ internal static partial class MatchNow
         if (!m.Sides) { if (m.S[0].Team != null && m.S[1].Team != null) Teams(m); return false; }
         var f = m.F; Before(m); OneByOne(m, now, until);
         foreach (var p in new[] { m.Figures, m.Lists, m.Shots }) p.Tick(now, until, m, seen);
-        m.By?.Pump(until); if (m.Stage.Tick(now, until)) m.Mark("band", "shots", "watch", "table");
+        m.By?.Pump(until); if (m.Stage.Tick(now, until)) m.Mark("band", "shots", "watch", "table"); if (m.Stage.Hued) { m.Stage.Hued = false; m.Mark(MatchStage.Parts); if (_p is { Grid: not null } g) Redraw(g); }
         for (int i = 0; i < 2; i++)
         {
             var s = m.S[i]; bool home = i == 0; s.Incidents?.Pump(until); s.Heat.Who?.Pump(until); s.Pitch.Tick(now, until, m, seen); s.Squad.Tick(now, until, m, seen);

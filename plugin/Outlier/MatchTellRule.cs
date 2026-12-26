@@ -30,6 +30,15 @@ internal static class MatchTellRule
         return -1;
     }
 
+    // Who comes on for whom, by the numbers: the eleven on the pitch, FM's squad bar as it was with those in it, and as it is with a change waiting. He who comes on stands in the
+    // place of the one who goes; where that can't be told the first who goes is paired with the first who comes. The bar may go on with the bench after the eleven
+    internal static List<(int Off, int On)> Coming(IReadOnlyList<int> eleven, IReadOnlyList<int> was, IReadOnlyList<int> bar)
+    {
+        var l = new List<(int, int)>(); var first = bar.Take(eleven.Count).ToList(); var off = eleven.Where(n => !first.Contains(n)).ToList(); var on = first.Where(n => !eleven.Contains(n)).ToList(); if (off.Count == 0 || off.Count != on.Count || off.Count > 5) return l;
+        foreach (int o in off.ToList()) { int at = -1; for (int i = 0; i < was.Count && at < 0; i++) if (was[i] == o) at = i; if (at < 0 || at >= first.Count || !on.Contains(first[at])) continue; l.Add((o, first[at])); off.Remove(o); on.Remove(first[at]); }
+        for (int i = 0; i < off.Count; i++) l.Add((off[i], on[i])); return l;
+    }
+
     // "Number 9, J. Silva (ST)" names Silva; "Silvano" doesn't
     private static bool Is(string line, string who)
     {
