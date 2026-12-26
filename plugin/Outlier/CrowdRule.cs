@@ -11,14 +11,14 @@ internal sealed class CrowdRule
 {
     internal const float Wait = 0.5f;            // FM begins to build at the end of the frame of a change: give it that chance first
     internal const int Tries = 3;                // for one wish
-    private CrowdWish _built, _tried; private bool _known, _building; private float _off = -1; private int _tries;
+    private CrowdWish _built, _tried, _seen; private bool _known, _building, _changed; private float _off = -1; private int _tries;
 
     // Once a frame. people, seats: FM's marks as they stand now. True: have it build again, for this wish
     internal bool Step(CrowdWish wish, bool people, bool seats, bool building, float now)
     {
-        bool ended = _building && !building;
+        bool ended = _building && !building; if (_known && wish != _seen) _changed = true; _seen = wish;
         if (!_known || (building && !_building)) { _known = true; _built = wish; }
-        _building = building; if (building) { _off = -1; return false; }
+        _building = building; if (building || !_changed) { _off = -1; return false; }   // a match whose settings nobody touched is FM's alone
         if (wish == _built && people == wish.People && seats == wish.Seats) { _off = -1; _tries = 0; return false; }
         if (_off < 0) _off = now;
         if (!ended && now - _off < Wait) return false;
