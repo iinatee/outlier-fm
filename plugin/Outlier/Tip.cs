@@ -40,7 +40,7 @@ internal static class Tip
         public string Rest;
         // for 0.19 (Nathan 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
         // Into, under what it is about or over it, not beside the mouse. The rows are then only what it depends on. Part: whose page (BlackBox)
-        public Func<Bx> Drawn; public VisualElement Into; public string Part = "";
+        public Func<Bx> Drawn; public float? Aside; public VisualElement Into; public string Part = "";
         // 25 Dec 2026: what lights up while the mouse is on it (Glow), and which of it. Quiet: only that, no tip: what it would say stands there
         public Glow Glow; public string Key; public bool Quiet;
         // where it stands, in the page's units (TipRule), of one width; asked each time. null, or none found: beside the mouse
@@ -397,10 +397,10 @@ internal static class Tip
         }
         int key = Key(info);
         if (key == _shownKey && owner == _shownFor && _drawnUp) { if (_drawn.Busy) _drawn.Pump(2); return; }
+        var card = info.Drawn(); if (card == null) { HideDrawn(); return; }      // not known yet: whoever asked for it says when (Again)
         _shownKey = key; _shownFor = owner;
-        var card = info.Drawn();
         var on = _drawnIn.WorldToLocal(_ownerEl.worldBound);
-        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height);
+        (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height, info.Aside);
         _drawn.Show(new Bx { Kids = new() { card } });
         _drawn.Pump(30);
         // a tile of the page made again since stands after it

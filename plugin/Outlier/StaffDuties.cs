@@ -27,7 +27,7 @@ internal static class StaffDuties
 
     private sealed class Overview { public VisualElement Room, Host, Fm; public ClubView View; public string Key = ""; public bool Busy, Fms; public float From, Away, Partial; public Dictionary<string, (Duty Duty, StaffDutiesPlan.Spot At)> Changes = new(); public Choice Open; }
     private sealed class Delegation { public VisualElement Right, Page, Scroll; public SIRadioGroup Areas, Groups; public float From, Away, Since; public string Key = ""; public int Area = -1, Count, Still; public IntPtr Head; public bool Dim; public readonly List<(ClubView View, string Key)> Tabs = new(); public IntPtr First; public bool Chose; }
-    private sealed class Choice { public Duty Duty; public StaffDutiesPlan.Spot At; public string Who; public SIDropdown Menu; public VisualElement Row; public int Moved = -1, Look = -1; public float Looked; public bool Open; public float From; public string How = ""; public readonly List<string> Seen = new(); }
+    private sealed class Choice { public Duty Duty; public StaffDutiesPlan.Spot At; public string Who; public SIDropdown Menu; public VisualElement Row; public int Moved = -1, Look = -1; public float Looked; public bool Open; public float From; public (int Kind, int No) Was; public string How = ""; public readonly List<string> Seen = new(); }
 
     private static readonly List<Overview> Overs = new();
     private static readonly List<Delegation> Sides = new();
@@ -49,7 +49,8 @@ internal static class StaffDuties
     private static bool _own => _b?.Own == true;
     private static bool _held, _here, _released, _letGo;                            // the tabs are kept; the page is on screen; the mouse button came up; the answers are let go of, to be asked again
     private static int _version, _faults, _lines, _beat;
-    private static float _tick, _pageAt, _said, _due, _twice, _picked;                      // _picked: when a press only chose a person
+    private static (string Slot, string No, float At) _guess;                       // what was chosen in FM's list and is shown before FM says it
+    private static float _tick, _pageAt, _said, _due, _twice, _thrice, _picked;                      // _picked: when a press only chose a person
     private static readonly Dictionary<(string, bool), float> Wide = new(); private static Label _ruler, _bold;
 
     private static bool On => _faults < 4 && !MatchMode.Live && Settings.On("StaffDuties") && !Settings.PartOff(Part);
@@ -106,7 +107,7 @@ internal static class StaffDuties
     private static void Leave()
     {
         foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
-        _said = _due = _twice = _picked = 0f; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _kept = new(); _chosen = StaffDutiesPlan.Everyone; _pageAt = 0f; _version++;
+        _said = _due = _twice = _thrice = _picked = 0f; _guess = default; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _kept = new(); _chosen = StaffDutiesPlan.Everyone; StaffCard.Leave(); _pageAt = 0f; _version++;
         foreach (var l in new[] { _ruler, _bold }) try { l?.RemoveFromHierarchy(); } catch { }
         _ruler = _bold = null;
     }
@@ -153,7 +154,7 @@ internal static class StaffDuties
         if ((_n ?? _b)?.Ask is { Empty: false } ask) { ask.Pump(Idle.ForPage()); busy = true; }
         foreach (var s in Sides) if (s.Right.panel != null) busy |= Split(s, now);
         foreach (var o in Overs) if (o.Room.panel != null) { if (o.Fms && _b?.Whole == true) Back(o); if (!o.Fms) busy |= Show(o, now); }
-        if (busy) _tick = now;
+        busy |= StaffCard.Pump(no => _staff.FirstOrDefault(p => p.No == no)?.Job ?? "", now); if (busy) _tick = now;
     }
 
     // ---- what is asked -----------------------------------------------------------------------------------------------------------------------
@@ -167,7 +168,22 @@ internal static class StaffDuties
 
     private static readonly object Tabs = new(), People = new();
     // Something may be another's now: all of it is asked again, in a moment, when FM has taken the click in
-    private static void Refresh(float now) { _due = now + 0.12f; _twice = now + 0.7f; }
+    // The first time soon: where FM hadn't done it yet, the next ones find it
+    private static void Refresh(float now) { _due = now + 0.04f; _twice = now + 0.3f; _thrice = now + 0.8f; }
+
+    // Nathan 26 Dec, on 0.38: "Change works but takes a split second to update - should be instant": who was chosen in FM's list has it on the page at once. FM is
+    // asked as after any click, and what it says stands in the end (Take)
+    private static void Guess(Duty d, TypedValue who, float now)
+    {
+        if (_b?.Ask is not { } a || !_areas.Any(x => x.All.Contains(d))) return; string no = StaffDutiesPlan.IdOf(ClubAsk.Record(who)); if (no == "" || no == d.No) return; var b = _b;
+        void Now(DutyPerson p)
+        {
+            if (_b != b || d.No == no) return; Settle(b); StaffDutiesPlan.Give(d, p, b.Staff); _guess = (d.Slot, no, now); Lost.Clear(); _version++; _tick = 0f; Say($"\"{d.Name}\" shown as changed {(Time.realtimeSinceStartup - now) * 1000:0} ms after the choice");
+        }
+        if (_staff.FirstOrDefault(p => p.No == no) is { } one) { Now(one); return; }
+        // one who had none: FM's list of the staff doesn't have them yet
+        var made = new DutyPerson { No = no }; a.Named(who, "", made.P); a.Text(who, "JobString", j => made.Job = j, false, b.Team); a.Words(who, "Name", _ => { if (made.P.Is && made.P.Ref != null) Now(made); });
+    }
 
     // True while something is on its way
     private static bool Read(VisualElement at, float now)
@@ -182,7 +198,12 @@ internal static class StaffDuties
         if (_letGo) { if (Beat.Count < _beat) return true; if ((_n = Asked(at, now)) == null) return false; _letGo = false; return true; }
         if (_n == null) return false;
         bool cap = now - _n.At > 1f; if (cap && !_n.Own && _b.Own && _n.Ask.Empty && _n.Staff.Count > 0 && !_n.Areas.Any(x => x.All.Any())) { ByPerson(_n); return true; }
-        if (_n.Whole && (_n.Ask.AllIn || cap)) { Take(now); return true; }
+        if (_n.Whole && (_n.Ask.AllIn || cap))
+        {
+            // FM still says what was before the choice: asked again, and the choice stays on the page
+            if (_guess.Slot != null) { Settle(_n); if (now - _guess.At < 1.2f && _n.Areas.SelectMany(x => x.All).FirstOrDefault(d => d.Slot == _guess.Slot) is { } g && g.No != _guess.No) { _n.End(); _n = null; _letGo = true; _beat = Beat.Count + 8; return true; } _guess = default; }
+            Take(now); return true;
+        }
         if (now - _n.At > 3f) { Say($"asked again, not all said in 3 s: {_n.Ask.Missing}"); _n.End(); _n = null; _letGo = true; _beat = Beat.Count + 60; }
         return _n != null;
     }
@@ -192,9 +213,9 @@ internal static class StaffDuties
     {
         Settle(_b); Settle(_n); string was = Says(_b), says = Says(_n); int you = You(_b), took = (int)((now - _n.At) * 1000);
         _b.End(); _b = _n; _n = null; if (_staff.FirstOrDefault(p => p.Key == _chosen) is { } p) Rows(p);
-        if (was == says) { if (_twice != 0f) { _due = Math.Max(now, _twice); _twice = 0f; } return; }
+        if (was == says) { if (_twice != 0f) { _due = Math.Max(now, _twice); _twice = _thrice; _thrice = 0f; } return; }
         // FM may do it one by one (all of a group): until it says the same twice
-        _twice = 0f; _due = now + 0.4f; Lost.Clear(); _version++; Say($"changed: you had {you}, now {You(_b)} of {_areas.Sum(x => x.All.Count())}, known {took} ms after asking");
+        _twice = _thrice = 0f; _due = now + 0.4f; Lost.Clear(); _version++; Say($"changed: you had {you}, now {You(_b)} of {_areas.Sum(x => x.All.Count())}, known {took} ms after asking");
     }
     private static int You(Book b) => b.Areas.Sum(x => x.All.Count(d => d.You));
     private static string Says(Book b) => StaffDutiesPlan.Says(b.Areas, b.Staff);
@@ -294,7 +315,7 @@ internal static class StaffDuties
         o.Key = key; o.Changes = new();
         if (o.View == null) { o.View = new ClubView("olr-duties", Part, act => Pressed(o, act)); o.Host.Add(o.View.Root); }
         Rulers(o.Room); Settle(_b); var you = _areas.SelectMany(x => x.All).FirstOrDefault(d => d.You)?.Key;
-        o.View.Show(StaffDutiesPlan.Page(new() { Areas = _areas, Staff = _staff, Chosen = _own && _chosen == StaffDutiesPlan.Everyone ? you ?? "" : _chosen, Lost = Lost, Measured = Measured, Kept = _kept }, w, h, o.Changes));
+        o.View.Show(StaffDutiesPlan.Page(new() { Areas = _areas, Staff = _staff, Chosen = _own && _chosen == StaffDutiesPlan.Everyone ? you ?? "" : _chosen, Lost = Lost, Measured = Measured, Kept = _kept, Card = p => { var c = StaffCard.Of(p, _areas, Time.realtimeSinceStartup); if (c == null) _tick = 0f; return c; }, Bare = p => StaffCard.Bare(p.No) }, w, h, o.Changes));
         o.Busy = !o.View.Pump(PageMs); return o.Busy;
     }
 
@@ -327,8 +348,13 @@ internal static class StaffDuties
     private static void Choosing(Overview o, float now)
     {
         var c = o.Open;
-        if (c.Open) { if (now - c.From > 0.3f && (c.Menu.panel == null || !c.Menu.IsOpen)) Closed(o); return; }
-        if (c.Moved >= 0) { if (c.Menu.panel == null) { Closed(o); return; } if (FmMenu.Free(ref c.Moved)) { if (!Is(c.Row, c.Duty)) { c.Moved = -1; c.Menu = null; return; } c.Menu.ShowDropdown(); c.Open = true; c.From = now; Say($"FM's list for \"{c.Duty.Name}\""); } return; }
+        if (c.Open)
+        {
+            // the row is still about it: FM may fill it with another as soon as this one has gone to somebody else
+            if (c.Menu.panel != null && c.Menu.SelectedValue is { } to && ClubAsk.Record(to) is { Kind: >= 0 } it && it != c.Was && Is(c.Row, c.Duty)) { c.Was = it; Guess(c.Duty, to, now); }
+            if (now - c.From > 0.3f && (c.Menu.panel == null || !c.Menu.IsOpen)) Closed(o); return;
+        }
+        if (c.Moved >= 0) { if (c.Menu.panel == null) { Closed(o); return; } if (FmMenu.Free(ref c.Moved)) { if (!Is(c.Row, c.Duty)) { c.Moved = -1; c.Menu = null; return; } c.Was = ClubAsk.Record(c.Menu.SelectedValue); c.Menu.ShowDropdown(); c.Open = true; c.From = now; Say($"FM's list for \"{c.Duty.Name}\""); } return; }
         if (now - c.From > 3f)
         {
             Say($"no row of FM's for \"{c.Duty.Name}\", {c.How}; its last ones say: {string.Join(" | ", c.Seen)}"); Lost.Add(c.Duty.Name); _version++; Closed(o); return;
@@ -397,12 +423,13 @@ internal static class StaffDuties
     }
 
     // The area Staff has the person of FM's hover icons for its icon: FM's icon for staff in its place, as in Overview. FM's stays, unseen, for FM goes on setting it
+    private static readonly List<object> _paints = new();
     private static void Staffed(VisualElement tab, bool yes)
     {
         if (tab?.Q("TabIcon", (string)null) is not { } icon || icon.hierarchy.parent is not { } row) return; var ours = row.Q("olr-duty-staff", (string)null);
         if (!yes) { ours?.RemoveFromHierarchy(); icon.style.display = StyleKeyword.Null; return; }
         float w = icon.layout.width, h = icon.layout.height; if (ours != null || !(w > 4f) || !(h > 4f)) return;
-        ours = new VisualElement { name = "olr-duty-staff", pickingMode = PickingMode.Ignore }; ours.AddToClassList(StaffDutiesPlan.StaffIcon); var st = ours.style; st.width = w; st.height = h; st.marginRight = 10f; st.flexShrink = 0f;
+        ours = new VisualElement { name = "olr-duty-staff", pickingMode = PickingMode.Ignore }; KeyFindings.Paint(ours, (p, box) => { var pen = new ClubView.Pen(p); StaffDutiesPlan.People(pen, box.width); pen.End(); }, _paints); var st = ours.style; st.width = w; st.height = h; st.marginRight = 10f; st.flexShrink = 0f;
         row.Insert(row.IndexOf(icon), ours); icon.style.display = DisplayStyle.None;
     }
 

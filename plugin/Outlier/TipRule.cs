@@ -21,8 +21,10 @@ internal static class TipRule
     internal const float Gap = 20, Wide = 360, Tall = 240, Edge = 8;
 
     // A card of w by h for something at x, y (wide, high) on a page of pw by ph: under its middle, over it where there is no room, on the page
-    internal static (float X, float Y) Under(float x, float y, float wide, float high, float w, float h, float pw, float ph)
+    internal static (float X, float Y) Under(float x, float y, float wide, float high, float w, float h, float pw, float ph, float? aside = null)
     {
+        // beside a list: from there to the right, as high as what is pointed at where the page has the room
+        if (aside is { } from && from + w <= pw - Edge) return (from, (float)System.Math.Round(System.Math.Clamp(y - Edge, Edge, System.Math.Max(Edge, ph - h - Edge))));
         float at = System.Math.Clamp(x + (wide - w) / 2, Edge, System.Math.Max(Edge, pw - w - Edge)), low = y + high + Edge;
         if (low + h > ph - Edge) low = y - Edge - h >= Edge ? y - Edge - h : System.Math.Max(Edge, ph - h - Edge);
         return ((float)System.Math.Round(at), (float)System.Math.Round(low));

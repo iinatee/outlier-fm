@@ -27,11 +27,7 @@ namespace Outlier;
 internal static class PlayerIcon
 {
     private const string ContentGuid = "550f4490628bfed4b9c63f1928ef099a";   // PlayerReportPreviewTooltipContent
-    // One of the staff (Nathan 26 Dec 2026, on 0.37, Responsibilities: "a staff hover next to the member's name where available, such as with the players"): FM's card for
-    // them, NonPlayerReportPreviewTooltip, which FM puts beside names in its staff tables. It takes the person under the same name ("binding"). A manager who is
-    // a human has none.
-    private const string StaffGuid = "435b45f976d924542ba614581a0191d1";
-    private static VisualTreeAsset _vta, _staffVta; private static bool _staffFailed;
+    private static VisualTreeAsset _vta;
     private static bool _failed, _checked;
     private static int _seq, _made, _shows;
     private static readonly List<object> Keep = new();
@@ -56,7 +52,6 @@ internal static class PlayerIcon
         public VisualElement Holder, Glyph, Card;
         public IBindingRoot Root;
         public Il2CppSystem.Object Player;
-        public bool Staff;
         public Func<Il2CppSystem.Object> Find;   // the player, looked up on the first hover (a list of 80 names asks for none)
         public float OffAt = -1f;                // when it was last seen off screen (-1: on screen)
         public float MadeAt;
@@ -101,11 +96,11 @@ internal static class PlayerIcon
 
     // face: the size of the player's picture before the icon (0: none), kept under id (Faces.Id).
     // kept: the page it is on may be put away for long and come back; it goes when its maker says so (Gone).
-    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null, float face = 0f, string id = null, bool kept = false, bool staff = false)
+    public static VisualElement For(VisualElement parent, Il2CppSystem.Object player, Func<Tip.Info> fallback = null, float face = 0f, string id = null, bool kept = false)
     {
         if (player == null) return null;
         if (face > 0f && id != null) Faces.Add(parent, face, () => id, () => player);
-        return Make(parent, player, null, fallback, null, kept, staff);
+        return Make(parent, player, null, fallback, null, kept);
     }
 
     // A kept icon's page is made again or closed: let go by the sweep as any other
@@ -160,12 +155,12 @@ internal static class PlayerIcon
         return i;
     }
 
-    private static VisualElement Make(VisualElement parent, Il2CppSystem.Object player, Func<Il2CppSystem.Object> find, Func<Tip.Info> fallback, VisualElement scope = null, bool kept = false, bool staff = false)
+    private static VisualElement Make(VisualElement parent, Il2CppSystem.Object player, Func<Il2CppSystem.Object> find, Func<Tip.Info> fallback, VisualElement scope = null, bool kept = false)
     {
         if (_failed || parent == null) return null;
         try
         {
-            var ic = new Icon { Player = player, Find = find, Fallback = fallback, MadeAt = Time.realtimeSinceStartup, Kept = kept, Staff = staff };
+            var ic = new Icon { Player = player, Find = find, Fallback = fallback, MadeAt = Time.realtimeSinceStartup, Kept = kept };
             var holder = new VisualElement { name = "olr-player-icon" };
             var s = holder.style;
             s.width = Size; s.height = Size + 6; s.flexShrink = 0; s.marginRight = Gap;   // taller than the icon: easy to hit
@@ -254,7 +249,7 @@ internal static class PlayerIcon
             try { ic.Player = ic.Find?.Invoke(); } catch { }
             if (ic.Player == null) { ic.Empty = true; if (_found++ < 4) Out.Line("playericon: no FM player for that name; Outlier's tip"); return; }
         }
-        if (ic.Staff ? _staffVta == null && !LoadStaff() : _vta == null && !Load()) { ic.Empty = true; return; }
+        if (_vta == null && !Load()) { ic.Empty = true; return; }
         NewCard(ic);
         Carded.Add(ic);
         for (int i = 0; Carded.Count > MaxCards && i < Carded.Count; )
@@ -265,7 +260,7 @@ internal static class PlayerIcon
 
     private static void NewCard(Icon ic)
     {
-        var tree = (ic.Staff ? _staffVta : _vta).Instantiate();
+        var tree = _vta.Instantiate();
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(tree);
         var card = wrapped.Item1 ?? tree;
         card.pickingMode = PickingMode.Ignore;
@@ -327,13 +322,6 @@ internal static class PlayerIcon
 
     // 0.7.74: FM's card template for MatchCard (loaded once)
     internal static VisualTreeAsset Template() => _vta != null || (!_failed && Load()) ? _vta : null;
-
-    private static bool LoadStaff()
-    {
-        if (_staffFailed) return false;
-        try { _staffVta = LoadTemplate(StaffGuid, Keep); } catch (Exception e) { Out.Line("playericon: " + Hover.FirstLine(e.Message)); }
-        _staffFailed = _staffVta == null; Out.Line(_staffFailed ? "playericon: FM's staff card template did not load" : "playericon: FM's staff card template loaded"); return !_staffFailed;
-    }
 
     private static bool Load()
     {

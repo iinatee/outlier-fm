@@ -172,11 +172,68 @@ public class StaffDutiesTests
         Assert.Equal(pressed - 1, Drawn(At(new Plan.Kept(), d => d.Who = new Named(Names[4]) { Ref = "x" })).Buttons.Count);
     }
 
-    // FM's hover icon beside everyone but you (FM has no such card for the human manager); the word over the table is gone ("Responsibilities doesn't need repeating")
+    // Nathan 26 Dec, on 0.38: "Change works but takes a split second to update - should be instant": the page has it before FM says so, and says the same once FM does
     [Fact]
-    public void StaffHaveFmsHoverIcon()
+    public void AChoiceIsOnThePageBeforeFmSaysIt()
     {
-        var page = Plan.Page(Look(chosen: Plan.KeyOf(Names[2], "")), 2027, 819); var icons = new List<Bx>(); void All(Bx b) { if (b.Icon != null) icons.Add(b); Assert.NotEqual("Responsibilities", b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(page);
-        Assert.Equal(5, icons.Count); Assert.All(icons, i => Assert.True(i.Icon.Staff && i.Icon.Name != Names[0] && i.Tip.Count == 1));
+        Plan.Look At() { var l = Look(); for (int i = 0; i < 5; i++) { l.Staff[i].No = "1." + i; foreach (var d in l.Areas.SelectMany(a => a.All).Where(d => d.Who.Name == Names[i])) d.No = "1." + i; } return l; }
+        foreach (int to in new[] { 0, 3 })
+        {
+            var l = At(); var d = l.Areas.SelectMany(a => a.All).First(x => x.Who.Name == Names[1]); int had = l.Staff[1].Count, has = l.Staff[to].Count; Plan.Give(d, l.Staff[to], l.Staff);
+            Assert.Equal((had - 1, has + 1, to == 0, Names[to]), (l.Staff[1].Count, l.Staff[to].Count, d.You, d.Who.Name));
+            var said = At(); var same = said.Areas.SelectMany(a => a.All).First(x => x.Who.Name == Names[1]); same.Who = new Named(Names[to]) { Ref = "x" }; same.No = "1." + to; same.You = to == 0; foreach (var p in said.Staff) p.Count = said.Areas.Sum(a => a.All.Count(x => x.Who.Name == p.P.Name));
+            Assert.Equal(Plan.Says(said.Areas, said.Staff), Plan.Says(l.Areas, l.Staff));
+        }
+        // one who had none, whom FM's list of the staff doesn't have
+        var n = At(); var one = n.Areas.SelectMany(a => a.All).First(); Plan.Give(one, new DutyPerson { P = new Named("Newly Come") { Ref = "x" }, No = "1.9" }, n.Staff); Assert.Equal(1, n.Staff.Single(p => p.No == "1.9").Count);
+    }
+
+    // The hover icon beside everyone but you, with our own pop-up; none for one FM knows nothing of. The word over the table is gone ("Responsibilities doesn't need repeating")
+    [Fact]
+    public void StaffHaveAHoverIcon()
+    {
+        List<Bx> Icons(Plan.Look l) { var icons = new List<Bx>(); void All(Bx b) { if (b.Card != null) icons.Add(b); Assert.NotEqual("Responsibilities", b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(Plan.Page(l, 2027, 819)); return icons; }
+        var look = Look(chosen: Plan.KeyOf(Names[2], "")); var asked = new List<string>(); look.Card = p => { asked.Add(p.P.Name); return null; }; var icons = Icons(look);
+        Assert.Equal(5, icons.Count); Assert.All(icons, i => { Assert.Null(i.Card()); Assert.NotEqual(Names[0], i.TipTitle); Assert.Null(i.Icon); }); Assert.DoesNotContain(Names[0], asked);
+        // from the list at the left it opens beside the list
+        Assert.Equal(4, icons.Count(i => i.Aside == Plan.Left + Plan.Gap)); Assert.Equal((356f, 292f), TipRule.Under(60, 300, 16, 22, 1160, 450, 2027, 819, 356)); Assert.Equal((356f, 361f), TipRule.Under(60, 700, 16, 22, 1160, 450, 2027, 819, 356));
+        look.Bare = p => p.P.Name == Names[2]; Assert.Equal(3, Icons(look).Count);
+    }
+
+    // Staff has a picture of our own (0.38: FM's class for it has none), the others FM's
+    [Fact]
+    public void EveryAreaHasAnIcon()
+    {
+        int drawn = 0, fms = 0; void All(Bx b) { if (b.Sig == Plan.StaffIcon && b.Draw != null) drawn++; if (b.Style?.StartsWith("game-concepts-") == true) fms++; Assert.NotEqual(Plan.StaffIcon, b.Style); foreach (var k in b.Kids ?? new()) All(k); }
+        All(Plan.Page(Look(), 2027, 819)); Assert.Equal((1, 8), (drawn, fms));
+    }
+
+    private static List<ManagerPlan.Attr> Attrs(int n, string name = "Judging Player Potential") => Enumerable.Range(0, n).Select(i => new ManagerPlan.Attr { Name = name, Value = 1 + i % 20, Key = i % 3 == 0 }).ToList();
+    private static StaffFacts Facts(int own, int areas = 5) => new()
+    {
+        P = new Named("Sokratis Papastathopoulos-Hudson"), Club = new Named("Wolverhampton Wanderers"), Nation = new Named("NED"), Job = "Under 21s Assistant Manager", Age = "54", Born = "12/11/1977", Wage = "\u00a3112.5K p/w", Until = "30 Jun 2035", Reputation = "Continental",
+        Badge = "Continental Pro Licence", Personality = "Fairly Professional", Media = "Media-friendly, Outspoken", Formation = "4-2-3-1 DM AM Wide", Style = "Control Possession", Own = Attrs(own), Mental = Attrs(5, "People Management"), Knowledge = Attrs(5), Tends = Enumerable.Repeat("Uses young players in the first team", 6).ToList(),
+        Jobs = Enumerable.Range(1, 9).Select(i => new ManagerPlan.Attr { Name = i == 3 ? "Assistant Manager" : "Head of Youth Development " + i, Value = i }).ToList(), Count = 23, Areas = Enumerable.Range(1, areas).Select(i => ("Transfers & Contracts", i)).ToList()
+    };
+
+    [Fact]
+    public void ThePopUpFitsWhateverFmGives()
+    {
+        foreach (int own in new[] { 0, 1, 7, 12 }) foreach (int areas in new[] { 0, 2, 9 })
+        {
+            var card = StaffCardPlan.Card(Facts(own, areas)); Assert.Equal(StaffCardPlan.W, card.W); Assert.True(card.H <= 520, $"{card.H}"); Within(card);
+        }
+        // little known: nothing stands there for it, and nothing breaks
+        var few = StaffCardPlan.Card(new StaffFacts { P = new Named("Al Ba"), Mental = Attrs(5) }); Within(few); var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(few);
+        Assert.DoesNotContain(words, w => w.Contains("Until") || w is "PREFERRED JOBS" or "Reputation" or "TENDENCIES" or "()"); Assert.False(new StaffFacts().Any); Assert.True(new StaffFacts { Mental = Attrs(1) }.Any);
+        void Within(Bx b) { foreach (var k in b.Kids ?? new()) { Assert.True(k.X >= 0 && k.Y >= 0 && k.X + k.W <= b.W + 2.5f && k.Y + k.H <= b.H + 2.5f, $"{k.Text ?? "a box"} at {k.X},{k.Y} {k.W}x{k.H} in {b.W}x{b.H}"); if (!string.IsNullOrEmpty(k.Text)) Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) * (k.Narrow ? 0.81f : 0.92f) <= k.W + 1.5f, $"\"{k.Text}\" in {k.W}"); Within(k); } }
+    }
+
+    // The job they have, by its name: which attributes are shown and which are lit goes by it
+    [Fact]
+    public void TheirJobIsFoundAmongThose()
+    {
+        ManagerPlan.Attr J(string n, double v) => new() { Name = n, Value = v }; var jobs = new List<ManagerPlan.Attr> { J("Manager", 18), J("Assistant Manager", 12), J("Scout", 15) };
+        Assert.Equal(1, StaffCardPlan.Now(jobs, "Under 19s Assistant Manager")); Assert.Equal(0, StaffCardPlan.Now(jobs, "B Team Manager")); Assert.Equal(0, StaffCardPlan.Now(jobs, "Chairperson")); Assert.Equal(-1, StaffCardPlan.Now(new(), "Scout"));
     }
 }
