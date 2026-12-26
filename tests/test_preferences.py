@@ -17,14 +17,14 @@ MINE = [p for p in engine.PATCHES if p[1].startswith('Preferences:')]
 
 def test_every_part_is_in_fms_shared_bundle_and_has_a_name_of_its_own():
     # Data Language is FM's only window outside it with one of the changed rows, and the window's size stands with FM's layouts
-    assert len(MINE) == 48 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
+    assert len(MINE) == 49 and [name for b, name, _ in MINE if b != engine.GLOBAL] == ['Preferences: a window as large as what is in it', 'Preferences: the switch in Data Language']
     assert len({name for _, name, _ in MINE}) == len(MINE)
 
 
 def test_each_template_is_set_out_once():
     # a second patch of the same template would start its new elements at other numbers, but box it twice
     given = [fn.template for _, _, fn in MINE if hasattr(fn, 'template')]
-    assert len(given) == len(set(given)) == len(MINE) - 4
+    assert len(given) == len(set(given)) == len(MINE) - 5
 
 
 def test_every_class_has_a_rule_and_every_rule_is_used():
@@ -136,3 +136,16 @@ def test_every_outlier_variable_a_sheet_asks_for_exists():
     folder = os.path.join(ROOT, 'skin', 'outlier', 'styles')
     css = re.sub(r'/\*.*?\*/', '', ''.join(read(folder, f) for f in sorted(os.listdir(folder)) if f.endswith('.uss')), flags=re.S)
     assert set(re.findall(r'var\((--olr-[\w-]+)', css)) <= set(re.findall(r'(--olr-[\w-]+)\s*:', css))
+
+
+# Nathan 26 Dec 2026, on 0.36.0: FM writes no words into what isn't displayed, so the explanations at the foot stayed empty
+def test_fms_explanations_are_out_of_sight_but_displayed():
+    rule = re.search(r'\.olr-own-help \.olr-pref-about \{([^}]*)\}', read('skin', 'outlier', 'styles', 'tactics.uss')).group(1)
+    assert 'opacity: 0' in rule and 'position: absolute' in rule and 'display' not in rule
+
+
+# "All preferences should come back, but cleaner": in the sections' own order, and every setting of FM's in it (an unknown one: Unexpected)
+def test_all_preferences_has_every_section():
+    part = CODE[CODE.index("@prefs('AllPreferencesBlock')"):]
+    assert re.findall(r"chapter\(p, page, '([^']*)'", part) == ['Display', 'Audio', 'Formats', 'Saving & Loading', 'Gameplay', 'Match', 'Accessibility', 'Third Party']
+    assert 'AllPreferencesTabButton' not in CODE

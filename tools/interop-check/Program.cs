@@ -6,7 +6,7 @@
 // error, no log line and no try/catch that helps. 0.10.22's Targets and Player Database fell over exactly this.
 // Setters and methods that aren't generic unbox the wrapper and are safe; so is reading.
 //
-// Exit code 1 and one line for each place where the plugin gives such a value to a generic method or keeps it in an array.
+// Exit code 1 and one line for each place where the plugin gives such a value to a generic method or keeps it in an array, or calls what FM's copy lacks.
 using Mono.Cecil;
 
 if (args.Length != 2) { Console.Error.WriteLine("interop-check <Outlier.dll> <fm libs>"); return 2; }
@@ -32,6 +32,23 @@ TypeReference Meant(TypeReference p, MethodReference m)
     return m.DeclaringType is GenericInstanceType gt ? gt.GenericArguments[g.Position] : null;
 }
 
+// A method of the interop can call one that isn't in FM's own copy of .NET (stripped): AssetBundle.Contains(string) wants ReadOnlySpan.GetPinnableReference.
+// It throws "Method not found" at the first call, so what is built on it never works (0.36.0: Preferences over the open page).
+bool Missing(MethodReference c)
+{
+    if (c.DeclaringType is ArrayType) return false;
+    try { return c.DeclaringType.Resolve() is { } d && !d.Module.Name.StartsWith("System.") && c.Resolve() == null; } catch (AssemblyResolutionException) { return false; }
+}
+var looked = new Dictionary<MethodDefinition, string>();
+string Lacks(MethodReference call)
+{
+    MethodDefinition d;
+    try { d = call.Resolve(); } catch (AssemblyResolutionException) { return null; }
+    if (d == null || !d.HasBody || d.Module == plugin.MainModule || d.Module.Name.StartsWith("System.")) return null;
+    if (!looked.TryGetValue(d, out var lacks)) looked[d] = lacks = d.Body.Instructions.Select(i => i.Operand).OfType<MethodReference>().FirstOrDefault(Missing) is { } c ? $"{c.DeclaringType.Name}.{c.Name}" : null;
+    return lacks;
+}
+
 int bad = 0, read = 0;
 foreach (var t in plugin.MainModule.GetTypes())
     foreach (var m in t.Methods.Where(m => m.HasBody))
@@ -39,6 +56,11 @@ foreach (var t in plugin.MainModule.GetTypes())
         {
             if (i.Operand is not MethodReference call) continue;
             read++;
+            if (Lacks(call) is { } lacks)
+            {
+                bad++;
+                Console.Error.WriteLine($"{t.FullName}.{m.Name}: error OLR002: {call.DeclaringType.Name}.{call.Name} calls {lacks}, which FM doesn't have: it throws \"Method not found\"");
+            }
             string from = call.DeclaringType.Namespace ?? "";
             // .NET's own collections hold the wrapper itself, and Fm.AddValue is what passes such a value right: fine
             if (from.StartsWith("System") || from == "Outlier") continue;
@@ -49,5 +71,5 @@ foreach (var t in plugin.MainModule.GetTypes())
             Console.Error.WriteLine($"{t.FullName}.{m.Name}: error OLR001: {call.DeclaringType.Name}.{call.Name} is given a {given.Name}, which the interop hands over wrong: FM crashes without a word");
         }
 if (read == 0) { Console.Error.WriteLine("interop-check: no calls read, wrong file?"); return 2; }
-Console.WriteLine($"interop-check: {read} calls read, {bad} that would crash FM");
+Console.WriteLine($"interop-check: {read} calls read, {bad} that would crash FM or throw");
 return bad == 0 ? 0 : 1;

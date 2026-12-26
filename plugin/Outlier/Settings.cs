@@ -226,7 +226,7 @@ internal static class Settings
         var bar = cfg.Bind("Theme", "TopBar", "theme", "The colour of the bar at the top of every screen: theme or club." + where);
         var tint = cfg.Bind("Theme", "ClubTint", false, "A little club colour on the page behind the panels." + where);
         var from = cfg.Bind("Theme", "TintFrom", "yours", "The club the tint is taken from: yours, or screen (the club on screen)." + where);
-        var high = cfg.Bind("Theme", "Highlight", "theme", $"The colour of headings, buttons and picked rows: theme (the theme's own), {string.Join(", ", System.Linq.Enumerable.Select(Theme.Accents, a => a.Key))}." + where);
+        var high = cfg.Bind("Theme", "Highlight", "theme", $"The colour of headings, buttons and picked rows: theme (the theme's own), {string.Join(", ", System.Linq.Enumerable.Select(Theme.Accents, a => a.Key))}, or one of 24 hues, hue-00 (red) to hue-23." + where);
         var pitch = cfg.Bind("Theme", "Pitch", "green", $"The colour of the pitch on Tactics, roles and line-ups: {string.Join(", ", System.Linq.Enumerable.Select(Theme.Pitches, p => p.Key))}." + where);
         var club = cfg.Bind("Theme", "ClubColour", "", "Your club's colour as last read from FM, so that the start menu has it before a save is loaded. Written by Outlier.");
         bool Is(ConfigEntry<string> e, string v) => string.Equals(e.Value?.Trim(), v, StringComparison.OrdinalIgnoreCase);

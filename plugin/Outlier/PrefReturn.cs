@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FM.UI;
 using Il2CppInterop.Runtime;
 using SI.Bindable;
@@ -122,24 +123,43 @@ internal static class PrefReturn
     private static void Lay(bool above, float now)
     {
         if (above == _above && (!above || _card != null) || _noCard || !PrefReturnRule.MayLay(_seenAt, now)) return;
-        if (_card == null) { if (!above) { _above = false; return; } _card = Card(); if (_card == null) { _noCard = true; Note("Preferences is not among FM's pages as expected: opened as FM does"); return; } }
+        if (_card == null)
+        {
+            if (!above) { _above = false; return; }
+            _card = Card(now, out bool wait);
+            if (wait) return;
+            if (_card == null) { _noCard = true; Note("Preferences is not among FM's pages as expected: opened as FM does"); return; }
+            Note($"FM's entry for Preferences is there after {(now - _askedAt) * 1000:0} ms");
+        }
         if (_card.Description.layer?.Name is not (Own or Above)) { _noCard = true; Note($"Preferences is in FM's layer {_card.Description.layer?.Name}: left there"); return; }
         _card.Description.layer = PanelLayerSettings.GetLayer(above ? Above : Own); _above = above;
         if (_card.Description.layer?.Name != (above ? Above : Own)) { _noCard = true; Note("the layer of Preferences can't be changed"); }
     }
 
-    // FM's own entry for Preferences, from the bundle it is in: the same object FM gets when it opens it
-    private static PanelID Card()
+    // FM's own entry for Preferences, from the bundle it is in: the same object FM gets when it opens it. Asked for in the way FM itself does, which takes
+    // a moment: AssetBundle.Contains and LoadAsset are not in FM's copy of Unity, and the ones made up for the plugin fail (0.36.0, "Method not found")
+    private static readonly List<AssetBundleRequest> Asked = new();
+    private static float _askedAt = -1f;
+    private static PanelID Card(float now, out bool wait)
     {
-        foreach (var b in AssetBundle.GetAllLoadedAssetBundles_Native())
+        wait = false;
+        if (_askedAt < 0f)
         {
-            if (b == null || !b.Contains(Guid)) continue;
-            var card = b.LoadAsset_Internal(Guid, Il2CppType.Of<PanelID>())?.TryCast<PanelID>();
-            if (card == null || card.name != Panel) return null;
-            card.hideFlags |= HideFlags.DontUnloadUnusedAsset;            // or FM may load it anew, in its own layer
-            return card;
+            _askedAt = now;
+            var all = new List<AssetBundle>(); foreach (var b in AssetBundle.GetAllLoadedAssetBundles_Native()) if (b != null) all.Add(b);
+            var named = all.FindAll(b => b.name.Contains("panelid", StringComparison.OrdinalIgnoreCase));
+            foreach (var b in named.Count > 0 ? named : all) try { if (b.LoadAssetAsync(Guid, Il2CppType.Of<PanelID>()) is { } r) Asked.Add(r); } catch { }      // one of scenes has no assets
+            wait = Asked.Count > 0; return null;
         }
-        return null;
+        PanelID card = null;
+        foreach (var r in Asked)
+        {
+            if (!r.isDone) { wait = now - _askedAt < 5f; continue; }
+            if (r.asset?.TryCast<PanelID>() is { } c && c.name == Panel) { card = c; break; }
+        }
+        if (card != null) { wait = false; card.hideFlags |= HideFlags.DontUnloadUnusedAsset; }            // or FM may load it anew, in its own layer
+        if (!wait) Asked.Clear();
+        return card;
     }
 
     // The page FM's history stands at, past the pop-ups over it

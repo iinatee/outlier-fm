@@ -57,6 +57,7 @@ internal static class Theme
     // A club in black, white or grey has Graphite.
 
     internal const int Hues = 24;
+    private const string ClubHue = "club-";
     private const double Half = 180.0 / Hues;         // 7.5, 22.5 ...: Roda's yellow and Groningen's green lie near the middle of theirs
     private static readonly double[] NeutralS = { .34, .32, .32, .31, .30, .28, .27, .15, .16, .24, 0 }, AccentS = { .58, .60, .62, .64, .50, .36, .50 };
     private static readonly Set[] _hues = new Set[Hues];
@@ -77,7 +78,7 @@ internal static class Theme
         if (_hues[hue] != null) return _hues[hue];
         double h = hue * 360.0 / Hues + Half;
         uint[] Row(uint[] like, double[] s) => like.Select((c, i) => s[i] == 0 ? c : Shade(h, s[i], Light(c))).ToArray();
-        return _hues[hue] = new Set("club-" + hue.ToString("00", CultureInfo.InvariantCulture), "Your club", Row(All[1].Neutral, NeutralS), Row(All[1].Accent, AccentS));
+        return _hues[hue] = new Set(ClubHue + hue.ToString("00", CultureInfo.InvariantCulture), "Your club", Row(All[1].Neutral, NeutralS), Row(All[1].Accent, AccentS));
     }
 
     // the first of the club's colours that is one; a club without has Graphite
@@ -203,6 +204,7 @@ internal static class Theme
         Now = Accent == null || Accent.Accent == based.Accent ? based : new Set(based.Key, based.Name, based.Neutral, Accent.Accent);
         _made.Clear(); Version++;
     }
+    internal static Set Based => _based;
     private static Set _based = Own, _accent;                    // the theme without a highlight colour of its own
     private static string _pitch = "green";
 
@@ -213,7 +215,19 @@ internal static class Theme
         new("amber", "Amber", null, All[6].Accent), new("rose", "Rose", null, All[5].Accent), new("violet", "Violet", null, All[7].Accent), new("grey", "Grey", null, All[1].Accent),
     };
     internal static Set Accent { get; private set; }             // null: the theme's
-    internal static bool Highlight(string key) { Accent = Accents.FirstOrDefault(a => string.Equals(a.Key, key?.Trim(), StringComparison.OrdinalIgnoreCase)); Use(); return Accent != null; }
+    internal static bool Highlight(string key) { Accent = AccentOf(key); Use(); return Accent != null; }
+    // After 0.36 (Nathan 26 Dec 2026: "Highlights are missing a 'custom' option"): any of the clubs' 24 hues, "hue-00" to "hue-23". A style sheet can't be
+    // given a colour while the game runs, so there is a class for each (accents.uss); "Your club" takes its own from the same ones.
+    private const string HueKey = "hue-";
+    private static readonly Set[] _own = new Set[Hues];
+    internal static Set Custom(int hue) => _own[hue] ??= new Set(HueKey + hue.ToString("00", CultureInfo.InvariantCulture), "Custom", null, OfHue(hue).Accent);
+    internal static int CustomOf(Set accent) => accent != null && accent.Key.StartsWith(HueKey, StringComparison.Ordinal) ? Array.IndexOf(_own, accent) : -1;
+    internal static Set AccentOf(string key)
+    {
+        key = key?.Trim().ToLowerInvariant() ?? "";
+        if (key.StartsWith(HueKey, StringComparison.Ordinal)) return int.TryParse(key.AsSpan(HueKey.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n < Hues ? Custom(n) : null;
+        return Accents.FirstOrDefault(a => a.Key == key);
+    }
 
     // ---- the pitch -----------------------------------------------------------------------------------------------------------
     internal static readonly (string Key, string Name)[] Pitches = { ("green", "Green"), ("theme", "Theme"), ("grass", "Grass") };
@@ -314,25 +328,27 @@ internal static class Theme
     }
     // the light over a tinted page: the theme's own would lay grey over the tint
     internal static uint Lit(uint club) => Blend(Tinted(club), On(Now, 0x1B2430), 0.25);
-    // and the light over it (Club fade): the theme's own with much of the club's in it, never lighter than a panel's heading
+    // and the light over it (Club fade): the theme's own with much of the club's in it, never so light that words on the page
+    // can't be read (more of it since 0.37; Nathan 26 Dec 2026, on 0.36: "More fade, less pixels")
     internal static uint Faded(uint club)
     {
-        uint glow = On(Now, 0x1B2430); double share = 0.5;
-        while (share > 0.1 && Light(Blend(glow, club, share)) > 0.06) share -= 0.05;
+        uint glow = On(Now, 0x1B2430); double share = 0.75;
+        while (share > 0.1 && Light(Blend(glow, club, share)) > 0.085) share -= 0.05;
         return Blend(glow, club, share);
     }
 
     // ---- the skin's side ---------------------------------------------------------------------------------------------
 
     internal static string Class => _based == Own ? null : "olr-theme-" + _based.Key;
-    internal static string AccentClass => Accent == null ? null : "olr-accent-" + Accent.Key;
+    internal static string AccentClass => Accent != null ? "olr-accent-" + Accent.Key : _based.Key.StartsWith(ClubHue, StringComparison.Ordinal) ? "olr-accent-" + HueKey + _based.Key[ClubHue.Length..] : null;
     internal static string PitchClass => Pitch == "green" ? null : "olr-pitch-" + Pitch;
 
     internal static IEnumerable<Set> Sheets => All.Where(s => s != Own && s.Neutral != null).Concat(Enumerable.Range(0, Hues).Select(OfHue));
 
     // styles/themes.uss from theme.uss: every variable there with a colour of Outlier's written out, once for each theme.
     // Kept, as they are no colours of the interface: the pop colour, and what follows another variable.
-    // accents: styles/accents.uss, only the variables a highlight colour changes, once for each of Accents.
+    // accents: styles/accents.uss, only the variables a highlight colour changes, once for each of Accents and each hue; a club's theme has them from
+    // there, and not a second time.
     internal static string Sheet(string themeUss, bool accents = false)
     {
         var vars = new List<(string Name, uint Rgb, string A)>();
@@ -353,13 +369,13 @@ internal static class Theme
             }
         }
         var b = new StringBuilder("/* Written from Theme.cs and theme.uss by the plugin's tests (OLR_WRITE=1 dotnet test --filter ThemeTests): change the\n   colours there, not here. One class a theme, on the game's root element only. */\n");
-        var all = accents ? Accents.Select(s => new Set("accent-" + s.Key, s.Name, Own.Neutral, s.Accent)) : Sheets.Select(s => new Set("theme-" + s.Key, s.Name, s.Neutral, s.Accent));
+        var all = accents ? Accents.Concat(Enumerable.Range(0, Hues).Select(Custom)).Select(s => new Set("accent-" + s.Key, s.Name, Own.Neutral, s.Accent)) : Sheets.Select(s => new Set("theme-" + s.Key, s.Name, s.Neutral, s.Accent));
         foreach (var s in all)
         {
             b.Append(".olr-").Append(s.Key).Append(" {");
             foreach (var (name, rgb, a) in vars)
             {
-                bool man = name.StartsWith("--olr-pos-", StringComparison.Ordinal); if (accents && (man || !IsAccent(rgb))) continue;
+                bool man = name.StartsWith("--olr-pos-", StringComparison.Ordinal); if (accents ? man || !IsAccent(rgb) : !man && IsAccent(rgb) && s.Key.StartsWith("theme-" + ClubHue, StringComparison.Ordinal)) continue;
                 uint c = man ? Position(s, rgb) : On(s, rgb);
                 b.Append(name).Append(':');
                 if (a == null) b.Append('#').Append(c.ToString("X6", CultureInfo.InvariantCulture));

@@ -265,7 +265,9 @@
 }
 
 /* Preferences: FM's line about a setting, said at the foot of the window (PrefHelp.cs); FM's settings that the Outlier tab has too */
-.olr-own-help .olr-pref-about, .olr-own-rate .olr-fm-rate, .olr-own-colours .olr-fm-colours { display: none; }
+.olr-own-rate .olr-fm-rate, .olr-own-colours .olr-fm-colours { display: none; }
+/* FM writes no words into what isn't displayed */
+.olr-own-help .olr-pref-about { position: absolute; left: 0; top: 0; height: 1px; opacity: 0; }
 
 /* Staff > Responsibilities (staffduties.py): an area in the list; the groups in two columns */
 .olr-duty-row.olr-duty-row {

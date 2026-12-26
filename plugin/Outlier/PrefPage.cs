@@ -306,7 +306,8 @@ internal static class PrefPage
             case "menurate": Show(() => Display.MenuRate.Choose(p[1])); Note("menu frame rate " + Display.MenuRate.Now); break;
             case "matchrate": Show(() => Display.MatchRate.Choose(p[1])); Note("match frame rate " + Display.MatchRate.Now); break;
             case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
-            case "accent": ThemeUi.Set(() => Theme.Highlight(p[1])); break;
+            case "accent": ThemeUi.Set(() => Theme.Highlight(p[1] == "custom" ? Theme.Custom(S.Hue).Key : p[1])); if (Theme.CustomOf(Theme.Accent) is >= 0 and var hue) S.Hue = hue; break;
+            case "view": S.View = N(1); break;
             case "slot": Slot(N(1), p[2], emptied); break;
             case "screens": S.Page = PrefPlan.List; break;
             case "screen": Settings.Writes(p[1], !Settings.Reads(p[1])); break;
