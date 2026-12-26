@@ -53,7 +53,7 @@ def test_the_blue_button_waits_for_the_plugin():
 
 def test_fm_makes_no_round_buttons():
     # with no column named for selecting, FM makes its own (seen in 0.34). The name is it: in the factory, not a second time in the view
-    assert ps.COLUMNS[0][0] == ps.NAME_ROW and "d['SelectionCellID'] = NAME_ROW" in CODE and 'in COLUMNS[1:]' in CODE and "d['SelectionMode']" not in CODE
+    assert ps.COLUMNS[0][0] == ps.PICK_ROW and ps.COLUMNS[1][0] == ps.NAME_ROW and "d['SelectionCellID'] = PICK_ROW" in CODE and 'in COLUMNS[1:]' in CODE and "d['SelectionMode']" not in CODE
 
 
 def test_the_data_score_can_be_sorted_by():

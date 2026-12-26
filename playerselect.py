@@ -24,7 +24,7 @@ from tactics import BIG, CARD_NO_GRID, CLOSE, EVEN, HEAD_HIGH, HEAD_UP, TYPES, W
 from tacticsetup import PLAIN, panel
 
 CARD, TABLE, PICK_CELL, NAME_CELL, SCORE_CELL = 'PlayerSelectionCard', 'TacticsPlayerSelectionTableBlock', 'PlayerPickedPositionCellPlayerSelectionTable', 'PlayerRecommendedCell', 'LastMatchMinutesCell'
-FACTORY, NAME_ROW, SCORE_ROW = 'TacticTeamSelectionTableFactory', 'olr-pick-name', 'olr-pick-score'
+FACTORY, NAME_ROW, SCORE_ROW, PICK_ROW = 'TacticTeamSelectionTableFactory', 'olr-pick-name', 'olr-pick-score', 'picked-position-player-selection-table'
 TABLE_GUID, NAME_GUID, SCORE_GUID = '8abe13bb62040d64a8672bf14a96431c', 'a16433f6909c1884287a5b58d5880c1a', '5fc9f40b75f2b224388d007d1cfec479'
 WHOSE = WHO[0]                                    # where tactics.py keeps FM's face, hover icon, stars and "nobody, or him": it takes FM's own block of them apart
 FLAGS = ('PlayerStatusFlagsForTeamWidget', '83feedbbc1c3be044896813ca9af7a93')
@@ -41,8 +41,9 @@ WORD, SOFT = ['body-md', 'global-text-primary'], ['body-md', 'global-text-second
 SELECTION, TACTIC, POSITION = 1380673909, 2003981122, TYPES['position']
 
 # FM's columns: (id, width, share of the room that is left, FM's own words for the heading or 0)
-COLUMNS = ((NAME_ROW, 212.0, 0.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 186.0, 0.0, 0), (SCORE_ROW, 74.0, 0.0, 0), ('condition', 64.0, 0.0, 44161),
-           ('sharpness', 68.0, 0.0, 44166), ('apps', 40.0, 0.0, 0), ('overall-goals', 42.0, 0.0, 0), ('average-rating', 70.0, 0.0, 0), ('picked-position-player-selection-table', 70.0, 0.0, 0))
+COLUMNS = ((PICK_ROW, 74.0, 0.0, 0), (NAME_ROW, 212.0, 0.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 186.0, 0.0, 0), (SCORE_ROW, 74.0, 0.0, 0), ('condition', 64.0, 0.0, 44161),
+           ('sharpness', 68.0, 0.0, 44166), ('apps', 40.0, 0.0, 0), ('overall-goals', 42.0, 0.0, 0), ('average-rating', 70.0, 0.0, 0))
+WIDE = {c[0]: c[1] for c in COLUMNS}
 IN_MATCH = {'role-ability-player-selection-card': 'role-ability-player-selection-card-match', 'condition': 'condition-in-match', 'sharpness': 'sharpness-in-match'}
 VIEWS = {'PlayerSelectionTableView': {}, 'PlayerSelectionTableMatchView': IN_MATCH}
 
@@ -211,19 +212,19 @@ def table(ctx):
     frame = _only(t.named('Frame'), 'filter'); t.refs[frame]['data']['m_Classes'] = []
     for r in t.refs:
         if _kind(t, r) == 'StreamedTable':
-            d = _data(t, r); d['SelectionCellID'] = NAME_ROW; d['SelectionCellID_UxmlAttributeFlags'] = 1
-            # FM puts a column for selecting before the others, one of round buttons where none is named (0.34). The name is that column here, as FM's own
-            # is: from the factory, not in the view. Exactly one row stays selected (SelectionMode 2), so a second press on him can't take it away
+            d = _data(t, r); d['SelectionCellID'] = PICK_ROW; d['SelectionCellID_UxmlAttributeFlags'] = 1
+            # FM puts a column for selecting before the others, one of round buttons where none is named (0.34). Where he is picked is that column here
+            # (Nathan 26 Dec 2026 on 0.37: "move the pkd column to be the first"): from the factory, not in the view. Exactly one row stays selected (SelectionMode 2), so a second press on him can't take it away
     p.save(); return 'heading, no round buttons'
 
 
-@wide('Picking a player: "Pick" at the end of a row')
+@wide('Picking a player: "Pick" at the start of a row')
 def pick(ctx):
     """a click goes on to the row, which is FM's way to select a player; FM's own button here opened this same pop-up for the place he plays in"""
     p = Parts(ctx, PICK_CELL, start=1791066000); t = p.t; src = 'PlayerPickedPositionCell'; s = p.tree(src)
     outer = _only([r for r in t.refs if _kind(t, r) == 'BindingExpect'], 'what it asks for'); p.empty(outer); t.tt['m_Usings'] = []
     named = p.names(outer, ('teamselectionindex', 'binding.Index'), ('index', 'binding.PlayerIndex'), ('person', 'binding.Player', TYPES['person']), name='OlrPickRow')
-    p.style.put(named, height=ROW, justify_content='center', padding_right=8.0)
+    p.style.put(named, height=ROW, justify_content='center', padding_left=6.0, padding_right=6.0)
     box = p.box(named, 'OlrPickThis', ['buttons-controls-pc-default--active-true'], height=26.0, justify_content='center', align_items='center', **{'border_%s_width' % e: 1.0 for e in ('top', 'right', 'bottom', 'left')},
                 **{'border_%s_radius' % c: 4.0 for c in ('top_left', 'top_right', 'bottom_left', 'bottom_right')})
     words_ = next(r for r in s.refs if _kind(s, r) == 'BindableSwitchElement' and any(p.t is not s and _data(s, k).get('name') == 'StartingXI' for k in s.children(r) if s.sd(s.refs[k])))
@@ -264,9 +265,10 @@ def column(ctx):
     r = copy.deepcopy(by['portrait-name']); like = by['is-recommended']
     if like['m_uxmlRef']['m_AssetGUID'] != NAME_GUID: raise Unexpected('the thumb has another cell')
     team = next(b for b in by['inf-team']['m_valueBindings'] if b['from'] == 'team')
-    r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy([*like['m_valueBindings'], team]), m_defaultWidth=COLUMNS[0][1], m_minimumWidth=COLUMNS[0][1])
-    score = copy.deepcopy(like); score.update(m_id=SCORE_ROW, m_uxmlRef=dict(like['m_uxmlRef'], m_AssetGUID=SCORE_GUID), m_valueBindings=copy.deepcopy(like['m_valueBindings'][:1]), m_defaultWidth=COLUMNS[3][1], m_minimumWidth=60.0,
+    r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy([*like['m_valueBindings'], team]), m_defaultWidth=WIDE[NAME_ROW], m_minimumWidth=WIDE[NAME_ROW])
+    score = copy.deepcopy(like); score.update(m_id=SCORE_ROW, m_uxmlRef=dict(like['m_uxmlRef'], m_AssetGUID=SCORE_GUID), m_valueBindings=copy.deepcopy(like['m_valueBindings'][:1]), m_defaultWidth=WIDE[SCORE_ROW], m_minimumWidth=60.0,
                                              m_sortBinding={'m_path': 'binding.Player.Appearances'}, m_sortAscending=0)      # FM sorts by nothing of the plugin's: it takes this figure, and PickList.cs puts the scores in its place
+    by[PICK_ROW].update(m_defaultWidth=WIDE[PICK_ROW], m_minimumWidth=WIDE[PICK_ROW])      # the first column has no width in a view
     rows += [r, score]; o.save_typetree(tt); return 'name with the note beside it, data score'
 
 
@@ -275,8 +277,8 @@ def columns(ctx):
     if not {NAME_CELL, SCORE_CELL} <= set(ctx.other(GAMEWORLD)) or FACTORY not in ctx.other(TABLE_FACTORIES): raise Unexpected('no cell or no factory for the names')
     for view, other in VIEWS.items():
         o = ctx.objs[view]; tt = o.read_typetree(); old = {c['m_columnID']: c for c in tt['m_tableView']['m_tableConfig']}; new = []
-        for cid, wide_, grow, title in COLUMNS[1:]:             # the name comes from the table itself (SelectionCellID)
-            cid = other.get(cid, cid); like = {SCORE_ROW: 'portrait-name', 'picked-position-player-selection-table': 'picked-position' if other else cid}.get(cid, cid)
+        for cid, wide_, grow, title in COLUMNS[1:]:             # the first comes from the table itself (SelectionCellID)
+            cid = other.get(cid, cid); like = {SCORE_ROW: 'portrait-name', NAME_ROW: 'portrait-name'}.get(cid, cid)
             if like not in old: raise Unexpected(f'{view} has no {like}')
             c = copy.deepcopy(old[like]); c['m_columnID'] = cid; m = c['m_columnMetadata']
             m.update(m_widthOverride=wide_, m_minWidthOverride=wide_, m_growWeight=grow, m_applicableBreakpoints=-1, m_priority=0)
