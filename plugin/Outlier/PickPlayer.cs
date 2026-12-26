@@ -12,7 +12,7 @@ namespace Outlier;
 
 // Picking a player for a position on Tactics, as one page (Nathan 25 Dec 2026 15:50, on 0.32: "player selection screen needs work"; drawing
 // screens/tactics/player-v3). playerselect.py lays the page out; this does what a template can't:
-// - "Pick" at the end of a row takes one press. FM's way is two: the row, then "Confirm" in the purple panel of its assistant beside the card.
+// - "Pick" at the start of a row takes one press. FM's way is two: the row, then "Confirm" in the purple panel of its assistant beside the card.
 //   The press goes on to the row, FM selects the player, and once its panel speaks of him its own Confirm is pressed. No other thing changes
 //   the tactic, and it is never pressed for another player than the one whose Pick it was (PickRule.Next).
 // - the panel goes: "Get rid of the assistant manager pop up that shifts the menu" (Nathan 25 Dec 20:13, on 0.34). It stays alive, as its button is

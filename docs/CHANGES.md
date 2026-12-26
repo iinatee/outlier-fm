@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: picking a player, Pkd first (NOT YET SEEN IN GAME)
+
+Nathan on 0.37: "Better, move the pkd column to be the first" (`playerselect.py`). "Pick", or where the player is picked, stands before his name now, in a match too. It is the table's own first column (`SelectionCellID`), which the name was until now.
+
 ## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
 
 Nathan on 0.36: "Changes don't take immediate affect." (43 at the top right, 44 in the row and the heading) and "Better, jumpy between windows. Counts in the top right are close to the upper bar".
