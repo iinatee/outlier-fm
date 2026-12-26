@@ -21,8 +21,8 @@ def test_the_columns_fill_the_window_and_nothing_overlaps():
         assert x == at; at += wide
     # 16:9 is 1,680 across; down, FM keeps 85 for the match's bar, 32 round the window and 47 for its header
     assert at * 82 <= 1680 - 32 and mp.HIGH * 82 <= 945 - 85 - 32 - 47
-    # the four are FM's own places for its blocks; Replays has moved in with Highlights
-    assert set(mp.FMS) - set(mp.PLACES) == {'ReplaysBlock'} and "fresh(p, page, 'ReplaysBlock'" in CODE
+    # the four are FM's own places for its blocks; Replays has moved in with Interface
+    assert set(mp.FMS) - set(mp.PLACES) == {'ReplaysBlock'} and "'ReplaysBlock', 'HighlightsPreferencesBlock'" in CODE
 
 
 def test_a_template_has_one_patch():
@@ -31,7 +31,7 @@ def test_a_template_has_one_patch():
 
 
 def test_every_group_of_preferences_with_something_for_a_match_is_there():
-    for group in ('In-machPreferencesBlock', 'ReplaysBlock', 'SoundsPreferencesBlock', 'WindowModeResolutionPreferencesBlock', '3DPreferencesBlock'): assert re.search(rf"fresh\(p, \w+, '{group}'", CODE), group
+    for group in ('In-machPreferencesBlock', 'ReplaysBlock', 'SoundsPreferencesBlock', 'WindowModeResolutionPreferencesBlock', '3DPreferencesBlock'): assert re.search(rf"(fresh|whole)\(p, .*, '{group}'", CODE), group
     for group in ('DisplayPlayerInfoPreferencesBlock', 'MatchDayPreferencesBlock'): assert re.search(rf"taken\(p, \w+, '{group}'", CODE), group
 
 
@@ -46,4 +46,21 @@ def test_the_plugin_knows_the_window_by_what_is_here():
     for name in (mp.CARD, 'olr-own-rate', 'GraphicsQuality', pr.NAME[2], pr.ABOUT[2], pr.SETTING): assert f'"{name}"' in code, name
     assert '"OlrMatchPrefList"' in line and CODE.count("'OlrMatchPrefList'") == 1
     # one line for the four columns, in the one with the most room
-    assert '"OlrPrefHelp"' in line and len(re.findall(r'\bfoot\(p, ', CODE)) == 2      # its own definition, and Sounds and Interface
+    assert '"OlrPrefHelp"' in line and len(re.findall(r'\bfoot\(p, ', CODE)) == 2      # its own definition, and Replays and Interface
+
+
+def test_each_group_has_a_frame_and_the_columns_end_together():
+    # Nathan 26 Dec 2026, on 0.38: "the menu could use some framing"
+    assert len(re.findall(r'framed\(p, ', CODE)) - 1 == 9 and len(re.findall(r'framed\(p, page, True', CODE)) == 4
+    assert re.search(r'\.olr-su-card \{', read('skin', 'outlier', 'styles', 'tactics.uss')) and "['olr-su-card']" in CODE
+    # no bar for scrolling: the tile is 9 cells of 82 less FM's 16
+    assert mp.FULL <= mp.HIGH * 82 - 16 - 2
+    # a lit row, which goes 10 and 8 past its words, stays inside the frame
+    assert mp.FRAME['padding_left'] > -pr.OUT['margin_left'] and mp.FRAME['padding_right'] > -pr.OUT['margin_right']
+
+
+def test_a_name_has_room_beside_a_control():
+    # "Match Information Display" broke within "Information", 98 wide at the largest text size; "Enhanced Lighting" is 151
+    for block in ('AdaptiveLayoutBlock', 'MiscellaneousBlock'):
+        room = mp.PLACES[block][1] * 82 - 24 - 2 - mp.FRAME['padding_left'] - mp.FRAME['padding_right'] - pr.CONTROL - 16
+        assert room >= 151, block

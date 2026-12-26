@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: the settings during a match, after the test of 0.38 (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "You can't change these mid-match. I think that's fine but the menu could use some framing." His picture shows Graphics Quality on High and the settings under it dimmed.
+
+- **Each group has a frame** (`matchprefs.py`), and the four columns end on one line. No new rule: the frame is `olr-su-card`.
+- **Interface has a wider column**, Highlights a narrower one: "Match Information Display" broke within a word. Replays stands over Interface now, Sounds under Highlights.
+- **"Only with Graphics Quality on Custom:"** over the settings that this opens (`MatchPrefs.cs`). FM's own rule, unchanged.
+- **Explanation** is a group too. It keeps the last setting pointed at: between the settings, or on a camera, it named the first setting of the column (`PrefHelp.cs`).
+
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
