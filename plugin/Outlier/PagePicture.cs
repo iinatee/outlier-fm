@@ -28,7 +28,7 @@ internal static class PagePicture
     private const int Most = 8;
     private const float LookEvery = 0.1f, Inner = 0.4f;     // Inner: parts of the page that still come on by themselves are waited for this long
     // what lies over the pages, by FM's names of its layers
-    private static readonly string[] Over = { "Menu", "Card", "CardBody", "ModalDialog", "LoadingScreen", "ProcessingCard", "ProfanityLoadingScreen" };
+    internal static readonly string[] Over = { "Menu", "Card", "CardBody", "ModalDialog", "LoadingScreen", "ProcessingCard", "ProfanityLoadingScreen" };
 
     private sealed class Pic { public string Row, Name; public RenderTexture Of; public (int X, int Y, int W, int H) At; public int ScreenW, ScreenH, Colours; public float Taken, Used; }
 

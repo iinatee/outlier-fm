@@ -181,12 +181,14 @@ internal sealed class StageRead
     // as the player's instructions draw it (InstructionData.Build)
     private static void Pizza(StageMan k, float[] raw, League.Template t, PeerPool pool)
     {
-        k.Season.Clear(); if (t == null) return;
+        k.Season.Clear(); k.Among.Clear(); if (t == null) return;
         var v = League.Trusted(raw); var w = League.View(t); int n = League.Measures.Length;
         for (int i = 0; i < n; i++)
         {
             if (w.W[i] == 0) continue; string name = League.Measures[i].Label; bool rate = name.EndsWith("%", StringComparison.Ordinal);
-            k.Season.Add((name + (rate || name == "Clean sheets" ? "" : " / 90"), Hover.Num(v[i]) + (rate && !float.IsNaN(v[i]) && !float.IsInfinity(v[i]) ? "%" : ""), League.Pct(t, i, v[i], pool) ?? 0));
+            string what = name + (rate || name == "Clean sheets" ? "" : " / 90"); string Said(float x) => Hover.Num(x) + (rate && !float.IsNaN(x) && !float.IsInfinity(x) ? "%" : "");
+            k.Season.Add((what, Said(v[i]), League.Pct(t, i, v[i], pool) ?? 0));
+            if (Guards.Among(League.Spread(t, i, pool), v[i], League.Measures[i].LowerIsBetter) is { } s) k.Among[what] = (Said(s.Mean), s.Part, s.Middle, s.Rank, s.Of);
         }
         var score = v[n + 1] >= League.MinMinutes ? League.Score(t, v, w, pool) : null; k.Score = score?.score ?? 0;
         k.Against = "Against " + Guards.PeerPhrase(League.Peers(t, pool), t.Short, pool.League, pool.Ours, League.MinMinutes) + (score != null ? $", data score {k.Score}" : "");

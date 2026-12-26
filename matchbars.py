@@ -395,10 +395,11 @@ def commentary(ctx):
     if _kind(t, setter) != 'SIStyleSetter' or _kind(t, text) != 'SIText': raise Unexpected('bar put together differently')
     # The whole bar in the colour of the club it is about and the words in that club's second one, as FM has them, both given by its function (Nathan 26 Dec 2026, of 0.38:
     # "Commentary team colours should be more prevalent"; to 0.38 only a thin edge at the left had it). One plain colour, never stripes
-    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 0.0, align_self='center', width=SAID); ink.put(frame, **_edge(0.0))
-    # a plain rectangle: FM's bar has round ends, and in our frame its corners stayed dark (Nathan, of 0.39: "Either have it oval shaped, or rectangle. Needs to look sharper")
+    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 17.5, align_self='center', width=SAID)
+    # an oval (Nathan, of 0.40, which had a rectangle: "Preferred the oval."). The frame has no ground and no edge of its own: to 0.39 that was dark behind FM's round ends ("Needs to look sharper")
+    ink.put(frame, background_color=CLEAR, **_edge(0.0))
     _move(t, setter, frame); ink.put(setter, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, height=None, align_self='stretch')
-    ink.put(bar, flex_grow=1, align_items='stretch', justify_content='center', **_gap(), **_pad(0, 14), **_round(0.0))
+    ink.put(bar, flex_grow=1, align_items='stretch', justify_content='center', **_gap(), **_pad(0, 20), **_round(17.5))
     _swap(t, text, ['tifo-text-neutral-black', 'height-34px'], ['body-lg-strong']); ink.put(text, font_size=15.0, text_align='middle-center', flex_grow=1, flex_shrink=1, height=None, align_self='stretch', **_gap())
     ink.save(); t.save(); return True
 
