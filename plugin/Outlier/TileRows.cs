@@ -714,9 +714,10 @@ internal static class TileRows
     // for more than TileLayout.Longest, so that a slow one makes the move longer, never a jump.
     private static void Step(Grid s, double now)
     {
-        if (s.Step < 0) { s.Step = now; return; }
-        s.Moved = TileLayout.Run(s.Moved, (float)(now - s.Step));
-        s.Step = now;
+        double at = Beat.Clock;
+        if (s.Step < 0) { s.Step = at; return; }
+        s.Moved = TileLayout.Run(s.Moved, (float)(at - s.Step));
+        s.Step = at;
         float t = Math.Min(1f, s.Moved / Move), k = TileLayout.Ease(t);
         foreach (var c in s.Cards)
         {

@@ -21,7 +21,7 @@ internal static class StartScreen
     private static (byte[], int, int)? _dots;               // the field, worked out away from the game's thread
     private static readonly string[] Asks = { "GameSummaryTeamName", "GameSummaryDate", "GameSummaryTeamUniqueID", "TitlebarBackgroundColour" };
     private sealed class Found { public StartNote Note; public (byte[] Rgba, int W, int H)? Picture, Last, Next; public string Said = ""; }
-    private static VisualElement _root, _pic, _facts, _games, _field, _mark; private static Texture2D _soft; private static float _fieldAt; private static bool _seen; private static Texture2D _tex, _lastTex, _nextTex; private static string _club, _date, _id, _for; private static uint? _colour; private static float _from, _asked, _picAt; private static int _tries, _round, _faults; private static Task<Found> _looking; private static bool _off;
+    private static VisualElement _root, _pic, _facts, _games, _field, _mark; private static Texture2D _soft; private static double _fieldAt, _picAt = -1; private static bool _seen; private static Texture2D _tex, _lastTex, _nextTex; private static string _club, _date, _id, _for; private static uint? _colour; private static float _from, _asked; private static int _tries, _round, _faults; private static Task<Found> _looking; private static bool _off;
     private static void Say(string s) => Out.Line($"{Part}: {s}");
 
     // Every screen FM opens
@@ -55,13 +55,13 @@ internal static class StartScreen
             if (_tries < 5 && now - _asked > _tries * 1.5f) { _asked = now; Ask(); }
             if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = StartNotes.FieldDots(); return got; }); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
-            if (_pic != null) Move(now); else Ground(now);
+            if (_pic != null) Move(); else Ground(now);
             Swell(now);
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
     }
-    internal static bool Moving => _root != null && (_pic != null || Growing());
-    internal static void Between(float now) { if (_root.panel == null) return; if (_pic != null) Move(now); Swelled(now); }
+    internal static bool Moving => _root != null && (_pic != null || Growing() || _field != null && Beat.Clock - _fieldAt < Come);
+    internal static void Between() { if (_root.panel == null) return; if (_pic != null) Move(); if (_field != null) Coming(); Swelled(); }
     internal static bool Up => _root != null && ClubStage.Showing(_root);
     private static void Bare() => _root?.RemoveFromClassList(Pictured);
 
@@ -93,7 +93,7 @@ internal static class StartScreen
         if (_tex != null)
         {
             _pic = Plain("olr-start-picture"); var s = _pic.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; s.opacity = 0; s.backgroundImage = new StyleBackground(Background.FromTexture2D(_tex)); s.backgroundSize = new BackgroundSize(BackgroundSizeType.Cover);
-            _root.hierarchy.Insert(0, _pic); _picAt = now; _root.AddToClassList(Pictured);
+            _root.hierarchy.Insert(0, _pic); _picAt = Beat.Clock; _root.AddToClassList(Pictured);
         }
         else Bare();
         _seen = true; if (_pic != null && _field != null) { _field.RemoveFromHierarchy(); _field = _mark = null; }
@@ -101,16 +101,16 @@ internal static class StartScreen
         Say($"{f.Said}; shown {(now - _from) * 1000:0} ms after FM opened it, in {(Time.realtimeSinceStartup - t0) * 1000:0.0} ms");
     }
     // It comes on, and then grows by a little over the first forty seconds
-    private static void Move(float now)
+    private static void Move()
     {
-        float t = now - _picAt, on = Math.Clamp(t / Come, 0, 1); if (_pic.style.opacity.value != on) _pic.style.opacity = on;
+        float t = (float)(Beat.Clock - _picAt), on = Math.Clamp(t / Come, 0, 1); if (_pic.style.opacity.value != on) _pic.style.opacity = on;
         if (t > Drift + 1) return; float k = Math.Clamp(t / Drift, 0, 1), g = 1 + Grow * Mathf.Sin(k * Mathf.PI / 2); _pic.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1)));
     }
 
     // ---- the buttons grow under the mouse (Nathan 25 Dec 2026 18:32, on 0.33: "Exaggerate the selection blow up"). The style sheet has the same sizes, at once; here
     // they come and go smoothly, on a value of the element itself, which goes before the sheet's
     private sealed class Swelling { public VisualElement On; public IntPtr Of; public float Big, P, Shown = -1; public bool Over; }
-    private static readonly List<Swelling> _swells = new(); private static readonly List<object> _keep = new(); private static float _sought, _last;
+    private static readonly List<Swelling> _swells = new(); private static readonly List<object> _keep = new(); private static float _sought;
     private static void Swell(float now)
     {
         // FM fills its tiles some time after it opens the page
@@ -119,12 +119,12 @@ internal static class StartScreen
             _sought = now; if (First(_root, "olr-career-button") is { } go && First(go, "olr-primary") is { } button) Add(go, button, StartNotes.ContinueBig);
             var rows = UQueryExtensions.Query(_root).Class("layout-tile-base-container").ToList(); for (int i = 0; i < rows.Count; i++) Add(rows[i], rows[i], StartNotes.ChoiceBig);
         }
-        Swelled(now);
+        Swelled();
     }
     private static bool Growing() { foreach (var s in _swells) if (s.Over ? s.P < 1 : s.P > 0) return true; return false; }
-    private static void Swelled(float now)
+    private static void Swelled()
     {
-        float by = Math.Clamp(now - _last, 0, 0.05f); _last = now;
+        float by = Beat.Step;
         foreach (var s in _swells)
         {
             s.P = StartNotes.SwellStep(s.P, s.Over, by); float k = StartNotes.SwellSize(s.P, s.Big); if (k == s.Shown) continue;
@@ -147,12 +147,15 @@ internal static class StartScreen
         {
             bool none = _club is not { Length: > 0 } && now - _from > 2; if (!none && (!_seen || _colour == null)) return;      // no career yet: a field without a club
             var shade = First(_root, "olr-start-shade"); if (shade?.hierarchy.parent is not { } home) return;
-            _soft = Soft(); _field = Plain("olr-start-field"); Fill(_field); _field.style.opacity = 0; _fieldAt = now;
+            _soft = Soft(); _field = Plain("olr-start-field"); Fill(_field); _field.style.opacity = 0; _fieldAt = Beat.Clock;
             uint ink = none ? Olr.EdgeStrong : _colour.Value; var c = Plain("olr-start-colour"); Fill(c); c.style.backgroundImage = new StyleBackground(Background.FromTexture2D(_soft)); c.style.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); c.style.unityBackgroundImageTintColor = KeyFindings.Hex(HomePlan.FieldGround(ink)); _field.Add(c);
             home.hierarchy.Insert(home.hierarchy.IndexOf(shade) + 1, _field);
         }
-        float on = Math.Clamp((now - _fieldAt) / Come, 0, 1); if (_field.style.opacity.value != on) _field.style.opacity = on;
-        if (_mark == null && now - _fieldAt < 20 && Beat.Count % 10 == 0) Mark();
+        Coming(); if (_mark == null && Beat.Clock - _fieldAt < 20 && Beat.Count % 10 == 0) Mark();
+    }
+    private static void Coming()
+    {
+        float on = Math.Clamp((float)(Beat.Clock - _fieldAt) / Come, 0, 1); if (_field.style.opacity.value != on) _field.style.opacity = on;
     }
     private static void Fill(VisualElement e) { var s = e.style; s.position = Position.Absolute; s.left = s.top = s.right = s.bottom = 0; }
     // The badge FM shows over the club's name, once it has one, in a size of its own

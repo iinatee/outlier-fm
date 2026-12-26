@@ -553,9 +553,14 @@ internal static partial class MatchNow
         Momentum(p, m); for (int i = 0; i < 2; i++) Passing(p, m, i, now); Dugout(p, m);
     }
 
+    // Tactics that comes on in place of the match page, and FM's page round it: in every frame, a beat or not (Probe.Moves). Until 0.38 only in the
+    // frames between two beats: every third step was missing at 180 a second, more at 90 and 120, and at 60 there was none at all
+    internal static bool Turning => _ahead != _aheadTo || MatchShape.Rising;
+    internal static void Turns() { if (_ahead != _aheadTo) Aheaded(Beat.Step); if (MatchShape.Rising) MatchShape.Rose(Beat.Step); }
+
     // A press or a release is said by Unity in one frame only: heard in the frames between two beats as well
     private static bool _pressed;
-    internal static void Between() { if (Growing) Grown(Time.unscaledDeltaTime); if (_ahead != _aheadTo) Aheaded(Time.unscaledDeltaTime); if (MatchShape.Rising) MatchShape.Rose(Time.unscaledDeltaTime); if (!_pressed && _others >= Beat.Count - 2 && _m != null) _pressed = Pressed(); }
+    internal static void Between() { if (Growing) Grown(Time.unscaledDeltaTime); if (!_pressed && _others >= Beat.Count - 2 && _m != null) _pressed = Pressed(); }
 
     private static bool Pressed()
     {

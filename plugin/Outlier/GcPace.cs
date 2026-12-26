@@ -53,6 +53,8 @@ internal static class GcPace
         // the runtime collected on its own (its budget ran out between two of these checks)
         if (c != _count) { _count = c; _base = made; return; }
         if (made - _base < Step || now - _at < MinGap) return;
+        // not in the middle of a fade: 2 ms of a frame's 5.6 can be seen there. What has piled up by then is still short to clear
+        if (Probe.Fading && made - _base < 2 * Step) return;
         _at = now;
         double mb = (made - _base) / 1048576.0;
         int c1 = GC.CollectionCount(1), c2 = GC.CollectionCount(2);

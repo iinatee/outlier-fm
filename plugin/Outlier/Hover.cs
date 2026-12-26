@@ -226,7 +226,7 @@ internal static class Hover
     // shown unplaced, at 0.4 s. The jump watch measures from the card's first laid-out frame.
     private const float Reserved = 236f, MaxHidden = 0.06f, FadeTime = 0.12f, MaxWait = 0.4f;
     private static VisualElement _veil, _veilHost;
-    private static float _veilSince, _fadeFrom, _validAt = -1f;
+    private static float _veilSince, _validAt = -1f; private static double _fadeFrom;
     private static Rect _veilRect;
     private static int _still, _validFrames;
 
@@ -314,7 +314,8 @@ internal static class Hover
     }
 
     internal static bool Moving => _veil != null && _fadeFrom >= 0;
-    internal static void Between(float now) { if (_veil.panel != null) _veil.style.opacity = Mathf.Clamp01((now - _fadeFrom) / FadeTime); }      // its end is for the next beat
+    private static float Faded => Mathf.Clamp01((float)((Beat.Clock - _fadeFrom) / FadeTime));
+    internal static void Between() { if (_veil.panel != null) _veil.style.opacity = Faded; }      // its end is for the next beat
 
     private static void TickVeil(float now)
     {
@@ -324,7 +325,7 @@ internal static class Hover
         if (_veil.panel == null) { Show(_veil); _veil = null; return; }
         if (_fadeFrom >= 0)
         {
-            float t = Mathf.Clamp01((now - _fadeFrom) / FadeTime);
+            float t = Faded;
             if (t >= 1f) { Show(_veil); _veil = null; return; }
             _veil.style.opacity = t;
             return;
@@ -361,7 +362,7 @@ internal static class Hover
         {
             _watch = _veil; _watchFrom = now; _watchRect = r; _watchNoted = false; _watchArm = !valid;
             if (_card != null) { _card.ShownAt = now; _card.ShowWhy = placed ? "placed" : limit ? "60 ms limit (laid out)" : $"{MaxWait * 1000:0} ms limit (not laid out)"; }
-            _fadeFrom = now;
+            _fadeFrom = Beat.Clock;
         }
     }
 

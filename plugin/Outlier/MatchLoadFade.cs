@@ -322,6 +322,17 @@ internal static class MatchLoadFade
         Dump.Now("mload-hide", root);
     }
 
+    // Where nothing of FM's fades the box, it follows FM's progress: in every frame
+    internal static bool Moving => _ownOpacity && _box != null && _hiding != null && !_hideDone;
+    internal static void Between() { try { if (_box.panel != null) Follows(); } catch (Exception e) { Note("mload: " + e.Message); EndBox("error"); } }
+    private static void Follows()
+    {
+        if (!_ownOpacity) return;
+        int dur = _hiding.m_durationMs;
+        float t = dur > 0 ? Math.Clamp(_hiding.m_elapsedMs / (float)dur, 0f, 1f) : 1f;
+        _box.style.opacity = 1f - t * t * (3f - 2f * t);
+    }
+
     public static void Tick(float now)
     {
         if (_box == null) return;
@@ -339,9 +350,7 @@ internal static class MatchLoadFade
             Cover(now);
             if (_hiding != null)
             {
-                int dur = _hiding.m_durationMs;
-                float t = dur > 0 ? Math.Clamp(_hiding.m_elapsedMs / (float)dur, 0f, 1f) : 1f;
-                if (_ownOpacity) _box.style.opacity = 1f - t * t * (3f - 2f * t);
+                Follows();
                 if (!_hideDone && !_hiding.IsActive)
                 {
                     _hideDone = true; _doneAt = now;
