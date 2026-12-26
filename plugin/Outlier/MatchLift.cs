@@ -47,12 +47,12 @@ internal sealed class MatchLift
         return _band == null ? float.NaN : _band.worldBound.yMax;
     }
     // FM keeps one band for each of its reasons to show it: the one that is on the screen
-    private static VisualElement Seen(VisualElement top)
+    internal static VisualElement Seen(VisualElement top)
     {
         VisualElement hit = null; var all = top.Query<VisualElement>("OlrBand", (string)null).ToList(); for (int i = 0; i < all.Count && hit == null; i++) if (all[i].areAncestorsAndSelfDisplayed && all[i].worldBound.height > 20) hit = all[i]; return hit;
     }
     // Who, of what holds the page, would cut off what stands higher
-    private static string Cut(VisualElement panel, float to)
+    internal static string Cut(VisualElement panel, float to)
     {
         for (var e = panel.hierarchy.parent; e != null; e = e.hierarchy.parent) { if (e.worldBound.y <= to + 0.5f) return null; if (e.ShouldClip()) return e.name; }
         return null;

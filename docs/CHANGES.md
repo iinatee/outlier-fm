@@ -35,6 +35,16 @@ Nathan on 0.37, the window behind the cog: "Mid match menus are still broken. Th
 - **Theme cards keep their frame** ("These can become unframed when switching between"): a box with a frame lost it when the mouse left it (`ClubView.Lit`). This goes for every Outlier page with such boxes.
 - **Mode's row** (`WindowModePreferences`) has room for its name in a narrow place too. The settings during a match, which use these rows, are set out in a file of their own.
 - Mesh Detail and Screen Resolution start where the other lists do.
+## 26 Dec 2026: Match day after the 0.37 test (NOT YET SEEN IN GAME)
+
+- **An open player card stays open when a highlight begins** (`MatchNow.cs`). Nathan, on Substitute: "it will disappear on it's own if the highlight progresses." It was closed on purpose.
+- **Fans in the stadium picture** (`MatchGround.cs`). "Where are the fans?" FM hands its crowd to the camera anew in every frame, after our work is done, so our picture had empty stands. The crowd is asked for once more, for where the camera stands, just before the picture. The start screen's picture of the last match too. Log: "matchground: ... with the fans".
+- **No dark strip at the top**: FM's match page begins about 74 units down and what is above it was black, with our own darkening under it. The picture reaches the top of the screen, and the darkening behind the tiles begins with nothing.
+- **Match Stats** ("I'd like it cleaner"): one line for each figure, its name in the middle and each side's share from there outwards, headings as bars, no bar while neither side has any.
+- **Player card** ("slightly more framing throughout"): Match Profile, Heat Map and Compared With All Players in frames with heading bars, lines between the figures at the top, a bar behind the buttons. The names round the pizza no longer run into each other.
+- **Top bar in a match**: Tactics, Mentality, Shouts and Tweaks, in words. Instructions is taken out ("it's already available just below").
+- **Shouts and Tweaks** as drawn (matchday-overhaul/v11-menus, "Build as drawn" 16:23). Shouts: six in two columns, each with what it does under its name; what it does was cut off, as the menu came out half as wide as its rows. Tweaks: what the one under the mouse does stands in the room under the third group. Individual: the players at the left, what can be said or set at the right (FM opened a player's tweaks under his name).
+- **Shouts and tweaks from the card are read back from FM** (`MatchNowBar.cs`): "FM took ... after .. ms", or what FM says 6 s later.
 
 ## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
 

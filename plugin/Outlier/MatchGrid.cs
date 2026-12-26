@@ -98,9 +98,9 @@ internal static partial class MatchGrid
         if (key.Length > 1 && Views.Any(v => v.Key == key[1..])) Quiet(page.Kids[^1], false);
     }
 
-    // What lies behind the panels: the match, darkened, all but the place of FM's small pitch. It comes out of FM's bar on top and is gone before the ticker, without an edge
+    // What lies behind the panels: the match, darkened, all but the place of FM's small pitch. It begins with nothing at the top, where the stadium goes on behind FM's bar, and is gone before the ticker, without an edge
     // anywhere (Nathan 26 Dec 2026, of 0.36: "I don't like the faint darkening behind the tiles. That should fade smoother")
-    internal const uint Shade = Olr.Deep; internal const float ShadeTop = 0.95f, ShadeA = 0.34f; private const float ShadeIn = 0.24f, ShadeOut = 0.42f;
+    internal const uint Shade = Olr.Deep; internal const float ShadeTop = 0f, ShadeA = 0.34f; private const float ShadeIn = 0.24f, ShadeOut = 0.42f;
     // How dark it is so far down the page, 0 to 1
     internal static float Shaded(float at)
     {

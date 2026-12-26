@@ -277,15 +277,24 @@ def _segments(t, ink, size=15.0, icon=17.0, wide=12.0):
     return parts
 
 
-@patch(MATCH, 'Match > Menu bar: Tactics, Instructions, mentality, Shouts and Tweaks in one bar')
+@patch(MATCH, 'Match > Menu bar: Tactics, Mentality, Shouts and Tweaks in one bar')
 def menu_bar(ctx):
+    """in words alone. Instructions went (Nathan, 26 Dec 2026, of 0.37: "there's too much going on here and duplicated responsibilities. Take out instructions (it's
+    already available just below). It should contain Tactics, Mentality, Shouts (reworked) and Tweaks (reworked)"): it is the panel under the pitch on the Tactics page"""
     t = _open(ctx, 'MatchUITacticalOptions'); ink = Inline(ctx, t); bar = _only(t.named('Left-part'), 'bar')
     parts = _segments(t, ink, wide={'21:9': 12.0, '16:9': 8.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
     if len(parts) != 7: raise Unexpected(f'{len(parts)} parts')
     lead, orders = _only(t.named('tactic'), 'Tactics'), _only(t.named('instructions'), 'Instructions')
-    for r in (t.children(lead)[0], next(r for r in t.with_class('game-concepts-match-preperation_small'))): ink.put(r, margin_right=6.0)
+    if orders not in parts: raise Unexpected('Instructions is no part of the bar')
+    for r in _all(t, orders): parts = [p for p in parts if p != r]
+    _cut(t, orders); _cut(t, t.children(lead)[0]); ink.put(lead, padding_left=14.0)
+    # the pictures go but for a shout or a tweak on its way, which FM marks with a badge
     for c in ('game-concepts-team-talks_small', 'game-concepts-gets-crowd-going_small'):
-        for r in t.with_class(c): ink.put(r, margin_right=6.0)
+        for r in list(t.with_class(c)):
+            if set(_classes(t, _parent(t, r))) & {'tactical-tweaks-badge', 'pending-tweaks-badge'}: ink.put(r, margin_right=6.0)
+            else: _cut(t, r)
+    how = _only((r for r in t.refs if _kind(t, r) == 'SIDropdown'), 'mentality'); words = Build(ctx, t); words.uid = UID + 740
+    said = words.words(how, 'Mentality', 'global-text-secondary'); _move(t, said, how, 0); ink.put(said, font_size=15.0, white_space='nowrap', flex_shrink=0, align_self='center', **_gap(0, 6), **_pad(0)); ink.put(said, margin_left=0.0); ink.put(how, flex_direction='row', align_items='center')
     n = _only(t.named('tweaks-count'), 'tweaks at work'); ink.put(n, width=18.0, height=18.0, font_size=12.0, margin_right=4.0, **_round(9.0))
     for c in ('tactical-tweaks-badge', 'pending-tweaks-badge'):
         for r in t.with_class(c): ink.put(r, height=25.0, align_self='center', **_round(13.0), **_pad(0, 8))
@@ -304,7 +313,7 @@ def menu_bar(ctx):
 def mentality(ctx):
     t = _open(ctx, 'MatchMentalityDropdownRow'); ink = Inline(ctx, t)
     for n in ('StringValue', 'StringValueHighlighted'): ink.put(_only(t.named(n), n), font_size=15.0)
-    ink.put(_only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'icon'), width=17.0, height=17.0)
+    _cut(t, _only((r for r in t.refs if _kind(t, r) == 'SIImage'), 'icon'))          # its name says it
     ink.save(); t.save(); return True
 
 

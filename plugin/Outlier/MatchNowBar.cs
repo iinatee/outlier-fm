@@ -133,6 +133,26 @@ internal static partial class MatchNow
         if (now - t.At < 1.5f) return; _took = null; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} was chosen, and FM's bar says nothing of it 1.5 s later"); _offered = "";
     }
 
+    // A shout or a tweak told from the card: what FM says of them before and after. Nathan's first ones on 0.37 (Make Something Happen, Well Done) left no trace in its bar, and
+    // nothing here could say whether they had been taken. FM is asked from the press on; what is another answer than before is the proof, and the card says it too
+    private sealed class Proof { public int No; public string What, Pick; public float At = -1, From; public ClubAsk A; public readonly SortedDictionary<string, string> Now = new(StringComparer.Ordinal); public Dictionary<string, string> Was; }
+    private static Proof _proof;
+    private static readonly Dictionary<string, string[]> Proves = new() { ["tweak"] = new[] { "ActiveIndividualTweakCount", "ActiveTotalTweakCount" }, ["shout"] = new[] { "HavePendingTouchlineShout", "TouchlineShoutsEnabled", "RecentTouchlineShout.Title", "PendingTeamTouchlineShout.Title" } };
+    private static void Prove(Match m, int no, string what, string pick)
+    {
+        _proof?.A.End(); _proof = null; if (!Proves.TryGetValue(what, out var asks)) return; var q = _proof = new Proof { No = no, What = what, Pick = pick, From = Time.realtimeSinceStartup, A = new ClubAsk(Part) { At = m.At } };
+        foreach (string s in asks) q.A.Ask(m.V, "Tactic." + s, v => { double n = ClubAsk.Number(v); q.Now[s] = double.IsNaN(n) ? ClubAsk.Str(v) : n.ToString(Sheet.Inv); }, false);
+    }
+    // it is chosen now: what FM has said up to here was before it
+    private static void Proven() { if (_proof is not { } q) return; q.At = Time.realtimeSinceStartup; q.Was = new(q.Now); }
+    private static void Proving(Page p, float now)
+    {
+        if (_proof is not { } q) return; q.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000); if (q.At < 0) { if (now - q.From > 5) { q.A.End(); _proof = null; } return; }
+        string changed = MatchTellRule.Proof(q.What, q.Pick, q.Was, q.Now); bool late = now - q.At > 6; if (changed == null && !late) return;
+        Out.Line($"{Part}: number {q.No}, {q.What}: {(changed != null ? $"FM took {q.Pick} after {(now - q.At) * 1000:0} ms: {changed}" : $"nothing of {q.Pick} in what FM says 6 s later ({string.Join(", ", q.Now.Select(x => $"{x.Key} {x.Value}"))})")}");
+        if (changed != null && p.Card is { Open: not "" } card && card.Open.EndsWith(":" + q.No.ToString(Sheet.Inv), StringComparison.Ordinal)) card.Did(q.What == "tweak" ? $"{q.Pick}: tweak set" : $"{q.Pick}: shouted"); q.A.End(); _proof = null;
+    }
+
     // ---- a press in the squad bar ---------------------------------------------------------------------------------------------------------------------------------------
 
     private static void Footed(Page p, Foot f)
@@ -258,7 +278,7 @@ internal static partial class MatchNow
             string side = m.F.OursHome ? "0:" : "1:"; NowMan on = null; string pick = null;
             if (q[1] == "sub") { on = m.F.Man(side + kid.ToString(Sheet.Inv)); pick = on?.Says; } else if (m.F.Man(side + no.ToString(Sheet.Inv)) is { } man && m.Stage.Of(man).Lists.TryGetValue(q[1], out var l)) pick = l.Find(x => x.Do == what).Name;
             if (string.IsNullOrEmpty(pick)) { Note($"{q[1]}: what was pressed isn't in FM's menu any more"); return; }
-            Tell(p, no, Kind(q[1]), q[1]); _tell.Kid = kid; _tell.Pick = pick; _tell.On = on; return;
+            Tell(p, no, Kind(q[1]), q[1]); _tell.Kid = kid; _tell.Pick = pick; _tell.On = on; Prove(m, no, q[1], pick); return;
         }
         p.Card?.Shut();
         if (q[1] == "oppo") { Beyond("OppositionInstructions"); return; }
@@ -320,8 +340,8 @@ internal static partial class MatchNow
             {
                 if (rows[i] is not { } kid || kid.m_childIndex != at || !(kid.ChoicesCount > 0)) continue;
                 int found = Found(Under(t.Menu.m_choices[at]).Select(x => x.Name).ToList(), t.Kid, t.Pick, t.On); if (found < 0 || found >= kid.ChoicesCount) break;
-                kid.TriggerSelectionEvent(found); Done($"{t.Pick} chosen in FM's menu, unseen, {(now - t.From) * 1000:0} ms"); if (t.Menu.panel != null && t.Menu.IsOpen) t.Menu.HideDropdown();
-                p.Card?.Did(t.Type switch { Off => $"{t.On?.Says} on at the next stoppage", RoleWith or RoleWithout => $"{t.Pick} from the next stoppage", _ => t.Pick }); _offered = ""; _barAt = 0; if (t.Type != Shout && !Pends(p, now)) _took = (t.No, t.What, t.Pick, now); return;
+                Proven(); kid.TriggerSelectionEvent(found); Done($"{t.Pick} chosen in FM's menu, unseen, {(now - t.From) * 1000:0} ms"); if (t.Menu.panel != null && t.Menu.IsOpen) t.Menu.HideDropdown();
+                p.Card?.Did(t.Type switch { Off => $"{t.On?.Says} on at the next stoppage", RoleWith or RoleWithout => $"{t.Pick} from the next stoppage", _ => t.Pick }); _offered = ""; _barAt = 0; if (t.Type is not (Shout or Tweak) && !Pends(p, now)) _took = (t.No, t.What, t.Pick, now); return;
             }
             if (!late) return; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} isn't found in FM's list ({string.Join(" | ", Under(t.Menu.m_choices[at]).Select(x => x.Name))}): FM's own is opened");
             Unseen(t.Menu, false); t.Pick = null; p.Card?.Shut();
