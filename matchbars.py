@@ -292,6 +292,8 @@ def menu_bar(ctx):
     for c in ('game-concepts-team-talks_small', 'game-concepts-gets-crowd-going_small'):
         for r in list(t.with_class(c)):
             if set(_classes(t, _parent(t, r))) & {'tactical-tweaks-badge', 'pending-tweaks-badge'}: ink.put(r, margin_right=6.0)
+            # beside the number of tweaks at work FM shows one of two children, the picture while there are none: it stays, empty (cut, FM asks for a child that isn't there)
+            elif _kind(t, _parent(t, r)) == 'BindableSwitchElement': _swap(t, r, [c], []); ink.put(r, width=0.0, height=0.0, min_width=0.0, max_width=0.0, **_gap(0, 0)); ink.put(_parent(t, r), margin_right=0.0)
             else: _cut(t, r)
     how = _only((r for r in t.refs if _kind(t, r) == 'SIDropdown'), 'mentality'); words = Build(ctx, t); words.uid = UID + 740
     said = words.words(how, 'Mentality', 'global-text-secondary'); _move(t, said, how, 0); ink.put(said, font_size=15.0, white_space='nowrap', flex_shrink=0, align_self='center', **_gap(0, 6), **_pad(0)); ink.put(said, margin_left=0.0); ink.put(how, flex_direction='row', align_items='center')

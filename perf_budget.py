@@ -228,8 +228,19 @@ def made(records):
     return sum(count(r) for r in by if r not in held)
 
 
-def template_elements(path):
-    """{template name: element count} for every VisualTreeAsset in a bundle (needs UnityPy)"""
+def switches(records):
+    """{element id: children} of every BindableSwitchElement: FM asks for its children by number"""
+    return {d['m_Id']: len(d['m_Children']) for d in ((r.get('data') or {}) for r in records)
+            if 'm_Children' in d and (d.get('m_FullTypeName') or '').endswith('.BindableSwitchElement')}
+
+
+def short(ours, fms):
+    """the switches of FM's that a patch left with fewer children than FM asks for (0.38.0: "Out of bounds index" in every match)"""
+    return [i for i, n in ours.items() if n < fms.get(i, 0)]
+
+
+def template_elements(path, sides=None):
+    """{template name: element count} for every VisualTreeAsset in a bundle (needs UnityPy); sides: takes {template name: its switches}"""
     import UnityPy
     out = {}
     for o in UnityPy.load(path).objects:
@@ -237,7 +248,8 @@ def template_elements(path):
         try: tt = o.read_typetree()
         except Exception: continue
         if 'references' not in tt or 'm_Usings' not in tt: continue
-        out[tt.get('m_Name') or str(o.path_id)] = made(tt['references']['RefIds'])
+        name = tt.get('m_Name') or str(o.path_id); out[name] = made(tt['references']['RefIds'])
+        if sides is not None: sides[name] = switches(tt['references']['RefIds'])
     return out
 
 
@@ -254,7 +266,8 @@ def check_bundles(orig_dir, patched_dir):
             if sp - so > b['page_map_growth_bytes']: fails.append(f'{fn} grew {sp - so} bytes, budget {b["page_map_growth_bytes"]}')
         elif pct > (most := b['match_growth_pct' if '_matchvisualtree' in fn else 'bundle_growth_pct']): fails.append(f'{fn} grew {pct:.2f}%, budget {most}%')
         if 'visualtreeassets' in fn:
-            a, c = template_elements(o), template_elements(p)
+            fms, ours = {}, {}; a, c = template_elements(o, fms), template_elements(p, ours)
+            fails += [f'{fn}: a switch in {k} has fewer children than FM asks for' for k in ours if short(ours[k], fms.get(k, {}))]
             grown = {k: c.get(k, 0) - a.get(k, 0) for k in set(a) | set(c) if c.get(k, 0) != a.get(k, 0)}
             tot = sum(grown.values()); own = sum(v for k, v in grown.items() if k not in REPLACES)
             lines.append(f'  templates changed {len(grown)}, elements {tot:+d}: '

@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
+
+- **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
+
 ## 26 Dec 2026: picking a player, Pkd first (NOT YET SEEN IN GAME)
 
 Nathan on 0.37: "Better, move the pkd column to be the first" (`playerselect.py`). "Pick", or where the player is picked, stands before his name now, in a match too. It is the table's own first column (`SelectionCellID`), which the name was until now.

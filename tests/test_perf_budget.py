@@ -65,3 +65,11 @@ def test_of_a_switchs_two_sides_the_larger_counts():
     side = [el(3, 'V'), el(4, 'V', 5, 6), el(5, 'V'), el(6, 'V'), {'rid': 7, 'data': {'name': 'a record, no element'}}]
     assert pb.made([el(1, 'V', 2), el(2, 'SI.Bindable.BindableSwitchElement', 3, 4)] + side) == 5
     assert pb.made([el(1, 'V', 2), el(2, 'V', 3, 4)] + side) == 6
+
+
+def test_a_switch_keeps_the_children_fm_asks_for():
+    def el(i, kind, n): return {'rid': i, 'data': {'m_FullTypeName': kind, 'm_Id': i, 'm_Children': [{'rid': 90 + k} for k in range(n)]}}
+    fms = pb.switches([el(1, 'SI.Bindable.BindableSwitchElement', 2), el(2, 'V', 2), {'rid': 3, 'data': {'name': 'no element'}}])
+    assert fms == {1: 2}
+    assert pb.short({1: 1}, fms) == [1]
+    assert not pb.short({1: 2, 8: 1}, fms)                          # as many as FM's; one of our own
