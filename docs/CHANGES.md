@@ -7,6 +7,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 Nathan on 0.36: "Sorts by player data score, not position data score (?)". The scores shown were right, for the position being picked; the order was FM's by appearances, as ours was never put in.
 - **Cause** (`PickList.cs`): FM empties the list's own figures (`m_sortData`) in the moment it has sorted, so there was nothing for the scores to replace. The part that compares the players (`m_sortComparer`) keeps them: the scores go in there now, and FM sorts once more.
 - Every way out of the sorting now has a line in the log ("picklist: not by data score: ..."), and the line for a sorted list gives the first eight scores in FM's order.
+
 ## 26 Dec 2026: the injured players window opens at once and has its buttons (NOT YET SEEN IN GAME)
 
 Nathan on 0.36.0: "Comes up but takes AGES. Needs to be near instant. No change pop up appears?" Plugin only (`TeamGaps.cs`, `TeamGapsPlan.cs`, `MatchDay.cs`).
@@ -26,6 +27,7 @@ Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the
 - **Load Game** and nearly all of FM's plain questions share one window, `GenericModalDialog`: one box with a heading and equally wide buttons (`messages.py`, `ModalLook.cs`), in FM's own order.
 - Off: Preferences > Outlier, "Before the match" (`[Views] MatchDayPages`) gives the first two back to FM, in the same box as Load Game.
 - Log: "teamgaps:", "matchday:", "modal:".
+
 ## 25 Dec 2026: all of Preferences in two columns without boxes (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0: "All preferences should be cleaner." Drawn two ways (Fm Skin/screens/colour-themes/v4-cleaner), Nathan chose "A: Two columns, no boxes". Templates (`preferences.py`), one rule of `tactics.uss`, and the plugin.
@@ -73,6 +75,7 @@ Nathan on 0.35.0, the match at 120, 144 and 180: "Mid-highlight seems capped at 
 - **Nothing in FM or Outlier limits it to that.** The match was set to 180 with VSync 1, and only `TrySetFrameRate` sets a limit in FM. The one highlight that can be told apart in the log ran at 114 a second, the match page at 178; Outlier's own work was 0.1 ms a frame. So it is what the PC manages, most likely the graphics card: FM's High quality draws 8 samples a dot (Balanced 4) and Radiant GI.
 - **Match frame rate has 90 as well**: every second picture of a 180 Hz monitor, evenly spaced, with less to draw. The first choice stays 60.
 - The log says for each highlight how many frames a second it had and how long the processor and the graphics card took ("highlight:"), and FM's own 3D settings at the start of a match. FM's settings are only read.
+
 ## 25 Dec 2026: picking a player, after the test of 0.35 (NOT YET SEEN IN GAME)
 
 Nathan on 0.35: "Better, I can't sort by rec" and, on the graph for players with few minutes, "Attributes just need a tidy when used."
