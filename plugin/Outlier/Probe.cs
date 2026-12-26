@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
 using SI.Bindable;
 using SI.Bindable.Reference.Core;
 using SI.Core;
@@ -385,6 +386,33 @@ internal static class Fm
         byte* there = *(byte**)(to + 2 * IntPtr.Size) + 4 * IntPtr.Size + at * size;      // the list's array, its first field (as List.Add in FM's code has it), past the array's own head
         if (!new ReadOnlySpan<byte>(there, size).SequenceEqual(new ReadOnlySpan<byte>((void*)value, size))) throw new InvalidOperationException("the value did not reach FM's list whole");
         GC.KeepAlive(list); GC.KeepAlive(item);
+    }
+
+    // The same kind of value into a field of one of FM's objects. The interop's own setter copies it there and says nothing to FM's collector, which
+    // works a little at a time and looks again only at what it was told about: it cleared the text in the value away as nobody's, and FM later read
+    // whatever had come in its place (0.38.0 closed on opening Preferences, 26 Dec 2026; tools/interop-check finds these, OLR003). FM's own code
+    // tells it after each such write, and so does this.
+    public static unsafe void SetValue<T>(Il2CppObjectBase owner, string field, T value) where T : Il2CppSystem.ValueType
+    {
+        IntPtr to = IL2CPP.Il2CppObjectBaseToPtrNotNull(owner), from = IL2CPP.il2cpp_object_unbox(IL2CPP.Il2CppObjectBaseToPtrNotNull(value));
+        IntPtr at = IL2CPP.il2cpp_class_get_field_from_name(IL2CPP.il2cpp_object_get_class(to), field);
+        if (at == IntPtr.Zero) throw new MissingFieldException("FM's object has no " + field);
+        uint align = 0;
+        int size = IL2CPP.il2cpp_class_value_size(Il2CppClassPointerStore<T>.NativeClassPtr, ref align);
+        if (size <= 0 || size % IntPtr.Size != 0) throw new InvalidOperationException($"a value of {size} bytes");
+        IntPtr there = to + (int)IL2CPP.il2cpp_field_get_offset(at);
+        for (int i = 0; i < size; i += IntPtr.Size) IL2CPP.il2cpp_gc_wbarrier_set_field(to, there + i, *(IntPtr*)(from + i));
+        GC.KeepAlive(owner); GC.KeepAlive(value);
+    }
+
+    // And one of FM's objects into a place of an array of FM's: the interop's arrays don't tell the collector either
+    public static void SetItem<T>(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<T> array, int i, T item) where T : Il2CppObjectBase
+    {
+        if (i < 0 || i >= array.Length) throw new ArgumentOutOfRangeException(nameof(i));
+        if (IL2CPP.il2cpp_class_is_valuetype(Il2CppClassPointerStore<T>.NativeClassPtr)) throw new InvalidOperationException("the array holds values");
+        IntPtr to = IL2CPP.Il2CppObjectBaseToPtrNotNull(array);
+        IL2CPP.il2cpp_gc_wbarrier_set_field(to, to + (4 + i) * IntPtr.Size, IL2CPP.Il2CppObjectBaseToPtr(item));      // past the array's own head
+        GC.KeepAlive(array); GC.KeepAlive(item);
     }
 
     // One-shot read of an absolute binding path.
