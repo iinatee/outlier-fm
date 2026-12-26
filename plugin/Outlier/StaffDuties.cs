@@ -50,7 +50,7 @@ internal static class StaffDuties
     private static bool _held, _here, _released, _letGo;                            // the tabs are kept; the page is on screen; the mouse button came up; the answers are let go of, to be asked again
     private static int _version, _faults, _lines, _beat;
     private static (string Slot, string No, float At) _guess;                       // what was chosen in FM's list and is shown before FM says it
-    private static float _tick, _pageAt, _said, _due, _twice, _thrice, _picked;                      // _picked: when a press only chose a person
+    private static float _tick, _pageAt, _said, _due, _twice, _thrice, _wait, _picked;                      // _picked: when a press only chose a person
     private static readonly Dictionary<(string, bool), float> Wide = new(); private static Label _ruler, _bold;
 
     private static bool On => _faults < 4 && !MatchMode.Live && Settings.On("StaffDuties") && !Settings.PartOff(Part);
@@ -107,7 +107,7 @@ internal static class StaffDuties
     private static void Leave()
     {
         foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
-        _said = _due = _twice = _thrice = _picked = 0f; _guess = default; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _kept = new(); _chosen = StaffDutiesPlan.Everyone; StaffCard.Leave(); _pageAt = 0f; _version++;
+        _said = _due = _twice = _thrice = _wait = _picked = 0f; _guess = default; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _kept = new(); _chosen = StaffDutiesPlan.Everyone; StaffCard.Leave(); _pageAt = 0f; _version++;
         foreach (var l in new[] { _ruler, _bold }) try { l?.RemoveFromHierarchy(); } catch { }
         _ruler = _bold = null;
     }
@@ -175,14 +175,16 @@ internal static class StaffDuties
     // asked as after any click, and what it says stands in the end (Take)
     private static void Guess(Duty d, TypedValue who, float now)
     {
-        if (_b?.Ask is not { } a || !_areas.Any(x => x.All.Contains(d))) return; string no = StaffDutiesPlan.IdOf(ClubAsk.Record(who)); if (no == "" || no == d.No) return; var b = _b;
+        // the page isn't drawn again where FM says the same once more, so its button may be about the one of an earlier answer
+        if (_b?.Ask is not { } a) return; Settle(_b); if (StaffDutiesPlan.Now(_areas, d) is not { } it) { Say($"\"{d.Name}\" is no longer among them: shown once FM says it"); return; } d = it;
+        string no = StaffDutiesPlan.IdOf(ClubAsk.Record(who)); if (no == "" || no == d.No) return; var b = _b;
         void Now(DutyPerson p)
         {
-            if (_b != b || d.No == no) return; Settle(b); StaffDutiesPlan.Give(d, p, b.Staff); _guess = (d.Slot, no, now); Lost.Clear(); _version++; _tick = 0f; Say($"\"{d.Name}\" shown as changed {(Time.realtimeSinceStartup - now) * 1000:0} ms after the choice");
+            _wait = 0f; if (_b != b || d.No == no) return; StaffDutiesPlan.Give(d, p, b.Staff); _guess = (d.Slot, no, now); Lost.Clear(); _version++; _tick = 0f; Say($"\"{d.Name}\" shown as changed {(Time.realtimeSinceStartup - now) * 1000:0} ms after the choice");
         }
         if (_staff.FirstOrDefault(p => p.No == no) is { } one) { Now(one); return; }
         // one who had none: FM's list of the staff doesn't have them yet
-        var made = new DutyPerson { No = no }; a.Named(who, "", made.P); a.Text(who, "JobString", j => made.Job = j, false, b.Team); a.Words(who, "Name", _ => { if (made.P.Is && made.P.Ref != null) Now(made); });
+        _wait = now + 0.3f; var made = new DutyPerson { No = no }; a.Named(who, "", made.P); a.Text(who, "JobString", j => made.Job = j, false, b.Team); a.Words(who, "Name", _ => { if (made.P.Is && made.P.Ref != null) Now(made); });
     }
 
     // True while something is on its way
@@ -190,7 +192,7 @@ internal static class StaffDuties
     {
         if (_b == null) { _b = Asked(at, now); return _b != null; }
         if (_b.Ask is { Count: > 12000 } && _due == 0f) _due = now;      // FM has said its lists many times over
-        if (_n == null && !_letGo && _due != 0f && now >= _due && _b.Whole && !Overs.Any(o => o.Open != null))
+        if (_n == null && !_letGo && _due != 0f && now >= _due && now >= _wait && _b.Whole && !Overs.Any(o => o.Open != null))
         {
             // FM works an answer out as an ask is opened, and not again while anybody has it open: let go of first, asked for two frames later
             _due = 0f; _b.End(); _letGo = true; _beat = Beat.Count + 2; return true;

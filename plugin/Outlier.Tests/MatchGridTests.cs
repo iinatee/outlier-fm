@@ -268,7 +268,10 @@ public class MatchGridTests
                 var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var tabs = At(MatchGrids.Wide(f, home, key, 638, h), 0, 0).Where(p => p.Item1.Do?.StartsWith("wide:") == true).Select(p => (p.Item1.Do, p.Item2, p.Item3, p.Item1.W, p.Item1.H)).ToList();
                 // the four kinds and the one way out, side by side at the foot
                 Assert.Equal(5, tabs.Count); var x = Assert.Single(tabs, t => t.Item1 == $"wide:{side}:"); Check(x.Item2 + x.Item4 is > 630 and <= 638 && tabs.All(t => t == x || t.Item2 + t.Item4 <= x.Item2 + 0.5f), $"{side} {name}: the way out isn't right of the tabs");
-                foreach (var t in tabs) Check(t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
+                foreach (var t in tabs) Check(t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); 
+                // the mouse lights every one but the chosen, which has its own ground
+                foreach (var p in At(MatchGrids.Wide(f, home, key, 638, h), 0, 0).Where(p => p.Item1.Do?.StartsWith("wide:") == true)) Check(p.Item1.Do == $"wide:{side}:{key}" ? !p.Item1.Lit && p.Item1.Fill != null : p.Item1.Lit, $"{side} {name}: {p.Item1.Do} doesn't show where the mouse or the choice is");
+                first ??= tabs; Assert.Equal(first, tabs);
             }
         }
         Said();

@@ -21,6 +21,9 @@ internal static class StaffCardPlan
     internal const float Left = OwnW + MindW + KnowW + InfoW + In, W = Pad * 2 + Left + Gap + SideW;
     private const uint Ground = Olr.Bar, Panel = Olr.Lifted, Dark = Olr.Bar, Lit = Olr.Action;
 
+    // FM's words for a reputation, by its figure up to 10,000 (its ManagersPersonaReputationDataCollection: the most each word goes to). The number of the text
+    internal static int Standing(double n) { if (!(n > 0)) return -1; int[] most = { 0, 3249, 4499, 5999, 7999, 8999, 10000 }; for (int i = 1; i < most.Length; i++) if (n <= most[i]) return 27109 + i; return -1; }
+
     internal static Bx Card(StaffFacts f)
     {
         var info = new[] { ("Reputation", f.Reputation), ("Qualification", f.Badge), ("Personality", f.Personality), ("Media handling", f.Media) }.Where(i => i.Item2 != "").ToList();
@@ -28,7 +31,7 @@ internal static class StaffCardPlan
         float rows = HeadH + Math.Max(most * RowH, info.Count * 45) + 12, jobsH = jobs.Count == 0 ? 0 : HeadH + jobs.Count * RowH + 10, dutiesH = HeadH + Math.Max(1, Math.Min(areas.Count, 4)) * 24 + 12;
         // both sides end on one line
         float side = jobsH + (jobsH > 0 ? Gap : 0) + dutiesH, high = Math.Max(BannerH + Gap + rows, side); rows = high - BannerH - Gap;
-        var c = new Bx { W = W, H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel };
+        var c = new Bx { Key = "card", W = W, H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel };
         Banner(c, f);
         var t = Box(c, Pad, Pad + BannerH + Gap, Left, rows); float x = In;
         float mx = x + OwnW, kx = mx + MindW, ix = kx + KnowW;

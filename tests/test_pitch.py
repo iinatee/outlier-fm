@@ -43,6 +43,13 @@ def test_a_shared_rule_is_split_before_it_changes():
                                            458752: {'r': 0.0, 'g': 0.5, 'b': 1.0, 'a': 1.0}}
 
 
+def test_a_colour_is_never_auto():
+    """Unity can't read a word as a colour and wrote an error at every making of the match's score (72 in the 0.39.1 session)"""
+    t, ctx, sheet = _stand_in(); s = P.Inline(ctx, t)
+    s.put(20, color=(1.0, 1.0, 1.0, 1.0)); s.put(20, color=None, height=None); s.save()
+    assert P.PROPS['color'] not in [p['m_Id'] for p in sheet.saved['m_Rules'][t.refs[20]['data']['m_RuleIndex']]['m_Properties']]
+
+
 def test_the_page_of_a_tab_takes_no_size():
     """FM takes width and height off it when another tab is opened: the menus of 0.38 were their head only from then on"""
     t, ctx, _ = _stand_in(); s = P.Inline(ctx, t)

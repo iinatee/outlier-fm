@@ -83,7 +83,8 @@ class Inline:
         return {'m_ValueType': kind, 'valueIndex': len(self.st[into]) - 1}
 
     def put(self, rid, **props):
-        """names with _ for -. A float is in px, a Share in per cent, an int a plain number, text a keyword, a tuple a colour, None auto; a list is
+        """names with _ for -. A float is in px, a Share in per cent, an int a plain number, text a keyword, a tuple a colour, None auto (a colour: none of its own,
+        the sheets' stands); a list is
         a property of several values"""
         if props.get('width') is not None or props.get('height') is not None:
             if rid in _pages(self.t): raise Unexpected("the page of a tab takes no size: FM takes width and height off it when another tab is opened (matchmenus._room)")
@@ -97,6 +98,7 @@ class Inline:
         for k, v in props.items():
             pid = PROPS[{'text_align': '-unity-text-align', 'font_style': '-unity-font-style-and-weight'}.get(k, k.replace('_', '-'))]
             rule['m_Properties'] = [p for p in rule['m_Properties'] if p['m_Id'] != pid]
+            if v is None and k.endswith('color'): continue      # Unity knows no 'auto' for a colour and notes it at every making (72 times in the 0.39.1 session): the sheets' colour
             if k == 'opacity' and isinstance(v, float): self.st['floats'].append(v); rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [{'m_ValueType': 2, 'valueIndex': len(self.st['floats']) - 1}]}); continue
             rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [self._value(x) for x in (v if isinstance(v, list) else [v])]})
         return rid
