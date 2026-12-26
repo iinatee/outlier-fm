@@ -319,6 +319,13 @@ internal static class Fade
         return false;
     }
 
+    // Is this very element held or fading?
+    internal static bool Has(VisualElement el)
+    {
+        if (el != null) foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return true;
+        return false;
+    }
+
     // 0.12: a page of FM's that Outlier has parts on, held like every other screen (Page) and until done() says so too. Where
     // screens aren't held (Transitions or SmoothScreens off) it is held by the clock, cap seconds at most. False: nothing is.
     public static bool Whole(VisualElement el, Func<bool> done, float cap, float dur)
@@ -347,7 +354,7 @@ internal static class Fade
         if (!Holds || Plain(el.name)) return In(el, dur + 0.02f);
         if (Within(el) != null || !In(el, dur)) return false;
         var r = Runs[Runs.Count - 1];
-        r.Page = new PageReveal(Flow.Calm);
+        r.Page = new PageReveal(Flow.Calm) { Quick = el.name == "PortalMessagesTool" };
         r.Tables = new List<TableFill>(); r.Parts = new List<Func<bool>>();
         Pages.Add(r);
         // FM binds a screen's tables before it announces the screen

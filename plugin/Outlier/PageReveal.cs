@@ -21,6 +21,10 @@ namespace Outlier;
 //    has been still for as long as a screen without an answer waits, it is shown, whatever its tables say.
 // And a screen that asks and is answered in every frame (the Data Hub, with Outlier's own reading behind it) isn't kept to the cap.
 //
+// After 0.37.0 (Nathan 26 Dec, on 0.37: "The transition between home and messages needs to be completely fluid."): Messages is Quick. With
+// every ask answered and every row of its lists there it is shown: the still frames it was kept for after that, 30 to 45 ms at every visit, were
+// for something that never came. (The first frame of its fade is still out of sight: what was just filled is laid out in it.)
+//
 // One Look a frame, with what Flow and the page's tables say.
 internal sealed class PageReveal
 {
@@ -31,6 +35,7 @@ internal sealed class PageReveal
     public const float Cap = 0.28f, PartCap = 0.36f;
     public const float RealCap = 0.6f;       // by the clock, whatever the frames: FM can take many long ones in a row
     private const float Most = 0.7f;
+    public bool Quick;                       // whole once its tables are full and nothing is open
 
     public float Age { get; private set; }
     public string Why { get; private set; } = "";
@@ -61,6 +66,7 @@ internal sealed class PageReveal
         if (Age >= Cap) return Say("cap");
         if (_looks > IdleLooks && _idle > 0f)
         {
+            if (Quick && tables > 0 && full == tables) return Say("filled, nothing open");
             if (_quietLooks >= IdleLooks && _quiet >= QuietIdle) return Say("still");
             if (_idle >= IdleBusy) return Say("filled, FM busy");
         }

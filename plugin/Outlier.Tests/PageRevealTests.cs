@@ -159,4 +159,30 @@ public class PageRevealTests
         Assert.True(real + 0.12f <= PageReveal.RealCap + 0.121f);
         Assert.StartsWith("cap", p.Why);
     }
+
+    // his 0.37 log, Messages: 16 of 16 tables full and 0 asks open, yet kept for 30 to 45 ms after that
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void Messages_comes_as_soon_as_it_is_whole(int asks)
+    {
+        (bool, int, int, int, int) At(int k) => k < 4 ? (true, 50 + asks, 16, 9, 0) : (false, 50, 16, 16, 0);
+        PageReveal quick = new(50) { Quick = true }, plain = new(50);
+        Assert.Equal(4, Shown(quick, At));                    // the frame the last row came in
+        Assert.InRange(Shown(plain, At), 6, 7);
+        Assert.Equal("filled, nothing open", quick.Why);
+    }
+
+    // an ask still open, a list still filling, a part of Outlier's: it waits as every other page does
+    [Theory]
+    [InlineData(2, 16, 0)]
+    [InlineData(0, 15, 0)]
+    [InlineData(0, 16, 1)]
+    public void But_not_before(int open, int full, int parts)
+    {
+        (bool, int, int, int, int) At(int k) => (k % 2 == 0, 50 + open, 16, full, parts);
+        int plain = Shown(new PageReveal(50), At);
+        Assert.Equal(plain, Shown(new PageReveal(50) { Quick = true }, At));
+        Assert.True(plain > 6);
+    }
 }

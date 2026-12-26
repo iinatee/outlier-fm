@@ -80,6 +80,8 @@ public class Plugin : BasePlugin
         if (Settings.On("SmoothScreens")) Flow.Install(h);   // 0.10.17
         if (Settings.On("ContinuePanel")) ContinueCard.Install(h);
         Rail.Install(h);   // 0.10.17
+        if (Settings.On("HomeStays")) try { HomeTurn.Install(h); }   // after 0.37
+        catch (Exception e) { Out.Line("hometurn: could not install, Home is made anew each time: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("FullHeight")) try { RowFill.Install(h); }   // 0.12
         catch (Exception e) { Out.Line("rowfill: could not install, pages of tiles keep FM's rows: " + Settings.FirstLine(e.Message)); }
         try
