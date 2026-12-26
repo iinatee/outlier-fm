@@ -160,6 +160,13 @@ internal static partial class MatchGrid
 
     // ---- who stands out ------------------------------------------------------------------------------------------------------------------------------------------
 
+    // The last line of the commentary in the place where FM shows it, as FM shows it: there while FM has none
+    private static void Commented(Bx page, StageFacts f, float x, float y, float w, float h)
+    {
+        var t = Panel(page, "said", x, y, w, h); if (f.Said == "") { Nothing(t, w, h - 2, "No commentary yet"); return; }
+        if (f.SaidOn != 0) { t.Fill = f.SaidOn & 0xFFFFFF; t.FillA = 1; } ReportPlan.Fit(t, 14, h / 2 - 11.5f, w - 30, f.Said, 15, f.SaidOn != 0 ? f.SaidInk & 0xFFFFFF : Ink, true, 0);
+    }
+
     // The best first, then who leads in what, last the one who has it hardest: each named once, with why
     // without: who has a panel of his own; whole: after the match, those who went off among them
     internal static List<(NowMan M, string Why)> Standing(NowFacts n, int most, NowMan without = null, bool whole = false)

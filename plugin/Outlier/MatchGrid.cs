@@ -29,7 +29,7 @@ internal static partial class MatchGrid
     internal const float BackA = 0.90f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);
 
-    internal static readonly string[] Parts = { "ground", "hteam", "ateam", "mom", "stats", "table", "hshape", "hnet", "live", "events", "ashape", "anet", "hshots", "hheat", "advice", "best", "scores", "ashots", "aheat", "full" };
+    internal static readonly string[] Parts = { "ground", "hteam", "ateam", "mom", "stats", "table", "hshape", "hnet", "live", "events", "ashape", "anet", "hshots", "hheat", "advice", "best", "scores", "ashots", "aheat", "said", "full" };
 
     // ---- the grid -----------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -39,6 +39,14 @@ internal static partial class MatchGrid
 
     internal static float Col(float w) => (w - 2 * Side - 6 * Gap) / 7;
     private static readonly float[] Rows = { 162, 162, 192, 192 };
+    // The match page's own: it reaches from FM's bar on top down to the squad's (Nathan 26 Dec 2026, of 0.38: "I don't love the blank strip above and below"), and what it won
+    // goes to the graphs. The three columns in the middle end over the commentary, whose place is a panel of the page too: while FM shows none, the last line stands there
+    private static readonly float[] Mine = { 160, 160, 212, 212 }; internal const float SaidH = 35;
+    internal static (float X, float Y, float W, float H) On(float w, float h, float col, int row, int cols, int rows)
+    {
+        var a = At(w, h, col, row, cols, rows, Mine); if (col is >= 2 and < 5 && row + rows == Mine.Length) a.H -= SaidH + Gap; return a;
+    }
+    internal static (float X, float Y, float W, float H) SaidAt(float w, float h) { var a = At(w, h, 2, 0, 3, 4, Mine); return (a.X, a.Y + a.H - SaidH, a.W, SaidH); }
     // col and row of its upper left corner, how many of each it takes
     internal static (float X, float Y, float W, float H) At(float w, float h, float col, int row, int cols, int rows, float[] high = null)
     {
@@ -51,7 +59,7 @@ internal static partial class MatchGrid
         "ateam" => (5, 0, 2, 2), "ashape" => (5, 2, 1, 1), "anet" => (6, 2, 1, 1), "ashots" => (5, 3, 1, 1), "aheat" => (6, 3, 1, 1),
         "mom" => (2, 0, 2, 1), "stats" => (2, 1, 2, 1), "live" => (2, 2, 1, 1), "events" => (3, 2, 1, 1), "advice" => (2, 3, 1, 1), "best" => (3, 3, 1, 1), "table" => (4, 0, 1, 3), "scores" => (4, 3, 1, 1), _ => (0, 0, 7, 4)
     };
-    internal static (float X, float Y, float W, float H) Place(string key, float w, float h) { var (c, r, cs, rs) = Of(key); return At(w, h, c, r, cs, rs); }
+    internal static (float X, float Y, float W, float H) Place(string key, float w, float h) { if (key == "said") return SaidAt(w, h); var (c, r, cs, rs) = Of(key); return On(w, h, c, r, cs, rs); }
 
     // Without a league there is neither a table nor other grounds' scores: who stands out and what happened have their room
     internal static Bx Build(StageFacts f, float w, float h) { var page = new Bx { W = w, H = h }; foreach (string k in Parts) page.Add(Part(f, k, w, h)); if (Menu(f, w, h) is { } m) page.Add(m); return page; }
@@ -92,6 +100,7 @@ internal static partial class MatchGrid
             case "events": Events(page, f, x, y, w, h); break;
             case "advice": Advice(page, f, x, y, w, h); break;
             case "best": Best(page, f, x, y, w, h); break;
+            case "said": Commented(page, f, x, y, w, h); break;
             case "table": Table(page, f, x, y, w, h); break;
             default: Scores(page, f, x, y, w, h); break;
         }
@@ -125,10 +134,10 @@ internal static partial class MatchGrid
     // The live match in its own place, or over the events, the dugout and the notable players as well (Nathan 24 Dec 22:22: "Can live match be able to expand to fill the panels")
     internal static readonly string[] Under = { "events", "advice", "best" }, Beneath = { "stats", "live", "events", "advice", "best" };
     // The match stats in their own place, or down over the four under them as well
-    internal static (float X, float Y, float W, float H) StatsAt(float w, float h, float on) { var a = Place("stats", w, h); var b = At(w, h, 2, 1, 2, 3); return (a.X, a.Y, a.W, a.H + (b.H - a.H) * Eased(Math.Clamp(on, 0, 1))); }
+    internal static (float X, float Y, float W, float H) StatsAt(float w, float h, float on) { var a = Place("stats", w, h); var b = On(w, h, 2, 1, 2, 3); return (a.X, a.Y, a.W, a.H + (b.H - a.H) * Eased(Math.Clamp(on, 0, 1))); }
     internal static (float X, float Y, float W, float H) LiveAt(float w, float h, float on)
     {
-        var a = Place("live", w, h); if (on <= 0) return a; var b = At(w, h, 2, 2, 2, 2); if (on >= 1) return b; float e = Eased(on); float Of(float p, float q) => p + (q - p) * e; return (Of(a.X, b.X), Of(a.Y, b.Y), Of(a.W, b.W), Of(a.H, b.H));
+        var a = Place("live", w, h); if (on <= 0) return a; var b = On(w, h, 2, 2, 2, 2); if (on >= 1) return b; float e = Eased(on); float Of(float p, float q) => p + (q - p) * e; return (Of(a.X, b.X), Of(a.Y, b.Y), Of(a.W, b.W), Of(a.H, b.H));
     }
     // Quick off the mark and slow at the end, both ways
     internal static float Eased(float on) => 1 - (1 - on) * (1 - on) * (1 - on);

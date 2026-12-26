@@ -2,6 +2,8 @@
 with the shape of FM's templates (no game files in the repo). That the patches fit FM's own templates shows in the patch run."""
 import os, re, sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import engine
 import patches  # noqa: F401  (registers the patches in their order)
@@ -39,6 +41,23 @@ def test_a_shared_rule_is_split_before_it_changes():
     assert _values(sheet.saved, t, 30) == {131105: {'unit': 1, 'value': 80.0}}
     assert _values(sheet.saved, t, 20) == {131105: {'unit': 1, 'value': 34.0}, 131074: 'flex-start', 131085: 0.0,
                                            458752: {'r': 0.0, 'g': 0.5, 'b': 1.0, 'a': 1.0}}
+
+
+def test_the_page_of_a_tab_takes_no_size():
+    """FM takes width and height off it when another tab is opened: the menus of 0.38 were their head only from then on"""
+    t, ctx, _ = _stand_in(); s = P.Inline(ctx, t)
+    t.refs[10]['data']['m_FullTypeName'] = 'SI.UI.SwitchElement'
+    t.refs[5] = {'rid': 5, 'data': {'m_FullTypeName': 'SI.Bindable.TabGroup', 'm_Children': [{'rid': 10}]}}
+    page = t.children(10)[0]; s.put(page, flex_grow=1); s.put(page, height=None)
+    with pytest.raises(P.Unexpected): s.put(page, height=20.0)
+    s.put(30, height=20.0)
+
+
+def test_one_players_tweaks_are_given_every_name_fm_asks_for():
+    """without isgoalkeeper FM answers nothing at all (0.38: a player picked, and no tweaks)"""
+    code = open(os.path.join(os.path.dirname(P.__file__), 'matchmenus.py'), encoding='utf-8').read()
+    man = code[code.index('def tweak_man'):code.index('def tweak_player')]
+    assert "('isgoalkeeper', 'person.IsGoalkeeper')" in man and man.index("('person',") < man.index("('isgoalkeeper',")
 
 
 def test_a_second_element_keeps_the_values_written_into_the_first():

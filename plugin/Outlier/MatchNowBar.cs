@@ -159,6 +159,9 @@ internal static partial class MatchNow
     {
         var el = p.Root.Q("FooterContainer", (string)null); f.Squad = el?.Q("BindingExpect_SquadOverview", (string)null); if (el == null || f.El?.Pointer == el.Pointer && f.El.panel != null) return;
         f.Undo(); f.Kept.Clear(); f.El = el; f.Undo = () => { };
+        // FM's foot begins over the squad bar, where our page goes on: a press there is the page's. Nothing of FM's down to the squad bar can be pressed
+        void Through(VisualElement e, int deep) { if (deep > 12 || e.name is "SIVisible_StartedAndManaging" or "SIVisible_IsPastMatch") return; e.pickingMode = PickingMode.Ignore; for (int i = 0; i < e.hierarchy.childCount; i++) Through(e.hierarchy[i], deep + 1); }
+        Through(el, 0);
         void Listen<T>(Action<T> what, VisualElement on = null) where T : UnityEngine.UIElements.EventBase<T>, new()
         {
             Action<T> safe = e => { if (_p != p || p.Foot != f) return; try { what(e); } catch (Exception x) { f.Held = false; Note("the squad bar: " + Hover.FirstLine(x.Message)); } };

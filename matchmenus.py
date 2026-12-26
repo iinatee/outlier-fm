@@ -115,6 +115,15 @@ def _panel(t, ink, box, wide, high):
     ink.put(_only(t.named('TabsContent'), 'content'), background_color=CLEAR, max_height=2000.0)
 
 
+def _room(t, b, ink, tab, wide, high):
+    """what a tab holds, in a box of its own that has the size. Never on the tab itself: when another is opened, FM puts the one that is left in
+    place with a size of its own and then takes width and height off it (TabGroup.RemoveClosingTab), so on return it had none and the menu was
+    its head only (Nathan's 0.38: "Clearly doesn't work")"""
+    kids = list(t.children(tab)); box = b.box(tab, name='OlrTabRoom'); ink.put(box, width=wide, height=high, flex_grow=0, flex_shrink=0)
+    for k in kids: _move(t, k, box)
+    ink.put(tab, flex_grow=0, **_pad(0)); return box
+
+
 def _band(b, ink, box, words, left, top, wide, high):
     """the heading of a column, as a bar over it"""
     bar = b.box(box, name='OlrBandOfMenu'); ink.put(bar, position='absolute', left=left, top=top, width=wide, height=high, background_color=PANE, border_bottom_width=1.0, border_bottom_color=SEAM)
@@ -135,12 +144,12 @@ def shouts(ctx):
     box = _only((r for r in t.refs if _kind(t, r) == 'ComponentElement'), 'panel'); own = [x['data'] for x in t.R if 'BindingVariablesComponent/' in x['type']['class']]
     v = _only(own, 'names')['ValueVariables']; new = copy.deepcopy(v[0]); new['m_name'] = 'olrshout'; new['m_scopeValue']['m_serializedData'] = 'Int|-1|'; v.append(new)
     _panel(t, ink, box, z['wide'], None); _tabs(t, b, ink, 'SHOUTS', z['head'])
-    team, old = _only(t.named('TeamTabContent'), 'team'), _only(t.named('TeamTweaksList'), 'shouts'); row = _data(t, old)['RowTemplate']['m_AssetGUID']; _cut(t, old); ink.put(team, width=wide, height=high, flex_grow=0)
+    team, old = _only(t.named('TeamTabContent'), 'team'), _only(t.named('TeamTweaksList'), 'shouts'); row = _data(t, old)['RowTemplate']['m_AssetGUID']; _cut(t, old); team = _room(t, b, ink, team, wide, high)
     _line(b, ink, team, wide / 2 - 0.5, 0.0, 1.0, high)
     for k in (1, 2): _line(b, ink, team, 0.0, k * z['cell'] - 1.0, wide, 1.0)
     ink.put(_list(ctx, t, team, b._id(), 'tactic.TouchlineShouts', (None, row), 'OlrShouts'), position='absolute', left=0.0, top=0.0, width=wide, height=high, flex_direction='row', flex_wrap='wrap', align_items='flex-start')
     # single players: all eleven in view, what can be said to them beside them instead of under the list, which it left three rows
-    one = _only(t.named('IndividualTabContent'), 'individual'); ink.put(one, width=wide, height=z['one'], flex_grow=0, **_pad(0))
+    one = _only(t.named('IndividualTabContent'), 'individual'); _room(t, b, ink, one, wide, z['one'])
     table, acts = _only(t.named('InMatchTable'), 'players'), _only(t.named('ShoutActionsAvailable'), 'what can be said'); both = _parent(t, table)
     groups = _only(t.named('shout-group-pills'), 'groups')
     line = b.box(both, 'row-direction-normal', name='OlrShoutPlayers'); ink.put(line, flex_grow=1, flex_basis=0.0, align_items='stretch', min_height=0.0)
@@ -209,7 +218,10 @@ def tweak_man(ctx):
     # before tweak_player, which takes the list out of his row
     z = TWEAKS; src = 'TacticalTweakPlayerRow'; plain = Tree(ctx.objs[src]); kids = [x['data'] for x in plain.R if 'BindingExpectComponent/' in x['type']['class']]
     p = Parts(ctx, MAN_TWEAKS[0], empty=True, start=UID + 90000); root, seen = _says(p, 'slot.Index', 'expandedplayer', ['hoveredtweak'], _only(kids, 'names')['Parameters'])
-    like = p.tree(TWEAK_LIST); own = p.whole(seen, TWEAK_LIST, _only((r for r in like.refs if _kind(like, r) == 'StreamedObjectList'), 'tweaks'), width=z['wide'] - 2 - z['men'], height=man_high(), flex_grow=0, background_color=WELL)
+    like = p.tree(TWEAK_LIST)
+    # the names FM's row of him gives its list. Without isgoalkeeper FM answers nothing at all: its list of one player's tweaks asks for it (StaticDataRequestHandler)
+    names = p.names(seen, ('person', 'slot.Person'), ('isgoalkeeper', 'person.IsGoalkeeper'), ('teamselectionindex', 'slot.Index'), ('inpossession', 'const.True'))
+    own = p.whole(names, TWEAK_LIST, _only((r for r in like.refs if _kind(like, r) == 'StreamedObjectList'), 'tweaks'), width=z['wide'] - 2 - z['men'], height=man_high(), flex_grow=0, background_color=(*WELL[:3], 1.0))
     d = _data(p.t, own); d['name'] = 'OlrManTweaks'; d['Binding']['m_direct']['Path']['m_path'] = 'data.TacticalTweakIndividualOptions'; d['RowTemplate']['m_AssetGUID'] = MAN_ROW
     for k, v in (('RowParamName', 'tweak'), ('FixedElementSize', z['row']), ('NumPreviewElements', 5)): d[k] = v; d[k + '_UxmlAttributeFlags'] = 1
     p.save(); return True
@@ -247,13 +259,13 @@ def tweaks(ctx):
     for n in ('TeamTabCount', 'IndividualTabCount'): ink.put(_only(t.named(n), n), width=18.0, height=18.0, max_width=18.0, max_height=18.0, font_size=12.0, margin_left=6.0, **_round(9.0))
     reset = _only(t.named('reset-dropdown'), 'reset'); ink.put(_only(t.named('ResetEnabled'), 'reset'), position='absolute', left=90.0, top=7.0, width=95.0, flex_grow=0, justify_content='center', align_items='flex-start')
     ink.put(_parent(t, reset), width=95.0, flex_grow=0, margin_left=None); ink.put(reset, height=27.0, min_width=0.0, width=95.0, flex_grow=0, justify_content='space-between', align_items='center', **_pad(0, 10)); ink.put(_only(t.named('reset-label'), 'reset'), font_size=14.0)
-    team, old = _only(t.named('TeamTabContent'), 'team'), _only(t.named('TeamTweaksList'), 'tweaks'); guid = _data(t, old)['RowTemplate']['m_AssetGUID']; _cut(t, old); ink.put(team, width=wide, height=rows, flex_grow=0)
+    team, old = _only(t.named('TeamTabContent'), 'team'), _only(t.named('TeamTweaksList'), 'tweaks'); guid = _data(t, old)['RowTemplate']['m_AssetGUID']; _cut(t, old); team = _room(t, b, ink, team, wide, rows)
     for g, (name, _) in enumerate(GROUPS):
         _band(b, ink, team, name, _left(g), 0.0, z['columns'][g] + 2.0, z['name'] - 3.0)
         if g: _line(b, ink, team, _left(g) - 1.0, 0.0, 1.0, rows)
     ink.put(_list(ctx, t, team, b._id(), 'data.TacticalTweakTeamOptions', (None, guid), 'OlrTweaks', 'tweak'), position='absolute', left=0.0, top=0.0, right=0.0, height=rows)
     # single players: who, then his
-    alone, players = _only(t.named('IndividualTabContent'), 'individual'), _only(t.named('IndividualPlayersList'), 'players'); ink.put(alone, width=wide, height=men, flex_grow=0)
+    alone, players = _only(t.named('IndividualTabContent'), 'individual'), _only(t.named('IndividualPlayersList'), 'players'); alone = _room(t, b, ink, alone, wide, men)
     ink.put(players, position='absolute', left=0.0, top=z['name'] - 3.0, width=z['men'] - 1.0, height=men - z['name'] + 3.0, flex_grow=0)
     _band(b, ink, alone, 'Players', 0.0, 0.0, z['men'], z['name'] - 3.0); _band(b, ink, alone, 'Tweaks for this player', z['men'], 0.0, wide - z['men'], z['name'] - 3.0); _line(b, ink, alone, z['men'] - 1.0, 0.0, 1.0, men)
     r = b.words(alone, 'Pick a player first.', SOFT); ink.put(r, font_size=13.0, position='absolute', left=z['men'] + 12.0, top=z['name'] + 6.0, **PLAIN)
@@ -261,7 +273,9 @@ def tweaks(ctx):
     size = z['columns'][2] - 22.0
     for tab, path, left, top in ((team, 'data.TacticalTweakTeamOptions', _left(2) + 9.0, rows - z['says'] - 9.0), (alone, 'data.TacticalTweakIndividualOptions', z['men'] + (wide - z['men'] - size) / 2, men - z['says'] - 10.0)):
         pane = b.box(tab, name='OlrTweakPane'); ink.put(pane, position='absolute', left=left, width=size, top=top, height=z['says'], background_color=PANE, overflow='hidden', **_edge(1.0, LINE), **_round(6.0)); _set(t, pane, pickingMode=1)
-        _hint(b, ink, pane, 'Point at a tweak to see what it does.'); within = b.names(pane, name='OlrTeamTweak', isteamtweak='const.True') if tab == team else pane
-        if within != pane: ink.put(within, position='absolute', left=0.0, top=0.0, right=0.0, bottom=0.0)
-        ink.put(_list(ctx, t, within, b._id(), path, TWEAK_SAYS, 'OlrTweaksAgain', 'tweak'), position='absolute', left=0.0, top=0.0, right=0.0, bottom=0.0)
+        _hint(b, ink, pane, 'Point at a tweak to see what it does.')
+        # one player's: those of outfield players and of goalkeepers, one over the other (most are in both and say the same)
+        for n, asks in enumerate(({'isteamtweak': 'const.True'},) if path.endswith('TeamOptions') else ({'isgoalkeeper': 'const.False'}, {'isgoalkeeper': 'const.True'})):
+            within = b.names(pane, name=f'OlrTweakNames{n}', **asks); ink.put(within, position='absolute', left=0.0, top=0.0, right=0.0, bottom=0.0); _set(t, within, pickingMode=1)
+            ink.put(_list(ctx, t, within, b._id(), path, TWEAK_SAYS, 'OlrTweaksAgain', 'tweak'), position='absolute', left=0.0, top=0.0, right=0.0, bottom=0.0)
     ink.save(); t.save(); return True

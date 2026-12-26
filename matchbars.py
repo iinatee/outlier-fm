@@ -388,18 +388,17 @@ def _only_named(t, rid, alias): return any((t.refs[r]['data'].get('m_TemplateAli
 SAID = 950.0                                               # the commentary, in the middle of the screen (v7, drawings 1 and 2)
 
 
-@patch(MATCH, "Match > Commentary: dark, in the middle, with the club's colour at its left end")
+@patch(MATCH, "Match > Commentary: in the middle, all of it in the club's colour")
 def commentary(ctx):
     t = _open(ctx, 'MatchCommentaryBar'); b = Build(ctx, t); b.uid = UID + 800; ink = Inline(ctx, t)
     bar = _only(t.named('CommentaryBar'), 'bar'); setter = _parent(t, bar); text = t.children(bar)[0]; seen = _parent(t, setter)
     if _kind(t, setter) != 'SIStyleSetter' or _kind(t, text) != 'SIText': raise Unexpected('bar put together differently')
-    # FM's function colours the first thing in its element: the thin edge
+    # The whole bar in the colour of the club it is about and the words in that club's second one, as FM has them, both given by its function (Nathan 26 Dec 2026, of 0.38:
+    # "Commentary team colours should be more prevalent"; to 0.38 only a thin edge at the left had it). One plain colour, never stripes
     frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 5.0, align_self='center', width=SAID)
-    _move(t, setter, frame); ink.put(setter, flex_grow=0, flex_shrink=0, width=6.0, height=None, align_self='stretch')
-    edge = b.box(setter, name='OlrCommentaryEdge', at=0); ink.put(edge, flex_grow=1, width=6.0)
-    _move(t, text, frame); _cut(t, bar)
-    _swap(t, text, ['fm-club-secondary-color', 'tifo-text-neutral-black', 'height-34px'], ['white'])
-    ink.put(text, font_size=15.0, text_align='middle-center', flex_grow=1, flex_shrink=1, height=None, align_self='stretch', margin_right=6.0)
+    _move(t, setter, frame); ink.put(setter, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, height=None, align_self='stretch')
+    ink.put(bar, flex_grow=1, align_items='stretch', justify_content='center', **_gap(), **_pad(0, 14))
+    _swap(t, text, ['tifo-text-neutral-black', 'height-34px'], ['body-lg-strong']); ink.put(text, font_size=15.0, text_align='middle-center', flex_grow=1, flex_shrink=1, height=None, align_self='stretch', **_gap())
     ink.save(); t.save(); return True
 
 
