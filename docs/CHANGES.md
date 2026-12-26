@@ -2,6 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: picking a player, after the test of 0.36 (NOT YET SEEN IN GAME)
+
+Nathan on 0.36: "Sorts by player data score, not position data score (?)". The scores shown were right, for the position being picked; the order was FM's by appearances, as ours was never put in.
+- **Cause** (`PickList.cs`): FM empties the list's own figures (`m_sortData`) in the moment it has sorted, so there was nothing for the scores to replace. The part that compares the players (`m_sortComparer`) keeps them: the scores go in there now, and FM sorts once more.
+- Every way out of the sorting now has a line in the log ("picklist: not by data score: ..."), and the line for a sorted list gives the first eight scores in FM's order.
+
 ## 25 Dec 2026: players who can't play, Instant Result, Load Game (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the players with an option to auto-pick each position. Same for instant result & load game." Drawn (Fm Skin/screens/fm-windows/v1), "Build all as drawn".

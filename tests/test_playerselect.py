@@ -59,6 +59,8 @@ def test_fm_makes_no_round_buttons():
 def test_the_data_score_can_be_sorted_by():
     # FM needs a figure of its own for each player; the plugin puts the scores in its place
     assert "m_sortBinding={'m_path': 'binding.Player.Appearances'}" in CODE and "m_sortingDisabled" not in CODE and 'PostSortingDataChanged()' in SHARP
+    # the list's own m_sortData is emptied once FM has sorted; what compares the players keeps its figures (0.36 read the first and never sorted)
+    assert '_table.m_sortComparer?.data' in SHARP and '_table.m_sortData' not in SHARP
 
 
 def test_the_plugin_part_can_be_switched_off():
