@@ -15,6 +15,7 @@ namespace Outlier;
 //  * A tab that is left isn't hidden but stands beside the screen at its own size, as the Data Hub's parts do (HubKeep.cs): hidden, FM's table would lose its size and
 //    make its rows again, and all of it would be laid out anew. What is ours over the tab goes and comes with it, in the same frame.
 //  * One group of tabs at a time, and only the one it was given (Hold); all of it is taken back with the page (Release).
+//  * Staff > Responsibilities is kept the same way (StaffDuties, after 0.36: "jumpy between windows").
 // [Views] KeepTabs. Log: "tabkeep:".
 internal static class TabKeep
 {
@@ -82,7 +83,7 @@ internal static class TabKeep
                 if (w > 100 && h > 100) { Stand(left, true, w, h); Kept[__state] = left; }
             }
             if (__state < 0 && !back) return;
-            Look(); MatchSmooth.From($"tab {__state} to {open} of Tactics, {(back ? "as it was left" : "made")}"); _turned?.Invoke();
+            Look(); MatchSmooth.From($"tab {__state} to {open}, {(back ? "as it was left" : "made")}"); _turned?.Invoke();
         }
         catch (Exception e) { Fault(e); }
     }

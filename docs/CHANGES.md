@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
+
+Nathan on 0.36: "Changes don't take immediate affect." (43 at the top right, 44 in the row and the heading) and "Better, jumpy between windows. Counts in the top right are close to the upper bar".
+
+- **Changes show at once** (`StaffDuties.cs`). FM doesn't tell an open question that a responsibility has moved, so the page kept the old holder, and pressing Change on it again found nothing. After every click that can have changed something (FM's list, Undo to Confirm, You and Staff, the buttons for a whole group) the old answers are let go of and all is asked again. What is shown stays until the new answers are whole, and only what is different is drawn again.
+- **No jump between Overview and Delegation**: FM made each tab anew at every switch. Both are kept as they are left (`TabKeep.cs`, as Tactics in a match). The list at the left is 344 wide in both, and Undo to Confirm always have their room at the lower right: they used to come with the choice of a person and push the page up.
+- **Another area in Delegation** starts at its top, and its groups come into sight once they stand in their columns with their words in (0.8 s at most).
+- **8 more above the row of tabs**, with the counts and Advice and Reports in it.
+- A name FM draws in one line no longer has room for two: its width is measured in FM's own letters.
+- Log: "staffduties: changed: you had 44, now 43 ...", "tabkeep:". Off: `[Views] StaffDuties`; the kept tabs alone: `[Views] KeepTabs`.
+
 ## 26 Dec 2026: picking a player, after the test of 0.36 (NOT YET SEEN IN GAME)
 
 Nathan on 0.36: "Sorts by player data score, not position data score (?)". The scores shown were right, for the position being picked; the order was FM's by appearances, as ours was never put in.

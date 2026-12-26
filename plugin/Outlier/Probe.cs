@@ -158,7 +158,7 @@ internal static class Probe
     }
 
     private static readonly Action<float> BFade = t => Fade.Between(), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(t), BHover = t => Hover.Between(t),
-        BDay = t => MatchDay.Between(t), BTip = t => Tip.Between(t), BStart = t => StartScreen.Between(t), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen();
+        BDay = t => MatchDay.Between(t), BTip = t => Tip.Between(t), BStart = t => StartScreen.Between(t), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen();
 
     // After 0.33: a frame between two beats (Beat). What is moving goes on, so that it is as smooth as the monitor allows; everything else waits
     // for the beat. Each asks nothing of the game while nothing of its own moves.
@@ -180,6 +180,7 @@ internal static class Probe
         if (StartScreen.Moving) Run("startscreen", BStart, t);
         if (Loader.Moving) Run("loader", PLoader, t);
         if (MatchMode.Live) Run("matchnow", BPress, t); else if (HubKeep.Listens) Run("sections", BWheel, t);
+        if (StaffDuties.Listens) Run("staffduties", BDuties, t);
         if (MatchMode.Live) MatchMode.Frame(Time.unscaledDeltaTime, _lastPluginMs, _frameMs, TopNow);
         _lastPluginMs = _frameMs;
         PrevParts.Clear(); PrevParts.AddRange(FrameParts);
