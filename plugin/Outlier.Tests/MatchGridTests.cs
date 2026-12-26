@@ -226,9 +226,9 @@ public class MatchGridTests
             foreach (var (key, name) in MatchGrid.Views) foreach (int no in new[] { 0, 9 })
             {
                 var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var tabs = At(MatchGrids.Wide(f, home, key, 638, h), 0, 0).Where(p => p.Item1.Do?.StartsWith("wide:") == true).Select(p => (p.Item1.Do, p.Item2, p.Item3, p.Item1.W, p.Item1.H)).ToList();
-                // the four kinds at the foot, the one way out at the top right
-                Assert.Equal(5, tabs.Count); var top = Assert.Single(tabs, t => t.Item3 < 50); Check(top.Item1 == $"wide:{side}:" && top.Item2 > 638 - 40 && top.Item2 + top.Item4 < 638, $"{side} {name}: no way out at the top right");
-                foreach (var t in tabs) Check(t == top || t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
+                // the four kinds and the one way out, side by side at the foot
+                Assert.Equal(5, tabs.Count); var x = Assert.Single(tabs, t => t.Item1 == $"wide:{side}:"); Check(x.Item2 + x.Item4 is > 630 and <= 638 && tabs.All(t => t == x || t.Item2 + t.Item4 <= x.Item2 + 0.5f), $"{side} {name}: the way out isn't right of the tabs");
+                foreach (var t in tabs) Check(t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
             }
         }
         Said();
