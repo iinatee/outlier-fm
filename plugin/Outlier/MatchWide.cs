@@ -50,16 +50,18 @@ internal static class MatchWide
 
     // The four kinds, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (Nathan 24 Dec 2026
     // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves.
-    // The way out is a press on any empty part, or the X at the top right (Nathan 26 Dec, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph
-    // also close? Would remove the need for two Xs")
+    // The way out is a press on any empty part (Nathan 26 Dec, on 0.36.0), or the one X beside them (on 0.37.0: "The X should go at the bottom along with the navigation
+    // panels."; 0.36 had two, 0.37 the one at the top right)
     private static void Tabs(Bx t, string on, string side, float y, float iw)
     {
-        float tw = MathF.Floor(iw / Views.Length); Hr(t, 0, y, iw);
+        const float shut = 46; float tw = MathF.Floor((iw - shut) / Views.Length); Hr(t, 0, y, iw);
         for (int i = 0; i < Views.Length; i++)
         {
             var (k, n) = Views[i]; bool lit = k == on; float w = Wide(n, 14) + 6; var b = t.Add(new Bx { X = i * tw, Y = y, W = tw, H = Bar, Do = "wide:" + side + k });
             if (lit) b.Add(new Bx { X = R((tw - w) / 2) - 8, W = w + 16, H = 2, Fill = 0x9CC3EE }); T(b, 0, 9.5f, tw, n, 14, lit ? White : Soft, lit, 0);
         }
+        var c = t.Add(new Bx { Key = "shut", X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side, TipTitle = "Close", Tip = new() }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = Olr.Rule });
+        c.Add(new Bx { X = 18, Y = 14, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, White, 1, 1.7f); p.Line(1, 10, 10, 1, White, 1, 1.7f); } });
     }
 
     private static double Sum(IEnumerable<NowMan> l, int at) => l.Where(m => m.V[at] > 0).Sum(m => m.V[at]);
@@ -82,13 +84,11 @@ internal static class MatchWide
         };
         if (man != null && (man.On > 0 || man.Off > 0) && on != "heat") fact += (fact != "" ? ", " : "") + (man.On > 0 ? $"on {man.On}'" : $"off {man.Off}'");
         // a long name gives way to the figures, never the other way round
-        float end = iw - 32 - 8;
+        float end = iw - Pad;
         float room = end - x - phases - (fact != "" ? Wide(fact, 13.5f) + 18 : 0) - Tail; var (who, z) = HomePlan.Name(man != null ? new Named { Name = man.P.Name, Brief = man.Says } : s.Team, room, 19); 
         float said = Math.Min(room, HomePlan.Slim(who, z)); Block(t, f, home, 58, Head, 30, iw * 0.62f); HomePlan.Big(t, x, mid - z * 0.7f, room, who, z); x += said + 24;
         if (fact != "") T(t, x, mid - 9.5f, end - x, fact, 13.5f, White);
-        // the way out, at the top right (Nathan 25 Dec 2026, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph."), where the side panels have theirs
-        var shut = t.Add(new Bx { Key = "shut", X = iw - 32, Y = R(mid - 12.5f), W = 25, H = 25, Do = "wide:" + side, Lit = true, Round = 4, TipTitle = "Close", Tip = new() }); shut.Add(new Bx { X = 7, Y = 7, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, White, 1, 1.7f); p.Line(1, 10, 10, 1, White, 1, 1.7f); } });
-        if (on != "heat") return; float r = end - 4;
+        if (on != "heat") return; float r = end;
         for (int i = 2; i >= 0; i--) { float w = Room(Phases[i], 13); r -= w; var b = t.Add(new Bx { X = r, Y = mid - 13, W = w, H = 26, Do = i == phase ? "side" : "phase:" + side + i }); T(b, 0, 3.5f, w, Phases[i], 13, i == phase ? White : Ink, i == phase); if (i == phase) b.Add(new Bx { Y = 21, W = w, H = 2, Fill = White }); r -= 16; }
     }
 

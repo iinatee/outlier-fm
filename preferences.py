@@ -16,11 +16,12 @@ from staffduties import Both, dress, one, put
 from tactics import EVEN, inset, outset
 from tacticsetup import FACE, PLAIN
 
-GAP, ACROSS, HEAD, ROW, HELP = 18.0, 36.0, 30.0, 38.0, 34.0     # between groups, one under the other and side by side; a heading; a row, at least; the line at the foot
+GAP, ACROSS, HEAD, ROW, HELP = 18.0, 36.0, 34.0, 38.0, 34.0     # between groups, one under the other and side by side; a heading; a row, at least; the line at the foot
 CONTROL, STEP = 264.0, 30.0                            # a list or a slider; as high as FM's joined buttons
+TITLE = 18.0                                            # a group's heading
 SWITCH_WIDE = 56.0                                      # FM pushes the knob over by half of what it stands in, so that must have a width of its own; FM keeps 4 free beside it
 LIST, ITEM = 206.0, 38.0                               # the sections at the left of Detailed; one of them
-LINE, UNDER = (0.890, 0.910, 0.933, 0.08), (0.890, 0.910, 0.933, 0.2)      # between rows, and under a heading, on every theme
+LINE, UNDER, NONE = (0.890, 0.910, 0.933, 0.08), (0.890, 0.910, 0.933, 0.35), (0.0, 0.0, 0.0, 0.0)      # between rows, and under a heading, on every theme
 NAME, ABOUT = ['heading-xsmall-14px', 'global-text-primary', 'olr-pref-name'], ['body-sm', 'global-text-secondary', 'olr-pref-about']
 ON_OFF = 'inputs-switch-toggle-large-default-switch-true--type-default'
 SWITCH = ('inputs-switch-toggle-large-default', '68f9bfa114e37474eba68863df4f2126', -735318845)     # FM's switch: its template, guid, and what is bound in it
@@ -51,11 +52,16 @@ def texts(p, parent): return [r for r in p.t.children(parent) if _kind(p.t, r) =
 def top(p): return p.t.children(p.root)[0]
 
 
-def line_over(**style): return dict(border_top_width=1.0, border_top_color=LINE, **style)
+# what the plugin lights under the mouse (PrefHelp.cs): a row, with room at both sides of its words for that, and a bar at its left
+IN, LIT, OUT = 8.0, 2.0, dict(margin_left=-10.0, margin_right=-8.0)
+SETTING = 'olr-pref-row'
+
+
+def line_over(**style): return dict(border_top_width=1.0, border_top_color=LINE, border_left_width=LIT, border_left_color=NONE, background_color=NONE, **style)
 
 
 def row(p, rid, **style):
-    dress(p, rid, [], **{**line_over(flex_direction='row', align_items='center', justify_content='space-between', min_height=ROW, flex_shrink=0, align_self='stretch'), **outset(), **inset(3.0, 0.0), **style})
+    dress(p, rid, [SETTING], **{**line_over(flex_direction='row', align_items='center', justify_content='space-between', min_height=ROW, flex_shrink=0, align_self='stretch', width=None), **outset(**OUT), **inset(3.0, IN), **style})
     return rid
 
 
@@ -82,7 +88,8 @@ def control(p, box, width=CONTROL, **style):
 
 def stack(p, rid, **style):
     """a row of which FM has more than one part, or none when a setting is not there: what is in it lays itself out"""
-    p.style.put(rid, **{**line_over(flex_shrink=0, align_self='stretch', justify_content='center', min_height=ROW), **outset(), 'padding_top': 3.0, 'padding_bottom': 3.0, **style}); return rid
+    p.style.put(rid, **{**line_over(flex_shrink=0, align_self='stretch', justify_content='center', min_height=ROW, width=None), **outset(**OUT), **inset(3.0, IN), **style})
+    d = p.t.refs[rid]['data']; d['m_Classes'] = [*(d.get('m_Classes') or []), SETTING]; return rid
 
 
 def joined(p, bar, height=STEP, least=255.0):
@@ -99,9 +106,9 @@ def joined(p, bar, height=STEP, least=255.0):
 
 def heading(p, box, head):
     """a box's heading, first in it. head: FM's own words for it, or ours"""
-    bar = p.box(box, 'OlrPrefHead', height=HEAD, flex_shrink=0, flex_direction='row', align_items='center', border_bottom_width=1.0, border_bottom_color=UNDER, **inset(0.0)); _move(p.t, bar, box, 0)
-    if isinstance(head, str): return put(p, p.words(bar, head, FACE + ['olr-su-word'], **PLAIN), TextCase=1)
-    _move(p.t, head, bar); put(p, head, TextCase=1); return dress(p, head, FACE + ['olr-su-word'], **{**outset(), **PLAIN})
+    bar = p.box(box, 'OlrPrefHead', height=HEAD, flex_shrink=0, flex_direction='row', align_items='center', border_bottom_width=2.0, border_bottom_color=UNDER, **inset(0.0)); _move(p.t, bar, box, 0)
+    if isinstance(head, str): return put(p, p.words(bar, head, FACE + ['olr-su-word'], font_size=TITLE, **PLAIN), TextCase=1)
+    _move(p.t, head, bar); put(p, head, TextCase=1); return dress(p, head, FACE + ['olr-su-word'], font_size=TITLE, **{**outset(), **PLAIN})
 
 
 def panel(p, rid, head, **style):
@@ -123,7 +130,7 @@ def new_panel(p, parent, head, rows, **style):
 
 def two(p, parent):
     """two columns, equally wide; every box in them has room for a line under it"""
-    both = p.box(parent, 'OlrPrefColumns', flex_direction='row', align_items='flex-start', align_self='stretch', flex_shrink=0, padding_right=4.0)      # 4: a switch reaches that far (beside_list)
+    both = p.box(parent, 'OlrPrefColumns', flex_direction='row', align_items='flex-start', align_self='stretch', flex_shrink=0, padding_left=10.0, padding_right=8.0)      # a lit row reaches that far
     return [p.box(both, 'OlrPrefColumn', align_items='stretch', margin_right=side, **EVEN) for side in (ACROSS, 0.0)]
 
 
@@ -285,8 +292,8 @@ def list_items(ctx):
     """the chosen value is drawn with the list's own item, and FM's items begin 4, 8 or 16 in: "High" stood further in than "English"."""
     done = []
     for name in ('GraphicsQuality', 'FrameRate', 'MeshDetail', 'ShadowQuality', 'TextureQuality', 'MSAAQuality', 'CrowdQuality', 'RadiantGI', 'ResolutionValuePair'):
-        p = Both(ctx, name + 'DropdownRow', start=next(starts)); hold = only(p, top(p)); p.style.put(hold, padding_left=4.0); words = p.t.children(hold)[0]; p.style.put(words, padding_left=0.0, margin_left=0.0)
-        if name == 'ResolutionValuePair': best, text = p.t.children(words); p.style.put(best, margin_left=0.0, margin_right=0.0); p.style.put(only(p, best), margin_right=6.0); p.style.put(text, margin_left=0.0)
+        p = Both(ctx, name + 'DropdownRow', start=next(starts)); p.style.put(top(p), padding_left=0.0); hold = only(p, top(p)); p.style.put(hold, padding_left=4.0); words = p.t.children(hold)[0]; p.style.put(words, padding_left=0.0, margin_left=0.0)
+        if name == 'ResolutionValuePair': best, text = p.t.children(words); p.style.put(best, margin_left=0.0, margin_right=0.0); p.style.put(only(p, best), margin_right=2.0); p.style.put(text, margin_left=0.0)
         done.append(p)
     for p in done: p.save()
     return f'{len(done)} lists'
@@ -515,7 +522,7 @@ def highlights(p):
         when, *speeds = t.children(only(p, part)); dress(p, only(p, part), [], align_items='stretch'); p.style.put(when, margin_top=8.0, margin_bottom=4.0); word(p, only(p, when))
         for s in speeds:
             words, slide = t.children(s); name, value = t.children(words); row(p, s); _move(t, name, s, 0); _move(t, value, s); p.empty(s, [words])
-            dress(p, name, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); p.style.put(slide, width=150.0, flex_shrink=0, align_self='center')
+            dress(p, name, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **{**EVEN, 'flex_grow': 2}); p.style.put(slide, width=None, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=80.0, align_self='center')
             dress(p, value, ['body-md-strong', 'global-text-primary'], width=44.0, flex_shrink=0, text_align='middle-right', **outset(), **inset(0.0))
 
 
@@ -551,13 +558,21 @@ def colour_blind(p):
     for r in shown: p.style.put(r, margin_top=8.0, margin_bottom=8.0, flex_shrink=0)
 
 
+# In a narrow place too: the settings during a match have this row in a third of a window (Nathan 26 Dec 2026, on 0.37: "Mid match menus are still broken")
+@prefs('WindowModePreferences')
+def match_window(p):
+    """Mode, in a match"""
+    box = top(p); dress(p, box, [], flex_direction='row', align_items='center', **outset(), **inset(0.0)); name, buttons = p.t.children(box); word(p, name); p.style.put(name, margin_right=16.0, **EVEN)
+    bar(p, buttons, one(p, 'Mode-Buttons'))
+
+
 # ---------------------------------------------------------------- Quick
 @prefs('QuickPreferencesBlockFM')
 def quick(p):
     """Quick"""
-    t = p.t; page = _parent(t, one(p, 'DisplaySection')); left, scroll = t.children(page); dress(p, page, [], flex_direction='row', align_items='stretch', **EVEN)
+    t = p.t; page = _parent(t, one(p, 'DisplaySection')); left, scroll = t.children(page); dress(p, page, [], flex_direction='row', align_items='stretch', padding_left=10.0, **EVEN)
     size = one(p, 'Screenresolution'); stacks = [r for r in t.children(one(p, 'VisualElement')) if _kind(t, r) == 'SIVisible']; mode, info, letters = stacks
-    side = p.box(page, 'OlrPrefSide', align_items='stretch', margin_right=ACROSS, **EVEN); _move(t, side, page, 0)
+    side = p.box(page, 'OlrPrefSide', align_items='stretch', margin_right=ACROSS - 10.0, **EVEN); _move(t, side, page, 0)
     # Display
     box = new_panel(p, side, one(p, 'Display'), [size, *stacks]); row(p, size); name, field = t.children(size); words = p.box(size, 'OlrPrefSays'); _move(t, words, size, 0); _move(t, name, words); says(p, words); control(p, field, CONTROL)
     for r in stacks: stack(p, r, flex_grow=0, width=None)
@@ -569,7 +584,7 @@ def quick(p):
     row(p, lines[0]); word(p, name); control(p, field); power = t.children(lines[1]); row(p, lines[1]); dress(p, power[0], NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); capability(p, power[1])
     new_panel(p, side, 'Graphics', lines); p.empty(page, [left])
     # the right side: FM's scroll stays, for a window with less room
-    dress(p, scroll, [], width=None, **EVEN); dress(p, one(p, 'Right-side'), [], overflow='visible', flex_grow=1)
+    dress(p, scroll, [], width=None, **EVEN); dress(p, one(p, 'Right-side'), [], overflow='visible', flex_grow=1, padding_left=10.0, padding_right=8.0)
     formats, saving, audio = by_name(p, 'Formats', 'Saving-and-loading', 'Audio')
     for r in (formats, saving): p.empty(r, _instances_in(p, r, 'layout-divider-solid-horizontal'))
     inner = only(p, formats); head, *lists = t.children(inner); plain(p, inner); p.style.put(inner, width=None); panel(p, inner, head); plain(p, formats); p.style.put(formats, flex_shrink=0)
@@ -716,9 +731,9 @@ def third_party(p):
 
 def chapter(p, page, name, first=False):
     """a section of All Preferences: its name over what is in it, as in the section itself"""
-    line = p.box(page, 'OlrPrefChapter', flex_direction='row', align_items='center', align_self='stretch', flex_shrink=0, height=34.0, padding_left=12.0, margin_top=0.0 if first else 10.0, margin_right=4.0, margin_bottom=12.0,
-                 background_color=(0.890, 0.910, 0.933, 0.05), border_left_width=3.0, border_left_color=UNDER)
-    p.words(line, name, NAME[:2], font_size=16.0, **PLAIN)
+    line = p.box(page, 'OlrPrefChapter', flex_direction='row', align_items='center', align_self='stretch', flex_shrink=0, height=40.0, padding_left=12.0, margin_top=0.0 if first else 12.0, margin_bottom=12.0, border_left_width=4.0)
+    p.t.refs[line]['data']['m_Classes'] = ['olr-pref-item', 'buttongroup__button--active']          # as the chosen section in the list, in the theme's colour
+    p.words(line, name, ['heading-xsmall-14px', 'olr-pref-word'], font_size=19.0, **PLAIN)
 
 
 @prefs('AllPreferencesBlock')

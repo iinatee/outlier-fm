@@ -18,7 +18,6 @@ GROUP_ID = '64e1038e825d0574eb5c27274bc372cd'
 WHO, SESSION = ('ResponsibilityPersonSelectorRow', 'dc1582fd4819f93438e73528ad99e665'), ('TeamSettingsEditSessionActionsButtons', '2f62e39706d74d641998c4436070ba63')
 
 AREAS, AREA_HIGH = 344.0, 60.0                         # the list at the left, as wide as the staff in Overview (StaffDutiesPlan.Left); an area in it
-ABOVE = 8.0                                            # more room between FM's top bar and the row of tabs, with the counts at its right (0.36: "close to the upper bar")
 ROW, SIDE = 84.0, 14.0                                 # a responsibility: up to two lines of its name and two about it; free at its left and right
 LIST, HALF, BETWEEN = 236.0, 58.0, 8.0                 # who has it; one half of You | Staff; between the two
 CONTROL = 44.0                                         # a name and a job under each other, with room round them (34 until 0.35: both were cut)
@@ -66,7 +65,7 @@ def foot(p, parent):
     return row
 
 
-@wide('Responsibilities: opens on Overview, with room above')
+@wide('Responsibilities: opens on Overview')
 def opens(ctx):
     """FM opens the page on what the game has for it (OverviewOrDelegation), which was Delegation every time (0.35). Without that the tabs open on their first"""
     p = Parts(ctx, CARD, start=1793070000); t = p.t
@@ -74,8 +73,7 @@ def opens(ctx):
     tabs = _only(tabs, "the page's tabs")
     if len(tabs['GridCompositionSets']) != 2: raise LookupError('the page has other tabs now')
     tabs['SelectionBinding']['m_path'] = ''; tabs['DefaultSelection'] = 0; tabs['DefaultSelection_UxmlAttributeFlags'] = 1
-    p.style.put(one(p, 'TabbedCard'), margin_top=ABOVE)
-    p.save(); return 'its first tab, lower'
+    p.save(); return 'its first tab'
 
 
 # ---------------------------------------------------------------- Delegation

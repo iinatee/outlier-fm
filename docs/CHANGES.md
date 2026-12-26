@@ -2,6 +2,29 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: picking a player, Pkd first (NOT YET SEEN IN GAME)
+
+Nathan on 0.37: "Better, move the pkd column to be the first" (`playerselect.py`). "Pick", or where the player is picked, stands before his name now, in a match too. It is the table's own first column (`SelectionCellID`), which the name was until now.
+
+## 26 Dec 2026: Staff Responsibilities after the 0.37 test (NOT YET SEEN IN GAME)
+
+Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the member's name where available, such as with the players. Works otherwise."; "Responsibilities that change shouldn't be moved off the screen until it is closed"; "the text above the responsibilities table is still close - what's with the black line? Responsibilities doesn't need repeating".
+
+- **A changed responsibility keeps its place** (`StaffDutiesPlan.Kept`) with whoever had it when the page was opened, says "Now with ..." and still has its Change button, until the page is closed. Its row is as high as before, so nothing moves. The staff keep their order too, and one who has none left stays in the list.
+- **FM's staff card at a hover icon** beside each name in Overview (`PlayerIcon`, `Named.Staff`): FM's `NonPlayerReportPreviewTooltip`. Not beside you: FM has none for a human manager. Where FM's card doesn't come, Outlier's tip has the name and job.
+- **The area Staff** has FM's icon for staff. FM's own for it was the person of the hover icons, which looked like one that didn't work. In Delegation too.
+- **The black line** was the ground under the page: 0.37 had moved the whole page down by 8. The room is now inside the page, 16 above the row of tabs.
+- "Responsibilities" over the staff's numbers is gone.
+- Log: "playericon: FM's staff card template loaded".
+
+## 26 Dec 2026: Preferences after the 0.37 test (NOT YET SEEN IN GAME)
+
+- **The setting under the mouse is lit** (`PrefHelp.cs`, `PrefPlan.Light`), in Quick, Detailed and the Outlier tab: a light band with a bar at its left, which come and go in a tenth of a second. Nathan: "slight hover like the start menu but not as exaggerated." `preferences.py` gives each row the class `olr-pref-row` and the room for it.
+- **Clearer headers** ("make the headers clearer"): in All Preferences a section's name stands in a band in the theme's colour, as the chosen section in the list; every group's heading is larger, with a thicker line.
+- **Theme cards keep their frame** ("These can become unframed when switching between"): a box with a frame lost it when the mouse left it (`ClubView.Lit`). This goes for every Outlier page with such boxes.
+- **Mode's row** (`WindowModePreferences`) has room for its name in a narrow place too. The settings during a match, which use these rows, are set out in a file of their own.
+- Mesh Detail and Screen Resolution start where the other lists do.
+
 ## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
 
 Nathan on 0.36: "Changes don't take immediate affect." (43 at the top right, 44 in the row and the heading) and "Better, jumpy between windows. Counts in the top right are close to the upper bar".
@@ -12,6 +35,7 @@ Nathan on 0.36: "Changes don't take immediate affect." (43 at the top right, 44 
 - **8 more above the row of tabs**, with the counts and Advice and Reports in it.
 - A name FM draws in one line no longer has room for two: its width is measured in FM's own letters.
 - Log: "staffduties: changed: you had 44, now 43 ...", "tabkeep:". Off: `[Views] StaffDuties`; the kept tabs alone: `[Views] KeepTabs`.
+
 ## 26 Dec 2026: Preferences after the 0.36 test (NOT YET SEEN IN GAME)
 
 - **The page you were on stays behind Preferences** (`PrefReturn.cs`). Nathan: "It seems to default to (maybe) the most recently used FM page?" In 0.36.0 the change never took effect: `AssetBundle.Contains` and `LoadAsset` are not in FM's copy of Unity ("Method not found"), so Preferences opened as FM does. FM's entry is now asked for with `LoadAssetAsync`, as FM itself does; until it is there (the first time Preferences opens) FM's way is used. `tools/interop-check` now finds such calls (OLR002). Log: "prefreturn: FM's entry for Preferences is there after .. ms".
@@ -936,3 +960,4 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | A large match graph closes at a press on any empty part of it (Nathan 26 Dec 2026, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph also close? Would remove the need for two Xs"). NOT YET SEEN IN GAME. A press on a player (his name plate now too), a shot, a row, a tab or a phase does what it did; the X at the foot is gone, the one at the top right stays, the four tabs have the whole width. The second press of a double click on the small graph doesn't close it again (0.45 s). At half-time and full time too | `MatchWide.cs`, `MatchNowGrid.cs` (Choose, "shut"), `MatchNow.cs` (WideAt), `MatchBreak.cs` | `MatchGridTests` (what a press does, on every graph) |
 | Match day after 0.36.0 (Nathan 26 Dec 2026, round-0360). NOT YET SEEN IN GAME. **Match Stats** opens over Live Match, Events, Dugout and Notable Players at a click and closes at another or its X; "Expand" and "View stats" are gone. **A change that waits**: FM makes a substitution or a role at the next break in play; until then the card says who comes on for whom, with Undo, and the squad strip has "Going off" and "Coming on". **Small graphs** have a heading in the theme's colour and one thin line in the club's, known from the first frame. The dark behind the tiles fades without an edge. Body language has a place of its own on the card, and no longer stands beside the positions. The panels beside a highlight start closed. Way back: `[Views] MatchGrid = false`. Log: "waits for the next break in play", "FM took it after N ms" | `MatchGrid*.cs`, `MatchNow*.cs`, `MatchGround.cs`, `MatchStageRead.cs`, `MatchTellRule.cs` | `MatchGridTests` |
 | Between Home and Messages without a break (Nathan 26 Dec 2026, on 0.37.0: "The transition between home and messages needs to be completely fluid. It's too common of a jump to not be."). NOT YET SEEN IN GAME. **Cause**, from his log and FM's code: Home stays open under Messages, but its row in the list has FM make it all over again (144 to 194 ms with nothing moving), while Messages goes off in one frame at 165 to 190 ms, often with the new Home still out of sight: a stutter, then an empty page. By Continue or Back Home was uncovered in one frame. **Now** the row asks FM for its own way of keeping a page that is open (`RebindMethod.MaintainPanel`): FM closes the page over it, keeps its history (Back still leads to Messages), and makes nothing. A page closed over Home stays until Home is there whole, 0.6 s at most, then fades away over it in 0.15 s, by frames (0.35 s by the clock at most); the top bar and the list change as that begins. Where Home was not open before, the page before it covers it while it is made. **To Messages**: shown as soon as its lists are full and every ask is answered, 30 to 45 ms sooner. Home's facts are read again behind, a second after it is back, if they are older than ten seconds. The same for every page over Home (News, Competitions, the Data Hub ...), not in a match, not for Preferences or the talks. If FM should ever not close the page over a kept Home, Home is asked for again FM's way and left to FM for the session. Way back: `[Views] HomeStays = false`. Log: "hometurn:" with the times of each jump | `HomeTurn.cs`, `HomeTurnRule.cs` (new), `HomeSite.cs` (Kept, There), `Beneath.cs`, `BeneathRule.cs`, `Fade.cs`, `PageReveal.cs` (Quick), `Probe.cs`, `Settings.cs`, `Plugin.cs` | `HomeTurnTests` (new), `BeneathTests`, `PageRevealTests` |
+| The one X of a large match graph stands at the foot, right of the four tabs (Nathan 26 Dec 2026, on 0.37.0: "The X should go at the bottom along with the navigation panels."). NOT YET SEEN IN GAME. The figures and phases at the top have its room; a press on an empty part closes the graph as before | `MatchWide.cs` (Tabs, Facts) | `MatchGridTests` |

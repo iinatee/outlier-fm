@@ -331,7 +331,7 @@ internal sealed class ClubView
         if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
             e.pickingMode = PickingMode.Ignore;
-            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
+            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, b.Icon.Staff ? "FM's staff card isn't available here." : "FM's player card isn't available here."), kept: true, staff: b.Icon.Staff);
             if (i != null) t.Icons.Add(i);
             if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
         }
@@ -515,7 +515,7 @@ internal sealed class ClubView
         Color rest = words ? Hex(b.Ink) : b.Fill is { } f ? Hex(f, b.FillA) : new Color(0, 0, 0, 0), lit = words ? Color.white : b.Hot is { } hot ? Hex(hot, b.HotA) : Hex(Olr.White, 0.08f);
         string pick = b.Pick; var live = b.Live != null ? t.Live[b.Live] : null; uint? edge = b.HotEdge;
         // what is live in it may have another colour by the time the mouse leaves
-        void Set(bool on) { try { rest = Live(rest); lit = Live(lit); if (edge is { } line) Border(e, on ? 1 : 0, Hex(line)); if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
+        void Set(bool on) { try { rest = Live(rest); lit = Live(lit); if (edge is { } line) { uint? own = live != null ? live.Edge : b.Edge; Border(e, on || own != null ? 1 : 0, Hex(on ? line : own ?? line, on ? 1 : live?.EdgeA ?? b.EdgeA)); } if (live != null) rest = words ? Hex(live.Ink) : live.Rest; if (words) e.style.color = on ? lit : rest; else if (pick != null && _picked.Contains(pick)) e.style.backgroundColor = Hex(PickFill); else e.style.backgroundColor = on ? lit : rest; } catch { } }
         Action<PointerEnterEvent> a = _ => Set(true);
         Action<PointerLeaveEvent> z = _ => Set(false);
         var da = DelegateSupport.ConvertDelegate<EventCallback<PointerEnterEvent>>(a);

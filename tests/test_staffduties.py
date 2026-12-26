@@ -78,3 +78,8 @@ def test_a_click_is_heard_in_every_frame():
     probe = read('plugin', 'Outlier', 'Probe.cs'); between = probe[probe.index('public static void Between()'):].split('\n    }')[0]
     assert 'if (StaffDuties.Listens) Run("staffduties", BDuties, t);' in between and 'BDuties = _ => StaffDuties.Listen()' in probe
     tick = SHARP[SHARP.index('internal static void Tick('):SHARP.index('private static void Look(')]; assert 'Listen(); if (_released)' in tick
+
+
+def test_the_room_above_is_inside_the_pages_own_ground():
+    # Nathan 26 Dec, on 0.37: "what's with the black line?": the page itself had been moved down, and the ground under it showed
+    assert 'margin_top=ABOVE' not in CODE and re.search(r'a\.name == "Card-frame".*"Header"\) a\.hierarchy\[i\]\.style\.marginTop = Above', SHARP)

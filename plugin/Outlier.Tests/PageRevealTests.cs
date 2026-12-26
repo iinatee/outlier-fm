@@ -183,6 +183,6 @@ public class PageRevealTests
         (bool, int, int, int, int) At(int k) => (k % 2 == 0, 50 + open, 16, full, parts);
         int plain = Shown(new PageReveal(50), At);
         Assert.Equal(plain, Shown(new PageReveal(50) { Quick = true }, At));
-        Assert.True(plain > 6);
+        Assert.True(plain > 4);              // whole, it is shown at the third
     }
 }

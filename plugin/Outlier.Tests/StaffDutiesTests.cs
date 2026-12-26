@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Outlier;
@@ -145,5 +146,37 @@ public class StaffDutiesTests
         const string name = "Initiating player signings for Roda"; float guess = Sheet.Wide(name, 14, true); var l = new Plan.Look(); Assert.Equal(2, Plan.Lines(l, name, guess - 5, 14, true));
         l.Measured = (_, _) => guess * 0.92f; Assert.Equal(1, Plan.Lines(l, name, guess - 5, 14, true)); l.Measured = (_, _) => guess * 1.1f; Assert.Equal(2, Plan.Lines(l, name, guess + 5, 14, true));
         l.Measured = (_, _) => float.NaN; Assert.Equal(2, Plan.Lines(l, name, guess - 5, 14, true));
+    }
+
+    // Nathan 26 Dec, on 0.37: "Responsibilities that change shouldn't be moved off the screen until it is closed"
+    [Fact]
+    public void OneThatIsGivenAwayKeepsItsPlaceUntilThePageIsClosed()
+    {
+        Plan.Look At(Plan.Kept kept, Action<Duty> change = null, int without = -1)
+        {
+            var l = Look(chosen: Plan.KeyOf(Names[1], "")); if (change != null) change(l.Areas.SelectMany(a => a.All).First(d => d.Who.Name == Names[1])); for (int i = 0; i < 5; i++) l.Staff[i].No = "1." + i;
+            if (without >= 0) l.Staff.RemoveAt(without); foreach (var p in l.Staff) p.Count = l.Areas.Sum(a => a.All.Count(d => d.Who.Name == p.P.Name)); kept.Take(l.Areas, l.Staff); l.Kept = kept; return l;
+        }
+        (List<(string, float, float)> Buttons, List<string> Words, List<string> Staff) Drawn(Plan.Look l)
+        {
+            var changes = new Dictionary<string, (Duty Duty, Plan.Spot At)>(); var page = Plan.Page(l, 2027, 819, changes); Inside(page, "kept"); var words = new List<string>(); void All(Bx b) { if (b.Text != null) words.Add(b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(page);
+            return (changes.Values.Select(c => (c.Duty.Name, c.At.X, c.At.Y)).ToList(), words, page.Kids.Single(k => k.Key == "staff").Kids.Single(k => k.Sig == "staff").Kids.Select(k => k.Do).ToList());
+        }
+        var kept = new Plan.Kept(); var was = Drawn(At(kept)); int had = Look().Areas.Sum(x => x.All.Count(d => d.Who.Name == Names[1])), pressed = was.Buttons.Count; Assert.DoesNotContain(was.Words, w => w.StartsWith("Now with"));
+        var now = Drawn(At(kept, d => d.Who = new Named(Names[4]) { Ref = "x" })); Assert.Equal(was.Buttons, now.Buttons); Assert.Equal(was.Staff, now.Staff); Assert.Single(now.Words, w => w == "Now with " + Names[4]); Assert.Contains(now.Words, w => w.StartsWith($"{had - 1} responsibilities"));
+        // given back: as it was
+        Assert.DoesNotContain(Drawn(At(kept)).Words, w => w.StartsWith("Now with"));
+        // one FM no longer names stays, after FM's own, and in the place it had on the page
+        var gone = At(kept, without: 3); Assert.Equal(Names[3], gone.Staff[^1].P.Name); Assert.Null(gone.Staff[^1].Tag); Assert.Equal(was.Staff, Drawn(gone).Staff);
+        // the page opened anew
+        Assert.Equal(pressed - 1, Drawn(At(new Plan.Kept(), d => d.Who = new Named(Names[4]) { Ref = "x" })).Buttons.Count);
+    }
+
+    // FM's hover icon beside everyone but you (FM has no such card for the human manager); the word over the table is gone ("Responsibilities doesn't need repeating")
+    [Fact]
+    public void StaffHaveFmsHoverIcon()
+    {
+        var page = Plan.Page(Look(chosen: Plan.KeyOf(Names[2], "")), 2027, 819); var icons = new List<Bx>(); void All(Bx b) { if (b.Icon != null) icons.Add(b); Assert.NotEqual("Responsibilities", b.Text); foreach (var k in b.Kids ?? new()) All(k); } All(page);
+        Assert.Equal(5, icons.Count); Assert.All(icons, i => Assert.True(i.Icon.Staff && i.Icon.Name != Names[0] && i.Tip.Count == 1));
     }
 }

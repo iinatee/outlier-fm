@@ -11,7 +11,7 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // The players' list in the pop-up for picking one (Nathan 25 Dec 2026 20:13: "Add data score to the columns. Highlight when a player is picked in
-// another position, coloured per position"). playerselect.py leaves a place for the score in each row, OlrPickScore; the box at the row's end,
+// another position, coloured per position"). playerselect.py leaves a place for the score in each row, OlrPickScore; the box at the row's start,
 // OlrPickThis, says "Pick", or where the player is picked, in FM's words, and takes that position's colour here. FM uses its rows again for
 // other players as the list is scrolled or sorted, so each row's name and place are read at every frame, and written only when they change.
 internal static class PickList
