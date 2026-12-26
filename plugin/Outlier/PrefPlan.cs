@@ -41,6 +41,8 @@ internal static class PrefPlan
         // What can be pointed at, and what is said about it at the foot; made with the page
         internal readonly List<(float X, float Y, float W, float H, string Name, string Words)> Helps = new();
         internal float K = 1, PageW, PageH;
+        internal readonly List<(float X, float Y, float W, float H)> Rows = new();
+        internal (float X, float Y, float W, float H) Row { get { foreach (var a in Rows) if (X >= a.X * K && X < (a.X + a.W) * K && Y >= a.Y * K && Y < (a.Y + a.H) * K) return a; return (Side + 2, 0, 0, 0); } }
         internal (string Name, string Words) Said
         {
             get { foreach (var a in Helps) if (X >= a.X * K && X < (a.X + a.W) * K && Y >= a.Y * K && Y < (a.Y + a.H) * K) return (a.Name, a.Words); return ("", ""); }
@@ -57,22 +59,33 @@ internal static class PrefPlan
     internal const float MinW = 1240, MinH = 600, Least = 0.55f;
     internal static float Zoom(float w, float h) => Math.Min(1, Math.Min(w / MinW, h / MinH));
     // preferences.py's
-    private const float Gap = 18, Across = 36, Head = 30, Row = 38, Help = 34, Wide_ = 264, Step = 30, ListW = 206, Item = 38;
+    private const float Gap = 18, Across = 36, Head = 34, Row = 38, Help = 34, Wide_ = 264, Step = 30, ListW = 206, Item = 38;
 
     internal static Bx Make(float w, float h, State s)
     {
         float k = Zoom(w, h);
         w /= k; h /= k;
-        s.Helps.Clear(); s.K = k; s.PageW = w; s.PageH = h;
+        s.Helps.Clear(); s.Rows.Clear(); s.K = k; s.PageW = w; s.PageH = h;
         var page = new Bx { W = w, H = h };
-        float bh = h - Help - 6, x = ListW + Across, cw = Whole((w - x - Across) / 2), right = w - cw;
+        float bh = h - Help - 6, x = ListW + Across, cw = Whole((w - x - Across - Side) / 2), right = w - Side - cw;
         Pages(page.Add(new Bx { Key = "pages", W = ListW, H = bh, Sig = Now }), bh, s);
-        if (s.Page == List) Screens(page, x, w - x, bh, s);
+        if (s.Page == List) Screens(page, x, w - x - Side, bh, s);
         else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); Example(new Column(page, s, right, cw), "example", 6, Display.RowOf(Row - 4), s, false); }
         else if (s.Page == Rating) { Sets(new Column(page, s, x, cw), s); Limits(new Column(page, s, right, cw), s); }
         else { Skin(new Column(page, s, x, cw), s); Around(new Column(page, s, right, cw), bh, s); }
+        page.Kids.Insert(0, Light(s));
         page.Add(Foot(s));
         return page.Zoom(k);
+    }
+
+    // The row under the mouse, lit as FM's own are (PrefHelp.cs): under everything, so that only it moves
+    private const float Side = 8;
+    internal static Bx LightOf(State s) => Light(s).Zoom(s.K);
+    private static Bx Light(State s)
+    {
+        var a = s.Row; var t = new Bx { Key = "ground", Live = "row", X = a.X - Side - 2, Y = a.Y, W = a.W + 2 * Side + 2, H = a.H, Fill = Mark, FillA = a.H > 0 ? 0.13f : 0 };
+        t.Add(new Bx { Live = "bar", W = 2, H = a.H, Fill = Mark, FillA = a.H > 0 ? 1 : 0 });
+        return t;
     }
 
     // The line at the foot, by itself: another setting under the mouse changes nothing else (ClubView.Renew)
@@ -99,8 +112,8 @@ internal static class PrefPlan
         public Group Next(string key, string title, float h)
         {
             var t = Page.Add(new Bx { Key = key, X = X, Y = Y, W = W, H = Head + h, Sig = Now });
-            t.Add(new Bx { Y = 2, W = Math.Min(W, Wide(title, 16, true) + 8), H = 23, Text = title.ToUpperInvariant(), Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true });
-            t.Add(new Bx { Y = Head - 1, W = W, H = 1, Fill = Strong });
+            t.Add(new Bx { Y = 2, W = Math.Min(W, Wide(title, 18, true) + 8), H = 26, Text = title.ToUpperInvariant(), Size = 18, Ink = Sheet.Head, Bold = true, Narrow = true });
+            t.Add(new Bx { Y = Head - 2, W = W, H = 2, Fill = Strong });
             var g = new Group { T = t, X = X, Top = Y, W = W, S = _s }; Y += Head + h + Gap; return g;
         }
     }
@@ -113,7 +126,7 @@ internal static class PrefPlan
             float y = At; At += Row;
             if (_n++ > 0) T.Add(new Bx { Y = y, W = W, H = 1, Fill = Rim, FillA = 0.6f });
             Outlier.Sheet.T(T, 0, y + 9, W - room - 8, name, size, strong ? Pure : Word, strong);
-            if (help != null) Say(0, y, W, Row, name, help);
+            if (help != null) { Say(0, y, W, Row, name, help); S.Rows.Add((X, Top + y, W, Row)); }
             return y;
         }
         public void Say(float x, float y, float w, float h, string name, string words) => S.Helps.Add((X + x, Top + y, w, h, name, words));
@@ -448,7 +461,7 @@ internal static class PrefPlan
     // Every one of Outlier's screens
     private static void Screens(Bx page, float x, float w, float h, State s)
     {
-        const float pair = 108; float cw = Whole((w - 2 * Across) / 3); Column c = null;
+        const float pair = 104; float cw = Whole((w - 2 * Across) / 3); Column c = null;
         for (int i = 0; i < Display.Screens.Length; i++)
         {
             if (i % 2 == 0) c = new Column(page, s, i == 4 ? x + w - cw : x + i / 2 * (cw + Across), cw);

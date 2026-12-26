@@ -15,6 +15,13 @@ Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the mem
 - **The black line** was the ground under the page: 0.37 had moved the whole page down by 8. The room is now inside the page, 16 above the row of tabs.
 - "Responsibilities" over the staff's numbers is gone.
 - Log: "playericon: FM's staff card template loaded".
+## 26 Dec 2026: Preferences after the 0.37 test (NOT YET SEEN IN GAME)
+
+- **The setting under the mouse is lit** (`PrefHelp.cs`, `PrefPlan.Light`), in Quick, Detailed and the Outlier tab: a light band with a bar at its left, which come and go in a tenth of a second. Nathan: "slight hover like the start menu but not as exaggerated." `preferences.py` gives each row the class `olr-pref-row` and the room for it.
+- **Clearer headers** ("make the headers clearer"): in All Preferences a section's name stands in a band in the theme's colour, as the chosen section in the list; every group's heading is larger, with a thicker line.
+- **Theme cards keep their frame** ("These can become unframed when switching between"): a box with a frame lost it when the mouse left it (`ClubView.Lit`). This goes for every Outlier page with such boxes.
+- **Mode's row** (`WindowModePreferences`) has room for its name in a narrow place too. The settings during a match, which use these rows, are set out in a file of their own.
+- Mesh Detail and Screen Resolution start where the other lists do.
 
 ## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
 

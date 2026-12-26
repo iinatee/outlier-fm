@@ -236,11 +236,12 @@ internal static class PrefPage
         _view.Show(PrefPlan.Make(_w, _h, S));
     }
 
-    // Another setting under the mouse: only the line at the foot says something else
+    // Another setting under the mouse: the line at the foot says something else, and its row is lit
     private static void Point(Vector2 at)
     {
-        var (was, p) = (S.Said, _host.WorldToLocal(at)); S.X = p.x; S.Y = p.y;
+        var (was, row, p) = (S.Said, S.Row, _host.WorldToLocal(at)); S.X = p.x; S.Y = p.y;
         if (S.Said != was) _view.Renew(PrefPlan.FootOf(S));
+        if (S.Row != row) _view.Renew(PrefPlan.LightOf(S));
     }
 
     // One of FM's tabs looks picked
