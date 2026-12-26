@@ -24,6 +24,9 @@ internal sealed class BeneathRule
     // Is the main screen to be covered for a page that opens now? other: it isn't the one that lay there
     public bool Opened(bool other, float now) => other && !Covered && (_since <= Frames || now - _seen <= Recent);
 
+    // The main screen is what is looked at from here on: the page over it is on its way out (HomeTurn)
+    public void Bare() { _seen = float.NegativeInfinity; _since = int.MaxValue; }
+
     public void Cover(float now) { Covered = true; _at = now; _on = false; }
     public void Uncover() => Covered = false;
 

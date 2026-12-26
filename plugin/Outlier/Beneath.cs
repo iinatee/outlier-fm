@@ -29,6 +29,23 @@ internal static class Beneath
     // The page that lies over the main screen now, null: none
     internal static VisualElement Page => _last != null && ClubStage.Showing(_last) ? _last : _root == null ? null : Top();
 
+    // The main screen that is up, if it is the one of that name. FM puts a page it opens last in its layer, before it is shown: another one after
+    // it is on its way. coming: that one itself may be on its way
+    internal static VisualElement Main(string name, bool coming = false)
+    {
+        for (int i = (_root == null ? 0 : _menu?.hierarchy.childCount ?? 0) - 1; i >= 0; i--)
+        {
+            if (_menu.hierarchy[i] is not { } e) continue;
+            bool on = ClubStage.Showing(e);
+            if (e.name == name) return on || coming ? e : null;
+            if (on || e.TryCast<SI.Bindable.Panel>() != null) return null;
+        }
+        return null;
+    }
+    internal static bool Covered => Rule.Covered;
+    // The page over the main screen gives way to it: whatever opens next opens over the main screen
+    internal static void Bare() => Rule.Bare();
+
     // A page is out of sight from now on (Fade.Hold), or FM has just opened one (announced)
     public static void Opened(VisualElement e, bool announced)
     {
@@ -79,7 +96,7 @@ internal static class Beneath
                 if (_was != IntPtr.Zero && Rule.Opened(true, now)) _turned = 0;
                 _was = _last.Pointer;
             }
-            Rule.Frame(_last != null, now);
+            Rule.Frame(_last != null && !HomeTurn.Leaves(_last), now);
             if (!Rule.Covered) return;
             bool on = _for?.panel != null && ClubStage.Showing(_for);
             if (Rule.Done(on, on && Fade.Under(_for), now) is { } why) Release(why);

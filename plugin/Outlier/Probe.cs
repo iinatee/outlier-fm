@@ -30,7 +30,7 @@ internal static class Probe
         PStaff = t => Staff.Tick(t), PProcTime = t => ProcTime.Tick(t), PCompColour = t => CompColour.Tick(t), PCellColour = t => CellColour.Tick(t), POwnViews = t => OwnColumns.Tick(t),
         PScreenFill = t => ScreenTime.Tick(t), PHover = t => Hover.Tick(t), PMatchCard = t => MatchCard.Tick(t), PMatchDay = t => MatchDay.Tick(t), PPress = t => PressPage.Tick(t), PMatchNow = t => MatchNow.Tick(t), PMatchShape = t => MatchShape.Tick(t), PMatchTool = t => MatchTool.Tick(t), PMatchTable = t => MatchTable.Tick(t), PMatchWatch = t => MatchWatch.Tick(t),
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
-        PFade = t => Fade.Tick(), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
+        PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
         PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
         PFrameRate = t => FrameRate.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PLayouts = t => Layouts.Tick(), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
@@ -151,13 +151,14 @@ internal static class Probe
         Run("startscreen", PStartScreen, t);
         Run("mload", PMload, t);
         Run("fade", PFade, t);
+        Run("hometurn", PHomeTurn, t);     // after 0.37, right after the fades: is Home in sight yet?
         Run("loader", PLoader, t);   // 0.10.18: the passing move while something loads
         Run("ltdiag", PLtDiag, t);
         Run("dump", PDump, t);
         Run("release", PRelease, t);
     }
 
-    private static readonly Action<float> BFade = t => Fade.Between(), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(t), BHover = t => Hover.Between(t),
+    private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(t), BHover = t => Hover.Between(t),
         BDay = t => MatchDay.Between(t), BTip = t => Tip.Between(t), BStart = t => StartScreen.Between(t), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen();
 
     // After 0.33: a frame between two beats (Beat). What is moving goes on, so that it is as smooth as the monitor allows; everything else waits
@@ -167,6 +168,7 @@ internal static class Probe
         FrameParts.Clear(); _frameMs = 0;
         float t = Time.realtimeSinceStartup;
         if (Fade.Moving) Run("fade", BFade, t);
+        if (HomeTurn.Moving) Run("hometurn", BHomeTurn, t);
         if (ClubView.Moving) Run("pages", BPages, t);
         if (ContinueCard.Moving) Run("continue", BContinue, t);
         if (ProcTime.Moving) Run("proctime", BProc, t);

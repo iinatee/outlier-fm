@@ -55,4 +55,15 @@ public class BeneathTests
         r.Cover(7f);
         Assert.NotNull(r.Done(true, true, 7f + BeneathRule.Longest));
     }
+
+    // after 0.37: Home, with Messages fading away over it, and Messages opened again at once: Home stays in sight
+    [Fact]
+    public void After_a_page_has_given_way_the_main_screen_is_what_was_looked_at()
+    {
+        var r = After(true, 5f);
+        r.Bare();
+        Assert.False(r.Opened(true, 5.02f));
+        r.Frame(true, 5.2f);
+        Assert.True(r.Opened(true, 5.21f));
+    }
 }

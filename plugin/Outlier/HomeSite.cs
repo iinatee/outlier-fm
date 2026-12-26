@@ -64,7 +64,7 @@ internal static partial class HomeSite
     private static HomeFacts _known;                    // drawn from at the next opening, until a Continue
     private static bool _broken, _held, _ours, _shown, _listening, _changed, _stale;
     private static float _w, _h, _since, _look, _drawnAt, _goneAt = -1f, _linkAt, _staleAt;
-    private static int _built = -1, _faults, _notes, _pages, _design;
+    private static int _painted, _built = -1, _faults, _notes, _pages, _design;
 
     private static void Note(string s) { if (_notes++ < 30) Out.Line($"{Part}: {s}"); }
 
@@ -105,7 +105,7 @@ internal static partial class HomeSite
     {
         if (element == null || !Wanted) return false;
         _held = _ours = false;
-        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, 0.14f); }) is { } p) { _ours = true; Notice(p); }
+        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, HomeTurn.Covers() ? 0.001f : 0.14f); }) is { } p) { _ours = true; Notice(p); }
         return _held;
     }
     private static bool Ready() => _broken || _shown || (_ours ? _page == null && _found == null : !Watch.Waiting);
@@ -126,6 +126,18 @@ internal static partial class HomeSite
     internal static bool InView => ClubStage.Showing(_host) || _plain != null && ClubStage.Showing(_plain);
     // It says what is true of today
     internal static bool Stands => InView && (_host == null || _plain != null || _shown && !_stale && _next == null && _r is { Final: true } && _page is { Busy: false });
+
+    // Nothing of it is still to come: the page over it may give way (HomeTurn)
+    internal static bool There => !Wanted || _shown || _plain != null;
+    // Seen again without FM having made it anew: as it was read, and read again behind once it has been back for a second. Not after a short look
+    // elsewhere, and not while the game continues, which has its own reading
+    internal static void Kept()
+    {
+        float now = Time.realtimeSinceStartup;
+        if (_painted != Theme.Version) _built = -1;       // drawn before the colours were changed
+        if (_r is not { Final: true } || _next != null || _stale || ContinueCard.On || now - _r.From < 10f) return;
+        _stale = true; _staleAt = now;
+    }
 
     public static void NewSave() { Drop(); Watch.Drop(); _known = null; Forget(); }
 
@@ -463,7 +475,7 @@ internal static partial class HomeSite
         int version = early ? 0 : 1 + _r.A.Version;
         if (_built != version && !_page.Busy && (_built < 0 || now - _drawnAt >= Pause))
         {
-            _built = version; _drawnAt = now;
+            _built = version; _drawnAt = now; _painted = Theme.Version;
             HomeFacts f;
             if (early) { f = _known; Shown(f); Extra(f, _r); } else { Whole(_r); Extra(_r.F, _r); f = _r.F; if (_r.Final && !_stale) { _known = f; StartKeep.Keep(f); } }
             _page.Show(HomePlan.Build(f, _design, _w, _h));
