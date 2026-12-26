@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FM.UI;
 using HarmonyLib;
+using Il2CppInterop.Runtime;
 using SI.Bindable;
 using SI.Core;
 using UnityEngine;
@@ -139,6 +140,44 @@ internal static class Rail
                 if (frame?.Q(null, "portal-text")?.TryCast<TextElement>() is { } says) Mains.Add((key, frame, says)); else Note(button + " was not found: no tooltip there");
             }
             Tip.Add(_rail, null, Told, true);
+        }
+        if (Settings.On("ListPress")) try { Listen(); } catch (Exception e) { Note("a page opens as the mouse comes up: " + Settings.FirstLine(e.Message)); }
+    }
+
+    // ---- a press on a main page (after 0.38.1) ---------------------------------------------------------------------------
+    // Nathan 26 Dec 2026, on 0.38: "going back to messages is a tiny pause - all of FM's screens seem to have this." FM's buttons act as the mouse comes
+    // up, 35 to 50 ms after it went down in his log. A row of the list acts as it goes down: the same as its click (SIButton.Submit), and FM's own handler
+    // doesn't hear of that press, so nothing opens twice. The list hears it first, as a card does (CardCancel). Rows that can't be pressed now, other
+    // buttons of the mouse, the bookmarks and whatever fails: FM's way.
+    private static readonly Dictionary<IntPtr, SIButton> Rows = new();
+    private static EventCallback<PointerDownEvent> _down;
+    private static object _downKept;
+    private static void Listen()
+    {
+        Rows.Clear();
+        foreach (var (button, _) in RailCards.Pages)
+            if (ButtonOf(_rail.Q(button, (string)null)?.Q(null, "olr-nav-main") ?? _rail.Q(button, (string)null)) is { } b) Rows[b.Pointer] = b;
+        if (Rows.Count == 0) return;
+        if (_down == null)
+        {
+            Action<PointerDownEvent> down = e => { try { Down(e); } catch (Exception x) { Rows.Clear(); Note("a page opens as the mouse comes up: " + Settings.FirstLine(x.Message)); } };
+            _down = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down); _downKept = down;
+        }
+        _rail.RegisterCallback(_down, TrickleDown.TrickleDown);
+    }
+
+    private static void Down(PointerDownEvent e)
+    {
+        if (!_on || Rows.Count == 0 || e.button != 0 || e.pointerId != PointerId.mousePointerId || e.target?.TryCast<VisualElement>() is not { } at) return;
+        int up = 0;
+        for (var a = at; a != null && up < 12 && a.Pointer != _rail.Pointer; a = a.hierarchy.parent, up++)
+        {
+            if (!Rows.TryGetValue(a.Pointer, out var row)) continue;
+            if (Marks.Busy || !row.CanSubmit || !row.enabledInHierarchy) return;
+            PrefReturn.Pressed(); PageStay.Pressed();
+            row.Submit();
+            e.StopImmediatePropagation();
+            return;
         }
     }
 
@@ -318,7 +357,7 @@ internal static class Rail
         float now = Time.realtimeSinceStartup;
         if (!_where.Contains(new Vector2(at.x, at.y))) { _over = _left = ""; Rest.On("", now); return; }
         if (Rest.Due(now)) Tip.Again();
-        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); Watch("the press"); PrefReturn.Pressed(); }
+        if (_left == "" && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed == true) { _left = _over; Tip.Again(); Watch("the press"); PrefReturn.Pressed(); PageStay.Pressed(); }
     }
 
     // 0.19, for the log ("Sidebar is slow to update."): how long after a press, or after a page has begun, FM lights another main page
@@ -447,13 +486,16 @@ internal static class Rail
         return hit ?? (at >= 0 && at < all.Count ? all[at] : null);
     }
 
-    private static bool Submit(VisualElement part)
+    private static SIButton ButtonOf(VisualElement part)
     {
         SIButton b = null;
         int up = 0;
         for (var e = part; e != null && b == null && up < 8; e = e.hierarchy.parent, up++) b = e.TryCast<SIButton>();
-        b ??= Under(part, 0);
-        if (b != null) { b.Submit(); return true; }
+        return b ?? Under(part, 0);
+    }
+    private static bool Submit(VisualElement part)
+    {
+        if (ButtonOf(part) is { } b) { b.Submit(); return true; }
         // A tab with pages of its own under it (Stats, Stages, About) is a drop-down of FM's, not a button. A click on it sends its own events, which
         // open the tab's first page, and only the mouse over it opens its list (SIDropdown.HandleClick; "All stats" did nothing in 0.15)
         for (var e = part; e != null; e = e.hierarchy.parent)

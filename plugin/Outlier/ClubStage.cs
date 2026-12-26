@@ -129,6 +129,7 @@ internal sealed class ClubStage
     public void Leave()
     {
         if (Card == null) return;
+        PageStay.Loses(Card);
         try { View?.Dispose(); } catch { }
         ShowFm(true);
         foreach (var e in new[] { Host, _back }) try { e?.RemoveFromHierarchy(); } catch { }

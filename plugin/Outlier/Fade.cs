@@ -157,6 +157,7 @@ internal static class Fade
         try { LastMatchOpen.Opened(element); } catch (Exception e) { Out.Line("lastmatchopen: " + Settings.FirstLine(e.Message)); }
         try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
+        PageStay.Opened(element);        // after 0.38.1: the page it takes the place of
     }
 
     // Outlier's two cards on Tactics (tactics.py), and the one of a match, each opened by FM as a panel of its own: Cancel, the role's animation, and out of sight
@@ -326,6 +327,14 @@ internal static class Fade
         return false;
     }
 
+    // How much of this very element is seen: nothing while it is held, all of it when it is neither held nor fading
+    internal static float Seen(VisualElement el)
+    {
+        if (el == null) return 0f;
+        foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return r.Page != null || r.Ready != null || r.Settling ? 0f : Mathf.Clamp01(r.Last);
+        return 1f;
+    }
+
     // 0.12: a page of FM's that Outlier has parts on, held like every other screen (Page) and until done() says so too. Where
     // screens aren't held (Transitions or SmoothScreens off) it is held by the clock, cap seconds at most. False: nothing is.
     public static bool Whole(VisualElement el, Func<bool> done, float cap, float dur)
@@ -337,6 +346,7 @@ internal static class Fade
         return true;
     }
 
+    internal static bool HoldsPages => Holds;
     private static bool Holds => Enabled && Settings.On("SmoothScreens") && !MatchMode.Live && !League.BeforeCareer;
 
     // ---- a screen of FM's, shown whole (0.10.17) ----

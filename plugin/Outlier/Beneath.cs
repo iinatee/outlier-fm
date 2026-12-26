@@ -96,7 +96,7 @@ internal static class Beneath
                 if (_was != IntPtr.Zero && Rule.Opened(true, now)) _turned = 0;
                 _was = _last.Pointer;
             }
-            Rule.Frame(_last != null && !HomeTurn.Leaves(_last), now);
+            Rule.Frame(_last != null && !HomeTurn.Leaves(_last) && !PageStay.Leaves(_last), now);
             if (!Rule.Covered) return;
             bool on = _for?.panel != null && ClubStage.Showing(_for);
             if (Rule.Done(on, on && Fade.Under(_for), now) is { } why) Release(why);

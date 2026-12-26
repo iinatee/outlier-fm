@@ -43,10 +43,13 @@ internal static class HomeTurn
     {
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.OnOpenPanelEvent), new[] { typeof(OpenPanelEvent) }), prefix: new HarmonyMethod(typeof(HomeTurn), nameof(Asked)));
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(HomeTurn), nameof(Hides)));
+        _on = true;
         Out.Line("hometurn: Home stays open under other pages, which fade away over it");
     }
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("hometurn: " + s); }
+    internal static bool On => _on && !_broken;
+    private static bool _on;
     private static bool Resting => _broken || Closing.Gone || MatchMode.Live || League.BeforeCareer;
 
     // ---- Home is asked for -----------------------------------------------------------------------------------------------------------------
@@ -58,6 +61,7 @@ internal static class HomeTurn
         {
             if (__0.PanelID?.AssetGUID != HomeId) return;
             _asked = Time.realtimeSinceStartup;
+            PageStay.ForHome();
             _over = IntPtr.Zero;
             // FM leaves the page over it alone where its history says that Home is what is open (PanelHistoryManager.OnPanelOpening)
             uint open = Rail.OpenPage();

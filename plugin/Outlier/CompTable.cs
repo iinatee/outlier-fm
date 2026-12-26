@@ -105,6 +105,7 @@ internal static class CompTable
 
     private static void Drop()
     {
+        PageStay.Loses(_card);
         foreach (var b in Back) try { b(); } catch { }
         Back.Clear();
         foreach (var (e, was) in Hidden) try { e.style.display = was; } catch { }

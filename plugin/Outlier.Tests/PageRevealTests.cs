@@ -169,8 +169,20 @@ public class PageRevealTests
         (bool, int, int, int, int) At(int k) => k < 4 ? (true, 50 + asks, 16, 9, 0) : (false, 50, 16, 16, 0);
         PageReveal quick = new(50) { Quick = true }, plain = new(50);
         Assert.Equal(4, Shown(quick, At));                    // the frame the last row came in
-        Assert.InRange(Shown(plain, At), 6, 7);
+        Assert.InRange(Shown(plain, At), 4, 5);               // after 0.38.1: every other page nearly as soon (6 to 7 until then)
         Assert.Equal("filled, nothing open", quick.Why);
+    }
+
+    // his 0.38 log, FM's other pages: every table full and nothing open, but FM busy with something else in every frame: 0.11 s more
+    [Fact]
+    public void Every_page_that_is_filled_comes_though_FM_is_busy()
+    {
+        var p = new PageReveal(50);
+        int n = Shown(p, k => (true, k < 4 ? 80 : 50, 3, k < 4 ? 1 : 3, 0));
+        Assert.InRange(n, 5, 6);
+        Assert.Equal("filled, nothing open", p.Why);
+        p = new PageReveal(50);                                                       // no table says that it is filled
+        Assert.InRange(Shown(p, k => (true, k < 4 ? 80 : 50, 0, 0, 0)), 9, 12);
     }
 
     // an ask still open, a list still filling, a part of Outlier's: it waits as every other page does
