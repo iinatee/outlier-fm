@@ -805,7 +805,7 @@ internal static class MatchShape
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); Kept.Remove(safe); Kept.Remove(d); });
         }
         // his page stands beside the others here: a press next to it puts it away
-        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } });
+        Listen<PointerDownEvent>(e => { if (p.Grid && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position) && !MatchNow.OnTop(p.Host, e.position)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } });
         Listen<PointerDownEvent>(e => { if (_drag?.Tag != null) Dropped(p); _drag = null; if (e.button == 0 && p.Shown && p.Card.Open == "" && At(p, e.position) is { } r) _drag = new Drag { Man = r.Man, Bench = r.Bench, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>

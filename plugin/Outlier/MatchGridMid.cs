@@ -105,18 +105,19 @@ internal static partial class MatchGrid
         var (x, y, a, b) = StatsAt(w, h, f.Grid.Full); float to = StatsAt(w, h, 1).H; var n = f.Now; var page = new Bx { W = w, H = h }; var t = Panel(page, "full", x, y, a, b, "Match stats"); t.FillA = 1; t.Clip = true; t.Do = "stats:small"; float iw = a - 2, ih = to - 2; Shut(t, a - 33, 4, "stats:small", 24);
         // whose figures stand on which side. Of each figure one line: its name in the middle, each side's share of it from there outwards, the numbers at the ends, and
         // no bar while neither has any (Nathan 26 Dec 2026, of 0.37: "I'd like it cleaner")
-        const float names = 40, head = 26, pad = 16, num = 48, mid = 164; Crest(t, pad, HeadH + names / 2, 22, n.Home.Team); Club(t, pad + 30, HeadH + names / 2, iw / 2 - pad - 42, n.Home.Team, 15, White); Crest(t, iw - pad - 22, HeadH + names / 2, 22, n.Away.Team); Club(t, iw / 2 + 12, HeadH + names / 2, iw / 2 - pad - 42, n.Away.Team, 15, White, 1);
-        int rows = Every.Sum(g => g.L.Length), k = 0; const float air = 5; float rh = (ih - HeadH - names - Every.Length * (head + 2 * air)) / rows, at = HeadH + names, long_ = (iw - mid) / 2 - pad - num;
+        const float names = 40, head = 26, pad = 16, num = 48, mid = 164; t.Add(new Bx { Y = HeadH, W = iw, H = names, Fill = Olr.Bar, FillA = 0.45f }); Crest(t, pad, HeadH + names / 2, 22, n.Home.Team); Club(t, pad + 30, HeadH + names / 2, iw / 2 - pad - 42, n.Home.Team, 15, White); Crest(t, iw - pad - 22, HeadH + names / 2, 22, n.Away.Team); Club(t, iw / 2 + 12, HeadH + names / 2, iw / 2 - pad - 42, n.Away.Team, 15, White, 1);
+        int rows = Every.Sum(g => g.L.Length), k = 0; const float air = 0; float rh = (ih - HeadH - names - Every.Length * (head + 2 * air)) / rows, at = HeadH + names, side = pad + num + 12, long_ = (iw - mid) / 2 - side - 20;
         foreach (var (group, l) in Every)
         {
-            t.Add(new Bx { Y = at, W = iw, H = head, Fill = Olr.Bar }); T(t, 0, at + head / 2 - 9.5f, iw, group, 13, Title, true, 0); at += head + air;
+            t.Add(new Bx { Y = at, W = iw, H = head, Fill = Olr.Bar }); Hr(t, 0, at, iw); Hr(t, 0, at + head - 1, iw); T(t, 0, at + head / 2 - 9.5f, iw, group, 13, Title, true, 0); at += head + air; float from = at; int row = 0;
             foreach (var (stat, sum, name) in l)
             {
-                double Of(bool home) { var s = n.Of(home); return stat >= 0 ? s.S[stat] : s.Men.Concat(s.Rest).Where(m => m.V[sum] > 0).Sum(m => m.V[sum]); } double p = Of(true), q = Of(false); bool said = !double.IsNaN(p + q); if (!(p > 0)) p = 0; if (!(q > 0)) q = 0; char how = stat >= 0 ? NowRule.Stats[stat].How : 'n'; float c = at + rh / 2, ty = c - 10; double all = p + q; float part = all > 0 ? (float)(p / all) : 0;
+                double Of(bool home) { var s = n.Of(home); return stat >= 0 ? s.S[stat] : s.Men.Concat(s.Rest).Where(m => m.V[sum] > 0).Sum(m => m.V[sum]); } double p = Of(true), q = Of(false); bool said = !double.IsNaN(p + q); if (!(p > 0)) p = 0; if (!(q > 0)) q = 0; char how = stat >= 0 ? NowRule.Stats[stat].How : 'n'; float c = at + rh / 2, ty = c - 10; if (row % 2 == 1) t.Add(new Bx { Y = at, W = iw, H = rh, Fill = Olr.Bar, FillA = 0.35f }); if (row++ > 0) Hr(t, 0, at, iw); double all = p + q; float part = all > 0 ? (float)(p / all) : 0;
                 T(t, pad, ty, num, said ? NowRule.Write(p, how) : "", 14.5f, all > 0 && p >= q ? White : all > 0 ? Soft : Grey).Live = "fx" + k; T(t, iw / 2 - mid / 2, ty + 0.5f, mid, name, 13.5f, all > 0 ? Ink : Soft, false, 0).Live = "fn" + k; T(t, iw - pad - num, ty, num, said ? NowRule.Write(q, how) : "", 14.5f, all > 0 && q >= p ? White : all > 0 ? Soft : Grey, false, 1).Live = "fy" + k;
-                float a1 = part * long_, a2 = all > 0 ? long_ - a1 : 0; t.Add(new Bx { X = iw / 2 - mid / 2 - a1, Y = c - 2.5f, W = a1, H = 5, Fill = Tint(n, true), Live = "fa" + k }); t.Add(new Bx { X = iw / 2 + mid / 2, Y = c - 2.5f, W = a2, H = 5, Fill = Tint(n, false), Live = "fb" + k }); k++; at += rh;
+                float a1 = part * long_, a2 = all > 0 ? long_ - a1 : 0; foreach (float tx in new[] { side + 10, iw / 2 + mid / 2 + 10 }) t.Add(new Bx { X = tx, Y = c - 3, W = long_, H = 6, Fill = MatchStage.Track }); t.Add(new Bx { X = iw / 2 - mid / 2 - 10 - a1, Y = c - 3, W = a1, H = 6, Fill = Tint(n, true), Live = "fa" + k }); t.Add(new Bx { X = iw / 2 + mid / 2 + 10, Y = c - 3, W = a2, H = 6, Fill = Tint(n, false), Live = "fb" + k }); k++; at += rh;
             }
-            at += air;
+            // the columns: a number, its bar, the name, the other bar, the other number (Nathan 26 Dec 2026, of 0.39: "Needs more framing / a table like format")
+            foreach (float cx in new[] { side, iw / 2 - mid / 2, iw / 2 + mid / 2, iw - side }) t.Add(new Bx { X = cx, Y = from, W = 1, H = at - from, Fill = Olr.Edge }); at += air;
         }
         return t;
     }
@@ -163,8 +164,8 @@ internal static partial class MatchGrid
     // The last line of the commentary in the place where FM shows it, as FM shows it: there while FM has none
     private static void Commented(Bx page, StageFacts f, float x, float y, float w, float h)
     {
-        var t = Panel(page, "said", x, y, w, h); if (f.Said == "") { Nothing(t, w, h - 2, "No commentary yet"); return; }
-        if (f.SaidOn != 0) { t.Fill = f.SaidOn & 0xFFFFFF; t.FillA = 1; } ReportPlan.Fit(t, 14, h / 2 - 11.5f, w - 30, f.Said, 15, f.SaidOn != 0 ? f.SaidInk & 0xFFFFFF : Ink, true, 0);
+        var t = Panel(page, "said", x, y, w, h); t.Round = 0; if (f.Said == "") { Nothing(t, w, h - 2, "No commentary yet"); return; }
+        if (f.SaidOn != 0) { t.Fill = f.SaidOn & 0xFFFFFF; t.FillA = 1; t.Edge = null; } ReportPlan.Fit(t, 14, h / 2 - 11.5f, w - 30, f.Said, 15, f.SaidOn != 0 ? f.SaidInk & 0xFFFFFF : Ink, true, 0);
     }
 
     // The best first, then who leads in what, last the one who has it hardest: each named once, with why

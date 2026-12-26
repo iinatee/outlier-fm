@@ -295,8 +295,8 @@ def menu_bar(ctx):
             # beside the number of tweaks at work FM shows one of two children, the picture while there are none: it stays, empty (cut, FM asks for a child that isn't there)
             elif _kind(t, _parent(t, r)) == 'BindableSwitchElement': _swap(t, r, [c], []); ink.put(r, width=0.0, height=0.0, min_width=0.0, max_width=0.0, **_gap(0, 0)); ink.put(_parent(t, r), margin_right=0.0)
             else: _cut(t, r)
-    how = _only((r for r in t.refs if _kind(t, r) == 'SIDropdown'), 'mentality'); words = Build(ctx, t); words.uid = UID + 740
-    said = words.words(how, 'Mentality', 'global-text-secondary'); _move(t, said, how, 0); ink.put(said, font_size=15.0, white_space='nowrap', flex_shrink=0, align_self='center', **_gap(0, 6), **_pad(0)); ink.put(said, margin_left=0.0); ink.put(how, flex_direction='row', align_items='center')
+    # the mentality by itself, without the word before it (Nathan, 26 Dec 2026, of 0.39: "Doesn't need the "mentality" text")
+    how = _only((r for r in t.refs if _kind(t, r) == 'SIDropdown'), 'mentality'); ink.put(how, flex_direction='row', align_items='center')
     n = _only(t.named('tweaks-count'), 'tweaks at work'); ink.put(n, width=18.0, height=18.0, font_size=12.0, margin_right=4.0, **_round(9.0))
     for c in ('tactical-tweaks-badge', 'pending-tweaks-badge'):
         for r in t.with_class(c): ink.put(r, height=25.0, align_self='center', **_round(13.0), **_pad(0, 8))
@@ -395,9 +395,10 @@ def commentary(ctx):
     if _kind(t, setter) != 'SIStyleSetter' or _kind(t, text) != 'SIText': raise Unexpected('bar put together differently')
     # The whole bar in the colour of the club it is about and the words in that club's second one, as FM has them, both given by its function (Nathan 26 Dec 2026, of 0.38:
     # "Commentary team colours should be more prevalent"; to 0.38 only a thin edge at the left had it). One plain colour, never stripes
-    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 5.0, align_self='center', width=SAID)
+    frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 0.0, align_self='center', width=SAID); ink.put(frame, **_edge(0.0))
+    # a plain rectangle: FM's bar has round ends, and in our frame its corners stayed dark (Nathan, of 0.39: "Either have it oval shaped, or rectangle. Needs to look sharper")
     _move(t, setter, frame); ink.put(setter, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, height=None, align_self='stretch')
-    ink.put(bar, flex_grow=1, align_items='stretch', justify_content='center', **_gap(), **_pad(0, 14))
+    ink.put(bar, flex_grow=1, align_items='stretch', justify_content='center', **_gap(), **_pad(0, 14), **_round(0.0))
     _swap(t, text, ['tifo-text-neutral-black', 'height-34px'], ['body-lg-strong']); ink.put(text, font_size=15.0, text_align='middle-center', flex_grow=1, flex_shrink=1, height=None, align_self='stretch', **_gap())
     ink.save(); t.save(); return True
 

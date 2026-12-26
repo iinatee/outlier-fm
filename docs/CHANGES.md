@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Match day after the 0.39.1 test (NOT YET SEEN IN GAME)
+
+- **Player card closed by play and pause.** A press beside the card closes it, and FM's bar on top counted as beside. It doesn't any more (`MatchNow.OnTop`), on Tactics neither.
+- **Substitutes along the bottom.** FM's list of who is on the pitch follows a change by 3 to 5 seconds (log of 0.39.1). FM's notice of a waiting change goes at once: from that moment he stands in the other's place (`Came`, `NowBook.Made`), and FM's old list doesn't take it back. Changes nobody saw waiting, theirs too, are told by FM's own minutes. Waiting changes weren't read at all in 0.39.1, as a place left empty on the bench has no number: only the eleven are waited for now.
+- **Player card, comparison.** Bars with a line at the average in place of dots on a thin line. Season changes it too: percentiles against the same position, with the median. Rank, average and who has the most are in the hover. Pizza labels stay clear of the circle.
+- **Match Stats, opened.** A table: a line between rows, columns for number, bar and name, a track behind each bar.
+- **Top bar** without the word "Mentality". **Commentary** is a plain rectangle.
+- A tweak told from the card is looked for in FM for two minutes, not 6 seconds: FM makes it at the next break in play.
+- To try: `screens/matchday-overhaul/0400-round/README.md` in the project files.
+
 ## 26 Dec 2026: 0.39.0 closed FM while it was starting (fixed in 0.39.1, NOT YET SEEN IN GAME)
 
 - **Cause.** From page to page (`PageStay`) also hooked `Panel.OnForcedActivation`, only to write in the log when FM's own time limit had run out. That function begins with a short jump. The hook library (dobby.dll) moves such a jump 4 bytes too far, and FM takes it whenever a page is ready in time, so at its very first screen. FM's "Application Error" window, no line in any log.

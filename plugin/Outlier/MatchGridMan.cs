@@ -50,7 +50,7 @@ internal static partial class MatchGrid
             T(b, 10, HeadH + mapH + 13, gw - 4, MatchNowCard.Where(al, ac).TrimEnd('.'), 13, Soft); int me = s.Net?.Men.FindIndex(z => z.No == m.No) ?? -1; if (me >= 0 && me < s.Net.From.Count && s.Net.From[me].Count > 0) ReportPlan.Fit(b, 10, HeadH + mapH + 33, (gw - 4) * 0.96f, "Main pass targets: " + string.Join(", ", s.Net.From[me].OrderByDescending(z => z.Scale).Take(3).Select(z => s.Net.Men[z.To].Name)), 13, Soft);
         }
         else { Season(t, k, rx, top, rw, high, played); var b = t.Kids[^1]; b.Edge = Olr.Edge; b.Round = 5; }
-        if (played) Against(Boxed(t, Skirt, mid, iw - 2 * Skirt, end - mid), m, all, 0, iw - 2 * Skirt - 2, lh);
+        if (played) Against(Boxed(t, Skirt, mid, iw - 2 * Skirt, end - mid), m, k, season, all, iw - 2 * Skirt - 2, lh * lines);
 
         // what FM lets you do with him
         t.Add(new Bx { Y = ih - foot, W = iw, H = foot, Fill = Olr.Bar, Round = 5 }); Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
@@ -127,6 +127,12 @@ internal static partial class MatchGrid
             for (int j = those.Count - 2; j >= 0; j--) { float over = at[those[j]].Y + Tall(those[j]) + free - at[those[j + 1]].Y; if (over > 0) To(those[j], Math.Max(17, at[those[j]].Y - over)); }
             for (int j = 1; j < those.Count; j++) { float over = at[those[j - 1]].Y + Tall(those[j - 1]) + free - at[those[j]].Y; if (over > 0) To(those[j], at[those[j]].Y + over); }
         }
+        // what was moved up or down is beside another part of the circle now: clear of it, however wide that is (Nathan's pictures of 0.39: "0.95" and "37.1" stood in it)
+        for (int j = 0; j < at.Count; j++)
+        {
+            var q = at[j]; if (q.Al == 0) continue; float top = q.Y - 15 - cy, foot = q.Y + (q.Under != "" ? 29 : 15) - cy, near = top > 0 ? top : foot < 0 ? -foot : 0, r = d / 2 + 5; if (near >= r) continue;
+            float out_ = (float)Math.Sqrt(r * r - near * near), px = q.Al < 0 ? Math.Max(q.X, cx + out_) : Math.Min(q.X + q.Room, cx - out_); q.X = q.Al < 0 ? px : 2; q.Room = q.Al < 0 ? w - px - 2 : px - 2; at[j] = q;
+        }
         foreach (var (i, lx, room, al, what, rest, py) in at)
         {
             T(t, lx, py - 17, room, l[i].Value, 13, White, true, al).Live = season ? null : "pv" + i; ReportPlan.Fit(t, lx, py - 1, room, what, 12, Soft, false, al).About("man", l[i].What); if (rest != "") ReportPlan.Fit(t, lx, py + 13, room, rest, 12, Soft, false, al).About("man", l[i].What);
@@ -141,17 +147,34 @@ internal static partial class MatchGrid
         return best.At < 0 ? new() { s } : new() { s[..best.At], s[(best.At + 1)..] };
     }
 
-    // Every figure with all 22 on a line, he in the colour of how he does
-    private static void Against(Bx t, NowMan m, List<NowMan> all, float y, float w, float rh)
+    // One figure of the comparison: how far its bar goes, where the line across it stands (NaN: nowhere), both 0 to 1
+    private sealed record Mate(string Name, string Value, float Part, float Middle, uint Ink, string Rank, List<(string, string)> Tip);
+    private static List<Mate> Mates(NowMan m, StageMan k, bool season, List<NowMan> all)
     {
-        Head(t, y, w, "Compared with all players", "Each dot is a player"); var l = MatchNowCard.Lines(m); const float nameW = 148, valW = 78, rankW = 44; float sx = 12 + nameW, sw = w - sx - valW - rankW - 34; float hy = y + HeadH - 2;
-        T(t, sx, hy, 60, "Fewer", 12.5f, Grey); T(t, sx + sw - 60, hy, 60, "More", 12.5f, Grey, false, 1); T(t, w - 12 - rankW - 8 - valW, hy, valW, "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, "Rank", 12.5f, Grey, false, 1); y += HeadH + 20;
-        for (int i = 0; i < l.Length; i++)
+        // of the season: against the players of his position, by percentile, as the pizza over it
+        if (season) return k.Season.Select(q => { bool told = q.Value.Any(char.IsDigit); string nth = told ? NowRule.Nth(q.Pct) : "-"; return new Mate(q.What.Replace(" / 90", ""), told ? q.Value : "", told ? q.Pct / 100f : 0, 0.5f, told ? Scale.Band(q.Pct) : Nought, nth, new() { ("Percentile", nth), (q.What.EndsWith(" / 90", StringComparison.Ordinal) ? "Per 90 minutes" : "Season", q.Value) }); }).ToList();
+        return MatchNowCard.Lines(m).Select(q =>
         {
-            var q = l[i]; var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh }).About("man", q.Name); Hr(r, 0, 0, w - 24); float mid = rh / 2; double v = m.V[q.At], most = Math.Max(all.Max(z => z.V[q.At] > 0 ? z.V[q.At] : 0), 1e-6); int pct = MatchStage.Pct(all, m, q.At, q.Less); bool told = v > 0; uint ink = told ? Scale.Band(pct) : Nought;
-            T(r, 0, mid - 9.5f, nameW, q.Name, 13, Ink); var others = all.Where(z => z != m && !double.IsNaN(z.V[q.At])).Select(z => (float)(z.V[q.At] / most)).Distinct().ToArray(); float at = double.IsNaN(v) ? 0 : (float)(v / most);
-            r.Add(new Bx { X = sx - 12, W = sw, H = rh, Sig = string.Join(",", others) + at + ink, Draw = p => { p.Line(5, mid, sw - 5, mid, Olr.Edge, 1, 1.2f); foreach (float o in others) p.Disc(5 + o * (sw - 10), mid, 1.9f, Olr.Mute, 0.8f); p.Disc(5 + at * (sw - 10), mid, 5.5f, ink, 1); } });
-            ReportPlan.Fit(r, w - 24 - rankW - 8 - valW, mid - 9.5f, valW, MatchStage.Told(m, q), 13, told ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-", 13, ink, false, 1).Live = "r" + i;
+            var said = all.Where(z => z.V[q.At] >= 0).ToList(); double v = m.V[q.At], most = said.Count == 0 ? 0 : said.Max(z => z.V[q.At]), mean = said.Count == 0 ? 0 : said.Average(z => z.V[q.At]); bool told = v > 0; string nth = told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-";
+            string Write(double x) => NowRule.Write(Math.Round(x, q.How == 'g' ? 2 : 1), q.How == 'n' && x != Math.Floor(x) ? 'k' : q.How) + (q.How == 'k' ? " km" : ""); var tip = new List<(string, string)> { ("Rank", told ? $"{nth} of {all.Count}" : "None yet"), ("Average", Write(mean)) }; if (most > 0) tip.Add(("Most", $"{Write(most)}, {said.First(z => z.V[q.At] == most).Says}"));
+            return new Mate(q.Name, MatchStage.Told(m, q), told && most > 0 ? (float)(v / most) : 0, most > 0 ? (float)(mean / most) : float.NaN, told ? Scale.Band(MatchStage.Pct(all, m, q.At, q.Less)) : Nought, nth, tip);
+        }).ToList();
+    }
+
+    // His figures under one another, each a bar in the colour of how he does with a line across it where the average is: of this match against all 22, of his season against
+    // those of his position (Nathan 26 Dec 2026, of 0.39: "selecting season should change the graph at the bottom. I also think the graph could be clearer to read"; to then
+    // 22 dots on a thin line). Who has the most, and the average itself, are in the hover
+    private static void Against(Bx t, NowMan m, StageMan k, bool season, List<NowMan> all, float w, float room)
+    {
+        Head(t, 0, w, season ? "Compared with position" : "Compared with all players", season ? "Line: median" : "Line: average"); var l = Mates(m, k, season, all); if (l.Count == 0) { T(t, 12, HeadH + 24, w - 24, k.Settled ? "No season stats yet" : "Loading", 13, Grey, false, 0); return; }
+        const float nameW = 148, valW = 92, rankW = 66; float sx = 12 + nameW, vx = w - 24 - rankW - valW, sw = vx - sx - 12, hy = HeadH - 1, y = HeadH + 20, rh = Math.Min(28, room / l.Count);
+        T(t, vx, hy, valW, season ? "Per 90" : "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, season ? "Percentile" : "Rank", 12.5f, Grey, false, 1);
+        for (int i = 0; i < l.Count; i++)
+        {
+            var q = l[i]; float mid = rh / 2, x = sx - 12, tall = Math.Min(10, rh - 8); var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh, TipTitle = q.Name, Tip = q.Tip }).About("man", q.Name); Hr(r, 0, 0, w - 24);
+            ReportPlan.Fit(r, 0, mid - 9.5f, nameW - 8, q.Name, 13, Ink); r.Add(new Bx { X = x, Y = mid - tall / 2, W = sw, H = tall, Fill = MatchStage.Track, Round = 2 }); if (q.Part > 0) r.Add(new Bx { X = x, Y = mid - tall / 2, W = Math.Max(3, sw * q.Part), H = tall, Fill = q.Ink, Round = 2 });
+            if (!float.IsNaN(q.Middle)) r.Add(new Bx { X = x + (sw - 2) * q.Middle, Y = mid - tall / 2 - 3, W = 2, H = tall + 6, Fill = White });
+            ReportPlan.Fit(r, vx - 12, mid - 9.5f, valW, q.Value, 13, q.Part > 0 ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, q.Rank, 13, q.Ink, false, 1).Live = "r" + i;
         }
     }
 

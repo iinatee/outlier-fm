@@ -46,6 +46,25 @@ public class MatchGridTests
         foreach (var m in us.Men.Take(11).Concat(us.Rest)) Check(pressed.Count(d => d == "man:" + m.Id) == 1, $"{m.Says}: {pressed.Count(d => d == "man:" + m.Id)} cells"); Said();
     }
 
+    // Nathan 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"
+    [Fact]
+    public void AChangeStandsAtOnceAndFMsOldListDoesntTakeItBack()
+    {
+        var f = new NowFacts { Minute = 9 }; var b = new NowBook(f); NowSaid R(int no, double on = double.NaN, double off = double.NaN) => new() { No = no, On = on, Off = off }; var old = Enumerable.Range(1, 11).Select(n => R(n)).ToList();
+        b.Squad(false, Enumerable.Range(1, 20).Select(n => R(n)).ToList()); Assert.True(b.Pitch(false, old)); int[] Nos() => f.Away.Men.Select(m => m.No).OrderBy(n => n).ToArray();
+        Assert.True(b.Made(false, 5, 14)); Assert.Contains(14, Nos()); Assert.DoesNotContain(5, Nos()); Assert.Contains(f.Away.Rest, m => m.No == 5); Assert.Equal(9, f.Away.Men.Find(m => m.No == 14).On);
+        b.Pitch(false, old); Assert.Contains(14, Nos()); Assert.Equal(11, Nos().Length);                                                       // FM's list is behind
+        b.Pitch(false, old.Where(r => r.No != 5).Append(R(14)).ToList()); Assert.Contains(14, Nos()); b.Pitch(false, old); Assert.Contains(5, Nos());      // it has caught up: from then on it is right again
+        Assert.False(b.Made(false, 19, 20));                                                                                                  // he wasn't on
+    }
+    [Fact]
+    public void FMsOwnMinutesTellAChangeToo()
+    {
+        var f = new NowFacts { Minute = 60 }; var b = new NowBook(f); NowSaid R(int no, double on = double.NaN, double off = double.NaN) => new() { No = no, On = on, Off = off };
+        b.Squad(true, Enumerable.Range(1, 18).Select(n => R(n)).ToList()); b.Pitch(true, Enumerable.Range(1, 11).Select(n => R(n)).ToList());
+        b.Squad(true, Enumerable.Range(1, 18).Select(n => R(n, n == 12 ? 60 : 0, n == 7 ? 60 : 0)).ToList()); Assert.Contains(f.Home.Men, m => m.No == 12); Assert.DoesNotContain(f.Home.Men, m => m.No == 7); Assert.Equal(11, f.Home.Men.Count);
+    }
+
     [Fact]
     public void ThePageReachesTheSquadBarAndKeepsTheCommentarysPlaceFree()
     {
