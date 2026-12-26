@@ -25,12 +25,16 @@ namespace Outlier;
 // every ask answered and every row of its lists there it is shown: the still frames it was kept for after that, 30 to 45 ms at every visit, were
 // for something that never came. (The first frame of its fade is still out of sight: what was just filled is laid out in it.)
 //
+// After 0.38.1 (Nathan 26 Dec, on 0.38: "all of FM's screens seem to have this" tiny pause): every page whose tables are full, with nothing open for
+// three looks, is shown after QuietFull, however busy FM is with other things: 15 to 80 ms sooner. Only where it has tables: they say that it is filled.
+//
 // One Look a frame, with what Flow and the page's tables say.
 internal sealed class PageReveal
 {
     public const float Frame = 0.034f;       // a longer frame counts as this much: FM answers between frames, not in them
     public const float Quiet = 0.03f, QuietNoAnswer = 0.12f;
     public const float QuietIdle = 0.045f, IdleBusy = 0.11f;   // with every ask answered: still, or busy all the same
+    public const float QuietFull = 0.03f;    // and with every table full
     private const int IdleLooks = 3;
     public const float Cap = 0.28f, PartCap = 0.36f;
     public const float RealCap = 0.6f;       // by the clock, whatever the frames: FM can take many long ones in a row
@@ -66,7 +70,7 @@ internal sealed class PageReveal
         if (Age >= Cap) return Say("cap");
         if (_looks > IdleLooks && _idle > 0f)
         {
-            if (Quick && tables > 0 && full == tables) return Say("filled, nothing open");
+            if (tables > 0 && full == tables && (Quick || _idle >= QuietFull)) return Say("filled, nothing open");
             if (_quietLooks >= IdleLooks && _quiet >= QuietIdle) return Say("still");
             if (_idle >= IdleBusy) return Say("filled, FM busy");
         }
