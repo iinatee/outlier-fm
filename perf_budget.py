@@ -70,7 +70,7 @@ BUDGET = {
     'image_bytes_total': 2_000_000,   # all images in the skin
     'image_px_each': 1024,            # longest side of any one image
     'bundle_growth_pct': 4.0,         # patched bundle file size vs FM's original (3.0 until 0.33: preferences.py, 35 KB in the shared bundle; 3.5 until 0.38: every setting in the match settings window, 16 KB there, read once at the start)
-    'match_growth_pct': 4.0,          # the match's own file (531 KB, a twentieth of the others): its menus and bars are all laid out anew
+    'match_growth_pct': 4.5,          # the match's own file (531 KB, a twentieth of the others): its menus and bars are all laid out anew (4.0 until 0.39: Shouts and Tweaks in boxes that keep their size, 2.8 KB more in the file for 16:9)
                                       # (after 0.18: 17 KB, most of it styles written on 5 templates; 19 elements more)
     'page_map_growth_bytes': 16_000,  # FM's page map (22.6 KB) is judged by bytes: 0.10.19 adds 19 page lists, 12.7 KB, read
                                       # once at start and no elements on screen
