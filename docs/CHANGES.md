@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: picking a player, the badges in a column (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "Better. Can it look more structured - the player info icons aren't great." (`playerselect.py`) Injured, wanted, best player and the like stood after each name, so at another place in every row. They have FM's own column now, "Inf", between the name and the role ability, and it can be sorted by. The name has the whole of its column, so most stand on one line. The pop-up is as wide as before.
+
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.
