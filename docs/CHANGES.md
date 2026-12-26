@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: the bar on Tactics in boxes (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "Cleanly box these off." (`tactics.py`, `header_boxes`). Set For with All Matches and Next Match stands in one box, the next match (badge, club, venue, day) in another. Both have the height, edge and corners of Advice, Undo and Quick Pick, with the same gap between all five. FM's own class for it (`te-gauge-32`), so it follows the colour themes and costs the style sheets nothing. With no match to come its box is gone too.
+
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 
 - **Match top bar, the number beside Tweaks** (`matchbars.py`): FM logged "Out of bounds index: 1, total child count: 1" in every match. The picture taken out of the bar was one of the two children FM switches between, by number. It stays now, empty and without size. `perf_budget.py --bundles` refuses a switch with fewer children than FM's own; no other had that.

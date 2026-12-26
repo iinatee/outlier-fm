@@ -860,6 +860,26 @@ def header(ctx):
     p.save(); return 'words for intensity and understanding, the two rows sorted'
 
 
+BOXED = 'te-gauge-32'                    # FM's own box for a figure in a bar: 32 high, the edge and corners of its buttons, by theme, no answer to the mouse
+
+
+@wide('Tactics: Set For and the next match stand in boxes like Advice, Undo and Quick Pick')
+def header_boxes(ctx):
+    """Nathan on 0.38: "Cleanly box these off." Set For with its two choices is one box, the next match another. The match's box is
+    in the cell itself, inside what hides it when there is no match, so no empty box is left. The buttons keep FM's own."""
+    p = Parts(ctx, 'TacticalPlannerHeader', start=1791026000); t = p.t; put = p.style.put
+    row = _only(t.named('buttons-segmented-button-row-regular-default'), 'choices')
+    t.refs[row]['data']['m_Classes'] = [BOXED]; put(row, padding_left=10.0, padding_right=3.0, padding_top=0.0, padding_bottom=0.0)
+    put(_only([r for r in t.children(row) if _kind(t, r) == 'SIText'], 'Set For'), margin_right=6.0, white_space='nowrap')
+    for r in t.children(row):
+        if _kind(t, r) == 'SIStyleSetter': put(r, height=24.0)          # a choice is as high as FM's, 3 clear of the box all round
+    p.save()
+    p = Parts(ctx, 'NextFixtureCell'); t = p.t
+    cell = _only(t.with_class('regular-horizontal-container-center-all'), 'match')
+    t.refs[cell]['data']['m_Classes'] = [BOXED]; p.style.put(cell, padding_left=6.0, padding_right=6.0, padding_top=0.0, padding_bottom=0.0)
+    p.save(); return 'two boxes'
+
+
 # ---------------------------------------------------------------- Set Pieces
 NO_EDGE = around(0.0, (0.0, 0.0, 0.0, 0.0), 0.0)
 BADGE, SPOT_SIZE = 26.0, 28.0            # a letter in the lists; on the pitch (FM's)
