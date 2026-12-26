@@ -19,13 +19,13 @@ internal sealed class DutyPerson { public Named P = new(); public string Job = "
 internal static class StaffDutiesPlan
 {
     internal const float Gap = 12, Left = 344, Foot = 44, RowH = 46, HeadH = 64, GroupH = 41, Side = 14, ChangeW = 98, ChangeH = 30;
-    internal const string Everyone = "all", Padlock = "ui-concepts-padlock-closed_small", StaffIcon = "game-concepts-staff_small";      // (FM's own for the area is the person of its hover icons)
+    internal const string Everyone = "all", Padlock = "ui-concepts-padlock-closed_small", StaffIcon = "staff";      // drawn here (People): FM's own for the area is the person of its hover icons, and its class for staff has no picture (0.38)
 
     // FM's icons for the areas, in the order of its list (ResponsibilityTabTypeDataCollection)
     private static readonly string[] Icons = { "game-concepts-board_small", StaffIcon, "game-concepts-scouting-magnifying-glass_small", "game-concepts-transfer_small", "game-concepts-tv_small",
         "game-concepts-training-general_small", "game-concepts-training-tactics_small", "game-concepts-formation_small", "game-concepts-training-set-pieces_small" };
 
-    internal sealed class Look { public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public string Chosen = Everyone; public HashSet<string> Lost = new(); public Func<string, bool, float> Measured; public Kept Kept; }        // Measured: how wide FM draws words in one line at size 14
+    internal sealed class Look { public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public string Chosen = Everyone; public HashSet<string> Lost = new(); public Func<string, bool, float> Measured; public Kept Kept; public Func<DutyPerson, Bx> Card; public Func<DutyPerson, bool> Bare; }        // Measured: how wide FM draws words in one line at size 14
 
     // What the page showed since it was opened. Nathan 26 Dec, on 0.37: "Responsibilities that change shouldn't be moved off the screen until it is closed - if I accidentally
     // change responsibility, I don't want to have to find that staff member to change it back": one that goes to another keeps its place with who had it, and
@@ -64,6 +64,13 @@ internal static class StaffDutiesPlan
     }
     internal static string KeyOf(string name, string id) => name + "|" + id;
     internal static string IdOf((int Kind, int No) r) => r.Kind < 0 ? "" : $"{r.Kind}.{r.No}";
+
+    // It is p's from now on, before FM says so
+    internal static void Give(Duty d, DutyPerson p, List<DutyPerson> staff)
+    {
+        if (staff.FirstOrDefault(q => q.No == d.No && q.No != "") is { } had) had.Count = Math.Max(0, had.Count - 1); if (!staff.Contains(p)) staff.Add(p);
+        p.Count++; d.Who = new Named { Raw = p.P.Raw, Name = p.P.Name, Ref = p.P.Ref }; d.No = p.No; d.You = p.You; d.Id = p.Id;
+    }
 
     // All that is shown of them: the same again is not drawn again
     internal static string Says(List<DutyArea> areas, List<DutyPerson> staff) =>
@@ -105,17 +112,21 @@ internal static class StaffDutiesPlan
         foreach (var p in staff)
         {
             var r = Row(list, y, w, p.Key); y += RowH; Face(r, Side, 7, 32, p.P); float x = Side + 42, bar = 80f * p.Count / most, end = w - Side - 44 - 80 - 10, wide = w - Side - 44 - bar - 10;
-            float nx = x + Hovered(r, x, 3, p); float most1 = (p.You ? end - 34 : wide) - nx; string name = Cut(Sheet.Fitted(p.P.Name, most1, 14, true), most1, 14, true); Sheet.T(r, nx, 4, most1, name, 14, Sheet.Txt, true);
+            float nx = x + Hovered(l, r, x, 3, p, Left + Gap); float most1 = (p.You ? end - 34 : wide) - nx; string name = Cut(Sheet.Fitted(p.P.Name, most1, 14, true), most1, 14, true); Sheet.T(r, nx, 4, most1, name, 14, Sheet.Txt, true);
             if (p.You) Sheet.T(r, Math.Min(end - 34, nx + Sheet.Wide(name, 14, true) + 2), 5, 34, "You", 12, Sheet.Head, true);
             Sheet.T(r, x, 23, wide - x, Cut(p.Job, wide - x, 12), 12, Sheet.Soft);
             r.Add(new Bx { X = w - Side - 44 - bar, Y = 21, W = Math.Max(2, bar), H = 5, Round = 2, Fill = p.You ? Sheet.Head : Olr.EdgeStrong }); Count(r, w, p.Count);
         }
     }
 
-    // FM's hover icon before the name, as beside a player's: none where FM has no card, for the human manager. Returns the room it takes
-    private static float Hovered(Bx r, float x, float y, DutyPerson p)
+    // The hover icon before the name, as beside a player's, with the pop-up of our own (StaffCard); from the list it opens beside it, not over it. None for the human
+    // manager and where FM knows nothing of them. Returns the room it takes
+    internal const string HoverIcon = "ui-concepts-object-preview_small";
+    private static float Hovered(Look l, Bx r, float x, float y, DutyPerson p, float? aside = null)
     {
-        if (p.You || p.P.Ref == null) return 0; p.P.Staff = true; r.Add(new Bx { X = x, Y = y, W = Sheet.FaceIcon, H = 22, Icon = p.P, Tip = p.Job == "" ? null : new() { ("Job", p.Job) } }); return Sheet.FaceIcon + 3;
+        if (p.You || p.P.Ref == null || l.Bare?.Invoke(p) == true) return 0;
+        var i = r.Add(new Bx { X = x, Y = y, W = Sheet.FaceIcon, H = 22, TipTitle = p.P.Name, Tip = new() { ("Job", p.Job), ("Responsibilities", Sheet.N(p.Count)), ("No", p.No) }, Card = () => l.Card?.Invoke(p), Aside = aside });
+        i.Add(new Bx { X = 2, Y = 5, W = 12, H = 12, Style = HoverIcon }); return Sheet.FaceIcon + 3;
     }
 
     private static Bx Row(Bx list, float y, float w, string key)
@@ -156,8 +167,15 @@ internal static class StaffDutiesPlan
     private static Bx Heading(Bx page, string key, float x, float y, float w, float h, string name, string icon)
     {
         var t = page.Add(new Bx { Key = key, X = x, Y = y, W = w, H = h, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = Olr.Panel }); Sheet.Band(t, w - 2, Sheet.HeadH); float at = Side; string s = name.ToUpperInvariant();
-        if (icon != null) { t.Add(new Bx { X = at, Y = 10, W = 18, H = 18, Style = icon }); at += 28; }
+        if (icon != null) { t.Add(icon == StaffIcon ? new Bx { X = at, Y = 10, W = 18, H = 18, Draw = p => People(p, 18), Sig = StaffIcon } : new Bx { X = at, Y = 10, W = 18, H = 18, Style = icon }); at += 28; }
         t.Add(new Bx { X = at, Y = 8, W = Math.Min(w - at - 60, Sheet.Wide(s, 16, true) + 8), H = 23, Text = s, Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true }); return t;
+    }
+    // Two people, filled and white as FM's icons beside it, in a square of d
+    internal static void People(IPen to, float d)
+    {
+        var p = new Lens(to, d / 18f); const uint ink = Olr.White;
+        void Half(float x, float y, float rx, float ry, double from) { var v = new float[26]; for (int i = 0; i < 13; i++) { double a = Math.PI * (from + (1 - from) * i / 12); v[i * 2] = x + rx * -(float)Math.Cos(a); v[i * 2 + 1] = y - ry * (float)Math.Sin(a); } p.Area(from > 0 ? v.Concat(new[] { v[0], y }).ToArray() : v, ink, 1); }
+        p.Disc(6.9f, 6f, 2.6f, ink, 1); Half(6.9f, 15f, 4.9f, 5.1f, 0); p.Disc(12.6f, 6.9f, 2f, ink, 1); Half(12.6f, 15f, 3.9f, 4.4f, 0.47);
     }
     private static string Icon(Look l, DutyArea a) => l.Areas.Count == Icons.Length ? Icons[l.Areas.IndexOf(a)] : null;
 
@@ -202,7 +220,7 @@ internal static class StaffDutiesPlan
         var head = page.Add(new Bx { Key = "head", X = x, Y = 0, W = w, H = HeadH, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = Olr.Panel }); Face(head, 16, 9, 44, one.P);
         float bx = w - 2 - 16; bool open = one.P.Ref != null; if (open) { bx -= 108; var b = head.Add(new Bx { X = bx, Y = 15, W = 108, H = 32, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip }); b.Add(new Bx { Y = 5, W = 106, H = 21, Text = "Open profile", Size = 13, Align = 0, Link = one.P }); bx -= 14; }
         string said = $"{total} {(total == 1 ? "responsibility" : "responsibilities")}" + (l.Areas.Count > 1 ? $" in {areas} {(areas == 1 ? "area" : "areas")}" : ""); Sheet.T(head, bx - 260, 21, 260, said, 13.5f, Sheet.Soft, false, 1);
-        float nx = 74 + Hovered(head, 74, 10, one); Sheet.T(head, nx, 8, bx - 260 - 16 - nx, Sheet.Fitted(one.P.Name, bx - 276 - nx, 18, true), 18, Sheet.Txt, true); Sheet.T(head, 74, 34, bx - 260 - 90, one.Job, 13, Sheet.Soft);
+        float nx = 74 + Hovered(l, head, 74, 10, one); Sheet.T(head, nx, 8, bx - 260 - 16 - nx, Sheet.Fitted(one.P.Name, bx - 276 - nx, 18, true), 18, Sheet.Txt, true); Sheet.T(head, 74, 34, bx - 260 - 90, one.Job, 13, Sheet.Soft);
 
         float top = HeadH + Gap, room = h - top; int cols = boxes.Count >= 3 || boxes.Sum(b => b.All.Count) > 9 ? 3 : Math.Max(2, boxes.Count); float cw = 0; float[] highs = null;
         // beside FM's scroll bar only where there is one

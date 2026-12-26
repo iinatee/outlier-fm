@@ -57,11 +57,13 @@ internal static class PrefHelp
             if (_panel.panel == null || _at.panel == null) { _at = _was = null; return; }
             Over(_at);
             // the line of this page: beside one of the elements round what is under the mouse
-            VisualElement top = _at, line = null;
+            VisualElement top = _at, line = null; bool row = false;
             for (; top != null; top = top.hierarchy.parent)
             {
                 for (int i = top.hierarchy.childCount - 1; i >= 0 && line == null; i--) if (top.hierarchy[i].name == Line) line = top.hierarchy[i];
-                if (line == null && top.name == Column) line = _panel.Q(Line, (string)null);
+                row |= top.ClassListContains(Row);
+                // between the settings, or on a camera or a kind of highlights: what was said last stays
+                if (line == null && top.name == Column) { if (!row) return; line = _panel.Q(Line, (string)null); }
                 if (line != null || top.Pointer == _panel.Pointer) break;
             }
             if (line == null) return;                                   // the tabs, the buttons under the page, the Outlier tab

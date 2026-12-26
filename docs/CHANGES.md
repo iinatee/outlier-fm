@@ -2,6 +2,22 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Match day after the 0.38 test (NOT YET SEEN IN GAME)
+
+- **Shouts and Tweaks, nothing under the heading.** FM clears width and height of the tab being left (`TabGroup`), and ours were set there, so the menu fell in on its heading. The size now sits on a box inside the tab (`matchmenus.py`: `_room`). `pitch.py`'s `Inline.put` refuses a size on any tab page, so no other screen can fall in the same way.
+- **Tweaks, nothing after picking a player.** FM hands over a player's tweaks only where the name `isgoalkeeper` is in scope. Our template did not give it. Now it does, for the list and for the explanation beside it.
+- **Match page, no blank strips.** The page begins where FM's bar ends and ends at the squad bar, measured from FM's own elements while the match runs. The room goes to the lists and graphs.
+- **Commentary.** The whole bar is in the club's colour with the words in its second colour, no stripes. The last line stays there between lines, as a panel of the page.
+- To try: `screens/matchday-overhaul/0390-round/README.md` in the project files.
+
+## 26 Dec 2026: picking a player, the badges in a column (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "Better. Can it look more structured - the player info icons aren't great." (`playerselect.py`) Injured, wanted, best player and the like stood after each name, so at another place in every row. They have FM's own column now, "Inf", between the name and the role ability, and it can be sorted by. The name has the whole of its column, so most stand on one line. The pop-up is as wide as before.
+
+## 26 Dec 2026: the bar on Tactics in boxes (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "Cleanly box these off." (`tactics.py`, `header_boxes`). Set For with All Matches and Next Match stands in one box, the next match (badge, club, venue, day) in another. Both have the height, edge and corners of Advice, Undo and Quick Pick, with the same gap between all five. FM's own class for it (`te-gauge-32`), so it follows the colour themes and costs the style sheets nothing. With no match to come its box is gone too.
+
 ## 26 Dec 2026: what moves behind a pop-up (NOT YET SEEN IN GAME)
 
 Nathan on 0.38: "All animations/transitions should be smoother - things happening behind a pop up seem to stutter." Found by reading the code; 0.38's log had no line for it, so which of these was seen is not known.
@@ -14,6 +30,24 @@ Nathan on 0.38: "All animations/transitions should be smoother - things happenin
 - Outlier clears its memory after a fade, not in the middle of one (`GcPace`), up to 2 MB.
 - Not changed: when FM itself works, as for 0.2 s on a Continue press, nothing on the screen can move.
 - Log: "moves:" for each movement with a long frame, how long, and how much of it was Outlier's.
+
+## 26 Dec 2026: the settings during a match, after the test of 0.38 (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "You can't change these mid-match. I think that's fine but the menu could use some framing." His picture shows Graphics Quality on High and the settings under it dimmed.
+
+- **Each group has a frame** (`matchprefs.py`), and the four columns end on one line. No new rule: the frame is `olr-su-card`.
+- **Interface has a wider column**, Highlights a narrower one: "Match Information Display" broke within a word. Replays stands over Interface now, Sounds under Highlights.
+- **"Only with Graphics Quality on Custom:"** over the settings that this opens (`MatchPrefs.cs`). FM's own rule, unchanged.
+- **Explanation** is a group too. It keeps the last setting pointed at: between the settings, or on a camera, it named the first setting of the column (`PrefHelp.cs`).
+
+## 26 Dec 2026: Staff Responsibilities after the 0.38 test (NOT YET SEEN IN GAME)
+
+Nathan on 0.38: "Better, design a staff outlier pop up. It not being available is fine."; "Staff is missing an icon. Change works but takes a split second to update - should be instant."
+
+- **A pop-up of our own for staff** (`StaffCard`, `StaffCardPlan`; drawing `staff-responsibilities/popup-v1`) at the hover icons in Overview, in the style of the player's: who they are, club and contract; attributes with the key ones for their job lit; reputation, qualification, personality, media handling; preferred jobs; tendencies and style of play where there is room; what they are responsible for. It takes the place of FM's card, whose heading said "Unknown Template": that template comes only with FM's staff tables. FM is asked when the mouse first comes to an icon. Nothing comes up before it has answered, and there is no icon for one it knows nothing of. From the list it opens beside the list (`Bx.Aside`).
+- **Change shows at once** (`StaffDuties.Guess`, `StaffDutiesPlan.Give`): who is chosen in FM's list has it on the page in the same frame, with both counts. Until now FM was asked first, 120 ms after the list had closed, and answered 50 to 80 ms later. It is still asked and what it says stands in the end. In Delegation the split of an area is asked for 40 ms after a click.
+- **The Staff icon** is drawn here, two people: FM's class `game-concepts-staff_small` has no picture.
+- Log: "staffduties: ... shown as changed N ms after the choice"; "staffcard: known after N ms".
 
 ## 26 Dec 2026: after the first run of 0.38.0 (NOT YET SEEN IN GAME)
 

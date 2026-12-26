@@ -58,6 +58,13 @@ class Share(float):
     """a length as a share of the parent's, in per cent"""
 
 
+def _pages(t):
+    """the pages of FM's tabs: what stands in the switch of a TabGroup"""
+    kids = lambda r: [k['rid'] for k in (t.refs[r].get('data') or {}).get('m_Children', [])]
+    kind = lambda r: ((t.refs[r].get('data') or {}).get('m_FullTypeName') or '').split('.')[-1]
+    return {p for g in t.refs if kind(g) == 'TabGroup' for s in kids(g) if kind(s) == 'SwitchElement' for p in kids(s)}
+
+
 class Inline:
     """values written into a template itself, as FM's own templates have them: they beat every class, and cost the skin's
     sheets nothing. A template's elements share its one inline sheet; save() after the last."""
@@ -78,6 +85,8 @@ class Inline:
     def put(self, rid, **props):
         """names with _ for -. A float is in px, a Share in per cent, an int a plain number, text a keyword, a tuple a colour, None auto; a list is
         a property of several values"""
+        if props.get('width') is not None or props.get('height') is not None:
+            if rid in _pages(self.t): raise Unexpected("the page of a tab takes no size: FM takes width and height off it when another tab is opened (matchmenus._room)")
         d = self.t.refs[rid]['data']; ri = d.get('m_RuleIndex', -1)
         users = sum((x.get('data') or {}).get('m_RuleIndex', -1) == ri for x in self.t.refs.values())
         if ri < 0 or users > 1:

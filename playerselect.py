@@ -27,9 +27,8 @@ CARD, TABLE, PICK_CELL, NAME_CELL, SCORE_CELL = 'PlayerSelectionCard', 'TacticsP
 FACTORY, NAME_ROW, SCORE_ROW, PICK_ROW = 'TacticTeamSelectionTableFactory', 'olr-pick-name', 'olr-pick-score', 'picked-position-player-selection-table'
 TABLE_GUID, NAME_GUID, SCORE_GUID = '8abe13bb62040d64a8672bf14a96431c', 'a16433f6909c1884287a5b58d5880c1a', '5fc9f40b75f2b224388d007d1cfec479'
 WHOSE = WHO[0]                                    # where tactics.py keeps FM's face, hover icon, stars and "nobody, or him": it takes FM's own block of them apart
-FLAGS = ('PlayerStatusFlagsForTeamWidget', '83feedbbc1c3be044896813ca9af7a93')
 
-LIST, ABOUT, GAP, PAD = 932.0, 404.0, 12.0, 16.0                 # the players; the one selected; between them; the card's margin
+LIST, ABOUT, GAP, PAD = 940.0, 396.0, 12.0, 16.0                 # the players; the one selected; between them; the card's margin
 PAGE = LIST + GAP + ABOUT + 2 * PAD
 BODY, FOOT = 612.0, 16.0                                         # both boxes; the room under them
 HIGH = HEAD_HIGH - HEAD_UP + 6.0 + BODY + FOOT
@@ -40,9 +39,10 @@ FACE = ['fm-universe-small-16px-no-wrap', 'olr-su-word']
 WORD, SOFT = ['body-md', 'global-text-primary'], ['body-md', 'global-text-secondary']
 SELECTION, TACTIC, POSITION = 1380673909, 2003981122, TYPES['position']
 
-# FM's columns: (id, width, share of the room that is left, FM's own words for the heading or 0)
-COLUMNS = ((PICK_ROW, 74.0, 0.0, 0), (NAME_ROW, 212.0, 0.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 186.0, 0.0, 0), (SCORE_ROW, 74.0, 0.0, 0), ('condition', 64.0, 0.0, 44161),
-           ('sharpness', 68.0, 0.0, 44166), ('apps', 40.0, 0.0, 0), ('overall-goals', 42.0, 0.0, 0), ('average-rating', 70.0, 0.0, 0))
+# Injured, wanted and the like ("Inf") have FM's own column: beside the name they stood somewhere else in every row (Nathan 26 Dec 2026 on 0.38: "Can it
+# look more structured - the player info icons aren't great"). FM's columns: (id, width, share of the room that is left, FM's own words for the heading or 0)
+COLUMNS = ((PICK_ROW, 74.0, 0.0, 0), (NAME_ROW, 206.0, 0.0, 0), ('inf-team', 54.0, 0.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 160.0, 0.0, 0), (SCORE_ROW, 74.0, 0.0, 0), ('condition', 60.0, 0.0, 44161),
+           ('sharpness', 62.0, 0.0, 44166), ('apps', 40.0, 0.0, 0), ('overall-goals', 42.0, 0.0, 0), ('average-rating', 66.0, 0.0, 0))
 WIDE = {c[0]: c[1] for c in COLUMNS}
 IN_MATCH = {'role-ability-player-selection-card': 'role-ability-player-selection-card-match', 'condition': 'condition-in-match', 'sharpness': 'sharpness-in-match'}
 VIEWS = {'PlayerSelectionTableView': {}, 'PlayerSelectionTableMatchView': IN_MATCH}
@@ -244,8 +244,7 @@ def name(ctx):
     p.whole(row, src, next(r for r in f.refs if (f.refs[r].get('data') or {}).get('m_TemplateAlias') == 'thumbnails-alt-person-picture'), flex_shrink=0, margin_right=4.0)
     p.whole(row, WHOSE, _only(s.named('ShowPCReportTooltip'), 'hover icon'), flex_shrink=0)
     unpicked(p, p.text(row, 'person.name', WORD, white_space='normal', margin_left=2.0, margin_right=6.0, flex_shrink=1))        # a long one takes a second line
-    p.instance(row, FLAGS, 'OlrPickFlags', flex_shrink=0)
-    p.save(); return 'face, name, what there is to know'
+    p.save(); return 'face and name'
 
 
 @wide("Picking a player: a player's data score")
@@ -264,12 +263,11 @@ def column(ctx):
     if NAME_ROW in by: raise Unexpected('the column is there already')
     r = copy.deepcopy(by['portrait-name']); like = by['is-recommended']
     if like['m_uxmlRef']['m_AssetGUID'] != NAME_GUID: raise Unexpected('the thumb has another cell')
-    team = next(b for b in by['inf-team']['m_valueBindings'] if b['from'] == 'team')
-    r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy([*like['m_valueBindings'], team]), m_defaultWidth=WIDE[NAME_ROW], m_minimumWidth=WIDE[NAME_ROW])
+    r.update(m_id=NAME_ROW, m_uxmlRef=copy.deepcopy(like['m_uxmlRef']), m_valueBindings=copy.deepcopy(like['m_valueBindings']), m_defaultWidth=WIDE[NAME_ROW], m_minimumWidth=WIDE[NAME_ROW])
     score = copy.deepcopy(like); score.update(m_id=SCORE_ROW, m_uxmlRef=dict(like['m_uxmlRef'], m_AssetGUID=SCORE_GUID), m_valueBindings=copy.deepcopy(like['m_valueBindings'][:1]), m_defaultWidth=WIDE[SCORE_ROW], m_minimumWidth=60.0,
                                              m_sortBinding={'m_path': 'binding.Player.Appearances'}, m_sortAscending=0)      # FM sorts by nothing of the plugin's: it takes this figure, and PickList.cs puts the scores in its place
     by[PICK_ROW].update(m_defaultWidth=WIDE[PICK_ROW], m_minimumWidth=WIDE[PICK_ROW])      # the first column has no width in a view
-    rows += [r, score]; o.save_typetree(tt); return 'name with the note beside it, data score'
+    rows += [r, score]; o.save_typetree(tt); return 'name, data score'
 
 
 @wide('Picking a player: the columns', TABLE_VIEWS)
@@ -278,7 +276,7 @@ def columns(ctx):
     for view, other in VIEWS.items():
         o = ctx.objs[view]; tt = o.read_typetree(); old = {c['m_columnID']: c for c in tt['m_tableView']['m_tableConfig']}; new = []
         for cid, wide_, grow, title in COLUMNS[1:]:             # the first comes from the table itself (SelectionCellID)
-            cid = other.get(cid, cid); like = {SCORE_ROW: 'portrait-name', NAME_ROW: 'portrait-name'}.get(cid, cid)
+            cid = other.get(cid, cid); like = {SCORE_ROW: 'portrait-name', NAME_ROW: 'portrait-name', 'inf-team': 'portrait-name'}.get(cid, cid)
             if like not in old: raise Unexpected(f'{view} has no {like}')
             c = copy.deepcopy(old[like]); c['m_columnID'] = cid; m = c['m_columnMetadata']
             m.update(m_widthOverride=wide_, m_minWidthOverride=wide_, m_growWeight=grow, m_applicableBreakpoints=-1, m_priority=0)
