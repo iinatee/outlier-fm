@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: the injured players window opens at once and has its buttons (NOT YET SEEN IN GAME)
+
+Nathan on 0.36.0: "Comes up but takes AGES. Needs to be near instant. No change pop up appears?" Plugin only (`TeamGaps.cs`, `TeamGapsPlan.cs`, `MatchDay.cs`).
+
+- **Slow** (3.0 and 2.2 s in his log): an empty place on the bench is a player to FM, one it never says anything about, and each of three waits ran to its end over him. What the window needs is what is waited for now. And the squad, who can't play and the abilities are read as FM's team selection before the match opens, so when its box comes only who stands where is asked again. Log: "teamgaps: read ahead in ...", then "N to replace after ... ms, read ahead".
+- **No Auto-pick**: the buttons show where FM's player list is there to make the change in, and it was looked for by a column it has only with one phase on the pitch. With "Combined", as Nathan has it, that column has another name. The list is known by its class now, whatever view it is in.
+- **The change itself**: a row is found by the player FM would drag from it (its table shortens names, so by name he would often not have been found), and he is dropped on the other's marker on the pitch, as in a match in 0.36.
+- An empty place on the bench is never offered as a player, and counts as free when a substitute moves up.
+- Where the player list isn't open (Team Instructions), the window says so.
+
 ## 25 Dec 2026: players who can't play, Instant Result, Load Game (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the players with an option to auto-pick each position. Same for instant result & load game." Drawn (Fm Skin/screens/fm-windows/v1), "Build all as drawn".
