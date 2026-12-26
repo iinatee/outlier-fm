@@ -558,58 +558,12 @@ def colour_blind(p):
     for r in shown: p.style.put(r, margin_top=8.0, margin_bottom=8.0, flex_shrink=0)
 
 
-# ---------------------------------------------------------------- the settings during a match (the cog)
-# Its window has Highlights, Replays and the choices of sizes from above. Camera, Miscellaneous and Interface were still FM's boxes, and the rows of
-# sizes had no room in the last (Nathan 26 Dec 2026, on 0.37: "Mid match menus are still broken")
+# In a narrow place too: the settings during a match have this row in a third of a window (Nathan 26 Dec 2026, on 0.37: "Mid match menus are still broken")
 @prefs('WindowModePreferences')
 def match_window(p):
     """Mode, in a match"""
     box = top(p); dress(p, box, [], flex_direction='row', align_items='center', **outset(), **inset(0.0)); name, buttons = p.t.children(box); word(p, name); p.style.put(name, margin_right=16.0, **EVEN)
     bar(p, buttons, one(p, 'Mode-Buttons'))
-
-
-@prefs('AdaptiveLayoutBlock')
-def match_interface(p):
-    """Interface, in a match"""
-    t = p.t; block = one(p, 'interface-frame'); plain(p, one(p, 'block-frame')); p.style.put(one(p, 'block-frame'), align_items='stretch'); rows = panel(p, block, one(p, 'text')); hold = one(p, 'Container')
-    window_, letters, sizes = t.children(hold); left, right = two(p, rows); p.style.put(_parent(t, left), padding_left=0.0, padding_right=0.0)
-    for column, r in ((left, window_), (left, letters), (right, sizes)): _move(t, r, column); dress(p, r, []); stack(p, r, flex_grow=0, width=None)
-    p.empty(rows, [hold])
-
-
-def slides(p, frame):
-    """a name with its value, and the slider under them: one row"""
-    t = p.t; words, slide = t.children(frame); name, value = t.children(words); row(p, frame); _move(t, name, frame, 0); _move(t, value, frame); p.empty(frame, [words])
-    dress(p, name, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); dress(p, slide, [], flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=80.0, align_self='center')
-    dress(p, value, ['body-md-strong', 'global-text-primary'], width=44.0, flex_shrink=0, text_align='middle-right', **outset(), **inset(0.0))
-
-
-def labelled(p, line, switch):
-    """FM's small switch with On or Off beside it: the larger one, as in every row"""
-    alias(p, switch, SWITCH); dress(p, switch, [], width=SWITCH_WIDE, flex_shrink=0)
-    if remap(p.t, LABEL_IN, (SWITCH[2],), [switch]) != 1: raise Unexpected('a switch in a match')
-    remap(p.t, (LABEL_WORD,), None, [switch])
-
-
-@prefs('CameraBlock')
-def match_camera(p):
-    """Camera, in a match"""
-    t = p.t; scroll = _only([r for r in t.refs if _kind(t, r) == 'SIScrollView'], 'its scroll'); plain(p, _parent(t, scroll)); p.style.put(_parent(t, scroll), align_items='stretch'); only_down(p)
-    block = only(p, scroll); rows = panel(p, block, texts(p, block)[0], margin_bottom=0.0, padding_right=12.0); _, on = t.children(rows); modes, more = t.children(on)
-    p.style.put(modes, margin_top=8.0, margin_bottom=8.0); dress(p, more, [], align_items='stretch'); high, near, turned = t.children(more); slides(p, only(p, high)); slides(p, only(p, near))
-    line = only(p, only(p, turned)); name, switch = t.children(line); row(p, line); dress(p, name, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); labelled(p, line, switch); beside_list(p, switch)
-
-
-@prefs('MiscellaneousBlock')
-def match_rest(p):
-    """Miscellaneous, in a match"""
-    t = p.t; block = only(p, one(p, 'miscellaneous')); title = one(p, 'graphics-quality-frame'); head, = [r for r in t.children(block) if r != title]
-    rows = panel(p, block, texts(p, head)[0], flex_grow=1); p.empty(rows, [head]); dress(p, title, [], align_items='stretch'); seen, sounds_ = t.children(title); p.empty(seen, _instances_in(p, seen, 'layout-divider-solid-horizontal'))
-    frame = only(p, seen); plain(p, frame); line = only(p, frame); name, field = t.children(line); row(p, line); word(p, name); p.style.put(name, margin_right=16.0, **EVEN); p.style.put(field, width=150.0, flex_shrink=0)
-    dress(p, sounds_, [], align_items='stretch', flex_grow=0)
-    for r in t.children(sounds_):
-        dress(p, r, [], align_items='stretch', margin_bottom=0.0); line, said = t.children(r); left, right = t.children(line); row(p, line); _move(t, said, left); says(p, left); p.style.put(left, **EVEN)
-        control(p, right, SWITCH_WIDE, height=None); labelled(p, line, _only([k for k in t.children(right) if t.refs[k]['data'].get('m_TemplateAlias') == 'inputs-switch-toggle-label'], 'its switch'))
 
 
 # ---------------------------------------------------------------- Quick

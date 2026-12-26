@@ -2,12 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 26 Dec 2026: Preferences after the 0.37 test, and the settings during a match (NOT YET SEEN IN GAME)
+## 26 Dec 2026: Preferences after the 0.37 test (NOT YET SEEN IN GAME)
 
 - **The setting under the mouse is lit** (`PrefHelp.cs`, `PrefPlan.Light`), in Quick, Detailed and the Outlier tab: a light band with a bar at its left, which come and go in a tenth of a second. Nathan: "slight hover like the start menu but not as exaggerated." `preferences.py` gives each row the class `olr-pref-row` and the room for it.
 - **Clearer headers** ("make the headers clearer"): in All Preferences a section's name stands in a band in the theme's colour, as the chosen section in the list; every group's heading is larger, with a thicker line.
 - **Theme cards keep their frame** ("These can become unframed when switching between"): a box with a frame lost it when the mouse left it (`ClubView.Lit`). This goes for every Outlier page with such boxes.
-- **The settings during a match** (the cog): Text Scaling and Match Information Display ran down the window one letter a line, as their rows had no room in FM's box since 0.36. Interface, Camera and Miscellaneous are now set out as Highlights and Replays are (`preferences.py`: `AdaptiveLayoutBlock`, `WindowModePreferences`, `CameraBlock`, `MiscellaneousBlock`). No setting is added to it.
+- **Mode's row** (`WindowModePreferences`) has room for its name in a narrow place too. The settings during a match, which use these rows, are set out in a file of their own.
 - Mesh Detail and Screen Resolution start where the other lists do.
 
 ## 26 Dec 2026: Staff Responsibilities after the 0.36 test (NOT YET SEEN IN GAME)
