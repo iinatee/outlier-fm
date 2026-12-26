@@ -16,6 +16,7 @@ Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the mem
 - **The black line** was the ground under the page: 0.37 had moved the whole page down by 8. The room is now inside the page, 16 above the row of tabs.
 - "Responsibilities" over the staff's numbers is gone.
 - Log: "playericon: FM's staff card template loaded".
+
 ## 26 Dec 2026: the settings during a match (NOT YET SEEN IN GAME)
 
 Nathan on 0.37, the window behind the cog: "Mid match menus are still broken. They also don't let you change all of the mid-match settings, which they should. It also brings back the background darkening?", and "There's just not much offered in the current window ... go through all of the setting options".
@@ -35,6 +36,7 @@ Nathan on 0.37, the window behind the cog: "Mid match menus are still broken. Th
 - **Theme cards keep their frame** ("These can become unframed when switching between"): a box with a frame lost it when the mouse left it (`ClubView.Lit`). This goes for every Outlier page with such boxes.
 - **Mode's row** (`WindowModePreferences`) has room for its name in a narrow place too. The settings during a match, which use these rows, are set out in a file of their own.
 - Mesh Detail and Screen Resolution start where the other lists do.
+
 ## 26 Dec 2026: Match day after the 0.37 test (NOT YET SEEN IN GAME)
 
 - **An open player card stays open when a highlight begins** (`MatchNow.cs`). Nathan, on Substitute: "it will disappear on it's own if the highlight progresses." It was closed on purpose.

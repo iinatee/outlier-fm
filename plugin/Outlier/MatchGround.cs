@@ -132,6 +132,7 @@ internal static class MatchGround
     // The crowd isn't part of the stadium: FM works out who is in view and hands them to the camera anew in every frame, after all of ours has run (CrowdController.LateUpdate),
     // so a picture taken here had empty stands (Nathan 26 Dec 2026, of 0.37: "Where are the fans?"). It is asked for them now, for where the camera stands now; twice, because
     // what it works out the first time is only drawn by the second. The time it is told is none, so nobody moves
+    private const int Drawn = 0x30007;        // CrowdOptions: people culled, drawn or animated, seats culled or drawn
     private static string Fans()
     {
         try
@@ -139,6 +140,8 @@ internal static class MatchGround
             foreach (var g in UnityEngine.Object.FindObjectsByType<FM.Match.Stadium.StadiumAPI>(FindObjectsSortMode.None))
             {
                 var c = g.m_crowdController; if (c == null || !c.isActiveAndEnabled) continue; if (c.m_isBuilding) return ", the fans aren't in yet"; if (c.m_emptyStands) return ", played without fans";
+                // FM draws nobody and builds nothing to draw them from while its crowd is off (its own LateUpdate asks this too): the graphics setting can be changed during a match
+                if (c.m_crowdMatchData is not { } d || ((int)d.m_crowdOptions & Drawn) == 0) return ", the crowd is off";
                 if (c.m_crowdRender is not { } r) return ", nobody draws the fans"; r.Update(0); r.Update(0); return ", with the fans";
             }
             return ", no fans found";
