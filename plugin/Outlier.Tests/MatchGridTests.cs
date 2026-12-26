@@ -186,10 +186,28 @@ public class MatchGridTests
             foreach (var (key, name) in MatchGrid.Views) foreach (int no in new[] { 0, 9 })
             {
                 var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var tabs = At(MatchGrids.Wide(f, home, key, 638, h), 0, 0).Where(p => p.Item1.Do?.StartsWith("wide:") == true).Select(p => (p.Item1.Do, p.Item2, p.Item3, p.Item1.W, p.Item1.H)).ToList();
-                // the four kinds and the way out at the foot; the way out at the top right too (Nathan 25 Dec, on 0.35.0: "Add an 'X' icon at the top right of each enlarged graph.")
-                Assert.Equal(6, tabs.Count); var top = Assert.Single(tabs, t => t.Item3 < 50); Check(top.Item1 == $"wide:{side}:" && top.Item2 > 638 - 40 && top.Item2 + top.Item4 < 638, $"{side} {name}: no way out at the top right");
+                // the four kinds at the foot, the one way out at the top right
+                Assert.Equal(5, tabs.Count); var top = Assert.Single(tabs, t => t.Item3 < 50); Check(top.Item1 == $"wide:{side}:" && top.Item2 > 638 - 40 && top.Item2 + top.Item4 < 638, $"{side} {name}: no way out at the top right");
                 foreach (var t in tabs) Check(t == top || t.Item3 > h - 50, $"{side} {name}: {t.Item1} isn't at the foot"); first ??= tabs; Assert.Equal(first, tabs);
             }
+        }
+        Said();
+    }
+
+    // Nathan 26 Dec, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph also close?"
+    [Fact]
+    public void APressOnAnEmptyPartOfALargePitchClosesItAndOneOnAPlayerDoesNot()
+    {
+        foreach (bool home in new[] { true, false }) foreach (var (key, _) in MatchGrid.Views) foreach (int no in new[] { 0, 9 })
+        {
+            string side = home ? "h" : "a"; var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var page = MatchGrids.Wide(f, home, key, 638, 742); var all = At(page, 0, 0).ToList();
+            // the innermost that answers a press there, the last drawn first
+            string Press(float x, float y) => all.LastOrDefault(p => p.Item1.Do != null && x >= p.Item2 && x < p.Item2 + p.Item1.W && y >= p.Item3 && y < p.Item3 + p.Item1.H).Item1?.Do;
+            Assert.Equal($"shut:{side}:", Press(18, 60)); Assert.Equal($"shut:{side}:", Press(630, 60));      // a corner of the pitch, the edge
+            foreach (var (b, x, y) in all.Where(p => p.Item1.Face != null && p.Item1.Face.Name != "")) Check(Press(x + b.W / 2, y + b.H / 2)?.StartsWith("pick:") == true, $"{side} {key}: a press on {b.Face.Name} does {Press(x + b.W / 2, y + b.H / 2)}");
+            // his name under his face too, and the phase that is chosen already
+            foreach (var (b, x, y) in all.Where(p => p.Item1.Narrow && p.Item1.Text != null && p.Item3 is > 60 and < 640 && p.Item2 < 380)) Check(Press(x + b.W / 2, y + 9)?.StartsWith("shut:") != true, $"{side} {key}: a press on '{b.Text}' closes it");
+            foreach (var (b, x, y) in all.Where(p => MatchWide.Phases.Contains(p.Item1.Text))) Check(Press(x + 5, y + 5)?.StartsWith("shut:") != true, $"{side} {key}: '{b.Text}' closes it");
         }
         Said();
     }

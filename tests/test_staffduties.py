@@ -71,3 +71,10 @@ def test_who_has_it_is_asked_again_after_a_click_and_the_old_answers_let_go_firs
 def test_the_tabs_are_given_back_as_soon_as_the_page_is_gone():
     tick = SHARP[SHARP.index('internal static void Tick('):SHARP.index('private static void Look(')]
     assert tick.index('Free();') < tick.index('now < _tick')
+
+
+def test_a_click_is_heard_in_every_frame():
+    # above 60 fps two of three frames are no beat, and Unity tells of a button that comes up in one frame only
+    probe = read('plugin', 'Outlier', 'Probe.cs'); between = probe[probe.index('public static void Between()'):].split('\n    }')[0]
+    assert 'if (StaffDuties.Listens) Run("staffduties", BDuties, t);' in between and 'BDuties = _ => StaffDuties.Listen()' in probe
+    tick = SHARP[SHARP.index('internal static void Tick('):SHARP.index('private static void Look(')]; assert 'Listen(); if (_released)' in tick

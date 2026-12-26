@@ -46,9 +46,9 @@ internal static class StaffDuties
     private static readonly HashSet<string> Lost = new();                            // whose row of FM's wasn't found: "See Delegation" in place of Change
     private static string _chosen = StaffDutiesPlan.Everyone;
     private static bool _own => _b?.Own == true;
-    private static bool _held, _picked, _letGo;                                     // the tabs are kept; the last press only chose a person; the answers are let go of, to be asked again
+    private static bool _held, _here, _released, _letGo;                            // the tabs are kept; the page is on screen; the mouse button came up; the answers are let go of, to be asked again
     private static int _version, _faults, _lines, _beat;
-    private static float _tick, _pageAt, _said, _due, _twice;
+    private static float _tick, _pageAt, _said, _due, _twice, _picked;                      // _picked: when a press only chose a person
     private static readonly Dictionary<(string, bool), float> Wide = new(); private static Label _ruler, _bold;
 
     private static bool On => _faults < 4 && !MatchMode.Live && Settings.On("StaffDuties") && !Settings.PartOff(Part);
@@ -103,7 +103,7 @@ internal static class StaffDuties
     private static void Leave()
     {
         foreach (var o in Overs) { o.From = o.Partial = 0f; if (o.Open != null) Closed(o); }
-        _said = _due = _twice = 0f; _letGo = _picked = false; _b?.End(); _n?.End(); _b = _n = null; _chosen = StaffDutiesPlan.Everyone; _pageAt = 0f; _version++;
+        _said = _due = _twice = _picked = 0f; _letGo = _released = false; _b?.End(); _n?.End(); _b = _n = null; _chosen = StaffDutiesPlan.Everyone; _pageAt = 0f; _version++;
         foreach (var l in new[] { _ruler, _bold }) try { l?.RemoveFromHierarchy(); } catch { }
         _ruler = _bold = null;
     }
@@ -120,14 +120,18 @@ internal static class StaffDuties
         return any;
     }
 
+    // Unity tells of a button that comes up in one frame only, and above 60 fps most frames are no beat: heard in those too (Probe.Between), used at the next beat
+    internal static bool Listens => _here && !_released;
+    internal static void Listen() { if (UnityEngine.InputSystem.Mouse.current is { } m && m.leftButton.wasReleasedThisFrame) _released = true; }
+
     internal static void Tick(float now)
     {
-        if (Overs.Count + Sides.Count == 0) return;
+        if (Overs.Count + Sides.Count == 0) { _here = false; return; }
         try
         {
-            bool here = Overs.Any(o => o.Room.panel != null) || Sides.Any(s => s.Right.panel != null);
-            if (!here) Free();              // at once: FM may bring the page back at any moment, and a tab still beside the screen would stay there
-            else if (_b != null && UnityEngine.InputSystem.Mouse.current is { } m && m.leftButton.wasReleasedThisFrame) { if (!_picked) Refresh(now); _picked = false; }
+            _here = Overs.Any(o => o.Room.panel != null) || Sides.Any(s => s.Right.panel != null);
+            if (!_here) { Free(); _released = false; }              // at once: FM may bring the page back at any moment, and a tab still beside the screen would stay there
+            else { Listen(); if (_released) { _released = false; if (_b != null && now - _picked > 1f) Refresh(now); _picked = 0f; } }
             foreach (var s in Sides) if (s.Right.panel != null) Watch(s, now);
         }
         catch (Exception e) { Fault(e); }
@@ -309,7 +313,7 @@ internal static class StaffDuties
 
     private static void Pressed(Overview o, string act)
     {
-        if (act.StartsWith("sel:")) { _picked = true; _chosen = act.Substring(4); _tick = 0f; if (_staff.FirstOrDefault(p => p.Key == _chosen) is { } p) Rows(p); return; }
+        if (act.StartsWith("sel:")) { _picked = Time.realtimeSinceStartup; _chosen = act.Substring(4); _tick = 0f; if (_staff.FirstOrDefault(p => p.Key == _chosen) is { } p) Rows(p); return; }
         if (o.Open != null || _said == 0f || !o.Changes.TryGetValue(act, out var c)) return;
         o.Open = new Choice { Duty = c.Duty, At = c.At, Who = c.Duty.Key, From = Time.realtimeSinceStartup, Moved = -1 }; _tick = 0f;
     }
@@ -388,7 +392,7 @@ internal static class StaffDuties
         return busy | Stack(s);
     }
 
-    // Every frame: another area, or its groups made anew. They are out of sight until each stands in its place with its words in
+    // Every beat: another area, or its groups made anew. They are out of sight until each stands in its place with its words in
     private static void Watch(Delegation s, float now)
     {
         if (s.Areas?.panel == null) s.Areas = s.Page?.Q(ListName, (string)null)?.TryCast<SIRadioGroup>();

@@ -149,6 +149,7 @@ internal static class MatchDay
         string name = panel?.name;
         if (name == null) return false;
         if (name == "OverviewHeader") { Kickoff(); return false; }
+        if (Wanted(Gaps)) TeamGaps.Opened(name, Time.realtimeSinceStartup);
         if (_p is { Which: News } && name.Contains("OppositionInstructions")) { _over = panel; return false; }
         if (!Panels.TryGetValue(name, out int which) || !Wanted(which)) return false;
         Close();
@@ -157,12 +158,12 @@ internal static class MatchDay
         _left = null;
         var p = _p = new Page { Panel = panel, Which = which, After = name == Post, From = Time.realtimeSinceStartup };
         // out of sight before its first layout
-        Hide(p);
+        Hide(p); if (which == Box) TeamGaps.Again(p.From);
         return p.Fm.Count > 0;
     }
 
     // The match is on: nothing is asked from here on
-    private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; _heard = null; Did.Clear(); MatchBreak.Drop(); }
+    private static void Kickoff() { Close(); _r?.End(); _box?.End(); _r = _box = null; _heard = null; Did.Clear(); MatchBreak.Drop(); TeamGaps.Forget(); }
     public static void NewSave() { Kickoff(); _left = null; }
 
     // FM's own part of the panel: everything beside its top bar
@@ -202,7 +203,7 @@ internal static class MatchDay
 
     public static void Tick(float now)
     {
-        MatchBreak.Ground(now);
+        MatchBreak.Ground(now); TeamGaps.Reading(now);
         if (_p == null && _r == null) return;
         try
         {
@@ -1234,10 +1235,10 @@ internal static class MatchDay
             {
                 LineUp => r.Side[p.Home ? 0 : 1].ElevenIn && p.Known, Table => r.F.Table.Count > 0 && p.Known, Talk => r.MenIn && r.F.Groups.Length > 0, Interview => r.Now.Question != "", _ => true,
             });
-            if (p.Boxed && since > 0.12f && Answer(p, true) == null)
+            if (p.Boxed && since > (p.Which == Box && TeamGaps.Expected && Ok(p) != null ? 0.03f : 0.12f) && Answer(p, true) == null)
             {
                 // somebody picked can't play: the same box of FM's with one button, and then ours with the players
-                if (p.Which == Box && Ok(p) != null && p.W >= TeamGapsPlan.BoxW + 40) { _box?.End(); _box = null; p.Which = Gaps; p.From = now; Words(p, r.F); p.Gaps = new TeamGaps(p.Panel, r.F.Title, Reads(Ok(p)), now); }
+                if (p.Which == Box && Ok(p) != null && p.W >= TeamGapsPlan.BoxW + 40) { _box?.End(); _box = null; p.Which = Gaps; p.From = now; Words(p, r.F); p.Gaps = TeamGaps.Of(p.Panel, r.F.Title, Reads(Ok(p)), now); }
                 else if (since > 0.6f) Leave("FM asks something else here");
                 return;
             }
