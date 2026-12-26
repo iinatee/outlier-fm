@@ -30,8 +30,9 @@ internal static class Display
         Rows = new("TableRows", "normal", ("compact", "Compact"), ("normal", "Normal"), ("tall", "Tall")),
         Behind = new("PageBackground", "grid", ("plain", "Plain"), ("grid", "Grid"), ("fade", "Club fade")),
         Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off")),
-        MenuRate = Of60("MenuFrameRate", "180"), MatchRate = new("MatchFrameRate", "60", ("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"), ("180", "180"));
-    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate };
+        MenuRate = Of60("MenuFrameRate", "180"), MatchRate = new("MatchFrameRate", "60", ("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"), ("180", "180")),
+        Graphics = new("MatchGraphics", "full", ("full", "Full"), ("lighter", "Lighter"));       // MatchGraphicsRule
+    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics };
 
     // ---- frames a second (Nathan 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
     // A match has 90 too (after 0.35: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): every second picture of a 180 Hz

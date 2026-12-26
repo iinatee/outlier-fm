@@ -1,7 +1,5 @@
 using System;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
-using FM.Graphics;
-using SI.Core;
 using UnityEngine;
 
 namespace Outlier;
@@ -16,7 +14,7 @@ internal static class HighlightPace
     private const float Least = 3f, Sample = 0.25f, Settle = 2f;
     private static bool _in, _off, _blind; private static int _notes, _frames, _over; private static float _sum, _next, _told = -1, _longest;
     private static int _asked; private static double _cpu, _render, _gpu; private static Il2CppStructArray<FrameTiming> _one;
-    private static URPQualityManager _fm; private static string _set = ""; private static float _look, _from;
+    private static string _set = ""; private static float _look, _from;
 
     // Every frame of a match
     internal static void Frame(float dt, float now)
@@ -60,9 +58,9 @@ internal static class HighlightPace
     // 3 Very low (no people in the stands); -1 own choices. The numbers are FM's own, 0 the least of each
     private static string Threes()
     {
-        if (_fm == null || _fm.WasCollected) _fm = GameSubsystems.Get<IURPQualityManager>()?.TryCast<URPQualityManager>();
-        string s = $"at most {Display.Rate(true)}, FM's 3D quality {(_fm == null ? "not known" : ((int)_fm.m_liveQualityTier).ToString())}, {Screen.width} x {Screen.height}";
-        return _fm == null || (int)_fm.m_liveQualityTier != -1 ? s : FormattableString.Invariant($"{s}: crowd {(int)_fm.m_customCrowd}, anti-aliasing {(int)_fm.m_customMSAA}, Radiant GI {_fm.m_customRadiantGI}, shadows {(int)_fm.m_customShadows}, meshes {(int)_fm.m_customMeshes}, textures {(int)_fm.m_customTextures}, scale {_fm.m_customRenderScale:0.##}");
+        var fm = MatchGraphics.Fm();
+        string s = $"at most {Display.Rate(true)}, FM's 3D quality {(fm == null ? "not known" : ((int)fm.m_liveQualityTier).ToString())}, {Screen.width} x {Screen.height}{(MatchGraphics.Said == "" ? "" : $", drawn {MatchGraphics.Said}")}";
+        return fm == null || (int)fm.m_liveQualityTier != -1 ? s : FormattableString.Invariant($"{s}: crowd {(int)fm.m_customCrowd}, anti-aliasing {(int)fm.m_customMSAA}, Radiant GI {fm.m_customRadiantGI}, shadows {(int)fm.m_customShadows}, meshes {(int)fm.m_customMeshes}, textures {(int)fm.m_customTextures}, scale {fm.m_customRenderScale:0.##}");
     }
     private static void Say(string s) { if (_notes++ < 80) Out.Line("highlight: " + s); }
 }

@@ -17,10 +17,11 @@ namespace Outlier;
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue" ("accent:custom", "accent:hue-07"), "view:1" (of the preview), "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
 // clear), "scale:pct", "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
-// "motion:off", "menurate:144", "matchrate:60", "group:2:on", "screen:HomePage", "screens", "reset".
+// "motion:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "reset".
 internal static class PrefPlan
 {
-    internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.";
+    internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.",
+        Graphics = "Match graphics", GraphicsHelp = "Lighter draws a match faster, with slightly rougher edges and softer shadows.";
 
     internal const int Colours = 0, Rating = 1, Shown = 2, List = 3;      // the pages; the last is the list of Outlier's screens
 
@@ -458,10 +459,11 @@ internal static class PrefPlan
         var g = c.Next("tables", "Tables", 2 * Row);
         g.Choose("Attributes", "How an attribute is shown in lists and on the player page.", Display.Numbers, "numbers");
         g.Choose("Row height", "How high the rows of tables are, on every page.", Display.Rows, "rows");
-        g = c.Next("movement", "Movement", 3 * Row);
+        g = c.Next("movement", "Movement", 4 * Row);
         g.Choose("Animations", "Fades and small animations between screens.", Display.Motion, "motion");
         g.Choose("Menu frame rate", "The most frames a second outside a match. Never more than your monitor shows.", Display.MenuRate, "menurate");
         g.Choose(MatchRate, MatchRateHelp, Display.MatchRate, "matchrate");
+        g.Choose(Graphics, GraphicsHelp, Display.Graphics, "graphics");
         g = c.Next("screens", "Outlier screens", (Display.Screens.Length + 1) * Row);
         if (s.Waiting) T(g.T, c.W - 300, 5, 300, Next_, 13, Pure, false, 1);
         for (int i = 0; i < Display.Screens.Length; i++)

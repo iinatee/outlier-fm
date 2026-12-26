@@ -8,18 +8,19 @@ namespace Outlier;
 // The settings behind the cog during a match (Nathan 26 Dec 2026, on 0.37: "They also don't let you change all of the mid-match settings, which they
 // should. It also brings back the background darkening?", "The FPS setting is another one"). matchprefs.py sets FM's window out: the groups of Preferences
 // in four columns, and no shade over the match. Here is what only the plugin can do:
-//   - Outlier's own frame rate for matches in the row after Graphics Quality, in place of FM's, which has no effect while ours is on (FrameRate.cs);
+//   - Outlier's own frame rate for matches in the row after Graphics Quality, in place of FM's, which has no effect while ours is on (FrameRate.cs),
+//     and under it how finely a match is drawn (MatchGraphics.cs);
 //   - FM's words about the setting under the mouse in one place, as in Preferences (PrefHelp.cs);
 //   - a look at what came of it, for the log: whether the shade is gone, and how much of each column's room is used.
 // Not as expected: FM's own row stays, and its explanations are in the rows. Log: "matchprefs:".
 internal static class MatchPrefs
 {
-    private const string Panel = "MatchPreferencesCard", Own = "olr-own-rate", After = "GraphicsQuality", Name = "olr-pref-name", About = "olr-pref-about", Row = "olr-pref-row", Part = "matchprefs", Act = "matchrate";
+    private const string Panel = "MatchPreferencesCard", Own = "olr-own-rate", After = "GraphicsQuality", Name = "olr-pref-name", About = "olr-pref-about", Row = "olr-pref-row", Part = "matchprefs", Act = "matchrate", Draws = "graphics";
     private const float GiveUp = 4;
     private static readonly string[] Shades = { "sicard-container-large", "sicard-container-standard-small" };
 
-    private static VisualElement _panel, _row;                         // FM's window; our row in it
-    private static ClubView _view;
+    private static VisualElement _panel, _row;                         // FM's window; our rows in it
+    private static ClubView _view, _draws;                             // the choices in them: the frame rate, and how finely a match is drawn
     private static string _do;
     private static float _from, _next;
     private static int _drawn = -1, _notes, _faults;
@@ -50,11 +51,11 @@ internal static class MatchPrefs
         if (_panel.panel == null) { if (now - _from > 0.6f) Close(); return; }
         if (_do is { } what)
         {
-            _do = null; Display.MatchRate.Choose(what.Substring(Act.Length + 1));
+            _do = null; bool rate = what.StartsWith(Act); var set = rate ? Display.MatchRate : Display.Graphics; set.Choose(what[(what.IndexOf(':') + 1)..]);
             try { PrefPage.Store?.Invoke(); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }
-            Note("match frame rate " + Display.MatchRate.Now);
+            Note((rate ? "match frame rate " : "match graphics ") + set.Now);
         }
-        if (_view != null) { if (_drawn != Drawn) Draw(); if (_view.Busy) _view.Pump(Idle.ForPage()); }
+        if (_view != null) { if (_drawn != Drawn) Draw(); if (_view.Busy) _view.Pump(Idle.ForPage()); if (_draws?.Busy == true) _draws.Pump(Idle.ForPage()); }
         if (now < _next) return;
         _next = now + (_seen && (_row != null || !_rate) ? 0.5f : 0.05f);
         if (_rate && _row?.panel == null && !Put() && now - _from > GiveUp) { Note("no Graphics Quality to stand after: FM's own Frame Rate stays"); Leave(); }
@@ -62,7 +63,7 @@ internal static class MatchPrefs
     }
 
     private static int Drawn => Theme.Version * 1000 + Display.Version;
-    private static void Draw() { _drawn = Drawn; _view.Show(PrefPlan.Choices(Display.MatchRate, Act)); }
+    private static void Draw() { _drawn = Drawn; _view.Show(PrefPlan.Choices(Display.MatchRate, Act)); _draws?.Show(PrefPlan.Choices(Display.Graphics, Draws)); }
 
     // ---- the frame rate --------------------------------------------------------------------------------------------------------------
 
@@ -84,23 +85,31 @@ internal static class MatchPrefs
     {
         if (!Found(out var by, out var like, out var fm)) return false;
         Drop();
+        var rows = new VisualElement { name = "olr-match-rows" }; rows.style.flexShrink = 0; rows.style.alignSelf = Align.Stretch;
+        BlackBox.Made(Part);
+        rows.Add(One("olr-match-rate", PrefPlan.MatchRate, PrefPlan.MatchRateHelp, Display.MatchRate, Act, like, fm, out _view));
+        if (Settings.On("MatchGraphics")) rows.Add(One("olr-match-graphics", PrefPlan.Graphics, PrefPlan.GraphicsHelp, Display.Graphics, Draws, like, fm, out _draws));
+        Behind(by, rows);
+        _row = rows; Draw(); while (_view.Busy) _view.Pump(4); while (_draws?.Busy == true) _draws.Pump(4);
+        Note($"frame rate put after Graphics Quality, {(Time.realtimeSinceStartup - _from) * 1000:0} ms after the window opened; now {Display.MatchRate.Now}, graphics {Display.Graphics.Now}");
+        return true;
+    }
+
+    private static VisualElement One(string id, string name, string help, Display.Setting set, string act, VisualElement like, TextElement fm, out ClubView view)
+    {
         // a row as preferences.py makes FM's: the name, what is said about it, the choice at the right. PrefHelp lights it and reads both texts
-        var row = new VisualElement { name = "olr-match-rate" }; row.AddToClassList(Row);
+        var row = new VisualElement { name = id }; row.AddToClassList(Row);
         var (s, r) = (row.style, like.resolvedStyle);
         s.flexDirection = FlexDirection.Row; s.alignItems = Align.Center; s.justifyContent = Justify.SpaceBetween; s.flexShrink = 0; s.alignSelf = Align.Stretch; s.minHeight = 38;
         s.marginLeft = r.marginLeft; s.marginRight = r.marginRight; s.paddingLeft = r.paddingLeft; s.paddingRight = r.paddingRight; s.paddingTop = r.paddingTop; s.paddingBottom = r.paddingBottom;
         s.borderTopWidth = r.borderTopWidth; s.borderTopColor = r.borderTopColor; s.borderLeftWidth = r.borderLeftWidth; s.borderLeftColor = new Color(0, 0, 0, 0);
         var says = new VisualElement(); says.style.flexGrow = 1; says.style.flexShrink = 1; says.style.flexBasis = 0; says.style.marginRight = 16; says.style.justifyContent = Justify.Center;
-        says.Add(PrefPage.Words(fm, PrefPlan.MatchRate));
-        var about = Small(PrefPlan.MatchRateHelp, fm); about.AddToClassList(About); says.Add(about); row.Add(says);
-        var page = PrefPlan.Choices(Display.MatchRate, Act);
+        says.Add(PrefPage.Words(fm, name));
+        var about = Small(help, fm); about.AddToClassList(About); says.Add(about); row.Add(says);
+        var page = PrefPlan.Choices(set, act);
         var host = new VisualElement(); host.style.width = page.W; host.style.height = page.H; host.style.flexShrink = 0;
-        BlackBox.Made(Part);
-        _view = new ClubView("olr-match-rate-view", Part, w => _do = w); host.Add(_view.Root); Tip.Font(fm, host); row.Add(host); ClubStage.Dress(row);
-        Behind(by, row);
-        _row = row; Draw(); while (_view.Busy) _view.Pump(4);
-        Note($"frame rate put after Graphics Quality, {(Time.realtimeSinceStartup - _from) * 1000:0} ms after the window opened; now {Display.MatchRate.Now}");
-        return true;
+        view = new ClubView(id + "-view", Part, w => _do = w); host.Add(view.Root); Tip.Font(fm, host); row.Add(host); ClubStage.Dress(row);
+        return row;
     }
 
     // ---- what came of the window ------------------------------------------------------------------------------------------------------
@@ -129,7 +138,7 @@ internal static class MatchPrefs
 
     // ---- away -------------------------------------------------------------------------------------------------------------------------
 
-    private static void Drop() { try { _view?.Dispose(); _row?.RemoveFromHierarchy(); } catch { } _view = null; _row = null; _do = null; }
+    private static void Drop() { try { _view?.Dispose(); _draws?.Dispose(); _row?.RemoveFromHierarchy(); } catch { } _view = _draws = null; _row = null; _do = null; }
     // FM's own row again
     private static void Leave() { Drop(); _rate = false; try { _panel?.RemoveFromClassList(Own); } catch { } }
     private static void Close() { Drop(); _panel = null; }
