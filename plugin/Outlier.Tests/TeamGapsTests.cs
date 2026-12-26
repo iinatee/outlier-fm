@@ -45,12 +45,20 @@ public class TeamGapsTests
         Assert.True(young.As[5].Youth); Assert.Same(man, GapRule.Best(g, new[] { young, man }));
     }
 
+    // FM's value for an empty place on the bench is a player without a name, whom it never says anything about (Nathan's log of 0.36)
+    [Fact]
+    public void NobodyIsNeverPicked()
+    {
+        var blank = As(M("", "", 5), 5, 5); var man = As(M("Man", "WB (L)", 1), 5, 1); Assert.Same(man, GapRule.Best(new GapPlace { Slot = 5, Mask = 64 }, new[] { blank, man }));
+        Assert.Null(GapRule.Best(new GapPlace { Slot = 12, Was = M("Sub", "D (C)", 2, 1) }, new[] { blank }));
+    }
+
     [Fact]
     public void WhatCanBePressed()
     {
         var p = MatchDays.Gaps().ToDictionary(q => q.Item1, q => All(TeamGapsPlan.Page(q.Item2, 2258, 945)).ToList());
         string[] Do(string of) => p[of].Where(b => b.Do != null).Select(b => b.Do).ToArray(); bool Says(string of, string s) => p[of].Any(b => b.Text == s);
-        Assert.Equal(new[] { "all", "auto:5", "auto:15", "ok" }, Do("opens")); Assert.Equal(new[] { "undo:5", "undo:15", "ok" }, Do("done")); Assert.Equal(new[] { "ok" }, Do("notable")); Assert.Empty(Do("busy"));
+        Assert.Equal(new[] { "all", "auto:5", "auto:15", "ok" }, Do("opens")); Assert.Equal(new[] { "undo:5", "undo:15", "ok" }, Do("done")); Assert.Equal(new[] { "ok" }, Do("notable")); Assert.True(Says("notable", "Auto-pick needs the player list on Tactics > Team Shape.") && !Says("opens", "Auto-pick needs the player list on Tactics > Team Shape.")); Assert.Empty(Do("busy"));
         Assert.True(Says("done", "Every unavailable player is replaced.") && Says("done", "Picked") && Says("done", "Moved to WB (L)")); Assert.True(Says("failed", "Not changed. Pick on Tactics") && Says("failed", "Best available"));
         Assert.True(Says("opens", "WB/AM (L), from the bench (S4)") && Says("opens", "DM, M (RLC), not on the bench") && Says("opens", "Pulled hamstring, 3 weeks")); Assert.True(Says("long", "No player picked") && Says("long", "Sus") && Says("long", "Away"));
     }
