@@ -100,7 +100,8 @@ internal static partial class MatchNow
     {
         if (_barOf != m) { _barOf = m; _barAsk?.End(); _barAsk = null; _barNow.Clear(); _barWas.Clear(); _barAt = 0; _pended = false; }
         var s = m.Stage.F; var us = m.F.Of(m.F.OursHome); bool wait = Pends(p, now) || (Covered || s.Waits) && s.Coming.Count > 0;
-        if (wait != _pended) { _pended = wait; _barAt = 0; _barAsk?.End(); _barAsk = null; if (!wait && s.Coming.Count > 0) { Note("nothing waits any more: made or taken back"); Comes(p, m, new()); } }
+        if (wait != _pended) { _pended = wait; _barAt = 0; _barAsk?.End(); _barAsk = null; if (!wait && s.Coming.Count > 0) { Note("nothing waits any more: made or taken back"); _due.Clear(); _due.AddRange(s.Coming); _dueAt = now; if (now - _undoAt < 3) { _due.Clear(); Comes(p, m, new()); } } }
+        if (_due.Count > 0 && now - _dueAt > 1.2f) Came(p, m, null);
         if (f.Squad?.panel == null || Covered || us.Men.Count == 0) return;
         if (_barAsk == null)
         {
@@ -114,11 +115,24 @@ internal static partial class MatchNow
             Look(f.Squad, 0); _barFrom = now; return;
         }
         _barAsk.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000);
-        if (_barNow.Contains(0) && now - _barFrom < 1) return; bool whole = _barNow.Count > 0 && !_barNow.Contains(0); _barAsk.End(); _barAsk = null; if (!whole) return;
+        // the eleven stand first. A place on the bench that a change has left empty has no number, and never will (0.39.1: not one waiting change was read)
+        bool part = _barNow.Take(us.Men.Count).Contains(0); if (part && now - _barFrom < 1) return; bool whole = _barNow.Count >= us.Men.Count && !part; _barAsk.End(); _barAsk = null; if (!whole) { if (_parts++ < 4) Note($"FM's squad bar: {_barNow.Count(n => n > 0)} of {_barNow.Count} numbers, not all of the eleven"); return; }
+        if (!wait && _due.Count > 0) { Came(p, m, _barNow.Take(us.Men.Count).ToHashSet()); return; }
         var eleven = us.Men.Select(q => q.No).ToList(); if (!wait) { if (eleven.All(_barNow.Contains)) { _barWas.Clear(); _barWas.AddRange(_barNow); } return; }
         NowMan Of(int no) => us.Men.Concat(us.Rest).FirstOrDefault(q => q.No == no); Comes(p, m, MatchTellRule.Coming(eleven, _barWas, _barNow).Select(c => (Of(c.Off), Of(c.On))).Where(c => c.Item1 != null && c.Item2 != null).ToList());
     }
-    private static float _barFrom;
+    private static float _barFrom; private static int _parts;
+    // A change that waited and waits no more: FM's bar still has him who comes on, so it was made. He stands in the other's place in the same moment. FM's list of those on the pitch
+    // follows some seconds later (Nathan 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"; 3 and 5 s in his log).
+    // bar: the eleven in it now, null: it couldn't be read
+    private static readonly List<(NowMan Off, NowMan On)> _due = new(); private static float _dueAt, _undoAt = -100;
+    private static void Came(Page p, Match m, HashSet<int> bar)
+    {
+        var made = _due.Where(c => bar == null || bar.Contains(c.On.No) && !bar.Contains(c.Off.No)).ToList(); float took = Time.realtimeSinceStartup - _dueAt; _due.Clear();
+        foreach (var c in made) if (m.Book.Made(m.F.OursHome, c.Off.No, c.On.No)) Note($"{c.On.Says} is on for {c.Off.Says}, {took * 1000:0} ms after FM's bar said so{(bar == null ? " (the bar wasn't read)" : "")}");
+        if (made.Count > 0) { m.FreshTill = Math.Max(m.FreshTill, Time.realtimeSinceStartup + 12); m.FreshAt = 0; m.Mark("band", "pitch", "best", "watch", "squad"); if (p.Grid is { } g) { g.Strip.New = true; g.Strip.At = 0; } }
+        Comes(p, m, new());
+    }
     private static void Comes(Page p, Match m, List<(NowMan Off, NowMan On)> l)
     {
         var was = m.Stage.F.Coming; if (l.SequenceEqual(was)) return; was.Clear(); was.AddRange(l); _offered = ""; m.Mark("squad"); m.Stage.Version++; p.Card?.Mark(); if (p.Grid is { } g) { g.Strip.New = true; g.Strip.At = 0; }
@@ -126,10 +140,10 @@ internal static partial class MatchNow
     }
 
     // Whether FM took what was chosen: its bar says so within a moment. Not for a shout, which waits for nothing
-    private static (int No, string What, string Pick, float At)? _took;
+    private static (int No, string What, string Pick, float At, (NowMan Off, NowMan On)? Pair)? _took;
     private static void Took(Page p, float now)
     {
-        if (_took is not { } t) return; if (Pends(p, now)) { _took = null; Out.Line($"{Part}: number {t.No}, {t.What}: FM took it after {(now - t.At) * 1000:0} ms: {t.Pick} waits for the next break in play"); return; }
+        if (_took is not { } t) return; if (Pends(p, now)) { _took = null; if (t.Pair is { } two && _m is { } m && m.Stage.F.Coming.All(c => c.Off != two.Off && c.On != two.On)) Comes(p, m, m.Stage.F.Coming.Append(two).ToList()); Out.Line($"{Part}: number {t.No}, {t.What}: FM took it after {(now - t.At) * 1000:0} ms: {t.Pick} waits for the next break in play"); return; }
         if (now - t.At < 1.5f) return; _took = null; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} was chosen, and FM's bar says nothing of it 1.5 s later"); _offered = "";
     }
 
@@ -148,8 +162,8 @@ internal static partial class MatchNow
     private static void Proving(Page p, float now)
     {
         if (_proof is not { } q) return; q.A.Pump(Stopwatch.GetTimestamp() + Stopwatch.Frequency / 2000); if (q.At < 0) { if (now - q.From > 5) { q.A.End(); _proof = null; } return; }
-        string changed = MatchTellRule.Proof(q.What, q.Pick, q.Was, q.Now); bool late = now - q.At > 6; if (changed == null && !late) return;
-        Out.Line($"{Part}: number {q.No}, {q.What}: {(changed != null ? $"FM took {q.Pick} after {(now - q.At) * 1000:0} ms: {changed}" : $"nothing of {q.Pick} in what FM says 6 s later ({string.Join(", ", q.Now.Select(x => $"{x.Key} {x.Value}"))})")}");
+        string changed = MatchTellRule.Proof(q.What, q.Pick, q.Was, q.Now); bool late = now - q.At > (q.What == "tweak" ? 120 : 6); if (changed == null && !late) return;
+        Out.Line($"{Part}: number {q.No}, {q.What}: {(changed != null ? $"FM took {q.Pick} after {(now - q.At) * 1000:0} ms: {changed}" : $"nothing of {q.Pick} in what FM says {now - q.At:0} s later ({string.Join(", ", q.Now.Select(x => $"{x.Key} {x.Value}"))})")}");
         if (changed != null && p.Card is { Open: not "" } card && card.Open.EndsWith(":" + q.No.ToString(Sheet.Inv), StringComparison.Ordinal)) card.Did(q.What == "tweak" ? $"{q.Pick}: tweak set" : $"{q.Pick}: shouted"); q.A.End(); _proof = null;
     }
 
@@ -173,7 +187,7 @@ internal static partial class MatchNow
         {
             if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
             if (e.button == 0 && p.Shown && !Covered && There(p, "tactic") is { } way && way.worldBound.Contains(e.position)) Ahead(p);      // FM opens it as the button comes up again
-            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null) return;
+            if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null || OnTop(p.Root, e.position)) return;
             _shut = (card.Open, Beat.Count); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
         // on its way down to FM's cell, which would open its menu
@@ -188,6 +202,15 @@ internal static partial class MatchNow
         Listen<ClickEvent>(e => { if (!f.Held) return; f.Held = false; e.StopImmediatePropagation(); });
         Note($"the squad bar is there{(f.Squad == null ? ", without its list" : "")}");
     }
+
+    // On FM's bar over a match: play and pause, the speed, its menus. That is about the match, not about the card, which stays (Nathan 26 Dec 2026, of 0.39: "Playing/pausing the
+    // match closes the window, shouldn't"). What Tactics does with it is said elsewhere
+    internal static bool OnTop(VisualElement root, Vector3 at)
+    {
+        if (root?.panel == null) return false; if (_topBar is not { panel: not null } b || !b.areAncestorsAndSelfDisplayed) _topBar = MatchLift.Seen(root.panel.visualTree);
+        return _topBar is { } bar && at.y <= bar.worldBound.yMax;
+    }
+    private static VisualElement _topBar;
 
     // By where it is: during a replay FM lays a cover over the bar, and the press never reaches the cell itself
     private static SIDropdown CellAt(Foot f, Vector3 at)
@@ -344,7 +367,7 @@ internal static partial class MatchNow
                 if (rows[i] is not { } kid || kid.m_childIndex != at || !(kid.ChoicesCount > 0)) continue;
                 int found = Found(Under(t.Menu.m_choices[at]).Select(x => x.Name).ToList(), t.Kid, t.Pick, t.On); if (found < 0 || found >= kid.ChoicesCount) break;
                 Proven(); kid.TriggerSelectionEvent(found); Done($"{t.Pick} chosen in FM's menu, unseen, {(now - t.From) * 1000:0} ms"); if (t.Menu.panel != null && t.Menu.IsOpen) t.Menu.HideDropdown();
-                p.Card?.Did(t.Type switch { Off => $"{t.On?.Says} on at the next stoppage", RoleWith or RoleWithout => $"{t.Pick} from the next stoppage", _ => t.Pick }); _offered = ""; _barAt = 0; if (t.Type is not (Shout or Tweak) && !Pends(p, now)) _took = (t.No, t.What, t.Pick, now); return;
+                p.Card?.Did(t.Type switch { Off => $"{t.On?.Says} on at the next stoppage", RoleWith or RoleWithout => $"{t.Pick} from the next stoppage", _ => t.Pick }); _offered = ""; _barAt = 0; if (t.Type is not (Shout or Tweak) && !Pends(p, now)) _took = (t.No, t.What, t.Pick, now, t.Type == Off && t.On != null && _m?.F.Man((_m.F.OursHome ? "0:" : "1:") + t.No.ToString(Sheet.Inv)) is { } goes ? (goes, t.On) : null); return;
             }
             if (!late) return; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} isn't found in FM's list ({string.Join(" | ", Under(t.Menu.m_choices[at]).Select(x => x.Name))}): FM's own is opened");
             Unseen(t.Menu, false); t.Pick = null; p.Card?.Shut();

@@ -37,11 +37,28 @@ internal sealed class NowBook
         foreach (var r in rows) if (r.No > 0) Take(home, r);
         if (rows.Count < 7 || rows.Any(r => r.No <= 0)) return false;
         var s = _f.Of(home); var all = _men[home ? 0 : 1];
-        var on = rows.Select(r => all[r.No]).Distinct().OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).ToList();
+        var nos = rows.Select(r => r.No).ToList(); _made.RemoveAll(q => q.Home == home && (nos.Contains(q.On) || !nos.Contains(q.Off) || _f.Minute > q.At + 5)); foreach (var q in _made) if (q.Home == home) nos[nos.IndexOf(q.Off)] = q.On;      // FM's list is behind
+        var on = nos.Select(n => all[n]).Distinct().OrderBy(m => Spots.Order(m.Pos)).ThenBy(m => m.No).ToList();
         s.Men.Clear(); s.Men.AddRange(on.Take(11));
         s.Rest.Clear(); s.Rest.AddRange(all.Values.Except(s.Men).OrderBy(m => m.No));
         Swapped(home, s.Men.Select(m => m.No).ToHashSet());
         return true;
+    }
+
+    // A change known to be made before FM's list of those on the pitch has it: he stands in the other's place, and that list doesn't take it back while it still is the old one
+    private readonly List<(bool Home, int Off, int On, int At)> _made = new();
+    public bool Made(bool home, int off, int on)
+    {
+        var s = _f.Of(home); var all = _men[home ? 0 : 1]; int at = s.Men.FindIndex(m => m.No == off); if (at < 0 || !all.TryGetValue(on, out var comes) || s.Men.Contains(comes) || comes.Red) return false;
+        var goes = s.Men[at]; s.Men[at] = comes; s.Rest.Remove(comes); s.Rest.Add(goes); s.Rest.Sort((a, b) => a.No.CompareTo(b.No));
+        if (goes.Pos != 0) comes.Pos = goes.Pos; if (comes.Role == "") (comes.Role, comes.RoleId) = (goes.Role, goes.RoleId); _made.Add((home, off, on, _f.Minute)); Swapped(home, s.Men.Select(m => m.No).ToHashSet()); return true;
+    }
+    // The same from FM's own minutes, for a change nobody was seen to wait for, theirs too: who came on and isn't there, for as many who went off or are in FM's bar no more
+    private void Changed(bool home, IReadOnlyList<NowSaid> rows)
+    {
+        var s = _f.Of(home); if (s.Men.Count < 7 || rows.Count < 14) return; var nos = rows.Select(r => r.No).ToHashSet(); if (nos.Contains(0)) return;
+        var on = s.Rest.Where(m => m.On > 0 && !(m.Off > 0) && !m.Red && nos.Contains(m.No)).ToList(); var off = s.Men.Where(m => !m.Red && (m.Off > 0 || !nos.Contains(m.No))).ToList(); if (on.Count == 0 || on.Count != off.Count) return;
+        for (int i = 0; i < on.Count; i++) { var goes = off.FirstOrDefault(q => q.Pos != 0 && q.Pos == on[i].Pos) ?? off[0]; off.Remove(goes); Made(home, goes.No, on[i].No); }
     }
 
     // Somebody new for somebody gone is a change of players. One gone alone, or one more, is FM's list still filling, or a red card
@@ -63,7 +80,7 @@ internal sealed class NowBook
     }
 
     // All of a side's: their marks, who came on and who went off
-    public void Squad(bool home, IReadOnlyList<NowSaid> rows) { foreach (var r in rows) if (r.No > 0) Take(home, r); }
+    public void Squad(bool home, IReadOnlyList<NowSaid> rows) { foreach (var r in rows) if (r.No > 0) Take(home, r); Changed(home, rows); }
 
     private void Take(bool home, NowSaid r)
     {

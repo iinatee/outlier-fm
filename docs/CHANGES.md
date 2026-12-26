@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Match day after the 0.39.1 test (NOT YET SEEN IN GAME)
+
+- **Player card closed by play and pause.** A press beside the card closes it, and FM's bar on top counted as beside. It doesn't any more (`MatchNow.OnTop`), on Tactics neither.
+- **Substitutes along the bottom.** FM's list of who is on the pitch follows a change by 3 to 5 seconds (log of 0.39.1). FM's notice of a waiting change goes at once: from that moment he stands in the other's place (`Came`, `NowBook.Made`), and FM's old list doesn't take it back. Changes nobody saw waiting, theirs too, are told by FM's own minutes. Waiting changes weren't read at all in 0.39.1, as a place left empty on the bench has no number: only the eleven are waited for now.
+- **Player card, comparison.** Bars with a line at the average in place of dots on a thin line. Season changes it too: percentiles against the same position, with the median. Rank, average and who has the most are in the hover. Pizza labels stay clear of the circle.
+- **Match Stats, opened.** A table: a line between rows, columns for number, bar and name, a track behind each bar.
+- **Top bar** without the word "Mentality". **Commentary** is a plain rectangle.
+- A tweak told from the card is looked for in FM for two minutes, not 6 seconds: FM makes it at the next break in play.
+- To try: `screens/matchday-overhaul/0400-round/README.md` in the project files.
+
 ## 26 Dec 2026: the score's letters without an error in FM's log
 
 - The three letters of each team in a match took FM's colour away with a word Unity can't read as a colour: 72 errors with a stack trace in the 0.39.1 session. The colour is now left out (`pitch.py`, `Inline.put`). Not seen in FM yet.

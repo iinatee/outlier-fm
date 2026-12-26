@@ -321,7 +321,7 @@ internal static partial class MatchNow
         {
             case "strip": Fold(p); return true;
             case "tactics": if (Way(p) == null) Note("no button for Tactics"); else if (Ahead(p)) _aheadPress = true; else Way(p).SimulateButtonClick(false); return true;
-            case "undo": if (Waiting(p, "ui-concepts-delete_small") is { } back) back.SimulateButtonClick(false); else Note("FM has no button to undo here"); return true;
+            case "undo": if (Waiting(p, "ui-concepts-delete_small") is { } back) { _undoAt = Time.realtimeSinceStartup; back.SimulateButtonClick(false); } else Note("FM has no button to undo here"); return true;
             case "page:SetPieces": case "page:Penalties": case "page:OppositionInstructions": Beyond(what[5..]); return true;
         }
         if (!Choose(m, what)) return false;

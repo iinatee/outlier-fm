@@ -282,7 +282,7 @@ internal abstract class MatchTool
             var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); _kept.Add(safe); _kept.Add(d);
             p.Panel.RegisterCallback(d, TrickleDown.TrickleDown); p.Undo.Add(() => { p.Panel.UnregisterCallback(d, TrickleDown.TrickleDown); _kept.Remove(safe); _kept.Remove(d); });
         }
-        Listen<PointerDownEvent>(e => { Dropped(); if (CardSide != null && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } if (e.button != 0 || !p.Shown || p.Card.Open != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
+        Listen<PointerDownEvent>(e => { Dropped(); if (CardSide != null && e.button == 0 && p.Card.Open != "" && !p.Card.Host.worldBound.Contains(e.position) && !MatchNow.OnTop(p.Host, e.position)) { _shut = (p.Card.Open, Beat.Count); p.Card.Shut(); } if (e.button != 0 || !p.Shown || p.Card.Open != "") return; var at = At(p, e.position); if (Taken(at.x, at.y) is { } who) _drag = new Drag { Who = who, From = e.position }; });
         Listen<PointerMoveEvent>(e => { if (_drag != null) Dragged(p, e.position, e.pressedButtons); });
         Listen<PointerUpEvent>(e =>
         {
