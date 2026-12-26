@@ -17,7 +17,7 @@ from tactics import EVEN, inset, outset
 from tacticsetup import FACE, PLAIN
 
 GAP, ACROSS, HEAD, ROW, HELP = 18.0, 36.0, 30.0, 38.0, 34.0     # between groups, one under the other and side by side; a heading; a row, at least; the line at the foot
-CONTROL, STEP = 224.0, 30.0                            # a list or a slider; as high as FM's joined buttons
+CONTROL, STEP = 264.0, 30.0                            # a list or a slider; as high as FM's joined buttons
 SWITCH_WIDE = 56.0                                      # FM pushes the knob over by half of what it stands in, so that must have a width of its own; FM keeps 4 free beside it
 LIST, ITEM = 206.0, 38.0                               # the sections at the left of Detailed; one of them
 LINE, UNDER = (0.890, 0.910, 0.933, 0.08), (0.890, 0.910, 0.933, 0.2)      # between rows, and under a heading, on every theme
@@ -30,7 +30,7 @@ WITH_SWITCHES = ('AccessibilityPreferencesBlock-fmc', 'MatchPreferencesBlock-fmc
                  'AccessibilityPreferencesBlock', 'AllPreferencesBlock', 'AudioVisualPreferencesBlock', 'PreferencesTabCompactBlock', 'OnlinePreferencesSettingsFrame', 'DisplayPositionAndRolePreferencesBlock',
                  'ProcessingPreferencesBlock', 'In-machPreferencesBlock', 'AnimTransitionSpeedPreferencesBlock', 'ThirdPartyPreferencesBlock')
 ELSEWHERE = 'DataLanguagePreferences'
-starts = iter(range(1794000000, 1795000000, 20000))
+starts = iter(range(1794000000, 1796000000, 20000))
 
 
 def prefs(template):
@@ -92,7 +92,7 @@ def joined(p, bar, height=STEP, least=255.0):
         todo = [r]; p.style.put(r, width=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0, flex_direction='row', align_items='stretch')
         while todo:
             k = todo.pop()
-            if _kind(t, k) == 'SIButton': p.style.put(k, height=height, min_width=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0, align_self='stretch', align_items='center', justify_content='center')
+            if _kind(t, k) == 'SIButton': p.style.put(k, padding_left=4.0, padding_right=4.0, height=height, min_width=0.0, flex_grow=1, flex_shrink=1, flex_basis=0.0, align_self='stretch', align_items='center', justify_content='center')
             elif k != r and _kind(t, k) == 'SIStyleSetter': p.style.put(k, flex_grow=1, flex_shrink=1, flex_basis=0.0, align_items='stretch')
             todo += t.children(k)
 
@@ -123,7 +123,7 @@ def new_panel(p, parent, head, rows, **style):
 
 def two(p, parent):
     """two columns, equally wide; every box in them has room for a line under it"""
-    both = p.box(parent, 'OlrPrefColumns', flex_direction='row', align_items='flex-start', align_self='stretch', flex_shrink=0)
+    both = p.box(parent, 'OlrPrefColumns', flex_direction='row', align_items='flex-start', align_self='stretch', flex_shrink=0, padding_right=4.0)      # 4: a switch reaches that far (beside_list)
     return [p.box(both, 'OlrPrefColumn', align_items='stretch', margin_right=side, **EVEN) for side in (ACROSS, 0.0)]
 
 
@@ -134,6 +134,16 @@ def fill(p, column, *parts):
 def plain(p, rid):
     """something FM put round a block: no frame, no room of its own"""
     dress(p, rid, [], **outset(), **inset(0.0)); return rid
+
+
+def only_down(p):
+    """no bar for scrolling sideways (Nathan 26 Dec 2026, on 0.36): a section is as wide as the window"""
+    for r in [r for r in p.t.refs if _kind(p.t, r) == 'SIScrollView']: _data(p.t, r).update(horizontalScrollerVisibility=2, horizontalScrollerVisibility_UxmlAttributeFlags=1)
+
+
+def capability(p, power):
+    """FM's bar for what the computer can do, as wide as the lists under it: its class kept it at 100"""
+    dress(p, power, [], width=CONTROL, height=8.0, flex_shrink=0, align_items='stretch', align_self='center')
 
 
 def foot(p, parent, over):
@@ -270,6 +280,18 @@ def title_row(p):
     root = top(p); left, right = p.t.children(root); row(p, root); says(p, left); control(p, right)
 
 
+@patch(GLOBAL, 'Preferences: every list starts at the same place')
+def list_items(ctx):
+    """the chosen value is drawn with the list's own item, and FM's items begin 4, 8 or 16 in: "High" stood further in than "English"."""
+    done = []
+    for name in ('GraphicsQuality', 'FrameRate', 'MeshDetail', 'ShadowQuality', 'TextureQuality', 'MSAAQuality', 'CrowdQuality', 'RadiantGI', 'ResolutionValuePair'):
+        p = Both(ctx, name + 'DropdownRow', start=next(starts)); hold = only(p, top(p)); p.style.put(hold, padding_left=4.0); words = p.t.children(hold)[0]; p.style.put(words, padding_left=0.0, margin_left=0.0)
+        if name == 'ResolutionValuePair': best, text = p.t.children(words); p.style.put(best, margin_left=0.0, margin_right=0.0); p.style.put(only(p, best), margin_right=6.0); p.style.put(text, margin_left=0.0)
+        done.append(p)
+    for p in done: p.save()
+    return f'{len(done)} lists'
+
+
 PAGE_IN = 14.0                                          # a page's name in FM's menus: how far in, over the margins chrome.uss gives the row (a list's own field takes it back)
 
 
@@ -321,7 +343,13 @@ def information(p):
     """Information Display"""
     t = p.t; box = one(p, 'Container'); dress(p, box, [], flex_direction='row', align_items='center', **outset(), **inset(0.0)); head, buttons = t.children(box); says(p, head)
     for r in (one(p, 'title'), one(p, 'Description')): word(p, r)
-    bar(p, buttons, one(p, 'Mode-Buttons'))
+    bar(p, buttons, one(p, 'Mode-Buttons')); words_alone(p)
+
+
+def words_alone(p):
+    """FM's pictures of the sizes left no room for the words beside them (Nathan 26 Dec 2026, on 0.36: "La...", "M...", "S...")"""
+    for n in ('LargerIcon', 'LargeIcon', 'MediumIcon', 'SmallIcon', 'SmallerIcon'):
+        for r in p.t.named(n): p.style.put(r, width=0.0, min_width=0.0, margin_right=0.0, overflow='hidden')
 
 
 def bar(p, holder, buttons): control(p, holder, flex_direction='row', align_items='stretch'); joined(p, buttons, STEP, 0.0)
@@ -332,7 +360,7 @@ def breakpoint_(p):
     """Information Display at a fixed size"""
     t = p.t; box = one(p, 'Container'); dress(p, box, [], flex_direction='row', align_items='center', **outset(), **inset(0.0)); head, buttons = t.children(box); says(p, head)
     for r in (one(p, 'title'), one(p, 'Description')): word(p, r)
-    bar(p, buttons, one(p, 'Mode-Buttons'))
+    bar(p, buttons, one(p, 'Mode-Buttons')); words_alone(p)
 
 
 @prefs('TextScalingPreferences')
@@ -410,7 +438,7 @@ def three_d(p):
     t = p.t; plain(p, top(p)); block = one(p, 'setting_block'); names = only(p, block); device, *_ = t.children(names); left, right = t.children(device); head = only(p, left)
     panel(p, block, head); p.empty(device, [left]); row(p, device); dress(p, right, [], width=None, flex_direction='row', align_items='center', align_self='center', **EVEN)
     inner = only(p, right); dress(p, inner, [], flex_direction='row', align_items='center', justify_content='space-between', **EVEN); words, power = t.children(inner)
-    dress(p, words, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); p.style.put(power, width=CONTROL, flex_shrink=0)
+    dress(p, words, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); dress(p, power, [], width=CONTROL, flex_shrink=0, align_items='stretch', justify_content='center'); capability(p, only(p, power))
     replaced(p, one(p, 'FPS'), 'rate')
 
 
@@ -538,8 +566,8 @@ def quick(p):
     # Graphics
     lines = [p.box(side, 'OlrPrefRow'), one(p, 'data_display-graphs-progress_bar-bar-1')]; lines[1] = _parent(t, lines[1]); name, field = one(p, 'GraphicsQuality'), one(p, 'QualityDropdown')
     for r in (name, field): _move(t, r, lines[0])
-    row(p, lines[0]); word(p, name); control(p, field); power = t.children(lines[1]); row(p, lines[1]); dress(p, power[0], NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); p.style.put(power[1], width=CONTROL, flex_shrink=0)
-    new_panel(p, side, 'Graphics', lines, margin_bottom=0.0); p.empty(page, [left])
+    row(p, lines[0]); word(p, name); control(p, field); power = t.children(lines[1]); row(p, lines[1]); dress(p, power[0], NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); capability(p, power[1])
+    new_panel(p, side, 'Graphics', lines); p.empty(page, [left])
     # the right side: FM's scroll stays, for a window with less room
     dress(p, scroll, [], width=None, **EVEN); dress(p, one(p, 'Right-side'), [], overflow='visible', flex_grow=1)
     formats, saving, audio = by_name(p, 'Formats', 'Saving-and-loading', 'Audio')
@@ -557,6 +585,8 @@ def quick(p):
         row(p, r); words, field = t.children(r); says(p, words); control(p, field, max_height=None); menu = only(p, only(p, field)); dress(p, menu, ['buttons-dropdown-base-regular'])
     panel(p, audio, one(p, 'audiotitle'), margin_bottom=0.0)
     for r in _instances(t, 'SoundsPreferencesBlock'): dress(p, r, [])
+    # Formats in the shorter column
+    _move(t, formats, side); p.style.put(inner, margin_bottom=0.0); only_down(p)
     foot(p, _parent(t, page), page)
 
 
@@ -584,7 +614,7 @@ def detailed(p):
     group = one(p, 'FMTabGroup'); listed, line, pages = t.children(group); p.empty(group, [line])
     dress(p, listed, ['vertical-radio-group'], width=LIST, flex_shrink=0, align_items='stretch', align_self='stretch', border_right_width=1.0, border_right_color=LINE, **inset(0.0), **outset(margin_right=ACROSS)); p.style.put(pages, **EVEN)
     room = [r for r in t.children(pages) if _data(t, r).get('name') == 'Audio'][0]; scroll = only(p, room); own = only(p, scroll); left, _ = two(p, scroll); new_panel(p, left, 'Sounds', [own]); dress(p, own, [])
-    everything_, = [r for r in t.children(listed) if _data(t, r).get('name') == 'AllPreferencesTabButton']; p.style.put(everything_, height=0.0, max_height=0.0, min_height=0.0, overflow='hidden', flex_shrink=0)      # every setting in it is in its own section too (display: the one that was not)
+    only_down(p)
     foot(p, area, _parent(t, group))
 
 
@@ -684,20 +714,32 @@ def third_party(p):
         for k in t.children(r): p.style.put(k, padding_bottom=0.0, margin_bottom=0.0)
 
 
+def chapter(p, page, name, first=False):
+    """a section of All Preferences: its name over what is in it, as in the section itself"""
+    line = p.box(page, 'OlrPrefChapter', flex_direction='row', align_items='center', align_self='stretch', flex_shrink=0, height=34.0, padding_left=12.0, margin_top=0.0 if first else 10.0, margin_right=4.0, margin_bottom=12.0,
+                 background_color=(0.890, 0.910, 0.933, 0.05), border_left_width=3.0, border_left_color=UNDER)
+    p.words(line, name, NAME[:2], font_size=16.0, **PLAIN)
+
+
 @prefs('AllPreferencesBlock')
 def everything(p):
     """Detailed, All Preferences"""
-    t = p.t; page = top(p); parts = {(_data(t, r).get('name') or t.refs[r]['data'].get('m_TemplateAlias')): r for r in t.children(page)}; left, right = two(p, page)
-    def take(*names): return [parts.pop(n) for n in names]
-    lists = take('GameLanguagePreferencesBlock', 'CurrencyPreferencesBlock', 'WagesPreferencesBlock', 'TemperaturePreferencesBlock', 'HeightPreferencesBlock', 'ShortDistancePreferencesBlock', 'LongDistancePreferencesBlock',
-                 'FormatPreferencesBlock', 'SeparatorPreferencesBlock', 'PositivePreferencesBlock', 'NegativePreferencesBlock', 'DecimalSymbolPreferencesBlock', 'DigitGroupingSymbolPreferencesBlock',
-                 'DataLanguagePreferencesBlock', 'SortAttributesPreferencesBlock')
+    # Back since 0.37, "but cleaner" (Nathan, 26 Dec 2026): the sections one under the other, by their names and in their order, each set out as on its own page
+    t = p.t; page = top(p); parts = {(_data(t, r).get('name') or t.refs[r]['data'].get('m_TemplateAlias')): r for r in t.children(page)}
+    def take(*names): return [parts.pop(n + 'PreferencesBlock') for n in names]
+    language, data = take('GameLanguage', 'DataLanguage')
     # two of them had a box of their own
-    plain(p, lists[0]); plain(p, only(p, lists[0])); inner = only(p, lists[13]); plain(p, inner); plain(p, only(p, inner)); [bare(p, r) for r in (only(p, only(p, lists[0])), only(p, only(p, inner)))]
-    new_panel(p, left, 'Formats', lists); fill(p, left, *take('AutoSavePreferencesBlock', 'SaveLocationPreferencesBlock'))
-    new_panel(p, left, 'Interface', take('GameEditorMenuBarPreferencesBlock', 'ShowScreenIDsPreferencesBlock', 'HyperlinksPreferencesBlock', 'ShortcutsPreferencesBlock', 'OnlineGamePreferencesBlock'))
-    new_panel(p, left, 'Players', take('DisplayPlayerInfoPreferencesBlock', 'DisplayPositionAndRolePreferencesBlock')); sound, = take('SoundsPreferencesBlock'); new_panel(p, left, 'Sounds', [sound]); dress(p, sound, [], margin_bottom=0.0)
-    blind, = take('ColorBlindModePreferencesBlock'); dress(p, blind, [])
-    new_panel(p, right, 'Screen', take('WindowModeResolutionPreferencesBlock')); fill(p, right, *take('3DPreferencesBlock', 'HighlightsPreferencesBlock'), replays_of(p, page), *take( 'In-machPreferencesBlock')); new_panel(p, right, 'Match processing', take('MatchSchedulingOptionsPreferencesBlock', 'MatchStorageSpacePreferencesBlock')); fill(p, right, blind)
-    fill(p, page, *take('ProcessingPreferencesBlock')); fill(p, left, *take('ThirdPartyPreferencesBlock'))
+    plain(p, language); plain(p, only(p, language)); inner = only(p, data); plain(p, inner); plain(p, only(p, inner)); [bare(p, r) for r in (only(p, only(p, language)), only(p, only(p, inner)))]
+    chapter(p, page, 'Display', True); left, right = two(p, page)
+    new_panel(p, left, 'Screen', take('WindowModeResolution')); new_panel(p, left, 'Interface', take('ShowScreenIDs', 'GameEditorMenuBar', 'Hyperlinks', 'OnlineGame', 'Shortcuts'))
+    new_panel(p, left, 'Players', take('DisplayPlayerInfo')); fill(p, right, *take('3D'))
+    chapter(p, page, 'Audio'); left, right = two(p, page); sound, = take('Sounds'); new_panel(p, left, 'Sounds', [sound]); dress(p, sound, [], margin_bottom=0.0)
+    chapter(p, page, 'Formats'); left, right = two(p, page)
+    new_panel(p, left, 'General', [language, *take('Currency', 'Wages', 'Temperature', 'Height', 'ShortDistance', 'LongDistance')])
+    new_panel(p, right, 'Numbers and dates', take('Format', 'Separator', 'Positive', 'Negative', 'DecimalSymbol', 'DigitGroupingSymbol')); new_panel(p, left, 'Data language', [data, *take('SortAttributes', 'DisplayPositionAndRole')])
+    chapter(p, page, 'Saving & Loading'); left, right = two(p, page); fill(p, left, *take('AutoSave')); fill(p, right, *take('SaveLocation'))
+    chapter(p, page, 'Gameplay'); fill(p, page, *take('Processing'))
+    chapter(p, page, 'Match'); left, right = two(p, page); fill(p, left, *take('Highlights')); fill(p, right, replays_of(p, page), *take('In-mach')); new_panel(p, right, 'Match processing', take('MatchSchedulingOptions', 'MatchStorageSpace'))
+    chapter(p, page, 'Accessibility'); left, right = two(p, page); blind, = take('ColorBlindMode'); dress(p, blind, []); fill(p, left, blind)
+    chapter(p, page, 'Third Party'); fill(p, page, *take('ThirdParty'))
     if parts: raise Unexpected(f'All Preferences also has {list(parts)}')

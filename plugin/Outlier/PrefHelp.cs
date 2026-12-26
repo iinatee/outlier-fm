@@ -7,8 +7,8 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // The line at the foot of FM's Preferences (Nathan 25 Dec 2026 22:53, "A: Two columns, no boxes"): the setting under the mouse, and what FM says about it.
-// FM's explanations stay where they are in its rows, out of sight while this works (class olr-own-help on the window, tactics.uss); their words are
-// read from there, in FM's language. The names, the explanations and the line itself (#OlrPrefHelp: two texts) are marked by preferences.py.
+// FM's explanations stay where they are in its rows, seen through and without room of their own while this works (class olr-own-help on the window,
+// tactics.uss); their words are read from there, in FM's language. Not display: none, as in 0.36.0: FM writes no words into what isn't displayed. The names, the explanations and the line itself (#OlrPrefHelp: two texts) are marked by preferences.py.
 // Anything wrong: the class goes, and the explanations are in the rows again. Log: "prefhelp:".
 internal static class PrefHelp
 {
@@ -17,7 +17,7 @@ internal static class PrefHelp
     private static VisualElement _panel, _at, _was;                    // FM's window; what is under the mouse, and what was when the line was last written
     private static Vector2 _mouse;
     private static int _moves, _notes, _faults, _empty;
-    private static bool _off;
+    private static bool _off, _filled;
     private static readonly List<object> Keep = new();
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("prefhelp: " + s); }
@@ -58,7 +58,8 @@ internal static class PrefHelp
             if (line == null) return;                                   // the tabs, the buttons under the page, the Outlier tab
             var (name, about) = PrefHelpRule.Of(new Live(), new El(_at), new El(top));
             string words = Text(about);
-            if (about != null && words == "" && ++_empty >= 3) { Note("FM's explanations have no words while they are out of sight: in the rows again"); Stop(); }
+            // some settings have an empty one; that none ever has words means that FM doesn't fill them while they are out of sight
+            if (words != "") _filled = true; else if (about != null && !_filled && ++_empty >= 12) { Note("FM's explanations have no words while they are out of sight: in the rows again"); Stop(); }
             Say(line, 0, Text(name)); Say(line, 1, words);
         }
         catch (Exception e) { Fault(e, ++_faults >= 3); }

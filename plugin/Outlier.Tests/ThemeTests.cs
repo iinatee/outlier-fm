@@ -124,7 +124,7 @@ public class ThemeTests : IDisposable
         string marks = Path.Combine(dir, "accents.uss"), own = Theme.Sheet(File.ReadAllText(Path.Combine(dir, "theme.uss")), true);
         if (Environment.GetEnvironmentVariable("OLR_WRITE") == "1") File.WriteAllText(marks, own);
         Assert.Equal(own, File.ReadAllText(marks).Replace("\r\n", "\n"));
-        Assert.Equal(Theme.Accents.Length, Regex.Matches(own, @"^\.olr-accent-", RegexOptions.Multiline).Count);
+        Assert.Equal(Theme.Accents.Length + Theme.Hues, Regex.Matches(own, @"^\.olr-accent-", RegexOptions.Multiline).Count);
         Assert.DoesNotContain("--olr-base", own); Assert.Contains("--olr-accent:", own);
         Assert.Contains("themes.uss", File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "main.uss")));
     }
@@ -189,6 +189,23 @@ public class ThemeTests : IDisposable
         Assert.Equal("olr-accent-blue", Theme.Highlight("blue") ? Theme.AccentClass : ""); Assert.False(Theme.Highlight("theme")); Assert.Null(Theme.AccentClass);
     }
 
+    // Nathan 26 Dec 2026, on 0.36.0: "Highlights are missing a 'custom' option"
+    [Fact]
+    public void A_highlight_colour_of_your_own_is_one_of_the_hues()
+    {
+        string css = File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "styles", "accents.uss"));
+        for (int i = 0; i < Theme.Hues; i++)
+        {
+            Assert.True(Theme.Highlight(Theme.Custom(i).Key)); Assert.Equal(i, Theme.CustomOf(Theme.Accent)); Assert.Equal(Theme.OfHue(i).Accent, Theme.Now.Accent);
+            Assert.Contains("." + Theme.AccentClass + " {", css);
+        }
+        foreach (string bad in new[] { "hue-24", "hue--1", "hue-", "hue-x", "pink", null }) { Assert.False(Theme.Highlight(bad)); Assert.Equal(-1, Theme.CustomOf(Theme.Accent)); }
+        // a club's theme has its highlight colour from the same classes, unless another is chosen
+        Theme.Club(0x009640); Theme.Choose("club"); Assert.Equal("olr-accent-" + Theme.Custom(Theme.HueOf(0x009640)).Key, Theme.AccentClass);
+        Theme.Highlight("rose"); Assert.Equal("olr-accent-rose", Theme.AccentClass); Theme.Highlight(null);
+        Theme.Club(0xFFFFFF); Assert.Null(Theme.AccentClass); Theme.Club(0x009640); Theme.Choose("outlier"); Assert.Null(Theme.AccentClass);
+    }
+
     [Fact]
     public void The_pitch_has_three_colours()
     {
@@ -209,7 +226,7 @@ public class ThemeTests : IDisposable
     public void A_club_fade_stays_dark()
     {
         foreach (uint c in new uint[] { 0xFFFFFF, 0xF8D000, 0xE01A22, 0x0000FF, 0x000000, 0x7CFC00 })
-            foreach (var t in Theme.All) { Theme.Choose(t.Key); Assert.True(Theme.Light(Theme.Faded(c)) <= 0.1, $"{c:X6} on {t.Key}"); }
+            foreach (var t in Theme.All) { Theme.Choose(t.Key); Assert.True(Theme.Light(Theme.Faded(c)) <= 0.1, $"{c:X6} on {t.Key}"); Assert.True(Contrast(0xFFFFFF, Theme.Faded(c)) >= 7, $"{c:X6} on {t.Key}"); }
     }
 
     // Nathan 25 Dec 2026 18:41, on 0.33.0: "Nor does club tint that I can tell"

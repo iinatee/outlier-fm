@@ -24,6 +24,7 @@ public class PrefPlanTests : IDisposable
             for (int i = 0; i < 8; i++) yield return ($"step {i}", new() { Page = 1, Percent = pct, Step = i, Sure = i == 1 });
         }
         foreach (bool on in new[] { false, true }) yield return ("colours " + on, new() { Emptied = on ? 0 : -1, Sure = on, Tint = on, BarClub = on, Club = 0xE01A22, X = 400, Y = 60 });
+        for (int i = 0; i < 3; i++) yield return ("preview " + i, new() { View = i, BarClub = i == 1 });
         yield return ("display", new() { Page = 2 });
         yield return ("display, some of FM's", new() { Page = 2, Shows = k => k.Length % 2 == 0, Waiting = true });
         yield return ("screens", new() { Page = 3, Shows = k => k.Length % 2 == 0, Waiting = true });
@@ -59,11 +60,11 @@ public class PrefPlanTests : IDisposable
     {
         var plain = All(PrefPlan.Make(1320, 651, new())).Where(b => b.Do != null).Select(b => b.Do).ToList();
         Assert.Equal(Theme.All.Select(t => t.Key).Where(t => t != Theme.Choice).OrderBy(t => t), plain.Where(d => d.StartsWith("theme:")).Select(d => d[6..]).OrderBy(t => t));
-        foreach (string d in new[] { "bar:club", "tint:yours", "tint:screen", "pitch:grass", "accent:blue", "behind:fade", "slot:0:save", "page:1", "page:2", "reset" }) Assert.Contains(d, plain);
+        foreach (string d in new[] { "accent:custom", "accent:hue-00", "accent:hue-23", "view:1", "view:2", "view:1:next", "bar:club", "tint:yours", "tint:screen", "pitch:grass", "accent:blue", "behind:fade", "slot:0:save", "page:1", "page:2", "reset" }) Assert.Contains(d, plain);
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[012]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:[a-z]+|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[012]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
     // Nathan 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
@@ -71,7 +72,7 @@ public class PrefPlanTests : IDisposable
     public void Colours_are_with_the_colours_and_display_with_display()
     {
         var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1320, 651, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
-        Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "theme", "tint" }, on[0]);
+        Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "theme", "tint", "view" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
         Assert.Equal(new[] { "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens" }, on[2]);
         Assert.DoesNotContain("numbers", Display.Fields);

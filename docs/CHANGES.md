@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: Preferences after the 0.36 test (NOT YET SEEN IN GAME)
+
+- **The page you were on stays behind Preferences** (`PrefReturn.cs`). Nathan: "It seems to default to (maybe) the most recently used FM page?" In 0.36.0 the change never took effect: `AssetBundle.Contains` and `LoadAsset` are not in FM's copy of Unity ("Method not found"), so Preferences opened as FM does. FM's entry is now asked for with `LoadAssetAsync`, as FM itself does; until it is there (the first time Preferences opens) FM's way is used. `tools/interop-check` now finds such calls (OLR002). Log: "prefreturn: FM's entry for Preferences is there after .. ms".
+- **What a setting does stands at the foot** (`PrefHelp.cs`), for the one under the mouse, so every row is one line. In 0.36.0 it switched itself off: FM writes no words into what isn't displayed. They are now see-through in the row instead (`tactics.uss`).
+- **Quick and Detailed** (`preferences.py`): no cut-off choices ("La...", "No..."): wider controls, and no pictures beside the sizes. The bar for the computer's capability is as wide as the lists; every list starts at the same place; Formats is in Quick's left column. No bar for scrolling sideways.
+- **All Preferences is back in Detailed, "but cleaner"**: the sections one under the other, by name and in their order, each set out as on its own page.
+- **Custom highlight colour**: one of 24 hues, in a strip under the ready-made ones (`[Theme] Highlight = hue-00` to `hue-23`; `Theme.Custom`, `accents.uss`). "Your club" takes its highlight colour from the same classes.
+- **Club fade** has more of the club's colour and no spots ("More fade, less pixels"): `olr-bd-wash.png` in full steps, `Theme.Faded` up to three quarters club. The preview shows it as the page has it.
+- **The preview's** Squad, Tactics and Training open a page each; Continue goes to the next.
+
 ## 25 Dec 2026: players who can't play, Instant Result, Load Game (NOT YET SEEN IN GAME)
 
 Nathan on 0.35.0, of the window about injured players: "Uses FM screen. List the players with an option to auto-pick each position. Same for instant result & load game." Drawn (Fm Skin/screens/fm-windows/v1), "Build all as drawn".

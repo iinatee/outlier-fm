@@ -13,6 +13,9 @@ internal static class Prefs
         yield return ("prefs-pick", PrefPlan.Make(1320, 651, new() { Page = 1, Step = 5 }));
         yield return ("prefs-small", PrefPlan.Make(960, 470, new()));
         yield return ("prefs-wide", PrefPlan.Make(1800, 760, new()));
+        Theme.Highlight("hue-19"); yield return ("prefs-custom", PrefPlan.Make(1320, 651, new() { View = 1 })); Theme.Highlight(null);
+        yield return ("prefs-training", PrefPlan.Make(1320, 651, new() { View = 2 })); Display.Behind.Choose("fade");
+        yield return ("prefs-fade", PrefPlan.Make(1320, 651, new() { Club = 0xD71920 })); Display.Behind.Choose("grid");
         foreach (var set in Scale.Presets) { Scale.ChooseSet(set.Key); yield return ("prefs-set-" + set.Key, PrefPlan.Make(1320, 651, new() { Page = 1 })); }
         Scale.ChooseSet("gradient");
         yield return ("prefs-display", PrefPlan.Make(1320, 651, new() { Page = 2 }));

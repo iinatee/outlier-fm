@@ -15,7 +15,7 @@ namespace Outlier;
 //   Display: tables, movement and frame rates, Outlier's or FM's screens; a table as it will be. Choose screens opens a list of all of them.
 // PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here. The measures are preferences.py's.
 //
-// What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue", "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
+// What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue" ("accent:custom", "accent:hue-07"), "view:1" (of the preview), "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
 // clear), "scale:pct", "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
 // "motion:off", "menurate:144", "matchrate:60", "group:2:on", "screen:HomePage", "screens", "reset".
 internal static class PrefPlan
@@ -30,6 +30,8 @@ internal static class PrefPlan
         public bool BarClub, Tint, Screen;       // the top bar in club colour; the tint, and whether it is the club's on screen
         public bool Percent;                     // which scale the limits are of
         public int Step = -1;                    // the step whose colour is being picked
+        public int View;                         // the page of the preview: Views
+        public int Hue = 21;                     // the highlight colour of your own that was last picked
         public bool Sure;                        // Reset was pressed once
         public int Emptied = -1;                 // the saved look whose Clear was pressed once
         public uint? Club;                       // your club's colour
@@ -55,7 +57,7 @@ internal static class PrefPlan
     internal const float MinW = 1240, MinH = 600, Least = 0.55f;
     internal static float Zoom(float w, float h) => Math.Min(1, Math.Min(w / MinW, h / MinH));
     // preferences.py's
-    private const float Gap = 18, Across = 36, Head = 30, Row = 38, Help = 34, Wide_ = 224, Step = 30, ListW = 206, Item = 38;
+    private const float Gap = 18, Across = 36, Head = 30, Row = 38, Help = 34, Wide_ = 264, Step = 30, ListW = 206, Item = 38;
 
     internal static Bx Make(float w, float h, State s)
     {
@@ -184,16 +186,25 @@ internal static class PrefPlan
             g.Say(x, y, cw, card, set.Name, set.Neutral == null ? "Panels, buttons and menus in your club's colour." : "Panels, buttons and menus in this colour.");
         }
 
-        const int across = 5; float one = Whole((c.W - (across - 1) * gap) / across); int lines = (Theme.Accents.Length + across) / across;
-        g = c.Next("accent", "Highlight colour", 10 + lines * (chip + gap) - gap);
-        for (int i = 0; i <= Theme.Accents.Length; i++)
+        // the theme's, the ready-made ones, and one of your own from the strip under them
+        const int across = 5; const float strip_ = 20; float one = Whole((c.W - (across - 1) * gap) / across), tick = c.W / Theme.Hues; int lines = (Theme.Accents.Length + 1 + across) / across, mine = Theme.CustomOf(Theme.Accent);
+        g = c.Next("accent", "Highlight colour", 10 + lines * (chip + gap) + strip_);
+        for (int i = 0; i <= Theme.Accents.Length + 1; i++)
         {
-            var a = i == 0 ? null : Theme.Accents[i - 1]; bool on = Theme.Accent == a; var of = (a ?? Theme.Now).Accent;
+            bool custom = i > Theme.Accents.Length, on = custom ? mine >= 0 : i == 0 ? Theme.Accent == null : Theme.Accent == Theme.Accents[i - 1];
+            var a = custom ? Theme.Custom(mine >= 0 ? mine : s.Hue) : i == 0 ? null : Theme.Accents[i - 1]; var of = (a ?? Theme.Based).Accent;
             float x = i % across * (one + gap), y = Head + 10 + i / across * (chip + gap);
             var b = g.T.Add(new Bx { X = x, Y = y, W = one, H = chip, Fill = Theme.Raw(of[2]), Edge = on ? Pure : Theme.Raw(of[3]), Round = 5 });
-            if (!on) { b.Do = "accent:" + (a?.Key ?? "theme"); b.Lit = true; b.Hot = Theme.Raw(of[3]); b.HotEdge = Pure; }
+            if (!on) { b.Do = "accent:" + (custom ? "custom" : a?.Key ?? "theme"); b.Lit = true; b.Hot = Theme.Raw(of[3]); b.HotEdge = Pure; }
             T(b, 0, 7, one - 2, a?.Name ?? "Theme", 13, Theme.Raw(of[6]), on, 0);
-            g.Say(x, y, one, chip, a?.Name ?? "Theme", a == null ? "Headings, buttons and picked rows in the theme's own colour." : "Headings, buttons and picked rows in this colour, on any theme.");
+            g.Say(x, y, one, chip, a?.Name ?? "Theme", custom ? "Headings, buttons and picked rows in a colour of your own: press one in the strip below." : a == null ? "Headings, buttons and picked rows in the theme's own colour." : "Headings, buttons and picked rows in this colour, on any theme.");
+        }
+        for (int i = 0; i < Theme.Hues; i++)
+        {
+            float x = Whole(i * tick), y = Head + 10 + lines * (chip + gap), tw = Whole((i + 1) * tick) - x; var of = Theme.Custom(i).Accent;
+            var b = g.T.Add(new Bx { X = x, Y = y, W = tw, H = strip_, Fill = Theme.Raw(of[4]), Edge = i == mine ? Pure : null });
+            if (i != mine) { b.Do = "accent:" + Theme.Custom(i).Key; b.Lit = true; b.Hot = Theme.Raw(of[5]); }
+            g.Say(x, y, tw, strip_, "Custom", "Headings, buttons and picked rows in this colour, on any theme.");
         }
 
         g = c.Next("looks", "Saved looks", Display.Slots * Row);
@@ -207,7 +218,7 @@ internal static class PrefPlan
             var (theme, set) = Display.Named(line); string full = $"{theme}, {set}"; float room = 2 * bw + gap + strip + 14, y;
             y = g.Next(Wide(full, 14) <= c.W - room - 8 ? full : theme, $"{full}. Load puts all its colours back. Clear makes room for another.", false, room);
             var d = Display.Read(line); var of = Theme.All.FirstOrDefault(t => t.Key == (d.TryGetValue("theme", out var k) ? k : "")) ?? Theme.Own; if (of.Neutral == null) of = Theme.ClubSet;
-            var high = d.TryGetValue("accent", out var ak) ? Theme.Accents.FirstOrDefault(t => t.Key == ak) : null; var rgb = Display.Rgb(line);
+            var high = d.TryGetValue("accent", out var ak) ? Theme.AccentOf(ak) : null; var rgb = Display.Rgb(line);
             Strip(g.T, c.W - room + 4, y + 12, strip, 14, new[] { of.Neutral[2], (high ?? of).Accent[3], rgb[1], rgb[4], rgb[7] });
             Button(g.T, c.W - 2 * bw - gap, y + 4, bw, Step, "Load", $"slot:{i}:load"); Button(g.T, c.W - bw, y + 4, bw, Step, s.Emptied == i ? "Clear it?" : "Clear", $"slot:{i}:clear");
         }
@@ -222,24 +233,82 @@ internal static class PrefPlan
         g.Choose("Pitch colour", "The pitch in Tactics, roles and line-ups.", Array.FindIndex(Theme.Pitches, p => p.Key == Theme.Pitch), Theme.Pitches.Select(p => (p.Name, "pitch:" + p.Key)).ToArray());
 
         float ph = Math.Min(290, bh - c.Y - Head - 10), w = c.W;
-        g = c.Next("preview", "Preview", ph + 10); g.T.Sig += $" {s.BarClub} {s.Tint} {s.Club}";
+        g = c.Next("preview", "Preview", ph + 10); g.T.Sig += $" {s.BarClub} {s.Tint} {s.Club} {s.View}";
         uint club = s.Club ?? Theme.ClubSet.Accent[3];
         var t = g.T.Add(new Bx { Y = Head + 10, W = w, H = ph, Fill = s.Tint ? Theme.Raw(Theme.Tinted(club)) : Olr.Deep, Edge = Rim, Round = 6, Clip = true }); w -= 2; ph -= 2;
         const float bar = 36; string how = Display.Behind.Now;
         if (how != "plain") t.Add(new Bx { Y = bar, W = w, H = ph - bar, Sig = how + club, Draw = p =>
         {
-            if (how == "fade") { const int n = 32; float one = (ph - bar) * 0.8f / n; for (int i = 0; i < n; i++) p.Rect(0, i * one, w, one, Theme.Raw(club), 0.5f * (1 - i / (float)n)); return; }
+            // as the page has it: the light of olr-bd-wash.png (tools_backdrop.py) in this colour
+            if (how == "fade") { const int n = 48; float one = (ph - bar) / n; for (int i = 0; i < n; i++) p.Rect(0, i * one, w, one, Theme.Raw(Theme.Faded(club)), (float)Math.Exp(-Math.Pow((i / (double)n + 0.05) / 0.75, 2))); return; }
             for (float x = 24; x < w; x += 24) p.Rect(x, 0, 1, ph - bar, Olr.Text, 0.07f);
             for (float y = 24; y < ph - bar; y += 24) p.Rect(0, y, w, 1, Olr.Text, 0.07f);
         } });
         var top = t.Add(new Bx { W = w, H = bar, Fill = s.BarClub ? Theme.Raw(club) : Olr.Lifted }); uint ink = s.BarClub && Light(club) ? Olr.OnFill : Pure;
-        float tx = 16; foreach (string one in new[] { "Squad", "Tactics", "Training" }) { bool first = tx == 16; float tw = Wide(one, 13, first) + 4; T(top, tx, 8, tw, one, 13, ink, first); if (first) top.Add(new Bx { X = tx, Y = bar - 3, W = tw - 4, H = 3, Fill = s.BarClub ? ink : Mark }); tx += tw + 14; }
-        var go = top.Add(new Bx { X = w - 92, Y = 5, W = 80, H = 26, Fill = On, Edge = Mark, EdgeA = 0.5f, Round = 4 }); T(go, 0, 3, 78, "Continue", 13, Pure, false, 0);
-        float inner = ph - bar - 32, pitch = Whole(Math.Min(w * 0.28f, inner * 0.72f)), pw = w - pitch - 48;
-        var panel = t.Add(new Bx { X = 16, Y = bar + 16, W = pw, H = inner, Fill = Olr.Tile, Edge = Rim, Round = 6 });
-        panel.Add(new Bx { X = 14, Y = 7, W = Wide("First team", 16, true) + 8, H = 23, Text = "FIRST TEAM", Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true });
-        Players(panel, 14, 36, pw - 30, Math.Min(5, (int)((inner - 40) / 32)), 32, s, false, 1);
-        t.Add(new Bx { X = w - 16 - pitch, Y = bar + 16, W = pitch, H = inner, Sig = "pitch" + Theme.Pitch, Draw = p => Grass(p, pitch, inner) });
+        float tx = 8;
+        for (int i = 0; i < Views.Length; i++)
+        {
+            bool on = i == s.View; float tw = Wide(Views[i], 13, true) + 20; var tab = top.Add(new Bx { X = tx, W = tw, H = bar });
+            T(tab, 0, 8, tw, Views[i], 13, ink, on, 0); if (on) tab.Add(new Bx { X = 8, Y = bar - 3, W = tw - 16, H = 3, Fill = s.BarClub ? ink : Mark });
+            else { tab.Do = "view:" + i; tab.Lit = true; tab.Hot = s.BarClub ? null : Olr.Bar; }
+            g.Say(1 + tx, Head + 11, tw, bar, Views[i], "The preview with this page open."); tx += tw;
+        }
+        var go = top.Add(new Bx { X = w - 92, Y = 5, W = 80, H = 26, Fill = On, Edge = Mark, EdgeA = 0.5f, Round = 4, Do = "view:" + (s.View + 1) % Views.Length + ":next", Lit = true, Hot = Olr.Main }); T(go, 0, 3, 78, "Continue", 13, Pure, false, 0);
+        g.Say(1 + w - 92, Head + 16, 80, 26, "Continue", "The next page of the preview.");
+        const float edge = 16; float inner = ph - bar - 2 * edge, py = bar + edge;
+        Bx Panel(float x, float pw, string title)
+        {
+            var panel = t.Add(new Bx { X = x, Y = py, W = pw, H = inner, Fill = Olr.Tile, Edge = Rim, Round = 6 });
+            panel.Add(new Bx { X = 14, Y = 7, W = Wide(title, 16, true) + 8, H = 23, Text = title.ToUpperInvariant(), Size = 16, Ink = Sheet.Head, Bold = true, Narrow = true });
+            return panel;
+        }
+        if (s.View == 2) { Week(Panel(edge, w - 2 * edge, "This week"), w - 2 * edge, inner); return; }
+        float pitch = Whole(Math.Min(w * (s.View == 1 ? 0.4f : 0.28f), inner * (s.View == 1 ? 0.95f : 0.72f))), left = w - pitch - 3 * edge;
+        var grass = t.Add(new Bx { X = w - edge - pitch, Y = py, W = pitch, H = inner, Sig = "pitch" + Theme.Pitch, Draw = p => Grass(p, pitch, inner) });
+        if (s.View == 0) { Players(Panel(edge, left, "First team"), 14, 36, left - 30, Math.Min(5, (int)((inner - 40) / 32)), 32, s, false, 1); return; }
+        Eleven(Panel(edge, left, "Formation"), left, inner, grass, pitch);
+    }
+
+    internal static readonly string[] Views = { "Squad", "Tactics", "Training" };
+
+    // The preview's Tactics: the positions in their colours, on the pitch and in a list
+    private static readonly (string Name, uint Ink, (float X, float Y)[] At)[] Lines =
+    {
+        ("Strikers", Olr.Forward, new[] { (.22f, .20f), (.5f, .13f), (.78f, .20f) }), ("Midfielders", Olr.Midfield, new[] { (.28f, .44f), (.72f, .44f), (.5f, .57f) }),
+        ("Defenders", Olr.Defence, new[] { (.13f, .70f), (.37f, .76f), (.63f, .76f), (.87f, .70f) }), ("Goalkeeper", Olr.Keeper, new[] { (.5f, .91f) }),
+    };
+    private static void Eleven(Bx t, float w, float h, Bx grass, float pitch)
+    {
+        const float dot = 14; float row = Math.Min(32, (h - 44) / Lines.Length), y = 38;
+        T(t, w - 74, 9, 60, "4-3-3", 14, Word, true, 1);
+        foreach (var (name, ink, at) in Lines)
+        {
+            if (y > 38) t.Add(new Bx { X = 14, Y = y, W = w - 30, H = 1, Fill = Rim, FillA = 0.6f });
+            float mid = y + Whole((row - 20) / 2); t.Add(new Bx { X = 14, Y = mid + 4, W = 12, H = 12, Fill = ink, Round = 6 });
+            T(t, 34, mid, w - 90, name, 14, Word); T(t, w - 46, mid, 30, at.Length.ToString(Inv), 14, Second, true, 1); y += row;
+            foreach (var (x, up) in at) grass.Add(new Bx { X = Whole(x * pitch - dot / 2), Y = Whole(up * h - dot / 2), W = dot, H = dot, Fill = ink, Edge = Pure, Round = dot / 2 });
+        }
+    }
+
+    // The preview's Training: a week, its match day picked
+    private static readonly (string Day, string First, string Then)[] Days =
+    {
+        ("Mon", "Recovery", "Rest"), ("Tue", "Passing", "Pressing"), ("Wed", "Physical", "Finishing"), ("Thu", "Tactical", "Corners"), ("Fri", "Preview", "Rest"), ("Sat", "Match", null), ("Sun", "Rest", "Rest"),
+    };
+    private static void Week(Bx t, float w, float h)
+    {
+        const float gap = 5; float one = Whole((w - 28 - 6 * gap) / 7), high = Math.Min(64, (h - 72) / 2 - gap);
+        for (int i = 0; i < Days.Length; i++)
+        {
+            var (day, first, then) = Days[i]; float x = 14 + i * (one + gap); bool match = then == null;
+            T(t, x, 38, one, day, 12, match ? Pure : Second, match, 0);
+            void Session(string what, float y, float sh)
+            {
+                bool rest = what == "Rest"; var b = t.Add(new Bx { X = x, Y = y, W = one, H = sh, Fill = match ? On : rest ? null : Lift, Edge = match ? Mark : Rim, Round = 4 });
+                T(b, 0, Whole((sh - 2 - 17) / 2), one - 2, what, 11, match ? Pure : rest ? Second : Word, match, 0);
+            }
+            if (match) Session(first, 62, 2 * high + gap); else { Session(first, 62, high); Session(then, 62 + high + gap, high); }
+        }
     }
 
     private static bool Light(uint c) => 0.299 * (c >> 16 & 255) + 0.587 * (c >> 8 & 255) + 0.114 * (c & 255) > 150;

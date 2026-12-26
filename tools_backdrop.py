@@ -98,7 +98,8 @@ g = np.exp(-(((u - 0.5) / 0.55) ** 2 + ((v + 0.05) / 0.75) ** 2))
 # 21:50 Nathan: "Why are some screens completely dark and some screens yellow - pick one or the other": the club picture
 # behind differs per screen (club pattern on club screens, dark on competition screens), so the see-through top made
 # screens inconsistent. The wash is opaque everywhere (its plain colour is); the club colour stays in the header stripe and crests.
-if WASHES: light(g, 2, float((lift - deep).max())).save(os.path.join(out, 'olr-bd-wash.png'), optimize=True)
+# In full steps: Club fade tints it in a much brighter colour, and 26 steps of it were spots (Nathan 26 Dec 2026, on 0.36: "More fade, less pixels")
+if WASHES: light(g, 2, 255.0).save(os.path.join(out, 'olr-bd-wash.png'), optimize=True)
 grid = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(grid)
 cell = 48
 for x in range(0, W, cell): d.line([(x, 0), (x, H)], fill=(200, 215, 232, 22 if (x // cell) % 4 == 0 else 9))
