@@ -48,7 +48,7 @@ internal sealed class HomeTurnRule
                 Waited += dt;
                 if (!home) { Why = "another screen came"; Go(Alpha); return; }
                 if (!whole && Waited < Wait) return;
-                Why = whole ? "" : "Home was not there in time";
+                Why = whole ? "" : "it was not there in time";
                 At = Is.Fades;
                 if (pace <= 0f) Go(0f);
                 return;                                  // the first frame of a fade is where it starts from

@@ -28,6 +28,10 @@ namespace Outlier;
 // After 0.38.1 (Nathan 26 Dec, on 0.38: "all of FM's screens seem to have this" tiny pause): every page whose tables are full, with nothing open for
 // three looks, is shown after QuietFull, however busy FM is with other things: 15 to 80 ms sooner. Only where it has tables: they say that it is filled.
 //
+// After 0.39.1 (Nathan 26 Dec, on 0.39.1: "Have every screen react how Messages>Home feels."): Fixtures has a table FM leaves some rows of empty at every visit, and
+// was kept 80 to 100 ms for it each time. How many of its tables a page was shown without, all its asks answered, is remembered (Fade), and not waited for again:
+// Short. Should one fill after all, it fades in by itself.
+//
 // One Look a frame, with what Flow and the page's tables say.
 internal sealed class PageReveal
 {
@@ -40,6 +44,8 @@ internal sealed class PageReveal
     public const float RealCap = 0.6f;       // by the clock, whatever the frames: FM can take many long ones in a row
     private const float Most = 0.7f;
     public bool Quick;                       // whole once its tables are full and nothing is open
+
+    public int Short;                        // so many of its tables don't fill (Without, the last time)
 
     public float Age { get; private set; }
     public string Why { get; private set; } = "";
@@ -70,17 +76,20 @@ internal sealed class PageReveal
         if (Age >= Cap) return Say("cap");
         if (_looks > IdleLooks && _idle > 0f)
         {
-            if (tables > 0 && full == tables && (Quick || _idle >= QuietFull)) return Say("filled, nothing open");
+            if (full > 0 && full + Math.Max(0, Short) >= tables && (Quick || _idle >= QuietFull)) return Say("filled, nothing open");
             if (_quietLooks >= IdleLooks && _quiet >= QuietIdle) return Say("still");
             if (_idle >= IdleBusy) return Say("filled, FM busy");
         }
         if (_looks < 3 || _quietLooks < 2) return false;
-        if (tables > 0 && full * 2 <= tables) return _quiet >= QuietNoAnswer && Say("still, tables with empty rows");
+        if (tables > 0 && full * 2 <= tables && (full == 0 || full + Short < tables)) return _quiet >= QuietNoAnswer && Say("still, tables with empty rows");
         int asked = _peak - _base;
         bool answered = asked > 0 && _peak - pending >= asked * Most;
         if (answered && _quiet >= Quiet) return Say("filled");
         return _quiet >= QuietNoAnswer && Say("still");
     }
+
+    // For the next visit, once it is shown: the tables it was shown without. Below 0: that says nothing, FM was not done or nothing was filled
+    public int Without(int pending) => Why.StartsWith("cap") || _full == 0 || pending > _base || _low < _base ? -1 : _tables - _full;
 
     private bool Say(string why) { Why = why; return true; }
 

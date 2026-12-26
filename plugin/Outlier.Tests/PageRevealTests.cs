@@ -197,4 +197,45 @@ public class PageRevealTests
         Assert.Equal(plain, Shown(new PageReveal(50) { Quick = true }, At));
         Assert.True(plain > 4);              // whole, it is shown at the third
     }
+
+    // his 0.39.1 log: Fixtures with 4 of 5 tables full at every visit, 0 asks open, kept 80 to 100 ms for the fifth
+    [Fact]
+    public void A_table_that_did_not_fill_the_last_time_is_not_waited_for_again()
+    {
+        (bool, int, int, int, int) At(int k) => k < 5 ? (true, 104, 5, 0, 0) : (true, 0, 5, 4, 0);         // FM stays busy with other things
+        var first = new PageReveal(0); int n = Shown(first, At);
+        Assert.Equal("filled, FM busy", first.Why);
+        Assert.Equal(1, first.Without(0));
+        var next = new PageReveal(0) { Short = first.Without(0) }; int m = Shown(next, At);
+        Assert.Equal("filled, nothing open", next.Why);
+        Assert.True((n - m) * F >= 0.06f, $"{n} and {m}");
+    }
+
+    [Fact]
+    public void But_a_page_with_nothing_filled_yet_is()
+    {
+        var p = new PageReveal(0) { Short = 1 };
+        Assert.True(Shown(p, k => k < 5 ? (true, 104, 1, 0, 0) : (false, 0, 1, 0, 0)) > 6);
+        Assert.NotEqual("filled, nothing open", p.Why);
+        var q = new PageReveal(0) { Short = 1 };
+        for (int k = 0; k < 8; k++) Assert.False(q.Look(F, true, 40, 5, 4, 0), "FM hasn't answered it yet");
+    }
+
+    // what a page was shown without says nothing where FM was not done
+    [Fact]
+    public void Nothing_is_learned_from_a_page_shown_at_the_cap()
+    {
+        var p = new PageReveal(0); Shown(p, _ => (true, 40, 5, 3, 0));
+        Assert.StartsWith("cap", p.Why);
+        Assert.Equal(-1, p.Without(40));
+        var q = new PageReveal(100); Shown(q, k => k < 5 ? (true, 180, 1, 0, 0) : (true, 37, 1, 0, 0));         // Squad: "0 of 1 tables full; -63 asks open"
+        Assert.Equal(-1, q.Without(37));
+    }
+
+    [Fact]
+    public void And_once_every_table_fills_again_all_are_waited_for()
+    {
+        var p = new PageReveal(0) { Short = 1 }; Shown(p, k => k < 5 ? (true, 104, 5, 0, 0) : (true, 0, 5, 5, 0));
+        Assert.Equal(0, p.Without(0));
+    }
 }
