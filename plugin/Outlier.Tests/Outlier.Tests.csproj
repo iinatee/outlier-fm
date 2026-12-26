@@ -203,6 +203,7 @@
     <Compile Include="../Outlier/MatchTableRule.cs" Link="Plugin/MatchTableRule.cs" />
     <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
     <Compile Include="../Outlier/CrowdRule.cs" Link="Plugin/CrowdRule.cs" />
+    <Compile Include="../Outlier/MatchGraphicsRule.cs" Link="Plugin/MatchGraphicsRule.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />

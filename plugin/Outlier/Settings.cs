@@ -121,6 +121,7 @@ internal static class Settings
         new("LoadingAnimation", "The small passing move (three passes and a goal) on Outlier's panels that are still reading and on the loading screens. Off: the words only."),   // 0.10.18
         new("Transitions", "The short fade-in on screens, pop-ups, cards and Outlier's panels."),
         new("FrameRate", "How many frames a second FM draws, in menus and in matches, as chosen in Preferences > Outlier > Display. Off: FM's own Frame Rate setting for both.", "framerate"),   // after 0.33
+        new("MatchGraphics", "A match drawn with less work for the graphics card: fewer samples where Render Scale is above 1 already, and the choice Match graphics (Full or Lighter) in Preferences > Outlier > Display. Off: FM's own graphics settings only.", "graphics"),   // after 0.40
         new("SmoothScreens", "A screen FM opens appears once, filled, with one fade: it stays out of sight for the few frames FM needs to fill it, about a third of a second at most (0.6 s where the game itself stalls). Off: it is there at once and fills in view. Goes with Transitions."),   // 0.10.17
         new("HomeStays", "Home, Tactics, Training and Recruitment stay open under the pages over them: going back to one from the list loads nothing, and the page you leave fades away over it. Off: FM makes them anew each time.", "hometurn"),   // after 0.37
         new("PageStays", "The page you leave stays until the next one is whole: it begins to give way the moment FM starts on the next, and goes as that one fades in. Off: nothing moves until the next page is there, and between two pages the screen is empty for a moment. Goes with Transitions and SmoothScreens.", "pagestay"),   // after 0.38.1
@@ -257,6 +258,7 @@ internal static class Settings
             One(Display.Motion, "Fades and small animations between screens; [Views] Transitions = false switches them off as well"),
             One(Display.MenuRate, "Frames a second in FM's menus, in place of FM's own Frame Rate setting; never more than the monitor shows. [Views] FrameRate = false: FM's own"),
             One(Display.MatchRate, "The same during a match"),
+            One(Display.Graphics, "How finely a match is drawn; lighter: half of FM's anti-aliasing and soft shadows worked out at half the size"),
         };
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];

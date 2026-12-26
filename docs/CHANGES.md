@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: What a match costs the graphics card, after the test of 0.40 (NOT YET SEEN IN GAME)
+
+Nathan: "The game should easily run 100+ fps on my hardware", and on Custom at 40: "Setting the pre-set to high brings me to around 105 - despite no settings changing?" Measured in that log at 3440 x 1440: High 101 to 110, Balanced 159 to 165, Custom 38. Custom had Render Scale at its far right, 2: four times as many dots as High. At that scale 8 samples a dot cost about 7 ms a frame and the top shadows about 7 more. The crowd's own cost was not measured, but Balanced has as many people and runs at about 160.
+
+- **Render Scale at 2** (`MatchGraphics.cs`, `MatchGraphicsRule.cs`): 4 samples a dot in place of 8, for the larger picture already smooths edges as much again, and soft shadows worked out at half its size, which is the size High has. Meant to look no worse than High. Below 2 and on the ready-made qualities nothing changes.
+- **Match graphics, Full or Lighter** (Preferences > Outlier > Display > Movement, and under Match frame rate in the settings during a match). Lighter: half of FM's samples, and soft shadows at half the size where Radiant GI is on. First choice Full. It acts at once.
+- FM's saved settings are not touched, and its samples are put back outside a match. While Lighter is on, FM's greyed Anti-Aliasing row may show the lower value on a ready-made quality.
+- `[Views] MatchGraphics = false` leaves it all to FM. No new hook. Log: "graphics:", and each "highlight:" line says how it was drawn.
+
 ## 26 Dec 2026: Match day after the 0.39.1 test (NOT YET SEEN IN GAME)
 
 - **Player card closed by play and pause.** A press beside the card closes it, and FM's bar on top counted as beside. It doesn't any more (`MatchNow.OnTop`), on Tactics neither.
