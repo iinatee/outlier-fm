@@ -331,7 +331,7 @@ internal sealed class ClubView
         if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
             e.pickingMode = PickingMode.Ignore;
-            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
+            var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, b.Icon.Staff ? "FM's staff card isn't available here." : "FM's player card isn't available here."), kept: true, staff: b.Icon.Staff);
             if (i != null) t.Icons.Add(i);
             if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
         }
