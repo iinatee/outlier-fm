@@ -319,6 +319,8 @@ internal sealed class ClubView
         bool icon = b.Icon != null, pick = b.Tip != null && !icon || b.Do != null;       // an icon's Tip: who it is, where FM's card doesn't come
         if (b.Link == null || b.Text == null) e.pickingMode = pick ? PickingMode.Position : PickingMode.Ignore;
 
+        if (b.Hand) { e.AddToClassList("HasSIClickable"); e.AddToClassList("sitext-hover-cursor"); }
+
         if (b.Live != null) t.Live[b.Live] = new Lively { El = e, Words = b.Text != null ? e as TextElement ?? e.TryCast<TextElement>() : null, Text = b.Text, X = b.X, Y = b.Y, W = b.W, H = b.H, Fill = b.Fill, FillA = b.FillA, Ink = b.Ink, Edge = b.Edge, EdgeA = b.EdgeA, Sig = b.Sig, Draw = b.Draw };
         if (b.Pic is { } dots) Dotted(t, e, dots);
         if (b.Plate && b.Text != null) Plate(e, b);
