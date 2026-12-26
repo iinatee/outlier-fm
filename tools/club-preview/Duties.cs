@@ -56,7 +56,7 @@ static class Duties
     }
 
     // The pop-up of one of the staff, over the page it is opened on
-    private static Bx Behind(Bx card) { var p = StaffDutiesPlan.Page(Look("Markus Pilarski|"), 1500, 820); card.X = 210; card.Y = 110; p.Add(card); return p; }
+    private static Bx Behind(Bx card) { var p = StaffDutiesPlan.Page(Look("Markus Pilarski|"), 2061, 841); (card.X, card.Y) = TipRule.Under(60, 440, 16, 22, card.W, card.H, 2061, 841, StaffDutiesPlan.Left + StaffDutiesPlan.Gap); p.Add(card); return p; }
     private static List<ManagerPlan.Attr> Attrs(string s) => s.Split(',').Select(a => a.Split(':')).Select(a => new ManagerPlan.Attr { Name = a[0].TrimStart('*'), Value = double.Parse(a[1]), Key = a[0][0] == '*' }).ToList();
     private static StaffFacts Coach() => new()
     {
