@@ -277,3 +277,5 @@
 .olr-mf .buttons-button-base-default.buttons-button-base-default.buttons-button-base-default, .olr-mf #ViewDropdown { height: 29px; }
 .olr-mt .player-form-fixed-bars .bar-chart-item.bar-chart-item.bar-chart-item { width: 9px; }
 .olr-mt .player-form-fixed-bars .data_display-graphs-bar_chart-bar.data_display-graphs-bar_chart-bar.data_display-graphs-bar_chart-bar { width: 6px; }
+/* The settings during a match (matchprefs.py): FM's shade behind its windows is this colour, and would hide what they change */
+.olr-no-shade { --midnight-alpha-65: rgba(0, 0, 0, 0); }

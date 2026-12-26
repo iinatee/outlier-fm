@@ -16,6 +16,17 @@ Nathan on 0.37: "I'd like staff icons changed, and a staff hover next to the mem
 - **The black line** was the ground under the page: 0.37 had moved the whole page down by 8. The room is now inside the page, 16 above the row of tabs.
 - "Responsibilities" over the staff's numbers is gone.
 - Log: "playericon: FM's staff card template loaded".
+## 26 Dec 2026: the settings during a match (NOT YET SEEN IN GAME)
+
+Nathan on 0.37, the window behind the cog: "Mid match menus are still broken. They also don't let you change all of the mid-match settings, which they should. It also brings back the background darkening?", and "There's just not much offered in the current window ... go through all of the setting options".
+
+- **Every setting of Preferences that affects a match is there** (`matchprefs.py`). New: commentary and "Show all player names during match", Master Audio, Screen Resolution, shirt names on the tactics pitch, frame rate, render scale, mesh, shadows, textures, anti-aliasing, crowd, lighting, and the speed at which other matches are processed. They are FM's own settings, the same templates as in Preferences. Left out, as nothing of a match in play goes by them: formats, saving, shortcuts, third party, colour-blind mode, match dates, room for old matches.
+- **Four columns**, 20 cells wide and 9 high in place of 12 by 10, which was cut off at the foot: Camera and In-match, Highlights and Replays, Sounds and Interface, 3D and Match processing. Nothing scrolls at the largest text size, on 16:9 either.
+- **The match stays bright behind it.** FM lays a shade over everything behind each of its windows (`--midnight-alpha-65`). The class `olr-no-shade` makes that colour see-through in this window alone; the element stays, so a press beside the window closes it.
+- **Match frame rate** (`MatchPrefs.cs`): Outlier's own setting for matches in the row after Graphics Quality, the same as on the Outlier tab, in place of FM's Frame Rate, which has no effect while Outlier's is on.
+- **What a setting does** stands once, under the third column, for the one under the mouse (`PrefHelp.cs`), and its row is lit.
+- Graphics settings below Graphics Quality can only be changed with that on Custom. That is FM's own rule, as in Preferences.
+- Style budget: 1,661 selectors, one more. Log: "matchprefs:". Off: `[Views] FrameRate` (the frame rate row).
 
 ## 26 Dec 2026: Preferences after the 0.37 test (NOT YET SEEN IN GAME)
 

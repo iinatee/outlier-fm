@@ -20,7 +20,7 @@ namespace Outlier;
 // "motion:off", "menurate:144", "matchrate:60", "group:2:on", "screen:HomePage", "screens", "reset".
 internal static class PrefPlan
 {
-    internal const string Tab = "Outlier";
+    internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.";
 
     internal const int Colours = 0, Rating = 1, Shown = 2, List = 3;      // the pages; the last is the list of Outlier's screens
 
@@ -130,8 +130,18 @@ internal static class PrefPlan
             return y;
         }
         public void Say(float x, float y, float w, float h, string name, string words) => S.Helps.Add((X + x, Top + y, w, h, name, words));
-        public void Choose(string name, string help, Display.Setting s, string act) => Choose(name, help, Array.FindIndex(s.Of, o => o.Key == s.Now), s.Of.Select(o => (o.Name, act + ":" + o.Key)).ToArray());
+        public void Choose(string name, string help, Display.Setting s, string act) { var (on, of) = Of(s, act); Choose(name, help, on, of); }
         public void Choose(string name, string help, int on, params (string, string)[] of) { float y = Next(name, help); Choice(T, W - Wide_, y + 4, Wide_, Step, on, of); }
+    }
+
+    private static (int On, (string Text, string Do)[] Of) Of(Display.Setting s, string act) => (Array.FindIndex(s.Of, o => o.Key == s.Now), s.Of.Select(o => (o.Name, act + ":" + o.Key)).ToArray());
+
+    // A setting's choices by themselves, for a row of FM's kind elsewhere (MatchPrefs.cs)
+    internal static Bx Choices(Display.Setting s, string act)
+    {
+        var page = new Bx { W = Wide_, H = Step }; var (on, of) = Of(s, act);
+        Choice(page.Add(new Bx { Key = act, W = Wide_, H = Step, Sig = Now }), 0, 0, Wide_, Step, on, of);
+        return page;
     }
 
     private static Bx Button(Bx t, float x, float y, float w, float h, string text, string act)
@@ -447,7 +457,7 @@ internal static class PrefPlan
         g = c.Next("movement", "Movement", 3 * Row);
         g.Choose("Animations", "Fades and small animations between screens.", Display.Motion, "motion");
         g.Choose("Menu frame rate", "The most frames a second outside a match. Never more than your monitor shows.", Display.MenuRate, "menurate");
-        g.Choose("Match frame rate", "The most frames a second during a match. Lower is easier on the graphics card.", Display.MatchRate, "matchrate");
+        g.Choose(MatchRate, MatchRateHelp, Display.MatchRate, "matchrate");
         g = c.Next("screens", "Outlier screens", (Display.Screens.Length + 1) * Row);
         if (s.Waiting) T(g.T, c.W - 300, 5, 300, Next_, 13, Pure, false, 1);
         for (int i = 0; i < Display.Screens.Length; i++)

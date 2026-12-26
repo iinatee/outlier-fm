@@ -1505,6 +1505,7 @@ import tacticsetup  # noqa: E402,F401  (Create New Tactic: its three steps; afte
 import tacticcells  # noqa: E402,F401  (the position and role boxes of the tables on Tactics; after tactics.py)
 import staffduties  # noqa: E402,F401  (Staff > Responsibilities: Overview and Delegation; after tacticsetup.py)
 import preferences  # noqa: E402,F401  (FM's own Preferences, Quick and Detailed, in boxes; after staffduties.py)
+import matchprefs  # noqa: E402,F401  (the settings window of a match; after preferences.py)
 import playerselect  # noqa: E402,F401  (picking a player for a position; after tacticsetup.py)
 import messages  # noqa: E402,F401  (FM's small windows with a question; after staffduties.py)
 import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on one page)
