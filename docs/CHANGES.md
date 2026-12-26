@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 26 Dec 2026: the score's letters without an error in FM's log
+
+- The three letters of each team in a match took FM's colour away with a word Unity can't read as a colour: 72 errors with a stack trace in the 0.39.1 session. The colour is now left out (`pitch.py`, `Inline.put`). Not seen in FM yet.
+
 ## 26 Dec 2026: 0.39.0 closed FM while it was starting (fixed in 0.39.1, NOT YET SEEN IN GAME)
 
 - **Cause.** From page to page (`PageStay`) also hooked `Panel.OnForcedActivation`, only to write in the log when FM's own time limit had run out. That function begins with a short jump. The hook library (dobby.dll) moves such a jump 4 bytes too far, and FM takes it whenever a page is ready in time, so at its very first screen. FM's "Application Error" window, no line in any log.
