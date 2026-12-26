@@ -51,16 +51,17 @@ internal static class MatchWide
     // The four kinds, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (Nathan 24 Dec 2026
     // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves.
     // The way out is a press on any empty part (Nathan 26 Dec, on 0.36.0), or the one X beside them (on 0.37.0: "The X should go at the bottom along with the navigation
-    // panels."; 0.36 had two, 0.37 the one at the top right)
+    // panels."; 0.36 had two, 0.37 the one at the top right).
+    // The one the mouse is on lights up a little, the chosen one has a ground of its own (26 Dec, on 0.39.1: "I just want the navigation option highlighted slightly.")
     private static void Tabs(Bx t, string on, string side, float y, float iw)
     {
         const float shut = 46; float tw = MathF.Floor((iw - shut) / Views.Length); Hr(t, 0, y, iw);
         for (int i = 0; i < Views.Length; i++)
         {
-            var (k, n) = Views[i]; bool lit = k == on; float w = Wide(n, 14) + 6; var b = t.Add(new Bx { X = i * tw, Y = y, W = tw, H = Bar, Do = "wide:" + side + k });
+            var (k, n) = Views[i]; bool lit = k == on; float w = Wide(n, 14) + 6; var b = t.Add(new Bx { X = i * tw, Y = y, W = tw, H = Bar, Do = "wide:" + side + k, Lit = !lit, Fill = lit ? Olr.White : null, FillA = lit ? 0.06f : 1 });
             if (lit) b.Add(new Bx { X = R((tw - w) / 2) - 8, W = w + 16, H = 2, Fill = 0x9CC3EE }); T(b, 0, 9.5f, tw, n, 14, lit ? White : Soft, lit, 0);
         }
-        var c = t.Add(new Bx { Key = "shut", X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side, TipTitle = "Close", Tip = new() }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = Olr.Rule });
+        var c = t.Add(new Bx { Key = "shut", X = iw - shut, Y = y, W = shut, H = Bar, Do = "wide:" + side, Lit = true, TipTitle = "Close", Tip = new() }); c.Add(new Bx { Y = 10, W = 1, H = Bar - 20, Fill = Olr.Rule });
         c.Add(new Bx { X = 18, Y = 14, W = 11, H = 11, Sig = "x", Draw = p => { p.Line(1, 1, 10, 10, White, 1, 1.7f); p.Line(1, 10, 10, 1, White, 1, 1.7f); } });
     }
 

@@ -83,3 +83,11 @@ def test_a_click_is_heard_in_every_frame():
 def test_the_room_above_is_inside_the_pages_own_ground():
     # Nathan 26 Dec, on 0.37: "what's with the black line?": the page itself had been moved down, and the ground under it showed
     assert 'margin_top=ABOVE' not in CODE and re.search(r'a\.name == "Card-frame".*"Header"\) a\.hierarchy\[i\]\.style\.marginTop = Above', SHARP)
+
+
+def test_a_card_that_fails_costs_only_that_card():
+    # 0.39.1: the staff's card had no name, failed in every frame, and with it every tip of Outlier's was stopped for the session
+    tip = read('plugin', 'Outlier', 'Tip.cs'); shown = tip[tip.index('private static void ShowDrawn('):tip.index('private static string Where(')]
+    assert 'try { Drawn(info, owner); }' in shown and 'info.Failed = true' in shown and shown.index('if (info.Failed)') < shown.index('try {')
+    drawn = tip[tip.index('private static void Drawn('):tip.index('private static void HideDrawn(')]
+    assert drawn.index('card.Key ??=') < drawn.index('_drawn.Show(') < drawn.index('_shownKey = key;')

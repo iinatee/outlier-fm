@@ -467,7 +467,7 @@ internal static class PrefPlan
         for (int i = 0; i < Display.Screens.Length; i++)
         {
             var (name, of) = Display.Screens[i]; int on = of.Count(o => s.Shows(o.Key));
-            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, string.Join(", ", of.Select(o => o.Name)) + ". " + Next_, on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
+            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, string.Join(", ", of.Select(o => o.Name)) + ". From the next start of FM.", on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
         }
         float y = g.Next("Each screen by itself", "Outlier's or FM's version, screen by screen. " + Next_, false, 130); Button(g.T, c.W - 130, y + 4, 130, Step, "Choose screens", "screens");
     }

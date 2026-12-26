@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -40,7 +41,7 @@ internal static class Tip
         public string Rest;
         // for 0.19 (Nathan 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
         // Into, under what it is about or over it, not beside the mouse. The rows are then only what it depends on. Part: whose page (BlackBox)
-        public Func<Bx> Drawn; public float? Aside; public VisualElement Into; public string Part = "";
+        public Func<Bx> Drawn; public bool Failed; public float? Aside; public VisualElement Into; public string Part = "";
         // 25 Dec 2026: what lights up while the mouse is on it (Glow), and which of it. Quiet: only that, no tip: what it would say stands there
         public Glow Glow; public string Key; public bool Quiet;
         // where it stands, in the page's units (TipRule), of one width; asked each time. null, or none found: beside the mouse
@@ -385,7 +386,22 @@ internal static class Tip
     private static VisualElement _drawnIn;
     private static bool _drawnUp;
 
+    // A card that can't be drawn is left out, and only that one: in 0.39.1 one without a name failed in every frame, and after twenty the whole of this part was
+    // stopped, with every tip and card of Outlier's for the rest of the session
+    private static int _failed;
     private static void ShowDrawn(Info info, IntPtr owner)
+    {
+        if (info.Failed) { HideDrawn(); return; }
+        try { Drawn(info, owner); }
+        catch (Exception e)
+        {
+            info.Failed = true; if (_failed++ < 10) Out.Line($"tip: a card of {info.Part} could not be drawn and is left out: {e.GetType().Name}: {Hover.FirstLine(e.Message)}{Where(e)}");
+            try { _drawn?.Dispose(); } catch { } _drawn = null; _drawnIn = null; _drawnUp = false; _comeAt = -1; _shownKey = int.MinValue; _shownFor = IntPtr.Zero;
+        }
+    }
+    private static string Where(Exception e) => e.StackTrace is { } s ? " (" + string.Join(" < ", s.Split('\n').Take(4).Select(l => l.Trim())) + ")" : "";
+
+    private static void Drawn(Info info, IntPtr owner)
     {
         if (_box != null && _boxShown) { _box.style.display = DisplayStyle.None; _boxShown = false; }
         if (_drawnIn == null || _drawnIn.Pointer != info.Into.Pointer)
@@ -398,7 +414,7 @@ internal static class Tip
         int key = Key(info);
         if (key == _shownKey && owner == _shownFor && _drawnUp) { if (_drawn.Busy) _drawn.Pump(2); return; }
         var card = info.Drawn(); if (card == null) { HideDrawn(); return; }      // not known yet: whoever asked for it says when (Again)
-        _shownKey = key; _shownFor = owner;
+        card.Key ??= "card";
         var on = _drawnIn.WorldToLocal(_ownerEl.worldBound);
         (card.X, card.Y) = TipRule.Under(on.x, on.y, on.width, on.height, card.W, card.H, _drawnIn.layout.width, _drawnIn.layout.height, info.Aside);
         _drawn.Show(new Bx { Kids = new() { card } });
@@ -408,7 +424,7 @@ internal static class Tip
         _comeAt = Fade.Enabled ? Beat.Clock : -1;
         _drawn.Root.style.opacity = Fade.Enabled ? 0f : 1f;
         _drawn.Root.style.display = DisplayStyle.Flex;
-        _drawnUp = true;
+        _drawnUp = true; _shownKey = key; _shownFor = owner;
     }
     private static void HideDrawn() { if (_drawnUp) { _drawn.Root.style.display = DisplayStyle.None; _drawnUp = false; _shownKey = int.MinValue; } }
 
