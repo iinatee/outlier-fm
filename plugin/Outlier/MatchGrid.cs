@@ -188,14 +188,14 @@ internal static partial class MatchGrid
     internal static Bx Called(Bx p, float x, float mid, float w, string name, float size, uint ink = Ink, sbyte align = -1)
     {
         float Need(string s) => Room(s, size - 2); string s = Need(name) <= w ? name : MatchStage.Brief(name); if (Need(s) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..];
-        float z = size; while (z > 9.5f && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
+        float z = size; while (z > 9.5f && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w - 2, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
     }
     // whether Called has it whole in that room, or without what goes before the family's name
     private static bool Whole(string name, float w) { string s = MatchStage.Brief(name); if (Room(s, 11.5f) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..]; return Math.Min(Room(s, 9.5f), Room(name, 9.5f)) <= w; }
     // a club's: whole, then as FM shortens it, then smaller
     internal static Bx Club(Bx p, float x, float mid, float w, Named t, float size, uint ink = Ink, sbyte align = -1)
     {
-        string s = Room(t.Name, size - 1.5f) <= w || t.Brief == "" ? t.Name : t.Brief; float z = size; while (z > 9 && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
+        string s = Room(t.Name, size - 1.5f) <= w || t.Brief == "" ? t.Name : t.Brief; float z = size; while (z > 9 && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w - 2, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
     }
     // what words need so that no letter is ever cut, wherever FM's font runs a little wider than reckoned
     internal static float Room(string s, float size) => Wide(s, size) * 1.04f + 2;
