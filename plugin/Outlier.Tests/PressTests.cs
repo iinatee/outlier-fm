@@ -82,6 +82,14 @@ public class PressTests
         Assert.Equal((0d, 1d), PressRule.Today(f, f.Away.Team) is { } d ? (d.Own, d.Their) : default);
     }
 
+    [Fact]
+    public void AScoreIsFmsLinkAndIsNotPressedWhereNothingOpens()
+    {
+        var f = Presses.Day(); var g = PressRule.Others(f)[0]; g.Result = new Named { Raw = "a\x02" + "1 - 0\x01", Name = "1 - 0" }; string act = "game:" + f.Games.IndexOf(g);
+        var on = All(PressPlan.Build(f, 2258, 884)).First(b => b.Do == act); Assert.True(on.Lit); Assert.Same(g.Result, on.Kids[0].Link);
+        f.Shut = true; var off = All(PressPlan.Build(f, 2258, 884)).ToList(); Assert.DoesNotContain(off, b => b.Do?.StartsWith("game:") == true); Assert.DoesNotContain(off, b => b.Link == g.Result);
+    }
+
     [Theory] [InlineData(2258, 884)] [InlineData(2100, 800)]
     public void ElevenHeadlinesAreWholeAndFmsNumberIsNotShown(float w, float h)
     {

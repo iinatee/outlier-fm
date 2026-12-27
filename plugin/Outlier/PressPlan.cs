@@ -23,6 +23,7 @@ internal sealed class PressEvent { public string Who = "", When = ""; public int
 internal sealed class PressGame
 {
     public Named Home = new(), Away = new(); public double HomeN = double.NaN, AwayN = double.NaN; public string Time = "", Group = "", Agg = "";      // Agg: both legs of a tie added up
+    public Named Result = new();                 // the score as FM links it to its match
     public readonly List<PressEvent> HomeBy = new(), AwayBy = new();
     public bool Played => !double.IsNaN(HomeN) && !double.IsNaN(AwayN) && HomeN >= 0 && AwayN >= 0;
 }
@@ -35,7 +36,8 @@ internal sealed class PressFacts
     public readonly List<PressGame> Games = new();
     public readonly List<CompRow> Table = new(); public readonly List<CompZone> Zones = new();
     public bool Cup; public readonly List<CompList> Players = new();             // a cup's: who has the most goals, assists and so on
-    public Game Next; public readonly HomeSide Then = new(); public bool Settled;                                       // Settled: FM has said all it is going to say
+    public Game Next; public readonly HomeSide Then = new(); public bool Shut;         // FM opened nothing for a result: they are shown without a press
+    public bool Settled;                                       // Settled: FM has said all it is going to say
 }
 
 internal static class PressRule
@@ -198,7 +200,7 @@ internal static class PressPlan
             const float box = 66, crest = 22, gap = 9; float mid = (h - k * LineH - (k > 0 ? 4 : 0)) / 2 + 1, cx = w / 2, name = cx - box / 2 - gap - crest - gap - 12;
             bool won = !g.Played || g.HomeN >= g.AwayN, lost = !g.Played || g.AwayN >= g.HomeN; Club(b, 12, mid, name, g.Home, 15.5f, won ? White : Soft, 1); Club(b, cx + box / 2 + 2 * gap + crest, mid, name, g.Away, 15.5f, lost ? White : Soft);
             MatchGrid.Crest(b, cx - box / 2 - gap - crest, mid, crest, g.Home); MatchGrid.Crest(b, cx + box / 2 + gap, mid, crest, g.Away);
-            var s = b.Add(new Bx { X = cx - box / 2, Y = mid - 13.5f, W = box, H = 27, Fill = Deep, Edge = Olr.Action, Round = 4, Do = g.Played ? "game:" + f.Games.IndexOf(g) : null, Lit = g.Played }); string said = g.Played ? $"{g.HomeN:0} - {g.AwayN:0}" : g.Time != "" ? g.Time : "v"; HomePlan.Big(s, 0, 0, box - 2, said, 17.5f, White, 0);
+            var s = b.Add(new Bx { X = cx - box / 2, Y = mid - 13.5f, W = box, H = 27, Fill = Deep, Edge = Olr.Action, Round = 4, Do = g.Played && !f.Shut ? "game:" + f.Games.IndexOf(g) : null, Lit = g.Played && !f.Shut }); string said = g.Played ? $"{g.HomeN:0} - {g.AwayN:0}" : g.Time != "" ? g.Time : "v"; HomePlan.Big(s, 0, 0, box - 2, said, 17.5f, White, 0).Link = g.Played && !f.Shut && g.Result.Is ? g.Result : null;
             if (g.Agg != "") T(b, cx - 55, mid + 16, 110, "Agg. " + g.Agg, 12, MatchGrid.Grey, false, 0); float sy = mid + 17 + (g.Agg != "" ? LineH : 0); for (int n = 0; n < k; n++, sy += LineH) { if (n < hs.Count) Scorer(b, 12, sy, name + gap + crest, hs[n], true); if (n < aw.Count) Scorer(b, cx + box / 2 + gap, sy, name + gap + crest, aw[n], false); }
         }
     }
