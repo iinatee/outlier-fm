@@ -29,7 +29,7 @@ internal sealed class Absent { public string Name = "", Why = "", More = ""; pub
 
 // A figure of theirs beside the average. Low, High: the ends of its scale; Less: less of it is better. League: mean and ends are those of the league's clubs, with the
 // team's place among them (ClubScale); otherwise FM's own
-internal sealed class Spoke { public string Label = "", Whole = ""; public double Value = double.NaN, Mean = double.NaN, Median = double.NaN, Low = double.NaN, High = double.NaN; public bool Less, League; public int Rank, Of; }      // Median: only where the league's clubs are known; FM gives a mean alone
+internal sealed class Spoke { public string Label = "", Whole = ""; public double Value = double.NaN, Mean = double.NaN, Median = double.NaN, Low = double.NaN, High = double.NaN; public float At = float.NaN; public bool Less, League; public int Rank, Of; }      // Median: only where the league's clubs are known; FM gives a mean alone. At: the value on their scale (ClubScaleRule.Score), where the median is the half
 
 internal sealed class ReportFacts
 {
@@ -480,8 +480,11 @@ internal static class ReportPlan
     }
     internal static string Figure(double v) => double.IsNaN(v) ? "-" : v >= 100 ? v.ToString("0", Inv) : Math.Abs(v) < 0.95 ? v.ToString("0.00", Inv) : v.ToString("0.0", Inv);
 
-    // where a figure stands between the ends of FM's scale: 1 the best
-    internal static float Along(double v, Spoke s)
+    // where a spoke's figure, and the median, stand on its scale: 1 the best
+    internal static float Along(Spoke s) => float.IsNaN(s.At) ? Along(s.Value, s) : s.At;
+    internal static float MidOf(Spoke s) => double.IsNaN(s.Median) ? float.NaN : float.IsNaN(s.At) ? Along(s.Median, s) : 0.5f;
+    // between the ends of FM's scale
+    private static float Along(double v, Spoke s)
     {
         double lo = Math.Min(s.Low, s.High), hi = Math.Max(s.Low, s.High);
         double t = hi - lo > 1e-6 ? Math.Clamp((v - lo) / (hi - lo), 0, 1) : 0.5;
@@ -495,7 +498,7 @@ internal static class ReportPlan
     {
         var l = wheel.Where(q => !double.IsNaN(q.Value)).ToList();
         if (l.Count < 3 || !l.All(q => q.League)) return Told(s, team);
-        var said = l.ConvertAll(q => new ClubScaleRule.Said(q.Label, Along(q.Value, q), Along(q.Median, q), q.Rank, q.Of));
+        var said = l.ConvertAll(q => new ClubScaleRule.Said(q.Label, Along(q), MidOf(q), q.Rank, q.Of));
         var (good, words) = ClubScaleRule.Verdict(said);
         return (words, Math.Sign(good), ClubScaleRule.Points(said));
     }
@@ -572,8 +575,8 @@ internal static class ReportPlan
             for (int k = 0; k <= 10; k++) { float a = i * step - half + k * half / 5; v.Add(cx + r * Sin(a)); v.Add(cy - r * Cos(a)); }
             return v.ToArray();
         }
-        var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : Along(q.Value, q)).ToArray();
-        var mid = s.Select(q => double.IsNaN(q.Median) || double.IsNaN(q.Low) || double.IsNaN(q.High) ? float.NaN : Along(q.Median, q)).ToArray();
+        var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : Along(q)).ToArray();
+        var mid = s.Select(q => double.IsNaN(q.Median) || double.IsNaN(q.Low) || double.IsNaN(q.High) ? float.NaN : MidOf(q)).ToArray();
         var ink = len.Select(l => Scale.Band(l)).ToArray();
         float At(float l) => core + (R - core) * Math.Max(l, 0.05f);
         const string lit = "performance";

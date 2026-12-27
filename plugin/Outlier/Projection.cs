@@ -629,7 +629,7 @@ internal static class Projection
         float w = lr.width, h = lr.height;
         // 0.7.62: unchanged data and size = nothing to redo (FM refills its labels often; each refill used to refit
         // and redraw the pizza, B59 "projection" frames of 13-34 ms). 0.7.84: the figures it is scored against count too.
-        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Min:0.###}/{s.Max:0.###}/{s.Pct}/{s.Name}")) : null;
+        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Min:0.###}/{s.Max:0.###}/{s.Pct}/{s.Club:0.###}/{s.Name}")) : null;
         if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
         {
             if (TileRows.Room(ch, out p.RoomW, out p.RoomH)) Follow(p, p.W, p.H);

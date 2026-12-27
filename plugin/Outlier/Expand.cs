@@ -3181,7 +3181,7 @@ internal static class Expand
                 var st = new Stat
                 {
                     Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)all.Mid, All = all,
-                    Min = axis == 0 ? sc.YLo : sc.XLo, Max = axis == 0 ? sc.YHi : sc.XHi, League = true, Rank = 1 + better, N = k,
+                    Min = (float)figs.Min(), Max = (float)figs.Max(), Club = ClubScaleRule.Score(v, all, figs.Min(), figs.Max(), neg), League = true, Rank = 1 + better, N = k,
                 };
                 b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.Rank, N = k });
             }

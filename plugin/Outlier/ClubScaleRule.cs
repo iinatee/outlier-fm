@@ -5,7 +5,8 @@ using System.Linq;
 namespace Outlier;
 
 // Outlier's own scale for a team's figures (Nathan 25 Dec 2026: "We should be using our own scale throughout. It's cleaner."):
-// 0 is the league's worst club, 100 its best, the median that of its clubs. This is what one league's clubs said of themselves
+// 0 is the league's worst club, 100 its best, and since 0.44 the median club always 50, with 25 and 75 for the quarters: one even ring in every
+// slice (Nathan 27 Dec 2026: "should the median not be in the same position on the graph for each stat?"). This is what one league's clubs said of themselves
 // (ClubScale.cs asks), and what a graph gets from it: all of its figures on that scale, or none, so that one graph never has two.
 //  * A graph is known by its figures: they must be those of one club of the reading, each as printed. Figures of another
 //    competition, another period or an older day match no club, and get nothing.
@@ -19,8 +20,8 @@ internal sealed class ClubScaleRule
     }
     internal readonly struct Place
     {
-        public readonly Guards.Mids All; public readonly double Low, High; public readonly int Rank, Of;
-        public Place(Guards.Mids all, double low, double high, int rank, int of) { All = all; Low = low; High = high; Rank = rank; Of = of; }
+        public readonly Guards.Mids All; public readonly double Low, High; public readonly int Rank, Of; public readonly float At;      // At: 0 to 1 on the scale (Score)
+        public Place(Guards.Mids all, double low, double high, int rank, int of, float at) { At = at; All = all; Low = low; High = high; Rank = rank; Of = of; }
     }
 
     private const int Least = 4;
@@ -71,9 +72,22 @@ internal sealed class ClubScaleRule
                 clubs.Add(v); lo = Math.Min(lo, v); hi = Math.Max(hi, v);
                 if (all[i].Less ? v < own - 1e-6 : v > own + 1e-6) better++;
             }
-            o[i] = new Place(Guards.Middle(clubs).Value, lo, hi, 1 + better, clubs.Count);
+            o[i] = new Place(Guards.Middle(clubs).Value, lo, hi, 1 + better, clubs.Count, Score(own, Guards.Middle(clubs).Value, lo, hi, all[i].Less));
         }
         return o;
+    }
+
+    // A figure on the scale, 0 to 1: the worst club 0, 25% at 0.25, the median 0.5, 75% at 0.75, the best 1, evenly between each two. Level with the
+    // median is always the half, also where that is the worst or the best there is
+    internal static float Score(double v, Guards.Mids all, double lo, double hi, bool less)
+    {
+        double a = all.Low, m = all.Mid, b = all.High;
+        if (less) (v, lo, a, m, b, hi) = (-v, -hi, -b, -m, -a, -lo);
+        const double eps = 1e-6;
+        if (Math.Abs(v - m) <= eps) return 0.5f;
+        if (v <= lo + eps) return 0f;
+        if (v >= hi - eps) return 1f;
+        return (float)(v < a ? 0.25 * (v - lo) / (a - lo) : v < m ? 0.25 + 0.25 * (v - a) / (m - a) : v <= b ? 0.5 + 0.25 * (v - m) / (b - m) : 0.75 + 0.25 * (v - b) / (hi - b));
     }
 
     // ---- in words -----------------------------------------------------------------------------------------------------------------------------
