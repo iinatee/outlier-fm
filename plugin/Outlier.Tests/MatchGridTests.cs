@@ -398,15 +398,16 @@ public class MatchGridTests
             foreach (int no in new[] { 0, 4, 9 }) { var f = New(); var m = f.Now.Away.Men[no]; foreach (bool season in new[] { false, true }) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); yield return ($"{what} man {no} {season}", MatchGrid.Man(f, m, no == 9 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h)); } }
         }
     }
-    // Nathan of 0.40: "Median being the line is dumb. Have it be average for both and don't list what the line is"
+    // Nathan of 0.40: "don't list what the line is"; 27 Dec, average there or the median as on the graphs: "Pick whichever is cleanest"
     [Fact]
-    public void TheLineIsTheAverageInBothViewsAndIsntExplained()
+    public void TheLineIsTheMedianInBothViewsAndIsntExplained()
     {
         foreach (bool season in new[] { false, true })
         {
             var f = Late(); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); var page = MatchGrid.Man(f, f.Now.Away.Men[9], MatchStages.Paul(), season, w, h); var all = All(page).ToList();
-            Assert.DoesNotContain(all, b => b.Text?.StartsWith("Line") == true || b.Text == "Percentile"); foreach (string s in new[] { "Average", "Rank", season ? "Season" : "This match" }) Assert.Contains(all, b => b.Text == s);
-            var lines = all.Where(b => b.W == 2 && b.Fill == 0xFFFFFF || b.W == 2 && b.H > 10 && b.H < 18).Select(b => (int)b.X).Distinct().ToList(); Assert.True(lines.Count > 4, $"the line stands at {lines.Count} places");
+            Assert.DoesNotContain(all, b => b.Text?.StartsWith("Line") == true || b.Text is "Percentile" or "Average"); foreach (string s in new[] { "Median", "Rank", season ? "Season" : "This match" }) Assert.Contains(all, b => b.Text == s);
+            var lines = all.Where(b => b.W == 2 && b.H == 2 && b.Fill == 0xFFFFFF).Select(b => (int)b.X).Distinct().ToList(); Assert.True(lines.Count > 4, $"the line stands at {lines.Count} places");
+            var tips = all.Where(b => b.Tip?.Any(q => q.Item1 == "Median") == true).ToList(); Assert.NotEmpty(tips); Assert.All(tips, b => Assert.Single(b.Tip, q => q.Item1 == "Mean"));
         }
     }
     // what a line of words takes, and from where to where it is drawn in its box
