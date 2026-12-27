@@ -317,11 +317,10 @@ internal static class Insight
             {
                 double g = Good(o);
                 bool real = Math.Abs(g) >= Z95;
-                plan.Chip = !real ? (team ? "Near the median" : who + "near the median")
-                    : team ? (g > 0 ? "Above the median" : "Below the median") : who + (g > 0 ? "above the median" : "below the median");
-                plan.Score = real ? (g > 0 ? 0.95f : 0.1f) : 0.5f;
-                plan.Take = $"{who}{Ord(rank)} of {plan.Dots.Count} at {plan.Value} from {(team ? "" : "about ")}{Fmt(o.X, 0)} {noun}. " +
-                            (real ? "Outside the normal range." : "Within the normal range.");
+                // the place, as every other graph has it: "Near the median" stood under 1st, 2nd and 19th of the league alike (run of 27 Dec 2026)
+                plan.Chip = $"{who}{Ord(rank)} of {plan.Dots.Count}";
+                plan.Take = $"{who}{plan.Value} from {(team ? "" : "about ")}{Fmt(o.X, 0)} {noun}. " +
+                            (real ? (g > 0 ? "Better" : "Worse") + " than the median, outside the normal range." : "Within the normal range.");
             }
             else
             {

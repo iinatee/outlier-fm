@@ -87,7 +87,8 @@ internal sealed class ClubScaleRule
         if (Math.Abs(v - m) <= eps) return 0.5f;
         if (v <= lo + eps) return 0f;
         if (v >= hi - eps) return 1f;
-        return (float)(v < a ? 0.25 * (v - lo) / (a - lo) : v < m ? 0.25 + 0.25 * (v - a) / (m - a) : v <= b ? 0.5 + 0.25 * (v - m) / (b - m) : 0.75 + 0.25 * (v - b) / (hi - b));
+        // only the best has 100, only the worst 0, also where the next is so close that it would round to it
+        return Math.Clamp((float)(v < a ? 0.25 * (v - lo) / (a - lo) : v < m ? 0.25 + 0.25 * (v - a) / (m - a) : v <= b ? 0.5 + 0.25 * (v - m) / (b - m) : 0.75 + 0.25 * (v - b) / (hi - b)), 0.01f, 0.99f);
     }
 
     // ---- in words -----------------------------------------------------------------------------------------------------------------------------
@@ -95,8 +96,8 @@ internal sealed class ClubScaleRule
     // A figure as the words need it: at and median from 0 (the league's worst) to 1 (its best)
     internal readonly struct Said
     {
-        public readonly string Name; public readonly float At, Mid; public readonly int Rank, Of;
-        public Said(string name, float at, float mid, int rank, int of) { Name = name; At = at; Mid = mid; Rank = rank; Of = of; }
+        public readonly string Name; public readonly float At, Mid; public readonly int Rank, Of; public readonly bool Level;      // Level: reads the same as the median, so it is neither better nor worse
+        public Said(string name, float at, float mid, int rank, int of, bool level = false) { Level = level; Name = name; At = at; Mid = mid; Rank = rank; Of = of; }
     }
 
     // The figures together against the league's median: 2 much better ... -2 much worse
@@ -107,12 +108,15 @@ internal sealed class ClubScaleRule
         return d >= 0.25f ? (2, "Much better than the median") : d >= 0.08f ? (1, "Better than the median") : d > -0.08f ? (0, "Close to the median") : d > -0.25f ? (-1, "Worse than the median") : (-2, "Much worse than the median");
     }
 
+    // The colour those words have, 0 to 1: one for each, whichever graph they stand under
+    internal static float Shade(int good) => good switch { 2 => 0.85f, 1 => 0.7f, 0 => 0.5f, -1 => 0.25f, _ => 0.08f };
+
     // "Better than the median in 5 of 8 measures. In the top three for shots / game and pass %."
     internal static string Summary(IReadOnlyList<Said> all)
     {
         if (all.Count == 0) return "";
-        int up = all.Count(s => s.At > s.Mid + 1e-4f);
-        string o = $"Better than the median in {up} of {all.Count} measures.";
+        int up = all.Count(s => !s.Level && s.At > s.Mid + 1e-4f), level = all.Count(s => s.Level || Math.Abs(s.At - s.Mid) <= 1e-4f);
+        string o = $"Better than the median in {up} of {all.Count} measures{(level > 0 ? $", level with it in {level}" : "")}.";
         // three by name; how many more there are is said, so that the three never read as all of them
         string List(List<Said> l) { var n = l.Select(s => s.Name).Take(3).ToList(); if (l.Count > 4) n.Add(l.Count - 3 + " more"); else if (l.Count == 4) n.Add(l[3].Name); return n.Count < 2 ? string.Concat(n) : string.Join(", ", n.Take(n.Count - 1)) + " and " + n[^1]; }
         var top = all.Where(s => s.Rank > 0 && s.Rank <= 3 && s.At > s.Mid).OrderBy(s => s.Rank).ToList();

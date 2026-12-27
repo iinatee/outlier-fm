@@ -78,7 +78,7 @@ internal static class Picker
         // the list
         public VisualElement Band, Body, Meas;
         public Label M115, M105, MHead;
-        public float NoRoomAt, TryAt; public Rect Had; public int Guessed;      // when the names first didn't fit; the row of buttons measures again
+        public float NoRoomAt, TryAt; public Rect Had; public int Guessed; public bool Dressed;      // when the names first didn't fit; the row of buttons measures again
         public readonly List<Sec> Secs = new();
         public readonly Dictionary<IntPtr, Chip> ChipBy = new();
         public readonly Dictionary<string, float> Widths = new();
@@ -358,6 +358,7 @@ internal static class Picker
             return;                                             // measured from the next frame, once FM's font has been applied
         }
         if (p.BandShown) Front(p);
+        if (!p.Dressed) p.Dressed = Tip.Font(p.Grid, p.Band);     // the page was made in this very frame: its font comes with the next
         if (!Ready(p.M115, 11f) || !Ready(p.M105, 10.5f) || !Ready(p.MHead, HeadFont)) return;
         // from where FM's elements stand: on the screen, or beside it (HubKeep). A hidden page has no layout.
         if (!on && !HubKeep.Away(p.Page)) return;
@@ -388,8 +389,8 @@ internal static class Picker
         }
         if (plan == null)
         {
-            // Names measured before FM's font is there are too wide. That happened where Preferences made the page anew (Nathan 27 Dec 2026: four times
-            // in 0.45, in the same room that had held them): measured again for a moment before it is believed, and by the row of buttons after that
+            // A name that can't be measured is guessed, a fifth too wide. That happened where the font was copied from a page FM had only just made (under
+            // Preferences, 27 Dec 2026, in the same room that had held them; see Dressed): measured again before it is believed, and by the buttons after that
             if (p.NoRoomAt <= 0f) { p.NoRoomAt = now; Note($"{p.Tab}: no room at first: {Measured(p, area)}"); }
             if (now - p.NoRoomAt < 0.4f) { Fresh(p); p.Groups = null; return; }
             Note($"{p.Tab}: the room ({area.width:0} x {area.height:0}) can't hold {groups.Sum(g => g.Items.Count)} names in 4 rows; a row of buttons instead ({Measured(p, area)})");
@@ -401,7 +402,6 @@ internal static class Picker
             return;
         }
         if (p.NoRoomAt > 0f) { Note($"{p.Tab}: they fit after {(now - p.NoRoomAt) * 1000:0} ms: {Measured(p, area)}"); p.NoRoomAt = 0f; }
-        if (p.Guessed == 0) foreach (var (what, wide) in p.Widths) Known[what] = wide;
         if (!same || p.Secs.Count == 0) Populate(p);
         Apply(p, plan, area);
         p.LayoutSig = sig;
@@ -524,7 +524,7 @@ internal static class Picker
         band.style.position = Position.Absolute;
         band.style.visibility = Visibility.Hidden;              // until laid out (still styled, so FM's font can be measured)
         p.BandHost.hierarchy.Add(band);
-        Tip.Font(p.Grid, band);
+        p.Dressed = Tip.Font(p.Grid, band);
         p.Meas = new VisualElement { pickingMode = PickingMode.Ignore };
         p.Meas.style.position = Position.Absolute;
         p.Meas.style.visibility = Visibility.Hidden;
@@ -568,7 +568,7 @@ internal static class Picker
 
     private static bool Ready(Label l, float size)
     {
-        try { return l != null && l.panel != null && Mathf.Abs(l.resolvedStyle.fontSize - size) < 0.05f; } catch { return false; }
+        try { return l != null && l.panel != null && Tip.HasFont(l) && Mathf.Abs(l.resolvedStyle.fontSize - size) < 0.05f; } catch { return false; }
     }
 
     private static Label MeasLabel(VisualElement parent, float size, float spacing, bool bold)
@@ -744,9 +744,6 @@ internal static class Picker
         return null;
     }
 
-    // The widths of names that fitted, kept for the pages FM makes anew: its font is the same all session
-    private static readonly Dictionary<string, float> Known = new();
-
     // Measured again from nothing, in the font the page has by now
     private static void Fresh(P p) { p.Widths.Clear(); p.Guessed = 0; try { Tip.Font(p.Grid, p.Compact ? p.Meas : p.Band); } catch { } }
 
@@ -759,7 +756,6 @@ internal static class Picker
         Fresh(p); p.WithAll = !(p.Tab == Man || HubHeader.Slim); p.Groups = HubPicks.Groups(p.Tab);
         if (MakePlan(p, p.Had.width, p.Had.height) == null || p.Guessed > 0) return;
         Note($"{p.Tab}: the names fit after all: the list in place of the row of buttons");
-        foreach (var (what, wide) in p.Widths) Known[what] = wide;
         p.Meas.RemoveFromHierarchy();
         p.Compact = false; p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); p.Strip = p.Panel = null; p.Sig = p.ListSig = null; p.Groups = null; p.TryAt = 0f;
     }
@@ -775,7 +771,7 @@ internal static class Picker
     private static float TextW(P p, string s, float font)
     {
         string key = font.ToString("0.0") + "|" + s;
-        if (p.Widths.TryGetValue(key, out var w) || Known.TryGetValue(key, out w)) return p.Widths[key] = w;
+        if (p.Widths.TryGetValue(key, out var w)) return w;
         var l = font == HeadFont ? p.MHead : font < 11f ? p.M105 : p.M115;
         try { w = l.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x; }
         catch { w = float.NaN; }

@@ -3397,7 +3397,7 @@ internal static class Expand
     private static Tip.Info MeasureTip(PoolItem it)
     {
         var i = StatTip(it.S, TipWho, quarters: true);   // 0.7.84: with the league rank when the figures are the clubs' own
-        if (!it.Here && it.Tile != "") i.Row("From the tile", it.Tile);
+        if (!it.Here && it.Tile != "") i.Note = $"From the graph {it.Tile}. {i.Note}".Trim();      // a row for it broke into three lines
         return i;
     }
 

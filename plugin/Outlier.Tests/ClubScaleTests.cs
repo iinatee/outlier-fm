@@ -96,6 +96,16 @@ public class ClubScaleTests
     }
 
     [Fact]
+    public void AMeasureThatReadsAsTheMedianIsLevelAndOnlyTheBestHasAHundred()
+    {
+        var all = new[] { new ClubScaleRule.Said("Shots", 1f, 0.5f, 1, 18), new ClubScaleRule.Said("Poss. won", 0.503f, 0.5f, 9, 18, true) };      // 82.5 and 82.5
+        Assert.StartsWith("Better than the median in 1 of 2 measures, level with it in 1.", ClubScaleRule.Summary(all));
+        var c = new[] { 63.5, 66, 70, 71.9, 73, 75, 79.49, 79.5 }; var m = Guards.Middle(c).Value;
+        Assert.Equal(0.99f, ClubScaleRule.Score(79.49, m, 63.5, 79.5, false)); Assert.Equal(1f, ClubScaleRule.Score(79.5, m, 63.5, 79.5, false)); Assert.Equal(0.01f, ClubScaleRule.Score(79.49, m, 63.5, 79.5, true));
+        Assert.True(ClubScaleRule.Shade(2) > ClubScaleRule.Shade(1) && ClubScaleRule.Shade(-1) > ClubScaleRule.Shade(-2));
+    }
+
+    [Fact]
     public void Three_top_places_are_named_and_the_rest_counted()
     {
         string Said(int top) => ClubScaleRule.Summary(Enumerable.Range(0, 16).Select(i => new ClubScaleRule.Said("M" + i, i < 15 ? 0.8f : 0.1f, 0.5f, i < top ? 2 : 9, 20)).ToList());
