@@ -166,6 +166,16 @@ Bx Of(string p) => MatchReports.Pages().First(q => q.Item1 == p).Item2; var made
 
     // ---- the chances ----
 
+    // 0.46.1 at half-time: FM's 0.695 stood as 0.69 in Match Stats and, its shots each rounded and added up, as 0.70 at the end of the line under it
+    [Theory, InlineData(true), InlineData(false)]
+    public void ExpectedGoalsAreOneFigureInStatsAndGraph(bool over)
+    {
+        var r = MatchReports.Facts(over); int xg = Array.FindIndex(NowRule.Stats, q => q.Path == "ExpectedGoals"); r.Now.Home.S[xg] = 0.695f; r.Now.Away.S[xg] = 1.234; r.Chances.Clear(); r.Chances.Add((9, .4, .5)); r.Chances.Add((40, .7, 1.25));
+        List<string> Ends() => All(MatchGrid.BreakPart(r, "race", 2258, 883)).Where(k => k.Size == 15 && k.Bold && k.Text.Contains('.')).Select(k => k.Text).ToList();
+        Assert.Equal(new[] { NowRule.Write(0.695f, 'g'), "1.23" }, Ends()); foreach (string s in Ends()) Assert.Contains(All(MatchGrid.BreakPart(r, "stats", 2258, 883)), k => k.Text == s);
+        r.Now.Home.S[xg] = r.Now.Away.S[xg] = double.NaN; Assert.Equal(new[] { "0.70", "1.25" }, Ends());       // FM hasn't said: what its graph comes to
+    }
+
     [Fact]
     public void ChancesOfBothSidesAreOneListOnTheClocksMinutes()
     {

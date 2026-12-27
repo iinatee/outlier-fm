@@ -22,6 +22,17 @@ From the pictures of the 0.46.1 run.
 - **"Close" stayed on the screen** after a player's card was closed in a highlight. Hover boxes are looked after in a match only while one of our pages or cards is up; with the card gone nobody took its box away. One that is up is now looked after until it is gone (`Probe`).
 - **The numbers of the passing map in a heap at the top left** for some 3 s as half-time began. FM makes its map anew at a break, and its players were read before it had placed them. Such a map isn't taken any more (`NowRule.Placed`): the one before it stays, and FM is asked again 0.3 s later.
 
+## 27 Dec 2026: Whole league tables on match day, one figure for expected goals (NOT YET SEEN IN GAME)
+
+Seen in the 0.46.1 run, in the save "Outlier Showcase" (Premier League).
+
+- **League table on Team News and Team Talk: all twenty clubs.** It ended at 19th: a row had a least height with which only nineteen fit. Rows are now 19 to 20 units high where the whole league fits that way. A larger league (24 clubs) still shows the part with your club in it.
+- **Tactics button over a team talk and an interview:** the icon touched the word and the word the edge. FM's own rule gives the button no room. It has 12 at both sides now and 6 between icon and word (`matchbars.py`, `tactics_button`, written into the template: no style).
+- **Expected goals at half-time, full time and in the talk after them: one figure.** Match Stats said 0.69, the graph under it 0.70. FM's figure was 0.695; its graph rounds every shot and adds them up. The ends of the graph now say FM's own total, as Match Stats does; the line is as before.
+- **"Listened passionately" and "Listened keenly" count as positive**, not as mixed. FM has two scales for a reaction, and a sentence about how a talk was taken was read on the wrong one in a match.
+- Checked without the game: `EveryClubOfALeagueStandsInItsTable`, `ALargerLeagueShowsThePartWithUsInIt`, `ExpectedGoalsAreOneFigureInStatsAndGraph`, `AReactionCountsAsWhatItsWordsSay`, `test_the_tactics_button_over_a_talk_has_room_round_its_icon_and_its_word`.
+- Plugin and the match bundle. No new hooks, no style.
+
 ## 27 Dec 2026: Going on holiday no longer turns the page to Fixtures (NOT YET SEEN IN GAME)
 
 Seen in the 0.46.1 run: Career > Actions > Go On Holiday turned the page's name, its tabs and the lit row in the list to Fixtures, with Career still behind the window.

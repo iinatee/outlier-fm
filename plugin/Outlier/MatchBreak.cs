@@ -103,7 +103,7 @@ internal sealed class MatchBreak : MatchTool
         foreach (string k in _news)
             switch (k)
             {
-                case "band": Mark("mom", "race", "events", "line"); break; case "stats": Mark("stats"); break; case "shots": Mark("hshots", "ashots", "hwide", "awide"); break; case "table": Mark("table"); break; case "scores": Mark("scores"); break;
+                case "band": Mark("mom", "race", "events", "line"); break; case "stats": Mark("stats", "race"); break; case "shots": Mark("hshots", "ashots", "hwide", "awide"); break; case "table": Mark("table"); break; case "scores": Mark("scores"); break;
                 case "advice": Mark("advice"); break; case "squad": Mark("squad", "bench"); break;
                 case "pitch": Mark("hteam", "ateam", "hshape", "ashape", "hnet", "anet", "hheat", "aheat", "squad", "bench", "events", "hwide", "awide"); men = true; break; case "best": case "watch": Mark("hteam", "ateam", "star", "stand", "squad", "bench"); men = true; break;
             }
