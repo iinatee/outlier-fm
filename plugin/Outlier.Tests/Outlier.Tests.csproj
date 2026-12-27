@@ -205,6 +205,7 @@
     <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
     <Compile Include="../Outlier/CrowdRule.cs" Link="Plugin/CrowdRule.cs" />
     <Compile Include="../Outlier/SaveLoadRule.cs" Link="Plugin/SaveLoadRule.cs" />
+    <Compile Include="../Outlier/DateRule.cs" Link="Plugin/DateRule.cs" />
     <Compile Include="../Outlier/ReadPace.cs" Link="Plugin/ReadPace.cs" />
     <Compile Include="../Outlier/MatchGraphicsRule.cs" Link="Plugin/MatchGraphicsRule.cs" />
   </ItemGroup>

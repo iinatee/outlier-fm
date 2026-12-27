@@ -232,6 +232,7 @@ internal static class ProcTime
     // The game has moved on: what Outlier read before is of another day
     internal static void DayWent()
     {
+        DayWatch.Went();
         try { KeyFindings.DropLeague("Continue"); } catch { }   // 0.7.84: other clubs' matches change the league's figures
         try { CompPage.Stale(); FinanceWages.Stale(); TransferHistory.Stale(); ManagerPage.Stale(); ClubOurs.Stale(); ClubPage.Stale(); CompSite.Stale(); CompTable.Stale(); CompStats.Stale(); ContinueCard.Stale(); HomeSite.Stale(); ClubHistory.Stale(); RecruitPages.Stale(); FeedbackPage.Stale(); RailRead.Stale(); Menus.Stale(); } catch { }   // 0.10.14: the board's objectives
         try { Youth.Stale("a Continue"); } catch { }   // 0.7.85: the youth teams' games are played then too
