@@ -82,17 +82,29 @@ internal sealed class Glow
         Tip.Add(row, (_, __) => Of(tip(), key));
     }
     // where a tip about any of it stands: clear of the panel the pizza and its table are in
-    internal static Func<VisualElement, TipRule.Spot?> Clear(VisualElement panel, VisualElement on) => root =>
+    internal static Func<VisualElement, float, TipRule.Spot?> Clear(VisualElement panel, VisualElement on) => (root, need) =>
     {
         var free = root.WorldToLocal(panel.worldBound); var at = root.WorldToLocal(on.worldBound);
-        return float.IsNaN(free.x) ? null : TipRule.Clear(free.x, free.y, free.xMax, free.yMax, at.center.x, at.center.y, root.layout.width, root.layout.height);
+        return float.IsNaN(free.x) ? null : TipRule.Clear(free.x, free.y, free.xMax, free.yMax, at.center.x, at.center.y, root.layout.width, root.layout.height, need);
+    };
+    // of a graph with tables at both sides: in the empty room under one of them (over), where it hides nothing; else clear of the panel, else at the top
+    internal static Func<VisualElement, float, TipRule.Spot?> Spare(Func<VisualElement> over, VisualElement panel, VisualElement on, bool top = false) => (root, need) =>
+    {
+        if (over() is { panel: not null } t)
+        {
+            var b = root.WorldToLocal(t.worldBound);
+            if (!float.IsNaN(b.x) && TipRule.Spare(b.x, b.yMax, root.layout.width, root.layout.height, need) is { } at) return at;
+        }
+        var c = root.WorldToLocal(panel.worldBound); if (float.IsNaN(c.x)) return null;
+        float h = root.layout.height;
+        return !top || c.y - TipRule.Edge - need >= TipRule.Edge || c.yMax + TipRule.Edge + need <= h - TipRule.Edge ? Clear(panel, on)(root, need) : TipRule.Top(c.center.x, root.layout.width);
     };
     // or, where a pizza stands by itself, clear of the pizza
-    internal static Func<VisualElement, TipRule.Spot?> Beside(VisualElement canvas, Func<Pie> pie) => root =>
+    internal static Func<VisualElement, float, TipRule.Spot?> Beside(VisualElement canvas, Func<Pie> pie) => (root, need) =>
     {
         var p = pie(); if (p == null) return null;
         var c = root.WorldToLocal(canvas.LocalToWorld(new Vector2(p.X, p.Y))); float r = root.WorldToLocal(canvas.LocalToWorld(new Vector2(p.X + p.R, p.Y))).x - c.x;
-        return TipRule.Beside(c.x, c.y, r, root.layout.width, root.layout.height);
+        return TipRule.Beside(c.x, c.y, r, root.layout.width, root.layout.height, need);
     };
 
     internal Tip.Info Of(Tip.Info info, string key) { if (info != null) { info.Glow = this; info.Key = key; } return info; }

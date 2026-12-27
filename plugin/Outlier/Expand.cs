@@ -3257,10 +3257,10 @@ internal static class Expand
         int extra = items.Count(i => !i.Here && i.S.League == league);
 
         var glow = _pie = new Glow();       // a measure's slice, its bar at the left and its row at the right light up together
-        // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
+        // Left: every measure as a score bar, strongest first (our own analysis graph). No sentence over them, and all in one weight wherever
+        // they come from (Nathan 27 Dec 2026: "take away the text below league rank - why are some statistics bold and others not?")
         bool peers = stats.Count > 0 && stats.All(s => s.Peers != null);     // percentiles among the players of the position
         var left = Box(_body, peers ? "PERCENTILE" : "LEAGUE RANK", 440);
-        if (m.Summary != "") Para(left, m.Summary, 13.5f, Text).style.marginTop = 10;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1; sv.style.marginTop = 10;
         SlimScroll(sv);
@@ -3277,14 +3277,14 @@ internal static class Expand
                 var r = Row(lbox);
                 r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
                 // Whole names (Nathan's no-truncation rule): a long one wraps to a second line.
-                var nl = Lbl(r, Nice(s), 12, it.Here ? Text : Soft, it.Here);
+                var nl = Lbl(r, Nice(s), 12, Text);
                 nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
                 nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
                 var bar = Slots.Bar(r, s.Unranked ? 0f : sc / 100f, Charts.Band(s.T), 8, Track);
                 bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
                 var sl = Lbl(r, s.Unranked ? "\u2013" : sc.ToString(CultureInfo.InvariantCulture), 12.5f, s.Unranked ? Muted : Charts.Band(s.T), true);
                 sl.style.width = 30; sl.style.unityTextAlign = TextAnchor.MiddleRight; sl.style.flexShrink = 0;
-                glow.Row(Nice(s), r, () => MeasureTip(it, left, r));
+                glow.Row(Nice(s), r, () => MeasureTip(it, left, r, lbox));
             });
         }
         // (0.7.28: no footnote. Nathan 00:39 on "Bold: this tile...": jargon. The score scale is in the
@@ -3338,7 +3338,7 @@ internal static class Expand
                 var r = TRowEl(t, false);
                 r.style.height = 23; r.style.flexShrink = 0;
                 var nc = CellBox(r, 0, false);
-                var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
+                var nl = Lbl(nc, Nice(s), 12.5f, Text);
                 Fill(nl);
                 if (peers)
                 {
@@ -3346,7 +3346,7 @@ internal static class Expand
                     Cell(r, KeyFindings.CompText(s, mids), 84, true, Muted);
                     var at = CellBox(r, 116, true);
                     if (s.Unranked) Lbl(at, "\u2013", 12.5f, Muted); else Badge(at, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
-                    glow.Row(Nice(s), r, () => MeasureTip(it, right, r));
+                    glow.Row(Nice(s), r, () => MeasureTip(it, right, r, t));
                     return;
                 }
                 Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
@@ -3355,7 +3355,7 @@ internal static class Expand
                 Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
                 var pc = CellBox(r, 58, true);
                 Badge(pc, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
-                glow.Row(Nice(s), r, () => MeasureTip(it, right, r));
+                glow.Row(Nice(s), r, () => MeasureTip(it, right, r, t));
             });
         }
         _rowFirst = RowQ.Count;   // all of both tables show at once
@@ -3387,10 +3387,10 @@ internal static class Expand
 
     private static Glow _pie;
 
-    // panel, row: from one of the two tables beside the pizza: the tip keeps clear of the table
-    private static Tip.Info MeasureTip(PoolItem it, VisualElement panel, VisualElement row)
+    // panel, row, list: from one of the two tables beside the pizza: the tip stands under the list, or clear of the panel
+    private static Tip.Info MeasureTip(PoolItem it, VisualElement panel, VisualElement row, VisualElement list)
     {
-        var i = MeasureTip(it); i.Place = Glow.Clear(panel, row);
+        var i = MeasureTip(it); i.Place = Glow.Spare(() => list, panel, row);
         return i;
     }
 
@@ -3407,7 +3407,7 @@ internal static class Expand
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, tables: true, quarters: true);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, spare: () => _fitTable, quarters: true);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------

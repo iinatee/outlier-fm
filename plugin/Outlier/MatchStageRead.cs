@@ -196,7 +196,7 @@ internal sealed class StageRead
             if (w.W[i] == 0) continue; string name = League.Measures[i].Label; bool rate = name.EndsWith("%", StringComparison.Ordinal);
             string what = name + (rate || name == "Clean sheets" ? "" : " / 90"); string Said(float x) => Hover.Num(x) + (rate && !float.IsNaN(x) && !float.IsInfinity(x) ? "%" : "");
             k.Season.Add((what, Said(v[i]), League.Pct(t, i, v[i], pool) ?? 0));
-            if (Guards.Among(League.Spread(t, i, pool), v[i], League.Measures[i].LowerIsBetter) is { } s) k.Among[what] = (Said((float)s.All.Mid), Said((float)s.All.Mean), s.Part, s.Middle, s.Rank, s.Of);
+            if (Guards.Among(League.Spread(t, i, pool), v[i], League.Measures[i].LowerIsBetter) is { } s) k.Among[what] = (Said((float)s.All.Mid), Said((float)s.All.Mean), s.Part, s.Rank, s.Of);
         }
         var score = v[n + 1] >= League.MinMinutes ? League.Score(t, v, w, pool) : null; k.Score = score?.score ?? 0;
         k.Against = "Against " + Guards.PeerPhrase(League.Peers(t, pool), t.Short, pool.League, pool.Ours, League.MinMinutes) + (score != null ? $", data score {k.Score}" : "");

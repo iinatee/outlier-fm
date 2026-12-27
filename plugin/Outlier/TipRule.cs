@@ -36,22 +36,46 @@ internal static class TipRule
     // width, so that it stands still while what it says changes. Low: the most it needs in height, with a name on two lines
     internal const float Slim = 260, Low = 170, Off = 12;
 
+    // How high such a tip is, from what it says (Tip.Fill's sizes, rather a little more), so that it is whole on the page in its first frame
+    // (Nathan 27 Dec 2026, of one that ran off the top: "The hover still looks cut off")
+    internal static float High(string title, System.Collections.Generic.IReadOnlyList<(string Label, string Value)> rows, string note)
+    {
+        float h = 21 + 18 * Lines(title, 27) + 6 + (string.IsNullOrEmpty(note) ? 0 : 6 + 15 * Lines(note, 38));
+        foreach (var (label, value) in rows) h += 2 + 16 * Math.Max(Lines(value, (value?.Length ?? 0) <= 24 ? 99 : 18), Lines(label, 30 - Math.Min(18, value?.Length ?? 0)));
+        return h;
+    }
+
+    // Lines a text breaks into at its spaces with so many letters to a line
+    private static int Lines(string s, int wide)
+    {
+        int n = 1, at = 0;
+        foreach (var w in (s ?? "").Split(' ')) { if (at > 0 && at + 1 + w.Length > wide) { n++; at = w.Length; } else at += w.Length + (at > 0 ? 1 : 0); }
+        return n;
+    }
+
+    // In the empty room under something (from its left edge l, below its foot b); null: not enough of it
+    internal static Spot? Spare(float l, float b, float w, float h, float need) =>
+        l >= Edge && l + Slim <= w - Edge && b + Off + need <= h - Edge ? new Spot(l, null, b + Off, null) : null;
+
+    // Where nothing leaves it room beside what it is about: at the page's top, whole
+    internal static Spot Top(float x, float w) => new(Math.Clamp(x - Slim / 2, Edge, Math.Max(Edge, w - Edge - Slim)), null, Edge, null);
+
     // Clear of a panel (l, t, r, b): under it, over it or at its side, whichever comes first with room. x, y: the middle of what the mouse is
     // on. null: no side has the room
-    internal static Spot? Clear(float l, float t, float r, float b, float x, float y, float w, float h)
+    internal static Spot? Clear(float l, float t, float r, float b, float x, float y, float w, float h, float need = Low)
     {
-        float left = Math.Clamp(x - Slim / 2, Edge, Math.Max(Edge, w - Edge - Slim)), top = Math.Clamp(y - Low / 2, Edge, Math.Max(Edge, h - Edge - Low));
-        if (b + Edge + Low <= h - Edge) return new Spot(left, null, b + Edge, null);
-        if (t - Edge - Low >= Edge) return new Spot(left, null, null, h - t + Edge);
+        float left = Math.Clamp(x - Slim / 2, Edge, Math.Max(Edge, w - Edge - Slim)), top = Math.Clamp(y - need / 2, Edge, Math.Max(Edge, h - Edge - need));
+        if (b + Edge + need <= h - Edge) return new Spot(left, null, b + Edge, null);
+        if (t - Edge - need >= Edge) return new Spot(left, null, null, h - t + Edge);
         if (r + Off + Slim <= w - Edge) return new Spot(r + Off, null, top, null);
         if (l - Off - Slim >= Edge) return new Spot(null, w - l + Off, top, null);
         return null;
     }
 
     // Clear of a pizza that stands by itself: at its right, or its left
-    internal static Spot? Beside(float x, float y, float r, float w, float h)
+    internal static Spot? Beside(float x, float y, float r, float w, float h, float need = Low)
     {
-        float top = Math.Clamp(y - Low / 2, Edge, Math.Max(Edge, h - Edge - Low));
+        float top = Math.Clamp(y - need / 2, Edge, Math.Max(Edge, h - Edge - need));
         if (x + r + Off + Slim <= w - Edge) return new Spot(x + r + Off, null, top, null);
         if (x - r - Off - Slim >= Edge) return new Spot(null, w - x + r + Off, top, null);
         return null;

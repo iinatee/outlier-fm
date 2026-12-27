@@ -859,6 +859,11 @@ internal static class KeyFindings
         ["Fouls Against per Game"] = "Fouls won / game", ["Goals per Game"] = "Goals / game", ["Gl/Gm"] = "Goals / game",
         ["Non Penalty Expected Goals per 90"] = "npxG / 90", ["Np-xG/90"] = "npxG / 90", ["np-xG/90"] = "npxG / 90",
         ["Shots per Game"] = "Shots / game", ["Sh/Gm"] = "Shots / game", ["Shots On Target Ratio (%)"] = "On target %", ["Shot %"] = "On target %",
+        // the longest, which ran out of the opened graph (Nathan's picture of 27 Dec 2026)
+        ["Opposition Expected Set Piece Assists per game"] = "Opp. set piece xA / game", ["Opposition Crosses from Set Pieces per Game"] = "Opp. set piece crosses / game",
+        ["Expected Set Piece Assists per game"] = "Set piece xA / game", ["Crosses from Set Pieces per Game"] = "Set piece crosses / game", ["Average Defensive Line Height per game (Yards)"] = "Defensive line (yards)",
+        ["Opposition Conversion Rate (%)"] = "Opp. conversion %", ["Opposition Passes Per Defensive Action"] = "PPDA", ["Set piece goals against"] = "Set piece goals conceded",
+        ["Final Third Passes Against per game"] = "Opp. F3 passes", ["Final Third Passes For per game"] = "F3 passes",
         ["Dribbles Per Game"] = "Dribbles / game", ["Cross Completion (%)"] = "Cross %",
         ["F 3rd Pas Ag/Gm"] = "Opp. F3 passes", ["Fls/Gm"] = "Fouls / game", ["Conc/Gm"] = "Conceded / game", ["Conceded per Game"] = "Conceded / game",
         ["xGA/Gm"] = "xGA / game", ["Expected Goals Against per Game"] = "xGA / game", ["Cln Sh"] = "Clean sheets", ["Tck %"] = "Tackles won %",
@@ -2143,7 +2148,7 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, bool tables = false, bool quarters = false)      // quarters: opened large, so with the 25% and 75% lines
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, Func<VisualElement> spare = null, bool quarters = false)      // quarters: opened large, so with the 25% and 75% lines
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -2183,7 +2188,7 @@ internal static class KeyFindings
             Reach = ts.Select(t => r0 + (R - r0) * Mathf.Max(t, 0.03f)).ToArray(),
         };
         glow.Slices(canvas, () => pie, keep ?? Keep, canvas);
-        var place = tables ? Glow.Clear(canvas, canvas) : Glow.Beside(canvas, () => pie);      // tables: at both sides, so it stands over or under
+        var place = spare != null ? Glow.Spare(spare, canvas, canvas, true) : Glow.Beside(canvas, () => pie);      // spare: tables at both sides, so it stands under that one
         Tip.Add(canvas, tipScope, (lp, rect) =>
         {
             int i = pie.At(lp.x, lp.y);
@@ -2241,7 +2246,7 @@ internal static class KeyFindings
             block.style.alignItems = al;
             canvas.Add(block);
             if (!namesOnly) Lbl(block, Num(s.Subj), vSize, Text, true).style.unityTextAlign = ta;
-            var name = Lbl(block, namesOnly ? Nice(s).Replace(" / 90", "") : Nice(s), nSize, Soft); name.style.unityTextAlign = ta;
+            var name = Lbl(block, namesOnly ? ShortNice(s) : Nice(s), nSize, Soft); name.style.unityTextAlign = ta;
             glow.Words(pie.Keys[i], name, Soft, Hex(Olr.White), canvas);
             if (namesOnly) continue;
             if (aSize > 0 && !s.OwnAvg) Lbl(block, (s.All != null ? "median " : "mean ") + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
@@ -2337,7 +2342,8 @@ internal static class KeyFindings
             var (at, of) = PlaceOf(s); if (at > 0 && of > 0) info.Row("League rank", $"{Tip.Ord(at)} of {of}", Charts.Band(of <= 1 ? 1f : 1f - (at - 1f) / (of - 1f)));   // coloured as before 0.7.84
         }
         info.Row("Score", $"{Mathf.RoundToInt(s.T * 100)} / 100", Charts.Band(s.T));
-        info.Note = (s.League ? ScoreNote : s.OwnScale ? OwnScaleNote : FmChartNote) + (s.Neg ? " Lower is better here." : "");
+        // opened large the key over the graph says what the score is
+        info.Note = (s.League ? quarters ? "" : ScoreNote : s.OwnScale ? OwnScaleNote : FmChartNote) + (s.Neg ? " Lower is better here." : ""); info.Note = info.Note.Trim();
         return info;
     }
 

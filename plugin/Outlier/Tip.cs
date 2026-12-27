@@ -44,8 +44,8 @@ internal static class Tip
         public Func<Bx> Drawn; public bool Failed; public float? Aside; public VisualElement Into; public string Part = "";
         // 25 Dec 2026: what lights up while the mouse is on it (Glow), and which of it. Quiet: only that, no tip: what it would say stands there
         public Glow Glow; public string Key; public bool Quiet;
-        // where it stands, in the page's units (TipRule), of one width; asked each time. null, or none found: beside the mouse
-        public Func<VisualElement, TipRule.Spot?> Place;
+        // where it stands, in the page's units (TipRule), of one width; asked each time with the height it needs. null, or none found: beside the mouse
+        public Func<VisualElement, float, TipRule.Spot?> Place;
         public Info Row(string label, string value) { Rows.Add((label, value)); return this; }
         public Info Row(string label, string value, Color c) { Colours[Rows.Count] = c; Rows.Add((label, value)); return this; }
     }
@@ -332,7 +332,7 @@ internal static class Tip
         // while a match is loaded FM's screen has more units, each smaller (MatchDay.Measure): the box keeps its size on the monitor
         float k = MatchMode.Live ? root.layout.height / 945f : 1f; k = k > 1.02f && k < 3f ? k : 1f;
         if (k != _zoom) { _zoom = k; box.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); box.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(k, k, 1))); }
-        if (k == 1f && info.Place?.Invoke(root) is { } on_)
+        if (k == 1f && info.Place?.Invoke(root, Needs(info, fresh)) is { } on_)
         {
             box.left = At(on_.Left); box.right = At(on_.Right); box.top = At(on_.Top); box.bottom = At(on_.Bottom);
             return;
@@ -357,6 +357,13 @@ internal static class Tip
         var lp = root.WorldToLocal(new Vector2(x, y));
         _box.style.left = lp.x;
         _box.style.top = lp.y;
+    }
+
+    // The tip's height: worked out from what it says, or as laid out where that came out more
+    private static float Needs(Info info, bool fresh)
+    {
+        float h = TipRule.High(info.Title, info.Rows, info.Note), is_ = fresh ? 0f : _box.layout.height;
+        return float.IsNaN(is_) ? h : Mathf.Max(h, is_);
     }
 
     private static StyleLength At(float? v) => v is { } x ? new StyleLength(x) : new StyleLength(StyleKeyword.Auto);

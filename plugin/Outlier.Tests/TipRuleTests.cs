@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System;
 using Outlier;
 using Xunit;
@@ -100,5 +102,41 @@ public class TipRuleTests
         var box = Box(Beside(x, y, r, W, H)!.Value, Slim, Low);
         Assert.False(Meets(box, x - r, y - r, x + r, y + r));
         Assert.True(box.L >= Edge && box.R <= W - Edge && box.T >= Edge && box.B <= H - Edge);
+    }
+
+    // Nathan 27 Dec 2026, of the opened team graph: "The hover still looks cut off". His picture's tip, and where it stands now
+    static readonly List<(string, string)> Figures = new() { ("Roda JC Kerkrade", "3.0"), ("Median", "1.2"), ("Mean", "1.3"), ("25% and 75%", "1.0 and 1.5"), ("League best", "3.0"), ("League worst", "0.59"), ("League rank", "1st of 18"), ("Score", "100 / 100") };
+
+    [Fact]
+    public void ATipsHeightGoesWithWhatItSays()
+    {
+        float with = High("Non Penalty Expected Goals per 90", Figures, "Score: 0 = league's worst club, 50 = median, 100 = best."), without = High("Non Penalty Expected Goals per 90", Figures, "");
+        Assert.InRange(with, 231, 260);      // 231 in his picture
+        Assert.InRange(without, 195, 215);
+        Assert.True(High("Shots", Figures, "") < without);
+        Assert.True(High("Shots", Figures.Append(("From the tile", "Set piece defensive efficiency")).ToList(), "") > High("Shots", Figures, "") + 30);
+    }
+
+    [Theory]
+    [InlineData(1556, 721)]
+    [InlineData(220, 710)]
+    public void ItStandsWholeUnderTheTableWhereThereIsRoom(float l, float foot)
+    {
+        float need = High("Non Penalty Expected Goals per 90", Figures, ""); var at = Spare(l, foot, 2280, 956, need);
+        Assert.NotNull(at); Assert.True(at.Value.Top > foot && at.Value.Top + need <= 956 - Edge);
+        Assert.Null(Spare(l, 800, 2280, 956, need)); Assert.Null(Spare(2100, foot, 2280, 956, need));
+        Assert.Equal(Edge, Top(5, 2280).Left); Assert.Equal(Edge, Top(900, 2280).Top);
+    }
+
+    [Theory]
+    [InlineData(170)]
+    [InlineData(260)]
+    public void ATallTipBesideAPanelStaysOnThePage(float need)
+    {
+        foreach (float y in new[] { 180f, 500f, 930f })
+        {
+            var box = Box(Clear(200, 150, 640, 950, 400, y, W, H, need)!.Value, Slim, need);
+            Assert.True(box.T >= Edge - 0.1f && box.B <= H - Edge + 0.1f, box.ToString()); Assert.False(Meets(box, 200, 150, 640, 950));
+        }
     }
 }
