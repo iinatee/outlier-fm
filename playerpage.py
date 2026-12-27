@@ -8,7 +8,7 @@ The Performance Data tile is the plugin's (ProfileFill.cs, Hover.cs), and so are
 (RatingStrip.cs)."""
 from engine import GAMEWORLD, GLOBAL, GP_T, Tree, patch, vs
 from negotiation import _bare, _copy, _kind, _parent, _text_of
-from overview import STARS, Build, _fn, _path, _swap_arg
+from overview import STARS, Build, _asked, _fn, _path, _swap_arg
 from pitch import Inline
 from popup import HEADING, RULE, Unexpected, _asks, _classes, _cut, _data, _dress, _heading, _instances, _only, _open, _set, _shown, _swap, _under
 from rework import _move
@@ -284,6 +284,22 @@ def form_row(ctx):
         elif name == 'Rating':
             cell = b.names(row, 'align-items-center', binding='playerform.MatchRating'); ink.put(cell, width=w, flex_shrink=0); b.place(cell, RATING)
     ink.save(); t.save(); return '%d columns' % len(FORM_COLS)
+
+
+@patch(GLOBAL, 'Form rows: a match FM no longer has says so')
+def form_older(ctx):
+    """FM keeps a match's rating longer than the match (27 Dec: nothing before 17 October on 20 November), and the row had a rating and
+    nothing else, here and in the pop-up. FM's own match pop-up has a side for that, with the rating only: its switch stands over
+    the row's empty places, with two words on that side."""
+    tip = Tree(ctx.other(GAMEWORLD)['PlayerFormTooltip']); done = 0
+    like = _only((r for r in tip.refs if _kind(tip, r) == 'BindableSwitchElement' and b'playerform.Fixture' in _asked(tip, r)), 'switch on the match')
+    if [_data(tip, k)['name'] for k in tip.children(like)] != ['data_display-tooltip-hover-player-form-default', 'BasicData']: raise Unexpected('sides')
+    for name, row, left, size in (('PlayerFormBarChartItemLarge', 'OlrFormCard', 0.0, 'body-sm'), ('PlayerFormBarChartItemSmall', 'OlrFormRow', FORM_COLS[0][1] + 4.0, 'body-md')):
+        t = _open(ctx, name); b = Build(ctx, t); b.uid += 5000; ink = Inline(ctx, t)
+        switch = _bare(t, tip, like, _only(t.named(row), row), b._id(), [], 'OlrOlderMatch'); ink.put(switch, position='absolute', left=left, top=0.0, bottom=0.0, justify_content='center'); _set(t, switch, pickingMode=1)
+        b.box(switch); none = b.box(switch); _set(t, b.words(none, 'Earlier match', size, 'global-text-secondary', 'content-no-wrap'), pickingMode=1)
+        ink.save(); t.save(); done += 1
+    return '%d rows' % done
 
 
 @patch(GAMEWORLD, 'Player overview: Form as one list')
