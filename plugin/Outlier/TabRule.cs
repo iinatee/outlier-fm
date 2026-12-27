@@ -5,6 +5,9 @@ internal static class TabRule
 {
     internal enum Do { Nothing, Hide, AskAgain, Show }
 
+    // After 0.46.1: a window over the page that is open, which FM files under a page of its own. The page's name, its tabs and the list stay as they are while it is up
+    internal static bool Window(string panel) => panel == "GoOnHolidayCard";
+
     private static readonly float[] Wait = { 0.6f, 2f, 5f };
 
     // ready: FM has every answer for the open page's tabs; shown: they are the ones in the bar; waited: seconds since the page's list

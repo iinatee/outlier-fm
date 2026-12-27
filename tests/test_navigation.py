@@ -134,8 +134,16 @@ def test_tabs_that_only_repeat_the_page_are_hidden_not_dropped():
     assert _hidden('Finances') == {(N.C, 'Finances', f'{n} Budgets') for n in ('Transfer', 'Wage', 'Scouting')}
     assert _hidden('Youth') == {(N.S, 'Youth Setup', 'Youth Candidates')}
     assert _hidden('Squad') == {(N.G, 'Medical Centre', n) for n in ('Risk Assessment', 'Recently Returned', 'PlayerSummary', 'Season Summary')}
-    assert _hidden('Fixtures') == {(N.P, 'Calendar', 'Go On Holiday')}
     assert ('alone', N.G, 'Medical Centre') in _main('Squad')                          # its own tab stays, without FM's menu under it
+
+
+def test_the_holiday_window_belongs_to_no_page():
+    """0.46.1: opened from Career, it turned the bar and the list to Fixtures, because the map had it there. It lies over any page"""
+    asked = {k for _, _, *pages in N.MAIN for p in pages for k in (p[1] if p[0] == 'hidden' else [p])}
+    holiday = (N.P, 'Calendar', 'Go On Holiday')
+    assert holiday not in asked and holiday in N.LEFT_OUT
+    cs = open(os.path.join(ROOT, 'plugin/Outlier/TabRule.cs'), encoding='utf-8').read()
+    assert '"GoOnHolidayCard"' in cs                                                   # and FM is told to leave the bar alone
 
 
 def test_a_hidden_tab_is_one_whose_condition_never_holds():

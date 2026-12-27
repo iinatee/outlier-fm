@@ -57,7 +57,7 @@ def hidden(*pages):
 # never counted as ready (AreAllSubtabsReady), and the bar kept the tabs of the page before. Seen in 0.21: Squad with none,
 # Finances with Tactics' tabs. FM's own templates ask for const.False too, by the thousand.
 NEVER = {'m_binding': {'m_path': 'const.'}, 'm_mode': 1, 'm_invert': 0, 'm_operator': 2, 'm_value': -1}      # 1: as a number, 2: equal
-SPARE = {'Fixtures': 'Twelve', 'News': 'Sixteen', 'Squad': 'Eighteen', 'Training': 'Nineteen', 'Youth': 'TwentyOne', 'Finances': 'TwentyTwo'}
+SPARE = {'News': 'Sixteen', 'Squad': 'Eighteen', 'Training': 'Nineteen', 'Youth': 'TwentyOne', 'Finances': 'TwentyTwo'}
 
 
 def never(e, key):
@@ -74,7 +74,7 @@ def never(e, key):
 SEASON = (
     ('Home', HOME, (P, 'Overview')),
     ('Messages', None, (P, 'Messages')),
-    ('Fixtures', FIXTURES, (P, 'Calendar', 'Fixture Schedule (Tab)'), (P, 'Calendar', 'General (Tab)'), hidden((P, 'Calendar', 'Go On Holiday'))),
+    ('Fixtures', FIXTURES, (P, 'Calendar', 'Fixture Schedule (Tab)'), (P, 'Calendar', 'General (Tab)')),
     ('Competitions', None, (P, 'Competitions', 'Overview')),        # one page: each competition opens from its card (rework.py competitions_open)
     ('News', None, (P, 'News', 'News Home'), hidden(*((P, 'News', n) for n in ('For You', 'Around The World', 'Competitions Hub', 'Transfer Hub')))),
 )
@@ -125,6 +125,10 @@ LEFT_OUT = {
     # page too (Nathan, 23 Dec: 00:49 on the Tactics drawing, 00:51 "Move both" for the other two)
     (T, 'Tactics Feedback'), (S, 'Dynamics', 'Squad Feedback'), (R, 'Transfers', 'Recruitment Feedback'),
     (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
+    # no page but a window over the one that is open. In this map it took the page's name, its tabs and the lit row to Fixtures from
+    # wherever it was opened: Career > Actions > Go On Holiday (0.46.1). FM has the calendar and Career in one group, so it never
+    # shows there. TabLists.cs has FM leave the bar alone while it is up; out of this map it can't take it anywhere without that either
+    (P, 'Calendar', 'Go On Holiday'),
     # a tab for each competition, beside a page that shows a card for each (Nathan, 23 Dec 12:49: "The tabs themselves; I'd always
     # just click into the competition I want"). Both have room for eight. FM marks these tabs as links, so its competition pages
     # never counted as part of this group: they keep their own tabs.

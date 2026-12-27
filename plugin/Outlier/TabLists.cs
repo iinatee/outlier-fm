@@ -1,5 +1,6 @@
 using System;
 using SI.Bindable;
+using SI.UI;
 using UnityEngine;
 
 namespace Outlier;
@@ -13,12 +14,26 @@ internal static class TabLists
     private static IntPtr _of;
     private static float _since;
     private static int _asked, _put, _notes;
-    private static bool _off, _ready;
+    private static bool _off, _ready, _noWindow;
 
     // The bar has another page's tabs (Rail.LoneTab hides them)
     internal static bool Stale { get; private set; }
 
     private static void Note(string s) { if (_notes++ < 20) Out.Line("tabs: " + s); }
+
+    // FM begins on a panel (PageStay's hook). Every panel can say that FM is to leave the tabs alone for it, and sixteen of FM's do; the window for going on holiday doesn't: FM
+    // has it among the calendar's pages, so opened from Career it turned the bar and the list to Fixtures (seen in 0.46.1). FM asks once the panel is there, so later than this
+    internal static void Begins(Panel panel)
+    {
+        if (_noWindow) return;
+        try
+        {
+            if (!TabRule.Window(panel.name) || panel.PanelID?.Description is not { } d || d.DoNotUpdateTabSelections) return;
+            d.DoNotUpdateTabSelections = true;
+            Note($"#{panel.name} is a window: the bar and the list stay with the page under it");
+        }
+        catch (Exception e) { _noWindow = true; Note("a window may change the bar: " + Settings.FirstLine(e.Message)); }
+    }
 
     internal static void Look(GameWorldTabsAndBookmarksModule m, float now)
     {
