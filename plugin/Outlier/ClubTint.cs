@@ -95,7 +95,7 @@ internal static class ClubTint
 
     internal static void Watch(FM.UI.FMScatterChart ch)
     {
-        if (ch == null || Expand.DataHubSwitch != null) return;
+        if (ch == null || Expand.DataHubSwitch != null || Projection.Owns(ch)) return;
         float until = Time.realtimeSinceStartup + 4f;
         for (int i = 0; i < Charts.Count; i++) if (Charts[i].Chart.Pointer == ch.Pointer) { Charts[i] = (Charts[i].Chart, until); return; }
         if (Charts.Count < 40) Charts.Add((ch, until));

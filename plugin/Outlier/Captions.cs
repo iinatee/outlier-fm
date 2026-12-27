@@ -194,6 +194,7 @@ internal static class Captions
             if (tile == null && n == "layout-tile-base-container") tile = a;
             if (tab == null)
             {
+                if (ManPage.Grid(a)) { tab = "a player's own page"; page = a; break; }
                 if (n.Contains("PlayerAnalytics")) tab = "player analytics";
                 else if (n.Contains("TeamAnalysis") || n.Contains("TeamAnalytics")) tab = "team analytics";
             }

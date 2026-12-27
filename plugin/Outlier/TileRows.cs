@@ -228,7 +228,7 @@ internal static class TileRows
     // Which page's graphs these are: "team", "player", or "man", a player's own (playergraphs.py)
     internal static string TabOf(VisualElement g)
     {
-        if (g != null && g.ClassListContains("olr-man-graphs")) return HubPicks.Man;
+        if (g != null && g.ClassListContains(ManPage.Class)) return HubPicks.Man;
         for (var a = g; a != null; a = a.hierarchy.parent)
         {
             string n = a.name ?? "";
@@ -381,6 +381,9 @@ internal static class TileRows
         var who = Fm.Context(s.G, "pinTargetHandlerPlayer", out _, true) ?? Fm.Context(s.G, "player", out _, true);
         if (who != null && s.Who != null && Same(who, s.Who)) return;
         s.Who = who;
+        ManPage.Met(Fm.Context(s.G, "player", out _, true) ?? who);
+        Projection.Another();
+        Expand.Listen(s.G);
         Gone_.Clear();
         foreach (string k in Pinned.Keys) if (k.StartsWith(HubPicks.Man + "|", StringComparison.Ordinal)) Gone_.Add(k);
         foreach (string k in Gone_) Pinned.Remove(k);

@@ -419,7 +419,7 @@ internal static class Picker
     // Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." The
     // page has two places for it from playergraphs.py: a line between its title and FM's button, and the list's room under that.
 
-    private const string Slot = "OlrGraphList", LineName = "OlrGraphLine";
+    internal const string Slot = "OlrGraphList"; private const string LineName = "OlrGraphLine";
     private const float Low = 62f;                               // two rows of names at their largest
     private static readonly Dictionary<string, float> Rooms = new();             // by the kind of player: what their list took last time
 

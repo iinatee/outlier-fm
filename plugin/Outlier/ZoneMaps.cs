@@ -240,7 +240,7 @@ internal static class ZoneMaps
             string n = a.name ?? "";
             if (n == "olr-expand" || n == "olr-keyfindings" || n.EndsWith("_KeyFindings", StringComparison.Ordinal)) return false;
             if (a.TryCast<BaseCardTemplateImpl>() != null) return false;
-            if (n == SwitchName) return true;
+            if (n == SwitchName || ManPage.Grid(a)) return true;
         }
         return false;
     }
