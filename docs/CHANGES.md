@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: relegation, cards and injuries keep their colour in every theme (NOT YET SEEN IN GAME)
+
+Seen in 0.46.1 with Pine: the bars at Home's relegation places were green. `Olr.Card` (red card, relegation) and `Olr.Still` (injury, the supporters' line) counted among the colours a theme changes, so each theme but Outlier's own, and each highlight colour, gave them its own accent. They are left alone now (`Theme.cs`: `Kept`). It also shows on Competitions, on the match page's cards and injuries and on Performance Feedback.
+
 ## 27 Dec 2026: Going on holiday no longer turns the page to Fixtures (NOT YET SEEN IN GAME)
 
 Seen in the 0.46.1 run: Career > Actions > Go On Holiday turned the page's name, its tabs and the lit row in the list to Fixtures, with Career still behind the window.
