@@ -78,7 +78,7 @@ internal static class ClubPage
     internal static ClubFacts Ours => _own?.F;         // for the list's tooltips (RailRead)
     private static bool _broken, _held, _shown, _ownStale;
     private static VisualElement _found, _left;        // _left: a page left to FM
-    private static float _openedAt, _goneAt = -1f, _look, _factor = 1;
+    private static float _openedAt, _goneAt = -1f, _look, _sizeAt, _factor = 1;
     // A reading FM left half unanswered (ClubRead.Thin, Less) is asked for again, this often and so many seconds after it
     private const int Tries = 3; private const float Wait = 5f;
     private static float _againAt = -1f; private static int _tries, _lessNotes;
@@ -287,13 +287,18 @@ internal static class ClubPage
             // the same page for another club, or another size
             var club = Stage.Home ? ClubOurs.Club : Fm.Rewrap(Fm.Context(Stage.Found, "club", out _));
             if (club?.Get() != null && _r != null && !Same(club, _r.Club)) { Stage.Return(); Begin(club, now); }
-            if (!Stage.Away && ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
+        }
+        if (_r == null) return;
+        // another size: looked at every frame until the page is up, so that it is drawn once, under the line with Close that comes in over it (MatchOut)
+        if (!Stage.Away && (!_shown || now >= _sizeAt))
+        {
+            _sizeAt = now + 0.1f;
+            if (ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
             {
-                if (!ClubPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}: FM's shown", true); return; }
+                if (!ClubPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown", true); return; }
                 Stage.W = w; Stage.H = h; _r.Built = -1;
             }
         }
-        if (_r == null) return;
         Again(_r, now);
         Step(_r, now, !_r.Complete);
         if (!_r.IsClub) { LeaveToFm("not a club: FM's page shown", false); return; }

@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: A club's page stays where it is opened from Breaking News (NOT YET SEEN IN GAME)
+
+Nathan on 0.43: "Clicking a club on the breaking news screen brings up this page rather than the outlier one - it appears at first and then disappears."
+
+- **Outlier's page stays.** Over Breaking News the line with Close takes 36 of the page's height and leaves 824; the page asked for 840 and gave way to FM's, on all four openings of that session (log: "the page became 2258 x 824"). Its tiles hold everything at 800, and that is now the least it needs (`ClubPlan.MinH`). Club History goes by the same figure and opens there too.
+- **Nothing jumps.** The line with Close came 0.36 s after the page: it waited for the match's bar, which is never on the screen there. Over Breaking News it now comes with the page (`MatchOutRule.Barless`), and the club page looks at its size every frame until it is up, so it is drawn once, in its place. This holds for every page opened over Breaking News.
+- **Cup names under Honours are written out.** "Keuken Kampioen Divi..." in his picture: a name that doesn't fit two lines has letters of 12 or 11, then three lines.
+- Files: `ClubPlan.cs`, `ClubPage.cs`, `ClubHistory.cs`, `MatchOut.cs`, `MatchOutPlan.cs`. Checked without the game: both pages at 2,258 x 860, 2,258 x 824, 2,061 x 889 and 1,980 x 800, with the longest names and with nothing. Way back: the versions before; `[Views] ClubOverview = false` gives FM's page.
+
 ## 27 Dec 2026: Pages keep their brightness as they change (NOT YET SEEN IN GAME)
 
 Nathan on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim." The change itself (never two pages at once, name and tabs with the page) he marked as working from the list and on every page he had been on.
