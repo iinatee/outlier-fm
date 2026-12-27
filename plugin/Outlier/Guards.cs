@@ -133,13 +133,13 @@ internal static class Guards
         return Middle(l);
     }
 
-    // A figure among those of others, for a bar with a line at the average: both as parts of the most anyone has. He may be of another league than they and have more, or not be
+    // A figure among those of others, for a bar with a line at their median: both as parts of the most anyone has. He may be of another league than they and have more, or not be
     // one of them. Of: how many there are with him. Null: too few of them, or no figure of his
-    public static (float Mean, float Part, float Middle, int Rank, int Of)? Among(float[] peers, float v, bool lowerIsBetter)
+    public static (Mids All, float Part, float Middle, int Rank, int Of)? Among(float[] peers, float v, bool lowerIsBetter)
     {
         if (peers == null || peers.Length < TooFewPeers || float.IsNaN(v) || float.IsInfinity(v)) return null;
-        double sum = 0; float most = v; int better = 0; bool one = false; foreach (var x in peers) { sum += x; most = System.Math.Max(most, x); if (lowerIsBetter ? x < v : x > v) better++; one |= x == v; }
-        if (!(most > 0)) return null; float mean = (float)(sum / peers.Length); return (mean, System.Math.Max(0, v / most), System.Math.Max(0, mean / most), better + 1, peers.Length + (one ? 0 : 1));
+        float most = v; int better = 0; bool one = false; foreach (var x in peers) { most = System.Math.Max(most, x); if (lowerIsBetter ? x < v : x > v) better++; one |= x == v; }
+        if (!(most > 0)) return null; if (Middle(peers) is not { } all) return null; return (all, System.Math.Max(0, v / most), (float)System.Math.Max(0, all.Mid / most), better + 1, peers.Length + (one ? 0 : 1));
     }
 
     // ---- best and weakest in one line (0.8.1, WTS idea 7) ----
