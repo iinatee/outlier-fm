@@ -561,7 +561,8 @@ internal static class Expand
         if (_closing > 0) { Closing(now); return; }
         if (_closeAsked) { _closeAsked = false; Back(now); }
         TickTab(now);
-        if (_tile == null && _man != null && !OnShow(_switch)) { LeaveMan(); return; }
+        // with a graph open too, once the Data Hub is on screen again: its tabs and graphs are its own from there on
+        if (_man != null && !OnShow(_switch) && (_tile == null || _hub?.panel != null && OnShow(_hub))) { LeaveMan(); return; }
         if (_tile == null) { Prepare(now); return; }
         // 0.7.83: nothing changed in the view's panel or the grid's since the last frame's checks (a still screen) and
         // nothing is queued: the checks and the pinning wait, for up to half a second (they ran every frame: 72 to 79 ms
