@@ -83,13 +83,15 @@ internal static class KeyFindings
         // the larger of the value and the average): never called FM's chart range
         public bool OwnScale;
         public bool OwnAvg;   // the same for the average: FM gave none, so Comp is the value itself (no "FM's average")
-        // One player's figure on Outlier's scale (PeerScaleRule): its percentile among the players of the position in the league, 50 their middle.
+        // One player's figure on Outlier's scale (PeerScaleRule): its percentile among the players of the position in the league.
         // Peers says who they are; Pct null with Peers: too few of them have it, so it has no slice
         public int? Pct;
         public string Peers;
+        public float MeanAt = float.NaN;    // where the average of those players stands on that scale, 0 to 1
+        public bool Better => Neg ? Subj < Comp : Subj > Comp;      // than the average
         public bool Unranked => Peers != null && Pct == null;
         public float T => Peers != null ? (Pct ?? 0) / 100f : Scale(Subj);
-        public float TC => Peers != null ? 0.5f : Scale(Comp);
+        public float TC => Peers != null ? MeanAt : Scale(Comp);
         private float Scale(float v)
         {
             float lo = Min, hi = Max;
@@ -709,10 +711,10 @@ internal static class KeyFindings
             var s = stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
             s.Peers = $"{Guards.Group(pos)} in {(pool.League == "" ? "the league" : pool.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
             s.Pct = on[i]?.Pct; s.Neg = of?.Low ?? s.Neg;
-            // ours for FM's, so that the figure, its percentile and the middle one are of the same games
+            // ours for FM's, so that the figure, its percentile and the average are of the same games
             float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(values));
             if (!float.IsNaN(own) && !float.IsInfinity(own)) s.Subj = own;
-            s.OwnAvg = on[i] == null; s.Comp = s.OwnAvg ? s.Subj : PeerScaleRule.Print(s.Short, on[i].Value.Median);
+            s.OwnAvg = on[i] == null; s.Comp = s.OwnAvg ? s.Subj : PeerScaleRule.Print(s.Short, on[i].Value.Mean); s.MeanAt = on[i]?.MeanAt ?? float.NaN;
             if (!s.OwnAvg && of != null) s.Peers += of.League ? ", league games" : ", all competitions";
         }
         return stats;
@@ -1084,8 +1086,8 @@ internal static class KeyFindings
             // the bars have no tips (their values are printed), so they say what they show instead (Outlier's own range where FM gave none, OwnScaleNote)
             string range = m.Others.Any(f => f.Stats.Any(x => x.OwnScale)) ? "FM's own chart range (Outlier's where FM gave none)" : "FM's own chart range";
             var players = m.Others.Where(f => f.Scatter == null).ToList(); bool ranked = players.Count > 0 && players.All(f => f.Who != "");
-            string findCap = ranked ? $"Percentile among the league's players in the same position; the white {(FindingsAsPizza ? "line" : "tick")} is the middle one. The figures are those of the squad table below"
-                : !FindingsAsPizza ? $"Each bar runs along {range}; the white tick is FM's average" : "Hover a slice for its value, average and range";
+            string findCap = ranked ? $"Percentile among the league's players in the same position; the white {(FindingsAsPizza ? "line" : "tick")} is the average. The figures are those of the squad table below"
+                : !FindingsAsPizza ? $"Each bar runs along {range}; the white tick is the average" : "Hover a slice for its value, average and range";
             Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
             sw.style.alignItems = Align.Center;
@@ -1761,7 +1763,7 @@ internal static class KeyFindings
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
         var h1 = ColLbl(head, title); h1.style.flexGrow = 1;
         var h2 = Lbl(head, "Value", 11, Muted); h2.style.width = cols.V; h2.style.unityTextAlign = TextAnchor.MiddleRight;
-        var h3 = Lbl(head, "AVG", 11, Muted); h3.style.width = cols.A; h3.style.unityTextAlign = TextAnchor.MiddleRight;
+        var h3 = Lbl(head, "Average", 11, Muted); h3.style.width = cols.A; h3.style.unityTextAlign = TextAnchor.MiddleRight;
         var h4 = new VisualElement(); h4.style.width = cols.D; head.Add(h4);
         foreach (var s in stats)
         {
@@ -1841,7 +1843,7 @@ internal static class KeyFindings
             tick.style.left = new StyleLength(new Length(s.TC * 100f, LengthUnit.Percent));
             tick.style.top = -3; tick.style.bottom = -3; tick.style.width = 2;
             tick.style.backgroundColor = Text;
-            if (!s.OwnAvg || s.Peers != null) bar.Add(tick);   // third review: no average from FM, no tick (it sat on the value)
+            if (!s.OwnAvg) bar.Add(tick);   // third review: no average, no tick (it sat on the value)
             var v = Lbl(r, Num(s.Subj), 13, s.Unranked ? Text : Charts.Band(s.T), true);
             v.style.width = 52;
             v.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -2134,7 +2136,7 @@ internal static class KeyFindings
         var ts = stats.Select(s => s.T).ToArray();
         var tcs = stats.Select(s => s.TC).ToArray();
         var none = stats.Select(s => s.Unranked).ToArray();
-        var noAvg = stats.Select(s => s.OwnAvg && s.Peers == null).ToArray();   // third review: FM gave no average: no arc (it sat on the value)
+        var noAvg = stats.Select(s => s.OwnAvg).ToArray();   // third review: no average: no arc (it sat on the value)
         Paint(canvas, (p, rect) =>
         {
             WheelGround.Draw(new ClubView.Pen(p), c.x, c.y, R, n, 0f, r0);
@@ -2229,7 +2231,7 @@ internal static class KeyFindings
             var name = Lbl(block, namesOnly ? Nice(s).Replace(" / 90", "") : Nice(s), nSize, Soft); name.style.unityTextAlign = ta;
             glow.Words(pie.Keys[i], name, Soft, Hex(Olr.White), canvas);
             if (namesOnly) continue;
-            if (aSize > 0 && !s.OwnAvg) Lbl(block, "avg " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
+            if (aSize > 0 && !s.OwnAvg) Lbl(block, "average " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
         }
     }
 
@@ -2239,7 +2241,7 @@ internal static class KeyFindings
     // FM's pizza holds our value, FM's comparison figure and FM's chart scale, which is not the league's range: every slice of it runs along that, ours and a player's
     internal const string FmChartNote = "Score: 0 to 100 across FM's chart range for this measure.";
     internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the average.";
-    // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is AvgText's and RangeText's
+    // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is RangeText's
     // a view whose scores are all on FM's own chart range (any pizza of FM's)
     internal const string FmChartKey = "Score (0 to 100 across FM's own chart range)";
     internal const string LeagueKey = "Score (0 = league's worst club, 100 = best)";
@@ -2253,7 +2255,7 @@ internal static class KeyFindings
     {
         var list = stats?.Where(x => x != null).ToList();
         if (list == null || list.Count == 0) return FmChartKey;
-        if (list.Find(x => x.Peers != null) is { } peer) return "Percentile among " + peer.Peers.Split(" and ")[0].Split(", ")[0] + ". The white arc is their median.";
+        if (list.Find(x => x.Peers != null) is { } peer) return "Percentile among " + peer.Peers.Split(" and ")[0].Split(", ")[0] + ". The white arc is their average.";
         if (list.All(x => x.League)) return LeagueKey;
         bool own = list.Any(x => x.OwnScale), fm = list.Any(x => !x.OwnScale);
         return own ? (fm ? MixedKey : OwnKey) : FmChartKey;
@@ -2263,16 +2265,16 @@ internal static class KeyFindings
     internal static string Explainer(List<Stat> stats)
     {
         if (stats == null || stats.Count == 0) return "";
-        if (stats.All(x => x.League)) return "Each slice runs from the league's worst club (0) to its best (100). The white arc is the league average.";
+        if (stats.All(x => x.League)) return "Each slice runs from the league's worst club (0) to its best (100). The white arc is the average.";
         int arcs = stats.Count(x => !x.OwnAvg);
         var sb = new StringBuilder(stats.Any(x => !x.OwnScale) ? "Slices run along FM's own chart range, flipped where lower is better." : "Slices are flipped where lower is better.");
         if (stats.Any(x => x.OwnScale)) sb.Append(" Where FM gave no range, a slice runs from 0 to a quarter above the larger of the value and its average.");
-        if (arcs > 0) sb.Append(" The white arc is FM's average").Append(arcs < stats.Count ? " (none where FM gave none)." : ".");
+        if (arcs > 0) sb.Append(" The white arc is the average").Append(arcs < stats.Count ? " (none where FM gave none)." : ".");
         return sb.ToString();
     }
 
-    // The average a measure is scored against, marked FM's when it is (tables).
-    internal static string AvgText(Stat s) => s.Peers != null ? s.OwnAvg ? "-" : Num(s.Comp) : s.League ? Num(s.Comp) : s.OwnAvg ? "-" : "FM " + Num(s.Comp);
+    // The average a measure is scored against (tables).
+    internal static string AvgText(Stat s) => s.OwnAvg && !s.League ? "-" : Num(s.Comp);
     internal static string RangeText(Stat s)
     {
         if (s.OwnScale) return "-";   // no range from FM (the tip says what the score used)
@@ -2293,7 +2295,7 @@ internal static class KeyFindings
         {
             var ink = s.Unranked ? Text : Charts.Band(s.T);
             var one = new Tip.Info { Title = full, Accent = s.Unranked ? Hex(Olr.Edge) : ink }.Row("Value", Num(s.Subj), ink).Row("Percentile", s.Pct is { } at ? Tip.Ord(at) + " percentile" : "-", ink);
-            if (!s.OwnAvg) one.Row("Peer median", Num(s.Comp));
+            if (!s.OwnAvg) one.Row("Average", Num(s.Comp));
             one.Note = (s.Unranked ? "Too few of the " + s.Peers + " have this figure." : "Against " + s.Peers + ".") + (s.Neg ? " Lower is better here." : "");
             return one;
         }
@@ -2303,13 +2305,13 @@ internal static class KeyFindings
         float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
         if (s.League)
         {
-            info.Row("League average", Num(s.Comp));
+            info.Row("Average", Num(s.Comp));
             if (range) info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
             Place();
         }
         else
         {
-            if (!s.OwnAvg) info.Row("FM's average", Num(s.Comp));
+            if (!s.OwnAvg) info.Row("Average", Num(s.Comp));
             if (range && !s.OwnScale) info.Row("FM's chart range", $"{Num(lo)} \u2013 {Num(hi)}");
             Place();
         }

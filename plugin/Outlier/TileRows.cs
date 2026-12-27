@@ -379,9 +379,9 @@ internal static class TileRows
         if (s.Asked.Count == 0) return;
         if (late == 0) HubPicks.Kind(s.Asked.ConvertAll(q => q.Title));
         var who = Fm.Context(s.G, "pinTargetHandlerPlayer", out _, true) ?? Fm.Context(s.G, "player", out _, true);
-        if (who != null && s.Who != null && Same(who, s.Who)) return;
+        if (who != null && s.Who != null && Same(who, s.Who) && ManPage.On(s.G)) return;
         s.Who = who;
-        ManPage.Met(Fm.Context(s.G, "player", out _, true) ?? who);
+        ManPage.Met(Fm.Context(s.G, "player", out _, true) ?? who, s.G);
         Projection.Another();
         Expand.Listen(s.G);
         Gone_.Clear();

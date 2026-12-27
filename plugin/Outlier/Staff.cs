@@ -776,7 +776,7 @@ internal static class Staff
         var info = new Tip.Info { Title = title, Accent = here.Any(x => x.Club.Own) ? ClubTint.Ours.Mark : Hex(Olr.Mute) };
         foreach (var (c, v) in here.Take(6)) info.Row(c.Name == "" ? "-" : c.Name, v.ToString("0.0"), c.Own ? ClubTint.Ours.Ink : Text);
         if (here.Count > 6) info.Row($"and {here.Count - 6} more", "");
-        info.Note = $"League average {avg:0.0}. Best three staff at it, out of 20.";
+        info.Note = $"Average {avg:0.0}. Best three staff at it, out of 20.";
         return info;
     }
 

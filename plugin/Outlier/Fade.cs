@@ -171,7 +171,7 @@ internal static class Fade
         if (_floatNotes < 12 && Kinds[kind] == 1) { _floatNotes++; Out.Line($"fade: first floating {kind}"); }
     }
 
-    // After 0.41.0: a page that takes the place of another is there whole in one frame, and comes up out of the ground from there (PageVeil)
+    // After 0.41.0: a page that takes the place of another is there whole in one frame
     internal static bool Swift => PagePicture.Covers || PageStay.Moving || HomeTurn.Holds;
 
     private static void PanelPostfix(VisualElement element)

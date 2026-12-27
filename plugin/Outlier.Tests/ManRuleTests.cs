@@ -23,11 +23,11 @@ public class ManRuleTests
     [Fact]
     public void The_pizzas_sentence_says_what_the_slices_show()
     {
-        Assert.Equal("Better than the peer median in 2 of 3 measures. In the top 10% for passes. In the bottom 10% for xG.",
-            ManRule.Summary(new[] { ("Passes", 97), ("xG", 4), ("Tackles", 60) }));
-        Assert.Equal("Better than the peer median in 0 of 1 measures.", ManRule.Summary(new[] { ("Passes", 50) }));
-        Assert.EndsWith("for a, b, c and 2 more.", ManRule.Summary(new[] { "A", "B", "C", "D", "E" }.Select(n => (n, 95)).ToList()));
-        Assert.Equal("", ManRule.Summary(Array.Empty<(string, int)>()));
+        Assert.Equal("Better than average in 2 of 3 measures. In the top 10% for passes. In the bottom 10% for xG.",
+            ManRule.Summary(new[] { ("Passes", 97, true), ("xG", 4, false), ("Tackles", 60, true) }));
+        Assert.Equal("Better than average in 0 of 1 measures.", ManRule.Summary(new[] { ("Passes", 60, false) }));
+        Assert.EndsWith("for a, b, c and 2 more.", ManRule.Summary(new[] { "A", "B", "C", "D", "E" }.Select(n => (n, 95, true)).ToList()));
+        Assert.Equal("", ManRule.Summary(Array.Empty<(string, int, bool)>()));
     }
 
     private static Insight.Pt[] Players(int n, int own) => Enumerable.Range(0, n).Select(i => new Insight.Pt { X = 1 + i % 17 * .3f, Y = 2 + i % 23 * .2f, Own = i == own, Name = "Player Name" + i, Played = 12 }).ToArray();
@@ -49,7 +49,7 @@ public class ManRuleTests
         var f = Insight.Choose("Tackling - Midfielders", "Tackles Attempted/90 Minutes", "Tackles Won Ratio (%)", false, pts, true);
         Assert.Equal(Insight.Kind.Funnel, f.Kind);
         Assert.StartsWith("Name5", f.Take);
-        if (Environment.GetEnvironmentVariable("SHOW") is { } dir) { Draw(Path.Combine(dir, "strips.svg"), scene); Draw(Path.Combine(dir, "funnel.svg"), InsightScene.Build(f, 328, 163)); }
+        if (Environment.GetEnvironmentVariable("SHOW") is { } dir) { Draw(Path.Combine(dir, "strips.svg"), scene); Draw(Path.Combine(dir, "funnel.svg"), InsightScene.Build(f, 328, 163)); var many = Players(83, 5); foreach (int i in new[] { 9, 30, 44, 61 }) many[i].Own = true; foreach (var q in many) q.X *= q.X; Draw(Path.Combine(dir, "pairs.svg"), InsightScene.Build(Insight.Choose("Defending - Midfielders", "Clearances/90 Minutes", "Blocks/90 Minutes", false, many), 328, 163)); }
     }
 
     // SHOW=folder: the scene as a picture, to look at

@@ -62,7 +62,7 @@ public class ClubScaleTests
     {
         var all = new[] { new ClubScaleRule.Said("Shots", 1f, 0.5f, 1, 20), new ClubScaleRule.Said("Goals", 0.8f, 0.5f, 3, 20), new ClubScaleRule.Said("Crosses", 0.1f, 0.4f, 19, 20), new ClubScaleRule.Said("Tackles", 0.6f, 0.5f, 8, 20) };
         Assert.Equal((1, "Better than average"), ClubScaleRule.Verdict(all));
-        Assert.Equal("Better than the league average in 3 of 4 measures. In the league's top three for Shots and Goals. In its bottom three for Crosses.", ClubScaleRule.Summary(all));
+        Assert.Equal("Better than average in 3 of 4 measures. In the league's top three for Shots and Goals. In its bottom three for Crosses.", ClubScaleRule.Summary(all));
         Assert.Equal("Shots: 1st of 20", ClubScaleRule.Points(all)[0]);
     }
 
@@ -70,7 +70,7 @@ public class ClubScaleTests
     public void Three_top_places_are_named_and_the_rest_counted()
     {
         string Said(int top) => ClubScaleRule.Summary(Enumerable.Range(0, 16).Select(i => new ClubScaleRule.Said("M" + i, i < 15 ? 0.8f : 0.1f, 0.5f, i < top ? 2 : 9, 20)).ToList());
-        Assert.Equal("Better than the league average in 15 of 16 measures. In the league's top three for M0, M1, M2 and 2 more.", Said(5));
+        Assert.Equal("Better than average in 15 of 16 measures. In the league's top three for M0, M1, M2 and 2 more.", Said(5));
         Assert.EndsWith("top three for M0, M1, M2 and M3.", Said(4));
         Assert.EndsWith("top three for M0, M1 and M2.", Said(3));
     }
@@ -190,7 +190,7 @@ public class ClubScaleTests
     public void A_players_figure_is_his_percentile_and_none_without_enough_others()
     {
         var peers = Enumerable.Range(0, 11).Select(i => Man(("Fls", i))).ToList(); var f = PeerScaleRule.For("Fls/90", "");
-        Assert.Equal((100, 5f, 11), PeerScaleRule.Place(f, peers[0], peers));                  // fewest fouls
+        Assert.Equal((100, 5f, .5f, 11), PeerScaleRule.Place(f, peers[0], peers));                  // fewest fouls
         Assert.Equal(50, PeerScaleRule.Place(f, peers[5], peers)?.Pct);
         Assert.Null(PeerScaleRule.Place(f, peers[0], peers.Take(3).ToList()));
         Assert.Null(PeerScaleRule.Place(f, Man(), peers));

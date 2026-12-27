@@ -266,7 +266,7 @@ internal static class Compare
         var idx = measures.Where(i => w.W[i] > 0).ToList();
         var slices = idx.Select(i => (League.Measures[i].Label, P(t, s, i))).ToList();
         Hover.Pizza(canvas, slices, new Vector2(156, 103), 66, Keep, 10f,
-            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t, s.Pool), t.Short, s.Pool.League, s.Pool.Ours, League.MinMinutes)), glow: glow, panel: body);
+            k => Hover.PctTip($"{s.Name} \u00b7 {slices[k].Label}", s.Values[idx[k]], slices[k].Item2, Guards.PeerPhrase(League.Peers(t, s.Pool), t.Short, s.Pool.League, s.Pool.Ours, League.MinMinutes), League.Average(t, idx[k], s.Pool)), glow: glow, panel: body, avg: idx.Select(i => League.AverageAt(t, i, s.Pool)).ToArray());
     }
 
     private static void Table(VisualElement body, List<int> measures, League.Template lt, League.Template rt, Func<League.Template, Side, int, int?> P, Glow glow)

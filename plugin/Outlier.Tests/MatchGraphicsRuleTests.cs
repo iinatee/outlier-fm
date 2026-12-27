@@ -28,7 +28,6 @@ public class MatchGraphicsRuleTests
     public void Lighter_halves_the_samples(int fm, float scale, int n) => Assert.Equal(n, MatchGraphicsRule.Samples(fm, scale, true));
 
     [Theory]
-    [InlineData(1f, true, false, false), InlineData(1.9f, true, false, false), InlineData(2f, true, false, true), InlineData(1f, true, true, true)]
-    [InlineData(0.8f, true, true, false), InlineData(1f, false, true, false), InlineData(2f, false, false, false)]
-    public void Soft_shadows_are_never_smaller_than_Highs_unless_asked_for(float scale, bool gi, bool lighter, bool half) => Assert.Equal(half, MatchGraphicsRule.HalfShadows(scale, gi, lighter));
+    [InlineData(1f, false, false), InlineData(1.9f, false, false), InlineData(2f, false, true), InlineData(1f, true, true), InlineData(1.25f, true, true), InlineData(0.8f, true, false)]
+    public void Soft_shadows_are_never_smaller_than_Highs_unless_asked_for(float scale, bool lighter, bool half) => Assert.Equal(half, MatchGraphicsRule.HalfShadows(scale, lighter));
 }

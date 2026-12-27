@@ -7,16 +7,19 @@ namespace Outlier;
 // After 0.39.1: how the picture of a page comes, stays and goes while FM makes the page itself (PagePicture), and when one is taken. Free of Unity and FM
 // types, so Outlier.Tests checks it.
 //
-// After 0.41.0 (PageChange; Nathan 27 Dec 2026: "Remnants of the prior screen flash when transitioning."): it covers the page that is left from its first frame on, and
-// comes up out of the ground on that; up to 0.41 it came in over that page, so that both were seen, and over the bar along the top, which kept the old name and tabs. It
-// stays until the page itself has been whole for a moment, and then fades away over it: what differs between the two passes over and doesn't jump.
+// After 0.41.0 (Nathan 27 Dec 2026: "Remnants of the prior screen flash when transitioning."): it covers the page that is left, all of it, in the frame it comes; up to 0.41
+// it came in over that page, so that both were seen, and over the bar along the top, which kept the old name and tabs. It stays until the page itself has been whole for a
+// moment, and then fades away over it: what differs between the two passes over and doesn't jump.
 //
 // And there is a second kind, of the page that is left (Held): what was on the screen as FM began on a page there is no picture of yet, or one whose picture is up as
-// another page is asked for. It sinks to a part of itself and stands still, whatever FM takes off and puts on beneath, and goes once the next page has
-// been drawn whole under it: FM's work on what it has just filled is over then.
+// another page is asked for. It stands still, whatever FM takes off and puts on beneath, and goes in one frame once the next page has been drawn whole under it: FM's work
+// on what it has just filled is over then.
+//
+// After 0.42.0 (Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): neither is ever less bright than the page
+// is. In 0.42 a page that came began at 45 % of itself, and one that was left sank to that.
 internal sealed class PagePictureRule
 {
-    internal enum Is { Off, Comes, Stays, Leaves }
+    internal enum Is { Off, Stays, Leaves }
 
     public const float Out = 0.08f;         // its way out over the page itself
     public const float Rest = 0.05f;        // the page has been whole for this long: what comes a moment after it is there too
@@ -30,29 +33,23 @@ internal sealed class PagePictureRule
     public Is At { get; private set; }
     public bool Held { get; private set; }      // it is of the page that is left
     public float Alpha { get; private set; }    // how much of it all covers what is under it
-    public float Ink { get; private set; }      // how much of the picture is seen against its ground
     public float Up { get; private set; }       // how long it has been up
-    public bool Swaps { get; private set; }     // it went in one frame: what is under it comes up out of the ground now
     public string Why { get; private set; } = "";
-    private float _from, _t, _whole, _out;
-    private int _looks, _stand;
+    private float _t, _whole, _out;
+    private int _looks;
     private bool _looked;
 
     // No click reaches the page under it: that one is on its way out, or not all there yet
-    public bool Shields => At is Is.Comes or Is.Stays;
+    public bool Shields => At == Is.Stays;
 
     // A page that was seen before
-    public void Begin() { Set(false); Ink = PageChange.Low; }
+    public void Begin() => Set(false);
 
-    // The page that is left. stand: for so many frames it is seen as it was, to be compared with (PageShot)
-    public void Hold(int stand = 0)
-    {
-        float from = At == Is.Off ? 1f : Math.Max(Ink, PageChange.Low);
-        Set(true); Ink = _from = from; _stand = stand;
-    }
-    private void Set(bool held) { At = Is.Comes; Held = held; Alpha = 1f; Up = _t = _whole = _out = 0f; _looks = _stand = 0; Why = ""; Swaps = _looked = false; }
+    // The page that is left
+    public void Hold() => Set(true);
+    private void Set(bool held) { At = Is.Stays; Held = held; Alpha = 1f; Up = _t = _whole = _out = 0f; _looks = 0; Why = ""; _looked = false; }
 
-    public void End() { At = Is.Off; Alpha = Ink = 0f; }
+    public void End() { At = Is.Off; Alpha = 0f; }
 
     // One frame. begun: FM has begun on a page since the press; opened: it has opened it; other: and it is another one than this waits for; whole: it is there, all of it
     // is seen
@@ -63,16 +60,12 @@ internal sealed class PagePictureRule
         Up += dt;
         switch (At)
         {
-            case Is.Comes:
             case Is.Stays:
-                if (_stand > 0) _stand--; else _t += PageChange.Step(dt);
-                Ink = Held ? PageChange.Going(_from, _t, pace) : PageChange.Coming(_t, pace);
-                if (At == Is.Comes && _stand == 0 && (pace <= 0f || _t >= (Held ? PageChange.Dip : PageChange.Rise) * pace)) { At = Is.Stays; if (!Held) Ink = 1f; }
                 if (other) { Go("another page came"); return; }
                 if (opened && whole)
                 {
                     _whole += dt; _looks++;
-                    if (Held ? _looks > Looks && _stand == 0 : _whole >= Rest && At == Is.Stays) Go("");
+                    if (Held ? _looks > Looks : _whole >= Rest) Go("");
                     return;
                 }
                 _whole = 0f; _looks = 0;
@@ -91,7 +84,7 @@ internal sealed class PagePictureRule
     {
         if (At is Is.Off or Is.Leaves) return;
         Why = why;
-        if (Held || why != "") { End(); Swaps = true; return; }
+        if (Held || why != "") { End(); return; }
         At = Is.Leaves; _t = _out = 0f;
     }
 

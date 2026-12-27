@@ -533,7 +533,7 @@ internal static class ReportPlan
         var spokes = f.Wheel.Where(s => !double.IsNaN(s.Value)).ToList();
         var (head, good, points) = Told(f.Summary, f.Team.Name, f.Wheel);
         bool wheel = spokes.Count >= 3;
-        if (wheel) Beside(t, w, title, spokes.All(q => q.League) ? "Per game, league average in white" : "Per game, average in white");
+        if (wheel) Beside(t, w, title, "Per game, average in white");
         if (!wheel && head == "" && points.Count == 0) { T(t, 16, h / 2, iw - 32, f.Settled ? "No figures yet this season" : "", 14, Soft, false, 0); return; }
         float left = wheel ? Round(iw * 0.72f) : 0;
         if (wheel) Wheel(t, spokes, 0, HeadH, left, h - 2 - HeadH);
@@ -605,7 +605,7 @@ internal static class ReportPlan
     private static List<(string, string)> Of(Spoke q)
     {
         var o = new List<(string, string)> { ("Theirs", Figure(q.Value)) };
-        if (!double.IsNaN(q.Mean)) o.Add((q.League ? "League average" : "Average", Figure(q.Mean)));
+        if (!double.IsNaN(q.Mean)) o.Add(("Average", Figure(q.Mean)));
         if (q.League) { o.Add(("League best", Figure(q.Less ? q.Low : q.High))); o.Add(("League worst", Figure(q.Less ? q.High : q.Low))); o.Add(("League rank", $"{OppLeague.Ordinal(q.Rank)} of {q.Of}")); }
         if (q.Less) o.Add(("", "Lower is better"));
         return o;

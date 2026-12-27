@@ -126,6 +126,9 @@ internal static class League
     // 0.8.1 (WTS idea 6): the sorted peer values behind a measure's percentile (the strip in the data strip's rows).
     // Null while the all-league scope is in use (its peers are weighted, so a dot each would mislead) or none read.
     public static float[] Spread(Template t, int measure, PeerPool pool = null) => World.Ready || t == null ? null : (pool ?? Home).Spread(t.Short, measure);
+    // Of those same figures: their average, and where it stands among the percentiles (0 to 1). NaN: none, or too few for a percentile
+    public static float Average(Template t, int measure, PeerPool pool = null) => World.Ready || t == null ? float.NaN : (pool ?? Home).Average(t.Short, measure);
+    public static float AverageAt(Template t, int measure, PeerPool pool = null) => World.Ready || t == null ? float.NaN : (pool ?? Home).AverageAt(t.Short, measure, Measures[measure].LowerIsBetter);
     public static string Competition = "";
     public static int Reads;
     // Who the percentiles are against: the home league until every league is read (World), then all of them.

@@ -2,7 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 27 Dec 2026: One clean change from page to page (NOT YET SEEN IN GAME)
+## 27 Dec 2026: Pages keep their brightness as they change (NOT YET SEEN IN GAME)
+
+Nathan on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim." The change itself (never two pages at once, name and tabs with the page) he marked as working from the list and on every page he had been on.
+
+- **No dimming and no brightening.** The page that is left stands as it is until the next one is whole, and that one is there in the next frame, all of it. In 0.42 the one sank to 45 % of itself and the other began there. `PageChange` and `PageVeil` are gone.
+- **And a second darker moment, which wasn't meant.** Where a page had been visited, its picture lay on a plain ground, and both faded away together over the page itself. UI Toolkit draws the two one after the other, each half through, so half-way everything was a quarter darker, for 0.08 s. The ground is taken away before the picture goes.
+- Checked without the game: tests that the brightness is whole in every frame of a change, and that no frame shows two pages. No new hooks.
+
+## 27 Dec 2026: Lighter keeps its lighter shadows without Enhanced Lighting (NOT YET SEEN IN GAME)
+
+- Nathan on 0.42, Enhanced Lighting off: "It's fine when off, not much performance gain." The log shows why at least part of it was lost: with it off, soft shadows went back to full size, on Lighter and at Render Scale 2. They now stay at half size either way (`MatchGraphicsRule.HalfShadows`). What it gains isn't measured yet: compare the "highlight:" lines.
+
+## 27 Dec 2026: One clean change from page to page (in 0.42.0)
 
 Nathan on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when transitioning." and "There's no clean animation between screens."
 
@@ -1172,3 +1184,5 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | The graphs on a player's own Player Analytics (Performance) work like the Data Hub's (Nathan 27 Dec 2026, on 0.41.0: "Better, make these graphs interactable like they are in the data hub under team and player analytics."). NOT YET SEEN IN GAME. Outlier only drew and opened graphs inside the Data Hub's own tabs. Now names come up on hover, a click opens the graph large with Back, Previous and Next, and the boxes are gone. Each graph is about that player: only they are marked and named, the others stay grey. Pizzas are on Outlier's percentile scale among the league's players in the same position. If the player or the league can't be read in time, the graph stays as FM gives it for that visit. Log: `manpage:`, `expand:` | `ManPage.cs`, `ManRule.cs`, `Projection.cs`, `Expand.cs`, `KeyFindings.cs`, `Insight.cs`, `playergraphs.py`, `character.uss` (`.olr-sheet`) | `ManRuleTests`, `test_playergraphs.py` |
 | "Defending" stands once in a midfielder's list of graphs (seen in 0.41.0: FM lists "Defending - Midfielders" twice, for one graph). NOT YET SEEN IN GAME | `HubPicks.cs` (Once) | `HubPicksTests` |
 | Home: Opposition report opens the report, and a match opens the Fixture Schedule with that match chosen (Nathan 27 Dec 2026, on 0.42.0: "Opposition report button does nothing. Clicking the fixture listed should take you to that fixture under fixture schedule."). NOT YET SEEN IN GAME. The button pressed the heading of FM's own report tile, which wasn't found on that Home; FM's page is opened itself now, for the next opponent. The matches under the next one and in the Calendar layout are found in FM's list by their day | `FixtureOpen.cs`, `HomePlan.cs`, `HomeMore.cs`, `HomeSite.cs`, `MarkPages.cs` (TeamReport), `PagePicture.cs` | `HomePlanTests` |
+| Every graph has one average, the mean, called "Average" (Nathan 27 Dec 2026, on 0.42.0: "Can graphs all either use median, or all use mean. Having both and keying it as 'average' is confusing."). NOT YET SEEN IN GAME. Players' pizzas, peer strips and the two-measure graph had the median, on a percentile scale always at half; the white arc now stands in each slice where the average falls among the percentiles, and "better than average" compares with that same figure. The plain ring at half is gone from every percentile and attribute pizza. "League average", "FM's average", "Peer median" and "AVG" all read "Average". A funnel's average is that of all tries together, as its normal range needs, so for a share (tackles won %) it can differ a little from the average of the players' own shares in a pizza | `Guards.cs` (Mean, MeanAt), `PeerPool.cs`, `PeerScaleRule.cs`, `KeyFindings.cs`, `Hover.cs`, `Insight.cs`, `InsightScene.cs` and the screens' words | `GuardsTests`, `ClubScaleTests`, `test_team_pizza.py` |
+| A player's own graphs keep that player marked when another player's page opens (log of 0.42.0, 13:21:04 and 13:21:12: "the player's own dot was not found"). NOT YET SEEN IN GAME. The graphs of the page before still stood and were gone through again for the new player, who isn't in them; now they keep what they show | `ManPage.cs` (Here), `Projection.cs`, `TileRows.cs` | `test_team_pizza.py` |

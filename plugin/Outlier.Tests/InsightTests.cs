@@ -21,8 +21,8 @@ public class InsightTests
         Assert.Equal(Insight.Kind.Funnel, early.Kind);
         Assert.True(early.Limits);
         Assert.Equal("Average", early.Chip);
-        Assert.Equal("Above league average", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
-        Assert.Equal("Below league average", Tackles(60f, 30).Chip);
+        Assert.Equal("Above average", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
+        Assert.Equal("Below average", Tackles(60f, 30).Chip);
     }
 
     [Fact]
@@ -38,7 +38,7 @@ public class InsightTests
     public void A_lower_is_better_rate_reads_the_right_way_round()
     {
         var p = Insight.Choose("Defensive Efficiency", "Shots Faced per Game", "Opposition Conversion Rate (%)", true, Clubs(12, 2, i => 12, i => 12, 30));
-        Assert.Equal("Above league average", p.Chip);
+        Assert.Equal("Above average", p.Chip);
         Assert.Contains("1st of 18", p.Take);
     }
 

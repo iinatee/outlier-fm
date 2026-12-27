@@ -37,7 +37,7 @@ internal static class MatchGraphics
         if (to is 1 or 2 or 4 or 8 && *samples != to) *samples = to;
         if (!live) { Said = ""; return; }
 
-        bool half = MatchGraphicsRule.HalfShadows(*size, custom ? fm.m_customRadiantGI : (int)fm.m_liveQualityTier == 0, lighter);
+        bool half = MatchGraphicsRule.HalfShadows(*size, lighter);
         byte* down = Shadows(); if (down != null && *down != (half ? 1 : 0)) *down = (byte)(half ? 1 : 0);
         string said = FormattableString.Invariant($"{(lighter ? "Lighter" : "Full")}, {*samples} samples of FM's {own}, soft shadows {(down == null ? "not in use" : half ? "at half size" : "at full size")}");
         if (said == Said) return;

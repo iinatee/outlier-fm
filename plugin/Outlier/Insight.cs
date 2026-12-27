@@ -54,7 +54,7 @@ internal static class Insight
         public List<Bar> Bars = new();
         public List<Dot> Dots = new();
         public List<Pair> Pairs = new();
-        public float Mean = float.NaN;     // Columns: league average; Funnel: the league's rate (0..100)
+        public float Mean = float.NaN;     // Columns: the clubs' average; Funnel: the average of all their tries together (0..100), as its limits are drawn round it
         public bool Limits;                // Funnel: X is a count of tries, limits drawn
         public float Base;                 // Columns: where the columns start from (50 for a share: above and below an even game)
         public int Dp = 2;                  // Columns: decimals of the figures
@@ -65,6 +65,7 @@ internal static class Insight
         public float Games = float.NaN;    // how many our club has played, where that is known
         public bool SameScale;             // Pairs: A and B on one raw scale (measure and expected)
         public string AName = "", BName = "";
+        public float AvgA = 50f, AvgB = 50f;       // Pairs: where the players' averages stand among the percentiles
         public string AUnit = "", BUnit = "";      // Pairs: after the raw figure ("per 90")
         public string ATip = "", BTip = "";        // Pairs: the measure as FM counts it, for the hover
         public string UpName = "", DownName = "";
@@ -317,7 +318,7 @@ internal static class Insight
                 double g = Good(o);
                 bool real = Math.Abs(g) >= Z95;
                 plan.Chip = !real ? (team ? "" : who) + (team ? "Average" : "average")
-                    : team ? (g > 0 ? "Above league average" : "Below league average") : who + (g > 0 ? "above average" : "below average");
+                    : team ? (g > 0 ? "Above average" : "Below average") : who + (g > 0 ? "above average" : "below average");
                 plan.Score = real ? (g > 0 ? 0.95f : 0.1f) : 0.5f;
                 plan.Take = $"{who}{Ord(rank)} of {plan.Dots.Count} at {plan.Value} from {(team ? "" : "about ")}{Fmt(o.X, 0)} {noun}. " +
                             (real ? "Outside the normal range." : "Within the normal range.");
@@ -325,12 +326,12 @@ internal static class Insight
             else
             {
                 plan.Chip = $"{who}{Ord(rank)} of {plan.Dots.Count}";
-                plan.Take = $"{plan.Value}. League average: {Fmt(plan.Mean, 1)}%.";
+                plan.Take = $"{plan.Value}. Average: {Fmt(plan.Mean, 1)}%.";
             }
             return plan;
         }
         var best = ours.OrderByDescending(d => plan.Limits ? Good(d) : lower ? -d.Y : d.Y).First();
-        plan.Value = "League " + Fmt(plan.Mean, 0) + "%";
+        plan.Value = "Average " + Fmt(plan.Mean, 0) + "%";
         if (plan.Limits)
         {
             int up = ours.Count(d => Good(d) >= Z95), down = ours.Count(d => Good(d) <= -Z95);
@@ -476,6 +477,7 @@ internal static class Insight
         float B(Pt p) => swap ? p.Y : p.X;
         var aa = pts.Select(A).ToArray();
         var bb = pts.Select(B).ToArray();
+        plan.AvgA = 100f * Guards.MeanAt(aa, la); plan.AvgB = 100f * Guards.MeanAt(bb, lb); (plan.MeanY, plan.MeanX) = (Guards.Mean(aa), Guards.Mean(bb));
         foreach (var p in pts.Where(q => q.Own))
             plan.Pairs.Add(new Pair { Name = p.Name, A = A(p), B = B(p), PctA = Pct(aa, A(p), la), PctB = Pct(bb, B(p), lb), Minutes = p.Played * 90f });
         plan.Pairs = (same ? plan.Pairs.OrderByDescending(p => p.A - p.B) : plan.Pairs.OrderByDescending(p => p.PctA + p.PctB)).ThenBy(p => p.Name ?? "", StringComparer.Ordinal).ToList();
@@ -491,7 +493,7 @@ internal static class Insight
         {
             plan.Head = "Percentile among " + pts.Count + " players";
             plan.Score = (best.PctA + best.PctB) / 200f;
-            bool any = plan.Pairs.Any(q => q.PctA + q.PctB >= 100);
+            bool any = plan.Pairs.Any(q => q.PctA + q.PctB >= plan.AvgA + plan.AvgB);
             plan.Chip = any ? $"Our highest: {Short(best.Name)}" : "All our players below average";
             plan.Take = $"{Short(best.Name)}: {LowerFirst(plan.AName)} {Ord(best.PctA)} percentile, {LowerFirst(plan.BName)} {Ord(best.PctB)}{(best.Minutes > 0f ? $" ({best.Minutes:0} minutes)" : "")}.";
         }
