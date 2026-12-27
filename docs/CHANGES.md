@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Lighter keeps its lighter shadows without Enhanced Lighting (NOT YET SEEN IN GAME)
+
+- Nathan on 0.42, Enhanced Lighting off: "It's fine when off, not much performance gain." The log shows why at least part of it was lost: with it off, soft shadows went back to full size, on Lighter and at Render Scale 2. They now stay at half size either way (`MatchGraphicsRule.HalfShadows`). What it gains isn't measured yet: compare the "highlight:" lines.
+
 ## 27 Dec 2026: One clean change from page to page (NOT YET SEEN IN GAME)
 
 Nathan on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when transitioning." and "There's no clean animation between screens."
