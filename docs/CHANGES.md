@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: On to the tactic once it is loaded (NOT YET SEEN IN GAME)
+
+Nathan on 0.45.1, where FM stays on Create New Tactic after a load until Cancel is pressed: "Have it go there automatically when loaded."
+
+- **When the club has one tactic more** while the first step is open, the page is left for it, a third of a second after FM has it (`TacticLoadedRule`). So for a first and for a further tactic, and not when a load fails or the window is closed. Create Tactic comes from the last step, and FM leaves the page by itself then.
+- **The way out is FM's own**: the event its Cancel button sends (`TacticLoaded`, EventFmxTacticCreatorCancel), sent as the cross on a shout does it. Should FM not take it, the page stays with Cancel on it, as in 0.45.1. Off with [Views] TacticSetup.
+- **The gap left in 0.45.1 is closed.** The window began with place -1 and kept it until FM had said how things stand; a press on Load in that moment at a club without tactics would still have closed FM. The place of the tactic in use now begins with 0 and only ever becomes one that is there (`in_use`).
+- Checked without the game: `TacticLoadedTests`, `test_the_place_in_use_is_one_that_is_there`. No hook, no style.
+
 ## 27 Dec 2026: Load Tactic at a club without tactics closed FM (NOT YET SEEN IN GAME)
 
 Nathan on 0.45, Tactics > Create New Tactic in a new save: "Loading a tactic from this window causes a crash".
