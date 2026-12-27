@@ -6,6 +6,13 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 Seen in 0.46.1 with Pine: the bars at Home's relegation places were green. `Olr.Card` (red card, relegation) and `Olr.Still` (injury, the supporters' line) counted among the colours a theme changes, so each theme but Outlier's own, and each highlight colour, gave them its own accent. They are left alone now (`Theme.cs`: `Kept`). It also shows on Competitions, on the match page's cards and injuries and on Performance Feedback.
 
+## 27 Dec 2026: Two small faults of the match page (NOT YET SEEN IN GAME)
+
+From the pictures of the 0.46.1 run.
+
+- **"Close" stayed on the screen** after a player's card was closed in a highlight. Hover boxes are looked after in a match only while one of our pages or cards is up; with the card gone nobody took its box away. One that is up is now looked after until it is gone (`Probe`).
+- **The numbers of the passing map in a heap at the top left** for some 3 s as half-time began. FM makes its map anew at a break, and its players were read before it had placed them. Such a map isn't taken any more (`NowRule.Placed`): the one before it stays, and FM is asked again 0.3 s later.
+
 ## 27 Dec 2026: Going on holiday no longer turns the page to Fixtures (NOT YET SEEN IN GAME)
 
 Seen in the 0.46.1 run: Career > Actions > Go On Holiday turned the page's name, its tabs and the lit row in the list to Fixtures, with Career still behind the window.
