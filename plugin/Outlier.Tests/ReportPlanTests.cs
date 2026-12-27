@@ -98,7 +98,7 @@ public class ReportPlanTests
 
     [Theory]
     [InlineData("Nahuel L\u00f3pez out (foot stress fracture)", "Nahuel L\u00f3pez", 1, "Out, foot stress fracture")]
-    [InlineData("Elmo van de Beld doubtful (partially torn groin)", "Elmo van de Beld", 2, "Doubt, partially torn groin")]
+    [InlineData("Elmo van de Beld doubtful (partially torn groin)", "Elmo van de Beld", 2, "Doubtful, partially torn groin")]
     [InlineData("Khvicha Kvaratskhelia is suspended.", "Khvicha Kvaratskhelia", 1, "Suspended")]
     [InlineData("7 Players Suspended", "7 Players Suspended", 0, "")]
     [InlineData("Morale is high", "Morale is high", 0, "")]
