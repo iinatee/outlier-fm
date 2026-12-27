@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: FM's screens there at once, every one you have been on (NOT YET SEEN IN GAME)
+
+Nathan on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens.", of the side list "Better, but it only remembers the most recently used screen.", and a page that jumps or loses what was chosen as it opens.
+
+- **Why nothing of it was seen in 0.40.** The pictures of pages (`PagePicture`) switched themselves off at the first page: "FM's screens are drawn into a picture already". FM draws all its screens into one picture of its own and puts that on the screen in one go (`UIPostProcessing`, for its colour-blind modes). Outlier wanted to draw them once more into another one, and kept out where there was one.
+- **The page is copied out of FM's own picture instead** (`PageShot`). It is on the graphics card already, just as it was seen, so a copy costs next to nothing. FM's picture is only read. Whether the colours come out right is checked in the game, once a session, on 24 small squares: the copy against FM's screen, and FM's screen with the picture up against the one it was made from. If they don't agree the other ways are tried, and only after those there are none. A single fault doesn't switch it off for the session any more. The log says all of it ("pagepicture:").
+- **Not only the last page, and not only by the list.** Up to 30 pages by the graphics card's memory (25 or so at 3440 x 1440 with 16 GB, 3 % of the memory at most), and they stay through a match on cards of 12 GB and more. A picture comes for the tabs along the top, for links and for Back too, and Back shows it during the 0.2 s FM waits before it does anything. Which page it is goes by what FM is asked to show in it (`MarkPages.Asks`): its number, and the club, player or league. Where that can't be told there is no picture.
+- **As it was left.** The picture is taken in the press that leaves the page. The page FM makes under it is put back to the tab it was on (`selectedTabIndex`, the Data Hub's by `BackTo`) and its lists to where they were scrolled (`PageLeft`), before the picture goes. FM's drop-downs are left to FM.
+- **Still at FM's pace:** the first visit to a page in a session, Messages, talks, offers and pages around a match. A page can be clicked once FM has made it, as before.
+- Checked without the game: no new hooks; 12 new tests.
+
 ## 26 Dec 2026: Match day after the 0.39.1 test (NOT YET SEEN IN GAME)
 
 - **Player card closed by play and pause.** A press beside the card closes it, and FM's bar on top counted as beside. It doesn't any more (`MatchNow.OnTop`), on Tactics neither.

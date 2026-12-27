@@ -55,7 +55,10 @@ internal static class BackTo
         return *at == expected ? at : at[2] == expected ? at + 2 : null;   // the number first, or after the structure's one reference
     }
 
-    private static void ReturnPrefix() { _returnedAt = Time.realtimeSinceStartup; }
+    private static void ReturnPrefix(PanelHistoryManager __instance, int __0) { _returnedAt = Time.realtimeSinceStartup; PagePicture.Returns(__instance, __0); }
+
+    // After 0.40: a Data Hub that comes under its picture is to show the tab the picture is of
+    internal static void Want(int tab) { _left = tab; _returnedAt = Time.realtimeSinceStartup; }
 
     private static void OpeningPrefix(PanelHistoryManager __instance, out int __state)
     {

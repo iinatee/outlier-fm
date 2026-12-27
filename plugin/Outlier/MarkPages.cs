@@ -47,6 +47,79 @@ internal static class MarkPages
     }
     internal static PageTable.Need[] Needs(uint uid) => Where(uid)?.Needs;
 
+    // ---- what a page is about (PagePicture, after 0.40) ----------------------------------------------------------------------------
+
+    private static Dictionary<string, uint> _numbers;
+    // FM's number of a full page, by where FM keeps it. 0: a card, a menu or a page that isn't known
+    internal static uint Uid(string guid)
+    {
+        if (string.IsNullOrEmpty(guid)) return 0;
+        Where(0);
+        _numbers ??= _table.GroupBy(x => x.Value.Guid).ToDictionary(g => g.Key, g => g.First().Key);
+        return _numbers.TryGetValue(guid, out uint uid) ? uid : 0;
+    }
+
+    // One value in words that are the same for the same one: null for what only lives while the game runs, "" for nothing
+    private static string Said(TypedValue v)
+    {
+        if (v == null || v.IsNull) return "";
+        if (ClubAsk.Record(v) is { Kind: >= 0 } r) return r.No < 0 ? null : FormattableString.Invariant($"{r.Kind}:{r.No}");
+        return Plain(v) is { } p ? p.Value == "" ? "" : p.Kind + p.Value : null;
+    }
+
+    // As FM is asked to open it (PanelManager.OpenPanel): a value is copied from its place or stands in for it, or a name is only another one for a value given beside it
+    internal static string Asks(uint uid, Il2CppSystem.Collections.Generic.List<SI.Bindable.Events.IOpenPanelEvent.Argument> args)
+    {
+        if (Where(uid) is not { } row) return null;
+        var given = new Dictionary<string, string>(); var other = new List<(string Name, string Path)>();
+        for (int i = 0; args != null && i < args.Count; i++)
+        {
+            if (args[i] is not { } a || a.name is not { Length: > 0 } name) continue;
+            if (a.method == BindMethod.Remap) { other.Add((name.ToLowerInvariant(), a.path ?? "")); continue; }
+            var key = a.key; string s = "";
+            if (key.IsValid()) s = Said(Fm.B.Get(ref key));
+            given[name.ToLowerInvariant()] = s;
+        }
+        foreach (var (name, path) in other) given[name] = given.TryGetValue(path.ToLowerInvariant(), out string s) ? s : null;
+        return PagePictureRule.Id(uid, row.Needs.Select(n => (n.Name, n.Must)), given);
+    }
+
+    // An open page has what it was asked for beside it, by the same names: is that this? Of two asked for right after each other the wrong one could be taken for it
+    internal static bool Agrees(Bindings.Key open, uint uid, string key)
+    {
+        if (Where(uid) is not { } row || !open.IsValid()) return true;
+        foreach (var need in row.Needs)
+        {
+            var span = Fm.Span(need.Name);
+            if (!Fm.B.Exists(ref open, ref span)) continue;
+            var at = Bindings.MakeKey(ref open, ref span);
+            if (PagePictureRule.Denies(key, need.Name, Said(Fm.B.Get(ref at)))) return false;
+        }
+        return true;
+    }
+
+    // As FM noted it for its Back button: of the page that is open now, if its history is there
+    internal static string Held(PanelHistoryManager history, int at, uint uid, uint identifier)
+    {
+        var list = history?.m_history; int n = list?.Count ?? 0;
+        if (Where(uid) is not { } row || at < 0 || at >= n) return null;
+        var node = list[at]; if (node.PanelID != uid || node.Identifier != identifier) return null;
+        var given = new Dictionary<string, string>(); var args = node.Arguments;
+        for (int i = 0; args != null && i < args.Count; i++)
+            if (args[i] is { Parent: 0xFFFF } a && a.Name is { Length: > 0 } name && !MarkBook.Tab(name)) given[name.ToLowerInvariant()] = Said(a.Value);
+        return PagePictureRule.Id(uid, row.Needs.Select(x => (x.Name, x.Must)), given, false);
+    }
+
+    // The page an entry of FM's history is, if it is a full one: its numbers, and whether it stands open still (then nothing is made for it)
+    internal static (uint Uid, uint Identifier, bool Open) Entry(PanelHistoryManager history, int at)
+    {
+        var list = history?.m_history;
+        if (list == null || at < 0 || at >= list.Count) return default;
+        var node = list[at]; if (!Pages.Contains(node.Layer?.Name ?? "")) return default;
+        uint uid = node.PanelID;
+        return (uid, node.Identifier, ManualSingleton<PanelManager>.Instance.TryGetPanel(uid, out var up) && up != null && up.Identifier == node.Identifier);
+    }
+
     // ---- our own -----------------------------------------------------------------------------------------------------------------
 
     private static readonly (string Name, string Path)[] Ours =

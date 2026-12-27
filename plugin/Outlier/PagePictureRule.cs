@@ -1,18 +1,22 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 
 namespace Outlier;
 
 // After 0.39.1: how the picture of a page comes, stays and goes while FM makes the page itself (PagePicture), and when one is taken. Free of Unity and FM
 // types, so Outlier.Tests checks it.
 //
-// It comes in as the mouse goes down, over what is there, and is whole before FM's long frames begin (they come some 90 ms after the press in his log): by the
+// It comes in as the mouse goes down, over what is there, and is whole before FM's long frames begin (most come 90 ms after the press or later in his log): by the
 // clock, for a picture half there must not stand through one of them. It stays until the page itself has been whole for a moment, and then fades away over it, by
 // frames, as HomeTurnRule has it: what differs between the two passes over and doesn't jump.
 internal sealed class PagePictureRule
 {
     internal enum Is { Off, Comes, Stays, Leaves }
 
-    public const float In = 0.1f, Out = 0.12f;
+    public const float In = 0.08f, Out = 0.12f;
+    public const float Soon = 0.05f;        // on its way in where FM has been asked for the page already (a tab, a link; Back's own wait is longer): its long frames begin sooner after that
+    public const float First = 0.35f;       // so much of it is there in the frame of the press: FM begins one or two frames later (10 to 35 ms in his log), and may stand still at once
     public const float Rest = 0.05f;        // the page has been whole for this long: what comes a moment after it is there too
     public const float Frame = 0.05f, Most = 0.3f;      // of the way out: a longer frame counts as this much; and all of it by the clock
     public const float Start = 1.5f;        // by then FM has opened a page, or nothing comes of the press
@@ -23,13 +27,13 @@ internal sealed class PagePictureRule
     public float Alpha { get; private set; }
     public float Up { get; private set; }       // how long it has been up
     public string Why { get; private set; } = "";
-    private float _from, _t, _whole, _out;
+    private float _from, _t, _whole, _out, _in = In;
     private bool _looked;
 
     // No click reaches the page under it: that one is on its way out, or not all there yet
     public bool Shields => At is Is.Comes or Is.Stays;
 
-    public void Begin() { At = Is.Comes; Alpha = Up = _t = _whole = _out = 0f; Why = ""; _looked = false; }
+    public void Begin(float comes = In) { At = Is.Comes; Alpha = First; Up = _t = _whole = _out = 0f; _in = comes; Why = ""; _looked = false; }
     public void End() { At = Is.Off; Alpha = 0f; }
 
     // One frame. opened: FM has opened a page since the press; other: and it is another one than this is a picture of; whole: it is there, all of it is seen
@@ -43,7 +47,7 @@ internal sealed class PagePictureRule
             case Is.Comes:
             case Is.Stays:
                 _t += dt;
-                if (At == Is.Comes) { Alpha = pace <= 0f ? 1f : PageReveal.Ease(_t / (In * pace)); if (Alpha >= 0.995f) { Alpha = 1f; At = Is.Stays; } }
+                if (At == Is.Comes) { Alpha = pace <= 0f ? 1f : First + (1f - First) * PageReveal.Ease(_t / (_in * pace)); if (Alpha >= 0.995f) { Alpha = 1f; At = Is.Stays; } }
                 if (other) { Go("another page came"); return; }
                 if (opened && whole) { _whole += dt; if (_whole >= Rest) Go(""); return; }
                 _whole = 0f;
@@ -61,8 +65,8 @@ internal sealed class PagePictureRule
     public void Go(string why) { if (At is Is.Off or Is.Leaves) return; At = Is.Leaves; Why = why; _from = Alpha; _t = _out = 0f; }
 
     // ---- when one is taken -----------------------------------------------------------------------------------------------------------------
-    // Once a page has stood still for a moment, as it is after it was opened: that is how it will be there the next time. And again as the mouse comes to the list,
-    // as it was left: what was changed on it is in the picture then. Not where its lists were scrolled: FM begins those at the top again
+    // In the press that leaves the page, as it is then. And before that, for where something lies over it at that moment (a tooltip, a menu): once it has stood still
+    // for a moment after it was opened, and as the mouse comes to the list
 
     public const float Still = 0.4f, StillIn = 0.1f, Again = 1f;
 
@@ -83,6 +87,104 @@ internal sealed class PagePictureRule
         ("OlrStaffButton", "ClubAllStaffTool"), ("OlrCareerButton", "MyCareerMyProfileCard"),
     };
     public static string RowOf(string page) { foreach (var (row, name) in Pages) if (name == page) return row; return ""; }
+
+    // ---- what it is about ------------------------------------------------------------------------------------------------------------------
+
+    // FM's number of the page, and what it was asked to show, by the names the page needs (data/pages.txt): the same words for the same page, other ones for the same
+    // page of another player, club or league. given: null for a value that only lives while the game runs (a match, an offer), "" for one that is empty.
+    // Null: it can't be told what it will show, so no picture of it is. asked: this is what FM was asked with, not what its history has: then everything it was given
+    // counts, for a page that needs nothing may be given a club all the same
+    public static string Id(uint uid, IEnumerable<(string Name, bool Must)> needs, IReadOnlyDictionary<string, string> given, bool asked = true)
+    {
+        if (uid == 0 || needs == null) return null;
+        var o = new List<string>(); bool open = false, about = false; var known = new HashSet<string>();
+        foreach (var (name, must) in needs)
+        {
+            string low = name.ToLowerInvariant(); bool has = given.TryGetValue(low, out string s); known.Add(low);
+            if (low.Contains("tab")) { if (has && !string.IsNullOrEmpty(s)) o.Add($"{low}={s}"); continue; }      // it asks for one of the page's tabs
+            if (has && s == null) return null;
+            if (!has || s == "") { if (must) return null; open |= has; continue; }
+            o.Add($"{low}={s}"); about |= must;
+        }
+        if (open && !about) return null;                // what it is about is there, but not known yet
+        bool needy = known.Any(n => !n.Contains("tab"));
+        if (!asked && !needy) return null;
+        if (asked) foreach (var (name, s) in given)
+        {
+            if (known.Contains(name) || s == "") continue;
+            if (s != null) o.Add($"+{name}={s}"); else if (!needy) return null;
+        }
+        o.Sort(StringComparer.Ordinal);
+        return o.Count == 0 ? uid.ToString() : uid + " " + string.Join(" ", o);
+    }
+
+    // The page has another club, player or league under this name than that. (Other values may change while a page is open.)
+    public static bool Denies(string id, string name, string said)
+    {
+        if (id == null || string.IsNullOrEmpty(said) || !said.Contains(':')) return false;
+        string head = name.ToLowerInvariant() + "=";
+        foreach (string part in id.Split(' ')) if (part.StartsWith(head, StringComparison.Ordinal)) return part[head.Length..].Contains(':') && part[head.Length..] != said;
+        return false;
+    }
+
+    // It was asked for with one of its tabs, and is on another now: a picture of that would show what isn't asked for
+    public static bool Strays(string id, string name, int tab)
+    {
+        if (id == null || name == null || tab < 0) return false;
+        string head = name.ToLowerInvariant() + "=";
+        foreach (string part in id.Split(' ')) if (part.StartsWith(head, StringComparison.Ordinal)) return part[head.Length..].TrimStart('i', 'u', 'f', 's') != tab.ToString();
+        return false;
+    }
+
+    // Main pages that can stand for somebody else's without being asked for it by name: only the list on the left says that they are yours
+    public static bool Anyones(string page, string id) => page is "ClubScreen" or "NationScreen" or "InternationalSquadScreen" && id != null && !id.Contains(' ');
+
+    // ---- how many are kept ------------------------------------------------------------------------------------------------------------------
+
+    // By the graphics card's memory (in MB): three hundredths of it, 60 to 450 MB. 25 at 3440 x 1440 with 16 GB, 8 at 1920 x 1080 with 2 GB
+    public static int Room(int memory, int w, int h)
+    {
+        double one = Math.Max(1, w) * (double)Math.Max(1, h) * 4 / (1024 * 1024);
+        return (int)Math.Clamp(Math.Clamp(memory * 0.03, 60, 450) / one, 4, 30);
+    }
+    // So much that they needn't make room for a match
+    public const int Ample = 12000;
+
+    // ---- is it what FM has on the screen? ----------------------------------------------------------------------------------------------------
+
+    // Small squares spread over the page, read from FM's screen and from the picture: how far apart they are on the whole, how many dots clearly differ, how light the
+    // lightest is and how little the thinnest covers what is under it (all of 255, the second of 1)
+    public const int Cols = 6, Rows = 4, Side = 8;
+    public static (float Apart, float Off, int Light, int Thin) Compare(byte[] fm, byte[] pic)
+    {
+        int n = Math.Min(fm?.Length ?? 0, pic?.Length ?? 0) / 4; if (n == 0) return (255f, 1f, 0, 0);
+        long sum = 0; int off = 0, light = 0, thin = 255;
+        for (int i = 0; i < n; i++)
+        {
+            int most = 0;
+            for (int c = 0; c < 3; c++) { int a = fm[i * 4 + c], d = Math.Abs(a - pic[i * 4 + c]); sum += d; most = Math.Max(most, d); light = Math.Max(light, a); }
+            if (most > 12) off++;
+            thin = Math.Min(thin, pic[i * 4 + 3]);
+        }
+        return (sum / (n * 3f), off / (float)n, light, thin);
+    }
+    public static bool Same((float Apart, float Off, int Light, int Thin) x) => x.Apart <= 3f && x.Off <= 0.06f;
+    // Where the squares are along one side of the page
+    public static int Spot(int i, int of, int length) => (int)((i + 0.5) / of * Math.Max(0, length - Side));
+
+    // ---- as it was left ---------------------------------------------------------------------------------------------------------------------
+
+    // FM's names for which tab of a page is open. (Others that have "tab" in them ask a page for something as it opens.)
+    public static bool TabName(string name) => name?.ToLowerInvariant() is "selectedtabindex" or "selectedformationsubtabindex";
+
+    // The lists of the page now, by the elements they stand in, and those that were scrolled when it was left, each with its number among those of the same place:
+    // which is which, -1 where it isn't there
+    public static int[] Match(IReadOnlyList<string> now, IReadOnlyList<(string Place, int Number)> then)
+    {
+        var o = new int[then.Count];
+        for (int k = 0; k < o.Length; k++) { o[k] = -1; int n = 0; for (int i = 0; i < now.Count; i++) if (now[i] == then[k].Place && n++ == then[k].Number) { o[k] = i; break; } }
+        return o;
+    }
 
     // ---- where it stands -------------------------------------------------------------------------------------------------------------------
 

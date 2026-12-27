@@ -92,7 +92,13 @@ internal static class HomeTurn
 
     private static void Asked(OpenPanelEvent __0)
     {
-        if (_broken || __0 == null) return;
+        if (__0 == null) return;
+        if (!_broken) Keeps(__0);
+        PagePicture.Asked(__0);          // after 0.40: every page FM is asked for comes by here
+    }
+
+    private static void Keeps(OpenPanelEvent __0)
+    {
         try
         {
             string id = __0.PanelID?.AssetGUID;

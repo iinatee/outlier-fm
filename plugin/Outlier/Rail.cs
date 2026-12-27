@@ -44,6 +44,7 @@ internal static class Rail
     private static int _historyAt = -1;
     // The number of the page that is open or has begun to open, 0 for none (MarkPages)
     internal static uint OpenPage() => MarkPages.Next(_history, _historyAt).Uid;
+    internal static (PanelHistoryManager Of, int At) History => (_history, _historyAt);
     private static readonly List<(string Label, int Index)> Shown = new();
 
     // FM's numbers for the pages (their PanelID): the main page, and the page it opens on
