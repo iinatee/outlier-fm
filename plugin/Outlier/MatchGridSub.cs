@@ -57,14 +57,21 @@ internal static partial class MatchGrid
         }
         return page;
     }
-    // The one who is dragged, at the mouse: his face and what he plays, and over somebody who comes on and who goes off
+    // The one who is dragged, at the mouse: who comes on and who goes off, with how fit each is, from the first moment on (Nathan 27 Dec 2026, of 0.44: "I'd prefer the on/off window
+    // throughout, show the fitness % next to the player's name. If nobody is selected to come off, just have it display a faded "none selected"")
+    internal const string Nobody = "None selected";
     internal static Bx Ghost(ShapeMan man, bool on, ShapeMan over)
     {
-        const float gh = 52, at = 58; var m = man.M; string plays = m.Hurt ? "Injured" : m.Plays != "" ? m.Plays : man.Plays, fit = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float gw = Math.Clamp(at + Math.Max(HomePlan.Slim(m.Says, 19) * 1.03f + 16 + (fit == "" ? 0 : Room(fit, 14)), Room(plays, 12.5f)) + 14, 170, 330);
-        var (comes, goes) = on ? (man, over) : (over, man); if (over != null) gw = Math.Clamp(at + 34 + Math.Max(Room(comes.M.Says, 14.5f), Room(goes.M.Says, 14.5f)) + 14, 170, 330);
-        var g = new Bx { W = gw, H = gh, Fill = Olr.Bar, Edge = over == null ? Olr.Accent : Good, Round = 7 }; Portrait(g, 8, gh / 2 - 1, 40, m.P);
-        if (over == null) { g.Add(new Bx { X = at, Y = 3, W = gw - at - 12, H = 26, Text = m.Says, Size = 19, Ink = White, Bold = true, Narrow = true }); if (fit != "") { float fw = Room(fit, 14); T(g, gw - 14 - fw, 6, fw, fit, 14, Condition(m.Fit), false, 1); } ReportPlan.Fit(g, at, 28, gw - at - 12, plays, 12.5f, m.Hurt ? Olr.Amber : Soft); }
-        else foreach (var (q, how, c, ty) in new[] { (comes, "On", Good, 4.5f), (goes, "Off", Off, 25f) }) { T(g, at, ty, 30, how, 14, c, true); ReportPlan.Fit(g, at + 34, ty, gw - at - 44, q.M.Says, 14.5f, White); }
+        const float gh = 52, at = 58, word = 34, gap = 12; var (comes, goes) = on ? (man, over) : (over, man);
+        static (string Says, uint Ink) Fitness(ShapeMan q) => q == null ? ("", Soft) : q.M.Hurt ? ("Injured", Olr.Amber) : q.M.Fit > 0 ? ($"{Math.Min(100, q.M.Fit):0}%", Condition(q.M.Fit)) : ("", Soft);
+        static float Long(ShapeMan q) => q == null ? Room(Nobody, 14.5f) : Room(q.M.Says, 14.5f) + (Fitness(q).Says is { Length: > 0 } f ? gap + Room(f, 13.5f) : 0);
+        float gw = Math.Clamp(at + word + Math.Max(Long(comes), Long(goes)) + 14, 190, 360); var g = new Bx { W = gw, H = gh, Fill = Olr.Bar, Edge = over == null ? Olr.Accent : Good, Round = 7 }; Portrait(g, 8, gh / 2 - 1, 40, man.M.P);
+        foreach (var (q, how, c, ty) in new[] { (comes, "On", Good, 4.5f), (goes, "Off", Off, 25f) })
+        {
+            T(g, at, ty, 30, how, 14, c, true); if (q == null) { T(g, at + word, ty, gw - at - word - 12, Nobody, 14.5f, Olr.Mute); continue; }
+            var (fit, ink) = Fitness(q); float fw = fit == "" ? 0 : Room(fit, 13.5f), room = gw - at - word - 12 - (fw > 0 ? fw + gap : 0), nw = Math.Min(room, Room(q.M.Says, 14.5f));
+            ReportPlan.Fit(g, at + word, ty, room, q.M.Says, 14.5f, White); if (fw > 0) T(g, at + word + nw + gap, ty + 0.5f, fw, fit, 13.5f, ink);
+        }
         return g;
     }
     // Where his card is: its middle at the mouse, all of it on the screen

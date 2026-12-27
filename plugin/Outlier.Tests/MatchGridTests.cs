@@ -497,7 +497,14 @@ public class MatchGridTests
         var f = Late(); var s = MatchGrids.Tactic(f); const float w = 1704, h = 670; var sub = s.Men.First(m => !m.On && !m.Out && s.Men.Any(o => o.On && ShapeRule.Fits(m, o))); var all = MatchGrid.Aimed(s, f, sub, true, w, h); Assert.Equal(12, all.Count); Assert.Single(all, t => t.No == sub.No);
         // what is lit is what a drop finds there
         foreach (var t in all) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one stands there"); var over = s.Of(all.First(t => t.Fits && t.No != sub.No).No);
-        Assert.Contains(All(MatchGrid.Ghost(sub, true, over)), b => b.Text == over.M.Says); Assert.Contains(All(MatchGrid.Ghost(sub, true, null)), b => b.Text == sub.M.Says); Assert.Equal(12, MatchGrid.Aims(sub, true, all, over, w, h).Kids.Count);
+        Assert.Contains(All(MatchGrid.Ghost(sub, true, over)), b => b.Text == over.M.Says); 
+        // On and Off from the first moment, each with how fit he is, all of it in the card
+        foreach (var (man, on, to) in new[] { (sub, true, null), (sub, true, over), (over, false, null), (over, false, sub) })
+        {
+            var g = MatchGrid.Ghost(man, on, to); var words = All(g).Select(b => b.Text).Where(t => t != null).ToList(); Assert.Contains("On", words); Assert.Contains("Off", words); Assert.Contains(man.M.Says, words); Assert.Equal(to == null, words.Contains(MatchGrid.Nobody));
+            foreach (var q in new[] { man, to }) if (q is { M: { Hurt: false, Fit: > 0 } }) Assert.Contains($"{Math.Min(100, q.M.Fit):0}%", words); Assert.All(g.Kids.Where(b => b.Text != null), b => Assert.True(b.X + b.W <= g.W - 8, b.Text));
+        }
+         Assert.Equal(12, MatchGrid.Aims(sub, true, all, over, w, h).Kids.Count);
         var back = MatchGrid.Aimed(s, f, over, false, w, h); Assert.All(back.Where(t => t.No != over.No), t => Assert.False(s.Of(t.No).On)); foreach (var t in back) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one on the bench"); Said();
     }
 

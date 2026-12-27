@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FM.GamePlugin;
 using FM.Match;
 using SI.Core;
@@ -35,20 +36,23 @@ internal static class ShoutBack
 
     private static bool Waits => _part is { panel: not null } e && e.areAncestorsAndSelfDisplayed;
 
+    // The cross alone takes it back, and has a round ground while the mouse is on it (Nathan 27 Dec 2026, of 0.44: "Needs a hover over the X - only clicking the X should cancel it.")
+    private const float Wide = 21; private static VisualElement _cross; private static readonly List<object> Kept = new();
     private static void Crossed(VisualElement badge)
     {
-        if (badge.Q("olr-shout-back", (string)null) != null) return;
-        var c = new VisualElement { name = "olr-shout-back", pickingMode = PickingMode.Ignore }; var s = c.style; s.width = s.height = 12; s.marginLeft = 9; s.flexShrink = 0; s.alignSelf = Align.Center;
+        if (badge.Q("olr-shout-back", (string)null) is { } there) { _cross = there; return; }
+        var c = new VisualElement { name = "olr-shout-back", pickingMode = PickingMode.Position }; var s = c.style; s.width = s.height = Wide; s.marginLeft = 5; s.marginRight = -4; s.flexShrink = 0; s.alignSelf = Align.Center;
+        s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = Wide / 2;
         foreach (float turn in new[] { 45f, -45f })
         {
-            var b = new VisualElement { pickingMode = PickingMode.Ignore }; var q = b.style; q.position = Position.Absolute; q.left = -1; q.top = 5; q.width = 14; q.height = 2; q.backgroundColor = Color.white;
+            var b = new VisualElement { pickingMode = PickingMode.Ignore }; var q = b.style; q.position = Position.Absolute; q.left = (Wide - 13) / 2; q.top = (Wide - 2) / 2; q.width = 13; q.height = 2; q.backgroundColor = Color.white;
             q.rotate = new Rotate(new Angle(turn, AngleUnit.Degree)); c.Add(b);
         }
-        badge.Add(c);
+        Kept.Clear(); ClubView.Light(Kept, c, new Color(1, 1, 1, 0.3f)); badge.Add(c); _cross = c;
     }
 
-    // On "Shouting", while a shout waits
-    internal static bool Press(VisualElement root, Vector3 at) => !_failed && _sentAt < 0 && root != null && Waits && _part.worldBound.Contains((Vector2)at);
+    // On the cross, while a shout waits
+    internal static bool Press(VisualElement root, Vector3 at) => !_failed && _sentAt < 0 && root != null && Waits && _cross?.panel != null && _cross.worldBound.Contains((Vector2)at);
 
     internal static void Cancel()
     {
