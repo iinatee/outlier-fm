@@ -832,16 +832,16 @@ internal static class MatchShape
             if (((Vector2)at - d.From).magnitude < Far) return;
             d.On = true; if (p.Grid) { Aiming(p, d); goto shown; } var t = d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Ignore }; var q = t.style; ClubStage.Dress(t);
             q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 5; q.backgroundColor = Hex(Olr.Picked);
-            q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 14f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; p.Panel.hierarchy.Add(t);
+            q.borderTopLeftRadius = q.borderTopRightRadius = q.borderBottomLeftRadius = q.borderBottomRightRadius = 6; d.Words = Lbl(t, "", 14f, Color.white, true); d.Words.style.whiteSpace = WhiteSpace.NoWrap; q.translate = new Translate(new Length(-50, LengthUnit.Percent), new Length(-50, LengthUnit.Percent)); p.Panel.hierarchy.Add(t);
         }
         shown: if (d.Aims != null) { Aimed(p, d, at); return; }
-        var all = p.Panel.worldBound; d.Tag.style.left = at.x - all.x + 14; d.Tag.style.top = at.y - all.y + 14;
+        var all = p.Panel.worldBound; d.Tag.style.left = at.x - all.x; d.Tag.style.top = at.y - all.y;
         string say = At(p, at) is { } r && r.Bench != d.Bench ? d.Bench ? $"{d.Man.M.Shirt} for {r.Man.M.Shirt}" : $"{r.Man.M.Shirt} for {d.Man.M.Shirt}" : d.Man.M.Shirt;
         if (d.Words.text != say) d.Words.text = say;
     }
 
     // On the grid (Nathan 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
-    // under the mouse says that he comes off, and his own card goes along beside the mouse. It takes the mouse, so that FM opens nothing under it on the way
+    // under the mouse says that he comes off, and his own card goes along at the mouse. It takes the mouse, so that FM opens nothing under it on the way
     private static void Aiming(Page p, Drag d)
     {
         var s = _s; var o = p.Panel.worldBound; var h = p.Host.worldBound; float k = p.K; d.Tag = new VisualElement { name = "olr-match-shape-drag", pickingMode = PickingMode.Position }; var q = d.Tag.style; ClubStage.Dress(d.Tag); q.position = Position.Absolute; q.left = q.top = q.right = q.bottom = 0; p.Panel.hierarchy.Add(d.Tag);
@@ -866,8 +866,9 @@ internal static class MatchShape
             var g = MatchGrid.Ghost(d.Man, d.Bench, over); g.Key = "ghost"; d.Beside.style.width = g.W * k; d.Beside.style.height = g.H * k; d.GhostW = g.W * k; d.GhostH = g.H * k; d.Ghost.Show(new Bx { Kids = new() { g } }.Zoom(k)); d.Ghost.Pump(20);
         }
         else { d.Aims.Pump(4); d.Ghost.Pump(4); }
-        // at the mouse, level with it (Nathan 25 Dec 2026, 95: "shows so much higher than the mouse cursor"): beside it, so that whom he is held over is still to be seen
-        float left = x + 14 * k + d.GhostW > o.width - 4 ? x - 12 * k - d.GhostW : x + 14 * k, top = Math.Clamp(y - d.GhostH / 2, 4, Math.Max(4, o.height - d.GhostH - 4)); d.Beside.style.left = left; d.Beside.style.top = top;
+        // the mouse holds it by its middle (Nathan 25 Dec 2026, 95: "shows so much higher than the mouse cursor"; 27 Dec, of 0.43: "Can the subs drag window be aligned with the
+        // mouse - my cursor is a little off to the left in this"). Whom he is held over stands in the card itself, and what lights him up is higher than the card
+        var (left, top) = MatchGrid.GhostAt(x, y, d.GhostW, d.GhostH, o.width, o.height); d.Beside.style.left = left; d.Beside.style.top = top;
     }
 
     private static void Let(Page p, Drag d, Vector3 at)
