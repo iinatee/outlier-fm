@@ -25,7 +25,12 @@ internal sealed class Likely
 }
 
 // Somebody missing or doubtful. State: 1 out, 2 doubtful, 0 FM's own words in Name
-internal sealed class Absent { public string Name = "", Why = "", More = ""; public int State; }
+internal sealed class Absent
+{
+    public string Name = "", Why = "", More = ""; public int State;
+    // How it is with them and what is wrong, whole: "Doubtful, moderate calf muscle strain". Nothing is to be put before it (0.46.2: "Doubtful, doubt, ...")
+    public string Said => Why == "" ? State == 2 ? "Doubtful" : "Out" : char.ToUpperInvariant(Why[0]) + Why.Substring(1);
+}
 
 // A figure of theirs beside the average. Low, High: the ends of its scale; Less: less of it is better. League: mean and ends are those of the league's clubs, with the
 // team's place among them (ClubScale); otherwise FM's own
@@ -243,7 +248,7 @@ internal static class ReportPlan
         if (!m.Success || char.IsDigit(text[0])) return new Absent { Name = text, More = hint == text ? "" : hint };
         string how = m.Groups["how"].Value.ToLowerInvariant(), why = m.Groups["why"].Value.Trim();
         bool doubt = how.Contains("doubt");
-        string state = doubt ? "Doubt" : how is "suspended" ? "Suspended" : how is "ill" ? "Ill" : "Out";
+        string state = doubt ? "Doubtful" : how is "suspended" ? "Suspended" : how is "ill" ? "Ill" : "Out";
         return new Absent { Name = m.Groups["who"].Value, State = doubt ? 2 : 1, Why = why == "" ? state : $"{state}, {why}", More = hint == text ? "" : hint };
     }
 

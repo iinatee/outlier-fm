@@ -112,15 +112,14 @@ internal static partial class HomePlan
     internal static Bx OutCard(HomeSide s)
     {
         var all = s.Out.Where(o => o.State != 2).Concat(s.Out.Where(o => o.State == 2)).ToList();
-        string Why(Absent o) { string y = Or(o.Why, o.State == 2 ? "Doubtful" : "Out"); return o.State == 2 && o.Why != "" ? $"Doubtful, {char.ToLowerInvariant(y[0])}{y.Substring(1)}" : char.ToUpperInvariant(y[0]) + y.Substring(1); }
-        float w = Room(300, 470, all.SelectMany(o => new[] { Wide(o.Name, 14.5f, true) + 28, Wide(Why(o), 13.5f) + 28 }));
+        float w = Room(300, 470, all.SelectMany(o => new[] { Wide(o.Name, 14.5f, true) + 28, Wide(o.Said, 13.5f) + 28 }));
         var c = CardOf(w);
         float y = Headed(c, "Unavailable", s.Team.Is && Wide(s.Team.Name, 13) < w - 160 ? s.Team.Name : "");
         foreach (var o in all.Take(10))
         {
             if (o.State == 2) c.Add(new Bx { X = CardPad + 1, Y = y + 3, W = 14, H = 14, Fill = Olr.Amber, Round = 7 }); else ReportPlan.Cross(c, CardPad, y + 2, 16, Loss);
             y = Say(c, y, o.Name, 14.5f, White, true, -1, CardPad + 28);
-            y = Say(c, y - 1, Why(o), 13.5f, Soft, false, -1, CardPad + 28) + 7;
+            y = Say(c, y - 1, o.Said, 13.5f, Soft, false, -1, CardPad + 28) + 7;
         }
         if (all.Count > 10) y = Say(c, y, $"And {all.Count - 10} more", 13.5f, Soft) + 6;
         return Closed(c, y + 3);
