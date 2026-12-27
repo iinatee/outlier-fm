@@ -12,7 +12,8 @@ namespace Outlier;
 // Made for any club: with no honours, no match yet or nothing sold its tiles say so in a line and keep their place.
 internal static class ClubPlan
 {
-    internal const float MinW = 1980, MinH = 840, Gap = 12, SideX = 17;
+    // Opened over Breaking News it has 824, under the line with Close (MatchOutPlan.cs); at 840 it gave way to FM's page there (Nathan 27 Dec, on 0.43)
+    internal const float MinW = 1980, MinH = 800, Gap = 12, SideX = 17;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
 
     // A club's page is known by its first column, #FirstTeam. FM gives parts of some twenty other pages that name as well (the squad's
@@ -541,14 +542,17 @@ internal static class ClubPlan
         }
         int n = Math.Min(4, won.Count);
         float cw = (iw - 20) / Math.Max(3, n), x0 = (iw - n * cw) / 2;
+        bool three = won.Take(n).Any(q => Engraved(q.Comp.Name, cw - 6).Lines > 2);
+        float ny = HeadH + (three ? 166 : 169), wy = HeadH + (three ? 208 : 206);
         for (int i = 0; i < n; i++)
         {
             var q = won[i]; var (shape, gold) = ClubRead.Art(q.Comp.Name, leagues);
             float cx = x0 + i * cw;
             t.Add(new Bx { X = cx + (cw - 95) / 2, Y = HeadH + 12, W = 95, H = 114, Art = $"{shape}-{(gold ? "gold" : "silver")}" });
             t.Add(new Bx { X = cx, Y = HeadH + 130, W = cw, H = 38, Text = q.Won.ToString(Inv), Size = 29, Ink = White, Bold = true, Narrow = true, Align = 0 });
-            t.Add(new Bx { X = cx + 3, Y = HeadH + 169, W = cw - 6, H = 36, Text = q.Comp.Name, Size = 13, Ink = Txt, Wrap = true, Align = 0 });
-            if (q.Last > 0) T(t, cx, HeadH + 206, cw, q.Last.ToString(Inv), 12, Soft, false, 0);
+            var (size, lines) = Engraved(q.Comp.Name, cw - 6);
+            t.Add(new Bx { X = cx + 1, Y = ny, W = cw - 2, H = Math.Max(36, (float)Math.Ceiling(lines * size * 1.3f)), Text = q.Comp.Name, Size = size, Ink = Txt, Wrap = true, Align = 0 });
+            if (q.Last > 0) T(t, cx, wy, cw, q.Last.ToString(Inv), 12, Soft, false, 0);
             t.Add(new Bx { X = cx, Y = HeadH + 6, W = cw, H = 220, TipTitle = q.Comp.Name, Tip = TrophyTip(q) });
         }
         Hair(t, 16, h - 50, iw - 32, 0.12f);
@@ -560,6 +564,24 @@ internal static class ClubPlan
         float ww = Wide(words, 13) + 4;
         T(t, ax + aw, h - 39, ww, words, 13, Soft);
         if (second > 0) { ax += aw + ww + 22; aw = Wide(b, 15, true) + 6; T(t, ax, h - 40, aw, b, 15, White, true); T(t, ax + aw, h - 39, iw - ax - aw - 16, "times runner-up", 13, Soft); }
+    }
+    // A cup's name under its picture isn't cut (0.43: "Keuken Kampioen Divi..."): two lines, in smaller letters where it needs them, or three. FM's letters
+    // are a tenth narrower than Wide has them (measured in Nathan's picture of 27 Dec: 14%)
+    internal static (float Size, int Lines) Engraved(string name, float w)
+    {
+        int Lines(float size)
+        {
+            int n = 1; string at = "";
+            foreach (string word in (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            {
+                if (Wide(word, size) / 1.1f > w) return 9;
+                string with = at == "" ? word : at + " " + word;
+                if (Wide(with, size) / 1.1f > w) { n++; at = word; } else at = with;
+            }
+            return n;
+        }
+        foreach (int most in new[] { 2, 3 }) foreach (float size in new[] { 13f, 12f, 11f }) if (Lines(size) is var n && n <= most) return (size, n);
+        return (10, 3);
     }
     private static string Times(int n) => n == 1 ? "once" : n == 2 ? "twice" : $"{n} times";
     internal static List<(string, string)> TrophyTip(Trophy q)

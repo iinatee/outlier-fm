@@ -214,7 +214,8 @@ internal static class PageStay
         _off = _next?.panel == null ? _off + step : 0f;                // it may be announced a moment before it is on
         float next = _shown ? Fade.There(_next) ? 1f : 0f : -1f;
         if (next > 0f && _whole <= 0f) { _whole = Time.realtimeSinceStartup; if (Rule.Closes) Free(); }
-        Rule.Look(step, next, _off > 0.1f);
+        bool stood = Rule.Keeps; Rule.Look(step, next, _off > 0.1f);
+        if (stood && !Rule.Keeps && Rule.Why == "") PageMove.Page(_next);      // it is seen from this frame on
         if (Rule.At == PageStayRule.Is.Off) { Told(); Back(); return; }
         _page.style.opacity = Rule.Alpha;
         if (Rule.At == PageStayRule.Is.Goes) Bare();

@@ -317,14 +317,20 @@
 }
 
 #MainNavigationBar #ViewedEntityTypeSwitch {
-    padding-right: 6px;            /* 14 with FM's own before the line */
+    padding-right: 14px;           /* to the line; arrows beside the name fill it (navigation.py, large_arrows) */
 }
 
 /* a player, club, competition or nation: one width whatever the name, so the arrows at its end and the tabs after it stay where they
-   are from one to the next (Nathan, 25 Dec 15:59). Holds a picture (20), the arrows (18) and names of up to 140, which is about 25 letters
+   are from one to the next (Nathan, 25 Dec 15:59). Holds a picture (20), the arrows (18: they are 28 and 4 from the name, 14 of it in
+   the padding after this row) and names of up to 140, which is about 25 letters
    (a longer one gets smaller letters: BarName.cs); the tabs of a player or a club still end before Search */
 .olr-nav-who {
     width: 178px;
+}
+
+/* the arrows' marks (navigation.py, large_arrows): readable on a bar in a light club colour too */
+.olr-flick {
+    -unity-background-image-tint-color: var(--olr-text);
 }
 
 /* FM's narrow letters stand 2 above the middle of their line */

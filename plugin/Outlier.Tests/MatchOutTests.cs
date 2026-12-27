@@ -70,6 +70,9 @@ public class MatchOutTests
         Assert.Equal((37f, false), MatchOutRule.Room(37, false, 0)); Assert.Equal((24f, false), MatchOutRule.Room(24, false, 0)); Assert.Equal((48f, false), MatchOutRule.Room(55, false, 0));
         Assert.Equal((36f, true), MatchOutRule.Room(37, true, 0)); Assert.Equal((36f, true), MatchOutRule.Room(4, false, 0)); Assert.Equal((36f, true), MatchOutRule.Room(200, false, 0));
         Assert.Equal((0f, false), MatchOutRule.Room(float.NaN, false, 0.1f)); Assert.Equal((36f, true), MatchOutRule.Room(float.NaN, false, 0.4f));
+        // over Breaking News there is no bar to wait for: the line comes with the page, and doesn't push it down once it is up
+        Assert.Equal((36f, true), MatchOutRule.Room(float.NaN, false, 0, true)); Assert.Equal((37f, false), MatchOutRule.Room(37, false, 0, true));
+        Assert.True(MatchOutRule.Barless("PostMatchNewsPanel")); Assert.False(MatchOutRule.Barless("TeamTalkPanel")); Assert.False(MatchOutRule.Barless(null));
     }
 
     [Theory]

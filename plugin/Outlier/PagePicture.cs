@@ -40,6 +40,8 @@ namespace Outlier;
 // After 0.42.0 (Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): a picture is there in one frame, as bright as
 // the page, and the page that is left stays as bright as it was. And the picture has no ground under it as it fades away: UI Toolkit draws the two one after the other,
 // each half through, so that the page came through less than the picture went, a quarter darker at half-way.
+// After 0.43.0 (Nathan 27 Dec 2026, on 0.43: "Could feel more fluid."): the page that comes slides the last bit to its place (PageMove): its picture within the frame that
+// covers the pages (_pane), so that nothing beneath shows at its edge, or the page itself in the frame in which what covered it goes.
 // While it is up no click reaches the page under it. Whatever fails, the pages come as without this. [Views] PagePictures. Log: "pagepicture:".
 internal static class PagePicture
 {
@@ -188,7 +190,7 @@ internal static class PagePicture
     private static void Leave(VisualElement top, float now)
     {
         if (now - _tookAt < 0.3f) return;
-        if (_up != null || !Rail.Beside || Of(top) is not { Key: not null } page || PageStay.Moving || HomeTurn.Holds || Fade.Busy || now - page.Since < 0.25f || Covered()) return;
+        if (_up != null || PageMove.Moving || !Rail.Beside || Of(top) is not { Key: not null } page || PageStay.Moving || HomeTurn.Holds || Fade.Busy || now - page.Since < 0.25f || Covered()) return;
         Take(page, top, now);
     }
 
@@ -281,6 +283,7 @@ internal static class PagePicture
         Put(_pane, over);
         int at = 0; for (var b = Rail.Bar; b != null && at == 0; b = b.hierarchy.parent) if (b.hierarchy.parent?.Pointer == _root.Pointer) at = _root.hierarchy.IndexOf(b) + 1;
         bool bar = pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
+        PageMove.End();
         if (bar) { Put(_strip, at); Lay(_strip, pic.BarAt, pic.Bar); }
         Lay(_pane, pic.At, pic.Of); _pane.style.backgroundColor = KeyFindings.Hex(Olr.Deep);
         if (held) Rule.Hold(); else Rule.Begin();
@@ -289,7 +292,7 @@ internal static class PagePicture
         _pane.pickingMode = _strip.pickingMode = PickingMode.Position;
         _up = pic; pic.Used = _pressed = now; _there = _by = _long = _seen = _putAt = _barAt = 0f; _frames = _put = 0; _new = IntPtr.Zero; _tabbed = _left = false; _over = Windows();
         _title = Rail.PageName;
-        if (!held) pic.Left?.Ahead();
+        if (!held) { pic.Left?.Ahead(); if (PageShot.Proven) PageMove.Picture(_pane.hierarchy[0], pic.Name); }      // the first of a session is compared with the page: that one stands
         Beat.Wake();
     }
     private static string _title = "";
@@ -298,7 +301,7 @@ internal static class PagePicture
     {
         float k = PageShot.Dots(_root); var r = _root.worldBound; var s = e.style;
         s.left = d.X / k - r.x; s.top = d.Y / k - r.y; s.width = d.W / k; s.height = d.H / k;
-        s.backgroundImage = new StyleBackground(Background.FromRenderTexture(of));
+        e.hierarchy[0].style.backgroundImage = new StyleBackground(Background.FromRenderTexture(of));
     }
     // Into the root's children at that place, wherever it was before
     private static void Put(VisualElement e, int at)
@@ -311,11 +314,15 @@ internal static class PagePicture
         }
         _root.hierarchy.Insert(Math.Min(at, _root.hierarchy.childCount), e);
     }
+    // A frame that stands, and the picture in it
     private static VisualElement Pane(string name)
     {
         var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore }; var s = e.style;
-        s.position = Position.Absolute; s.display = DisplayStyle.None;
+        s.position = Position.Absolute; s.display = DisplayStyle.None; s.overflow = Overflow.Hidden;
+        var of = new VisualElement { name = name + "-of", pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform }; s = of.style;
+        s.position = Position.Absolute; s.left = s.top = 0f; s.width = s.height = Length.Percent(100);
         s.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); s.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
+        e.hierarchy.Add(of);
         return e;
     }
 
@@ -371,8 +378,13 @@ internal static class PagePicture
             if (_barAt <= 0f && _frames % 3 == 0 && Rail.PageName is { Length: > 0 } title && title != _title) _barAt = now;
             var (whole, other) = Rule.Held ? Next(now) : Whole(now);
             if (whole && _there <= 0f) _there = now;
-            Rule.Look(dt, _new != IntPtr.Zero, _openedAt >= _pressed, other, whole, Display.Pace);
-            if (Rule.At == PagePictureRule.Is.Off) { Told(now); Down(); return; }
+            Rule.Look(dt, _new != IntPtr.Zero, _openedAt >= _pressed, other, whole && !PageMove.Moving, Display.Pace);
+            if (Rule.At == PagePictureRule.Is.Off)
+            {
+                var next = Rule.Held && Rule.Why == "" ? Top() : null; Told(now); Down();
+                if (next != null) PageMove.Page(next);                 // it is seen from this frame on
+                return;
+            }
             _pane.style.opacity = _strip.style.opacity = Rule.Alpha;
             if (!Rule.Shields && _pane.pickingMode != PickingMode.Ignore) { _pane.pickingMode = _strip.pickingMode = PickingMode.Ignore; _pane.style.backgroundColor = new StyleColor(StyleKeyword.Null); }
             if (_frames == 4 && !PageShot.Proven) Prove();
@@ -439,11 +451,11 @@ internal static class PagePicture
 
     private static void Down()
     {
-        _up = null; Rule.End(); _still = Now;
+        _up = null; Rule.End(); _still = Now; PageMove.End();
         foreach (var e in new[] { _pane, _strip })
         {
             if (e == null) continue;
-            e.style.display = DisplayStyle.None; e.pickingMode = PickingMode.Ignore; e.style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            e.style.display = DisplayStyle.None; e.pickingMode = PickingMode.Ignore; e.hierarchy[0].style.backgroundImage = new StyleBackground(StyleKeyword.None);
         }
     }
 

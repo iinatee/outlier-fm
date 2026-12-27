@@ -20,6 +20,8 @@ internal static class MatchOutRule
     // The screens around a match, over which such a page has no bar of FM's either. Outside of all that it has, and nothing is added
     private static readonly string[] Around = { "TeamNewsPanel", "TeamTalkPanel", "TunnelInterviewPanel", "TeamLineupPanel", "PreMatchLeagueTablePanel", "HalfTimeTeamReport", "FullTimeTeamReport", "PostMatchTunnelInterviewPanel", "PostMatchNewsPanel" };
     internal static bool Flows(string page) => Array.IndexOf(Around, page) >= 0;
+    // Breaking News has a bar of its own kind: neither the match's nor the breaks' is ever there to be measured (every opening over it on 27 Dec 2026)
+    internal static bool Barless(string page) => page == "PostMatchNewsPanel";
 
     // layer: the one of FM's the page stands in. The match's own pages have their way on in the bar, and so have FM's set-up pages with a pitch
     internal static bool Needs(string layer, string page, bool match, bool around) =>
@@ -40,9 +42,10 @@ internal static class MatchOutRule
     }
 
     // The room over the page: gap, how far it begins under the match's bar, NaN while that isn't known; since: how long the page has been there. Up: the line's height
-    // over the page; Inside: the page gives it room at its own top instead. (0, false): not known yet
+    // over the page; Inside: the page gives it room at its own top instead. (0, false): not known yet. none: no such bar will come (Barless),
+    // so the line comes with the page; 0.36 s later it pushed down a page that was already up (0.43.0)
     internal const float Least = 24, Most = 48, Own = 36, Wait = 0.35f;
-    internal static (float High, bool Inside) Room(float gap, bool cut, float since) => gap is >= Least and <= 60 && !cut ? (Math.Min(gap, Most), false) : float.IsNaN(gap) && since < Wait ? (0, false) : (Own, true);
+    internal static (float High, bool Inside) Room(float gap, bool cut, float since, bool none = false) => gap is >= Least and <= 60 && !cut ? (Math.Min(gap, Most), false) : float.IsNaN(gap) && since < Wait && !none ? (0, false) : (Own, true);
 }
 
 // Closing it, one press at a time: FM's button for the page he came from takes its place at once; without one, or where that doesn't take, FM closes it
