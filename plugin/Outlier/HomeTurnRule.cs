@@ -5,7 +5,7 @@ namespace Outlier;
 // After 0.37.0: how a page that FM closes gives way to Home under it (HomeTurn). Free of Unity and FM types, so Outlier.Tests checks it.
 //
 // The page stays on the screen until Home is there whole, at once where Home never went away, and is gone in that frame. Up to 0.41 it faded away over Home for 0.15 s, so
-// that both were seen (Nathan 27 Dec 2026: "Remnants of the prior screen flash when transitioning."). Now Home comes up out of the ground as every page does (PageChange).
+// that both were seen (Nathan 27 Dec 2026: "Remnants of the prior screen flash when transitioning."). Since then neither is ever seen with the other, nor less bright than it is.
 internal sealed class HomeTurnRule
 {
     internal enum Is { Off, Waits, Goes }     // Goes: nothing of it is seen any more, FM may take it away
@@ -16,7 +16,6 @@ internal sealed class HomeTurnRule
     public Is At { get; private set; }
     public float Alpha { get; private set; }
     public float Waited { get; private set; }
-    public bool Swapped { get; private set; }   // Home has taken its place
     public string Why { get; private set; } = "";
     private float _gone;
     private bool _looked;
@@ -27,7 +26,7 @@ internal sealed class HomeTurnRule
     // from: how much of the page is seen now (it may be coming in itself)
     public void Begin(float from)
     {
-        At = Is.Waits; Alpha = from; Waited = _gone = 0; Why = ""; _looked = Swapped = false;
+        At = Is.Waits; Alpha = from; Waited = _gone = 0; Why = ""; _looked = false;
     }
 
     public void End() => At = Is.Off;
@@ -44,7 +43,7 @@ internal sealed class HomeTurnRule
                 if (!home) { Why = "another screen came"; At = Is.Goes; return; }
                 if (!whole && Waited < Wait) return;
                 Why = whole ? "" : "it was not there in time";
-                At = Is.Goes; Alpha = 0f; Swapped = true;
+                At = Is.Goes; Alpha = 0f;
                 return;
             case Is.Goes: _gone += dt; return;
         }
