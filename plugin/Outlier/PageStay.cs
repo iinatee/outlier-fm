@@ -75,7 +75,9 @@ internal static class PageStay
     // PanelManager.Open: the new page is in its layer and out of sight, and is about to be filled. (A page that is filled anew was active before.)
     private static void Begins(Panel __instance, Panel.State __0)
     {
-        if (_broken || (int)__0 != Binding || __instance == null) return;
+        if ((int)__0 != Binding || __instance == null) return;
+        TabLists.Begins(__instance);
+        if (_broken) return;
         try
         {
             if (__instance.hierarchy.parent is not { } layer || layer.name is not ("MenuBody" or "ReportBody" or "Report") || (int)__instance.CurrentState == Active) return;

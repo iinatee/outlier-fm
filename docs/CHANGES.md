@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Going on holiday no longer turns the page to Fixtures (NOT YET SEEN IN GAME)
+
+Seen in the 0.46.1 run: Career > Actions > Go On Holiday turned the page's name, its tabs and the lit row in the list to Fixtures, with Career still behind the window.
+
+- **Cause.** FM lights the main page that has an open panel among its pages, and it has the holiday window among the calendar's. In FM both the calendar and Career belong to one main tab, Portal, so nothing moves there. Outlier's list has them apart.
+- **Now** the window belongs to no page of the list (`navigation.py`, `LEFT_OUT`), and FM is told to leave the name, the tabs and the list alone while it is up, by a switch every panel of FM's has and sixteen use (`DoNotUpdateTabSelections`; `TabLists.Begins`, on a hook that was there). The same from Fixtures, or any other page.
+- Checked without the game: FM's own code for the lookup, and the patched page map beside FM's: this window is the only one of its 175 entries that changes. Log: "tabs: #GoOnHolidayCard is a window". No new hooks.
+
 ## 27 Dec 2026: Club > Team Data without scores right after a load; Key people's names (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.46.0 in the save "Outlier Showcase": every row of Team Data without Score, Best measure and Pct. for as long as the page was open, and Key Findings without its players on the first visit. Nathan: "Obviously if you notice any other issues, please note and fix them too."

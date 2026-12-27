@@ -31,4 +31,13 @@ public class TabRuleTests
         Assert.Equal(Do.Nothing, Next(true, false, 0.5f, 0, 1, true)); Assert.Equal(Do.Show, Next(true, false, 1.4f, 0, 1, true));
         Assert.Equal(Do.Nothing, Next(true, false, 60f, 0, 2, true));
     }
+
+    // After 0.46.1: Go On Holiday, opened from Career, turned the bar and the list to Fixtures
+    [Theory]
+    [InlineData("GoOnHolidayCard", true)]
+    [InlineData("CalendarToolFixturesTab", false)]
+    [InlineData("MyCareerMyProfileCard", false)]      // FM calls full pages cards too
+    [InlineData("ScoutingRangeCard", false)]          // a tab of Scouting
+    [InlineData("", false)]
+    public void Only_a_window_leaves_the_bar_alone(string panel, bool window) => Assert.Equal(window, Window(panel));
 }
