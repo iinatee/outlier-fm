@@ -41,7 +41,7 @@ internal static partial class MatchNow
         Picked(p, m, f, now); if (Broad(p)) f.Rest?.RemoveFromHierarchy(); else Beside(p, f);
         if (p.Card is { Open: not "" } && now >= f.NextArea) { f.NextArea = now + 0.25f; Area(p, f); }
         if (GridOn) Strip(p, m, f, now);
-        if (GridOn) Coming(p, m, f, now); Offered(p); Replay(p, m, f, now); Opposing(p, now);
+        if (GridOn) Coming(p, m, f, now); Offered(p); Replay(p, m, f, now); Opposing(p, now); ShoutBack.Tick(p.Root, now);
     }
 
     // The card, over all of FM's page. Made at the first press
@@ -187,6 +187,7 @@ internal static partial class MatchNow
         {
             if (e.button == 0) _tabAt = On(p, "SetPieces")?.hierarchy.parent is { } four && four.worldBound.Contains(e.position) ? Time.realtimeSinceStartup : -100;
             if (e.button == 0 && p.Shown && !Covered && There(p, "tactic") is { } way && way.worldBound.Contains(e.position)) Ahead(p);      // FM opens it as the button comes up again
+            if (e.button == 0 && ShoutBack.Press(p.Root, e.position) && !InWindow(p.Root, e.target)) { ShoutBack.Cancel(); e.StopPropagation(); return; }
             if (p.Card is not { Open: not "" } card || e.button != 0 || card.Host.worldBound.Contains(e.position) || f.Host is { } skip && skip.resolvedStyle.display != DisplayStyle.None && skip.worldBound.Contains(e.position) || !Broad(p) && CellAt(f, e.position) != null || OnTop(p.Root, e.position) || InWindow(p.Root, e.target)) return;
             _shut = (card.Open, Beat.Count); card.Shut();
         }, p.Root.panel?.visualTree ?? p.Root);
