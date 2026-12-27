@@ -119,7 +119,7 @@ internal static partial class HomePlan
     {
         const string title = "Team performance";
         var t = TileAt(page, "compare", c.X, c.Y, c.W, c.H, title, "go:datahub");
-        Aside(t, c.W, title, "Compared with the league");
+        Aside(t, c.W, title, f.Wheel.Any(q => !float.IsNaN(q.At)) ? "Dotted line: league median" : "Compared with the league");
         float w = c.W - 2, h = c.H - 2 - HeadH;
         var s = f.Wheel.Where(q => !double.IsNaN(q.Value)).ToList();
         var (head, good, points) = ReportPlan.Told(f.Summary, f.Us.Team.Name, f.Wheel);

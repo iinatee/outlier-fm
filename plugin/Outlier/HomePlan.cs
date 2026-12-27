@@ -781,11 +781,12 @@ internal static partial class HomePlan
     internal static void Wheel(Bx t, List<Spoke> s, float x, float y, float d, string lit = null)
     {
         int n = s.Count; float half = 180f / n - 1.6f, r = d / 2, core = r * 0.1f;
-        var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : ReportPlan.Along(q.Value, q)).ToArray();
+        var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : ReportPlan.Along(q)).ToArray();
         var ink = len.Select(l => Scale.Band(l)).ToArray();
+        bool median = s.All(q => !float.IsNaN(q.At));      // on the clubs' scale: their median, the half in every slice
         t.Add(new Bx
         {
-            X = x, Y = y, W = d, H = d, Sig = string.Join(";", len.Select((l, i) => $"{l:0.00},{ink[i]}")), Glow = lit,
+            X = x, Y = y, W = d, H = d, Sig = median + string.Join(";", len.Select((l, i) => $"{l:0.00},{ink[i]}")), Glow = lit,
             Pie = lit == null ? null : new Pie { X = r, Y = r, Core = core, R = r - 1.3f, First = -180f / n, Keys = s.Select(q => q.Label).ToArray(), Ink = ink, Reach = len.Select(l => core + (r - 1 - core) * Math.Max(l, 0.08f)).ToArray() },
             Draw = p =>
             {
@@ -797,6 +798,9 @@ internal static partial class HomePlan
                     for (int k = 0; k <= 8; k++) { double g = (a - half + k * half / 4) * Math.PI / 180; v.Add(r + q * (float)Math.Sin(g)); v.Add(r - q * (float)Math.Cos(g)); }
                     p.Area(v.ToArray(), ink[i], 1);
                 }
+                if (!median) return;
+                float ring = core + (r - 1 - core) * 0.5f; int dots = (int)(2 * Math.PI * ring / 4.8);
+                for (int k = 0; k < dots; k++) { double g = 2 * Math.PI * (k + 0.5) / dots; p.Disc(r + ring * (float)Math.Sin(g), r - ring * (float)Math.Cos(g), 1.1f, White, 0.95f); }
             },
         });
     }

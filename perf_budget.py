@@ -44,7 +44,7 @@ BUDGET = {
                                       # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more;
                                       # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_663,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_664,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -59,7 +59,8 @@ BUDGET = {
                                       # condition, sharpness and position marks in the chosen colours, each by a class only those marks have;
                                       # after 0.37: one more, on one element of the settings during a match, which has no shade behind it;
                                       # after 0.43: one more, on the two marks of the arrows beside a name in the top bar;
-                                      # after 0.44: one more, on the same two marks, lit under the mouse now that the arrows have no boxes)
+                                      # after 0.44: one more, on 18 buttons that stay light under the mouse,
+                                      # and one on the two marks of those arrows, lit under the mouse now that they have no boxes)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with

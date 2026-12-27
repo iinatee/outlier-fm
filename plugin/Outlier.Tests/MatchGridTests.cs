@@ -405,15 +405,16 @@ public class MatchGridTests
             foreach (int no in new[] { 0, 4, 9 }) { var f = New(); var m = f.Now.Away.Men[no]; foreach (bool season in new[] { false, true }) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); yield return ($"{what} man {no} {season}", MatchGrid.Man(f, m, no == 9 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h)); } }
         }
     }
-    // Nathan of 0.40: "Median being the line is dumb. Have it be average for both and don't list what the line is"
+    // Nathan of 0.40: "don't list what the line is"; 27 Dec, average there or the median as on the graphs: "Pick whichever is cleanest"
     [Fact]
-    public void TheLineIsTheAverageInBothViewsAndIsntExplained()
+    public void TheLineIsTheMedianInBothViewsAndIsntExplained()
     {
         foreach (bool season in new[] { false, true })
         {
             var f = Late(); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); var page = MatchGrid.Man(f, f.Now.Away.Men[9], MatchStages.Paul(), season, w, h); var all = All(page).ToList();
-            Assert.DoesNotContain(all, b => b.Text?.StartsWith("Line") == true || b.Text == "Percentile"); foreach (string s in new[] { "Average", "Rank", season ? "Season" : "This match" }) Assert.Contains(all, b => b.Text == s);
-            var lines = all.Where(b => b.W == 2 && b.Fill == 0xFFFFFF || b.W == 2 && b.H > 10 && b.H < 18).Select(b => (int)b.X).Distinct().ToList(); Assert.True(lines.Count > 4, $"the line stands at {lines.Count} places");
+            Assert.DoesNotContain(all, b => b.Text?.StartsWith("Line") == true || b.Text is "Percentile" or "Average"); foreach (string s in new[] { "Median", "Rank", season ? "Season" : "This match" }) Assert.Contains(all, b => b.Text == s);
+            var lines = all.Where(b => b.W == 2 && b.H == 2 && b.Fill == 0xFFFFFF).Select(b => (int)b.X).Distinct().ToList(); Assert.True(lines.Count > 4, $"the line stands at {lines.Count} places");
+            var tips = all.Where(b => b.Tip?.Any(q => q.Item1 == "Median") == true).ToList(); Assert.NotEmpty(tips); Assert.All(tips, b => Assert.Single(b.Tip, q => q.Item1 == "Mean"));
         }
     }
     // what a line of words takes, and from where to where it is drawn in its box
@@ -496,7 +497,14 @@ public class MatchGridTests
         var f = Late(); var s = MatchGrids.Tactic(f); const float w = 1704, h = 670; var sub = s.Men.First(m => !m.On && !m.Out && s.Men.Any(o => o.On && ShapeRule.Fits(m, o))); var all = MatchGrid.Aimed(s, f, sub, true, w, h); Assert.Equal(12, all.Count); Assert.Single(all, t => t.No == sub.No);
         // what is lit is what a drop finds there
         foreach (var t in all) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one stands there"); var over = s.Of(all.First(t => t.Fits && t.No != sub.No).No);
-        Assert.Contains(All(MatchGrid.Ghost(sub, true, over)), b => b.Text == over.M.Says); Assert.Contains(All(MatchGrid.Ghost(sub, true, null)), b => b.Text == sub.M.Says); Assert.Equal(12, MatchGrid.Aims(sub, true, all, over, w, h).Kids.Count);
+        Assert.Contains(All(MatchGrid.Ghost(sub, true, over)), b => b.Text == over.M.Says); 
+        // On and Off from the first moment, each with how fit he is, all of it in the card
+        foreach (var (man, on, to) in new[] { (sub, true, null), (sub, true, over), (over, false, null), (over, false, sub) })
+        {
+            var g = MatchGrid.Ghost(man, on, to); var words = All(g).Select(b => b.Text).Where(t => t != null).ToList(); Assert.Contains("On", words); Assert.Contains("Off", words); Assert.Contains(man.M.Says, words); Assert.Equal(to == null, words.Contains(MatchGrid.Nobody));
+            foreach (var q in new[] { man, to }) if (q is { M: { Hurt: false, Fit: > 0 } }) Assert.Contains($"{Math.Min(100, q.M.Fit):0}%", words); Assert.All(g.Kids.Where(b => b.Text != null), b => Assert.True(b.X + b.W <= g.W - 8, b.Text));
+        }
+         Assert.Equal(12, MatchGrid.Aims(sub, true, all, over, w, h).Kids.Count);
         var back = MatchGrid.Aimed(s, f, over, false, w, h); Assert.All(back.Where(t => t.No != over.No), t => Assert.False(s.Of(t.No).On)); foreach (var t in back) Check(MatchGrid.ShapeMan(s, f, t.X + 5, t.Y + t.H / 2, w, h) is { } r && r.Man.No == t.No, $"{t.No}: another one on the bench"); Said();
     }
 

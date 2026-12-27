@@ -337,7 +337,7 @@
 }
 
 .olr-flick-key:hover .olr-flick {
-    background-color: var(--olr-hover-soft);
+    background-color: var(--olr-fill-20);
     opacity: 1;
 }
 

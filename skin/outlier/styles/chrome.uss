@@ -113,6 +113,7 @@
     --olr-chip: #FFFFFF;
     --olr-fill-5: rgba(255, 255, 255, 0.18);
     --olr-fill-10: rgba(255, 255, 255, 0.32);
+    --olr-fill-20: rgba(255, 255, 255, 0.45);
     --olr-border: rgba(0, 0, 0, 0.25);
     --olr-hover-soft: rgba(255, 255, 255, 0.45);
     --olr-border-strong: rgba(0, 0, 0, 0.35);
@@ -129,6 +130,7 @@
     --olr-over-2: rgba(0, 0, 0, 0.3);
     --olr-fill-5: rgba(0, 0, 0, 0.12);
     --olr-fill-10: rgba(0, 0, 0, 0.25);
+    --olr-fill-20: rgba(0, 0, 0, 0.45);
     --olr-border: rgba(255, 255, 255, 0.25);
     --olr-hover-soft: rgba(0, 0, 0, 0.45);
     --olr-border-strong: rgba(255, 255, 255, 0.35);

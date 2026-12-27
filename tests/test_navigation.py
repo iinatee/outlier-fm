@@ -249,7 +249,9 @@ def test_the_arrows_beside_a_name_fill_the_end_of_its_panel(monkeypatch):
     # 15:55, on 0.44: "Tidier please." No boxes at any time; the mark under the mouse is lit
     assert all(at(flick, b)['background_color'][3] == 0 and flick.refs[b]['data']['m_Classes'] == ['olr-flick-key'] for b in buttons)
     lit = re.search(r'\.olr-flick-key:hover \.olr-flick \{([^}]*)\}', CSS).group(1)
-    assert 'background-color: var(--olr-hover-soft)' in lit and 'opacity: 1;' in lit                      # a name the light and dark club bars have too
+    assert 'background-color: var(--olr-fill-20)' in lit and 'opacity: 1;' in lit                         # twice as far from the panel as --olr-hover-soft, in every theme
+    chrome = open(os.path.join(ROOT, 'skin/outlier/styles/chrome.uss'), encoding='utf-8').read()
+    assert all('--olr-fill-20:' in re.search(r'\.olr-bar-club \.nav-on-%s\S* \{([^}]*)\}' % x, chrome).group(1) for x in ('light', 'dark'))
     assert all(flick.refs[m]['data']['m_Classes'] == ['olr-flick'] and (at(flick, m)['width'], at(flick, m)['height']) == (16.0, 16.0) for m in marks)
     middle = lambda i, top: top + high / 2 + at(flick, marks[i])['top']
     first, second = middle(0, 0), middle(1, high + at(flick, buttons[0])['margin_bottom'])
