@@ -474,6 +474,7 @@ internal static class PagePicture
 
     private static void Take(Page page, VisualElement element, float now)
     {
+        if (Expand.ViewUp) return;            // a graph is open over the page: FM makes the page without it, so what is kept of it is from before that
         if (PageShot.Screen(_root) is not { } screen) { Unlike("FM's picture of its screens isn't there"); return; }
         int w = screen.width, h = screen.height; var a = Rail.Pages; var d = PagePictureRule.Dots(a.x, a.y, a.width, a.height, PageShot.Dots(_root), w, h);
         if (d.W == 0) { Unlike($"the pages have no size: {a.width:0} x {a.height:0}"); return; }

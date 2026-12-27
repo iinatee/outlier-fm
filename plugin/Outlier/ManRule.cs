@@ -1,0 +1,42 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Outlier;
+
+// A player's own Player Analytics (profile > Performance): which dot is the player whose page it is, and what the pizza says of them.
+// Free of Unity and FM types, so that it can be tested. ManPage.cs asks FM.
+internal static class ManRule
+{
+    // The dot of this player, by name; two of one name are told apart by their club. -1: not there, or not certain
+    internal static int Find(IReadOnlyList<(string Name, string Team)> dots, string name, string team)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return -1;
+        var at = new List<int>();
+        for (int i = 0; i < dots.Count; i++) if (Same(dots[i].Name, name)) at.Add(i);
+        if (at.Count > 1) at.RemoveAll(i => !Same(dots[i].Team, team));
+        return at.Count == 1 ? at[0] : -1;
+    }
+
+    private static bool Same(string a, string b) => !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && HubPicks.Norm(a) == HubPicks.Norm(b) && HubPicks.Norm(a) != "";
+
+    // "Better than the peer median in 6 of 8 measures. In the top 10% for passes and tackles won %."
+    internal static string Summary(IReadOnlyList<(string Name, int Pct)> all)
+    {
+        if (all.Count == 0) return "";
+        string o = $"Better than the peer median in {all.Count(s => s.Pct > 50)} of {all.Count} measures.";
+        var top = all.Where(s => s.Pct >= 90).OrderByDescending(s => s.Pct).Select(s => s.Name).ToList();
+        var low = all.Where(s => s.Pct <= 10).OrderBy(s => s.Pct).Select(s => s.Name).ToList();
+        if (top.Count > 0) o += $" In the top 10% for {List(top)}.";
+        if (low.Count > 0) o += $" In the bottom 10% for {List(low)}.";
+        return o;
+    }
+
+    // three by name; how many more there are is said, so that the three never read as all of them
+    private static string List(List<string> l)
+    {
+        var n = l.Select(Insight.LowerFirst).ToList();
+        if (n.Count > 4) { int more = n.Count - 3; n = n.Take(3).ToList(); n.Add(more + " more"); }
+        return n.Count == 1 ? n[0] : string.Join(", ", n.Take(n.Count - 1)) + " and " + n[^1];
+    }
+}

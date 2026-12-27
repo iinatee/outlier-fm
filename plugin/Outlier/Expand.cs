@@ -57,6 +57,7 @@ internal static class Expand
         public readonly List<Pt> Pts = new();
         public float XLo, XHi, YLo, YHi, XM, YM;
         public string XLabel = "", YLabel = "";
+        public bool One;           // about one player, the one marked (ManPage)
         public bool LowX, LowY;   // less is better on that axis (from its name)
         public readonly List<(int Zone, string X, string Y, int Score)> Quads = new();
     }
@@ -77,6 +78,9 @@ internal static class Expand
     {
         if (sw == null || sw.name != SwitchName) return;
         if (_switch != null && _switch.Pointer == sw.Pointer) return;
+        // a graph of the Data Hub got figures while a player's page lies over it: it is taken up again when that page has gone (LeaveMan)
+        if (_man != null && _switch?.panel != null && OnShow(_switch)) { _hub = sw; return; }
+        _man = _hub = null;
         Close("new Data Hub");
         DropNames();
         DropTiles();
@@ -272,7 +276,7 @@ internal static class Expand
         Census.Seen(chart);   // 0.7.63: its panel's clicks are watched from the first chart on
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
-            if (a.name == RootName || a.name == "olr-keyfindings") break;
+            if (a.name == RootName || a.name == "olr-keyfindings" || ManPage.Grid(a)) break;   // (a player's page is itself one of FM's cards)
             if (a.TryCast<BaseCardTemplateImpl>() != null) { NoticeCard(a); return; }
         }
         if (NotInCard.Count > 5000) NotInCard.Clear();
@@ -282,6 +286,7 @@ internal static class Expand
     private static VisualElement ShownGrid()
     {
         if (_switch == null || _host == null) return null;
+        if (_man != null) return _man.panel != null && Displayed(_man, _host) ? _man : null;
         for (int i = 0; i < _switch.hierarchy.childCount; i++)
         {
             var c = _switch.hierarchy[i];
@@ -340,6 +345,7 @@ internal static class Expand
                 {
                     // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other analytics grids
                     // open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
+                    if (ManPage.Grid(grid) && UseMan(grid)) { Open(grid, tile, card); break; }
                     var pin = PinFor(grid);
                     Note($"expand: card's tile found from the click in a {grid.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0})");
                     UseContext(pin);
@@ -369,9 +375,11 @@ internal static class Expand
 
     // Our view now belongs to another screen's analytics panel (it covers that panel, as it covers the
     // Data Hub's tab area there).
-    private static void UseContext(VisualElement pin)
+    private static void UseContext(VisualElement pin, VisualElement host = null)
     {
         if (pin == null || (_switch != null && _switch.Pointer == pin.Pointer)) return;
+        if (!_elsewhere && _switch != null) _hub = _switch;
+        _man = null;
         Close("other analytics panel");
         DropNames();
         DropTiles();
@@ -380,13 +388,86 @@ internal static class Expand
         _root?.RemoveFromHierarchy();
         _root = null;
         _switch = pin;
-        _host = pin.hierarchy.parent ?? pin;
+        _host = host ?? pin.hierarchy.parent ?? pin;
         _elsewhere = true;
         _tabsMarked = IntPtr.Zero;
     }
 
     private static bool _elsewhere;
-    internal static VisualElement DataHubSwitch => _elsewhere ? null : _switch;
+    // Also while the view is another page's: the Data Hub stays open under a player's page, and is not to be let go of for that
+    internal static VisualElement DataHubSwitch => !_elsewhere ? _switch : _hub?.panel != null ? _hub : null;
+
+    // ---- a player's own Player Analytics (Nathan 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub") ----
+    //
+    // Its grid is not under the Data Hub's switch, so its clicks opened FM's small card. It is heard like a page of the Data Hub now: a click
+    // on a graph opens Outlier's view over the page (its title, the list and the graphs), Back returns to it. While it is on screen the view
+    // is that page's; afterwards it is the Data Hub's again where that is still open underneath.
+
+    private static VisualElement _man, _hub, _manSeen;          // its grid while the view is that page's; the Data Hub's switch meanwhile; the last grid heard
+    private static float _manAt;
+
+    // From TileRows: that page has got its graphs
+    internal static void Listen(VisualElement grid)
+    {
+        if (grid == null || _manSeen != null && _manSeen.Pointer == grid.Pointer) return;
+        _manSeen = grid;
+        _manAt = 0f;
+        Hook(grid);
+    }
+
+    // What the view covers: the block with the page's title, the list and the graphs in it (playergraphs.py)
+    private static bool UseMan(VisualElement grid)
+    {
+        if (_man != null && _man.Pointer == grid.Pointer) return true;
+        VisualElement block = null;
+        int up = 0;
+        for (var a = grid.hierarchy.parent; a != null && block == null && up < 10; a = a.hierarchy.parent, up++)
+            for (int i = 0; i < a.hierarchy.childCount; i++) if (a.hierarchy[i]?.name == Picker.Slot) { block = a; break; }
+        var host = block?.hierarchy.parent;
+        while (host != null && host.TryCast<BindableSwitchElement>() != null) host = host.hierarchy.parent;     // FM's switches choose among their children
+        if (host == null) return false;
+        UseContext(block, host);
+        _man = grid;
+        Note($"expand: a player's own page: the view covers #{block.name} {block.worldBound.width:0}x{block.worldBound.height:0} (in #{host.name} {host.GetType().Name})");
+        return true;
+    }
+
+    // Each frame: the page's view is made ready soon after it is seen, or at once for a click
+    private static void TickMan(float now)
+    {
+        if (_manSeen == null) return;
+        if (_manSeen.panel == null) { _manSeen = null; return; }
+        bool click = _pendingTile != null && _pendingGrid != null && _pendingGrid.Pointer == _manSeen.Pointer;
+        if (_man != null && _man.Pointer == _manSeen.Pointer || !click && (now < _manAt || _tile != null || _card != null || _closing > 0)) return;
+        _manAt = now + 0.5f;
+        if (!click && !OnShow(_manSeen) || UseMan(_manSeen)) return;
+        _pendingGrid = _pendingTile = null;
+        _manSeen = null;
+        Note("expand: a player's own page is not as expected: its graphs don't open");
+    }
+
+    // The page has gone, or another lies over it
+    private static void LeaveMan()
+    {
+        var hub = _hub;
+        LetGo("the player's page left the screen");
+        if (hub?.panel != null) NoticeSwitch(hub);
+    }
+
+    private static void LetGo(string why)
+    {
+        DropCard(Time.realtimeSinceStartup);
+        Close(why);
+        DropNames();
+        DropTiles();
+        _prepGrid = null;
+        _gridSeen = IntPtr.Zero;
+        _root?.RemoveFromHierarchy();
+        _root = null;
+        _switch = _host = _man = _hub = null;
+        _elsewhere = false;
+        Hooked.Clear();
+    }
 
     // 0.7.64: Outlier's opened-tile view is up (the visuals band hides under it).
     internal static bool ViewUp
@@ -447,6 +528,7 @@ internal static class Expand
         if (Links.Count > 0) SendLinks(now);
         TickOrphan(now);
         try { CheckFit(); } catch { _fitNoted = true; }
+        TickMan(now);
         if (_switch == null)
         {
             // No Data Hub on screen: FM cards from other analytics panels are still taken over.
@@ -455,17 +537,7 @@ internal static class Expand
         }
         if (_switch.panel == null || _host == null || _host.panel == null)
         {
-            DropCard(now);
-            Close("Data Hub left the screen");
-            DropNames();
-            DropTiles();
-            _prepGrid = null;
-            _gridSeen = IntPtr.Zero;
-            _root?.RemoveFromHierarchy();
-            _root = null;
-            _switch = _host = null;
-            _elsewhere = false;
-            Hooked.Clear();
+            if (_elsewhere) LeaveMan(); else LetGo("Data Hub left the screen");
             return;
         }
         if (now >= _hookAt)
@@ -489,6 +561,8 @@ internal static class Expand
         if (_closing > 0) { Closing(now); return; }
         if (_closeAsked) { _closeAsked = false; Back(now); }
         TickTab(now);
+        // with a graph open too, once the Data Hub is on screen again: its tabs and graphs are its own from there on
+        if (_man != null && !OnShow(_switch) && (_tile == null || _hub?.panel != null && OnShow(_hub))) { LeaveMan(); return; }
         if (_tile == null) { Prepare(now); return; }
         // 0.7.83: nothing changed in the view's panel or the grid's since the last frame's checks (a still screen) and
         // nothing is queued: the checks and the pinning wait, for up to half a second (they ran every frame: 72 to 79 ms
@@ -1026,7 +1100,7 @@ internal static class Expand
     // ready, looked at again only when something on the page changed (at most every 2 s) or FM set a chart's numbers.
     private static void Prepare(float now)
     {
-        if (_elsewhere) return;
+        if (_elsewhere && _man == null) return;
         try
         {
             // 0.7.83 (second review): work for a page no longer shown (Data Hub pages are hidden, not taken away) stops
@@ -1078,7 +1152,7 @@ internal static class Expand
                 if (!TilesHold(g)) { _scan = NewScan(g); return; }
             }
             bool team = Projection.TeamPage(g.name);   // the Data Hub's own page here
-            if (!PoolHolds(g, team) && now - _dirtyAt >= 1f && !g.name.EndsWith("PlayerAnalytics") && PoolMayBuild())
+            if (!PoolHolds(g, team) && now - _dirtyAt >= 1f && !OfPlayers(g) && PoolMayBuild())
             {
                 _poolBuild = NewPool(g, team);
                 _poolBuilds++;
@@ -1504,6 +1578,7 @@ internal static class Expand
     // The Data Hub tab whose name is under the pointer (the header above the tab switch), or -1.
     private static int TabAt(Vector2 pos)
     {
+        if (_elsewhere) return -1;
         var sb = _switch.worldBound;
         if (pos.y >= sb.yMin) return -1;
         if (HubHeader.Slim) return HubHeader.TabAt(pos);
@@ -1711,6 +1786,7 @@ internal static class Expand
         {
             m.Stats = KeyFindings.Stats(spider);
             if (m.Stats == null || m.Stats.Count < 3) return null;
+            if (_man != null && ManPage.Rank(m.Stats) is { } on) (m.Stats, m.Chip, m.Summary) = on;     // the scale and the words the tile has
             if (team ?? TeamGrid)
             {
                 KeyFindings.ForClubs(m.Stats, Captions.LineOf(spider));
@@ -1769,12 +1845,15 @@ internal static class Expand
         var pts = data?.DataPoints;
         if (pts == null || pts.Count == 0) return null;
         var sc = new Sc { XM = data.XAxisMeanValue, YM = data.YAxisMeanValue };
+        int me = _man == null ? -1 : Projection.MeOf(ch);      // a player's own page: they are marked, nobody else
+        sc.One = me >= 0;
         for (int i = 0; i < pts.Count; i++)
         {
             var p = pts[i];
             if (p == null) continue;
             var pt = new Pt { V = p.Value };
-            try { pt.Own = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
+            if (sc.One) pt.Own = i == me;
+            else try { pt.Own = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             var r = names ? p.DataRef : null;
             if (r != null)
             {
@@ -2044,7 +2123,7 @@ internal static class Expand
     private static ClubTint.Tint TintOf(Sc sc)
     {
         var own = sc?.Pts.Find(p => p.Own);
-        return own == null ? ClubTint.Ours : TeamGrid ? ClubTint.For(own.Name) : ClubTint.Ours;
+        return own == null ? ClubTint.Ours : sc.One ? ClubTint.For(ManPage.Team) : TeamGrid ? ClubTint.For(own.Name) : ClubTint.Ours;
     }
 
     private static void Build(Model m)
@@ -2101,7 +2180,7 @@ internal static class Expand
         if (m.Chip != "") Verdict(centre, m.Chip, m.ChipCol);
         var rh = new VisualElement(); rh.style.flexGrow = 1; rh.style.flexBasis = 0; _bar.Add(rh);
 
-        TipWho = _grid != null && (_elsewhere || _grid.name.EndsWith("PlayerAnalytics")) ? "Value" : null;
+        TipWho = _grid != null && (_elsewhere || PlayerGrid) ? "Value" : null;
         if (m.Scatter != null) BuildScatter(m);
         else BuildSpider(m);
         // Previous / Next: the new tile's contents ease in from a dimmed start (no blank frame); a rebuild
@@ -2409,7 +2488,8 @@ internal static class Expand
 
     // Player Analytics: each dot a player, several of them ours.
     private static bool Players => PlayerGrid || _elsewhere && _grid != null && !Projection.TeamPage(_grid.name);
-    private static bool PlayerGrid => _grid != null && _grid.name.EndsWith("PlayerAnalytics");
+    private static bool PlayerGrid => _grid != null && OfPlayers(_grid);
+    private static bool OfPlayers(VisualElement g) => g.name.EndsWith("PlayerAnalytics") || ManPage.Grid(g);
     // 0.7.84: Team Analytics in the Data Hub (#ScalableBindableGridLayoutElement_TeamAnalysis): each dot a club, its
     // pizzas our team's
     private static bool TeamGrid => _grid != null && !_elsewhere && Projection.TeamPage(_grid.name);
@@ -2429,7 +2509,7 @@ internal static class Expand
         if (players)
         {
             if (owns.Count > 0) OurPlayers(left, sc, owns);
-            Quadrants(left, sc, owns.Count > 0);
+            Quadrants(left, sc, owns.Count > 0 && !sc.One);
             Spacer(left);
         }
         else if (own == null) { Quadrants(left, sc, false); Spacer(left); }
@@ -2486,9 +2566,9 @@ internal static class Expand
 
         // 0.9.0: the tile's graph (Insight) first, FM's two measures beside it with every name; one above the other where the
         // middle is too narrow for both. A map is those two measures already: the plain graph alone, as before.
-        var src = _elsewhere ? null : new InsightPlot.Source
+        var src = _elsewhere && _man == null ? null : new InsightPlot.Source
         {
-            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid, Named = true,
+            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid, Named = true, One = sc.One, Tint = () => TintOf(sc),
             // the model in place when asked: names arrive in it after the build
             Read = () => (_m?.Scatter ?? sc).Pts.Select(p => InsightPlot.Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = p.Name == "" ? null : p.Name }, null, TeamGrid)).ToList(),
         };
@@ -2598,7 +2678,7 @@ internal static class Expand
 
     // 0.7.83 (review): what the highlighted dots are. They are ours: our team on Team Analytics, our
     // players on Player Analytics, and (0.9.6, seen in game) our players on another club's player's profile too.
-    private static string Marked(int count) => Players ? (count == 1 ? "Our player" : "Our players")
+    private static string Marked(int count) => _m?.Scatter?.One == true ? "This player" : Players ? (count == 1 ? "Our player" : "Our players")
         : count == 1 ? "Us" : "Ours";
 
     private static void Spacer(VisualElement parent) { var sp = new VisualElement(); sp.style.flexGrow = 1; parent.Add(sp); }
@@ -3175,7 +3255,8 @@ internal static class Expand
 
         var glow = _pie = new Glow();       // a measure's slice, its bar at the left and its row at the right light up together
         // Left: FM's verdict, then every measure as a score bar, strongest first (our own analysis graph).
-        var left = Box(_body, "LEAGUE RANK", 440);
+        bool peers = stats.Count > 0 && stats.All(s => s.Peers != null);     // percentiles among the players of the position
+        var left = Box(_body, peers ? "PERCENTILE" : "LEAGUE RANK", 440);
         if (m.Summary != "") Para(left, m.Summary, 13.5f, Text).style.marginTop = 10;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1; sv.style.marginTop = 10;
@@ -3196,9 +3277,9 @@ internal static class Expand
                 var nl = Lbl(r, Nice(s), 12, it.Here ? Text : Soft, it.Here);
                 nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
                 nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
-                var bar = Slots.Bar(r, sc / 100f, Charts.Band(s.T), 8, Track);
+                var bar = Slots.Bar(r, s.Unranked ? 0f : sc / 100f, Charts.Band(s.T), 8, Track);
                 bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
-                var sl = Lbl(r, sc.ToString(CultureInfo.InvariantCulture), 12.5f, Charts.Band(s.T), true);
+                var sl = Lbl(r, s.Unranked ? "\u2013" : sc.ToString(CultureInfo.InvariantCulture), 12.5f, s.Unranked ? Muted : Charts.Band(s.T), true);
                 sl.style.width = 30; sl.style.unityTextAlign = TextAnchor.MiddleRight; sl.style.flexShrink = 0;
                 glow.Row(Nice(s), r, () => MeasureTip(it, left, r));
             });
@@ -3229,7 +3310,8 @@ internal static class Expand
         Divider(_body, 14);
         var right = Box(_body, "EVERY MEASURE", 720);
         var t = Table(right, 12);
-        THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
+        if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), ("MEDIAN", 84, true), ("PERCENTILE", 116, true));
+        else THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
         string group = null;
         foreach (var it0 in items)
         {
@@ -3253,6 +3335,15 @@ internal static class Expand
                 var nc = CellBox(r, 0, false);
                 var nl = Lbl(nc, Nice(s), 12.5f, it.Here ? Text : Soft);
                 Fill(nl);
+                if (peers)
+                {
+                    Cell(r, Num(s.Subj), 70, true, s.Unranked ? Text : Charts.Band(s.T), true);
+                    Cell(r, AvgText(s), 84, true, Muted);
+                    var at = CellBox(r, 116, true);
+                    if (s.Unranked) Lbl(at, "\u2013", 12.5f, Muted); else Badge(at, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
+                    glow.Row(Nice(s), r, () => MeasureTip(it, right, r));
+                    return;
+                }
                 Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
                 Cell(r, AvgText(s), 66, true, Muted);
                 Cell(r, RangeText(s), 104, true, Muted);

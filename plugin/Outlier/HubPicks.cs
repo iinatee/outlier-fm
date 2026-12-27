@@ -154,7 +154,14 @@ internal static class HubPicks
         return 6;
     }
 
-    private static List<Group> Ordered(List<Group> groups) => groups.OrderBy(g => Rank(g.Name)).Select(g => new Group
+    // a midfielder's own page has "Defending - Midfielders" twice in FM's list (0.41.0), one graph on the page: here it stands once
+    private static List<Group> Once(List<Group> groups)
+    {
+        var seen = new HashSet<string>();
+        return groups.Select(g => new Group { Name = g.Name, Items = g.Items.Where(n => seen.Add(Norm(n))).ToList() }).Where(g => g.Items.Count > 0).ToList();
+    }
+
+    private static List<Group> Ordered(List<Group> groups) => Once(groups).OrderBy(g => Rank(g.Name)).Select(g => new Group
     {
         Name = g.Name,
         Items = Rank(g.Name) == 0 ? ByTopic(g.Items) : g.Items.OrderBy(Key).ToList(),

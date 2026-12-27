@@ -98,14 +98,28 @@ internal static class Fade
         }
     }
 
-    // The wide ones of them that begin at the very edge of the screen are moved in from it: Shouts and Tweaks in a match (Nathan 26 Dec 2026, of 0.40: "don't need to touch the side of
-    // the screen"). FM centres them under their button and, where there is no room for that, lays them against the edge. By a margin: FM goes on writing its own place for them
-    internal static bool Inwards(VisualElement page, float by)
+    // What opens from FM's bar over a match stays as far from the side of the screen as the bar does: Shouts and Tweaks (Nathan 26 and 27 Dec 2026: "don't need to touch the side of the
+    // screen", "Both still touch"). FM centres a menu under its button and then keeps it within its Root, a layer over the whole screen, less that layer's padding (FloatingElement.
+    // ComputeLimits, ClampToLimits). So the layer gets the padding, and FM does the rest. ExcludeLeftPadding: the layer writes its own padding with every size it gets, but for that.
+    // 0.41 looked for the menu's size on Root, which has the screen's: it never found one
+    private static SI.UI.FloatingElement _kept; private static float _keptAt, _keptBy; private static int _keptNotes;
+    private static void Keep(SI.UI.FloatingElement f, VisualElement root)
     {
-        bool any = false; float left = page.worldBound.x;
-        foreach (var f in Up)
-            try { if (f.IsVisible && f.Root is { panel: not null } r && r.worldBound is var b && b.width > 30 * by && b.width < page.worldBound.width * 0.8f && b.x - left < by * 0.4f) { r.style.marginLeft = by; any = true; } } catch { }
-        return any;
+        VisualElement bar = null; try { bar = f.m_target?.TryCast<SI.UI.FloatingElement.VisualElementAnchorTarget>()?.Target; } catch { }
+        // known by its name, and should that not be found by where it is: at the top left
+        var all = (bar?.panel?.visualTree ?? root).worldBound; bool there = bar != null && bar.worldBound is var at && at.y < all.height * 0.1f && at.x < all.width * 0.4f;
+        for (int i = 0; bar != null && bar.name != MatchBar && i < 20; i++) bar = bar.hierarchy.parent;
+        bool named = bar != null && bar.name == MatchBar; if (!named && !there) return;
+        float by = named ? bar.worldBound.x - all.x : 16; if (!(by > 6 && by < 80)) by = 16;
+        if (root.TryCast<SI.UI.SISafeAreaElement>() is { } layer) layer.ExcludeLeftPadding = true;
+        root.style.paddingLeft = by; f.m_isDirty = true; _kept = f; _keptBy = by; _keptAt = Time.realtimeSinceStartup;
+    }
+    internal const string MatchBar = "Left-part";
+    // where it came to stand, for the log
+    internal static void Kept(float now)
+    {
+        if (_kept is not { } f || now - _keptAt < 0.4f) return; _kept = null;
+        try { if (_keptNotes < 6 && f.IsVisible && f.ContentContainer is { } c && c.worldBound is var b && b.width > 1) { _keptNotes++; Out.Line($"fade: a menu of the match's bar begins at {b.x:0.0}, {b.width:0} wide; the bar at {_keptBy:0.0}"); } } catch { }
     }
 
     private static void FloatPost(SI.UI.FloatingElement __instance, bool __state)
@@ -118,6 +132,7 @@ internal static class Fade
             if (Up.Count < 20 && !Up.Exists(f => f.Pointer == __instance.Pointer)) Up.Add(__instance);
             float now = Time.realtimeSinceStartup;
             string kind = KindOf(__instance, root);
+            if (MatchMode.Live && kind != "tooltip") try { Keep(__instance, root); } catch (Exception e) { if (_keptNotes++ < 6) Out.Line("fade: a menu of the match's bar: " + Hover.FirstLine(e.Message)); }
             bool recent = FloatLast.TryGetValue(root.Pointer, out var last) && now - last < ReshowGap;
             FloatLast[root.Pointer] = now;
             if (FloatLast.Count > 300) FloatLast.Clear();

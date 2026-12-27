@@ -10,7 +10,9 @@ from popup import Unexpected, _only, _open, _set
 
 PAGES = ('PlayerPerformanceDataBlock_8x8', 'PlayerPerformanceDataBlock_12x8', 'PlayerPerformanceDataBlock_16x8')
 LINE, LIST = 'OlrGraphLine', 'OlrGraphList'                                     # Picker.LineName, Picker.Slot
-TAGS = ('olr-dh-rows', 'olr-man-graphs')                                        # as the Data Hub's grids (ultrawide_port.py); TileRows.TabOf
+SHEET = 'olr-sheet'                                                             # graphs on the page itself, without boxes (character.uss)
+HUB, PARTS = 'Data Hub', 'DataHubTabsContent'                                   # the Data Hub and what holds its parts
+TAGS = ('olr-dh-rows', 'olr-man-graphs', SHEET)                                 # as the Data Hub's grids (ultrawide_port.py); ManPage.Class
 TILE = 378.0                                                                    # the Data Hub's: FM's own way to fill a row, until the plugin does
 
 
@@ -33,3 +35,11 @@ def graphs(ctx):
         t.add_class(_only(t.named('HasScoutedInfoSwitch'), 'the page'), 'flex-grow-class')
         css.save(); t.save()
     return f'{len(PAGES)} sizes of the page'
+
+
+@patch(GAMEWORLD, "Data Hub: its graphs stand on the page, as a player's own do")
+def sheet(ctx):
+    t = _open(ctx, HUB)
+    t.add_class(_only(t.named(PARTS), "the Data Hub's parts"), SHEET)
+    t.save()
+    return PARTS

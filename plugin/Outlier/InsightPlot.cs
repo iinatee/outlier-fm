@@ -23,6 +23,7 @@ internal static class InsightPlot
     {
         public string Title = "", XLabel = "", YLabel = "", Scope = "";
         public bool Team;
+        public bool One;     // about one player (ManPage)
         public bool Named;   // the panel round the graph has the graph's name as its own heading
         public Func<List<Insight.Pt>> Read;   // the figures and the names known by now
         public Func<ClubTint.Tint> Tint = () => ClubTint.Ours;   // 0.9.4: the colour of what is marked as ours
@@ -57,7 +58,7 @@ internal static class InsightPlot
 
     internal static Source FromScatter(KeyFindings.Scatter sc, string title, string scope, bool team) => new()
     {
-        Title = title ?? "", XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = scope ?? "", Team = team, Tint = () => KeyFindings.TintOf(sc),
+        Title = title ?? "", XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = scope ?? "", Team = team, One = sc.One, Tint = () => KeyFindings.TintOf(sc),
         Read = () => sc.Points.Select(p => Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = !team ? p.Name : string.IsNullOrEmpty(p.Player) ? p.Team : null }, p.Team, team)).ToList(),
     };
 
@@ -95,7 +96,7 @@ internal static class InsightPlot
     }
 
     // The plan from what is known now (null: the plain scatter).
-    internal static Insight.Plan PlanNow(Source s) => On ? Insight.Choose(s.Title, s.XLabel, s.YLabel, s.Team, Points(s, out _)) : null;
+    internal static Insight.Plan PlanNow(Source s) => On ? Insight.Choose(s.Title, s.XLabel, s.YLabel, s.Team, Points(s, out _), s.One) : null;
 
     // ---- mounting --------------------------------------------------------------------------------------------------
 
@@ -103,7 +104,7 @@ internal static class InsightPlot
     internal static bool Mount(VisualElement host, Source src, VisualElement tipScope, Chrome chrome = null)
     {
         if (!On) return false;
-        var plan = Insight.Choose(src.Title, src.XLabel, src.YLabel, src.Team, Points(src, out _));
+        var plan = Insight.Choose(src.Title, src.XLabel, src.YLabel, src.Team, Points(src, out _), src.One);
         if (plan == null) return false;
         var g = new G { Host = host, Scope = tipScope, Src = src, Ch = chrome, Plan = plan };
         g.Inner = Layer(host);
@@ -225,7 +226,7 @@ internal static class InsightPlot
         if (g.Shown && !sized && data == g.Data) return false;
         g.Data = data;
         g.W = w; g.H = h;
-        var plan = (g.Shown ? Insight.Stay(g.Plan.Head, g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts) : Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts)) ?? g.Plan;
+        var plan = (g.Shown ? Insight.Stay(g.Plan.Head, g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts, g.Src.One) : Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts, g.Src.One)) ?? g.Plan;
         plan.Mark = tint.MarkRgb; plan.Ink = tint.InkRgb;
         foreach (var p in pts) if (p.Own) { plan.Games = p.Played; break; }
         var scene = InsightScene.Build(plan, w, h, g.Src.Named);

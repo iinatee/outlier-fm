@@ -34,6 +34,18 @@ public class HubPicksTests
         HubPicks.ManOff = true; Assert.True(HubPicks.Has(HubPicks.Man, mid[2])); Assert.False(HubPicks.Has("player", mid[2]));
     }
 
+    // FM lists "Defending - Midfielders" twice for a midfielder (0.41.0): two boxes that switched one graph
+    [Fact]
+    public void A_graph_FM_lists_twice_stands_in_the_list_once()
+    {
+        HubPicks.Kind(new[] { "Defending - Midfielders" });
+        HubPicks.Learn(HubPicks.Man, new() { new() { Name = "Defensive", Items = { "Defending - Midfielders", "Defending - Midfielders", "Tackling - Midfielders" } } });
+        Assert.Equal(new[] { "Defending - Midfielders", "Tackling - Midfielders" }, All(HubPicks.Man));
+        HubPicks.All(HubPicks.Man, true); Assert.Equal(2, HubPicks.Count(HubPicks.Man));
+        HubPicks.Load(new[] { "man-MID|has|Defensive|Defending - Midfielders|Defending - Midfielders", "man-MID|read" });     // as 0.41.0 kept it
+        HubPicks.Kind(new[] { "Defending - Midfielders" }); Assert.Single(All(HubPicks.Man));
+    }
+
     [Fact]
     public void The_list_is_there_before_FM_has_said_anything()
     {

@@ -15,6 +15,21 @@ Nathan on 0.41: "Still slower to FM's screens and isn't a clean animation betwee
 - **A table that has its rows** isn't hidden again (`Fade.Late`).
 - Checked without the game: no new hooks; the change frame by frame on his own screenshots; tests that no frame shows two pages. Still FM's own: how long it takes to make a page the first time in a session, and Messages every time.
 
+## 27 Dec 2026: Match day after the 0.41 test (NOT YET SEEN IN GAME)
+
+- **Player card, Season: "No season stats are displayed."** The match began 14 seconds after a save was loaded, before the league had been read, and nothing of the league is read during a match. Now it is, if it is still missing: between highlights or while a player's card is open, at most 2 ms a frame (`Probe`, `League.Tick`). The card says "Loading" until it is there (4 to 14 s) and then fills in (`MatchStage.Year`).
+- **Shouts and Tweaks: "Both still touch."** FM keeps a menu within a layer over the whole screen, less that layer's padding. The layer now has as much padding at the left as FM's bar stands from the side, so FM itself stops there (`Fade.Keep`). 0.41 looked for the menu's size on that layer, which has the screen's, so it never acted. Log line: "a menu of the match's bar begins at ...".
+- To try: `screens/matchday-overhaul/0420-round/README.md` in the project files.
+
+## 27 Dec 2026: the layouts in Preferences (NOT YET SEEN IN GAME)
+
+Nathan on 0.41: "Move layout into outlier preferences".
+
+- **Preferences > Outlier > Layouts**, a fourth page in the list at the left: Home's six and the Continue pop-up's eight, each with the small picture it had, two across (`PrefPlan.cs`: `Cards`). Like the rest of the tab a pick shows at once, is saved with Confirm and is put back when the window closes without it. Reset this page: Matchday and Full. Where FM's own Home or pop-up is in use, the heading says so. outlier.cfg is unchanged ([Layouts]), so what was picked before stays.
+- **The Layout button is off Home**, and off FM's Home on narrower screens; its window is gone (`Layouts.cs`, `HomeSite.cs`).
+- Home is no longer made again when only the Continue pop-up's layout changes.
+- Log: "layouts:", "prefs: saved with Confirm".
+
 ## 27 Dec 2026: FM's screens there at once, every one you have been on (NOT YET SEEN IN GAME)
 
 Nathan on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens.", of the side list "Better, but it only remembers the most recently used screen.", and a page that jumps or loses what was chosen as it opens.
@@ -1154,3 +1169,5 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | The tabs and the X of a large match graph light up a little under the mouse, and the chosen tab has a light ground (Nathan 26 Dec 2026, on 0.39.1: "I just want the navigation option highlighted slightly."). NOT YET SEEN IN GAME | `MatchWide.cs` (Tabs) | `MatchGridTests` |
 | "Close" doesn't come up any more over the X of a large match graph (Nathan 26 Dec 2026, on 0.40.0: "'Close' doesn't need a pop up."). NOT YET SEEN IN GAME | `MatchWide.cs` (Tabs) | `MatchGridTests` |
 | A player's own Player Analytics (Performance) is chosen from as the Data Hub is (Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics."). NOT YET SEEN IN GAME. FM's button with its pop-up gives way to the Data Hub's list, in groups with their counts; beside the title stand how many are selected, Select all, Deselect all and the colour key, and the selected graphs fill the page. Each kind of player (goalkeepers, defenders, midfielders, attackers) has a selection of its own, the same for all of them, apart from the Data Hub's; it starts from what FM shows there now. If the list can't be made, FM's page and button stay | `playergraphs.py`, `Picker.cs`, `HubPicks.cs` (Man), `TileRows.cs` (Meet), `ScaleUi.cs` | `HubPicksTests`, `test_playergraphs.py` |
+| The graphs on a player's own Player Analytics (Performance) work like the Data Hub's (Nathan 27 Dec 2026, on 0.41.0: "Better, make these graphs interactable like they are in the data hub under team and player analytics."). NOT YET SEEN IN GAME. Outlier only drew and opened graphs inside the Data Hub's own tabs. Now names come up on hover, a click opens the graph large with Back, Previous and Next, and the boxes are gone. Each graph is about that player: only they are marked and named, the others stay grey. Pizzas are on Outlier's percentile scale among the league's players in the same position. If the player or the league can't be read in time, the graph stays as FM gives it for that visit. Log: `manpage:`, `expand:` | `ManPage.cs`, `ManRule.cs`, `Projection.cs`, `Expand.cs`, `KeyFindings.cs`, `Insight.cs`, `playergraphs.py`, `character.uss` (`.olr-sheet`) | `ManRuleTests`, `test_playergraphs.py` |
+| "Defending" stands once in a midfielder's list of graphs (seen in 0.41.0: FM lists "Defending - Midfielders" twice, for one graph). NOT YET SEEN IN GAME | `HubPicks.cs` (Once) | `HubPicksTests` |
