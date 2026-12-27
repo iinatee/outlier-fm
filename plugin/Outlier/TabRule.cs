@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Outlier;
 
 // 0.21.3: when the top bar still has the tabs of the page before (TabLists.cs). No FM types here.
@@ -5,8 +7,15 @@ internal static class TabRule
 {
     internal enum Do { Nothing, Hide, AskAgain, Show }
 
-    // After 0.46.1: a window over the page that is open, which FM files under a page of its own. The page's name, its tabs and the list stay as they are while it is up
-    internal static bool Window(string panel) => panel == "GoOnHolidayCard";
+    // After 0.46.1: a window over the page that is open. The page's name, its tabs and the list stay as they are while it is up. FM has two layers for windows, and marks some of
+    // them itself (the heat map, a match's figures ...), but not the rest: they turned the name to a club's or a main page's, and put the lit tab out.
+    // layer: the one FM has it in; stands: what it stands in now. Preferences has two layers (PrefReturn)
+    internal static bool Window(string panel, string layer, string stands) =>
+        stands is not ("MenuBody" or "ReportBody" or "Report") && (layer == "ModalDialog" || layer == "CardBody" && !Tabs.Contains(panel));
+
+    // Windows that are a tab of a page in FM's lists: the tab lights up for them, as FM has it. (For going on holiday too, but it is opened from elsewhere)
+    internal static readonly HashSet<string> Tabs = new()
+        { "DynamicsManagerPrinciplesCard", "DynamicsSquadMindsetCard", "NonPlayerReportOverviewHistoryCard", "ScoutingRangeCard", "SquadDepthCard", "StaffReportCard" };
 
     private static readonly float[] Wait = { 0.6f, 2f, 5f };
 

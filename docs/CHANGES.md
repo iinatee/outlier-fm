@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: No window changes the page's name any more, and where a cup stands in full (NOT YET SEEN IN GAME)
+
+Seen in the 0.46.1 run: Preferences over the Premier League's page turned its name to "Competitions", and the notice after Proceed To Match ("Set Piece routines have not been set up for the match.") turned Team Selection's to "Arsenal". In its pictures and those of 0.46.0 there are more of the kind: a player's large graph gave "Squad" for the player's name, and Load Tactic and the choice of a role put the lit tab out.
+
+- **Cause.** Once a panel is there, FM takes it for a page (`GameWorldTabsAndBookmarksModule.OnNeedToUpdateTabs`). One that was opened for a club, a player or a match gives the bar that name. One in none of the lists of tabs takes the bar back to the last main page's name and puts the lit tab out. FM has a switch against it on each panel, set for sixteen, twelve of them windows, and left off the rest.
+- **Now** it is set for every window of FM's: all 77 in the layer of notices (`ModalDialog`), and those in the layer of cards (`CardBody`), but for six that are a tab of a page in FM's own lists. A window that stands in a page's place is a page: Preferences where it lies over none (`TabRule.Window`, `TabLists.Begins`, as for the holiday window before). Log: "tabs: #... is a window".
+- **FA Cup: Arsenal.** The side list's box for Competitions gave a cup not begun the club's name for its status. FM's text is a sentence with the club as a link ("Arsenal enter Third Round on 9/1/2027"), and only the link was read. Now it is the whole sentence (`RailRead`).
+- Checked without the game: FM's code, and every panel of FM's by layer, list of tabs and what it is opened for. No new hooks.
+
 ## 27 Dec 2026: relegation, cards and injuries keep their colour in every theme (NOT YET SEEN IN GAME)
 
 Seen in 0.46.1 with Pine: the bars at Home's relegation places were green. `Olr.Card` (red card, relegation) and `Olr.Still` (injury, the supporters' line) counted among the colours a theme changes, so each theme but Outlier's own, and each highlight colour, gave them its own accent. They are left alone now (`Theme.cs`: `Kept`). It also shows on Competitions, on the match page's cards and injuries and on Performance Feedback.

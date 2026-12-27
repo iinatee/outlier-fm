@@ -143,7 +143,8 @@ def test_the_holiday_window_belongs_to_no_page():
     holiday = (N.P, 'Calendar', 'Go On Holiday')
     assert holiday not in asked and holiday in N.LEFT_OUT
     cs = open(os.path.join(ROOT, 'plugin/Outlier/TabRule.cs'), encoding='utf-8').read()
-    assert '"GoOnHolidayCard"' in cs                                                   # and FM is told to leave the bar alone
+    tabs = cs[cs.index('HashSet<string> Tabs'):].split('};')[0]
+    assert '"ScoutingRangeCard"' in tabs and 'GoOnHoliday' not in tabs                 # and FM is told to leave the bar alone, as for every window that is no tab
 
 
 def test_a_hidden_tab_is_one_whose_condition_never_holds():
@@ -315,3 +316,9 @@ def test_the_plugin_knows_the_page_each_row_opens():
     # Squad opens First Team, not the overview FM knows it by; the shortlist is a tab of Targets
     assert listed == rows - {1355920640, 811968000} | {1381513472}
     assert len(listed) == len(N.MAIN)
+
+
+def test_a_cups_status_is_read_with_all_its_words():
+    """0.46.1: "FA Cup: Arsenal" in the side list. FM's status of a cup not begun is a sentence with the club as a link, and Text reads a link's name alone"""
+    src = open(os.path.join(ROOT, 'plugin/Outlier/RailRead.cs'), encoding='utf-8').read()
+    assert 'o.Words(comp, Status,' in src and 'o.Text(comp, Status,' not in src

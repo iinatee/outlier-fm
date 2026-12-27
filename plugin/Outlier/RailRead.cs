@@ -192,7 +192,7 @@ internal static class RailRead
                 if (comp == null) return;
                 void Set(string name, string status) { f.Comps.TryGetValue(at_, out var was); f.Comps[at_] = (name ?? was.Name ?? "", status ?? was.Status ?? ""); }
                 o.Text(comp, "Name", s => Set(s, null));
-                o.Text(comp, Status, s => Set(null, s));
+                o.Words(comp, Status, s => Set(null, s));           // a sentence for a cup not begun, with the club's name as a link: Text gave that name alone (0.46.1, "FA Cup: Arsenal")
             }));
         }
         return r;
