@@ -290,8 +290,8 @@ internal static class PressPage
         bool early = Stands;
         if (some && !early && (r.Final || since > FirstAt) && p.Built != r.A.Version && !p.View.Busy && (p.Built < 0 || now - p.DrawnAt >= Pause)) { p.Built = r.A.Version; Whole(r); Show(p, r.F); }
         bool done = p.View.Pump(p.Shown ? 1.5 : 8);
-        if (done && !p.Shown && p.Built >= 0) { p.Shown = true; _faults = 0; Note($"shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.A.Missing + ")")}"); }
-        if (p.Shown && !p.Told && (r.Final && !Stands && now - r.From > 2.5f)) Tell(p, r);
+        if (done && !p.Shown && p.Built >= 0) { p.Shown = true; _faults = 0; Note($"shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r is { Final: true } ? "" : " (still open: " + r?.A.Missing + ")")}"); }
+        if (p.Shown && !p.Told && r is { Final: true } && !Stands && now - r.From > 2.5f) Tell(p, r);         // r is null between two readings
     }
 
     // For the log, once: what FM answered of what no run has seen yet
