@@ -2727,8 +2727,8 @@ internal static class Expand
         string who = Players ? "PLAYERS" : "TEAMS";
         string mine = "OURS";
         float mw = 60;
-        if (ours) THead(t, ("FM'S QUADRANT", 0, false), (who, 76, true), (mine, mw, true));
-        else THead(t, ("FM'S QUADRANT", 0, false), (who, 76, true));
+        if (ours) THead(t, ("QUADRANT", 0, false), (who, 76, true), (mine, mw, true));
+        else THead(t, ("QUADRANT", 0, false), (who, 76, true));
         foreach (var q in sc.Quads.OrderByDescending(q => q.Score))
         {
             int all = 0, mineN = 0;
@@ -2745,7 +2745,7 @@ internal static class Expand
             var nl = Lbl(nc, note, 12.5f, col);
             Fill(nl);
             Cell(r, all.ToString(CultureInfo.InvariantCulture), 76, true, Soft);
-            if (ours) Cell(r, mineN.ToString(CultureInfo.InvariantCulture), mw, true, mineN > 0 ? _tint.Ink : Muted, mineN > 0);
+            if (ours) Cell(r, mineN.ToString(CultureInfo.InvariantCulture), mw, true, mineN > 0 ? Text : Muted, mineN > 0);
         }
     }
 
@@ -2973,32 +2973,30 @@ internal static class Expand
         // the name is.
         bool many = sc.Pts.Count > 30;
         var dots = sc.Pts.Select(o => (P: At(o.V.x, o.V.y), Pt: o)).ToList();
+        // ours are placed together (NamesApart): a name covers another one of ours, or its dot, only where there is no way round it
+        var ours = sc.Pts.Where(q => q.Own && q.Name != "").ToList(); var chosen = new Dictionary<Pt, Rect>(); var costs = new Dictionary<Pt, float>();
+        if (ours.Count > 0)
+        {
+            var places = ours.ConvertAll(pt => SpotsOf(pt, At(pt.V.x, pt.V.y), many, out _, out _).Where(In).Select(q => new NamesApart.Spot(q.x, q.y, q.width, q.height, Cost(pt, q))).ToArray());
+            var best = NamesApart.Best(places);
+            for (int i = 0; i < ours.Count; i++) if (best[i] >= 0) { var q = places[i][best[i]]; chosen[ours[i]] = new Rect(q.X, q.Y, q.W, q.H); costs[ours[i]] = q.Cost; }
+        }
+        bool In(Rect q) => q.x >= pr.x + 2 && q.xMax <= pr.xMax - 2 && q.y >= pr.y + 2 && q.yMax <= pr.yMax - 2;
+        // 0.7.31 (A1214-D06): a whole dot (radius ~7) counts, not only its centre. One of ours is larger, with a ring, and must stay to be seen
+        float Cost(Pt pt, Rect q)
+        {
+            float cost = taken.Count(t => t.Overlaps(q)) * 60f;
+            foreach (var (p, o) in dots) if (o != pt && q.Overlaps(o.Own ? new Rect(p.x - 13, p.y - 13, 26, 26) : DotRect(p))) cost += o.Own ? 200f : 6f;
+            return cost;
+        }
         foreach (var pt in sc.Pts.OrderByDescending(q => q.Own))
         {
             if (pt.Name == "") continue;
             var c = At(pt.V.x, pt.V.y);
-            float size = pt.Own ? 13.5f : 12f, g = pt.Own ? 17f : 12f;   // clear of the dot (ours: and its ring)
-            // Nathan 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
-            float w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10) + (Players ? PlayerIcon.Room : 0f), h = size * 1.35f;
+            var spots = SpotsOf(pt, c, many, out float size, out float w); float h = size * 1.35f, least = 0f;
             Rect? spot = null;
-            float least = pt.Own ? float.MaxValue : 1f;
-            var spots = new List<Rect> { new(c.x + g, c.y - h / 2, w, h), new(c.x - g - w, c.y - h / 2, w, h) };
-            if (pt.Own || !many) { spots.Add(new(c.x - w / 2, c.y - g - h, w, h)); spots.Add(new(c.x - w / 2, c.y + g, w, h)); }
-            if (pt.Own)
-            {
-                spots.Add(new(c.x + 11, c.y - h - 9, w, h)); spots.Add(new(c.x + 11, c.y + 9, w, h));
-                spots.Add(new(c.x - 11 - w, c.y - h - 9, w, h)); spots.Add(new(c.x - 11 - w, c.y + 9, w, h));
-            }
-            foreach (var cand in spots)
-            {
-                if (cand.x < pr.x + 2 || cand.xMax > pr.xMax - 2 || cand.y < pr.y + 2 || cand.yMax > pr.yMax - 2) continue;
-                // 0.7.31 (A1214-D06): a whole dot (radius ~7) counts, not only its centre.
-                float cost = taken.Count(t => t.Overlaps(cand)) * 60f;
-                foreach (var (p, o) in dots) if (o != pt && cand.Overlaps(DotRect(p))) cost += o.Own ? 60f : 6f;
-                if (cost >= least) continue;
-                least = cost; spot = cand;
-                if (cost == 0f) break;
-            }
+            if (pt.Own) { if (chosen.TryGetValue(pt, out var q)) { spot = q; least = costs[pt]; } }
+            else foreach (var cand in spots) if (In(cand) && Cost(pt, cand) == 0f) { spot = cand; break; }
             if (spot == null) continue;
             taken.Add(spot.Value);
             // a row: the player hover icon (0.9.8; the lists and the tile's own graph have it), then the name, against the dot
@@ -3022,6 +3020,22 @@ internal static class Expand
             l.style.whiteSpace = WhiteSpace.NoWrap;
             l.style.flexShrink = 0;
         }
+    }
+
+    // Where a name could stand round its dot, the best first; size, w: of its letters, of all of it
+    private static List<Rect> SpotsOf(Pt pt, Vector2 c, bool many, out float size, out float w)
+    {
+        size = pt.Own ? 13.5f : 12f; float g = pt.Own ? 17f : 12f, h = size * 1.35f;   // clear of the dot (ours: and its ring)
+        // Nathan 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
+        w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10) + (Players ? PlayerIcon.Room : 0f);
+        var l = new List<Rect> { new(c.x + g, c.y - h / 2, w, h), new(c.x - g - w, c.y - h / 2, w, h) };
+        if (pt.Own || !many) { l.Add(new(c.x - w / 2, c.y - g - h, w, h)); l.Add(new(c.x - w / 2, c.y + g, w, h)); }
+        if (pt.Own)
+        {
+            l.Add(new(c.x + 11, c.y - h - 9, w, h)); l.Add(new(c.x + 11, c.y + 9, w, h));
+            l.Add(new(c.x - 11 - w, c.y - h - 9, w, h)); l.Add(new(c.x - 11 - w, c.y + 9, w, h));
+        }
+        return l;
     }
 
     private static Rect DotRect(Vector2 c) => new Rect(c.x - 9, c.y - 9, 18, 18);

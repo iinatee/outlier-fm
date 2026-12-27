@@ -368,4 +368,14 @@ public class MatchNowTests
     {
         Assert.True(ShapeRule.Nearly((524, 124, 1704, 670), (524, 122, 1704, 672))); Assert.False(ShapeRule.Nearly((524, 124, 1704, 670), (762, 124, 1466, 670)));
     }
+
+    // The run of 0.46.1: Match Stats said 52.0 km beside a heat map with 52.7. FM's figure for a side is cut to whole kilometres
+    [Fact]
+    public void ASidesDistanceIsWhatItsPlayersRan()
+    {
+        int at = Array.FindIndex(NowRule.Stats, s => s.Path == "DistanceRan"); var d = new NowSide(); d.S[at] = 52; Assert.Equal(52, d.Figure(at));
+        foreach (double km in new[] { 2.7, 4.1, 4.1, 5.4, 5.1, 4.7, 5.3, 5.3, 5.5, 5.2, 5.3 }) { var m = new NowMan(); m.V[NowRule.Km] = km; d.Men.Add(m); }
+        Assert.Equal(52.7, d.Figure(at), 3); d.S[at] = 54; Assert.Equal(54, d.Figure(at)); d.S[at] = double.NaN; Assert.Equal(52.7, d.Figure(at), 3);
+        d.S[0] = 0.69; Assert.Equal(0.69, d.Figure(0)); Assert.True(double.IsNaN(new NowSide().Figure(at)));
+    }
 }

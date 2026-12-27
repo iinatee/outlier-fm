@@ -60,6 +60,10 @@ internal sealed class NowSide
     public NowNet Net; public readonly NowHeat Heat = new(); public ShotLog Log = new();      // Log: every shot by itself (MatchShots.cs)
     public readonly (int N, double Xg)[] Shots = new (int, double)[LastMatchPlan.Cells.Length]; public readonly bool[] Told = new bool[LastMatchPlan.Cells.Length];      // FM's thirteen places, in that order; Told: FM has answered for it
     public readonly double[] S = Enumerable.Repeat(double.NaN, NowRule.Stats.Length).ToArray();
+    // FM's figure for the side. Its distance is in whole kilometres, the rest cut off (0.46.1, 27 Dec 2026: 52.0 beside a heat map whose players come to 52.7): what
+    // the players ran together, where that is more
+    public double Figure(int stat) => NowRule.Stats[stat].Path == "DistanceRan" && Ran is > 0 and var ran && !(S[stat] > ran) ? ran : S[stat];
+    public double Ran => Men.Concat(Rest).Where(m => m.V[NowRule.Km] > 0).Sum(m => m.V[NowRule.Km]);
     public string Shape => NowRule.Shape(Men.Select(m => m.Pos));
     public string Short => Team.Brief != "" ? Team.Brief : Team.Name;
 }

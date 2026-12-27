@@ -195,7 +195,7 @@ internal static partial class MatchGrid
     // a club's: whole, then as FM shortens it, then smaller
     internal static Bx Club(Bx p, float x, float mid, float w, Named t, float size, uint ink = Ink, sbyte align = -1)
     {
-        string s = Room(t.Name, size - 1.5f) <= w || t.Brief == "" ? t.Name : t.Brief; float z = size; while (z > 10 && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
+        string s = Room(t.Name, size - 1.5f) <= w || t.Brief == "" ? t.Name : t.Brief; float z = size; while (z > 9 && Room(s, z) > w) z -= 0.5f; if (Room(s, z) > w) s = ReportPlan.Within(s, z, w, 1); return T(p, x, mid - z * 0.7f, w, s, z, ink, false, align);
     }
     // what words need so that no letter is ever cut, wherever FM's font runs a little wider than reckoned
     internal static float Room(string s, float size) => Wide(s, size) * 1.04f + 2;

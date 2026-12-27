@@ -41,7 +41,7 @@ internal static class MatchWide
         }
         if (on == "heat") Scale(field, Pad, top + gh + 4, gw, ink, man); else T(field, Pad, top + gh + 3, gw, cap, 12, Grey);
         List(list, f, s, went, man, on, side, lx, top, lw, rows > 0 ? full + CapH : end - top - Low, ink, all, rows == 0);
-        if (rows > 0) Figures(foot, all, man, on, Pad, end - Low - rows * cell + 4, iw - 2 * Pad, cell, rows);
+        if (rows > 0) Figures(foot, s, all, man, on, Pad, end - Low - rows * cell + 4, iw - 2 * Pad, cell, rows);
         return page;
     }
 
@@ -232,15 +232,15 @@ internal static class MatchWide
         }
         Row(null); at += rh; foreach (var m in s.Men) { Row(m); at += rh; }
         if (went.Count > 0) { T(t, x + 8, at + 4, 120, "Substituted", 12, Grey); at += 24; foreach (var m in went) { Row(m); at += rh; } }
-        if (!under) { if (man != null) Page(t, x + 8, y + h - 24, w - 16, man); return; } float fy = y + h - 5 * 21 - 32; Hr(t, x, fy - 8, w); var set = Told(all, man, on); for (int i = 0; i < 5; i++) { var (name, v) = set[i]; if (Wide(v, 13.5f, true) + Wide(name, 12.5f) > w - 24) v = v.Replace(" of ", "/"); float vw2 = Wide(v, 13.5f, true) + 1, nz = 12.5f; while (nz > 10 && Wide(name, nz) > w - 22 - vw2) nz -= 0.5f; T(t, x + 8, fy + i * 21, w - 16 - vw2, name, nz, Grey); T(t, x + w - 8 - vw2, fy - 1 + i * 21, vw2, v, 13.5f, White, true, 1); }
+        if (!under) { if (man != null) Page(t, x + 8, y + h - 24, w - 16, man); return; } float fy = y + h - 5 * 21 - 32; Hr(t, x, fy - 8, w); var set = Told(all, man, on, s); for (int i = 0; i < 5; i++) { var (name, v) = set[i]; if (Wide(v, 13.5f, true) + Wide(name, 12.5f) > w - 24) v = v.Replace(" of ", "/"); float vw2 = Wide(v, 13.5f, true) + 1, nz = 12.5f; while (nz > 10 && Wide(name, nz) > w - 22 - vw2) nz -= 0.5f; T(t, x + 8, fy + i * 21, w - 16 - vw2, name, nz, Grey); T(t, x + w - 8 - vw2, fy - 1 + i * 21, vw2, v, 13.5f, White, true, 1); }
         if (man != null) Page(t, x + 8, y + h - 24, w - 16, man);
     }
 
     // a row of figures about whom is chosen, those that go with the graph
-    private static (string, string)[] Told(List<NowMan> all, NowMan man, string on)
+    private static (string, string)[] Told(List<NowMan> all, NowMan man, string on, NowSide s)
     {
         var l = man != null ? new List<NowMan> { man } : all; string Of(int a) => N(Sum(l, a)); string Pair(int a, int b) => $"{N(Sum(l, a))} of {N(Sum(l, b))}";
-        var km = ("Distance", Sum(l, NowRule.Km).ToString("0.0", Inv) + " km"); var tack = ("Tackles won", Pair(NowRule.Tackle, NowRule.TackleOf)); var air = ("Headers won", Pair(NowRule.Air, NowRule.AirOf));
+        var km = ("Distance", (man != null ? Sum(l, NowRule.Km) : s.Figure(Array.FindIndex(NowRule.Stats, q => q.Path == "DistanceRan")) is > 0 and var all_ ? all_ : 0).ToString("0.0", Inv) + " km"); var tack = ("Tackles won", Pair(NowRule.Tackle, NowRule.TackleOf)); var air = ("Headers won", Pair(NowRule.Air, NowRule.AirOf));
         return on switch
         {
             "shape" => new[] { ("Rating", man != null ? Mark(man.Rating) : Mark(all.Where(m => m.Rating > 0).Select(m => m.Rating).DefaultIfEmpty().Average())), ("Passes", Pair(NowRule.Pass, NowRule.PassOf)), tack, air, km, ("Shots", Of(NowRule.Shot)), ("Interceptions", Of(NowRule.Cut)), ("Dribbles", Of(NowRule.Past)), ("Pressures", Of(NowRule.Press)), ("Possession lost", Of(NowRule.Lost)) },
@@ -250,9 +250,9 @@ internal static class MatchWide
         };
     }
     private static void Page(Bx t, float x, float y, float w, NowMan man) { var b = t.Add(new Bx { X = x, Y = y, W = w, H = 25, Do = "man:" + man.Id, Edge = Olr.EdgeStrong, Round = 4 }); T(b, 0, 2.5f, w - 2, "Open player page", 13, Ink, false, 0); }
-    private static void Figures(Bx t, List<NowMan> all, NowMan man, string on, float x, float y, float w, float cell, int rows)
+    private static void Figures(Bx t, NowSide s, List<NowMan> all, NowMan man, string on, float x, float y, float w, float cell, int rows)
     {
-        var set = Told(all, man, on); float cw = w / 5; Hr(t, x, y - 6, w);
+        var set = Told(all, man, on, s); float cw = w / 5; Hr(t, x, y - 6, w);
         for (int i = 0; i < Math.Min(set.Length, rows * 5); i++) { var (name, v) = set[i]; float cx = x + i % 5 * cw, cy = y + i / 5 * cell; T(t, cx, cy, cw - 6, v, 17, White, true); float z = 12; while (z > 10.5f && Wide(name, z) > cw - 8) z -= 0.5f; T(t, cx, cy + 23, cw - 4, name, z, Grey); }
     }
 }
