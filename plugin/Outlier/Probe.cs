@@ -146,6 +146,9 @@ internal static class Probe
         Run("matchshape", PMatchShape, t);   // 0.20: Tactics while a match is on
         Run("matchtool", PMatchTool, t);     // 0.20: Penalties and Opposition Instructions while a match is on
         Run("matchtable", PMatchTable, t);   // after 0.18: the table on Tactics during a match
+        // The league, where a match began before it was read (Nathan 27 Dec 2026, of 0.41: "No season stats are displayed.": a save loaded 14 seconds before kick-off): read during the
+        // match, only between highlights or while a player's card is open, by the same small steps as elsewhere. Once it is there, not again before the match is over
+        if (MatchMode.Live && !League.Ready && MatchNow.Up) Run("league", PLeague, t);
         if (MatchMode.Live && (MatchDay.Up || MatchNow.Up || MatchShape.Up || MatchTool.AnyUp)) { Run("faces", PFaces, t); Run("playericon", PPlayerIcon, t); Run("tip", PTip, t); }   // which rest in a match otherwise
         Run("census", PCensus, t);
         Run("tableheads", PTableHeads, t);

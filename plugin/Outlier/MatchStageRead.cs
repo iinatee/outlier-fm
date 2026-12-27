@@ -128,7 +128,7 @@ internal sealed class StageRead
 
     private sealed class One
     {
-        public NowMan M; public readonly StageMan K = new(); public ClubAsk A; public float[] V; public OtherLeagues.Whose Whose; public float From; public int Asked, Got, Heard = -1; public bool Built;
+        public NowMan M; public readonly StageMan K = new(); public ClubAsk A; public float[] V; public OtherLeagues.Whose Whose; public float From; public int Asked, Got, Heard = -1; public bool Built, Waits;
         public double Starts = double.NaN, Subs = double.NaN, Goals = double.NaN, Assists = double.NaN, Best = double.NaN, Mark = double.NaN; public readonly List<(Game G, double Mark)> Last = new();
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
     }
@@ -156,7 +156,13 @@ internal sealed class StageRead
                 a.Ask(rows[k], "Fixture", v => { if (v.Get() != null && o.Last[k].G == null) o.Last[k] = (HomeSite.Result(a, Fm.Rewrap(v), Alone), o.Last[k].Mark); });
             }
         }, most: 5);
-        if (!League.Ready) { o.Built = true; Note("no league to compare a season in"); return; }
+        // a match that began right after a save was loaded: the league is read now (Probe), and his season follows it
+        if (!League.Ready) { o.Waits = true; Note($"number {o.M.No}: the league isn't read yet, his season waits for it ({League.State})"); return; }
+        Year(o);
+    }
+    private void Year(One o)
+    {
+        var who = (TypedValue)o.M.Who; o.Waits = false; o.From = UnityEngine.Time.realtimeSinceStartup;
         var vals = o.V = new float[League.Fields.Length]; Array.Fill(vals, float.NaN); o.Whose = OtherLeagues.Ask(who, o.Handles);
         League.Asks(vals, (i, what) =>
         {
@@ -165,12 +171,14 @@ internal sealed class StageRead
         });
     }
 
+    private const float LeagueWait = 90f;                                       // it takes 4 to 14 s, more while highlights are on
     private bool Opened(float now, long until)
     {
         if (_one is not { } o) return false;
-        if (o.V == null && !o.Built) { if (o.M.Who is TypedValue) { Begin(o); return true; } if (now - o.From > 3) { o.Built = true; o.K.Settled = true; Note($"FM doesn't say who number {o.M.No} is"); return true; } return false; }
+        if (o.V == null && !o.Built && !o.Waits) { if (o.M.Who is TypedValue) { Begin(o); return true; } if (now - o.From > 3) { o.Built = true; o.K.Settled = true; Note($"FM doesn't say who number {o.M.No} is"); return true; } return false; }
         o.A.Pump(until); bool other = false;
         if (o.A.Version != o.Heard) { o.Heard = o.A.Version; Facts(o); other = true; }
+        if (o.Waits) { if (League.Ready) { Year(o); return true; } if (now - o.From < LeagueWait) return other; o.Waits = false; o.Built = true; Note("no league to compare a season in"); _had.Remove(o.M.Id); }
         if (o.Built) { if (!o.K.Settled) { o.K.Settled = true; other = true; } return other; }
         if (o.Got < o.Asked && !ScoreRule.Had(o.V) && now - o.From < 1.5f) return other;
         var t = Hover.Template(o.V); var pool = OtherLeagues.For(o.Whose, t); if (pool == null && now - o.From < 2.5f) return other;
