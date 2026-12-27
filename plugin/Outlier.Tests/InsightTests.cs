@@ -48,6 +48,27 @@ public class InsightTests
         }
     }
 
+    // most stand at nought (goals, assists): median and quarters on the graph's own edge, their names still apart and inside
+    [Theory]
+    [InlineData("Goalkeeping", "Expected Goals Prevented", "Save Percentage (%)", false, "Strips")]
+    [InlineData("Movement", "Dribbles per Game", "Sprints per Game", true, "Map")]
+    [InlineData("Set Piece Efficiency", "Expected Set Piece Assists per game", "Crosses from Set Pieces per Game", true, "Columns")]
+    public void An_opened_graph_with_most_at_nought_is_drawn(string title, string x, string y, bool team, string kind)
+    {
+        foreach (bool top in new[] { false, true })
+        {
+            float V(int i) => i % 3 != 0 ? (top ? 9f : 0f) : 1 + i * .37f % 7;
+            var pts = Enumerable.Range(0, 18).Select(i => new Insight.Pt { X = V(i), Y = kind == "Columns" ? 10 : V(i + 1), Own = i == 3, Name = "Name " + i, Played = 6 }).ToList();
+            var plan = Insight.Choose(title, x, y, team, pts); Assert.Equal(kind, plan.Kind.ToString());
+            for (float w = 240; w <= 900; w += 7.3f)
+                for (float h = 140; h <= 700; h += 41.7f)
+                {
+                    var tags = InsightScene.Build(plan, w, h, true, true).Texts.Where(t => t.S is "25%" or "50%" or "75%").ToList();
+                    Assert.Equal(kind == "Columns" ? 3 : 6, tags.Count); Assert.All(tags, t => Assert.InRange(t.X, 0f, w));
+                }
+        }
+    }
+
     [Fact]
     public void A_funnel_stands_round_the_median_club()
     {

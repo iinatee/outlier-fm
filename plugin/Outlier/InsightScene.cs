@@ -533,7 +533,7 @@ internal static class InsightScene
     {
         Array.Sort(l, (p, q) => p.At != q.At ? p.At.CompareTo(q.At) : string.CompareOrdinal(p.T, q.T));
         l[1].At = Math.Clamp(l[1].At, lo + gap, Math.Max(lo + gap, hi - gap));
-        l[0].At = Math.Clamp(l[0].At, lo, l[1].At - gap); l[2].At = Math.Clamp(l[2].At, l[1].At + gap, Math.Max(l[1].At + gap, hi));
+        l[0].At = Math.Clamp(l[0].At, lo, Math.Max(lo, l[1].At - gap)); l[2].At = Math.Clamp(l[2].At, l[1].At + gap, Math.Max(l[1].At + gap, hi));
         return l;
     }
 
