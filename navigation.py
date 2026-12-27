@@ -248,6 +248,7 @@ PANELS = {
 FIRST_ID = 0x4F4C524E41560000        # 'OLRNAV': our lists' object numbers, one after the other
 ARROWS = ('Squad', 'Club')           # FM's previous and next club arrows beside the title
 ARROW = 28.0, 24.0, 14.0             # one of the two arrows beside a name: wide, high, and what of it lies over the panel's padding
+ARROW_FREE, ARROW_IN = 2.0, 5.0      # what stays free between it and the panel's line; how far its mark is moved towards the other's
 PANEL_HIGH = 51.0                    # navigation.uss
 PANEL_END = 'padding-left-global-padding-regular'
 
@@ -595,10 +596,13 @@ def one_name_panel(ctx):
 @patch(GAMEWORLD, "Navigation: the arrows beside a name fill the end of its panel")
 def large_arrows(ctx):
     """Nathan, 27 Dec 14:32, on 0.43, of the arrows beside a player's name: "Arrows could be larger/easier to select." FM's are 14 x 11
-    with a mark of 8, in the middle of the panel's end. Now each is half the panel's height and reaches its line: 28 x 24, four times
-    the room to press. They lie over the 14 that were empty behind them, so names keep their room and the tabs their places. The
-    marks are at the size FM draws them for (16). FM's own colours stay, under the mouse too; the sizes are written into the
-    templates, which costs the sheets nothing. Every arrow of the top bar: a player, a club ..., and Squad and Club at your own"""
+    with a mark of 8, in the middle of the panel's end. Now each is half the panel's height: 28 x 24, four times the room to press.
+    They lie over the 14 that were empty behind them, so names keep their room and the tabs their places. The marks are at the size
+    FM draws them for (16). Sizes are written into the templates, which costs the sheets nothing. Every arrow of the top bar: a
+    player, a club ..., and Squad and Club at your own.
+    27 Dec 15:55, on 0.44: "Tidier please." FM's lighter ground, on two halves of the panel, stood there as two boxes against the open
+    tab, each with a small mark lost in it. There is no ground now, and the marks are a pair in the panel's middle, 15 from one to
+    the other, whatever is pressed around them. Under the mouse a mark is lit, on a field of its own size (.olr-flick, navigation.uss)"""
     if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     from pitch import Inline                                                     # here: patches run in the order their files are read
     bar, flick = ctx.tree(SB), ctx.tree('OverviewQuickFlick')
@@ -612,13 +616,12 @@ def large_arrows(ctx):
         print(f'SKIP: large arrows: {len(here)} places, {len(ends)} ends, {[len(m) for m in marks]} marks'); return None
     wide, high, over = ARROW; ink = Inline(ctx, flick)
     for b, gap in ((up[0], 1.0), (down[0], 0.0)):
-        ink.put(b, width=wide, height=high, margin_bottom=gap, opacity=1.0, border_top_left_radius=0.0, border_top_right_radius=0.0,
-                border_bottom_left_radius=0.0, border_bottom_right_radius=0.0)
-    for m in marks: ink.put(m[0], width=16.0, height=16.0); flick.add_class(m[0], 'olr-flick')      # its colour: the bar's words' (navigation.uss)
+        ink.put(b, width=wide, height=high, margin_bottom=gap, opacity=1.0, background_color=(0.0, 0.0, 0.0, 0.0)); flick.add_class(b, 'olr-flick-key')
+    for m, to in zip(marks, (ARROW_IN, -ARROW_IN)): ink.put(m[0], width=16.0, height=16.0, top=to); flick.add_class(m[0], 'olr-flick')
     ink.save(); flick.save()
     ink = Inline(ctx, bar)
     for r in here:
-        ink.put(r, margin_right=-over, flex_shrink=0)
+        ink.put(r, margin_left=4 - ARROW_FREE, margin_right=ARROW_FREE - over, flex_shrink=0)      # FM's 4 before them: names keep their room
         ink.put(bar.refs[r]['data']['m_Parent']['rid'], height=PANEL_HIGH, flex_shrink=0)      # FM holds the two in 30, and a long name pushed them aside
     ink.save()
     bar.refs[ends[0]]['data']['m_Classes'].remove(PANEL_END)                     # its 8 are the switch's now (navigation.uss): nothing of FM's lies over the arrows

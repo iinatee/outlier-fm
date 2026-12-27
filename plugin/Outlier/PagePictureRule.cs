@@ -88,6 +88,17 @@ internal sealed class PagePictureRule
         At = Is.Leaves; _t = _out = 0f;
     }
 
+    // ---- a page that has the whole screen --------------------------------------------------------------------------------------------------
+
+    // Team Selection: it has its own bar, and no list beside it. Back from it to the two pages it is opened from, which have the list; what else FM may open from it under its
+    // own bar isn't known. The pages of a match are PageStay's to leave alone
+    public const string Selection = "FullScreenTeamSelection";
+    public static bool Whole(string from, string to) => from != to && (to == Selection || from == Selection && to is "PortalScreen" or "PortalMessagesTool");
+
+    // With that page there: is the way clear for it? gone: nothing is left of the page before; list: the list stands beside the pages; since: how long ago FM opened it
+    public const float Give = 1f;
+    public static bool Clear(bool gone, bool list, string page, float since) => gone && list == (page != Selection) || since >= Give;
+
     // ---- when one is taken -----------------------------------------------------------------------------------------------------------------
     // In the press that leaves the page, as it is then. And before that, for where something lies over it at that moment (a tooltip, a menu): once it has stood still
     // for a moment after it was opened, and as the mouse comes to the list

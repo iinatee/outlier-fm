@@ -30,6 +30,35 @@ public class PagePictureTests
         return seen;
     }
 
+    // ---- after 0.44: "Transitioning to team selection is buggy - it does progress." -------------------------------------------------------------
+
+    // There from any page, and back to the two it is opened from. Nothing else FM may open from it: that may stand under the same bar, without the list
+    [Theory]
+    [InlineData("PortalScreen", "FullScreenTeamSelection", true)] [InlineData("PortalMessagesTool", "FullScreenTeamSelection", true)] [InlineData("TeamSquadReport", "FullScreenTeamSelection", true)]
+    [InlineData("FullScreenTeamSelection", "PortalScreen", true)] [InlineData("FullScreenTeamSelection", "PortalMessagesTool", true)]
+    [InlineData("FullScreenTeamSelection", "TacticalPlannerTool", false)] [InlineData("FullScreenTeamSelection", "TeamTalkPanel", false)]
+    [InlineData("FullScreenTeamSelection", "FullScreenTeamSelection", false)] [InlineData("PortalScreen", "PortalMessagesTool", false)]
+    public void Team_Selection_has_the_whole_screen(string from, string to, bool all) => Assert.Equal(all, PagePictureRule.Whole(from, to));
+
+    // In his log Home was gone 0.15 to 0.48 s after FM had opened Team Selection, and that was whole after 0.38 to 0.56 s
+    [Theory]
+    [InlineData(0.48f, 0.05f, 0.376f)] [InlineData(0.153f, 0.07f, 0.468f)] [InlineData(0.43f, 0.3f, 0.556f)]
+    public void The_whole_screen_stays_until_Home_and_the_list_are_gone(float home, float list, float whole)
+    {
+        var r = new PagePictureRule(); float opened = 0.02f;
+        var seen = Run(r, t => t >= opened, t => t >= opened + whole && PagePictureRule.Clear(t >= opened + home, t < opened + list, PagePictureRule.Selection, t - opened), held: true, step: _ => 1 / 180f);
+        Assert.All(seen.SkipLast(1), x => { Assert.Equal(1f, x.Alpha); Assert.True(x.Shields); });
+        float due = opened + Math.Max(whole, Math.Max(home, list)); Assert.InRange(seen[^1].At, due, due + 0.02f); Assert.Equal("", r.Why);
+    }
+
+    [Fact]
+    public void Back_from_it_the_list_is_waited_for_but_never_long()
+    {
+        Assert.False(PagePictureRule.Clear(true, false, "PortalScreen", 0.3f)); Assert.True(PagePictureRule.Clear(true, true, "PortalScreen", 0.3f));
+        Assert.False(PagePictureRule.Clear(false, true, "PortalScreen", 0.3f)); Assert.False(PagePictureRule.Clear(true, true, PagePictureRule.Selection, 0.3f));
+        Assert.True(PagePictureRule.Clear(false, true, PagePictureRule.Selection, PagePictureRule.Give)); Assert.True(PagePictureRule.Give < PagePictureRule.Longest);
+    }
+
     // ---- after 0.41: "Remnants of the prior screen flash when transitioning." And after 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim." --
 
     // All of the picture, and nothing of what is under it, from the frame it comes until the next page is whole: so neither a page mixed with another nor one less bright

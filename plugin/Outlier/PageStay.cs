@@ -64,6 +64,9 @@ internal static class PageStay
         return false;
     }
 
+    // From one to the other goes the game, or a talk: not the one after Team Selection either
+    internal static bool Strange(string from, string to) => from != PagePictureRule.Selection && Other(from) || to != PagePictureRule.Selection && Other(to);
+
     // The mouse went down on a row of the list (Rail), for the log
     internal static void Pressed() { float now = Time.realtimeSinceStartup; if (now - _press > 0.2f) _press = now; }
 
@@ -84,7 +87,9 @@ internal static class PageStay
 
     private static void Coming(Panel next, VisualElement layer)
     {
-        if (Resting || Other(next.name)) { PagePicture.Strange(); Let(); return; }
+        bool rests = Resting;
+        if (!rests && PagePicture.TakesScreen(next)) { Let(); return; }            // after 0.44.0: Team Selection, there and back
+        if (rests || Other(next.name)) { PagePicture.Strange(); Let(); return; }
         if (PagePicture.Takes(next, false) || layer.name == "Report" || !Layers(layer)) { Let(); return; }
         // what is seen now: the uppermost page that isn't out of sight itself
         VisualElement top = null; float seen = 0f; bool main = false;
@@ -214,8 +219,7 @@ internal static class PageStay
         _off = _next?.panel == null ? _off + step : 0f;                // it may be announced a moment before it is on
         float next = _shown ? Fade.There(_next) ? 1f : 0f : -1f;
         if (next > 0f && _whole <= 0f) { _whole = Time.realtimeSinceStartup; if (Rule.Closes) Free(); }
-        bool stood = Rule.Keeps; Rule.Look(step, next, _off > 0.1f);
-        if (stood && !Rule.Keeps && Rule.Why == "") PageMove.Page(_next);      // it is seen from this frame on
+        Rule.Look(step, next, _off > 0.1f);
         if (Rule.At == PageStayRule.Is.Off) { Told(); Back(); return; }
         _page.style.opacity = Rule.Alpha;
         if (Rule.At == PageStayRule.Is.Goes) Bare();
