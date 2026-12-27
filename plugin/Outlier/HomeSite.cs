@@ -11,7 +11,7 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // For 0.18 (Nathan 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38 "I like all of them; can we have a few
-// customisable options"): Portal > Overview in the Outlier layout picked with the Layout button
+// customisable options"): Portal > Overview in the Outlier layout picked in Preferences
 // (Layouts). HomePlan says what goes where, ClubView draws it; here is what FM is asked and when, and FM's page under it.
 //
 //  * Two of FM's tiles stay as they are, live, and are moved into their places: the messages (their tabs, buttons and ways on), and the
@@ -20,7 +20,7 @@ namespace Outlier;
 //  * FM's other tiles are out of sight, still filling: the budgets' words, the data wheel and the ways on are taken from them.
 //  * The page is held until this one is drawn (Fade.Hold; HoldCap at most). Once read it is drawn at once the next time, and read again
 //    behind; after a Continue it is read before it is drawn.
-//  * No team, a nation's team, too little room (16:9) or a fault: FM's own page, with the Layout button on it.
+//  * No team, a nation's team, too little room (16:9) or a fault: FM's own page.
 // Read only. [Views] HomePage. Log: "home:".
 internal static partial class HomeSite
 {
@@ -58,7 +58,7 @@ internal static partial class HomeSite
     }
 
     private static readonly ClubWatch Watch = new("PortalScreen", null, Grid, Is);
-    private static VisualElement _found, _grid, _host, _button, _plain;   // the page just opened; the one taken (its #Content); Outlier's page over it; the Layout button; a page left to FM
+    private static VisualElement _found, _grid, _host, _plain;   // the page just opened; the one taken (its #Content); Outlier's page over it; a page left to FM
     private static ClubView _page;
     private static Reading _r, _next;
     private static HomeFacts _known;                    // drawn from at the next opening, until a Continue
@@ -144,19 +144,17 @@ internal static partial class HomeSite
     // A Continue went by: what was known is of another day
     public static void Stale() { _known = null; Forget(); _stale = true; _staleAt = Time.realtimeSinceStartup; }
 
-    // keep: the Layout button stays, with its panel, for another layout is about to be put up
-    private static void Drop(bool keep = false)
+    private static void Drop()
     {
         _r?.End(); _next?.End(); _r = _next = null;
         try { _page?.Dispose(); } catch { }
-        if (!keep) { try { Layouts.Close(); _button?.RemoveFromHierarchy(); } catch { } _button = null; }
         try { _host?.RemoveFromHierarchy(); } catch { }
         try { if (_grid != null) GiveBack(); } catch { }
         _grid = _host = _plain = _found = null; _page = null;
         _w = _h = 0; _built = -1; _goneAt = -1f; _shown = false; _linkAt = 0;
     }
 
-    // FM's own page, with the button on it
+    // FM's own page
     private static void Leave(string why)
     {
         var g = _grid ?? _found;
@@ -174,8 +172,8 @@ internal static partial class HomeSite
             if (_changed)
             {
                 _changed = false;
-                var g = _grid ?? _plain;
-                if (g?.panel != null) { Drop(true); _found = g; _since = now; }
+                var g = _grid;                                // not for another Continue pop-up, nor on a page that is FM's own
+                if (g?.panel != null && _design != Layouts.Home) { Drop(); _found = g; _since = now; }
             }
             if (_found != null) Take(now);
             if (_page != null) Live(now);
@@ -204,7 +202,6 @@ internal static partial class HomeSite
         _host.Add(_page.Root);
         ClubStage.Into(_grid, _host);
         Fit();
-        PutButton(_host);
         Arrange();
         _look = 0;
     }
@@ -213,41 +210,15 @@ internal static partial class HomeSite
     {
         var s = _host.style;
         s.left = 0; s.top = 0; s.width = _w; s.height = _h;
-        if (_button != null) PlaceButton();
     }
 
-    private static void PutButton(VisualElement into)
-    {
-        if (_button == null) { _button = Layouts.Button(); ClubStage.Dress(_button); }
-        _button.style.position = Position.Absolute;
-        into.hierarchy.Add(_button);
-        if (into == _host) PlaceButton();
-    }
-    private static void PlaceButton()
-    {
-        var c = HomePlan.Cells(_design, _w, _h).Button;
-        _button.style.left = c.X; _button.style.top = c.Y; _button.style.right = StyleKeyword.Null;
-    }
-
-    // FM's page with nothing of ours on it but the button, left of the arrow on the tile in its top right corner
+    // FM's page as it is: only whether it is still there
     private static void Plain(float now)
     {
         if (now < _look) return;
         _look = now + Every;
-        if (_plain.panel == null)
-        {
-            if (_goneAt < 0) _goneAt = now; else if (now - _goneAt > Gone) Drop();
-            return;
-        }
-        _goneAt = -1f;
-        var tile = Tile(_plain, "ClubTeamReport"); var up = _plain;
-        if (tile == null || up == null) return;
-        if (_button == null || _button.panel == null || !Same(_button.hierarchy.parent, up)) PutButton(up);
-        var b = tile.worldBound;
-        if (float.IsNaN(b.width) || b.width < 200f) { _button.style.display = DisplayStyle.None; return; }
-        var at = up.WorldToLocal(new Vector2(b.xMax, b.yMin));
-        _button.style.display = StyleKeyword.Null;
-        _button.style.left = at.x - 44f - Layouts.ButtonW; _button.style.top = at.y + 7f;
+        if (_plain.panel != null) { _goneAt = -1f; return; }
+        if (_goneAt < 0) _goneAt = now; else if (now - _goneAt > Gone) Drop();
     }
 
     // ---- FM's tiles ------------------------------------------------------------------------------------------------------------------------
@@ -272,7 +243,7 @@ internal static partial class HomeSite
     {
         var home = Holder(_grid);
         if (home == null) return;
-        var (messages, news, week, _) = HomePlan.Cells(_design, _w, _h);
+        var (messages, news, week) = HomePlan.Cells(_design, _w, _h);
         var off = home.worldBound; var own = _grid.worldBound;
         float dx = 0, dy = 0;
         // the tiles' parent is as wide as FM's columns and may stand in the middle of the page
@@ -467,7 +438,7 @@ internal static partial class HomeSite
                 _w = w; _h = h; _built = -1;
             }
             // FM may put up another grid for another size
-            if (_tiled?.panel == null && Tile(_grid, "Messages") == null) { var again = _grid; Drop(true); _found = again; _since = now; return; }
+            if (_tiled?.panel == null && Tile(_grid, "Messages") == null) { var again = _grid; Drop(); _found = again; _since = now; return; }
             Fit(); Arrange(); Brighten();
         }
         if (_r == null)

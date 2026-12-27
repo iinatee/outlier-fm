@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: the layouts in Preferences (NOT YET SEEN IN GAME)
+
+Nathan on 0.41: "Move layout into outlier preferences".
+
+- **Preferences > Outlier > Layouts**, a fourth page in the list at the left: Home's six and the Continue pop-up's eight, each with the small picture it had, two across (`PrefPlan.cs`: `Cards`). Like the rest of the tab a pick shows at once, is saved with Confirm and is put back when the window closes without it. Reset this page: Matchday and Full. Where FM's own Home or pop-up is in use, the heading says so. outlier.cfg is unchanged ([Layouts]), so what was picked before stays.
+- **The Layout button is off Home**, and off FM's Home on narrower screens; its window is gone (`Layouts.cs`, `HomeSite.cs`).
+- Home is no longer made again when only the Continue pop-up's layout changes.
+- Log: "layouts:", "prefs: saved with Confirm".
+
 ## 27 Dec 2026: FM's screens there at once, every one you have been on (NOT YET SEEN IN GAME)
 
 Nathan on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens.", of the side list "Better, but it only remembers the most recently used screen.", and a page that jumps or loses what was chosen as it opens.

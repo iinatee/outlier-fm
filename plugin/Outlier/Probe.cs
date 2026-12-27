@@ -33,7 +33,7 @@ internal static class Probe
         PCensus = t => Census.Tick(t), PTableHeads = t => TableHeads.Tick(t), PMload = t => MatchLoadFade.Tick(t), PStartKeep = t => StartKeep.Tick(t), PStartScreen = t => StartScreen.Tick(t),
         PFade = t => Fade.Tick(), PHomeTurn = t => HomeTurn.Tick(t), PPicture = t => PagePicture.Tick(t), PLtDiag = t => LtDiag.Tick(t), PDump = t => Dump.Tick(t), PRelease = t => Fm.Pump(),
         PRail = Rail.Tick, PMarks = t => Marks.Tick(t), PPitchNames = t => PitchNames.Tick(t), PPitchStill = t => PitchStill.Tick(t), PPitchPlaces = t => PitchPlaces.Tick(t), PTacticStars = t => TacticStars.Tick(t), PInstructionData = t => InstructionData.Tick(t), PTeamFigures = t => TeamFigures.Tick(t), PClubScale = t => { ClubScale.Tick(t); FindingMen.Tick(t); }, PTacticSetup = t => TacticSetup.Tick(t), PStaffDuties = t => StaffDuties.Tick(t), PCardCancel = t => CardCancel.Tick(t), PPickPlayer = t => PickPlayer.Tick(t), PRoleMap = t => RoleMap.Tick(t), PEditSearch = t => EditSearch.Tick(t), PSetPieceNames = t => SetPieceNames.Tick(t),
-        PFrameRate = t => FrameRate.Tick(t), PGraphics = t => MatchGraphics.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PLayouts = t => Layouts.Tick(), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
+        PFrameRate = t => FrameRate.Tick(t), PGraphics = t => MatchGraphics.Tick(t), PWarm = t => Warm.Tick(!MatchMode.Live && League.BeforeCareer), PInputs = t => Inputs.Tick(t), PTheme = t => { ThemeUi.Tick(t); AttrInk.Tick(); TableRows.Tick(t); Shade.Tick(t); }, PPrefs = t => { PrefPage.Tick(t); MatchPrefs.Tick(t); PrefHelp.Tick(); PrefReturn.Tick(t); }, PScale = t => ScaleUi.Tick(t), PContinue = t => ContinueCard.Tick(t), PMenus = t => Menus.Tick(t), PLaunch = t => Launch.Tick(t), PLoader = t => Loader.Tick(t);
 
     public static void Tick()
     {
@@ -123,7 +123,6 @@ internal static class Probe
         Run("theme", PTheme, t);   // after 0.30: the club tint, moved attribute limits
         Run("prefs", PPrefs, t);   // Preferences > Outlier
         Run("scale", PScale, t);   // 0.10.0: the colour scale and its key
-        Run("layouts", PLayouts, t);   // for 0.18: the Layout panel (Home, the Continue pop-up)
         Run("hover", PHover, t);
         Run("pitchplaces", PPitchPlaces, t);   // 0.32: a marker gliding to its new role's place; nothing otherwise
         Run("pitchstill", PPitchStill, t);   // 0.15: before the names are measured

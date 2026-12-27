@@ -85,10 +85,10 @@ internal static class Settings
         new("CompetitionOverview", "A league's or cup's own Overview as one page of Outlier's: the table or the round's ties, who leads in what, the latest and next matches, transfers and news. On screens narrower than 21:9, for a cup that has not begun or is in its group stage, or off: FM's page.", "compsite"),
         new("LeagueTables", "Competition > Stages: the league table as Outlier's, every team in view with its form, expected goals and possession, and the matchday to come and the last one beside it. FM's own drop-downs stay; rounds of ties, groups and FM's other views are FM's. On screens narrower than 21:9, or off: FM's page.", "comptable"),
         new("CompetitionStats", "Competition Analytics: every team of a competition compared and who leads its players, on one page of Outlier's. A tab of the Data Hub, with the competitions your club is in, and in the place of any competition's own Stats. On screens narrower than 21:9, for a competition that has not begun, or off: no such tab, and FM's pages.", "compstats"),   // 0.18
-        new("ContinuePanel", "The pop-up while the game continues as one panel of Outlier's, there whole from the start. Which of the eight it is, from a full screen of the days ahead to one line at the bottom, is chosen with the Layout button on Home ([Layouts] Continue). Off: FM's tiles.", "continue"),   // for 0.18
+        new("ContinuePanel", "The pop-up while the game continues as one panel of Outlier's, there whole from the start. Which of the eight it is, from a full screen of the days ahead to one line at the bottom, is chosen in Preferences > Outlier > Layouts ([Layouts] Continue). Off: FM's tiles.", "continue"),   // for 0.18
         new("ContinueStart", "That pop-up is there from the press of Continue, before FM begins to work, and gives way to the page behind it without a gap. Off: it comes when FM shows its own."),   // after 0.18
         new("ContinueHome", "Back to Home once the game has stopped after a Continue, unless FM asks for something: a match, team selection, a press conference. Off: FM's choice of page."),   // after 0.18
-        new("HomePage", "Portal > Overview in Outlier's layouts, picked with the Layout button on it: your next match across the top, or the news as a front page. On screens narrower than 21:9 FM's tiles with that button. Off: FM's page.", "home"),   // for 0.18
+        new("HomePage", "Portal > Overview in Outlier's layouts, picked in Preferences > Outlier > Layouts: your next match across the top, or the news as a front page. On screens narrower than 21:9 FM's tiles. Off: FM's page.", "home"),   // for 0.18
         new("MatchDayPages", "The screens around a match as Outlier's: the box before you leave for it (with the players who can't play and somebody for each, where there are any), Instant Result, Team News, Team Talk and the tunnel interview. What you press there is pressed on FM's own page behind. On screens narrower than 21:9 where there is no room, or off: FM's.", "matchday"),   // after 0.18
         new("MatchDayCards", "The two line-ups and the league table shown before kick-off as Outlier's cards. A competition with broadcast graphics of its own keeps them. Off: FM's cards.", "matchday"),
         new("MatchScale", "A match's screens at the size of the menus. Off: at the size FM keeps for matches, for which Outlier's own parts of a match are not laid out."),   // 0.21
@@ -189,11 +189,11 @@ internal static class Settings
         ScaleUi.Store = (p, v) => PrefHold.Write(p ? "percentiles" : "attributes", () => { store(p, v); (p ? mineP : mineA).Value = (p ? Scale.Percentiles : Scale.Attributes).Mine; });
         LoadTheme(cfg);
         LoadDisplay(cfg);
-        // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in the Layout panel (Home, top right)
-        ConfigEntry<string> Layout(LayoutRule.Choice c) => cfg.Bind("Layouts", c.Key, c.Words[0], c.About + " Changed in the game with the Layout button on Home.");
+        // For 0.18: which of their layouts Home and the Continue pop-up have, as last picked in Preferences > Outlier > Layouts
+        ConfigEntry<string> Layout(LayoutRule.Choice c) => cfg.Bind("Layouts", c.Key, c.Words[0], c.About + " Changed in the game: Preferences, the Outlier tab, Layouts.");
         var home = Layout(LayoutRule.Home); var proceed = Layout(LayoutRule.Continue);
         Layouts.Home = LayoutRule.Home.Read(home.Value); Layouts.Continue = LayoutRule.Continue.Read(proceed.Value);
-        Layouts.Store = (c, word) => (c == LayoutRule.Home ? home : proceed).Value = word;
+        Layouts.Store = (c, word) => PrefHold.Write("layout " + c.Key, () => (c == LayoutRule.Home ? home : proceed).Value = word);
         // 0.10.1: which Recruitment > Contracts opens on, as last chosen with its chips
         var opens = cfg.Bind("Contracts", "Opens", "timeline",
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");

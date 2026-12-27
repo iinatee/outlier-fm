@@ -291,7 +291,7 @@ internal static class PrefPage
     private static void Draw()
     {
         _drawn = Drawn;
-        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Waiting = Settings.Waiting(); S.Unsaved = PrefHold.Changed(Now, Settings.Saved);
+        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Home = Layouts.Home; S.Continue = Layouts.Continue; S.Waiting = Settings.Waiting(); S.Unsaved = PrefHold.Changed(Now, Settings.Saved);
         _line.style.backgroundColor = Hex(Olr.White);
         _view.Zoom = PrefPlan.Zoom(_w, _h);
         _view.Show(PrefPlan.Make(_w, _h, S));
@@ -374,6 +374,7 @@ internal static class PrefPage
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1] == "custom" ? Theme.Custom(S.Hue).Key : p[1])); if (Theme.CustomOf(Theme.Accent) is >= 0 and var hue) S.Hue = hue; break;
             case "view": S.View = N(1); break;
             case "slot": Slot(N(1), p[2], emptied); break;
+            case "layout": Layouts.Pick(p[1] == "home" ? LayoutRule.Home : LayoutRule.Continue, N(2)); break;
             case "screens": S.Page = PrefPlan.List; break;
             case "screen": Settings.Writes(p[1], !Settings.Reads(p[1])); break;
             case "group": foreach (var (key, _) in Display.Screens[N(1)].Of) Settings.Writes(key, p[2] == "on"); break;
@@ -388,11 +389,12 @@ internal static class PrefPage
     // What the page on show can set, back to how Outlier comes. Saved looks stay.
     private static void Reset()
     {
-        Note("page put back to how Outlier comes: " + S.Page switch { PrefPlan.List => "screens", PrefPlan.Shown => "display", PrefPlan.Rating => "rating colours and limits", _ => "colours" });
+        Note("page put back to how Outlier comes: " + S.Page switch { PrefPlan.List => "screens", PrefPlan.Shown => "display", PrefPlan.Layout => "layouts", PrefPlan.Rating => "rating colours and limits", _ => "colours" });
         switch (S.Page)
         {
             case PrefPlan.List: foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); break;
             case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate, Display.Graphics }) s.Choose(s.First); Keep_(); break;
+            case PrefPlan.Layout: Layouts.Pick(LayoutRule.Home, 0); Layouts.Pick(LayoutRule.Continue, 0); break;
             case PrefPlan.Rating:
                 S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();
                 SaveScales(); break;
@@ -418,12 +420,13 @@ internal static class PrefPage
         "from" => ThemeUi.Screen ? "screen" : "yours", "pitch" => Theme.Pitch, "behind" => Display.Behind.Now,
         "attributes" => Scale.Attributes.Save(), "percentiles" => Scale.Percentiles.Save(),
         "attributes, own" => Scale.Attributes.Mine, "percentiles, own" => Scale.Percentiles.Mine, "limits" => Scale.Attributes.SaveLimits(),
+        "layout, home" => LayoutRule.Home.Words[Layouts.Home], "layout, continue" => LayoutRule.Continue.Words[Layouts.Continue],
         _ => field.StartsWith(Look_, StringComparison.Ordinal) ? Display.Looks[field[^1] - '0'] : Array.Find(Display.All, s => s.Key == field)?.Now ?? "",
     };
 
     // What the tab can change: a look, and what isn't part of one
     private const string Look_ = "look ";
-    private static readonly string[] Kept = Display.Fields.Concat(new[] { "attributes, own", "percentiles, own", "limits" }).Concat(Display.All.Where(s => s != Display.Behind).Select(s => s.Key)).Concat(Enumerable.Range(0, Display.Slots).Select(i => Look_ + i)).ToArray();
+    private static readonly string[] Kept = Display.Fields.Concat(new[] { "attributes, own", "percentiles, own", "limits", "layout, home", "layout, continue" }).Concat(Display.All.Where(s => s != Display.Behind).Select(s => s.Key)).Concat(Enumerable.Range(0, Display.Slots).Select(i => Look_ + i)).ToArray();
 
     private static void Use(Dictionary<string, string> look)
     {
@@ -433,6 +436,8 @@ internal static class PrefPage
         if (look.TryGetValue("attributes, own", out var own)) Scale.Attributes.KeepAs(own);
         if (look.TryGetValue("percentiles, own", out own)) Scale.Percentiles.KeepAs(own);
         if (Has("limits", out var from)) Scale.Attributes.LoadLimits(from);
+        if (Has("layout, home", out var lay)) Layouts.Pick(LayoutRule.Home, LayoutRule.Home.Read(lay));
+        if (Has("layout, continue", out lay)) Layouts.Pick(LayoutRule.Continue, LayoutRule.Continue.Read(lay));
         foreach (var s in Display.All) if (Has(s.Key, out var to)) s.Choose(to);
         if (new[] { "theme", "accent", "bar", "tint", "from", "pitch" }.Any(look.ContainsKey)) ThemeUi.Set(() =>
         {

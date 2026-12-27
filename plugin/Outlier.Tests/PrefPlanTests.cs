@@ -28,7 +28,8 @@ public class PrefPlanTests : IDisposable
         yield return ("display", new() { Page = 2 });
         yield return ("display, some of FM's", new() { Page = 2, Shows = k => k.Length % 2 == 0, Waiting = true });
         yield return ("screens", new() { Page = 3, Shows = k => k.Length % 2 == 0, Waiting = true });
-        for (int i = 0; i < 4; i++) yield return ("not saved " + i, new() { Page = i, Unsaved = true, X = 900, Y = 60 });
+        yield return ("layouts", new() { Page = 4 }); yield return ("layouts, FM's", new() { Page = 4, Home = 5, Continue = 7, Shows = _ => false });
+        for (int i = 0; i < 5; i++) yield return ("not saved " + i, new() { Page = i, Unsaved = true, X = 900, Y = 60 });
     }
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 
@@ -61,11 +62,11 @@ public class PrefPlanTests : IDisposable
     {
         var plain = All(PrefPlan.Make(1320, 651, new())).Where(b => b.Do != null).Select(b => b.Do).ToList();
         Assert.Equal(Theme.All.Select(t => t.Key).Where(t => t != Theme.Choice).OrderBy(t => t), plain.Where(d => d.StartsWith("theme:")).Select(d => d[6..]).OrderBy(t => t));
-        foreach (string d in new[] { "accent:custom", "accent:hue-00", "accent:hue-23", "view:1", "view:2", "view:1:next", "bar:club", "tint:yours", "tint:screen", "pitch:grass", "accent:blue", "behind:fade", "slot:0:save", "page:1", "page:2", "reset" }) Assert.Contains(d, plain);
+        foreach (string d in new[] { "accent:custom", "accent:hue-00", "accent:hue-23", "view:1", "view:2", "view:1:next", "bar:club", "tint:yours", "tint:screen", "pitch:grass", "accent:blue", "behind:fade", "slot:0:save", "page:1", "page:2", "page:4", "reset" }) Assert.Contains(d, plain);
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[012]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
     // Nathan 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
@@ -102,7 +103,7 @@ public class PrefPlanTests : IDisposable
     [Theory] [InlineData(1320, 651)] [InlineData(960, 470)]
     public void Whatever_can_be_clicked_is_explained_at_the_foot(float w, float h)
     {
-        for (int page = 0; page < 4; page++)
+        for (int page = 0; page < 5; page++)
         {
             var s = new PrefPlan.State { Page = page }; var all = PrefPlan.Make(w, h, s); var mute = new List<string>();
             void Look(Bx b, float x, float y)
