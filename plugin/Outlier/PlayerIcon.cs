@@ -116,6 +116,7 @@ internal static class PlayerIcon
     // Data Hub graphs and lists know a player by name and by FM's record of the point (its Player field is the
     // PersonReference FM's own clicks carry). The records are kept by name as the names come in.
     private static readonly Dictionary<string, SI.Bindable.DynamicReference> Records = new();
+    internal static void NewSave() => Records.Clear();
     internal static void Known(string name, SI.Bindable.DynamicReference rec)
     {
         if (string.IsNullOrEmpty(name) || rec == null) return;

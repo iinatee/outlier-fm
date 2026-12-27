@@ -295,6 +295,7 @@ internal static class FixtureStats
         return (parts[0].Substring(0, 1) + "|" + parts[parts.Length - 1]).ToLowerInvariant();
     }
 
+    internal static void NewSave() { ByPlayer.Clear(); _fixSig = null; Fm.Release(ListHandles); }
     private static float[] Lookup(string shown) => ByPlayer.TryGetValue(Key(shown), out var v) ? v : null;
 
     // The player's name as the row shows it: the first text in the row that isn't a number.

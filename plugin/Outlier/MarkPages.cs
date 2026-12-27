@@ -140,7 +140,7 @@ internal static class MarkPages
     {
         if (now - _askedAt < 1f) return;
         _askedAt = now;
-        foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) Mine[name] = Fm.Rewrap(v); else if (name == "opponent") Mine.Remove(name); });
+        foreach (var (name, path) in Ours) Fm.Once(path, v => { if (Kind(v) >= 0) { Mine[name] = Fm.Rewrap(v); if (name is "human" or "team") SaveLoad.Who(name == "human" ? "manager" : name, $"{Kind(v)}:{Index(v)}"); } else if (name == "opponent") Mine.Remove(name); });
     }
 
     private static int Kind(TypedValue v) => ClubAsk.RecordKind(v);

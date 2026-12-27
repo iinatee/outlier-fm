@@ -26,6 +26,7 @@ internal sealed class MatchGoals
     // How often each of yours scored in the last match seen here, by his name: FM's list of a played match says only that he did (0.22.0: "1 goal" on Home, he scored two)
     private static Dictionary<string, int> _by = new();
     internal static int? Of(IReadOnlyCollection<string> scorers, string name) => NowRule.Scored(_by, scorers, name);
+    internal static void NewSave() { _home = _homeShort = _away = _awayShort = ""; _kept = new(); _by = new(); }
     public static void Keep(NowFacts f)
     {
         _by = NowRule.Scorers(f.Of(f.OursHome));

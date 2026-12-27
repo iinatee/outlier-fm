@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Nothing of the last save after loading another (NOT YET SEEN IN GAME)
+
+Nathan on 0.45.1, an Arsenal save loaded 11 s after a match with Roda: "Some serious oddities here." (the Continue panel showed Roda's week) and "Also odd?" (Home fell back to FM's own page).
+
+- **Cause.** FM puts up a loading screen as a match ends too. Every loading screen that closed within 60 s of a match was taken for that one, and nothing was cleared.
+- **The match's own is now told exactly**: the first loading screen that opens as the match ends (`SaveLoadRule`). Any other clears everything, and so does the next close after FM's Load Game screen, also when the save was picked in a match. No new hook.
+- **Another manager or another team clears too**, once the game stands still: a new manager in the same save shows no loading screen. Who you are was already asked for as each page opens (`MarkPages`).
+- **Each part clears by itself** (`SaveLoad`): one that fails no longer keeps the rest from it. Six that had kept something of a save are told now: players found by name for the hover card, average ages, a fixture's figures, the last match's goals, buttons that could not be pressed, questions FM had left open; and the Data Hub's parts kept ready.
+- **Home asks again**, twice at most, before it leaves the page to FM.
+- Log: "saveload:", one line for each save picked and each clearing.
+- Checked without the game: `SaveLoadTests`, among them his load with the log's times, and that every part with a `NewSave` is told.
+
 ## 27 Dec 2026: On to the tactic once it is loaded (NOT YET SEEN IN GAME)
 
 Nathan on 0.45.1, where FM stays on Create New Tactic after a load until Cancel is pressed: "Have it go there automatically when loaded."

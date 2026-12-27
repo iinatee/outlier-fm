@@ -139,7 +139,8 @@ internal static partial class HomeSite
         _stale = true; _staleAt = now;
     }
 
-    public static void NewSave() { Drop(); Watch.Drop(); _known = null; Forget(); }
+    private static int _voids;                         // how often FM said nothing about your team
+    public static void NewSave() { _voids = 0; Drop(); Watch.Drop(); _known = null; Forget(); }
 
     // A Continue went by: what was known is of another day
     public static void Stale() { _known = null; Forget(); _stale = true; _staleAt = Time.realtimeSinceStartup; }
@@ -452,7 +453,13 @@ internal static partial class HomeSite
         if (!on.A.Empty) on.A.Pump(Idle.ForPage());
         Follow(on, now);
         if (on.Nation) { Leave("a nation's team: FM's page shown"); return; }
-        if (on == _r && now - _r.From > TeamBy && !_r.GamesIn && !_r.F.Us.Team.Is) { Leave($"FM said nothing about your team: its page shown (not answered: {_r.A.Missing})"); return; }
+        if (on == _r && now - _r.From > TeamBy && !_r.GamesIn && !_r.F.Us.Team.Is)
+        {
+            // after 0.45.1: asked again, twice at most, and who you are with it, before the page is left to FM (it asked about the last save's club)
+            if (_voids++ < 2) { Note("FM said nothing about your team: asked for again"); ClubOurs.NewSave(); var again = _grid; Drop(); _found = again; _since = now; return; }
+            Leave($"FM said nothing about your team: its page shown (not answered: {_r.A.Missing})"); return;
+        }
+        if (_r.F.Us.Team.Is) _voids = 0;
         More(on, now);
         if (_next is { Final: true }) { _r.End(); _r = _next; _next = null; _built = -1; }
         Paint(now);
