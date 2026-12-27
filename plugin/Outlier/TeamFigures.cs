@@ -246,7 +246,7 @@ internal static class TeamFigures
                 var rs = ring.style; Color pale = new(1, 1, 1, 0.5f);
                 rs.borderTopWidth = rs.borderBottomWidth = rs.borderLeftWidth = rs.borderRightWidth = 1.3128f;
                 rs.borderTopColor = rs.borderBottomColor = rs.borderLeftColor = rs.borderRightColor = pale;
-                Lbl(key, AverageOf(lines[0].Of), 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+                Lbl(key, "Average", 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
             }
         }
         foreach (var (line, of) in lines) Figure(p, line, of, glow);
@@ -278,13 +278,11 @@ internal static class TeamFigures
 
     private static Color Ink(Spoke of) => TeamFiguresRule.Slice(of) is { } p ? Band(p) : Text;
 
-    private static string AverageOf(Spoke of) => of.League ? "League average" : "Average";
-
     private static Tip.Info About(TeamFiguresRule.Line line, Spoke of)
     {
         var ink = Ink(of);
         var i = new Tip.Info { Title = line.Name, Accent = ink }.Row("Yours", TeamFiguresRule.Say(line, of.Value), ink);
-        if (!double.IsNaN(of.Mean)) i.Row(AverageOf(of), TeamFiguresRule.Say(line, of.Mean));
+        if (!double.IsNaN(of.Mean)) i.Row("Average", TeamFiguresRule.Say(line, of.Mean));
         if (of.League) i.Row("League best", TeamFiguresRule.Say(line, of.Less ? of.Low : of.High)).Row("League worst", TeamFiguresRule.Say(line, of.Less ? of.High : of.Low)).Row("League rank", $"{Tip.Ord(of.Rank)} of {of.Of}", ink);
         if (of.Less) i.Note = "Lower is better: a longer slice means a lower figure.";
         return i;

@@ -93,12 +93,12 @@ internal sealed class ClubScaleRule
         return d >= 0.25f ? (2, "Much better than average") : d >= 0.08f ? (1, "Better than average") : d > -0.08f ? (0, "Average") : d > -0.25f ? (-1, "Worse than average") : (-2, "Much worse than average");
     }
 
-    // "Better than the league average in 5 of 8 measures. In the top three for shots / game and pass %."
+    // "Better than average in 5 of 8 measures. In the top three for shots / game and pass %."
     internal static string Summary(IReadOnlyList<Said> all)
     {
         if (all.Count == 0) return "";
         int up = all.Count(s => s.At > s.Mean + 1e-4f);
-        string o = $"Better than the league average in {up} of {all.Count} measures.";
+        string o = $"Better than average in {up} of {all.Count} measures.";
         // three by name; how many more there are is said, so that the three never read as all of them
         string List(List<Said> l) { var n = l.Select(s => s.Name).Take(3).ToList(); if (l.Count > 4) n.Add(l.Count - 3 + " more"); else if (l.Count == 4) n.Add(l[3].Name); return n.Count < 2 ? string.Concat(n) : string.Join(", ", n.Take(n.Count - 1)) + " and " + n[^1]; }
         var top = all.Where(s => s.Rank > 0 && s.Rank <= 3 && s.At > s.Mean).OrderBy(s => s.Rank).ToList();

@@ -62,7 +62,7 @@ internal static class Projection
         // 0.23.1: the size a pizza was drawn at and its tile's then; until which frame its size is compared in each; that it is to be drawn for its size alone
         public float W, H, RoomW, RoomH; public int LookTo; public bool Sized;
         // 0.42: on a player's own page (ManPage): what was read while the player's dot is looked for, since when, when again, whose page that was, their place in FM's list
-        public bool Man; public KeyFindings.Scatter Held; public float AskFrom, TryAt; public int Turn = -1, Me = -1;
+        public bool Man; public KeyFindings.Scatter Held; public float AskFrom, TryAt, StrayAt; public int Turn = -1, Me = -1;
         public VisualElement Part;   // 0.19: the part of the Data Hub it is in
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
@@ -325,10 +325,10 @@ internal static class Projection
     // A scatter on a player's own page: the place of that player's dot in FM's list, -1: not known, or another page's graph
     internal static int MeOf(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && p.Man ? p.Me : -1;
 
-    // Another player stands in the same page (TileRows.Meet): every graph on it is about them now
+    // Another player stands on this page (TileRows.Meet): every graph on it is about them now. A page before it that still stands keeps its own
     internal static void Another()
     {
-        foreach (var p in Charts.Values) if (p.Man) { p.Dirty = true; p.Held = null; p.Me = -1; }
+        foreach (var p in Charts.Values) if (p.Man && ManPage.Here(p.Chart)) { p.Dirty = true; p.Held = null; p.Me = -1; }
     }
 
     // 0.19: is a graph in this part of the page still to be drawn? (TileRows shows it when none is)
@@ -538,6 +538,16 @@ internal static class Projection
                     Reject(kv.Key, p.Chart, ref dead);
                     continue;
                 }
+                // a player's page that isn't the one last met: drawn, it stays as it is; not yet, its player is waited for (else ours are marked)
+                bool stray = p.Man && !ManPage.Here(ch);
+                if (!stray) p.StrayAt = 0f;
+                else if (p.Plot != null) { p.Dirty = false; p.Held = null; continue; }
+                else if (p.StrayAt == 0f || now - p.StrayAt < 1f)
+                {
+                    if (p.StrayAt == 0f) p.StrayAt = now;
+                    p.EarlyAt = now; pending = true;
+                    continue;
+                }
                 // 0.7.69: a graph whose line Captions has not looked for yet (first seen before it was in its tile: the
                 // team pizzas in 0.7.68) is handed over now that it is in its tile
                 if (!Captions.Known(ch)) Captions.Seen(ch, p.Spider != null ? "pizza" : "scatter");
@@ -550,7 +560,7 @@ internal static class Projection
                     p.EarlyAt = now; pending = true;
                     continue;
                 }
-                if (p.Spider != null && p.Man && ManPage.Asking(now))
+                if (p.Spider != null && p.Man && !stray && ManPage.Asking(now))
                 {
                     if (p.Chrome == null) { p.Chrome = InsightPlot.Chrome.OfPizza(ch, tile); p.Chrome?.Hush(); }
                     p.EarlyAt = now; pending = true;
@@ -607,7 +617,7 @@ internal static class Projection
             if (stats != null && ClubScale.Put(stats)) { var (chip, said) = KeyFindings.InWords(stats); words = new() { Chip = chip, Take = said, Score = 0.5f + stats.Average(s => s.T - s.TC) }; }
             p.Chrome ??= InsightPlot.Chrome.OfPizza(ch, tile);
         }
-        else if (p.Man && ManPage.Rank(stats) is { } on)
+        else if (p.Man && ManPage.Here(ch) && ManPage.Rank(stats) is { } on)
         {
             stats = on.Stats;
             words = new() { Chip = on.Chip, Take = on.Said, Score = 0.5f + stats.Where(s => !s.Unranked).Average(s => s.T - s.TC) };
@@ -843,7 +853,7 @@ internal static class Projection
             Hold(p);
             return;
         }
-        if (p.Man)
+        if (p.Man && ManPage.Here(ch))
         {
             float now = Time.realtimeSinceStartup;
             if (p.Turn != ManPage.Turn) { p.Turn = ManPage.Turn; p.AskFrom = now; }

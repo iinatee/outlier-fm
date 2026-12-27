@@ -61,7 +61,7 @@ internal static class SetPieceText
         if (p.Kind != Insight.Kind.Columns || !p.Head.Contains("set piece crosses", StringComparison.Ordinal)) return null;
         string v = Insight.Fmt(o.V, p.Dp), mean = Insight.Fmt(p.Mean, p.Dp);
         string place = level == n ? "level with all clubs" : $"{Rank(o.Rank, level, n)} of the {n}";
-        string start = $"{v}, {place}. League average: {mean}";
+        string start = $"{v}, {place}. Average: {mean}";
         if (p.LowerBetter)
             return new("Expected assists (xA) conceded per 100 set piece crosses. Lower is better.",
                 start + ".", "Chances conceded", v);

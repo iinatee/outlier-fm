@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // A pizza of one player's figures, as FM gives them in Key Findings, on Outlier's own scale: the percentile among the players of the
-// position in the player's league, 50 the middle one (Nathan 22 and 25 Dec 2026). FM's figures are of the league's games, Outlier's of all
+// position in the player's league (Nathan 22 and 25 Dec 2026). FM's figures are of the league's games, Outlier's of all
 // competitions (0.34: no player was ever found by them), so a pizza on this scale shows ours, those the squad table under it has. They are known by name here: which of the
 // league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is FM says (FindingMen); else the one of the squad
 // named in its sentence. Never the one whose figures come closest (0.35: a man of a few minutes was taken for a regular). No Unity or FM types here: it is tested.
@@ -102,13 +102,13 @@ internal static class PeerScaleRule
         return null;
     }
 
-    // A figure's percentile among the peers' rows, and the middle one of theirs. Null: under Guards.TooFewPeers have it, or all the same
-    internal static (int Pct, float Median, int Of)? Place(Of f, float[] own, IReadOnlyList<float[]> peers)
+    // A figure's percentile among the peers' rows, their average and where that stands on the same scale (0 to 1). Null: under Guards.TooFewPeers have it, or all the same
+    internal static (int Pct, float Mean, float MeanAt, int Of)? Place(Of f, float[] own, IReadOnlyList<float[]> peers)
     {
         if (f == null || own == null || peers == null) return null;
         float v = f.Get(own); if (!Known(v)) return null;
         var all = peers.Select(f.Get).Where(Known).OrderBy(x => x).ToList();
         if (all.Count < Guards.TooFewPeers || all[0] == all[^1]) return null;
-        return (Scale.Percentile(all, v, f.Low, 1e-6f), all[all.Count / 2], all.Count);
+        return (Scale.Percentile(all, v, f.Low, 1e-6f), Guards.Mean(all), Guards.MeanAt(all, f.Low), all.Count);
     }
 }

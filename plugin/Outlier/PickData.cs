@@ -187,8 +187,8 @@ internal static class PickData
         var canvas = Canvas(wide, high);
         int peers = League.Peers(t, pool);
         string against = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);
-        Tip.Info Says(int i) => Hover.PctTip(rows[i].Label + (rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? "" : " / 90"), rows[i].V, rows[i].P, against, Guards.Median(League.Spread(t, rows[i].I, pool)));
-        Hover.Pizza(canvas, rows.Select(x => (x.Label, x.P)).ToList(), new Vector2(wide / 2f, high / 2f), r, Keep, Label, Says, Split, letters, new Glow(), _host);
+        Tip.Info Says(int i) => Hover.PctTip(rows[i].Label + (rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? "" : " / 90"), rows[i].V, rows[i].P, against, League.Average(t, rows[i].I, pool));
+        Hover.Pizza(canvas, rows.Select(x => (x.Label, x.P)).ToList(), new Vector2(wide / 2f, high / 2f), r, Keep, Label, Says, Split, letters, new Glow(), _host, avg: rows.Select(x => League.AverageAt(t, x.I, pool)).ToArray());
 
         string among = $"Percentiles among {peers} {Guards.Group(t.Short, peers)}", whole = $"{among}, {pool.League}";
         var foot = KeyFindings.Lbl(_panel, string.IsNullOrEmpty(pool.League) || Sheet.Wide(whole, 11f) > wide ? among : whole, 11f, KeyFindings.Muted);

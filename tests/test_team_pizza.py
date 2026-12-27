@@ -34,8 +34,21 @@ def test_every_team_graph_asks_for_the_scale_and_waits_for_it():
     assert "ClubScale.Hold(null, now) | FindingMen.Hold(now)" in read("KeyFindings.cs")
 
 
-def test_fms_average_is_never_called_the_leagues():
-    for name in ("ReportPlan.cs", "TeamFigures.cs", "FeedbackTactics.cs"):
-        for line in read(name).splitlines():
-            if '"League average"' in line:
-                assert "League ?" in line or ".League)" in line, (name, line)
+def test_every_graph_has_one_average_under_one_name():
+    """Nathan 27 Dec 2026, on 0.42.0: "Can graphs all either use median, or all use mean. Having both and keying it as 'average' is confusing\""""
+    for path in CODE.glob("*.cs"):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            for said in re.findall(r'"(?:[^"\\\\]|\\\\.)*"', line.split(" // ")[0]):
+                assert not re.search(r"\bmedian\b|league average|FM's average|\bmiddle one\b", said, re.I) or line.lstrip().startswith("//"), (path.name, said)
+    hover = read("Hover.cs")
+    assert "* 0.5f, Angle.Degrees(0)" not in hover                    # no ring at half: that was the median
+    for name in ("Hover.cs", "PickData.cs", "InstructionData.cs", "Compare.cs", "RecruitData.cs"):
+        assert "AverageAt(" in read(name), name
+
+
+def test_the_page_before_keeps_its_graphs():
+    """0.42.0: they were marked again for the next player, who isn't in them"""
+    text = read("Projection.cs")
+    assert "if (p.Man && ManPage.Here(p.Chart)) { p.Dirty = true;" in text and "ManPage.Here(ch) && ManPage.Rank(" in text
+    assert "ManPage.On(s.G)" in read("TileRows.cs")
+

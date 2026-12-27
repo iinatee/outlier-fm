@@ -82,12 +82,12 @@ internal static class Guards
     }
 
     // ---- a peer distribution strip (0.8.1, WTS idea 6) ----
-    // Places on a 0..1 strip, better to the right (a lower-is-better measure is turned round): every peer, the
-    // median and the player. The range is the peers' and the player's lowest to highest; all equal = the middle.
+    // Places on a 0..1 strip, better to the right (a lower-is-better measure is turned round): every peer, their
+    // average and the player. The range is the peers' and the player's lowest to highest; all equal = the middle.
     // Returns false (nothing to draw) for fewer than TooFewPeers peers. player is -1 when the value is missing.
-    public static bool Strip(float[] sorted, float value, bool lowerBetter, out float[] peers, out float median, out float player)
+    public static bool Strip(float[] sorted, float value, bool lowerBetter, out float[] peers, out float average, out float player)
     {
-        peers = null; median = player = -1f;
+        peers = null; average = player = -1f;
         if (sorted == null || sorted.Length < TooFewPeers) return false;
         bool has = !float.IsNaN(value) && !float.IsInfinity(value);
         float lo = sorted[0], hi = sorted[sorted.Length - 1];
@@ -101,17 +101,29 @@ internal static class Guards
         }
         peers = new float[sorted.Length];
         for (int i = 0; i < sorted.Length; i++) peers[i] = At(sorted[i]);
-        median = At(Median(sorted));
+        average = At(Mean(sorted));
         if (has) player = At(value);
         return true;
     }
 
-    // The middle value of a sorted array (the mean of the two middle ones for an even count); NaN when empty.
-    public static float Median(float[] sorted)
+    // The one average of every graph, called "Average" (Nathan 27 Dec 2026, on 0.42.0: "Can graphs all either use median, or all use mean.
+    // Having both and keying it as 'average' is confusing"): the mean. NaN when empty.
+    public static float Mean(System.Collections.Generic.IReadOnlyCollection<float> all)
     {
-        if (sorted == null || sorted.Length == 0) return float.NaN;
-        int n = sorted.Length;
-        return n % 2 == 1 ? sorted[n / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2f;
+        if (all == null || all.Count == 0) return float.NaN;
+        double sum = 0; foreach (float x in all) sum += x;
+        return (float)(sum / all.Count);
+    }
+
+    // Where that average stands on a percentile scale, 0 to 1: seldom at the half, as a few high figures pull it up. NaN: no scale to stand on
+    public static float MeanAt(System.Collections.Generic.IReadOnlyCollection<float> all, bool lowerIsBetter)
+    {
+        float mean = Mean(all); if (float.IsNaN(mean) || all.Count < 2) return float.NaN;
+        float near = System.Math.Abs(mean) * 1e-5f + 1e-7f; int below = 0, level = 0;
+        foreach (float x in all) if (System.Math.Abs(x - mean) <= near) level++; else if (x < mean) below++;
+        if (lowerIsBetter) below = all.Count - below - level;
+        double p = (level > 0 ? below + (level - 1) / 2.0 : below - 0.5) / (all.Count - 1);
+        return (float)System.Math.Clamp(p, 0, 1);
     }
 
     // A figure among those of others, for a bar with a line at the average: both as parts of the most anyone has. He may be of another league than they and have more, or not be

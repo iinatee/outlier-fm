@@ -2516,7 +2516,7 @@ internal static class Expand
         else
         {
             var t = Table(left, 14);
-            THead(t, (Marked(1), 0, false), ("VALUE", 70, true), ("AVG", 64, true), ("RANK", 64, true));
+            THead(t, (Marked(1), 0, false), ("VALUE", 70, true), ("AVERAGE", 64, true), ("RANK", 64, true));
             TRow(t, false, (ShortY(sc), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
             TRow(t, false, (ShortX(sc), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
@@ -2561,7 +2561,7 @@ internal static class Expand
             }
             else Spacer(left);
         }
-        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". Dashed lines: league averages.", 12, Muted);
+        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". Dashed lines: averages.", 12, Muted);
         how.style.marginTop = 12;
 
         // 0.9.0: the tile's graph (Insight) first, FM's two measures beside it with every name; one above the other where the
@@ -2605,7 +2605,7 @@ internal static class Expand
         Swatch(legend, Hex(Olr.Mute), "Others", false);
         var dl = new VisualElement(); dl.style.width = 18; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.5f); dl.style.marginLeft = 18; dl.style.marginRight = 7;
         legend.Add(dl);
-        Lbl(legend, "League average", 12, Soft);
+        Lbl(legend, "Average", 12, Soft);
         _canvas = new VisualElement { name = "olr-expand-plot" };
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 10;
@@ -3049,7 +3049,7 @@ internal static class Expand
         var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? _tint.Mark : Hex(Olr.Mute) };
         info.Row(ShortY(sc), $"{Num(best.V.y)}  ·  {Tip.Ord(best.RankY)} of {n}");
         info.Row(ShortX(sc), $"{Num(best.V.x)}  ·  {Tip.Ord(best.RankX)} of {n}");
-        info.Note = $"League average {Num(sc.YM)} and {Num(sc.XM)}";
+        info.Note = $"Average {Num(sc.YM)} and {Num(sc.XM)}";
         return info;
     }
 
@@ -3310,8 +3310,8 @@ internal static class Expand
         Divider(_body, 14);
         var right = Box(_body, "EVERY MEASURE", 720);
         var t = Table(right, 12);
-        if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), ("MEDIAN", 84, true), ("PERCENTILE", 116, true));
-        else THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVG", 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
+        if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), ("AVERAGE", 84, true), ("PERCENTILE", 116, true));
+        else THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVERAGE", 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
         string group = null;
         foreach (var it0 in items)
         {

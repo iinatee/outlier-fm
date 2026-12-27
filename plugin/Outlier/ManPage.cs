@@ -18,6 +18,7 @@ internal static class ManPage
     private const float NameCap = 1f, FigureCap = 1.2f;
 
     private static TypedValue _player;
+    private static IntPtr _grid;                                  // the graphs of the page that player was met on
     private static float[] _values;
     private static OtherLeagues.Whose _whose;
     private static PeerPool _pool;
@@ -33,10 +34,20 @@ internal static class ManPage
     internal static int Turn { get; private set; }               // moves with every player met
 
     internal static bool Grid(VisualElement e) => e != null && e.ClassListContains(Class);
+    internal static bool On(VisualElement grid) => grid != null && grid.Pointer == _grid;
+
+    // Is this one of the graphs of the page last met? The page before it may still stand, with another player's graphs: those keep what they show
+    // (0.42.0: they were gone through again for the new player, who isn't in them, and marked everyone of the club's)
+    internal static bool Here(VisualElement chart)
+    {
+        for (var a = chart?.hierarchy.parent; a != null; a = a.hierarchy.parent) if (Grid(a)) return On(a);
+        return false;
+    }
 
     // From TileRows: another player's graphs, or the same one's on a page opened anew. null: FM doesn't say whose they are
-    internal static void Met(TypedValue player)
+    internal static void Met(TypedValue player, VisualElement grid)
     {
+        _grid = grid?.Pointer ?? IntPtr.Zero;
         Fm.Release(Handles);
         Turn++;
         _player = player; Name = Team = null; _values = null; _whose = null; _pool = null; _pos = null;
@@ -125,6 +136,6 @@ internal static class ManPage
         var on = KeyFindings.OnPeers(stats, _values, _pos, _pool, out _, out _);
         if (on == null) return null;
         var ranked = on.Where(s => !s.Unranked).ToList();
-        return (on, KeyFindings.InWords(ranked).Chip, ManRule.Summary(ranked.ConvertAll(s => (KeyFindings.ShortNice(s).Replace(" \u2193", ""), s.Pct ?? 50))));
+        return (on, KeyFindings.InWords(ranked).Chip, ManRule.Summary(ranked.ConvertAll(s => (KeyFindings.ShortNice(s).Replace(" \u2193", ""), s.Pct ?? 50, s.Better))));
     }
 }

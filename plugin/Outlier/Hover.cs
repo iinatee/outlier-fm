@@ -812,9 +812,9 @@ internal static class Hover
         body.Add(canvas);
         string peerText = Guards.PeerPhrase(peers, t.Short, pool.League, pool.Ours, League.MinMinutes);
         Tip.Info Says(int i) => PctTip(rows[i].Label + " / 90".Substring(rows[i].Label.EndsWith("%") || rows[i].Label == "Clean sheets" ? 5 : 0), rows[i].V, rows[i].P, peerText,
-            Guards.Median(League.Spread(t, rows[i].I, pool)));
+            League.Average(t, rows[i].I, pool));
         var glow = new Glow();
-        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), reach, keep, h > 190 ? 10.5f : 10f, Says, 11f, null, glow, s);      // 0.15: on the profile too "Headers won" ran into "xA"
+        Pizza(canvas, rows.Select(r => (r.Label, r.P)).ToList(), new Vector2(150 * kw, h / 2f), reach, keep, h > 190 ? 10.5f : 10f, Says, 11f, null, glow, s, avg: rows.Select(x => League.AverageAt(t, x.I, pool)).ToArray());      // 0.15: on the profile too "Headers won" ran into "xA"
         yield return true;
 
         int per = Math.Min(Math.Max(7, (int)((h - 22) / 21)), (rows.Count + 1) / 2);
@@ -867,7 +867,7 @@ internal static class Hover
                 ns.unityTextAlign = TextAnchor.MiddleLeft; ns.whiteSpace = WhiteSpace.NoWrap;
                 ns.flexGrow = 1;
                 if (r.W >= 3) ns.color = Text;
-                // 0.8.1 (WTS idea 6): every peer as a dot, the median as a tick, the player in magenta. The name keeps
+                // 0.8.1 (WTS idea 6): every peer as a dot, their average as a tick, the player in magenta. The name keeps
                 // 150 (the longest, "Interceptions / 90", needs about 120) and the strip takes what is left; a row too
                 // narrow for it (a 16:9 profile) draws nothing there.
                 var spread = takeaway || few ? League.Spread(t, r.I, pool) : null;      // the profile's two tables have the room for the names
@@ -881,7 +881,7 @@ internal static class Hover
                     strip.pickingMode = PickingMode.Ignore;
                     tr.Add(strip);
                     DistStrip(strip, dots, med, me, keep);
-                    if (_stripNotes++ < 2) Note2($"hover: peer strips in the data rows ({dots.Length} {t.Short} peers for {League.Measures[r.I].Label}, median at {med:0.00}, player at {me:0.00} of the strip)");
+                    if (_stripNotes++ < 2) Note2($"hover: peer strips in the data rows ({dots.Length} {t.Short} peers for {League.Measures[r.I].Label}, average at {med:0.00}, player at {me:0.00} of the strip)");
                 }
                 else if (few)
                 {
@@ -921,8 +921,8 @@ internal static class Hover
     private static int _stripNotes, _takeNotes;
 
     // One row's peer strip (Guards.Strip places, 0..1 with better to the right): a faint line, the stretch between the
-    // median and the player tinted in the scale's good (better than the median) or low (worse), the peers as small slate dots, the
-    // median as a tick and the player as a white dot. Under 40 units wide it draws nothing.
+    // average and the player tinted in the scale's good (better than the average) or low (worse), the peers as small slate dots, the
+    // average as a tick and the player as a white dot. Under 40 units wide it draws nothing.
     private static void DistStrip(VisualElement e, float[] dots, float med, float me, List<object> keep)
     {
         var dot = new Color(0.541f, 0.584f, 0.647f, 0.6f);      // #8A95A5
@@ -975,7 +975,7 @@ internal static class Hover
 
     // wide: how wide a name is as FM draws it, where that was measured; else it is estimated, on the wide side
     internal static void Pizza(VisualElement canvas, List<(string Label, int? P)> slices, Vector2 c, float R, List<object> keep = null, float labelSize = 10f, Func<int, Tip.Info> tip = null, float split = 0f, Func<string, float> wide = null,
-        Glow glow = null, VisualElement panel = null, string[] keys = null, float[] avg = null, uint[] ink = null)      // avg: each slice's own average, 0 to 1, in place of the ring at half; ink: colours of another scale (attributes)
+        Glow glow = null, VisualElement panel = null, string[] keys = null, float[] avg = null, uint[] ink = null)      // avg: where each slice's average stands, 0 to 1 (no other white line: the one at half was the median); ink: colours of another scale (attributes)
     {
         int n = slices.Count;
         if (n == 0) return;
@@ -1015,14 +1015,6 @@ internal static class Hover
                     p.strokeColor = new Color(1, 1, 1, 0.92f); p.lineWidth = 1.5f;
                     p.BeginPath(); p.Arc(c, r0 + (R - r0) * avg[i], Angle.Degrees(a0), Angle.Degrees(a1)); p.Stroke();
                 }
-                if (avg == null)
-                {
-                    p.strokeColor = new Color(1, 1, 1, 0.35f);
-                    p.lineWidth = 1;
-                    p.BeginPath();
-                    p.Arc(c, r0 + (R - r0) * 0.5f, Angle.Degrees(0), Angle.Degrees(360));
-                    p.Stroke();
-                }
                 p.fillColor = Deep;
                 p.BeginPath();
                 p.Arc(c, r0, Angle.Degrees(0), Angle.Degrees(360));
@@ -1060,13 +1052,13 @@ internal static class Hover
     }
 
     // Hover tip for a percentile slice: the measure, the player's value and percentile among the peers.
-    internal static Tip.Info PctTip(string label, float? value, int? p, string peers, float median = float.NaN)
+    internal static Tip.Info PctTip(string label, float? value, int? p, string peers, float average = float.NaN)
     {
         var info = new Tip.Info { Title = label, Accent = p == null ? Hex(Olr.Edge) : Band(p.Value) };
         var col = p == null ? Text : Band(p.Value);
         if (value.HasValue) info.Row("Value", float.IsNaN(value.Value) || float.IsInfinity(value.Value) ? "-" : Num(value.Value), col);
         info.Row("Percentile", p == null ? "-" : Tip.Ord(p.Value) + " percentile", col);
-        if (!float.IsNaN(median)) info.Row("Peer median", Num(median));
+        if (!float.IsNaN(average)) info.Row("Average", Num(average));
         if (!string.IsNullOrEmpty(peers)) info.Note = "Against " + peers;
         return info;
     }
