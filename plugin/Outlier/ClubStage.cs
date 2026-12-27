@@ -21,7 +21,9 @@ internal sealed class ClubStage
     private bool _away;                     // FM's page is shown, asked for
     public VisualElement Card, Host, Found;  // Found: the part of FM's page it was known by
     public ClubView View;
-    public float W, H;
+    public float W, H;                       // the room the page is laid out in
+    private float _k = 1;                    // and how much smaller it is drawn (PageScale)
+    public float K { get => _k; set { _k = value; if (View != null) View.Small = value; } }
     public bool Home;                        // Club > Overview, your own club's
 
     public ClubStage(string name, string part, Action<string> clicked) { _name = name; _part = part; _clicked = clicked; }
@@ -73,7 +75,18 @@ internal sealed class ClubStage
         return !float.IsNaN(w) && !float.IsNaN(h) && w > 100 && h > 100;
     }
 
-    public bool Mount(VisualElement found, VisualElement card, float w, float h)
+    // The room a page is laid out in that needs minW by minH: FM's own, or as much more as it is then drawn smaller by k. Where even that is too
+    // little, FM's room as it is, which the page's own Fits refuses
+    internal static bool Room(VisualElement card, float minW, float minH, out float w, out float h, out float k)
+    {
+        k = 1; if (!Size(card, out w, out h)) return false;
+        PageScale.Fit(w, h, minW, minH, out w, out h, out k); return true;
+    }
+
+    // Another room than the page is laid out in?
+    internal bool Other(float w, float h, float k, float by) => Math.Abs(w - W) > by || Math.Abs(h - H) > by || Math.Abs(k - _k) > 0.002f;
+
+    public bool Mount(VisualElement found, VisualElement card, float w, float h, float k)
     {
         BlackBox.Made(_part);
         Leave();
@@ -86,7 +99,7 @@ internal sealed class ClubStage
         var s = Host.style;
         s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
         s.backgroundColor = Hex(Olr.Deep);
-        View = new ClubView(_name + "-view", _part, _clicked);
+        View = new ClubView(_name + "-view", _part, _clicked); K = k;
         Host.Add(View.Root); ThemeUi.Page(Host);
         Into(card, Host);
         ShowFm(false);

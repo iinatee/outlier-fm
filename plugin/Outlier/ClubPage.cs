@@ -232,13 +232,13 @@ internal static class ClubPage
         if (_found.panel == null) { if (now - _openedAt > 2f) Drop(); return; }
         var card = ClubStage.CardOf(_found);
         if (card == null) { Drop(); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) Drop(); return; }
+        if (!ClubStage.Room(card, ClubPlan.MinW, ClubPlan.MinH, out float w, out float h, out float k)) { if (now - _openedAt > 3f) Drop(); return; }
         if (!ClubPlan.Fits(w, h)) { LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown with the squad data", true); return; }
         var club = _homeFound ? ClubOurs.Club ?? HomeClub() : Fm.Rewrap(Fm.Context(_found, "club", out _));
         if (club?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no club behind the page: FM's shown", false); return; }
         var found = _found;
         Stage.Leave(); Stage.Home = _homeFound;
-        if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is", true); return; }
+        if (!Stage.Mount(found, card, w, h, k)) { LeaveToFm("FM's page is not made as expected: left as it is", true); return; }
         _found = null;
         Begin(club, now);
         Live(now);
@@ -293,10 +293,10 @@ internal static class ClubPage
         if (!Stage.Away && (!_shown || now >= _sizeAt))
         {
             _sizeAt = now + 0.1f;
-            if (ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
+            if (ClubStage.Room(Stage.Card, ClubPlan.MinW, ClubPlan.MinH, out float w, out float h, out float k) && Stage.Other(w, h, k, 2))
             {
                 if (!ClubPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown", true); return; }
-                Stage.W = w; Stage.H = h; _r.Built = -1;
+                Stage.W = w; Stage.H = h; Stage.K = k; _r.Built = -1;
             }
         }
         Again(_r, now);
