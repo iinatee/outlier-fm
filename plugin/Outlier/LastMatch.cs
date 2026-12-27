@@ -533,7 +533,7 @@ internal static class LastMatch
         if (g.Kind == "zones") return "Share of play in each third";
         if (g.Kind == "heat") return "";
         string all = g.Fm == null ? "" : Dump.Plain(g.Fm.text ?? "");
-        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * 2f / 7.4f), g.Kind == "pass" ? 2 : 0);
+        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * (g.Foot.layout.height > 50f ? 3f : 2f) / 7.4f), g.Kind == "pass" ? 2 : 0);
     }
 
     private static void Say(G g, string words)

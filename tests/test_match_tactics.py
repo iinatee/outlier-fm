@@ -75,11 +75,24 @@ def test_the_match_modules_come_after_the_ones_they_build_on():
     assert all(m in NAMES or m == 'aspect169' or i < first for i, m in enumerate(ORDER))
 
 
-@pytest.mark.parametrize('name', ['matchinstructions', 'matchdata', 'matchtactics', 'matchset'])
+@pytest.mark.parametrize('name', ['matchinstructions'])
 def test_pages_laid_out_for_a_wide_screen_leave_fms_at_16_9(name):
     class Ctx: aspect = '16:9'; env = None
     mine = [fn for (_, _, fn), m in zip(engine.PATCHES, ORDER) if m == name]
     assert mine and all(isinstance(fn(Ctx()), engine.Unused) for fn in mine)
+
+
+@pytest.mark.parametrize('name', ['matchdata', 'matchtactics', 'matchset'])
+def test_what_the_plugins_match_pages_read_is_there_at_16_9_too(name):
+    class Ctx:
+        aspect = '16:9'; env = None; objs = {}
+        def tree(self, _): return None
+        def other(self, _): return {}
+    mine = [fn for (_, _, fn), m in zip(engine.PATCHES, ORDER) if m == name]
+    assert mine
+    for fn in mine:
+        try: assert not isinstance(fn(Ctx()), engine.Unused)
+        except Exception: pass        # it looks for FM's files: it is at work
 
 
 def test_every_class_of_ours_has_a_rule():

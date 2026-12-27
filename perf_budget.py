@@ -83,6 +83,10 @@ BUDGET = {
                                       # 0.33: 383, of which 96 are the boxes of FM's Preferences, made only while that window is open)
 }
 
+# What the 16:9 skin may have beyond that: the page list as a strip of icons that opens (skin/variants/16x9/styles/navigation.add.uss, 27 Dec 2026), all
+# of it by classes and ids that only the list and the top bar have
+MORE_169 = {'sheet_bytes_total': 1_300, 'selectors_total': 19}
+
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 
@@ -192,8 +196,8 @@ def measure_skin(skin):
     return m
 
 
-def check_skin(skin):
-    b, m, fails = BUDGET, measure_skin(skin), []
+def check_skin(skin, more=None):
+    b, m, fails = {k: v + (more or {}).get(k, 0) for k, v in BUDGET.items()}, measure_skin(skin), []
     total = sum(m['sheets'].values())
     if total > b['sheet_bytes_total']: fails.append(f'style sheets total {total} bytes, budget {b["sheet_bytes_total"]}')
     for k, v in m['sheets'].items():

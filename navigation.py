@@ -291,7 +291,6 @@ def shared(pages):
 
 @patch(GLOBAL_NAV, 'Navigation: 19 main pages on one level, the others as their tabs (club managers)')
 def page_groups(ctx):
-    if ctx.aspect != '21:9': return Unused('FM\'s own page groups at 16:9 (no room for the list beside FM\'s 20 columns of tiles)')
     objs = ctx.objs
     try: _bars(ctx.other(GAMEWORLD))
     except LookupError as e: print(f'SKIP: page groups: no list to show them in: {e}'); return None
@@ -485,7 +484,6 @@ def _bookmarks(b):
 
 @patch(GAMEWORLD, "Navigation: the main pages in a list down the left, the page's name and tabs in one top bar")
 def side_list(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     try: pages, _ = full_plan(ctx.other(GLOBAL_NAV)); b = _bars(ctx.objs)
     except LookupError as e: print(f'SKIP: side list: {e}'); return None
     m, p, s, o = (b[n] for n in (MB, PB, SB, OB)); group = b['group']
@@ -503,10 +501,11 @@ def side_list(ctx):
     gone = old + [x['m_SerializedData']['rid'] for k in old for x in m.refs[k]['data']['m_SerializedDataOverride']]
     if not drop_records(m, gone): print("SKIP: side list: FM's six buttons are still in use"); return None
 
+    # At 16:9 the list is a strip of icons that opens over the page (olr-rail-slim: RailFold.cs and skin/variants/16x9; Nathan, 27 Dec 22:19)
     # the bars change places; the badge has the club's name beside it. Back and forward come first, then the badge, as in FM (Nathan,
     # 23 Dec 17:12, on 0.16.0: "Switch club and navigation icons"; the badge stood first until then)
     _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
-    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
+    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail'] if ctx.aspect == '21:9' else ['olr-rail', 'olr-rail-slim']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
     p.refs[b['right']]['data']['m_RuleIndex'] = -1
     p.add_class(b['crest'], 'olr-crest')
     club = p.refs[b['badge']]['data']['m_Parent']['rid']; p.add_class(club, 'olr-crest-club')
@@ -526,7 +525,6 @@ def tab_line(ctx):
     which each kind of tab has (plain, with a menu, on a phone). A plain tab keeps the strip beside its row of words; it goes
     inside, as in the others, so that one rule places all three.
     23 Dec 18:32, "A: tabs stand on the club line": the tab is a field as high as the bar, the line lies on the club's strip"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree('SecondaryTabButton')
     if not t: print('SKIP: SecondaryTabButton not found'); return None
     kind = lambda r: t.refs[r]['data'].get('m_FullTypeName', '').rsplit('.', 1)[-1]
@@ -569,7 +567,6 @@ def page_heading(ctx):
     smaller than the tabs beside it, and stands alone since the tabs that repeat a page are off. It has FM's own largest heading
     now, on every page of the list, with tabs or without, so that it doesn't change size from page to page. A player's, club's or
     competition's page keeps the small name: it has a header of its own with the name in it"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree(SB)
     names = [r for r in (t.named('MainTabText') if t else []) if 'thematic-xs' in t.refs[r]['data']['m_Classes']]
     if not names: print("SKIP: page heading: the page's name was not found"); return None
@@ -583,7 +580,6 @@ def one_name_panel(ctx):
     length." The panel was as wide as the name, so FM's arrows (the next or previous player) and the tabs stood elsewhere after each
     press. The row has the width now (.olr-nav-who, navigation.uss), on every page with these arrows whose name they change; the name
     takes what its picture and the arrows leave of it (FM's own class), so the arrows are always at the panel's end"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree(SB); switch = t.named('ViewedEntityTypeSwitch') if t else []
     if len(switch) != 1: print(f'SKIP: name panel: {len(switch)} of them'); return None
     called = lambda r: (t.sd(t.refs[r]) or {'data': {}})['data'].get('name') or ''
@@ -607,7 +603,6 @@ def large_arrows(ctx):
     27 Dec 15:55, on 0.44: "Tidier please." FM's lighter ground, on two halves of the panel, stood there as two boxes against the open
     tab, each with a small mark lost in it. There is no ground now, and the marks are a pair in the panel's middle, 15 from one to
     the other, whatever is pressed around them. Under the mouse a mark is lit, on a field of its own size (.olr-flick, navigation.uss)"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     from pitch import Inline                                                     # here: patches run in the order their files are read
     bar, flick = ctx.tree(SB), ctx.tree('OverviewQuickFlick')
     if not bar or not flick: print('SKIP: large arrows: a template is missing'); return None
@@ -637,7 +632,6 @@ def news_home(ctx):
     """the page said "News Home" with a picture right under the top bar's "News". That line goes, and the header is as much lower
     (.olr-news-home, navigation.uss), so the stories and the league tables get its room. For You, Around The World and the hubs keep
     their own titles: there the top bar says "News" still"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     head, page = ctx.tree('NewsHomeSiteHeader'), ctx.tree('NewsHomeSite')
     if not head or not page: print('SKIP: News Home not found'); return None
     row, root = head.named('Header'), page.named('BindingRoot')
@@ -682,7 +676,6 @@ def page_icons(ctx):
     """one element before the button's words; navigation.uss gives each page its picture (tools/nav-icons). Nathan, 23 Dec 00:28,
     on the tidied list's drawing: "With icons". MenuBar calls its button navigation-tab-portal-default, but the GUID beside that
     name is this template's (only MenuBar uses it)"""
-    if ctx.aspect != '21:9': return Unused("FM's own bars at 16:9")
     t = ctx.tree(PAGE_BUTTON); frame = t.named('MainFrame') if t else []
     if len(frame) != 1: print('SKIP: page icons: the button has changed', len(frame)); return None
     icon, _sd = t.add_ve(frame[0], ['olr-ico'], '', 1763400401)

@@ -77,7 +77,9 @@ POP = (14, 6)                                                                   
 
 
 @patch(TILE_LAYOUTS, "First contacts pop-up: as wide and as low as what is in it")
-def contacts_size(ctx): return _sized(ctx, 'FirstContactZoneMapCardGridComposition', 'FirstContactZoneMapBlockDescription', POP)
+def contacts_size(ctx):
+    if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
+    return _sized(ctx, 'FirstContactZoneMapCardGridComposition', 'FirstContactZoneMapBlockDescription', POP)
 
 
 @patch(GLOBAL, 'First contacts pop-up: the words and the penalty area, on one surface')

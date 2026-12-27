@@ -21,13 +21,14 @@ const ICONS = {
   club: '<path d="M8 1.9l5.3 1.7v4.2c0 3-2 5.2-5.3 6.4C4.7 13 2.7 10.8 2.7 7.8V3.6zM8 1.9v12.3"/>',
   finances: '<rect x="1.8" y="4" width="12.4" height="8" rx="1.2"/><circle cx="8" cy="8" r="1.9"/><path d="M4 8h.1M12 8h.1"/>',
   staff: '<circle cx="6" cy="5.2" r="2.4"/><path d="M1.8 13.3c0-2.7 1.6-4.2 4.2-4.2s4.2 1.5 4.2 4.2M10.3 3a2.4 2.4 0 010 4.5M11.8 9.5c1.5.6 2.4 1.9 2.4 3.8"/>',
+  bookmarks: '<path d="M4.2 2.2h7.6v11.6L8 10.9l-3.8 2.9z"/>',       // 16:9 only: the bookmarks in the strip of icons
   career: '<rect x="2" y="5" width="12" height="8.5" rx="1.2"/><path d="M5.7 5V2.9h4.6V5M2 8.7h12M8 7.9v1.7"/>',
 };
 (async () => {
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 48, height: 48 } });
   for (const [name, d] of Object.entries(ICONS)) {
     await p.setContent(`<body style="margin:0"><svg style="display:block" width="48" height="48" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`);
-    await p.screenshot({ path: path.join(__dirname, `../../skin/outlier/assets/olr-nav-${name}.png`), omitBackground: true });
+    await p.screenshot({ path: path.join(__dirname, `../../skin/${name === 'bookmarks' ? 'variants/16x9' : 'outlier'}/assets/olr-nav-${name}.png`), omitBackground: true });
   }
   await b.close();
 })();

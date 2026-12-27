@@ -43,6 +43,29 @@ def test_released_shapes():
     assert set(V.RELEASED) <= set(V.ASPECTS) and '21:9' in V.RELEASED
 
 
+def test_what_a_shape_adds_to_a_sheet_comes_after_its_edits(tmp_path, monkeypatch):
+    base = _skin(tmp_path, '.x { width: 1px; }\n'); over = tmp_path / 'skin' / 'variants' / '16x9'; (over / 'styles').mkdir()
+    (over / 'styles' / 'a.add.uss').write_bytes(b'.x { height: 2px; }\n')
+    monkeypatch.setattr(V, 'USS_EDITS', {'16:9': [('styles/a.uss', '.x', {'width': '3px'})]})
+    got = V.skin(str(base), '16:9')
+    assert got['styles/a.uss'] == b'.x { width: 3px; }\n.x { height: 2px; }\n' and 'styles/a.add.uss' not in got
+    (over / 'styles' / 'b.add.uss').write_bytes(b'')
+    with pytest.raises(ValueError): V.skin(str(base), '16:9')
+
+
+def test_twenty_columns_of_tiles_stand_beside_the_strip():
+    """FM: columns = floor((page - 24 + 16) / 82.03); a page has 12 free at each side. The numbers of RailFoldRule.cs are the sheet's"""
+    import re
+    css = V.skin(SKIN, '16:9')['styles/navigation.uss'].decode(); num = lambda sel, prop: float(re.findall(re.escape(sel) + r' \{[^}]*?\b' + prop + r': (-?\d+)px', css)[-1])
+    page = '.olr-railed .main-menu-layer-body.main-menu-layer-body'; left, right = num(page, 'left'), num(page, 'right'); wide = 1680 - left - right
+    assert int((wide - 24 + 16) / 82.03) == 20
+    strip = num('.olr-rail-slim', 'width'); assert left + 12 >= strip + 4 and right + 12 >= 4                      # free of the strip and of the edge
+    rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'RailFoldRule.cs'), encoding='utf-8').read()
+    assert f'Strip = {strip:g}f, List = {num(".olr-rail-open", "width"):g}f' in rule
+    icon = float(re.search(r'\.olr-rail \.olr-nav-main \{[^}]*padding: 0 \d+px 0 (\d+)px', css).group(1)) + 3
+    assert abs(icon + 8 - (strip - 1) / 2) <= 1 and icon + 16 + num('.olr-rail .olr-ico', 'margin-right') >= strip   # the icon in its middle, the name past its edge
+
+
 def test_unknown_aspect_raises():
     with pytest.raises(ValueError):
         V.skin(SKIN, '4:3')
@@ -120,7 +143,7 @@ def _materialise(tmp_path, aspect):
 
 def test_16x9_skin_within_budget(tmp_path):
     import perf_budget as pb
-    _, fails = pb.check_skin(str(_materialise(tmp_path, '16:9')))
+    _, fails = pb.check_skin(str(_materialise(tmp_path, '16:9')), pb.MORE_169)
     assert fails == []
 
 
