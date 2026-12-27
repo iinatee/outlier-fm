@@ -295,6 +295,15 @@ internal static class NowRule
     // The passing map: whether FM is to be asked (again) who stands there. there: it has a record of him; asked: when it was asked last, -1 never
     internal static bool AskWho(bool there, int no, float asked, float now) => there && no < 1 && (asked < 0 || now - asked > 5f);
 
+    // Whether FM has put the men of its passing map where they belong: until it has laid the map out they lie on one spot, some or all of them. Nobody's average is the very
+    // corner of the pitch, and no three have the same
+    internal static bool Placed(List<NowNode> l)
+    {
+        const float same = 0.005f; bool End(float v) => v <= 0.001f || v >= 0.999f;
+        foreach (var a in l) if (End(a.X) && End(a.Y) || l.Count(b => Math.Abs(a.X - b.X) < same && Math.Abs(a.Y - b.Y) < same) > 2) return false;
+        return true;
+    }
+
     // The men of a passing map laid out with their attack to the right: turned by quarters until the goalkeeper (his place in the list, -1 where
     // he isn't known) stands at the left end. Turning keeps left and right as they are. upright: FM's pitch stands, for a map without him
     internal static void Lie(List<NowNode> l, int keeper, bool upright)

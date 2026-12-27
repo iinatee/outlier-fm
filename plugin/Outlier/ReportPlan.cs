@@ -226,10 +226,18 @@ internal static class ReportPlan
 
     // "Nahuel L\u00f3pez out (foot stress fracture)", "Elmo van de Beld doubtful (partially torn groin)"; "7 Players Suspended" with their names in the hint
     private static readonly Regex Who = new(@"^(?<who>\S.*?)\s+(?:is\s+)?(?<how>out|doubtful|a doubt|injured|suspended|unavailable|ill)\s*(?:\((?<why>[^()]*)\))?\.?$", RegexOptions.IgnoreCase);
+    // FM's line where it has none, "No team news": it stood on Home behind a red cross as if it were a player (0.46.1)
+    private static readonly Regex Nothing = new(@"^no\s+(?:team\s+)?news\b[^()]*$", RegexOptions.IgnoreCase);
+    // The injured whom the team news leaves out: FM's news for a match is silent about one who may be back for it, and the Continue panel lists them.
+    // The news may have a shorter name than the list, or several players on one line with their names in its hint ("3 Players Injured")
+    internal static void Add(List<Absent> news, IEnumerable<Absent> hurt)
+    {
+        foreach (var h in hurt) if (h.Name != "" && !news.Any(n => n.Name == h.Name || h.Name.EndsWith(" " + n.Name, StringComparison.Ordinal) || n.Name.EndsWith(" " + h.Name, StringComparison.Ordinal) || n.State == 0 && n.More.Contains(h.Name, StringComparison.Ordinal))) news.Add(h);
+    }
     internal static Absent Read(string text, string hint)
     {
         text = (text ?? "").Trim(); hint = (hint ?? "").Trim();
-        if (text == "") return null;
+        if (text == "" || Nothing.IsMatch(text)) return null;
         var m = Who.Match(text);
         // a number of players is not a name
         if (!m.Success || char.IsDigit(text[0])) return new Absent { Name = text, More = hint == text ? "" : hint };
