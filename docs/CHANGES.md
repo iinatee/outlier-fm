@@ -10,6 +10,17 @@ Seen in the 0.46.1 run: Career > Actions > Go On Holiday turned the page's name,
 - **Now** the window belongs to no page of the list (`navigation.py`, `LEFT_OUT`), and FM is told to leave the name, the tabs and the list alone while it is up, by a switch every panel of FM's has and sixteen use (`DoNotUpdateTabSelections`; `TabLists.Begins`, on a hook that was there). The same from Fixtures, or any other page.
 - Checked without the game: FM's own code for the lookup, and the patched page map beside FM's: this window is the only one of its 175 entries that changes. Log: "tabs: #GoOnHolidayCard is a window". No new hooks.
 
+## 27 Dec 2026: On to the loaded tactic, asked of FM anew (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.46.1: the third tactic loaded, the window's opening and closing in the log, and the page stayed. Neither the count nor the press was heard.
+
+- **Cause.** FM works a figure out as an ask for it is opened, and gives the old one while anybody has it open. That was known from the figures of a match and the unread messages (`MatchBeat`, `Mail`), and `TacticLoaded` kept its asks open all the same, in 0.46.0 and 0.46.1. So it could not hear of the new tactic.
+- **FM is asked as its window opens and again once it has gone**, each time anew, with nothing held in between (`Pulse`, as in a match): how many tactics, which of the three places are taken, their names, which is in use. What is new against before is a loaded tactic; the page is left 0.3 s later. The names are asked for because no part of FM's page has those open; they are compared, never logged.
+- The cross and Escape change none of them, so the page stays. A page is never left for a club that has no tactic.
+- **The press stays as the second way**, 1.5 s after the window closed. Why 0.46.1 didn't hear it is not known: an error there was swallowed. Now each press in the window is logged with the element under it, whether Load Tactic was found, where, and whether it could be pressed.
+- Log: "tacticsetup:" what FM said before and after, the seconds, what was new, how the page was left.
+- No template, no hook, no style: only the DLL. Checked without the game: `TacticLoadedTests`, `test_no_figure_of_the_clubs_tactics_is_kept_open`.
+
 ## 27 Dec 2026: Club > Team Data without scores right after a load; Key people's names (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.46.0 in the save "Outlier Showcase": every row of Team Data without Score, Best measure and Pct. for as long as the page was open, and Key Findings without its players on the first visit. Nathan: "Obviously if you notice any other issues, please note and fix them too."
@@ -46,6 +57,15 @@ Seen in the run of 0.45.1. Nathan: "Obviously if you notice any other issues, pl
 - **Team Selection: "Effectiveness" is whole** over its column (71 wide, 66 before). The name gives the 5, no column is lost.
 - Cause of the first three: the drawings had been tried with short made-up words ("Fired up"). They are tried with FM's own now (`MatchDays.Heard`, `Wordy`), and those showed the faults before the change.
 - No hook, no style. Checked without the game: `MatchDayPlanTests`, `test_every_heading_is_whole`.
+
+## 27 Dec 2026: Home is of the day a holiday ends on (NOT YET SEEN IN GAME)
+
+The runner on 0.46.1: after a holiday of seven days Home stood on the Tuesday of it until it was left and opened again.
+
+- **Cause.** That the game goes on was told once, as FM's Continue card came up. Home waits 20 s at most for the card to go, so on a long holiday it was read in the middle of it and never again.
+- **The game's own date is kept in sight now** (`DateRule`, `DayWatch`; asked for every 5 s and as the card goes). Home read on another date is read again once the date has stood still for a second, or for five with FM's card still up.
+- **Days that go by without FM's card** have every part told once more, not only Home.
+- Log: "home: it was read on another day", "daywatch:". Checked without the game: `DateRuleTests`.
 
 ## 27 Dec 2026: Nothing of the last save after loading another (NOT YET SEEN IN GAME)
 
@@ -1327,3 +1347,4 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | Pictures, and how long they are out, for the unavailable players on the Continue pop-up (grey heads in the run of 0.45.1, 27 Dec 2026). NOT YET SEEN IN GAME. A row of FM's `CurrentInjuryList` is the player, not the injury: asked for its Player and InjuryDuration it never answered, and the name alone brings no picture. Home and the match pages read that list the same way: Home's "Out 3 weeks" on an injured leader and the names on the match pages where FM has no team news | `ClubAsk.cs` (Injured), `ContinueCard.cs`, `ContinuePlan.cs` (Away), `HomeSite.cs`, `MatchDay.cs` | `ContinuePlanTests`, `tests/test_injuries.py` |
 | On a team or player graph opened large, a slice's hover stands in the empty room under the table at its own side, or under the other table where that has no room, before it goes to the top of the page (run of 0.46.0, 27 Dec 2026: a left slice's stood over the top bar). NOT YET SEEN IN GAME | `Glow.cs` (Spare), `KeyFindings.cs` (PizzaWithLabels), `Expand.cs` | `TipRuleTests` |
 | A slice of the pizza on the player card in a match has the same hover as its row in the comparison: value, median, mean, rank (run of 0.46.0, 27 Dec 2026: the row lit up and no box came). NOT YET SEEN IN GAME | `MatchGridMan.cs` (Pie) | `MatchGridTests` |
+| An injured player among Your players on Home says how long they are out, in every layout (the run of 0.46.1, 27 Dec 2026: Reyna, injured, said nothing). NOT YET SEEN IN GAME. The layouts with one large player and rows had it only in a hover over the large player, which also covered the name and its icon; now it is in red beside what the player leads in, "Injured" where the time doesn't fit or FM gives none, the hover on those words alone. The log line "home: all in" counts the injured, those with a time and the leaders among them | `HomePlan.cs` (Players, OutFor), `HomeSite.cs` | `HomePlanTests` |

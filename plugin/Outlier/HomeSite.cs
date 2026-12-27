@@ -37,6 +37,7 @@ internal static partial class HomeSite
         public readonly HomeFacts F = new();
         public readonly ClubAsk A = new(Part);
         public float From;
+        public string Day = "";                        // the date it was read on, in FM's own words
         public bool ChancesDone, Final, Nation, GamesIn, DayIn, OppAsked, Extra, WheelIn, WheelAsked, NamesAsked, Waits;
         public readonly List<Game> Games = new(), Theirs = new();
         public Game Met;
@@ -139,8 +140,10 @@ internal static partial class HomeSite
         _stale = true; _staleAt = now;
     }
 
+    private static string _redone = "";                // the date of a reading that was found old: once for each
+    private static int _olds;
     private static int _voids;                         // how often FM said nothing about your team
-    public static void NewSave() { _voids = 0; Drop(); Watch.Drop(); _known = null; Forget(); }
+    public static void NewSave() { _voids = 0; _redone = ""; Drop(); Watch.Drop(); _known = null; Forget(); }
 
     // A Continue went by: what was known is of another day
     public static void Stale() { _known = null; Forget(); _stale = true; _staleAt = Time.realtimeSinceStartup; }
@@ -428,6 +431,12 @@ internal static partial class HomeSite
             return;
         }
         if (_goneAt >= 0) { _goneAt = -1f; _look = 0; _since = now; _stale = true; _staleAt = 0; }
+        // after 0.46.1: read while a holiday went on, and the game stands on another day by now
+        if (!_stale && _r != null && ClubStage.Showing(_host) && (_next ?? _r) is { Day: var day } && day != _redone && DayWatch.Old(day, now))
+        {
+            _redone = day; _known = null; _stale = true; _staleAt = -100f;
+            if (_olds++ < 12) Note($"it was read on another day ({day}; now {DayWatch.Date}): read again");
+        }
         // told as the Continue card comes up: read once it is down, with the day over
         if (_stale && _r != null && now - _staleAt > 1f && (!ProcTime.Up || ContinueCard.Homing || now - _staleAt > 20f) && ClubStage.Showing(_host)) { _stale = false; _next?.End(); Forget(); _next = Start(now); }
         if (now >= _look)
@@ -493,7 +502,7 @@ internal static partial class HomeSite
         var r = new Reading { From = now };
         var f = r.F; var a = r.A; var t = ClubOurs.Team; var c = ClubOurs.Club;
         a.At = ClubAsk.PlaceOf(c, t, null, true, null, ("teamrequestingreport", t), ("previousamount", TypedValue.Create(6)), ("futureamount", TypedValue.Create(12)), ("number", TypedValue.Create(10)));
-        Fm.Once("game.CurrentGameDate", v => { try { var d = ContractPlan.GameDate(v?.AsString() ?? ""); if (d.Year > 0) { f.Today = d; r.DayIn = true; a.Version++; } } catch { } });
+        Fm.Once("game.CurrentGameDate", v => { try { string s = v?.AsString() ?? ""; var d = ContractPlan.GameDate(s); if (d.Year > 0) { r.Day = s; f.Today = d; r.DayIn = true; a.Version++; } } catch { } });
         a.Named(t, "", f.Us.Team);
         a.Text(t, "ShortName", s => f.Us.Team.Brief = s, false);
         a.Ask(t, "IsNation", v => r.Nation = ClubAsk.Yes(v), false);
@@ -615,7 +624,7 @@ internal static partial class HomeSite
         r.Final = f.Settled = true; a.Version++;
         Whole(r);
         if (f.FmWeek && _page != null) { if (r == _next && _r != null) _r.F.FmWeek = true; Arrange(); }
-        if (_pages < 8) Note($"all in after {(now - r.From) * 1000:0} ms ({a.Count} asks; {f.Games.Count} matches, table {f.Table.Count}, {f.Leads.Count} leaders, week {r.Days.Count} days{(f.FmWeek ? " (FM's tile)" : "")}, wheel {f.Wheel.Count}, out {f.Us.Out.Count} and {f.Opp.Out.Count}; not answered: {a.Missing})");
+        if (_pages < 8) Note($"all in after {(now - r.From) * 1000:0} ms ({a.Count} asks; {f.Games.Count} matches, table {f.Table.Count}, {f.Leads.Count} leaders, week {r.Days.Count} days{(f.FmWeek ? " (FM's tile)" : "")}, wheel {f.Wheel.Count}, out {f.Us.Out.Count} and {f.Opp.Out.Count}, {r.Hurt.Count} injured, {r.Hurt.Count(x => x.Short != "")} with a time (\"{r.Hurt.FirstOrDefault(x => x.Short != "")?.Short}\"), {f.Leads.Count(l => l.Note != "")} of them leaders; not answered: {a.Missing})");
     }
 
     private static void Them(Reading r, TypedValue them, Game g)
@@ -776,7 +785,7 @@ internal static partial class HomeSite
             if (Most("KP", "Key passes") is { } kp) f.Leads.Add(kp);
             if (Most("CS", "Clean sheets") is { } cs) f.Leads.Add(cs);
         }
-        foreach (var l in f.Leads) l.Note = r.Hurt.FirstOrDefault(h => h.Name == l.P.Name && h.Short != "") is { } h ? $"Out {h.Short}" : "";
+        foreach (var l in f.Leads) l.Note = r.Hurt.FirstOrDefault(h => h.Name == l.P.Name) is { } h ? h.Short == "" ? "Injured" : $"Out {h.Short}" : "";
         Week(r);
         f.Made.Clear(); var scorers = r.Men.Where(m => m.Goals > 0).Select(m => m.P.Name).ToList();
         foreach (var m in r.Men.Where(m => m.P.Is && !double.IsNaN(m.Rating)).OrderByDescending(m => m.Goals).ThenByDescending(m => m.Rating).Take(2))

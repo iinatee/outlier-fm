@@ -60,6 +60,19 @@ public class HomePlanTests
     }
 
     // What comes up under the mouse (Nathan 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
+    [Theory, InlineData(2061, 889), InlineData(2258, 860)]
+    public void An_injured_player_among_yours_says_so_in_every_look_and_the_rest_do_not(int w, int h)
+    {
+        int seen = 0;
+        foreach (var (name, page) in Homes.Pages(w, h).Where(p => p.Item1.EndsWith("days") || p.Item1.EndsWith("long")))
+        {
+            if (!All(page).Any(k => k.Text == "Best rating")) continue;
+            var said = All(page).Where(k => k.Ink == Olr.BadText && k.Text is { } t && (t.StartsWith("Out") || t == "Injured")).ToList(); seen++;
+            Assert.True(said.Count == (name.EndsWith("days") ? 2 : 5), $"{name}: {said.Count}");
+        }
+        Assert.True(seen >= 4, $"{seen}");
+    }
+
     [Fact]
     public void EveryCardHoldsAllItSaysAndNoLineLiesOnAnother()
     {
