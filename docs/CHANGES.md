@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Match day after the 0.44 test (NOT YET SEEN IN GAME)
+
+Both points of 0.43 worked; two wishes with them.
+
+- **Only the cross cancels a shout** (Nathan: "Needs a hover over the X - only clicking the X should cancel it."). The rest of "Shouting" does nothing again, and the cross has a round ground while the mouse is on it.
+- **A dragged substitute's card is On and Off from the start** ("I'd prefer the on/off window throughout, show the fitness % next to the player's name. If nobody is selected to come off, just have it display a faded "none selected""). How fit each is stands beside his name, or that he is injured. The other card, with his positions, is gone.
+
 ## 27 Dec 2026: A page slides the last bit to its place (NOT YET SEEN IN GAME)
 
 Nathan on 0.43, where pages change in one frame at full brightness: "I think it's as good as we'll get. Could feel more fluid."
