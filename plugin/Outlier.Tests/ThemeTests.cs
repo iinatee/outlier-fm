@@ -245,4 +245,17 @@ public class ThemeTests : IDisposable
             }
         }
     }
+
+    // 0.46.1 in FM: the bars at Home's relegation places were green in Pine. The whole of Outlier's set is learned here, as when FM starts
+    [Fact]
+    public void Relegation_a_red_card_and_an_injury_are_the_same_in_every_theme()
+    {
+        Theme.LearnOwn(); var bad = new System.Collections.Generic.List<string>();
+        foreach (var t in Theme.All) foreach (string high in Theme.Accents.Select(a => a.Key).Append(null).Append("hue-12"))
+        {
+            Theme.Choose(t.Key); Theme.Highlight(high);
+            foreach (uint c in Enumerable.Range(1, 9).Select(i => CompSitePlan.ZoneInk(i).Value).Append(Olr.Card).Append(Olr.Still)) if (Theme.Map(c) != c) bad.Add($"{c:X6} is {Theme.Map(c):X6} in {t.Key}, {high}");
+        }
+        Assert.True(bad.Count == 0, string.Join("\n", bad));
+    }
 }

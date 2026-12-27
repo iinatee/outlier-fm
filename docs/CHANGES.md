@@ -11,6 +11,17 @@ Seen in the 0.46.1 run: Preferences over the Premier League's page turned its na
 - **FA Cup: Arsenal.** The side list's box for Competitions gave a cup not begun the club's name for its status. FM's text is a sentence with the club as a link ("Arsenal enter Third Round on 9/1/2027"), and only the link was read. Now it is the whole sentence (`RailRead`).
 - Checked without the game: FM's code, and every panel of FM's by layer, list of tabs and what it is opened for. No new hooks.
 
+## 27 Dec 2026: relegation, cards and injuries keep their colour in every theme (NOT YET SEEN IN GAME)
+
+Seen in 0.46.1 with Pine: the bars at Home's relegation places were green. `Olr.Card` (red card, relegation) and `Olr.Still` (injury, the supporters' line) counted among the colours a theme changes, so each theme but Outlier's own, and each highlight colour, gave them its own accent. They are left alone now (`Theme.cs`: `Kept`). It also shows on Competitions, on the match page's cards and injuries and on Performance Feedback.
+
+## 27 Dec 2026: Two small faults of the match page (NOT YET SEEN IN GAME)
+
+From the pictures of the 0.46.1 run.
+
+- **"Close" stayed on the screen** after a player's card was closed in a highlight. Hover boxes are looked after in a match only while one of our pages or cards is up; with the card gone nobody took its box away. One that is up is now looked after until it is gone (`Probe`).
+- **The numbers of the passing map in a heap at the top left** for some 3 s as half-time began. FM makes its map anew at a break, and its players were read before it had placed them. Such a map isn't taken any more (`NowRule.Placed`): the one before it stays, and FM is asked again 0.3 s later.
+
 ## 27 Dec 2026: Going on holiday no longer turns the page to Fixtures (NOT YET SEEN IN GAME)
 
 Seen in the 0.46.1 run: Career > Actions > Go On Holiday turned the page's name, its tabs and the lit row in the list to Fixtures, with Career still behind the window.
@@ -66,6 +77,15 @@ Seen in the run of 0.45.1. Nathan: "Obviously if you notice any other issues, pl
 - **Team Selection: "Effectiveness" is whole** over its column (71 wide, 66 before). The name gives the 5, no column is lost.
 - Cause of the first three: the drawings had been tried with short made-up words ("Fired up"). They are tried with FM's own now (`MatchDays.Heard`, `Wordy`), and those showed the faults before the change.
 - No hook, no style. Checked without the game: `MatchDayPlanTests`, `test_every_heading_is_whole`.
+
+## 27 Dec 2026: Whole names and all the injured on Home (NOT YET SEEN IN GAME)
+
+The runner on 0.46.1: "Gabri..." in the Numbers layout with half its column free, and "No team news" while the Continue panel listed William Saliba as unavailable.
+
+- **A player's name has the room FM draws it in** (`Sheet.Full`): it is FM's own link, whose letters run wider than the box was reckoned for.
+- **"No team news" is no player.** FM sends it as a line of its team news, and Home put it behind a red cross; it also kept the injured from being listed. The same on the opposition report and the team news before a match (`ReportPlan.Read`).
+- **The injured whom FM's news leaves out are added** to Home's, with how long they are out (`ReportPlan.Add`): FM's news says nothing of one who may be back for the match.
+- Checked without the game: `HomePlanTests`, `ReportPlanTests`.
 
 ## 27 Dec 2026: Home is of the day a holiday ends on (NOT YET SEEN IN GAME)
 
