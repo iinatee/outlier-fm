@@ -148,38 +148,39 @@ internal static partial class MatchGrid
     }
 
     // One figure of the comparison: how far its bar goes, where the line across it stands (NaN: nowhere), both 0 to 1
-    private sealed record Mate(string Name, string Value, string Mean, float Part, float Middle, uint Ink, string Rank, List<(string, string)> Tip);
+    private sealed record Mate(string Name, string Value, string Median, float Part, float Middle, uint Ink, string Rank, List<(string, string)> Tip);
     private static List<Mate> Mates(NowMan m, StageMan k, bool season, List<NowMan> all)
     {
         // of the season: against the players of his position, on the same scale as the match: nothing at the left, the most any of them has at the right
         if (season) return k.Season.Select(q =>
         {
             bool told = q.Value.Any(char.IsDigit), ranked = k.Among.TryGetValue(q.What, out var a) && told; string name = q.What.Replace(" / 90", ""), nth = ranked ? NowRule.Nth(a.Rank) : "-";
-            var tip = new List<(string, string)> { (q.What.EndsWith(" / 90", StringComparison.Ordinal) ? "Per 90 minutes" : "Season", q.Value) }; if (ranked) { tip.Add(("Average", a.Mean)); tip.Add(("Rank", $"{nth} of {a.Of}")); }
-            return new Mate(name, told ? q.Value : "", ranked ? a.Mean : "", ranked ? a.Part : 0, ranked ? a.Middle : float.NaN, ranked ? Scale.Band(q.Pct) : Nought, nth, tip);
+            var tip = new List<(string, string)> { (q.What.EndsWith(" / 90", StringComparison.Ordinal) ? "Per 90 minutes" : "Season", q.Value) }; if (ranked) { tip.Add(("Median", a.Median)); tip.Add(("Mean", a.Mean)); tip.Add(("Rank", $"{nth} of {a.Of}")); }
+            return new Mate(name, told ? q.Value : "", ranked ? a.Median : "", ranked ? a.Part : 0, ranked ? a.Middle : float.NaN, ranked ? Scale.Band(q.Pct) : Nought, nth, tip);
         }).ToList();
         return MatchNowCard.Lines(m).Select(q =>
         {
-            var said = all.Where(z => z.V[q.At] >= 0).ToList(); double v = m.V[q.At], most = said.Count == 0 ? 0 : said.Max(z => z.V[q.At]), mean = said.Count == 0 ? 0 : said.Average(z => z.V[q.At]); bool told = v > 0; string nth = told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-";
-            string Write(double x) => NowRule.Write(Math.Round(x, q.How == 'g' ? 2 : 1), q.How == 'n' && x != Math.Floor(x) ? 'k' : q.How) + (q.How == 'k' ? " km" : ""); var tip = new List<(string, string)> { ("Rank", told ? $"{nth} of {all.Count}" : "None yet"), ("Average", Write(mean)) }; if (most > 0) tip.Add(("Most", $"{Write(most)}, {said.First(z => z.V[q.At] == most).Says}"));
-            return new Mate(q.Name, MatchStage.Told(m, q), said.Count > 0 ? Write(mean) : "", told && most > 0 ? (float)(v / most) : 0, most > 0 ? (float)(mean / most) : float.NaN, told ? Scale.Band(MatchStage.Pct(all, m, q.At, q.Less)) : Nought, nth, tip);
+            var said = all.Where(z => z.V[q.At] >= 0).ToList(); double v = m.V[q.At], most = said.Count == 0 ? 0 : said.Max(z => z.V[q.At]); var mids = Guards.Middle(said.Select(z => z.V[q.At])) ?? default; bool told = v > 0; string nth = told ? NowRule.Nth(MatchStage.Place(all, m, q.At, q.Less)) : "-";
+            string Write(double x) => NowRule.Write(Math.Round(x, q.How == 'g' ? 2 : 1), q.How == 'n' && x != Math.Floor(x) ? 'k' : q.How) + (q.How == 'k' ? " km" : ""); var tip = new List<(string, string)> { ("Rank", told ? $"{nth} of {all.Count}" : "None yet"), ("Median", Write(mids.Mid)), ("Mean", Write(mids.Mean)) }; if (most > 0) tip.Add(("Most", $"{Write(most)}, {said.First(z => z.V[q.At] == most).Says}"));
+            return new Mate(q.Name, MatchStage.Told(m, q), said.Count > 0 ? Write(mids.Mid) : "", told && most > 0 ? (float)(v / most) : 0, most > 0 ? (float)(mids.Mid / most) : float.NaN, told ? Scale.Band(MatchStage.Pct(all, m, q.At, q.Less)) : Nought, nth, tip);
         }).ToList();
     }
 
-    // His figures under one another, each a bar in the colour of how he does with a line across it at the average: of this match against all 22, of his season against those of
-    // his position. The line is the same in both and isn't explained; the average is a column beside it (Nathan 26 Dec 2026, of 0.40, where the season had the percentile with
+    // His figures under one another, each a bar in the colour of how he does with a dotted line across it at the median: of this match against all 22, of his season against those of
+    // his position. The line is the same in both and isn't explained; the median is a column beside it, the mean is under the mouse (Nathan 27 Dec 2026, asked if the table
+    // goes to the median like the graphs: "Pick whichever is cleanest"; before that 26 Dec 2026, of 0.40, where the season had the percentile with
     // the line in the middle of every bar: "Median being the line is dumb. Have it be average for both and don't list what the line is")
     private static void Against(Bx t, NowMan m, StageMan k, bool season, List<NowMan> all, float w, float room)
     {
         Head(t, 0, w, season ? "Compared with position" : "Compared with all players"); var l = Mates(m, k, season, all); if (l.Count == 0) { T(t, 12, HeadH + 24, w - 24, k.Settled ? "No season stats yet" : "Loading", 13, Grey, false, 0); return; }
-        const float nameW = 148, valW = 88, meanW = 66, rankW = 54; float sx = 12 + nameW, vx = w - 12 - rankW - meanW - valW, sw = vx - sx - 12, hy = HeadH - 1, y = HeadH + 20, rh = Math.Min(28, room / l.Count);
-        T(t, vx, hy, valW, season ? "Season" : "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW - meanW, hy, meanW, "Average", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, "Rank", 12.5f, Grey, false, 1);
+        const float nameW = 148, valW = 88, midW = 66, rankW = 54; float sx = 12 + nameW, vx = w - 12 - rankW - midW - valW, sw = vx - sx - 12, hy = HeadH - 1, y = HeadH + 20, rh = Math.Min(28, room / l.Count);
+        T(t, vx, hy, valW, season ? "Season" : "This match", 12.5f, Grey, false, 1); T(t, w - 12 - rankW - midW, hy, midW, "Median", 12.5f, Grey, false, 1); T(t, w - 12 - rankW, hy, rankW, "Rank", 12.5f, Grey, false, 1);
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; float mid = rh / 2, x = sx - 12, tall = Math.Min(10, rh - 8); var r = t.Add(new Bx { X = 12, Y = y + i * rh, W = w - 24, H = rh, TipTitle = q.Name, Tip = q.Tip }).About("man", q.Name); Hr(r, 0, 0, w - 24);
             ReportPlan.Fit(r, 0, mid - 9.5f, nameW - 8, q.Name, 13, Ink); r.Add(new Bx { X = x, Y = mid - tall / 2, W = sw, H = tall, Fill = MatchStage.Track, Round = 2 }); if (q.Part > 0) r.Add(new Bx { X = x, Y = mid - tall / 2, W = Math.Max(3, sw * q.Part), H = tall, Fill = q.Ink, Round = 2 });
-            if (!float.IsNaN(q.Middle)) r.Add(new Bx { X = x + (sw - 2) * q.Middle, Y = mid - tall / 2 - 3, W = 2, H = tall + 6, Fill = White });
-            ReportPlan.Fit(r, vx - 12, mid - 9.5f, valW, q.Value, 13, q.Part > 0 ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW - meanW, mid - 9.5f, meanW, q.Mean, 13, Soft, false, 1).Live = "m" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, q.Rank, 13, q.Ink, false, 1).Live = "r" + i;
+            if (!float.IsNaN(q.Middle)) for (int j = 0; j < 4; j++) r.Add(new Bx { X = x + (sw - 2) * q.Middle, Y = mid - tall / 2 - 3 + j * (tall + 4) / 3, W = 2, H = 2, Fill = White, Round = 1 });
+            ReportPlan.Fit(r, vx - 12, mid - 9.5f, valW, q.Value, 13, q.Part > 0 ? White : Soft, false, 1).Live = "a" + i; T(r, w - 24 - rankW - midW, mid - 9.5f, midW, q.Median, 13, Soft, false, 1).Live = "m" + i; T(r, w - 24 - rankW, mid - 9.5f, rankW, q.Rank, 13, q.Ink, false, 1).Live = "r" + i;
         }
     }
 
