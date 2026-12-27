@@ -40,3 +40,20 @@ def test_the_two_buttons_do_not_cut_their_letters():
     """the run of 0.46.1: the foot of the y in Key Findings and Player Statistics was gone"""
     py = open(os.path.join(ROOT, 'lastmatch.py'), encoding='utf-8').read()
     assert "t.named('TabButtons')" in py and "css.put(k, overflow='visible', flex_shrink=0)" in py
+
+
+class _Factory:
+    def __init__(self, **row): self.tree = {'m_rowData': [dict(m_id='player', m_defaultWidth=200.0), dict(m_id='condition', m_defaultWidth=45.0, m_minimumWidth=45.0, m_allowWidthAutoResizing=0, **row)]}
+    def read_typetree(self): return self.tree
+    def save_typetree(self, tree): self.tree = tree
+
+
+def test_the_condition_column_has_room_for_its_heading():
+    """the run of 0.46.2: "Condit..." over the players' table"""
+    f = _Factory(); ctx = type('Ctx', (), {'objs': {'PlayerStatsExtendedFactory': f}})()
+    assert L.condition(ctx) == '72 wide'
+    player, row = f.tree['m_rowData']
+    assert row['m_defaultWidth'] == row['m_minimumWidth'] == L.CONDITION and player['m_defaultWidth'] == 200.0
+    try: L.condition(ctx)
+    except L.Unexpected: return
+    raise AssertionError('another width than FM\'s was taken')

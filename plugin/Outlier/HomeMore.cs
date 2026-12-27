@@ -106,11 +106,10 @@ internal static partial class HomePlan
             if (i > 0) Hair(r, 0, 0, w, 0.09f);
             if (o.State == 2) r.Add(new Bx { X = 17, Y = rh / 2 - 8, W = 16, H = 16, Fill = Olr.Amber, Round = 8 }); else ReportPlan.Cross(r, 16, rh / 2 - 9, 18, Loss);
             ReportPlan.Fit(r, 48, rh / 2 - 21, w - 64, o.Name, 15, White, true);
-            string why = Or(o.Why, "Out");
-            ReportPlan.Fit(r, 48, rh / 2 + 1, w - 64, o.State == 2 ? $"Doubtful{(o.Why == "" ? "" : ", " + char.ToLowerInvariant(why[0]) + why.Substring(1))}" : char.ToUpperInvariant(why[0]) + why.Substring(1), 13.5f, Soft);
+            ReportPlan.Fit(r, 48, rh / 2 + 1, w - 64, o.Said, 13.5f, Soft);
         }
         if (n < all.Count) T(t, 48, HeadH + n * rh + rh / 2 - 10, w - 64, $"And {all.Count - n} more", 14, Soft);
-        t.Add(new Bx { Y = HeadH, W = w, H = h, TipTitle = title, Tip = all.Select(o => (o.Name, o.Why)).ToList(), Card = () => OutCard(f.Us) });
+        t.Add(new Bx { Y = HeadH, W = w, H = h, TipTitle = title, Tip = all.Select(o => (o.Name, o.Said)).ToList(), Card = () => OutCard(f.Us) });
     }
 
     // ---- Numbers -------------------------------------------------------------------------------------------------------------------------------------

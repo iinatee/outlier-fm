@@ -348,7 +348,7 @@ internal static partial class HomePlan
         var p = Plate(t, at(pw), y, pw, 34);
         ReportPlan.Cross(p, 9, 9, 16, Loss);
         T(p, 34, 7, pw - 40, said, z);
-        p.Add(new Bx { W = pw, H = 34, TipTitle = "Unavailable", Tip = all.Select(o => (o.Name, Or(string.Join(", ", new[] { o.State == 2 ? "doubtful" : "", o.Why }.Where(q => q != "")), "out"))).ToList(), Card = () => OutCard(s) });
+        p.Add(new Bx { W = pw, H = 34, TipTitle = "Unavailable", Tip = all.Select(o => (o.Name, o.Said)).ToList(), Card = () => OutCard(s) });
     }
     internal static string Surname(Absent a) => a.State == 0 ? a.Name : Family(a.Name);
     // "Sem van der Laan": van der Laan
