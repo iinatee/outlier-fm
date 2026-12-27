@@ -10,7 +10,7 @@ FM's page: TacticalPlannerCreateNewTactic, its step is tactic.TacticCreatorCurre
 cards stand in four that nothing in FM refers to."""
 import copy
 
-from engine import path_vf_arg, subtree
+from engine import BOOL_T, ENUM_T, arg, path_vf_arg, subtree, vs
 from negotiation import _kind, _move
 from pitch import Inline
 from popup import Unexpected, _data, _only, _open
@@ -312,6 +312,52 @@ def reword(p, holder, words):
     p.words(button, words, ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN); return button
 
 
+# Where FM's window of saved tactics puts the one it loads. "slot" is what the window is opened with (-1: in place of the tactic in use, 0:
+# as one more), "targetslot" what it asks FM for: -1, or place 1 or 2 when one more is wanted. For a club without tactics none of these is
+# right: at -1 FM looks up the tactic in use, which there is not, and closes (0.45.0, 27 Dec 2026), and place 1 leaves place 0 empty.
+LOADS, INTO_AS = 'AddOnLoadBrowser', '29008c9566a141d44aca016da7cfbe86'
+HAS, SECOND = 'tactic.HasTactic', 'tactic.TacticSlot2Valid'
+GREATER, AT_LEAST = 4, 3                               # FM's ComparisonOperator
+FACTS_T, LOGIC_T = b'SI.VisualScripting.StructListVisualArg`1[SI.Bindable.BooleanArg]', b'SI.VisualScripting.EnumVisualArg`1[SI.VisualScripting.VisibleFunctions+LogicOperator]'
+
+
+def into(value, how, facts):
+    """what FM's setter is given: targetslot becomes value while slot is (how) -1 and all the facts, (path, turned round), hold"""
+    return (b'\x08' + path_vf_arg(value) + path_vf_arg('targetslot') + arg(BOOL_T, b'\x00') + arg(ENUM_T, how.to_bytes(4, 'little')) + path_vf_arg('slot') + path_vf_arg('const.MinusOne')
+            + arg(FACTS_T, bytes([len(facts)]) + b''.join(b'\x01' + vs(path.encode()) + bytes([turned]) for path, turned in facts)) + arg(LOGIC_T, bytes(4)))
+
+
+def first_place(given):
+    """the window's setters, (function, what it is given), with place 0 for a club without tactics. Each answer rules out the others"""
+    one = (INTO_AS, into('const.One', GREATER, ((SECOND, True),))); two = (INTO_AS, into('const.Two', GREATER, ((SECOND, False),)))
+    if given.count(one) != 1 or given.count(two) != 1: raise Unexpected('the place a tactic is loaded into')
+    out = [(INTO_AS, into('const.One', GREATER, ((SECOND, True), (HAS, False)))) if g == one else g for g in given]
+    out.insert(out.index(two) + 1, (INTO_AS, into('const.Zero', AT_LEAST, ((HAS, True),)))); return out
+
+
+@wide('Set-up: a first tactic is loaded into the first place')
+def loads(ctx):
+    t = _open(ctx, LOADS); d = _only([r['data'] for r in t.R if r.get('type', {}).get('class', '').startswith('BindingSetterComponent')], 'the setters')
+    was = d['BindFunction']; args = lambda f: f['m_inputs']['m_variable']; key = lambda f: (f['m_target']['m_guid'], bytes(args(f)['m_argumentBytes']))
+    model = next((f for f in was if f['m_target']['m_guid'] == INTO_AS), None); new = []
+    for guid, given in first_place([key(f) for f in was]):
+        f = copy.deepcopy(next((f for f in was if key(f) == (guid, given)), model)); args(f)['m_argumentBytes'] = list(given); new.append(f)
+    d['BindFunction'] = new; t.save(); return 'place 0 while the club has none'
+
+
+def pair(name, path):
+    """a name FM's button gives the window it opens, and where its value is"""
+    a, b = (b'\x01\x01' + vs(x.encode()) for x in (name, path)); size = lambda x: len(x).to_bytes(4, 'little')
+    body = a + size(b) + b + b'\x00'; return size(body) + body
+
+
+def adding(opens):
+    """what the button sends, to add what is loaded instead of putting it in place of the tactic in use"""
+    was, now = pair('slot', 'const.MinusOne'), pair('slot', 'const.Zero')
+    if opens.count(was) != 1 or int.from_bytes(opens[5:9], 'little') != len(opens) - 9: raise Unexpected('what the load button sends')
+    out = opens.replace(was, now); return out[:5] + (len(out) - 9).to_bytes(4, 'little') + out[9:]
+
+
 def strip(p, parent):
     t = p.t; one = lambda n: _only(t.named(n), n)
     row = panel(p, parent, 'OlrSetupStrip', flex_direction='row', align_items='center', height=STRIP, flex_shrink=0, margin_bottom=GAP); _move(t, row, parent, 0)
@@ -323,13 +369,14 @@ def strip(p, parent):
         for step in range(3): step_chip(p, chips, step, stage)
     p.box(row, 'OlrRest', flex_grow=1)
     ends = p.box(row, 'OlrSetupButtons', flex_direction='row', align_items='center', flex_shrink=0, padding_right=10.0)
-    # FM's own window of saved tactics, as its button for saved styles opens it (TacticsManageTacticalStyle), for the other kind
+    # FM's own window of saved tactics, as its button for saved styles opens it (TacticsManageTacticalStyle), for the other kind. What is loaded is added,
+    # as FM's own Load in a tactic's menu does while one is being made: that button asks for it in place of the tactic in use
     first = when(p, ends, STAGE, EQUAL, 'OlrSetupLoad'); kind = p.setter(first, 'OlrSetupKind')
     _data(t, kind)['ValueVariables'] = [{'m_name': 'addontype', 'm_scopeValue': {'m_serializedData': 'String|TACTICS_TYPE_HANDLER|'}}]
     manage = p.tree('TacticsManageTacticalStyle')
     opens = _only([r['data']['Events']['m_bytes'] for r in manage.R if b'9257d99702212e74d94996d98d379173' in bytes(((r.get('data') or {}).get('Events') or {}).get('m_bytes') or [])], 'the load button')
     load = p.add(kind, 'SIButton', 'OlrSetupLoadButton', PAGE, p.find(PAGE, 'SIButton', lambda d, e: 'button-size-medium' in (d.get('m_Classes') or [])),
-                 ['global-text-primary', 'buttons-button-base-default', 'button-size-medium'], None, {'Events': {'m_bytes': list(opens)}, 'StaticText': ''})
+                 ['global-text-primary', 'buttons-button-base-default', 'button-size-medium'], None, {'Events': {'m_bytes': list(adding(bytes(opens)))}, 'StaticText': ''})
     wordless(p, load)
     p.box(load, 'OlrFolder', ['ui-concepts-folder_small'], margin_right=6.0, flex_shrink=0); p.words(load, 'Load Tactic', ['label-md', 'global-text-primary', 'sitext-hover-cursor'], **PLAIN)
     for name, words in (('cancel-vis', 'Cancel'), ('back-vis', 'Back'), ('ip-vis', 'Next: In Possession'), ('oop-vis', 'Next: Out of Possession'), ('confirm-vis', 'Create Tactic')):
