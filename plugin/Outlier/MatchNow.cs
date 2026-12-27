@@ -187,6 +187,7 @@ internal static partial class MatchNow
             if (Beat.Count - _others > 2 && More(_m, p.Card?.Open ?? "", Up, now)) { _m.Mark("best", "watch"); p.Card?.Mark(); }
             Comments(p, _m); if (p.Host != null) { Paint(p, _m, now); Under(p); }
             if (GridOn) { Widen(p, _m, now); Grown(Time.unscaledDeltaTime); Beside(p, _m, now); Pages(p, now); Going(p, now); }
+            Fade.Kept(now);
             p.Card?.Tick(_m, now, p.Foot?.Squad is { } bar && bar.panel != null && bar.enabledInHierarchy); Saying(p, now); Took(p, now); Proving(p, now);
         }
         catch (Exception e)

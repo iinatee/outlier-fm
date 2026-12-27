@@ -2,6 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Match day after the 0.41 test (NOT YET SEEN IN GAME)
+
+- **Player card, Season: "No season stats are displayed."** The match began 14 seconds after a save was loaded, before the league had been read, and nothing of the league is read during a match. Now it is, if it is still missing: between highlights or while a player's card is open, at most 2 ms a frame (`Probe`, `League.Tick`). The card says "Loading" until it is there (4 to 14 s) and then fills in (`MatchStage.Year`).
+- **Shouts and Tweaks: "Both still touch."** FM keeps a menu within a layer over the whole screen, less that layer's padding. The layer now has as much padding at the left as FM's bar stands from the side, so FM itself stops there (`Fade.Keep`). 0.41 looked for the menu's size on that layer, which has the screen's, so it never acted. Log line: "a menu of the match's bar begins at ...".
+- To try: `screens/matchday-overhaul/0420-round/README.md` in the project files.
+
 ## 27 Dec 2026: FM's screens there at once, every one you have been on (NOT YET SEEN IN GAME)
 
 Nathan on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens.", of the side list "Better, but it only remembers the most recently used screen.", and a page that jumps or loses what was chosen as it opens.
