@@ -240,10 +240,16 @@ def roles_in_reach(ctx):
     t.save(); return '%d names handed down' % len(maps)
 
 
+PITCH_UP = 18.0          # how far the small pitch (42 high) stands above the position's two lines (24 and 18), to end over the second
+
+
 @patch(GAMEWORLD, 'Player pop-up: position in full')
 def position_words(ctx):
     """ "Defender/Wing-Back (Rig... (+0)": the position's words get a line of their own at 12 px. The number of other positions
-    stands beside the short form, and only when there are any."""
+    stands beside the short form, and only when there are any. The words have the whole width: the small pitch, which they ran over
+    ("Defensive Midfielder, Midfielder (Centre)", 27 Dec), stands above their line, up beside the heading. Longer ones still are
+    drawn narrower."""
+    from pitch import Inline      # which has this module's tools itself
     t = _open(ctx, 'PlayerPositionalAbilityTile_4x2_Content'); a = _open(ctx, 'PlayerAttributesTooltipBlock')
     short, words, more = (_only(_shown(t, w), w) for w in ('LM', 'Striker (C)', '(+3)'))
     top = _parent(t, short); row = _parent(t, _parent(t, _parent(t, top)))
@@ -255,6 +261,11 @@ def position_words(ctx):
     v = _data(t, box)['Binding']['m_visualFunction']['m_inputs']['m_variable']
     v['m_argumentBytes'] = list(retarget(bytes(v['m_argumentBytes']), 'Player.CompetentPositionsListCount'))
     _move(t, more, box); _dress(t, more, SMALL)
+    ink = Inline(ctx, t); said = _parent(t, top); small = _only((r for r in t.refs if _kind(t, r) and 'tactics-accent-pitch-container-positional-ability' in _classes(t, r)), 'small pitch')
+    if _parent(t, small) != row or _parent(t, said) != t.children(row)[0]: raise Unexpected('beside the pitch')
+    ink.put(small, position='absolute', right=0.0, top=-PITCH_UP)
+    for r in (said, words): ink.put(r, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0)
+    t.add_class(words, WHOLE); _set(t, words, SquashToFit=1); ink.save()
     t.save(); return 'words in full, other positions beside the short form'
 
 

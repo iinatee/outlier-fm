@@ -75,5 +75,5 @@ def test_the_profile_chart_keeps_its_height_under_the_ratings():
 def test_its_patches_come_after_those_of_the_same_templates():
     order = [(f.__module__, f.__name__) for _, _, f in engine.PATCHES]
     mine = [i for i, (m, _) in enumerate(order) if m == 'playerpage']
-    assert len(mine) == 12 and all(order.count(order[i]) == 1 for i in mine)
+    assert len(mine) == 13 and all(order.count(order[i]) == 1 for i in mine)
     for before in (('patches', 'form_card'), ('patches', 'form_tiles_cards'), ('overview', 'tooltip')): assert order.index(before) < min(mine)
