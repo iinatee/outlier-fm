@@ -134,7 +134,7 @@ internal static partial class MatchGrid
     // Under a graph of the match: every quarter of an hour, the breaks by their name
     private static void Minutes(Bx t, float x, float y, float w, int to, bool over)
     {
-        for (int m = 0; m <= to; m += to > 90 ? 30 : 15) { string s = m == to && (over || to == 45) ? over ? "Full time" : "Half-time" : m == 45 ? "Half-time" : m + "'"; T(t, x + w * m / to - (m == 0 ? 0 : m == to ? 80 : 40), y, 80, s, 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0)); }
+        for (int m = 0; m <= to; m += to > 90 ? 30 : 15) { string s = m == to && (over || to == 45) ? over ? "Full time" : "Half-time" : m == 45 ? "Half-time" : m + "'"; if (m > 0 && m < to && w * (to - m) / to < Wide(over ? "Full time" : to == 45 ? "Half-time" : to + "'", 12) + Wide(s, 12) / 2 + 2) continue; T(t, x + w * m / to - (m == 0 ? 0 : m == to ? 80 : 40), y, 80, s, 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0)); }
         if (to > 90) T(t, x + w * 45 / to - 40, y, 80, "Half-time", 12, Grey, false, 0);
     }
 

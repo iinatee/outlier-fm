@@ -51,10 +51,10 @@ internal static partial class MatchGrid
     private const float LeanW = 96;
     private static void Leaner(Bx c, StageFacts f, NowMan m, float w, int i)
     {
-        Portrait(c, 4, 25, 30, m.P); float end = w - 5; if (m.Red || m.Yellow) { c.Add(new Bx { X = end - 8, Y = 10, W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); end -= 12; } if (m.Hurt) { var j = Inj(); j.X = end - j.W; j.Y = 9; c.Add(j); end -= j.W + 4; }
+        Portrait(c, 4, 25, 30, m.P); float end = w - 5; if (m.Red || m.Yellow) { c.Add(new Bx { X = end - 8, Y = 10, W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); end -= 12; } float foot = w - 12; if (m.Hurt) { var j = Inj(); j.X = w - 5 - j.W; j.Y = R(77 - j.H / 2); c.Add(j); foot -= j.W + 3; }
         ReportPlan.Fit(c, 37, 8.5f, end - 37, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; NameOf(c, 37, 34, w - 40, m, 15.5f);
         if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(c, 7, 49, 40, $"{v:0}%", 13, Condition(v)).Live = "fits" + i; } Rating(c, w - 5, 57.5f, m.Rating, "mark" + i, 34);
-        bool goes = f.Coming.Find(q => q.Off == m) is { On: not null }; string did = Did(m), said = goes ? "Going off" : did != "" ? did : m.Mood; if (said == "") return; float z = 12.5f; while (z > 9.5f && Room(said, z) > w - 12) z -= 0.5f; T(c, 7, 79 - z * 0.7f, w - 12, said, z, goes ? Olr.BadText : did != "" ? White : Mind(m)).Live = "did" + i;
+        bool goes = f.Coming.Find(q => q.Off == m) is { On: not null }; string did = Did(m), said = goes ? "Going off" : did != "" ? did : m.Mood; if (said == "") return; float z = 12.5f; while (z > 9.5f && Room(said, z) > foot) z -= 0.5f; if (Room(said, z) <= foot) T(c, 7, 77 - z * 0.7f, foot, said, z, goes ? Olr.BadText : did != "" ? White : Mind(m)).Live = "did" + i;
         c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood == "" ? "-" : m.Mood) };
     }
     // the condensed letters of FM's own markers, smaller for a long one
@@ -71,8 +71,8 @@ internal static partial class MatchGrid
     }
 
     // How the bench stands: so many next to each other in so many rows, each as wide as that, from there
-    internal const float BenchLab = 104;
-    internal static (int Cols, int Rows, float W, float H) Seats(int men, float w, float h) { bool low = h < 62; int rows = low ? 1 : 2, cols = Math.Clamp((men + rows - 1) / rows, 5, low ? 12 : Math.Max(5, (int)((w - BenchLab) / 118))); return (cols, rows, (w - BenchLab) / cols, h / rows); }
+    internal const float BenchLab = 104; private const float NarrowBench = 600;      // beside the eleven on a 16:9 screen: two rows, also when the strip is one line of names
+    internal static (int Cols, int Rows, float W, float H) Seats(int men, float w, float h) { bool low = h < 62; int rows = low && w >= NarrowBench ? 1 : 2, cols = Math.Clamp((men + rows - 1) / rows, 5, low && rows == 1 ? 12 : Math.Max(5, (int)((w - BenchLab) / (w < NarrowBench ? 70 : 118)))); return (cols, rows, (w - BenchLab) / cols, h / rows); }
     // list, act, tint: on Tactics (MatchGridShape.cs), where a press or a drag brings him on
     internal static void Bench(Bx t, StageFacts f, float w, float h, bool low, List<NowMan> list = null, Func<NowMan, string> act = null, Func<NowMan, uint?> tint = null)
     {
@@ -83,7 +83,7 @@ internal static partial class MatchGrid
         if (!low && h < 86) T(t, 12, 34, 84, hurt > 0 ? $"{fit} fit, {hurt} inj" : $"{fit} fit", 12.5f, Soft).Live = "fit"; else if (!low) { T(t, 12, 38, 54, "Fit", 12.5f, Soft); T(t, 60, 38, 30, fit.ToString(Inv), 13, White, true, 1).Live = "fit"; T(t, 12, 60, 54, "Injured", 12.5f, Soft); T(t, 60, 60, 30, hurt.ToString(Inv), 13, hurt > 0 ? Olr.Amber : White, true, 1).Live = "hurt"; }
         var (cols, rows, cw, rh) = Seats(men.Count, w, h); int most = cols * rows; bool more = men.Count > most;
         // in one line of many a sign would take the name's room: then an orange line along the foot of his place says it, for all of them alike
-        bool edge = low && men.Any(m => m.Hurt && HomePlan.Slim(m.Says, 10) * 1.03f + 2 > cw - 15 - InjW - 3);
+        bool edge = (low || w < NarrowBench) && men.Any(m => m.Hurt && HomePlan.Slim(m.Says, 10) * 1.03f + 2 > cw - 15 - InjW - 3);
         for (int i = 0; i < Math.Min(men.Count, most); i++)
         {
             float x = R(lab + i % cols * cw), mw = R(lab + (i % cols + 1) * cw) - x, y = i / cols * rh;
@@ -91,9 +91,9 @@ internal static partial class MatchGrid
             var m = men[i]; bool open = f.Grid.Open == "man:" + m.Id, off = m.Off > 0; uint? tone = tint?.Invoke(m); var c = t.Add(new Bx { X = x, Y = y, W = mw, H = rh, Do = act?.Invoke(m) ?? "man:" + m.Id, Lit = true, Fill = tone ?? (open ? Field : Back), FillA = tone != null ? 0.26f : open ? 0.55f : 0, Live = "cell" + i }); Up(c, 0, rh); if (i >= cols) c.Add(new Bx { W = mw, H = 1, Fill = Rule });
             if (rh < 40 && !low) { Lean(c, s, m, mw, rh, i, off); continue; }
             bool lean = !low && mw < LeanW; float nx = 8; if (lean) { if (m.P.Ref != null) { Icon(c, 4, 14.5f, m.P); nx = 20; } } else if (!low) { Portrait(c, 6, rh / 2, 34, m.P); nx = 45; if (m.P.Ref != null) { Icon(c, 42, 14.5f, m.P); nx = 58.5f; } }
-            float mid = low ? rh / 2 + 1 : 14, tag = m.Hurt && !edge ? InjW + 3 : 0; string v0 = low ? "" : off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vr = v0 == "" ? 0 : Room(v0, 12.5f) + 4; 
+            float mid = low ? rows > 1 ? rh / 2 : rh / 2 + 1 : 14, tag = m.Hurt && !edge ? InjW + 3 : 0; string v0 = low ? "" : off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vr = v0 == "" ? 0 : Room(v0, 12.5f) + 4; 
             // his condition stands beside his name where the name keeps letters one can read, else on the line under it
-            float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = lean || !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - 6 - tag - vr, m, 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = Olr.Amber }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
+            float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = lean || !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - (lean ? 3 : 6) - tag - vr, m, low && rows > 1 ? 13 : 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = Olr.Amber }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
             if (low) { Injured(c, m); continue; }
             // his positions and how fit; how he feels is under the mouse and on his card (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work": there was room for it with one or two)
             string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; bool comes = f.Coming.Any(q => q.On == m); if (!(comes && under)) T(c, at, under ? 24.5f : 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52 + (lean ? 38 : 0), begin = lean ? 7 : 45; at = mw - 2; if (under && !comes) { left -= vw + 7; at -= vw + 7; }

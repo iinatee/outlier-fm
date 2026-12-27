@@ -23,8 +23,11 @@ internal sealed class GridState
 internal static partial class MatchGrid
 {
     internal const float Side = 14, Gap = 10, Top = 8, Foot = 4, HeadH = 32, LeastW = 2100, LeastH = 700;
-    // The least room across, in menu units, for any of the grid's pages over FM's screen: a 16:9 screen has 1,680 and keeps FM's bars, 21:9 has about 2,250
-    internal const float LeastScreen = 1900; internal static bool Broad(float w) => w >= LeastScreen;
+    // The least room across, in menu units, for any of the grid's pages over FM's screen. 21:9 has about 2,250 and seven columns; 16:9 has 1,680 and five (Slim). A wide screen whose
+    // menus are set larger has fewer units, not another shape: it keeps the older page, as before there were five columns
+    internal const float LeastScreen = 1900, LeastSlim = 1600; internal static bool Broad(float w, float h) => w >= LeastScreen || w >= LeastSlim && h > 0 && w / h < 2;
+    // What the page is laid out in at the least, and how much smaller it may be drawn: five columns made smaller than this would count as a wide screen's
+    internal static float NeedW(float wide) => Slim(wide) ? 1640 : LeastW; internal static float LeastK(float wide) => Slim(wide) ? 0.89f : 0.8f;
     internal const uint Back = Olr.Well, Edging = Olr.MainEdge, Rule = Olr.Lifted, Grey = Olr.Mute, Title = Olr.Accent, Ink = Olr.Text, Nought = Olr.Dim, Field = Olr.Main, Good = Olr.Good;
     internal const float BackA = 0.90f, Body = 13.5f;
     internal static float R(float v) => MathF.Round(v);
@@ -315,13 +318,13 @@ internal static partial class MatchGrid
         }
     }
     // the room of a role in letters, and of the least a name has before it
-    internal const float RoleIn = 36, NameIn = 90, FaceIn = 27, SlimT = 380;    // SlimT: a table narrower than this has no roles, which the strip at the foot shows of his own, and three figures at the most
+    internal const float RoleIn = 36, NameIn = 90, FaceIn = 27, SlimT = 380;    // SlimT: a table narrower than this has no roles, which the strip at the foot shows of his own, and two or three figures
     internal const uint Ring = Olr.Edge;                                       // round a face among his own; where men of both sides stand together it has his club's colour
     private static float Need(Line l, NowSide s) => l.How == 'a' ? MarkLeast : Math.Max(Wide(l.Name, 12), Wide(s == null ? l.How switch { 'g' => "0.00", 't' => "100%", 'k' => "10.0", 'm' => "38 (38)", 'a' => "8.88", _ => l.Of == NowRule.PassOf ? "888/888" : l.Of >= 0 ? "88/88" : "88" } : Widest(s, l), 13)) + (l.How == 'g' ? 4 : 0);      // apart from the whole figure before it: 1 and 0.03 are not 10.03
     private static float Figures(float iw, bool faces) => iw - 8 - 42 - 6 - 67 - (faces ? FaceIn - 5 : 0) - FaceIcon - 7;          // what the names and the figures share in a table that wide
     private static readonly int[] Least = { NowRule.Km, NowRule.OpenKey, NowRule.Sprint, NowRule.Forward, NowRule.Lost, NowRule.Block, NowRule.Won, NowRule.Past, NowRule.Clear, NowRule.Xa, Assists, NowRule.Long, NowRule.OnGoal, NowRule.Cross, NowRule.Foul, NowRule.Key, NowRule.Cut };
     // The figures there is room for: beside a highlight not all of them, and what matters least goes first
-    internal static Line[] Shown(Line[] l, float iw, bool faces = Faces) { foreach (int least in Least) if (l.Length > (iw < SlimT ? 2 : iw < 500 ? 3 : 4) && Figures(iw, faces) - l.Sum(q => Need(q, null) + 4) < (iw < SlimT ? NameIn : NameIn + RoleIn)) l = l.Where(q => q.At != least).ToArray(); return l; }
+    internal static Line[] Shown(Line[] l, float iw, bool faces = Faces) { foreach (int least in Least) if (l.Length > (iw < SlimT ? 2 : iw < 500 ? 3 : 4) && Figures(iw, faces) - l.Sum(q => Need(q, null) + 4) < (iw < SlimT ? NameIn : NameIn + RoleIn)) l = l.Where(q => q.At != least).ToArray(); while (iw < SlimT && l.Length > 2 && Figures(iw, faces) - l.Sum(q => Need(q, null) + 4) < NameIn) l = l[..^1]; return l; }
     // How wide the player's column is, role and all: the same in every view
     internal static float WhoW(float iw, bool faces = Faces) => R(Math.Clamp(Sets.Min(q => Figures(iw, faces) - Shown(q.Lines, iw, faces).Sum(l => Need(l, null) + 4)), iw < SlimT ? NameIn - 10 : NameIn - (iw < 500 ? 26 : 14) + RoleIn, 200));
     // What stands beside a name: a card, an injury, the minute he came on. Goals and assists have a column

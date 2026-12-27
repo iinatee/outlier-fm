@@ -67,7 +67,7 @@ internal static partial class MatchNow
     {
         var all = p.Root.worldBound; float w = all.width, k = MatchTool.Grown(High(p)), bar = f?.Squad?.panel != null ? f.Squad.worldBound.y - all.y : float.NaN;
         float h = p.Shown ? p.Y + p.H : bar > 0 ? bar - 44 * k : all.height - 150 * k; if (!(w > 100) || !(h > 100)) return;
-        if (Broad(p)) { float top = p.Shown ? p.Y : p.W > 0 ? p.Y : 48 * k, x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.LeastW, (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
+        if (Broad(p)) { float top = p.Shown ? p.Y : p.W > 0 ? p.Y : 48 * k, x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.NeedW(w / k), (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
     }
 
     private static (string What, int Frame) _shut;                              // the card a press beside it has just closed: the same press on the same man doesn't open it again
