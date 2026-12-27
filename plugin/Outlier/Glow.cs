@@ -88,10 +88,12 @@ internal sealed class Glow
         return float.IsNaN(free.x) ? null : TipRule.Clear(free.x, free.y, free.xMax, free.yMax, at.center.x, at.center.y, root.layout.width, root.layout.height, need);
     };
     // of a graph with tables at both sides: in the empty room under one of them (over), where it hides nothing; else clear of the panel, else at the top
-    internal static Func<VisualElement, float, TipRule.Spot?> Spare(Func<VisualElement> over, VisualElement panel, VisualElement on, bool top = false) => (root, need) =>
+    // other: the table at the other side, for where the first leaves too little
+    internal static Func<VisualElement, float, TipRule.Spot?> Spare(Func<VisualElement> over, VisualElement panel, VisualElement on, bool top = false, Func<VisualElement> other = null) => (root, need) =>
     {
-        if (over() is { panel: not null } t)
+        foreach (var table in new[] { over, other })
         {
+            if (table?.Invoke() is not { panel: not null } t) continue;
             var b = root.WorldToLocal(t.worldBound);
             if (!float.IsNaN(b.x) && TipRule.Spare(b.x, b.yMax, root.layout.width, root.layout.height, need) is { } at) return at;
         }

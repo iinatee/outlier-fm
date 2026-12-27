@@ -2151,7 +2151,7 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, Func<VisualElement> spare = null, bool quarters = false)      // quarters: opened large, so with the 25% and 75% lines
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, (Func<VisualElement> Left, Func<VisualElement> Right)? spare = null, bool quarters = false)      // quarters: opened large, so with the 25% and 75% lines
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
@@ -2191,12 +2191,14 @@ internal static class KeyFindings
             Reach = ts.Select(t => r0 + (R - r0) * Mathf.Max(t, 0.03f)).ToArray(),
         };
         glow.Slices(canvas, () => pie, keep ?? Keep, canvas);
-        var place = spare != null ? Glow.Spare(spare, canvas, canvas, true) : Glow.Beside(canvas, () => pie);      // spare: tables at both sides, so it stands under that one
+        // spare: tables at both sides. A tip stands under the one at its slice's side, or under the other where that leaves too little room
+        // (27 Dec 2026, 0.46.0: a slice at the left had its tip over the top bar, with half a page free under the table beside it)
+        var beside = Glow.Beside(canvas, () => pie); var toLeft = spare is { } l_ ? Glow.Spare(l_.Left, canvas, canvas, true, l_.Right) : beside; var toRight = spare is { } r_ ? Glow.Spare(r_.Right, canvas, canvas, true, r_.Left) : beside;
         Tip.Add(canvas, tipScope, (lp, rect) =>
         {
             int i = pie.At(lp.x, lp.y);
             if (i < 0) return null;
-            var info = StatTip(stats[i], who, quarters); info.Place = place;
+            var info = StatTip(stats[i], who, quarters); info.Place = i * 2 >= n ? toLeft : toRight;
             return glow.Of(info, pie.Keys[i]);
         });
 
