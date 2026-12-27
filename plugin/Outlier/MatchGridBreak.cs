@@ -27,10 +27,10 @@ internal static partial class MatchGrid
     // It is another one as soon as a panel comes or goes: then all of them have to be drawn again
     internal static string Plan(BreakFacts r) => $"{(Raced(r) ? "r" : "")}{(Ranked(r) ? "t" : "")}{(Elsewhere(r) ? "s" : "")}{(Ahead(r) ? "n" : "")}";
 
-    private static (int Col, int Row, int Cols, int Rows)? Spot(BreakFacts r, string key)
+    private static (int Col, int Row, int Cols, int Rows)? Spot(BreakFacts r, string key, bool slim = false)
     {
         bool over = r.Over, race = Raced(r), rank = Ranked(r), score = Elsewhere(r), next = Ahead(r); int low = over ? 3 : 2, rows = over ? 5 : 4;
-        if (key.Length > 3 && (key[0] is 'h' or 'a') && key != "advice") { int c = key[0] == 'h' ? 0 : 5; switch (key[1..]) { case "team": return (c, 0, 2, low); case "shape": return (c, low, 1, 1); case "net": return (c + 1, low, 1, 1); case "shots": return (c, low + 1, 1, 1); case "heat": return (c + 1, low + 1, 1, 1); } }
+        if (key.Length > 3 && (key[0] is 'h' or 'a') && key != "advice") { int c = key[0] == 'h' ? 0 : 5; if (slim && Seconds.Contains(key[1..])) return (c, low + 1, 1, 1); switch (key[1..]) { case "team": return (c, 0, 2, low); case "shape": return (c, low, 1, 1); case "net": return (c + 1, low, 1, 1); case "shots": return (c, low + 1, 1, 1); case "heat": return (c + 1, low + 1, 1, 1); } }
         // the column of the table: what stands under it ends where there is nothing more to say
         int under = (score ? 1 : 0) + (next ? 1 : 0), tall = over && score && next ? 3 : rows - under;
         return key switch
@@ -44,11 +44,11 @@ internal static partial class MatchGrid
     {
         float strip = h - Apart - StripH, line = strip - Apart - LineH;
         if (key == "line") return r.Over ? null : (At(w, h, 2, 0, 3, 1).X, line, At(w, h, 2, 0, 3, 1).W, LineH);
-        if (Spot(r, key) is not { } s) return null; return r.Over ? At(w, h - Apart + Foot, s.Col, s.Row, s.Cols, s.Rows, FullRows) : At(w, line - Gap + Foot, s.Col, s.Row, s.Cols, s.Rows);
+        if (Spot(r, key, Slim(w)) is not { } s) return null; return r.Over ? At(w, h - Apart + Foot, s.Col, s.Row, s.Cols, s.Rows, FullRows) : At(w, line - Gap + Foot, s.Col, s.Row, s.Cols, s.Rows);
     }
 
     // a man's page, over his own side's columns, and never over the strip: another one is pressed there
-    internal static (float X, float Y, float W, float H) BreakMan(float w, float h, bool home, bool over) => over ? At(w, h - Apart + Foot, home ? 0 : 5, 0, 2, 5, FullRows) : At(w, h - Apart - StripH - Apart - LineH - Gap + Foot, home ? 0 : 5, 0, 2, 4);
+    internal static (float X, float Y, float W, float H) BreakMan(float w, float h, bool home, bool over) => Over(over ? At(w, h - Apart + Foot, home ? 0 : 5, 0, 2, 5, FullRows) : At(w, h - Apart - StripH - Apart - LineH - Gap + Foot, home ? 0 : 5, 0, 2, 4), w, home);
 
     internal static Bx Break(BreakFacts r, float w, float h) { var page = new Bx { W = w, H = h }; foreach (string k in BreakParts) page.Add(BreakPart(r, k, w, h)); return page; }
 
@@ -56,6 +56,7 @@ internal static partial class MatchGrid
     internal static Bx BreakPart(BreakFacts r, string key, float w, float h)
     {
         var page = new Bx { W = w, H = h }; var f = r.Stage; var n = f.Now; string league = f.League.Name;
+        if (Slim(w) && Unseen(f, key)) return new Bx { Key = key };
         if (key is "squad" or "bench") { if (!r.Over && n.Of(n.OursHome).Men.Count > 0) { page.Add(StripPart(f, key, w, StripH, true)); page.Kids[0].Y += h - Apart - StripH; } }
         else if (key is "hwide" or "awide")
         {
@@ -84,7 +85,7 @@ internal static partial class MatchGrid
                 case "line": { var t = Panel(page, "line", x, y, a, b); ReportPlan.Fit(t, 12, (b - 2) / 2 - 11, a - 26, r.Line, 15.5f, White, false, 0); break; }
             }
         }
-        if (page.Kids == null || page.Kids.Count == 0) page.Add(new Bx()); var part = page.Kids[0]; part.Key = key; if (part.W > 0 && Views.Any(v => v.Key == key[1..])) part.Do = $"wide:{key[0]}:{key[1..]}"; return part;
+        if (page.Kids == null || page.Kids.Count == 0) page.Add(new Bx()); var part = page.Kids[0]; part.Key = key; if (part.W > 0 && Views.Any(v => v.Key == key[1..])) { part.Do = $"wide:{key[0]}:{key[1..]}"; if (Slim(w)) Choose(part, key); } return part;
     }
     private static Bx SetList(StageFacts f, (float X, float Y, float W, float H) at, float w, float h) => Lists(w, h, at.X + at.W - 189, at.Y + 36, 180, Sets.Select(s => s.Name).ToList(), f.Grid.Set[f.Grid.Menu == "hteam" ? 0 : 1], $"set:{(f.Grid.Menu == "hteam" ? 0 : 1)}:");
 
@@ -133,7 +134,7 @@ internal static partial class MatchGrid
     // Under a graph of the match: every quarter of an hour, the breaks by their name
     private static void Minutes(Bx t, float x, float y, float w, int to, bool over)
     {
-        for (int m = 0; m <= to; m += to > 90 ? 30 : 15) { string s = m == to && (over || to == 45) ? over ? "Full time" : "Half-time" : m == 45 ? "Half-time" : m + "'"; T(t, x + w * m / to - (m == 0 ? 0 : m == to ? 80 : 40), y, 80, s, 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0)); }
+        for (int m = 0; m <= to; m += to > 90 ? 30 : 15) { string s = m == to && (over || to == 45) ? over ? "Full time" : "Half-time" : m == 45 ? "Half-time" : m + "'"; if (m > 0 && m < to && w * (to - m) / to < Wide(over ? "Full time" : to == 45 ? "Half-time" : to + "'", 12) + Wide(s, 12) / 2 + 2) continue; T(t, x + w * m / to - (m == 0 ? 0 : m == to ? 80 : 40), y, 80, s, 12, Grey, false, (sbyte)(m == 0 ? -1 : m == to ? 1 : 0)); }
         if (to > 90) T(t, x + w * 45 / to - 40, y, 80, "Half-time", 12, Grey, false, 0);
     }
 

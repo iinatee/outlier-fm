@@ -276,7 +276,7 @@ def test_the_arrows_beside_a_name_fill_the_end_of_its_panel(monkeypatch):
     for places in (7, 9):                                                                                 # not what FM ships: left alone
         put.clear(); bar, flick, *_ = docs(places)
         assert N.large_arrows(ctx) is None and not put and not bar.saved and not flick.saved
-    Ctx.aspect = '16:9'; assert isinstance(N.large_arrows(ctx), N.Unused)
+    Ctx.aspect = '16:9'; put.clear(); bar, flick, *_ = docs(8); assert N.large_arrows(ctx) and put        # the same bar at 16:9
 
 
 class _Switch:

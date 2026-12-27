@@ -92,9 +92,14 @@ def outset(**kw): return {**dict(margin_top=0.0, margin_right=0.0, margin_bottom
 AS_FM = ()
 
 
+# What is as at 21:9 on a screen of 1,680 units too, by the start of its patches' names (Nathan, 27 Dec 2026, "Build all as drawn": the bar over Team Shape and
+# the players on its pitch). The other pages and the player's card (PLAYER_WIDE is 1,690) are laid out for more and stay FM's there
+FIT_169 = 'Tactics: ', 'Tactics markers: ', 'Roles: '
+
+
 def wide(name, bundle=GAMEWORLD):
-    """a patch for 21:9: at 16:9 the page is 1,680 units wide and keeps FM's tiles"""
-    def why(ctx): return '21:9 only so far' if ctx.aspect != '21:9' else "left as FM's" if name.startswith(tuple(a + ':' for a in AS_FM)) else None
+    """a patch for 21:9: at 16:9 the page is 1,680 units wide and keeps FM's tiles, but for what fits there (FIT_169)"""
+    def why(ctx): return '21:9 only so far' if ctx.aspect != '21:9' and not name.startswith(FIT_169) else "left as FM's" if name.startswith(tuple(a + ':' for a in AS_FM)) else None
     def reg(fn): patch(bundle, name)(functools.wraps(fn)(lambda ctx: Unused(why(ctx)) if why(ctx) else fn(ctx))); return fn
     return reg
 

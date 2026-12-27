@@ -117,11 +117,11 @@ def set_pieces_global(ctx):
 ATW_FIXTURE_WIDTH = 218.0   # FM: 164px cut "Go Ahead Ea..."; whole cards to the strip's edge (A5 F4): 9 x 218 less the last margin = 1954 of the 1958 beside the page list
 # 16:9: the strip is 577.5 units shorter (1,576): 215 would leave a third of an eighth card at the edge; 7 x 226 = 1,582
 # puts the eighth card past the edge and the seventh's body ends at 1,574 (its 8 px margin is the part cut)
-ATW_FIXTURE_WIDTH_169 = 226.0
+ATW_FIXTURE_WIDTH_169 = 221.0        # 226 until the page list's strip of icons took 31 of the page (27 Dec)
 # 16:9 check 2 (20 Dec, S9, dump c2atw): Around The World's own header has no scroll buttons beside the strip, so its
 # strip is the header's whole 1,655.5 units (News Home's is 1,576): 226 showed 7 cards and a third of an eighth.
 # 7 x 237 = 1,659: the seventh card's body ends at 1,651 and the eighth starts past the edge.
-ATW_SITE_FIXTURE_WIDTH_169 = 237.0
+ATW_SITE_FIXTURE_WIDTH_169 = 233.0    # and 237
 
 
 @patch(GAMEWORLD, 'Around The World: boxed columns, fixture names whole')
@@ -129,7 +129,7 @@ def around_the_world(ctx):
     """Portal > Around The World. FM shows a feature story with two tiles, More Stories, Transfer news and a Competition
     Hub of two leagues, with dividers between columns and the screen's own title repeated. Now: the repeated title goes,
     each column is a boxed card, More Stories takes the spare width and the Competition Hub keeps FM's two leagues.
-    Today's Top Fixtures cards are 218 units wide (at 16:9: 226 on News Home and For You, 237 here, where the strip is
+    Today's Top Fixtures cards are 218 units wide (at 16:9: 221 on News Home and For You, 233 here, where the strip is
     wider) so club names show whole and the strip ends on a whole card. (13 Dec 21:00: a 2 x 2 hub of four leagues was
     tried and collapsed More Stories: FM lays out at about 1.5x, so 3,440 screen px are only ~2,290 layout px.)"""
     n = 0

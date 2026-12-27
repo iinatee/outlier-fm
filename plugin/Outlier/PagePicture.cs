@@ -193,7 +193,7 @@ internal static class PagePicture
     private static void Leave(VisualElement top, float now)
     {
         if (now - _tookAt < 0.3f) return;
-        if (_up != null || !Rail.Beside || Of(top) is not { Key: not null } page || PageStay.Moving || HomeTurn.Holds || Fade.Busy || now - page.Since < 0.25f || Covered()) return;
+        if (_up != null || !Rail.Beside || Of(top) is not { Key: not null } page || PageStay.Moving || HomeTurn.Holds || Fade.Busy || now - page.Since < 0.25f || Covered() || RailFold.Open) return;
         Take(page, top, now);
     }
 
@@ -506,7 +506,7 @@ internal static class PagePicture
             if (top.Pointer != _top) { _top = top.Pointer; _still = now; _fresh = -1f; _comes = false; return; }
             if (Of(top) is not { } page || !PagePictureRule.Due(now - _still, _fresh < 0f ? -1f : now - _fresh, _comes)) return;
             if (page.Key == null && !page.Asked) Look(page);
-            if (page.Key == null || Covered()) return;
+            if (page.Key == null || Covered() || RailFold.Open) return;     // not with the open list over it
             _comes = false; _fresh = now;
             Take(page, top, now);
         }

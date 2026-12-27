@@ -31,7 +31,7 @@ internal sealed class FmButton
     private const float Wait = 0.7f, Again = 0.25f;
     private readonly VisualElement _box, _holder;
     private readonly FmAct _act;
-    private readonly float _w, _h;
+    private readonly float _w, _h, _letters;
     private readonly List<object> _keep;
     private readonly Action<string> _do;
     private readonly List<IBindingRoot> _roots = new();
@@ -52,8 +52,9 @@ internal sealed class FmButton
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
-    internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_)
+    internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1)
     {
+        _letters = small >= 1 ? 13 : Math.Max(PageScale.Read, (float)Math.Floor(13 * small));
         _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "";
         _key = Key(act);
         _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
@@ -233,7 +234,7 @@ internal sealed class FmButton
     {
         Plain();
         Border(_box, 1, _edge); Radius(_box, 4);
-        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt));
+        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, _letters, _act.Main ? Color.white : Hex(Sheet.Txt));
         Fill(l);
         l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         l.SendToBack();

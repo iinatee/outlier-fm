@@ -36,6 +36,9 @@ namespace Outlier;
 internal static class ManagerPage
 {
     private const string HeadName = "report-non-player-full-header-max-type-player", OtherTile = "NonPlayerAttributes", OwnTile = "MyProfileAttributesBlock";
+    private const float Least = 0.85f;         // on a narrower screen (16:9) the page and its header are drawn whole and smaller, no less than this
+    private static float Small(float w) => w >= Wide - 2 * ManagerDraw.Edges ? 1 : w / Wide;
+    private static void Sized(VisualElement e, float k) { if (k != 1) ClubView.Sized(e, k); }
     private const float Wide = 1850, HoldCap = 0.6f, CoreCap = 0.6f, MoreCap = 3f, AskWho = 0.4f;
     private const string Us = "game.GameCurrentManager";
 
@@ -1020,7 +1023,7 @@ internal static class ManagerPage
         if (_page != p || p.Left || p.Tile.panel == null || p.Who?.IsManager != true) return;
         var r = p.Grid.layout;
         if (float.IsNaN(r.width) || r.width < 100) return;
-        if (r.width < Wide) { Leave(p, $"the page is {r.width:0} units wide, under {Wide:0}"); return; }
+        if (r.width < Wide * Least) { Leave(p, $"the page is {r.width:0} units wide, under {Wide * Least:0}"); return; }
         if (p.Layer == null || Math.Abs(p.W - r.width) > 1 || Math.Abs(p.H - r.height) > 1) Mount(p, r);
         else if (now >= p.PlaceAt) { p.PlaceAt = now + (now - p.At < 2f ? 0.15f : 1f); Stand(p, Area(p)); }
         var m = p.Who.Shown;
@@ -1039,7 +1042,7 @@ internal static class ManagerPage
             if (sign == p.Signs[i]) continue;
             if (_drew && (!first || Late)) { p.DrawnVersion = -1; return; }   // the next one in the next frame
             BlackBox.Made("managerpage");
-            ManagerDraw.Fill(p.Panels[i], cols[i], m.F.Own, p.Ex, Places(p.Own, p.Area.width)[i].W, p.Area.height);
+            ManagerDraw.Fill(p.Panels[i], cols[i], m.F.Own, p.Ex, Places(p.Own, p.Area.width / Small(p.Area.width))[i].W, p.Area.height / Small(p.Area.width));
             p.Signs[i] = sign;
             _drew = true;
         }
@@ -1075,7 +1078,7 @@ internal static class ManagerPage
         var e = _head?.El;
         if (e?.panel == null || !e.areAncestorsAndSelfDisplayed) return g;
         var t = e.worldBound;
-        if (float.IsNaN(t.width) || t.width < Wide) return g;
+        if (float.IsNaN(t.width) || t.width < Wide * Least) return g;
         var shared = new HashSet<IntPtr>();
         for (var a = e; a != null; a = a.hierarchy.parent) shared.Add(a.Pointer);
         float x0 = t.x + ManagerDraw.Edges, x1 = t.xMax - ManagerDraw.Edges, y0 = t.yMax + 10, y1 = Math.Max(g.yMax, p.Grid.panel.visualTree.worldBound.yMax - 17);
@@ -1085,7 +1088,7 @@ internal static class ManagerPage
             if (float.IsNaN(b.width) || b.width < 1) return g;
             x0 = Math.Max(x0, b.x); x1 = Math.Min(x1, b.xMax); y0 = Math.Max(y0, b.y); y1 = Math.Min(y1, b.yMax);
         }
-        return x1 - x0 < Wide - 2 * ManagerDraw.Edges || y1 - y0 < g.height - 20 ? g : Rect.MinMaxRect(x0, y0, x1, y1);
+        return x1 - x0 < Wide * Least - 2 * ManagerDraw.Edges || y1 - y0 < g.height - 20 ? g : Rect.MinMaxRect(x0, y0, x1, y1);
     }
 
     private static void Stand(Page p, Rect to)
@@ -1093,9 +1096,9 @@ internal static class ManagerPage
         if (float.IsNaN(to.x) || Math.Abs(to.x - p.Area.x) + Math.Abs(to.y - p.Area.y) + Math.Abs(to.width - p.Area.width) + Math.Abs(to.height - p.Area.height) < 1f) return;
         p.Area = to; p.DrawnVersion = -1;
         var g = p.Grid.worldBound; var r = p.Grid.layout; var s = p.Layer.style;
-        s.left = r.x + to.x - g.x; s.top = r.y + to.y - g.y; s.width = to.width; s.height = to.height;
-        var x = Places(p.Own, to.width);
-        for (int i = 0; i < 4; i++) { var c = p.Panels[i].style; c.left = x[i].X; c.width = x[i].W; c.height = to.height; }
+        s.left = r.x + to.x - g.x; s.top = r.y + to.y - g.y; float k = Small(to.width); Sized(p.Layer, k); s.width = to.width / k; s.height = to.height / k;
+        var x = Places(p.Own, to.width / k);
+        for (int i = 0; i < 4; i++) { var c = p.Panels[i].style; c.left = x[i].X; c.width = x[i].W; c.height = to.height / k; }
     }
 
     // Where the columns stand, on FM's own grid: 27 cells, 15.75 between
@@ -1169,7 +1172,7 @@ internal static class ManagerPage
         if (m == null) return;
         float w = h.El.worldBound.width, x = h.El.worldBound.x;
         if (float.IsNaN(w) || w < 100) return;
-        if (w < Wide) { if (h.Layer != null) Restore(h); return; }
+        if (w < Wide * Least) { if (h.Layer != null) Restore(h); return; }
         if (h.Layer == null || Math.Abs(h.W - w) > 1 || Math.Abs(h.X - x) > 1) { Restore(h); if (!MountHead(h, w)) { h.Left = true; return; } }
         // FM writes the reputation a moment after it shows the header
         if (h.Drawn == m && h.Looks is > 0 and < 12 && now - h.DrawnAt > 0.25f) h.DrawnVersion = -1;
@@ -1208,17 +1211,19 @@ internal static class ManagerPage
         var f = m.F;
         var at = h.El.worldBound;
         // the boxes stand over the panels below (Area), all from where the page itself starts: right of the page list, where it is up
-        var x = Places(f.Own, at.width - 2 * ManagerDraw.Edges);
-        for (int i = 0; i < 4; i++) x[i] = (x[i].X + ManagerDraw.Edges, x[i].W);
+        float k = Small(at.width), wide = at.width / k, high = at.height / k;
+        if (k != 1) { var l = h.Layer.style; Sized(h.Layer, k); l.right = StyleKeyword.Auto; l.bottom = StyleKeyword.Auto; l.width = wide; l.height = high; }
+        var x = Places(f.Own, wide - 2 * ManagerDraw.Edges / k);       // in line with the panels below, whose edge isn't made smaller
+        for (int i = 0; i < 4; i++) x[i] = (x[i].X + ManagerDraw.Edges / k, x[i].W);
         x[0] = (ManagerDraw.Portrait, x[0].X + x[0].W - ManagerDraw.Portrait);
-        float top = Mathf.Max(0, (at.height - ManagerDraw.BoxH) / 2f);
+        float top = Mathf.Max(0, (high - ManagerDraw.BoxH) / 2f);
         string rep = "";
         try { rep = Fm.Text(h.El.Q("ManagersRepString", (string)null)?.TryCast<TextElement>()?.text ?? ""); } catch { }
         h.Looks = rep != "" ? 0 : h.Looks + 1;
         double clubs = f.Num("NumberOfClubsManaged");
         var d = new ManagerDraw.HeadFacts
         {
-            Name = f.Text("Name"), Role = f.Text("JobString") != "" ? f.Text("JobString") : "Manager", Nation = f.Text("Nation.ThreeLetterName"), Born = Date(f.Born), Reputation = rep == "" && h.Looks >= 12 ? "-" : rep, ActionsW = h.BtnW,
+            Name = f.Text("Name"), Role = f.Text("JobString") != "" ? f.Text("JobString") : "Manager", Nation = f.Text("Nation.ThreeLetterName"), Born = Date(f.Born), Reputation = rep == "" && h.Looks >= 12 ? "-" : rep, ActionsW = h.BtnW / k,
             Caps = f.Text("InternationalCapsAndGoalsString"), // the club as their history has it, where it has: FM gave no badge for Arteta's club by his contract (0.10.16)
             Club = f.Career.FirstOrDefault(j => j.Club == f.Team && f.Team != "" && j.Tag is Link { Obj: not null, Raw: not "" })?.Tag ?? (m.Club == null ? null : new Link { Obj = m.Club, Raw = m.ClubRaw, Name = f.Team }),
             League = f.Text("League"), Place = double.IsNaN(m.Place) ? f.AllIn ? "-" : "" : OppLeague.Ordinal((int)m.Place),
@@ -1236,7 +1241,7 @@ internal static class ManagerPage
         var body = h.Body.worldBound;
         var s = h.Actions.style;
         s.position = Position.Absolute; s.marginRight = 0;
-        s.left = at.x + d.ActionsX - body.x; s.top = at.y + d.ActionsY - body.y + (38 - h.BtnH) / 2;
+        s.left = at.x + d.ActionsX * k - body.x; s.top = at.y + d.ActionsY * k - body.y + (38 * k - h.BtnH) / 2;
     }
     private static readonly string[] Header_ = Core.Where(p => p.StartsWith("Current") || p == "Age").Concat(Later.Where(p => p.StartsWith("Total") && !p.Contains("Fees") || p.StartsWith("ClubTotal") || p.StartsWith("NumberOf"))).ToArray();
 

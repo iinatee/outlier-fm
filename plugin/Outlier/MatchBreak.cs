@@ -41,6 +41,7 @@ internal sealed class MatchBreak : MatchTool
 
     protected override string[] Parts => MatchGrid.BreakParts;
     protected override (float W, float H) Least => (MatchGrid.BreakW, MatchGrid.BreakH);
+    protected override (float W, float H, float K, bool Smaller) Narrow => (MatchGrid.NeedW(MatchGrid.LeastSlim), MatchGrid.BreakH, MatchGrid.LeastK(MatchGrid.LeastSlim), false);
     protected override bool Beneath => true;
     protected override Func<float, float, bool, (float X, float Y, float W, float H)> CardSide => (w, h, home) => MatchGrid.BreakMan(w, h, home, _over);
     protected override float Above(VisualElement panel) { float up = MatchLift.Above(panel, Bar(panel), out string why); if (!float.IsNaN(up)) Note($"{why}: ours begins {up:0} over FM's page"); return up; }
@@ -187,6 +188,7 @@ internal sealed class MatchBreak : MatchTool
         switch (q[0])
         {
             case "menu": case "set": if (MatchNow.Choose(s.M, what)) Soon("menu", "hteam", "ateam"); break;
+            case "second": if (MatchNow.Choose(s.M, what)) Soon("menu", "hnet", "anet", "hshots", "ashots", "hheat", "aheat"); break;
             case "wide": case "shut": case "pick": case "phase": if (MatchNow.Choose(s.M, what)) Soon("menu", "hwide", "awide"); break;
             // what FM's staff say first, then the changes worth making; FM turns its own over
             case "tip":

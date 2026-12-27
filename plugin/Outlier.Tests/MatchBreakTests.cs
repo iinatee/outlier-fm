@@ -17,7 +17,7 @@ public class MatchBreakTests
     [Fact]
     public void EveryPageStaysInItsBoxesAndItsLinesAreWhole()
     {
-        foreach (var (name, page) in MatchReports.Pages())
+        foreach (var (name, page) in MatchReports.Pages().Concat(MatchReports.Pages(1680).Select(q => (q.Item1 + " 1680", q.Item2))))
         {
             Inside(name, page, page.W, page.H);
             foreach (var a in page.Kids) foreach (var b in page.Kids)
@@ -57,19 +57,20 @@ public class MatchBreakTests
         {
             foreach (string k in MatchGrid.BreakParts) Assert.Equal(k, MatchGrid.BreakPart(r, k, 2257, h).Key);
             Assert.Equal(MatchGrid.BreakParts, MatchGrid.Break(r, 2257, h).Kids.Select(k => k.Key));
+            foreach (string k in MatchGrid.BreakParts) Assert.Equal(k, MatchGrid.BreakPart(r, k, 1680, h).Key); Assert.Equal(MatchGrid.BreakParts, MatchGrid.Break(r, 1680, h).Kids.Select(k => k.Key));
         }
     }
 
     // A panel FM has nothing for leaves no hole: its neighbours take its place, whatever is missing, and until FM has settled all of them keep theirs
-    [Theory, InlineData(true), InlineData(false)]
-    public void ThePanelsFillThePageWhateverIsMissing(bool over)
+    [Theory, InlineData(true, 2258f), InlineData(false, 2258f), InlineData(true, 1680f), InlineData(false, 1680f)]
+    public void ThePanelsFillThePageWhateverIsMissing(bool over, float w)
     {
-        const float w = 2258, h = 880; var plans = new HashSet<string>();
+        const float h = 880; var plans = new HashSet<string>();
         for (int bits = 0; bits < 16; bits++)
         {
             var r = Bare(over); r.Now.NoTable = (bits & 1) == 0; r.Now.Table.Clear(); r.Now.Scores.Clear(); r.Stage.Meetings.Clear(); if (!r.Now.NoTable) r.Now.Table.Add(new NowRow { Team = N("A") });
             if ((bits & 2) != 0) { r.Now.Scores.Add(new NowScore { Home = N("A"), Away = N("B"), Result = "1-0" }); r.Others.Add((N("A"), N("B"), "1-0")); } if ((bits & 4) != 0) { r.Chances.Add((1, .1, 0)); r.Chances.Add((20, .4, .2)); } if ((bits & 8) != 0) r.Next = N("C");
-            string plan = MatchGrid.Plan(r); plans.Add(plan); var l = MatchGrid.BreakParts.Where(k => k is not ("line" or "squad" or "bench" or "menu")).Select(k => (k, At: MatchGrid.Place(r, k, w, h))).Where(q => q.At != null).Select(q => (q.k, q.At.Value.X, q.At.Value.Y, q.At.Value.W, q.At.Value.H)).ToList();
+            string plan = MatchGrid.Plan(r); plans.Add(plan); var l = MatchGrid.BreakParts.Where(k => k is not ("line" or "squad" or "bench" or "menu") && (w > 1900 || k is not ("hnet" or "hheat" or "anet" or "aheat"))).Select(k => (k, At: MatchGrid.Place(r, k, w, h))).Where(q => q.At != null).Select(q => (q.k, q.At.Value.X, q.At.Value.Y, q.At.Value.W, q.At.Value.H)).ToList();
             foreach (var a in l) foreach (var b in l) if (a != b) Check(!(a.X + 1 < b.X + b.W && b.X + 1 < a.X + a.W && a.Y + 1 < b.Y + b.H && b.Y + 1 < a.Y + a.H), $"{plan}: {a.k} on {b.k}");
             // a point in the middle of every field of the grid belongs to a panel
             float foot = l.Max(q => q.Y + q.H); for (float x = 40; x < w - 20; x += 46) for (float y = 20; y < foot - 10; y += 30) if (!l.Any(q => x >= q.X - 11 && x <= q.X + q.W + 11 && y >= q.Y - 11 && y <= q.Y + q.H + 11)) Check(false, $"{plan}: a hole at {x:0},{y:0}");

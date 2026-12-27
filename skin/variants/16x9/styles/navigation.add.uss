@@ -1,0 +1,89 @@
+
+/* ==== 16:9 only (variants.py puts this at the end of navigation.uss, and changes some of the rules above). The page list is a strip of icons
+   that opens over the page while the mouse is on it: RailFold.cs sets olr-rail-open. Everything in it is as wide as the open list whatever of it
+   is seen, so nothing moves when it opens. ==== */
+.olr-rail-slim {
+    width: 44px;
+    overflow: hidden;
+}
+
+.olr-rail-open {
+    width: 196px;
+}
+
+.olr-rail #MenuBarBindingExpect {
+    width: 195px;
+    flex-shrink: 0;
+}
+
+.olr-rail #buttons-button-navigation-default {
+    height: 26px;
+}
+
+/* closed: of a group's name only a short line under the icons is left, and of the bookmarks one icon */
+.olr-rail-title {
+    margin: 7px 162px 0 11px;
+    color: rgba(0, 0, 0, 0);
+}
+
+.olr-rail-open .olr-rail-title {
+    margin: 7px 16px 0 13px;
+    color: var(--olr-accent);
+}
+
+.olr-rail .olr-rail-first .olr-rail-title {
+    margin-top: 0;
+}
+
+.olr-rail .olr-rail-marks-head .olr-rail-title {
+    margin: 0;
+}
+
+.olr-rail-marks,
+#olr-rail-recent {
+    visibility: hidden;
+}
+
+.olr-rail-open .olr-rail-marks,
+.olr-rail-open #olr-rail-recent {
+    visibility: visible;
+}
+
+.olr-rail-marks-head {
+    margin: 0 16px 0 13px;
+}
+
+.olr-rail-book {
+    visibility: visible;
+    position: absolute;
+    left: 11px;
+    top: 0;
+    width: 22px;
+    height: 34px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-rail-open .olr-rail-book {
+    display: none;
+}
+
+.olr-rail-book-icon {
+    position: absolute;
+    left: 3px;
+    top: 13px;
+    width: 16px;
+    height: 16px;
+    background-image: url("assets/olr-nav-bookmarks.png");
+    -unity-background-image-tint-color: var(--olr-muted);
+}
+
+/* ---- the bar: room for the tabs. Search is its icon alone; on pages whose tabs need it the club is its badge alone (RailFold.cs, Bar) */
+#MainNavigationBar #dashboard-hud-search-button SIText,
+.olr-bar-tight .olr-crest-name {
+    display: none;
+}
+
+#olr-bar-tabs .secondary-navigation-tab-text {
+    font-size: 13px;
+}

@@ -64,7 +64,7 @@ internal static partial class HomeSite
     private static Reading _r, _next;
     private static HomeFacts _known;                    // drawn from at the next opening, until a Continue
     private static bool _broken, _held, _ours, _shown, _listening, _changed, _stale;
-    private static float _w, _h, _since, _look, _drawnAt, _goneAt = -1f, _linkAt, _staleAt;
+    private static float _w, _h, _k = 1, _since, _look, _drawnAt, _goneAt = -1f, _linkAt, _staleAt;
     private static int _painted, _built = -1, _faults, _notes, _pages, _design;
 
     private static void Note(string s) { if (_notes++ < 30) Out.Line($"{Part}: {s}"); }
@@ -195,14 +195,14 @@ internal static partial class HomeSite
     private static void Take(float now)
     {
         if (_found.panel == null) { if (now - _since > 2f) Drop(); return; }
-        if (!ClubStage.Size(_found, out float w, out float h)) { if (now - _since > RoomBy) Leave("FM's page has no size: left as it is"); return; }
+        if (!ClubStage.Room(_found, HomePlan.MinW, HomePlan.MinH, out float w, out float h, out float k)) { if (now - _since > RoomBy) Leave("FM's page has no size: left as it is"); return; }
         if (!HomePlan.Fits(w, h)) { if (now - _since > 0.1f) Leave($"the page is {w:0} x {h:0}, Outlier's needs {HomePlan.MinW:0} x {HomePlan.MinH:0}: FM's shown"); return; }
         if (Tile(_found, "Messages") == null || News(_found) == null) { if (now - _since > RoomBy) Leave($"FM's page is not made as expected ({string.Join(", ", Names(_found))}): left as it is"); return; }
         BlackBox.Made("home");
-        _grid = _found; _found = null; _w = w; _h = h; _design = Layouts.Home;
+        _grid = _found; _found = null; _w = w; _h = h; _k = k; _design = Layouts.Home;
         _host = new VisualElement { name = "olr-home", pickingMode = PickingMode.Ignore };
         _host.style.position = Position.Absolute;
-        _page = new ClubView("olr-home-view", Part, Clicked);
+        _page = new ClubView("olr-home-view", Part, Clicked) { Small = k };
         _host.Add(_page.Root);
         ClubStage.Into(_grid, _host);
         Fit();
@@ -213,7 +213,7 @@ internal static partial class HomeSite
     private static void Fit()
     {
         var s = _host.style;
-        s.left = 0; s.top = 0; s.width = _w; s.height = _h;
+        s.left = 0; s.top = 0; s.width = _w * _k; s.height = _h * _k;
     }
 
     // FM's page as it is: only whether it is still there
@@ -263,7 +263,7 @@ internal static partial class HomeSite
             HomePlan.Cell? c = t.name == "Messages" ? messages : t.name.Contains("Adaptive") && news.W > 0 ? news : train && week.W > 0 && t.name == "Training" ? week : null;
             if (c is not { } q) { if (s.display.value != DisplayStyle.None || s.display.keyword != StyleKeyword.Undefined) s.display = DisplayStyle.None; continue; }
             if (s.display.keyword != StyleKeyword.Null) s.display = StyleKeyword.Null;
-            Set(s, q.X + dx, q.Y + dy, q.W, q.H);
+            Set(s, q.X * _k + dx, q.Y * _k + dy, q.W * _k, q.H * _k);      // FM's own letters keep their size
         }
         if (news.W > 0 && News(_grid) is { } n) OnlyNews(n);
         if (messages.W > 0 && Tile(_grid, "Messages") is { } m) Headed(m);
@@ -274,14 +274,14 @@ internal static partial class HomeSite
         var bar = UQueryExtensions.Query(tile).Class("headingportal_messages").First(); if (bar == null) return;
         Change(bar, s =>
         {
-            s.height = Sheet.HeadH; s.flexShrink = 0; s.marginLeft = 0; s.marginRight = 0; s.paddingLeft = 16; s.translate = new StyleTranslate(new Translate(0, 0, 0)); s.alignItems = Align.Center;
+            s.height = Sheet.HeadH * _k; s.flexShrink = 0; s.marginLeft = 0; s.marginRight = 0; s.paddingLeft = 16; s.translate = new StyleTranslate(new Translate(0, 0, 0)); s.alignItems = Align.Center;
             s.backgroundColor = Hex(Olr.Bar); s.borderBottomWidth = 1; s.borderBottomColor = Hex(Olr.Text, 0.12f); s.borderTopLeftRadius = Olr.InPanel; s.borderTopRightRadius = Olr.InPanel;
         }, s =>
         {
             s.height = StyleKeyword.Null; s.flexShrink = StyleKeyword.Null; s.marginLeft = StyleKeyword.Null; s.marginRight = StyleKeyword.Null; s.paddingLeft = StyleKeyword.Null; s.translate = StyleKeyword.Null; s.alignItems = StyleKeyword.Null;
             s.backgroundColor = StyleKeyword.Null; s.borderBottomWidth = StyleKeyword.Null; s.borderBottomColor = StyleKeyword.Null; s.borderTopLeftRadius = StyleKeyword.Null; s.borderTopRightRadius = StyleKeyword.Null;
         });
-        if (bar.hierarchy.childCount > 0) Change(bar.hierarchy[0], s => { s.fontSize = Olr.HeadSize; s.color = Hex(Sheet.Head); }, s => { s.fontSize = StyleKeyword.Null; s.color = StyleKeyword.Null; });
+        if (bar.hierarchy.childCount > 0) Change(bar.hierarchy[0], s => { s.fontSize = Mathf.Ceil(Olr.HeadSize * _k); s.color = Hex(Sheet.Head); }, s => { s.fontSize = StyleKeyword.Null; s.color = StyleKeyword.Null; });
         Change(tile.Q("Content", (string)null), s => s.paddingTop = 10, s => s.paddingTop = StyleKeyword.Null);
     }
     private static void Set(IStyle s, float x, float y, float w, float h)
@@ -330,7 +330,7 @@ internal static partial class HomeSite
             // the story's first words, cut through at the picture's lower edge (Nathan's picture of 0.18.0): the headline says it
             foreach (string name in new[] { "standard-news", "tdd-news" }) Change(left.Q(name, (string)null)?.Q("newsBodyText", (string)null), s => s.display = DisplayStyle.None, s => s.display = StyleKeyword.Null);
             // the picture as high as three stories under it leave room for
-            float high = HomePlan.Picture(HomePlan.Cells(_design, _w, _h).News.H);
+            float high = HomePlan.Picture(HomePlan.Cells(_design, _w, _h).News.H * _k);
             foreach (string name in new[] { "standard-news", "tdd-news" }) Change(left.Q(name, (string)null), s => s.height = high, s => s.height = StyleKeyword.Null);
             return;
         }
@@ -442,10 +442,10 @@ internal static partial class HomeSite
         if (now >= _look)
         {
             _look = now - _since < Settling ? now + 0.05f : now + Every;
-            if (ClubStage.Size(_grid, out float w, out float h) && (Math.Abs(w - _w) > 0.5f || Math.Abs(h - _h) > 0.5f))
+            if (ClubStage.Room(_grid, HomePlan.MinW, HomePlan.MinH, out float w, out float h, out float k) && (Math.Abs(w - _w) > 0.5f || Math.Abs(h - _h) > 0.5f || Math.Abs(k - _k) > 0.002f))
             {
                 if (!HomePlan.Fits(w, h)) { Leave($"the page became {w:0} x {h:0}: FM's shown"); return; }
-                _w = w; _h = h; _built = -1;
+                _w = w; _h = h; _k = k; _page.Small = k; _built = -1;
             }
             // FM may put up another grid for another size
             if (_tiled?.panel == null && Tile(_grid, "Messages") == null) { var again = _grid; Drop(); _found = again; _since = now; return; }

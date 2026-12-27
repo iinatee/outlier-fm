@@ -35,6 +35,7 @@
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/RailRest.cs" Link="Plugin/RailRest.cs" />
+    <Compile Include="../Outlier/RailFoldRule.cs" Link="Plugin/RailFoldRule.cs" />
     <Compile Include="../Outlier/BarTabsRule.cs" Link="Plugin/BarTabsRule.cs" />
     <Compile Include="../Outlier/TabRule.cs" Link="Plugin/TabRule.cs" />
     <Compile Include="../Outlier/RailCards.cs" Link="Plugin/RailCards.cs" />
@@ -126,6 +127,7 @@
     <Compile Include="../Outlier/LaunchRule.cs" Link="Plugin/LaunchRule.cs" />
     <Compile Include="../Outlier/LoaderPlan.cs" Link="Plugin/LoaderPlan.cs" />
     <Compile Include="../Outlier/LeagueLeaders.cs" Link="Plugin/LeagueLeaders.cs" />
+    <Compile Include="../Outlier/PageScale.cs" Link="Plugin/PageScale.cs" />
     <Compile Include="../Outlier/ClubScene.cs" Link="Plugin/ClubScene.cs" />
     <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />
     <Compile Include="../Outlier/SaveSays.cs" Link="Plugin/SaveSays.cs" />

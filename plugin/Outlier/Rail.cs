@@ -113,6 +113,7 @@ internal static class Rail
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
+        RailFold.Take(bar, rail, _holder);
         _on = false; _parts = 0; _mail = null; Mains.Clear(); TabTags.Clear(); _over = _left = ""; _watchAt = -1f;
         Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
@@ -190,6 +191,7 @@ internal static class Rail
         if (on == _on) return;
         _on = on;
         _holder.EnableInClassList("olr-railed", on);
+        RailFold.Beside(on);
         if (!_told) { _told = true; Out.Line("rail: the page list is up; pages start beside it"); }
     }
 
@@ -204,7 +206,7 @@ internal static class Rail
         get
         {
             if (_rail?.panel == null || _holder?.panel == null) return default;
-            var all = _holder.worldBound; float left = Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
+            var all = _holder.worldBound; float left = RailFold.On ? all.x + RailFoldRule.Strip : Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
             return new Rect(left, top, all.xMax - left, all.yMax - top);
         }
     }
@@ -262,13 +264,15 @@ internal static class Rail
             Parts();
             TabLists.Look(Marks.Module, now);
             LoneTab(); BarTabs.Fit(); BarName.Look(_bar);
+            if (RailFold.On) RailFold.Bar(PageName);
             if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
         }
         else if (_on && now >= _figuresAt && (_fresh || now < _quickUntil)) Figures();
-        if (_on && now < _quickUntil) BarName.Look(_bar);  // 0.33: a long name, as its page comes up
+        if (_on && now < _quickUntil) { BarName.Look(_bar); if (RailFold.On) RailFold.Bar(PageName); }  // 0.33: a long name, as its page comes up
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
         BarTabs.Frame();
+        if (_on && RailFold.On) { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); RailFold.Tick(now, new Vector2(at.x, at.y)); }
         if (_watchAt >= 0f) Watched(now);
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
@@ -458,6 +462,7 @@ internal static class Rail
     {
         string s = Menus.Beside(MenuFacts.Fact.Unread);
         // a name in another language may need the room
+        if (RailFold.Unread(_mail.Tag, s)) return;
         float free = _mail.Frame.layout.width - Around - _mail.Name.layout.width - 8f;
         Say(_mail.Tag, float.IsNaN(free) || s.Length * 6.6f + 10f > free ? "" : s);
         var d = _mail.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;

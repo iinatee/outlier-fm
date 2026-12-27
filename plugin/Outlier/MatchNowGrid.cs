@@ -128,7 +128,8 @@ internal static partial class MatchNow
     }
     private static readonly Dots _none = new();
     // Whether the grid's pages have a place on this screen: the page is on the grid, and the screen is wide enough. Else all is as before it
-    private static bool Broad(Page p) => GridOn && !p.Flat && MatchGrid.Broad(p.Root.worldBound.width / MatchTool.Grown(High(p)));
+    private static bool Broad(Page p) => GridOn && !p.Flat && Broad(p, p.Root.worldBound);
+    private static bool Broad(Page p, Rect all) { float high = High(p), k = MatchTool.Grown(high); return MatchGrid.Broad(all.width / k, high / k); }
     private static void Redraw(Page p) { if (p.Grid is not { } g) return; g.Again = g.Strip.New = g.Left.New = g.Right.New = g.Wide[0].New = g.Wide[1].New = true; g.Strip.At = g.Left.At = g.Right.At = g.Wide[0].At = g.Wide[1].At = 0; }
 
     private static Layer Made(Page p, Layer l, string name, Action<string> pressed, VisualElement before)
@@ -151,7 +152,7 @@ internal static partial class MatchNow
         var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
         float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= h is > 26 and < 140;
         if (!there) { Aside(g, Covered); l.Show(false); return; }
-        if (w < MatchGrid.LeastW) { k *= w / MatchGrid.LeastW; w = MatchGrid.LeastW; h = at.height / k; }
+        if (MatchGrid.NeedW(w) is var need && w < need) { k *= w / need; w = need; h = at.height / k; }
         if (l.Host == null)
         {
             Made(p, l, "olr-match-strip", what => { if (_p == p && _m is { } q && !Chosen(p, q, what) && what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); }, null);
@@ -231,7 +232,7 @@ internal static partial class MatchNow
         var last = g.Tweaks?.panel == null ? null : g.Tweaks; var first = g.Tactic is { } b && b.panel != null && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
         if (Covered || first == null || last == null || !last.areAncestorsAndSelfDisplayed || !(last.worldBound.width > 1)) { l.Show(false); return; }
         var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k, w = MatchGrid.PagesW * k;
-        if (x + w > all.width / 2 - 170 * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
+        if (x + w > all.width / 2 - (MatchGrid.Slim(all.width / k) ? 140 : 170) * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
         if (l.Host == null) { Made(p, l, "olr-match-pages", what => { if (_p == p && _m is { } q) Chosen(p, q, what); }, null); l.Host.pickingMode = PickingMode.Ignore; }
         if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
     }
@@ -301,6 +302,8 @@ internal static partial class MatchNow
             case "live": s.Large = q[^1] == "large"; if (s.Large) s.Stats = false; return true;
             case "stats": s.Stats = q[^1] == "large"; if (s.Stats) s.Large = false; return true;
             case "map": s.Map = q[^1]; return true;
+            // five columns: which pitch stands under a side's formation
+            case "second" when q.Length == 3 && MatchGrid.Seconds.Contains(q[2]): s.Menu = ""; s.Second[q[1] == "h" ? 0 : 1] = q[2]; return true;
             // on a pitch opened large: whom it is about, and which phase of play
             case "pick" when q.Length == 3 && int.TryParse(q[2], out int no): s.Pick[q[1] == "h" ? 0 : 1] = no; return true;
             case "phase" when q.Length == 3 && int.TryParse(q[2], out int which): s.Phase[q[1] == "h" ? 0 : 1] = Math.Clamp(which, 0, MatchWide.Phases.Length - 1); return true;

@@ -13,7 +13,7 @@ internal static partial class MatchGrid
     internal const float ManH = 660;                                          // under this the lines stand too close: the whole is drawn smaller
 
     // Where it lies on a page of this size: over his side's table and pitches
-    internal static (float X, float Y, float W, float H) ManAt(float w, float h, bool home) => At(w, h, home ? 0 : 5, 0, 2, 4);
+    internal static (float X, float Y, float W, float H) ManAt(float w, float h, bool home) => Over(At(w, h, home ? 0 : 5, 0, 2, 4), w, home);
 
     // A part of the card in a frame of its own, with its heading as a bar (Nathan 26 Dec 2026, of 0.37: "The card could use slightly more framing throughout")
     private const float Skirt = 8;

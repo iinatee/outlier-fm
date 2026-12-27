@@ -74,12 +74,15 @@ internal sealed class ClubView
     }
 
     public float Zoom = 1;                     // how much larger than usual the page is (Bx.Zoom): FM's hover icon has a size of its own
+    private float _small = 1;                  // the page is laid out for more room than there is, and drawn this much smaller (PageScale)
+    public float Small { get => _small; set { _small = value; Zoom = value; } }
     public bool Busy => _making.Count > 0;
     public bool Any => _shown.Count > 0;
 
     public void Show(Bx page)
     {
         BlackBox.Made(_part);
+        PageScale.Shrink(page, _small);
         foreach (var b in page.Kids) Take(b);
         // a tile this page is without goes once the others are there
         _over = _shown.Keys.Where(k => !page.Kids.Exists(b => b.Key == k)).ToList();
@@ -335,7 +338,7 @@ internal sealed class ClubView
             e.pickingMode = PickingMode.Ignore;
             var i = PlayerIcon.For(Row(e, b), who, () => Says(b, b.Icon.Name, "FM's player card isn't available here."), kept: true);
             if (i != null) t.Icons.Add(i);
-            if (i != null && Zoom != 1) { i.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0)); i.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(Zoom, Zoom, 1))); }
+            if (i != null && Zoom != 1) Sized(i, Zoom);
         }
         if (b.Draw != null) { var d = b.Draw; var live = b.Live != null ? t.Live[b.Live] : null; Paint(e, (p, _) => { var pen = new Pen(p); (live?.Draw ?? d)(pen); pen.End(); }, t.Keep); }
         if (b.Tip != null && !icon)
@@ -362,8 +365,8 @@ internal sealed class ClubView
         }
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Beat.Count) return; _pressed = Beat.Count; _do(act); }, t.Keep); }
-        if (b.Stars.Known) DealView.Stars(e, b.Stars);
-        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do); t.Buttons.Add(x); _buttons.Add((t, x)); }
+        if (b.Stars.Known) { var stars = DealView.Stars(e, b.Stars); if (_small != 1) Sized(stars, _small); }      // FM's pictures have a size of their own
+        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
         {
             var bar = new VisualElement { pickingMode = PickingMode.Ignore };
@@ -440,6 +443,13 @@ internal sealed class ClubView
         var info = new Tip.Info { Title = b.TipTitle ?? title, Accent = Hex(Olr.Accent) };
         if (b.Tip != null) foreach (var (q, v) in b.Tip) info.Row(q, v); else info.Note = without;
         return info;
+    }
+
+    // Something of FM's that has its own size, drawn k times as large from its upper left corner
+    internal static void Sized(VisualElement e, float k)
+    {
+        e.style.transformOrigin = new StyleTransformOrigin(new TransformOrigin(0, 0, 0));
+        e.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(k, k, 1)));
     }
 
     private static float Scale(VisualElement e)

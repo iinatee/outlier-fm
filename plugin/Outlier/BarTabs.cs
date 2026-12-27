@@ -12,7 +12,7 @@ namespace Outlier;
 //
 // They are there while their page is the open one: the page is up, and the bar shows the name its row has in the list. They have
 // the classes of FM's tabs, so all of their look is in the sheets.
-// Without the list (FM's own bars, 16:9) Can is false, and the page keeps its own row.
+// Without the list (FM's own bars) Can is false, and the page keeps its own row.
 internal static class BarTabs
 {
     private const string Lit = "navigation-secondary-text-portal-default-active-true", Unlit = "navigation-secondary-text-portal-default-active-false";

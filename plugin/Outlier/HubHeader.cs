@@ -17,7 +17,7 @@ namespace Outlier;
 // under it is laid out from its foot. The pages' rows take the room (RowFill).
 // 0.19 (19:49: "the club lighting is odd and not a clean enough fade"): no panel, no bar at the left. The club's colour falls from the
 // club's strip in the bar above and is gone a good way down, the same on every tab; a faint line ends the list.
-// Without a place for the tabs in the bar (FM's own bars, 16:9), FM's header stays, less the badge.
+// Without a place for the tabs in the bar (FM's own bars), FM's header stays, less the badge.
 internal static class HubHeader
 {
     private const string Button = "OlrDataHubButton";

@@ -10,24 +10,24 @@ internal static class MatchReports
 {
     private const float W = 2258;
     private static NowMan Man(this NowSide s, int no) => s.Men.First(m => m.No == no);
-    internal static IEnumerable<(string, Bx)> Pages()
+    internal static IEnumerable<(string, Bx)> Pages(float w = W)
     {
-        yield return ("break-half", Whole(Facts(false))); yield return ("break-full", Whole(Facts(true)));
-        { var f = Facts(false); f.Tip = 0; yield return ("break-half-tip", Whole(f)); }
-        foreach (bool over in new[] { false, true }) { var f = Facts(over); f.Stage.Grid.Wide[0] = over ? "heat" : "net"; f.Stage.Grid.Wide[1] = over ? "shape" : "shots"; yield return (over ? "break-full-open" : "break-half-open", Whole(f)); }
+        yield return ("break-half", Whole(Facts(false), w: w)); yield return ("break-full", Whole(Facts(true), w: w));
+        { var f = Facts(false); f.Tip = 0; yield return ("break-half-tip", Whole(f, w: w)); }
+        foreach (bool over in new[] { false, true }) { var f = Facts(over); f.Stage.Grid.Wide[0] = over ? "heat" : "net"; f.Stage.Grid.Wide[1] = over ? "shape" : "shots"; yield return (over ? "break-full-open" : "break-half-open", Whole(f, w: w)); }
         // the room FM gives it where ours can't begin higher; whose list is open, and a change that has been made
-        { var f = Facts(false); f.Tip = 1; f.Changes[1] = f.Changes[1] with { State = "Set" }; f.Stage.Grid.Set[0] = 3; f.Stage.Grid.Menu = "ateam"; yield return ("break-half-860", Whole(f, 860)); }
+        { var f = Facts(false); f.Tip = 1; f.Changes[1] = f.Changes[1] with { State = "Set" }; f.Stage.Grid.Set[0] = 3; f.Stage.Grid.Menu = "ateam"; yield return ("break-half-860", Whole(f, 860, w: w)); }
         // nothing but what is sure: no chances minute by minute, nobody hurt, no next match, no other scores, no maps
-        { var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = g.Now.Home.Heat.Right = null; yield return ("break-bare", Whole(g)); }
+        { var g = Facts(true); g.Chances.Clear(); g.After.Clear(); g.Next = new(); g.Others.Clear(); g.Star = null; g.Now.Home.Net = null; g.Now.Home.Heat.Pic = g.Now.Home.Heat.Right = null; yield return ("break-bare", Whole(g, w: w)); }
         // a cup tie: no table, the last meetings in its place; and one of two who have never met
-        foreach (bool over in new[] { false, true }) { var g = Facts(over); g.Now.Table.Clear(); g.Now.NoTable = true; g.Now.Scores.Clear(); g.Stage.Meetings.Clear(); if (over) g.Stage.Meetings.AddRange(Met()); yield return (over ? "break-cup" : "break-half-cup", Whole(g)); }
+        foreach (bool over in new[] { false, true }) { var g = Facts(over); g.Now.Table.Clear(); g.Now.NoTable = true; g.Now.Scores.Clear(); g.Stage.Meetings.Clear(); if (over) g.Stage.Meetings.AddRange(Met()); yield return (over ? "break-cup" : "break-half-cup", Whole(g, w: w)); }
         // decided on penalties, and with an own goal
-        { var f = Facts(true); f.Now.Minute = 120; f.Now.Extra = true; f.Pens = (2, 4); f.Score = "1 - 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Whole(f)); }
+        { var f = Facts(true); f.Now.Minute = 120; f.Now.Extra = true; f.Pens = (2, 4); f.Score = "1 - 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Whole(f, w: w)); }
         // as in the 0.22.0 match: goals four minutes apart, one of a man with two, long names, and one who went off in the 11th minute
-        { var f = Facts(true); Close(f); yield return ("break-close", Whole(f, 860)); }
-        static Bx Whole(BreakFacts r, float h = 883) { r.Line = BreakRule.Line(r.Called, "Euroborg", "Eredivisie", "9/10/2033"); var p = MatchGrid.Break(r, W, h); p.Fill = 0x2E4A35; return p; }
+        { var f = Facts(true); Close(f); yield return ("break-close", Whole(f, 860, w: w)); }
     }
 
+    internal static Bx Whole(BreakFacts r, float h = 883, float w = W) { r.Line = BreakRule.Line(r.Called, "Euroborg", "Eredivisie", "9/10/2033"); var p = MatchGrid.Break(r, w, h); p.Fill = 0x2E4A35; return p; }
     // the hardest there can be: everybody hurt, booked, just on or with three figures of everything, in every view of the lists and in every room
     internal static IEnumerable<(string, Bx)> Hard()
     {

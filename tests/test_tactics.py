@@ -16,9 +16,13 @@ def test_the_patch_that_empties_fms_block_is_the_last():
     assert MINE[-1][1].startswith('Player instructions: the role and who the instructions are for')
 
 
-def test_at_16_9_fms_screens_stay():
-    class Ctx: aspect = '16:9'; env = None
-    assert MINE and all(isinstance(fn(Ctx()), engine.Unused) for _, _, fn in MINE)
+def test_at_16_9_only_what_fits_there_is_ours():
+    class Ctx: aspect = '16:9'; env = None; objs = {}
+    def at_work(fn):
+        try: return not isinstance(fn(Ctx()), engine.Unused)
+        except Exception: return True                                          # it looks for FM's files
+    assert {name.split(':')[0] for _, name, fn in MINE if at_work(fn)} == {'Tactics', 'Tactics markers', 'Roles'}
+    assert tactics.ROLES_WIDE + 40 <= 1680 < tactics.PLAYER_WIDE + 40          # a card with room beside it
 
 
 def test_any_one_screen_can_be_left_as_fms(monkeypatch):

@@ -291,7 +291,7 @@ internal static partial class MatchNow
         if (w > 100 && h > 100 && !float.IsNaN(x + y)) Reach(p, all, ref y, ref h);
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.From > Patient && p.Host == null) { Note("no room given"); _old = true; } return; }
         if (Math.Abs(w - p.W) < 0.5f && Math.Abs(h - p.H) < 0.5f && Math.Abs(x - p.X) < 0.5f && Math.Abs(y - p.Y) < 0.5f && p.Host != null) return;
-        bool grid = GridOn && MatchGrid.Broad(all.width / MatchTool.Grown(High(p))) && Math.Min(w / MatchGrid.LeastW, h / MatchGrid.LeastH) >= 0.8f; float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? MatchGrid.LeastW : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
+        float wide = all.width / MatchTool.Grown(High(p)), need = MatchGrid.NeedW(wide); bool grid = GridOn && Broad(p, all) && Math.Min(w / need, h / MatchGrid.LeastH) >= MatchGrid.LeastK(wide); float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? need : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
         if (k < 0.8f)
         {
             if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); }
@@ -311,7 +311,7 @@ internal static partial class MatchNow
     // that nothing moves while a bar is away
     private static void Reach(Page p, Rect all, ref float y, ref float h)
     {
-        if (!GridOn || !MatchGrid.Broad(all.width / MatchTool.Grown(High(p)))) return; float foot = y + h;
+        if (!GridOn || !Broad(p, all)) return; float foot = y + h;
         if ((p.Band is { panel: not null } known && known.areAncestorsAndSelfDisplayed ? known : p.Band = MatchLift.Seen(p.Root.panel.visualTree)) is { } band && band.worldBound.yMax is var under && ShapeRule.Lifts(all.y + y - under))
         {
             string cut = MatchLift.Cut(p.Root, under) ?? (p.Root.ShouldClip() ? "the page itself" : null); if (cut == null) p.Up = all.y + y - under; else if (!p.Cut) { p.Cut = true; Note($"the page can't begin at FM's bar: #{cut} cuts it off"); }
