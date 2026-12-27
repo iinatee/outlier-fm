@@ -10,6 +10,10 @@ Nathan on 0.42: "Screens appear slightly darker when loading" and "I don't think
 - **And a second darker moment, which wasn't meant.** Where a page had been visited, its picture lay on a plain ground, and both faded away together over the page itself. UI Toolkit draws the two one after the other, each half through, so half-way everything was a quarter darker, for 0.08 s. The ground is taken away before the picture goes.
 - Checked without the game: tests that the brightness is whole in every frame of a change, and that no frame shows two pages. No new hooks.
 
+## 27 Dec 2026: Lighter keeps its lighter shadows without Enhanced Lighting (NOT YET SEEN IN GAME)
+
+- Nathan on 0.42, Enhanced Lighting off: "It's fine when off, not much performance gain." The log shows why at least part of it was lost: with it off, soft shadows went back to full size, on Lighter and at Render Scale 2. They now stay at half size either way (`MatchGraphicsRule.HalfShadows`). What it gains isn't measured yet: compare the "highlight:" lines.
+
 ## 27 Dec 2026: One clean change from page to page (in 0.42.0)
 
 Nathan on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when transitioning." and "There's no clean animation between screens."
