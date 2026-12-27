@@ -107,7 +107,7 @@ internal static class PagePicture
             var top = Top();
             if (was == null && top != null && key != null && Of(top)?.Key == key) return;      // it is open: nothing comes of it
             Leave(top, now);
-            var pic = Kept(key);
+            var pic = Coming(key);
             if (pic == null || top == null || HomeTurn.Stands(row) || Windows()) { if (was != null) Stay(now); return; }
             Show(pic, now);
         }
@@ -136,7 +136,7 @@ internal static class PagePicture
             if (top == null || key != null && _up == null && Of(top)?.Key == key) return;
             Leave(top, now);
             if (e.CheckForExistingOpenedPanel && ManualSingleton<PanelManager>.Instance.IsOpenOrOpening(e.PanelID)) return;
-            var pic = Kept(key);
+            var pic = Coming(key);
             if (pic == null) { if (_up != null && !Rule.Held) Stay(now); return; }
             Show(pic, now);
         }
@@ -175,6 +175,8 @@ internal static class PagePicture
         uint number = panel.Identifier; string key = page.name == Home ? Row(HomeRow) : number != 0 && Known.TryGetValue(number, out var was) ? was : null;
         return Open[page.Pointer] = new Page { Key = key, Name = page.name ?? "", Uid = panel.PanelID?.ID ?? 0, Number = number, Asked = key != null, Since = Now };
     }
+    // Not of the Fixture Schedule as a match pressed on Home is to be chosen in it: it was left with another
+    private static Pic Coming(string key) => Kept(key) is { } pic && !(pic.Name == FixtureOpen.Name && FixtureOpen.Afresh) ? pic : null;
     private static Pic Kept(string key)
     {
         if (key == null || Pics.Find(p => p.Key == key) is not { } pic) return null;
@@ -393,7 +395,7 @@ internal static class PagePicture
         if (_new == IntPtr.Zero || _openedAt < _pressed || Top() is not { } top) return default;
         if (top.Pointer != _new) return (false, now - _openedAt >= PagePictureRule.Else);
         if (top.name == Home && !HomeSite.There && now - _openedAt < 0.8f) return default;
-        return (Fade.There(top), false);
+        return (Fade.There(top) && !FixtureOpen.Waits(top, now), false);
     }
 
     // Is the page FM was asked for there, all of it, and as it was left? Or another one in its place

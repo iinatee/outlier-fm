@@ -836,13 +836,22 @@ internal static partial class HomeSite
 
     private static bool Head(VisualElement e) { var b = e?.Q("title-link-button", (string)null)?.TryCast<SIButton>(); if (b == null) return false; b.Submit(); return true; }
 
+    private static bool Report()
+    {
+        var g = _r?.F.Next;
+        if ((g?.Opp.Ref as Il2CppSystem.Object) is not { } o || Fm.AsTyped(o) is not { } them) { Note("go:report: the next opponent isn't known yet"); return false; }
+        return MarkPages.TeamReport(them);
+    }
+
     private static void Clicked(string what)
     {
         try
         {
             bool went = what switch
             {
-                "go:report" => Head(Tile(_grid, "ClubTeamReport")),
+                // after 0.42: FM's Home needn't have the tile of the report (0.42.0: twelve presses, no way there), so its page is opened itself
+                "go:report" => Report() || Head(Tile(_grid, "ClubTeamReport")),
+                _ when what.StartsWith(HomePlan.Fixture, StringComparison.Ordinal) => FixtureOpen.Go(int.TryParse(what.AsSpan(HomePlan.Fixture.Length), out int day) ? day : 0),
                 "go:tactics" => Rail.Press("ClubTacticsButton"),
                 "go:fixtures" => Rail.Press("OlrFixturesButton"),
                 "go:table" => Head(Tiles(_grid).FirstOrDefault(e => e.name.Contains("Adaptive"))?.Q("LeagueTable", (string)null)) || Rail.Press("OlrCompetitionsButton"),
