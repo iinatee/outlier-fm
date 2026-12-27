@@ -3266,7 +3266,7 @@ internal static class Expand
         SlimScroll(sv);
         left.Add(sv);
         // 0.7.83 (review): both tables' rows are made in the frames after the build, a little a frame (Work)
-        var lbox = sv.contentContainer;
+        var lbox = _scores = sv.contentContainer;
         foreach (var it0 in items.OrderByDescending(i => Score(i.S)))
         {
             var it = it0;
@@ -3364,7 +3364,7 @@ internal static class Expand
 
     // After layout: log whether EVERY MEASURE fits its panel and whether any name is cut (proof for Nathan's
     // 00:39 ask); if it overflows, rows shrink to fit.
-    private static VisualElement _fitTable, _fitBox;
+    private static VisualElement _fitTable, _fitBox, _scores;      // _scores: the list of scores at the left
     private static bool _fitNoted;
     internal static void CheckFit()
     {
@@ -3407,7 +3407,7 @@ internal static class Expand
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, spare: () => _fitTable, quarters: true);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, spare: (() => _scores, () => _fitTable), quarters: true);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------

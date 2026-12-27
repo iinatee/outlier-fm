@@ -417,6 +417,21 @@ public class MatchGridTests
             var tips = all.Where(b => b.Tip?.Any(q => q.Item1 == "Median") == true).ToList(); Assert.NotEmpty(tips); Assert.All(tips, b => Assert.Single(b.Tip, q => q.Item1 == "Mean"));
         }
     }
+    // The run of 0.46.0: "hover on a pizza slice lights up the row, no box comes"
+    [Fact]
+    public void ASliceOfHisPizzaSaysWhatItsRowSays()
+    {
+        foreach (bool season in new[] { false, true })
+        {
+            var f = Late(); var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); var all = All(MatchGrid.Man(f, f.Now.Away.Men[9], MatchStages.Paul(), season, w, h)).ToList();
+            var pie = Assert.Single(all, b => b.Pie != null).Pie; Assert.True(pie.N > 3); Assert.NotNull(pie.Says);
+            for (int i = 0; i < pie.N; i++)
+            {
+                var (title, rows) = pie.Says(i); Assert.Equal(pie.Keys[i], title);
+                var row = Assert.Single(all, b => b.TipTitle == title && b.Tip != null); Assert.Equal(row.Tip, rows);
+            }
+        }
+    }
     // what a line of words takes, and from where to where it is drawn in its box
     private static float Needs(Bx b) => b.Narrow ? HomePlan.Slim(b.Text, b.Size) : Sheet.Wide(b.Text, b.Size, b.Bold);
     private static IEnumerable<(Bx B, float X, float Y)> Lines(Bx b, float x, float y) => ((b.Clip ? null : b.Kids) ?? new()).Where(k => k.Sig is not ("lawn" or "upright")).SelectMany(k => (!string.IsNullOrEmpty(k.Text) && !k.Wrap ? new[] { (k, x + k.X, y + k.Y) } : Array.Empty<(Bx, float, float)>()).Concat(Lines(k, x + k.X, y + k.Y)));
