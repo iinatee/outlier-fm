@@ -127,14 +127,15 @@ internal static class Insight
 
     // ---- the choice ------------------------------------------------------------------------------------------------
 
-    internal static Plan Choose(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all)
+    // one: a page about one player: where they stand among all the others, however many those are
+    internal static Plan Choose(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all, bool one = false)
     {
-        var p = Pick(title, xl, yl, team, all);
+        var p = Pick(title, xl, yl, team, all, one);
         if (p != null) p.Players = !team;
         return p;
     }
 
-    private static Plan Pick(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all)
+    private static Plan Pick(string title, string xl, string yl, bool team, IReadOnlyList<Pt> all, bool one)
     {
         if (string.IsNullOrWhiteSpace(xl) || string.IsNullOrWhiteSpace(yl) || all == null) return null;
         xl = Long(xl); yl = Long(yl);
@@ -157,7 +158,7 @@ internal static class Insight
             if (t != null) return t;
             return MapOf(title, xl, yl, pts);
         }
-        if (own == 1 && pts.Count <= 30) return StripsOf(xl, yl, pts);
+        if (own == 1 && (one || pts.Count <= 30)) return StripsOf(xl, yl, pts);
         return PairsOf(xl, yl, pts);
     }
 
@@ -260,11 +261,11 @@ internal static class Insight
     // enough clubs have the other tile's figure, ours among them
     // The plan for a graph that is already seen: it goes on showing the measure it began with, also when another tile's figures come that would have made it another one
     // (blocks for each shot faced, goals prevented): the next time it is opened is soon enough (Nathan 25 Dec 2026: "Why do these graphs change?")
-    internal static Plan Stay(string head, string title, string x, string y, bool team, List<Pt> pts)
+    internal static Plan Stay(string head, string title, string x, string y, bool team, List<Pt> pts, bool one = false)
     {
-        var now = Choose(title, x, y, team, pts); if (now == null || now.Head == head || !pts.Exists(p => Ok(p.Joined))) return now;
+        var now = Choose(title, x, y, team, pts, one); if (now == null || now.Head == head || !pts.Exists(p => Ok(p.Joined))) return now;
         var kept = pts.Select(p => p.Joined).ToList(); foreach (var p in pts) p.Joined = float.NaN;
-        try { var was = Choose(title, x, y, team, pts); return was != null && was.Head == head ? was : now; } finally { for (int i = 0; i < pts.Count; i++) pts[i].Joined = kept[i]; }
+        try { var was = Choose(title, x, y, team, pts, one); return was != null && was.Head == head ? was : now; } finally { for (int i = 0; i < pts.Count; i++) pts[i].Joined = kept[i]; }
     }
     private static bool Joined(List<Pt> pts) => pts.Count(p => Ok(p.Joined)) >= Math.Max(6, pts.Count * 9 / 10) && pts.Where(p => p.Own).All(p => Ok(p.Joined));
 

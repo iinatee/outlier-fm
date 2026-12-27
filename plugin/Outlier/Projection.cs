@@ -61,6 +61,8 @@ internal static class Projection
         public float LateUntil; public int LateCount = -1; public IntPtr LateLast;
         // 0.23.1: the size a pizza was drawn at and its tile's then; until which frame its size is compared in each; that it is to be drawn for its size alone
         public float W, H, RoomW, RoomH; public int LookTo; public bool Sized;
+        // 0.42: on a player's own page (ManPage): what was read while the player's dot is looked for, since when, when again, whose page that was, their place in FM's list
+        public bool Man; public KeyFindings.Scatter Held; public float AskFrom, TryAt; public int Turn = -1, Me = -1;
         public VisualElement Part;   // 0.19: the part of the Data Hub it is in
     }
     private static readonly Dictionary<IntPtr, P> Charts = new();
@@ -229,6 +231,7 @@ internal static class Projection
             if (data)
             {
                 p.Dirty = true;
+                p.Held = null;
                 // data for an analytics graph Outlier is not drawing yet (FM's given back after the hold, or dropped
                 // when its data went away): FM's drawing hidden again at once, Outlier's built next
                 if (p.Plot == null && !p.Early && p.Elig != 0 && !(p.Sig != null && p.Sig.StartsWith("small:", StringComparison.Ordinal))) EarlyHide(p, now);
@@ -284,12 +287,13 @@ internal static class Projection
     public static bool Owns(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && ((p.Plot != null && p.Plot.panel != null) || p.Early);
 
     // Under the Data Hub's tab switch, and not in Key Findings, Outlier's own views, or one of FM's cards.
-    private static bool Eligible(VisualElement chart, out VisualElement tile) => Eligible(chart, out tile, out _);
+    // Also the graphs of a player's own Player Analytics (ManPage), which are the same ones on another page.
+    private static bool Eligible(VisualElement chart, out VisualElement tile) => Eligible(chart, out tile, out _, out _, out _);
 
     // Where a chart is: Outlier's to draw (Elig) and on Team Analytics (Team), both from the one walk up.
     private static void Classify(P p)
     {
-        p.Elig = Eligible(p.Chart, out _, out bool team, out p.Part) ? (sbyte)1 : (sbyte)0;
+        p.Elig = Eligible(p.Chart, out _, out bool team, out p.Part, out p.Man) ? (sbyte)1 : (sbyte)0;
         p.Team = team;
     }
 
@@ -299,12 +303,11 @@ internal static class Projection
     internal static bool TeamPage(string grid) => grid.EndsWith("_TeamAnalysis", StringComparison.Ordinal) || grid.EndsWith("_SetPieceAnalysis", StringComparison.Ordinal);
 
     // team: inside such a page's grid
-    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team) => Eligible(chart, out tile, out team, out _);
 
-    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team, out VisualElement part)
+    private static bool Eligible(VisualElement chart, out VisualElement tile, out bool team, out VisualElement part, out bool man)
     {
         tile = part = null;
-        team = false;
+        team = man = false;
         for (var a = chart.hierarchy.parent; a != null; a = a.hierarchy.parent)
         {
             string n = a.name ?? "";
@@ -313,9 +316,19 @@ internal static class Projection
             if (tile == null && n == "layout-tile-base-container") tile = a;
             if (TeamPage(n)) team = true;
             if (n == SwitchName) return true;
+            if (ManPage.Grid(a)) return man = true;
             part = a;
         }
         return false;
+    }
+
+    // A scatter on a player's own page: the place of that player's dot in FM's list, -1: not known, or another page's graph
+    internal static int MeOf(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && p.Man ? p.Me : -1;
+
+    // Another player stands in the same page (TileRows.Meet): every graph on it is about them now
+    internal static void Another()
+    {
+        foreach (var p in Charts.Values) if (p.Man) { p.Dirty = true; p.Held = null; p.Me = -1; }
     }
 
     // 0.19: is a graph in this part of the page still to be drawn? (TileRows shows it when none is)
@@ -515,10 +528,11 @@ internal static class Projection
                         p.CheckVer = Ui.Ver(ch);   // after its own changes, if it made any
                     }
                 }
+                if (p.Held != null && now < p.TryAt) { p.EarlyAt = now; pending = true; continue; }     // the player's dot is still looked for
                 if (!p.Dirty || work >= most) continue;   // 0.7.62: one chart a frame (was 2)
                 var lr = ch.layout;
                 if (float.IsNaN(lr.width) || lr.width < 60 || lr.height < 40) continue;   // not laid out yet
-                if (!Eligible(ch, out var tile, out bool team) || (p.Spider != null && PerfTable.Is(p.Spider)))
+                if (!Eligible(ch, out var tile, out bool team, out _, out p.Man) || (p.Spider != null && PerfTable.Is(p.Spider)))
                 {
                     if (Touched(p)) Drop(p);   // moved somewhere Outlier does not draw: FM's chart back
                     Reject(kv.Key, p.Chart, ref dead);
@@ -531,6 +545,12 @@ internal static class Projection
                 if (Captions.Settling(ch)) { pending = true; continue; }
                 // the league's clubs are still being read: a team pizza is drawn once, on the scale it keeps
                 if (p.Spider != null && team && p.Plot == null && ClubScale.Hold(null, now))
+                {
+                    if (p.Chrome == null) { p.Chrome = InsightPlot.Chrome.OfPizza(ch, tile); p.Chrome?.Hush(); }
+                    p.EarlyAt = now; pending = true;
+                    continue;
+                }
+                if (p.Spider != null && p.Man && ManPage.Asking(now))
                 {
                     if (p.Chrome == null) { p.Chrome = InsightPlot.Chrome.OfPizza(ch, tile); p.Chrome?.Hush(); }
                     p.EarlyAt = now; pending = true;
@@ -587,12 +607,18 @@ internal static class Projection
             if (stats != null && ClubScale.Put(stats)) { var (chip, said) = KeyFindings.InWords(stats); words = new() { Chip = chip, Take = said, Score = 0.5f + stats.Average(s => s.T - s.TC) }; }
             p.Chrome ??= InsightPlot.Chrome.OfPizza(ch, tile);
         }
+        else if (p.Man && ManPage.Rank(stats) is { } on)
+        {
+            stats = on.Stats;
+            words = new() { Chip = on.Chip, Take = on.Said, Score = 0.5f + stats.Where(s => !s.Unranked).Average(s => s.T - s.TC) };
+            p.Chrome ??= InsightPlot.Chrome.OfPizza(ch, tile);
+        }
         p.Words = words;
         var lr = ch.layout;
         float w = lr.width, h = lr.height;
         // 0.7.62: unchanged data and size = nothing to redo (FM refills its labels often; each refill used to refit
         // and redraw the pizza, B59 "projection" frames of 13-34 ms). 0.7.84: the figures it is scored against count too.
-        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Min:0.###}/{s.Max:0.###}/{s.Name}")) : null;
+        string sig = stats != null && stats.Count >= 3 ? $"{w:0}x{h:0}|" + string.Join(",", stats.ConvertAll(s => $"{s.Subj:0.###}/{s.Comp:0.###}/{s.Min:0.###}/{s.Max:0.###}/{s.Pct}/{s.Name}")) : null;
         if (sig != null && sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
         {
             if (TileRows.Room(ch, out p.RoomW, out p.RoomH)) Follow(p, p.W, p.H);
@@ -808,13 +834,24 @@ internal static class Projection
         p.CheckAt = Time.realtimeSinceStartup + 1f;
         p.CheckVer = 0;
         var ch = p.Scatter;
-        var sc = new KeyFindings.Scatter();
-        if (!KeyFindings.ReadInto(ch, sc, out int own))
+        var sc = p.Held ?? new KeyFindings.Scatter();
+        int own = 0;
+        if (p.Held == null && !KeyFindings.ReadInto(ch, sc, out own))
         {
             // no data (yet, or gone while FM changes it): FM's drawing stays hidden until FM gives some (the hold limit
             // gives FM's back if none comes)
             Hold(p);
             return;
+        }
+        if (p.Man)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (p.Turn != ManPage.Turn) { p.Turn = ManPage.Turn; p.AskFrom = now; }
+            if (!ManPage.Mark(sc, p.AskFrom, now)) { p.Held = sc; p.Dirty = true; p.TryAt = now + 0.03f; p.EarlyAt = now; return; }
+            p.Held = null;
+            var me = sc.One ? sc.Points.Find(q => q.Own) : null;
+            p.Me = me?.At ?? -1;
+            own = sc.Points.Count(q => q.Own);
         }
         var (xNamed, yNamed) = AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name
         if (p.Team) Feed(ch, sc, xNamed, yNamed);
@@ -823,7 +860,7 @@ internal static class Projection
         foreach (var pt in sc.Points) ph = ph * 1.000003 + pt.V.x * 31.0 + pt.V.y + (pt.Own ? 7 : 0);
         // 0.9.0: not the size: the plot stretches with its chart and lays itself out again (ScatterPlot, InsightPlot), and
         // Insight's graph makes its chart taller, which would come back here as a new size
-        string sig = $"{sc.YLabel}|{sc.XLabel}|{sc.Points.Count}|{ph:R}|{own}";
+        string sig = $"{sc.YLabel}|{sc.XLabel}|{sc.Points.Count}|{ph:R}|{own}{(p.Man ? $"|{p.Turn}|{p.Me}" : "")}";
         if (sig == p.Sig && p.Plot != null && p.Plot.hierarchy.parent != null && p.Plot.hierarchy.parent.Pointer == ch.Pointer)
         {
             HideChart(p);

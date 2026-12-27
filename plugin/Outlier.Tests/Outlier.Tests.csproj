@@ -150,6 +150,7 @@
     <Compile Include="../Outlier/TileOrder.cs" Link="Plugin/TileOrder.cs" />
     <Compile Include="../Outlier/TileLayout.cs" Link="Plugin/TileLayout.cs" />
     <Compile Include="../Outlier/HubPicks.cs" Link="Plugin/HubPicks.cs" />
+    <Compile Include="../Outlier/ManRule.cs" Link="Plugin/ManRule.cs" />
     <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
     <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
     <Compile Include="../Outlier/SetPieceKinds.cs" Link="Plugin/SetPieceKinds.cs" />

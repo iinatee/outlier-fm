@@ -105,6 +105,7 @@ internal static class KeyFindings
         public Vector2 XR, YR;
         public float XM, YM;
         public string XLabel = "", YLabel = "";
+        public bool One;            // a player's own page: the one marked is that player, of whatever club (ManPage)
     }
 
     // One scatter point: values, ours or not, and the names FM's point record leads to (asked once, cached).
@@ -112,6 +113,7 @@ internal static class KeyFindings
     {
         public Vector2 V;
         public bool Own;
+        public int At;              // its place in FM's list
         public PointNames<(SI.Bindable.Bindings.Key Key, SI.Bindable.Bindings.ValueChangedCallback Cb)>.Who Who;
         public string Player => Who?.Player;
         public string Team => Who?.Team;
@@ -676,37 +678,44 @@ internal static class KeyFindings
         if (at < 0) at = PeerScaleRule.Told(men.Count, Named);
         f.Called = at >= 0 ? men[at].Name : listed?.Name ?? "";
         var who = at < 0 ? null : men[at]; var peers = who?.Template == null ? null : League.Home.Rows(who.Template.Short);
-        var stats = f.Stats; string swapped = "";
-        if (peers != null)
-        {
-            // penalties saved % where it can't be ranked: another figure of the keeper's in its place
-            stats = f.Stats.ConvertAll(s => PeerScaleRule.Ours(s.Short, s.Name) is { } n ? new Stat { Short = n.Short, Name = n.Name, Subj = s.Subj, Comp = s.Comp } : s);
-            for (int i = 0; i < stats.Count; i++)
-                if (PeerScaleRule.For(stats[i].Short, stats[i].Name) is { Few: true } few && PeerScaleRule.Place(few, who.Values, peers) == null
-                    && PeerScaleRule.Instead(stats.ConvertAll(s => (s.Short, s.Name)), who.Values, peers) is { } q)
-                { swapped += $", {q.Short} in place of {stats[i].Short}"; stats[i] = new Stat { Short = q.Short, Name = q.Name, Subj = q.Value, Comp = q.Value }; }
-        }
-        var on = peers == null ? null : stats.ConvertAll(s => PeerScaleRule.Place(PeerScaleRule.For(s.Short, s.Name), who.Values, peers));
-        bool ok = on != null && on.Count(p => p != null) >= Math.Max(3, stats.Count * 0.6);
+        var ranked = OnPeers(f.Stats, who?.Values, who?.Template?.Short, League.Home, out var stats, out string swapped);
+        bool ok = ranked != null; var on = (ranked ?? stats).ConvertAll(s => s.Pct);
         if (_whose.Count < 24 && _whose.Add(f.Title + (ok ? "+" : "-") + (listed == null) + byList + f.Stats[0].Subj))
             Out.Line($"keyfindings: finding '{f.Title}'{(at < 0 ? listed == null ? ", not in FM's list" : listed.Value.Name == "" ? ", of no player in FM's list" : ", of a player not in the squad" : byList ? near != null ? ", its player from its own tile" : ", its player from FM's list" : ", its player named in its sentence")}: " + (ok ? $"percentiles among {peers.Count} {Guards.Group(who.Template.Short)}, {on.Count(p => p != null)} of {on.Count} slices" + swapped + (on.Contains(null) ? ", not ranked: " + string.Join(", ", stats.Where((_, i) => on[i] == null).Select(s => $"{s.Short}/{s.Name}")) : "")
                 : "stays on FM's range: " + (at < 0 ? "whose it is could not be told" : peers == null ? "no players to compare with" : "too few of its figures are known")) +
                 "; " + string.Join(", ", stats.Select(s => s.Short + " " + Num(s.Subj) + (at >= 0 && PeerScaleRule.For(s.Short, s.Name) is { } o ? "/" + Num(PeerScaleRule.Print(s.Short, o.Get(men[at].Values))) : ""))) + (at >= 0 ? " (FM's/ours)" : ""));
         if (!ok) return;
         (f.Who, f.Raw) = (who.Name, who.Raw);
-        for (int i = 0; i < on.Count; i++) f.Stats[i] = stats[i];
+        for (int i = 0; i < ranked.Count; i++) f.Stats[i] = ranked[i];
+        f.Chip = InWords(f.Stats.Where(s => !s.Unranked).ToList()).Chip;      // FM's own compares with FM's average
+    }
+
+    // One player's pizza on Outlier's own scale: each figure's percentile among the players of the position (pool), all of its slices or none (null).
+    // tried: the figures as they would stand, FM's still; swapped: which stand in for one that can't be ranked. The list handed in stays as it was
+    internal static List<Stat> OnPeers(List<Stat> from, float[] values, string pos, PeerPool pool, out List<Stat> tried, out string swapped)
+    {
+        tried = from; swapped = "";
+        var peers = values == null || pos == null ? null : pool?.Rows(pos); if (peers == null) return null;
+        // penalties saved % where it can't be ranked: another figure of the keeper's in its place
+        var stats = tried = from.ConvertAll(s => PeerScaleRule.Ours(s.Short, s.Name) is { } n ? new Stat { Short = n.Short, Name = n.Name, Subj = s.Subj, Comp = s.Comp } : s);
+        for (int i = 0; i < stats.Count; i++)
+            if (PeerScaleRule.For(stats[i].Short, stats[i].Name) is { Few: true } few && PeerScaleRule.Place(few, values, peers) == null
+                && PeerScaleRule.Instead(stats.ConvertAll(s => (s.Short, s.Name)), values, peers) is { } q)
+            { swapped += $", {q.Short} in place of {stats[i].Short}"; stats[i] = new Stat { Short = q.Short, Name = q.Name, Subj = q.Value, Comp = q.Value }; }
+        var on = stats.ConvertAll(s => PeerScaleRule.Place(PeerScaleRule.For(s.Short, s.Name), values, peers));
+        if (on.Count(p => p != null) < Math.Max(3, stats.Count * 0.6)) return null;
         for (int i = 0; i < on.Count; i++)
         {
-            var s = f.Stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
-            s.Peers = $"{Guards.Group(who.Template.Short)} in {(League.Home.League == "" ? "the league" : League.Home.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
+            var s = stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
+            s.Peers = $"{Guards.Group(pos)} in {(pool.League == "" ? "the league" : pool.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
             s.Pct = on[i]?.Pct; s.Neg = of?.Low ?? s.Neg;
             // ours for FM's, so that the figure, its percentile and the middle one are of the same games
-            float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(who.Values));
+            float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(values));
             if (!float.IsNaN(own) && !float.IsInfinity(own)) s.Subj = own;
             s.OwnAvg = on[i] == null; s.Comp = s.OwnAvg ? s.Subj : PeerScaleRule.Print(s.Short, on[i].Value.Median);
             if (!s.OwnAvg && of != null) s.Peers += of.League ? ", league games" : ", all competitions";
         }
-        f.Chip = InWords(f.Stats.Where(s => !s.Unranked).ToList()).Chip;      // FM's own compares with FM's average
+        return stats;
     }
 
     private static float F(Record r, string name) => (float)(Charts.Field(r, null, name) ?? double.NaN);
@@ -799,7 +808,7 @@ internal static class KeyFindings
             bool mine = false;
             try { mine = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             if (mine) own++;
-            var pt = new SPt { V = p.Value, Own = mine };
+            var pt = new SPt { V = p.Value, Own = mine, At = i };
             try { var r = p.DataRef; if (r != null) pt.Who = AskNames(r, mine); } catch { }
             sc.Points.Add(pt);
         }
@@ -813,7 +822,7 @@ internal static class KeyFindings
         foreach (var p in sc.Points) if (p.Own) { own = p; break; }
         if (own == null) return ClubTint.Ours;
         string team = own.Team;
-        return string.IsNullOrEmpty(own.Player) ? ClubTint.For(team) : ClubTint.Ours;
+        return sc.One || string.IsNullOrEmpty(own.Player) ? ClubTint.For(team) : ClubTint.Ours;
     }
 
     private static bool HasClass(VisualElement e, string cls, int depth)
@@ -2244,6 +2253,7 @@ internal static class KeyFindings
     {
         var list = stats?.Where(x => x != null).ToList();
         if (list == null || list.Count == 0) return FmChartKey;
+        if (list.Find(x => x.Peers != null) is { } peer) return "Percentile among " + peer.Peers.Split(" and ")[0].Split(", ")[0] + ". The white arc is their median.";
         if (list.All(x => x.League)) return LeagueKey;
         bool own = list.Any(x => x.OwnScale), fm = list.Any(x => !x.OwnScale);
         return own ? (fm ? MixedKey : OwnKey) : FmChartKey;
@@ -2262,7 +2272,7 @@ internal static class KeyFindings
     }
 
     // The average a measure is scored against, marked FM's when it is (tables).
-    internal static string AvgText(Stat s) => s.League ? Num(s.Comp) : s.OwnAvg ? "-" : "FM " + Num(s.Comp);
+    internal static string AvgText(Stat s) => s.Peers != null ? s.OwnAvg ? "-" : Num(s.Comp) : s.League ? Num(s.Comp) : s.OwnAvg ? "-" : "FM " + Num(s.Comp);
     internal static string RangeText(Stat s)
     {
         if (s.OwnScale) return "-";   // no range from FM (the tip says what the score used)
