@@ -100,6 +100,12 @@ def test_the_place_in_use_is_one_that_is_there():
     with pytest.raises(su.Unexpected): su.in_use([])
 
 
+def test_the_plugin_knows_the_button_that_loads():
+    # the set-up page is left once FM's window was closed by this button (TacticLoaded.cs), so both have to call it the same
+    sharp = read('plugin', 'Outlier', 'TacticLoaded.cs')
+    assert "button['name'] = 'OlrLoadThis'; button['name_UxmlAttributeFlags'] = 1" in CODE and 'Button = "OlrLoadThis"' in sharp and f'Window = "{su.LOADS}"' in sharp
+
+
 def test_another_window_of_fms_is_not_touched():
     import pytest
     with pytest.raises(su.Unexpected): su.first_place(fms_load_window()[:2])

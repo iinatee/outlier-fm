@@ -223,6 +223,7 @@ internal static class Fade
             return;
         }
         if (panel?.name == ModalLook.Panel) { try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {
             try { PickPlayer.Opened(panel); Await(panel, PickPlayer.Ready); } catch (Exception e) { Out.Line("pickplayer: opening: " + Settings.FirstLine(e.Message)); }
