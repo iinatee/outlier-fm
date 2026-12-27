@@ -34,6 +34,7 @@ SINGLE_T = b'SI.VisualScripting.SingleVisualArg'
 SQUAD = {'21:9': dict(man=92, sub=73, side=92.0, high=88.0, face=34.0, left=6.0),
          '16:9': dict(man=77, sub=60, side=86.0, high=85.0, face=28.0, left=5.0)}
 
+TACTICS = dict(side=12.0, gap=6.0)                          # the Tactics button over a talk: its sides, and between icon and word
 
 def _round(r): return {f'border_{c}_radius': r for c in CORNERS}
 def _edge(w, colour=None): return {**{f'border_{e}_width': w for e in EDGES}, **({f'border_{e}_color': colour for e in EDGES} if colour else {})}
@@ -330,6 +331,16 @@ def playback(ctx):
         for k in t.children(r) if _kind(t, r) in ('SIEnabled', 'SIStyleSetter', 'SIVisible') and _data(t, r)['name'] not in ('IsTacticsPanelForcedOpen', 'SIVisible_CountdownTimer') and t.sd(t.refs[r]) and not _in_tip(t, r) else (): ink.put(k, flex_grow=1)
     face = _only((r for r in t.children(_only(t.named('playpause'), 'play')) if _kind(t, r) == 'SIImage'), 'play picture'); ink.put(face, width=17.0, height=17.0, align_self='center')
     ink.save(); t.save(); return True
+
+
+@patch(MATCH, 'Match day > Team Talk, interview: room round the icon and the word of Tactics')
+def tactics_button(ctx):
+    """FM's rule for this button has no padding, and here its icon no margin (in TeamSquadBlock the same icon has one): the icon touched the word
+    and the word the edge (0.46.1, 27 Dec 2026)"""
+    t = _open(ctx, 'TeamTalkHeaderPanel'); ink = Inline(ctx, t); button = _only(t.named('tactic'), 'Tactics button'); kids = t.children(button)
+    if [_kind(t, r) for r in kids] != ['VisualElement', 'SIText']: raise Unexpected('Tactics button: not an icon and a word')
+    ink.put(button, padding_left=TACTICS['side'], padding_right=TACTICS['side']); ink.put(kids[0], margin_right=TACTICS['gap'], flex_shrink=0); ink.save(); t.save()
+    return '{side:g} at the sides, {gap:g} between'.format(**TACTICS)
 
 
 @patch(MATCH, 'Match > Top: the bars in one line')

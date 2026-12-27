@@ -125,7 +125,9 @@ internal static partial class MatchGrid
         b.Spots = n.Events.Where(NowTable.Scores).Zip(dots, (e, d) => new TipSpot { X = d.X, Y = d.Y, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (n.Of(e.Home).Short, NowRule.Said(e)) } }).ToList();
         // what they come to, beside the ends, and never on each other
         float hy = Y(hv), ay = Y(av); if (Math.Abs(hy - ay) < 19) { float m = (hy + ay) / 2; (hy, ay) = hy <= ay ? (m - 9.5f, m + 9.5f) : (m + 9.5f, m - 9.5f); } float up = Math.Max(0, 5 - Math.Min(hy, ay)), down = Math.Max(0, Math.Max(hy, ay) - gh + 4);
-        foreach (var (v, at, c) in new[] { (hv, hy, hc), (av, ay, ac) }) T(t, left + gw + 6, GraphH + 3 + at + up - down - 10.5f, end - 14, v.ToString("0.00", Inv), 15, c, true, 1);
+        // (FM's own total, as Match Stats has it: the shots of its graph are rounded before they are added up)
+        double Total(NowSide s, double graph) { double own = s.S[Stat("ExpectedGoals")]; return double.IsNaN(own) ? graph : own; }
+        foreach (var (v, at, c, k) in new[] { (Total(n.Home, hv), hy, hc, "xh"), (Total(n.Away, av), ay, ac, "xa") }) T(t, left + gw + 6, GraphH + 3 + at + up - down - 10.5f, end - 14, NowRule.Write(v, 'g'), 15, c, true, 1).Live = k;
         Minutes(t, left, GraphH + gh + 8, gw, to, r.Over);
     }
     // Under a graph of the match: every quarter of an hour, the breaks by their name

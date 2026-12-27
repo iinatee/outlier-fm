@@ -443,9 +443,9 @@ internal static class MatchDayPlan
     internal static void LeagueRows(Bx t, DayFacts f, float x, float y, float w, float h, bool full, float most = 26)
     {
         const float head = 24, pad = 14;
-        var rows = Around(f, (int)Math.Max(3, (h - head - 4) / (full ? 24 : 20)));
+        var rows = Around(f, (int)Math.Max(3, (h - head - 4) / (full ? 24 : 19)));       // (19: twenty clubs on Team News)
         if (rows.Count == 0) { T(t, x + 16, y + h / 2 - 10, w - 32, f.Settled ? "No table yet" : "", 14, Soft, false, 0); return; }
-        float row = Math.Min(most, (h - head - 4) / rows.Count), z = Math.Min(13.5f, row * 0.6f), badge = Math.Min(20, row - 4), nx = 40 + badge + 8;
+        float row = Math.Min(most, (h - head - 4) / rows.Count), z = Math.Clamp(row * 0.6f, 12, 13.5f), badge = Math.Min(20, row - 4), nx = 40 + badge + 8;
         string[] heads = full ? new[] { "P", "W", "D", "L", "GD", "Pts" } : new[] { "P", "GD", "Pts" };
         float[] cols = full ? new float[] { 30, 30, 30, 30, 42, 40 } : new float[] { 32, 42, 40 };
         float sum = cols.Sum(), hx = x + w - pad - sum;

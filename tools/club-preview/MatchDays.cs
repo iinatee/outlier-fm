@@ -48,7 +48,7 @@ internal static class MatchDays
         var e = F(); e.Rows[0].Done = true; e.Rows[1].Failed = "Not changed. Pick on Tactics"; yield return ("failed", e);
         var b = F(); b.Rows[0].Busy = true; yield return ("busy", b);
     }
-    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("given", Given()), ("group", OneGroup()), ("heard", Heard()), ("wordy", Wordy()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
+    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("given", Given()), ("group", OneGroup()), ("heard", Heard()), ("wordy", Wordy()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("clubs", Clubs(20)), ("bare", Bare()), ("new", new DayFacts()) };
 
     private static Named W(string name, string pic = "", byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
     private static int Mask(string s) => s switch { "DCL" => 16 | Spots.LeftOf, "DCR" => 16 | Spots.RightOf, "DML" => 128 | Spots.LeftOf, "DMR" => 128 | Spots.RightOf, "MCL" => 1024 | Spots.LeftOf, "MCR" => 1024 | Spots.RightOf, "AML2" => 8192 | Spots.LeftOf, "AMR2" => 8192 | Spots.RightOf, "STL" => 65536, "STR" => 32768, _ => Spots.Mask(s) };
@@ -116,6 +116,13 @@ internal static class MatchDays
         var f = After(); f.Score = "0 - 1"; f.Stage = "Half-time"; f.Advice[0].Done = true; f.Against[0] = new Against { P = f.Against[0].P, Said = "Mark tightly, press", Set = true };
         var off = f.Us.Eleven[8]; var on = f.Us.Bench[5]; f.Us.Eleven[8] = on; f.Us.Bench.Remove(on); f.Us.Bench.Add(off);
         int i = 0; foreach (var m in f.Us.Eleven) { m.Live = true; m.Rating = 6.4 + i++ % 5 * 0.4; } foreach (var m in f.Us.Bench) { m.Live = true; m.Rating = m == off ? 6.8 : double.NaN; } off.Hurt = true;
+        return f;
+    }
+    // A league of so many clubs
+    internal static DayFacts Clubs(int n)
+    {
+        var f = Roda(); while (f.Table.Count > n) f.Table.RemoveAt(f.Table.Count - 1);
+        while (f.Table.Count < n) { int at = f.Table.Count + 1; f.Table.Add(new CompRow { Pos = at, Team = W("Wolverhampton Wanderers " + at, "c_az"), Played = "12", Won = "1", Drawn = "3", Lost = "8", Diff = "-14", Points = "6", Zone = 9 }); }
         return f;
     }
     internal static DayFacts After()

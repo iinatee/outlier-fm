@@ -138,3 +138,24 @@ def test_the_ways_a_man_runs_are_placed_from_the_edges_of_his_marker():
     import pitch, tactics
     beside = (pitch.WIDE - pitch.FACE) / 2
     assert 4 + 16 < beside and 4 + 16 < beside - 6
+
+
+def test_the_tactics_button_over_a_talk_has_room_round_its_icon_and_its_word(monkeypatch):
+    # 0.46.1, 27 Dec 2026: the icon touched the word and the word the edge of the button
+    class Tree:
+        refs = {1: 'SIButton', 2: 'VisualElement', 3: 'SIText'}; saved = False
+        def named(self, name): return [1] if name == 'tactic' else []
+        def children(self, rid): return [2, 3] if rid == 1 else []
+        def save(self): self.saved = True
+    class Ink(dict):
+        saved = False
+        def put(self, rid, **style): self.setdefault(rid, {}).update(style)
+        def save(self): self.saved = True
+    t, ink = Tree(), Ink()
+    monkeypatch.setattr(matchbars, '_open', lambda ctx, name: {'TeamTalkHeaderPanel': t}[name]); monkeypatch.setattr(matchbars, 'Inline', lambda ctx, tree: ink); monkeypatch.setattr(matchbars, '_kind', lambda tree, rid: tree.refs[rid])
+    fn = next(f for _, label, f in engine.PATCHES if getattr(f, '__name__', '') == 'tactics_button'); assert fn(None) and t.saved and ink.saved
+    assert ink[1]['padding_left'] == ink[1]['padding_right'] >= 8 and ink[2]['margin_right'] >= 4 and 3 not in ink
+    # another button than the one it was written for is left to FM
+    Tree.children = lambda self, rid: [2]; t.saved = False
+    with pytest.raises(matchbars.Unexpected): fn(None)
+    assert not t.saved

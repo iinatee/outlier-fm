@@ -219,7 +219,33 @@ public class MatchDayPlanTests
     [InlineData("Became demotivated", 21, -1)]
     [InlineData("Looked nervous", 21, -2)]
     [InlineData("No reaction", 5, 0)]
+    [InlineData("Listened passionately", 7, 1)]        // 0.46.1: counted as mixed
+    [InlineData("Listened keenly", 6, 1)]
+    [InlineData("Listened intently", 6, 1)]
+    [InlineData("Listened to every word", 7, 1)] [InlineData("Listened politely", 4, 0)] [InlineData("Listened half-heartedly", 2, -1)]
+    [InlineData("Beunruhigt", 6, -2)]                  // a mood, in words we don't know: FM's scale of a match
     public void AReactionCountsAsWhatItsWordsSay(string said, int level, int tone) => Assert.Equal(tone, DayRule.Tone(said, level, true));
+
+    // 0.46.1, Outlier Showcase: the Premier League ended at 19th on both pages
+    [Theory, InlineData(18), InlineData(20)]
+    public void EveryClubOfALeagueStandsInItsTable(int clubs)
+    {
+        foreach (float h in new[] { 883f, 884, 888, 891 })
+        {
+            var news = Tile(MatchDayPlan.Build(MatchDays.Clubs(clubs), 2258, h)); Assert.Equal(Enumerable.Range(1, clubs).Select(n => n.ToString()), Places(news, 8));
+            var talk = Tile(MatchGrid.Speak(MatchDays.Clubs(clubs), true, 2258, h)); Assert.Equal(Enumerable.Range(1, clubs).Select(n => n.ToString()), Places(talk, 5));
+            foreach (var t in new[] { news, talk }) { var rows = t.Kids.Where(k => k.Kids != null && k.W > t.W - 5 && k.H < 40).ToList(); Assert.Equal(clubs, rows.Count); Assert.All(rows, r => Assert.True(r.H >= 19 && r.Y + r.H <= t.H + 0.5f, $"{clubs} clubs at {h}: a row of {r.H} at {r.Y} in {t.H}")); }
+        }
+    }
+    // 24 don't fit: rows that can be read, ours among them
+    [Fact]
+    public void ALargerLeagueShowsThePartWithUsInIt()
+    {
+        var f = MatchDays.Clubs(24); foreach (var r in f.Table) r.Ours = r.Pos == 22;
+        foreach (var t in new[] { Tile(MatchDayPlan.Build(f, 2258, 884)), Tile(MatchGrid.Speak(f, true, 2258, 884)) }) { var rows = t.Kids.Where(k => k.Kids != null && k.W > t.W - 5 && k.H < 40).ToList(); Assert.InRange(rows.Count, 15, 20); Assert.All(rows, r => Assert.True(r.H >= 19)); Assert.Contains(All(t), k => k.Text == "22"); }
+    }
+    private static Bx Tile(Bx page) => page.Kids.Single(k => k.Key == "table");
+    private static IEnumerable<string> Places(Bx t, float x) => t.Kids.Where(k => k.Kids != null).SelectMany(k => k.Kids).Where(k => k.X == x && k.Text is { Length: > 0 } s && s.All(char.IsDigit)).Select(k => k.Text);
 
     [Fact]
     public void OrdersAreSaidInAFewWords()
