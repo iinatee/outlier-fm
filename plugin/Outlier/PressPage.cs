@@ -27,7 +27,8 @@ internal static class PressPage
     private sealed class Reading
     {
         public readonly PressFacts F = new(); public readonly ClubAsk A = new(Part); public float From;
-        public TypedValue Fixture, Comp, Ours, Stage; public int Rank = 9, Type = -1; public bool Over, Final, Dated, Sides, StoriesIn, GamesIn, TableIn;
+        public TypedValue Fixture, Comp, Ours, Stage; public int Rank = 9, Type = -1; public float FinalAt = -1; public bool On, Swapped; public readonly List<(TypedValue Row, Game G)> Near = new();       // On: it is what the page shows
+        public bool Over, Final, Dated, Sides, StoriesIn, GamesIn, TableIn;
         public double HomeN = double.NaN, AwayN = double.NaN; public string AggH = "", AggA = ""; public readonly PressStory Second = new(); public readonly List<PressStory> Rest = new();
         public readonly List<PressGame> Plain = new(), Grouped = new(); public readonly List<Game> Ahead = new(); public string NextOf = "";
         public void End() { if (Over) return; Over = true; A.End(); }
@@ -36,6 +37,7 @@ internal static class PressPage
     {
         public VisualElement Panel, Host; public readonly List<VisualElement> Fm = new(); public ClubView View; public bool? Cup;
         public float From, W, H, Top, K = 1, NextLook, DrawnAt; public float Up = float.NaN; public int Built = -1, Asked; public bool Shown, Framed, Told; public Wanted Want;
+        public float Since, Wait = -1; public int Early, Again; public bool Old;                                 // Since: this reading's looking for the match; Wait: until then nothing is asked; Old: FM still gave the match before
     }
     private static Page _p; private static Reading _r; private static BreakFacts _kept;
     private static PressFacts _known; private static float _knownOf = -1;      // the page as it last stood, and the end of the match it was about
@@ -50,7 +52,7 @@ internal static class PressPage
         if (panel?.name != Panel || _broken || Settings.PartOff(Part) || !Settings.On("MatchNews")) return false;
         if (_p is { Host: { panel: not null } } on && on.Panel.Pointer == panel.Pointer) return true;       // FM only says again that it is there
         Close(); float now = Time.realtimeSinceStartup; _kept = MatchBreak.Kept; MatchGround.Keep(now);
-        var p = _p = new Page { Panel = panel, From = now };
+        var p = _p = new Page { Panel = panel, From = now, Since = now };
         // out of sight before its first layout
         for (int i = 0; i < panel.hierarchy.childCount; i++) p.Fm.Add(panel.hierarchy[i]); foreach (var e in p.Fm) e.style.visibility = Visibility.Hidden;
         return p.Fm.Count > 0;
@@ -60,7 +62,7 @@ internal static class PressPage
     private static void Close()
     {
         if (_p is not { } p) return; _p = null; Fm.Release(Hold);
-        if (_r != null) { if (_r.Final && p.Shown) { _known = _r.F; _knownOf = MatchMode.EndedAt; } _r.End(); _r = null; }
+        if (_r != null) { if (_r.On && p.Shown) { _known = _r.F; _knownOf = MatchMode.EndedAt; } _r.End(); _r = null; }
         try { p.View?.Dispose(); } catch { } try { p.Host?.RemoveFromHierarchy(); } catch { }
         foreach (var e in p.Fm) try { e.style.visibility = StyleKeyword.Null; } catch { }
     }
@@ -83,8 +85,9 @@ internal static class PressPage
         if (p.View == null && !Mount(p, now)) return;
         if (now >= p.NextLook) { p.NextLook = now + (p.Shown ? Look : 0.05f); if (!Room(p)) return; p.Cup ??= Which(p); }
         if (p.Cup == null) { if (now - p.From > RoomBy) Leave("neither the league's nor the cup's block was found"); return; }
-        if (_r == null) { Begin(p, now); if (_p != p) return; }
-        if (_r != null) { _r.A.Pump(Idle.ForPage()); if (!_r.Final) _r.Final = _r.A.Settled(now, _r.Sides && _r.StoriesIn && _r.GamesIn && (_r.F.Cup || _r.TableIn), Cap); }
+        if (_r == null && now >= p.Wait) { Begin(p, now); if (_p != p) return; }
+        if (_r != null) { _r.A.Pump(Idle.ForPage()); Right(p, _r, now); }
+        if (_r != null) { if (!_r.Final && PressRule.OfToday(_r.F, now - _r.From) == true && (_r.Final = _r.A.Settled(now, _r.Sides && _r.StoriesIn && _r.GamesIn && (_r.F.Cup || _r.TableIn), Cap))) _r.FinalAt = now; Again(p, _r, now); }
         if (p.Want != null) { Seek(p); if (_p != p) return; }
         Paint(p, now);
     }
@@ -129,13 +132,39 @@ internal static class PressPage
     // The match the page is about, as FM's own page finds it: Human.Team.LastFixture under the name "fixture"
     private static void Begin(Page p, float now)
     {
-        if (!ClubOurs.Who(now) || ClubOurs.Human == null) { if (now - p.From > GiveUp) Leave("no manager to read for"); return; }
+        if (!ClubOurs.Who(now) || ClubOurs.Human == null) { if (now - p.Since > GiveUp) None(p, "no manager to read for"); return; }
         TypedValue match = null; try { match = Fm.Context(Deep(p.Fm[0], 4), "fixture", out _, true); } catch { }
         if (match?.Get() != null) { Start(p, Fm.Rewrap(match), now); return; }
-        if (now - p.From > 0.25f && p.Asked == 0) { p.Asked = 1; try { Fm.Once("human.Team.LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); }); } catch { } }
-        if (now - p.From > 0.5f && p.Asked == 1 && ClubOurs.Team != null) { p.Asked = 2; try { Hold.Add(Fm.Request(ClubOurs.Team, "LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); })); } catch { } }
-        if (now - p.From > GiveUp) Leave("no match behind the page");
+        if (now - p.Since > 0.25f && p.Asked == 0) { p.Asked = 1; try { Fm.Once("human.Team.LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); }); } catch { } }
+        if (now - p.Since > 0.5f && p.Asked == 1 && ClubOurs.Team != null) { p.Asked = 2; try { Hold.Add(Fm.Request(ClubOurs.Team, "LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); })); } catch { } }
+        if (now - p.Since > GiveUp) None(p, "no match behind the page");
     }
+    // A page that stands already stays as it is
+    private static void None(Page p, string why) { if (!p.Shown) { Leave(why); return; } if (p.Wait < float.MaxValue) Note(why + ": the page stays as it is"); p.Wait = float.MaxValue; }
+
+    // Everything let go, to be asked again a little later: FM works a value out once for as long as anybody asks for it, and its release goes over some frames
+    private static void Drop(Page p, float until) { _r?.End(); _r = null; Fm.Release(Hold); p.Asked = 0; p.Wait = p.Since = until; }
+
+    // 0.46.1, 27 Dec: after Newcastle against Arsenal, played with Instant Result, FM's LastFixture was still the match a fortnight before when the page opened, and
+    // it stood there for good. The match just played is one of today's: another one is changed for today's of your team, or asked for anew until FM has it
+    private static void Right(Page p, Reading r, float now)
+    {
+        if (r.Final || r.Swapped || PressRule.OfToday(r.F, now - r.From) != false) return;
+        if (!p.Old) { p.Old = true; Note($"FM's last match is still {r.F.Home.Team.Name} against {r.F.Away.Team.Name} of {r.F.Day}, today is {r.F.Today}"); }
+        var row = r.Near.Find(q => PressRule.Ours(q.G, r.F)).Row ?? r.Grouped.Concat(r.Plain).FirstOrDefault(g => PressRule.Ours(g, r.F))?.Row as TypedValue;
+        if (row != null) { Fm.Release(Hold); r.End(); Start(p, row, now); _r.Swapped = true; _r.F.Today = r.F.Today; Note($"today's match of your team taken {now - p.From:0.0} s after FM's page came"); return; }
+        if (now - r.From > 0.6f + 0.4f * p.Early) { p.Early++; Drop(p, now + 0.2f); if (p.Shown && p.Early > 8) None(p, "today's match not found again"); }
+    }
+
+    // The page stands, but FM may have answered from before the end: scores still at the minute Instant Result was pressed in. Read again where it is likely, a few times
+    private static void Again(Page p, Reading r, float now)
+    {
+        if (!r.Final || !p.Shown || p.Want != null || Stands || p.Again >= 5) return; string why = PressRule.Doubt(r.F); if (why == "" && (_kept != null || p.Again > 0)) return;
+        if (now - r.FinalAt < 1.2f * (1 << p.Again)) return;
+        p.Again++; if (why != "") Note($"read again ({p.Again}): {why}"); _known = r.F; _knownOf = MatchMode.EndedAt; Drop(p, now + 0.4f);
+    }
+    // What is on the page is the reading before this one
+    private static bool Stands => _known != null && _knownOf == MatchMode.EndedAt && _r is not { On: true };
 
     private static void Start(Page p, TypedValue fixture, float now)
     {
@@ -146,11 +175,12 @@ internal static class PressPage
         if (r.Ours != null) a.Named(r.Ours, "", f.Us);
         if (f.Score == "") { a.Num(fixture, "HomeScore", n => { r.HomeN = n; Score(r); }); a.Num(fixture, "AwayScore", n => { r.AwayN = n; Score(r); }); }
         a.Text(fixture, "AggregateHomeScore", x => { r.AggH = x; if (f.Pens == "" && Agg(r.AggH, r.AggA) is { Length: > 0 } g) f.Pens = "Aggregate " + g; }, false); a.Text(fixture, "AggregateAwayScore", x => { r.AggA = x; if (f.Pens == "" && Agg(r.AggH, r.AggA) is { Length: > 0 } g) f.Pens = "Aggregate " + g; }, false);
+        Fm.Once("game.CurrentGameDate", v => { if (r.Over) return; var (y, m, d) = ContractPlan.GameDate(v?.AsString() ?? ""); if (y > 0) { f.Today = $"{d}/{m}/{y}"; a.Version++; } });
         a.Ask(fixture, "FixtureDate", v => f.Day = ClubRead.Day(ClubAsk.Str(v)));
         a.Ask(fixture, "Competition", v => { if (r.Comp != null || v.Get() == null) return; r.Comp = Fm.Rewrap(v); r.Sides = true; Rest(r); });
         if (_kept == null) a.Named(fixture, "Competition", f.Comp, 2);
-        // the next match, as at full time
-        if (r.Ours != null) a.List(r.Ours, "FixtureList", rows => { r.Ahead.Clear(); foreach (var row in rows) r.Ahead.Add(HomeSite.Row(a, row)); }, true, ClubAsk.PlaceOf(null, r.Ours, null, true, null, ("previousamount", TypedValue.Create(0)), ("futureamount", TypedValue.Create(3))), 5);
+        // the next match, as at full time; and the last two, should FM's last match be an old one
+        if (r.Ours != null) a.List(r.Ours, "FixtureList", rows => { r.Ahead.Clear(); r.Near.Clear(); foreach (var row in rows) { var g = HomeSite.Row(a, row); r.Ahead.Add(g); r.Near.Add((row, g)); } }, true, ClubAsk.PlaceOf(null, r.Ours, null, true, null, ("previousamount", TypedValue.Create(2)), ("futureamount", TypedValue.Create(3))), 8);
     }
     private static void Score(Reading r) { if (BreakRule.Score(r.HomeN, r.AwayN) is { Length: > 0 } s && r.HomeN >= 0 && r.AwayN >= 0) r.F.Score = s; }
     private static string Agg(string h, string a) { string N(string s) => new((s ?? "").Where(char.IsDigit).ToArray()); return N(h) != "" && N(a) != "" ? $"{N(h)} - {N(a)}" : ""; }
@@ -177,7 +207,7 @@ internal static class PressPage
     // what CompSite doesn't ask of a story
     private static void More(ClubAsk a, TypedValue row, PressStory s, bool lead)
     {
-        a.Num(row, "MediaNewsData.HomeScore", n => s.One = n, false); a.Num(row, "MediaNewsData.AwayScore", n => s.Two = n, false); a.Text(row, "HeadlineSubTitle", x => { if (!s.Club.Is) s.Club.Name = s.Club.Raw = x; }, false);
+        a.Num(row, "MediaNewsData.HomeScore", n => s.One = n, false); a.Num(row, "MediaNewsData.AwayScore", n => s.Two = n, false); a.Ask(row, "MediaNewsData.FixtureDate", v => s.Day = ClubRead.Day(ClubAsk.Str(v)), false); a.Text(row, "HeadlineSubTitle", x => { if (!s.Club.Is) s.Club.Name = s.Club.Raw = x; }, false);
         var club = new Named { Kind = 1 }; a.Ask(row, "BackgroundImageData.Club", v => { club.Ref = v.Get(); if (club.Is) s.Club = club; }, false); a.Text(row, "BackgroundImageData.Club.Name", x => { club.Name = club.Raw = x; if (x != "") s.Club = club; }, false);
         if (!lead) return; a.Words(row, "NewsBodyString", x => s.Body = x); a.Text(row, "ExternalNewsTag", x => s.Tag = x, false);
     }
@@ -187,7 +217,7 @@ internal static class PressPage
         var a = r.A;
         PressGame One(TypedValue row)
         {
-            var g = new PressGame(); a.Named(row, "HomeTeam", g.Home); a.Named(row, "AwayTeam", g.Away); a.Text(row, "HomeTeam.ShortName", x => g.Home.Brief = x, false); a.Text(row, "AwayTeam.ShortName", x => g.Away.Brief = x, false);
+            var g = new PressGame { Row = row }; a.Named(row, "HomeTeam", g.Home); a.Named(row, "AwayTeam", g.Away); a.Text(row, "HomeTeam.ShortName", x => g.Home.Brief = x, false); a.Text(row, "AwayTeam.ShortName", x => g.Away.Brief = x, false);
             a.Ask(row, "ResultLinkable", v => { string raw = v.AsString() ?? ""; g.Result.Raw = raw; g.Result.Name = ClubRead.Said(Fm.Text(raw)); }, false); a.Num(row, "HomeScore", n => g.HomeN = n); a.Num(row, "AwayScore", n => g.AwayN = n); a.Text(row, "KickoffTime", x => g.Time = x, false); string h = "", w = ""; a.Text(row, "AggregateHomeScore", x => { h = x; g.Agg = Agg(h, w); }, false); a.Text(row, "AggregateAwayScore", x => { w = x; g.Agg = Agg(h, w); }, false);
             void By(string path, List<PressEvent> into) => a.List(row, path, l =>
             {
@@ -230,7 +260,7 @@ internal static class PressPage
 
     private static void Whole(Reading r)
     {
-        var f = r.F; f.Settled = r.Final; f.Stories.Clear(); if (r.Second.Is) f.Stories.Add(r.Second); f.Stories.AddRange(r.Rest); f.Games.Clear(); f.Games.AddRange(r.Grouped.Count > 0 ? r.Grouped : r.Plain);
+        var f = r.F; f.Settled = r.Final; f.Stories.Clear(); if (r.Second.Is) f.Stories.Add(r.Second); f.Stories.AddRange(r.Rest); f.Games.Clear(); f.Games.AddRange(r.Grouped.Count > 0 ? r.Grouped : r.Plain); PressRule.Raise(f, _kept == null || f.Score == "");
         if (!f.Us.Is && r.Ours == null) return; f.Next = BreakRule.Next(r.Ahead, f.Day, f.Us.Name);
         // the next opponent's colours, asked once it is known who that is
         if (f.Next is { Opp: { Is: true, Ref: { } } opp } && opp.Name != r.NextOf) { r.NextOf = opp.Name; f.Then.Team = opp; f.Then.One = f.Then.Two = null; if (Fm.AsTyped(opp.Ref as Il2CppSystem.Object) is { } t) { r.A.Ask(t, "KitHome.BackgroundColour", v => f.Then.One = ClubAsk.Colour(v), false); r.A.Ask(t, "KitHome.ForegroundColour", v => f.Then.Two = ClubAsk.Colour(v), false); } }
@@ -241,7 +271,7 @@ internal static class PressPage
     // What is there before FM has answered: the page as it last stood after this match, else its panels with the match in them
     private static void Frame(Page p)
     {
-        p.Framed = true; if (_known != null && _knownOf == MatchMode.EndedAt && _known.Cup == p.Cup) { Show(p, _known); return; }
+        p.Framed = true; if (Stands && _known.Cup == p.Cup) { Show(p, _known); return; }
         var f = new PressFacts { Cup = p.Cup == true }; if (_kept is { } k) { f.Home = k.Stage.Home; f.Away = k.Stage.Away; f.Score = k.Score; f.Comp = k.Stage.League; } Show(p, f);
     }
 
@@ -251,12 +281,17 @@ internal static class PressPage
         if (r is { F.Cup: false, Type: >= 0 and not 2 }) { Leave($"stage of kind {r.Type}, not a table"); return; }
         if (!p.Framed && !p.View.Busy) Frame(p);
         bool some = r != null && r.F.Score != "" && r.F.Home.Team.Is && r.F.Away.Team.Is && (r.F.Lead.Is || r.Rest.Count > 0);
-        if (!p.Shown && !some && since > GiveUp) { Leave($"not enough came (not answered: {r?.A.Missing ?? "nothing asked"})"); return; }
-        bool early = _known != null && _knownOf == MatchMode.EndedAt && r is not { Final: true };             // it stands as it was until all is in again
+        if (!p.Shown && !some && since > (p.Old ? 2 * GiveUp : GiveUp)) { Leave($"{(p.Old ? "FM kept to the match before" : "not enough came")} (not answered: {r?.A.Missing ?? "nothing asked"})"); return; }
+        if (some && PressRule.OfToday(r.F, now - r.From) != true) some = false;                                 // never the match before
+        if (r is { Final: true, On: false } && (!Stands || now - r.FinalAt > 0.6f))                              // it stands as it was until all is in again, with what isn't waited for
+        {
+            bool stood = Stands && p.Shown; r.On = true; if (stood) { Whole(r); string was = PressRule.Says(_known), be = PressRule.Says(r.F); if (was == be) p.Built = r.A.Version; else Note($"read again: {PressRule.Changed(_known, r.F)}"); }
+        }
+        bool early = Stands;
         if (some && !early && (r.Final || since > FirstAt) && p.Built != r.A.Version && !p.View.Busy && (p.Built < 0 || now - p.DrawnAt >= Pause)) { p.Built = r.A.Version; Whole(r); Show(p, r.F); }
         bool done = p.View.Pump(p.Shown ? 1.5 : 8);
         if (done && !p.Shown && p.Built >= 0) { p.Shown = true; _faults = 0; Note($"shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.A.Missing + ")")}"); }
-        if (p.Shown && !p.Told && (r.Final && now - r.From > 2.5f)) Tell(p, r);
+        if (p.Shown && !p.Told && (r.Final && !Stands && now - r.From > 2.5f)) Tell(p, r);
     }
 
     // For the log, once: what FM answered of what no run has seen yet
@@ -274,7 +309,7 @@ internal static class PressPage
     {
         try
         {
-            if (_p != p) return; int at = what.IndexOf(':'); string head = at < 0 ? what : what[..at], arg = at < 0 ? "" : what[(at + 1)..]; var f = _r is { Final: true } || _known == null || _knownOf != MatchMode.EndedAt ? _r?.F : _known; if (f == null) return; int.TryParse(arg, out int i);
+            if (_p != p) return; int at = what.IndexOf(':'); string head = at < 0 ? what : what[..at], arg = at < 0 ? "" : what[(at + 1)..]; var f = Stands ? _known : _r?.F; if (f == null) return; int.TryParse(arg, out int i);
             if (head == "story" && i < f.Stories.Count) p.Want = new Wanted { Story = f.Stories[i], What = "story " + i }; else if (head == "game" && i < f.Games.Count) { float now = Time.realtimeSinceStartup; if (p.Want is { Game: not null } || now - _cameAt < 0.3f) return;       /* the link has opened it already */ p.Want = new Wanted { Game = f.Games[i], What = "match " + i, Came = _came, At = now, Next = now + 0.6f }; }
             else { var b = head switch { "lead" => Lead(p) ?? Heading(p, "news"), "all" => Heading(p, arg), _ => null }; if (b == null) { Note($"FM's button for {head} {arg} not found"); return; } b.Submit(); return; }
             Seek(p);
@@ -291,7 +326,7 @@ internal static class PressPage
         if (Story(p, w.Story) is { } b && Pressed(b)) { p.Want = null; if (_told++ < 4) Note($"{w.What} pressed after {w.Tries} looks"); return; }
         if (w.Tries++ == 0)
         {
-            int at = _r?.Rest.FindIndex(q => q.S.Title == w.Story.S.Title) ?? -1;
+            int at = _r?.Rest.FindIndex(q => q.S.Title == w.Story.S.Title) ?? -1; if (at < 0 && Stands) at = _known.Stories.FindIndex(q => q.S.Title == w.Story.S.Title);
             if (at >= 0) foreach (string name in new[] { "StoriesList", "StoriesListLarge", "StoriesListSmall" }) try { p.Panel.Q(name, (string)null)?.TryCast<StreamedListView>()?.ListElement?.ScrollTo(at); } catch { }
         }
         if (w.Tries < 15) return;
