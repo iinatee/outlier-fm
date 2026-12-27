@@ -290,7 +290,8 @@ def form_row(ctx):
 def form_older(ctx):
     """FM keeps a match's rating longer than the match (27 Dec: nothing before 17 October on 20 November), and the row had a rating and
     nothing else, here and in the pop-up. FM's own match pop-up has a side for that, with the rating only: its switch stands over
-    the row's empty places, with two words on that side."""
+    the row's empty places, with two words on that side. The figures of such a match are gone too: the page's row shows none
+    instead of noughts."""
     tip = Tree(ctx.other(GAMEWORLD)['PlayerFormTooltip']); done = 0
     like = _only((r for r in tip.refs if _kind(tip, r) == 'BindableSwitchElement' and b'playerform.Fixture' in _asked(tip, r)), 'switch on the match')
     if [_data(tip, k)['name'] for k in tip.children(like)] != ['data_display-tooltip-hover-player-form-default', 'BasicData']: raise Unexpected('sides')
@@ -298,6 +299,10 @@ def form_older(ctx):
         t = _open(ctx, name); b = Build(ctx, t); b.uid += 5000; ink = Inline(ctx, t)
         switch = _bare(t, tip, like, _only(t.named(row), row), b._id(), [], 'OlrOlderMatch'); ink.put(switch, position='absolute', left=left, top=0.0, bottom=0.0, justify_content='center'); _set(t, switch, pickingMode=1)
         b.box(switch); none = b.box(switch); _set(t, b.words(none, 'Earlier match', size, 'global-text-secondary', 'content-no-wrap'), pickingMode=1)
+        if row == 'OlrFormRow':
+            at = _parent(t, switch); figures = _only((r for r in t.children(at) if _kind(t, r) == 'BindableSwitchElement' and _path(t, r) == 'player.IsGoalkeeper'), 'figures')
+            known = _bare(t, tip, like, at, b._id(), ['flex-no-shrink-class'], 'OlrFormFigures', t.children(at).index(figures))
+            _move(t, figures, b.box(known)); b.box(known)
         ink.save(); t.save(); done += 1
     return '%d rows' % done
 
@@ -324,7 +329,11 @@ def form(ctx):
         _move(t, ratings[name], line); _dress(t, ratings[name], []); ink.put(ratings[name], margin_right=8.0); ink.put(b.words(line, 'average', *SOFT), margin_right=8.0)
         for r in t.children(line)[:t.children(line).index(say)]: _cut(t, r)
     # the list: headings, then the matches
-    _move(t, lst, seen); _cut(t, graph); _cut(t, parts[0]); frame = parts[1]; _dress(t, frame, ['align-self-stretch', 'flex-no-shrink-class'])
+    # FM hides its table when one of the five has lost its match (ListHasValidFixtures; Rice's box was empty in 0.46.2), and such a
+    # row says so now (form_older): the list asks what the line over it asks, whether there is any match
+    page = _parent(t, seen); any_ = _bare(t, t, _only(t.named('HasMatches'), 'any match'), page, b._id(), ['align-self-stretch'], 'OlrFormList', t.children(page).index(seen))
+    b.box(any_); some = b.box(any_, 'align-self-stretch'); frame = parts[1]
+    _move(t, frame, some); _move(t, lst, some); _cut(t, graph); _cut(t, seen); _dress(t, frame, ['align-self-stretch', 'flex-no-shrink-class'])
     for table in tables:
         keeper = _parent(t, table); _dress(t, keeper, ['align-self-stretch']); _cut(t, table)
         own = KEEPER if not _data(t, keeper).get('InvertDirectBinding') else {}
