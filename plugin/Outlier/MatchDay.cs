@@ -487,7 +487,7 @@ internal static class MatchDay
         a.List(t, "CurrentInjuryList", rows =>
         {
             s.Hurt.Clear();
-            foreach (var row in rows) { int i = s.Hurt.Count; var n = new Named(); s.Hurt.Add((n, "")); a.Named(row, "Player", n, 0, false, at); a.Text(row, "InjuryDurationShort", x => { if (i < s.Hurt.Count) s.Hurt[i] = (n, x); }, false, at); }
+            foreach (var row in rows) { int i = s.Hurt.Count; var n = new Named(); s.Hurt.Add((n, "")); a.Injured(row, n, x => { if (i < s.Hurt.Count) s.Hurt[i] = (n, x); }, null, at); }
         }, false, at, 14);
         a.List(t, "FixtureList", rows => { s.Games.Clear(); foreach (var row in rows) s.Games.Add(ours ? HomeSite.Row(a, row) : HomeSite.Result(a, row, at)); }, true, at, 10);
         a.Ask(r.Match, "Tactic", v =>

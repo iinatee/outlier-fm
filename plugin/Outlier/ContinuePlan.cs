@@ -30,7 +30,7 @@ internal sealed class ContinueDay
     public bool Open;                           // FM has not said what training there is that day: nothing is said of it
 }
 internal sealed class ContinueNote { public string Title = "", From = "", Time = ""; }
-internal sealed class ContinueOut { public Named Who = new(); public string Back = ""; }
+internal sealed class ContinueOut { public Named Who = new(); public string Back = "", Brief = ""; }   // how long they are out, in full and short
 
 // One of the league's lists: who is first in what, ours among them
 internal sealed class ContinueBoard { public string Key = ""; public readonly List<(Named Who, double Value, bool Ours)> Rows = new(); }
@@ -296,6 +296,9 @@ internal static partial class ContinuePlan
         At(t, w * 0.4f, foot + 21, w * 0.6f, f.Shape, 14, Txt, true, 1);
     }
 
+    // How long they are out: FM's short words where the full ones don't fit
+    internal static string Away(ContinueOut o, float w) => o.Back == "" || o.Brief != "" && Wide(o.Back, 13) > w ? o.Brief : o.Back;
+
     // Who can't play
     private static void Out(Bx t, ContinueFacts f, float y, float foot, bool line = true)
     {
@@ -310,9 +313,9 @@ internal static partial class ContinuePlan
         {
             var o = f.Out[i];
             t.Add(new Bx { X = 0, Y = y + 1, W = 24, H = 24, Face = o.Who });
-            float bw = Math.Min(w * 0.45f, Wide(o.Back, 13) + 6);
+            string back = Away(o, w * 0.45f - 6); float bw = Math.Min(w * 0.45f, Wide(back, 13) + 6);
             At(t, 33, y + 13, w - 33 - bw - 8, Fitted(o.Who.Name, w - 33 - bw - 8, 14), 14);
-            Words(t, w - bw, y + 13, bw, o.Back, 13, Soft, false, 1);
+            Words(t, w - bw, y + 13, bw, back, 13, Soft, false, 1);
         }
         if (n < f.Out.Count && foot - y >= 22) T(t, 33, y + 3, w - 33, $"and {f.Out.Count - n} more", 13, Mute);
     }
