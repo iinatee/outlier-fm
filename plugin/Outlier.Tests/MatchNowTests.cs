@@ -235,6 +235,16 @@ public class MatchNowTests
     public void MarksHoweverFmKeepsThem(double fm, double says) => Assert.Equal(says, NowRule.Mark(fm), 3);
 
     // a goalkeeper, a left back and a striker, as FM may have drawn them: lying either way, standing either way
+    [Fact]
+    public void APassingMapFmHasntLaidOutYetIsNotTaken()
+    {
+        static List<NowNode> Men(Func<int, (float, float)> at) => Enumerable.Range(0, 11).Select(i => { var (x, y) = at(i); return new NowNode { No = i + 1, X = x, Y = y }; }).ToList();
+        (float, float) Real(int i) => (0.06f + 0.07f * i, 0.5f + (i % 3 - 1) * 0.25f);
+        Assert.True(NowRule.Placed(Men(Real))); Assert.True(NowRule.Placed(Men(i => i < 2 ? (0.5f, 0.5f) : Real(i))));             // two with the same average can be
+        Assert.False(NowRule.Placed(Men(_ => (0, 0)))); Assert.False(NowRule.Placed(Men(_ => (0.02f, 0.03f))));                   // all in a heap, in the corner or near it
+        Assert.False(NowRule.Placed(Men(i => i > 9 ? (0, 0) : Real(i)))); Assert.False(NowRule.Placed(Men(i => i > 7 ? (0.02f, 0.03f) : Real(i))));      // and some of them
+    }
+
     [Theory]
     [InlineData(.05f, .5f, .3f, .1f, .8f, .5f)] [InlineData(.95f, .5f, .7f, .9f, .2f, .5f)] [InlineData(.5f, .95f, .1f, .7f, .5f, .2f)] [InlineData(.5f, .05f, .9f, .3f, .5f, .8f)]
     public void APassingMapAttacksToTheRightHoweverFmDrewIt(float gx, float gy, float bx, float by, float sx, float sy)

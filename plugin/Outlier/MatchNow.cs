@@ -742,6 +742,7 @@ internal static partial class MatchNow
 
     private static readonly int[] _was = { -2, -2 };
 
+    private static int _heaps;
     // Where each stood and to whom he passed. FM moves them all the time: drawn anew when something is really another, at most every 20 s, and as play is stopped
     private static void Passing(Page p, Match m, int i, float now)
     {
@@ -757,6 +758,9 @@ internal static partial class MatchNow
             var man = d.Men.Concat(d.Rest).FirstOrDefault(x => x.No == s.Own[k].No); if (man == null) continue;
             at[k] = net.Men.Count; net.Men.Add(new NowNode { No = man.No, P = man.P, Name = man.Says, X = Math.Clamp(x, 0, 1), Y = Math.Clamp(y, 0, 1) });
         }
+        // FM makes its map anew at a break, and has its players in the corner until it has laid it out (0.46.1: their numbers in a heap at the top left for 3 s as half-time began).
+        // What was drawn stays, and it is asked again in a moment
+        if (net.Men.Count >= 5 && !NowRule.Placed(net.Men)) { s.NetAt = now - (d.Net == null ? 1f : m.Playing ? 12f : 2f) + 0.3f; if (_heaps++ < 6) Note($"passing map {i} at {m.Clock}: FM hasn't placed its players yet"); return; }
         // attack to the right, whichever way FM drew it: the goalkeeper stands at the left
         NowRule.Lie(net.Men, net.Men.FindIndex(q => d.Men.Find(x => x.No == q.No) is { } g && Spots.Line(g.Pos).Row == 0), e.m_orientation == FM.UI.PitchDrawing.PitchOrientation.Vertical);
         foreach (var q in net.Men) { sum = sum * 31 + (ulong)q.No; sum = sum * 31 + (ulong)(q.X * 60); sum = sum * 31 + (ulong)(q.Y * 60); }
