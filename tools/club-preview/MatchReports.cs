@@ -25,9 +25,9 @@ internal static class MatchReports
         { var f = Facts(true); f.Now.Minute = 120; f.Now.Extra = true; f.Pens = (2, 4); f.Score = "1 - 1"; f.Star = null; foreach (var e in f.Now.Events.Where(e => e.Kind == NowKind.Goal).Take(1)) { e.Kind = NowKind.Own; } yield return ("break-pens", Whole(f)); }
         // as in the 0.22.0 match: goals four minutes apart, one of a man with two, long names, and one who went off in the 11th minute
         { var f = Facts(true); Close(f); yield return ("break-close", Whole(f, 860)); }
-        static Bx Whole(BreakFacts r, float h = 883) { r.Line = BreakRule.Line(r.Called, "Euroborg", "Eredivisie", "9/10/2033"); var p = MatchGrid.Break(r, W, h); p.Fill = 0x2E4A35; return p; }
     }
 
+    internal static Bx Whole(BreakFacts r, float h = 883, float w = W) { r.Line = BreakRule.Line(r.Called, "Euroborg", "Eredivisie", "9/10/2033"); var p = MatchGrid.Break(r, w, h); p.Fill = 0x2E4A35; return p; }
     // the hardest there can be: everybody hurt, booked, just on or with three figures of everything, in every view of the lists and in every room
     internal static IEnumerable<(string, Bx)> Hard()
     {

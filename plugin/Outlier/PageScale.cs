@@ -11,7 +11,7 @@ namespace Outlier;
 // Letters don't all go down with it: below 11 units (12.6 points on a 1080-line screen) they stay as large as their boxes have room for.
 internal static class PageScale
 {
-    internal const float Least = 0.78f;        // smaller than this isn't read any more: FM's page is shown
+    internal const float Least = 0.75f;        // smaller than this isn't read any more: FM's page is shown
     internal const float Read = 11;            // letters are kept at this where there is room
 
     // The room the page is laid out in, and how large it is drawn. False: too small for it
