@@ -221,9 +221,12 @@ internal static class Sheet
     internal static string Fitted(string name, float w, float size, bool bold = false, bool linked = false)
     {
         string s = name;
-        for (int k = 0; k < 3 && (linked ? Math.Max(Wide(s, size, bold), Drawn(s, size)) : Wide(s, size, bold)) > w; k++) s = ManagerPlan.Short(name, k);
+        for (int k = 0; k < 3 && (linked ? Full(s, size, bold) : Wide(s, size, bold)) > w; k++) s = ManagerPlan.Short(name, k);
         return s;
     }
+
+    // The room a name that is a link takes at the most: a box made by Wide alone cut "Gabriel" to "Gabri..." with half its column free (0.46.1)
+    internal static float Full(string s, float size, bool bold = false) => Math.Max(Wide(s, size, bold), Drawn(s, size));
 
     // Width of a name that is a link: FM's own text, whose letters run 1.3 times as wide as its font has them, wider than Wide allows where many of them
     // are round ("Martin \u00d8degaard" at 14: 137 on the picture of 0.46.0, 131 by Wide, and cut to "Martin \u00d8degaa..."). The font's widths in hundredths of the

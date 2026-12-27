@@ -59,6 +59,20 @@ public class HomePlanTests
         }
     }
 
+    // A name is FM's own link, whose letters run wider: "Gabriel" was "Gabri..." with half its column free (0.46.1, Numbers)
+    [Theory, InlineData("Gabriel"), InlineData("Martin \u00d8degaard"), InlineData("Mart\u00edn Zubimendi"), InlineData("Bruno Guimar\u00e3es"), InlineData("Bukayo Saka"), InlineData("Kepa Arrizabalaga")]
+    public void A_players_name_has_the_room_FM_draws_it_in(string name)
+    {
+        int seen = 0;
+        for (int d = 0; d < LayoutRule.Home.Names.Length; d++)
+        {
+            var f = Homes.Days(); foreach (var p in f.Leads.Select(l => l.P).Concat(f.More.Best.Select(b => b.P)).Concat(f.Made.Select(m => m.P))) p.Name = p.Raw = name;
+            foreach (var k in All(HomePlan.Build(f, d, 2061, 889)).Where(k => k.Link?.Name == name && !k.Wrap && !k.Narrow))
+            { seen++; Assert.True(Sheet.Drawn(k.Text, k.Size) <= k.W + 0.5f, $"layout {d}: \"{k.Text}\" at {k.Size} in {k.W}, FM draws {Sheet.Drawn(k.Text, k.Size)}"); if (name == "Gabriel") Assert.Equal(name, k.Text); }
+        }
+        Assert.True(seen > 8);
+    }
+
     // What comes up under the mouse (Nathan 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
     [Theory, InlineData(2061, 889), InlineData(2258, 860)]
     public void An_injured_player_among_yours_says_so_in_every_look_and_the_rest_do_not(int w, int h)
