@@ -540,9 +540,11 @@ def table_views_rebuilt(ctx):
     # the effectiveness gauge 61, "WB/M (L), AM (LC)" 108. The name (165 with its icon and arrow) takes what is spare.
     # Ranked columns (TACTIC_SPARE) come in when there is room, such as with the pitch folded away: the last match's
     # rating is in Form's bars already. The position and the two roles are 72 each, so their boxes are one size (tacticcells.py, 25 Dec 2026).
+    # The gauge has 71 for its heading, "Effectiven..." at 66 (0.45.1 in FM, 27 Dec 2026); the name gave the 5, or Match
+    # Load would have had no room beside the page list.
     # Risk stays 100: at 92 "Increased" was cut (B10/06). tests/test_tactic_tables.py
-    sel_tail = [('player-instructions', 32, 32), ('name', 170, 165, 1.0), ('positions', 110, 100), ('inf-team', 46, 40),
-        ('tactical-effectiveness-gauge', 66, 64), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 44),
+    sel_tail = [('player-instructions', 32, 32), ('name', 165, 165, 1.0), ('positions', 110, 100), ('inf-team', 46, 40),
+        ('tactical-effectiveness-gauge', 71, 71), ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 44),
         ('morale-icon-only', 44, 40), ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 58, 56),
         ('stats-overall-appearances', 55, 50), ('overall-goals', 44, 40), ('expected-goals', 50, 46), ('overall-assists', 44, 40), ('expected-assists', 50, 46),
         ('match-load', 64, 60), ('stats-last-match-rating', 92, 80)]
@@ -554,7 +556,7 @@ def table_views_rebuilt(ctx):
     # readiness (condition, sharpness, fatigue, morale, risk, match load), form and appearances. Goals, xG, natural
     # positions and player instructions are on the single-pitch views.
     build('TacticTeamSelectionTableViewBothSelectionInfo', [('ip-position', 72, 70), ('oop-position', 72, 70),
-        ('tactic-ability', 84, 80), ('name', 165, 160, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 66, 64),
+        ('tactic-ability', 84, 80), ('name', 165, 160, 1.0), ('inf-team', 46, 44), ('tactical-effectiveness-gauge', 71, 71),
         ('condition', 44, 40), ('sharpness', 44, 40), ('fatigue-icon', 44, 40), ('morale-icon-only', 40, 36),
         ('overall-injury-risk', 100, 96), ('form-with-value', 102, 100), ('average-rating', 58, 56),
         ('stats-overall-appearances', 55, 50), ('match-load', 64, 60),

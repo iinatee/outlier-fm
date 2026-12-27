@@ -13,13 +13,13 @@ internal static class MatchDays
         foreach (var (n, f) in All())
             for (int p = 0; p < 3; p++)
             {
-                if (p == 2 && (n is "roda" or "long")) Press(f);
+                if (p == 2 && (n is "roda" or "long" or "heard")) Press(f);
                 yield return ($"day-{"nti"[p]}-{n}", p == 0 ? MatchDayPlan.Build(f, w, h) : MatchGrid.Speak(f, p == 1, w, Math.Min(h, 883)));
             }
         foreach (var (n, talk, f) in MatchReports.Spoken()) yield return (n, MatchGrid.Speak(f, talk, w, Math.Min(h, 883)));
         foreach (var (n, g) in Gaps()) yield return ("card-gaps-" + n, TeamGapsPlan.Page(g, w, h + 54));
         // the box and the two cards lie over the whole screen (945 high)
-        foreach (var (n, f) in All().Where(q => q.Item1 is not "alone" and not "after" and not "given" and not "group"))
+        foreach (var (n, f) in All().Where(q => q.Item1 is not "alone" and not "after" and not "given" and not "group" and not "heard" and not "wordy"))
         {
             yield return ("card-box-" + n, MatchCardsPlan.Box(f, w, h + 54));
             f.Heading = "Instant Result"; string title = f.Title; f.Title = "Are you sure you want to leave this match to your staff?"; f.Plan = n is "bare" or "new" ? "" : "Do not use match plan"; yield return ("card-instant-" + n, MatchCardsPlan.Instant(f, w, h + 54)); f.Title = title;
@@ -48,7 +48,7 @@ internal static class MatchDays
         var e = F(); e.Rows[0].Done = true; e.Rows[1].Failed = "Not changed. Pick on Tactics"; yield return ("failed", e);
         var b = F(); b.Rows[0].Busy = true; yield return ("busy", b);
     }
-    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("given", Given()), ("group", OneGroup()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
+    internal static IEnumerable<(string, DayFacts)> All() => new[] { ("roda", Roda()), ("after", After()), ("given", Given()), ("group", OneGroup()), ("heard", Heard()), ("wordy", Wordy()), ("break", Break()), ("long", Long()), ("alone", Alone()), ("bare", Bare()), ("new", new DayFacts()) };
 
     private static Named W(string name, string pic = "", byte kind = 0, string brief = "") => new() { Name = name, Raw = name, Ref = pic, Kind = kind, Brief = brief };
     private static int Mask(string s) => s switch { "DCL" => 16 | Spots.LeftOf, "DCR" => 16 | Spots.RightOf, "DML" => 128 | Spots.LeftOf, "DMR" => 128 | Spots.RightOf, "MCL" => 1024 | Spots.LeftOf, "MCR" => 1024 | Spots.RightOf, "AML2" => 8192 | Spots.LeftOf, "AMR2" => 8192 | Spots.RightOf, "STL" => 65536, "STR" => 32768, _ => Spots.Mask(s) };
@@ -129,6 +129,20 @@ internal static class MatchDays
 
     // As FM has it once the squad has been spoken to (Nathan's match of 24 Dec 2026, 20:56): the squad's button is gone, the groups are open and none is chosen
     internal static DayFacts Given() { var f = After(); f.Done = false; f.Said = ""; f.Says.Clear(); f.Groups = f.Groups.Skip(1).ToArray(); f.Closed = new bool[4]; f.Group = -1; f.GroupKey = ""; return f; }
+    // ... with FM's own words for how each took it (0.45.1 in FM, 27 Dec 2026: "14 Others" ran out of its box, "Appeared more confi..." in the list), five matches won and two men out
+    internal static DayFacts Heard()
+    {
+        var f = Given(); f.Last.Add(G("4/9/2033", false, "3 - 1", "Cambuur", "c_cambuur")); f.Last.Add(G("26/8/2033", true, "1 - 0", "NAC", "c_nac"));
+        var said = new[] { "Seemed pleased", "Looked happy", "Seemed pleased", "Looked happy", "Seemed pleased", "No reaction noted", "Appeared inspired", "Appeared more confident and happier", "Seemed motivated", "Seemed relaxed", "Looked happy" }; var men = f.Us.Eleven.Concat(f.Us.Bench).ToList();
+        for (int i = 0; i < men.Count; i++) { bool up = i < said.Length && i != 5; men[i].Took = i < said.Length ? said[i] : i % 3 == 0 ? "No reaction noted" : "Nothing specific noted"; men[i].TookLevel = up ? 6 : 4; } return f;
+    }
+    // ... and every one in other words, all of them long, some with a long name
+    internal static DayFacts Wordy()
+    {
+        var f = Heard(); var men = f.Us.Eleven.Concat(f.Us.Bench).ToList(); string[] how = { "Appeared more confident and happier", "Seemed a little more anxious and unhappier", "Looked frustrated and demotivated", "Nothing specific noted", "Appeared to have gained confidence", "Seemed a little unhappier", "Looked nervous", "Looked fired-up", "Appeared to have lost confidence", "Seemed motivated", "Appeared uninterested" };
+        int[] level = { 7, 2, 1, 4, 7, 1, 2, 8, 1, 6, 2 }; for (int i = 0; i < men.Count; i++) { men[i].Took = how[i % how.Length]; men[i].TookLevel = level[i % how.Length]; }
+        men[1].Shirt = "Alexander-Arnold"; men[14].Shirt = "Papastathopoulos"; return f;
+    }
     // ... and then with the attackers chosen, and four lines for them (his picture of 21:04)
     internal static DayFacts OneGroup() { var f = Given(); f.Says.AddRange(Roda().Says.Take(4)); f.Group = 2; f.GroupKey = "Attackers"; return f; }
 

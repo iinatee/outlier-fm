@@ -48,3 +48,19 @@ def test_position_and_roles_are_one_width():
         for area in (BOTH,) if n == 'BothSelectionInfo' else (ONE, ONE + 300):
             got = T.layout(cols, area); wide = {got[c.id] for c in cols if c.id.endswith(('-position', '-role'))}
             assert wide == {72.0}, (n, area, wide)
+
+
+# the widest headings, in FM's condensed font at 12 with the 10.5 a heading has beside its words (tools/fm-textwidth on
+# the project's share; "Last Match Rating", 92.5 by it, is whole at 92 in FM)
+HEADINGS = {'tactical-effectiveness-gauge': 70.3, 'tactic-ability': 67.4, 'role-ability': 67.4, 'fatigue-icon': 43.6,
+            'overall-injury-risk': 63.2, 'form-with-value': 81.1, 'match-load': 63.3, 'stats-last-match-rating': 92.0}
+
+
+def test_every_heading_is_whole():
+    """0.45.1 in FM, 27 Dec 2026: "Effectiven..." over the gauge"""
+    for n, cols in _built().items():
+        for area in (BOTH,) if n == 'BothSelectionInfo' else (ONE, ONE + 300):
+            got = T.layout(cols, area)
+            for c, need in HEADINGS.items():
+                if c in got: assert got[c] >= need, (n, area, c, got[c])
+    assert 'match-load' in T.layout(_built()['OverviewSelectionInfo'], ONE)

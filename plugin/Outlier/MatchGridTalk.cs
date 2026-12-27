@@ -139,11 +139,35 @@ internal static partial class MatchGrid
     private static void Taken(Bx page, DayFacts f, float x, float y, float w)
     {
         var men = f.Us.Eleven.Concat(f.Us.Bench).Where(m => !Unmoved.Contains(m.Took)).ToList(); if (men.Count == 0) return; var t = page.Add(new Bx { Key = "taken", X = x, Y = y, W = w, H = TookH }); Hr(t, 0, 0, w); Head(t, 8, w + 24, "Player reactions", DayRule.Sum(men)); foreach (var b in t.Kids.Skip(1)) b.X -= 12;
-        // the best first, those of one word together; what hardly has room for its words is told by the lists
-        var l = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: DayRule.Tone(g.Key, g.First().TookLevel, true))).OrderBy(g => g.Tone > 0 ? 0 : g.Tone == 0 ? 1 : 2).ThenBy(g => g.Said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenByDescending(g => g.N).ToList();
-        if (l.Count > 6) { var rest = l.Skip(5).ToList(); l = l.Take(5).ToList(); l.Add(("Others", rest.Sum(g => g.N), rest[0].Tone)); } const float gap = 3; float free = w - gap * (l.Count - 1); var ws = l.Select(g => Math.Max(Room($"{g.N} {g.Said}", 13) + 8, free * g.N / men.Count)).ToArray(); float too = ws.Sum() - free;
-        for (int turn = 0; turn < 6 && too > 0.5f; turn++) { var big = Enumerable.Range(0, l.Count).Where(i => ws[i] > Room($"{l[i].N} {l[i].Said}", 13) + 9).ToList(); if (big.Count == 0) break; foreach (int i in big) ws[i] = Math.Max(Room($"{l[i].N} {l[i].Said}", 13) + 8, ws[i] - too / big.Count); too = ws.Sum() - free; }
-        float at = 0; for (int i = 0; i < l.Count; i++) { t.Add(new Bx { X = at, Y = 42, W = ws[i], H = 8, Fill = Toned(l[i].Said, l[i].Tone), Round = 2 }); float nw = Room(l[i].N.ToString(Inv), 13); T(t, at, 55, nw, l[i].N.ToString(Inv), 13, White); T(t, at + nw + 3, 55, Math.Max(20, ws[i] - nw - 3), l[i].Said, 13, Soft); at += ws[i] + gap; }
+        // each bar as long as its share, and never shorter than its words
+        const float gap = 3; float Least(string said, int n) => Room($"{n} {said}", 13) + 8; var l = Kinds(men, Least, w, gap, 6); var ws = Shares(l.Select(g => (float)g.N).ToList(), l.Select(g => Least(g.Said, g.N)).ToList(), w - gap * (l.Count - 1));
+        float at = 0; for (int i = 0; i < l.Count; i++) { t.Add(new Bx { X = at, Y = 42, W = ws[i], H = 8, Fill = Toned(l[i].Said, l[i].Tone), Round = 2 }); float nw = Room(l[i].N.ToString(Inv), 13); T(t, at, 55, nw, l[i].N.ToString(Inv), 13, White); T(t, at + nw + 3, 55, ws[i] - nw - 3, l[i].Said, 13, Soft); at += ws[i] + gap; }
+    }
+    // How many took it which way, the best first, in FM's words. Where those don't fit beside one another the rarest of a kind are counted together, never with
+    // another kind: first those who showed nothing (0.45.1: "14 Others" in green, thirteen of whom had shown nothing, stood outside its box)
+    internal static List<(string Said, int N, int Tone)> Kinds(IReadOnlyList<DayMan> men, Func<string, int, float> least, float w, float gap, int most)
+    {
+        var kinds = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: DayRule.Tone(g.Key, g.First().TookLevel, true))).GroupBy(g => g.Tone).OrderBy(k => k.Key > 0 ? 0 : k.Key == 0 ? 1 : k.Key == -2 ? 2 : 3)
+            .Select(k => (Tone: k.Key, All: k.OrderBy(g => g.Said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenByDescending(g => g.N).ThenBy(g => g.Said.Length).ToList())).ToList();
+        var kept = kinds.Select(k => k.All.Count).ToArray();
+        List<(string Said, int N, int Tone)> Now() => kinds.SelectMany((k, i) => { var o = k.All.Take(kept[i]).ToList(); if (kept[i] < k.All.Count) o.Add((Rest(k.Tone, k.All, kept[i]), k.All.Skip(kept[i]).Sum(g => g.N), k.Tone)); return o; }).ToList();
+        while (true)
+        {
+            var l = Now(); if (l.Count <= most && l.Sum(g => least(g.Said, g.N)) + gap * (l.Count - 1) <= w) return l;
+            int Parts(int i) => kept[i] + (kept[i] < kinds[i].All.Count ? 1 : 0); int none = kinds.FindIndex(k => k.Tone == 0), at = none >= 0 && Parts(none) > 1 ? none : Enumerable.Range(0, kept.Length).OrderByDescending(Parts).First(); if (Parts(at) < 2) return l;
+            kept[at] = at == none ? 0 : kept[at] == kinds[at].All.Count ? kept[at] - 2 : kept[at] - 1;
+        }
+    }
+    private static string Rest(int tone, List<(string Said, int N, int Tone)> all, int kept)
+    {
+        if (tone == 0) return all.All(g => g.Said.StartsWith("No ", StringComparison.Ordinal) || g.Said.StartsWith("Nothing", StringComparison.Ordinal)) ? "No reaction" : "Neutral"; string s = tone > 0 ? "positive" : tone == -2 ? "mixed" : "negative"; return kept > 0 ? "Other " + s : char.ToUpperInvariant(s[0]) + s[1..];
+    }
+    // A width shared out by number, none getting less than it needs
+    internal static float[] Shares(IReadOnlyList<float> n, IReadOnlyList<float> least, float w)
+    {
+        var o = new float[n.Count]; var free = Enumerable.Range(0, n.Count).ToList(); float left = w;
+        while (free.Count > 0) { float all = free.Sum(i => n[i]); var tight = free.Where(i => left * n[i] / all < least[i]).ToList(); if (tight.Count == 0) { foreach (int i in free) o[i] = left * n[i] / all; break; } foreach (int i in tight) { o[i] = least[i]; free.Remove(i); } left -= tight.Sum(i => least[i]); }
+        return o;
     }
 
     // ---- the interview ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -189,13 +213,29 @@ internal static partial class MatchGrid
 
     // ---- your people -------------------------------------------------------------------------------------------------------------------------------------------------
 
-    // How somebody takes it: a face and FM's word on a light ground, or the word alone where it moved him neither way. It comes on where it stands
-    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room)
+    // How somebody takes it: a face and FM's words on a light ground, or the words alone where it moved him neither way. They come on where they stand: a text of another
+    // size would have the whole list made again (ClubView's Sign), so one line and two have a size each, and what doesn't fit on one goes on two (high: the room for them;
+    // 0.45.1: "Appeared more confi...")
+    private const float TwoZ = 10.5f;
+    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room, float z = 12.5f, float high = 0)
     {
-        said = Unmoved.Contains(said ?? "") ? "" : said; float z = 12.5f; bool mark = said != "" && tone != 0; float More() => mark ? 30 : 0; while (z > 10 && Room(said, z) + More() > room) z -= 0.5f; uint c = tone > 0 ? Good : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, Room(said, z) + More()), left = right ? x + room - w : x; bool face = Room(said, z) + More() <= room + 0.5f && mark;
-        b.Add(new Bx { X = left, Y = mid - 10, W = w, H = 20, Round = 10, Fill = c, FillA = mark ? 0.14f : 0, Live = id + "g" });
+        said = Unmoved.Contains(said ?? "") ? "" : said; bool mark = said != "" && tone != 0, face = mark, two = false; float Pad() => face ? 30 : mark ? 16 : 0; string over = "", under = ""; float wide = Room(said, z), pz = TwoZ;
+        if (wide + Pad() > room)
+        {
+            face = false; two = high > 0 && said.Contains(' ') && wide + Pad() > room;
+            if (two) { (over, under) = Halves(said); float Two() => Math.Max(Wide(over, pz), Wide(under, pz)); face = mark; if (Two() + Pad() > room) face = false; while (pz > 8 && Two() + Pad() > room) pz -= 0.5f; wide = Two(); }
+            else while (z > 10 && wide + Pad() > room) wide = Room(said, z -= 0.5f);
+        }
+        uint c = tone > 0 ? Good : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, wide + Pad()), left = right ? x + room - w : x, h = two ? Math.Min(27, high - 1) : 20, step = Math.Min(12.4f, h / 2 - 0.6f), tx = right ? x : left + (face ? 23 : mark ? 8 : 0), tw = right ? room - (mark ? 8 : 0) : w - (face ? 23 : mark ? 8 : 0) + 2;
+        b.Add(new Bx { X = left, Y = mid - h / 2, W = w, H = h, Round = 10, Fill = c, FillA = mark ? 0.14f : 0, Live = id + "g" });
         b.Add(new Bx { X = left + 7, Y = mid - 6.5f, W = face ? 13 : 0, H = 13, Live = id + "f", Sig = face ? $"{tone}" : "", Draw = !face ? _ => { } : p => { p.Ring(6.5f, 6.5f, 5.6f, c, 1, 1.3f); p.Disc(4.6f, 5.2f, 0.9f, c, 1); p.Disc(8.4f, 5.2f, 0.9f, c, 1); p.Path(tone > 0 ? new[] { 3.9f, 7.8f, 5.1f, 9.1f, 6.5f, 9.5f, 7.9f, 9.1f, 9.1f, 7.8f } : new[] { 3.9f, 9.6f, 5.1f, 8.4f, 6.5f, 8, 7.9f, 8.4f, 9.1f, 9.6f }, c, 1, 1.3f); } });
-        T(b, right ? x : left + (face ? 23 : 0), mid - z * 0.7f, right ? room - (mark ? 8 : 0) : w - (face ? 23 : 0) + 2, said, z, c, false, (sbyte)(right ? 1 : -1)).Live = id + "t";
+        void Line(string part, string s, float at, float size) => T(b, tx, at - size * 0.7f, tw, s, size, c, false, (sbyte)(right ? 1 : -1)).Live = id + part;
+        Line("t", two ? "" : said, mid, z); if (high > 0) { Line("u", over, mid - step / 2, pz); Line("v", under, mid + step / 2, pz); }
+    }
+    // Words on two lines, broken where the longer of them is the shortest
+    internal static (string, string) Halves(string s)
+    {
+        var w = s.Split(' ', StringSplitOptions.RemoveEmptyEntries); return Enumerable.Range(1, Math.Max(1, w.Length - 1)).Select(i => (string.Join(' ', w.Take(i)), string.Join(' ', w.Skip(i)))).OrderBy(q => Math.Max(Wide(q.Item1, TwoZ), Wide(q.Item2, TwoZ))).First();
     }
 
     private static void People(Bx page, DayFacts f, bool talk, bool eleven, (float X, float Y, float W, float H) at)
@@ -208,7 +248,7 @@ internal static partial class MatchGrid
         }
         if (men.Count == 0) { if (f.Ready && f.Settled) Nothing(t, w, h, "No line-up yet"); return; }
         // from the right: how he took it, how happy he is with his time on the pitch, his mark, his last five; the names have the rest
-        bool took = talk || everybody.Any(m => !Unmoved.Contains(m.Took)), happy = everybody.Any(m => DayRule.Mood(m.Mood) != ""), form = everybody.Any(m => m.Last.Count > 0); const float pad = 10, spot = 52; float tick = f.Alone ? 24 : 0, tw = took ? 118 : 0, hw = happy ? 104 : 0, right = iw - pad, xt = right - tw, xh = xt - (took ? 8 : 0) - hw, xm = xh - (happy ? 12 : 0) - 42, xf = xm - (form ? 10 + 37 : 0), xp = pad + tick, d = eleven ? 30 : 25, fx = xp + spot + 8, xn = fx + 30 + 8, nw = xf - 10 - xn;
+        bool took = talk || everybody.Any(m => !Unmoved.Contains(m.Took)), happy = everybody.Any(m => DayRule.Mood(m.Mood) != ""), form = everybody.Any(m => m.Last.Count > 0); const float pad = 10, spot = 52; float tick = f.Alone ? 24 : 0, hw = happy ? 104 : 0, right = iw - pad, tw = took ? TookW(everybody, right - (happy ? 8 + hw + 12 : 8) - 42 - (form ? 47 : 0) - 10 - (pad + tick + spot + 8 + 30 + 8)) : 0, xt = right - tw, xh = xt - (took ? 8 : 0) - hw, xm = xh - (happy ? 12 : 0) - 42, xf = xm - (form ? 10 + 37 : 0), xp = pad + tick, d = eleven ? 30 : 25, fx = xp + spot + 8, xn = fx + 30 + 8, nw = xf - 10 - xn;
         if (eleven) { T(t, xn, 35, nw, "Player", 12.5f, Grey); if (form) T(t, xf, 35, 44, "Form", 12.5f, Grey); T(t, xm - 6, 35, 54, "Rating", 12.5f, Grey, false, 0); if (happy) T(t, xh, 35, hw + 6, "Playing time", 12.5f, Grey); if (took) T(t, xt - 6, 35, tw + 6, talk ? "Reaction" : "Talk reaction", 12.5f, Grey, false, 1); }
         float room = h - 2 - top - 3, rh = Math.Min(eleven ? 44 : 38, room / Math.Max(eleven ? 11 : 1, men.Count)); var into = t; float from = top; if (rh < 21) { rh = 24; into = t.Add(new Bx { Y = top, W = iw, H = room, Scrolls = true, Sig = key }); from = 0; }
         for (int i = 0; i < men.Count; i++)
@@ -220,8 +260,13 @@ internal static partial class MatchGrid
             HomePlan.Ringed(b, fx + (30 - face) / 2, mid - face / 2, face, m.P, Ring, 1); bool two = eleven && m.Weight > 0 && m.Standing != "" && rh >= 33; float up = two ? mid - 7.5f : mid, hurt = m.Hurt ? InjW + 5 : 0, wide = nw - FaceIcon - 5 - hurt; Icon(b, xn, up, m.P); string says = m.Shirt != "" ? m.Shirt : OfferFigures.Surname(m.P.Name); float need = Math.Min(wide, Room(says, Body)); Called(b, xn + FaceIcon + 5, up, need, says, Body, White);
             if (m.Hurt) { var j = Inj(); j.X = xn + FaceIcon + 5 + need + 4; j.Y = up - InjW / 2; j.TipTitle = "Injured"; j.Tip = m.Injury != "" ? new() { ("", m.Injury) } : new(); b.Add(j); } if (two) ReportPlan.Fit(b, xn, mid + 0.5f, nw, Stood(m.Standing), 12, Grey);
             if (form) Lately(b, xf, mid, m.Last); if (m.Rating > 0) Rating(b, xm + 42, mid, m.Rating, null); else T(b, xm, mid - 9.5f, 42, "-", 13, Nought, false, 0);
-            if (happy && DayRule.Mood(m.Mood) is { Length: > 0 } feels) { b.Add(new Bx { X = xh, Y = mid - 3.5f, W = 7, H = 7, Fill = DayRule.MoodInk(m.Mood), Round = 4 }); ReportPlan.Fit(b, xh + 14, mid - 9.3f, hw - 14, feels, 13, Ink); } if (took) Mooded(b, "m" + id, xt, mid, m.Took, tone, true, tw);
+            if (happy && DayRule.Mood(m.Mood) is { Length: > 0 } feels) { b.Add(new Bx { X = xh, Y = mid - 3.5f, W = 7, H = 7, Fill = DayRule.MoodInk(m.Mood), Round = 4 }); ReportPlan.Fit(b, xh + 14, mid - 9.3f, hw - 14, feels, 13, Ink); } if (took) Mooded(b, "m" + id, xt, mid, m.Took, tone, true, tw, 12, rh);
         }
+    }
+    // How wide the words for how they took it may be: what the longest name leaves, whatever the words are, so that nothing moves when they come. Both lists have one width
+    private static float TookW(List<DayMan> men, float room)
+    {
+        const float least = 124, most = 200; float name = men.Count == 0 ? room : men.Max(m => Math.Max(FaceIcon + 5 + Room(m.Shirt != "" ? m.Shirt : OfferFigures.Surname(m.P.Name), Body) + (m.Hurt ? InjW + 5 : 0), m.Weight > 0 && m.Standing != "" ? Room(Stood(m.Standing), 12) : 0)); return Math.Clamp(room - name, least, most);
     }
     // Your people as the match left them, where they weren't spoken to just before
     internal static void Played(DayFacts f, BreakFacts k)
@@ -270,14 +315,15 @@ internal static partial class MatchGrid
         }
         if (!big)
         {
-            var (x, y, a, b) = Cell(t, t.Fx, h, league ? 1 : 0, 0, league ? 1 : 2, 3); string title = theirs != "" && HomePlan.Slim(("Against " + theirs).ToUpperInvariant(), 17) < a - 26 - 80 ? "Against " + theirs : "Last meetings"; float room = a - 26 - HomePlan.Slim(title.ToUpperInvariant(), 17) - 20; var p = Panel(page, "met", x, y, a, b, title, f.Ready ? Went(f.Meetings, room) : "");
+            var (x, y, a, b) = Cell(t, t.Fx, h, league ? 1 : 0, 0, league ? 1 : 2, 3); string title = theirs != "" && HomePlan.Slim(("Against " + theirs).ToUpperInvariant(), 17) < a - 26 - 80 ? "Against " + theirs : "Last meetings"; float room = a - 26 - HomePlan.Slim(title.ToUpperInvariant(), 17) - 20; var p = Panel(page, "met", x, y, a, b, title, f.Ready ? Went(f.Meetings.Take(Shown(b - 2 - HeadH - 4)).ToList(), room) : "");
             if (f.Ready) { if (f.Meetings.Count == 0) { if (f.Settled) Nothing(p, a, b, "No previous meetings"); } else Games(p, f.Meetings, HeadH, a - 2, b - 2 - HeadH - 4, 37, true); }
         }
         foreach (bool ours in new[] { true, false })
         {
-            var (x, y, a, b) = Cell(t, t.Fx, h, ours ? 0 : 1, 3, 1, 1); var l = ours ? f.Last : f.Theirs; string title = ours ? "Your last matches" : "Their last matches"; var p = Panel(page, ours ? "last" : "theirs", x, y, a, b, title, f.Ready ? Went(l.Take(5).ToList(), a - 26 - HomePlan.Slim(title.ToUpperInvariant(), 17) - 20) : ""); if (!f.Ready) continue;
-            // who of yours can't play: nowhere else on the page
-            var gone = ours ? f.Us.H.Out.Where(o => o.State is 1 or 0).Select(o => HomePlan.Family(o.Name)).ToList() : new(); float foot = gone.Count > 0 ? 29 : 0, top = HeadH, ih = b - 2 - HeadH - 4 - foot; if (l.Count == 0) { if (f.Settled) T(p, 12, HeadH + ih / 2 - 10, a - 26, "No matches yet", Body, Grey, false, 0); } else Games(p, l.Take(5).ToList(), top, a - 2, ih, 37);
+            // who of yours can't play: nowhere else on the page. They take the room of a match, and the run over the list is of the matches in it (0.45.1: "Won all 5" over four)
+            var (x, y, a, b) = Cell(t, t.Fx, h, ours ? 0 : 1, 3, 1, 1); var gone = ours ? f.Us.H.Out.Where(o => o.State is 1 or 0).Select(o => HomePlan.Family(o.Name)).ToList() : new(); float foot = gone.Count > 0 ? 29 : 0, top = HeadH, ih = b - 2 - HeadH - 4 - foot; var l = (ours ? f.Last : f.Theirs).Take(Math.Min(5, Shown(ih))).ToList();
+            string title = ours ? "Your last matches" : "Their last matches"; var p = Panel(page, ours ? "last" : "theirs", x, y, a, b, title, f.Ready ? Went(l, a - 26 - HomePlan.Slim(title.ToUpperInvariant(), 17) - 20) : ""); if (!f.Ready) continue;
+            if (l.Count == 0) { if (f.Settled) T(p, 12, HeadH + ih / 2 - 10, a - 26, "No matches yet", Body, Grey, false, 0); } else Games(p, l, top, a - 2, ih, 37);
             if (gone.Count > 0) { float ry = b - 2 - 4 - foot; Hr(p, 12, ry, a - 26); T(p, 12, ry + foot / 2 - 9.5f, 60, "Missing", Body, Soft); T(p, 74, ry + foot / 2 - 9.5f, a - 2 - 86, DayRule.Names(gone, s => Room(s, Body) < a - 88), Body, White, false, 1); }
         }
         {

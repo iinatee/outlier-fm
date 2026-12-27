@@ -228,9 +228,10 @@ internal static partial class MatchGrid
         return new[] { $"Won {w}, drew {d}, lost {b}", $"Won {w} of {w + d + b}", "" }.First(s => Wide(s, 12) <= room || s == "");
     }
     // Matches played, the last one first: how it went for you, against whom, when, the score. same: all of them against the same one, whose name is over them
+    internal static int Shown(float h) => Math.Max(1, (int)(h / 26));       // how many of them a height has room for
     internal static void Games(Bx t, IReadOnlyList<Game> l, float y, float w, float h, float most, bool same = false)
     {
-        int fit = Math.Max(1, (int)(h / 26)), count = Math.Min(fit, l.Count); if (count == 0) return; float rh = Math.Min(most, h / count); var show = l.Take(count).ToList(); const float sw = 42; float right = w - 12 - sw; string Where(Game g) => g.Neutral ? "Neutral" : g.Home ? "Home" : "Away";
+        int count = Math.Min(Shown(h), l.Count); if (count == 0) return; float rh = Math.Min(most, h / count); var show = l.Take(count).ToList(); const float sw = 42; float right = w - 12 - sw; string Where(Game g) => g.Neutral ? "Neutral" : g.Home ? "Home" : "Away";
         float dw = show.Max(g => DayRule.When(g.Day, same) is { Length: > 0 } d ? Room(d, 12.5f) : 0), ww = same ? 0 : show.Max(g => Room(Where(g), 12.5f)); if (dw > 0) dw += 4; if (!same && show.Max(g => Room(g.Opp.Brief != "" ? g.Opp.Brief : g.Opp.Name, Body - 1.5f)) > right - dw - ww - 66 - 14) ww = 0;       // where they were, only if it is beside every name
         for (int i = 0; i < count; i++)
         {
