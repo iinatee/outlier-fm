@@ -10,7 +10,7 @@ Everything is written into the templates (pitch.Inline), which costs the sheets 
 FM's own arrangement. Imported in patches.py."""
 import copy
 
-from engine import GAMEWORLD, TILE_LAYOUTS, Tree, Unused, patch
+from engine import GAMEWORLD, TABLE_FACTORIES, TILE_LAYOUTS, Tree, Unused, patch
 from negotiation import _box, _copy, _kind, _move, _parent
 from pitch import PROPS, Inline
 from popup import Unexpected, _cut, _data, _dress, _only, _open, _set, _shown
@@ -201,6 +201,19 @@ def head(ctx):
     grids = t.with_class('margin-top-global-gap-large')
     for g in grids: css.put(g, margin_top=6.0)
     css.save(); t.save(); return f'in one line, {len(grids)} grids nearer'
+
+
+CONDITION = 72.0                                                                # FM's 45 has room for "Condit...", the whole word takes about 45 and the edges
+
+
+@patch(TABLE_FACTORIES, "Last Match: the players' table has room for the word Condition")
+def condition(ctx):
+    """the column keeps its width whatever room there is; the others share what is left. Only Last Match's tables have it from this factory"""
+    o = ctx.objs.get('PlayerStatsExtendedFactory')
+    if o is None: raise Unexpected('no factory for the players')
+    tt = o.read_typetree(); r = _only((r for r in tt['m_rowData'] if r['m_id'] == 'condition'), 'the condition')
+    if r['m_defaultWidth'] != 45.0 or r['m_allowWidthAutoResizing']: raise Unexpected(f"it is {r['m_defaultWidth']} wide")
+    r.update(m_defaultWidth=CONDITION, m_minimumWidth=CONDITION); o.save_typetree(tt); return f'{CONDITION:.0f} wide'
 
 
 def _above(t, rid):
