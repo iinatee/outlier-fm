@@ -16,6 +16,17 @@ Seen in the run of 0.46.0 in the save "Outlier Showcase": every row of Team Data
 - Log: "league: read ... asked in N frames, M of them for a page that waited, held S s".
 - Way back: no switch; take this change out again. Plugin only.
 
+## 27 Dec 2026: On to the loaded tactic, every time (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.46.0: a club with two tactics, Create New Tactic opened a second time, a third tactic loaded. The page stayed for 15 s, and the tactic was there after Cancel.
+
+- **Cause, from the log.** The plugin still had the page (a page lost and found again writes "2 tactics" once more, and it didn't). It waited for FM to say that the club has one tactic more, and FM did not say so while the set-up was open. Why is not known: FM's own part keeps that count.
+- **It goes by the load now**: FM's window of saved tactics was opened from the first step, was pressed last on its Load Tactic, and closed within 3 s. Then FM's Cancel is sent, 0.3 s later if FM says there is one more, else after 1 s.
+- Closed by the cross, by Escape or long after the press, the page stays. A club without tactics is only left once FM says it has one.
+- The button that loads has a name for this (`OlrLoadThis`, `tacticsetup.loads`). No hook, no style.
+- Log: "tacticsetup:" at each change of FM's three values, as the window opens and closes, and as the page is left.
+- Checked without the game: `TacticLoadedTests` (the run's case first), the built window's button, and that the event sent is the one on FM's Cancel button (`Sxjt`).
+
 ## 27 Dec 2026: Team Talk, Tunnel Interview and Team Selection: words that were cut or ran out of their box (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.45.1. Nathan: "Obviously if you notice any other issues, please note and fix them too."

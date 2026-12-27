@@ -359,6 +359,9 @@ def loads(ctx):
     first = _only([v['m_scopeValue'] for r in t.R for v in (r.get('data') or {}).get('ValueProperties') or [] if v['m_name'] == USED], 'what it begins with')
     if first['m_serializedData'] != 'Int|-1|': raise Unexpected('what it begins with')
     first['m_serializedData'] = 'Int|0|'
+    # the button that loads, by name: the plugin leaves the set-up page once this window was closed by it (TacticLoaded.cs)
+    does = lambda r: bytes((r['data'].get('Events') or {}).get('m_bytes') or []); loads = [r for r in t.R if (r.get('data') or {}).get('Events') and b'SelectedSavePlusContext' in does(r)]
+    button = _only(loads, 'the button that loads')['data']; button['name'] = 'OlrLoadThis'; button['name_UxmlAttributeFlags'] = 1
     t.save(); return 'place 0 while the club has none, and never a place that is not there'
 
 

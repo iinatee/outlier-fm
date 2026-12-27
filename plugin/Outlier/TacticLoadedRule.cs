@@ -1,25 +1,34 @@
 namespace Outlier;
 
-// Whether a tactic was just loaded into the set-up page that is open (TacticLoaded.cs). FM's page stays as it is after a load; what changes is how many
-// tactics the club has. No Unity or FM types here, so the tests run it.
+// Whether FM's window of saved tactics, opened from the set-up page, was closed by a load (TacticLoaded.cs). FM closes it at once when Load Tactic is
+// pressed, and the page stays as it is. How many tactics the club has can't be waited for: with the page open a second time FM did not say that there
+// was one more (0.46.0, 27 Dec 2026). No Unity or FM types here, so the tests run it.
 internal sealed class TacticLoadedRule
 {
-    // Nobody can load a tactic this soon after the page opened: what FM says until then is only how many there were
-    internal const float Opening = 1f;
-    // How long the club has to have the new one before the page is left. Create Tactic also brings one more, and FM leaves the page by itself then
-    internal const float Settle = 0.3f;
+    internal const float Press = 3f;        // the window closes within this of the press that loads (FM reads the file first)
+    internal const float Settle = 0.3f;     // the page is left this long after the window closed, once FM says there is one more
+    internal const float Unsaid = 1f;       // and after this, when FM says nothing: it has the tactic by then
+    internal const float Longest = 5f;      // a club without tactics: how long FM has to say that there is one now. The page is never left for none
 
-    private int _had = -1; private float _known = -1f, _more = -1f;
+    private bool _open; private int _had; private float _load = -1f, _gone = -1f;
 
-    // What FM says now: how many tactics (-1: not said yet), whether one is being made, and the step of the page (-1: not said). True once for each load
-    internal bool Loaded(int count, bool making, int step, float now)
+    internal bool Waits => _open;
+    // The window came up; how many tactics there are (-1: not said)
+    internal void Opened(int count) { _open = true; _had = count; _load = _gone = -1f; }
+    // The window was pressed: on Load Tactic, able to be pressed, or anywhere else
+    internal void Pressed(bool load, float now) { if (_open && _gone < 0f) _load = load ? now : -1f; }
+    // It went, and by a load
+    internal bool ByLoad => _gone >= 0f && _load >= 0f && _gone - _load <= Press;
+
+    // window: it is still there. page: the first step is still open. count, has: what FM says of the club's tactics. True once for each load
+    internal bool Loaded(bool window, bool page, int count, bool has, float now)
     {
-        if (count < 0) return false;
-        if (_known < 0f) _known = now;
-        // Load Tactic is only in the first step
-        if (_had < 0 || count < _had || !making || step != 0 || now - _known < Opening) { _had = count; _more = -1f; return false; }
-        if (count > _had) { _had = count; _more = now; }
-        if (_more < 0f || now - _more < Settle) return false;
-        _more = -1f; return true;
+        if (!_open) return false;
+        if (window) { _gone = -1f; return false; }
+        if (_gone < 0f) _gone = now;
+        float since = now - _gone; bool more = _had >= 0 && count > _had;
+        if (since > Longest) { _open = false; return false; }
+        if (!page || !(count > 0 || has) || since < (more ? Settle : Unsaid) || !more && !ByLoad) return false;
+        _open = false; return true;
     }
 }
