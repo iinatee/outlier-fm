@@ -24,6 +24,8 @@ internal static class Prefs
         yield return ("prefs-chosen", PrefPlan.Make(1320, 651, new() { Club = 0xE01A22, BarClub = true, Sure = true, Emptied = 1, Unsaved = true, X = 800, Y = 90 }));
         foreach (var d in Display.All) d.Choose(d.First); Theme.Ground("green"); Theme.Highlight(null);
         yield return ("prefs-screens", PrefPlan.Make(1320, 651, new() { Page = 3, Shows = k => k != "Finances" && k != "ClubHistory", Waiting = true }));
+        yield return ("prefs-layouts", PrefPlan.Make(1320, 651, new() { Page = 4, Home = 0, Continue = 1, X = 700, Y = 90 }));
+        yield return ("prefs-layouts-off", PrefPlan.Make(1240, 600, new() { Page = 4, Home = 3, Continue = 5, Unsaved = true, Shows = _ => false }));
         var a = Scale.Attributes;
         a.Limit(7, -1); a.Limit(6, -1); a.Limit(6, -1);
         yield return ("prefs-limits", PrefPlan.Make(1320, 651, new() { Page = 1 }));

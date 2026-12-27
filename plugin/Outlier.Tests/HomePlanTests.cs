@@ -112,31 +112,6 @@ public class HomePlanTests
         }
     }
 
-    // The Layout button stands on nothing that says something or can be pressed
-    [Theory, MemberData(nameof(Sizes))]
-    public void TheLayoutButtonIsFree(float w, float h)
-    {
-        foreach (var (name, page) in Homes.Pages(w, h))
-        {
-            var c = HomePlan.Cells("abcdef".IndexOf(name[5]), w, h).Button;
-            Walk(page, 0, 0);
-            void Walk(Bx b, float x, float y)
-            {
-                foreach (var k in (b.Clip ? null : b.Kids) ?? new())
-                {
-                    float kx = x + k.X, ky = y + k.Y;
-                    if (!string.IsNullOrEmpty(k.Text) || k.Badge != null || k.Face != null || k.Do != null)
-                    {
-                        float tw = k.Text != null && !k.Wrap ? Math.Min(k.W, Sheet.Wide(k.Text, k.Size, k.Bold)) : k.W;
-                        kx += k.Align == 0 ? (k.W - tw) / 2 : k.Align > 0 ? k.W - tw : 0;      // where the words are, not their box
-                        if (k.Badge == null) Assert.False(kx < c.X + c.W && c.X < kx + tw && ky < c.Y + c.H && c.Y < ky + k.H, $"{name} {w}x{h}: {k.Text ?? k.Do ?? "picture"} under the button");
-                    }
-                    Walk(k, x + k.X, ky);
-                }
-            }
-        }
-    }
-
     [Fact]
     public void ScreensNarrowerThanAnUltrawideKeepFmsTiles()
     {

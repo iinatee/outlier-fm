@@ -74,7 +74,7 @@ public class PrefHoldTests : IDisposable
         IEnumerable<string> Foot(bool not) { var s = new PrefPlan.State { Unsaved = not }; PrefPlan.Make(1320, 651, s); return PrefPlan.FootOf(s).Kids.Select(k => k.Text); }
         Assert.Contains(PrefPlan.NotYet + PrefPlan.Click, Foot(true)); Assert.DoesNotContain(Foot(false), t => t != null && t.StartsWith(PrefPlan.NotYet));
         // beside the longest explanation too, at the narrowest it is laid out for
-        for (int page = 0; page < 4; page++)
+        for (int page = 0; page < 5; page++)
         {
             var s = new PrefPlan.State { Unsaved = true, Page = page }; PrefPlan.Make(PrefPlan.MinW, PrefPlan.MinH, s);
             foreach (var h in s.Helps.ToArray()) { s.X = h.X + 1; s.Y = h.Y + 1; Assert.All(PrefPlan.FootOf(s).Kids.Where(k => k.Text != null), k => Assert.True(Sheet.Wide(k.Text, k.Size, k.Bold) / 1.04f <= k.W + 1, $"{k.Text} in {k.W}")); }

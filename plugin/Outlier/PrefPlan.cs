@@ -13,21 +13,23 @@ namespace Outlier;
 //   Colours: the themes, the highlight colour, saved looks; what else is coloured, and a small screen in all of it.
 //   Rating colours: the ready-made sets and three players in them; the limits and colours of attributes and percentiles.
 //   Display: tables, movement and frame rates, Outlier's or FM's screens; a table as it will be. Choose screens opens a list of all of them.
+//   Layouts: which of six Home has, and which of eight the Continue pop-up (LayoutRule.cs).
 // PrefPage puts it into FM's window and does what is clicked. No Unity or FM types here. The measures are preferences.py's.
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue" ("accent:custom", "accent:hue-07"), "view:1" (of the preview), "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
 // clear), "scale:pct", "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
-// "motion:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "reset".
+// "motion:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "layout:home:2", "layout:continue:0", "reset".
 internal static class PrefPlan
 {
     internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.",
         Graphics = "Match graphics", GraphicsHelp = "Lighter draws a match faster, with slightly rougher edges and softer shadows.";
 
-    internal const int Colours = 0, Rating = 1, Shown = 2, List = 3;      // the pages; the last is the list of Outlier's screens
+    internal const int Colours = 0, Rating = 1, Shown = 2, List = 3, Layout = 4;      // the pages; List: every one of Outlier's screens, opened from Display
 
     internal sealed class State
     {
-        public int Page;                         // one of the four above
+        public int Page;                         // one of the five above
+        public int Home, Continue;               // the layouts in use
         public bool BarClub, Tint, Screen;       // the top bar in club colour; the tint, and whether it is the club's on screen
         public bool Percent;                     // which scale the limits are of
         public int Step = -1;                    // the step whose colour is being picked
@@ -73,6 +75,13 @@ internal static class PrefPlan
         if (s.Page == List) Screens(page, x, w - x - Side, bh, s);
         else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); Example(new Column(page, s, right, cw), "example", 6, Display.RowOf(Row - 4), s, false); }
         else if (s.Page == Rating) { Sets(new Column(page, s, x, cw), s); Limits(new Column(page, s, right, cw), s); }
+        else if (s.Page == Layout)
+        {
+            // as high as four of them allow, so that both lists have cards of one size
+            float high = Math.Min(170, Whole((bh - Head - 10 - 3 * CardGap) / 4));
+            Cards(new Column(page, s, x, cw), "home", LayoutRule.Home, s.Home, high, s.Shows("HomePage") ? null : "FM's Home is in use");
+            Cards(new Column(page, s, right, cw), "continue", LayoutRule.Continue, s.Continue, high, s.Shows("ContinuePanel") ? null : "FM's pop-up is in use");
+        }
         else { Skin(new Column(page, s, x, cw), s); Around(new Column(page, s, right, cw), bh, s); }
         page.Kids.Insert(0, Light(s));
         page.Add(Foot(s));
@@ -173,16 +182,17 @@ internal static class PrefPlan
 
     // ---- the list at the left ------------------------------------------------------------------------------------------------------
 
-    private static readonly string[] Named = { "Colours", "Rating colours", "Display" };
+    private static readonly string[] Named = { "Colours", "Rating colours", "Display", "Layouts" };
+    private static readonly int[] PageOf = { Colours, Rating, Shown, Layout };
     private static void Pages(Bx t, float h, State s)
     {
         t.Add(new Bx { X = ListW - 1, W = 1, H = h, Fill = Rim });
         for (int i = 0; i < Named.Length; i++)
         {
-            bool on = i == Math.Min(s.Page, Shown);
+            bool on = PageOf[i] == (s.Page == List ? Shown : s.Page);
             var b = t.Add(new Bx { Y = i * Item, W = ListW - 1, H = Item, Fill = on ? Lift : null });
             if (on) b.Add(new Bx { W = 3, H = Item, Fill = Mark });
-            if (!on || s.Page == List) { b.Do = "page:" + i; b.Lit = true; b.Hot = Lift; }
+            if (!on || s.Page == List) { b.Do = "page:" + PageOf[i]; b.Lit = true; b.Hot = Lift; }
             T(b, 20, 9, ListW - 30, Named[i], 14, on ? Pure : Second, on);
         }
         Button(t, 0, h - 34, ListW - 20, 32, s.Sure ? "Press again to reset" : s.Page == List ? "Outlier everywhere" : "Reset this page", "reset");
@@ -191,6 +201,7 @@ internal static class PrefPlan
             List => "Every screen in Outlier's version again.",
             Colours => "All colours on this page as Outlier comes. Saved looks stay.",
             Rating => "The colour set and the limits as Outlier comes. Saved looks stay.",
+            Layout => "Both layouts as Outlier comes: Matchday and Full.",
             _ => "Tables, movement and frame rates as Outlier comes. The screens stay as chosen.",
         }));
     }
@@ -472,6 +483,28 @@ internal static class PrefPlan
             g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, string.Join(", ", of.Select(o => o.Name)) + ".", on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
         }
         float y = g.Next("Each screen by itself", "Outlier's or FM's version, screen by screen. " + Next_, false, 130); Button(g.T, c.W - 130, y + 4, 130, Step, "Choose screens", "screens");
+    }
+
+    // ---- Layouts -------------------------------------------------------------------------------------------------------------------
+
+    private const float CardGap = 8;
+    // Two across: a small picture of each, its name and a line about it. off: Outlier's version isn't in use, so none of them shows
+    private static void Cards(Column c, string act, LayoutRule.Choice of, int now, float high, string off)
+    {
+        int rows = (of.Names.Length + 1) / 2; float cw = Whole((c.W - CardGap) / 2), pw = cw - 2, ph = high - 2 - 50;
+        var g = c.Next(act, of.Title, 10 + rows * (high + CardGap) - CardGap);
+        if (off != null) T(g.T, c.W - 240, 5, 240, off, 13, Pure, false, 1);
+        for (int i = 0; i < of.Names.Length; i++)
+        {
+            bool on = i == now; float x = i % 2 * (cw + CardGap), y = Head + 10 + i / 2 * (high + CardGap);
+            var b = g.T.Add(new Bx { X = x, Y = y, W = cw, H = high, Fill = on ? On : null, Edge = on ? Mark : Rim, Round = 6, Clip = true });
+            if (!on) { b.Do = $"layout:{act}:{i}"; b.Lit = true; b.Hot = Lift; b.HotEdge = Mark; }
+            var pic = b.Add(new Bx { W = pw, H = ph, Fill = Olr.Deep });
+            foreach (var p in LayoutRule.Sketch(of, i))
+                pic.Add(new Bx { X = p.X * pw / 100, Y = p.Y * ph / 44, W = p.W * pw / 100, H = p.H * ph / 44, Round = 2, Fill = p.How == 2 ? on ? Mark : Olr.MainEdge : p.How == 1 ? Olr.Picked : Olr.Bar });
+            T(b, 12, ph + 6, pw - 20, of.Names[i], 14, on ? Pure : Word, true); T(b, 12, ph + 26, pw - 16, of.Hints[i], 12, on ? Word : Second);
+            g.Say(x, y, cw, high, of.Names[i], of.Hints[i] + ".");
+        }
     }
 
     // Every one of Outlier's screens

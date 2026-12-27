@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 namespace Outlier;
 
 // For 0.18 (Nathan 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38, on the two drawings: "I like all of them; can
-// we have a few customisable options implemented?"): Portal > Overview in two layouts, picked with the Layout button (Layouts.cs).
+// we have a few customisable options implemented?"): Portal > Overview in two layouts, picked in Preferences > Outlier > Layouts (Layouts.cs).
 //   Matchday    your next match across the top in both clubs' colours, or the last one's score the day after it, or what comes next while
 //               there is no match for a while; under it the messages, the news, the table, your players, the week and the club
 //   Front page  the news large in the middle, your players in a row under it, the match and the table at the right
@@ -77,7 +77,6 @@ internal static partial class HomePlan
 {
     internal const float MinW = 1960, MinH = 840, Gap = 12, SideX = 14, Top = 12, Foot = 12;
     internal const int Long = 14, Matchday = 0, FrontPage = 1;
-    private const float ButtonW = 96, ButtonH = 26;          // the Layout button's (Layouts.cs)
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
     internal const uint Ground = Olr.Well; private const uint Dark = Olr.Deep, Theirs = Olr.Lifted, Now = Olr.Picked;
     private static float R(float v) => (float)Math.Round(v);
@@ -96,7 +95,7 @@ internal static partial class HomePlan
         public Cell(float x, float y, float w, float h) { X = x; Y = y; W = w; H = h; }
     }
 
-    private sealed class Places { public Cell Stage, Messages, News, Table, Players, Week, Club, Button, A, B, C, D; public bool None; }     // None: without FM's news
+    private sealed class Places { public Cell Stage, Messages, News, Table, Players, Week, Club, A, B, C, D; public bool None; }     // None: without FM's news
 
     private static Places Lay(int design, float w, float h)
     {
@@ -114,7 +113,6 @@ internal static partial class HomePlan
             p.Club = new(xc + ww + Gap, y3, wc - ww - Gap, y1 - y3);
             p.Stage = new(xr, Top, wr, hs);
             p.Table = new(xr, Top + hs + Gap, wr, y1 - Top - hs - Gap);
-            p.Button = new(xr + wr - 8 - ButtonW, Top + (HeadH - ButtonH) / 2, ButtonW, ButtonH);
         }
         else
         {
@@ -128,13 +126,12 @@ internal static partial class HomePlan
             p.Players = new(x, y, d, h1);
             p.Week = new(x, y + h1 + Gap, d, h2);
             p.Club = new(x, y + h1 + h2 + 2 * Gap, d, low - h1 - h2 - 2 * Gap);
-            p.Button = new(x1 - 1 - StageField(x1 - x0 - 2) - Rim - 12 - ButtonW, Top + 12, ButtonW, ButtonH);      // on the dark ground between the clubs, not on the other one's colour
         }
         return p;
     }
 
-    // Where FM's own tiles go, and the Layout button
-    internal static (Cell Messages, Cell News, Cell Week, Cell Button) Cells(int design, float w, float h) { var p = Lay(design, w, h); return (p.Messages, p.News, p.Week, p.Button); }
+    // Where FM's own tiles go
+    internal static (Cell Messages, Cell News, Cell Week) Cells(int design, float w, float h) { var p = Lay(design, w, h); return (p.Messages, p.News, p.Week); }
 
     // FM's news tile, one over the other: its heading, the picture, and three stories of the list (88 each; it scrolls)
     internal const float NewsDown = 14;                      // FM's picture goes this much lower than FM has it: under the bar of our heading

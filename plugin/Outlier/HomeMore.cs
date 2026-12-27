@@ -38,7 +38,6 @@ internal static partial class HomePlan
         float wm = R(Math.Clamp(wide * 0.235f, 470, 520)), wr = R(Math.Clamp(wide * 0.239f, 470, 540)), xc = x0 + wm + Gap, xr = x1 - wr, wc = xr - Gap - xc, hs = R(Math.Clamp(all * 0.312f, 250, 300));
         p.Messages = new(x0, Top, wm, all);
         p.Stage = new(xr, Top, wr, hs);
-        p.Button = new(xr + wr - 8 - ButtonW, Top + (HeadH - ButtonH) / 2, ButtonW, ButtonH);
         float yr = Top + hs + Gap, low = y1 - yr, half = R((wc - Gap) / 2);
         switch (design)
         {
