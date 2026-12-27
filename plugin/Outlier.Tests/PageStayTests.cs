@@ -17,43 +17,28 @@ public class PageStayTests
     private static float Next(int n) => n < Had ? -1f : n < Whole ? 0f : 1f;
 
     // What is seen of the page that is left, frame by frame, until nothing more is done with it. asked: the frame FM comes for it in (-1: never)
-    private static List<float> Run(PageStayRule r, bool closes, int asked, Func<int, float> next = null, Func<int, bool> gone = null, float from = 1f, float pace = 1f, float step = F)
+    private static List<float> Run(PageStayRule r, bool closes, int asked, Func<int, float> next = null, Func<int, bool> gone = null, float from = 1f, float step = F)
     {
         var seen = new List<float>();
         r.Begin(from, closes);
-        for (int n = 0; r.At is Is.Gives or Is.Comes; n++)
+        for (int n = 0; r.At == Is.Gives; n++)
         {
             Assert.True(n < 2000, "it never ended");
             if (n == asked) r.Asked();
-            r.Look(step, (next ?? Next)(n), gone?.Invoke(n) ?? false, pace);
+            r.Look(step, (next ?? Next)(n), gone?.Invoke(n) ?? false);
             seen.Add(r.Alpha);
         }
         return seen;
     }
 
+    // Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim."
     [Fact]
-    public void Something_moves_from_the_first_frame_on()
+    public void It_is_as_bright_as_ever_until_the_next_page_is_there()
     {
         var a = Run(new PageStayRule(), true, Had);
-        Assert.InRange(a[0], 0.65f, 0.9f);
-        for (int i = 1; i < a.Count; i++) Assert.True(a[i] <= a[i - 1], $"it came back at frame {i}");
-    }
-
-    [Fact]
-    public void The_screen_is_never_empty_until_the_next_page_is_there()
-    {
-        var a = Run(new PageStayRule(), true, Had);
-        for (int n = 0; n < Whole; n++) Assert.True(a[n] >= PageStayRule.Least, $"{a[n]:0.00} at frame {n}");
+        for (int n = 0; n < Whole; n++) Assert.Equal(1f, a[n]);
+        Assert.Equal(Whole + 1, a.Count);
         Assert.Equal(0f, a[^1]);
-    }
-
-    // Nathan 27 Dec 2026, on 0.41: "There's no clean animation between screens." It stands still by the time FM's long frames come (90 ms and later in his logs): what
-    // stands through them is a page that is dimmed, not one on its way
-    [Fact]
-    public void It_stands_still_before_FMs_long_frames()
-    {
-        var a = Run(new PageStayRule(), true, Had);
-        for (int n = 5; n < Whole; n++) Assert.Equal(PageStayRule.Least, a[n], 0.001f);
     }
 
     // "Remnants of the prior screen flash when transitioning." Never both: in the frame in which the next one is there, nothing of this one is
@@ -67,8 +52,7 @@ public class PageStayTests
         for (int n = 0; n < Whole + 10; n++)
         {
             if (n == asked) r.Asked();
-            r.Look(F, Next(n), false, 1f);
-            Assert.Equal(n >= Whole, r.Swapped);
+            r.Look(F, Next(n), false);
             if (Next(n) >= 1f) Assert.True(r.At == (closes ? Is.Goes : Is.Off) && (!closes || r.Alpha == 0f), $"{r.At} at frame {n}");     // or it is whole, under a page that covers it
         }
     }
@@ -78,7 +62,7 @@ public class PageStayTests
     public void FM_may_close_it_in_the_frame_the_next_one_is_there()
     {
         var r = new PageStayRule(); r.Begin(1f, true);
-        for (int n = 0; n <= Whole; n++) { if (n == Had) r.Asked(); Assert.True(r.Keeps); r.Look(F, Next(n), false, 1f); }
+        for (int n = 0; n <= Whole; n++) { if (n == Had) r.Asked(); Assert.True(r.Keeps); r.Look(F, Next(n), false); }
         Assert.False(r.Keeps);
     }
 
@@ -91,23 +75,22 @@ public class PageStayTests
         {
             if (n == Had) r.Asked();
             Assert.True(r.Keeps);
-            r.Look(F, Next(n), false, 1f);
+            r.Look(F, Next(n), false);
         }
         Assert.Equal(Is.Goes, r.At);
         Assert.False(r.Keeps);
         Assert.Equal(0f, r.Alpha);
     }
 
-    // Home under Messages: it stays open, so it is whole again under it
+    // Home under Messages: it stays open
     [Fact]
-    public void A_main_screen_that_stays_open_is_whole_again_under_the_page()
+    public void A_main_screen_that_stays_open_is_whole_all_the_time()
     {
         var r = new PageStayRule();
         var a = Run(r, false, -1);
         Assert.Equal(Is.Off, r.At);
-        Assert.Equal(1f, a[^1]);
+        Assert.All(a, x => Assert.Equal(1f, x));
         Assert.Equal(Whole + 1, a.Count);
-        Assert.Equal(PageStayRule.Least, a.Min(), 0.001f);
     }
 
     [Fact]
@@ -122,14 +105,13 @@ public class PageStayTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Where_no_page_comes_this_one_is_back(bool closes)
+    public void Where_no_page_comes_this_one_stays(bool closes)
     {
         var r = new PageStayRule();
         var a = Run(r, closes, -1, n => n < Had ? -1f : 0f, n => n >= Had);
         Assert.Equal(Is.Off, r.At);
-        Assert.Equal(1f, a[^1]);
-        Assert.InRange(a.Count - Had, 6, 10);
-        Assert.True(a.Skip(Had).Zip(a.Skip(Had + 1), (x, y) => y - x).Max() < 0.3f);
+        Assert.All(a, x => Assert.Equal(1f, x));
+        Assert.Equal(Had + 1, a.Count);
         Assert.NotEqual("", r.Why);
     }
 
@@ -145,10 +127,10 @@ public class PageStayTests
     public void A_page_FM_leaves_open_after_all_is_given_back()
     {
         var r = new PageStayRule(); r.Begin(1f, true); int n = 0;
-        for (; r.At != Is.Off; n++) { Assert.True(n < 200); r.Look(F, Next(n), false, 1f); if (n >= Whole && r.At == Is.Goes) Assert.Equal(0f, r.Alpha); }
+        for (; r.At != Is.Off; n++) { Assert.True(n < 200); r.Look(F, Next(n), false); if (n >= Whole && r.At == Is.Goes) Assert.Equal(0f, r.Alpha); }
         Assert.Equal(1f, r.Alpha);
         Assert.Equal("FM leaves it open", r.Why);
-        Assert.InRange((n - Whole) * F, PageStayRule.Leaves, PageStayRule.Leaves + PageStayRule.Return + 0.05f);
+        Assert.InRange((n - Whole) * F, PageStayRule.Leaves, PageStayRule.Leaves + 0.05f);
     }
 
     // a main screen under a page: FM closes the page only once nothing else is loading
@@ -166,11 +148,11 @@ public class PageStayTests
         var r = new PageStayRule();
         var a = Run(r, false, -1, _ => -1f);
         Assert.InRange(a.Count * F, PageStayRule.Wait, PageStayRule.Wait + 0.2f);
-        Assert.Equal(1f, a[^1]);
+        Assert.All(a, x => Assert.Equal(1f, x));
         a = Run(r, true, Had, n => n < Had ? -1f : 0f);
         Assert.InRange(a.Count * F, PageStayRule.Hold, PageStayRule.Hold + 0.2f);
         Assert.Equal(Is.Goes, r.At);
-        for (float t = 0; t < PageStayRule.Longest + 0.1f; t += F) r.Look(F, 1f, false, 1f);
+        for (float t = 0; t < PageStayRule.Longest + 0.1f; t += F) r.Look(F, 1f, false);
         Assert.True(r.Stuck);
     }
 
@@ -180,51 +162,31 @@ public class PageStayTests
     {
         var r = new PageStayRule();
         r.Begin(1f, true);
-        for (int n = 0; n < 8; n++) { if (n == Had) r.Asked(); r.Look(F, n < Had ? -1f : 0f, false, 1f); }
-        float was = r.Alpha;
+        for (int n = 0; n < 8; n++) { if (n == Had) r.Asked(); r.Look(F, n < Had ? -1f : 0f, false); }
         r.Next(true);
-        r.Look(F, -1f, false, 1f);
-        Assert.InRange(r.Alpha, was - 0.05f, was);
+        r.Look(F, -1f, false);
+        Assert.Equal(1f, r.Alpha);
         Assert.True(r.Keeps && r.Wanted);
-        for (int n = 0; r.Keeps; n++) { Assert.True(n < 60); r.Look(F, Next(n), false, 1f); }
+        for (int n = 0; r.Keeps; n++) { Assert.True(n < 60); r.Look(F, Next(n), false); }
         Assert.Equal(Is.Goes, r.At);
-    }
-
-    [Fact]
-    public void Nor_does_it_jump_when_it_was_on_its_way_back()
-    {
-        var r = new PageStayRule();
-        r.Begin(1f, false);
-        for (int n = 0; n < 8; n++) r.Look(F, -1f, false, 1f);
-        r.Look(F, -1f, true, 1f);
-        r.Look(F, -1f, true, 1f);
-        Assert.Equal(Is.Comes, r.At);
-        float was = r.Alpha;
-        r.Next(false);
-        r.Look(0.0001f, -1f, false, 1f);
-        Assert.InRange(r.Alpha, was - 0.02f, was + 0.02f);
-        for (int n = 0; n < 20; n++) r.Look(F, -1f, false, 1f);
-        Assert.Equal(PageStayRule.Least, r.Alpha, 0.001f);
     }
 
     [Theory]
     [InlineData(1 / 144f)]
     [InlineData(1 / 180f)]
-    public void At_a_higher_frame_rate_it_takes_as_long_in_smaller_steps(float step)
+    public void At_a_higher_frame_rate_it_takes_as_long(float step)
     {
         int k = (int)Math.Round(F / step);
         var a = Run(new PageStayRule(), true, Had * k, n => Next(n / k), step: F / k);
         var b = Run(new PageStayRule(), true, Had);
         Assert.InRange(a.Count / (float)k, b.Count - 2, b.Count + 2);
-        for (int n = 0; n < Whole; n++) Assert.InRange(a[n * k + k - 1], b[n] - 0.03f, b[n] + 0.03f);
     }
 
     [Fact]
-    public void A_page_that_was_coming_in_itself_goes_on_from_there()
+    public void Of_a_page_that_was_coming_in_itself_no_more_is_seen_than_was()
     {
         var a = Run(new PageStayRule(), true, Had, from: 0.4f);
-        Assert.InRange(a[0], 0.3f, 0.4f);
-        Assert.True(a.Max() <= 0.4f);
+        Assert.All(a.SkipLast(1), x => Assert.Equal(0.4f, x));
     }
 
     [Fact]
@@ -232,8 +194,8 @@ public class PageStayTests
     {
         var r = new PageStayRule();
         r.Begin(1f, true);
-        r.Look(float.NaN, -1f, false, 1f); r.Look(-1f, -1f, false, 1f);
-        Assert.Equal(1f, r.Alpha);
+        r.Look(float.NaN, -1f, false); r.Look(-1f, -1f, false);
+        Assert.Equal(1f, r.Alpha); Assert.True(r.Keeps);
     }
 
     // it moves between two beats too, by the clock without jumps ("Raise FM's 60 fps cap")

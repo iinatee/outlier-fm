@@ -15,11 +15,11 @@ namespace Outlier;
 // its 149 questions are answered, 0.1 to 0.15 s in one frame in which FM fills the message; Outlier 1 to 6 ms. That work is FM's own. But nothing on
 // the screen moved in all that time, and from one page to another it was worse: FM takes the old one off as soon as it has made the next, 0.04 to 0.24 s
 // before that one is filled, and the screen stood empty meanwhile.
-//  * The page that is left gives way from the frame FM begins on the next, and goes only when that one is there whole (PageStayRule).
+//  * The page that is left goes only when the next one is there whole (PageStayRule).
 //  * FM takes a page off with PanelManager.PanelClosed (the next one is in the same layer) or Panel.Hide (it is in a lower one), and asks again in every
 //    frame until it has: it is told later. FM lets nothing be clicked while a page is closing; that is lifted at once, as it was when the page went at once.
 //  * What lies under the page is out of sight as long as the page is half seen.
-// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "There's no clean animation between screens."): the two pages are never seen together any more (PageChange), and the next one
+// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "There's no clean animation between screens."): the two pages are never seen together any more, and the next one
 // is waited for until its large parts are there too, Outlier's among them: Targets and Scouting were an empty frame for 0.05 to 0.13 s. Where a picture of what is on the
 // screen can be had, that is what stays (PagePicture.Takes), and FM closes its page as it always did; this is the way without one.
 // Not in a match or around one, not while the game continues, not for Preferences and the talks, not for Home under a page (HomeTurn has that), and not
@@ -192,8 +192,6 @@ internal static class PageStay
 
     internal static bool Moving => _page != null;
     internal static bool Has(VisualElement page) => _page != null && page != null && page.Pointer == _at;
-    // a movement that is to go evenly, for the log: not while FM makes the page
-    internal static bool Even => _page != null && Rule.At == PageStayRule.Is.Comes;
     // Beneath: this page is on its way out, and the main screen under it is the one that is coming
     internal static bool Leaves(VisualElement page) => _page != null && _above && page != null && page.Pointer == _at;
 
@@ -216,9 +214,7 @@ internal static class PageStay
         _off = _next?.panel == null ? _off + step : 0f;                // it may be announced a moment before it is on
         float next = _shown ? Fade.There(_next) ? 1f : 0f : -1f;
         if (next > 0f && _whole <= 0f) { _whole = Time.realtimeSinceStartup; if (Rule.Closes) Free(); }
-        bool swapped = Rule.Swapped;
-        Rule.Look(step, next, _off > 0.1f, Display.Pace);
-        if (Rule.Swapped && !swapped) PageVeil.Lift();
+        Rule.Look(step, next, _off > 0.1f);
         if (Rule.At == PageStayRule.Is.Off) { Told(); Back(); return; }
         _page.style.opacity = Rule.Alpha;
         if (Rule.At == PageStayRule.Is.Goes) Bare();

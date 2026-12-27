@@ -15,41 +15,45 @@ public class PagePictureTests
     private static readonly float[] Long = { F, F, F, F, F, F, 0.18f, F, F, F, F, F, F, F };
     private static float Step(int n) => n < Long.Length ? Long[n] : F;
 
-    // Under: how much of what lies beneath comes through
-    private sealed record Seen(float At, float Alpha, float Ink, bool Shields) { public float Under => 1f - Alpha; }
-    private static List<Seen> Run(PagePictureRule r, Func<float, bool> opened, Func<float, bool> whole, Func<float, bool> other = null, float pace = 1f, Func<int, float> step = null, bool held = false, int stand = 0, Func<float, bool> begun = null)
+    private sealed record Seen(float At, float Alpha, bool Shields);
+    private static List<Seen> Run(PagePictureRule r, Func<float, bool> opened, Func<float, bool> whole, Func<float, bool> other = null, float pace = 1f, Func<int, float> step = null, bool held = false, Func<float, bool> begun = null)
     {
         var seen = new List<Seen>(); float t = 0f;
-        if (held) r.Hold(stand); else r.Begin();
+        if (held) r.Hold(); else r.Begin();
         for (int n = 0; r.At != Is.Off; n++)
         {
             Assert.True(n < 2000, "it never ended");
             float dt = (step ?? Step)(n); if (n > 0) t += dt;
             r.Look(dt, begun?.Invoke(t) ?? true, opened(t), other?.Invoke(t) ?? false, whole(t), pace);
-            seen.Add(new(t, r.Alpha, r.Ink, r.Shields));
+            seen.Add(new(t, r.Alpha, r.Shields));
         }
         return seen;
     }
 
-    // ---- after 0.41: "Remnants of the prior screen flash when transitioning." and "There's no clean animation between screens." ----------------------------------
+    // ---- after 0.41: "Remnants of the prior screen flash when transitioning." And after 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim." --
 
-    // Up to 0.41 the picture came in over the page that was left: both were seen for 80 ms
+    // All of the picture, and nothing of what is under it, from the frame it comes until the next page is whole: so neither a page mixed with another nor one less bright
     [Fact]
-    public void Nothing_of_the_page_that_is_left_is_seen_from_the_first_frame_on()
+    public void It_is_there_whole_in_one_frame_and_stays_so()
     {
-        var a = Run(new PagePictureRule(), t => t > 0.1f, t => t > 0.4f);
-        Assert.All(a.Where(s => s.At <= 0.4f), s => Assert.Equal(0f, s.Under));
-        Assert.All(Run(new PagePictureRule(), t => t > 0.1f, t => t > 0.4f, held: true).SkipLast(1), s => Assert.Equal(0f, s.Under));
+        foreach (bool held in new[] { false, true })
+        {
+            var a = Run(new PagePictureRule(), t => t > 0.1f, t => t > 0.4f, held: held);
+            Assert.All(a.Where(s => s.At <= 0.4f), s => Assert.Equal(1f, s.Alpha));
+            Assert.All(a.Where(s => s.At <= 0.4f), s => Assert.True(s.Shields));
+        }
     }
 
+    // UI Toolkit draws a ground and the picture on it one after the other, each as much through as the whole is: over the page itself, half-way, that is a quarter darker.
+    // So there is no ground under the picture once it is on its way out
     [Fact]
-    public void The_page_is_seen_at_once_and_comes_up_evenly()
+    public void As_it_fades_away_nothing_gets_darker()
     {
-        var a = Run(new PagePictureRule(), t => t > 0.2f, t => t > 0.4f, step: _ => F);
-        Assert.Equal(PageChange.Low, a[0].Ink, 0.001f);
-        Assert.True(a.First(s => s.Ink >= 0.9f).At <= 0.1f, "half of it would stand through FM's long frame");
-        Assert.True(a.First(s => s.Ink >= 1f).At <= PageChange.Rise + 2 * F);
-        for (int i = 1; i < a.Count && a[i].Shields; i++) Assert.InRange(a[i].Ink - a[i - 1].Ink, 0f, 0.2f);
+        static float Over(float page, float ground, float pic, float a) => (page * (1 - a) + ground * a) * (1 - a) + pic * a;
+        Assert.Equal(0.75f, Over(1f, 0f, 1f, 0.5f), 0.001f);
+        string page = System.IO.File.ReadAllText(Find("plugin", "Outlier", "PagePicture.cs")); int leaves = page.IndexOf("if (!Rule.Shields && ", StringComparison.Ordinal);
+        Assert.InRange(page.IndexOf("_pane.style.backgroundColor = new StyleColor(StyleKeyword.Null)", leaves, StringComparison.Ordinal), leaves, leaves + 260);
+        foreach (string f in new[] { "PagePicture.cs", "PageStay.cs", "HomeTurn.cs" }) Assert.DoesNotMatch(@"opacity = [^;]*0\.[1-9]", System.IO.File.ReadAllText(Find("plugin", "Outlier", f)));
     }
 
     [Fact]
@@ -57,14 +61,13 @@ public class PagePictureTests
     {
         var r = new PagePictureRule();
         var a = Run(r, t => t > 0.1f, t => t > 0.4f);
-        Assert.All(a.Where(s => s.At is > 0.35f and <= 0.4f), s => Assert.True(s.Alpha >= 1f && s.Ink >= 1f && s.Shields));
         var outs = a.Where(s => s.At > 0.4f && s.Alpha < 1f).ToList();
         Assert.InRange(outs[0].At - 0.4f, PagePictureRule.Rest, PagePictureRule.Rest + 3 * F);
         Assert.InRange(outs.Count, 4, 6);
         for (int i = 1; i < outs.Count; i++) Assert.InRange(outs[i - 1].Alpha - outs[i].Alpha, 0f, 0.4f);
         Assert.All(outs, s => Assert.False(s.Shields));                                      // the page can be used from here on
         Assert.Equal(0f, outs[^1].Alpha);
-        Assert.Equal("", r.Why); Assert.False(r.Swaps);
+        Assert.Equal("", r.Why);
     }
 
     // a page that is whole for one look only, with more of it still to come
@@ -73,15 +76,6 @@ public class PagePictureTests
     {
         var a = Run(new PagePictureRule(), t => true, t => t is > 0.2f and < 0.23f || t > 0.5f);
         Assert.All(a.Where(s => s.At <= 0.5f), s => Assert.True(s.Alpha >= 1f));
-    }
-
-    // it isn't taken away half-way up
-    [Fact]
-    public void A_page_that_is_whole_sooner_waits_until_the_picture_is_up()
-    {
-        var a = Run(new PagePictureRule(), t => true, t => t > 0.01f, step: _ => F);
-        Assert.All(a.Where(s => s.Alpha < 1f && s.Alpha > 0f), s => Assert.Equal(1f, s.Ink));
-        Assert.InRange(a[^1].At, PageChange.Rise, PageChange.Rise + PagePictureRule.Out + 4 * F);
     }
 
     [Theory]
@@ -97,8 +91,7 @@ public class PagePictureTests
             Assert.Equal(why, r.Why);
             Assert.InRange(a[^1].At, at, at + 0.35f);
             Assert.Equal(0f, a[^1].Alpha);
-            Assert.True(r.Swaps);                                                              // what is there instead comes up out of the ground: the two are not seen together
-            Assert.DoesNotContain(a, s => s.Alpha is > 0f and < 1f);
+            Assert.DoesNotContain(a, s => s.Alpha is > 0f and < 1f);                            // it is another page than what is there instead: the two are not seen together
         }
     }
 
@@ -106,45 +99,29 @@ public class PagePictureTests
     public void Without_movement_it_is_there_and_gone_in_one_frame()
     {
         var a = Run(new PagePictureRule(), t => true, t => t > 0.4f, pace: 0f);
-        Assert.Equal(1f, a[0].Ink);
         Assert.DoesNotContain(a, s => s.Alpha is > 0f and < 1f);
-        Assert.All(Run(new PagePictureRule(), t => true, t => t > 0.4f, pace: 0f, held: true).SkipLast(1), s => Assert.Equal(1f, s.Ink));
     }
 
     // ---- the page that is left, where there is no picture of the next one ------------------------------------------------------------------------------
 
     [Fact]
-    public void What_was_on_the_screen_sinks_and_stands_still_until_the_next_page_is_there()
+    public void What_was_on_the_screen_goes_in_the_frame_after_the_next_page_was_drawn_whole()
     {
         var r = new PagePictureRule();
         var a = Run(r, t => t > 0.1f, t => t > 0.3f, held: true);
-        Assert.Equal(1f, a[0].Ink);
-        for (int i = 1; i < a.Count - 1; i++) Assert.InRange(a[i - 1].Ink - a[i].Ink, 0f, 0.45f);
-        Assert.All(a.Where(s => s.At is > 0.08f and <= 0.3f), s => Assert.Equal(PageChange.Low, s.Ink, 0.001f));       // before FM's long frame
         Assert.InRange(a[^1].At - 0.3f, 0f, 3 * F);                                           // one frame drawn whole under it, and gone in the next
-        Assert.True(r.Swaps); Assert.Equal("", r.Why);
+        Assert.All(a.SkipLast(1), s => Assert.Equal(1f, s.Alpha)); Assert.Equal(0f, a[^1].Alpha);
+        Assert.Equal("", r.Why);
     }
 
-    // the light is the same on both sides of the change
+    // Squad's picture is up and Messages is pressed: up to 0.41 Squad's went, and the page before it was back for as long as FM took
     [Fact]
-    public void The_change_is_where_both_are_equally_light()
-    {
-        var a = Run(new PagePictureRule(), t => t > 0.1f, t => t > 0.3f, held: true);
-        Assert.Equal(PageChange.Coming(0f, 1f), a[^2].Ink, 0.001f);
-        Assert.Equal(PageChange.Low, PageStayRule.Least);
-    }
-
-    // Squad's picture is up, not all of it yet, and Messages is pressed: up to 0.41 Squad's went, and the page before it was back for as long as FM took
-    [Fact]
-    public void Another_page_asked_for_meanwhile_goes_on_from_what_is_seen()
+    public void Another_page_asked_for_meanwhile_leaves_what_is_seen()
     {
         var r = new PagePictureRule(); r.Begin();
         for (int n = 0; n < 4; n++) r.Look(F, true, false, false, false, 1f);
-        float was = r.Ink; Assert.InRange(was, 0.6f, 0.99f);
-        r.Hold(); r.Look(F, false, false, false, false, 1f);
-        Assert.Equal(was, r.Ink, 0.001f); Assert.Equal(1f, r.Alpha); Assert.True(r.Held);
-        for (int n = 0; n < 10; n++) { r.Look(F, true, false, false, false, 1f); Assert.Equal(1f, r.Alpha); }
-        Assert.Equal(PageChange.Low, r.Ink, 0.001f);
+        r.Hold(); Assert.True(r.Held);
+        for (int n = 0; n < 10; n++) { r.Look(F, n > 0, false, false, false, 1f); Assert.Equal(1f, r.Alpha); }
     }
 
     // and where FM makes nothing of that press, what is there is back soon
@@ -155,15 +132,6 @@ public class PagePictureTests
         var a = Run(r, _ => false, _ => false, held: true, begun: _ => false);
         Assert.Equal("no page came", r.Why);
         Assert.InRange(a[^1].At, PagePictureRule.Idle, PagePictureRule.Idle + 2 * F);
-    }
-
-    // the first in a session is compared with FM's screen: it stands there as it was for that
-    [Fact]
-    public void The_first_stands_as_it_was_for_four_frames()
-    {
-        var a = Run(new PagePictureRule(), t => t > 0.1f, t => t > 0.3f, held: true, stand: 4, step: _ => F);
-        Assert.All(a.Take(4), s => Assert.Equal(1f, s.Ink));
-        Assert.True(a[5].Ink < 1f);
     }
 
     [Fact]

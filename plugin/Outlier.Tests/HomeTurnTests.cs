@@ -29,7 +29,6 @@ public class HomeTurnTests
     {
         var r = new HomeTurnRule();
         Assert.Equal(new[] { 0f }, Run(r, _ => true));
-        Assert.True(r.Swapped);
         Assert.Equal(0f, r.Waited);
         Assert.Equal("", r.Why);
     }
@@ -64,7 +63,7 @@ public class HomeTurnTests
         var a = Run(r, _ => true, home: _ => false);
         Assert.Single(a);
         Assert.Equal(1f, a[0]);
-        Assert.False(r.Keeps || r.Swapped);
+        Assert.False(r.Keeps);
     }
 
     // pressed while Messages was still coming in

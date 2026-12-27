@@ -2,7 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 27 Dec 2026: One clean change from page to page (NOT YET SEEN IN GAME)
+## 27 Dec 2026: Pages keep their brightness as they change (NOT YET SEEN IN GAME)
+
+Nathan on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim." The change itself (never two pages at once, name and tabs with the page) he marked as working from the list and on every page he had been on.
+
+- **No dimming and no brightening.** The page that is left stands as it is until the next one is whole, and that one is there in the next frame, all of it. In 0.42 the one sank to 45 % of itself and the other began there. `PageChange` and `PageVeil` are gone.
+- **And a second darker moment, which wasn't meant.** Where a page had been visited, its picture lay on a plain ground, and both faded away together over the page itself. UI Toolkit draws the two one after the other, each half through, so half-way everything was a quarter darker, for 0.08 s. The ground is taken away before the picture goes.
+- Checked without the game: tests that the brightness is whole in every frame of a change, and that no frame shows two pages. No new hooks.
+
+## 27 Dec 2026: One clean change from page to page (in 0.42.0)
 
 Nathan on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when transitioning." and "There's no clean animation between screens."
 

@@ -24,7 +24,7 @@ namespace Outlier;
 // Data Hub or Squad, 0.37 to 0.55 s each. Only for their own rows in the list: a link may open one to show something of its own. And whichever main screen a page is
 // closed over (Back), the page fades away over it, where it went in one frame.
 // After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): the page doesn't fade away any more. It is gone in the frame in which
-// the main screen is whole, and that one comes up out of the ground (PageVeil).
+// the main screen is whole.
 // Not in a match, not for Preferences (PrefReturn), not for the screens around a match. Whatever fails, FM goes on as without this.
 // [Views] HomeStays. Log: "hometurn:".
 internal static class HomeTurn
@@ -241,10 +241,8 @@ internal static class HomeTurn
 
     private static void Look(float dt, bool home, bool whole)
     {
-        bool swapped = Rule.Swapped;
         Rule.Look(dt, home, whole);
         _page.style.opacity = Rule.Alpha;
-        if (Rule.Swapped && !swapped) PageVeil.Lift();
     }
 
     private static void Done(float now)
