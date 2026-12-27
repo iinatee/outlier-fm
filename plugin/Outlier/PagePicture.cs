@@ -40,8 +40,10 @@ namespace Outlier;
 // After 0.42.0 (Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): a picture is there in one frame, as bright as
 // the page, and the page that is left stays as bright as it was. And the picture has no ground under it as it fades away: UI Toolkit draws the two one after the other,
 // each half through, so that the page came through less than the picture went, a quarter darker at half-way.
-// After 0.43.0 (Nathan 27 Dec 2026, on 0.43: "Could feel more fluid."): the page that comes slides the last bit to its place (PageMove): its picture within the frame that
-// covers the pages (_pane), so that nothing beneath shows at its edge, or the page itself in the frame in which what covered it goes.
+// After 0.44.0 (Nathan 27 Dec 2026, on 0.44: "Transitioning to team selection is buggy - it does progress."): Team Selection has the whole screen, without the list. FM puts its
+// bar up and takes the list off at once, moves the page that is left into the room that makes, and then fades that page out for a quarter of a second, while the page that
+// comes is out of sight until it is filled: what was seen was Home, half gone and in the wrong place. On the way there and back it is the whole screen that stays as it was,
+// the list and the bar with it, until the next page is there, the other one is gone and the list is where it belongs (TakesScreen, Ready).
 // While it is up no click reaches the page under it. Whatever fails, the pages come as without this. [Views] PagePictures. Log: "pagepicture:".
 internal static class PagePicture
 {
@@ -78,6 +80,7 @@ internal static class PagePicture
     private static string _row = "", _unlike = "";
     private static float _rowAt = -100f, _pressed = -100f, _openedAt = -200f, _there, _look, _still, _fresh = -1f, _long, _by, _tookAt = -100f, _backAt = -100f, _seen, _putAt;
     private static float _barAt;                                                 // when the bar had another name than at the press
+    private static bool _all; private static VisualElement _coming; private static readonly List<VisualElement> _leaving = new();      // the picture up is of the whole screen; for that one: the page that comes, those that go
     private static IntPtr _top, _new; private static int _frames, _notes, _takes, _asked, _put, _room, _memory, _steps, _backTo, _faults, _day; private static bool _went;
 
     internal static void Note(string s) { if (_notes++ < 300) Out.Line($"{Part}: {s}"); }
@@ -190,7 +193,7 @@ internal static class PagePicture
     private static void Leave(VisualElement top, float now)
     {
         if (now - _tookAt < 0.3f) return;
-        if (_up != null || PageMove.Moving || !Rail.Beside || Of(top) is not { Key: not null } page || PageStay.Moving || HomeTurn.Holds || Fade.Busy || now - page.Since < 0.25f || Covered()) return;
+        if (_up != null || !Rail.Beside || Of(top) is not { Key: not null } page || PageStay.Moving || HomeTurn.Holds || Fade.Busy || now - page.Since < 0.25f || Covered()) return;
         Take(page, top, now);
     }
 
@@ -211,17 +214,47 @@ internal static class PagePicture
                 Show(pic, now, true);
             }
             else if (!Rule.Held || !Rule.Shields) Keep(now);              // the page's picture was fading away over it
-            _new = next.Pointer; _openedAt = -200f; _seen = 0f;
+            _new = next.Pointer; _openedAt = -200f; _seen = 0f; if (_all) _coming = next;
             return true;
         }
         catch (Exception x) { Fail(x); return false; }
+    }
+
+    // PageStay: FM has just begun on a page that has the whole screen, or on the one after it. True: all that is on the screen stays until that one is there. Whatever lies
+    // over the page now is in the picture too: better for a moment than what FM does beneath
+    internal static bool TakesScreen(VisualElement next)
+    {
+        if (_broken || next == null) return false;
+        try
+        {
+            if (!On || Resting || !Layers() && (_root?.panel == null || _layers.Length == 0 || _layers[0].panel == null)) return false;
+            var from = Top(next); if (from == null || !PagePictureRule.Whole(from.name, next.name) || PageStay.Strange(from.name, next.name)) return false;
+            float now = Now; if (Shot(now, true) is not { } pic) return false;
+            Show(pic, now, true, true);
+            _new = next.Pointer; _coming = next; _leaving.Clear();
+            foreach (var l in _layers) for (int i = 0; i < l.hierarchy.childCount; i++) if (l.hierarchy[i] is { } e && e.Pointer != next.Pointer && e.TryCast<Panel>() != null && ClubStage.Showing(e)) _leaving.Add(e);
+            return true;
+        }
+        catch (Exception x) { Fail(x); return false; }
+    }
+
+    // Is that page there, all of it, and nothing else still on its way?
+    private static (bool Whole, bool Other) Ready(float now)
+    {
+        Rail.Turned();                                                     // the pages get the list's room, or give it back, in the frame it goes or comes
+        if (_openedAt < _pressed) return default;
+        float since = now - _openedAt;
+        if (!ClubStage.Showing(_coming)) return (false, since >= PagePictureRule.Else);
+        if (!Fade.There(_coming) || _coming.name == Home && !HomeSite.There && since < 0.8f) return default;
+        bool gone = true; foreach (var e in _leaving) gone &= !ClubStage.Showing(e);
+        return (PagePictureRule.Clear(gone, Rail.Beside, _coming.name, since), false);
     }
 
     // HomeTurn: FM closes the page over a main screen that stays open. True: it may, nothing of that is seen
     internal static bool Main(VisualElement main)
     {
         if (_broken || main == null || !Covers) return false;
-        if (Rule.Held) { _new = main.Pointer; _openedAt = Now; }
+        if (Rule.Held && !_all) { _new = main.Pointer; _openedAt = Now; }
         return true;
     }
 
@@ -241,17 +274,17 @@ internal static class PagePicture
     }
 
     // What is on the screen now. The press that left the page may just have taken it
-    private static Pic Shot(float now)
+    private static Pic Shot(float now, bool all = false)
     {
         if (PageShot.Screen(_root) is not { } screen) return null;
-        var d = Place(Rail.Pages, screen); if (d.W == 0) return null;
-        if (_lately != null && now - _tookAt < 0.06f && Pics.Contains(_lately) && _lately.At == d) return _lately;
+        var d = Place(all ? _root.worldBound : Rail.Pages, screen); if (d.W == 0) return null;
+        if (!all && _lately != null && now - _tookAt < 0.06f && Pics.Contains(_lately) && _lately.At == d) return _lately;
         if (_now != null && (_now.At != d || _now.Of == null || !_now.Of.IsCreated())) { Free(_now); _now = null; }
         if (!PageShot.Proven) BlackBox.Made("pagepicture");
         _now ??= new Pic { Name = "", At = d, Of = PageShot.Make(_root, screen, d.W, d.H) };
         _now.Was = PageShot.Take(screen, d, _now.Of); _now.ScreenW = screen.width; _now.ScreenH = screen.height;
         if (PageShot.Off is { } why) { _broken = true; Clear("no good"); Note("off for this session: " + why); return null; }
-        Bar(_now, screen);
+        if (!all) Bar(_now, screen);
         return _now;
     }
     private static Pic _lately;
@@ -270,7 +303,7 @@ internal static class PagePicture
     }
     private static (int X, int Y, int W, int H) Place(Rect a, RenderTexture screen) => PagePictureRule.Dots(a.x, a.y, a.width, a.height, PageShot.Dots(_root), screen.width, screen.height);
 
-    private static void Show(Pic pic, float now, bool held = false)
+    private static void Show(Pic pic, float now, bool held = false, bool all = false)
     {
         if (_pane == null || _root.Pointer != _pane.hierarchy.parent?.Pointer)
         {
@@ -279,20 +312,20 @@ internal static class PagePicture
             _root.hierarchy.Add(_pane); _root.hierarchy.Add(_strip);
         }
         // over the pages and the bar, under FM's cards and windows
-        int over = 0; for (int i = _root.hierarchy.childCount - 1; i >= 0 && over == 0; i--) if (_root.hierarchy[i]?.name is "MenuBody" or "ReportBody" or "Report") over = i + 1;
+        int over = 0; for (int i = _root.hierarchy.childCount - 1; i >= 0 && over == 0; i--) if (_root.hierarchy[i]?.name is { } n && (n is "MenuBody" or "ReportBody" or "Report" || all && n == "MenuTitle")) over = i + 1;
         Put(_pane, over);
         int at = 0; for (var b = Rail.Bar; b != null && at == 0; b = b.hierarchy.parent) if (b.hierarchy.parent?.Pointer == _root.Pointer) at = _root.hierarchy.IndexOf(b) + 1;
-        bool bar = pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
-        PageMove.End();
+        bool bar = !all && pic.Bar != null && at > 0 && PageShot.Screen(_root) is { } screen && Place(Rail.Strip, screen) == pic.BarAt;
         if (bar) { Put(_strip, at); Lay(_strip, pic.BarAt, pic.Bar); }
         Lay(_pane, pic.At, pic.Of); _pane.style.backgroundColor = KeyFindings.Hex(Olr.Deep);
         if (held) Rule.Hold(); else Rule.Begin();
         _pane.style.opacity = _strip.style.opacity = 1f;
         _pane.style.display = DisplayStyle.Flex; _strip.style.display = bar ? DisplayStyle.Flex : DisplayStyle.None;
         _pane.pickingMode = _strip.pickingMode = PickingMode.Position;
+        _all = all; _coming = null;
         _up = pic; pic.Used = _pressed = now; _there = _by = _long = _seen = _putAt = _barAt = 0f; _frames = _put = 0; _new = IntPtr.Zero; _tabbed = _left = false; _over = Windows();
         _title = Rail.PageName;
-        if (!held) { pic.Left?.Ahead(); if (PageShot.Proven) PageMove.Picture(_pane.hierarchy[0], pic.Name); }      // the first of a session is compared with the page: that one stands
+        if (!held) pic.Left?.Ahead();
         Beat.Wake();
     }
     private static string _title = "";
@@ -301,7 +334,7 @@ internal static class PagePicture
     {
         float k = PageShot.Dots(_root); var r = _root.worldBound; var s = e.style;
         s.left = d.X / k - r.x; s.top = d.Y / k - r.y; s.width = d.W / k; s.height = d.H / k;
-        e.hierarchy[0].style.backgroundImage = new StyleBackground(Background.FromRenderTexture(of));
+        s.backgroundImage = new StyleBackground(Background.FromRenderTexture(of));
     }
     // Into the root's children at that place, wherever it was before
     private static void Put(VisualElement e, int at)
@@ -314,15 +347,11 @@ internal static class PagePicture
         }
         _root.hierarchy.Insert(Math.Min(at, _root.hierarchy.childCount), e);
     }
-    // A frame that stands, and the picture in it
     private static VisualElement Pane(string name)
     {
         var e = new VisualElement { name = name, pickingMode = PickingMode.Ignore }; var s = e.style;
-        s.position = Position.Absolute; s.display = DisplayStyle.None; s.overflow = Overflow.Hidden;
-        var of = new VisualElement { name = name + "-of", pickingMode = PickingMode.Ignore, usageHints = UsageHints.DynamicTransform }; s = of.style;
-        s.position = Position.Absolute; s.left = s.top = 0f; s.width = s.height = Length.Percent(100);
+        s.position = Position.Absolute; s.display = DisplayStyle.None;
         s.backgroundSize = new BackgroundSize(Length.Percent(100), Length.Percent(100)); s.backgroundRepeat = new BackgroundRepeat(Repeat.NoRepeat, Repeat.NoRepeat);
-        e.hierarchy.Add(of);
         return e;
     }
 
@@ -376,15 +405,10 @@ internal static class PagePicture
             if (_root?.panel == null || ContinueCard.On || MatchMode.Live) Rule.Go("the game went on");
             else if (!_over && _openedAt < _pressed && _frames % 6 == 0 && Windows()) Rule.Go("FM asks something first");
             if (_barAt <= 0f && _frames % 3 == 0 && Rail.PageName is { Length: > 0 } title && title != _title) _barAt = now;
-            var (whole, other) = Rule.Held ? Next(now) : Whole(now);
+            var (whole, other) = _all ? Ready(now) : Rule.Held ? Next(now) : Whole(now);
             if (whole && _there <= 0f) _there = now;
-            Rule.Look(dt, _new != IntPtr.Zero, _openedAt >= _pressed, other, whole && !PageMove.Moving, Display.Pace);
-            if (Rule.At == PagePictureRule.Is.Off)
-            {
-                var next = Rule.Held && Rule.Why == "" ? Top() : null; Told(now); Down();
-                if (next != null) PageMove.Page(next);                 // it is seen from this frame on
-                return;
-            }
+            Rule.Look(dt, _new != IntPtr.Zero, _openedAt >= _pressed, other, whole, Display.Pace);
+            if (Rule.At == PagePictureRule.Is.Off) { Told(now); Down(); return; }
             _pane.style.opacity = _strip.style.opacity = Rule.Alpha;
             if (!Rule.Shields && _pane.pickingMode != PickingMode.Ignore) { _pane.pickingMode = _strip.pickingMode = PickingMode.Ignore; _pane.style.backgroundColor = new StyleColor(StyleKeyword.Null); }
             if (_frames == 4 && !PageShot.Proven) Prove();
@@ -443,7 +467,7 @@ internal static class PagePicture
     {
         string Ms(float at) => at <= 0f ? "never" : $"{(at - _pressed) * 1000:0} ms";
         string end = $"the bar has another name after {Ms(_barAt)}, gone after {(now - _pressed) * 1000:0} ms and {_frames} frames; longest frame {_long * 1000:0} ms, ended at {Ms(_by)}{(Rule.Why == "" ? "" : $" ({Rule.Why})")}";
-        if (Rule.Held) { if (_holds++ < 80) Note($"what was on the screen stayed until #{(Top() is { } t && t.Pointer == _new ? t.name : "?")} was whole after {Ms(_there)}, FM had it after {(_openedAt < _pressed ? "never" : Ms(_openedAt))}; {end}"); return; }
+        if (Rule.Held) { if (_holds++ < 80) Note($"{(_all ? "the whole screen" : "what was on the screen")} stayed until #{(Top() is { } t && t.Pointer == _new ? t.name : "?")} was whole after {Ms(_there)}, FM had it after {(_openedAt < _pressed ? "never" : Ms(_openedAt))}; {end}"); return; }
         Note($"{_up.Key}: up at once, #{_up.Name} whole under it after {Ms(_there)}{(_up.Left is { Any: true } l ? $" ({l.Said}: {(_left ? "as it was left" : "not all of it put back")})" : "")}; {end}");
     }
 
@@ -451,11 +475,11 @@ internal static class PagePicture
 
     private static void Down()
     {
-        _up = null; Rule.End(); _still = Now; PageMove.End();
+        _up = null; Rule.End(); _still = Now; _all = false; _coming = null; _leaving.Clear();
         foreach (var e in new[] { _pane, _strip })
         {
             if (e == null) continue;
-            e.style.display = DisplayStyle.None; e.pickingMode = PickingMode.Ignore; e.hierarchy[0].style.backgroundImage = new StyleBackground(StyleKeyword.None);
+            e.style.display = DisplayStyle.None; e.pickingMode = PickingMode.Ignore; e.style.backgroundImage = new StyleBackground(StyleKeyword.None);
         }
     }
 
@@ -544,12 +568,12 @@ internal static class PagePicture
         return _layers.Length > 0;
     }
 
-    // The uppermost page
-    private static VisualElement Top()
+    // The uppermost page, but for one that is only coming
+    private static VisualElement Top(VisualElement but = null)
     {
         for (int l = _layers.Length - 1; l >= 0; l--)
             for (int i = _layers[l].hierarchy.childCount - 1; i >= 0; i--)
-                if (_layers[l].hierarchy[i] is { } e && e.TryCast<Panel>() != null && ClubStage.Showing(e)) return e;
+                if (_layers[l].hierarchy[i] is { } e && (but == null || e.Pointer != but.Pointer) && e.TryCast<Panel>() != null && ClubStage.Showing(e)) return e;
         return null;
     }
 

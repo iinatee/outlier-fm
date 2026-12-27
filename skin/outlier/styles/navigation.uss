@@ -321,16 +321,24 @@
 }
 
 /* a player, club, competition or nation: one width whatever the name, so the arrows at its end and the tabs after it stay where they
-   are from one to the next (Nathan, 25 Dec 15:59). Holds a picture (20), the arrows (18: they are 28 and 4 from the name, 14 of it in
+   are from one to the next (Nathan, 25 Dec 15:59). Holds a picture (20), the arrows (18: they are 28 and 2 from the name, 12 of it in
    the padding after this row) and names of up to 140, which is about 25 letters
    (a longer one gets smaller letters: BarName.cs); the tabs of a player or a club still end before Search */
 .olr-nav-who {
     width: 178px;
 }
 
-/* the arrows' marks (navigation.py, large_arrows): readable on a bar in a light club colour too */
+/* the arrows' marks (navigation.py, large_arrows): a pair without boxes (Nathan, 27 Dec 15:55: "Tidier please."), readable on a bar in
+   a light club colour too. The one that a press would use is lit, wherever in its half of the panel the mouse is */
 .olr-flick {
     -unity-background-image-tint-color: var(--olr-text);
+    border-radius: 4px;
+    opacity: 0.7;
+}
+
+.olr-flick-key:hover .olr-flick {
+    background-color: var(--olr-fill-20);
+    opacity: 1;
 }
 
 /* FM's narrow letters stand 2 above the middle of their line */

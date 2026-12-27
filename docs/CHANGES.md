@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Page changes, Team Selection and the arrows after the 0.44 test (NOT YET SEEN IN GAME)
+
+- **Pages no longer move as they come** (Nathan on 0.44: "FM screens scroll a few pixels when loaded."). That was 0.44's slide. In his log it took 0.32 s instead of 0.14: FM stood still for 0.14 s in the middle of it, so the page stopped short of its place and then jumped. When FM stands still can't be told in advance, so the slide is out (`PageMove`, `PageMoveRule`, [Views] PageMoves) and a page change is what it was in 0.43: the page that is left stands until the next one is whole, then that one is there in the next frame.
+- **To Team Selection in one change** ("Transitioning to team selection is buggy - it does progress."). FM puts Team Selection's bar up and takes the list at the left off at once, moves Home into the room that makes, and then fades Home out part by part for a quarter of a second; meanwhile the new page was kept out of sight until it was filled, for about half a second. What he saw was Home, half gone and out of its place, under the next page's bar. Now a picture of the whole screen, with the list and the bar, stays as it was until Team Selection is whole and Home is gone, and goes in one frame (`PagePicture.TakesScreen`, `Ready`). The same on the way back to Home and Messages, where the list is waited for too, for 1 s at most. From a match or a talk nothing changes. Log: "pagepicture: the whole screen stayed until #FullScreenTeamSelection was whole after ...". Off with the other pictures: [Views] PagePictures = false.
+- **Neat arrows beside a name** ("Tidier please."). FM's lighter ground on both halves of the panel stood there as two boxes against the open tab, each with a small mark lost in it. The boxes are gone; the two marks are a pair in the middle of the panel, a little softer than the name. Under the mouse a mark is lit, on a small field of its own. What answers to a press is as large as before, 28 x 24 each, and the names and tabs keep their places (`large_arrows`, `.olr-flick`; one style selector more).
+- Checked without the game: tests, FM's own layout engine for the bar, the arrows drawn on his own screenshot. No new hooks.
+
 ## 27 Dec 2026: Match day after the 0.44 test (NOT YET SEEN IN GAME)
 
 Both points of 0.43 worked; two wishes with them.
@@ -18,7 +25,7 @@ Nathan on 0.44, of All Matches and Next Match: "These only indicate that they're
 - **The same fault elsewhere**, found by working out the fade of every button of FM's: the position and role boxes in the Tactics tables (in a match too), which keep their position's colour under the mouse now, a recruitment focus, a club in a transfer offer, the buy-in table and Top Performers (`tacticcells.py`, `stay_lit`). FM's round choices and the new-game nation, club and look buttons only had the flash; it is gone (`fm-tokens.uss`).
 - One style selector more, no :hover rule. `test_a_button_without_a_ground_stays_light_under_the_mouse` checks it in every theme.
 
-## 27 Dec 2026: A page slides the last bit to its place (NOT YET SEEN IN GAME)
+## 27 Dec 2026: A page slides the last bit to its place (in 0.44.0, taken out after it)
 
 Nathan on 0.43, where pages change in one frame at full brightness: "I think it's as good as we'll get. Could feel more fluid."
 
@@ -28,7 +35,7 @@ Nathan on 0.43, where pages change in one frame at full brightness: "I think it'
 - Off: [Views] PageMoves = false. Half as long with less movement in Preferences > Outlier > Display, none with movement off.
 - Checked without the game: the plugin's own `PageMove.cs` run frame by frame on a stand-in for UI Toolkit, the change on his own screenshots, tests. No new hooks.
 
-## 27 Dec 2026: Larger arrows beside a name in the top bar (NOT YET SEEN IN GAME)
+## 27 Dec 2026: Larger arrows beside a name in the top bar (in 0.44.0)
 
 - Nathan on 0.43, of the arrows to the next and previous player: "Arrows could be larger/easier to select." FM's were 14 x 11 units with a mark of 8. Each is half the panel's height now and reaches its line: 28 x 24, over four times the room to press, with the mark at the size FM draws it for (16) and at full strength. FM's own colour under the mouse stays.
 - They fill the 14 units that were empty behind them, so the panel, the names in it and the tabs after it stay as they were. A long name no longer pushes them aside.

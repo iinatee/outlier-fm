@@ -246,13 +246,23 @@ def test_the_arrows_beside_a_name_fill_the_end_of_its_panel(monkeypatch):
     wide, high, over = N.ARROW; at = lambda t, r: put[(id(t), r)]
     assert wide * high >= 4 * 14 * 11                                                                     # FM's: 14 x 11
     assert all((at(flick, b)['width'], at(flick, b)['height'], at(flick, b)['opacity']) == (wide, high, 1.0) for b in buttons)
-    assert all(at(flick, m) == {'width': 16.0, 'height': 16.0} and flick.refs[m]['data']['m_Classes'] == ['olr-flick'] for m in marks)
+    # 15:55, on 0.44: "Tidier please." No boxes at any time; the mark under the mouse is lit
+    assert all(at(flick, b)['background_color'][3] == 0 and flick.refs[b]['data']['m_Classes'] == ['olr-flick-key'] for b in buttons)
+    lit = re.search(r'\.olr-flick-key:hover \.olr-flick \{([^}]*)\}', CSS).group(1)
+    assert 'background-color: var(--olr-fill-20)' in lit and 'opacity: 1;' in lit                         # twice as far from the panel as --olr-hover-soft, in every theme
+    chrome = open(os.path.join(ROOT, 'skin/outlier/styles/chrome.uss'), encoding='utf-8').read()
+    assert all('--olr-fill-20:' in re.search(r'\.olr-bar-club \.nav-on-%s\S* \{([^}]*)\}' % x, chrome).group(1) for x in ('light', 'dark'))
+    assert all(flick.refs[m]['data']['m_Classes'] == ['olr-flick'] and (at(flick, m)['width'], at(flick, m)['height']) == (16.0, 16.0) for m in marks)
+    middle = lambda i, top: top + high / 2 + at(flick, marks[i])['top']
+    first, second = middle(0, 0), middle(1, high + at(flick, buttons[0])['margin_bottom'])
+    assert 14 <= second - first <= 16 and abs((first + second) / 2 - (2 * high + 1) / 2) < 0.6               # a pair, in the panel's middle
     assert re.search(r'\.olr-flick \{\s*-unity-background-image-tint-color: var\(--olr-text\)', CSS)        # dark on a light club colour, as the bar's words are
     field = float(re.search(r'secondary-entity-default \{[^}]*?height: (\d+)px', CSS).group(1))
     assert 2 * high + at(flick, buttons[0])['margin_bottom'] <= field == N.PANEL_HIGH                      # both in the panel, none on the club's strip
     pad = float(re.search(r'#ViewedEntityTypeSwitch \{\s*padding-right: (\d+)px', CSS).group(1))
-    assert over == pad and 4 + wide - over == 18                                                          # what they take of the row is what FM's took: 4 + 14
-    for r in here: assert at(bar, r) == {'margin_right': -over, 'flex_shrink': 0} and at(bar, bar.refs[r]['data']['m_Parent']['rid'])['height'] == field
+    put_here = at(bar, here[0]); assert over == pad and -put_here['margin_right'] <= pad - 2                # they end before the panel's line
+    assert put_here['margin_left'] + wide + put_here['margin_right'] == 18                                # what they take of the row is what FM's took: 4 + 14
+    for r in here: assert at(bar, r) == put_here and put_here['flex_shrink'] == 0 and at(bar, bar.refs[r]['data']['m_Parent']['rid'])['height'] == field
     assert N.PANEL_END not in bar.refs[end]['data']['m_Classes']                                          # nothing of FM's lies over them
     for places in (7, 9):                                                                                 # not what FM ships: left alone
         put.clear(); bar, flick, *_ = docs(places)
