@@ -23,6 +23,7 @@ internal sealed class Answers
     public const int Looks = 3;
 
     private static readonly Dictionary<string, HashSet<string>> SilentOn = new();
+    internal static void NewSave() => SilentOn.Clear();        // what FM left unanswered may have been asked about the last save
     private readonly HashSet<string> _silent;
     private readonly List<string> _learned = new();   // those this one added
     private readonly Dictionary<string, (int Sent, int In)> _kinds = new();

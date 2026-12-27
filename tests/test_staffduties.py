@@ -42,7 +42,7 @@ def test_each_new_part_has_numbers_of_its_own():
 
 def test_the_plugin_part_can_be_switched_off():
     assert 'new("StaffDuties"' in read('plugin', 'Outlier', 'Settings.cs') and 'Settings.On("StaffDuties")' in SHARP
-    for f, call in (('Fade.cs', 'StaffDuties.Turned('), ('Probe.cs', 'StaffDuties.Tick('), ('MatchLoadFade.cs', 'StaffDuties.NewSave(')): assert call in read('plugin', 'Outlier', f)
+    for f, call in (('Fade.cs', 'StaffDuties.Turned('), ('Probe.cs', 'StaffDuties.Tick('), ('SaveLoad.cs', 'StaffDuties.NewSave(')): assert call in read('plugin', 'Outlier', f)
 
 
 def test_a_person_has_room_in_the_box():

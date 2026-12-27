@@ -89,62 +89,18 @@ internal static class MatchLoadFade
     private static string Since() => _box == null ? "no box yet" : $"+{(Now - _shownAt) * 1000f:0} ms";
 
     private static void OcNote(string s) { if (_ocNotes++ < OpenCloseCap) Out.Line(s); }
-    private static float _loadOpenAt = -1f;   // 0.7.78: when the loading screen now up opened outside a match
-    internal static bool Loading => _loadOpenAt >= 0f && Now - _loadOpenAt < 180f;   // 0.10.14: the league read waits for it
+    internal static bool Loading => SaveLoad.Loading;   // 0.10.14: the league read waits for it
     private static void OpenPrefix()
     {
         try { OcNote($"mload: FM opens a loading screen ({Since()})"); } catch { }
-        // only while FM's match start is watched: without it a match's loading screen would pass for a save loading
-        try { if (MatchMode.Hooked && !MatchMode.Live && _loadOpenAt < 0f) _loadOpenAt = Now; } catch { }
+        try { SaveLoad.ScreenOpens(); } catch { }
     }
     private static void ClosePrefix()
     {
         try { OcNote($"mload: FM closes a loading screen ({Since()})"); } catch { }
         try { Launch.LoadingClosed(); } catch { }   // 0.10.9: the first one is the start menu coming up
-        // 0.7.78 (code sweep 18 Dec): a loading screen that closes outside a match, and not just after one, ends a save
-        // loading (or the way back to the start screen): what Outlier read from the last save goes, and is read again.
-        // (FM's loading screen also opens round a match: it closes once the match is on, and again as it ends.)
-        float opened = _loadOpenAt;
-        _loadOpenAt = -1f;
-        try
-        {
-            // 0.7.84 (review): the clubs' figures go with any loading screen outside a match (a save loaded within a minute
-            // of a match's end skips the rest, and the test saves share the Roda save's league and team names)
-            if (opened >= 0f && !MatchMode.Live)
-            {
-                KeyFindings.DropLeague("FM closed a loading screen");
-                Youth.Stale("FM closed a loading screen");   // 0.7.85 (second review): never the last save's youth players
-            }
-            if (opened >= 0f && !MatchMode.Live) Calm.Screen("the loading screen's close");   // 0.10.14: the page under it is filled now
-            if (opened < 0f || MatchMode.Live || Now - MatchMode.EndedAt < 60f) return;
-            League.NewSave(opened);
-            Squad.NewSave(opened);
-            PrefReturn.NewSave(); HomeTurn.NewSave(); PageStay.NewSave(); PagePicture.NewSave(); OpenWait.End(); Beneath.NewSave();   // 0.14
-            Loans.NewSave();
-            Staff.NewSave();
-            Youth.NewSave();
-            Contracts.NewSave();
-            TransferHistory.NewSave();
-            ClubOurs.NewSave(); TeamHeat.NewSave(); LastMatchOpen.NewSave(); ClubPage.NewSave(); ClubHistory.NewSave(); SaveCheck.NewSave(); RecruitPages.NewSave(); FeedbackPage.NewSave();   // 0.10.15
-            ManagerPage.NewSave();   // 0.10.15
-            RecruitData.NewSave();   // 0.10.15
-            FinanceWages.NewSave();   // 0.10.15
-            Negotiation.NewSave();
-            Menus.NewSave();
-            CompPage.NewSave();
-            TacticCheck.NewSave(); TacticStars.NewSave();   // 0.10.21, after 0.30
-            OppReport.NewSave(); CompSite.NewSave(); CompTable.NewSave(); CompStats.NewSave(); ContinueCard.NewSave(); HomeSite.NewSave(); FixtureOpen.NewSave(); StartKeep.NewSave(); MatchDay.NewSave(); PressPage.NewSave(); MatchNow.NewSave(); MatchShape.NewSave(); MatchTool.NewSave();
-            OppShape.NewSave();   // 0.10.23
-            Marks.NewSave();   // 0.12
-            RailRead.NewSave();   // 0.14
-            PitchNames.NewSave();   // 0.10.23
-            InstructionData.NewSave(); TeamFigures.NewSave(); TacticSetup.NewSave(); StaffDuties.NewSave(); CardCancel.NewSave(); RoleMap.NewSave(); PickPlayer.NewSave(); EditSearch.NewSave();
-            SetPieceNames.NewSave();
-            PitchPlaces.NewSave();   // 0.32
-            PitchStill.NewSave();   // 0.15
-            Faces.NewSave(opened);
-        }
-        catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }
+        // 0.7.78: a loading screen that closes outside a match ends a save loading (or the way back to the start screen)
+        try { SaveLoad.ScreenCloses(); } catch (Exception e) { OcNote("mload: after the loading screen: " + Hover.FirstLine(e.Message)); }
     }
     private static void MatchClosePrefix() { try { Note($"mload: the match asks to close its loading screen ({Since()})"); } catch { } }
 

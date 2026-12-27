@@ -44,6 +44,7 @@ internal sealed class FmButton
     private bool? _able;
     private static int _made, _none, _notes, _other;
     private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
+    internal static void NewSave() => Said.Clear();
     private readonly string _key;
     private readonly bool _twice;                           // asked for twice: our "Confirm" comes before FM hears of it
     private bool _confirm;                                  // it says "Confirm" now

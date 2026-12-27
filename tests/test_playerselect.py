@@ -65,4 +65,4 @@ def test_the_data_score_can_be_sorted_by():
 
 def test_the_plugin_part_can_be_switched_off():
     assert 'new("PickPlayer"' in read('plugin', 'Outlier', 'Settings.cs') and 'Settings.On("PickPlayer")' in SHARP
-    for f, call in (('Fade.cs', 'PickPlayer.Opened('), ('Probe.cs', 'PickPlayer.Tick('), ('MatchLoadFade.cs', 'PickPlayer.NewSave(')): assert call in read('plugin', 'Outlier', f)
+    for f, call in (('Fade.cs', 'PickPlayer.Opened('), ('Probe.cs', 'PickPlayer.Tick('), ('SaveLoad.cs', 'PickPlayer.NewSave(')): assert call in read('plugin', 'Outlier', f)

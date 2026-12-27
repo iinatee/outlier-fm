@@ -185,6 +185,7 @@ internal static class Fade
         try { StartScreen.Opened(element); } catch { }   // after 0.27: the start menu
         try { ProcTime.Opened(element); } catch { }
         try { Faces.Opened(element); } catch { }   // 0.10.21: where pictures are fetched ahead
+        try { SaveLoad.Opened(element); } catch { }   // after 0.45.1: a save was picked
         try { Loader.Opened(element); } catch { }   // 0.10.18
         try { ScreenTime.Opened(element, "screen"); } catch { }   // 0.7.64: background reads pause, the fill is timed
         PressPage.Came();       // something opened: a press on Breaking News was answered

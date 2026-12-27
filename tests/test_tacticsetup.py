@@ -55,7 +55,7 @@ def test_each_new_part_has_numbers_of_its_own():
 
 def test_the_plugin_part_can_be_switched_off():
     assert 'new("TacticSetup"' in read('plugin', 'Outlier', 'Settings.cs') and 'Settings.On("TacticSetup")' in SHARP
-    for f, call in (('Fade.cs', 'TacticSetup.Turned('), ('Probe.cs', 'TacticSetup.Tick('), ('MatchLoadFade.cs', 'TacticSetup.NewSave(')): assert call in read('plugin', 'Outlier', f)
+    for f, call in (('Fade.cs', 'TacticSetup.Turned('), ('Probe.cs', 'TacticSetup.Tick('), ('SaveLoad.cs', 'TacticSetup.NewSave(')): assert call in read('plugin', 'Outlier', f)
 
 
 # ---- Load Tactic at a club without tactics closed FM (0.45.0, 27 Dec 2026)

@@ -80,6 +80,8 @@ internal static class TextFixes
         return null;
     }
 
+    internal static void NewSave() { Ages.Clear(); Asked.Clear(); Fm.Release(Handles); }
+
     private static void Age(TextElement te, string raw)
     {
         var team = Fm.Context(te, "team", out _, true) ?? Fm.Context(te, "reportcontextteam", out _, true);
