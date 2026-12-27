@@ -269,17 +269,26 @@ internal static class Tip
 
     // Copy the font an FM element resolves to (inherited from FM's theme) onto an element of ours that
     // sits outside that theme.
-    internal static void Font(VisualElement from, VisualElement to)
+    // False: FM hasn't given it a font yet (it was made this frame). Nothing is written then: none, written on ours, would take away what ours
+    // inherits, and a text without a font can't be measured.
+    internal static bool Font(VisualElement from, VisualElement to)
     {
-        if (from == null || to == null) return;
+        if (from == null || to == null) return false;
         try
         {
+            if (!HasFont(from)) return false;
             var rs = from.resolvedStyle;
             to.style.unityFontDefinition = new StyleFontDefinition(rs.unityFontDefinition);
             var f = rs.unityFont;
             if (f != null) to.style.unityFont = new StyleFont(f);
+            return true;
         }
         catch (Exception e) { if (_notes++ < 10) Out.Line("tip: font: " + e.Message); }
+        return false;
+    }
+    internal static bool HasFont(VisualElement e)
+    {
+        try { var rs = e.resolvedStyle; var d = rs.unityFontDefinition; return d.fontAsset != null || d.font != null || rs.unityFont != null; } catch { return false; }
     }
 
     private static void Show(IPanel panel, Info info, Vector2 pos, IntPtr owner)

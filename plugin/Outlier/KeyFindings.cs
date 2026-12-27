@@ -891,9 +891,12 @@ internal static class KeyFindings
     // What a team pizza on the league's scale says: FM's verdict and sentences are about FM's own average
     internal static (string Chip, string Summary) InWords(List<Stat> stats)
     {
-        var l = stats.ConvertAll(s => new ClubScaleRule.Said(ShortNice(s).Replace(" \u2193", ""), s.T, s.TC, s.Rank, s.N));
+        var l = Saids(stats);
         return (ClubScaleRule.Verdict(l).Words, ClubScaleRule.Summary(l));
     }
+    internal static float Shade(List<Stat> stats) => ClubScaleRule.Shade(ClubScaleRule.Verdict(Saids(stats)).Good);
+    private static List<ClubScaleRule.Said> Saids(List<Stat> stats) =>
+        stats.ConvertAll(s => new ClubScaleRule.Said(ShortNice(s).Replace(" \u2193", ""), s.T, s.TC, s.Rank, s.N, s.All is { } all && Num(s.Subj) == Num((float)all.Mid)));
 
     private static readonly (string Key, string Heading)[] Headings =
     {

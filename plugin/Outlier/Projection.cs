@@ -615,13 +615,13 @@ internal static class Projection
         {
             KeyFindings.ForClubs(stats, Captions.LineOf(ch));
             // Outlier's own scale; FM's verdict and sentence are about FM's average, so the tile says ours
-            if (stats != null && ClubScale.Put(stats)) { var (chip, said) = KeyFindings.InWords(stats); words = new() { Chip = chip, Take = said, Score = 0.5f + stats.Average(s => s.T - s.TC) }; }
+            if (stats != null && ClubScale.Put(stats)) { var (chip, said) = KeyFindings.InWords(stats); words = new() { Chip = chip, Take = said, Score = KeyFindings.Shade(stats) }; }
             p.Chrome ??= InsightPlot.Chrome.OfPizza(ch, tile);
         }
         else if (p.Man && ManPage.Here(ch) && ManPage.Rank(stats) is { } on)
         {
             stats = on.Stats;
-            words = new() { Chip = on.Chip, Take = on.Said, Score = 0.5f + stats.Where(s => !s.Unranked).Average(s => s.T - s.TC) };
+            words = new() { Chip = on.Chip, Take = on.Said, Score = KeyFindings.Shade(stats.Where(s => !s.Unranked).ToList()) };
             p.Chrome ??= InsightPlot.Chrome.OfPizza(ch, tile);
         }
         p.Words = words;

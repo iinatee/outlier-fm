@@ -20,9 +20,9 @@ public class InsightTests
         var early = Tackles(79.5f, 6);
         Assert.Equal(Insight.Kind.Funnel, early.Kind);
         Assert.True(early.Limits);
-        Assert.Equal("Near the median", early.Chip);
-        Assert.Equal("Above the median", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
-        Assert.Equal("Below the median", Tackles(60f, 30).Chip);
+        Assert.Matches("^[0-9]+(st|nd|rd|th) of 18$", early.Chip); Assert.EndsWith("Within the normal range.", early.Take);
+        Assert.EndsWith("Better than the median, outside the normal range.", Tackles(79.5f, 30).Take); Assert.Equal(early.Chip, Tackles(79.5f, 30).Chip);   // the same rate over five times the games
+        Assert.Equal("18th of 18", Tackles(60f, 30).Chip); Assert.EndsWith("Worse than the median, outside the normal range.", Tackles(60f, 30).Take);
     }
 
     // Nathan 27 Dec 2026: "Show the 50% as a dotted line and then include 25% and 75% when enlarged", "both mean and median when the statistic is hovered"
@@ -90,8 +90,8 @@ public class InsightTests
     public void A_lower_is_better_rate_reads_the_right_way_round()
     {
         var p = Insight.Choose("Defensive Efficiency", "Shots Faced per Game", "Opposition Conversion Rate (%)", true, Clubs(12, 2, i => 12, i => 12, 30));
-        Assert.Equal("Above the median", p.Chip);
-        Assert.Contains("1st of 18", p.Take);
+        Assert.Equal("1st of 18", p.Chip);
+        Assert.Contains("Better than the median", p.Take);
     }
 
     [Fact]
