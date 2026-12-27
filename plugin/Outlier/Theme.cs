@@ -241,8 +241,8 @@ internal static class Theme
     private static readonly HashSet<uint> _set = new();
     internal static void Learn(IEnumerable<uint> colours) { foreach (uint c in colours) { _set.Add(c); _from[c] = c; } }
     // What counts as Outlier's: the two rows, and every ground, line, word and button of Olr. Its judgements (good, bad, amber, gold) are
-    // the same in every theme.
-    private static readonly string[] Kept = { "Good", "GoodText", "Bad", "BadText", "Amber", "Gold" };
+    // the same in every theme, and so are a red card, an injury and FM's places in a table (CompSitePlan.ZoneInk: relegation is a card's red).
+    private static readonly string[] Kept = { "Good", "GoodText", "Bad", "BadText", "Amber", "Gold", "Card", "Still" };
     internal static void LearnOwn()
     {
         Learn(Own.Neutral); Learn(Own.Accent);
