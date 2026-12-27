@@ -78,6 +78,7 @@ internal static class Picker
         // the list
         public VisualElement Band, Body, Meas;
         public Label M115, M105, MHead;
+        public float NoRoomAt, TryAt; public Rect Had; public int Guessed;      // when the names first didn't fit; the row of buttons measures again
         public readonly List<Sec> Secs = new();
         public readonly Dictionary<IntPtr, Chip> ChipBy = new();
         public readonly Dictionary<string, float> Widths = new();
@@ -184,7 +185,7 @@ internal static class Picker
                 return;
             }
             if (!p.Compact) Band(p, now, on);
-            if (p.Compact) Strip(p);
+            if (p.Compact) { Strip(p); Anew(p, now); }
             if (!p.BandReady && !p.Compact && on && now - p.OnAt > 20f) { Fail(p, "the list could not be placed in 20 s on screen"); return; }
         }
         if (p.Ask && !p.NoCopy && now >= p.LookAt) Fms(p, now, on);
@@ -387,13 +388,20 @@ internal static class Picker
         }
         if (plan == null)
         {
-            Note($"{p.Tab}: the room ({area.width:0} x {area.height:0}) can't hold {groups.Sum(g => g.Items.Count)} names in 4 rows; a row of buttons instead");
-            p.Compact = true;
+            // Names measured before FM's font is there are too wide. That happened where Preferences made the page anew (Nathan 27 Dec 2026: four times
+            // in 0.45, in the same room that had held them): measured again for a moment before it is believed, and by the row of buttons after that
+            if (p.NoRoomAt <= 0f) { p.NoRoomAt = now; Note($"{p.Tab}: no room at first: {Measured(p, area)}"); }
+            if (now - p.NoRoomAt < 0.4f) { Fresh(p); p.Groups = null; return; }
+            Note($"{p.Tab}: the room ({area.width:0} x {area.height:0}) can't hold {groups.Sum(g => g.Items.Count)} names in 4 rows; a row of buttons instead ({Measured(p, area)})");
+            p.Compact = true; p.TryAt = now + 0.5f; p.Had = area;
+            p.BandHost.hierarchy.Add(p.Meas);
             p.Band.RemoveFromHierarchy();
             p.Band = null; p.BandReady = p.BandShown = false;
             p.Secs.Clear(); p.ChipBy.Clear();
             return;
         }
+        if (p.NoRoomAt > 0f) { Note($"{p.Tab}: they fit after {(now - p.NoRoomAt) * 1000:0} ms: {Measured(p, area)}"); p.NoRoomAt = 0f; }
+        if (p.Guessed == 0) foreach (var (what, wide) in p.Widths) Known[what] = wide;
         if (!same || p.Secs.Count == 0) Populate(p);
         Apply(p, plan, area);
         p.LayoutSig = sig;
@@ -505,7 +513,7 @@ internal static class Picker
 
     private static void NewBand(P p)
     {
-        p.Band?.RemoveFromHierarchy();
+        p.Band?.RemoveFromHierarchy(); p.Meas?.RemoveFromHierarchy();
         // one left behind by a page FM has thrown away
         for (int i = p.BandHost.hierarchy.childCount - 1; i >= 0; i--)
         {
@@ -529,7 +537,7 @@ internal static class Picker
         s.position = Position.Absolute; s.left = 0; s.top = 0; s.right = 0; s.bottom = 0;
         band.Add(p.Body);
         p.Band = band;
-        p.Secs.Clear(); p.ChipBy.Clear(); p.Widths.Clear();
+        p.Secs.Clear(); p.ChipBy.Clear(); p.Widths.Clear(); p.Guessed = 0;
         p.LayoutSig = p.PendingSig = null;
         p.PlaceVer = 0;
         p.BandReady = p.BandShown = false;
@@ -736,16 +744,42 @@ internal static class Picker
         return null;
     }
 
+    // The widths of names that fitted, kept for the pages FM makes anew: its font is the same all session
+    private static readonly Dictionary<string, float> Known = new();
+
+    // Measured again from nothing, in the font the page has by now
+    private static void Fresh(P p) { p.Widths.Clear(); p.Guessed = 0; try { Tip.Font(p.Grid, p.Compact ? p.Meas : p.Band); } catch { } }
+
+    // The row of buttons stands: the names are measured now and then for a while, unseen, and the list comes back once they fit
+    private static void Anew(P p, float now)
+    {
+        if (p.TryAt <= 0f || now < p.TryAt || p.Open >= 0) return;
+        p.TryAt = now - p.NoRoomAt < 10f ? now + 1f : 0f;
+        if (p.Meas?.panel == null || p.Groups == null || !Ready(p.M115, 11f) || !Ready(p.M105, 10.5f) || !Ready(p.MHead, HeadFont)) return;
+        Fresh(p); p.WithAll = !(p.Tab == Man || HubHeader.Slim); p.Groups = HubPicks.Groups(p.Tab);
+        if (MakePlan(p, p.Had.width, p.Had.height) == null || p.Guessed > 0) return;
+        Note($"{p.Tab}: the names fit after all: the list in place of the row of buttons");
+        foreach (var (what, wide) in p.Widths) Known[what] = wide;
+        p.Meas.RemoveFromHierarchy();
+        p.Compact = false; p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); p.Strip = p.Panel = null; p.Sig = p.ListSig = null; p.Groups = null; p.TryAt = 0f;
+    }
+
+    private static string Measured(P p, Rect area)
+    {
+        string font = "?"; try { var rs = p.M115.resolvedStyle; font = (rs.unityFontDefinition.fontAsset?.name ?? rs.unityFont?.name ?? "no font") + $" {rs.fontSize:0.0}"; } catch { }
+        return $"room {area.width:0} x {area.height:0}, {p.Widths.Count} texts {p.Widths.Values.Sum():0} wide in all, {p.Guessed} guessed, {font}, {(p.WithAll ? "with" : "without")} the select buttons";
+    }
+
     // Text widths in FM's font as Outlier draws them (chips: regular in both states, so a chip never changes size;
     // section names: bold).
     private static float TextW(P p, string s, float font)
     {
         string key = font.ToString("0.0") + "|" + s;
-        if (p.Widths.TryGetValue(key, out var w)) return w;
+        if (p.Widths.TryGetValue(key, out var w) || Known.TryGetValue(key, out w)) return p.Widths[key] = w;
         var l = font == HeadFont ? p.MHead : font < 11f ? p.M105 : p.M115;
         try { w = l.MeasureTextSize(s, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x; }
         catch { w = float.NaN; }
-        if (float.IsNaN(w) || w <= 0) w = PizzaLabels.TextW(s, font) * 1.1f;
+        if (float.IsNaN(w) || w <= 0) { p.Guessed++; w = PizzaLabels.TextW(s, font) * 1.1f; }
         w = Mathf.Ceil(w + 1f);
         p.Widths[key] = w;
         return w;
@@ -1535,7 +1569,7 @@ internal static class Picker
 
     private static void RemoveAll(P p, bool button)
     {
-        try { if (p.Band != null) { Fade.Cancel(p.Band); p.Band.RemoveFromHierarchy(); } } catch { }
+        try { if (p.Band != null) { Fade.Cancel(p.Band); p.Band.RemoveFromHierarchy(); } p.Meas?.RemoveFromHierarchy(); } catch { }
         try { p.Strip?.RemoveFromHierarchy(); p.Panel?.RemoveFromHierarchy(); } catch { }
         Uncopy(p);
         try { if (button && p.Btn?.panel != null) p.Btn.style.visibility = StyleKeyword.Null; } catch { }
