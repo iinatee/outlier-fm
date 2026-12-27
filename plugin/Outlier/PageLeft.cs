@@ -49,6 +49,7 @@ internal sealed class PageLeft
     internal bool PutTab(VisualElement page)
     {
         if (_tab < 0 || Tab(page, _name) is not { } k || Number(k) is not { } now || now == _tab) return false;
+        if (Fm.B.Get(ref k).DataType?.FullName != "System.Int32") return false;      // written in FM's own kind only: another could be a fault inside FM, which closes it
         Fm.B.Set(ref k, TypedValue.Create(_tab));
         return true;
     }
