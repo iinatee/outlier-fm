@@ -54,6 +54,8 @@ internal static class TileRows
     {
         public GridSelector G;
         public string Tab;
+        public TypedValue Who;                                  // a player's own page: whose
+        public double At;                                       // when FM last gave it a list
         public Il2CppSystem.Collections.IList Held;             // FM's list, not handed on yet
         public double Until;
         public int Turn, Left;                                  // which list the answers are for
@@ -68,6 +70,7 @@ internal static class TileRows
         public int Rows, NewRows;                               // how many show; those from NewRows on are still coming
         public float W, H;
         public double Lost;
+        public float High;                                      // the room's height where it can't be read, 0: it can
         public float Moved = -1f;                               // how much of the running move's time is over, -1: none runs
         public double Step = -1;                                // when that was last counted
         public float Total; public bool Range;                  // how high all its graphs are together; the scroll bar is to be told
@@ -120,8 +123,16 @@ internal static class TileRows
     internal static GridSelector GridOf(string tab)
     {
         if (!_on) return null;
-        foreach (var s in Grids.Values) try { if (s.G.panel != null && TabOf(s) == tab) return s.G; } catch { }
-        return null;
+        Grid last = null;                                       // (a page that is on its way out may still stand under the next)
+        foreach (var s in Grids.Values) try { if (s.G.panel != null && TabOf(s) == tab && (last == null || s.At > last.At)) last = s; } catch { }
+        return last?.G;
+    }
+
+    // What FM lists for this page
+    internal static List<string> Titles(string tab)
+    {
+        var g = GridOf(tab);
+        return g != null && Grids.TryGetValue(g.Pointer, out var s) && !s.Asked.Exists(q => q.Title == null) ? s.Asked.ConvertAll(q => q.Title) : new();
     }
 
     // Has FM handed this graph over (it can be made without asking FM)?
@@ -211,11 +222,18 @@ internal static class TileRows
     private static string TabOf(Grid s)
     {
         if (s.Tab != null) return s.Tab;
-        for (VisualElement a = s.G; a != null; a = a.hierarchy.parent)
+        return s.Tab = TabOf(s.G);
+    }
+
+    // Which page's graphs these are: "team", "player", or "man", a player's own (playergraphs.py)
+    internal static string TabOf(VisualElement g)
+    {
+        if (g != null && g.ClassListContains("olr-man-graphs")) return HubPicks.Man;
+        for (var a = g; a != null; a = a.hierarchy.parent)
         {
             string n = a.name ?? "";
-            if (n.Contains("PlayerAnalytics")) return s.Tab = "player";
-            if (n.Contains("TeamAnalysis") || n.Contains("TeamAnalytics")) return s.Tab = "team";
+            if (n.Contains("PlayerAnalytics")) return "player";
+            if (n.Contains("TeamAnalysis") || n.Contains("TeamAnalytics")) return "team";
         }
         return null;
     }
@@ -239,6 +257,7 @@ internal static class TileRows
             if (s.Held == null && s.Asked.Count > 0) s.Before = new(s.Asked);
             s.Asked.Clear();
             s.Held = null;
+            s.At = Now;
             int turn = ++s.Turn, n = items == null ? 0 : Fm.N(items);
             if (items == null) return true;
             s.Left = n;
@@ -303,6 +322,7 @@ internal static class TileRows
                 {
                     // the grid stands on the page and the room round it can't be told: never a page of unplaced graphs
                     if (s.Lost == 0) s.Lost = now;
+                    else if (now - s.Lost > 1.0 && TabOf(s) == HubPicks.Man) s.High = 640f;     // that page alone, not the Data Hub's too
                     else if (now - s.Lost > 1.0) { _faults = 2; throw new InvalidOperationException("the room for the graphs could not be read"); }
                 }
                 if (s.Moved >= 0f) Step(s, now);
@@ -341,6 +361,7 @@ internal static class TileRows
         if (late == 0) { s.Turn++; Fm.Release(s.Asks); s.Asks.Clear(); }        // answers from here on are for nobody
         double held = (now - (s.Until - Wait)) * 1000;
         string tab = TabOf(s);
+        if (tab == HubPicks.Man) Meet(s, late);
         if (tab != null)
         {
             if (late == 0) HubPicks.Listed(tab, s.Asked.ConvertAll(q => q.Title));
@@ -352,10 +373,25 @@ internal static class TileRows
         Picker.Listed(tab, Unknown(s, tab));
     }
 
+    // Whose page it is: another player may stand in the same grid, whose graphs hold other figures and are pinned for them alone.
+    private static void Meet(Grid s, int late)
+    {
+        if (s.Asked.Count == 0) return;
+        if (late == 0) HubPicks.Kind(s.Asked.ConvertAll(q => q.Title));
+        var who = Fm.Context(s.G, "pinTargetHandlerPlayer", out _, true) ?? Fm.Context(s.G, "player", out _, true);
+        if (who != null && s.Who != null && Same(who, s.Who)) return;
+        s.Who = who;
+        Gone_.Clear();
+        foreach (string k in Pinned.Keys) if (k.StartsWith(HubPicks.Man + "|", StringComparison.Ordinal)) Gone_.Add(k);
+        foreach (string k in Gone_) Pinned.Remove(k);
+        Picker.Another(HubPicks.Man);
+    }
+    private static readonly List<string> Gone_ = new();
+
     // A graph pinned or let go in FM itself is picked or let go here too.
     private static void Hear(Grid s, string tab)
     {
-        if (tab == "player") return;                            // its position filter gives other lists too, which say nothing of the pins
+        if (tab != "team") return;                              // its position filter gives other lists too, which say nothing of the pins
         if (s.Before == null || s.Cards.Count == 0 || s.Asked.Exists(q => q.Title == null)) return;
         foreach (var (of, title) in s.Asked)
             foreach (var (was, name) in s.Before)
@@ -554,6 +590,7 @@ internal static class TileRows
         h = view.layout.height;
         float k = view.worldBound.height / h, off = (s.G.worldBound.yMin - s.Scroll.contentContainer.worldBound.yMin) / k;   // what stands over the grid
         if (off > 0f) h -= off;
+        if (s.High > 0f && !(h > 100f)) h = s.High;
         return !float.IsNaN(w) && !float.IsNaN(h) && w > 100f && h > 100f;
     }
 

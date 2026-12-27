@@ -97,6 +97,16 @@ internal static class Fade
         }
     }
 
+    // The wide ones of them that begin at the very edge of the screen are moved in from it: Shouts and Tweaks in a match (Nathan 26 Dec 2026, of 0.40: "don't need to touch the side of
+    // the screen"). FM centres them under their button and, where there is no room for that, lays them against the edge. By a margin: FM goes on writing its own place for them
+    internal static bool Inwards(VisualElement page, float by)
+    {
+        bool any = false; float left = page.worldBound.x;
+        foreach (var f in Up)
+            try { if (f.IsVisible && f.Root is { panel: not null } r && r.worldBound is var b && b.width > 30 * by && b.width < page.worldBound.width * 0.8f && b.x - left < by * 0.4f) { r.style.marginLeft = by; any = true; } } catch { }
+        return any;
+    }
+
     private static void FloatPost(SI.UI.FloatingElement __instance, bool __state)
     {
         try

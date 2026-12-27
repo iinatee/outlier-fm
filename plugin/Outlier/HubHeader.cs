@@ -196,7 +196,7 @@ internal static class HubHeader
 
     private static Button Press(string words, bool on)
     {
-        var b = KeyFindings.ChipButton(_line, words, false, () => Picker.Everything(on), Keep);
+        var b = KeyFindings.ChipButton(_line, words, false, () => Picker.Everything(_open == 3 ? "player" : "team", on), Keep);
         b.AddToClassList("HasSIClickable");
         b.style.height = 26f; b.style.fontSize = 12f; b.style.marginLeft = 8f; b.style.paddingLeft = b.style.paddingRight = 14f;
         return b;
@@ -257,7 +257,7 @@ internal static class HubHeader
         }
     }
 
-    private static void Dim(Button b, bool dim) { b.style.opacity = dim ? 0.4f : 1f; b.pickingMode = dim ? PickingMode.Ignore : PickingMode.Position; }
+    internal static void Dim(Button b, bool dim) { b.style.opacity = dim ? 0.4f : 1f; b.pickingMode = dim ? PickingMode.Ignore : PickingMode.Position; }
 
     // The club's colour from full at the top to nothing at the foot, which it reaches level, so that no edge shows (its strength is the tint's)
     private static Texture2D Ramp()

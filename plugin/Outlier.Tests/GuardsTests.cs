@@ -246,4 +246,15 @@ public class GuardsTests
         Assert.False(Guards.HoldStep(() => throw new InvalidOperationException(), 0.1f, 0.6f));
         Assert.False(Guards.HoldStep(() => false, float.NaN, 0.6f));
     }
+
+    // his season against his position: a line at their average, bars as parts of the most any of them has
+    [Fact]
+    public void AFigureStandsAgainstTheAverageOfTheOthers()
+    {
+        var l = new float[] { 1, 1, 1, 2, 10 }; var a = Guards.Among(l, 2, false).Value;
+        Assert.Equal(3f, a.Mean); Assert.Equal(0.2, (double)a.Part, 3); Assert.Equal(0.3, (double)a.Middle, 3); Assert.Equal((2, 5), (a.Rank, a.Of));
+        a = Guards.Among(l, 20, false).Value; Assert.Equal(1f, a.Part); Assert.Equal((1, 6), (a.Rank, a.Of));      // of another league, with more than any of them
+        Assert.Equal(4, Guards.Among(l, 2, true).Value.Rank);
+        Assert.Null(Guards.Among(l, float.NaN, false)); Assert.Null(Guards.Among(new float[] { 1, 2 }, 1, false)); Assert.Null(Guards.Among(null, 1, false)); Assert.Null(Guards.Among(new float[5], 0, false));
+    }
 }

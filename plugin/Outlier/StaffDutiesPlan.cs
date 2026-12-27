@@ -40,7 +40,7 @@ internal static class StaffDutiesPlan
             // FM's own come first, in FM's order; those it no longer names after them, with nothing of FM's to turn to
             foreach (var p in _staff) if (p.No != "" && staff.All(q => q.No != p.No)) staff.Add(new DutyPerson { P = p.P, Job = p.Job, No = p.No, You = p.You });
             foreach (var p in staff) { int i = _staff.FindIndex(q => q.No == p.No && (p.No != "" || q.P.Name == p.P.Name)); if (i < 0) _staff.Add(p); else _staff[i] = p; }
-            Tell(areas, staff); var seen = new Dictionary<string, int>();
+            Tell(areas, staff); Counted(areas, staff); var seen = new Dictionary<string, int>();
             foreach (var a in areas) foreach (var g in a.Groups) foreach (var d in g.All)
             {
                 string s = $"{a.Name}/{g.Name}/{d.Name}/{d.About}"; seen[s] = seen.TryGetValue(s, out int n) ? n + 1 : 0; d.Slot = $"{s}/{seen[s]}";
@@ -62,6 +62,13 @@ internal static class StaffDutiesPlan
     {
         bool twins = staff.Select(p => p.P.Name).Distinct().Count() < staff.Count; foreach (var p in staff) p.Id = twins ? p.No : ""; foreach (var d in areas.SelectMany(a => a.All)) d.Id = twins ? d.No : "";
     }
+    // How many each has: those that stand here. FM's own figure has some twice (118 of 105, 0.40), so the list said 16 beside a heading of 15
+    internal static void Counted(List<DutyArea> areas, List<DutyPerson> staff)
+    {
+        if (!areas.Any(a => a.All.Any())) return; var n = areas.SelectMany(a => a.All).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.Count()); foreach (var p in staff) p.Count = n.TryGetValue(p.Key, out int k) ? k : 0;
+    }
+    // FM gave the name as a link to their profile
+    internal static bool Opens(Named n) => n.Ref != null && n.Raw?.Contains('\x02') == true;
     internal static string KeyOf(string name, string id) => name + "|" + id;
     internal static string IdOf((int Kind, int No) r) => r.Kind < 0 ? "" : $"{r.Kind}.{r.No}";
 
@@ -125,10 +132,10 @@ internal static class StaffDutiesPlan
     // The hover icon before the name, as beside a player's, with the pop-up of our own (StaffCard); from the list it opens beside it, not over it. None for the human
     // manager and where FM knows nothing of them. Returns the room it takes
     internal const string HoverIcon = "ui-concepts-object-preview_small";
-    private static float Hovered(Look l, Bx r, float x, float y, DutyPerson p, float? aside = null)
+    private static float Hovered(Look l, Bx r, float x, float y, DutyPerson p, float aside)
     {
         if (p.You || p.P.Ref == null || l.Bare?.Invoke(p) == true) return 0;
-        var i = r.Add(new Bx { X = x, Y = y, W = Sheet.FaceIcon, H = 22, TipTitle = p.P.Name, Tip = new() { ("Job", p.Job), ("Responsibilities", Sheet.N(p.Count)), ("No", p.No) }, Card = () => l.Card?.Invoke(p), Aside = aside });
+        var i = r.Add(new Bx { X = x, Y = y, W = Sheet.FaceIcon, H = 22, TipTitle = p.P.Name, Tip = new() { ("Job", p.Job), ("Responsibilities", Sheet.N(p.Count)), ("No", p.No) }, Card = () => l.Card?.Invoke(p), Aside = aside, Hand = true });
         i.Add(new Bx { X = 2, Y = 5, W = 12, H = 12, Style = HoverIcon }); return Sheet.FaceIcon + 3;
     }
 
@@ -201,7 +208,8 @@ internal static class StaffDutiesPlan
         var r = list.Add(new Bx { Y = y, W = w, H = GroupH, TipTitle = g.Name, Tip = Holders(g).Select(h => (h.One.You ? "You" : h.One.Who.Name, Sheet.N(h.N))).ToList() }); Sheet.Hair(r, 0, GroupH - 1, w);
         var o = Holders(g); int faces = Math.Min(3, o.Count); float right = w - Side, words = right - 64 - 8, room = words - Side, name = Math.Min(room * 0.62f, Sheet.Wide(g.Name, 14) + 10), left = room - name - 12;
         string who = Who(g, left, 13.5f); bool you = o.Count == 1 && o[0].One.You; float need = Math.Min(left, Sheet.Wide(who, 13.5f, you) + 2); name = Math.Min(Sheet.Wide(g.Name, 14) + 10, room - need - 12);
-        Sheet.T(r, Side, 10, name, Cut(g.Name, name, 14), 14); Sheet.T(r, words - need, 11, need, who, 13.5f, you ? Sheet.Head : Sheet.Soft, you, 1);
+        Sheet.T(r, Side, 10, name, Cut(g.Name, name, 14), 14); var called = Sheet.T(r, words - need, 11, need, who, 13.5f, you ? Sheet.Head : Sheet.Soft, you, 1);
+        if (o.Count == 1 && !you && Opens(o[0].One.Who)) { called.Link = o[0].One.Who; called.Hand = true; }
         for (int i = 0; i < faces; i++) Face(r, right - 26 - (faces - 1 - i) * 17, 7, 26, o[i].One.Who, i > 0 ? 2 : 0);
     }
 
@@ -223,7 +231,9 @@ internal static class StaffDutiesPlan
         var head = page.Add(new Bx { Key = "head", X = x, Y = 0, W = w, H = HeadH, Fill = Sheet.Tile, Edge = Sheet.Edge, Round = Olr.Panel }); Face(head, 16, 9, 44, one.P);
         float bx = w - 2 - 16; bool open = one.P.Ref != null; if (open) { bx -= 108; var b = head.Add(new Bx { X = bx, Y = 15, W = 108, H = 32, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip }); b.Add(new Bx { Y = 5, W = 106, H = 21, Text = "Open profile", Size = 13, Align = 0, Link = one.P }); bx -= 14; }
         string said = $"{total} {(total == 1 ? "responsibility" : "responsibilities")}" + (l.Areas.Count > 1 ? $" in {areas} {(areas == 1 ? "area" : "areas")}" : ""); Sheet.T(head, bx - 260, 21, 260, said, 13.5f, Sheet.Soft, false, 1);
-        float nx = 74 + Hovered(l, head, 74, 10, one); Sheet.T(head, nx, 8, bx - 260 - 16 - nx, Sheet.Fitted(one.P.Name, bx - 276 - nx, 18, true), 18, Sheet.Txt, true); Sheet.T(head, 74, 34, bx - 260 - 90, one.Job, 13, Sheet.Soft);
+        float nx = 74 + Hovered(l, head, 74, 10, one, Left + Gap); string called = Sheet.Fitted(one.P.Name, bx - 276 - nx, 18, true);
+        // the name opens their profile, as a name does everywhere in FM (Nathan 26 Dec, on 0.40). As wide as its words: the hand is over them only
+        head.Add(new Bx { X = nx, Y = 8, W = Math.Min(bx - 276 - nx, Sheet.Wide(called, 18, true) + 4), H = 25, Text = called, Size = 18, Bold = true, Link = Opens(one.P) ? one.P : null, Hand = Opens(one.P) }); Sheet.T(head, 74, 34, bx - 260 - 90, one.Job, 13, Sheet.Soft);
 
         float top = HeadH + Gap, room = h - top; int cols = boxes.Count >= 3 || boxes.Sum(b => b.All.Count) > 9 ? 3 : Math.Max(2, boxes.Count); float cw = 0; float[] highs = null;
         // beside FM's scroll bar only where there is one

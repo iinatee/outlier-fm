@@ -13,6 +13,31 @@ Nathan on 0.40: "FM screens are all notably slower than outlier screens. They sh
 - **Still at FM's pace:** the first visit to a page in a session, Messages, talks, offers and pages around a match. A page can be clicked once FM has made it, as before.
 - Checked without the game: no new hooks; 12 new tests.
 
+## 26 Dec 2026: Match day after the 0.40 test (NOT YET SEEN IN GAME)
+
+- **Commentary** is an oval again ("Preferred the oval."), in FM's bar (`matchbars.commentary`) and on our page (`Commented`). The frame round FM's bar has no ground of its own now: that was what stood dark in the corners up to 0.39.
+- **Player card and Instructions.** The card stays under FM's window and is there when it closes. Two things closed it: the button itself, and any press in the window, which counted as beside the card (`MatchNow.InWindow`: a press in FM's windows and menus doesn't, on Tactics neither).
+- **Player card, Season.** Bars on the real scale, from nothing to the most anyone of his position in the league has, with the line at their average, as for the match (`Guards.Among`). Columns for his figure, the average and his rank in both. No words about the line. Before: percentiles with the line in the middle of every row.
+- **Shouts and Tweaks** begin in line with FM's bar over them. FM centres them under their button and, with no room for that, laid them against the side of the screen (`Fade.Inwards`, called in `MatchNow.Pages`; log line "began at the edge of the screen: moved in").
+- To try: `screens/matchday-overhaul/0410-round/README.md` in the project files.
+
+## 26 Dec 2026: The staff pop-up after the 0.40 test (NOT YET SEEN IN GAME)
+
+- **Directors.** FM lists every attribute for somebody who has none, each as 0 (attributes go from 1 to 20). Where all of them are 0 the pop-up is a smaller one: who they are, reputation, personality, media handling and their responsibilities (`StaffCardPlan.Plain`). A contract without a figure in it ("N/A") is left out, for everybody. A single attribute of 0 is a dash.
+- **The hand.** The hover icon and the linked names have FM's hand cursor (`Bx.Hand`). In the staff list the row had it already; in the heading over the page nothing did.
+- **A name opens the profile.** In the heading, and in Everyone where one person has the whole group. A name in the staff list at the left still chooses that person.
+- **Counts.** FM's own figure for a person is higher than what its areas hold (118 against 105), so the list and the pop-up said 16 beside a heading of 15. All of them now count what is on the page (`StaffDutiesPlan.Counted`).
+- **Place.** From the heading the pop-up opens under it, from the edge of the staff list on; it used to cover the list (`TipRule.Under`).
+
+## 26 Dec 2026: What a match costs the graphics card, after the test of 0.40 (NOT YET SEEN IN GAME)
+
+Nathan: "The game should easily run 100+ fps on my hardware", and on Custom at 40: "Setting the pre-set to high brings me to around 105 - despite no settings changing?" Measured in that log at 3440 x 1440: High 101 to 110, Balanced 159 to 165, Custom 38. Custom had Render Scale at its far right, 2: four times as many dots as High. At that scale 8 samples a dot cost about 7 ms a frame and the top shadows about 7 more. The crowd's own cost was not measured, but Balanced has as many people and runs at about 160.
+
+- **Render Scale at 2** (`MatchGraphics.cs`, `MatchGraphicsRule.cs`): 4 samples a dot in place of 8, for the larger picture already smooths edges as much again, and soft shadows worked out at half its size, which is the size High has. Meant to look no worse than High. Below 2 and on the ready-made qualities nothing changes.
+- **Match graphics, Full or Lighter** (Preferences > Outlier > Display > Movement, and under Match frame rate in the settings during a match). Lighter: half of FM's samples, and soft shadows at half the size where Radiant GI is on. First choice Full. It acts at once.
+- FM's saved settings are not touched, and its samples are put back outside a match. While Lighter is on, FM's greyed Anti-Aliasing row may show the lower value on a ready-made quality.
+- `[Views] MatchGraphics = false` leaves it all to FM. No new hook. Log: "graphics:", and each "highlight:" line says how it was drawn.
+
 ## 26 Dec 2026: Match day after the 0.39.1 test (NOT YET SEEN IN GAME)
 
 - **Player card closed by play and pause.** A press beside the card closes it, and FM's bar on top counted as beside. It doesn't any more (`MatchNow.OnTop`), on Tactics neither.
@@ -1114,3 +1139,5 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | The one X of a large match graph stands at the foot, right of the four tabs (Nathan 26 Dec 2026, on 0.37.0: "The X should go at the bottom along with the navigation panels."). NOT YET SEEN IN GAME. The figures and phases at the top have its room; a press on an empty part closes the graph as before | `MatchWide.cs` (Tabs, Facts) | `MatchGridTests` |
 | A pizza of FM's has one form (Nathan 26 Dec 2026, on 0.39.1, with General Performance drawn two ways: "This bug is back?"). NOT YET SEEN IN GAME. FM puts the names at the sides back beside their figures each time it draws the pizza, Outlier put them under up to half a second later. Now in the same call, and all sides of a pizza alike: under their figures where a side has less than 190 units, beside them where it has more | `LabelForm.cs`, `Charts.cs` (Hold) | `LabelFormTests` |
 | The tabs and the X of a large match graph light up a little under the mouse, and the chosen tab has a light ground (Nathan 26 Dec 2026, on 0.39.1: "I just want the navigation option highlighted slightly."). NOT YET SEEN IN GAME | `MatchWide.cs` (Tabs) | `MatchGridTests` |
+| "Close" doesn't come up any more over the X of a large match graph (Nathan 26 Dec 2026, on 0.40.0: "'Close' doesn't need a pop up."). NOT YET SEEN IN GAME | `MatchWide.cs` (Tabs) | `MatchGridTests` |
+| A player's own Player Analytics (Performance) is chosen from as the Data Hub is (Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics."). NOT YET SEEN IN GAME. FM's button with its pop-up gives way to the Data Hub's list, in groups with their counts; beside the title stand how many are selected, Select all, Deselect all and the colour key, and the selected graphs fill the page. Each kind of player (goalkeepers, defenders, midfielders, attackers) has a selection of its own, the same for all of them, apart from the Data Hub's; it starts from what FM shows there now. If the list can't be made, FM's page and button stay | `playergraphs.py`, `Picker.cs`, `HubPicks.cs` (Man), `TileRows.cs` (Meet), `ScaleUi.cs` | `HubPicksTests`, `test_playergraphs.py` |

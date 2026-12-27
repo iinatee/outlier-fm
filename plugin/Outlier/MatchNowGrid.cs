@@ -223,8 +223,12 @@ internal static partial class MatchNow
 
     // ---- FM's bar on top goes on: Set Pieces, Penalties and Opposition, which FM has only once Tactics is open -----------------------------------------------------------
 
+    private static int _edged;
     private static void Pages(Page p, float now)
     {
+        // in line with FM's bar over them
+        float edge = p.Grid?.Tactic is { panel: not null } its0 && its0.worldBound.x - p.Root.worldBound.x is > 4 and < 60 ? its0.worldBound.x - p.Root.worldBound.x : 14 * MatchTool.Grown(High(p));
+        if (p.Root?.panel != null && Fade.Inwards(p.Root, edge) && _edged++ < 6) Out.Line($"{Part}: a menu of FM's bar began at the edge of the screen: moved in");
         if (p.Grid is not { } g || !Broad(p)) return; var l = g.Pages; if (now < l.At && !(l.Seen && g.Tactic is { } its && (its.panel == null || !its.areAncestorsAndSelfDisplayed))) return; l.At = now + 0.1f;      // FM's bar has turned to its four pages: gone in the same frame
         // looked for in the whole screen once, and again only when FM has made its bar anew
         if ((g.Tweaks?.panel == null || g.Tactic?.panel == null) && now >= g.NextLook) { g.NextLook = now + 0.5f; g.Tweaks = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); g.Tactic = p.Root.panel?.visualTree.Q("tactic", (string)null); }

@@ -12,6 +12,8 @@ internal sealed class StageMan
 {
     public string Roles = "";                                               // "Advanced Playmaker, Attacking Midfielder"
     public readonly List<(string What, string Value, int Pct)> Season = new(); public string Against = ""; public int Score;       // the pop-up's pizza
+    // By Season's What: where he stands among those of his position. Mean: their average, as Value is written; Part, Middle: he and the average, as parts of the most any of them has
+    public readonly Dictionary<string, (string Mean, float Part, float Middle, int Rank, int Of)> Among = new();
     public readonly List<(string What, string Value)> Facts = new(); public readonly List<(string Opp, string Score, double Mark)> Last = new();
     public bool Settled;                                                    // FM has said what it will of his season
     public bool Listed; public readonly Dictionary<string, List<(string Name, string Do)>> Lists = new();      // Listed: FM's menu of him was read; Lists: what it offers: "role" and "oop" (his roles), "shout", "tweak"

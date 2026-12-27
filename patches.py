@@ -1510,6 +1510,7 @@ import playerselect  # noqa: E402,F401  (picking a player for a position; after 
 import messages  # noqa: E402,F401  (FM's small windows with a question; after staffduties.py)
 import editsearch  # noqa: E402,F401  (Edit Search: criteria and attributes on one page)
 import setpieces  # noqa: E402,F401  (Set Piece Analysis: room to explain its graphs; after navigation.py)
+import playergraphs  # noqa: E402,F401  (a player's own Player Analytics: the Data Hub's list of graphs over them)
 import lastmatch  # noqa: E402,F401  (Last Match: two wide graphs over five, each with its sentence)
 import finances  # noqa: E402,F401  (the tables on Finances)
 import playerviews  # noqa: E402,F401  (the Player Database's views and the columns FM doesn't have)

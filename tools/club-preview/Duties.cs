@@ -51,7 +51,7 @@ static class Duties
         var kept = new StaffDutiesPlan.Kept(); var was = Look(); kept.Take(was.Areas, was.Staff); var now = Look("Alex Marlow|"); foreach (var d in now.Areas.SelectMany(a => a.All).Where(d => d.You).Skip(3).Take(2)) { d.You = false; d.Who = new Named("Ivo Marchetti") { Ref = "x" }; }
         kept.Take(now.Areas, now.Staff); now.Kept = kept; foreach (var p in now.Staff) p.Count = now.Areas.Sum(a => a.All.Count(d => d.Who.Name == p.P.Name)); yield return ("duties-kept", StaffDutiesPlan.Page(now, 2027, 820));
         yield return ("duties-few", StaffDutiesPlan.Page(Look("Markus Pilarski|Chief Scout"), 2027, 820));
-        yield return ("staffcard-coach", Behind(StaffCardPlan.Card(Coach()))); yield return ("staffcard-director", Behind(StaffCardPlan.Card(Director())));
+        yield return ("staffcard-coach", Behind(StaffCardPlan.Card(Coach()))); yield return ("staffcard-board", Behind(StaffCardPlan.Card(Board()))); yield return ("staffcard-director", Behind(StaffCardPlan.Card(Director())));
         yield return ("duties-tab", StaffDutiesPlan.Tab(Look().Areas[3], 260));
     }
 
@@ -66,6 +66,7 @@ static class Duties
         Mental = Attrs("Adaptability:11,*Authority:14,*Determination:16,*Motivating:15,*People Management:17"), Knowledge = Attrs("*Judging Player Ability:15,Judging Player Potential:13,Judging Staff Ability:10,Negotiating:6,*Tactical Knowledge:16"),
         Jobs = Attrs("Assistant Manager:18,Manager:14,Coach:13,Under 21s Manager:11,Set Piece Coach:6"), Count = 5, Areas = new() { ("Training", 3), ("Match Day", 1), ("Media", 1) }
     };
+    private static StaffFacts Board() { var f = Director(); f.Job = "Managing Director"; f.Wage = f.Until = "N/A"; f.Jobs.Clear(); f.Areas = new() { ("Staff", 8), ("Board", 7) }; f.Count = 15; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge)) { a.Value = 0; a.Text = "0"; } return f; }
     private static StaffFacts Director() => new()
     {
         P = new("Teodor Lindqvist") { Ref = "face-director" }, Club = new("Roda JC Kerkrade") { Ref = "badge" }, Nation = new("SWE") { Ref = "swe" }, Job = "Technical Director", Age = "54", Born = "12/11/1977", Wage = "\u00a312K p/w", Until = "30/6/2035",

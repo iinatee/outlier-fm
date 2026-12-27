@@ -35,6 +35,7 @@ internal sealed class Bx
     public Action<IPen> Draw;
     public string Sig;                         // what the drawing depends on and no other field of the tile says (ClubView makes only changed tiles again)
     public string Do;                          // what a click does (the page's Clicked)
+    public bool Hand;                          // the hand over it, where no click says so: an icon that opens something under the mouse, a name that is a link
     public bool Lit;                           // lit under the mouse
     public List<(string, string)> Tip; public string TipTitle;
     public Func<Bx> Card;                      // with Tip: a card drawn for it (its W and H are its size), shown in the tip's place; the Tip then says only what the card depends on

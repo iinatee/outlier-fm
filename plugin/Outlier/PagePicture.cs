@@ -37,7 +37,7 @@ internal static class PagePicture
     private const float LookEvery = 0.1f, Inner = 0.4f;     // Inner: parts of the page that still come on by themselves are waited for this long
     private const float Straight = 0.25f;                   // what FM is asked for so soon after a press on the list comes of that press
     // what lies over the pages, by FM's names of its layers
-    private static readonly string[] Over = { "Menu", "Card", "CardBody", "ModalDialog", "LoadingScreen", "ProcessingCard", "ProfanityLoadingScreen" };
+    internal static readonly string[] Over = { "Menu", "Card", "CardBody", "ModalDialog", "LoadingScreen", "ProcessingCard", "ProfanityLoadingScreen" };
     // and pages that are talks or go with the game: never a picture of them (PageStay leaves them alone too)
     private static readonly string[] Not = { Messages, "Match", "OnThePitch", "Preferences", "Press", "Talk", "Interview", "Meeting", "Loading", "Highlights", "TeamSelection", "Penalty", "GameCreation", "FMMenu", "Online",
         "Store", "Negotiation", "TransferOffer", "TradeOffer" };
