@@ -2,6 +2,11 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Match day after the 0.43 test (NOT YET SEEN IN GAME)
+
+- **A shout can be cancelled** (Nathan: "I want to be able to cancel shouts if I accidentally select one."). FM keeps a shout until there is "a suitable moment", and its bar reads "Shouting" meanwhile. A press there did nothing; it has a cross now and takes the shout back (`ShoutBack`). It is FM's own cancel, which FM itself offers only in the window it opens when a goal falls while a shout waits. Once given, a shout can't be taken back. The log says whether FM took it ("shout: FM took the shout back after ... ms").
+- **A dragged substitute is held by the middle of his card** ("Can the subs drag window be aligned with the mouse - my cursor is a little off to the left in this."). It stood 14 to the right of the mouse on purpose (`MatchGrid.GhostAt`). The same for the plain name on the page without the grid.
+
 ## 27 Dec 2026: Pages keep their brightness as they change (NOT YET SEEN IN GAME)
 
 Nathan on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim." The change itself (never two pages at once, name and tabs with the page) he marked as working from the list and on every page he had been on.
