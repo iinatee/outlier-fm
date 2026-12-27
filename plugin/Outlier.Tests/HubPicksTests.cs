@@ -34,6 +34,20 @@ public class HubPicksTests
         HubPicks.ManOff = true; Assert.True(HubPicks.Has(HubPicks.Man, mid[2])); Assert.False(HubPicks.Has("player", mid[2]));
     }
 
+    // 0.43.0: FM's first graphs were the midfielders', its list for the same player the defenders'
+    [Fact]
+    public void A_player_FM_lists_under_another_kind_starts_with_the_same_subjects()
+    {
+        string[] mid = { "General Performance", "Aerial - Midfielders", "Passing - Midfielders", "Scoring - Midfielders" };
+        HubPicks.Kind(mid); HubPicks.Listed(HubPicks.Man, mid);
+        List<HubPicks.Group> def = new() { new() { Name = "General", Items = { "General Performance", "Aerial - Defenders" } }, new() { Name = "Possession", Items = { "Passing - Defenders", "Movement - Defenders" } } };
+        Assert.True(HubPicks.Kind(def.SelectMany(g => g.Items))); HubPicks.Likewise(mid, def); HubPicks.Learn(HubPicks.Man, def);
+        Assert.Equal(new[] { "General Performance", "Aerial - Defenders", "Passing - Defenders" }, All(HubPicks.Man).Where(n => HubPicks.Has(HubPicks.Man, n)));
+        HubPicks.All(HubPicks.Man, false); HubPicks.Likewise(mid, def); Assert.Equal(0, HubPicks.Count(HubPicks.Man));      // what was chosen stays
+        HubPicks.Load(Array.Empty<string>()); HubPicks.Kind(new[] { "Aerial - Defenders" }); HubPicks.Likewise(new[] { "Scoring - Midfielders" }, def);
+        Assert.Equal(4, def.SelectMany(g => g.Items).Count(n => HubPicks.Has(HubPicks.Man, n)));
+    }
+
     // FM lists "Defending - Midfielders" twice for a midfielder (0.41.0): two boxes that switched one graph
     [Fact]
     public void A_graph_FM_lists_twice_stands_in_the_list_once()

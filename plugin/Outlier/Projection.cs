@@ -323,6 +323,7 @@ internal static class Projection
     }
 
     // A scatter on a player's own page: the place of that player's dot in FM's list, -1: not known, or another page's graph
+    internal const int Nobody = -2;                             // the player whose page it is isn't in this graph
     internal static int MeOf(VisualElement ch) => ch != null && Charts.TryGetValue(ch.Pointer, out var p) && p.Man ? p.Me : -1;
 
     // Another player stands on this page (TileRows.Meet): every graph on it is about them now. A page before it that still stands keeps its own
@@ -860,7 +861,7 @@ internal static class Projection
             if (!ManPage.Mark(sc, p.AskFrom, now)) { p.Held = sc; p.Dirty = true; p.TryAt = now + 0.03f; p.EarlyAt = now; return; }
             p.Held = null;
             var me = sc.One ? sc.Points.Find(q => q.Own) : null;
-            p.Me = me?.At ?? -1;
+            p.Me = me?.At ?? (ManPage.Known ? Nobody : -1);
             own = sc.Points.Count(q => q.Own);
         }
         var (xNamed, yNamed) = AxisNames(ch, tile, sc);   // after the data check: the tile walk only when there is a plot to name

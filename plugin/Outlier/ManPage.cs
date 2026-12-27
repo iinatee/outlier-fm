@@ -15,7 +15,7 @@ namespace Outlier;
 internal static class ManPage
 {
     internal const string Class = "olr-man-graphs";              // playergraphs.py
-    private const float NameCap = 1f, FigureCap = 1.2f;
+    private const float FigureCap = 1.2f;
 
     private static TypedValue _player;
     private static IntPtr _grid;                                  // the graphs of the page that player was met on
@@ -28,9 +28,11 @@ internal static class ManPage
     private static int _asked, _got, _notes, _missed;
     private static float _from;
     private static bool _settled = true;
+    private static readonly HashSet<string> Without = new();    // players who are in none of a kind's graphs, FM's list read: not waited for again
 
     internal static string Name { get; private set; }
     internal static string Team { get; private set; }
+    internal static bool Known => _player != null;
     internal static int Turn { get; private set; }               // moves with every player met
 
     internal static bool Grid(VisualElement e) => e != null && e.ClassListContains(Class);
@@ -111,7 +113,7 @@ internal static class ManPage
         return false;
     }
 
-    // The player's dot, in a scatter's points: they alone are marked. False: not known yet, ask again (from: since when it is asked)
+    // The player's dot, in a scatter's points: they alone are marked, and nobody where they aren't in it. False: not known yet, ask again (from: since when it is asked)
     internal static bool Mark(KeyFindings.Scatter sc, float from, float now)
     {
         sc.One = false;
@@ -119,8 +121,14 @@ internal static class ManPage
         int at = ManRule.Find(sc.Points.ConvertAll(p => (p.Player, p.Team)), Name, Team);
         if (at < 0)
         {
-            if (now - from < NameCap && (Name == null || sc.Points.Exists(p => string.IsNullOrEmpty(p.Player)))) return false;
-            if (_missed++ < 6) Out.Line($"manpage: the player's own dot was not found among {sc.Points.Count} ({(Name == null ? "their name is not known" : sc.Points.Count(p => string.IsNullOrEmpty(p.Player)) + " without a name")}): ours are marked");
+            int blank = sc.Points.Count(p => string.IsNullOrEmpty(p.Player));
+            bool named = Name != null && blank == 0;
+            string who = $"{HubPicks.Whose}|{Name}|{Team}";
+            bool reading = named && !Without.Contains(who) && Picker.Astray();
+            if (ManRule.Mark(at, named, reading, now - from) == ManRule.Dot.Wait) return false;
+            if (named && !reading) Without.Add(who);
+            foreach (var p in sc.Points) p.Own = false;
+            if (_missed++ < 6) Out.Line($"manpage: the player's own dot was not found among {sc.Points.Count} ({(Name == null ? "their name is not known" : blank + " without a name")}; graphs of kind '{HubPicks.Whose}', FM's list {(reading ? "still being read" : "read or not needed")}, {(now - from) * 1000:0} ms): nobody is marked");
             return true;
         }
         for (int i = 0; i < sc.Points.Count; i++) sc.Points[i].Own = i == at;

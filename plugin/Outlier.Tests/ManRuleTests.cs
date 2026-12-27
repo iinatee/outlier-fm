@@ -8,6 +8,16 @@ namespace Outlier.Tests;
 // A player's own Player Analytics (Nathan 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub")
 public class ManRuleTests
 {
+    // 0.43.0, 14:25:18: a defensive midfielder opened on the midfielders' graphs, wasn't in them, and everyone of the club was marked
+    [Fact]
+    public void A_player_who_is_not_in_a_graph_is_waited_for_and_then_nobody_is_marked()
+    {
+        Assert.Equal(ManRule.Dot.One, ManRule.Mark(3, false, true, 0f));
+        Assert.Equal(ManRule.Dot.Wait, ManRule.Mark(-1, false, false, 0.5f)); Assert.Equal(ManRule.Dot.Nobody, ManRule.Mark(-1, false, false, 1.1f));
+        Assert.Equal(ManRule.Dot.Wait, ManRule.Mark(-1, true, true, 1.1f)); Assert.Equal(ManRule.Dot.Nobody, ManRule.Mark(-1, true, true, 1.7f));
+        Assert.Equal(ManRule.Dot.Nobody, ManRule.Mark(-1, true, false, 0f));
+    }
+
     [Fact]
     public void The_player_is_found_by_name_and_never_guessed()
     {

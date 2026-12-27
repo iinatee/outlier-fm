@@ -1852,7 +1852,7 @@ internal static class Expand
             var p = pts[i];
             if (p == null) continue;
             var pt = new Pt { V = p.Value };
-            if (sc.One) pt.Own = i == me;
+            if (sc.One || me == Projection.Nobody) pt.Own = i == me;
             else try { pt.Own = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             var r = names ? p.DataRef : null;
             if (r != null)
