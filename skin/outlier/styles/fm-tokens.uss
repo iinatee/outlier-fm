@@ -158,6 +158,8 @@
     --buttons-toggle-active-base-border: var(--olr-border-strong);
     --buttons-toggle-notactive-border: var(--olr-border-strong);
     --buttons-toggle-notactive-border-hover: #536379;
+    --buttons-toggle-notactive-surface: rgba(45, 58, 74, 0);       /* unseen, but not FM's white: the fade to a slate went through light grey */
+    --buttons-toggle-notactive-background: rgba(45, 58, 74, 0);
     --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.045);
     --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.045);
     --buttons-text-default: var(--olr-text);

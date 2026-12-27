@@ -4,11 +4,11 @@ more uniform").
 FM draws the position as one box with centred text and a margin of its own, the roles as two boxes against each other with the text at the left
 in another white, a line before the arrow, and corners the colour runs past. Now each is one box as wide as its column less the gap, with the
 same corners and the same text at the same place; the arrow stands where a list opens under it. The colours stay FM's own, by position."""
-from engine import GAMEWORLD, patch, subtree
+from engine import GAMEWORLD, GLOBAL, patch, subtree
 from negotiation import _kind
 from pitch import Inline
-from popup import _classes, _only, _open
-from tactics import CORNERS, inset, outset
+from popup import Unexpected, _classes, _only, _open
+from tactics import CORNERS, STAYS_LIT, inset, outset
 
 POSITION, ROLE = ('PlayerOverviewPositionCell', 'PlayerPickedPositionCell'), 'PlayerPickedRoleCell'
 HIGH, LEFT, RIGHT = 28.0, 3.0, 3.0      # the box's height, and the column's edges to it
@@ -48,3 +48,29 @@ def role(ctx):
 def cells(ctx):
     for name in POSITION: position(ctx, name)
     role(ctx); return 'one width, one text, one outline'
+
+
+# ---------------------------------------------------------------- the light under the mouse
+SEE_THROUGH = ('buttons-button-tactics-picked-position-hover-element', 'buttons-hybrid-split-button-left-no-background',
+               'buttons-hybrid-split-button-right-no-background', 'embedded-button-misc')
+
+
+def stay_lit(ctx, *names):
+    """Nathan on 0.44, of All Matches and Next Match: "The highlight doesn't persist." FM fades such a button from see-through white to
+    the colour it has under the mouse. That is a dark slate here, nearly the panel's own: halfway it was light, at the end it was gone.
+    The same in the position and role boxes of the tables, a recruitment focus, a club in a transfer offer and the buy-in table."""
+    done = 0
+    for name in names:
+        t = _open(ctx, name); mine = [r['data']['m_Classes'] for r in t.refs.values() if set((r.get('data') or {}).get('m_Classes') or []) & set(SEE_THROUGH)]
+        if not mine: raise Unexpected(f'{name} has no button of this kind')
+        for c in mine: c.append(STAYS_LIT)
+        t.save(); done += len(mine)
+    return f'{done} buttons in {len(names)} templates'
+
+
+@patch(GAMEWORLD, 'Buttons without a ground of their own stay light under the mouse: tables')
+def stay_lit_tables(ctx): return stay_lit(ctx, 'PlayerOverviewPositionCell', 'PlayerPickedPositionCell', 'PlayerPickedPositionCellInMatch', 'PlayerPickedRoleCell', 'PlayerBuyinGraphTableCell')
+
+
+@patch(GLOBAL, 'Buttons without a ground of their own stay light under the mouse: recruitment and top performers')
+def stay_lit_pages(ctx): return stay_lit(ctx, 'RecruitmentFocusDialogStaffCell', 'RecruitmentFocusDialogAreaCell', 'RecruitmentFocusMainDetails', 'TransferOfferTargetsClubCell', 'TopPerformers_4x2')

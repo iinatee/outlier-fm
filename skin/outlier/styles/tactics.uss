@@ -24,6 +24,14 @@
     --buttons-toggle-active-primary-hover: #86603F;
 }
 
+/* A button of FM's with no ground of its own (tactics.py, stay_lit), and All Matches and Next Match: FM's names for its colour under the
+   mouse. They were a slate next to the panel's own, so the light was only seen while it faded in (Nathan on 0.44) */
+.olr-stays-lit {
+    --buttons-toggle-active-base-hover: var(--olr-fill-20);
+    --theme-core-base-surface-base-hover: var(--olr-fill-20);
+    --colours-tactics-base-00: var(--olr-action-strong);
+}
+
 /* The arrow beside a player on the pitch, for the way his role goes: left in possession, right out of it. FM's are pink and teal, and
    teal is what the other side has here */
 .tactic_icons-player_role_movement-ip-colour.tactic_icons-player_role_movement-ip-colour.tactic_icons-player_role_movement-ip-colour {
