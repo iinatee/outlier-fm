@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: 16:9: the missing screens (NOT YET SEEN IN GAME)
+
+Nathan, 27 Dec 21:46: "Build the screens first"; 22:19: "Build all as drawn". Only the 16:9 build changes: the ten bundles built for 21:9, and every test drawing of the pages, are byte for byte those of 0.46.3.
+
+- **Pages made for 21:9 are made smaller, whole** (`PageScale.cs`, at least 0.75; letters stay at 11 where they fit): Home, Club, Competition, Recruitment, Feedback, opposition report, manager's page, Breaking News; over a match Opposition, Penalties and Tactics.
+- **Match page, half time, full time:** five columns, one at each side in place of two. The table has three figures and no role; beside the Formation one of Passes, Shots and Heat map, chosen in its heading (`MatchGrid`, `Slim`).
+- **Page list:** a strip of icons 44 wide that opens over the page after 0.12 s of the mouse and closes 0.2 s after it leaves (`RailFold.cs`, `RailFoldRule.cs`, `skin/variants/16x9/styles/navigation.add.uss`). One bar along the top. The bar is drawn after the pages while the strip is there, so that the open list lies over them. A page is 1,649 wide, so FM's 20 columns of tiles fit.
+- **Last Match and Tactics** as at 21:9, narrower: Last Match's foot has three lines of words; the bar and the pitch's players on Tactics are Outlier's.
+- **Top Fixtures' cards** 221 (News) and 233 (Around The World) wide, seven whole ones.
+- **Still FM's at 16:9:** Set Piece Analysis; Team and Player Instructions, Set Pieces, Penalties, Opposition and the set-up of a tactic outside a match; the pop-up to pick a player; contract talks' wide offer; Staff Responsibilities.
+
 ## 27 Dec 2026: No window changes the page's name any more, and where a cup stands in full (NOT YET SEEN IN GAME)
 
 Seen in the 0.46.1 run: Preferences over the Premier League's page turned its name to "Competitions", and the notice after Proceed To Match ("Set Piece routines have not been set up for the match.") turned Team Selection's to "Arsenal". In its pictures and those of 0.46.0 there are more of the kind: a player's large graph gave "Squad" for the player's name, and Load Tactic and the choice of a role put the lit tab out.
