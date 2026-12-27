@@ -10,6 +10,7 @@ Nathan, 27 Dec 21:46: "Build the screens first"; 22:19: "Build all as drawn". On
 - **Match page, half time, full time:** five columns, one at each side in place of two. The table has three figures and no role; beside the Formation one of Passes, Shots and Heat map, chosen in its heading (`MatchGrid`, `Slim`).
 - **Page list:** a strip of icons 44 wide that opens over the page after 0.12 s of the mouse and closes 0.2 s after it leaves (`RailFold.cs`, `RailFoldRule.cs`, `skin/variants/16x9/styles/navigation.add.uss`). One bar along the top. The bar is drawn after the pages while the strip is there, so that the open list lies over them. A page is 1,649 wide, so FM's 20 columns of tiles fit.
 - **Last Match and Tactics** as at 21:9, narrower: Last Match's foot has three lines of words; the bar and the pitch's players on Tactics are Outlier's.
+- **The buttons the plugin's lists of instructions are filled with** are made at 16:9 too (`tactics.FIT_169`). With FM's own templates there the first match page would have closed the game; found by the build's own check before it went out.
 - **Top Fixtures' cards** 221 (News) and 233 (Around The World) wide, seven whole ones.
 - **Still FM's at 16:9:** Set Piece Analysis; Team and Player Instructions, Set Pieces, Penalties, Opposition and the set-up of a tactic outside a match; the pop-up to pick a player; contract talks' wide offer; Staff Responsibilities.
 

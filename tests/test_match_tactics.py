@@ -75,11 +75,16 @@ def test_the_match_modules_come_after_the_ones_they_build_on():
     assert all(m in NAMES or m == 'aspect169' or i < first for i, m in enumerate(ORDER))
 
 
-@pytest.mark.parametrize('name', ['matchinstructions'])
-def test_pages_laid_out_for_a_wide_screen_leave_fms_at_16_9(name):
-    class Ctx: aspect = '16:9'; env = None
-    mine = [fn for (_, _, fn), m in zip(engine.PATCHES, ORDER) if m == name]
-    assert mine and all(isinstance(fn(Ctx()), engine.Unused) for fn in mine)
+def test_the_card_of_every_instruction_leaves_fms_at_16_9_but_not_the_buttons_the_plugins_lists_are_filled_with():
+    """matchset.py's lists are there at both shapes. Filled with FM's own templates for telephones they close the game (no root for bindings)"""
+    class Ctx:
+        aspect = '16:9'; env = None; objs = {}
+    def left(fn):
+        try: return isinstance(fn(Ctx()), engine.Unused)
+        except Exception: return False                                        # it looks for FM's files: it is at work
+    mine = {name: left(fn) for (_, name, fn), m in zip(engine.PATCHES, ORDER) if m == 'matchinstructions'}
+    assert mine == {**{f'Instructions in a match: one of {n} choices next to each other': False for n in (2, 3, 4, 5)},
+                    'Instructions in a match: every choice of both sides on one card': True}
 
 
 @pytest.mark.parametrize('name', ['matchdata', 'matchtactics', 'matchset'])

@@ -93,8 +93,9 @@ AS_FM = ()
 
 
 # What is as at 21:9 on a screen of 1,680 units too, by the start of its patches' names (Nathan, 27 Dec 2026, "Build all as drawn": the bar over Team Shape and
-# the players on its pitch). The other pages and the player's card (PLAYER_WIDE is 1,690) are laid out for more and stay FM's there
-FIT_169 = 'Tactics: ', 'Tactics markers: ', 'Roles: '
+# the players on its pitch). The other pages and the player's card (PLAYER_WIDE is 1,690) are laid out for more and stay FM's there. The buttons of the
+# instructions in a match are at 16:9 too: the lists the plugin reads (matchset.py) are filled with them, and FM's templates there would close the game
+FIT_169 = 'Tactics: ', 'Tactics markers: ', 'Roles: ', 'Instructions in a match: one of '
 
 
 def wide(name, bundle=GAMEWORLD):
