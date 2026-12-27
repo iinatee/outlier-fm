@@ -60,32 +60,34 @@ def test_the_plugin_part_can_be_switched_off():
 
 # ---- Load Tactic at a club without tactics closed FM (0.45.0, 27 Dec 2026)
 def fms_load_window():
-    """the place a tactic is loaded into, as FM's window works it out: [target if ...]"""
-    return [(None, b'to -1 first')] + [(su.INTO_AS, su.into(way, su.GREATER, ((su.SECOND, turned),))) for way, turned in (('const.One', True), ('const.Two', False))]
+    return [(None, b'to -1 first')] + [(su.INTO_AS, su.into(way, ((su.SECOND, turned),))) for way, turned in (('const.One', True), ('const.Two', False))]
 
 
-def target(functions, slot, tactics):
-    """what the window ends up asking FM for, with that many tactics at the club"""
-    numbers = {'const.MinusOne': -1, 'const.Zero': 0, 'const.One': 1, 'const.Two': 2, 'slot': slot}
-    facts = {'tactic.HasTactic': tactics > 0, 'tactic.TacticSlot2Valid': tactics > 1}
-    at, steps = None, 0
-    for guid, given in functions:
-        if guid is None: at = -1; continue
-        for value in numbers:
-            for how, holds in ((su.GREATER, slot > -1), (su.AT_LEAST, slot >= -1)):
-                for n in (1, 2):
-                    for asked in itertools.product([(k, turned) for k in facts for turned in (True, False)], repeat=n):
-                        if given == su.into(value, how, asked) and holds and all(facts[k] != turned for k, turned in asked): at = numbers[value]; steps += 1
-    assert steps <= 1, 'two answers at once: which one stands would be chance'
+FACTS = ('tactic.HasTactic', 'tactic.TacticSlot2Valid')
+KNOWN = {su.into(value, asked): (at, asked) for value, at in (('const.Zero', 0), ('const.One', 1), ('const.Two', 2)) for n in (1, 2)
+         for asked in itertools.product([(k, turned) for k in FACTS for turned in (True, False)], repeat=n)}
+
+
+def target(functions, slot, tactics, order=('slot',) + FACTS):
+    """where the window ends up, with that many tactics at the club, when FM knows its values in this order: the worst case, in which a
+    setter does not wait for all of them, takes what is not known yet for false and runs again only when a value of its own comes in"""
+    true = {'slot': slot, 'tactic.HasTactic': tactics > 0, 'tactic.TacticSlot2Valid': tactics > 1}
+    now, at = {'slot': -1, **dict.fromkeys(FACTS, False)}, -1
+    for came in order:
+        now[came] = true[came]
+        for guid, given in functions:
+            if guid is None: continue
+            to, asked = KNOWN[given]
+            if came in ('slot', *(k for k, _ in asked)) and now['slot'] > -1 and all(now[k] != turned for k, turned in asked): at = to
     return at
 
 
 def test_a_first_tactic_is_never_loaded_over_one_that_is_not_there():
-    fms = fms_load_window(); assert target(fms, -1, 0) == -1 and target(fms, 0, 0) == 1       # as FM has it: over the one in use, or into the second place
+    fms = fms_load_window(); assert target(fms, 0, 0) == 1                                    # as FM has it: the second place, with the first one empty
     ours = su.first_place(fms)
-    assert [target(ours, slot, 0) for slot in (-1, 0)] == [0, 0]                              # none yet: the first place, however the window was opened
-    for tactics in (1, 2):                                                                    # with a tactic: as FM has it
-        for slot in (-1, 0): assert target(ours, slot, tactics) == target(fms, slot, tactics)
+    for order in itertools.permutations(('slot',) + FACTS):
+        assert [target(ours, 0, n, order) for n in (0, 1, 2)] == [0, 1, 2], order             # one more: the next place that is free
+        assert [target(ours, -1, n, order) for n in (0, 1, 2)] == [-1] * 3, order             # in place of the one in use: left to FM
 
 
 def test_another_window_of_fms_is_not_touched():

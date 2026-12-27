@@ -7,10 +7,10 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 Nathan on 0.45, Tactics > Create New Tactic in a new save: "Loading a tactic from this window causes a crash".
 
 - **Cause.** Outlier's Load Tactic button (in since 0.32) opened FM's window of saved tactics the way FM does for "in place of the tactic in use". Load then asks FM to replace the tactic at the number of the one in use. A club without tactics has none in use, and FM's own code reads its list of tactics at that number without a check. FM itself never offers Load to a club without tactics, so nothing but this button got there.
-- **Now** the window asks for the first place while the club has no tactic (`first_place`, one more of FM's own setters in `AddOnLoadBrowser`, and one condition more on the setter beside it). FM's code makes the place, stores the tactic and takes it into use. With a tactic at the club the window does what FM made it do.
+- **Now** the window asks for the first place while the club has no tactic (`first_place`, one more of FM's own setters in `AddOnLoadBrowser`, and one condition more on the two beside it). FM's code makes the place, stores the tactic and takes it into use. With a tactic at the club the window does what FM made it do, and a load in place of the tactic in use is untouched.
 - **The button adds and replaces nothing** (`adding`). While a second tactic was being made, Load Tactic would have put the loaded one in place of the one in use. It opens the window as FM's own Load does at that moment: as one more.
 - After a first tactic is loaded, FM stays on Create New Tactic, and Cancel appears in the strip and leads to the tactic (read in FM's code).
-- Checked without the game: `test_a_first_tactic_is_never_loaded_over_one_that_is_not_there` works out the place for every number of tactics. No plugin code, no hook, no style.
+- Checked without the game: `test_a_first_tactic_is_never_loaded_over_one_that_is_not_there` works out the place for every number of tactics and every order in which FM can come to know its values. No plugin code, no hook, no style.
 
 ## 27 Dec 2026: Page changes, Team Selection and the arrows after the 0.44 test (NOT YET SEEN IN GAME)
 

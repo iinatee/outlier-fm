@@ -317,22 +317,25 @@ def reword(p, holder, words):
 # right: at -1 FM looks up the tactic in use, which there is not, and closes (0.45.0, 27 Dec 2026), and place 1 leaves place 0 empty.
 LOADS, INTO_AS = 'AddOnLoadBrowser', '29008c9566a141d44aca016da7cfbe86'
 HAS, SECOND = 'tactic.HasTactic', 'tactic.TacticSlot2Valid'
-GREATER, AT_LEAST = 4, 3                               # FM's ComparisonOperator
+GREATER = 4                                            # FM's ComparisonOperator
 FACTS_T, LOGIC_T = b'SI.VisualScripting.StructListVisualArg`1[SI.Bindable.BooleanArg]', b'SI.VisualScripting.EnumVisualArg`1[SI.VisualScripting.VisibleFunctions+LogicOperator]'
 
 
-def into(value, how, facts):
-    """what FM's setter is given: targetslot becomes value while slot is (how) -1 and all the facts, (path, turned round), hold"""
-    return (b'\x08' + path_vf_arg(value) + path_vf_arg('targetslot') + arg(BOOL_T, b'\x00') + arg(ENUM_T, how.to_bytes(4, 'little')) + path_vf_arg('slot') + path_vf_arg('const.MinusOne')
+def into(value, facts):
+    """what FM's setter is given: targetslot becomes value while slot is more than -1 and all the facts, (path, turned round), hold"""
+    return (b'\x08' + path_vf_arg(value) + path_vf_arg('targetslot') + arg(BOOL_T, b'\x00') + arg(ENUM_T, GREATER.to_bytes(4, 'little')) + path_vf_arg('slot') + path_vf_arg('const.MinusOne')
             + arg(FACTS_T, bytes([len(facts)]) + b''.join(b'\x01' + vs(path.encode()) + bytes([turned]) for path, turned in facts)) + arg(LOGIC_T, bytes(4)))
 
 
 def first_place(given):
-    """the window's setters, (function, what it is given), with place 0 for a club without tactics. Each answer rules out the others"""
-    one = (INTO_AS, into('const.One', GREATER, ((SECOND, True),))); two = (INTO_AS, into('const.Two', GREATER, ((SECOND, False),)))
-    if given.count(one) != 1 or given.count(two) != 1: raise Unexpected('the place a tactic is loaded into')
-    out = [(INTO_AS, into('const.One', GREATER, ((SECOND, True), (HAS, False)))) if g == one else g for g in given]
-    out.insert(out.index(two) + 1, (INTO_AS, into('const.Zero', AT_LEAST, ((HAS, True),)))); return out
+    """the window's setters, (function, what it is given), with place 0 for a club without tactics, when one more is asked for. "In place of the
+    tactic in use" stays FM's. Each answer rules out the others and both of FM's ask for a tactic too, so the right one comes last
+    whichever value FM knows first"""
+    was = [(INTO_AS, into(v, ((SECOND, turned),))) for v, turned in (('const.One', True), ('const.Two', False))]
+    now = [(INTO_AS, into(v, ((SECOND, turned), (HAS, False)))) for v, turned in (('const.One', True), ('const.Two', False))]
+    if any(given.count(w) != 1 for w in was): raise Unexpected('the place a tactic is loaded into')
+    out = [now[was.index(g)] if g in was else g for g in given]
+    out.insert(out.index(now[0]), (INTO_AS, into('const.Zero', ((HAS, True),)))); return out
 
 
 @wide('Set-up: a first tactic is loaded into the first place')
