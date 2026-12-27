@@ -615,7 +615,7 @@ internal static partial class HomeSite
         r.Final = f.Settled = true; a.Version++;
         Whole(r);
         if (f.FmWeek && _page != null) { if (r == _next && _r != null) _r.F.FmWeek = true; Arrange(); }
-        if (_pages < 8) Note($"all in after {(now - r.From) * 1000:0} ms ({a.Count} asks; {f.Games.Count} matches, table {f.Table.Count}, {f.Leads.Count} leaders, week {r.Days.Count} days{(f.FmWeek ? " (FM's tile)" : "")}, wheel {f.Wheel.Count}, out {f.Us.Out.Count} and {f.Opp.Out.Count}; not answered: {a.Missing})");
+        if (_pages < 8) Note($"all in after {(now - r.From) * 1000:0} ms ({a.Count} asks; {f.Games.Count} matches, table {f.Table.Count}, {f.Leads.Count} leaders, week {r.Days.Count} days{(f.FmWeek ? " (FM's tile)" : "")}, wheel {f.Wheel.Count}, out {f.Us.Out.Count} and {f.Opp.Out.Count}, {r.Hurt.Count} injured, {r.Hurt.Count(x => x.Short != "")} with a time (\"{r.Hurt.FirstOrDefault(x => x.Short != "")?.Short}\"), {f.Leads.Count(l => l.Note != "")} of them leaders; not answered: {a.Missing})");
     }
 
     private static void Them(Reading r, TypedValue them, Game g)
@@ -776,7 +776,7 @@ internal static partial class HomeSite
             if (Most("KP", "Key passes") is { } kp) f.Leads.Add(kp);
             if (Most("CS", "Clean sheets") is { } cs) f.Leads.Add(cs);
         }
-        foreach (var l in f.Leads) l.Note = r.Hurt.FirstOrDefault(h => h.Name == l.P.Name && h.Short != "") is { } h ? $"Out {h.Short}" : "";
+        foreach (var l in f.Leads) l.Note = r.Hurt.FirstOrDefault(h => h.Name == l.P.Name) is { } h ? h.Short == "" ? "Injured" : $"Out {h.Short}" : "";
         Week(r);
         f.Made.Clear(); var scorers = r.Men.Where(m => m.Goals > 0).Select(m => m.P.Name).ToList();
         foreach (var m in r.Men.Where(m => m.P.Is && !double.IsNaN(m.Rating)).OrderByDescending(m => m.Goals).ThenByDescending(m => m.Rating).Take(2))
