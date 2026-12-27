@@ -156,6 +156,7 @@ internal static class Probe
         Run("hometurn", PHomeTurn, t);     // after 0.37, right after the fades: is Home in sight yet?
         Moves(t);
         Run("pagepicture", PPicture, t);   // after 0.39.1: taken when nothing moves
+        if (OpenWait.On) OpenWait.Tick(t);   // after 0.41.0
         Run("loader", PLoader, t);   // 0.10.18: the passing move while something loads
         Run("ltdiag", PLtDiag, t);
         Run("dump", PDump, t);
@@ -164,12 +165,13 @@ internal static class Probe
 
     private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(), BHover = t => Hover.Between(),
         BDay = t => MatchDay.Between(), BTip = t => Tip.Between(), BStart = t => StartScreen.Between(), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen(),
-        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between();
+        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BVeil = _ => PageVeil.Between(), BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between();
 
     // What moves whatever its page does: in every frame, a beat or not. A page that lies under a pop-up isn't looked at in each beat, and its tiles
     // stood still in every third frame for it.
     private static void Moves(float t)
     {
+        if (PageVeil.Moving) Run("pageveil", BVeil, t);      // before those that lay it
         if (PageStay.Moving) Run("pagestay", BStay, t);
         if (PagePicture.Moving) Run("pagepicture", BPicture, t);
         if (ClubView.Moving) Run("pages", BPages, t);
@@ -181,7 +183,7 @@ internal static class Probe
     }
 
     // Something is on its way that will be over in a moment
-    internal static bool Fading => Fade.Moving || HomeTurn.Moving || PageStay.Even || PagePicture.Even || ClubView.Moving || ContinueCard.Moving || TileRows.Moving || Hover.Moving || Tip.Moving || CardCancel.Moving
+    internal static bool Fading => Fade.Moving || PageVeil.Moving || PageStay.Even || PagePicture.Even || ClubView.Moving || ContinueCard.Moving || TileRows.Moving || Hover.Moving || Tip.Moving || CardCancel.Moving
         || PitchPlaces.Moving || MatchDay.Moving || MatchNow.Turning || MatchNow.Growing || MatchGround.Moving;
 
     // For the log: a movement that did not go evenly, and whose the long frame was. A frame's length is known in the next one

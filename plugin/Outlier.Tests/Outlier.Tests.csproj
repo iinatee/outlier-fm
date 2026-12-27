@@ -77,6 +77,7 @@
     <Compile Include="../Outlier/PageStayRule.cs" Link="Plugin/PageStayRule.cs" />
     <Compile Include="../Outlier/PagePictureRule.cs" Link="Plugin/PagePictureRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
+    <Compile Include="../Outlier/PageChange.cs" Link="Plugin/PageChange.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
     <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />

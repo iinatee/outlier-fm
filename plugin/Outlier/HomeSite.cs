@@ -105,7 +105,7 @@ internal static partial class HomeSite
     {
         if (element == null || !Wanted) return false;
         _held = _ours = false;
-        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, HomeTurn.Covers() || PagePicture.Covers ? 0.001f : 0.14f); }) is { } p) { _ours = true; Notice(p); }
+        if (Watch.Opened(element, el => { _shown = false; _held = Fade.Hold(el, Ready, HoldCap, HomeTurn.Covers() || Fade.Swift ? 0.001f : 0.14f); }) is { } p) { _ours = true; Notice(p); }
         return _held;
     }
     private static bool Ready() => _broken || _shown || (_ours ? _page == null && _found == null : !Watch.Waiting);

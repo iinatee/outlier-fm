@@ -88,6 +88,9 @@ internal sealed class PageReveal
         return _quiet >= QuietNoAnswer && Say("still");
     }
 
+    // After 0.41.0: shown with every ask of its own answered: what its tables don't have by now isn't coming
+    public bool Done => Why != "" && !Why.StartsWith("cap") && _idle > 0f;
+
     // For the next visit, once it is shown: the tables it was shown without. Below 0: that says nothing, FM was not done or nothing was filled
     public int Without(int pending) => Why.StartsWith("cap") || _full == 0 || pending > _base || _low < _base ? -1 : _tables - _full;
 

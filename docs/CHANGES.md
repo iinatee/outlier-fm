@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: One clean change from page to page (NOT YET SEEN IN GAME)
+
+Nathan on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when transitioning." and "There's no clean animation between screens."
+
+- **What flashed**, from his log and the code. The pictures of 0.41 worked: 56 times, there at once, the colours right. But a picture came in *over* the page that was left, so both were seen mixed for 80 ms; the bar along the top kept the old name and tabs until FM had closed that page, 0.1 to 0.5 s later; pressing another row while a picture was up uncovered the page before; Squad's table came, went for 0.1 s and came again; and a page without a picture, on a first visit and in Messages, was seen going while the next came.
+- **One change for all of them** (`PageChange`). The two pages are never seen together. The one that is left goes in one frame, its name and tabs with it, and the next one comes up out of the plain ground from 45 % to all of it in 0.14 s. That is over before FM's longest frame begins (0.1 s after the press or later), so nothing stands still half-way.
+- **Where the next page can't be there yet**, a picture of what is on the screen covers FM's work: it dims in 0.07 s, stands still, and goes in the frame in which the next page is whole (`PagePictureRule.Hold`, `PagePicture.Takes`). FM takes off and puts on what it likes beneath it, the bar too. Where no picture can be had, the page itself does the same (`PageStay`, `HomeTurn`), and the ground lifts off the next one (`PageVeil`).
+- **The bar's part of a page is in its picture**: its name and tabs (`Rail.Strip`).
+- **First visits are up to 0.055 s sooner** (`OpenWait`, [Views] ShortWaits). FM waits 0.1 s for parts of a page that never answer, on most pages, with nothing done meanwhile. It has a number of its own for that wait (`UISectionTracking.TimeoutScale`), which is 0.45 while a page opens and FM's own again after it.
+- **Preferences opened and closed** no longer lets all pictures go. They go when something is saved there.
+- **A table that has its rows** isn't hidden again (`Fade.Late`).
+- Checked without the game: no new hooks; the change frame by frame on his own screenshots; tests that no frame shows two pages. Still FM's own: how long it takes to make a page the first time in a session, and Messages every time.
+
 ## 27 Dec 2026: FM's screens there at once, every one you have been on (NOT YET SEEN IN GAME)
 
 Nathan on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens.", of the side list "Better, but it only remembers the most recently used screen.", and a page that jumps or loses what was chosen as it opens.

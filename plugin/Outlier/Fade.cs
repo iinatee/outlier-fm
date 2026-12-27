@@ -31,6 +31,7 @@ internal static class Fade
         // 0.10.17: how far the fade is, by frames (a long one counts as PageReveal.Frame); a screen of FM's held until it is
         // filled; the held screen this element is in; Off: not on the screen yet since then
         public float T; public bool Begun;
+        public bool Later; public int Bare;      // after 0.41.0: a table still filling on a page that is shown; so many rows of a page's tables have no word in them
         public PageReveal Page; public Run Under; public float Off = -1f; public List<TableFill> Tables; public List<Func<bool>> Parts;
     }
 
@@ -155,9 +156,13 @@ internal static class Fade
         if (_floatNotes < 12 && Kinds[kind] == 1) { _floatNotes++; Out.Line($"fade: first floating {kind}"); }
     }
 
+    // After 0.41.0: a page that takes the place of another is there whole in one frame, and comes up out of the ground from there (PageVeil)
+    internal static bool Swift => PagePicture.Covers || PageStay.Moving || HomeTurn.Holds;
+
     private static void PanelPostfix(VisualElement element)
     {
         Beat.Wake();
+        OpenWait.Opened(element);        // after 0.41.0: FM has the page
         try { Rail.Opened(element); } catch { }   // 0.10.17: the page list, before the page's first layout
         try { MatchNow.Opened(element); MatchShape.Opened(element); MatchTool.Opened(element); } catch { }   // 0.20
         try { ContinueCard.Opened(element); } catch { }   // after 0.18: what FM opens while the game continues
@@ -178,7 +183,7 @@ internal static class Fade
         bool club = false;
         try { club = !proc && (MatchDay.Opened(element) || PressPage.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
-        try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, PagePicture.Covers ? 0.001f : 0.14f))) _panels++; } catch { }
+        try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, Swift ? 0.001f : 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
         try { Slots.Watch(element); } catch { }
         OwnCard(element);
@@ -364,6 +369,26 @@ internal static class Fade
         return 1f;
     }
 
+    // After 0.41.0: is this page there, all of it that makes a page? Not while it is held or fades itself, nor while a large part of it is out of sight still: Outlier's page
+    // in FM's (Targets, a club's page). A table that fills late comes in where it belongs, and isn't waited for
+    internal static bool There(VisualElement page)
+    {
+        if (page == null) return false;
+        float all = -1f;
+        foreach (var r in Runs)
+        {
+            if (r.Later) continue;
+            int up = 0; bool inside = false;
+            for (var a = r.El; a != null && up < 60 && !inside; a = a.hierarchy.parent, up++) inside = a.Pointer == page.Pointer;
+            if (!inside) continue;
+            if (up == 1) return false;
+            if (all < 0f) { var p = page.worldBound; all = p.width * p.height; }
+            var b = r.El.worldBound; float part = b.width * b.height;
+            if (float.IsNaN(part) || float.IsNaN(all) || part >= all * 0.3f) return false;
+        }
+        return true;
+    }
+
     // 0.12: a page of FM's that Outlier has parts on, held like every other screen (Page) and until done() says so too. Where
     // screens aren't held (Transitions or SmoothScreens off) it is held by the clock, cap seconds at most. False: nothing is.
     public static bool Whole(VisualElement el, Func<bool> done, float cap, float dur)
@@ -386,6 +411,7 @@ internal static class Fade
     private static int _pageNotes, _pagesShown, _pageCaps;
     private static float _pageHeld;
     private static readonly Dictionary<string, int> Shorts = new();      // by page: how many of its tables FM leaves rows of empty (PageReveal.Short)
+    private static readonly Dictionary<string, int> Bares = new();       // after 0.41.0: and how many rows of one, where most have words
 
     private static bool Page(VisualElement el, float dur)
     {
@@ -395,6 +421,7 @@ internal static class Fade
         if (Within(el) != null || !In(el, dur)) return false;
         var r = Runs[Runs.Count - 1];
         r.Page = new PageReveal(Flow.Calm) { Quick = el.name == "PortalMessagesTool", Short = el.name != null && Shorts.TryGetValue(el.name, out int few) ? few : 0 };
+        r.Bare = el.name != null && Bares.TryGetValue(el.name, out int bare) ? bare : 0;
         r.Tables = new List<TableFill>(); r.Parts = new List<Func<bool>>();
         Pages.Add(r);
         // FM binds a screen's tables before it announces the screen
@@ -467,38 +494,43 @@ internal static class Fade
             return now - r.Off < 1f;
         }
         r.Off = -1f;
-        int with = 0, full = 0, parts = 0;
+        int with = 0, full = 0, parts = 0, bare = 0; string least = "";
         long until = TableFill.Budget(0.4);
         foreach (var t in r.Tables)
         {
             if (!On(t.T) || !t.Count(until) || t.Rows == 0) continue;
             with++;
-            if (t.Whole && t.WithText >= t.Rows) full++;
+            if (t.Whole && (t.WithText >= t.Rows || t.WithText > 0 && t.WithText >= t.Rows - r.Bare)) full++;
+            if (t.Whole && t.WithText * 2 > t.Rows) bare = Math.Max(bare, t.Rows - t.WithText);
+            least = $", {t.WithText} of {t.Rows} rows";
         }
         foreach (var o in Runs) if (o.Under == r && (o.Ready != null || o.Settling)) parts++;
         foreach (var d in r.Parts) try { if (!d()) parts++; } catch { }
         if (!r.Page.Look(Beat.Delta, Flow.Active, Flow.Pending, with, full, parts, Flow.Known)) return true;
         _pagesShown++; _pageHeld += r.Page.Age;
         if (r.El.name is { } known && r.Page.Without(Flow.Pending) is >= 0 and var none) { if (Shorts.Count > 300) Shorts.Clear(); Shorts[known] = none; }
+        if (r.El.name is { } named && r.Page.Done && bare > 0) { if (Bares.Count > 300) Bares.Clear(); Bares[named] = bare; }
         if (r.Page.Why.StartsWith("cap")) _pageCaps++;
         if (_pageNotes++ < 60)
-            Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full; {(Flow.Known ? $"{r.Page.Open(Flow.Pending)} asks open, {r.Page.Asked} at most" : "FM's asks not followed")}"
+            Out.Line($"fade: #{r.El.name} shown whole {(now - r.Start) * 1000:0} ms after FM opened it ({r.Page.Age * 1000:0} ms of frames; {r.Page.Why}); {full} of {with} tables full{(with == 1 ? least : "")}; {(Flow.Known ? $"{r.Page.Open(Flow.Pending)} asks open, {r.Page.Asked} at most" : "FM's asks not followed")}"
                 + (parts > 0 ? $"; {parts} parts of Outlier's still open" : ""));
         return false;
     }
 
     // The screen is shown now: its tables still to come fade in as they fill, instead of row by row
+    // After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): but not one that has its words and nothing more to come. Squad has rows
+    // without a word at every visit: its table was seen, taken away in the next frame for 0.1 s, and faded in again
     private static void Late(Run r)
     {
         Pages.Remove(r);
+        bool done = r.Page.Done;
         foreach (var t in r.Tables)
         {
             var table = t;
-            if (t.Whole && t.Rows > 0 && t.WithText >= t.Rows || !On(t.T)) continue;
+            if (t.Whole && t.Rows > 0 && (t.WithText >= t.Rows || done && t.WithText > 0) || !On(t.T)) continue;
             var still = new Still();   // rows without a word in them are never full: then once nothing more comes
-            if (t.RowArea is { } area)
-                Hold(area, () => table.Count(TableFill.Budget(0.2)) && table.Whole && table.Rows > 0
-                    && (table.WithText >= table.Rows || still.Look(table.Rows * 1000L + table.WithText, Time.realtimeSinceStartup, 0.1f)), 0.5f, 0.12f);
+            if (t.RowArea is { } area && Hold(area, () => table.Count(TableFill.Budget(0.2)) && table.Whole && table.Rows > 0
+                    && (table.WithText >= table.Rows || still.Look(table.Rows * 1000L + table.WithText, Time.realtimeSinceStartup, 0.1f)), 0.5f, 0.12f)) Runs[Runs.Count - 1].Later = true;
         }
         r.Tables = null; r.Parts = null; r.Page = null;
     }
@@ -573,6 +605,7 @@ internal static class Fade
                 {
                     if (r.El.panel != null && Guards.HoldStep(r.Ready, now - r.Start, r.Cap)) continue;
                     r.Ready = null; r.Start = now;
+                    if (Swift && !FloatRuns.Contains(r.El.Pointer)) r.Dur = 0.001f;
                 }
                 if (r.Settling)
                 {

@@ -175,6 +175,7 @@ internal static class Rail
         {
             if (!Rows.TryGetValue(a.Pointer, out var row)) continue;
             if (Marks.Busy || !row.Of.CanSubmit || !row.Of.enabledInHierarchy) return;
+            _left = _over; Tip.Drop(); Watch("the press");  // after 0.41.0: what it says is over with the press, and isn't to be in the picture of the page that is left
             PrefReturn.Pressed(); PageStay.Pressed(); HomeTurn.Pressed(row.Button); PagePicture.Press(row.Button);
             row.Of.Submit();
             e.StopImmediatePropagation();
@@ -204,6 +205,19 @@ internal static class Rail
             return new Rect(left, top, all.xMax - left, all.yMax - top);
         }
     }
+    // The bar's part that belongs to the page: from its name to Search, down to the foot of the club's strip
+    internal static Rect Strip
+    {
+        get
+        {
+            if (_bar?.panel == null || _holder?.panel == null) return default;
+            var name = _bar.Q(null, "main-nav-secondary-bar"); var end = _bar.Q("RightAlignedContainer", (string)null);
+            if (name == null || name.hierarchy.childCount == 0 || end == null) return default;
+            float top = _holder.worldBound.y, left = name.hierarchy[0].worldBound.x, right = end.worldBound.x;
+            return right - left > 100f ? new Rect(left, top, right - left, BarH) : default;
+        }
+    }
+    internal static bool MouseOnStrip { get { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); return Strip.Contains(new Vector2(at.x, at.y)); } }
     internal static bool MouseIn
     {
         get { if (!_on || _rail?.panel == null) return false; var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); return _rail.worldBound.Contains(new Vector2(at.x, at.y)); }

@@ -99,6 +99,7 @@ internal static class PrefPage
 
     private static void Confirmed()
     {
+        PagePicture.Saved();                                               // FM's own settings are saved by this button too
         if (_do is { } what) { _do = null; Do(what); }                     // picked in this very frame
         if (!PrefHold.On) return;
         try { PrefHold.Keep(Settings.Once); Note("saved with Confirm"); } catch (Exception e) { Note("not saved to outlier.cfg: " + Settings.FirstLine(e.Message)); }

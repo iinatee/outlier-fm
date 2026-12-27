@@ -74,6 +74,9 @@ internal static class PageShot
         return fm;
     }
 
+    // Another part of the screen, made as those are
+    internal static void Also(RenderTexture screen, (int X, int Y, int W, int H) d, RenderTexture of) => Copy(screen, d, of);
+
     // With a picture up, whole and in front: does FM's screen look as it did? was: from Take. False: the pictures made so far are no good
     internal static bool Shown(RenderTexture screen, (int X, int Y, int W, int H) d, byte[] was)
     {

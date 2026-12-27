@@ -91,6 +91,8 @@ internal static class Tip
     internal static void Gone(VisualElement el) { if (el != null && Targets.Remove(el.Pointer)) _gen++; }
     // what a tip says has changed without the mouse moving
     internal static void Again() => _gen++;
+    // and what is up is gone in this frame, not at the next look
+    internal static void Drop() { _gen++; try { if (Up) Hide(); } catch { } }
 
     // Pizza geometry shared by every Outlier pizza: slice i spans start + i*step .. start + (i+1)*step degrees,
     // clockwise from the right in UI space (y down), between radii r0 and R.

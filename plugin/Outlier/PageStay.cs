@@ -19,6 +19,9 @@ namespace Outlier;
 //  * FM takes a page off with PanelManager.PanelClosed (the next one is in the same layer) or Panel.Hide (it is in a lower one), and asks again in every
 //    frame until it has: it is told later. FM lets nothing be clicked while a page is closing; that is lifted at once, as it was when the page went at once.
 //  * What lies under the page is out of sight as long as the page is half seen.
+// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "There's no clean animation between screens."): the two pages are never seen together any more (PageChange), and the next one
+// is waited for until its large parts are there too, Outlier's among them: Targets and Scouting were an empty frame for 0.05 to 0.13 s. Where a picture of what is on the
+// screen can be had, that is what stays (PagePicture.Takes), and FM closes its page as it always did; this is the way without one.
 // Not in a match or around one, not while the game continues, not for Preferences and the talks, not for Home under a page (HomeTurn has that), and not
 // between two pages of the same kind: Outlier's parts of a page are looked for by its name. Whatever fails, FM goes on as without this.
 // [Views] PageStays. Log: "pagestay:".
@@ -81,7 +84,8 @@ internal static class PageStay
 
     private static void Coming(Panel next, VisualElement layer)
     {
-        if (layer.name == "Report" || Resting || Other(next.name) || !Layers(layer)) { Let(); return; }
+        if (Resting || Other(next.name)) { PagePicture.Strange(); Let(); return; }
+        if (PagePicture.Takes(next, false) || layer.name == "Report" || !Layers(layer)) { Let(); return; }
         // what is seen now: the uppermost page that isn't out of sight itself
         VisualElement top = null; float seen = 0f; bool main = false;
         for (int i = (_report?.hierarchy.childCount ?? 0) - 1; i >= 0; i--) if (_report.hierarchy[i] is { } e && ClubStage.Showing(e) && Seen(e) > 0f) { Let(); return; }
@@ -96,7 +100,7 @@ internal static class PageStay
             }
         if (main && _menu.style.opacity is { keyword: StyleKeyword.Undefined, value: 0f }) top = null;      // Beneath has it out of sight
         bool above = !main && layer.name == "MenuBody", closes = above || !main || layer.name == "MenuBody";
-        if (top == null || Other(top.name) || top.name == next.name || above && next.name == Home && HomeTurn.On) { Let(); return; }
+        if (top == null || Other(top.name) || PagePicture.Takes(next, true) || top.name == next.name || above && next.name == Home && HomeTurn.On) { Let(); return; }
         bool same = _page != null && top.Pointer == _at;
         if (!same)
         {
@@ -189,7 +193,7 @@ internal static class PageStay
     internal static bool Moving => _page != null;
     internal static bool Has(VisualElement page) => _page != null && page != null && page.Pointer == _at;
     // a movement that is to go evenly, for the log: not while FM makes the page
-    internal static bool Even => _page != null && (_whole > 0f || Rule.At == PageStayRule.Is.Comes);
+    internal static bool Even => _page != null && Rule.At == PageStayRule.Is.Comes;
     // Beneath: this page is on its way out, and the main screen under it is the one that is coming
     internal static bool Leaves(VisualElement page) => _page != null && _above && page != null && page.Pointer == _at;
 
@@ -210,9 +214,11 @@ internal static class PageStay
     {
         if (_page.panel == null) { Told(); Back(); return; }          // FM has taken it
         _off = _next?.panel == null ? _off + step : 0f;                // it may be announced a moment before it is on
-        float next = _shown ? Fade.Seen(_next) : -1f;
+        float next = _shown ? Fade.There(_next) ? 1f : 0f : -1f;
         if (next > 0f && _whole <= 0f) { _whole = Time.realtimeSinceStartup; if (Rule.Closes) Free(); }
+        bool swapped = Rule.Swapped;
         Rule.Look(step, next, _off > 0.1f, Display.Pace);
+        if (Rule.Swapped && !swapped) PageVeil.Lift();
         if (Rule.At == PageStayRule.Is.Off) { Told(); Back(); return; }
         _page.style.opacity = Rule.Alpha;
         if (Rule.At == PageStayRule.Is.Goes) Bare();

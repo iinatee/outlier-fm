@@ -23,6 +23,8 @@ namespace Outlier;
 // Tactics, Training and Recruitment, which stay open under other pages as Home does. In his log FM made Tactics anew three times out of four while it stood under the
 // Data Hub or Squad, 0.37 to 0.55 s each. Only for their own rows in the list: a link may open one to show something of its own. And whichever main screen a page is
 // closed over (Back), the page fades away over it, where it went in one frame.
+// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): the page doesn't fade away any more. It is gone in the frame in which
+// the main screen is whole, and that one comes up out of the ground (PageVeil).
 // Not in a match, not for Preferences (PrefReturn), not for the screens around a match. Whatever fails, FM goes on as without this.
 // [Views] HomeStays. Log: "hometurn:".
 internal static class HomeTurn
@@ -36,7 +38,7 @@ internal static class HomeTurn
         new("PortalButton", Home, "2d1049f4571df444eb050b39a5b8aaec", 989379584), new("ClubTacticsButton", "TacticalPlannerTool", "a69d2d19d0ea8054b82d191ecfea01be", 195478016),
         new("TrainingButton", "TrainingScreen", "ceb0e5333c8c69c448f04279129fdb38", 305880064), new("RecruitmentButton", "RecruitmentScreen", "fba8a55c175acc34d9b0eb9ea1eb6671", 445212160),
     };
-    // and those a page closed over them fades away from
+    // and those a page closed over them makes way for
     private static readonly string[] Under = { Home, "TacticalPlannerTool", "TrainingScreen", "RecruitmentScreen", "ClubScreen", "SquadScreen", "NationScreen" };
     // not the page of a match or one of the talks around it, which FM closes to go on
     private static readonly string[] Others = { "Match", "Preferences", "Press", "Talk", "Interview", "Loading", "Highlights" };
@@ -61,7 +63,7 @@ internal static class HomeTurn
         h.Patch(AccessTools.Method(typeof(PanelManager), nameof(PanelManager.OnOpenPanelEvent), new[] { typeof(OpenPanelEvent) }), prefix: new HarmonyMethod(typeof(HomeTurn), nameof(Asked)));
         h.Patch(AccessTools.Method(typeof(Panel), nameof(Panel.Hide), new[] { typeof(Panel.HideTransition), typeof(Panel.TransitionCompleteCallback) }), prefix: new HarmonyMethod(typeof(HomeTurn), nameof(Hides)));
         _on = true;
-        Out.Line("hometurn: Home and the other main screens stay open under other pages, which fade away over them");
+        Out.Line("hometurn: Home and the other main screens stay open under other pages, which give way to them");
     }
 
     private static void Note(string s) { if (_notes++ < 60) Out.Line("hometurn: " + s); }
@@ -95,6 +97,7 @@ internal static class HomeTurn
         if (__0 == null) return;
         if (!_broken) Keeps(__0);
         PagePicture.Asked(__0);          // after 0.40: every page FM is asked for comes by here
+        if (__0.RebindMethod != RebindMethod.MaintainPanel && !PagePicture.Shows) OpenWait.Begin();
     }
 
     private static void Keeps(OpenPanelEvent __0)
@@ -130,11 +133,11 @@ internal static class HomeTurn
         name = ""; return null;
     }
     // Nothing of it is still to come
-    private static bool Whole(VisualElement main) => (_main != Home || HomeSite.There) && ClubStage.Showing(main) && !Fade.Under(main);
+    private static bool Whole(VisualElement main) => (_main != Home || HomeSite.There) && ClubStage.Showing(main) && Fade.There(main);
 
     // ---- the page over it gives way --------------------------------------------------------------------------------------------------------
 
-    // May this page fade away over Home?
+    // May this page give way to Home?
     private static bool Fits(VisualElement page)
     {
         if (page?.hierarchy.parent is not { name: "ReportBody" } layer) return false;
@@ -179,6 +182,8 @@ internal static class HomeTurn
             _main = name;
             var o = __instance.style.opacity;
             float seen = o.keyword == StyleKeyword.Null ? 1f : o.keyword == StyleKeyword.Undefined && Fade.Has(__instance) ? o.value : 0f;
+            bool tells = now - _asked > 1f && ClubStage.Showing(main) && (name != Home || HomeSite.There);
+            if (PagePicture.Main(main)) { Beneath.Bare(); if (tells) Told(main); return true; }      // a picture of what was on the screen lies over it
             if (seen < 0.05f) return true;                       // it was never seen, or something else looks after it
             Fade.Cancel(__instance);
             _page = __instance; _at = __instance.Pointer; _since = _last = now; _asks = 0;
@@ -186,8 +191,9 @@ internal static class HomeTurn
             Rule.Begin(seen);
             Beneath.Bare();
             Beat.Wake();
-            if (now - _asked > 1f && ClubStage.Showing(main) && (name != Home || HomeSite.There)) Told(main);
-            return false;
+            if (tells) Told(main);
+            Look(0f, true, Whole(main));                         // where it stands, it is there now
+            return !Rule.Keeps;
         }
         catch (Exception x) { Fail(x); return true; }
     }
@@ -220,22 +226,30 @@ internal static class HomeTurn
         catch (Exception x) { Fail(x); }
     }
 
-    internal static bool Moving => _page != null && Rule.At == HomeTurnRule.Is.Fades;
+    // It is looked after in every frame, not only in the beats
+    internal static bool Moving => _page != null;
 
     private static void Step(float dt, float now)
     {
         if (_page.panel == null) { Done(now); return; }          // FM has taken it
         bool waits = Rule.At == HomeTurnRule.Is.Waits;
         var main = waits ? Beneath.Main(_main, true) : null;
-        Rule.Look(dt, !waits || main != null && !Beneath.Covered, waits && main != null && Whole(main), Fade.Enabled ? Display.Pace : 0f);
-        if (Rule.Keeps || Rule.At == HomeTurnRule.Is.Goes) _page.style.opacity = Rule.Alpha;
+        Look(dt, !waits || main != null && !Beneath.Covered, waits && main != null && Whole(main));
         if (Rule.Keeps) _last = now;
         if (Rule.Stuck) { Note($"FM left #{_page.name} where it was: given back"); Back(); }
     }
 
+    private static void Look(float dt, bool home, bool whole)
+    {
+        bool swapped = Rule.Swapped;
+        Rule.Look(dt, home, whole);
+        _page.style.opacity = Rule.Alpha;
+        if (Rule.Swapped && !swapped) PageVeil.Lift();
+    }
+
     private static void Done(float now)
     {
-        Note($"#{_page.name} gave way to {Said(_main)}: {(Rule.Waited > 0.001f ? $"kept {Rule.Waited * 1000:0} ms until it was whole, " : "")}faded in {Rule.Faded * 1000:0} ms and {Rule.Frames} frames, off {(now - _last) * 1000:0} ms later"
+        Note($"#{_page.name} gave way to {Said(_main)}: {(Rule.Waited > 0.001f ? $"kept {Rule.Waited * 1000:0} ms until it was whole" : "at once")}, off {(now - _last) * 1000:0} ms later"
             + (_since - _asked < 1f ? $"; {(now - _asked) * 1000:0} ms after it was asked for{(_kept ? "" : ", made anew")}" : "") + (Rule.Why == "" ? "" : $" ({Rule.Why})"));
         Back();
     }
