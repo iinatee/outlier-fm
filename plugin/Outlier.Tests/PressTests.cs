@@ -43,6 +43,35 @@ public class PressTests
         string next = Words(p, "next"); Assert.Contains("Home, in 3 days", next); Assert.Contains("9th", next); Assert.Contains("at Volendam|2 - 2|Result today", next); Assert.Contains("Feyenoord", next);
     }
 
+    // Newcastle 0 - 3 Arsenal on 21 November, played with Instant Result (run of 27 Dec 2026 on 0.46.1): the page had Arsenal 2 - 0 Hull City of 7 November, and 0 - 1 among the results
+    private static Named T(string n) => new() { Name = n, Raw = n };
+    private static PressFacts Newcastle(string home, string away, string score, string day)
+    {
+        var f = new PressFacts { Score = score, Day = day, Today = "21/11/2026", Us = T("Arsenal") }; f.Home.Team = T(home); f.Away.Team = T(away);
+        var g = new PressGame { Home = T("Newcastle"), Away = T("Arsenal"), HomeN = 0, AwayN = 1 }; g.Result.Raw = "\x02" + "0 - 1"; foreach (string who in new[] { "A", "B", "C" }) g.AwayBy.Add(new PressEvent { Who = who, When = "9", Kind = 0 }); f.Games.Add(g);
+        var s = new PressStory { One = 0, Two = 3, Day = "21/11/2026" }; s.S.Title = "Arsenal win"; s.S.One = T("Newcastle"); s.S.Two = T("Arsenal"); f.Stories.Add(s); return f;
+    }
+
+    [Fact]
+    public void TheMatchBeforeIsNotTakenForTheOneJustPlayed()
+    {
+        var f = Newcastle("Arsenal", "Hull City", "2 - 0", "7/11/2026"); Assert.False(PressRule.OfToday(f, 9)); Assert.True(PressRule.Ours(f.Games[0], f));
+        Game G(string day, string one, string two) => new() { Day = day, One = T(one), Two = T(two) };
+        Assert.True(PressRule.Ours(G("21/11/2026", "Newcastle", "Arsenal"), f)); Assert.False(PressRule.Ours(G("7/11/2026", "Arsenal", "Hull City"), f)); Assert.False(PressRule.Ours(G("21/11/2026", "Everton", "Fulham"), f)); Assert.False(PressRule.Ours(G("", "Newcastle", "Arsenal"), f));
+        f.Day = "21/11/2026"; Assert.True(PressRule.OfToday(f, 0)); f.Day = ""; Assert.Null(PressRule.OfToday(f, 0.5f)); Assert.True(PressRule.OfToday(f, 2));
+    }
+
+    [Fact]
+    public void AScoreFromBeforeTheEndGivesWayToTheResult()
+    {
+        var f = Newcastle("Newcastle", "Arsenal", "0 - 1", "21/11/2026"); Assert.Contains("more scorers", PressRule.Doubt(f)); PressRule.Raise(f, true); Assert.Equal("0 - 3", f.Score); Assert.Equal((0, 3), (f.Games[0].HomeN, f.Games[0].AwayN)); Assert.Equal("", PressRule.Doubt(f));
+        // known at full time: that stays; a meeting of another day says nothing; and never fewer goals
+        f = Newcastle("Newcastle", "Arsenal", "1 - 3", "21/11/2026"); PressRule.Raise(f, false); Assert.Equal("1 - 3", f.Score); PressRule.Raise(f, true); Assert.Equal("1 - 3", f.Score); Assert.Contains("among the results", PressRule.Doubt(f));
+        f = Newcastle("Newcastle", "Arsenal", "0 - 1", "21/11/2026"); f.Stories[0].Day = "3/1/2026"; PressRule.Raise(f, true); Assert.Equal("0 - 1", f.Score);
+        f = Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026"); f.Games[0].AwayN = 3; f.Games[0].Result.Raw = "0 - 3"; Assert.Contains("without a link", PressRule.Doubt(f));
+        var g = Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026"); Assert.NotEqual(PressRule.Says(f), PressRule.Says(g)); Assert.Equal(PressRule.Says(g), PressRule.Says(Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026")));
+    }
+
     [Fact]
     public void EveryPressOfFmsPageIsThere()
     {

@@ -14,7 +14,7 @@ namespace Outlier;
 internal sealed class PressStory
 {
     public CompStory S = new(); public Named Club = new() { Kind = 1 };          // S: title, age and what its picture is made of
-    public string Body = "", Tag = ""; public double One = double.NaN, Two = double.NaN;
+    public string Body = "", Tag = "", Day = ""; public double One = double.NaN, Two = double.NaN;
     public bool Is => S.Title != "";
 }
 
@@ -23,6 +23,7 @@ internal sealed class PressEvent { public string Who = "", When = ""; public int
 internal sealed class PressGame
 {
     public Named Home = new(), Away = new(); public double HomeN = double.NaN, AwayN = double.NaN; public string Time = "", Group = "", Agg = "";      // Agg: both legs of a tie added up
+    public object Row;                           // FM's value for the match
     public Named Result = new();                 // the score as FM links it to its match
     public readonly List<PressEvent> HomeBy = new(), AwayBy = new();
     public bool Played => !double.IsNaN(HomeN) && !double.IsNaN(AwayN) && HomeN >= 0 && AwayN >= 0;
@@ -30,7 +31,7 @@ internal sealed class PressGame
 
 internal sealed class PressFacts
 {
-    public HomeSide Home = new(), Away = new(); public string Score = "", Pens = "", Day = "";
+    public HomeSide Home = new(), Away = new(); public string Score = "", Pens = "", Day = "", Today = "";      // Day: of the match; Today: the game's
     public Named Comp = new() { Kind = 2 }, Us = new();
     public PressStory Lead = new(); public readonly List<PressStory> Stories = new();
     public readonly List<PressGame> Games = new();
@@ -74,6 +75,42 @@ internal static class PressRule
         return null;
     }
     private static (int A, int B)? Figures(string s) { var p = s.Split('\u2013', '-'); return p.Length == 2 && int.TryParse(p[0].Trim(), out int a) && int.TryParse(p[1].Trim(), out int b) ? (a, b) : null; }
+
+    // Whether the match FM gives is the one just played: true, false, or null as long as that can't be told. Where FM never says a date, it is taken for it
+    internal static bool? OfToday(PressFacts f, float waited)
+    {
+        int day = ClubRead.DayNumber(f.Day), today = ClubRead.DayNumber(f.Today); if (day > 0 && today > 0) return day == today; return waited > 1.2f ? true : null;
+    }
+    internal static bool Ours(PressGame g, PressFacts f) => g.Home.Is && g.Away.Is && (Same(g.Home, f.Us) || Same(g.Away, f.Us));
+    internal static bool Ours(Game g, PressFacts f) => g is { One: { Is: true }, Two: { Is: true } } && ClubRead.DayNumber(g.Day) is > 0 and var d && d == ClubRead.DayNumber(f.Today) && (Same(g.One, f.Us) || Same(g.Two, f.Us));
+
+    // FM's scores can be from the minute Instant Result was pressed in, while its news has the result: goals only get more, so the higher of the two is the later.
+    // lead: the match's own score too (not where it is known from full time)
+    internal static void Raise(PressFacts f, bool lead)
+    {
+        var told = f.Stories.Prepend(f.Lead).Where(s => s.One >= 0 && s.Two >= 0 && s.S.One.Is && s.S.Two.Is && (s.Day == "" || f.Today == "" || ClubRead.DayNumber(s.Day) == ClubRead.DayNumber(f.Today))).ToList();
+        foreach (var g in f.Games.Where(g => g.Played)) foreach (var s in told) if (Same(s.S.One, g.Home) && Same(s.S.Two, g.Away) && s.One + s.Two > g.HomeN + g.AwayN) (g.HomeN, g.AwayN) = (s.One, s.Two);
+        if (!lead || Figures(f.Score) is not { } n) return; double a = n.A, b = n.B;
+        foreach (var s in told) if (Same(s.S.One, f.Home.Team) && Same(s.S.Two, f.Away.Team) && s.One + s.Two > a + b) (a, b) = (s.One, s.Two);
+        foreach (var g in f.Games) if (g.Played && Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team) && g.HomeN + g.AwayN > a + b) (a, b) = (g.HomeN, g.AwayN);
+        if (a + b > n.A + n.B) f.Score = BreakRule.Score(a, b);
+    }
+
+    // Why the day may not be as it ended: FM links a score to its match once it is over, and says who scored. "": nothing against it
+    internal static string Doubt(PressFacts f)
+    {
+        int open = f.Games.Count(g => g.Played && g.Result.Raw != "" && g.Result.Raw?.IndexOf('\x02') < 0); if (open > 0) return $"{open} of {f.Games.Count} matches of the day without a link to them";
+        int Goals(PressGame g) => g.HomeBy.Concat(g.AwayBy).Count(e => e.Who != "" && e.Kind >= 0 && LastMatchPlan.Ended(e.Kind));
+        int more = f.Games.Count(g => g.Played && Goals(g) > g.HomeN + g.AwayN); if (more > 0) return $"{more} matches with more scorers than goals";
+        var own = f.Games.Find(g => Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team)); return own is { Played: true } && Figures(f.Score) is { } s && (s.A != own.HomeN || s.B != own.AwayN) ? $"the match is {f.Score}, among the results {own.HomeN:0} - {own.AwayN:0}" : "";
+    }
+
+    // All that is on the page and can change when it is read again
+    internal static string Says(PressFacts f) => string.Join("\n", new[] { f.Home.Team.Name, f.Away.Team.Name, f.Score, f.Pens, f.Day, f.Comp.Name, f.Lead.S.Title, f.Lead.Body, f.Next == null ? "" : $"{f.Next.Day} {f.Next.One?.Name} {f.Next.Two?.Name}" }
+        .Concat(f.Stories.Select(s => $"{s.S.Title} {s.One} {s.Two}")).Concat(f.Games.Select(Line)).Concat(f.Table.Select(r => $"{r.Pos} {r.Team.Name} {r.Played} {r.Diff} {r.Points}")).Concat(f.Players.SelectMany(l => l.Rows.Select(q => $"{l.Title} {q.Who.Name} {q.Value}"))));
+    private static string Line(PressGame g) => $"{g.Home.Name} {g.HomeN} {g.AwayN} {g.Away.Name} {g.Agg} {g.Result.Raw?.IndexOf('\x02') >= 0} {string.Join(",", g.HomeBy.Concat(g.AwayBy).Select(e => $"{e.Who} {e.When} {e.Kind}"))}";
+    // For the log
+    internal static string Changed(PressFacts was, PressFacts now) => $"score {was.Score} {(was.Score == now.Score ? "as before" : "is now " + now.Score)}, {now.Games.Count(g => !was.Games.Exists(q => Line(q) == Line(g)))} of {now.Games.Count} matches changed, table {(now.Table.Select(r => r.Points).SequenceEqual(was.Table.Select(r => r.Points)) ? "as before" : "changed")}";
 
     internal static CompRow Ours(PressFacts f) => f.Table.Find(r => Same(r.Team, f.Us));
     internal static List<CompRow> Ranked(PressFacts f) => f.Table.Where(r => r.Team.Is).OrderBy(r => r.Pos <= 0 ? 999 : r.Pos).ToList();
