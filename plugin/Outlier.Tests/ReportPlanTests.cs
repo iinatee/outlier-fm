@@ -118,6 +118,7 @@ public class ReportPlanTests
         var none = new List<Absent>(); ReportPlan.Add(none, hurt); Assert.Equal(new[] { "William Saliba", "Ben White" }, none.Select(a => a.Name));
         var news = new List<Absent> { new() { Name = "Saliba", State = 2, Why = "Doubt" } }; ReportPlan.Add(news, hurt);
         Assert.Equal(new[] { "Saliba", "Ben White" }, news.Select(a => a.Name));
+        var many = new List<Absent> { ReportPlan.Read("2 Players Injured", "William Saliba, Ben White") }; ReportPlan.Add(many, hurt); Assert.Single(many);
     }
 
     [Fact]

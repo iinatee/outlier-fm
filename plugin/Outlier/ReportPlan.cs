@@ -229,10 +229,10 @@ internal static class ReportPlan
     // FM's line where it has none, "No team news": it stood on Home behind a red cross as if it were a player (0.46.1)
     private static readonly Regex Nothing = new(@"^no\s+(?:team\s+)?news\b[^()]*$", RegexOptions.IgnoreCase);
     // The injured whom the team news leaves out: FM's news for a match is silent about one who may be back for it, and the Continue panel lists them.
-    // The news may have a shorter name than the list
+    // The news may have a shorter name than the list, or several players on one line with their names in its hint ("3 Players Injured")
     internal static void Add(List<Absent> news, IEnumerable<Absent> hurt)
     {
-        foreach (var h in hurt) if (h.Name != "" && !news.Any(n => n.Name == h.Name || h.Name.EndsWith(" " + n.Name, StringComparison.Ordinal) || n.Name.EndsWith(" " + h.Name, StringComparison.Ordinal))) news.Add(h);
+        foreach (var h in hurt) if (h.Name != "" && !news.Any(n => n.Name == h.Name || h.Name.EndsWith(" " + n.Name, StringComparison.Ordinal) || n.Name.EndsWith(" " + h.Name, StringComparison.Ordinal) || n.State == 0 && n.More.Contains(h.Name, StringComparison.Ordinal))) news.Add(h);
     }
     internal static Absent Read(string text, string hint)
     {
