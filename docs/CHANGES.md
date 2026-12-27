@@ -50,6 +50,15 @@ Seen in the run of 0.45.1. Nathan: "Obviously if you notice any other issues, pl
 - Cause of the first three: the drawings had been tried with short made-up words ("Fired up"). They are tried with FM's own now (`MatchDays.Heard`, `Wordy`), and those showed the faults before the change.
 - No hook, no style. Checked without the game: `MatchDayPlanTests`, `test_every_heading_is_whole`.
 
+## 27 Dec 2026: Home is of the day a holiday ends on (NOT YET SEEN IN GAME)
+
+The runner on 0.46.1: after a holiday of seven days Home stood on the Tuesday of it until it was left and opened again.
+
+- **Cause.** That the game goes on was told once, as FM's Continue card came up. Home waits 20 s at most for the card to go, so on a long holiday it was read in the middle of it and never again.
+- **The game's own date is kept in sight now** (`DateRule`, `DayWatch`; asked for every 5 s and as the card goes). Home read on another date is read again once the date has stood still for a second, or for five with FM's card still up.
+- **Days that go by without FM's card** have every part told once more, not only Home.
+- Log: "home: it was read on another day", "daywatch:". Checked without the game: `DateRuleTests`.
+
 ## 27 Dec 2026: Nothing of the last save after loading another (NOT YET SEEN IN GAME)
 
 Nathan on 0.45.1, an Arsenal save loaded 11 s after a match with Roda: "Some serious oddities here." (the Continue panel showed Roda's week) and "Also odd?" (Home fell back to FM's own page).
