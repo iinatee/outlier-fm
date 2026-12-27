@@ -55,7 +55,7 @@ internal static class ClubHistory
     private static bool _broken, _held, _shown, _ownStale, _ours, _told;
     private static VisualElement _found, _left, _list;
     private static readonly List<object> ListKeep = new();
-    private static float _openedAt, _goneAt = -1f, _look;
+    private static float _openedAt, _goneAt = -1f, _look, _sizeAt;
     private static int _notes, _pages, _making, _aheadNotes;
 
     private static void Note(string s) { if (_notes++ < 24) Out.Line("clubhistory: " + s); }
@@ -209,13 +209,18 @@ internal static class ClubHistory
             var club = Fm.Rewrap(Fm.Context(Stage.Card, "teamcontainer", out _));
             if (club?.Get() != null && (club = ClubOf(club, now)) == null) _look = now + 0.03f;
             if (club?.Get() != null && _r != null && !Same(club, _r.Club)) { Stage.Return(); Begin(club, now); }
-            if (!Stage.Away && ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
+        }
+        if (_r == null) return;
+        // as ClubPage.Live
+        if (!Stage.Away && (!_shown || now >= _sizeAt))
+        {
+            _sizeAt = now + 0.1f;
+            if (ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
             {
-                if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}: FM's shown"); return; }
+                if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown"); return; }
                 Stage.W = w; Stage.H = h; _r.Built = -1; CloseList();
             }
         }
-        if (_r == null) return;
         Again(_r, now);
         Step(_r, now, !_r.Complete);
         if (_r.Complete && _r.Void) { LeaveToFm($"FM said nothing about this club: its page shown (not answered: {_r.A.Missing})"); return; }

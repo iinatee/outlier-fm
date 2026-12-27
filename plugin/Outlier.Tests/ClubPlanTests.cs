@@ -7,7 +7,7 @@ using Xunit;
 // nothing and one whose names are longer than any likely; and what is made of FM's own words.
 public class ClubPlanTests
 {
-    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257.5f, 859.7f }, new object[] { 2061.5f, 889f }, new object[] { 1980f, 840f }, new object[] { 2400f, 1000f } };
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2257.5f, 859.7f }, new object[] { 2061.5f, 889f }, new object[] { 2257.5f, 823.7f }, new object[] { ClubPlan.MinW, ClubPlan.MinH }, new object[] { 2400f, 1000f } };
 
     // What stands beside a #FirstTeam in FM's own pages (27.2.1). 0.10.15 to 0.10.23 took each of them for a club's page
     [Theory]
@@ -49,10 +49,18 @@ public class ClubPlanTests
         }
     }
 
+    // 0.43: "Keuken Kampioen Divi..." under its cup (Nathan 23 Dec 00:32: "names should never appear cut off")
+    [Theory]
+    [InlineData("Eredivisie", 13, 1)] [InlineData("Johan Cruijff Schaal", 13, 2)] [InlineData("Keuken Kampioen Divisie", 12, 2)] [InlineData("Campeonato Brasileiro S\u00e9rie A", 11, 2)]
+    [InlineData("Scottish Professional Football League Trophy", 10, 3)]
+    public void ACupsNameIsWholeUnderIt(string name, float size, int lines) => Assert.Equal((size, lines), ClubPlan.Engraved(name, 102.5f));      // four cups beside each other, 2,258 wide
+
     [Fact]
     public void ScreensNarrowerThanAnUltrawideKeepFmsPage()
     {
         Assert.True(ClubPlan.Fits(2257.5f, 859.7f));
+        // opened over Breaking News, under the line with Close (0.43.0 went back to FM's page there)
+        Assert.True(ClubPlan.Fits(2257.5f, 859.7f - MatchOutRule.Own)); Assert.True(ClubHistoryPlan.Fits(2257.5f, 859.7f - MatchOutRule.Own));
         Assert.False(ClubPlan.Fits(1680, 859));
     }
 

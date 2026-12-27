@@ -18,6 +18,15 @@ Nathan on 0.43, where pages change in one frame at full brightness: "I think it'
 - They fill the 14 units that were empty behind them, so the panel, the names in it and the tabs after it stay as they were. A long name no longer pushes them aside.
 - All of the top bar's: players, clubs, competitions, nations, continents, national teams, and Squad and Club at your own club (`navigation.py`, `large_arrows`; written into the templates, no new style rules). Laid out with FM's own layout engine.
 
+## 27 Dec 2026: A club's page stays where it is opened from Breaking News (NOT YET SEEN IN GAME)
+
+Nathan on 0.43: "Clicking a club on the breaking news screen brings up this page rather than the outlier one - it appears at first and then disappears."
+
+- **Outlier's page stays.** Over Breaking News the line with Close takes 36 of the page's height and leaves 824; the page asked for 840 and gave way to FM's, on all four openings of that session (log: "the page became 2258 x 824"). Its tiles hold everything at 800, and that is now the least it needs (`ClubPlan.MinH`). Club History goes by the same figure and opens there too.
+- **Nothing jumps.** The line with Close came 0.36 s after the page: it waited for the match's bar, which is never on the screen there. Over Breaking News it now comes with the page (`MatchOutRule.Barless`), and the club page looks at its size every frame until it is up, so it is drawn once, in its place. This holds for every page opened over Breaking News.
+- **Cup names under Honours are written out.** "Keuken Kampioen Divi..." in his picture: a name that doesn't fit two lines has letters of 12 or 11, then three lines.
+- Files: `ClubPlan.cs`, `ClubPage.cs`, `ClubHistory.cs`, `MatchOut.cs`, `MatchOutPlan.cs`. Checked without the game: both pages at 2,258 x 860, 2,258 x 824, 2,061 x 889 and 1,980 x 800, with the longest names and with nothing. Way back: the versions before; `[Views] ClubOverview = false` gives FM's page.
+
 ## 27 Dec 2026: Match day after the 0.43 test (NOT YET SEEN IN GAME)
 
 - **A shout can be cancelled** (Nathan: "I want to be able to cancel shouts if I accidentally select one."). FM keeps a shout until there is "a suitable moment", and its bar reads "Shouting" meanwhile. A press there did nothing; it has a cross now and takes the shout back (`ShoutBack`). It is FM's own cancel, which FM itself offers only in the window it opens when a goal falls while a shout waits. Once given, a shout can't be taken back. The log says whether FM took it ("shout: FM took the shout back after ... ms").
