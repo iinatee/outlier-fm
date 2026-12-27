@@ -156,6 +156,15 @@ internal static class TacticSetup
         _style = -1; _in = _out = 0; _fmIn = _fmOut = null; _strip = null; _picked = ""; TacticLoaded.Forget(); Array.Fill(_given, -1); _pageAt = 0f; _said = "";
     }
 
+    // The styles are on the screen: the first step, with Load Tactic over it. A side of FM's switch that is turned away stays where it was, not displayed
+    internal static bool FirstStep => Lists.Any(l => l.Styles && Shown(l.Group));
+    internal static bool Shown(VisualElement e)
+    {
+        if (e?.panel == null) return false;
+        for (; e != null; e = e.hierarchy.parent) if (e.resolvedStyle.display == DisplayStyle.None) return false;
+        return true;
+    }
+
     internal static void Tick(float now)
     {
         if (Lists.Count + Rooms.Count == 0 || now < _tick) return;
