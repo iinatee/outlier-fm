@@ -642,13 +642,13 @@ internal static partial class HomePlan
         float bw = all.Count == 1 ? w : R(w * 0.355f);
         var top = all[0];
         var b = t.Add(new Bx { Y = HeadH, W = bw, H = h, Fill = Tint(f.Colour, 0.2) });
-        float d = Math.Min(86, h - 74), y = R((h - d - 54) / 2);
+        bool hurt = top.Note != ""; float under = hurt ? 74 : 54, d = Math.Min(86, h - under - 20), y = R((h - d - under) / 2);
         Ringed(b, (bw - d) / 2, y, d, top.P, Accent(f.Colour), 3);
         Who(b, 6, y + d + 5, bw - 12, top.P, 16);
         float vw = Slim(top.Value, 21) + 6, lw = Wide(top.What, 14) + 8, x = (bw - vw - lw) / 2;
         T(b, x, y + d + 31, lw, top.What, 14, Soft);
         Big(b, x + lw, y + d + 26, vw, top.Value, 21, top.Ink ?? White);
-        if (top.Note != "") b.Add(new Bx { X = 0, Y = 0, W = bw, H = h, TipTitle = top.P.Name, Tip = new() { (top.What, top.Value), ("Injury", top.Note) }, Card = () => ManCard(top.P, $"{top.What} {top.Value}", top.Note) });
+        if (hurt) OutFor(b, 6, y + d + 54, bw - 12, top, 0);
         float rh = h / (all.Count - 1);                    // as many as FM has leaders for: they share the room
         for (int i = 1; i < all.Count; i++)
         {
@@ -658,9 +658,19 @@ internal static partial class HomePlan
             float face = Math.Min(46, rh - 8), mid = rh / 2, big = Slim(l.Value, 29) + 6;
             r.Add(new Bx { X = 16, Y = mid - face / 2, W = face, H = face, Face = l.P });
             Player2(r, 16 + face + 12, mid - 20, r.W - face - 44 - big - 10, l.P, 15);
-            T(r, 16 + face + 12, mid, r.W - face - 44 - big, l.What, 13.5f, Soft);
+            float tx = 16 + face + 12, tw = r.W - face - 44 - big, said = l.Note == "" ? tw : Math.Min(tw, Wide(l.What, 13.5f) + 10);
+            T(r, tx, mid, said, l.What, 13.5f, Soft);
+            if (l.Note != "") OutFor(r, tx + said, mid, tw - said, l, -1);
             Big(r, r.W - 18 - big, mid - 20.5f, big, l.Value, 29, l.Ink ?? White, 1);
         }
+    }
+    // How long an injured player is out, in red; "Injured" where that doesn't fit, with the time in its hover. The hover is on these words
+    // alone: over the whole player it would take the mouse from the name and its icon.
+    private static void OutFor(Bx p, float x, float y, float w, HomeLead l, sbyte align)
+    {
+        string s = Wide(l.Note, 13.5f) <= w ? l.Note : Wide("Injured", 13.5f) <= w ? "Injured" : "Out";
+        var b = T(p, x, y, w, s, 13.5f, Olr.BadText, false, align);
+        b.TipTitle = l.P.Name; b.Tip = new() { (l.What, l.Value), ("Injury", l.Note) }; b.Card = () => ManCard(l.P, $"{l.What} {l.Value}", l.Note);
     }
     // A name with FM's hover icon before it, in the middle of its room or from its left
     private static void Who(Bx p, float x, float y, float w, Named n, float size)
