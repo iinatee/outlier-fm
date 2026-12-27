@@ -14,7 +14,7 @@ namespace Outlier;
 // picture of: what a style does and where a formation's eleven stand on the cards, and at the right the formation
 // chosen with those in the squad each position is natural to (TacticSetupPlan), over FM's own pitch of it. Since 0.33 (Nathan 25 Dec 15:50: "it should be clearer what each tactic does. Some
 // formations load slower than others", 16:03 "Build it as drawn": setup-v2) also a strength and a weakness on a style's card, and at the right the first formation FM recommends while none is chosen.
-//  * Everything is found from FM turning the page's two switches (Fade's hook), nothing is searched for, and nothing is written to FM.
+//  * Everything is found from FM turning the page's two switches (Fade's hook), nothing is searched for, and nothing is written to FM (but for one event after a load: TacticLoaded).
 //  * A picture is drawn once for all the cards that show it. Each card is looked at by itself: FM never makes what is in a card that is not to
 //    be seen (the others of its list), and waiting for one held up all behind it for two seconds (0.32). A list comes to sight once all its
 //    cards stand, so they come together.
@@ -153,7 +153,7 @@ internal static class TacticSetup
     private static void Leave()
     {
         _ask?.End(); _men?.End(); _ask = _men = null; _tactic = null; _squadIn = false; Squad.Clear();
-        _style = -1; _in = _out = 0; _fmIn = _fmOut = null; _strip = null; _picked = ""; Array.Fill(_given, -1); _pageAt = 0f; _said = "";
+        _style = -1; _in = _out = 0; _fmIn = _fmOut = null; _strip = null; _picked = ""; TacticLoaded.Forget(); Array.Fill(_given, -1); _pageAt = 0f; _said = "";
     }
 
     internal static void Tick(float now)
@@ -173,7 +173,7 @@ internal static class TacticSetup
         bool busy = false;
         long until = Idle.ForPage(CardsMs);
         foreach (var l in Lists) if (l.Group.panel != null) busy |= Paint(l, now, until);
-        Read(seen, now); Chosen(seen);
+        Read(seen, now); TacticLoaded.Look(now); Chosen(seen);
         if (_ask is { Empty: false }) { _ask.Pump(Idle.ForPage()); busy = true; }
         if (_men is { Empty: false }) { _men.Pump(Idle.ForPage()); busy = true; }
         if (!_squadIn && _men != null && _men.Count > 0 && _men.Settled(now, Squad.Any(p => p.Known), Hold))
@@ -321,6 +321,7 @@ internal static class TacticSetup
                 }, false);
             }
             _ask.List(tactic, "TacticalPositionsCombined", Own, false, most: 11);
+            TacticLoaded.Watch(_ask, tactic);
         }
         if (_men != null || !ClubOurs.Who(now)) return;
         var team = Fm.Rewrap(Fm.Context(at, "team", out var where, true)) ?? ClubOurs.Team;

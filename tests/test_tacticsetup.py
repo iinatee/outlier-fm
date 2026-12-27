@@ -90,6 +90,16 @@ def test_a_first_tactic_is_never_loaded_over_one_that_is_not_there():
         assert [target(ours, -1, n, order) for n in (0, 1, 2)] == [-1] * 3, order             # in place of the one in use: left to FM
 
 
+def test_the_place_in_use_is_one_that_is_there():
+    # FM starts with -1 and says -1 for a club without tactics: the load that closed FM asked for exactly that
+    fms = [(su.A_OR_B, b'\x05' + b''.join(su.path_vf_arg(x) for x in ('tactic', 'tactic.CurrentTacticSlot', 'const.MinusOne', 'currentTacticSlot')) + su.arg(su.BOOL_T, b'\x00'))]
+    (guid, given), = su.in_use(fms)
+    assert guid == su.INTO_AS and given == su.into('tactic.CurrentTacticSlot', (('tactic.HasTactic', False),), 'currentTacticSlot', 'tactic.CurrentTacticSlot')
+    assert "first['m_serializedData'] = 'Int|0|'" in CODE
+    import pytest
+    with pytest.raises(su.Unexpected): su.in_use([])
+
+
 def test_another_window_of_fms_is_not_touched():
     import pytest
     with pytest.raises(su.Unexpected): su.first_place(fms_load_window()[:2])

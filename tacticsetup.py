@@ -315,15 +315,16 @@ def reword(p, holder, words):
 # Where FM's window of saved tactics puts the one it loads. "slot" is what the window is opened with (-1: in place of the tactic in use, 0:
 # as one more), "targetslot" what it asks FM for: -1, or place 1 or 2 when one more is wanted. For a club without tactics none of these is
 # right: at -1 FM looks up the tactic in use, which there is not, and closes (0.45.0, 27 Dec 2026), and place 1 leaves place 0 empty.
-LOADS, INTO_AS = 'AddOnLoadBrowser', '29008c9566a141d44aca016da7cfbe86'
+LOADS, INTO_AS, A_OR_B = 'AddOnLoadBrowser', '29008c9566a141d44aca016da7cfbe86', '079b54afdf49eb242aba84c36407187b'
 HAS, SECOND = 'tactic.HasTactic', 'tactic.TacticSlot2Valid'
+IN_USE, USED = 'tactic.CurrentTacticSlot', 'currentTacticSlot'
 GREATER = 4                                            # FM's ComparisonOperator
 FACTS_T, LOGIC_T = b'SI.VisualScripting.StructListVisualArg`1[SI.Bindable.BooleanArg]', b'SI.VisualScripting.EnumVisualArg`1[SI.VisualScripting.VisibleFunctions+LogicOperator]'
 
 
-def into(value, facts):
-    """what FM's setter is given: targetslot becomes value while slot is more than -1 and all the facts, (path, turned round), hold"""
-    return (b'\x08' + path_vf_arg(value) + path_vf_arg('targetslot') + arg(BOOL_T, b'\x00') + arg(ENUM_T, GREATER.to_bytes(4, 'little')) + path_vf_arg('slot') + path_vf_arg('const.MinusOne')
+def into(value, facts, name='targetslot', number='slot'):
+    """what FM's setter is given: name becomes value while number is more than -1 and all the facts, (path, turned round), hold"""
+    return (b'\x08' + path_vf_arg(value) + path_vf_arg(name) + arg(BOOL_T, b'\x00') + arg(ENUM_T, GREATER.to_bytes(4, 'little')) + path_vf_arg(number) + path_vf_arg('const.MinusOne')
             + arg(FACTS_T, bytes([len(facts)]) + b''.join(b'\x01' + vs(path.encode()) + bytes([turned]) for path, turned in facts)) + arg(LOGIC_T, bytes(4)))
 
 
@@ -338,14 +339,27 @@ def first_place(given):
     out.insert(out.index(now[0]), (INTO_AS, into('const.Zero', ((HAS, True),)))); return out
 
 
+def in_use(given):
+    """the window's setters, with the place of the tactic in use only ever a place that is there. FM gives it out as -1 for a club without
+    tactics, and the window begins with -1 before FM has said anything: with "targetslot" at -1 too, that is the load that closes FM. Now it
+    begins with 0 (loads) and is FM's number only while there is one"""
+    fms = (A_OR_B, b'\x05' + b''.join(path_vf_arg(x) for x in ('tactic', IN_USE, 'const.MinusOne', USED)) + arg(BOOL_T, b'\x00'))
+    if given.count(fms) != 1: raise Unexpected('the place of the tactic in use')
+    return [(INTO_AS, into(IN_USE, ((HAS, False),), USED, IN_USE)) if g == fms else g for g in given]
+
+
 @wide('Set-up: a first tactic is loaded into the first place')
 def loads(ctx):
     t = _open(ctx, LOADS); d = _only([r['data'] for r in t.R if r.get('type', {}).get('class', '').startswith('BindingSetterComponent')], 'the setters')
     was = d['BindFunction']; args = lambda f: f['m_inputs']['m_variable']; key = lambda f: (f['m_target']['m_guid'], bytes(args(f)['m_argumentBytes']))
     model = next((f for f in was if f['m_target']['m_guid'] == INTO_AS), None); new = []
-    for guid, given in first_place([key(f) for f in was]):
+    for guid, given in in_use(first_place([key(f) for f in was])):
         f = copy.deepcopy(next((f for f in was if key(f) == (guid, given)), model)); args(f)['m_argumentBytes'] = list(given); new.append(f)
-    d['BindFunction'] = new; t.save(); return 'place 0 while the club has none'
+    d['BindFunction'] = new
+    first = _only([v['m_scopeValue'] for r in t.R for v in (r.get('data') or {}).get('ValueProperties') or [] if v['m_name'] == USED], 'what it begins with')
+    if first['m_serializedData'] != 'Int|-1|': raise Unexpected('what it begins with')
+    first['m_serializedData'] = 'Int|0|'
+    t.save(); return 'place 0 while the club has none, and never a place that is not there'
 
 
 def pair(name, path):
