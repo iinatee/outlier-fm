@@ -141,6 +141,39 @@ public class MatchDayPlanTests
         f.Picked = true; Assert.Contains(All(MatchCardsPlan.Box(f, 2258, 945)), b => b.Text == "No team selected");
     }
 
+    // 0.45.1 in FM (27 Dec 2026): "14 Others" stood outside its box and in the green of those it had moved, though thirteen of them had shown nothing
+    [Fact]
+    public void TheReactionsFillTheirRowAndNobodyIsPutAmongOthersThanTheirs()
+    {
+        foreach (var f in new[] { MatchDays.Heard(), MatchDays.Wordy(), MatchDays.After(), MatchDays.Given() })
+        {
+            var t = MatchGrid.Speak(f, true, 2258, 883).Kids.Single(k => k.Key == "taken"); var bars = t.Kids.Where(k => k.Y == 42 && k.H == 8).ToList();
+            Assert.InRange(bars[^1].X + bars[^1].W, t.W - 1, t.W + 0.1f); Assert.InRange(bars.Count, 1, 6);
+            var words = t.Kids.Where(k => k.Text != null && k.Y == 55).Select(k => k.Text).ToList(); var men = f.Us.Eleven.Concat(f.Us.Bench).ToList(); Assert.Equal(men.Count, words.Where((_, i) => i % 2 == 0).Sum(int.Parse));
+        }
+        var l = All(MatchGrid.Speak(MatchDays.Heard(), true, 2258, 883).Kids.Single(k => k.Key == "taken")).Where(k => k.Text != null && k.Y == 55).Select(k => k.Text).ToList();
+        Assert.Equal(new[] { "3", "Looked happy", "3", "Seemed pleased", "1", "Seemed relaxed", "1", "Seemed motivated", "2", "Other positive", "13", "No reaction" }, l);
+    }
+
+    // "Appeared more confi..." (27 Dec 2026): FM's words are whole, on two lines where one isn't enough
+    [Fact]
+    public void AReactionIsWholeInTheList()
+    {
+        foreach (var f in new[] { MatchDays.Heard(), MatchDays.Wordy() }) foreach (string key in new[] { "people", "others" })
+        {
+            var rows = MatchGrid.Speak(f, true, 2258, 883).Kids.Single(k => k.Key == key).Kids.Where(k => k.Live != null && k.Live.StartsWith("w")).ToList(); var men = key == "people" ? f.Us.Eleven : f.Us.Bench; Assert.Equal(men.Count, rows.Count);
+            for (int i = 0; i < rows.Count; i++) Assert.Equal(men[i].Took, string.Join(" ", new[] { "t", "u", "v" }.Select(c => rows[i].Kids.SingleOrDefault(k => k.Live == $"m{i}{c}")?.Text ?? "").Where(q => q != "")));
+        }
+    }
+
+    // "Won all 5" stood over four matches: the fifth had given its place to who is missing
+    [Fact]
+    public void TheRunIsOfTheMatchesInTheList()
+    {
+        var t = MatchGrid.Speak(MatchDays.Heard(), true, 2258, 883).Kids.Single(k => k.Key == "last"); int n = All(t).Count(k => k.Text is "2 - 0" or "3 - 1" or "1 - 0"); Assert.Equal(4, n); Assert.Contains(All(t), k => k.Text == "Won all 4");
+        var f = MatchDays.Heard(); f.Us.H.Out.Clear(); t = MatchGrid.Speak(f, true, 2258, 883).Kids.Single(k => k.Key == "last"); Assert.Contains(All(t), k => k.Text == "Won all 5");
+    }
+
     // Nothing that is pressed makes a panel again: what an answer, a tick, another group or a reaction changes is changed on the elements that are there (ClubView.Fresh)
     [Fact]
     public void APressChangesOnlyWhatIsThere()
@@ -149,12 +182,12 @@ public class MatchDayPlanTests
         {
             var f = talk ? MatchDays.Alone() : MatchDays.Press(MatchDays.Roda()); Dictionary<string, string> Look() => MatchGrid.Speak(f, talk, 2258, 883).Kids.ToDictionary(k => k.Key, Shape); var was = Look();
             f.Said = talk ? f.Says[1].Text : f.Says[0].In[1].Text; Same("an answer"); if (!talk) continue;
-            f.Us.Eleven[0].Picked = true; f.Us.Eleven[4].Picked = false; Same("a tick", "ground"); f.Us.Eleven[2].Took = "Motivated"; f.Us.Eleven[2].TookLevel = 21; Same("a reaction", "ground", "taken"); f.Group = 2; Same("another group", "ground", "taken");
+            f.Us.Eleven[0].Picked = true; f.Us.Eleven[4].Picked = false; Same("a tick", "ground"); f.Us.Eleven[2].Took = "Motivated"; f.Us.Eleven[2].TookLevel = 21; Same("a reaction", "ground", "taken"); f.Us.Eleven[3].Took = "Appeared more confident and happier"; f.Us.Eleven[3].TookLevel = 7; f.Us.Bench[2].Took = "Nothing specific noted"; f.Us.Bench[2].TookLevel = 4; Same("long words for one", "ground", "taken"); f.Group = 2; Same("another group", "ground", "taken");
             void Same(string what, params string[] but) { var now = Look(); foreach (var (k, v) in now) if (!but.Contains(k)) Check(was.TryGetValue(k, out var w) && w == v, $"{what}: {k}"); }
         }
         Said();
         // what makes ClubView make a tile again (its Sign, as far as these pages use it)
-        static string Shape(Bx b) => b.Live != null ? $"[{b.Live}{(b.Draw == null ? b.Sig : "")}{(b.Edge != null ? "e" : "")}{(b.Fill != null ? "f" : "")}{b.Do}{(b.Text != null ? "t" : "")}{b.TipTitle}{string.Concat((b.Kids ?? new()).Select(Shape))}]"
+        static string Shape(Bx b) => b.Live != null ? $"[{b.Live}{(b.Draw == null ? b.Sig : "")}{(b.Edge != null ? "e" : "")}{(b.Fill != null ? "f" : "")}{b.Do}{(b.Text != null ? "t" + b.Size : "")}{b.TipTitle}{string.Concat((b.Kids ?? new()).Select(Shape))}]"
             : $"[{b.X:0.0},{b.Y:0.0},{b.W:0.0},{b.H:0.0},{b.Fill},{b.FillA},{b.Edge},{b.Text},{b.Size},{b.Ink},{b.Sig},{b.Do},{b.TipTitle}{string.Concat((b.Kids ?? new()).Select(Shape))}]";
     }
 

@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Team Talk, Tunnel Interview and Team Selection: words that were cut or ran out of their box (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.45.1. Nathan: "Obviously if you notice any other issues, please note and fix them too."
+
+- **Player reactions stays inside its box.** Six kinds of reaction needed more room than the row has, and the last ("14 Others") ran under the squad list. The row now counts the rarest reactions of one kind together until all fit: "2 Other positive".
+- **Nobody is counted among others than their own.** "14 Others" was green, with thirteen players in it who had shown nothing. Those are one grey part now, "13 No reaction".
+- **The reactions in the squad list are whole.** "Appeared more confi..." had 118 units. The column takes what the longest name leaves, and words that still don't fit on one line go on two. All of them have one size now, and the face beside them is there wherever it fits. The words change in place as before; a long one used to have the list made again.
+- **"Won all 5" stood over four matches**: the fifth had given its place to who is missing. The run is of the matches in the list. The same for the meetings.
+- **Team Selection: "Effectiveness" is whole** over its column (71 wide, 66 before). The name gives the 5, no column is lost.
+- Cause of the first three: the drawings had been tried with short made-up words ("Fired up"). They are tried with FM's own now (`MatchDays.Heard`, `Wordy`), and those showed the faults before the change.
+- No hook, no style. Checked without the game: `MatchDayPlanTests`, `test_every_heading_is_whole`.
+
 ## 27 Dec 2026: Nothing of the last save after loading another (NOT YET SEEN IN GAME)
 
 Nathan on 0.45.1, an Arsenal save loaded 11 s after a match with Roda: "Some serious oddities here." (the Continue panel showed Roda's week) and "Also odd?" (Home fell back to FM's own page).
