@@ -18,6 +18,35 @@ public class ClubScaleTests
         return t;
     }
 
+    // Nathan 27 Dec 2026: "should the median not be in the same position on the graph for each stat?"
+    [Fact]
+    public void TheMedianAndTheQuartersStandInTheSamePlaceForEveryMeasure()
+    {
+        double[][] sets = { new double[] { 1, 2, 3, 4, 5, 6, 7, 8 }, new double[] { 0, 0.1, 0.2, 0.2, 0.3, 9, 30, 41 }, new double[] { 80, 81, 84, 84.5, 85, 85.2, 86, 90 } };
+        foreach (var c in sets)
+            foreach (var less in new[] { false, true })
+            {
+                var m = Guards.Middle(c).Value; double lo = c.Min(), hi = c.Max();
+                float S(double v) => ClubScaleRule.Score(v, m, lo, hi, less);
+                Assert.Equal(0.5f, S(m.Mid), 1e-4f);
+                Assert.Equal(0.25f, S(less ? m.High : m.Low), 1e-4f); Assert.Equal(0.75f, S(less ? m.Low : m.High), 1e-4f);
+                Assert.Equal(0f, S(less ? hi : lo)); Assert.Equal(1f, S(less ? lo : hi));
+                float last = less ? 2 : -1;      // a better figure never stands lower
+                for (int i = 0; i <= 200; i++) { float t = S(lo + (hi - lo) * i / 200); Assert.InRange(t, 0f, 1f); Assert.True(less ? t <= last + 1e-5f : t >= last - 1e-5f); last = t; }
+            }
+    }
+
+    [Fact]
+    public void ManyLevelClubsStillGiveAScore()
+    {
+        float S(double v, bool less, params double[] c) => ClubScaleRule.Score(v, Guards.Middle(c).Value, c.Min(), c.Max(), less);
+        Assert.Equal(0.5f, S(2, false, 2, 2, 2, 2));                 // all level
+        Assert.Equal(0.5f, S(0, false, 0, 0, 0, 0, 1, 2));           // the median is the worst there is
+        Assert.Equal(1f, S(2, false, 0, 0, 0, 0, 1, 2));
+        Assert.Equal(0.5f, S(3, false, 1, 2, 3, 3, 3, 3)); Assert.Equal(0.5f, S(3, true, 1, 2, 3, 3, 3, 3)); Assert.Equal(1f, S(1, true, 1, 2, 3, 3, 3, 3));
+        Assert.All(new[] { 0.0, 1, 2 }, v => Assert.False(float.IsNaN(S(v, true, 0, 0, 0, 0, 1, 2))));
+    }
+
     [Fact]
     public void Every_figure_of_a_graph_gets_the_leagues_ends_median_and_place()
     {

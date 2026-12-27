@@ -86,15 +86,17 @@ internal static class KeyFindings
         // Whose figures these are among: their median (then Comp is it, drawn as a dotted line), mean and quarters. Null: FM's range, for which FM says a
         // mean alone (Comp): it is said, never drawn as if it were the median
         public Guards.Mids? All;
+        // A club's figure on Outlier's scale (ClubScaleRule.Score), 0 to 1: the median is always the half
+        public float? Club;
         // One player's figure on Outlier's scale (PeerScaleRule): its percentile among the players of the position in the league.
         // Peers says who they are; Pct null with Peers: too few of them have it, so it has no slice
         public int? Pct;
         public string Peers;
         public bool Better => Neg ? Subj < Comp : Subj > Comp;      // than the median
         public bool Unranked => Peers != null && Pct == null;
-        public float T => Peers != null ? (Pct ?? 0) / 100f : Scale(Subj);
-        public float TC => Peers != null ? 0.5f : Scale(Comp);
-        public (float Low, float High) Quarters => Peers != null ? (0.25f, 0.75f) : All is { } a ? (Scale((float)a.Low), Scale((float)a.High)) : (float.NaN, float.NaN);
+        public float T => Peers != null ? (Pct ?? 0) / 100f : Club ?? Scale(Subj);
+        public float TC => Peers != null || Club != null ? 0.5f : Scale(Comp);
+        public (float Low, float High) Quarters => Peers != null || Club != null ? (0.25f, 0.75f) : (float.NaN, float.NaN);
         private float Scale(float v)
         {
             float lo = Min, hi = Max;
@@ -1043,6 +1045,11 @@ internal static class KeyFindings
             inner.style.alignItems = Align.Center;
             var canvas = Canvas(inner, 440, 330);
             PizzaWithLabels(canvas, teamStats, new Vector2(220, 165), 112, 120, 0, 11.5f, 0);
+            if (teamStats.Any(s => s.All != null))      // beside the wheel itself (Nathan 27 Dec 2026: "This graph doesn't show median")
+            {
+                var key = Row(canvas); key.pickingMode = PickingMode.Ignore; key.style.position = Position.Absolute; key.style.left = 0; key.style.bottom = 0; key.style.alignItems = Align.Center;
+                DotKey(key, 0f); Lbl(key, "Median", 11.5f, Muted);
+            }
             var tables = Row(inner);
             tables.style.flexGrow = 1;
             tables.style.marginLeft = 12;
@@ -2243,14 +2250,14 @@ internal static class KeyFindings
 
     // The colour bands have one wording everywhere (Nathan 21:14: "make sure their names are all the same"): Scale.BandNames.
     internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
-    internal const string ScoreNote = "Score: 0 = league's worst club, 100 = best.";
+    internal const string ScoreNote = "Score: 0 = league's worst club, 50 = median, 100 = best.";
     // FM's pizza holds our value, FM's comparison figure and FM's chart scale, which is not the league's range: every slice of it runs along that, ours and a player's
     internal const string FmChartNote = "Score: 0 to 100 across FM's chart range for this measure.";
     internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the mean.";
     // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is RangeText's
     // a view whose scores are all on FM's own chart range (any pizza of FM's)
     internal const string FmChartKey = "Score (0 to 100 across FM's own chart range)";
-    internal const string LeagueKey = "Score (0 = league's worst club, 100 = best)";
+    internal const string LeagueKey = "Score (0 = league's worst club, 50 = median, 100 = best)";
 
     // fourth review: a measure FM gives no range for is scored on Outlier's own (OwnScaleNote), not FM's
     internal const string MixedKey = "Score (0 to 100 across FM's own chart range, or Outlier's where FM gave none)";
@@ -2271,7 +2278,7 @@ internal static class KeyFindings
     internal static string Explainer(List<Stat> stats)
     {
         if (stats == null || stats.Count == 0) return "";
-        if (stats.All(x => x.League)) return "Each slice runs from the league's worst club (0) to its best (100). The dotted line is the median.";
+        if (stats.All(x => x.League)) return "Each slice runs from the league's worst club (0) to its best (100), with the median (50) as the dotted line.";
         var sb = new StringBuilder(stats.Any(x => !x.OwnScale) ? "Slices run along FM's own chart range, flipped where lower is better." : "Slices are flipped where lower is better.");
         if (stats.Any(x => x.OwnScale)) sb.Append(" Where FM gave no range, a slice runs from 0 to a quarter above the larger of the value and the mean.");
         return sb.ToString();

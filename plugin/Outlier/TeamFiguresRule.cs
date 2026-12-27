@@ -82,6 +82,6 @@ internal static class TeamFiguresRule
     internal static (float At, float Mid) Bar(Spoke s)
     {
         if (double.IsNaN(s.Low) || double.IsNaN(s.High) || !s.League && Math.Abs(s.High - s.Low) < 1e-6) return (float.NaN, float.NaN);      // all the clubs level: half
-        return (Math.Max(0.02f, ReportPlan.Along(s.Value, s)), double.IsNaN(s.Median) ? float.NaN : ReportPlan.Along(s.Median, s));
+        return (Math.Max(0.02f, ReportPlan.Along(s)), ReportPlan.MidOf(s));
     }
 }

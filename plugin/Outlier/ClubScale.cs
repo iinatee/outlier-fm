@@ -205,7 +205,7 @@ internal static class ClubScale
         for (int i = 0; i < at.Length; i++)
         {
             var s = all[i]; var p = at[i];
-            s.League = true; s.OwnScale = s.OwnAvg = false; s.All = p.All;
+            s.League = true; s.OwnScale = s.OwnAvg = false; s.All = p.All; s.Club = p.At;
             (s.Comp, s.Min, s.Max, s.Rank, s.N) = ((float)p.All.Mid, (float)p.Low, (float)p.High, p.Rank, p.Of);
         }
         return true;
@@ -216,7 +216,7 @@ internal static class ClubScale
     {
         var all = spokes.Where(s => s != null && !double.IsNaN(s.Value)).ToList();
         if (Fit(all.ConvertAll(s => new ClubScaleRule.Figure(s.Whole == "" ? s.Label : s.Whole, s.Value, s.Less))) is not { } at) return false;
-        for (int i = 0; i < at.Length; i++) { var s = all[i]; var p = at[i]; (s.Mean, s.Median, s.Low, s.High, s.Rank, s.Of, s.League) = (p.All.Mean, p.All.Mid, p.Low, p.High, p.Rank, p.Of, true); }
+        for (int i = 0; i < at.Length; i++) { var s = all[i]; var p = at[i]; (s.Mean, s.Median, s.Low, s.High, s.Rank, s.Of, s.League, s.At) = (p.All.Mean, p.All.Mid, p.Low, p.High, p.Rank, p.Of, true, p.At); }
         return true;
     }
 }

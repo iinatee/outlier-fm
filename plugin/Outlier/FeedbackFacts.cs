@@ -252,8 +252,7 @@ internal static class FeedbackRule
             var g = new TeamFigure { League = true, Area = area, Order = order, What = what, Value = v.ToString("0.0", Sheet.Inv), Place = per.Count > 1 ? Place(per, v, low) : 0, Of = per.Count };
             if (per.Count > 1 && per.Max() - per.Min() > 1e-6)
             {
-                float At(double z) { double t = (z - per.Min()) / (per.Max() - per.Min()); return (float)(low ? 1 - t : t); }
-                g.At = Math.Max(0.02f, At(v)); var all = Guards.Middle(per).Value; g.Mid = At(all.Mid); g.MedianText = all.Mid.ToString("0.0", Sheet.Inv); g.MeanText = all.Mean.ToString("0.0", Sheet.Inv);
+                var all = Guards.Middle(per).Value; g.At = Math.Max(0.02f, ClubScaleRule.Score(v, all, per.Min(), per.Max(), low)); g.Mid = 0.5f; g.MedianText = all.Mid.ToString("0.0", Sheet.Inv); g.MeanText = all.Mean.ToString("0.0", Sheet.Inv);
             }
             o.Add(g);
         }
