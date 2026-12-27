@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: buttons that stay light under the mouse (NOT YET SEEN IN GAME)
+
+Nathan on 0.44, of All Matches and Next Match: "These only indicate that they're hovered the moment you hover them. The highlight doesn't persist."
+
+- **Cause.** FM fades these buttons from see-through *white* to the colour they have under the mouse. Outlier had made that a dark slate, nearly the panel's own (`--olr-hover-soft`). Halfway through the fade the button was 58 steps lighter than the panel, at its end 11: the light came and went with the mouse still there.
+- **Now** (`olr-stays-lit`, `tactics.uss`) it ends on a see-through light of the theme's accent, more than twice as far from the panel, and is never lighter on the way. The one of the two that is chosen gets the theme's own stronger colour, where FM's fixed blue stood.
+- **The same fault elsewhere**, found by working out the fade of every button of FM's: the position and role boxes in the Tactics tables (in a match too), which keep their position's colour under the mouse now, a recruitment focus, a club in a transfer offer, the buy-in table and Top Performers (`tacticcells.py`, `stay_lit`). FM's round choices and the new-game nation, club and look buttons only had the flash; it is gone (`fm-tokens.uss`).
+- One style selector more, no :hover rule. `test_a_button_without_a_ground_stays_light_under_the_mouse` checks it in every theme.
+
 ## 27 Dec 2026: A page slides the last bit to its place (NOT YET SEEN IN GAME)
 
 Nathan on 0.43, where pages change in one frame at full brightness: "I think it's as good as we'll get. Could feel more fluid."

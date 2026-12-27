@@ -118,3 +118,33 @@ def test_the_pencil_is_not_inside_a_button():
     """0.14.0: a button of FM's cuts off what it holds at its edge, and the face's edge is round: half a pencil was left"""
     code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
     assert "p.box(holder, 'OlrPencil'" in code and "p.box(r, 'OlrPencil'" not in code
+
+
+def _colours():
+    """the skin's own colours, by theme: {theme: {name: (r, g, b, a)}}; '' is the standard one"""
+    sheet = lambda f: re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin/outlier/styles', f), encoding='utf-8').read(), flags=re.S)
+
+    def read(body):
+        out = {}
+        for name, v in re.findall(r'(--olr-[\w-]+):\s*([^;]+)', body):
+            if v[0] == '#': out[name] = tuple(int(v[i:i + 2], 16) for i in (1, 3, 5)) + (1.0,)
+            elif v.startswith('rgb'): n = [float(x) for x in re.findall(r'[\d.]+', v)]; out[name] = (*n[:3], n[3] if len(n) > 3 else 1.0)
+        return out
+    base = read(re.search(r':root \{(.*?)\n\}', sheet('theme.uss'), re.S).group(1)); out = {'': base}
+    for name, body in re.findall(r'\.olr-theme-([\w-]+)\s*\{([^}]*)\}', sheet('themes.uss')): out[name] = {**base, **read(body)}
+    return out
+
+
+def test_a_button_without_a_ground_stays_light_under_the_mouse():
+    """0.44.0: the colour under the mouse was the panel's own, and only the fade to it was seen. In every theme it must end clearly
+    lighter than the panel, and never be lighter on the way there than at the end"""
+    css = open(os.path.join(ROOT, 'skin/outlier/styles/tactics.uss'), encoding='utf-8').read()
+    light = dict(re.findall(r'(--[\w-]+): var\((--olr-[\w-]+)\)', re.search(r'\.%s \{([^}]*)\}' % tactics.STAYS_LIT, css).group(1)))
+    assert light['--buttons-toggle-active-base-hover'] == light['--theme-core-base-surface-base-hover']
+    themes = _colours(); assert len(themes) > 30
+    for theme, c in themes.items():
+        on = lambda v: sum((v[i] * v[3] + c['--olr-raised'][i] * (1 - v[3])) for i in range(3)) / 3
+        end = c[light['--buttons-toggle-active-base-hover']]; steps = [tuple(a + (b - a) * k / 10 for a, b in zip((255, 255, 255, 0), end)) for k in range(11)]
+        seen = [on(s) for s in steps]
+        assert seen[-1] - seen[0] > 12 and max(seen) <= seen[-1] + 1, theme
+        assert max(abs(a - b) for a, b in zip(c[light['--colours-tactics-base-00']][:3], c['--olr-action-hover'][:3])) > 12, theme

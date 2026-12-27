@@ -863,13 +863,16 @@ def header(ctx):
 BOXED = 'te-gauge-32'                    # FM's own box for a figure in a bar: 32 high, the edge and corners of its buttons, by theme, no answer to the mouse
 
 
+STAYS_LIT = 'olr-stays-lit'              # tactics.uss: FM's button with no ground of its own stays light for as long as the mouse is on it
+
+
 @wide('Tactics: Set For and the next match stand in boxes like Advice, Undo and Quick Pick')
 def header_boxes(ctx):
     """Nathan on 0.38: "Cleanly box these off." Set For with its two choices is one box, the next match another. The match's box is
     in the cell itself, inside what hides it when there is no match, so no empty box is left. The buttons keep FM's own."""
     p = Parts(ctx, 'TacticalPlannerHeader', start=1791026000); t = p.t; put = p.style.put
     row = _only(t.named('buttons-segmented-button-row-regular-default'), 'choices')
-    t.refs[row]['data']['m_Classes'] = [BOXED]; put(row, padding_left=10.0, padding_right=3.0, padding_top=0.0, padding_bottom=0.0)
+    t.refs[row]['data']['m_Classes'] = [BOXED, STAYS_LIT]; put(row, padding_left=10.0, padding_right=3.0, padding_top=0.0, padding_bottom=0.0)
     put(_only([r for r in t.children(row) if _kind(t, r) == 'SIText'], 'Set For'), margin_right=6.0, white_space='nowrap')
     for r in t.children(row):
         if _kind(t, r) == 'SIStyleSetter': put(r, height=24.0)          # a choice is as high as FM's, 3 clear of the box all round
