@@ -390,6 +390,17 @@ internal static class MarkPages
         ManualSingleton<PanelManager>.Instance.Build(new AssetReferenceT<PanelID>(p.Guid), key, null, null, null, RebindMethod.None).OpenAsync();
     }
 
+    // Home's button: the report on a team (TeamReportSite), the page every tile of FM's about one leads to
+    private const uint Report = 242408448;
+    internal static bool TeamReport(TypedValue team)
+    {
+        if (Kind(team) != 24 && Mine.TryGetValue("opponent", out var o)) team = o;
+        if (Where(Report) is not { } row || Kind(team) != 24) { Note($"no report on a thing of kind {Kind(team)}"); return false; }
+        var p = new MarkBook.Page { Uid = Report, Guid = row.Guid }; p.Args.Add(new("team", 'r', FormattableString.Invariant($"24:{Index(team)}:")));
+        Go(p, new() { [0] = team });
+        return true;
+    }
+
     // One of FM's own bookmarks, as a press on it in FM's list does it
     internal static void OpenFm(GameWorldTabsAndBookmarksModule m, BookmarkInfo b)
         => m.OnOpenBookmarkEvent(new OpenBookmarkEvent { BookmarkPanelID = b.PanelIDRef, MainTabPanelID = b.MainPanelIDRef });

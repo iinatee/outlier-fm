@@ -206,6 +206,7 @@ internal static class Fade
         try { TacticCheck.Opened(element); TacticStars.Opened(element); } catch { }   // 0.10.21
         Beneath.Opened(element, true);   // 0.14: after everything that may hold the page
         PageStay.Opened(element);        // after 0.38.1: the page it takes the place of
+        FixtureOpen.Opened(element);     // after 0.42: the match pressed on Home
         PagePicture.Opened(element);     // after 0.39.1: the page a picture of it is up for
     }
 

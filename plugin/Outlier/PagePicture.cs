@@ -174,7 +174,7 @@ internal static class PagePicture
     }
     private static Pic Kept(string key)
     {
-        if (key == null || Pics.Find(p => p.Key == key) is not { } pic) return null;
+        if (key == null || Pics.Find(p => p.Key == key) is not { } pic || pic.Name == FixtureOpen.Name && FixtureOpen.Afresh) return null;
         if (Fits(pic)) return pic;
         Free(pic); return null;
     }
@@ -380,7 +380,7 @@ internal static class PagePicture
         if (_new == IntPtr.Zero || _openedAt < _pressed || Top() is not { } top) return default;
         if (top.Pointer != _new) return (false, now - _openedAt >= PagePictureRule.Else);
         if (top.name == Home && !HomeSite.There && now - _openedAt < 0.8f) return default;
-        return (Fade.There(top), false);
+        return (Fade.There(top) && !FixtureOpen.Waits(top, now), false);
     }
 
     // Is the page FM was asked for there, all of it, and as it was left? Or another one in its place

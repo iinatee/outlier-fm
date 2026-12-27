@@ -211,13 +211,27 @@ public class HomePlanTests
         Assert.Equal(new[] { 0f, 500 - 120 - HomePlan.Trim }, t.Kids.Select(k => k.X));
     }
 
+    // Nathan 27 Dec 13:2x on 0.42.0: "Clicking the fixture listed should take you to that fixture under fixture schedule."
+    [Fact]
+    public void AFixtureLeadsToItselfInTheSchedule()
+    {
+        foreach (var name in new[] { "home-a", "home-f" })       // the row under the match, and the month
+        {
+            var all = Homes.Pages(2061, 889).Where(q => q.Item1.StartsWith(name)).SelectMany(q => All(q.Item2)).Where(b => b.Do?.StartsWith(HomePlan.Fixture) == true).ToList();
+            Assert.NotEmpty(all);
+            Assert.All(all, b => Assert.True(int.Parse(b.Do[HomePlan.Fixture.Length..]) > 20000000));
+        }
+        Assert.Equal("go:fixture:20330918", HomePlan.ToFixture(new Game { Day = "18/9/2033" })); Assert.Equal("go:fixtures", HomePlan.ToFixture(new Game()));
+        Assert.Equal(2, HomePlan.RowOn(new[] { "8/9/2033", null, "18/9/2033" }, 20330918)); Assert.Equal(-1, HomePlan.RowOn(new[] { "8/9/2033", null }, 20330918)); Assert.Equal(-1, HomePlan.RowOn(new string[] { null, "" }, 0));
+    }
+
     // Nathan 25 Dec 18:32: "Put the match result colour strip on the bottom of the fixture."
     [Fact]
     public void AResultsStripRunsAlongTheBottomOfItsFixture()
     {
         int seen = 0;
         foreach (var (name, page) in Homes.Pages(2061, 889).Where(q => q.Item1.StartsWith("home-a")))
-            foreach (var row in All(page).Where(b => b.Kids?.Any(k => k.Do == null && k.Kids?.Any(q => q.Do == "go:fixtures" && q.Card != null) == true) == true))
+            foreach (var row in All(page).Where(b => b.Kids?.Any(k => k.Do == null && k.Kids?.Any(q => q.Do?.StartsWith(HomePlan.Fixture) == true && q.Card != null) == true) == true))
             {
                 var played = row.Kids.Where(k => k.Kids?.Any(q => q.Text?.Contains(" - ") == true) == true).ToList();
                 var strips = row.Kids.Where(k => k.Clip).SelectMany(k => k.Kids ?? new()).ToList();

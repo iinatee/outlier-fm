@@ -481,6 +481,13 @@ internal static partial class HomePlan
         return over.Concat(f.Games.Where(g => !g.Over).Take(10 - over.Count)).ToList();
     }
 
+    // The match itself in FM's Fixture Schedule (FixtureOpen), by its day
+    internal const string Fixture = "go:fixture:";
+    internal static string ToFixture(Game g) => ClubRead.DayNumber(g.Day) is > 0 and var day ? Fixture + day.ToString(Inv) : "go:fixtures";
+
+    // Which of FM's rows is of that day; null: one that hasn't said its day
+    internal static int RowOn(IReadOnlyList<string> days, int day) { for (int i = 0; day > 0 && i < days.Count; i++) if (days[i] != null && ClubRead.DayNumber(days[i]) == day) return i; return -1; }
+
     private static void Ribbon(Bx t, HomeFacts f, float y, float w, float h)
     {
         var b = t.Add(new Bx { Y = y, W = w, H = h, Fill = Olr.Deep, FillA = 0.94f, Round = 7 });
@@ -506,7 +513,7 @@ internal static partial class HomePlan
             float ww = Wide(when, 13.5f) + 5;
             T(c, 57, h / 2 + 2, ww, when, 13.5f, Soft);
             ReportPlan.Fit(c, 57 + ww, h / 2 + 2, iw - 59 - ww, what, 13.5f, White, true);
-            c.Add(new Bx { W = iw, H = h, Do = "go:fixtures", Lit = true, TipTitle = g.Opp.Name, Tip = Told(f, g), Card = () => MatchCard(f, g) });
+            c.Add(new Bx { W = iw, H = h, Do = ToFixture(g), Lit = true, TipTitle = g.Opp.Name, Tip = Told(f, g), Card = () => MatchCard(f, g) });
         }
     }
     private static List<(string, string)> Told(HomeFacts f, Game g) => new[]
