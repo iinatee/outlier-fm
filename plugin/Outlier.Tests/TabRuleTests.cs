@@ -32,12 +32,21 @@ public class TabRuleTests
         Assert.Equal(Do.Nothing, Next(true, false, 60f, 0, 2, true));
     }
 
-    // After 0.46.1: Go On Holiday, opened from Career, turned the bar and the list to Fixtures
+    // After 0.46.1: Go On Holiday, opened from Career, turned the bar and the list to Fixtures. Then the others of the kind
     [Theory]
-    [InlineData("GoOnHolidayCard", true)]
-    [InlineData("CalendarToolFixturesTab", false)]
-    [InlineData("MyCareerMyProfileCard", false)]      // FM calls full pages cards too
-    [InlineData("ScoutingRangeCard", false)]          // a tab of Scouting
-    [InlineData("", false)]
-    public void Only_a_window_leaves_the_bar_alone(string panel, bool window) => Assert.Equal(window, Window(panel));
+    [InlineData("GoOnHolidayCard", "CardBody", "CardBody", true)]
+    [InlineData("TeamSelectionInfoDialog", "ModalDialog", "ModalDialog", true)]       // "Set Piece routines have not been set up for the match.": the bar said "Arsenal"
+    [InlineData("PreferencesFMMenuCard", "CardBody", "CardBody", true)]               // over a league's page: "Competitions"
+    [InlineData("PreferencesFMMenuCard", "ReportBody", "ReportBody", false)]          // in the page's place, as FM has it
+    [InlineData("OnThePitchSpiderGraphCard", "CardBody", "CardBody", true)]           // a player's large graph: "Squad"
+    [InlineData("AddOnLoadBrowser", "CardBody", "CardBody", true)]                    // Load Tactic put the lit tab out
+    [InlineData("PlayerInstructionRoleEditCard", "CardBody", null, true)]
+    [InlineData("SomeCard", "CardBody", "ReportBody", false)]                         // a window FM puts in a page's place is a page
+    [InlineData("CalendarToolFixturesTab", "ReportBody", "ReportBody", false)]
+    [InlineData("MyCareerMyProfileCard", "ReportBody", "ReportBody", false)]          // FM calls full pages cards too
+    [InlineData("ScoutingRangeCard", "CardBody", "CardBody", false)]                  // a tab of Scouting
+    [InlineData("SquadScreen", "MenuBody", "MenuBody", false)]
+    [InlineData("TeamSelectionTitleBar", "MenuTitle", "MenuTitle", false)]
+    [InlineData("", null, null, false)]
+    public void Only_a_window_leaves_the_bar_alone(string panel, string layer, string stands, bool window) => Assert.Equal(window, Window(panel, layer, stands));
 }

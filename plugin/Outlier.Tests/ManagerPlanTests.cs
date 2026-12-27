@@ -187,6 +187,7 @@ public class ManagerPlanTests
     [InlineData("\u0001QUJD\u0002Arsenal\u0001 legend \u0001WFla\u0002Mikel Arteta\u0001 was born in 1982.", "Arsenal legend Mikel Arteta was born in 1982.")]
     [InlineData("Beat \u0001QUJD\u0002AZ\u0001 5-0,  a <b>record</b>", "Beat AZ 5-0, a record")]
     [InlineData("Ends in \u0001QUJD\u0002AZ", "Ends in AZ")]
+    [InlineData("\u0001QUJD\u0002Arsenal\u0001 enter Third Round on 9/1/2027", "Arsenal enter Third Round on 9/1/2027")]     // a cup not begun (0.46.1: the side list said "Arsenal")
     [InlineData("A mark\u0001 alone and \u0001QUJD\u0002AZ\u0001", "A mark alone and AZ")]
     [InlineData("", "")]
     public void A_text_keeps_all_its_words_whatever_links_are_in_it(string fm, string shown) => Assert.Equal(shown, Prose(fm));

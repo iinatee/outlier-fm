@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using SI.Bindable;
 using SI.UI;
 using UnityEngine;
@@ -21,16 +22,22 @@ internal static class TabLists
 
     private static void Note(string s) { if (_notes++ < 20) Out.Line("tabs: " + s); }
 
-    // FM begins on a panel (PageStay's hook). Every panel can say that FM is to leave the tabs alone for it, and sixteen of FM's do; the window for going on holiday doesn't: FM
-    // has it among the calendar's pages, so opened from Career it turned the bar and the list to Fixtures (seen in 0.46.1). FM asks once the panel is there, so later than this
+    // FM begins on a panel (PageStay's hook). Every panel can say that FM is to leave the bar and the list alone for it, and sixteen of FM's do. The other windows don't, and FM
+    // took them for pages (seen in 0.46.0 and 0.46.1): going on holiday turned both to Fixtures, Preferences over a league's page gave "Competitions", a player's large graph
+    // "Squad", and a notice in Team Selection "Arsenal". FM asks once the panel is there, so later than this. What was set here is taken back for a window that is a page this time
+    private static readonly HashSet<string> Windows = new();
+    private static int _windows;
     internal static void Begins(Panel panel)
     {
         if (_noWindow) return;
         try
         {
-            if (!TabRule.Window(panel.name) || panel.PanelID?.Description is not { } d || d.DoNotUpdateTabSelections) return;
-            d.DoNotUpdateTabSelections = true;
-            Note($"#{panel.name} is a window: the bar and the list stay with the page under it");
+            if (panel.PanelID?.Description is not { } d) return;
+            string name = panel.name; bool window = TabRule.Window(name, d.layer?.Name, panel.hierarchy.parent?.name);
+            if (window == d.DoNotUpdateTabSelections || !window && !Windows.Contains(name)) return;
+            d.DoNotUpdateTabSelections = window;
+            if (window) Windows.Add(name); else Windows.Remove(name);
+            if (_windows++ < 40) Out.Line($"tabs: #{name} is a {(window ? "window: the bar and the list stay with the page under it" : "page of its own this time")}");
         }
         catch (Exception e) { _noWindow = true; Note("a window may change the bar: " + Settings.FirstLine(e.Message)); }
     }
