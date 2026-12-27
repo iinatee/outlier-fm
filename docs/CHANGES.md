@@ -2,6 +2,17 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: On to the loaded tactic, asked of FM anew (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.46.1: the third tactic loaded, the window's opening and closing in the log, and the page stayed. Neither the count nor the press was heard.
+
+- **Cause.** FM works a figure out as an ask for it is opened, and gives the old one while anybody has it open. That was known from the figures of a match and the unread messages (`MatchBeat`, `Mail`), and `TacticLoaded` kept its asks open all the same, in 0.46.0 and 0.46.1. So it could not hear of the new tactic.
+- **FM is asked as its window opens and again once it has gone**, each time anew, with nothing held in between (`Pulse`, as in a match): how many tactics, which of the three places are taken, their names, which is in use. What is new against before is a loaded tactic; the page is left 0.3 s later. The names are asked for because no part of FM's page has those open; they are compared, never logged.
+- The cross and Escape change none of them, so the page stays. A page is never left for a club that has no tactic.
+- **The press stays as the second way**, 1.5 s after the window closed. Why 0.46.1 didn't hear it is not known: an error there was swallowed. Now each press in the window is logged with the element under it, whether Load Tactic was found, where, and whether it could be pressed.
+- Log: "tacticsetup:" what FM said before and after, the seconds, what was new, how the page was left.
+- No template, no hook, no style: only the DLL. Checked without the game: `TacticLoadedTests`, `test_no_figure_of_the_clubs_tactics_is_kept_open`.
+
 ## 27 Dec 2026: Club > Team Data without scores right after a load; Key people's names (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.46.0 in the save "Outlier Showcase": every row of Team Data without Score, Best measure and Pct. for as long as the page was open, and Key Findings without its players on the first visit. Nathan: "Obviously if you notice any other issues, please note and fix them too."
