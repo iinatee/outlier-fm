@@ -59,7 +59,7 @@ internal static class Compare
         try
         {
             if (_block.panel == null) { _block = null; Reset(); return; }
-            if (!League.Ready) return;
+            if (!League.Want()) return;
             if (_stats == null || _stats.panel == null) _stats = Find(_block, "Statistics", 0);
             if (_stats == null) { _next = now + 0.1f; return; }
 

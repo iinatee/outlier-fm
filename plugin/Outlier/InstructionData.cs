@@ -73,7 +73,7 @@ internal static class InstructionData
             if (_player != null) Drop();
             _met = 0; _next = now + Every; return;
         }
-        if (!League.Ready) return;
+        if (!League.Want()) return;
         if (now >= _look)
         {
             _look = now + Every;

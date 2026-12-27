@@ -307,6 +307,7 @@ internal static class KeyFindings
             TickPin();
             // 0.7.86: what the screen is built from besides FM's tiles changed (our squad read, the measures lens): look now, not at the next slow look
             if (Squad.Version != _seenSquad || League.LensVersion != _seenLens) _next = 0f;
+            if (_ranks == false && !_waitOver) League.Want();       // the read of the league, and of your squad after it, goes quicker for it
             if (_ranks == false && !_waitOver && (CanRank || now - _waitFrom > WaitCap)) { _next = 0f; if (CanRank) _ranks = null; else _waitOver = true; }   // what a panel waited for is there, or won't be
             if (now < _next) return;
             // FM fills its tiles over the first second or so; once the data stops changing, look far less often.

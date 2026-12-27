@@ -214,14 +214,31 @@ internal static class Sheet
         if (p == null || !p.Is) { T(row, x + (face > 0 ? face + 8 : 0), mid - size * 0.7f, w, "Not known", size, Mute); return; }
         if (face > 0) { row.Add(new Bx { X = x, Y = mid - face / 2, W = face, H = face, Face = p }); x += face + 8; w -= face + 8; }
         if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
-        T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, Fitted(p.Name, w - FaceIcon - 5, size, bold), size, ink, bold, -1, p);
+        T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, Fitted(p.Name, w - FaceIcon - 5, size, bold, true), size, ink, bold, -1, p);
     }
     // A player's name as it fits: whole, else with an initial, never cut in the middle (Nathan 13 Dec, 23 Dec 00:32)
-    internal static string Fitted(string name, float w, float size, bool bold = false)
+    // linked: drawn as FM's link (Drawn)
+    internal static string Fitted(string name, float w, float size, bool bold = false, bool linked = false)
     {
         string s = name;
-        for (int k = 0; k < 3 && Wide(s, size, bold) > w; k++) s = ManagerPlan.Short(name, k);
+        for (int k = 0; k < 3 && (linked ? Math.Max(Wide(s, size, bold), Drawn(s, size)) : Wide(s, size, bold)) > w; k++) s = ManagerPlan.Short(name, k);
         return s;
+    }
+
+    // Width of a name that is a link: FM's own text, whose letters run 1.3 times as wide as its font has them, wider than Wide allows where many of them
+    // are round ("Martin \u00d8degaard" at 14: 137 on the picture of 0.46.0, 131 by Wide, and cut to "Martin \u00d8degaa..."). The font's widths in hundredths of the
+    // size, a to z and A to Z; a letter with a mark as the one under it
+    private static readonly byte[] Letters = { 56, 56, 50, 56, 53, 33, 56, 55, 22, 23, 51, 22, 88, 55, 54, 56, 56, 36, 47, 36, 54, 50, 75, 49, 49, 47,
+                                               62, 63, 65, 67, 58, 54, 67, 70, 26, 51, 62, 52, 87, 70, 69, 60, 69, 64, 56, 59, 67, 60, 92, 60, 58, 56 };
+    internal static float Drawn(string s, float size)
+    {
+        float w = 0;
+        foreach (char c in (s ?? "").Normalize(System.Text.NormalizationForm.FormD))
+        {
+            if (c is >= '\u0300' and <= '\u036f') continue;
+            w += c is >= 'a' and <= 'z' ? Letters[c - 'a'] : c is >= 'A' and <= 'Z' ? Letters[26 + c - 'A'] : c == '\u00d8' ? 69 : c is '\u0142' or '\u0131' ? 22 : c is '\u00e6' or '\u00c6' or '\u0153' ? 90 : c is ' ' or '.' or ',' or '\'' ? 23 : c is '-' or '1' ? 38 : c is '\u20ac' or '$' ? 74 : char.IsDigit(c) ? 60 : 56;
+        }
+        return (float)Math.Ceiling(w * size * 0.013f);
     }
 
     // FM's text of a linked name ("\x01<link>\x02Name\x01") saying other words. FM draws that text, not ours: until 0.11 a name given an

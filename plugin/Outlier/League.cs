@@ -243,7 +243,6 @@ internal static class League
     private const float TeamWait = 20f, RetryAfter = 60f, ReadEvery = 1800f, PartialEvery = 300f;
     // 0.10.14 (Nathan 22 Dec 01:20: "Unless the whole analysis can happen quicker"): from the loading screen's close to the
     // league's colours took 30 s on 21 Dec, 24 of them waiting: 19 before the read began and 5 after its last answer.
-    private const float FirstQuiet = 4f;
     private const int MinPlayers = 20;   // players with a position; a league has hundreds
 
     public static readonly string[] Fields = Measures.Select(m => m.Field).Concat(new[] { PositionField, MinutesField }).ToArray();
@@ -268,6 +267,13 @@ internal static class League
     }
 
     private static float _lastTick = -1;
+
+    // After 0.46: a page on screen that shows it waits for the league (or for your squad, read after it) says so with every look, and the read goes
+    // quicker meanwhile (ReadPace). True once the league is there.
+    private static float _wantedAt = -100f;
+    public static bool Want() { if (!Ready || Squad.Players.Count == 0) _wantedAt = UnityEngine.Time.realtimeSinceStartup; return Ready; }
+    public static bool Wanted => UnityEngine.Time.realtimeSinceStartup - _wantedAt < 0.6f;
+    public static bool Failed => !Ready && _failures > 0;       // FM gave no players: tried again in a minute or more, and no page waits for that
 
     // 0.7.66: no career read yet (FM's start screen or a save loading): Warm compiles Outlier ahead meanwhile.
     public static bool BeforeCareer => _readAt < 0 && _stage == Stage.WaitCareer;
@@ -296,10 +302,12 @@ internal static class League
         // clock waits with it
         // 0.7.65: the first read after a load starts once no screen has opened for a while (FM is still filling the Portal);
         // 0.10.14: 4 s, counted from the loading screen's close too, where it was 6 s after a wait of 20
-        if ((_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0) && !Calm.MayRead("the league", _readAt < 0 && _stage == Stage.Teams ? FirstQuiet : 0f))
+        // after 0.46: how soon and how much of a frame goes by who waits for it (ReadPace)
+        double ms = 0;
+        if (_stage == Stage.Teams || _stage == Stage.Players && _cursor >= 0)
         {
-            _deadline += dt;
-            return;
+            ms = ReadPace.Ms(_readAt < 0, _stage == Stage.Players, Wanted && !Ready, Calm.SinceOpen, t - _beganAt, Calm.Card, MayRead);
+            if (ms <= 0) { _deadline += dt; _heldFor += dt; return; }
         }
         if (_stage == Stage.Teams && _readAt < 0 && MatchLoadFade.Loading) return;   // FM names the career before it is all there
         if (t < _next) return;
@@ -323,7 +331,7 @@ internal static class League
 
             case Stage.Teams:
                 _stage = Stage.Players;
-                _next = t + 0.5f;
+                _next = t + 0.1f;
                 Probe.Safe("league teams", StartTeams);
                 break;
 
@@ -331,11 +339,13 @@ internal static class League
                 if (_cursor >= 0)
                 {
                     // 0.8.0: within the frame's background budget (Idle), on idle frames only; the clock waits meanwhile
-                    if (!Idle.Take(t, out _until, _readAt < 0 ? Idle.FirstMs : Idle.BudgetMs)) { _deadline += dt; return; }
+                    if (!Idle.Take(t, out _until, ms)) { _deadline += dt; return; }
+                    if (Wanted) _wantedFrames++;
+                    _frames++;
                     Probe.Safe("league players", IssueSome);
                     return;
                 }
-                _next = t + 0.5f;
+                _next = t + 0.1f;
                 if (_cursor == -1)
                 {
                     // the team list and each team's players
@@ -350,13 +360,13 @@ internal static class League
                 }
                 else
                 {
-                    if (_due.Count > 0) { _cursor = Players.Count; _next = 0; return; }
+                    if (_due.Count > 0 || _one >= 0) { _cursor = Players.Count; _next = 0; return; }
                     if (_unknown > 0) _next = 0;
                     // Some fields never answer for some players: finish once answers stop arriving for 5 s, or (0.10.14:
-                    // the last 200 of 9,900 never came, and the 5 s were waited out on every read) for 1.5 s with 95% in
+                    // the last 200 of 9,900 never came, and the 5 s were waited out on every read) for 1.5 s with 95% in;
+                    // after 0.46: for 0.4 s where only figures are out that FM has given of nobody
                     if (_answered != _seenAnswers) { _seenAnswers = _answered; _quietSince = t; }
-                    bool quiet = _issued > 0 && t - _quietSince > (_answered >= _issued * 0.95f ? 1.5f : 5f);
-                    if (t < _deadline && !quiet && _answered < _issued) return;
+                    if (t < _deadline && !(_issued > 0 && ReadPace.Over(_issued, _answered, Nobodys(), t - _quietSince))) return;
                 }
                 Probe.Safe("league finish", Finish);
                 _stage = Stage.WaitCareer;
@@ -370,8 +380,9 @@ internal static class League
         Sw.Restart();
         int gen = ++_gen;
         Fm.Release(Handles);   // anything an earlier read was still holding
-        Players.Clear(); PlayerTeam.Clear(); _teamNames = Array.Empty<string>(); Rows.Clear(); Names.Clear(); _issued = _answered = _unknown = 0; _due.Clear(); _warm = -1; _cursor = -1; _seenAnswers = -1;
-        _teamsPending = -1; _teamsAsked = 0; _teamListMs = -1;
+        Players.Clear(); PlayerTeam.Clear(); _teamNames = Array.Empty<string>(); Rows.Clear(); Names.Clear(); _issued = _answered = _unknown = 0; _due.Clear(); _one = -1; _warm = -1; _cursor = -1; _seenAnswers = -1;
+        _teamsPending = -1; _teamsAsked = 0; _teamListMs = -1; _heldFor = 0; _frames = _wantedFrames = 0;
+        Array.Clear(_sent); Array.Clear(_came);
         _startedAt = UnityEngine.Time.realtimeSinceStartup;
         _deadline = _startedAt + 90;
         Fm.Once(Club + ".Division.Name", v => { if (gen == _gen) Competition = Fm.Text(v?.AsString() ?? ""); });
@@ -414,24 +425,29 @@ internal static class League
     }
 
     // 0.7.78 (code sweep 18 Dec): players are asked for within 2 ms a frame (performance.md: no frame more than 2 ms
-    // slower; at least one player a frame), not 15 a frame: each player is about 19 asks, about 50 us each, so 15 a
-    // frame made frames of 14 ms (0.7.77 in game). The next player is asked only if the last one's cost still fits.
-    private const double IssueMs = 2.0;
-    private static long _playerTicks;   // what the last player cost (Stopwatch ticks)
+    // slower), not 15 a frame: each player is about 19 asks, about 50 us each, so 15 a frame made frames of 14 ms (0.7.77 in game).
+    // After 0.46: ask by ask until the frame's share is used up. Until then it was player by player, the next only if the last one's cost still
+    // fitted: a player whose figures cost more than half of it left the rest of every frame unused (32 s for 640 players, 27 Dec 2026).
     private static long _until;         // 0.8.0: the frame's background budget (Idle.Take)
+    private static int _one = -1, _figure;      // the player whose figures are being asked for (-1: nobody), and the next of them
+    private static readonly int[] _sent = new int[Measures.Length + 3], _came = new int[Measures.Length + 3];      // of each figure: asked for, answered
+    private static float _heldFor; private static int _frames, _wantedFrames;      // for the log: how long it was held, and the frames it went on in
+    private static readonly Func<bool> MayRead = () => Calm.MayRead("the league");
 
     private static void IssueSome()
     {
-        long until = Math.Min(Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * IssueMs / 1000.0), _until);
-        for (int k = 0; _due.Count > 0 || _cursor < Players.Count; k++)
+        do
         {
-            long t0 = Stopwatch.GetTimestamp();
-            if (k > 0 && t0 + _playerTicks > until) return;
-            if (_due.Count > 0) { AskFigures(_due.Dequeue()); _playerTicks = Stopwatch.GetTimestamp() - t0; }
-            else AskWho(_cursor++);
+            if (_one < 0 && _due.Count > 0) { _one = _due.Dequeue(); _figure = 0; }
+            if (_one >= 0) AskFigure();
+            else if (_cursor < Players.Count) AskWho(_cursor++);
+            else { _cursor = -2; return; }
         }
-        _cursor = -2;
+        while (Stopwatch.GetTimestamp() < _until);
     }
+
+    // Asks still out for figures FM has given of nobody
+    private static int Nobodys() { int n = 0; for (int i = 0; i < _sent.Length; i++) if (_came[i] == 0) n += _sent[i]; return n; }
 
     // Name, position, minutes and average rating
     private static void AskWho(int p)
@@ -462,22 +478,25 @@ internal static class League
         Number(p, RatingField, row, nm + 2, gen, null);
     }
 
-    private static void AskFigures(int p)
+    // The next of the player's figures that is asked for
+    private static void AskFigure()
     {
-        int gen = _gen, nm = Measures.Length;
-        var row = Rows[p];
+        int nm = Measures.Length;
+        var row = Rows[_one];
         bool ranked = row[nm + 1] >= MinMinutes;
-        for (int i = 0; i < nm; i++) if (ScoreRule.Asked(i, (int)row[nm]) && (ranked || i < ScoreRule.Shown)) Number(p, Fields[i], row, i, gen, null);
+        while (_figure < nm && !(ScoreRule.Asked(_figure, (int)row[nm]) && (ranked || _figure < ScoreRule.Shown))) _figure++;
+        if (_figure < nm) { Number(_one, Fields[_figure], row, _figure, _gen, null); _figure++; }
+        if (_figure >= nm) _one = -1;
     }
 
-    private static void Number(int p, string field, float[] row, int at, int gen, Action then) => Ask(p, field, v =>
+    private static void Number(int p, string field, float[] row, int at, int gen, Action then) { _sent[at]++; Ask(p, field, v =>
     {
         if (!float.IsNaN(row[at]) || gen != _gen) return;
-        _answered++;
+        _answered++; _came[at]++;
         row[at] = (float)(Fm.Num(v) ?? double.NaN);
         if (float.IsNaN(row[at])) row[at] = float.NegativeInfinity; // answered, not a number
         then?.Invoke();
-    });
+    }); }
 
     private static void Ask(int p, string field, Action<TypedValue> sink)
     {
@@ -516,7 +535,7 @@ internal static class League
             Fm.Release(Handles);
             _stage = Stage.WaitCareer;
             _next = 0; _nextReadAt = 0; _readAt = -1; _failures = 0;
-            _cursor = -1; _teamsPending = -1; _teamsAsked = 0; _issued = _answered = _unknown = 0; _due.Clear(); _warm = -1; _seenAnswers = -1;
+            _cursor = -1; _teamsPending = -1; _teamsAsked = 0; _issued = _answered = _unknown = 0; _due.Clear(); _one = -1; _warm = -1; _seenAnswers = -1;
             Players.Clear(); PlayerTeam.Clear(); _teamNames = Array.Empty<string>(); Rows.Clear(); Names.Clear();
         }
         if (_saveNotes++ < 4) Out.Line($"league: FM loaded a save (its loading screen closed): {(dataOld ? "the last save's league dropped" : "no league data from the last save")}, {(readOld || _stage == Stage.WaitCareer ? "read again for this one" : "the read under way is this save's")}");
@@ -616,7 +635,7 @@ internal static class League
         if (!Out.Names) Out.AddPrivate(Names.Where(n => !string.IsNullOrEmpty(n)).SelectMany(n => new[] { n, ShortForm(n) }).Concat(_teamNames));
         Reads++;
         long f2 = Stopwatch.GetTimestamp();
-        Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms ({teams}{(partial ? $", {_teamsPending} gave none: next read in {PartialEvery / 60f:0} min" : "")}); peers " +
+        Out.Line($"league: read {Rows.Count} players ({_answered}/{_issued} answers) in {Sw.ElapsedMilliseconds} ms ({teams}, asked in {_frames} frames, {_wantedFrames} of them for a page that waited, held {_heldFor:0.0} s, {Nobodys()} asks left open for figures FM has of nobody{(partial ? $", {_teamsPending} gave none: next read in {PartialEvery / 60f:0} min" : "")}); peers " +
                  string.Join(", ", Templates.Select(t => $"{t.Short} {Peers(t)}")) +
                  $"; finishing {Ms(f2 - f0):0.0} ms (peer lists {Ms(f1 - f0):0.0}, names {Ms(f2 - f1):0.0})");
         if (_teamNoteReads < 2)

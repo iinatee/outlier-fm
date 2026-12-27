@@ -76,7 +76,7 @@ internal static class PickData
             if (man != _man) { Unsettle(); _man = man; _since = now; }
         }
         if (_settled) { if (_why != null) Keys(); return; }
-        if (!League.Ready) { Attributes("Statistics once the league has been read", false); return; }
+        if (!League.Want()) { Attributes("Statistics once the league has been read", false); return; }
         if (!PickMen.Come(_man, now)) { if (now - _since > 0.4f) Attributes("Reading statistics", false); return; }
         var t = League.For(_mask) ?? Hover.Template(_man.Values);
         if (t == null) { Attributes("No statistics", true); return; }

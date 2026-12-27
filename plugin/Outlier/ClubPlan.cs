@@ -193,7 +193,8 @@ internal static class ClubPlan
             bool there = p.P.Is;
             if (there) t.Add(new Bx { X = 16, Y = mid - 26, W = 52, H = 52, Face = p.P });
             else t.Add(new Bx { X = 16, Y = mid - 26, W = 52, H = 52, Fill = Bar, Round = 26 });
-            float bw = Math.Max(Wide(p.Big, 14, true), Wide(p.Small, 12)) + 6, tx = 82, tw = iw - tx - 16 - bw - 8;
+            float bw = Math.Max(Math.Min(Drawn(p.Big, 14), Wide(p.Big, 14, true)), Wide(p.Small, 12)) + 6, tx = 82,      // no more than the figures take: the rest is the name's
+                   tw = iw - tx - 16 - bw - 8;
             T(t, tx, mid - 30, tw, p.Role, 12, Soft);
             if (there && p.Player) Player(t, tx, mid - 1, tw, p.P, 0, 14, true);
             else T(t, tx, mid - 11, tw, there ? Fitted(p.P.Name, tw, 14, true) : "None", 14, there ? Txt : Mute, true, -1, p.P);

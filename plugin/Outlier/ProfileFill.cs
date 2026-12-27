@@ -102,7 +102,7 @@ internal static class ProfileFill
         try
         {
             if (_text.panel == null || _host == null) { Reset(); _text = _host = null; _player = null; return; }
-            if (!League.Ready) return;
+            if (!League.Want()) return;
             if (now >= _checkAt)
             {
                 // Re-checked every second: the profile's arrows move to another player in the same tile.

@@ -2,6 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 27 Dec 2026: Club > Team Data without scores right after a load; Key people's names (NOT YET SEEN IN GAME)
+
+Seen in the run of 0.46.0 in the save "Outlier Showcase": every row of Team Data without Score, Best measure and Pct. for as long as the page was open, and Key Findings without its players on the first visit. Nathan: "Obviously if you notice any other issues, please note and fix them too."
+
+- **Both wait for the league's players to be read, and that took 32.1 s after the load** (3.7 s at the first start of the session). Two causes, which together give the times of three loads to within a second: one step a frame (everything one player is asked for was one step, and no second one was begun where the first had cost more than half of the frame's 2 ms), and a stop of 2.5 s after every screen FM opened, the page that waits for it among them.
+- **The read uses the whole of its 2 ms a frame now**, ask by ask. After a screen FM opens the first read after a load stops for 1 s; while a page on screen waits for it for 0.5 s, and it may take 4 ms a frame then. Your squad, read after it, goes by the same rule. The read of every half hour is as before (1 ms, 2.5 s).
+- It is over 0.4 s after the last answer where only figures are out that FM has of nobody (1.5 s before).
+- By the times of that run the scores would have been there about 4 s after the club page opened. Worked out, not seen (`ReadPaceTests`).
+- **The rows of Team Data say "Reading…" until then**, as they did already for a player still being read. "No figures" where FM gives no league at all. Also mended: a player asked for after a long read had "No figures" at once.
+- **Key people: "Martin Ødegaa..." is whole.** The values beside the names were given more room than they take, and a linked name of round letters is wider than was reckoned (137 units, not 131): measured by letter now, and given an initial where it doesn't fit.
+- Files: `ReadPace.cs` (new, the rule), `League.cs`, `Squad.cs`, `Calm.cs`, `Idle.cs`, `ClubPage.cs`, `ClubPlan.cs`, `ClubScene.cs`; one line each in `KeyFindings.cs`, `ProfileFill.cs`, `Compare.cs`, `InstructionData.cs`, `PickData.cs`, which say that they wait.
+- Log: "league: read ... asked in N frames, M of them for a page that waited, held S s".
+- Way back: no switch; take this change out again. Plugin only.
+
 ## 27 Dec 2026: On to the loaded tactic, every time (NOT YET SEEN IN GAME)
 
 Seen in the run of 0.46.0: a club with two tactics, Create New Tactic opened a second time, a third tactic loaded. The page stayed for 15 s, and the tactic was there after Cancel.

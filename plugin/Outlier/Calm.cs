@@ -43,11 +43,17 @@ internal static class Calm
     {
         float now = Time.realtimeSinceStartup;
         if (now >= _until) { _since = now; _why = why; }
+        _heldAt = now;
         _until = Math.Max(_until, now + HoldFor);
         _since = Math.Max(_since, now - Cap + HoldFor);   // the run's cap starts again once the card is down
     }
 
     public static bool Busy => Time.realtimeSinceStartup < _until;
+
+    // For the reads that go by their own pace (ReadPace): seconds since FM opened a screen, and whether the Continue card is up
+    public static float SinceOpen => _lastOpen < 0f ? 1000f : Time.realtimeSinceStartup - _lastOpen;
+    public static bool Card => Time.realtimeSinceStartup - _heldAt < 0.5f;
+    private static float _heldAt = -100f;
     public static string Why => _why;
 
     // 0.7.65 (Gate on B63 and B64: the first league read after a load began 2.5 s after the Portal opened, which FM was

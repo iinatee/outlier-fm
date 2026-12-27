@@ -53,7 +53,7 @@ internal static class ClubPage
         public readonly Dictionary<Man, League.Known> Data = new();
         public OtherLeagues.Whose Whose;
         public readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> LeagueAsks = new();
-        public bool DataDone;
+        public bool DataDone; public float DataFrom = -1f;      // since when the figures could come (the league read)
         public int ExpStep;                           // the expected eleven: 0 to ask, 1 asked, 2 the other way too, 3 settled
         public float ExpAsked, ExpAt;                 // asked first; asked or answered last
         public string ExpFrom = "";
@@ -401,7 +401,7 @@ internal static class ClubPage
         }
         if (!r.MoreAsked && r.A.Empty) { r.MoreAsked = true; Later(r); }
         Expected(r, now);
-        Data(r, now);
+        Data(r, now, waited || r == _r && !Stage.Away);
         return true;
     }
 
@@ -867,12 +867,19 @@ internal static class ClubPage
     // ---- the players on data ------------------------------------------------------------------------------------------------------------------------------
 
     private static float _dataAt;
-    private static void Data(Reading r, float now)
+    private static void Data(Reading r, float now, bool seen)
     {
         if (now < _dataAt && r == _r && r.Data.Count > 0) return;
         _dataAt = now + 0.1f;
         if (r.DataDone && r.F.Played11.Men.Concat(r.F.Expected.Men).All(m => !m.P.Is || r.Data.ContainsKey(m))) return;
-        if (!League.Ready || !r.A.Empty) return;
+        if (!(seen ? League.Want() : League.Ready))
+        {
+            // the league is read after a save is loaded, and every score is a place in it: the rows say so (0.46.0 left them empty)
+            foreach (var m in r.F.Played11.Men.Concat(r.F.Expected.Men)) if (m.P.Is && !r.Data.ContainsKey(m)) Put(r, m, null, null, "", League.Failed ? "No figures" : "Reading\u2026");
+            return;
+        }
+        if (!r.A.Empty) return;
+        if (r.DataFrom < 0f) r.DataFrom = now;
         int nm = League.Measures.Length;
         foreach (var m in r.F.Played11.Men.Concat(r.F.Expected.Men))
         {
@@ -917,7 +924,7 @@ internal static class ClubPage
         bool named = r.F.Played11.Men.Concat(r.F.Expected.Men).All(m => !m.P.Is || r.Data.ContainsKey(m));
         if (all && named && !r.DataDone) { r.DataDone = true; if (_pages < 8 && some && r == _r) Note($"players on data {(now - r.From) * 1000:0} ms after the reading began, {r.F.Peers}"); }
         // an answer FM never sends keeps nobody waiting
-        if (!r.DataDone && now - r.From > 12f) { r.DataDone = true; foreach (var (m, _) in r.Data) if (m.Score == null && m.Why.EndsWith("\u2026")) Put(r, m, null, null, "", "No figures"); }
+        if (!r.DataDone && now - r.DataFrom > 12f) { r.DataDone = true; foreach (var (m, _) in r.Data) if (m.Score == null && m.Why.EndsWith("\u2026")) Put(r, m, null, null, "", "No figures"); }
         if (r.Data.Count == 0 && r.MoreAsked) r.DataDone = true;
     }
     private static void Put(Reading r, Man m, int? score, int? pct, string best, string why)
