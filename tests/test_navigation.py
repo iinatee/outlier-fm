@@ -212,6 +212,54 @@ def test_the_name_panel_has_one_width_whatever_the_name():
         assert N.one_name_panel(ctx) is None and not (other and other.saved)
 
 
+class _Doc:
+    """a template as large_arrows reads it: elements with their classes, the template they are an instance of and their parent"""
+    def __init__(self): self.refs, self.kids, self.names, self.saved = {}, {}, {}, False
+    def el(self, name='', up=None, classes=(), alias=''):
+        r = len(self.refs) + 1; self.kids[r] = []; self.names[r] = name
+        self.refs[r] = {'data': {'m_Classes': list(classes), 'm_TemplateAlias': alias, 'm_Parent': {'rid': up or -2}}}
+        if up: self.kids[up].append(r)
+        return r
+    def named(self, name): return [r for r, n in self.names.items() if n == name]
+    def children(self, r): return self.kids[r]
+    def add_class(self, r, c): self.refs[r]['data']['m_Classes'].append(c)
+    def save(self): self.saved = True
+
+
+def test_the_arrows_beside_a_name_fill_the_end_of_its_panel(monkeypatch):
+    """Nathan, 27 Dec 14:32, on 0.43: "Arrows could be larger/easier to select." Neither the panel nor the tabs after it move for that"""
+    import pitch
+    put = {}
+    class Ink:
+        def __init__(self, ctx, t): self.t = t
+        def put(self, r, **p): put.setdefault((id(self.t), r), {}).update(p)
+        def save(self): put[id(self.t)] = True
+    monkeypatch.setattr(pitch, 'Inline', Ink)
+    def docs(places=8):
+        bar, flick = _Doc(), _Doc()
+        here = [bar.el(up=bar.el(), alias='OverviewQuickFlick') for _ in range(places)]
+        end = bar.el(classes=['align-self-stretch-class', N.PANEL_END], alias='layout-divider-solid-vertical'); bar.el(alias='layout-divider-solid-vertical')
+        up, down = flick.el('QuickFlickUp'), flick.el('QuickFlickDown'); return bar, flick, here, end, (up, down), (flick.el(up=up), flick.el(up=down))
+    class Ctx: aspect = '21:9'
+    bar, flick, here, end, buttons, marks = docs(); ctx = Ctx(); ctx.tree = lambda name: {N.SB: bar, 'OverviewQuickFlick': flick}[name]
+    assert N.large_arrows(ctx) and bar.saved and flick.saved and put[id(bar)] and put[id(flick)]
+    wide, high, over = N.ARROW; at = lambda t, r: put[(id(t), r)]
+    assert wide * high >= 4 * 14 * 11                                                                     # FM's: 14 x 11
+    assert all((at(flick, b)['width'], at(flick, b)['height'], at(flick, b)['opacity']) == (wide, high, 1.0) for b in buttons)
+    assert all(at(flick, m) == {'width': 16.0, 'height': 16.0} and flick.refs[m]['data']['m_Classes'] == ['olr-flick'] for m in marks)
+    assert re.search(r'\.olr-flick \{\s*-unity-background-image-tint-color: var\(--olr-text\)', CSS)        # dark on a light club colour, as the bar's words are
+    field = float(re.search(r'secondary-entity-default \{[^}]*?height: (\d+)px', CSS).group(1))
+    assert 2 * high + at(flick, buttons[0])['margin_bottom'] <= field == N.PANEL_HIGH                      # both in the panel, none on the club's strip
+    pad = float(re.search(r'#ViewedEntityTypeSwitch \{\s*padding-right: (\d+)px', CSS).group(1))
+    assert over == pad and 4 + wide - over == 18                                                          # what they take of the row is what FM's took: 4 + 14
+    for r in here: assert at(bar, r) == {'margin_right': -over, 'flex_shrink': 0} and at(bar, bar.refs[r]['data']['m_Parent']['rid'])['height'] == field
+    assert N.PANEL_END not in bar.refs[end]['data']['m_Classes']                                          # nothing of FM's lies over them
+    for places in (7, 9):                                                                                 # not what FM ships: left alone
+        put.clear(); bar, flick, *_ = docs(places)
+        assert N.large_arrows(ctx) is None and not put and not bar.saved and not flick.saved
+    Ctx.aspect = '16:9'; assert isinstance(N.large_arrows(ctx), N.Unused)
+
+
 class _Switch:
     """FM's switch between a plain tab and one with a menu (SecondaryTabButton), as lone_choice reads it"""
     def __init__(self, count):

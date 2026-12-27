@@ -192,7 +192,7 @@ internal static class HomeTurn
             Beneath.Bare();
             Beat.Wake();
             if (tells) Told(main);
-            Look(0f, true, Whole(main));                         // where it stands, it is there now
+            Look(0f, main, true, Whole(main));                   // where it stands, it is there now
             return !Rule.Keeps;
         }
         catch (Exception x) { Fail(x); return true; }
@@ -234,15 +234,16 @@ internal static class HomeTurn
         if (_page.panel == null) { Done(now); return; }          // FM has taken it
         bool waits = Rule.At == HomeTurnRule.Is.Waits;
         var main = waits ? Beneath.Main(_main, true) : null;
-        Look(dt, !waits || main != null && !Beneath.Covered, waits && main != null && Whole(main));
+        Look(dt, main, !waits || main != null && !Beneath.Covered, waits && main != null && Whole(main));
         if (Rule.Keeps) _last = now;
         if (Rule.Stuck) { Note($"FM left #{_page.name} where it was: given back"); Back(); }
     }
 
-    private static void Look(float dt, bool home, bool whole)
+    private static void Look(float dt, VisualElement main, bool home, bool whole)
     {
-        Rule.Look(dt, home, whole);
+        bool stood = Rule.Keeps; Rule.Look(dt, home, whole);
         _page.style.opacity = Rule.Alpha;
+        if (stood && !Rule.Keeps && Rule.Why == "") PageMove.Page(main);      // it is seen from this frame on
     }
 
     private static void Done(float now)

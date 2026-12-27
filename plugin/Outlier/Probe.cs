@@ -168,7 +168,7 @@ internal static class Probe
 
     private static readonly Action<float> BFade = t => Fade.Between(), BHomeTurn = t => HomeTurn.Tick(t), BTiles = t => TileRows.Between(), BCancel = t => CardCancel.Between(), BRoles = t => RoleMap.Between(), BHover = t => Hover.Between(),
         BDay = t => MatchDay.Between(), BTip = t => Tip.Between(), BStart = t => StartScreen.Between(), BProc = t => ProcTime.Between(t), BContinue = t => ContinueCard.Between(), BPages = t => ClubView.Between(), BPress = t => MatchNow.Between(), BWheel = t => HubKeep.Listen(), BDuties = _ => StaffDuties.Listen(),
-        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between();
+        BStay = _ => PageStay.Between(), BPicture = _ => PagePicture.Between(), BMove = _ => PageMove.Between(), BTurns = _ => MatchNow.Turns(), BGround = _ => MatchGround.Between(), BLit = _ => PrefHelp.Between(), BMload = _ => MatchLoadFade.Between();
 
     // What moves whatever its page does: in every frame, a beat or not. A page that lies under a pop-up isn't looked at in each beat, and its tiles
     // stood still in every third frame for it.
@@ -176,6 +176,7 @@ internal static class Probe
     {
         if (PageStay.Moving) Run("pagestay", BStay, t);
         if (PagePicture.Moving) Run("pagepicture", BPicture, t);
+        if (PageMove.Moving) Run("pagemove", BMove, t);      // after these: they begin it
         if (ClubView.Moving) Run("pages", BPages, t);
         if (MatchNow.Turning) Run("matchnow", BTurns, t);
         if (MatchGround.Moving) Run("matchnow", BGround, t);
@@ -185,7 +186,7 @@ internal static class Probe
     }
 
     // Something is on its way that will be over in a moment
-    internal static bool Fading => Fade.Moving || PagePicture.Even || ClubView.Moving || ContinueCard.Moving || TileRows.Moving || Hover.Moving || Tip.Moving || CardCancel.Moving
+    internal static bool Fading => Fade.Moving || PagePicture.Even || PageMove.Moving || ClubView.Moving || ContinueCard.Moving || TileRows.Moving || Hover.Moving || Tip.Moving || CardCancel.Moving
         || PitchPlaces.Moving || MatchDay.Moving || MatchNow.Turning || MatchNow.Growing || MatchGround.Moving;
 
     // For the log: a movement that did not go evenly, and whose the long frame was. A frame's length is known in the next one

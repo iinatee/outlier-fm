@@ -2,7 +2,23 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 27 Dec 2026: Pages keep their brightness as they change (NOT YET SEEN IN GAME)
+## 27 Dec 2026: A page slides the last bit to its place (NOT YET SEEN IN GAME)
+
+Nathan on 0.43, where pages change in one frame at full brightness: "I think it's as good as we'll get. Could feel more fluid."
+
+- **The page that comes moves a little** (`PageMove`, `PageMoveRule`): it is there in the same frame as before, whole and as bright as it is, but 12 units above its place, and comes down to it from under the bar, fast at first and then ever slower. 0.14 s, of which the last 0.04 is less than a dot on the screen: over before FM's long frame, which begins 0.1 s after the press or later. In whole dots, so that letters stay sharp.
+- **What he had turned down stays out.** Nothing gets darker or lighter, the page that is left is gone in the frame the next one is there, and nothing waits for the movement. From above and not from below, because many pages begin with a field in a club's or a league's colours: from below, a dark band stood over that. What it leaves free at the foot has the pages' own ground.
+- **Every way to a page:** one you have been on (its picture moves within its frame, FM's page beneath stands), one you haven't (the page itself, once what covered it goes), Home and the other main screens under a page. FM's page is moved only as it is drawn (`style.translate`), not laid out again, and only where the bar lies over the pages; "pagemove: the pages lie behind the bar" in the log says so.
+- Off: [Views] PageMoves = false. Half as long with less movement in Preferences > Outlier > Display, none with movement off.
+- Checked without the game: the plugin's own `PageMove.cs` run frame by frame on a stand-in for UI Toolkit, the change on his own screenshots, tests. No new hooks.
+
+## 27 Dec 2026: Larger arrows beside a name in the top bar (NOT YET SEEN IN GAME)
+
+- Nathan on 0.43, of the arrows to the next and previous player: "Arrows could be larger/easier to select." FM's were 14 x 11 units with a mark of 8. Each is half the panel's height now and reaches its line: 28 x 24, over four times the room to press, with the mark at the size FM draws it for (16) and at full strength. FM's own colour under the mouse stays.
+- They fill the 14 units that were empty behind them, so the panel, the names in it and the tabs after it stay as they were. A long name no longer pushes them aside.
+- All of the top bar's: players, clubs, competitions, nations, continents, national teams, and Squad and Club at your own club (`navigation.py`, `large_arrows`; written into the templates, no new style rules). Laid out with FM's own layout engine.
+
+## 27 Dec 2026: Pages keep their brightness as they change (in 0.43.0)
 
 Nathan on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim." The change itself (never two pages at once, name and tabs with the page) he marked as working from the list and on every page he had been on.
 
