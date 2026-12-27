@@ -121,12 +121,12 @@ internal static class InsightScene
 
     private static bool Sign(Insight.Plan p) => p.Base == 0f && p.Bars.Min(b => b.V) < 0;
     private static string Fig(Insight.Plan p, float v) => (Sign(p) ? Insight.Signed(v, p.Dp) : Insight.Fmt(v, p.Dp)) + (p.Base > 0 ? "%" : "");
-    private static string BaseLine(Insight.Plan p) => p.Base > 0 ? p.BaseName : "League average " + Fig(p, p.Mean);
+    private static string BaseLine(Insight.Plan p) => p.Base > 0 ? p.BaseName : "Average " + Fig(p, p.Mean);
 
     private static Hit ColumnHit(Insight.Plan p, Insight.Bar b, float x, float y, float w, float h, int shape) => new()
     {
         X = x, Y = y, W = w, H = h, Own = b.Own, Title = b.Name ?? (b.Own ? "Us" : "Club"), Shape = shape,
-        Rows = { (p.Head, Fig(p, b.V)), ("League average", Fig(p, p.Mean)), ("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}") },
+        Rows = { (p.Head, Fig(p, b.V)), ("Average", Fig(p, p.Mean)), ("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}") },
         Note = p.LowerBetter ? "Lower is better." : "",
     };
 
@@ -292,9 +292,9 @@ internal static class InsightScene
             return d.Z > 0 != p.LowerBetter ? CGood : CLow;
         }, d =>
         {
-            var r = new List<(string, string)> { (p.YName, Insight.Fmt(d.Y, 1) + "%"), ("League", Insight.Fmt(p.Mean, 1) + "%"), (p.XName, Insight.Fmt(d.X, p.Limits ? 0 : 1)) };
+            var r = new List<(string, string)> { (p.YName, Insight.Fmt(d.Y, 1) + "%"), ("Average", Insight.Fmt(p.Mean, 1) + "%"), (p.XName, Insight.Fmt(d.X, p.Limits ? 0 : 1)) };
             if (p.Limits) { var (l, u) = Insight.LimitsAt(p.Mean, d.X); r.Add(("Normal range (95%)", $"{Insight.Fmt(l, 0)}\u2013{Insight.Fmt(u, 0)}%")); }
-            return (r, !p.Limits ? "" : Math.Abs(d.Z) < Insight.Z95 ? "Within the normal range." : (d.Z > 0 != p.LowerBetter ? "Above" : "Below") + " league average, outside the normal range.");
+            return (r, !p.Limits ? "" : Math.Abs(d.Z) < Insight.Z95 ? "Within the normal range." : (d.Z > 0 != p.LowerBetter ? "Above" : "Below") + " average, outside the normal range.");
         });
         float y = h - fs * LineH - (big ? 6 : 2);
         Put(s, full.R, y, p.XName + " \u2192", fs - 0.5f, CMuted, 1);
@@ -411,7 +411,13 @@ internal static class InsightScene
         float x0 = a.X + nameW + 5, x1 = a.R - valW - 6;
         float hi = p.SameScale ? Math.Max(1e-6f, p.Pairs.Max(q => Math.Max(q.A, q.B))) * 1.03f : 100f, lo = p.SameScale ? Math.Min(0f, p.Pairs.Min(q => Math.Min(q.A, q.B))) : 0f;
         float X(float v) => x0 + (x1 - x0) * (v - lo) / (hi - lo);
-        if (!p.SameScale) Dash(s, X(50), a.Y, X(50), a.Y + rh * rows, CWhite, 0.3f);
+        // where the players' average stands in each: seldom at the half. The first's line has its dot at the top, the other's its ring at the foot
+        if (!p.SameScale)
+        {
+            float t0 = a.Y - 2, t1 = a.Y + rh * rows + 2, xa = X(p.AvgA), xb = X(p.AvgB);
+            Dash(s, xa, t0 + 3, xa, t1, CWhite, 0.4f); s.Shapes.Add(new Shape { Op = Op.Circle, X = xa, Y = t0, W = 2.4f, Rgb = CSoft, A = 1f });
+            Dash(s, xb, t0, xb, t1 - 3, CWhite, 0.4f); s.Shapes.Add(new Shape { Op = Op.Ring, X = xb, Y = t1, W = 2.2f, Rgb = CSoft, A = 1f, Width = 1.2f });
+        }
         for (int i = 0; i < rows; i++)
         {
             var q = p.Pairs[i];
@@ -422,7 +428,7 @@ internal static class InsightScene
                 X = a.X, Y = cy - rh / 2, W = a.W, H = rh, Own = true, Title = q.Name ?? "Ours", Shape = s.Shapes.Count,
                 Rows = p.SameScale
                     ? new() { (p.AName + " per 90", Insight.Fmt(q.A, 2)), (p.BName + " per 90", Insight.Fmt(q.B, 2)), ("Difference", Insight.Signed(q.A - q.B, 2)) }
-                    : new() { (p.ATip + p.AUnit, $"{Insight.Fmt(q.A, Insight.Dp(q.A))}  \u00b7  {Insight.Ord(q.PctA)} percentile"), (p.BTip + p.BUnit, $"{Insight.Fmt(q.B, Insight.Dp(q.B))}  \u00b7  {Insight.Ord(q.PctB)} percentile") },
+                    : new() { (p.ATip + p.AUnit, $"{Insight.Fmt(q.A, Insight.Dp(q.A))}  \u00b7  {Insight.Ord(q.PctA)} percentile"), (p.BTip + p.BUnit, $"{Insight.Fmt(q.B, Insight.Dp(q.B))}  \u00b7  {Insight.Ord(q.PctB)} percentile"), ("Average", $"{Insight.Fmt(p.MeanY, Insight.Dp(p.MeanY))} and {Insight.Fmt(p.MeanX, Insight.Dp(p.MeanX))}") },
             });
             Rect(s, x0, cy - 1.5f, x1 - x0, 3, CTrack, 1f);
             uint ca = p.SameScale ? (q.A >= q.B ? CGood : CLow) : Band(q.PctA / 100f), cb = p.SameScale ? CSoft : Band(q.PctB / 100f);

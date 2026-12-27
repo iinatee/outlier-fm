@@ -41,7 +41,7 @@ internal static partial class FeedbackPlan
         if (figs.Count == 0) return;
         if (k == 2 && f.Figures.Any(g => !float.IsNaN(g.Mean)))
         {
-            string mean = f.Figures.Where(g => !float.IsNaN(g.Mean)).All(g => g.League) ? "League average" : "Average"; float kw = Wide(mean, 12.5f) + 4;
+            const string mean = "Average"; float kw = Wide(mean, 12.5f) + 4;
             T(t, i - Pad - kw, 10, kw, mean, 12.5f, Soft, false, 1); t.Add(new Bx { X = i - Pad - kw - 9, Y = 13, W = 2, H = 13, Fill = Txt });
         }
         float fx = Pad + sw + 48, fw = i - Pad - fx, each = Math.Min(74, room / figs.Count);
@@ -54,7 +54,7 @@ internal static partial class FeedbackPlan
     {
         uint ink = g.Place > 0 && float.IsNaN(g.At) ? PlaceInk(g) : float.IsNaN(g.At) ? Txt : Scale.Band(g.At);
         var b = p.Add(new Bx { X = x, Y = y, W = w, H = FigH - 4, TipTitle = g.What, Tip = new() { ("Yours", g.Value) } });
-        if (g.MeanText != "") b.Tip.Add((g.League ? "League average" : "Average", g.MeanText));
+        if (g.MeanText != "") b.Tip.Add(("Average", g.MeanText));
         if (g.Place > 0) b.Tip.Add(("Place in the " + (league == "" ? "league" : league), OppLeague.Ordinal(g.Place)));
         float vw = Wide(g.Value, 16, true) + 6, pw = g.Place > 0 ? 40 : 0;
         T(b, 0, 3, w - vw - pw - 8, g.What, 13, Txt);

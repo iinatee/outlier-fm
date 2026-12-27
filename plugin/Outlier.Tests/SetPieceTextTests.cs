@@ -29,7 +29,7 @@ public class SetPieceTextTests
         var g = SetPieceText.Of(Goals(0, 9f, (4, 0), (3, 1), (2, 1), (1, 1), (0, 1), (0, 3)), 9f).Value;
         Assert.Equal("4 scored and 0 conceded, the best difference of the 6. Fewer than 12 games played.", g.Says);
         var d = SetPieceText.Of(Crosses(true, 0, 0.02f, 0.5f, 1f, 1.2f, 1.3f, 1.4f), float.NaN).Value;
-        Assert.Equal("0.0, the best of the 6. League average: 0.9.", d.Says);
+        Assert.Equal("0.0, the best of the 6. Average: 0.9.", d.Says);
         Assert.EndsWith("Lower is better.", d.Shows);
     }
 
@@ -62,8 +62,8 @@ public class SetPieceTextTests
         var level = Enumerable.Repeat((0f, 0f), 6).ToArray();
         Assert.Equal("-3", SetPieceText.Of(Goals(5, 30f, c), 30f).Value.Value); Assert.Equal("+2", SetPieceText.Of(Goals(1, 30f, c), 30f).Value.Value);
         Assert.StartsWith("0 scored and 0 conceded, level with all clubs. Fewer than 12 games played.", SetPieceText.Of(Goals(2, 0f, level), 0f).Value.Says);
-        Assert.Contains("the worst of the 6. League average: ", SetPieceText.Of(Crosses(true, 5, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 2f), 5f).Value.Says);
-        Assert.Contains("the best of the 6. League average: ", SetPieceText.Of(Crosses(false, 5, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 2f), 5f).Value.Says);
+        Assert.Contains("the worst of the 6. Average: ", SetPieceText.Of(Crosses(true, 5, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 2f), 5f).Value.Says);
+        Assert.Contains("the best of the 6. Average: ", SetPieceText.Of(Crosses(false, 5, 0.5f, 0.6f, 0.7f, 0.8f, 0.9f, 2f), 5f).Value.Says);
     }
 
     // The room under a graph is two lines of about 65 letters for each part (setpieces.py, ultrawide.uss)
