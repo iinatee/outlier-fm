@@ -106,6 +106,15 @@ internal sealed class ClubAsk
         }, counts, at);
     }
 
+    // One of a team's CurrentInjuryList: the row is the player, not the injury (0.45.1: "Player" and "InjuryDuration" asked of it never
+    // answered, so there was no picture and no time out). How long comes from the player's own CurrentInjury, short or in full.
+    public void Injured(TypedValue row, Named who, Action<string> brief, Action<string> full = null, Place at = null)
+    {
+        Named(row, "", who, 0, false, at);
+        if (brief != null) Text(row, "CurrentInjury.InjuryDurationShort", brief, false, at);
+        if (full != null) Text(row, "CurrentInjury.InjuryDurationLong", full, false, at);
+    }
+
     // FM's list, as things to ask from; never more than most
     public void List(TypedValue from, string path, Action<List<TypedValue>> sink, bool counts = true, Place at = null, int most = 200) =>
         Ask(from, path, v =>

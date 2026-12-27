@@ -43,6 +43,15 @@ public class ContinuePlanTests
     }
 
     [Fact]
+    public void Time_out_is_said_short_only_where_the_full_words_do_not_fit()
+    {
+        var o = new ContinueOut { Back = "between 11 weeks and 7 months", Brief = "3 mths" };
+        Assert.Equal(o.Back, ContinuePlan.Away(o, 400)); Assert.Equal(o.Brief, ContinuePlan.Away(o, 100));
+        Assert.Equal("3 mths", ContinuePlan.Away(new ContinueOut { Brief = "3 mths" }, 400));
+        Assert.Equal("5 days", ContinuePlan.Away(new ContinueOut { Back = "5 days" }, 10));
+    }
+
+    [Fact]
     public void Only_the_clock_and_the_line_change_with_the_time()
     {
         static Dictionary<string, string> Said(ContinueFacts f) => ContinuePlan.Build(f, Look_.Full, 1967, 752).Kids.ToDictionary(k => k.Key, k => string.Join("|", All(k).Select(q => $"{q.B.X},{q.B.Y},{q.B.W},{q.B.H},{q.B.Text},{q.B.Fill},{q.B.Sig}")));

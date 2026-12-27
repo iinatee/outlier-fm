@@ -27,7 +27,7 @@ internal static partial class HomeSite
     private const string Part = "home", Grid = "Content";
     private const float HoldCap = 0.9f, FirstAt = 0.24f, TeamBy = 2.5f, RoomBy = 1.5f, Cap = 2f, Settling = 0.6f, Every = 0.3f, Gone = 20f, Pause = 0.12f, WheelAsk = 0.6f, WheelBy = 6f;
 
-    private sealed class Injured { public string Name = "", Short = "", Long = ""; }
+    private sealed class Injured { public readonly Named P = new(); public string Short = ""; public string Name => P.Name; }
     private sealed class Event { public string Name = "", Brief = "", Said = "", Kind = ""; public Named Team = new(); }
     private sealed class Day { public string Name = "", No = ""; public bool Today, Passed; public List<Event> Events = new(); }
     private sealed class Joined { public TypedValue Src; public Named P = new(), From = new(); public double Fee = double.NaN; public bool Loan; }
@@ -512,9 +512,7 @@ internal static partial class HomeSite
             foreach (var row in rows)
             {
                 var x = new Injured(); r.Hurt.Add(x);
-                a.Text(row, "Player.Name", s => x.Name = s, false);
-                a.Text(row, "Name", s => { if (x.Name == "") x.Name = s; }, false);
-                a.Text(row, "InjuryDurationShort", s => x.Short = s, false);
+                a.Injured(row, x.P, s => x.Short = s);
             }
         }, false, most: 14);
         Leader(a, t, r.Leads[0], "HighestAverageRatingPlayer", true);

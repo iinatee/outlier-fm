@@ -381,10 +381,7 @@ internal static partial class ContinueCard
             {
                 var o = new ContinueOut();
                 f.Out.Add(o);
-                a.Named(row, "Player", o.Who, 0, false);
-                a.Text(row, "Name", s => { if (!o.Who.Is) o.Who.Name = o.Who.Raw = s; }, false);
-                a.Text(row, "InjuryDuration", s => { if (o.Back == "") o.Back = s; }, false);
-                a.Text(row, "InjuryDurationLong", s => { if (s != "") o.Back = s; }, false);
+                a.Injured(row, o.Who, s => o.Brief = s, s => o.Back = s);
             }
         }, most: 20));
         In(() => a.Ask(team, "NextFixture.TeamOpponent", v =>
