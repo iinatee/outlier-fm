@@ -554,4 +554,31 @@ public class ClubPlanTests
         Assert.Equal("Aleksandar Spasojevi\u0107", Sheet.Fitted("Aleksandar Spasojevi\u0107", 400, 13));
         Assert.Equal("A. Spasojevi\u0107", Sheet.Fitted("Aleksandar Spasojevi\u0107", 120, 13));
     }
+
+    // Widths of linked names on the picture of 0.46.0 (27 Dec 2026, shots/43), size 14: read off to about a unit
+    [Theory]
+    [InlineData("Martin \u00d8degaard", 136.7f)] [InlineData("Bruno Guimar\u00e3es", 136.7f)] [InlineData("Ethan Nwaneri", 116.6f)] [InlineData("Declan Rice", 93.5f)] [InlineData("Kai Havertz", 91.4f)]
+    public void ALinkedNamesWidthIsKnown(string name, float seen) => Assert.InRange(Sheet.Drawn(name, 14), seen - 2.5f, seen + 3.5f);
+
+    // "Martin \u00d8degaa..." under Key people
+    [Theory]
+    [InlineData("\u00a3111M - \u00a3121M", "Martin \u00d8degaard")]
+    [InlineData("\u00a3132M - \u00a3146M", "Martin \u00d8degaard")]
+    [InlineData("\u20ac260M - \u20ac280M", "M. \u00d8degaard")]
+    public void AKeyPersonsNameIsWholeOrHasAnInitialAndIsNotCut(string value, string shown)
+    {
+        var f = Clubs.Big(); f.People.Clear();
+        f.People.Add(new Person { Role = "Captain", P = new Named("Martin \u00d8degaard"), Player = true, Line = "M/AM (C), 27", Big = value, Small = "value" });
+        var all = All(Tile(f, "people", 2061.5f, 889f)).ToList(); var name = all.Single(b => b.Text != null && b.Text.EndsWith("\u00d8degaard")); var worth = all.Single(b => b.Text == value);
+        Assert.Equal(shown, name.Text);
+        Assert.True(Sheet.Drawn(name.Text, name.Size) <= name.W && name.X + name.W <= worth.X && worth.W >= value[1..4] switch { "111" => 90, "132" => 116, _ => 129 });      // the first two as wide as on the picture, the third by the font
+    }
+
+    [Fact]
+    public void WhileTheLeagueIsReadTheRowsOfTeamDataSaySo()
+    {
+        var f = Clubs.Big(); int men = 0;
+        foreach (var m in f.Played11.Men) { m.Score = null; m.Pct = null; m.Best = ""; m.Why = "Reading\u2026"; men++; }
+        Assert.Equal(men, Words(Tile(f, "data")).Count(w => w == "Reading\u2026"));
+    }
 }

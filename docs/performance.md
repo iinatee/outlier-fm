@@ -38,7 +38,7 @@ budget.
 | One pizza draw (prefix + postfix) | 2 ms max, 0.5 ms average |
 | Outlier's per-frame work (`Runner.Update`) | 0.25 ms max |
 | Plugin log, per session | 50 KB, every repeating line capped |
-| League-wide reads (when turned on) | spread over frames, no frame more than 2 ms slower; cached, not re-read per screen |
+| League-wide reads (when turned on) | spread over frames, no frame more than 2 ms slower (4 ms while a page on screen waits for the first read after a load, ReadPace); cached, not re-read per screen |
 | Charts | rebuilt only when their values change, not on every repaint |
 | .NET collections (0.7.79) | paced: a small collection each MB allocated (at most every 0.1 s, non-blocking), so none carries several MB of wrappers |
 | Garbage from the frame loop (0.7.79) | none: part calls are delegates made once |
