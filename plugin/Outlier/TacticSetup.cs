@@ -182,7 +182,7 @@ internal static class TacticSetup
         bool busy = false;
         long until = Idle.ForPage(CardsMs);
         foreach (var l in Lists) if (l.Group.panel != null) busy |= Paint(l, now, until);
-        Read(seen, now); TacticLoaded.Look(now); Chosen(seen);
+        Read(seen, now); busy |= TacticLoaded.Look(now); Chosen(seen);
         if (_ask is { Empty: false }) { _ask.Pump(Idle.ForPage()); busy = true; }
         if (_men is { Empty: false }) { _men.Pump(Idle.ForPage()); busy = true; }
         if (!_squadIn && _men != null && _men.Count > 0 && _men.Settled(now, Squad.Any(p => p.Known), Hold))
@@ -330,7 +330,7 @@ internal static class TacticSetup
                 }, false);
             }
             _ask.List(tactic, "TacticalPositionsCombined", Own, false, most: 11);
-            TacticLoaded.Watch(_ask, tactic);
+            TacticLoaded.Watch(tactic);
         }
         if (_men != null || !ClubOurs.Who(now)) return;
         var team = Fm.Rewrap(Fm.Context(at, "team", out var where, true)) ?? ClubOurs.Team;
