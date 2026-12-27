@@ -11,7 +11,7 @@ namespace Outlier;
 // Every team graph on Outlier's own scale: 0 the league's worst club, 100 its best (Nathan 25 Dec 2026 19:02: "We should be using our own scale
 // throughout. It's cleaner."; 18:34, of slices that changed over one by one: "Why do these graphs change?"). FM gives a team's figures in the
 // three lists of its Data Hub wheels (KeyFindingsVisuals), a property of every team: they are asked of each club of a league, and the graphs
-// take the worst, the best, the average and the place from the answers (ClubScaleRule: all of a graph's figures or none).
+// take the worst, the best, the median and the place from the answers (ClubScaleRule: all of a graph's figures or none).
 //  * Read ahead: in a quiet moment after a save has loaded, each Continue and each match, one club a frame. A page that wants it sooner has it
 //    asked at once (Hold) and waits for it before its graph is drawn, for Cap at most: nothing on show changes.
 //  * What a graph was drawn with it keeps for as long as it is looked at (Drawn), also where that was FM's range because nothing came.
@@ -205,8 +205,8 @@ internal static class ClubScale
         for (int i = 0; i < at.Length; i++)
         {
             var s = all[i]; var p = at[i];
-            s.League = true; s.OwnScale = s.OwnAvg = false;
-            (s.Comp, s.Min, s.Max, s.Rank, s.N) = ((float)p.Mean, (float)p.Low, (float)p.High, p.Rank, p.Of);
+            s.League = true; s.OwnScale = s.OwnAvg = false; s.All = p.All;
+            (s.Comp, s.Min, s.Max, s.Rank, s.N) = ((float)p.All.Mid, (float)p.Low, (float)p.High, p.Rank, p.Of);
         }
         return true;
     }
@@ -216,7 +216,7 @@ internal static class ClubScale
     {
         var all = spokes.Where(s => s != null && !double.IsNaN(s.Value)).ToList();
         if (Fit(all.ConvertAll(s => new ClubScaleRule.Figure(s.Whole == "" ? s.Label : s.Whole, s.Value, s.Less))) is not { } at) return false;
-        for (int i = 0; i < at.Length; i++) { var s = all[i]; var p = at[i]; (s.Mean, s.Low, s.High, s.Rank, s.Of, s.League) = (p.Mean, p.Low, p.High, p.Rank, p.Of, true); }
+        for (int i = 0; i < at.Length; i++) { var s = all[i]; var p = at[i]; (s.Mean, s.Median, s.Low, s.High, s.Rank, s.Of, s.League) = (p.All.Mean, p.All.Mid, p.Low, p.High, p.Rank, p.Of, true); }
         return true;
     }
 }

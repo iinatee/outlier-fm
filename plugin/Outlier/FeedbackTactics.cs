@@ -39,33 +39,37 @@ internal static partial class FeedbackPlan
         if (a.Said.All.Count == 0) T(t, Pad, top + 8, sw, a.Said.In ? "No board feedback." : Silent, Body, Mute);
         else List(t, Pad, top, sw, room, a.Said.All, 44);
         if (figs.Count == 0) return;
-        if (k == 2 && f.Figures.Any(g => !float.IsNaN(g.Mean)))
+        if (k == 2 && f.Figures.Any(g => !float.IsNaN(g.Mid)))
         {
-            const string mean = "Average"; float kw = Wide(mean, 12.5f) + 4;
-            T(t, i - Pad - kw, 10, kw, mean, 12.5f, Soft, false, 1); t.Add(new Bx { X = i - Pad - kw - 9, Y = 13, W = 2, H = 13, Fill = Txt });
+            const string median = "Median"; float kw = Wide(median, 12.5f) + 4;
+            T(t, i - Pad - kw, 10, kw, median, 12.5f, Soft, false, 1); Dots(t, i - Pad - kw - 9, 13);
         }
         float fx = Pad + sw + 48, fw = i - Pad - fx, each = Math.Min(74, room / figs.Count);
         t.Add(new Bx { X = fx - 24, Y = top, W = 1, H = room, Fill = Sheet.Line, FillA = 0.09f });
         for (int q = 0; q < figs.Count && FigH * (q + 1) <= room + 6; q++) Figure(t, fx, top + q * each, fw, figs[q], f.League);
     }
 
-    // Its name and value, and the bar with the league's average on it; its place where the league table gives one
+    // Its name and value, and the bar with the league's median on it; its place where the league table gives one
     private static void Figure(Bx p, float x, float y, float w, TeamFigure g, string league)
     {
         uint ink = g.Place > 0 && float.IsNaN(g.At) ? PlaceInk(g) : float.IsNaN(g.At) ? Txt : Scale.Band(g.At);
         var b = p.Add(new Bx { X = x, Y = y, W = w, H = FigH - 4, TipTitle = g.What, Tip = new() { ("Yours", g.Value) } });
-        if (g.MeanText != "") b.Tip.Add(("Average", g.MeanText));
+        if (g.MedianText != "") b.Tip.Add(("Median", g.MedianText));
+        if (g.MeanText != "") b.Tip.Add(("Mean", g.MeanText));
         if (g.Place > 0) b.Tip.Add(("Place in the " + (league == "" ? "league" : league), OppLeague.Ordinal(g.Place)));
         float vw = Wide(g.Value, 16, true) + 6, pw = g.Place > 0 ? 40 : 0;
         T(b, 0, 3, w - vw - pw - 8, g.What, 13, Txt);
         if (pw > 0) T(b, w - vw - pw, 3, pw - 6, OppLeague.Ordinal(g.Place), 12.5f, Soft, false, 1);
         T(b, w - vw, 1, vw, g.Value, 16, ink, true, 1);
         if (float.IsNaN(g.At)) { Hair(b, 0, 34, w); return; }
-        float at = g.At, mean = g.Mean;
+        float at = g.At;
         b.Add(new Bx { Y = 31, W = w, H = 7, Fill = Olr.Deep, Round = 4 });
         b.Add(new Bx { Y = 31, W = Math.Max(7, w * at), H = 7, Fill = ink, Round = 4 });
-        if (!float.IsNaN(mean)) b.Add(new Bx { X = Math.Clamp(w * mean - 1, 0, w - 2), Y = 28, W = 2, H = 13, Fill = Txt });
+        if (!float.IsNaN(g.Mid)) Dots(b, Math.Clamp(w * g.Mid - 1, 0, w - 2), 28);
     }
+
+    // the median, dotted as on every graph
+    private static void Dots(Bx into, float x, float y) { for (int k = 0; k < 4; k++) into.Add(new Bx { X = x, Y = y + k * 3.6f, W = 2, H = 2, Fill = Txt, Round = 1 }); }
 
     // The lines of a shape from its name, the back one first ("5-2-2-1 DM AM"); null where it is not ten men
     internal static int[] LinesOf(string shape)

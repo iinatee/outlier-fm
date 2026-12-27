@@ -34,16 +34,22 @@ def test_every_team_graph_asks_for_the_scale_and_waits_for_it():
     assert "ClubScale.Hold(null, now) | FindingMen.Hold(now)" in read("KeyFindings.cs")
 
 
-def test_every_graph_has_one_average_under_one_name():
-    """Nathan 27 Dec 2026, on 0.42.0: "Can graphs all either use median, or all use mean. Having both and keying it as 'average' is confusing\""""
+def test_every_graph_has_the_median_and_says_the_mean_beside_it():
+    """Nathan 27 Dec 2026, on 0.43.0: "Switch everything from mean to median. Show the 50% as a dotted line and then include 25% and 75% when
+    enlarged.", "You can include both mean and median when the statistic is hovered, I think."; on 0.42.0: "keying it as 'average' is confusing\""""
     for path in CODE.glob("*.cs"):
         for line in path.read_text(encoding="utf-8").splitlines():
             for said in re.findall(r'"(?:[^"\\\\]|\\\\.)*"', line.split(" // ")[0]):
-                assert not re.search(r"\bmedian\b|league average|FM's average|\bmiddle one\b", said, re.I) or line.lstrip().startswith("//"), (path.name, said)
+                assert not re.search(r"league average|FM's average|\bmiddle one\b", said, re.I) or line.lstrip().startswith("//"), (path.name, said)
     hover = read("Hover.cs")
-    assert "* 0.5f, Angle.Degrees(0)" not in hover                    # no ring at half: that was the median
+    assert hover.count('.Row("Median"') == hover.count('.Row("Mean"') > 0
+    for name in ("KeyFindings.cs", "Expand.cs", "InsightScene.cs", "Insight.cs", "TeamFigures.cs", "PerfTable.cs", "ClubScaleRule.cs", "PeerScaleRule.cs"):
+        assert not re.search(r'"(?:- - )?average\b(?! rating)[^"]{0,2}"', read(name), re.I), name
+    assert "quarters: true" in read("Expand.cs") and "Opened = true" in read("Expand.cs")
+    for name in ("Projection.cs", "LastMatch.cs"):
+        assert "quarters: true" not in read(name) and "Opened = true" not in read(name), name       # only an enlarged graph
     for name in ("Hover.cs", "PickData.cs", "InstructionData.cs", "Compare.cs", "RecruitData.cs"):
-        assert "AverageAt(" in read(name), name
+        assert "MedianAt(" in read(name), name
 
 
 def test_the_page_before_keeps_its_graphs():

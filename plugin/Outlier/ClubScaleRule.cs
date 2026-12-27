@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // Outlier's own scale for a team's figures (Nathan 25 Dec 2026: "We should be using our own scale throughout. It's cleaner."):
-// 0 is the league's worst club, 100 its best, the average that of its clubs. This is what one league's clubs said of themselves
+// 0 is the league's worst club, 100 its best, the median that of its clubs. This is what one league's clubs said of themselves
 // (ClubScale.cs asks), and what a graph gets from it: all of its figures on that scale, or none, so that one graph never has two.
 //  * A graph is known by its figures: they must be those of one club of the reading, each as printed. Figures of another
 //    competition, another period or an older day match no club, and get nothing.
@@ -19,8 +19,8 @@ internal sealed class ClubScaleRule
     }
     internal readonly struct Place
     {
-        public readonly double Mean, Low, High; public readonly int Rank, Of;
-        public Place(double mean, double low, double high, int rank, int of) { Mean = mean; Low = low; High = high; Rank = rank; Of = of; }
+        public readonly Guards.Mids All; public readonly double Low, High; public readonly int Rank, Of;
+        public Place(Guards.Mids all, double low, double high, int rank, int of) { All = all; Low = low; High = high; Rank = rank; Of = of; }
     }
 
     private const int Least = 4;
@@ -64,51 +64,51 @@ internal sealed class ClubScaleRule
         if (us == null) { why = "no club has these figures"; return null; }
         for (int i = 0; i < keys.Length; i++)
         {
-            double own = us[keys[i]], sum = 0, lo = double.MaxValue, hi = double.MinValue; int n = 0, better = 0;
+            double own = us[keys[i]], lo = double.MaxValue, hi = double.MinValue; int better = 0; var clubs = new List<double>();
             foreach (var c in _clubs)
             {
                 if (!c.TryGetValue(keys[i], out double v)) continue;
-                n++; sum += v; lo = Math.Min(lo, v); hi = Math.Max(hi, v);
+                clubs.Add(v); lo = Math.Min(lo, v); hi = Math.Max(hi, v);
                 if (all[i].Less ? v < own - 1e-6 : v > own + 1e-6) better++;
             }
-            o[i] = new Place(sum / n, lo, hi, 1 + better, n);
+            o[i] = new Place(Guards.Middle(clubs).Value, lo, hi, 1 + better, clubs.Count);
         }
         return o;
     }
 
     // ---- in words -----------------------------------------------------------------------------------------------------------------------------
 
-    // A figure as the words need it: at and mean from 0 (the league's worst) to 1 (its best)
+    // A figure as the words need it: at and median from 0 (the league's worst) to 1 (its best)
     internal readonly struct Said
     {
-        public readonly string Name; public readonly float At, Mean; public readonly int Rank, Of;
-        public Said(string name, float at, float mean, int rank, int of) { Name = name; At = at; Mean = mean; Rank = rank; Of = of; }
+        public readonly string Name; public readonly float At, Mid; public readonly int Rank, Of;
+        public Said(string name, float at, float mid, int rank, int of) { Name = name; At = at; Mid = mid; Rank = rank; Of = of; }
     }
 
-    // The figures together against the league's average, in FM's own words for it: 2 much better ... -2 much worse
+    // The figures together against the league's median: 2 much better ... -2 much worse
     internal static (int Good, string Words) Verdict(IReadOnlyCollection<Said> all)
     {
         if (all.Count == 0) return (0, "");
-        float d = all.Average(s => s.At - s.Mean);
-        return d >= 0.25f ? (2, "Much better than average") : d >= 0.08f ? (1, "Better than average") : d > -0.08f ? (0, "Average") : d > -0.25f ? (-1, "Worse than average") : (-2, "Much worse than average");
+        float d = all.Average(s => s.At - s.Mid);
+        return d >= 0.25f ? (2, "Much better than the median") : d >= 0.08f ? (1, "Better than the median") : d > -0.08f ? (0, "Close to the median") : d > -0.25f ? (-1, "Worse than the median") : (-2, "Much worse than the median");
     }
 
-    // "Better than average in 5 of 8 measures. In the top three for shots / game and pass %."
+    // "Better than the median in 5 of 8 measures. In the top three for shots / game and pass %."
     internal static string Summary(IReadOnlyList<Said> all)
     {
         if (all.Count == 0) return "";
-        int up = all.Count(s => s.At > s.Mean + 1e-4f);
-        string o = $"Better than average in {up} of {all.Count} measures.";
+        int up = all.Count(s => s.At > s.Mid + 1e-4f);
+        string o = $"Better than the median in {up} of {all.Count} measures.";
         // three by name; how many more there are is said, so that the three never read as all of them
         string List(List<Said> l) { var n = l.Select(s => s.Name).Take(3).ToList(); if (l.Count > 4) n.Add(l.Count - 3 + " more"); else if (l.Count == 4) n.Add(l[3].Name); return n.Count < 2 ? string.Concat(n) : string.Join(", ", n.Take(n.Count - 1)) + " and " + n[^1]; }
-        var top = all.Where(s => s.Rank > 0 && s.Rank <= 3 && s.At > s.Mean).OrderBy(s => s.Rank).ToList();
-        var low = all.Where(s => s.Of >= 8 && s.Rank > s.Of - 3 && s.At < s.Mean).OrderByDescending(s => s.Rank).ToList();
+        var top = all.Where(s => s.Rank > 0 && s.Rank <= 3 && s.At > s.Mid).OrderBy(s => s.Rank).ToList();
+        var low = all.Where(s => s.Of >= 8 && s.Rank > s.Of - 3 && s.At < s.Mid).OrderByDescending(s => s.Rank).ToList();
         if (top.Count > 0) o += $" In the league's top three for {List(top)}.";
         if (low.Count > 0) o += $" In its bottom three for {List(low)}.";
         return o;
     }
 
-    // One line a figure, those furthest from the average first: "Shots: 2nd of 20"
+    // One line a figure, those furthest from the median first: "Shots: 2nd of 20"
     internal static List<string> Points(IEnumerable<Said> all) =>
-        all.Where(s => s.Rank > 0).OrderByDescending(s => Math.Abs(s.At - s.Mean)).Select(s => $"{s.Name}: {OppLeague.Ordinal(s.Rank)} of {s.Of}").ToList();
+        all.Where(s => s.Rank > 0).OrderByDescending(s => Math.Abs(s.At - s.Mid)).Select(s => $"{s.Name}: {OppLeague.Ordinal(s.Rank)} of {s.Of}").ToList();
 }

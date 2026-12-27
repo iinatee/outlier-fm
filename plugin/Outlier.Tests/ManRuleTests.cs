@@ -33,9 +33,9 @@ public class ManRuleTests
     [Fact]
     public void The_pizzas_sentence_says_what_the_slices_show()
     {
-        Assert.Equal("Better than average in 2 of 3 measures. In the top 10% for passes. In the bottom 10% for xG.",
+        Assert.Equal("Better than the median in 2 of 3 measures. In the top 10% for passes. In the bottom 10% for xG.",
             ManRule.Summary(new[] { ("Passes", 97, true), ("xG", 4, false), ("Tackles", 60, true) }));
-        Assert.Equal("Better than average in 0 of 1 measures.", ManRule.Summary(new[] { ("Passes", 60, false) }));
+        Assert.Equal("Better than the median in 0 of 1 measures.", ManRule.Summary(new[] { ("Passes", 60, false) }));
         Assert.EndsWith("for a, b, c and 2 more.", ManRule.Summary(new[] { "A", "B", "C", "D", "E" }.Select(n => (n, 95, true)).ToList()));
         Assert.Equal("", ManRule.Summary(Array.Empty<(string, int, bool)>()));
     }

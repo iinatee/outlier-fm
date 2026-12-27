@@ -20,9 +20,40 @@ public class InsightTests
         var early = Tackles(79.5f, 6);
         Assert.Equal(Insight.Kind.Funnel, early.Kind);
         Assert.True(early.Limits);
-        Assert.Equal("Average", early.Chip);
-        Assert.Equal("Above average", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
-        Assert.Equal("Below average", Tackles(60f, 30).Chip);
+        Assert.Equal("Near the median", early.Chip);
+        Assert.Equal("Above the median", Tackles(79.5f, 30).Chip);   // the same rate over five times the games
+        Assert.Equal("Below the median", Tackles(60f, 30).Chip);
+    }
+
+    // Nathan 27 Dec 2026: "Show the 50% as a dotted line and then include 25% and 75% when enlarged", "both mean and median when the statistic is hovered"
+    [Theory]
+    [InlineData("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)", true, 1)]
+    [InlineData("Pitch Tilt", "Final Third Passes For per game", "Final Third Passes Against per game", true, 1)]
+    [InlineData("Pressing Intensity", "Opposition Passes Per Defensive Action", "Average Defensive Line Height per game (Yards)", true, 2)]
+    [InlineData("Assisting", "Key Passes/90 Minutes", "Open Play Expected Assists/90 Minutes", false, 1)]
+    [InlineData("Goalkeeping", "Expected Goals Prevented", "Save Percentage (%)", false, 2)]
+    public void A_graph_has_its_median_dotted_and_the_quarters_only_when_opened(string title, string x, string y, bool team, int medians)
+    {
+        var pts = Enumerable.Range(0, title == "Assisting" ? 60 : 18).Select(i => new Insight.Pt { X = 5 + i % 7 + i * .1f, Y = 40 + i % 9 + i * .2f, Own = i == 3, Name = "Name " + i, Played = 6 }).ToList();
+        foreach (var (w, h) in new[] { (328f, 163f), (700f, 560f) })
+        {
+            var plan = Insight.Choose(title, x, y, team, pts);
+            var shut = InsightScene.Build(plan, w, h); var open = InsightScene.Build(plan, w, h, true, true);
+            int Lines(InsightScene.Scene s, bool faint) => s.Shapes.Count(q => q.Op == InsightScene.Op.Dots && q.A < 0.8f == faint && Math.Abs(q.W - q.X) + Math.Abs(q.H - q.Y) > 18f);
+            Assert.Equal(medians, Lines(shut, false)); Assert.Equal(0, Lines(shut, true)); Assert.DoesNotContain(shut.Texts, t => t.S is "25%" or "75%");
+            Assert.Equal(medians, Lines(open, false)); Assert.Equal(2 * medians, Lines(open, true)); Assert.Equal(medians, open.Texts.Count(t => t.S == "50%" && t.Size != 12f));
+            Assert.All(shut.Hits, t => { Assert.Single(t.Rows, r => r.L == "Median"); Assert.Single(t.Rows, r => r.L == "Mean"); Assert.DoesNotContain(t.Rows, r => r.L == "75%"); });
+            Assert.All(open.Hits, t => { Assert.Single(t.Rows, r => r.L == "25%"); Assert.Single(t.Rows, r => r.L == "75%"); });
+            Assert.All(open.Texts, t => Assert.True(t.X >= -0.5f && t.X <= w + 0.5f && t.Y >= -0.5f && t.Y + t.Size * InsightScene.LineH <= h + 0.5f, t.S));
+        }
+    }
+
+    [Fact]
+    public void A_funnel_stands_round_the_median_club()
+    {
+        var p = Tackles(79.5f, 30); var rates = p.Dots.Select(d => (double)d.Y).OrderBy(v => v).ToArray();
+        Assert.Equal((rates[8] + rates[9]) / 2, p.All.Mid, 4); Assert.True(p.All.Mean > p.All.Mid);
+        Assert.False(Insight.Choose("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)", true, Clubs(17, 50, i => 14, i => 0)).Limits);      // no normal range round nought
     }
 
     [Fact]
@@ -38,7 +69,7 @@ public class InsightTests
     public void A_lower_is_better_rate_reads_the_right_way_round()
     {
         var p = Insight.Choose("Defensive Efficiency", "Shots Faced per Game", "Opposition Conversion Rate (%)", true, Clubs(12, 2, i => 12, i => 12, 30));
-        Assert.Equal("Above average", p.Chip);
+        Assert.Equal("Above the median", p.Chip);
         Assert.Contains("1st of 18", p.Take);
     }
 
@@ -189,10 +220,10 @@ public class InsightTests
         { X = i == 0 ? own1x : i == 1 ? own2x : 10 + i, Y = i == 0 ? own1y : i == 1 ? own2y : 10 + i, Own = i < 2, Name = "A Player" + i, Played = 6 }).ToList();
 
     [Fact]
-    public void Nobody_is_called_the_best_below_the_average_and_losing_the_ball_less_is_named_for_what_it_is()
+    public void Nobody_is_called_the_best_below_the_median_and_losing_the_ball_less_is_named_for_what_it_is()
     {
         var p = Insight.Choose("Possession", "Possession Lost/90 Minutes", "Possession Won/90 Minutes", false, Players(80, 5, 81, 6));
-        Assert.Equal("All our players below average", p.Chip);
+        Assert.Equal("All our players below the median", p.Chip);
         Assert.Equal("Possession lost (fewest)", p.BName);
         Assert.Contains("possession lost (fewest)", p.Take);
         Assert.Contains("(540 minutes)", p.Take);

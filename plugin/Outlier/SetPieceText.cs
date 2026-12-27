@@ -59,9 +59,9 @@ internal static class SetPieceText
             return new("Scored above the line, conceded below. One bar per club.", says, "Goals from set pieces", (o.Up > o.Down ? "+" : "") + Insight.Fmt(o.Up - o.Down, 0));
         }
         if (p.Kind != Insight.Kind.Columns || !p.Head.Contains("set piece crosses", StringComparison.Ordinal)) return null;
-        string v = Insight.Fmt(o.V, p.Dp), mean = Insight.Fmt(p.Mean, p.Dp);
+        string v = Insight.Fmt(o.V, p.Dp), median = Insight.Fmt((float)p.All.Mid, p.Dp);
         string place = level == n ? "level with all clubs" : $"{Rank(o.Rank, level, n)} of the {n}";
-        string start = $"{v}, {place}. Average: {mean}";
+        string start = $"{v}, {place}. Median: {median}";
         if (p.LowerBetter)
             return new("Expected assists (xA) conceded per 100 set piece crosses. Lower is better.",
                 start + ".", "Chances conceded", v);

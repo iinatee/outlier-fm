@@ -128,7 +128,7 @@ public class GuardsTests
 
     // 0.8.1 (WTS idea 6): the peer strip's places.
     [Fact]
-    public void TheStripPutsPeersTheirAverageAndPlayerOnTheRange()
+    public void TheStripPutsPeersTheirMedianAndPlayerOnTheRange()
     {
         var peers = new float[] { 0f, 1f, 2f, 3f, 4f };
         Assert.True(Guards.Strip(peers, 4f, false, out var d, out var med, out var me));
@@ -145,7 +145,7 @@ public class GuardsTests
         Assert.Equal(1f, d[0]);
         Assert.Equal(0f, d[4]);
         Assert.Equal(0.5f, med);
-        Assert.Equal(0.75f, me);    // fewer conceded than the average: right of it, the better side
+        Assert.Equal(0.75f, me);    // fewer conceded than the median: right of it, the better side
     }
 
     [Fact]
@@ -172,17 +172,19 @@ public class GuardsTests
         Assert.Equal(-1f, me);
     }
 
+    // Nathan 27 Dec 2026: "Switch everything from mean to median"; "You can include both mean and median when the statistic is hovered"
     [Fact]
-    public void TheAverageIsTheMeanAndStandsWhereItFallsAmongThePercentiles()
+    public void TheMedianTheQuartersAndTheMeanOfAGraph()
     {
-        var few = new float[] { 0f, 0f, 0f, 1f, 9f };           // most have little of it, one has much
-        Assert.Equal(2f, Guards.Mean(few)); Assert.Equal(0.875f, Guards.MeanAt(few, false)); Assert.Equal(0.125f, Guards.MeanAt(few, true));
-        Assert.Equal(0.5f, Guards.MeanAt(new float[] { 1f, 2f, 3f, 4f, 5f }, false));      // level with one of them: that one's percentile
-        Assert.Equal(0.5f, Guards.MeanAt(new float[] { 1f, 2f, 3f, 4f }, false));
-        Assert.True(float.IsNaN(Guards.Mean(new float[0]))); Assert.True(float.IsNaN(Guards.Mean(null))); Assert.True(float.IsNaN(Guards.MeanAt(null, false)));
-        // whoever is over the average is over its line, and the other way round
-        var all = Enumerable.Range(0, 60).Select(i => i * i * 0.01f).ToArray(); float mean = Guards.Mean(all), at = 100 * Guards.MeanAt(all, false);
-        Assert.All(all, v => Assert.Equal(v > mean, Scale.Percentile(all, v) > at));
+        var m = Guards.Middle(new float[] { 9f, 0f, 1f, 0f, 0f }).Value;      // most have little of it, one has much
+        Assert.Equal((0.0, 0.0, 1.0, 2.0), (m.Low, m.Mid, m.High, m.Mean));
+        m = Guards.Middle(new double[] { 4, 1, 3, 2 }).Value; Assert.Equal((1.75, 2.5, 3.25, 2.5), (m.Low, m.Mid, m.High, m.Mean));
+        m = Guards.Middle(new float[] { 5f, float.NaN, float.PositiveInfinity }).Value; Assert.Equal((5.0, 5.0, 5.0, 5.0), (m.Low, m.Mid, m.High, m.Mean));
+        Assert.Null(Guards.Middle(new float[0])); Assert.Null(Guards.Middle((float[])null)); Assert.Null(Guards.Middle(new[] { double.NaN }));
+        // as many over the line as under it
+        var all = Enumerable.Range(0, 61).Select(i => i * i * 0.01f).ToArray(); double mid = Guards.Middle(all).Value.Mid;
+        Assert.Equal(all.Count(v => v > mid), all.Count(v => v < mid)); Assert.Equal(50, Scale.Percentile(all, (float)mid));
+        Assert.True(Guards.Strip(new float[] { 0f, 0f, 1f, 2f, 8f }, 8f, false, out _, out var at, out _)); Assert.Equal(0.125f, at);
     }
 
     // 0.8.1 (WTS idea 7): best and weakest, the Squad Data view's rule.

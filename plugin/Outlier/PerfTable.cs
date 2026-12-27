@@ -168,14 +168,15 @@ internal static class PerfTable
         var head = Row(table, true);
         Cell(head, "MEASURE", 11, Muted, 0, TextAnchor.MiddleLeft, true);
         Cell(head, "VALUE", 11, Muted, 72, TextAnchor.MiddleRight, true);
-        Cell(head, "AVERAGE", 11, Muted, 82, TextAnchor.MiddleRight, true);
+        bool mids = stats.Exists(s => s.All != null);
+        Cell(head, mids ? "MEDIAN" : "MEAN", 11, Muted, 82, TextAnchor.MiddleRight, true);
         Cell(head, "", 11, Muted, 34, TextAnchor.MiddleCenter, true);
         foreach (var s in stats)
         {
             var r = Row(table, false);
             Cell(r, KeyFindings.Nice(s), 13, Soft, 0, TextAnchor.MiddleLeft, false);
             Cell(r, KeyFindings.Num(s.Subj), 13.5f, Text, 72, TextAnchor.MiddleRight, false).style.unityFontStyleAndWeight = FontStyle.Bold;
-            Cell(r, s.OwnAvg ? "-" : KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave no average
+            Cell(r, KeyFindings.CompText(s, mids), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave none
             var c = new VisualElement();
             c.style.width = 34;
             c.style.alignItems = Align.Center;
@@ -186,7 +187,7 @@ internal static class PerfTable
             dot.style.width = 8; dot.style.height = 8;
             dot.style.borderTopLeftRadius = 4; dot.style.borderTopRightRadius = 4; dot.style.borderBottomLeftRadius = 4; dot.style.borderBottomRightRadius = 4;
             dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Charts.BandGood : Charts.BandLow;
-            if (!s.OwnAvg) c.Add(dot);   // above or below an average FM gave (none: no dot)
+            if (!s.OwnAvg) c.Add(dot);   // above or below the median, or on FM's range FM's mean (none: no dot)
         }
         if (_notes++ < 6) Out.Line($"perftable: profile Performance Data shown as a table, {stats.Count} rows, chart {ch.contentRect}");
         AttachPizza(ch, stats);
@@ -194,7 +195,7 @@ internal static class PerfTable
 
     // ---- Overview pizza (Nathan 13 Dec 05:24: "I want a pie/pizza on the player overview") ----------
     // Drawn in the tile's empty space under FM's verdict text, beside the table. Same figures as the
-    // table: each slice runs from the lowest to the highest in FM's comparison range, white arc = average.
+    // table: each slice runs from the lowest to the highest in FM's comparison range, dotted arc = median.
     private const string PizzaName = "olr-perf-pizza";
 
     private sealed class Pz

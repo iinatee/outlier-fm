@@ -40,21 +40,21 @@ public class TeamFiguresRuleTests
     [Fact]
     public void FewerConcededIsALongerBar()
     {
-        var l = TeamFiguresRule.Pick(false, new List<(string, Spoke)> { ("Conc/Gm", new Spoke { Whole = "Conceded per Game", Value = 0.3, Mean = 1.2, Low = 0, High = 3 }) }).Single();
+        var l = TeamFiguresRule.Pick(false, new List<(string, Spoke)> { ("Conc/Gm", new Spoke { Whole = "Conceded per Game", Value = 0.3, Mean = 1.2, Median = 1.2, Low = 0, High = 3 }) }).Single();
         var (at, mean) = TeamFiguresRule.Bar(l.Of);
         Assert.True(at > mean && at > 0.85f);
         Assert.True(float.IsNaN(TeamFiguresRule.Bar(new Spoke { Value = 2 }).At));
     }
 
     [Fact]
-    public void TheWorstClubIsTheMiddleAndTheBestTheRimWithTheAverageBetween()
+    public void TheWorstClubIsTheMiddleAndTheBestTheRimWithTheMedianBetween()
     {
         foreach (double mean in new[] { 0.4, 1.5, 2.6 })
             foreach (bool less in new[] { false, true })
             {
                 int? At(double v) => TeamFiguresRule.Slice(new Spoke { Value = v, Mean = mean, Low = 0, High = 3, Less = less });
                 Assert.Equal((int)System.Math.Round(100 * (less ? 3 - mean : mean) / 3), At(mean));
-                Assert.Equal(less ? 1 - mean / 3 : mean / 3, (double)TeamFiguresRule.Bar(new Spoke { Value = 1, Mean = mean, Low = 0, High = 3, Less = less }).Mean, 3);
+                Assert.Equal(less ? 1 - mean / 3 : mean / 3, (double)TeamFiguresRule.Bar(new Spoke { Value = 1, Median = mean, Low = 0, High = 3, Less = less }).Mid, 3);
                 Assert.InRange(At(3).Value, less ? 0 : 100, less ? 8 : 100);      // the worst still has a stub (Bar)
                 Assert.True(less ? At(mean - 0.2) > At(mean) : At(mean - 0.2) < At(mean));
             }

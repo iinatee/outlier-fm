@@ -83,11 +83,11 @@ internal static class Guards
 
     // ---- a peer distribution strip (0.8.1, WTS idea 6) ----
     // Places on a 0..1 strip, better to the right (a lower-is-better measure is turned round): every peer, their
-    // average and the player. The range is the peers' and the player's lowest to highest; all equal = the middle.
+    // median and the player. The range is the peers' and the player's lowest to highest; all equal = the middle.
     // Returns false (nothing to draw) for fewer than TooFewPeers peers. player is -1 when the value is missing.
-    public static bool Strip(float[] sorted, float value, bool lowerBetter, out float[] peers, out float average, out float player)
+    public static bool Strip(float[] sorted, float value, bool lowerBetter, out float[] peers, out float median, out float player)
     {
-        peers = null; average = player = -1f;
+        peers = null; median = player = -1f;
         if (sorted == null || sorted.Length < TooFewPeers) return false;
         bool has = !float.IsNaN(value) && !float.IsInfinity(value);
         float lo = sorted[0], hi = sorted[sorted.Length - 1];
@@ -101,29 +101,36 @@ internal static class Guards
         }
         peers = new float[sorted.Length];
         for (int i = 0; i < sorted.Length; i++) peers[i] = At(sorted[i]);
-        average = At(Mean(sorted));
+        median = At((float)Middle(sorted).Value.Mid);
         if (has) player = At(value);
         return true;
     }
 
-    // The one average of every graph, called "Average" (Nathan 27 Dec 2026, on 0.42.0: "Can graphs all either use median, or all use mean.
-    // Having both and keying it as 'average' is confusing"): the mean. NaN when empty.
-    public static float Mean(System.Collections.Generic.IReadOnlyCollection<float> all)
+    // What every graph compares with: the median (Nathan 27 Dec 2026, on 0.43.0: "Switch everything from mean to median. Show the 50% as a
+    // dotted line and then include 25% and 75% when enlarged."). The mean is only said, beside the median, under the mouse ("You can include
+    // both mean and median when the statistic is hovered"). Low and High: a quarter of all are at or under Low, a quarter at or over High.
+    internal readonly struct Mids
     {
-        if (all == null || all.Count == 0) return float.NaN;
-        double sum = 0; foreach (float x in all) sum += x;
-        return (float)(sum / all.Count);
+        public readonly double Low, Mid, High, Mean;
+        public Mids(double low, double mid, double high, double mean) { Low = low; Mid = mid; High = high; Mean = mean; }
+        public Mids With(System.Func<double, double> f) => new(f(Low), f(Mid), f(High), f(Mean));
     }
 
-    // Where that average stands on a percentile scale, 0 to 1: seldom at the half, as a few high figures pull it up. NaN: no scale to stand on
-    public static float MeanAt(System.Collections.Generic.IReadOnlyCollection<float> all, bool lowerIsBetter)
+    // Null: nothing to take the middle of
+    public static Mids? Middle(System.Collections.Generic.IEnumerable<double> all)
     {
-        float mean = Mean(all); if (float.IsNaN(mean) || all.Count < 2) return float.NaN;
-        float near = System.Math.Abs(mean) * 1e-5f + 1e-7f; int below = 0, level = 0;
-        foreach (float x in all) if (System.Math.Abs(x - mean) <= near) level++; else if (x < mean) below++;
-        if (lowerIsBetter) below = all.Count - below - level;
-        double p = (level > 0 ? below + (level - 1) / 2.0 : below - 0.5) / (all.Count - 1);
-        return (float)System.Math.Clamp(p, 0, 1);
+        var l = new System.Collections.Generic.List<double>(); double sum = 0;
+        if (all != null) foreach (double x in all) if (!double.IsNaN(x) && !double.IsInfinity(x)) { l.Add(x); sum += x; }
+        if (l.Count == 0) return null;
+        l.Sort();
+        double At(double q) { double p = q * (l.Count - 1); int i = (int)p; return i + 1 < l.Count ? l[i] + (l[i + 1] - l[i]) * (p - i) : l[i]; }
+        return new(At(0.25), At(0.5), At(0.75), sum / l.Count);
+    }
+    public static Mids? Middle(System.Collections.Generic.IEnumerable<float> all)
+    {
+        if (all == null) return null;
+        var l = new System.Collections.Generic.List<double>(); foreach (float x in all) l.Add(x);
+        return Middle(l);
     }
 
     // A figure among those of others, for a bar with a line at the average: both as parts of the most anyone has. He may be of another league than they and have more, or not be

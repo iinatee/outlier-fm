@@ -30,11 +30,11 @@ internal static class ManRule
 
     private static bool Same(string a, string b) => !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && HubPicks.Norm(a) == HubPicks.Norm(b) && HubPicks.Norm(a) != "";
 
-    // "Better than average in 6 of 8 measures. In the top 10% for passes and tackles won %."
+    // "Better than the median in 6 of 8 measures. In the top 10% for passes and tackles won %."
     internal static string Summary(IReadOnlyList<(string Name, int Pct, bool Better)> all)
     {
         if (all.Count == 0) return "";
-        string o = $"Better than average in {all.Count(s => s.Better)} of {all.Count} measures.";
+        string o = $"Better than the median in {all.Count(s => s.Better)} of {all.Count} measures.";
         var top = all.Where(s => s.Pct >= 90).OrderByDescending(s => s.Pct).Select(s => s.Name).ToList();
         var low = all.Where(s => s.Pct <= 10).OrderBy(s => s.Pct).Select(s => s.Name).ToList();
         if (top.Count > 0) o += $" In the top 10% for {List(top)}.";

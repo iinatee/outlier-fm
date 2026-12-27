@@ -114,7 +114,7 @@ internal static class Feedbacks
                 (3, 3, "Goals per game", "3.5", 1f, 0.5f, 1), (2, 1, "Goals in your games", "3.8", 0.86f, 0.5f, 2), (2, 2, "Dribbles per game", "10.2", 0.36f, 0.5f, 0),
                 (3, 0, "Shots per game", "25.5", 1f, 0.5f, 0), (3, 1, "Shots on target", "49.0%", 0.55f, 0.5f, 0), (3, 2, "xG per game, no penalties", "3.0", 1f, 0.5f, 0),
                 (4, 0, "Their passes per defensive action", "12.2", 0.82f, 0.5f, 0), (4, 1, "Possession won per game", "82.5", 0.64f, 0.5f, 0), (4, 2, "Tackles won", "79.5%", 0.68f, 0.58f, 0), (4, 3, "xG against per game", "0.54", 1f, 0.5f, 0), (4, 4, "Conceded per game", "0.33", 0.92f, 0.5f, 1) })
-                if (a != 1 || o != 2) f.Figures.Add(new TeamFigure { Area = a, Order = o, What = w, Value = v, At = at, Mean = m, Place = p, Of = 18 });
+                if (a != 1 || o != 2) f.Figures.Add(new TeamFigure { Area = a, Order = o, What = w, Value = v, At = at, Mid = m, Place = p, Of = 18 });
             f.Shapes[1].Add(new OppPlan.Shape { Name = "5-2-2-1 DM AM", Min = 810, Ccc = 19.8f }); f.Shapes[0].Add(new OppPlan.Shape { Name = "5-2-2-1 DM AM", Min = 810, Ccc = 7.2f });
             if (many) for (int k = 0; k < 2; k++) f.Shapes[k].Add(new OppPlan.Shape { Name = "4-2-3-1 DM AM Wide", Min = 230, Ccc = 3 });
         }
