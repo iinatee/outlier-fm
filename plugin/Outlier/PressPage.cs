@@ -86,7 +86,7 @@ internal static class PressPage
         if (now >= p.NextLook) { p.NextLook = now + (p.Shown ? Look : 0.05f); if (!Room(p)) return; p.Cup ??= Which(p); }
         if (p.Cup == null) { if (now - p.From > RoomBy) Leave("neither the league's nor the cup's block was found"); return; }
         if (_r == null && now >= p.Wait) { Begin(p, now); if (_p != p) return; }
-        if (_r != null) { _r.A.Pump(Idle.ForPage()); Right(p, _r, now); }
+        if (_r != null) { _r.A.Pump(Idle.ForPage()); Right(p, _r, now); if (_p != p) return; }
         if (_r != null) { if (!_r.Final && PressRule.OfToday(_r.F, now - _r.From) == true && (_r.Final = _r.A.Settled(now, _r.Sides && _r.StoriesIn && _r.GamesIn && (_r.F.Cup || _r.TableIn), Cap))) _r.FinalAt = now; Again(p, _r, now); }
         if (p.Want != null) { Seek(p); if (_p != p) return; }
         Paint(p, now);
@@ -135,12 +135,12 @@ internal static class PressPage
         if (!ClubOurs.Who(now) || ClubOurs.Human == null) { if (now - p.Since > GiveUp) None(p, "no manager to read for"); return; }
         TypedValue match = null; try { match = Fm.Context(Deep(p.Fm[0], 4), "fixture", out _, true); } catch { }
         if (match?.Get() != null) { Start(p, Fm.Rewrap(match), now); return; }
-        if (now - p.Since > 0.25f && p.Asked == 0) { p.Asked = 1; try { Fm.Once("human.Team.LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); }); } catch { } }
-        if (now - p.Since > 0.5f && p.Asked == 1 && ClubOurs.Team != null) { p.Asked = 2; try { Hold.Add(Fm.Request(ClubOurs.Team, "LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); })); } catch { } }
+        if (now - p.Since > 0.25f && p.Asked == 0) { p.Asked = 1; try { Fm.Once("human.Team.LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Time.realtimeSinceStartup >= p.Wait && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); }); } catch { } }
+        if (now - p.Since > 0.5f && p.Asked == 1 && ClubOurs.Team != null) { p.Asked = 2; try { Hold.Add(Fm.Request(ClubOurs.Team, "LastFixture", v => { if (v?.Get() != null && _p == p && _r == null && Time.realtimeSinceStartup >= p.Wait && Fm.Rewrap(v) is { } m) Start(p, m, Time.realtimeSinceStartup); })); } catch { } }
         if (now - p.Since > GiveUp) None(p, "no match behind the page");
     }
-    // A page that stands already stays as it is
-    private static void None(Page p, string why) { if (!p.Shown) { Leave(why); return; } if (p.Wait < float.MaxValue) Note(why + ": the page stays as it is"); p.Wait = float.MaxValue; }
+    // A page that stands already, and whose reading was kept, stays as it is
+    private static void None(Page p, string why) { if (!p.Shown || !Stands) { Leave(why); return; } if (p.Wait < float.MaxValue) Note(why + ": the page stays as it is"); p.Wait = float.MaxValue; }
 
     // Everything let go, to be asked again a little later: FM works a value out once for as long as anybody asks for it, and its release goes over some frames
     private static void Drop(Page p, float until) { _r?.End(); _r = null; Fm.Release(Hold); p.Asked = 0; p.Wait = p.Since = until; }
@@ -285,9 +285,9 @@ internal static class PressPage
         if (some && PressRule.OfToday(r.F, now - r.From) != true) some = false;                                 // never the match before
         if (r is { Final: true, On: false } && (!Stands || now - r.FinalAt > 0.6f))                              // it stands as it was until all is in again, with what isn't waited for
         {
-            bool stood = Stands && p.Shown; r.On = true; if (stood) { Whole(r); string was = PressRule.Says(_known), be = PressRule.Says(r.F); if (was == be) p.Built = r.A.Version; else Note($"read again: {PressRule.Changed(_known, r.F)}"); }
+            bool stood = Stands && p.Shown; r.On = true; if (stood) { Whole(r); string was = PressRule.Says(_known), be = PressRule.Says(r.F); if (was == be && p.Built >= 0) p.Built = r.A.Version; else Note($"read again: {PressRule.Changed(_known, r.F)}"); }
         }
-        bool early = Stands;
+        bool early = Stands; if (early && p.Shown && p.Built < 0 && !p.View.Busy) { p.Built = 0; Show(p, _known); }      // another size, or results no longer to be pressed, with no reading to draw from
         if (some && !early && (r.Final || since > FirstAt) && p.Built != r.A.Version && !p.View.Busy && (p.Built < 0 || now - p.DrawnAt >= Pause)) { p.Built = r.A.Version; Whole(r); Show(p, r.F); }
         bool done = p.View.Pump(p.Shown ? 1.5 : 8);
         if (done && !p.Shown && p.Built >= 0) { p.Shown = true; _faults = 0; Note($"shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r is { Final: true } ? "" : " (still open: " + r?.A.Missing + ")")}"); }
