@@ -108,6 +108,18 @@ public class ReportPlanTests
         Assert.Equal((who, state, why), (a.Name, a.State, a.Why));
     }
 
+    // On Home it stood behind a red cross as if it were a player, and kept the injured from being listed (0.46.1)
+    [Fact]
+    public void NoTeamNewsIsNobodyAndTheInjuredTheNewsLeavesOutAreAdded()
+    {
+        Assert.Null(ReportPlan.Read("No team news", "")); Assert.Null(ReportPlan.Read("No news.", null));
+        Assert.Equal("Noah News", ReportPlan.Read("Noah News out (cold)", "").Name);
+        var hurt = new[] { new Absent { Name = "William Saliba", Why = "Out 1 - 2 days", State = 1 }, new Absent { Name = "Ben White", State = 1 }, new Absent { Name = "" } };
+        var none = new List<Absent>(); ReportPlan.Add(none, hurt); Assert.Equal(new[] { "William Saliba", "Ben White" }, none.Select(a => a.Name));
+        var news = new List<Absent> { new() { Name = "Saliba", State = 2, Why = "Doubt" } }; ReportPlan.Add(news, hurt);
+        Assert.Equal(new[] { "Saliba", "Ben White" }, news.Select(a => a.Name));
+    }
+
     [Fact]
     public void AnEmptyLineOfTeamNewsIsNobody() { Assert.Null(ReportPlan.Read("", "")); Assert.Null(ReportPlan.Read(null, null)); }
 

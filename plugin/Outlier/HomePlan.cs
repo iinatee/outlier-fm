@@ -676,9 +676,9 @@ internal static partial class HomePlan
     private static void Who(Bx p, float x, float y, float w, Named n, float size)
     {
         bool icon = n.Ref != null; float lead = icon ? FaceIcon + 5 : 0;
-        string s = Fitted(n.Name, w - lead, size, true);
-        while (size > 9 && Wide(s, size, true) > w - lead) size -= 0.5f;
-        float ww = Math.Min(w - lead, Wide(s, size, true)), at = x + (w - lead - ww) / 2;
+        string s = Fitted(n.Name, w - lead, size, true, true);
+        while (size > 9 && Full(s, size, true) > w - lead) size -= 0.5f;
+        float ww = Math.Min(w - lead, Full(s, size, true)), at = x + (w - lead - ww) / 2;
         if (icon) p.Add(new Bx { X = at, Y = y + size * 0.7f - 11, W = FaceIcon, H = 22, Icon = n });
         T(p, at + lead, y, ww, s, size, White, true, -1, n);
     }
@@ -686,8 +686,8 @@ internal static partial class HomePlan
     {
         bool icon = n.Ref != null; float lead = icon ? FaceIcon + 5 : 0;
         if (icon) p.Add(new Bx { X = x, Y = y + size * 0.7f - 11, W = FaceIcon, H = 22, Icon = n });
-        string s = Fitted(n.Name, w - lead, size, true); float was = size;
-        while (size > 8 && Wide(s, size, true) > w - lead) size -= 0.5f;
+        string s = Fitted(n.Name, w - lead, size, true, true); float was = size;
+        while (size > 8 && Full(s, size, true) > w - lead) size -= 0.5f;
         T(p, x + lead, y + (was - size) * 0.7f, w - lead, s, size, White, true, -1, n);
     }
 

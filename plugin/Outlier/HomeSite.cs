@@ -773,7 +773,7 @@ internal static partial class HomeSite
         o.Out = Absent(r.OppNotes);
         // the same news for both would be of one side: then yours is the list of the injured
         if (f.Us.Out.Count > 0 && f.Us.Out.Select(x => x.Name).SequenceEqual(o.Out.Select(x => x.Name))) f.Us.Out.Clear();
-        if (f.Us.Out.Count == 0) f.Us.Out = r.Hurt.Where(x => x.Name != "").Select(x => new Absent { Name = x.Name, Why = x.Short == "" ? "Injured" : $"Out {x.Short}", State = 1 }).ToList();
+        ReportPlan.Add(f.Us.Out, r.Hurt.Where(x => x.Name != "").Select(x => new Absent { Name = x.Name, Why = x.Short == "" ? "Injured" : $"Out {x.Short}", State = 1 }));
         f.KeyMan = r.OppMan; f.KeySaid = r.OppGoals;
         r.Met?.Side(n => n == us);
         f.Meeting = r.Met is { Over: true, Score: not "" } ? r.Met : null;
