@@ -47,6 +47,13 @@ public class MatchGridTests
     }
 
     // Nathan 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"
+    [Theory]
+    [InlineData(1000, 600, 850, 574)]           // in the open: its middle at the mouse
+    [InlineData(20, 10, 4, 4)]                  // at an edge: all of it stays on the screen
+    [InlineData(1915, 1075, 1616, 1024)]
+    public void TheCardOfADraggedManIsHeldByItsMiddle(float x, float y, float left, float top) =>
+        Assert.Equal((left, top), MatchGrid.GhostAt(x, y, 300, 52, 1920, 1080));
+
     [Fact]
     public void AChangeStandsAtOnceAndFMsOldListDoesntTakeItBack()
     {

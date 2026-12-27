@@ -55,7 +55,7 @@ internal static class PressPage
         for (int i = 0; i < panel.hierarchy.childCount; i++) p.Fm.Add(panel.hierarchy[i]); foreach (var e in p.Fm) e.style.visibility = Visibility.Hidden;
         return p.Fm.Count > 0;
     }
-    public static void NewSave() { Close(); _known = null; _kept = null; _knownOf = -1; }
+    public static void NewSave() { Close(); _shut = false; _known = null; _kept = null; _knownOf = -1; }
 
     private static void Close()
     {
@@ -188,7 +188,7 @@ internal static class PressPage
         PressGame One(TypedValue row)
         {
             var g = new PressGame(); a.Named(row, "HomeTeam", g.Home); a.Named(row, "AwayTeam", g.Away); a.Text(row, "HomeTeam.ShortName", x => g.Home.Brief = x, false); a.Text(row, "AwayTeam.ShortName", x => g.Away.Brief = x, false);
-            a.Num(row, "HomeScore", n => g.HomeN = n); a.Num(row, "AwayScore", n => g.AwayN = n); a.Text(row, "KickoffTime", x => g.Time = x, false); string h = "", w = ""; a.Text(row, "AggregateHomeScore", x => { h = x; g.Agg = Agg(h, w); }, false); a.Text(row, "AggregateAwayScore", x => { w = x; g.Agg = Agg(h, w); }, false);
+            a.Ask(row, "ResultLinkable", v => { string raw = v.AsString() ?? ""; g.Result.Raw = raw; g.Result.Name = ClubRead.Said(Fm.Text(raw)); }, false); a.Num(row, "HomeScore", n => g.HomeN = n); a.Num(row, "AwayScore", n => g.AwayN = n); a.Text(row, "KickoffTime", x => g.Time = x, false); string h = "", w = ""; a.Text(row, "AggregateHomeScore", x => { h = x; g.Agg = Agg(h, w); }, false); a.Text(row, "AggregateAwayScore", x => { w = x; g.Agg = Agg(h, w); }, false);
             void By(string path, List<PressEvent> into) => a.List(row, path, l =>
             {
                 into.Clear(); foreach (var q in l) { var e = new PressEvent(); into.Add(e); a.Text(q, "Player.InitialSurname", x => e.Who = x, false); a.Text(q, "TimeString", x => e.When = x, false); a.Num(q, "EventType", n => e.Kind = (int)n, false); }
@@ -236,7 +236,7 @@ internal static class PressPage
         if (f.Next is { Opp: { Is: true, Ref: { } } opp } && opp.Name != r.NextOf) { r.NextOf = opp.Name; f.Then.Team = opp; f.Then.One = f.Then.Two = null; if (Fm.AsTyped(opp.Ref as Il2CppSystem.Object) is { } t) { r.A.Ask(t, "KitHome.BackgroundColour", v => f.Then.One = ClubAsk.Colour(v), false); r.A.Ask(t, "KitHome.ForegroundColour", v => f.Then.Two = ClubAsk.Colour(v), false); } }
     }
 
-    private static void Show(Page p, PressFacts f) { p.DrawnAt = Time.realtimeSinceStartup; p.View.Show(PressPlan.Build(f, p.W, p.H).Zoom(p.K)); }
+    private static void Show(Page p, PressFacts f) { p.DrawnAt = Time.realtimeSinceStartup; f.Shut = _shut; p.View.Show(PressPlan.Build(f, p.W, p.H).Zoom(p.K)); }
 
     // What is there before FM has answered: the page as it last stood after this match, else its panels with the match in them
     private static void Frame(Page p)
@@ -264,7 +264,7 @@ internal static class PressPage
     {
         p.Told = true; var f = r.F; var all = f.Games.SelectMany(g => g.HomeBy.Concat(g.AwayBy)).ToList();
         Note($"FM says: {(f.Cup ? "a cup's page" : "a league's page")}, what was known at full time {(_kept != null ? "there" : "not there")}; report of {f.Lead.Body.Length} letters, kind \"{f.Lead.Tag}\"; {f.Stories.Count} other stories, {f.Stories.Count(s => s.S.Face.Is)} with a face, {f.Stories.Count(s => !double.IsNaN(s.One))} with a score; {r.Plain.Count} matches today and {r.Grouped.Count} in groups, {all.Count} events of the kinds {string.Join(" ", all.Select(e => e.Kind).Distinct().OrderBy(x => x))}; {f.Table.Count} in the table, {f.Zones.Count} zones, {f.Players.Sum(l => l.Rows.Count)} players; next match {(f.Next != null ? "known" : "not known")}, their colours {(f.Then.One != null ? "known" : "not known")}");
-        Note($"FM's buttons: report {(Lead(p) != null ? "there" : "not found")}, {f.Stories.Count(s => s.Is && Story(p, s) != null)} of {f.Stories.Count} stories, {f.Games.Count(g => Game(p, g) != null)} of {f.Games.Count} matches ({News(p).Count} rows of news and {p.Panel.Query<VisualElement>("ResultLink", (string)null).ToList().Count} results made), headings {string.Join(" ", new[] { "news", "games", f.Cup ? "players" : "table" }.Select(k => k + (Heading(p, k) != null ? " yes" : " no")))}");
+        Note($"FM's buttons: report {(Lead(p) != null ? "there" : "not found")}, {f.Stories.Count(s => s.Is && Story(p, s) != null)} of {f.Stories.Count} stories, {f.Games.Count(g => Game(p, g) != null)} of {f.Games.Count} matches ({News(p).Count} rows of news and {p.Panel.Query<VisualElement>("ResultLink", (string)null).ToList().Count} results made; {f.Games.Count(g => g.Result.Raw?.IndexOf('\x02') >= 0)} scores with a link), headings {string.Join(" ", new[] { "news", "games", f.Cup ? "players" : "table" }.Select(k => k + (Heading(p, k) != null ? " yes" : " no")))}");
         if (r.A.Missing is { Length: > 0 } gone && gone != "none") Note("without an answer: " + gone);
     }
 
@@ -275,7 +275,7 @@ internal static class PressPage
         try
         {
             if (_p != p) return; int at = what.IndexOf(':'); string head = at < 0 ? what : what[..at], arg = at < 0 ? "" : what[(at + 1)..]; var f = _r is { Final: true } || _known == null || _knownOf != MatchMode.EndedAt ? _r?.F : _known; if (f == null) return; int.TryParse(arg, out int i);
-            if (head == "story" && i < f.Stories.Count) p.Want = new Wanted { Story = f.Stories[i], What = "story " + i }; else if (head == "game" && i < f.Games.Count) p.Want = new Wanted { Game = f.Games[i], What = "match " + i };
+            if (head == "story" && i < f.Stories.Count) p.Want = new Wanted { Story = f.Stories[i], What = "story " + i }; else if (head == "game" && i < f.Games.Count) { float now = Time.realtimeSinceStartup; if (p.Want is { Game: not null } || now - _cameAt < 0.3f) return;       /* the link has opened it already */ p.Want = new Wanted { Game = f.Games[i], What = "match " + i, Came = _came, At = now, Next = now + 0.6f }; }
             else { var b = head switch { "lead" => Lead(p) ?? Heading(p, "news"), "all" => Heading(p, arg), _ => null }; if (b == null) { Note($"FM's button for {head} {arg} not found"); return; } b.Submit(); return; }
             Seek(p);
         }
@@ -283,22 +283,52 @@ internal static class PressPage
     }
 
     // FM makes only those rows of a list that are in its view: one it has not is brought there first, over the next frames. Where it never comes, FM's page of all opens
-    private sealed class Wanted { public PressStory Story; public PressGame Game; public string What = ""; public int Tries; }
+    private sealed class Wanted { public PressStory Story; public PressGame Game; public string What = ""; public int Tries, Came, Step; public float At, Next; public VisualElement Own; public void End() { try { Own?.RemoveFromHierarchy(); } catch { } Own = null; } }
     private static void Seek(Page p)
     {
         if (p.Want is not { } w) return;
-        if (w.Story != null ? Story(p, w.Story) is { } b && Pressed(b) : Game(p, w.Game) is { } l && Pressed(l)) { p.Want = null; if (_told++ < 4) Note($"{w.What} pressed after {w.Tries} looks"); return; }
+        if (w.Game != null) { Open(p, w, Time.realtimeSinceStartup); if (p.Want == null) w.End(); return; }
+        if (Story(p, w.Story) is { } b && Pressed(b)) { p.Want = null; if (_told++ < 4) Note($"{w.What} pressed after {w.Tries} looks"); return; }
         if (w.Tries++ == 0)
         {
-            int at = w.Story != null ? _r?.Rest.FindIndex(q => q.S.Title == w.Story.S.Title) ?? -1 : _r?.Plain.FindIndex(g => g.Home.Name == w.Game.Home.Name && g.Away.Name == w.Game.Away.Name) ?? -1;
-            if (at >= 0) foreach (string name in w.Story != null ? new[] { "StoriesList", "StoriesListLarge", "StoriesListSmall" } : new[] { "StreamedObjectList_Fixtures" }) try { p.Panel.Q(name, (string)null)?.TryCast<StreamedListView>()?.ListElement?.ScrollTo(at); } catch { }
+            int at = _r?.Rest.FindIndex(q => q.S.Title == w.Story.S.Title) ?? -1;
+            if (at >= 0) foreach (string name in new[] { "StoriesList", "StoriesListLarge", "StoriesListSmall" }) try { p.Panel.Q(name, (string)null)?.TryCast<StreamedListView>()?.ListElement?.ScrollTo(at); } catch { }
         }
         if (w.Tries < 15) return;
-        p.Want = null; var all = Heading(p, w.Story != null ? "news" : "games"); Note($"FM's button for {w.What} not found{(all == null ? "" : ": its page of all opened")}"); all?.Submit();
+        p.Want = null; var all = Heading(p, "news"); Note($"FM's button for {w.What} not found{(all == null ? "" : ": its page of all opened")}"); all?.Submit();
     }
     private static int _told;
     private static bool Pressed(SIButton b) { b.Submit(); return true; }
-    private static bool Pressed(NavigatableVisualElement l) { if (l.CanSubmit || l.TryCast<NavigableLink>() is not { } n) l.Submit(); else { Note("FM's link takes no press: its own way is taken"); n.OnClickedOrSubmitted(l); } return true; }
+
+    // A result. Its score on our page is a link of FM's own, as the clubs' names are, and opens the match by itself where it is hit. A press beside the figures, or one that
+    // nothing came of, is made on that link by its number: FM's frame round it (ResultLink) only presses the link the mouse is over, so in 0.43.0 pressing the frame did nothing.
+    // Then on the link in FM's own row. Where nothing opens after that the results are no longer shown as something to press
+    private static int _came; private static float _cameAt = -9f; private static bool _shut;
+    internal static void Came() { _came++; _cameAt = Time.realtimeSinceStartup; }
+    private static void Open(Page p, Wanted w, float now)
+    {
+        if (w.Came != _came) { p.Want = null; if (_told++ < 8) Note($"{w.What} opened by {(w.Step == 0 ? "its link" : w.Step == 1 ? "its link's number" : "the link in FM's row")}, {(now - w.At) * 1000:0} ms after the press"); return; }
+        if (now < w.Next) return;
+        switch (w.Step++)
+        {
+            case 0:
+                w.Next = now + 1f; if (w.Game.Result.Raw is not { } raw || raw.IndexOf('\x02') < 0) { w.Next = now; return; }
+                w.Own = KeyFindings.NameLink(p.Host, raw, "", 10, Color.clear); w.Own.style.position = Position.Absolute; w.Own.style.opacity = 0; w.Own.pickingMode = PickingMode.Ignore; Invoke(w.Own, w.What); return;
+            case 1:
+                w.Next = now + 1f; Invoke(Game(p, w.Game)?.Q((string)null, "sitext") ?? Text(Game(p, w.Game), 0), w.What + " in FM's row"); return;
+            default:
+                p.Want = null; w.End(); _shut = true; p.Built = -1; Note($"{w.What}: FM opened nothing, results are shown without a press from here on"); return;
+        }
+    }
+    private static VisualElement Text(VisualElement e, int depth)
+    {
+        if (e == null || depth > 6) return null; if (e.TryCast<SIText>() != null) return e; for (int i = 0; i < e.hierarchy.childCount; i++) if (Text(e.hierarchy[i], depth + 1) is { } t) return t; return null;
+    }
+    private static void Invoke(VisualElement e, string what)
+    {
+        if (e?.TryCast<SIText>() is not { } t) { Note($"{what}: no text to press"); return; }
+        int n = t.EmbeddedLinkCount; if (_told++ < 8) Note($"{what}: {n} links, the first {(n > 0 && t.IsValidLink(0) ? "good" : "not good")}, {(n > 0 && t.LinkHasActions(0) ? "with" : "without")} something to do"); if (n > 0) t.InvokeLink(0);
+    }
 
     private static SIButton Lead(Page p) => p.Panel.Q("HeadlineRemapper", (string)null)?.Q((string)null, "news-button")?.TryCast<SIButton>();
     private static SIButton Story(Page p, PressStory s) => s.Is ? News(p).FirstOrDefault(b => OppReport.Says(b, s.S.Title, 0)) : null;

@@ -57,7 +57,7 @@ internal static partial class MatchGrid
         }
         return page;
     }
-    // The one who is dragged, beside the mouse: his face and what he plays, and over somebody who comes on and who goes off
+    // The one who is dragged, at the mouse: his face and what he plays, and over somebody who comes on and who goes off
     internal static Bx Ghost(ShapeMan man, bool on, ShapeMan over)
     {
         const float gh = 52, at = 58; var m = man.M; string plays = m.Hurt ? "Injured" : m.Plays != "" ? m.Plays : man.Plays, fit = m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float gw = Math.Clamp(at + Math.Max(HomePlan.Slim(m.Says, 19) * 1.03f + 16 + (fit == "" ? 0 : Room(fit, 14)), Room(plays, 12.5f)) + 14, 170, 330);
@@ -67,6 +67,9 @@ internal static partial class MatchGrid
         else foreach (var (q, how, c, ty) in new[] { (comes, "On", Good, 4.5f), (goes, "Off", Off, 25f) }) { T(g, at, ty, 30, how, 14, c, true); ReportPlan.Fit(g, at + 34, ty, gw - at - 44, q.M.Says, 14.5f, White); }
         return g;
     }
+    // Where his card is: its middle at the mouse, all of it on the screen
+    internal static (float Left, float Top) GhostAt(float x, float y, float w, float h, float allW, float allH) =>
+        (Math.Clamp(x - w / 2, 4, Math.Max(4, allW - w - 4)), Math.Clamp(y - h / 2, 4, Math.Max(4, allH - h - 4)));
     // Everybody who can be dropped on, as he stands in our own table or on our bench. from the bench: the eleven
     internal static List<Target> Aimed(ShapeFacts s, StageFacts f, ShapeMan man, bool bench, float w, float h)
     {
