@@ -106,6 +106,14 @@ def test_the_plugin_knows_the_button_that_loads():
     assert "button['name'] = 'OlrLoadThis'; button['name_UxmlAttributeFlags'] = 1" in CODE and 'Button = "OlrLoadThis"' in sharp and f'Window = "{su.LOADS}"' in sharp
 
 
+def test_no_figure_of_the_clubs_tactics_is_kept_open():
+    # FM works a figure out as an ask for it is opened and gives the old one while anybody has it open: 0.46.0 and 0.46.1 kept theirs open and never heard of the loaded tactic
+    figures = ('TacticCount', 'CurrentTacticSlot', 'HasTactic', 'IsCreatingTactic', 'TacticCreatorCurrentStage', 'TacticSlot')
+    sharp = read('plugin', 'Outlier', 'TacticLoaded.cs')
+    assert all(re.search(r'\ba\.(Num|Yes|Text)\(_tactics, \$?"' + f, sharp) for f in figures) and 'new Pulse(' in sharp and 'ClubAsk ask' not in sharp
+    assert not any(f'"{f}' in SHARP for f in figures)
+
+
 def test_another_window_of_fms_is_not_touched():
     import pytest
     with pytest.raises(su.Unexpected): su.first_place(fms_load_window()[:2])
