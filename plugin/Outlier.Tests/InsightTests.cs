@@ -358,4 +358,14 @@ public class InsightTests
         Assert.EndsWith("\u2193", t.S);
         Assert.True(InsightScene.WidthOf(t.S, t.Size) <= t.Max);
     }
+
+    // The run of 0.46.1: -2.90, better than the median, stood in Arsenal's red. A figure has the colour of its place, as on the other graphs
+    [Fact]
+    public void AStripsFigureHasTheColourOfItsPlaceNotTheClubs()
+    {
+        var plan = Insight.Choose("Goalkeeping", "Opposition Crosses from Set Pieces per Game", "Save Percentage (%)", false, Clubs(4, 70, i => i, i => 60 + i)); Assert.Equal(Insight.Kind.Strips, plan.Kind); plan.Ink = 0xFF0102;
+        var s = InsightScene.Build(plan, 480f, 200f); var o = plan.Dots.First(d => d.Own); Assert.DoesNotContain(s.Texts, t => t.Rgb == plan.Ink && t.Bold && t.Align == 1);
+        Assert.Contains(s.Texts, t => t.Bold && t.Align == 1 && t.Rgb == InsightScene.Rated(plan.Dots.Select(d => d.Y).ToList(), o.Y, plan.FlipY));
+        var l = new[] { 1f, 2f, 3f, 4f, 5f }; Assert.Equal(InsightScene.Rated(l, 1f, true), InsightScene.Rated(l, 5f, false)); Assert.NotEqual(InsightScene.Rated(l, 1f, false), InsightScene.Rated(l, 5f, false));
+    }
 }

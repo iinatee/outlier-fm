@@ -122,6 +122,9 @@ internal static class InsightScene
     private static bool Sign(Insight.Plan p) => p.Base == 0f && p.Bars.Min(b => b.V) < 0;
     private static string Fig(Insight.Plan p, float v) => (Sign(p) ? Insight.Signed(v, p.Dp) : Insight.Fmt(v, p.Dp)) + (p.Base > 0 ? "%" : "");
 
+    // The colour of a figure by its place among all of them: the first has the best, the last the worst
+    internal static uint Rated(IReadOnlyList<float> all, float v, bool less) => Band(all.Count <= 1 ? 1f : 1f - all.Count(q => less ? q < v : q > v) / (all.Count - 1f));
+
     // What a figure is compared with, under the mouse: the median and the mean, and the quarters where they are drawn
     private static List<(string L, string V)> Middles(Scene s, Func<Func<Guards.Mids, double>, string> say)
     {
@@ -479,7 +482,7 @@ internal static class InsightScene
             string said = name + (flip ? " (lower is better)" : "");
             if (flip && WidthOf(said, fs - 0.5f) > a.W - 50) said = name + " \u2193";   // as Key Findings marks it
             Put(s, a.X, y0, said, fs - 0.5f, CMuted, -1, false, a.W - 50);
-            Put(s, a.R, y0, Insight.Fmt(v(o), Insight.Dp(v(o))), fs, p.Ink, 1, true);
+            Put(s, a.R, y0, Insight.Fmt(v(o), Insight.Dp(v(o))), fs, Rated(p.Dots.Select(v).ToList(), v(o), flip), 1, true);      // as good as it is, like every other graph's figure: in the club's red it read as bad (0.46.1, 27 Dec 2026)
             string med = "Median " + Insight.Fmt((float)all.Mid, Insight.Dp((float)all.Mid));
             float after = a.X + WidthOf(said, fs - 0.5f) + 12;
             if (after + KeysW(s, fs - 0.5f, med) <= a.R - 50) Keys(s, after, y0, fs - 0.5f, a.R - 50, med, med);

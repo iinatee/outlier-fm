@@ -125,7 +125,9 @@ internal static partial class MatchGrid
         b.Spots = n.Events.Where(NowTable.Scores).Zip(dots, (e, d) => new TipSpot { X = d.X, Y = d.Y, Title = $"{NowRule.What(e.Kind)}, {e.Minute}'", Rows = new() { (n.Of(e.Home).Short, NowRule.Said(e)) } }).ToList();
         // what they come to, beside the ends, and never on each other
         float hy = Y(hv), ay = Y(av); if (Math.Abs(hy - ay) < 19) { float m = (hy + ay) / 2; (hy, ay) = hy <= ay ? (m - 9.5f, m + 9.5f) : (m + 9.5f, m - 9.5f); } float up = Math.Max(0, 5 - Math.Min(hy, ay)), down = Math.Max(0, Math.Max(hy, ay) - gh + 4);
-        foreach (var (v, at, c) in new[] { (hv, hy, hc), (av, ay, ac) }) T(t, left + gw + 6, GraphH + 3 + at + up - down - 10.5f, end - 14, v.ToString("0.00", Inv), 15, c, true, 1);
+        // the figure Match Stats has beside it: the chances' own, each rounded, come to a hundredth more or less (0.46.1, 27 Dec 2026: 0.70 and 0.69)
+        int xg = Array.FindIndex(NowRule.Stats, s => s.Path == "ExpectedGoals"); double Told(double sum, NowSide s) => Math.Abs(s.S[xg] - sum) < 0.045 ? s.S[xg] : sum;
+        foreach (var (v, at, c) in new[] { (Told(hv, n.Home), hy, hc), (Told(av, n.Away), ay, ac) }) T(t, left + gw + 6, GraphH + 3 + at + up - down - 10.5f, end - 14, v.ToString("0.00", Inv), 15, c, true, 1);
         Minutes(t, left, GraphH + gh + 8, gw, to, r.Over);
     }
     // Under a graph of the match: every quarter of an hour, the breaks by their name

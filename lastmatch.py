@@ -192,6 +192,11 @@ def head(ctx):
     for r in t.children(row):
         if r != result: css.put(r, margin_left=14.0, margin_right=14.0, width=None, flex_basis=0.0, flex_grow=1, flex_shrink=1)      # equal sides: the result in the middle
     css.put(_parent(t, row), align_self='stretch')
+    # the names on the buttons: their boxes are lower than their letters and cut the foot of the y and the g
+    tabs = [r for g in t.named('TabButtons') for r in t.children(g) if _kind(t, r) == 'SIButton']      # the two, and the six over the players' table
+    if len(tabs) < 2: raise Unexpected(f'{len(tabs)} buttons')
+    for r in tabs:
+        for k in t.children(r): css.put(k, overflow='visible', flex_shrink=0)
     css.put(says, text_align='upper-center', white_space='normal', align_self='stretch')
     grids = t.with_class('margin-top-global-gap-large')
     for g in grids: css.put(g, margin_top=6.0)
