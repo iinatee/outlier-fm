@@ -19,7 +19,7 @@ internal static class Reports
     private static Game G(string day, string opp, string pic, bool home, string score, string time = "") => new() { Day = day, Opp = W(opp, pic), Home = home, Score = score, Time = time, Over = score != "", Comp = W("Eredivisie"), Ground = home ? "Euroborg" : "", Result = ClubRead.Result(score) };
     private static Likely P(string name, string shown, string pic, int pos, bool key, params string[] said) => new() { P = W(name, pic), Shown = shown, Pos = pos, Key = key, Said = said, Tip = new() { ("Expected at", Spots.Name(pos)) } };
     private static OppPlan.Shape S(string name, float min, float ccc) => new() { Name = name, Min = min, Ccc = ccc, Starts = 1 };
-    private static Spoke K(string label, double v, double mean, double lo, double hi, bool less = false) => new() { Label = label, Value = v, Mean = mean, Low = lo, High = hi, Less = less };
+    private static Spoke K(string label, double v, double mean, double lo, double hi, bool less = false) => new() { Label = label, Value = v, Mean = mean, Median = mean, Low = lo, High = hi, Less = less };
 
     internal static ReportFacts Big()
     {

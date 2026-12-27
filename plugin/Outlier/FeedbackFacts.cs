@@ -59,7 +59,7 @@ internal sealed class AreaSaid { public string Name = ""; public readonly Remark
 internal sealed class Post { public string Name = "", Initials = "", Text = "", Likes = ""; }
 
 // A figure of the team's in its league. Area: which row of the Tactics tab it stands beside.
-internal sealed class TeamFigure { public int Area, Order; public string What = "", Value = "", MeanText = ""; public int Place, Of; public float At = float.NaN, Mean = float.NaN; public bool League; }      // League: its mean is that of the league's clubs
+internal sealed class TeamFigure { public int Area, Order; public string What = "", Value = "", MeanText = "", MedianText = ""; public int Place, Of; public float At = float.NaN, Mid = float.NaN; public bool League; }      // Mid: where the median of the league's clubs stands on the bar
 
 internal sealed class Mood
 {
@@ -229,9 +229,9 @@ internal static class FeedbackRule
             if (!Stands.TryGetValue(line.Name, out var at)) continue;
             var t = o.FirstOrDefault(g => g.What == line.Name);
             if (t != null) o.Remove(t);
-            var (end, mean) = TeamFiguresRule.Bar(of);
-            o.Add(new TeamFigure { Area = at.Area, Order = at.Order, What = line.Name, Value = TeamFiguresRule.Say(line, of.Value), MeanText = double.IsNaN(of.Mean) ? "" : TeamFiguresRule.Say(line, of.Mean),
-                At = end, Mean = mean, Place = of.League ? of.Rank : t?.Place ?? 0, Of = of.League ? of.Of : t?.Of ?? 0, League = of.League });
+            var (end, mid) = TeamFiguresRule.Bar(of);
+            o.Add(new TeamFigure { Area = at.Area, Order = at.Order, What = line.Name, Value = TeamFiguresRule.Say(line, of.Value), MeanText = double.IsNaN(of.Mean) ? "" : TeamFiguresRule.Say(line, of.Mean), MedianText = double.IsNaN(of.Median) ? "" : TeamFiguresRule.Say(line, of.Median),
+                At = end, Mid = mid, Place = of.League ? of.Rank : t?.Place ?? 0, Of = of.League ? of.Of : t?.Of ?? 0, League = of.League });
         }
         return o;
     }
@@ -253,7 +253,7 @@ internal static class FeedbackRule
             if (per.Count > 1 && per.Max() - per.Min() > 1e-6)
             {
                 float At(double z) { double t = (z - per.Min()) / (per.Max() - per.Min()); return (float)(low ? 1 - t : t); }
-                g.At = Math.Max(0.02f, At(v)); g.Mean = At(per.Average()); g.MeanText = per.Average().ToString("0.0", Sheet.Inv);
+                g.At = Math.Max(0.02f, At(v)); var all = Guards.Middle(per).Value; g.Mid = At(all.Mid); g.MedianText = all.Mid.ToString("0.0", Sheet.Inv); g.MeanText = all.Mean.ToString("0.0", Sheet.Inv);
             }
             o.Add(g);
         }

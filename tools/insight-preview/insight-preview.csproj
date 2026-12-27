@@ -10,5 +10,6 @@
     <Compile Include="../../plugin/Outlier/FaceSize.cs" />
     <Compile Include="../../plugin/Outlier/Scale.cs" />
     <Compile Include="../../plugin/Outlier/Swarm.cs" />
+    <Compile Include="../../plugin/Outlier/Guards.cs" />
   </ItemGroup>
 </Project>

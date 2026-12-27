@@ -54,18 +54,17 @@ internal static class Insight
         public List<Bar> Bars = new();
         public List<Dot> Dots = new();
         public List<Pair> Pairs = new();
-        public float Mean = float.NaN;     // Columns: the clubs' average; Funnel: the average of all their tries together (0..100), as its limits are drawn round it
+        public Guards.Mids All;            // Columns: the clubs' figures; Mirror: their differences; Funnel: the rates (0..100), its limits drawn round their median
+        public Guards.Mids AllX, AllY;     // Map, Strips: of each measure; Pairs: AllY of A, AllX of B. (Pairs stand on percentiles: the median is at 50)
         public bool Limits;                // Funnel: X is a count of tries, limits drawn
         public float Base;                 // Columns: where the columns start from (50 for a share: above and below an even game)
         public int Dp = 2;                  // Columns: decimals of the figures
         public string BaseName = "";       // Columns: what that start is, named under the graph
         public string[] Corners;           // Map: top left, top right, bottom left, bottom right
         public bool FlipX, FlipY;          // Map: drawn with less of the measure to the right / up
-        public float MeanX = float.NaN, MeanY = float.NaN;
         public float Games = float.NaN;    // how many our club has played, where that is known
         public bool SameScale;             // Pairs: A and B on one raw scale (measure and expected)
         public string AName = "", BName = "";
-        public float AvgA = 50f, AvgB = 50f;       // Pairs: where the players' averages stand among the percentiles
         public string AUnit = "", BUnit = "";      // Pairs: after the raw figure ("per 90")
         public string ATip = "", BTip = "";        // Pairs: the measure as FM counts it, for the hover
         public string UpName = "", DownName = "";
@@ -286,18 +285,19 @@ internal static class Insight
         var plan = new Plan { Kind = Kind.Funnel, LowerBetter = lower, YName = Tidy(rate) };
         var known = pts.Where(p => Ok(Tries(p)) && Tries(p) >= 1f).ToList();
         plan.Limits = known.Count >= Math.Max(6, pts.Count * 7 / 10) && pts.Where(p => p.Own).Any(p => known.Contains(p));
+        // no spread to draw round a median of none or all
+        if (plan.Limits && Guards.Middle(known.Select(p => R(p))) is not { Mid: > 0.0 and < 100.0 }) plan.Limits = false;
         string noun = volIsDone && Has(rate, "Save") ? "shots on target faced" : Noun(vol);
         if (plan.Limits)
         {
-            double tries = known.Sum(p => (double)Tries(p)), good = known.Sum(p => Tries(p) * R(p) / 100.0);
-            plan.Mean = (float)(100.0 * good / tries);
+            plan.All = Guards.Middle(known.Select(p => R(p))).Value;
             plan.XName = char.ToUpperInvariant(noun[0]) + noun.Substring(1) + " this season";
             foreach (var p in known)
-                plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = Tries(p), Y = R(p), Z = ZOf(R(p), plan.Mean, Tries(p)) });
+                plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = Tries(p), Y = R(p), Z = ZOf(R(p), (float)plan.All.Mid, Tries(p)) });
         }
         else
         {
-            plan.Mean = pts.Average(p => R(p));
+            plan.All = Guards.Middle(pts.Select(p => R(p))).Value;
             plan.XName = Tidy(vol) + (team ? " per game" : " per 90");
             foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = V(p), Y = R(p) });
         }
@@ -317,8 +317,8 @@ internal static class Insight
             {
                 double g = Good(o);
                 bool real = Math.Abs(g) >= Z95;
-                plan.Chip = !real ? (team ? "" : who) + (team ? "Average" : "average")
-                    : team ? (g > 0 ? "Above average" : "Below average") : who + (g > 0 ? "above average" : "below average");
+                plan.Chip = !real ? (team ? "Near the median" : who + "near the median")
+                    : team ? (g > 0 ? "Above the median" : "Below the median") : who + (g > 0 ? "above the median" : "below the median");
                 plan.Score = real ? (g > 0 ? 0.95f : 0.1f) : 0.5f;
                 plan.Take = $"{who}{Ord(rank)} of {plan.Dots.Count} at {plan.Value} from {(team ? "" : "about ")}{Fmt(o.X, 0)} {noun}. " +
                             (real ? "Outside the normal range." : "Within the normal range.");
@@ -326,18 +326,18 @@ internal static class Insight
             else
             {
                 plan.Chip = $"{who}{Ord(rank)} of {plan.Dots.Count}";
-                plan.Take = $"{plan.Value}. Average: {Fmt(plan.Mean, 1)}%.";
+                plan.Take = $"{plan.Value}. Median: {Fmt((float)plan.All.Mid, 1)}%.";
             }
             return plan;
         }
         var best = ours.OrderByDescending(d => plan.Limits ? Good(d) : lower ? -d.Y : d.Y).First();
-        plan.Value = "Average " + Fmt(plan.Mean, 0) + "%";
+        plan.Value = "Median " + Fmt((float)plan.All.Mid, 0) + "%";
         if (plan.Limits)
         {
             int up = ours.Count(d => Good(d) >= Z95), down = ours.Count(d => Good(d) <= -Z95);
             var worst = ours.OrderBy(Good).First();
             var pick = up > 0 ? best : down > 0 ? worst : best;
-            plan.Chip = up > 0 ? $"{Short(best.Name)} above average" : down > 0 ? $"{Short(worst.Name)} below average" : "All within normal range";
+            plan.Chip = up > 0 ? $"{Short(best.Name)} above the median" : down > 0 ? $"{Short(worst.Name)} below the median" : "All within normal range";
             plan.Score = up > 0 ? 0.95f : down > 0 ? 0.1f : 0.5f;
             plan.Take = $"{Short(pick.Name)} {Fmt(pick.Y, 0)}% from about {Fmt(pick.X, 0)} {noun}. " +
                         (up + down == 0 ? "All our players are within the normal range."
@@ -350,22 +350,22 @@ internal static class Insight
             int rank = Rank(best);
             plan.Chip = $"{Short(best.Name)} {Ord(rank)} of {plan.Dots.Count}";
             plan.Score = Place(rank, plan.Dots.Count);
-            plan.Take = $"Our best: {Short(best.Name)}, {Fmt(best.Y, 0)}%. Average: {Fmt(plan.Mean, 0)}%.";
+            plan.Take = $"Our best: {Short(best.Name)}, {Fmt(best.Y, 0)}%. Median: {Fmt((float)plan.All.Mid, 0)}%.";
         }
         return plan;
     }
 
-    // How far a rate (0..100) from n tries is from the league's, in standard errors.
-    internal static float ZOf(float rate, float mean, float n)
+    // How far a rate (0..100) from n tries is from the median one, in standard errors.
+    internal static float ZOf(float rate, float mid, float n)
     {
-        double p = mean / 100.0, se = Math.Sqrt(Math.Max(1e-9, p * (1 - p)) / Math.Max(1f, n));
+        double p = mid / 100.0, se = Math.Sqrt(Math.Max(1e-9, p * (1 - p)) / Math.Max(1f, n));
         return (float)((rate / 100.0 - p) / se);
     }
 
-    // The 95% limits around the league's rate (0..100) at n tries, kept within 0..100.
-    internal static (float Lo, float Hi) LimitsAt(float mean, float n)
+    // The 95% limits around the median rate (0..100) at n tries, kept within 0..100.
+    internal static (float Lo, float Hi) LimitsAt(float mid, float n)
     {
-        double p = mean / 100.0, w = Z95 * Math.Sqrt(Math.Max(0, p * (1 - p)) / Math.Max(1e-3f, n));
+        double p = mid / 100.0, w = Z95 * Math.Sqrt(Math.Max(0, p * (1 - p)) / Math.Max(1e-3f, n));
         return ((float)(100 * Math.Max(0, p - w)), (float)(100 * Math.Min(1, p + w)));
     }
 
@@ -377,6 +377,7 @@ internal static class Insight
             float f = xAgainst ? p.Y : p.X, a = xAgainst ? p.X : p.Y;
             plan.Bars.Add(new Bar { Name = p.Name, Own = p.Own, Up = f, Down = a, V = f - a });
         }
+        plan.All = Guards.Middle(plan.Bars.Select(b => b.V)).Value;
         RankBars(plan);
         var o = plan.Bars.First(b => b.Own);
         plan.Value = Signed(o.V, dp);
@@ -390,7 +391,7 @@ internal static class Insight
         var plan = new Plan { Kind = Kind.Columns, Head = head, LowerBetter = lower, Base = from, BaseName = fromName, Dp = dp };
         foreach (var p in pts) { float v = f(p); if (Ok(v)) plan.Bars.Add(new Bar { Name = p.Name, Own = p.Own, V = v }); }
         if (plan.Bars.Count < 6 || !plan.Bars.Any(b => b.Own)) return null;
-        plan.Mean = plan.Bars.Average(b => b.V);
+        plan.All = Guards.Middle(plan.Bars.Select(b => b.V)).Value;
         RankBars(plan);
         var o = plan.Bars.First(b => b.Own);
         plan.Value = unit == "+" ? Signed(o.V, dp) : Fmt(o.V, dp) + unit;
@@ -414,7 +415,7 @@ internal static class Insight
         var plan = new Plan
         {
             Kind = Kind.Map, Head = Tidy(yl) + " and " + LowerFirst(Tidy(xl)), XName = Tidy(xl), YName = Tidy(yl),
-            MeanX = pts.Average(p => p.X), MeanY = pts.Average(p => p.Y),
+            AllX = Guards.Middle(pts.Select(p => p.X)).Value, AllY = Guards.Middle(pts.Select(p => p.Y)).Value,
         };
         bool X(string s) => Has(xl, s);
         bool Y(string s) => Has(yl, s);
@@ -448,7 +449,7 @@ internal static class Insight
         }
         foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = p.X, Y = p.Y });
         var o = plan.Dots.First(d => d.Own);
-        bool right = plan.FlipX ? o.X < plan.MeanX : o.X >= plan.MeanX, top = plan.FlipY ? o.Y < plan.MeanY : o.Y >= plan.MeanY;
+        bool right = plan.FlipX ? o.X <= plan.AllX.Mid : o.X >= plan.AllX.Mid, top = plan.FlipY ? o.Y <= plan.AllY.Mid : o.Y >= plan.AllY.Mid;
         int ry = 1 + plan.Dots.Count(d => d.Y > o.Y), rx = 1 + plan.Dots.Count(d => d.X > o.X);
         plan.Take = $"{Tidy(yl)} {Fmt(o.Y, Dp(o.Y))} ({High(ry, plan.Dots.Count)}), {LowerFirst(Tidy(xl))} {Fmt(o.X, Dp(o.X))} ({High(rx, plan.Dots.Count)}).";
         plan.Chip = plan.Corners != null ? plan.Corners[(top ? 0 : 2) + (right ? 1 : 0)] : "Compared with the league";
@@ -477,7 +478,7 @@ internal static class Insight
         float B(Pt p) => swap ? p.Y : p.X;
         var aa = pts.Select(A).ToArray();
         var bb = pts.Select(B).ToArray();
-        plan.AvgA = 100f * Guards.MeanAt(aa, la); plan.AvgB = 100f * Guards.MeanAt(bb, lb); (plan.MeanY, plan.MeanX) = (Guards.Mean(aa), Guards.Mean(bb));
+        (plan.AllY, plan.AllX) = (Guards.Middle(aa).Value, Guards.Middle(bb).Value);
         foreach (var p in pts.Where(q => q.Own))
             plan.Pairs.Add(new Pair { Name = p.Name, A = A(p), B = B(p), PctA = Pct(aa, A(p), la), PctB = Pct(bb, B(p), lb), Minutes = p.Played * 90f });
         plan.Pairs = (same ? plan.Pairs.OrderByDescending(p => p.A - p.B) : plan.Pairs.OrderByDescending(p => p.PctA + p.PctB)).ThenBy(p => p.Name ?? "", StringComparer.Ordinal).ToList();
@@ -493,8 +494,8 @@ internal static class Insight
         {
             plan.Head = "Percentile among " + pts.Count + " players";
             plan.Score = (best.PctA + best.PctB) / 200f;
-            bool any = plan.Pairs.Any(q => q.PctA + q.PctB >= plan.AvgA + plan.AvgB);
-            plan.Chip = any ? $"Our highest: {Short(best.Name)}" : "All our players below average";
+            bool any = plan.Pairs.Any(q => q.PctA + q.PctB >= 100);
+            plan.Chip = any ? $"Our highest: {Short(best.Name)}" : "All our players below the median";
             plan.Take = $"{Short(best.Name)}: {LowerFirst(plan.AName)} {Ord(best.PctA)} percentile, {LowerFirst(plan.BName)} {Ord(best.PctB)}{(best.Minutes > 0f ? $" ({best.Minutes:0} minutes)" : "")}.";
         }
         return plan;
@@ -502,7 +503,7 @@ internal static class Insight
 
     private static Plan StripsOf(string xl, string yl, List<Pt> pts)
     {
-        var plan = new Plan { Kind = Kind.Strips, YName = Tidy(yl), XName = Tidy(xl), MeanX = pts.Average(p => p.X), MeanY = pts.Average(p => p.Y) };
+        var plan = new Plan { Kind = Kind.Strips, YName = Tidy(yl), XName = Tidy(xl), AllX = Guards.Middle(pts.Select(p => p.X)).Value, AllY = Guards.Middle(pts.Select(p => p.Y)).Value };
         foreach (var p in pts) plan.Dots.Add(new Dot { Name = p.Name, Own = p.Own, X = p.X, Y = p.Y });
         var o = plan.Dots.First(d => d.Own);
         bool lx = Lower(xl), ly = Lower(yl);
@@ -529,7 +530,7 @@ internal static class Insight
         })
         {
             var pts = Enumerable.Range(0, team || t == "Goalkeeping" ? 18 : 80).Select(i => new Pt { X = 5 + i % 7 + i * .1f, Y = 40 + i % 9 + i * .2f, Own = i == 3 || !team && t != "Goalkeeping" && i % 20 == 5, Name = "Some Name" + i, Played = 6 + i % 2, Joined = 9 + i % 5 }).ToList();
-            foreach (var (w, h) in new[] { (328f, 163f), (560f, 560f) }) { var sc = InsightScene.Build(Choose(t, x, y, team, pts), w, h); n += sc?.Shapes.Count ?? 0; if (sc != null) InsightScene.At(sc, 90, 90); }
+            foreach (var (w, h) in new[] { (328f, 163f), (560f, 560f) }) { var sc = InsightScene.Build(Choose(t, x, y, team, pts), w, h, opened: w > 500f); n += sc?.Shapes.Count ?? 0; if (sc != null) InsightScene.At(sc, 90, 90); }
         }
         return n;
     }

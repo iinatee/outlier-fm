@@ -8,6 +8,16 @@ namespace Outlier.Tests;
 // A player's own Player Analytics (Nathan 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub")
 public class ManRuleTests
 {
+    // 0.43.0, 14:25:18: a defensive midfielder opened on the midfielders' graphs, wasn't in them, and everyone of the club was marked
+    [Fact]
+    public void A_player_who_is_not_in_a_graph_is_waited_for_and_then_nobody_is_marked()
+    {
+        Assert.Equal(ManRule.Dot.One, ManRule.Mark(3, false, true, 0f));
+        Assert.Equal(ManRule.Dot.Wait, ManRule.Mark(-1, false, false, 0.5f)); Assert.Equal(ManRule.Dot.Nobody, ManRule.Mark(-1, false, false, 1.1f));
+        Assert.Equal(ManRule.Dot.Wait, ManRule.Mark(-1, true, true, 1.1f)); Assert.Equal(ManRule.Dot.Nobody, ManRule.Mark(-1, true, true, 1.7f));
+        Assert.Equal(ManRule.Dot.Nobody, ManRule.Mark(-1, true, false, 0f));
+    }
+
     [Fact]
     public void The_player_is_found_by_name_and_never_guessed()
     {
@@ -23,9 +33,9 @@ public class ManRuleTests
     [Fact]
     public void The_pizzas_sentence_says_what_the_slices_show()
     {
-        Assert.Equal("Better than average in 2 of 3 measures. In the top 10% for passes. In the bottom 10% for xG.",
+        Assert.Equal("Better than the median in 2 of 3 measures. In the top 10% for passes. In the bottom 10% for xG.",
             ManRule.Summary(new[] { ("Passes", 97, true), ("xG", 4, false), ("Tackles", 60, true) }));
-        Assert.Equal("Better than average in 0 of 1 measures.", ManRule.Summary(new[] { ("Passes", 60, false) }));
+        Assert.Equal("Better than the median in 0 of 1 measures.", ManRule.Summary(new[] { ("Passes", 60, false) }));
         Assert.EndsWith("for a, b, c and 2 more.", ManRule.Summary(new[] { "A", "B", "C", "D", "E" }.Select(n => (n, 95, true)).ToList()));
         Assert.Equal("", ManRule.Summary(Array.Empty<(string, int, bool)>()));
     }

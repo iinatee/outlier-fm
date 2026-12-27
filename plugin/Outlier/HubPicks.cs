@@ -195,6 +195,16 @@ internal static class HubPicks
         Save();
     }
 
+    // A player whose own list is another kind's than the graphs FM showed first: nothing chosen for that kind yet = the same subjects of theirs
+    internal static void Likewise(IEnumerable<string> titles, List<Group> groups)
+    {
+        if (Started(Man)) return;
+        var topics = new HashSet<string>(titles.Where(n => n != null).Select(n => Norm(TileOrder.SplitPos(n).Topic)));
+        var all = groups.SelectMany(g => g.Items).ToList();
+        var same = all.Where(n => topics.Contains(Norm(TileOrder.SplitPos(n).Topic))).ToList();
+        Listed(Man, same.Count < 3 ? all : same);
+    }
+
     internal static bool Has(string tab, string name) => ManOff && tab == Man || Of(tab).On is not { } on || on.Contains(Norm(name));
     internal static bool Started(string tab) => Of(tab).On != null;
 

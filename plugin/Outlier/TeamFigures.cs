@@ -238,15 +238,12 @@ internal static class TeamFigures
             z.width = Across; z.height = High; z.flexShrink = 0; z.marginLeft = (Wide - Across) / 2f - 15f; z.marginTop = 2;
             p.Add(pizza);
             b.Keep.Clear();
-            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of), 0f, null, glow, p, lines.Select(l => l.Line.Name).ToArray(), lines.Select(l => TeamFiguresRule.Bar(l.Of).Mean).ToArray());
-            if (lines.Any(l => !float.IsNaN(TeamFiguresRule.Bar(l.Of).Mean)))
+            Hover.Pizza(pizza, lines.Select(l => (l.Line.Short, TeamFiguresRule.Slice(l.Of))).ToList(), new Vector2(Across / 2f, High / 2f), Round, b.Keep, 12f, i => About(lines[i].Line, lines[i].Of), 0f, null, glow, p, lines.Select(l => l.Line.Name).ToArray(), lines.Select(l => TeamFiguresRule.Bar(l.Of).Mid).ToArray());
+            if (lines.Any(l => !float.IsNaN(TeamFiguresRule.Bar(l.Of).Mid)))
             {
                 var key = Row(p, 20); key.style.justifyContent = Justify.Center; key.style.marginBottom = 6;
-                var ring = Mark(key, 12f, 12f, new Color(0, 0, 0, 0), 6f); ring.style.marginRight = 7;
-                var rs = ring.style; Color pale = new(1, 1, 1, 0.5f);
-                rs.borderTopWidth = rs.borderBottomWidth = rs.borderLeftWidth = rs.borderRightWidth = 1.3128f;
-                rs.borderTopColor = rs.borderBottomColor = rs.borderLeftColor = rs.borderRightColor = pale;
-                Lbl(key, "Average", 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
+                KeyFindings.DotKey(key, 0f);
+                Lbl(key, "Median", 12f, Muted).style.whiteSpace = WhiteSpace.NoWrap;
             }
         }
         foreach (var (line, of) in lines) Figure(p, line, of, glow);
@@ -282,7 +279,8 @@ internal static class TeamFigures
     {
         var ink = Ink(of);
         var i = new Tip.Info { Title = line.Name, Accent = ink }.Row("Yours", TeamFiguresRule.Say(line, of.Value), ink);
-        if (!double.IsNaN(of.Mean)) i.Row("Average", TeamFiguresRule.Say(line, of.Mean));
+        if (!double.IsNaN(of.Median)) i.Row("Median", TeamFiguresRule.Say(line, of.Median));
+        if (!double.IsNaN(of.Mean)) i.Row("Mean", TeamFiguresRule.Say(line, of.Mean));
         if (of.League) i.Row("League best", TeamFiguresRule.Say(line, of.Less ? of.Low : of.High)).Row("League worst", TeamFiguresRule.Say(line, of.Less ? of.High : of.Low)).Row("League rank", $"{Tip.Ord(of.Rank)} of {of.Of}", ink);
         if (of.Less) i.Note = "Lower is better: a longer slice means a lower figure.";
         return i;

@@ -9,13 +9,13 @@ namespace Outlier;
 // draws. No Unity or FM types here (tests: plugin/Outlier.Tests/InsightTests.cs).
 internal static class InsightScene
 {
-    internal enum Op { Rect, Circle, Ring, Line, Dash, Area }
+    internal enum Op { Rect, Circle, Ring, Line, Dots, Area }
 
     internal struct Shape
     {
         public Op Op;
-        public float X, Y, W, H;    // Rect; Circle/Ring: centre and W = radius; Line/Dash: from X,Y to W,H
-        public float Width;         // stroke
+        public float X, Y, W, H;    // Rect; Circle/Ring: centre and W = radius; Line/Dots: from X,Y to W,H
+        public float Width;         // stroke; Dots: a dot's size
         public uint Rgb;
         public float A;
         public float[] Pts;         // Area (filled) and Line with Pts (a polyline): x0,y0,x1,y1...
@@ -35,7 +35,7 @@ internal static class InsightScene
         public int Shape = -1;          // the shape lit while the mouse is over
     }
 
-    internal sealed class Scene { public readonly List<Shape> Shapes = new(); public readonly List<Txt> Texts = new(); public readonly List<Hit> Hits = new(); }
+    internal sealed class Scene { public bool Opened; public readonly List<Shape> Shapes = new(); public readonly List<Txt> Texts = new(); public readonly List<Hit> Hits = new(); }
 
     internal const uint CText = Olr.Text, CBack = Olr.Deep, CSoft = Olr.Soft, CMuted = Olr.Mute, CBar = Olr.ActionEdge, CTrack = Olr.Lifted,
         CWhite = Olr.White, CRange = Olr.Mute;   // CRange: the funnel's normal range, not a judgement
@@ -50,10 +50,10 @@ internal static class InsightScene
     internal const float LineH = 1.35f;
 
     // named: the panel round the graph already carries its name; the top line then says whose figure stands at its right.
-    internal static Scene Build(Insight.Plan p, float w, float h, bool named = false)
+    internal static Scene Build(Insight.Plan p, float w, float h, bool named = false, bool opened = false)      // opened: the graph opened large, so with the 25% and 75% lines beside the median
     {
         if (p == null || w < 120 || h < 70) return null;
-        var s = new Scene();
+        var s = new Scene { Opened = opened };
         bool big = w >= 420 && h >= 220;
         float fs = big ? 13f : 11f, pad = big ? 4f : 2f;   // 0.9.5: no ground of its own, so it lines up with the heading and the verdict
         // opened, with a named row a club: the rows say it all, no top line
@@ -113,20 +113,27 @@ internal static class InsightScene
 
     // ---- columns ---------------------------------------------------------------------------------------------------
 
-    private static Hit MirrorHit(Insight.Plan p, Insight.Bar b, float x, float y, float w, float h, int shape) => new()
+    private static Hit MirrorHit(Scene s, Insight.Plan p, Insight.Bar b, float x, float y, float w, float h, int shape) => new()
     {
         X = x, Y = y, W = w, H = h, Own = b.Own, Title = b.Name ?? (b.Own ? "Us" : "Club"), Shape = shape,
-        Rows = { (p.UpName, Insight.Fmt(b.Up, Insight.Dp(b.Up))), (p.DownName, Insight.Fmt(b.Down, Insight.Dp(b.Down))), ("Difference", Insight.Signed(b.V, 2)), ("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}") },
+        Rows = { (p.UpName, Insight.Fmt(b.Up, Insight.Dp(b.Up))), (p.DownName, Insight.Fmt(b.Down, Insight.Dp(b.Down))), ("Difference", Insight.Signed(b.V, 2)), ("Median difference", Insight.Signed((float)p.All.Mid, 2)), ("Mean difference", Insight.Signed((float)p.All.Mean, 2)), ("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}") },
     };
 
     private static bool Sign(Insight.Plan p) => p.Base == 0f && p.Bars.Min(b => b.V) < 0;
     private static string Fig(Insight.Plan p, float v) => (Sign(p) ? Insight.Signed(v, p.Dp) : Insight.Fmt(v, p.Dp)) + (p.Base > 0 ? "%" : "");
-    private static string BaseLine(Insight.Plan p) => p.Base > 0 ? p.BaseName : "Average " + Fig(p, p.Mean);
 
-    private static Hit ColumnHit(Insight.Plan p, Insight.Bar b, float x, float y, float w, float h, int shape) => new()
+    // What a figure is compared with, under the mouse: the median and the mean, and the quarters where they are drawn
+    private static List<(string L, string V)> Middles(Scene s, Func<Func<Guards.Mids, double>, string> say)
+    {
+        var l = new List<(string, string)> { ("Median", say(m => m.Mid)), ("Mean", say(m => m.Mean)) };
+        if (s.Opened) { l.Add(("25%", say(m => m.Low))); l.Add(("75%", say(m => m.High))); }
+        return l;
+    }
+
+    private static Hit ColumnHit(Scene s, Insight.Plan p, Insight.Bar b, float x, float y, float w, float h, int shape) => new()
     {
         X = x, Y = y, W = w, H = h, Own = b.Own, Title = b.Name ?? (b.Own ? "Us" : "Club"), Shape = shape,
-        Rows = { (p.Head, Fig(p, b.V)), ("Average", Fig(p, p.Mean)), ("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}") },
+        Rows = Middles(s, q => Fig(p, (float)q(p.All))).Prepend((p.Head, Fig(p, b.V))).Append(("League rank", $"{Insight.Ord(b.Rank)} of {p.Bars.Count}")).ToList(),
         Note = p.LowerBetter ? "Lower is better." : "",
     };
 
@@ -155,7 +162,7 @@ internal static class InsightScene
         {
             var b = p.Bars[i];
             float cy = a.Y + rh * (i + 0.5f), al = b.Own ? 1f : 0.5f;
-            s.Hits.Add(MirrorHit(p, b, a.X - 4, cy - rh / 2, a.W + 8, rh, s.Shapes.Count));
+            s.Hits.Add(MirrorHit(s, p, b, a.X - 4, cy - rh / 2, a.W + 8, rh, s.Shapes.Count));
             Rect(s, zero - b.Down * k, cy - bh / 2, Math.Max(0.5f, b.Down * k - 0.5f), bh, CLow, al);
             Rect(s, zero + 0.5f, cy - bh / 2, Math.Max(0.5f, b.Up * k - 0.5f), bh, CGood, al);
             Put(s, zero - b.Down * k - 4, cy - f * LineH / 2, Whole(p) ? Insight.Fmt(b.Down, 0) : Insight.Fmt(b.Down, 2), f, CMuted, 1);
@@ -172,6 +179,7 @@ internal static class InsightScene
 
     private static void ColumnRows(Scene s, Insight.Plan p, Box a, float h, float fs)
     {
+        if (s.Opened) a = new Box(a.X, a.Y + TagH, a.W, a.H - TagH);
         float rh = a.H / p.Bars.Count, f = Math.Min(fs, rh * 0.62f), nw = RowNames(s, p, a, rh, f), vw = WidthOf(Sign(p) ? "+00.00" : "100.0%", f, true) + 6;
         float hi = Math.Max(p.Base, p.Bars.Max(b => b.V)), lo = Math.Min(p.Base, p.Bars.Min(b => b.V));
         if (hi - lo < 1e-6f) hi = lo + 1;
@@ -180,14 +188,13 @@ internal static class InsightScene
         {
             var b = p.Bars[i];
             float cy = a.Y + rh * (i + 0.5f), d = b.V - p.Base, len = Math.Max(2f, Math.Abs(d) * k);
-            s.Hits.Add(ColumnHit(p, b, a.X - 4, cy - rh / 2, a.W + 8, rh, s.Shapes.Count));
+            s.Hits.Add(ColumnHit(s, p, b, a.X - 4, cy - rh / 2, a.W + 8, rh, s.Shapes.Count));
             Rect(s, d >= 0 ? zero : zero - len, cy - bh / 2, len, bh, b.Own ? p.Mark : CBar, 1f);
             Put(s, a.R, cy - f * LineH / 2, Fig(p, b.V), f, b.Own ? CText : CSoft, 1, true);
         }
         if (lo < p.Base) Line(s, zero, a.Y, zero, a.B, CWhite, 0.35f, 1);
-        float mx = zero + (p.Mean - p.Base) * k;
-        if (p.Base == 0f) Dash(s, mx, a.Y, mx, a.B, CWhite, 0.45f);
-        Put(s, a.X + a.W / 2, h - fs * LineH - 6, (p.Base > 0 ? "" : "- - ") + BaseLine(p), fs - 0.5f, CMuted, 0);
+        Upright(s, p.All, v => zero + ((float)v - p.Base) * k, a.Y, a.B, a, fs);
+        Foot(s, p, a, h - fs * LineH - 6, fs - 0.5f, a.W);
     }
 
     private static void Mirror(Scene s, Insight.Plan p, Box a, float h, float fs, bool big)
@@ -202,7 +209,7 @@ internal static class InsightScene
             float cx = a.X + slot * (i + 0.5f), al = b.Own ? 1f : 0.36f;
             if (b.Own) Rect(s, cx - slot / 2, a.Y - 1, slot, a.H + 2, p.Mark, 0.26f);
             float hu = b.Up * k, hd = b.Down * k;
-            s.Hits.Add(MirrorHit(p, b, cx - slot / 2, a.Y, slot, a.H, s.Shapes.Count));
+            s.Hits.Add(MirrorHit(s, p, b, cx - slot / 2, a.Y, slot, a.H, s.Shapes.Count));
             Rect(s, cx - bw / 2, zero - hu, bw, Math.Max(0.5f, hu - 0.5f), CGood, al);
             Rect(s, cx - bw / 2, zero + 0.5f, bw, Math.Max(0.5f, hd - 0.5f), CLow, al);
         }
@@ -216,6 +223,8 @@ internal static class InsightScene
 
     private static void Columns(Scene s, Insight.Plan p, Box a, float h, float fs, bool big)
     {
+        var full = a;
+        if (s.Opened) a = new Box(a.X, a.Y, a.W - TagW, a.H);
         int n = p.Bars.Count;
         float hi = Math.Max(p.Base, p.Bars.Max(b => b.V)), lo = Math.Min(p.Base, p.Bars.Min(b => b.V));
         if (hi - lo < 1e-6f) hi = lo + 1;
@@ -227,17 +236,16 @@ internal static class InsightScene
             float cx = a.X + slot * (i + 0.5f), d = b.V - p.Base, len = Math.Max(b.Own ? 3f : 1f, Math.Abs(d) * k);
             // ours is found at once even where its column is next to nothing (the best defence of set pieces)
             if (b.Own) Rect(s, cx - slot / 2, a.Y - 1, slot, a.H + 2, p.Mark, 0.14f);
-            s.Hits.Add(ColumnHit(p, b, cx - slot / 2, a.Y, slot, a.H, s.Shapes.Count));
+            s.Hits.Add(ColumnHit(s, p, b, cx - slot / 2, a.Y, slot, a.H, s.Shapes.Count));
             Rect(s, cx - bw / 2, d >= 0 ? zero - len : zero, bw, len, b.Own ? p.Mark : CBar, 1f);
         }
         if (lo < p.Base) Line(s, a.X, zero, a.R, zero, CWhite, 0.35f, 1);
-        float my = zero - (p.Mean - p.Base) * k;
-        if (p.Base == 0f) Dash(s, a.X, my, a.R, my, CWhite, 0.45f);
+        Level(s, p.All, v => zero - ((float)v - p.Base) * k, a, fs);
         float y = h - fs * LineH - (big ? 6 : 2);
         bool grade = !float.IsNaN(p.Score);
         Put(s, a.X, y, grade ? "Best" : "Most", fs - 0.5f, CMuted, -1);
         Put(s, a.R, y, grade ? "Worst" : "Least", fs - 0.5f, CMuted, 1);
-        Put(s, a.X + a.W / 2, y, (p.Base > 0 ? "" : "- - ") + BaseLine(p), fs - 0.5f, CMuted, 0);
+        Foot(s, p, a, y, fs - 0.5f, a.W - 2 * WidthOf("Worst", fs) - 12);
     }
 
     // ---- dots ------------------------------------------------------------------------------------------------------
@@ -247,17 +255,18 @@ internal static class InsightScene
         var full = a;
         // the opened graph has room for both scales; a graph large in its page writes larger, and 34 cut "100%" (0.21's first test version)
         float side = Math.Max(34f, WidthOf("100%", fs - 1) + 10f);
-        if (big) a = new Box(a.X + side, a.Y, a.W - side, a.H - fs * LineH - 2);
+        if (big) a = new Box(a.X + side, a.Y, a.W - side - (s.Opened ? TagW : 0f), a.H - fs * LineH - 2);
+        else if (s.Opened) a = new Box(a.X, a.Y, a.W - TagW, a.H);
         float xhi = p.Dots.Max(d => d.X) * 1.05f, xlo = p.Limits ? 0.6f * p.Dots.Min(d => d.X) : Math.Max(0f, p.Dots.Min(d => d.X) - 0.08f * (p.Dots.Max(d => d.X) - p.Dots.Min(d => d.X)));
         if (xhi - xlo < 1e-6f) xhi = xlo + 1;
-        float ylo = p.Dots.Min(d => d.Y), yhi = p.Dots.Max(d => d.Y);
+        float mid = (float)p.All.Mid, ylo = p.Dots.Min(d => d.Y), yhi = p.Dots.Max(d => d.Y);
         if (p.Limits)
         {
             // room for the limits at the quarter mark, so the funnel's mouth shows without flattening the dots
-            var (ql, qh) = Insight.LimitsAt(p.Mean, Math.Max(xlo, xhi * 0.2f));
+            var (ql, qh) = Insight.LimitsAt(mid, Math.Max(xlo, xhi * 0.2f));
             ylo = Math.Min(ylo, ql); yhi = Math.Max(yhi, qh);
         }
-        ylo = Math.Min(ylo, p.Mean - 1); yhi = Math.Max(yhi, p.Mean + 1);
+        ylo = Math.Min(ylo, mid - 1); yhi = Math.Max(yhi, mid + 1);
         float gap = (yhi - ylo) * 0.06f; ylo = Math.Max(0, ylo - gap); yhi = Math.Min(100, yhi + gap);
         float inset = big ? 9f : 8.5f;
         float X(float v) => a.X + inset + (a.W - 2 * inset) * (v - xlo) / (xhi - xlo);
@@ -274,7 +283,7 @@ internal static class InsightScene
             for (int i = 0; i <= N; i++)
             {
                 float t = (float)i / N, v = Math.Max(1f, xlo + (xhi - xlo) * t * t);   // closer steps at the mouth, where the curve is steep
-                var (l, u) = Insight.LimitsAt(p.Mean, v);
+                var (l, u) = Insight.LimitsAt(mid, v);
                 area.Add(X(v)); area.Add(Y(u)); under.Add(X(v)); under.Add(Y(l));
                 if (u <= yhi) { hiP.Add(X(v)); hiP.Add(Y(u)); }     // no line along the graph's own edge
                 if (l >= ylo) { loP.Add(X(v)); loP.Add(Y(l)); }
@@ -284,7 +293,7 @@ internal static class InsightScene
             if (hiP.Count > 3) s.Shapes.Add(new Shape { Op = Op.Line, Pts = hiP.ToArray(), Rgb = CRange, A = 0.5f, Width = 1 });
             if (loP.Count > 3) s.Shapes.Add(new Shape { Op = Op.Line, Pts = loP.ToArray(), Rgb = CRange, A = 0.5f, Width = 1 });
         }
-        Dash(s, a.X, Y(p.Mean), a.R, Y(p.Mean), CWhite, 0.45f);
+        Level(s, p.All, v => Y((float)v), a, fs);
         Dots(s, p, d => X(d.X), d => Y(d.Y), a, fs, big, d =>
         {
             if (d.Own) return p.Mark;
@@ -292,14 +301,15 @@ internal static class InsightScene
             return d.Z > 0 != p.LowerBetter ? CGood : CLow;
         }, d =>
         {
-            var r = new List<(string, string)> { (p.YName, Insight.Fmt(d.Y, 1) + "%"), ("Average", Insight.Fmt(p.Mean, 1) + "%"), (p.XName, Insight.Fmt(d.X, p.Limits ? 0 : 1)) };
-            if (p.Limits) { var (l, u) = Insight.LimitsAt(p.Mean, d.X); r.Add(("Normal range (95%)", $"{Insight.Fmt(l, 0)}\u2013{Insight.Fmt(u, 0)}%")); }
-            return (r, !p.Limits ? "" : Math.Abs(d.Z) < Insight.Z95 ? "Within the normal range." : (d.Z > 0 != p.LowerBetter ? "Above" : "Below") + " average, outside the normal range.");
+            var r = Middles(s, q => Insight.Fmt((float)q(p.All), 1) + "%").Prepend((p.YName, Insight.Fmt(d.Y, 1) + "%")).Append((p.XName, Insight.Fmt(d.X, p.Limits ? 0 : 1))).ToList();
+            if (p.Limits) { var (l, u) = Insight.LimitsAt(mid, d.X); r.Add(("Normal range (95%)", $"{Insight.Fmt(l, 0)}\u2013{Insight.Fmt(u, 0)}%")); }
+            return (r, !p.Limits ? "" : Math.Abs(d.Z) < Insight.Z95 ? "Within the normal range." : (d.Z > 0 != p.LowerBetter ? "Above" : "Below") + " the median, outside the normal range.");
         });
         float y = h - fs * LineH - (big ? 6 : 2);
         Put(s, full.R, y, p.XName + " \u2192", fs - 0.5f, CMuted, 1);
-        if (p.Limits) { Rect(s, full.X, y + fs * 0.3f, 10, fs * 0.7f, CRange, 0.3f); Put(s, full.X + 14, y, "Normal range", fs - 0.5f, CMuted, -1); }
-        else Put(s, full.X, y, "- - Average " + Insight.Fmt(p.Mean, 0) + "%", fs - 0.5f, CMuted, -1);
+        float kx = full.X, room = full.R - WidthOf(p.XName + " \u2192", fs - 0.5f) - 8;
+        if (p.Limits) { Rect(s, kx, y + fs * 0.3f, 10, fs * 0.7f, CRange, 0.3f); Put(s, kx + 14, y, "Normal range", fs - 0.5f, CMuted, -1); kx += 14 + WidthOf("Normal range", fs - 0.5f) + 8; }
+        Keys(s, kx, y, fs - 0.5f, room, "Median " + Insight.Fmt(mid, big ? 1 : 0) + "%", "Median");
     }
 
     // round figures inside a range, four to seven of them
@@ -315,15 +325,17 @@ internal static class InsightScene
         if (x1 - x0 < 1e-6f) x1 = x0 + 1;
         if (y1 - y0 < 1e-6f) y1 = y0 + 1;
         const float inset = 9f;
+        var full = a;
+        if (s.Opened) a = new Box(a.X, a.Y + TagH, a.W - TagW, a.H - TagH);
         float cf = fs - 0.5f, cap = p.Corners != null ? cf * LineH : 0f;   // corner names keep a line of their own at top and bottom
         float X(float v) { float t = (v - x0) / (x1 - x0); if (p.FlipX) t = 1 - t; return a.X + inset + (a.W - 2 * inset) * t; }
         float Y(float v) { float t = (v - y0) / (y1 - y0); if (p.FlipY) t = 1 - t; return a.B - cap - inset * 0.8f - (a.H - 2 * cap - 1.6f * inset) * t; }
-        float mx = X(p.MeanX), my = Y(p.MeanY);
+        float mx = X((float)p.AllX.Mid), my = Y((float)p.AllY.Mid);
         var o = p.Dots.First(d => d.Own);
         bool right = X(o.X) >= mx, top = Y(o.Y) <= my;
         Rect(s, right ? mx : a.X, top ? a.Y : my, right ? a.R - mx : mx - a.X, top ? my - a.Y : a.B - my, p.Mark, 0.08f);
-        Dash(s, mx, a.Y, mx, a.B, CWhite, 0.35f);
-        Dash(s, a.X, my, a.R, my, CWhite, 0.35f);
+        Upright(s, p.AllX, v => X((float)v), a.Y + cap, a.B - cap, a, fs, cap);      // the corners' names keep clear of them
+        Level(s, p.AllY, v => Y((float)v), a, fs);
         if (p.Corners != null)
             for (int i = 0; i < 4; i++)
             {
@@ -331,10 +343,12 @@ internal static class InsightScene
                 Put(s, r ? a.R - 4 : a.X + 4, t ? a.Y : a.B - cf * LineH, p.Corners[i], cf, mine ? CText : CMuted, r ? 1 : -1, mine);
             }
         Dots(s, p, d => X(d.X), d => Y(d.Y), a, fs, big, d => d.Own ? p.Mark : CMuted, d =>
-            (new List<(string, string)> { (p.YName, Insight.Fmt(d.Y, Insight.Dp(d.Y))), (p.XName, Insight.Fmt(d.X, Insight.Dp(d.X))) }, ""));
+            (Both(s, p).Prepend((p.XName, Insight.Fmt(d.X, Insight.Dp(d.X)))).Prepend((p.YName, Insight.Fmt(d.Y, Insight.Dp(d.Y)))).ToList(), ""));
         float y = h - fs * LineH - (big ? 6 : 2);
-        Put(s, a.X, y, "\u2191 " + p.YName, cf, CMuted, -1);
-        Put(s, a.R, y, p.XName + " \u2192", cf, CMuted, 1);
+        Put(s, full.X, y, "\u2191 " + p.YName, cf, CMuted, -1);
+        Put(s, full.R, y, p.XName + " \u2192", cf, CMuted, 1);
+        float k0 = full.X + WidthOf("\u2191 " + p.YName, cf), k1 = full.R - WidthOf(p.XName + " \u2192", cf), kw = KeysW(s, cf, "Median");
+        if (k1 - k0 >= kw + 16) Keys(s, (k0 + k1 - kw) / 2, y, cf, k1, "Median", "Median");
     }
 
     private static void Dots(Scene s, Insight.Plan p, Func<Insight.Dot, float> fx, Func<Insight.Dot, float> fy, Box a, float fs, bool big,
@@ -401,6 +415,7 @@ internal static class InsightScene
 
     private static void Pairs(Scene s, Insight.Plan p, Box a, float h, float fs, bool big)
     {
+        if (s.Opened && !p.SameScale) a = new Box(a.X, a.Y + TagH, a.W, a.H - TagH);
         float rowMin = big ? 24f : 15.5f;
         int rows = Math.Min(p.Pairs.Count, Math.Max(1, (int)(a.H / rowMin)));
         float rh = Math.Min(a.H / rows, big ? 60f : 36f);
@@ -411,12 +426,10 @@ internal static class InsightScene
         float x0 = a.X + nameW + 5, x1 = a.R - valW - 6;
         float hi = p.SameScale ? Math.Max(1e-6f, p.Pairs.Max(q => Math.Max(q.A, q.B))) * 1.03f : 100f, lo = p.SameScale ? Math.Min(0f, p.Pairs.Min(q => Math.Min(q.A, q.B))) : 0f;
         float X(float v) => x0 + (x1 - x0) * (v - lo) / (hi - lo);
-        // where the players' average stands in each: seldom at the half. The first's line has its dot at the top, the other's its ring at the foot
         if (!p.SameScale)
         {
-            float t0 = a.Y - 2, t1 = a.Y + rh * rows + 2, xa = X(p.AvgA), xb = X(p.AvgB);
-            Dash(s, xa, t0 + 3, xa, t1, CWhite, 0.4f); s.Shapes.Add(new Shape { Op = Op.Circle, X = xa, Y = t0, W = 2.4f, Rgb = CSoft, A = 1f });
-            Dash(s, xb, t0, xb, t1 - 3, CWhite, 0.4f); s.Shapes.Add(new Shape { Op = Op.Ring, X = xb, Y = t1, W = 2.2f, Rgb = CSoft, A = 1f, Width = 1.2f });
+            // on percentiles the median of both is the 50th
+            Upright(s, new Guards.Mids(25, 50, 75, double.NaN), v => X((float)v), a.Y - 2, a.Y + rh * rows + 2, a, fs);
         }
         for (int i = 0; i < rows; i++)
         {
@@ -427,8 +440,8 @@ internal static class InsightScene
             {
                 X = a.X, Y = cy - rh / 2, W = a.W, H = rh, Own = true, Title = q.Name ?? "Ours", Shape = s.Shapes.Count,
                 Rows = p.SameScale
-                    ? new() { (p.AName + " per 90", Insight.Fmt(q.A, 2)), (p.BName + " per 90", Insight.Fmt(q.B, 2)), ("Difference", Insight.Signed(q.A - q.B, 2)) }
-                    : new() { (p.ATip + p.AUnit, $"{Insight.Fmt(q.A, Insight.Dp(q.A))}  \u00b7  {Insight.Ord(q.PctA)} percentile"), (p.BTip + p.BUnit, $"{Insight.Fmt(q.B, Insight.Dp(q.B))}  \u00b7  {Insight.Ord(q.PctB)} percentile"), ("Average", $"{Insight.Fmt(p.MeanY, Insight.Dp(p.MeanY))} and {Insight.Fmt(p.MeanX, Insight.Dp(p.MeanX))}") },
+                    ? new List<(string, string)> { (p.AName + " per 90", Insight.Fmt(q.A, 2)), (p.BName + " per 90", Insight.Fmt(q.B, 2)), ("Difference", Insight.Signed(q.A - q.B, 2)) }.Concat(Both(s, p)).ToList()
+                    : new List<(string, string)> { (p.ATip + p.AUnit, $"{Insight.Fmt(q.A, Insight.Dp(q.A))}  \u00b7  {Insight.Ord(q.PctA)} percentile"), (p.BTip + p.BUnit, $"{Insight.Fmt(q.B, Insight.Dp(q.B))}  \u00b7  {Insight.Ord(q.PctB)} percentile") }.Concat(Both(s, p)).ToList(),
             });
             Rect(s, x0, cy - 1.5f, x1 - x0, 3, CTrack, 1f);
             uint ca = p.SameScale ? (q.A >= q.B ? CGood : CLow) : Band(q.PctA / 100f), cb = p.SameScale ? CSoft : Band(q.PctB / 100f);
@@ -447,6 +460,8 @@ internal static class InsightScene
         string more = rows < p.Pairs.Count ? $"+{p.Pairs.Count - rows} more" : "";
         Put(s, kx + 11, y, p.BName, f, CMuted, -1, false, a.R - kx - 11 - (more == "" ? 0 : WidthOf(more, f) + 6));
         if (more != "") Put(s, a.R, y, more, f, CMuted, 1);
+        float k0 = kx + 11 + WidthOf(p.BName, f) + 10, k1 = a.R - (more == "" ? 0 : WidthOf(more, f) + 6);
+        if (!p.SameScale && k0 + KeysW(s, f, "Median") <= k1) Keys(s, k0, y, f, k1, "Median", "Median");
     }
 
     private static void Strips(Scene s, Insight.Plan p, Box a, float h, float fs, bool big)
@@ -458,16 +473,18 @@ internal static class InsightScene
             Func<Insight.Dot, float> v = k == 0 ? d => d.Y : d => d.X;
             bool flip = k == 0 ? p.FlipY : p.FlipX;
             string name = k == 0 ? p.YName : p.XName;
-            float mean = k == 0 ? p.MeanY : p.MeanX, lo = p.Dots.Min(v), hi = p.Dots.Max(v), y0 = a.Y + rh * k;
+            var all = k == 0 ? p.AllY : p.AllX; float lo = p.Dots.Min(v), hi = p.Dots.Max(v), y0 = a.Y + rh * k;
             if (hi - lo < 1e-6f) hi = lo + 1;
             float X(float q) { float t = (q - lo) / (hi - lo); if (flip) t = 1 - t; return a.X + inset + (a.W - 2 * inset) * t; }
             string said = name + (flip ? " (lower is better)" : "");
             if (flip && WidthOf(said, fs - 0.5f) > a.W - 50) said = name + " \u2193";   // as Key Findings marks it
             Put(s, a.X, y0, said, fs - 0.5f, CMuted, -1, false, a.W - 50);
             Put(s, a.R, y0, Insight.Fmt(v(o), Insight.Dp(v(o))), fs, p.Ink, 1, true);
-            float cy = y0 + fs * LineH + (rh - fs * LineH) / 2f, reach = Math.Max(0, (rh - fs * LineH) / 2f - 5f);
+            string med = "Median " + Insight.Fmt((float)all.Mid, Insight.Dp((float)all.Mid));
+            float after = a.X + WidthOf(said, fs - 0.5f) + 12;
+            if (after + KeysW(s, fs - 0.5f, med) <= a.R - 50) Keys(s, after, y0, fs - 0.5f, a.R - 50, med, med);
+            float tags = s.Opened ? TagH : 0f, cy = y0 + fs * LineH + tags + (rh - fs * LineH - tags) / 2f, reach = Math.Max(0, (rh - fs * LineH - tags) / 2f - 5f);
             Line(s, a.X, cy, a.R, cy, CTrack, 1f, 2);
-            Dash(s, X(mean), cy - 8, X(mean), cy + 8, CWhite, 0.55f);
             var others = p.Dots.Where(d => !d.Own).OrderBy(v).ToList();
             var off = Swarm.Offsets(others.Select(d => X(v(d))).ToList(), reach, X(v(o)));
             for (int i = 0; i <= others.Count; i++)
@@ -475,10 +492,13 @@ internal static class InsightScene
                 var d = i < others.Count ? others[i] : o;
                 float x = X(v(d)), yy = cy + (d.Own ? 0 : off[i]);
                 int rank = 1 + p.Dots.Count(q => flip ? v(q) < v(d) : v(q) > v(d));
-                s.Hits.Add(new Hit { X = x, Y = yy, R = 9f, Own = d.Own, Title = d.Name ?? (d.Own ? "Ours" : "Name not loaded"), Shape = s.Shapes.Count, Rows = { (name, Insight.Fmt(v(d), Insight.Dp(v(d)))), ("Average", Insight.Fmt(mean, Insight.Dp(mean))), ("Rank", $"{Insight.Ord(rank)} of {p.Dots.Count}") } });
+                s.Hits.Add(new Hit { X = x, Y = yy, R = 9f, Own = d.Own, Title = d.Name ?? (d.Own ? "Ours" : "Name not loaded"), Shape = s.Shapes.Count, Rows = Middles(s, q => Insight.Fmt((float)q(all), Insight.Dp((float)q(all)))).Prepend((name, Insight.Fmt(v(d), Insight.Dp(v(d))))).Append(("Rank", $"{Insight.Ord(rank)} of {p.Dots.Count}")).ToList() });
                 s.Shapes.Add(new Shape { Op = Op.Circle, X = x, Y = yy, W = d.Own ? 5.2f : 3.6f, Rgb = d.Own ? p.Mark : CMuted, A = d.Own ? 1f : 0.75f });
                 if (d.Own) s.Shapes.Add(new Shape { Op = Op.Ring, X = x, Y = yy, W = 6.7f, Rgb = CWhite, A = 1f, Width = 1.3f });
             }
+            // over the dots: among many it would be lost under them
+            float tall = Math.Min(Math.Max(10f, off.Length == 0 ? 0f : off.Max(q => Math.Abs(q)) + 6f), reach + 4f);
+            Upright(s, all, q => X((float)q), cy - tall, cy + tall, new Box(a.X, cy - tall, a.W, 2 * tall), fs);
         }
     }
 
@@ -486,7 +506,66 @@ internal static class InsightScene
 
     private static void Rect(Scene s, float x, float y, float w, float h, uint c, float a) => s.Shapes.Add(new Shape { Op = Op.Rect, X = x, Y = y, W = w, H = h, Rgb = c, A = a });
     private static void Line(Scene s, float x0, float y0, float x1, float y1, uint c, float a, float w) => s.Shapes.Add(new Shape { Op = Op.Line, X = x0, Y = y0, W = x1, H = y1, Rgb = c, A = a, Width = w });
-    private static void Dash(Scene s, float x0, float y0, float x1, float y1, uint c, float a) => s.Shapes.Add(new Shape { Op = Op.Dash, X = x0, Y = y0, W = x1, H = y1, Rgb = c, A = a, Width = 1 });
+    private static void Dotted(Scene s, float x0, float y0, float x1, float y1, bool faint) => s.Shapes.Add(new Shape { Op = Op.Dots, X = x0, Y = y0, W = x1, H = y1, Rgb = CWhite, A = faint ? 0.5f : 0.95f, Width = faint ? 1.8f : 2.2f });
+
+    // The median across a graph as a dotted line, and in an opened graph the 25% and 75% beside it, fainter, each named at its end
+    private const float TagH = 18f, TagW = 36f;
+    private static void Upright(Scene s, Guards.Mids m, Func<double, float> x, float y0, float y1, Box a, float fs, float tags = 0f)      // tags: how far above the lines their names stand
+    {
+        if (s.Opened) { Dotted(s, x(m.Low), y0, x(m.Low), y1, true); Dotted(s, x(m.High), y0, x(m.High), y1, true); }
+        Dotted(s, x(m.Mid), y0, x(m.Mid), y1, false);
+        if (!s.Opened) return;
+        float f = fs - 1.5f, half = WidthOf("75%", f) / 2;
+        foreach (var (at, t) in Apart(new[] { (x(m.Low), "25%"), (x(m.Mid), "50%"), (x(m.High), "75%") }, 2 * half + 7, a.X + half, a.R - half))
+            Put(s, at, y0 - tags - f * LineH - 1, t, f, t == "50%" ? CText : CMuted, 0);
+    }
+    private static void Level(Scene s, Guards.Mids m, Func<double, float> y, Box a, float fs)
+    {
+        if (s.Opened) { Dotted(s, a.X, y(m.Low), a.R, y(m.Low), true); Dotted(s, a.X, y(m.High), a.R, y(m.High), true); }
+        Dotted(s, a.X, y(m.Mid), a.R, y(m.Mid), false);
+        if (!s.Opened) return;
+        float f = fs - 1.5f, half = f * LineH / 2;
+        foreach (var (at, t) in Apart(new[] { (y(m.Low), "25%"), (y(m.Mid), "50%"), (y(m.High), "75%") }, 2 * half, a.Y + half, a.B - half))
+            Put(s, a.R + 6, at - half, t, f, t == "50%" ? CText : CMuted, -1);
+    }
+    // Labels moved apart just enough not to touch; the median's stays with its line where it can
+    private static IEnumerable<(float At, string T)> Apart((float At, string T)[] l, float gap, float lo, float hi)
+    {
+        Array.Sort(l, (p, q) => p.At != q.At ? p.At.CompareTo(q.At) : string.CompareOrdinal(p.T, q.T));
+        l[1].At = Math.Clamp(l[1].At, lo + gap, Math.Max(lo + gap, hi - gap));
+        l[0].At = Math.Clamp(l[0].At, lo, Math.Max(lo, l[1].At - gap)); l[2].At = Math.Clamp(l[2].At, l[1].At + gap, Math.Max(l[1].At + gap, hi));
+        return l;
+    }
+
+    // The key of those lines: a sample and its name
+    private const float Sample = 22f; private const string Quarters = "25% and 75%";
+    private static float KeysW(Scene s, float f, string median) => Sample + WidthOf(median, f) + (s.Opened ? 10 + Sample + WidthOf(Quarters, f) : 0);
+    private static void Keys(Scene s, float x, float y, float f, float end, string median, string brief)
+    {
+        if (x + KeysW(s, f, median) > end) median = brief;
+        if (x + Sample + WidthOf(median, f) > end) return;
+        float my = y + f * LineH / 2;
+        Dotted(s, x, my, x + Sample - 5, my, false); Put(s, x + Sample, y, median, f, CMuted, -1);
+        x += Sample + WidthOf(median, f) + 10;
+        if (!s.Opened || x + Sample + WidthOf(Quarters, f) > end) return;
+        Dotted(s, x, my, x + Sample - 5, my, true); Put(s, x + Sample, y, Quarters, f, CMuted, -1);
+    }
+    // under columns, in the middle: the median's figure, and what the columns start from where that isn't nought
+    private static void Foot(Scene s, Insight.Plan p, Box a, float y, float f, float room)
+    {
+        string median = "Median " + Fig(p, (float)p.All.Mid), from = p.Base > 0 ? p.BaseName : "";
+        float w = KeysW(s, f, median), fw = from == "" ? 0 : WidthOf(from, f) + 12;
+        if (w + fw > room) { from = ""; fw = 0; }
+        float x = a.X + (a.W - w - fw) / 2;
+        if (from != "") Put(s, x, y, from, f, CMuted, -1);
+        Keys(s, x + fw, y, f, a.X + a.W, median, "Median");
+    }
+    // two measures in one row each: "the first and the second"
+    private static List<(string L, string V)> Both(Scene s, Insight.Plan p)
+    {
+        string F(double v) => Insight.Fmt((float)v, Insight.Dp((float)v));
+        return Middles(s, q => $"{F(q(p.AllY))} and {F(q(p.AllX))}");
+    }
     private static void Put(Scene s, float x, float y, string t, float size, uint c, int align, bool bold = false, float max = float.PositiveInfinity) =>
         s.Texts.Add(new Txt { X = x, Y = y, S = t ?? "", Size = size, Rgb = c, Align = align, Bold = bold, Max = max });
 

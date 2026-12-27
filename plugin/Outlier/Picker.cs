@@ -225,6 +225,15 @@ internal static class Picker
         p.Next = 0f;
     }
 
+    // The player whose page it is isn't in the graphs FM handed over: they may be another kind's than those on FM's own list for them, which is
+    // read at once then. True: it is still being read.
+    internal static bool Astray()
+    {
+        if (!ByTab.TryGetValue(Man, out var p) || p.Failed || p.NoCopy || p.Boxes != null) return false;
+        p.Read = p.Ask = p.Due = p.Now = true;
+        return true;
+    }
+
     private static void Show(P p, bool on)
     {
         p.BandShown = on;
@@ -1052,7 +1061,8 @@ internal static class Picker
             {
                 // the names say what kind of player it is, also where the page has too few graphs to tell
                 bool other = HubPicks.Kind(groups.SelectMany(g => g.Items));
-                if (!HubPicks.Started(Man)) HubPicks.Listed(Man, TileRows.Titles(Man));
+                if (other) HubPicks.Likewise(TileRows.Titles(Man), groups);
+                else if (!HubPicks.Started(Man)) HubPicks.Listed(Man, TileRows.Titles(Man));
                 if (other) TileRows.Picked(Man);
             }
             if (HubPicks.Learn(p.Tab, groups)) Note($"{p.Tab}: FM's list is another than the one kept: {groups.Sum(g => g.Items.Count)} graphs in {groups.Count} groups");

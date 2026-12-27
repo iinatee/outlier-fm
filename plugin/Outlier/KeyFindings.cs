@@ -70,7 +70,7 @@ internal static class KeyFindings
         public string Name, Short;
         public bool Neg;
         public float Subj, Comp, Min, Max;
-        // 0.7.84: League = Comp, Min and Max are the clubs' own (their average, worst and best: ClubScale, or
+        // 0.7.84: League = Comp, Min and Max are the clubs' own (their median, worst and best: ClubScale, or
         // a scatter's own dots) and Rank of N is ours among them. Otherwise they are FM's chart figures: its comparison
         // figure and its chart scale, which is not the league's best and worst (0.7.83 run: shots "League best 15.9" with
         // ours at 25.5).
@@ -82,16 +82,19 @@ internal static class KeyFindings
         // 0.7.84 (review): FM's record gave no chart range, so Min and Max are Outlier's stand-in (0 to a quarter above
         // the larger of the value and the average): never called FM's chart range
         public bool OwnScale;
-        public bool OwnAvg;   // the same for the average: FM gave none, so Comp is the value itself (no "FM's average")
+        public bool OwnAvg;   // the same for what it is compared with: FM gave none, so Comp is the value itself
+        // Whose figures these are among: their median (then Comp is it, drawn as a dotted line), mean and quarters. Null: FM's range, for which FM says a
+        // mean alone (Comp): it is said, never drawn as if it were the median
+        public Guards.Mids? All;
         // One player's figure on Outlier's scale (PeerScaleRule): its percentile among the players of the position in the league.
         // Peers says who they are; Pct null with Peers: too few of them have it, so it has no slice
         public int? Pct;
         public string Peers;
-        public float MeanAt = float.NaN;    // where the average of those players stands on that scale, 0 to 1
-        public bool Better => Neg ? Subj < Comp : Subj > Comp;      // than the average
+        public bool Better => Neg ? Subj < Comp : Subj > Comp;      // than the median
         public bool Unranked => Peers != null && Pct == null;
         public float T => Peers != null ? (Pct ?? 0) / 100f : Scale(Subj);
-        public float TC => Peers != null ? MeanAt : Scale(Comp);
+        public float TC => Peers != null ? 0.5f : Scale(Comp);
+        public (float Low, float High) Quarters => Peers != null ? (0.25f, 0.75f) : All is { } a ? (Scale((float)a.Low), Scale((float)a.High)) : (float.NaN, float.NaN);
         private float Scale(float v)
         {
             float lo = Min, hi = Max;
@@ -711,10 +714,10 @@ internal static class KeyFindings
             var s = stats[i]; var of = PeerScaleRule.For(s.Short, s.Name);
             s.Peers = $"{Guards.Group(pos)} in {(pool.League == "" ? "the league" : pool.League)} with {League.MinMinutes}+ minutes{(of?.Few == true ? $" and {PeerScaleRule.MinPenalties} or more penalties faced" : "")}";
             s.Pct = on[i]?.Pct; s.Neg = of?.Low ?? s.Neg;
-            // ours for FM's, so that the figure, its percentile and the average are of the same games
+            // ours for FM's, so that the figure, its percentile and the median are of the same games
             float own = of == null ? float.NaN : PeerScaleRule.Print(s.Short, of.Get(values));
             if (!float.IsNaN(own) && !float.IsInfinity(own)) s.Subj = own;
-            s.OwnAvg = on[i] == null; s.Comp = s.OwnAvg ? s.Subj : PeerScaleRule.Print(s.Short, on[i].Value.Mean); s.MeanAt = on[i]?.MeanAt ?? float.NaN;
+            s.OwnAvg = on[i] == null; s.All = on[i]?.All.With(v => PeerScaleRule.Print(s.Short, (float)v)); s.Comp = s.All is { } all ? (float)all.Mid : s.Subj;
             if (!s.OwnAvg && of != null) s.Peers += of.League ? ", league games" : ", all competitions";
         }
         return stats;
@@ -970,7 +973,7 @@ internal static class KeyFindings
         // says its own scale under its caption
         var shownStats = new[] { m.Attacking, m.Defending }.Where(f => f?.Stats != null).SelectMany(f => f.Stats);
         Lbl(legend, KeyFor(shownStats), 12, Soft).style.marginRight = 4;
-        LegendLine(legend, "Average");
+        if (shownStats.Any(s => s.All != null)) { DotKey(legend, 18f); Lbl(legend, "Median", 12, Soft); }
         Lbl(legend, "\u2193 lower is better", 12, Soft).style.marginLeft = 18;
     }
 
@@ -1086,8 +1089,8 @@ internal static class KeyFindings
             // the bars have no tips (their values are printed), so they say what they show instead (Outlier's own range where FM gave none, OwnScaleNote)
             string range = m.Others.Any(f => f.Stats.Any(x => x.OwnScale)) ? "FM's own chart range (Outlier's where FM gave none)" : "FM's own chart range";
             var players = m.Others.Where(f => f.Scatter == null).ToList(); bool ranked = players.Count > 0 && players.All(f => f.Who != "");
-            string findCap = ranked ? $"Percentile among the league's players in the same position; the white {(FindingsAsPizza ? "line" : "tick")} is the average. The figures are those of the squad table below"
-                : !FindingsAsPizza ? $"Each bar runs along {range}; the white tick is the average" : "Hover a slice for its value, average and range";
+            string findCap = ranked ? $"Percentile among the league's players in the same position; the dotted line is the median. The figures are those of the squad table below"
+                : !FindingsAsPizza ? $"Each bar runs along {range}" : "Hover a slice for its value, median, mean and range";
             Lbl(capRow, findCap, 12, Muted).style.marginLeft = 14;
             var sw = Row(bar);
             sw.style.alignItems = Align.Center;
@@ -1116,7 +1119,7 @@ internal static class KeyFindings
                 var plan = src == null ? null : InsightPlot.PlanNow(src);
                 if (src != null) src.Named = true;
                 if (i % perRow > 0) Divider(row2, KfFit.Gap);
-                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Called != "" ? f.Called : Heading(f), plan != null ? plan.Chip : f.Waits ? "" : f.Chip.Replace(" than average", ""));
+                var p = Panel(row2, f.Title.Replace(" - ", " \u00b7 ").ToUpperInvariant(), plan != null ? plan.Heading : f.Called != "" ? f.Called : Heading(f), plan != null ? plan.Chip : f.Waits ? "" : f.Chip.Replace(" than average", "").Replace(" than the median", ""));
                 var body = new VisualElement();
                 body.style.flexGrow = 1;
                 body.style.marginTop = 8;
@@ -1763,7 +1766,8 @@ internal static class KeyFindings
         head.style.paddingLeft = 10; head.style.paddingRight = 10;
         var h1 = ColLbl(head, title); h1.style.flexGrow = 1;
         var h2 = Lbl(head, "Value", 11, Muted); h2.style.width = cols.V; h2.style.unityTextAlign = TextAnchor.MiddleRight;
-        var h3 = Lbl(head, "Average", 11, Muted); h3.style.width = cols.A; h3.style.unityTextAlign = TextAnchor.MiddleRight;
+        bool mids = stats.Any(s => s.All != null);
+        var h3 = Lbl(head, mids ? "Median" : "Mean", 11, Muted); h3.style.width = cols.A; h3.style.unityTextAlign = TextAnchor.MiddleRight;
         var h4 = new VisualElement(); h4.style.width = cols.D; head.Add(h4);
         foreach (var s in stats)
         {
@@ -1776,7 +1780,7 @@ internal static class KeyFindings
             var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
             // Nathan 21:19: values in their band colour.
             var v = Lbl(r, Num(s.Subj), 13.5f, Charts.Band(s.T), true); v.style.width = cols.V; v.style.unityTextAlign = TextAnchor.MiddleRight;
-            var a = Lbl(r, AvgText(s), 13, Muted); a.style.width = cols.A; a.style.unityTextAlign = TextAnchor.MiddleRight;
+            var a = Lbl(r, CompText(s, mids), 13, Muted); a.style.width = cols.A; a.style.unityTextAlign = TextAnchor.MiddleRight;
             var dc = new VisualElement(); dc.style.width = cols.D; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
             var dot = new VisualElement(); dot.style.width = 8; dot.style.height = 8; Radius(dot, 4);
             float d = s.T - s.TC;
@@ -1788,7 +1792,7 @@ internal static class KeyFindings
 
     internal static bool FindingsAsPizza = true;
 
-    // One finding as a pizza: slice = place in its range (band colour), white arc = the average (Stat.League says whose),
+    // One finding as a pizza: slice = place in its range (band colour), dotted line = the median (Stat.League says whose),
     // value and short name at each slice; the hover tip has the rest.
     private static void FindingPizza(VisualElement body, List<Stat> stats, float panel)
     {
@@ -1838,12 +1842,16 @@ internal static class KeyFindings
             fill.style.backgroundColor = Charts.Band(s.T);
             Radius(fill, 2);
             if (!s.Unranked) bar.Add(fill);
-            var tick = new VisualElement();
-            tick.style.position = Position.Absolute;
-            tick.style.left = new StyleLength(new Length(s.TC * 100f, LengthUnit.Percent));
-            tick.style.top = -3; tick.style.bottom = -3; tick.style.width = 2;
-            tick.style.backgroundColor = Text;
-            if (!s.OwnAvg) bar.Add(tick);   // third review: no average, no tick (it sat on the value)
+            if (s.All != null)
+                for (int k = 0; k < 4; k++)
+                {
+                    var tick = new VisualElement();
+                    tick.style.position = Position.Absolute;
+                    tick.style.left = new StyleLength(new Length(s.TC * 100f, LengthUnit.Percent));
+                    tick.style.top = -3f + k * 3.4f; tick.style.height = 2; tick.style.width = 2;
+                    tick.style.backgroundColor = Text;
+                    bar.Add(tick);
+                }
             var v = Lbl(r, Num(s.Subj), 13, s.Unranked ? Text : Charts.Band(s.T), true);
             v.style.width = 52;
             v.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -1888,9 +1896,8 @@ internal static class KeyFindings
         var tint = TintOf(sc);
         OursDots.Add((KeyDot(key, tint.Mark, "Ours"), sc));
         KeyDot(key, Dot, "Others in the league");
-        var dl = new VisualElement(); dl.style.width = 14; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.45f); dl.style.marginLeft = 10; dl.style.marginRight = 5;
-        key.Add(dl);
-        Lbl(key, "Average", 11, Muted);
+        DotKey(key, 10f);
+        Lbl(key, "Median", 11, Muted);
         if (!string.IsNullOrEmpty(sc.XLabel)) Lbl(foot, sc.XLabel + " \u2192", 11, Muted);
         if (f != null && !string.IsNullOrEmpty(f.Summary))
         {
@@ -1900,7 +1907,7 @@ internal static class KeyFindings
         }
     }
 
-    // The interactive plot itself (dots, average lines, hover tip per dot, ours named): Key Findings panels and the
+    // The interactive plot itself (dots, median lines, hover tip per dot, ours named): Key Findings panels and the
     // Data Hub's Team / Player Analytics tiles (Projection.cs, Nathan 14 Dec 19:30). tipScope: an ancestor the mouse
     // may be over (FM's tile lets the mouse through to its own layers) and still count as over the plot.
     internal static void ScatterPlot(VisualElement plot, Scatter sc, VisualElement tipScope)
@@ -1911,16 +1918,15 @@ internal static class KeyFindings
         float fx(float x) => xhi - xlo > 1e-6f ? (x - xlo) / (xhi - xlo) : 0.5f;
         float fy(float y) => yhi - ylo > 1e-6f ? (y - ylo) / (yhi - ylo) : 0.5f;
         var points = sc.Points.Select(p => (P: new Vector2(fx(p.V.x), fy(p.V.y)), Pt: p)).ToList();
-        float mx = fx(sc.XM), my = fy(sc.YM);
+        var (ax, ay) = (Guards.Middle(sc.Points.Select(p => p.V.x)), Guards.Middle(sc.Points.Select(p => p.V.y)));
+        float mx = fx((float)(ax?.Mid ?? sc.XM)), my = fy((float)(ay?.Mid ?? sc.YM));
         int hot = -1;
         Vector2 At(Rect r, Vector2 v) => ScatterAt(r, v);
         Paint(plot, (p, r) =>
         {
-            p.strokeColor = new Color(1, 1, 1, 0.35f);
-            p.lineWidth = 1;
             var m = ScatterAt(r, new Vector2(mx, my));
-            Dashed(p, new Vector2(m.x, r.y), new Vector2(m.x, r.yMax));
-            Dashed(p, new Vector2(r.x, m.y), new Vector2(r.xMax, m.y));
+            Dotted(p, new Vector2(m.x, r.y), new Vector2(m.x, r.yMax), MedianInk);
+            Dotted(p, new Vector2(r.x, m.y), new Vector2(r.xMax, m.y), MedianInk);
             for (int pass = 0; pass < 2; pass++)
                 for (int i = 0; i < points.Count; i++)
                 {
@@ -1973,6 +1979,7 @@ internal static class KeyFindings
             float cx = sw * px[best], cy = sh * (1f - py[best]);
             int same = -1;
             for (int i = 0; i < px.Length; i++) { float dx = sw * px[i] - cx, dy = sh * (1f - py[i]) - cy; if (dx * dx + dy * dy < 9f) same++; }
+            if (ax is { } mx && ay is { } my) info.Row("Median", $"{Num((float)my.Mid)} and {Num((float)mx.Mid)}").Row("Mean", $"{Num((float)my.Mean)} and {Num((float)mx.Mean)}");
             info.Note = $"Percentiles among the {points.Count} on this chart" + (same > 0 ? $"; {same} more on the same spot." : ".");
             return info;
         });
@@ -2129,14 +2136,14 @@ internal static class KeyFindings
     }
 
     // A pizza drawn in an element of known size, with FM-free labels around it.
-    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, bool tables = false)
+    internal static void PizzaWithLabels(VisualElement canvas, List<Stat> stats, Vector2 c, float R, float labelW, float vSize, float nSize, float aSize, List<object> keep = null, Rect? bounds = null, VisualElement tipScope = null, bool[] wrap = null, string who = null, Glow glow = null, bool tables = false, bool quarters = false)      // quarters: opened large, so with the 25% and 75% lines
     {
         int n = stats.Count;
         float step = 360f / n, r0 = Mathf.Max(5f, R * 0.07f), gap = R > 100 ? 0.6f : 1.2f;
         var ts = stats.Select(s => s.T).ToArray();
         var tcs = stats.Select(s => s.TC).ToArray();
         var none = stats.Select(s => s.Unranked).ToArray();
-        var noAvg = stats.Select(s => s.OwnAvg).ToArray();   // third review: no average: no arc (it sat on the value)
+        var hasMid = stats.Select(s => s.All != null).ToArray(); var quarter = stats.Select(s => s.Quarters).ToArray();
         Paint(canvas, (p, rect) =>
         {
             WheelGround.Draw(new ClubView.Pen(p), c.x, c.y, R, n, 0f, r0);
@@ -2145,12 +2152,11 @@ internal static class KeyFindings
                 float a0 = -90 + i * step + gap, a1 = -90 + (i + 1) * step - gap;
                 if (none[i]) continue;      // no percentile: no slice, not a red one
                 Sector(p, c, r0, r0 + (R - r0) * Mathf.Max(ts[i], 0.03f), a0, a1, Charts.Band(ts[i]));
-                if (noAvg[i]) continue;
-                p.strokeColor = new Color(1, 1, 1, 0.92f);
-                p.lineWidth = R > 100 ? 2f : 1.5f;
-                p.BeginPath();
-                p.Arc(c, r0 + (R - r0) * tcs[i], Angle.Degrees(a0), Angle.Degrees(a1));
-                p.Stroke();
+                if (!hasMid[i]) continue;
+                DottedArc(p, c, r0 + (R - r0) * tcs[i], a0, a1, MedianInk);
+                if (!quarters) continue;
+                DottedArc(p, c, r0 + (R - r0) * quarter[i].Low, a0, a1, QuarterInk, 1.7f);
+                DottedArc(p, c, r0 + (R - r0) * quarter[i].High, a0, a1, QuarterInk, 1.7f);
             }
             p.strokeColor = new Color(1, 1, 1, 0.45f);
             p.lineWidth = R > 100 ? 2f : 1.5f;
@@ -2175,7 +2181,7 @@ internal static class KeyFindings
         {
             int i = pie.At(lp.x, lp.y);
             if (i < 0) return null;
-            var info = StatTip(stats[i], who); info.Place = place;
+            var info = StatTip(stats[i], who, quarters); info.Place = place;
             return glow.Of(info, pie.Keys[i]);
         });
 
@@ -2231,7 +2237,7 @@ internal static class KeyFindings
             var name = Lbl(block, namesOnly ? Nice(s).Replace(" / 90", "") : Nice(s), nSize, Soft); name.style.unityTextAlign = ta;
             glow.Words(pie.Keys[i], name, Soft, Hex(Olr.White), canvas);
             if (namesOnly) continue;
-            if (aSize > 0 && !s.OwnAvg) Lbl(block, "average " + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
+            if (aSize > 0 && !s.OwnAvg) Lbl(block, (s.All != null ? "median " : "mean ") + Num(s.Comp), aSize, Muted).style.unityTextAlign = ta;
         }
     }
 
@@ -2240,7 +2246,7 @@ internal static class KeyFindings
     internal const string ScoreNote = "Score: 0 = league's worst club, 100 = best.";
     // FM's pizza holds our value, FM's comparison figure and FM's chart scale, which is not the league's range: every slice of it runs along that, ours and a player's
     internal const string FmChartNote = "Score: 0 to 100 across FM's chart range for this measure.";
-    internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the average.";
+    internal const string OwnScaleNote = "FM gives no range for this measure: the score places the value between 0 and a quarter above the larger of the value and the mean.";
     // the keys above the scores (Key Findings' header, a tile view's profile); the "FM" mark is RangeText's
     // a view whose scores are all on FM's own chart range (any pizza of FM's)
     internal const string FmChartKey = "Score (0 to 100 across FM's own chart range)";
@@ -2255,7 +2261,7 @@ internal static class KeyFindings
     {
         var list = stats?.Where(x => x != null).ToList();
         if (list == null || list.Count == 0) return FmChartKey;
-        if (list.Find(x => x.Peers != null) is { } peer) return "Percentile among " + peer.Peers.Split(" and ")[0].Split(", ")[0] + ". The white arc is their average.";
+        if (list.Find(x => x.Peers != null) is { } peer) return "Percentile among " + peer.Peers.Split(" and ")[0].Split(", ")[0] + ". The dotted line is their median.";
         if (list.All(x => x.League)) return LeagueKey;
         bool own = list.Any(x => x.OwnScale), fm = list.Any(x => !x.OwnScale);
         return own ? (fm ? MixedKey : OwnKey) : FmChartKey;
@@ -2265,16 +2271,20 @@ internal static class KeyFindings
     internal static string Explainer(List<Stat> stats)
     {
         if (stats == null || stats.Count == 0) return "";
-        if (stats.All(x => x.League)) return "Each slice runs from the league's worst club (0) to its best (100). The white arc is the average.";
-        int arcs = stats.Count(x => !x.OwnAvg);
+        if (stats.All(x => x.League)) return "Each slice runs from the league's worst club (0) to its best (100). The dotted line is the median.";
         var sb = new StringBuilder(stats.Any(x => !x.OwnScale) ? "Slices run along FM's own chart range, flipped where lower is better." : "Slices are flipped where lower is better.");
-        if (stats.Any(x => x.OwnScale)) sb.Append(" Where FM gave no range, a slice runs from 0 to a quarter above the larger of the value and its average.");
-        if (arcs > 0) sb.Append(" The white arc is the average").Append(arcs < stats.Count ? " (none where FM gave none)." : ".");
+        if (stats.Any(x => x.OwnScale)) sb.Append(" Where FM gave no range, a slice runs from 0 to a quarter above the larger of the value and the mean.");
         return sb.ToString();
     }
 
-    // The average a measure is scored against (tables).
-    internal static string AvgText(Stat s) => s.OwnAvg && !s.League ? "-" : Num(s.Comp);
+    // What a measure is scored against (tables): the median, or on FM's range FM's mean. mids: the column is the medians'
+    internal static string CompText(Stat s, bool mids) => s.OwnAvg || mids != (s.All != null) ? "-" : Num(s.Comp);
+    // Median and mean under the mouse, and the quarters where they are drawn
+    private static void Middles(Tip.Info i, Stat s, bool quarters)
+    {
+        if (s.All is { } a) { i.Row("Median", Num((float)a.Mid)).Row("Mean", Num((float)a.Mean)); if (quarters) i.Row("25% and 75%", $"{Num((float)a.Low)} and {Num((float)a.High)}"); }
+        else if (!s.OwnAvg) i.Row("Mean", Num(s.Comp));
+    }
     internal static string RangeText(Stat s)
     {
         if (s.OwnScale) return "-";   // no range from FM (the tip says what the score used)
@@ -2282,12 +2292,12 @@ internal static class KeyFindings
         return (s.League ? "" : "FM ") + $"{Num(lo)} \u2013 {Num(hi)}";
     }
 
-    // What the hover tip shows for one measure: the value, the average and range it is scored against, and the score.
+    // What the hover tip shows for one measure: the value, the median, mean and range it is scored against, and the score.
     // who: the first row's label when the pizza isn't our team's ("Value" for a player's, "Ours" for a group of our
     // players); null for our team's, named after the team.
-    internal static Tip.Info StatTip(Stat s, string who = null)
+    internal static Tip.Info StatTip(Stat s, string who = null, bool quarters = false)
     {
-        // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the average, the league's
+        // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the median and mean, the league's
         // best and worst, then the score that places ours between them. 0.7.84: the league's only when they are the
         // clubs' own (Stat.League, with our rank); otherwise named as FM's.
         string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
@@ -2295,7 +2305,7 @@ internal static class KeyFindings
         {
             var ink = s.Unranked ? Text : Charts.Band(s.T);
             var one = new Tip.Info { Title = full, Accent = s.Unranked ? Hex(Olr.Edge) : ink }.Row("Value", Num(s.Subj), ink).Row("Percentile", s.Pct is { } at ? Tip.Ord(at) + " percentile" : "-", ink);
-            if (!s.OwnAvg) one.Row("Average", Num(s.Comp));
+            Middles(one, s, quarters);
             one.Note = (s.Unranked ? "Too few of the " + s.Peers + " have this figure." : "Against " + s.Peers + ".") + (s.Neg ? " Lower is better here." : "");
             return one;
         }
@@ -2305,13 +2315,13 @@ internal static class KeyFindings
         float lo = Mathf.Min(s.Min, s.Max), hi = Mathf.Max(s.Min, s.Max);
         if (s.League)
         {
-            info.Row("Average", Num(s.Comp));
+            Middles(info, s, quarters);
             if (range) info.Row("League best", Num(s.Neg ? lo : hi)).Row("League worst", Num(s.Neg ? hi : lo));
             Place();
         }
         else
         {
-            if (!s.OwnAvg) info.Row("Average", Num(s.Comp));
+            Middles(info, s, quarters);
             if (range && !s.OwnScale) info.Row("FM's chart range", $"{Num(lo)} \u2013 {Num(hi)}");
             Place();
         }
@@ -2668,13 +2678,19 @@ internal static class KeyFindings
         return chip;
     }
 
-    private static void LegendLine(VisualElement parent, string text)
+    // A sample of the dotted median line for a graph's key; faint: of the 25% and 75% lines
+    internal static void DotKey(VisualElement parent, float left, bool faint = false)
     {
-        var ln = new VisualElement();
-        ln.style.width = 16; ln.style.height = 2; ln.style.marginLeft = 18; ln.style.marginRight = 7;
-        ln.style.backgroundColor = Text;
+        var ln = new VisualElement { pickingMode = PickingMode.Ignore };
+        ln.style.width = 18; ln.style.height = 2.4f; ln.style.marginLeft = left; ln.style.marginRight = 7; ln.style.flexShrink = 0;
+        ln.style.flexDirection = FlexDirection.Row; ln.style.justifyContent = Justify.SpaceBetween;
+        for (int i = 0; i < 4; i++)
+        {
+            var d = new VisualElement { pickingMode = PickingMode.Ignore };
+            d.style.width = 2.4f; d.style.height = 2.4f; d.style.backgroundColor = faint ? QuarterInk : MedianInk; Radius(d, 1.2f);
+            ln.Add(d);
+        }
         parent.Add(ln);
-        Lbl(parent, text, 12, Soft);
     }
 
     // Painter2D drawing on an element; the delegate is kept alive with the screen.
@@ -2701,6 +2717,32 @@ internal static class KeyFindings
         p.Arc(c, r1, Angle.Degrees(a1), Angle.Degrees(a0), ArcDirection.CounterClockwise);
         p.ClosePath();
         p.Fill();
+    }
+
+    // The median's line on every graph, and the fainter 25% and 75% of an opened one: round dots, all in one path and one fill
+    internal static readonly Color MedianInk = new(1f, 1f, 1f, 0.95f), QuarterInk = new(1f, 1f, 1f, 0.55f);
+    internal static void Dotted(Painter2D p, Vector2 a, Vector2 b, Color ink, float size = 2.2f, float gap = 5f)
+    {
+        float len = Vector2.Distance(a, b); if (!(len >= 1f)) return;
+        int n = Mathf.Max(2, Mathf.RoundToInt(len / gap));
+        p.fillColor = ink; p.BeginPath();
+        for (int i = 0; i < n; i++) Spot(p, Vector2.Lerp(a, b, (i + 0.5f) / n), size / 2f);
+        p.Fill();
+    }
+    internal static void DottedArc(Painter2D p, Vector2 c, float r, float from, float to, Color ink, float size = 2.2f, float gap = 5f)
+    {
+        if (!(r > 1f)) return;
+        int n = Mathf.Max(1, Mathf.RoundToInt(r * (to - from) * Mathf.Deg2Rad / gap));
+        p.fillColor = ink; p.BeginPath();
+        for (int i = 0; i < n; i++) { float a = (from + (to - from) * (i + 0.5f) / n) * Mathf.Deg2Rad; Spot(p, new Vector2(c.x + r * Mathf.Cos(a), c.y + r * Mathf.Sin(a)), size / 2f); }
+        p.Fill();
+    }
+    // a dot of two units: eight corners are round enough
+    private static void Spot(Painter2D p, Vector2 c, float r)
+    {
+        float k = r * 0.414f;
+        p.MoveTo(new Vector2(c.x - k, c.y - r)); p.LineTo(new Vector2(c.x + k, c.y - r)); p.LineTo(new Vector2(c.x + r, c.y - k)); p.LineTo(new Vector2(c.x + r, c.y + k));
+        p.LineTo(new Vector2(c.x + k, c.y + r)); p.LineTo(new Vector2(c.x - k, c.y + r)); p.LineTo(new Vector2(c.x - r, c.y + k)); p.LineTo(new Vector2(c.x - r, c.y - k)); p.ClosePath();
     }
 
     internal static void Dashed(Painter2D p, Vector2 a, Vector2 b)

@@ -49,9 +49,9 @@ internal sealed class PeerPool
     // A measure's figures, lowest first. Null: the position wasn't read.
     public float[] Spread(string pos, int measure) => _by.TryGetValue(pos, out var d) && measure >= 0 && measure < d.Length ? d[measure] : null;
 
-    // The average of a measure's figures, and where it stands among their percentiles (0 to 1). NaN: too few for a percentile
-    public float Average(string pos, int measure) => Spread(pos, measure) is { } a && a.Length >= Guards.TooFewPeers ? Guards.Mean(a) : float.NaN;
-    public float AverageAt(string pos, int measure, bool lowerIsBetter) => Spread(pos, measure) is { } a && a.Length >= Guards.TooFewPeers ? Guards.MeanAt(a, lowerIsBetter) : float.NaN;
+    // The median and the mean of a measure's figures (null: too few for a percentile), and where the median stands among the percentiles: half-way
+    public Guards.Mids? Middle(string pos, int measure) => Spread(pos, measure) is { } a && a.Length >= Guards.TooFewPeers ? Guards.Middle(a) : null;
+    public float MedianAt(string pos, int measure) => Spread(pos, measure) is { } a && a.Length >= Guards.TooFewPeers ? 0.5f : float.NaN;
 
     // A figure FM gave no number for has no percentile, nor has one with under five others to stand among.
     public int? Pct(string pos, int measure, float v, bool lowerIsBetter)

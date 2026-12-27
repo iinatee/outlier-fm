@@ -18,13 +18,23 @@ internal static class ManRule
         return at.Count == 1 ? at[0] : -1;
     }
 
+    internal enum Dot { Wait, One, Nobody }
+
+    // What a graph marks. at: Find's answer; named: the player's name and that of every dot are known; reading: FM is asked for its list of this
+    // player's graphs, which can be another kind's than the first ones it hands over (0.43.0: a defensive midfielder opened on the
+    // midfielders' graphs without being in them, and FM's list had the defenders'); waited: seconds. Never the whole club: that reads as if
+    // they were all this player.
+    internal static Dot Mark(int at, bool named, bool reading, float waited) =>
+        at >= 0 ? Dot.One : !named && waited < NameCap || reading && waited < ListCap ? Dot.Wait : Dot.Nobody;
+    internal const float NameCap = 1f, ListCap = 1.6f;
+
     private static bool Same(string a, string b) => !string.IsNullOrWhiteSpace(a) && !string.IsNullOrWhiteSpace(b) && HubPicks.Norm(a) == HubPicks.Norm(b) && HubPicks.Norm(a) != "";
 
-    // "Better than average in 6 of 8 measures. In the top 10% for passes and tackles won %."
+    // "Better than the median in 6 of 8 measures. In the top 10% for passes and tackles won %."
     internal static string Summary(IReadOnlyList<(string Name, int Pct, bool Better)> all)
     {
         if (all.Count == 0) return "";
-        string o = $"Better than average in {all.Count(s => s.Better)} of {all.Count} measures.";
+        string o = $"Better than the median in {all.Count(s => s.Better)} of {all.Count} measures.";
         var top = all.Where(s => s.Pct >= 90).OrderByDescending(s => s.Pct).Select(s => s.Name).ToList();
         var low = all.Where(s => s.Pct <= 10).OrderBy(s => s.Pct).Select(s => s.Name).ToList();
         if (top.Count > 0) o += $" In the top 10% for {List(top)}.";

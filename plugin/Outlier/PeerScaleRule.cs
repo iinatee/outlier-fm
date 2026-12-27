@@ -102,13 +102,13 @@ internal static class PeerScaleRule
         return null;
     }
 
-    // A figure's percentile among the peers' rows, their average and where that stands on the same scale (0 to 1). Null: under Guards.TooFewPeers have it, or all the same
-    internal static (int Pct, float Mean, float MeanAt, int Of)? Place(Of f, float[] own, IReadOnlyList<float[]> peers)
+    // A figure's percentile among the peers' rows, and their median and mean. Null: under Guards.TooFewPeers have it, or all the same
+    internal static (int Pct, Guards.Mids All, int Of)? Place(Of f, float[] own, IReadOnlyList<float[]> peers)
     {
         if (f == null || own == null || peers == null) return null;
         float v = f.Get(own); if (!Known(v)) return null;
         var all = peers.Select(f.Get).Where(Known).OrderBy(x => x).ToList();
         if (all.Count < Guards.TooFewPeers || all[0] == all[^1]) return null;
-        return (Scale.Percentile(all, v, f.Low, 1e-6f), Guards.Mean(all), Guards.MeanAt(all, f.Low), all.Count);
+        return (Scale.Percentile(all, v, f.Low, 1e-6f), Guards.Middle(all).Value, all.Count);
     }
 }

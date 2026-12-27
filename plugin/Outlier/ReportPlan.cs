@@ -29,7 +29,7 @@ internal sealed class Absent { public string Name = "", Why = "", More = ""; pub
 
 // A figure of theirs beside the average. Low, High: the ends of its scale; Less: less of it is better. League: mean and ends are those of the league's clubs, with the
 // team's place among them (ClubScale); otherwise FM's own
-internal sealed class Spoke { public string Label = "", Whole = ""; public double Value = double.NaN, Mean = double.NaN, Low = double.NaN, High = double.NaN; public bool Less, League; public int Rank, Of; }
+internal sealed class Spoke { public string Label = "", Whole = ""; public double Value = double.NaN, Mean = double.NaN, Median = double.NaN, Low = double.NaN, High = double.NaN; public bool Less, League; public int Rank, Of; }      // Median: only where the league's clubs are known; FM gives a mean alone
 
 internal sealed class ReportFacts
 {
@@ -495,7 +495,7 @@ internal static class ReportPlan
     {
         var l = wheel.Where(q => !double.IsNaN(q.Value)).ToList();
         if (l.Count < 3 || !l.All(q => q.League)) return Told(s, team);
-        var said = l.ConvertAll(q => new ClubScaleRule.Said(q.Label, Along(q.Value, q), Along(q.Mean, q), q.Rank, q.Of));
+        var said = l.ConvertAll(q => new ClubScaleRule.Said(q.Label, Along(q.Value, q), Along(q.Median, q), q.Rank, q.Of));
         var (good, words) = ClubScaleRule.Verdict(said);
         return (words, Math.Sign(good), ClubScaleRule.Points(said));
     }
@@ -533,7 +533,7 @@ internal static class ReportPlan
         var spokes = f.Wheel.Where(s => !double.IsNaN(s.Value)).ToList();
         var (head, good, points) = Told(f.Summary, f.Team.Name, f.Wheel);
         bool wheel = spokes.Count >= 3;
-        if (wheel) Beside(t, w, title, "Per game, average in white");
+        if (wheel) Beside(t, w, title, spokes.Any(q => !double.IsNaN(q.Median)) ? "Per game, dotted line: median" : "Per game");
         if (!wheel && head == "" && points.Count == 0) { T(t, 16, h / 2, iw - 32, f.Settled ? "No figures yet this season" : "", 14, Soft, false, 0); return; }
         float left = wheel ? Round(iw * 0.72f) : 0;
         if (wheel) Wheel(t, spokes, 0, HeadH, left, h - 2 - HeadH);
@@ -573,11 +573,11 @@ internal static class ReportPlan
             return v.ToArray();
         }
         var len = s.Select(q => double.IsNaN(q.Low) || double.IsNaN(q.High) ? 0.5f : Along(q.Value, q)).ToArray();
-        var avg = s.Select(q => double.IsNaN(q.Mean) || double.IsNaN(q.Low) || double.IsNaN(q.High) ? float.NaN : Along(q.Mean, q)).ToArray();
+        var mid = s.Select(q => double.IsNaN(q.Median) || double.IsNaN(q.Low) || double.IsNaN(q.High) ? float.NaN : Along(q.Median, q)).ToArray();
         var ink = len.Select(l => Scale.Band(l)).ToArray();
         float At(float l) => core + (R - core) * Math.Max(l, 0.05f);
         const string lit = "performance";
-        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = string.Join(";", len.Select((l, i) => $"{l:0.000},{avg[i]:0.000},{ink[i]}")), Glow = lit,
+        var b = t.Add(new Bx { X = x, Y = y, W = w, H = h, Sig = string.Join(";", len.Select((l, i) => $"{l:0.000},{mid[i]:0.000},{ink[i]}")), Glow = lit,
             Pie = new Pie { X = cx, Y = cy, Core = core, R = R, First = -step / 2, Keys = s.Select(q => q.Label).ToArray(), Ink = ink, Reach = len.Select(At).ToArray(), Says = i => (s[i].Whole != "" ? s[i].Whole : s[i].Label, Of(s[i])) } });
         b.Draw = p =>
         {
@@ -586,7 +586,9 @@ internal static class ReportPlan
             {
                 var v = Slice(i, At(len[i]));
                 p.Area(new[] { cx, cy }.Concat(v).ToArray(), ink[i], 1);
-                if (!float.IsNaN(avg[i])) p.Path(Slice(i, At(avg[i])), White, 1, 1.6f);
+                if (float.IsNaN(mid[i])) continue;
+                float r = At(mid[i]); int dots = Math.Max(2, (int)Math.Round(r * 2 * half * Math.PI / 180 / 4.8));
+                for (int k = 0; k < dots; k++) { float a = i * step - half + (k + 0.5f) * 2 * half / dots; p.Disc(cx + r * Sin(a), cy - r * Cos(a), 1.15f, White, 0.95f); }
             }
             p.Disc(cx, cy, core, Hollow, 1);
         };
@@ -605,7 +607,8 @@ internal static class ReportPlan
     private static List<(string, string)> Of(Spoke q)
     {
         var o = new List<(string, string)> { ("Theirs", Figure(q.Value)) };
-        if (!double.IsNaN(q.Mean)) o.Add(("Average", Figure(q.Mean)));
+        if (!double.IsNaN(q.Median)) o.Add(("Median", Figure(q.Median)));
+        if (!double.IsNaN(q.Mean)) o.Add(("Mean", Figure(q.Mean)));
         if (q.League) { o.Add(("League best", Figure(q.Less ? q.Low : q.High))); o.Add(("League worst", Figure(q.Less ? q.High : q.Low))); o.Add(("League rank", $"{OppLeague.Ordinal(q.Rank)} of {q.Of}")); }
         if (q.Less) o.Add(("", "Lower is better"));
         return o;

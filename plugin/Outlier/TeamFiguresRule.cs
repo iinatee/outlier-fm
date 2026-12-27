@@ -71,17 +71,17 @@ internal static class TeamFiguresRule
     }
 
     // How much of its slice of the pizza a figure fills, 0 to 100: the middle the worst club of the league, the rim the best (ClubScale; else the
-    // ends of FM's scale). The average has its own line in every slice (Bar). Null: no scale
+    // ends of FM's scale). The median has its own line in every slice (Bar). Null: no scale
     internal static int? Slice(Spoke s)
     {
         float at = Bar(s).At;
         return float.IsNaN(at) ? null : (int)Math.Round(at * 100f);
     }
 
-    // Where a figure ends on its scale, and where the average stands on it; NaN: no scale
-    internal static (float At, float Mean) Bar(Spoke s)
+    // Where a figure ends on its scale, and where the median stands on it; NaN: no scale, no median
+    internal static (float At, float Mid) Bar(Spoke s)
     {
         if (double.IsNaN(s.Low) || double.IsNaN(s.High) || !s.League && Math.Abs(s.High - s.Low) < 1e-6) return (float.NaN, float.NaN);      // all the clubs level: half
-        return (Math.Max(0.02f, ReportPlan.Along(s.Value, s)), double.IsNaN(s.Mean) ? float.NaN : ReportPlan.Along(s.Mean, s));
+        return (Math.Max(0.02f, ReportPlan.Along(s.Value, s)), double.IsNaN(s.Median) ? float.NaN : ReportPlan.Along(s.Median, s));
     }
 }

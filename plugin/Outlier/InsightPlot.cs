@@ -24,6 +24,7 @@ internal static class InsightPlot
         public string Title = "", XLabel = "", YLabel = "", Scope = "";
         public bool Team;
         public bool One;     // about one player (ManPage)
+        public bool Opened;  // opened large: the 25% and 75% lines too
         public bool Named;   // the panel round the graph has the graph's name as its own heading
         public Func<List<Insight.Pt>> Read;   // the figures and the names known by now
         public Func<ClubTint.Tint> Tint = () => ClubTint.Ours;   // 0.9.4: the colour of what is marked as ours
@@ -229,7 +230,7 @@ internal static class InsightPlot
         var plan = (g.Shown ? Insight.Stay(g.Plan.Head, g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts, g.Src.One) : Insight.Choose(g.Src.Title, g.Src.XLabel, g.Src.YLabel, g.Src.Team, pts, g.Src.One)) ?? g.Plan;
         plan.Mark = tint.MarkRgb; plan.Ink = tint.InkRgb;
         foreach (var p in pts) if (p.Own) { plan.Games = p.Played; break; }
-        var scene = InsightScene.Build(plan, w, h, g.Src.Named);
+        var scene = InsightScene.Build(plan, w, h, g.Src.Named, g.Src.Opened);
         if (scene == null) return false;
         g.Plan = plan;
         g.Scene = scene;
@@ -324,9 +325,8 @@ internal static class InsightPlot
                     p.strokeColor = c; p.lineWidth = q.Width;
                     p.BeginPath(); p.Arc(new Vector2(q.X, q.Y), q.W, Angle.Degrees(0), Angle.Degrees(360)); p.Stroke();
                     break;
-                case InsightScene.Op.Dash:
-                    p.strokeColor = c; p.lineWidth = q.Width;
-                    KeyFindings.Dashed(p, new Vector2(q.X, q.Y), new Vector2(q.W, q.H));
+                case InsightScene.Op.Dots:
+                    KeyFindings.Dotted(p, new Vector2(q.X, q.Y), new Vector2(q.W, q.H), c, q.Width);
                     break;
                 case InsightScene.Op.Area:
                 case InsightScene.Op.Line:

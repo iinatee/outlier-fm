@@ -906,7 +906,7 @@ internal static partial class RecruitData
         var i = new Tip.Info { Title = League.Measures[m].Label + (League.Measures[m].Key.EndsWith("%") ? "" : " per 90"), Accent = w.P[m] < 0 ? Dim : Band(w.P[m]) };
         i.Row(w.Name, Figure(League.Measures[m].Key, w.V[m]));
         i.Row("Percentile", w.P[m] < 0 ? "-" : Tip.Ord(w.P[m]), w.P[m] < 0 ? Dim : Band(w.P[m]));
-        if (w.Pool?.Average(w.Short, m) is { } avg && !float.IsNaN(avg)) i.Row("Average", Figure(League.Measures[m].Key, avg));
+        if (w.Pool?.Middle(w.Short, m) is { } mid) i.Row("Median", Figure(League.Measures[m].Key, (float)mid.Mid)).Row("Mean", Figure(League.Measures[m].Key, (float)mid.Mean));
         i.Note = "Against " + Peers(w);
         return i;
     }
@@ -1070,7 +1070,7 @@ internal static partial class RecruitData
             if (fits >= least) r = Mathf.Min(r, fits);
         }
         var slices = ms.Select((i, at) => ($"{names[at]} {Num_(i)}", w.P[i] < 0 ? (int?)null : w.P[i])).ToList();
-        Hover.Pizza(cv, slices, new Vector2(width / 2, height / 2), r, SideKeep, 14f, i => Measure(w, ms[i]), 0f, Room, avg: ms.Select(i => w.Pool?.AverageAt(w.Short, i, League.Measures[i].LowerIsBetter) ?? float.NaN).ToArray());
+        Hover.Pizza(cv, slices, new Vector2(width / 2, height / 2), r, SideKeep, 14f, i => Measure(w, ms[i]), 0f, Room, mid: ms.Select(i => w.Pool?.MedianAt(w.Short, i) ?? float.NaN).ToArray());
         // the percentile in its colour; the label keeps the width its plain words have
         for (int i = 0; i < ms.Count && i < cv.hierarchy.childCount; i++)
             if (cv.hierarchy[i].TryCast<Label>() is { } l && w.P[ms[i]] >= 0)

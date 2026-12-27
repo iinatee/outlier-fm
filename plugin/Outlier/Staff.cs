@@ -411,7 +411,7 @@ internal static class Staff
             int place = own.Club == null ? 0 : 1 + figs.Count(x => x.V > own.V + 1e-4f);
             float t = own.Club == null || figs.Count <= 1 ? 0.5f : 1f - (place - 1f) / (figs.Count - 1f);
             Color band = Charts.Band(t);
-            float avg = figs.Average(x => x.V);
+            var all = Guards.Middle(figs.Select(x => x.V)).Value;
 
             var r = Row(_root);
             r.style.alignItems = Align.Center;
@@ -431,10 +431,10 @@ internal static class Staff
             strip.style.marginLeft = 6; strip.style.marginRight = 12;
             r.Add(strip);
             var pts = figs.Select(x => (x.V, x.Club.Own)).ToArray();
-            Paint(strip, (p, rect) => DrawStrip(p, rect, pts, avg), Keep);
+            Paint(strip, (p, rect) => DrawStrip(p, rect, pts, (float)all.Mid), Keep);
             string title = d.Measures[m].Name;
             var figsCopy = figs;
-            Tip.Add(strip, (lp, rect) => StripTip(title, figsCopy, avg, lp, rect));
+            Tip.Add(strip, (lp, rect) => StripTip(title, figsCopy, all, lp, rect));
             var val = Lbl(r, own.Club == null ? "-" : own.V.ToString("0.0"), 13, own.Club == null ? Muted : band, true);
             val.style.width = 44; val.style.flexShrink = 0; val.style.unityTextAlign = TextAnchor.MiddleRight;
             var pl = Lbl(r, own.Club == null ? "" : $"{Tip.Ord(place)} of {figs.Count}", 12, own.Club == null ? Muted : band);
@@ -722,7 +722,7 @@ internal static class Staff
         }
     }
 
-    private static void DrawStrip(Painter2D p, Rect r, (float V, bool Own)[] pts, float avg)
+    private static void DrawStrip(Painter2D p, Rect r, (float V, bool Own)[] pts, float median)
     {
         float cy = r.center.y;
         // 0.7.84: the strip is as tall as its row: a club whose dot would sit on another's goes up or down from the line
@@ -738,12 +738,6 @@ internal static class Staff
             float x = XOf(r, v);
             p.BeginPath(); p.MoveTo(new Vector2(x, cy - 6)); p.LineTo(new Vector2(x, cy + 6)); p.Stroke();
         }
-        // league average, across the stacked dots
-        float ah = Mathf.Min(Mathf.Max(9f, reach + 4f), r.height / 2f - 1f);
-        p.strokeColor = new Color(1, 1, 1, 0.55f);
-        p.lineWidth = 1.5f;
-        float ax = XOf(r, avg);
-        p.BeginPath(); p.MoveTo(new Vector2(ax, cy - ah)); p.LineTo(new Vector2(ax, cy + ah)); p.Stroke();
         Vector2? ownAt = null;
         foreach (var (v, own) in pts) if (own) ownAt = new Vector2(XOf(r, v), cy);
         var others = pts.Where(x => !x.Own).OrderBy(x => x.V).Select(x => XOf(r, x.V)).ToArray();
@@ -753,6 +747,9 @@ internal static class Staff
         {
             p.BeginPath(); p.Arc(new Vector2(others[i], cy + offs[i]), Swarm.Dot, Angle.Degrees(0), Angle.Degrees(360)); p.Fill();
         }
+        // the clubs' median, over the stacked dots
+        float ah = Mathf.Min(Mathf.Max(9f, reach + 4f), r.height / 2f - 1f), ax = XOf(r, median);
+        KeyFindings.Dotted(p, new Vector2(ax, cy - ah), new Vector2(ax, cy + ah), KeyFindings.MedianInk);
         if (ownAt.HasValue)
         {
             var c = ownAt.Value;
@@ -766,7 +763,7 @@ internal static class Staff
         }
     }
 
-    private static Tip.Info StripTip(string title, List<(Club Club, float V)> figs, float avg, Vector2 lp, Rect r)
+    private static Tip.Info StripTip(string title, List<(Club Club, float V)> figs, Guards.Mids all, Vector2 lp, Rect r)
     {
         if (figs.Count == 0) return null;
         var near = figs.Select(x => (x.Club, x.V, D: Mathf.Abs(XOf(r, x.V) - lp.x))).Where(x => x.D <= 7f).OrderBy(x => x.D).ToList();
@@ -776,7 +773,8 @@ internal static class Staff
         var info = new Tip.Info { Title = title, Accent = here.Any(x => x.Club.Own) ? ClubTint.Ours.Mark : Hex(Olr.Mute) };
         foreach (var (c, v) in here.Take(6)) info.Row(c.Name == "" ? "-" : c.Name, v.ToString("0.0"), c.Own ? ClubTint.Ours.Ink : Text);
         if (here.Count > 6) info.Row($"and {here.Count - 6} more", "");
-        info.Note = $"Average {avg:0.0}. Best three staff at it, out of 20.";
+        info.Row("Median", all.Mid.ToString("0.0")).Row("Mean", all.Mean.ToString("0.0"));
+        info.Note = $"Best three staff at it, out of 20.";
         return info;
     }
 

@@ -29,7 +29,7 @@ foreach (var t in doc.GetProperty("tiles").EnumerateArray())
     bool big = t.TryGetProperty("big", out var b) && b.GetBoolean();
     float tw = big ? 560 : w, th = big ? 560 : h;
     var col = "#" + InsightScene.Band(float.IsNaN(plan.Score) ? 0.5f : plan.Score).ToString("X6");
-    sb.Append($"<div class=t style='width:{tw}px'><div class=h>{WebUtility.HtmlEncode(title.ToUpperInvariant())}</div>{Svg(InsightScene.Build(plan, tw, th, big), tw, th)}" +
+    sb.Append($"<div class=t style='width:{tw}px'><div class=h>{WebUtility.HtmlEncode(title.ToUpperInvariant())}</div>{Svg(InsightScene.Build(plan, tw, th, big, big), tw, th)}" +
               $"<div class=c style='color:{col}'>{WebUtility.HtmlEncode(plan.Chip)}</div><div class=k>{WebUtility.HtmlEncode(plan.Take)}</div></div>");
 }
 File.WriteAllText(args[1], sb.Append("</div>").ToString());
@@ -49,7 +49,7 @@ static string Svg(InsightScene.Scene s, float w, float h)
             InsightScene.Op.Circle => $"<circle cx='{q.X}' cy='{q.Y}' r='{q.W}' fill='{c}' fill-opacity='{q.A}'/>",
             InsightScene.Op.Ring => $"<circle cx='{q.X}' cy='{q.Y}' r='{q.W}' {st}/>",
             InsightScene.Op.Area => $"<polygon points='{pts}' fill='{c}' fill-opacity='{q.A}'/>",
-            InsightScene.Op.Dash => $"<line x1='{q.X}' y1='{q.Y}' x2='{q.W}' y2='{q.H}' {st} stroke-dasharray='4 4'/>",
+            InsightScene.Op.Dots => $"<line x1='{q.X}' y1='{q.Y}' x2='{q.W}' y2='{q.H}' {st} stroke-linecap='round' stroke-dasharray='0.1 5'/>",
             _ => q.Pts != null ? $"<polyline points='{pts}' {st}/>" : $"<line x1='{q.X}' y1='{q.Y}' x2='{q.W}' y2='{q.H}' {st}/>",
         });
     }

@@ -55,7 +55,10 @@ internal static class Expand
     private sealed class Sc
     {
         public readonly List<Pt> Pts = new();
-        public float XLo, XHi, YLo, YHi, XM, YM;
+        public float XLo, XHi, YLo, YHi, XM, YM;      // XM, YM: FM's own means, only for telling two reads apart
+        private Guards.Mids? _ax, _ay;                // the points' median, mean and quarters: what is drawn and said
+        public Guards.Mids AllX => _ax ??= Guards.Middle(Pts.Select(p => p.V.x)) ?? new(XM, XM, XM, XM);
+        public Guards.Mids AllY => _ay ??= Guards.Middle(Pts.Select(p => p.V.y)) ?? new(YM, YM, YM, YM);
         public string XLabel = "", YLabel = "";
         public bool One;           // about one player, the one marked (ManPage)
         public bool LowX, LowY;   // less is better on that axis (from its name)
@@ -1852,7 +1855,7 @@ internal static class Expand
             var p = pts[i];
             if (p == null) continue;
             var pt = new Pt { V = p.Value };
-            if (sc.One) pt.Own = i == me;
+            if (sc.One || me == Projection.Nobody) pt.Own = i == me;
             else try { pt.Own = HasClass(p.ChartPoint?.m_element, "scattergraph_simple_geometry_highlighted", 0); } catch { }
             var r = names ? p.DataRef : null;
             if (r != null)
@@ -2516,9 +2519,9 @@ internal static class Expand
         else
         {
             var t = Table(left, 14);
-            THead(t, (Marked(1), 0, false), ("VALUE", 70, true), ("AVERAGE", 64, true), ("RANK", 64, true));
-            TRow(t, false, (ShortY(sc), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num(sc.YM), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
-            TRow(t, false, (ShortX(sc), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num(sc.XM), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
+            THead(t, (Marked(1), 0, false), ("VALUE", 70, true), ("MEDIAN", 64, true), ("RANK", 64, true));
+            TRow(t, false, (ShortY(sc), 0, false, Soft), (Num(own.V.y), 70, true, RankColour(own.RankY, sc.Pts.Count)), (Num((float)sc.AllY.Mid), 64, true, Muted), ($"{Tip.Ord(own.RankY)}/{sc.Pts.Count}", 64, true, RankColour(own.RankY, sc.Pts.Count)));
+            TRow(t, false, (ShortX(sc), 0, false, Soft), (Num(own.V.x), 70, true, RankColour(own.RankX, sc.Pts.Count)), (Num((float)sc.AllX.Mid), 64, true, Muted), ($"{Tip.Ord(own.RankX)}/{sc.Pts.Count}", 64, true, RankColour(own.RankX, sc.Pts.Count)));
         }
         // Related measures from the other tiles (same Choose Visuals category first), as score bars.
         if (!players && own != null)
@@ -2561,14 +2564,14 @@ internal static class Expand
             }
             else Spacer(left);
         }
-        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". Dashed lines: averages.", 12, Muted);
+        var how = Para(left, "Each dot is a " + (Players ? "player" : "team") + ". Dotted lines: median, with 25% and 75% fainter.", 12, Muted);
         how.style.marginTop = 12;
 
         // 0.9.0: the tile's graph (Insight) first, FM's two measures beside it with every name; one above the other where the
         // middle is too narrow for both. A map is those two measures already: the plain graph alone, as before.
         var src = _elsewhere && _man == null ? null : new InsightPlot.Source
         {
-            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid, Named = true, One = sc.One, Tint = () => TintOf(sc),
+            Title = m.Caption, XLabel = sc.XLabel, YLabel = sc.YLabel, Scope = m.Comp, Team = TeamGrid, Named = true, Opened = true, One = sc.One, Tint = () => TintOf(sc),
             // the model in place when asked: names arrive in it after the build
             Read = () => (_m?.Scatter ?? sc).Pts.Select(p => InsightPlot.Named(new Insight.Pt { X = p.V.x, Y = p.V.y, Own = p.Own, Name = p.Name == "" ? null : p.Name }, null, TeamGrid)).ToList(),
         };
@@ -2603,9 +2606,7 @@ internal static class Expand
         // 0.7.83 (review): named for what they are (it said "Selected" for Player Analytics' several players of ours)
         if (owns.Count > 0) Swatch(legend, _tint.Mark, Marked(owns.Count), true);
         Swatch(legend, Hex(Olr.Mute), "Others", false);
-        var dl = new VisualElement(); dl.style.width = 18; dl.style.height = 0; dl.style.borderTopWidth = 1; dl.style.borderTopColor = new Color(1, 1, 1, 0.5f); dl.style.marginLeft = 18; dl.style.marginRight = 7;
-        legend.Add(dl);
-        Lbl(legend, "Average", 12, Soft);
+        MedianKeys(legend);
         _canvas = new VisualElement { name = "olr-expand-plot" };
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 10;
@@ -2704,8 +2705,15 @@ internal static class Expand
     }
 
     // A point's quadrant, as FM numbers them (DrawScatter): 0 lower left, 1 upper left, 2 lower right, 3 upper right of the
-    // league averages.
-    private static int Zone(Pt p, Sc sc) => p.V.y >= sc.YM ? (p.V.x >= sc.XM ? 3 : 1) : (p.V.x >= sc.XM ? 2 : 0);
+    // medians.
+    private static int Zone(Pt p, Sc sc) => p.V.y >= sc.AllY.Mid ? (p.V.x >= sc.AllX.Mid ? 3 : 1) : (p.V.x >= sc.AllX.Mid ? 2 : 0);
+
+    // An opened graph's key for its lines
+    private static void MedianKeys(VisualElement legend)
+    {
+        DotKey(legend, 18f); Lbl(legend, "Median", 12, Soft);
+        DotKey(legend, 14f, true); Lbl(legend, "25% and 75%", 12, Soft);
+    }
 
     // 0.7.83: how the dots spread over FM's four quadrants (FM's notes in the graph's corners), FM's best first, with how
     // many of them are ours.
@@ -2781,6 +2789,7 @@ internal static class Expand
         var (ylo, yhi, ys) = AxisY(sc);
         var best = sc.Quads.Count == 4 ? sc.Quads.OrderByDescending(q => q.Score).First().Zone : -1;
         var worst = sc.Quads.Count == 4 ? sc.Quads.OrderBy(q => q.Score).First().Zone : -1;
+        Guards.Mids ax = sc.AllX, ay = sc.AllY;
         Paint(canvas, (p, rect) =>
         {
             var pr = Plot(rect);
@@ -2788,13 +2797,13 @@ internal static class Expand
             // plot area
             p.fillColor = Hex(Olr.Well);
             p.BeginPath(); p.MoveTo(new Vector2(pr.x, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.y)); p.LineTo(new Vector2(pr.xMax, pr.yMax)); p.LineTo(new Vector2(pr.x, pr.yMax)); p.ClosePath(); p.Fill();
-            var mean = At(sc.XM, sc.YM);
+            var mid = At((float)ax.Mid, (float)ay.Mid);
             // the best and worst quadrants, faintly tinted
             void Quad(int zone, Color col)
             {
                 if (zone < 0) return;
                 bool upper = zone == 1 || zone == 3, rightSide = zone == 2 || zone == 3;
-                float x0 = rightSide ? mean.x : pr.x, x1 = rightSide ? pr.xMax : mean.x, y0 = upper ? pr.y : mean.y, y1 = upper ? mean.y : pr.yMax;
+                float x0 = rightSide ? mid.x : pr.x, x1 = rightSide ? pr.xMax : mid.x, y0 = upper ? pr.y : mid.y, y1 = upper ? mid.y : pr.yMax;
                 p.fillColor = new Color(col.r, col.g, col.b, 0.06f);
                 p.BeginPath(); p.MoveTo(new Vector2(x0, y0)); p.LineTo(new Vector2(x1, y0)); p.LineTo(new Vector2(x1, y1)); p.LineTo(new Vector2(x0, y1)); p.ClosePath(); p.Fill();
             }
@@ -2805,11 +2814,16 @@ internal static class Expand
             p.lineWidth = 1;
             for (float x = xlo; x <= xhi + xs * 0.01f; x += xs) { var a = At(x, ylo); p.BeginPath(); p.MoveTo(a); p.LineTo(new Vector2(a.x, pr.y)); p.Stroke(); }
             for (float y = ylo; y <= yhi + ys * 0.01f; y += ys) { var a = At(xlo, y); p.BeginPath(); p.MoveTo(a); p.LineTo(new Vector2(pr.xMax, a.y)); p.Stroke(); }
-            // averages
-            p.strokeColor = new Color(1, 1, 1, 0.5f);
-            p.lineWidth = 1.2f;
-            DashedLine(p, new Vector2(mean.x, pr.y), new Vector2(mean.x, pr.yMax));
-            DashedLine(p, new Vector2(pr.x, mean.y), new Vector2(pr.xMax, mean.y));
+            // 25% and 75%, then the medians
+            void Cross(double x, double y, Color ink, float size)
+            {
+                var c = At((float)x, (float)y);
+                Dotted(p, new Vector2(c.x, pr.y), new Vector2(c.x, pr.yMax), ink, size);
+                Dotted(p, new Vector2(pr.x, c.y), new Vector2(pr.xMax, c.y), ink, size);
+            }
+            Cross(ax.Low, ay.Low, QuarterInk, 1.8f);
+            Cross(ax.High, ay.High, QuarterInk, 1.8f);
+            Cross(ax.Mid, ay.Mid, MedianInk, 2.4f);
             // frame
             p.strokeColor = Hex(Olr.Rule);
             p.lineWidth = 1;
@@ -2831,20 +2845,6 @@ internal static class Expand
                 }
             }
         }, Keep);
-    }
-
-    private static void DashedLine(Painter2D p, Vector2 a, Vector2 b)
-    {
-        float len = Vector2.Distance(a, b);
-        if (len < 1) return;
-        var dir = (b - a) / len;
-        for (float t = 0; t < len; t += 9)
-        {
-            p.BeginPath();
-            p.MoveTo(a + dir * t);
-            p.LineTo(a + dir * Mathf.Min(t + 5, len));
-            p.Stroke();
-        }
     }
 
     // Labels (axis numbers, names, quadrant notes) need the canvas size: placed from Update once it is
@@ -3049,7 +3049,9 @@ internal static class Expand
         var info = new Tip.Info { Title = best.Name == "" ? (best.Own ? "Us" : "-") : best.Name, Accent = best.Own ? _tint.Mark : Hex(Olr.Mute) };
         info.Row(ShortY(sc), $"{Num(best.V.y)}  ·  {Tip.Ord(best.RankY)} of {n}");
         info.Row(ShortX(sc), $"{Num(best.V.x)}  ·  {Tip.Ord(best.RankX)} of {n}");
-        info.Note = $"Average {Num(sc.YM)} and {Num(sc.XM)}";
+        Guards.Mids ax = sc.AllX, ay = sc.AllY;
+        info.Row("Median", $"{Num((float)ay.Mid)} and {Num((float)ax.Mid)}").Row("Mean", $"{Num((float)ay.Mean)} and {Num((float)ax.Mean)}");
+        info.Row("25%", $"{Num((float)ay.Low)} and {Num((float)ax.Low)}").Row("75%", $"{Num((float)ay.High)} and {Num((float)ax.High)}");
         return info;
     }
 
@@ -3162,22 +3164,23 @@ internal static class Expand
                 bool neg = LowerBetter.IsMatch(label);
                 float v = axis == 0 ? o.V.y : o.V.x;
                 if (float.IsNaN(v) || float.IsInfinity(v)) continue;
-                // 0.7.84: from the scatter's own dots, so the clubs' figures (Stat.League): their mean, worst and best, and
+                // 0.7.84: from the scatter's own dots, so the clubs' figures (Stat.League): their median, mean, worst and best, and
                 // our rank (clubs level with ours share it, as LeagueFigures ranks); a dot with no number is left out
-                double sum = 0;
+                var figs = new List<double>();
                 int better = 0, k = 0;
                 foreach (var p in sc.Pts)
                 {
                     float x = axis == 0 ? p.V.y : p.V.x;
                     if (float.IsNaN(x) || float.IsInfinity(x)) continue;
-                    sum += x;
+                    figs.Add(x);
                     k++;
                     if (neg ? x < v : x > v) better++;
                 }
                 if (k < 4) continue;
+                var all = Guards.Middle(figs).Value;
                 var st = new Stat
                 {
-                    Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)(sum / k),
+                    Name = label, Short = Short(label), Neg = neg, Subj = v, Comp = (float)all.Mid, All = all,
                     Min = axis == 0 ? sc.YLo : sc.XLo, Max = axis == 0 ? sc.YHi : sc.XHi, League = true, Rank = 1 + better, N = k,
                 };
                 b.List.Add(new PoolItem { Tile = mm.Caption, S = st, Rank = st.Rank, N = k });
@@ -3297,6 +3300,7 @@ internal static class Expand
         key.style.marginRight = 4;
         key.style.flexShrink = 1;
         key.style.whiteSpace = WhiteSpace.Normal;
+        if (stats.Any(s => s.All != null)) MedianKeys(legend);
         _canvas = new VisualElement { name = "olr-expand-pizza" };
         _canvas.style.flexGrow = 1;
         _canvas.style.marginTop = 6;
@@ -3310,8 +3314,9 @@ internal static class Expand
         Divider(_body, 14);
         var right = Box(_body, "EVERY MEASURE", 720);
         var t = Table(right, 12);
-        if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), ("AVERAGE", 84, true), ("PERCENTILE", 116, true));
-        else THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), ("AVERAGE", 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
+        bool mids = stats.Any(s => s.All != null); string midName = mids ? "MEDIAN" : "MEAN";
+        if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), (midName, 84, true), ("PERCENTILE", 116, true));
+        else THead(t, ("MEASURE", 0, false), ("VALUE", 62, true), (midName, 66, true), ("RANGE", 104, true), ("RANK", 60, true), ("SCORE", 58, true));
         string group = null;
         foreach (var it0 in items)
         {
@@ -3338,14 +3343,14 @@ internal static class Expand
                 if (peers)
                 {
                     Cell(r, Num(s.Subj), 70, true, s.Unranked ? Text : Charts.Band(s.T), true);
-                    Cell(r, AvgText(s), 84, true, Muted);
+                    Cell(r, KeyFindings.CompText(s, mids), 84, true, Muted);
                     var at = CellBox(r, 116, true);
                     if (s.Unranked) Lbl(at, "\u2013", 12.5f, Muted); else Badge(at, Score(s).ToString(CultureInfo.InvariantCulture), Charts.Band(s.T), Deep, 40, 18, 12);
                     glow.Row(Nice(s), r, () => MeasureTip(it, right, r));
                     return;
                 }
                 Cell(r, Num(s.Subj), 62, true, Charts.Band(s.T), true);
-                Cell(r, AvgText(s), 66, true, Muted);
+                Cell(r, KeyFindings.CompText(s, mids), 66, true, Muted);
                 Cell(r, RangeText(s), 104, true, Muted);
                 Cell(r, it.Rank > 0 ? $"{Tip.Ord(it.Rank)}/{it.N}" : "–", 60, true, it.Rank > 0 ? RankColour(it.Rank, it.N) : Muted);
                 var pc = CellBox(r, 58, true);
@@ -3391,7 +3396,7 @@ internal static class Expand
 
     private static Tip.Info MeasureTip(PoolItem it)
     {
-        var i = StatTip(it.S, TipWho);   // 0.7.84: with the league rank when the figures are the clubs' own
+        var i = StatTip(it.S, TipWho, quarters: true);   // 0.7.84: with the league rank when the figures are the clubs' own
         if (!it.Here && it.Tile != "") i.Row("From the tile", it.Tile);
         return i;
     }
@@ -3402,7 +3407,7 @@ internal static class Expand
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
-        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, tables: true);
+        PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, tables: true, quarters: true);
     }
 
     // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------
