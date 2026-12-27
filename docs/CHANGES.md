@@ -96,6 +96,7 @@ The runner on 0.46.1: "Gabri..." in the Numbers layout with half its column free
 - **A player's name has the room FM draws it in** (`Sheet.Full`): it is FM's own link, whose letters run wider than the box was reckoned for.
 - **"No team news" is no player.** FM sends it as a line of its team news, and Home put it behind a red cross; it also kept the injured from being listed. The same on the opposition report and the team news before a match (`ReportPlan.Read`).
 - **The injured whom FM's news leaves out are added** to Home's, with how long they are out (`ReportPlan.Add`): FM's news says nothing of one who may be back for the match.
+- **How it is with a player is said once** (the runner on 0.46.2: "Doubtful, doubt, moderate calf muscle strain"): "Doubtful, moderate calf muscle strain", on every page (`Absent.Said`). NOT YET SEEN IN GAME.
 - Checked without the game: `HomePlanTests`, `ReportPlanTests`.
 
 ## 27 Dec 2026: Home is of the day a holiday ends on (NOT YET SEEN IN GAME)
