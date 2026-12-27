@@ -205,7 +205,7 @@ def test_processing_card_fixture_schedule_shows_its_whole_list():
 # ---- Today's Top Fixtures strip (News Home, For You and Around The World headers): whole cards to the strip's edge
 STRIP_FULL = 2153.8                 # the strip over the whole width of 3440 x 1440 (dump B20-s16-strip2: world x 51.8)
 STRIP_219 = STRIP_FULL - 196        # beside the main page list (navigation.py)
-STRIP_169 = STRIP_FULL - (2257.5 - 1680)   # the page keeps its margins and loses 577.5 units at 16:9
+STRIP_169 = STRIP_FULL - (2257.5 - 1649)   # the page keeps its margins and is 1,649 wide beside the strip of icons at 16:9
 CARD_GAP = 8                        # each card's .margin-right-8, inside its FixedElementSize slot
 
 
@@ -224,13 +224,13 @@ def test_top_fixtures_cards_at_16x9_end_at_the_strip_edge():
     assert R.ATW_FIXTURE_WIDTH_169 >= R.ATW_FIXTURE_WIDTH     # names had room at 215: no less at 16:9
 
 
-STRIP_ATW_169 = 1655.5              # Around The World's own header at 16:9 (dump c2atw: no scroll buttons, x 12.3)
+STRIP_ATW_169 = 1655.5 - 31         # beside the strip of icons; Around The World's own header at 16:9 (dump c2atw: no scroll buttons, x 12.3)
 
 
 def test_around_the_world_strip_at_16x9_ends_on_a_whole_card():
-    """16:9 check 2 (20 Dec, S9): Around The World's strip is wider than News Home's, so News Home's 226 left 7 cards and
+    """16:9 check 2 (20 Dec, S9): Around The World's strip is wider than News Home's, so News Home's width left 7 cards and
     a third of an eighth there. Its own width ends the strip on a whole card"""
-    assert _strip(R.ATW_FIXTURE_WIDTH_169, STRIP_ATW_169) == (7, True)      # what check 2 showed: a sliver
+    assert _strip(R.ATW_FIXTURE_WIDTH_169, STRIP_ATW_169) == (7, True)      # News Home's would leave a sliver
     assert _strip(R.ATW_SITE_FIXTURE_WIDTH_169, STRIP_ATW_169) == (7, False)
     assert 7 * R.ATW_SITE_FIXTURE_WIDTH_169 - CARD_GAP <= STRIP_ATW_169      # the seventh card's body inside the strip
     assert R.ATW_SITE_FIXTURE_WIDTH_169 >= R.ATW_FIXTURE_WIDTH
