@@ -18,4 +18,4 @@ Preferences, in the Outlier tab. A change made in the file takes effect the next
 
 A view whose code fails 20 times within 30 seconds stops until the game is restarted, with one line in the log.
 
-To build the plugin, see [Contributing](../CONTRIBUTING.md#the-plugin).
+To build the plugin, see [Contributing](CONTRIBUTING.md#the-plugin).

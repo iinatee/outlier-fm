@@ -2,7 +2,7 @@
 fit shows in the patch run."""
 import os, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import pytest
 import patches
 import feet

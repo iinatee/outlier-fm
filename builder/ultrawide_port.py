@@ -9,8 +9,8 @@ Original notes from patch_bundles.py follow.
 
 Patch FM27's interface layout files for the ctrl27-ultrawide add-on.
 
-Usage:  python patch_bundles.py <folder with the original bundles> <output folder>
-Needs:  Python 3.10+ and UnityPy 1.25.4  (pip install -r requirements.txt)
+Usage:  python builder/ultrawide_port.py <folder with the original bundles> <output folder>
+Needs:  Python 3.10+ and UnityPy 1.25.4  (pip install -r builder/requirements.txt)
 Reads these files from the first folder, as the game and the CTRL 27 skin left them:
         ui-tableviews_assets_all.bundle
         ui-visualtreeassets_assets_gameworldvisualtreeassetpreload.bundle
@@ -358,8 +358,8 @@ SR_ROW_TEMPLATE = '9a4e42e1e3a4b304f931a09696590da0'     # SpiderGraphTooltip: i
 
 PZ_SPOKES = 8      # FM's data-analysis radars all have eight stats (SpiderChartVertices=8)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import tools_pizza_uss
-PZ_GEOM = tools_pizza_uss.geometry()   # row slot height per pizza = its height / 8 (the stylesheet is built from the same numbers)
+import pizza_uss
+PZ_GEOM = pizza_uss.geometry()   # row slot height per pizza = its height / 8 (the stylesheet is built from the same numbers)
 POLY_T = 1094267980                    # FM's type id for a polygon observation (as the tiles' own mappings give it)
 
 def stat_bars(objs, Tree):

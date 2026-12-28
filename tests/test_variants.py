@@ -3,7 +3,8 @@ import os, sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'tools'))
 import variants as V
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -148,17 +149,17 @@ def test_16x9_skin_within_budget(tmp_path):
 
 
 def test_16x9_skin_single_owner(tmp_path):
-    import tools_ownership as TO
+    import ownership as TO
     assert TO.new_clashes(str(_materialise(tmp_path, '16:9'))) == []
 
 
 def test_21x9_skin_single_owner():
-    import tools_ownership as TO
+    import ownership as TO
     assert TO.new_clashes(SKIN) == []
 
 
 def test_16x9_skin_specificity_stable():
-    import tools_specificity as TS
+    import specificity as TS
     for rel, data in V.skin(SKIN, '16:9').items():
         if rel.endswith('.uss'):
             css = data.decode('utf-8')

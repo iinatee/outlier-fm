@@ -3,12 +3,12 @@ patches need FM's bundles, which are not in the repository. Here: what the page,
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine
 import patches  # noqa: F401
 import editsearch as E
 
-SRC = open(os.path.join(ROOT, 'editsearch.py'), encoding='utf-8').read()
+SRC = open(os.path.join(ROOT, 'builder', 'editsearch.py'), encoding='utf-8').read()
 CS = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearch.cs'), encoding='utf-8').read()
 PANEL = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearchPanel.cs'), encoding='utf-8').read()
 PITCH = open(os.path.join(ROOT, 'plugin', 'Outlier', 'EditSearchPitch.cs'), encoding='utf-8').read()

@@ -45,8 +45,8 @@ ARGS = sys.argv[1:]
 
 
 def here(*p):
-    """files packaged with the installer (PyInstaller unpacks them to _MEIPASS)"""
-    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
+    """files packaged with the installer (PyInstaller unpacks them to _MEIPASS); from the source, the repository"""
+    base = getattr(sys, '_MEIPASS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     return os.path.join(base, *p)
 
 

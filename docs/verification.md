@@ -7,7 +7,7 @@ FM27 after its 9 Dec 2026 update, files untouched (Steam "Verify integrity of ga
 **In-game:** the `outlier` skin folder loads from Preferences and FM shows its default look (home overview checked at 3440 × 1440).
 
 **Patcher, on copies of the untouched files:**
-- `python patches.py check`: all four interface bundles read, re-save and read back with the same objects.
+- `python builder/patches.py check`: all four interface bundles read, re-save and read back with the same objects.
 
   | Bundle | Objects | Size before → after |
   |---|---|---|

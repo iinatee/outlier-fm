@@ -10,7 +10,7 @@ sheets don't grow. Text widths measured with FM's font at Text Scaling "Larger" 
 inside is 288 units wide at 21:9; "Done Deals" 69, "Foreign Import" 90, "Total Spent" 68; "Incoming Manager" 115 and
 "Outgoing Manager" 114, each with its number (19 for two figures) 4 after it: 276 together, laid out with FM's own layout engine.
 
-    python transfers.py <folder with the table views and gameworld bundles> <output folder>
+    python builder/transfers.py <folder with the table views and gameworld bundles> <output folder>
         runs only this module's patches (to add them to bundles that already hold the others)
 """
 import copy

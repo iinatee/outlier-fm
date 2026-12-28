@@ -5,7 +5,7 @@ below at 21:9, both rows ending at column 21 with the last 6 free for OppShape's
 tile keeps the one it has in 0.10.16."""
 import os, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import opposition as O
 from test_match_layouts import _row_widths
 

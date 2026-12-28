@@ -1,8 +1,8 @@
 """Can FM run what we put in its files? Every element, binding and template reference in the patched bundles is held against
 the way FM itself uses it.
 
-    python tools_bindings.py ORIG_DIR PATCHED_DIR             # faults: exit 1 if there are any
-    python tools_bindings.py ORIG_DIR PATCHED_DIR --review    # also what FM never does itself in this way, to look at by hand:
+    python builder/bindings.py ORIG_DIR PATCHED_DIR             # faults: exit 1 if there are any
+    python builder/bindings.py ORIG_DIR PATCHED_DIR --review    # also what FM never does itself in this way, to look at by hand:
                                                               # a value it never reads there, an element it never puts there,
                                                               # and its named elements that are gone (its code may look for them)
 

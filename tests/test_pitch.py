@@ -4,7 +4,7 @@ import os, re, sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import engine
 import patches  # noqa: F401  (registers the patches in their order)
 import pitch as P

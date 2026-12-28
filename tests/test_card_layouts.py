@@ -4,7 +4,7 @@ tiles stacked in one column), and templates: a slot draws the template its confi
 carry another size than their template's), and the plans keep that the largest template that fits the slot."""
 import copy, os, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import rework as R
 from test_match_layouts import _row_widths
 

@@ -1,4 +1,4 @@
-"""tools_bindings.py: what FM can't run in a patched file is found before it reaches the game"""
+"""bindings.py: what FM can't run in a patched file is found before it reaches the game"""
 import copy
 import os
 import struct
@@ -6,8 +6,8 @@ import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import tools_bindings as T  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
+import bindings as T  # noqa: E402
 
 SHOW, SWITCH = '690be8be67e3d4a4c932f402d5a73176', 'f6f314e9db56227459137669d87c44e9'       # FM's "show by a number", "switch by a number"
 
