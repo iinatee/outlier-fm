@@ -17,17 +17,18 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 string to = args[0], pics = args.Length > 1 && args[1] != "" ? args[1] : null;
 Directory.CreateDirectory(to);
 Theme.LearnOwn(); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)
+if (Environment.GetEnvironmentVariable("OLR_HIGHLIGHT") is { } own) Theme.Highlight(own);                                          // OLR_HIGHLIGHT: "rose" and the rest (Theme.Accents)
 // OLR_ROOM: "1680,860": the pages that are drawn smaller where there is less room (PageScale), in that room, and nothing else
 bool whole = Environment.GetEnvironmentVariable("OLR_WHOLE") != null;                 // the same pages before they are made smaller, to compare
 var room = Environment.GetEnvironmentVariable("OLR_ROOM")?.Split(',').Select(float.Parse).ToArray();
 IEnumerable<(string, Bx)> In(float minW, float minH, float less, Func<float, float, IEnumerable<(string, Bx)>> pages) =>
     PageScale.Fit(room[0], room[1] - less, minW, minH, out float pw, out float ph, out float k) ? pages(pw, ph).Select(q => (q.Item1, whole ? q.Item2 : PageScale.Shrink(q.Item2, k))) : throw new Exception($"no room: {k}");
 IEnumerable<(string, Bx)> Smaller() => In(ClubPlan.MinW, ClubPlan.MinH, 0, Clubs.Pages).Concat(In(HomePlan.MinW, HomePlan.MinH, 0, Homes.Pages)).Concat(In(CompSitePlan.MinW, CompSitePlan.MinH, 0, Comps.Pages))
-    .Concat(In(CompTablePlan.MinW, CompTablePlan.MinH, 0, Comps.TablePages)).Concat(In(CompStatsPlan.MinW, CompStatsPlan.MinH, 0, Stats.Pages)).Concat(In(RecruitDraw.MinW, RecruitDraw.MinH, 0, Recruits.Pages))
-    .Concat(In(FeedbackPlan.MinW, FeedbackPlan.MinH, 47, Feedbacks.Pages)).Concat(In(ReportPlan.MinW, ReportPlan.MinH, 156, Reports.Pages)).Concat(In(PressPlan.LeastW, PressPlan.LeastH, 0, Presses.Pages));
+    .Concat(In(CompTablePlan.MinW, CompTablePlan.MinH, 0, Comps.TablePages)).Concat(In(CompStatsPlan.MinW, CompStatsPlan.MinH, 0, Stats.Pages)).Concat(In(RecruitDraw.MinW, RecruitDraw.MinH, 0, Recruits.Pages)).Concat(In(StaffOffersPlan.MinW, StaffOffersPlan.MinH, 0, Hires.Pages))
+    .Concat(In(FeedbackPlan.MinW, FeedbackPlan.MinH, 47, Feedbacks.Pages)).Concat(In(ReportPlan.MinW, ReportPlan.MinH, 156, Reports.Pages)).Concat(In(PressPlan.LeastW, PressPlan.LeastH, 0, Presses.Pages)).Concat(In(TrainingPlan.MinW, TrainingPlan.MinH, 0, Trainings.Pages));
 string only = args.Length > 2 ? args[2] : null;     // names of the pages wanted begin with (more than one: commas between)
 Sheet.UsMark = Sheet.UsInk = 0xE9C41F;               // ClubTint sets them in the game: the previews' club is Roda JC
-foreach (var (name, page) in room != null ? Smaller() : Slims.Pages().Concat(Slims.Smaller()).Concat(Clubs.Pages()).Concat(MatchFoots.Pages()).Concat(Recruits.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Presses.Pages()).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()).Concat(MatchNows.Pages()).Concat(MatchShapes.Pages()).Concat(MatchPenalties.Pages()).Concat(MatchOpposition.Pages()).Concat(MatchStages.Pages()).Concat(MatchGrids.Pages()).Concat(MatchGrids.More()).Concat(MatchGrids.Wides()).Concat(MatchGrids.Beside()).Concat(MatchReports.Pages()).Concat(MatchReports.Out()).Concat(LastMatches.Pages()).Concat(Prefs.Pages()).Concat(Setups.Pages()).Concat(Duties.Pages()))
+foreach (var (name, page) in room != null ? Smaller() : Slims.Pages().Concat(Trainings.Pages()).Concat(Slims.Smaller()).Concat(Clubs.Pages()).Concat(MatchFoots.Pages()).Concat(Recruits.Pages()).Concat(Hires.Pages()).Concat(Feedbacks.Pages()).Concat(args.Length > 4 ? Reports.Pages(float.Parse(args[3]), float.Parse(args[4])) : Reports.Pages()).Concat(args.Length > 4 ? Homes.Pages(float.Parse(args[3]), float.Parse(args[4])) : Homes.Pages()).Concat(Homes.CardPages()).Concat(args.Length > 4 ? MatchDays.Pages(float.Parse(args[3]), float.Parse(args[4])) : MatchDays.Pages()).Concat(Presses.Pages()).Concat(PressRooms.Pages()).Concat(Meetings.Pages()).Concat(Meetings.Pages(1680, 885)).Concat(PressRooms.Pages(1680)).Concat(Comps.Pages()).Concat(Comps.TablePages()).Concat(Stats.Pages()).Concat(Continues.Pages()).Concat(MatchNows.Pages()).Concat(MatchShapes.Pages()).Concat(MatchPenalties.Pages()).Concat(MatchOpposition.Pages()).Concat(MatchStages.Pages()).Concat(MatchGrids.Pages()).Concat(MatchGrids.More()).Concat(MatchGrids.Wides()).Concat(MatchGrids.Beside()).Concat(MatchReports.Pages()).Concat(MatchReports.Out()).Concat(LastMatches.Pages()).Concat(Prefs.Pages()).Concat(Setups.Pages()).Concat(Duties.Pages()))
 {
     if (only != null && !only.Split(',').Any(o => name.StartsWith(o))) continue;
     Look.Page = page; Look.Pick = page.Pick?.Split('\n');
@@ -65,7 +66,8 @@ static void Html(StringBuilder o, Bx b, string pics)
     o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
     string Pic(Named w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
     if (b.Pic != null) o.Append($"<img style='width:100%;height:100%;object-fit:fill' src='data:image/png;base64,{Convert.ToBase64String(Png.Of(b.Pic))}'>");
-    if (b.Face != null) o.Append(Pic(b.Face, "f"));
+    if (b.Face != null && b.Cut) o.Append(pics != null && b.Face.Ref is string { Length: > 0 } cut ? $"<img style='width:100%;height:100%;object-fit:contain;object-position:bottom' src='{pics}/{cut}.png'>" : Look.Shape);
+    else if (b.Face != null) o.Append(Pic(b.Face, "f"));
     if (b.Badge != null) o.Append(Pic(b.Badge, "c"));
     if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
     if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
@@ -73,7 +75,7 @@ static void Html(StringBuilder o, Bx b, string pics)
     if (b.Shirt is { Pic: not null } own) o.Append($"<img class=c src='{pics}/{own.Pic}.png'>");
     else if (b.Shirt != null) { var p = new Svg(); Sheet.Shirt(p, 0, 0, b.W, b.Shirt.Back, b.Shirt.Fore); o.Append($"<svg width={b.W} height={b.H}>{p.O}</svg>"); }
     if (b.Stars.Known) for (int i = 0; i < 5; i++) o.Append($"<svg class=star style='position:absolute;left:{i * 14}px;top:0' width=16 height=16 viewBox='0 0 16 16'>{Look.Star(b.Stars.Class(i))}</svg>");
-    if (b.Act != null) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#6F93BD" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#1D2632")};border-radius:4px'><span style='text-align:center;font-size:{15.5f * (Look.Page.W < 1700 ? 0.85f : 1)}px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
+    if (b.Act is { Bare: false }) o.Append($"<div style='left:0;top:0;width:100%;height:{b.H}px;box-sizing:border-box;border:1px solid {(b.Act.Main ? "#6F93BD" : "#56697F")};background:{(b.Act.Main ? "#3F6690" : "#1D2632")};border-radius:4px'><span style='text-align:center;font-size:{15.5f * (Look.Page.W < 1700 ? 0.85f : 1)}px;color:#fff;line-height:{b.H - 2}px'>{WebUtility.HtmlEncode(b.Act.Text)}</span></div>");
     // OLR_LIT: a pizza's slice as under the mouse, with the words and rows that light up with it
     string lit = Environment.GetEnvironmentVariable("OLR_LIT");
     if (lit != null && b.Of == lit && b.Text != null) b.Ink = Olr.White;
@@ -88,6 +90,7 @@ static void Html(StringBuilder o, Bx b, string pics)
 static class Look
 {
     internal static string[] Pick; internal static Bx Page;
+    internal const string Shape = "<svg viewBox='0 0 100 100' width='100%' height='100%' fill='#fff' fill-opacity='.22'><circle cx='50' cy='38' r='18'/><circle cx='50' cy='98' r='36'/></svg>";
     const string P = "M8 1.2l2 4.6 5 .4-3.800 3.200 1.200 4.900L8 11.700l-4.400 2.600 1.200-4.900L1 6.200l5-.4z";
     // by FM's class for it: gold what is sure, pale what may be
     internal static string Star(string c)

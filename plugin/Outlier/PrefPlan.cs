@@ -18,7 +18,7 @@ namespace Outlier;
 //
 // What a click says (Bx.Do): "page:1", "theme:pine", "accent:blue" ("accent:custom", "accent:hue-07"), "view:1" (of the preview), "bar:club", "tint:screen", "pitch:grass", "behind:fade", "slot:2:load" (save,
 // clear), "scale:pct", "look:clear", "mine", "step:5", "swatch:3" (from 0; -1: the set's own), "limit:5:-1", "numbers:box", "rows:tall",
-// "motion:off", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "layout:home:2", "layout:continue:0", "reset".
+// "motion:off", "side:collapsed", "menurate:144", "matchrate:60", "graphics:full", "group:2:on", "screen:HomePage", "screens", "layout:home:2", "layout:continue:0", "reset".
 internal static class PrefPlan
 {
     internal const string Tab = "Outlier", MatchRate = "Match frame rate", MatchRateHelp = "The most frames a second during a match. Lower is easier on the graphics card.",
@@ -30,6 +30,7 @@ internal static class PrefPlan
     {
         public int Page;                         // one of the five above
         public int Home, Continue;               // the layouts in use
+        public bool Narrow;                      // a 16:9 screen
         public bool BarClub, Tint, Screen;       // the top bar in club colour; the tint, and whether it is the club's on screen
         public bool Percent;                     // which scale the limits are of
         public int Step = -1;                    // the step whose colour is being picked
@@ -73,7 +74,7 @@ internal static class PrefPlan
         float bh = h - Help - 6, x = ListW + Across, cw = Whole((w - x - Across - Side) / 2), right = w - Side - cw;
         Pages(page.Add(new Bx { Key = "pages", W = ListW, H = bh, Sig = Now }), bh, s);
         if (s.Page == List) Screens(page, x, w - x - Side, bh, s);
-        else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); Example(new Column(page, s, right, cw), "example", 6, Display.RowOf(Row - 4), s, false); }
+        else if (s.Page == Shown) { Settings(new Column(page, s, x, cw), s); var r = new Column(page, s, right, cw); Example(r, "example", 6, Display.RowOf(Row - 4), s, false); Side_(r, s); }
         else if (s.Page == Rating) { Sets(new Column(page, s, x, cw), s); Limits(new Column(page, s, right, cw), s); }
         else if (s.Page == Layout)
         {
@@ -480,9 +481,20 @@ internal static class PrefPlan
         for (int i = 0; i < Display.Screens.Length; i++)
         {
             var (name, of) = Display.Screens[i]; int on = of.Count(o => s.Shows(o.Key));
-            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, string.Join(", ", of.Select(o => o.Name)) + ".", on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
+            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, Screens_(of.Select(o => o.Name).ToArray()), on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
         }
         float y = g.Next("Each screen by itself", "Outlier's or FM's version, screen by screen. " + Next_, false, 130); Button(g.T, c.W - 130, y + 4, 130, Step, "Choose screens", "screens");
+    }
+
+    // As many as the line at the foot holds; "Choose screens" has them all
+    private static string Screens_(string[] all) { int n = all.Length; string Said() => string.Join(", ", all.Take(n)) + (n < all.Length ? $" and {all.Length - n} more." : "."); while (n > 1 && Said().Length > 140) n--; return Said(); }
+
+    // The list of main pages. What it costs at 16:9 is said where it is picked (SideSize.cs)
+    private static void Side_(Column c, State s)
+    {
+        var g = c.Next("side", "Side list", Row);
+        g.Choose("Main pages", "Collapsed shows icons and opens as you point at it." + (s.Narrow ? " Expanded makes the whole screen a little smaller." : "") + " Changes as this window closes.",
+            Display.SideWhole(s.Narrow) ? 0 : 1, ("Expanded", "side:expanded"), ("Collapsed", "side:collapsed"));
     }
 
     // ---- Layouts -------------------------------------------------------------------------------------------------------------------

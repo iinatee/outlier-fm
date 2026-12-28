@@ -23,7 +23,7 @@ internal sealed class DayMan
     public readonly List<double> Last = new(); // his marks in the last five, the latest last; 0: he didn't play
     public int Weight; public string Standing = "";       // his place among the players: 0 none to speak of, 3 a team leader
     public double Mood = double.NaN;           // how happy he is with his playing time, -100 to 100
-    public string Took = ""; public int TookLevel = -1;   // how he took it, FM's words and its number for them
+    public string Took = ""; public int TookLevel = -1; public bool Doubts;   // how he took it, FM's words and its number for them; Doubts: a word that is no more than uneasy where it is said (MeetRule)
     public bool Picked, Off; public int Row = -1;         // chosen to be spoken to alone; can't be; his row in FM's list
 }
 
@@ -65,7 +65,8 @@ internal sealed class DayFacts
     public readonly List<Against> Against = new();
     // the talk and the interview
     public readonly List<Say> Says = new(), More = new();                      // More: "Hand over to", "Additional actions"
-    public string MoreName = "";
+    public string MoreName = ""; public Say Out;                               // Out: what ends a meeting, on a button of its own (MeetRule.WayOut)
+    public bool Acts => More.Count > 0 || Out != null;
     public string Said = "";                   // what you chose, once you have
     public string[] Groups = Array.Empty<string>(); public int Group; public string GroupKey = DayRule.Everybody; public bool Alone, Done, Turning;       // who is spoken to (Group -1: nobody chosen yet; GroupKey: FM's own name of it); Alone: one by one; Done: nothing can be said any more; Turning: others were just chosen, and what can be said to them is still to come
     public bool[] Closed = Array.Empty<bool>();
@@ -75,6 +76,8 @@ internal sealed class DayFacts
     public uint? LeagueOne, LeagueTwo;          // the competition's own colours
     public string Title = "", Yes = "", No = "", Heading = "", Plan = "";       // the box before the match and Instant Result, FM's words; Plan: the match plan chosen, "" where there are none
     public BreakFacts Report;                  // from a break on: the match as the report just before had it
+    public bool Room;                          // a press conference (PressRoomPlan.cs) or a talk with players (MeetingPlan.cs)
+    public bool Meets;                          // a talk with players
     public bool Bare;                          // after a match nothing is known of: only what is asked, and the score
     public bool Ready = true;                  // enough has come for the panels to be filled; until then they stand empty in their places
     public readonly List<(string Asked, string Said)> Past = new();             // the questions already answered, and what you said
@@ -85,6 +88,14 @@ internal sealed class DayFacts
 internal static class DayRule
 {
     internal const string Everybody = "Squad";
+
+    // What FM asks in the box before a match (TeamSelectionInfoDialog): whether to go on, with a yes and a no; to replace somebody who can't play, with "Ok"; or, where
+    // the manager looks after the set pieces and has none yet, to set them up, with an "Ok" of another name (OpenWizard). Ours isn't shown before one of them is there:
+    // it was, for the set pieces, with two buttons FM didn't have, and pressing one of them brought FM's box up instead (log of 0.48.0, and of 0.46.1 on).
+    internal enum Asks { Wait, Goes, Gaps, Pieces, Else }
+    internal static Asks Box(bool yes, bool ok, bool pieces, float since, bool expected) =>
+        yes ? Asks.Goes : since <= (expected && ok ? 0.03f : 0.12f) ? Asks.Wait : ok ? Asks.Gaps : pieces ? Asks.Pieces : since > 0.6f ? Asks.Else : Asks.Wait;
+
     // When nothing can be said any more. For a team talk FM says "completed" as soon as the squad has been spoken to, and only then opens the talks to the defenders,
     // the midfielders, the attackers and single players; "finished" is the word for all of it (its TeamTalkBlock: a group's button is on for completed and not
     // finished). Taken for the end, "completed" left those lines dead in 0.24.0 (owner 24 Dec 2026: "Individual position team talks don't work.").
@@ -152,6 +163,9 @@ internal static class DayRule
         string of = $"the last {form.Count}";
         return lost == 0 && won < form.Count ? $"Unbeaten in {of}" : $"Won {won} of {of}";
     }
+
+    // FM gives a match that hasn't kicked off the score 0 - 0 (0.48.0): one counts once FM has its final result, or a goal has fallen
+    internal static bool Began(bool final, double home, double away) => home >= 0 && away >= 0 && (final || home + away > 0);
 
     // The score as it was: the home side's first
     internal static string Score(Game g)

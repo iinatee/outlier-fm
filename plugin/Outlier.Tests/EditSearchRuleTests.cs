@@ -11,7 +11,7 @@ public class EditSearchRuleTests
     [Fact]
     public void Every_condition_stands_once_in_the_first_group_that_names_it()
     {
-        var list = new[] { "Height", "Age", "Goals", "On Shortlist", "Assists" };
+        var list = new[] { "Height", "Age", "Goals", "Of No Group", "Assists" };
         var b = Sort(list, G("Height,Age", "Age", "Goals,Assists", null, null));
         Assert.Equal(new[] { "Overview", "Performance", "Other" }, b.Select(x => x.Head));
         Assert.Equal(new[] { "Age", "Height" }, b[0].Items.Select(i => i.Name));                 // by name
@@ -20,16 +20,56 @@ public class EditSearchRuleTests
     }
 
     [Fact]
-    public void Fms_own_list_opens_when_the_groups_or_the_names_are_wanting()
+    public void Fms_own_list_opens_only_while_names_are_wanting()          // up to 0.47.2 also without FM's groups: staff have none
+    {
+        Assert.True(Enough(new[] { "a", "b", "c" }, false));
+        Assert.False(Enough(new[] { "a", "", "c", "d" }, false));             // asked for again first
+        Assert.True(Enough(new[] { "a", "", "c", "d" }, true));               // then the fourth is reached by the line to FM's own list
+        Assert.False(Enough(new[] { "a", "", "", "d", "" }, true));
+        Assert.False(Enough(new string[0], true));
+    }
+
+    [Fact]
+    public void Fms_groups_sort_a_list_when_two_of_them_name_half_of_it()
     {
         var list = new[] { "a", "b", "c", "d" };
-        bool Of(string[] l, IReadOnlyList<string>[] g) => Good(l, g);
-        Assert.True(Of(list, G("a", "b", null, null, null)));                     // half of them in two groups
-        Assert.False(Of(list, G("a,b,c,d", null, null, null, null)));             // one group is no sorting
-        Assert.False(Of(list, G("a", null, null, null, null)));
-        Assert.False(Of(list, G(null, null, null, null, null)));
-        Assert.False(Of(new[] { "a", "", "c", "d" }, G("a,c", "d", null, null, null)));   // one that can't be named can't be left out
-        Assert.False(Of(new string[0], G("a", "b", null, null, null)));
+        Assert.True(Covers(list, G("a", "b", null, null, null)));
+        Assert.False(Covers(list, G("a,b,c,d", null, null, null, null)));     // one group is no sorting
+        Assert.False(Covers(list, G("a", null, null, null, null)));
+        Assert.False(Covers(list, G(null, null, null, null, null)));
+    }
+
+    // the staff search shares the page, and FM's groups are those of players (owner 28 Dec 2026: "This is now back?")
+    private static readonly string[] Staff = { "Age", "Job", "Wage", "Contract Expiry Date", "Attacking", "Tactical", "Man Management", "Coaching Qualifications", "Preferred Formation", "Something Of Staff" },
+        Tops = { "", "", "Contract", "Contract", "Attributes", "Attributes", "Attributes", "Coaching", "Coaching", "General" };
+
+    [Fact]
+    public void Staff_have_groups_by_fms_headings()
+    {
+        foreach (var groups in new[] { G(null, null, null, null, null), G("Age", "Nationality,Height", "Goals", null, "Assists") })
+        {
+            var b = Sort(Staff, groups, Tops, null, Tops);
+            Assert.Equal(new[] { "General", "Contract", "Attributes", "Coaching" }, b.Select(x => x.Head));      // as FM has them
+            Assert.Equal(new[] { "Age", "Job", "Something Of Staff" }, b[0].Items.Select(i => i.Name));
+            Assert.Equal(Staff.Length, b.Sum(x => x.Items.Count));
+            Assert.All(b.SelectMany(x => x.Items), i => Assert.Equal(i.Name, Staff[i.At]));
+        }
+    }
+
+    [Fact]
+    public void Staff_have_groups_when_fms_headings_have_no_name()
+    {
+        var b = Sort(Staff, G(null, null, null, null, null), null, new HashSet<string> { "Attacking", "Tactical", "Man Management" }, new string[10]);
+        Assert.Equal(new[] { "Overview", "Personal", Contract, Coaching, Attributes, Rest }, b.Select(x => x.Head));
+        Assert.Equal(new[] { "Something Of Staff" }, b[^1].Items.Select(i => i.Name));
+        Assert.Equal(Staff.Length, b.Sum(x => x.Items.Count));
+    }
+
+    [Fact]
+    public void Players_keep_their_groups_when_fms_headings_have_names()
+    {
+        var list = new[] { "Height", "Age", "Goals", "Assists" }; var groups = G("Height,Age", null, "Goals,Assists", null, null);
+        Assert.Equal(new[] { "Overview", "Performance" }, Sort(list, groups, null, null, new[] { "General", "General", "Stats", "Stats" }).Select(b => b.Head));
     }
 
     [Fact]
@@ -244,4 +284,53 @@ public class EditSearchRuleTests
         Assert.All(blocks.Single(b => b.Head == "Performance").Items, i => Assert.Equal("Goals", i.Of));
         Assert.Equal("Age", blocks[0].Items[0].Name);
     }
+
+    // ---- conditions without the attributes ----
+
+    private static bool[] B(string s) => s.Select(c => c == '#').ToArray();      // #: an attribute, or a row that is left out
+
+    [Theory]
+    [InlineData("...", "", null)]                    // no attribute: FM's own list
+    [InlineData("", "", null)]
+    [InlineData("##", "", "")]                       // attributes only: none under Conditions
+    [InlineData(".#.#", "", "0,2")]
+    [InlineData("#.", "", "1")]
+    [InlineData(".#.#", "3", "0,2,3")]               // "Or" before an attribute: it stays in sight
+    [InlineData("#.", "0", "1")]                     // the first has no word before it
+    [InlineData(".#", "1", null)]
+    public void An_attribute_stands_under_Attributes_alone(string rules, string or, string shown)
+    {
+        var o = or.Split(',', System.StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+        Assert.Equal(shown, Own(B(rules), o) is { } s ? string.Join(",", s) : null);
+    }
+
+    [Theory]
+    [InlineData("Conditions (3)", 1, "Conditions (1)")]
+    [InlineData("Conditions (12)", 0, "Conditions (0)")]
+    [InlineData("3 conditions", 2, "2 conditions")]
+    [InlineData("<size=12>Bedingungen (4)</size>", 2, "<size=12>Bedingungen (2)</size>")]
+    [InlineData("Conditions", 2, "Conditions")]
+    [InlineData("", 2, "")]
+    [InlineData(null, 2, null)]
+    public void The_count_of_the_title_is_of_what_shows(string words, int n, string said) => Assert.Equal(said, Counted(words, n));
+
+    [Theory]
+    [InlineData(".#.", "..#", true, 1)]              // up, past the attribute only: the second row once more
+    [InlineData(".#.", "#..", false, 0)]             // down, the first row
+    [InlineData("#..#.", "#...#", true, 2)]
+    [InlineData(".#.", "..#", false, -1)]            // it was the other arrow
+    [InlineData(".#.", ".#.", true, -1)]             // two that show changed places: seen
+    [InlineData(".#.", ".#", true, -1)]              // one taken away
+    [InlineData("#..#", "..##", true, -1)]           // another search
+    [InlineData("##.", "#.#", true, 0)]              // another attribute stands before it: once more, then it is first
+    [InlineData("#.#", ".##", true, 0)]
+    public void An_arrow_that_only_passed_a_hidden_row_is_pressed_again(string was, string now, bool up, int row) => Assert.Equal(row, Passed(B(was), B(now), up));
+
+    [Fact]
+    public void Nothing_is_pressed_before_the_list_was_seen_once() => Assert.Equal(-1, Passed(null, B(".#"), true));
+
+    // FM's switch before a condition is on for "And": read the other way round, every attribute stood under Conditions a second time
+    [Theory]
+    [InlineData(1d, "", true)] [InlineData(0d, "", false)] [InlineData(double.NaN, "True", true)] [InlineData(double.NaN, "false", false)] [InlineData(double.NaN, "", null)] [InlineData(double.NaN, null, null)]
+    public void The_word_before_a_condition_is_and_when_the_switch_is_on(double n, string s, bool? and) => Assert.Equal(and, EditSearchRule.And(n, s));
 }

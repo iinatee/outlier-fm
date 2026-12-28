@@ -5,6 +5,7 @@ BaseCardTemplateImpl.OnContentCloned	ok
 BindableSwitchElement.ElementVisibilityChanged	ok
 BindableSwitchElement.UnbindFromData	ok
 ClubReferenceDataHandler.HandleClicked	ok
+ContinueManagerModule.OnPreferencesApplied	ok
 ContinueManagerModule.ProcessCurrentContinueFlowState	ok
 ContinueManagerModule.SetContinueState	ok
 DataReferenceHandlerBase.HandleClicked	ok

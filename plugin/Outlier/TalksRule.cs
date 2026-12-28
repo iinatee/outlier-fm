@@ -7,7 +7,19 @@ internal static class TalksRule
     // the squad table: its title, its labels, a row a player; the skin keeps room for some rows, fewer make it lower
     public const float Head = 36f, Labels = 24f, Row = 33f, Line = 1f;
     public static int Rows(float height) => float.IsNaN(height) ? 1 : System.Math.Max(1, (int)System.Math.Floor((height - Line - Head - Labels) / Row + 0.05f));
-    public static float Place(int rows) => Line + Head + Labels + rows * Row;
+    public static float Place(int rows, float row = Row) => Line + Head + Labels + rows * row;
+
+    // a row with a second line under the name, in a staff member's table where it is narrow (16:9), and the headings that are shorter
+    // words there: with them the longest names are whole
+    public const float Tall = 40f;
+    public static string Short(string heading) => heading switch { "Goalkeeping" => "Keepers", "Youngsters" => "Youth", _ => heading };
+
+    // A text too wide for its room: the size it fits at, in quarters, never under the least. full, at: the size it has with room
+    // enough, and now; need: how wide it is now
+    public const float Least = 11f;
+    public static float Smaller(float full, float at, float need, float room) =>
+        !(at > 0f) || !(need > 0f) || !(room > 1f) ? full
+        : System.Math.Min(full, System.Math.Max(System.Math.Min(Least, full), (float)System.Math.Floor(at * (room - 1f) / need * 4f) / 4f));
 
     // On the page of terms the table takes the rows FM's terms leave it, and gives some of the skin's back when they need the room.
     // room: between the last term and the place at its present height, so the answer is the same once the place has it.
@@ -31,6 +43,24 @@ internal static class TalksRule
     public const float Broad = 1300f, Minutes = 1200f;
     // the height of a fact: they fill the place, but don't drift apart
     public static float Fact(float height, int facts) => facts <= 0 ? Row : System.Math.Clamp((height - Line - Head) / facts, 26f, 40f);
+
+    // What stands beside the heading of the verdict: the word, with five steps before it, and after it "Over Budget". The heading is
+    // always whole ("Deal Assess..." in the test run of 0.48.1), so the rest makes room: smaller steps, smaller letters, then no
+    // steps, which say what the word says, then smaller letters still. Step 0: no steps.
+    public readonly record struct Beside(float Size, float Step, float Gap, float After);
+    public const float HeadSize = 16f, HeadGap = 12f, WordGap = 4f;
+    private const float HeadSpare = 6f;
+    public static Beside Heading(string title, string word, string also, bool steps, float width)
+    {
+        bool both = word != "" && also != "";
+        string said = both ? word + "," : word;
+        float room = width - Sheet.Wide(title, HeadSize, true) - HeadGap - HeadSpare;
+        bool Fits(Beside b) => (b.Step > 0 ? 5 * b.Step + 4 * b.Gap + b.After : 0) + Sheet.Wide(said, b.Size, steps) + (both ? WordGap + Sheet.Wide(also, b.Size, true) : 0) <= room;
+        Beside last = new(13f, 0, 0, 0);
+        foreach (var b in steps ? new Beside[] { new(16f, width < 460 ? 12f : 16f, 3f, 10f), new(16f, 12f, 3f, 10f), new(14f, 8f, 2f, 8f), new(14f, 0, 0, 0) } : new Beside[] { new(14f, 0, 0, 0) })
+            if (Fits(b)) return b;
+        return last;
+    }
 
     // the key figures over the place: a heading and a line of six, or two where there is room for them. A transfer keeps room for
     // two more terms, so that the figures don't come and go as its clauses are added.

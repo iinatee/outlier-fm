@@ -79,7 +79,7 @@ internal sealed class RailFacts
         FoundIn = r.FoundIn; FocusIn = r.HuntsIn; ScoutsIn = r.ScoutsIn; DealsIn = r.DealsIn; Window = r.Purse.Window;
         int Of(By by) => r.Found.Count(p => (p.By & by) != 0);
         Found = r.Found.Count; ByScouts = Of(By.Scouts); ByFocus = Of(By.Focus); ByShortlist = Of(By.Shortlist); ByData = Of(By.Data);
-        Focuses = r.Hunts.Count(h => !h.Done); Struggling = r.Hunts.Count(h => !h.Done && h.Struggling); Scouts = r.Scouts.Count; ToAnswer = r.Deals.Count(d => d.Answer);
+        Focuses = r.Hunts.Count(h => !h.Done); Struggling = r.Hunts.Count(h => !h.Done && h.Struggling); Scouts = r.Scouts.Count; ToAnswer = r.Deals.Count(RecruitRule.Waits);
         EndingNames.Clear();
         if (r.OwnIn && r.Today.Year > 0)
             EndingNames.AddRange(r.Own.Where(p => !p.LoanIn && p.Known && p.End.Year > 0 && ContractPlan.SeasonEnd(p.End.Year, p.End.Month) == ContractPlan.SeasonEnd(r.Today.Year, r.Today.Month)).Select(p => p.P.Name));
@@ -165,7 +165,7 @@ internal static class RailCards
                 if (f.Next is { Opp: not "" }) c.Say("Next opponent", f.When == "" ? f.Next.Opp : $"{f.Next.Opp}, {Low(f.When)}");
                 break;
             case "Training":
-                Is("The week's sessions, individual work and mentoring", "Training Schedule", "Next Match Preparation", "Individual", "Mentoring", "Intensity", "Coach Assignments");
+                Is("The week's sessions, individual work and mentoring", "Training Schedule", "Next Match Preparation", "Individual", "Development", "Mentoring", "Intensity", "Coach Assignments");
                 if (f.AtRisk >= 0) c.Say("At risk of injury", f.AtRisk == 0 ? "None" : Many(f.AtRisk, "player"), f.AtRisk > 0 ? RailTone.Look : RailTone.None);
                 c.Say("Set to return", f.Returns);
                 break;

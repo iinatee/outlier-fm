@@ -182,7 +182,7 @@ internal sealed class RecruitRead
         a.Text(src, "TransferValueRange.TransferValueRangeString", s =>
         {
             if (s.Contains('{')) return;
-            p.ValueText = s.Replace(" - ", " \u2013 ");
+            p.ValueText = s == "Not for Sale" ? "Not for sale" : s.Replace(" - ", " \u2013 ");
             if (OfferFigures.Range(s, out double lo, out double hi)) { p.Lo = lo; p.Hi = hi; }
         });
         a.Num(src, "ActiveInterestedClubsCount", n => p.Suitors = (int)n);

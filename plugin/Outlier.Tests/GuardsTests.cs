@@ -116,6 +116,9 @@ public class GuardsTests
         Assert.Equal("664 minutes, against 22 attacking mids in your league (Eredivisie)", Guards.ProfileCaption("AM", "", 664, 22, "Eredivisie", true));
         Assert.Equal("900 minutes, against 40 attacking mids in their league (Premier League), by ST measures", Guards.ProfileCaption("AM", "ST", 900, 40, "Premier League", false));
         Assert.Equal("Minutes not known, against 17 goalkeepers in your league (small sample)", Guards.ProfileCaption("GK", null, -1, 17, "", true));
+        // under the minutes a score needs, that is said at the end of the line, and the sample isn't as well
+        Assert.Equal("0 minutes, against 0 attacking mids in your league (Premier League)", Guards.ProfileCaption("AM", "", 0, 0, "Premier League", true, 300));
+        Assert.Equal("300 minutes, against 0 attacking mids in your league (too few peers)", Guards.ProfileCaption("AM", "", 300, 0, "", true, 300));
         Assert.Equal("1 minute, against 40 strikers in Campeonato Brasileiro S\u00e9rie A", Guards.ProfileCaption("ST", "", 1, 40, "Campeonato Brasileiro S\u00e9rie A", false));
     }
 

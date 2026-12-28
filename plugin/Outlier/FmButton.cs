@@ -26,6 +26,12 @@ namespace Outlier;
 // (FmAct.Cell): FM has no action by number for those, but a cell of its Transfer Activity table for each, with one button in it that sends
 // the answer to the offer. Such a cell has templates in it, which only FM's own way of making one finds (VisualTreeAssetExtensions.
 // Instantiate; Unity's writes "Unknown Template": the club page's news, 0.10.17).
+//
+// After 0.47.2 (owner 28 Dec 2026 04:20 "Accepting offers here is clunky. If I press the button, it should be accepted"; on Reject, Withdraw
+// and Call Off, which ask for a second press: "As long as they're smoother."): Accept goes to FM on the first press, and says "Accepted" in
+// the same frame (Replies: until FM shows what came of it). The others say "Confirm" in the frame of the press, go on
+// saying so when their tile is made again, and take the second press sooner. FM's buttons are made a few a frame, and nothing on the page is
+// made again while an answer is on its way (Going). A press that can't go to FM yet says so at once and is passed on (HeldPress).
 internal sealed class FmButton
 {
     private const float Wait = 0.7f, Again = 0.25f;
@@ -42,36 +48,46 @@ internal sealed class FmButton
     private bool _shut;                                     // the offers are being read again: not to be pressed for a moment
     private bool _bound, _told, _instead;                   // _told: FM has said whether it can be pressed; _menu: FM's whole menu for the player lies there
     private bool? _able;
-    private static int _made, _none, _notes, _other;
+    private static int _asks, _made, _none, _notes, _other;
     private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
     internal static void NewSave() => Said.Clear();
     private readonly string _key;
     private readonly bool _twice;                           // asked for twice: our "Confirm" comes before FM hears of it
+    private readonly bool _answers;                         // it sends an answer: never two for one double click
+    private readonly AnswerDesk _desk;                      // whose offers they are: Transfer Offers', or the page's own
+    private readonly string _kind;                          // which answer
+    private readonly string _who;                           // its name for that: the tile and the offer, the same when it is made again
     private bool _confirm;                                  // it says "Confirm" now
     private Label _words;
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
-    internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1)
+    internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1, string tile = "")
     {
         _letters = small >= 1 ? 13 : Math.Max(PageScale.Read, (float)Math.Floor(13 * small));
-        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "";
+        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "" && act.Own == "";
         _key = Key(act);
-        _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
+        if (act.Bare) { _bg = new Color(0, 0, 0, 0); _hot = new Color(1, 1, 1, 0.12f); _edge = _bg; } else {
+        _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge); }
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
-        _twice = act.Cell is RecruitDraw.Cell.Accept or RecruitDraw.Cell.End && Settings.On("ConfirmAnswers");
+        _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (act.Cell != "") Once();
+        if (_answers) Once(); else if (act.Own != "") Opens();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
+        if (!_answers) return;
+        float at = Time.realtimeSinceStartup;
+        if (_desk.Lock.Settling(at)) Dim(true);
+        if (_desk.Held.Is(act.Offer, _kind, at)) Waits(true); else if (_twice && _desk.Lock.Asked(_who, at)) Confirm(true);
     }
 
     // Which button this is: the action, and FM's number for whom or what it is for
     private static string Key(FmAct act)
     {
         if (act.Cell != "") return act.Key == "" ? "" : act.Cell + " " + act.Key;
+        if (act.Own != "") return act.Key == "" ? "" : act.Own + " " + act.Key;
         try { return act.Id != 0 && act.On is Il2CppSystem.Object on && Fm.AsTyped(on) is { } v && ClubAsk.Record(v) is { Kind: >= 0 } r ? $"{act.Id} {r.Kind} {r.No}" : ""; } catch { return ""; }
     }
 
@@ -87,14 +103,15 @@ internal sealed class FmButton
 
     // The names FM's pages have such a thing under
     private static readonly string[] Player = { "person", "player" };
-    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
+    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range or TrainingPlan.Act.Tactic or TrainingPlan.Act.Groups or TrainingPlan.Act.Levels ? new[] { "team" } : Player;
 
     // Whether a press may reach FM's button
-    private bool Passes(float now) => !RecruitOffers.Lock.Shut(now, RecruitOffers.Unsure) && (!_twice || RecruitOffers.Lock.Confirms(this, now));
+    private bool Passes(float now) => !_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) && (!_twice || _desk.Lock.Confirms(_who, now));
 
     // FM's button sends its answer at every release of the mouse. A press is heard here first, on its way down to FM's button, and goes no
-    // further where it isn't to reach FM: one that is to be confirmed, and the second of a double click, for all the answers on the page
-    // (AnswerLock). While FM's button isn't to be pressed it is hidden from the mouse as well; the press then lands on the box
+    // further where it isn't to reach FM: one that is to be confirmed, and the second of a double click on the same offer (AnswerLock).
+    // While FM's button isn't to be pressed it is hidden from the mouse as well; the press then lands on the box, and is held there until it
+    // can go (HeldPress). Asking for the second press sends nothing, so it waits for nothing
     private void Once()
     {
         _box.pickingMode = PickingMode.Position;
@@ -104,20 +121,129 @@ internal sealed class FmButton
             bool on = false;
             try
             {
-                float now = Time.realtimeSinceStartup; var l = RecruitOffers.Lock;
-                if (_twice && !l.Confirms(this, now)) { if (_able == true && !l.Shut(now, RecruitOffers.Unsure)) l.Ask(this, now); }
-                else on = l.Down(now, RecruitOffers.Unsure);
+                float now = Time.realtimeSinceStartup; var l = _desk.Lock;
+                bool may = _able == true && !_waits && !_sent;
+                if (_twice && !l.Confirms(_who, now))
+                {
+                    if (may && !l.Settling(now)) { l.Ask(_who, now); if (!_confirm) Confirm(true); if (_asks++ < 20) Out.Line($"fmbutton: {_act.Text} asks for a second press ({_act.Key})"); }
+                }
+                else if (may && l.Down(_act.Offer, _kind, now))
+                {
+                    _held = now;
+                    on = !_shut && _fm != null && _fm.enabledInHierarchy && !l.Shut(_act.Offer, now, _desk.Unsure);       // _shut: FM's isn't under the mouse until the next frame
+                    if (on) _desk.Held.Off(); else _desk.Held.Down(_act.Offer, _kind);      // one or the other: never twice
+                }
             }
             catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
             if (!on) e.StopImmediatePropagation();
         };
-        Action<ClickEvent> click = e => { try { RecruitOffers.Pressed(Time.realtimeSinceStartup, $"{_act.Text} pressed ({_act.Key}{(_able == true ? "" : ", which FM doesn't allow")})"); } catch { } };
+        Action<ClickEvent> click = e => { try { Pressed(Time.realtimeSinceStartup); } catch (Exception x) { if (_none++ < 4) Note("an answer: " + Hover.FirstLine(x.Message)); } };
+        Action<PointerUpEvent> up = e =>
+        {
+            try
+            {
+                if (e.button != 0 || !_desk.Held.Up(_act.Offer, _kind, _desk.Says(_act), Time.realtimeSinceStartup)) return;
+                _held = -100f;
+                _desk.Lock.Forget(_who); _desk.Heard(_act); Waits(true);
+            }
+            catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
+        };
+        Action<PointerLeaveEvent> off = e => _desk.Held.Off();
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         var c = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
-        _keep.Add(down); _keep.Add(click); _keep.Add(d); _keep.Add(c);
+        var u = DelegateSupport.ConvertDelegate<EventCallback<PointerUpEvent>>(up);
+        var o = DelegateSupport.ConvertDelegate<EventCallback<PointerLeaveEvent>>(off);
+        _keep.Add(down); _keep.Add(click); _keep.Add(up); _keep.Add(off); _keep.Add(d); _keep.Add(c); _keep.Add(u); _keep.Add(o);
+        _box.RegisterCallback<PointerUpEvent>(u, TrickleDown.TrickleDown);
+        _box.RegisterCallback<PointerLeaveEvent>(o);
         _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
         _holder.RegisterCallback<ClickEvent>(c, TrickleDown.TrickleDown);
     }
+
+    // FM's button has been pressed, by the mouse or for a press that was held
+    private void Pressed(float now, int held = -1)
+    {
+        _held = -100f;
+        bool going = InLine();
+        if (going) { _going = this; _goingAt = now; }
+        if (_desk.Pressed(now, _act, _able == true, going, held)) Sent();
+    }
+    // One that was held goes to FM as FM's own keyboard and gamepad press a button: the same line, the same answer
+    private void Release(float now)
+    {
+        if (_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) || !_desk.Current(_act)) return;
+        if (_fm?.TryCast<SIButton>() is not { } b || b.panel == null || !b.enabledInHierarchy) return;
+        int ms = _desk.Held.Go(_act.Offer, _kind, now);
+        if (ms < 0) return;
+        b.Submit();
+        Pressed(now, ms);
+    }
+
+    // An answer is on its way to FM: the mouse is down on one, or FM has it in line. FM puts what a button does in a line (UIEventQueue) and
+    // sends it off a frame or more later, with what the button is bound to; without the button by then the answer isn't sent, and all of
+    // FM's own that comes after it in the line waits behind it. So the page is left as it is until then
+    private static FmButton _going;
+    private static float _goingAt, _held = -100f;
+    internal static bool Going(float now)
+    {
+        if (now - _held is >= 0 and < 0.6f) return true;
+        if (_going == null) return false;
+        if (now - _goingAt < 5f && _going.InLine()) return true;
+        if (now - _goingAt > 0.5f) Note($"{_going._act.Text}: FM took {(now - _goingAt) * 1000:0} ms to send it");
+        _going = null;
+        return false;
+    }
+    internal bool Its => ReferenceEquals(_going, this);
+
+    // One of FM's drop-downs is open, or what was chosen in it is on its way. Its list hangs on the drop-down: made again in between, the list stands there for nothing
+    // and the choice never gets to FM (a player's focus, 28 Dec 2026: the press on his row asked for his details, and with those in all the rows were made again)
+    private static FmButton _choosing;
+    private static float _choseAt;
+    internal bool Chooses => ReferenceEquals(_choosing, this);
+    private void Opens()
+    {
+        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; _listed = _counted = false; _said = Says(); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+        _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+    }
+    // What FM's drop-down says now: its own words for what is chosen in it, which it has at once
+    private static bool _listed, _counted; private static string _said = "";
+    internal static int Choices; internal static (string Own, string Key, string Words) Chosen;
+    private string Says()
+    {
+        try
+        {
+            if (_fm?.TryCast<SIDropdown>() is not { } m) return "";
+            for (int i = 0; i < m.hierarchy.childCount; i++) if (m.hierarchy[i] is { name: "SelectionField" } field) return Words(field, 0);
+        }
+        catch { }
+        return "";
+        static string Words(VisualElement e, int d)
+        {
+            if (e.resolvedStyle.display == DisplayStyle.None) return "";
+            if (e.TryCast<TextElement>()?.text is { Length: > 1 } t) return (Fm.Text(t) ?? "").Trim();
+            for (int i = 0; d < 10 && i < e.hierarchy.childCount; i++) if (Words(e.hierarchy[i], d + 1) is { Length: > 0 } s) return s;
+            return "";
+        }
+    }
+    internal static bool Choosing(float now)
+    {
+        if (_choosing == null) return false;
+        try
+        {
+            if (_choosing._fm?.TryCast<SIDropdown>() is { } m && m.panel != null)
+            {
+                bool open = m.IsOpen; if (open || m.SelectionEvents?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending) _choseAt = now;
+                if (_listed && !open && _choosing.Says() is { Length: > 0 } s && s != _said) { _said = s; _counted = true; Chosen = (_choosing._act.Own, _choosing._act.Key, s); Choices++; }
+                _listed |= open;
+            }
+        }
+        catch { }
+        if (now - _choseAt is >= 0 and < 0.6f) return true;
+        // its list was open and the words on it are the same: perhaps nothing was chosen, perhaps they come late
+        if (_listed && !_counted) { Chosen = (_choosing._act.Own, _choosing._act.Key, ""); Choices++; }
+        _choosing = null; return false;
+    }
+    private bool InLine() { try { return _fm?.TryCast<SIButton>()?.Events?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending; } catch { return false; } }
 
     // FM's part, bound under the page it stands on, with what it is for under FM's name for it. False: FM is still making the page
     private bool Bind()
@@ -125,35 +251,42 @@ internal sealed class FmButton
         if (_act.On is not Il2CppSystem.Object on || Fm.AsTyped(on) is not { } what) return false;
         var view = BindingUtils.GetViewKey(_holder);
         if (!view.IsValid()) return false;
-        VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : new FMActionButton
+        VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : _act.Own != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(_act.Own)) : new FMActionButton
         {
             ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true,
         };
         if (part.TryCast<FMActionButton>() is { } act) Fm.SetValue(act, nameof(FMActionButton.RecordsBinding), new BindingPath(Names[0]));
-        if (_act.Cell != "" && part.Q((string)null, "si-error") != null && _none++ < 4) Note($"{_act.Text}: FM's cell for it did not load");
+        if ((_act.Cell != "" || _act.Own != "") && part.Q((string)null, "si-error") != null && _none++ < 4) Note($"{_act.Text}: FM's cell for it did not load");
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(part);
         var el = wrapped.Item1 ?? part;
         _holder.Add(el);
         if (el.Pointer != part.Pointer) Fill(el);
         var key = Fm.Child(view, "olract");
         foreach (string n in Names) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, what); }
+        if (_act.With != null) foreach (var (n, value) in _act.With) if (value is Il2CppSystem.Object o && Fm.AsTyped(o) is { } also) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, also); }
         wrapped.Item2?.Bind(ref key);
         _roots.Add(wrapped.Item2);
         return true;
     }
 
     // Once a frame while the page is up: every frame until FM's button is there, then four times a second for whether it can be pressed.
-    // True: nothing more to look at
-    internal bool Look(float now)
+    // True: nothing more to look at. until: FM's part is not made after that, but in the next frame
+    internal bool Look(float now, long until)
     {
         if (_holder.panel == null) return false;
-        if (_act.Cell != "" && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
-        if (_twice && _confirm != RecruitOffers.Lock.Asked(this, now)) Confirm(!_confirm);
+        if (_answers && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (_answers && !_sent)
+        {
+            if (_waits != _desk.Held.Is(_act.Offer, _kind, now)) Waits(!_waits);
+            if (_waits) try { Release(now); } catch (Exception e) { if (_none++ < 4) Note($"{_act.Text}, held: {Hover.FirstLine(e.Message)}"); }
+            if (_dim != _desk.Lock.Settling(now)) Dim(!_dim);
+        }
+        if (_twice && !_sent && !_waits && _confirm != _desk.Lock.Asked(_who, now)) Confirm(!_confirm);
         if (now < _next) return false;
         if (_at < 0) _at = now;
         try
         {
-            if (!_bound) _bound = Bind();
+            if (!_bound) { if (System.Diagnostics.Stopwatch.GetTimestamp() > until) { _at = now; return false; } _bound = Bind(); }
             if (_bound && _menu) { Able(true); _next = now + Again; return false; }
             if (_bound && (_fm == null || _fm.panel == null || !Shown(_fm)))
             {
@@ -234,7 +367,7 @@ internal sealed class FmButton
     {
         Plain();
         Border(_box, 1, _edge); Radius(_box, 4);
-        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, _letters, _act.Main ? Color.white : Hex(Sheet.Txt));
+        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Bare ? "" : _act.Text, _letters, _act.Main ? Color.white : Hex(Sheet.Txt));
         Fill(l);
         l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         l.SendToBack();
@@ -250,6 +383,35 @@ internal sealed class FmButton
         _box.style.backgroundColor = on ? Hex(RecruitDraw.Amber) : _bg; Border(_box, 1, on ? Hex(RecruitDraw.Amber) : _edge);
         if (_able == true) Light();
     }
+    // It was pressed and waits to go to FM: that it was heard. Off: as it was
+    private bool _waits;
+    private void Waits(bool on)
+    {
+        _waits = on; _confirm = false;
+        _words.text = on ? _act.Cell == RecruitDraw.Cell.Open ? "Opening\u2026" : "Sending\u2026" : _act.Text;
+        _words.style.color = on ? Hex(Sheet.Soft) : _act.Main ? Color.white : Hex(Sheet.Txt);
+        _box.style.backgroundColor = on ? new Color(0, 0, 0, 0) : _bg; Border(_box, 1, _edge);
+        if (on) Tip.NotHot(_box); else if (_able == true && !_dim) Light();
+    }
+    // The offers have just changed places: not to be pressed for a moment, and it looks so
+    private bool _dim;
+    private void Dim(bool on)
+    {
+        _dim = on;
+        if (_able != true) return;
+        _box.style.opacity = on ? 0.4f : 1f;
+        if (on) Tip.NotHot(_box); else if (!_waits) Light();
+    }
+
+    // The answer is on its way: what the page is about to say in its place, without waiting for the page
+    private bool _sent;
+    private void Sent()
+    {
+        _sent = true; _confirm = _waits = false;
+        Tip.NotHot(_box);
+        _words.text = _act.After; _words.style.color = Hex(RecruitDraw.Accented); _words.style.unityFontStyleAndWeight = FontStyle.Bold;
+        _box.style.backgroundColor = new Color(0, 0, 0, 0); Border(_box, 1, new Color(0, 0, 0, 0)); _box.style.opacity = 1f;
+    }
     // Lights up under the mouse
     private void Light()
     {
@@ -259,13 +421,16 @@ internal sealed class FmButton
 
     private void Able(bool on)
     {
-        if (on && !Tip.IsHot(_box)) Light();      // forgotten while the page was away
+        if (_sent) return;
+        if (on && !_waits && !_dim && !Tip.IsHot(_box)) Light();      // forgotten while the page was away
         if (_able == on) return;
         _able = on;
-        _box.style.opacity = on ? 1f : 0.4f;
+        if (_act.Bare) _box.style.backgroundColor = on ? _bg : Hex(Olr.Tile, 0.55f); else _box.style.opacity = on && !_dim ? 1f : 0.4f;      // bare: what lies under it is dimmed
         if (on) return;
-        if (_twice) { RecruitOffers.Lock.Forget(this); if (_confirm) Confirm(false); }
-        Tip.NotHot(_box); Plain();
+        // (while the offers are read this may be the button of one that is about to be drawn anew: the press waits for that)
+        if (_answers && !_desk.Unsure && _desk.Current(_act)) { _desk.Held.Forget(_act.Offer, _kind); if (_waits) Waits(false); }
+        if (_twice) { _desk.Lock.Forget(_who); if (_confirm) Confirm(false); }
+        Tip.NotHot(_box); if (!_act.Bare) Plain();
     }
 
     // FM makes none now. A focus and the scouting range have a page of FM's to go to; the rest is dimmed (Actions beside it has all that FM
@@ -290,5 +455,5 @@ internal sealed class FmButton
         for (int i = _holder.childCount - 1; i >= 0; i--) _holder[i].RemoveFromHierarchy();
     }
 
-    internal void Drop() { Unbind(); Tip.NotHot(_box); if (_twice) RecruitOffers.Lock.Forget(this); }
+    internal void Drop() { Unbind(); Tip.NotHot(_box); }      // one that waits for its second press does so in the one made in its place
 }

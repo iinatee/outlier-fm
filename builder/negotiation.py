@@ -28,6 +28,8 @@ import struct
 
 # The page beside the talks panel is 21 columns by 10 rows at 3440 x 1440 with the main page list (navigation.py) at its
 # left; 23 before it (pitch 82.03 UI units, gap 16.4). A pinned layout wider than the page would not be drawn whole.
+# With the list collapsed (RailFold.cs) it has two more, which the one tile that is as high as the page takes.
+ROWS, SPARE = 10, 2
 REPORT, INFO, WAGE, TERMS = 'PortalPlayerReport', 'Contract Negotiation Other Info Block', 'Wage Budget Impact Block', 'Contract Negotiation Contents Block'
 BUDGETS, PLAYING, PROMISES = 'RecruitmentBudgets', 'Playing Time', 'Contract Negotiation Promises Block'
 OFFER, OFFER_TERMS = 'Transfer Offer Status Block', 'Transfer Offer Terms Block'
@@ -56,7 +58,7 @@ def _write_layout(ctx, first, older, plan, larger=None):
     for element, (x, y, w, h) in plan.items():
         g = copy.deepcopy(have[element]); g['m_isOptional'] = 0
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w + (SPARE if h == ROWS else 0), 'y': h}
         if element in (larger or {}):
             name, *size = larger[element]; d = ctx.objs.get(name); d = d and d.read_typetree()
             fit = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if [c['Size']['x'], c['Size']['y']] == size]
@@ -529,6 +531,11 @@ def contract_cards(ctx):
     return 'other information; 4 wage rows, 4 transfer rows for a new player, 1 button'
 
 
+def _beside(aspect, lines):
+    """the facts of the transfer card as they stand on its lines: two on one where the card is 557 wide, one where it is 312 (16:9)"""
+    return [(r,) for pair in lines for r in pair] if aspect == '16:9' else list(lines)
+
+
 @patch(GLOBAL, 'Transfer talks: the player\'s card')
 def transfer_card(ctx):
     """FM's card: the picture without its circle, larger, on the club's colour, with the club and the country in the band; under it
@@ -567,10 +574,11 @@ def transfer_card(ctx):
         _copy(t, tile, label, r, TUID + 95 + 30 * i)
         m = _bare(t, tile, club[0], r, TUID + 100 + 30 * i, [], 'olr-neg-stars'); _map(t, m, 'starrating', path, STARS_TYPE)
         _copy(t, tile, rating, m, TUID + 105 + 30 * i)
-    # two by two on one line, as in the player's header; what can be long has a line of its own
+    # two by two on one line, as in the player's header; what can be long has a line of its own. FM's card at 16:9 is 312 wide, not
+    # 557: one to a line, as on the contract pages (run of 0.48.2 at 16:9, 28 Dec 2026: the stars lay over the next fact's name)
     ours = [_box(t, facts, [], n, TUID + 170 + i) for i, n in enumerate(('olr-neg-score', 'olr-np-rating'))]   # Outlier's: data score and average rating
     lines = ((one['TransferValueRow'], one['WageRow']), (one['ContractExpiryRow'], clubs), able, ours, (one['PositionsRow'],), (one['TransferStatusRow'],))
-    for i, pair in enumerate(lines):
+    for i, pair in enumerate(_beside(ctx.aspect, lines)):   # (ten at most: the numbers up to TUID + 169)
         line = _box(t, facts, ['olr-neg-fact', 'olr-neg-pair'] + ['olr-neg-odd'] * (i % 2), 'olr-neg-pair', TUID + 160 + i)
         for k, r in enumerate(pair): _move(t, r, line); t.refs[r]['data']['m_Classes'] = ['olr-ov-cell'] + ['olr-ov-next'] * k
     caps = [pairs[n][0] for n in ('TransferValueRow', 'WageRow', 'ContractExpiryRow', 'PositionsRow')] + [one['TransferStatusHeading']]

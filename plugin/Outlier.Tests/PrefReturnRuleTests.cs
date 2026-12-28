@@ -6,6 +6,15 @@ using static Outlier.PrefReturnRule.Do;
 // The owner 25 Dec 2026 20:03, on 0.34.0: "Opening preferences in a save automatically brings you back to tactics."
 public class PrefReturnRuleTests
 {
+    // 0.48.0: Confirm with a changed setting over the Data Hub closed it, and Home opened
+    [Theory]
+    [InlineData(true, "Data Hub", "TacticalPlannerTool", true)]      // Preferences lay over it
+    [InlineData(true, "", "SquadScreen", true)]                      // a main screen stays too, and one a page comes back to
+    [InlineData(true, "Data Hub", "PortalScreen", false)]            // FM does nothing by itself where Home is open below
+    [InlineData(true, "", "", false)]                                // nothing is open any more: FM's way
+    [InlineData(false, "Data Hub", "SquadScreen", false)]            // nothing was changed: FM stays by itself
+    public void A_changed_setting_doesnt_lead_to_Home(bool changed, string over, string main, bool stays) => Assert.Equal(stays, Stays(changed, over, main));
+
     private static PrefReturnRule Over(int page) { var r = new PrefReturnRule(); r.Noted(page); r.Seen(10f); r.Opened(10.1f); return r; }
 
     [Fact]

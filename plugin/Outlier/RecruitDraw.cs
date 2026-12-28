@@ -19,7 +19,8 @@ internal static class RecruitDraw
     internal static class Do
     {
         internal const uint Offer = 1933656696, Scout = 1467054661, StopScout = 1198281291, Shortlist = 1097488485, OffShortlist = 1500280650, ToClubs = 1164992875,
-            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Plan = 2002351944;
+            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Plan = 2002351944,
+            ChangeContract = 2000111204, WithdrawContract = 1633109825;      // of a contract offered to one of the staff
     }
 
     // FM's own cells of a transfer offer (its Transfer Activity page): each holds one button, with FM's rules on when it can be pressed
@@ -181,13 +182,20 @@ internal static class RecruitDraw
         if (on == null) return;
         p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = on, Text = text, Main = main } });
     }
+    // Which answer a button of FM's gives
+    internal static Reply ReplyBy(string cell, Dealing d) => cell switch
+    {
+        Cell.Accept => Reply.Accepted, Cell.Stall => Reply.Stalled, Cell.End => RecruitRule.Asked(d) ? Reply.Rejected : Reply.Ended, _ => Reply.None,
+    };
     // An answer to an offer
     internal static void Fm(Bx p, float x, float y, float w, string cell, Dealing d, string text, bool main = false, float h = 34)
     {
         if (d.Tag == null) return;
         bool? can = cell switch { Cell.Accept => d.CanAccept, Cell.Stall => d.CanStall, Cell.End => d.CanEnd, _ => d.CanTalk };
-        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Can = can, Text = text, Main = main } });
+        p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Offer = d.Id, After = RecruitRule.Word(ReplyBy(cell, d), d.In), Can = can, Text = text, Main = main } });
     }
+    // The answer that was given, where its button was (a little into the gaps beside it: bold, "Withdrawn" is nearly as wide as a button)
+    internal static void Given(Bx p, float x, float y, float w, string text, float h = 34) => p.Add(new Bx { X = x - 4, Y = y, W = w + 8, H = h, Text = text, Size = 13, Ink = Accented, Bold = true, Align = 0 });
     // Words that do something; returns the left edge
     internal static float Words(Bx p, float right, float y, string s, string act, float size = 13)
     {
@@ -255,14 +263,15 @@ internal static class RecruitDraw
             x += Math.Max(Wide(label, 12.5f) + 4, vw + (mw > 0 ? mw + 8 : 0)) + 42;
         }
         string M(double v) => double.IsNaN(v) ? "" : RecruitRule.Money(v, p.Sign);
-        // on Deals also what is left of each with every offer done (FM's own sums)
+        // on Deals also what is left of each with every offer done
+        var (then, paid) = offers ? RecruitRule.Through(f) : (double.NaN, double.NaN);
         string through = offers ? RecruitRule.AllThrough(RecruitRule.Alive(f).Count).ToLowerInvariant() : "";
-        string After(double now, double then) => !offers || double.IsNaN(then) || RecruitRule.Alive(f).Count == 0 || Math.Abs(now - then) < 1 ? "" : $"{M(then)} {through}";
-        Say("Transfer budget", M(p.Transfer), After(p.Transfer, p.After), p.Transfer < 0 ? Ink(DealRule.Tone.Bad) : Txt, p.After < 0 ? Ink(DealRule.Tone.Bad) : Soft);
-        Say("Wages left", M(p.Wages) is { Length: > 0 } a ? $"{a} {p.Per}".Trim() : "", After(p.Wages, p.WagesAfter), p.Wages < 0 ? Ink(DealRule.Tone.Bad) : Txt, p.WagesAfter < 0 ? Ink(DealRule.Tone.Bad) : Soft);
+        string After(double now, double later) => double.IsNaN(later) || Math.Abs(now - later) < 1 ? "" : $"{M(later)} {through}";
+        Say("Transfer budget", M(p.Transfer), After(p.Transfer, then), p.Transfer < 0 ? Ink(DealRule.Tone.Bad) : Txt, then < 0 ? Ink(DealRule.Tone.Bad) : Soft);
+        Say("Wages left", M(p.Wages) is { Length: > 0 } a ? $"{a} {p.Per}".Trim() : "", After(p.Wages, paid), p.Wages < 0 ? Ink(DealRule.Tone.Bad) : Txt, paid < 0 ? Ink(DealRule.Tone.Bad) : Soft);
         if (!offers) Say("Scouting left", M(p.Scouting));
         Say("Transfer window", p.Window, double.IsNaN(p.WindowDays) || p.WindowDays <= 0 ? "" : p.WindowDays == 1 ? "1 day" : $"{p.WindowDays:0} days");
-        int ask = f.Deals.Count(d => d.Answer), open = RecruitRule.Alive(f).Count;
+        int ask = f.Deals.Count(RecruitRule.Waits), open = RecruitRule.Alive(f).Count;
         if (f.DealsIn) Say("Deals in progress", open == 0 ? "None" : open.ToString(Inv), ask == 0 ? "" : ask == 1 ? "1 needs your answer" : $"{ask} need your answer", Txt, Amber);
         if (x < 20) T(t, 16, 19, 300, "Reading your club\u2026", 13, Mute);
         float right = t.W - 2 - 14;

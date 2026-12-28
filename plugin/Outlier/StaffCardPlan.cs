@@ -11,11 +11,15 @@ internal sealed class StaffFacts
     // the attributes of the job's own kind (Kind: "Coaching", "Scouting" or "Medical"), and those every one of the staff has
     public string Kind = "Coaching"; public List<ManagerPlan.Attr> Own = new(), Mental = new(), Knowledge = new(), Jobs = new(); public List<string> Tends = new();
     public int Count; public List<(string Area, int N)> Areas = new();
+    // On another page than Responsibilities (StaffOffers): the card FM's own pages have, with every attribute and the career
+    public bool Whole; public List<ManagerPlan.Attr> Analysis = new(), Medical = new(); public List<StaffSpell> Career = new();
     // FM lists the attributes of a director too, all of them 0 (they go from 1 to 20): they have none
     internal static bool None(ManagerPlan.Attr a) => !(a.Value > 0) && a.Text is "" or "0" or "-";
-    public bool Plain => Own.Concat(Mental).Concat(Knowledge).All(None);
+    public bool Plain => Own.Concat(Mental).Concat(Knowledge).Concat(Analysis).Concat(Medical).All(None);
     public bool Any => Own.Count + Mental.Count + Knowledge.Count + Jobs.Count > 0;
 }
+
+internal sealed class StaffSpell { public string Club = "", Job = "", Years = ""; }
 
 // The pop-up of one of the staff, in the style of a player's (drawing screens/staff-responsibilities/popup-v1). No Unity or FM types here (StaffCardTests.cs)
 internal static class StaffCardPlan
@@ -33,20 +37,20 @@ internal static class StaffCardPlan
     private static Bx Plain(StaffFacts f)
     {
         var info = new[] { ("Reputation", f.Reputation), ("Personality", f.Personality), ("Media handling", f.Media) }.Where(i => i.Item2 != "").ToList(); var areas = Sorted(f);
-        float infoH = info.Count == 0 ? 0 : HeadH + 58, side = HeadH + Math.Max(1, Math.Min(areas.Count, 9)) * 24 + 12, high = Math.Max(BannerH + (infoH > 0 ? Gap + infoH : 0), side), bannerH = infoH > 0 ? BannerH : high;
-        var c = new Bx { Key = "card", W = Pad * 2 + PlainW + Gap + SideW, H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel }; Banner(c, f, PlainW, bannerH);
+        float infoH = info.Count == 0 ? 0 : HeadH + 58, side = f.Whole ? CareerH(f) : HeadH + Math.Max(1, Math.Min(areas.Count, 9)) * 24 + 12, high = Math.Max(BannerH + (infoH > 0 ? Gap + infoH : 0), side), bannerH = infoH > 0 ? BannerH : high;
+        var c = new Bx { Key = "card", W = Pad * 2 + PlainW + Gap + (f.Whole ? CareerW : SideW), H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel }; Banner(c, f, PlainW, bannerH);
         if (info.Count > 0)
         {
             var t = Box(c, Pad, Pad + BannerH + Gap, PlainW, high - BannerH - Gap); Heading(t, In, PlainW - 2 * In - 2, "Info"); float w = (PlainW - 2 * In - 2) / 3, x = In;
             foreach (var (what, said) in info) { Sheet.T(t, x, HeadH + 2, w - 12, what, 12, Sheet.Soft); Sheet.T(t, x, HeadH + 20, w - 12, Fit(said, w - 12, 15), 15); x += w; }
         }
-        Duties(c, f, areas, Pad + PlainW + Gap, Pad, high); return c;
+        if (f.Whole) Career(c, f, Pad + PlainW + Gap, Pad, high); else Duties(c, f, areas, Pad + PlainW + Gap, Pad, high); return c;
     }
     private static List<(string Area, int N)> Sorted(StaffFacts f) => f.Areas.Where(a => a.N > 0).OrderByDescending(a => a.N).ToList();
 
     internal static Bx Card(StaffFacts f)
     {
-        if (f.Plain) return Plain(f);
+        if (f.Plain) return Plain(f); if (f.Whole) return Whole(f);
         var info = new[] { ("Reputation", f.Reputation), ("Qualification", f.Badge), ("Personality", f.Personality), ("Media handling", f.Media) }.Where(i => i.Item2 != "").ToList();
         var jobs = ManagerPlan.Best(f.Jobs, 6); var areas = Sorted(f); int most = Math.Max(f.Own.Count, Math.Max(f.Mental.Count, f.Knowledge.Count));
         float rows = HeadH + Math.Max(most * RowH, info.Count * 45) + 12, jobsH = jobs.Count == 0 ? 0 : HeadH + jobs.Count * RowH + 10, dutiesH = HeadH + Math.Max(1, Math.Min(areas.Count, 4)) * 24 + 12;
@@ -65,22 +69,61 @@ internal static class StaffCardPlan
         foreach (var (what, said) in info) { Sheet.T(t, ix, y, iw, what, 12, Sheet.Soft); Sheet.T(t, ix, y + 17, iw, Fit(said, iw, 14), 14); y += 45; }
 
         float sx = Pad + Left + Gap, sy = Pad;
-        if (jobs.Count > 0)
-        {
-            var b = Box(c, sx, sy, SideW, jobsH); Title(b, "Preferred jobs"); y = HeadH;
-            foreach (var j in jobs)
-            {
-                float part = ManagerPlan.Ring(j.Value); b.Add(new Bx { X = In, Y = y + 5, W = 16, H = 16, Draw = p => Wheel(p, 8, part), Sig = "ring " + part }); bool his = Now(jobs, f.Job) is >= 0 and var at && jobs[at] == j && f.Job.Contains(j.Name, StringComparison.OrdinalIgnoreCase);
-                Sheet.T(b, In + 26, y + 3, SideW - 2 * In - 22, Fit(j.Name, SideW - 2 * In - 26, 13.5f, his), 13.5f, Sheet.Txt, his); y += RowH;
-            }
-            sy += jobsH + Gap;
-        }
+        if (jobs.Count > 0) { Jobs(c, f, jobs, sx, sy, jobsH); sy += jobsH + Gap; }
         Duties(c, f, areas, sx, sy, Pad + high - sy); return c;
+    }
+
+    internal static bool Figure(string s) => s.Any(char.IsDigit);
+
+    // The card FM's own pages have since 0.48 (drawing popup/staff-v1, "Build it as drawn"; builder/staffpopup.py), the same in the same places: every attribute, those
+    // that count for their job lit in the quiet colour it has there; the jobs that suit them; the career. What FM doesn't know is said, as there
+    internal const float CareerW = 276, WholeW = Pad * 2 + Left + Gap + CareerW; internal const int Spells = 4; private const int MostJobs = 7; private const float SpellH = 44;
+    private static float CareerH(StaffFacts f) => HeadH + (f.Career.Count == 0 ? 24 : Math.Min(f.Career.Count, Spells) * SpellH) + 8;
+    private static Bx Whole(StaffFacts f)
+    {
+        static string Or(string s, string none) => s == "" ? none : s; var more = f.Analysis.Concat(f.Medical).ToList();
+        var info = new[] { ("Reputation", Or(f.Reputation, "Not known")), ("Qualification", Or(f.Badge, "None")), ("Personality", Or(f.Personality, "Not known")), ("Media handling", Or(f.Media, "Not known")), ("Formation", f.Formation), ("Style", f.Style) }.Where(i => i.Item2 != "").ToList();
+        var jobs = ManagerPlan.Best(f.Jobs, MostJobs); var tends = f.Tends.Take(5).ToList(); float Rows(int n) => HeadH + Math.Max(1, n) * RowH; float under = Math.Max(Rows(f.Mental.Count), Rows(f.Knowledge.Count)) + 4;
+        float rows = Math.Max(Math.Max(Rows(f.Own.Count), under + Rows(more.Count)), Math.Max(under + HeadH + Math.Max(1, tends.Count) * 24, HeadH + info.Count * 45)) + 12, jobsH = jobs.Count == 0 ? 0 : Rows(jobs.Count) + 10;
+        float high = Math.Max(BannerH + Gap + rows, jobsH + (jobsH > 0 ? Gap : 0) + CareerH(f)); rows = high - BannerH - Gap;
+        var c = new Bx { Key = "card", W = WholeW, H = high + 2 * Pad, Fill = Ground, Edge = Olr.EdgeStrong, Round = Olr.Panel }; Banner(c, f, Left, BannerH);
+        var t = Box(c, Pad, Pad + BannerH + Gap, Left, rows); float x = In, mx = x + OwnW, kx = mx + MindW, ix = kx + KnowW, iw = InfoW - 8;
+        Attributes(t, x, OwnW, f.Own, "Coaching", 0, Olr.Picked); Attributes(t, mx, MindW, f.Mental, "Mental", 0, Olr.Picked); Attributes(t, kx, KnowW, f.Knowledge, "Knowledge", 0, Olr.Picked);
+        Attributes(t, mx, MindW, more, "Analysis and medical", under, Olr.Picked); Heading(t, kx, KnowW - 18, "Tendencies", under); float y = under + HeadH;
+        if (tends.Count == 0) Sheet.T(t, kx, y, KnowW - 18, "None known", 14, Sheet.Soft); foreach (string s in tends) { Sheet.T(t, kx, y, KnowW - 18, Fit(s, KnowW - 18, 13.5f), 13.5f); y += 24; }
+        foreach (float at in new[] { mx, kx, ix }) t.Add(new Bx { X = at - 9, Y = 12, W = 1, H = rows - 26, Fill = Olr.Edge });
+        Heading(t, ix, iw, "Info"); y = HeadH; foreach (var (what, said) in info) { Sheet.T(t, ix, y, iw, what, 12, Sheet.Soft); Sheet.T(t, ix, y + 17, iw, Fit(said, iw, 14), 14, said is "None" or "Not known" ? Sheet.Soft : Sheet.Txt); y += 45; }
+        float sx = Pad + Left + Gap, sy = Pad; if (jobs.Count > 0) { Jobs(c, f, jobs, sx, sy, jobsH, CareerW); sy += jobsH + Gap; }
+        Career(c, f, sx, sy, Pad + high - sy); return c;
+    }
+
+    private static void Jobs(Bx c, StaffFacts f, List<ManagerPlan.Attr> jobs, float x, float top, float high, float wide = SideW)
+    {
+        var b = Box(c, x, top, wide, high); Title(b, "Preferred jobs"); float y = HeadH;
+        foreach (var j in jobs)
+        {
+            float part = ManagerPlan.Ring(j.Value); b.Add(new Bx { X = In, Y = y + 5, W = 16, H = 16, Draw = p => Wheel(p, 8, part), Sig = "ring " + part }); bool his = Now(jobs, f.Job) is >= 0 and var at && jobs[at] == j && f.Job.Contains(j.Name, StringComparison.OrdinalIgnoreCase);
+            Sheet.T(b, In + 26, y + 3, wide - 2 * In - 22, Fit(j.Name, wide - 2 * In - 26, 13.5f, his), 13.5f, Sheet.Txt, his); y += RowH;
+        }
+    }
+
+    // The club, under it the job and the years, the latest first as FM has them
+    private static void Career(Bx c, StaffFacts f, float x, float top, float high)
+    {
+        var d = Box(c, x, top, CareerW, high); Title(d, "Career"); float y = HeadH, w = CareerW - 2 - In - 8; if (f.Career.Count == 0) Sheet.T(d, In, y, w, "None known", 14, Sheet.Soft);
+        foreach (var s in f.Career.Take(Spells))
+        {
+            // "Head of Youth Development" whole beside its years: both in smaller letters where they need it, as on FM's card
+            float Years(float z) => s.Years == "" ? 0 : Sheet.Wide(s.Years, z) + 9; float size = Sheet.Wide(s.Job, 12) + Years(12) > w ? 11 : 12, yw = Years(size), jw = w - yw;
+            Sheet.T(d, In, y, w, Fit(s.Club, w, 14), 14); Sheet.T(d, In, y + 19, jw, Fit(s.Job, jw, size), size, Sheet.Soft);
+            if (yw > 0) Sheet.T(d, In + jw, y + 19, yw, s.Years, size, Sheet.Soft, false, 1); y += SpellH;
+        }
     }
 
     private static void Duties(Bx c, StaffFacts f, List<(string Area, int N)> areas, float x, float top, float high)
     {
-        var d = Box(c, x, top, SideW, high); Title(d, "Responsibilities"); Sheet.T(d, SideW - 2 - In - 60, 7, 60, Sheet.N(f.Count), 16, Sheet.Txt, true, 1); float y = HeadH;
+        var d = Box(c, x, top, SideW, high);
+        Title(d, "Responsibilities"); Sheet.T(d, SideW - 2 - In - 60, 7, 60, Sheet.N(f.Count), 16, Sheet.Txt, true, 1); float y = HeadH;
         if (areas.Count == 0) Sheet.T(d, In, y, SideW - 2 * In, "None", 14, Sheet.Soft);
         int fit = Math.Max(1, (int)((high - HeadH - 8) / 24)), show = areas.Count > fit ? fit - 1 : areas.Count;
         foreach (var (area, n) in areas.Take(show).Append(("Other areas", areas.Skip(show).Sum(a => a.N))).Where(a => a.Item2 > 0)) { Sheet.T(d, In, y, 180, area, 14, Sheet.Soft); Sheet.T(d, SideW - 2 - In - 40, y, 40, Sheet.N(n), 14, Sheet.Txt, false, 1); y += 24; }
@@ -104,22 +147,22 @@ internal static class StaffCardPlan
         b.Add(new Bx { X = 12, Y = 8, W = 100, H = 100, Face = f.P });
         // who, then the club, then the contract: a line between, and none for what FM doesn't say
         // ("N/A": they have no contract)
-        static bool Figure(string s) => s.Any(char.IsDigit);
         string[] terms = { Figure(f.Wage) ? f.Wage : "", Figure(f.Until) ? "Until " + f.Until : "" }; bool paid = terms.Any(s => s != ""); float right = w - 16;
         if (paid) { float tw = Math.Max(110, terms.Max(s => Sheet.Wide(s, 14)) + 4); int n = 0; foreach (var s in terms.Where(s => s != "")) Sheet.T(b, right - tw, (terms.Count(q => q != "") > 1 ? 34 : 46) + 25 * n++, tw, s, 14); right -= tw + 18; b.Add(new Bx { X = right, Y = 24, W = 1, H = h - 48, Fill = Olr.EdgeStrong }); right -= 18; }
         if (f.Club.Is) { float cw = Math.Min(190, Sheet.Wide(f.Club.Name, 14) + 32); b.Add(new Bx { X = right - cw, Y = 46, W = 22, H = 22, Badge = f.Club }); Sheet.T(b, right - cw + 30, 47, cw - 30, Fit(f.Club.Name, cw - 30, 14), 14); right -= cw + 18; b.Add(new Bx { X = right, Y = 24, W = 1, H = h - 48, Fill = Olr.EdgeStrong }); right -= 14; }
+        else if (f.Whole && !paid) { float nw = Sheet.Wide("No club", 14) + 4; Sheet.T(b, right - nw, 47, nw, "No club", 14, Sheet.Soft); right -= nw + 18; b.Add(new Bx { X = right, Y = 24, W = 1, H = h - 48, Fill = Olr.EdgeStrong }); right -= 14; }
         float x = 128, room = right - x; Sheet.T(b, x, 20, room, Fit(f.P.Name, room, 20, true), 20, Sheet.White, true); Sheet.T(b, x, 49, room, Fit(f.Job, room, 14.5f), 14.5f);
         string born = string.Join("  ", new[] { f.Age == "" ? "" : f.Age + " years old", f.Born == "" ? "" : $"({f.Born})" }.Where(s => s != "")); float nx = x;
         if (f.Nation.Is) { b.Add(new Bx { X = nx, Y = 75, W = 18, H = 18, Badge = f.Nation }); float nw = Sheet.Wide(f.Nation.Name, 14) + 4; Sheet.T(b, nx + 25, 74, nw, f.Nation.Name, 14); nx += 25 + nw + 12; }
         Sheet.T(b, nx, 74, right - nx, Fit(born, right - nx, 14), 14, Olr.Second);
     }
 
-    private static void Attributes(Bx t, float x, float col, List<ManagerPlan.Attr> all, string name)
+    private static void Attributes(Bx t, float x, float col, List<ManagerPlan.Attr> all, string name, float y = 0, uint lit = Lit)
     {
-        float w = col - 18; Heading(t, x, w, name); if (all.Count == 0) Sheet.T(t, x, HeadH, w, "Not known", 14, Sheet.Soft); int i = 0;
+        float w = col - 18; Heading(t, x, w, name, y); if (all.Count == 0) Sheet.T(t, x, y + HeadH, w, "Not known", 14, Sheet.Soft); int i = 0;
         foreach (var a in all)
         {
-            var r = t.Add(new Bx { X = x, Y = HeadH + i * RowH, W = w, H = RowH - 1, Fill = a.Key ? Lit : i % 2 == 0 ? Dark : null }); i++; if (a.Key) r.Add(new Bx { W = 2, H = RowH - 1, Fill = Sheet.Head });
+            var r = t.Add(new Bx { X = x, Y = y + HeadH + i * RowH, W = w, H = RowH - 1, Fill = a.Key ? lit : i % 2 == 0 ? Dark : null }); i++; if (a.Key) r.Add(new Bx { W = 2, H = RowH - 1, Fill = Sheet.Head });
             bool none = StaffFacts.None(a); string said = none ? "-" : a.Text != "" ? a.Text : double.IsNaN(a.Value) ? "-" : ((int)Math.Round(a.Value)).ToString(Sheet.Inv); float vw = Math.Max(26, Sheet.Wide(said, 15, true));
             Sheet.T(r, 9, 2, w - vw - 16, Fit(a.Name, w - vw - 16, 13.5f), 13.5f); Sheet.T(r, w - vw - 7, 1, vw, said, 15, none || double.IsNaN(a.Value) ? Sheet.Soft : Scale.Attr((float)a.Value), true, 1);
         }

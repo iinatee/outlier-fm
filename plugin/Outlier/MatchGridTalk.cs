@@ -68,13 +68,19 @@ internal static partial class MatchGrid
 
     // FM's further actions: its own word for them, and a list that opens above it
     private static float ActW(DayFacts f) => Room(Or(f.MoreName, "Additional actions"), 14) + 44;
+    private static float OutW(DayFacts f) => f.Out == null ? 0 : Room(f.Out.Text, 14) + 34;
     private static void Action(Bx page, DayFacts f, float right, float y)
     {
+        if (f.Out is { } end)
+        {
+            float ow = OutW(f); var o = page.Add(new Bx { Key = "out", X = right - ow, Y = y, W = ow, H = ActH, Fill = f.Done ? Olr.Main : Olr.Bar, Edge = f.Done ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = "say:" + end.Path, Lit = true, Hot = f.Done ? null : Olr.Rule });
+            T(o, 0, ActH / 2 - 10.8f, ow - 2, end.Text, 14, f.Done ? White : Ink, false, 0); if (f.More.Count == 0) return; right -= ow + 8;
+        }
         float w = ActW(f); var b = page.Add(new Bx { Key = "more", X = right - w, Y = y, W = w, H = ActH, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "menu:more", Lit = true, Hot = Olr.Rule }); T(b, 13, ActH / 2 - 10.8f, w - 40, Or(f.MoreName, "Additional actions"), 14, Ink); Chevron(b, w - 25, ActH / 2 - 4);
     }
     private static Bx Acts(DayFacts f, float w, float h, Trio t, (float X, float Y, float W, float H) at)
     {
-        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = at.X + at.W - 1 - In - lw, y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
+        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = Math.Max(at.X + In, at.X + at.W - 1 - In - (f.Out == null ? 0 : OutW(f) + 8) - lw), y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
         var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = high, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 6, Do = "menu:stay" }); var into = all > most ? b.Add(new Bx { W = lw - 2, H = high - 2, Scrolls = true, Sig = "acts" }) : b;
         for (int i = 0; i < f.More.Count; i++)
         {
@@ -85,16 +91,17 @@ internal static partial class MatchGrid
 
     // One thing to say, as it was given: lit when it has been said, while the others step back, and out of reach from then on. Nothing of it is drawn again for that
     // (in an interview the next question comes in its place: lit is enough there, and its words have all of the room)
-    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk)
+    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk, bool lift = false)
     {
-        bool dim = past && !said, best = s.Best && !past; const float air = 16; string word = said && talk ? "Your team talk" : ""; float side = Aside(s, talk); var tone = said ? Olr.Text : Title;
-        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? Blue : dim ? Olr.Tile : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? Olr.Lifted : best ? Olr.MainEdge : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
+        bool dim = past && !said, best = s.Best && !past; const float air = 16; string word = said && talk ? "Your team talk" : ""; float side = Aside(s, talk); uint lit = lift ? Hover : Blue; var tone = said ? Olr.Text : Title;
+        var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? lit : dim ? Olr.Tile : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? Olr.Lifted : best ? Olr.MainEdge : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
+        // under the words: lit over them it made them unreadable (run of 0.48.0)
+        bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 6, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
         b.Add(new Bx { X = air, Y = top, W = room + 8, H = words, Text = s.Text, Size = z, Wrap = true, Mid = true, Ink = said ? White : dim || s.Off && !past ? Faint : Ink, Live = "t" + id }); if (sub > 0) T(b, air, top + words - 1, room, s.Sub, 12.5f, dim ? Faint : Grey).Live = "u" + id;
         T(b, w - 2 - air - side, (h - 2) / 2 - 9.1f, side, word, 13, tone, false, 1).Live = "y" + id; if (talk) { float tick = w - 2 - air - Room("Your team talk", 13) - 18; b.Add(new Bx { X = tick, Y = (h - 2) / 2 - 8, W = 16, H = 16, Live = "k" + id, Sig = said ? "said" : "", Draw = said ? p => p.Path(new[] { 2f, 8.5f, 6f, 12.5f, 14f, 3.5f }, Olr.Text, 1, 1.8f) : _ => { } }); }
         // the assistant's: a mark of its own at the right, there from the start so that nothing is made anew when FM says whose it is (owner 25 Dec 2026: "Assistant's
         // choice should be slightly clearer")
         float cw = ChoiceW; var c = b.Add(new Bx { X = w - 2 - air - cw, Y = (h - 2) / 2 - 12, W = best ? cw : 0, H = best ? 24 : 0, Fill = Olr.Action, Round = Olr.Chip, Live = "c" + id }); var mark = T(c, 0, best ? 12 - 9.1f : 0, best ? cw : 0, best ? Choice : "", 13, White, true, 0); mark.Live = "a" + id; if (!best) mark.H = 0;
-        bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 6, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
     }
     private const float SayAir = 16;
     // What stands at the right of it has its room from the start: the words don't move when it comes
@@ -147,7 +154,7 @@ internal static partial class MatchGrid
     // another kind: first those who showed nothing (0.45.1: "14 Others" in green, thirteen of whom had shown nothing, stood outside its box)
     internal static List<(string Said, int N, int Tone)> Kinds(IReadOnlyList<DayMan> men, Func<string, int, float> least, float w, float gap, int most)
     {
-        var kinds = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: DayRule.Tone(g.Key, g.First().TookLevel, true))).GroupBy(g => g.Tone).OrderBy(k => k.Key > 0 ? 0 : k.Key == 0 ? 1 : k.Key == -2 ? 2 : 3)
+        var kinds = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: g.First().Doubts ? -2 : DayRule.Tone(g.Key, g.First().TookLevel, true))).GroupBy(g => g.Tone).OrderBy(k => k.Key > 0 ? 0 : k.Key == 0 ? 1 : k.Key == -2 ? 2 : 3)
             .Select(k => (Tone: k.Key, All: k.OrderBy(g => g.Said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenByDescending(g => g.N).ThenBy(g => g.Said.Length).ToList())).ToList();
         var kept = kinds.Select(k => k.All.Count).ToArray();
         List<(string Said, int N, int Tone)> Now() => kinds.SelectMany((k, i) => { var o = k.All.Take(kept[i]).ToList(); if (kept[i] < k.All.Count) o.Add((Rest(k.Tone, k.All, kept[i]), k.All.Skip(kept[i]).Sum(g => g.N), k.Tone)); return o; }).ToList();
@@ -198,16 +205,17 @@ internal static partial class MatchGrid
     }
 
     // The question, and under it what can be said, in FM's groups
-    private static void Questioned(Bx page, DayFacts f, float x, float y, float w, float room)
+    private static void Questioned(Bx page, DayFacts f, float x, float y, float w, float room, bool bare = false)
     {
         var groups = f.Says.Where(s => s.Head && s.In.Count > 0).Select(s => (Name: s.Text, s.In)).ToList(); int named = groups.Count; var plain = f.Says.Where(s => !s.Head).ToList(); if (plain.Count > 0) groups.Add(("", plain)); bool past = f.Said != "";
-        float qz = 21; while (qz > 16 && ReportPlan.Lines(f.Question, qz, w * 0.98f) > 3) qz -= 0.5f; float qh = ReportPlan.High(ReportPlan.Lines(f.Question, qz, w * 0.98f), qz), top = 2 + qh + 18; const float gap = 8, air = 10; float lw = named > 0 ? Math.Clamp(groups.Max(g => Room(g.Name, 14.5f)) + 13 + 12, 92, 150) : 0, aw = w - lw;
-        float z = 15.5f, least = 62; float Sum() => groups.Sum(g => 2 * air + g.In.Sum(s => High(s, aw, z, least, false)) + gap * (g.In.Count - 1)); while (top + Sum() > room && (least > 42 || z > 13)) { if (least > 42) least -= 2; else z -= 0.5f; } bool over = top + Sum() > room;
-        var t = page.Add(new Bx { Key = "asks", X = x, Y = y, W = w, H = over ? room : top + Sum() }); t.Add(new Bx { Y = 2, W = w, H = qh, Text = f.Question, Size = qz, Ink = White, Wrap = true, Mid = true }); if (groups.Count == 0) return; float from = top; var into = t; if (over) { into = t.Add(new Bx { Y = top, W = w, H = room - top, Scrolls = true, Sig = "asks" }); aw -= 14; from = 0; }
+        float qz = 21; while (qz > 16 && ReportPlan.Lines(f.Question, qz, w * 0.98f) > 3) qz -= 0.5f; float qh = ReportPlan.High(ReportPlan.Lines(f.Question, qz, w * 0.98f), qz), top = bare ? 0 : f.Question == "" ? 8 : 2 + qh + 18; const float gap = 8, air = 10; float lw = named > 0 ? Math.Clamp(groups.Max(g => Room(g.Name, 14.5f)) + 13 + 12, 92, 150) : 0, aw = w - lw;
+        float z = 15.5f, least = bare ? 50 : 62; float Sum() => groups.Sum(g => 2 * air + g.In.Sum(s => High(s, aw, z, least, false)) + gap * (g.In.Count - 1)); while (top + Sum() > room && (least > 42 || z > 13)) { if (least > 42) least -= 2; else z -= 0.5f; } bool over = top + Sum() > room;
+        if (bare && groups.Count == 0) return;
+        var t = page.Add(new Bx { Key = "asks", X = x, Y = y, W = w, H = over ? room : top + Sum() }); if (!bare) t.Add(new Bx { Y = 2, W = w, H = qh, Text = f.Question, Size = qz, Ink = White, Wrap = true, Mid = true }); if (groups.Count == 0) return; float from = top; var into = t; if (over) { into = t.Add(new Bx { Y = top, W = w, H = room - top, Scrolls = true, Sig = "asks" }); aw -= 14; from = 0; }
         for (int i = 0; i < groups.Count; i++)
         {
-            var (name, l) = groups[i]; Hr(into, 0, from, w); from += air; uint c = named == 3 && i < 3 ? Tones[i] : Olr.Mute; if (name != "") { float mid = from + High(l[0], aw, z, least, false) / 2; into.Add(new Bx { Y = mid - 10, W = 4, H = 20, Fill = c, Round = 2 }); ReportPlan.Fit(into, 13, mid - 10.2f, lw - 17, name, 14.5f, Ink); }
-            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done, false); from += sh + (j < l.Count - 1 ? gap : air); }
+            var (name, l) = groups[i]; if (i > 0 || !bare) Hr(into, 0, from, w); from += air; uint c = f.Room ? PressTone(name) : named == 3 && i < 3 ? Tones[i] : Olr.Mute; if (name != "") { float mid = from + High(l[0], aw, z, least, false) / 2; into.Add(new Bx { Y = mid - 10, W = 4, H = 20, Fill = c, Round = 2 }); ReportPlan.Fit(into, 13, mid - 10.2f, lw - 17, name, 14.5f, Ink); }
+            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done || f.Turning, false, bare); from += sh + (j < l.Count - 1 ? gap : air); }
         }
     }
 
@@ -217,7 +225,8 @@ internal static partial class MatchGrid
     // size would have the whole list made again (ClubView's Sign), so one line and two have a size each, and what doesn't fit on one goes on two (high: the room for them;
     // 0.45.1: "Appeared more confi...")
     private const float TwoZ = 10.5f;
-    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room, float z = 12.5f, float high = 0)
+    // lit: on a row in the highlight's colour, which can be red or green itself (Rose): white, the face says which
+    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room, float z = 12.5f, float high = 0, bool lit = false)
     {
         said = Unmoved.Contains(said ?? "") ? "" : said; bool mark = said != "" && tone != 0, face = mark, two = false; float Pad() => face ? 30 : mark ? 16 : 0; string over = "", under = ""; float wide = Room(said, z), pz = TwoZ;
         if (wide + Pad() > room)
@@ -226,11 +235,16 @@ internal static partial class MatchGrid
             if (two) { (over, under) = Halves(said); float Two() => Math.Max(Wide(over, pz), Wide(under, pz)); face = mark; if (Two() + Pad() > room) face = false; while (pz > 8 && Two() + Pad() > room) pz -= 0.5f; wide = Two(); }
             else while (z > 10 && wide + Pad() > room) wide = Room(said, z -= 0.5f);
         }
-        uint c = tone > 0 ? Good : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, wide + Pad()), left = right ? x + room - w : x, h = two ? Math.Min(27, high - 1) : 20, step = Math.Min(12.4f, h / 2 - 0.6f), tx = right ? x : left + (face ? 23 : mark ? 8 : 0), tw = right ? room - (mark ? 8 : 0) : w - (face ? 23 : mark ? 8 : 0) + 2;
-        b.Add(new Bx { X = left, Y = mid - h / 2, W = w, H = h, Round = 10, Fill = c, FillA = mark ? 0.14f : 0, Live = id + "g" });
-        b.Add(new Bx { X = left + 7, Y = mid - 6.5f, W = face ? 13 : 0, H = 13, Live = id + "f", Sig = face ? $"{tone}" : "", Draw = !face ? _ => { } : p => { p.Ring(6.5f, 6.5f, 5.6f, c, 1, 1.3f); p.Disc(4.6f, 5.2f, 0.9f, c, 1); p.Disc(8.4f, 5.2f, 0.9f, c, 1); p.Path(tone > 0 ? new[] { 3.9f, 7.8f, 5.1f, 9.1f, 6.5f, 9.5f, 7.9f, 9.1f, 9.1f, 7.8f } : new[] { 3.9f, 9.6f, 5.1f, 8.4f, 6.5f, 8, 7.9f, 8.4f, 9.1f, 9.6f }, c, 1, 1.3f); } });
+        uint c = lit ? White : tone > 0 ? Good : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, wide + Pad()), left = right ? x + room - w : x, h = two ? Math.Min(27, high - 1) : 20, step = Math.Min(12.4f, h / 2 - 0.6f), tx = right ? x : left + (face ? 23 : mark ? 8 : 0), tw = right ? room - (mark ? 8 : 0) : w - (face ? 23 : mark ? 8 : 0) + 2;
+        b.Add(new Bx { X = left, Y = mid - h / 2, W = w, H = h, Round = 10, Fill = c, FillA = mark ? lit ? 0.2f : 0.14f : 0, Live = id + "g" });
+        b.Add(new Bx { X = left + 7, Y = mid - 6.5f, W = face ? 13 : 0, H = 13, Live = id + "f", Sig = face ? $"{tone}" : "", Draw = !face ? _ => { } : p => Smile(p, tone, c) });
         void Line(string part, string s, float at, float size) => T(b, tx, at - size * 0.7f, tw, s, size, c, false, (sbyte)(right ? 1 : -1)).Live = id + part;
         Line("t", two ? "" : said, mid, z); if (high > 0) { Line("u", over, mid - step / 2, pz); Line("v", under, mid + step / 2, pz); }
+    }
+    private static void Smile(IPen p, int tone, uint c)
+    {
+        p.Ring(6.5f, 6.5f, 5.6f, c, 1, 1.3f); p.Disc(4.6f, 5.2f, 0.9f, c, 1); p.Disc(8.4f, 5.2f, 0.9f, c, 1);
+        p.Path(tone > 0 ? new[] { 3.9f, 7.8f, 5.1f, 9.1f, 6.5f, 9.5f, 7.9f, 9.1f, 9.1f, 7.8f } : new[] { 3.9f, 9.6f, 5.1f, 8.4f, 6.5f, 8, 7.9f, 8.4f, 9.1f, 9.6f }, c, 1, 1.3f);
     }
     // Words on two lines, broken where the longer of them is the shortest
     internal static (string, string) Halves(string s)

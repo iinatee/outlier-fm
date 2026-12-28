@@ -38,6 +38,9 @@ internal static class RatingStrip
     private static int _notes, _gotVer, _builtVer = -1, _ratVer, _state, _listsIn;
     private static float _next, _checkAt, _askedAt, _builtAt, _since;
     private static bool _broken, _shown, _listGot;
+    private static double _games;       // this season's appearances, asked for when the list is empty
+    private static float _gamesAt;      // when; below 0: not asked
+    private static bool _gamesIn;
     private static readonly List<M> Rows = new();
     private static readonly Queue<M> ToAsk = new();
     private static readonly Answers _ans = new("ratingstrip");   // 0.10.15
@@ -62,6 +65,7 @@ internal static class RatingStrip
         Rows.Clear(); ToAsk.Clear(); _order = new();
         _ans.Clear(); _listGot = false;
         _player = null; _state = 0; _listsIn = 0; _builtVer = -1;
+        _games = double.NaN; _gamesAt = -1f; _gamesIn = false;
         if (_strip != null) _strip.style.display = DisplayStyle.None;
         Unsay();
         _shown = false;
@@ -140,6 +144,21 @@ internal static class RatingStrip
             if (_builtVer < 0 && !_ans.Settled(now, true, 3f)) return;
             if (_builtVer == _gotVer && _ratVer == Ratings.Version) return;   // the league read moves the colours' limits
             if (_builtVer >= 0 && now - _builtAt < 0.5f) return;
+            if (Rows.Count == 0 && !_gamesIn)
+            {
+                // nothing in the list: whether the player has played says which words are true
+                if (_gamesAt < 0)
+                {
+                    _gamesAt = now; var who = _player;
+                    Handles.Add(Fm.Request(who, "ClubAppearancesThisSeason", v =>
+                    {
+                        if (v == null || _player == null || _player.Pointer != who.Pointer) return;
+                        _games = RatingForm.Games(Fm.Num(v), v.AsString()); _gamesIn = true; _next = 0;
+                        if (_none != null) _none.text = RatingForm.Nothing(_games);      // later than it was waited for
+                    }));
+                }
+                if (!_gamesIn && now - _gamesAt < 1f) return;
+            }
             _builtVer = _gotVer; _ratVer = Ratings.Version; _builtAt = now;
             Build();
         }
@@ -198,8 +217,9 @@ internal static class RatingStrip
         if (_order.Count == 0)
         {
             _strip.style.display = DisplayStyle.None;
-            if (_none == null) { _none = Lbl(_row, "No matches rated yet", 13, Muted); _none.style.alignSelf = Align.Center; }
-            Note("no matches in the form list: said so"); return;
+            if (_none == null) { _none = Lbl(_row, "", 13, Muted); _none.style.alignSelf = Align.Center; }
+            _none.text = RatingForm.Nothing(_games);
+            Note($"no matches in the form list, {(double.IsNaN(_games) ? "appearances not known" : $"{_games:0} appearances")}: said so"); return;
         }
         Unsay();
         float high = _row.layout.height;

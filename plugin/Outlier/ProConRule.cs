@@ -19,6 +19,10 @@ internal static class ProConRule
         return (a, b == "" || string.Equals(a.TrimEnd('.', '\u2026'), b.TrimEnd('.', '\u2026'), StringComparison.OrdinalIgnoreCase) ? null : b);
     }
 
+    // Why the squad list is empty (test run of 0.48.0). FM ranks a player among your own by the scouting report on them, and gives no
+    // list without one, however many you have in the position; with one, there is nobody. Not known: as FM's side of it says.
+    public static string Nobody(bool? report) => report == false ? "Needs a scouting report" : "Nobody to compare with";
+
     public const float RowH = 23f;      // playerpage.SQUAD_H
 
     // how high the list may be: whole rows only

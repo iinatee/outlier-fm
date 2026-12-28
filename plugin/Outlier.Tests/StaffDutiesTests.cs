@@ -229,6 +229,30 @@ public class StaffDutiesTests
         Assert.DoesNotContain(words, w => w.Contains("Until") || w is "PREFERRED JOBS" or "Reputation" or "TENDENCIES" or "()"); Assert.False(new StaffFacts().Any); Assert.True(new StaffFacts { Mental = Attrs(1) }.Any);
     }
 
+    // Staff offers has the card FM's own pages have (0.48.2 had the older one): every attribute at once, the career, and a word where FM knows nothing
+    [Fact]
+    public void TheWholeCardFitsWhateverFmGives()
+    {
+        static List<string> Words(Bx b) { var l = new List<string>(); void All(Bx x) { if (x.Text != null) l.Add(x.Text); foreach (var k in x.Kids ?? new()) All(k); } All(b); return l; }
+        StaffFacts Whole(int own, int spells, bool none = false)
+        {
+            var f = Facts(own, 2); f.Whole = true; f.Analysis = Attrs(1, "Analysing Data"); f.Medical = Attrs(2, "Sports Science");
+            f.Career = Enumerable.Range(1, spells).Select(i => new StaffSpell { Club = "Borussia M\u00f6nchengladbach II", Job = "Head of Youth Development", Years = "2020-2024" }).ToList();
+            if (none) foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge).Concat(f.Analysis).Concat(f.Medical)) { a.Value = 0; a.Text = "0"; }
+            return f;
+        }
+        foreach (int own in new[] { 0, 9, 11, 12 }) foreach (int spells in new[] { 0, 1, 4, 12 })
+        {
+            var card = StaffCardPlan.Card(Whole(own, spells)); Assert.False(string.IsNullOrEmpty(card.Key)); Assert.Equal(StaffCardPlan.WholeW, card.W); Assert.True(card.H <= 540, $"{card.H}"); Within(card);
+            var w = Words(card); Assert.Contains("ANALYSIS AND MEDICAL", w); Assert.Contains("CAREER", w); Assert.DoesNotContain("RESPONSIBILITIES", w); Assert.Equal(Math.Min(spells, StaffCardPlan.Spells), w.Count(s => s == "2020-2024")); Assert.Equal(spells == 0, w.Contains("None known")); Assert.Equal(Math.Min(spells, StaffCardPlan.Spells), w.Count(x => x == "Head of Youth Development"));
+        }
+        var free = Whole(11, 0); free.Club = new Named(); free.Wage = free.Until = "N/A"; free.Media = ""; var said = Words(StaffCardPlan.Card(free)); Assert.Contains("No club", said); Assert.Contains("Not known", said); Assert.DoesNotContain(said, s => s.Contains("N/A"));
+        // someone without attributes: who they are and their career
+        var d = StaffCardPlan.Card(Whole(11, 4, true)); Within(d); said = Words(d); Assert.True(d.W < StaffCardPlan.WholeW); Assert.Contains("CAREER", said); Assert.DoesNotContain(said, s => s is "0" or "MENTAL" or "PREFERRED JOBS" or "RESPONSIBILITIES");
+        // on Responsibilities it stays as it was
+        said = Words(StaffCardPlan.Card(Facts(11, 2))); Assert.Contains("RESPONSIBILITIES", said); Assert.DoesNotContain("CAREER", said);
+    }
+
     // 0.39.1: the button was about an earlier answer of FM's, and the second change waited for FM
     [Fact]
     public void AResponsibilityIsFoundInALaterAnswer()

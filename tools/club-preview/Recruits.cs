@@ -49,7 +49,7 @@ internal static class Recruits
     {
         var f = new Recruiting { Club = "Our Club", Formation = "5-2-2-1", Today = (2033, 10, 6), OwnIn = true, FoundIn = true, HuntsIn = true, ScoutsIn = true, DealsIn = true, WantedIn = true, ListIn = true };
         var m = f.Purse; m.Sign = "\u00a3"; m.Per = "p/w"; m.Transfer = 9.17e6; m.Wages = 125e3; m.Scouting = 270e3; m.Window = "Opens 4 January"; m.WindowDays = 90; m.KeepsPercent = 25; m.ScoutedThisSeason = 126e3; m.ScoutedThisMonth = 30e3; m.Range = "World";
-        m.After = 15.87e6; m.WagesAfter = 122.7e3;
+        m.WagesAfter = 122.7e3;
         foreach (var (mask, places) in new[] { (1, 1), (16, 3), (32, 1), (64, 1), (128, 2), (8192, 2), (16384, 1) }) f.Needs.Add(new Need { Mask = mask, At = Posn.Of(mask), Places = places });
         int s = 1;
         void O(int mask, double age, double now, double could, int end, double wage, int score = -1, Action<Prospect> more = null) { var p = P(s++, mask, age, now, could, end, wage, score, true); more?.Invoke(p); f.Own.Add(p); }
@@ -79,17 +79,19 @@ internal static class Recruits
         Dealing D(Prospect p, bool into, int code, string fee, double sum, string more = "", bool answer = false, string club = "", params (string, string)[] terms)
         {
             var d = new Dealing { Id = "o" + f.Deals.Count, In = into, Code = code, Fee = fee, Sum = sum, FeeMore = more, Answer = answer, Tag = "x" };
-            Copy(p, d.P); d.Club.Name = into ? p.Club.Name : club; d.Terms.Add(("Fee", fee)); d.Terms.AddRange(terms); f.Deals.Add(d); return d;
+            Copy(p, d.P); d.Club.Name = into ? p.Club.Name : club; d.Terms.Add(("Fee", fee)); d.Terms.AddRange(terms.Select(q => OfferRule.Clause(q.Item1, q.Item2))); f.Deals.Add(d); return d;
         }
         void After(Dealing d, params string[] clubs) { d.P.Clubs.Clear(); foreach (string c in clubs) d.P.Clubs.Add(new Named(c)); d.P.Suitors = clubs.Length; }
         After(D(f.Found[5], true, 1, "\u00a33.5M", 3.5e6, "\u00a31M in add-ons", false, "", ("After 20 league games", "\u00a3500K"), ("After 10 international caps", "\u00a3500K"), ("Percentage of next sale", "15%"), ("Friendly match", "Yes")), "Real Almansa", "Kirkford Town");
-        After(D(f.Found[4], true, 8, "\u00a34.3M", 4.3e6, "", false, "", ("Percentage of profit", "20%")), "Slavia Brno");
+        // as FM says its clauses, once in the name and once in the value (the owner's pictures of 28 Dec)
+        After(D(f.Found[4], true, 8, "\u00a34.3M (\u00a321.8M)", 4.3e6, "\u00a330K p/w", false, "", ("Instalments (12 monthly)", "\u00a39,000,000 over 3 Instalments"), ("After League Appearances", "\u00a32,400,000 after 20 league appearances"),
+            ("After International Appearances", "\u00a32,500,000 after 1 international appearance"), ("Minimum League Goals", "\u00a33,600,000 after 10 league goals"), ("Percentage of profit", "20%")), "Slavia Brno");
         var loan = D(f.Found[9], true, 3, "40% of wages", double.NaN, "", false, "", ("Share of wages", "40%"), ("Fee for each month", "\u00a320K"), ("Option to buy", "\u00a36M"), ("Can play against own club", "No")); loan.Loan = true; loan.Length = "to 30 June 2034"; loan.Wage = 6e3;
         var sold = (("After 30 league games", "\u00a34M"), ("Percentage of next sale", "25%"), ("Paid over", "24 months"), ("Lent back until", "30 June 2034"));
         After(D(f.Own[16], false, 1, "\u00a358M", 58e6, "\u00a34M in add-ons", true, "Kirkford Town", sold.Item1, sold.Item2, sold.Item3, sold.Item4), "Kirkford Town", "Real Almansa", "Borussia Kleve");
-        After(D(f.Own[16], false, 1, "\u00a361M", 61e6, "", true, "Real Almansa", ("Paid over", "36 months")), "Kirkford Town", "Real Almansa", "Borussia Kleve");
+        After(D(f.Own[16], false, 1, "\u00a361M (\u00a370.5M)", 61e6, "", true, "Real Almansa", ("Instalments (12 monthly)", "\u00a36,500,000 over 3 Instalments"), ("After International Appearances", "\u00a32,500,000 after 10 international appearances"), ("Relegation", "\u00a3500,000 if the club stays in the Premier Division")), "Kirkford Town", "Real Almansa", "Borussia Kleve");
         var lend = D(f.Own[16], false, 1, "\u00a31.2M", double.NaN, "100% of wages", true, "Borussia Kleve", ("Share of wages", "100%"), ("Fee for each month", "\u00a3150K"), ("Option to buy", "\u00a359M")); lend.Loan = true; lend.Length = "to 30 June 2034";
-        var going = D(f.Own[13], false, 8, "\u00a312.5M", 12.5e6, "\u00a32M in add-ons", false, "Union Saint-Laurent-du-Var", ("After 40 league games", "\u00a32M")); going.P.Lo = 10e6; going.P.Hi = 13e6; going.P.ValueText = "\u00a310M \u2013 \u00a313M";
+        var going = D(f.Own[13], false, 8, "\u00a312.5M", 12.5e6, "\u00a32M in add-ons", false, "Union Saint-Laurent-du-Var", ("After 40 league games", "\u00a32M"), ("After International Appearances", "\u00a32,500,000 after 10 international appearances"), ("Relegation", "\u00a3500,000 if the club stays in the Premier Division")); going.P.Lo = 10e6; going.P.Hi = 13e6; going.P.ValueText = "\u00a310M \u2013 \u00a313M";
         var no = D(f.Found[7], true, 4, "\u00a351M", 51e6); no.Status = "Offer rejected";
         foreach (var o in f.Own) { for (int i = 0; i < o.Suitors; i++) o.Clubs.Add(new Named(Clubs_[(i * 3 + (int)o.Age) % 8])); }
         for (int i = 0; i < 9; i++) { var w = new Wanted { Words = Posn.All[i + 1].Pill, Mask = Posn.All[i + 1].Mask, As = i % 2 == 0 ? "Regular Starter" : "Squad Player", Count = 12 - i }; w.Club.Name = Clubs_[i % 8]; f.Wanted.Add(w); }
@@ -158,6 +160,22 @@ internal static class Recruits
             while (mine.Count > n) { a.Deals.Remove(mine[^1]); mine.RemoveAt(mine.Count - 1); }
             while (mine.Count < n) { var o = new Dealing { Id = "m" + k, Fee = $"\u00a3{50 + k}M", Sum = (50 + k) * 1e6, Code = k == 1 ? 8 : 1, Answer = k != 1, Tag = "x" }; Copy(a.Own[16], o.P); o.Club.Name = Clubs_[3 + k++]; o.Terms.Add(("Fee", o.Fee)); o.Terms.Add(("Percentage of next sale", "10%")); a.Deals.Add(o); mine.Add(o); }
             yield return ("offers" + n, a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals).Find(b => !b.In && b.Offers.Count > 1).Key });
+        }
+        // answered: four offers for one player, each another way, one of them gone from FM's lists; then every other offer that can be, with each of them chosen
+        {
+            var a = Full(); var mine = a.Deals.FindAll(d => d.P.Id == a.Own[16].Id); int k = 0;
+            while (mine.Count < 4) { var o = new Dealing { Id = "m" + k, Fee = $"\u00a3{50 + k}M", Sum = (50 + k) * 1e6, Code = 1, Answer = true, Tag = "x" }; Copy(a.Own[16], o.P); o.Club.Name = Clubs_[3 + k++]; o.Terms.Add(("Fee", o.Fee)); a.Deals.Add(o); mine.Add(o); }
+            foreach (var d in mine) { d.Code = 1; d.Answer = true; }
+            var its = RecruitRule.Ordered(mine);
+            its[0].Reply = Reply.Accepted; its[0].CanAccept = false; its[1].Reply = Reply.Rejected; its[1].Left = true; its[2].Reply = Reply.Stalled; its[2].CanStall = false;
+            for (int i = 0; i < 4; i++) its[i].Place = i + 1;
+            yield return ("given-four", a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals).Find(b => !b.In && b.Offers.Count > 1).Key });
+        }
+        for (int c = 0; c < 4; c++)
+        {
+            var a = Full(); int k = 0;
+            foreach (var d in a.Deals) { d.Place = ++k; if (!RecruitRule.Where(d).Over) d.Reply = d.Answer ? (k % 2 == 0 ? Reply.Accepted : Reply.Rejected) : Reply.Ended; }
+            yield return ("given-" + c, a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals)[c].Key });
         }
         var lots = Full(); foreach (var d in lots.Deals.ToList()) for (int i = 1; i < 4; i++) { var o = new Dealing { Id = d.Id + "-" + i, In = d.In, Code = d.Code, Fee = d.Fee, Sum = d.Sum, FeeMore = d.FeeMore, Loan = d.Loan, Length = d.Length, Status = d.Status, Tag = "x" }; Copy(d.In ? lots.Found[10 + i] : lots.Own[i], o.P); o.Club.Name = d.Club.Name; for (int k = 0; k < 14; k++) o.Terms.Add(($"After {k * 5 + 5} league games", "\u00a3250K")); lots.Deals.Add(o); }
         yield return ("lots", lots, new RecruitView());

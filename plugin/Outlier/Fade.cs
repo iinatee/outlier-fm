@@ -31,6 +31,7 @@ internal static class Fade
         // 0.10.17: how far the fade is, by frames (a long one counts as PageReveal.Frame); a screen of FM's held until it is
         // filled; the held screen this element is in; Off: not on the screen yet since then
         public float T; public bool Begun;
+        public bool Own;         // its fade is its own, whatever else is on the move (Hold)
         public bool Later; public int Bare;      // after 0.41.0: a table still filling on a page that is shown; so many rows of a page's tables have no word in them
         public PageReveal Page; public Run Under; public float Off = -1f; public List<TableFill> Tables; public List<Func<bool>> Parts;
     }
@@ -197,8 +198,10 @@ internal static class Fade
         // 0.10.13: the contract and transfer pages are held until they are complete (Negotiation.Opened), then fade in once.
         // 0.12: so are the pages that come after the first one on them (Negotiation.Turns)
         // 0.10.15: a club's page and its history: held until Outlier's is in its place
+        // 0.48.1: the pages known by their name before those a watch waits for (ClubWatch): it holds any page about a club for a moment, and none after it was asked
+        // (0.48.0: Staff Offers never came up)
         bool club = false;
-        try { club = !proc && (MatchDay.Opened(element) || PressPage.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
+        try { club = !proc && (MatchDay.Opened(element) || PressPage.Opened(element) || StaffOffers.Opened(element) || ClubPage.Opened(element) || ClubHistory.Opened(element) || RecruitPages.Opened(element) || TrainingPages.Opened(element) || FeedbackPage.Opened(element) || CompSite.Opened(element) || CompTable.Opened(element) || CompStats.Opened(element) || HomeSite.Opened(element)); } catch { }
         try { club |= MatchNow.Swaps(element); } catch { }   // 0.24: from one page of a match to the next in one frame, once it is there
         try { if (!proc && !club && (Negotiation.Opened(element) || Page(element, Swift ? 0.001f : 0.14f))) _panels++; } catch { }
         try { if (Settings.On("Finances")) Finance.Look(element); } catch { }   // 0.8.0: outlier.cfg
@@ -222,7 +225,7 @@ internal static class Fade
             try { CardCancel.Opened(panel, false, true); } catch (Exception e) { Out.Line("cardcancel: opening: " + Settings.FirstLine(e.Message)); }
             return;
         }
-        if (panel?.name == ModalLook.Panel) { try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
+        if (panel?.name == ModalLook.Panel) { try { StaffOffers.Question(panel); } catch (Exception e) { Out.Line("staffoffers: a question: " + Settings.FirstLine(e.Message)); } try { if (!Settings.PartOff("modal")) ModalLook.Opened(panel); } catch (Exception e) { Out.Line("modal: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == TacticLoaded.Window) { try { TacticLoaded.Opened(panel); } catch (Exception e) { Out.Line("tacticsetup: " + Settings.FirstLine(e.Message)); } return; }
         if (panel?.name == PickPlayer.Card)
         {
@@ -244,6 +247,7 @@ internal static class Fade
         try { HubHeader.Turned(__instance, index); } catch { }   // 0.17
         try { if (__instance.name == "IsFMC") ClubPage.Switched(__instance); } catch { }   // 0.10.17: Club > Overview
         try { RecruitPages.Turned(__instance, index); } catch { }   // 0.10.22: Targets
+        try { TrainingPages.Turned(__instance, index); } catch { }   // 0.49: Training > Overview
         try { PitchNames.Turned(__instance); } catch { }   // 0.10.23: a name on the Tactics pitch
         try { TacticStars.Turned(__instance, index); } catch { }   // after 0.30: an ability FM has none of
         try { InstructionData.Turned(__instance); } catch { }   // a player's instructions, their data
@@ -339,13 +343,14 @@ internal static class Fade
     // cap seconds at most, then fades in once. Its opacity always comes back: when it is ready, when ready() fails, at the
     // cap, and when FM takes the page away. With Transitions off it is held all the same (the page would build up in view)
     // and shown at once. False when the element is unsuitable: nothing is held then.
-    public static bool Hold(VisualElement el, Func<bool> ready, float cap, float dur)
+    // own: it fades in at its own pace also where a page takes the place of another in one frame (Swift): it comes over that page
+    public static bool Hold(VisualElement el, Func<bool> ready, float cap, float dur, bool own = false)
     {
         if (el == null || ready == null || el.style.opacity.keyword != StyleKeyword.Null || Runs.Count >= MaxRuns) return false;
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         el.style.opacity = 0f;
-        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el) });
-        Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
+        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el), Own = own });
+        if (!own) Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
         return true;
     }
 
@@ -624,7 +629,7 @@ internal static class Fade
                 {
                     if (r.El.panel != null && Guards.HoldStep(r.Ready, now - r.Start, r.Cap)) continue;
                     r.Ready = null; r.Start = now;
-                    if (Swift && !FloatRuns.Contains(r.El.Pointer)) r.Dur = 0.001f;
+                    if (Swift && !r.Own && !FloatRuns.Contains(r.El.Pointer)) r.Dur = 0.001f;
                 }
                 if (r.Settling)
                 {

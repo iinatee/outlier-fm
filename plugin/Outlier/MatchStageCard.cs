@@ -23,9 +23,10 @@ internal static partial class MatchStage
 {
     internal const float CardW = 1560, CardH = 700, BenchW = 1180;
 
-    // Has he done anything in this match, and is there enough of it to look at? If not, the card opens on his season
     internal static bool Played(NowFacts n, NowMan m) => n.Of(m.Home).Men.Contains(m) || m.On > 0 || m.Off > 0;
-    internal static bool Early(NowFacts n, NowMan m) => !Played(n, m) || n.Minute - Math.Max(0, m.On) < 15 || !(m.V[NowRule.PassOf] > 0 || m.V[NowRule.Saves] > 0);
+    // What his card shows: what was asked for on it (null: nothing yet), else this match from the first second on, for whoever plays or has played in it. It was his season for
+    // the first 15 minutes (owner 28 Dec 2026: "when loading into a match, it doesn't default to the player's season comparison"). Who hasn't played has only his season
+    internal static bool OnSeason(NowFacts n, NowMan m, bool? asked) => !Played(n, m) || (asked ?? false);
 
     // The men the two arrows go through: those on the pitch; then, of your own side, those beside it
     internal static NowMan Next(NowFacts n, NowMan m, int step)

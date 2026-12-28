@@ -24,6 +24,7 @@
     <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
     <Compile Include="../Outlier/ClubScaleRule.cs" Link="Plugin/ClubScaleRule.cs" />
     <Compile Include="../Outlier/PeerScaleRule.cs" Link="Plugin/PeerScaleRule.cs" />
+    <Compile Include="../Outlier/HiddenRule.cs;../Outlier/PlayerMemory.cs" />
     <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
     <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />
     <Compile Include="../Outlier/MatchTellRule.cs" Link="Plugin/MatchTellRule.cs" />
@@ -37,6 +38,7 @@
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/RailRest.cs" Link="Plugin/RailRest.cs" />
     <Compile Include="../Outlier/RailFoldRule.cs" Link="Plugin/RailFoldRule.cs" />
+    <Compile Include="../Outlier/SideSizeRule.cs" Link="Plugin/SideSizeRule.cs" />
     <Compile Include="../Outlier/BarTabsRule.cs" Link="Plugin/BarTabsRule.cs" />
     <Compile Include="../Outlier/BarRoomRule.cs" Link="Plugin/BarRoomRule.cs" />
     <Compile Include="../Outlier/TabRule.cs" Link="Plugin/TabRule.cs" />
@@ -78,12 +80,15 @@
     <Compile Include="../Outlier/LayoutRule.cs" Link="Plugin/LayoutRule.cs" />
     <Compile Include="../Outlier/BeneathRule.cs" Link="Plugin/BeneathRule.cs" />
     <Compile Include="../Outlier/HomeTurnRule.cs" Link="Plugin/HomeTurnRule.cs" />
+    <Compile Include="../Outlier/HomeMailRule.cs" Link="Plugin/HomeMailRule.cs" />
     <Compile Include="../Outlier/PageStayRule.cs" Link="Plugin/PageStayRule.cs" />
     <Compile Include="../Outlier/PagePictureRule.cs" Link="Plugin/PagePictureRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
     <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
     <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
     <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />
+    <Compile Include="../Outlier/MoneyRule.cs" Link="Plugin/MoneyRule.cs" />
+    <Compile Include="../Outlier/FinanceRule.cs" Link="Plugin/FinanceRule.cs" />
     <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
     <Compile Include="../Outlier/WageTable.cs" Link="Plugin/WageTable.cs" />
     <Compile Include="../Outlier/ManagerPlan.cs" Link="Plugin/ManagerPlan.cs" />
@@ -145,6 +150,10 @@
     <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
     <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
     <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
+    <Compile Include="../Outlier/StaffOffersRule.cs;../Outlier/StaffOffersPlan.cs" />
+    <Compile Include="../Outlier/TrainingFacts.cs;../Outlier/TrainingRule.cs;../Outlier/TrainingPlan.cs;../Outlier/TrainingPeople.cs;../Outlier/TrainingGroups.cs" />
+    <Compile Include="../../tools/club-preview/Trainings.cs" Link="Preview/Trainings.cs" />
+    <Compile Include="../../tools/club-preview/Hires.cs" Link="Plugin/Hires.cs" />
     <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />
     <Compile Include="../Outlier/FeedbackFacts.cs" Link="Plugin/FeedbackFacts.cs" />
     <Compile Include="../Outlier/FeedbackTactics.cs" Link="Plugin/FeedbackTactics.cs" />
@@ -182,6 +191,10 @@
     <Compile Include="../Outlier/MatchGridSub.cs" Link="Plugin/MatchGridSub.cs" />
     <Compile Include="../Outlier/MatchGroundPlan.cs" Link="Plugin/MatchGroundPlan.cs" />
     <Compile Include="../Outlier/MatchGridBreak.cs" Link="Plugin/MatchGridBreak.cs" />
+    <Compile Include="../Outlier/PressRoomPlan.cs;../Outlier/MatchGridStage.cs;../Outlier/OpeningRule.cs" Link="Plugin/PressRoomPlan.cs" />
+    <Compile Include="../Outlier/MeetingPlan.cs" Link="Plugin/MeetingPlan.cs" />
+    <Compile Include="../../tools/club-preview/Meetings.cs" Link="Preview/Meetings.cs" />
+    <Compile Include="../../tools/club-preview/PressRooms.cs" Link="Preview/PressRooms.cs" />
     <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />

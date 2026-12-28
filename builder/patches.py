@@ -41,6 +41,14 @@ def _compositions(ctx, breakpoints=(2, 3)):
             yield n, o, tt
 
 
+def _wider(g):
+    """The tile may grow sideways and keeps its height. A most of 0 by 0 is FM's way to say "as large as it is" (GridComponentPlacementInfo.get_MaxSize).
+    With only the width lifted the height's most was 0, less than the tile has, and FM's code that hands out free rows (Graph.Inflate) goes wrong on
+    that when there are two: Staff > Overview at 16:9 beside the whole side list (28 Dec 2026, 11 rows) had its boxes over each other"""
+    if g['m_maxSize']['x'] == g['m_maxSize']['y'] == 0: g['m_maxSize']['y'] = g['m_location']['height']
+    g['m_maxSize']['x'] = 100
+
+
 @patch(TILE_LAYOUTS, 'Tiles: rows beside a full-width block fill the width')
 def tile_rows_grow(ctx):
     """Where a layout has a block that already stretches to the full width and a row of fixed-size tiles that is as wide as
@@ -57,7 +65,7 @@ def tile_rows_grow(ctx):
         hit = [gs for gs in rows.values() if len(gs) >= 2 and sum(g['m_location']['width'] for g in gs) >= full]
         if not hit: continue
         for gs in hit:
-            for g in gs: g['m_maxSize']['x'] = 100; tiles += 1
+            for g in gs: _wider(g); tiles += 1
         o.save_typetree(tt); layouts += 1
     return f'{layouts} layouts, {tiles} tiles' if layouts else None
 
@@ -202,7 +210,9 @@ def tile_bottom_rows_spread(ctx):
         for i, g in enumerate(gs):
             w = full - x if i == len(gs) - 1 else round(g['m_location']['width'] * full / total)
             g['m_location']['x'], g['m_location']['width'] = x, w
-            g['m_maxSize']['x'] = 100; x += w
+            if len(gcs) > len(gs): _wider(g)
+            else: g['m_maxSize']['x'] = 100              # a bar of its own has no free rows
+            x += w
         o.save_typetree(tt); done += 1
     return f'{done} layouts' if done else None
 
@@ -1496,7 +1506,10 @@ import loading  # noqa: E402,F401  (the other loading screens and the passing mo
 import transfers  # noqa: E402,F401  (the two tiles beside the transfer history: labels and names whole)
 import popup  # noqa: E402,F401  (the player pop-up)
 import overview  # noqa: E402,F401  (the player's overview: the profile's header and the top of the pop-up)
+import staffpopup  # noqa: E402,F401  (the staff pop-up)
 import playerpage  # noqa: E402,F401  (the player's Overview page under that header)
+import loans  # noqa: E402,F401  (players on loan in lists)
+import messagecards  # noqa: E402,F401  (the small cards under a message)
 import bubbles  # noqa: E402,F401  (rating and injury risk bubbles in one size: after every patch that copies one)
 import hands  # noqa: E402,F401  (no hand cursor over headings that can't be clicked; after the pop-up's own patches)
 import pitch  # noqa: E402,F401  (the players on the Tactics pitch)
@@ -1516,12 +1529,14 @@ import playergraphs  # noqa: E402,F401  (a player's own Player Analytics: the Da
 import lastmatch  # noqa: E402,F401  (Last Match: two wide graphs over five, each with its sentence)
 import finances  # noqa: E402,F401  (the tables on Finances)
 import playerviews  # noqa: E402,F401  (the Player Database's views and the columns FM doesn't have)
+import planner  # noqa: E402,F401  (Squad Planner: players on loan, and the position in the first eleven; after tacticcells.py)
 import matchbars  # noqa: E402,F401  (a match's own bars: menu, squad, score; the match modules after every patch that touches FM's match screens)
 import matchmenus  # noqa: E402,F401  (Shouts and Tweaks)
 import matchinstructions  # noqa: E402,F401  (a match's Instructions, every choice in view; after tactics.py)
 import matchdata  # noqa: E402,F401  (the paused match's data on one page)
 import matchtactics  # noqa: E402,F401  (Tactics during a match)
 import matchset  # noqa: E402,F401  (the instructions the plugin's match pages read and press; after matchinstructions.py and matchdata.py)
+import ingameeditor  # noqa: E402,F401  (the in-game editor: sections, fields, quick actions, moves; after matchmenus.py and preferences.py)
 import cuts169  # noqa: E402,F401  (16:9: words FM's own pages cut there; after every patch of theirs)
 import aspect169  # noqa: E402  (the rebuilt tables rank their columns: squad at both aspects, the rest at 16:9)
 patch(TABLE_VIEWS, aspect169.NAME)(aspect169.rank_columns)   # registered here, last: after every table view patch

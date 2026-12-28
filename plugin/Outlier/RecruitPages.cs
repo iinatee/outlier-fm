@@ -220,7 +220,7 @@ internal static class RecruitPages
                 s.Stage.W = w; s.Stage.H = h; s.Stage.K = k; s.Built = -1;
             }
         }
-        if (s.Stage.Away) return;
+        if (s.Stage.Away || s == Deals && FmButton.Going(now)) return;
         var r = _own ?? _next;
         int stamp = HashCode.Combine(r?.From ?? 0f, r?.Stamp ?? 0, _change, RecruitOffers.Version);
         if (!s.Seen && now >= _rushUntil && (_own == null || s.Built == stamp && s.Shown && !s.Stage.View.Busy || !Idle.Take(now, out _))) return;      // out of sight: kept up to date in quiet frames

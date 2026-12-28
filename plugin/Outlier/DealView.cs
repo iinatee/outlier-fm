@@ -111,7 +111,7 @@ internal static class DealView
         public string Key => Stars.Known ? Stars.Key : Text + Col.GetHashCode();
     }
 
-    internal sealed class Entry { public Action<VisualElement> Picture; public string Name; public Cell[] Cells; }
+    internal sealed class Entry { public Action<VisualElement> Picture; public string Name, Under = ""; public Cell[] Cells; }   // Under: a second line, under the name; the lines are higher then
 
     // A table on the page. What changes while an offer is worked out (a wage, a score) is written into the cells that are there:
     // drawn anew, the pictures would blink.
@@ -123,11 +123,11 @@ internal static class DealView
         private string[][] _shown;
 
         private static string Shape(string first, (string Label, float W)[] cols, List<Entry> rows, string none) =>
-            $"{first}|{string.Join(",", cols.Select(c => c.Label))}|{string.Join("|", rows.Select(r => r.Name))}|{none}";
+            $"{first}|{string.Join(",", cols.Select(c => c.Label))}|{string.Join("|", rows.Select(r => r.Name + "/" + r.Under))}|{none}";
 
-        // cols: a label and a width in percent; 0 for as wide as what is in it, below 0 for the same as long as there is room for it
-        // beside the names: down to that many units it is what gives way. The names get what is left, and what they need up to
-        // NamesMost of the table.
+        // cols: a label and a width. 0: as wide as what is in it, its label included. Above 0: the same, and that many parts of the
+        // room left over, of which the names take one. Below 0: the same as 0 as long as there is room for it beside the names: down
+        // to that many units it is what gives way. The names get what is left, and what they need up to NamesMost of the table.
         private const float NamesMost = 36, Gap = 10;
         public void Show(VisualElement box, string title, string right, string first, (string Label, float W)[] cols, List<Entry> rows, string none)
         {
@@ -157,19 +157,21 @@ internal static class DealView
         private void Build(VisualElement box, string first, (string Label, float W)[] cols, List<Entry> rows, string none)
         {
             var all = Sheet(box);
+            bool two = rows.Any(r => r.Under != "");
+            float high = two ? TalksRule.Tall : RowH;
             var head = Head(all, HeadH);
             _title = Lbl(head, "", 16, Text, true); Clip(_title);
             _right = Line(head, "", 13, Muted); _right.style.marginLeft = 16;
             var body = Row(all);
             void Under(float x, float y, float h, Color c, float r) { var e = Bit(body, x, y, 0, h, c, r); e.style.width = StyleKeyword.Auto; e.style.right = x; }
             Under(0, LabelsH, 1, Hair, 0);
-            for (int i = 1; i < rows.Count + (none == "" ? 0 : 1); i += 2) Under(-Side, LabelsH + i * RowH, RowH, Tinted, 4);
+            for (int i = 1; i < rows.Count + (none == "" ? 0 : 1); i += 2) Under(-Side, LabelsH + i * high, high, Tinted, 4);
             VisualElement Column(float w)
             {
                 var c = new VisualElement();
                 body.Add(c);
-                if (w > 0) { c.style.width = new StyleLength(new Length(w, LengthUnit.Percent)); c.style.paddingLeft = 10; }
-                else c.style.marginLeft = Gap;
+                c.style.marginLeft = Gap;
+                if (w > 0) c.style.flexGrow = w;
                 if (w < 0) c.style.minWidth = -w;
                 c.style.flexShrink = w < 0 ? 1 : 0;
                 return c;
@@ -182,33 +184,45 @@ internal static class DealView
             }
             var names = new VisualElement();
             names.style.flexGrow = 1;
-            if (cols.Any(c => c.W < 0)) { names.style.flexShrink = 0; names.style.maxWidth = new StyleLength(new Length(NamesMost, LengthUnit.Percent)); }
+            if (two || cols.Any(c => c.W < 0)) { names.style.flexShrink = 0; names.style.maxWidth = new StyleLength(new Length(NamesMost, LengthUnit.Percent)); }
             else { names.style.flexBasis = 0; names.style.minWidth = 0; }
             body.Add(names);
             Line(At(names, LabelsH, false), first, 12.5f, Muted);
             for (int i = 0; i < rows.Count; i++)
             {
-                var c = At(names, RowH, false);
+                var c = At(names, high, false);
                 var mark = new VisualElement();
                 mark.style.width = 3; mark.style.height = 22; mark.style.marginRight = 6; mark.style.flexShrink = 0;
                 if (i == 0) { mark.style.backgroundColor = Pop; Radius(mark, 2); }
                 c.Add(mark);
                 rows[i].Picture?.Invoke(c);
-                Clip(Lbl(c, rows[i].Name, 14, i == 0 ? Color.white : Text, true));   // (not Fill: its width has to count)
+                var words = c;
+                if (two)
+                {
+                    words = new VisualElement();
+                    words.style.flexShrink = 1; words.style.minWidth = 0; words.style.justifyContent = Justify.Center;
+                    c.Add(words);
+                }
+                var name = Lbl(words, rows[i].Name, 14, i == 0 ? Color.white : Text, true);
+                Clip(name);   // (not Fill: its width has to count)
+                if (!two) continue;
+                name.style.height = 20;
+                var under = Lbl(words, rows[i].Under, 12, Muted);
+                Clip(under); under.style.height = 17;
             }
-            if (none != "") { var l = Lbl(At(names, RowH, false), none, 13, Muted); l.style.marginLeft = 9; l.style.whiteSpace = WhiteSpace.NoWrap; }
+            if (none != "") { var l = Lbl(At(names, high, false), none, 13, Muted); l.style.marginLeft = 9; l.style.whiteSpace = WhiteSpace.NoWrap; }
             _cells = new VisualElement[cols.Length][]; _shown = new string[cols.Length][];
             for (int k = 0; k < cols.Length; k++)
             {
                 var c = Column(cols[k].W);
                 var label = Lbl(At(c, LabelsH, true), cols[k].Label, 12.5f, Muted);
                 label.style.whiteSpace = WhiteSpace.NoWrap;
-                if (cols[k].W != 0) Clip(label); else label.style.flexShrink = 0;
+                if (cols[k].W < 0) Clip(label); else label.style.flexShrink = 0;
                 _cells[k] = new VisualElement[rows.Count]; _shown[k] = new string[rows.Count];
                 for (int i = 0; i < rows.Count; i++)
                 {
-                    var at = _cells[k][i] = At(c, RowH, true);
-                    if (cols[k].W != 0) at.AddToClassList("olr-cut");
+                    var at = _cells[k][i] = At(c, high, true);
+                    if (cols[k].W < 0) at.AddToClassList("olr-cut");
                 }
             }
         }
@@ -221,23 +235,21 @@ internal static class DealView
     {
         var all = Sheet(box);
         var head = Head(all, HeadH);
-        Clip(Lbl(head, title, 16, Text, true));
+        Clip(Lbl(head, title, TalksRule.HeadSize, Text, true));
         var right = Row(head);
-        right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = 12;
-        // with both beside the title a narrow panel (a transfer's, 389 on the owner's screen) has room for smaller ones only; so has the
-        // promises' (448) beside its long title, which was cut in 0.11
-        bool both = also != "" && v.Word != "", small = width < (both ? 436 : title.Length > 20 ? 480 : 0);
-        float size = v.Steps > 0 && !small ? 16 : 14;
-        if (v.Steps > 0)
-            for (int i = 0; i < 5; i++)
-            {
-                var s = new VisualElement { pickingMode = PickingMode.Ignore };
-                s.style.width = small ? 8 : width < 460 ? 12 : 16; s.style.height = 5; s.style.marginRight = i == 4 ? (small ? 8 : 10) : small ? 2 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
-                Radius(s, 2);
-                right.Add(s);
-            }
-        if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, size, Tint(v.Tone), v.Steps > 0);
-        if (both) Line(right, also, size, Tint(DealRule.Tone.Bad), true).style.marginLeft = 4;
+        right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = TalksRule.HeadGap;
+        // a narrow panel (a transfer's, 389 on the owner's screen) has no room for all of it beside the title: TalksRule says what goes
+        var look = TalksRule.Heading(title, v.Word, also, v.Steps > 0, width);
+        for (int i = 0; i < (look.Step > 0 ? 5 : 0); i++)
+        {
+            var s = new VisualElement { pickingMode = PickingMode.Ignore };
+            s.style.width = look.Step; s.style.height = 5; s.style.marginRight = i == 4 ? look.After : look.Gap; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
+            Radius(s, 2);
+            right.Add(s);
+        }
+        bool both = also != "" && v.Word != "";
+        if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, look.Size, Tint(v.Tone), v.Steps > 0);
+        if (both) Line(right, also, look.Size, Tint(DealRule.Tone.Bad), true).style.marginLeft = TalksRule.WordGap;
         float labels = lines.Any(l => l.Label.Length > 8) ? 98 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
         int n = 0;
         foreach (var l in lines)
@@ -409,7 +421,7 @@ internal static class DealView
 
     // On a contract's card: what is left now, what this deal takes or gives, what is left after it, and the same as a bar.
     // side: the room at its sides. two: there is another budget on the card
-    internal static void Budget(VisualElement box, BudgetRule.Impact i, Color bad, Color good, float side, bool two)
+    internal static void Budget(VisualElement box, BudgetRule.Impact i, Color bad, Color good, float side, bool two, bool narrow = false)
     {
         var all = Sheet(box);
         all.style.marginTop = two ? 0 : 4; all.style.marginLeft = side; all.style.marginRight = side; all.style.marginBottom = two ? 4 : 8; all.style.flexShrink = 0;
@@ -422,9 +434,9 @@ internal static class DealView
             Line(e, label, 13, Soft).style.height = 19;
             Line(e, value, 16, c, true).style.height = 22;
         }
-        Col("Left now", i.NowText, Text, Align.FlexStart);
-        Col("This deal", i.ByText, i.Frees ? good : Text, Align.Center);
-        Col(i.Over ? "Over budget by" : "Left after", i.ThenText, i.Over ? bad : Color.white, Align.FlexEnd);
+        Col("Left now", narrow ? i.NowBare : i.NowText, Text, Align.FlexStart);
+        Col("This deal", narrow ? i.ByBare : i.ByText, i.Frees ? good : Text, Align.Center);
+        Col(!i.Over ? "Left after" : narrow ? "Over by" : "Over budget by", narrow ? i.ThenBare : i.ThenText, i.Over ? bad : Color.white, Align.FlexEnd);
         Bar(all, i, bad, good, 6).style.marginTop = 6;
     }
 
@@ -486,33 +498,32 @@ internal static class DealView
     // FM's line round it, as the skin has it
     internal static void AsItWas(VisualElement box)
     {
+        var none = new StyleLength(StyleKeyword.Null);
+        box.style.width = none; box.style.marginLeft = none;   // 16:9: on a loan FM's amount has the line
         if (box.hierarchy.parent is not { } line) return;
-        var s = line.style; var none = new StyleLength(StyleKeyword.Null);
+        var s = line.style;
         s.position = new StyleEnum<Position>(StyleKeyword.Null); s.left = none; s.right = none; s.bottom = none; s.height = none; s.marginTop = none; s.paddingRight = none; s.paddingBottom = none;
     }
 
-    // The same where the cards aren't one panel (16:9), whose lines have no room under them: in the second half of the line, what is
-    // left after the offer, with a bar of it. i: null for a budget the offer has no part in. halves: false gives FM's amount the line
-    internal static void Budget(VisualElement box, BudgetRule.Impact i, bool halves, string words, Func<Tip.Info> tip, Color bad, Color good)
+    // The same where the cards aren't one panel (16:9): 312 wide, so a line has room for FM's name and amount and for one amount more:
+    // what is left after the offer, or how far it goes over. A bar and words before it ("Over budget by") pushed that amount out of the
+    // card (run of 0.48.2 at 16:9, 28 Dec 2026). i: null for a budget the offer has no part in. halves: false gives FM's amount the line
+    private const float BudgetEnd = 122;
+    internal static void Budget(VisualElement box, BudgetRule.Impact i, bool halves, Func<Tip.Info> tip, Color bad, Color good)
     {
         var b = box.style;
         b.display = halves ? new StyleEnum<DisplayStyle>(StyleKeyword.Null) : DisplayStyle.None;   // (shown by the skin, on these pages only)
-        b.width = new StyleLength(new Length(50, LengthUnit.Percent)); b.flexShrink = 0; b.alignSelf = Align.Stretch;
-        b.flexDirection = FlexDirection.Row; b.alignItems = Align.Center; b.marginLeft = Side; b.paddingLeft = Side;
+        b.width = BudgetEnd; b.flexShrink = 0; b.alignSelf = Align.Stretch;
+        b.flexDirection = FlexDirection.Row; b.alignItems = Align.Center; b.justifyContent = Justify.FlexEnd; b.marginLeft = Side;
         if (!halves || i is not { Known: true }) return;
         var line = Bit(box, 0, 6, 1, 0, Hex(Olr.Text, 0.2f), 0);
         line.style.height = StyleKeyword.Auto; line.style.bottom = 6;
         var all = Plain(box);
-        all.style.flexGrow = 1; all.style.flexDirection = FlexDirection.Row; all.style.alignItems = Align.Center; all.style.alignSelf = Align.Stretch;
-        Line(all, words, 14, Soft).style.marginRight = 12;
-        var bar = new VisualElement { pickingMode = PickingMode.Ignore };
-        bar.style.flexGrow = 1; bar.style.flexBasis = 0; bar.style.marginRight = 12;
-        all.Add(bar);
-        Bar(bar, i, bad, good, 4);
+        all.style.flexDirection = FlexDirection.Row; all.style.alignItems = Align.Center; all.style.alignSelf = Align.Stretch;
         Line(all, i.ThenBare, 15, i.Over ? bad : i.Frees ? good : Color.white, true);
+        Line(all, i.Over ? "over" : "left", 14, i.Over ? bad : Soft).style.marginLeft = 5;
         Tip.Add(all, (mouse, area) =>
         {
-            if (!TipRule.Over(mouse.x, bar.layout.xMin, area.xMax)) return null;   // the bar and the amount
             var t = tip();
             if (t != null) { t.Side = TipRule.Side.Right; t.Free = box; }
             return t;

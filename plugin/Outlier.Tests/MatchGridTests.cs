@@ -55,6 +55,25 @@ public class MatchGridTests
         Assert.Equal((left, top), MatchGrid.GhostAt(x, y, 300, 52, 1920, 1080));
 
     [Fact]
+    public void AnotherMatchBeginsOnTheMatchNotTheSeason()
+    {
+        int year = Array.FindIndex(MatchGrid.Sets, s => s.Name == MatchGrid.OfSeason); Assert.True(year > 0);
+        var g = new GridState { Open = "man:0:9", Large = true, Map = "passes" }; g.Set[0] = year; g.Set[1] = 2; g.Begins();
+        Assert.Equal(new[] { 0, 2 }, g.Set); Assert.Equal(("", false, "passes"), (g.Open, g.Large, g.Map));
+    }
+
+    [Fact]
+    public void AMatchStillToComeShowsWhenItBegins()
+    {
+        NowScore Of(string result, bool final, bool ahead, string time = "17:30") => new() { Home = new Named { Name = "Villa" }, Away = new Named { Name = "Sunderland" }, Result = result, Final = final, Ahead = ahead, Time = time };
+        Assert.Equal("17:30", Of("0 - 0", false, true).Shown); Assert.Equal("-", Of("0-0", false, true, "").Shown);        // FM gives it 0 - 0 (0.48.0)
+        Assert.Equal("0 - 0", Of("0-0", false, false).Shown); Assert.Equal("1 - 2", Of("1:2", false, false).Shown); Assert.Equal("2 - 1", Of("2 - 1", true, true).Shown);
+        var f = Late(); f.Now.Scores.Clear(); f.Now.Scores.Add(Of("0 - 0", false, true)); f.Now.Scores.Add(Of("1 - 0", false, false)); f.Now.Scores[1].Home.Name = "Spurs";
+        var said = All(MatchGrid.Build(f, 2258, 786).Kids.Single(k => k.Key == "scores")).Select(k => k.Text).ToList();
+        Assert.Contains("17:30", said); Assert.Contains("1 - 0", said); Assert.DoesNotContain("0 - 0", said);
+    }
+
+    [Fact]
     public void AChangeStandsAtOnceAndFMsOldListDoesntTakeItBack()
     {
         var f = new NowFacts { Minute = 9 }; var b = new NowBook(f); NowSaid R(int no, double on = double.NaN, double off = double.NaN) => new() { No = no, On = on, Off = off }; var old = Enumerable.Range(1, 11).Select(n => R(n)).ToList();

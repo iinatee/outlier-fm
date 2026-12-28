@@ -41,4 +41,13 @@ public class BarRoomRuleTests
         var r = new BarRoomRule(); float now = 0f;
         Assert.Equal(BarRoomRule.Most, Run(r, ref now, 10f, "A", true)); Assert.Equal(BarRoomRule.Most, r.Step("A"));
     }
+
+    // After 0.48.2: an own player has eight tabs, the bar showed seven up to 1002 of 1063 and no "More"
+    [Theory]
+    [InlineData(8, 7, 1002f, true)]
+    [InlineData(8, 8, 988f, false)]                    // all there
+    [InlineData(5, 4, 375f, false)]                    // room enough: FM keeps that one away itself
+    [InlineData(0, 7, 1002f, false)]                   // FM hasn't said how many yet
+    [InlineData(8, 0, 1002f, false)]                   // none drawn yet
+    public void ATabThatIsLeftOutWithoutMore(int due, int shown, float last, bool lacks) => Assert.Equal(lacks, BarRoomRule.Lacks(due, shown, last, 1063f));
 }

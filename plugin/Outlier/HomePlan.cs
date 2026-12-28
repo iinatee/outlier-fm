@@ -258,7 +258,7 @@ internal static partial class HomePlan
         };
     }
     // With both upper corners round
-    private static float[] Crown(float w, float h, float round)
+    internal static float[] Crown(float w, float h, float round)
     {
         var o = new List<float> { 0, h }; const int n = 5; if (round <= 0) { o.AddRange(new[] { 0f, 0, w, 0 }); } else for (int i = 0; i <= 2 * n + 1; i++) { bool right = i > n; double q = Math.PI / 2 * (right ? i - n - 1 : i) / n; float a = round * (float)(right ? Math.Sin(q) : Math.Cos(q)), b = round * (float)(right ? Math.Cos(q) : Math.Sin(q)); o.Add(right ? w - round + a : round - a); o.Add(round - b); }
         o.Add(w); o.Add(h); return o.ToArray();
@@ -283,13 +283,17 @@ internal static partial class HomePlan
         float w = c.W - 2, h = c.H - 2, band = h - rib;
         int face = f.Face;
         bool alone = face == 2 && f.New.Count > 0 || face != 1 && !f.Opp.Team.Is;
-        Fields(t, w, band, StageField(w), f.Us, alone ? null : f.Opp, 7, false);
-        Team(t, f, f.Us, 0, StageField(w), band, false, face);
-        if (!alone) Team(t, f, f.Opp, w - StageField(w), StageField(w), band, true, face);
+        var (left, right) = alone ? (f.Us, null) : Sides(f, face == 1 ? f.Last : f.Next);
+        Fields(t, w, band, StageField(w), left, right, 7, false);
+        Team(t, f, left, 0, StageField(w), band, false, face);
+        if (!alone) Team(t, f, right, w - StageField(w), StageField(w), band, true, face);
         else if (face == 2) Newcomers(t, f, w, band);
         Middle(t, f, w / 2 - mid, 2 * mid, band, face);
         Ribbon(t, f, band, w, rib);
     }
+
+    // The home side at the left, as FM writes a match and as its pop-up has it (0.48.0: 2 - 1 on the page, 1 - 2 in the pop-up)
+    internal static (HomeSide Left, HomeSide Right) Sides(HomeFacts f, Game g) => g is { Away: true } ? (f.Opp, f.Us) : (f.Us, f.Opp);
 
     private const float StageEdge = 28;
     private static float StageBadge(float h) => Math.Min(170, h - 66);
@@ -303,7 +307,7 @@ internal static partial class HomePlan
         sbyte al = right ? (sbyte)1 : (sbyte)-1;
         t.Add(new Bx { X = At(edge, d), Y = R((h - d) / 2) + (right ? 8 : 0), W = d, H = d, Badge = s.Team });
         var (name, z) = Name(s.Team, tw, 46);
-        bool form = s.Form.Count > 0 || s.Place != "", low = face == 0 && (s.Out.Count > 0 || right && f.KeyMan.Is);
+        bool form = s.Form.Count > 0 || s.Place != "", them = s == f.Opp, low = face == 0 && (s.Out.Count > 0 || them && f.KeyMan.Is);
         float high = 62 + (form ? 38 : 0) + (low ? 40 : 0), y = R((h - high) / 2);
         Big(t, At(tx, tw), y + (62 - z * 1.4f) / 2, tw, name, z, White, al);
         y += 64;
@@ -317,7 +321,7 @@ internal static partial class HomePlan
         }
         if (!low) return;
         float left = tx, room = tw;
-        if (right && f.KeyMan.Is && f.KeySaid != "")
+        if (them && f.KeyMan.Is && f.KeySaid != "")
         {
             string said = $"{f.KeyMan.Name}, {f.KeySaid}";
             string shortly = $"{Family(f.KeyMan.Name)}, {f.KeySaid}";
@@ -399,7 +403,7 @@ internal static partial class HomePlan
             var g = f.Last;
             var men = Shown(f.Made, w - 10, out float wide);
             float y = R((h - (men.Count > 0 ? 186 : 118)) / 2);
-            Big(t, x, y, w, g.Score, 64, White, 0);
+            Big(t, x, y, w, DayRule.Score(g), 64, White, 0);
             Line(y + 88, $"{(f.Until(g) == 0 ? "Today" : "Yesterday")} in {The(g.Comp.Name)}", 15.5f, Soft);
             float px = x + (w - wide) / 2;
             foreach (var m in men) px += Person(t, m, px, y + 128, 56) + 10;
@@ -509,7 +513,7 @@ internal static partial class HomePlan
             if (g.Over && g.Result != 2) strips.Add(new Bx { X = x, Y = h - 3, W = iw, H = 3, Fill = Results[Math.Clamp(g.Result, -1, 1) + 1] });
             CompSitePlan.Badge(c, 13, h / 2, 34, g.Opp);
             CompSitePlan.Club(c, 57, h / 2 - 10, iw - 62, g.Opp, 14.5f, false, -1, White, true);
-            string when = $"{(g == next ? ReportPlan.ShortWhen(g.Day) : ClubRead.ShortDay(g.Day))} {g.Place}", what = g.Over ? Or(g.Score) : g.Time;
+            string when = $"{(g == next ? ReportPlan.ShortWhen(g.Day) : ClubRead.ShortDay(g.Day))} {g.Place}", what = g.Over ? Or(DayRule.Score(g)) : g.Time;
             float ww = Wide(when, 13.5f) + 5;
             T(c, 57, h / 2 + 2, ww, when, 13.5f, Soft);
             ReportPlan.Fit(c, 57 + ww, h / 2 + 2, iw - 59 - ww, what, 13.5f, White, true);
@@ -518,7 +522,7 @@ internal static partial class HomePlan
     }
     private static List<(string, string)> Told(HomeFacts f, Game g) => new[]
     {
-        ("When", ReportPlan.When(g)), ("Where", g.Neutral ? "Neutral ground" : g.Home ? "Home" : "Away"), ("Competition", g.Comp.Name), ("Score", g.Over ? g.Score : ""), ("Ground", g.Ground),
+        ("When", ReportPlan.When(g)), ("Where", g.Neutral ? "Neutral ground" : g.Home ? "Home" : "Away"), ("Competition", g.Comp.Name), ("Score", g.Over ? DayRule.Score(g) : ""), ("Ground", g.Ground),
     }.Concat(Known(f, g).Select(s => ("", s))).Where(q => q.Item2 != "").ToList();
 
     // ---- Front page: the match as a card ----------------------------------------------------------------------------------------------------
@@ -534,19 +538,20 @@ internal static partial class HomePlan
         const float sq = 21;
         float d = Math.Min(96, h - 58), y = R((h - d - 34) / 2), fw = 5 * (sq + 4) - 4;
         float cx = Math.Max(14, 14 + (fw + 12 - d) / 2), block = 2 * cx + d;
-        Fields(b, w, h, block, f.Us, two ? f.Opp : null, 0, false);
-        if (f.Us.Team.Is) b.Add(new Bx { X = cx, Y = y, W = d, H = d, Badge = f.Us.Team });
-        if (two) b.Add(new Bx { X = w - cx - d, Y = y, W = d, H = d, Badge = f.Opp.Team });
+        var (left, right) = two ? Sides(f, g) : (f.Us, null);
+        Fields(b, w, h, block, left, right, 0, false);
+        if (left.Team.Is) b.Add(new Bx { X = cx, Y = y, W = d, H = d, Badge = left.Team });
+        if (two && right.Team.Is) b.Add(new Bx { X = w - cx - d, Y = y, W = d, H = d, Badge = right.Team });
         void Five(HomeSide s, bool right)
         {
             if (s.Form.Count == 0) return;
             float pw = FormW(s.Form, sq) + 12, px = cx + (d - pw) / 2;
             Form(Plate(b, right ? w - px - pw : px, y + d + 8, pw, 31), 6, 5, sq, s.Form);
         }
-        Five(f.Us, false); if (two) Five(f.Opp, true);
+        Five(left, false); if (two) Five(right, true);
         float mx = block + Trim + 6, mw = w - mx - (two ? mx : 14);
         if (g == null) { T(b, mx, h / 2 - 12, mw, f.Settled ? "No fixture scheduled" : "", 14, Soft, false, 0); return; }
-        string big = last ? g.Score : InDays(f), under = last ? f.Until(g) == 0 ? "Today" : "Yesterday" : Brief(g);
+        string big = last ? DayRule.Score(g) : InDays(f), under = last ? f.Until(g) == 0 ? "Today" : "Yesterday" : Brief(g);
         float z = 38; while (z > 20 && Slim(big, z) > mw) z--;
         Big(b, mx, y + 6 + (53 - z * 1.4f) / 2, mw, big, z, White, 0);
         ReportPlan.Fit(b, mx - 6, y + 60, mw + 12, under, 15, White, true, 0);
@@ -557,7 +562,7 @@ internal static partial class HomePlan
         float lw = w - bw - 38;
         if (Wide(where, 12) > lw) where = g.Neutral ? "Neutral ground" : g.Home ? "Home" : "Away";
         ReportPlan.Fit(t, 16, fy + 15, last ? w - 32 : lw, where, 14.5f);
-        t.Add(new Bx { X = 0, Y = HeadH, W = w, H = h, TipTitle = $"{f.Us.Team.Name} v {g.Opp.Name}", Tip = Told(f, g), Card = () => MatchCard(f, g) });
+        t.Add(new Bx { X = 0, Y = HeadH, W = w, H = h, TipTitle = g.Away ? $"{g.Opp.Name} v {f.Us.Team.Name}" : $"{f.Us.Team.Name} v {g.Opp.Name}", Tip = Told(f, g), Card = () => MatchCard(f, g) });
         if (!last) Press(t, w - bw - 12, fy + 8, bw, 34, "Opposition report", "go:report", true);
     }
     // FM's list of a played match says that somebody scored, not how often: where that isn't known from the match itself, no number
@@ -746,12 +751,30 @@ internal static partial class HomePlan
             {
                 string one = string.Join(" ", words.Take(n)), two = string.Join(" ", words.Skip(n));
                 if (Wide(one, z) > room || Wide(two, z) > room) continue;
+                if (z < 9 && Three(b, w, h, words, room, z, ink)) return;
                 float step = z * 1.2f, y = (h - step - z * 1.4f) / 2;
                 T(b, 0, y, w, one, z, ink, false, 0); T(b, 0, y + step, w, two, z, ink, false, 0);
                 return;
             }
+        if (Three(b, w, h, words, room, 7, ink)) return;
         z = Math.Min(11, h / 1.4f); while (z > 7 && Wide(s.Name, z) > room) z -= 0.25f;
         T(b, 0, (h - z * 1.4f) / 2, w, s.Name, z, ink, false, 0);
+    }
+
+    // On three lines, where that has larger letters than `over`: at 16:9 "Out Of Possession Shape" was half as high as its neighbours, and a longer one cut
+    private static bool Three(Bx b, float w, float h, string[] words, float room, float over, uint ink)
+    {
+        for (float z = Math.Min(11, h / 3.8f); words.Length > 2 && z > over; z -= 0.5f)
+            for (int n = words.Length - 2; n > 0; n--)
+                for (int m = words.Length - n - 1; m > 0; m--)
+                {
+                    var lines = new[] { string.Join(" ", words.Take(n)), string.Join(" ", words.Skip(n).Take(m)), string.Join(" ", words.Skip(n + m)) };
+                    if (lines.Any(l => Wide(l, z) > room)) continue;
+                    float step = z * 1.2f, y = (h - 2 * step - z * 1.4f) / 2;
+                    for (int i = 0; i < 3; i++) T(b, 0, y + i * step, w, lines[i], z, ink, false, 0);
+                    return true;
+                }
+        return false;
     }
 
     private static void Week(Bx page, HomeFacts f, Cell c)

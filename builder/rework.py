@@ -263,8 +263,10 @@ def competitions_objective(ctx):
 # A5 F5/F7 (14:5x): the list cut "UEFA Champions League Leag..." while the card was ~40% empty: list 13, card 6
 # (tile: x, y, width, height, max width) at 21:9: 25 columns beside the main page list (navigation.py; 27 before it, with a
 # list of 13). The card needs its 6 and the right column its 8 to keep their templates, so the list gives the two columns
-# up; its columns need ~663 UI px and 11 is ~886 (16:9 runs on 10).
-FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 11, 9, 11), 'FixtureTeamBody': (11, 0, 6, 9, 6),
+# up; its columns need ~663 UI px and 11 is ~886 (16:9 runs on 10). With the page list collapsed (RailFold.cs) FM has SPARE columns
+# more: the list takes them, as in the other pinned layouts one tile that is as high as the page does (two that grow over shared columns crash FM).
+SPARE = 2
+FIXTURES_PLAN = {'CalendarFixtures': (0, 0, 11, 9, 11 + SPARE), 'FixtureTeamBody': (11, 0, 6, 9, 6),
                  'MatchReport': (17, 0, 8, 5, 8), 'PreviousMeetings': (17, 5, 8, 4, 8)}
 FIXTURES_SIDE = (8, 4)          # the template the match report and previous meetings draw at 21:9
 # 16:9 (20 columns, docs/release-16x9.md): the list keeps 10 (its columns need ~663 UI px), the match card its 6, and the
@@ -533,6 +535,9 @@ STAFF_TABS = {'CoachingTeamTabGridComposition-Large': ('ClubCoachingStaffCompari
               'RecruitmentTeamTabGridComposition-Large': ('ClubRecruitmentStaffComparison', 'ClubRecruitmentStaff'),
               'MedicalTeamTabGridComposition-Large': ('ClubMedicalStaffComparison', 'ClubMedicalStaff')}
 
+# 16:9: the role list's two buttons need a row each, so its tile has one more and Coach Assignments the two it has on Overview
+STAFF_TAB_PLAN_169 = {**STAFF_TAB_PLAN, 'STAFF': (16, 0, 4, 6, 6), 'StaffSearch': (16, 6, 4, 2, 6), 'CoachAssignments': (16, 8, 4, 2, 6)}
+
 
 @patch(TILE_LAYOUTS, 'Staff tabs: full-height staff table, comparison panel top right')
 def staff_tabs_layout(ctx):
@@ -546,12 +551,22 @@ def staff_tabs_layout(ctx):
             print('SKIP:', name, 'is not the layout this was written for'); continue
         for g in gcs:
             key = {comp: 'COMPARISON', staff: 'STAFF'}.get(g['m_elementID'], g['m_elementID'])
-            x, y, w, h, mx = STAFF_TAB_PLAN[key]
+            x, y, w, h, mx = (STAFF_TAB_PLAN_169 if ctx.aspect == '16:9' else STAFF_TAB_PLAN)[key]
             g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
             g['m_minSize'] = {'x': min(g['m_minSize']['x'], w), 'y': min(g['m_minSize']['y'], h)}
             g['m_maxSize'] = {'x': mx, 'y': max(h, g['m_maxSize']['y'])}
         o.save_typetree(tt); done += 1
     return f'{done} tabs' if done else None
+
+
+@patch(TILE_LAYOUTS, 'Staff > Overview: the Staff Transfer Activity tile as wide as the others')
+def staff_transfers_tile(ctx):
+    """FM adds this tile at the right where columns are left over, from one column up: beside the page list, 25 columns, the five others grew first and left
+    it one ("STAFF TR", 0.48.0). It comes with four now, as many as its content is made for, and the others share what is left. At 16:9 there is no room for it"""
+    o = ctx.objs.get('OverviewTabGridComposition-Large'); tt = o.read_typetree() if o else None
+    g = [x for x in tt['m_optionalSlices']['m_right'] if x['m_elementID'] == 'StaffTransferActivityTiles'] if tt else []
+    if len(g) != 1: print('SKIP: Staff > Overview has no Staff Transfer Activity tile'); return None
+    g[0]['m_minSize']['x'] = 4; o.save_typetree(tt); return True
 
 
 @patch(GAMEWORLD, 'Staff: department panels with boxed role lists and board feedback')
@@ -1366,7 +1381,7 @@ def medical_centre_layout(ctx):
     bx, by_, bw, bh = MEDICAL_BLOCK if wide else MEDICAL_BLOCK_169
     b = g['MedicalCentreCurrentInjuriesBlock']
     b['m_location'] = {'x': bx, 'y': by_, 'width': bw, 'height': bh}
-    b['m_minSize'] = {'x': bw, 'y': bh}; b['m_maxSize'] = {'x': bw, 'y': bh}
+    b['m_minSize'] = {'x': bw, 'y': bh}; b['m_maxSize'] = {'x': bw + (SPARE if wide else 0), 'y': bh}
     for k, (desc, x, y, w, h) in (MEDICAL_TILES if wide else MEDICAL_TILES_169).items():
         c = _component(ctx, desc, x, y, w, h)
         if c is None: return None
@@ -1492,7 +1507,7 @@ def stages_layout(ctx):
         ptr, d = descs[eid]
         g = copy.deepcopy(by.get(eid) or by['Fixtures'])
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w + (SPARE if eid == 'Stages' and ctx.aspect != '16:9' else 0), 'y': h}
         if cfg:
             c = next((c for c in d['<Configurations>k__BackingField'] if (c['Size']['x'], c['Size']['y']) == cfg), None)
             if c is None: print(f'SKIP: {eid} has no {cfg[0]}x{cfg[1]} template'); return None

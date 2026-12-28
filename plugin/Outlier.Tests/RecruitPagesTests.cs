@@ -12,6 +12,9 @@ public class RecruitPagesTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2061f, 889f }, new object[] { 2400f, 1000f }, new object[] { RecruitDraw.MinW, RecruitDraw.MinH } };
 
+    // the staff offers are made of the same pieces (StaffOffersPlan)
+    private static IEnumerable<(string, Bx)> All(float w, float h) => Recruits.Pages(w, h).Concat(Hires.Pages(w, h));
+
     // every box with its place on the page; end: where the list it is in is cut off
     private static IEnumerable<(Bx B, float X, float Y, string Path)> All(Bx b, float x, float y, string path, float end = 1e6f)
     {
@@ -36,7 +39,7 @@ public class RecruitPagesTests
                 Look(k, at);
             }
         }
-        foreach (var (name, page) in Recruits.Pages(w, h)) Look(page, name);
+        foreach (var (name, page) in All(w, h)) Look(page, name);
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Take(30)));
     }
 
@@ -44,7 +47,7 @@ public class RecruitPagesTests
     public void No_words_over_other_words(float w, float h)
     {
         var bad = new List<string>();
-        foreach (var (name, page) in Recruits.Pages(w, h))
+        foreach (var (name, page) in All(w, h))
             foreach (var tile in page.Kids)
             {
                 // what the words take, not their box
@@ -64,7 +67,7 @@ public class RecruitPagesTests
     public void Words_fit_their_box(float w, float h)
     {
         var bad = new List<string>();
-        foreach (var (name, page) in Recruits.Pages(w, h))
+        foreach (var (name, page) in All(w, h))
             foreach (var (b, _, _, path) in All(page, 0, 0, name))
             {
                 if (b.Act != null && Sheet.Wide(b.Act.Text, 13, false) * 0.94f > b.W - 10) bad.Add($"{path}: the button {b.Act.Text} in {b.W:0}");      // stands in where FM's own words are too long

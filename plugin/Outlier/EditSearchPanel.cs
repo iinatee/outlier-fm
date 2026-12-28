@@ -148,7 +148,7 @@ internal static class EditSearchPanel
             return t;
         }
 
-        private int At(Vector2 mouse)
+        internal int At(Vector2 mouse)
         {
             var p = Box.WorldToLocal(mouse);
             int c = (int)MathF.Floor(p.x / _w), r = (int)MathF.Floor(p.y / _h);
@@ -201,14 +201,18 @@ internal static class EditSearchPanel
     private static IntPtr _heard;
 
     internal static bool IsOpen => _open || _typing;
+    internal static bool HasBox => _box != null;
+    internal static bool IsSet(Item item) => Used.Contains(item.Of);
 
     private static void Log(string s) { if (_lines++ < 30) Out.Line("editsearch: " + s); }
     private static void Fault(Exception e) { if (_faults++ < 4) Log("Add Condition: " + Settings.FirstLine(e.Message)); try { Shut(); } catch { } }
 
     // ---- the page comes and goes ----
 
+    // Again for a page whose search box wasn't there yet
     internal static void Find(VisualElement page)
     {
+        if (_page != null) { if (_box == null && page.Q("OlrFind", (string)null) is { } late) SearchBox(late); return; }
         _page = page; _root = page.panel.visualTree;
         _ruler = Lbl(page, "", EditSearchRule.Size, Clear);
         _ruler.style.position = Position.Absolute; _ruler.style.visibility = Visibility.Hidden; _ruler.style.whiteSpace = WhiteSpace.NoWrap;
@@ -218,7 +222,7 @@ internal static class EditSearchPanel
         _heard = _root.Pointer;
         if (_press == null)
         {
-            Action<PointerDownEvent> press = e => { try { if (IsOpen && !Ours(e.target?.TryCast<VisualElement>())) Shut(); } catch (Exception x) { Fault(x); } };
+            Action<PointerDownEvent> press = e => { try { if (IsOpen && (!Ours(e.target?.TryCast<VisualElement>()) || Blank(e.position))) Shut(); } catch (Exception x) { Fault(x); } };
             _press = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(press);
             Kept.Add(press); Kept.Add(_press);
         }
@@ -231,10 +235,10 @@ internal static class EditSearchPanel
         foreach (var e in new[] { _panel, _found, _ruler }) try { e?.RemoveFromHierarchy(); } catch { }
         try { _box?.Clear(); } catch { }
         Steps.Clear(); Used.Clear();
-        _page = _cover = _root = _box = null; _ruler = null; _ask = null; _type = null; _blocks = null; _index = null;
+        _page = _cover = _root = _box = null; _ruler = null; _ask = null; _type = null; _blocks = null; _index = null; _lines = _faults = 0;
     }
 
-    // FM's own list opens from now on
+    // FM's own list opens, until the conditions are Ready
     internal static void Off() { Shut(); Steps.Clear(); _blocks = null; _index = null; if (_box != null) _box.style.display = DisplayStyle.None; }
 
     private static bool Ours(VisualElement at)
@@ -244,10 +248,14 @@ internal static class EditSearchPanel
         return false;
     }
 
+    // Over the whole page there is no "beside it": a press where the panel has no line puts it away
+    private static bool Blank(Vector2 at) => _open && _shape.At == EditSearchRule.Stand.Across && _panel.worldBound.Contains(at) && _rail.At(at) < 0 && _list.At(at) < 0;
+
     // The conditions are read: the lists are made ahead of the first press, a millisecond a frame
     internal static void Ready(List<EditSearchRule.Block> blocks, int more, VisualElement cover)
     {
         _blocks = blocks; _more = more; _cover = cover;
+        if (_box != null) _box.style.display = DisplayStyle.Flex;
         Steps.Clear();
         Steps.Enqueue(() => { _index = EditSearchRule.Index(blocks); if (_typing) Look(true); });
         var names = blocks.SelectMany(b => b.Items).Select(i => i.Name).Where(n => !Widths.ContainsKey(n)).ToList();

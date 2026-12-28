@@ -1,0 +1,170 @@
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+
+// Talks with players and agents (MeetingPlan.cs). That every box and line has its room is tested with the other pages of a match day (MatchDayPlanTests)
+public class MeetingTests
+{
+    private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(All).Prepend(b);
+    private static Bx Page(string name, float w = 2258) => Meetings.Pages(w).Single(p => p.Item1 == name).Item2;
+    private static List<string> Words(Bx b) => All(b).Where(k => k.Text != null).Select(k => k.Text).ToList();
+    private static Named N(string s) => new() { Name = s, Raw = s };
+    private static readonly Named You = N("You"), He = N("He");
+    private static (Named, string, bool) H(string s) => (He, s, false);
+    private static (Named, string, bool) Y(string s) => (You, s, true);
+    private static string Told(IEnumerable<(Named By, string Said, bool Mine)> l) => string.Join(" ", l.Select(q => (q.Mine ? "+" : "") + q.Said));
+
+    // FM's history of a talk: all of it each time, only the last speaker's lines, or only the newest
+    [Theory]
+    [InlineData("a", "a +b c", "b", "a +b c")]
+    [InlineData("a +b c", "a +b c", "", "a +b c")]
+    [InlineData("a", "a c", "b", "a +b c")]
+    [InlineData("a", "c", "b", "a +b c")]
+    [InlineData("a +b c", "c e", "d", "a +b c +d e")]
+    [InlineData("a", "", "b", "a +b")]
+    [InlineData("", "a", "", "a")]
+    public void WhatWasSaidIsKeptOnceAndInItsOrder(string had, string now, string owed, string then)
+    {
+        List<(Named By, string Said, bool Mine)> Of(string s) => s.Split(' ').Where(q => q != "").Select(q => q[0] == '+' ? Y(q[1..]) : H(q)).ToList();
+        var past = Of(had); MeetRule.Join(past, Of(now), You, owed); Assert.Equal(then, Told(past));
+    }
+
+    [Fact]
+    public void WhatStandsInTheMiddleIsNotAlsoInTheHistory()
+    {
+        var l = new List<(Named By, string Said, bool Mine)> { H("a"), Y("b"), H("c") }; Assert.Equal("a +b", Told(MeetRule.Before(l, "c", false))); Assert.Equal("a +b c", Told(MeetRule.Before(l, "", true)));
+    }
+
+    [Fact]
+    public void AWorriedPlayerIsAmberAndAnAngryOneRed()
+    {
+        foreach (string s in new[] { "Pessimistic", "Unhappy", "Concerned" }) Assert.Equal(-2, MeetRule.Tone(s, 2)); Assert.NotEqual(-2, MeetRule.Tone("Annoyed", 1)); Assert.True(MeetRule.Tone("Annoyed", 1) < 0); Assert.True(MeetRule.Tone("Pleased", 7) > 0);
+    }
+
+    [Fact]
+    public void TheContractsBarIsThePartThatIsOver()
+    {
+        Assert.InRange(MeetRule.Gone((2024, 7, 1), (2026, 7, 1), (2025, 7, 1)), 0.49f, 0.51f); Assert.True(float.IsNaN(MeetRule.Gone((0, 0, 0), (2026, 7, 1), (2025, 7, 1))));
+    }
+
+    [Theory]
+    [InlineData("\u00a324M", 24e6, "", "\u00a324M")]
+    [InlineData("", 24500000, "\u00a355K p/w", "\u00a324.5M")]
+    [InlineData("24500000", 24500000, "\u20ac55K p/w", "\u20ac24.5M")]
+    [InlineData("", 0, "\u00a355K", "")]
+    public void AReleaseClauseIsReadableWhateverFmGives(string said, double n, string like, string then) => Assert.Equal(then, MeetRule.Fee(said, n, like));
+
+    [Fact]
+    public void SeasonsAreTheLatestFirst()
+    {
+        MeetSeason S(string y) => new() { Year = y }; Assert.Equal(new[] { "2025/26", "2024/25", "2019" }, MeetRule.Latest(new() { S("2019"), S("2025/26"), S("2024/25") }).Select(y => y.Year)); Assert.Equal(2, MeetRule.Latest(new() { S(""), S("") }).Count);
+    }
+
+    [Fact]
+    public void HeIsAmongHisRivalsHoweverManyAreBetter()
+    {
+        Rival R(string n, int mask, int halves) => new() { P = N(n), Mask = mask, Now = DealRule.Stars.Halves(halves, halves) }; var him = new MeetMan { P = N("X"), Mask = 4 };
+        var l = MeetRule.Rivals(new[] { R("A", 4, 8), R("B", 4, 9), R("C", 8, 10), R("X", 4, 2), R("D", 4, 7) }, him, 3); Assert.Equal(new[] { "B", "A", "X" }, l.Select(q => q.P.Name)); Assert.Single(l, q => q.Him);
+    }
+
+    // The next line comes before all of them have been read again: nobody, and no mood, is lost on the way
+    [Fact]
+    public void ThoseInTheMeetingStayUntilAllAreReadAgain()
+    {
+        Sat S(string n, string mood) => new() { P = N(n), Mood = mood, Standing = mood == "" ? "" : "Leader", Level = mood == "" ? -1 : 4 }; var shown = new List<Sat> { S("A", "Pleased"), S("B", "Neutral") };
+        Assert.Same(shown, MeetRule.Take(shown, new(), true)); Assert.Same(shown, MeetRule.Take(shown, new() { S("A", "Annoyed"), S("", "") }, true));
+        var now = MeetRule.Take(shown, new() { S("A", "Annoyed"), S("B", "") }, true); Assert.Equal(new[] { "Annoyed", "Neutral" }, now.Select(q => q.Mood)); Assert.Equal("Leader", now[1].Standing);
+        Assert.All(MeetRule.Take(new(), new() { S("A", "Annoyed") }, false), q => Assert.Equal("", q.Mood));
+    }
+
+    [Theory]
+    [InlineData("meeting-player", 10)] [InlineData("meeting-team", 4)] [InlineData("meeting-agent", 4)] [InlineData("meeting-chat", 3)] [InlineData("meeting-said", 0)] [InlineData("meeting-over", 0)]
+    public void EveryAnswerCanBePressedUntilOneIs(string page, int many) => Assert.Equal(many, All(Page(page)).Where(b => b.Do?.StartsWith("say:") == true && b.W > 0).Select(b => b.Do).Distinct().Count());
+
+    [Fact]
+    public void AWindowHasOneCross() { foreach (var (name, b) in Meetings.Pages()) Assert.Equal(name.Contains("agent") || name.Contains("chat") ? 1 : 0, All(b).Count(k => k.Do == "close")); }
+
+    [Fact]
+    public void WithoutTheRoomOnlyStatisticsRivalsLeagueAndMatchesAreLeftOut()
+    {
+        foreach (var (page, most) in new[] { ("meeting-player", 2), ("meeting-team", 3) })
+        {
+            var wide = Page(page).Kids.Select(k => k.Key).ToHashSet(); var slim = Page(page + "-169", 1680).Kids.Select(k => k.Key).ToHashSet(); Assert.InRange(wide.Except(slim).Count(), 1, most); Assert.Empty(slim.Except(wide));
+        }
+    }
+
+    [Fact]
+    public void NothingIsSaidOfWhatIsNotKnownYet()
+    {
+        foreach (string kind in new[] { "player", "team", "agent", "chat" }) { var l = Words(Page("meeting-empty-" + kind)); foreach (string s in new[] { "Unknown", "None", "Nothing said yet", "No demands are currently available", "The meeting has ended" }) Assert.DoesNotContain(s, l); }
+    }
+
+    [Fact]
+    public void AFactFmDoesNotGiveIsLeftOut() { var l = Words(Page("meeting-bare")); foreach (string s in new[] { "Release clause", "Wage", "Morale" }) Assert.DoesNotContain(s, l); }
+
+    // FM asks an agent in its window for short talks (run of 0.48.0): "Player chat" was shown for him, without what he asks for
+    [Fact]
+    public void WhoSpeaksSaysWhoseWindowItIs()
+    {
+        Assert.Equal(MeetRule.Who.Player, MeetRule.With(true, false, "Declan Rice", "Declan Rice")); Assert.Equal(MeetRule.Who.Player, MeetRule.With(true, null, "Declan Rice", "Declan Rice"));
+        Assert.Equal(MeetRule.Who.Agent, MeetRule.With(true, true, "Jay Smith", "Declan Rice")); Assert.Equal(MeetRule.Who.Agent, MeetRule.With(true, true, "", ""));
+        Assert.Equal(MeetRule.Who.Else, MeetRule.With(true, false, "Jay Smith", "Declan Rice")); Assert.Equal(MeetRule.Who.Else, MeetRule.With(false, true, "Jay Smith", "Jay Smith"));
+        foreach (var w in new[] { MeetRule.With(true, null, "Jay Smith", "Declan Rice"), MeetRule.With(null, true, "A", "B"), MeetRule.With(true, null, "", "B") }) Assert.Equal(MeetRule.Who.Unknown, w);
+    }
+
+    // Demands are always on the page before one can agree to them
+    [Fact]
+    public void AnAgentIsOnlyAnsweredOnceHisDemandsAreKnown()
+    {
+        Assert.True(MeetRule.Told(true, true, true, false)); Assert.True(MeetRule.Told(false, true, false, false)); Assert.True(MeetRule.Told(false, false, true, true));
+        Assert.False(MeetRule.Told(false, true, true, false)); Assert.False(MeetRule.Told(false, false, false, false)); Assert.False(MeetRule.Told(false, false, true, false));
+        foreach (string page in new[] { "meeting-agent-later", "meeting-agent-long", "meeting-agent-much" }) Assert.NotEmpty(All(Page(page).Kids.Single(k => k.Key == "wants")).Where(b => b.Wrap && b.Text != null));
+    }
+
+    // What a ClubView is given: every part at the top has a name of its own. The bar's title had none, so no team meeting and no page of a talk could open (run of 0.48.2)
+    private static void Keyed(string at, Bx b)
+    {
+        var keys = b.Kids.Select(k => k.Key).ToList(); Assert.True(keys.All(k => !string.IsNullOrEmpty(k)), $"{at}: a part without a key after \"{keys.TakeWhile(k => !string.IsNullOrEmpty(k)).LastOrDefault()}\"");
+        Assert.True(keys.Distinct().Count() == keys.Count, $"{at}: {string.Join(", ", keys.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key))} twice");
+        foreach (var k in b.Kids) { var live = All(k).Where(q => q.Live != null).Select(q => q.Live).ToList(); Assert.True(live.Distinct().Count() == live.Count, $"{at}/{k.Key}: a live part twice"); }
+    }
+
+    [Fact]
+    public void EveryPartOfEveryPageHasAKeyOfItsOwn()
+    {
+        foreach (string club in new[] { "", "Arsenal", "Borussia M\u00f6nchengladbach" }) { foreach (string title in new[] { "Team Meeting", "Player Meeting" }) Keyed($"bar of {title}, {club}", MatchGrid.MeetBar(club, title)); Keyed("bar of a press conference, " + club, MatchGrid.PressBar(club)); }
+        foreach (float w in new[] { 2258f, 1680 }) foreach (var (name, b) in Meetings.Pages(w, 856).Concat(PressRooms.Pages(w, 856))) Keyed(name, b);
+    }
+
+    // Any mix of what FM may leave out or give late, in every kind of talk: a page is made of it, and every part has its key
+    [Fact]
+    public void WhateverFmLeavesOutThereIsAPage()
+    {
+        var any = new System.Random(5); bool Yes() => any.Next(2) == 0; string S(params string[] l) => Yes() ? "" : l[any.Next(l.Length)]; Named M(string n) => Yes() ? N(n) : new Named();
+        for (int i = 0; i < 4000; i++)
+        {
+            var kind = (MeetKind)(i % 4); var r = new MeetFacts { Kind = kind, Sort = S("National Agent"), Bond = S("No relationship with you"), Sum = S("He is pleased"), Wanted = Yes() }; var f = r.Day; r.Room.Boss = M("You"); r.Room.Mood = S("Tense"); r.Room.NoTable = Yes();
+            f.Ready = Yes(); f.Settled = Yes(); f.Known = Yes(); f.Done = Yes(); f.Turning = Yes(); f.Asker = M("A 0"); f.Paper = S("Team leader"); f.AskerSaid = S("Annoyed", "Unheard of"); f.AskerLevel = any.Next(-1, 9); f.Question = S("What are you going to change?"); f.MoreName = S("Additional actions"); f.Said = S("Answer 0", "Gone");
+            for (int k = any.Next(4); k > 0; k--) { var h = new Say { Head = Yes(), Text = S("Convince"), Path = "opt:" + k }; for (int j = any.Next(4); j > 0; j--) h.In.Add(new Say { Text = S("Answer 0", "Answer 1"), Path = $"opt:{k}/{j}", Off = Yes() }); f.Says.Add(h); }
+            for (int k = any.Next(3); k > 0; k--) f.More.Add(new Say { Text = "End the meeting", Path = "exit:" + k }); f.Open = S("more");
+            for (int k = any.Next(3) * any.Next(20); k > 0; k--) r.In.Add(new Sat { P = M("A " + k), Plays = S("GK", "D (C)", "AM (RLC), ST (C)", "?"), Mood = S("Annoyed", "Pleased", "Unheard of"), Level = any.Next(-1, 9), Standing = S("Influential"), Sort = S("Coach"), Nature = S("Balanced"), Glad = Yes() ? double.NaN : any.Next(-5, 90), Speaks = Yes() });
+            r.In = MeetRule.Take(new(), MeetRule.Up(r.In), Yes()); for (int k = any.Next(5); k > 0; k--) r.Past.Add((M("A"), S("Something said"), Yes())); if (Yes()) r.Ended.Add(("Promises", new() { ("Said", S("3 months left")) })); for (int k = any.Next(9); k > 0; k--) r.Wants.Add(M("Demand " + k));
+            for (int k = any.Next(24); k > 0; k--) f.Table.Add(new CompRow { Pos = any.Next(24), Team = M("Club " + k), Ours = Yes() }); for (int k = any.Next(9); k > 0; k--) { f.Last.Add(new Game { Opp = M("Club"), Day = S("1/11/2026"), Score = S("1 - 0", "-"), Over = true }); r.Room.Next.Add(new Game { Opp = M("Club"), Day = S("1/12/2026") }); }
+            r.Man = new MeetMan { P = M("A 0"), Plays = S("ST (C)"), Mask = any.Next(3) * 4, Age = Yes() ? 20 : double.NaN, Until = Yes() ? (2027, 6, 30) : default, From = Yes() ? (2024, 1, 1) : default, Felt = Yes(), Promised = Yes(), Wage = S("\u00a31K p/w") }; for (int k = any.Next(5); k > 0; k--) { r.Man.Pleased.Add(M("Reason")); r.Man.Worried.Add(M("Reason")); r.Man.Years.Add(new MeetSeason { Year = S("2025/26") }); r.Man.Promises.Add(new MeetPromise { Said = S("A promise") }); r.Squad.Add(new Rival { P = M("A " + k), Mask = 4 }); }
+            r.Man.Years = MeetRule.Latest(r.Man.Years); bool still = Yes(); Keyed($"{kind} {i}", r.Window ? MatchGrid.MeetWindow(r, still) : MatchGrid.Meeting(r, i % 8 < 4 ? 2258 : 1680, 856, still));
+        }
+    }
+
+    // "The only way out, End Chat, is hidden inside Additional Actions" (the runner, 28 Dec 2026)
+    [Theory]
+    [InlineData(false, true)] [InlineData(false, false)] [InlineData(true, true)]
+    public void WhatEndsATalkHasAButtonOfItsOwn(bool agent, bool more)
+    {
+        var r = new MeetFacts { Kind = agent ? MeetKind.Agent : MeetKind.Player, Man = new MeetMan { P = N("He") } }; var f = r.Day; f.Ready = f.Settled = f.Done = true; f.MoreName = "Additional Actions"; if (more) f.More.Add(new Say { Text = "Hand over", Path = "more:0" }); f.More.Add(new Say { Text = "End Chat", Path = "exit:0" });
+        MeetRule.WayOut(f); Assert.Equal("End Chat", f.Out.Text); Assert.Equal(more ? 1 : 0, f.More.Count); var page = r.Window ? MatchGrid.MeetWindow(r, true) : MatchGrid.Meeting(r, 2258, 856, true);
+        var end = All(page).Single(b => b.Do == "say:exit:0"); Assert.Contains("End Chat", Words(end)); var menu = All(page).Where(b => b.Do == "menu:more").ToList(); Assert.Equal(more ? 1 : 0, menu.Count);
+        if (more) Assert.True(menu[0].X >= 0 && menu[0].X + menu[0].W < end.X);
+        f.Out = null; f.More.Clear(); for (int i = 0; i < 2; i++) f.More.Add(new Say { Text = "Way " + i, Path = "exit:" + i }); MeetRule.WayOut(f); Assert.Null(f.Out); Assert.Equal(2, f.More.Count);      // more than one: the list says which
+    }
+}

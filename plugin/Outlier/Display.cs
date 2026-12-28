@@ -31,8 +31,12 @@ internal static class Display
         Behind = new("PageBackground", "grid", ("plain", "Plain"), ("grid", "Grid"), ("fade", "Club fade")),
         Motion = new("Movement", "on", ("on", "On"), ("less", "Less"), ("off", "Off")),
         MenuRate = Of60("MenuFrameRate", "180"), MatchRate = new("MatchFrameRate", "60", ("60", "60"), ("90", "90"), ("120", "120"), ("144", "144"), ("180", "180")),
-        Graphics = new("MatchGraphics", "full", ("full", "Full"), ("lighter", "Lighter"));       // MatchGraphicsRule
-    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics };
+        Graphics = new("MatchGraphics", "full", ("full", "Full"), ("lighter", "Lighter")),       // MatchGraphicsRule
+        // the main pages at the left (owner 28 Dec 2026 15:22: "an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9")
+        Side = new("SideList", "auto", ("auto", "By the screen"), ("expanded", "Expanded"), ("collapsed", "Collapsed"));
+    // Whether that list is whole. Until it is chosen: at 21:9 it is, at 16:9 (narrow) it is a strip of icons
+    internal static bool SideWhole(bool narrow) => Side.Is("expanded") || Side.Is("auto") && !narrow;
+    internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics, Side };
 
     // ---- frames a second (owner 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
     // A match has 90 too (after 0.35: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): every second picture of a 180 Hz
@@ -102,10 +106,10 @@ internal static class Display
     internal static readonly (string Group, (string Key, string Name)[] Of)[] Screens =
     {
         ("Season", new[] { ("HomePage", "Home"), ("ContinuePanel", "Continue pop-up"), ("CompetitionOverview", "Competition overview"), ("LeagueTables", "League tables"), ("CompetitionStats", "Competition Analytics"), ("CompetitionsPage", "Competitions") }),
-        ("Team", new[] { ("KeyFindings", "Key Findings"), ("LastMatch", "Last Match"), ("FormationAnalysis", "Formation Analysis"), ("TacticSetup", "Create New Tactic"), ("TeamFigures", "Team Instructions figures"), ("YouthSetup", "Youth Setup") }),
+        ("Team", new[] { ("KeyFindings", "Key Findings"), ("LastMatch", "Last Match"), ("FormationAnalysis", "Formation Analysis"), ("TacticSetup", "Create New Tactic"), ("Training", "Training"), ("TeamFigures", "Team Instructions figures"), ("YouthSetup", "Youth Setup") }),
         ("Recruitment", new[] { ("Recruitment", "Targets, Scouting, Transfers"), ("DatabaseViews", "Player Database columns"), ("TransferHistory", "Transfer History"), ("ContractsTimeline", "Contract timeline"), ("SquadPlanner", "Squad Planner notes"), ("Comparison", "Player comparison") }),
-        ("Club and career", new[] { ("ClubOverview", "Club overview"), ("ClubHistory", "Club history"), ("Finances", "Finances"), ("Feedback", "Performance Feedback"), ("ManagerProfile", "Manager profile"), ("Staff", "Staff comparison") }),
-        ("Match", new[] { ("MatchDayPages", "Before the match"), ("MatchPage", "Match page"), ("TacticsPage", "Tactics in a match"), ("PenaltiesPage", "Penalties"), ("OppositionPage", "Opposition Instructions"), ("MatchBreaks", "Half-time and full-time") }),
+        ("Club and career", new[] { ("ClubOverview", "Club overview"), ("ClubHistory", "Club history"), ("Finances", "Finances"), ("Feedback", "Performance Feedback"), ("ManagerProfile", "Manager profile"), ("PressConference", "Press conferences"), ("Staff", "Staff comparison") }),
+        ("Match and meetings", new[] { ("MatchDayPages", "Before the match"), ("MatchPage", "Match page"), ("TacticsPage", "Tactics in a match"), ("PenaltiesPage", "Penalties"), ("OppositionPage", "Opposition Instructions"), ("MatchBreaks", "Half-time and full-time"), ("PlayerTalks", "Player talks"), ("TeamMeetings", "Team meetings"), ("AgentWindow", "Agent window") }),
     };
     internal static int ScreenCount => Screens.Sum(g => g.Of.Length);
 }

@@ -60,6 +60,7 @@ internal static partial class HomeSite
 
     private static readonly ClubWatch Watch = new("PortalScreen", null, Grid, Is);
     private static VisualElement _found, _grid, _host, _plain;   // the page just opened; the one taken (its #Content); Outlier's page over it; a page left to FM
+    private static VisualElement _mail;                          // FM's Messages tile on it
     private static ClubView _page;
     private static Reading _r, _next;
     private static HomeFacts _known;                    // drawn from at the next opening, until a Continue
@@ -154,7 +155,7 @@ internal static partial class HomeSite
         try { _page?.Dispose(); } catch { }
         try { _host?.RemoveFromHierarchy(); } catch { }
         try { if (_grid != null) GiveBack(); } catch { }
-        _grid = _host = _plain = _found = null; _page = null;
+        _grid = _host = _plain = _found = _mail = null; _page = null;
         _w = _h = 0; _built = -1; _goneAt = -1f; _shown = false; _linkAt = 0;
     }
 
@@ -431,6 +432,7 @@ internal static partial class HomeSite
             return;
         }
         if (_goneAt >= 0) { _goneAt = -1f; _look = 0; _since = now; _stale = true; _staleAt = 0; }
+        if (_mail?.panel != null) HomeMail.Hand(_mail);
         // after 0.46.1: read while a holiday went on, and the game stands on another day by now
         if (!_stale && _r != null && ClubStage.Showing(_host) && (_next ?? _r) is { Day: var day } && day != _redone && DayWatch.Old(day, now))
         {
@@ -449,7 +451,7 @@ internal static partial class HomeSite
             }
             // FM may put up another grid for another size
             if (_tiled?.panel == null && Tile(_grid, "Messages") == null) { var again = _grid; Drop(); _found = again; _since = now; return; }
-            Fit(); Arrange(); Brighten();
+            Fit(); Arrange(); Brighten(); HomeMail.Look(_mail = Tile(_grid, "Messages"), now);
         }
         if (_r == null)
         {
@@ -831,7 +833,7 @@ internal static partial class HomeSite
             var h = new HomeDay { Name = name.Length > 3 ? name.Substring(0, 3) : name, No = no, Date = date, Today = d.Today, Passed = d.Passed };
             var game = date == "" ? null : f.Games.FirstOrDefault(g => ClubRead.DayNumber(g.Day) == ClubRead.DayNumber(date));
             bool put = false;
-            void Match(Named team) { if (!put) h.Sessions.Add(new HomeSession { Name = team.Name, Kind = 7, Team = team, Time = game == null ? "" : game.Over ? game.Score : game.Time }); put = true; }
+            void Match(Named team) { if (!put) h.Sessions.Add(new HomeSession { Name = team.Name, Kind = 7, Team = team, Time = game == null ? "" : game.Over ? DayRule.Score(game) : game.Time }); put = true; }
             foreach (var e in d.Events)
             {
                 if (e.Team.Is) { Match(game?.Opp ?? e.Team); continue; }

@@ -105,8 +105,14 @@ public class OfferFiguresTests
     [InlineData(33500, "£33.5K")]
     [InlineData(125000, "£125K")]
     [InlineData(1200000, "£1.2M")]
-    [InlineData(999600, "£1M")]
+    [InlineData(999600, "£999K")]
+    [InlineData(999999.9999999, "£1M")]
+    [InlineData(8.4 * 1e6, "£8.4M")] [InlineData(8399999.9999999, "£8.4M")]
+    [InlineData(28190000, "£28.1M")]
+    [InlineData(99960000, "£99.9M")]
     [InlineData(138000000, "£138M")]
+    [InlineData(151599410, "£151M")]
+    [InlineData(0, "£0")] [InlineData(-1290000, "-£1.2M")] [InlineData(double.NaN, "-")]
     public void Short_writes_amounts_as_FM_does(double v, string text) => Assert.Equal(text, OfferFigures.Short(v, "£"));
 
     [Fact]
@@ -165,7 +171,7 @@ public class OfferFiguresTests
 
     [Theory]
     [InlineData("10%", true)] [InlineData("7.5 %", true)] [InlineData("10% of the fee", false)] [InlineData("£10K", false)] [InlineData("", false)] [InlineData(null, false)]
-    public void Only_the_yearly_rise_is_a_bare_percentage(string text, bool want) => Assert.Equal(want, OfferFigures.BarePercent(text));
+    public void A_bare_percentage(string text, bool want) => Assert.Equal(want, OfferFigures.BarePercent(text));
 
     [Theory]
     [InlineData("£62K p/w", "£53K p/w", "£9K less")]
@@ -197,13 +203,32 @@ public class OfferFiguresTests
     [InlineData("3 years", "30/6/2036", "")]
     public void How_much_longer_the_contract_is(string length, string end, string want) => Assert.Equal(want, OfferFigures.Longer(length, end));
 
+    // The owner's offer of 28 Dec 2026 on 0.47.2: £1.7M once 20 league games are played read "£34M in all, for 20 games"
     [Theory]
-    [InlineData("10 games", "£1K", "£10K")]
-    [InlineData("25 Appearances", "£850", "£21.3K")]
-    [InlineData("1 games", "£1K", "")]
-    [InlineData("Next season", "£1K", "")]
-    [InlineData("10 games", "", "")]
-    public void A_bonus_for_each_game_comes_to(string times, string amount, string want) => Assert.Equal(want, OfferFigures.InAll(times, amount));
+    [InlineData("Per League Appearance", "10 games", "£1K", "£10K")]
+    [InlineData("Per League Appearance", "25 Appearances", "£850", "£21.2K")]
+    [InlineData("<b>Per League Appearance</b>", "10 games", "£1K", "£10K")]
+    [InlineData("Per League Appearance", "1 games", "£1K", "")]
+    [InlineData("Per League Appearance", "Next season", "£1K", "")]
+    [InlineData("Per League Appearance", "10 games", "", "")]
+    [InlineData("After League Appearances", "20 games", "£1.7M", "")]
+    [InlineData("After International Appearances", "10 games", "£500K", "")]
+    [InlineData("After League Goals", "10 goals", "£500K", "")]
+    [InlineData("Performance Fee", "10 games", "£1K", "")]     // the word itself, not letters of another
+    [InlineData("Na wedstrijden in de competitie", "20 games", "£1K", "")]
+    [InlineData("", "10 games", "£1K", "")] [InlineData(null, "10 games", "£1K", "")]
+    public void Only_what_is_paid_for_each_game_is_added_up(string clause, string times, string amount, string want) => Assert.Equal(want, OfferFigures.InAll(clause, times, amount));
+
+    // FM's percentages among a contract's clauses: only one of them raises the wage each year
+    [Theory]
+    [InlineData("Yearly Wage Rise", "10%", true)]
+    [InlineData("Yearly Wage Rise", "12.5 %", true)]
+    [InlineData("Yearly Wage Rise", "£5K", false)]
+    [InlineData("Top Division Relegation Wage Drop", "30%", false)]
+    [InlineData("Sell On Fee Percentage", "10%", false)]
+    [InlineData("Top Division Promotion Wage Rise", "10%", false)]
+    [InlineData("", "10%", false)] [InlineData(null, "10%", false)]
+    public void Only_the_yearly_rise_raises_the_wage_each_year(string clause, string chosen, bool want) => Assert.Equal(want, OfferFigures.YearlyRise(clause, chosen));
 
     [Theory]
     [InlineData("The transfer will go through in the next transfer window starting on Wednesday 4th January 2034.", "4 January 2034")]
@@ -246,5 +271,29 @@ public class OfferFiguresTests
     {
         Assert.True(OfferFigures.Money(fm, out double v, out _));
         Assert.Equal(shown, OfferFigures.Exact(v, OfferFigures.Sign(fm)));
+    }
+
+    // FM's own texts beside the bare figure, from its pages and the logs: it cuts, and never rounds
+    [Theory]
+    [InlineData(151599410, "£151M")]
+    [InlineData(56986440, "£56.98M")]
+    [InlineData(1803967, "£1.8M")]
+    [InlineData(805833, "£805K")]
+    [InlineData(17250, "£17.25K")]
+    [InlineData(99999.9999999, "£100K")]
+    [InlineData(-90400000, "-£90.4M")]
+    public void An_amount_is_cut_as_FM_cuts_it(double v, string text) => Assert.Equal(text, OfferFigures.Exact(v, "£"));
+
+    // FM's text, read and written again, is the same text: none of its hundredths is lost on the way
+    [Fact]
+    public void FMs_own_amounts_come_back_unchanged()
+    {
+        for (int i = 100; i < 10000; i++)
+            foreach (char of in "KM")
+            {
+                string fm = "£" + (i / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + of;
+                Assert.True(OfferFigures.Money(fm, out double v, out _));
+                Assert.Equal(fm, OfferFigures.Exact(v, "£"));
+            }
     }
 }

@@ -183,14 +183,10 @@ internal static class OwnRule
     // As FM writes short amounts: £850, £1.3K, £45K, £1.75M, £12.5M
     internal static string Short(double v, Money like)
     {
-        string n;
-        if (v >= 999_500_000) n = Digits(v / 1e9) + "B";
-        else if (v >= 999_500) n = Digits(v / 1e6) + "M";
-        else if (v >= 1000) n = Digits(v / 1e3) + "K";
-        else n = Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
+        double lead = v >= 1e9 ? v / 1e9 : v >= 1e6 ? v / 1e6 : v / 1e3;
+        string n = MoneyRule.Short(v, lead >= 10 ? 1 : 2);      // three figures at most: the column is narrow
         return like.Before + n + (like.After == "" ? "" : " " + like.After);
     }
-    private static string Digits(double v) => (v >= 99.95 ? Math.Round(v) : v >= 9.995 ? Math.Round(v, 1) : Math.Round(v, 2)).ToString("0.##", CultureInfo.InvariantCulture);
 
     // From the least to the most he would want, as his contract is paid (its "p/w" stands in the Wage column)
     internal static Said Demand(string low, string high)

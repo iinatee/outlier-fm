@@ -3,3 +3,17 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* Staff, a team's tab: the roles' names in the room of the dots (Staff.cs, Tight) */
+.olr-stf-tight #FilledRolesList.wrapped-object-list.wrapped-object-list {
+  display: none;
+}
+
+.olr-stf-tight .streamed-table__cell.streamed-table__cell {
+  overflow: visible;
+}
+
+.olr-stf-tight #JobName.olr-stf-name.olr-stf-name {
+  width: 186px;
+  white-space: normal;
+}

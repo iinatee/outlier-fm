@@ -328,7 +328,7 @@ internal static class ManagerDraw
         var r = Row(at);
         r.style.minHeight = height; r.style.flexShrink = 0; r.style.alignItems = Align.Center;
         var a = Lbl(r, what, 13, Quiet);
-        a.style.width = 110; a.style.flexShrink = 0;
+        a.style.width = LabelW; a.style.flexShrink = 0;
         Whole_(Lbl(r, value, 13, Body));   // nine languages take two lines
     }
 

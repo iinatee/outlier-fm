@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Globalization;
 
 namespace Outlier;
@@ -13,6 +14,9 @@ namespace Outlier;
 // changes one tile, not the page.
 internal sealed class Bx
 {
+    // The tile that key's lies right under: the next one of the page's own order (from the lowest up) that is up. null: none, it is the topmost, or not one of the page's
+    internal static string Above(List<string> order, string key, Func<string, bool> up) { int at = order.IndexOf(key); return at < 0 ? null : order.Skip(at + 1).FirstOrDefault(up); }
+
     public string Key;                         // a tile, for its place in the page (Sheet.Tiles)
     public float X, Y, W, H;                   // in the parent's own box, its outline not counted
     public uint? Fill, Edge;
@@ -28,6 +32,7 @@ internal sealed class Bx
     public Named Link;                           // the words are FM's link to it, where the name has one
     public bool Clip;                          // nothing of what is in it shows outside it
     public float Faint = 1;                    // with Badge: how much of it shows, where it lies large behind words
+    public bool Cut;                           // with Face: the picture as FM has it, large, with no circle round it and nothing behind it
     public Named Face, Badge, Icon;              // a player's picture, a club's (or competition's) badge, FM's hover icon: fills the box
     public string Style;                       // one of FM's icon classes: fills the box
     public string Art;                         // one of Outlier's own pictures (ClubArt)
@@ -56,6 +61,7 @@ internal sealed class Bx
     // element that is there, and are no reason to make the tile again. A name of its own within the tile; not for a linked name (Link).
     public string Live;
     public bool Fade;                          // a tile that comes on over the one it replaces, and doesn't stand there from one frame to the next (the talks)
+    public float Slow, Late;                   // with Fade: how long it takes where that isn't the usual time, and what it waits before it begins (seconds)
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public List<Bx> Kids;
 
@@ -99,8 +105,12 @@ internal sealed class TipSpot
 // An action of FM's on a player, team or club (its number in FM.GamePlugin.ActionID): FM makes the button, says what it is called
 // and whether it can be done, and does it. Id 0: FM's whole menu for the player. Text: what stands there without the game. Cell: one of
 // FM's own templates for a transfer offer (its name), which has the button in it; On is then the offer, Key says which, and Can whether
-// FM allows it, where that is known already.
-internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = "", Key = ""; public bool? Can; public bool Main; }
+// FM allows it, where that is known already; Offer is its number, the same after it is read again, and After what stands there once it is given.
+// Desk: the page it is an answer on, where that isn't Transfer Offers (null): an AnswerDesk.
+internal sealed class FmAct { public uint Id; public object On; public string Text = "", Cell = "", Key = "", Offer = "", After = ""; public bool? Can; public bool Main; public object Desk; public string Kind => Cell != "" ? Cell : Own != "" ? Own : Id.ToString();
+    // 0.49, the Training pages: Own is one of FM's own drop-downs by the number of its template, With what it looks for by name beside On (as "person");
+    // Bare: nothing of ours is drawn for it, as the page has drawn what is seen underneath
+    public string Own = ""; public (string Name, object Value)[] With; public bool Bare; }
 
 // Someone or something of FM's: its name as FM writes it (with the link in it) and as shown, and FM's own object.
 internal sealed class Named

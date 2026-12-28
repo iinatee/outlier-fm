@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 337_000,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 340_600,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -42,9 +42,11 @@ BUDGET = {
                                       # the seven colour sets, five accents, pitch and background choices: the root's classes too; after 0.34: 334 KB,
                                       # the positions' colours in each theme, 15 variables more in classes only the root has, one of them at a time)
                                       # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more;
-                                      # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more
+                                      # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more;
+                                      # after 0.48.2: 0.1 KB for a contract's length, whole in its field;
+                                      # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_664,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_699,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -60,7 +62,13 @@ BUDGET = {
                                       # after 0.37: one more, on one element of the settings during a match, which has no shade behind it;
                                       # after 0.43: one more, on the two marks of the arrows beside a name in the top bar;
                                       # after 0.44: one more, on 18 buttons that stay light under the mouse,
-                                      # and one on the two marks of those arrows, lit under the mouse now that they have no boxes)
+                                      # and one on the two marks of those arrows, lit under the mouse now that they have no boxes;
+                                      # after 0.47: one more, on the name of a player on loan, by a class only such a row has;
+                                      # after 0.48.2: one more, on the length of a contract, by the id of that row;
+                                      # for 0.49: 13 more for the in-game editor, five by classes only its pages have, and eight for an
+                                      # attribute's number in its edit box, which has a colour of its own that keeps the row's out;
+                                      # and 20 for the page list as a strip of icons (1.6 KB, until then 16:9's alone: MORE_169), all by classes
+                                      # and ids that only that list and what holds the pages have)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with
@@ -83,9 +91,10 @@ BUDGET = {
                                       # 0.33: 383, of which 96 are the boxes of FM's Preferences, made only while that window is open)
 }
 
-# What the 16:9 skin may have beyond that: the page list as a strip of icons that opens (skin/variants/16x9/styles/navigation.add.uss, 27 Dec 2026), all
-# of it by classes and ids that only the list and the top bar have
-MORE_169 = {'sheet_bytes_total': 1_400, 'selectors_total': 19}
+# What the 16:9 skin may have beyond that: the steps in which the top bar makes room for a page's tabs (navigation.add.uss), by classes and ids that only
+# the bar has; after 0.48.2 the contract and transfer talks where FM's cards are 312 wide (negotiation.add.uss): 1.4 KB, by ids and classes those pages alone have,
+# and the list of roles on a team's Staff tab (cards.add.uss): 0.3 KB, three rules under one class that only that list gets
+MORE_169 = {'sheet_bytes_total': 2_100, 'selectors_total': 27}
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
@@ -95,6 +104,8 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # (counted with every template inside them, on the test save's players, 22 Dec): the profile's header is 262 elements for a
 # player of one's own where FM's is 253, 241 for one not scouted (232); the pop-up's top 181 where FM's banner and Coach
 # Report panel are 118 and a tile's frame.
+# After 0.47: 7 more in each for a player on loan (the mark in the card, the club the player came from). For everyone else four of them are made,
+# two switches and a box in each.
 # tactics.py: FM's phone templates, which a PC never shows, hold the modules of the instructions screens: the
 # player's card has the instructions FM kept in six templates and a pop-up each. From 0.13 the two
 # sides of Team Instructions have their instructions written where they stand, not in small templates: counted with everything
@@ -106,7 +117,7 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # draws instead (_now) and those tiles are the two sides of a switch: only the one that is shown is made. matchmenus.py and
 # matchtactics.py: a tweak's row stands once in its group instead of once with a pop-up of its own, and the table on Tactics is FM's page
 # with its foot written out, in place of that page.
-REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66, 'PlayerInstructionsCard': 75,
+REPLACES = {'report-player-banner-max': 145, 'report-player-banner-tooltip': 73, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
             'PlayerAbilityCellWithBorder': 5, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
@@ -115,6 +126,7 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
             'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (owner 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'AllPreferencesBlock': 67,        # every section of FM's Preferences one under the other (owner 26 Dec 2026: "All preferences should come back, but cleaner"): eight headings and two columns under each, made only when that page is opened
+            'NonPlayerReportPreviewTooltip': 100,        # the staff pop-up as one card (staffpopup.py), in place of a grid with its tile and FM's banner; made while the mouse is on the icon
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in

@@ -12,33 +12,11 @@ internal static class WageTable
 {
     // ---- money and shares, as drawn ----------------------------------------------------------------------------------
 
-    // £1.03M, £517K, £17.25K, £24.5K, £75K, £1.3K, £110; "-" when not known.
-    internal static string Short(double v, string sym)
-    {
-        if (double.IsNaN(v) || double.IsInfinity(v)) return "-";
-        string sign = v < 0 ? "-" : "";
-        double a = Math.Abs(v);
-        string body;
-        if (a >= 1e6) body = (a / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M";
-        else if (a >= 1e5) body = (a / 1e3).ToString("0", CultureInfo.InvariantCulture) + "K";
-        else if (a >= 1e3) body = (a / 1e3).ToString("0.##", CultureInfo.InvariantCulture) + "K";
-        else body = a.ToString("0", CultureInfo.InvariantCulture);
-        if (body == "1000K") body = "1.00M";   // 999,600 and up
-        return sign + (sym ?? "") + body;
-    }
+    // £1.02M, £517K, £17.25K, £24.5K, £75K, £1.3K, £110; "-" when not known.
+    internal static string Short(double v, string sym) => MoneyRule.Said(v, sym);
 
-    // One figure after the point at most: £64.7K, £6K, £18.6K, £1.7K, £40.
-    internal static string Short1(double v, string sym)
-    {
-        if (double.IsNaN(v) || double.IsInfinity(v)) return "-";
-        string sign = v < 0 ? "-" : "";
-        double a = Math.Abs(v);
-        string body = a >= 1e6 ? (a / 1e6).ToString("0.##", CultureInfo.InvariantCulture) + "M"
-            : a >= 1e3 ? (a / 1e3).ToString("0.#", CultureInfo.InvariantCulture) + "K"
-            : a.ToString("0", CultureInfo.InvariantCulture);
-        if (body == "1000K") body = "1M";
-        return sign + (sym ?? "") + body;
-    }
+    // One figure after the point at most: £64.6K, £6K, £18.6K, £1.7K, £40.
+    internal static string Short1(double v, string sym) => MoneyRule.Said(v, sym, Math.Abs(v) >= 1e6 ? 2 : 1);
 
     // £1,186,430
     internal static string Full(double v, string sym)

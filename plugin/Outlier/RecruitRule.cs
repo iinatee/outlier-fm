@@ -34,7 +34,10 @@ internal static class RecruitRule
     internal static string Count(int n) => n >= 0 && n < Small_.Length ? Small_[n] : n.ToString(Inv);
     internal static string StarText(double v) => double.IsNaN(v) ? "" : Half(v).ToString("0.#", Inv) + (Half(v) == 1 ? " star" : " stars");
     private static double Half(double v) => Math.Round(v * 2) / 2;          // as the stars are drawn
-    internal static string Money(double v, string sign) => double.IsNaN(v) ? "-" : (v < 0 ? "\u2212" : "") + OfferFigures.Short(Math.Abs(v), sign);
+    // As FM writes it, so that the club's money reads the same here as in FM's Finances
+    internal static string Money(double v, string sign) => double.IsNaN(v) ? "-" : (v < 0 ? "\u2212" : "") + OfferFigures.Exact(Math.Abs(v), sign);
+    // What FM says of a player's value where it is no amount ("Not for sale")
+    internal static string Unpriced(Prospect p) => p.ValueText.Any(char.IsLetter) ? p.ValueText : "Value not known";
     private static readonly string[] Months = { "", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December" };
     internal static string MonthYear((int Year, int Month, int Day) d) => d.Year <= 0 ? "" : d.Month is >= 1 and <= 12 ? $"{Months[d.Month]} {d.Year}" : d.Year.ToString(Inv);
     internal static string Ago(int days) => days < 0 ? "" : days == 0 ? "Today" : days == 1 ? "1 day ago" : days < 60 ? $"{days} days ago" : $"{days / 30} months ago";
@@ -306,7 +309,7 @@ internal static class RecruitRule
             var r = Add("Ability", StarText(p.Now.Value) + (double.IsNaN(room) ? "" : room >= 0.5 ? $", could be {p.Could.Value.ToString("0.#", Inv)}" : ", no potential left"), stars == null ? "" : w, stars == null ? Tone.None : t, stars);
             if (stars != null) r.Tip.Add(("Compared with yours", Place(stars)));
         }
-        if (double.IsNaN(p.Value)) Add("Price", "Value not known", "", Tone.None);
+        if (double.IsNaN(p.Value)) Add("Price", Unpriced(p), "", Tone.None);
         else
         {
             double low = double.IsNaN(p.Lo) ? p.Hi : p.Lo, over = low - purse.Transfer;
@@ -391,6 +394,14 @@ internal static class RecruitRule
     {
         string c = d.Club.Is ? d.Club.Name : "the club", C = Upper(c);
         Track R(int step, string says, string brief = "", string next = "", bool over = false) => new() { Step = step, Says = says, Brief = brief == "" ? says : brief, Next = next, Over = over };
+        // answered, and FM hasn't shown yet what came of it (Replies)
+        switch (d.Reply)
+        {
+            case Reply.Accepted: return R(1, d.In ? $"You accepted the new terms from {c}" : $"You accepted the offer from {c}", "You accepted", d.In ? "Next: agree a contract with the player" : "Next: the club agrees a contract with the player");
+            case Reply.Stalled: return R(0, $"You asked {c} to wait", "You stalled");
+            case Reply.Rejected: return R(0, d.In ? $"You rejected the new terms from {c}" : $"You rejected the offer from {c}", "You rejected", "", d.Left);
+            case Reply.Ended: return R(0, d.In ? $"You withdrew your offer to {c}" : $"You called off the deal with {c}", d.In ? "You withdrew" : "You called it off", "", d.Left);
+        }
         string joins = d.In ? "The player joins" : "The player leaves", when = opens.StartsWith("Opens ", StringComparison.Ordinal) ? $"{joins} when the window opens on {opens.Substring(6)}" : $"{joins} as soon as it is signed";
         switch (d.Code)
         {
@@ -421,10 +432,18 @@ internal static class RecruitRule
         return Has("accepted", "fee agreed", "agreed") ? 1 : 0;
     }
 
-    // Offers as they are listed: those that need an answer first, then the furthest on, those that came to nothing last
-    internal static List<Dealing> Ordered(IEnumerable<Dealing> l) => l.OrderBy(d => Where(d).Over).ThenByDescending(d => d.Answer).ThenByDescending(d => Where(d).Step).ThenByDescending(d => double.IsNaN(d.Sum) ? 0 : d.Sum).ToList();
+    // It still waits for our answer. What was read before one was given goes on saying so (Replies)
+    internal static bool Waits(Dealing d) => d.Answer && d.Reply == Reply.None;
+    // It was made to us, answered or not: its answers stay in their places
+    internal static bool Asked(Dealing d) => d.Answer || d.Reply is Reply.Accepted or Reply.Stalled or Reply.Rejected;
+    // What stands in place of the button once its answer is given
+    internal static string Word(Reply r, bool into) => r switch { Reply.Accepted => "Accepted", Reply.Stalled => "Stalled", Reply.Rejected => "Rejected", Reply.Ended => into ? "Withdrawn" : "Called Off", _ => "" };
+
+    // Offers as they are listed: where they stood, while the page is open; else those that need an answer first, then the furthest on, those that came to nothing last
+    internal static List<Dealing> Ordered(IEnumerable<Dealing> l) => l.OrderBy(d => d.Place).ThenBy(d => Where(d).Over).ThenByDescending(Waits).ThenByDescending(d => Where(d).Step).ThenByDescending(d => double.IsNaN(d.Sum) ? 0 : d.Sum).ToList();
     // All the offers for one player together (owner 23 Dec 05:07 "I need to see all of the offers for each single player at once")
-    internal sealed class Batch { public string Key = ""; public bool In, Answer; public Prospect P; public List<Dealing> Offers; }
+    // (Answer: one of them waits for ours; Asked: so it did when the page was opened)
+    internal sealed class Batch { public string Key = ""; public bool In, Answer, Asked; public Prospect P; public List<Dealing> Offers; }
     internal static List<Batch> ByPlayer(IEnumerable<Dealing> l)
     {
         var r = new List<Batch>();
@@ -432,7 +451,7 @@ internal static class RecruitRule
         {
             var b = r.Find(x => x.In == d.In && (ReferenceEquals(x.P, d.P) || Same(x.P, d.P)));
             if (b == null) r.Add(b = new Batch { Key = (d.In ? "in:" : "out:") + (d.P.Id != "" ? d.P.Id : d.P.Known ? d.P.P.Name : d.Id), In = d.In, P = d.P, Offers = new() });
-            b.Offers.Add(d); b.Answer |= d.Answer;
+            b.Offers.Add(d); b.Answer |= Waits(d); b.Asked |= Asked(d) || d.Kept;
         }
         return r;
     }
@@ -452,6 +471,16 @@ internal static class RecruitRule
     {
         double keeps = double.IsNaN(p.KeepsPercent) ? double.NaN : p.KeepsPercent / 100, wage = double.IsNaN(d.Wage) ? d.P.Wage : d.Wage;
         return (d.Loan ? double.NaN : d.In ? -d.Sum : d.Sum * keeps, d.In ? -wage : wage);
+    }
+
+    // The money with every offer done, each as its own panel counts it. Not known where one of them isn't, or where two are for the same player: only one of
+    // those can go through. (FM's own sums were shown here until 0.48.1. They leave out what a sale brings, and for the wages said the same whichever player came or went)
+    internal static (double Budget, double Wages) Through(Recruiting f)
+    {
+        var l = Alive(f); double budget = f.Purse.Transfer, wages = f.Purse.Wages;
+        if (l.Count == 0 || ByPlayer(l).Exists(b => b.Offers.Count > 1)) return (double.NaN, double.NaN);
+        foreach (var d in l) { var (cost, pay) = Does(d, f.Purse); budget += cost; wages += pay; }
+        return (budget, wages);
     }
 
     internal static string AllThrough(int n) => n switch { 0 => "Effect of pending deals", 1 => "If completed", 2 => "If both are completed", _ => n < 10 ? $"If all {Count(n).ToLowerInvariant()} are completed" : $"If all {n} are completed" };

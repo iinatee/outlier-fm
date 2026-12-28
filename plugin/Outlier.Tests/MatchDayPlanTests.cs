@@ -10,18 +10,29 @@ public class MatchDayPlanTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 891f }, new object[] { 2061f, 835f }, new object[] { 2258f, 945f }, new object[] { 1680f, 891f }, new object[] { 1680f, 835f }, new object[] { 3010f, 891f } };
 
+    [Theory]
+    [InlineData(true, false, false, 0.05f, false, "Goes")]
+    [InlineData(false, false, true, 0.05f, false, "Wait")]          // the set pieces aren't set up: ours, with a yes and a no, came up here
+    [InlineData(false, false, true, 0.13f, false, "Pieces")]
+    [InlineData(false, true, false, 0.05f, true, "Gaps")]
+    [InlineData(false, true, false, 0.05f, false, "Wait")]
+    [InlineData(false, true, false, 0.13f, false, "Gaps")]
+    [InlineData(false, false, false, 0.5f, true, "Wait")]
+    [InlineData(false, false, false, 0.7f, false, "Else")]
+    public void TheBoxBeforeAMatchWaitsForAButtonOfFMs(bool yes, bool ok, bool pieces, float since, bool expected, string asks) => Assert.Equal(asks, DayRule.Box(yes, ok, pieces, since, expected).ToString());
+
     [Theory, MemberData(nameof(Sizes))]
     public void EveryBoxIsInsideItsParentAndTilesAreApart(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h))
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)).Concat(Meetings.Pages(w, h)))
         {
             bool card = name.StartsWith("card");
             Inside(name, page, w, card ? h + 54 : h);
             var keys = page.Kids.Select(k => k.Key).ToList();
             Assert.DoesNotContain(null, keys); Assert.Equal(keys.Count, keys.Distinct().Count());
-            if (card) continue;
+            if (card) continue; bool Under(string key) => key is "menu" or "shade" or "ground" or "wall" or "strip" or "aside" or "beside";       // what others lie on
             foreach (var a in page.Kids) foreach (var b in page.Kids)
-                if (a.Key != b.Key && a.Key is not "menu" and not "shade" and not "ground" && b.Key is not "menu" and not "shade" and not "ground") Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
+                if (a.Key != b.Key && !Under(a.Key) && !Under(b.Key)) Check(!(a.X < b.X + b.W && b.X < a.X + a.W && a.Y < b.Y + b.H && b.Y < a.Y + a.H), $"{name}: {a.Key} and {b.Key}");
         }
         Said();
         void Inside(string at, Bx b, float iw, float ih)
@@ -41,7 +52,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void EveryLineIsWhole(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h)) foreach (var tile in page.Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)).Concat(Meetings.Pages(w, h))) foreach (var tile in page.Kids) foreach (var k in All(tile).Where(k => !string.IsNullOrEmpty(k.Text)))
         {
             if (k.Wrap) Check(ReportPlan.High(ReportPlan.Lines(k.Text, k.Size, k.W, k.Bold), k.Size) <= k.H + 1.5f, $"{name}: \"{k.Text}\" wraps past {k.H}");
             else if (k.Narrow) Check(HomePlan.Slim(k.Text, k.Size) <= k.W + 1.5f || k.Size <= 16.5f, $"{name}: \"{k.Text}\" at {k.Size} in {k.W}");
@@ -54,7 +65,7 @@ public class MatchDayPlanTests
     [Theory, MemberData(nameof(Sizes))]
     public void NoLineLiesOnAnother(float w, float h)
     {
-        foreach (var (name, page) in MatchDays.Pages(w, h)) foreach (var tile in page.Kids)
+        foreach (var (name, page) in MatchDays.Pages(w, h).Concat(PressRooms.Pages(w, h)).Concat(Meetings.Pages(w, h))) foreach (var tile in page.Kids)
         {
             var all = new List<(string Text, float X, float Y, float W, float H)>(); Walk(tile, 0, 0);
             for (int i = 0; i < all.Count; i++) for (int j = i + 1; j < all.Count; j++)
@@ -264,4 +275,12 @@ public class MatchDayPlanTests
 
     // (what a list that scrolls has further down isn't in view)
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
+
+    [Fact]
+    public void AReasonStandsBesideHowHeIs()
+    {
+        Assert.Equal(("Doubtful", "Moderate calf muscle strain"), Assert.Single(MatchDayPlan.Reason("Doubtful, moderate calf muscle strain")));
+        Assert.Equal(("", "Twisted ankle"), Assert.Single(MatchDayPlan.Reason("Twisted ankle")));
+        Assert.Equal(("", "Out, 3 weeks"), Assert.Single(MatchDayPlan.Reason("Out, 3 weeks")));
+    }
 }

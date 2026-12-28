@@ -91,3 +91,40 @@ def test_a_clubs_colour_fills_evenly_and_its_strength_is_ours():
     path, start, end = (v for _, v in O._args(bytes(O._fn(O._data(t, 0)['BindGradientFunc'])['m_argumentBytes'])))
     assert path == b'\x01' + O.vs(b'team.teamcontainer.TitlebarBackgroundColour') and start == end == struct.pack('<f', 0.25)
     assert bytes(O._fn(O._data(src, 0)['BindGradientFunc'])['m_argumentBytes']) == like                                      # FM's own stays as it is
+
+
+def test_the_club_of_a_player_out_on_loan_is_the_loans_and_the_choice_isnt_turned_round():
+    """28 Dec 2026: "Club" and "Parent club" were the same. FM's function: first if so, second if not, the name it fills, a flag, the question, a flag
+    that turns the choice round. FM's own choice in the pop-up has that one on"""
+    import types, engine as E
+    path = lambda p: (O.GP_T, b'\x01' + O.vs(p.encode())); flag = lambda v: (E.BOOL_T, bytes([v]))
+    for flags in ((0, 0), (1, 1)):
+        fn = {'m_inputs': {'m_variable': {'m_argumentBytes': list(O._bytes([path('localteam'), path('person.team'), path('Shown'), flag(flags[0]), path('localteam.IsNation'), flag(flags[1])]))}}}
+        data = {'ReferenceVariables': [{'m_name': 'Shown', 'm_initToNull': 0, 'm_type': {'id': 1}}], 'BindFunction': [fn]}
+        assert O._plays_for(types.SimpleNamespace(refs={1: {'data': data}, 2: {'data': {}}}), 'Shown') == O.PLAYS_FOR
+        assert O._args(bytes(O._fn(data['BindFunction'][1])['m_argumentBytes'])) == [path('person.LoanContract.MainTeam'), path('Shown'), path(O.PLAYS_FOR), flag(1), path('person.LoanContract.IsValid'), flag(0)]
+        assert O._args(bytes(fn['m_inputs']['m_variable']['m_argumentBytes']))[0] == path('localteam') and data['ReferenceVariables'][1]['m_type'] == {'id': 1}      # FM's own stays
+        # the shirt: the same choice again, over the team FM has its kit from
+        assert O._plays_for(types.SimpleNamespace(refs={1: {'data': data}}), 'Shown', 'localteam', O.KIT_OF) == O.KIT_OF and len(data['BindFunction']) == 3
+        assert O._args(bytes(O._fn(data['BindFunction'][2])['m_argumentBytes']))[:3] == [path('person.LoanContract.MainTeam'), path('localteam'), path(O.KIT_OF)] and [v['m_name'] for v in data['ReferenceVariables']] == ['Shown', O.PLAYS_FOR, O.KIT_OF]
+
+
+def test_the_mark_of_a_loan_points_to_the_club_and_back_from_it():
+    """FM's switch has the side for "no" first: a loan that isn't to the manager's club is out, to the loan's club"""
+    said = []
+    class Fake:
+        def when(self, parent, path, *classes, inner=()): said.append(path); return 'out', 'back'
+        def words(self, parent, text, *classes): said.append((parent, text)); return parent
+        def names(self, parent, *classes, team, binding): assert team == binding; said.append((parent, team)); return parent
+        def place(self, parent, template): assert template == O.CREST
+    class Ink:
+        def put(self, *a, **k): pass
+    O.loan_mark(Fake(), Ink(), 'row', 'binding.Player')
+    assert said == ['binding.Player.IsLoanIn', ('out', '\u2192'), ('out', 'binding.Player.LoanContract.MainTeam'), ('back', '\u2190'), ('back', 'binding.Player.FullContract.MainTeam')]
+
+
+def test_a_switch_that_is_only_a_mark_takes_no_free_height():
+    """28 Dec 2026: a player's name stood at the upper edge of the banner in their hover card. The loan's mark is a switch, and one without classes
+    of its own takes half of what is free"""
+    src = open(os.path.join(ROOT, 'builder', 'overview.py')).read()
+    assert "_on_loan(b, ink, about, 5.0, 'flex-no-shrink-class')" in src

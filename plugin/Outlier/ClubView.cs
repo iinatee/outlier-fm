@@ -30,7 +30,7 @@ internal sealed class ClubView
         public readonly List<Later> Lazy = new();
         public readonly Dictionary<string, Lively> Live = new();     // what may change in it without its being made again (Bx.Live)
         public readonly List<Texture2D> Pics = new();                // its own pictures (Bx.Pic)
-        public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
+        public float Slow, Late; public bool Gone, Fades, Ground;                                     // Ground: it has a ground of its own; Gone: it is being faded out, and answers nothing any more; Fades: it comes on over the one before it (Bx.Fade)
         public Bx Now;             // said again while it was still being made: what is live in it is put right once it stands
         public float At;           // where the list was scrolled to
         public int AtLooks;
@@ -62,6 +62,7 @@ internal sealed class ClubView
     private readonly string _part;                                 // whose page it is, for the box (BlackBox)
     public int Made;                                               // elements, for the log
 
+    private const double ButtonMs = 3;                             // of a frame, for making FM's own buttons
     private int _pressed = -1;                                                  // the frame of the last press that was answered
     public ClubView(string name, string part, Action<string> clicked)
     {
@@ -82,7 +83,7 @@ internal sealed class ClubView
     public void Show(Bx page)
     {
         BlackBox.Made(_part);
-        PageScale.Shrink(page, _small);
+        PageScale.Shrink(page, _small); _order = page.Kids.Select(k => k.Key).ToList();
         foreach (var b in page.Kids) Take(b);
         // a tile this page is without goes once the others are there
         _over = _shown.Keys.Where(k => !page.Kids.Exists(b => b.Key == k)).ToList();
@@ -92,6 +93,8 @@ internal sealed class ClubView
         _picked = new HashSet<string>((page.Pick ?? "").Split('\n'));
         foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
     }
+
+    private List<string> _order = new();       // the tiles of the page from the lowest to the topmost
 
     // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
     public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
@@ -112,7 +115,7 @@ internal sealed class ClubView
             _making.RemoveAt(at);
         }
         if (_shown.TryGetValue(b.Key, out var was) && was.Sig == sig) { if (was.Live.Count > 0) Fresh(was, b); return; }
-        var t = new Tile { Sig = sig, Key = b.Key, Fades = b.Fade, Ground = b.Fill != null && b.FillA > 0.8f };
+        var t = new Tile { Sig = sig, Key = b.Key, Fades = b.Fade, Slow = b.Slow, Late = b.Late, Ground = b.Fill != null && b.FillA > 0.8f };
         t.Left.Enqueue((null, b));
         _making.Add((b.Key, t));
     }
@@ -166,7 +169,10 @@ internal sealed class ClubView
         if (_buttons.Count > 0)
         {
             float now = Time.realtimeSinceStartup;
-            for (int i = _buttons.Count - 1; i >= 0; i--) if (_buttons[i].B.Look(now)) _buttons.RemoveAt(i);
+            // the first ones first, and no more of FM's own made than a frame can take (28 Dec 2026: 44 at once were 11 ms)
+            long most = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ButtonMs / 1000.0);
+            for (int i = 0; i < _buttons.Count; i++) if (_buttons[i].B.Look(now, most)) _buttons.RemoveAt(i--);
+            if (_buttons.Exists(static x => x.B.Its) && FmButton.Going(now) || _buttons.Exists(static x => x.B.Chooses) && FmButton.Choosing(now)) return false;               // a press that was held has just gone: its button stays until FM has sent it
         }
         if (_making.Count == 0) { More(); return true; }
         BlackBox.Made(_part);
@@ -191,6 +197,8 @@ internal sealed class ClubView
             if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
             t.El.style.display = DisplayStyle.Flex; if (_dim.TryGetValue(key, out float dim)) t.El.style.opacity = dim;
             _shown[key] = t; if (t.Fades) Fade(t, old);
+            // a tile made again comes last among the others: back to its place, or a ground that others lie on covers them (Training's calendar was empty after every change)
+            if (key != "menu" && Bx.Above(_order, key, k => k != "menu" && _shown.ContainsKey(k)) is { } above) t.El.PlaceBehind(_shown[above].El);
             if (key == "ground") t.El.SendToBack();                          // what all the others lie on, made again after them (a club's colour that came late)
             if (key != "menu" && _shown.TryGetValue("menu", out var menu)) menu.El.BringToFront();    // an open drop-down stays over a tile made again
             if (Stopwatch.GetTimestamp() >= until) break;
@@ -245,7 +253,7 @@ internal sealed class ClubView
         double now = Beat.Clock;
         for (int i = _fading.Count - 1; i >= 0; i--)
         {
-            var (t, old, from) = _fading[i]; float k = Mathf.Clamp01((float)((now - from) / FadeFor));
+            var (t, old, from) = _fading[i]; float k = Mathf.Clamp01((float)((now - from - t.Late) / (t.Slow > 0 ? t.Slow : FadeFor)));
             if (k >= 1) { _fading.RemoveAt(i); t.El.style.opacity = StyleKeyword.Null; if (old != null) Drop(old); continue; }
             t.El.style.opacity = k; if (old != null && !t.Ground) old.El.style.opacity = Mathf.Clamp01(1 - 2 * k);
         }
@@ -283,7 +291,7 @@ internal sealed class ClubView
         if (b.Pic != null) s.Append('#').Append(b.Pic.Key);
         if (b.Edge is { } e && b.Live == null) s.Append('e').Append(e);
         if (b.Faint < 1) s.Append('v').Append(b.Faint);
-        Of('l', b.Link); Of('p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
+        Of('l', b.Link); Of(b.Cut ? 'q' : 'p', b.Face); Of('c', b.Badge); Of('i', b.Icon);
         if (b.Style != null) s.Append('s').Append(b.Style);
         if (b.Art != null) s.Append('a').Append(b.Art);
         if (b.Shirt != null) s.Append('k').Append(b.Shirt.Back).Append('/').Append(b.Shirt.Fore).Append('/').Append(b.Shirt.Pic).Append('/').Append(b.Shirt.Dye?[2] ?? 0);
@@ -291,7 +299,7 @@ internal sealed class ClubView
         if (b.Row != null) s.Append('r').Append(b.Rows).Append('/').Append(b.Holds);
         if (b.Do != null) s.Append('d').Append(b.Do);
         if (b.Stars.Known) s.Append('*').Append(b.Stars.Key);
-        if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
+        if (b.Act is { } a) s.Append('A').Append(a.Id).Append(a.Cell).Append(a.Own).Append(a.Key).Append(a.Text).Append(a.On != null ? '+' : '-').Append(a.Main ? '!' : ' ');
         if (b.Pick != null) s.Append('P').Append(b.Pick);
         if (b.Tip != null) { s.Append('h').Append(b.TipTitle); foreach (var (q, v) in b.Tip) s.Append(q).Append('=').Append(v).Append(';'); }
         if (b.Of != null) s.Append('y').Append(b.Of);
@@ -331,7 +339,7 @@ internal sealed class ClubView
         if (b.Shirt is { Pic: not null } own) FmShirt(e, own);
         else if (b.Shirt != null) Picture(e, ClubArt.Shirt(b.Shirt.Back, b.Shirt.Fore, (int)Math.Round(b.W * Scale(e))));
         if (b.Style != null) e.AddToClassList(b.Style);
-        if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object); }
+        if (b.Face != null) { var w = b.Face; Faces.Add(Row(e, b), b.W, () => Faces.Id(w.Raw, w.Name), () => w.Ref as Il2CppSystem.Object, b.Cut); }
         if (b.Badge is { Is: true } g) Faces.Crest(Row(e, b), b.W, g.Raw, g.Name, () => g.Ref as Il2CppSystem.Object, (Faces.Of)g.Kind, b.Faint < 1 ? FaceSize.Behind : 0);
         if (b.Icon?.Ref is Il2CppSystem.Object who)
         {
@@ -366,7 +374,7 @@ internal sealed class ClubView
         // a press goes on to what lies round it: only the innermost of ours answers (0.21.1: a field in a player's row opened its list and his card)
         if (b.Do != null) { var act = b.Do; Slots.Click(e, () => { if (t.Gone || _pressed == Beat.Count) return; _pressed = Beat.Count; _do(act); }, t.Keep); }
         if (b.Stars.Known) { var stars = DealView.Stars(e, b.Stars); if (_small != 1) Sized(stars, _small); }      // FM's pictures have a size of their own
-        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small); t.Buttons.Add(x); _buttons.Add((t, x)); }
+        if (b.Act is { On: not null } act_) { var x = new FmButton(e, act_, b.W, b.H, t.Keep, _do, _small, t.Key); t.Buttons.Add(x); _buttons.Add((t, x)); }
         if (b.Pick != null)
         {
             var bar = new VisualElement { pickingMode = PickingMode.Ignore };

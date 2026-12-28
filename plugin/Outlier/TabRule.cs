@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Outlier;
@@ -17,6 +18,9 @@ internal static class TabRule
     internal static readonly HashSet<string> Tabs = new()
         { "DynamicsManagerPrinciplesCard", "DynamicsSquadMindsetCard", "NonPlayerReportOverviewHistoryCard", "ScoutingRangeCard", "SquadDepthCard", "StaffReportCard" };
 
+    // Another tab than the page's own is lit. A name in the bar may be cut short by FM, or have a count behind it
+    internal static bool Other(string lit, string own) => !string.IsNullOrEmpty(own) && (string.IsNullOrEmpty(lit) || !lit.StartsWith(own, StringComparison.Ordinal) && !own.StartsWith(lit, StringComparison.Ordinal));
+
     private static readonly float[] Wait = { 0.6f, 2f, 5f };
 
     // ready: FM has every answer for the open page's tabs; shown: they are the ones in the bar; waited: seconds since the page's list
@@ -28,5 +32,26 @@ internal static class TabRule
         // a page whose own tabs stand there, being filled anew: FM changes them in place
         if (ours && asked < Wait.Length && waited >= Wait[asked]) return Do.AskAgain;
         return shown ? Do.Nothing : Do.Hide;
+    }
+}
+
+// After 0.48.0: whether FM has named another page than the one that is open (TabLists.Named). Of the pages by a number, 0: none that counts
+internal sealed class NamedRule
+{
+    internal const float Soon = 0.03f, Late = 1f;      // how long it has to be so: right after a talk has closed, and at any other time
+    internal const int Most = 2;                       // times for one page: FM may have its reasons
+
+    private long _page; private float _since = -1f; private int _times;
+
+    // open: the page over the main screen; named: the one FM last named the bar and the list for; calm: no window, talk or picture lies over it; soon: one has just closed.
+    // True: FM is to be asked again
+    internal bool Look(long open, long named, bool calm, bool soon, float now)
+    {
+        if (open != _page) { _page = open; _times = 0; _since = -1f; }
+        if (open == 0 || named == 0 || named == open || !calm) { _since = -1f; return false; }
+        if (_since < 0f) { _since = now; return false; }
+        if (_times >= Most || now - _since < (soon ? Soon : Late)) return false;
+        _times++; _since = -1f;
+        return true;
     }
 }

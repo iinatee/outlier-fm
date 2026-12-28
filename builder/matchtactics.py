@@ -7,8 +7,8 @@ FM's on the PC with columns of their own, and stay. The table's rows are 28 unit
 which no other screen uses, are made larger in place, so a saved view reads as well too. The view's menu, substitutions and stoppages
 left and the competition's rules share the foot. Under it, what waits for Confirm is written out beside Cancel, Undo and Confirm Changes.
 
-FM finds a cell by a number in its catalog, so a new one can't be added: ours are written over cells of FM's that no table, page or tile
-uses (as in playerviews.py), and the table's page over one of its pages for telephones.
+FM finds a cell by a number in its catalog, so a new one can't be added: ours are written over cells of FM's that nothing
+in its files uses (as in playerviews.py; taken.py checks it), and the table's page over one of its pages for telephones.
 """
 import copy
 import struct
@@ -27,11 +27,11 @@ FACTORY, MATCH_PLAYER = 'TacticTeamSelectionTableFactoryInMatch', 1835103332
 
 # our cells -> FM's unused ones that are written over
 CELLS = {
-    'text': ('CompWithStageCell', '383b161ed8976c24e99fdd6a0aa8217e'),
+    'text': ('DebugTacticalEffectivenessHistoryWeekRow', '508af8d56e5c4ee5b0bdcc75392d45c5'),
     'fitness': ('PlayerFitnessCell', 'b6f948e6e6a405b4aa10b011b821c0c4'),
     'rating': ('PlayerPositionAbilityCell', 'bb758309c8bfa2b47913cc32f7be602b'),
     'season': ('NationSiteClubsDivisionReputationCell', '41498875d2b8e6a4e9016416775284c8'),
-    'passes': ('PlayerShortNamePositionCell', '14ad232d26ae41ba8a9e2728cf3952f3'),
+    'passes': ('DebugTacticalEffectivenessHistoryMatchRow', 'b3b1a7b3399c42c4be89ba382bf4793a'),
     'distance': ('PlayerPortraitNamePriceCell', '34fc410c8f9e9744887fe535a1fe6792'),
     'count': ('PlayerHierarchyCell', '1a2ffd95bb45287429f32f46df9b6982'),
     'mood': ('ClubBigIconAndTextAndLeagueCell', '83d5df0914b2d05419b989661d23aa0a'),
@@ -305,13 +305,14 @@ def table(ctx):
     p = _twin(ctx, TABLE, TWIN[0]); t = p.t
     top, rows = _only(t.named('Top'), 'menu row'), _only(t.named('Table'), 'table'); column = _parent(t, top); rules = _only((r for r in t.children(column) if r not in (top, rows)), 'rules')
     menu = _only((r for r in t.children(top) if t.refs[r]['data'].get('m_TemplateAlias') == 'TableViewDropdown'), 'view menu')
+    slim = ctx.aspect == '16:9'                    # beside two pitches "Rules - Premier League" and Expand have what these leave
     foot = p.box(column, 'OlrMatchFoot', ['row-direction-normal', 'olr-mf'], min_height=42.0, flex_shrink=0, border_top_width=1.0, border_top_color=(0.165, 0.204, 0.259, 1.0), align_items='center', **_pad(3, 13, 3, 10))
     _move(t, menu, foot)
     # FM's lines under each number say it a second time: the number and its word are enough
     for path, words, total in (('Tactic.SubsRemaining', 'substitutions left', 'Tactic.TotalSubsAllowed'), ('Tactic.StoppagesRemaining', 'stoppages left', 'Tactic.TotalStoppagesAllowed')):
-        some = p.b.count(foot, total, 4, 0, 'flex-no-shrink-class', inner=())[1]; _set(t, _parent(t, some), name='OlrLeftOf'); line = p.row(some, 'OlrLeft', margin_left=18.0)
-        p.say(line, path, 14, ('body-lg-strong', 'global-text-primary'), margin_right=5.0); p.write(line, words, 13, classes=QUIET)
-    box = p.box(foot, 'OlrMatchRules', flex_grow=1, flex_basis=0.0, margin_left=28.0); _move(t, rules, box); _cut(t, top)
+        some = p.b.count(foot, total, 4, 0, 'flex-no-shrink-class', inner=())[1]; _set(t, _parent(t, some), name='OlrLeftOf'); line = p.row(some, 'OlrLeft', margin_left=8.0 if slim else 18.0)
+        p.say(line, path, 14, ('body-lg-strong', 'global-text-primary'), margin_right=5.0); p.write(line, words, 12 if slim else 13, classes=QUIET)
+    box = p.box(foot, 'OlrMatchRules', flex_grow=1, flex_basis=0.0, margin_left=10.0 if slim else 28.0); _move(t, rules, box); _cut(t, top)
     p.put(rows, padding_top=0.0); p.save()
 
     # in its place: the same element, so what FM gives it (this match's list of views, columns and rows) stays with it

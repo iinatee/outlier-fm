@@ -72,7 +72,7 @@ def test_the_match_modules_come_after_the_ones_they_build_on():
     first = min(i for i, m in enumerate(ORDER) if m in NAMES)
     for before in ('bubbles', 'tactics', 'playerviews', 'matchday'):
         assert max(i for i, m in enumerate(ORDER) if m == before) < first, before
-    assert all(m in NAMES or m in ('cuts169', 'aspect169') or i < first for i, m in enumerate(ORDER))
+    assert all(m in NAMES or m in ('ingameeditor', 'cuts169', 'aspect169') or i < first for i, m in enumerate(ORDER))
 
 
 def test_the_card_of_every_instruction_leaves_fms_at_16_9_but_not_the_buttons_the_plugins_lists_are_filled_with():

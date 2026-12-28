@@ -73,8 +73,8 @@ public class OwnRuleTests
     public void NoMoney(string t) => Assert.False(OwnRule.Parse(t).Known);
 
     [Theory]
-    [InlineData(850, "£850")] [InlineData(1250, "£1.25K")] [InlineData(12500, "£12.5K")] [InlineData(112_400, "£112K")] [InlineData(999_600, "£1M")]
-    [InlineData(1_750_000, "£1.75M")] [InlineData(12_540_000, "£12.5M")] [InlineData(1_200_000_000, "£1.2B")]
+    [InlineData(850, "£850")] [InlineData(1250, "£1.25K")] [InlineData(12500, "£12.5K")] [InlineData(112_400, "£112K")] [InlineData(999_600, "£999K")]
+    [InlineData(1_750_000, "£1.75M")] [InlineData(12_540_000, "£12.5M")] [InlineData(1_200_000_000, "£1.2BN")]
     public void WritesMoneyShort(double v, string says) => Assert.Equal(says, OwnRule.Short(v, OwnRule.Parse("£1")));
 
     [Fact]
@@ -90,8 +90,8 @@ public class OwnRuleTests
     [Fact]
     public void FirstYearCost()
     {
-        Assert.Equal("£1.6M", OwnRule.Cost("£1,500,000|£1,400,000", "£1.9K p/w", "£1K p/w").Text);              // 1,500,000 + 52 x 1,900
-        Assert.Equal("£1.5M", OwnRule.Cost("£0|£1,400,000", "£1.9K p/w", "£1K p/w").Text);                      // no price: the top of the range
+        Assert.Equal("£1.59M", OwnRule.Cost("£1,500,000|£1,400,000", "£1.9K p/w", "£1K p/w").Text);              // 1,500,000 + 52 x 1,900
+        Assert.Equal("£1.49M", OwnRule.Cost("£0|£1,400,000", "£1.9K p/w", "£1K p/w").Text);                      // no price: the top of the range
         Assert.Equal("£1.55M", OwnRule.Cost("£1,500,000|£1,400,000", "", "£1K p/w").Text);                      // no demand: what he has now
         Assert.Equal("£1.52M", OwnRule.Cost("£1,500,000|£1,400,000", "£23,000 p/a", "£19,000 p/a").Text);       // wages shown by the year
         Assert.Equal("£1.01M", OwnRule.Cost("(£1)|£1.01M", "-", "£55 p/w").Text);                                // no price, as FM writes it (0.21.0: "(£2.86K )")

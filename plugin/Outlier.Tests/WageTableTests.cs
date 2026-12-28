@@ -7,7 +7,7 @@ using Xunit;
 public class WageTableTests
 {
     [Theory]
-    [InlineData(1025012, "£1.03M")]
+    [InlineData(1025012, "£1.02M")]
     [InlineData(517474, "£517K")]
     [InlineData(125000, "£125K")]
     [InlineData(75000, "£75K")]
@@ -18,11 +18,11 @@ public class WageTableTests
     [InlineData(110, "£110")]
     [InlineData(40, "£40")]
     [InlineData(-5000, "-£5K")]
-    [InlineData(999700, "£1.00M")]
+    [InlineData(999700, "£999K")]
     public void ShortAsDrawn(double v, string want) => Assert.Equal(want, WageTable.Short(v, "£"));
 
     [Theory]
-    [InlineData(64684.25, "£64.7K")]
+    [InlineData(64684.25, "£64.6K")]
     [InlineData(6000, "£6K")]
     [InlineData(18610.8, "£18.6K")]
     [InlineData(1744.7, "£1.7K")]

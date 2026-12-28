@@ -22,6 +22,14 @@ public class MatchOutTests
     public void The_matchs_own_pages_and_the_ones_around_it_get_none(string page) => Assert.False(MatchOutRule.Needs("ReportBody", page, true, true));
 
     [Fact]
+    public void Messages_after_the_matchs_news_is_no_page_over_it()
+    {
+        Assert.True(MatchOutRule.GoesOn("PortalMessagesTool", false, true));
+        foreach (string page in new[] { "ClubSite", "PlayerSite", "PastMatchTeamReport", "PlayerContractCard" }) Assert.False(MatchOutRule.GoesOn(page, false, true));      // they lead back to the news
+        Assert.False(MatchOutRule.GoesOn("PortalMessagesTool", true, true)); Assert.False(MatchOutRule.GoesOn("PortalMessagesTool", false, false));      // in a match, and at the screens before it, there is no other way out
+    }
+
+    [Fact]
     public void It_leads_back_to_the_page_of_the_match_it_took_the_place_of()
     {
         Assert.Equal("MatchTactics", MatchOutRule.From(false, "", "MatchTactics", true, 0)); Assert.Equal("MatchTactics", MatchOutRule.From(false, "", "MatchTactics", false, 0.02f));
