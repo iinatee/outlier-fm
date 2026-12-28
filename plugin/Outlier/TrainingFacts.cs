@@ -89,7 +89,7 @@ internal sealed class TrainCoach { public Named P = new(); public string Job = "
 internal sealed class TrainFacts
 {
     public TrainTactic Tactic = new();
-    public List<(string Name, int No)> Months = new(); public int ThisMonth = -1;
+    public List<(string Name, int No)> Months = new(); public readonly Dictionary<int, object> MonthRows = new(); public int ThisMonth = -1;
     public List<TrainWeek> Weeks = new(); public bool WeeksIn;
     public List<TrainKind> Kinds = new(); public List<TrainPlans> Plans = new();
     public List<TrainAdvice> Advice = new(); public bool AdviceIn;

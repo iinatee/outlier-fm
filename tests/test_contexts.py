@@ -56,3 +56,29 @@ def test_the_fault_is_seen(line):
 
 def test_a_node_of_our_own_is_fine():
     assert faults('X.cs', 'key = Fm.Child(view, "olr");\nvar k = key;\nFm.B.Set(ref k, ref span, v);') == []
+
+
+# 0.49.0 closed FM as a save came up: these names stand for a whole row of one of FM's lists (a DisplayValuePair). FM looks up the row's number in it
+# without a check, and with the bare number in its place FM's data side stops for good ("Application Error"), without a word in any log
+ROWS = {'monthindex', 'trainingschedulecategory', 'statcategory'}
+
+
+def bare(name, text):
+    """where one of these names is given a number or the row's number instead of the row"""
+    text, out = code(text), []
+    for m in re.finditer(r'\("(\w+)",\s*((?:\([^()]*\))?[^(),]*(?:\([^()]*\))?)', text):
+        if m.group(1) in ROWS and re.search(r'\bCreate\(|\bNum\(|\bV\(|\.Value\b|^\s*-?\d', m.group(2)):
+            out.append(f'{name}:{text.count(chr(10), 0, m.start()) + 1} gives {m.group(1)} as a number: FM wants the row of its list')
+    return out
+
+
+@pytest.mark.parametrize('name', sorted(f for f in os.listdir(PLUGIN) if f.endswith('.cs')))
+def test_rows_are_given_whole(name):
+    with open(os.path.join(PLUGIN, name), encoding='utf-8-sig') as f: assert not bare(name, f.read())
+
+
+def test_a_bare_number_is_found():
+    assert bare('x', 'At(("monthindex", TypedValue.Create(k)))')
+    assert bare('x', 'At(("date", date), ("trainingschedulecategory", (TypedValue)g.Value))')
+    assert not bare('x', 'At(("monthindex", (TypedValue)F.MonthRows[k]))')
+    assert not bare('x', 'At(("date", date), ("trainingschedulecategory", r))')

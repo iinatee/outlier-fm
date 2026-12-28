@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Training: a month and a schedule group are given to FM as the rows of its lists (NOT YET SEEN IN GAME)
+
+0.49.0 as first built closed FM in the test run at 16:40, about twelve seconds after a save had loaded. Training is read ahead while Home is open, and the asks for a month's weeks carried the month as a number. FM's own pages give the whole row of `MonthsDropdown` (a DisplayValuePair), and FM looks up the number in it without a check. With a bare number its data side stops: every ask after it stays unanswered, then "Application Error", and no log has a word of it.
+
+- `monthindex`: the row of the month (`TrainFacts.MonthRows`). A month without a row isn't asked for.
+- `trainingschedulecategory`: the row of the group. The number there would have closed FM on opening a week's schedules.
+- `rolemask` and `conditionrange`: exactly what FM's own pages give (`TargetRole`; -1 for the list of settings and each setting's own `Condition` for its choices). A 0 stood there. In FM's code these two aren't read as a row.
+- `test_contexts.py` fails where one of the names for a row is given a number. Every other name set beside an ask was checked against FM's code for this.
+
 ## 28 Dec 2026: Training: all six pages, one press for a session, what training does to the tactic and to the players (NOT YET SEEN IN GAME)
 
 The owner on 0.48.2: "Training could use an overhaul, too. Should be much more intuitive to use and fluid"; on the first drawing: "I'm concerned the amount of mouse movement would feel laborious", "Individual training needs to keep an easy way of praising/criticising the player's training", "The rewarding part comes from seeing training's effect on both the player progression and tactical effectiveness", "Tactical effectiveness should be more present", "a proper development section would be nice if not already available"; then "Build all as redrawn" (`screens/training/v2`; Mentoring, Intensity and Coach Assignments as in v1). 21:9 and 16:9 (the same pages, drawn smaller).

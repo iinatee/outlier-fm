@@ -69,7 +69,7 @@ internal static class TrainingRead
         {
             case "tactic": Tactic(p); return true;
             case "months": Months(p); return true;
-            case "month": if (!int.TryParse(of, out int m)) return false; Month(p, m); return true;
+            case "month": if (!int.TryParse(of, out int m)) return false; return Month(p, m);
             case "kinds": Kinds(p); return true;
             case "plans": return Plans(p, of);
             case "advice": return Advice(p, of);
@@ -130,23 +130,25 @@ internal static class TrainingRead
 
     // ---- the calendar --------------------------------------------------------------------------------------------------------------------------------------------------
 
+    // FM's own row of a month is kept: that is what FM wants beside an ask for the month's weeks. With the number alone FM's data side stops for good
     private static void Months(Part p)
     {
-        var a = p.A; a.At = At(); var all = new List<(string Name, int No)>(); int today = -1;
-        a.List(Human, Cal + "MonthsDropdown", rows => { all.Clear(); for (int i = 0; i < rows.Count; i++) { int k = i; all.Add(("", i)); a.Text(rows[i], "DisplayValue", s => all[k] = (s, all[k].No)); a.Num(rows[i], "PropertyValue", n => all[k] = (all[k].Name, (int)n)); } }, most: 40);
+        var a = p.A; a.At = At(); var all = new List<(string Name, int No)>(); var row = new Dictionary<int, TypedValue>(); int today = -1;
+        a.List(Human, Cal + "MonthsDropdown", rows => { all.Clear(); row.Clear(); for (int i = 0; i < rows.Count; i++) { int k = i; all.Add(("", i)); a.Text(rows[i], "DisplayValue", s => all[k] = (s, all[k].No)); a.Num(rows[i], "PropertyValue", n => { all[k] = (all[k].Name, (int)n); row[(int)n] = rows[k]; }); } }, most: 40);
         a.Num(Human, Cal + "TodayMonthIndex", n => today = (int)n);
-        p.Put = () => { F.Months = all.ToList(); F.ThisMonth = today; };
+        p.Put = () => { F.Months = all.ToList(); F.ThisMonth = today; F.MonthRows.Clear(); foreach (var (no, of) in row) F.MonthRows[no] = of; };
     }
 
     private sealed class Cald { public List<TrainWeek> Weeks = new(); public List<TrainDay> Days = new(); public Dictionary<string, TypedValue> Named = new(); }
 
     // A month's weeks. The month with today in it goes on into the next one: the page shows five weeks from today's on
-    private static void Month(Part p, int m)
+    private static bool Month(Part p, int m)
     {
+        if (!F.MonthRows.ContainsKey(m)) return false;
         var a = p.A; a.At = At(); bool now = m == F.ThisMonth; var months = new List<Cald>();
-        foreach (int k in now && F.Months.Any(x => x.No == m + 1) ? new[] { m, m + 1 } : new[] { m })
+        foreach (int k in now && F.MonthRows.ContainsKey(m + 1) ? new[] { m, m + 1 } : new[] { m })
         {
-            var c = new Cald(); months.Add(c); var at = At(("monthindex", TypedValue.Create(k)));
+            var c = new Cald(); months.Add(c); var at = At(("monthindex", (TypedValue)F.MonthRows[k]));
             a.List(Human, Cal + "MonthEvents", rows => { c.Days.Clear(); foreach (var r in rows) c.Days.Add(Base(a, r)); }, true, at, 50);
             a.List(Human, Cal + "TrainingScheduleWeeks", rows =>
             {
@@ -169,6 +171,7 @@ internal static class TrainingRead
         p.Put = () => { if (all.Count == 0 && !p.A.AllIn) return; if (Sel >= 0 && Sel != m) return; F.Weeks = all; F.WeeksIn = true; _month = m; };
         List<TrainWeek> Weeks(List<Cald> l) => l.Aggregate(new List<TrainWeek>(), (x, c) => TrainingRule.Join(x, TrainingRule.Pair(c.Weeks.ToList(), c.Days)));
         List<TrainWeek> Mine(List<Cald> l) => l.Aggregate(new List<TrainWeek>(), (x, c) => TrainingRule.Join(x, c.Weeks.Where(w => w.Days.Length == 7 && w.Days[0].Date.Year > 0).ToList()));
+        return true;
     }
     internal static int Sel = -1; private static int _month = -1; internal static int ShownMonth => _month;
 
@@ -266,7 +269,7 @@ internal static class TrainingRead
                             var x = new TrainPlan(); g.All.Add(x); a.Text(one, "DescriptionShort", s => { if (s != "") x.Name = s; }); a.Text(one, "Name", s => { if (x.Name == "") x.Name = s; }, false); a.Text(one, "Description", s => { x.About = s; }, false); a.Ask(one, "Recommended", q => x.Recommended = ClubAsk.Yes(q)); a.Ask(one, "IsCustomSchedule", q => x.Own = ClubAsk.Yes(q));
                             a.Ask(one, "EventData", q => x.Data = Fm.Rewrap(q)); Effects(a, one, x.Effects, false);
                         }
-                    }, true, At(("date", date), ("trainingschedulecategory", (TypedValue)g.Value)), 40);
+                    }, true, At(("date", date), ("trainingschedulecategory", r)), 40);
                 });
             }
         }, most: 14);
@@ -377,15 +380,14 @@ internal static class TrainingRead
         if (ManOf(id) is not { Src: TypedValue src } was) return false; var a = p.A; a.At = At(); var changes = new List<TrainChange>(); var line = new List<(double X, double Y)?>(); string summary = ""; bool there = false; const string r = "PlayerTraining.ProgressReport.";
         Action Full = null; bool sent = false; void From(TypedValue role)
         {
-            if (sent) return; sent = true; var at = At(("rolemask", role ?? TypedValue.Create(0)));
+            if (sent || role == null) return; sent = true; var at = At(("rolemask", role));
             a.Ask(src, r + "Available", v => there = ClubAsk.Yes(v), true, at); a.Words(src, r + "ProgressionSummary", s => summary = s, false, at);
             foreach (var (name, up) in new[] { ("IncreasedAttributes", true), ("DecreasedAttributes", false) }) a.List(src, r + name, rows => { changes.RemoveAll(c => c.Up == up); foreach (var x in rows) changes.Add(Change(a, x, up)); }, true, at, 20);
             void Line(string path) => a.List(src, r + path, rows => { if (rows.Count < 2 || line.Count > 0) return; for (int i = 0; i < rows.Count; i++) { int k = i; double x = double.NaN, y = double.NaN; line.Add(null); void Set() { if (!double.IsNaN(x) && !double.IsNaN(y)) line[k] = (x, y); } a.Num(rows[i], "GraphPointX", n => { x = n; Set(); }); a.Num(rows[i], "GraphPointY", n => { y = n; Set(); }); } }, true, at, 80);
             Line("AbilityGraphDataRecent"); if (line.Count == 0) Full = () => Line("AbilityGraphDataFull");
         }
         a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => From(Fm.Rewrap(v)));
-        p.More = () => { if (!sent) { From(null); p.More = Rest; return true; } return Rest(); };
-        bool Rest() { if (line.Count > 0 || Full == null) return false; Full(); Full = null; return true; }
+        p.More = () => { if (line.Count > 0 || Full == null) return false; Full(); Full = null; return true; };
         p.Put = () => { if (ManOf(id) is not { } m || !p.A.AllIn && p.More != null) return; m.Changes = changes.Where(c => c.Name != "").ToList(); m.Line = line.Where(q => q != null).Select(q => q.Value).ToList(); m.Summary = summary; m.Report = there || m.Line.Count > 1 || m.Changes.Count > 0; m.ReportIn = true; };
         return true;
     }
@@ -405,7 +407,7 @@ internal static class TrainingRead
                 }
             }, most: 24);
         }
-        a.Ask(src, "PlayerTraining.ProgressReport.IsGoalkeeper", v => keeper = ClubAsk.Yes(v), false, At(("rolemask", TypedValue.Create(0)))); a.Text(src, "HappinessTraining.Description", s => glad = s, false); a.Text(src, "PlayerDescription", s => words = s, false);
+        a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", role => a.Ask(src, "PlayerTraining.ProgressReport.IsGoalkeeper", v => keeper = ClubAsk.Yes(v), false, At(("rolemask", Fm.Rewrap(role)))), false); a.Text(src, "HappinessTraining.Description", s => glad = s, false); a.Text(src, "PlayerDescription", s => words = s, false);
         foreach (var (name, into) in new[] { ("ProsList", pros), ("ConsList", cons) }) a.List(src, "ClubCoachReport.ScoutedProConsList." + name, rows => { into.Clear(); foreach (var r in rows) a.Words(r, "ProConsShortString", s => { if (s != "" && !into.Contains(s)) into.Add(s); }, false); }, false, most: 8);
         p.Put = () =>
         {
@@ -439,17 +441,16 @@ internal static class TrainingRead
 
     private static void Levels(Part p)
     {
-        var a = p.A; var range = TypedValue.Create(0); a.At = At(("conditionrange", range)); var levels = new List<TrainLevel>(); var conditions = new List<TrainCondition>(); var by = new Dictionary<string, List<TrainLevel>>();
+        var a = p.A; a.At = At(("conditionrange", TypedValue.Create(-1))); var conditions = new List<TrainCondition>(); var by = new Dictionary<string, List<TrainLevel>>();
         void Choices(TypedValue from, string path, List<TrainLevel> into, ClubAsk.Place at = null) => a.List(from, path, rows => { into.Clear(); foreach (var r in rows) { var x = new TrainLevel { Value = r }; into.Add(x); a.Text(r, "DisplayValue", s => x.Name = s); a.Num(r, "PropertyValue", n => x.No = (int)n); } }, true, at, 8);
         a.List(Team, Tt + "TrainingIntensitySettingsForConditionRanges", rows =>
         {
             conditions.Clear(); foreach (var r in rows) { var c = new TrainCondition(); conditions.Add(c); a.Ask(r, "Condition", v => { c.No = (int)Zero(ClubAsk.Number(v), -1); c.Value = Fm.Rewrap(v); if (c.No >= 0) Choices(Team, Tt + "TrainingIntensities", c.Choices, At(("conditionrange", (TypedValue)c.Value))); }); a.Num(r, "TrainingSelectedIntensity", n => c.Level = (int)n); a.Num(r, "TrainingSelectedIntensity.PropertyValue", n => c.Level = (int)n, false); }
         }, most: 6);
-        Choices(Team, Tt + "TrainingIntensities", levels);
         foreach (var m in F.Men) if (m.Src is TypedValue src) Choices(src, "PlayerTraining.IndividualTrainingIntensityList", by[m.Id] = new());
         p.Put = () =>
         {
-            F.Levels = levels.Where(x => x.No >= 0).ToList(); if (F.Levels.Count == 0 && conditions.Find(c => c.Choices.Count > 0) is { } any) F.Levels = any.Choices.Where(x => x.No >= 0).ToList();
+            if (conditions.Find(c => c.Choices.Count > 0) is { } any) F.Levels = any.Choices.Where(x => x.No >= 0).ToList();
             F.Conditions = conditions.Where(c => c.No is >= 0 and <= 4).OrderByDescending(c => c.No).ToList(); foreach (var m in F.Men) if (by.TryGetValue(m.Id, out var l)) m.Choices = l.Where(x => x.Name != "").ToList();
         };
     }
