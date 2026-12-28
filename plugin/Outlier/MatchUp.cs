@@ -328,6 +328,10 @@ internal static class MatchUp
         return b;
     }
 
+    // 16:9: what a row leaves for his name and his best figure beside the position, the face and the score; and the letters his name fits in there
+    internal static float MidRoom(float row) => row > 100f ? row - 34f - 44f - 30f : 84f;
+    internal static float Letters(string name, float room) { float z = 11.5f; while (z > 9.5f && Sheet.Wide(name, z, true) + 2f > room) z -= 0.5f; return z; }
+
     private static RowUi MakeRow(SideUi s)
     {
         var r = new RowUi { Row = Row(s.Col) };
@@ -337,7 +341,7 @@ internal static class MatchUp
 
         r.Pill = new VisualElement();
         var ps = r.Pill.style;
-        ps.width = 34; ps.height = 18; ps.flexShrink = 0; ps.marginRight = 8;
+        ps.width = RailFold.On ? 29 : 34; ps.height = 18; ps.flexShrink = 0; ps.marginRight = RailFold.On ? 5 : 8;      // 16:9: "N. Gonzál..." and "Prog. p..." beside them
         ps.alignItems = Align.Center; ps.justifyContent = Justify.Center;
         Radius(r.Pill, 4);
         r.Row.Add(r.Pill);
@@ -363,9 +367,9 @@ internal static class MatchUp
 
         var sc = new VisualElement();
         var ss = sc.style;
-        ss.width = 30; ss.flexShrink = 0; ss.marginLeft = 6; ss.alignItems = Align.FlexEnd; ss.justifyContent = Justify.Center;
+        float mark = RailFold.On ? 26 : 30; ss.width = mark; ss.flexShrink = 0; ss.marginLeft = RailFold.On ? 4 : 6; ss.alignItems = Align.FlexEnd; ss.justifyContent = Justify.Center;
         r.Row.Add(sc);
-        r.Badge = Box(sc, 30, 18, out r.Score, 11f);
+        r.Badge = Box(sc, mark, 18, out r.Score, 11f);
         return r;
     }
 
@@ -773,6 +777,8 @@ internal static class MatchUp
             r.Pill.style.backgroundColor = Family(p.Tpl);
             r.Pos.text = p.Pos.Length > 0 ? p.Pos : p.Tpl.Short;
             r.Name.text = League.ShortForm(p.K.Name);
+            float mid = RailFold.On ? MidRoom(s.Col.layout.width) : 0f;
+            if (mid > 0f) r.Name.style.fontSize = Letters(r.Name.text, mid);
             if (!ReferenceEquals(r.Shown, p.K))
             {
                 r.Shown = p.K;
@@ -785,7 +791,8 @@ internal static class MatchUp
             r.Best.style.display = m >= 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (m >= 0)
             {
-                r.Measure.text = League.Measures[m].Label;
+                var what = League.Measures[m];
+                r.Measure.text = mid > 0f && Sheet.Wide(what.Label + " " + Tip.Ord(pct), 10f, false) + 3f > mid ? what.Short : what.Label;
                 r.Pct.text = Tip.Ord(pct);
                 r.Pct.style.color = Band(pct);
             }

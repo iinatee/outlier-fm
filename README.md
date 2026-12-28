@@ -17,7 +17,7 @@ separate 16:9 build is being prepared ([docs/release-16x9.md](docs/release-16x9.
 | `skin/variants/16x9/` | Files the 16:9 build uses in place of the 21:9 ones (the backdrop pictures drawn for 2560 × 1440) |
 | `variants.py` | The skin folder for each screen shape: 21:9 is `skin/outlier` exactly; 16:9 adds the files above and a few declared rule edits |
 | `engine.py` | The bundle patching engine: UnityPy fixes for saving FM's bundles, the template `Tree` helper, visual-function argument builders, the patch registry and runner, and a read/save/read check |
-| `patches.py`, `rework.py`, `menus.py`, `matchday.py`, `ultrawide_port.py`, `aspect169.py` | Outlier's layout patches (screens, card layouts, loading and processing screens, match day, the 16:9 table ranks) and the command line: `patch`, `check`, `list` |
+| `patches.py`, `rework.py`, `menus.py`, `matchday.py`, `ultrawide_port.py`, `aspect169.py`, `cuts169.py` | Outlier's layout patches (screens, card layouts, loading and processing screens, match day, the 16:9 table ranks) and the command line: `patch`, `check`, `list` |
 | `installer.py` | The Windows installer: install or update, uninstall, `--selftest`, `--aspect 21:9` or `16:9` |
 | `plugin/` | The Outlier plugin (C#, BepInEx 6 IL2CPP) and its unit tests |
 | `tests/` | Installer tests on a fake FM folder, layout and skin lints for both screen shapes, byte checks for the argument builders |

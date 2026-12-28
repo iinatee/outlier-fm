@@ -52,15 +52,22 @@ internal static partial class MatchGrid
     private static void Leaner(Bx c, StageFacts f, NowMan m, float w, int i)
     {
         Portrait(c, 4, 25, 30, m.P); float end = w - 5; if (m.Red || m.Yellow) { c.Add(new Bx { X = end - 8, Y = 10, W = 8, H = 12, Fill = m.Red ? Olr.Card : Olr.Gold, Round = 1.5f }); end -= 12; } float foot = w - 12; if (m.Hurt) { var j = Inj(); j.X = w - 5 - j.W; j.Y = R(77 - j.H / 2); c.Add(j); foot -= j.W + 3; }
-        ReportPlan.Fit(c, 37, 8.5f, end - 37, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; NameOf(c, 37, 34, w - 40, m, 15.5f);
+        ReportPlan.Fit(c, 37, 8.5f, end - 37, m.Role != "" ? m.Role : NowRule.Place(m.Pos), 11.5f, Soft).Live = "pos" + i; NameOf(c, 37, 34, w - 40, m, 15.5f, Leanest(m.Says, w - 40));
         if (m.Fit > 0) { float v = (float)Math.Min(100, m.Fit); T(c, 7, 49, 40, $"{v:0}%", 13, Condition(v)).Live = "fits" + i; } Rating(c, w - 5, 57.5f, m.Rating, "mark" + i, 34);
         bool goes = f.Coming.Find(q => q.Off == m) is { On: not null }; string did = Did(m), said = goes ? "Going off" : did != "" ? did : m.Mood; if (said == "") return; float z = 12.5f; while (z > 9.5f && Room(said, z) > foot) z -= 0.5f; if (Room(said, z) <= foot) T(c, 7, 77 - z * 0.7f, foot, said, z, goes ? Olr.BadText : did != "" ? White : Mind(m)).Live = "did" + i;
         c.TipTitle = m.Says; c.Tip = new() { ("Body language", m.Mood == "" ? "-" : m.Mood) };
     }
-    // the condensed letters of FM's own markers, smaller for a long one
-    private static void NameOf(Bx p, float x, float mid, float w, NowMan m, float size)
+    // The whole name where it can be read, then without the first names, then what follows a hyphen; "Bruno G." is never "G."
+    internal static string Leanest(string s, float w)
     {
-        string s = m.Says; float Need(string q, float z) => HomePlan.Slim(q, z) * 1.03f + 2; if (Need(s, size - 3) > w) s = MatchStage.Brief(s); if (Need(s, size - 3) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..]; float z = size; while (z > 8 && Need(s, z) > w) z -= 0.5f;
+        bool Fits(string q) => HomePlan.Slim(q, 10.5f) * 1.03f + 2 <= w;
+        if (Fits(s)) return s; string b = s.EndsWith('.') ? s : MatchStage.Brief(s); if (Fits(b)) return b;
+        if (s.EndsWith('.') && s.IndexOf(' ') is > 0 and var j) return s[..j]; return b.LastIndexOf('-') is > 0 and var i ? b[(i + 1)..] : b;
+    }
+    // the condensed letters of FM's own markers, smaller for a long one
+    private static void NameOf(Bx p, float x, float mid, float w, NowMan m, float size, string said = null)
+    {
+        string s = said ?? m.Says; float Need(string q, float z) => HomePlan.Slim(q, z) * 1.03f + 2; if (said == null && Need(s, size - 3) > w) s = MatchStage.Brief(s); if (said == null && Need(s, size - 3) > w && s.LastIndexOf('-') is > 0 and var i) s = s[(i + 1)..]; float z = size; while (z > 8 && Need(s, z) > w) z -= 0.5f;
         p.Add(new Bx { X = x, Y = R(mid - z * 0.68f), W = w, H = R(z * 1.4f), Text = s, Size = z, Ink = White, Bold = true, Narrow = true });
     }
     internal static uint Condition(double v) => v >= 88 ? Olr.Good : v >= 78 ? Scale.Attributes.At(5) : v >= 70 ? Scale.Attributes.At(4) : Scale.Attributes.At(2);
@@ -116,13 +123,16 @@ internal static partial class MatchGrid
     }
 
     // What stands beside FM's own group on top, in the same frame (matchbars.py): the pages FM shows only from Tactics
-    internal const float PagesW = 268;
-    internal static Bx Pages(float h)
+    // slim: on a 16:9 screen, where the score grows to the left with the minutes of stoppage time (0.47.1: "90:00 (+8)" began under "Opposition")
+    internal const float PagesW = 268, PagesSlim = 248;
+    internal static Bx Pages(float h, bool slim = false)
     {
-        var page = new Bx { W = PagesW, H = h }; var t = page.Add(new Bx { Key = "pages", W = PagesW, H = h, Fill = Olr.Well, FillA = 0.96f, Edge = Olr.Edge, Round = 7 }); float x = 0;
-        foreach (var (name, to, w) in new[] { ("Set Pieces", "SetPieces", 92f), ("Penalties", "Penalties", 82f), ("Opposition", "OppositionInstructions", 92f) })
+        float all = slim ? PagesSlim : PagesW, less = (PagesW - PagesSlim) / 3; if (!slim) less = 0;
+        var page = new Bx { W = all, H = h }; var t = page.Add(new Bx { Key = "pages", W = all, H = h, Fill = Olr.Well, FillA = 0.96f, Edge = Olr.Edge, Round = 7 }); float x = 0;
+        foreach (var (name, to, wide) in new[] { ("Set Pieces", "SetPieces", 92f), ("Penalties", "Penalties", 82f), ("Opposition", "OppositionInstructions", 92f) })
         {
-            var b = t.Add(new Bx { X = x, W = w, H = h - 2, Do = "page:" + to, Lit = true }); T(b, 0, h / 2 - 11, w, name, 14, White, false, 0); x += w; if (to != "OppositionInstructions") t.Add(new Bx { X = x - 1, W = 1.5f, H = h - 2, Fill = Olr.Lifted });
+            float w = wide - less;
+            var b = t.Add(new Bx { X = x, W = w, H = h - 2, Do = "page:" + to, Lit = true }); T(b, 0, h / 2 - (slim ? 10 : 11), w, name, slim ? 13 : 14, White, false, 0); x += w; if (to != "OppositionInstructions") t.Add(new Bx { X = x - 1, W = 1.5f, H = h - 2, Fill = Olr.Lifted });
         }
         return page;
     }

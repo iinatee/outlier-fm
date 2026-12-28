@@ -191,6 +191,12 @@ internal static class LastMatchPlan
     internal readonly record struct Tag(float X, float Y, string Text, bool Ends);      // Ends: the text ends at X
 
     internal const float TagH = 16f, TagSide = 11f;
+    // An area's one line: shots and xG, without the letters where they are wider than the area, then the shots alone (16:9). room 0: all of it
+    internal static string InCell(string lead, string shots, string xg, float room)
+    {
+        string all = lead + shots + (xg == "" ? "" : " \u00B7 " + xg); if (room <= 0f || xg == "" || Wide(all, 12f) <= room) return all;
+        string less = lead + shots + " \u00B7 " + xg.Replace(" xG", ""); return Wide(less, 12f) <= room ? less : lead + shots;
+    }
     internal static float Wide(string s, float size) => s.Length * size * 0.56f;
 
     // The names beside the goals, against their own dot: free of the lines, the other names and dots, and nearer to no other goal; the

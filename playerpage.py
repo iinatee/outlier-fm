@@ -138,7 +138,7 @@ def state(ctx):
     # (0.28 of it): "Distribution 16", the widest, needs 160 of the 185 there are now
     # its top and bottom names need 11 more than FM leaves them between figure and edge (0.15 cut the tail of "Defending"): they keep
     # their height (.olr-pf-radar, profile.uss) and the chart leaves room for it above and below
-    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, margin_top=10.0, margin_bottom=8.0)      # at 16:9 too since 0.47.0's run: "Defending" and "Attacking" were cut in half
+    ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, margin_top=16.0 if shape == '16:9' else 10.0, margin_bottom=8.0)      # at 16:9 too since 0.47.0's run: "Defending" and "Attacking" were cut in half
     for r in list(t.children(side)):
         if r not in (traits, under): _cut(t, r)
     # for and against, as the report has it: a heading each, in its colour and with its count (Nathan 23 Dec 17:12: "tidy it up";

@@ -1,0 +1,5 @@
+
+.olr-suits .spider-chart-label-name.spider-chart-label-name.spider-chart-label-name {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

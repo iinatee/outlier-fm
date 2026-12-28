@@ -127,7 +127,7 @@ internal static class RailFold
         {
             // one kind of page has one set of tabs, whoever it is about
             if (page != "" && Kind() is { } kind) page = kind;
-            if (!BarTabs.On && !TabLists.Stale && Room.Look(page, Over(), Time.realtimeSinceStartup) && _bars++ < 20) Out.Line($"railfold: the tabs of \"{page}\" need more room: step {Room.Step(page)}");
+            if (!BarTabs.On && !TabLists.Stale && Room.Look(page, Over(page), Time.realtimeSinceStartup) && _bars++ < 20) Out.Line($"railfold: the tabs of \"{page}\" need more room: step {Room.Step(page)}");
             int step = BarTabs.On ? 1 : Room.Step(page);
             if (step == _step) return;
             _step = step;
@@ -147,15 +147,20 @@ internal static class RailFold
     }
 
     // FM has put tabs under "More", or the last one ends past its row or under what stands at the bar's end
-    private static bool Over()
+    private static bool Over(string page)
     {
         _more ??= _bar.Q("MoreButton", (string)null);
         if (_more != null && Rail.Up(_more) && _more.layout.width > 1f && _more.resolvedStyle.visibility == Visibility.Visible) return true;
         _tabs ??= _bar.Q("SecondaryTabsList", (string)null); _end ??= _bar.Q("RightAlignedContainer", (string)null);
         if (_tabs == null || !Rail.Up(_tabs)) return false;
         float room = _tabs.worldBound.xMax; if (_end != null && _end.worldBound.x is > 0f and var x) room = Math.Min(room, x);
-        return room > 0f && Last(_tabs, 0) > room + 1f;
+        float last = room > 0f ? Last(_tabs, 0) : 0f;
+        // what it measured, once for a page: a cut tab with no line about it can then be explained from the log
+        if (last > 0f && page != _said && _saids < 60) { _said = page; _saids++; Out.Line($"railfold: \"{page}\": the last tab ends at {last:0}, its row at {_tabs.worldBound.xMax:0}, the bar's end begins at {_end?.worldBound.x ?? 0f:0}"); }
+        return last > room + 1f;
     }
+    private static string _said = ""; private static int _saids;
+    // The tabs' buttons lie some twelve elements down: a template, its switches and FM's list around each
     private static float Last(VisualElement e, int depth)
     {
         float at = float.MinValue;
@@ -163,7 +168,7 @@ internal static class RailFold
         {
             var c = e.hierarchy[i]; if (c.resolvedStyle.display == DisplayStyle.None) continue;
             if (c.ClassListContains("olr-nav-sub")) { if (c.worldBound is { width: > 1f } b) at = Math.Max(at, b.xMax); }
-            else if (depth < 8) at = Math.Max(at, Last(c, depth + 1));
+            else if (depth < 40) at = Math.Max(at, Last(c, depth + 1));
         }
         return at;
     }
