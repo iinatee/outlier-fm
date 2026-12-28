@@ -2,7 +2,7 @@
 
 Nathan's remit (18 Dec 2026, 23:03): "create the model in a 21:9 aspect ratio first, and then analyse and optimise the
 files for a separate 16:9 release." This is the analysis. The plan that carries it out is
-[superpowers/plans/2026-12-19-16x9-release.md](superpowers/plans/2026-12-19-16x9-release.md).
+[archive/plans/2026-12-19-16x9-release.md](archive/plans/2026-12-19-16x9-release.md).
 
 ## The two screens
 

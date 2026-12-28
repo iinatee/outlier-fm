@@ -976,7 +976,7 @@ screens didn't.
   10 graphs) no longer leaves two empty slots and full rows reach the page edge (they stopped 23 units short). Lists
   inside the tiles keep their own width.
 
-## 16:9 release (19-20 Dec 2026, [release-16x9.md](release-16x9.md), plan docs/superpowers/plans/2026-12-19-16x9-release.md; not yet checked in game)
+## 16:9 release (19-20 Dec 2026, [release-16x9.md](release-16x9.md), plan docs/archive/plans/2026-12-19-16x9-release.md; not yet checked in game)
 
 A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page is 1,680 units wide and card grids have
 20 columns instead of 27). The 21:9 build is unchanged by this work: all eight bundles hash as they did before it

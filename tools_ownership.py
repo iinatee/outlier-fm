@@ -1,7 +1,7 @@
-"""Double-ownership check (workflow.md section 7, gate G3).
+"""Double-ownership check (docs/archive/workflow.md section 7, gate G3).
 
 Lists the target of every selector (its last #id or class, plus the pseudo-state) in each owner's stylesheets and
-fails if two owners style the same target. Owners and their sheets come from docs/ownership.md (kept here as a table).
+fails if two owners style the same target. Owners and their sheets come from docs/archive/ownership.md (kept here as a table).
 Targets that only the owner's own olr- classes reach are fine by construction (different names per owner), but they
 are checked too. Usage: python tools_ownership.py [--list]. Exit code 1 on a clash.
 
