@@ -95,7 +95,7 @@ internal static class EditSearchOwn
     internal static void Drop()
     {
         _on = false;
-        Fm.Release(OrAsks); Fm.Release(NameAsks); Fm.Release(FirstAsk); _firstRule = default; _firstAnd = false; Or.Clear(); _names = _their = null;
+        Fm.Release(OrAsks); Fm.Release(NameAsks); ForgetFirst(); Or.Clear(); _names = _their = null;
         try { foreach (var r in Rows.Values) Undress(r); if (_title != null && _said != null && _title.text == _said) _title.text = _words; } catch { }
         Rows.Clear(); _title = null;
     }
@@ -312,6 +312,7 @@ internal static class EditSearchOwn
     {
         int n = _shown?.Length ?? 0;
         bool first = n > 0 && _shown[0] > 0, last = n > 0 && _shown[n - 1] < All - 1;
+        if (!first) ForgetFirst();
         if (!first && !last && Rows.Count == 0) return;
         if (first) AskFirst(_fms[_shown[0]]);
         var rows = _conditions.Query<VisualElement>((string)null, Row).ToList();
@@ -335,6 +336,9 @@ internal static class EditSearchOwn
             if (r.NoDown != down) { r.NoDown = down; Still(r.Down, down); }
         }
     }
+
+    // with nothing hidden before it the word can be changed: what FM said of it doesn't hold any more
+    private static void ForgetFirst() { if (FirstAsk.Count > 0) Fm.Release(FirstAsk); _firstRule = default; _firstAnd = false; }
 
     // What FM has before the first rule that shows. While "Where" stands there it can't be changed, so an answer holds until another rule is first
     private static void AskFirst(Il2CppSystem.Object rule)
