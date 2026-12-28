@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: A player's box on the Tactics pitch: no line through it, one colour, a sharper picture (NOT YET SEEN IN GAME)
+
+The owner on 0.49.0, with a picture of one player's box: "the white line cutting off dm/pcm and the black player box", "are there also too colours in there? can you make the player sharper".
+
+- **The white line** was the pitch's halfway line. Each row of the box has only its own background and is rounded to the screen's dots by itself; where the roles and the stars came out a dot apart, the pitch showed through. What the rows stand in now has the same dark, so no gap can show the pitch (`pitch._ground`; no element added).
+- **Two colours:** FM draws the stars on 6, 9, 18 and the name on black. Both are the same now, Outlier's darkest (`--olr-deep`), so the box follows the colour theme. That is FM's variable `--colours-speak-to-background-dark`, which a few dark parts elsewhere use too.
+- **The picture** already has one point for each dot of the screen (47 wide at 3440), and there is no room for a larger one: the rows of markers stand 77 units apart and one is 75 high. FM sharpens its small copies by their size, most up to 32 dots and none from 96 on. The copies on the pitches go through FM's own function once more, with the most it gives any picture (`PitchFaces`, `FaceSharp`; `[Views] SharpFaces = false` turns it off). No new hook; nothing but FM's own small copies is written to. The log says how many and how long: "pitchfaces: 11 pictures sharpened, ... ms each".
+- Combined, In Possession, Out of Possession and Both, in a match too, 21:9 and 16:9.
+
 ## 28 Dec 2026: "None Selected" in a faded grey (NOT YET SEEN IN GAME)
 
 The owner on 0.49.0: "The 'none selected' yellow on tactics should be changed to a faded grey, as used in other places."
