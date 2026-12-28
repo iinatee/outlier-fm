@@ -23,6 +23,10 @@ internal static class MatchOutRule
     // Breaking News has a bar of its own kind: neither the match's nor the breaks' is ever there to be measured (every opening over it on 27 Dec 2026)
     internal static bool Barless(string page) => page == "PostMatchNewsPanel";
 
+    // Messages after Breaking News is where the game goes on, not a page over it: the match is over, and it has the bar and the side list (0.48.2, 28 Dec 2026: a second
+    // heading "MESSAGES ... Close" over it)
+    internal static bool GoesOn(string page, bool match, bool news) => !match && news && page == "PortalMessagesTool";
+
     // layer: the one of FM's the page stands in. The match's own pages have their way on in the bar, and so have FM's set-up pages with a pitch
     internal static bool Needs(string layer, string page, bool match, bool around) =>
         (match || around) && layer == "ReportBody" && !string.IsNullOrEmpty(page) && Button(page) == "" && !Flows(page) && !page.StartsWith("OnThePitch", StringComparison.Ordinal);

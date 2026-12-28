@@ -32,6 +32,7 @@ internal static class MatchOut
     private static readonly List<VisualElement> Around = new();                                                       // the screens around a match FM has open
 
     internal static bool Up => _p != null;
+    private static bool News => Around.Exists(e => MatchOutRule.Barless(e.name) && e.areAncestorsAndSelfDisplayed);
     private static void Note(string s) { if (_notes++ < 80) Out.Line($"{Part}: {s}"); }
 
     public static void Opened(VisualElement panel)
@@ -43,6 +44,7 @@ internal static class MatchOut
         try
         {
             Around.RemoveAll(e => e.panel == null); bool around = Around.Exists(e => e.areAncestorsAndSelfDisplayed); if (!MatchMode.Live && !around || !MatchOutRule.Needs(Layer(panel), name, MatchMode.Live, around) || panel.TryCast<Panel>() is not { } fm) return;
+            if (MatchOutRule.GoesOn(name, MatchMode.Live, News)) { End(); Note($"{name} after the match's news: the game goes on, no line"); return; }
             Watch(now); string from = MatchOutRule.From(_p != null, _p?.From ?? "", MatchMode.Live ? _tool : "", _toolOf?.panel != null, now - _toolGone); End();
             _p = new Page { Panel = fm, Name = name, From = from, At = now, Title = MatchOutRule.Called(name, Said(fm)) }; MatchNow.Lies(panel);
             Note($"{name} opened over {(MatchMode.Live ? "the match" : "a screen around it")}{(from == "" ? "" : $", from {from}")}: \"{_p.Title}\"");
@@ -87,7 +89,7 @@ internal static class MatchOut
         float gap = MatchLift.Gap(p.Panel, out bool cut);
         // around a match our own bar isn't there: how far FM's leaves room over its pages is measured as for our pages at the breaks and the talk
         if (float.IsNaN(gap) && p.Panel.panel.visualTree is { } root && (root.Q("ContinuePanel", (string)null) ?? root.Q("BindingRoot_TeamTalkHeaderPanel", (string)null)) is { } bar) gap = MatchLift.Above(p.Panel, bar, out _);
-        bool none = !MatchMode.Live && Around.Exists(e => MatchOutRule.Barless(e.name) && e.areAncestorsAndSelfDisplayed);
+        bool none = !MatchMode.Live && News;
         var (high, inside) = MatchOutRule.Room(gap, cut, now - p.At, none); if (high <= 0 || p.Host != null && Math.Abs(high - p.H) < 0.5f && Math.Abs(at.width - p.W) < 0.5f) return;
         if (p.Host == null) { Mount(p); p.Inside = inside; Note($"{p.Name}: {(inside ? $"no room over it ({(float.IsNaN(gap) ? "no bar measured" : $"{gap:0}")}{(cut ? ", cut off" : "")}): it has the line at its top" : $"the line stands in the {gap:0} over it")}, {at.width:0} wide"); }
         p.W = at.width; p.H = high; var s = p.Host.style; s.left = 0; s.top = p.Inside ? 0 : -high; s.width = at.width; s.height = high; if (p.Inside && !p.Gave) { p.Gave = true; p.Pad = p.Panel.style.paddingTop; p.Panel.style.paddingTop = high; }
