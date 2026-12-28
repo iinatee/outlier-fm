@@ -10,6 +10,8 @@ My dark, data-first skin for Football Manager 27.
 I'm making Outlier for my own game. It restyles FM's screens, rearranges their layouts and adds data views
 of its own. I want the interface to stay quiet, with colour kept for the data that stands out.
 
+**[More pictures on the website](https://iinatee.github.io/outlier-fm/)**, at 21:9 and 16:9.
+
 ## Download
 
 1. **[Download Outlier](https://github.com/iinatee/outlier-fm/releases/latest/download/Outlier.exe)** (`Outlier.exe`, about 5 MB).
