@@ -2,6 +2,16 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Staff offers: what the run of 0.48.1 showed (NOT YET SEEN IN GAME)
+
+The page came up, also after 20 s away, and Change opened the contract.
+
+- **Withdraw** seemed to do nothing: the pictures were taken 4 to 5 s after each press, and "Confirm" stands for 4. Nothing changed but the log, which now says when a button asks for its second press ("fmbutton: Withdraw asks for a second press"). Still to be seen in the game.
+- **Hover icon in an offer's row:** the card of someone without a club came only after 2 s, because it waited for a club FM never names (`StaffCard`).
+- **"Coaches (General, Goalkeeping,..."** is "Coaches" in the list, whole at the right.
+- **Under 18s Coach** keeps a row of its own: FM's name for the coaches' places doesn't include it, so whether it takes one isn't known. The panel says that FM lists no places and no staff for the job. The log now has the jobs of the staff counted in each group, which will tell.
+- FM lists an empty row for every free place; those no longer stand under Current Staff.
+
 ## 28 Dec 2026: Latest scores and the box before a match (NOT YET SEEN IN GAME)
 
 - **A match that hasn't kicked off stood in Latest scores as 0 - 0** (Aston Villa v Sunderland, 17:30, during a match at 15:00). FM gives it that result. It shows its kick-off time now, in a softer colour, until FM says it has begun: `NowRule.ToCome`, FM's `IsFutureMatch` without `HasFinalResult`, as FM's own row tells it. On the match page and at half time; the full-time results went by the same rule already.
@@ -35,7 +45,7 @@ The owner asked for an overhaul of the player interactions and of the agent's wi
 The owner, 28 Dec 2026 04:31: "Redesign this page. Staff should be grouped by department and allow you to see if you have enough/too many offers out." Built as drawn (screens/staff-offers/v1). Staff > Staff Recruitment, the offers; 21:9 and 16:9 (`PageScale`). `[Views] StaffOffers = false` gives FM's page.
 
 - Coaching, Recruitment and Medical side by side, FM's own three groups (`Staff...SubGroup.StaffSubGroupJobsData`). Each job has its staff, offers, places and what it comes to if all sign: "2 too many", "1 short", "Enough" or "Full". A mark a place under it. The offers stand under their job, with FM's Change and Withdraw.
-- FM has one number of places for all coaches, so assistant, goalkeeping and fitness coaches count together (`StaffOffersRule.Group`). A job in none of FM's groups gets a row without places or verdict. Someone with an offer whom FM counts among the staff already is counted once. An offer that was turned down or withdrawn takes no place.
+- FM counts general, goalkeeping and fitness coaches together and says so in the name ("Coaches (General, Goalkeeping, Fitness)", shown as "Coaches"); an offer goes there if FM's name has its kind, or if one of the staff counted there has the job (`StaffOffersRule.Group`). A job in none of FM's groups gets a row without places or verdict. Someone with an offer whom FM counts among the staff already is counted once. An offer that was turned down or withdrawn takes no place.
 - At the right the chosen offer, and who has that job now with wage and contract. Shown first: one that needs an answer, then one of a job with too many.
 - At the foot other clubs' offers for our staff, with what the job comes to if they leave. Accept acts on the first press, Reject and Withdraw ask twice, and no answer greys out another offer (as in transfer offers). The answer stands in place of its button at once, and the row keeps its place: FM may say nothing of it until the next Continue. A press while the offers are read is held (`HeldPress`). `FmButton` now asks the page's own `AnswerDesk` for all this; Transfer Offers has one too and works as before.
 - Wages left if all sign: FM's own sum of the offers where it gives one, else theirs added up; nothing where a wage isn't known.

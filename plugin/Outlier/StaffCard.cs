@@ -44,7 +44,7 @@ internal static class StaffCard
         Text("CoachingBadges.CoachingQualificationBadgeString", s => f.Badge = s); Text("Personality", s => f.Personality = s); Text("MediaHandling", s => f.Media = s);
         Text("PreferredFormationString", s => f.Formation = s); Text("MostLikelyTacticalStyle", s => f.Style = s);
         a.List(p, "TendenciesTendsTo", rows => { f.Tends.Clear(); foreach (var r in rows) a.Text(r, "DisplayString", s => { if (s != "" && !f.Tends.Contains(s)) f.Tends.Add(s); }); }, most: 6);
-        if (elsewhere) a.Named(p, "Club", f.Club, 1);
+        if (elsewhere) a.Named(p, "Club", f.Club, 1, false);          // not waited for: FM never answers for one without a club (0.48.1: the card came after 2 s)
         else if (ClubOurs.Club != null) a.Named(Fm.Rewrap(ClubOurs.Club), "", f.Club, 1);
         a.Ask(p, "JobType", v => { if (v.Get() != null) o.Job ??= Fm.Rewrap(v); });
         foreach (string kind in new[] { "Managerial", "Coaching", "Scouting", "Medical" }) a.List(p, $"StaffRoles.{kind}StaffRoles", rows =>
