@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using static Outlier.Sheet;
 
@@ -26,7 +27,10 @@ internal sealed class PressGame
     public object Row;                           // FM's value for the match
     public Named Result = new();                 // the score as FM links it to its match
     public readonly List<PressEvent> HomeBy = new(), AwayBy = new();
-    public bool Played => !double.IsNaN(HomeN) && !double.IsNaN(AwayN) && HomeN >= 0 && AwayN >= 0;
+    public bool Final; public bool? Ahead;       // FM: it has its result; it is still to come (for the log: no run has seen yet what these rows say to it)
+    // FM gives a match that hasn't kicked off a score of 0 - 0 (0.48.0, 28 Dec: Aston Villa against Sunderland at 17:30, on the page after a match at 15:00). One that
+    // is over has its result, and its score links to it; goals alone say that it has begun
+    public bool Played => HomeN >= 0 && AwayN >= 0 && (Final || HomeN + AwayN > 0 || Result.Raw?.IndexOf('\x02') >= 0);
 }
 
 internal sealed class PressFacts
@@ -100,15 +104,19 @@ internal static class PressRule
     internal static string Doubt(PressFacts f)
     {
         int open = f.Games.Count(g => g.Played && g.Result.Raw != "" && g.Result.Raw?.IndexOf('\x02') < 0); if (open > 0) return $"{open} of {f.Games.Count} matches of the day without a link to them";
+        // no later than yours, and no result: FM hasn't got to it yet
+        var mine = f.Games.Find(g => Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team)); int late = f.Games.Count(g => g != mine && !g.Played && Clock(g.Time) is { } at && Clock(mine?.Time) is { } ours && at <= ours); if (late > 0) return $"{late} matches from no later than yours without a result";
         int Goals(PressGame g) => g.HomeBy.Concat(g.AwayBy).Count(e => e.Who != "" && e.Kind >= 0 && LastMatchPlan.Ended(e.Kind));
         int more = f.Games.Count(g => g.Played && Goals(g) > g.HomeN + g.AwayN); if (more > 0) return $"{more} matches with more scorers than goals";
-        var own = f.Games.Find(g => Same(g.Home, f.Home.Team) && Same(g.Away, f.Away.Team)); return own is { Played: true } && Figures(f.Score) is { } s && (s.A != own.HomeN || s.B != own.AwayN) ? $"the match is {f.Score}, among the results {own.HomeN:0} - {own.AwayN:0}" : "";
+        var own = mine; return own is { Played: true } && Figures(f.Score) is { } s && (s.A != own.HomeN || s.B != own.AwayN) ? $"the match is {f.Score}, among the results {own.HomeN:0} - {own.AwayN:0}" : "";
     }
+
+    private static TimeSpan? Clock(string s) => DateTime.TryParse(s, Inv, DateTimeStyles.NoCurrentDateDefault, out var t) ? t.TimeOfDay : null;
 
     // All that is on the page and can change when it is read again
     internal static string Says(PressFacts f) => string.Join("\n", new[] { f.Home.Team.Name, f.Away.Team.Name, f.Score, f.Pens, f.Day, f.Comp.Name, f.Lead.S.Title, f.Lead.Body, f.Next == null ? "" : $"{f.Next.Day} {f.Next.One?.Name} {f.Next.Two?.Name}" }
         .Concat(f.Stories.Select(s => $"{s.S.Title} {s.One} {s.Two}")).Concat(f.Games.Select(Line)).Concat(f.Table.Select(r => $"{r.Pos} {r.Team.Name} {r.Played} {r.Diff} {r.Points}")).Concat(f.Players.SelectMany(l => l.Rows.Select(q => $"{l.Title} {q.Who.Name} {q.Value}"))));
-    private static string Line(PressGame g) => $"{g.Home.Name} {g.HomeN} {g.AwayN} {g.Away.Name} {g.Agg} {g.Result.Raw?.IndexOf('\x02') >= 0} {string.Join(",", g.HomeBy.Concat(g.AwayBy).Select(e => $"{e.Who} {e.When} {e.Kind}"))}";
+    private static string Line(PressGame g) => $"{g.Home.Name} {(g.Played ? $"{g.HomeN} {g.AwayN}" : g.Time)} {g.Away.Name} {g.Agg} {g.Result.Raw?.IndexOf('\x02') >= 0} {string.Join(",", g.HomeBy.Concat(g.AwayBy).Select(e => $"{e.Who} {e.When} {e.Kind}"))}";
     // For the log
     internal static string Changed(PressFacts was, PressFacts now) => $"score {was.Score} {(was.Score == now.Score ? "as before" : "is now " + now.Score)}, {now.Games.Count(g => !was.Games.Exists(q => Line(q) == Line(g)))} of {now.Games.Count} matches changed, table {(now.Table.Select(r => r.Points).SequenceEqual(was.Table.Select(r => r.Points)) ? "as before" : "changed")}";
 

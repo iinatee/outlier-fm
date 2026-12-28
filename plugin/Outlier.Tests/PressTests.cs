@@ -72,6 +72,21 @@ public class PressTests
         var g = Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026"); Assert.NotEqual(PressRule.Says(f), PressRule.Says(g)); Assert.Equal(PressRule.Says(g), PressRule.Says(Newcastle("Newcastle", "Arsenal", "0 - 3", "21/11/2026")));
     }
 
+    // The run of 0.48.0: Aston Villa against Sunderland at 17:30 stood as 0 - 0 on the page after a match at 15:00, and as "D 0 - 0" for both in the table
+    [Fact]
+    public void AMatchStillToComeHasItsKickOffAndNoScore()
+    {
+        var f = Newcastle("Newcastle", "Arsenal", "1 - 2", "21/11/2026"); f.Settled = true; (f.Games[0].HomeN, f.Games[0].AwayN, f.Games[0].Time) = (1, 2, "15:00");
+        var g = new PressGame { Home = T("Aston Villa"), Away = T("Sunderland"), HomeN = 0, AwayN = 0, Time = "17:30" }; g.Result.Raw = "0 - 0"; f.Games.Add(g); int i = 0; foreach (string t in new[] { "Arsenal", "Aston Villa", "Sunderland", "Newcastle" }) f.Table.Add(new CompRow { Pos = ++i, Team = T(t), Played = "11", Points = "20" });
+        Assert.False(g.Played); Assert.Null(PressRule.Today(f, g.Home)); Assert.Null(PressRule.Today(f, g.Away)); Assert.Equal("", PressRule.Doubt(f));
+        var p = PressPlan.Build(f, 2258, 884); Assert.Contains("17:30", Words(p, "games")); Assert.DoesNotContain("0 - 0", Words(p, "games")); Assert.DoesNotContain("0 - 0", Words(p, "table")); Assert.DoesNotContain("game:1", All(p).Select(b => b.Do));
+        // one that began with yours has no result yet: read again
+        g.Time = "15:00"; Assert.Contains("without a result", PressRule.Doubt(f)); g.Time = "17:30";
+        // a goalless draw that is over is one, told by either of the two; a goal says it has begun
+        string was = PressRule.Says(f); g.Final = true; Assert.True(g.Played); Assert.NotEqual(was, PressRule.Says(f)); Assert.Equal((0, 0), (PressRule.Today(f, g.Home).Value.Own, PressRule.Today(f, g.Home).Value.Their)); Assert.Contains("0 - 0", Words(PressPlan.Build(f, 2258, 884), "games"));
+        g.Final = false; g.Result.Raw = "\x02" + "0 - 0"; Assert.True(g.Played); g.Result.Raw = "0 - 1"; g.AwayN = 1; Assert.True(g.Played);
+    }
+
     [Fact]
     public void EveryPressOfFmsPageIsThere()
     {
