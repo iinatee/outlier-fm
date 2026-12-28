@@ -32,6 +32,18 @@ public class SideSizeRuleTests
         r.Again(); Assert.True(r.Look(true, 1680f, now + 1f) > 1f);         // picked again
     }
 
+    // A save loads: one frame takes seconds, and the width is read before anything was laid out for the new size (28 Dec 2026: 1,847 became 2,031 at every load)
+    [Fact]
+    public void TheOldWidthIsntAskedForTwiceWhileWhatWasAskedForStands()
+    {
+        var r = new SideSizeRule(); float k = r.Look(true, 1680f, 1f); Assert.True(k > 1f);
+        Assert.Equal(0f, r.Look(true, 1680f, 9f, true)); for (int i = 1; i < 25; i++) Assert.Equal(0f, r.Look(true, 1680f, 9f + i * 0.02f, true));
+        Assert.False(r.Failed); Assert.Equal(0f, r.Look(true, 1680f * k, 10f, true)); Assert.False(r.Failed);
+        Assert.True(r.Look(true, 1680f, 11f) > 1f);                         // FM has set its own size again
+        r = new SideSizeRule(); r.Look(true, 1680f, 1f); Assert.True(r.Look(true, 1750f, 2f, true) > 1f);      // laid out, and still short
+        r = new SideSizeRule(); r.Look(true, 1680f, 1f); for (int i = 0; i < 60; i++) Assert.Equal(0f, r.Look(true, 1680f, 2f + i * 0.1f, true)); Assert.True(r.Failed);     // it doesn't help: a strip
+    }
+
     [Fact]
     public void AStripWhenItDoesntHelpOrWouldBeTooSmall()
     {

@@ -236,16 +236,16 @@ def test_around_the_world_strip_at_16x9_ends_on_a_whole_card():
     assert R.ATW_SITE_FIXTURE_WIDTH_169 >= R.ATW_FIXTURE_WIDTH
 
 
-def test_a_page_whose_row_grows_isnt_pushed_to_the_left_afterwards():
-    """28 Dec 2026, Staff > Overview at 16:9 beside the whole side list: FM's own code for that stopped halfway, the boxes lay over each other"""
+def test_a_tile_that_may_grow_sideways_keeps_its_height():
+    """28 Dec 2026, Staff > Overview at 16:9 beside the whole side list: 0 by 0 is FM's "as large as it is", 100 by 0 made the height's most less than
+    the tile has. FM's code that hands out free rows then laid the boxes over each other"""
     import types, patches as P
-    tile = lambda x, y, w, h, most: {'m_location': dict(x=x, y=y, width=w, height=h), 'm_maxSize': dict(x=most, y=0)}
+    tile = lambda x, y, w, h, most: {'m_location': dict(x=x, y=y, width=w, height=h), 'm_maxSize': dict(x=most[0], y=most[1])}
     class Layout:
-        def __init__(self, mode, row): self.tt = {'m_gridBreakpoint': 3, 'm_layoutMode': mode, 'm_gridComponents': [tile(0, 0, 20, 7, 100)] + [tile(x, 7, 4, 2, 4) for x in range(0, row, 4)]}; self.saved = False
+        def __init__(self, row): self.tt = {'m_gridBreakpoint': 3, 'm_gridComponents': [tile(0, 0, 20, 7, (100, 100))] + [tile(i * 4, 7, 4, 2, m) for i, m in enumerate(row)]}; self.saved = False
         def read_typetree(self): return copy.deepcopy(self.tt)
         def save_typetree(self, tt): self.tt, self.saved = tt, True
-    whole, top, short = Layout(2, 20), Layout(0, 20), Layout(2, 12)
-    P.tile_rows_grow(types.SimpleNamespace(objs={'AComposition': whole, 'BComposition': top, 'CComposition': short}))
-    assert whole.tt['m_layoutMode'] == P.AS_PLACED == 4 and all(g['m_maxSize']['x'] == 100 for g in whole.tt['m_gridComponents'])
-    assert top.tt['m_layoutMode'] == 0 and top.saved                    # what FM closes up to the top stays so
-    assert short.tt['m_layoutMode'] == 2 and not short.saved            # a row with gaps is FM's
+    whole, short = Layout([(0, 0), (4, 2), (4, 2), (4, 2), (4, 4)]), Layout([(0, 0), (0, 0), (0, 0)])
+    P.tile_rows_grow(types.SimpleNamespace(objs={'AComposition': whole, 'BComposition': short}))
+    assert [tuple(g['m_maxSize'].values()) for g in whole.tt['m_gridComponents']] == [(100, 100), (100, 2), (100, 2), (100, 2), (100, 2), (100, 4)]
+    assert not short.saved                          # a row with gaps is FM's

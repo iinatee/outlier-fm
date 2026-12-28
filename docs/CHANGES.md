@@ -2,17 +2,20 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 28 Dec 2026: A player's card in a match opens on the match (NOT YET SEEN IN GAME)
+## 28 Dec 2026: A player's card in a match opens on the match
+
+Seen in the game in 16:9 at 20:20. The squad table in the next match isn't yet.
 
 - The owner asked that it doesn't begin with the comparison of his season. It did for the first 15 minutes, and for whoever came on for his first 15. It opens on this match from kick-off now (`MatchStage.OnSeason`), for everybody who plays or has played. Season is one press away and holds until another card is opened.
 - A substitute who hasn't played still shows his season, since he has nothing else. When he comes on with his card open, it turns to the match.
 - What is chosen on the match page is kept for the next match, so a squad table left on "Season" opened on it again. It goes back to "Key statistics" now (`GridState.Begins`); the other tables stay chosen.
 
-## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (NOT YET SEEN IN GAME)
+## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (the first two NOT YET SEEN IN GAME)
 
-The run at 18:42 went through every new screen without a crash. These were wrong.
+The run at 18:42 went through every new screen without a crash. These were wrong. Seen right at 20:06 to 20:28: all but the first two.
 
-- **Staff > Overview**, with the side list expanded: the boxes lay over each other. FM pushes this page's boxes to the left once they are placed, and its own code for that stopped halfway on 11 rows. The boxes grow to fill their rows, so there is nothing to push: they stay as placed (`tile_rows_grow`; the same for the youth candidates in their smaller layout).
+- **Staff > Overview**, with the side list expanded: the boxes lay over each other. FM writes "as high as it is" as 0 by 0. Where Outlier let a box grow sideways it left the height at 0, less than the box has, and FM's code for sharing out free rows goes wrong on that when there are two. The height is said now, on every layout where a box was given room this way (`_wider` in `patches.py`). A first mend (which way FM closes gaps) changed nothing and is out again.
+- **The side list expanded, 16:9**: everything was made smaller twice when a save was loaded, so all of it was about a tenth too small until the setting was changed. The width was read again before FM had laid anything out. While the size that was asked for stands, the old width isn't acted on (`SideSizeRule`).
 - **A player's hover card**: the name stood at the upper edge of the banner. The mark of a loan took all the free height, also when there was no loan (`overview.py`).
 - **Hidden attributes without the in-game editor**: the attributes in sight that prove the reading is right were read from the wrong places, one right of nine. The places are now those that match a well-known player's numbers in FM's editor (`PlayerMemory.InSight`). The log says how many are the same.
 - **Edit Search**: the first condition said "And" in place of "Where". The switch's state was asked for in a way FM never fills.

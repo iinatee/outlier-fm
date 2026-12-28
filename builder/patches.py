@@ -41,18 +41,20 @@ def _compositions(ctx, breakpoints=(2, 3)):
             yield n, o, tt
 
 
-PUSHED, AS_PLACED = (1, 2, 3), 4         # GridLayout.CompactMode: to the bottom, the left, the right; None. 0, to the top, is what nearly all have
+def _wider(g):
+    """The tile may grow sideways and keeps its height. A most of 0 by 0 is FM's way to say "as large as it is" (GridComponentPlacementInfo.get_MaxSize).
+    With only the width lifted the height's most was 0, less than the tile has, and FM's code that hands out free rows (Graph.Inflate) goes wrong on
+    that when there are two: Staff > Overview at 16:9 beside the whole side list (28 Dec 2026, 11 rows) had its boxes over each other"""
+    if g['m_maxSize']['x'] == g['m_maxSize']['y'] == 0: g['m_maxSize']['y'] = g['m_location']['height']
+    g['m_maxSize']['x'] = 100
 
 
 @patch(TILE_LAYOUTS, 'Tiles: rows beside a full-width block fill the width')
 def tile_rows_grow(ctx):
     """Where a layout has a block that already stretches to the full width and a row of fixed-size tiles that is as wide as
     the layout, those tiles may grow sideways too, so the row fills a wide screen instead of stopping about three-quarters
-    of the way across (Club overview, Recruitment, Staff, Youth Setup, Medical Centre and others).
-    A few of these layouts are ones FM pushes to the left once everything is placed. With tiles that grow there are no gaps to close, and
-    FM's own code for it can lose its way: Staff > Overview at 16:9 beside the whole side list (28 Dec 2026, 11 rows in place of 10) ended in
-    an error halfway, with the boxes over each other. They are left as placed, as FM has it for Youth Setup and a club's page."""
-    layouts = tiles = still = 0
+    of the way across (Club overview, Recruitment, Staff, Youth Setup, Medical Centre and others)."""
+    layouts = tiles = 0
     for n, o, tt in _compositions(ctx):
         gcs = tt['m_gridComponents']
         if not any(g['m_maxSize']['x'] >= 100 for g in gcs): continue
@@ -63,10 +65,9 @@ def tile_rows_grow(ctx):
         hit = [gs for gs in rows.values() if len(gs) >= 2 and sum(g['m_location']['width'] for g in gs) >= full]
         if not hit: continue
         for gs in hit:
-            for g in gs: g['m_maxSize']['x'] = 100; tiles += 1
-        if tt['m_layoutMode'] in PUSHED: tt['m_layoutMode'] = AS_PLACED; still += 1
+            for g in gs: _wider(g); tiles += 1
         o.save_typetree(tt); layouts += 1
-    return f'{layouts} layouts, {tiles} tiles, {still} no longer pushed to the left' if layouts else None
+    return f'{layouts} layouts, {tiles} tiles' if layouts else None
 
 
 @patch(GAMEWORLD, 'Header: every bookmark in the bar')
@@ -209,7 +210,9 @@ def tile_bottom_rows_spread(ctx):
         for i, g in enumerate(gs):
             w = full - x if i == len(gs) - 1 else round(g['m_location']['width'] * full / total)
             g['m_location']['x'], g['m_location']['width'] = x, w
-            g['m_maxSize']['x'] = 100; x += w
+            if len(gcs) > len(gs): _wider(g)
+            else: g['m_maxSize']['x'] = 100              # a bar of its own has no free rows
+            x += w
         o.save_typetree(tt); done += 1
     return f'{done} layouts' if done else None
 
