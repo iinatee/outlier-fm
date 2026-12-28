@@ -24,6 +24,21 @@ The runner on 0.48.0: Last match read 2 - 1 with Arsenal at the left, its pop-up
 - The home side stands first everywhere on Home, as FM writes a match: badges, colours, form and score of the last and the next match (Matchday and Front page), the row of fixtures, the calendar, the week and every tooltip (`HomePlan.Sides`, `DayRule.Score`). For a match away your club is at the right.
 - **A match that hasn't kicked off:** Home gives a score only with FM's `HasFinalResult`, so FM's 0 - 0 can't show there. Today's results in the Continue pop-up went by `HasResult`, which FM may give such a match too; they need the final result or a goal now (`DayRule.Began`).
 
+## 28 Dec 2026: Finances: the headings stand over their figures in every period (NOT YET SEEN IN GAME)
+
+From the 21:9 look at 0.48.2: except on Month, "Total" and "Share" stood left of their figures.
+
+- **Cause:** where there is no period before to compare with, the hidden heading "Change" kept its 56, and the rows gave that to the name.
+- Headings and rows take their columns from one place (`FinanceRule.Heads`, `Figures`), at 16:9 as well. No column moves from one period to the next.
+- Way back: this commit alone. Tests: `FinanceRuleTests.cs`.
+
+## 28 Dec 2026: 16:9: Finances: names and totals in the tables no longer on top of each other (NOT YET SEEN IN GAME)
+
+From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,514,816", "Change" cut at "Ch".
+
+- **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
+- Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
+- Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
@@ -76,7 +91,7 @@ Two points of the playtest of 0.48.2 (`runs/2026-12-28-playtest`).
 - What is about the club's own money (`RecruitRule.Money`: budgets, wages left, what is left after a deal, the budget in Quality and Price) has FM's two places as well: £9.17M, not £9.2M. Values and wages in the lists keep one place, cut. `BudgetRule` writes every amount as FM does, so £110K and £22.5K more are £132K, as FM will say it.
 - Targets, Deal Assessment: Price said "Value not known" of a player whom the list beside it called "Not for Sale". It says FM's own word now, "Not for sale", and so does Transfer Offers.
 
-## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (SEEN IN GAME in 0.48.2)
 
 Found in the playtest of 0.48.2: with the ring on Season the table beside it was still on this month (£805,833 of gate receipts beside £330.52M); "Other" stood twice in the key of the expenditure ring (7% and 27%); the bank balance was £339M on Home and £338M in Finances, the transfer budget £152M and £151M.
 
@@ -85,7 +100,7 @@ Found in the playtest of 0.48.2: with the ring on Season the table beside it was
 - **Money:** FM cuts its short amounts and never rounds (45 of 45 in our logs), Outlier rounded. Every short amount of ours now goes through `MoneyRule.cs`: up to two places, none from 100K and 100M on, cut.
 - Off: `[Views] Finances = false` (the page as FM has it). Way back: this commit for Finances; ab429f34 and this one for the amounts. Tests: `FinanceRuleTests.cs`, `MoneyRuleTests.cs`.
 
-## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (SEEN IN GAME in 0.48.2)
 
 Found in the playtest of 0.48.2 on Manchester United's page: "Not for Sale156M" for In, "Not for Sale50.3M" for Out and "Not for S..." in place of all six fees.
 

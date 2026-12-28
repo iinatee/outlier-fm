@@ -1049,10 +1049,7 @@ internal static class Finance
         st.Inside = inside;
         var c = st.Cols = FinanceRule.Lay(inside);
         st.Head.Clear();
-        if (!c.Stacked) TableCell(st.Head, c.Name, st.Kind == "income" ? "Breakdown" : "Item", 12, Mute, c.Pad, true);
-        TableCell(st.Head, c.Total, "Total", 12, Mute, c.Pad, true);
-        TableCell(st.Head, c.Share, "Share", 12, Mute, c.Pad, true);
-        if (st.Since != "" || !st.Built) TableCell(st.Head, c.Change, "Change", 12, Mute, c.Pad, true);
+        foreach (var (text, wide) in FinanceRule.Heads(c, st.Kind == "income" ? "Breakdown" : "Item", st.Since != "" || !st.Built)) TableCell(st.Head, wide, text, 12, Mute, c.Pad, true);
         return other;
     }
 
@@ -1085,32 +1082,33 @@ internal static class Finance
 
     private static void TableLine(VisualElement sheet, int i, FinanceRule.Row r, FinanceRule.Columns c, bool since)
     {
-        VisualElement line;
+        var whole = c.Stacked ? new VisualElement() : Row(sheet);
+        whole.style.height = c.High; whole.style.flexShrink = 0;
+        if (i % 2 == 1) whole.style.backgroundColor = Hex(Olr.Tile);
+        var line = whole;
         if (c.Stacked)
         {
-            var both = new VisualElement();
-            both.style.height = c.High; both.style.flexShrink = 0; both.style.justifyContent = Justify.Center;
-            if (i % 2 == 1) both.style.backgroundColor = Hex(Olr.Tile);
-            sheet.Add(both);
-            TableCell(both, c.Name, r.Name, FinanceRule.Fit(r.Name, c.Name - c.Pad, c.NameSize), Text, c.Pad);
-            line = Row(both);
-        }
-        else
-        {
-            line = Row(sheet);
-            line.style.height = c.High; line.style.flexShrink = 0;
-            if (i % 2 == 1) line.style.backgroundColor = Hex(Olr.Tile);
-            TableCell(line, c.Name, r.Name, FinanceRule.Fit(r.Name, c.Name - c.Pad, c.NameSize), Text, c.Pad);
+            whole.style.justifyContent = Justify.Center;
+            sheet.Add(whole);
+            TableCell(whole, c.Name, r.Name, FinanceRule.Fit(r.Name, c.Name - c.Pad, c.NameSize), Text, c.Pad);
+            line = Row(whole);
         }
         line.style.alignItems = Align.Center;
         var ink = c.Stacked ? Hex(Olr.Second) : Text;
-        string total = c.Stacked ? r.Short : r.Total, share = FinanceRule.Percent(r.Share), change = FinanceRule.Percent(r.Change);
-        TableCell(line, c.Total, total, FinanceRule.Fit(total, c.Total - c.Pad, c.Size), ink, c.Pad);
-        TableCell(line, c.Share, share, FinanceRule.Fit(share, c.Share - c.Pad, c.Size), ink, c.Pad);
-        if (!since) return;
-        int way = FinanceRule.Way(r.Change);
+        var cells = FinanceRule.Figures(c, r, since);
+        for (int k = 0; k < cells.Count; k++)
+        {
+            var (text, wide) = cells[k]; float pad = c.Pad;
+            if (since && k == cells.Count - 1) { Arrow(line, FinanceRule.Way(r.Change), c.Arrow); wide -= c.Arrow; pad = 2; }
+            TableCell(line, wide, text, FinanceRule.Fit(text, wide - pad, c.Size), ink, pad);
+        }
+    }
+
+    // More of the whole than before, or less; nothing where it is the same
+    private static void Arrow(VisualElement line, int way, float wide)
+    {
         var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
-        arrow.style.width = c.Arrow; arrow.style.height = 14; arrow.style.flexShrink = 0;
+        arrow.style.width = wide; arrow.style.height = 14; arrow.style.flexShrink = 0;
         line.Add(arrow);
         if (way != 0) Paint(arrow, (p, box) =>
         {
@@ -1118,7 +1116,6 @@ internal static class Finance
             p.strokeColor = way > 0 ? Hex(Olr.Good) : Hex(Olr.Bad); p.lineWidth = 1.6f; p.BeginPath();
             p.MoveTo(new Vector2(x - 4, y + 2 * way)); p.LineTo(new Vector2(x, y - 2 * way)); p.LineTo(new Vector2(x + 4, y + 2 * way)); p.Stroke();
         }, Keep);
-        TableCell(line, c.Change - c.Arrow, change, FinanceRule.Fit(change, c.Change - c.Arrow - 2, c.Size), ink, 2);
     }
 
     private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
