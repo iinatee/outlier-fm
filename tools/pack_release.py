@@ -19,6 +19,7 @@ Install
 1. Extract this whole zip into a folder. Don't run the installer from inside the zip.
 2. Close Football Manager 27.
 3. Run outlier-installer.exe and choose 1, Install or update.
+   It can take up to ten minutes; leave the window open.
    Windows may warn about an unknown publisher, because the installer isn't signed: More info, then Run anyway.
 4. Start FM and choose Outlier in Preferences (the skin list is at the bottom).
    The first start takes a few minutes and needs the internet.
