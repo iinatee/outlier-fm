@@ -227,40 +227,122 @@ public class OfferRuleTests
         Assert.Single(keys.Select(Say).Distinct());
     }
 
-    // A double click on Accept: one answer goes to FM, and none to the offer that moves up into its place
+    // A double click on an answer: one goes to FM, and none to the offer that moves up into its place. The next offer needn't wait for it
     [Fact]
     public void A_second_press_is_not_passed_on()
     {
         var l = new AnswerLock();
-        Assert.False(l.Shut(10f, false)); Assert.True(l.Shut(10f, true));      // while the offers are being read again
-        Assert.False(l.Down(10f, true));
-        Assert.True(l.Down(10f, false)); Assert.False(l.Shut(10.05f, false));  // held down: not hidden, or the first press would be lost
-        Assert.False(l.Down(10.02f, false));                                   // both presses within one slow frame
-        l.Pressed(10.1f);
-        Assert.True(l.Shut(10.3f, false)); Assert.False(l.Down(10.5f, false));
-        l.Moved(10.6f);                                                        // the list has closed up
-        Assert.True(l.Shut(11.05f, false)); Assert.False(l.Down(11.05f, false));
-        Assert.False(l.Shut(11.15f, false)); Assert.True(l.Down(11.15f, false));
-        l = new AnswerLock(); l.Pressed(5f); l.Moved(5.01f);                   // the later of the two counts
-        Assert.True(l.Shut(5.65f, false)); Assert.False(l.Shut(5.75f, false));
+        Assert.False(l.Shut("a", 10f, false)); Assert.True(l.Shut("a", 10f, true));      // while the offers are being read again
+        Assert.False(l.Down("a", 10f, true));
+        Assert.True(l.Down("a", 10f, false)); Assert.False(l.Shut("a", 10.05f, false));  // held down: not hidden, or the first press would be lost
+        Assert.False(l.Down("a", 10.02f, false));                                        // both presses within one slow frame
+        l.Pressed("a", 10.1f);
+        Assert.True(l.Shut("a", 10.3f, false)); Assert.False(l.Down("a", 10.5f, false));
+        Assert.False(l.Shut("b", 10.3f, false)); Assert.True(l.Down("b", 10.3f, false)); // four offers for one player, answered one after the other
+        l.Moved(10.6f);                                                                  // the list has closed up
+        foreach (string any in new[] { "a", "b", "c" }) { Assert.True(l.Shut(any, 11.05f, false)); Assert.False(l.Down(any, 11.05f, false)); }
+        Assert.False(l.Shut("a", 11.15f, false)); Assert.True(l.Down("a", 11.15f, false));
+        l = new AnswerLock(); l.Pressed("a", 5f); l.Moved(5.01f);                        // the later of the two counts
+        Assert.True(l.Shut("a", 5.65f, false)); Assert.False(l.Shut("b", 5.65f, false)); Assert.False(l.Shut("a", 5.75f, false));
     }
 
-    // Accept asks for a second press, and a double click is not one
+    // Reject asks for a second press, and a double click is not one. The one that waits for it stays so when its tile is made again
     [Fact]
-    public void An_answer_that_cant_be_taken_back_is_confirmed()
+    public void An_answer_that_ends_an_offer_is_confirmed()
     {
-        var l = new AnswerLock(); object accept = new(), reject = new();
-        Assert.False(l.Asked(accept, 10f)); Assert.False(l.Confirms(accept, 10f)); Assert.False(l.Asked(null, 10f));
-        l.Ask(accept, 10f);
-        Assert.True(l.Asked(accept, 10.1f)); Assert.False(l.Confirms(accept, 10.5f));      // the double click's second press
-        l.Ask(accept, 10.5f);                                                              // which doesn't start it anew
-        Assert.True(l.Confirms(accept, 10.65f)); Assert.False(l.Asked(reject, 10.65f));
-        Assert.False(l.Asked(accept, 14.1f));                                              // it has waited: as it was
-        l.Ask(accept, 20f); l.Ask(reject, 21f);                                            // one at a time
-        Assert.False(l.Asked(accept, 21f)); Assert.True(l.Confirms(reject, 21.7f));
-        Assert.True(l.Down(21.7f, false)); l.Pressed(21.8f);                               // sent: the next offer starts from the beginning
-        Assert.False(l.Asked(reject, 21.8f)); Assert.False(l.Down(22f, false));
-        l.Ask(accept, 30f); l.Moved(31f); Assert.False(l.Asked(accept, 31f));              // the offers have changed under it
-        l.Ask(accept, 40f); l.Forget(reject); Assert.True(l.Asked(accept, 40f)); l.Forget(accept); Assert.False(l.Asked(accept, 40f));
+        var l = new AnswerLock(); string one = "offers|7", two = "offers|8";
+        Assert.False(l.Asked(one, 10f)); Assert.False(l.Confirms(one, 10f)); Assert.False(l.Asked(null, 10f));
+        l.Ask(one, 10f);
+        Assert.True(l.Asked(one, 10.1f)); Assert.False(l.Confirms(one, 10.25f));           // the double click's second press
+        l.Ask(one, 10.25f);                                                                // which doesn't start it anew
+        Assert.True(l.Confirms("offers|" + 7, 10.4f)); Assert.False(l.Asked(two, 10.4f));  // the same button, made again
+        Assert.False(l.Asked(one, 14.1f));                                                 // it has waited: as it was
+        l.Ask(one, 20f); l.Ask(two, 21f);                                                  // one at a time
+        Assert.False(l.Asked(one, 21f)); Assert.True(l.Confirms(two, 21.4f));
+        Assert.True(l.Down("8", 21.7f, false)); l.Pressed("8", 21.8f);                     // sent: the next offer starts from the beginning
+        Assert.False(l.Asked(two, 21.8f)); Assert.False(l.Down("8", 22f, false));
+        l.Ask(one, 30f); l.Moved(31f); Assert.False(l.Asked(one, 31f));                    // the offers have changed under it
+        l.Ask(one, 40f); l.Forget(two); Assert.True(l.Asked(one, 40f)); l.Forget(one); Assert.False(l.Asked(one, 40f));
+    }
+
+    // ---- what has been answered (28 Dec 2026) ----
+
+    // The owner's picture of 0.47.2: four offers for one player, three of them accepted, and each still "Made you an offer" with a grey Accept
+    private static List<Dealing> Four() => From(Enumerable.Range(1, 4).Select(i => { var r = R(i.ToString(), "Will", "Club " + i, "Our Club", false, "\u00a33.1M", 1, true); r.D.CanAccept = r.D.CanStall = r.D.CanEnd = true; return r; }).ToArray());
+    private static string Ids(IEnumerable<Dealing> l) => string.Join(" ", RecruitRule.ByPlayer(l).SelectMany(b => b.Offers).Select(d => d.Id));
+
+    [Fact]
+    public void An_accepted_offer_says_so_at_once_and_nothing_moves()
+    {
+        var g = new Replies(); var l = g.Settle(Four(), null, 0f, true); string rows = OfferRule.Rows(l), says = OfferRule.Says(l, new Purse());
+        Assert.All(l, d => Assert.True(RecruitRule.Waits(d)));
+        g.Press(l[2], Reply.Accepted, 1f); l = g.Settle(l, l, 1f, true);                    // FM has said nothing yet
+        var d = l.Single(x => x.Id == "3");
+        Assert.Equal(Reply.Accepted, d.Reply); Assert.False(RecruitRule.Waits(d)); Assert.Equal(3, l.Count(RecruitRule.Waits));
+        Assert.Equal("You accepted the offer from Club 3", RecruitRule.Where(d).Says); Assert.Equal(1, RecruitRule.Where(d).Step); Assert.False(RecruitRule.Where(d).Over);
+        Assert.Equal(rows, OfferRule.Rows(l)); Assert.NotEqual(says, OfferRule.Says(l, new Purse()));
+        d.CanAccept = false; l = g.Settle(l, l, 60f, true); Assert.Equal(Reply.Accepted, d.Reply);          // and has it until the next Continue
+        var b = Assert.Single(RecruitRule.ByPlayer(l)); Assert.True(b.Answer); Assert.True(b.Asked);
+        foreach (var x in l) { g.Press(x, Reply.Accepted, 61f); x.CanAccept = false; }
+        l = g.Settle(l, l, 70f, true); b = Assert.Single(RecruitRule.ByPlayer(l));
+        Assert.False(b.Answer); Assert.True(b.Asked);                                       // stays under "Needs You" while that is looked at
+    }
+
+    [Fact]
+    public void What_fm_says_counts_in_the_end()
+    {
+        var g = new Replies(); var l = g.Settle(Four(), null, 0f, true); var d = l[0];
+        g.Press(d, Reply.Accepted, 1f);
+        Assert.Empty(g.Due(2f)); Assert.Equal(new[] { d.Id }, g.Due(1f + Replies.Slow)); Assert.Empty(g.Due(9f));   // looked at once more
+        g.Settle(l, l, 2f, true); Assert.Equal(Reply.Accepted, d.Reply);
+        g.Settle(l, l, 3f, true); Assert.Equal(Reply.None, d.Reply); Assert.True(RecruitRule.Waits(d));             // it can still be accepted: FM did not take it
+        g.Press(d, Reply.Accepted, 10f); d.CanAccept = false; g.Settle(l, l, 20f, true); Assert.Equal(Reply.Accepted, d.Reply);
+        g.Press(d, Reply.Rejected, 21f); d.CanAccept = true; d.CanEnd = false; g.Settle(l, l, 30f, true); Assert.Equal(Reply.Rejected, d.Reply);  // thought better of
+        Assert.Equal("You rejected the offer from Club 1", RecruitRule.Where(d).Says);
+        d.Code = 8; d.Answer = false; g.Settle(l, l, 40f, true); Assert.Equal(Reply.None, d.Reply);                 // FM has moved it on
+        Assert.Equal(2, RecruitRule.Where(d).Step);
+        d.Code = 1; g.Settle(l, l, 41f, true); Assert.Equal(Reply.None, d.Reply);                                   // and the old answer is not for a new offer
+        g.Press(l[1], Reply.Stalled, 50f); g.Clear(); g.Settle(l, l, 50f, true); Assert.Equal(Reply.None, l[1].Reply);
+    }
+
+    [Fact]
+    public void A_rejected_offer_keeps_its_place_until_the_page_is_left()
+    {
+        var g = new Replies(); var l = g.Settle(Four(), null, 0f, true); string rows = OfferRule.Rows(l), ids = Ids(l);
+        g.Press(l[1], Reply.Rejected, 1f); l = g.Settle(l, l, 1f, true);
+        var next = From(Enumerable.Range(1, 4).Where(i => i != 2).Select(i => R(i.ToString(), "Will", "Club " + i, "Our Club", false, "\u00a33.1M", 1, true)).ToArray());
+        l = g.Settle(next, l, 2f, true);                                                    // FM's list is without it
+        Assert.Equal(rows, OfferRule.Rows(l)); Assert.Equal(ids, Ids(l));
+        var d = l.Single(x => x.Id == "2"); Assert.True(d.Left); Assert.True(RecruitRule.Where(d).Over); Assert.Equal("You rejected the offer from Club 2", RecruitRule.Where(d).Says);
+        l = g.Settle(l.Where(x => !x.Left).ToList(), l, 3f, true); Assert.Equal(4, l.Count);                         // looked at again: still there
+        g.Leave(); l = g.Settle(l.Where(x => !x.Left).ToList(), l, 4f, true); Assert.Equal("1 3 4", Ids(l));         // opened anew
+        l = g.Settle(l.Where(x => x.Id != "3").ToList(), l, 5f, true); Assert.Equal("1 4", Ids(l));                  // one the club took back is gone at once
+    }
+
+    [Fact]
+    public void Offers_keep_their_places_while_the_page_is_open()
+    {
+        var g = new Replies(); var l = g.Settle(Four(), null, 0f, true); string ids = Ids(l);
+        l[3].Sum = 9e6; l[0].Answer = false; l[0].Code = 3;
+        l = g.Settle(l, l, 1f, true); Assert.Equal(ids, Ids(l));
+        var more = l.Concat(From(R("9", "Will", "Club 9", "Our Club", false, "\u00a399M", 1, true))).ToList();
+        l = g.Settle(more, l, 2f, true); Assert.Equal(ids + " 9", Ids(l));                  // a new one goes under them
+        g.Leave(); l = g.Settle(l, l, 3f, true); Assert.Equal("9 4 2 3 1", Ids(l));         // opened anew: those that need an answer first, the most money first
+        g.Press(l.Single(d => d.Id == "9"), Reply.Accepted, 4f); g.Leave(); l = g.Settle(l, l, 4f, true); Assert.Equal("9", Ids(l).Split(' ')[3]);
+    }
+
+    [Theory]
+    [InlineData(true, true, (int)Reply.Accepted, "Accepted", "You accepted the new terms from X")]
+    [InlineData(true, true, (int)Reply.Rejected, "Rejected", "You rejected the new terms from X")]
+    [InlineData(true, false, (int)Reply.Ended, "Withdrawn", "You withdrew your offer to X")]
+    [InlineData(false, false, (int)Reply.Ended, "Called Off", "You called off the deal with X")]
+    [InlineData(false, true, (int)Reply.Stalled, "Stalled", "You asked X to wait")]
+    public void Each_answer_has_its_words(bool into, bool answer, int which, string word, string says)
+    {
+        var reply = (Reply)which;
+        var d = new Dealing { In = into, Answer = answer, Code = 1, Reply = reply }; d.Club.Name = "X";
+        Assert.Equal(word, RecruitRule.Word(reply, into)); Assert.Equal(says, RecruitRule.Where(d).Says);
+        Assert.Equal(reply, RecruitDraw.ReplyBy(reply switch { Reply.Accepted => RecruitDraw.Cell.Accept, Reply.Stalled => RecruitDraw.Cell.Stall, _ => RecruitDraw.Cell.End }, new Dealing { Answer = answer, Code = 1 }));
+        Assert.Equal(Reply.None, RecruitDraw.ReplyBy(RecruitDraw.Cell.Open, d));
     }
 }

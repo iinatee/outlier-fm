@@ -89,7 +89,7 @@ internal static class OfferRule
         void A(object x) => s.Append(x).Append('|');
         foreach (var d in l)
         {
-            A(d.Id); A(d.Ref); A(d.In); A(d.Answer); A(d.Code); A(d.Fee); A(d.FeeMore); A(d.Kind); A(d.Status); A(d.Length); A(d.Loan); A(d.Sum); A(d.Wage); A(d.Club.Name);
+            A(d.Id); A(d.Ref); A(d.In); A(d.Answer); A(d.Code); A(d.Reply); A(d.Left); A(d.Fee); A(d.FeeMore); A(d.Kind); A(d.Status); A(d.Length); A(d.Loan); A(d.Sum); A(d.Wage); A(d.Club.Name);
             A(d.CanAccept); A(d.CanStall); A(d.CanEnd); A(d.CanTalk);
             foreach (var q in d.Terms) { A(q.What); A(q.Much); }
             var w = d.P;
@@ -100,6 +100,9 @@ internal static class OfferRule
         A(p.Transfer); A(p.Wages); A(p.After); A(p.WagesAfter); A(p.Sign); A(p.Per); A(p.KeepsPercent);
         return s.ToString();
     }
+
+    // Which offer stands where on the page
+    internal static string Rows(IEnumerable<Dealing> l) => string.Join("\n", RecruitRule.ByPlayer(l).Select(b => b.Key + ": " + string.Join(", ", b.Offers.Select(d => d.Id)))) + "\n";
 
     // The money, from one reading to the pages'
     internal static void Money(Purse from, Purse to)
@@ -128,32 +131,84 @@ internal static class OfferRule
     }
 }
 
+// What was answered, and where each offer stands while the page is open. FM takes an answer at once but goes on saying that the offer waits
+// for one until the next Continue: of an accepted offer nothing changes but that it can't be accepted again. So on 0.47.2 the owner had accepted
+// three of four and all four still said "Made you an offer", three with a grey Accept (28 Dec 2026 04:20 "Accepting offers here is clunky").
+//  * An answer counts from the press on. It goes when FM moves the offer on, and where FM says, a moment later, that the same answer can
+//    still be given: FM didn't take it, or it was taken back on a page of FM's.
+//  * With the page open nothing changes places: not for an answer, nor when a rejected offer goes from FM's lists.
+internal sealed class Replies
+{
+    internal const float Slow = 1.5f;                                    // seconds FM has to say what it made of an answer
+    private sealed class One { public Reply What; public int Code; public float At; public bool Told; }
+    private readonly Dictionary<string, One> _given = new();
+    private readonly List<string> _places = new();
+    private bool _anew = true;                                           // the page is opened, or it is another day: no offer has a place yet
+
+    internal void Press(Dealing d, Reply what, float now) => _given[d.Id] = new One { What = what, Code = d.Code, At = now };
+    internal void Leave() => _anew = true;
+    internal void Clear() { _given.Clear(); _anew = true; }
+
+    // The offers answered long enough ago for FM to have said what came of it: each once
+    internal List<string> Due(float now)
+    {
+        var l = new List<string>();
+        foreach (var (id, o) in _given) if (!o.Told && now - o.At >= Slow) { o.Told = true; l.Add(id); }
+        return l;
+    }
+
+    // FM's offers as the page has them. was: the ones shown until now; open: the page is up
+    internal List<Dealing> Settle(List<Dealing> l, List<Dealing> was, float now, bool open)
+    {
+        var all = new List<Dealing>(l);
+        foreach (var d in all) { d.Reply = Of(d, now); d.Left = false; d.Place = 0; }
+        if (!open) { _anew = true; return all; }
+        if (_anew) _places.Clear();
+        else foreach (var d in was ?? new()) if (d.Reply is Reply.Rejected or Reply.Ended && !all.Exists(x => x.Id == d.Id)) { d.Left = true; d.Place = 0; all.Add(d); }
+        _anew = false;
+        foreach (var d in RecruitRule.Ordered(all)) if (!_places.Contains(d.Id)) _places.Add(d.Id);
+        foreach (var d in all) d.Place = _places.IndexOf(d.Id) + 1;
+        return all;
+    }
+
+    private Reply Of(Dealing d, float now)
+    {
+        if (!_given.TryGetValue(d.Id, out var o)) return Reply.None;
+        bool? again = o.What switch { Reply.Accepted => d.CanAccept, Reply.Stalled => d.CanStall, _ => d.CanEnd };
+        if (d.Code == o.Code && !(again == true && now - o.At >= Slow)) return o.What;
+        _given.Remove(d.Id);
+        return Reply.None;
+    }
+}
+
 // When FM's answers to an offer (Accept, Negotiate, Stall, Reject) can't be pressed though they are there. A second press of a double click
 // must not send a second answer, nor land on the offer that has moved up into the place of the one just answered. For the rest of the time
-// it is FM that says what can be pressed.
-// An answer that can't be taken back (Accept, Reject, Withdraw, Call Off) is asked for twice: the first press turns the button into
-// "Confirm", and only a press on that goes to FM. Whether FM asks for itself can't be read from its code (23 Dec 2026).
+// it is FM that says what can be pressed. The other offers' buttons wait for nothing but a change of places (until 0.47.2 none could be
+// pressed for 0.7 s after an answer: four offers answered one after the other lost presses).
+// An answer that ends an offer (Reject, Withdraw, Call Off) is asked for twice: the first press turns the button into "Confirm", and only a
+// press on that goes to FM. Accept was too until 0.47.2 (28 Dec 2026: "If I press the button, it should be accepted").
 internal sealed class AnswerLock
 {
     internal const float AfterPress = 0.7f, AfterMove = 0.5f;            // seconds; Windows takes two presses within 0.5 for a double click
-    internal const float Twice = 0.6f, Waits = 4f;                       // a double click must not confirm itself; then it waits this long
-    private float _until = -1f, _down = -100f, _askedAt = -100f;
-    private object _asked;                                               // the button that says "Confirm": one at a time
+    internal const float Twice = 0.35f, Waits = 4f;                      // a double click must not confirm itself; then it waits this long
+    private float _moved = -100f, _sent = -100f, _down = -100f, _askedAt = -100f;
+    private string _sentTo, _downOn, _asked;                             // the offers; the button that says "Confirm": one at a time
 
-    internal void Ask(object who, float now) { if (Asked(who, now)) return; _asked = who; _askedAt = now; }
-    internal bool Asked(object who, float now) => who != null && ReferenceEquals(_asked, who) && now - _askedAt < Waits;
-    internal bool Confirms(object who, float now) => Asked(who, now) && now - _askedAt >= Twice;
-    internal void Forget(object who) { if (ReferenceEquals(_asked, who)) _asked = null; }
+    // who: the button, by a name it has again when it is made again
+    internal void Ask(string who, float now) { if (Asked(who, now)) return; _asked = who; _askedAt = now; }
+    internal bool Asked(string who, float now) => who != null && _asked == who && now - _askedAt < Waits;
+    internal bool Confirms(string who, float now) => Asked(who, now) && now - _askedAt >= Twice;
+    internal void Forget(string who) { if (_asked == who) _asked = null; }
     // The mouse goes down on an answer. False: not to be passed on. (An answer isn't shut before it is let go: that would undo the press)
-    internal bool Down(float now, bool unsure)
+    internal bool Down(string offer, float now, bool unsure)
     {
-        if (Shut(now, unsure) || now - _down < AfterPress) return false;
-        _down = now;
+        if (Shut(offer, now, unsure) || offer == _downOn && now - _down < AfterPress) return false;
+        _downOn = offer; _down = now;
         return true;
     }
-    internal void Pressed(float now) { _asked = null; _until = Math.Max(_until, now + AfterPress); }
-    internal void Moved(float now) { _asked = null; _until = Math.Max(_until, now + AfterMove); }        // the offers have changed places on the page
-    internal bool Shut(float now, bool unsure) => unsure || now < _until;
+    internal void Pressed(string offer, float now) { _asked = null; _sentTo = offer; _sent = now; }
+    internal void Moved(float now) { _asked = null; _moved = now; }      // the offers have changed places on the page
+    internal bool Shut(string offer, float now, bool unsure) => unsure || now - _moved < AfterMove || offer == _sentTo && now - _sent < AfterPress;
 }
 
 // When the reading behind Targets and Scouting is made again. Until 0.13 it was made again once a page was opened and the one there was

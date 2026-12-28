@@ -159,6 +159,22 @@ internal static class Recruits
             while (mine.Count < n) { var o = new Dealing { Id = "m" + k, Fee = $"\u00a3{50 + k}M", Sum = (50 + k) * 1e6, Code = k == 1 ? 8 : 1, Answer = k != 1, Tag = "x" }; Copy(a.Own[16], o.P); o.Club.Name = Clubs_[3 + k++]; o.Terms.Add(("Fee", o.Fee)); o.Terms.Add(("Percentage of next sale", "10%")); a.Deals.Add(o); mine.Add(o); }
             yield return ("offers" + n, a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals).Find(b => !b.In && b.Offers.Count > 1).Key });
         }
+        // answered: four offers for one player, each another way, one of them gone from FM's lists; then every other offer that can be, with each of them chosen
+        {
+            var a = Full(); var mine = a.Deals.FindAll(d => d.P.Id == a.Own[16].Id); int k = 0;
+            while (mine.Count < 4) { var o = new Dealing { Id = "m" + k, Fee = $"\u00a3{50 + k}M", Sum = (50 + k) * 1e6, Code = 1, Answer = true, Tag = "x" }; Copy(a.Own[16], o.P); o.Club.Name = Clubs_[3 + k++]; o.Terms.Add(("Fee", o.Fee)); a.Deals.Add(o); mine.Add(o); }
+            foreach (var d in mine) { d.Code = 1; d.Answer = true; }
+            var its = RecruitRule.Ordered(mine);
+            its[0].Reply = Reply.Accepted; its[0].CanAccept = false; its[1].Reply = Reply.Rejected; its[1].Left = true; its[2].Reply = Reply.Stalled; its[2].CanStall = false;
+            for (int i = 0; i < 4; i++) its[i].Place = i + 1;
+            yield return ("given-four", a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals).Find(b => !b.In && b.Offers.Count > 1).Key });
+        }
+        for (int c = 0; c < 4; c++)
+        {
+            var a = Full(); int k = 0;
+            foreach (var d in a.Deals) { d.Place = ++k; if (!RecruitRule.Where(d).Over) d.Reply = d.Answer ? (k % 2 == 0 ? Reply.Accepted : Reply.Rejected) : Reply.Ended; }
+            yield return ("given-" + c, a, new RecruitView { Offer = RecruitRule.ByPlayer(a.Deals)[c].Key });
+        }
         var lots = Full(); foreach (var d in lots.Deals.ToList()) for (int i = 1; i < 4; i++) { var o = new Dealing { Id = d.Id + "-" + i, In = d.In, Code = d.Code, Fee = d.Fee, Sum = d.Sum, FeeMore = d.FeeMore, Loan = d.Loan, Length = d.Length, Status = d.Status, Tag = "x" }; Copy(d.In ? lots.Found[10 + i] : lots.Own[i], o.P); o.Club.Name = d.Club.Name; for (int k = 0; k < 14; k++) o.Terms.Add(($"After {k * 5 + 5} league games", "\u00a3250K")); lots.Deals.Add(o); }
         yield return ("lots", lots, new RecruitView());
     }
