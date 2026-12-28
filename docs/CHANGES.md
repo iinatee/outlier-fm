@@ -2,6 +2,13 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Home: a match and its pop-up in the same order (NOT YET SEEN IN GAME)
+
+The runner on 0.48.0: Last match read 2 - 1 with Arsenal at the left, its pop-up 1 - 2 with Newcastle at the left.
+
+- The home side stands first everywhere on Home, as FM writes a match: badges, colours, form and score of the last and the next match (Matchday and Front page), the row of fixtures, the calendar, the week and every tooltip (`HomePlan.Sides`, `DayRule.Score`). For a match away your club is at the right.
+- **A match that hasn't kicked off:** Home gives a score only with FM's `HasFinalResult`, so FM's 0 - 0 can't show there. Today's results in the Continue pop-up went by `HasResult`, which FM may give such a match too; they need the final result or a goal now (`DayRule.Began`).
+
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.

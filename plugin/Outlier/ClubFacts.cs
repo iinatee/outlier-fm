@@ -44,6 +44,8 @@ internal sealed class Game
         Score = $"{a:0} - {b:0}"; Result = Math.Sign(a - b);
     }
     public int Result;                         // 1 won, 0 drawn, -1 lost, 2 not known
+    // The home side stands first, as FM writes a match: true where that is the opponent
+    public bool Away => !Home && !Neutral;
     public string Place => Neutral ? "N" : Home ? "H" : "A";
 }
 
