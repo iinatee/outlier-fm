@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (NOT YET SEEN IN GAME)
+
+Found in the playtest of 0.48.2 on Manchester United's page: "Not for Sale156M" for In, "Not for Sale50.3M" for Out and "Not for S..." in place of all six fees.
+
+- **Cause:** the page takes the currency from the values of the key people. Their captain is "Not for Sale", and `ContractPlan.ParseMoney` gave everything in front of the first digit as the currency, which is the whole text where there is no digit.
+- `ParseMoney` names no currency where there is no amount. So the next key person with a value says it, else FM's own headings, else "£". Wages, contracts, finances and the transfer pages read money with the same function and can't take words for a currency either.
+- `Finance.ParseCash` was a copy of it with the same fault, and uses it now.
+- Way back: this commit alone. Tests: `ContractPlanTests.cs`.
+
 ## 28 Dec 2026: 16:9: small cuts the run of 0.48.2 showed (NOT YET SEEN IN GAME)
 
 From `runs/2026-12-28-0482`. 16:9 only.

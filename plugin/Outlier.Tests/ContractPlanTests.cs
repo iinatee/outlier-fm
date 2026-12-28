@@ -49,6 +49,40 @@ public class ContractPlanTests
         Assert.True(double.IsNaN(ContractPlan.ParseMoney("n/a").Value));
     }
 
+    // Words are no currency: a captain who is "Not for Sale" made a club's transfers "Not for Sale156M" (28 Dec, Manchester United)
+    [Theory]
+    [InlineData("Not for Sale")]
+    [InlineData("Unknown")]
+    [InlineData("n/a")]
+    [InlineData("-")]
+    [InlineData("\u00a3")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void A_text_without_an_amount_names_no_currency(string s)
+    {
+        Assert.Null(ContractPlan.ParseMoney(s).Sym);
+    }
+
+    [Theory]
+    [InlineData("\u00a37M - \u00a38.4M", "\u00a3")]
+    [InlineData("\u20ac950K", "\u20ac")]
+    [InlineData("CHF 5M", "CHF")]
+    [InlineData("R$ 12.5M", "R$")]
+    public void The_first_amount_names_the_currency(string s, string sym)
+    {
+        Assert.Equal(sym, ContractPlan.ParseMoney(s).Sym);
+    }
+
+    // The club page takes the sign from the first of its key people whose value has one
+    [Fact]
+    public void A_club_whose_captain_is_not_for_sale_has_its_transfers_in_pounds()
+    {
+        string sym = null;
+        foreach (string s in new[] { "Not for Sale", "Not for Sale", "\u00a37M - \u00a38.4M" }) sym ??= ContractPlan.ParseMoney(s).Sym;
+        Assert.Equal("\u00a3156M", TransferPlan.Money(156e6, sym ?? "\u00a3"));
+        Assert.Equal("\u00a3", TransferPlan.Scale(new List<TransferPlan.Deal>(), "Not for Sale", "").Sym);
+    }
+
     [Fact]
     public void Units_a_year()
     {
