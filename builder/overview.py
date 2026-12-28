@@ -18,7 +18,7 @@ sheets nothing. Imported by patches.py before bubbles.py (one size for the ratin
 import copy
 import struct
 
-from engine import ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
+from engine import BOOL_T, ENUM_T, GAMEWORLD, GLOBAL, GP_T, INT_T, STR_T, TL_T, Tree, arg, patch, vs
 from negotiation import _bare, _box, _copy, _kind, _parent, _texts, _text_of
 from pitch import Inline, Share, _instance, _twin
 from popup import Unexpected, _classes, _cut, _data, _dress, _instances, _only, _open, _set
@@ -253,6 +253,24 @@ def _club(b, parent, team, *classes):
     b.place(n, CREST, 'flex-no-shrink-class'); b.text(n, 'team.Name', *(classes or (VALUE,))); return n
 
 
+PLAYS_FOR = 'playsfor'
+
+
+def _plays_for(t, team):
+    """a name for the club a player is at now. FM hands the header the team it reports on (team), and for a player of one's own who
+    is out on loan that is the club that lent them: "Club" and "Parent club" were the same (28 Dec 2026). Its own header takes the
+    loan's club for this, by the same function: a choice between two teams, by whether there is a loan"""
+    ours, = [x['data'] for x in t.refs.values() if any(v['m_name'] == team for v in (x.get('data') or {}).get('ReferenceVariables') or [])]
+    like = _only((f for f in ours['BindFunction'] if vs(team.encode()) in bytes(_fn(f)['m_argumentBytes'])), 'choice of a team')
+    name = copy.deepcopy(next(v for v in ours['ReferenceVariables'] if v['m_name'] == team)); name.update(m_name=PLAYS_FOR, m_initToNull=1); ours['ReferenceVariables'].append(name)
+    f = copy.deepcopy(like); b = bytes(_fn(f)['m_argumentBytes'])
+    for k, path in enumerate(('person.LoanContract.MainTeam', team, PLAYS_FOR, 'person.LoanContract.IsValid')): b = _swap_arg(b, GP_T, b'\x01' + vs(path.encode()), k)
+    # as FM chooses between a loan's contract and the full one (PlayingTimeStatusBlock). The last turns the choice round: FM has it on in the pop-up
+    for k, v in enumerate((b'\x01', b'\x00')): b = _swap_arg(b, BOOL_T, v, k)
+    _fn(f)['m_argumentBytes'] = list(b); ours['BindFunction'].append(f)
+    return PLAYS_FOR
+
+
 def _playing_time(b, parent, second=False):
     """agreed playing time; the parent club of a player on loan; the league when no playing time was agreed"""
     here, away = b.when(parent, 'person.IsAwayFromContractClub')
@@ -394,7 +412,7 @@ def profile(ctx):
     for label in ('Current ability', 'Potential ability'): b.cell(not_yet, label, 'Not scouted', SOFT, values=())
     _stars(b, scouted); _stars(b, coach)
     row = b.row(right); free, has = b.when(row, 'hasContract')
-    b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), 'teamtodisplay'); _playing_time(b, has, True)
+    b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), _plays_for(t, 'teamtodisplay')); _playing_time(b, has, True)
     row = b.row(right); c = b.cell(row, 'Reputation'); b.place(b.names(c, 'flex-no-shrink-class', starrating='person.PlayerWorldReputationStarRating'), REPUTATION)
     _home_grown(b, row, 'localteam', small=ink if ctx.aspect == '16:9' else None)
     _last_move(b, b.row(right)); _ratings(b, b.row(right))
@@ -508,7 +526,7 @@ def tooltip(ctx):
     _move(t, number, line); b.text(line, 'person.PositionCombinedString', 'body-sm', 'white')
     free, has = b.when(about, 'hasContract', 'align-self-stretch', inner=())
     b.words(free, 'Free agent', 'body-md', SOFT)
-    club = _club(b, has, 'TeamToDisplay', 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
+    club = _club(b, has, _plays_for(t, 'TeamToDisplay'), 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
     b.field(ink, card, 'TeamToDisplay', 278.0)
     # the facts
     facts = b.box(words, 'olr-ov-card', 'flex-grow-class', name='OlrFacts'); ink.put(facts, margin_right=0.0, padding_top=4.0, padding_bottom=4.0)

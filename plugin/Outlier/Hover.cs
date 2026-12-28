@@ -734,9 +734,19 @@ internal static class Hover
         string tag = Guards.SampleTag(peers);
         if (takeaway) TileTitle(head, "DATA");
         string lens = w != t ? w.Short : ""; int played = float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins;
+        string none = mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score";
         var cap = takeaway ? Lbl(head, Guards.DataCaption(t.Short, lens, played, peers, pool.League, pool.Ours, true), 11, Muted)
-            : Lbl(head, Guards.ProfileCaption(t.Short, lens, played, peers, RailFold.On && pool.Ours ? "" : pool.League, pool.Ours), 13, Muted);      // 16:9: the league's name ran into "Data score"
-        var cs0 = cap.style; if (!takeaway && RailFold.On) cs0.marginRight = 12;
+            : Lbl(head, Sentence(RailFold.On && pool.Ours ? "" : pool.League), 13, Muted);      // 16:9: the league's name ran into "Data score"
+        // The line on the profile keeps clear of what stands at its end (28 Dec: "(too few peers)Under 300 minutes: no score yet", cut at
+        // the tile's edge): without the league's name where both don't fit, and never past its own room.
+        string Sentence(string league)
+        {
+            string Said(string of) => Guards.ProfileCaption(t.Short, lens, played, peers, of, pool.Ours, League.MinMinutes);
+            string end = score != null && mins >= League.MinMinutes ? "Data score 100" : none;
+            return wide <= 0f || Sheet.Wide(Said(league), 13) + 12 + Sheet.Wide(end, 12) <= wide - 54f ? Said(league) : Said("");
+        }
+        var cs0 = cap.style;
+        if (!takeaway) { cs0.marginRight = 12; cs0.flexShrink = 1; cs0.minWidth = 0; cs0.whiteSpace = WhiteSpace.NoWrap; cs0.overflow = Overflow.Hidden; cs0.textOverflow = TextOverflow.Ellipsis; }
         if (!takeaway) cs0.unityTextAlign = TextAnchor.MiddleLeft;
         cs0.flexGrow = 1;
         // 0.8.1 (WTS idea 7): the takeaway before the chart: "BEST xA 100 · WEAKEST Shots 23", under the same lens as
@@ -780,7 +790,7 @@ internal static class Hover
             var big = Lbl(head, score.Value.score.ToString(), 22, Band(score.Value.score), true);
             if (!takeaway) Tip.Add(big, (_, __) => ScoreTip.Of("", t, values, w, pool));   // on the profile; the hover card is itself a tip
         }
-        else Lbl(head, mins < League.MinMinutes ? $"Under {League.MinMinutes} minutes: no score yet" : "No score", 12, Muted);
+        else Lbl(head, none, 12, Muted).style.flexShrink = 0;
         res.Desc = $"{t.Short}{(w != t ? " as " + w.Short : "")}, {peers} peers{(tag.Length > 0 ? " (" + tag + ")" : "")}, score {score?.score.ToString() ?? "-"}" + res.Desc;
         yield return true;
 
