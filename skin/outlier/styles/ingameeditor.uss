@@ -1,0 +1,46 @@
+/* The in-game editor (ingameeditor.py). Sizes, frames and columns are in the templates: here is only what FM decides while it runs,
+   the open section and what its buttons draw themselves. */
+
+/* A section in the list at the left. FM's own look of these (a grey strip of joined buttons) has three classes, so this has four */
+.olr-ige-side .buttongroup__button.buttongroup__button.buttongroup__button {
+    height: 38px;
+    margin: 0 0 2px 0;
+    padding: 0 11px;
+    border-width: 0 0 0 3px;
+    border-color: rgba(255, 255, 255, 0);
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0);
+    justify-content: flex-start;
+}
+
+.olr-ige-side .tab-button-segmented-selected.tab-button-segmented-selected.tab-button-segmented-selected.tab-button-segmented-selected {
+    background-color: var(--olr-action);
+    border-color: var(--olr-accent);
+    -unity-font-style: bold;
+}
+
+/* A quick action that opens a list: FM's field in it, as high as the buttons beside it */
+.olr-ige-list .si-dropdown__selection-field.si-dropdown__selection-field {
+    height: 34px;
+    max-height: 34px;
+    margin: 0;
+    padding: 0 12px;
+    justify-content: space-between;
+}
+
+/* What ends a contract */
+.olr-ige-ends .sibutton.sibutton,
+.olr-ige-ends .sitext.sitext {
+    border-color: var(--olr-attr-1-a40);
+    color: var(--olr-attr-1);
+}
+
+/* An attribute's number in its box. FM's edit box has a colour of its own, which keeps out the one the row was given */
+.olr-attr-1 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-1); }
+.olr-attr-5 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-5); }
+.olr-attr-8 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-8); }
+.olr-attr-10 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-10); }
+.olr-attr-12 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-12); }
+.olr-attr-14 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-14); }
+.olr-attr-16 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-16); }
+.olr-attr-20 .bindableeditbox.bindableeditbox.bindableeditbox { color: var(--olr-attr-20); }

@@ -25,6 +25,20 @@ Owner on 0.48.2, with Long Throws and Pace both under Conditions (2) and Attribu
 - Add Condition goes by the whole search: an attribute added there counts as added and has its tick.
 - Log: "editsearch: conditions: 2 of FM's 3 (...) stand under Attributes, which has 2, told by FM's numbers".
 - Off: `[Views] EditSearch = false` (the whole page as FM fills it). Way back: this commit alone. Files: `EditSearchOwn.cs`, `EditSearchRule.cs` (`Own`, `Counted`, `Passed`). Tests: `EditSearchRuleTests.cs`.
+## 28 Dec 2026: The in-game editor: sections at the left, fields in two columns, nothing cut, the skin's attribute colours (NOT YET SEEN IN GAME)
+
+The owner on 0.48.2, with pictures: "Overhaul the in game editor menus to make them more intuitive to use. Colours are also off and there's some text cutting", then "Build it as drawn" (`screens/ingame-editor/v1`). FM draws the editor of players, staff, clubs, nations and competitions with one set of templates, so all of them change. `builder/ingameeditor.py`, `styles/ingameeditor.uss`; 21:9 and 16:9.
+
+- **Sections** of a page stand in a list at its left, in place of the grey strip of buttons. The page's tabs stay FM's.
+- **Fields** stand in two columns, name at the left, box at the right, one kind of box throughout. How far a number may go stands beside its box, an amount's under its name.
+- **Cut text:** FM's padding left too little of a box 32 high for its number, and a date had 140 units. Every box has room now.
+- **Colours:** three setters of FM's gave attributes its own colours, dark red on dark blue. They use the function the rest of the skin uses. FM's edit box has a colour of its own, hence the eight rules at the end of the sheet.
+- **Quick actions** are equally wide and in groups with a name. Terminate Contract (and Terminate Nation Contract for staff) is alone at the foot in red. What each button does, and whatever FM asks before it does it, is as before.
+- **Transfer and loan windows:** a line for each setting.
+- Left as FM's: the kit fields of a club (`IGEKitStyleField`).
+- Only FM can show: whether rows keep the focus while a value is typed, the width of the page at 16:9, FM's lists in the quick actions, the pages of clubs, nations and competitions, and whether FM asks before Terminate Contract.
+- Off: `AS_FM = True` in `ingameeditor.py`, and a build. Way back: this commit alone. Tests: `test_ingameeditor.py`.
+
 ## 28 Dec 2026: Recruitment and contract pages: amounts read as in FM, and "Not for sale" is said (NOT YET SEEN IN GAME)
 
 Two points of the playtest of 0.48.2 (`runs/2026-12-28-playtest`).
