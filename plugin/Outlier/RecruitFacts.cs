@@ -73,10 +73,11 @@ internal sealed class Dealing
     public string Ref = "";                                        // which of FM's own it is just now: a button for another is made again
     public Reply Reply;
     public bool Left;                                              // rejected, and FM's lists are without it: shown in its place until the page is left
+    public bool Kept;                                              // answered while the page is open: it stays under "Needs You" until that is left
     public int Place;                                              // where it stands while the page is open, 0: by the rule (RecruitRule.Ordered)
 }
 
-// What was answered to an offer, for as long as FM itself doesn't say so (Replies). Rejected: one that waited for an answer; Ended: one of
+// What was answered to an offer, until FM shows what came of it (Replies). Rejected: one that waited for an answer; Ended: one of
 // ours withdrawn, or a deal called off
 internal enum Reply : byte { None, Accepted, Stalled, Rejected, Ended }
 
@@ -89,8 +90,7 @@ internal sealed class Purse
     public double Transfer = double.NaN, Wages = double.NaN, Scouting = double.NaN, ScoutedThisMonth = double.NaN, ScoutedThisSeason = double.NaN;
     public string Window = ""; public double WindowDays = double.NaN;
     public double KeepsPercent = double.NaN;                       // of a sale
-    // with every deal under way done, as FM works them out
-    public double After = double.NaN, WagesAfter = double.NaN;
+    public double WagesAfter = double.NaN;                         // with every deal under way done, as FM works it out (OfferRule.Wages)
     public string Range = "";                                      // the scouting range's name
 }
 

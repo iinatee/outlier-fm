@@ -941,7 +941,7 @@ internal static class Negotiation
     private sealed class Mate
     {
         public string Name = "", Raw = "", Job = "", Wage = "";
-        public int Dept, Asked, Got;
+        public int Dept;
         public TypedValue Src;
         public float[] Attrs;   // of its department, null until asked
         public float Mean { get { var v = Attrs?.Where(x => !float.IsNaN(x)).ToList(); return v == null || v.Count == 0 ? float.NaN : v.Average(); } }
@@ -954,14 +954,19 @@ internal static class Negotiation
     private static Staff.Dept _dept;
     private static string _deptOf;   // the job the department was found for
 
-    private static void ForgetCrew() { _crewGen++; _crewAt = -1; Crew.Clear(); CrewAsk.Clear(); Fm.Release(CrewHandles); _dept = null; _deptOf = null; }
+    private static Answers _crewIn = new("talks crew");
+    // FM says a person's job only beside a team and who asks. Asked without them it never did (0.10.12 to 0.48.1): every job read "-",
+    // the people with the same job weren't picked, and the table came 4 s after the page, as it waited for them.
+    private static ClubAsk.Place _crewSide;
+
+    private static void ForgetCrew() { _crewGen++; _crewAt = -1; Crew.Clear(); CrewAsk.Clear(); Fm.Release(CrewHandles); _crewSide = null; _dept = null; _deptOf = null; }
 
     private static void AskCrew(float now)
     {
         if (_crewAt >= 0 && now - _crewAt > 120f && now - _openedAt < 0.2f) ForgetCrew();   // read again for a new page, not under an open one
         if (_crewAt < 0)
         {
-            _crewAt = _crewChanged = now; _lists = 0;
+            _crewAt = _crewChanged = now; _lists = 0; _crewIn = new Answers("talks crew");
             int gen = _crewGen;
             for (int d = 0; d < Staff.Depts.Length; d++)
             {
@@ -980,17 +985,19 @@ internal static class Negotiation
                 });
             }
         }
-        if (CrewAsk.Count == 0 || !Idle.Take(now, out long until)) return;
+        if (CrewAsk.Count == 0 || _team == null && now - _crewAt < 1f || !Idle.Take(now, out long until)) return;
         bool first = true;
         while (CrewAsk.Count > 0 && (first || System.Diagnostics.Stopwatch.GetTimestamp() < until))
         {
             first = false;
             var (m, measures) = CrewAsk.Dequeue();
-            void Q(string path, Action<TypedValue> sink)
+            var into = _crewIn;
+            void Q(string path, Action<TypedValue> sink, ClubAsk.Place side = null)
             {
                 bool done = false;
-                m.Asked++;
-                try { CrewHandles.Add(Fm.Request(m.Src, path, v => { if (!done) { done = true; m.Got++; } _crewChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } })); } catch { m.Got++; }
+                into.Sent(path);
+                void Got() { if (done) return; done = true; into.In(path); }
+                try { CrewHandles.Add(Fm.Request(m.Src, path, v => { Got(); _crewChanged = Time.realtimeSinceStartup; try { sink(v); } catch { } }, side?.Key ?? default, side != null)); } catch { Got(); }
             }
             _crewChanged = now;
             if (measures)
@@ -1000,16 +1007,21 @@ internal static class Negotiation
                 continue;
             }
             Q("Name", v => { var raw = v?.AsString() ?? ""; var s = Fm.Text(raw) ?? ""; if (s != "") { m.Name = s; m.Raw = raw; if (!Out.Names) Out.AddPrivate(new[] { s }); } });
-            Q("JobString", v => { var s = Words(v); if (s != "") m.Job = s; });
+            if (_team != null) _crewSide ??= ClubAsk.PlaceOf(null, _team, null, more: new[] { ("human", _us) });
+            Q("JobString", v => { var s = Words(v); if (s != "") m.Job = s; }, _crewSide);
             Q("FullContract.Wage.DisplayValue", v => { var s = Clean(v?.AsString()); if (OfferFigures.Money(s, out _, out _)) m.Wage = s; });
         }
     }
+
+    // What was asked is in, but for what FM leaves unanswered
+    private static bool CrewIn(float now, float cap) => CrewAsk.Count == 0 && now - _crewChanged >= Quiet &&
+        _crewIn.Settled(now, _dept == null ? Crew.Any(m => m.Wage != "") : Crew.All(m => m.Attrs == null) || Crew.Any(m => !float.IsNaN(m.Mean)), cap);
 
     // Everyone's job and wage is in; then the department of the job on offer, whose people's measures are asked.
     private static bool CrewReady(float now)
     {
         if (_crewAt < 0 || CrewAsk.Count > 0) return false;
-        if (now - _crewAt < 5f && (_lists < Staff.Depts.Length || now - _crewChanged < Quiet || Crew.Any(m => m.Got < m.Asked))) return false;
+        if (now - _crewAt < 5f && (_lists < Staff.Depts.Length || !CrewIn(now, 5f))) return false;
         if (_status == "" && now - _openedAt < 4f) return false;
         if (_deptOf == _status) return true;
         _deptOf = _status;
@@ -1370,8 +1382,8 @@ internal static class Negotiation
     {
         float now = Time.realtimeSinceStartup;
         if (!_answered || !CrewReady(now)) return null;
-        if (now - _openedAt < 4f && (CrewAsk.Count > 0 || now - _crewChanged < Quiet || Crew.Any(m => m.Got < m.Asked))) return null;
-        return $"{_who.Id}|{Digest(_who.Attrs)}|{_wage}|{_status}|{string.Join(",", Mates().Select(m => m.Name + m.Wage + Digest(m.Attrs)))}|{Scale.Version}";
+        if (now - _openedAt < 4f && !CrewIn(now, 4f)) return null;
+        return $"{_who.Id}|{Digest(_who.Attrs)}|{_wage}|{_status}|{string.Join(",", Mates().Select(m => m.Name + m.Job + m.Wage + Digest(m.Attrs)))}|{Scale.Version}";
     }
 
     private static void CrewDraw(VisualElement box)
@@ -1395,8 +1407,8 @@ internal static class Negotiation
             var o = m;
             lines.Add(One(m.Name, Faces.Id(m.Raw, m.Name), () => o.Src?.Get(), m.Job, m.Wage, m.Attrs));
         }
-        float each = Mathf.Min(54f / n, 13f);
-        var cols = new[] { ("Job", 17f), ("Wage", 8f) }.Concat(_dept.Measures.Select(m => (m.Name, each))).ToArray();
+        // every heading whole ("Goalkee..." in the test run of 0.48.1); a long job gives way before a name does
+        var cols = new[] { ("Job", -84f), ("Wage", 0f) }.Concat(_dept.Measures.Select(m => (m.Name, 0.4f))).ToArray();
         string none = lines.Count == 1 ? $"You have no other {_dept.Title} staff." : "";
         Squad_.Show(box, $"{me} and Your {title} Staff", Standing(ours.Select(m => m.Wage)), "Staff", cols, lines, none);
         Fit(lines.Count + (none == "" ? 0 : 1), 0);
