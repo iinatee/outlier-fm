@@ -212,6 +212,6 @@ internal static class ScoutingPlan
         T(b, 14, 52, bw, RecruitRule.Money(p.Scouting, p.Sign) + " left" + (share ? $" of {RecruitRule.Money(all, p.Sign)} this season" : ""), 13, Soft);
         if (p.Range != "") Pair(b, 14, 74, bw, "Range", p.Range, Txt, 26);
         var (rate, months, until) = RecruitRule.Lasts(p, f.Today);
-        if (!double.IsNaN(rate)) { Pair(b, 14, 100, bw, "Spent a month so far", RecruitRule.Money(rate, p.Sign), Txt, 26); Pair(b, 14, 126, bw, "Lasts at this rate", until, months < 6 ? Amber : Txt, 26); }
+        if (!double.IsNaN(rate)) { Pair(b, 14, 100, bw, "Spent a month so far", OfferFigures.Short(rate, p.Sign), Txt, 26); Pair(b, 14, 126, bw, "Lasts at this rate", until, months < 6 ? Amber : Txt, 26); }
     }
 }

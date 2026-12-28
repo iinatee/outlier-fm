@@ -223,6 +223,7 @@ public class OfferRuleTests
     public void Every_state_of_an_offer_fits_its_row(float w, float h)
     {
         var f = Recruits.Full(); var bad = new List<string>();
+        f.Purse.Transfer = 88888888; f.Purse.Wages = -88880;         // as long as FM writes them
         for (int code = 0; code <= 14; code++)
             foreach (bool answer in new[] { false, true })
             {

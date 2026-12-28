@@ -320,7 +320,7 @@ def page(ctx):
         return row
     age = p['age-between']; p.to(room, age); _dress(t, age, []); p.put(age, align_items='stretch', margin_bottom=12.0)
     label, compare, values = t.children(age); _dress(t, _only(t.children(label), 'age'), ['body-md', 'content-no-wrap', 'global-text-secondary']); p.put(label, margin_bottom=5.0)
-    p.to(values, compare, at=0); _dress(t, compare, []); p.put(compare, width=150.0 if wide else 126.0, flex_shrink=0, margin_right=8.0)
+    p.to(values, compare, at=0); _dress(t, compare, []); p.put(compare, width=150.0, flex_shrink=0, margin_right=8.0)
     each = 88.0 if wide else 80.0
     for n in ('age-value-visible', 'age-min-visible', 'age-max-visible'): p.put(_only(_instances_under(t, p[n]), n), width=each, align_self='flex-start')
     for r in t.children(p['age-and-visible']): _dress(t, r, ['body-md']); p.put(r, **outset(margin_left=8.0, margin_right=8.0))

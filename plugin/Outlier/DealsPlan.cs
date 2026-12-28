@@ -200,7 +200,7 @@ internal static class DealsPlan
         float oh = watch.Count == 0 && p.Suitors < 0 ? 0 : 26 + 34 + 12, end = foot - 14 - oh;
 
         // what is in it, and what it does
-        float lw = (float)Math.Floor((iw - 24) * 0.46f), rx = px + lw + 24, rw = iw - lw - 24;
+        float lw = (float)Math.Floor((iw - 24) * 0.42f), rx = px + lw + 24, rw = iw - lw - 24;
         t.Add(new Bx { X = px + lw + 12, Y = at, W = 1, H = end - at, Fill = Edge });
         var man = Man(f, p);
         float low = 14 + 24 + man.Count * LineH, high = Math.Min(24 + Math.Max(1, d.Terms.Count) * LineH, end - at - low);
@@ -321,7 +321,7 @@ internal static class DealsPlan
         var (word, tone) = Fee(d);
         T(b, x, 9, 160, "Worth", 13, Soft);
         T(b, x + w - 170, 8, 170, word, 14, tone == DealRule.Tone.None ? Txt : Ink(tone), true, 1);
-        if (double.IsNaN(lo)) { T(b, x, 32, w, d.P.ValueText != "" ? d.P.ValueText : "Value not known", 14, Txt); return; }
+        if (double.IsNaN(lo)) { T(b, x, 32, w, RecruitRule.Unpriced(d.P), 14, Txt); return; }
         T(b, x + 52, 9, 200, Or(d.P.ValueText, RecruitRule.Money(lo, sign)), 13.5f, Txt, true);
         double fee = d.Loan ? double.NaN : d.Sum, most = Math.Max(hi, double.IsNaN(fee) ? 0 : fee) * 1.18, least = Math.Min(lo, double.IsNaN(fee) ? lo : fee) * 0.72;
         float At(double v) => (float)((v - least) / Math.Max(1, most - least) * w);
@@ -370,7 +370,7 @@ internal static class DealsPlan
     {
         var purse = f.Purse; var p = d.P; bool over = Where(d).Over;
         if (!over) { Head3(t, x, y, w, "If completed"); y += 24; }
-        void Say(string what, string fact, string word, uint ink = Txt, List<(string, string)> tip = null) { if (y + LineH <= end) { Line(t, x, y, w, 124, what, fact, word, ink, tip); y += LineH; } }
+        void Say(string what, string fact, string word, uint ink = Txt, List<(string, string)> tip = null) { if (y + LineH <= end) { Line(t, x, y, w, 128, what, fact, word, ink, tip); y += LineH; } }
         uint Tint(double v) => v < 0 ? Ink(DealRule.Tone.Bad) : Txt;
         string M(double v) => RecruitRule.Money(v, purse.Sign);
         var (cost, pay) = over ? (double.NaN, double.NaN) : Does(d, purse);

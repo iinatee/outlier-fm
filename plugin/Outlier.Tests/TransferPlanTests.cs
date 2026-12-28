@@ -64,14 +64,14 @@ public class TransferPlanTests
     [InlineData(5.75e6, "£5.75M")]
     [InlineData(38.5e6, "£38.5M")]
     [InlineData(67e6, "£67M")]
-    [InlineData(242.95e6, "£243M")]
+    [InlineData(242.95e6, "£242M")]
     [InlineData(400e3, "£400K")]
-    [InlineData(999.9e3, "£1M")]
+    [InlineData(999.9e3, "£999K")]
     [InlineData(1.25e9, "£1.25BN")]
     [InlineData(850, "£850")]
     [InlineData(0, "£0")]
     [InlineData(-3.5e6, "-£3.5M")]
-    public void Money_has_three_figures(double v, string t) => Assert.Equal(t, Money(v, "£"));
+    public void Money_is_cut_as_FMs(double v, string t) => Assert.Equal(t, Money(v, "£"));
 
     [Fact]
     public void A_fee_says_what_it_is()
