@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Outlier.Pack</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Outlier.App/Lz4.cs;../Outlier.App/Bundle.cs;../Outlier.App/Delta.cs" LinkBase="App" />
+  </ItemGroup>
+</Project>
