@@ -17,4 +17,4 @@
 - [Verification](verification.md): the first checks in game, with hashes of FM's untouched files
 - [Layout dumps](../plugin/DUMPS.md): reading the layout of a screen while the game runs
 
-[`archive/`](archive) holds my plans and working rules from December 2026 that I no longer use.
+[`archive/`](archive) holds my finished plans from December 2026.

@@ -58,7 +58,7 @@ From the pictures of the 0.46.1 run.
 
 ## 27 Dec 2026: Whole league tables on match day, one figure for expected goals (NOT YET SEEN IN GAME)
 
-Seen in the 0.46.1 run, in the save "Outlier Showcase" (Premier League).
+Seen in the 0.46.1 run, in a test save (Premier League).
 
 - **League table on Team News and Team Talk: all twenty clubs.** It ended at 19th: a row had a least height with which only nineteen fit. Rows are now 19 to 20 units high where the whole league fits that way. A larger league (24 clubs) still shows the part with your club in it.
 - **Tactics button over a team talk and an interview:** the icon touched the word and the word the edge. FM's own rule gives the button no room. It has 12 at both sides now and 6 between icon and word (`matchbars.py`, `tactics_button`, written into the template: no style).
@@ -88,7 +88,7 @@ Seen in the run of 0.46.1: the third tactic loaded, the window's opening and clo
 
 ## 27 Dec 2026: Club > Team Data without scores right after a load; Key people's names (NOT YET SEEN IN GAME)
 
-Seen in the run of 0.46.0 in the save "Outlier Showcase": every row of Team Data without Score, Best measure and Pct. for as long as the page was open, and Key Findings without its players on the first visit. Nathan: "Obviously if you notice any other issues, please note and fix them too."
+Seen in the run of 0.46.0 in a test save: every row of Team Data without Score, Best measure and Pct. for as long as the page was open, and Key Findings without its players on the first visit. Nathan: "Obviously if you notice any other issues, please note and fix them too."
 
 - **Both wait for the league's players to be read, and that took 32.1 s after the load** (3.7 s at the first start of the session). Two causes, which together give the times of three loads to within a second: one step a frame (everything one player is asked for was one step, and no second one was begun where the first had cost more than half of the frame's 2 ms), and a stop of 2.5 s after every screen FM opened, the page that waits for it among them.
 - **The read uses the whole of its 2 ms a frame now**, ask by ask. After a screen FM opens the first read after a load stops for 1 s; while a page on screen waits for it for 0.5 s, and it may take 4 ms a frame then. Your squad, read after it, goes by the same rule. The read of every half hour is as before (1 ms, 2.5 s).
