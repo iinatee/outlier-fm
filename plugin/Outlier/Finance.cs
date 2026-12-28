@@ -635,26 +635,7 @@ internal static class Finance
     }
 
     // "£59.71M", "£59,711,389", "(£30.35M)", "-£1.2K" -> ("£", value). UK formatting (comma thousands).
-    internal static (string Sym, double Value) ParseCash(string s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return (null, double.NaN);
-        s = s.Trim();
-        bool neg = s.StartsWith("(") || s.StartsWith("-") || s.StartsWith("−");
-        s = s.Trim('(', ')', '-', '−', ' ');
-        int i = 0;
-        while (i < s.Length && !char.IsDigit(s[i])) i++;
-        string sym = i > 0 ? s.Substring(0, i).Trim() : null;
-        int j = i;
-        while (j < s.Length && (char.IsDigit(s[j]) || s[j] == ',' || s[j] == '.')) j++;
-        if (j == i) return (sym, double.NaN);
-        string num = s.Substring(i, j - i).Replace(",", "");
-        if (!double.TryParse(num, NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return (sym, double.NaN);
-        string rest = s.Substring(j).Trim().ToUpperInvariant();
-        if (rest.StartsWith("K")) v *= 1e3;
-        else if (rest.StartsWith("M")) v *= 1e6;
-        else if (rest.StartsWith("B") || rest.StartsWith("BN")) v *= 1e9;
-        return (string.IsNullOrEmpty(sym) ? null : sym, neg ? -v : v);
-    }
+    internal static (string Sym, double Value) ParseCash(string s) { var (sym, v, _) = ContractPlan.ParseMoney(s); return (sym, v); }
 
     internal static string Cash(double v)
     {
