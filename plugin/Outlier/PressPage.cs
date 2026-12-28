@@ -27,7 +27,7 @@ internal static class PressPage
     private sealed class Reading
     {
         public readonly PressFacts F = new(); public readonly ClubAsk A = new(Part); public float From;
-        public TypedValue Fixture, Comp, Ours, Stage; public int Rank = 9, Type = -1; public float FinalAt = -1; public bool On, Swapped; public int Filled = -1; public readonly List<(TypedValue Row, Game G)> Near = new();       // On: it is what the page shows
+        public TypedValue Fixture, Comp, Ours, Stage; public int Rank = 9, Type = -1; public float FinalAt = -1; public bool On, Swapped; public int Filled = -1, Heard = -1; public float HeardAt; public float Quiet(float now) => now - Math.Max(HeardAt, From); public readonly List<(TypedValue Row, Game G)> Near = new();       // On: it is what the page shows. Quiet: how long FM has said nothing new
         public bool Over, Final, Dated, Sides, StoriesIn, GamesIn, TableIn;
         public double HomeN = double.NaN, AwayN = double.NaN; public string AggH = "", AggA = ""; public readonly PressStory Second = new(); public readonly List<PressStory> Rest = new();
         public readonly List<PressGame> Plain = new(), Grouped = new(); public readonly List<Game> Ahead = new(); public string NextOf = "";
@@ -86,9 +86,9 @@ internal static class PressPage
         if (now >= p.NextLook) { p.NextLook = now + (p.Shown ? Look : 0.05f); if (!Room(p)) return; p.Cup ??= Which(p); }
         if (p.Cup == null) { if (now - p.From > RoomBy) Leave("neither the league's nor the cup's block was found"); return; }
         if (_r == null && now >= p.Wait) { Begin(p, now); if (_p != p) return; }
-        if (_r != null) { _r.A.Pump(Idle.ForPage()); Right(p, _r, now); if (_p != p) return; }
+        if (_r != null) { _r.A.Pump(Idle.ForPage()); if (_r.Heard != _r.A.Version) { _r.Heard = _r.A.Version; _r.HeardAt = now; } Right(p, _r, now); if (_p != p) return; }
         if (_r != null) { Short(p, _r, now); if (_p != p) return; }
-        if (_r != null) { if (!_r.Final && PressRule.OfToday(_r.F, now - _r.From) == true && (_r.Final = _r.A.Settled(now, _r.Sides && _r.StoriesIn && _r.GamesIn && (_r.F.Cup || _r.TableIn), Cap))) _r.FinalAt = now; Again(p, _r, now); }
+        if (_r != null) { if (!_r.Final && PressRule.OfToday(_r.F, _r.Quiet(now)) == true && (_r.Final = _r.A.Settled(now, _r.Sides && _r.StoriesIn && _r.GamesIn && (_r.F.Cup || _r.TableIn), Cap))) _r.FinalAt = now; Again(p, _r, now); }
         if (p.Want != null) { Seek(p); if (_p != p) return; }
         Paint(p, now);
     }
@@ -150,11 +150,11 @@ internal static class PressPage
     // it stood there for good. The match just played is one of today's: another one is changed for today's of your team, or asked for anew until FM has it
     private static void Right(Page p, Reading r, float now)
     {
-        if (r.Final || r.Swapped || PressRule.OfToday(r.F, now - r.From) != false) return;
+        if (r.Final || r.Swapped || PressRule.OfToday(r.F, r.Quiet(now)) != false) return;
         if (!p.Old) { p.Old = true; Note($"FM's last match is still {r.F.Home.Team.Name} against {r.F.Away.Team.Name} of {r.F.Day}, today is {r.F.Today}"); }
         var row = r.Near.Find(q => PressRule.Ours(q.G, r.F)).Row ?? r.Grouped.Concat(r.Plain).FirstOrDefault(g => PressRule.Ours(g, r.F))?.Row as TypedValue;
         if (row != null) { Fm.Release(Hold); r.End(); Start(p, row, now); _r.Swapped = true; _r.F.Today = r.F.Today; Note($"today's match of your team taken {now - p.From:0.0} s after FM's page came"); return; }
-        if (now - r.From > 0.6f + 0.4f * p.Early) { p.Early++; Drop(p, now + 0.2f); if (p.Shown && p.Early > 8) None(p, "today's match not found again"); }
+        if (PressRule.LetGo(r.A.AllIn, now - r.From, r.Quiet(now), p.Early)) { p.Early++; Drop(p, now + 0.2f); if (p.Shown && p.Early > 8) None(p, "today's match not found again"); }
     }
 
     // 0.48.1, 28 Dec: Instant Result pressed before the match. Today's match was found, all of FM's answers were in, and still there was not enough for a page: what FM
@@ -168,7 +168,7 @@ internal static class PressPage
     }
     private static void Short(Page p, Reading r, float now)
     {
-        if (p.Shown || p.Early > 8 || PressRule.OfToday(r.F, now - r.From) != true || now - r.From < (r.A.AllIn ? 0.9f : 1.8f) || Lacks(p, r, now) is not { Length: > 0 } gone) return;
+        if (p.Shown || p.Early > 8 || PressRule.OfToday(r.F, r.Quiet(now)) != true || !PressRule.LetGo(r.A.AllIn, now - r.From, r.Quiet(now), p.Early) || Lacks(p, r, now) is not { Length: > 0 } gone) return;
         Note($"asked again ({++p.Early}), FM has not said: {gone}"); Drop(p, now + 0.2f);
     }
 
@@ -297,8 +297,8 @@ internal static class PressPage
         if (r is { F.Cup: false, Type: >= 0 and not 2 }) { Leave($"stage of kind {r.Type}, not a table"); return; }
         if (!p.Framed && !p.View.Busy) Frame(p);
         string gone = r == null ? "between two readings" : Lacks(p, r, now); bool some = gone == "";
-        if (!p.Shown && !some && since > (p.Old || p.Early > 0 ? 2 * GiveUp : GiveUp)) { Leave($"not enough came{(p.Old && r?.Swapped != true ? ", FM kept to the match before" : "")}: {gone} (not answered: {r?.A.Missing ?? "nothing asked"})"); return; }
-        if (some && PressRule.OfToday(r.F, now - r.From) != true) some = false;                                 // never the match before
+        if (!p.Shown && !some && since > (p.Old || p.Early > 0 || r != null && !r.A.AllIn && r.Quiet(now) < PressRule.Still ? 2 * GiveUp : GiveUp)) { Leave($"not enough came{(p.Old && r?.Swapped != true ? ", FM kept to the match before" : "")}: {gone} (not answered: {r?.A.Missing ?? "nothing asked"})"); return; }
+        if (some && PressRule.OfToday(r.F, r.Quiet(now)) != true) some = false;                                 // never the match before
         if (r is { Final: true, On: false } && (!Stands || now - r.FinalAt > 0.6f))                              // it stands as it was until all is in again, with what isn't waited for
         {
             bool stood = Stands && p.Shown; r.On = true; if (stood) { Whole(r); string was = PressRule.Says(_known), be = PressRule.Says(r.F); if (was == be && p.Built >= 0) p.Built = r.A.Version; else Note($"read again: {PressRule.Changed(_known, r.F)}"); }

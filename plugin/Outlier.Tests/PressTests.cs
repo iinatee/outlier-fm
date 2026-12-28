@@ -86,6 +86,17 @@ public class PressTests
         f.Settled = true; Assert.Contains("Newcastle", Words(PressPlan.Build(f, 2258, 884), "lead"));
     }
 
+    // On a slow PC the answers come one by one over seconds: a reading is not let go while they do, or every try would start from nothing and FM's own page come in the end
+    [Fact]
+    public void ASlowPcIsWaitedFor()
+    {
+        int Tries(float every, float last, bool all) { int n = 0; float from = 0; for (float t = 0; t < 6; t += 0.05f) { float age = t - from, heard = Math.Min(MathF.Floor(age / every) * every, last); if (all && age >= last) return n; if (PressRule.LetGo(false, age, age - heard, n)) { n++; from = t; } } return n; }
+        Assert.Equal(0, Tries(0.4f, 5.5f, true)); Assert.Equal(0, Tries(0.9f, 5.4f, true));                 // all in after five and a half seconds, in the first reading
+        Assert.Equal(2, Tries(0.4f, 0.4f, false));                                                          // silent after the first answers: asked again, later each time
+        Assert.False(PressRule.LetGo(false, 1.7f, 1.7f, 0)); Assert.True(PressRule.LetGo(false, 1.8f, 1.8f, 0)); Assert.False(PressRule.LetGo(false, 3.1f, 3.1f, 1)); Assert.True(PressRule.LetGo(false, 3.2f, 3.2f, 1)); Assert.False(PressRule.LetGo(false, 4.9f, 4.9f, 2)); Assert.True(PressRule.LetGo(false, 5f, 5f, 7));
+        Assert.False(PressRule.LetGo(true, 0.8f, 0, 0)); Assert.True(PressRule.LetGo(true, 0.9f, 0, 0));       // every answer in, and not enough: soon
+    }
+
     // The run of 0.48.0: Aston Villa against Sunderland at 17:30 stood as 0 - 0 on the page after a match at 15:00, and as "D 0 - 0" for both in the table
     [Fact]
     public void AMatchStillToComeHasItsKickOffAndNoScore()

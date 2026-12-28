@@ -80,7 +80,8 @@ internal static class PressRule
     }
     private static (int A, int B)? Figures(string s) { var p = s.Split('\u2013', '-'); return p.Length == 2 && int.TryParse(p[0].Trim(), out int a) && int.TryParse(p[1].Trim(), out int b) ? (a, b) : null; }
 
-    // Whether the match FM gives is the one just played: true, false, or null as long as that can't be told. Where FM never says a date, it is taken for it
+    // Whether the match FM gives is the one just played: true, false, or null as long as that can't be told. Where FM has said all it says without a date, it is taken for it
+    // (waited: since its last answer)
     internal static bool? OfToday(PressFacts f, float waited)
     {
         int day = ClubRead.DayNumber(f.Day), today = ClubRead.DayNumber(f.Today); if (day > 0 && today > 0) return day == today; return waited > 1.2f ? true : null;
@@ -104,6 +105,11 @@ internal static class PressRule
 
     // What a page can't do without; the score is waited for a while. "": it can be drawn
     internal static string Lacks(PressFacts f, bool stories, bool patient) => string.Join(", ", new[] { f.Home.Team.Is && f.Away.Team.Is ? "" : "the two teams", f.Lead.Is || stories ? "" : "the news", f.Score != "" || !patient ? "" : "the score" }.Where(s => s != ""));
+
+    // Whether a reading that isn't enough is let go, to ask again. With every answer in, soon. Else only when FM has fallen silent, and later each time: on a slow PC, or
+    // with FM busy after full time, the answers take their time, and a new try starts from nothing
+    internal const float Still = 1f;
+    internal static bool LetGo(bool allIn, float waited, float quiet, int tries) => allIn ? waited >= 0.9f : quiet >= Still && waited >= (tries <= 0 ? 1.8f : tries == 1 ? 3.2f : 5f);
 
     // Why the day may not be as it ended: FM links a score to its match once it is over, and says who scored. "": nothing against it
     internal static string Doubt(PressFacts f)
