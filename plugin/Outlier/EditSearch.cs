@@ -28,6 +28,9 @@ namespace Outlier;
 internal static class EditSearch
 {
     private const string Switch = "OlrAttributesSwitch", Page = "OlrEditSearch";
+    // FM's box for an amount keeps 150 units for the amount itself, whatever it is put in, and its - and + get what is left: of our 174
+    // that was 24 for the two of them, of the 126 at 16:9 nothing. With this class of FM's own above it, it keeps 80
+    private const string Narrow = "recruitment-attribute-value-combobox";
     private const float Every = 0.1f, After = 0.3f, Patience = 4f, Longer = 1f, AskMs = 1.5f;
     private static Color Clear => new(0, 0, 0, 0); private static Color Mark => Hex(Olr.Accent); private static Color White => new(1, 1, 1, 0.10f);
 
@@ -40,7 +43,7 @@ internal static class EditSearch
     private static readonly List<Field> Fields = new();
     private static List_ _conditions, _attributes;
     private static SIDropdown _add;
-    private static float _at, _next, _tick, _seek;
+    private static float _at, _next, _tick, _seek, _amounts;
     // The time FM has run since the page came. A second FM stands still, or he is away from it, is no second it had to answer in
     private static float _awake;
     private static float _asked = -1f, _named = -1f, _again;     // by that time: when FM was asked, when all the names had come, when to begin anew
@@ -87,6 +90,7 @@ internal static class EditSearch
         if (_page != null && _page.Pointer == e.Pointer && _page.panel != null && _looked) return;
         Drop();
         _page = e; _at = _tick = Time.realtimeSinceStartup; _next = 0; _errors = 0;
+        e.AddToClassList(Narrow);
     }
 
     public static void NewSave() { Drop(); _page = null; }
@@ -99,7 +103,7 @@ internal static class EditSearch
         EditSearchPitch.Drop();
         Keep.Clear(); Fields.Clear();
         _cover = null; _conditions = _attributes = null; _add = null; _console = false;
-        _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = 0;
+        _off = _looked = _shown = false; _before = -1; _choices = 0; _set = -1; _tries = _dead = _lines = 0; _again = _awake = _seek = _amounts = 0;
     }
 
     // FM's list as it was read
@@ -138,6 +142,7 @@ internal static class EditSearch
         if (_page.panel == null) { if (_looked) Drop(); _at = now; _next = now + Every; _errors = 0; return; }     // closed. FM may bring the same page back
         if (!_looked || !Whole && _awake >= _seek) Parts();
         EditSearchPitch.Look(_conditions?.Of, now);
+        if (_awake >= _amounts) Amounts();
         bool stood = now - _at > After;                          // FM fills the fields a moment after the page is up: no "Any" before a choice
         foreach (var f in Fields)
         {
@@ -207,6 +212,41 @@ internal static class EditSearch
         string Has(object o) => o == null ? "missing" : "there";
         Log($"the page is {(_looked ? "whole now" : "up")}: {Fields.Count} of 2 fields for \"Any\", conditions {Has(_conditions)}, attributes {Has(_attributes)}, Add Condition {Has(_add)}, search box {(EditSearchPanel.HasBox ? "there" : "missing")}");
         _looked = true;
+    }
+
+    // ---- amounts: "£100M", with FM's - and + in the same box ----
+
+    private static bool _measured;
+
+    // The amount takes all the room beside the buttons: its arrow stands at the end of it as in the other boxes, and a press anywhere in it
+    // opens the list. FM's own is as wide as its words here. New rows come with a condition, and "Is Between" brings a second box
+    private static void Amounts()
+    {
+        _amounts = _awake + 0.5f;
+        foreach (var l in new[] { _conditions, _attributes })
+        {
+            if (l == null) continue;
+            var words = l.Of.Query<VisualElement>((string)null, "si-combobox__selection-field").ToList();
+            var typed = l.Of.Query<VisualElement>((string)null, "si-combobox__input-field").ToList();
+            for (int i = 0; i < words.Count && !_measured; i++) Measure(words[i]);
+            for (int i = 0; i < words.Count; i++) words[i].style.width = Length.Percent(100);
+            for (int i = 0; i < typed.Count; i++) typed[i].style.width = Length.Percent(100);
+        }
+    }
+
+    // once a session, for the log: how the first one stands that has been laid out since
+    private static void Measure(VisualElement words)
+    {
+        if (!(words.layout.width > 0f) || words.style.width.value.unit != LengthUnit.Percent) return;
+        var box = words;
+        while (box != null && !box.ClassListContains("si-combobox")) box = box.hierarchy.parent;
+        if (box == null) return;
+        var buttons = box.Query<VisualElement>((string)null, "si-combobox__button").ToList();
+        if (buttons.Count == 0) return;
+        _measured = true;
+        string of = "";
+        for (int i = 0; i < buttons.Count; i++) of += $", button {buttons[i].layout.width:0} in {buttons[i].hierarchy.parent.layout.width:0}";
+        Log($"an amount's box is {box.layout.width:0} wide: words {words.layout.width:0} in {words.hierarchy.parent.layout.width:0}{of}");
     }
 
     private static SIDropdown First(VisualElement e, int depth)

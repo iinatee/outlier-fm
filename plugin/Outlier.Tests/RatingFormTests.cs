@@ -83,4 +83,13 @@ public class RatingFormTests
         Assert.Equal("1 without a rating", RatingForm.Unrated(1));
         Assert.Equal("4 without a rating", RatingForm.Unrated(4));
     }
+
+    [Theory]
+    [InlineData(14.0, "", "No match ratings kept by FM")]      // Foden in the run of 0.48.0
+    [InlineData(null, "0 (6)", "No match ratings kept by FM")]  // six times a substitute
+    [InlineData(0.0, "0", "No matches rated yet")]
+    [InlineData(null, "", "No matches rated yet")]
+    [InlineData(null, null, "No matches rated yet")]
+    public void OnlyAPlayerWhoHasNotPlayedHasNoMatchYet(double? number, string words, string says) =>
+        Assert.Equal(says, RatingForm.Nothing(RatingForm.Games(number, words)));
 }

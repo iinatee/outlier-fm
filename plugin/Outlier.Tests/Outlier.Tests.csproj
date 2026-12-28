@@ -78,6 +78,7 @@
     <Compile Include="../Outlier/LayoutRule.cs" Link="Plugin/LayoutRule.cs" />
     <Compile Include="../Outlier/BeneathRule.cs" Link="Plugin/BeneathRule.cs" />
     <Compile Include="../Outlier/HomeTurnRule.cs" Link="Plugin/HomeTurnRule.cs" />
+    <Compile Include="../Outlier/HomeMailRule.cs" Link="Plugin/HomeMailRule.cs" />
     <Compile Include="../Outlier/PageStayRule.cs" Link="Plugin/PageStayRule.cs" />
     <Compile Include="../Outlier/PagePictureRule.cs" Link="Plugin/PagePictureRule.cs" />
     <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />

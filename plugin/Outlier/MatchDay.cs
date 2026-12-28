@@ -970,7 +970,8 @@ internal static partial class MatchDay
         }
         return p.Fm.Count > 0 && ClubStage.Showing(p.Fm[0]) ? Of(p.Fm[0], 0) : null;
     }
-    private static SIButton Ok(Page p) => p.Panel.Q("Ok", (string)null) is { } e && ClubStage.Showing(e) ? First<SIButton>(e, 0) : null;
+    private static SIButton Ok(Page p) => Lone(p, "Ok");
+    private static SIButton Lone(Page p, string name) => p.Panel.Q(name, (string)null) is { } e && ClubStage.Showing(e) ? First<SIButton>(e, 0) : null;
     private static string Reads(VisualElement e) => e != null && First<TextElement>(e, 0) is { } t ? Fm.Text(t.text ?? "").Trim() : "";
 
     // ---- somebody picked can't play (TeamGaps.cs) -----------------------------------------------------------------------------------------------------------
@@ -1256,11 +1257,12 @@ internal static partial class MatchDay
             {
                 LineUp => r.Side[p.Home ? 0 : 1].ElevenIn && p.Known, Table => r.F.Table.Count > 0 && p.Known, Talk => r.MenIn && r.F.Groups.Length > 0, Interview => r.Room != null ? Some(r) : r.Now.Question != "", _ => true,
             });
-            if (p.Boxed && since > (p.Which == Box && TeamGaps.Expected && Ok(p) != null ? 0.03f : 0.12f) && Answer(p, true) == null)
+            if (p.Boxed && DayRule.Box(Answer(p, true) != null, p.Which == Box && p.W >= TeamGapsPlan.BoxW + 40 && Ok(p) != null, p.Which == Box && Lone(p, "OpenWizard") != null, since, TeamGaps.Expected) is var asks && asks != DayRule.Asks.Goes)
             {
                 // somebody picked can't play: the same box of FM's with one button, and then ours with the players
-                if (p.Which == Box && Ok(p) != null && p.W >= TeamGapsPlan.BoxW + 40) { _box?.End(); _box = null; p.Which = Gaps; p.From = now; Words(p, r.F); p.Gaps = TeamGaps.Of(p.Panel, r.F.Title, Reads(Ok(p)), now); }
-                else if (since > 0.6f) Leave("FM asks something else here");
+                if (asks == DayRule.Asks.Gaps) { _box?.End(); _box = null; p.Which = Gaps; p.From = now; Words(p, r.F); p.Gaps = TeamGaps.Of(p.Panel, r.F.Title, Reads(Ok(p)), now); }
+                else if (asks == DayRule.Asks.Pieces) Leave("the set pieces are to be set up first");
+                else if (asks == DayRule.Asks.Else) Leave("FM asks something else here");
                 return;
             }
             // from inside a match there is no next fixture to head it with

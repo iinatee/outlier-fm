@@ -42,6 +42,42 @@ internal static class TabLists
         catch (Exception e) { _noWindow = true; Note("a window may change the bar: " + Settings.FirstLine(e.Message)); }
     }
 
+    // After 0.48.0: "Leave Press Conference" opened Messages again, and the bar and the list said Home. FM names the page anew when a panel has closed, and takes the highest one in that
+    // panel's own layer or below it (PanelManager.PanelClosed). Press conferences, player talks, team and board meetings are in "Menu", which is above the main screens and below the pages
+    // over them, so it found Home under the message it had just opened itself. (In FM both are one tab, "Portal", and nobody sees it.) So the page that is open is held against the one
+    // FM named, and named again the way FM does it where they differ.
+    private static readonly NamedRule Rule = new();
+    private static bool _noName;
+    private static float _soon = -1f, _nameAt;
+    private static int _named;
+
+    // FM closes a panel (PageStay's hook)
+    internal static void Shuts(Panel panel)
+    {
+        if (_noName) return;
+        try { if (panel?.hierarchy.parent is { } layer && Array.IndexOf(PagePicture.Over, layer.name) >= 0) { _soon = Time.realtimeSinceStartup + 1.5f; Beat.Wake(); } }
+        catch (Exception e) { _noName = true; Note("the page's name is left to FM: " + Settings.FirstLine(e.Message)); }
+    }
+
+    // Every beat for a moment after that, else four times a second
+    internal static void Named(GameWorldTabsAndBookmarksModule m, float now)
+    {
+        bool soon = now < _soon;
+        if (_noName || m == null || !soon && now < _nameAt) return;
+        _nameAt = now + 0.25f;
+        try
+        {
+            var page = MatchMode.Live || League.BeforeCareer ? null : Beneath.Page?.TryCast<Panel>();
+            if (page != null && (HomeTurn.Leaves(page) || PageStay.Has(page) || page.PanelID?.Description is not { DoNotUpdateTabSelections: false })) page = null;
+            long open = page?.PanelID.Pointer.ToInt64() ?? 0, named = page == null ? 0 : m.m_currentOpenPanel?.m_value?.Pointer.ToInt64() ?? 0;
+            bool calm = open == named || !PagePicture.Shows && !ContinueCard.On && !ProcTime.Up && !PagePicture.Windows(Beneath.Root);
+            if (!Rule.Look(open, named, calm, soon, now)) return;
+            if (_named++ < 20) Out.Line($"tabs: FM named #{m.m_currentOpenPanel?.m_value?.name} while #{page.name} is open: named again");
+            m.OnNewHighestPanelAfterClosing(page);
+        }
+        catch (Exception e) { _noName = true; Note("the page's name is left to FM: " + Settings.FirstLine(e.Message)); }
+    }
+
     internal static void Look(GameWorldTabsAndBookmarksModule m, float now)
     {
         if (_off) return;

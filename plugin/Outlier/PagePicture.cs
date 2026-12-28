@@ -579,11 +579,12 @@ internal static class PagePicture
 
     // Something lies over the pages: a tooltip, a menu, a card, a window. It would be in the picture
     private static bool Covered() => Tip.Up || Fade.Floats || Hover.Moving || Windows();
-    private static bool Windows()
+    private static bool Windows() => Windows(_root);
+    internal static bool Windows(VisualElement root)
     {
-        for (int i = _root.hierarchy.childCount - 1; i >= 0; i--)
+        for (int i = (root?.hierarchy.childCount ?? 0) - 1; i >= 0; i--)
         {
-            if (_root.hierarchy[i] is not { } l || Array.IndexOf(Over, l.name) < 0) continue;
+            if (root.hierarchy[i] is not { } l || Array.IndexOf(Over, l.name) < 0) continue;
             for (int n = l.hierarchy.childCount - 1; n >= 0; n--) if (l.hierarchy[n] is { } e && e.TryCast<Panel>() != null && ClubStage.Showing(e)) return true;
         }
         return false;
