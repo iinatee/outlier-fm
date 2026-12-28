@@ -27,6 +27,7 @@ The owner, 28 Dec 2026 04:31: "Redesign this page. Staff should be grouped by de
 - Wages left if all sign: FM's own sum of the offers where it gives one, else theirs added up; nothing where a wage isn't known.
 - The staff pop-up (`StaffCard`) opens from every hover icon here, with club, wage and status in place of the responsibilities.
 - One thing the drawing didn't have: a link to FM's own page.
+- A page FM only brings back, without announcing it, is found too (`StaffOffers.Poll`), and one announced again while ours is on it is not held or faded. Log: "staffoffers: FM's page announced" or "seen".
 - 0.48.1: in 0.48.0 it never came up. The club page's watch (`ClubWatch`) holds every page about a club for a moment and so ended the row of pages asked in `Fade` before this one. Pages known by their name are now asked first.
 
 ## 28 Dec 2026: Press conferences in the look of the interview (NOT YET SEEN IN GAME)
