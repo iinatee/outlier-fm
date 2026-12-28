@@ -11,7 +11,7 @@ public class HomeMailRuleTests
         r.Came();
         Assert.True(r.Look(true, true, 640f, 1f)); Assert.False(r.Look(true, true, 0f, 1.3f)); Assert.True(r.Due);
         Assert.True(r.Look(true, false, 640f, 3f));                                        // FM puts it back as the list is made anew
-        Assert.False(r.Look(true, false, 0f, 3.3f)); Assert.False(r.Look(true, false, 0f, 4.9f)); Assert.False(r.Due);
+        Assert.False(r.Look(true, false, 0f, 3.3f)); Assert.False(r.Look(true, false, 0f, 4.9f)); Assert.False(r.Due); Assert.Equal(HomeMailRule.Ending.Top, r.End);
         Assert.False(r.Look(true, false, 300f, 6f));
     }
 
@@ -37,6 +37,25 @@ public class HomeMailRuleTests
     {
         var r = new HomeMailRule(); r.Came(); int n = 0;
         for (float t = 0f; t < 60f; t += 0.3f) if (r.Look(true, false, 640f, t)) n++;
-        Assert.Equal(HomeMailRule.Most, n); Assert.False(r.Due);
+        Assert.Equal(HomeMailRule.Most, n); Assert.False(r.Due); Assert.Equal(HomeMailRule.Ending.Tired, r.End);
+    }
+
+    [Fact] public void What_FM_does_while_the_days_run_uses_nothing_up()
+    {
+        var r = new HomeMailRule(); r.Came(); int n = 0;
+        for (float t = 0f; t < 20f; t += 0.3f) if (r.Look(true, true, 640f, t)) n++;
+        Assert.Equal(HomeMailRule.Most, n); Assert.True(r.Due);
+        Assert.True(r.Look(true, false, 640f, 21f)); Assert.Equal(1, r.Puts);
+    }
+
+    // 0.48.2: a message's row has a list of its own for its tags, and in the tree those bars come before the message list's. The one taken was always at the top, and nothing happened
+    [Fact] public void The_list_is_the_message_list_not_one_inside_a_row()
+    {
+        (bool, bool) hidden = (true, false), list = (true, true), tags = (false, true);
+        Assert.Equal(0, HomeMailRule.Pick(new[] { list, tags, tags, tags }));
+        Assert.Equal(1, HomeMailRule.Pick(new[] { tags, list, tags }));
+        Assert.Equal(3, HomeMailRule.Pick(new[] { hidden, tags, tags, list, tags, hidden }));          // another tab than the first is open
+        Assert.Equal(-1, HomeMailRule.Pick(new[] { tags, tags, hidden }));
+        Assert.Equal(-1, HomeMailRule.Pick(new (bool, bool)[0]));
     }
 }
