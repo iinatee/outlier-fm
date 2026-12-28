@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: What the first run of 0.48.0 showed of the agent and player windows (NOT YET SEEN IN GAME)
+
+- **An agent opened as "Player", without his demands.** FM asks an agent in `QuickChatDynamicCard` too, its window for short talks, and `person` is the player there. Who speaks now decides (`MeetRule.With`): the player, his agent, or somebody else, who stays FM's.
+- **Demands before answers.** `Player.PlayerAgentDemands` is read again with everything the agent says. Until it is in, no answer can be pressed; once something has been said and no demands come within 1.5 s, or FM doesn't answer at all, FM's own window opens and the log says why.
+- **See-through window.** A view draws only the tiles in it, never the ground of the page itself: the window's host has the ground, the edge and the corners now.
+- **The conversation goes on** when FM opens its window anew after an answer, if it is about the same player.
+- **The answer under the mouse** was lit over its words; the light is under them now, in the interview, Team Talk and press conferences too.
+- The window is 110 higher, for long answers. FM's reasons for happiness are sentences: they take a second line where they were cut.
+
 ## 28 Dec 2026: Player talks, team meetings and the agent window (NOT YET SEEN IN GAME)
 
 The owner asked for an overhaul of the player interactions and of the agent's window, and said yes to the drawings. 21:9 and 16:9.

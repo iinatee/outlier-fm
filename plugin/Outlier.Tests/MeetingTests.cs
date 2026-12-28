@@ -102,4 +102,23 @@ public class MeetingTests
 
     [Fact]
     public void AFactFmDoesNotGiveIsLeftOut() { var l = Words(Page("meeting-bare")); foreach (string s in new[] { "Release clause", "Wage", "Morale" }) Assert.DoesNotContain(s, l); }
+
+    // FM asks an agent in its window for short talks (run of 0.48.0): "Player chat" was shown for him, without what he asks for
+    [Fact]
+    public void WhoSpeaksSaysWhoseWindowItIs()
+    {
+        Assert.Equal(MeetRule.Who.Player, MeetRule.With(true, false, "Declan Rice", "Declan Rice")); Assert.Equal(MeetRule.Who.Player, MeetRule.With(true, null, "Declan Rice", "Declan Rice"));
+        Assert.Equal(MeetRule.Who.Agent, MeetRule.With(true, true, "Jay Smith", "Declan Rice")); Assert.Equal(MeetRule.Who.Agent, MeetRule.With(true, true, "", ""));
+        Assert.Equal(MeetRule.Who.Else, MeetRule.With(true, false, "Jay Smith", "Declan Rice")); Assert.Equal(MeetRule.Who.Else, MeetRule.With(false, true, "Jay Smith", "Jay Smith"));
+        foreach (var w in new[] { MeetRule.With(true, null, "Jay Smith", "Declan Rice"), MeetRule.With(null, true, "A", "B"), MeetRule.With(true, null, "", "B") }) Assert.Equal(MeetRule.Who.Unknown, w);
+    }
+
+    // Demands are always on the page before one can agree to them
+    [Fact]
+    public void AnAgentIsOnlyAnsweredOnceHisDemandsAreKnown()
+    {
+        Assert.True(MeetRule.Told(true, true, true, false)); Assert.True(MeetRule.Told(false, true, false, false)); Assert.True(MeetRule.Told(false, false, true, true));
+        Assert.False(MeetRule.Told(false, true, true, false)); Assert.False(MeetRule.Told(false, false, false, false)); Assert.False(MeetRule.Told(false, false, true, false));
+        foreach (string page in new[] { "meeting-agent-later", "meeting-agent-long", "meeting-agent-much" }) Assert.NotEmpty(All(Page(page).Kids.Single(k => k.Key == "wants")).Where(b => b.Wrap && b.Text != null));
+    }
 }
