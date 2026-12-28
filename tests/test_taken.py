@@ -12,7 +12,7 @@ import playerviews
 import taken
 
 # FM's own templates we only point at, as they are
-POINTED_AT = {'PersonPicture', 'TeamIcon16px', 'TeamIcon20px', 'TacticalPlannerTeamInstructionsBlock', 'TacticalPlannerTeamInstructionsPitchBlock'}
+POINTED_AT = {'PersonPicture', 'PlayerNameButton', 'TeamIcon16px', 'TeamIcon20px', 'TacticalPlannerTeamInstructionsBlock', 'TacticalPlannerTeamInstructionsPitchBlock'}
 
 
 def _pairs():
