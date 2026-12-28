@@ -165,7 +165,7 @@ public class OfferFiguresTests
 
     [Theory]
     [InlineData("10%", true)] [InlineData("7.5 %", true)] [InlineData("10% of the fee", false)] [InlineData("£10K", false)] [InlineData("", false)] [InlineData(null, false)]
-    public void Only_the_yearly_rise_is_a_bare_percentage(string text, bool want) => Assert.Equal(want, OfferFigures.BarePercent(text));
+    public void A_bare_percentage(string text, bool want) => Assert.Equal(want, OfferFigures.BarePercent(text));
 
     [Theory]
     [InlineData("£62K p/w", "£53K p/w", "£9K less")]
@@ -197,13 +197,32 @@ public class OfferFiguresTests
     [InlineData("3 years", "30/6/2036", "")]
     public void How_much_longer_the_contract_is(string length, string end, string want) => Assert.Equal(want, OfferFigures.Longer(length, end));
 
+    // The owner's offer of 28 Dec 2026 on 0.47.2: £1.7M once 20 league games are played read "£34M in all, for 20 games"
     [Theory]
-    [InlineData("10 games", "£1K", "£10K")]
-    [InlineData("25 Appearances", "£850", "£21.3K")]
-    [InlineData("1 games", "£1K", "")]
-    [InlineData("Next season", "£1K", "")]
-    [InlineData("10 games", "", "")]
-    public void A_bonus_for_each_game_comes_to(string times, string amount, string want) => Assert.Equal(want, OfferFigures.InAll(times, amount));
+    [InlineData("Per League Appearance", "10 games", "£1K", "£10K")]
+    [InlineData("Per League Appearance", "25 Appearances", "£850", "£21.3K")]
+    [InlineData("<b>Per League Appearance</b>", "10 games", "£1K", "£10K")]
+    [InlineData("Per League Appearance", "1 games", "£1K", "")]
+    [InlineData("Per League Appearance", "Next season", "£1K", "")]
+    [InlineData("Per League Appearance", "10 games", "", "")]
+    [InlineData("After League Appearances", "20 games", "£1.7M", "")]
+    [InlineData("After International Appearances", "10 games", "£500K", "")]
+    [InlineData("After League Goals", "10 goals", "£500K", "")]
+    [InlineData("Performance Fee", "10 games", "£1K", "")]     // the word itself, not letters of another
+    [InlineData("Na wedstrijden in de competitie", "20 games", "£1K", "")]
+    [InlineData("", "10 games", "£1K", "")] [InlineData(null, "10 games", "£1K", "")]
+    public void Only_what_is_paid_for_each_game_is_added_up(string clause, string times, string amount, string want) => Assert.Equal(want, OfferFigures.InAll(clause, times, amount));
+
+    // FM's percentages among a contract's clauses: only one of them raises the wage each year
+    [Theory]
+    [InlineData("Yearly Wage Rise", "10%", true)]
+    [InlineData("Yearly Wage Rise", "12.5 %", true)]
+    [InlineData("Yearly Wage Rise", "£5K", false)]
+    [InlineData("Top Division Relegation Wage Drop", "30%", false)]
+    [InlineData("Sell On Fee Percentage", "10%", false)]
+    [InlineData("Top Division Promotion Wage Rise", "10%", false)]
+    [InlineData("", "10%", false)] [InlineData(null, "10%", false)]
+    public void Only_the_yearly_rise_raises_the_wage_each_year(string clause, string chosen, bool want) => Assert.Equal(want, OfferFigures.YearlyRise(clause, chosen));
 
     [Theory]
     [InlineData("The transfer will go through in the next transfer window starting on Wednesday 4th January 2034.", "4 January 2034")]

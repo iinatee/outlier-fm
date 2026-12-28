@@ -222,7 +222,7 @@ internal static class OfferFigures
 
     public static string Plain(string text) => Clean(text ?? "");
 
-    // "10%" and nothing else: among a contract's clauses only the yearly rise is one
+    // "10%" and nothing else
     public static bool BarePercent(string text) => Regex.IsMatch(Clean(text ?? ""), @"^\d+(?:[.,]\d+)?\s*%$");
 
     // "a week" for "p/w"; "" for a period Outlier doesn't know
@@ -268,14 +268,21 @@ internal static class OfferFigures
 
     private static string Count(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 
-    // what "£1K" for each of "10 games" comes to: "£10K"; "" for any other choice
-    public static string InAll(string times, string amount)
+    // What "£1K" for each of "10 games" comes to: "£10K"; "" for any other choice. Only a clause FM calls "Per ..." is paid each time:
+    // "After League Appearances" is one payment once the games are played, and one whose name says neither gets no sum.
+    public static string InAll(string clause, string times, string amount)
     {
+        if (!Regex.IsMatch(Clean(clause ?? ""), @"^Per\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)) return "";
         var m = Regex.Match(Clean(times ?? ""), @"^(\d{1,3})\s+(?:games|appearances|matches)$", RegexOptions.IgnoreCase);
         if (!m.Success || !Money(amount, out double v, out _) || v <= 0) return "";
         int n = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
         return n > 1 ? Short(v * n, Sign(amount)) : "";
     }
+
+    // "Yearly Wage Rise", "10%": the one percentage that raises the wage each year. A wage drop on relegation and a part of the next
+    // fee are percentages too.
+    public static bool YearlyRise(string clause, string chosen) =>
+        BarePercent(chosen) && Regex.IsMatch(Clean(clause ?? ""), @"^Yearly\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     // the day the next transfer window opens, out of the director of football's note ("... in the next transfer window starting
     // on Wednesday 4th January 2034."): "4 January 2034"; "" for any other text
