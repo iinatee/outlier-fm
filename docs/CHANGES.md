@@ -6,6 +6,17 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 In the run of 0.48.1 "Media relationship" ran into "Outspoken" on Heinze's page, under Person. The words before a fact have 110 units and these need 122. They now read "Media handling" (about 95), as on the other staff cards and in FM. The values keep all their room, so none takes another line; the page's heights and every other word are as before, in both shapes. A test holds every word of these lists to its room (`ManagerPlan.LabelW`).
 
+## 28 Dec 2026: Press conferences, meetings, talks and an agent's window: in the room, and on the screen in one movement (NOT YET SEEN IN GAME)
+
+The owner on 0.48.2, 14:33: "Press conferences and player interactions need to have more life to them."; 14:34: "The fm window also stutters in, it should be a smooth transition."; 14:43, of two drawings, "A: In the room", and "Short interactions/interviews can stay pop ups. Meetings and press conferences can take up the full screen."
+
+- **In the room** (`MatchGridStage.cs`): the one who speaks and you stand large before the wall in the club's colour with its crest (of the player's club for an agent, with the player beside him). `Bx.Cut` is FM's picture without a circle or a ground; where FM has none, a head and shoulders. Your last answer stays beside you, with the whole talk under the mouse in meetings and windows.
+- **Faces:** all the journalists, or all who are in a team meeting, each with his mood. A ring is round those whose mood is another one since your last answer (`StageRule.From`: against the mood before it, however often FM is asked for the same answer), and a team meeting says so in a sentence. Everything on it is FM's own.
+- **How it moves:** the pressed answer lights in the same frame; your words, the moods (0.07 s apart) and the next question come on over what they replace (`Bx.Slow`, `Bx.Late`). Each face is a tile of its own, so only what changes is made again. Nothing waits for it.
+- **Room:** team meetings and press conferences fill the page, talks and the agent stay windows of 1080 x 780. Your own profile has left the press conference, and is no longer asked for. 16:9 leaves out the league and the matches, and a player's statistics.
+- **Opening** (`MatchDayOpen.cs`, `OpeningRule.cs`): the log of 0.48.2 has the empty panels and FM's bar in the first frame, the words 54 to 175 ms later in a frame of 83 ms, and the faces 78 to 270 ms after them. FM's panel now stays out of sight until words, club's name and faces are there (0.3 s at most for faces after the words, 0.9 s in all) and fades in once, in 0.16 s. A window FM opens anew after an answer to an agent takes the old one's place without a gap.
+- The interview in the tunnel is as it was. An agent's demands still stand on the page before he can be answered.
+- Off: `[Views] PressConference`, `PlayerTalks`, `TeamMeetings`, `AgentWindow`. Way back: 8f81391. Tests: `PressRoomTests.cs`, `MeetingTests.cs`, `MatchDayPlanTests.cs`.
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.

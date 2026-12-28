@@ -68,7 +68,7 @@ internal static class Beneath
             if (_root?.panel == null || _menu == null) Find(layer);
             float now = Time.realtimeSinceStartup;
             bool other = _last == null || _last.Pointer != page.Pointer || _turned <= BeneathRule.Frames;
-            bool cover = Rule.Opened(other, now) && !MatchMode.Live && Fade.Under(page);
+            bool cover = Rule.Opened(other, now) && !MatchMode.Live && Fade.Under(page) && !MatchDay.Coming;      // (a press conference or a talk comes over what is on the screen)
             _last = page; _was = page.Pointer;
             if (Rule.Covered && other) { _for = page; Rule.Cover(now); return; }     // on to the next page while one is still coming
             if (!cover || _menu == null || _menu.style.opacity.keyword != StyleKeyword.Null) return;

@@ -1,0 +1,65 @@
+using SI.Bindable;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// How a press conference, a talk, a team meeting and an agent's window come onto the screen (owner 28 Dec 2026, 14:34, on 0.48.2: "The fm window also stutters in, it should be
+// a smooth transition.").
+//
+// What was seen until then, from the log of 0.48.2: FM's bar and our empty panels in the first frame, in one jump; the words 54 to 175 ms later in one of the longest frames;
+// the club's name pushing the title aside; the faces 78 to 270 ms after that. A window moved with FM's own opening besides, a frame behind it.
+//  * FM's panel, its bar and ours in it, is out of sight until all of that is there (OpeningRule), and then fades in once. What was on the screen stays until then.
+//  * An agent's window that FM opens anew after an answer: the old one stays, untouchable, until the new one is whole, and goes in that frame.
+//  * Whatever fails, it is on the screen after OpeningRule.Cap; a page left to FM comes at once.
+// Log: "matchday: ... on the screen".
+internal static partial class MatchDay
+{
+    private static (VisualElement Host, ClubView View, float At)? _staying;       // the window before this one
+
+    // Out of sight, and nothing in it can be pressed yet
+    internal static bool Coming => _p is { Held: true } p && Fade.Holding(p.Panel);
+
+    private static void Covered(Page p)
+    {
+        // (between two windows of one talk there is nothing to fade: the one before is as it was)
+        p.Held = Fade.Hold(p.Panel, () => Open(p), OpeningRule.Cap, _staying != null ? 0.001f : OpeningRule.FadeIn, true);
+        if (!p.Held && _notes < 40) Note($"{Name(p)}: FM's panel has an opacity of its own: not held");
+    }
+    private static bool Open(Page p)
+    {
+        float now = Time.realtimeSinceStartup; bool gone = _p != p;
+        if (!gone && !p.Shown) return false;
+        bool ready = OpeningRule.Ready(gone, p.Shown, p.Bared is not { At: >= 0 } b || b.Drawn, gone || Faces.All(p.Host), gone || Rests(p), now - p.ShownAt);
+        if (ready && !gone && _notes < 40) Note($"{Name(p)}: on the screen {(now - p.From) * 1000:0} ms after FM's, {(now - p.ShownAt) * 1000:0} ms after its words");
+        return ready;
+    }
+    // FM moves a window as it opens
+    private static bool Rests(Page p) { try { return !p.Window || p.Panel.TryCast<SI.Bindable.Panel>() is not { } fm || !fm.IsTransitioning; } catch { return true; } }
+
+    // The window goes, and FM may open the next one in its place: it stays on the screen as a picture of itself
+    private static bool Stays(Page p)
+    {
+        if (p.Host == null || _r is not { } r || !OpeningRule.Stays(p.Window, p.Shown, p.Shutting, r.Now.Done, Time.realtimeSinceStartup - p.PressedAt) || Coming) return false;
+        try
+        {
+            if (p.Root?.panel == null) return false;
+            Gone(); var s = p.Host.style; p.Host.RemoveFromHierarchy(); p.Host.pickingMode = PickingMode.Position;
+            s.left = (float)System.Math.Round((p.Root.layout.width - p.W * p.K) / 2); s.top = (float)System.Math.Round((p.Root.layout.height - p.H * p.K) / 2);
+            p.Root.hierarchy.Add(p.Host); _staying = (p.Host, p.View, Time.realtimeSinceStartup); return true;
+        }
+        catch { return false; }
+    }
+    // Each frame: has the next one come?
+    private static void Gives(float now)
+    {
+        if (_staying is not { } w) return;
+        bool window = _p is { Window: true }; if (OpeningRule.Goes(window && _p.Shown && !Fade.Has(_p.Panel), window, now - w.At)) Gone();
+    }
+    private static void Gone()
+    {
+        if (_staying is not { } w) return; _staying = null;
+        try { w.View?.Dispose(); } catch { }
+        try { w.Host.RemoveFromHierarchy(); } catch { }
+    }
+}
