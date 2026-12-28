@@ -91,7 +91,7 @@ internal static class TrainingGroups
         float px = Left + lw + Gap, pw = w - px - Left; t = page.Add(new Bx { Key = "people", X = px, Y = Top, W = pw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, pw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "By Player"); Ask(t, pw - 14 - 180, 5, 180, 27, "Reset all to Automatic", TrainingPlan.Act.Levels, f.Team);
         var men = f.Men; var names = men.Select(m => m.Choices).FirstOrDefault(c => c.Count > 0)?.Select(c => c.Name).ToList() ?? new(); float seg = names.Count > 0 ? SegmentsW(names, 12) : 420;
         // name, position, condition, injury risk, workload, the choice: what is least needed goes first where there is no room
-        bool load = pw - 24 - seg > 230 + 110 + 80 + 96 + 90 + 5 * 12, risk = pw - 24 - seg > 230 + 110 + 80 + 96 + 4 * 12; var c_ = RecruitDraw.Columns(pw - 2 - 8 - 14, 12, -1, 106, 76, risk ? 96 : 1, load ? 88 : 1, seg); float hy = HeadH + 5;
+        bool load = pw - 24 - seg > 230 + 118 + 80 + 96 + 90 + 5 * 12, risk = pw - 24 - seg > 230 + 118 + 80 + 96 + 4 * 12; var c_ = RecruitDraw.Columns(pw - 2 - 8 - 14, 12, -1, 114, 76, risk ? 96 : 1, load ? 88 : 1, seg); float hy = HeadH + 5;
         foreach (var (i, s) in new[] { (0, "Player"), (1, "Position"), (2, "Condition"), (3, risk ? "Injury Risk" : ""), (4, load ? "Workload" : ""), (5, "Intensity") }) if (s != "") T(t, i == 0 ? 12 : c_[i].X, hy, c_[i].W, s, 12, Mute);
         if (men.Count == 0) { T(t, 16, HeadH + 42, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); return page; }
         TrainingPeople.Rows(t, "intensity", HeadH + 26, pw - 2, ph - 2 - HeadH - 26, 50, men, (m, r) =>

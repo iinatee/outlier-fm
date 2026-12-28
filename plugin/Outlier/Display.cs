@@ -102,10 +102,10 @@ internal static class Display
     internal static readonly (string Group, (string Key, string Name)[] Of)[] Screens =
     {
         ("Season", new[] { ("HomePage", "Home"), ("ContinuePanel", "Continue pop-up"), ("CompetitionOverview", "Competition overview"), ("LeagueTables", "League tables"), ("CompetitionStats", "Competition Analytics"), ("CompetitionsPage", "Competitions") }),
-        ("Team", new[] { ("KeyFindings", "Key Findings"), ("LastMatch", "Last Match"), ("FormationAnalysis", "Formation Analysis"), ("TacticSetup", "Create New Tactic"), ("Training", "Training"), ("TeamFigures", "Team Instructions figures"), ("YouthSetup", "Youth Setup"), ("TeamMeetings", "Team meetings") }),
+        ("Team", new[] { ("KeyFindings", "Key Findings"), ("LastMatch", "Last Match"), ("FormationAnalysis", "Formation Analysis"), ("TacticSetup", "Create New Tactic"), ("Training", "Training"), ("TeamFigures", "Team Instructions figures"), ("YouthSetup", "Youth Setup") }),
         ("Recruitment", new[] { ("Recruitment", "Targets, Scouting, Transfers"), ("DatabaseViews", "Player Database columns"), ("TransferHistory", "Transfer History"), ("ContractsTimeline", "Contract timeline"), ("SquadPlanner", "Squad Planner notes"), ("Comparison", "Player comparison") }),
         ("Club and career", new[] { ("ClubOverview", "Club overview"), ("ClubHistory", "Club history"), ("Finances", "Finances"), ("Feedback", "Performance Feedback"), ("ManagerProfile", "Manager profile"), ("PressConference", "Press conferences"), ("Staff", "Staff comparison") }),
-        ("Match and meetings", new[] { ("MatchDayPages", "Before the match"), ("MatchPage", "Match page"), ("TacticsPage", "Tactics in a match"), ("PenaltiesPage", "Penalties"), ("OppositionPage", "Opposition Instructions"), ("MatchBreaks", "Half-time and full-time"), ("PlayerTalks", "Player talks"), ("AgentWindow", "Agent window") }),
+        ("Match and meetings", new[] { ("MatchDayPages", "Before the match"), ("MatchPage", "Match page"), ("TacticsPage", "Tactics in a match"), ("PenaltiesPage", "Penalties"), ("OppositionPage", "Opposition Instructions"), ("MatchBreaks", "Half-time and full-time"), ("PlayerTalks", "Player talks"), ("TeamMeetings", "Team meetings"), ("AgentWindow", "Agent window") }),
     };
     internal static int ScreenCount => Screens.Sum(g => g.Of.Length);
 }

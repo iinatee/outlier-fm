@@ -188,6 +188,8 @@ internal static class TrainingPeople
         // name, age, position, stars, stars, line, changes, focus, whether it works
         var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 34, 132, 80, 80, 150, -0.95f, 152, 108); float hy = HeadH + 5;
         foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Age", "age"), (2, "Position", (string)null), (3, "Current", null), (4, "Potential", null), (5, "Ability", null), (6, "Attribute Changes", "change"), (7, "Individual Focus", null), (8, "Focus Attributes", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
+        // our reading and not a verdict of FM's: said where it is pointed at
+        t.Add(new Bx { X = c[8].X, Y = HeadH, W = c[8].W, H = HeadsH, TipTitle = "Focus Attributes", Tip = new() { ("Outlier's reading", "Not FM's"), ("Improving", "One the focus trains has gone up"), ("Declining", "One the focus trains has gone down"), ("No change yet", "None of them has changed") } });
         if (men.Count == 0) T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute);
         else Rows(t, "development " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
         {
