@@ -165,7 +165,7 @@ internal static class RailCards
                 if (f.Next is { Opp: not "" }) c.Say("Next opponent", f.When == "" ? f.Next.Opp : $"{f.Next.Opp}, {Low(f.When)}");
                 break;
             case "Training":
-                Is("The week's sessions, individual work and mentoring", "Training Schedule", "Next Match Preparation", "Individual", "Mentoring", "Intensity", "Coach Assignments");
+                Is("The week's sessions, individual work and mentoring", "Training Schedule", "Next Match Preparation", "Individual", "Development", "Mentoring", "Intensity", "Coach Assignments");
                 if (f.AtRisk >= 0) c.Say("At risk of injury", f.AtRisk == 0 ? "None" : Many(f.AtRisk, "player"), f.AtRisk > 0 ? RailTone.Look : RailTone.None);
                 c.Say("Set to return", f.Returns);
                 break;

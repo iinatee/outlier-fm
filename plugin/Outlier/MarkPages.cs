@@ -401,6 +401,12 @@ internal static class MarkPages
         return true;
     }
 
+    // Any page of FM's by its number, with what it is about under FM's names for it (0.49: a player's progress report, from Training > Development)
+    internal static void Show(uint uid, string guid, params (string Name, TypedValue Value)[] about)
+    {
+        var p = new MarkBook.Page { Uid = uid, Guid = guid }; var of = new Dictionary<int, TypedValue>(); foreach (var (name, v) in about) if (v != null) { of[p.Args.Count] = v; p.Args.Add(new(name, 'r', "")); } Go(p, of);
+    }
+
     // One of FM's own bookmarks, as a press on it in FM's list does it
     internal static void OpenFm(GameWorldTabsAndBookmarksModule m, BookmarkInfo b)
         => m.OnOpenBookmarkEvent(new OpenBookmarkEvent { BookmarkPanelID = b.PanelIDRef, MainTabPanelID = b.MainPanelIDRef });

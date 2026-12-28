@@ -481,10 +481,13 @@ internal static class PrefPlan
         for (int i = 0; i < Display.Screens.Length; i++)
         {
             var (name, of) = Display.Screens[i]; int on = of.Count(o => s.Shows(o.Key));
-            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, string.Join(", ", of.Select(o => o.Name)) + ".", on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
+            g.Choose(on > 0 && on < of.Length ? $"{name} ({on} of {of.Length})" : name, Screens_(of.Select(o => o.Name).ToArray()), on == of.Length ? 0 : on == 0 ? 1 : -1, ("Outlier", $"group:{i}:on"), ("FM", $"group:{i}:off"));
         }
         float y = g.Next("Each screen by itself", "Outlier's or FM's version, screen by screen. " + Next_, false, 130); Button(g.T, c.W - 130, y + 4, 130, Step, "Choose screens", "screens");
     }
+
+    // As many as the line at the foot holds; "Choose screens" has them all
+    private static string Screens_(string[] all) { int n = all.Length; string Said() => string.Join(", ", all.Take(n)) + (n < all.Length ? $" and {all.Length - n} more." : "."); while (n > 1 && Said().Length > 140) n--; return Said(); }
 
     // The list of main pages. What it costs at 16:9 is said where it is picked (SideSize.cs)
     private static void Side_(Column c, State s)

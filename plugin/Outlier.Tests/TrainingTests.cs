@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace Outlier.Tests;
+
+// The six Training pages (TrainingRule, TrainingPlan, TrainingPeople, TrainingGroups): which of FM's days make a week, what is sent for a change and to take it back, what is
+// pointed at, and that everything on the pages has room and does something
+public class TrainingTests
+{
+    private static TrainSlot S(int i, int type, string name = null, bool edit = true) => new() { Index = i, Type = type, Name = name ?? "s" + type, Edit = edit, EditIn = true };
+    private static TrainDay D(DateTime t, params int[] types) => new() { Date = (t.Year, t.Month, t.Day), In = true, Slots = types.Select((q, i) => S(i, q)).ToArray() };
+    private static readonly DateTime Monday = new(2026, 8, 24);
+    private static List<TrainWeek> Weeks(int n = 2) => TrainingRule.Pair(Enumerable.Range(0, n).Select(_ => new TrainWeek()).ToList(), Enumerable.Range(0, 7 * n).Select(i => D(Monday.AddDays(i), i % 7, 300, 200)).ToList());
+    private static void Match(List<TrainWeek> w, string at) { var s = TrainingRule.Slot(w, at, out _, out _); s.Type = 500; s.Edit = false; s.Opp = new Named("Lugano"); }
+
+    // ---- the calendar
+
+    [Fact]
+    public void Seven_days_make_a_week_and_days_that_dont_fill_the_weeks_make_none()
+    {
+        var w = Weeks(); Assert.Equal("20260824", w[0].Key); Assert.Equal("20260831", w[1].Key); Assert.Equal("20260830", w[0].Days[6].Key);
+        Assert.Empty(TrainingRule.Pair(new() { new TrainWeek() }, w[0].Days.Take(6).ToList()));
+    }
+
+    [Fact]
+    public void A_week_of_two_months_stands_once()
+    {
+        var a = Weeks(3); var b = Weeks(4).Skip(2).ToList(); var all = TrainingRule.Join(a, b);
+        Assert.Equal(new[] { "20260824", "20260831", "20260907", "20260914" }, all.Select(w => w.Key)); Assert.Same(a[2], all[2]);
+    }
+
+    [Fact]
+    public void The_page_starts_with_the_week_today_is_in_and_a_month_looked_at_with_its_first()
+    {
+        var all = Weeks(9); all[2].Days[3].Today = true;
+        Assert.Equal(all.Skip(2).Take(5), TrainingRule.Shown(all, true)); Assert.Equal(all.Take(6), TrainingRule.Shown(all, false));
+    }
+
+    [Fact]
+    public void A_match_without_a_number_goes_in_the_middle_and_empty_places_stay_places()
+    {
+        var o = TrainingRule.Places(new() { new TrainSlot { Type = 500, Opp = new Named("x") }, S(2, 300) });
+        Assert.Equal(new[] { -1, 500, 300 }, o.Select(s => s.Type)); Assert.Equal(new[] { 0, 1, 2 }, o.Select(s => s.Index));
+        o = TrainingRule.Places(new() { S(1, 5), S(1, 6), S(0, 7) }); Assert.Equal(new[] { 7, 5, 6 }, o.Select(s => s.Type));      // two with one number: neither is lost
+    }
+
+    // ---- a change
+
+    [Fact]
+    public void A_change_and_taking_it_back_leave_the_week_as_it_was()
+    {
+        var w = Weeks(); var was = TrainingRule.Shot(w[0]); var c = TrainingRule.Put(w, "20260825:1", 5, "Line of Engagement");
+        Assert.Equal(new TrainingRule.Change("20260825", 1, 300, 5, "s300", "Line of Engagement"), Assert.Single(c));
+        Assert.False(TrainingRule.Done(w, c)); TrainingRule.Guess(w, c); Assert.True(TrainingRule.Done(w, c));
+        var back = TrainingRule.Back(c); Assert.Equal(TrainingRule.Since(was, w[0]).Select(x => (x.Day, x.Slot, x.Was, x.To)), c.Select(x => (x.Day, x.Slot, x.Was, x.To)));
+        TrainingRule.Guess(w, back); Assert.Equal(was, TrainingRule.Shot(w[0]));
+    }
+
+    [Fact]
+    public void What_is_fms_own_is_never_changed()
+    {
+        var w = Weeks(); Match(w, "20260826:1"); w[0].Days[0].Past = true; TrainingRule.Slot(w, "20260827:0", out _, out _).Edit = false;
+        Assert.Empty(TrainingRule.Put(w, "20260826:1", 5, "x"));      // a match
+        Assert.Empty(TrainingRule.Put(w, "20260824:0", 5, "x"));      // gone by
+        Assert.Empty(TrainingRule.Put(w, "20260827:0", 5, "x"));      // FM says no
+        Assert.Empty(TrainingRule.Put(w, "20260828:1", 300, "x"));    // the same session
+        Assert.Empty(TrainingRule.Put(w, "20261224:1", 5, "x")); Assert.Empty(TrainingRule.Put(w, "20260828:3", 5, "x")); Assert.Empty(TrainingRule.Put(w, "", 5, "x"));
+    }
+
+    [Fact]
+    public void A_day_is_copied_place_by_place_round_the_match_and_the_travel()
+    {
+        var w = Weeks(); Match(w, "20260826:1"); TrainingRule.Slot(w, "20260829:2", out _, out _).Type = 402;
+        Assert.Equal(new[] { ("20260826", 0, 5) }, TrainingRule.Copy(w, "20260829", "20260826").Select(c => (c.Day, c.Slot, c.To)));      // its rest falls on the match, its travel isn't given
+        Assert.Equal(new[] { ("20260825", 0, 2) }, TrainingRule.Copy(w, "20260826", "20260825").Select(c => (c.Day, c.Slot, c.To)));     // the match is no session
+        Assert.Equal(5, Assert.Single(TrainingRule.Copy(w, "20260829:0", "20260901:1")).To); Assert.Empty(TrainingRule.Copy(w, "20260826:1", "20260901:1"));
+        Assert.Empty(TrainingRule.Copy(w, "20260829:2", "20260901:1")); Assert.Empty(TrainingRule.Copy(w, "20260829", "20260829")); Assert.Empty(TrainingRule.Copy(w, "20260829", "20270101"));
+    }
+
+    // ---- what is said
+
+    [Fact]
+    public void An_area_goes_with_its_session_by_name_and_only_weak_ones_are_to_work_on()
+    {
+        var a = TrainingRule.Areas(); TrainingRule.Match(a, new[] { new TrainSession { Type = 0, Name = "Build Up" }, new TrainSession { Type = 1, Name = "Passing Style" }, new TrainSession { Type = 4, Name = "Pressfalle" } });
+        Assert.Equal(1, a.Find(x => x.Key == "PassingStyle").Type); Assert.Equal(0, a.Find(x => x.Key == "BuildUpStrategy").Type); Assert.Equal(-1, a.Find(x => x.Key == "PressingTrap").Type);
+        a.Find(x => x.Type == 1).Now.Hi = 3; a.Find(x => x.Type == 0).Now.Hi = 8; Assert.Equal(new[] { 1 }, TrainingRule.Weak(a));
+        foreach (var x in a) { x.Type = a.IndexOf(x); x.Now.Hi = 9; } Assert.Empty(TrainingRule.Weak(a));
+    }
+
+    [Theory]
+    [InlineData(5, 5, "5/10")] [InlineData(4, 6, "4 to 6/10")] [InlineData(double.NaN, 7, "7/10")] [InlineData(double.NaN, double.NaN, "-")] [InlineData(5.1, 5.3, "5/10")]
+    public void A_score_is_a_figure_or_a_range(double lo, double hi, string says) => Assert.Equal(says, TrainingRule.Of10(new TrainScore { Lo = lo, Hi = hi }));
+
+    [Theory]
+    [InlineData("Pace", true, "", "Improving")] [InlineData("", true, "Pace", "Declining")] [InlineData("Pace", true, "Agility", "Mixed")] [InlineData("Handling", true, "", "No change yet")]
+    [InlineData("", false, "", "No change yet")]
+    public void Focus_is_judged_by_what_it_trains_and_nothing_else(string up, bool _, string down, string says)
+    {
+        var m = new TrainMan { ReportIn = true, Report = true, Trained = { "Pace", "Agility" } }; if (up != "") m.Changes.Add(new TrainChange { Name = up, Up = true }); if (down != "") m.Changes.Add(new TrainChange { Name = down });
+        Assert.Equal(says, TrainingRule.Working(m)); m.ReportIn = false; Assert.Equal("", TrainingRule.Working(m)); m.ReportIn = true; m.Trained.Clear(); Assert.Equal("", TrainingRule.Working(m));
+    }
+
+    [Theory]
+    [InlineData("GK", "GK")] [InlineData("D (RC), DM", "D")] [InlineData("D/WB (R)", "D")] [InlineData("WB (L)", "D")] [InlineData("DM", "M")] [InlineData("AM (RLC), ST (C)", "M ST")] [InlineData("ST (C)", "ST")] [InlineData("M (C)", "M")]
+    public void Everyone_is_in_a_line(string pos, string lines)
+    {
+        var got = TrainingRule.Lines.Where(l => l.Key != "" && TrainingRule.In(new TrainMan { Position = pos }, l.Key)).Select(l => l.Key).ToArray();
+        Assert.NotEmpty(got); Assert.All(got, g => Assert.Contains(g, lines.Split(' ')));
+    }
+
+    // ---- the pages
+
+    [Theory] [InlineData(2030, 867, 5)] [InlineData(1980, 800, 5)] [InlineData(2030, 867, 6)] [InlineData(2258, 860, 5)]
+    public void What_is_pointed_at_is_what_is_drawn_there(float w, float h, int rows)
+    {
+        var g = new TrainingPlan.Geo(w, h, rows); Assert.True(g.SlotH >= 18, $"slot {g.SlotH}");
+        for (int i = 0; i < rows; i++) for (int d = 0; d < 7; d++)
+        {
+            for (int s = 0; s < 3; s++) { var r = g.Slot(i, d, s); Assert.Equal((i, d, s), g.At(r.X + 1, r.Y + 1)); Assert.Equal((i, d, s), g.At(r.X + r.W - 1, r.Y + r.H - 1)); }
+            var q = g.Day(i, d); Assert.Equal((i, d, -1), g.At(q.X + 8, q.Y + 8)); Assert.True(q.X + q.W <= g.X + g.W && q.Y + q.H <= g.Y + g.H);
+        }
+        Assert.Null(g.At(g.X + 5, g.RowY(0) + 5)); Assert.Null(g.At(g.DayX(7) + 1, g.RowY(0) + 5)); Assert.Null(g.At(g.DayX(0) + 5, g.RowY(rows) + 1));
+    }
+
+    public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2030f, 867f }, new object[] { TrainingPlan.MinW, TrainingPlan.MinH }, new object[] { 2258f, 860f }, new object[] { 2030f, 900f } };
+
+    [Theory, MemberData(nameof(Sizes))]
+    public void Every_box_is_inside_its_parent_and_no_line_is_cut(float w, float h)
+    {
+        var bad = new List<string>(); foreach (var (name, page) in Trainings.Pages(w, h)) Look(name, page, w, h); Assert.True(bad.Count == 0, string.Join("\n", bad.Distinct().Take(40)));
+        void Look(string at, Bx b, float iw, float ih)
+        {
+            foreach (var k in In(b))
+            {
+                string here = $"{at}/{k.Key ?? k.Text ?? k.Style ?? k.Art ?? k.Do ?? "box"}";
+                if (k.W < 0 || k.H < 0) bad.Add($"{here} is {k.W} x {k.H}");
+                if (!b.Clip && !(k.X >= -1.5f && k.Y >= -1.5f && k.X + k.W <= iw + 1.5f && (b.Scrolls || k.Y + k.H <= ih + 1.5f))) bad.Add($"{here}: {k.X},{k.Y} {k.W}x{k.H} in {iw}x{ih}");
+                if (k.Text != null && !k.Wrap && !k.Narrow && k.Act == null && Sheet.Wide(k.Text, k.Size, k.Bold) > k.W + 1) bad.Add($"{here}: \"{k.Text}\" is {Sheet.Wide(k.Text, k.Size, k.Bold):0} wide in {k.W:0}");
+                Look(here, k, k.Edge != null ? k.W - 2 : k.W, k.Edge != null ? k.H - 2 : k.H);
+            }
+        }
+    }
+
+    // a list's rows are made as they come in view: here all of them
+    private static IEnumerable<Bx> In(Bx b) => (b.Kids ?? new()).Concat(b.Row == null ? Array.Empty<Bx>() : Enumerable.Range(0, b.Rows).Select(b.Row).Where(r => r != null));
+    private static IEnumerable<Bx> All(Bx b) { yield return b; foreach (var k in In(b)) foreach (var q in All(k)) yield return q; }
+    private static string Source(string file) { var d = new DirectoryInfo(AppContext.BaseDirectory); while (d != null && !Directory.Exists(Path.Combine(d.FullName, "plugin", "Outlier"))) d = d.Parent; return File.ReadAllText(Path.Combine(d.FullName, "plugin", "Outlier", file)); }
+
+    [Fact]
+    public void Everything_that_can_be_pressed_does_something()
+    {
+        var known = Regex.Matches(Source("TrainingPages.cs"), "case \"(\\w+)\"").Select(m => m.Groups[1].Value).ToHashSet();
+        var used = Trainings.Pages().SelectMany(p => All(p.Item2)).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).ToHashSet();
+        Assert.Empty(used.Except(known)); foreach (string s in new[] { "slot", "set", "plan", "use", "undo", "copy", "paste", "month", "man", "focus", "report", "level", "to", "coach", "assign" }) Assert.Contains(s, used);
+    }
+
+    [Fact]
+    public void A_session_is_one_press_beside_its_slot()
+    {
+        var f = Trainings.Facts(); var page = TrainingPlan.Build(f, new TrainLook { Menu = "slot:20260826:0", Week = "20260824" }, 2030, 867); var all = All(page).Where(b => b.Do?.StartsWith("set:") == true).ToList();
+        Assert.Equal(f.Kinds.SelectMany(k => k.All).Count(s => TrainingRule.Offered(s.Type)), all.Count + (all.Any(b => b.Do == "set:" + TrainingRule.Slot(f.Weeks, "20260826:0", out _, out _).Type) ? 0 : 1));
+    }
+
+    // 14:52: "Individual training needs to keep an easy way of praising/criticising the player's training"; 14:55 "Tactical effectiveness should be more present I feel"
+    [Fact]
+    public void Praise_and_criticise_stand_in_every_row_and_the_tactic_over_the_calendar()
+    {
+        var f = Trainings.Facts(); foreach (var m in f.Men) m.Src = new object(); var acts = All(TrainingPeople.Individual(f, new TrainLook(), 2030, 867)).Where(b => b.Act != null).Select(b => b.Act).ToList();
+        foreach (var id in new[] { TrainingPlan.Act.Praise, TrainingPlan.Act.Warn }) foreach (var m in f.Men) Assert.Contains(acts, a => a.Id == id && ReferenceEquals(a.On, m.Src));
+        foreach (string menu in new[] { "", "slot:20260826:0" })
+        {
+            var words = All(TrainingPlan.Build(f, new TrainLook { Menu = menu }, 2030, 867)).Where(b => b.Text != null).Select(b => b.Text).ToList();
+            foreach (var a in f.Tactic.Areas) Assert.Contains(a.Name, words);
+        }
+    }
+
+    [Fact]
+    public void With_nothing_read_the_pages_stand_and_say_none_of_it_as_none()
+    {
+        var f = new TrainFacts(); var l = new TrainLook();
+        foreach (var p in new[] { TrainingPlan.Build(f, l, 2030, 867), TrainingPeople.Individual(f, l, 2030, 867), TrainingPeople.Development(f, l, 2030, 867), TrainingGroups.Mentoring(f, l, 2030, 867), TrainingGroups.Intensity(f, l, 2030, 867), TrainingGroups.Coaches(f, l, 2030, 867) })
+            Assert.Contains(All(p), b => b.Text?.StartsWith("Reading") == true);
+    }
+}

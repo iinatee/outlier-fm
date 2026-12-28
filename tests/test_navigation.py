@@ -76,7 +76,7 @@ def test_every_page_in_the_list_has_its_own_icon():
 def test_feedback_is_found_under_club_only():
     """The owner, 23 Dec 00:49 and 00:51 ("Move both"): FM's Performance Feedback page has one home, FM's Club Vision menu, which is
     kept whole; from the other rows the list jumped to Club"""
-    assert not [p for _, p in _pages() if 'Feedback' in p[-1]]
+    assert not [p for _, p in _pages() if 'Feedback' in str(p[-1])]
     assert {(N.T, 'Tactics Feedback'), (N.S, 'Dynamics', 'Squad Feedback'), (N.R, 'Transfers', 'Recruitment Feedback')} <= N.LEFT_OUT
     assert (N.C, 'Club Vision') in next(m for m in N.MAIN if m[0] == 'Club')
     assert not [x for x in N.LEFT_OUT if x[:2] == (N.C, 'Club Vision')]
@@ -135,6 +135,20 @@ def test_tabs_that_only_repeat_the_page_are_hidden_not_dropped():
     assert _hidden('Youth') == {(N.S, 'Youth Setup', 'Youth Candidates')}
     assert _hidden('Squad') == {(N.G, 'Medical Centre', n) for n in ('Risk Assessment', 'Recently Returned', 'PlayerSummary', 'Season Summary')}
     assert ('alone', N.G, 'Medical Centre') in _main('Squad')                          # its own tab stays, without FM's menu under it
+
+
+def test_development_is_a_tab_of_training():
+    """The owner, 28 Dec 2026 14:56: "a proper development section would be nice if not already available". FM has the page (what a
+    message about the squad's development opens) and no tab for it: ours is FM's entry for Mentoring with that page in it"""
+    pages = _main('Training'); at = next(i for i, p in enumerate(pages) if p[0] == 'made')
+    assert pages[at - 1] == (N.G, 'Individual') and pages[at + 1] == (N.G, 'Mentoring') and pages[at][1:4] == (N.G, 'Mentoring', 'Development')
+    like = {'name': 'Mentoring', 'debug_name': 'Mentoring', 'ChildList': [], 'PropertyValue': {'m_displayValue': {'GameID': 35690}, 'm_panelUID': 624636928,
+            'm_isPossiblePrimaryOverride': 1, 'm_panelIDRef': {'m_AssetGUID': 'old'}, 'm_openEvent': {'m_panelReference': {'asset': {'m_AssetGUID': 'old'}}, 'm_argumentBindings': ['team']}}}
+    e = N.made_of(like, *pages[at][3:]); v = e['PropertyValue']
+    assert v['m_panelIDRef']['m_AssetGUID'] == v['m_openEvent']['m_panelReference']['asset']['m_AssetGUID'] == N.DEVELOPMENT[1] and v['m_panelUID'] == N.DEVELOPMENT[2]
+    assert v['m_openEvent']['m_argumentBindings'] == ['team'] and like['name'] == 'Mentoring' and like['PropertyValue']['m_panelIDRef']['m_AssetGUID'] == 'old'
+    src = open(os.path.join(ROOT, 'plugin/Outlier/TrainingPages.cs'), encoding='utf-8').read()
+    assert '"TrainingDevelopmentReport"' in src
 
 
 def test_the_holiday_window_belongs_to_no_page():
