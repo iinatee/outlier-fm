@@ -12,9 +12,10 @@ SITE = Path(__file__).resolve().parent.parent / 'docs' / 'site'
 URL = 'https://iinatee.github.io/outlier-fm/'
 REPO = 'https://github.com/iinatee/outlier-fm'
 DOWNLOAD = REPO + '/releases/latest/download/Outlier.exe'
+VERSION = '0.49.0'      # the newest public release: put the page on main only once that is out
 RELEASED = True        # True once a release with Outlier.exe is public: shows the download button
 WIDE_ONLY = False       # True while the download is for 21:9 alone
-TAKEN = {'21x9': ('3440 × 1440', '0.46.1 and 0.46.2'), '16x9': ('1920 × 1080', '0.47.0 to 0.47.2')}
+TAKEN = {'21x9': ('3440 × 1440', '0.46.1 to 0.49.0'), '16x9': ('1920 × 1080', '0.47.0 to 0.49.0')}
 
 TITLE = 'Outlier for Football Manager 27'
 ABOUT = 'My dark, data-first skin for Football Manager 27.'
@@ -22,8 +23,11 @@ PICTURES = [        # the first one is shown large
     ('match', 'Match page'), ('home', 'Home'), ('home-numbers', 'Home, Numbers layout'), ('home-pine', 'Home, Pine theme'),
     ('key-findings', 'Data Hub, Key Findings'), ('team-analytics', 'Data Hub, Team Analytics'),
     ('player-analytics', 'Data Hub, Player Analytics'), ('large-graph', 'Data Hub, Tackling graph'),
-    ('last-match', 'Data Hub, Last Match'), ('squad-card', 'Player card'), ('player', 'Player page'), ('tactics', 'Tactics'),
-    ('pick-player', 'Picking a player'), ('team-news', 'Team News'), ('match-player', 'During play'), ('half-time', 'Half time'),
+    ('last-match', 'Data Hub, Last Match'), ('squad-card', 'Player card'), ('loan', 'Player on loan'), ('player', 'Player page'),
+    ('tactics', 'Tactics'), ('pick-player', 'Picking a player'), ('training', 'Training'), ('squad-planner', 'Squad Planner'),
+    ('transfers', 'Transfers'), ('edit-search', 'Player search'), ('agent', 'Agent window'), ('staff-offers', 'Staff offers'),
+    ('team-meeting', 'Team meeting'), ('press-conference', 'Press conference'), ('editor', 'In-game editor'),
+    ('team-news', 'Team News'), ('match-player', 'During play'), ('half-time', 'Half time'),
     ('breaking-news', 'Breaking News'), ('club', 'Club'), ('competition', 'Competition'), ('themes', 'Colour themes')]
 
 
@@ -62,7 +66,7 @@ def download():
         return '<p class="soon">The first download is coming soon.</p>'
     screens = '21:9 screens only for now' if WIDE_ONLY else '21:9 and 16:9 screens. The app picks the right one for your screen'
     return f'''<p><a class="btn main" href="{DOWNLOAD}">Download Outlier</a></p>
-<p>For Football Manager 27.2.1 on Windows, {screens}. About 5 MB. Installing and the first start need the internet.</p>
+<p>Version {VERSION}, for Football Manager 27.2.1 on Windows, {screens}. About 5 MB. Installing and the first start need the internet.</p>
 <ol>
 <li>Close FM, open <b>Outlier.exe</b> and press <b>Install</b>. Windows may warn about an unknown publisher, because I haven't signed the app: <b>More info</b>, then <b>Run anyway</b>.</li>
 <li>Start FM and choose <b>Outlier</b> in Preferences. The first start can take a few minutes with nothing on the screen.</li>
