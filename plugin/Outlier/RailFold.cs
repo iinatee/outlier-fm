@@ -49,7 +49,7 @@ internal static class RailFold
         if (_rail?.panel == null || _holder == null) return;
         if (!PrefPage.Up)
         {
-            if (_chosen != Display.Side.Now) { _chosen = Display.Side.Now; SideSize.Again(); }
+            if (_chosen != Display.Side.Now) { bool first = _chosen == ""; _chosen = Display.Side.Now; if (!first) SideSize.Again(); }      // the first look of a session has nothing new to try
             if (Slim != Wants) { Set(Wants); PagePicture.Clear("the side list is " + (Slim ? "a strip" : "whole")); }
         }
         SideSize.Look(On && !Slim, _holder.layout.width, now);

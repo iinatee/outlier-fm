@@ -40,6 +40,8 @@ public class SideSizeRuleTests
         Assert.Equal(0f, r.Look(true, 1680f, 9f, true)); for (int i = 1; i < 25; i++) Assert.Equal(0f, r.Look(true, 1680f, 9f + i * 0.02f, true));
         Assert.False(r.Failed); Assert.Equal(0f, r.Look(true, 1680f * k, 10f, true)); Assert.False(r.Failed);
         Assert.True(r.Look(true, 1680f, 11f) > 1f);                         // FM has set its own size again
+        // the first look of a session took the setting for a new one and began anew, between the two reads: twice again (28 Dec 2026, 20:50)
+        r = new SideSizeRule(); r.Look(true, 1680f, 1f); r.Again(); for (int i = 0; i < 40; i++) Assert.Equal(0f, r.Look(true, 1680f, 9f + i * 0.02f, true)); Assert.False(r.Failed); Assert.Equal(0f, r.Look(true, 1680f * k, 10f, true));
         r = new SideSizeRule(); r.Look(true, 1680f, 1f); Assert.True(r.Look(true, 1750f, 2f, true) > 1f);      // laid out, and still short
         r = new SideSizeRule(); r.Look(true, 1680f, 1f); for (int i = 0; i < 60; i++) Assert.Equal(0f, r.Look(true, 1680f, 2f + i * 0.1f, true)); Assert.True(r.Failed);     // it doesn't help: a strip
     }
