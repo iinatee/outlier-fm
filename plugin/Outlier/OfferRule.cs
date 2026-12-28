@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Outlier;
 
@@ -68,9 +69,36 @@ internal static class OfferRule
                 if (what == "" || d.Terms.Contains((what, much))) continue;
                 // the first that says what the fee says is the fee
                 if (!fee && d.Fee != "" && Bare(much) == Bare(d.Fee)) { fee = true; continue; }
-                d.Terms.Add((what, much == "" ? "Yes" : much));
+                var said = Clause(what, much == "" ? "Yes" : much);
+                if (!d.Terms.Contains(said)) d.Terms.Add(said);
             }
     }
+
+    // FM says a clause twice, in its name and in its value: "After League Appearances", "\u00a32,400,000 after 20 league appearances" (the owner's pictures of
+    // 28 Dec, on 0.48.2: the two didn't fit beside each other). Said once: what has to happen, and the amount. What doesn't read like that stays as FM has it
+    private static readonly Regex Paid = new(@"^(?<sum>[^\d\s]{0,4}\s?\d[\d.,]*\s?(?:%|K|M|BN|B)?)\s+(?<rest>\p{L}.*)$", RegexOptions.CultureInvariant);
+    private static readonly Regex Parts = new(@"^over (?<n>\d+) instal?lments?$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+    private static readonly Regex Apart = new(@"\((?<n>\d+) monthly\)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+    internal static (string What, string Much) Clause(string what, string much)
+    {
+        var m = Paid.Match(much.Trim());
+        if (!m.Success) return (what, Brief(much));
+        string sum = Brief(m.Groups["sum"].Value), rest = m.Groups["rest"].Value.Trim();
+        var parts = Parts.Match(rest);
+        if (parts.Success)
+        {
+            string n = parts.Groups["n"].Value; var apart = Apart.Match(what);
+            return ((n == "1" ? "1 instalment" : n + " instalments") + (!apart.Success ? "" : apart.Groups["n"].Value == "1" ? ", every month" : $", every {apart.Groups["n"].Value} months"), sum);
+        }
+        // every word of the name is in the value too
+        static IEnumerable<string> Words(string s) => Regex.Matches(s.ToLowerInvariant(), @"\p{L}+").Select(x => x.Value.TrimEnd('s'));
+        var there = Words(rest).ToHashSet();
+        return Words(what).All(w => w is "minimum" or "after" or "percentage" or "of" or "the" || there.Contains(w)) ? (char.ToUpperInvariant(rest[0]) + rest.Substring(1), sum) : (what, $"{sum} {rest}");
+    }
+
+    // "\u00a32,400,000": "\u00a32.4M", as FM writes it elsewhere. Only where nothing of it is lost
+    private static string Brief(string sum) => OfferFigures.Money(sum, out double v, out string unit) && unit == "" && !sum.Contains('%') && OfferFigures.Exact(v, OfferFigures.Sign(sum)) is var s
+        && OfferFigures.Money(s, out double back, out _) && Math.Abs(back - v) < 0.5 ? s : sum;
 
     // With one offer alive, what FM says the wages come to is what this one does to them (the owner's picture: £127K left, £111K after,
     // for a player paid £8K where he is now: FM counts what he is likely to ask for). Not where that is less than the player is paid, or that isn't
