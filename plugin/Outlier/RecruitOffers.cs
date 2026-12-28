@@ -54,24 +54,43 @@ internal static class RecruitOffers
     // Shown as it is, what is known would be of yesterday, or from before something was done to an offer
     internal static bool Behind => _deals == null || _stale || _moved;
     // An answer is given to one of FM's own offers. While they are being read again it isn't certain that each button still has the one it
-    // is drawn beside, so none can be pressed for that moment (FmButton)
+    // is drawn beside, so a press waits for that moment (FmButton, HeldPress)
     internal static bool Unsure => Behind || _next != null;
     internal static readonly AnswerLock Lock = new();
+    internal static readonly HeldPress Held = new();
     private static readonly Replies Given = new();                 // what was answered, and the offers' places on the open page
     private static string _rows = "";
 
     // An answer has gone to FM (can: its button could be pressed; going: FM has it in line). True: the page says so from now on. What FM says
     // of the offer next is for the log
-    internal static bool Pressed(float now, FmAct act, bool can, bool going)
+    internal static bool Pressed(float now, FmAct act, bool can, bool going, int held = -1)
     {
         Lock.Pressed(act.Offer, now);
         _notes = Math.Min(_notes, 8);
-        Note($"{act.Text} pressed ({act.Key}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")})");
+        Note($"{act.Text} pressed ({act.Key}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")}{(held < 0 ? "" : $", held for {held} ms")})");
         var d = can ? _deals?.Find(x => x.Id == act.Offer) : null;
         if (d == null || RecruitDraw.ReplyBy(act.Cell, d) is not (> Reply.None and var r)) return false;
         Given.Press(d, r, now);
         Again(now);
         return true;
+    }
+    // What an offer says, for a press that has to wait. Talks can be opened whatever it says; null: there is no such offer
+    internal static string Says(FmAct act) => Says(act.Offer, act.Cell);
+    private static string Says(string offer, string cell) => _deals?.Find(d => d.Id == offer && !d.Left) is { } d ? cell == RecruitDraw.Cell.Open ? "" : OfferRule.Same(d) : null;
+    // The button is for the offer as it was read last, not for the one before a reading that is about to be drawn
+    internal static bool Current(FmAct act) => _deals?.Find(d => d.Id == act.Offer) is { } d && $"{d.Id} {d.Ref}".Trim() == act.Key;
+    internal static void Heard(FmAct act) { _notes = Math.Min(_notes, 8); Note($"{act.Text} pressed ({act.Key}) while {(Unsure ? "the offers are read" : "FM's button isn't ready")}: held"); }
+    // Those that wait, against what FM says now
+    private static void Waiting(float now, bool seen)
+    {
+        if (!Held.Any) return;
+        if (!seen) { Held.Clear(); return; }
+        foreach (string id in Held.Offers)
+        {
+            string cell = Held.Cell(id); var d = _deals?.Find(x => x.Id == id);
+            bool? can = cell switch { RecruitDraw.Cell.Accept => d?.CanAccept, RecruitDraw.Cell.Stall => d?.CanStall, RecruitDraw.Cell.End => d?.CanEnd, _ => d?.CanTalk };
+            if (Held.Check(id, Says(id, cell), can, !Unsure, now) is { Length: > 0 } why) Note($"the press held for {id} is let go: {why}");
+        }
     }
     // The offers as FM gave them last, with what has been done to them since
     private static void Again(float now) { if (_deals != null) Say(_deals.Where(d => !d.Left).ToList(), _purse, now); }
@@ -79,15 +98,16 @@ internal static class RecruitOffers
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("offers: " + s); }
 
-    internal static void NewSave() { End(); _deals = null; _purse = null; _says = ""; _readAt = -100f; _wantAt = -1f; _retryAt = 0f; _voids = 0; _stale = _seen = _again = _moved = false; Given.Clear(); Version++; }
+    internal static void NewSave() { End(); _deals = null; _purse = null; _says = ""; _readAt = -100f; _wantAt = -1f; _retryAt = 0f; _voids = 0; _stale = _seen = _again = _moved = false; Given.Clear(); Held.Clear(); Version++; }
     internal static void End() { _next?.A.End(); _live?.A.End(); _next = _live = null; }
-    internal static void Stale() { _stale = true; Given.Leave(); }
+    internal static void Stale() { _stale = true; Given.Leave(); Held.Clear(); }
     internal static void Failed(float now, string why) { End(); _retryAt = ++_faults > ClubStage.MaxFaults ? float.MaxValue : now + 10f * _faults; Note($"a fault: {why}"); }
     internal static void Changed(float at) { _moved = true; Want(at); }
     private static void Want(float at) { if (_wantAt < 0 || at < _wantAt) _wantAt = at; }
 
     // Each frame. seen: the screen is open, or being opened
-    internal static void Step(float now, bool seen)
+    internal static void Step(float now, bool seen) { Turn(now, seen); Waiting(now, seen); }
+    private static void Turn(float now, bool seen)
     {
         if (seen && !_seen && _next == null && now - _readAt > Fresh_) Want(now);
         bool opened = seen && !_seen;

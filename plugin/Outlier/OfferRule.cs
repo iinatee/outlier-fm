@@ -101,6 +101,9 @@ internal static class OfferRule
         return s.ToString();
     }
 
+    // Everything an offer asks and gives: two that say the same here are the same offer to answer
+    internal static string Same(Dealing d) => $"{d.In}|{d.Code}|{d.Answer}|{d.Loan}|{d.Fee}|{d.FeeMore}|{d.Length}|" + string.Join("|", d.Terms.Select(t => t.What + "=" + t.Much));
+
     // Which offer stands where on the page
     internal static string Rows(IEnumerable<Dealing> l) => string.Join("\n", RecruitRule.ByPlayer(l).Select(b => b.Key + ": " + string.Join(", ", b.Offers.Select(d => d.Id)))) + "\n";
 
@@ -199,16 +202,66 @@ internal sealed class AnswerLock
     internal bool Asked(string who, float now) => who != null && _asked == who && now - _askedAt < Waits;
     internal bool Confirms(string who, float now) => Asked(who, now) && now - _askedAt >= Twice;
     internal void Forget(string who) { if (_asked == who) _asked = null; }
-    // The mouse goes down on an answer. False: not to be passed on. (An answer isn't shut before it is let go: that would undo the press)
-    internal bool Down(string offer, float now, bool unsure)
+    // The mouse goes down on an answer. False: it is the second press of a double click, or the offers have just changed places. (An answer
+    // isn't shut before it is let go: that would undo the press)
+    internal bool Down(string offer, string cell, float now)
     {
-        if (Shut(offer, now, unsure) || offer == _downOn && now - _down < AfterPress) return false;
-        _downOn = offer; _down = now;
+        string on = offer + " " + cell;
+        if (Settling(now) || on == _downOn && now - _down < AfterPress) return false;
+        _downOn = on; _down = now;
         return true;
     }
     internal void Pressed(string offer, float now) { _asked = null; _sentTo = offer; _sent = now; }
     internal void Moved(float now) { _asked = null; _moved = now; }      // the offers have changed places on the page
-    internal bool Shut(string offer, float now, bool unsure) => unsure || now - _moved < AfterMove || offer == _sentTo && now - _sent < AfterPress;
+    // What was under the mouse a moment ago is another offer now: no answer is taken, and the buttons say so
+    internal bool Settling(float now) => now - _moved < AfterMove;
+    internal bool Shut(string offer, float now, bool unsure) => unsure || Settling(now) || offer == _sentTo && now - _sent < AfterPress;
+}
+
+// A press on an answer at a moment when it can't go to FM: the offers are being read again (a quarter of a second, 2 after a Continue: until
+// then it isn't certain that each button still has its offer), or FM's own button isn't there yet. The button says at once that it was
+// pressed. It goes to FM as soon as it can: to the same offer, by FM's number for it, if that still says all that it said, and once. Else it is
+// let go and the button is as it was. (In the first form of this, 28 Dec 2026, such a press was lost while the button looked able.)
+internal sealed class HeldPress
+{
+    internal const float Most = 5f;                                      // seconds: then it is let go
+    private sealed record One(string Cell, string Says, float At);
+    private readonly Dictionary<string, One> _for = new();               // by the offer: its last word counts
+    private string _down;                                                // the button the mouse is down on
+
+    internal bool Any => _for.Count > 0;
+    internal List<string> Offers => new(_for.Keys);
+    internal void Down(string offer, string cell) => _down = offer + " " + cell;
+    internal void Off() => _down = null;                                 // the mouse has left it: as with FM's, that is no press
+    // Let go on the same button: it counts. says: what the offer said then
+    internal bool Up(string offer, string cell, string says, float now)
+    {
+        bool on = _down == offer + " " + cell;
+        _down = null;
+        if (on) _for[offer] = new One(cell, says, now);
+        return on;
+    }
+    internal bool Is(string offer, string cell, float now) => _for.TryGetValue(offer, out var o) && o.Cell == cell && now - o.At < Most;
+    internal string Cell(string offer) => _for.TryGetValue(offer, out var o) ? o.Cell : "";
+    // Once a frame. says: what the offer says now, null: there is none; can: whether FM allows the answer; sure: the offers aren't being read.
+    // Why it is let go, else ""
+    internal string Check(string offer, string says, bool? can, bool sure, float now)
+    {
+        if (!_for.TryGetValue(offer, out var o)) return "";
+        string why = now - o.At >= Most ? "too long" : !sure ? "" : says == null ? "gone" : says != o.Says ? "changed" : can == false ? "FM doesn't allow it" : "";
+        if (why != "") _for.Remove(offer);
+        return why;
+    }
+    // It goes to FM now: how many milliseconds it was held. -1: there is none
+    internal int Go(string offer, string cell, float now)
+    {
+        if (!Is(offer, cell, now)) return -1;
+        int ms = (int)Math.Round((now - _for[offer].At) * 1000);
+        _for.Remove(offer);
+        return ms;
+    }
+    internal void Forget(string offer, string cell) { if (Cell(offer) == cell) _for.Remove(offer); }
+    internal void Clear() { _for.Clear(); _down = null; }
 }
 
 // When the reading behind Targets and Scouting is made again. Until 0.13 it was made again once a page was opened and the one there was
