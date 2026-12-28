@@ -84,13 +84,41 @@ internal static class StaffOffers
     // Fade's hook for every page FM opens. True: held out of sight until ours is there
     internal static bool Opened(VisualElement e)
     {
-        if (e == null || e.name != Panel || !Wanted) return false;
-        if (_left != null && _left.Pointer == e.Pointer || _on != null && _on.Pointer == e.Pointer) return false;
+        if (e == null) return false;
+        Root(e);
+        return e.name == Panel && Wanted && Notice(e, "announced");
+    }
+
+    // FM's holder of all screens, and in it of the standing ones and the others: a page FM only brings back is announced by nothing, so it is looked for
+    // ten times a second, as the recruitment pages are (RecruitPages.Poll)
+    private static VisualElement _root, _menu, _report;
+    private static float _pollAt;
+    private static void Root(VisualElement e)
+    {
+        if (_root?.panel != null) return;
+        for (; e != null; e = e.hierarchy.parent) if (e.name == "MainUIDocument-container") { _root = e; _menu = _report = null; return; }
+    }
+    private static void Poll(float now)
+    {
+        if (now < _pollAt) return;
+        _pollAt = now + 0.1f;
+        if (_root?.panel == null || !Wanted) return;
+        _menu ??= _root.Q("MenuBody", (string)null); _report ??= _root.Q("ReportBody", (string)null);
+        foreach (var body in new[] { _report, _menu })
+            for (int i = (body?.hierarchy.childCount ?? 0) - 1; i >= 0; i--)
+                if (body.hierarchy[i] is { } e && e.name == Panel && ClubStage.Showing(e)) { if (_page == null && (_on == null || _on.Pointer != e.Pointer)) Notice(e, "seen"); return; }
+    }
+
+    private static bool Notice(VisualElement e, string how)
+    {
+        if (_left != null && _left.Pointer == e.Pointer) return false;
+        if (_on != null && _on.Pointer == e.Pointer) return true;               // ours is on it: no watch is to hold it, and it needs no fade
         if (_page != null && _page.Pointer == e.Pointer) return _held;
         Drop();
         _page = e; _at = Time.realtimeSinceStartup; _left = null;
         Want(_at, true);
         _held = Fade.Hold(e, () => _broken || _shown || _page == null && !Stage.On, HoldCap, 0.14f);
+        if (_pages < 12) Note($"FM's page {how}{(_held ? "" : ", in view")}");
         return _held;
     }
 
@@ -104,14 +132,16 @@ internal static class StaffOffers
 
     private static void ToFm(string why) { var p = _page ?? _on; Drop(); _left = p; Note(why); }
 
-    internal static void NewSave() { try { Drop(); } catch { } _left = null; _chosen = ""; _readAt = -100f; Given.Clear(); }
+    internal static void NewSave() { try { Drop(); } catch { } _left = null; _chosen = ""; _readAt = -100f; Given.Clear(); _root = _menu = _report = null; }
     internal static void Stale() { Given.Leave(); Desk.Held.Clear(); if (_page != null || _on != null) { _stale = true; Want(Time.realtimeSinceStartup, false); } }
 
     internal static void Tick(float now)
     {
-        if (_broken || _page == null && !Stage.On) return;
+        if (_broken) return;
         try
         {
+            if (_page == null) Poll(now);
+            if (_page == null && !Stage.On) return;
             if (!Wanted) { Drop(); return; }
             Read(now);
             if (_page != null) Place(now);

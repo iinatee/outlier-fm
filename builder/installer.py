@@ -29,7 +29,7 @@ import hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
 import fmversions
 import variants
 
-VERSION = '0.48.0'
+VERSION = '0.48.1'
 NAME = 'Outlier'
 SKIN_FOLDER = 'outlier'
 BACKUP_FOLDER = 'outlier-backup'

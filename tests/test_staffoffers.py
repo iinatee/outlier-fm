@@ -17,3 +17,10 @@ def test_can_be_switched_off_and_is_wired():
 def test_fms_own_names_are_asked():
     page = read('plugin', 'Outlier', 'StaffOffers.cs')
     for name in ('StaffTransferActivityCard', 'StaffSubGroupJobsData', 'TransferActivityStaffListIn', 'TransferActivityStaffListOut'): assert name in page, name
+
+
+def test_it_is_asked_before_the_club_page():
+    # The club page's watch holds every page that is about a club until it knows better, and whoever holds a page ends the row of those asked: in 0.48.0 the
+    # staff offers were asked after it, and so never
+    row = next(l for l in read('plugin', 'Outlier', 'Fade.cs').splitlines() if 'club = !proc &&' in l)
+    assert row.index('StaffOffers.Opened') < row.index('ClubPage.Opened') < row.index('ClubHistory.Opened')
