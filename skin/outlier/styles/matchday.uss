@@ -20,8 +20,13 @@
     border-color: var(--olr-border);
     border-radius: 4px;
     background-color: var(--olr-base);
-    /* Nathan 13 Dec 14:55: nothing touches a border */
+    /* The owner 13 Dec 14:55: nothing touches a border */
     padding: 8px 12px;
+}
+
+/* Team News opposition panel: FM caps the predicted pitch at 300; it fills its 4x10 panel up to 480 */
+#TeamNewsPanel_PredictedFormation .team-news-predicted-formation-pitch {
+    max-height: 480px;
 }
 
 #BindingExpect_TeamNewsPanel_DisplayingMatchSquad #frame {
@@ -42,7 +47,7 @@
   display: none;
 }
 
-/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where t... */
+/* Match preview: The owner 13 Dec 14:57 "I don't want to see cut off names where t... */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
   /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they... */
   /* s45/s46-mp-name: "Roda JC Kerkrade" wrapped at 120/14px and 127/13px (heavy heading face); 12px in 127 */
@@ -91,12 +96,20 @@
   padding-right: 8px;
 }
 
-/* Nathan 18:18 "cluttered": the three prediction rows were centred one by one (Draw has no position), so bars and
+/* The owner 18:18 "cluttered": the three prediction rows were centred one by one (Draw has no position), so bars and
    percentages sat at three x positions. Rows share one width; the Draw label is 140 like the names (matchday.py). */
 .olr-mp-plain #MatchPrediction .olr-mp-row {
   width: 316px;
   margin-top: 2px;
   margin-bottom: 2px;
+}
+
+/* 16:9 (20 Dec, S10): FM's 4x4 match preview is 288 units inside and its prediction rows about 355, cut at both edges. A box sized
+   by its content isn't narrowed to its parent, so the bar is narrower: rows about 279. Only the 4x4 has this name. */
+#MatchPreviewTileMatchPrediction .progress-bar-track.progress-bar-track {
+  max-width: 36px;
+  margin-left: 6px;
+  margin-right: 6px;
 }
 
 /* Match Stats drop-down (in match, under the stats button); history: git log */
@@ -125,21 +138,22 @@
 }
 
 /* Shot and pass maps on the match's own screens: the line naming the match ("FC... */
-#MatchExperienceGridHuman .olr-vis-fixture,
-#HalfTimeReport .olr-vis-fixture,
-#FullTimeReport .olr-vis-fixture {
+.olr-matchscr .olr-vis-fixture {
   display: none;
 }
 
 /* Half/full time: FM paints the game's background picture (here the live stadiu... */
-#HalfTimeReport #Card-frame > #Border,
-#FullTimeReport #Card-frame > #Border {
-  background-color: rgb(11, 16, 22);
+.olr-matchrep #Card-frame > #Border {
+  background-color: var(--olr-deep);
 }
 
-#HalfTimeReport #Card-frame > #Header,
-#FullTimeReport #Card-frame > #Header {
+.olr-matchrep #Card-frame > #Header {
   display: none;
+}
+
+/* Half-time: FM pads the grid 8 at the top (half time only), so the 15 rows overran it by ~1 px and scrolled (owner 15 Dec 23:29) */
+#HalfTimeReport #GridSafeArea.material-reset.material-reset.material-reset {
+  padding-top: 4px;
 }
 
 /* In-match league table rows: the club column takes the row's spare width, so c... */
@@ -197,15 +211,17 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
-/* Nathan 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
+/* Team News sheet (owner 23:56 "larger to fit the tile"): starters' names and numbers 20 px (rows 38, matchday.py) */
+.olr-tn-xi.olr-tn-xi {
+  font-size: 20px;
+}
+/* The owner 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
 .olr-lt-list .cell-medium.cell-medium {
   min-height: 22px;
 }
 
 /* Match stats (in-match tile, half/full-time team stats, the stats drop-down):... */
-#MatchExperienceGridHuman .tile-states-stats_row,
-#HalfTimeReport .tile-states-stats_row,
-#FullTimeReport .tile-states-stats_row,
+.olr-matchscr .tile-states-stats_row.tile-states-stats_row.tile-states-stats_row,
 .olr-stats-drop .tile-states-stats_row.tile-states-stats_row {
   border-width: 1px;
   border-color: var(--olr-border);
@@ -227,9 +243,7 @@
 }
 
 /* Shot maps on the match screens: the "FC Groningen Analysis" caption under the... */
-#MatchExperienceGridHuman #Analysis-Frame > .tactics-report-pitch-name,
-#HalfTimeReport #Analysis-Frame > .tactics-report-pitch-name,
-#FullTimeReport #Analysis-Frame > .tactics-report-pitch-name {
+.olr-matchscr #Analysis-Frame > .tactics-report-pitch-name.tactics-report-pitch-name.tactics-report-pitch-name {
   display: none;
 }
 
@@ -242,6 +256,26 @@
 #text_summaryextended.sitext.sitext { font-size: 12px; }
 /* A5 F6: prediction bars give 40 px to the club names (one line) */
 .olr-mp-left .progress-bar-track.progress-bar-track { max-width: 60px; }
-/* B59 Nathan 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
+/* B59 the owner 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
 #AwayTeamFormationAdaptive .olr-fa-row.olr-fa-row { flex-direction: row-reverse; }
 #AwayTeamFormationAdaptive #PlayerTableAdaptive.margin-left-global-gap-huge { margin-left: 0; margin-right: 32px; }
+
+/* Squad bar during a match (matchbars.py): the rating's number in its colour, and no face for a mood that says nothing */
+.olr-verdict-text-worse1 > .olr-sq-rate { color: var(--olr-band-low); }
+.olr-verdict-text-even > .olr-sq-rate { color: var(--olr-band-middle); }
+.olr-verdict-text-better1 > .olr-sq-rate { color: var(--olr-band-good); }
+.olr-verdict-text-better2 > .olr-sq-rate { color: var(--olr-band-top); }
+.olr-sq-mood.scaling-icons-body_language_neutral_normal.scaling-icons-body_language_neutral_normal.scaling-icons-body_language_neutral_normal,
+.olr-sq-mood.scaling-icons-body_language_neutral_calm.scaling-icons-body_language_neutral_calm.scaling-icons-body_language_neutral_calm { display: none; }
+/* Shouts and Tweaks (matchmenus.py): the row under the mouse */
+.olr-tw-row.tactical-tweak-row--hovered.tactical-tweak-row--hovered.tactical-tweak-row--hovered { background-color: var(--olr-fill-20); border-left-color: var(--olr-accent); }
+/* Tactics during a match (matchtactics.py): FM's headings, the foot's texts and buttons, and the form bars */
+.olr-mt .table-header-xs.table-header-xs.table-header-xs { font-size: 12px; }
+.olr-mt .data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default { height: 24px; }
+.olr-mf .sitext.sitext.sitext { font-size: 13px; }
+.olr-mf .match-rules-property-1-expanded.match-rules-property-1-expanded.match-rules-property-1-expanded { background-color: rgba(0, 0, 0, 0); border-top-width: 0; padding: 0 4px; }
+.olr-mf .buttons-button-base-default.buttons-button-base-default.buttons-button-base-default, .olr-mf #ViewDropdown { height: 29px; }
+.olr-mt .player-form-fixed-bars .bar-chart-item.bar-chart-item.bar-chart-item { width: 9px; }
+.olr-mt .player-form-fixed-bars .data_display-graphs-bar_chart-bar.data_display-graphs-bar_chart-bar.data_display-graphs-bar_chart-bar { width: 6px; }
+/* The settings during a match (matchprefs.py): FM's shade behind its windows is this colour, and would hide what they change */
+.olr-no-shade { --midnight-alpha-65: rgba(0, 0, 0, 0); }

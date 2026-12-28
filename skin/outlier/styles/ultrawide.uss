@@ -1,4 +1,4 @@
-/* Nathan's ctrl27-ultrawide stylesheet rules for the screens its layout patches... */
+/* The owner's ctrl27-ultrawide stylesheet rules for the screens its layout patches... */
 
 /* Training > Individual: Praise Training and Criticise Training, between the po... */
 .olr-training-feedback-actions {
@@ -47,10 +47,24 @@
 }
 
 /* Conversation replies: every option you can pick is a visible button: a light... */
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-width: 1px;
+  border-color: rgba(255, 255, 255, 0.24);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
+#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
+#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary {
+  background-color: rgba(255, 255, 255, 0.06);
+  border-width: 1px;
+  border-color: var(--olr-accent);
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
 #SpeakToOptionalActionButton #SimpleButton #DataContainer,
 #SpeakToOptionalActionButton #GenericDropdown,
 #SpeakToMeetingAnswerActionButton #GenericDropdown,
@@ -63,13 +77,6 @@
   border-width: 1px;
   border-color: rgba(255, 255, 255, 0.24);
   border-radius: 6px;
-}
-
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-secondary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-secondary {
-  margin-bottom: 6px;
 }
 
 #SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary:hover:enabled,
@@ -86,8 +93,6 @@
   border-color: rgba(255, 255, 255, 0.5);
 }
 
-#SpeakToResponseActionButton .speakto-body-header-suggestion-button--action-primary,
-#SpeakToMeetingAnswerActionButton .speakto-body-header-suggestion-button--action-primary,
 #SpeakToOptionalActionButton #SimpleButton #DataContainer.speakto-button-interaction-button-choices-primary {
   border-color: var(--olr-accent);
 }
@@ -170,8 +175,8 @@
 
 /* Squad Planner, Full Squad View: wider position cards, so players' names aren'... */
 .olr-fullsquad-pitch .playerindicator_container.playerindicator_container.playerindicator_container {
-  max-width: 330px;
-  width: 330px;
+  max-width: 300px;
+  width: 300px;
 }
 
 /* Squad Planner position cards (Full Squad View): a player's name takes the row... */
@@ -216,34 +221,129 @@
   align-self: stretch;
 }
 
-/* Average rating pills and form bars: the darker the green, the better (the ski... */
-:root {
-  --data-average-rating-surface-7-8: #3f8a56;
-  --data-average-rating-surface-8-9: #23683b;
-  --data-average-rating-surface-9-10: #0f4d28;
+/* Squad Planner position cards: the position at the card's top on one line. FM's .body-xs-strong lets text wrap and the
+   label is only as wide as its text, so "D (C)" broke across two lines on a card with room to spare (16:9 checks 1-2) */
+#player-indicator-top > .body-xs-strong {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.data_display-graphs-bar_chart-bar.form_bar_range_70_to_80.form_bar_range_70_to_80.form_bar_range_70_to_80 {
-  background-color: #6cc48a;
-}
-
-.data_display-graphs-bar_chart-bar.form_bar_range_80_to_90.form_bar_range_80_to_90.form_bar_range_80_to_90 {
-  background-color: #3ea866;
-}
-
-.data_display-graphs-bar_chart-bar.form_bar_range_90_to_100.form_bar_range_90_to_100.form_bar_range_90_to_100 {
-  background-color: #23874b;
-}
-
-/* Data Hub scatter tiles: the stat on each axis (layout patch), the vertical ax... */
-.olr-scatter-caption {
-  margin-bottom: 4px;
-}
-
+/* Data Hub scatter tiles: the stat on each axis (layout patch); the caption keeps FM's inline 8 below it */
 .olr-scatter-chart {
   flex-shrink: 0;
   height: 110px;
   margin-bottom: 2px;
+}
+
+/* The owner 15 Dec 20:08: same-competition line hidden by the plugin (olr-nocaption): chart grows into free space, max FM's 132 */
+.olr-nocaption .olr-scatter-chart {
+  flex-grow: 1;
+  max-height: 132px;
+}
+
+/* Team/Player Analytics rows (olr-dh-rows) size to their tallest tile, no free space: given outright. 153 makes a
+   scatter's tile as high as a zone map's, so that rows are even (owner 23 Dec 16:13) */
+.olr-dh-rows .olr-nocaption .olr-scatter-chart {
+  min-height: 153px;
+  max-height: 153px;
+}
+
+/* room above the graphs for the list of visuals (Picker's band: a heading and three rows) */
+.olr-dh-scroll {
+  margin-top: 34px;
+}
+
+/* Each graph in a holder of its own that TileRows.cs places and sizes, so that together they fill the page whatever is selected
+   (owner 23 Dec 17:12). In it everything from FM's list down to the tile takes the holder's size: the list grows, the row in it stretches */
+.olr-dh-card {
+  position: absolute;
+}
+
+.olr-dh-card > .olr-dh-list {
+  flex-grow: 1;
+}
+
+.olr-dh-rows .virtualised-list__view.virtualised-list__view.virtualised-list__view {
+  min-width: 100%;
+}
+
+.olr-dh-rows .virtualised-list__item .virtualised-list__view.virtualised-list__view.virtualised-list__view {
+  min-width: 0;
+}
+
+.olr-dh-card .virtualised-list__item.virtualised-list__item.virtualised-list__item {
+  margin-right: 0;
+}
+
+.olr-dh-rows .olr-dh-card .olr-nocaption .olr-scatter-chart {
+  min-height: 60px;
+  max-height: none;
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+}
+
+/* First Contacts box map, line hidden: a line saying what the figures are, then the penalty area (ZoneMaps.DrawBox). 168 high,
+   the two-line sentence under it clears it (0.10.22's 204 ran 10 under the sentence); 290 fits every tile, the Set Piece
+   page's wide ones take 464 */
+.olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
+  width: 290px;
+  height: 168px;
+  margin-bottom: 8px;
+}
+
+/* that page's four graphs are one height, and all start right under their names: the words of SetPieceNotes.cs stand under them
+   (setpieces.py) */
+.olr-fullrow .olr-nocaption .zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px.zonalmap_pitch-zoom-188px {
+  width: 464px;
+  height: 190px;
+  margin-bottom: 6px;
+}
+
+.olr-fullrow .olr-nocaption > .margin-vertical-global-gap-large.margin-vertical-global-gap-large.margin-vertical-global-gap-large {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+
+.olr-fullrow .olr-nocaption .olr-scatter-chart {
+  flex-grow: 0;
+  min-height: 190px;
+  max-height: 190px;
+}
+
+/* Set Piece Analysis' row of four (navigation.set_piece_row): to the row's right end, and the 16 FM leaves under its tiles */
+.olr-fullrow {
+  margin-right: -16px;
+  margin-bottom: -16px;
+}
+
+/* Data Hub pages start under the header (owner 23 Dec 00:17): FM puts its grid of whole rows in the middle of the page
+   (inline justify-content, which an auto margin outranks), so half of what is left over stood above it. The rows themselves fill the page: RowFill.cs */
+#DataHubTabsContent #GridLayoutElementContent {
+  margin-bottom: auto;
+}
+
+/* its tabs start under the club's name, as Team Report's do; FM centres them (the colour key stays at the right) */
+#ReportHeader #DataHub .tabbed-grid-layout-tab-button-container-default {
+  align-self: flex-start;
+}
+
+/* Flat zone maps (ZoneMapTile_4x4, Defensive Actions): FM's inline pitch area, moved here by the layout patch */
+.olr-zone-area {
+  height: 176px;
+  flex-shrink: 0;
+  align-self: stretch;
+  margin-bottom: 8px;
+}
+
+/* line hidden: area +26.4, picture fills it at FM's 280:176; FM's zones stay 47 wide, plugin 0.7.70 spreads them: ship together */
+.olr-nocaption .olr-zone-area {
+  height: 202px;
+}
+
+.olr-nocaption .zonalmap_pitch-flat-288px.zonalmap_pitch-flat-288px.zonalmap_pitch-flat-288px {
+  width: 321px;
+  height: 202px;
 }
 
 .olr-scatter-axis {

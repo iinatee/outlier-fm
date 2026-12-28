@@ -16,7 +16,7 @@ one turns out wrong.
 - `.layout-tile-base-container` is an element name, not a class. (13 Dec)
 
 ## What overrides the bundles
-- Saved custom layouts in `LocalLow\…\FM27\CustomGridCompositions\` and saved table views in `*ViewCollection\` override bundle layouts. They are Nathan's: never edit without asking. (13 Dec)
+- Saved custom layouts in `LocalLow\…\FM27\CustomGridCompositions\` and saved table views in `*ViewCollection\` override bundle layouts. They are the player's own: never edit without asking. (13 Dec)
 
 ## Bindings
 - A direct TextBinding to a row path needs `m_kind 1` (0 shows blank). (13 Dec)

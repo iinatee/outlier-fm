@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Portal > Calendar > Fixtures, the match card's line-up (Nathan 14 Dec 00:00: "Add some basic player
+// Portal > Calendar > Fixtures, the match card's line-up (owner 14 Dec 00:00: "Add some basic player
 // stats"). Each line-up row (FM template CalendarFixtureRatingRow: player cell, #PlayerEvents icons,
 // #Background rating pill) gets a compact strip of that player's figures in THAT match, in fixed-width
 // columns just before the rating, with one header row above the list.
@@ -55,8 +55,13 @@ internal static class FixtureStats
     private static void Note(string s) { if (_notes++ < 60) Out.Line("fixturestats: " + s); }
 
     // Census: an element named PlayerEvents whose row also holds the #Background rating pill.
+    // 0.7.78 (code sweep 18 Dec): off. In every run its search found no per-match figures (only the rating FM shows
+    // already), so it never drew anything, and the search itself sent about 580 asks in one frame (frames of 56-96 ms).
+    private const bool Enabled = false;
+
     public static bool Wants(VisualElement e)
     {
+        if (!Enabled) return false;
         if (e.name != "PlayerEvents") return false;
         var row = e.hierarchy.parent;
         if (row == null) return false;
@@ -84,7 +89,7 @@ internal static class FixtureStats
 
     public static void Tick(float now)
     {
-        if (Rows.Count == 0 || now < _next) return;
+        if (!Enabled || Rows.Count == 0 || now < _next) return;
         _next = now + 0.4f;
         Prune(false);
         if (Rows.Count == 0) return;
@@ -290,6 +295,7 @@ internal static class FixtureStats
         return (parts[0].Substring(0, 1) + "|" + parts[parts.Length - 1]).ToLowerInvariant();
     }
 
+    internal static void NewSave() { ByPlayer.Clear(); _fixSig = null; Fm.Release(ListHandles); }
     private static float[] Lookup(string shown) => ByPlayer.TryGetValue(Key(shown), out var v) ? v : null;
 
     // The player's name as the row shows it: the first text in the row that isn't a number.
@@ -383,13 +389,13 @@ internal static class FixtureStats
             _head.style.flexDirection = FlexDirection.Row;
             _head.style.justifyContent = Justify.FlexEnd;
             _head.style.height = 20; _head.style.flexShrink = 0;
-            _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = KeyFindings.Hex(0x2B3644);
+            _head.style.borderBottomWidth = 1; _head.style.borderBottomColor = KeyFindings.Hex(Olr.Rule);
             _head.pickingMode = PickingMode.Ignore;
             int at = 0;
             for (int i = 0; i < host.hierarchy.childCount; i++) if (host.hierarchy[i].Pointer == list.Pointer) { at = i; break; }
             host.hierarchy.Insert(at, _head);
             for (int f = 0; f < Wanted.Length; f++)
-                if (_fields[f] != null) { var l = Cell(_head, Wanted[f].Label.ToUpperInvariant(), 10.5f, KeyFindings.Muted); l.style.letterSpacing = 0.6f; }
+                if (_fields[f] != null) Cell(_head, Wanted[f].Label, Olr.ColSize, KeyFindings.Muted);
             Note($"header over the line-up in #{host.name}; {Rows.Count} rows");
         }
         // Right edge of the header = right edge of the strips (the rating pill sits beyond).

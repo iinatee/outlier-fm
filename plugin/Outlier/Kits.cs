@@ -22,8 +22,12 @@ internal static class Kits
 
     // 0.7.39 (A1214-D08 attempt 2, B10: no "kits:" line at all, so no element named OlrKits was ever met): the
     // match report block FM names #MatchReport is the anchor now; the remapper is also accepted by its class.
-    public static bool Wants(VisualElement e) => e.name == "OlrKits" || e.name == "MatchReport"
-        || e.ClassListContains("olr-mr-row") && Fm.Cls(e).Contains("BindingRemapper");
+    public static bool Wants(VisualElement e) => Wants(e, e.name);
+    // 0.7.78: the census's one read of the name
+    // 0.7.79: the row class is looked for only below a match report tile the census walk has met (the check was a call
+    // into the game and a new game string for every element of every screen); the report's rows are all inside it
+    public static bool Wants(VisualElement e, string name) => name == "OlrKits" || name == "MatchReport"
+        || Census.InMatchReport && e.ClassListContains("olr-mr-row") && Fm.Cls(e).Contains("BindingRemapper");
 
     public static void Notice(VisualElement tile)
     {
@@ -32,13 +36,8 @@ internal static class Kits
         if (!first && now - at < 4f) return;
         if (Seen.Count > 200) Seen.Clear();
         Seen[tile.Pointer] = now;
-        if (first && _tileNotes++ < 6)
-        {
-            var names = new List<string>();
-            foreach (var e in Walk(tile, 0)) if (Fm.Cls(e).Contains("BindingRemapper") && names.Count < 8) names.Add("#" + e.name + (e.ClassListContains("olr-mr-row") ? " (olr-mr-row)" : ""));
-            Note($"match report tile #{tile.name} {Fm.Cls(tile)} found ({tile.worldBound.width:0}x{tile.worldBound.height:0}); remappers under it: {(names.Count == 0 ? "none" : string.Join(", ", names))}");
-            if (tile.name == "MatchReport") Outlier.Dump.Now("d08-matchreport", tile);
-        }
+        // 0.7.63: no remapper listing (a type-name lookup on every element of the tile: B60's 19.5 ms census frame)
+        if (first && _tileNotes++ < 6) Note($"match report tile #{tile.name} found ({tile.worldBound.width:0}x{tile.worldBound.height:0})");
         var homes = new List<VisualElement>(); var aways = new List<VisualElement>();
         int setters = 0;
         foreach (var e in Walk(tile, 0))

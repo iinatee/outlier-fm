@@ -10,8 +10,9 @@ namespace Outlier;
 
 // Empty slots the skin puts in FM's screens for plugin views (rework thread, 13 Dec 22:5x):
 // #OlrFaIpChart / #OlrFaOopChart (Data Hub > Formation Analysis) and #OlrLoanSummary / #OlrLoanChart
-// (Squad > Loans). Looked for in a screen or tab page for 3 s after it opens (Fade's panel and page
-// hooks), so nothing walks the whole interface on a timer.
+// (Squad > Loans), and since 0.7.85 FM's #recommendationsOverview (Youth Setup) and the skin's #CtrlPlannerIssues
+// (Squad Planner). Looked for in a screen or tab page for 3 s after it opens (Fade's panel and page hooks), so nothing
+// walks the whole interface on a timer.
 internal static class Slots
 {
     private static readonly List<(VisualElement Root, float Until)> Roots = new();
@@ -23,21 +24,22 @@ internal static class Slots
         for (int i = 0; i < Roots.Count; i++) if (Roots[i].Root.Pointer == root.Pointer) { Roots[i] = (root, Time.realtimeSinceStartup + 3f); return; }
         if (Roots.Count >= 10) Roots.RemoveAt(0);
         Roots.Add((root, Time.realtimeSinceStartup + 3f));
-        _next = 0;
+        _next = 0; _soon = Time.realtimeSinceStartup + 0.6f;
     }
+    private static float _soon;
 
     public static void Tick(float now)
     {
         if (now < _next) return;
-        _next = now + 0.2f;
+        _next = now + (now < _soon ? 0.04f : 0.2f);   // 0.10.15: often while a screen fills
         for (int i = Roots.Count - 1; i >= 0; i--)
         {
             var (r, until) = Roots[i];
             if (now > until || r.panel == null) { Roots.RemoveAt(i); continue; }
-            Find(r, "OlrFaIpChart", e => Formations.Slot(e, true));
-            Find(r, "OlrFaOopChart", e => Formations.Slot(e, false));
-            Find(r, "OlrLoanSummary", Loans.SummarySlot);
-            Find(r, "OlrLoanChart", Loans.ChartSlot);
+            if (Settings.On("FormationAnalysis")) { Find(r, "OlrFaIpChart", e => Formations.Slot(e, true)); Find(r, "OlrFaOopChart", e => Formations.Slot(e, false)); }   // 0.8.0: outlier.cfg
+            if (Settings.On("Loans")) { Find(r, "OlrLoanSummary", Loans.SummarySlot); Find(r, "OlrLoanChart", Loans.ChartSlot); }
+            if (Settings.On("YouthSetup")) Find(r, "recommendationsOverview", Youth.Slot);   // 0.7.85: Youth Setup's First Team Candidates (FM's own name)
+            if (Settings.On("SquadPlanner")) Find(r, "CtrlPlannerIssues", Planner.Slot);       // 0.7.85: Squad Planner's issues column (the skin's)
         }
     }
 
@@ -45,8 +47,9 @@ internal static class Slots
     {
         VisualElement e = null;
         try { e = root.name == name ? root : root.Q(name, (string)null); } catch { }
-        if (e != null) { try { found(e); } catch (Exception ex) { Out.Line($"slots: #{name}: {ex.Message}"); } }
+        if (e != null) { try { found(e); } catch (Exception ex) { if (_errNotes++ < 6) Out.Line($"slots: #{name}: {Hover.FirstLine(ex.Message)}"); } }   // 0.7.78: capped
     }
+    private static int _errNotes, _clickNotes;
 
     // The FM table nearest above/around a slot: the first ancestor (up to 6 levels) whose subtree holds one.
     internal static StreamedListView TableNear(VisualElement slot, string name = null)
@@ -135,8 +138,8 @@ internal static class Slots
     internal static VisualElement Box(VisualElement parent)
     {
         var b = new VisualElement();
-        b.style.backgroundColor = KeyFindings.Hex(0x141B24);
-        KeyFindings.Border(b, 1, KeyFindings.Hex(0x2B3644));
+        b.style.backgroundColor = KeyFindings.Hex(Olr.Well);
+        KeyFindings.Border(b, 1, KeyFindings.Hex(Olr.Rule));
         KeyFindings.Radius(b, 6);
         b.style.paddingLeft = 12; b.style.paddingRight = 12; b.style.paddingTop = 9; b.style.paddingBottom = 9;
         parent.Add(b);
@@ -147,7 +150,7 @@ internal static class Slots
     {
         el.AddToClassList("HasSIClickable");
         el.pickingMode = PickingMode.Position;
-        Action<PointerDownEvent> h = e => { try { if (e.button == 0) a(); } catch (Exception ex) { Out.Line("slots: click " + ex.Message); } };
+        Action<PointerDownEvent> h = e => { try { if (e.button == 0) a(); } catch (Exception ex) { if (_clickNotes++ < 6) Out.Line("slots: click " + Hover.FirstLine(ex.Message)); } };
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(h);
         keep.Add(h); keep.Add(d);
         el.RegisterCallback(d);

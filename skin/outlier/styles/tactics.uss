@@ -1,0 +1,294 @@
+/* The instructions screens of Tactics (tactics.py). Sizes and places are values in the templates; only what FM makes when it fills
+   a list needs rules: a choice (olr-ti-o) and a step, each in a box of its own, the one that is set in its side's colour with a light
+   edge; and the buttons for places on a pitch, with the same look. The light under the mouse is .olr-lit's (rework).
+   A choice is as wide as what is in it: FM puts each in a holder of its own, which no rule of ours reaches in game (0.12.0). So lists
+   of choices next to each other have their widths in the templates too. */
+
+/* Each side of the game has a colour of its own: for what is set, for headings, and for FM's own buttons next to each other (its names
+   for the colour of the one that is on). In possession teal (owner, 23 Dec), out of it orange-brown. Where there is one side, theme.uss's */
+.olr-in {
+    --olr-side: #22625F;
+    --olr-side-edge: #6DB3AC;
+    --olr-side-word: #9BD8D0;
+    --colours-tactics-base-20: #22625F;
+    --buttons-toggle-active-primary-surface: #22625F;
+    --buttons-toggle-active-primary-hover: #2A716D;
+}
+
+.olr-out {
+    --olr-side: #77533A;
+    --olr-side-edge: #C29A78;
+    --olr-side-word: #D9B596;
+    --colours-tactics-base-20: #77533A;
+    --buttons-toggle-active-primary-surface: #77533A;
+    --buttons-toggle-active-primary-hover: #86603F;
+}
+
+/* A button of FM's with no ground of its own (tactics.py, stay_lit), and All Matches and Next Match: FM's names for its colour under the
+   mouse. They were a slate next to the panel's own, so the light was only seen while it faded in (owner on 0.44) */
+.olr-stays-lit {
+    --buttons-toggle-active-base-hover: var(--olr-fill-20);
+    --theme-core-base-surface-base-hover: var(--olr-fill-20);
+    --colours-tactics-base-00: var(--olr-action-strong);
+}
+
+/* The arrow beside a player on the pitch, for the way his role goes: left in possession, right out of it. FM's are pink and teal, and
+   teal is what the other side has here */
+.tactic_icons-player_role_movement-ip-colour.tactic_icons-player_role_movement-ip-colour.tactic_icons-player_role_movement-ip-colour {
+    -unity-background-image-tint-color: #9BD8D0;
+}
+
+.tactic_icons-player_role_movement-oop-colour.tactic_icons-player_role_movement-oop-colour.tactic_icons-player_role_movement-oop-colour {
+    -unity-background-image-tint-color: #D9B596;
+}
+
+.olr-side-word.olr-side-word.olr-side-word {
+    color: var(--olr-side-word);
+}
+
+.olr-ti .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    margin: 0;
+    padding: 0;
+}
+
+.olr-ti .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: 27px;
+    min-height: 27px;
+    margin: 0 0 4px 0;
+    padding: 0 9px;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: var(--olr-panel-edge);
+    align-items: center;
+    justify-content: flex-start;
+    background-color: var(--olr-deep);
+}
+
+.olr-ti-large .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: 31px;
+    margin: 0 0 5px 0;
+}
+
+/* next to each other, in one row whatever is in them: five steps without words took a row each in 0.12.0 */
+.olr-ti-across .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: row;
+    flex-wrap: nowrap;
+}
+
+.olr-ti-across .olr-ti-o.olr-ti-o.olr-ti-o {
+    justify-content: center;
+    margin: 0 5px 0 0;
+    padding: 0 3px;
+}
+
+.olr-ti-small .olr-ti-o.olr-ti-o.olr-ti-o {
+    height: 24px;
+    min-height: 24px;
+    margin: 0 0 3px 0;
+}
+
+/* A player's instructions: a choice that can't be made has no box, and what the role has set is grey, not in its side's colour */
+.olr-ti-small .olr-ti-o.olr-ti-o.olr-ti-o.olr-ti-o:disabled {
+    opacity: 1;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-ti-small .olr-ti-o.olr-ti-o:disabled .olr-pi-word.olr-pi-word.olr-pi-word {
+    color: var(--olr-muted);
+}
+
+.olr-ti-small .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o.olr-ti-o:disabled {
+    background-color: var(--olr-raised-2);
+}
+
+.olr-ti-small .unity-radio-button-group__child-active.olr-ti-o:disabled .olr-pi-word.olr-pi-word.olr-pi-word {
+    color: var(--olr-row-text);
+}
+
+.olr-out .olr-apply {
+    display: none;
+}
+
+.olr-ti-roles .olr-ti-o.olr-ti-o.olr-ti-o {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    height: auto;
+    min-height: 60px;
+    margin: 0 0 6px 0;
+    padding: 0 10px;
+}
+
+/* The same choices a second time, over the pitch and unseen (visibility, in the template): only the line of the one that is set shows.
+   FM lists them from low to high */
+.olr-ti-zones .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: column-reverse;
+}
+
+.olr-ti .olr-ti-unseen.olr-ti-unseen.olr-ti-unseen {
+    flex-direction: column;
+    align-items: stretch;
+    margin: 0;
+    padding: 0;
+    height: auto;
+    min-height: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    overflow: visible;
+}
+
+.olr-ti-line {
+    opacity: 0;
+}
+
+.unity-radio-button-group__child-active .olr-ti-line {
+    opacity: 1;
+}
+
+.olr-ti .olr-ti-step.olr-ti-step.olr-ti-step {
+    height: 18px;
+    min-height: 18px;
+    margin: 0 5px 0 0;
+    padding: 0;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: var(--olr-panel-edge);
+    background-color: var(--olr-deep);
+}
+
+.olr-ti .unity-radio-button-group__child-active.olr-ti-o.olr-ti-o.olr-ti-o,
+.olr-ti .unity-radio-button-group__child-active.olr-ti-step.olr-ti-step.olr-ti-step {
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
+}
+
+.olr-ti .unity-radio-button-group__child-active.olr-ti-o .global-text-secondary.global-text-secondary.global-text-secondary {
+    color: #FFFFFF;
+    -unity-font-style: bold;
+}
+
+.olr-ti .unity-radio-button__input.unity-radio-button__input.unity-radio-button__input {
+    display: none;
+}
+
+.olr-ti-place .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button {
+    margin: 0;
+    padding: 0 4px;
+    justify-content: center;
+    align-items: center;
+    border-width: 1px;
+    border-radius: 4px;
+    border-color: var(--olr-panel-edge);
+    background-color: var(--olr-deep);
+}
+
+.olr-ti-place .tactics-multiple-choice-option-button.tactics-multiple-choice-option-button:hover {
+    background-color: var(--olr-hover-lit);
+}
+
+.olr-ti-place .tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected.tactics-multiple-choice-option-button-selected {
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
+}
+
+/* Set Pieces: what is in the scroll view fills it */
+.olr-tall .unity-scroll-view__content-container.unity-scroll-view__content-container {
+    flex-grow: 1;
+}
+
+/* What opens something on a player's marker: the picture, and the two roles together */
+.olr-press.olr-press.olr-press {
+    border-color: rgba(255, 255, 255, 0);
+    background-color: rgba(255, 255, 255, 0);
+}
+
+.olr-press.olr-press.olr-press:hover {
+    border-color: #FFFFFF;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Done, beside Cancel */
+.olr-yes.olr-yes.olr-yes {
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
+}
+
+.olr-yes.olr-yes.olr-yes:hover {
+    background-color: var(--olr-action-strong);
+}
+
+/* Create New Tactic (tacticsetup.py): the styles and formations, a card each, in as many rows as they need */
+.olr-su .unity-radio-button-group__container.unity-radio-button-group__container.unity-radio-button-group__container {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.olr-su-card {
+    border-color: var(--olr-panel-edge);
+    background-color: var(--olr-raised);
+}
+
+.olr-ti-unseen:hover .olr-su-card {
+    border-color: var(--olr-hover-edge);
+    background-color: var(--olr-hover-soft);
+}
+
+.olr-su .unity-radio-button-group__child-active .olr-su-card {
+    border-color: var(--olr-side-edge);
+    background-color: var(--olr-side);
+}
+
+.olr-su-panel {
+    border-color: var(--olr-border);
+    background-color: var(--olr-base);
+}
+
+.olr-su-bar {
+    border-color: var(--olr-border);
+    background-color: var(--olr-raised);
+}
+
+.olr-su-word {
+    color: var(--olr-accent);
+}
+
+.olr-su-bar:disabled {
+    opacity: 0.4;
+}
+
+/* Preferences, Detailed: the sections at the left. FM's round marks are gone, so the whole row shows which one is open */
+.olr-pref-item .olr-pref-word {
+    color: var(--olr-soft);
+}
+
+.olr-pref-item.buttongroup__button--active.buttongroup__button--active.buttongroup__button--active {
+    background-color: var(--olr-action);
+    border-left-color: var(--olr-accent);
+}
+
+.olr-pref-item.buttongroup__button--active .olr-pref-word {
+    color: var(--olr-text);
+    -unity-font-style: bold;
+}
+
+/* Preferences: FM's line about a setting, said at the foot of the window (PrefHelp.cs); FM's settings that the Outlier tab has too */
+.olr-own-rate .olr-fm-rate, .olr-own-colours .olr-fm-colours { display: none; }
+/* FM writes no words into what isn't displayed */
+.olr-own-help .olr-pref-about { position: absolute; left: 0; top: 0; height: 1px; opacity: 0; }
+
+/* Staff > Responsibilities (staffduties.py): an area in the list; the groups in two columns */
+.olr-duty-row.olr-duty-row {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-duty-two .olr-ti-unseen.olr-ti-unseen.olr-ti-unseen {
+    width: 49%;
+    margin: 0 12px 12px 0;
+}
+
+/* FM's list of who can take one: its own white outline, two wide, cut the name and the job in it */
+.olr-duty-list .si-dropdown__selection-field.si-dropdown__selection-field {
+    border-width: 0;
+    padding: 0 6px;
+}

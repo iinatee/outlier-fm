@@ -13,24 +13,19 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Data Hub > Formation Analysis (Nathan 13 Dec 22:48 "Expand on it - customise it with outlier";
+// Data Hub > Formation Analysis (owner 13 Dec 22:48 "Expand on it - customise it with outlier";
 // 23:08 "should be more than just chances per 90. More will be available, just not exposed. If not,
 // create it.").
 //
 // Above each side's formations table (In Possession / Out Of Possession) the skin leaves a slot; it becomes
 // a multi-measure comparison of every formation: minutes (and share), matches started in it, games,
-// clear-cut chances for (IP) / against (OOP) in total, per 90 and one-every-N-minutes, plus every further
-// per-formation figure FM holds on the row but doesn't show. Those are found at run time: every property
-// name FM registers that sounds like a football figure (goals, xG, shots, points, wins, possession,
-// conceded...) is asked of the first formation row once; the ones that answer with a number become columns
-// for all rows (logged as "formations: hidden figure"). Rated measures are band coloured by the formation's
+// clear-cut chances for (IP) / against (OOP) in total, per 90 and one-every-N-minutes. (Until 0.7.62 every
+// property name FM registers that sounds like a football figure was also asked of the first formation row at run
+// time, to find figures FM holds but doesn't show; it never found one and cost 108 ms in one frame, so 0.7.63
+// retired it. The code that would show such figures stays, unused.) Rated measures are band coloured by the formation's
 // place among ours with 90+ minutes (100 best, 0 worst; fewer is better for anything conceded/against);
 // the score is the mean of those places. Best and worst flagged, hover shows every figure, click selects
 // the row in FM's table (FM's pitch preview follows).
-//
-// The same probe is run once on the team's match lists (previous fixtures, recent form) and logs what a
-// past match carries ("formations: match record"), so per-formation results built from match history can
-// follow where FM keeps the formation per match.
 internal static class Formations
 {
     private sealed class F
@@ -68,6 +63,8 @@ internal static class Formations
         public readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> Handles = new();
         public float AskedAt = -1, ExtraAt = -1;
         public bool Built, ExtraAsked;
+        public int Ver;
+        public readonly Still Still = new();   // 0.10.15
         public int Sel = -1;
         public readonly List<object> Keep = new();
         public readonly Dictionary<int, VisualElement> RowEls = new();
@@ -78,16 +75,7 @@ internal static class Formations
     private static int _notes;
     private const float MinMinutes = 90f;
 
-    // Hidden per-formation figures found on the row (name -> answered on the probe row).
-    private static readonly HashSet<string> Known = new()
-    {
-        "FormationUsedMinutes", "ChancesCreated", "FormationStarted", "FormationChancesFrequency", "FormationUsedPercentage",
-        "FormationTotalGames", "FormationTotalUsedOrFaced",
-    };
-    private static List<string> _candidates;
-    private static readonly Dictionary<string, float> Found = new();
-    private static bool _probed, _matchProbed, _matchListDone;
-    private static readonly List<(Bindings.Key, Bindings.ValueChangedCallback)> ProbeHandles = new();
+    private static readonly Dictionary<string, float> Found = new();   // stays empty since 0.7.63 (no probe)
 
     public static void Slot(VisualElement slot, bool ip)
     {
@@ -100,8 +88,9 @@ internal static class Formations
     public static void Tick(float now)
     {
         if (Sides.Count == 0 || now < _next) return;
-        _next = now + 0.4f;
-        if (ProbeHandles.Count > 0 && _probed && now - _probeAt > 10f) Fm.Release(ProbeHandles);
+        bool making = false;
+        foreach (var s in Sides.Values) if (!s.Built && (s.AskedAt < 0 || now - s.AskedAt < 3f)) making = true;
+        _next = making ? now + 0.03f : now + 0.4f;   // 0.10.15: often until it is there
         List<IntPtr> dead = null;
         foreach (var kv in Sides)
         {
@@ -141,37 +130,24 @@ internal static class Formations
                 s.Rows.Add(f);
                 if (row == null) continue;
                 AskName(s.Handles, row, f, i == 0);
-                Slots.Num(s.Handles, row, new[] { "FormationUsedMinutes" }, (v, _) => { f.Min = v; _next = 0; });
-                Slots.Num(s.Handles, row, new[] { "ChancesCreated" }, (v, _) => { f.Ccc = v; _next = 0; });
+                Slots.Num(s.Handles, row, new[] { "FormationUsedMinutes" }, (v, _) => { f.Min = v; s.Ver++; _next = 0; });
+                Slots.Num(s.Handles, row, new[] { "ChancesCreated" }, (v, _) => { f.Ccc = v; s.Ver++; _next = 0; });
                 Slots.Num(s.Handles, row, new[] { "FormationStarted" }, (v, _) => f.Starts = v);
                 Slots.Num(s.Handles, row, new[] { "FormationChancesFrequency" }, (v, _) => f.Every = v);
                 Slots.Num(s.Handles, row, new[] { "FormationUsedPercentage" }, (v, _) => f.Pct = v);
                 Slots.Num(s.Handles, row, new[] { "FormationTotalGames" }, (v, _) => f.Games = v);
                 Slots.Num(s.Handles, row, new[] { "FormationTotalUsedOrFaced" }, (v, _) => f.Used = v);
             }
-            s.AskedAt = now;
-            if (!_probed && s.Rows.Count > 0 && s.Rows[0].Src != null) Probe(s.Rows[0].Src, now);
-            if (!_matchProbed) ProbeMatches(s.Slot);
+            s.AskedAt = now; s.Still.Clear();
+            // 0.7.63 (B59: "formations" 108 ms in one frame): the run-time probes (615 property names asked of the first
+            // formation row, the same again of a past match) are retired. No session found a figure with them
+            // ("0 hidden figures" in every log), and the asks kept 600+ bindings alive for FM to evaluate.
             return;
-        }
-        // Hidden figures found on the probe row: ask every row for them once.
-        if (!s.ExtraAsked && _probed && now - _probeAt > 3f)
-        {
-            s.ExtraAsked = true;
-            foreach (var name in Found.Keys.ToList())
-                foreach (var f in s.Rows)
-                {
-                    if (f.Src == null) continue;
-                    var ff = f; var nm = name;
-                    Slots.Num(s.Handles, f.Src, new[] { nm }, (v, _) => { ff.Extra[nm] = v; s.Built = false; _next = 0; });
-                }
-            s.ExtraAt = now;
-            s.Built = false;
         }
         if (s.Built) return;
         bool all = s.Rows.All(f => f.Name != "" && !float.IsNaN(f.Min) && !float.IsNaN(f.Ccc));
-        if (!all && now - s.AskedAt < 3f) return;
-        if (s.ExtraAsked && Found.Count > 0 && now - s.ExtraAt < 1.5f) return;
+        // 0.10.15: a formation FM has no chances for no longer holds the chart for 3 s
+        if (!all && !(s.Still.Look(s.Ver, now) && s.Rows.All(f => f.Name != "")) && now - s.AskedAt < 3f) return;
         s.Built = true;
         Build(s);
     }
@@ -207,94 +183,6 @@ internal static class Formations
         var digits = string.Join("-", e.Substring(0, k).ToCharArray());
         var rest = Nice(e.Substring(k)).Replace("D M", "DM").Replace("A M", "AM").Replace("W B", "WB").Replace("S W", "SW").Replace("F B", "FB");
         return (digits + " " + rest).Trim();
-    }
-
-    // ---- finding figures FM holds but doesn't show ------------------------------------------------------
-
-    private static float _probeAt;
-    private static readonly Regex Stat = new(
-        "(Goal|Expected|Xg|XG|Shot|Points|Won|Drawn|Lost|Wins|Draws|Defeats|Losses|Possession|Conceded|Against|CleanSheet|Result|Tackle|Press|Interception|Cross|Dribble|Header|Corner|Foul|Card|Offside|Save|Pass|Chance)",
-        RegexOptions.Compiled);
-
-    private static List<string> Candidates()
-    {
-        if (_candidates != null) return _candidates;
-        _candidates = new List<string>();
-        try
-        {
-            var set = IdentifierSet<PropertyIdentifierSet, PropertyID, PropertyIDInfo>.Instance;
-            foreach (var kv in set.m_idToInfo)
-            {
-                var name = kv.Value?.Name;
-                if (string.IsNullOrEmpty(name) || name.Length > 40 || name.StartsWith("Debug") || name.Contains("String") || name.Contains("Tooltip")
-                    || name.Contains("Dropdown") || name.Contains("List") || name.Contains("Label") || name.Contains("Text") || Known.Contains(name)) continue;
-                if (Stat.IsMatch(name)) _candidates.Add(name);
-            }
-        }
-        catch (Exception e) { Out.Line("formations: property names unreadable: " + e.Message); }
-        _candidates.Sort(StringComparer.Ordinal);
-        if (_candidates.Count > 700) _candidates = _candidates.Take(700).ToList();
-        Out.Line($"formations: {_candidates.Count} candidate figure names to try");
-        return _candidates;
-    }
-
-    private static void Probe(TypedValue row, float now)
-    {
-        _probed = true;
-        _probeAt = now;
-        foreach (var name in Candidates())
-        {
-            var nm = name;
-            ProbeHandles.Add(Fm.Request(row, nm, v =>
-            {
-                if (v == null || Found.ContainsKey(nm)) return;
-                var x = Fm.Num(v);
-                if (x == null || double.IsNaN(x.Value) || double.IsInfinity(x.Value)) return;
-                Found[nm] = (float)x.Value;
-                if (Found.Count <= 40) Out.Line($"formations: hidden figure on the formation row: {nm} = {x.Value:0.###}");
-                _next = 0;
-            }));
-        }
-        Out.Line("formations: asked the first formation row for every candidate figure");
-    }
-
-    // Match lists on the team: what does a past match carry? (logged only)
-    private static void ProbeMatches(VisualElement slot)
-    {
-        _matchProbed = true;
-        var team = Fm.Context(slot, "team", out var where);
-        if (team == null) { Out.Line("formations: no team for the match-history probe"); return; }
-        int lines = 0;
-        foreach (var path in new[] { "PreviousFixtures", "RecentFormFixtures", "LastFiveMatchesForm.LastFiveMatchesList", "Fixtures", "Results", "TeamReportLastTactic", "MostUsedFormation" })
-        {
-            var p = path;
-            ProbeHandles.Add(Fm.Request(team, p, v =>
-            {
-                if (v == null) return;
-                var list = Fm.AsList(v);
-                int n = Fm.N(list);
-                string s = null;
-                try { s = Fm.Text(v.AsString() ?? ""); } catch { }
-                Out.Line($"formations: team.{p} -> {(list != null ? n + " items" : "'" + s + "'")} ({Fm.Cls(v.Get())})");
-                if (n == 0 || _matchListDone) return;
-                _matchListDone = true;
-                var first = Fm.AsTyped(list[0]);
-                if (first == null) return;
-                foreach (var name in Candidates().Concat(new[] { "Formation", "Tactic", "Tactic.Formation", "HomeTeam.Name", "AwayTeam.Name", "Date", "Score", "Result", "HomeGoals", "AwayGoals" }))
-                {
-                    var nm = name;
-                    ProbeHandles.Add(Fm.Request(first, nm, mv =>
-                    {
-                        if (mv == null || lines >= 60) return;
-                        string t = null;
-                        try { t = Fm.Text(mv.AsString() ?? ""); } catch { }
-                        if (string.IsNullOrEmpty(t) || t.StartsWith("FM.") && !t.Contains("Formation")) return;
-                        lines++;
-                        Out.Line($"formations: match record ({p}[0]).{nm} = {(t.Length > 60 ? t.Substring(0, 60) : t)}");
-                    }));
-                }
-            }));
-        }
     }
 
     // ---- the view ------------------------------------------------------------------------------------
@@ -346,7 +234,7 @@ internal static class Formations
         return ms;
     }
 
-    // Which measure the bars show, per side (Nathan 23:12: richer, but shown cleanly, not crammed).
+    // Which measure the bars show, per side (owner 23:12: richer, but shown cleanly, not crammed).
     private static readonly Dictionary<bool, string> Shown = new();
 
     private static void Build(Side s)
@@ -396,8 +284,7 @@ internal static class Formations
         var head = Row(box);
         head.style.alignItems = Align.Center;
         head.style.height = 22;
-        var cap = Lbl(head, s.Ip ? "IN POSSESSION · FORMATIONS COMPARED" : "OUT OF POSSESSION · FORMATIONS COMPARED", 11, Muted, true);
-        cap.style.letterSpacing = 1.1f;
+        var cap = KeyFindings.HeadLbl(head, s.Ip ? "Formations in possession" : "Formations out of possession");
         Fill(Lbl(head, "", 1, Muted));
         Lbl(head, $"{ok.Count} rated · {MinMinutes:0}+ min", 11, Muted);
 
@@ -417,11 +304,11 @@ internal static class Formations
         colHead.style.height = 20;
         colHead.style.alignItems = Align.Center;
         colHead.style.borderBottomWidth = 1; colHead.style.borderBottomColor = Line;
-        Cell(colHead, "FORMATION", 0, false, 10.5f, Muted, true).style.flexGrow = 1.1f;
-        Cell(colHead, "MINUTES", 0, false, 10.5f, Muted, true).style.flexGrow = 0.9f;
-        Cell(colHead, sm == null ? "" : sm.Short.ToUpperInvariant(), 0, false, 10.5f, Soft, true).style.flexGrow = 1.4f;
-        Cell(colHead, "SCORE", 54, true, 10.5f, Text, true);
-        for (int ci = 0; ci < colHead.childCount; ci++) { var l = colHead[ci]; if (ci < 3) l.style.flexBasis = 0; l.style.letterSpacing = 0.6f; }
+        Cell(colHead, "Formation", 0, false, Olr.ColSize, Muted, false).style.flexGrow = 1.1f;
+        Cell(colHead, "Minutes", 0, false, Olr.ColSize, Muted, false).style.flexGrow = 0.9f;
+        Cell(colHead, sm == null ? "" : sm.Short, 0, false, Olr.ColSize, Muted, false).style.flexGrow = 1.4f;
+        Cell(colHead, "Score", 54, true, Olr.ColSize, Muted, false);
+        for (int ci = 0; ci < colHead.childCount; ci++) { var l = colHead[ci]; if (ci < 3) l.style.flexBasis = 0; }
 
         foreach (var f in order.Take(shownRows))
         {
@@ -429,19 +316,19 @@ internal static class Formations
             var r = Row(box);
             r.style.height = 24; r.style.flexShrink = 0;
             r.style.alignItems = Align.Center;
-            r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(0x1C2530);
+            r.style.borderBottomWidth = 1; r.style.borderBottomColor = Hex(Olr.Bar);
             s.RowEls[f.Index] = r;
 
             var nameCell = Row(r);
             nameCell.style.flexGrow = 1.1f; nameCell.style.flexBasis = 0; nameCell.style.minWidth = 0; nameCell.style.alignItems = Align.Center; nameCell.style.paddingLeft = 6;
             var nl = Lbl(nameCell, f.Name == "" ? "Formation " + (f.Index + 1) : f.Name, 12.5f, isRated ? Text : Soft, true);
             nl.style.flexShrink = 1; nl.style.overflow = Overflow.Hidden; nl.style.textOverflow = TextOverflow.Ellipsis;
-            if (f == best) Flag(nameCell, "BEST", Hex(0x4ED67E));
-            else if (f == worst) Flag(nameCell, "WORST", Hex(0xE07B39));
+            if (f == best) Flag(nameCell, "BEST", Hex(Scale.Good));
+            else if (f == worst) Flag(nameCell, "WORST", Hex(Scale.Low));
 
             var minCell = Row(r);
             minCell.style.flexGrow = 0.9f; minCell.style.flexBasis = 0; minCell.style.minWidth = 0; minCell.style.alignItems = Align.Center; minCell.style.paddingLeft = 6; minCell.style.paddingRight = 10;
-            var mt = Slots.Bar(minCell, float.IsNaN(f.Min) ? 0 : f.Min / maxMin, Hex(0x5B6B7E), 5, Track);
+            var mt = Slots.Bar(minCell, float.IsNaN(f.Min) ? 0 : f.Min / maxMin, Hex(Olr.Dim), 5, Track);
             mt.style.flexGrow = 1; mt.style.minWidth = 12;
             var ml = Lbl(minCell, float.IsNaN(f.Min) ? "-" : f.Min.ToString("#,0", CultureInfo.InvariantCulture) + "'", 11.5f, Soft);
             ml.style.width = 50; ml.style.flexShrink = 0; ml.style.unityTextAlign = TextAnchor.MiddleRight;
@@ -451,7 +338,7 @@ internal static class Formations
             float v = sm == null ? float.NaN : sm.Get(f);
             bool has = sm != null && f.Places.TryGetValue(sm.Key, out var place);
             int pl = has ? f.Places[sm.Key] : -1;
-            var col = pl >= 0 ? Band(pl) : Hex(0x3A4656);
+            var col = pl >= 0 ? Band(pl) : Hex(Olr.Edge);
             var vb = Slots.Bar(valCell, float.IsNaN(v) ? 0 : v / maxV, col, 8, Track);
             vb.style.flexGrow = 1; vb.style.minWidth = 12;
             var vl = Lbl(valCell, float.IsNaN(v) ? "-" : v.ToString(sm.Fmt, CultureInfo.InvariantCulture), 12.5f, pl >= 0 ? col : Muted, pl >= 0);
@@ -461,7 +348,7 @@ internal static class Formations
 
             var ff = f;
             Slots.Click(r, () => Select(s, ff.Index), s.Keep);
-            Tip.Hot(r, Color.clear, Hex(0x1D2734), Color.clear, Color.clear);
+            Tip.Hot(r, Color.clear, Hex(Olr.Bar), Color.clear, Color.clear);
             Tip.Add(r, (_, __) => TipFor(s, ff, ms, ranked.Count, ranked.IndexOf(ff)));
         }
         string more = order.Count > shownRows ? $"{order.Count - shownRows} more with fewer minutes. " : "";
@@ -469,7 +356,7 @@ internal static class Formations
         note.style.marginTop = 5;
         note.style.whiteSpace = WhiteSpace.NoWrap; note.style.overflow = Overflow.Hidden; note.style.textOverflow = TextOverflow.Ellipsis;
         Highlight(s);
-        Fade.In(box, 0.18f, 0.3f);
+        Fade.Reveal(box, 0.18f, 0.3f);
         if (_notes++ < 30) Out.Line($"formations: {(s.Ip ? "IP" : "OOP")} view, {order.Count} formations ({ok.Count} with {MinMinutes:0}+ min), {rated.Count} rated measures ({Found.Count} hidden figures), showing {sm?.Short}: " +
             string.Join(", ", order.Take(4).Select(f => $"'{f.Name}' {f.Min:0}' st {f.Starts} g {f.Games} ccc {f.Ccc}")));
     }
@@ -490,8 +377,7 @@ internal static class Formations
         l.style.marginLeft = 6;
         l.style.paddingLeft = 4; l.style.paddingRight = 4; l.style.paddingTop = 1; l.style.paddingBottom = 1;
         KeyFindings.Border(l, 1, new Color(c.r, c.g, c.b, 0.6f));
-        KeyFindings.Radius(l, 3);
-        l.style.letterSpacing = 0.6f;
+        KeyFindings.Radius(l, 4);
     }
 
     private static Tip.Info TipFor(Side s, F f, List<M> ms, int n, int rankFromWorst)

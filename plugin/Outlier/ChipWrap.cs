@@ -12,7 +12,6 @@ namespace Outlier;
 internal static class ChipWrap
 {
     private static int _notes;
-    private static bool _dumped;
 
     // "much better than average" -> Much better than average / Well above average / Above avg ...
     private static string[] Ladder(string rest)
@@ -27,7 +26,14 @@ internal static class ChipWrap
         return new[] { first };
     }
 
-    public static bool Wants(VisualElement e) => e.name == "Label" && e.parent != null && e.parent.ClassListContains("data_display-string-thematic-accent");
+    public static bool Wants(VisualElement e) => Wants(e, e.name);
+    // 0.7.78: the census's one read of the name
+    public static bool Wants(VisualElement e, string name)
+    {
+        if (name != "Label") return false;
+        var p = e.parent;   // 0.7.79: read once (each read is a call into the game and a new wrapper)
+        return p != null && p.ClassListContains("data_display-string-thematic-accent");
+    }
 
     public static void Notice(VisualElement label)
     {
@@ -51,7 +57,7 @@ internal static class ChipWrap
         }
         te.style.whiteSpace = WhiteSpace.NoWrap;      // one line; FM's ellipsis stays as the safety net
         te.text = shortTxt;
-        if (_notes < 6 || !_dumped)
+        if (_notes < 6)
         {
             var chip = label.parent;
             label.schedule.Execute(new Action(() =>
@@ -60,7 +66,6 @@ internal static class ChipWrap
                 {
                     if (_notes++ < 6)
                         Out.Line($"chip: '{txt}' ({need.x:0} px) did not fit {room:0} px -> '{te.text}' ({te.MeasureTextSize(te.text, 0, VisualElement.MeasureMode.Undefined, 0, VisualElement.MeasureMode.Undefined).x:0} px); label {te.layout.width:0}x{te.layout.height:0}, chip {chip.layout.width:0}x{chip.layout.height:0}");
-                    if (!_dumped) { _dumped = true; Dump.Now("d09-chip-3", chip.parent?.parent ?? chip); }
                 }
                 catch { }
             }));

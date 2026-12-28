@@ -1,0 +1,247 @@
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+using Xunit;
+using static Outlier.EditSearchRule;
+
+public class EditSearchRuleTests
+{
+    private static IReadOnlyList<string>[] G(params string[] groups) => groups.Select(g => (IReadOnlyList<string>)(g == null ? null : g.Split(','))).ToArray();
+
+    [Fact]
+    public void Every_condition_stands_once_in_the_first_group_that_names_it()
+    {
+        var list = new[] { "Height", "Age", "Goals", "On Shortlist", "Assists" };
+        var b = Sort(list, G("Height,Age", "Age", "Goals,Assists", null, null));
+        Assert.Equal(new[] { "Overview", "Performance", "Other" }, b.Select(x => x.Head));
+        Assert.Equal(new[] { "Age", "Height" }, b[0].Items.Select(i => i.Name));                 // by name
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, b.SelectMany(x => x.Items).Select(i => i.At).OrderBy(i => i));
+        Assert.All(b.SelectMany(x => x.Items), i => Assert.Equal(i.Name, list[i.At]));              // the place a press sends
+    }
+
+    [Fact]
+    public void Fms_own_list_opens_when_the_groups_or_the_names_are_wanting()
+    {
+        var list = new[] { "a", "b", "c", "d" };
+        bool Of(string[] l, IReadOnlyList<string>[] g) => Good(l, g);
+        Assert.True(Of(list, G("a", "b", null, null, null)));                     // half of them in two groups
+        Assert.False(Of(list, G("a,b,c,d", null, null, null, null)));             // one group is no sorting
+        Assert.False(Of(list, G("a", null, null, null, null)));
+        Assert.False(Of(list, G(null, null, null, null, null)));
+        Assert.False(Of(new[] { "a", "", "c", "d" }, G("a,c", "d", null, null, null)));   // one that can't be named can't be left out
+        Assert.False(Of(new string[0], G("a", "b", null, null, null)));
+    }
+
+    [Fact]
+    public void What_fms_groups_leave_out_has_a_place_of_its_own()          // his log of 0.16: 153 of 348 stood under "Other"
+    {
+        var list = new[] { "Age", "Minimum Fee Release Clause", "Assists", "Assists per 90 minutes", "Reflexes", "Clean Sheet Bonus", "Relegation Wage Drop", "Scouted", "Scout's opinion of this player's current ability", "Clean Sheets", "Loan Fee" };
+        var b = Sort(list, G("Loan Fee", "Age,Minimum Fee Release Clause", "Clean Sheets", null, "Assists,Assists per 90 minutes"), null, new HashSet<string> { "Reflexes", "Age" });
+        string[] In(string head) => b.Single(x => x.Head == head).Items.Select(i => i.Name).ToArray();
+        Assert.Equal(new[] { "Overview", "Personal", Clauses, "Performance", "Stats", Per90, Attributes }, b.Select(x => x.Head));
+        Assert.Equal(new[] { "Clean Sheet Bonus", "Loan Fee", "Minimum Fee Release Clause", "Relegation Wage Drop" }, In(Clauses));
+        Assert.Equal(new[] { "Age" }, In("Personal"));                       // FM's group comes before the attributes at the top
+        Assert.Equal(new[] { "Assists per 90 minutes" }, In(Per90));
+        Assert.Equal(new[] { "Reflexes" }, In(Attributes));
+        Assert.Equal(new[] { "Scout's opinion of this player's current ability", "Scouted" }, In("Overview"));
+        Assert.Equal(list.Length, b.Sum(x => x.Items.Count));
+    }
+
+    [Fact]
+    public void Nothing_of_his_list_is_left_under_other()                  // his log of 0.17: these 59 were, of 348
+    {
+        const string left = "Adaptability|Agent and Relationship|Ambition|Based|Consistency|Controversy|Cup Competitions Played In|Current Ability|Current Reputation|Date Of Birth|Days since scout reports created|Dirtiness|Division|Drafted Club|Fouls Against|Fouls Made|Full/Part Time|Home Reputation|Home-Grown Status|Important Matches|Injury Proneness|International Caps|Is newgen|Knowledge|Last 5 First-Team Games|Last 5 Games|Last Club|Loyalty|Morale|On Loan From|One-Year Extension After League Games (Avoid Relegation Final Season)|One-Year Extension After League Games (Final Season)|One-Year Extension After League Games (Promoted Final Season)|Owner of Player Rights|Percentage Of Club Compensation Required For Managerial Role|Percentage of Gate Receipts paid to Player|Player Style|Position|Potential Ability|Pressure|Professionalism|Scouted|Set For Release|Sportsmanship|Starting Appearances|Strongest Area of Game|Team Goals|Temperament|Transfer Options|Versatility|Waive Club Compensation For Managerial Role|Weakest Area of Game|Work Permit Chance|Work Permit Required|World Reputation|World Reputation|WP Pts|Youth Apps|Youth Goals";
+        var b = Sort(left.Split('|'), G(null, null, null, null, null));
+        Assert.DoesNotContain(b, x => x.Head == Rest);
+        Assert.Equal(59, b.Sum(x => x.Items.Count));
+        Assert.Equal(new[] { "Agent and Relationship", "Full/Part Time", "On Loan From", "Owner of Player Rights", "Set For Release" }, b.Single(x => x.Head == Contract).Items.Select(i => i.Name));
+    }
+
+    [Theory]
+    [InlineData("Saves Held", Keepers)]
+    [InlineData("xG Prevented", Keepers)]
+    [InlineData("Saves Held per 90 minutes", Per90)]
+    [InlineData("Clean Sheet Bonus", Clauses)]
+    [InlineData("Yearly Wage Rise", Contract)]
+    [InlineData("Something new of FM's", Rest)]
+    public void A_condition_stands_where_one_would_look_for_it(string name, string head) => Assert.Equal(head, Sort(new[] { name }, G(null, null, null, null, null)).Single().Head);
+
+    // ---- how a group stands in the panel ----
+
+    private static List<IReadOnlyList<float>> Of(float wide, params int[] counts) => counts.Select(c => (IReadOnlyList<float>)Enumerable.Repeat(wide, c).ToList()).ToList();
+
+    // whatever FM gives, at both screen shapes: each condition has a place of its own, whole, inside the panel, and the panel is inside
+    // the page: nothing scrolls, neither in it nor behind it (0.16: "This can cause to scroll off the screen")
+    [Theory]
+    [InlineData(2034f)]
+    [InlineData(1456f)]
+    public void Every_condition_has_a_place_and_nothing_hangs_out(float pageW)
+    {
+        var rnd = new System.Random(4);
+        int across = 0;
+        for (int n = 0; n < 400; n++)
+        {
+            var names = Enumerable.Range(0, rnd.Next(2, 11)).Select(_ => (IReadOnlyList<float>)Enumerable.Range(0, rnd.Next(1, rnd.Next(2, 90))).Select(_ => (float)(rnd.Next(12) == 0 ? rnd.Next(300, 560) : rnd.Next(30, 300))).ToList()).ToList();
+            var fit = Fit(names, pageW, 311f, 415f, 856f);
+            Assert.NotNull(fit);
+            if (fit.At == Stand.Across) across++;
+            Assert.True(fit.Wide <= pageW);
+            Assert.True(fit.High <= (fit.At == Stand.Under ? 311f : fit.At == Stand.Over ? 415f : 856f));
+            Assert.True(fit.Rows * fit.RowH + 2 * Pad <= fit.High);
+            foreach (var g in names)
+            {
+                var at = Lay(Talls(g, fit), fit.Cols, fit.Rows);
+                var taken = at.SelectMany(p => Enumerable.Range(p.Row, p.Tall).Select(r => (p.Col, r))).ToList();
+                Assert.Equal(g.Count, at.Count);
+                Assert.Equal(taken.Count, taken.Distinct().Count());
+                Assert.All(taken, t => Assert.True(t.Col < fit.Cols && t.r < fit.Rows));
+                for (int i = 0; i < g.Count; i++) Assert.True(g[i] * fit.Text / Size <= at[i].Tall * (fit.ColW - Beside));
+            }
+        }
+        Assert.True(across < 80, $"{across} of 400 took the whole page");
+    }
+
+    [Fact]
+    public void The_panel_hangs_from_the_button_while_there_is_the_room()
+    {
+        var his = Fit(Of(150f, 19, 20, 54, 18, 15, 70, 52, 47, 8, 45), 2034f, 311f, 415f, 856f);
+        Assert.Equal(Stand.Under, his.At);
+        Assert.Equal(26f, his.RowH);
+        Assert.Equal(Stand.Over, Fit(Of(240f, 19, 20, 54, 18, 15, 70, 52, 47, 8, 45), 1456f, 311f, 415f, 856f).At);
+        Assert.Null(Fit(Of(150f, 900), 1456f, 311f, 415f, 856f));                 // FM's own list opens
+        Assert.False(Fit(Of(150f, 6, 5), 2034f, 311f, 415f, 856f).High > 200f);   // staff: no larger than it has to be
+    }
+
+    [Fact]
+    public void A_short_group_is_not_one_long_column()
+    {
+        var at = Lay(Enumerable.Repeat(1, 15).ToList(), 6, 12);
+        Assert.Equal(new[] { 8, 7 }, at.GroupBy(p => p.Col).Select(g => g.Count()));
+        Assert.Equal(new[] { new Spot(0, 0, 2), new Spot(0, 2, 1), new Spot(1, 0, 3) }, Lay(new[] { 2, 1, 3 }, 2, 4));      // a long name isn't cut at the foot
+        Assert.Null(Lay(new[] { 2, 2, 3 }, 1, 4));
+    }
+
+    // ---- the search box ----
+
+    private static List<string> Look(string typed, params string[] names) => Find(Index(new[] { new Block { Head = "x", Items = names.Select((n, i) => new Item { Name = n, Of = n, At = i }).ToList() } }), typed).Select(e => e.Item.Name).ToList();
+
+    [Fact]
+    public void What_begins_with_the_word_comes_first_and_the_short_one_before_the_long()
+    {
+        Assert.Equal(new[] { "Goals", "Goals Conceded", "Expected Goals", "Expected Goals per Shot" }, Look("Goals", "Expected Goals per Shot", "Goals Conceded", "Expected Goals", "Goals", "Age"));
+        Assert.Equal(new[] { "Age", "Agent", "Wage", "Average Rating" }, Look("ag", "Wage", "Agent", "Age", "Average Rating"));
+    }
+
+    [Theory]
+    [InlineData("goals 90", "Goals per 90 minutes|Expected Goals per 90 minutes")]                        // words in any order, parts of them too
+    [InlineData("90 goal", "Goals per 90 minutes|Expected Goals per 90 minutes")]
+    [InlineData("non penalty", "Non-Penalty Expected Goals")]
+    [InlineData("xg", "Expected Goals|Expected Goals per 90 minutes|Non-Penalty Expected Goals")]
+    [InlineData("xG 90", "Expected Goals per 90 minutes")]
+    [InlineData("npxg", "Non-Penalty Expected Goals")]
+    [InlineData("SCOUTS OPINION", "Scout's opinion of this player's current ability")]
+    [InlineData("nationalite", "Nationalit\u00e9")]
+    [InlineData("zzz", "")]
+    [InlineData("  ", "")]
+    [InlineData("-", "")]
+    [InlineData(null, "")]
+    public void A_condition_is_found_by_what_he_would_type(string typed, string found) => Assert.Equal(found.Split('|', System.StringSplitOptions.RemoveEmptyEntries),
+        Look(typed, "Expected Goals", "Expected Goals per 90 minutes", "Goals per 90 minutes", "Non-Penalty Expected Goals", "Scout's opinion of this player's current ability", "Nationalit\u00e9", "Wage").Where(n => typed != "xG 90" || n.StartsWith("Exp")));
+
+    [Fact]
+    public void A_press_that_adds_nothing_is_known_after_a_second()
+    {
+        Assert.Equal(Came.Wait, Added(3, 3, 0.4f));
+        Assert.Equal(Came.Yes, Added(3, 4, 0.4f));
+        Assert.Equal(Came.Yes, Added(0, 1, 3f));
+        Assert.Equal(Came.No, Added(3, 3, 1.3f));
+        Assert.Equal(Came.No, Added(0, -1, 1.3f));
+    }
+
+    // ---- the pitch of positions: FM's panel adds a press to the ones it remembers, and nobody tells it that the search was cleared ----
+
+    private const ulong St = 1UL << 22, Gk = 1UL << 0, Dc = 1UL << 3;
+
+    [Fact]
+    public void After_clear_all_the_panel_forgets_what_was_picked()          // The owner 23 Dec 2026, on 0.15: "the previously picked positions return"
+    {
+        var m = new Memory();
+        ulong rule = 0, panel = 0;
+        void Press(ulong p) { panel ^= p; rule = panel; }                  // FM's HandleClick, then its write to the search
+        void See(float now) { if (m.Settle(rule, panel, now) is { } set) panel = set; }
+        See(1f); Press(Dc); See(1.1f); Press(Gk); See(1.2f);
+        rule = 0; See(2f);                                                 // Clear all
+        Assert.Equal(0UL, panel);
+        Press(St); See(2.1f);
+        Assert.Equal(St, rule);
+    }
+
+    [Fact]
+    public void A_search_that_has_positions_already_keeps_them_at_the_first_press()
+    {
+        var m = new Memory();
+        Assert.Equal(Dc | Gk, m.Settle(Dc | Gk, 0, 1f));                   // opened, or loaded, with two set
+        Assert.Null(m.Settle(Dc | Gk, Dc | Gk, 1.1f));
+        Assert.Equal(Dc, m.Settle(Dc, Dc | Gk, 5f));                       // changed in the condition below
+    }
+
+    [Fact]
+    public void A_press_has_time_to_reach_the_search()
+    {
+        var m = new Memory();
+        m.Settle(Dc, 0, 1f); m.Settle(Dc, Dc, 1.1f);
+        Assert.Null(m.Settle(Dc, Dc | Gk, 2f));                            // pressed, FM hasn't answered
+        Assert.Null(m.Settle(Dc, Dc | Gk | St, 2.5f));                     // and again: its own time
+        Assert.Null(m.Settle(Dc | Gk, Dc | Gk | St, 2.9f));                // the first answer is not taken for the last
+        Assert.Null(m.Settle(Dc | Gk | St, Dc | Gk | St, 3f));
+        Assert.Null(m.Settle(Dc | Gk | St, Dc | Gk, 4f));
+        Assert.Equal(Dc | Gk | St, m.Settle(Dc | Gk | St, Dc | Gk, 4.7f)); // FM kept them: so does the pitch
+    }
+
+    [Fact]
+    public void Nothing_is_dropped_while_fm_has_never_said_a_position()
+    {
+        var m = new Memory();
+        for (float t = 1; t < 9; t += 0.3f) Assert.Null(m.Settle(0, Dc | Gk, t));
+    }
+
+    // his log of 0.16: "positions of the search read: 65535". Taken for picks, the first press took that one off and left the rest
+    [Fact]
+    public void With_nothing_picked_a_press_picks_that_one_alone()
+    {
+        Assert.True(Any(65535) && Any(0) && Any(OnPitch) && Any(0x7FFD) && Any(-1));
+        Assert.False(Any(1) || Any(65535 & ~16384) || Any(65535 & ~1));
+        var m = new Memory();
+        Assert.Null(m.Settle(0, 0, 1f, any: true));                        // the panel's list stays empty
+        Assert.Equal(0UL, m.Settle(0, Dc | Gk, 3f, any: true) ?? m.Settle(0, Dc | Gk, 3.7f, any: true));      // cleared: forgotten, though the search doesn't say 0
+        var fresh = new Memory();
+        fresh.Settle(0, Dc | Gk, 1f, any: true);
+        Assert.Equal(0UL, fresh.Settle(0, Dc | Gk, 1.7f, any: true));      // also as the first word from FM
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "GK")]
+    [InlineData(16384, "ST (C)")]
+    [InlineData(8 | 16 | 32 | 64 | 128 | 1024 | 4096 | 8192, "D (LC), WB (RL), DM, M (C), AM (LC)")]      // his eight
+    [InlineData(0x7FFF & ~2, "GK, D (RLC), WB (RL), DM, M (RLC), AM (RLC), ST (C)")]
+    public void Positions_the_way_fm_writes_them_on_a_player(int mask, string said) => Assert.Equal(said, Short(mask));
+
+    [Theory]
+    [InlineData(0, "Any")]
+    [InlineData(1, "1 picked")]
+    [InlineData(8, "8 picked")]
+    public void How_many_stand_above_the_pitch(int n, string said) => Assert.Equal(said, Picked(n));
+
+    // ---- FM's list on a PC: most conditions stand in lists of their own under a heading ----
+
+    [Fact]
+    public void Two_of_one_name_say_what_they_stand_under()
+    {
+        var blocks = Sort(new[] { "Goals", "Age", "Goals", "Wage" }, new[] { new[] { "Age" }, null, new[] { "Goals" }, null, new[] { "Wage" } }, new[] { "League", "", "Cup", "" });
+        Assert.Equal(new[] { "Goals (Cup)", "Goals (League)" }, blocks.Single(b => b.Head == "Performance").Items.Select(i => i.Name));
+        Assert.Equal(new[] { 2, 0 }, blocks.Single(b => b.Head == "Performance").Items.Select(i => i.At));
+        Assert.All(blocks.Single(b => b.Head == "Performance").Items, i => Assert.Equal("Goals", i.Of));
+        Assert.Equal("Age", blocks[0].Items[0].Name);
+    }
+}

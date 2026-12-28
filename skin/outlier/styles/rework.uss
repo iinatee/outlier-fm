@@ -4,7 +4,7 @@
     display: none;
 }
 
-/* ---------------------------------------------------------------- Set Pieces */
+/* ---- Set Pieces */
 
 /* Both control strips (type / scenario / routine, then delivery / taker / aim)... */
 .olr-sp-strip.olr-sp-strip.olr-sp-strip {
@@ -56,7 +56,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-sp-box.olr-sp-box.olr-sp-box {
@@ -87,14 +87,13 @@
     border-color: var(--olr-line);
 }
 
-/* ---------------------------------------------------------------- Around The W... */
+/* ---- Around The W... */
 
 .olr-atw.olr-atw.olr-atw {
     padding: 14px;
 }
 
-.olr-atw-main.olr-atw-main.olr-atw-main,
-.olr-atw-stories.olr-atw-stories.olr-atw-stories {
+.olr-atw-main.olr-atw-main.olr-atw-main {
     flex-grow: 1;
 }
 
@@ -104,12 +103,13 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
-/* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
+/* Widths are layout px: FM draws at about 1.5x on the owner's screen, so the row h... */
 .olr-atw-stories.olr-atw-stories.olr-atw-stories {
-    min-width: 360px;
+    flex-grow: 1;
+    min-width: 240px;
     flex-shrink: 1;
 }
 
@@ -119,8 +119,8 @@
 }
 
 .olr-atw-hub.olr-atw-hub.olr-atw-hub {
-    width: 760px;
-    min-width: 760px;
+    width: 700px;
+    min-width: 700px;
     flex-grow: 0;
     flex-shrink: 0;
     margin-right: 0;
@@ -151,6 +151,25 @@
     margin-top: 10px;
 }
 
+/* a card's top is one button, which opens its competition (rework.py competitions_open) */
+.olr-cmp-open.olr-cmp-open.olr-cmp-open {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 4px 4px 0 0;
+}
+
+.olr-cmp-open.olr-cmp-open.olr-cmp-open:hover {
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+.olr-cmp-go {
+    margin: 0 4px 0 8px;
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
 .olr-cmp-block.olr-cmp-block.olr-cmp-block {
     background-color: var(--olr-base);
 }
@@ -161,7 +180,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-cmp-stats.olr-cmp-stats.olr-cmp-stats {
@@ -170,17 +189,17 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
-/* ---------------------------------------------------------------- Fixture Sche... */
+/* ---- Fixture Sche... */
 
 .olr-fx2-table.olr-fx2-table.olr-fx2-table {
     padding: 4px 6px;
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* Tighter edges round the list */
@@ -219,7 +238,7 @@
     border-color: var(--olr-line);
 }
 
-/* ---------------------------------------------------------------- Club > Staff */
+/* ---- Club > Staff */
 
 .olr-stf-title.olr-stf-title.olr-stf-title {
     font-size: 20px;
@@ -227,22 +246,24 @@
 }
 
 /* The department's role list and the board's feedback as two boxes */
-.olr-stf-jobs.olr-stf-jobs.olr-stf-jobs,
-.olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+.olr-stf-jobs.olr-stf-jobs.olr-stf-jobs {
     padding: 8px 12px;
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-stf-feedback.olr-stf-feedback.olr-stf-feedback {
+    padding: 10px 12px;
     margin-top: 12px;
-    padding-top: 10px;
-    padding-bottom: 10px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-well);
 }
 
-/* ---------------------------------------------------------------- Club Finances */
+/* ---- Club Finances */
 
 .olr-fin-row.olr-fin-row.olr-fin-row {
     flex-direction: row;
@@ -271,7 +292,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 /* Each card leads with its figure: small label, the number large, then what it... */
@@ -347,20 +368,16 @@
     width: 324px;
     min-width: 324px;
     min-height: 196px;
-    /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan... */
+    /* boxed, so the space shows (and holds) before the plugin's donut loads (owner... */
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
     flex-shrink: 0;
     margin-right: 12px;
 }
 
-.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
-    margin-top: 0;
-}
-
-/* ---------------------------------------------------------------- Competition... */
+/* ---- Competition... */
 .olr-ps-left.olr-ps-left.olr-ps-left {
     width: 560px;
     min-width: 560px;
@@ -373,19 +390,20 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-ps-catbox.olr-ps-catbox.olr-ps-catbox {
-    margin-bottom: 10px;
-    padding: 8px 8px 6px 8px;
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    margin-bottom: 12px;
 }
 
-/* the expand button is now just the category title */
+/* the expand button is now just the category title, on one line over the stats (no box round a category: The owner 21 Dec
+   "overly tiled") */
+.olr-ps-cat.olr-ps-cat.olr-ps-cat {
+    border-width: 0 0 1px 0;
+    border-color: var(--olr-line);
+}
+
 .olr-ps-cat.olr-ps-cat.olr-ps-cat #RIghtFrame {
     display: none;
 }
@@ -408,21 +426,30 @@
 .olr-ps-types .unity-radio-button.unity-radio-button.unity-radio-button {
     width: 33%;
     min-height: 28px;
-    margin: 0 0 4px 0;
-    padding: 2px 6px;
-    border-width: 1px;
+    margin: 0;
+    padding: 2px 6px 2px 8px;
+    border-width: 0 0 0 3px;
     border-color: rgba(0, 0, 0, 0);
-    border-radius: 3px;
-    background-color: rgba(255, 255, 255, 0.03);
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
 }
 
-.olr-ps-types .unity-radio-button.unity-radio-button.unity-radio-button:hover {
-    background-color: rgba(255, 255, 255, 0.08);
+/* FM's wrapper of each chip takes the third of the row; on the chip alone it was a third of its own wrapper (21 Dec). */
+.olr-ps-types .unity-radio-button-group__container > .navigatable-no-cursor.navigatable-no-cursor.navigatable-no-cursor {
+    width: 33%;
+}
+
+.olr-ps-types .navigatable-no-cursor > .unity-radio-button.unity-radio-button.unity-radio-button {
+    width: 100%;
+}
+
+.olr-lit .unity-radio-button.unity-radio-button.unity-radio-button:hover {
+    background-color: var(--olr-hover-lit);
 }
 
 .olr-ps-types .unity-radio-button-group__child-active.unity-radio-button.unity-radio-button.unity-radio-button {
-    border-color: var(--olr-accent);
-    background-color: rgba(255, 255, 255, 0.10);
+    border-left-color: var(--olr-accent);
+    background-color: var(--olr-action);
 }
 
 .olr-ps-types .unity-radio-button__checkmark-background.unity-radio-button__checkmark-background.unity-radio-button__checkmark-background {
@@ -440,16 +467,7 @@
     padding-bottom: 4px;
 }
 
-/* Finances: the breakdown tables boxed off beside their pies (Nathan 22:13) */
-.olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
-    padding: 6px 8px;
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
-}
-
-/* Player profile: tile titles centred and bigger (Nathan 22:13) */
+/* Player profile: tile titles centred and bigger (owner 22:13) */
 .olr-pr-grid .tile-title-frame.tile-title-frame.tile-title-frame {
     height: 40px;
     min-height: 40px;
@@ -467,7 +485,7 @@
     padding-bottom: 0;
 }
 
-/* ---------------------------------------------------------------- Data Hub > F... */
+/* ---- Data Hub > F... */
 .olr-fa.olr-fa.olr-fa {
     overflow: hidden;
 }
@@ -487,11 +505,9 @@
     flex-basis: 0;
     min-height: 0;
     overflow: hidden;
-    padding: 12px 14px;
-    border-width: 1px;
+    padding: 12px 0 0 0;
+    border-top-width: 1px;
     border-color: var(--olr-border);
-    border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
 }
 
 .olr-fa-preview.olr-fa-preview.olr-fa-preview {
@@ -533,11 +549,6 @@
     flex-grow: 0;
     flex-basis: auto;
     margin-bottom: 6px;
-    padding: 4px 8px;
-    border-width: 1px;
-    border-color: var(--olr-line);
-    border-radius: 4px;
-    background-color: rgba(227, 232, 238, 0.04);
     align-items: center;
 }
 
@@ -553,10 +564,6 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    padding: 4px 8px;
-    border-width: 1px;
-    border-color: var(--olr-line);
-    border-radius: 4px;
 }
 
 .olr-fa-table.olr-fa-table.olr-fa-table {
@@ -571,13 +578,13 @@
     margin-bottom: 8px;
 }
 
-/* ---------------------------------------------------------------- Squad > Loan... */
+/* ---- Squad > Loan... */
 .olr-loan-list.olr-loan-list.olr-loan-list {
     padding: 10px 12px;
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-loan-side.olr-loan-side.olr-loan-side {
@@ -589,7 +596,7 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
 
 .olr-loan-report.olr-loan-report.olr-loan-report {
@@ -616,30 +623,24 @@
     margin-top: 10px;
 }
 
-/* Finances breakdown tables (Nathan 23:22 "The headers"): FM pads the values (n... */
+/* Finances breakdown tables boxed off beside their pies (owner 22:13); 23:22 "The headers": FM pads the values (n... */
 .olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
+    margin-top: 0;
     padding: 6px 4px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-well);
 }
 
 .olr-fin-table .padding-left-global-padding-regular.padding-left-global-padding-regular.padding-left-global-padding-regular {
     padding-left: 0;
 }
 
-/* Player profile main panel (Nathan 23:24 "bugged effectiveness"): the state co... */
-.olr-pf-state.olr-pf-state.olr-pf-state {
-    flex-shrink: 1;
-    min-width: 0;
-    max-width: 430px;
-}
-
-.olr-pf-side.olr-pf-side.olr-pf-side {
-    min-width: 450px;
-    max-width: 450px;
-    overflow: hidden;
-}
+/* a name or amount wider than its column is drawn narrower (FM's SquashToFit), from the left */
+.olr-fin-whole.olr-fin-whole { white-space: nowrap; overflow: visible; transform-origin: left; }
 
 /* Fixture Schedule match report: stats only, full width */
-.olr-mr-hide.olr-mr-hide.olr-mr-hide { display: none; }
 .olr-mr-stats.olr-mr-stats.olr-mr-stats { flex-grow: 1; padding: 4px 16px 8px 16px; }
 .olr-mr-row.olr-mr-row.olr-mr-row { width: 100%; align-items: stretch; }
 .olr-mr-row > .body-sm.body-sm.body-sm { -unity-text-align: middle-center; }
@@ -654,16 +655,22 @@
 #JobName.olr-stf-name.olr-stf-name { width: auto; min-width: auto; flex-shrink: 0; white-space: nowrap; }
 
 /* Club Profile (A1214-S05) */
-.olr-cp-box.olr-cp-box.olr-cp-box,
-.olr-cp-kit.olr-cp-kit.olr-cp-kit {
+.olr-cp-box.olr-cp-box.olr-cp-box {
     padding: 8px 12px;
+    margin-bottom: 12px;
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
 }
-.olr-cp-kit.olr-cp-kit.olr-cp-kit { margin-right: 12px; padding: 8px; }
-.olr-cp-box.olr-cp-box.olr-cp-box { margin-bottom: 12px; }
+.olr-cp-kit.olr-cp-kit.olr-cp-kit {
+    padding: 8px;
+    margin-right: 12px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-well);
+}
 .olr-cp-people.olr-cp-people.olr-cp-people { flex-grow: 1; margin: 0 0 0 12px; }
 #ClubInfoBlock.olr-cp-info.olr-cp-info { width: 380px; min-width: 380px; }
 #SeasonTicketPriceFrameText.olr-cp-label.olr-cp-label { white-space: nowrap; text-overflow: ellipsis; }
@@ -763,7 +770,7 @@
 /* A1214-S24: relationship opinion line was 0.6 px over its tile */
 .olr-rel-icon.olr-rel-icon { margin-right: 1px; }
 /* A1214-S26: Objective/Status lines readable on any competition colour (dark band, bright labels) */
-.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: rgba(11, 16, 22, 0.55); border-radius: 3px; padding: 2px 6px; }
+.olr-cmp-line.olr-cmp-line.olr-cmp-line { background-color: var(--olr-well-2); border-radius: 4px; padding: 2px 6px; }
 .olr-cmp-line .global-text-secondary.global-text-secondary.global-text-secondary { color: var(--olr-text); }
 /* A5 F1: news footer labels capped at 112 by FM ("Keuken Kampioe..." with 250 px free) */
 .news-item-footer.news-item-footer.news-item-footer { max-width: 220px; }
@@ -778,11 +785,25 @@
 .stages-card .olr-st-grow.olr-st-grow { flex-grow: 1; }
 .stages-card #has-no-groups .virtualised-list__view.virtualised-list__view { min-height: 100%; }
 .stages-card #has-no-groups .streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 44px; }
-/* Nathan 19:30: qualification bars more prominent, names/values fill more of the ~38 px rows (dump A5-s31-stages) */
+/* The owner 19:30: qualification bars more prominent, names/values fill more of the ~38 px rows (dump A5-s31-stages) */
 .stages-card #has-no-groups .indicatorvisible-height.indicatorvisible-height { width: 5px; top: 5px; bottom: 5px; height: auto; border-radius: 2px; }
 .stages-card #has-no-groups #Position.sitext { font-size: 16px; padding-left: 9px; min-width: 32px; }
 .stages-card #has-no-groups .cell-primary-text.label-md { font-size: 17px; }
-/* Nathan 20:59: badge inner is code-set h 15.75 (drew 22x16): column box grows it to 22; #ClubLink 16 tall cut descenders */
+/* The owner 20:59: badge inner is code-set h 15.75 (drew 22x16): column box grows it to 22; #ClubLink 16 tall cut descenders */
 .stages-card #has-no-groups .club-icon-small.club-icon-small { width: 22px; height: 22px; margin-right: 8px; flex-direction: column; align-items: stretch; }
 .stages-card #has-no-groups #ClubLink.cell-medium { height: 24px; max-height: none; }
 .stages-card #has-no-groups .streamed-table__cell .body-sm.text-middle-center { font-size: 16px; }
+
+/* Player Database, our views: the two cells FM writes a size smaller than the rest of the row (OwnColumns.cs marks them) */
+.olr-cell-up .body-sm.body-sm { font-size: 14px; }
+
+/* Compact and Tall rows (TableRows.cs) */
+.olr-low-24 > .virtualised-list__item.virtualised-list__item { max-height: 24px; }
+.olr-low-27 > .virtualised-list__item.virtualised-list__item { max-height: 27px; }
+.olr-low-30 > .virtualised-list__item.virtualised-list__item { max-height: 30px; }
+.olr-low-36 > .virtualised-list__item.virtualised-list__item { max-height: 36px; }
+.olr-low-44 > .virtualised-list__item.virtualised-list__item { max-height: 44px; }
+.olr-high-30 > .virtualised-list__item.virtualised-list__item { min-height: 30px; }
+.olr-high-35 > .virtualised-list__item.virtualised-list__item { min-height: 35px; }
+.olr-high-45 > .virtualised-list__item.virtualised-list__item { min-height: 45px; }
+.olr-high-60 > .virtualised-list__item.virtualised-list__item { min-height: 60px; }
