@@ -80,6 +80,15 @@ public class MatchNowTests
     }
 
     // A part is made anew by its key, with nothing of another
+    [Theory]
+    [InlineData(true, true, "12:00", false)]
+    [InlineData(true, false, "12:00", true)]
+    [InlineData(false, false, "00:15", true)]          // Full Match: FM never makes its page between highlights
+    [InlineData(false, false, "45:00", true)]
+    [InlineData(false, false, "00:00", false)]
+    [InlineData(false, false, "", false)]
+    public void ThePanelsStandBesideThePlayOnFullMatchToo(bool made, bool seen, string clock, bool beside) => Assert.Equal(beside, NowRule.Beside(made, seen, clock));
+
     [Fact]
     public void APlayersCardOpensOnThisMatchFromKickOff()
     {

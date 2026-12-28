@@ -193,6 +193,9 @@ internal static class NowRule
         return o.ToString().Replace("\x01", "").Replace("\x02", "");
     }
 
+    // Whether the play has the screen. FM makes its page between highlights as it is first shown: until then, and on Full Match for the whole match, the running
+    // clock says so (owner 28 Dec 2026, of 0.50: "Back on key highlights, not shown on full match.")
+    internal static bool Beside(bool made, bool seen, string clock) => made ? !seen : (clock ?? "").Any(c => c is >= '1' and <= '9');
     // Whether a match has yet to begin, as FM's own row of the latest scores tells it (LatestScoreRow)
     internal static bool ToCome(bool final, bool ahead) => ahead && !final;
     internal static string Plain(string s)

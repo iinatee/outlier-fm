@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 29 Dec 2026: The panels beside the play on Full Match (NOT YET SEEN IN GAME)
+
+The owner, of 0.50: "Back on key highlights, not shown on full match."
+
+- **Why they stayed away.** The buttons at the sides came once FM's page between highlights had been there. FM makes that page as it is first shown, and on Full Match it never is. They come as soon as the clock runs now (`NowRule.Beside`), shut as always, in the same places. A player's card begins under FM's bar there too.
+- **Momentum, the passing maps and the dugout's advice** are worked out by FM's elements in that same page. A second set stands beside it (`matchset.py`, `#OlrFullOr`), made only when a panel is open and FM's page hasn't come, and put away when it does.
+- **Figures go on while a panel is open** beside the play. They were asked for as rarely as with nothing open, and heat maps not at all: enough for a highlight, not for a whole match. With both panels shut nothing more is asked than before.
+- Log: "no page between highlights so far: momentum (yes) and passing (yes) are read from the reserve". Needs the new bundle (gameworld) for momentum and passing; all else is the plugin's.
+
 ## 28 Dec 2026: small faults left over from 0.49.0 (NOT YET SEEN IN GAME)
 
 - **Edit Search**: with attributes ticked before the first condition, that condition said "And | Or" instead of "Where". The row was found (its arrow up was dimmed), its two words weren't, or their switch was read wrong. Most likely FM makes them only once it shows them, and they were looked for once, before that. They are looked for until they are there now, and FM is asked what stands before the rule as well, so either cause is covered (`EditSearchOwn.AskFirst`). Log: `conditions: the first that shows is at place`.
