@@ -28,6 +28,7 @@ internal static class BudgetRule
         private string Bare(double v) => Math.Abs(v) < 9.995e6 ? OfferFigures.Exact(Math.Abs(v), Sign) : OfferFigures.Short(Math.Abs(v), Sign);
         private string Amount(double v) => $"{Bare(v)} {Per}".Trim();
         public string NowText => (Now < 0 ? "\u2212" : "") + Amount(Now);
+        public string NowBare => (Now < 0 ? "\u2212" : "") + Bare(Now);
         public string ByText => Math.Abs(By) < 0.5 ? "No change" : (By > 0 ? "\u2212" : "+") + Amount(By);
         public string ByBare => Math.Abs(By) < 0.5 ? "None" : (By > 0 ? "\u2212" : "+") + Bare(By);
         // without a sign: the label says "left" or "over"
