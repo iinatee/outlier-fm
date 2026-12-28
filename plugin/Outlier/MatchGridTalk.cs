@@ -89,12 +89,13 @@ internal static partial class MatchGrid
     {
         bool dim = past && !said, best = s.Best && !past; const float air = 16; string word = said && talk ? "Your team talk" : ""; float side = Aside(s, talk); var tone = said ? Olr.Text : Title;
         var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? Blue : dim ? Olr.Tile : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? Olr.Lifted : best ? Olr.MainEdge : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
+        // under the words: lit over them it made them unreadable (run of 0.48.0)
+        bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 6, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
         b.Add(new Bx { X = air, Y = top, W = room + 8, H = words, Text = s.Text, Size = z, Wrap = true, Mid = true, Ink = said ? White : dim || s.Off && !past ? Faint : Ink, Live = "t" + id }); if (sub > 0) T(b, air, top + words - 1, room, s.Sub, 12.5f, dim ? Faint : Grey).Live = "u" + id;
         T(b, w - 2 - air - side, (h - 2) / 2 - 9.1f, side, word, 13, tone, false, 1).Live = "y" + id; if (talk) { float tick = w - 2 - air - Room("Your team talk", 13) - 18; b.Add(new Bx { X = tick, Y = (h - 2) / 2 - 8, W = 16, H = 16, Live = "k" + id, Sig = said ? "said" : "", Draw = said ? p => p.Path(new[] { 2f, 8.5f, 6f, 12.5f, 14f, 3.5f }, Olr.Text, 1, 1.8f) : _ => { } }); }
         // the assistant's: a mark of its own at the right, there from the start so that nothing is made anew when FM says whose it is (owner 25 Dec 2026: "Assistant's
         // choice should be slightly clearer")
         float cw = ChoiceW; var c = b.Add(new Bx { X = w - 2 - air - cw, Y = (h - 2) / 2 - 12, W = best ? cw : 0, H = best ? 24 : 0, Fill = Olr.Action, Round = Olr.Chip, Live = "c" + id }); var mark = T(c, 0, best ? 12 - 9.1f : 0, best ? cw : 0, best ? Choice : "", 13, White, true, 0); mark.Live = "a" + id; if (!best) mark.H = 0;
-        bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 6, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
     }
     private const float SayAir = 16;
     // What stands at the right of it has its room from the start: the words don't move when it comes
@@ -207,7 +208,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < groups.Count; i++)
         {
             var (name, l) = groups[i]; Hr(into, 0, from, w); from += air; uint c = f.Room ? PressTone(name) : named == 3 && i < 3 ? Tones[i] : Olr.Mute; if (name != "") { float mid = from + High(l[0], aw, z, least, false) / 2; into.Add(new Bx { Y = mid - 10, W = 4, H = 20, Fill = c, Round = 2 }); ReportPlan.Fit(into, 13, mid - 10.2f, lw - 17, name, 14.5f, Ink); }
-            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done, false); from += sh + (j < l.Count - 1 ? gap : air); }
+            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done || f.Turning, false); from += sh + (j < l.Count - 1 ? gap : air); }
         }
     }
 
