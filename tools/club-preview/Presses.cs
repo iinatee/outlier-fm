@@ -26,7 +26,7 @@ internal static class Presses
     internal static PressFacts Day()
     {
         var f = new PressFacts { Settled = true, Score = "1 - 0", Day = "9/10/2033", Comp = W("Eredivisie", "i_ed", 2), Us = Team["roda"] }; f.Home.Team = Team["gron"]; f.Home.One = 0x0C7A45; f.Home.Two = 0xFFFFFF; f.Away.Team = Team["roda"]; f.Away.One = 0xF5D400; f.Away.Two = 0x15140A;
-        foreach (string q in Results.Split('|')) { var p = q.Split(' '); var g = new PressGame { Home = Team[p[0]], HomeN = int.Parse(p[1]), AwayN = int.Parse(p[2]), Away = Team[p[3]] }; g.HomeBy.AddRange(By(p[4])); g.AwayBy.AddRange(By(p[5])); f.Games.Add(g); }
+        foreach (string q in Results.Split('|')) { var p = q.Split(' '); var g = new PressGame { Home = Team[p[0]], HomeN = int.Parse(p[1]), AwayN = int.Parse(p[2]), Away = Team[p[3]], Final = true }; g.HomeBy.AddRange(By(p[4])); g.AwayBy.AddRange(By(p[5])); f.Games.Add(g); }
         int i = 0; foreach (string q in Rows.Split('|')) { var p = q.Split(' '); f.Table.Add(new CompRow { Pos = ++i, Team = Team[p[0]], Move = sbyte.Parse(p[1]), Played = p[2], Won = p[3], Drawn = p[4], Lost = p[5], Diff = p[6], Points = p[7], Zone = int.Parse(p[8]) }); }
         foreach (var (id, name) in new[] { (1, "UCL"), (2, "UEL"), (8, "Bottom P/O"), (9, "Rel.") }) f.Zones.Add(new CompZone { Id = id, Name = name });
         f.Lead = Told("FC Groningen stun Roda JC Kerkrade", "roda", "Just now"); f.Lead.Tag = "Match"; f.Lead.Body = "The match saw an intriguing clash of styles, and it was the home side who came out on top. Roda had won all six of their league matches before today and drop to third in the Eredivisie, with a match in hand on the teams above them.";

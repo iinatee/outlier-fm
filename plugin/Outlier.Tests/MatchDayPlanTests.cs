@@ -10,6 +10,17 @@ public class MatchDayPlanTests
 {
     public static IEnumerable<object[]> Sizes() => new[] { new object[] { 2258f, 891f }, new object[] { 2061f, 835f }, new object[] { 2258f, 945f }, new object[] { 1680f, 891f }, new object[] { 1680f, 835f }, new object[] { 3010f, 891f } };
 
+    [Theory]
+    [InlineData(true, false, false, 0.05f, false, "Goes")]
+    [InlineData(false, false, true, 0.05f, false, "Wait")]          // the set pieces aren't set up: ours, with a yes and a no, came up here
+    [InlineData(false, false, true, 0.13f, false, "Pieces")]
+    [InlineData(false, true, false, 0.05f, true, "Gaps")]
+    [InlineData(false, true, false, 0.05f, false, "Wait")]
+    [InlineData(false, true, false, 0.13f, false, "Gaps")]
+    [InlineData(false, false, false, 0.5f, true, "Wait")]
+    [InlineData(false, false, false, 0.7f, false, "Else")]
+    public void TheBoxBeforeAMatchWaitsForAButtonOfFMs(bool yes, bool ok, bool pieces, float since, bool expected, string asks) => Assert.Equal(asks, DayRule.Box(yes, ok, pieces, since, expected).ToString());
+
     [Theory, MemberData(nameof(Sizes))]
     public void EveryBoxIsInsideItsParentAndTilesAreApart(float w, float h)
     {

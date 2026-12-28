@@ -89,7 +89,7 @@ internal static class BreakRule
 
     // Those that have a score, without the one that has just been played
     internal static List<(Named Home, Named Away, string Score)> Others(IEnumerable<Other> all, Named home, Named away) =>
-        all.Where(o => o.Home.Is && o.Away.Is && (o.Final || !o.Ahead) && !(o.Home.Name == home.Name && o.Away.Name == away.Name)).Select(o => (o.Home, o.Away, Score(o.HomeN, o.AwayN) is { Length: > 0 } s ? s : Told(o.Result))).Where(o => o.Item3 != "").ToList();
+        all.Where(o => o.Home.Is && o.Away.Is && !NowRule.ToCome(o.Final, o.Ahead) && !(o.Home.Name == home.Name && o.Away.Name == away.Name)).Select(o => (o.Home, o.Away, Score(o.HomeN, o.AwayN) is { Length: > 0 } s ? s : Told(o.Result))).Where(o => o.Item3 != "").ToList();
     private static string Told(string s) { var p = (s ?? "").Split('-', '\u2013'); return p.Length == 2 && int.TryParse(p[0].Trim(), out int a) && int.TryParse(p[1].Trim(), out int b) ? Score(a, b) : ""; }
 
     // The next one after today's; FM may still call today's match the next
