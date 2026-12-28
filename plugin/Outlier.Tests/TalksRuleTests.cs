@@ -186,4 +186,41 @@ public class TalksRuleTests
     [InlineData(3, 0.216f, true)]
     public void A_card_FM_took_off_is_waited_for_by_frames_or_by_the_clock(int frames, float since, bool passed) =>
         Assert.Equal(passed, TalksRule.Passed(frames, since));
+
+    // Widths in FM's font as measured in the game, bold at 16 and at 14 (13 for the last)
+    private const float Deal = 154f, Promises = 196f, Over14 = 98f, Over13 = 91f;
+
+    [Theory]                                    // the transfer's panel, the contract's, and the contract's at 16:9
+    [InlineData("Good Deal", 85f, 389f, 0f)]    // "Deal Assess..." in the test run of 0.48.1: the steps go
+    [InlineData("Great Deal", 88f, 389f, 0f)]
+    [InlineData("Poor Value", 87f, 389f, 0f)]
+    [InlineData("Good Deal", 85f, 448f, 8f)]    // cut too, not seen: small steps
+    [InlineData("Great Deal", 88f, 448f, 8f)]
+    [InlineData("Great Deal", 88f, 467f, 8f)]
+    public void The_heading_is_whole_beside_a_verdict_over_budget(string word, float said, float width, float step)
+    {
+        var b = TalksRule.Heading("Deal Assessment", word, "Over Budget", true, width);
+        Assert.Equal((14f, step), (b.Size, b.Step));
+        Assert.True(Deal + TalksRule.HeadGap + (step > 0 ? 5 * b.Step + 4 * b.Gap + b.After : 0) + said + TalksRule.WordGap + Over14 <= width);
+    }
+
+    [Fact]
+    public void Too_little_data_and_over_budget_fit_in_smaller_letters()
+    {
+        var b = TalksRule.Heading("Deal Assessment", "Not Enough Data", "Over Budget", false, 389f);
+        Assert.Equal((13f, 0f), (b.Size, b.Step));
+        Assert.True(Deal + TalksRule.HeadGap + 128f + TalksRule.WordGap + Over13 <= 389f);
+    }
+
+    [Theory]                                    // a word alone keeps its steps and its size
+    [InlineData("Deal Assessment", "Good Deal", 389f, 16f, 12f)]
+    [InlineData("Deal Assessment", "Great Deal", 448f, 16f, 12f)]
+    [InlineData("Deal Assessment", "Great Deal", 467f, 16f, 16f)]
+    [InlineData("Promises Assessment", "Very Unlikely", 448f, 16f, 12f)]
+    public void A_verdict_alone_looks_as_before(string title, string word, float width, float size, float step)
+    {
+        var b = TalksRule.Heading(title, word, "", true, width);
+        Assert.Equal((size, step), (b.Size, b.Step));
+        Assert.True((title[0] == 'P' ? Promises : Deal) + TalksRule.HeadGap + 5 * b.Step + 4 * b.Gap + b.After + 115f <= width);
+    }
 }
