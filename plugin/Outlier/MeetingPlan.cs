@@ -278,7 +278,7 @@ internal static partial class MatchGrid
         // the room, and in one row under it what is to be known of him
         float bw = w - 2 * pad, left = 1 + pad, top = 1 + FrameH + pad; var facts = MeetRule.Brief(m, !agent, f.Settled); float fh = facts.Count > 0 ? FactsH : 0;
         page.Add(new Bx { Key = "stage", X = left, Y = top, W = bw, H = wall + fh + 2, Fill = Olr.Tile, Edge = Olr.Edge, Round = Olr.Panel }); var side = agent ? new DaySide() : f.Us; if (agent) { side.H.Team = m.Club; side.H.One = m.One; side.H.Two = m.Two; }
-        Wall(page, f, new Stage { Club = side.H.Team, Ink = Inked(side), You = r.Room.Boss, Beside = agent ? m.P : new(), H = wall, Cut = agent ? 166 : 190, Mine = 118, At = 18, Said = agent ? 270 : 290, Cross = 0, Under = who, Words = f.Question != "" ? f.Question : f.Done ? r.Sum != "" ? r.Sum : "The meeting has ended" : "", Yours = Yours(r), Before = Lines(r) }, left + 1, top + 1, bw - 2);
+        Wall(page, f, new Stage { Club = side.H.Team, Ink = Inked(side), You = r.Room.Boss, Beside = agent ? m.P : new(), H = wall, Cut = agent ? 166 : 190, Mine = 118, At = 18, Said = agent ? 270 : 290, Cross = 0, Talk = true, Under = who, Words = f.Question != "" ? f.Question : f.Done ? r.Sum != "" ? r.Sum : "The meeting has ended" : "", Yours = f.Says.Count == 0 && r.Past.Count > 1 ? "" : Yours(r), Before = Lines(r) }, left + 1, top + 1, bw - 2);
         if (fh > 0)
         {
             var row = page.Add(new Bx { Key = "man", X = left + 1, Y = top + 1 + wall, W = bw - 2, H = fh }); float cw = (bw - 2) / facts.Count;
@@ -286,7 +286,7 @@ internal static partial class MatchGrid
         }
         // what can be said at the left, what he wants or feels at the right; what was said takes the place of the first when the talk is over
         float foot = f.Acts ? FrameFoot : pad - 1, y = top + wall + fh + 2 + gap, ih = 1 + h - foot - y; const float rw = 384; float lw = bw - rw - gap, rx = left + lw + gap;
-        if (f.Says.Count == 0 && r.Past.Count > 1) { Panel(page, "past", left, y, lw, ih, "Conversation so far", "Latest first"); Told(page, "heard", left + 1, y + 3, lw - 2, ih - 6, "", "", "", Lines(r)); }
+        if (f.Says.Count == 0 && r.Past.Count > 1) { var all = r.Past.ToList(); if (f.Question != "" && all[^1].Said != f.Question) all.Add((f.Asker, f.Question, false)); Spoken(Panel(page, "past", left, y, lw, ih, "Conversation so far"), all, r.Room.Boss, lw - 2, ih - 2); }
         else { Panel(page, "say", left, y, lw, ih, "Your answers"); Questioned(page, f, left + 1 + pad, y + HeadH + 4, lw - 2 - 2 * pad, ih - HeadH - 10, true); }
         if (agent)
         {
