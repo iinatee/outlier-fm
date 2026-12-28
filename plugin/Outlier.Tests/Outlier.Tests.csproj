@@ -182,6 +182,8 @@
     <Compile Include="../Outlier/MatchGridSub.cs" Link="Plugin/MatchGridSub.cs" />
     <Compile Include="../Outlier/MatchGroundPlan.cs" Link="Plugin/MatchGroundPlan.cs" />
     <Compile Include="../Outlier/MatchGridBreak.cs" Link="Plugin/MatchGridBreak.cs" />
+    <Compile Include="../Outlier/PressRoomPlan.cs" Link="Plugin/PressRoomPlan.cs" />
+    <Compile Include="../../tools/club-preview/PressRooms.cs" Link="Preview/PressRooms.cs" />
     <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
     <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
     <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />

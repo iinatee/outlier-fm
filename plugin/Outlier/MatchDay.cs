@@ -31,8 +31,9 @@ namespace Outlier;
 //    first frame on, with all that is known by then; an answer lights in the frame it is pressed in, on the elements that are there, whatever is being read just
 //    then; FM's page is looked at every 0.03 s after a press, not every 0.1 s, and only what says something else is drawn again. In 0.23.0 a press showed after 0.18
 //    to 0.4 s, and then all of the page changed from one frame to the next.
-// [Views] MatchDayPages, MatchDayCards. Log: "matchday:".
-internal static class MatchDay
+//  * A press conference is an interview with a room round it: the same session of FM's, read, pressed and followed the same way. What only it has: MatchDayRoom.cs.
+// [Views] MatchDayPages, MatchDayCards, PressConference. Log: "matchday:".
+internal static partial class MatchDay
 {
     private const string Part = "matchday";
     private const string Post = "PostMatchTunnelInterviewPanel";               // after the match: FM has closed it by then, what is known of it was kept (MatchBreak.Kept)
@@ -41,6 +42,7 @@ internal static class MatchDay
     private static readonly Dictionary<string, int> Panels = new(StringComparer.Ordinal)
     {
         ["TeamNewsPanel"] = News, ["TeamTalkPanel"] = Talk, ["TunnelInterviewPanel"] = Interview, [Post] = Interview, ["TeamLineupPanel"] = LineUp, ["PreMatchLeagueTablePanel"] = Table, ["TeamSelectionInfoDialog"] = Box, ["InstantResultPanel"] = Instant,
+        ["PressConferenceDynamicCard"] = Interview, ["PressConferenceSingleQuestionDynamicCard"] = Interview, ["PressConferenceCard"] = Interview,
     };
     private static readonly string[] Called = { "Team News", "Team Talk", "Tunnel Interview", "line-up card", "league table card", "box before the match", "Instant Result", "Team Selection" };
 
@@ -80,9 +82,10 @@ internal static class MatchDay
     private sealed class Reading
     {
         public readonly DayFacts F = new();
+        public RoomFacts Room; public readonly RoomRead Around = new();      // a press conference: what stands round it (MatchDayRoom.cs)
         public readonly ClubAsk A = new(Part);
-        public readonly Nest Advised = new(), Orders = new(), Foes = new(), Theirs = new(), Men = new(), Chosen = new(), Opt = new(), Req = new(), Exit = new(), More = new(), Bubbles = new(), To = new();
-        public Nest[] Nests => new[] { Advised, Orders, Foes, Theirs, Men, Chosen, Opt, Req, Exit, More, Bubbles, To };
+        public readonly Nest Advised = new(), Orders = new(), Foes = new(), Theirs = new(), Men = new(), Chosen = new(), Opt = new(), Req = new(), Exit = new(), More = new(), Bubbles = new(), To = new(), Crowd = new();
+        public Nest[] Nests => new[] { Advised, Orders, Foes, Theirs, Men, Chosen, Opt, Req, Exit, More, Bubbles, To, Crowd };
         public TypedValue Match, Ours, Comp;
         public readonly SideOf[] Side = { new(), new() };       // home, away
         public bool? OursHome;
@@ -117,14 +120,14 @@ internal static class MatchDay
     private sealed class Page
     {
         public VisualElement Panel, Host, Bar; public readonly List<VisualElement> Fm = new();
-        public ClubView View; public int Which; public bool Home = true, Shown, Known, After, Framed, Light;      // Framed: its panels stand; Light: what was pressed is to be seen at once
+        public ClubView View; public int Which; public bool Home = true, Shown, Known, After, Room, Framed, Light;      // Framed: its panels stand; Light: what was pressed is to be seen at once
         public float From, W, H, Top, K = 1, NextLook, DrawnAt, Up = -1f, GroupTill, TurnTill; public double FadeFrom = -1; public int Built = -1, Asked;
         public Press Do; public TextElement Title; public float TitleAt;
         public readonly List<TextElement> Texts = new(); public int Said, Turns, Reads; public float EchoAt, BusyTill, WalkAt, TurnedAt = -1f; public bool Own;      // what FM's page behind says (Echo)
         public bool Card => Which is LineUp or Table;
         public bool Speaks => Which is Talk or Interview;
         public bool Boxed => Which is Box or Instant;                          // our side and the next fixture's, before there is a match
-        public TeamGaps Gaps; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
+        public TeamGaps Gaps; public BarRead Bared; public string Plan = ""; public int MenuAt = -1; public bool MenuOpen; public float MenuFrom; public SIDropdown Menu;
     }
 
     private static Page _p;
@@ -141,6 +144,7 @@ internal static class MatchDay
     // A page of Outlier's is up: what serves pictures, hover icons and tooltips runs then in a match too (Probe)
     internal static bool Up => _p != null;
     internal static bool Talks => _p is { Which: Talk, Host: not null };
+    private static string Name(Page p) => p.Room ? "Press Conference" : Called[p.Which];
     private static bool Wanted(int which) => !_broken && !Settings.PartOff(Part) && Settings.On(which is LineUp or Table ? "MatchDayCards" : "MatchDayPages");
 
     // Fade's hook for every panel FM opens. True: its opening is seen to here.
@@ -151,12 +155,13 @@ internal static class MatchDay
         if (name == "OverviewHeader") { Kickoff(); return false; }
         if (Wanted(Gaps)) TeamGaps.Opened(name, Time.realtimeSinceStartup);
         if (_p is { Which: News } && name.Contains("OppositionInstructions")) { _over = panel; return false; }
-        if (!Panels.TryGetValue(name, out int which) || !Wanted(which)) return false;
+        if (!Panels.TryGetValue(name, out int which) || !(name.StartsWith("PressConference") ? RoomWanted : Wanted(which))) return false;
+        bool room = name.StartsWith("PressConference"); if (room && _p is { Room: true, Host: { panel: not null } } on && on.Panel.Pointer == panel.Pointer) return true;      // FM only says again that it is there
         Close();
-        if (which == News || name == Post) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
+        if (which == News || name == Post || room) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
         if (which == News) { MatchBreak.Drop(); _heard = null; }
         _left = null;
-        var p = _p = new Page { Panel = panel, Which = which, After = name == Post, From = Time.realtimeSinceStartup };
+        var p = _p = new Page { Panel = panel, Which = which, After = name == Post, Room = room, From = Time.realtimeSinceStartup };
         // out of sight before its first layout
         Hide(p); if (which == Box) TeamGaps.Again(p.From);
         return p.Fm.Count > 0;
@@ -171,7 +176,8 @@ internal static class MatchDay
     {
         try
         {
-            if (p.Boxed) { if (p.Panel.Q("notifications-modal-dialog-quit-without-saving", (string)null) is { } d) p.Fm.Add(d); }
+            if (p.Room) Bare(p);
+            else if (p.Boxed) { if (p.Panel.Q("notifications-modal-dialog-quit-without-saving", (string)null) is { } d) p.Fm.Add(d); }
             else if (p.Which == Talk) { if (p.Panel.Q("BindingRoot_TeamTalkPanel", (string)null) is { } b) p.Fm.Add(b); }
             else if (p.Panel.Q("SIVisible_NotShowPhonePanels", (string)null) is { } bar && bar.hierarchy.parent is { } all)
             {
@@ -191,14 +197,15 @@ internal static class MatchDay
         try { p.View?.Dispose(); } catch { }
         try { p.Host?.RemoveFromHierarchy(); } catch { }
         foreach (var e in p.Fm) try { e.style.visibility = StyleKeyword.Null; if (p.Boxed) e.style.translate = StyleKeyword.Null; } catch { }
+        if (p.Room) Barred(p);
         p.Gaps?.End(); if (p.Boxed || p.Which == Gaps) { _box?.End(); _box = null; }
     }
 
     private static void Leave(string why)
     {
-        int which = _p?.Which ?? 0; _left = _p?.Panel;
+        string name = _p == null ? Called[0] : Name(_p); _left = _p?.Panel;
         Close();
-        Note($"{Called[which]}: {why}: FM's own shown");
+        Note($"{name}: {why}: FM's own shown");
     }
 
     public static void Tick(float now)
@@ -207,7 +214,7 @@ internal static class MatchDay
         if (_p == null && _r == null) return;
         try
         {
-            if (_p == null) { if (now - _goneAt > Rest) { if (_r.After) MatchBreak.Drop(); _r.End(); _r = null; } return; }
+            if (_p == null) { if (now - _goneAt > Rest) { if (_r.After && _r.Room == null) MatchBreak.Drop(); _r.End(); _r = null; } return; }
             Live(_p, now);
         }
         catch (Exception e)
@@ -225,7 +232,9 @@ internal static class MatchDay
     private static void Live(Page p, float now)
     {
         if (p.Panel.panel == null) { if (now - p.From > 0.6f || p.Shown) Close(); return; }
+        if (p.Room && p.Fm.Count == 0) { Hide(p); if (p.Fm.Count == 0) { if (now - p.From > RoomBy) Leave("FM's part of it was not found"); return; } }        // FM makes it a moment after the panel
         if (p.View == null && !Mount(p, now)) return;
+        if (p.Room) Named(p, now);
         if (now >= p.NextLook)
         {
             p.NextLook = now + (p.Shown ? Look : 0.05f);
@@ -292,7 +301,7 @@ internal static class MatchDay
         if (p.Bar != null && all.height > 1)
         {
             // FM's bar on top: Header alone has its height, the element round it may have none
-            var bar = p.Bar.Q("Header", (string)null)?.worldBound ?? p.Bar.worldBound;
+            var bar = (p.Room ? null : p.Bar.Q("Header", (string)null))?.worldBound ?? p.Bar.worldBound;
             if (!(bar.height > 4)) return false;
             top = (float)Math.Round((bar.yMax - all.yMin) * h / all.height);
             if (top < 0 || top > h * 0.2f) return false;
@@ -313,13 +322,13 @@ internal static class MatchDay
         s.position = Position.Absolute; s.left = 0; s.top = top; s.width = w * k; s.height = h * k; if (!p.Speaks) s.opacity = 0;
         s.overflow = Overflow.Hidden;
         if (p.Card || p.Boxed) p.Host.pickingMode = p.Card ? PickingMode.Ignore : PickingMode.Position;
-        else s.backgroundColor = Hex(p.Speaks ? MatchGrid.Shade : Olr.Deep);
+        else s.backgroundColor = Hex(p.Speaks && !p.Room ? MatchGrid.Shade : Olr.Deep);
         p.View = new ClubView("olr-match-day-view", Part, what => Clicked(p, what)) { Zoom = k };
         p.Host.Add(p.View.Root);
         ClubStage.Dress(p.Host);
         // over FM's page; it begins under FM's bar, whose Continue button is pressed. The two cards are only looked at.
         if (p.Card) p.Panel.hierarchy.Insert(0, p.Host); else p.Panel.hierarchy.Add(p.Host);
-        if (p.Speaks && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
+        if (p.Speaks && !p.Room && MatchGround.Holds) MatchGround.Lend(p.Host, p.Panel.worldBound.position + new Vector2(0, top));        // at a break and after the match: the ground stays
         return true;
     }
 
@@ -362,6 +371,7 @@ internal static class MatchDay
         bool who = ClubOurs.Who(now);
         if (p.Boxed) { if (who && ClubOurs.Team != null) _box = Boxes(now); else if (now - p.From > GiveUp) Leave("no club to read"); return; }
         if (!who) { if (now - p.From > GiveUp) Leave("no manager to read for"); return; }
+        if (p.Room) { _r = Roomed(now); return; }
         var inner = p.Fm.Count > 0 ? p.Fm[0] : p.Panel;
         TypedValue match = null; string what = p.After ? "fixture" : "match";
         try { match = Fm.Context(Deep(inner, 4), what, out _, true); } catch { }
@@ -643,6 +653,7 @@ internal static class MatchDay
             a.Num(t, "NumberOfQuestionsAsked", n => w.Asked = (int)n, false); a.Num(t, "TotalNumberOfQuestions", n => w.Of = (int)n, false);
             a.Ask(t, "HasPressConferenceFinished", x => w.Done = ClubAsk.Yes(x), false);
             a.Ask(t, "SpeakTo", x => { if (x.Get() != null) Words(r, w, a, Fm.Rewrap(x), here); }, true, here);
+            if (r.Room != null) Crowd(r, t, here);
         }
         TypedValue known = null;
         try { known = Fm.Context(p.Panel.Q("SpeakToContainerExpect", (string)null) ?? p.Fm[0], "pressconference", out _, true); } catch { }
@@ -750,7 +761,7 @@ internal static class MatchDay
             // another match than the one that was kept: what is shown is only ever the one they ask about
             if (r.F.Report != null && r.Host.Is && r.Guest.Is && (r.Host.Name != r.F.Home.H.Team.Name || r.Guest.Name != r.F.Away.H.Team.Name)) { Note("what was kept is of another match: left out"); MatchBreak.Drop(); Plainly(r); r.A.Version++; }
             if (r.Speaks != Interview) { p.Own = true; Speaking(p, r, false); r.Final = r.F.Settled = false; }
-            if (!r.Final && r.Settled(now, r.F.Home.H.Team.Is && r.F.Away.H.Team.Is)) { r.Final = r.F.Settled = true; r.A.Version++; }
+            if (!r.Final && r.Settled(now, r.Room != null ? Some(r) : r.F.Home.H.Team.Is && r.F.Away.H.Team.Is)) { r.Final = r.F.Settled = true; r.A.Version++; if (r.Room != null) Listed(p, r, now); }
             return;
         }
         if (!r.Sides)
@@ -764,7 +775,7 @@ internal static class MatchDay
         else if (p.Which == News && r.Final && r.Speaks < 0 && p.Shown) { Speaking(p, r, true); return; }
         if (r.Final || !r.Settled(now, r.F.Home.H.Team.Is && r.F.Away.H.Team.Is)) return;
         r.Final = r.F.Settled = true; r.A.Version++;
-        if (_notes < 40) Note($"{Called[p.Which]}: all in after {(now - p.From) * 1000:0} ms ({r.A.Count + r.Nests.Sum(n => n.A?.Count ?? 0)} asks; elevens {r.Side[0].Eleven.Count} and {r.Side[1].Eleven.Count}, benches {r.Side[0].Bench.Count} and {r.Side[1].Bench.Count}, table {r.F.Table.Count}, {r.Met.Count} meetings, {r.Events.Count} advice, {r.Heard.Count} to speak to, {r.Now.Count}; not answered: {r.Missing})");
+        if (_notes < 40) Note($"{Name(p)}: all in after {(now - p.From) * 1000:0} ms ({r.A.Count + r.Nests.Sum(n => n.A?.Count ?? 0)} asks; elevens {r.Side[0].Eleven.Count} and {r.Side[1].Eleven.Count}, benches {r.Side[0].Bench.Count} and {r.Side[1].Bench.Count}, table {r.F.Table.Count}, {r.Met.Count} meetings, {r.Events.Count} advice, {r.Heard.Count} to speak to, {r.Now.Count}; not answered: {r.Missing})");
     }
 
     private static bool Same(TypedValue a, TypedValue b) { try { if (a.Equals(b)) return true; } catch { } return ClubAsk.Record(a) is { Kind: >= 0 } x && ClubAsk.Record(b) == x; }
@@ -782,7 +793,7 @@ internal static class MatchDay
             r.Own.Eleven.AddRange(r.Side[0].Eleven.Where(q => q.P.Is)); r.Own.Bench.AddRange(r.Side[0].Bench.Where(q => q.P.Is));
             return;
         }
-        if (r.After) { Said(p, r); return; }
+        if (r.After) { Said(p, r); if (r.Room != null) Round(r); return; }
         if (!r.Sides) return;
         string ours = f.Us.H.Team.Name;
         foreach (var row in f.Table) row.Ours = row.Team.Name == ours && ours != "";
@@ -1057,7 +1068,7 @@ internal static class MatchDay
             bool heard = r.Again < 0 && Sign(r) != d.Before;
             if (heard || p.Turns != d.Turns)
             {
-                if (_notes < 50) Note($"{Called[p.Which]}: said{(p.Which == Talk && r.F.GroupKey != "" ? $" to {r.F.GroupKey}" : "")}, {(heard ? "FM answered" : "FM's page changed")} after {(now - d.From) * 1000:0} ms");
+                if (_notes < 50) Note($"{Name(p)}: said{(p.Which == Talk && r.F.GroupKey != "" ? $" to {r.F.GroupKey}" : "")}, {(heard ? "FM answered" : "FM's page changed")} after {(now - d.From) * 1000:0} ms");
                 p.Do = null; r.A.Version++;
             }
             else if (now - d.From > 4f) { p.Do = null; Leave("nothing came of the press"); }
@@ -1164,10 +1175,10 @@ internal static class MatchDay
         {
             // nothing more is asked: over, unless FM's page still offers what it did
             if (w.Question == "" && !w.Done) w.Done = !r.Was.All.SelectMany(s => s.Head ? s.In : new List<Say> { s }).Any(s => s.Text != "" && Said(p.Fm[0], s.Text, 0) != null);
-            if (r.Chose != "" && r.Was.Question != "" && (w.Done || w.Question != r.Was.Question)) r.F.Past.Add((r.Was.Question, r.Chose));
+            if (r.Chose != "" && r.Was.Question != "" && (w.Done || w.Question != r.Was.Question)) { r.F.Past.Add((r.Was.Question, r.Chose)); r.Room?.Past.Add((r.Was.Asker, r.Was.Question, r.Chose)); }
             if (p.Do == null) { r.Chose = ""; r.Kept = null; }
         }
-        if (p.Reads < 40) Note($"{Called[p.Which]}: read again in {(now - r.Again) * 1000:0} ms{(all ? "" : " (not all came)")}: {w.Count}{(talk ? $", {(r.F.GroupKey == "" ? "no group chosen" : r.F.GroupKey)}, {r.Heard.Count} to speak to{(r.F.Alone ? $", {r.Picked.Count} chosen" : "")}, {took} reactions{(table > 0 ? $" and {table} from FM's table" : "")}, squad talk {(w.Done ? "given" : "to come")}{(w.Finished ? ", all over" : "")}" : $", question {w.Asked} of {w.Of}{(w.Done ? ", done" : "")}")}");
+        if (p.Reads < 40) Note($"{Name(p)}: read again in {(now - r.Again) * 1000:0} ms{(all ? "" : " (not all came)")}: {w.Count}{(talk ? $", {(r.F.GroupKey == "" ? "no group chosen" : r.F.GroupKey)}, {r.Heard.Count} to speak to{(r.F.Alone ? $", {r.Picked.Count} chosen" : "")}, {took} reactions{(table > 0 ? $" and {table} from FM's table" : "")}, squad talk {(w.Done ? "given" : "to come")}{(w.Finished ? ", all over" : "")}" : $", question {w.Asked} of {w.Of}{(w.Done ? ", done" : "")}")}");
         r.Again = -1f; r.Was = new(); r.A.Version++;
     }
 
@@ -1204,7 +1215,7 @@ internal static class MatchDay
         p.Light = false; p.DrawnAt = Time.realtimeSinceStartup;
         p.View.Show((p.Which switch
         {
-            LineUp => MatchCardsPlan.LineUp(f, p.Home, p.W, p.H), Table => MatchCardsPlan.League(f, p.W, p.H), Box => MatchCardsPlan.Box(f, p.W, p.H), Instant => MatchCardsPlan.Instant(f, p.W, p.H), News => MatchDayPlan.Build(f, p.W, p.H), _ => MatchGrid.Speak(f, p.Which == Talk, p.W, p.H, still),
+            LineUp => MatchCardsPlan.LineUp(f, p.Home, p.W, p.H), Table => MatchCardsPlan.League(f, p.W, p.H), Box => MatchCardsPlan.Box(f, p.W, p.H), Instant => MatchCardsPlan.Instant(f, p.W, p.H), News => MatchDayPlan.Build(f, p.W, p.H), _ => p.Room ? MatchGrid.PressRoom(_r?.Room is { } q && q.Day == f ? q : new RoomFacts { Day = f }, p.W, p.H, still) : MatchGrid.Speak(f, p.Which == Talk, p.W, p.H, still),
         }).Zoom(p.K));
     }
 
@@ -1218,8 +1229,8 @@ internal static class MatchDay
             if (r is { Filled: true } or { Final: true, Sides: true }) { Whole(p, r); f = r.F; f.Says.Clear(); }
             else
             {
-                f = new DayFacts { Ready = false };
-                if ((p.After ? MatchBreak.Kept : AtBreak(p, r)) is { } k) { f.Report = k; f.OursHome = k.Now.OursHome; f.Home.H = k.Stage.Home; f.Away.H = k.Stage.Away; f.League = k.Stage.League; f.Score = k.Score; f.Over = k.Over; f.Stage = k.Called; }
+                f = new DayFacts { Ready = false, Room = p.Room };
+                if (!p.Room && (p.After ? MatchBreak.Kept : AtBreak(p, r)) is { } k) { f.Report = k; f.OursHome = k.Now.OursHome; f.Home.H = k.Stage.Home; f.Away.H = k.Stage.Away; f.League = k.Stage.League; f.Score = k.Score; f.Over = k.Over; f.Stage = k.Called; }
             }
             bool all = f.Settled; f.Settled = false; Show(p, f, true); f.Settled = all;
         }
@@ -1231,9 +1242,9 @@ internal static class MatchDay
         float since = now - p.From;
         if (!p.Shown)
         {
-            bool some = (r.Boxed ? r.Own.H.Team.Is && r.Opp.H.Team.Is : r.F.Home.H.Team.Is && r.F.Away.H.Team.Is) && (p.Which switch
+            bool some = (r.Room != null || (r.Boxed ? r.Own.H.Team.Is && r.Opp.H.Team.Is : r.F.Home.H.Team.Is && r.F.Away.H.Team.Is)) && (p.Which switch
             {
-                LineUp => r.Side[p.Home ? 0 : 1].ElevenIn && p.Known, Table => r.F.Table.Count > 0 && p.Known, Talk => r.MenIn && r.F.Groups.Length > 0, Interview => r.Now.Question != "", _ => true,
+                LineUp => r.Side[p.Home ? 0 : 1].ElevenIn && p.Known, Table => r.F.Table.Count > 0 && p.Known, Talk => r.MenIn && r.F.Groups.Length > 0, Interview => r.Room != null ? Some(r) : r.Now.Question != "", _ => true,
             });
             if (p.Boxed && since > (p.Which == Box && TeamGaps.Expected && Ok(p) != null ? 0.03f : 0.12f) && Answer(p, true) == null)
             {
@@ -1261,7 +1272,7 @@ internal static class MatchDay
         Faded(p, now);
         if (!done || p.Shown || p.Built < 0) return;
         p.Shown = true; if (!p.Speaks) p.FadeFrom = Beat.Clock; _faults = 0;
-        if (_notes < 40) Note($"{Called[p.Which]}: shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.Missing + ")")}");
+        if (_notes < 40) Note($"{Name(p)}: shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r.Final ? "" : " (still open: " + r.Missing + ")")}");
     }
 
     private static void Faded(Page p, float now)
