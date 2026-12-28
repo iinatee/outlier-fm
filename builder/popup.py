@@ -366,7 +366,9 @@ def _reads(t, rid, was, path):
 def fitness(ctx):
     """The condition beside its icon; under the line how fit the player is for a match and the risk of an injury, in FM's words and
     colour for it. For an injured player: how long they are out beside the icon, in FM's short form, and the injury under the line,
-    as wide as the tile. (Until 0.30 the injury was the headline: "A moderate knee ligament sprain" took five lines there, and
+    as wide as the tile. How fit for a match is FM's word for the sharpness, on one line: FM's comment, which stood there, can be a
+    sentence of four lines ("Needs match practice if is to be ready for the new season", as FM writes it), and ran over the risk
+    and out of the tile. (Until 0.30 the injury was the headline: "A moderate knee ligament sprain" took five lines there, and
     "Expected to return in ..." ran out of the tile. The owner 25 Dec: "it should display the injury and duration out for".)"""
     t = _open(ctx, 'PlayerFitnessTile_2x2'); more = _open(ctx, 'PlayerConditionTooltipBlock'); port = _open(ctx, 'PortalPlayerReportFitnessBlock'); dash, dr = _dash(ctx.other(GLOBAL))
     if not dash: raise Unexpected('no source for a label')
@@ -374,6 +376,7 @@ def fitness(ctx):
     fit, hurt = (_only(t.named(n), n) for n in ('VisibleNoInjury', 'VisibleInjury'))
     if t.children(frame) != [icon, fit, hurt]: raise Unexpected('fitness frame')
     state, comment = _bound_to(t, 'Player.ConditionString'), _bound_to(t, 'Player.ConditionCommentTypeString')
+    plain = copy.deepcopy(_data(t, comment)['TextBinding'])
     injury, out = [r for r in _under(t, hurt) if _kind(t, r) == 'SIText']
     _plain(t, *t.children(fit), *t.children(hurt))
     head = _box(t, frame, HEADLINE, 'OlrHeadline', 1760004001, 0)
@@ -381,11 +384,17 @@ def fitness(ctx):
     _dress(t, frame, ['align-self-stretch']); _dress(t, icon, ['margin-right-8']); _dress(t, state, WORDS)
     line = next(r for r in _instances(more, RULE))
     fit2 = _bare(t, t, fit, frame, 1760004021, ['align-self-stretch'], 'OlrFit'); hurt2 = _bare(t, t, hurt, frame, 1760004031, ['align-self-stretch'], 'OlrInjured')
-    _copy(t, more, line, fit2, 1760004011, LINE); _move(t, comment, fit2); _dress(t, comment, SMALL + ['margin-bottom-4', 'flex-no-shrink-class'])
+    _copy(t, more, line, fit2, 1760004011, LINE); _cut(t, comment)
+    from pitch import Inline
+    ink = Inline(ctx, t); one_line = SMALL + ['content-no-wrap', 'flex-no-shrink-class']
+    ink.put(_label(t, dash, dr, fit2, 1760004091, 'Sharpness', one_line), font_size=13.0)
+    sharp = _copy(t, port, _only((r for r, d in _texts(port) if b'player.SharpnessStatusDescription' in bytes(((d['TextBinding'].get('m_visualFunction') or {}).get('m_inputs') or {'m_variable': {'m_argumentBytes': []}})['m_variable']['m_argumentBytes'])), 'sharpness'), fit2, 1760004101,
+                  ['body-sm-strong', 'white', 'sitext-hover-cursor', 'align-self-stretch', 'flex-no-shrink-class', WHOLE]); _set(t, sharp, SquashToFit=1)
     risk = _box(t, fit2, LABEL_ROW, 'OlrInjuryRisk', 1760004041)
-    _copy(t, port, _only(_shown(port, 'Injury Risk'), 'Injury Risk'), risk, 1760004051, SMALL)
-    _copy(t, more, _only(more.named('RiskLevelTxt') or [r for r, d in _texts(more) if d.get('DebugDisplay') == 'Game concept string'], 'risk'),
-          risk, 1760004061, ['body-sm-strong', 'content-no-wrap', 'sitext-hover-cursor'])
+    said = _copy(t, port, _only(_shown(port, 'Injury Risk'), 'Injury Risk'), risk, 1760004051, SMALL + [WHOLE]); _set(t, said, SquashToFit=1)
+    ink.put(said, font_size=13.0, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, margin_right=6.0)      # "Increased" beside it broke it in two
+    risky = _copy(t, more, _only(more.named('RiskLevelTxt') or [r for r, d in _texts(more) if d.get('DebugDisplay') == 'Game concept string'], 'risk'),
+          risk, 1760004061, ['body-sm-strong', 'content-no-wrap', 'sitext-hover-cursor']); ink.put(risky, font_size=13.0, flex_shrink=0)
     # injured: "Out for" over the time, which keeps FM's colour for how bad it is and one line ("3 weeks - 2 months" is drawn
     # narrower); less room round the line, so that an injury of three lines still ends in the tile
     _reads(t, out, 'Player.currentinjury.InjuryDurationLong', 'Player.currentinjury.InjuryDurationShort')
@@ -393,6 +402,6 @@ def fitness(ctx):
     _move(t, _label(t, dash, dr, _parent(t, out), 1760004071, 'Out for', SMALL), _parent(t, out), 0)
     _copy(t, more, line, hurt2, 1760004081, ['align-self-stretch', 'margin-vertical-global-gap-small', 'flex-no-shrink-class'])
     _move(t, injury, hurt2); _dress(t, injury, ['body-sm', 'white', 'sitext-hover-cursor', 'flex-no-shrink-class'])
-    _data(t, injury)['TextBinding'] = copy.deepcopy(_data(t, comment)['TextBinding'])      # as FM's own injury table reads it, without the colour
+    _data(t, injury)['TextBinding'] = copy.deepcopy(plain)      # as FM's own injury table reads it, without the colour
     _data(t, injury)['TextBinding']['m_direct']['Path']['m_path'] = 'Player.currentinjury.InjuryDescription'
-    t.save(); return 'icon and condition, fit for a match, injury risk; injured: time out, injury'
+    ink.save(); t.save(); return 'icon and condition, sharpness, injury risk; injured: time out, injury'

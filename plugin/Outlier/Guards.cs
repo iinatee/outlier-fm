@@ -74,9 +74,10 @@ internal static class Guards
     }
 
     // The same said as a sentence, on the profile: "664 minutes, against 22 attacking mids in your league (Eredivisie)".
-    public static string ProfileCaption(string pos, string lens, int minutes, int peers, string league, bool ours)
+    // need: under so many minutes there is no score yet, which stands at the end of the line: nothing of the sample as well.
+    public static string ProfileCaption(string pos, string lens, int minutes, int peers, string league, bool ours, int need = 0)
     {
-        string tag = SampleTag(peers), where = string.IsNullOrEmpty(league) ? InLeague("", ours) : league.Length > 24 ? league : $"{InLeague("", ours)} ({league})";
+        string tag = minutes >= 0 && minutes < need ? "" : SampleTag(peers), where = string.IsNullOrEmpty(league) ? InLeague("", ours) : league.Length > 24 ? league : $"{InLeague("", ours)} ({league})";
         string s = $"{(minutes < 0 ? "Minutes not known" : minutes == 1 ? "1 minute" : minutes + " minutes")}, against {peers} {Group(pos, peers)} in {where}";
         return s + (string.IsNullOrEmpty(lens) ? "" : $", by {lens} measures") + (tag.Length > 0 ? $" ({tag})" : "");
     }
