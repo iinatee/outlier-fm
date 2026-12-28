@@ -2,6 +2,11 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Tactics in a match comes back after "Both" on 16:9 (NOT YET SEEN IN GAME)
+
+- In the 16:9 run of 0.47.0 a press on "Combined" after "Both" gave FM's own page until Tactics was opened anew. Both pitches leave 642 units beside them there, and our page needs 800; Outlier then gave the page up for good, also when it was opened on "Both". FM still has its page while both pitches are shown, and ours is back as soon as there is room (`MatchShape.Aside`, `Returns`).
+- **21:9 wasn't affected**: both pitches leave 1216 units there, and logs since 0.22 show our page beside both and beside one again.
+
 ## 27 Dec 2026: 16:9: the missing screens (NOT YET SEEN IN GAME)
 
 Nathan, 27 Dec 21:46: "Build the screens first"; 22:19: "Build all as drawn". Only the 16:9 build changes: the ten bundles built for 21:9, and every test drawing of the pages, are byte for byte those of 0.46.3.
