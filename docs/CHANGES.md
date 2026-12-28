@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: No "Penalties, 0-0" without a shoot-out (NOT YET SEEN IN GAME)
+
+- FM gives a shoot-out of 0 and 0 for a match that had none, and Outlier wrote it down: in Events at full time and in the interview, and under the score in Breaking News. That is now no shoot-out (`BreakFacts.Pens`), in all three and on both screen shapes; the log of a 21:9 match on 0.24 has the same 0 and 0. A real one keeps its score.
+
 ## 28 Dec 2026: 16:9: what the run of 0.47.0 showed (NOT YET SEEN IN GAME)
 
 From `runs/2026-12-27-0470`. Only 16:9 changes: the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before; the plugin's changes ask for the strip (`RailFold.On`), which only 16:9 has, or for less room than a 21:9 page has. The start screen's fix is for both.
