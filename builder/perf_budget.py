@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 337_200,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 338_900,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -43,9 +43,10 @@ BUDGET = {
                                       # the positions' colours in each theme, 15 variables more in classes only the root has, one of them at a time)
                                       # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more;
                                       # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more;
-                                      # after 0.48.2: 0.1 KB for a contract's length, whole in its field
+                                      # after 0.48.2: 0.1 KB for a contract's length, whole in its field;
+                                      # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_666,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_679,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -63,7 +64,9 @@ BUDGET = {
                                       # after 0.44: one more, on 18 buttons that stay light under the mouse,
                                       # and one on the two marks of those arrows, lit under the mouse now that they have no boxes;
                                       # after 0.47: one more, on the name of a player on loan, by a class only such a row has;
-                                      # after 0.48.2: one more, on the length of a contract, by the id of that row)
+                                      # after 0.48.2: one more, on the length of a contract, by the id of that row;
+                                      # for 0.49: 13 more for the in-game editor, five by classes only its pages have, and eight for an
+                                      # attribute's number in its edit box, which has a colour of its own that keeps the row's out)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with

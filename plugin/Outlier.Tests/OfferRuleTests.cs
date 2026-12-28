@@ -80,6 +80,64 @@ public class OfferRuleTests
         From(r); Assert.Equal(3, d.Terms.Count);                                                  // made again from the same answers
     }
 
+    // FM's own texts, name and value, in the owner's pictures of 28 Dec: they lay over each other
+    [Theory]
+    [InlineData("Instalments (12 monthly)", "£9,000,000 over 3 Instalments", "3 instalments, every 12 months", "£9M")]
+    [InlineData("Instalments (1 Monthly)", "£1,250,000 over 1 Instalment", "1 instalment, every month", "£1.25M")]
+    [InlineData("Instalments", "£900 over 2 instalments", "2 instalments", "£900")]
+    [InlineData("After League Appearances", "£2,400,000 after 20 league appearances", "After 20 league appearances", "£2.4M")]
+    [InlineData("After League Appearances", "£400,000 after 50 league appearances", "After 50 league appearances", "£400K")]
+    [InlineData("After International Appearances", "£2,500,000 after 1 international appearance", "After 1 international appearance", "£2.5M")]
+    [InlineData("Minimum League Goals", "£3,600,000 after 10 league goals", "After 10 league goals", "£3.6M")]
+    [InlineData("Percentage of Next Sale", "25% of next sale", "Of next sale", "25%")]
+    // nothing is lost of an amount that has no short form, or of a name the value doesn't say again
+    [InlineData("After League Appearances", "£2,456,789 after 20 league appearances", "After 20 league appearances", "£2,456,789")]
+    [InlineData("Relegation", "£500,000 if the club stays up", "Relegation", "£500K if the club stays up")]
+    // said once already
+    [InlineData("Percentage of next sale", "15%", "Percentage of next sale", "15%")] [InlineData("Friendly match", "Yes", "Friendly match", "Yes")]
+    [InlineData("After 20 league games", "£500K", "After 20 league games", "£500K")] [InlineData("Option to buy", "£6,000,000", "Option to buy", "£6M")]
+    [InlineData("Lent back until", "30 June 2034", "Lent back until", "30 June 2034")] [InlineData("Paid over", "24 months", "Paid over", "24 months")]
+    public void A_clause_is_said_once(string what, string much, string name, string sum) => Assert.Equal((name, sum), OfferRule.Clause(what, much));
+
+    [Theory]
+    [InlineData("£5M (£22.5M)", "", 5, "Up to £22.5M in all")] [InlineData("£5M (£22.5M)", "£30K p/w", 5, "Up to £22.5M in all")] [InlineData("£5M", "£30K p/w", 1, "No add-ons")] [InlineData("£5M", "", 1, "No add-ons")]
+    [InlineData("£5M", "", 2, "")] [InlineData("£5M", "£2M in add-ons", 2, "£2M in add-ons")]
+    public void Under_the_fee_stands_what_is_known(string fee, string more, int terms, string says)
+    {
+        var d = new Dealing { Fee = fee, FeeMore = more };
+        for (int i = 0; i < terms; i++) d.Terms.Add(("x" + i, "y"));
+        Assert.Equal(says, DealsPlan.More(d));
+    }
+
+    // The owner's picture: "£5M (£22.5M)" with "£30K p/w" under it
+    [Fact]
+    public void The_wage_is_one_of_the_terms()
+    {
+        var d = new Dealing { Fee = "£5M (£22.5M)", FeeMore = "£30K p/w" };
+        Assert.Equal(new[] { ("Fee", "£5M"), ("Wage on offer", "£30K p/w") }, DealsPlan.Said(d));
+        d.Terms.Add(("Fee", d.Fee)); d.Terms.Add(("After 10 league goals", "£3.6M"));
+        Assert.Equal(new[] { ("Fee", "£5M"), ("Wage on offer", "£30K p/w"), ("After 10 league goals", "£3.6M") }, DealsPlan.Said(d));
+        d.FeeMore = "£2M in add-ons";
+        Assert.Equal(2, DealsPlan.Said(d).Count);
+    }
+
+    // Whatever FM says of a clause, its name and its value stay apart and inside the panel
+    [Theory]
+    [InlineData("After 10 international appearances", "£2.5M")] [InlineData("After 1 international appearance", "£2.5M")] [InlineData("Fee", "£88.88M (£99.99M)")]
+    [InlineData("After International Appearances", "£2,500,000 after 1 international appearance")] [InlineData("Relegation", "£500K if the club stays in the Premier Division")]
+    [InlineData("A clause whose name alone is already much longer than half of the panel is wide", "£2,456,789 after something that takes as many words as this")]
+    public void A_clause_has_room(string what, string much)
+    {
+        foreach (float w in new[] { 240f, 279f, 320f })
+        {
+            var c = DealsPlan.Clause(what, much, w);
+            float a = Sheet.Wide(what, 13.5f) * 0.94f, b = Sheet.Wide(much, 13.5f, true) * 0.94f;
+            Assert.True(a <= c.Name * c.Lines && b <= c.Sum * c.SumLines && c.Name <= w && c.Sum <= w, $"{w}: {c}");
+            Assert.True(c.Under || c.Name + c.Sum <= w - 7.9f, $"{w}: {c}");
+            Assert.True(5.5f + (c.Lines + (c.Under ? c.SumLines : 0)) * 19 <= c.H, $"{w}: {c}");
+        }
+    }
+
     // His picture of 0.12: £127K left, £111K after, with the one bid out
     [Fact]
     public void With_one_offer_alive_the_wages_are_fms_own()

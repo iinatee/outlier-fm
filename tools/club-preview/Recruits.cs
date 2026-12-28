@@ -79,17 +79,19 @@ internal static class Recruits
         Dealing D(Prospect p, bool into, int code, string fee, double sum, string more = "", bool answer = false, string club = "", params (string, string)[] terms)
         {
             var d = new Dealing { Id = "o" + f.Deals.Count, In = into, Code = code, Fee = fee, Sum = sum, FeeMore = more, Answer = answer, Tag = "x" };
-            Copy(p, d.P); d.Club.Name = into ? p.Club.Name : club; d.Terms.Add(("Fee", fee)); d.Terms.AddRange(terms); f.Deals.Add(d); return d;
+            Copy(p, d.P); d.Club.Name = into ? p.Club.Name : club; d.Terms.Add(("Fee", fee)); d.Terms.AddRange(terms.Select(q => OfferRule.Clause(q.Item1, q.Item2))); f.Deals.Add(d); return d;
         }
         void After(Dealing d, params string[] clubs) { d.P.Clubs.Clear(); foreach (string c in clubs) d.P.Clubs.Add(new Named(c)); d.P.Suitors = clubs.Length; }
         After(D(f.Found[5], true, 1, "\u00a33.5M", 3.5e6, "\u00a31M in add-ons", false, "", ("After 20 league games", "\u00a3500K"), ("After 10 international caps", "\u00a3500K"), ("Percentage of next sale", "15%"), ("Friendly match", "Yes")), "Real Almansa", "Kirkford Town");
-        After(D(f.Found[4], true, 8, "\u00a34.3M", 4.3e6, "", false, "", ("Percentage of profit", "20%")), "Slavia Brno");
+        // as FM says its clauses, once in the name and once in the value (the owner's pictures of 28 Dec)
+        After(D(f.Found[4], true, 8, "\u00a34.3M (\u00a321.8M)", 4.3e6, "\u00a330K p/w", false, "", ("Instalments (12 monthly)", "\u00a39,000,000 over 3 Instalments"), ("After League Appearances", "\u00a32,400,000 after 20 league appearances"),
+            ("After International Appearances", "\u00a32,500,000 after 1 international appearance"), ("Minimum League Goals", "\u00a33,600,000 after 10 league goals"), ("Percentage of profit", "20%")), "Slavia Brno");
         var loan = D(f.Found[9], true, 3, "40% of wages", double.NaN, "", false, "", ("Share of wages", "40%"), ("Fee for each month", "\u00a320K"), ("Option to buy", "\u00a36M"), ("Can play against own club", "No")); loan.Loan = true; loan.Length = "to 30 June 2034"; loan.Wage = 6e3;
         var sold = (("After 30 league games", "\u00a34M"), ("Percentage of next sale", "25%"), ("Paid over", "24 months"), ("Lent back until", "30 June 2034"));
         After(D(f.Own[16], false, 1, "\u00a358M", 58e6, "\u00a34M in add-ons", true, "Kirkford Town", sold.Item1, sold.Item2, sold.Item3, sold.Item4), "Kirkford Town", "Real Almansa", "Borussia Kleve");
-        After(D(f.Own[16], false, 1, "\u00a361M", 61e6, "", true, "Real Almansa", ("Paid over", "36 months")), "Kirkford Town", "Real Almansa", "Borussia Kleve");
+        After(D(f.Own[16], false, 1, "\u00a361M (\u00a370.5M)", 61e6, "", true, "Real Almansa", ("Instalments (12 monthly)", "\u00a36,500,000 over 3 Instalments"), ("After International Appearances", "\u00a32,500,000 after 10 international appearances"), ("Relegation", "\u00a3500,000 if the club stays in the Premier Division")), "Kirkford Town", "Real Almansa", "Borussia Kleve");
         var lend = D(f.Own[16], false, 1, "\u00a31.2M", double.NaN, "100% of wages", true, "Borussia Kleve", ("Share of wages", "100%"), ("Fee for each month", "\u00a3150K"), ("Option to buy", "\u00a359M")); lend.Loan = true; lend.Length = "to 30 June 2034";
-        var going = D(f.Own[13], false, 8, "\u00a312.5M", 12.5e6, "\u00a32M in add-ons", false, "Union Saint-Laurent-du-Var", ("After 40 league games", "\u00a32M")); going.P.Lo = 10e6; going.P.Hi = 13e6; going.P.ValueText = "\u00a310M \u2013 \u00a313M";
+        var going = D(f.Own[13], false, 8, "\u00a312.5M", 12.5e6, "\u00a32M in add-ons", false, "Union Saint-Laurent-du-Var", ("After 40 league games", "\u00a32M"), ("After International Appearances", "\u00a32,500,000 after 10 international appearances"), ("Relegation", "\u00a3500,000 if the club stays in the Premier Division")); going.P.Lo = 10e6; going.P.Hi = 13e6; going.P.ValueText = "\u00a310M \u2013 \u00a313M";
         var no = D(f.Found[7], true, 4, "\u00a351M", 51e6); no.Status = "Offer rejected";
         foreach (var o in f.Own) { for (int i = 0; i < o.Suitors; i++) o.Clubs.Add(new Named(Clubs_[(i * 3 + (int)o.Age) % 8])); }
         for (int i = 0; i < 9; i++) { var w = new Wanted { Words = Posn.All[i + 1].Pill, Mask = Posn.All[i + 1].Mask, As = i % 2 == 0 ? "Regular Starter" : "Squad Player", Count = 12 - i }; w.Club.Name = Clubs_[i % 8]; f.Wanted.Add(w); }

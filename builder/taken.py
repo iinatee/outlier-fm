@@ -28,6 +28,7 @@ KNOWN.update({
     'StartDatePhoneLayoutRow': 'only ManagerClubAndStartDateSummaryBlock asks for it, and nothing asks for that',
     'CreateNewTacticNavBarTile': "the foot of FM's older pages for a new tactic, which nothing opens; their own cards are written over too",
     'TacticalStylesEditCardSimplifiedDetailsBlock': 'telephones, and a size (8 x 4) no page has',
+    'PlayerNameDescriptionLoanCell': "a column of PlayerTableFactory only the view PlayerLoansTable has, and only a telephone's page of loans has that view",
     'ManagerCreationTitle': "the heading of the new-manager pages itself, redrawn (startmenus.py)",
 })
 
