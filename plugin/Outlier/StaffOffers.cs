@@ -33,11 +33,12 @@ internal static class StaffOffers
         public readonly Named[] Sides = { new() { Kind = 1 }, new() { Kind = 1 } };
         public readonly HashSet<int> Depts = new(); public readonly HashSet<bool> Listed = new();
         public readonly Dictionary<StaffMan, List<(string Job, string Type)[]>> Types = new();
+        public readonly HashSet<StaffMan> Clubs = new();                    // whose club FM has said, or that there is none
         public string Left = "", Sum = ""; public double Count = double.NaN; public float From;
         public ClubAsk.Place Place;
         // FM has named every offer's person and job, and every group of jobs
-        public bool Whole => Depts.Count == Groups.Length && (Listed.Count == 2 || Count == 0) && F.Depts.All(d => d.Jobs.Count > 0 && d.Jobs.All(j => j.Name != "" && j.Limit != int.MinValue))
-            && Offers.All(o => o.Man.P.Is && o.Man.Job != "" && o.Man.D.Status != "");
+        public bool Whole => Depts.Count == Groups.Length && (Listed.Count == 2 || Count == 0) && F.Depts.All(d => d.Jobs.Count > 0 && d.Jobs.All(j => j.Name != "" && j.Limit != int.MinValue && j.Now.Count(m => m.P.Is) >= Math.Min(j.Count, j.Now.Count)))
+            && Offers.All(o => o.Man.P.Is && o.Man.Job != "" && o.Man.D.Status != "" && (!o.Into || Clubs.Contains(o.Man)));
         public void End() => A.End();
     }
 
@@ -304,7 +305,7 @@ internal static class StaffOffers
             var p = Fm.Rewrap(v); m.Tag = man; m.Key = KeyOf(v); m.P.Ref = man;
             Person(r, m, p);
             a.Text(p, "Age", s => m.Age = s);
-            if (into) a.Named(p, "Club", m.Club, 1); else m.Club = new Named();
+            if (into) { a.Named(p, "Club", m.Club, 1, false); a.Ask(p, "Club", _ => r.Clubs.Add(m)); } else m.Club = new Named();
             a.Num(p, "NonPlayerDisplayableReputation", n => { if (StaffCardPlan.Standing(n) is > 0 and var id) try { m.Standing = Dump.Plain(Fm.Text(new SI.Translation.TranslationID { GameID = id }.GetTranslatedString() ?? "")); } catch { } });
             if (!into) return;
             // FM's own list of jobs with its number for each, for an offer whose job is no group's name
@@ -330,7 +331,7 @@ internal static class StaffOffers
             return;
         }
         _voids = 0; _readAt = now; _stale = false;
-        foreach (var d in f.Depts) d.Jobs.RemoveAll(j => j.Name == "");
+        foreach (var d in f.Depts) { d.Jobs.RemoveAll(j => j.Name == ""); foreach (var j in d.Jobs) j.Now.RemoveAll(m => !m.P.Is); }       // (FM's list has a row for each empty place)
         // an offer once, whichever of FM's lists it stands in; whose person it is says which way it goes
         var had = new HashSet<string>(); var how = new List<string>();
         foreach (var (m, into) in r.Offers)
@@ -355,7 +356,7 @@ internal static class StaffOffers
         if (!first && StaffOffersRule.Rows(f) != StaffOffersRule.Rows(_own.F)) Desk.Lock.Moved(now);
         _own?.End(); _own = r; _said = said; _change++;
         Note($"{r.Offers.Count} offers in FM's lists{(_bareAsk ? " (asked bare)" : "")}, count {r.Count:0}, in {(now - r.From) * 1000:0} ms, {r.A.Count} asks; {string.Join("; ", how)}{(r.A.AllIn ? "" : "; not answered: " + r.A.Missing)}");
-        if (first || _notes < 20) Note("places: " + string.Join("; ", f.Depts.Select(d => d.Name + " " + string.Join(", ", d.Jobs.Where(j => j.Type != "" || j.Known).Select(j => $"{j.Name} ({j.Type}) {j.Count}/{j.Limit} with {j.Now.Count} people")))));
+        if (first || _notes < 20) Note("places: " + string.Join("; ", f.Depts.Select(d => d.Name + " " + string.Join(", ", d.Jobs.Where(j => j.Type != "" || j.Known).Select(j => $"{j.Name} ({j.Type}) {j.Count}/{j.Limit} with {j.Now.Count} people{string.Concat(j.Now.Select(m => m.Job).Where(s => s != "" && s != j.Name).GroupBy(s => s).Select(g => $", {g.Count()} {g.Key}"))}")))));
         r.A.End();                                                          // what moves is asked for again (_watch)
         if (_watch == null) Watch();
     }

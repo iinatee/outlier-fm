@@ -48,7 +48,7 @@ internal sealed class FmButton
     private bool _shut;                                     // the offers are being read again: not to be pressed for a moment
     private bool _bound, _told, _instead;                   // _told: FM has said whether it can be pressed; _menu: FM's whole menu for the player lies there
     private bool? _able;
-    private static int _made, _none, _notes, _other;
+    private static int _asks, _made, _none, _notes, _other;
     private static readonly Dictionary<string, bool> Said = new();      // what FM said last of the same button, for the next time it is made
     internal static void NewSave() => Said.Clear();
     private readonly string _key;
@@ -76,10 +76,10 @@ internal sealed class FmButton
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
-        if (act.Cell == "") return;
+        if (!_answers) return;
         float at = Time.realtimeSinceStartup;
         if (_desk.Lock.Settling(at)) Dim(true);
-        if (_desk.Held.Is(act.Offer, act.Cell, at)) Waits(true); else if (_twice && _desk.Lock.Asked(_who, at)) Confirm(true);
+        if (_desk.Held.Is(act.Offer, _kind, at)) Waits(true); else if (_twice && _desk.Lock.Asked(_who, at)) Confirm(true);
     }
 
     // Which button this is: the action, and FM's number for whom or what it is for
@@ -123,7 +123,7 @@ internal sealed class FmButton
                 bool may = _able == true && !_waits && !_sent;
                 if (_twice && !l.Confirms(_who, now))
                 {
-                    if (may && !l.Settling(now)) { l.Ask(_who, now); if (!_confirm) Confirm(true); }
+                    if (may && !l.Settling(now)) { l.Ask(_who, now); if (!_confirm) Confirm(true); if (_asks++ < 20) Out.Line($"fmbutton: {_act.Text} asks for a second press ({_act.Key})"); }
                 }
                 else if (may && l.Down(_act.Offer, _kind, now))
                 {
