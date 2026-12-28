@@ -13,8 +13,8 @@ URL = 'https://iinatee.github.io/outlier-fm/'
 REPO = 'https://github.com/iinatee/outlier-fm'
 DOWNLOAD = REPO + '/releases/latest/download/Outlier.exe'
 RELEASED = False        # True once a release with Outlier.exe is public: shows the download button
-WIDE_ONLY = True        # False once the download has 16:9 too
-TAKEN = {'21x9': ('3440 × 1440', '0.46.1 and 0.46.2'), '16x9': ('1920 × 1080', '0.47.0 and 0.47.1')}
+WIDE_ONLY = False       # True while the download is for 21:9 alone
+TAKEN = {'21x9': ('3440 × 1440', '0.46.1 and 0.46.2'), '16x9': ('1920 × 1080', '0.47.0 to 0.47.2')}
 
 TITLE = 'Outlier for Football Manager 27'
 ABOUT = 'My dark, data-first skin for Football Manager 27.'
