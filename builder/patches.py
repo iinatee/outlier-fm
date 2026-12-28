@@ -1059,11 +1059,12 @@ def profile_height_row(ctx):
     return 'Height row'
 
 
-@patch(GAMEWORLD, 'Line-up slots: "None Selected" stands out')
+@patch(GAMEWORLD, 'Line-up slots: "None Selected" in a faded grey')
 def none_selected_slots(ctx):
     """The owner 15 Dec 23:25: "It should be clearer when a position is 'None selected'". A line-up slot with no player
     (PlayerCell, and PlayerCellInMatch in match) shows FM's "None Selected" text (the invalid side of #playerValidSwitch)
-    in the same plain grey as a name. The text is tagged olr-none-sel; screens.uss marks it as a warning chip."""
+    in the same plain grey as a name. The text is tagged olr-none-sel; screens.uss made it an amber chip until the owner
+    28 Dec 2026: "The 'none selected' yellow on tactics should be changed to a faded grey, as used in other places." """
     n = 0; seen = []
     for name in ('PlayerCell', 'PlayerCellInMatch'):
         t = ctx.tree(name)
