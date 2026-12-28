@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using static Outlier.Sheet;
+
+namespace Outlier;
+
+// Talks with players in the design of the press conference (owner 28 Dec 2026, on 0.47.2, 04:40: "Player interactions could use an overhaul.", 04:46: "Agent window could
+// also use some work."; 04:50: "Build all as drawn", Fm Skin/screens/player-interactions/v1). Three pages with one middle (MatchGridTalk.Asked):
+//
+//  * One player, with or without his agent: who he is, his contract, statistics and happiness at the left; who is there, all that was said and his rivals at the right.
+//  * Several players or the whole squad: each with his body language at the right, how they take it summed up under the answers, the league and your matches at the left.
+//  * The window of an agent, or of a short talk with one of your players: the conversation, and beside it the player and what he wants (or how he feels).
+//  * Over, the middle says what came of it: FM's four pages (highlights, promises, targets, actions) one under the other.
+//  * A line FM has no answer for is left out. Without the room for all (16:9): no statistics and rivals, no league and matches.
+// MatchDayMeet.cs asks FM. No Unity or FM types (tests: MeetingTests.cs; pictures: tools/club-preview/Meetings.cs, "meeting-").
+
+// Somebody in the meeting. Sort: what he is besides a player ("Agent"); Glad: how happy he is with his playing time
+internal sealed class Sat { public Named P = new(); public string Sort = "", Standing = "", Mood = "", Plays = "", Nature = ""; public int Level = -1; public double Glad = double.NaN; public bool Speaks; }
+internal sealed class Rival { public Named P = new(); public int Mask; public DealRule.Stars Now, May; public string Until = ""; public bool Him; }
+internal sealed class MeetPromise { public string Said = ""; public double Days = double.NaN; }
+internal sealed class MeetSeason { public string Year = "", Club = "", Games = "", Goals = "", Assists = "", Rating = ""; }
+
+// The player it is about. "": not known
+internal sealed class MeetMan
+{
+    public Named P = new(), Club = new(); public string Plays = "", Nation = "", Nature = "", Morale = "", Value = "", Wage = "", Left = "", Time = "", Clause = "", Status = "", Report = ""; public int Mask;
+    public double Age = double.NaN, Suitors = double.NaN; public DealRule.Stars Now, May; public (int Year, int Month, int Day) From, Until;
+    public List<MeetSeason> Years = new(); public List<Named> Pleased = new(), Worried = new(); public List<MeetPromise> Promises = new(); public bool Felt, Promised;
+}
+internal enum MeetKind { Player, Team, Agent, Chat }
+internal sealed class MeetFacts
+{
+    public MeetKind Kind; public readonly RoomFacts Room; public DayFacts Day => Room.Day;
+    public MeetMan Man = new(); public (int Year, int Month, int Day) Today;
+    public List<Sat> In = new(); public List<(Named By, string Said, bool Mine)> Past = new(); public List<Rival> Squad = new();
+    public string Sort = "", Bond = "", Sum = ""; public List<Named> Wants = new(); public bool Wanted;       // an agent's influence and what he thinks of you; Sum: FM's word on how a short talk went
+    public readonly List<(string Head, List<(string Said, string Right)> L)> Ended = new();
+    public MeetFacts() : this(new RoomFacts()) { }
+    public MeetFacts(RoomFacts room) { Room = room; Day.Meets = Day.Room = true; }
+    public bool Window => Kind is MeetKind.Agent or MeetKind.Chat;
+}
+
+internal static class MeetRule
+{
+    // FM's words for somebody who isn't angry yet: amber, not red
+    private static readonly string[] Doubts = { "pessimistic", "unhappy", "concerned" };
+    internal static int Tone(string said, int level) => Doubts.Contains((said ?? "").Trim().ToLowerInvariant()) ? -2 : DayRule.Tone(said, level, false);
+
+    // FM's history of a talk put after what is known of it: where the two overlap nothing is said twice. FM may give all of it each time, or only what the one who speaks now
+    // said, and with your own lines or without them; without them the line just pressed (owed) is yours.
+    internal static void Join(List<(Named By, string Said, bool Mine)> past, IReadOnlyList<(Named By, string Said, bool Mine)> now, Named you, string owed)
+    {
+        bool mine = now.Any(l => l.Mine); var had = past.Where(l => mine || !l.Mine).Select(l => l.Said).ToList(); int skip = 0;
+        for (int k = Math.Min(now.Count, had.Count); k > 0 && skip == 0; k--) for (int at = 0; at + k <= had.Count; at++) if (Enumerable.Range(0, k).All(i => had[at + i] == now[i].Said)) { skip = k; break; }
+        if (!mine && owed != "") past.Add((you, owed, true)); past.AddRange(now.Skip(skip));
+    }
+    // What was said before the line that stands in the middle now
+    internal static List<(Named By, string Said, bool Mine)> Before(IReadOnlyList<(Named By, string Said, bool Mine)> all, string question, bool done)
+    {
+        var l = all.ToList(); if (!done && question != "" && l.FindLastIndex(q => !q.Mine && q.Said == question) is >= 0 and var at) l.RemoveAt(at); return l;
+    }
+
+    internal static double Days((int Year, int Month, int Day) d) => d.Year < 1 ? double.NaN : new DateTime(d.Year, Math.Clamp(d.Month, 1, 12), Math.Clamp(d.Day, 1, 28)).Ticks / (double)TimeSpan.TicksPerDay;
+    // How much of the contract is over, 0 to 1
+    internal static float Gone((int, int, int) from, (int, int, int) until, (int, int, int) today) { double a = Days(from), b = Days(until), t = Days(today); return double.IsNaN(a + b + t) || b <= a ? float.NaN : (float)Math.Clamp((t - a) / (b - a), 0, 1); }
+    private static readonly string[] Months = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    internal static string Date((int Year, int Month, int Day) d) => d.Year < 1 ? "" : $"{d.Day} {Months[Math.Clamp(d.Month, 1, 12) - 1]} {d.Year}";
+    internal static string Left(double days) => double.IsNaN(days) ? "" : days < 0.5 ? "Ends today" : days < 1.5 ? "1 day left" : $"{days:0} days left";
+    internal static string Promised(MeetMan m) => m.Promises.Count(p => p.Said != "") switch { 0 => m.Promised ? "None" : "", 1 when m.Promises.First(p => p.Said != "") is var p => p.Said + (Left(p.Days) is { Length: > 0 } d ? ", " + d : ""), var n => $"{n} active" };
+
+    internal static List<(string What, string Said, DealRule.Stars Stars)> Profile(MeetMan m) => Lines(("Position", m.Plays, default), ("Age", double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv), default), ("Nationality", m.Nation, default), ("Personality", m.Nature, default), ("Morale", m.Morale, default), ("Value", m.Value, default), ("Current ability", "", m.Now), ("Potential ability", "", m.May));
+    internal static List<(string What, string Said, DealRule.Stars Stars)> Deal(MeetMan m) => Lines(("Time left", m.Left, default), ("Wage", m.Wage, default), ("Playing time", m.Time, default), ("Release clause", m.Clause, default), ("Interested clubs", double.IsNaN(m.Suitors) ? "" : m.Suitors > 0 ? m.Suitors.ToString("0", Inv) : "None", default), ("Transfer status", m.Status, default));
+    internal static List<(string What, string Said, DealRule.Stars Stars)> Brief(MeetMan m, bool ours, bool all = true) => Lines((ours ? "Morale" : "Club", ours ? m.Morale : m.Club.Name, default), ("Value", m.Value, default), ("Wage", m.Wage, default), ("Contract until", Date(m.Until), default), ("Current ability", m.Now.Known || ours || !all ? "" : "Unknown", m.Now));
+    private static List<(string, string, DealRule.Stars)> Lines(params (string What, string Said, DealRule.Stars Stars)[] l) => l.Where(q => q.Said != "" || q.Stars.Known).ToList();
+
+    // Those of your squad who play where he does, the best first; he is always among them
+    internal static List<Rival> Rivals(IEnumerable<Rival> all, MeetMan him, int most)
+    {
+        var l = all.Where(q => q.P.Is && (q.P.Name == him.P.Name || him.Mask != 0 && (q.Mask & him.Mask) != 0)).OrderByDescending(q => q.Now.Known ? q.Now.Value : -1).ThenByDescending(q => q.May.Known ? q.May.Value : -1).ToList(); foreach (var q in l) q.Him = q.P.Name == him.P.Name;
+        var o = l.Take(most).ToList(); if (most > 0 && !o.Any(q => q.Him) && l.Find(q => q.Him) is { } he) o[^1] = he; return o;
+    }
+    // Those read once more take the place of the ones shown when all have a name; a word not said yet is the one from before. moods: whether FM shows how they take it
+    internal static List<Sat> Take(List<Sat> shown, List<Sat> read, bool moods)
+    {
+        if (read.Count == 0 || shown.Count > 0 && read.Any(q => !q.P.Is)) return shown;
+        foreach (var q in read)
+        {
+            if (shown.Find(s => s.P.Name == q.P.Name) is { } was && was != q) { if (q.Mood == "") { q.Mood = was.Mood; q.Level = was.Level; } if (q.Standing == "") q.Standing = was.Standing; if (q.Sort == "") q.Sort = was.Sort; if (q.Plays == "") q.Plays = was.Plays; if (q.Nature == "") q.Nature = was.Nature; if (double.IsNaN(q.Glad)) q.Glad = was.Glad; }
+            if (!moods) { q.Mood = ""; q.Level = -1; }
+        }
+        return read.Where(q => q.P.Is).ToList();
+    }
+    // The latest season first, those alone that have a year
+    internal static List<MeetSeason> Latest(List<MeetSeason> l) => l.All(y => y.Year == "") ? l : l.OrderByDescending(y => { var m = System.Text.RegularExpressions.Regex.Match(y.Year, @"\d{2,4}"); return m.Success ? int.Parse(m.Value, Inv) % 100 + (m.Value.Length == 4 ? int.Parse(m.Value, Inv) / 100 * 100 : 2000) : 0; }).ToList();
+    // A sum of money as FM says it, else in short from its figure; like: another sum of FM's, for the sign
+    internal static string Fee(string said, double n, string like)
+    {
+        if (said.Any(char.IsDigit) && said.Any(c => !char.IsDigit(c) && c is not ('.' or ',' or ' '))) return said; if (!(n > 0)) return ""; string sign = like.Length > 0 && !char.IsLetterOrDigit(like[0]) ? like[..1] : "";
+        return sign + (n >= 1e6 ? (n / 1e6).ToString(n >= 1e7 ? "0.#" : "0.##", Inv) + "M" : n >= 1e3 ? (n / 1e3).ToString("0.#", Inv) + "K" : n.ToString("0", Inv));
+    }
+    // Goalkeepers first, then up the field; who has no position (staff, an agent) last
+    internal static List<Sat> Up(IEnumerable<Sat> l) => l.OrderBy(q => Posn.First(q.Plays) is > 0 and var m ? m & -m : int.MaxValue).ToList();
+}
+
+internal static partial class MatchGrid
+{
+    internal const float MeetW = 1080, MeetH = 670; private const float KeptAct = ActH + 4;
+
+    internal static Bx Meeting(MeetFacts r, float w, float h, bool still = false)
+    {
+        var f = r.Day; var page = new Bx { W = w, H = h, Kids = new() }; var t = Three(true, w); bool all = w >= LeastW, team = r.Kind == MeetKind.Team; var m = Cell(t with { Col = t.Mw }, t.Mx, h, 0, 0, 1, 5); var took = team && !f.Done ? Reactions(r) : new DayFacts(); bool moved = took.Us.Eleven.Count > 0;
+        f.Kept = f.Done ? 0 : (f.More.Count > 0 || team ? KeptAct : 0) + (moved ? TookH + 14 : 0); bool sums = f.Done && r.Ended.Count > 0;
+        Panel(page, "ground", m.X, m.Y, m.W, m.H, sums ? "Meeting summary" : "Conversation", r.Room.Mood == "" ? null : "Atmosphere: " + r.Room.Mood); if (f.More.Count > 0) Action(page, f, m.X + m.W - 1 - In, m.Y + m.H - 1 - 14 - ActH);
+        Asked(page, f, m.X + 1, m.Y + 1, m.W - 2, m.H - 2); if (sums) Outcome(page, r, m.X + 1 + In, m.Y + 1 + HeadH + WhoH + 48, m.W - 2 - 2 * In, m.H - HeadH - WhoH - 48 - 14 - (f.More.Count > 0 ? KeptAct : 0));
+        if (moved) Taken(page, took, m.X + 1 + In, m.Y + m.H - 14 - KeptAct - 10 - TookH, m.W - 2 - 2 * In);
+        void Put(float from, int col, int row, int cols, int rows, Action<Bx, MeetFacts, float, float, float, float> draw) { var (x, y, a, b) = Cell(t, from, h, col, row, cols, rows); draw(page, r, x, y, a, b); }
+        if (team)
+        {
+            if (all) { Put(t.Fx, 0, 0, 1, 4, (p, q, x, y, a, b) => League(p, q.Room, x, y, a, b)); bool played = f.Last.Count > 0; if (played) Put(t.Fx, 1, 0, 1, 2, (p, _, x, y, a, b) => Lately(p, f, x, y, a, b)); Put(t.Fx, 1, played ? 2 : 0, 1, played ? 2 : 4, (p, q, x, y, a, b) => Coming(p, q.Room, x, y, a, b)); Put(t.Fx, 0, 4, 2, 1, Heard); }
+            Put(t.Px, 0, 0, 2, all ? 5 : 4, Around); if (!all) Put(t.Px, 0, 4, 2, 1, Heard);
+        }
+        else
+        {
+            Put(t.Px, 0, 0, 2, 1, Around); Put(t.Px, 0, 1, 2, all ? 2 : 1, Heard);
+            if (all) { Put(t.Fx, 0, 0, 1, 2, Profile); Put(t.Fx, 1, 0, 1, 2, Deal); Put(t.Fx, 0, 2, 2, 1, Seasons); Put(t.Fx, 0, 3, 2, 2, Feels); Put(t.Px, 0, 3, 2, 2, Rivals); }
+            else { Put(t.Px, 0, 2, 1, 2, Profile); Put(t.Px, 1, 2, 1, 2, Deal); Put(t.Px, 0, 4, 2, 1, Feels); }
+        }
+        foreach (var k in page.Kids) k.Fade = !still && k.Key != "ground"; if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
+    }
+    // FM's words for those who have shown something, for the bar under the answers
+    private static DayFacts Reactions(MeetFacts r) { var f = new DayFacts(); foreach (var q in r.In.Where(q => q.Mood != "")) f.Us.Eleven.Add(new DayMan { P = q.P, Took = q.Mood, TookLevel = q.Level, Doubts = MeetRule.Tone(q.Mood, q.Level) == -2 }); return f; }
+    // Your club and what kind of talk it is, before FM's own line about it
+    internal static Bx MeetBar(string club, string title)
+    {
+        float cw = club == "" ? 0 : Room(club, 17), at = club == "" ? 0 : cw + 28, tw = HomePlan.Slim(title, 24) + 6; var b = new Bx { W = at + tw + 18, H = 30, Kids = new() };
+        if (club != "") { T(b, 0, 15 - 17 * 0.7f, cw, club, 17, Soft).Key = "club"; b.Add(new Bx { Key = "line", X = cw + 12, Y = 1, W = 1, H = 28, Fill = Olr.Edge }); }
+        HomePlan.Big(b, at, 1, tw, title, 24, White, -1); return b;
+    }
+
+    // ---- the panels -----------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static void Said(Bx q, List<(string What, string Said, DealRule.Stars Stars)> l, float top, float w, float room, float most = 38)
+    {
+        float rh = Math.Min(most, room / Math.Max(1, l.Count));
+        for (int i = 0; i < l.Count; i++)
+        {
+            var (what, said, stars) = l[i]; var k = q.Add(new Bx { Y = top + i * rh, W = w, H = rh }); if (i > 0) Hr(k, 12, 0, w - 24); float ww = Room(what, Body); T(k, 12, rh / 2 - 9.5f, ww, what, Body, Soft);
+            if (stars.Known) k.Add(new Bx { X = w - 12 - 72, Y = rh / 2 - 8, W = 72, H = 16, Stars = stars }); else ReportPlan.Fit(k, 12 + ww + 8, rh / 2 - 9.5f, w - 32 - ww, said, Body, White, false, 1);
+        }
+    }
+    private static void Profile(Bx page, MeetFacts r, float x, float y, float a, float b) => Said(Panel(page, "profile", x, y, a, b, "Player profile"), MeetRule.Profile(r.Man), HeadH + 2, a - 2, b - 2 - HeadH - 6);
+    private static void Deal(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        var m = r.Man; var q = Panel(page, "deal", x, y, a, b, "Contract"); float w = a - 2, top = HeadH + 2, gone = MeetRule.Gone(m.From, m.Until, r.Today);
+        if (m.Until.Year > 0) { T(q, 12, HeadH + 10, 110, MeetRule.Date(m.From), Body, Soft); T(q, w - 122, HeadH + 10, 110, MeetRule.Date(m.Until), Body, White, false, 1); top = HeadH + 34; }
+        if (!float.IsNaN(gone)) { q.Add(new Bx { X = 12, Y = HeadH + 36, W = w - 24, H = 6, Fill = Olr.Rule, Round = 3 }); q.Add(new Bx { X = 12, Y = HeadH + 36, W = (w - 24) * gone, H = 6, Fill = BlueRim, Round = 3 }); top = HeadH + 52; }
+        Said(q, MeetRule.Deal(m), top, w, b - 2 - top - 4);
+    }
+    // Who is there and how each takes it
+    private static void Around(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        bool team = r.Kind == MeetKind.Team; var t = Panel(page, "around", x, y, a, b, "In the meeting", team && r.In.Count > 0 ? $"{r.In.Count} players" : null); if (r.In.Count == 0) return;
+        float w = a - 2, top = HeadH + 24, ih = b - 2 - top - 4, rh = Math.Min(46, ih / r.In.Count), nx = team ? 112 : 58, px = w * 0.5f, from = top; var into = t;
+        T(t, nx, HeadH + 4, 150, team ? "Player" : "Name", 12.5f, Grey); T(t, px, HeadH + 4, 150, team ? "Playing time" : "Personality", 12.5f, Grey); T(t, w - 212, HeadH + 4, 200, "Body language", 12.5f, Grey, false, 1);
+        if (rh < 26) { rh = 34; into = t.Add(new Bx { Y = top, W = w, H = ih, Scrolls = true, Sig = "around" }); from = 0; }
+        for (int i = 0; i < r.In.Count; i++)
+        {
+            var q = r.In[i]; var k = into.Add(new Bx { Y = from + i * rh, W = w, H = rh, Fill = Olr.Picked, FillA = q.Speaks ? 1 : 0 }); float mid = rh / 2, d = Math.Min(34, rh - 6); if (i > 0) Hr(k, 12, 0, w - 24); if (q.Speaks) k.Add(new Bx { W = 3, H = rh, Fill = Olr.Accent });
+            if (team && q.Plays != "" && Posn.Of(Posn.First(q.Plays)) is { } spot) { var s = k.Add(new Bx { X = 14, Y = mid - 10, W = 52, H = 20, Fill = spot.Ink, Round = 4 }); float z = 12.5f; while (z > 9 && Room(q.Plays, z) > 48) z -= 0.5f; string plays = Room(q.Plays, z) > 50 ? spot.Pill : q.Plays; T(s, 0, 10 - z * 0.7f, 52, plays, z, White, false, 0); }
+            string under = q.Standing != "" ? q.Standing : q.Sort; bool two = under != "" && rh > 34; Portrait(k, team ? 72 : 14, mid, d, q.P); ReportPlan.Fit(k, nx, two ? mid - 17 : mid - 10, px - nx - 8, q.P.Name, 14, q.Speaks ? White : Ink); if (two) ReportPlan.Fit(k, nx, mid + 1, px - nx - 8, under, 12, q.Speaks ? Soft : Grey);
+            if (!team) ReportPlan.Fit(k, px, mid - 9.5f, w - px - 190, q.Nature, Body, Soft); else if (DayRule.Mood(q.Glad) is { Length: > 0 } glad) { k.Add(new Bx { X = px, Y = mid - 3.5f, W = 7, H = 7, Round = 3.5f, Fill = DayRule.MoodInk(q.Glad) }); T(k, px + 13, mid - 9, 120, glad, 13, Soft); }
+            Mooded(k, "w" + i, w - 12 - 150, mid, q.Mood, MeetRule.Tone(q.Mood, q.Level), true, 150, 13, lit: q.Speaks);
+        }
+    }
+    private static void Heard(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        var t = Panel(page, "heard", x, y, a, b, "Conversation so far", r.Past.Count > 1 ? "Latest first" : null); if (r.Past.Count == 0) { if (r.Day.Settled) Nothing(t, a, b, "Nothing said yet"); return; }
+        var into = t.Add(new Bx { Y = HeadH, W = a - 2, H = b - 2 - HeadH - 6, Scrolls = true, Sig = "heard" }); float at = 0, room = a - 2 - 58 - 26;
+        foreach (var (by, said, mine) in r.Past.AsEnumerable().Reverse())
+        {
+            float sh = ReportPlan.High(ReportPlan.Lines(said, 14, room * 1.03f), 14), rh = 8 + 18 + sh + 8; var k = into.Add(new Bx { Y = at, W = a - 2, H = rh }); if (at > 0) Hr(k, 12, 0, a - 26); Portrait(k, 14, 9 + 15, 30, by);
+            T(k, 58, 8, room, mine ? "You" : by.Name, 12.5f, mine ? BlueRim : Grey); k.Add(new Bx { X = 58, Y = 26, W = room, H = sh, Text = said, Size = 14, Wrap = true, Ink = White }); at += rh;
+        }
+    }
+    private static void Seasons(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        var t = Panel(page, "years", x, y, a, b, "League stats"); var l = r.Man.Years; float w = a - 2, top = HeadH + 24, ih = b - 2 - top - 4; int n = Math.Min(l.Count, Math.Max(1, (int)(ih / 20))); if (n == 0) { if (r.Day.Settled) Nothing(t, a, b, "No league matches yet"); return; }
+        float rh = Math.Min(36, ih / n); string[] heads = { "Season", "Club", "Appearances", "Goals", "Assists", "Rating" }; float[] at = { 12, 100, w - 330, w - 215, w - 135, w - 65 };
+        void Row(Bx k, float mid, int j, string s, float z, uint c) { if (j == 1) ReportPlan.Fit(k, at[j], mid, at[2] - at[1] - 50, s, z, c); else T(k, j < 2 ? at[j] : at[j] - 15, mid, j < 2 ? 84 : 80, s, z, c, false, (sbyte)(j < 2 ? -1 : 0)); }
+        for (int j = 0; j < 6; j++) Row(t, HeadH + 4, j, heads[j], 12.5f, Grey);
+        for (int i = 0; i < n; i++) { var s = l[i]; var k = t.Add(new Bx { Y = top + i * rh, W = w, H = rh }); if (i > 0) Hr(k, 12, 0, w - 24); string[] all = { s.Year, s.Club, s.Games, s.Goals, s.Assists, s.Rating }; for (int j = 0; j < 6; j++) Row(k, rh / 2 - 9.5f, j, all[j], Body, j < 2 ? Soft : White); }
+    }
+    // What he is pleased with and what not, beside each other
+    private static void Feels(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        var m = r.Man; var t = Panel(page, "feels", x, y, a, b, "Happiness"); string vow = MeetRule.Promised(m); float w = a - 2, half = w / 2, foot = vow == "" ? 0 : 34, top = HeadH + 28, room = b - 2 - top - foot; if (m.Felt || m.Pleased.Count + m.Worried.Count > 0)
+        {
+            t.Add(new Bx { X = half, Y = HeadH + 8, W = 1, H = b - 2 - HeadH - foot - 14, Fill = Rule }); T(t, 12, HeadH + 6, half - 24, "Pleased with", 12.5f, Grey); T(t, half + 12, HeadH + 6, half - 24, "Concerned about", 12.5f, Grey);
+            Reasons(t, "pleased", m.Pleased, 0, top, half, room, Olr.Good); Reasons(t, "worried", m.Worried, half, top, half, room, Olr.Bad);
+        }
+        if (vow != "") { Hr(t, 12, b - 2 - foot, w - 24); T(t, 12, b - 2 - foot / 2 - 9.5f, 100, "Promises", Body, Soft); ReportPlan.Fit(t, 112, b - 2 - foot / 2 - 9.5f, w - 124, vow, Body, White, false, 1); }
+    }
+    // The same in a narrow window: one under the other
+    private static void Mind(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        var m = r.Man; var t = Panel(page, "feels", x, y, a, b, "Happiness"); if (!m.Felt && m.Pleased.Count + m.Worried.Count == 0) return; const float hh = 24, rh = 25; float w = a - 2, ih = b - 2 - HeadH - 6, at = 0; var parts = new[] { ("Concerned about", m.Worried, Olr.Bad), ("Pleased with", m.Pleased, Olr.Good) }.Select(p => (Head: p.Item1, L: p.Item2.Where(q => q.Is).ToList(), Ink: p.Item3)).ToList();
+        var into = t.Add(new Bx { Y = HeadH + 2, W = w, H = ih, Scrolls = parts.Sum(p => hh + Math.Max(1, p.L.Count) * rh + 6) > ih, Sig = "mind" });
+        foreach (var (head, l, ink) in parts) { T(into, 12, at + 4, w - 24, head, 12.5f, Grey); at += hh; float room = Math.Max(1, l.Count) * rh; Reasons(into, head, l, 0, at, w - 12, room, ink); at += room + 6; }
+    }
+    private static void Reasons(Bx t, string key, List<Named> all, float x, float y, float w, float room, uint ink)
+    {
+        var l = all.Where(q => q.Is).ToList(); if (l.Count == 0) { T(t, x + 12, y + 6, w - 24, "None", Body, Soft); return; } float rh = Math.Min(38, room / l.Count); var into = t; float at = y; if (rh < 23) { rh = 26; into = t.Add(new Bx { X = x, Y = y, W = w, H = room, Scrolls = true, Sig = key }); at = 0; x = 0; }
+        for (int i = 0; i < l.Count; i++) { var k = into.Add(new Bx { X = x, Y = at + i * rh, W = w, H = rh }); if (i > 0) Hr(k, 12, 0, w - 24); k.Add(new Bx { X = 12, Y = rh / 2 - 8, W = 4, H = 16, Fill = ink, Round = 2 }); ReportPlan.Fit(k, 24, rh / 2 - 9.5f, w - 36, l[i].Name, Body, White); }
+    }
+    private static void Rivals(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        float w = a - 2, top = HeadH + 24, ih = b - 2 - top - 4; var l = MeetRule.Rivals(r.Squad, r.Man, (int)(ih / 34)); var t = Panel(page, "rivals", x, y, a, b, "In your squad", l.Count == 0 ? null : r.Man.Plays); if (l.Count == 0) return; float rh = Math.Min(42, ih / l.Count), c1 = w - 290, c2 = w - 195, c3 = w - 112;
+        T(t, 14, HeadH + 4, 150, "Player", 12.5f, Grey); T(t, c1, HeadH + 4, 80, "Current", 12.5f, Grey); T(t, c2, HeadH + 4, 80, "Potential", 12.5f, Grey); T(t, c3, HeadH + 4, 100, "Contract until", 12.5f, Grey, false, 1);
+        for (int i = 0; i < l.Count; i++)
+        {
+            var q = l[i]; var k = t.Add(new Bx { Y = top + i * rh, W = w, H = rh, Fill = Olr.Picked, FillA = q.Him ? 1 : 0 }); if (i > 0) Hr(k, 12, 0, w - 24); if (q.Him) k.Add(new Bx { W = 3, H = rh, Fill = Olr.Accent }); ReportPlan.Fit(k, 14, rh / 2 - 9.5f, c1 - 24, q.P.Name, 14, q.Him ? White : Ink);
+            if (q.Now.Known) k.Add(new Bx { X = c1, Y = rh / 2 - 8, W = 72, H = 16, Stars = q.Now }); if (q.May.Known) k.Add(new Bx { X = c2, Y = rh / 2 - 8, W = 72, H = 16, Stars = q.May }); T(k, c3, rh / 2 - 9.5f, 100, q.Until, Body, Soft, false, 1);
+        }
+    }
+    // After it: what came of it, one part under the other
+    private static void Outcome(Bx page, MeetFacts r, float x, float y, float w, float h)
+    {
+        const float head = 38, gap = 6; float High(string s, float a) => Math.Max(38, ReportPlan.High(ReportPlan.Lines(s, 14.5f, a), 14.5f) + 16); float Beside(string s) => s == "" ? 28 : Math.Min(260, Room(s, Body)) + 44; float all = r.Ended.Sum(e => head + 10 + e.L.Sum(q => High(q.Said, w - Beside(q.Right)) + gap));
+        var t = page.Add(new Bx { Key = "outcome", X = x, Y = y, W = w, H = Math.Min(h, all), Scrolls = all > h, Sig = "outcome" }); float at = 0, iw = all > h ? w - 14 : w;
+        foreach (var (title, l) in r.Ended)
+        {
+            Hr(t, 0, at, iw); var part = t.Add(new Bx { Y = at, W = iw, H = head }); Head(part, 8, iw + 24, title); part.Kids[0].X = 0; at += head;
+            foreach (var (said, right) in l) { float sh = High(said, iw - Beside(right)); var k = t.Add(new Bx { Y = at, W = iw, H = sh, Fill = Laid, FillA = 0.75f, Edge = Rim, Round = 6 }); k.Add(new Bx { X = 14, Y = 8, W = iw - Beside(right), H = sh - 16, Text = said, Size = 14.5f, Ink = Ink, Wrap = true, Mid = true }); if (right != "") ReportPlan.Fit(k, iw - Beside(right) + 24, sh / 2 - 10.5f, Beside(right) - 40, right, Body, Soft, false, 1); at += sh + gap; } at += 10;
+        }
+    }
+
+    // ---- the window of an agent, or of a short talk ----------------------------------------------------------------------------------------------------------------------
+
+    internal static Bx MeetWindow(MeetFacts r, bool still = false)
+    {
+        var f = r.Day; var m = r.Man; bool agent = r.Kind == MeetKind.Agent; string title = agent ? "Agent" : "Player"; var page = new Bx { W = MeetW, H = MeetH, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = 10, Kids = new() };
+        const float top = 48, rw = 366, past = 190; float w = MeetW - 2, h = MeetH - 2, lw = w - 3 * 10 - rw, bh = h - top - 10, lh = r.Past.Count > 0 ? bh - past - 10 : bh, rx = 10 + lw + 10; f.Kept = f.More.Count > 0 ? KeptAct : 0;
+        float hw = HomePlan.Slim(title, 22) + 6; var head = page.Add(new Bx { Key = "title", W = w - 50, H = top, Kids = new() }); HomePlan.Big(head, 16, 11, hw, title, 22, White, -1); ReportPlan.Fit(head, 16 + hw + 6, 15, w - hw - 90, m.P.Name, 14, Soft);
+        var x = page.Add(new Bx { Key = "close", X = w - 10 - 30, Y = 9, W = 30, H = 30, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, Hot = Olr.Rule }); x.Add(new Bx { W = 28, H = 28, Draw = p => { p.Path(new[] { 9f, 9f, 19f, 19f }, White, 1, 1.8f); p.Path(new[] { 19f, 9f, 9f, 19f }, White, 1, 1.8f); } });
+        Panel(page, "ground", 10, top, lw, lh, "Conversation"); Asked(page, f, 11, top + 1, lw - 2, lh - 2); if (f.More.Count > 0) Action(page, f, 10 + lw - 1 - In, top + lh - 1 - 14 - ActH);
+        if (f.Done && r.Sum != "") page.Add(new Bx { Key = "sum", X = 11 + In, Y = top + 1 + HeadH + WhoH + 42, W = lw - 2 - 2 * In, H = 120, Text = r.Sum, Size = 15.5f, Ink = White, Wrap = true });
+        if (f.Asker.Is) { float fx = Math.Max(10 + In + 92 + Math.Max(Room(f.Asker.Name, 17), Room(f.Paper, 14)) + (f.AskerSaid == "" ? 24 : 70 + Room(f.AskerSaid, 13)), 10 + lw - In - 300), fw = 10 + lw - In - fx; int i = 0; var facts = new Bx { X = fx, Y = top + HeadH + 28, W = fw, H = 54, Kids = new() }; foreach (var (what, said) in new[] { ("Influence", r.Sort), ("Relationship", r.Bond) }.Where(q => agent && q.Item2 != "" && fw > 200)) { float at = 2 + i++ * 25; T(facts, 0, at, 90, what, Body, Soft); ReportPlan.Fit(facts, 94, at, fw - 94, said, Body, White, false, 1); } if (i > 0 && page.Kids.Find(k => k.Key == "asker") is { } who) { facts.X -= who.X; facts.Y -= who.Y; who.Kids.Add(facts); } }
+        if (r.Past.Count > 0) Heard(page, r, 10, top + lh + 10, lw, past);
+        const float ph = 362; var t = Panel(page, "man", rx, top, rw, ph, agent ? "Player" : "Player profile"); if (m.P.Is) { Portrait(t, 14, HeadH + 42, 60, m.P); ReportPlan.Fit(t, 88, HeadH + 21, rw - 104, m.P.Name, 17, White); ReportPlan.Fit(t, 88, HeadH + 46, rw - 104, string.Join("  \u00b7  ", new[] { m.Plays, double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv), m.Nation }.Where(s => s != "")), Body, Soft); }
+        var l = MeetRule.Brief(m, !agent, f.Settled); Hr(t, 12, HeadH + 84, rw - 26); Said(t, l, HeadH + 86, rw - 2, 150, 34); if (agent && m.Report != "") { Hr(t, 12, HeadH + 238, rw - 26); T(t, 12, HeadH + 246, 200, "Scouting report", 12.5f, Grey); t.Add(new Bx { X = 12, Y = HeadH + 265, W = rw - 26, H = 60, Text = m.Report, Size = ReportPlan.Lines(m.Report, 13, rw - 26) > 3 ? 11.5f : 13, Wrap = true, Ink = Ink }); }
+        float dy = top + ph + 10, dh = bh - ph - 10; if (agent) Demands(page, r, rx, dy, rw, dh); else Mind(page, r, rx, dy, rw, dh);
+        foreach (var k in page.Kids) k.Fade = !still && k.Key is not ("ground" or "close" or "title"); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, MeetW, MeetH, default, (10, top, lw, lh))); return page;
+    }
+    private static void Demands(Bx page, MeetFacts r, float x, float y, float a, float b)
+    {
+        var l = r.Wants.Where(q => q.Is).ToList(); var t = Panel(page, "wants", x, y, a, b, "Player demands", l.Count > 0 ? l.Count.ToString(Inv) : null); if (l.Count == 0) { if (r.Wanted || r.Day.Settled) Nothing(t, a, b, "No demands are currently available"); return; }
+        float w = a - 2, ih = b - 2 - HeadH - 6; float High(string s) => ReportPlan.High(ReportPlan.Lines(s, Body, w - 38), Body) + 12; float all = l.Sum(q => High(q.Name)), air = Math.Clamp((ih - all) / l.Count, 0, 8), at = 0; var into = t.Add(new Bx { Y = HeadH + 2, W = w, H = ih, Scrolls = all > ih, Sig = "wants" });
+        foreach (var q in l) { float rh = High(q.Name) + air; if (at > 0) Hr(into, 12, at, w - 24); into.Add(new Bx { X = 12, Y = at, W = w - 26, H = rh, Text = q.Name, Size = Body, Wrap = true, Mid = true, Ink = White }); at += rh; }
+    }
+}

@@ -42,12 +42,12 @@ internal static partial class MatchDay
         if (p.Fm.Count == 0) return;
         p.Bar = bar; var b = p.Bared = new BarRead { Row = row };
         for (int i = 0; i < bar.hierarchy.childCount; i++) if (bar.hierarchy[i] is { } k && k.Q("RightAlignedContainer", (string)null) == null) b.Gone.Add(k);
-        var said = row.Q("PressInfo", (string)null); if (said?.Q("BottomFrame", (string)null) is { } under) b.Gone.Add(under);
+        string info = p.Meet != null ? "MeetingInfo" : "PressInfo"; var said = row.Q(info, (string)null); if (said?.Q("BottomFrame", (string)null) is { } under) b.Gone.Add(under);
         // the mood stands between the title and what is at the right
-        int at = row.hierarchy.IndexOf(right); if (at > 0 && row.hierarchy[at - 1] is { } mood && mood.Q("PressInfo", (string)null) == null) b.Faint.Add(mood); if (right.Q("IsPressConference", (string)null) is { } count) b.Faint.Add(count);
-        b.At = -1; for (int i = 0; said != null && i < row.hierarchy.childCount; i++) if (row.hierarchy[i].Q("PressInfo", (string)null) != null) b.At = i;
+        int at = row.hierarchy.IndexOf(right); if (at > 0 && row.hierarchy[at - 1] is { } mood && mood.Q(info, (string)null) == null) b.Faint.Add(mood); if (right.Q("IsPressConference", (string)null) is { } count) b.Faint.Add(count);
+        b.At = -1; for (int i = 0; said != null && i < row.hierarchy.childCount; i++) if (row.hierarchy[i].Q(info, (string)null) != null) b.At = i;
         foreach (var e in b.Gone) e.style.display = DisplayStyle.None; foreach (var e in b.Faint) e.style.visibility = Visibility.Hidden;
-        Note($"Press Conference: FM's {p.Panel.name}: {p.Fm.Count} parts under its bar, {b.Gone.Count} and {b.Faint.Count} of the bar put away, title {(b.At < 0 ? "not found" : "found")}");
+        Note($"{Name(p)}: FM's {p.Panel.name}: {p.Fm.Count} parts under its bar, {b.Gone.Count} and {b.Faint.Count} of the bar put away, title {(b.At < 0 ? "not found" : "found")}");
     }
     private static void Barred(Page p)
     {
@@ -63,7 +63,7 @@ internal static partial class MatchDay
         if (b.View == null)
         {
             string name = _r is { Room: { } q } ? q.Day.Us.H.Team.Name : ""; if (name == "") return;
-            var t = MatchGrid.PressBar(name); b.Host = new VisualElement { name = "olr-press-club", pickingMode = PickingMode.Ignore }; var s = b.Host.style; s.width = t.W * p.K; s.height = t.H * p.K; s.flexShrink = 0; s.alignSelf = Align.Center; s.marginLeft = 12 * p.K;
+            var t = p.Meet is { } kind ? MatchGrid.MeetBar(name, Titled(kind)) : MatchGrid.PressBar(name); b.Host = new VisualElement { name = "olr-press-club", pickingMode = PickingMode.Ignore }; var s = b.Host.style; s.width = t.W * p.K; s.height = t.H * p.K; s.flexShrink = 0; s.alignSelf = Align.Center; s.marginLeft = 12 * p.K;
             b.View = new ClubView("olr-press-club-view", Part, _ => { }) { Zoom = p.K }; b.Host.Add(b.View.Root); ClubStage.Dress(b.Host); b.Row.hierarchy.Insert(b.At, b.Host); b.View.Show(t.Zoom(p.K));
         }
         if (!b.Drawn) b.Drawn = b.View.Pump(1);
@@ -71,7 +71,7 @@ internal static partial class MatchDay
 
     // ---- what FM is asked ----------------------------------------------------------------------------------------------------------------------------------------
 
-    private static Reading Roomed(float now)
+    private static Reading Roomed(float now, bool league = true, bool career = true)
     {
         Fm.Release(Hold);
         var r = new Reading { From = now, Ours = ClubOurs.Team, After = true, Sides = true, Early = false }; var a = r.A; var f = r.F; var o = r.Around; var you = ClubOurs.Human; var t = r.Ours;
@@ -79,7 +79,11 @@ internal static partial class MatchDay
         a.At = r.Side[0].At = r.Side[1].At = ClubAsk.PlaceOf(ClubOurs.Club, t, null, true, null, ("teamrequestingreport", t), ("previousamount", V(8)), ("futureamount", V(16)), ("number", V(10)));
         if (you != null)
         {
-            a.Named(you, "", r.Room.Boss, 0, false); a.Num(you, "Age", n => o.Years = n, false); a.Ask(you, "DateOfBirth", v => o.Born = ManagerPlan.Date(TransferPlan.DateOf(ClubAsk.Str(v))), false);
+            a.Named(you, "", r.Room.Boss, 0, false);
+        }
+        if (you != null && career)
+        {
+            a.Num(you, "Age", n => o.Years = n, false); a.Ask(you, "DateOfBirth", v => o.Born = ManagerPlan.Date(TransferPlan.DateOf(ClubAsk.Str(v))), false);
             // a figure: FM's own pages have the word for it from a table
             a.Num(you, "NonPlayerDisplayableReputation", n => { if (StaffCardPlan.Standing(n) is > 0 and var id) o.Fame = Dump.Plain(Fm.Text(new SI.Translation.TranslationID { GameID = id }.GetTranslatedString() ?? "")); }, false);
             a.Text(you, "CoachingBadges.CoachingQualificationBadgeString", s => o.Badge = s, false); a.Num(you, "NumberOfClubsManaged", n => o.Clubs = n, false); a.Num(you, "NumberOfNationsManaged", n => o.Nations = n, false);
@@ -87,7 +91,7 @@ internal static partial class MatchDay
         }
         if (t == null) { r.Room.NoTable = true; return r; }
         a.Named(t, "", f.Home.H.Team, 0, false); a.Text(t, "ShortName", s => f.Home.H.Team.Brief = s, false);
-        a.Named(t, "DivisionOrNextDivisionIfNone", f.League, 2, false);
+        a.Named(t, "DivisionOrNextDivisionIfNone", f.League, 2, false); if (!league) return r;
         a.List(t, "FixtureList", rows => { o.Games.Clear(); foreach (var row in rows) o.Games.Add(HomeSite.Row(a, row)); }, most: 26);
         a.List(t, "Division.CurrentStage.LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(CompSite.Row(a, row)); }, most: 40);
         a.List(t, "Division.CurrentStage.LeagueTableColorGroups", rows =>

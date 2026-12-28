@@ -147,7 +147,7 @@ internal static partial class MatchGrid
     // another kind: first those who showed nothing (0.45.1: "14 Others" in green, thirteen of whom had shown nothing, stood outside its box)
     internal static List<(string Said, int N, int Tone)> Kinds(IReadOnlyList<DayMan> men, Func<string, int, float> least, float w, float gap, int most)
     {
-        var kinds = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: DayRule.Tone(g.Key, g.First().TookLevel, true))).GroupBy(g => g.Tone).OrderBy(k => k.Key > 0 ? 0 : k.Key == 0 ? 1 : k.Key == -2 ? 2 : 3)
+        var kinds = men.GroupBy(m => m.Took).Select(g => (Said: g.Key, N: g.Count(), Tone: g.First().Doubts ? -2 : DayRule.Tone(g.Key, g.First().TookLevel, true))).GroupBy(g => g.Tone).OrderBy(k => k.Key > 0 ? 0 : k.Key == 0 ? 1 : k.Key == -2 ? 2 : 3)
             .Select(k => (Tone: k.Key, All: k.OrderBy(g => g.Said.StartsWith("Fired", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenByDescending(g => g.N).ThenBy(g => g.Said.Length).ToList())).ToList();
         var kept = kinds.Select(k => k.All.Count).ToArray();
         List<(string Said, int N, int Tone)> Now() => kinds.SelectMany((k, i) => { var o = k.All.Take(kept[i]).ToList(); if (kept[i] < k.All.Count) o.Add((Rest(k.Tone, k.All, kept[i]), k.All.Skip(kept[i]).Sum(g => g.N), k.Tone)); return o; }).ToList();
@@ -180,15 +180,15 @@ internal static partial class MatchGrid
         if (f.Asker.Is || f.Of > 0)
         {
             var t = page.Add(new Bx { Key = "asker", X = x + In, Y = y + HeadH, W = iw, H = WhoH }); Hr(t, 0, 0, iw); float mid = WhoH / 2, nx = 76 + 16; HomePlan.Ringed(t, 0, mid - 38, 76, f.Asker, Olr.Rule, 1); float nw = Room(f.Asker.Name, 17); T(t, nx, mid - 24, nw, f.Asker.Name, 17, White); if (f.Paper != "") T(t, nx, mid + 2, 420, f.Paper, 14, Soft);
-            Mooded(t, "a", nx + nw + 8, mid - 12, f.AskerSaid, DayRule.Tone(f.AskerSaid, f.AskerLevel, false), false, 200);
+            Mooded(t, "a", nx + nw + 8, mid - 12, f.AskerSaid, f.Meets ? MeetRule.Tone(f.AskerSaid, f.AskerLevel) : DayRule.Tone(f.AskerSaid, f.AskerLevel, false), false, 200);
             if (f.Of > 0)
             {
                 int now = Math.Clamp(f.Asked, 1, f.Of); T(t, iw - 200, mid - 21, 200, $"Question {now} of {f.Of}", 13.5f, Soft, false, 1).Live = "of"; float bw = Math.Min(44, 200f / f.Of - 4); for (int i = 0; i < f.Of; i++) t.Add(new Bx { X = iw - (f.Of - i) * (bw + 4) + 4, Y = mid + 6, W = bw, H = 4, Fill = i + 1 < now || f.Done ? BlueRim : i + 1 == now ? Ink : Olr.Rule, Round = 2, Live = "q" + i });
             }
         }
-        float top = HeadH + WhoH, low = f.Room ? h - 14 - ActH - 4 : h - 14 - PastH + 8;        // (a press conference has all of the answers in a panel of their own)
+        float top = HeadH + WhoH, low = f.Meets ? h - 14 - f.Kept : f.Room ? h - 14 - ActH - 4 : h - 14 - PastH + 8;        // (a press conference has all of the answers in a panel of their own)
         if (ask) Questioned(page, f, x + In, y + top, iw, low - 8 - top);
-        else if (f.Done) T(page.Add(new Bx { Key = "asks", X = x + In, Y = y + top, W = iw, H = 60 }), 0, 6, iw, "No more questions", 17, Soft);
+        else if (f.Done) T(page.Add(new Bx { Key = "asks", X = x + In, Y = y + top, W = iw, H = f.Meets ? 34 : 60 }), 0, 6, iw, f.Meets ? "The meeting has ended" : "No more questions", 17, Soft);
         if (f.Past.Count > 0 && !f.Room)
         {
             // all of it on hover, where there is more than these two lines say
