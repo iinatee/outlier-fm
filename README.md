@@ -18,6 +18,8 @@ separate 16:9 build is being prepared ([docs/release-16x9.md](docs/release-16x9.
 | `variants.py` | The skin folder for each screen shape: 21:9 is `skin/outlier` exactly; 16:9 adds the files above and a few declared rule edits |
 | `engine.py` | The bundle patching engine: UnityPy fixes for saving FM's bundles, the template `Tree` helper, visual-function argument builders, the patch registry and runner, and a read/save/read check |
 | `patches.py`, `rework.py`, `menus.py`, `matchday.py`, `ultrawide_port.py`, `aspect169.py` | Outlier's layout patches (screens, card layouts, loading and processing screens, match day, the 16:9 table ranks) and the command line: `patch`, `check`, `list` |
+| `loader.py` | The installer's part for the plugin and BepInEx |
+| `tools/pack_release.py` | Makes the zip people download: installer, plugin, BepInEx, licences |
 | `installer.py` | The Windows installer: install or update, uninstall, `--selftest`, `--aspect 21:9` or `16:9` |
 | `plugin/` | The Outlier plugin (C#, BepInEx 6 IL2CPP) and its unit tests |
 | `tests/` | Installer tests on a fake FM folder, layout and skin lints for both screen shapes, byte checks for the argument builders |
@@ -30,18 +32,24 @@ The patching machinery comes from Nathan's own [ctrl27-ultrawide](https://github
 ## Install
 
 1. Close Football Manager 27.
-2. From the Releases page, run `outlier-installer.exe` and choose **Install or update**. It is built for 21:9 screens
-   (made and checked on 3440 × 1440).
-3. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom).
+2. Download the zip from the [Releases page](https://github.com/iinatee/outlier-fm/releases) and extract all of it into a
+   folder. It is built for 21:9 screens (made and checked on 3440 × 1440).
+3. Run `outlier-installer.exe` from that folder and choose **Install or update**. Windows may warn about an unknown
+   publisher, because the installer isn't signed.
+4. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom). The first start takes a few minutes and
+   needs the internet: BepInEx, the loader the plugin runs in, prepares itself for the game, once.
 
-**16:9 screens** (2560 × 1440 or 1920 × 1080: FM keeps the same layout at both): a separate build, released as
-`outlier-installer-16x9.exe` once it has been checked in game. Changing screens later? Run the other shape's installer:
+**16:9 screens** (2560 × 1440 or 1920 × 1080: FM keeps the same layout at both): a separate build, released
+once it has been checked in game. Changing screens later? Run the other shape's installer:
 it asks, then replaces the skin and the patched files with that shape's. Other shapes (16:10, 32:9) aren't built for.
 
 The installer:
 - copies the skin folder to `Documents\Sports Interactive\Football Manager 27\skins\outlier\`
 - backs up each interface file it patches, patches it for your screen's shape and puts the result in the game
 - turns off the load-time CRC check in `catalog.bin` for the files it replaced, and only those, so FM starts at full speed
+- puts the Outlier plugin into the game, with BepInEx 6.0.0-be.791 when the game doesn't have it yet. BepInEx that is
+  there already is used as it is; another version of it, or another add-on in its place, stops the install before anything
+  is written
 
 Backups and a record of every file it wrote, with SHA-256 hashes, go to `skins\outlier-backup\`.
 
@@ -53,7 +61,8 @@ version (or Outlier's earlier patch of it). If not, it says which file differs a
 made for: wait for the Outlier release for the new FM build and run that (Uninstall always works).
 
 **Uninstall:** run the installer and choose **Uninstall**. It puts back each original file it replaced, if the game hasn't
-replaced it since, and removes the skin's files (any file you added to the skin folder stays).
+replaced it since, and removes the skin's files (any file you added to the skin folder stays) and the plugin. BepInEx goes
+too if Outlier brought it and no other plugin uses it; your Outlier settings and bookmarks stay in `BepInEx\config`.
 
 Outlier patches **FM's untouched files**. If another add-on's patches are in the game, the installer says so and asks first.
 
@@ -62,7 +71,7 @@ Outlier patches **FM's untouched files**. If another add-on's patches are in the
 The Outlier plugin (`plugin/Outlier`, C# for BepInEx 6) draws the data views: Key Findings, the Data Hub pizzas and
 scatters, hover cards, squad data, the Fixture Schedule match-up and more (the Plugin table in
 [docs/CHANGES.md](docs/CHANGES.md)). It is built and checked against BepInEx 6.0.0-be.791 (Unity IL2CPP, win-x64) on
-FM 27.2.1. The installer doesn't install it, and releases don't include it yet.
+FM 27.2.1. The installer puts it in.
 
 To build it, copy `BepInEx\core\*.dll` and `BepInEx\interop\*.dll` from a game folder where BepInEx has run once into a
 folder of your own (FM's files are never committed here), then run
@@ -102,3 +111,4 @@ Checked on 12 Dec 2026 against FM27's style sheets and screen templates (after F
 ## Licence
 
 MIT. This repository contains only original files. It contains no Football Manager game files and no code from other skins.
+The download also holds BepInEx (LGPL-2.1), unchanged: see [licences](licences/README.txt).
