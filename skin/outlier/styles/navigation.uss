@@ -419,3 +419,99 @@
 .olr-rail-recent.olr-rail-recent:hover {
     background-color: var(--olr-hover-soft);
 }
+
+/* ---- the list as a strip of icons that opens over the page while the mouse is on it: how 16:9 starts, and either shape with "Side list: Collapsed" in
+   Preferences (RailFold.cs, which sets olr-rail-slim, olr-railed-slim and olr-rail-open). Everything in it is as wide as the open list whatever of it is
+   seen, so nothing moves when it opens. The page begins 7 under the strip of 44 and ends 6 past the screen, so its tiles stand 5 from the strip and 6 from
+   the edge: at 16:9 it is 1,649 wide, and FM's 20 columns need 1,648.6 (20 x 82.03 + 8); at 21:9 27 columns fit, as before there was a list. A wider
+   strip costs a column. The icon stands in the middle of the strip, the name begins just past its edge. */
+.olr-railed-slim .main-card-report-body.main-card-report-body.main-card-report-body,
+.olr-railed-slim .main-menu-layer-body.main-menu-layer-body.main-menu-layer-body {
+    left: 37px;
+    right: -6px;
+}
+
+.olr-rail-slim {
+    width: 44px;
+    overflow: hidden;
+}
+
+.olr-rail-open {
+    width: 196px;
+}
+
+.olr-rail-slim #MenuBarBindingExpect {
+    width: 195px;
+    flex-shrink: 0;
+}
+
+.olr-rail-slim .olr-nav-main {
+    padding-left: 10px;
+}
+
+.olr-rail-slim .olr-ico {
+    margin-right: 15px;
+}
+
+/* closed: of a group's name only a short line under the icons is left, and of the bookmarks one icon */
+.olr-rail-slim .olr-rail-title {
+    margin: 7px 162px 0 11px;
+    color: rgba(0, 0, 0, 0);
+}
+
+.olr-rail-open .olr-rail-title {
+    margin: 7px 16px 0 13px;
+    color: var(--olr-accent);
+}
+
+.olr-rail-slim .olr-rail-first .olr-rail-title {
+    margin-top: 0;
+}
+
+.olr-rail-slim .olr-rail-marks-head .olr-rail-title {
+    margin: 0;
+}
+
+.olr-rail-slim .olr-rail-marks,
+.olr-rail-slim #olr-rail-recent {
+    visibility: hidden;
+}
+
+.olr-rail-open .olr-rail-marks,
+.olr-rail-open #olr-rail-recent {
+    visibility: visible;
+}
+
+.olr-rail-slim .olr-rail-marks-head {
+    margin: 0 16px 0 13px;
+}
+
+.olr-rail-book {
+    display: none;
+    visibility: visible;
+    position: absolute;
+    left: 11px;
+    top: 0;
+    width: 22px;
+    height: 34px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+}
+
+.olr-rail-slim .olr-rail-book {
+    display: flex;
+}
+
+.olr-rail-open .olr-rail-book {
+    display: none;
+}
+
+.olr-rail-book-icon {
+    position: absolute;
+    left: 3px;
+    top: 13px;
+    width: 16px;
+    height: 16px;
+    background-image: url("assets/olr-nav-bookmarks.png");
+    -unity-background-image-tint-color: var(--olr-muted);
+}

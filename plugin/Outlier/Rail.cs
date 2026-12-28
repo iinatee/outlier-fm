@@ -206,7 +206,7 @@ internal static class Rail
         get
         {
             if (_rail?.panel == null || _holder?.panel == null) return default;
-            var all = _holder.worldBound; float left = RailFold.On ? all.x + RailFoldRule.Strip : Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
+            var all = _holder.worldBound; float left = RailFold.Slim ? all.x + RailFoldRule.Strip : Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
             return new Rect(left, top, all.xMax - left, all.yMax - top);
         }
     }
@@ -261,7 +261,7 @@ internal static class Rail
             if (!_on) return;
             float h = _holder == null ? 0f : _holder.layout.height - BarH;
             if (h > 200f && Math.Abs(h - _height) > 0.5f) { _height = h; _rail.style.height = h; }
-            Parts();
+            Parts(); RailFold.Look(now);
             TabLists.Look(Marks.Module, now);
             LoneTab(); BarTabs.Fit(); BarName.Look(_bar);
             if (RailFold.On) RailFold.Bar(PageName);
@@ -273,7 +273,7 @@ internal static class Rail
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
         BarTabs.Frame();
         if (_on) TabLists.Named(Marks.Module, now);
-        if (_on && RailFold.On) { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); RailFold.Tick(now, new Vector2(at.x, at.y)); }
+        if (_on && RailFold.Slim) { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); RailFold.Tick(now, new Vector2(at.x, at.y)); }
         if (_watchAt >= 0f) Watched(now);
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
