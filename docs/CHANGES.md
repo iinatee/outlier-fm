@@ -2,6 +2,24 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (NOT YET SEEN IN GAME)
+
+Found in the playtest of 0.48.2 on Manchester United's page: "Not for Sale156M" for In, "Not for Sale50.3M" for Out and "Not for S..." in place of all six fees.
+
+- **Cause:** the page takes the currency from the values of the key people. Their captain is "Not for Sale", and `ContractPlan.ParseMoney` gave everything in front of the first digit as the currency, which is the whole text where there is no digit.
+- `ParseMoney` names no currency where there is no amount. So the next key person with a value says it, else FM's own headings, else "£". Wages, contracts, finances and the transfer pages read money with the same function and can't take words for a currency either.
+- `Finance.ParseCash` was a copy of it with the same fault, and uses it now.
+- Way back: this commit alone. Tests: `ContractPlanTests.cs`.
+
+## 28 Dec 2026: 16:9: small cuts the run of 0.48.2 showed (NOT YET SEEN IN GAME)
+
+From `runs/2026-12-28-0482`. 16:9 only.
+
+- Player Database, every view: the longest values ("£219M - £268M") whole. The tag has 13 more inside: 4 at each side for 8, and 3 before the next column (`OwnColumns.cs`). A wider column would have cost most views one of their others.
+- Edit Search: "Is Between" whole, its box 150 wide as at 21:9; the row had 35 left.
+- Staff, a team's tab: "Make Board Request" and "Place Advert" at full height, under each other where the panel is too narrow for both. The panel has one row of the page more, Coach Assignments one less (two, as on Overview).
+- Staff, a team's tab, Coaching: names and jobs have more of the table ("Pascal De Maesschalck", "Head of Youth Development"), the nine figures less.
+
 ## 28 Dec 2026: New messages on Home: the message list itself goes to its newest (NOT YET SEEN IN GAME)
 
 In the run of 0.48.2 the page's name after a press conference was right, and so was Confirm in Preferences. The message list on Home was not: scrolled on Messages, it stood there after Continue, six new messages out of sight, and the log said nothing.

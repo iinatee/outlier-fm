@@ -95,7 +95,8 @@ internal static class ContractPlan
     // The year a season ends in for a date in it: from July on, the season that ends next year (contracts run to 30 June).
     internal static int SeasonEnd(int year, int month) => month >= 7 ? year + 1 : year;
 
-    // Money in FM's text: "£12.5K p/w" -> ("£", 12500, "p/w"); "(£1.2M)" -> ("£", -1.2e6, ""). Value NaN: none.
+    // Money in FM's text: "£12.5K p/w" -> ("£", 12500, "p/w"); "(£1.2M)" -> ("£", -1.2e6, ""). Value NaN: none, and then no currency
+    // either: what stands there are words ("Not for Sale").
     internal static (string Sym, double Value, string Unit) ParseMoney(string s)
     {
         if (string.IsNullOrWhiteSpace(s)) return (null, double.NaN, "");
@@ -107,8 +108,8 @@ internal static class ContractPlan
         string sym = i > 0 ? s.Substring(0, i).Trim() : null;
         int j = i;
         while (j < s.Length && (char.IsDigit(s[j]) || s[j] == ',' || s[j] == '.')) j++;
-        if (j == i) return (sym, double.NaN, "");
-        if (!double.TryParse(s.Substring(i, j - i).Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return (sym, double.NaN, "");
+        if (j == i) return (null, double.NaN, "");
+        if (!double.TryParse(s.Substring(i, j - i).Replace(",", ""), NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) return (null, double.NaN, "");
         string rest = s.Substring(j).Trim();
         string up = rest.ToUpperInvariant();
         int k = 0;

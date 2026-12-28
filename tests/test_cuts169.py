@@ -16,7 +16,7 @@ def _mine(): return [(n, f) for _, n, f in engine.PATCHES if f.__module__ == 'cu
 
 
 def test_only_the_squad_planner_at_21_9():
-    both = [n for n, _ in _mine() if not n.startswith('16:9: ')]; assert len(_mine()) == 9 and len(both) == 2 and all(n.startswith('Squad Planner: ') for n in both)
+    both = [n for n, _ in _mine() if not n.startswith('16:9: ')]; assert len(_mine()) == 10 and len(both) == 2 and all(n.startswith('Squad Planner: ') for n in both)
     for name, f in _mine():
         if name in both: continue
         assert isinstance(f(_Ctx('21:9', {})), engine.Unused), name
