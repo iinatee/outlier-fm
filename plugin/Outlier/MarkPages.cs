@@ -11,7 +11,7 @@ using UnityEngine.AddressableAssets;
 
 namespace Outlier;
 
-// 0.12: the page that is open, as a bookmark of his own, and such a page opened again (Marks.cs; Nathan, 23 Dec 03:32: "custom
+// 0.12: the page that is open, as a bookmark of his own, and such a page opened again (Marks.cs; the owner, 23 Dec 03:32: "custom
 // bookmarks, ie a specific screen in the game").
 //  * FM's Back button keeps every page that was open with what it was opened for (PanelHistoryManager), and opens one again with a
 //    fresh place that holds those under their names. The same is done here, with what can be kept: a club, player, competition and

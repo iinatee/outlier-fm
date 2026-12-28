@@ -14,7 +14,7 @@ namespace Outlier;
 public class Plugin : BasePlugin
 {
     public const string Guid = "fm.outlier";
-    public const string Version = "0.46.3";
+    public const string Version = "0.47.2";
 
     internal static ManualLogSource L;
 
@@ -26,7 +26,7 @@ public class Plugin : BasePlugin
         try { Launch.Begin(); } catch (Exception e) { Out.Line("launch: " + e.Message); }
         try { InstallCheck.Start(Application.dataPath); }
         catch (Exception e) { Out.Line("install: check not started: " + e.Message); }
-        // first, before FM builds any grid: saved match layouts would replace Outlier's (Nathan 14 Dec 20:26)
+        // first, before FM builds any grid: saved match layouts would replace Outlier's (owner 14 Dec 20:26)
         try { LayoutGuardFm.AtStart(); }
         catch (Exception e) { Out.Line("guard: could not run, saved match layouts left in place: " + e); }
         // 0.8.0 (WTS ideas 3 and 4): outlier.cfg's switches, and only on an FM version this build was made for
@@ -59,7 +59,7 @@ public class Plugin : BasePlugin
         catch (Exception e) { Out.Line("match install: " + e.Message); }
         try { MatchLoadFade.Install(h); }
         catch (Exception e) { Out.Line("mload: could not install: " + e); }
-        // HeatProbe (0.7.58) did its job in B54; team heat maps wait until after v1.0 (Nathan 14 Dec 20:26), so it no
+        // HeatProbe (0.7.58) did its job in B54; team heat maps wait until after v1.0 (owner 14 Dec 20:26), so it no
         // longer runs on the match screen.
         try { Projection.Install(h); }
         catch (Exception e) { Out.Line("projection: could not install: " + e); }

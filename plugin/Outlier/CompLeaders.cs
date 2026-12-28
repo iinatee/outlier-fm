@@ -10,14 +10,14 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.9 (WTS idea 19, Nathan 21 Dec 22:08 "All five, in the doc's order"; his 23:09 shot of Competitions > Eredivisie >
+// 0.10.9 (WTS idea 19, the owner 21 Dec 22:08 "All five, in the doc's order"; his 23:09 shot of Competitions > Eredivisie >
 // Overview at 21:9): under the league table on a competition's Overview the column stays empty, about 580 x 140 units
 // below the table's box. FM's own Player Stats beside it give totals (goals, assists, average rating, Player of the
 // Match, clean sheets); Outlier puts the league's per-90 leaders there: two tables side by side, with the ball (xG, xA,
 // key passes, progressive passes, dribbles) and without it (tackles, interceptions, possession won, pressures, headers
 // won), the leader and their figure a 90, among players with League.MinMinutes or more. Hover a row: the top five with
 // their teams. As many rows as the space holds (LeagueLeaders.RowsFit), none below two; no box, a light rule above
-// (Nathan 21 Dec: dividers without a tiled look). The figures are Outlier's league read (League.ByTeam), so it shows only
+// (owner 21 Dec: dividers without a tiled look). The figures are Outlier's league read (League.ByTeam), so it shows only
 // on the Overview of the league that read is of (the managed club's division); any other competition keeps FM's page.
 // The anchor is FM's #CompetitionResultsAndTableBlock in #LeagueTable of #ActiveNoParent (CompetitionSiteBlock: a
 // league with no parent league). A fault takes it away for the session. [Views] LeagueLeaders.
@@ -32,7 +32,7 @@ internal static class CompLeaders
     private const float FixedH = Rule + PadTop + CapH + CapGap + HeadH;
     private const float MinW = 480f, ColGap = 24f, MeasW = 88f, ValW = 40f, PerChar = 6.6f;
     private const int MaxRows = 5, MinRows = 2, TipTop = 5;
-    // 0.10.8 (Nathan 21 Dec 22:59, "the small player image shown on the player row"): picture and hover icon before the
+    // 0.10.8 (owner 21 Dec 22:59, "the small player image shown on the player row"): picture and hover icon before the
     // name; the tight size, as the rows are 20 high
     private const float Face = FaceSize.Tiny;
     private static readonly float Who = FaceSize.RowRoom(Face);
@@ -45,7 +45,7 @@ internal static class CompLeaders
     private static float _next, _since, _askedAt, _recheckAt;
     private static Rect _rect;
     private static string _builtSig;
-    // 0.10.13 (Nathan 21 Dec 23:56 on 0.10.12, "Nice, stuttery load"; his log: the block seen 0.27 s after the page
+    // 0.10.13 (owner 21 Dec 23:56 on 0.10.12, "Nice, stuttery load"; his log: the block seen 0.27 s after the page
     // opened, the panel made in one 4.1 ms frame 0.25 s later, then each leader's picture popping in on its own over the
     // next second): the ranking is made once a league read, a measure a frame, as soon as any competition block is seen
     // (so it is ready before FM names the competition); the panel's elements are made a few rows a frame within Idle's

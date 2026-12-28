@@ -28,7 +28,7 @@ def test_the_columns_fill_the_list():
     # with FM's scroll bar beside them, and the pop-up smaller than the smallest page it opens over
     room = ps.LIST - 2 - sum(c[1] for c in ps.COLUMNS)
     assert 8 <= room <= 24 and not any(c[2] for c in ps.COLUMNS)
-    assert ps.PAGE <= 1380 and ps.HIGH <= 800      # Nathan 25 Dec 2026 20:13 asked for one more column; the roles' pop-up is as wide
+    assert ps.PAGE <= 1380 and ps.HIGH <= 800      # The owner 25 Dec 2026 20:13 asked for one more column; the roles' pop-up is as wide
 
 
 def test_a_match_has_the_same_columns():

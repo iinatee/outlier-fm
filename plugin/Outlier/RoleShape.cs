@@ -4,10 +4,10 @@ using System.Linq;
 
 namespace Outlier;
 
-// A role's run in the user's own formation (Nathan 23 Dec 22:34, on 0.19.0: "Can the role shown contextualise itself for it's position in the
+// A role's run in the user's own formation (owner 23 Dec 22:34, on 0.19.0: "Can the role shown contextualise itself for it's position in the
 // shown formation"). FM records a role once, in a formation of its own. Here everybody starts where he stands in the tactic: the player
 // whose role it is, and the ten round him. What happens from there is FM's: his run, the way the team goes, and who has the ball when. A
-// team mate goes with the team and only partly his own way (Nathan 24 Dec 01:57, on 0.20.0: "the animations still need work": with all of
+// team mate goes with the team and only partly his own way (owner 24 Dec 01:57, on 0.20.0: "the animations still need work": with all of
 // a recorded man's movement the shape came apart, men ran into each other and under him, and the ball darted about between them). Pure: FM's positions and shares of the pitch in, shares of the pitch out
 // (x from the left, y from the opponents' goal line).
 internal static class RoleShape

@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.7.67 (Nathan 15 Dec 19:27, on "Replace FM's Defensive Actions bars and Set Piece pitch map with Outlier versions?":
+// 0.7.67 (owner 15 Dec 19:27, on "Replace FM's Defensive Actions bars and Set Piece pitch map with Outlier versions?":
 // "Yes, make Outlier versions"). The Data Hub's zone maps are drawn by Outlier, from FM's same data:
 // - on FM's flat pitch (ZoneMapTile: "Defensive Actions" and the other zone maps), each zone is a bar rising from the
 //   touchline, its height FM's figure (shares of one whole, as Defensive Actions', against the largest so the zones
@@ -21,10 +21,10 @@ namespace Outlier;
 // (0.10.3: where the play is, not how good it is), with FM's figure on a chip. Each zone's place, figure and intensity are read from FM's own zone
 // list as FM lays it out (ZoneMapSegmentSmall rows: SIStyleSetter > bar > SIText). FM's pitch picture and bars are
 // out of sight from the moment FM binds the list (visibility on the picture, opacity on the bars, so FM's layout is
-// kept), and Outlier's plot sits inside the picture. Values are printed, so there is no hover tip (Nathan 13 Dec
+// kept), and Outlier's plot sits inside the picture. Values are printed, so there is no hover tip (owner 13 Dec
 // 20:24). Only under the Data Hub's tab switch (Team/Player Analytics): not in a match, FM's cards or Outlier's own
 // views. A map Outlier can't read within 3 s gets FM's back. Logged as "zones:".
-// 0.7.70 (Nathan 20:08 "graph extended to fill the space"; coordinator 21:11 "let the graphs take the freed space"):
+// 0.7.70 (owner 20:08 "graph extended to fill the space"; coordinator 21:11 "let the graphs take the freed space"):
 // on the flat pitch FM's zones are spread over the picture (ZoneText.Spread), so the plot fills it when Screens makes
 // the picture bigger where the competition line is hidden (B71); FM's own zone row keeps its fixed item width.
 internal static class ZoneMaps
@@ -623,7 +623,7 @@ internal static class ZoneMaps
         }
     }
 
-    // 0.10.23 (Nathan 23 Dec 00:17, Set Piece Analysis: the sentence ran over the pitch's foot, the figures had no key). The
+    // 0.10.23 (owner 23 Dec 00:17, Set Piece Analysis: the sentence ran over the pitch's foot, the figures had no key). The
     // half pitch gave the three zones a sixth of the picture. The picture now holds a line saying what the figures are, then
     // the penalty area alone, as large as it fits (ZoneText.BoxPlan), each zone named and coloured by its share on the scale
     // whose key stands beside the tabs.

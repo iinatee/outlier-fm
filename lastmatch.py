@@ -1,4 +1,4 @@
-"""Data Hub > Last Match as Nathan chose it on 23 Dec 2026 at 22:55 ("Build it as drawn", Fm Skin/datahub/last-match-0200/last-match-v2.png):
+"""Data Hub > Last Match as the owner chose it on 23 Dec 2026 at 22:55 ("Build it as drawn", Fm Skin/datahub/last-match-0200/last-match-v2.png):
 the page's head in one line, two wide graphs over four large ones (where we played, where they played, how we passed, where we shot
 from), down to the page's foot, each graph as large as its tile with one sentence under it. FM's
 elements, figures and tooltips stay; the drawing on them is the plugin's (LastMatch.cs), which knows them by the names given here:
@@ -6,11 +6,11 @@ elements, figures and tooltips stay; the drawing on them is the plugin's (LastMa
   olr-lm-lines       one line right under a pitch: the shares by thirds, the key of the passes, of the shots
   olr-lm-foot        the room for the sentence, with FM's own text in it where it has one
   olr-lm-home, -away FM's texts with the two clubs' names, out of sight, for the keys
-Everything is written into the templates (pitch.Inline), which costs the sheets nothing. 21:9 only: at 16:9 the page scrolls through
-FM's own arrangement. Imported in patches.py."""
+Everything is written into the templates (pitch.Inline), which costs the sheets nothing. The same at 16:9 (owner, 27 Dec 2026: "Build all as
+drawn"), each tile a sixth narrower. Imported in patches.py."""
 import copy
 
-from engine import GAMEWORLD, TABLE_FACTORIES, TILE_LAYOUTS, Tree, Unused, patch
+from engine import GAMEWORLD, TABLE_FACTORIES, TILE_LAYOUTS, Tree, patch
 from negotiation import _box, _copy, _kind, _move, _parent
 from pitch import PROPS, Inline
 from popup import Unexpected, _cut, _data, _dress, _only, _open, _set, _shown
@@ -22,7 +22,7 @@ TOP, LOW = 4, 5                                                                 
 PLACES = {'xgGraph': (0, 0, WIDE), 'MatchMomentum': (WIDE, 0, WIDE), 'HeatMaps': (0, 4, SMALL), 'ActionZonesMap': (5, 4, SMALL),
           'PassMaps': (10, 4, SMALL), 'ShotMap': (15, 4, SMALL)}
 OUT = 'AveragePositionsMapTile'                                                 # the pass map has the players where they stood on average already
-FOOT, LINES = 9.0, 41.0                                                         # over the sentence; two lines of it
+FOOT, LINES = 9.0, {'21:9': 41.0, '16:9': 58.0}                                 # over the sentence; two lines of it, three in the narrower tiles of 16:9
 KEY = 20.0                                                                      # the line right under a pitch
 CLEAR = (0.0, 0.0, 0.0, 0.0)
 FLAT = dict(margin_top=0.0, margin_bottom=0.0, margin_left=0.0, margin_right=0.0, padding_top=0.0, padding_bottom=0.0, padding_left=0.0,
@@ -33,7 +33,6 @@ PROPS.setdefault('flex-wrap', 131086)
 
 @patch(TILE_LAYOUTS, 'Last Match: two wide graphs over four large ones')
 def places(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's arrangement at 16:9")
     o = ctx.objs.get(LAYOUT)
     if o is None: raise Unexpected('no layout for Last Match')
     tt = o.read_typetree(); by = {g['m_elementID']: g for g in tt['m_gridComponents']}
@@ -74,7 +73,7 @@ class Tile:
     def foot(self, parent, text=None):
         """the room for the sentence at the foot of parent; text: FM's own, moved or copied into it"""
         f = _box(self.t, parent, [], 'olr-lm-foot', self._id())
-        self.css.put(f, height=LINES, margin_top=FOOT, flex_shrink=0, align_self='stretch', overflow='hidden')
+        self.css.put(f, height=LINES[self.ctx.aspect], margin_top=FOOT, flex_shrink=0, align_self='stretch', overflow='hidden')
         if text is None: return f
         if isinstance(text, tuple): text = _copy(self.t, *text, f, self._id())
         else: _move(self.t, text, f)
@@ -104,7 +103,6 @@ def _said(t, path): return _only((r for r in t.refs if _kind(t, r) == 'SIText' a
 
 @patch(GAMEWORLD, 'Last Match: the pass map lies down, its sentence under it')
 def pass_map(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'PassMaps_4x4'); t = b.t; m = b.one('FMPassMapPanel'); _cut(t, b.alias('PassMapsFixture')); frame = _parent(t, _parent(t, m))
     b.fill(m, _parent(t, frame)); b.name(m, 'olr-lm-pass'); _set(t, m, Orientation=1, HideRareConnections=1)
     src = b.like('PassMaps_4x6'); b.line(frame); b.foot(frame, (src, _said(src, 'PassMap.TeamMatchVisualisationData.PerformanceSummary')))
@@ -113,14 +111,12 @@ def pass_map(ctx):
 
 @patch(GAMEWORLD, 'Last Match: the heat map lies down')
 def heat(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'HeatMaps_4x4'); t = b.t; m = b.one('FMHeatMap'); _cut(t, b.alias('DataHubHeatMapsFixture')); frame = _parent(t, _parent(t, m))
     b.fill(m, _parent(t, frame)); b.name(m, 'olr-lm-heat'); _set(t, m, Orientation=1); b.line(frame); b.foot(frame); b.save(); return 'lies down'
 
 
 @patch(GAMEWORLD, "Last Match: action zones without FM's key and arrows")
 def zones(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'ActionZonesMapTile_4x4'); t = b.t; m = b.one('FMActionZonesPanel'); hold = _parent(t, _parent(t, m))
     for k in t.children(hold):
         if k != _parent(t, m): _cut(t, k)
@@ -131,7 +127,6 @@ def zones(ctx):
 
 @patch(GAMEWORLD, 'Last Match: the shot map in the last of the four tiles')
 def shots(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'ShotMapTile_4x4'); t = b.t; m = _only(t.named('ShotMap4x4'), 'the shot map'); frame = _parent(t, _parent(t, m))
     for k in t.children(frame):
         if k != _parent(t, m): _cut(t, k)
@@ -156,7 +151,6 @@ def _wide(b, chart, side, text, home, away, cut=()):
 
 @patch(GAMEWORLD, 'Last Match: the xG story across its tile')
 def story(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'xgGraphTile_8x4'); t = b.t; c = b.one('FMXGMatchStoryChart'); over = _parent(t, _parent(t, c)); side = _parent(t, over)
     home, away = _said(t, 'xgstory.HomeTeam.Name'), _said(t, 'xgstory.AwayTeam.Name'); key = _parent(t, _parent(t, home))
     b.name(c, 'olr-lm-xg'); _set(t, c, DisableAxisLabels=1)
@@ -166,7 +160,6 @@ def story(ctx):
 
 @patch(GAMEWORLD, 'Last Match: the momentum graph across its tile')
 def momentum(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's tile at 16:9")
     b = Tile(ctx, 'MatchMomentumDHTile_8x4'); t = b.t; c = b.one('FMMatchMomentumChart'); side = _parent(t, _parent(t, c)); b.name(c, 'olr-lm-mom')
     _wide(b, c, side, _said(t, 'MatchMomentumObservationReference.PerformanceSummaryExtended'), *(_said(t, f'MatchMomentumObservationReference.{x}Team.Name') for x in ('Home', 'Away')))
     b.save(); return 'across'
@@ -178,7 +171,6 @@ UP, SIDE = 34.0, 520.0                       # the result stands beside the tabs
 @patch(GAMEWORLD, "Last Match: the result beside the tabs, FM's sentence under it")
 def head(ctx):
     """FM gave the tabs, the badges with the result, the word Summary and one sentence a row each: 188 units before the first graph"""
-    if ctx.aspect != '21:9': return Unused("FM's head at 16:9")
     t = _open(ctx, 'LastMatchBlock'); css = Inline(ctx, t); fix = _only(t.named('Fixture'), 'the head'); summary = _only(t.named('Summary'), 'the summary')
     says = _said(t, 'matchanalysis.PerformanceSummary'); result = _said(t, 'selectedfixture.ResultLinkableNoSpaces'); row = _parent(t, result)
     for k in t.children(summary):
@@ -230,7 +222,6 @@ SOFT = (0.184, 0.231, 0.29, 1.0)
 
 def _sized(ctx, layout, part, size):
     """a pop-up of one part: FM gives it the size of its grid, and takes the template whose size its part has"""
-    if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
     o, d = ctx.objs.get(layout), ctx.objs.get(part)
     if o is None or d is None: raise Unexpected(f'no {layout}')
     tt, dt = o.read_typetree(), d.read_typetree(); g = _only(tt['m_gridComponents'], 'its part'); w, h = size
@@ -251,7 +242,6 @@ def _line(b, parent, at):
 
 @patch(GAMEWORLD, 'Pass Map pop-up: the words, the pitch lying down, the players, on one surface')
 def pass_card(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
     b = Tile(ctx, 'PassMaps_Block'); t, css = b.t, b.css
     def named(name): return _only(t.named(name), name)
     main, words, seen = named('pass-maps-main-frame'), named('pass-maps-text-frame'), named('pass-maps-visuals-frame'); page = _parent(t, main)

@@ -1,4 +1,4 @@
-"""Data Hub > Set Piece Analysis as Nathan chose it on 23 Dec 2026 at 20:11 ("Build it as drawn", Fm Skin/datahub/graphs-0190/
+"""Data Hub > Set Piece Analysis as the owner chose it on 23 Dec 2026 at 20:11 ("Build it as drawn", Fm Skin/datahub/graphs-0190/
 set-pieces.png): corners and free kicks each in a half of their own at the top, under them the four graphs the game only has for both
 together, each with what it shows and what it says; and the pop-up of the first contacts (first-contacts-popup.png). The halves are drawn
 by the plugin (SetPiecePage.cs) from FM's insights, whose two lists stay in the page out of sight; the words under the graphs are
@@ -77,7 +77,9 @@ POP = (14, 6)                                                                   
 
 
 @patch(TILE_LAYOUTS, "First contacts pop-up: as wide and as low as what is in it")
-def contacts_size(ctx): return _sized(ctx, 'FirstContactZoneMapCardGridComposition', 'FirstContactZoneMapBlockDescription', POP)
+def contacts_size(ctx):
+    if ctx.aspect != '21:9': return Unused("FM's pop-up at 16:9")
+    return _sized(ctx, 'FirstContactZoneMapCardGridComposition', 'FirstContactZoneMapBlockDescription', POP)
 
 
 @patch(GLOBAL, 'First contacts pop-up: the words and the penalty area, on one surface')

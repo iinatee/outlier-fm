@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// What a deal does to a budget, for the talks pages (Nathan 22 Dec 2026 20:33: "a slightly clearer indication of the impact on
+// What a deal does to a budget, for the talks pages (owner 22 Dec 2026 20:33: "a slightly clearer indication of the impact on
 // the wage/transfer budget"): what is left now, what this deal takes or gives back, what is left then. From FM's own texts.
 //
 // A new contract for one of ours takes only what it costs over the present one. FM's own "remaining with contract" takes the

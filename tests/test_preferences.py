@@ -48,7 +48,7 @@ def test_a_setting_outlier_replaces_is_hidden_only_by_the_plugin():
 
 
 def test_the_tab_is_saved_with_fms_confirm_button():
-    # Nathan 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is clicked." Every way from the tab to outlier.cfg waits for it
+    # The owner 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is clicked." Every way from the tab to outlier.cfg waits for it
     page, kept, stay = (read('plugin', 'Outlier', n) for n in ('PrefPage.cs', 'Settings.cs', 'PageStay.cs'))
     for store in ('ThemeUi.Store = () => ', 'PrefPage.Store = () => ', 'ScaleUi.Store = (p, v) => ', 'v.Writes = on => '): assert store + 'PrefHold.Write(' in kept
     assert 'ConfirmButton = "ConfirmButton"' in page and stay.count('PrefPage.Goes(') == 2
@@ -71,7 +71,7 @@ def test_a_button_gets_fms_small_picture_and_nothing_else_moves():
 
 
 def test_a_chosen_page_is_not_pulled_out_of_its_list():
-    # the rule for FM's menus pulls the item over the tick beside it; in a list's own field there is none (Nathan 25 Dec 2026: "Some items are cut off")
+    # the rule for FM's menus pulls the item over the tick beside it; in a list's own field there is none (owner 25 Dec 2026: "Some items are cut off")
     sheet = re.sub(r'/\*.*?\*/', '', read('skin', 'outlier', 'styles', 'chrome.uss'), flags=re.S); item = '.navigation-_navigation-dropdown-menu_item_base-default'
     at = {sel.strip(): body for sel, body in re.findall(r'([^{}]+)\{([^}]*)\}', sheet) if item in sel}
     menu, = [k for k, b in at.items() if 'margin: -3px -28px 0 -24px' in b]; field, = [k for k in at if k.startswith('.si-dropdown__selection-field')]
@@ -155,7 +155,7 @@ def test_every_outlier_variable_a_sheet_asks_for_exists():
     assert set(re.findall(r'var\((--olr-[\w-]+)', css)) <= set(re.findall(r'(--olr-[\w-]+)\s*:', css))
 
 
-# Nathan 26 Dec 2026, on 0.36.0: FM writes no words into what isn't displayed, so the explanations at the foot stayed empty
+# The owner 26 Dec 2026, on 0.36.0: FM writes no words into what isn't displayed, so the explanations at the foot stayed empty
 def test_fms_explanations_are_out_of_sight_but_displayed():
     rule = re.search(r'\.olr-own-help \.olr-pref-about \{([^}]*)\}', read('skin', 'outlier', 'styles', 'tactics.uss')).group(1)
     assert 'opacity: 0' in rule and 'position: absolute' in rule and 'display' not in rule

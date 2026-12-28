@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// For the build after 0.13 (Nathan 23 Dec 12:50: "Both league and cup competitions need an outlier overhaul, too."; 12:57 "Build all as
+// For the build after 0.13 (owner 23 Dec 12:50: "Both league and cup competitions need an outlier overhaul, too."; 12:57 "Build all as
 // drawn": Fm Skin/screens/competitions/v1): a competition's own Overview as one page of Outlier's, any league's or cup's. CompSitePlan says
 // what goes where, ClubView draws it, ClubStage puts it in FM's page's place (the same site page as a club's). Here: what is asked of FM, and
 // when.
@@ -160,13 +160,13 @@ internal static class CompSite
         if (_found.panel == null) { if (now - _openedAt > 2f) Drop(); return; }
         var card = ClubStage.CardOf(_found);
         if (card == null) { Drop(); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
+        if (!ClubStage.Room(card, CompSitePlan.MinW, CompSitePlan.MinH, out float w, out float h, out float k)) { if (now - _openedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
         if (!CompSitePlan.Fits(w, h)) { if (now - _openedAt > 0.1f) LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {CompSitePlan.MinW:0} x {CompSitePlan.MinH:0}: FM's shown"); return; }
         var comp = Fm.Context(_found, "comp", out _, true);
         if (comp?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no competition behind the page: FM's shown"); return; }
         if (!ClubOurs.Who(now)) return;
         var found = _found;
-        if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
+        if (!Stage.Mount(found, card, w, h, k)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
         _found = null;
         Begin(Fm.Rewrap(comp), now);
         Live(now);
@@ -215,10 +215,10 @@ internal static class CompSite
             // the same page for another competition, or another size
             var comp = Fm.Context(Stage.Found, "comp", out _, true);
             if (comp?.Get() != null && _r != null && !Same(comp, _r.Comp)) { _openedAt = now; Begin(Fm.Rewrap(comp), now); }
-            if (ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 0.5f || Math.Abs(h - Stage.H) > 0.5f))
+            if (ClubStage.Room(Stage.Card, CompSitePlan.MinW, CompSitePlan.MinH, out float w, out float h, out float k) && Stage.Other(w, h, k, 0.5f))
             {
                 if (!CompSitePlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}: FM's shown"); return; }
-                Stage.W = w; Stage.H = h; _built = -1;
+                Stage.W = w; Stage.H = h; Stage.K = k; _built = -1;
             }
         }
         if (_r == null) return;

@@ -20,7 +20,7 @@
     border-color: var(--olr-border);
     border-radius: 4px;
     background-color: var(--olr-base);
-    /* Nathan 13 Dec 14:55: nothing touches a border */
+    /* The owner 13 Dec 14:55: nothing touches a border */
     padding: 8px 12px;
 }
 
@@ -47,7 +47,7 @@
   display: none;
 }
 
-/* Match preview: Nathan 13 Dec 14:57 "I don't want to see cut off names where t... */
+/* Match preview: The owner 13 Dec 14:57 "I don't want to see cut off names where t... */
 .olr-mp-plain .match-preview-header-teams.match-preview-header-teams {
   /* on one line in full they ran past the tile's edge (13 Dec 15:45, 16:00): they... */
   /* s45/s46-mp-name: "Roda JC Kerkrade" wrapped at 120/14px and 127/13px (heavy heading face); 12px in 127 */
@@ -96,7 +96,7 @@
   padding-right: 8px;
 }
 
-/* Nathan 18:18 "cluttered": the three prediction rows were centred one by one (Draw has no position), so bars and
+/* The owner 18:18 "cluttered": the three prediction rows were centred one by one (Draw has no position), so bars and
    percentages sat at three x positions. Rows share one width; the Draw label is 140 like the names (matchday.py). */
 .olr-mp-plain #MatchPrediction .olr-mp-row {
   width: 316px;
@@ -151,7 +151,7 @@
   display: none;
 }
 
-/* Half-time: FM pads the grid 8 at the top (half time only), so the 15 rows overran it by ~1 px and scrolled (Nathan 15 Dec 23:29) */
+/* Half-time: FM pads the grid 8 at the top (half time only), so the 15 rows overran it by ~1 px and scrolled (owner 15 Dec 23:29) */
 #HalfTimeReport #GridSafeArea.material-reset.material-reset.material-reset {
   padding-top: 4px;
 }
@@ -211,11 +211,11 @@
 .olr-stats-drop .olr-lt-num {
   display: none;
 }
-/* Team News sheet (Nathan 23:56 "larger to fit the tile"): starters' names and numbers 20 px (rows 38, matchday.py) */
+/* Team News sheet (owner 23:56 "larger to fit the tile"): starters' names and numbers 20 px (rows 38, matchday.py) */
 .olr-tn-xi.olr-tn-xi {
   font-size: 20px;
 }
-/* Nathan 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
+/* The owner 20:59 "dropping text (j, y)": FM's 16 px name link held the 14 px name (21.7 tall) to 16, cutting descenders */
 .olr-lt-list .cell-medium.cell-medium {
   min-height: 22px;
 }
@@ -256,7 +256,7 @@
 #text_summaryextended.sitext.sitext { font-size: 12px; }
 /* A5 F6: prediction bars give 40 px to the club names (one line) */
 .olr-mp-left .progress-bar-track.progress-bar-track { max-width: 60px; }
-/* B59 Nathan 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
+/* B59 the owner 20:59 "not quite mirrored": away formation tile = table then pitch; FM's gap (huge, 32) moves to its right */
 #AwayTeamFormationAdaptive .olr-fa-row.olr-fa-row { flex-direction: row-reverse; }
 #AwayTeamFormationAdaptive #PlayerTableAdaptive.margin-left-global-gap-huge { margin-left: 0; margin-right: 32px; }
 

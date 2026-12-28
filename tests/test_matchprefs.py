@@ -50,7 +50,7 @@ def test_the_plugin_knows_the_window_by_what_is_here():
 
 
 def test_each_group_has_a_frame_and_the_columns_end_together():
-    # Nathan 26 Dec 2026, on 0.38: "the menu could use some framing"
+    # The owner 26 Dec 2026, on 0.38: "the menu could use some framing"
     assert len(re.findall(r'framed\(p, ', CODE)) - 1 == 9 and len(re.findall(r'framed\(p, page, True', CODE)) == 4
     assert re.search(r'\.olr-su-card \{', read('skin', 'outlier', 'styles', 'tactics.uss')) and "['olr-su-card']" in CODE
     # no bar for scrolling: the tile is 9 cells of 82 less FM's 16

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The line at the foot of FM's Preferences (Nathan 25 Dec 2026 22:53, "A: Two columns, no boxes"): the setting under the mouse, and what FM says about it.
+// The line at the foot of FM's Preferences (owner 25 Dec 2026 22:53, "A: Two columns, no boxes"): the setting under the mouse, and what FM says about it.
 // FM's explanations stay where they are in its rows, seen through and without room of their own while this works (class olr-own-help on the window,
 // tactics.uss); their words are read from there, in FM's language. Not display: none, as in 0.36.0: FM writes no words into what isn't displayed. The names, the explanations and the line itself (#OlrPrefHelp: two texts) are marked by preferences.py.
 // Anything wrong: the class goes, and the explanations are in the rows again. Log: "prefhelp:".
@@ -76,7 +76,7 @@ internal static class PrefHelp
         catch (Exception e) { Fault(e, ++_faults >= 3); }
     }
 
-    // The row under the mouse is lit, with a bar at its left (Nathan 26 Dec 2026, on 0.37: "slightly more apparent which setting is being selected - slight
+    // The row under the mouse is lit, with a bar at its left (owner 26 Dec 2026, on 0.37: "slightly more apparent which setting is being selected - slight
     // hover like the start menu but not as exaggerated"). preferences.py gives each row the class and the room for it; here are only the two colours,
     // which come and go in a moment. A setting that can't be used now is not lit. The sections at the left of Detailed too (on 0.39.1: "Headers down the
     // left should also highlight"), but for the one that is open, which has its own colours from the sheet; so has a section's name in All Preferences.

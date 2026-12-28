@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// For the build after 0.14 (Nathan 23 Dec 14:26, "Build as drawn": Fm Skin/screens/competitions/tables-v1): Competition > Stages, any league's
+// For the build after 0.14 (owner 23 Dec 14:26, "Build as drawn": Fm Skin/screens/competitions/tables-v1): Competition > Stages, any league's
 // or cup's. CompTablePlan says what goes where, ClubView draws it. Here: what is asked of FM, and when.
 //
 //  * FM's own page stays. Its tile with the table (#StagesBlock) is made as wide as drawn, the tiles beside it are put out of sight, and the
@@ -66,7 +66,7 @@ internal static class CompTable
     private static TypedValue _stage, _comp; private static double _view = double.NaN, _year = double.NaN, _thisYear = double.NaN; private static bool _nations, _changed;
     private static string _yearSaid = "", _firstYear = "";
     private static bool _broken, _held, _ours, _shown, _stale, _mine;     // _mine: Outlier's table stands in FM's place
-    private static float _openedAt, _look, _goneAt = -1f, _drawnAt, _changedAt, _w, _h;
+    private static float _openedAt, _look, _goneAt = -1f, _drawnAt, _changedAt, _w, _h, _k = 1;
     private static int _built = -1, _builtM = -1, _faults, _notes, _pages, _moved, _said;
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
@@ -156,7 +156,7 @@ internal static class CompTable
         if (_block.panel == null) { if (now - _openedAt > 2f) Drop(); return; }
         _card = ClubStage.CardOf(_block); _tile = TileOf(_block); _grid = _tile?.hierarchy.parent;
         if (_card == null || _grid == null) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
-        if (!ClubStage.Size(_card, out _w, out _h)) { if (now - _openedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
+        if (!ClubStage.Room(_card, CompTablePlan.MinW, CompTablePlan.MinH, out _w, out _h, out _k)) { if (now - _openedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
         if (!CompTablePlan.Fits(_w, _h)) { if (now - _openedAt > 0.1f) LeaveToFm($"the page is {_w:0} x {_h:0}, Outlier's needs {CompTablePlan.MinW:0} x {CompTablePlan.MinH:0}: FM's shown"); return; }
         var body = _block.Q("BodyState", (string)null); _head = body?.Q("header", (string)null)?.hierarchy.parent;
         if (_head == null || body.hierarchy.childCount != 2 || _head.hierarchy.parent?.Pointer != body.Pointer)
@@ -176,8 +176,8 @@ internal static class CompTable
         Back.Add(() => body.style.backgroundColor = ground);
         body.style.backgroundColor = Hex(Sheet.Tile);
         Wide();
-        _under = Host("olr-comptable", body); _table = new ClubView("olr-comptable-view", "comptable", Clicked); _under.Add(_table.Root);
-        _side = Host("olr-comptable-side", _card); _lists = new ClubView("olr-comptable-lists", Part, Clicked); _side.Add(_lists.Root);
+        _under = Host("olr-comptable", body); _table = new ClubView("olr-comptable-view", "comptable", Clicked) { Small = _k }; _under.Add(_table.Root);
+        _side = Host("olr-comptable-side", _card); _lists = new ClubView("olr-comptable-lists", Part, Clicked) { Small = _k }; _side.Add(_lists.Root);
         _under.style.display = DisplayStyle.None;
         Place();
         if (_block == null) return;   // left to FM: too little room
@@ -219,7 +219,7 @@ internal static class CompTable
             Hidden.Add((c, c.style.display));
             c.style.display = DisplayStyle.None;
         }
-        var want = CompTablePlan.Tile(_w, _h); var side = CompTablePlan.Beside(_w, _h);
+        var want = Small(CompTablePlan.Tile(_w, _h)); var side = Small(CompTablePlan.Beside(_w, _h));      // on the screen
         // what FM's page scrolls in may begin lower than the card, and nothing over its edge is drawn
         float x = want.X, y = want.Y, end = want.Y + want.H, to = want.X + want.W;
         for (var e = _grid.hierarchy.parent; e != null && e.Pointer != _card.Pointer; e = e.hierarchy.parent)
@@ -230,7 +230,7 @@ internal static class CompTable
                 x = Math.Max(x, p.x); y = Math.Max(y, p.y); end = Math.Min(end, p.y + port.layout.height); to = Math.Min(to, p.x + port.layout.width);
                 break;
             }
-        if (end - y < CompTablePlan.MinH - 40 || to - x < CompTablePlan.MinW * 0.6f) { LeaveToFm($"FM's page has room for {to - x:0} x {end - y:0} only: FM's shown"); return false; }
+        if (end - y < (CompTablePlan.MinH - 40) * _k || to - x < CompTablePlan.MinW * 0.6f * _k) { LeaveToFm($"FM's page has room for {to - x:0} x {end - y:0} only: FM's shown"); return false; }
         var g = In(_grid, _card); var now = _tile.layout; var at = g + now.position; var held = _inner?.layout ?? now;
         if (Math.Abs(at.x - x) > 1 || Math.Abs(at.y - y) > 1 || Math.Abs(now.width - (to - x)) > 1 || Math.Abs(now.height - (end - y)) > 1 || Math.Abs(held.width - now.width) > 1 || Math.Abs(held.height - now.height) > 1)
         {
@@ -246,13 +246,14 @@ internal static class CompTable
         _sideW = side.W; _sideH = end - y;
         return true;
     }
-    private static float _sideW, _sideH, _tw, _th;
+    private static float _sideW, _sideH, _tw, _th;             // on the screen
+    private static (float X, float Y, float W, float H) Small((float X, float Y, float W, float H) q) => (q.X * _k, q.Y * _k, q.W * _k, q.H * _k);
 
     // The room under FM's drop-downs
     private static bool Room()
     {
         var frame = _head.hierarchy.parent.contentRect; float top = _head.layout.yMax;
-        if (float.IsNaN(top) || float.IsNaN(frame.width) || frame.width < 1000 || top < 20) return false;
+        if (float.IsNaN(top) || float.IsNaN(frame.width) || frame.width < 1000 * _k || top < 20) return false;
         top = Math.Clamp((float)Math.Ceiling(top), 44, 90);
         float w = frame.width, h = frame.height - top;
         if (Math.Abs(w - _tw) < 0.5f && Math.Abs(h - _th) < 0.5f) return true;
@@ -307,9 +308,10 @@ internal static class CompTable
         if (now >= _look || _moved > 0 && !_shown)
         {
             _look = now + Every;
-            if (ClubStage.Size(_card, out float w, out float h) && (Math.Abs(w - _w) > 0.5f || Math.Abs(h - _h) > 0.5f))
+            if (ClubStage.Room(_card, CompTablePlan.MinW, CompTablePlan.MinH, out float w, out float h, out float k) && (Math.Abs(w - _w) > 0.5f || Math.Abs(h - _h) > 0.5f || Math.Abs(k - _k) > 0.002f))
             {
                 if (!CompTablePlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}: FM's shown"); return; }
+                if (k != _k) { _k = k; _table.Small = _lists.Small = k; _built = -1; }
                 _w = w; _h = h; _moved = 0; _builtM = -1;
             }
             if (!Place()) return;
@@ -604,7 +606,7 @@ internal static class CompTable
             Games.F.Rounds.Clear();
             if (cup) Games.F.Rounds.AddRange(_r.T.F.Rounds);
             if (_r != null) Games.F.Us = _r.T.F.Us;
-            _lists.Show(cup ? CompTiesPlan.Results(Games, _sideW, _sideH) : CompTablePlan.Lists(Games, _sideW, _sideH));
+            _lists.Show(cup ? CompTiesPlan.Results(Games, _sideW / _k, _sideH / _k) : CompTablePlan.Lists(Games, _sideW / _k, _sideH / _k));
         }
         bool lists = _lists.Pump(_shown ? 1 : 3) && _builtM >= 0;
         // FM's own part: what is chosen is no table of Outlier's, or it is not known in time
@@ -621,7 +623,7 @@ internal static class CompTable
         {
             _built = drawn; _drawnAt = now;
             Whole(_r);
-            _table.Show(_r.Cup ? CompTiesPlan.Ties(_r.T, _tw, _th) : CompTablePlan.Table(_r.T, _tw, _th));
+            _table.Show(_r.Cup ? CompTiesPlan.Ties(_r.T, _tw / _k, _th / _k) : CompTablePlan.Table(_r.T, _tw / _k, _th / _k));
         }
         if (!_table.Pump(_shown && _mine ? 2 : 5) || _built < 0) return;
         Turn(true);

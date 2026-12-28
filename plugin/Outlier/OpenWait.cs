@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Still slower to FM's screens"): the tenth of a second FM does nothing in.
+// After 0.41.0 (owner 27 Dec 2026, on 0.41: "Still slower to FM's screens"): the tenth of a second FM does nothing in.
 //
 // Before FM turns a page on, it waits for all its parts to say that they are ready, 0.1 s at most (UISectionTracking), and then turns it on all the same. Most pages have a
 // part that never says so: in his log Messages, Squad, Fixtures, News, Scouting, a player's page and more were all there 0.105 to 0.115 s after FM had begun on them, with

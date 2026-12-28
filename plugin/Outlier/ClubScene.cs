@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Outlier;
 
-// 0.10.16 (Nathan 22 Dec 2026: "The WTS skin also has a great club overview and history screens ... All of this should be done
+// 0.10.16 (owner 22 Dec 2026: "The WTS skin also has a great club overview and history screens ... All of this should be done
 // without compromising performance"): a page drawn as plain boxes, each at its own place in the one it stands in. ClubView makes
 // FM's elements of it; tools/club-preview draws the same tree as a page to look at and lays it out with Yoga, so what is
 // checked without the game is what the game gets. No Unity or FM types here (tests: plugin/Outlier.Tests/ClubPlanTests.cs).
@@ -87,7 +87,7 @@ internal sealed class Dots { public int W, H; public byte[] Rgba; public string 
 internal sealed class TipSpot
 {
     public float X, Y; public string Title = ""; public List<(string, string)> Rows;
-    internal const float Reach = 22;           // more than a dot is wide (Nathan 23 Dec 16:02: "You need to be right on the line - it isn't very nice to use")
+    internal const float Reach = 22;           // more than a dot is wide (owner 23 Dec 16:02: "You need to be right on the line - it isn't very nice to use")
     internal static TipSpot Near(List<TipSpot> all, float x, float y)
     {
         TipSpot best = null; float d = Reach * Reach;
@@ -197,7 +197,7 @@ internal static class Sheet
         return right - w - 2;
     }
 
-    // Width of a text in FM's font as Nathan has it (measured: its own metrics and a sixth more). An upper bound, so a box made
+    // Width of a text in FM's font as the owner has it (measured: its own metrics and a sixth more). An upper bound, so a box made
     // by it never cuts.
     internal static float Wide(string s, float size, bool bold = false)
     {
@@ -216,7 +216,7 @@ internal static class Sheet
         if (p.Ref != null) row.Add(new Bx { X = x, Y = mid - 11, W = FaceIcon, H = 22, Icon = p });
         T(row, x + FaceIcon + 5, mid - size * 0.7f, w - FaceIcon - 5, Fitted(p.Name, w - FaceIcon - 5, size, bold, true), size, ink, bold, -1, p);
     }
-    // A player's name as it fits: whole, else with an initial, never cut in the middle (Nathan 13 Dec, 23 Dec 00:32)
+    // A player's name as it fits: whole, else with an initial, never cut in the middle (owner 13 Dec, 23 Dec 00:32)
     // linked: drawn as FM's link (Drawn)
     internal static string Fitted(string name, float w, float size, bool bold = false, bool linked = false)
     {
@@ -326,7 +326,7 @@ internal static class Sheet
         }
     }
 
-    // How strong a club's own colour may be on the page: muted, not taken away (Nathan 15 Dec 22:40)
+    // How strong a club's own colour may be on the page: muted, not taken away (owner 15 Dec 22:40)
     internal static uint Tint(uint? club, double much) => club is { } c ? Mix(Tile, c, much) : Bar;
     internal static uint Accent(uint? club) => ClubInk.Lift(club ?? Head, ClubInk.MarkRatio);
 }

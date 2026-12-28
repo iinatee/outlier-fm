@@ -93,7 +93,7 @@ internal static class ManagerDraw
 
     // ---- the best eleven ---------------------------------------------------------------------------------------------------------
 
-    // Games, goals and assists stand under each man's name, each with its picture (Nathan 23 Dec 14:19: "Design an icon for games &
+    // Games, goals and assists stand under each man's name, each with its picture (owner 23 Dec 14:19: "Design an icon for games &
     // rating - a cap for apps maybe?"; of three caps drawn he chose the one that internationals are awarded). The rating is on
     // his picture, in the pill it has in FM's tables and on the talks pages (14:32: "rating on the face, I think it'll be
     // clearer in more crowded formations"), in the colour every rating has. The others are totals, neither good nor bad by
@@ -292,7 +292,7 @@ internal static class ManagerDraw
             if (a.Key) { r.style.backgroundColor = Hex(Olr.Accent, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
             else if (i % 2 == 0) r.style.backgroundColor = Stripe;
             i++;
-            KeyFindings.Fill(Lbl(r, a.Name, 13, Body));
+            KeyFindings.Fill(Lbl(r, a.Name, RailFold.On && a.Name.Length > 19 ? 11.5f : 13, Body));      // 16:9: "Judging Player Potential" whole
             var v = Lbl(r, a.Text != "" ? a.Text : Whole(a.Value), 13.5f, double.IsNaN(a.Value) ? Body : Hex(x.Attribute(a.Value)), true);
             v.style.marginLeft = 6; v.style.flexShrink = 0;
         }

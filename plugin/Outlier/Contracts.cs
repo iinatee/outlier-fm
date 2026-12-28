@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.1 (WTS idea 13, Nathan 21 Dec 22:08 "All five, in the doc's order"): a wage timeline on Recruitment > Contracts, the
+// 0.10.1 (WTS idea 13, the owner 21 Dec 22:08 "All five, in the doc's order"): a wage timeline on Recruitment > Contracts, the
 // planning view FM lacks. Each player FM's contracts table lists, with their wage in this season and the next four, a gold
 // ENDS chip in the season their contract ends, and FM's end date; under them, per season, the wage bill of the players
 // listed, the club's wage budget (this season and next, where FM gives one) and the listed players' share of it, players

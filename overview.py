@@ -1,4 +1,4 @@
-"""The player overview, as Nathan's old skin had it (22 Dec 2026 22:18: "I really like this overview from my old skin, in place of
+"""The player overview, as the owner's old skin had it (22 Dec 2026 22:18: "I really like this overview from my old skin, in place of
 what we've currently got. Just appropriated for what we're already using."; 22:25 he chose "Build both" for the drawing). Two places:
  * the head of a player's profile (FM's report-player-banner-max, the widest of its three; PlayerReportHeader holds it): the
    player with Actions, face and shirt | the facts in pairs, two columns of six rows | the coach's or scout's verdict, the badges;
@@ -184,7 +184,7 @@ class Build:
         _fn(f)['m_argumentBytes'] = list(b); return rid
 
     def field(self, ink, card, team, size):
-        """the club's field behind a card's words, as on Home (HomePlan.Fields; Nathan 24 Dec 23:05, "Build all four as drawn"): its
+        """the club's field behind a card's words, as on Home (HomePlan.Fields; the owner 24 Dec 23:05, "Build all four as drawn"): its
         colour, soft, its badge large (size) and faint towards the end, and a line in the full colour at the edge. A free agent has none.
         All values are written into the template: they stand on these few elements only"""
         t = self.t; over = dict(position='absolute', top=0.0, bottom=0.0); all_of = dict(over, left=0.0, right=0.0)
@@ -262,7 +262,7 @@ def _playing_time(b, parent, second=False):
     b.cell(says, 'Playing time', 'person.FullContract.AgreedPlayingTime.DisplayValue', second=second)
 
 
-def _home_grown(b, row, team, words=True):
+def _home_grown(b, row, team, words=True, small=None):
     """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words are asked for first; they
     are in FM's tables but in none of its templates, so they have a plain answer behind them. Its date (HomeGrownDueDateString)
     is not used: only a few players have one, so it was never seen running, and nothing in FM's files says what kind of value it is. In the pop-up the days stand
@@ -272,7 +272,8 @@ def _home_grown(b, row, team, words=True):
     rest, done = is_at(n, 0)
     if words:                                                                       # room for FM's words
         plain, says = b.filled(done, 'person.HomeGrownStatusText')
-        b.cell(says, label, 'person.HomeGrownStatusText', second=True)
+        c = b.cell(says, label, 'person.HomeGrownStatusText', second=True)
+        if small: small.put(b.t.children(c)[-1], font_size=12.0)          # 16:9: "Trained in Country/..." beside its label
     else: plain = done
     b.cell(plain, label, 'Yes', values=(), second=True)
     rest, soon = is_at(rest, 1)
@@ -359,14 +360,14 @@ def profile(ctx):
     flags = _parent(t, _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges')); actions = _only(t.named('FrameActions'), 'Actions')
     # the player
     who = b.box(root, 'olr-ov-card', 'olr-ov-who', name='OlrPlayer')
-    top = b.box(who, 'row-direction-normal', 'align-items-start', 'flex-no-shrink-class'); _move(t, name, top); _move(t, actions, top)      # Nathan 23 Dec 04:45
+    top = b.box(who, 'row-direction-normal', 'align-items-start', 'flex-no-shrink-class'); _move(t, name, top); _move(t, actions, top)      # The owner 23 Dec 04:45
     ink.put(actions, flex_shrink=0, margin_top=-3.0, margin_bottom=-4.0)      # 31 high: the face keeps its height
     _set(t, text, IgnoreEmbeddedDataStyling=1); _dress(t, text, ['global-text-primary', 'margin-right-global-gap-regular', 'fm-universe-20px', 'content-wrap']); t.refs[text]['data']['m_RuleIndex'] = -1
     t.refs[name]['data']['m_RuleIndex'] = -1; ink.put(name, flex_shrink=1, min_width=129.0, max_width=228.0, min_height=24.0)      # FM's was 24 high, one line; under 129 wide, Actions stands above the face
     t.add_class(_parent(t, _parent(t, _only(_instances(t, 'data_display-player-report-header-squad-number'), 'number'))), 'flex-no-shrink-class')
     body = b.box(who, 'row-direction-normal', 'flex-grow-class', 'flex-shrink-class', 'align-items-end')      # what a second line of name leaves
     about = b.box(body, 'olr-ov-about', 'align-self-stretch')
-    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0)      # a line without room goes past the card's edge, whole
+    ink.put(b.text(about, 'person.PositionCombinedString', 'body-md', 'white'), min_width=124.0, max_width=124.0, margin_top=4.0, **({'font_size': 13.0} if ctx.aspect == '16:9' else {}))      # a line without room goes past the card's edge, whole
     for line in (b.text(about, 'person.Personality', 'body-md', SOFT), b.words(about, '[%height#1]', 'body-md', SOFT, values=[('person.Height', 'height')]),
                  b.text(about, 'person.Footedness.PreferredFootString', 'body-md', SOFT)): ink.put(line, max_width=124.0, margin_top=1.0, color=(0.863, 0.89, 0.922, 1.0))      # lighter than elsewhere, on the club's colour
     _copy(t, b.frame, _only(b.frame.named('PictureTeamRemapper'), 'picture'), body, b._id()); t.add_class(_only(t.named('PictureTeamRemapper'), 'picture'), 'olr-ov-fit')
@@ -376,7 +377,8 @@ def profile(ctx):
     for k, path in (('OutfieldKitDataBinding', 'localteam.KitHome'), ('GoalkeeperKitDataBinding', 'localteam.KitHomeGK'), ('IsGoalkeeper', 'person.IsGoalkeeper'),
                     ('ShirtNumberBinding', 'person.SquadNumberBlankIfInvalid'), ('ShirtNameBinding', '')):       # the name is in the card already
         _data(t, shirt)[k]['m_path'] = path
-    ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
+    if ctx.aspect == '16:9': ink.put(shirt, width=90.0, height=93.0, margin_left=4.0, margin_bottom=8.0)      # the face stood over the end of "Right-Footed"
+    else: ink.put(shirt, width=108.0, height=112.0, margin_left=10.0, margin_bottom=8.0)
     b.field(ink, who, 'teamtodisplay', 320.0)
     # the facts
     facts = b.names(root, 'olr-ov-card', 'olr-ov-facts', name='OlrFacts', player='person')
@@ -394,7 +396,7 @@ def profile(ctx):
     row = b.row(right); free, has = b.when(row, 'hasContract')
     b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), 'teamtodisplay'); _playing_time(b, has, True)
     row = b.row(right); c = b.cell(row, 'Reputation'); b.place(b.names(c, 'flex-no-shrink-class', starrating='person.PlayerWorldReputationStarRating'), REPUTATION)
-    _home_grown(b, row, 'localteam')
+    _home_grown(b, row, 'localteam', small=ink if ctx.aspect == '16:9' else None)
     _last_move(b, b.row(right)); _ratings(b, b.row(right))
     others, own = b.when(b.row(right), OWN)
     _goals(b, others)
@@ -419,7 +421,7 @@ def profile(ctx):
     not_yet, scouted, coach = _reported(b, r, 'olr-ov-line', inner=('olr-ov-line',))
     b.text(not_yet, 'report.NoScoutedInfoString', 'olr-ov-verdict', SOFT)
     for side in (scouted, coach): b.text(side, 'report.ScoutedGradeInfo.GradeString', 'olr-ov-verdict')
-    # the badges with what they mean (Nathan 25 Dec 16:05: "Can the info icons under coach report be expanded - where there is space"): FM
+    # the badges with what they mean (owner 25 Dec 16:05: "Can the info icons under coach report be expanded - where there is space"): FM
     # showed one, and a sliver of the next that came out under the mouse. A row each, all of them; the plugin's part is FlagRows.cs
     _move(t, flags, says); _dress(t, flags, ['align-self-stretch']); _set(t, flags, name='OlrFlags'); listed = _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges'); _dress(t, listed, ['align-self-stretch'])
     ink.put(flags, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=8.0, overflow='hidden')

@@ -7,13 +7,13 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.12: pages of tiles fill the screen from just under the top bar to its foot (Nathan 23 Dec 03:22: "the bottom 5% of the
+// 0.12: pages of tiles fill the screen from just under the top bar to its foot (owner 23 Dec 03:22: "the bottom 5% of the
 // screen or so goes unused"). FM counts how many whole rows of its square tiles go into a page and centres them, so what is
 // left over stood empty above and below. Here each grid's own cell height is made larger until the rows fill the page (RowFit);
 // columns, the number of rows and which template a tile gets stay FM's, for FM counts those by its settings, not by this.
 //  * Only pages beside Outlier's page list, and grids inside a tile that has grown with its page. Matches, team selection,
 //    cards and pop-ups keep FM's rows.
-//  * And the four pages that open over a match, Tactics, Set Pieces, Penalties and Opposition Instructions (Nathan 25 Dec 2026: "They could each use the extra
+//  * And the four pages that open over a match, Tactics, Set Pieces, Penalties and Opposition Instructions (owner 25 Dec 2026: "They could each use the extra
 //    space at the bottom", "Fill out the bottom of the screen"): 804 of the 897 units under the match's bar were theirs, 47 stayed empty over them and 46 under.
 //  * FM gives a grid its cell height when it is put up, and places tiles by it whenever it builds the grid. So the height is
 //    set right before a build; when the page changes size without a build, or FM gives the height again, the tiles are placed anew.

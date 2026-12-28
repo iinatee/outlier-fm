@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Match days to try the match day pages with (also in Outlier.Tests): Nathan's own in his shots of 0.17 (Groningen away), the same after
+// Match days to try the match day pages with (also in Outlier.Tests): The owner's own in his shots of 0.17 (Groningen away), the same after
 // the talk, one with everything longer than any likely, one with hardly anything, and the pages before FM has answered.
 internal static class MatchDays
 {
@@ -134,7 +134,7 @@ internal static class MatchDays
         return f;
     }
 
-    // As FM has it once the squad has been spoken to (Nathan's match of 24 Dec 2026, 20:56): the squad's button is gone, the groups are open and none is chosen
+    // As FM has it once the squad has been spoken to (the owner's match of 24 Dec 2026, 20:56): the squad's button is gone, the groups are open and none is chosen
     internal static DayFacts Given() { var f = After(); f.Done = false; f.Said = ""; f.Says.Clear(); f.Groups = f.Groups.Skip(1).ToArray(); f.Closed = new bool[4]; f.Group = -1; f.GroupKey = ""; return f; }
     // ... with FM's own words for how each took it (0.45.1 in FM, 27 Dec 2026: "14 Others" ran out of its box, "Appeared more confi..." in the list), five matches won and two men out
     internal static DayFacts Heard()

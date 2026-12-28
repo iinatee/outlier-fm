@@ -8,7 +8,7 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // How FM's attributes are shown (Preferences > Outlier): the number in its colour (as the skin has it), or a box in that colour with the number
-// dark on it. (0.33 to 0.35 also had the number with a bar; Nathan 25 Dec 2026: "I'm not convinced it has any realistic use case.") FM's badge for an attribute is the same everywhere: a style setter with the class min-width-28px and
+// dark on it. (0.33 to 0.35 also had the number with a bar; the owner 25 Dec 2026: "I'm not convinced it has any realistic use case.") FM's badge for an attribute is the same everywhere: a style setter with the class min-width-28px and
 // a class of ours for its step (AttrInk), the number's text inside. The box is written on that badge; a foot's number (feet.py) has no badge,
 // so there it is written on the number itself.
 // With Number, nothing is hooked, looked for or written.

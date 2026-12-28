@@ -47,7 +47,7 @@ internal static class CompStats
     // A place the page is shown in
     private sealed class Site
     {
-        public bool Hub, Shown, Asked; public readonly CsPick Pick = new(); public Reading R, Next; public ClubView View; public float W, H, OpenedAt, DrawnAt, Look; public int Built = -1, Tint = -1, Pages; public bool Pressed;
+        public bool Hub, Shown, Asked; public readonly CsPick Pick = new(); public Reading R, Next; public ClubView View; public float W, H, K = 1, OpenedAt, DrawnAt, Look; public int Built = -1, Tint = -1, Pages; public bool Pressed;
     }
     private static readonly Site Own = new(), Hub = new() { Hub = true };
     private static readonly ClubWatch Watch = new("BindingRoot", "comp", Switch, s => Frame(s) != null);
@@ -136,13 +136,13 @@ internal static class CompStats
         if (_found.panel == null) { if (now - Own.OpenedAt > 2f) Drop(); return; }
         var card = ClubStage.CardOf(_found);
         if (card == null) { Drop(); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (now - Own.OpenedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
+        if (!ClubStage.Room(card, CompStatsPlan.MinW, CompStatsPlan.MinH, out float w, out float h, out float k)) { if (now - Own.OpenedAt > 3f) LeaveToFm("FM's page has no size: left as it is"); return; }
         if (!CompStatsPlan.Fits(w, h)) { if (now - Own.OpenedAt > 0.1f) LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {CompStatsPlan.MinW:0} x {CompStatsPlan.MinH:0}: FM's shown"); return; }
         var comp = Fm.Context(_found, "comp", out _, true);
         if (comp?.Get() == null) { if (now - Own.OpenedAt > 1f) LeaveToFm("no competition behind the page: FM's shown"); return; }
         if (!ClubOurs.Who(now)) return;
-        if (!Stage.Mount(_found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
-        _found = null; Own.View = Stage.View; Own.W = w; Own.H = h;
+        if (!Stage.Mount(_found, card, w, h, k)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
+        _found = null; Own.View = Stage.View; Own.W = w; Own.H = h; Own.K = k;
         Begin(Own, Fm.Rewrap(comp), now);
         Live(now);
     }
@@ -171,17 +171,19 @@ internal static class CompStats
     }
 
     // The Data Hub's own padding is under the page too, as it is under the head
-    private static bool Room(Site s, VisualElement of, out float w, out float h)
+    private static bool Room(Site s, VisualElement of, out float w, out float h, out float k)
     {
-        if (!s.Hub) return ClubStage.Size(of, out w, out h);
-        w = of.layout.width; h = of.layout.height;
-        return w > 100 && h > 100;
+        if (!s.Hub) return ClubStage.Room(of, CompStatsPlan.MinW, CompStatsPlan.MinH, out w, out h, out k);
+        k = 1; w = of.layout.width; h = of.layout.height;
+        if (!(w > 100 && h > 100)) return false;
+        PageScale.Fit(w, h, CompStatsPlan.MinW, CompStatsPlan.MinH, out w, out h, out k); return true;
     }
     private static bool Sized(Site s, VisualElement of)
     {
-        if (!Room(s, of, out float w, out float h) || Math.Abs(w - s.W) <= 0.5f && Math.Abs(h - s.H) <= 0.5f) return true;
+        if (!Room(s, of, out float w, out float h, out float k) || Math.Abs(w - s.W) <= 0.5f && Math.Abs(h - s.H) <= 0.5f && Math.Abs(k - s.K) <= 0.002f) return true;
         if (!CompStatsPlan.Fits(w, h)) return false;
-        s.W = w; s.H = h; s.Built = -1;
+        s.W = w; s.H = h; s.K = k; s.Built = -1;
+        if (s.Hub) { if (s.View != null) s.View.Small = k; } else Stage.K = k;
         return true;
     }
 
@@ -238,13 +240,13 @@ internal static class CompStats
     private static bool HubMount(VisualElement host, VisualElement under)
     {
         if (_over != null && _hubHost.Pointer == host.Pointer && _over.panel != null) return true;
-        if (!Room(Hub, host, out float w, out float h) || !CompStatsPlan.Fits(w, h)) return false;
+        if (!Room(Hub, host, out float w, out float h, out float k) || !CompStatsPlan.Fits(w, h)) return false;
         BlackBox.Made("compstats");
-        _hubHost = host; _under = under; Hub.W = w; Hub.H = h; Hub.Built = -1;
+        _hubHost = host; _under = under; Hub.W = w; Hub.H = h; Hub.K = k; Hub.Built = -1;
         _over = new VisualElement { name = "olr-comp-analytics" };
         var s = _over.style;
-        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h; s.backgroundColor = KeyFindings.Ground; s.display = DisplayStyle.None;
-        Hub.View = new ClubView("olr-comp-analytics-view", Part, what => Clicked(Hub, what));
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w * k; s.height = h * k; s.backgroundColor = KeyFindings.Ground; s.display = DisplayStyle.None;
+        Hub.View = new ClubView("olr-comp-analytics-view", Part, what => Clicked(Hub, what)) { Small = k };
         _over.Add(Hub.View.Root);       // no backdrop of the page's: the Data Hub has one plain ground
         ClubStage.Into(host, _over);
         Tip.Font(under, _over);
@@ -265,7 +267,7 @@ internal static class CompStats
         {
             Hub.Look = now + Every;
             if (!Sized(Hub, host)) { HubHide(); return; }
-            _over.style.width = Hub.W; _over.style.height = Hub.H;
+            _over.style.width = Hub.W * Hub.K; _over.style.height = Hub.H * Hub.K;
             if (host.hierarchy.childCount > 0 && host.hierarchy[host.hierarchy.childCount - 1].Pointer != _over.Pointer) _over.BringToFront();
         }
         if (Hub.R == null || _chosen != null && !Same(_chosen, Hub.R.Comp)) Begin(Hub, _chosen ?? Comps[0].Comp, now);
@@ -372,7 +374,7 @@ internal static class CompStats
     // ---- which figures FM has -----------------------------------------------------------------------------------------------------------------------------------------------------
     //
     // FM lists its figures of a competition by number, a group at a time, and says each one's name. Once a session, for the log only: what further
-    // columns and lists the page can have (Nathan 23 Dec 19:49: "Do we not want more stats?"). 0.17 stopped at the first answer and had none.
+    // columns and lists the page can have (owner 23 Dec 19:49: "Do we not want more stats?"). 0.17 stopped at the first answer and had none.
     private sealed class Book { public ClubAsk A = new(Part); public string Side = ""; public float From, StillAt; public int Was = -1; public readonly HashSet<int> Types = new(); public readonly SortedDictionary<int, string> Names = new(); public readonly List<string> Groups = new(); }
     private static readonly List<Book> Books = new();
     private static bool _listed;

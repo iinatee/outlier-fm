@@ -67,7 +67,7 @@
     height: 12px;
 }
 
-/* Verdicts (classes from the datahub_verdicts patch): their words in their band's colour, no box (Nathan 21 Dec: less
+/* Verdicts (classes from the datahub_verdicts patch): their words in their band's colour, no box (owner 21 Dec: less
    "tile-y"): much better top, better good, level middle, worse low. */
 .olr-verdict-bg-better2,
 .olr-verdict-bg-better1,

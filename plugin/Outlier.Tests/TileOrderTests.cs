@@ -5,7 +5,7 @@ using Xunit;
 
 public class TileOrderTests
 {
-    // Team Analytics' 28 as drawn for Nathan on 23 Dec 2026 (datahub/order-0160)
+    // Team Analytics' 28 as drawn for the owner on 23 Dec 2026 (datahub/order-0160)
     private static readonly string[] Team =
     {
         "GENERAL PERFORMANCE", "TEAM DEFENDING", "TEAM ATTACKING", "GOAL OUTPUT", "AERIAL", "GOALKEEPING",

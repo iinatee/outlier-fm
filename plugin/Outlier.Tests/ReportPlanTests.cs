@@ -37,7 +37,7 @@ public class ReportPlanTests
         }
     }
 
-    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    // The owner 23 Dec 00:32: "names should never appear cut off"
     [Theory, MemberData(nameof(Sizes))]
     public void OnThePitchEveryNameIsWholeAndNobodyLiesOverAnother(float w, float h)
     {

@@ -10,7 +10,7 @@ namespace Outlier;
 
 // Writes probe results to BepInEx\outlier-probe\. probe.log mirrors the
 // BepInEx log lines; other files hold larger dumps.
-// 0.7.56 (Nathan 19:34 occasional stutter): no file is touched on the game's thread any more. Lines and files are
+// 0.7.56 (owner 19:34 occasional stutter): no file is touched on the game's thread any more. Lines and files are
 // queued and written by one background thread (a disk or antivirus pause can no longer hold a frame).
 internal static class Out
 {
@@ -69,7 +69,7 @@ internal static class Out
 
     // 0.8.1 (WTS idea 25): with [Privacy] NamesInLogs false (the default) every log line has the names Outlier has read
     // (league players, short forms, teams; the squad) taken out, and dumps of FM's screens and the league sample file
-    // are not written. Nathan's test runs set it true in outlier.cfg.
+    // are not written. The owner's test runs set it true in outlier.cfg.
     public static bool Names = true;
     private static volatile string[] _private = System.Array.Empty<string>();
     private static readonly HashSet<string> PrivateSet = new();

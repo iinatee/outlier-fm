@@ -9,14 +9,14 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// A1214-D14 (Gate F3 / S25, Nathan 08:20: keep the competition colour as an at-a-glance indicator). Fixture
+// A1214-D14 (Gate F3 / S25, the owner 08:20: keep the competition colour as an at-a-glance indicator). Fixture
 // tables whose competition cells FM builds in code (Portal Overview Fixture Schedule tile, Portal > Fixture
 // Schedule list) get a 3 px bar in the competition's own colour (comp.PrimaryColor) on the left of each
 // Competition cell. Tables: any StreamedTable with a "Competition" column. Colours are read per competition from
 // the table's rows; cells are matched by the competition name they show. Logged as "compcolour:".
 //
-// 0.7.68 (Nathan 15 Dec 20:08: "The competition colours take a half second to load on each screen they're needed -
-// fix it"). Three causes, from Nathan's 0.7.67 run:
+// 0.7.68 (owner 15 Dec 20:08: "The competition colours take a half second to load on each screen they're needed -
+// fix it"). Three causes, from the owner's 0.7.67 run:
 //  - a table was only found when the census walk next reached it (the Portal's fixture table 4.9 s after it was
 //    built), and then painted on a 0.4 s cadence;
 //  - its competition cells were found by walking the whole table (12 ms in one frame on the Competitions screen);
@@ -29,7 +29,7 @@ namespace Outlier;
 // "compcolour: first bar ..." says, per table, how soon the first bar came after FM bound the table and after the
 // first competition name showed (should be the same frame).
 //
-// 0.7.69 (Gate on Nathan's 0.7.68 run: the session's first fixture table had its first bar 224 ms after its first
+// 0.7.69 (Gate on the owner's 0.7.68 run: the session's first fixture table had its first bar 224 ms after its first
 // name showed, and since B60 the Portal's UCL and Super Cup cells first took the Eredivisie's colour, because that
 // tile's 'competition' binding, inside the table, is the screen's league):
 //  - a cell's own answer is used only when the competition it came from carries the cell's name (Name or ShortName);
@@ -37,7 +37,7 @@ namespace Outlier;
 //  - colours read from the rows are kept in outlier-probe\compcolours.tsv and put on the tables of the next session
 //    from their first frame (the rows still read them and put any change right).
 //
-// 0.7.70 (Nathan 21:54 on 0.7.69: "Only loads 3 colours on the fixture schedule"; bars on Cambuur, FC Utrecht and FC
+// 0.7.70 (owner 21:54 on 0.7.69: "Only loads 3 colours on the fixture schedule"; bars on Cambuur, FC Utrecht and FC
 // Groningen only, none on the UCL rows). Two causes:
 //  - FM's list rows are the children of the list's DropTarget #View (.virtualised-list__view), the scroll content's
 //    only child. 0.7.68 took the scroll content's children as the rows, so a whole list was one "row", walked once
@@ -46,7 +46,7 @@ namespace Outlier;
 //    (log: "5 competition cells in 1 rows"). Small tables (Portal tile, Competitions) fitted in the 400 nodes by luck.
 //    Now the rows are #View's children. A row's cell is found from FM's CompButton with one UI query and a few steps
 //    up (the way learned from the first row): a few calls a row, within the time each frame (0.7.69's one walk cost
-//    up to 7 ms in a frame in Nathan's run). A row with no cell yet keeps being looked at (less often after six
+//    up to 7 ms in a frame in the owner's run). A row with no cell yet keeps being looked at (less often after six
 //    tries), a row whose content FM built again or whose cell left the panel is looked into again, and swapped rows
 //    are listed again.
 //    Offline: workflow/dumps A4-s20-title (21 rows): 0.7.69's walk found 2 cells, 0.7.70's lookup 21.
@@ -163,7 +163,7 @@ internal static class CompColour
         catch { }
     }
 
-    // 0.7.55 (Nathan 19:31 "Competition colours here": UCL and ED bars white). FM's PrimaryColor is near-white
+    // 0.7.55 (owner 19:31 "Competition colours here": UCL and ED bars white). FM's PrimaryColor is near-white
     // (#F8F8F8) for the Eredivisie, UCL and Super Cup (their brand mark is white); KNVB Beker's is red. So the
     // Primary, Secondary and Tertiary colours are all read and the first one that shows as a colour on Outlier's
     // dark rows is used: not near-white, not near-black. A dark but coloured one is lifted to be visible.
@@ -315,7 +315,7 @@ internal static class CompColour
         Line(ref _foundNotes, 2, $"fixture table with a Competition column found {(census ? "by the census walk" : $"{(now - boundAt) * 1000f:0} ms after FM bound it")} ({(float.IsNaN(w) ? "not laid out yet" : $"{w:0} wide")})");
     }
 
-    // 0.7.73: one frame of compcolour took 28.4 ms in Nathan's 0.7.72 run (20.6 ms in 0.7.71) and its log can't say
+    // 0.7.73: one frame of compcolour took 28.4 ms in the owner's 0.7.72 run (20.6 ms in 0.7.71) and its log can't say
     // where: a frame over 4 ms now logs its parts (cap 3).
     private static long _tCache, _tCheck, _tRead, _tRelist, _tLook, _tPaint, _tRecheck, _tSrc, _askMax, _askSum;
     private static int _frameAsks, _gc0;
@@ -869,7 +869,7 @@ internal static class CompColour
                     if (txt.Length > 0 && CellAsked.Add(txt)) AskCell(t, c.Te, txt);
                 }
             }
-            // 0.7.73 (Nathan 22:59 on 0.7.72: "Fixtures better, they bug slightly when scrolling"). A recycled row can
+            // 0.7.73 (owner 22:59 on 0.7.72: "Fixtures better, they bug slightly when scrolling"). A recycled row can
             // switch FM's competition cell to a variant made only now (0.7.72 log: "2 competition buttons, cells
             // '(empty)', 'Eredivisie'"). 0.7.72 waited for three blank checks (a quarter second or more while
             // scrolling) and took the bars off before looking again. Now a row whose cells all show no text is looked

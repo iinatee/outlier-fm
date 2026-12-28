@@ -4,7 +4,7 @@ using Xunit;
 public class StatShortTests
 {
     [Theory]
-    // FM's General Performance pizza on a team report's Overview (Nathan's 0.10.12 shot of FC Groningen)
+    // FM's General Performance pizza on a team report's Overview (the owner's 0.10.12 shot of FC Groningen)
     [InlineData("Pass Completion Ratio (%)", "Pass %")]
     [InlineData("Shots On Target Ratio (%)", "On Target %")]
     [InlineData("Shots on Target Ratio (%)", "On Target %")]

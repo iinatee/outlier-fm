@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Outlier;
 
-// 0.10.1 (WTS idea 13, Nathan 21 Dec 22:08 "All five, in the doc's order"): the figures behind the contracts timeline on
+// 0.10.1 (WTS idea 13, the owner 21 Dec 22:08 "All five, in the doc's order"): the figures behind the contracts timeline on
 // Recruitment > Contracts (Contracts.cs draws it). Each listed player's wage in this season and the next four, the season
 // their contract ends in, and per season the wage bill, players under contract and contracts ending, against the club's
 // wage budget. No game types here (tests).

@@ -5,13 +5,13 @@ using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// What the badges under Coach Report say beside themselves (Nathan 25 Dec 2026 16:05: "Can the info icons under coach report be expanded -
+// What the badges under Coach Report say beside themselves (owner 25 Dec 2026 16:05: "Can the info icons under coach report be expanded -
 // where there is space"): FM's title for each, and its reason in as few words as say it, laid out for the room the card has left. Worked
 // out here without the game; FlagRows.cs puts it on the page.
 internal static class FlagRule
 {
     internal const float RowH = 20, Size = 13, TitleSize = 14, Badge = 44, Gap = 8;      // Badge: FM's own with the space after it
-    internal const float Between = 3, Most = 6;          // the space between two badges, at the least and at the most (Nathan 25 Dec: "The icons shouldn't touch")
+    internal const float Between = 3, Most = 6;          // the space between two badges, at the least and at the most (owner 25 Dec: "The icons shouldn't touch")
 
     // Text: what stands beside the title, "" for nothing. Under: below the title, across the row. Lines: of the whole row. Whole: nothing FM
     // says is left out; otherwise the hint under the mouse has it

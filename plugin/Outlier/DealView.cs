@@ -7,10 +7,10 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// What Outlier draws on the talks pages (drawings v6, Nathan's pick of 22 Dec 2026 19:04): the player beside ours of the
+// What Outlier draws on the talks pages (drawings v6, the owner's pick of 22 Dec 2026 19:04): the player beside ours of the
 // position with FM's own ability stars, the verdict with the facts it comes from, the key figures over them, and what the deal
 // does to the budgets. Negotiation.cs says what stands in them and where; DealRule.cs judges. The lines are the player header's
-// (drawings v8, after Nathan's "in the player header style" of 23 Dec): a name at the left, its figure at the right, every
+// (drawings v8, after the owner's "in the player header style" of 23 Dec): a name at the left, its figure at the right, every
 // other line tinted, ratings in FM's pill.
 //
 // Every text is in FM's own font (its class "sitext" on the box: what is in it inherits it).
@@ -224,7 +224,7 @@ internal static class DealView
         Clip(Lbl(head, title, 16, Text, true));
         var right = Row(head);
         right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = 12;
-        // with both beside the title a narrow panel (a transfer's, 389 on Nathan's screen) has room for smaller ones only; so has the
+        // with both beside the title a narrow panel (a transfer's, 389 on the owner's screen) has room for smaller ones only; so has the
         // promises' (448) beside its long title, which was cut in 0.11
         bool both = also != "" && v.Word != "", small = width < (both ? 436 : title.Length > 20 ? 480 : 0);
         float size = v.Steps > 0 && !small ? 16 : 14;
@@ -260,7 +260,7 @@ internal static class DealView
         }
     }
 
-    // Hints (Nathan 23 Dec 14:19, on 0.14.0): not all of a block opens them, and they stand beside what is read there, never on it
+    // Hints (owner 23 Dec 14:19, on 0.14.0): not all of a block opens them, and they stand beside what is read there, never on it
     // (Tip.Info.Free). On the graph's 16 alone they were hard to hit (16:02, on 0.15.0), so: the graph as high as its line, with
     // what stands for it in figures where that is next to it. A line's name and the words after its graph open none.
 
@@ -428,7 +428,7 @@ internal static class DealView
         Bar(all, i, bad, good, 6).style.marginTop = 6;
     }
 
-    // The budgets on the transfer page, in the one panel (Nathan 23 Dec 16:05, on 0.15.0: "where are [...] the bars under recruitment
+    // The budgets on the transfer page, in the one panel (owner 23 Dec 16:05, on 0.15.0: "where are [...] the bars under recruitment
     // budgets"; the bars were 60 wide and 4 high, between the words): FM's name and amount, then what the deal takes and what is left
     // after it in columns under their heads, and under all of them a bar as wide as the card. The scouting budget stands beside the
     // button. Without a deal to count (a loan) they are three plain lines. Room round the words and over the bars: "Less squished

@@ -69,7 +69,7 @@ internal static partial class MatchNow
             if (!g.New.Contains(k) || now < g.Due.GetValueOrDefault(k)) continue; g.New.Remove(k); g.Due[k] = now + (k == "advice" ? 0.3f : k is "hteam" or "ateam" ? 1.5f : 1f); if (p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K))) break;
         }
     }
-    // A side's pitch opened over that side's columns (Nathan 24 Dec 18:44: "should be smoothly expandable when selected"). It is laid out whole, out of sight, and then
+    // A side's pitch opened over that side's columns (owner 24 Dec 18:44: "should be smoothly expandable when selected"). It is laid out whole, out of sight, and then
     // uncovered from where the small one stands: nothing in it is drawn or laid out again while it grows
     private const float Grow = 0.24f;
     private static void Widen(Page p, Match m, float now)
@@ -86,7 +86,7 @@ internal static partial class MatchNow
             l.Ready = true;
         }
     }
-    // Every frame, between two beats too: a pitch that opens or closes, and the live match that grows over the three beside and under it or gives them back (Nathan 25 Dec 2026,
+    // Every frame, between two beats too: a pitch that opens or closes, and the live match that grows over the three beside and under it or gives them back (owner 25 Dec 2026,
     // of 0.35: "could be smoother. Fade it open instead of instantly opening")
     private static void Grown(float dt)
     {
@@ -128,7 +128,8 @@ internal static partial class MatchNow
     }
     private static readonly Dots _none = new();
     // Whether the grid's pages have a place on this screen: the page is on the grid, and the screen is wide enough. Else all is as before it
-    private static bool Broad(Page p) => GridOn && !p.Flat && MatchGrid.Broad(p.Root.worldBound.width / MatchTool.Grown(High(p)));
+    private static bool Broad(Page p) => GridOn && !p.Flat && Broad(p, p.Root.worldBound);
+    private static bool Broad(Page p, Rect all) { float high = High(p), k = MatchTool.Grown(high); return MatchGrid.Broad(all.width / k, high / k); }
     private static void Redraw(Page p) { if (p.Grid is not { } g) return; g.Again = g.Strip.New = g.Left.New = g.Right.New = g.Wide[0].New = g.Wide[1].New = true; g.Strip.At = g.Left.At = g.Right.At = g.Wide[0].At = g.Wide[1].At = 0; }
 
     private static Layer Made(Page p, Layer l, string name, Action<string> pressed, VisualElement before)
@@ -151,7 +152,7 @@ internal static partial class MatchNow
         var l = g.Strip; var bar = f.Squad; var us = m.F.Of(m.F.OursHome); bool there = bar?.panel != null && !Covered && bar.areAncestorsAndSelfDisplayed && us.Men.Count >= 7;
         float k = MatchTool.Grown(High(p)); var at = there ? bar.worldBound : default; var all = p.Root.worldBound; float w = all.width / k, h = at.height / k; there &= h is > 26 and < 140;
         if (!there) { Aside(g, Covered); l.Show(false); return; }
-        if (w < MatchGrid.LeastW) { k *= w / MatchGrid.LeastW; w = MatchGrid.LeastW; h = at.height / k; }
+        if (MatchGrid.NeedW(w) is var need && w < need) { k *= w / need; w = need; h = at.height / k; }
         if (l.Host == null)
         {
             Made(p, l, "olr-match-strip", what => { if (_p == p && _m is { } q && !Chosen(p, q, what) && what.StartsWith("man:", StringComparison.Ordinal)) Open(p, what); }, null);
@@ -169,7 +170,7 @@ internal static partial class MatchNow
         l.Show(true); Aside(g, true, bar);
     }
     // FM's bar out of sight: under ours, and while Tactics, Set Pieces, Penalties or Opposition Instructions are up, where it shone through at the foot. Its menus open out
-    // of it, and to 0.35 it came back while one was open, through ours (Nathan 25 Dec 2026, 85: "this seems to cause a bug with Fm's own menu"): now only the menu does
+    // of it, and to 0.35 it came back while one was open, through ours (owner 25 Dec 2026, 85: "this seems to cause a bug with Fm's own menu"): now only the menu does
     private static void Aside(GridHost g, bool away, VisualElement bar = null)
     {
         if (away && _tell is { Type: not 0, Quiet: false, Menu: not null }) _menuAt = _tell.Menu; if (_menuAt != null && (_menuAt.panel == null || !_menuAt.IsOpen && _tell?.Menu != _menuAt)) _menuAt = null;
@@ -230,10 +231,10 @@ internal static partial class MatchNow
         if ((g.Tweaks?.panel == null || g.Tactic?.panel == null) && now >= g.NextLook) { g.NextLook = now + 0.5f; g.Tweaks = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); g.Tactic = p.Root.panel?.visualTree.Q("tactic", (string)null); }
         var last = g.Tweaks?.panel == null ? null : g.Tweaks; var first = g.Tactic is { } b && b.panel != null && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
         if (Covered || first == null || last == null || !last.areAncestorsAndSelfDisplayed || !(last.worldBound.width > 1)) { l.Show(false); return; }
-        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k, w = MatchGrid.PagesW * k;
-        if (x + w > all.width / 2 - 170 * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k; bool slim = MatchGrid.Slim(all.width / k); float w = (slim ? MatchGrid.PagesSlim : MatchGrid.PagesW) * k;
+        if (x + w > all.width / 2 - (slim ? 140 : 170) * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
         if (l.Host == null) { Made(p, l, "olr-match-pages", what => { if (_p == p && _m is { } q) Chosen(p, q, what); }, null); l.Host.pickingMode = PickingMode.Ignore; }
-        if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
+        if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k, slim).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
     }
 
     // The match's figures stand in our panel at the right: FM's button for them and what it opens lay under it, a second time (0.23.0). grid null: both back
@@ -272,7 +273,7 @@ internal static partial class MatchNow
     }
 
     // FM's own word from the dugout, which it opens in the upper left corner during a highlight: moved to the right of what stands there, so that it can be read and
-    // pressed whole (0.25.0: under our signs; Nathan 24 Dec 22:22: "Fix dugout popups"). It keeps all it can do, its larger form too
+    // pressed whole (0.25.0: under our signs; the owner 24 Dec 22:22: "Fix dugout popups"). It keeps all it can do, its larger form too
     private static void Tipped(Page p, GridHost g, float now)
     {
         if (g.Said?.panel == null) { if (now < g.NextSaid) return; g.NextSaid = now + 0.25f; g.SaidBy = default; g.Said = p.Root.panel?.visualTree.Q("SiVisible_HasDugoutEvent", (string)null); if (g.Said == null) return; }
@@ -301,6 +302,8 @@ internal static partial class MatchNow
             case "live": s.Large = q[^1] == "large"; if (s.Large) s.Stats = false; return true;
             case "stats": s.Stats = q[^1] == "large"; if (s.Stats) s.Large = false; return true;
             case "map": s.Map = q[^1]; return true;
+            // five columns: which pitch stands under a side's formation
+            case "second" when q.Length == 3 && MatchGrid.Seconds.Contains(q[2]): s.Menu = ""; s.Second[q[1] == "h" ? 0 : 1] = q[2]; return true;
             // on a pitch opened large: whom it is about, and which phase of play
             case "pick" when q.Length == 3 && int.TryParse(q[2], out int no): s.Pick[q[1] == "h" ? 0 : 1] = no; return true;
             case "phase" when q.Length == 3 && int.TryParse(q[2], out int which): s.Phase[q[1] == "h" ? 0 : 1] = Math.Clamp(which, 0, MatchWide.Phases.Length - 1); return true;

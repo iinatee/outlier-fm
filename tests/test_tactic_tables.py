@@ -9,7 +9,7 @@ import patches as P
 from test_planner_table import FM_VIEWS, _View
 
 V = 'TacticTeamSelectionTableView'
-ONE, BOTH = 1515.0, 1000.0            # one pitch: measured in Nathan's screenshot of 22 Dec 22:18; both: estimated
+ONE, BOTH = 1515.0, 1000.0            # one pitch: measured in the owner's screenshot of 22 Dec 22:18; both: estimated
 VIEWS = ('OverviewSelectionInfo', 'PossessionSelectionInfo', 'BothSelectionInfo', 'OverviewFitness')
 
 
@@ -43,7 +43,7 @@ def test_only_the_spare_columns_go():
 
 
 def test_position_and_roles_are_one_width():
-    """Nathan, 25 Dec 2026: "Can these columns look more uniform" (their boxes: tacticcells.py)"""
+    """The owner, 25 Dec 2026: "Can these columns look more uniform" (their boxes: tacticcells.py)"""
     for n, cols in _built().items():
         for area in (BOTH,) if n == 'BothSelectionInfo' else (ONE, ONE + 300):
             got = T.layout(cols, area); wide = {got[c.id] for c in cols if c.id.endswith(('-position', '-role'))}

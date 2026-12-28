@@ -9,9 +9,9 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.22: the recruitment section (Nathan 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"): Targets,
+// 0.10.22: the recruitment section (owner 22 Dec 22:28 "a complete recruitment overhaul", 22:44 "Build it as drawn"): Targets,
 // Scouting and Transfers (Deals in the code), each in the place of one of FM's pages, which stays a click away. Squad Planner is FM's own again since
-// 0.10.23 (Nathan 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
+// 0.10.23 (owner 23 Dec 00:17: "This isn't the squad planner I'm familiar with"). RecruitRead reads what
 // they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place. Here: when.
 //
 //  * One reading serves all three. It is made once the career has loaded and again after a Continue, in quiet moments, a
@@ -189,13 +189,13 @@ internal static class RecruitPages
         if (s.Page.panel == null) { if (since > 2f) Drop(s); return; }
         var card = s.Page.Q("Card-frame", (string)null);
         if (card == null) { if (since > FindCard) ToFm(s, "FM's page is not made as expected: left as it is"); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (since > 3f) Drop(s); return; }
+        if (!ClubStage.Room(card, RecruitDraw.MinW, RecruitDraw.MinH, out float w, out float h, out float k)) { if (since > 3f) Drop(s); return; }
         if (!RecruitDraw.Fits(w, h)) { ToFm(s, $"the page is {w:0} x {h:0}, Outlier's needs {RecruitDraw.MinW:0} x {RecruitDraw.MinH:0}: FM's shown"); return; }
         if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm(s, "you manage no club: FM's shown"); return; }
         var team = Fm.Rewrap(Fm.Context(card, "team", out _));
         if (team?.Get() != null && ClubOurs.Team != null && !ClubOurs.IsTeam(team)) { ToFm(s, "another team's: FM's shown"); return; }
         var page = s.Page;
-        if (!s.Stage.Mount(page, card, w, h)) { ToFm(s, "FM's page is empty: left as it is"); return; }
+        if (!s.Stage.Mount(page, card, w, h, k)) { ToFm(s, "FM's page is empty: left as it is"); return; }
         s.On = page; s.Page = null; s.Built = -1; s.Seen = false; s.GoneAt = -1f; s.Look = 0f; s.Spent = 0;
     }
 
@@ -214,10 +214,10 @@ internal static class RecruitPages
             else if (!seen && s.Seen) { s.GoneAt = now; s.Stage.Return(); }
             s.Seen = seen;
             if (!seen && !s.Keep && s.GoneAt >= 0 && now - s.GoneAt > 20f) { Drop(s); return; }
-            if (seen && !s.Stage.Away && ClubStage.Size(s.Stage.Card, out float w, out float h) && (Math.Abs(w - s.Stage.W) > 2 || Math.Abs(h - s.Stage.H) > 2))
+            if (seen && !s.Stage.Away && ClubStage.Room(s.Stage.Card, RecruitDraw.MinW, RecruitDraw.MinH, out float w, out float h, out float k) && s.Stage.Other(w, h, k, 2))
             {
                 if (!RecruitDraw.Fits(w, h)) { ToFm(s, $"the page became {w:0} x {h:0}: FM's shown"); return; }
-                s.Stage.W = w; s.Stage.H = h; s.Built = -1;
+                s.Stage.W = w; s.Stage.H = h; s.Stage.K = k; s.Built = -1;
             }
         }
         if (s.Stage.Away) return;

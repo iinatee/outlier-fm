@@ -5,7 +5,7 @@ namespace Outlier;
 
 // When what Outlier holds of a save has to go, free of Unity and FM types so Outlier.Tests checks it.
 //
-// Nathan 27 Dec 2026 on 0.45.1, after loading an Arsenal save 11 s after a match with Roda: "Some serious oddities here." (the Continue
+// The owner 27 Dec 2026 on 0.45.1, after loading an Arsenal save 11 s after a match with Roda: "Some serious oddities here." (the Continue
 // panel showed Roda's week) and "Also odd?" (Home fell back to FM's own page). FM puts up a loading screen as a match ends too, and until then
 // every loading screen within 60 s of a match was taken for that one, so a save loaded in that minute cleared nothing. Now:
 //  * the match's own is the first one that opens in the moment the match ends (log of 0.45.1: the same millisecond), and only that one

@@ -6,16 +6,16 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The ground of the match behind the match page (Nathan 24 Dec 2026 18:44, on 0.23.0: "Is a pitch background of sorts possible? You don't feel very in the match
+// The ground of the match behind the match page (owner 24 Dec 2026 18:44, on 0.23.0: "Is a pitch background of sorts possible? You don't feel very in the match
 // between highlights"). FM switches its match camera off between highlights (MatchVisualizationMode.SetEnabledMainMatchCamera) and leaves the screen dark. So one
-// picture, as large as the screen, is taken while a highlight has the screen, and stands behind the page once that comes back (small and soft until 0.35; Nathan 25 Dec: "could be
+// picture, as large as the screen, is taken while a highlight has the screen, and stands behind the page once that comes back (small and soft until 0.35; the owner 25 Dec: "could be
 // sharper and from a fixed position each time"): FM's camera is put over the halfway line for that one picture and is back before FM draws its own.
 //
 //  * Only while FM's camera is on and drawing by itself, a second into a highlight and not in a replay: the state FM draws in every frame. A camera that is off is
 //    never asked for a picture: FM's own parts of the drawing run from Unity's side, no catch of ours reaches a fault in there, and FM closes the game over one.
 //  * One good picture for each match, kept over the break. Empty: the next highlight is tried, three in all.
 //  * Until there is one, a ground of our own in the home club's colours stands there from the kick-off (MatchGroundPlan.cs): not every match begins with a highlight
-//    (Nathan 24 Dec 20:09). It is worked out off the game's thread and asks nothing of FM.
+//    (owner 24 Dec 20:09). It is worked out off the game's thread and asks nothing of FM.
 //  * Where FM draws its camera into a picture of its own, that is copied and nothing is drawn at all.
 internal static class MatchGround
 {
@@ -76,7 +76,7 @@ internal static class MatchGround
         _tried = true; _goals = Ours(f); Take(root, f);
     }
 
-    // The camera that draws the highlight now. FM's director names one, but in Nathan's matches on 0.24 and 0.25 that one was never on while a highlight was shown, so no
+    // The camera that draws the highlight now. FM's director names one, but in the owner's matches on 0.24 and 0.25 that one was never on while a highlight was shown, so no
     // picture was ever taken: then the one that does draw the screen is taken from Unity's own list, which has only cameras that are on
     private static string _by = ""; private static float _none = -1; private static bool _told; private static int _tries; private const int Tries = 5;
     private static bool Sees(float now)
@@ -138,7 +138,7 @@ internal static class MatchGround
     }
 
     // The crowd isn't part of the stadium: FM works out who is in view and hands them to the camera anew in every frame, after all of ours has run (CrowdController.LateUpdate),
-    // so a picture taken here had empty stands (Nathan 26 Dec 2026, of 0.37: "Where are the fans?"). It is asked for them now, for where the camera stands now; twice, because
+    // so a picture taken here had empty stands (owner 26 Dec 2026, of 0.37: "Where are the fans?"). It is asked for them now, for where the camera stands now; twice, because
     // what it works out the first time is only drawn by the second. The time it is told is none, so nobody moves
     private const int Drawn = 0x30007;        // CrowdOptions: people culled, drawn or animated, seats culled or drawn
     private static string Fans()
@@ -197,7 +197,7 @@ internal static class MatchGround
         VisualElement Layer(string n) { var e = new VisualElement { name = n, pickingMode = PickingMode.Ignore }; e.style.position = Position.Absolute; return e; }
         var at = Layer(name); at.style.overflow = Overflow.Hidden; at.style.display = DisplayStyle.None; at.style.opacity = 0; var still = Layer(name + "-still"); Lit(still.style); at.hierarchy.Add(still); return at;
     }
-    // FM's match page begins under its bar, some 74 units down, and what is above it was black: a strip across the top of the stadium (Nathan 26 Dec 2026, of 0.37: "I don't
+    // FM's match page begins under its bar, some 74 units down, and what is above it was black: a strip across the top of the stadium (owner 26 Dec 2026, of 0.37: "I don't
     // understand the strip at the top?"). The picture reaches to the top of the screen. Where FM's bar lies over the page it simply begins higher; where it doesn't, or something on
     // the way up would cut it off, the piece above the page stands in the bar itself, under its buttons
     private static VisualElement _top, _band; private static (Rect Root, Rect Whole, IntPtr Band) _laid; private static float _look;

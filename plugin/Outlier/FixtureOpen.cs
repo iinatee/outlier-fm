@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// After 0.42 (Nathan 27 Dec 2026, on 0.42.0: "Clicking the fixture listed should take you to that fixture under fixture schedule."): a match pressed on Home opens FM's
+// After 0.42 (owner 27 Dec 2026, on 0.42.0: "Clicking the fixture listed should take you to that fixture under fixture schedule."): a match pressed on Home opens FM's
 // Fixture Schedule with that match chosen in its list, so its card, report and earlier meetings stand beside it, as after a click on its row.
 //  * The row is found by the day: a team plays once a day. FM's list is of the season; a match of another one isn't in it, and the page stays as FM opens it.
 //  * FM chooses the next match itself once it knows which that is, and may do so after us: ours is put back until the page has stood for a moment.

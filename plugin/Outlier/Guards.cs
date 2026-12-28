@@ -41,7 +41,7 @@ internal static class Guards
     // "" when the peer group is big enough, else the words to show beside the peer count.
     public static string SampleTag(int peers) => peers < TooFewPeers ? "too few peers" : peers < SmallPeers ? "small sample" : "";
 
-    // 0.10.14 (Nathan 22 Dec 01:20: "Analysis still states eredivise; what is the comparison shown?"): who a percentile is
+    // 0.10.14 (owner 22 Dec 01:20: "Analysis still states eredivise; what is the comparison shown?"): who a percentile is
     // against, said in full: how many players, of which position, in whose league.
     public static string Group(string pos, int n = 2)
     {
@@ -106,7 +106,7 @@ internal static class Guards
         return true;
     }
 
-    // What every graph compares with: the median (Nathan 27 Dec 2026, on 0.43.0: "Switch everything from mean to median. Show the 50% as a
+    // What every graph compares with: the median (owner 27 Dec 2026, on 0.43.0: "Switch everything from mean to median. Show the 50% as a
     // dotted line and then include 25% and 75% when enlarged."). The mean is only said, beside the median, under the mouse ("You can include
     // both mean and median when the statistic is hovered"). Low and High: a quarter of all are at or under Low, a quarter at or over High.
     internal readonly struct Mids

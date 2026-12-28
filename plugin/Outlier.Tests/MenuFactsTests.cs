@@ -141,7 +141,7 @@ public class MenuFactsTests
     [InlineData(false, false, true, true, "AsIs")]          // a tick
     [InlineData(false, true, true, true, "BesideArrow")]
     [InlineData(true, false, false, true, "Picture")]
-    // to the left (Nathan's picture of 25 Dec 20:16): the arrow stands here, and stays
+    // to the left (the owner's picture of 25 Dec 20:16): the arrow stands here, and stays
     [InlineData(false, true, false, false, "AsIs")]
     [InlineData(false, true, true, false, "AsIs")]
     [InlineData(false, false, false, false, "Hidden")]
@@ -150,7 +150,7 @@ public class MenuFactsTests
     public void AnArrowIsNeverHidden(bool picture, bool opens, bool ticked, bool toTheRight, string part) =>
         Assert.Equal(part, MenuFacts.LeftPart(picture, opens, ticked, toTheRight).ToString());
 
-    // Nathan 25 Dec 2026, on 0.35.0: "The first 3 times you right click a player are each different."
+    // The owner 25 Dec 2026, on 0.35.0: "The first 3 times you right click a player are each different."
     [Theory]
     [InlineData(false, false, true, "Head")]     // the first right-click: FM has not said which picture it is
     [InlineData(false, true, true, "Copy")]      // it is known, FM is loading it, Outlier has it
@@ -218,7 +218,7 @@ public class MenuFactsTests
     private static string Groups(string above) => string.Concat(MenuFacts.Lines(above.Select(c => c == '|').ToList()).Select(b => b ? '|' : '.'));
 
     [Theory]
-    // Nathan's shot of 22 Dec 01:37: name | Squad, Agreed Playing Time, Planner | Training | Transfer, Discuss, Contract |
+    // The owner's shot of 22 Dec 01:37: name | Squad, Agreed Playing Time, Planner | Training | Transfer, Discuss, Contract |
     // Report | Interaction | Misc, In-Game Editor
     [InlineData(".|..||..|||.", ".|..|...|...")]
     [InlineData(".....", ".....")]                 // his side menu: no lines, none added
@@ -249,7 +249,7 @@ public class MenuFactsTests
     [InlineData(null, null)]
     public void Per90(string a, string b) => Assert.Equal(b, MenuFacts.Per90(a));
 
-    // Nathan 23 Dec 19:49: "Sidebar is slow to update."
+    // The owner 23 Dec 19:49: "Sidebar is slow to update."
     [Fact]
     public void A_figure_stands_until_FM_gives_the_new_one()
     {
@@ -366,7 +366,7 @@ public class MenuFactsTests
         Assert.Equal("£270K left", MenuFacts.Words(Fact_.ScoutingBudget, c));
     }
 
-    // 0.19.1, Nathan 23 Dec 22:34: "Message notifications need to appear/disappear instantly."
+    // 0.19.1, the owner 23 Dec 22:34: "Message notifications need to appear/disappear instantly."
     private static int Asks(MenuFacts.MailPace p, float from, float to, bool open = false, bool card = false)
     {
         int n = 0;

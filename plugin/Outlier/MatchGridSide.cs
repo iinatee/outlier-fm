@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Beside a highlight (Nathan 24 Dec 2026 15:42, on the drawing: "Is the first during a highlight? ... then I like it"): one panel at each side of the match,
+// Beside a highlight (owner 24 Dec 2026 15:42, on the drawing: "Is the first during a highlight? ... then I like it"): one panel at each side of the match,
 // each with tabs and a way to put it aside. They are the page's own panels (MatchGrid.Draw) drawn into a column, so a figure looks the same in both.
 // Left: your shape, your instructions, the other side. Right: the match, your team, the maps, the table, the other grounds. MatchNow puts them there.
 internal static partial class MatchGrid

@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.15 (Nathan 22 Dec 18:51, on 0.10.14: "They take a second to load, almost everywhere, and change colours. They need to
+// 0.10.15 (owner 22 Dec 18:51, on 0.10.14: "They take a second to load, almost everywhere, and change colours. They need to
 // be instant."): FM's ratings, the form bars and the compared attributes get their colour in the same call in which FM fills
 // them in, so they are never drawn in another one.
 //

@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.14 (Nathan 22 Dec 01:20: "Form ratings need updating to the avg rating colours"): the small bars of a player's last
+// 0.10.14 (owner 22 Dec 01:20: "Form ratings need updating to the avg rating colours"): the small bars of a player's last
 // five matches in FM's squad tables (the columns Ratings.BarColumn names, found by CellColour). FM gives a bar one of five
 // colours by the whole number of its match's rating, so a 6.1 and a 6.9 looked alike; here each has its rating's colour, as
 // the figures beside it have. The bar shows no figure, so its match is read from the list row FM bound it to ("playerform"),

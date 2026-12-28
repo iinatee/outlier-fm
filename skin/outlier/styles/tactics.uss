@@ -5,7 +5,7 @@
    of choices next to each other have their widths in the templates too. */
 
 /* Each side of the game has a colour of its own: for what is set, for headings, and for FM's own buttons next to each other (its names
-   for the colour of the one that is on). In possession teal (Nathan, 23 Dec), out of it orange-brown. Where there is one side, theme.uss's */
+   for the colour of the one that is on). In possession teal (owner, 23 Dec), out of it orange-brown. Where there is one side, theme.uss's */
 .olr-in {
     --olr-side: #22625F;
     --olr-side-edge: #6DB3AC;
@@ -25,7 +25,7 @@
 }
 
 /* A button of FM's with no ground of its own (tactics.py, stay_lit), and All Matches and Next Match: FM's names for its colour under the
-   mouse. They were a slate next to the panel's own, so the light was only seen while it faded in (Nathan on 0.44) */
+   mouse. They were a slate next to the panel's own, so the light was only seen while it faded in (owner on 0.44) */
 .olr-stays-lit {
     --buttons-toggle-active-base-hover: var(--olr-fill-20);
     --theme-core-base-surface-base-hover: var(--olr-fill-20);

@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.16: Club > Club History as Nathan approved it (22 Dec 19:11 "Build both as drawn"): trophies, titles, records, the best
+// 0.10.16: Club > Club History as the owner approved it (22 Dec 19:11 "Build both as drawn"): trophies, titles, records, the best
 // eleven, the league places and the managers on one page. ClubHistoryPlan says what goes where; the rest works as the club's own
 // page does (ClubPage): your club is read before the page is opened, another's as it opens. "All of FM's records" shows FM's
 // page, with a way back. Read only. [Views] ClubHistory.
@@ -162,7 +162,7 @@ internal static class ClubHistory
         if (_found.panel == null) { if (now - _openedAt > 2f) Drop(); return; }
         var card = CardIn(_found);
         if (card == null) { if (now - _openedAt > 2f) LeaveToFm("FM's page has no #Card-frame: left as it is"); return; }
-        if (!ClubStage.Size(card, out float w, out float h)) { if (now - _openedAt > 3f) LeaveToFm("FM never laid its page out: left as it is"); return; }
+        if (!ClubStage.Room(card, ClubPlan.MinW, ClubPlan.MinH, out float w, out float h, out float k)) { if (now - _openedAt > 3f) LeaveToFm("FM never laid its page out: left as it is"); return; }
         if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page is {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown"); return; }
         var club = Fm.Rewrap(Fm.Context(card, "teamcontainer", out _));
         if (club?.Get() == null) { if (now - _openedAt > 1f) LeaveToFm("no club behind the page: FM's shown"); return; }
@@ -172,7 +172,7 @@ internal static class ClubHistory
             return;   // else a frame or two
         }
         var found = _found;
-        if (!Stage.Mount(found, card, w, h)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
+        if (!Stage.Mount(found, card, w, h, k)) { LeaveToFm("FM's page is not made as expected: left as it is"); return; }
         _found = null;
         Begin(club, now);
         Live(now);
@@ -215,10 +215,10 @@ internal static class ClubHistory
         if (!Stage.Away && (!_shown || now >= _sizeAt))
         {
             _sizeAt = now + 0.1f;
-            if (ClubStage.Size(Stage.Card, out float w, out float h) && (Math.Abs(w - Stage.W) > 2 || Math.Abs(h - Stage.H) > 2))
+            if (ClubStage.Room(Stage.Card, ClubPlan.MinW, ClubPlan.MinH, out float w, out float h, out float k) && Stage.Other(w, h, k, 2))
             {
                 if (!ClubHistoryPlan.Fits(w, h)) { LeaveToFm($"the page became {w:0} x {h:0}, Outlier's needs {ClubPlan.MinW:0} x {ClubPlan.MinH:0}: FM's shown"); return; }
-                Stage.W = w; Stage.H = h; _r.Built = -1; CloseList();
+                Stage.W = w; Stage.H = h; Stage.K = k; _r.Built = -1; CloseList();
             }
         }
         Again(_r, now);
@@ -470,7 +470,7 @@ internal static class ClubHistory
         const float row = 28, wide = 260;
         var clubs = _r.Others.Where(o => o.N.Is && o.N.Name != _r.F.Club.Name).OrderBy(o => o.N.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         int n = clubs.Count + (_r.F.OtherName != "" ? 1 : 0);
-        float top = tile.Y + 1 + box.Y + box.H + 4, right = tile.X + 1 + box.X + box.W, high = Math.Min(n * row + 2, Stage.H - top - 20);
+        float k = Stage.K, top = (tile.Y + 1 + box.Y + box.H) * k + 4, right = (tile.X + 1 + box.X + box.W) * k, high = Math.Min(n * row + 2, Stage.H * k - top - 20);
         _list = new VisualElement { name = "olr-history-clubs" };
         var s = _list.style;
         s.position = Position.Absolute; s.left = right - wide; s.top = top; s.width = wide; s.height = high;

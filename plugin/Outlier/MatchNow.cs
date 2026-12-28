@@ -12,11 +12,11 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// The match page (Nathan 23 Dec 2026 22:34, 24 Dec 01:57 and 02:15; Fm Skin/screens/matchday-overhaul/v3): MatchStage.cs says what goes where, NowBook keeps
+// The match page (owner 23 Dec 2026 22:34, 24 Dec 01:57 and 02:15; Fm Skin/screens/matchday-overhaul/v3): MatchStage.cs says what goes where, NowBook keeps
 // what FM has said, here is what FM is asked, what is read off FM's own elements, and what is pressed. MatchNowBar.cs: a player's card from the squad bar,
 // what he can be told, and the replays. MatchStageRead.cs: what was so before the match.
 //
-//  * The page lies in FM's OverviewPrototype, beside what FM hides and shows and not in it (Nathan: "The menu keeps flashing when playing the
+//  * The page lies in FM's OverviewPrototype, beside what FM hides and shows and not in it (owner: "The menu keeps flashing when playing the
 //    match"). It stands while FM's own part of the screen is there; gone for less than Hold, and nothing of it is seen. Its parts are never
 //    emptied: each is changed where another figure has come, at most once a second (ClubView.Renew, Bx.Live).
 //  * Under it FM's template holds what only FM can draw or work out (matchdata.py, #OlrNow): the live pitch, seen through a hole in our page; and
@@ -253,7 +253,7 @@ internal static partial class MatchNow
         else if (p.Shown && !there)
         {
             if (p.GoneAt < 0) p.GoneAt = now;
-            // play goes on, and a card that is open stays open over the highlight, with the list he was in (Nathan 26 Dec 2026, of 0.37, on Substitute: "it will disappear on
+            // play goes on, and a card that is open stays open over the highlight, with the list he was in (owner 26 Dec 2026, of 0.37, on Substitute: "it will disappear on
             // it's own if the highlight progresses"). Only the older page, whose card stands on the page itself, takes it with it
             if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); if (!Broad(p)) p.Card?.Shut(); else if (p.Card is { Open: not "" }) Note("a highlight begins: the open card stays"); }
         }
@@ -291,7 +291,7 @@ internal static partial class MatchNow
         if (w > 100 && h > 100 && !float.IsNaN(x + y)) Reach(p, all, ref y, ref h);
         if (!(w > 100) || !(h > 100) || float.IsNaN(x + y)) { if (now - p.From > Patient && p.Host == null) { Note("no room given"); _old = true; } return; }
         if (Math.Abs(w - p.W) < 0.5f && Math.Abs(h - p.H) < 0.5f && Math.Abs(x - p.X) < 0.5f && Math.Abs(y - p.Y) < 0.5f && p.Host != null) return;
-        bool grid = GridOn && MatchGrid.Broad(all.width / MatchTool.Grown(High(p))) && Math.Min(w / MatchGrid.LeastW, h / MatchGrid.LeastH) >= 0.8f; float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? MatchGrid.LeastW : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
+        float wide = all.width / MatchTool.Grown(High(p)), need = MatchGrid.NeedW(wide); bool grid = GridOn && Broad(p, all) && Math.Min(w / need, h / MatchGrid.LeastH) >= MatchGrid.LeastK(wide); float k = Math.Min(MatchTool.Grown(High(p)), Math.Min(w / (grid ? need : MatchStage.LeastW), h / (grid ? MatchGrid.LeastH : MatchStage.LeastH)));
         if (k < 0.8f)
         {
             if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); }
@@ -311,7 +311,7 @@ internal static partial class MatchNow
     // that nothing moves while a bar is away
     private static void Reach(Page p, Rect all, ref float y, ref float h)
     {
-        if (!GridOn || !MatchGrid.Broad(all.width / MatchTool.Grown(High(p)))) return; float foot = y + h;
+        if (!GridOn || !Broad(p, all)) return; float foot = y + h;
         if ((p.Band is { panel: not null } known && known.areAncestorsAndSelfDisplayed ? known : p.Band = MatchLift.Seen(p.Root.panel.visualTree)) is { } band && band.worldBound.yMax is var under && ShapeRule.Lifts(all.y + y - under))
         {
             string cut = MatchLift.Cut(p.Root, under) ?? (p.Root.ShouldClip() ? "the page itself" : null); if (cut == null) p.Up = all.y + y - under; else if (!p.Cut) { p.Cut = true; Note($"the page can't begin at FM's bar: #{cut} cuts it off"); }

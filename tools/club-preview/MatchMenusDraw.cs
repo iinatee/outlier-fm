@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Shouts and Tweaks of a match as they are to look (Nathan 26 Dec 2026, of 0.37: "It should contain Tactics, Mentality, Shouts (reworked) and Tweaks (reworked)"). FM's own
+// Shouts and Tweaks of a match as they are to look (owner 26 Dec 2026, of 0.37: "It should contain Tactics, Mentality, Shouts (reworked) and Tweaks (reworked)"). FM's own
 // templates are changed to it (matchmenus.py): this is the drawing only
 internal static class MatchMenusDraw
 {

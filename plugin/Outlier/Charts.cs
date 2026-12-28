@@ -28,7 +28,7 @@ namespace Outlier;
 // graded label colour (the green/orange it paints the number in) gives
 // better/worse.
 //
-// Attribute charts (max 20): slice length = value / 20, coloured with Nathan's
+// Attribute charts (max 20): slice length = value / 20, coloured with the owner's
 // attribute scale.
 internal static class Charts
 {
@@ -64,7 +64,7 @@ internal static class Charts
     private static Color Even => Hex(Olr.Mute);     // FM grades it neither better nor worse
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
 
-    // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
+    // Data Hub colours = the percentile bands of the hover card and data panels (owner 13 Dec 19:54:
     // "I want these colours used for the data hub"), on the stat's place between the
     // league's lowest and highest (FM's min/max for the chart). 0.10.0: from Scale, red to green, changeable in game.
     internal static Color BandTop => Hex(Scale.Top);
@@ -82,7 +82,7 @@ internal static class Charts
             postfix: new HarmonyMethod(typeof(Charts), nameof(DrawPostfix)));
         h.Patch(AccessTools.Method(typeof(FMSpiderChart), nameof(FMSpiderChart.ChangeVisibilityAndLocationChartPointsAndLabel)),
             postfix: new HarmonyMethod(typeof(Charts), nameof(PointsPostfix)));
-        // 0.7.54 (Nathan 18:18 "bugged when initially loading and then the colours switch"): colour the numbers in the
+        // 0.7.54 (owner 18:18 "bugged when initially loading and then the colours switch"): colour the numbers in the
         // same call where FM creates or refills its labels, so FM's grade colours never reach a frame.
         h.Patch(AccessTools.Method(typeof(FMSpiderChart), nameof(FMSpiderChart.CreateOrUpdateChartPointAndLabelVisualElements)),
             postfix: new HarmonyMethod(typeof(Charts), nameof(LabelsPostfix)));
@@ -121,7 +121,7 @@ internal static class Charts
             Draw(__instance, context, c);
             if (!Lit.ContainsKey(__instance.Pointer)) Unlit[__instance.Pointer] = __instance;      // Tick has the rest: nothing may be added or taken out here
             Log(__instance, c);
-            // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
+            // No hover tip here: FM's labels already print each value (owner 13 Dec 20:24: hover only
             // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
         }
         catch (Exception e) { Note("charts: draw failed: " + e.Message); }
@@ -137,7 +137,7 @@ internal static class Charts
             if (!Seen.ContainsKey(__instance.Pointer)) return;
             HidePoints(__instance);
             if (PerfTable.Is(__instance)) { PerfTable.HideLabels(__instance); return; }
-            // 0.7.52 (Nathan 17:58 "Colours are wrong"): attribute pizzas too, so each number takes its wedge's colour.
+            // 0.7.52 (owner 17:58 "Colours are wrong"): attribute pizzas too, so each number takes its wedge's colour.
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
             Hold(__instance, true);
@@ -284,7 +284,7 @@ internal static class Charts
         return changed;
     }
 
-    // 0.10.7 (Nathan 21 Dec 22:59 "Attributes should be coloured on player comparison"): a comparison's label holds two
+    // 0.10.7 (owner 21 Dec 22:59 "Attributes should be coloured on player comparison"): a comparison's label holds two
     // numbers, #subject_Value and #comparison_Value: each in its own attribute's colour (they shared the slice's).
     private static readonly Dictionary<IntPtr, (TextElement A, TextElement B)> Pairs = new();
 
@@ -396,7 +396,7 @@ internal static class Charts
     //      anchor, so the label grows away from the chart edge, never towards it);
     //   3. name alone still too wide -> scale the name's font down to fit (never below 11 px), never wrap, never cut.
     // Top/bottom labels are checked the same way against twice the distance to the nearer edge.
-    // 0.10.13 (Nathan's 0.10.12 shot of the next opposition's Overview, FM's General Performance pizza in a 292-unit
+    // 0.10.13 (the owner's 0.10.12 shot of the next opposition's Overview, FM's General Performance pizza in a 292-unit
     // chart: names still 4-5 px too wide at 11 px, centred under their figure, so they spilled out of their room on both
     // sides: cut at the tile's edge, over the bottom label): between 2 and 3, the name in FM's short terms
     // (StatShort: "Expected Goals Against per Game" -> "xGA/Game"); FM's own words come back if FM puts them back with
@@ -405,7 +405,7 @@ internal static class Charts
     private const float MinFont = 11f;
     private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; public string Full, Short; }
     private static readonly Dictionary<IntPtr, Fit> Fits = new();
-    // 0.10.14 (the next opposition's Overview as drawn, Nathan's pick 22 Dec 01:36): the charts where a label took the short
+    // 0.10.14 (the next opposition's Overview as drawn, the owner's pick 22 Dec 01:36): the charts where a label took the short
     // form; every other label of such a chart takes it too, so one pizza reads in one set of terms (StatShort).
     private static readonly HashSet<IntPtr> ShortCharts = new();
     private static readonly HashSet<string> FitWarned = new();
@@ -444,7 +444,7 @@ internal static class Charts
                     f.Short = f.Full = null;
                 }
             }
-            // FM moved this label (new data / picker / resize / hover): keep the stacked-or-row choice (0.7.54, Nathan 18:18
+            // FM moved this label (new data / picker / resize / hover): keep the stacked-or-row choice (0.7.54, the owner 18:18
             // "the text bugs when hovered over": un-stacking here and re-stacking a tick later flipped labels on hover);
             // only a scaled font is undone, to be measured again on FM's size.
             if (f != null && (Mathf.Abs(el.layout.x - f.X) > 0.5f || Mathf.Abs(el.layout.y - f.Y) > 0.5f))
@@ -902,11 +902,11 @@ internal static class Charts
         p.Fill();
     }
 
-    // ---- hover tip (Nathan 13 Dec 20:05) ---------------------------------------
+    // ---- hover tip (owner 13 Dec 20:05) ---------------------------------------
 
     private static readonly HashSet<IntPtr> Tipped = new();
 
-    // FM prints each value round its wheel, so there is no tip, only the light on the slice (Nathan 25 Dec 2026 16:10). A wheel asks for it when it
+    // FM prints each value round its wheel, so there is no tip, only the light on the slice (owner 25 Dec 2026 16:10). A wheel asks for it when it
     // is drawn, and gets it in the next Tick: Unity lets nothing be added to a page or taken out of it while it draws. The light and what
     // draws it are held here for as long as the wheel is on a page; one that has left it loses both, and asks again when it is drawn again.
     private sealed class Wheel { public FMSpiderChart Chart; public Glow Glow; public List<object> Keep; }

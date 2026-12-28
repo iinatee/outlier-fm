@@ -89,13 +89,13 @@ internal static class MatchGrids
         foreach (var m in f.Now.Away.Men) { m.Role = with[i]; s.Men.Add(new ShapeMan { M = m, Slot = i, Held = i, With = with[i], Without = no[i++] }); } foreach (var m in f.Now.Away.Rest.Where(m => !(m.Off > 0))) s.Men.Add(new ShapeMan { M = m, Sub = true, Slot = ++i, Held = i, Season = 6.9, Plays = m.Plays }); return s;
     }
     // the page with your own strip under it, as large as the screen, and one player open
-    internal static Bx Whole(StageFacts f, NowMan open, bool season = false, string list = "")
+    internal static Bx Whole(StageFacts f, NowMan open, bool season = false, string list = "", float wide = W)
     {
-        Bench(f); if (open != null) f.Grid.Open = "man:" + open.Id; var p = MatchGrid.Build(f, W, H); p.H = 945; p.Fill = 0x2E4A35; foreach (var t in p.Kids) t.Y += 48;
-        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(W, H, open.Home); foreach (var c in MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h, true, null, list).Kids) { c.X += x; c.Y += y + 48; p.Add(c); } }
-        foreach (var t in MatchGrid.Strip(f, W, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
+        Bench(f); if (open != null) f.Grid.Open = "man:" + open.Id; var p = MatchGrid.Build(f, wide, H); p.H = 945; p.Fill = 0x2E4A35; foreach (var t in p.Kids) t.Y += 48;
+        if (open != null) { var heat = f.Now.Of(open.Home).Heat; if (heat.Grids.ContainsKey(open.No)) heat.Pics[open.No] = MatchNowPlan.Picture(MatchNowPlan.Lying(heat, open), heat.Across, heat.Along, MatchNowPlan.Mark(f.Now, open.Home), true, "man" + open.No); var (x, y, w, h) = MatchGrid.ManAt(wide, H, open.Home); foreach (var c in MatchGrid.Man(f, open, open.No == 10 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h, true, null, list).Kids) { c.X += x; c.Y += y + 48; p.Add(c); } }
+        foreach (var t in MatchGrid.Strip(f, wide, MatchGrid.StripH).Kids) { t.Y += 842; p.Add(t); } return p;
     }
-    private static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }
+    internal static StageFacts Roled(StageFacts f) { string[] a = { "BGK", "OCB", "BCB", "BCB", "AWB", "DM", "DLP", "WB", "SS", "AP", "DLF" }; int i = 0; foreach (var m in f.Now.Away.Men) m.Role = a[i++]; return f; }
     private static Bx Low(StageFacts f) { Bench(f); var p = MatchGrid.Strip(f, W, MatchGrid.LowH); p.Fill = 0x2E4A35; return p; }
     private static readonly (string, string)[] Seen = { ("Trujillo", "f_trujillo"), ("Gilberto", "f_gilberto"), ("Cáceres", "t_caceres"), ("Winklaar", "f_winklaar"), ("Perez", "f_perez"), ("Rodić", "f_rodic"), ("Breant", "f_breant"), ("Misffut", "f_misffut") };
     internal static void Roles(StageFacts f) { foreach (var s in new[] { f.Now.Home, f.Now.Away }) foreach (var m in s.Men.Concat(s.Rest)) if (m.Role == "") m.Role = Spots.Line(m.Pos).Row switch { 0 => "BGK", 1 => "BCB", 2 => "WB", 3 => "DLP", 4 => "AP", 5 => "AM", _ => "DLF" }; }

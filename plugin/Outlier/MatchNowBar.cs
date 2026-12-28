@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// What goes on over the whole of a match, highlights too (Nathan 24 Dec 2026 01:57: "Player click doesn't work here, which is where I wanted the stat and
+// What goes on over the whole of a match, highlights too (owner 24 Dec 2026 01:57: "Player click doesn't work here, which is where I wanted the stat and
 // pie chart. The same should happen mid highlight", "you cant skip replays properly"). FM's OverviewPrototype stands from kick-off to the end; only what is
 // in it changes. So in it, over everything but the squad bar:
 //
@@ -67,7 +67,7 @@ internal static partial class MatchNow
     {
         var all = p.Root.worldBound; float w = all.width, k = MatchTool.Grown(High(p)), bar = f?.Squad?.panel != null ? f.Squad.worldBound.y - all.y : float.NaN;
         float h = p.Shown ? p.Y + p.H : bar > 0 ? bar - 44 * k : all.height - 150 * k; if (!(w > 100) || !(h > 100)) return;
-        if (Broad(p)) { float top = p.Shown ? p.Y : p.W > 0 ? p.Y : 48 * k, x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.LeastW, (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
+        if (Broad(p)) { float top = p.Shown ? p.Y : p.W > 0 ? p.Y : 48 * k, x = p.Shown ? p.X : 0, pw = p.Shown ? p.W : w; k = Math.Min(k, Math.Min(pw / MatchGrid.NeedW(w / k), (h - top) / MatchGrid.LeastH)); if (k >= 0.6f) { p.Card.Beside(x, top, pw, h - top, k); return; } k = MatchTool.Grown(High(p)); } p.Card.Whole(); k = Math.Min(k, Math.Min(w / (MatchStage.CardW + 20), h / (MatchStage.CardH + 8))); p.Card.Place(0, 0, w, h, k);
     }
 
     private static (string What, int Frame) _shut;                              // the card a press beside it has just closed: the same press on the same man doesn't open it again
@@ -89,7 +89,7 @@ internal static partial class MatchNow
 
     // FM takes a change at once and makes it at the next break in play ("Tactical Changes Pending. Will take place at the next break of play", with a pencil and an undo in its bar
     // on top). Meanwhile its squad bar has the one who comes on in the other's place already, and offers him to nobody else. So: whom FM's bar has against who is on the pitch
-    // (Nathan 26 Dec 2026, of 0.36: "I don't think any actually make any change": his substitution waited, his card said nothing and five more presses on it found nobody)
+    // (owner 26 Dec 2026, of 0.36: "I don't think any actually make any change": his substitution waited, his card said nothing and five more presses on it found nobody)
     private static VisualElement _pend; private static float _pendAt, _barAt; private static ClubAsk _barAsk; private static Match _barOf; private static readonly List<int> _barNow = new(), _barWas = new(); private static bool _pended; private static int _comings;
     private static bool Pends(Page p, float now)
     {
@@ -123,7 +123,7 @@ internal static partial class MatchNow
     }
     private static float _barFrom; private static int _parts;
     // A change that waited and waits no more: FM's bar still has him who comes on, so it was made. He stands in the other's place in the same moment. FM's list of those on the pitch
-    // follows some seconds later (Nathan 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"; 3 and 5 s in his log).
+    // follows some seconds later (owner 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"; 3 and 5 s in his log).
     // bar: the eleven in it now, null: it couldn't be read
     private static readonly List<(NowMan Off, NowMan On)> _due = new(); private static float _dueAt, _undoAt = -100;
     private static void Came(Page p, Match m, HashSet<int> bar)
@@ -147,7 +147,7 @@ internal static partial class MatchNow
         if (now - t.At < 1.5f) return; _took = null; Out.Line($"{Part}: number {t.No}, {t.What}: {t.Pick} was chosen, and FM's bar says nothing of it 1.5 s later"); _offered = "";
     }
 
-    // A shout or a tweak told from the card: what FM says of them before and after. Nathan's first ones on 0.37 (Make Something Happen, Well Done) left no trace in its bar, and
+    // A shout or a tweak told from the card: what FM says of them before and after. The owner's first ones on 0.37 (Make Something Happen, Well Done) left no trace in its bar, and
     // nothing here could say whether they had been taken. FM is asked from the press on; what is another answer than before is the proof, and the card says it too
     private sealed class Proof { public int No; public string What, Pick; public float At = -1, From; public ClubAsk A; public readonly SortedDictionary<string, string> Now = new(StringComparer.Ordinal); public Dictionary<string, string> Was; }
     private static Proof _proof;
@@ -204,7 +204,7 @@ internal static partial class MatchNow
         Note($"the squad bar is there{(f.Squad == null ? ", without its list" : "")}");
     }
 
-    // On FM's bar over a match: play and pause, the speed, its menus. That is about the match, not about the card, which stays (Nathan 26 Dec 2026, of 0.39: "Playing/pausing the
+    // On FM's bar over a match: play and pause, the speed, its menus. That is about the match, not about the card, which stays (owner 26 Dec 2026, of 0.39: "Playing/pausing the
     // match closes the window, shouldn't"). What Tactics does with it is said elsewhere
     internal static bool OnTop(VisualElement root, Vector3 at)
     {
@@ -271,7 +271,7 @@ internal static partial class MatchNow
                 f.Host = new VisualElement { name = "olr-match-skip", pickingMode = PickingMode.Ignore }; f.Host.style.position = Position.Absolute; ClubStage.Dress(f.Host);
                 f.Skip = new ClubView("olr-match-skip-view", Part, _ => { f.PressedAt = Time.realtimeSinceStartup; f.NextPress = f.Presses = 0; }); f.Host.Add(f.Skip.Root);
             }
-            // beside FM's own cog, in its bar (Nathan 24 Dec 22:22: "skip replay shouldn't be in the middle, have it top right next to the settings cog"): it stands in what holds the bar, over it, so that the press is its own
+            // beside FM's own cog, in its bar (owner 24 Dec 22:22: "skip replay shouldn't be in the middle, have it top right next to the settings cog"): it stands in what holds the bar, over it, so that the press is its own
             var cog = Broad(p) ? f.Cog?.panel != null ? f.Cog : f.Cog = p.Root.panel?.visualTree.Q("OlrMatchRight", (string)null) : null; if (cog != null && !(cog.worldBound.height > 10)) cog = null;
             var room = cog?.hierarchy.parent?.hierarchy.parent ?? p.Root; if (room.Pointer == p.Root.Pointer) cog = null; if (f.Host.hierarchy.parent?.Pointer != room.Pointer) { room.hierarchy.Add(f.Host); f.Says = null; }
             var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), bar = f.Squad?.panel != null ? f.Squad.worldBound.y - all.y : all.height - 100 * k;
@@ -314,7 +314,7 @@ internal static partial class MatchNow
             if (string.IsNullOrEmpty(pick)) { Note($"{q[1]}: what was pressed isn't in FM's menu any more"); return; }
             Tell(p, no, Kind(q[1]), q[1]); _tell.Kid = kid; _tell.Pick = pick; _tell.On = on; Prove(m, no, q[1], pick); return;
         }
-        // his instructions lie over the card, which is there again when they close (Nathan 26 Dec 2026, of 0.40: "brings up the instructions page as intended, but closes the player card")
+        // his instructions lie over the card, which is there again when they close (owner 26 Dec 2026, of 0.40: "brings up the instructions page as intended, but closes the player card")
         if (q[1] != "inst") p.Card?.Shut();
         if (q[1] == "oppo") { Beyond("OppositionInstructions"); return; }
         Tell(p, no, Kind(q[1]), q[1]);

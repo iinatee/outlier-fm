@@ -1,6 +1,6 @@
 """The way round the game: FM's pages regrouped by how much they matter, and the main ones listed down the left.
 
-Nathan, 22 Dec 2026: "It's so unintuitive to have different levels of headers each with incomparable levels of importance.
+The owner, 22 Dec 2026: "It's so unintuitive to have different levels of headers each with incomparable levels of importance.
 The set pieces and penalties don't belong in the same place as player database, for example." He chose the drawing with 19
 main pages on one level, down the left; every other page is a tab of the main page it belongs to.
 
@@ -25,8 +25,8 @@ HOME, MORE, FIXTURES = 14167, 23937, 45713
 # FM's own names for these two pages take the club or team as a value ("Youth Setup[club#1]"), which the list has no way to
 # give: the raw value showed after the name (0.10.20). The same words without one: FM's preferences, the unemployed manager's tab.
 YOUTH_SETUP, PLAYER_DATABASE = 43628, 26387
-TARGETS, SCOUTING = 1375, 39960      # the recruitment section (Nathan, 22 Dec 22:44): what Outlier's pages are called
-TRANSFER_PAGE = 39978      # FM's own word for its Recruitment > Transfers tab. It was "Deals" (4831) until Nathan, 24 Dec 18:46: "Rename deals to transfers"
+TARGETS, SCOUTING = 1375, 39960      # the recruitment section (owner, 22 Dec 22:44): what Outlier's pages are called
+TRANSFER_PAGE = 39978      # FM's own word for its Recruitment > Transfers tab. It was "Deals" (4831) until the owner, 24 Dec 18:46: "Rename deals to transfers"
 
 
 def menu(label, *pages):
@@ -45,7 +45,7 @@ def alone(where, name):
 
 
 def hidden(*pages):
-    """pages that get no tab: the main page has a tile that opens each (Nathan, 23 Dec 13:14: "Take off all of them", for the tabs
+    """pages that get no tab: the main page has a tile that opens each (owner, 23 Dec 13:14: "Take off all of them", for the tabs
     that only repeat the page). They stay in the map, where FM looks an open page up to light its row in the list"""
     return ('hidden', pages)
 
@@ -122,14 +122,14 @@ LEFT_OUT = {
     (S, 'First Team', 'Tactics'), (S, 'First Team', 'Medical Centre'), (S, 'First Team', 'Fixture Schedule (Tab)'),   # links to pages kept elsewhere
     (S, 'Youth Setup', 'Youth Team 1'),
     # FM's Performance Feedback page opened on one of its groups: from here the list jumped to Club, whose Club Vision has the
-    # page too (Nathan, 23 Dec: 00:49 on the Tactics drawing, 00:51 "Move both" for the other two)
+    # page too (owner, 23 Dec: 00:49 on the Tactics drawing, 00:51 "Move both" for the other two)
     (T, 'Tactics Feedback'), (S, 'Dynamics', 'Squad Feedback'), (R, 'Transfers', 'Recruitment Feedback'),
     (R, 'Scouting FMC'), (R, 'Transfers FMC'), (R, 'Planner FMC (Club)', 'Contracts'),    # FM's lighter edition: the same pages in another order
     # no page but a window over the one that is open. In this map it took the page's name, its tabs and the lit row to Fixtures from
     # wherever it was opened: Career > Actions > Go On Holiday (0.46.1). FM has the calendar and Career in one group, so it never
     # shows there. TabLists.cs has FM leave the bar alone while it is up; out of this map it can't take it anywhere without that either
     (P, 'Calendar', 'Go On Holiday'),
-    # a tab for each competition, beside a page that shows a card for each (Nathan, 23 Dec 12:49: "The tabs themselves; I'd always
+    # a tab for each competition, beside a page that shows a card for each (owner, 23 Dec 12:49: "The tabs themselves; I'd always
     # just click into the competition I want"). Both have room for eight. FM marks these tabs as links, so its competition pages
     # never counted as part of this group: they keep their own tabs.
     *((P, 'Competitions', f'Comp {n}') for n in range(1, 9)),
@@ -291,7 +291,6 @@ def shared(pages):
 
 @patch(GLOBAL_NAV, 'Navigation: 19 main pages on one level, the others as their tabs (club managers)')
 def page_groups(ctx):
-    if ctx.aspect != '21:9': return Unused('FM\'s own page groups at 16:9 (no room for the list beside FM\'s 20 columns of tiles)')
     objs = ctx.objs
     try: _bars(ctx.other(GAMEWORLD))
     except LookupError as e: print(f'SKIP: page groups: no list to show them in: {e}'); return None
@@ -454,7 +453,7 @@ def _graft(t, src, rid, parent, uid_start, classes=None):
 
 
 def _bookmarks(b):
-    """FM's bookmarks, from the top bar to the end of the list (Nathan, 22 Dec 22:05: "Bookmarks can move from the top to the
+    """FM's bookmarks, from the top bar to the end of the list (owner, 22 Dec 22:05: "Bookmarks can move from the top to the
     side similar to how they show in my FM 24 skin"): a heading with FM's own menu for choosing and ordering them, and one
     row each. The list, its rows, drag and drop and the keyboard shortcut stay FM's; the top bar's own copy goes."""
     m, s = b[MB], b[SB]; src = s.refs[b['marks']]['data']
@@ -485,7 +484,6 @@ def _bookmarks(b):
 
 @patch(GAMEWORLD, "Navigation: the main pages in a list down the left, the page's name and tabs in one top bar")
 def side_list(ctx):
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     try: pages, _ = full_plan(ctx.other(GLOBAL_NAV)); b = _bars(ctx.objs)
     except LookupError as e: print(f'SKIP: side list: {e}'); return None
     m, p, s, o = (b[n] for n in (MB, PB, SB, OB)); group = b['group']
@@ -503,10 +501,11 @@ def side_list(ctx):
     gone = old + [x['m_SerializedData']['rid'] for k in old for x in m.refs[k]['data']['m_SerializedDataOverride']]
     if not drop_records(m, gone): print("SKIP: side list: FM's six buttons are still in use"); return None
 
-    # the bars change places; the badge has the club's name beside it. Back and forward come first, then the badge, as in FM (Nathan,
+    # At 16:9 the list is a strip of icons that opens over the page (olr-rail-slim: RailFold.cs and skin/variants/16x9; the owner, 27 Dec 22:19)
+    # the bars change places; the badge has the club's name beside it. Back and forward come first, then the badge, as in FM (owner,
     # 23 Dec 17:12, on 0.16.0: "Switch club and navigation icons"; the badge stood first until then)
     _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
-    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
+    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail'] if ctx.aspect == '21:9' else ['olr-rail', 'olr-rail-slim']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
     p.refs[b['right']]['data']['m_RuleIndex'] = -1
     p.add_class(b['crest'], 'olr-crest')
     club = p.refs[b['badge']]['data']['m_Parent']['rid']; p.add_class(club, 'olr-crest-club')
@@ -521,12 +520,11 @@ def side_list(ctx):
 
 @patch(GLOBAL, "Navigation: the open tab stands on the club's line")
 def tab_line(ctx):
-    """Nathan, 23 Dec 12:48: "Slightly tidy the underline." The line was the foot of the tab's box, 13 wider than the words on both
+    """The owner, 23 Dec 12:48: "Slightly tidy the underline." The line was the foot of the tab's box, 13 wider than the words on both
     sides, and words in a tab with a menu stood a little higher than the others. The line is FM's own strip under the words now,
     which each kind of tab has (plain, with a menu, on a phone). A plain tab keeps the strip beside its row of words; it goes
     inside, as in the others, so that one rule places all three.
     23 Dec 18:32, "A: tabs stand on the club line": the tab is a field as high as the bar, the line lies on the club's strip"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree('SecondaryTabButton')
     if not t: print('SKIP: SecondaryTabButton not found'); return None
     kind = lambda r: t.refs[r]['data'].get('m_FullTypeName', '').rsplit('.', 1)[-1]
@@ -550,7 +548,7 @@ def tab_line(ctx):
 
 @patch(GLOBAL, "Navigation: a tab with one page under it opens it, without a menu")
 def lone_choice(ctx):
-    """Nathan, 23 Dec 17:12, on 0.16.0, of a cup's Stages tab, whose menu held only "Stages": "Remove drop downs where there is only
+    """The owner, 23 Dec 17:12, on 0.16.0, of a cup's Stages tab, whose menu held only "Stages": "Remove drop downs where there is only
     one option". FM draws a tab as a menu from one page up (row.ChildListCount > 0); from two up now. FM counts the pages that this
     competition, club or person has, so it is right for each. A tab without a menu opens the tab's own page, which is the one
     page in every list of FM's. The one exception is a staff member's Personal tab with the coaching course as its only entry: that
@@ -565,11 +563,10 @@ def lone_choice(ctx):
 
 @patch(GAMEWORLD, "Navigation: the open page's name in the top bar is a heading")
 def page_heading(ctx):
-    """Nathan, 23 Dec 14:19, on 0.14, of News: "Good, but make the 'news' heading more prevalent". The name of the open page was 13,
+    """The owner, 23 Dec 14:19, on 0.14, of News: "Good, but make the 'news' heading more prevalent". The name of the open page was 13,
     smaller than the tabs beside it, and stands alone since the tabs that repeat a page are off. It has FM's own largest heading
     now, on every page of the list, with tabs or without, so that it doesn't change size from page to page. A player's, club's or
     competition's page keeps the small name: it has a header of its own with the name in it"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree(SB)
     names = [r for r in (t.named('MainTabText') if t else []) if 'thematic-xs' in t.refs[r]['data']['m_Classes']]
     if not names: print("SKIP: page heading: the page's name was not found"); return None
@@ -579,11 +576,10 @@ def page_heading(ctx):
 
 @patch(GAMEWORLD, "Navigation: the name of a player, club or competition in the top bar has a panel of one width")
 def one_name_panel(ctx):
-    """Nathan, 25 Dec 15:59, on 0.32: "Can this not have the arrows move each time. The panel should be the same size irrespective of
+    """The owner, 25 Dec 15:59, on 0.32: "Can this not have the arrows move each time. The panel should be the same size irrespective of
     length." The panel was as wide as the name, so FM's arrows (the next or previous player) and the tabs stood elsewhere after each
     press. The row has the width now (.olr-nav-who, navigation.uss), on every page with these arrows whose name they change; the name
     takes what its picture and the arrows leave of it (FM's own class), so the arrows are always at the panel's end"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     t = ctx.tree(SB); switch = t.named('ViewedEntityTypeSwitch') if t else []
     if len(switch) != 1: print(f'SKIP: name panel: {len(switch)} of them'); return None
     called = lambda r: (t.sd(t.refs[r]) or {'data': {}})['data'].get('name') or ''
@@ -599,7 +595,7 @@ def one_name_panel(ctx):
 
 @patch(GAMEWORLD, "Navigation: the arrows beside a name fill the end of its panel")
 def large_arrows(ctx):
-    """Nathan, 27 Dec 14:32, on 0.43, of the arrows beside a player's name: "Arrows could be larger/easier to select." FM's are 14 x 11
+    """The owner, 27 Dec 14:32, on 0.43, of the arrows beside a player's name: "Arrows could be larger/easier to select." FM's are 14 x 11
     with a mark of 8, in the middle of the panel's end. Now each is half the panel's height: 28 x 24, four times the room to press.
     They lie over the 14 that were empty behind them, so names keep their room and the tabs their places. The marks are at the size
     FM draws them for (16). Sizes are written into the templates, which costs the sheets nothing. Every arrow of the top bar: a
@@ -607,7 +603,6 @@ def large_arrows(ctx):
     27 Dec 15:55, on 0.44: "Tidier please." FM's lighter ground, on two halves of the panel, stood there as two boxes against the open
     tab, each with a small mark lost in it. There is no ground now, and the marks are a pair in the panel's middle, 15 from one to
     the other, whatever is pressed around them. Under the mouse a mark is lit, on a field of its own size (.olr-flick, navigation.uss)"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     from pitch import Inline                                                     # here: patches run in the order their files are read
     bar, flick = ctx.tree(SB), ctx.tree('OverviewQuickFlick')
     if not bar or not flick: print('SKIP: large arrows: a template is missing'); return None
@@ -637,7 +632,6 @@ def news_home(ctx):
     """the page said "News Home" with a picture right under the top bar's "News". That line goes, and the header is as much lower
     (.olr-news-home, navigation.uss), so the stories and the league tables get its room. For You, Around The World and the hubs keep
     their own titles: there the top bar says "News" still"""
-    if ctx.aspect != '21:9': return Unused("FM's own two rows at 16:9")
     head, page = ctx.tree('NewsHomeSiteHeader'), ctx.tree('NewsHomeSite')
     if not head or not page: print('SKIP: News Home not found'); return None
     row, root = head.named('Header'), page.named('BindingRoot')
@@ -649,7 +643,7 @@ def news_home(ctx):
 
 @patch(GAMEWORLD, "Set Piece Analysis: its four graphs fill the row")
 def set_piece_row(ctx):
-    """four tiles of 312 left the right third of the row empty (Nathan's shots, 22 Dec 22:13). The row is 2,030 wide beside the
+    """four tiles of 312 left the right third of the row empty (the owner's shots, 22 Dec 22:13). The row is 2,030 wide beside the
     page list. FM leaves 16 after each tile but the last and 16 under the row, inside its own fixed height: 4 x 496 + 3 x 16 =
     2,032. .olr-fullrow (ultrawide.uss) takes the 16 under the tiles for them and lets the row run 16 past its right end, so it never
     needs a scroll bar if FM counts the last margin too. 21:9 only: at 16:9 four of these would not fit"""
@@ -679,10 +673,9 @@ def club_header(ctx):
 
 @patch(GLOBAL, 'Navigation: a place for an icon in each main page button')
 def page_icons(ctx):
-    """one element before the button's words; navigation.uss gives each page its picture (tools/nav-icons). Nathan, 23 Dec 00:28,
+    """one element before the button's words; navigation.uss gives each page its picture (tools/nav-icons). The owner, 23 Dec 00:28,
     on the tidied list's drawing: "With icons". MenuBar calls its button navigation-tab-portal-default, but the GUID beside that
     name is this template's (only MenuBar uses it)"""
-    if ctx.aspect != '21:9': return Unused("FM's own bars at 16:9")
     t = ctx.tree(PAGE_BUTTON); frame = t.named('MainFrame') if t else []
     if len(frame) != 1: print('SKIP: page icons: the button has changed', len(frame)); return None
     icon, _sd = t.add_ve(frame[0], ['olr-ico'], '', 1763400401)

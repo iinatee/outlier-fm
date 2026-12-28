@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For 0.18 (Nathan 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38, on the two drawings: "I like all of them; can
+// For 0.18 (owner 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38, on the two drawings: "I like all of them; can
 // we have a few customisable options implemented?"): Portal > Overview in two layouts, picked in Preferences > Outlier > Layouts (Layouts.cs).
 //   Matchday    your next match across the top in both clubs' colours, or the last one's score the day after it, or what comes next while
 //               there is no match for a while; under it the messages, the news, the table, your players, the week and the club
@@ -203,7 +203,7 @@ internal static partial class HomePlan
         return Apart(a, b) < 60 ? (a, Mix(a, Olr.Deep, 0.65)) : (a, b);
     }
 
-    // How a header shows its clubs (Nathan, 24 Dec 2026, 22:27, of the drawing "Club field": "That's the one I wanted"): a flat field in the club's
+    // How a header shows its clubs (owner, 24 Dec 2026, 22:27, of the drawing "Club field": "That's the one I wanted"): a flat field in the club's
     // first colour, darkened, from the side WIDE units in, with its badge large and faint in it and a line in the colour itself where it ends. What
     // stands between two fields stands on the dark ground. mark: whose badge lies in it, where that isn't the side's club.
     internal const float Rim = 4;
@@ -214,7 +214,7 @@ internal static partial class HomePlan
         if (Known(left)) Field(t, 0, wide, h, Colours(left).Item1, left.Team, false, round, foot);
         if (right != null && Known(right)) Field(t, w - wide - Rim, wide, h, Colours(right).Item1, right.Team, true, round, foot);
     }
-    // The field over the whole of a heading (Nathan 25 Dec 2026, of 0.35: "Can the colour be expanded, and added to each analysis graph"): in the club's first colour,
+    // The field over the whole of a heading (owner 25 Dec 2026, of 0.35: "Can the colour be expanded, and added to each analysis graph"): in the club's first colour,
     // darkened, with a line in the colour itself along its foot; mark: the badge large and faint in it, its middle there
     internal static void Across(Bx t, float w, float h, HomeSide side, float round, float mark = 0, float line = 3)
     {
@@ -237,7 +237,7 @@ internal static partial class HomePlan
         t.Add(new Bx { X = right ? x + Rim : x, W = wide, H = h, Clip = true }).Add(new Bx { X = right ? wide - at - d : at, Y = R((h - d) / 2), W = d, H = d, Badge = mark, Faint = 0.16f });
     }
 
-    // Breaking News still has the block (Nathan, 24 Dec 2026, 15:59: "Badge block, everywhere"): a block in the club's first colour at the
+    // Breaking News still has the block (owner, 24 Dec 2026, 15:59: "Badge block, everywhere"): a block in the club's first colour at the
     // side, WIDE enough for the badge or the face on it, and Trim of the second along it. The rest stays dark, so words need no ground of their own.
     // round: the header's own corners inside its outline, 0 where the block doesn't reach them; foot: the lower ones too.
     internal const float Trim = 5;
@@ -733,7 +733,7 @@ internal static partial class HomePlan
     }
     private static readonly uint[] Kinds = { Olr.Dim, 0xC0566A, 0x9A5FC0, 0x2F9E6B, 0x2B8C9E, 0x3F7BD0, Olr.Dim, 0x3F6690, 0xB07A3A };
 
-    // The name in the room, whole (Nathan's picture of 0.18.0 had "Chance", "Out" and "In" for names of two and three words, which say
+    // The name in the room, whole (the owner's picture of 0.18.0 had "Chance", "Out" and "In" for names of two and three words, which say
     // nothing): on one line, else on two, else smaller
     private static void Session(Bx b, float w, float h, HomeSession s, bool passed)
     {

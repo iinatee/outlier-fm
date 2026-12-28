@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Outlier;
 
-// After 0.30 (Nathan 25 Dec 2026 13:48, with a picture of another skin's colour themes: "Something like this would be really
+// After 0.30 (owner 25 Dec 2026 13:48, with a picture of another skin's colour themes: "Something like this would be really
 // nice"; 13:57, on the drawings screens/colour-themes/v1: "Build it, dark themes first"): the colours of panels, lines, words
 // and buttons as a set that can be changed in the game. Attribute, percentile, form and club colours are not in it; the positions' follow in part (Position).
 //
@@ -141,7 +141,7 @@ internal static class Theme
     }
 
     // ---- the positions' colours ----------------------------------------------------------------------------------------
-    // Nathan 25 Dec 2026, on 0.34.0: "Can the role colours update to match the theme?" Five families (keeper, defence, midfield, attacking
+    // The owner 25 Dec 2026, on 0.34.0: "Can the role colours update to match the theme?" Five families (keeper, defence, midfield, attacking
     // midfield, strikers), as light as they were in every theme, so white words on them stay as readable; their hues come nearer to the theme's
     // own, all by the same share, so they keep their order and stay apart (tests). A theme without a hue takes some of their colour instead.
     private const double HueKept = 0.72, PaleKept = 0.72;
@@ -216,7 +216,7 @@ internal static class Theme
     };
     internal static Set Accent { get; private set; }             // null: the theme's
     internal static bool Highlight(string key) { Accent = AccentOf(key); Use(); return Accent != null; }
-    // After 0.36 (Nathan 26 Dec 2026: "Highlights are missing a 'custom' option"): any of the clubs' 24 hues, "hue-00" to "hue-23". A style sheet can't be
+    // After 0.36 (owner 26 Dec 2026: "Highlights are missing a 'custom' option"): any of the clubs' 24 hues, "hue-00" to "hue-23". A style sheet can't be
     // given a colour while the game runs, so there is a class for each (accents.uss); "Your club" takes its own from the same ones.
     private const string HueKey = "hue-";
     private static readonly Set[] _own = new Set[Hues];
@@ -329,7 +329,7 @@ internal static class Theme
     // the light over a tinted page: the theme's own would lay grey over the tint
     internal static uint Lit(uint club) => Blend(Tinted(club), On(Now, 0x1B2430), 0.25);
     // and the light over it (Club fade): the theme's own with much of the club's in it, never so light that words on the page
-    // can't be read (more of it since 0.37; Nathan 26 Dec 2026, on 0.36: "More fade, less pixels")
+    // can't be read (more of it since 0.37; the owner 26 Dec 2026, on 0.36: "More fade, less pixels")
     internal static uint Faded(uint club)
     {
         uint glow = On(Now, 0x1B2430); double share = 0.75;

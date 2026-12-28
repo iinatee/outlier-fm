@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Tactics during a match (Nathan 23 Dec 2026 22:34 on 0.19: "Awful and lazy, too."; 23:09 he chose "Build all as drawn": Fm Skin/screens/
+// Tactics during a match (owner 23 Dec 2026 22:34 on 0.19: "Awful and lazy, too."; 23:09 he chose "Build all as drawn": Fm Skin/screens/
 // matchday-overhaul/v2, drawing 4). What the page says: MatchShapePlan puts it in its places, MatchShape asks FM and presses. No Unity or FM types
 // here (tests: MatchShapeTests.cs; pictures: tools/club-preview/MatchShapes.cs).
 
@@ -68,6 +68,9 @@ internal static class ShapeRule
         for (int i = 0; i < Math.Max(off.Count, on.Count); i++) l.Add(new Swap(i < off.Count ? off[i] : null, i < on.Count ? on[i] : null, true));
         return l;
     }
+
+    // The least width ours can be drawn in: its narrower page at four fifths of its size (MatchShape.Room)
+    internal const float Least = 0.8f * MatchShapePlan.MinW;
 
     // Where our page begins. FM's engine gives a page that isn't shown yet no place (0): 0.21.3 and 0.21.4 took that for a page lying on FM's pitch, waited for it
     // to move away and never showed ours. Till it is shown, its place is the one it has been given

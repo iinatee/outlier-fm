@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.2 (WTS idea 17, Nathan 21 Dec 22:08 "All five, in the doc's order"): Club > Finances > Wages lists the wage bill by
+// 0.10.2 (WTS idea 17, the owner 21 Dec 22:08 "All five, in the doc's order"): Club > Finances > Wages lists the wage bill by
 // player type in a long table whose bars are a few pixels wide. Over that table Outlier puts one bar of the whole basic wage
 // bill split by squad status (key players, rotation, back-ups, prospects, others: WageMix), with each group's players,
 // weekly total and share beside it; a part's tip lists the player types in it. FM's balance projection is FM's own chart
@@ -18,7 +18,7 @@ namespace Outlier;
 // Read only: FM's own table rows (Club.WagesData.PlayerTypeWageData: Name, Quantity, TotalBasicWage). A fault takes the
 // bar away for the session and logs one line. Part of [Views] Finances.
 //
-// 0.10.13 (Nathan 21 Dec 23:56 on 0.10.12: "Decent. Let me click each group to see the players + contracts"): a part of
+// 0.10.13 (owner 21 Dec 23:56 on 0.10.12: "Decent. Let me click each group to see the players + contracts"): a part of
 // the bar, or a group in the key under it, is clicked: FM's table gives way to that group's players and their contracts
 // (picture and FM's player card, name as FM's link, position, age, squad status as the contract names it, basic wage, the
 // share of the group's wages, contract end, renewal agreed or leaving), best paid first; the other groups are dimmed. The
@@ -28,7 +28,7 @@ namespace Outlier;
 // (FullContract.AgreedPlayingTime.DisplayValue, FM's own cell for it), the same names as FM's wage table rows; the log
 // compares each group's players with FM's count.
 //
-// 0.10.14 (Nathan 22 Dec 01:36 on 0.10.13: "Add more information to the wages screen & replace the whole table with an
+// 0.10.14 (owner 22 Dec 01:36 on 0.10.13: "Add more information to the wages screen & replace the whole table with an
 // outlier version"; 02:13 he picked "Build it as drawn": screens/wages/v1-wages-table-before-and-after.png and
 // v1-wages-group-before-and-after.png). FM's table is replaced for good by Outlier's page under the bar:
 //  * all groups: on the left "By player type", FM's rows in the bar's groups (players, basic wages with a bar, share of the
@@ -73,7 +73,7 @@ internal static class FinanceWages
 
     private static void Note(string s) { if (_notes++ < 40) Out.Line("financewages: " + s); }   // 0.10.14: 40 (the page's own lines)
 
-    // 0.10.15 (Nathan 22 Dec 18:51: "Takes a second to load. again, but is good other than that."): one reading of FM's wage
+    // 0.10.15 (owner 22 Dec 18:51: "Takes a second to load. again, but is good other than that."): one reading of FM's wage
     // rows. His log had the page 3.2 s after it opened, 3 of them waiting for answers FM never sends (Answers). Now the
     // rows are read once the career has loaded and again after a Continue, in quiet moments (Ahead), so the page is drawn from
     // them the moment it opens; FM's own table is then read as before, and the page drawn again only where it says otherwise.

@@ -1,6 +1,6 @@
 # Start and set-up menus Implementation Plan
 
-> **For agentic workers:** carried out in one session (superpowers:executing-plans); Nathan's choice on the drawing is the approval.
+> **For agentic workers:** carried out in one session (superpowers:executing-plans); the owner's choice on the drawing is the approval.
 
 **Goal:** the six drawn screens, in FM's own templates.
 **Architecture:** `startmenus.py` (patches, after every other module) and `skin/outlier/styles/startmenus.uss`; the main menu's old

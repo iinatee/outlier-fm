@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// What stands at the right on Create New Tactic (Nathan 25 Dec 14:30 "Build all as drawn": Fm Skin/screens/tactics/setup-v1; 22:36 "Build it as
+// What stands at the right on Create New Tactic (owner 25 Dec 14:30 "Build all as drawn": Fm Skin/screens/tactics/setup-v1; 22:36 "Build it as
 // drawn": setup-v4): the formation with how many each position is natural to, and in the last step which positions change. As boxes, so it is laid out and tested without FM.
 internal static class TacticSetupPlan
 {
@@ -99,7 +99,7 @@ internal static class TacticSetupPlan
     }
     private const float SaysRow = 17;
 
-    // Beside a formation's pitch: its lines large and what kind it is under them, no more (Nathan 25 Dec 22:20: "Don't show anything in the
+    // Beside a formation's pitch: its lines large and what kind it is under them, no more (owner 25 Dec 22:20: "Don't show anything in the
     // initial formation panel")
     internal static Bx Says(string name, float w, float h, bool on)
     {

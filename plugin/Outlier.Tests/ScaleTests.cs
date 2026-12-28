@@ -19,9 +19,9 @@ public class ScaleTests : IDisposable
     [InlineData(12, 4)] [InlineData(13, 4)] [InlineData(14, 5)] [InlineData(15, 5)] [InlineData(16, 6)] [InlineData(19, 6)] [InlineData(20, 7)]
     public void Attributes_fall_in_their_steps(int v, int step) => Assert.Equal(step, A.Step(v));
 
-    // Nathan 21 Dec 22:59: "I want them pretty even: 0-14, 15-29, 30-44, 45-59, 60-74, 75-89, 90-99, 100. With the same colours."
+    // The owner 21 Dec 22:59: "I want them pretty even: 0-14, 15-29, 30-44, 45-59, 60-74, 75-89, 90-99, 100. With the same colours."
     [Fact]
-    public void Percentiles_have_Nathans_eight_bands()
+    public void Percentiles_have_the_owners_eight_bands()
     {
         Assert.Equal(new[] { 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7 }, new[] { 0, 14, 15, 29, 30, 44, 45, 59, 60, 74, 75, 89, 90, 99, 100 }.Select(p => P.Step(p)));
         Assert.Equal(new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, P.Names);
@@ -123,7 +123,7 @@ public class ScaleTests : IDisposable
         foreach (uint c in Scale.Swatches) Assert.True((L(c) + 0.05) / (tile + 0.05) >= 3.9 && (L(c) + 0.05) / (ink + 0.05) >= 4.5, $"swatch {c:X6} {(L(c) + 0.05) / (tile + 0.05):0.0}");
     }
 
-    // 0.10.3 (Nathan: "the colours wash out"): of the attributes' default then, Four colours now, neighbours that differ at all differ clearly, each
+    // 0.10.3 (owner: "the colours wash out"): of the attributes' default then, Four colours now, neighbours that differ at all differ clearly, each
     // is strong, and it has no pale one. OKLab, distance x100; 0.10.0's Classic had 5.5 between 12-13 and 14-15, chroma 0.15.
     [Fact]
     public void Four_colours_do_not_wash_out()
@@ -231,7 +231,7 @@ public class ScaleTests : IDisposable
         Assert.Equal(-1, Scale.GradeOf(227, 232, 238));
     }
 
-    // Nathan 25 Dec 2026 16:04, with attributes in blue and ratings still red and green: "Shouldn't average ratings also update?"
+    // The owner 25 Dec 2026 16:04, with attributes in blue and ratings still red and green: "Shouldn't average ratings also update?"
     [Fact]
     public void A_set_is_for_attributes_and_percentiles_and_a_single_colour_for_one()
     {

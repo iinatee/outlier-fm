@@ -49,7 +49,7 @@ public class ClubPlanTests
         }
     }
 
-    // 0.43: "Keuken Kampioen Divi..." under its cup (Nathan 23 Dec 00:32: "names should never appear cut off")
+    // 0.43: "Keuken Kampioen Divi..." under its cup (owner 23 Dec 00:32: "names should never appear cut off")
     [Theory]
     [InlineData("Eredivisie", 13, 1)] [InlineData("Johan Cruijff Schaal", 13, 2)] [InlineData("Keuken Kampioen Divisie", 12, 2)] [InlineData("Campeonato Brasileiro S\u00e9rie A", 11, 2)]
     [InlineData("Scottish Professional Football League Trophy", 10, 3)]
@@ -97,7 +97,7 @@ public class ClubPlanTests
         Assert.Equal(("60,161", "v Sunderland, 3/11/2007"), ClubRead.Record(ManagerPlan.Prose(s)));
     }
 
-    // 0.11 cut them: "v LONGA '30, Tweede Divisie, 18th May 1..." (Nathan 23 Dec 00:32: "names should never appear cut off")
+    // 0.11 cut them: "v LONGA '30, Tweede Divisie, 18th May 1..." (owner 23 Dec 00:32: "names should never appear cut off")
     [Theory]
     [InlineData("v Ajax, 7/5/2028", 240, "v Ajax, 7/5/2028")]
     [InlineData("v LONGA '30, Tweede Divisie, 18th May 1958", 290, "v LONGA '30, Tweede Divisie, 18 May 1958")]
@@ -209,7 +209,7 @@ public class ClubPlanTests
     [InlineData(9, false, null, "Roda", false, "it")]
     [InlineData(24, false, "Groningen", "Roda", false, "Groningen")]
     [InlineData(24, false, null, "Roda", false, null)]          // a team whose club isn't in yet: not taken for a club
-    [InlineData(1, true, null, "Roda", false, "Roda")]          // you: your club, at once (Nathan's 0.10.22 session)
+    [InlineData(1, true, null, "Roda", false, "Roda")]          // you: your club, at once (the owner's 0.10.22 session)
     [InlineData(1, true, null, null, false, null)]              // you, your club not in yet
     [InlineData(1, false, "Arsenal", "Roda", false, "Arsenal")] // another manager
     [InlineData(1, false, null, "Roda", false, null)]
@@ -333,7 +333,7 @@ public class ClubPlanTests
         Assert.True(bad.Count == 0, string.Join("\n", bad));
     }
 
-    // Nathan 23 Dec 03:22, on 0.11: "Expected under club overview should show similar to last played, with an in and out of position"
+    // The owner 23 Dec 03:22, on 0.11: "Expected under club overview should show similar to last played, with an in and out of position"
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -398,7 +398,7 @@ public class ClubPlanTests
         Assert.True(bad.Count == 0, bad.Count + "\n" + string.Join("\n", bad.Take(30)));
     }
 
-    // Nathan 23 Dec 04:45, on 0.12: "Expected should show avg rating"
+    // The owner 23 Dec 04:45, on 0.12: "Expected should show avg rating"
     [Fact]
     public void TheExpectedElevenShowsTheirAverages()
     {
@@ -469,7 +469,7 @@ public class ClubPlanTests
         Assert.Contains("Last match not known", Words(Tile(f, "team")));
     }
 
-    // Nathan 23 Dec 12:46, on 0.13.0: "Something has gone wrong with the first team display": Roda and FC Groningen had played six matches,
+    // The owner 23 Dec 12:46, on 0.13.0: "Something has gone wrong with the first team display": Roda and FC Groningen had played six matches,
     // and the page said "No match played yet", "Not started" and "No match arranged"
     [Theory, MemberData(nameof(Sizes))]
     public void WhatFmHasNotAnsweredIsNotCalledNone(float w, float h)

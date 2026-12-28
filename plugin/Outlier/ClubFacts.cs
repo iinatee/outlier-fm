@@ -67,12 +67,12 @@ internal sealed class Eleven
     public bool Known;
     public string Said = "", InShape = "", OutShape = "";
     public readonly List<Man> Men = new();
-    // Rating is each man's average this season, not his mark in one match (the expected eleven). Nathan 23 Dec 04:45, on 0.12: "Expected
+    // Rating is each man's average this season, not his mark in one match (the expected eleven). The owner 23 Dec 04:45, on 0.12: "Expected
     // should show avg rating"
     public bool Average;
     // somebody stands elsewhere without the ball
     public bool Moves => Men.Any(m => m.Out != 0 && m.In != 0 && Spots.Plain(m.Out) != Spots.Plain(m.In)) || OutShape != "" && OutShape != InShape;
-    // Shown with and without the ball. For the build after 0.11 (Nathan 23 Dec 03:22, on 0.11: "Expected under club overview should show
+    // Shown with and without the ball. For the build after 0.11 (owner 23 Dec 03:22, on 0.11: "Expected under club overview should show
     // similar to last played, with an in and out of position"): wherever FM gave both sides, also when they are the same. Until then two
     // equal shapes were one pitch, as for his own Roda, and that read as a side missing.
     public bool Two => Moves || Men.Count(m => m.Out != 0) * 2 > Men.Count;
@@ -183,7 +183,7 @@ internal static class ClubRead
         m.Rating = n > 0 && n <= 10 ? n : double.NaN;
     }
 
-    // A reading FM left without what it finds by the club's, team's and season's names (Nathan 23 Dec 12:46, on 0.13.0: Roda and FC Groningen
+    // A reading FM left without what it finds by the club's, team's and season's names (owner 23 Dec 12:46, on 0.13.0: Roda and FC Groningen
     // without a match, a table or a team on their match day). It is asked for again.
     internal static bool Thin(ClubFacts f) => !f.GamesIn && !f.TableIn && f.Played11.Men.Count == 0;
 

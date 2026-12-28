@@ -38,7 +38,7 @@ public class MatchNowTests
         }
     }
 
-    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    // The owner 23 Dec 00:32: "names should never appear cut off"
     [Theory, MemberData(nameof(Sizes))]
     public void EveryLineIsWhole(float w, float h)
     {
@@ -101,7 +101,7 @@ public class MatchNowTests
         Assert.Null(f.Man("0:98")); stage.Table.Clear(); Assert.Null(MatchStage.Whole(stage, 2257, 750));
     }
 
-    // Nathan 24 Dec 02:15 on the drawings: early on nothing stands there without anything in it
+    // The owner 24 Dec 02:15 on the drawings: early on nothing stands there without anything in it
     [Fact]
     public void WhatHasNothingToShowYetGivesItsPlaceAway()
     {
@@ -137,7 +137,7 @@ public class MatchNowTests
         (l, a) = MatchNowCard.Middle(g, 65, 100, true); Assert.Equal(0.195, l, 3); Assert.Equal(54.5 / 65, a, 3);
     }
 
-    // ---- what is kept (Nathan 23 Dec 22:34: "The menu keeps flashing when playing the match") -----------------------------------------------------------------
+    // ---- what is kept (owner 23 Dec 22:34: "The menu keeps flashing when playing the match") -----------------------------------------------------------------
 
     private static NowSaid Row(int no, int pos, double rating = double.NaN) => new() { No = no, Pos = pos, Shirt = "Man " + no, Rating = rating };
     private static List<NowSaid> Eleven() => new[] { "GK", "DL", "DC", "DC", "DR", "DM", "MC", "MC", "AML", "AMR", "ST" }.Select((p, i) => Row(i + 1, Spots.Mask(p), 6.5)).ToList();

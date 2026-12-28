@@ -1,5 +1,5 @@
 """The player pop-up (FM's hover card, opened from the small icon beside a player's name), tidied: the thread "Tidy up the player
-pop-up", the drawing Nathan approved on 22 Dec 2026. Imported at the end of patches.py. The tiles' places are TIP_PLAN's
+pop-up", the drawing the owner approved on 22 Dec 2026. Imported at the end of patches.py. The tiles' places are TIP_PLAN's
 (patches.player_card_layouts); the form rows are patches.form_card's; styles are in cards.uss, though most of what is here is set
 with FM's own layout classes, which cost the skin nothing. The data panel under the tiles is the plugin's (Hover.cs).
 
@@ -137,7 +137,7 @@ def banner(ctx):
 
 @patch(GLOBAL, 'Tiles that open a page: an arrow after the title')
 def open_arrow(ctx):
-    """Nathan 22 Dec: "Tiles that you can interact with should be visually different than others". FM's own small arrow (the one
+    """The owner 22 Dec: "Tiles that you can interact with should be visually different than others". FM's own small arrow (the one
     after "See all news") stands behind the title in the one frame all of FM's tiles share. It is out of the layout, by a class
     of FM's, until a sheet shows it: so far the player pop-up's (cards.uss, .olr-tip .olr-go), where every tile opens a page and
     every panel that doesn't is a block, which has no such frame. For the rest of the game: 1,198 of FM's 1,250 uses of the
@@ -332,6 +332,9 @@ def happiness(ctx):
     good, bad = (_parent(t, _only(_shown(t, w), w)) for w in ('Positives', 'Negatives'))
     for r in (good, bad): t.add_class(r, 'align-items-center')
     t.add_class(good, 'margin-bottom-4')
+    if ctx.aspect == '16:9':      # "Very Happy" took two lines, and the last row ran out of the tile
+        from pitch import Inline
+        ink = Inline(ctx, t); ink.put(mood, font_size=15.0); ink.save()
     n = 0
     for rid, d in _texts(t):
         if d['TextBinding']['m_direct']['Path']['m_path'] in ('HappinessPositivesCount', 'HappinessNegativesCount'): _dress(t, rid, FIGURE); n += 1
@@ -364,7 +367,7 @@ def fitness(ctx):
     """The condition beside its icon; under the line how fit the player is for a match and the risk of an injury, in FM's words and
     colour for it. For an injured player: how long they are out beside the icon, in FM's short form, and the injury under the line,
     as wide as the tile. (Until 0.30 the injury was the headline: "A moderate knee ligament sprain" took five lines there, and
-    "Expected to return in ..." ran out of the tile. Nathan 25 Dec: "it should display the injury and duration out for".)"""
+    "Expected to return in ..." ran out of the tile. The owner 25 Dec: "it should display the injury and duration out for".)"""
     t = _open(ctx, 'PlayerFitnessTile_2x2'); more = _open(ctx, 'PlayerConditionTooltipBlock'); port = _open(ctx, 'PortalPlayerReportFitnessBlock'); dash, dr = _dash(ctx.other(GLOBAL))
     if not dash: raise Unexpected('no source for a label')
     icon = _only(_instances(t, 'scaling-icons-condition-medium'), 'icon'); frame = _parent(t, icon)

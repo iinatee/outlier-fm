@@ -6,7 +6,7 @@ using SI.Core;
 
 namespace Outlier;
 
-// Whose pizza each finding of Key Findings is (Nathan 25 Dec 2026: "We should be using our own scale throughout"). In 0.34 all four stayed on FM's range: the
+// Whose pizza each finding of Key Findings is (owner 25 Dec 2026: "We should be using our own scale throughout"). In 0.34 all four stayed on FM's range: the
 // player was looked for by his figures, but FM's pizza counts the league's games and Outlier's figures of a player are of all competitions, so none was level.
 // FM's own page knows: Team.KeyFindingsVisuals.SubjectRecordList is the list of its findings, each with ObservationData, a pizza's figures (DataPointList) and its
 // Player (FM's templates "Data Hub" and "OnThePitchSpiderGraphBlock"). Read after the league's clubs in a quiet moment, and by the page if it is opened first; a

@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Staff tabs (Nathan 13 Dec 21:06: "I want charts displaying my staff's proficiency against other teams
+// Staff tabs (owner 13 Dec 21:06: "I want charts displaying my staff's proficiency against other teams
 // in my league for each tab").
 //
 // Under FM's "... team comparison" panel (ClubStaffComparisonBlockTemplate: the attribute dropdown,

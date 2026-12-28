@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Preferences > Outlier saves with FM's Confirm button and not before (Nathan 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is
+// Preferences > Outlier saves with FM's Confirm button and not before (owner 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is
 // clicked. Make it smooth."), as FM's own settings do. What is picked is seen at once. From the first change on, what each setting was is kept here and
 // nothing is written to outlier.cfg; Confirm writes it all (Keep), the window closing without it puts back what was changed (Back). If FM goes down
 // in between, outlier.cfg still says what was confirmed last. PrefPage.cs begins and ends it. No Unity or FM types.

@@ -18,7 +18,7 @@ internal static class FaceSize
     // The rows' three sizes, which every picture is made in; in any other only once a page asks for it.
     public static readonly float[] All = { Row, Small, Tiny };
 
-    // Copies are kept by how many points of the screen they are wide (Px). For the build after 0.19 (Nathan 23 Dec 22:34, on 0.19.0: "Can we
+    // Copies are kept by how many points of the screen they are wide (Px). For the build after 0.19 (owner 23 Dec 22:34, on 0.19.0: "Can we
     // sharpen the badges"): until then by a dozen sizes in units, none over 88, so Home's badges of 150 units and more were 134 points drawn
     // out over some 235, though FM's own picture of a badge is 512 (his log). By points also because FM's screen has other units once a match is
     // loaded (1.063 points each, not 1.524): the same row is 37 points wide in both, and nothing has to be made again on the way in and out.

@@ -6,7 +6,7 @@ using static Outlier.CompSitePlan;
 
 namespace Outlier;
 
-// For 0.18 (Nathan 23 Dec 18:29: "The continue menu is probably due an update and the stuttery load has to be fixed"; 18:38 on the two
+// For 0.18 (owner 23 Dec 18:29: "The continue menu is probably due an update and the stuttery load has to be fixed"; 18:38 on the two
 // drawings, Fm Skin/screens/continue/v1: "I like all of them; can we have a few customisable options implemented?"): what is shown while the
 // game continues, as one panel of Outlier's in place of FM's eight tiles. What it says (ContinueFacts) and what goes where (ContinuePlan):
 // Full, and Strip, low on the screen with the page behind in view. ContinueCard asks FM and shows it. No Unity or FM types here (tests:

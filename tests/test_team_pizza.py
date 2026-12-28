@@ -1,4 +1,4 @@
-"""A graph is drawn once, on one scale, and that is Outlier's own (Nathan 25 Dec 2026: "Why do these graphs change?",
+"""A graph is drawn once, on one scale, and that is Outlier's own (owner 25 Dec 2026: "Why do these graphs change?",
 "We should be using our own scale throughout. It's cleaner.")."""
 import re
 from pathlib import Path
@@ -35,7 +35,7 @@ def test_every_team_graph_asks_for_the_scale_and_waits_for_it():
 
 
 def test_every_graph_has_the_median_and_says_the_mean_beside_it():
-    """Nathan 27 Dec 2026, on 0.43.0: "Switch everything from mean to median. Show the 50% as a dotted line and then include 25% and 75% when
+    """The owner 27 Dec 2026, on 0.43.0: "Switch everything from mean to median. Show the 50% as a dotted line and then include 25% and 75% when
     enlarged.", "You can include both mean and median when the statistic is hovered, I think."; on 0.42.0: "keying it as 'average' is confusing\""""
     for path in CODE.glob("*.cs"):
         for line in path.read_text(encoding="utf-8").splitlines():

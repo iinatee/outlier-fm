@@ -4,9 +4,9 @@ using System.Linq;
 
 namespace Outlier;
 
-// Outlier's own scale for a team's figures (Nathan 25 Dec 2026: "We should be using our own scale throughout. It's cleaner."):
+// Outlier's own scale for a team's figures (owner 25 Dec 2026: "We should be using our own scale throughout. It's cleaner."):
 // 0 is the league's worst club, 100 its best, and since 0.44 the median club always 50, with 25 and 75 for the quarters: one even ring in every
-// slice (Nathan 27 Dec 2026: "should the median not be in the same position on the graph for each stat?"). This is what one league's clubs said of themselves
+// slice (owner 27 Dec 2026: "should the median not be in the same position on the graph for each stat?"). This is what one league's clubs said of themselves
 // (ClubScale.cs asks), and what a graph gets from it: all of its figures on that scale, or none, so that one graph never has two.
 //  * A graph is known by its figures: they must be those of one club of the reading, each as printed. Figures of another
 //    competition, another period or an older day match no club, and get nothing.

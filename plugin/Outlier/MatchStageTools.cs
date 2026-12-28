@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 namespace Outlier;
 
 // What Tactics (MatchShapePlan), Penalties (MatchPensPlan) and Opposition Instructions (MatchOppoPlan) during a match have in common: the style and the size of the
-// pages outside one (Nathan 24 Dec 2026 01:57: "Why is this so zoomed out, and untidy"; "The scale of the UI should be the same as the out of match menus"; 02:15
+// pages outside one (owner 24 Dec 2026 01:57: "Why is this so zoomed out, and untidy"; "The scale of the UI should be the same as the out of match menus"; 02:15
 // "Build all as drawn": Fm Skin/screens/matchday-overhaul/v3, drawings 7 to 9). FM's own bar with Cancel, Undo and Confirm stands under each of them.
 internal static partial class MatchStage
 {
@@ -18,7 +18,7 @@ internal static partial class MatchStage
     {
         var b = p.Add(new Bx { X = x, Y = mid - h / 2, W = w, H = h, Fill = set ? Olr.Lifted : Olr.Bar, Edge = set ? Olr.Main : Olr.Edge, Round = 6, Do = act, Lit = act != null }); return Picked(b, value, set ? White : Soft, Soft, set);
     }
-    // the same where most of them hold nothing: what is chosen stands out, and one with nothing chosen steps back to its outline (Nathan 25 Dec 2026, on Opposition
+    // the same where most of them hold nothing: what is chosen stands out, and one with nothing chosen steps back to its outline (owner 25 Dec 2026, on Opposition
     // Instructions: "It should be clearer which instructions aren't selected. Fade them out more.")
     internal static float Choice(Bx p, float x, float mid, float w, float h, string value, string act, bool set)
     {

@@ -6,7 +6,7 @@ using SI.Core;
 
 namespace Outlier;
 
-// The pop-up of one of the staff on Responsibilities (StaffCardPlan; Nathan 26 Dec, on 0.38: "design a staff outlier pop up. It not being available is fine"). FM's
+// The pop-up of one of the staff on Responsibilities (StaffCardPlan; the owner 26 Dec, on 0.38: "design a staff outlier pop up. It not being available is fine"). FM's
 // own card for them has no heading outside FM's staff tables ("Unknown Template"). What FM says of a person is asked when the mouse first comes to their icon and
 // kept until the page is closed. Until it is known, and where FM knows nothing, nothing comes up. Nothing is written to FM. Log: "staffcard:"
 internal static class StaffCard

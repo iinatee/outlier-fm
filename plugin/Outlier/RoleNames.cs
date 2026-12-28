@@ -5,7 +5,7 @@ namespace Outlier;
 
 // Which moving picture of FM's belongs to a role (RoleMap.cs), without FM or Unity. FM's roles pop-up asks for the picture by a name its
 // database gives, and when no picture has that name it says nothing and keeps the last one (FMBodymovinWidget.LoadAndParseData and
-// OnJsonLoaded): in 0.16 the Second Striker ran the way of the role chosen before him (Nathan, 23 Dec 17:12). His picture is there, under
+// OnJsonLoaded): in 0.16 the Second Striker ran the way of the role chosen before him (owner, 23 Dec 17:12). His picture is there, under
 // a name written another way. So the role's own number (FM.UI.InPossessionRole, OutOfPossessionRole: one bit each) says which it is.
 internal static class RoleNames
 {

@@ -22,6 +22,6 @@ internal static class MatchGraphicsRule
 
     // Soft shadows at half the width and height, put back at full size along the edges. That needs the picture of FM's surfaces (their normals). With
     // Radiant GI it is there already; without, FM's renderer adds it to the depth picture the shadows ask for anyway. Up to 0.42 it was left at full size without
-    // Radiant GI, and what turning that off saved went back into the shadows (Nathan: "It's fine when off, not much performance gain")
+    // Radiant GI, and what turning that off saved went back into the shadows (owner: "It's fine when off, not much performance gain")
     internal static bool HalfShadows(float scale, bool lighter) => scale >= 1.99f || lighter && scale >= 1;
 }

@@ -257,7 +257,10 @@ internal static class MatchDayPlan
                 string why = a.State == 0 ? a.More : a.Why.StartsWith("Out, ") ? char.ToUpperInvariant(a.Why[5]) + a.Why.Substring(6) : a.Why == "Out" ? a.More : a.Why;
                 float nw = Math.Min(Wide(a.Name, 13.5f) + 2, (w - 74) * 0.62f);
                 T(b, 41, row / 2 - 9.5f, nw, Fitted(a.Name, nw, 13.5f), 13.5f);
-                CompSitePlan.Words(b, 41 + nw + 8, row / 2, w - 2 - 14 - 49 - nw, why, 13, Soft, false, 1);
+                // 16:9: "Doubtful" alone where the reason doesn't fit; the tooltip has it all
+                float left = w - 2 - 14 - 49 - nw; int cut = why.IndexOf(", ", StringComparison.Ordinal);
+                string seen = cut > 0 && Wide(why, 13) > left && w < 340 ? why[..cut] : why;
+                CompSitePlan.Words(b, 41 + nw + 8, row / 2, left, seen, 13, Soft, false, 1);
                 b.TipTitle = a.Name; b.Tip = new() { ("", Or(Joined(why, a.More == why ? "" : a.More), "Unavailable")) };
             }
         }

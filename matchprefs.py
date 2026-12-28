@@ -1,4 +1,4 @@
-"""The settings window behind the cog during a match (Nathan, 26 Dec 2026, on 0.37: "Mid match menus are still broken. They also don't let you
+"""The settings window behind the cog during a match (owner, 26 Dec 2026, on 0.37: "Mid match menus are still broken. They also don't let you
 change all of the mid-match settings, which they should. It also brings back the background darkening?", and at 16:14: "There's just not much
 offered in the current window ... go through all of the setting options").
 

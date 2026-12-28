@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Beside FM's pitch on Tactics in a match (Nathan 24 Dec 2026 15:00: "The switch between team shape and instructions is really not clean. I don't want to have to
+// Beside FM's pitch on Tactics in a match (owner 24 Dec 2026 15:00: "The switch between team shape and instructions is really not clean. I don't want to have to
 // constantly change between windows to get a feel of what's happening"; 15:52 "Build it as drawn"): every instruction of both sides of the game, the match itself,
 // your team and its pitches, and the bench to bring on from. FM's pitch, the row over it and the bar with Undo and Confirm stay FM's (MatchShape.cs, which puts
 // this on the screen and does what is pressed); without room for it, or with the setting off, the page of 0.22 (MatchShapePlan.cs) stands there.
@@ -29,7 +29,7 @@ internal static partial class MatchGrid
         };
     }
 
-    // His page: over the instructions, right beside the bench and the pitch (Nathan 24 Dec 21:04: "Have it hover over team instructions next to the bench"); without
+    // His page: over the instructions, right beside the bench and the pitch (owner 24 Dec 21:04: "Have it hover over team instructions next to the bench"); without
     // the three blocks at the right edge, over your team and the pitches
     internal static (float X, float Y, float W, float H) ShapeCard(float w, float h, bool home) { if (Blocks(w)) return BlocksAt("orders", w, h).Value; float o = ShapeAt(null, "own", w, h)?.X ?? w / 2, cw = Math.Min(660, w - o); return (w - cw, 0, cw, h); }
     internal static Bx ShapePage(ShapeFacts s, StageFacts f, float w, float h) { var page = new Bx { W = w, H = h }; foreach (string k in ShapeParts) if (ShapePart(s, f, k, w, h) is { } t) page.Add(t); return page; }

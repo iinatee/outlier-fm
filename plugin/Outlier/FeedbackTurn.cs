@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Which of FM's tabs is open (Nathan 23 Dec 04:45, on 0.12.0: "Good but really jittery loading between each for the first 5-10
+// Which of FM's tabs is open (owner 23 Dec 04:45, on 0.12.0: "Good but really jittery loading between each for the first 5-10
 // times"). No Unity or FM types here (tests: FeedbackTests).
 //
 // FM shows the part of the tab it goes to beside the part it leaves until the new one is ready, longest the first time. 0.12.0

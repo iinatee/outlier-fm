@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// The rounds in which a match's figures are asked for. FM is stood in for by what Nathan's match on 0.20.0 showed: it works a figure out as the
+// The rounds in which a match's figures are asked for. FM is stood in for by what the owner's match on 0.20.0 showed: it works a figure out as the
 // first ask for it is opened, and gives every later ask the same answer until nobody has it open any more.
 public class MatchBeatTests
 {

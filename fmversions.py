@@ -5,7 +5,7 @@ same string the plugin logs as "FM ...") and the SHA-256 of FM's own, untouched 
 replaces. The installer stops before writing anything when the game's version or any of those files is not one of
 these (a Steam update, or a file another add-on changed), and says which file it is.
 
-27.2.1.2536568 (Steam, 15 Dec 2026 16:47): hashes read from Nathan's PC on 21 Dec 2026, from the installer's backups
+27.2.1.2536568 (Steam, 15 Dec 2026 16:47): hashes read from the owner's PC on 21 Dec 2026, from the installer's backups
 of FM's originals (skins\\outlier-backup\\originals), each checked against the installer's own record (state.json).
 27.2.1 changed only the gameworld bundle and catalog.bin from 27.2.0; Outlier's patches have been rebuilt on 27.2.1
 since B64, so 27.2.0 is not listed.

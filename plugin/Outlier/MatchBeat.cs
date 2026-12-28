@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// When the figures of a match are asked for (0.21). Nathan on 0.20, 24 Dec 2026: "It doesn't actually show any data". FM works a figure out as an
+// When the figures of a match are asked for (0.21). The owner on 0.20, 24 Dec 2026: "It doesn't actually show any data". FM works a figure out as an
 // ask for it is opened and not again while anybody has it open (Fm.Repeated), so on the match page all of them stood as they were at kick-off.
 // Here a group of figures goes round: every one asked for, the answers waited for, every one let go, and a pause until the next round, which only
 // comes once the match has moved on. A frame does as many as it has time for. No Unity or FM types here (tests: MatchBeatTests.cs).

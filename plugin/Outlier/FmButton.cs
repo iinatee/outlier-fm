@@ -21,7 +21,7 @@ namespace Outlier;
 // It is given its player, club or team by name, as FM's pages give theirs. Where FM makes no button, or one that can't be pressed, ours
 // is dimmed, and comes to life if FM's does.
 //
-// 0.13: ours is there with the rest of the page (it came up to 0.7 s later, once FM's was bound: Nathan 23 Dec 04:50 "Deals is also really
+// 0.13: ours is there with the rest of the page (it came up to 0.7 s later, once FM's was bound: The owner 23 Dec 04:50 "Deals is also really
 // slow to load"), as able as FM last said, and changes only where FM turns out to say otherwise. And the answers to a transfer offer
 // (FmAct.Cell): FM has no action by number for those, but a cell of its Transfer Activity table for each, with one button in it that sends
 // the answer to the offer. Such a cell has templates in it, which only FM's own way of making one finds (VisualTreeAssetExtensions.
@@ -31,7 +31,7 @@ internal sealed class FmButton
     private const float Wait = 0.7f, Again = 0.25f;
     private readonly VisualElement _box, _holder;
     private readonly FmAct _act;
-    private readonly float _w, _h;
+    private readonly float _w, _h, _letters;
     private readonly List<object> _keep;
     private readonly Action<string> _do;
     private readonly List<IBindingRoot> _roots = new();
@@ -52,8 +52,9 @@ internal sealed class FmButton
 
     private static void Note(string s) { if (_notes++ < 10) Out.Line("fmbutton: " + s); }
 
-    internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_)
+    internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1)
     {
+        _letters = small >= 1 ? 13 : Math.Max(PageScale.Read, (float)Math.Floor(13 * small));
         _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "";
         _key = Key(act);
         _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
@@ -233,7 +234,7 @@ internal sealed class FmButton
     {
         Plain();
         Border(_box, 1, _edge); Radius(_box, 4);
-        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, 13, _act.Main ? Color.white : Hex(Sheet.Txt));
+        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, _letters, _act.Main ? Color.white : Hex(Sheet.Txt));
         Fill(l);
         l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         l.SendToBack();

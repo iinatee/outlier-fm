@@ -2,7 +2,7 @@
    theme.uss: Outlier's own variables; themes.uss: the same in the other colour themes; accents.uss: a highlight colour on any of them. fm-tokens.uss: FM's design tokens pointed at them.
    chrome.uss: background, header, navigation, tooltips and dropdown lists.
    screens.uss: screen-by-screen width fixes and attribute colours.
-   ultrawide.uss: the rest of ctrl27-ultrawide's rules (Nathan's add-on), for its layout patches. datahub-look.uss: Data Hub
+   ultrawide.uss: the rest of ctrl27-ultrawide's rules (the owner's add-on), for its layout patches. datahub-look.uss: Data Hub
    verdict chips and scatter plots (the pizzas themselves are drawn by the Data Hub plugin).
    overview.uss: the player overview, the profile's header and the top of the player pop-up (overview.py).
    menus.uss: loading screens, main menu and the processing dashboard (menus.py). startmenus.uss: the start menu and the

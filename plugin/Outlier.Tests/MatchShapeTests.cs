@@ -177,6 +177,14 @@ public class MatchShapeTests
         InlineData(8, -1, -1, 8, true, true, true), InlineData(-2, -2, -2, -2, true, true, true), InlineData(-2, -2, -2, -2, false, false, false)]
     public void APressIsTakenWhenAPlaceChanges(int offWas, int offIs, int onWas, int onIs, bool waited, bool waits, bool took) => Assert.Equal(took, ShapeRule.Took(offWas, offIs, onWas, onIs, waited, waits));
 
+    // What FM's pitches left of the page in the runs: 16:9 (0.47.0) and 21:9 (since 0.22)
+    [Theory]
+    [InlineData(1130, true)]
+    [InlineData(642, false)]                    // 16:9 with both pitches: FM has its page until there is one again
+    [InlineData(1704, true)]
+    [InlineData(1216, true)]
+    public void OursGoesAsideOnlyWhereBothPitchesLeaveTooLittle(float left, bool ours) => Assert.Equal(ours, left >= ShapeRule.Least);
+
     // The run of 0.21.4: FM's pitch to 510, our page given 524 and not shown yet, so without a place in FM's engine (0). It has to come on
     [Fact]
     public void APageNotShownYetBeginsWhereItWasPut()

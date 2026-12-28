@@ -96,7 +96,7 @@ public class GuardsTests
         Assert.Equal("1 striker in your league (300+ min) \u00b7 too few peers", Guards.PeerPhrase(1, "ST", null, true, 300));
     }
 
-    // Nathan 22 Dec: "Analysis still states eredivise; what is the comparison shown?"
+    // The owner 22 Dec: "Analysis still states eredivise; what is the comparison shown?"
     [Fact]
     public void TheDataCaptionSaysWhoThePlayerIsAgainst()
     {
@@ -109,7 +109,7 @@ public class GuardsTests
         Assert.Equal("DATA \u00b7 900 MIN \u00b7 AGAINST 40 STRIKERS IN CAMPEONATO BRASILEIRO S\u00c9RIE A", Guards.DataCaption("ST", "", 900, 40, "Campeonato Brasileiro S\u00e9rie A", false));
     }
 
-    // Nathan 23 Dec chose the profile's Performance Data "as drawn": the same as a sentence.
+    // The owner 23 Dec chose the profile's Performance Data "as drawn": the same as a sentence.
     [Fact]
     public void TheProfileSaysItAsASentence()
     {
@@ -172,7 +172,7 @@ public class GuardsTests
         Assert.Equal(-1f, me);
     }
 
-    // Nathan 27 Dec 2026: "Switch everything from mean to median"; "You can include both mean and median when the statistic is hovered"
+    // The owner 27 Dec 2026: "Switch everything from mean to median"; "You can include both mean and median when the statistic is hovered"
     [Fact]
     public void TheMedianTheQuartersAndTheMeanOfAGraph()
     {

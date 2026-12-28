@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// 0.12: Club > Club Vision > Performance Feedback, the five tabs as Nathan approved them (23 Dec 03:32, "Build as drawn";
+// 0.12: Club > Club Vision > Performance Feedback, the five tabs as the owner approved them (23 Dec 03:32, "Build as drawn";
 // screens/feedback/v1): the board and the supporters side by side on each, no switch between them, the same two verdicts on top of
 // all five, and the page filled to its bottom. Under FM's own row of tabs. No Unity or FM types here.
 internal static partial class FeedbackPlan

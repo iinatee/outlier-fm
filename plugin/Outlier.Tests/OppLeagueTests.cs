@@ -48,7 +48,7 @@ public class OppLeagueTests
     [Fact]
     public void A_game_compares_points_scored_and_conceded_as_drawn()
     {
-        // the drawing (Nathan's pick 01:36): Roda 18 pts from 6, 21 scored, 2 conceded; Groningen 10 from 7, 9 and 11
+        // the drawing (the owner's pick 01:36): Roda 18 pts from 6, 21 scored, 2 conceded; Groningen 10 from 7, 9 and 11
         var us = S("Roda JC Kerkrade", 2, 6, 6, 0, 0, 18, 21, 2);
         var them = S("FC Groningen", 9, 7, 3, 1, 3, 10, 9, 11);
         var g = OppLeague.Game(us, them);

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Outlier;
 
-// 0.17: where each graph of Team and Player Analytics stands (Nathan 23 Dec 2026, 17:12: "Can selected graphs adjust to fill the
+// 0.17: where each graph of Team and Player Analytics stands (owner 23 Dec 2026, 17:12: "Can selected graphs adjust to fill the
 // screen provided, up to their individual screen if only one is selected. If 2 are selected, fill the screen with those two. If 7
 // are selected, fill the bottom row out"). One graph has the whole of the page, two and three stand side by side, up to two full
 // rows share its height, and with more the page scrolls at that same row height. Rows differ by one graph at most, the fuller ones

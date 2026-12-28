@@ -1,11 +1,10 @@
-"""The paused match's data screen, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 8; Nathan, 23 Dec 2026 19:10: "Build all as
+"""The paused match's data screen, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 8; the owner, 23 Dec 2026 19:10: "Build all as
 drawn"; before that: symmetrical, room for all of it on one screen, match stats once).
 
-At 21:9 one page of ours stands where FM's grid of tiles was (OverviewPrototype, #MatchExperienceGridHuman): each team at its side with
+One page of ours stands where FM's grid of tiles was (OverviewPrototype, #MatchExperienceGridHuman): each team at its side with
 its eleven, its passes and a heat map, and between them momentum with the events, the pitch, both teams' shots on one pitch, the live
 table, the match's figures and the dugout. The grid shares its room out in columns of its own and can't stretch downwards; the page
-is laid out in plain boxes, so it fills what is there and no tile can lie over another (B47). At 16:9 FM's grid stays, with the
-layout of matchday.py.
+is laid out in plain boxes, so it fills what is there and no tile can lie over another (B47).
 
 Every figure and drawing is FM's own, by the paths FM's tiles use: pass map, heat map, momentum and pitch are FM's elements, copied with
 what they ask for. FM knows shots by place, not one by one: a disc for each of its thirteen places, with how many and their expected goals.
@@ -13,7 +12,7 @@ The sizes are a match's units (see matchbars.py), and all of them are written in
 """
 import copy
 
-from engine import BOOL_T, GAMEWORLD, GLOBAL, GP_T, INT_T, PL_T, STR_T, Tree, patch, Unused, vs
+from engine import BOOL_T, GAMEWORLD, GLOBAL, GP_T, INT_T, PL_T, STR_T, Tree, patch, vs
 from matchbars import CLEAR, _edge, _gap, _pad, _payload, _round, _while
 from matchday import MATCH
 from negotiation import _bare, _copy, _kind, _parent
@@ -56,15 +55,9 @@ STATS = (('xG', 'ExpectedGoals', 'Expected goals'), ('ShotsOnTarget', 'ShotsOnTa
          ('Fouls', 'FoulsMade', 'Fouls'), ('DistanceCovered', 'DistanceRan', 'Distance'))
 
 
-def full_width(ctx): return ctx.aspect == '21:9'
-
-
-def _on(bundle, label):
-    def deco(fn):
-        def only(ctx): return fn(ctx) if full_width(ctx) else Unused("FM's own here: laid out for 21:9")
-        only.__name__, only.__module__, only.__doc__ = fn.__name__, fn.__module__, fn.__doc__
-        return patch(bundle, label)(only)
-    return deco
+# These patches stand at 16:9 too since the plugin's own pages do (MatchGrid.cs, MatchBreak.cs; the owner, 27 Dec 2026 22:19: "Build all as drawn"): they are what
+# those pages read. The page of cards below, seen where the plugin's isn't, was laid out for 21:9; its middle is what is left between the teams
+_on = patch
 
 
 class Page(Parts):
@@ -319,7 +312,7 @@ def _momentum(p, column):
 
 def _pitch(p, row):
     c = p.box(row, 'OlrPitch', overflow='hidden', flex_grow=1, flex_basis=0.0, background_color=CARD, **_edge(1.0, EDGE), **_round(6.0)); s = 'MatchViewer_12x4'
-    # its players ask whether their numbers are shown, and each without an answer is a fault in FM's log (80 of them in Nathan's match on 0.19.0)
+    # its players ask whether their numbers are shown, and each without an answer is a fault in FM's log (80 of them in the owner's match on 0.19.0)
     named = p.under(c, 'OlrPitchNumbers', showKitNumber='const.True'); p.put(named, **_gap())
     p.bare(named, s, p.find(s, 'FMMatchSimulationWidget'), 'FMMatchSimulationWidget', ['tile-states-match-2d-pitch-12x4'], flex_grow=1)
 

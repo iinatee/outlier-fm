@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 
 namespace Outlier;
 
-// 0.19.1: the unread messages beside Messages in the page list (Nathan 23 Dec 22:34, on 0.19: "Message notifications need to appear/disappear
+// 0.19.1: the unread messages beside Messages in the page list (owner 23 Dec 22:34, on 0.19: "Message notifications need to appear/disappear
 // instantly."). His session's log: FM answered within a few ms of being asked, but not once in 17 minutes did it send a figure anew by itself
 // while the ask stayed open, and it was only asked again with another page or once the Continue card had gone (Menus.cs).
 //  * So this one figure is asked for by itself, again and again: 20 times a second for a second and a half after a press, a key, another page and

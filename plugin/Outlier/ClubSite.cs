@@ -7,7 +7,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Club overview (template ClubSiteBlock): Nathan's example of a poorly used screen (13 Dec 05:21).
+// Club overview (template ClubSiteBlock): The owner's example of a poorly used screen (13 Dec 05:21).
 // FM's four columns are First Team / About / Transfer History / News. Outlier puts a squad data panel
 // over the News column: the players listed in FM's First Team table, each with their data score for
 // their best position and the measure they stand out in. Players come from FM's own table (by name,
@@ -154,7 +154,7 @@ internal static class ClubSite
         var theirs = Pools.Values.FirstOrDefault(p => !p.Ours) ?? League.Home;
         Lbl(top, $"against {Guards.InLeague(theirs.League, theirs.Ours)}", 11, Muted);
 
-        // Nathan 14:55: a table inside a larger tile is boxed off, with room inside the border.
+        // The owner 14:55: a table inside a larger tile is boxed off, with room inside the border.
         var t = new VisualElement();
         Border(t, 1, Hex(Olr.Rule));
         Radius(t, 6);
@@ -237,7 +237,7 @@ internal static class ClubSite
         if (_notes++ < 10) Out.Line($"clubsite: built {players.Count} players ({scored} scored), panel {_lastRect}");
     }
 
-    // Nathan 22:40 (15 Dec, club overview): "Add a player hover on this screen". FM's player hover icon beside each name,
+    // The owner 22:40 (15 Dec, club overview): "Add a player hover on this screen". FM's player hover icon beside each name,
     // as in Key Findings (PlayerIcon: FM's own card, bound under this screen's view). Rows with no FM player keep a spacer
     // so the names line up.
     private static readonly float IconW = FaceSize.RowRoom(FaceSize.Small);

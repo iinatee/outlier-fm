@@ -148,7 +148,7 @@ public class StaffDutiesTests
         l.Measured = (_, _) => float.NaN; Assert.Equal(2, Plan.Lines(l, name, guess - 5, 14, true));
     }
 
-    // Nathan 26 Dec, on 0.37: "Responsibilities that change shouldn't be moved off the screen until it is closed"
+    // The owner 26 Dec, on 0.37: "Responsibilities that change shouldn't be moved off the screen until it is closed"
     [Fact]
     public void OneThatIsGivenAwayKeepsItsPlaceUntilThePageIsClosed()
     {
@@ -172,7 +172,7 @@ public class StaffDutiesTests
         Assert.Equal(pressed - 1, Drawn(At(new Plan.Kept(), d => d.Who = new Named(Names[4]) { Ref = "x" })).Buttons.Count);
     }
 
-    // Nathan 26 Dec, on 0.38: "Change works but takes a split second to update - should be instant": the page has it before FM says so, and says the same once FM does
+    // The owner 26 Dec, on 0.38: "Change works but takes a split second to update - should be instant": the page has it before FM says so, and says the same once FM does
     [Fact]
     public void AChoiceIsOnThePageBeforeFmSaysIt()
     {
@@ -238,7 +238,7 @@ public class StaffDutiesTests
         Assert.Null(Plan.Now(now.Areas, new Duty()));
     }
 
-    // Nathan 26 Dec, on 0.40: "Directors have no attributes - account for that." FM gives them all, each 0, a contract of "N/A" and a coach's qualification
+    // The owner 26 Dec, on 0.40: "Directors have no attributes - account for that." FM gives them all, each 0, a contract of "N/A" and a coach's qualification
     [Theory]
     [InlineData(1)]
     [InlineData(4)]

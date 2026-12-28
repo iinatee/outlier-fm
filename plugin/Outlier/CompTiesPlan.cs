@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For the build after 0.15 (Nathan 23 Dec 16:02: "Champions league is good but I'm not sure about the domestic cups"; drawings: Fm Skin/screens/
+// For the build after 0.15 (owner 23 Dec 16:02: "Champions league is good but I'm not sure about the domestic cups"; drawings: Fm Skin/screens/
 // competitions/cups-v1): Competition > Stages for a round of ties. Every tie in view, by the day it is played on, with the rounds before it in one
 // list of results beside it. CompTable asks FM and shows it. No Unity or FM types here (tests: CompTablePlanTests.cs; pictures: tools/club-preview).
 internal static class CompTiesPlan

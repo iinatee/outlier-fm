@@ -2,7 +2,7 @@
 
 21:9 is skin/outlier exactly. 16:9 is skin/outlier with two kinds of declared change:
 - files in skin/variants/16x9/ replace (or add to) the files at the same path, e.g. the backdrop pictures drawn for a
-  16:9 screen;
+  16:9 screen; one named <sheet>.add.uss goes at the end of <sheet>.uss instead: rules of its own that come after all of them;
 - USS_EDITS change single rules: each names a sheet, the rule's selector exactly as written there (whitespace and
   comments aside) and the properties to set (None removes one); None instead of the properties drops the rule.
 An edit whose selector isn't in its sheet exactly once raises ValueError, so a renamed rule can't ship unedited.
@@ -12,16 +12,14 @@ Used by the installer (and its selftest) and by the tests. Needs only the standa
 import os, re
 
 ASPECTS = ('21:9', '16:9')                 # the same as engine.ASPECTS (engine needs UnityPy; this must not)
-# the shapes whose installer is attached to a published release (release.yml): 16:9 joins once it has been checked in
+# the shapes a published release is made for (the app, app/): 16:9 joins once it has been checked in
 # game at 16:9 (plan task 7); until then it is built and tested, not shipped
 RELEASED = ('21:9',)
+ADD = '.add.uss'
 OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose files replace the skin folder's
 
 # (sheet, selector, {property: value or None} or None), applied in order.
 USS_EDITS = {'21:9': [], '16:9': [
-    # Player overview: the profile chart shares its column with the traits here, with no room to give the names over and under
-    # the wheel their full height (playerpage.state)
-    ('styles/profile.uss', '.olr-pf-radar .spider-chart-label-name.spider-chart-label-name.spider-chart-label-name', None),
     # Around The World: 21:9's four columns need 1,988 units at their least (feature 670, More Stories 240, transfers
     # 342, competition hub 700, gaps 36) and the 16:9 page is 577.5 units narrower. The hub keeps the width of FM's
     # four-column league table (330) and shares what is left with More Stories (least 200): 1,578 at their least.
@@ -73,6 +71,15 @@ USS_EDITS = {'21:9': [], '16:9': [
     ('styles/startmenus.uss', '.olr-badge-head', {'width': '330px'}),
     ('styles/startmenus.uss', '.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel',
      {'padding': '36px 20px 24px 20px'}),
+    # The page list is a strip of icons at 16:9 that opens over the page (owner, 27 Dec: "Build all as drawn"; RailFold.cs; what it has of its
+    # own: styles/navigation.add.uss). FM's 20 columns of tiles need a page of 1,648.6 units (20 x 82.03 + 8), with 12 of it free at each side.
+    # The page is 1,649: it begins 7 under the strip of 44 and ends 6 past the screen, so its tiles stand 5 from the strip and 6 from the edge.
+    # A wider strip costs a column. Rows: 8 + 20 + 3 x 35 + 19 x 26 = 627 of 889; the bookmarks scroll in the rest. The icon stands in the
+    # middle of the strip, the name begins just past its edge.
+    ('styles/navigation.uss', '.olr-railed .main-card-report-body.main-card-report-body, .olr-railed .main-menu-layer-body.main-menu-layer-body',
+     {'left': '37px', 'right': '-6px'}),
+    ('styles/navigation.uss', '.olr-rail .olr-nav-main', {'height': '26px', 'padding': '0 16px 0 10px'}),
+    ('styles/navigation.uss', '.olr-rail .olr-ico', {'margin-right': '15px'}),
 ]}
 
 
@@ -138,13 +145,18 @@ def skin(base, aspect, overlays=None):
     folder holding the per-shape folders (default: skin/variants beside base)."""
     _check(aspect)
     files = _walk(base)
-    sub = OVERLAY_DIRS.get(aspect)
+    sub = OVERLAY_DIRS.get(aspect); add = {}
     if sub:
         over = os.path.join(overlays or os.path.join(os.path.dirname(os.path.abspath(base)), 'variants'), sub)
         # a package without its shape's files would install the other shape's pictures: refused, not silent
         if not os.path.isdir(over): raise ValueError(f'{over}: the {aspect} files are missing')
-        files.update(_walk(over))
+        for name, data in _walk(over).items():
+            if not name.endswith(ADD): files[name] = data; continue
+            sheet = name[:-len(ADD)] + '.uss'
+            if sheet not in files: raise ValueError(f'{sheet}: not in the skin, {name} belongs at its end')
+            add[sheet] = data
     for sheet, selector, props in USS_EDITS.get(aspect, []):
         if sheet not in files: raise ValueError(f'{sheet}: not in the skin')
         files[sheet] = edit(files[sheet].decode('utf-8'), selector, props).encode('utf-8')
+    for sheet, data in add.items(): files[sheet] += data          # after the edits: they look for a rule that stands once
     return files

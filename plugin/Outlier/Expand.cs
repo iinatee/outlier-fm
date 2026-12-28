@@ -15,7 +15,7 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // Team / Player Analytics: a clicked tile opens as Outlier's own full view over the whole tab area
-// (Nathan 13 Dec 20:05: "When clicked, I want them to expand to the space in red, with navigation
+// (owner 13 Dec 20:05: "When clicked, I want them to expand to the space in red, with navigation
 // buttons where green ... follow a similar theme to we've got and be a high standard").
 //
 // FM's small centred card is not opened for the tiles drawn here (scatter graphs and analysis spider
@@ -347,7 +347,7 @@ internal static class Expand
                 if (shown == null || grid.Pointer != shown.Pointer)
                 {
                     // Not the Data Hub: a player's own Player Analytics (profile > Performance) and other analytics grids
-                    // open the same FM card (Nathan 22:52: lay it out like the Data Hub view).
+                    // open the same FM card (owner 22:52: lay it out like the Data Hub view).
                     if (ManPage.Grid(grid) && UseMan(grid)) { Open(grid, tile, card); break; }
                     var pin = PinFor(grid);
                     Note($"expand: card's tile found from the click in a {grid.GetType().Name} outside the Data Hub (#{pin.name} {pin.worldBound.width:0}x{pin.worldBound.height:0})");
@@ -400,7 +400,7 @@ internal static class Expand
     // Also while the view is another page's: the Data Hub stays open under a player's page, and is not to be let go of for that
     internal static VisualElement DataHubSwitch => !_elsewhere ? _switch : _hub?.panel != null ? _hub : null;
 
-    // ---- a player's own Player Analytics (Nathan 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub") ----
+    // ---- a player's own Player Analytics (owner 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub") ----
     //
     // Its grid is not under the Data Hub's switch, so its clicks opened FM's small card. It is heard like a page of the Data Hub now: a click
     // on a graph opens Outlier's view over the page (its title, the list and the graphs), Back returns to it. While it is on screen the view
@@ -578,7 +578,7 @@ internal static class Expand
             if (_card != null && (_card.panel == null || !Displayed(_card, null))) { Close("FM's card closed"); return; }
             if (_tile.panel == null || _grid.panel == null || !Displayed(_grid, _host))
             {
-                // Nathan 22:13: the Data Hub tabs must work from a tile. A tab click now reaches FM's tab bar
+                // The owner 22:13: the Data Hub tabs must work from a tile. A tab click now reaches FM's tab bar
                 // (the invisible card layer lets it through); FM switches page, and our view and FM's card go.
                 DropCard(now);
                 Close("tile or tab no longer shown");
@@ -586,6 +586,7 @@ internal static class Expand
             }
             Enforce(now);
         }
+        else if (RailFold.Open != _aside) Enforce(now);
         // 0.7.83: one heavy step a frame. The frame that puts the view up (FM's card layer let through) does no more; the
         // tile is read in a frame of its own and the view built in the next; rows, name asks and link texts are made a
         // little a frame, in frames that did none of these (19 Dec: one frame of 34 ms on opening a Player Analytics tile)
@@ -1178,7 +1179,7 @@ internal static class Expand
     private static void Open(VisualElement grid, VisualElement tile, VisualElement card)
     {
         if (_card != null && card != null && _card.Pointer != card.Pointer) Close("another card");
-        // Previous / Next: the view is already up; only its contents change (Nathan 22:36: "Navigating
+        // Previous / Next: the view is already up; only its contents change (owner 22:36: "Navigating
         // between tiles should be smooth"), so no fade of the whole view and no new card set-up.
         bool switching = _tile != null && _root != null && _root.style.display.value == DisplayStyle.Flex
             && (card == null || (_card != null && _card.Pointer == card.Pointer));
@@ -1357,7 +1358,7 @@ internal static class Expand
         Note("expand: closed (" + why + ")");
     }
 
-    // ---- the Data Hub tabs stay usable while a tile is open (Nathan 22:13) ---------------------------
+    // ---- the Data Hub tabs stay usable while a tile is open (owner 22:13) ---------------------------
     //
     // FM's card stays open (invisible) under our view, and its full-screen layer used to take every click
     // outside our view: a click on "Key Findings" only closed the card. Now the full-screen elements of
@@ -1525,7 +1526,7 @@ internal static class Expand
         Note($"expand: tab {idx} pressed through FM's card layer (target #{target?.name}): closing the tile, then switching");
     }
 
-    // Nathan 22:36: "Page switches need the hover cursor". FM's Data Hub tab names get FM's hand cursor
+    // The owner 22:36: "Page switches need the hover cursor". FM's Data Hub tab names get FM's hand cursor
     // (its .HasSIClickable class) on the name and on its small button wrapper, once per header.
     private static IntPtr _tabsMarked;
 
@@ -1689,6 +1690,9 @@ internal static class Expand
     }
 
     // Pin over the tab area (the switch's rectangle), in whatever element our view sits in.
+    // 16:9: FM draws this layer over its bar, so over the list that opens there (RailFold) too: the view leaves the list its place while it is
+    // open. What is in the view keeps its size and its place, and only its left edge is hidden.
+    private static bool _aside;
     private static void Enforce(float now)
     {
         var parent = _root.hierarchy.parent;
@@ -1698,7 +1702,14 @@ internal static class Expand
         if (float.IsNaN(wb.width) || wb.width < 10 || float.IsNaN(wb.height) || wb.height < 10) return;
         var a = parent.WorldToLocal(wb.min);
         var b = parent.WorldToLocal(wb.max);
-        var r = new Rect(a.x, a.y, b.x - a.x, b.y - a.y);
+        if (_aside != RailFold.Open)
+        {
+            _aside = RailFold.Open;
+            var gone = _aside ? new StyleLength(-RailFoldRule.Aside) : new StyleLength(StyleKeyword.Null);
+            _bar.style.marginLeft = gone; _body.style.marginLeft = gone;
+        }
+        float off = _aside ? RailFoldRule.Aside : 0f;
+        var r = new Rect(a.x + off, a.y, b.x - a.x - off, b.y - a.y);
         var mine = _root.layout;
         bool drift = float.IsNaN(mine.width) || Mathf.Abs(mine.width - r.width) > 1f || Mathf.Abs(mine.height - r.height) > 1f;
         if (r != _lastRect || (drift && now >= _repinAt))
@@ -2149,10 +2160,10 @@ internal static class Expand
         _missingAt = _builtAt + 4f;
         _allNamedNoted = false;
 
-        // Top bar: Back, Previous, Next (top left, Nathan's green boxes), then what this is.
+        // Top bar: Back, Previous, Next (top left, the owner's green boxes), then what this is.
         var tiles = Tiles(_grid);
         int idx = tiles.FindIndex(t => t.Pointer == _tile.Pointer);
-        // Nathan 21:06: the competition and FM's verdict sit in the middle of the bar (over the chart), the
+        // The owner 21:06: the competition and FM's verdict sit in the middle of the bar (over the chart), the
         // same on every tile. Left and right halves grow equally, so the middle group is truly centred.
         var lh = Row(_bar);
         lh.style.alignItems = Align.Center;
@@ -2633,7 +2644,7 @@ internal static class Expand
             sb2.style.flexShrink = 0;   // long measure names stay inside their chip (they wrap to a second line instead)
             sb2.style.marginTop = 3; sb2.style.marginBottom = 3;
         }
-        // 0.9.4 (Nathan 21:09): the headers stay put above the list; a league's clubs all fit at 21:9 without scrolling
+        // 0.9.4 (owner 21:09): the headers stay put above the list; a league's clubs all fit at 21:9 without scrolling
         var heads = Table(right, 10);
         heads.style.marginRight = Gutter;
         heads.style.borderBottomLeftRadius = 0; heads.style.borderBottomRightRadius = 0;
@@ -3026,7 +3037,7 @@ internal static class Expand
     private static List<Rect> SpotsOf(Pt pt, Vector2 c, bool many, out float size, out float w)
     {
         size = pt.Own ? 13.5f : 12f; float g = pt.Own ? 17f : 12f, h = size * 1.35f;   // clear of the dot (ours: and its ring)
-        // Nathan 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
+        // The owner 14:57: no cut names. Generous width estimate (bold is wider); the label is not clipped.
         w = Mathf.Min(300, pt.Name.Length * size * (pt.Own ? 0.66f : 0.6f) + 10) + (Players ? PlayerIcon.Room : 0f);
         var l = new List<Rect> { new(c.x + g, c.y - h / 2, w, h), new(c.x - g - w, c.y - h / 2, w, h) };
         if (pt.Own || !many) { l.Add(new(c.x - w / 2, c.y - g - h, w, h)); l.Add(new(c.x - w / 2, c.y + g, w, h)); }
@@ -3078,7 +3089,7 @@ internal static class Expand
 
     // ---- pizza view -----------------------------------------------------------------------------
 
-    // ---- every measure the grid's other tiles hold (Nathan 23:15-23:18: opened tiles must be far more detailed,
+    // ---- every measure the grid's other tiles hold (owner 23:15-23:18: opened tiles must be far more detailed,
     // "have them contain more"; our own analysis graphs where needed) ----------------------------------
 
     private sealed class PoolItem
@@ -3272,9 +3283,10 @@ internal static class Expand
 
         var glow = _pie = new Glow();       // a measure's slice, its bar at the left and its row at the right light up together
         // Left: every measure as a score bar, strongest first (our own analysis graph). No sentence over them, and all in one weight wherever
-        // they come from (Nathan 27 Dec 2026: "take away the text below league rank - why are some statistics bold and others not?")
+        // they come from (owner 27 Dec 2026: "take away the text below league rank - why are some statistics bold and others not?")
         bool peers = stats.Count > 0 && stats.All(s => s.Peers != null);     // percentiles among the players of the position
-        var left = Box(_body, peers ? "PERCENTILE" : "LEAGUE RANK", 440);
+        var left = Box(_body, peers ? "PERCENTILE" : "LEAGUE RANK", RailFold.On ? 330 : 440);     // 16:9: the pizza in the middle needs a third of the page
+        float nameW = RailFold.On ? 160 : 236;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1; sv.style.marginTop = 10;
         SlimScroll(sv);
@@ -3290,9 +3302,9 @@ internal static class Expand
                 int sc = Score(s);
                 var r = Row(lbox);
                 r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
-                // Whole names (Nathan's no-truncation rule): a long one wraps to a second line.
+                // Whole names (the owner's no-truncation rule): a long one wraps to a second line.
                 var nl = Lbl(r, Nice(s), 12, Text);
-                nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
+                nl.style.width = nameW; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
                 nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
                 var bar = Slots.Bar(r, s.Unranked ? 0f : sc / 100f, Charts.Band(s.T), 8, Track);
                 bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
@@ -3301,7 +3313,7 @@ internal static class Expand
                 glow.Row(Nice(s), r, () => MeasureTip(it, left, r, lbox));
             });
         }
-        // (0.7.28: no footnote. Nathan 00:39 on "Bold: this tile...": jargon. The score scale is in the
+        // (0.7.28: no footnote. The owner 00:39 on "Bold: this tile...": jargon. The score scale is in the
         // middle panel's key; this tile's own measures are grouped first in the table on the right.)
 
         Divider(_body, 14);
@@ -3321,12 +3333,12 @@ internal static class Expand
         mid.Add(_canvas);
         _m.Stats = stats;   // the pizza draws the whole set (PlaceSpider reads the model)
 
-        // EVERY MEASURE fits whole (Nathan 00:39: names cut, category labels squeezing them, a scroll bar):
+        // EVERY MEASURE fits whole (owner 00:39: names cut, category labels squeezing them, a scroll bar):
         // wider panel, no per-row source label (the group header says where rows come from), compact rows
         // sized so 18 measures + 3 group headers fit the ~540 px body without scrolling. The full name and
         // source tile are in each row's hover tip too.
         Divider(_body, 14);
-        var right = Box(_body, "EVERY MEASURE", 720);
+        var right = Box(_body, "EVERY MEASURE", RailFold.On ? 640 : 720);
         var t = Table(right, 12);
         bool mids = stats.Any(s => s.All != null); string midName = mids ? "MEDIAN" : "MEAN";
         if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), (midName, 84, true), ("PERCENTILE", 116, true));
@@ -3376,7 +3388,7 @@ internal static class Expand
         _fitTable = t; _fitBox = right; _fitNoted = false;
     }
 
-    // After layout: log whether EVERY MEASURE fits its panel and whether any name is cut (proof for Nathan's
+    // After layout: log whether EVERY MEASURE fits its panel and whether any name is cut (proof for the owner's
     // 00:39 ask); if it overflows, rows shrink to fit.
     private static VisualElement _fitTable, _fitBox, _scores;      // _scores: the list of scores at the left
     private static bool _fitNoted;
@@ -3418,13 +3430,21 @@ internal static class Expand
     private static void PlaceSpider(VisualElement canvas, Rect r, List<Stat> stats)
     {
         const float labelW = 170;
+        if (RailFold.On)
+        {
+            // 16:9: as large as the names round it leave it, the long ones on two lines
+            var inner = new Rect(r.x + 4f, r.y + 2f, r.width - 8f, r.height - 4f);
+            float most = Mathf.Clamp(r.height / 2f - 34f, 60f, 300f);
+            float fit = PizzaLabels.Largest(r.center, inner, 60f, most, LabelPad, stats.Select(ShortNice).ToArray(), 13f, out var wrap, out bool ok);
+            if (ok) { PizzaWithLabels(canvas, stats, r.center, fit, labelW, 0f, 13f, 0f, Keep, inner, null, wrap, TipWho, glow: _pie, spare: (() => _scores, () => _fitTable), quarters: true); return; }
+        }
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
         PizzaWithLabels(canvas, stats, r.center, R, labelW, 0f, 13f, 0f, Keep, who: TipWho, glow: _pie, spare: (() => _scores, () => _fitTable), quarters: true);
     }
 
-    // ---- small table kit (soft-bordered, padded: Nathan's 14:55 rule) -------------------------
+    // ---- small table kit (soft-bordered, padded: The owner's 14:55 rule) -------------------------
 
     private static VisualElement Table(VisualElement parent, float marginTop)
     {

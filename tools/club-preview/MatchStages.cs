@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Nathan's own match of 24 Dec 2026 (FC Groningen against Roda, 2 - 0 after 31 minutes, 1 - 0 after 12) to draw the match screens with. The players, the
+// The owner's own match of 24 Dec 2026 (FC Groningen against Roda, 2 - 0 after 31 minutes, 1 - 0 after 12) to draw the match screens with. The players, the
 // score and Roda's marks are from his pictures; every other figure is made up.
 internal static class MatchStages
 {
@@ -27,7 +27,7 @@ internal static class MatchStages
             p.Add(MatchStage.Card(f, m, m.No == 10 ? Paul() : new StageMan { Settled = true }, season, W, H)); return p;
         }
     }
-    // as his pop-up has him in Nathan's picture
+    // as his pop-up has him in the owner's picture
     internal static StageMan Paul()
     {
         var k = new StageMan { Settled = true, Roles = "Advanced Playmaker, Attacking Midfielder", Against = "Against 50 attacking midfielders in your league, Eredivisie (300+ min), data score 85", Score = 85 };

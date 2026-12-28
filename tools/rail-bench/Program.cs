@@ -14,7 +14,7 @@ internal static class Program
     private static int _bad, _n;
     private static VisualElement _root, _holder, _bar, _rail, _marks, _fmRows; private static GameWorldTabsAndBookmarksModule _module; private static readonly PanelHistoryManager History = new();
 
-    // FM's bookmarks in the new Crystal Palace save, as far as Nathan's picture shows them, and two whose pages have a row above
+    // FM's bookmarks in the new Crystal Palace save, as far as the owner's picture shows them, and two whose pages have a row above
     private static readonly (string, uint)[] Chosen = { ("Around The World", 3720559107), ("Shortlists", 811968000), ("First Team", 1381513472), ("Transfer Activity", 1361953024) };
     private static readonly string[] Buttons = { "PortalButton", "OlrMessagesButton", "OlrFixturesButton", "OlrCompetitionsButton", "OlrNewsButton", "SquadButton", "ClubTacticsButton", "TrainingButton", "OlrDataHubButton", "OlrYouthButton", "RecruitmentButton", "OlrPlayersButton", "OlrScoutingButton", "OlrPlannerButton", "OlrTransfersButton", "ClubButton", "OlrFinancesButton", "OlrStaffButton", "OlrCareerButton" };
 

@@ -95,7 +95,7 @@ public class TacticLoadedTests
     [Fact]
     public void TheLogHasNoNames()
     {
-        var was = Club(2); var now = With(Club(3), f => f.Names[2] = "Route One Nathan");
+        var was = Club(2); var now = With(Club(3), f => f.Names[2] = "Route One Mine");
         Assert.DoesNotContain("Route", now.Said() + string.Join(" ", TacticLoadedRule.New(was, now)));
         Assert.Contains("3 tactics", now.Said());
     }

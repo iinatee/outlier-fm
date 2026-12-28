@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // 0.19: which graphs are selected on Team and Player Analytics, and which there are to select. Outlier's own list, the only one the page and
-// its ticks go by (Nathan 23 Dec 2026 19:49, on 0.18: "Deselecting all works visually in the menu but then doesn't change the graphs;
+// its ticks go by (owner 23 Dec 2026 19:49, on 0.18: "Deselecting all works visually in the menu but then doesn't change the graphs;
 // visuals need a complete re-write I fear"). Until then there were three: FM's pins, FM's switches in a copy of its pop-up and the tiles on
 // the page. FM has no "none" (with nothing pinned it puts a set of its own on the page, all 28 in his save), its switches say "on" until
 // they are told otherwise, and each came late in its own way.
@@ -64,7 +64,7 @@ internal static class HubPicks
     }
 
     // ---- a player's own page (Performance > Player Analytics) --------------------------------------------------------
-    // Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." FM has
+    // The owner 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." FM has
     // other graphs for a goalkeeper than for a midfielder, so each kind of player has a selection of its own, the same for all of that kind.
 
     internal const string Man = "man";
@@ -141,7 +141,7 @@ internal static class HubPicks
 
     private static string Sign(List<Group> l) => string.Join("|", l.Select(g => g.Name + ":" + string.Join(",", g.Items)));
 
-    // Nathan 14 Dec: "Order them by phase of play rather than the game's own", "General first"; set pieces last in their group
+    // The owner 14 Dec: "Order them by phase of play rather than the game's own", "General first"; set pieces last in their group
     private static int Rank(string name)
     {
         string n = (name ?? "").ToLowerInvariant();

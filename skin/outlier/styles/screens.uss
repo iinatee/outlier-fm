@@ -341,7 +341,7 @@
     padding-right: 14px;
 }
 
-/* Nathan 15 Dec 20:08 "tidying/boxing": the league table (header + rows) boxed in place of FM's 8 px bottom padding */
+/* The owner 15 Dec 20:08 "tidying/boxing": the league table (header + rows) boxed in place of FM's 8 px bottom padding */
 .olr-portal-table.olr-portal-table.olr-portal-table {
     padding: 2px 6px;
     margin-bottom: 2px;
@@ -382,7 +382,7 @@
     margin-right: 6px;
 }
 
-/* Fixtures & Results as one clean table (Nathan 13 Dec 23:12 "too much"): no ro... */
+/* Fixtures & Results as one clean table (owner 13 Dec 23:12 "too much"): no ro... */
 .olr-fx-list.olr-fx-list { padding-top: 4px; }   /* the tile's own panel is the box: the list adds none */
 .olr-fx-row.olr-fx-row.olr-fx-row {
     border-width: 0;
@@ -435,7 +435,7 @@
 .olr-fx-cell--home.olr-fx-cell--home.olr-fx-cell--home { justify-content: flex-end; }
 .olr-fx-cell--away.olr-fx-cell--away.olr-fx-cell--away { justify-content: flex-start; }
 
-/* ---- Club > Overview (Nathan 13 Dec 20:36: "The club overview screen can also... */
+/* ---- Club > Overview (owner 13 Dec 20:36: "The club overview screen can also... */
 .olr-co-block.olr-co-block.olr-co-block {
   border-width: 0;
   background-color: rgba(0, 0, 0, 0);
@@ -481,7 +481,7 @@
 /* A1214-S23: youth candidate advice in a fixed 2-line table row: 12 px */
 #SpeechCopyBackgroundFrame #AdviceSwitch #text { font-size: 12px; }
 
-/* Nathan 19:56: league table position bars and legend chips in competition colours (FM maps rows to these classes,
+/* The owner 19:56: league table position bars and legend chips in competition colours (FM maps rows to these classes,
    LeagueTableColourGroupsDataCollection; the bar and legend chip are background-color) */
 .league-table-continental-qualification-1-color-group.league-table-continental-qualification-1-color-group.league-table-continental-qualification-1-color-group { background-color: #2F6BFF; } /* Champions League: royal blue */
 .league-table-continental-qualification-2-color-group.league-table-continental-qualification-2-color-group.league-table-continental-qualification-2-color-group { background-color: #F68E1E; } /* Europa League: orange */
@@ -492,7 +492,7 @@
 .league-table-top-play-off-color-group.league-table-top-play-off-color-group.league-table-top-play-off-color-group { background-color: #2EC4B6; } /* promotion play-off: teal */
 .league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group { background-color: #F2D04C; } /* relegation play-off: yellow */
 .league-table-relegated-color-group.league-table-relegated-color-group.league-table-relegated-color-group { background-color: #E5484D; } /* relegated: red */
-/* Line-up slot with no player: amber chip so "None Selected" reads at a glance (Nathan 15 Dec 23:25) */
+/* Line-up slot with no player: amber chip so "None Selected" reads at a glance (owner 15 Dec 23:25) */
 .olr-none-sel {
     color: #F2B84B;
     -unity-font-style: bold;

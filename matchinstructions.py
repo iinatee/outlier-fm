@@ -1,4 +1,4 @@
-"""The Instructions pop-up of a match, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 9; Nathan, 23 Dec 2026 19:10: "Build all
+"""The Instructions pop-up of a match, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 9; the owner, 23 Dec 2026 19:10: "Build all
 as drawn"): every team instruction of both sides of the game with its choices in view, one press each. FM's pop-up had two tabs of
 tiles; to change one took a tab, a tile, a second pop-up and a choice, and the words on the tiles were cut off ("Counter-At...").
 

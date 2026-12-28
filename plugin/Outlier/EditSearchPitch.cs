@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// The pitch of positions on Edit Search (Nathan 23 Dec 2026, on 0.15: "Position selection needs to be cleaner. It doesn't load
+// The pitch of positions on Edit Search (owner 23 Dec 2026, on 0.15: "Position selection needs to be cleaner. It doesn't load
 // properly when "Clear all" is selected and then another position is chosen; the previously picked positions return").
 //  * FM's pitch keeps what was pressed in a list of its own and writes all of it to the search with every press. Nothing in FM tells it
 //    when the search changed by another way: here its list is made to say what the search says (EditSearchRule.Memory).

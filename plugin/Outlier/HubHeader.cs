@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.17: the head of the Data Hub (Nathan 23 Dec 2026 17:12: "Remove the club logo and redesign the header ... Club colours are fine
+// 0.17: the head of the Data Hub (owner 23 Dec 2026 17:12: "Remove the club logo and redesign the header ... Club colours are fine
 // and are important to maintain a feel throughout"; 17:20: "make key findings, last match etc be in the header alongside data
 // hub"; 17:23: "I don't like repeating statistics but I'm not sure about no header"; 17:27 he chose "One block"). FM's was 149
 // high: the club's badge and name again, its standing, and the seven tabs. The tabs are in the top bar now (BarTabs), and what is left is
@@ -17,12 +17,14 @@ namespace Outlier;
 // under it is laid out from its foot. The pages' rows take the room (RowFill).
 // 0.19 (19:49: "the club lighting is odd and not a clean enough fade"): no panel, no bar at the left. The club's colour falls from the
 // club's strip in the bar above and is gone a good way down, the same on every tab; a faint line ends the list.
-// Without a place for the tabs in the bar (FM's own bars, 16:9), FM's header stays, less the badge.
+// Without a place for the tabs in the bar (FM's own bars), FM's header stays, less the badge.
 internal static class HubHeader
 {
     private const string Button = "OlrDataHubButton";
     // FM's seven parts by its own numbers, and Outlier's own (0.18: CompStats). In the bar ours stands after Player Analytics.
     private static readonly string[] Parts = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis", "Goal Analysis", "Set Piece Analysis", "Competition Analytics|Competition" };
+    // 16:9: eight names in full ran under the search icon (0.47.0, 28 Dec 2026). Which of them are short: BarTabsRule.Brief
+    private static readonly string[] Narrow = { "Key Findings", "Last Match", "Team Analytics", "Player Analytics", "Formation Analysis|Formations", "Goal Analysis|Goals", "Set Piece Analysis|Set Pieces", "Competition Analytics|Competition" };
     private static readonly int[] Whole_ = { 0, 1, 2, 3, CompStats.HubTab, 4, 5, 6 }, Seven = { 0, 1, 2, 3, 4, 5, 6 };
     private static int[] _row = Seven;                   // the part of each tab in the bar
     private const float Whole = 42f, Thin = 8f, Settle = 0.6f, Glow = Whole, Strength = 0.17f;
@@ -87,7 +89,7 @@ internal static class HubHeader
         float now = Time.realtimeSinceStartup;
         if (_since == 0f) _since = now;
         int open = Expand.TabOnScreen();
-        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => Parts[p]), Place(CompStats.HubOn ? CompStats.HubTab : open), i => Expand.Press(_row[i])); }
+        if (!_tabsAsked && BarTabs.Can) { _tabsAsked = true; _open = open; _row = CompStats.HubCan ? Whole_ : Seven; BarTabs.Show(_host, Button, Array.ConvertAll(_row, p => (RailFold.On ? Narrow : Parts)[p]), Place(CompStats.HubOn ? CompStats.HubTab : open), i => Expand.Press(_row[i])); }
         else if (open >= 0 && open != _open) { _open = open; BarTabs.Open(Place(open)); }
         // the row is asked for a moment before FM has written the page's name in the bar; if it never comes, FM's own tabs do
         bool slim = _tabsAsked && BarTabs.Can && (BarTabs.On || (_slim || !_plain) && now - _since < Settle);
@@ -163,7 +165,7 @@ internal static class HubHeader
         var f = _fill.style;
         f.left = 0f; f.right = 0f; f.top = 0f; f.height = _high;
         var w = _wash.style;
-        w.left = 0f; w.right = 0f; w.top = 0f; w.height = Glow;        // the head's height, no further: the graphs stand on the plain ground (Nathan 25 Dec 2026)
+        w.left = 0f; w.right = 0f; w.top = 0f; w.height = Glow;        // the head's height, no further: the graphs stand on the plain ground (owner 25 Dec 2026)
         w.backgroundImage = new StyleBackground(Background.FromTexture2D(Ramp()));
         var e = _rule.style;
         e.left = 14f; e.right = 14f; e.bottom = 0f; e.height = 1f; e.display = DisplayStyle.None;

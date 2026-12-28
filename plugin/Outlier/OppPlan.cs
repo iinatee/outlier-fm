@@ -77,7 +77,7 @@ internal static class OppPlan
     // keeper, so no two blocks of neighbouring lines meet; the wide men of a line stand a little higher (Lift), wing-backs
     // with the defensive midfielders. Across: one in the middle of a line where FM has him (left or right of it, or in it),
     // two or three spread, the wide men near the touchlines.
-    // 0.10.23 (Nathan 23 Dec 00:17 on 0.10.22: "Cleaner, player hovers needed, key players highlighted"): a man is his
+    // 0.10.23 (owner 23 Dec 00:17 on 0.10.22: "Cleaner, player hovers needed, key players highlighted"): a man is his
     // picture, Disc across (a key man's ring Ring outside it), with FM's hover icon beside it and his name under it; a key
     // man has what he leads their side in under his name. No position letters: the pitch says it, and the tooltip.
     // In FM's font (tools/page-sim/tiles opp_check.py "lineup") the name at 12 bold is 18.4 high and the figure at 11 is
@@ -129,7 +129,7 @@ internal static class OppPlan
         return Fit(width, All(false), All(true), One(of[0], false), One(of[0], true));
     }
 
-    // ---- what each of the others leads them in, or his own best (Nathan 23 Dec 00:29: "Show what each player leads in, with
+    // ---- what each of the others leads them in, or his own best (owner 23 Dec 00:29: "Show what each player leads in, with
     // the key players highlighted for note") -------------------------------------------------------------------------------
     // From Outlier's own measures (League.Measures, a 90 minutes): "Most tackles" where nobody in the team with enough
     // minutes does more of it; a man who leads them in nothing has the measure he stands highest in among his position's
@@ -305,7 +305,7 @@ internal static class OppPlan
         return men;
     }
 
-    // Where each man's words go, and how large his name. A name is never cut (Nathan 23 Dec 00:32: "names should never appear
+    // Where each man's words go, and how large his name. A name is never cut (owner 23 Dec 00:32: "names should never appear
     // cut off"): it takes the room its neighbours leave, to either side, and only then the names of that line are a little
     // smaller, each as large as still fits. Every man has room for the line under his name (LineRoom).
     private const float WordsTop = Disc / 2 + WordsGap, Between = 3f, IconHalf = 11f, IconEnd = Disc / 2 + 22f;
@@ -412,7 +412,7 @@ internal static class OppPlan
     internal static string Rate(float v) => float.IsNaN(v) ? "-" : v.ToString("0.00", CultureInfo.InvariantCulture);
 
     // In short, under the tables: what they mostly play with and without the ball, where they create most, where they
-    // concede most. 0.10.13 (Nathan 21 Dec 23:56 on 0.10.12, "Not bad. Could be improved I think"; the sentences wrapped
+    // concede most. 0.10.13 (owner 21 Dec 23:56 on 0.10.12, "Not bad. Could be improved I think"; the sentences wrapped
     // inside a formation name, "least in 4-\n2-3-1 DM AM Wide"): one short point a line, each with its key on the left
     // (Key, Text), short enough for one line at 21:9 (OppShape shows each on one line, never wrapped).
     internal static List<(string Key, string Text)> Points(List<Shape> withBall, List<Shape> without)
@@ -461,9 +461,9 @@ internal static class OppPlan
         return n * per * 12f <= width ? 12f : 11f;
     }
 
-    // 0.10.14 (the page as drawn, Nathan's pick 22 Dec 01:36 "Build it as drawn": "How they line up" a size larger): the
+    // 0.10.14 (the page as drawn, the owner's pick 22 Dec 01:36 "Build it as drawn": "How they line up" a size larger): the
     // first of the sizes a text fits its width at, at FM's 0.6 em a character in regular and 0.68 in bold (FM's
-    // "4-4-2 Diamond Narrow" at body-md 14 measured 160 units in Nathan's shot: 0.57 em), else the last size (the cell then
+    // "4-4-2 Diamond Narrow" at body-md 14 measured 160 units in the owner's shot: 0.57 em), else the last size (the cell then
     // cuts it and the tip has it whole).
     internal static float TextSize(string text, float width, bool bold, params float[] sizes)
     {

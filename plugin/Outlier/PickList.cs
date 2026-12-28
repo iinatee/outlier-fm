@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The players' list in the pop-up for picking one (Nathan 25 Dec 2026 20:13: "Add data score to the columns. Highlight when a player is picked in
+// The players' list in the pop-up for picking one (owner 25 Dec 2026 20:13: "Add data score to the columns. Highlight when a player is picked in
 // another position, coloured per position"). playerselect.py leaves a place for the score in each row, OlrPickScore; the box at the row's start,
 // OlrPickThis, says "Pick", or where the player is picked, in FM's words, and takes that position's colour here. FM uses its rows again for
 // other players as the list is scrolled or sorted, so each row's name and place are read at every frame, and written only when they change.
@@ -70,11 +70,11 @@ internal static class PickList
         if (_said > 0 && now - _said > 3f) { _said = 0; if (_notes++ < 6) Out.Line($"picklist: {Rows.Count} rows, {scored} with their data score settled as {_set}, {elsewhere} picked in a position"); }
     }
 
-    // ---- sorting by the data score (Nathan 25 Dec 2026 22:25, on 0.35: "I can't sort by rec"). FM asks a figure for every player in the list, keeps
+    // ---- sorting by the data score (owner 25 Dec 2026 22:25, on 0.35: "I can't sort by rec"). FM asks a figure for every player in the list, keeps
     // them in SortData.Values (a row for each player as the list has them, a place in it for each column sorted by) and sorts once all are in. It is
     // given another figure for this column (playerselect.py); the scores take their places, and it sorts again (PostSortingDataChanged).
     // FM empties the list's own m_sortData in the very moment it has sorted (ClearSortingState), so 0.36 never saw a figure and the list stood by
-    // appearances (Nathan 26 Dec 2026, point 45). What compares the players, m_sortComparer, keeps its copy, with the same Values: they are read and
+    // appearances (owner 26 Dec 2026, point 45). What compares the players, m_sortComparer, keeps its copy, with the same Values: they are read and
     // written there. A new Values comes with every sorting anew (another column, filter or list), so the players are read once for each of those.
     private sealed class Source { public string Name; public TypedValue P; }
     private static readonly List<Source> Sources = new();

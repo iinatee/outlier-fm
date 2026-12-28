@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The small round player picture at the start of a player's row (Nathan 21 Dec 22:59: "Wherever there are outlier screens,
+// The small round player picture at the start of a player's row (owner 21 Dec 22:59: "Wherever there are outlier screens,
 // I want the small player image shown on the player row, like it is in the squad screen").
 //
 // FM shows it with its template PersonPicture: about 25 elements that find the player's picture (a licensed one, or the
@@ -19,7 +19,7 @@ namespace Outlier;
 // texture of Outlier's own and the template goes. The copy is kept for the session, so a list sorted or opened again has
 // its pictures at once, and a picture outlives the FM screen it was fetched on.
 //
-// Sharpness (0.10.13; Nathan 21 Dec 23:56: "The headshots/images need to be higher resolution"). FM never shows a small
+// Sharpness (0.10.13; the owner 21 Dec 23:56: "The headshots/images need to be higher resolution"). FM never shows a small
 // picture from its full image: SI.UI.Image makes a copy of it, filtered and sharpened, of exactly the points it fills on
 // the screen (GetResampleSize: up to 128, and where the full image is at least twice that; else the full image is shown).
 // Off screen our template's image was laid out 8 units wide, so the copy taken from it was 12 x 12 points for a circle of

@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For the build after 0.14 (Nathan 23 Dec 14:19: "League tables could use some outlier touch"; 14:26 he chose "Build as drawn": Fm Skin/
+// For the build after 0.14 (owner 23 Dec 14:19: "League tables could use some outlier touch"; 14:26 he chose "Build as drawn": Fm Skin/
 // screens/competitions/tables-v1): Competition > Stages. The table under FM's own drop-downs, every team in view, with each team's expected
 // goals and possession where FM has them for this very stage; the matchday to come and the one just played beside it. CompTable asks FM and
 // shows it. No Unity or FM types here (tests: CompTablePlanTests.cs; pictures: tools/club-preview).

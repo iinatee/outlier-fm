@@ -13,7 +13,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Tactics while a match is on (Nathan 24 Dec 2026 01:57 on 0.20: "Why is this so zoomed out, and untidy"; 02:15 "Build all as drawn": v3, drawing 7). MatchShapePlan says
+// Tactics while a match is on (owner 24 Dec 2026 01:57 on 0.20: "Why is this so zoomed out, and untidy"; 02:15 "Build all as drawn": v3, drawing 7). MatchShapePlan says
 // what goes where, ShapeRule what is said, MatchNow knows the match; here is what FM is asked beside it, what of FM's is moved, and what is pressed.
 //
 //  * The pitch stays FM's, with its drag and drop, its places and its roles, in a tile like ours; so do the row over it (the two rows of FM's as one, on your
@@ -50,7 +50,7 @@ internal static class MatchShape
     private sealed class Page
     {
         public StreamedTable List; public VisualElement Panel, First, Table, Pitch, Nav, NavL, NavR, Band, Host, Line; public ClubView Under; public MatchLift Lift; public int Heard = -1; public string BandAt = ""; public TextElement Words, Who; public ClubView View; public StageCard Card;
-        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Early, Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt; public int PitchN; public Vector2 Moved; public string Open = "", Told;  public bool Same;
+        public float X, Y, W, H, K = 1, PH, SmallAt = -1, Edge, OutAt = -1, From, Since, NextFind, NextRoom, NextRows, GoneAt = -1, NavAt; public bool Early, Dressed, Shown, Built, Veiled, Wide, Hid, Far; public int Still; public bool? TweaksOut; public float Col, OverAt = -1, RoomAt; public List<VisualElement> Grass, Frames; public readonly HashSet<IntPtr> Tiles = new(); public float PitchesAt, TightAt = -1; public int PitchN; public bool Aside; public Vector2 Moved; public string Open = "", Told;  public bool Same;
         public bool Grid, Again, Back; public MatchSet Set;                          // Grid: MatchGrid's page rather than MatchShapePlan's; Again: something was chosen on it
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
     }
@@ -87,16 +87,38 @@ internal static class MatchShape
         // FM's page as it was laid out isn't shown first and then changed
         if (panel.hierarchy.childCount > 0) { _p.First = panel.hierarchy[0]; _p.First.style.opacity = 0; _p.Veiled = true; }
     }
-    public static void NewSave() { Leave(); Emptied(); _s?.End(); _s = null; _wish = null; }
+    public static void NewSave() { _two = false; Leave(); Emptied(); _s?.End(); _s = null; _wish = null; }
 
     private static void Leave() { if (_p is not { } p) return; _p = null; Dropping(); _role = null; _check = null; _s?.Up(); Take(p); TabKeep.Release(); }
+    // Both pitches, and beside them no room for ours: on 16:9 they leave 642 units of the page, on 21:9 1216. FM has its own page for as long as that is so, and ours comes back
+    // with the room (0.47.0 gave the page up for good: "Combined" pressed after "Both" was FM's page until Tactics was opened anew)
+    private static bool _two;                                                  // that was how the page was last seen: FM opens it the same way, and ours isn't shown ahead of it
+    private static void Aside(Page p)
+    {
+        Note($"both pitches leave {Left(p):0} beside them, too little for ours: FM's page until there is room");
+        Dropping(); _role = null; _check = null; _s?.Up(); Take(p); TabKeep.Release(); p.Aside = _two = true; p.TightAt = -1; p.NextRoom = 0;
+        if (_spare?.Host is { } kept) { kept.style.display = DisplayStyle.None; kept.RemoveFromHierarchy(); }
+    }
+    // True: there is room again, and ours is made as at an opening
+    private static bool Returns(Page p, float now)
+    {
+        p.From = p.Since = now; if (now < p.NextRoom) return false; p.NextRoom = now + 0.05f;
+        if (p.Pitch?.panel == null) { p.Pitch = p.Panel.Q("PitchesWidthStyleSetter", (string)null); return false; }
+        if (!p.Pitch.areAncestorsAndSelfDisplayed || !(Left(p) >= ShapeRule.Least)) return false;
+        Note("room beside FM's pitch again: ours comes back"); p.Aside = _two = false; p.NextRoom = p.NextFind = 0;
+        if (p.Table?.panel != null) Put(p, p.Table, q => q.opacity = 0, q => q.opacity = StyleKeyword.Null);          // not FM's table for the moment ours takes
+        p.Lift = null;                                                       // ended with ours: the page goes up under the bar again
+        p.Table = null; return true;
+    }
+    // What FM's pitches leave of the page's width once their column is as wide as they are; none on the screen: NaN
+    private static float Left(Page p) { float w = Needs(p.Pitch, out _, out _, out _); return w > 0 ? p.Pitch.hierarchy.parent.worldBound.xMax - p.Pitch.worldBound.xMin - w - MatchStage.Gap : float.NaN; }
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     // ---- opened again ------------------------------------------------------------------------------------------------------------------------------------------------
 
-    // FM builds its page anew each time, and nothing moves on the screen for that long, 0.2 s (Nathan 25 Dec 2026, 93: "Remove FM's short pause and make it smooth"). So
+    // FM builds its page anew each time, and nothing moves on the screen for that long, 0.2 s (owner 25 Dec 2026, 93: "Remove FM's short pause and make it smooth"). So
     // what moves does so before and after: at the press our part of the page, kept from the last time, comes on in place of the match page (MatchNow.Ahead); FM builds under
     // that picture; then the rest of FM's page comes on round it
-    internal static bool Ready(MatchNow.Match m, VisualElement root) => _p == null && Wanted && _spare is { } was && was.M == m && was.At.width > 100 && was.On == root.worldBound.size;
+    internal static bool Ready(MatchNow.Match m, VisualElement root) => _p == null && Wanted && !_two && _spare is { } was && was.M == m && was.At.width > 100 && was.On == root.worldBound.size;
     // on: 0 out of sight, 1 there
     internal static void Early(VisualElement root, float on)
     {
@@ -145,6 +167,7 @@ internal static class MatchShape
             if (p.Host == null && MatchNow.Elsewhere(p.Panel)) { p.From = p.Since = now; return; }      // only on the way to Set Pieces, Penalties or Opposition Instructions
             if (p.Veiled && now - p.From > Veil) Unveil(p);
             if (!Wanted) { Take(p); return; }
+            if (p.Aside && !Returns(p, now)) return;
             (p.Lift ??= new MatchLift(p.Panel, Note)).Tick(now);
             // FM's other tab may be the one that is open: what takes too long is counted from when its table is there to be seen
             if (now >= p.NextFind && (p.Table?.panel == null || p.Pitch?.panel == null)) { p.NextFind = now + (now - p.From < 1f ? 0.02f : 0.25f); Find(p, now); if (_p != p) return; }
@@ -211,7 +234,9 @@ internal static class MatchShape
         bool there = p.Table.panel != null && p.Pitch.panel != null && There(p); if (p.Far) { if (!there) return; p.Far = false; if (p.Host != null) p.Host.style.translate = TabKeep.Home; }
         // one pitch or both: ours makes room at once
         if (there && p.Pitch.worldBound.xMax is var edge && !Set(edge, p.Edge)) { p.Edge = edge; p.NextRoom = 0; }
-        if (there && now >= p.PitchesAt) { p.PitchesAt = now + 0.06f; if (Pitches(p) is var n && n != p.PitchN) { p.PitchN = n; p.NextRoom = 0; } }
+        if (there && now >= p.PitchesAt) { p.PitchesAt = now + 0.06f; if (Pitches(p) is var n && n != p.PitchN) { p.PitchN = n; p.NextRoom = 0; }
+            // for a tenth of a second: FM lays its page out in steps
+            if (n < 2 || !(Left(p) < ShapeRule.Least)) p.TightAt = -1; else if (p.TightAt < 0) p.TightAt = now; else if (now - p.TightAt > 0.1f) { Aside(p); return; } }
         if (there && p.Host != null && Over(p, now)) return;
         if (there && (now >= p.NextRoom || !p.Dressed)) { p.NextRoom = now + (p.Shown ? 0.25f : 0.02f); Dress(p, now); Room(p, s, now); if (_p != p) return; }
         if (p.Host == null) return;
@@ -223,7 +248,7 @@ internal static class MatchShape
             // FM's table goes on under ours, out of sight
             if (!p.Hid) { p.Hid = true; Put(p, p.Table, q => q.opacity = 0, q => { q.opacity = StyleKeyword.Null; q.translate = StyleKeyword.Null; }); }
             if (p.Shown) return;
-            p.Shown = true; p.Host.style.display = DisplayStyle.Flex; Come(p); if (_blinks < 3) Note($"shown {(now - p.From) * 1000:0} ms after FM opened its page");
+            p.Shown = true; _two = false; p.Host.style.display = DisplayStyle.Flex; Come(p); if (_blinks < 3) Note($"shown {(now - p.From) * 1000:0} ms after FM opened its page");
         }
         else if (p.Shown && !there)
         {
@@ -252,17 +277,22 @@ internal static class MatchShape
     private static void Column(Page p)
     {
         // FM makes the second pitch when "Both" is first picked: looked for afresh each time (0.21.5 knew one only, and it lay under our lists)
-        var frames = With(p.Pitch, Framing, 12); foreach (var e in frames) if (!p.Tiles.Contains(e.Pointer)) { p.Tiles.Add(e.Pointer); Put(p, e, Tiled, Framed); }
-        p.Frames = frames; p.Grass = frames.SelectMany(e => With(e, "tactics-planner-pitch-grass", 22)).ToList();
-        int n = p.Frames.Count(e => e.areAncestorsAndSelfDisplayed); if (n == 0) return;
-        bool small = p.Grass.Any(e => e.areAncestorsAndSelfDisplayed) && !p.Grass.Any(e => e.areAncestorsAndSelfDisplayed && e.ClassListContains("tactics-collapsable-pitch-expanded"));
-        float w = n * (small ? Small : Single) + (n - 1) * Between; if (w == p.Col) return;
+        float w = Needs(p.Pitch, out var frames, out p.Grass, out int n); foreach (var e in frames) if (!p.Tiles.Contains(e.Pointer)) { p.Tiles.Add(e.Pointer); Put(p, e, Tiled, Framed); }
+        p.Frames = frames; if (n == 0) return;
+        if (w == p.Col) return;
         static void Wide(IStyle q, float w) { q.width = q.minWidth = q.maxWidth = w; q.flexGrow = q.flexShrink = 0; }
         if (p.Col > 0) { p.Col = w; Wide(p.Pitch.style, w); return; }
         p.Col = w; Put(p, p.Pitch, q => Wide(q, w), q => { q.width = q.minWidth = q.maxWidth = StyleKeyword.Null; q.flexGrow = q.flexShrink = StyleKeyword.Null; });
         // FM's table in what is left, whatever is in it
         var row = p.Pitch.hierarchy.parent.hierarchy; int at = row.IndexOf(p.Pitch) + 1;
         if (at < row.childCount) Put(p, row[at], q => { q.flexBasis = 0; q.minWidth = 0; q.overflow = Overflow.Hidden; }, q => { q.flexBasis = StyleKeyword.Null; q.minWidth = StyleKeyword.Null; q.overflow = StyleKeyword.Null; });
+    }
+    // How wide the pitches are that can be seen, n of them
+    private static float Needs(VisualElement pitch, out List<VisualElement> frames, out List<VisualElement> grass, out int n)
+    {
+        frames = With(pitch, Framing, 12); grass = frames.SelectMany(e => With(e, "tactics-planner-pitch-grass", 22)).ToList(); n = frames.Count(e => e.areAncestorsAndSelfDisplayed); if (n == 0) return 0;
+        bool small = grass.Any(e => e.areAncestorsAndSelfDisplayed) && !grass.Any(e => e.areAncestorsAndSelfDisplayed && e.ClassListContains("tactics-collapsable-pitch-expanded"));
+        return n * (small ? Small : Single) + (n - 1) * Between;
     }
     private const string Framing = "tactics-collapsable-pitch-container";
     private static int Pitches(Page p) => With(p.Pitch, Framing, 12).Count(e => e.areAncestorsAndSelfDisplayed);
@@ -407,7 +437,7 @@ internal static class MatchShape
             // the page that is up answers: what is made here outlives this opening of FM's
             Emptied(); p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (_p is not { Card: not null } q) return; if (what.StartsWith("pick:") || what.StartsWith("swap:")) q.Card.Shut(); Clicked(q, what); });
             p.Card.Pick = m => _s is not { } s || s.F.Subs == 0 || s.F.Of(m.No) is not { } q || !ReferenceEquals(q.M, m) || q.Went || m.Red || q.Out && !q.On ? null : q.On ? "Substitute" : "Bring on";
-            // one of the bench: whom they could come on for, and their season (Nathan 24 Dec 21:04: "Subs menu needs to be clearer and cleaner")
+            // one of the bench: whom they could come on for, and their season (owner 24 Dec 21:04: "Subs menu needs to be clearer and cleaner")
             p.Card.Own = (f, m, k, w, h) => _s is { } s && _p is { Grid: true } && s.F.Of(m.No) is { On: false, Went: false } q && ReferenceEquals(q.M, m) && !m.Red ? MatchGrid.Substitute(s.F, f, q, k, w, h) : null;
             p.View = new ClubView("olr-match-shape-view", Part, what => { if (_p is { } q) Clicked(q, what); }); p.Host.Add(p.View.Root);
         }
@@ -840,7 +870,7 @@ internal static class MatchShape
         if (d.Words.text != say) d.Words.text = say;
     }
 
-    // On the grid (Nathan 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
+    // On the grid (owner 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
     // under the mouse says that he comes off, and his own card goes along at the mouse. It takes the mouse, so that FM opens nothing under it on the way
     private static void Aiming(Page p, Drag d)
     {
@@ -866,7 +896,7 @@ internal static class MatchShape
             var g = MatchGrid.Ghost(d.Man, d.Bench, over); g.Key = "ghost"; d.Beside.style.width = g.W * k; d.Beside.style.height = g.H * k; d.GhostW = g.W * k; d.GhostH = g.H * k; d.Ghost.Show(new Bx { Kids = new() { g } }.Zoom(k)); d.Ghost.Pump(20);
         }
         else { d.Aims.Pump(4); d.Ghost.Pump(4); }
-        // the mouse holds it by its middle (Nathan 25 Dec 2026, 95: "shows so much higher than the mouse cursor"; 27 Dec, of 0.43: "Can the subs drag window be aligned with the
+        // the mouse holds it by its middle (owner 25 Dec 2026, 95: "shows so much higher than the mouse cursor"; 27 Dec, of 0.43: "Can the subs drag window be aligned with the
         // mouse - my cursor is a little off to the left in this"). Whom he is held over stands in the card itself, and what lights him up is higher than the card
         var (left, top) = MatchGrid.GhostAt(x, y, d.GhostW, d.GhostH, o.width, o.height); d.Beside.style.left = left; d.Beside.style.top = top;
     }

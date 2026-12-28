@@ -10,12 +10,12 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.9 (WTS idea 20, Nathan 21 Dec 22:08 "All five, in the doc's order"): a player's last 20 match ratings as bars on the
+// 0.10.9 (WTS idea 20, the owner 21 Dec 22:08 "All five, in the doc's order"): a player's last 20 match ratings as bars on the
 // profile, under a heading of their own (#OlrAvgRating, playerpage.py). Each bar's height and colour is its rating
 // (KeyFindings.RatingCol, as an average of the same figure). Figures are FM's own: Player.Form.PlayerFormFixturesList, the list
 // behind FM's Performance > Form chart (MatchRating, Fixture.FixtureDate, Fixture.hometeam.Name / awayteam.Name). Read paced
 // (Idle), re-read when the profile's arrows move to another player; a fault takes it away for the session. [Views] RatingStrip.
-// 0.15 (Nathan 23 Dec 14:32: "that graph shouldn't ever appear misleading", and he couldn't tell what the dotted line was): the
+// 0.15 (owner 23 Dec 14:32: "that graph shouldn't ever appear misleading", and he couldn't tell what the dotted line was): the
 // scale is written beside the bars, 5 to 9 for every player (bars from 5 up look further apart than from 0, so it must be seen
 // to start there); the average has its name and figure at its line; matches without a rating are counted under the bars; and
 // the latest end is named. The hint has the teams as its title (a long pair wrapped over the figures) and opens under the bars.

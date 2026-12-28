@@ -37,7 +37,7 @@ public class MatchDayPlanTests
         }
     }
 
-    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    // The owner 23 Dec 00:32: "names should never appear cut off"
     [Theory, MemberData(nameof(Sizes))]
     public void EveryLineIsWhole(float w, float h)
     {
@@ -87,7 +87,7 @@ public class MatchDayPlanTests
     }
 
     // In a match FM's units are smaller: the same page larger, every part of it by as much
-    // Nathan 23 Dec 22:34 on 0.19.0: "Team talk is unreactive then disappears." What was pressed is lit at once and nothing else can be said until FM is on
+    // the owner 23 Dec 22:34 on 0.19.0: "Team talk is unreactive then disappears." What was pressed is lit at once and nothing else can be said until FM is on
     [Fact]
     public void WhatWasSaidIsLitAndCannotBeSaidTwice()
     {
@@ -99,7 +99,7 @@ public class MatchDayPlanTests
         foreach (string kind in new[] { "day-t-roda", "day-i-roda" }) Assert.Contains(All(Page(kind)), Says);
     }
 
-    // Nathan, 24 Dec 2026 21:04, on 0.24.0: "Individual position team talks don't work." FM says that the talk is completed as soon as the squad has been spoken to; the
+    // The owner, 24 Dec 2026 21:04, on 0.24.0: "Individual position team talks don't work." FM says that the talk is completed as soon as the squad has been spoken to; the
     // groups are open from then on
     [Fact]
     public void OnceTheSquadHasBeenSpokenToTheGroupsCanBe()
@@ -226,7 +226,7 @@ public class MatchDayPlanTests
     [InlineData("Beunruhigt", 6, -2)]                  // a mood, in words we don't know: FM's scale of a match
     public void AReactionCountsAsWhatItsWordsSay(string said, int level, int tone) => Assert.Equal(tone, DayRule.Tone(said, level, true));
 
-    // 0.46.1, Outlier Showcase: the Premier League ended at 19th on both pages
+    // 0.46.1, a test save: the Premier League ended at 19th on both pages
     [Theory, InlineData(18), InlineData(20)]
     public void EveryClubOfALeagueStandsInItsTable(int clubs)
     {

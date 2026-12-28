@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// "Team Selection", the box FM opens in place of "Proceed to match?" while somebody picked can't play (Nathan 25 Dec 2026, on 0.35: "Uses FM
+// "Team Selection", the box FM opens in place of "Proceed to match?" while somebody picked can't play (owner 25 Dec 2026, on 0.35: "Uses FM
 // screen. List the players with an option to auto-pick each position."; drawing screens/fm-windows/v1, "Build all as drawn"). Here: who has to be
 // replaced, who is the best there is for each place, and what the box looks like. TeamGaps.cs asks FM and makes the changes. No Unity or FM types
 // (tests: TeamGapsTests.cs; pictures: tools/club-preview/MatchDays.cs).

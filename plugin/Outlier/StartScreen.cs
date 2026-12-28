@@ -10,11 +10,11 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// FM's start screen (Nathan 25 Dec 2026 00:04: "Go with 1" = a picture from your last match behind it; "If it can't hold an image through restarts of the game, use
+// FM's start screen (owner 25 Dec 2026 00:04: "Go with 1" = a picture from your last match behind it; "If it can't hold an image through restarts of the game, use
 // this idea" = the dressing room's dimmed shirts at the edge). The skin's template has the club, its date, Continue and FM's own choices (startmenus.py) and works
 // without any of this. Here come the picture, where the club stands, its form, the last and the next match, from the files StartKeep.cs has made. Without a picture
 // FM's own dressing room shows at the right edge, and the next match stands large beside the club, on the club's field: its colour, darkened, with its badge large and
-// faint in it, running softly into the room (the "Club field" of Home and the match page; Nathan 25 Dec 2026 12:07, on 0.28: "Clunky and blocky. Make it better").
+// faint in it, running softly into the room (the "Club field" of Home and the match page; the owner 25 Dec 2026 12:07, on 0.28: "Clunky and blocky. Make it better").
 internal static class StartScreen
 {
     private const string Part = "startscreen", Pictured = "olr-start-pictured"; private const float Come = 0.7f, Drift = 40, Grow = 0.045f;
@@ -35,7 +35,7 @@ internal static class StartScreen
     {
         _round++; Bare(); _swells.Clear(); _keep.Clear(); _sought = 0; foreach (var e in new[] { _pic, _facts, _games, _field }) try { e?.RemoveFromHierarchy(); } catch { }
         foreach (var t in new[] { _tex, _lastTex, _nextTex, _soft }) if (t != null) UnityEngine.Object.Destroy(t);
-        _root = _pic = _facts = _games = _field = _mark = null; _tex = _lastTex = _nextTex = _soft = null; _seen = false; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
+        _root = _pic = _facts = _games = _field = _mark = null; _note = null; _tex = _lastTex = _nextTex = _soft = null; _seen = false; _club = _date = _id = _for = null; _colour = null; _looking = null; _picAt = -1;
     }
 
     private static void Ask()
@@ -56,6 +56,8 @@ internal static class StartScreen
             if (_club is { Length: > 0 } && _date != null && _looking == null && $"{_club}|{_date}|{_id}" is var key && key != _for) { _for = key; bool soft = _soft == null; string c = _club, d = _date, i = _id ?? ""; _looking = Task.Run(() => { var got = Look(c, d, i); if (got.Picture == null && soft) _dots = StartNotes.FieldDots(); return got; }); }
             if (_looking is { IsCompleted: true } done) { _looking = null; if (done.IsFaulted) Say("the files: " + Hover.FirstLine(done.Exception?.InnerException?.Message ?? "")); else Show(done.Result, now); }
             if (_pic != null) Move(); else Ground(now);
+            // FM makes the career's tile anew when the screen's size is changed (0.47.0, 28 Dec 2026): what stood in it went with the old one
+            if (_facts != null && _facts.panel == null && _note != null && now >= _againAt) { _againAt = now + 0.5f; if (_root.Q("club_name_data", (string)null) is { } l && _club is { Length: > 0 }) l.style.fontSize = StartNotes.NameSize(_club, Wide); Facts(_note); }
             Swell(now);
         }
         catch (Exception e) { _off = ++_faults >= 3; Say($"{(_off ? "off for this session" : "fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}"); try { Leave(); } catch { _root = null; } }
@@ -97,7 +99,7 @@ internal static class StartScreen
         }
         else Bare();
         _seen = true; if (_pic != null && _field != null) { _field.RemoveFromHierarchy(); _field = _mark = null; }
-        if (f.Note is { } n) { Facts(n); Games(n, _tex != null); }
+        _note = f.Note; if (f.Note is { } n) { Facts(n); Games(n, _tex != null); }
         Say($"{f.Said}; shown {(now - _from) * 1000:0} ms after FM opened it, in {(Time.realtimeSinceStartup - t0) * 1000:0.0} ms");
     }
     // It comes on, and then grows by a little over the first forty seconds
@@ -107,7 +109,7 @@ internal static class StartScreen
         if (t > Drift + 1) return; float k = Math.Clamp(t / Drift, 0, 1), g = 1 + Grow * Mathf.Sin(k * Mathf.PI / 2); _pic.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1)));
     }
 
-    // ---- the buttons grow under the mouse (Nathan 25 Dec 2026 18:32, on 0.33: "Exaggerate the selection blow up"). The style sheet has the same sizes, at once; here
+    // ---- the buttons grow under the mouse (owner 25 Dec 2026 18:32, on 0.33: "Exaggerate the selection blow up"). The style sheet has the same sizes, at once; here
     // they come and go smoothly, on a value of the element itself, which goes before the sheet's
     private sealed class Swelling { public VisualElement On; public IntPtr Of; public float Big, P, Shown = -1; public bool Over; }
     private static readonly List<Swelling> _swells = new(); private static readonly List<object> _keep = new(); private static float _sought;
@@ -186,6 +188,7 @@ internal static class StartScreen
     }
 
     // Behind the date: where the club stands, and its last five results
+    private static StartNote _note; private static float _againAt;
     private static void Facts(StartNote n)
     {
         var at = First(_root, "olr-career-facts"); if (at == null) return; string stands = StartNotes.Stands(n); if (stands == "" && n.Form.Count == 0) return;

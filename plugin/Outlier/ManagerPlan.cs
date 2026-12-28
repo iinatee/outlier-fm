@@ -10,7 +10,7 @@ namespace Outlier;
 // What a manager's page says (ManagerPage.cs reads it from FM, ManagerDraw.cs draws it): the sections of its four columns
 // and the words and figures in each, worked out from FM's answers. Free of Unity and FM types so Outlier.Tests checks it.
 //
-// Nathan 22 Dec 2026 19:01: "Just completely overhaul the screen to display everything about a manager that I could want to
+// The owner 22 Dec 2026 19:01: "Just completely overhaul the screen to display everything about a manager that I could want to
 // know"; the drawing he approved at 19:13 is Fm Skin/screens/manager/v3-*.png.
 internal static class ManagerPlan
 {
@@ -57,7 +57,7 @@ internal static class ManagerPlan
 
     // What FM answers only with names beside the ask (you, your team, a gender, a job, a kind: Fm Skin/tools/fm-names/
     // reference-contexts.txt), and the players bought and sold, which stayed away with them. After a Continue FM left all of
-    // these unanswered for 20 s and more, and answered the rest as ever (Nathan's 0.12.0 session, 23 Dec 04:49:56): a profile
+    // these unanswered for 20 s and more, and answered the rest as ever (the owner's 0.12.0 session, 23 Dec 04:49:56): a profile
     // with a name and a job history, and no attributes, milestones, people, records or best eleven.
     internal static readonly string[] NeedNames =
     {
@@ -366,7 +366,7 @@ internal static class ManagerPlan
     // Any formation on a pitch w by h, attacking up. Only the lines that have players in the middle take room, spread evenly, so
     // six lines fit as well as four; wing-backs, and wingers with no one between them, stand between two lines. The wide men of
     // a line stand forward of it by the height of the words, and the middle one of three behind it, so neighbours' names and
-    // figures are not beside each other. No name is ever cut (Nathan 23 Dec 00:32; his 0.13 picture had "Christopher Bonsu B..." at the
+    // figures are not beside each other. No name is ever cut (owner 23 Dec 00:32; his 0.13 picture had "Christopher Bonsu B..." at the
     // touchline): the words move aside under the picture into the room there is (ClubPlan.Write), then the names of that height
     // are written a little smaller, and only then has the longest an initial. figures: how wide each man's are.
     internal static Stood[] Stand(IReadOnlyList<int> spots, IReadOnlyList<string> names, IReadOnlyList<float> figures, float w, float h)
@@ -605,7 +605,7 @@ internal static class ManagerPlan
         Figures(true, Cell("By nationality", R(f, "HighestNationalityRanking")), Cell("In the nation", R(f, "HighestNationRanking")), Cell("On the continent", R(f, "HighestContinentRanking")), Cell("In the world", R(f, "HighestWorldRanking"))),
     };
 
-    // FM had no record signing or sale for either manager Nathan opened (0.10.16, 22 Dec): what the totals say stands there then.
+    // FM had no record signing or sale for either manager the owner opened (0.10.16, 22 Dec): what the totals say stands there then.
     private static string[] Peak(Facts f, bool bought)
     {
         if (!f.AllIn || Any(f, "HighestFeeSpent") || Any(f, "HighestFeeReceived")) return bought ? Cell("Record signing", M(f, "HighestFeeSpent")) : Cell("Record sale", M(f, "HighestFeeReceived"));
@@ -738,7 +738,7 @@ internal static class ManagerPlan
     internal sealed class Record { public string PerGame = ""; public string Games = "", Win = "", Draw = "", Loss = "", Rate = "", For = "", Against = "", Titles = "", Cups = "", Up = "", Down = ""; public double W, D, L; }
 
     // At this club (or with this nation), or in the whole career.
-    // FM's "current club" figures start again (22 games for seven seasons at one club, 202 for eight: Nathan's look at 0.10.16),
+    // FM's "current club" figures start again (22 games for seven seasons at one club, 202 for eight: The owner's look at 0.10.16),
     // so the whole career is taken where there was only this club and it has more. The club's own list of its managers has the same.
     internal static Record RecordOf(Facts f, bool career)
     {

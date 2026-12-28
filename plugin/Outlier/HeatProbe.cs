@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Team heat map (Nathan 14 Dec 19:38: "whole-team heat maps ... available within the game but only for players").
+// Team heat map (owner 14 Dec 19:38: "whole-team heat maps ... available within the game but only for players").
 // Probe first: what FM's heat map binds and how its grid is held, logged the first few times any heat map gets data
 // ("heatprobe:"). No drawing, no work outside FM's own data-changed call; at most 4 reports.
 internal static class HeatProbe

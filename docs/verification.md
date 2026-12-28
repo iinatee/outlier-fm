@@ -2,7 +2,7 @@
 
 ## 12 Dec 2026: Phase 2 skeleton
 
-FM27 after its 9 Dec 2026 update, files untouched (Steam "Verify integrity of game files" run by Nathan the same day).
+FM27 after its 9 Dec 2026 update, files untouched (Steam "Verify integrity of game files" which I ran the same day).
 
 **In-game:** the `outlier` skin folder loads from Preferences and FM shows its default look (home overview checked at 3440 × 1440).
 
@@ -35,7 +35,7 @@ FM27 after its 9 Dec 2026 update, files untouched (Steam "Verify integrity of ga
 
 ## 12 Dec 2026: Phase 3, first colour pass
 
-**In-game** (Nathan's screenshots, 3440 × 1440, Portal overview and Squad with the First Team menu open): the sheets load and
+**In-game** (my screenshots, 3440 × 1440, Portal overview and Squad with the First Team menu open): the sheets load and
 every value lands as written, sampled from the screenshot: background `#0F151D`, tiles `#161E28`, header `#1D2632` with
 Roda's title-bar yellow as a 3px stripe under it, Continue slate-blue, dropdown menu on the raised panel. No broken text
 colours in the header with a light club colour.

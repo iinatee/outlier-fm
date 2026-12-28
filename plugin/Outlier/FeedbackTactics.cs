@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Performance Feedback, Tactics (Nathan 23 Dec 12:46, on 0.13: "tactics isn't great"; its rows were far higher than what stood in them, with
+// Performance Feedback, Tactics (owner 23 Dec 12:46, on 0.13: "tactics isn't great"; its rows were far higher than what stood in them, with
 // one figure each). The shapes on the left, with what they brought; beside them a box an area: what the board say of it, and the team's own
 // figures for it on the league's scale, the ones Team Instructions shows ("How It Is Working"). The boxes are as high as they need to be.
 internal static partial class FeedbackPlan

@@ -1,11 +1,11 @@
-"""Picking a player for a position: FM's pop-up on Tactics as one page (Nathan, 25 Dec 2026 15:50, on 0.32: "player selection screen needs
+"""Picking a player for a position: FM's pop-up on Tactics as one page (owner, 25 Dec 2026 15:50, on 0.32: "player selection screen needs
 work"; drawing player-v3, 16:24 "It should use the cleaner outlier graphs but yes that's better").
 
 The position and the two buttons are in the card's own bar. At the left the players, with everything about each in one row, ending in
 "Pick". At the right the one selected: how well the role suits him, his figures for that role among the players of the position (a pizza of
 the plugin's, PickData.cs), and what may keep him out.
 
-Nathan on it in 0.34 (20:13): "Get rid of the assistant manager pop up that shifts the menu. Graphs need to load quicker between players. Add
+The owner on it in 0.34 (20:13): "Get rid of the assistant manager pop up that shifts the menu. Graphs need to load quicker between players. Add
 data score to the columns. Highlight when a player is picked in another position, coloured per position. The bits of info on the right need
 to be framed properly and shouldn't move." So everything at the right has a frame and a height of its own, whoever is selected.
 
@@ -39,7 +39,7 @@ FACE = ['fm-universe-small-16px-no-wrap', 'olr-su-word']
 WORD, SOFT = ['body-md', 'global-text-primary'], ['body-md', 'global-text-secondary']
 SELECTION, TACTIC, POSITION = 1380673909, 2003981122, TYPES['position']
 
-# Injured, wanted and the like ("Inf") have FM's own column: beside the name they stood somewhere else in every row (Nathan 26 Dec 2026 on 0.38: "Can it
+# Injured, wanted and the like ("Inf") have FM's own column: beside the name they stood somewhere else in every row (owner 26 Dec 2026 on 0.38: "Can it
 # look more structured - the player info icons aren't great"). FM's columns: (id, width, share of the room that is left, FM's own words for the heading or 0)
 COLUMNS = ((PICK_ROW, 74.0, 0.0, 0), (NAME_ROW, 206.0, 0.0, 0), ('inf-team', 54.0, 0.0, 0), ('role-ability-player-selection-card', 92.0, 0.0, 0), ('positions', 160.0, 0.0, 0), (SCORE_ROW, 74.0, 0.0, 0), ('condition', 60.0, 0.0, 44161),
            ('sharpness', 62.0, 0.0, 44166), ('apps', 40.0, 0.0, 0), ('overall-goals', 42.0, 0.0, 0), ('average-rating', 66.0, 0.0, 0))
@@ -214,7 +214,7 @@ def table(ctx):
         if _kind(t, r) == 'StreamedTable':
             d = _data(t, r); d['SelectionCellID'] = PICK_ROW; d['SelectionCellID_UxmlAttributeFlags'] = 1
             # FM puts a column for selecting before the others, one of round buttons where none is named (0.34). Where he is picked is that column here
-            # (Nathan 26 Dec 2026 on 0.37: "move the pkd column to be the first"): from the factory, not in the view. Exactly one row stays selected (SelectionMode 2), so a second press on him can't take it away
+            # (owner 26 Dec 2026 on 0.37: "move the pkd column to be the first"): from the factory, not in the view. Exactly one row stays selected (SelectionMode 2), so a second press on him can't take it away
     p.save(); return 'heading, no round buttons'
 
 

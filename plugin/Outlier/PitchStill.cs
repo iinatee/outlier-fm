@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Nathan 23 Dec 03:33 and 14:19: the hover icon on a player's marker "moves slightly when hovered, and then stays in place".
+// The owner 23 Dec 03:33 and 14:19: the hover icon on a player's marker "moves slightly when hovered, and then stays in place".
 //
 // FM keeps the content of a hover card inside the marker until the card is shown for the first time, then takes it out for
 // good. That has Unity lay the marker out again, and sizes can come out one dot larger or smaller than before. FM's pitch

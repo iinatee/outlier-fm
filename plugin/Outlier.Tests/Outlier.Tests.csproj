@@ -4,7 +4,8 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>
-    <LangVersion>latest</LangVersion>
+    <!-- fixed, so that a newer SDK (GitHub's runner has 10) reads the code as this one does: C# 14 takes array.Reverse() for another method -->
+    <LangVersion>12.0</LangVersion>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -35,7 +36,9 @@
     <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
     <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
     <Compile Include="../Outlier/RailRest.cs" Link="Plugin/RailRest.cs" />
+    <Compile Include="../Outlier/RailFoldRule.cs" Link="Plugin/RailFoldRule.cs" />
     <Compile Include="../Outlier/BarTabsRule.cs" Link="Plugin/BarTabsRule.cs" />
+    <Compile Include="../Outlier/BarRoomRule.cs" Link="Plugin/BarRoomRule.cs" />
     <Compile Include="../Outlier/TabRule.cs" Link="Plugin/TabRule.cs" />
     <Compile Include="../Outlier/RailCards.cs" Link="Plugin/RailCards.cs" />
     <Compile Include="../Outlier/MarkBook.cs" Link="Plugin/MarkBook.cs" />
@@ -126,6 +129,7 @@
     <Compile Include="../Outlier/LaunchRule.cs" Link="Plugin/LaunchRule.cs" />
     <Compile Include="../Outlier/LoaderPlan.cs" Link="Plugin/LoaderPlan.cs" />
     <Compile Include="../Outlier/LeagueLeaders.cs" Link="Plugin/LeagueLeaders.cs" />
+    <Compile Include="../Outlier/PageScale.cs" Link="Plugin/PageScale.cs" />
     <Compile Include="../Outlier/ClubScene.cs" Link="Plugin/ClubScene.cs" />
     <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />
     <Compile Include="../Outlier/SaveSays.cs" Link="Plugin/SaveSays.cs" />

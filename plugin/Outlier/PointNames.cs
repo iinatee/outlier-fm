@@ -17,7 +17,7 @@ namespace Outlier;
 // shown, and every one was asked about again, two asks a dot. A new record of a player (or club) already in the table gets
 // that one's entry and nothing is asked. Forget() ends that when FM's data may have moved on.
 // 0.10.13: told by the player and club inside the record; the record itself holds the tile's figures too and is never equal
-// to another (0.10.12 in Nathan's game: 4,999 asked for, 0 known).
+// to another (0.10.12 in the owner's game: 4,999 asked for, 0 known).
 internal sealed class PointNames<TAsk>
 {
     internal sealed class Who

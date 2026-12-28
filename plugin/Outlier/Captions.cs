@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.7.68, Nathan 15 Dec 20:08: "If all graphs are Eredivise, can 'Eredivise, This Season' be removed and the graph
+// 0.7.68, the owner 15 Dec 20:08: "If all graphs are Eredivise, can 'Eredivise, This Season' be removed and the graph
 // extended to fill the additional space? that would also fix the cut off icons on the scatter graphs."
 // On a Data Hub tab page (under FM's DataHubTabsContent switch; not Key Findings, Outlier's views or FM's cards), each
 // graph tile's competition line is hidden while every tile on the page that has one shows the same line. Its parent
@@ -19,7 +19,7 @@ namespace Outlier;
 // The lines are found from the graphs Outlier already watches (Projection: scatters and pizzas; ZoneMaps: pitches),
 // and hidden before Outlier first draws the graph (Projection waits the frame the layout needs), so the usual case has
 // no jump: a line is hidden from first sight unless another tile on the page already shows a different one.
-// 0.7.69 (Nathan 21:11: "You also might as well remove 'Eredivise...' from Team analytics"; the 0.7.68 log said the
+// 0.7.69 (owner 21:11: "You also might as well remove 'Eredivise...' from Team analytics"; the 0.7.68 log said the
 // team page's tiles showed different competitions: 'Eredivisie, This Season' on 21 and ''Eredivisie'', This Season on
 // 4, and no pizza was counted):
 //  * lines are compared without quote marks: FM writes a zone map's line as ''[competition]'', [period] (the text

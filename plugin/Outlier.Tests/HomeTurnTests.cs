@@ -4,7 +4,7 @@ using Outlier;
 using Xunit;
 using Is = Outlier.HomeTurnRule.Is;
 
-// Nathan 26 Dec 2026, on 0.37: "The transition between home and messages needs to be completely fluid. It's too common of a jump to not be." And 27 Dec, on 0.41:
+// The owner 26 Dec 2026, on 0.37: "The transition between home and messages needs to be completely fluid. It's too common of a jump to not be." And 27 Dec, on 0.41:
 // "Remnants of the prior screen flash when transitioning."
 public class HomeTurnTests
 {

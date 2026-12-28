@@ -24,7 +24,7 @@ public class SaveLoadTests
 
     // Log of 0.45.1: match off 40:39.483, a loading screen in the same moment, closed 40:42.103, a save picked 40:50.191
     [Fact]
-    public void Nathans_load_eleven_seconds_after_a_match_clears()
+    public void The_owners_load_eleven_seconds_after_a_match_clears()
     {
         var r = new SaveLoadRule();
         r.Match(); r.Opened(39.483f, false, 39.483f);
@@ -110,8 +110,9 @@ public class SaveLoadTests
     // The class whose NewSave stands after a class inside of it: the file's own name is told
     private static bool Nested(System.Collections.Generic.List<string> all, string p)
     {
-        string f = all.First(t => Regex.IsMatch(t, $@"\bclass {p}\b") && t.Contains("static void NewSave("));
-        return Regex.Matches(f, @"^(?:internal|public)?\s*(?:static |sealed |partial )*class (\w+)", RegexOptions.Multiline).Any(m => all.Any(t => Regex.IsMatch(t, $@"\b{m.Groups[1].Value}\.NewSave\b")));
+        // every file with a class of that name (several have a Page), so the answer doesn't depend on the order of the files
+        return all.Where(t => Regex.IsMatch(t, $@"\bclass {p}\b") && t.Contains("static void NewSave(")).All(f =>
+            Regex.Matches(f, @"^(?:internal|public)?\s*(?:static |sealed |partial |abstract )*class (\w+)", RegexOptions.Multiline).Any(m => all.Any(t => Regex.IsMatch(t, $@"\b{m.Groups[1].Value}\.NewSave\b"))));
     }
 
     private static string Here([CallerFilePath] string at = "") => Path.GetDirectoryName(at)!;

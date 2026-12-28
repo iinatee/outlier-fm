@@ -20,7 +20,7 @@ internal static class Presses
     private static PressStory Told(string title, string club, string age, Named one = null, Named two = null, double a = double.NaN, double b = double.NaN)
     {
         var s = new PressStory { One = a, Two = b, Club = new Named { Name = Team[club].Name, Raw = Team[club].Name, Ref = "c_" + club, Kind = 1, Brief = Team[club].Brief } }; s.S.Title = title; s.S.Age = age;
-        if (one != null) { s.S.One = one; s.S.Two = two; } else s.S.Face = W("Nathan", "mgr"); return s;
+        if (one != null) { s.S.One = one; s.S.Two = two; } else s.S.Face = W("Manager", "mgr"); return s;
     }
 
     internal static PressFacts Day()
@@ -48,7 +48,7 @@ internal static class Presses
         foreach (var g in f.Games) { g.Home = g.Home == Team["roda"] ? g.Home : big; g.HomeN = 11; for (int k = 0; k < 6; k++) { g.HomeBy.Add(new PressEvent { Who = "P. Vennegoor of Hesselink-" + k, When = "90+" + k, Kind = 0 }); g.AwayBy.Add(new PressEvent { Who = "P. Aubameyang", When = "9" + k, Kind = 2 }); } } f.Us = big; f.Next.Opp = big; f.Next.Comp = W("Johan Cruyff Schaal Cup Qualification"); return f;
     }
     internal static PressFacts Bare(bool settled) { var d = Day(); var f = new PressFacts { Settled = settled, Score = d.Score, Comp = d.Comp, Us = d.Us }; f.Home = d.Home; f.Away = d.Away; return f; }
-    // what Nathan saw in 0.25.0: eleven stories, FM's number for the kind of news
+    // what the owner saw in 0.25.0: eleven stories, FM's number for the kind of news
     internal static PressFacts Seen()
     {
         var f = Day(); f.Lead.Tag = "9"; f.Stories.Clear(); string[] t = { "Ridolfi makes Nijmegen Eendracht Combinatie debut", "Goalkeeper H\u00fcbel makes Feyenoord debut", "Fortuna Sittard turn dominance into victory", "Feyenoord ease to victory", "Ajax hammer RKC Waalwijk", "Cambuur fortunate to beat FC Utrecht", "PSV Eindhoven coast past ADO Den Haag", "AZ secure victory at AFAS Stadion", "Mohr takes in game at FC Emmen", "FC Twente grab deserved win", "Cremers ends goal drought" };

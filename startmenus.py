@@ -1,4 +1,4 @@
-"""The start menu and the new-game screens as plain lists (Nathan 22 Dec 18:58: "improving the start menu and game set up
+"""The start menu and the new-game screens as plain lists (owner 22 Dec 18:58: "improving the start menu and game set up
 menus"; 19:09 he chose the drawing with the Outlier background, screens/start-menus/v1). Imported at the end of patches.py;
 styles in skin/outlier/styles/startmenus.uss.
 
@@ -61,7 +61,7 @@ def through(t, *rids):
 
 # ---------------------------------------------------------------- the start menu's list
 # The last career over seven rows of cells, 12 columns wide; under it the choices side by side in one row, and the small ones in
-# another (Nathan 25 Dec 2026 00:04, the drawing with the picture from the last match). FM's page is 8 columns in a box of 640
+# another (owner 25 Dec 2026 00:04, the drawing with the picture from the last match). FM's page is 8 columns in a box of 640
 # (its values, in MainMenu and MainMenuGridTemplate), so the box grows with the columns and the cells keep their size.
 # startmenus.uss moves each choice to where its words end. The draft and the national team are left out: Start New Game has both.
 MENU_COLUMNS = 12
@@ -70,7 +70,7 @@ CAREER = ('LoadMostRecentSave', 7)       # tile, cells high
 CHOICES = ('MainMenuLoadGame', 'MainMenuStartNewCareer', 'MainMenuOnline')
 FIRST = ('MainMenuStartNewCareer', 'MainMenuLoadGame', 'MainMenuOnline')      # while there is no career
 LAST = ('MainMenuStore',)                 # the small one, behind the line at the foot (without a connection only)
-# FM's advertising banner is left out too: on 0.28 its animation lay over the words we gave it (Nathan 25 Dec 2026 12:07 "Clunky and blocky")
+# FM's advertising banner is left out too: on 0.28 its animation lay over the words we gave it (owner 25 Dec 2026 12:07 "Clunky and blocky")
 LEFT_OUT = ('MarketingBanner', 'MainMenuManagerProfiles', 'MainMenuStartNewCareerShuffleDraft', 'MainMenuStartNewCareerNationalTeam')
 CHOICE_WIDTH = 3                         # columns
 SIZE_FROM = {'LoadMostRecentSave': (8, 4), 'MainMenuStore': (4, 2)}      # else 4 x 2
@@ -154,7 +154,7 @@ def plain_row(t, row):
 
 def tips(t):
     """FM's pop-ups under the mouse ("Choose this option to load ..."): they say what the button already says, and stand away from
-    it since our buttons left FM's tiles (Nathan 25 Dec 2026 18:32 "The hover pop up doesn't make sense anymore")"""
+    it since our buttons left FM's tiles (owner 25 Dec 2026 18:32 "The hover pop up doesn't make sense anymore")"""
     return [r for r in t.refs if (t.refs[r].get('data') or {}).get('m_TemplateAlias') == 'StandardTextTooltip']
 
 
@@ -201,7 +201,7 @@ def start_menu_career(ctx):
     for r in (root, one(t, 'tile-wide-8x4')): t.refs[r]['data']['m_Classes'].remove('overflow-hidden')
     move(t, one(t, 'club_name_data'), club); move(t, save, club)       # under the crest
     drop(t, *tips(t))
-    # only the Continue box is the button (Nathan 25 Dec 2026 20:27, on 0.34: 'Only the "continue" box should be clickable.'): FM's button holds
+    # only the Continue box is the button (owner 25 Dec 2026 20:27, on 0.34: 'Only the "continue" box should be clickable.'): FM's button holds
     # the whole tile, so what it holds is put above it, where neither the mouse nor a click finds it
     press, words = one(t, 'layout-tile-interaction-button'), one(t, 'states-templates-tile-content'); home = up(press); move(t, words, home, t.children(home).index(press))
     for r in subtree(t, words):

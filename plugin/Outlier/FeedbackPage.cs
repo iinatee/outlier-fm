@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.12: Club > Club Vision > Performance Feedback (Nathan 23 Dec 03:22 "Feedback needs work throughout", 03:32 "Build as drawn"):
+// 0.12: Club > Club Vision > Performance Feedback (owner 23 Dec 03:22 "Feedback needs work throughout", 03:32 "Build as drawn"):
 // the five tabs as Outlier's, under FM's own row of tabs. FeedbackRead reads what a tab says, FeedbackPlan says what goes where,
 // ClubView draws it. Here: when, and which tab.
 //
@@ -54,7 +54,7 @@ internal static class FeedbackPage
     // FM's: the page, the element with the tabs, what is under them
     private static VisualElement _root, _menu, _report, _page, _left, _under, _host;
     private static TabGroup _group;
-    private static float _at, _pollAt, _look, _w, _h, _seenAt;
+    private static float _at, _pollAt, _look, _w, _h, _k = 1, _seenAt;
     private static bool _held, _shown, _seen, _fms;        // _fms: on a tab Outlier has none for
     private static bool? _supporters;
     private static readonly FeedbackTurn Turns = new();
@@ -161,7 +161,7 @@ internal static class FeedbackPage
         var under = _page.Q("TabsContent", (string)null);
         var group = under?.hierarchy.parent?.TryCast<TabGroup>();
         if (group == null) { if (since > FindCard) ToFm("FM's page is not made as expected: left as it is"); return; }
-        if (!ClubStage.Size(under, out float w, out float h)) { if (since > 3f) ToFm("FM's page has no room: left as it is"); return; }
+        if (!ClubStage.Room(under, FeedbackPlan.MinW, FeedbackPlan.MinH, out float w, out float h, out float k)) { if (since > 3f) ToFm("FM's page has no room: left as it is"); return; }
         if (!FeedbackPlan.Fits(w, h)) { ToFm($"the page is {w:0} x {h:0}, Outlier's needs {FeedbackPlan.MinW:0} x {FeedbackPlan.MinH:0}: FM's shown"); return; }
         if (_supporters == false) { ToFm("the supporters' feedback is off in FM: FM's shown"); return; }
         if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm("you manage no club: FM's shown"); return; }
@@ -173,7 +173,7 @@ internal static class FeedbackPage
         if (Turns.On == "") { _group = null; _under = null; if (since > FindCard) ToFm("which tab is open could not be told: FM's shown"); return; }
 
         BlackBox.Made("feedback");
-        _w = w; _h = h;
+        _w = w; _h = h; _k = k;
         _host = new VisualElement { name = "olr-feedback" };
         var s = _host.style;
         s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minHeight = 0; s.alignSelf = Align.Stretch;
@@ -251,7 +251,7 @@ internal static class FeedbackPage
     private static ClubView View(Tab t)
     {
         if (t.View != null) return t.View;
-        t.View = new ClubView("olr-feedback-" + t.Of.ToString().ToLowerInvariant(), Part, Clicked);
+        t.View = new ClubView("olr-feedback-" + t.Of.ToString().ToLowerInvariant(), Part, Clicked) { Small = _k };
         t.View.Root.style.display = DisplayStyle.None;
         _host.Add(t.View.Root);
         t.Built = -1; t.Shown = t.Warmed = false; t.WarmAt = -1f;
@@ -273,11 +273,15 @@ internal static class FeedbackPage
             _seen = seen;
             if (!seen) { if (now - _seenAt > 20f) Drop(); return; }
             _seenAt = now;
-            if (!_fms && _host.resolvedStyle is { } r && !float.IsNaN(r.width) && r.width > 100 && (Math.Abs(r.width - _w) > 2 || Math.Abs(r.height - _h) > 2))
+            if (!_fms && _host.resolvedStyle is { } r && !float.IsNaN(r.width) && r.width > 100)
             {
-                if (!FeedbackPlan.Fits(r.width, r.height)) { ToFm($"the page became {r.width:0} x {r.height:0}: FM's shown"); return; }
-                _w = r.width; _h = r.height;
-                foreach (var t in Tabs) t.Built = -1;
+                PageScale.Fit(r.width, r.height, FeedbackPlan.MinW, FeedbackPlan.MinH, out float w, out float h, out float k);
+                if (Math.Abs(w - _w) > 2 || Math.Abs(h - _h) > 2 || Math.Abs(k - _k) > 0.002f)
+                {
+                    if (!FeedbackPlan.Fits(w, h)) { ToFm($"the page became {w:0} x {h:0}: FM's shown"); return; }
+                    _w = w; _h = h; _k = k;
+                    foreach (var t in Tabs) { t.Built = -1; if (t.View != null) t.View.Small = k; }
+                }
             }
         }
         if (!_seen) return;

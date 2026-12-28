@@ -46,7 +46,7 @@
     justify-content: center;
 }
 
-/* Hover card boxes. Nathan 22 Dec 18:51: "Tiles that you can interact with should be visually different than others". What
+/* Hover card boxes. The owner 22 Dec 18:51: "Tiles that you can interact with should be visually different than others". What
    opens a page (FM's tiles, all with the button) is raised, with a sheen, a bright edge and the arrow of popup.open_arrow;
    what only tells (FM's blocks, the data panel) lies flat. For another screen: these rules under its own class. */
 .olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {

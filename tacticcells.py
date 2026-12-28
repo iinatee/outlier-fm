@@ -1,4 +1,4 @@
-"""The position and the two roles in the tables of Tactics, as one set of boxes (Nathan, 25 Dec 2026 18:41, on 0.33: "Can these columns look
+"""The position and the two roles in the tables of Tactics, as one set of boxes (owner, 25 Dec 2026 18:41, on 0.33: "Can these columns look
 more uniform").
 
 FM draws the position as one box with centred text and a margin of its own, the roles as two boxes against each other with the text at the left
@@ -56,7 +56,7 @@ SEE_THROUGH = ('buttons-button-tactics-picked-position-hover-element', 'buttons-
 
 
 def stay_lit(ctx, *names):
-    """Nathan on 0.44, of All Matches and Next Match: "The highlight doesn't persist." FM fades such a button from see-through white to
+    """The owner on 0.44, of All Matches and Next Match: "The highlight doesn't persist." FM fades such a button from see-through white to
     the colour it has under the mouse. That is a dark slate here, nearly the panel's own: halfway it was light, at the end it was gone.
     The same in the position and role boxes of the tables, a recruitment focus, a club in a transfer offer and the buy-in table."""
     done = 0

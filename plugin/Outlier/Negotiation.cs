@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Contract and transfer talks (the design Nathan picked on 22 Dec 2026: "this tidied version of FM's own page", and v6 of 19:04
+// Contract and transfer talks (the design the owner picked on 22 Dec 2026: "this tidied version of FM's own page", and v6 of 19:04
 // after "more analysis and a better idea about whether the transfer offer is worth it"). The page is FM's; its look is in the
 // templates and the skin (negotiation.py, negotiation.uss). Outlier fills these places in it:
 //  * under the offer, side by side: the player beside ours of the position (a staff member: beside ours in the job), and
@@ -27,7 +27,7 @@ namespace Outlier;
 //
 // The page stays out of sight until FM's cards and fields and these places are filled and nothing on it moves any more, then
 // fades in once (Fade.Whole). So does every page after the first: the terms after the promises, a loan after a transfer (PageTurn,
-// 0.12; until then they were laid out in view: "Negotiations jitter in", Nathan 23 Dec 03:22). What comes later than that fades in
+// 0.12; until then they were laid out in view: "Negotiations jitter in", the owner 23 Dec 03:22). What comes later than that fades in
 // by itself. The squad's wages are read ahead, after each read of the squad; a player read for one page is there for the next.
 //
 // Read only. The terms are read off FM's own fields a few times a second, so everything follows the offer as it is changed;
@@ -1143,7 +1143,7 @@ internal static class Negotiation
         return _dealKey = $"{_verdict.Word}|{OverBudget}|{Scale.Version}|{_high}|" + string.Join("|", Facts.Select(l => $"{l.Label},{l.Fact},{l.Word},{(int)l.Tone},{l.Dot:0.000},{l.Lo:0.00},{l.Hi:0.00},{string.Join(";", l.Ticks.Select(t => t.ToString("0.00", CultureInfo.InvariantCulture)))},{string.Join(";", l.Tip.Select(t => t.Value))}"));
     }
 
-    // Said beside the verdict, which stays about what the deal is worth (Nathan 22 Dec 2026 22:45: "Show both"). A bid counts
+    // Said beside the verdict, which stays about what the deal is worth (owner 22 Dec 2026 22:45: "Show both"). A bid counts
     // what it takes of the transfer budget now; its wage isn't agreed yet, so the wage budget has no say before the contract.
     private static bool OverBudget => _kind switch
     {

@@ -10,7 +10,7 @@ namespace Outlier;
 // short list, the room left shows the club's youth teams' players this season, best average rating first, with each
 // team's size, age and average rating above them. Who is ranked: a rating and three games or more; while fewer than
 // four players have three games (early in a season), everyone with a game. The rest of the youth players follow,
-// greyed and unranked (most games first), so a sparse season still fills the box (Nathan 14 Dec 15:22: layouts must
+// greyed and unranked (most games first), so a sparse season still fills the box (owner 14 Dec 15:22: layouts must
 // work full or sparse). Pure C#, tested without Unity (Outlier.Tests).
 internal static class YouthRank
 {

@@ -17,7 +17,7 @@ public class DealRuleTests
         if (!double.IsNaN(l.Lo) && !double.IsNaN(l.Hi)) Assert.True(l.Hi > l.Lo);
     }
 
-    // Leoni in Nathan's picture of 0.10.14: £40.5M and £51M with what is added, valued at £41M to £56M
+    // Leoni in the owner's picture of 0.10.14: £40.5M and £51M with what is added, valued at £41M to £56M
     [Fact]
     public void ThePriceAgainstTheValue()
     {
@@ -44,7 +44,7 @@ public class DealRuleTests
         Is(Age(33, "CB", 0, true), "33, past the peak", "Good time", Tone.Good);
     }
 
-    // 0.13 called a score of 88 "Poor", as the second of only two (Nathan's picture of 23 Dec 2026)
+    // 0.13 called a score of 88 "Poor", as the second of only two (the owner's picture of 23 Dec 2026)
     [Fact]
     public void TheScoreItselfCountsFirst()
     {

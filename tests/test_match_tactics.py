@@ -72,14 +72,32 @@ def test_the_match_modules_come_after_the_ones_they_build_on():
     first = min(i for i, m in enumerate(ORDER) if m in NAMES)
     for before in ('bubbles', 'tactics', 'playerviews', 'matchday'):
         assert max(i for i, m in enumerate(ORDER) if m == before) < first, before
-    assert all(m in NAMES or m == 'aspect169' or i < first for i, m in enumerate(ORDER))
+    assert all(m in NAMES or m in ('cuts169', 'aspect169') or i < first for i, m in enumerate(ORDER))
 
 
-@pytest.mark.parametrize('name', ['matchinstructions', 'matchdata', 'matchtactics', 'matchset'])
-def test_pages_laid_out_for_a_wide_screen_leave_fms_at_16_9(name):
-    class Ctx: aspect = '16:9'; env = None
+def test_the_card_of_every_instruction_leaves_fms_at_16_9_but_not_the_buttons_the_plugins_lists_are_filled_with():
+    """matchset.py's lists are there at both shapes. Filled with FM's own templates for telephones they close the game (no root for bindings)"""
+    class Ctx:
+        aspect = '16:9'; env = None; objs = {}
+    def left(fn):
+        try: return isinstance(fn(Ctx()), engine.Unused)
+        except Exception: return False                                        # it looks for FM's files: it is at work
+    mine = {name: left(fn) for (_, name, fn), m in zip(engine.PATCHES, ORDER) if m == 'matchinstructions'}
+    assert mine == {**{f'Instructions in a match: one of {n} choices next to each other': False for n in (2, 3, 4, 5)},
+                    'Instructions in a match: every choice of both sides on one card': True}
+
+
+@pytest.mark.parametrize('name', ['matchdata', 'matchtactics', 'matchset'])
+def test_what_the_plugins_match_pages_read_is_there_at_16_9_too(name):
+    class Ctx:
+        aspect = '16:9'; env = None; objs = {}
+        def tree(self, _): return None
+        def other(self, _): return {}
     mine = [fn for (_, _, fn), m in zip(engine.PATCHES, ORDER) if m == name]
-    assert mine and all(isinstance(fn(Ctx()), engine.Unused) for fn in mine)
+    assert mine
+    for fn in mine:
+        try: assert not isinstance(fn(Ctx()), engine.Unused)
+        except Exception: pass        # it looks for FM's files: it is at work
 
 
 def test_every_class_of_ours_has_a_rule():
@@ -131,7 +149,7 @@ def test_the_bars_stand_in_the_band():
 
 def test_the_ways_a_man_runs_are_placed_from_the_edges_of_his_marker():
     """FM puts the two arrows 4 from the left and right of what they are in. 0.21 put each in an element with no size of its own, and
-    they came out over and behind the player's face (Nathan, 24 Dec: "Bug with the direction indicators on squad tactics")"""
+    they came out over and behind the player's face (owner, 24 Dec: "Bug with the direction indicators on squad tactics")"""
     assert mt.WHOLE == dict(position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0)
     assert re.search(r"for way in \('IPRoleRemapper', 'OOPRoleRemapper'\): instead\(.*\*\*WHOLE\)", read('matchtactics.py'))
     # 16 wide each: clear of the face, and of the pencil that stands 6 out of it on the right

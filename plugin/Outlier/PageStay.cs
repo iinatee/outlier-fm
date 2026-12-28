@@ -8,7 +8,7 @@ using Panel = SI.Bindable.Panel;
 
 namespace Outlier;
 
-// After 0.38.1 (Nathan 26 Dec 2026, on 0.38: "Opening to home is nice and smooth, going back to messages is a tiny pause - all of FM's screens seem to
+// After 0.38.1 (owner 26 Dec 2026, on 0.38: "Opening to home is nice and smooth, going back to messages is a tiny pause - all of FM's screens seem to
 // have this. Can it be resolved please."): from one of FM's pages to the next.
 //
 // Where the time goes, from his log (twelve times Messages, 0.28 to 0.34 s from the click until it is seen): 0.1 s until FM has made the page, 0.07 s until
@@ -19,7 +19,7 @@ namespace Outlier;
 //  * FM takes a page off with PanelManager.PanelClosed (the next one is in the same layer) or Panel.Hide (it is in a lower one), and asks again in every
 //    frame until it has: it is told later. FM lets nothing be clicked while a page is closing; that is lifted at once, as it was when the page went at once.
 //  * What lies under the page is out of sight as long as the page is half seen.
-// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "There's no clean animation between screens."): the two pages are never seen together any more, and the next one
+// After 0.41.0 (owner 27 Dec 2026, on 0.41: "There's no clean animation between screens."): the two pages are never seen together any more, and the next one
 // is waited for until its large parts are there too, Outlier's among them: Targets and Scouting were an empty frame for 0.05 to 0.13 s. Where a picture of what is on the
 // screen can be had, that is what stays (PagePicture.Takes), and FM closes its page as it always did; this is the way without one.
 // Not in a match or around one, not while the game continues, not for Preferences and the talks, not for Home under a page (HomeTurn has that), and not

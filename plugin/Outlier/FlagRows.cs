@@ -122,7 +122,7 @@ internal static class FlagRows
         return null;
     }
 
-    // each badge has one (Nathan 25 Dec 2026, on 0.34: "The second info icon doesn't give you any more information when you hover over it"): FM's whole
+    // each badge has one (owner 25 Dec 2026, on 0.34: "The second info icon doesn't give you any more information when you hover over it"): FM's whole
     // reason and what else it knows about it, under all of the badges, so that none of them is covered
     private static Tip.Info Hint(VisualElement room, Vector2 local)
     {

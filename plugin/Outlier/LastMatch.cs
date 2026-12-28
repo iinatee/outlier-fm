@@ -14,10 +14,10 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Data Hub > Last Match as Nathan chose it ("Build it as drawn", 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200). lastmatch.py lays
+// Data Hub > Last Match as the owner chose it ("Build it as drawn", 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200). lastmatch.py lays
 // the page out and names FM's six graphs; this draws them, from the figures FM's own elements hold:
 // - Outlier's drawing lies under FM's element, which is out of sight but still answers to the mouse (FM's tooltips on goals and
-//   players). 0.21: the pass maps too. FM's own pitch is upright inside its element and lay over the lines (Nathan's picture of 0.20);
+//   players). 0.21: the pass maps too. FM's own pitch is upright inside its element and lay over the lines (the owner's picture of 0.20);
 // - in place of one player's heat map and of the action zones: where our whole team played and where theirs did (TeamHeat), with each
 //   team's play by thirds, the action zones' figures, under it. Where FM has no maps of a match, those two stay as they were in 0.19.
 // A graph is drawn again only when its figures, its size or the club's colour have changed: looked at a few times a second, by the
@@ -237,7 +237,7 @@ internal static class LastMatch
             warm.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(Length.Percent(100f), Length.Percent(100f)));
         }
         KeyFindings.Paint(Layer(plot), (p, r) => Lines(p, 0f, 0f, w, h, picture == null ? Line : Over), g.Around);      // the pitch's lines over it
-        Named(g, ours ? "HEAT MAP" : LastMatchPlan.WherePlayed(zones == null ? "" : Name(zones, !AtHome(zones)), g.W - 170f));
+        Named(g, ours ? "HEAT MAP" : LastMatchPlan.WherePlayed(zones == null ? "" : Name(zones, !AtHome(zones)), RailFold.On ? g.W - 170f : MathF.Max(g.W - 170f, 230f)));
         Steps(g, colour);
         if (row == null || !side.Done || side.Plan.Thirds() is not { } share) return true;
         row.style.paddingLeft = x; row.style.paddingRight = x;
@@ -533,7 +533,7 @@ internal static class LastMatch
         if (g.Kind == "zones") return "Share of play in each third";
         if (g.Kind == "heat") return "";
         string all = g.Fm == null ? "" : Dump.Plain(g.Fm.text ?? "");
-        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * 2f / 7.4f), g.Kind == "pass" ? 2 : 0);
+        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * (g.Foot.layout.height > 50f ? 3f : 2f) / (RailFold.On && g.Foot.layout.height > 50f ? 8.7f : 7.4f)), g.Kind == "pass" ? 2 : 0);
     }
 
     private static void Say(G g, string words)
@@ -900,7 +900,7 @@ internal static class LastMatch
             if (!(shots[i] > 0f)) continue;
             var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool one = tall < 48f;       // the goal line's areas: one line, two touched the goal
             string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
-            if (one) { Put(plot, (i == 12 ? "Long range: " : "") + n + (q == "" ? "" : " \u00B7 " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
+            if (one) { Put(plot, LastMatchPlan.InCell(i == 12 ? "Long range: " : "", n, q, RailFold.On ? z.W * k - 6f : 0f), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
             Put(plot, n, x, y - 8f, z.W * k, 24f, 19f, Dot, TextAnchor.MiddleCenter, true);
             Put(plot, q, x, y + 11f, z.W * k, 16f, 12f, Strong, TextAnchor.MiddleCenter);
         }

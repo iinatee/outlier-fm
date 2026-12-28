@@ -98,7 +98,7 @@ public class CompTablePlanTests
         Assert.Equal("", CompTablePlan.When(new CompGame[0]));
     }
 
-    // ---- a round of ties (Nathan 23 Dec 16:02: the domestic cups) --------------------------------------------------------------------------------
+    // ---- a round of ties (owner 23 Dec 16:02: the domestic cups) --------------------------------------------------------------------------------
 
     [Theory, MemberData(nameof(Sizes))]
     public void EveryTieIsInViewAndNoneLiesOverAnother(float w, float h)

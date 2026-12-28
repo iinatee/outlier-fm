@@ -35,7 +35,7 @@ def test_16x9_size_draws_the_16x9_tiles(tmp_path):
     # the washes don't depend on the screen: the 21:9 files serve 16:9, so drawing straight into the 16:9 folder adds
     # nothing there but its tiles
     assert sorted(os.listdir(tmp_path)) == sorted(TILES)
-    assert sorted(os.listdir(os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets'))) == sorted(TILES)
+    assert sorted(os.listdir(os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets'))) == sorted(TILES + ['olr-nav-bookmarks.png'])      # the side list's own icon
 
 
 def test_16x9_marks_keep_their_size_and_cells_stay_square(tmp_path):
@@ -63,7 +63,7 @@ def test_a_size_the_tiles_cant_split_is_refused(tmp_path, size):
 
 
 def test_the_data_hub_has_one_plain_ground():
-    """Nathan 25 Dec 2026 on 0.35: "Can the data hub have a fixed background throughout so that all graphs are cleanly visible". The backdrop's last
+    """The owner 25 Dec 2026 on 0.35: "Can the data hub have a fixed background throughout so that all graphs are cleanly visible". The backdrop's last
     tile covers the rest of it there, after the rules that move, picture or hide it, so no setting shows through."""
     read = lambda f: open(os.path.join(ROOT, f), encoding='utf-8').read()
     css = read('skin/outlier/styles/chrome.uss')
@@ -79,7 +79,7 @@ def test_the_data_hub_has_one_plain_ground():
 
 
 # FM's sheets give #Card-frame, the frame of every page, a material of its own, and every element inside takes it on: it paints
-# whatever picture FM drew last over ours (0.35, Nathan 25 Dec 2026: red with blurred letters across the page). FM's class
+# whatever picture FM drew last over ours (0.35, the owner 25 Dec 2026: red with blurred letters across the page). FM's class
 # material-reset ends it, for an element and what stands in it.
 def test_the_backdrop_is_out_of_the_page_frames_material():
     import types

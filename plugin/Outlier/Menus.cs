@@ -11,7 +11,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Drop-down menus with details (Nathan 21 Dec 23:02 "They often lack detail/where to click", 23:07 "New style with details").
+// Drop-down menus with details (owner 21 Dec 23:02 "They often lack detail/where to click", 23:07 "New style with details").
 // The look is USS (chrome.uss "Menus"); this adds what a sheet can't, on the menus that are open and nothing else:
 //  * the main menu bar: our club's figures at the right of their rows (MenuFacts.Of), read when the menu opens;
 //  * a menu in contract or transfer talks: why a row is greyed out (FM's own reason, or that the clause is already in the
@@ -19,7 +19,7 @@ namespace Outlier;
 //  * any drop-down: the choice FM ticks in bold, the row whose side menu is open kept lit;
 //  * a right-click menu: tidied (Tidy), its first row in bold as the title, with its face from the first moment (Face).
 // Nothing here acts on a menu: labels ignore the mouse, and all of it goes when the menu closes (FM uses rows again).
-// 0.10.13 (Nathan 21 Dec 23:56: the details "take a split second to load and cause it to jitter"): a menu is held clear from
+// 0.10.13 (owner 21 Dec 23:56: the details "take a split second to load and cause it to jitter"): a menu is held clear from
 // the moment FM shows it until its rows, details and size are final (Guards.SettleStep, 0.2 s at most), and after that
 // nothing here changes its size or its words. Our club's figures are read ahead and stay bound, so they are there.
 // 0.10.14: the hold is a Fade run on the menu's root. 0.10.13 put it on the box inside, which FM always gives an opacity of
@@ -689,7 +689,7 @@ internal static class Menus
     }
     private static int _joined;
 
-    // 0.10.14 (Nathan 22 Dec 01:37, of the player menu and its Squad side menu: "These also need tidying"): what the sheet
+    // 0.10.14 (owner 22 Dec 01:37, of the player menu and its Squad side menu: "These also need tidying"): what the sheet
     // can't do for them. Even groups between the lines, the words level with the arrows, a picture beside its name, no dots
     // before an arrow, no scroll bar for a menu that fits, the lit row inside the round corners. Every change is taken back
     // when the menu closes, or made again by FM when it fills the row.
@@ -818,7 +818,7 @@ internal static class Menus
 
     // ---- our club's figures --------------------------------------------------------------------------------------------
 
-    // 0.19 (Nathan 23 Dec 19:49: "Sidebar is slow to update."). They were read again only when another page was opened and they were over a
+    // 0.19 (owner 23 Dec 19:49: "Sidebar is slow to update."). They were read again only when another page was opened and they were over a
     // minute old, so after a Continue they could be those of days before. Now: as soon as the Continue card has gone, and with each page
     // opened (no more than every 4 s): about a dozen asks, which stay open in between. Each figure stands until FM gives the new one.
     // The players' contracts are two asks a player: after a Continue and every two minutes, in a quiet moment, and let go once counted.

@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Outlier;
 
-// Data Hub > Last Match as drawn (Nathan 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200): where everything on its
+// Data Hub > Last Match as drawn (owner 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200): where everything on its
 // graphs stands and what the one sentence under each says. Plain numbers and text only (LastMatchTests.cs); LastMatch.cs draws.
 internal static class LastMatchPlan
 {
@@ -57,6 +57,8 @@ internal static class LastMatchPlan
     // The heading over the other team's map, short where their name has no room
     internal static string WherePlayed(string them, float room)
     {
+        // 16:9: the tile's own "less" and "more" stand close to it. A letter is up to 10.6 wide there ("HEAT MAP: NEWCASTLE" touched "less")
+        if (room < 230f) return them.Trim() != "" && (them.Trim().Length + 10) * 10.6f <= room ? $"HEAT MAP: {them.Trim().ToUpperInvariant()}" : "THEIR HEAT MAP";
         string s = $"HEAT MAP: {them.Trim().ToUpperInvariant()}";
         return them.Trim() == "" || s.Length * 9.2f > room ? "HEAT MAP: OPPOSITION" : s;
     }
@@ -189,6 +191,12 @@ internal static class LastMatchPlan
     internal readonly record struct Tag(float X, float Y, string Text, bool Ends);      // Ends: the text ends at X
 
     internal const float TagH = 16f, TagSide = 11f;
+    // An area's one line: shots and xG, without the letters where they are wider than the area, then the shots alone (16:9). room 0: all of it
+    internal static string InCell(string lead, string shots, string xg, float room)
+    {
+        string all = lead + shots + (xg == "" ? "" : " \u00B7 " + xg); if (room <= 0f || xg == "" || Wide(all, 12f) <= room) return all;
+        string less = lead + shots + " \u00B7 " + xg.Replace(" xG", ""); return Wide(less, 12f) <= room ? less : lead + shots;
+    }
     internal static float Wide(string s, float size) => s.Length * size * 0.56f;
 
     // The names beside the goals, against their own dot: free of the lines, the other names and dots, and nearer to no other goal; the

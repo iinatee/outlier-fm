@@ -55,7 +55,7 @@ internal static class KeyFindings
     internal static uint Rgb(Color c) => (uint)((int)(c.r * 255f + 0.5f) << 16 | (int)(c.g * 255f + 0.5f) << 8 | (int)(c.b * 255f + 0.5f));
     // A colour kept since it was made, as it is now: another theme or another look may have come since
     internal static Color Live(Color c) { uint was = Rgb(c), now = Theme.Live(Scale.Live(was)); return now == was ? c : Plain(now, c.a); }
-    // The one ground of the whole Data Hub (Nathan 25 Dec 2026 on 0.35: "Can the data hub have a fixed background throughout so that all graphs are cleanly
+    // The one ground of the whole Data Hub (owner 25 Dec 2026 on 0.35: "Can the data hub have a fixed background throughout so that all graphs are cleanly
     // visible"): the sheets' --olr-deep, which chrome.uss puts under every tab there, whatever the page background and the club tint are set to
     internal static Color Ground => Hex(Olr.Deep);
     internal static Color Deep => Hex(Olr.Well); internal static Color Base => Hex(Olr.Tile); internal static Color Raised => Hex(Olr.Bar); internal static Color Line => Hex(Olr.Rule); internal static Color LineStrong => Hex(Olr.Edge);
@@ -76,7 +76,7 @@ internal static class KeyFindings
         // ours at 25.5).
         public bool League;
         public int Rank, N;
-        // The scale is set once, for all of a pizza's measures together (ClubScale.Put), before it is drawn (Nathan 25 Dec 2026, of two slices that
+        // The scale is set once, for all of a pizza's measures together (ClubScale.Put), before it is drawn (owner 25 Dec 2026, of two slices that
         // changed: "Why do these graphs change?"). Scope: the competition and period it shows, for the place among the clubs a pizza left on FM's range has in its tips
         public string Scope;
         // 0.7.84 (review): FM's record gave no chart range, so Min and Max are Outlier's stand-in (0 to a quarter above
@@ -232,7 +232,7 @@ internal static class KeyFindings
         // 0.7.85: the tile's other shown texts (as FM has them), for a line FM drew without its usual class (Harvest)
         public List<string> Texts;
         public string Who = "", Raw = "";      // whose pizza it is, once known (Ranked)
-        public string Called = "";             // the same, also where his pizza can't be put on our scale: the panel always says whose it is (Nathan's "?" on 0.35.0)
+        public string Called = "";             // the same, also where his pizza can't be put on our scale: the panel always says whose it is (the owner's "?" on 0.35.0)
         public VisualElement Chart;            // FM's, which knows whose it is (FindingMen)
         public bool Waits;                     // the league or the squad is still being read: its panel says so until the pizza can stand on our scale
     }
@@ -359,7 +359,7 @@ internal static class KeyFindings
         s.position = Position.Absolute;
         s.backgroundColor = Ground;
         s.overflow = Overflow.Hidden;
-        // Nathan 21:14: the key (competition, colour bands) holds at the top while the findings scroll.
+        // The owner 21:14: the key (competition, colour bands) holds at the top while the findings scroll.
         _head = Row(_root);
         _head.style.flexShrink = 0;
         _head.style.justifyContent = Justify.SpaceBetween;
@@ -376,7 +376,7 @@ internal static class KeyFindings
         sv.horizontalScrollerVisibility = ScrollerVisibility.Hidden;
         _root.Add(sv);
         _content = new VisualElement();
-        _content.style.paddingLeft = 4; _content.style.paddingRight = 4; _content.style.paddingBottom = 24;
+        _content.style.paddingLeft = 4; _content.style.paddingRight = RightPad; _content.style.paddingBottom = 24;
         sv.Add(_content);
         _rulerName = Ruler(13.5f, true);
         _rulerStat = Ruler(13f, false);
@@ -413,6 +413,8 @@ internal static class KeyFindings
     private static Rect _lastRect;
     private static float _repinAt;
 
+    // At 16:9 the page ends at the screen's edge
+    private static float RightPad => RailFold.On ? 14f : 4f;
     // 0.7.88: the width the screen's content has: inside the content's padding as laid out (dump c2kf: 1,671.3 at 16:9,
     // its 4 + 4 drawn as 4.4 + 4.4), else the width it is pinned to less that padding (0: not pinned yet; the build then
     // lays out as at 21:9, and the look after pinning builds again for the width)
@@ -423,7 +425,7 @@ internal static class KeyFindings
         if (!float.IsNaN(w) && w >= 100f) return w;
         w = _lastRect.width;
         if (float.IsNaN(w) || w < 100f) w = _root != null ? _root.layout.width : float.NaN;
-        return float.IsNaN(w) || w < 100f ? 0f : w - 8f;
+        return float.IsNaN(w) || w < 100f ? 0f : w - 4f - RightPad;
     }
 
     // The width the screen is pinned to, in 16-unit steps, for the look's signature (steady: the content's own width
@@ -640,7 +642,7 @@ internal static class KeyFindings
         {
             foreach (var t in new[] { m.Attacking, m.Defending, m.General }) if (t != null) (t.Chip, t.Summary) = InWords(t.Stats);
             // Overall is about the figures shown on this page, attacking and defending together: FM's own general graph has only eight of them ("7 of 8 measures"
-            // beside sixteen, Nathan 25 Dec 2026 on 0.34: "Are we sure all of these statistics & analysis are accurate")
+            // beside sixteen, the owner 25 Dec 2026 on 0.34: "Are we sure all of these statistics & analysis are accurate")
             var shown = new List<Stat>(); foreach (var t in new[] { m.Attacking, m.Defending }) if (t != null) shown.AddRange(t.Stats);
             if (shown.Count > 0) (m.OverallChip, m.Overall) = InWords(shown);
         }
@@ -860,7 +862,7 @@ internal static class KeyFindings
         ["Fouls Against per Game"] = "Fouls won / game", ["Goals per Game"] = "Goals / game", ["Gl/Gm"] = "Goals / game",
         ["Non Penalty Expected Goals per 90"] = "npxG / 90", ["Np-xG/90"] = "npxG / 90", ["np-xG/90"] = "npxG / 90",
         ["Shots per Game"] = "Shots / game", ["Sh/Gm"] = "Shots / game", ["Shots On Target Ratio (%)"] = "On target %", ["Shot %"] = "On target %",
-        // the longest, which ran out of the opened graph (Nathan's picture of 27 Dec 2026)
+        // the longest, which ran out of the opened graph (the owner's picture of 27 Dec 2026)
         ["Opposition Expected Set Piece Assists per game"] = "Opp. set piece xA / game", ["Opposition Crosses from Set Pieces per Game"] = "Opp. set piece crosses / game",
         ["Expected Set Piece Assists per game"] = "Set piece xA / game", ["Crosses from Set Pieces per Game"] = "Set piece crosses / game", ["Average Defensive Line Height per game (Yards)"] = "Defensive line (yards)",
         ["Opposition Conversion Rate (%)"] = "Opp. conversion %", ["Opposition Passes Per Defensive Action"] = "PPDA", ["Set piece goals against"] = "Set piece goals conceded",
@@ -966,7 +968,7 @@ internal static class KeyFindings
 
     private static void Head(Model m)
     {
-        // Sized to fit the tab on one screen at Nathan's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
+        // Sized to fit the tab on one screen at the owner's 21:9 (about 2260 x 700 UI units), as in mock-up v2.
         _headOf = m;
         var hub = HubHeader.Words;                                          // 0.21: on the Data Hub's own line, beside the colour key
         _headIn = hub?.Pointer ?? IntPtr.Zero;
@@ -1004,7 +1006,7 @@ internal static class KeyFindings
         else
         {
             content = new VisualElement();
-            content.style.paddingLeft = 4; content.style.paddingRight = 4; content.style.paddingBottom = 24;
+            content.style.paddingLeft = 4; content.style.paddingRight = RightPad; content.style.paddingBottom = 24;
             content.style.display = DisplayStyle.None;
             _sv.Add(content);
             _next2 = content;
@@ -1054,7 +1056,7 @@ internal static class KeyFindings
             inner.style.alignItems = Align.Center;
             var canvas = Canvas(inner, 440, 330);
             PizzaWithLabels(canvas, teamStats, new Vector2(220, 165), 112, 120, 0, 11.5f, 0);
-            if (teamStats.Any(s => s.All != null))      // beside the wheel itself (Nathan 27 Dec 2026: "This graph doesn't show median")
+            if (teamStats.Any(s => s.All != null))      // beside the wheel itself (owner 27 Dec 2026: "This graph doesn't show median")
             {
                 var key = Row(canvas); key.pickingMode = PickingMode.Ignore; key.style.position = Position.Absolute; key.style.left = 0; key.style.bottom = 0; key.style.alignItems = Align.Center;
                 DotKey(key, 0f); Lbl(key, "Median", 11.5f, Muted);
@@ -1076,7 +1078,7 @@ internal static class KeyFindings
         Section(right, "Overall", m.OverallChip != "" ? m.OverallChip : m.General?.Chip ?? "", m.Overall, true);
         Section(right, "Attacking", m.Attacking?.Chip ?? "", m.Attacking?.Summary ?? "", true);
         Section(right, "Defending", m.Defending?.Chip ?? "", m.Defending?.Summary ?? "", teamStats.Count >= 6);
-        // A1214-D10 (Gate A5, Nathan 15:02 "target empty space"): the ~90 px under Defending now shows the
+        // A1214-D10 (Gate A5, the owner 15:02 "target empty space"): the ~90 px under Defending now shows the
         // team's three strongest and three weakest measures by score (0 = league worst, 100 = best).
         if (teamStats.Count >= 6) Extremes(right, teamStats);
         var spacer = new VisualElement(); spacer.style.flexGrow = 1; right.Add(spacer);
@@ -1086,7 +1088,7 @@ internal static class KeyFindings
 
         yield return true;
 
-        // Row 2: the other findings, as pizzas or bars (Nathan 13 Dec 20:05: "Can these tables be expressed
+        // Row 2: the other findings, as pizzas or bars (owner 13 Dec 20:05: "Can these tables be expressed
         // as charts too"; both kept, switched here), or FM's scatter.
         if (m.Others.Count > 0)
         {
@@ -1347,7 +1349,7 @@ internal static class KeyFindings
         if (set.Steps.Length > 0) layout.Add($"squad data view for names up to {nameNeed:0}: {set.Steps}");
         yield return true;
 
-        // 21 Dec 21:09 (Nathan: "This screen should also be neater as a whole"): the table is its rows on the sheet: no
+        // 21 Dec 21:09 (owner: "This screen should also be neater as a whole"): the table is its rows on the sheet: no
         // outline, no column rules, no filled bands; the column heads and the group's measure names stay in view while its
         // rows scroll (Pin below).
         var t = new VisualElement();
@@ -1410,7 +1412,7 @@ internal static class KeyFindings
                         var c1 = SquadCell(r, 0, false);
                         c1.style.alignItems = Align.Center;
                         var pp = p;
-                        PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp), FaceSize.Row, Faces.Id(p.Raw, p.Name));   // FM's player hover icon (Nathan 22:13), as on the Tactics and Squad tables
+                        PlayerIcon.For(c1, p.Obj, () => PlayerTip(pp), FaceSize.Row, Faces.Id(p.Raw, p.Name));   // FM's player hover icon (owner 22:13), as on the Tactics and Squad tables
                         Fill(NameLink(c1, p.Raw, p.Name, 13.5f, Text, true));
                         break;
                     }
@@ -1547,7 +1549,7 @@ internal static class KeyFindings
         return g;
     }
 
-    // Nathan 21 Dec 21:09: "The attached column headers need to freeze when scrolling down." UI Toolkit has no sticky
+    // The owner 21 Dec 21:09: "The attached column headers need to freeze when scrolling down." UI Toolkit has no sticky
     // position and moving the real heads would trail the scroll by a frame, so a copy sits over the scroll view and shows
     // while the table's own heads are above it: the column heads, and the heading of the group whose rows are at the top.
     private sealed class PinnedHead
@@ -1614,7 +1616,7 @@ internal static class KeyFindings
         l.style.width = 24; l.style.flexShrink = 0; l.style.unityTextAlign = TextAnchor.MiddleRight;
     }
 
-    // Nathan 13 Dec 20:42: use the empty space in the squad table. Each player's key measures for their
+    // The owner 13 Dec 20:42: use the empty space in the squad table. Each player's key measures for their
     // template (the highest weights under the current lens): value, a percentile bar and the percentile.
     private const int KeyN = 5;
     private const float KeyW = KfFit.KeyW;
@@ -1794,7 +1796,7 @@ internal static class KeyFindings
             r.style.borderTopColor = RowLine;
             r.style.paddingLeft = 10; r.style.paddingRight = 10;
             var n = Lbl(r, Nice(s), 13, Soft); n.style.flexGrow = 1; Clip(n);
-            // Nathan 21:19: values in their band colour.
+            // The owner 21:19: values in their band colour.
             var v = Lbl(r, Num(s.Subj), 13.5f, Charts.Band(s.T), true); v.style.width = cols.V; v.style.unityTextAlign = TextAnchor.MiddleRight;
             var a = Lbl(r, CompText(s, mids), 13, Muted); a.style.width = cols.A; a.style.unityTextAlign = TextAnchor.MiddleRight;
             var dc = new VisualElement(); dc.style.width = cols.D; dc.style.alignItems = Align.FlexEnd; dc.style.justifyContent = Justify.Center; r.Add(dc);
@@ -1814,7 +1816,7 @@ internal static class KeyFindings
     {
         body.style.alignItems = Align.Center;
         body.style.justifyContent = Justify.Center;
-        // Names only: the value shows when the slice is hovered (Nathan 13 Dec 20:24).
+        // Names only: the value shows when the slice is hovered (owner 13 Dec 20:24).
         const float R = 100, labelW = 140;
         float w = 2 * (R + 10 + labelW), h = 2 * (R + 10) + 2 * 18;
         if (panel > 0f && panel < KfFit.OwnSize)
@@ -1874,7 +1876,7 @@ internal static class KeyFindings
         }
     }
 
-    // Nathan 21:55: "Outlier scatter graphs should be interactable. this doesn't make sense." Every dot
+    // The owner 21:55: "Outlier scatter graphs should be interactable. this doesn't make sense." Every dot
     // answers the mouse (name, club, both values with their percentile among the dots), ours are named on
     // the plot by surname away from other dots, a key says what pink means, and FM's own sentence under the
     // plot says what the verdict chip is based on.
@@ -1924,7 +1926,7 @@ internal static class KeyFindings
     }
 
     // The interactive plot itself (dots, median lines, hover tip per dot, ours named): Key Findings panels and the
-    // Data Hub's Team / Player Analytics tiles (Projection.cs, Nathan 14 Dec 19:30). tipScope: an ancestor the mouse
+    // Data Hub's Team / Player Analytics tiles (Projection.cs, the owner 14 Dec 19:30). tipScope: an ancestor the mouse
     // may be over (FM's tile lets the mouse through to its own layers) and still count as over the plot.
     internal static void ScatterPlot(VisualElement plot, Scatter sc, VisualElement tipScope)
     {
@@ -2007,7 +2009,7 @@ internal static class KeyFindings
     private static readonly List<(VisualElement Plot, Func<int> Frame, System.Action Clear)> ScatterHot = new();
 
     // Where a dot goes in a plot: its 0..1 place over the data's range, inside an inset that keeps the largest dot
-    // whole. 0.7.68 (Nathan 15 Dec 20:08 "the cut off icons on the scatter graphs"): the inset was 6% of the plot, 6.6
+    // whole. 0.7.68 (owner 15 Dec 20:08 "the cut off icons on the scatter graphs"): the inset was 6% of the plot, 6.6
     // units on a 110-unit Data Hub chart, and our dots reach 8.25 from their centre (5.5 + a 2-unit ring of 1.5
     // stroke), cut by FM's chart, which clips its children. Now at least 10 units on every side.
     internal const float DotReach = 8.25f;
@@ -2259,7 +2261,7 @@ internal static class KeyFindings
         }
     }
 
-    // The colour bands have one wording everywhere (Nathan 21:14: "make sure their names are all the same"): Scale.BandNames.
+    // The colour bands have one wording everywhere (owner 21:14: "make sure their names are all the same"): Scale.BandNames.
     internal static string TipWho;   // the first row's label when the subject isn't our team (a player's tile)
     internal const string ScoreNote = "Score: 0 = league's worst club, 50 = median, 100 = best.";
     // FM's pizza holds our value, FM's comparison figure and FM's chart scale, which is not the league's range: every slice of it runs along that, ours and a player's
@@ -2315,7 +2317,7 @@ internal static class KeyFindings
     // players); null for our team's, named after the team.
     internal static Tip.Info StatTip(Stat s, string who = null, bool quarters = false)
     {
-        // Nathan 21:11 / 21:14: one number, no band words, and easier to read: ours, the median and mean, the league's
+        // The owner 21:11 / 21:14: one number, no band words, and easier to read: ours, the median and mean, the league's
         // best and worst, then the score that places ours between them. 0.7.84: the league's only when they are the
         // clubs' own (Stat.League, with our rank); otherwise named as FM's.
         string full = string.IsNullOrEmpty(s.Name) ? Nice(s) : s.Name;
@@ -2398,7 +2400,7 @@ internal static class KeyFindings
     private static void Chip(VisualElement row, string text, League.Template t, List<object> keep) =>
         ChipButton(row, text, League.Lens == t, () => { try { League.SetLens(t); Poke(); } catch (Exception e) { Note("lens: " + e.Message); } }, keep);
 
-    // 0.9.4 (Nathan 21 Dec 21:09: "Can the attached scroll wheel be fixed in the data hub"): a list's scroll bar as a thin
+    // 0.9.4 (owner 21 Dec 21:09: "Can the attached scroll wheel be fixed in the data hub"): a list's scroll bar as a thin
     // slate line at its right edge, in place of Unity's own grey bar with arrow buttons (the game gives a plain ScrollView
     // no style). The list keeps Gutter clear for it, so it never lies on a figure and nothing moves when it comes or goes.
     internal const float Gutter = 12f;
@@ -2495,7 +2497,7 @@ internal static class KeyFindings
     // Look again on the next tick (the lens changed).
     internal static void Poke() { _next = 0; }
 
-    // A player's name as FM's own link (Nathan 13 Dec 19:54: click opens the profile, hover shows the
+    // A player's name as FM's own link (owner 13 Dec 19:54: click opens the profile, hover shows the
     // player card, as on FM's screens). FM's name strings carry the link data ("\x01<data>\x02Name\x01");
     // an SIText with embedded links turns that into FM's own link with its click and hover. Plain label
     // when the string has no link data.
@@ -2607,7 +2609,7 @@ internal static class KeyFindings
         e.style.borderTopColor = c; e.style.borderBottomColor = c; e.style.borderLeftColor = c; e.style.borderRightColor = c;
     }
 
-    // Nathan 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat". Outlier's Data Hub screens are one
+    // The owner 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat". Outlier's Data Hub screens are one
     // sheet: a section is its heading under a thin line, with room round it, no box and no fill of its own. A table inside a
     // section keeps a soft ground of its own (his 13 Dec rule: a table inside a larger part is set apart), without an outline.
     internal const float SectionPad = 12f;
@@ -2617,7 +2619,7 @@ internal static class KeyFindings
         p.style.paddingLeft = SectionPad; p.style.paddingRight = SectionPad; p.style.paddingTop = 12;
     }
 
-    // Nathan 21 Dec 23:02: "I think I need dividers in screens such as this - without looking tiled". Parts side by side in
+    // The owner 21 Dec 23:02: "I think I need dividers in screens such as this - without looking tiled". Parts side by side in
     // a row have one thin line in the gap between them, short of the parts' own top line and foot, so nothing closes into a
     // box. It takes the gap's place: call it between the two parts, with no margins of their own there.
     internal static VisualElement Divider(VisualElement row, float gap)

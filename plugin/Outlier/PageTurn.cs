@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Outlier;
 
-// 0.12 (Nathan 23 Dec 2026 03:22, on 0.11: "Negotiations jitter in, fine otherwise."): the pages of one panel, and whether
+// 0.12 (owner 23 Dec 2026 03:22, on 0.11: "Negotiations jitter in, fine otherwise."): the pages of one panel, and whether
 // what is on a page still moves. Free of Unity and FM types so Outlier.Tests checks both.
 //
 // FM's talks are one panel with some pages in it: the promises, the terms, a staff member's terms; a transfer, a loan. It shows

@@ -25,7 +25,7 @@ public class MatchGridTests
         foreach (var d in page.Kids.GroupBy(t => t.Key).Where(g => g.Count() > 1)) Check(false, $"{at}: two tiles {d.Key}"); Check(page.Kids.All(t => !string.IsNullOrEmpty(t.Key)), $"{at}: a tile without a name");
     }
 
-    public static IEnumerable<object[]> Rooms() => new[] { new object[] { 2258f, 750f }, new object[] { 2100f, 700f }, new object[] { 2560f, 860f }, new object[] { 2258f, 700f } };
+    public static IEnumerable<object[]> Rooms() => new[] { new object[] { 2258f, 750f }, new object[] { 2100f, 700f }, new object[] { 2560f, 860f }, new object[] { 2258f, 700f }, new object[] { 1680f, 750f }, new object[] { 1680f, 786f }, new object[] { 1640f, 700f }, new object[] { 1850f, 750f } };
     [Theory, MemberData(nameof(Rooms))]
     public void PanelsOfThePageAreApartAndOnTheSameLines(float w, float h)
     {
@@ -38,7 +38,7 @@ public class MatchGridTests
         Said();
     }
 
-    [Theory, InlineData(2258f, 88f), InlineData(2258f, 94f), InlineData(2100f, 90f), InlineData(2258f, 36f), InlineData(2258f, 40f)]
+    [Theory, InlineData(2258f, 88f), InlineData(2258f, 94f), InlineData(2100f, 90f), InlineData(2258f, 36f), InlineData(2258f, 40f), InlineData(1680f, 88f), InlineData(1640f, 94f), InlineData(1680f, 36f)]
     public void EveryManOfTheSquadAndTheBenchCanBePressedInTheStrip(float w, float h)
     {
         var f = Late(); var us = f.Now.Of(f.Now.OursHome); var page = MatchGrid.Strip(f, w, h); Lives("strip", page); Inside("strip", page, w, h);
@@ -46,7 +46,7 @@ public class MatchGridTests
         foreach (var m in us.Men.Take(11).Concat(us.Rest)) Check(pressed.Count(d => d == "man:" + m.Id) == 1, $"{m.Says}: {pressed.Count(d => d == "man:" + m.Id)} cells"); Said();
     }
 
-    // Nathan 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"
+    // The owner 26 Dec 2026, of 0.39: "Subs needs to be updated along the bottom as soon as they enter the pitch. Took a few seconds"
     [Theory]
     [InlineData(1000, 600, 850, 574)]           // in the open: its middle at the mouse
     [InlineData(20, 10, 4, 4)]                  // at an edge: all of it stays on the screen
@@ -96,7 +96,7 @@ public class MatchGridTests
             var page = MatchGrid.SidePage(f, left, w, h); Lives(tab, page); foreach (var t in page.Kids) Check(t.X >= -0.5f && t.Y >= -0.5f && t.X + t.W <= w + 0.5f && t.Y + t.H <= h + 0.5f, $"{tab}: {t.Key} leaves the panel");
             Assert.Contains(page.Kids, k => k.Key == "ground"); foreach (string other in left ? MatchGrid.LeftTabs : MatchGrid.RightTabs) if (other != tab) Check(All(page).Any(k => k.Do == "tab:" + other), $"{tab}: no way to {other}"); Check(All(page).Any(k => k.Do == (left ? "hide:left" : "hide:right")), $"{tab}: can't be hidden");
         }
-        // open or shut, its rail stands in the same corner with the same signs on it (Nathan 24 Dec 18:44: "The icons are weirdly positioned when opened and closed")
+        // open or shut, its rail stands in the same corner with the same signs on it (owner 24 Dec 18:44: "The icons are weirdly positioned when opened and closed")
         foreach (bool left in new[] { true, false })
         {
             var g = Late(); g.Grid.HideLeft = g.Grid.HideRight = false; (float, float) Rail(out Bx page) { var (x, y, w, h) = MatchGrid.SideAt(g, left, 2258, 750); page = MatchGrid.SidePage(g, left, w, h); var r = page.Kids.Find(k => k.Key == (left ? "lrail" : "rrail")); return (x + r.X, y + r.Y); }
@@ -115,7 +115,7 @@ public class MatchGridTests
         Said();
     }
 
-    // "'view stats' is what happens when the match stats graph is selected, and then expands over these 4 tiles" (Nathan 26 Dec 2026, of 0.36)
+    // "'view stats' is what happens when the match stats graph is selected, and then expands over these 4 tiles" (owner 26 Dec 2026, of 0.36)
     [Theory, MemberData(nameof(Rooms))]
     public void TheMatchStatsGrowOverTheFourPanelsUnderThem(float w, float h)
     {
@@ -131,7 +131,7 @@ public class MatchGridTests
         var none = new StageFacts(); none.Grid.Stats = true; none.Grid.Full = 1; Inside("full of nothing", MatchGrid.Part(none, "full", w, h), 9999, 9999); Said();
     }
 
-    // "I don't like the faint darkening behind the tiles. That should fade smoother" (Nathan 26 Dec 2026, of 0.36)
+    // "I don't like the faint darkening behind the tiles. That should fade smoother" (owner 26 Dec 2026, of 0.36)
     [Fact]
     public void TheDarkBehindThePanelsHasNoEdge()
     {
@@ -139,14 +139,14 @@ public class MatchGridTests
         var d = MatchGrid.Dark; Assert.True(d.Rgba[3] <= 1 && d.Rgba[^1] <= 1); for (int j = 1; j < d.H; j++) Assert.True(Math.Abs(d.Rgba[j * d.W * 4 + 3] - d.Rgba[(j - 1) * d.W * 4 + 3]) < 6);
     }
 
-    // "I only wanted the bright yellow strip under Roda graphs. The actual graph header ... should be the colour of the theme" (Nathan 26 Dec 2026, of 0.36)
+    // "I only wanted the bright yellow strip under Roda graphs. The actual graph header ... should be the colour of the theme" (owner 26 Dec 2026, of 0.36)
     [Fact]
     public void ASmallGraphHasTheThemesHeadingAndTheClubsLineUnderIt()
     {
         var f = MatchStages.Late(); foreach (bool home in new[] { true, false }) { var t = MatchGrid.Part(f, home ? "hshape" : "ashape", 2258, 750); uint ink = HomePlan.Colours(f.Side(home)).Item1; var line = Assert.Single(t.Kids, k => k.Fill == ink && k.H == 2); Assert.Equal(t.W - 2, line.W); Assert.Contains(t.Kids, k => k.Fill == Olr.Bar && k.W == t.W - 2); Assert.Contains(t.Kids, k => k.Text == "FORMATION" && k.Ink == Olr.Accent); }
     }
 
-    // Whether FM took a shout or a tweak from the card is read back from it (Nathan's 0.37: neither left a trace)
+    // Whether FM took a shout or a tweak from the card is read back from it (the owner's 0.37: neither left a trace)
     [Fact]
     public void AShoutOrATweakIsProvenByWhatFmSaysAfterIt()
     {
@@ -158,7 +158,7 @@ public class MatchGridTests
         Assert.Contains("nothing to Well Done", MatchTellRule.Proof("shout", "Well Done", D("PendingTeamTouchlineShout.Title", ""), D("PendingTeamTouchlineShout.Title", "Well Done")));
     }
 
-    // A change FM has taken is made at the next break in play: who comes on for whom is read off its squad bar (Nathan 26 Dec 2026, of 0.36: "I don't think any actually make any change")
+    // A change FM has taken is made at the next break in play: who comes on for whom is read off its squad bar (owner 26 Dec 2026, of 0.36: "I don't think any actually make any change")
     [Fact]
     public void AChangeThatWaitsIsKnownAndSaidOnBothCards()
     {
@@ -170,7 +170,7 @@ public class MatchGridTests
         Assert.DoesNotContain(All(MatchGrid.Man(f, us.Men[7], k2, false, w, h, true, null, "sub")), b => b.Do == $"say:sub:{us.Men[7].No}:{on.No}"); var strip = All(MatchGrid.Strip(f, 2258, 94)).ToList(); Assert.Contains(strip, b => b.Text == "Going off"); Assert.Contains(strip, b => b.Text == "Coming on"); Said();
     }
 
-    // On the way from small to large everything keeps to the panel, which grows evenly (Nathan 25 Dec 2026, 79: "Fade it open instead of instantly opening")
+    // On the way from small to large everything keeps to the panel, which grows evenly (owner 25 Dec 2026, 79: "Fade it open instead of instantly opening")
     [Theory, MemberData(nameof(Rooms))]
     public void TheLiveMatchGrowsStepByStep(float w, float h)
     {
@@ -182,7 +182,7 @@ public class MatchGridTests
         Said();
     }
 
-    // "Take away the tooltips from the small graphs. Clicking a player icon on a graph should bring up the graph, not the player info" (Nathan 25 Dec 2026, 80)
+    // "Take away the tooltips from the small graphs. Clicking a player icon on a graph should bring up the graph, not the player info" (owner 25 Dec 2026, 80)
     [Fact]
     public void ASmallGraphHasNoTooltipsAndOpensAnywhere()
     {
@@ -191,7 +191,7 @@ public class MatchGridTests
         Assert.True(n >= 6, n + " graphs"); Said();
     }
 
-    // His lists on the card: inside it, every line whole and to be pressed, the shut card without them (Nathan 25 Dec 2026, 85)
+    // His lists on the card: inside it, every line whole and to be pressed, the shut card without them (owner 25 Dec 2026, 85)
     [Fact]
     public void WhatAPlayerCanBeToldOpensOnHisCard()
     {
@@ -216,7 +216,7 @@ public class MatchGridTests
         Assert.Equal(-1, MatchTellRule.Found(new() { "A. Silva", "B. Silva" }, 0, "Silva", "João Silva"));
     }
 
-    // The stadium's picture is taken from the same place in every match, whatever FM's camera looks at (Nathan 25 Dec 2026, 77)
+    // The stadium's picture is taken from the same place in every match, whatever FM's camera looks at (owner 25 Dec 2026, 77)
     [Fact]
     public void TheStadiumIsAlwaysSeenFromTheHalfwayLine()
     {
@@ -224,7 +224,7 @@ public class MatchGridTests
         var turned = MatchGroundPlan.From((5, 0, 3), (68, 2, 105), (70, 25, 0)).Value; Assert.Equal((40f, 3f), (turned.X, turned.Z)); Assert.True(turned.ToX < turned.X); Assert.Null(MatchGroundPlan.From((0, 0, 0), (10, 2, 10), (0, 0, 0))); Assert.Null(MatchGroundPlan.From((float.NaN, 0, 0), (105, 2, 68), (0, 0, 0)));
     }
 
-    // A substitute with many positions or with nobody to replace: what is under it stays where it is, and whom he is compared with is said whole (Nathan 25 Dec 2026, 94)
+    // A substitute with many positions or with nobody to replace: what is under it stays where it is, and whom he is compared with is said whole (owner 25 Dec 2026, 94)
     [Fact]
     public void ASubstitutesFiguresStayWhereTheyAre()
     {
@@ -263,7 +263,7 @@ public class MatchGridTests
         Said();
     }
 
-    // Nathan 24 Dec 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."
+    // The owner 24 Dec 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."
     [Fact]
     public void TheLargePitchsTabsStandAtItsFootAndNeverMove()
     {
@@ -284,7 +284,7 @@ public class MatchGridTests
         Said();
     }
 
-    // Nathan 26 Dec, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph also close?"
+    // The owner 26 Dec, on 0.36.0: "If I click somewhere nondescript, ie the back of the pitch. Can the graph also close?"
     [Fact]
     public void APressOnAnEmptyPartOfALargePitchClosesItAndOneOnAPlayerDoesNot()
     {
@@ -293,7 +293,7 @@ public class MatchGridTests
             string side = home ? "h" : "a"; var f = MatchGrids.Over(); f.Grid.Pick[home ? 0 : 1] = no; var page = MatchGrids.Wide(f, home, key, 638, 742); var all = At(page, 0, 0).ToList();
             // the innermost that answers a press there, the last drawn first
             string Press(float x, float y) => all.LastOrDefault(p => p.Item1.Do != null && x >= p.Item2 && x < p.Item2 + p.Item1.W && y >= p.Item3 && y < p.Item3 + p.Item1.H).Item1?.Do;
-            Assert.Null(all.Single(p => p.Item1.Key == "shut").Item1.Tip);      // Nathan 26 Dec, on 0.40.0: "'Close' doesn't need a pop up."
+            Assert.Null(all.Single(p => p.Item1.Key == "shut").Item1.Tip);      // The owner 26 Dec, on 0.40.0: "'Close' doesn't need a pop up."
             Assert.Equal($"shut:{side}:", Press(18, 60)); Assert.Equal($"shut:{side}:", Press(630, 60));      // a corner of the pitch, the edge
             foreach (var (b, x, y) in all.Where(p => p.Item1.Face != null && p.Item1.Face.Name != "")) Check(Press(x + b.W / 2, y + b.H / 2)?.StartsWith("pick:") == true, $"{side} {key}: a press on {b.Face.Name} does {Press(x + b.W / 2, y + b.H / 2)}");
             // his name under his face too, and the phase that is chosen already
@@ -303,7 +303,7 @@ public class MatchGridTests
         Said();
     }
 
-    // Nathan 24 Dec 21:10, on 0.24.0: "Players should be individually selectable on each."
+    // The owner 24 Dec 21:10, on 0.24.0: "Players should be individually selectable on each."
     [Fact]
     public void EveryPlayerCanBeChosenOnEveryLargePitchAndLetGoAgain()
     {
@@ -368,7 +368,27 @@ public class MatchGridTests
     }
 
     [Fact]
-    public void AScreenOf16To9KeepsFmsBarsAndAWideOneHasTheGrid() { Assert.False(MatchGrid.Broad(1680)); Assert.False(MatchGrid.Broad(float.NaN)); Assert.False(MatchGrid.Broad(0)); Assert.True(MatchGrid.Broad(2258)); Assert.True(MatchGrid.Broad(2240)); }
+    public void A16To9ScreenHasFiveColumnsAndAWideOneSeven()
+    {
+        Assert.True(MatchGrid.Broad(1680, 945)); Assert.True(MatchGrid.Slim(1680)); Assert.True(MatchGrid.Broad(2258, 945)); Assert.False(MatchGrid.Slim(2258)); Assert.True(MatchGrid.Broad(2240, 945));
+        Assert.False(MatchGrid.Broad(1806, 756)); Assert.False(MatchGrid.Broad(1512, 945)); Assert.False(MatchGrid.Broad(float.NaN, 945)); Assert.False(MatchGrid.Broad(0, 0)); Assert.False(MatchGrid.Broad(1680, 0));      // a wide screen with larger menus keeps what it had
+        // made smaller, it is still laid out in five
+        foreach (float wide in new[] { 1600f, 1680f }) Assert.True(MatchGrid.Slim(wide / (MatchGrid.LeastK(wide)))); Assert.Equal((2100f, 0.8f), (MatchGrid.NeedW(2258), MatchGrid.LeastK(2258)));
+    }
+
+    // Five columns: a side has its formation and one pitch more, and the heading of that one leads to the other two
+    [Fact]
+    public void OnANarrowScreenTheOtherPitchesAreOnePressAway()
+    {
+        foreach (bool home in new[] { true, false }) foreach (string on in MatchGrid.Seconds)
+        {
+            var f = Late(); f.Grid.Second[home ? 0 : 1] = on; var page = MatchGrid.Build(f, 1680, 786); string c = home ? "h" : "a";
+            foreach (string k in MatchGrid.Seconds) Assert.Equal(k == on, page.Kids.Single(t => t.Key == c + k).W > 0);
+            var tile = page.Kids.Single(t => t.Key == c + on); Assert.Equal($"wide:{c}:{on}", tile.Do); Assert.Equal(MatchGrid.Seconds.Where(k => k != on).Select(k => $"second:{c}:{k}"), All(tile).Where(b => b.Do?.StartsWith("second:") == true).Select(b => b.Do)); Inside(c + on, tile, tile.W, tile.H);
+            var wide = MatchGrid.Build(f, 2258, 750); foreach (string k in MatchGrid.Seconds) Assert.True(wide.Kids.Single(t => t.Key == c + k).W > 0); Assert.DoesNotContain(All(wide), b => b.Do?.StartsWith("second:") == true);
+        }
+        Said();
+    }
 
     [Fact]
     public void WhatWaitedAlreadyIsNeverTakenForWhatIsInForce()
@@ -393,19 +413,19 @@ public class MatchGridTests
     private static IEnumerable<(string Name, Bx Page)> Drawn()
     {
         foreach (var q in MatchGrids.Pages().Concat(MatchGrids.More()).Concat(MatchGrids.Wides()).Concat(MatchGrids.Beside())) yield return q;
-        foreach (var q in MatchReports.Pages().Concat(MatchReports.Hard())) yield return q;
+        foreach (var q in MatchReports.Pages().Concat(MatchReports.Hard())) yield return q; foreach (var (n, p) in MatchReports.Pages(1680)) yield return (n + " 1680", p);
         foreach (var (w, h) in new[] { (2258f, 883f), (2258f, 860f), (2180f, 848f), (1680f, 883f) }) foreach (var (n, p) in MatchDays.Pages(w, h).Where(q => q.Item1.StartsWith("day-t-") || q.Item1.StartsWith("day-i-"))) yield return ($"{n} {w}x{h}", p);
         foreach (var (what, of) in new (string, Action<NowMan>)[] { ("hurt", m => m.Hurt = true), ("booked", m => m.Yellow = true), ("on", m => m.On = 100), ("many", m => { for (int k = 0; k < m.V.Length; k++) if (m.V[k] > 0) m.V[k] = k is NowRule.Pass or NowRule.PassOf ? 118 : k == NowRule.Km ? 13.8 : k is NowRule.Sprint or NowRule.Press ? 104 : k is NowRule.Xg or NowRule.Xa ? 1.88 : 28; }) })
         {
             var one = Late(); foreach (var m in one.Now.Home.Men.Concat(one.Now.Away.Men).Concat(one.Now.Away.Rest)) of(m); StageFacts New(bool roles = false) { one.Grid.Roles = roles; return one; }
-            for (int set = 0; set < MatchGrid.Sets.Length; set++) { var f = New(); f.Grid.Set[0] = f.Grid.Set[1] = set; foreach (var (w, h) in new[] { (2258f, 750f), (2100f, 700f) }) yield return ($"{what} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Build(f, w, h)); var t = MatchGrids.Tactic(f); yield return ($"{what} tactics {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1209, 668)); yield return ($"{what} tactics wide {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1697, 668)); f.Grid.Right = "us"; var (_, _, sw, sh) = MatchGrid.SideAt(f, false, 2258, 750); yield return ($"{what} side {MatchGrid.Sets[set].Name}", MatchGrid.SidePage(f, false, sw, sh)); }
+            for (int set = 0; set < MatchGrid.Sets.Length; set++) { var f = New(); f.Grid.Set[0] = f.Grid.Set[1] = set; foreach (var (w, h) in new[] { (2258f, 750f), (2100f, 700f), (1680f, 786f), (1640f, 700f) }) yield return ($"{what} {MatchGrid.Sets[set].Name} {w}", MatchGrid.Build(f, w, h)); var t = MatchGrids.Tactic(f); yield return ($"{what} tactics {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1209, 668)); yield return ($"{what} tactics wide {MatchGrid.Sets[set].Name}", MatchGrid.ShapePage(t, f, 1697, 668)); f.Grid.Right = "us"; var (_, _, sw, sh) = MatchGrid.SideAt(f, false, 2258, 750); yield return ($"{what} side {MatchGrid.Sets[set].Name}", MatchGrid.SidePage(f, false, sw, sh)); }
             foreach (float w in new[] { 1180f, 1209f, 1400f, 1697f, 1900f }) { var f = New(true); yield return ($"{what} roles {w}", MatchGrid.ShapePage(MatchGrids.Tactic(f), f, w, 668)); }
-            foreach (float w in new[] { 2100f, 2258f, 2560f }) foreach (float h in new[] { 94f, 88f, 40f }) yield return ($"{what} strip {w}x{h}", MatchGrid.Strip(New(), w, h));
+            foreach (float w in new[] { 1640f, 1680f, 2100f, 2258f, 2560f }) foreach (float h in new[] { 94f, 88f, 40f }) yield return ($"{what} strip {w}x{h}", MatchGrid.Strip(New(), w, h));
             foreach (bool home in new[] { true, false }) foreach (var (key, _) in MatchGrid.Views) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, home); yield return ($"{what} opened {key}", MatchGrids.Wide(New(), home, key, w, h)); }
             foreach (int no in new[] { 0, 4, 9 }) { var f = New(); var m = f.Now.Away.Men[no]; foreach (bool season in new[] { false, true }) { var (_, _, w, h) = MatchGrid.ManAt(2258, 750, false); yield return ($"{what} man {no} {season}", MatchGrid.Man(f, m, no == 9 ? MatchStages.Paul() : new StageMan { Settled = true }, season, w, h)); } }
         }
     }
-    // Nathan of 0.40: "don't list what the line is"; 27 Dec, average there or the median as on the graphs: "Pick whichever is cleanest"; of 0.45: "Take out the median lines. Doesn't work here."
+    // The owner of 0.40: "don't list what the line is"; 27 Dec, average there or the median as on the graphs: "Pick whichever is cleanest"; of 0.45: "Take out the median lines. Doesn't work here."
     [Fact]
     public void TheMedianIsAColumnInBothViewsWithNoLineInTheBars()
     {
@@ -456,7 +476,7 @@ public class MatchGridTests
         foreach (var m in f.Now.Home.Men) m.Role = "BCB"; Assert.Equal(none, Heads(f, true));
     }
 
-    // Nathan 24 Dec 2026 18:59: "Some in match squad views had it, others didn't"
+    // The owner 24 Dec 2026 18:59: "Some in match squad views had it, others didn't"
     [Theory] [InlineData(630)] [InlineData(560)] [InlineData(470)] [InlineData(738)]
     public void PositionPlayerRoleAndRatingStandInOnePlaceInEveryViewOfASquad(float w)
     {
@@ -474,7 +494,7 @@ public class MatchGridTests
         var b = MatchGrid.ShapeAt(s, "seats", 1704, 670).Value; for (float x = 0; x < 1704; x += 7) for (float y = b.Y; y < 670; y += 0.5f) MatchGrid.ShapeMan(s, f, x, y, 1704, 670);
     }
 
-    // ---- Nathan's points of 24 Dec 21:04 to 21:18 on 0.24.0 ----------------------------------------------------------------------------------------------------------
+    // ---- the owner's points of 24 Dec 21:04 to 21:18 on 0.24.0 ----------------------------------------------------------------------------------------------------------
 
     [Fact]
     public void RolesFMSaidBeforeTheMenWereKnownAreStillHandedOut()

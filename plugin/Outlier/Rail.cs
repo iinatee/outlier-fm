@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.17: the plugin's part of the page list down the left (navigation.py, navigation.uss; Nathan 22 Dec 20:44).
+// 0.10.17: the plugin's part of the page list down the left (navigation.py, navigation.uss; the owner 22 Dec 20:44).
 //  * FM's own title bar carries the list. While it is up, the element that holds every screen has the class olr-railed,
 //    which makes the bar one row high and starts every page right of the list. Matches, team selection and full-screen
 //    pages have other title bars: there the class goes and FM's pages take the whole width again.
@@ -19,7 +19,7 @@ namespace Outlier;
 //    the pages it could be set to are rows of the list themselves.
 //  * A main page with a single page in it: its one tab, which repeats the name beside it, is hidden.
 //  * Messages: how many are unread, in a small red pill (0.10.23). The only figure beside a row: the grey ones (players, next match,
-//    budgets, contracts ending, targets found) went after 0.30 (Nathan 25 Dec 14:19: "icons such as '2 days' for fixtures etc can be
+//    budgets, contracts ending, targets found) went after 0.30 (owner 25 Dec 14:19: "icons such as '2 days' for fixtures etc can be
 //    removed. Message notifications can remain."); they stand in the tooltips.
 //  * Two of the tabs have a figure after them: injured and out on loan.
 //  * 0.14: every row, bookmark and button of the list has a tooltip (RailCards.cs: what it says; RailRead.cs: the facts; RailTip.cs:
@@ -113,6 +113,7 @@ internal static class Rail
         _holder = null;
         for (var e = bar.hierarchy.parent; e != null; e = e.hierarchy.parent)
             if (e.name == "MainUIDocument-container") { _holder = e; break; }
+        RailFold.Take(bar, rail, _holder);
         _on = false; _parts = 0; _mail = null; Mains.Clear(); TabTags.Clear(); _over = _left = ""; _watchAt = -1f;
         Parts();
         if (_holder == null) Note("the element that holds FM's screens was not found: pages keep their full width under the list");
@@ -146,7 +147,7 @@ internal static class Rail
     }
 
     // ---- a press on a main page (after 0.38.1) ---------------------------------------------------------------------------
-    // Nathan 26 Dec 2026, on 0.38: "going back to messages is a tiny pause - all of FM's screens seem to have this." FM's buttons act as the mouse comes
+    // The owner 26 Dec 2026, on 0.38: "going back to messages is a tiny pause - all of FM's screens seem to have this." FM's buttons act as the mouse comes
     // up, 35 to 50 ms after it went down in his log. A row of the list acts as it goes down: the same as its click (SIButton.Submit), and FM's own handler
     // doesn't hear of that press, so nothing opens twice. The list hears it first, as a card does (CardCancel). Rows that can't be pressed now, other
     // buttons of the mouse, the bookmarks and whatever fails: FM's way.
@@ -190,6 +191,7 @@ internal static class Rail
         if (on == _on) return;
         _on = on;
         _holder.EnableInClassList("olr-railed", on);
+        RailFold.Beside(on);
         if (!_told) { _told = true; Out.Line("rail: the page list is up; pages start beside it"); }
     }
 
@@ -204,7 +206,7 @@ internal static class Rail
         get
         {
             if (_rail?.panel == null || _holder?.panel == null) return default;
-            var all = _holder.worldBound; float left = Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
+            var all = _holder.worldBound; float left = RailFold.On ? all.x + RailFoldRule.Strip : Math.Max(all.x, _rail.worldBound.xMax), top = all.y + BarH;
             return new Rect(left, top, all.xMax - left, all.yMax - top);
         }
     }
@@ -262,13 +264,15 @@ internal static class Rail
             Parts();
             TabLists.Look(Marks.Module, now);
             LoneTab(); BarTabs.Fit(); BarName.Look(_bar);
+            if (RailFold.On) RailFold.Bar(PageName);
             if (Room() && _recentAt < 0f) _recentAt = now;
             Figures();
         }
         else if (_on && now >= _figuresAt && (_fresh || now < _quickUntil)) Figures();
-        if (_on && now < _quickUntil) BarName.Look(_bar);  // 0.33: a long name, as its page comes up
+        if (_on && now < _quickUntil) { BarName.Look(_bar); if (RailFold.On) RailFold.Bar(PageName); }  // 0.33: a long name, as its page comes up
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
         BarTabs.Frame();
+        if (_on && RailFold.On) { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); RailFold.Tick(now, new Vector2(at.x, at.y)); }
         if (_watchAt >= 0f) Watched(now);
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }
     }
@@ -297,7 +301,7 @@ internal static class Rail
 
     // How high the bookmarks are and what that leaves for the last pages. True when the room for those changed.
     // Not before the list is filled. In a new game FM has its bar up with a row or two of its bookmarks 6 s before the pages' names: up to
-    // 0.30 they were made as high as those rows then, and stayed so once the categories stood there (Nathan 25 Dec 14:13).
+    // 0.30 they were made as high as those rows then, and stayed so once the categories stood there (owner 25 Dec 14:13).
     private static bool Room()
     {
         if (_pages == null || _list == null || _height < 0f || _parts >= 0) return false;
@@ -458,6 +462,7 @@ internal static class Rail
     {
         string s = Menus.Beside(MenuFacts.Fact.Unread);
         // a name in another language may need the room
+        if (RailFold.Unread(_mail.Tag, s)) return;
         float free = _mail.Frame.layout.width - Around - _mail.Name.layout.width - 8f;
         Say(_mail.Tag, float.IsNaN(free) || s.Length * 6.6f + 10f > free ? "" : s);
         var d = _mail.Tag.text == "" ? DisplayStyle.None : DisplayStyle.Flex;

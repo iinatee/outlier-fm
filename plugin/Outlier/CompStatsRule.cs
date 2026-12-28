@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.18, Competition Analytics (Nathan 23 Dec 2026, of 0.17's three pages: "This doesn't really make sense and isn't much cleaner. UCL the same"; "Can we
+// 0.18, Competition Analytics (owner 23 Dec 2026, of 0.17's three pages: "This doesn't really make sense and isn't much cleaner. UCL the same"; "Can we
 // combine it with the data hub somehow."; 18:38 "Build it as drawn": Fm Skin/screens/competitions/stats-v3-data-hub): one competition on one page. What
 // is known of its teams and players, the columns they are compared by, and who stands where. The page: CompStatsPlan; what is asked of FM: CompStats.
 // No Unity or FM types here (tests: CompStatsTests.cs).

@@ -1,5 +1,5 @@
 """The two small tiles beside the transfer history (Recruitment > Transfers > Transfer History, and wherever else FM shows
-them at 4 x 2), as Nathan approved on 22 Dec 2026 (Fm Skin/screens/transfer-history/v3-goals-assists.png). Imported at the
+them at 4 x 2), as the owner approved on 22 Dec 2026 (Fm Skin/screens/transfer-history/v3-goals-assists.png). Imported at the
 end of patches.py. The page itself is the plugin's (TransferHistory.cs).
 
 Ins and Outs cut its labels ("Foreign I...", "Incoming...", "Outgoing...") and Transfers its names ("Alejandro Ferná...")

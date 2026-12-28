@@ -12,7 +12,7 @@ namespace Outlier;
 
 // A page of FM's that opens over a match and that Outlier draws itself: Penalties (MatchPens), Opposition Instructions (MatchOppo) and the reports at half-time and
 // at full time (MatchBreak). The first two as drawn for
-// Nathan ("Build all as drawn", 24 Dec 2026 02:15: Fm Skin/screens/matchday-overhaul/v3, drawings 8 and 9). What they have in common is here:
+// the owner ("Build all as drawn", 24 Dec 2026 02:15: Fm Skin/screens/matchday-overhaul/v3, drawings 8 and 9). What they have in common is here:
 //
 //  * FM's page stays where it is, out of sight under ours, and does the work: each press of ours is one of FM's own buttons, boxes or lists there.
 //  * Ours goes in last under the panel, over FM's full-page containers, which take the mouse. It never empties: what FM hasn't said yet, or says no
@@ -58,7 +58,7 @@ internal abstract class MatchTool
     protected sealed class Page
     {
         public VisualElement Panel, First, Cover, Bar, Line, Waits, Host; public TextElement Words, Who; public string Told = ""; public ClubView View; public StageCard Card; public MatchLift Lift;
-        public float Y, W, H, K = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, Up = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
+        public float Y, W, H, K = 1, Less = 1, From, Since, NextFind, NextRoom, OutAt = -1, GoneAt = -1, SmallAt = -1, Up = -1; public int Heard; public bool Shown, Built, Veiled, Hid, Given; public string Why;
         public readonly List<Action> Undo = new();                            // what was written on FM's elements, taken back
         public float Wide => W / K; public float High => H / K;
     }
@@ -74,6 +74,9 @@ internal abstract class MatchTool
     protected abstract string[] Parts { get; }
     protected abstract Bx Draw(string part, float w, float h);
     protected abstract (float W, float H) Least { get; }
+    // On a 16:9 screen, 1,680 units across: a page that is one arrangement at every size is made smaller, its letters less than the rest (PageScale); one with an arrangement
+    // of its own for it says what that needs
+    protected virtual (float W, float H, float K, bool Smaller) Narrow => (Least.W, Least.H, PageScale.Least, true);
     protected virtual bool Beneath => false;                                 // what FM opens from here lies over it, and not the other way round
     protected virtual float Above(VisualElement panel) => 0;                 // how far over FM's panel ours can begin (MatchLift.Above)
     // on the grid a man's page lies over his own side's columns, and a press anywhere beside it puts it away; null: it has the whole panel
@@ -208,8 +211,9 @@ internal abstract class MatchTool
         if (p.Host != null && Set(w, p.W) && Set(h, p.H) && Set(y, p.Y)) return;
         // a line more or less at the foot while FM's page comes to rest: ours needn't be drawn again for it (Penalties was drawn twice, 795 and 794 high)
         if (p.Host != null && Set(w, p.W) && Set(y, p.Y) && Math.Abs(h - p.H) < 3f) { p.H = h; p.Host.style.height = h; return; }
-        var (lw, lh) = Least; float k = Math.Min(Grown(all.height), Math.Min(w / lw, h / lh));
-        if (k < 0.8f)
+        var (lw, lh) = Least; float full = Grown(all.height), wide = w / full, floor = 0.8f; bool less = false; if (wide < MatchGrid.LeastScreen && MatchGrid.Broad(wide, all.height / full)) (lw, lh, floor, less) = Narrow;
+        float k = Math.Min(full, Math.Min(w / lw, h / lh)); if (less) floor *= full;
+        if (k < floor)
         {
             // one measure of it while FM lays its page out says nothing (MatchShape.Room)
             if (p.SmallAt < 0) { p.SmallAt = now; Note($"{w:0} x {h:0} is too little room: waiting for FM's page to settle"); } else if (now - p.SmallAt > 1.2f) Give($"{w:0} x {h:0} is too little room, and stays so");
@@ -218,12 +222,15 @@ internal abstract class MatchTool
         p.SmallAt = -1;
         // FM's page is about to go up to the bar: drawn once it is there, not before it and again after it
         if (p.Host == null && !Beneath && (p.Lift is { Rests: false } || p.Bar == null && within != null) && now - p.From < 0.4f) return;
-        p.Y = y; p.W = w; p.H = h; p.K = k; if (p.Host == null) Mount(p);
+        p.Y = y; p.W = w; p.H = h; p.K = k; p.Less = less ? k / full : 1; if (p.Host == null) Mount(p);
         var a = p.Host.style; a.left = 0; a.top = y; a.width = w; a.height = h; if (CardSide is { } side) p.Card.Beside(0, y, w, h, k, side); else p.Card.Place(0, 0, w, all.height, Math.Min(k, all.height / (MatchStage.CardH + 8)));
         p.View.Zoom = k; Whole(p); if (!p.Shown) p.Built = false; Shut();
         if (_blinks < 3) Note($"{w:0} x {h:0} from {y:0} down: drawn {k:0.000} times as large, FM's bar {(p.Bar == null ? "not found" : "as wide as the tiles")}");
     }
-    private void Whole(Page p) { var page = new Bx { W = p.Wide, H = p.High, Kids = new() }; foreach (string k in Parts) if (Draw(k, p.Wide, p.High) is { } t) page.Add(t); _new.Clear(); p.View.Show(page.Zoom(p.K)); }
+    private void Whole(Page p) { var page = new Bx { W = p.Wide, H = p.High, Kids = new() }; foreach (string k in Parts) if (Draw(k, p.Wide, p.High) is { } t) page.Add(t); _new.Clear(); p.View.Show(Sized(p, page)); }
+    // as large as it is shown
+    private static Bx Sized(Page p, Bx b) => p.Less >= 1 ? b.Zoom(p.K) : PageScale.Shrink(b, p.Less).Zoom(p.K / p.Less);
+    private static Bx SizedPart(Page p, Bx b) => p.Less >= 1 ? b.Zoom(p.K) : Sized(p, new Bx { Kids = new() { b } }).Kids[0];
 
     private void Mount(Page p)
     {
@@ -249,7 +256,7 @@ internal abstract class MatchTool
             foreach (string k in Parts)
             {
                 if (!_new.Contains(k) || now < _due.GetValueOrDefault(k)) continue;
-                _new.Remove(k); _due[k] = now + 0.4f; if (Draw(k, p.Wide, p.High) is { } part && p.View.Renew(part.Zoom(p.K))) break;
+                _new.Remove(k); _due[k] = now + 0.4f; if (Draw(k, p.Wide, p.High) is { } part && p.View.Renew(SizedPart(p, part))) break;
             }
         p.Card.Tick(m, now, false);
     }

@@ -36,7 +36,7 @@ public class CompSitePlanTests
         }
     }
 
-    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    // The owner 23 Dec 00:32: "names should never appear cut off"
     [Theory, MemberData(nameof(Sizes))]
     public void NoLineIsCut(float w, float h)
     {
@@ -229,7 +229,7 @@ public class CompSitePlanTests
         Assert.Equal(2, CompSitePlan.Once(new[] { G("A", "B", "1/1/2030"), G("A", "B", "1/1/2030"), G("B", "A", "8/1/2030"), G("", "B", "1/1/2030") }).Count);
     }
 
-    // Nathan 23 Dec 14:19: his Champions League stayed FM's: a cup's table stands in an unnamed box
+    // The owner 23 Dec 14:19: his Champions League stayed FM's: a cup's table stands in an unnamed box
     [Fact]
     public void AnUnnamedBoxRoundTheTableIsLookedThrough()
     {

@@ -1,4 +1,4 @@
-"""Edit Search on one page (Nathan on 0.14, 23 Dec 2026: "Make the filter selection screen more intuitive, similarly for selecting
+"""Edit Search on one page (owner on 0.14, 23 Dec 2026: "Make the filter selection screen more intuitive, similarly for selecting
 attributes"; he chose "Build it as drawn" for the drawing v3-edit-search). FM has two tabs, Search Criteria and Pick Attributes, and in
 the first of them two more: setting an attribute took two of each. Now the position, the fields and the attributes to tick stand at the
 top, and everything that is set is listed below, conditions and attributes side by side. Player and staff search share the page.
@@ -133,7 +133,7 @@ def position(ctx):
 @patch(GLOBAL, 'Edit Search: a condition in columns, "and | or" in words, every box one height and look')
 def condition(ctx):
     """FM's row of a condition (an attribute has the same), in our order. FM's own row stays as it is for the recruitment focus.
-    Every part has its own column, so the rows line up (Nathan, of 0.17: "Very nice, just needs some polish. Lay it out cleaner": FM has
+    Every part has its own column, so the rows line up (owner, of 0.17: "Very nice, just needs some polish. Lay it out cleaner": FM has
     four kinds of box for a value, 32 to 44 high in a row of 40, each as wide as its words, and nothing before the first name)"""
     wide = ctx.aspect == '21:9'; (words, called, how, value, between), gap = columns(ctx)
     become(ctx, CONDITION[0], ctx.objs['PlayerSearchConditionFilterItem']); p = Page(ctx, CONDITION[0]); t = p.t

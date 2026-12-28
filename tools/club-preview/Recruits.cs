@@ -37,7 +37,7 @@ internal static class Recruits
 
     private static readonly string[] Figures = { "xG", "Shots", "xA", "Key passes", "Crosses", "Prog. passes", "Dribbles", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %", "xG prevented", "Save %", "Clean sheets" };
 
-    // every page with every club, at the size of Nathan's screen beside the side list, and at the least Outlier's takes
+    // every page with every club, at the size of the owner's screen beside the side list, and at the least Outlier's takes
     internal static IEnumerable<(string, Bx)> Pages(float w = 2061, float h = 889)
     {
         foreach (var (n, f, v) in All()) yield return ("targets-" + n, TargetsPlan.Build(f, v, w, h));

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// After 0.18 (Nathan 23 Dec 19:49: "The initial progression into continuing still stutters. It needs to handle the transition between FM and
+// After 0.18 (owner 23 Dec 19:49: "The initial progression into continuing still stutters. It needs to handle the transition between FM and
 // outlier screens seamlessly.", "I want to return to the home page after returning from each continue."): one Continue from the press to the
 // page after it. On 0.18 (seven of his Continues, FM's click trail beside probe.log) FM stood still for 0.7 to 0.9 s from the press on with
 // the old page frozen, then showed that page for another quarter of a second, and only then its card, which Outlier's panel waited for.

@@ -1,8 +1,8 @@
 # Outlier for 16:9: what changes and why
 
-Nathan's remit (18 Dec 2026, 23:03): "create the model in a 21:9 aspect ratio first, and then analyse and optimise the
+What I asked for (18 Dec 2026): "create the model in a 21:9 aspect ratio first, and then analyse and optimise the
 files for a separate 16:9 release." This is the analysis. The plan that carries it out is
-[superpowers/plans/2026-12-19-16x9-release.md](superpowers/plans/2026-12-19-16x9-release.md).
+[archive/plans/2026-12-19-16x9-release.md](archive/plans/2026-12-19-16x9-release.md).
 
 ## The two screens
 
@@ -87,9 +87,8 @@ pieces are names (236 to 250), values and small boxes. Key Findings says it was 
 - The skin folder for 16:9 is the 21:9 folder plus a declared list of differences (variants.py): replaced files (the
   2560 x 1440 pictures) and rule edits. At 21:9 the list is empty, so the 21:9 skin is byte-for-byte what it was.
 - installer.py installs either shape (--aspect, default 21:9; a packaged variant.json sets the default) and asks before
-  it switches an installed skin to the other shape. The release workflow builds outlier-installer.exe (21:9), and
-  outlier-installer-16x9.exe once 16:9 is in variants.RELEASED (after its in-game check; until then it is built and
-  tested, not shipped).
+  it switches an installed skin to the other shape. People download the app (app/), so far for 21:9 only; 16:9 follows
+  after its in-game check.
 - Tests lint the 16:9 build as they lint the 21:9 one: every composition's rows fit 20 columns, the rebuilt table views
   rank their columns, the 16:9 skin passes the performance, ownership and specificity checks.
 
@@ -97,7 +96,7 @@ pieces are names (236 to 250), values and small boxes. Key Findings says it was 
 
 The 16:9 table widths, the Around The World widths, the Supporter band, the match-day screens at about 28 columns, the
 processing card's fit on screen and the plugin's views all need FM running in a 16:9 window on the test save. That run
-changes FM's display setting on Nathan's PC and puts it back afterwards, so it is asked for first.
+changes FM's display setting on my PC and puts it back afterwards, so it is asked for first.
 
 ## In-game check 1 (20 Dec 2026) and what it changed
 
@@ -176,12 +175,12 @@ the squad Reports and Contract views (c2sqr, c2sqc) and in FM's own staff lists 
 at 16:9). In short: a tick column of 44 comes first; columns ranked 0 are always shown, then ranked columns are kept
 in rank order while they fit; columns FM marks as fixed keep their width; if any column has a growth weight, the spare
 width goes by weight; otherwise every column is scaled in proportion to its width, held at its minimum, and no minimum
-counts above 44. A column whose breakpoints leave out FM's "Large" one (Nathan's Information Display setting) is not
+counts above 44. A column whose breakpoints leave out FM's "Large" one (my Information Display setting) is not
 built.
 
 Measured row widths: squad 1,823 at 21:9 and 1,248 at 16:9 (2,152 and 1,577 maximised); Club > Staff list 1,015 and 769.
 
-**Squad (both shapes).** Every column has a width from its longest text on Nathan's Larger text scaling (name 216 for
+**Squad (both shapes).** Every column has a width from its longest text on my Larger text scaling (name 216 for
 "Aleksandar Spasojević" with the picture, position 140, playing time 196 for "Domestic Cup Goalkeeper", happiness 130,
 the risk pill 108, social group 212) and grows with the table in proportion, so spare width spreads over every column
 instead of opening a gap after the name. Each view ranks its columns at both shapes. What each view leaves out

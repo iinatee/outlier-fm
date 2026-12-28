@@ -8,12 +8,12 @@ using UnityEngine;
 
 namespace Outlier;
 
-// 0.10.23 (Nathan 23 Dec 00:17: Targets and Player Database crashed the game, "even after a restart"). A crash inside FM leaves no
+// 0.10.23 (owner 23 Dec 00:17: Targets and Player Database crashed the game, "even after a restart"). A crash inside FM leaves no
 // error, and the next start used to write over the only log. So:
 //   - which part of Outlier is at work, and which page it put up last, is kept in a small mapped file: writing to it is writing to
 //     memory, and Windows still puts it on the disk when the game dies;
 //   - the logs of the last five sessions are kept (probe-1.log is the newest);
-//   - the page a session died in is left to FM at the next start (CrashRule), so that no page can keep Nathan out of the game.
+//   - the page a session died in is left to FM at the next start (CrashRule), so that no page can keep the owner out of the game.
 // 0.11.0: FM's own way to go down counts too (0.10.23 at every player's profile). FM takes any error nothing in it caught, shows
 // "Application Error" and closes in the ordinary way, so the box said "closed". Now the error itself is noted (Watch).
 internal static unsafe class BlackBox

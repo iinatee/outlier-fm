@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Outlier;
 
-// What the start screen says about the last career (Nathan 25 Dec 2026 00:04, on the drawing with a picture from the last match: "Go with 1"). FM gives a save's club
+// What the start screen says about the last career (owner 25 Dec 2026 00:04, on the drawing with a picture from the last match: "Go with 1"). FM gives a save's club
 // and date there, nothing of its league or its matches. So Outlier notes them as Home reads them (StartKeep.cs), in a file each, and the start screen shows the note
 // that belongs to the save (StartScreen.cs). Plain .NET, no Unity or FM types (tests: StartNotesTests.cs).
 internal sealed class StartMatch
@@ -131,7 +131,7 @@ internal static class StartNotes
     internal static float SwellSize(float p, float big) => 1 + (big - 1) * p * (2 - p);
 
     // The field as a picture: white, as see-through as it is at each place. With grain: over so wide and dark a field each step of the screen's colours is some thirty
-    // dots wide and stood as a band (Nathan's picture of 0.30.0). A step here is less than half of one on the screen, so three of them either way hide it and are not seen
+    // dots wide and stood as a band (the owner's picture of 0.30.0). A step here is less than half of one on the screen, so three of them either way hide it and are not seen
     // themselves. The grain is a signed number: kept unsigned, as in 0.31 and 0.32, every second dot wrapped round to full strength and the screen was speckled
     internal static (byte[] Rgba, int W, int H) FieldDots()
     {

@@ -4,11 +4,11 @@ using System.Globalization;
 
 namespace Outlier;
 
-// 0.10.7 (Nathan 21 Dec 22:59: "Average rating colours need a fix - they should be coloured the same as their percentile
+// 0.10.7 (owner 21 Dec 22:59: "Average rating colours need a fix - they should be coloured the same as their percentile
 // ranking when compared to other players in the league"): where a rating stands among the league's averages. FM colours it by
 // the whole number alone (6.00 to 6.99 one colour, 7.00 to 7.99 the next), so nearly every player had one of two colours.
 //
-// 0.10.13 (Nathan 21 Dec 23:56, on 0.10.12 in the game: "Rating colours gone", "Why is average rating orange. Some of those are
+// 0.10.13 (owner 21 Dec 23:56, on 0.10.12 in the game: "Rating colours gone", "Why is average rating orange. Some of those are
 // decent performances"): one figure has one colour, wherever it stands. A single match had FM's five bands (6.00 to 6.99
 // orange) beside averages by percentile, so a 6.90 was orange here and yellow there; and until the league was read, half a
 // minute after a save loads, ratings were grey. Now every rating, average or one match's, has the step of the league's
@@ -38,7 +38,7 @@ internal static class Ratings
     // No league to compare with: no percentiles to name. The limits stay, so the colours do.
     internal static void Clear() { _pct = null; Players = 0; Version++; }
 
-    // now: false leaves the colours on screen as they are until Adopt (0.10.15, Nathan 22 Dec 18:51: ratings "change colours.
+    // now: false leaves the colours on screen as they are until Adopt (0.10.15, the owner 22 Dec 18:51: ratings "change colours.
     // They need to be instant": the read ends some seconds after a save loads, and moved a rating near a limit then).
     internal static void Read(IReadOnlyCollection<(float Rating, float Minutes)> all, bool now = true)
     {

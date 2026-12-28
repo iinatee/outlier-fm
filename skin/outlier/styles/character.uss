@@ -1,4 +1,4 @@
-/* Outlier character (Nathan 13 Dec: more bordering): tiles get a 1px outline and a headed title band. Imported last. */
+/* Outlier character (owner 13 Dec: more bordering): tiles get a 1px outline and a headed title band. Imported last. */
 :root {
     --global-border-width-tile-card: 1px;
     --layout-tiles-heading: var(--olr-accent);
@@ -13,7 +13,7 @@
     background-color: rgba(227, 232, 238, 0.035);
     border-bottom-width: 1px;
     border-color: var(--olr-line);
-    /* a gap under the divider so a tile's content never sits flush against it (Nathan 13 Dec 19:05: "Spacing between
+    /* a gap under the divider so a tile's content never sits flush against it (owner 13 Dec 19:05: "Spacing between
        the header and contents", every tile) */
     margin-bottom: 6px;
 }
@@ -41,7 +41,7 @@
     --end-colour: rgba(227, 232, 238, 0.01);
 }
 
-/* ---- one sheet, not tiles (Nathan 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat") ----
+/* ---- one sheet, not tiles (owner 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat") ----
    Every Data Hub tab: a graph is its title under a thin line, on the page itself. No outline, title band or fill of its
    own, so a row of six reads as one table of graphs. The pointer over one still lights it (it opens). FM's plot ground
    (olr-plot) goes with it. The popped-out tiles elsewhere keep their look (character.uss).
@@ -83,7 +83,7 @@
   border-radius: 0;
 }
 
-/* Nathan 23 Dec 18:34: "I don't like these being highlighted like tiles, either." No box under the mouse and no line of its own over
+/* The owner 23 Dec 18:34: "I don't like these being highlighted like tiles, either." No box under the mouse and no line of its own over
    each graph: the name brightens, and one line runs between two rows of graphs (TileRows). */
 .olr-sheet .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
   background-color: rgba(0, 0, 0, 0);

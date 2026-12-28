@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The scroll wheel over the talks' percentages, years and other numbers (Nathan 22 Dec 2026 18:51: "Can % and year fields be
+// The scroll wheel over the talks' percentages, years and other numbers (owner 22 Dec 2026 18:51: "Can % and year fields be
 // adjustable by scroll wheel, similar to how wage and other fees are?"). FM's money fields take the wheel themselves; these
 // are its ordinary drop-downs, which don't. A notch makes the same choice as a click on the next entry of the list does
 // (SIDropdown.TriggerSelectionEvent), so FM works the offer out again as always. The wheel turns them the same way round as the

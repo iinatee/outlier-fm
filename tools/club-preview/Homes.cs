@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Days to try Home with (also in Outlier.Tests), each in both layouts: the one in Nathan's own shot (0.17), the day after a match, the
+// Days to try Home with (also in Outlier.Tests), each in both layouts: the one in the owner's own shot (0.17), the day after a match, the
 // summer, everything longer than any likely, a new save with nothing played, no team news and no match, and the page before FM has answered.
 internal static class Homes
 {

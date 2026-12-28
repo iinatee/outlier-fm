@@ -36,7 +36,7 @@ internal static class PressPage
     private sealed class Page
     {
         public VisualElement Panel, Host; public readonly List<VisualElement> Fm = new(); public ClubView View; public bool? Cup;
-        public float From, W, H, Top, K = 1, NextLook, DrawnAt; public float Up = float.NaN; public int Built = -1, Asked; public bool Shown, Framed, Told; public Wanted Want;
+        public float From, W, H, Top, K = 1, Small = 1, NextLook, DrawnAt; public float Up = float.NaN; public int Built = -1, Asked; public bool Shown, Framed, Told; public Wanted Want;
         public float Since, Wait = -1; public int Early, Again; public bool Old;                                 // Since: this reading's looking for the match; Wait: until then nothing is asked; Old: FM still gave the match before
     }
     private static Page _p; private static Reading _r; private static BreakFacts _kept;
@@ -97,22 +97,22 @@ internal static class PressPage
     private static bool? Which(Page p) => p.Panel.Q("CompNews", (string)null) != null ? false : p.Panel.Q("PlayerStats", (string)null) != null ? true : null;
 
     // In menu units, k of FM's to one (MatchDay.Measure). It begins a little under FM's bar, wherever FM lets its own begin
-    private static bool Measure(Page p, out float w, out float h, out float top, out float k)
+    private static bool Measure(Page p, out float w, out float h, out float top, out float k, out float small)
     {
-        top = 0; k = 1; if (!ClubStage.Size(p.Panel, out w, out h)) return false; var root = p.Panel.panel?.visualTree; if (root == null) return false;
+        top = 0; k = small = 1; if (!ClubStage.Size(p.Panel, out w, out h)) return false; var root = p.Panel.panel?.visualTree; if (root == null) return false;
         if (float.IsNaN(p.Up))
         {
             var bar = root.Q(Title, (string)null) ?? root.Q("BindingRoot_" + Title, (string)null); float up = MatchLift.Above(p.Panel, bar, out string why); bool late = Time.realtimeSinceStartup - p.From > 0.3f; if (float.IsNaN(up) && !late) return false;
             var head = bar?.Q("Header", (string)null)?.worldBound ?? default; float under = head.height is > 8 and < 120 ? head.yMax + 4 - p.Panel.worldBound.y : 0; p.Up = up > 0 ? -up : Math.Clamp(under, 0, h * 0.2f); Note($"{why}: ours begins {p.Up:0} from there");
         }
-        top = p.Up; float all = root.layout.height; if (all > 400 && Math.Abs(all / Units - 1) > 0.02f) k = Math.Clamp(all / Units, 0.5f, 3); h = (h - top) / k; w /= k; return true;
+        top = p.Up; float all = root.layout.height; if (all > 400 && Math.Abs(all / Units - 1) > 0.02f) k = Math.Clamp(all / Units, 0.5f, 3); h = (h - top) / k; w /= k; PageScale.Fit(w, h, PressPlan.LeastW, PressPlan.LeastH, out w, out h, out small); return true;
     }
 
     private static bool Mount(Page p, float now)
     {
-        if (!Measure(p, out float w, out float h, out float top, out float k)) { if (now - p.From > RoomBy) Leave("the page is not made as expected"); return false; }
+        if (!Measure(p, out float w, out float h, out float top, out float k, out float small)) { if (now - p.From > RoomBy) Leave("the page is not made as expected"); return false; }
         if (!PressPlan.Fits(w, h)) { if (now - p.From > 0.15f) Leave($"{w:0} x {h:0} is too little room"); return false; }
-        BlackBox.Made(Part); (p.W, p.H, p.Top, p.K) = (w, h, top, k);
+        BlackBox.Made(Part); (p.W, p.H, p.Top, p.K, p.Small) = (w, h, top, k, small); k *= small;
         p.Host = new VisualElement { name = "olr-match-news" }; var s = p.Host.style; s.position = Position.Absolute; s.left = 0; s.top = top; s.width = w * k; s.height = h * k; s.overflow = Overflow.Hidden; s.backgroundColor = KeyFindings.Hex(MatchGrid.Shade);
         p.View = new ClubView("olr-match-news-view", Part, what => Clicked(p, what)) { Zoom = k }; p.Host.Add(p.View.Root); ClubStage.Dress(p.Host);
         p.Panel.hierarchy.Add(p.Host);                                                                      // last: over FM's page
@@ -120,9 +120,9 @@ internal static class PressPage
     }
     private static bool Room(Page p)
     {
-        if (!Measure(p, out float w, out float h, out float top, out float k) || Math.Abs(w - p.W) <= 0.5f && Math.Abs(h - p.H) <= 0.5f && Math.Abs(top - p.Top) <= 0.5f && Math.Abs(k - p.K) < 0.002f) return true;
+        if (!Measure(p, out float w, out float h, out float top, out float k, out float small) || Math.Abs(w - p.W) <= 0.5f && Math.Abs(h - p.H) <= 0.5f && Math.Abs(top - p.Top) <= 0.5f && Math.Abs(k - p.K) < 0.002f && Math.Abs(small - p.Small) < 0.002f) return true;
         if (!PressPlan.Fits(w, h)) { Leave($"the page became {w:0} x {h:0}"); return false; }
-        (p.W, p.H, p.Top, p.K) = (w, h, top, k); p.View.Zoom = k; p.Built = -1; p.Framed = false; var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k; return true;
+        (p.W, p.H, p.Top, p.K, p.Small) = (w, h, top, k, small); k *= small; p.View.Zoom = k; p.Built = -1; p.Framed = false; var s = p.Host.style; s.top = top; s.width = w * k; s.height = h * k; return true;
     }
 
     // ---- what FM is asked -----------------------------------------------------------------------------------------------------------------------------------------
@@ -266,7 +266,7 @@ internal static class PressPage
         if (f.Next is { Opp: { Is: true, Ref: { } } opp } && opp.Name != r.NextOf) { r.NextOf = opp.Name; f.Then.Team = opp; f.Then.One = f.Then.Two = null; if (Fm.AsTyped(opp.Ref as Il2CppSystem.Object) is { } t) { r.A.Ask(t, "KitHome.BackgroundColour", v => f.Then.One = ClubAsk.Colour(v), false); r.A.Ask(t, "KitHome.ForegroundColour", v => f.Then.Two = ClubAsk.Colour(v), false); } }
     }
 
-    private static void Show(Page p, PressFacts f) { p.DrawnAt = Time.realtimeSinceStartup; f.Shut = _shut; p.View.Show(PressPlan.Build(f, p.W, p.H).Zoom(p.K)); }
+    private static void Show(Page p, PressFacts f) { p.DrawnAt = Time.realtimeSinceStartup; f.Shut = _shut; p.View.Show(PageScale.Shrink(PressPlan.Build(f, p.W, p.H), p.Small).Zoom(p.K)); }
 
     // What is there before FM has answered: the page as it last stood after this match, else its panels with the match in them
     private static void Frame(Page p)
@@ -290,7 +290,7 @@ internal static class PressPage
         bool early = Stands; if (early && p.Shown && p.Built < 0 && !p.View.Busy) { p.Built = 0; Show(p, _known); }      // another size, or results no longer to be pressed, with no reading to draw from
         if (some && !early && (r.Final || since > FirstAt) && p.Built != r.A.Version && !p.View.Busy && (p.Built < 0 || now - p.DrawnAt >= Pause)) { p.Built = r.A.Version; Whole(r); Show(p, r.F); }
         bool done = p.View.Pump(p.Shown ? 1.5 : 8);
-        if (done && !p.Shown && p.Built >= 0) { p.Shown = true; _faults = 0; Note($"shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K:0.00}, {p.View.Made} elements{(r is { Final: true } ? "" : " (still open: " + r?.A.Missing + ")")}"); }
+        if (done && !p.Shown && p.Built >= 0) { p.Shown = true; _faults = 0; Note($"shown {since * 1000:0} ms after FM's, {p.W:0} x {p.H:0} times {p.K * p.Small:0.00}, {p.View.Made} elements{(r is { Final: true } ? "" : " (still open: " + r?.A.Missing + ")")}"); }
         if (p.Shown && !p.Told && r is { Final: true } && !Stands && now - r.From > 2.5f) Tell(p, r);         // r is null between two readings
     }
 

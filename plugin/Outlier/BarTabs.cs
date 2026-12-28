@@ -6,13 +6,13 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // 0.17: the tabs of a page that holds all its parts itself, in the top bar beside the page's name, like other pages' tabs there
-// (Nathan 23 Dec 2026 17:20, of the Data Hub: "I think we make key findings, last match etc be in the header alongside data hub").
+// (owner 23 Dec 2026 17:20, of the Data Hub: "I think we make key findings, last match etc be in the header alongside data hub").
 // FM's own tabs in the bar each open a page: a press on one would build the whole Data Hub again. These only say which was pressed;
 // the page turns to that part as it did from its own row.
 //
 // They are there while their page is the open one: the page is up, and the bar shows the name its row has in the list. They have
 // the classes of FM's tabs, so all of their look is in the sheets.
-// Without the list (FM's own bars, 16:9) Can is false, and the page keeps its own row.
+// Without the list (FM's own bars) Can is false, and the page keeps its own row.
 internal static class BarTabs
 {
     private const string Lit = "navigation-secondary-text-portal-default-active-true", Unlit = "navigation-secondary-text-portal-default-active-false";

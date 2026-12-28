@@ -1,6 +1,6 @@
 namespace Outlier;
 
-// From the match page to Set Pieces, Penalties or Opposition Instructions (Nathan 24 Dec 2026 18:44 on 0.23.0: "Transitioning to set pieces, penalties and opposition is
+// From the match page to Set Pieces, Penalties or Opposition Instructions (owner 24 Dec 2026 18:44 on 0.23.0: "Transitioning to set pieces, penalties and opposition is
 // buggy. The live match panel holds for a bit."). FM has their buttons only once Tactics is open, so Tactics is opened first; that is nobody's to see. Causes in
 // 0.23.0: the match page went the moment FM made Tactics, a third of a second before anything of Outlier's stood in its place, and FM's own live pitch, which
 // lies in the match page and isn't a part of it, was forgotten and stood there alone; the button was looked for ten times a second only; all of our Tactics page

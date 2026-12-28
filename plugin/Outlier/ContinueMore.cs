@@ -6,7 +6,7 @@ using static Outlier.CompSitePlan;
 
 namespace Outlier;
 
-// For the build after 0.18 (Nathan 23 Dec 19:49 on the Continue pop-up: "Add a range of options"): six more looks beside Full and Strip,
+// For the build after 0.18 (owner 23 Dec 19:49 on the Continue pop-up: "Add a range of options"): six more looks beside Full and Strip,
 // each for another reading of a day. Side stands at the right edge and Bar along the bottom, with the page behind in view; Match is the next
 // match alone, Week the training week, News the papers, League the table and what it is played for. All say what ContinueFacts holds and
 // nothing more, so a change of look reads nothing again. The rules are ContinuePlan's: every part a tile of its own, none on another.

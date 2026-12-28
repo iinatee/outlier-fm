@@ -13,7 +13,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Data Hub > Formation Analysis (Nathan 13 Dec 22:48 "Expand on it - customise it with outlier";
+// Data Hub > Formation Analysis (owner 13 Dec 22:48 "Expand on it - customise it with outlier";
 // 23:08 "should be more than just chances per 90. More will be available, just not exposed. If not,
 // create it.").
 //
@@ -234,7 +234,7 @@ internal static class Formations
         return ms;
     }
 
-    // Which measure the bars show, per side (Nathan 23:12: richer, but shown cleanly, not crammed).
+    // Which measure the bars show, per side (owner 23:12: richer, but shown cleanly, not crammed).
     private static readonly Dictionary<bool, string> Shown = new();
 
     private static void Build(Side s)

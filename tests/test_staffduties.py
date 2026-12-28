@@ -30,7 +30,7 @@ def test_every_class_has_a_rule_and_every_rule_is_used():
 
 
 def test_a_row_has_room_for_its_words():
-    # half of the page on Nathan's screen (2,027), less the areas, FM's scroll bar, the gap, the outline
+    # half of the page on the owner's screen (2,027), less the areas, FM's scroll bar, the gap, the outline
     half = (2027 - sd.AREAS - sd.GAP - 14 - sd.GAP) / 2 - 2
     assert half - 3 * sd.SIDE - sd.ENDS >= 400
     assert 2 * 14 * 1.51 + 2 * 12 * 1.51 + 1 + 4 <= sd.ROW          # two lines each: "Decide which <club> Under 19s staff should undertake coaching courses"
@@ -46,7 +46,7 @@ def test_the_plugin_part_can_be_switched_off():
 
 
 def test_a_person_has_room_in_the_box():
-    # Nathan 25 Dec 22:25, on 0.35: "the outline is too tight": a name and a job under each other, FM's own outline in the box gone
+    # The owner 25 Dec 22:25, on 0.35: "the outline is too tight": a name and a job under each other, FM's own outline in the box gone
     assert sd.CONTROL >= 14 * 1.51 + 12 * 1.51 + 4 and sd.CONTROL + 2 * 12 <= sd.ROW
     assert re.search(r'\.olr-duty-list \.si-dropdown__selection-field[^{]*\{\s*border-width: 0;', read('skin', 'outlier', 'styles', 'tactics.uss')) and "'olr-duty-list'" in CODE
 
@@ -57,7 +57,7 @@ def test_a_change_that_finds_no_row_never_brings_fms_page():
 
 
 def test_both_tabs_have_one_width_at_the_left_and_one_foot():
-    # Nathan 26 Dec, on 0.36: "jumpy between windows"
+    # The owner 26 Dec, on 0.36: "jumpy between windows"
     plan = read('plugin', 'Outlier', 'StaffDutiesPlan.cs'); left, foot = re.search(r'Left = (\d+), Foot = (\d+)', plan).groups()
     assert float(left) == sd.AREAS and float(foot) == sd.FOOT and 'Foot.style.display' not in SHARP
 
@@ -81,7 +81,7 @@ def test_a_click_is_heard_in_every_frame():
 
 
 def test_the_room_above_is_inside_the_pages_own_ground():
-    # Nathan 26 Dec, on 0.37: "what's with the black line?": the page itself had been moved down, and the ground under it showed
+    # The owner 26 Dec, on 0.37: "what's with the black line?": the page itself had been moved down, and the ground under it showed
     assert 'margin_top=ABOVE' not in CODE and re.search(r'a\.name == "Card-frame".*"Header"\) a\.hierarchy\[i\]\.style\.marginTop = Above', SHARP)
 
 

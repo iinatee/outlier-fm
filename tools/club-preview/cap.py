@@ -1,6 +1,6 @@
 """Writes plugin/Outlier/art/cap.png: the sign for games in a manager's best eleven (ManagerDraw.Icons), a cap as internationals
 are awarded, white on nothing: crown in panels, button, small peak, tassel. 60 x 48 points, about twice what it fills on
-Nathan's screen (19 x 15.2 units at 1.52), so its half-size step is drawn there. python3 tools/club-preview/cap.py"""
+the owner's screen (19 x 15.2 units at 1.52), so its half-size step is drawn there. python3 tools/club-preview/cap.py"""
 import os
 from PIL import Image, ImageDraw
 W, H, S = 60, 48, 16

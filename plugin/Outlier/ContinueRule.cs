@@ -2,7 +2,7 @@ using System;
 
 namespace Outlier;
 
-// After 0.18 (Nathan 23 Dec 19:49: "It needs to handle the transition between FM and outlier screens seamlessly", "I want to return to the
+// After 0.18 (owner 23 Dec 19:49: "It needs to handle the transition between FM and outlier screens seamlessly", "I want to return to the
 // home page after returning from each continue"): what a press of Continue will do, and where to go once the game has stopped. The numbers
 // are those of FM.UI.ContinueFlowState (27.2.1), which FM's button says as continue.State. No Unity types here (Outlier.Tests).
 internal static class ContinueRule

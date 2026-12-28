@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Teams to try the opposition report with (also in Outlier.Tests): the one in Nathan's own shot, one FM says little of, one with everything
+// Teams to try the opposition report with (also in Outlier.Tests): the one in the owner's own shot, one FM says little of, one with everything
 // longer than any likely, one that is not the next opponent, and the page before FM has answered.
 internal static class Reports
 {

@@ -196,7 +196,7 @@ def rank_columns(ctx):
 # a selection column, every column is ranked 0 or dropped at 16:9 either way, and the name column is the only one with a
 # grow weight above 0, so it takes the spare (fmtable; tests/test_aspect169.py). {view: {column: (width, minimum)}}
 # A view can list one column id twice for different Information Display sizes (breakpoint masks): only the entries FM
-# builds at Large (Nathan's setting, flag 4) are changed.
+# builds at Large (the owner's setting, flag 4) are changed.
 WIDTHS_NAME = ("16:9: the Portal's league table and fixture list give their names the room the figures don't use; the "
                "Medical Centre's injuries show when each player is back")
 WIDTHS_169 = {
@@ -220,6 +220,15 @@ WIDTHS_169 = {
                                        'injury-severity': (99.0, 99.0), 'Injury-treatment': (85.0, 85.0),
                                        'injury-target-return-fixture': (138.0, 138.0),
                                        'injury-duration': (124.0, 124.0)},
+    # Player overview > Season Stats (0.47.0 in FM, 27 Dec 2026): "Champions ..." and "Premier Lea..." had 130 with the flag beside
+    # eleven columns. With this least width FM leaves the last ranked columns out: shots on target, then penalties
+    'PlayerSeasonStatsTileLargeOutfieldTableViewSettings': {'competition': (185.0, 185.0)},
+    'PlayerSeasonStatsTileLargeGoalkeeperTableViewSettings': {'competition': (185.0, 185.0)},
+    # Tactics: "Effectivene..." at 71 (the same run); the cells' gauge is as wide as before
+    # and the names: "Bruno Guima...", "M. Lewis-Ske..." at 165 with face, hover icon and menu in it (0.47.1). The appearances make room, and
+    # with them goes the bar for scrolling sideways, which came with a table a few units wider than its place
+    'TacticTeamSelectionTableViewOverviewSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (192.0, 192.0)},
+    'TacticTeamSelectionTableViewPossessionSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (192.0, 192.0)},
 }
 
 

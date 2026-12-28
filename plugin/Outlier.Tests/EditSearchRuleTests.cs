@@ -163,7 +163,7 @@ public class EditSearchRuleTests
     private const ulong St = 1UL << 22, Gk = 1UL << 0, Dc = 1UL << 3;
 
     [Fact]
-    public void After_clear_all_the_panel_forgets_what_was_picked()          // Nathan 23 Dec 2026, on 0.15: "the previously picked positions return"
+    public void After_clear_all_the_panel_forgets_what_was_picked()          // The owner 23 Dec 2026, on 0.15: "the previously picked positions return"
     {
         var m = new Memory();
         ulong rule = 0, panel = 0;

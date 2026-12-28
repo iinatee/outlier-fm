@@ -7,7 +7,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.0 (Nathan 21 Dec 21:48: "I also want the ability to customise these in game. The key should also be more present."):
+// 0.10.0 (owner 21 Dec 21:48: "I also want the ability to customise these in game. The key should also be more present."):
 // the colour key beside the Data Hub's tabs (0.10.3) and the panel its Colours button opens: for the percentiles and for the
 // attributes, each a preset for the whole scale, a swatch for any one step, and back to the preset. The choices are kept in
 // outlier.cfg ([Colours] Attributes, Percentiles).
@@ -232,7 +232,7 @@ internal static class ScaleUi
     }
 
     // ---- the key beside the Data Hub's tabs ------------------------------------------------------------------------
-    // 0.10.3 (Nathan 21 Dec 22:19: "The key does not belong on the top like that"; 22:20: "I only wanted the key shown in data
+    // 0.10.3 (owner 21 Dec 22:19: "The key does not belong on the top like that"; 22:20: "I only wanted the key shown in data
     // hub settings - where it's relevant"): the header's strip on every screen is gone. The percentiles' scale and the Colours button
     // stand at the end of the Data Hub's row of tabs, on the pages that judge figures by them, in one place for all of them
     // (the keys Key Findings, the squad table and opened tiles each had are gone too).

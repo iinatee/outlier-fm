@@ -12,7 +12,7 @@ namespace Outlier;
 //
 // Figures: our league's are those Outlier reads after a load for every percentile (League); another league's are read whole
 // when it is ticked (OtherLeagues, about 2 ms a frame), and again by themselves when ours are read anew. Every percentile is
-// against the player's own league and position (Nathan 22 Dec). Then a few facts a player: name, age, club, value, wage,
+// against the player's own league and position (owner 22 Dec). Then a few facts a player: name, age, club, value, wage,
 // contract, scouts' grade, on a shortlist or not: the ones FM's own pages show of any player, by the same paths. They are
 // asked for in quiet moments (Idle, Calm), those on screen first.
 //

@@ -16,7 +16,7 @@ namespace Outlier;
 //    the other's (as the match page does, MatchShape.Swapping; that ran in FM on 25 Dec 2026), or, where that leads nowhere or the place is
 //    empty, his place is chosen in the list his row has in the column "Pkd". Nothing is written into FM's tactic from here.
 //  * After each change FM is asked who stands where. Only what it says then counts as done.
-//  * 0.37 (Nathan 26 Dec 2026, on 0.36: "Comes up but takes AGES. Needs to be near instant. No change pop up appears?"; 3.0 and 2.2 s in his log): all
+//  * 0.37 (owner 26 Dec 2026, on 0.36: "Comes up but takes AGES. Needs to be near instant. No change pop up appears?"; 3.0 and 2.2 s in his log): all
 //    this is read as FM's team selection before a match opens (Ahead), and only who stands where again once its box does. An empty place on the bench is a player
 //    to FM who never answers, and every wait ran to its end over him: what is needed is what is waited for now. And FM's table was looked for by a column
 //    it has only with one phase on the pitch ("picked-position"; "Combined" calls it "overview-position"), so nothing could be pressed: it is known by its class.

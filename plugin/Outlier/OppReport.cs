@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// For the build after 0.11 (Nathan 23 Dec 03:22, on 0.11: "Opposition report could be cleaner"; 03:44 "Build it as drawn": Fm Skin/
+// For the build after 0.11 (owner 23 Dec 03:22, on 0.11: "Opposition report could be cleaner"; 03:44 "Build it as drawn": Fm Skin/
 // screens/opposition/v5-report-cleaner.png): a team report's Overview as one page of Outlier's, the club overview's look. ReportPlan says
 // what goes where, ClubView draws it; here is what FM is asked and when, and FM's page behind it.
 //
@@ -54,7 +54,7 @@ internal static class OppReport
     private static readonly Dictionary<string, Reading> Seen = new(StringComparer.Ordinal);
     private static readonly List<string> Order = new();
     private static TypedValue _team, _ours;
-    private static float _w, _h, _since, _look, _drawnAt, _goneAt = -1f, _shirtFrom;
+    private static float _w, _h, _k = 1, _since, _look, _drawnAt, _goneAt = -1f, _shirtFrom;
     private static int _built = -1, _faults, _notes, _pages;
     private static bool _broken, _shown, _oursAsked, _shirtSeen, _switched;
 
@@ -175,7 +175,7 @@ internal static class OppReport
             if (type.Contains("Switch") || type.Contains("MultiGrid")) break;
             if (e.name == "unity-content-viewport") view = e;
         }
-        if (view == null || !ClubStage.Size(view, out float w, out float h))
+        if (view == null || !ClubStage.Room(view, ReportPlan.MinW, ReportPlan.MinH, out float w, out float h, out float k))
         {
             if (now - _since > RoomBy) Leave("FM's page is not made as expected: its tiles shown");
             return false;
@@ -187,13 +187,13 @@ internal static class OppReport
             return false;
         }
         BlackBox.Made("oppreport");
-        _grid = grid; _view = view; _w = w; _h = h;
+        _grid = grid; _view = view; _w = w; _h = h; _k = k;
         _host = new VisualElement { name = "olr-opp-report" };
         var s = _host.style;
-        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w; s.height = h;
+        s.position = Position.Absolute; s.left = 0; s.top = 0; s.width = w * k; s.height = h * k;
         s.overflow = Overflow.Hidden;
         s.backgroundColor = Hex(Olr.Deep);
-        _page = new ClubView("olr-opp-report-view", Part, Clicked);
+        _page = new ClubView("olr-opp-report-view", Part, Clicked) { Small = k };
         _host.Add(_page.Root); ThemeUi.Page(_host);
         ClubStage.Into(view, _host);
         ShowTiles(false);
@@ -203,10 +203,10 @@ internal static class OppReport
     // False: the page was left to FM
     private static bool Room(float now)
     {
-        if (!ClubStage.Size(_view, out float w, out float h) || Math.Abs(w - _w) <= 0.5f && Math.Abs(h - _h) <= 0.5f) return true;
+        if (!ClubStage.Room(_view, ReportPlan.MinW, ReportPlan.MinH, out float w, out float h, out float k) || Math.Abs(w - _w) <= 0.5f && Math.Abs(h - _h) <= 0.5f && Math.Abs(k - _k) <= 0.002f) return true;
         if (!ReportPlan.Fits(w, h)) { Leave($"the page became {w:0} x {h:0}: FM's tiles shown"); return false; }
-        _w = w; _h = h;
-        _host.style.width = w; _host.style.height = h;
+        _w = w; _h = h; _k = k; _page.Small = k;
+        _host.style.width = w * k; _host.style.height = h * k;
         _built = -1;
         return true;
     }

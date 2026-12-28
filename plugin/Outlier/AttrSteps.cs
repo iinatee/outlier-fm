@@ -6,7 +6,7 @@ namespace Outlier;
 
 // Which class of an attribute's step an element has (AttrInk). FM remembers the classes it gave an element and gives none a second time.
 // So a class of ours is only taken off where another one goes on, and after FM's call the right one is put on if FM left it out.
-// 0.33.0 (Nathan 25 Dec 2026 18:32: "Some attribute colours seem broken"): every class was taken off first, once a limit had been moved
+// 0.33.0 (owner 25 Dec 2026 18:32: "Some attribute colours seem broken"): every class was taken off first, once a limit had been moved
 // or reset; FM then filled some figures in twice (key and preferable attributes, the feet) and they stayed without a colour.
 internal static class AttrSteps
 {

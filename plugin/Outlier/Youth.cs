@@ -12,7 +12,7 @@ using static Outlier.KeyFindings;
 namespace Outlier;
 
 // Squad > Youth Setup > Overview (0.7.85, from the 0.7.82 and 0.7.84 runs: First Team Candidates held one player and
-// about 510 of the panel's 573 units stood empty). FM's list is the staff's recommendations, short at most clubs; Nathan
+// about 510 of the panel's 573 units stood empty). FM's list is the staff's recommendations, short at most clubs; the owner
 // (14 Dec 15:22): sparse screens still need fixing, with layouts that work full or sparse. Under a short list the room
 // left now shows the club's youth teams this season in a box (the match-up's KEY PLAYERS look): a chip per team (its
 // players, average age and the average rating of those who have played), then its players ranked on average rating
@@ -961,7 +961,7 @@ internal static class Youth
         var st = b.style;
         st.display = DisplayStyle.None;
         st.flexShrink = 0; st.marginTop = Gap;
-        // Nathan 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
+        // The owner 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
         Border(b, YouthRank.Border, Hex(Olr.Rule));
         Radius(b, 6);
         st.backgroundColor = Hex(Olr.Well);

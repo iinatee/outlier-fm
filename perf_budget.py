@@ -1,6 +1,6 @@
 """Outlier's performance budget: checks that keep the skin light on FM's UI.
 
-Nathan's rule for Outlier is that it must never make FM cumbersome. Most of what makes a UI Toolkit skin slow is
+The owner's rule for Outlier is that it must never make FM cumbersome. Most of what makes a UI Toolkit skin slow is
 measurable before FM ever starts, so this script checks it on every push (tests/test_perf_budget.py) and can be run by
 hand:
 
@@ -37,7 +37,7 @@ BUDGET = {
                                       # contract and transfer talks as one sheet: 10.5 KB; 0.10.14, the same pages put
                                       # right after their first look in game (loan rows, promises, notes): 259.1 KB;
                                       # the start menu and its six new-game screens as one sheet: 274.7 KB; 0.10.17, room
-                                      # for the screens Nathan asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 39 KB of
+                                      # for the screens the owner asked for on 22 Dec, read once at start like the rest: 290 KB; after 0.30, 39 KB of
                                       # colour themes in one sheet, which only the root element is ever checked against; after 0.32: 322 KB,
                                       # the seven colour sets, five accents, pitch and background choices: the root's classes too; after 0.34: 334 KB,
                                       # the positions' colours in each theme, 15 variables more in classes only the root has, one of them at a time)
@@ -54,7 +54,7 @@ BUDGET = {
                                       # id only those screens have, the rest in FM's tile and button classes: 0.05% more
                                       # rule checks over the 60 largest in-game dumps, tools/style-cost; 0.10.17: the
                                       # root-only classes are counted on their own below, which leaves 1360 of these; 0.11.0: 1496, its
-                                      # last 100 cost 0.10% more rule checks (tools/style-cost). After it, room for Nathan's list of
+                                      # last 100 cost 0.10% more rule checks (tools/style-cost). After it, room for the owner's list of
                                       # 23 Dec 03:22: 100 more, none of FM's own classes last, 0.5% more rule checks at most. After 0.32: 1640,
                                       # condition, sharpness and position marks in the chosen colours, each by a class only those marks have;
                                       # after 0.37: one more, on one element of the settings during a match, which has no shade behind it;
@@ -83,6 +83,10 @@ BUDGET = {
                                       # 0.33: 383, of which 96 are the boxes of FM's Preferences, made only while that window is open)
 }
 
+# What the 16:9 skin may have beyond that: the page list as a strip of icons that opens (skin/variants/16x9/styles/navigation.add.uss, 27 Dec 2026), all
+# of it by classes and ids that only the list and the top bar have
+MORE_169 = {'sheet_bytes_total': 1_400, 'selectors_total': 19}
+
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 
@@ -108,9 +112,9 @@ REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,
             'PassMaps_BlockPhone': 460, 'TacticalTweakDropdownRow': 36, 'StaffAllMembersPhoneTableBlock': 22,
             'PassMaps_ComparisonBlockPhone': 120,          # the 28 instructions the match pages read (matchset.py), four made in a frame
-            'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (Nathan 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
+            'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (owner 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
-            'AllPreferencesBlock': 67,        # every section of FM's Preferences one under the other (Nathan 26 Dec 2026: "All preferences should come back, but cleaner"): eight headings and two columns under each, made only when that page is opened
+            'AllPreferencesBlock': 67,        # every section of FM's Preferences one under the other (owner 26 Dec 2026: "All preferences should come back, but cleaner"): eight headings and two columns under each, made only when that page is opened
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
@@ -192,8 +196,8 @@ def measure_skin(skin):
     return m
 
 
-def check_skin(skin):
-    b, m, fails = BUDGET, measure_skin(skin), []
+def check_skin(skin, more=None):
+    b, m, fails = {k: v + (more or {}).get(k, 0) for k, v in BUDGET.items()}, measure_skin(skin), []
     total = sum(m['sheets'].values())
     if total > b['sheet_bytes_total']: fails.append(f'style sheets total {total} bytes, budget {b["sheet_bytes_total"]}')
     for k, v in m['sheets'].items():
