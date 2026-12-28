@@ -105,8 +105,14 @@ public class OfferFiguresTests
     [InlineData(33500, "£33.5K")]
     [InlineData(125000, "£125K")]
     [InlineData(1200000, "£1.2M")]
-    [InlineData(999600, "£1M")]
+    [InlineData(999600, "£999K")]
+    [InlineData(999999.9999999, "£1M")]
+    [InlineData(8.4 * 1e6, "£8.4M")] [InlineData(8399999.9999999, "£8.4M")]
+    [InlineData(28190000, "£28.1M")]
+    [InlineData(99960000, "£99.9M")]
     [InlineData(138000000, "£138M")]
+    [InlineData(151599410, "£151M")]
+    [InlineData(0, "£0")] [InlineData(-1290000, "-£1.2M")] [InlineData(double.NaN, "-")]
     public void Short_writes_amounts_as_FM_does(double v, string text) => Assert.Equal(text, OfferFigures.Short(v, "£"));
 
     [Fact]
@@ -200,7 +206,7 @@ public class OfferFiguresTests
     // The owner's offer of 28 Dec 2026 on 0.47.2: £1.7M once 20 league games are played read "£34M in all, for 20 games"
     [Theory]
     [InlineData("Per League Appearance", "10 games", "£1K", "£10K")]
-    [InlineData("Per League Appearance", "25 Appearances", "£850", "£21.3K")]
+    [InlineData("Per League Appearance", "25 Appearances", "£850", "£21.2K")]
     [InlineData("<b>Per League Appearance</b>", "10 games", "£1K", "£10K")]
     [InlineData("Per League Appearance", "1 games", "£1K", "")]
     [InlineData("Per League Appearance", "Next season", "£1K", "")]
@@ -265,5 +271,29 @@ public class OfferFiguresTests
     {
         Assert.True(OfferFigures.Money(fm, out double v, out _));
         Assert.Equal(shown, OfferFigures.Exact(v, OfferFigures.Sign(fm)));
+    }
+
+    // FM's own texts beside the bare figure, from its pages and the logs: it cuts, and never rounds
+    [Theory]
+    [InlineData(151599410, "£151M")]
+    [InlineData(56986440, "£56.98M")]
+    [InlineData(1803967, "£1.8M")]
+    [InlineData(805833, "£805K")]
+    [InlineData(17250, "£17.25K")]
+    [InlineData(99999.9999999, "£100K")]
+    [InlineData(-90400000, "-£90.4M")]
+    public void An_amount_is_cut_as_FM_cuts_it(double v, string text) => Assert.Equal(text, OfferFigures.Exact(v, "£"));
+
+    // FM's text, read and written again, is the same text: none of its hundredths is lost on the way
+    [Fact]
+    public void FMs_own_amounts_come_back_unchanged()
+    {
+        for (int i = 100; i < 10000; i++)
+            foreach (char of in "KM")
+            {
+                string fm = "£" + (i / 100m).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + of;
+                Assert.True(OfferFigures.Money(fm, out double v, out _));
+                Assert.Equal(fm, OfferFigures.Exact(v, "£"));
+            }
     }
 }

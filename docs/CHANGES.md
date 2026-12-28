@@ -15,6 +15,14 @@ Owner on 0.48.2, with Long Throws and Pace both under Conditions (2) and Attribu
 - Add Condition goes by the whole search: an attribute added there counts as added and has its tick.
 - Log: "editsearch: conditions: 2 of FM's 3 (...) stand under Attributes, which has 2, told by FM's numbers".
 - Off: `[Views] EditSearch = false` (the whole page as FM fills it). Way back: this commit alone. Files: `EditSearchOwn.cs`, `EditSearchRule.cs` (`Own`, `Counted`, `Passed`). Tests: `EditSearchRuleTests.cs`.
+## 28 Dec 2026: Recruitment and contract pages: amounts read as in FM, and "Not for sale" is said (NOT YET SEEN IN GAME)
+
+Two points of the playtest of 0.48.2 (`runs/2026-12-28-playtest`).
+
+- The transfer budget was £152M on Transfers, Targets and Scouting, and £151M on Home and in FM's Finances. It is £151,599,410: FM cuts an amount and never rounds it, and Outlier rounded. `OfferFigures.Short` and `Exact` now cut (`MoneyRule`), so every amount on these pages, the page list's tooltips and the negotiation pages does.
+- What is about the club's own money (`RecruitRule.Money`: budgets, wages left, what is left after a deal, the budget in Quality and Price) has FM's two places as well: £9.17M, not £9.2M. Values and wages in the lists keep one place, cut. `BudgetRule` writes every amount as FM does, so £110K and £22.5K more are £132K, as FM will say it.
+- Transfer Offers, one offer: the right half has 24 more, for "£56.98M now" beside "£60.11M after".
+- Targets, Deal Assessment: Price said "Value not known" of a player whom the list beside it called "Not for Sale". It says FM's own word now, "Not for sale", and so does Transfer Offers.
 
 ## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (NOT YET SEEN IN GAME)
 

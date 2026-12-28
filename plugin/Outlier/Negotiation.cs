@@ -1305,7 +1305,7 @@ internal static class Negotiation
         if (_kind == Kind.Transfer)
         {
             var price = DealRule.Price(Amount(_fee), Amount(_total), lo, hi, OfferFigures.Sign(_fee), selling);
-            if (_buying && OfferFigures.Money(_budget, out double left, out _)) price.Tip.Add(("Your transfer budget", OfferFigures.Short(left, OfferFigures.Sign(_budget))));
+            if (_buying && OfferFigures.Money(_budget, out double left, out _)) price.Tip.Add(("Your transfer budget", OfferFigures.Exact(left, OfferFigures.Sign(_budget))));
             Facts.Add(price);
             Facts.Add(quality);
             Facts.Add(DealRule.Ability(w.Stars, mates.Select(x => x.Pay?.Stars ?? default).ToList(), selling));
