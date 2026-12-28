@@ -8,6 +8,7 @@ The owner asked for every press conference, not just the first at a club, to loo
 
 - **What it covers:** `PressConferenceDynamicCard`, `PressConferenceSingleQuestionDynamicCard` and `PressConferenceCard`. FM's box for a comment of one's own (`PressConferenceAdditionalComments`) and the invitation stay FM's.
 - **The page** (`PressRoomPlan.cs`): the question, who asks it and the answers in the middle, drawn as in the interview (`MatchGrid.Asked`); the journalists there with their body language, and the answers given so far, at the right; the manager. At 21:9 also the league table, the next matches and the last ones. "Additional actions" holds what FM has beside the answers.
+- The journalist who asks has the row in the highlight's colour, with a white mood: red on the Rose highlight couldn't be read.
 - **How it works** (`MatchDayRoom.cs`): FM runs a press conference and an interview on the same session, so it is read, pressed and followed by the same code (`MatchDay`, `Page.Room`). Answers are pressed on FM's own buttons, which stay under the page out of sight.
 - **The bar on top** stays FM's, with its way out. Its second row, the mood and the count of questions are hidden, because the page has them; the club's name stands before the title. All of it is put back when the page goes.
 - **If something is missing** (FM's part not found, no question to read, a press that does nothing) FM's own page is shown and the log says why.

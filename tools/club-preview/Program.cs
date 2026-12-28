@@ -17,6 +17,7 @@ CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureIn
 string to = args[0], pics = args.Length > 1 && args[1] != "" ? args[1] : null;
 Directory.CreateDirectory(to);
 Theme.LearnOwn(); Theme.Club(0xF8D000); Theme.Choose(Environment.GetEnvironmentVariable("OLR_THEME") ?? "outlier");     // OLR_THEME: a theme's key (Theme.All)
+if (Environment.GetEnvironmentVariable("OLR_HIGHLIGHT") is { } own) Theme.Highlight(own);                                          // OLR_HIGHLIGHT: "rose" and the rest (Theme.Accents)
 // OLR_ROOM: "1680,860": the pages that are drawn smaller where there is less room (PageScale), in that room, and nothing else
 bool whole = Environment.GetEnvironmentVariable("OLR_WHOLE") != null;                 // the same pages before they are made smaller, to compare
 var room = Environment.GetEnvironmentVariable("OLR_ROOM")?.Split(',').Select(float.Parse).ToArray();

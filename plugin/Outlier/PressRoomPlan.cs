@@ -45,7 +45,7 @@ internal sealed class RoomFacts
 }
 internal static partial class MatchGrid
 {
-    private static readonly string[] Yes = { "Positive", "Agree", "Praise", "Confident" }, No = { "Negative", "Disagree", "Criticise", "Aggressive" };
+    private static readonly string[] Yes = { "Positive", "Agree", "Praise", "Confident", "Accept", "Very Interested", "Interested" }, No = { "Negative", "Disagree", "Criticise", "Aggressive", "Threaten" };
     private static uint PressTone(string s) => Yes.Contains(s) ? Olr.Good : No.Contains(s) ? Olr.Bad : Olr.Mute;
 
     internal static Bx PressRoom(RoomFacts r, float w, float h, bool still = false)
@@ -86,7 +86,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < r.Writers.Count; i++)
         {
             var q = r.Writers[i]; var k = into.Add(new Bx { Y = from + i * rh, W = w, H = rh, Fill = Olr.Picked, FillA = q.Asks ? 1 : 0 }); float mid = rh / 2, d = Math.Min(34, rh - 6); if (i > 0) Hr(k, 12, 0, w - 24); if (q.Asks) k.Add(new Bx { W = 3, H = rh, Fill = Olr.Accent });
-            Portrait(k, 14, mid, d, q.P); ReportPlan.Fit(k, 58, mid - 10.2f, pw - 66, q.P.Name, 14.5f, q.Asks ? White : Ink); ReportPlan.Fit(k, pw, mid - 9.5f, w - pw - 190, q.Paper, Body, Soft); Mooded(k, "w" + i, w - 12 - 170, mid, q.Mood, DayRule.Tone(q.Mood, q.Level, false), true, 170, 13);
+            Portrait(k, 14, mid, d, q.P); ReportPlan.Fit(k, 58, mid - 10.2f, pw - 66, q.P.Name, 14.5f, q.Asks ? White : Ink); ReportPlan.Fit(k, pw, mid - 9.5f, w - pw - 190, q.Paper, Body, q.Asks ? Ink : Soft); Mooded(k, "w" + i, w - 12 - 170, mid, q.Mood, DayRule.Tone(q.Mood, q.Level, false), true, 170, 13, lit: q.Asks);
         }
     }
     private static void Answers(Bx page, RoomFacts r, float x, float y, float a, float b)

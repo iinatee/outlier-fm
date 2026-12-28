@@ -217,7 +217,8 @@ internal static partial class MatchGrid
     // size would have the whole list made again (ClubView's Sign), so one line and two have a size each, and what doesn't fit on one goes on two (high: the room for them;
     // 0.45.1: "Appeared more confi...")
     private const float TwoZ = 10.5f;
-    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room, float z = 12.5f, float high = 0)
+    // lit: on a row in the highlight's colour, which can be red or green itself (Rose): white, the face says which
+    private static void Mooded(Bx b, string id, float x, float mid, string said, int tone, bool right, float room, float z = 12.5f, float high = 0, bool lit = false)
     {
         said = Unmoved.Contains(said ?? "") ? "" : said; bool mark = said != "" && tone != 0, face = mark, two = false; float Pad() => face ? 30 : mark ? 16 : 0; string over = "", under = ""; float wide = Room(said, z), pz = TwoZ;
         if (wide + Pad() > room)
@@ -226,8 +227,8 @@ internal static partial class MatchGrid
             if (two) { (over, under) = Halves(said); float Two() => Math.Max(Wide(over, pz), Wide(under, pz)); face = mark; if (Two() + Pad() > room) face = false; while (pz > 8 && Two() + Pad() > room) pz -= 0.5f; wide = Two(); }
             else while (z > 10 && wide + Pad() > room) wide = Room(said, z -= 0.5f);
         }
-        uint c = tone > 0 ? Good : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, wide + Pad()), left = right ? x + room - w : x, h = two ? Math.Min(27, high - 1) : 20, step = Math.Min(12.4f, h / 2 - 0.6f), tx = right ? x : left + (face ? 23 : mark ? 8 : 0), tw = right ? room - (mark ? 8 : 0) : w - (face ? 23 : mark ? 8 : 0) + 2;
-        b.Add(new Bx { X = left, Y = mid - h / 2, W = w, H = h, Round = 10, Fill = c, FillA = mark ? 0.14f : 0, Live = id + "g" });
+        uint c = lit ? White : tone > 0 ? Good : tone == -1 ? Olr.BadText : tone < 0 ? Uneasy : Grey; float w = Math.Min(room, wide + Pad()), left = right ? x + room - w : x, h = two ? Math.Min(27, high - 1) : 20, step = Math.Min(12.4f, h / 2 - 0.6f), tx = right ? x : left + (face ? 23 : mark ? 8 : 0), tw = right ? room - (mark ? 8 : 0) : w - (face ? 23 : mark ? 8 : 0) + 2;
+        b.Add(new Bx { X = left, Y = mid - h / 2, W = w, H = h, Round = 10, Fill = c, FillA = mark ? lit ? 0.2f : 0.14f : 0, Live = id + "g" });
         b.Add(new Bx { X = left + 7, Y = mid - 6.5f, W = face ? 13 : 0, H = 13, Live = id + "f", Sig = face ? $"{tone}" : "", Draw = !face ? _ => { } : p => { p.Ring(6.5f, 6.5f, 5.6f, c, 1, 1.3f); p.Disc(4.6f, 5.2f, 0.9f, c, 1); p.Disc(8.4f, 5.2f, 0.9f, c, 1); p.Path(tone > 0 ? new[] { 3.9f, 7.8f, 5.1f, 9.1f, 6.5f, 9.5f, 7.9f, 9.1f, 9.1f, 7.8f } : new[] { 3.9f, 9.6f, 5.1f, 8.4f, 6.5f, 8, 7.9f, 8.4f, 9.1f, 9.6f }, c, 1, 1.3f); } });
         void Line(string part, string s, float at, float size) => T(b, tx, at - size * 0.7f, tw, s, size, c, false, (sbyte)(right ? 1 : -1)).Live = id + part;
         Line("t", two ? "" : said, mid, z); if (high > 0) { Line("u", over, mid - step / 2, pz); Line("v", under, mid + step / 2, pz); }
