@@ -13,15 +13,16 @@ internal static class EditSearchRule
     // Its list on a PC has some 350 conditions and those groups name 195 of them (his log of 0.16): 153 stood under "Other", and 122
     // under "Stats". So five more, and each that was still left over (59 in his log of 0.17) where one would look for it. The words are
     // English ones: in another language what they would hold stays where FM has it, or under "Other"
-    internal const string Contract = "Contract", Clauses = "Clauses and bonuses", Keepers = "Goalkeeping", Per90 = "Stats per 90", Attributes = "Attributes", Rest = "Other";
-    private static readonly string[] Heads = { "Overview", "Personal", Contract, Clauses, "Performance", "Career", "Stats", Keepers, Per90, Attributes, Rest };
+    internal const string Contract = "Contract", Clauses = "Clauses and bonuses", Keepers = "Goalkeeping", Per90 = "Stats per 90", Attributes = "Attributes", Rest = "Other", General = "General", Coaching = "Coaching";
+    private static readonly string[] Heads = { "Overview", "Personal", Contract, Clauses, "Performance", "Career", "Stats", Keepers, Per90, Coaching, Attributes, Rest };
     private static readonly string[] OfClauses = { "clause", "bonus", "extension", "percentage", "compensation", "relegation", "promotion", " fee" },
         OfContract = { "wage", "salary", "contract", "loan from", "part time", "release", "agent and", "player rights" },
+        OfCoaching = { "coaching", "qualification", "formation", "playing style", "mentality", "pressing", "marking", "tactic", "training" },      // staff, when FM's headings can't be read
         OfKeepers = { "saves", "saved", "save ratio", "conceded", "shutout", "clean sheet", "prevented", "penalties faced" };
     private static readonly Dictionary<string, string> Home = new[]
     {
-        ("Overview", "Current Ability|Potential Ability|Current Reputation|Home Reputation|World Reputation|Position|Morale|Player Style|Strongest Area of Game|Weakest Area of Game|Scouted|Knowledge|Days since scout reports created|Transfer Options|Is newgen"),
-        ("Personal", "Based|Date Of Birth|Home-Grown Status|Work Permit Chance|Work Permit Required|WP Pts"),
+        ("Overview", "Job|Preferred Job|Employed|Club|On Shortlist|Current Ability|Potential Ability|Current Reputation|Home Reputation|World Reputation|Position|Morale|Player Style|Strongest Area of Game|Weakest Area of Game|Scouted|Knowledge|Days since scout reports created|Transfer Options|Is newgen"),
+        ("Personal", "Age|Nationality|Gender|Personality|Media Handling Style|Languages Spoken|Based|Date Of Birth|Home-Grown Status|Work Permit Chance|Work Permit Required|WP Pts"),
         ("Performance", "Last 5 First-Team Games|Last 5 Games"),
         ("Career", "Division|Drafted Club|Last Club|International Caps|Starting Appearances|Youth Apps|Youth Goals|Cup Competitions Played In"),
         ("Stats", "Fouls Against|Fouls Made|Team Goals"),
@@ -33,23 +34,28 @@ internal static class EditSearchRule
 
     // Every condition of FM's list once, each in the first group that names it; one that no group has stands under "Other", so none is lost
     // under: the heading each has in FM's list, said beside the name where two have the same. ticks: the attributes to tick at the top
-    // of the page, by FM's own names for them
-    internal static List<Block> Sort(IReadOnlyList<string> list, IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string> under = null, IReadOnlyCollection<string> ticks = null)
+    // of the page, by FM's own names for them.
+    // tops: the heading at the top of each. FM's groups are those of its search for players and say little or nothing of the conditions
+    // for staff: those stand in groups by FM's headings, as in its own menu, and what has no heading there under "General"
+    internal static List<Block> Sort(IReadOnlyList<string> list, IReadOnlyList<IReadOnlyList<string>> groups, IReadOnlyList<string> under = null, IReadOnlyCollection<string> ticks = null, IReadOnlyList<string> tops = null)
     {
+        bool own = tops != null && !Covers(list, groups) && tops.Count(t => !string.IsNullOrWhiteSpace(t)) * 2 >= list.Count;
+        var order = own ? tops.Where(t => !string.IsNullOrWhiteSpace(t)).Prepend(General).Distinct().ToArray() : Heads;
         var of = new Dictionary<string, string>(); var seen = new Dictionary<string, int>();
         for (int g = Math.Min(groups.Count, Groups.Length) - 1; g >= 0; g--) foreach (string s in groups[g] ?? Array.Empty<string>()) of[s] = Groups[g];
         foreach (string s in list) if (!string.IsNullOrWhiteSpace(s)) seen[s] = seen.GetValueOrDefault(s) + 1;
-        var blocks = Heads.ToDictionary(h => h, h => new Block { Head = h });
+        var blocks = order.ToDictionary(h => h, h => new Block { Head = h });
         for (int i = 0; i < list.Count; i++)
         {
             string name = list[i];
             if (string.IsNullOrWhiteSpace(name)) continue;
             string head = under != null && i < under.Count ? under[i] : "";
             bool twice = !string.IsNullOrWhiteSpace(head) && seen[name] > 1;
-            blocks[Place(name, of.GetValueOrDefault(name), ticks)].Items.Add(new Item { Name = twice ? $"{name} ({head})" : name, Of = name, At = i });
+            string at = own ? string.IsNullOrWhiteSpace(tops[i]) ? General : tops[i] : Place(name, of.GetValueOrDefault(name), ticks);
+            blocks[at].Items.Add(new Item { Name = twice ? $"{name} ({head})" : name, Of = name, At = i });
         }
         foreach (var b in blocks.Values) b.Items = b.Items.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
-        return Heads.Select(h => blocks[h]).Where(b => b.Items.Count > 0).ToList();
+        return order.Select(h => blocks[h]).Where(b => b.Items.Count > 0).ToList();
     }
 
     private static string Place(string name, string fm, IReadOnlyCollection<string> ticks)
@@ -63,17 +69,20 @@ internal static class EditSearchRule
             if (OfClauses.Any(Has)) return Clauses;
             if (OfContract.Any(Has)) return Contract;
         }
-        return fm ?? Home.GetValueOrDefault(name) ?? (Has("opinion") ? "Overview" : Rest);
+        return fm ?? Home.GetValueOrDefault(name) ?? (Has("opinion") ? "Overview" : OfCoaching.Any(Has) ? Coaching : Rest);
     }
 
-    // Worth showing in place of FM's own list: nine of ten have a name, and FM's groups name a good part of them. The rest are reached by
-    // a line that opens FM's own list, so none is lost
-    internal static bool Good(IReadOnlyList<string> list, IReadOnlyList<IReadOnlyList<string>> groups)
+    // FM's groups sort this list: two of them name some of it, and all of them together half of it
+    internal static bool Covers(IReadOnlyList<string> list, IReadOnlyList<IReadOnlyList<string>> groups)
     {
         var lists = groups.Where(g => g != null).Select(g => new HashSet<string>(g)).ToList();
-        int named = list.Count(s => !string.IsNullOrWhiteSpace(s));
-        return list.Count > 0 && named * 10 >= list.Count * 9 && lists.Count(l => list.Any(l.Contains)) >= 2 && list.Count(s => lists.Any(l => l.Contains(s))) * 2 >= named;
+        return lists.Count(l => list.Any(l.Contains)) >= 2 && list.Count(s => lists.Any(l => l.Contains(s))) * 2 >= list.Count(s => !string.IsNullOrWhiteSpace(s));
     }
+
+    // Worth showing in place of FM's own list: nine of ten have a name, or half of them when FM was asked for the others three times. The
+    // rest are reached by a line that opens FM's own list, so none is lost. How they are sorted is no reason to leave them out: until
+    // 0.47.2 it was, and staff had no panel
+    internal static bool Enough(IReadOnlyList<string> list, bool asked) => list.Count > 0 && list.Count(s => !string.IsNullOrWhiteSpace(s)) * 10 >= list.Count * (asked ? 5 : 9);
 
     // ---- the panel: the groups at its left, one of them beside that in columns ----
 

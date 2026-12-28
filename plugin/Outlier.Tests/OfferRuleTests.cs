@@ -231,19 +231,75 @@ public class OfferRuleTests
     [Fact]
     public void A_second_press_is_not_passed_on()
     {
+        const string yes = "accept", no = "end";
         var l = new AnswerLock();
         Assert.False(l.Shut("a", 10f, false)); Assert.True(l.Shut("a", 10f, true));      // while the offers are being read again
-        Assert.False(l.Down("a", 10f, true));
-        Assert.True(l.Down("a", 10f, false)); Assert.False(l.Shut("a", 10.05f, false));  // held down: not hidden, or the first press would be lost
-        Assert.False(l.Down("a", 10.02f, false));                                        // both presses within one slow frame
+        Assert.True(l.Down("a", yes, 10f)); Assert.False(l.Shut("a", 10.05f, false));    // held down: not hidden, or the first press would be lost
+        Assert.False(l.Down("a", yes, 10.02f));                                          // both presses within one slow frame
         l.Pressed("a", 10.1f);
-        Assert.True(l.Shut("a", 10.3f, false)); Assert.False(l.Down("a", 10.5f, false));
-        Assert.False(l.Shut("b", 10.3f, false)); Assert.True(l.Down("b", 10.3f, false)); // four offers for one player, answered one after the other
-        l.Moved(10.6f);                                                                  // the list has closed up
-        foreach (string any in new[] { "a", "b", "c" }) { Assert.True(l.Shut(any, 11.05f, false)); Assert.False(l.Down(any, 11.05f, false)); }
-        Assert.False(l.Shut("a", 11.15f, false)); Assert.True(l.Down("a", 11.15f, false));
+        Assert.True(l.Shut("a", 10.3f, false)); Assert.False(l.Down("a", yes, 10.5f));
+        Assert.True(l.Down("a", no, 10.5f)); Assert.True(l.Shut("a", 10.5f, false));     // another answer to the same offer is heard, and waits its turn (HeldPress)
+        Assert.False(l.Shut("b", 10.3f, false)); Assert.True(l.Down("b", yes, 10.3f));   // four offers for one player, answered one after the other
+        Assert.False(l.Settling(10.5f));
+        l.Moved(10.6f);                                                                  // the list has closed up: the buttons show that they can't be pressed
+        Assert.True(l.Settling(11.05f));
+        foreach (string any in new[] { "a", "b", "c" }) { Assert.True(l.Shut(any, 11.05f, false)); Assert.False(l.Down(any, yes, 11.05f)); }
+        Assert.False(l.Settling(11.15f)); Assert.False(l.Shut("a", 11.15f, false)); Assert.True(l.Down("a", yes, 11.15f));
         l = new AnswerLock(); l.Pressed("a", 5f); l.Moved(5.01f);                        // the later of the two counts
         Assert.True(l.Shut("a", 5.65f, false)); Assert.False(l.Shut("b", 5.65f, false)); Assert.False(l.Shut("a", 5.75f, false));
+    }
+
+    // A press while the offers are being read (0.25 s, 2 s after a Continue) is held and goes to FM once, when the reading has ended
+    [Fact]
+    public void A_press_during_a_reading_is_passed_on_after_it()
+    {
+        var h = new HeldPress();
+        Assert.False(h.Any); Assert.False(h.Is("7", "accept", 10f));
+        h.Down("7", "accept"); Assert.False(h.Is("7", "accept", 10f));                   // not before it is let go
+        Assert.True(h.Up("7", "accept", "3.1M", 10.1f));
+        Assert.True(h.Is("7", "accept", 10.1f)); Assert.False(h.Is("7", "end", 10.1f)); Assert.False(h.Is("8", "accept", 10.1f));
+        Assert.Equal("", h.Check("7", null, null, false, 11f));                          // still being read: whatever is known of it waits
+        Assert.Equal("", h.Check("7", "3.1M", true, true, 12.2f));                       // read: the same offer, and it can be accepted
+        Assert.Equal(2100, h.Go("7", "accept", 12.2f));                                  // milliseconds it was held
+        Assert.Equal(-1, h.Go("7", "accept", 12.2f)); Assert.False(h.Any);               // once
+    }
+
+    [Theory]
+    [InlineData(null, null, 11f, "gone")]                                                // withdrawn overnight
+    [InlineData("2.5M", true, 11f, "changed")]                                           // never accepted for less than was on the page
+    [InlineData("3.1M", false, 11f, "FM doesn't allow it")]
+    [InlineData("3.1M", true, 15.2f, "too long")]
+    [InlineData("3.1M", null, 11f, "")]                                                  // FM hasn't said: its button will
+    public void A_held_press_is_let_go_where_the_offer_is_another(string says, bool? can, float now, string why)
+    {
+        var h = new HeldPress(); h.Down("7", "accept"); h.Up("7", "accept", "3.1M", 10f);
+        Assert.Equal(why, h.Check("7", says, can, true, now));
+        Assert.Equal(why == "", h.Is("7", "accept", now)); Assert.Equal(why == "", h.Any);
+    }
+
+    [Fact]
+    public void A_held_press_counts_only_where_it_began_and_each_offer_has_its_own()
+    {
+        var h = new HeldPress();
+        h.Down("7", "accept"); Assert.False(h.Up("8", "accept", "x", 1f)); Assert.False(h.Up("7", "accept", "x", 1f));      // let go on another
+        h.Down("7", "accept"); h.Off(); Assert.False(h.Up("7", "accept", "x", 1f)); Assert.False(h.Any);                     // slid off
+        h.Down("7", "accept"); h.Up("7", "accept", "x", 1f); h.Down("8", "accept"); h.Up("8", "accept", "y", 1.4f);          // two offers accepted while they are read
+        Assert.Equal(new[] { "7", "8" }, h.Offers.OrderBy(o => o));
+        h.Down("7", "end"); h.Up("7", "end", "x", 1.6f);                                                                     // thought better of it: the last word counts
+        Assert.False(h.Is("7", "accept", 1.7f)); Assert.True(h.Is("7", "end", 1.7f)); Assert.Equal(-1, h.Go("7", "accept", 1.7f));
+        h.Forget("7", "accept"); Assert.True(h.Is("7", "end", 1.7f)); h.Forget("7", "end"); Assert.False(h.Is("7", "end", 1.7f));
+        h.Clear(); Assert.False(h.Any);                                                                                     // the page is left, or it is another day
+    }
+
+    // What has to be the same for a held press to count: everything of the offer that is on the page
+    [Fact]
+    public void An_offer_with_other_terms_is_not_the_same()
+    {
+        Dealing D() { var d = new Dealing { Id = "7", Code = 1, Answer = true, Fee = "\u00a33.1M", FeeMore = "\u00a31M in add-ons", Ref = "a" }; d.Terms.Add(("Percentage of next sale", "10%")); return d; }
+        string one = OfferRule.Same(D());
+        var again = D(); again.Ref = "b"; again.Place = 3; Assert.Equal(one, OfferRule.Same(again));
+        foreach (var change in new Action<Dealing>[] { d => d.Fee = "\u00a32.5M", d => d.FeeMore = "", d => d.Code = 8, d => d.Answer = false, d => d.Length = "To 30 June", d => d.Terms.Clear(), d => d.Loan = true })
+        { var d = D(); change(d); Assert.NotEqual(one, OfferRule.Same(d)); }
     }
 
     // Reject asks for a second press, and a double click is not one. The one that waits for it stays so when its tile is made again
@@ -259,8 +315,8 @@ public class OfferRuleTests
         Assert.False(l.Asked(one, 14.1f));                                                 // it has waited: as it was
         l.Ask(one, 20f); l.Ask(two, 21f);                                                  // one at a time
         Assert.False(l.Asked(one, 21f)); Assert.True(l.Confirms(two, 21.4f));
-        Assert.True(l.Down("8", 21.7f, false)); l.Pressed("8", 21.8f);                     // sent: the next offer starts from the beginning
-        Assert.False(l.Asked(two, 21.8f)); Assert.False(l.Down("8", 22f, false));
+        Assert.True(l.Down("8", "end", 21.7f)); l.Pressed("8", 21.8f);                     // sent: the next offer starts from the beginning
+        Assert.False(l.Asked(two, 21.8f)); Assert.False(l.Down("8", "end", 22f));
         l.Ask(one, 30f); l.Moved(31f); Assert.False(l.Asked(one, 31f));                    // the offers have changed under it
         l.Ask(one, 40f); l.Forget(two); Assert.True(l.Asked(one, 40f)); l.Forget(one); Assert.False(l.Asked(one, 40f));
     }

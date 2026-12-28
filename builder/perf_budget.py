@@ -118,6 +118,7 @@ REPLACES = {'report-player-banner-max': 145, 'report-player-banner-tooltip': 73,
             'PlayerSelectionCard': 86,        # picking a player as one page, its right side in three frames where nothing moves (owner 25 Dec 2026 20:13): the list, the player and the facts written out here, in place of FM's grid and its seven tiles, each a template with its own frame
             'TacticalPlannerCreateNewTactic': 120,        # its three steps written out in one template (and the key to the styles' arrows), in place of FM's cards and tabs in others; a step is made when it is first shown
             'AllPreferencesBlock': 67,        # every section of FM's Preferences one under the other (owner 26 Dec 2026: "All preferences should come back, but cleaner"): eight headings and two columns under each, made only when that page is opened
+            'NonPlayerReportPreviewTooltip': 100,        # the staff pop-up as one card (staffpopup.py), in place of a grid with its tile and FM's banner; made while the mouse is on the icon
             'TacticsPositionCombined': 45}          # a marker: feet, face and where to press for instructions (37), in a match his rating and condition (8)
 
 # One class and nothing else, put on the root element by ScaleUi.cs: a look (.olr-scale-..., .olr-data-...), or one step in
