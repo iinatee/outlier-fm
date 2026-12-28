@@ -29,19 +29,27 @@ static class Tests
         var rnd = new Random(1); var data = new byte[700000]; for (int i = 0; i < data.Length; i++) data[i] = (byte)(rnd.Next(8) == 0 ? rnd.Next(256) : i / 64);
         var frame = new MemoryStream(); byte[] start = B("UnityFS\0\0\0\0\x08" + "5.x.x\0" + "6000.3.18f1\0");
         frame.Write(new byte[] { 0, 0, 0, (byte)start.Length }, 0, 4); frame.Write(start, 0, start.Length); frame.Write(B("a folder"), 0, 8);
-        var changed = data.Take(1000).Concat(B("something new")).Concat(data.Skip(1000).Take(300000)).Concat(data.Skip(400000)).ToArray();
+        var changed = data.Take(1000).Concat(B("something new")).Concat(data.Skip(1000).Take(300000)).Concat(data.Skip(400000)).ToArray(); var tall = data.Take(5000).Concat(B("for 16:9")).Concat(data.Skip(5000)).ToArray();
         byte[] own = Bundle.From(frame.ToArray(), data).Write(), ours = Bundle.From(frame.ToArray(), changed).Write();
         Is(Bundle.Read(own).Data.SequenceEqual(data), "a bundle reads back");
         _own = new Dictionary<string, byte[]> { { "ui-a.bundle", own }, { "catalog.bin", B("a catalogue with a check 1234 in it, and more after it") } };
         var after = new Dictionary<string, byte[]> { { "ui-a.bundle", ours }, { "catalog.bin", B("a catalogue with a check 0000 in it, and more after it") } };
         var p = new Dictionary<string, byte[]> { { "skin/skin.json", B("{}") }, { "skin/styles/a.uss", B("a") }, { "Outlier.dll", B("fm.outlier 0.46.3") } };
-        string files = "";
-        foreach (var f in _own)
+        p["skin-16x9/styles/a.uss"] = B("a for 16:9"); p["skin-16x9/styles/b.uss"] = B("b");
+        var shapes = new List<string>();
+        foreach (string shape in new[] { "21:9", "16:9" })
         {
-            p["changes/" + f.Key] = Delta.Make(f.Value, after[f.Key]);
-            files += (files == "" ? "" : ",") + "\"" + f.Key + "\":{\"before\":\"" + Engine.Sha(f.Value) + "\",\"after\":\"" + Engine.Sha(Delta.Apply(f.Value, p["changes/" + f.Key])) + "\"}";
+            if (shape == "16:9") after["ui-a.bundle"] = Bundle.From(frame.ToArray(), tall).Write();
+            var files = new List<string>();
+            foreach (var f in _own)
+            {
+                string change = shape == "16:9" && f.Key != "catalog.bin" ? "changes-16x9/" + f.Key : "changes/" + f.Key;
+                p[change] = Delta.Make(f.Value, after[f.Key]);
+                files.Add("\"" + f.Key + "\":{\"before\":\"" + Engine.Sha(f.Value) + "\",\"after\":\"" + Engine.Sha(Delta.Apply(f.Value, p[change])) + "\",\"change\":\"" + change + "\"}");
+            }
+            shapes.Add("\"" + shape + "\":{" + string.Join(",", files) + "}");
         }
-        p["release.json"] = B("{\"version\":\"0.46.3\",\"fm\":\"" + _fm + "\",\"files\":{" + files + "}}");
+        p["release.json"] = B("{\"version\":\"0.46.3\",\"fm\":\"" + _fm + "\",\"shapes\":{" + string.Join(",", shapes) + "}}");
         _payload = Zip(p);
         _bep = Zip(new Dictionary<string, byte[]> { { "winhttp.dll", B("doorstop") }, { "doorstop_config.ini", B("target_assembly = BepInEx\\core\\BepInEx.Unity.IL2CPP.dll\r\n") },
             { "dotnet/coreclr.dll", B("clr") }, { "BepInEx/core/BepInEx.Unity.IL2CPP.dll", B("x") }, { "BepInEx/core/BepInEx.Core.dll", Core("6.0.0-be.791") } });
@@ -61,6 +69,7 @@ static class Tests
         public void Steam() { foreach (var f in _own) Put(In(f.Key), f.Value); }
         public Engine App() { return new Engine(_payload, Game, Skins, p => { Downloads++; return Net(); }, Engine.Sha(_bep)); }
         public void Install() { App().Install((s, d) => Is(d >= 0 && d <= 1, "progress " + d)); }
+        public void Install(string shape) { var a = App(); a.Shape = shape; a.Install((s, d) => { }); }
         public string Uninstall() { return App().Uninstall((s, d) => { }); }
         public State Look() { string v; return App().Look(out v); }
         public string Print(string but = "\0")
@@ -107,6 +116,17 @@ static class Tests
         var w = new World(); string before = w.GamePrint(); w.Install(); string done = w.Print("state.json");
         w.Steam(); Is(w.Look() == State.Changed, "needs a repair"); w.Install(); Is(w.Print("state.json") == done, "as installed"); Is(w.Downloads == 1, "one download");
         w.Steam(); Is(w.Uninstall() == null, "nothing to say"); Is(w.GamePrint() == before, "FM as before");
+    }
+
+    public static void The_screen_shape_can_be_switched_and_switched_back()
+    {
+        var w = new World(); string before = w.GamePrint(); Is(string.Join(" ", w.App().Shapes) == "21:9 16:9", "both shapes"); Is(w.App().InstalledShape == null, "none yet");
+        w.Install("21:9"); string wide = w.Print("state.json"); Put(w.G("BepInEx/config/outlier.cfg"), B("mine"));
+        w.Install("16:9"); Is(w.Look() == State.Installed && w.App().InstalledShape == "16:9" && w.App().Shape == "16:9", "16:9 is in"); Is(w.Print("state.json") != wide, "other files");
+        Is(w.Downloads == 1, "one download"); Is(File.ReadAllText(w.G("BepInEx/config/outlier.cfg")) == "mine", "settings");
+        w.Steam(); Is(w.Look() == State.Changed, "needs a repair"); w.Install(); Is(w.App().InstalledShape == "16:9" && w.Look() == State.Installed, "repaired as 16:9");
+        File.Delete(w.G("BepInEx/config/outlier.cfg")); w.Install("21:9"); Is(w.Print("state.json") == wide && w.App().InstalledShape == "21:9", "21:9 again, nothing of 16:9 left");
+        w.Install("16:9"); Is(w.Uninstall() == null, "nothing to say"); Is(w.GamePrint() == before && !Directory.Exists(Path.Combine(w.Skins, "outlier")), "FM as before");
     }
 
     public static void A_plugin_put_in_by_hand_is_updated_where_it_is()

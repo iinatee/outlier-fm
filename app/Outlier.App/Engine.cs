@@ -22,7 +22,9 @@ namespace Outlier.App
         public readonly string Version, Fm;
         readonly string _game, _skins, _backup, _bepinexSha;
         readonly Dictionary<string, byte[]> _payload;
-        readonly Dictionary<string, string[]> _files = new Dictionary<string, string[]>();      // name -> SHA-256 before, after
+        /// <summary>Screen shape, then a file's name: its SHA-256 before and after, and where the change is.</summary>
+        readonly Dictionary<string, Dictionary<string, string[]>> _shapes = new Dictionary<string, Dictionary<string, string[]>>();
+        Dictionary<string, string[]> _files; string _shape;                                    // those of Shape
         readonly Func<Action<double>, byte[]> _bepinex;
         Dictionary<string, object> _st;
 
@@ -32,14 +34,34 @@ namespace Outlier.App
             _payload = Loader.Unzip(payload); _game = game; _skins = skins; _bepinex = bepinex; _backup = Path.Combine(skins, "outlier-backup");
             var about = Json(Encoding.UTF8.GetString(_payload["release.json"]));
             Version = (string)about["version"]; Fm = (string)about["fm"];
-            foreach (var f in (Dictionary<string, object>)about["files"])
+            foreach (var s in (Dictionary<string, object>)about["shapes"])
             {
-                var d = (Dictionary<string, object>)f.Value;
-                _files[f.Key] = new[] { (string)d["before"], (string)d["after"] };
+                var files = _shapes[s.Key] = new Dictionary<string, string[]>();
+                foreach (var f in (Dictionary<string, object>)s.Value)
+                {
+                    var d = (Dictionary<string, object>)f.Value;
+                    files[f.Key] = new[] { (string)d["before"], (string)d["after"], (string)d["change"] };
+                }
             }
             Changes.PutBack(Undo);
             Load();
+            Shape = InstalledShape ?? Shapes[0];
         }
+
+        /// <summary>The screen shapes this app has Outlier for, 21:9 first.</summary>
+        public string[] Shapes { get { return _shapes.Keys.OrderByDescending(s => s, StringComparer.Ordinal).ToArray(); } }
+
+        /// <summary>The shape Install puts in.</summary>
+        public string Shape { get { return _shape; } set { _files = _shapes[value]; _shape = value; } }
+
+        /// <summary>The shape that is in the game now, or null.</summary>
+        public string InstalledShape
+        {
+            get { string s = Text(_st, "aspect"); return Map("patched").Count > 0 && s != null && _shapes.ContainsKey(s) ? s : null; }
+        }
+
+        /// <summary>Whether a file in the game is one Outlier put there, for whichever shape.</summary>
+        bool Ours(string name, string sha) { return sha != null && (sha == Recorded(name) || _shapes.Values.Any(s => s.ContainsKey(name) && s[name][1] == sha)); }
 
         string Undo { get { return Path.Combine(_backup, "undo"); } }
         string StatePath { get { return Path.Combine(_backup, "state.json"); } }
@@ -98,16 +120,21 @@ namespace Outlier.App
             if (installed == null) return State.Older;                                      // from before this app
             int c = Compare(installed, Version);
             if (c != 0) return c < 0 ? State.Older : State.Newer;
-            bool whole = plugin && _files.All(f => ShaOf(InGame(f.Key)) == f.Value[1])
-                && Skin().All(s => ShaOf(At(SkinFolder, s.Key)) == Sha(s.Value));
+            string shape = InstalledShape ?? Shape;
+            bool whole = plugin && _shapes[shape].All(f => ShaOf(InGame(f.Key)) == f.Value[1])
+                && Skin(shape).All(s => ShaOf(At(SkinFolder, s.Key)) == Sha(s.Value));
             return whole ? State.Installed : State.Changed;
         }
 
         static int Compare(string a, string b) { return new Version(a).CompareTo(new Version(b)); }
 
-        Dictionary<string, byte[]> Skin()
+        /// <summary>The skin folder for a shape: skin/, with the shape's own files over it.</summary>
+        Dictionary<string, byte[]> Skin(string shape)
         {
-            return _payload.Where(p => p.Key.StartsWith("skin/")).ToDictionary(p => p.Key.Substring(5), p => p.Value);
+            var r = _payload.Where(p => p.Key.StartsWith("skin/")).ToDictionary(p => p.Key.Substring(5), p => p.Value);
+            string own = "skin-" + shape.Replace(':', 'x') + "/";
+            foreach (var p in _payload.Where(p => p.Key.StartsWith(own))) r[p.Key.Substring(own.Length)] = p.Value;
+            return r;
         }
 
         static string At(string root, string rel) { return Path.Combine(root, rel.Replace('/', Path.DirectorySeparatorChar)); }
@@ -118,7 +145,7 @@ namespace Outlier.App
         {
             string want = _files[name][0];
             if (game == want) return File.ReadAllBytes(InGame(name));
-            if (game == _files[name][1] || game == Recorded(name))
+            if (Ours(name, game))
             {
                 byte[] kept = File.Exists(Original(name)) ? File.ReadAllBytes(Original(name)) : null;
                 if (kept != null && Sha(kept) == want) return kept;
@@ -181,7 +208,7 @@ namespace Outlier.App
                 say("Making Outlier's screens", 0.5 + 0.35 * done++ / _files.Count);
                 if (now[n] != _files[n][1])
                 {
-                    byte[] made = Delta.Apply(own[n], _payload["changes/" + n]);
+                    byte[] made = Delta.Apply(own[n], _payload[_files[n][2]]);
                     if (Sha(made) != _files[n][1]) throw new Stop("Outlier's " + n + " didn't come out right. Nothing was changed. Please download the app again.");
                     todo.Write(InGame(n), made);
                 }
@@ -193,7 +220,7 @@ namespace Outlier.App
             _st["catalog_original"] = _files.ContainsKey("catalog.bin") ? _files["catalog.bin"][0] : null;
             _st["catalog_unchecked"] = _files.Keys.Where(n => n != "catalog.bin").ToArray();
 
-            var skin = Skin(); var had = Map("skin_files");
+            var skin = Skin(Shape); var had = Map("skin_files");
             foreach (string gone in had.Keys.Where(k => !skin.ContainsKey(k)).ToList())
             {
                 if (ShaOf(At(SkinFolder, gone)) == Text(had, gone)) todo.Remove(At(SkinFolder, gone));
@@ -211,7 +238,7 @@ namespace Outlier.App
             byte[] plugin = _payload["Outlier.dll"];
             if (ShaOf(dll) != Sha(plugin)) todo.Write(dll, plugin);
             _st["plugin"] = new Dictionary<string, object> { { "path", Rel(dll) }, { "sha256", Sha(plugin) }, { "version", Version } };
-            _st["version"] = Version; _st["aspect"] = "21:9";
+            _st["version"] = Version; _st["aspect"] = Shape;
             todo.Write(StatePath, StateBytes());
             Run(todo, say, 0.85);
         }
@@ -235,8 +262,8 @@ namespace Outlier.App
             var todo = new Changes(Undo); bool steam = false;
             foreach (string n in Map("patched").Keys.Concat(new[] { "catalog.bin" }).ToList())
             {
-                string game = ShaOf(InGame(n)), after = _files.ContainsKey(n) ? _files[n][1] : null;
-                if (game == null || game != Recorded(n) && game != after) continue;         // FM's own again (an update, or Steam's check)
+                string game = ShaOf(InGame(n));
+                if (!Ours(n, game)) continue;         // FM's own again (an update, or Steam's check)
                 string kept = ShaOf(Original(n)), was = n == "catalog.bin" ? Text(_st, "catalog_original") : Text(Map("originals"), n);
                 if (kept != null && (kept == was || _files.ContainsKey(n) && kept == _files[n][0])) todo.Write(InGame(n), File.ReadAllBytes(Original(n)));
                 else steam = true;
