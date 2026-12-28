@@ -42,6 +42,13 @@ internal static class Beneath
         }
         return null;
     }
+    // The main screen that is up, whichever it is
+    internal static VisualElement Main()
+    {
+        for (int i = (_root == null ? 0 : _menu?.hierarchy.childCount ?? 0) - 1; i >= 0; i--) if (_menu.hierarchy[i] is { } e && ClubStage.Showing(e)) return e;
+        return null;
+    }
+    internal static VisualElement Root => _root;           // what holds FM's layers
     internal static bool Covered => Rule.Covered;
     // The page over the main screen gives way to it: whatever opens next opens over the main screen
     internal static void Bare() => Rule.Bare();

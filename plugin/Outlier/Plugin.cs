@@ -82,6 +82,8 @@ public class Plugin : BasePlugin
         Rail.Install(h);   // 0.10.17
         if (Settings.On("HomeStays")) try { HomeTurn.Install(h); }   // after 0.37
         catch (Exception e) { Out.Line("hometurn: could not install, Home is made anew each time: " + Settings.FirstLine(e.Message)); }
+        if (Settings.On("PreferencesTab")) try { PrefReturn.Install(h); }   // after 0.48.0
+        catch (Exception e) { Out.Line("prefreturn: could not install, a changed setting may lead to Home: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("PageStays")) try { PageStay.Install(h); }   // after 0.38.1
         catch (Exception e) { Out.Line("pagestay: could not install, a page goes before the next one is there: " + Settings.FirstLine(e.Message)); }
         if (Settings.On("FullHeight")) try { RowFill.Install(h); }   // 0.12
