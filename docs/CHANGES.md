@@ -17,6 +17,7 @@ The owner on 0.48.2: "Training could use an overhaul, too. Should be much more i
 - Preferences: Training is in the list of screens; Team meetings moved from Team to Match and meetings, for room; a group's explanation ends with "and 2 more" where it is too long for its line (`PrefPlan.Screens_`).
 - Log: "training: ... read in ... ms, n asks, unanswered: ...", and one line for each change sent and whether FM had it after.
 - Off: `[Views] Training = false` (FM's six pages; the Development tab then opens FM's report). Way back: this commit and the two before it ("Training pages: ..."). Files: `Training*.cs`, `navigation.py`. Tests: `TrainingTests.cs`, `test_navigation.py`.
+
 ## 28 Dec 2026: A staff member's own page: "Media handling" clear of its value (NOT YET SEEN IN GAME)
 
 In the run of 0.48.1 "Media relationship" ran into "Outspoken" on Heinze's page, under Person. The words before a fact have 110 units and these need 122. They now read "Media handling" (about 95), as on the other staff cards and in FM. The values keep all their room, so none takes another line; the page's heights and every other word are as before, in both shapes. A test holds every word of these lists to its room (`ManagerPlan.LabelW`).
@@ -55,6 +56,7 @@ From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,
 - **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
 - Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
 - Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
+
 ## 28 Dec 2026: the side list whole or as a strip, in either shape (NOT YET SEEN IN GAME)
 
 Owner, 28 Dec 15:22: "Can the sidebar have an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9".
@@ -72,6 +74,7 @@ Owner, 28 Dec 15:22: "Can the sidebar have an outlier preference as to whether i
 - Staff, a team's tab, 16:9: the roles in the box at the right whole ("Head of Youth Development"; "Coaches (General, Goalkeeping, Fitness)" on two lines). FM gives a third of that narrow list to a dot for each person, and the dots lay over the names. There the names have that room; "8/13" before them says the same. Overview keeps its dots.
 - The same tab's table: 25 more for the name ("Pascal De Maesschalck" was still a few letters short), from the nine figures.
 - A player's page, 16:9: "Comparison" could be missing from the top bar. FM's list of tabs makes only those in sight, and the first own player's page of a session kept seven of eight at the second step without FM's "More", the only sign the bar went by. It now counts the tabs too (`BarRoomRule.Lacks`): FM's list looks again, and if one is still absent the bar makes more room. The cause is worked out from the log and the kind of list FM uses, not proven; the log now says what it had ("tabs in the bar at step").
+
 ## 28 Dec 2026: Staff offers: the hover card is the one every other page has (NOT YET SEEN IN GAME)
 
 On 0.48.2 the card on Staff > Staff Recruitment was still the older one: attributes of one kind only, no career, the attributes that count in the loud colour.
