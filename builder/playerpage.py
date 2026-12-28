@@ -102,6 +102,7 @@ PROS, CONS = ('border-green', 'scouting-pros-text'), ('border-red', 'scouting-co
 PRO_ROW = ('data_display-string-list-item-pro-con', 'd6b5a3f852c7d8b40892e4489465bbc4')
 SQUAD_ROW, SQUAD_H, RANK_W, STARS_W = ('BoardPerformanceHighlightEntryTextOnly', '058b058056861884a9bfd87ed44b4acf'), 23.0, 24.0, 84.0      # a player of "In your squad": height, rank, each of the two columns of stars
 HALF_W, DISC, PRO_W, PRO_COLS = (SIDE - 29.0 - 16.0) / 2, 32.0, 39.0, 5            # half of the last column (its edges and the gap between the halves off), a disc, a disc and the gap to the next, and how many stand side by side
+HALF_169 = (STATE['16:9'] - 14.0 - 16.0) / 2                                       # half of the profile's column at 16:9: four side by side
 
 
 @patch(GAMEWORLD, 'Player overview: the right-hand side beside narrower attributes')
@@ -109,7 +110,10 @@ def state(ctx):
     """Morale, happiness, fitness, sharpness and the average rating stood in this column and in the header. Here now: the last 20
     matches' ratings as bars (the plugin's, in #OlrAvgRating) and the profile chart; beside them, at 21:9, as on the owner's old page
     (23 Dec 14:26), what the report says for and against the player, as icons alone (14:32), how they are as a person, and their traits.
-    At 16:9 there is no room for the second column: the traits are under the chart."""
+    At 16:9 there is no room for the second column: the traits are under the chart.
+    The hidden attributes (the owner 28 Dec 2026: "an option to toggle between pros/cons and the player's hidden attributes") are the
+    plugin's, HiddenView.cs: an empty place for the switch and one for the list, neither shown. At 16:9 the pros and cons stand under the
+    ratings too, not shown until they are picked: in the chart's place and as high as it."""
     t = _open(ctx, 'PlayerAttributesLargeBlock'); b = Build(ctx, t); ink = Inline(ctx, t); shape = ctx.aspect or '21:9'; wide = shape == '21:9'
     col, row, side = (_only(t.named(n), n) for n in ('OlrProfileState', 'OlrAvgRating', 'OlrProfileSide')); chart = _only(t.with_class('olr-pf-radar'), 'chart')
     traits = _only(_instances(t, 'PlayerTraitsFrameList'), 'traits'); under = next(r for r in t.children(_parent(t, traits)) if _instances(t, RULE).count(r))
@@ -133,6 +137,10 @@ def state(ctx):
     ink.put(side, padding_left=14.0)
     # ratings and profile
     head(col, 'Ratings, last 20 matches', 1781000001, 0); head(col, 'Profile', 1781000031, 3, 6.0)
+    for r, n in zip(t.children(col)[3:5], ('OlrProfileHead', 'OlrProfileLine')): _set(t, r, name=n)
+    def hidden(parent, name, at=None, **css):
+        r = b.box(parent, 'align-self-stretch', 'row-direction-normal', name=name, at=at); _set(t, r, name=name); ink.put(r, display='none', **css); return r
+    instead = dict(flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, max_height=276.0)       # the room of the chart with its margins
     ink.put(row, height=BARS[shape], padding_left=0.0, padding_right=0.0, flex_shrink=0)
     # FM gives a name what is left from its slice to the chart's edge, and cut every one at 226 wide. Its wheel follows the height
     # (0.28 of it): "Distribution 16", the widest, needs 160 of the 185 there are now
@@ -141,10 +149,13 @@ def state(ctx):
     ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, margin_top=16.0 if shape == '16:9' else 10.0, margin_bottom=8.0)      # at 16:9 too since 0.47.0's run: "Defending" and "Attacking" were cut in half
     for r in list(t.children(side)):
         if r not in (traits, under): _cut(t, r)
+    hidden(side if wide else col, 'OlrHiddenBar', None if wide else 3, flex_shrink=0, height=27.0, margin_top=0.0 if wide else 6.0, margin_bottom=7.0 if wide else 5.0)
     # for and against, as the report has it: a heading each, in its colour and with its count (owner 23 Dec 17:12: "tidy it up";
     # until then a heading over two filled bars)
-    says = b.names(side, 'align-self-stretch', 'flex-no-shrink-class', name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
+    says = b.names(side if wide else col, 'align-self-stretch', *(['flex-no-shrink-class'] if wide else []), name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
     _set(t, says, name='OlrProsCons')      # for the plugin's hint: with its flag
+    if not wide: ink.put(says, display='none', **instead)
+    hidden(side if wide else col, 'OlrHidden', **({'flex_shrink': 0} if wide else instead)); half_w, cols, each = (HALF_W, PRO_COLS, PRO_W) if wide else (HALF_169, 4, 38.0)
     many = Tree(ctx.other(GLOBAL)['ScoutedTacticalEffectiveness']); has = _only((r for r in many.refs if _kind(many, r) == 'BindableSwitchElement' and _asks(many, r, 'team.TopTacticalEffectivenessListForPlayer')), 'switch on a list')
     def listed(parent, path, none, *classes):
         """FM's switch on whether the list at path has anything in it; first what is said when not. Returns it and the list's place"""
@@ -161,8 +172,8 @@ def state(ctx):
         g = _copy(t, source, grid, switch, b._id(), ['align-self-stretch', 'olr-fc-list'] + (['olr-pc-cons'] if kind == 'Cons' else []))
         f = _fn(_data(t, g)['VisualFuncBinding']); f['m_argumentBytes'] = list(_swap_arg(bytes(f['m_argumentBytes']), GP_T, path))
         # _set: a value counts only with its flag. 0.15 set FM's list to lie flat without, so it stood upright, one icon in sight and a scroll bar
-        _set(t, g, name=f'Olr{kind}List', ItemTemplate={**_data(t, g)['ItemTemplate'], 'm_AssetGUID': PRO_ROW[1]}, ItemParamName='binding', Columns=PRO_COLS, FixedElementSize=PRO_W, DisableSelection=1, AlternateRows=0)
-        ink.put(g, flex_shrink=0, margin_top=0.0, margin_right=0.0, margin_bottom=0.0, margin_left=(HALF_W - PRO_COLS * PRO_W) / 2, padding_top=0.0, padding_right=0.0, padding_bottom=0.0, padding_left=0.0)
+        _set(t, g, name=f'Olr{kind}List', ItemTemplate={**_data(t, g)['ItemTemplate'], 'm_AssetGUID': PRO_ROW[1]}, ItemParamName='binding', Columns=cols, FixedElementSize=each, DisableSelection=1, AlternateRows=0)
+        ink.put(g, flex_shrink=0, margin_top=0.0, margin_right=0.0, margin_bottom=0.0, margin_left=(half_w - cols * each) / 2, padding_top=0.0, padding_right=0.0, padding_bottom=0.0, padding_left=0.0)
     # the person, and what they do of their own accord
     lower, (person, own) = halves(side); ink.put(lower, flex_shrink=0, margin_top=6.0); head(person, 'Person', 1781000091)
     for i, (label, path) in enumerate((('Media handling style', 'person.MediaHandling'), ('Personality', 'person.Personality'), ('Media description', 'person.MediaDescription'))):

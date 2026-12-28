@@ -111,6 +111,7 @@ internal static class Settings
         new("MatchTable", "Tactics during a match: the names of Match view and its columns, that view picked once for each of the page's three tables (after that the choice is yours), and who comes on and goes off beside Confirm Changes. Off: the view stays in the menu, with FM's nearest words."),   // after 0.18
         new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view.") { Also = "comppage" },   // 0.10.14
         new("ProsCons", "On a player's Overview: what a pro or con icon stands for, under the icons while the mouse is on one, and the list In your squad fitted to whole rows with the player in sight; under Coach Report the reason beside each badge. Off: icons without words, the list as FM scrolls it, and the badges with their titles only.", "procon"),   // after 0.16
+        new("HiddenAttributes", "On a player's Overview: a switch between the pros and cons and the player's hidden attributes (consistency, professionalism and the like), with a note that FM normally keeps these hidden. Outlier only reads them and never changes them; the in-game editor isn't needed. Off: no switch, and nothing is read.", "hidden"),   // 0.49
         new("RatingStrip", "A player's last 20 match ratings as bars on the profile, on a scale from 5 to 9, each in its rating's colour, with their average; the match, the average, the last five, best and worst on hover. Off: nothing under that heading.", "ratingstrip"),   // 0.10.9 (WTS idea 20)
         new("MenuDetails", "Details on drop-down menus: our squad size, injuries, loans, budgets and next match beside their rows in the main menus, why a row is greyed out in contract and transfer talks, your offer and the wage now in a list of amounts, and the clicked name on top of a right-click menu. Off: the menus' names only.", "menus"),
         new("ListTips", "What a page is for and what there is to know about it now, beside the page list on the left once the mouse has stayed on a row, a bookmark or one of its buttons for a moment. Off: no tooltips on the list."),   // 0.14
@@ -206,6 +207,11 @@ internal static class Settings
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
         Contracts.Timeline = !string.Equals(opens.Value?.Trim(), "table", StringComparison.OrdinalIgnoreCase);
         Contracts.Store = t => opens.Value = t ? "timeline" : "table";
+        // 0.49: what a player's Overview shows with that switch, and for which version of FM what is read was found right
+        var part = cfg.Bind("PlayerPage", "Shows", "start", "What a player's Overview shows where the switch to the hidden attributes is: start (pros and cons; at 16:9 the profile chart), pros or hidden. Changed in the game with the switch.");
+        HiddenView.Chosen = HiddenRule.Read(part.Value); HiddenView.Store = p => part.Value = HiddenRule.Word(p);
+        var read = cfg.Bind("PlayerPage", "ReadRightFor", "", "Written by Outlier: the version of FM in which the hidden attributes it reads were found to be right.");
+        HiddenView.Checked = KnownVersion(read.Value?.Trim()); HiddenView.StoreChecked = ok => read.Value = ok ? KnownFm[^1] : "";
         // 0.10.15: FM's page or the data list on Recruitment > Player Database, as last chosen with the switch
         var list = cfg.Bind("Recruitment", "Opens", "database", "What Recruitment > Player Database opens on: database (FM's own) or data (Outlier's data list). Changed in the game with the switch above it.");
         RecruitData.Open = string.Equals(list.Value?.Trim(), "data", StringComparison.OrdinalIgnoreCase);
