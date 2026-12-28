@@ -694,9 +694,7 @@ internal static class Negotiation
             _bonus = Fixed("loyalty-bonus-term")?.Amount ?? ""; _agent = Fixed("agent-fee-term")?.Amount ?? "";
             _average = Money(Fig("olr-fig-average"));
         }
-        // the only bare percentage among the clauses is the yearly rise
-        var rises = List("add-on-list").Select(t => t.Chosen).Where(OfferFigures.BarePercent).ToList();
-        _rise = rises.Count == 1 ? rises[0] : "";
+        _rise = Rise()?.Chosen ?? "";
     }
 
     private static void ReadTransfer()
@@ -729,6 +727,8 @@ internal static class Negotiation
         else { _wages = BudgetRule.Gain(wages, Amount(_now)); _spend = BudgetRule.Gain(_budget, Amount(_fee) * OfferFigures.Percent(_keeps) / 100); }
     }
 
+    // the contract's yearly wage rise, among its clauses
+    private static Term Rise() => List("add-on-list").FirstOrDefault(t => OfferFigures.YearlyRise(t.Name.text, t.Chosen));
     private static string Chosen(Term t) => t?.Chosen is { } s && s != "None Selected" ? s : "";
     private static string Cost(string name) => TextsIn(Spot(_terms, name)).FirstOrDefault(s => OfferFigures.Money(s, out _, out _)) ?? "";
     // the player's value, off FM's own card at the left
@@ -1534,7 +1534,7 @@ internal static class Negotiation
         var last = OfferFigures.Seasons(wage, rise, from, to).LastOrDefault();
         if (string.IsNullOrEmpty(last.Season)) return;
         string amount = $"{OfferFigures.Short(last.Weekly, OfferFigures.Sign(_wage))} {OfferFigures.Period(unit)}".Trim();
-        Say(List("add-on-list").FirstOrDefault(t => OfferFigures.BarePercent(t.Chosen)), amount + last.Season, b => Words_(b, new[] { (amount, true), (" by " + last.Season, false) }));
+        Say(Rise(), amount + last.Season, b => Words_(b, new[] { (amount, true), (" by " + last.Season, false) }));
     }
 
     private static void TransferNotes()
@@ -1548,6 +1548,6 @@ internal static class Negotiation
         }
         if (_window != "") Say(terms.FirstOrDefault(t => t.Amount == "" && t.Chosen != ""), _window, b => Words_(b, new[] { ("The next window opens on ", false), (_window.Substring(0, _window.LastIndexOf(' ')), true) }));
         foreach (var t in List("fees-list"))
-            if (OfferFigures.InAll(t.Chosen, t.Amount) is { Length: > 0 } sum) { string many = t.Chosen; Say(t, sum + many, b => Words_(b, new[] { (sum, true), ($" in all, for {many}", false) })); }
+            if (OfferFigures.InAll(t.Name.text, t.Chosen, t.Amount) is { Length: > 0 } sum) { string many = t.Chosen; Say(t, sum + many, b => Words_(b, new[] { (sum, true), ($" in all, for {many}", false) })); }
     }
 }
