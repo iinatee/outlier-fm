@@ -23,6 +23,13 @@ The owner on 0.49, 22:01: "Pop up interaction windows need better framing in the
 - While there are answers to give, what was said before is in the hover of your last answer.
 - Switches: `[Views] PlayerTalks`, `AgentWindow`. The code before it: 49ee695.
 
+## 28 Dec 2026: "None Selected" in a faded grey (NOT YET SEEN IN GAME)
+
+The owner on 0.49.0: "The 'none selected' yellow on tactics should be changed to a faded grey, as used in other places."
+
+- A place in the list of players with nobody in it says "None Selected" in the faded grey (`--olr-muted`) that the same words have on a dragged substitute's card in a match. The amber chip behind it and the bold letters are gone. They were ours, since 15 Dec.
+- The same rule serves Tactics, Team Selection and Tactics in a match (`PlayerCell`, `PlayerCellInMatch`), in 21:9 and 16:9. The grey follows the colour theme.
+
 ## 28 Dec 2026: A player's card in a match opens on the match
 
 Seen in the game in 16:9 at 20:20. The squad table in the next match isn't yet.
