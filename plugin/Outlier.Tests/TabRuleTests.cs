@@ -49,4 +49,10 @@ public class TabRuleTests
     [InlineData("TeamSelectionTitleBar", "MenuTitle", "MenuTitle", false)]
     [InlineData("", null, null, false)]
     public void Only_a_window_leaves_the_bar_alone(string panel, string layer, string stands, bool window) => Assert.Equal(window, Window(panel, layer, stands));
+
+    // Individual Training opened by its own tab: the tab before it stayed lit
+    [Theory]
+    [InlineData("Overview", "Individual Training", true)] [InlineData("Individual Training", "Individual Training", false)] [InlineData("Individual Training 2", "Individual Training", false)]
+    [InlineData("", "Development", true)] [InlineData("Overview", "", false)]
+    public void Another_tab_than_the_pages_own_is_lit(string lit, string own, bool other) => Assert.Equal(other, TabRule.Other(lit, own));
 }

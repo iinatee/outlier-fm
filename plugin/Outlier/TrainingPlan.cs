@@ -98,7 +98,7 @@ internal static class TrainingPlan
             var b = page.Add(new Bx { Key = "area" + i, X = x, Y = Top, W = bw, H = BandH, Fill = Tile, Edge = Edge, Round = 8 }); float iw = bw - 2 - 24;
             T(b, 12, 12, iw + 10, a.Name, FitSize(a.Name, iw + 2, 14), White, true); Blocks(b, 12, 38, iw, 11, a.Now, a.Then);
             string s = TrainingRule.Of10(a.Now); T(b, 12, 58, iw * 0.45f, a.Now.Known ? "Now " + s : "-", 12.5f, Soft);
-            if (a.Then.Known && TrainingRule.Blocks(a.Then.Hi) != TrainingRule.Blocks(a.Now.Hi)) { bool up = a.Then.Hi > a.Now.Hi; string p = TrainingRule.Of10(a.Then) + " projected"; T(b, 12 + iw * 0.36f, 58, iw * 0.64f, p, FitSize(p, iw * 0.64f, 12.5f), up ? Olr.GoodText : Olr.BadText, true, 1); }
+            if (a.Then.Known && TrainingRule.Blocks(a.Then.Hi) != TrainingRule.Blocks(a.Now.Hi)) { bool up = a.Then.Hi > a.Now.Hi; string p = TrainingRule.Of10(a.Then) + " projected"; if (Wide(p, 11, true) > iw * 0.64f) p = "Then " + TrainingRule.Of10(a.Then); T(b, 12 + iw * 0.36f, 58, iw * 0.64f, p, FitSize(p, iw * 0.64f, 12.5f), up ? Olr.GoodText : Olr.BadText, true, 1); }
             if (a.Type < 0 || week == null) continue;
             int n = TrainingRule.Count(week, a.Type); T(b, 12, 86, iw + 4, TrainingRule.Sessions(n, now), 13, n == 0 ? Olr.Amber : Txt);
         }

@@ -78,6 +78,35 @@ internal static class TabLists
         catch (Exception e) { _noName = true; Note("the page's name is left to FM: " + Settings.FirstLine(e.Message)); }
     }
 
+    // After 0.49.0: Individual Training, opened by its own tab, left the tab before it lit (Overview, Training Intensity). FM lights a tab when it has found out whose page it is, and
+    // for that one it didn't. A page of ours that has stood for a moment gets its own tab lit, by FM's own function for it; twice at most for one opening.
+    private static IntPtr _litOf;
+    private static float _litAt;
+    private static int _lits, _litLooks, _litNotes;
+    private static bool _noLit;
+    internal static void Lit(Panel page, float now)
+    {
+        if (_noLit) return;
+        try
+        {
+            if (page?.panel == null || page.PanelID is not { } id) { _litOf = IntPtr.Zero; return; }
+            if (page.Pointer != _litOf) { _litOf = page.Pointer; _lits = _litLooks = 0; _litAt = now + 0.35f; return; }
+            if (now < _litAt || _lits > 2 || _litLooks > 8) return;
+            _litAt = now + 0.35f; _litLooks++;
+            var m = Marks.Module; if (Stale || !_ready || m?.m_currentSubtabsList is not { m_builtSubmenus: { } tabs }) return;
+            PanelSubtabInfo own = null; int of = 0;
+            for (int i = 0; i < tabs.Count; i++)
+                if (tabs[i]?.PropertyValue is { } t && (uint)t.PanelUID == id.ID) { own = t; of++; }
+            string name = own?.TranslationString ?? "", lit = Rail.LitTab();
+            if (of != 1 || name == "" || !TabRule.Other(lit, name)) { if (_lits > 0 && _litNotes++ < 6) Note($"now \"{lit}\" is lit"); if (_lits > 0) _lits = 3; return; }
+            if (_lits++ >= 2) { if (_litNotes++ < 6) Note($"\"{lit}\" stays lit on {name}"); return; }
+            if (_litNotes++ < 6) Note($"\"{lit}\" is lit on {name} (left alone by FM: {id.Description?.DoNotUpdateTabSelections}, its last: #{m.m_currentOpenPanel?.m_value?.name}): lit anew");
+            if (_lits == 2) m.ResetSecondaryTabSelection();
+            if (!m.UpdateSecondaryTabSelection(id, own.GetObjectUniqueIDToCheck())) Note($"FM finds no tab for {name}");
+        }
+        catch (Exception e) { _noLit = true; Note("the lit tab is left to FM: " + Settings.FirstLine(e.Message)); }
+    }
+
     internal static void Look(GameWorldTabsAndBookmarksModule m, float now)
     {
         if (_off) return;

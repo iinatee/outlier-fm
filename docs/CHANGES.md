@@ -2,9 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
-## 28 Dec 2026: what the runner found in 0.49.0 in 21:9: Training, a talk with a player, hidden attributes (NOT YET SEEN IN GAME)
+## 28 Dec 2026: what the second look at 0.49.0 found (NOT YET SEEN IN GAME)
 
-The mended 0.49.0 ran without a crash. These points were wrong on its new pages.
+- **Edit Search**: ticked attributes still stood under Conditions as well. FM's switch before a condition is on for "And", and it was read the other way round, so all of them counted as "Or" and stayed. An attribute with "Or" does stay, on purpose.
+- **Development**: still no line for anyone. The season comes from FM as a list of lines, each with its points inside, so one line looked like one point. The points are read from FM's records (read in FM's own chart).
+- **A choice in one of FM's drop-downs** (focus, both roles, intensity) showed only after the page was opened again: FM says nothing to those who asked before the choice. The drop-down's own words are shown at once, and FM is asked anew three times within two seconds.
+- **The lit tab**: Individual Training, opened by its own tab, left the tab before it lit. A Training page that has stood for a moment gets its own tab lit, by FM's own function (`TabLists.Lit`). The log says what FM had.
+- **Hidden attributes without the in-game editor**: what is read was thrown away because one of the nine attributes in sight that it is compared with differed, though all thirteen hidden ones were what FM's editor says. Five of them the same, and two thirds of all, is proof enough; FM's own word on the hidden ones is the best proof. The log names the one that differs.
+- "No pitch or gym" and "Then 3 to 4/10" where the longer words don't fit.
+
+## 28 Dec 2026: what the runner found in 0.49.0 in 21:9: Training, a talk with a player, hidden attributes
+
+Seen in the game in 21:9 at 18:17, all but Development, Edit Search and the lit tab (mended above). The mended 0.49.0 ran without a crash. These points were wrong on its new pages.
 
 - **The calendar went empty** after a session was set, after Undo, a drag or a paste. A tile that is made again came last on the page, so the calendar's ground lay over its days. It goes back to its place in the page's order (`Bx.Above`, `ClubView.Pump`).
 - **A choice in a row's drop-down did nothing** on Individual. The press also chose the player, his details came in, and the row was made again with FM's list open in it. The details no longer make the rows again, and the page waits while one of FM's lists is open (`FmButton.Choosing`).

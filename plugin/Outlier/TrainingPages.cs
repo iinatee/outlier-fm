@@ -99,11 +99,14 @@ internal static class TrainingPages
             if (!Settings.On("Training")) { if (TrainingRead.Busy || All.Any(s => s.On != null)) Off(); return; }
             if (MatchMode.Live) return; Poll(now); bool open = false; foreach (var s in All) open |= Up(s);
             if (open) { Wants(now); TrainingRead.Step(now, Idle.ForPage(All.Any(s => Up(s) && !s.Shown) ? 8 : 4)); TrainingWrite.Ready(now); } else Ahead(now);
+            FmButton.Choosing(now); if (FmButton.Choices != _choices) { _choices = FmButton.Choices; var c = FmButton.Chosen; TrainingRead.Picked(c.Own, c.Key ?? "", c.Words, now); }
+            if (open) { VisualElement page = null; foreach (var s in All) if (Up(s)) page = s.Page ?? s.On; if (page != null && page.Pointer != _litPage) { _litPage = page.Pointer; _lit = page.TryCast<SI.Bindable.Panel>(); } TabLists.Lit(_lit, now); } else if (_lit != null) { _lit = null; _litPage = IntPtr.Zero; TabLists.Lit(null, now); }
             TrainingRead.Watch((Up(Individual) || Up(Development)) && TrainingRead.In("men")); TrainingWrite.Step(now);
             foreach (var s in All) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); } at = null;
         }
         catch (Exception e) { Fail(at, e); }
     }
+    private static int _choices; private static SI.Bindable.Panel _lit; private static IntPtr _litPage;
     private static bool Up(Slot s) => s.Page != null || s.Seen && !s.Stage.Away;
 
     // Before any of them is opened: the calendar and the players, a part at a time in quiet frames

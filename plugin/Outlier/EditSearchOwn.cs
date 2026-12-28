@@ -217,12 +217,18 @@ internal static class EditSearchOwn
     // Changed to "And" its row stays until the list changes, so that a slip can be put right where it was made
     private static void AskOr(bool[] them)
     {
-        Fm.Release(OrAsks);
+        Fm.Release(OrAsks); float asked = Time.realtimeSinceStartup;
         for (int i = 1; i < them.Length; i++)                    // the first has no word before it
         {
             int at = i;
             if (!them[i] || Fm.AsTyped(_fms[i]) is not { } rule) continue;
-            OrAsks.Add(Fm.Request(rule, "LogicalOperatorSelection", v => { if (v != null && ClubAsk.Yes(v) && Or.Add(at)) { _again = true; if (_ors++ < 6) Log($"the attribute at place {at} has \"Or\" before it: it stays among the conditions"); } }));
+            OrAsks.Add(Fm.Request(rule, "LogicalOperatorSelection", v =>
+            {
+                // on is "And" (the switch in FM's own row too), and FM may say "off" first, before it knows
+                if (v == null || EditSearchRule.And(ClubAsk.Number(v), ClubAsk.Str(v)) is not { } and) return;
+                if (and) { if (Time.realtimeSinceStartup - asked < 1f && Or.Remove(at)) _again = true; }
+                else if (Or.Add(at)) { _again = true; if (_ors++ < 6) Log($"the attribute at place {at} has \"Or\" before it: it stays among the conditions"); }
+            }));
         }
     }
 
@@ -315,7 +321,7 @@ internal static class EditSearchOwn
                 if (!up && !down) continue;
                 r = Rows[rows[i].Pointer] = new Dressed { Of = rows[i], Either = rows[i].Q("OlrEither", (string)null), Up = rows[i].Q(UpArrow, (string)null), Down = rows[i].Q(DownArrow, (string)null) };
             }
-            bool where = up && r.Either != null && r.Either.TryCast<SICheckBox>() is { Value: false };
+            bool where = up && r.Either != null && r.Either.TryCast<SICheckBox>() is { Value: true };      // an "Or" is still said
             if (r.First != where) { r.First = where; Word(r); }
             if (r.NoUp != up) { r.NoUp = up; Still(r.Up, up); }
             if (r.NoDown != down) { r.NoDown = down; Still(r.Down, down); }

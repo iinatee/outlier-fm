@@ -202,14 +202,45 @@ internal sealed class FmButton
     internal bool Chooses => ReferenceEquals(_choosing, this);
     private void Opens()
     {
-        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; _listed = _counted = false; _said = Says(); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+    }
+    // What FM's drop-down says now: its own words for what is chosen in it, which it has at once
+    private static bool _listed, _counted; private static string _said = "";
+    internal static int Choices; internal static (string Own, string Key, string Words) Chosen;
+    private string Says()
+    {
+        try
+        {
+            if (_fm?.TryCast<SIDropdown>() is not { } m) return "";
+            for (int i = 0; i < m.hierarchy.childCount; i++) if (m.hierarchy[i] is { name: "SelectionField" } field) return Words(field, 0);
+        }
+        catch { }
+        return "";
+        static string Words(VisualElement e, int d)
+        {
+            if (e.resolvedStyle.display == DisplayStyle.None) return "";
+            if (e.TryCast<TextElement>()?.text is { Length: > 1 } t) return (Fm.Text(t) ?? "").Trim();
+            for (int i = 0; d < 10 && i < e.hierarchy.childCount; i++) if (Words(e.hierarchy[i], d + 1) is { Length: > 0 } s) return s;
+            return "";
+        }
     }
     internal static bool Choosing(float now)
     {
         if (_choosing == null) return false;
-        try { if (_choosing._fm?.TryCast<SIDropdown>() is { } m && m.panel != null && (m.IsOpen || m.SelectionEvents?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending)) _choseAt = now; } catch { }
+        try
+        {
+            if (_choosing._fm?.TryCast<SIDropdown>() is { } m && m.panel != null)
+            {
+                bool open = m.IsOpen; if (open || m.SelectionEvents?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending) _choseAt = now;
+                if (_listed && !open && _choosing.Says() is { Length: > 0 } s && s != _said) { _said = s; _counted = true; Chosen = (_choosing._act.Own, _choosing._act.Key, s); Choices++; }
+                _listed |= open;
+            }
+        }
+        catch { }
         if (now - _choseAt is >= 0 and < 0.6f) return true;
+        // its list was open and the words on it are the same: perhaps nothing was chosen, perhaps they come late
+        if (_listed && !_counted) { Chosen = (_choosing._act.Own, _choosing._act.Key, ""); Choices++; }
         _choosing = null; return false;
     }
     private bool InLine() { try { return _fm?.TryCast<SIButton>()?.Events?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending; } catch { return false; } }

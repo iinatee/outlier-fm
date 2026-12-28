@@ -235,10 +235,28 @@ public class TrainingTests
         Assert.All(TrainingRule.Scores.Concat(TrainingRule.Areas().Select(a => TrainingRule.AreaNow(a.Key))), s => Assert.EndsWith("OverallEffectiveness", s)); Assert.Equal("TacticalUnderstanding.PassingStyle.OverallEffectiveness", TrainingRule.AreaNow("PassingStyle")); Assert.Equal(5, TrainingRule.Scores.Length);
     }
 
-    // "FM has no line for this player yet", though FM's own page had it: the last weeks are plain numbers, not points
+    // "FM has no line for this player yet", though FM's own page had it: the last weeks are plain numbers, the season is a list of lines with their points in them
     [Fact]
-    public void A_players_line_is_read_from_plain_numbers_and_from_points()
+    public void A_players_line_is_read_from_plain_numbers_and_from_lines_of_points()
     {
-        string s = Source("TrainingRead.cs"); int i = s.IndexOf("void Line(string path)", StringComparison.Ordinal); string line = s.Substring(i, s.IndexOf('\n', i) - i); Assert.Contains("ClubAsk.Number(x)", line); Assert.Contains("GraphPointY", line);
+        string s = Source("TrainingRead.cs"); int i = s.IndexOf("void Line(string path)", StringComparison.Ordinal); string line = s.Substring(i, s.IndexOf("}, true, at, 80);", i, StringComparison.Ordinal) - i);
+        Assert.Contains("rows.Select(Points)", line); Assert.Contains("Height(x)", line); Assert.True(line.IndexOf("rows.Select(Points)", StringComparison.Ordinal) < line.IndexOf("rows.Count > 1", StringComparison.Ordinal), "one line in the list is no reason to leave it");
+        Assert.Contains("PointsOf = 0x76445354, HeightOf = 0x64456B54", s);
+    }
+
+    // Chosen in one of FM's drop-downs, the old value stood there until the page was opened again: each of the four is known by its template, and what is heard of it by the same name
+    [Fact]
+    public void What_is_chosen_in_a_drop_down_is_shown_at_once()
+    {
+        string s = Source("TrainingRead.cs");
+        foreach (string of in new[] { "focus", "role", "oop", "intensity" }) { Assert.Contains($"Put(\"{of}\", ", s); Assert.Contains($"One(\"{of}\", \"", s); }
+        Assert.Contains("TrainingRead.Picked(", Source("TrainingPages.cs"));
+    }
+
+    [Fact]
+    public void No_pitch_or_gym_work_fits_its_drop_down()
+    {
+        // 148 wide in the rows of Individual Training
+        Assert.True(Sheet.Wide("No pitch or gym", 12) <= 148 - 32); Assert.Equal("No pitch or gym work", TrainingRule.Level(0));
     }
 }

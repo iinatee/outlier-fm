@@ -37,10 +37,12 @@ internal static class TrainingPeople
     }
 
     // One of FM's drop-downs: what is chosen, as FM says it
+    private static readonly string NoWork = TrainingRule.Level(0);
     internal static void Choose(Bx p, float x, float y, float w, TrainMan m, string drop, string s, TrainFacts f, float h = 30)
     {
+        string said = s; if (s == NoWork && Wide(s, 12) > w - 32) s = "No pitch or gym";
         var b = TrainingPlan.Field(p, x, y, w, h, s == "" ? "-" : s, null, false, s is "" or "None" ? Soft : Txt, Wide(s, 13) <= w - 34 ? 13 : 12); if (m.Src == null) return;
-        b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = s, Key = $"{m.Id} {s}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
+        b.Add(new Bx { X = -1, Y = -1, W = w, H = h, Act = new FmAct { Own = drop, On = m.Src, Text = said, Key = $"{m.Id} {said}", Bare = true, With = new[] { ("team", f.Team), ("human", ClubHuman), ("judge", ClubJudge) } } });
     }
     internal static object ClubHuman, ClubJudge;           // FM's values of the manager and of who judges the players: set by TrainingPages
 

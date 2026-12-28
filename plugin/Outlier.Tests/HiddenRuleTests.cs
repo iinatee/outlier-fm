@@ -42,12 +42,15 @@ public class HiddenRuleTests
     }
 
     [Fact]
-    public void OnlyExactAttributesProveAnythingAndOneThatDiffersEndsIt()
+    public void OnlyExactAttributesProveAnythingAndMostOfThemMustBeTheSame()
     {
         var five = Enumerable.Range(8, 5).Select(v => (v, v, v)).ToList();
         Assert.Equal(HiddenRule.Proof.Right, HiddenRule.Prove(five)); Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Take(4)));
         Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Select(f => (f.Item1 - 2, f.Item1 + 2, 1)))); Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Select(f => (0, 0, f.Item3))));
-        Assert.Equal(HiddenRule.Proof.Wrong, HiddenRule.Prove(five.Append((9, 9, 10))));
+        // one or two of the nine that differ say nothing about the rest (0.49.0 in FM); more of them do
+        Assert.Equal(HiddenRule.Proof.Right, HiddenRule.Prove(five.Append((9, 9, 10)))); Assert.Equal(HiddenRule.Proof.Right, HiddenRule.Prove(five.Append((9, 9, 10)).Append((9, 9, 10))));
+        Assert.Equal(HiddenRule.Proof.Wrong, HiddenRule.Prove(five.Concat(Enumerable.Repeat((9, 9, 10), 3)))); Assert.Equal(HiddenRule.Proof.Wrong, HiddenRule.Prove(Enumerable.Repeat((9, 9, 10), 9)));
+        Assert.Equal(HiddenRule.Proof.None, HiddenRule.Prove(five.Take(3).Append((9, 9, 10))));
     }
 
     [Fact]
