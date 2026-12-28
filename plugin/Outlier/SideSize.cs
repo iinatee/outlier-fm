@@ -28,11 +28,18 @@ internal static class SideSize
         try
         {
             if (!whole) { if (Had.Count > 0) Back(); return; }
-            bool failed = Rule.Failed; float k = Rule.Look(true, width, now);
+            bool failed = Rule.Failed; float k = Rule.Look(true, width, now, width < SideSizeRule.Need && Stands());
             if (k > 1f) Wider(k, width);
             else if (Rule.Failed && !failed) { Note($"the screen is {width:0} wide and {SideSizeRule.Need:0} are needed: the list stays a strip"); Back(); }
         }
         catch (Exception e) { _off = true; Note("off, the list stays a strip: " + Settings.FirstLine(e.Message)); try { Back(); } catch { } }
+    }
+
+    // Is what was set last still there, on all of them?
+    private static bool Stands()
+    {
+        foreach (var h in Had.Values) if (h.Of == null || h.Of.referenceResolution != h.Is || h.Of.scale != h.ScaleIs) return false;
+        return Had.Count > 0;
     }
 
     private static void Wider(float k, float width)

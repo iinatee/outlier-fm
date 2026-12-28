@@ -20,7 +20,7 @@ internal static partial class MatchNow
 {
     internal static readonly string[] MoreParts = { "scores", "squad", "set" };
     private static GridState _state;                                          // what is chosen on it stays so in the next match, but for what was opened: that begins shut
-    private static void Keep(Match m) { _state ??= new GridState(); _state.Large = _state.Stats = false; _state.On = _state.Full = 0; _state.HideLeft = _state.HideRight = true; _state.Menu = _state.Open = ""; Array.Clear(_state.Pick); Array.Clear(_state.Phase); m.Stage.F.Grid = _state; }
+    private static void Keep(Match m) { _state ??= new GridState(); _state.Begins(); m.Stage.F.Grid = _state; }
 
     private class Layer
     {

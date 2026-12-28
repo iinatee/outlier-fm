@@ -73,7 +73,7 @@ internal sealed class FmButton
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (_answers) Once();
+        if (_answers) Once(); else if (act.Own != "") Opens();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
@@ -194,6 +194,55 @@ internal sealed class FmButton
         return false;
     }
     internal bool Its => ReferenceEquals(_going, this);
+
+    // One of FM's drop-downs is open, or what was chosen in it is on its way. Its list hangs on the drop-down: made again in between, the list stands there for nothing
+    // and the choice never gets to FM (a player's focus, 28 Dec 2026: the press on his row asked for his details, and with those in all the rows were made again)
+    private static FmButton _choosing;
+    private static float _choseAt;
+    internal bool Chooses => ReferenceEquals(_choosing, this);
+    private void Opens()
+    {
+        Action<PointerDownEvent> down = e => { if (e.button == 0) { _choosing = this; _choseAt = Time.realtimeSinceStartup; _listed = _counted = false; _said = Says(); } }; var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
+        _keep.Add(down); _keep.Add(d); _box.RegisterCallback<PointerDownEvent>(d, TrickleDown.TrickleDown);
+    }
+    // What FM's drop-down says now: its own words for what is chosen in it, which it has at once
+    private static bool _listed, _counted; private static string _said = "";
+    internal static int Choices; internal static (string Own, string Key, string Words) Chosen;
+    private string Says()
+    {
+        try
+        {
+            if (_fm?.TryCast<SIDropdown>() is not { } m) return "";
+            for (int i = 0; i < m.hierarchy.childCount; i++) if (m.hierarchy[i] is { name: "SelectionField" } field) return Words(field, 0);
+        }
+        catch { }
+        return "";
+        static string Words(VisualElement e, int d)
+        {
+            if (e.resolvedStyle.display == DisplayStyle.None) return "";
+            if (e.TryCast<TextElement>()?.text is { Length: > 1 } t) return (Fm.Text(t) ?? "").Trim();
+            for (int i = 0; d < 10 && i < e.hierarchy.childCount; i++) if (Words(e.hierarchy[i], d + 1) is { Length: > 0 } s) return s;
+            return "";
+        }
+    }
+    internal static bool Choosing(float now)
+    {
+        if (_choosing == null) return false;
+        try
+        {
+            if (_choosing._fm?.TryCast<SIDropdown>() is { } m && m.panel != null)
+            {
+                bool open = m.IsOpen; if (open || m.SelectionEvents?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending) _choseAt = now;
+                if (_listed && !open && _choosing.Says() is { Length: > 0 } s && s != _said) { _said = s; _counted = true; Chosen = (_choosing._act.Own, _choosing._act.Key, s); Choices++; }
+                _listed |= open;
+            }
+        }
+        catch { }
+        if (now - _choseAt is >= 0 and < 0.6f) return true;
+        // its list was open and the words on it are the same: perhaps nothing was chosen, perhaps they come late
+        if (_listed && !_counted) { Chosen = (_choosing._act.Own, _choosing._act.Key, ""); Choices++; }
+        _choosing = null; return false;
+    }
     private bool InLine() { try { return _fm?.TryCast<SIButton>()?.Events?.Status == SI.Bindable.Events.EventContextBase.EventStatus.Sending; } catch { return false; } }
 
     // FM's part, bound under the page it stands on, with what it is for under FM's name for it. False: FM is still making the page

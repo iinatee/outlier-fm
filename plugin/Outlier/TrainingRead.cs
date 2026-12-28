@@ -114,14 +114,14 @@ internal static class TrainingRead
 
     private static void Tactic(Part p)
     {
-        var a = p.A; a.At = At(); const string e = "Tactic.TacticalEffectiveness."; var t = new TrainTactic { Team = Team }; var raw = new List<string>();
+        // FM says nothing of a tactic that isn't asked for by one side of the ball and by the team that wants to know (0.49.0's first run: "Reading your tactic" stayed)
+        var a = p.A; a.At = ClubAsk.PlaceOf(ClubOurs.Club, Team, null, true, null, ("boolean", TypedValue.Create(true)), ("teamrequestingreport", Team)); const string e = "Tactic.TacticalEffectiveness."; var t = new TrainTactic { Team = Team }; var raw = new List<string>();
         a.Text(Team, "Tactic.Name", s => t.Name = s);
-        foreach (var (path, s) in new[] { ("OverallEffectiveness", t.Overall), ("TacticalUnderstanding.OverallEffectiveness", t.Understanding), ("PlayerAbility", t.Ability), ("PlayerBuyIn", t.BuyIn), ("NextMatchInformation", t.Match) }) Score(a, Team, e + path, s);
+        foreach (var (path, s) in TrainingRule.Scores.Zip(new[] { t.Overall, t.Understanding, t.Ability, t.BuyIn, t.Match })) Score(a, Team, e + path, s);
         foreach (var x in t.Areas)
         {
-            // the areas stand under the understanding or, in FM's summary of a tactic, beside it: whichever answers
-            Score(a, Team, e + "TacticalUnderstanding." + x.Key, x.Now);
-            if (raw.Count == 0) { raw.Add(""); a.Ask(Team, e + "TacticalUnderstanding." + x.Key, v => { if (!_scales) { _scales = true; Note($"FM's score of {x.Key}: {Short(Fm.Describe(v))}"); } }, false); }
+            Score(a, Team, e + TrainingRule.AreaNow(x.Key), x.Now);
+            if (raw.Count == 0) { raw.Add(""); a.Ask(Team, e + TrainingRule.AreaNow(x.Key), v => { if (!_scales) { _scales = true; Note($"FM's score of {x.Key}: {Short(Fm.Describe(v))}"); } }, false); }
         }
         p.Put = () => { foreach (var x in t.Areas) if (F.Tactic.Areas.Find(q => q.Key == x.Key) is { } was) { x.Type = was.Type; x.Name = was.Name; x.Then = was.Then; } t.Then = F.Tactic.Then; F.Tactic = t; Names(); };
     }
@@ -188,12 +188,15 @@ internal static class TrainingRead
         {
             var r = (TypedValue)w.Src; var on = At(("date", w.When as TypedValue)); var copy = (TypedValue)w.When;
             a.Text(r, "TrainingScheduleName", s => w.Name = s); a.Ask(r, "ScheduleCategory", v => { w.CategoryValue = Fm.Rewrap(v); }); a.Text(r, "ScheduleCategoryDisplayName", s => w.Category = s); a.Ask(r, "ScheduleIndex", v => w.IndexValue = Fm.Rewrap(v), false);
-            a.Ask(r, "CanEditTrainingSchedule", v => w.Edit = ClubAsk.Yes(v)); a.Ask(r, "CanResetTrainingSchedule", v => w.Reset = ClubAsk.Yes(v), false); a.Num(r, "TrainingIntensitiesAverage", n => w.Intensity = Hundred(n));
+            a.Ask(r, "CanEditTrainingSchedule", v => w.Edit = ClubAsk.Yes(v)); a.Ask(r, "CanResetTrainingSchedule", v => w.Reset = ClubAsk.Yes(v), false); a.Num(r, "TrainingIntensitiesAverage", n => w.Intensity = n);          // of a hundred, as FM's own bar for it
             a.Ask(Human, Cal + "CanPasteTrainingWeek", v => w.Paste = ClubAsk.Yes(v), false, on); Effects(a, r, w.Effects);
             foreach (var d in w.Days) Day(a, d);
+            // the days of the month's own list say no intensity: the week's, by their names, do
+            for (int i = 0; i < Week.Length && i < w.Days.Length; i++) { var d = w.Days[i]; string day = Week[i]; a.Num(r, day + ".TrainingIntensitiesAverage", n => { if (_loads++ < 7) Note($"intensity of a {day}: {n:0.##} by its week, {d.Intensity:0.##} on its own"); if (n > 0) d.Intensity = n; }, false); }
         }
         return true;
     }
+    private static int _loads; private static bool _rows;
     private static double Hundred(double n) => n <= 1.0001 && n > 0 ? n * 100 : n;
 
     private static void Effects(ClubAsk a, TypedValue from, List<TrainEffect> into, bool counts = true) => a.List(from, "ScheduleImpactList", rows =>
@@ -203,7 +206,7 @@ internal static class TrainingRead
 
     private static void Day(ClubAsk a, TrainDay d)
     {
-        if (d.Src is not TypedValue r) return; a.Num(r, "TrainingIntensitiesAverage", n => d.Intensity = Hundred(n));
+        if (d.Src is not TypedValue r) return; a.Num(r, "TrainingIntensitiesAverage", n => { if (n > 0 || double.IsNaN(d.Intensity)) d.Intensity = n; });
         a.List(r, "Events", rows =>
         {
             var all = new List<TrainSlot>(); void Put() { var was = all.Where(s => s.Type >= 0 || s.Match || s.Name != "").ToList(); foreach (var s in was) if (s.Index > 2) s.Index = -1; d.Slots = TrainingRule.Places(was.Select(Copy).ToList()); d.In = true; }
@@ -282,7 +285,8 @@ internal static class TrainingRead
     {
         if (WeekOf(week) is not { When: TypedValue date }) return false;
         var a = p.A; a.At = At(("date", date)); var then = new TrainScore(); var areas = TrainingRule.Areas(); var all = new List<TrainAdvice>(); const string e = Cal + "ProjectedTacticalEffectiveness.";
-        Score(a, Human, e + "TacticalUnderstanding.OverallEffectiveness", then); foreach (var x in areas) Score(a, Human, e + "TacticalUnderstanding." + x.Key, x.Then);
+        // what is projected is FM's summary of a tactic: the understanding is a score itself in it, and the areas stand beside it
+        Score(a, Human, e + "TacticalUnderstanding", then); foreach (var x in areas) Score(a, Human, e + x.Key, x.Then);
         a.List(Human, Cal + "ProjectedTacticalUnderstandingAdvice", rows => { all.Clear(); foreach (var r in rows) { var x = new TrainAdvice(); all.Add(x); a.Words(r, "Text", s => x.Text = s); a.Ask(r, "IsPro", v => { x.Good = ClubAsk.Yes(v); x.KindIn = true; }); } }, most: 12);
         p.Put = () =>
         {
@@ -341,8 +345,8 @@ internal static class TrainingRead
 
     private static void Man(ClubAsk a, TypedValue r, TrainMan m)
     {
-        a.Named(r, "", m.P); a.Text(r, "FullContract.AgreedPlayingTime.DisplayValue", s => m.Status = s, false); a.Text(r, "PositionCombinedString", s => m.Position = s); a.Num(r, "Age", n => m.Age = n); a.Num(r, "Condition", n => m.Condition = Hundred(n), false);
-        a.Text(r, "InjuryRiskLevel", s => { if (!double.TryParse(s, out _)) m.Injury = s; }, false); a.Text(r, "InjuryRiskLevel.DisplayValue", s => m.Injury = s, false); Stars(a, r, m); const string t = "PlayerTraining.";
+        a.Named(r, "", m.P); a.Text(r, "FullContract.AgreedPlayingTime.DisplayValue", s => m.Status = s, false); a.Text(r, "PositionCombinedString", s => m.Position = s); a.Num(r, "Age", n => m.Age = n); a.Num(r, "Condition", n => m.Condition = n < 0 ? double.NaN : Hundred(n), false);          // under nought: injured, FM gives none
+        a.Num(r, "InjuryRiskLevel", n => m.Injury = TrainingRule.Risk(n), false); Stars(a, r, m); const string t = "PlayerTraining.";
         a.Ask(r, "PlayerTraining", v => m.Training = Fm.Rewrap(v)); a.Num(r, t + "TrainingRating", n => m.Rating = Mark(n)); a.Text(r, t + "Workload.DisplayValue", s => m.Words = s, false); a.Text(r, t + "Workload", s => { if (m.Words == "" && !double.TryParse(s, out _)) m.Words = s; }, false);
         a.Text(r, t + "AdditionalFocus.IndividualTrainingType.Name", s => { m.Focus = s; m.FocusIn = true; }); a.Text(r, t + "TrainingPosition.NewPositionAndRole.DisplayValue", s => m.Role = s); a.Text(r, t + "OOPTraining.IndividualOOPTrainingRole.Name", s => m.Oop = s, false);
         a.List(r, t + "AdditionalFocus.IndividualTrainingType.ImportantAttributes", rows => { m.Trained.Clear(); foreach (var x in rows) Attribute(a, x, s => { if (s != "" && !m.Trained.Contains(s)) m.Trained.Add(s); }); }, false, most: 12);
@@ -359,20 +363,51 @@ internal static class TrainingRead
 
     // What FM's own drop-downs change while a page is open: heard for as long as it is
     private static ClubAsk _watch; private static List<TrainMan> _watched;
+    // Something was chosen in one of FM's drop-downs (after 0.49.0: the old value stood there until the page was opened again, as FM says nothing to those who asked before): the
+    // drop-down's own words at once, and all of it asked anew, a few times. The value from before the choice counts for nothing until the players are read anew or the page is closed
+    private static readonly List<float> _anew = new(); private static readonly Dictionary<string, (string Was, float At)> _past = new();
+    internal static void Picked(string own, string key, string words, float now)
+    {
+        if (F.Men.Find(m => key.StartsWith(m.Id + " ", StringComparison.Ordinal)) is not { } man) return; string which = "";
+        void Put(string of, string was, Action<string> set) { which = of; if (words == was || words == "") return; _past[man.Id + of] = (was, now); set(words); Version++; }
+        switch (own)
+        {
+            case TrainingPeople.Drop.Focus: Put("focus", man.Focus, s => man.Focus = s); break; case TrainingPeople.Drop.Role: Put("role", man.Role, s => man.Role = s); break;
+            case TrainingPeople.Drop.Oop: Put("oop", man.Oop, s => man.Oop = s); break; case TrainingPeople.Drop.Intensity: Put("intensity", man.Intensity, s => man.Intensity = s); break; default: return;
+        }
+        if (_picks++ < 12) Out.Line($"training: chosen for {which}: {(words == "" ? "FM's drop-down says the same as before" : words)}"); _anew.Clear(); _anew.AddRange(new[] { now + 0.3f, now + 1f, now + 2.2f });
+    }
+    private static int _picks;
+    private static bool Before(string which, string s)
+    {
+        if (!_past.TryGetValue(which, out var p) || p.Was != s) return false;
+        if (Time.realtimeSinceStartup - p.At > 2f && _picks++ < 12) Out.Line($"training: FM still says {s}, two seconds after another was chosen"); return true;
+    }
     internal static void Watch(bool on)
     {
-        if (!on || Reading("men")) { _watch?.End(); _watch = null; _watched = null; return; } if (ReferenceEquals(_watched, F.Men) || F.Men.Count == 0) { _watch?.Pump(Idle.ForPage(1)); return; }
+        if (!on || Reading("men")) { _watch?.End(); _watch = null; _watched = null; _past.Clear(); _anew.Clear(); return; } if (_anew.Count > 0 && Time.realtimeSinceStartup >= _anew[0]) { _anew.RemoveAt(0); _watched = null; } if (ReferenceEquals(_watched, F.Men) || F.Men.Count == 0) { _watch?.Pump(Idle.ForPage(1)); return; }
         _watch?.End(); _watched = F.Men; var a = _watch = new ClubAsk("training watch") { Stays = true, At = At() };
         foreach (var m in F.Men)
         {
             if (m.Src is not TypedValue src) continue; const string t = "PlayerTraining.";
-            void One(string path, Func<string> was, Action<string> set) => a.Text(src, t + path, s => { if (s == "" || s == was()) return; set(s); Version++; if (path.StartsWith("Add")) Trained(m, src); }, false);
-            One("AdditionalFocus.IndividualTrainingType.Name", () => m.Focus, s => m.Focus = s); One("TrainingPosition.NewPositionAndRole.DisplayValue", () => m.Role, s => m.Role = s); One("OOPTraining.IndividualOOPTrainingRole.Name", () => m.Oop, s => m.Oop = s); One("TrainingIntensityOrRest.IndividualTrainingIntensityRow.DisplayValue", () => m.Intensity, s => m.Intensity = s);
+            void One(string of, string path, Func<string> was, Action<string> set) => a.Text(src, t + path, s => { if (s == "" || Before(m.Id + of, s)) return; bool same = s == was(); if (same && (of != "focus" || !_past.ContainsKey(m.Id + of))) return; if (!same) { set(s); Version++; } if (of == "focus") Trained(m, src); }, false);
+            One("focus", "AdditionalFocus.IndividualTrainingType.Name", () => m.Focus, s => m.Focus = s); One("role", "TrainingPosition.NewPositionAndRole.DisplayValue", () => m.Role, s => m.Role = s); One("oop", "OOPTraining.IndividualOOPTrainingRole.Name", () => m.Oop, s => m.Oop = s); One("intensity", "TrainingIntensityOrRest.IndividualTrainingIntensityRow.DisplayValue", () => m.Intensity, s => m.Intensity = s);
         }
         void Trained(TrainMan m, TypedValue src) => a.List(src, "PlayerTraining.AdditionalFocus.IndividualTrainingType.ImportantAttributes", rows => { m.Trained.Clear(); foreach (var x in rows) Attribute(a, x, s => { if (s != "" && !m.Trained.Contains(s)) { m.Trained.Add(s); Version++; } }); }, false, most: 12);
     }
 
     private static TrainMan ManOf(string id) => F.Men.Find(m => m.Id == id);
+
+    // FM's chart data (FM's numbers for them in its records): the points of one line, and how high a point is
+    private const uint PointsOf = 0x76445354, HeightOf = 0x64456B54;
+    private static int _drawn;
+    private static TypedValue Held(TypedValue row, uint id) { try { return row.Get()?.TryCast<Record>() is { } rec && rec.ContainsKey(id) ? rec[id] : null; } catch { return null; } }
+    private static List<TypedValue> Points(TypedValue row)
+    {
+        if (Held(row, PointsOf) is not { } v || Fm.AsList(v) is not { } l) return null;
+        var o = new List<TypedValue>(); for (int i = 0, n = Math.Min(Fm.N(l), 80); i < n; i++) if (Fm.AsTyped(l[i]) is { } t) o.Add(t); return o;
+    }
+    private static double Height(TypedValue p) => Held(p, HeightOf) is { } v ? ClubAsk.Number(v) : ClubAsk.Number(p);
 
     // How a player has come on: FM's progress report, for the role FM trains him in
     private static bool Report(Part p, string id)
@@ -383,7 +418,14 @@ internal static class TrainingRead
             if (sent || role == null) return; sent = true; var at = At(("rolemask", role));
             a.Ask(src, r + "Available", v => there = ClubAsk.Yes(v), true, at); a.Words(src, r + "ProgressionSummary", s => summary = s, false, at);
             foreach (var (name, up) in new[] { ("IncreasedAttributes", true), ("DecreasedAttributes", false) }) a.List(src, r + name, rows => { changes.RemoveAll(c => c.Up == up); foreach (var x in rows) changes.Add(Change(a, x, up)); }, true, at, 20);
-            void Line(string path) => a.List(src, r + path, rows => { if (rows.Count < 2 || line.Count > 0) return; for (int i = 0; i < rows.Count; i++) { int k = i; double x = double.NaN, y = double.NaN; line.Add(null); void Set() { if (!double.IsNaN(x) && !double.IsNaN(y)) line[k] = (x, y); } a.Num(rows[i], "GraphPointX", n => { x = n; Set(); }); a.Num(rows[i], "GraphPointY", n => { y = n; Set(); }); } }, true, at, 80);
+            // the last weeks are plain numbers, one after the other. The season is a list of lines, each with its points in it, one a month; a month to come has none (read in FM's two charts of them)
+            void Line(string path) => a.List(src, r + path, rows =>
+            {
+                if (line.Count > 0) return; int of = rows.Count; bool lines = rows.Any(x => Points(x) != null); if (lines) rows = rows.Select(Points).FirstOrDefault(l => l != null && l.Count(x => !double.IsNaN(Height(x))) > 1) ?? new();
+                if (rows.Count > 1) foreach (var x in rows) { int k = line.Count; double y = Height(x); line.Add(double.IsNaN(y) ? null : (k, y)); }
+                if (_drawn++ < 6) Out.Line($"training: {path}: {of} {(lines ? "lines" : "numbers")}, {rows.Count} points, {line.Count(q => q != null)} with a height");
+                if (line.All(q => q == null)) line.Clear();
+            }, true, at, 80);
             Line("AbilityGraphDataRecent"); if (line.Count == 0) Full = () => Line("AbilityGraphDataFull");
         }
         a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => From(Fm.Rewrap(v)));
@@ -397,17 +439,22 @@ internal static class TrainingRead
     private static bool Detail(Part p, string id)
     {
         if (ManOf(id) is not { Src: TypedValue src }) return false; var a = p.A; a.At = At(); var all = Groups_.Select(g => new TrainAttrs { Name = g switch { "TechnicalGoalkeeping" => "Technical", "SetPieces" => "Set Pieces", _ => g } }).ToArray(); var pros = new List<string>(); var cons = new List<string>(); string words = "", glad = ""; bool keeper = false;
-        for (int i = 0; i < Groups_.Length; i++)
+        // FM gives a player's attributes for a role: the one he trains for
+        bool asked = false; void Attrs(TypedValue role)
         {
-            var g = all[i]; a.List(src, "Attributes" + Groups_[i], rows =>
+            if (asked || role == null) return; asked = true; var at = At(("rolemask", role)); a.Ask(src, "PlayerTraining.ProgressReport.IsGoalkeeper", v => keeper = ClubAsk.Yes(v), false, at);
+            for (int i = 0; i < Groups_.Length; i++)
             {
-                g.All.Clear(); foreach (var r in rows)
+                var g = all[i]; a.List(src, "Attributes" + Groups_[i], rows =>
                 {
-                    var x = new TrainAttr(); g.All.Add(x); a.Text(r, "AttributeTypeInfo.Name", s => x.Name = s); a.Num(r, "AttributeValues.PropertyValue", n => x.Value = n); a.Num(r, "AttributeValues.AttributeChangeValue", n => x.Move = n, false);
-                }
-            }, most: 24);
+                    g.All.Clear(); foreach (var r in rows)
+                    {
+                        var x = new TrainAttr(); g.All.Add(x); a.Text(r, "AttributeTypeInfo.Name", s => x.Name = s, true, at); a.Num(r, "AttributeValues.PropertyValue", n => x.Value = n, true, at); a.Num(r, "AttributeValues.AttributeChangeValue", n => x.Move = n, false, at);
+                    }
+                }, true, at, 24);
+            }
         }
-        a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", role => a.Ask(src, "PlayerTraining.ProgressReport.IsGoalkeeper", v => keeper = ClubAsk.Yes(v), false, At(("rolemask", Fm.Rewrap(role)))), false); a.Text(src, "HappinessTraining.Description", s => glad = s, false); a.Text(src, "PlayerDescription", s => words = s, false);
+        a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => { if (v.Get() != null) Attrs(Fm.Rewrap(v)); }); a.Words(src, "HappinessTraining.Description", s => glad = s, false); a.Words(src, "PlayerDescription", s => words = s, false);
         foreach (var (name, into) in new[] { ("ProsList", pros), ("ConsList", cons) }) a.List(src, "ClubCoachReport.ScoutedProConsList." + name, rows => { into.Clear(); foreach (var r in rows) a.Words(r, "ProConsShortString", s => { if (s != "" && !into.Contains(s)) into.Add(s); }, false); }, false, most: 8);
         p.Put = () =>
         {
@@ -447,7 +494,9 @@ internal static class TrainingRead
         {
             conditions.Clear(); foreach (var r in rows) { var c = new TrainCondition(); conditions.Add(c); a.Ask(r, "Condition", v => { c.No = (int)Zero(ClubAsk.Number(v), -1); c.Value = Fm.Rewrap(v); if (c.No >= 0) Choices(Team, Tt + "TrainingIntensities", c.Choices, At(("conditionrange", (TypedValue)c.Value))); }); a.Num(r, "TrainingSelectedIntensity", n => c.Level = (int)n); a.Num(r, "TrainingSelectedIntensity.PropertyValue", n => c.Level = (int)n, false); }
         }, most: 6);
+        // (the rows of a player's own list came without a word in 0.49.0's first run: what they are goes into the log, once)
         foreach (var m in F.Men) if (m.Src is TypedValue src) Choices(src, "PlayerTraining.IndividualTrainingIntensityList", by[m.Id] = new());
+        if (F.Men.Find(m => m.Src is TypedValue)?.Src is TypedValue one) a.List(one, "PlayerTraining.IndividualTrainingIntensityList", rows => { if (_rows || rows.Count == 0) return; _rows = true; Note($"a player's intensities, {rows.Count} rows: {Short(Fm.Describe(rows[0]))}"); }, false, null, 8);
         p.Put = () =>
         {
             if (conditions.Find(c => c.Choices.Count > 0) is { } any) F.Levels = any.Choices.Where(x => x.No >= 0).ToList();

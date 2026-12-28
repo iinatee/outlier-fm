@@ -186,4 +186,77 @@ public class TrainingTests
         foreach (var p in new[] { TrainingPlan.Build(f, l, 2030, 867), TrainingPeople.Individual(f, l, 2030, 867), TrainingPeople.Development(f, l, 2030, 867), TrainingGroups.Mentoring(f, l, 2030, 867), TrainingGroups.Intensity(f, l, 2030, 867), TrainingGroups.Coaches(f, l, 2030, 867) })
             Assert.Contains(All(p), b => b.Text?.StartsWith("Reading") == true);
     }
+
+    // The runner on 0.49.0, 28 Dec 2026: after a session was set, or Undo, "the calendar goes EMPTY". The calendar's ground was made again (Undo is on it) and came last, over the days
+    [Fact]
+    public void A_tile_made_again_goes_back_to_its_place()
+    {
+        var order = TrainingPlan.Build(Trainings.Facts(), new TrainLook(), 2030, 867).Kids.Select(k => k.Key).ToList(); var up = order.ToList(); var any = new Random(3); Assert.Contains("calendar", order);
+        foreach (string key in order.Concat(Enumerable.Range(0, 400).Select(_ => order[any.Next(order.Count)])))
+        {
+            up.Remove(key); up.Add(key);                                    // as Unity adds it: last
+            if (Bx.Above(order, key, up.Contains) is { } above) { up.Remove(key); up.Insert(up.IndexOf(above), key); } Assert.Equal(order, up);
+        }
+        Assert.Null(Bx.Above(order, "not one of the page's", up.Contains)); Assert.Equal("c", Bx.Above(new() { "a", "b", "c" }, "a", k => k != "b"));      // one that isn't up yet is passed over
+        Assert.Contains("PlaceBehind(_shown[above].El)", Source("ClubView.cs"));
+    }
+
+    // Picking a focus in a row did nothing: the press on the row asked for the player's details, and with those in FM's open drop-down was made again
+    [Fact]
+    public void A_players_details_dont_make_his_row_again()
+    {
+        var f = Trainings.Facts(); ulong Rows() => All(TrainingPeople.Individual(f, new TrainLook { Man = f.Men[1].Id }, 2030, 867)).Single(b => b.Rows > 0 && b.Sig?.StartsWith("individual") == true).Holds; ulong was = Rows(); var m = f.Men[1];
+        m.Happiness = "Another word"; m.DetailIn = !m.DetailIn; m.ReportIn = !m.ReportIn; m.Report = !m.Report; m.Changes = new() { new TrainChange { Name = "Passing", Up = true } }; m.Injury = "High"; m.Condition = 12; Assert.Equal(was, Rows());
+        m.Focus = "Another focus"; Assert.NotEqual(was, Rows());
+    }
+
+    [Fact]
+    public void FMs_words_for_an_intensity_are_whole_in_the_rows()
+    {
+        var words = All(TrainingPeople.Individual(Trainings.Facts(), new TrainLook(), 2030, 867)).Select(b => b.Text).ToHashSet(); foreach (string s in new[] { "Normal Intensity", "Double Intensity", "Automatic" }) Assert.Contains(s, words);
+    }
+
+    // The names of a player's own choices never came in FM: his intensity stood there as words that couldn't be pressed
+    [Fact]
+    public void An_intensity_can_be_chosen_also_without_the_names_of_the_choices()
+    {
+        var f = Trainings.Facts(); foreach (var m in f.Men) { m.Src = new object(); m.Choices.Clear(); } var acts = All(TrainingGroups.Intensity(f, new TrainLook(), 2030, 867)).Where(b => b.Act != null).Select(b => b.Act).ToList();
+        foreach (var m in f.Men) Assert.Contains(acts, a => a.Own == TrainingPeople.Drop.Intensity && ReferenceEquals(a.On, m.Src)); Assert.DoesNotContain(All(TrainingGroups.Intensity(Trainings.Facts(), new TrainLook(), 2030, 867)), b => b.Act?.Own == TrainingPeople.Drop.Intensity);
+    }
+
+    [Theory]
+    [InlineData(0, "None")] [InlineData(47, "Low")] [InlineData(94, "Low")] [InlineData(121, "Normal")] [InlineData(175, "Increased")] [InlineData(299, "High")] [InlineData(350, "Very High")] [InlineData(-1, "")] [InlineData(double.NaN, "")]
+    public void An_injury_risk_has_FMs_word_for_its_number(double n, string says) => Assert.Equal(says, TrainingRule.Risk(n));
+
+    // FM's names in a tactic's effectiveness (tools/fm-names): only the whole's score is a score itself; the rest have one in them. Asked for as scores they were never answered
+    [Fact]
+    public void Every_score_of_a_tactic_is_asked_for_where_FM_has_it()
+    {
+        Assert.All(TrainingRule.Scores.Concat(TrainingRule.Areas().Select(a => TrainingRule.AreaNow(a.Key))), s => Assert.EndsWith("OverallEffectiveness", s)); Assert.Equal("TacticalUnderstanding.PassingStyle.OverallEffectiveness", TrainingRule.AreaNow("PassingStyle")); Assert.Equal(5, TrainingRule.Scores.Length);
+    }
+
+    // "FM has no line for this player yet", though FM's own page had it: the last weeks are plain numbers, the season is a list of lines with their points in them
+    [Fact]
+    public void A_players_line_is_read_from_plain_numbers_and_from_lines_of_points()
+    {
+        string s = Source("TrainingRead.cs"); int i = s.IndexOf("void Line(string path)", StringComparison.Ordinal); string line = s.Substring(i, s.IndexOf("}, true, at, 80);", i, StringComparison.Ordinal) - i);
+        Assert.Contains("rows.Select(Points)", line); Assert.Contains("Height(x)", line); Assert.True(line.IndexOf("rows.Select(Points)", StringComparison.Ordinal) < line.IndexOf("rows.Count > 1", StringComparison.Ordinal), "one line in the list is no reason to leave it");
+        Assert.Contains("PointsOf = 0x76445354, HeightOf = 0x64456B54", s);
+    }
+
+    // Chosen in one of FM's drop-downs, the old value stood there until the page was opened again: each of the four is known by its template, and what is heard of it by the same name
+    [Fact]
+    public void What_is_chosen_in_a_drop_down_is_shown_at_once()
+    {
+        string s = Source("TrainingRead.cs");
+        foreach (string of in new[] { "focus", "role", "oop", "intensity" }) { Assert.Contains($"Put(\"{of}\", ", s); Assert.Contains($"One(\"{of}\", \"", s); }
+        Assert.Contains("TrainingRead.Picked(", Source("TrainingPages.cs"));
+    }
+
+    [Fact]
+    public void No_pitch_or_gym_work_fits_its_drop_down()
+    {
+        // 148 wide in the rows of Individual Training
+        Assert.True(Sheet.Wide("No pitch or gym", 12) <= 148 - 32); Assert.Equal("No pitch or gym work", TrainingRule.Level(0));
+    }
 }

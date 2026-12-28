@@ -121,3 +121,10 @@ def test_the_mark_of_a_loan_points_to_the_club_and_back_from_it():
         def put(self, *a, **k): pass
     O.loan_mark(Fake(), Ink(), 'row', 'binding.Player')
     assert said == ['binding.Player.IsLoanIn', ('out', '\u2192'), ('out', 'binding.Player.LoanContract.MainTeam'), ('back', '\u2190'), ('back', 'binding.Player.FullContract.MainTeam')]
+
+
+def test_a_switch_that_is_only_a_mark_takes_no_free_height():
+    """28 Dec 2026: a player's name stood at the upper edge of the banner in their hover card. The loan's mark is a switch, and one without classes
+    of its own takes half of what is free"""
+    src = open(os.path.join(ROOT, 'builder', 'overview.py')).read()
+    assert "_on_loan(b, ink, about, 5.0, 'flex-no-shrink-class')" in src

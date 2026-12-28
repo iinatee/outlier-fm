@@ -49,11 +49,13 @@ internal static class HiddenRule
     internal static Part On(Part chosen, bool wide) => wide && chosen == Part.Pros ? Part.Start : chosen;
 
     // ---- is what was read the player on the page? Their attributes in sight, as FM says them and as read. FM gives a range for a
-    // player who isn't known well: only an exact one proves anything.
+    // player who isn't known well: only an exact one proves anything. Five the same are no accident; one or two of the nine
+    // may differ (a change FM hasn't shown yet), and the record itself is checked before.
     internal enum Proof { None, Right, Wrong }
     internal static Proof Prove(IEnumerable<(int Least, int Most, int Read)> seen)
     {
         var exact = seen.Where(s => s.Least is >= 1 and <= 20 && s.Least == s.Most).ToList();
-        return exact.Any(s => s.Read != s.Least) ? Proof.Wrong : exact.Count >= 5 ? Proof.Right : Proof.None;
+        int same = exact.Count(s => s.Read == s.Least);
+        return exact.Count < 5 ? Proof.None : same >= 5 && same * 3 >= exact.Count * 2 ? Proof.Right : Proof.Wrong;
     }
 }

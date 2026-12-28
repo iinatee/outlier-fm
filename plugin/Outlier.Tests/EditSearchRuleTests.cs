@@ -328,4 +328,9 @@ public class EditSearchRuleTests
 
     [Fact]
     public void Nothing_is_pressed_before_the_list_was_seen_once() => Assert.Equal(-1, Passed(null, B(".#"), true));
+
+    // FM's switch before a condition is on for "And": read the other way round, every attribute stood under Conditions a second time
+    [Theory]
+    [InlineData(1d, "", true)] [InlineData(0d, "", false)] [InlineData(double.NaN, "True", true)] [InlineData(double.NaN, "false", false)] [InlineData(double.NaN, "", null)] [InlineData(double.NaN, null, null)]
+    public void The_word_before_a_condition_is_and_when_the_switch_is_on(double n, string s, bool? and) => Assert.Equal(and, EditSearchRule.And(n, s));
 }

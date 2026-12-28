@@ -19,7 +19,9 @@ namespace Outlier;
 internal static class HiddenView
 {
     private const string BarName = "OlrHiddenBar", ListName = "OlrHidden", Icons = "OlrProsCons", Head = "OlrProfileHead", Under = "OlrProfileLine", Chart = "olr-pf-radar";
-    public static bool Wants(string nm) => nm == BarName;
+    // The switch isn't shown until there are numbers, and what isn't shown is never walked through: found by what stands beside it and is,
+    // the icons at 21:9 and the heading over the chart at 16:9
+    public static bool Wants(string nm) => nm is Icons or Head;
 
     internal static HiddenRule.Part Chosen;
     internal static Action<HiddenRule.Part> Store;
@@ -59,19 +61,20 @@ internal static class HiddenView
 
     public static void Notice(VisualElement e)
     {
-        if (_broken || _bar != null && _bar.Pointer == e.Pointer) return;
+        if (_broken) return;
         try
         {
-            Drop();
             var col = e.hierarchy.parent; if (col == null) return;
             VisualElement Of(string name, string cls = null)
             {
                 for (int i = 0; i < col.hierarchy.childCount; i++) { var c = col.hierarchy[i]; if (cls == null ? c.name == name : c.ClassListContains(cls)) return c; }
                 return null;
             }
-            _list = Of(ListName); _icons = Of(Icons); _head = Of(Head); _under = Of(Under); _chart = Of(null, Chart);
+            // the other shape's column has the heading or the icons too, but no switch
+            var bar = Of(BarName); if (bar == null || _bar != null && _bar.Pointer == bar.Pointer) return;
+            Drop(); _list = Of(ListName); _icons = Of(Icons); _head = Of(Head); _under = Of(Under); _chart = Of(null, Chart);
             if (_list == null || _icons == null) { Note("its places aren't there"); return; }
-            _wide = _chart == null; _bar = e; _since = Time.realtimeSinceStartup; _next = 0f; _stood = false;
+            _wide = _chart == null; _bar = bar; _since = Time.realtimeSinceStartup; _next = 0f; _stood = false;
         }
         catch (Exception x) { Fault(x); }
     }
@@ -140,7 +143,9 @@ internal static class HiddenView
             var proof = HiddenRule.Prove(_least.Select((l, i) => (l, _most[i], _read.Seen[i])));
             // where FM says the hidden ones too, they are the best proof there is
             int same = 0; for (int i = 0; i < _fm.Length; i++) if (_fm[i] > 0) { if (_fm[i] == _read.Hidden[i]) same++; else proof = HiddenRule.Proof.Wrong; }
-            if (!_right || said > 0) Note($"read {_read.Hidden.Length}, FM says {said} of them, {same} the same; {_least.Where((l, i) => l > 0 && l == _most[i]).Count()} in sight to compare: {proof}");
+            if (said >= 5 && same == said) proof = HiddenRule.Proof.Right;
+            string others = string.Join(", ", _least.Select((l, i) => l > 0 && l == _most[i] && l != _read.Seen[i] ? $"{PlayerMemory.InSight[i].Ask.Substring(9)} {_read.Seen[i]} for {l}" : null).Where(s => s != null));
+            if (!_right || said > 0) Note($"read {_read.Hidden.Length}, FM says {said} of them, {same} the same; {_least.Where((l, i) => l > 0 && l == _most[i] && l == _read.Seen[i]).Count()} of {_least.Where((l, i) => l > 0 && l == _most[i]).Count()} in sight the same{(others == "" ? "" : ", not the same: " + others)}: {proof}");
             if (proof == HiddenRule.Proof.Wrong) { _wrong = true; _right = false; _read = null; _values = null; Set(false); Note("what is read isn't what FM says: not used"); }
             else if (proof == HiddenRule.Proof.Right && !_right) { _right = true; Set(true); }
         }

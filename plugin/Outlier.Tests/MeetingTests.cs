@@ -155,4 +155,16 @@ public class MeetingTests
             r.Man.Years = MeetRule.Latest(r.Man.Years); bool still = Yes(); Keyed($"{kind} {i}", r.Window ? MatchGrid.MeetWindow(r, still) : MatchGrid.Meeting(r, i % 8 < 4 ? 2258 : 1680, 856, still));
         }
     }
+
+    // "The only way out, End Chat, is hidden inside Additional Actions" (the runner, 28 Dec 2026)
+    [Theory]
+    [InlineData(false, true)] [InlineData(false, false)] [InlineData(true, true)]
+    public void WhatEndsATalkHasAButtonOfItsOwn(bool agent, bool more)
+    {
+        var r = new MeetFacts { Kind = agent ? MeetKind.Agent : MeetKind.Player, Man = new MeetMan { P = N("He") } }; var f = r.Day; f.Ready = f.Settled = f.Done = true; f.MoreName = "Additional Actions"; if (more) f.More.Add(new Say { Text = "Hand over", Path = "more:0" }); f.More.Add(new Say { Text = "End Chat", Path = "exit:0" });
+        MeetRule.WayOut(f); Assert.Equal("End Chat", f.Out.Text); Assert.Equal(more ? 1 : 0, f.More.Count); var page = r.Window ? MatchGrid.MeetWindow(r, true) : MatchGrid.Meeting(r, 2258, 856, true);
+        var end = All(page).Single(b => b.Do == "say:exit:0"); Assert.Contains("End Chat", Words(end)); var menu = All(page).Where(b => b.Do == "menu:more").ToList(); Assert.Equal(more ? 1 : 0, menu.Count);
+        if (more) Assert.True(menu[0].X >= 0 && menu[0].X + menu[0].W < end.X);
+        f.Out = null; f.More.Clear(); for (int i = 0; i < 2; i++) f.More.Add(new Say { Text = "Way " + i, Path = "exit:" + i }); MeetRule.WayOut(f); Assert.Null(f.Out); Assert.Equal(2, f.More.Count);      // more than one: the list says which
+    }
 }

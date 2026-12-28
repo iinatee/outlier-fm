@@ -99,7 +99,7 @@ internal static class TrainingGroups
             const float mid = 25; r.Add(new Bx { X = 10, Y = mid - 17, W = 34, H = 34, Face = m.P }); TrainingPeople.Who(r, m, 52, c_[0].W - 52, 50); T(r, c_[1].X, mid - 9.5f, c_[1].W, m.Position, Wide(m.Position, 13) <= c_[1].W ? 13 : 11);
             int k = ConditionOf(m.Condition); if (k >= 0) T(r, c_[2].X, mid - 9.5f, c_[2].W, $"{m.Condition:0}%", 13, Scale.Band(new[] { 5, 25, 50, 75, 95 }[k]), true); else T(r, c_[2].X, mid - 9.5f, 40, "-", 13, Mute);
             if (risk) T(r, c_[3].X, mid - 9.5f, c_[3].W, m.Injury == "" ? "-" : m.Injury, 13); if (load) T(r, c_[4].X, mid - 9.5f, c_[4].W, m.Words == "" ? "-" : m.Words, 13);
-            if (m.Choices.Count > 0) Segments(r, c_[5].X, 11, m.Choices.Select(q => q.Name).ToList(), m.Choices.FindIndex(q => q.Name == m.Intensity), i => $"to:{m.Id}:{i}", 12); else T(r, c_[5].X, mid - 9.5f, 200, m.Intensity == "" ? "\u2026" : m.Intensity, 13, Soft); return true;
+            if (m.Choices.Count > 0) Segments(r, c_[5].X, 11, m.Choices.Select(q => q.Name).ToList(), m.Choices.FindIndex(q => q.Name == m.Intensity), i => $"to:{m.Id}:{i}", 12); else TrainingPeople.Choose(r, c_[5].X, 10, Math.Min(230, c_[5].W), m, TrainingPeople.Drop.Intensity, m.Intensity, f); return true;      // without the names of his choices FM's own list of them is there
         }, false);
         return page;
     }

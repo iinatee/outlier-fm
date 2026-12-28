@@ -43,6 +43,14 @@ internal sealed class MeetFacts
 
 internal static class MeetRule
 {
+    // "End Chat" was inside "Additional Actions", the only one in it (the runner, 28 Dec 2026): what ends a meeting has a button of its own. FM offers more than one way
+    // out now and then; those stay in the list
+    internal static void WayOut(DayFacts f)
+    {
+        f.Out = null; var outs = f.More.FindAll(s => s.Path.StartsWith("exit") && !s.Off); if (outs.Count != 1) return;
+        f.Out = outs[0]; f.More.Remove(f.Out); if (f.More.Count == 0) f.Open = "";
+    }
+
     // Whose talk FM's window for short talks holds: the player's it is about, his agent's, or somebody else's (staff). Unknown: not enough has come yet
     internal enum Who { Unknown, Player, Agent, Else }
     internal static Who With(bool? plays, bool? agent, string speaks, string him) => plays == false ? Who.Else : plays == null ? Who.Unknown : agent == true ? Who.Agent : speaks == "" || him == "" ? Who.Unknown : speaks == him ? Who.Player : agent == false ? Who.Else : Who.Unknown;
@@ -128,8 +136,8 @@ internal static partial class MatchGrid
         float x = m.X + 1, y = m.Y + 1, iw = m.W - 2, ih = m.H - 2, wall = 236, fh = team ? FacesH(Math.Max(1, r.In.Count), iw) : 0; bool sums = f.Done && r.Ended.Count > 0; Panel(page, "ground", m.X, m.Y, m.W, m.H);
         Wall(page, f, new Stage { Club = f.Us.H.Team, Ink = Inked(f.Us), You = r.Room.Boss, H = wall, Cut = 206, Mine = 142, At = 38, Said = all ? 400 : 340, Under = f.Paper, Air = r.Room.Mood, Words = Asks(f), Yours = Yours(r), Before = Lines(r) }, x, y, iw);
         if (team) Crowd(page, r.In.Select(Face).ToList(), x, y + wall, iw, fh);
-        var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall + fh, iw, ih - wall - fh, team ? 0.29f : all ? 0.33f : 0.36f); if (f.More.Count > 0) Action(page, f, x + iw - In, y + ih - 14 - ActH);
-        if (sums) Outcome(page, r, ax, ay, aw, ah); else Questioned(page, f, ax, ay, aw, ah, true); float at = ay - 4, low = ay + ah - (f.More.Count > 0 ? ActH + 10 : 0);
+        var (ax, ay, aw, ah, sx, sw) = Below(page, x, y + wall + fh, iw, ih - wall - fh, team ? 0.29f : all ? 0.33f : 0.36f); if (f.Acts) Action(page, f, x + iw - In, y + ih - 14 - ActH);
+        if (sums) Outcome(page, r, ax, ay, aw, ah); else Questioned(page, f, ax, ay, aw, ah, true); float at = ay - 4, low = ay + ah - (f.Acts ? ActH + 10 : 0);
         if (team)
         {
             var took = Reactions(r); if (took.Us.Eleven.Count > 0) at += Tally(page, took.Us.Eleven, sx, at, sw);
@@ -267,7 +275,7 @@ internal static partial class MatchGrid
         var x = page.Add(new Bx { Key = "close", X = w - 10 - 30, Y = 10, W = 30, H = 30, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, Hot = Olr.Rule }); x.Add(new Bx { W = 28, H = 28, Draw = p => { p.Path(new[] { 9f, 9f, 19f, 19f }, White, 1, 1.8f); p.Path(new[] { 19f, 9f, 9f, 19f }, White, 1, 1.8f); } });
         // what is to be known of him in a column of its own, the demands of an agent's player always first and whole
         const float rw = 392; float lw = w - rw, ih = h - wall, top = 1 + wall; page.Add(new Bx { Key = "aside", X = 1 + lw, Y = top, W = rw, H = ih, Fill = Olr.Tile, Round = 9 }); page.Add(new Bx { Key = "rule", X = lw, Y = top, W = 1, H = ih, Fill = Rule });
-        float foot = f.More.Count > 0 ? ActH + 14 : 0, past = r.Past.Count < 2 ? 0 : f.Says.Count == 0 ? ih - 24 - foot : 150, room = ih - 24 - foot - past, px = 1 + lw + 4, pw = rw - 8, at = top + 6; Questioned(page, f, 1 + In, top + 12, lw - 2 * In, room, true); if (foot > 0) Action(page, f, 1 + lw - In, 1 + h - 12 - ActH);
+        float foot = f.Acts ? ActH + 14 : 0, past = r.Past.Count < 2 ? 0 : f.Says.Count == 0 ? ih - 24 - foot : 150, room = ih - 24 - foot - past, px = 1 + lw + 4, pw = rw - 8, at = top + 6; Questioned(page, f, 1 + In, top + 12, lw - 2 * In, room, true); if (foot > 0) Action(page, f, 1 + lw - In, 1 + h - 12 - ActH);
         if (past > 0) Told(page, "heard", 1 + In - 12, top + 12 + room + 4, lw - 2 * In + 24, past - 8, "Conversation so far", "Latest first", "", Lines(r));
         var l = MeetRule.Brief(m, !agent, f.Settled); bool report = agent && m.Report != "" && !r.Wants.Any(q => q.Is); float rh = 31, brief = HeadH + 4 + l.Count * rh + (report ? 98 : 0) + 10, rest = ih - 12;
         if (agent && !report) { float need = Asked(r, pw), dh = Math.Clamp(need, 90, Math.Max(90, rest - (rest - need > brief ? brief : 0))); if (rest - dh < brief) dh = rest; Demands(page, r, px, at, pw, dh); at += dh; rest -= dh; }

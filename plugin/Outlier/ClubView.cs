@@ -83,7 +83,7 @@ internal sealed class ClubView
     public void Show(Bx page)
     {
         BlackBox.Made(_part);
-        PageScale.Shrink(page, _small);
+        PageScale.Shrink(page, _small); _order = page.Kids.Select(k => k.Key).ToList();
         foreach (var b in page.Kids) Take(b);
         // a tile this page is without goes once the others are there
         _over = _shown.Keys.Where(k => !page.Kids.Exists(b => b.Key == k)).ToList();
@@ -93,6 +93,8 @@ internal sealed class ClubView
         _picked = new HashSet<string>((page.Pick ?? "").Split('\n'));
         foreach (var t in _shown.Values) foreach (var (key, el, bar) in t.Picks) Mark(key, el, bar);
     }
+
+    private List<string> _order = new();       // the tiles of the page from the lowest to the topmost
 
     // One tile of the page that is up, and nothing else of it: for a page that is lived on while its parts change (MatchNow). True: it is made again
     public bool Renew(Bx b) { int n = _making.Count; Take(b); return _making.Count > n; }
@@ -170,7 +172,7 @@ internal sealed class ClubView
             // the first ones first, and no more of FM's own made than a frame can take (28 Dec 2026: 44 at once were 11 ms)
             long most = Stopwatch.GetTimestamp() + (long)(Stopwatch.Frequency * ButtonMs / 1000.0);
             for (int i = 0; i < _buttons.Count; i++) if (_buttons[i].B.Look(now, most)) _buttons.RemoveAt(i--);
-            if (_buttons.Exists(static x => x.B.Its) && FmButton.Going(now)) return false;               // a press that was held has just gone: its button stays until FM has sent it
+            if (_buttons.Exists(static x => x.B.Its) && FmButton.Going(now) || _buttons.Exists(static x => x.B.Chooses) && FmButton.Choosing(now)) return false;               // a press that was held has just gone: its button stays until FM has sent it
         }
         if (_making.Count == 0) { More(); return true; }
         BlackBox.Made(_part);
@@ -195,6 +197,8 @@ internal sealed class ClubView
             if (t.Now is { } now) { t.Now = null; Fresh(t, now); }
             t.El.style.display = DisplayStyle.Flex; if (_dim.TryGetValue(key, out float dim)) t.El.style.opacity = dim;
             _shown[key] = t; if (t.Fades) Fade(t, old);
+            // a tile made again comes last among the others: back to its place, or a ground that others lie on covers them (Training's calendar was empty after every change)
+            if (key != "menu" && Bx.Above(_order, key, k => k != "menu" && _shown.ContainsKey(k)) is { } above) t.El.PlaceBehind(_shown[above].El);
             if (key == "ground") t.El.SendToBack();                          // what all the others lie on, made again after them (a club's colour that came late)
             if (key != "menu" && _shown.TryGetValue("menu", out var menu)) menu.El.BringToFront();    // an open drop-down stays over a tile made again
             if (Stopwatch.GetTimestamp() >= until) break;

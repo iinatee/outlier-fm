@@ -105,7 +105,7 @@ internal static partial class MatchDay
         }
         T("FullContract.ContractTimeRemainingDecription", s => q.Left = s); T("FullContract.AgreedPlayingTime.DisplayValue", s => q.Time = s); T("TransferStatusDetails.TransferStatusDescription", s => q.Status = s); N("ActiveInterestedClubsCount", n => q.Suitors = n);
         a.Ask(who, "FullContract.MinimumFeeReleaseClauseValue", v => { double n = ClubAsk.Number(v); string s = ClubAsk.Str(v); if (n > 0 || s.Any(char.IsDigit) && s.Any(c => "\u00a3\u20ac$".Contains(c))) q.Clause = MeetRule.Fee(s, n, q.Wage); else if (n <= 0) q.Clause = "None"; }, false, at);
-        void Why(string path, List<Named> into) => a.List(who, path, rows => { q.Felt = true; into.Clear(); foreach (var row in rows) { var w = new Named(); into.Add(w); a.Text(row, "Name", s => w.Name = w.Raw = s, false, at); } }, false, at, 20);
+        void Why(string path, List<Named> into) => a.List(who, path, rows => { q.Felt = true; into.Clear(); foreach (var row in rows) { var w = new Named(); into.Add(w); a.Words(row, "Name", s => w.Name = w.Raw = s, false, at); } }, false, at, 20);          // a sentence, with a name in it as a link: Text gives the name alone
         Why("HappinessPositives", q.Pleased); Why("HappinessNegatives", q.Worried);
         a.List(who, "ActivePromisesMadeByManager", rows => { q.Promised = true; q.Promises.Clear(); foreach (var row in rows) { var w = new MeetPromise(); q.Promises.Add(w); a.Words(row, "InteractionPromiseDescription", s => w.Said = s, false, at); a.Num(row, "InteractionPromiseDaysRemaining", n => w.Days = n, false, at); } }, false, at, 12);
         if (m.F.Kind != MeetKind.Player) return;
@@ -244,6 +244,7 @@ internal static partial class MatchDay
         if (f.Paper == "") f.Paper = o.Kind == MeetKind.Agent ? o.Man.P.Is ? $"{o.Man.P.Name}'s agent" : "" : o.In.Find(q => q.P.Name == f.Asker.Name)?.Standing ?? (o.Kind == MeetKind.Team ? "" : o.Man.P.Name == f.Asker.Name ? o.Man.Plays : "");
         // nothing to say but what ends it: that is the answer
         if (f.Says.Count == 0 && f.More.Count > 0 && !f.Done) { f.Says.AddRange(f.More); f.More.Clear(); f.Open = ""; }
+        MeetRule.WayOut(f);
         if (o.Kind == MeetKind.Agent && o.Sort == "" && p.Texts.Count > 0) foreach (var t in p.Texts) try { if (t.panel != null && Fm.Text(t.text ?? "").Trim() is var s && Scope.IsMatch(s)) { o.Sort = s; break; } } catch { }
     }
 

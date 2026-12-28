@@ -560,7 +560,7 @@ def tooltip(ctx):
     free, has = b.when(about, 'hasContract', 'align-self-stretch', inner=())
     b.words(free, 'Free agent', 'body-md', SOFT)
     at = _plays_for(t, 'TeamToDisplay'); club = _club(b, has, at, 'body-sm'); ink.put(club, margin_top=4.0); ink.put(t.children(club)[1], width=158.0)
-    _on_loan(b, ink, about, 5.0); b.field(ink, card, at, 278.0)
+    _on_loan(b, ink, about, 5.0, 'flex-no-shrink-class'); b.field(ink, card, at, 278.0)
     # the facts
     facts = b.box(words, 'olr-ov-card', 'flex-grow-class', name='OlrFacts'); ink.put(facts, margin_right=0.0, padding_top=4.0, padding_bottom=4.0)
     cols = b.box(facts, 'row-direction-normal'); ink.put(cols, flex_grow=4, flex_basis=0.0)

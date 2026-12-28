@@ -81,6 +81,15 @@ public class MatchNowTests
 
     // A part is made anew by its key, with nothing of another
     [Fact]
+    public void APlayersCardOpensOnThisMatchFromKickOff()
+    {
+        var n = MatchStages.Late().Now; var s = n.Of(n.OursHome); var on = s.Men[4]; n.Minute = 0; on.On = 0; Array.Clear(on.V, 0, on.V.Length);
+        Assert.False(MatchStage.OnSeason(n, on, null)); Assert.True(MatchStage.OnSeason(n, on, true)); Assert.False(MatchStage.OnSeason(n, on, false));
+        var sub = new NowMan { Home = n.OursHome, No = 30 }; s.Rest.Add(sub); Assert.True(MatchStage.OnSeason(n, sub, null)); Assert.True(MatchStage.OnSeason(n, sub, false));       // hasn't played: only his season
+        Assert.False(MatchStage.OnSeason(n, on, null)); sub.On = 1; Assert.False(MatchStage.OnSeason(n, sub, null));        // and nobody after him; once he is on, the match
+    }
+
+    [Fact]
     public void APartIsNamedAsItIsAskedFor()
     {
         foreach (var (name, f) in MatchNows.Stages()) foreach (string part in MatchStage.Parts) Assert.Equal(name + part, name + MatchStage.Part(f, part, 2257, 750).Key);
@@ -109,7 +118,7 @@ public class MatchNowTests
         var early = MatchStages.Early(); Assert.Contains("OPPOSITION KEY PLAYERS", Heads(early)); early.Now.Home.Heat.Pic = null; early.Now.Home.Net = null;
         Assert.DoesNotContain(All(MatchStage.Part(early, "pitch", 2257, 750)), b => b.Do is "view:heat" or "view:passes"); Assert.Contains("PLAYER WARNINGS", Heads(MatchStages.Late()));
         Assert.Equal(3, All(MatchStage.Part(MatchStages.Late(), "pitch", 2257, 750)).Count(b => b.Do?.StartsWith("view:") == true));
-        var late = MatchStages.Late().Now; var m = early.Now.Man("1:10"); Assert.True(MatchStage.Early(early.Now, m)); Assert.False(MatchStage.Early(late, late.Man("1:10")));
+        var late = MatchStages.Late().Now; var m = early.Now.Man("1:10"); Assert.False(MatchStage.OnSeason(early.Now, m, null)); Assert.False(MatchStage.OnSeason(late, late.Man("1:10"), null));
     }
 
     [Fact]

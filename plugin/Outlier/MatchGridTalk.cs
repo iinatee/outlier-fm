@@ -68,13 +68,19 @@ internal static partial class MatchGrid
 
     // FM's further actions: its own word for them, and a list that opens above it
     private static float ActW(DayFacts f) => Room(Or(f.MoreName, "Additional actions"), 14) + 44;
+    private static float OutW(DayFacts f) => f.Out == null ? 0 : Room(f.Out.Text, 14) + 34;
     private static void Action(Bx page, DayFacts f, float right, float y)
     {
+        if (f.Out is { } end)
+        {
+            float ow = OutW(f); var o = page.Add(new Bx { Key = "out", X = right - ow, Y = y, W = ow, H = ActH, Fill = f.Done ? Olr.Main : Olr.Bar, Edge = f.Done ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = "say:" + end.Path, Lit = true, Hot = f.Done ? null : Olr.Rule });
+            T(o, 0, ActH / 2 - 10.8f, ow - 2, end.Text, 14, f.Done ? White : Ink, false, 0); if (f.More.Count == 0) return; right -= ow + 8;
+        }
         float w = ActW(f); var b = page.Add(new Bx { Key = "more", X = right - w, Y = y, W = w, H = ActH, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "menu:more", Lit = true, Hot = Olr.Rule }); T(b, 13, ActH / 2 - 10.8f, w - 40, Or(f.MoreName, "Additional actions"), 14, Ink); Chevron(b, w - 25, ActH / 2 - 4);
     }
     private static Bx Acts(DayFacts f, float w, float h, Trio t, (float X, float Y, float W, float H) at)
     {
-        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = at.X + at.W - 1 - In - lw, y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
+        const float rh = 32; float lw = Math.Clamp(f.More.Max(s => Room(s.Text, 14)) + 32, ActW(f), at.W - 2 * In), most = at.H - 80, all = f.More.Count * rh + 10, high = Math.Min(all, most), x = Math.Max(at.X + In, at.X + at.W - 1 - In - (f.Out == null ? 0 : OutW(f) + 8) - lw), y = at.Y + at.H - 1 - 14 - ActH - 5 - high;
         var page = new Bx { Key = "menu", W = w, H = h, Do = "menu:" }; var b = page.Add(new Bx { X = x, Y = y, W = lw, H = high, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 6, Do = "menu:stay" }); var into = all > most ? b.Add(new Bx { W = lw - 2, H = high - 2, Scrolls = true, Sig = "acts" }) : b;
         for (int i = 0; i < f.More.Count; i++)
         {

@@ -209,6 +209,9 @@ internal static class EditSearchRule
 
     // ---- conditions without the attributes ----
 
+    // The word before a condition, of FM's LogicalOperatorSelection: true is "And", false "Or". null: FM hasn't said
+    internal static bool? And(double n, string s) => !double.IsNaN(n) ? n != 0 : s?.Trim().ToLowerInvariant() switch { "true" => true, "false" => false, _ => null };
+
     // The rows of FM's combined list that stand under Conditions: all but the attributes, which have a list of their own. One with "Or"
     // before it stays, or nothing would show that the search has it. null: all of them
     internal static int[] Own(bool[] attribute, IReadOnlySet<int> or)

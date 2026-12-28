@@ -41,6 +41,14 @@ def _compositions(ctx, breakpoints=(2, 3)):
             yield n, o, tt
 
 
+def _wider(g):
+    """The tile may grow sideways and keeps its height. A most of 0 by 0 is FM's way to say "as large as it is" (GridComponentPlacementInfo.get_MaxSize).
+    With only the width lifted the height's most was 0, less than the tile has, and FM's code that hands out free rows (Graph.Inflate) goes wrong on
+    that when there are two: Staff > Overview at 16:9 beside the whole side list (28 Dec 2026, 11 rows) had its boxes over each other"""
+    if g['m_maxSize']['x'] == g['m_maxSize']['y'] == 0: g['m_maxSize']['y'] = g['m_location']['height']
+    g['m_maxSize']['x'] = 100
+
+
 @patch(TILE_LAYOUTS, 'Tiles: rows beside a full-width block fill the width')
 def tile_rows_grow(ctx):
     """Where a layout has a block that already stretches to the full width and a row of fixed-size tiles that is as wide as
@@ -57,7 +65,7 @@ def tile_rows_grow(ctx):
         hit = [gs for gs in rows.values() if len(gs) >= 2 and sum(g['m_location']['width'] for g in gs) >= full]
         if not hit: continue
         for gs in hit:
-            for g in gs: g['m_maxSize']['x'] = 100; tiles += 1
+            for g in gs: _wider(g); tiles += 1
         o.save_typetree(tt); layouts += 1
     return f'{layouts} layouts, {tiles} tiles' if layouts else None
 
@@ -202,7 +210,9 @@ def tile_bottom_rows_spread(ctx):
         for i, g in enumerate(gs):
             w = full - x if i == len(gs) - 1 else round(g['m_location']['width'] * full / total)
             g['m_location']['x'], g['m_location']['width'] = x, w
-            g['m_maxSize']['x'] = 100; x += w
+            if len(gcs) > len(gs): _wider(g)
+            else: g['m_maxSize']['x'] = 100              # a bar of its own has no free rows
+            x += w
         o.save_typetree(tt); done += 1
     return f'{done} layouts' if done else None
 

@@ -98,13 +98,14 @@ def boxed(p, outer, width=LONG, height=BOX, centred=False):
     chain = [outer]
     while len(k := kids(p, chain[-1])) == 1 and _kind(t, k[0]) not in CONTROLS: chain.append(k[0])
     for r in chain: bare(p, r, width=width, height=height, flex_shrink=0, flex_grow=0, flex_direction='column', align_items='stretch', justify_content='center')
-    p.style.put(chain[0], align_self='center'); last = chain[-1]; p.t.refs[last]['data']['m_Classes'] = ['olr-es-row']
+    p.style.put(chain[0], align_self='center'); last = chain[-1]; p.t.refs[last]['data']['m_Classes'] = ['olr-es-row', 'ige-field']      # ige-field: FM's word for an edit box without the ground, line and 10 px Unity gives the part one types in: they cut a number at its top
     p.style.put(last, background_color=FILL, overflow='hidden', **around(1.0, FIELD, 4.0))
     for k in kids(p, last):
         if _kind(t, k) not in ('SIVisible',) and not alias(p, k): p.style.put(k, **outset(), width=None, min_width=0.0, align_self='stretch')
         if centred: p.style.put(k, text_align='middle-center')
         if _kind(t, k) in CONTROLS[:2]: p.style.put(k, height=height - 2.0, min_height=0.0, flex_shrink=0)
         if _kind(t, k) == 'SIDropdown' and not any(c.startswith('inputs-combobox') for c in t.refs[k]['data']['m_Classes']): t.refs[k]['data']['m_Classes'] = ['inputs-combobox-default-default-validation-default']
+        if _kind(t, k) == 'SIDropdown': t.refs[k]['data']['m_Classes'] = [c for c in t.refs[k]['data']['m_Classes'] if c != 'ige-dropdown']      # it kept FM's field as narrow as its words
         if _kind(t, k) in ('SIDropdown', 'SIButton'): p.style.put(k, flex_direction='row', align_items='center', justify_content='space-between', height=height - 2.0)
     return last
 
@@ -314,12 +315,12 @@ def action(p):
     p.style.put(press, height=ACT, max_height=ACT, flex_direction='row', align_items='center', justify_content='flex-start', **outset(), **inset(0.0, 12.0))
     held = _parent(t, pick); p.style.put(held, width=wide, flex_shrink=0, align_items='stretch', **outset()); t.add_class(held, 'olr-ige-list')
     for r in kids(p, press) + kids(p, pick):
-        if alias(p, r): p.style.put(r, flex_grow=1)
+        if alias(p, r): p.style.put(r, flex_grow=1, **({'align_self': 'stretch'} if alias(p, r) == 'IGEActionButtonDataPopupWidget' else {}))      # as high as the button: words() has them in its middle
 
 
 @editor("a quick action's words at the left, the mark of a window at the right", 'IGEActionButtonDataPopupWidget')
 def words(p):
-    root = _only(kids(p, p.root), 'words'); p.style.put(root, flex_grow=1); p.style.put(kids(p, root)[0], align_items='center')
+    root = _only(kids(p, p.root), 'words'); p.style.put(root, flex_grow=1); p.style.put(kids(p, root)[0], align_items='center', flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0)      # "Move to other club..." stood 4 too low
     p.style.put(_only([r for r in kids(p, kids(p, root)[0]) if _kind(p.t, r) == 'SIText'], 'words'), flex_grow=1)
 
 

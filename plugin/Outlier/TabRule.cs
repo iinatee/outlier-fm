@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Outlier;
@@ -16,6 +17,9 @@ internal static class TabRule
     // Windows that are a tab of a page in FM's lists: the tab lights up for them, as FM has it. (For going on holiday too, but it is opened from elsewhere)
     internal static readonly HashSet<string> Tabs = new()
         { "DynamicsManagerPrinciplesCard", "DynamicsSquadMindsetCard", "NonPlayerReportOverviewHistoryCard", "ScoutingRangeCard", "SquadDepthCard", "StaffReportCard" };
+
+    // Another tab than the page's own is lit. A name in the bar may be cut short by FM, or have a count behind it
+    internal static bool Other(string lit, string own) => !string.IsNullOrEmpty(own) && (string.IsNullOrEmpty(lit) || !lit.StartsWith(own, StringComparison.Ordinal) && !own.StartsWith(lit, StringComparison.Ordinal));
 
     private static readonly float[] Wait = { 0.6f, 2f, 5f };
 

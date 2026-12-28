@@ -621,7 +621,7 @@ internal static partial class MatchDay
         if (again) { if (r.Again < 0) r.Was = r.Now; r.Again = Time.realtimeSinceStartup; }
         else
         {
-            r.Chose = f.Said = f.Open = f.Question = f.Paper = f.AskerSaid = ""; r.Kept = null; r.Again = -1f; r.Was = new(); f.Asker = new(); f.Asked = f.Of = 0; f.Done = false; f.Says.Clear(); f.More.Clear(); f.Past.Clear();
+            r.Chose = f.Said = f.Open = f.Question = f.Paper = f.AskerSaid = ""; r.Kept = null; r.Again = -1f; r.Was = new(); f.Asker = new(); f.Asked = f.Of = 0; f.Done = false; f.Says.Clear(); f.More.Clear(); f.Out = null; f.Past.Clear();
             if (!talk) { f.Groups = Array.Empty<string>(); f.Closed = Array.Empty<bool>(); f.Group = -1; f.GroupKey = ""; f.Alone = false; foreach (var m in f.Us.Eleven.Concat(f.Us.Bench)) m.Picked = false; }
         }
         var w = r.Now = new Spoken();
@@ -848,7 +848,7 @@ internal static partial class MatchDay
         // (who asked stays when nothing more is asked)
         if (w.Asker.Is || !w.Done) { f.Asker = w.Asker; f.Paper = w.Paper; f.AskerSaid = w.Took; f.AskerLevel = w.Level; f.Asked = w.Asked; f.Of = w.Of; }
         // popups and what ends it stand in the menu; the answers in their groups, or for the talk one under the other
-        var says = new List<Say>(); f.More.Clear(); string name = w.MoreName;
+        var says = new List<Say>(); f.More.Clear(); f.Out = null; string name = w.MoreName;
         var menus = w.Opts.Concat(w.Reqs).Concat(w.Mores).Where(s => s.Menu && s.In.Any(q => q.Text != "")).ToList();
         foreach (var s in w.Opts.Concat(w.Reqs))
         {

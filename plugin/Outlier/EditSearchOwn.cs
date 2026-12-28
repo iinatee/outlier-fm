@@ -38,6 +38,7 @@ internal static class EditSearchOwn
     private static readonly Dictionary<IntPtr, Dressed> Rows = new();
     private static string[] _names, _their;                      // of the rules in both lists
     private static string _words, _said;                         // FM's title, and ours
+    private static int _ors; private static bool _toldNames;
     private static bool _on, _again, _told, _ask, _stale;         // _stale: the same lists of FM's with other rules in them
     private static bool _byName;                                 // FM has other numbers for a rule in the second list: a rule is told by its name
     private static bool[] _them;                                 // which of FM's rules are attributes, told by their numbers
@@ -118,7 +119,8 @@ internal static class EditSearchOwn
             if (Fm.N(_fms) is var n && Fm.N(_theirs) is var m && (n != _many || m != _manyTheirs))      // the same lists with more or less in them
             {
                 _many = n; _manyTheirs = m;
-                if (!_again) { _ask = _again = _stale = true; _soon = Time.realtimeSinceStartup + 0.5f; }
+                // always, also where this look was going to give them anyway: with the names of the list as it was, the second attribute ticked stayed here (the runner on 0.49.0)
+                _ask = _again = _stale = true; _soon = Time.realtimeSinceStartup + 0.5f;
             }
             if (_ask) { _ask = false; Ask(); }
             if (_again) { _again = false; Give(); }
@@ -167,6 +169,7 @@ internal static class EditSearchOwn
             _doubt = 0; _byName = true;
         }
         if (ByName() is not { } named || named.Length != n) return null;
+        if (!_toldNames) { _toldNames = true; _told = false; }
         Tell(n, m, named.Count(x => x));
         return named;
     }
@@ -214,12 +217,18 @@ internal static class EditSearchOwn
     // Changed to "And" its row stays until the list changes, so that a slip can be put right where it was made
     private static void AskOr(bool[] them)
     {
-        Fm.Release(OrAsks);
+        Fm.Release(OrAsks); float asked = Time.realtimeSinceStartup;
         for (int i = 1; i < them.Length; i++)                    // the first has no word before it
         {
             int at = i;
             if (!them[i] || Fm.AsTyped(_fms[i]) is not { } rule) continue;
-            OrAsks.Add(Fm.Request(rule, "LogicalOperatorSelection", v => { if (v != null && ClubAsk.Yes(v) && Or.Add(at)) _again = true; }));
+            OrAsks.Add(Fm.Request(rule, "LogicalOperatorSelection", v =>
+            {
+                // on is "And" (the switch in FM's own row too), and FM may say "off" first, before it knows
+                if (v == null || EditSearchRule.And(ClubAsk.Number(v), ClubAsk.Str(v)) is not { } and) return;
+                if (and) { if (Time.realtimeSinceStartup - asked < 1f && Or.Remove(at)) _again = true; }
+                else if (Or.Add(at)) { _again = true; if (_ors++ < 6) Log($"the attribute at place {at} has \"Or\" before it: it stays among the conditions"); }
+            }));
         }
     }
 
@@ -312,7 +321,7 @@ internal static class EditSearchOwn
                 if (!up && !down) continue;
                 r = Rows[rows[i].Pointer] = new Dressed { Of = rows[i], Either = rows[i].Q("OlrEither", (string)null), Up = rows[i].Q(UpArrow, (string)null), Down = rows[i].Q(DownArrow, (string)null) };
             }
-            bool where = up && r.Either != null && r.Either.TryCast<SICheckBox>() is { Value: false };
+            bool where = up && r.Either != null && r.Either.TryCast<SICheckBox>() is { value: true };      // an "Or" is still said. FM's own Value is only what was set in code, never what a binding gave
             if (r.First != where) { r.First = where; Word(r); }
             if (r.NoUp != up) { r.NoUp = up; Still(r.Up, up); }
             if (r.NoDown != down) { r.NoDown = down; Still(r.Down, down); }

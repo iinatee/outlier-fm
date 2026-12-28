@@ -259,6 +259,8 @@ internal static class MatchGround
     }
     private static void Lay(float now)
     {
+        // the size everything is laid out for changes when the list comes back beside the page (SideSize): the picture ended at nine tenths of Breaking News
+        foreach (var l in _lent) if (l.Of.panel?.visualTree.worldBound is { width: > 100 } all && all != _whole) { _whole = all; _round++; }
         for (int i = _lent.Count - 1; i >= 0; i--) { var l = _lent[i]; if (l.Of.hierarchy.parent == null) { _lent.RemoveAt(i); continue; } Lies(l); if (l.Of.panel != null) _lentAt = now; }
     }
 

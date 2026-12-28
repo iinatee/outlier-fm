@@ -234,3 +234,18 @@ def test_around_the_world_strip_at_16x9_ends_on_a_whole_card():
     assert _strip(R.ATW_SITE_FIXTURE_WIDTH_169, STRIP_ATW_169) == (7, False)
     assert 7 * R.ATW_SITE_FIXTURE_WIDTH_169 - CARD_GAP <= STRIP_ATW_169      # the seventh card's body inside the strip
     assert R.ATW_SITE_FIXTURE_WIDTH_169 >= R.ATW_FIXTURE_WIDTH
+
+
+def test_a_tile_that_may_grow_sideways_keeps_its_height():
+    """28 Dec 2026, Staff > Overview at 16:9 beside the whole side list: 0 by 0 is FM's "as large as it is", 100 by 0 made the height's most less than
+    the tile has. FM's code that hands out free rows then laid the boxes over each other"""
+    import types, patches as P
+    tile = lambda x, y, w, h, most: {'m_location': dict(x=x, y=y, width=w, height=h), 'm_maxSize': dict(x=most[0], y=most[1])}
+    class Layout:
+        def __init__(self, row): self.tt = {'m_gridBreakpoint': 3, 'm_gridComponents': [tile(0, 0, 20, 7, (100, 100))] + [tile(i * 4, 7, 4, 2, m) for i, m in enumerate(row)]}; self.saved = False
+        def read_typetree(self): return copy.deepcopy(self.tt)
+        def save_typetree(self, tt): self.tt, self.saved = tt, True
+    whole, short = Layout([(0, 0), (4, 2), (4, 2), (4, 2), (4, 4)]), Layout([(0, 0), (0, 0), (0, 0)])
+    P.tile_rows_grow(types.SimpleNamespace(objs={'AComposition': whole, 'BComposition': short}))
+    assert [tuple(g['m_maxSize'].values()) for g in whole.tt['m_gridComponents']] == [(100, 100), (100, 2), (100, 2), (100, 2), (100, 2), (100, 4)]
+    assert not short.saved                          # a row with gaps is FM's

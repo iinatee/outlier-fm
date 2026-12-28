@@ -2,6 +2,55 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: A player's card in a match opens on the match
+
+Seen in the game in 16:9 at 20:20. The squad table in the next match isn't yet.
+
+- The owner asked that it doesn't begin with the comparison of his season. It did for the first 15 minutes, and for whoever came on for his first 15. It opens on this match from kick-off now (`MatchStage.OnSeason`), for everybody who plays or has played. Season is one press away and holds until another card is opened.
+- A substitute who hasn't played still shows his season, since he has nothing else. When he comes on with his card open, it turns to the match.
+- What is chosen on the match page is kept for the next match, so a squad table left on "Season" opened on it again. It goes back to "Key statistics" now (`GridState.Begins`); the other tables stay chosen.
+
+## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (the second NOT YET SEEN IN GAME)
+
+The run at 18:42 went through every new screen without a crash. These were wrong. Seen right at 20:06 to 20:55: all but the second.
+
+- **Staff > Overview**, with the side list expanded: the boxes lay over each other. FM writes "as high as it is" as 0 by 0. Where Outlier let a box grow sideways it left the height at 0, less than the box has, and FM's code for sharing out free rows goes wrong on that when there are two. The height is said now, on every layout where a box was given room this way (`_wider` in `patches.py`). A first mend (which way FM closes gaps) changed nothing and is out again.
+- **The side list expanded, 16:9**: everything was made smaller twice when a save was loaded, so all of it was about a tenth too small until the setting was changed. The width was read again before FM had laid anything out. While the size that was asked for stands, the old width isn't acted on (`SideSizeRule`). At the first load of a session the setting also counted as newly picked, which began it all anew between the two reads (`RailFold.Look`).
+- **A player's hover card**: the name stood at the upper edge of the banner. The mark of a loan took all the free height, also when there was no loan (`overview.py`).
+- **Hidden attributes without the in-game editor**: the attributes in sight that prove the reading is right were read from the wrong places, one right of nine. The places are now those that match a well-known player's numbers in FM's editor (`PlayerMemory.InSight`). The log says how many are the same.
+- **Edit Search**: the first condition said "And" in place of "Where". The switch's state was asked for in a way FM never fills.
+- **Breaking News**, with the side list expanded: the pitch behind the boxes ended at nine tenths of the screen. It is measured again when the size of the screen changes (`MatchGround`).
+- **In-game editor**: the words of "Move to other club..." stood lower in their button than the others.
+
+## 28 Dec 2026: what the second look at 0.49.0 found
+
+Seen in the game in 16:9 at 18:42 to 19:31, all but "Where" in Edit Search (mended above).
+
+- **Edit Search**: ticked attributes still stood under Conditions as well. FM's switch before a condition is on for "And", and it was read the other way round, so all of them counted as "Or" and stayed. An attribute with "Or" does stay, on purpose.
+- **Development**: still no line for anyone. The season comes from FM as a list of lines, each with its points inside, so one line looked like one point. The points are read from FM's records (read in FM's own chart).
+- **A choice in one of FM's drop-downs** (focus, both roles, intensity) showed only after the page was opened again: FM says nothing to those who asked before the choice. The drop-down's own words are shown at once, and FM is asked anew three times within two seconds.
+- **The lit tab**: Individual Training, opened by its own tab, left the tab before it lit. A Training page that has stood for a moment gets its own tab lit, by FM's own function (`TabLists.Lit`). The log says what FM had.
+- **Hidden attributes without the in-game editor**: what is read was thrown away because one of the nine attributes in sight that it is compared with differed, though all thirteen hidden ones were what FM's editor says. Five of them the same, and two thirds of all, is proof enough; FM's own word on the hidden ones is the best proof. The log names the one that differs.
+- "No pitch or gym" and "Then 3 to 4/10" where the longer words don't fit.
+
+## 28 Dec 2026: what the runner found in 0.49.0 in 21:9: Training, a talk with a player, hidden attributes
+
+Seen in the game in 21:9 at 18:17, all but Development, Edit Search and the lit tab (mended above). The mended 0.49.0 ran without a crash. These points were wrong on its new pages.
+
+- **The calendar went empty** after a session was set, after Undo, a drag or a paste. A tile that is made again came last on the page, so the calendar's ground lay over its days. It goes back to its place in the page's order (`Bx.Above`, `ClubView.Pump`).
+- **A choice in a row's drop-down did nothing** on Individual. The press also chose the player, his details came in, and the row was made again with FM's list open in it. The details no longer make the rows again, and the page waits while one of FM's lists is open (`FmButton.Choosing`).
+- **Tactical Effectiveness and Advice stayed at "Reading"**: FM keeps those scores one step further in, and wants to know which phase is meant.
+- **Attributes stayed at "Reading"**: FM gives them for a role, so they are asked for with the one the player trains for.
+- **Injury Risk** was "-" for everyone: FM gives a number there, now shown in FM's own words. A condition FM doesn't know (-1) is "-".
+- **The bar beside each day** was empty: the days take their intensity from the week.
+- **Intensity**: "Normal Intensity" and FM's other names are whole in the rows. On Training Intensity a player's own setting stood there as words only, because the names of the choices never came. FM's own list is there then.
+- **Hidden attributes**: the switch never came on a player's Overview. It was looked for under an element that isn't drawn, and those are never walked. It is found by its neighbours now.
+- **A talk with a player**: the reasons are whole sentences (they were the player's name alone), and "End Chat" is a button of its own when it is the only way out, not a line inside "Additional Actions".
+- **Development**: "FM has no line for this player yet" stood at players who have one. The last weeks of it are plain numbers in FM, and were asked for as points.
+- **Edit Search**: the second attribute that was ticked stood under Conditions too. The rules were told apart by the names of the list as it was before.
+- **In-game editor**: Current and Potential Ability, the reputations and the percentages were cut at the top. The part of FM's edit box one types in has a line and 10 px of its own, which FM's class `ige-field` takes off. The lists (Hair Colour, Body Type) are as wide as their boxes.
+- For the next run the log says which tab FM lights after a press for Individual (it stayed on Overview), and what the rows of a player's own intensities are.
+
 ## 28 Dec 2026: Training: a month and a schedule group are given to FM as the rows of its lists (NOT YET SEEN IN GAME)
 
 0.49.0 as first built closed FM in the test run at 16:40, about twelve seconds after a save had loaded. Training is read ahead while Home is open, and the asks for a month's weeks carried the month as a number. FM's own pages give the whole row of `MonthsDropdown` (a DisplayValuePair), and FM looks up the number in it without a check. With a bare number its data side stops: every ask after it stays unanswered, then "Application Error", and no log has a word of it.

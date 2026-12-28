@@ -457,11 +457,11 @@ internal static class CompStats
         a.List(from, "LeagueTable", rows => { if (rows.Count < into.Count) return; into.Clear(); foreach (var row in rows) into.Add(CompSite.Row(a, row)); }, counts, most: 64);
 
     // What came along with FM's row is taken from it, anything else is asked for
-    private static void Get(ClubAsk a, TypedValue row, string name, Action<TypedValue> sink, ClubAsk.Place at)
+    internal static void Get(ClubAsk a, TypedValue row, string name, Action<TypedValue> sink, ClubAsk.Place at, bool counts = true)
     {
         try { if (row.Get()?.TryCast<Record>() is { } rec && Charts.Id(name) is var id && rec.ContainsKey(id) && rec[id] is { } v && v.Get() != null) { sink(v); return; } }
         catch { }
-        a.Ask(row, name, sink, true, at);
+        a.Ask(row, name, sink, counts, at);
     }
 
     private static void Men(Reading r, int type, string key)
