@@ -12,7 +12,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 The run at 18:42 went through every new screen without a crash. These were wrong.
 
-- **Staff > Overview**, with the side list expanded: the boxes lay over each other. FM pushes this page's boxes to the left once they are placed, and its own code for that stopped halfway on 11 rows. The boxes grow to fill their rows, so there is nothing to push: they stay as placed (`tile_rows_grow`; the same for the club vision and youth candidates pages).
+- **Staff > Overview**, with the side list expanded: the boxes lay over each other. FM pushes this page's boxes to the left once they are placed, and its own code for that stopped halfway on 11 rows. The boxes grow to fill their rows, so there is nothing to push: they stay as placed (`tile_rows_grow`; the same for the youth candidates in their smaller layout).
 - **A player's hover card**: the name stood at the upper edge of the banner. The mark of a loan took all the free height, also when there was no loan (`overview.py`).
 - **Hidden attributes without the in-game editor**: the attributes in sight that prove the reading is right were read from the wrong places, one right of nine. The places are now those that match a well-known player's numbers in FM's editor (`PlayerMemory.InSight`). The log says how many are the same.
 - **Edit Search**: the first condition said "And" in place of "Where". The switch's state was asked for in a way FM never fills.
