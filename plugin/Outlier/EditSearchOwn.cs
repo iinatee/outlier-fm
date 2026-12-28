@@ -324,8 +324,8 @@ internal static class EditSearchOwn
                 if (!up && !down) continue;
                 r = Rows[rows[i].Pointer] = new Dressed { Of = rows[i], Up = rows[i].Q(UpArrow, (string)null), Down = rows[i].Q(DownArrow, (string)null) };
             }
-            // FM makes what is in a part it shows or hides only once it shows it: the two words weren't there yet when the row was first
-            // looked at, and "Where" never came (seen on 0.49.0, attributes ticked before the first condition)
+            // "Where" never came on 0.49.0 with attributes ticked before the first condition, though the arrow was dimmed. The two words may
+            // not be there yet when the row is first looked at: looked for until they are
             if (up && r.Either == null) r.Either = rows[i].Q("OlrEither", (string)null) ?? rows[i].Q((string)null, "olr-es-either");
             bool lit = up && r.Either?.TryCast<SICheckBox>() is { value: true };
             bool where = up && r.Either != null && (lit || _firstAnd);           // an "Or" is still said
