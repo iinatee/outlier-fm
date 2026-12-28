@@ -4,13 +4,13 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine  # noqa: E402
 import messages as ms  # noqa: E402
 import patches  # noqa: E402,F401
 
 read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
-CODE, LOOK, FADE = read('messages.py'), read('plugin', 'Outlier', 'ModalLook.cs'), read('plugin', 'Outlier', 'Fade.cs')
+CODE, LOOK, FADE = read('builder', 'messages.py'), read('plugin', 'Outlier', 'ModalLook.cs'), read('plugin', 'Outlier', 'Fade.cs')
 
 
 def test_three_windows_one_box():
@@ -37,5 +37,5 @@ def test_fms_code_still_finds_its_buttons():
 
 def test_numbers_of_its_own():
     starts = re.findall(r'start=(\d+)', CODE)
-    others = ''.join(read(f) for f in os.listdir(ROOT) if f.endswith('.py') and f != 'messages.py')
+    others = ''.join(read('builder', f) for f in os.listdir(os.path.join(ROOT, 'builder')) if f.endswith('.py') and f != 'messages.py')
     assert len(set(starts)) == 3 and not any(s in others for s in starts)

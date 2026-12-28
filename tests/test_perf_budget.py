@@ -1,7 +1,7 @@
 """Outlier's performance budget (perf_budget.py) holds for the skin in this repo, and its checks catch what they should."""
 import os, sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'builder'))
 import perf_budget as pb
 
 SKIN = os.path.join(os.path.dirname(__file__), '..', 'skin', 'outlier')

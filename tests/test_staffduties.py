@@ -4,13 +4,13 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine  # noqa: E402
 import patches  # noqa: E402,F401
 import staffduties as sd  # noqa: E402
 
 read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
-CODE, SHARP = read('staffduties.py'), read('plugin', 'Outlier', 'StaffDuties.cs')
+CODE, SHARP = read('builder', 'staffduties.py'), read('plugin', 'Outlier', 'StaffDuties.cs')
 MINE = [p for p in engine.PATCHES if p[1].startswith('Responsibilities:')]
 
 

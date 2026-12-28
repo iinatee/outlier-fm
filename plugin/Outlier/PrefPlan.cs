@@ -278,7 +278,7 @@ internal static class PrefPlan
         const float bar = 36; string how = Display.Behind.Now;
         if (how != "plain") t.Add(new Bx { Y = bar, W = w, H = ph - bar, Sig = how + club, Draw = p =>
         {
-            // as the page has it: the light of olr-bd-wash.png (tools_backdrop.py) in this colour
+            // as the page has it: the light of olr-bd-wash.png (backdrop.py) in this colour
             if (how == "fade") { const int n = 48; float one = (ph - bar) / n; for (int i = 0; i < n; i++) p.Rect(0, i * one, w, one, Theme.Raw(Theme.Faded(club)), (float)Math.Exp(-Math.Pow((i / (double)n + 0.05) / 0.75, 2))); return; }
             for (float x = 24; x < w; x += 24) p.Rect(x, 0, 1, ph - bar, Olr.Text, 0.07f);
             for (float y = 24; y < ph - bar; y += 24) p.Rect(0, y, w, 1, Olr.Text, 0.07f);

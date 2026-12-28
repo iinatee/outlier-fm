@@ -204,8 +204,8 @@ public class PagePictureTests
     {
         Assert.Equal(RailCards.Pages.Select(p => p.Button), PagePictureRule.Pages.Select(p => p.Row));
         Assert.Equal(PagePictureRule.Pages.Length, PagePictureRule.Pages.Select(p => p.Page).Distinct().Count());
-        var d = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "navigation.py"))) d = d.Parent;
-        string plan = System.IO.File.ReadAllText(System.IO.Path.Combine(d.FullName, "navigation.py"));
+        var d = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "builder", "navigation.py"))) d = d.Parent;
+        string plan = System.IO.File.ReadAllText(System.IO.Path.Combine(d.FullName, "builder", "navigation.py"));
         foreach (var (row, page) in PagePictureRule.Pages) if (row != "SquadButton") Assert.Contains($"   # {page}\n", plan.Replace("\r", ""));      // Squad: Rail opens First Team
         Assert.Equal("OlrDataHubButton", PagePictureRule.RowOf("Data Hub")); Assert.Equal("", PagePictureRule.RowOf("PlayerReport"));
     }
@@ -215,7 +215,7 @@ public class PagePictureTests
     private static readonly Dictionary<uint, PageTable.Row> Table = PageTable.Read(new System.IO.StreamReader(Find("plugin", "Outlier", "data", "pages.txt")));
     private static string Find(params string[] at)
     {
-        var d = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "navigation.py"))) d = d.Parent;
+        var d = new System.IO.DirectoryInfo(AppContext.BaseDirectory); while (d != null && !System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "builder", "navigation.py"))) d = d.Parent;
         return System.IO.Path.Combine(new[] { d.FullName }.Concat(at).ToArray());
     }
     private static string Id(uint uid, bool asked, params (string Name, string Said)[] given)

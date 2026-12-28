@@ -2,7 +2,7 @@
 import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import navigation as N                                                         # noqa: E402
 
 CSS = open(os.path.join(ROOT, 'skin/outlier/styles/navigation.uss'), encoding='utf-8').read()
@@ -90,7 +90,7 @@ def test_competitions_is_one_page_and_each_card_opens_its_competition():
     assert {(N.P, 'Competitions', f'Comp {n}') for n in range(1, 9)} <= N.LEFT_OUT
     css = open(os.path.join(ROOT, 'skin/outlier/styles/rework.uss'), encoding='utf-8').read()
     assert '.olr-cmp-open.olr-cmp-open.olr-cmp-open:hover {' in css and '.olr-cmp-go {' in css
-    patch = open(os.path.join(ROOT, 'rework.py'), encoding='utf-8').read()
+    patch = open(os.path.join(ROOT, 'builder', 'rework.py'), encoding='utf-8').read()
     assert "'olr-cmp-open'" in patch and "'olr-cmp-go'" in patch and 'EnableEmbeddedLinks=0' in patch       # one press, one page
 
 
@@ -110,7 +110,7 @@ def test_the_open_tab_stands_on_the_clubs_strip():
     rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'BarTabsRule.cs'), encoding='utf-8').read()
     assert f"s.height = {_px(bar, 'height')};" in code and f'Side = {side}f' in rule            # the Data Hub's tabs, made in the plugin
     # FM's own heights are in the template, where no sheet reaches them
-    src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
+    src = open(os.path.join(ROOT, 'builder', 'navigation.py'), encoding='utf-8').read()
     assert "for r in tabs + strips: t.refs[r]['data']['m_RuleIndex'] = -1" in src
 
 
@@ -179,7 +179,7 @@ def test_every_page_in_the_list_has_a_tooltip():
 def test_the_open_pages_name_is_the_one_heading():
     """page_heading and news_home (navigation.py): the plugin and the sheet know nothing of them but the lower header"""
     assert re.search(r'\.olr-news-home (\.site-header-container){3} \{\s*height: 132px', CSS)
-    src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
+    src = open(os.path.join(ROOT, 'builder', 'navigation.py'), encoding='utf-8').read()
     assert "head.add_class(row[0], 'olr-hide')" in src and "page.add_class(root[0], 'olr-news-home')" in src
 
 
@@ -303,7 +303,7 @@ def test_a_menu_of_one_is_no_menu():
 
 def test_back_and_forward_come_before_the_badge():
     """The owner, 23 Dec 17:12: "Switch club and navigation icons". FM's own order; the list used to put the badge first"""
-    src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
+    src = open(os.path.join(ROOT, 'builder', 'navigation.py'), encoding='utf-8').read()
     assert "row.index(b['crest']) != row.index(b['back']) + 1" in src and "ch.insert(ch.index({'rid': b['back']})" not in src
 
 

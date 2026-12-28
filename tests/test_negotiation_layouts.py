@@ -3,7 +3,7 @@
 import copy
 import os, re, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import negotiation as N
 
 COLUMNS, ROWS = 21, 10   # beside the talks panel and the main page list
@@ -95,7 +95,7 @@ def test_a_loan_shows_without_scrolling():
 def test_every_class_in_the_sheet_is_given_to_something():
     """a rule for a class that nothing carries costs FM time and does nothing"""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    given = open(os.path.join(root, 'negotiation.py')).read() + ''.join(f"'olr-nf-{k}'" for plan in N.TERMS.values() for k in plan) \
+    given = open(os.path.join(root, 'builder', 'negotiation.py')).read() + ''.join(f"'olr-nf-{k}'" for plan in N.TERMS.values() for k in plan) \
         + ''.join(f"'olr-np-{k}'" for k in ('first', 'mid', 'last')) + open(os.path.join(root, 'plugin/Outlier/Negotiation.cs')).read()
     used = set(re.findall(r'\.(olr-n[a-z]+-[\w-]+)', re.sub(r'/\*.*?\*/', '', _sheet(), flags=re.S)))
     assert used and not {c for c in used if f"'{c}'" not in given and f'"{c}"' not in given}

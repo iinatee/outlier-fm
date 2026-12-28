@@ -4,7 +4,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine  # noqa: E402
 import patches  # noqa: E402,F401
 import tactics  # noqa: E402
@@ -34,7 +34,7 @@ def test_any_one_screen_can_be_left_as_fms(monkeypatch):
 
 
 def test_every_class_has_a_rule_and_every_rule_is_used():
-    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read() + open(os.path.join(ROOT, 'plugin', 'Outlier', 'InstructionData.cs'), encoding='utf-8').read()
+    code = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read() + open(os.path.join(ROOT, 'plugin', 'Outlier', 'InstructionData.cs'), encoding='utf-8').read()
     rules = re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'tactics.uss'), encoding='utf-8').read(), flags=re.S)
     given, styled = set(re.findall(r'olr-ti-[a-z-]*[a-z]', code)), set(re.findall(r'\.(olr-ti-[a-z-]*[a-z])', rules))
     assert given == styled
@@ -60,7 +60,7 @@ def test_an_instruction_has_one_number_and_a_number_one_instruction():
 
 def test_a_player_changing_on_the_card_writes_nothing():
     """FM's list writes the choice it held last into the new player's tactic, unless it is told to keep its place"""
-    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    code = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read()
     lists = [code[m.start():m.start() + 600] for m in re.finditer(r"p\.add\([a-z]+, 'SIRadioGroup', 'OlrChoices', block", code)]
     assert len(lists) == 1 and "'KeepSelectionOnRefresh': 1" in lists[0]
 
@@ -81,7 +81,7 @@ def test_both_sides_fit_on_the_roles_card():
 
 def test_only_one_list_of_places_writes_the_place():
     """the roles card shows FM's block twice: the list of places is taken out of it and stands once in the card's bar"""
-    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    code = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read()
     assert code.count("'dropdown-base-regular-trailing-icon-label'), margin_left=14.0") == 1
 
 
@@ -104,23 +104,23 @@ def test_each_side_of_the_game_has_its_own_colour():
 
 def test_the_ways_out_of_our_cards():
     """Done sends FM's own message; Cancel stays unseen until the plugin is there to do it, and the plugin looks for what is in the templates"""
-    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    code = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read()
     assert code.count('ways_out(p, head)') == 3 and len(tactics.CLOSE) == 14 and "visibility='hidden') if not message" in code
     cancel = open(os.path.join(ROOT, 'plugin', 'Outlier', 'CardCancel.cs'), encoding='utf-8').read()
-    code += open(os.path.join(ROOT, 'matchinstructions.py'), encoding='utf-8').read()              # a match's Instructions, the third such card
-    code += open(os.path.join(ROOT, 'playerselect.py'), encoding='utf-8').read()                   # picking a player: PickPlayer.cs hides its crosses the same way
+    code += open(os.path.join(ROOT, 'builder', 'matchinstructions.py'), encoding='utf-8').read()              # a match's Instructions, the third such card
+    code += open(os.path.join(ROOT, 'builder', 'playerselect.py'), encoding='utf-8').read()                   # picking a player: PickPlayer.cs hides its crosses the same way
     for name in set(re.findall(r'"(Olr\w+)"', cancel)): assert f"'{name}'" in code, name
 
 
 def test_the_role_animation_finds_its_place():
-    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read(); draws = open(os.path.join(ROOT, 'plugin', 'Outlier', 'RoleMap.cs'), encoding='utf-8').read()
+    code = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read(); draws = open(os.path.join(ROOT, 'plugin', 'Outlier', 'RoleMap.cs'), encoding='utf-8').read()
     for name in ('OlrRoleMap', 'OlrRoleList', 'OlrPlayerHead'): assert f"'{name}'" in code and f'"{name}"' in draws
     assert abs(tactics.MAP_WIDE / tactics.MAP_HIGH - 296 / 456) < 0.001       # FM's proportions: the places are shares of its pitch
 
 
 def test_the_pencil_is_not_inside_a_button():
     """0.14.0: a button of FM's cuts off what it holds at its edge, and the face's edge is round: half a pencil was left"""
-    code = open(os.path.join(ROOT, 'tactics.py'), encoding='utf-8').read()
+    code = open(os.path.join(ROOT, 'builder', 'tactics.py'), encoding='utf-8').read()
     assert "p.box(holder, 'OlrPencil'" in code and "p.box(r, 'OlrPencil'" not in code
 
 

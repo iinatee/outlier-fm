@@ -3,12 +3,12 @@
 Lists the target of every selector (its last #id or class, plus the pseudo-state) in each owner's stylesheets and
 fails if two owners style the same target. Owners and their sheets are in the table below.
 Targets that only the owner's own olr- classes reach are fine by construction (different names per owner), but they
-are checked too. Usage: python tools_ownership.py [--list]. Exit code 1 on a clash.
+are checked too. Usage: python tools/ownership.py [--list]. Exit code 1 on a clash.
 
 Shared targets that are allowed (e.g. FM's root token holders) go in ALLOWED with the reason."""
 import glob, os, re, sys
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'skin', 'outlier')
+ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'skin', 'outlier')
 OWNERS = {
     'Look': ['theme', 'fm-tokens', 'chrome', 'cards', 'sweep', 'character', 'menus'],
     'Screens': ['screens', 'rework', 'profile', 'ultrawide', 'matchday'],

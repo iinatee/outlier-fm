@@ -19,7 +19,7 @@ sums, out of FM's own figures, which each cell holds unseen. FM's words nearest 
 Widths are in units, for the owner's table (2,008 with the tick column's 44, at 21:9). A narrower table leaves the columns in `drop`
 out, the first named first (fmtable.py).
 
-`python playerviews.py` writes plugin/Outlier/data/views.txt, the names and headings the plugin reads; tests/test_playerviews.py
+`python builder/playerviews.py` writes plugin/Outlier/data/views.txt, the names and headings the plugin reads; tests/test_playerviews.py
 checks that it is up to date. Imported at the end of patches.py."""
 import copy
 import os
@@ -418,7 +418,7 @@ DATA = os.path.join('plugin', 'Outlier', 'data', 'views.txt')
 
 def data():
     """view|FM's words|name, head|view or * for every table|column|heading, stand|column|how|its size brought up"""
-    out = ['# Made by playerviews.py: python playerviews.py']
+    out = ['# Made by playerviews.py: python builder/playerviews.py']
     out += [f'view|{v["fm"]}|{v["name"]}' for v in VIEWS]
     out += [f'head|*|{c}|{x[0]}' for c, x in COLUMNS.items()]
     out += [f'head|*|{c}|{h}' for c, h in finances.HEADS.items()]
@@ -430,5 +430,5 @@ def data():
 
 
 if __name__ == '__main__':
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), DATA), 'w', encoding='utf-8', newline='\n') as f: f.write(data())
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), DATA), 'w', encoding='utf-8', newline='\n') as f: f.write(data())
     print('wrote', DATA)

@@ -6,7 +6,7 @@ import copy, os, re, struct, sys
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine
 import patches
 import overview as O
@@ -73,7 +73,7 @@ def test_it_runs_once_and_after_the_pop_ups_own_patches():
 
 
 def test_every_class_it_gives_has_a_rule_and_every_rule_is_used():
-    code = ''.join(open(os.path.join(ROOT, f), encoding='utf-8').read() for f in ('overview.py', 'playerpage.py'))      # the header, the page under it
+    code = ''.join(open(os.path.join(ROOT, 'builder', f), encoding='utf-8').read() for f in ('overview.py', 'playerpage.py'))      # the header, the page under it
     sheet = re.sub(r'/\*.*?\*/', '', open(os.path.join(ROOT, 'skin', 'outlier', 'styles', 'overview.uss'), encoding='utf-8').read(), flags=re.S)
     given = set(re.findall(r"olr-ov-[a-z0-9-]*[a-z0-9]", code)) | {'olr-ov-a', 'olr-ov-b'}                  # _uneven puts the letter on
     assert given - {'olr-ov-line'} == set(re.findall(r'\.(olr-ov-[a-z0-9-]+)', sheet))                      # -line: a column, as FM has them

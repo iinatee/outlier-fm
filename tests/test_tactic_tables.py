@@ -3,7 +3,7 @@ folded away and with both pitches: no column narrower than its cells need, the n
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'builder'))
 import fmtable as T
 import patches as P
 from test_planner_table import FM_VIEWS, _View

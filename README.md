@@ -52,13 +52,13 @@ Outlier has three parts:
 | Part | Where | What it does |
 |---|---|---|
 | Skin | [`skin/`](skin) | Style sheets and pictures: colours, frames, menus |
-| Layout patches and installer | Python files in the top folder | Change the layout of FM's screens, and put everything in the game |
+| Layout patches and installer | [`builder/`](builder) | Change the layout of FM's screens, and put everything in the game |
 | Plugin | [`plugin/`](plugin) | The data views, written in C# for BepInEx 6 |
 
 [`tests/`](tests) holds the tests and [`tools/`](tools) the scripts I use while making Outlier.
 
 - [Documentation](docs/README.md): the installer, the plugin's settings, the design and every change
-- [Contributing](CONTRIBUTING.md): how to build and test it
+- [Contributing](docs/CONTRIBUTING.md): how to build and test it
 
 ## Licence
 

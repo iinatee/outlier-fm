@@ -4,13 +4,13 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, 'builder'))
 import engine  # noqa: E402
 import patches  # noqa: E402,F401
 import playerselect as ps  # noqa: E402
 
 read = lambda *p: open(os.path.join(ROOT, *p), encoding='utf-8').read()
-CODE, SHARP = read('playerselect.py'), read('plugin', 'Outlier', 'PickPlayer.cs') + read('plugin', 'Outlier', 'PickData.cs') + read('plugin', 'Outlier', 'PickList.cs')
+CODE, SHARP = read('builder', 'playerselect.py'), read('plugin', 'Outlier', 'PickPlayer.cs') + read('plugin', 'Outlier', 'PickData.cs') + read('plugin', 'Outlier', 'PickList.cs')
 MINE = [p for p in engine.PATCHES if p[1].startswith('Picking a player:')]
 
 

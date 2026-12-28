@@ -10,7 +10,7 @@ def read(*path):
 
 
 def test_the_plugin_knows_the_panels_by_the_names_of_the_templates():
-    fade, tactics = read('plugin', 'Outlier', 'Fade.cs'), read('tactics.py')
+    fade, tactics = read('plugin', 'Outlier', 'Fade.cs'), read('builder', 'tactics.py')
     own = fade[fade.index('private static void OwnCard'):]; own = own[:own.index('\n    }\n')]
     assert set(re.findall(r'"(PlayerInstruction\w+)"', own)) == {'PlayerInstructionRoleEditCard', 'PlayerInstructionsCard'}
     assert "P = 'PlayerInstruction'" in tactics and "Parts(ctx, P + 'sCard'" in tactics and "Parts(ctx, P + 'RoleEditCard'" in tactics
