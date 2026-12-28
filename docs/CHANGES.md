@@ -2,6 +2,19 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Talks keep up with quick clicking (NOT YET SEEN IN GAME)
+
+The owner on 0.50, 23:34: "Interactions are better but need to be so much smoother when clicking through quickly, as I commonly do." Press conferences, interviews, meetings, short talks and an agent's window. From the log of that session: an answer every 0.4 to 0.6 s, the next question 185 to 200 ms after each, of which FM took about 20, and then fades of 240 ms.
+
+- **The next question** is read in the frame in which FM's page changes, and shown as soon as it is another question with all its answers (`QuickRule.In`, `Other`). Until now two waits of 50 ms stood in between. The team talk is read as before.
+- **An agent's window**, which FM opens anew after every answer, goes on in the one on the screen (`MatchDayOpen.Takes`, `Lands`): only what is another is made, nothing is swapped, and it can be pressed as soon as its answers stand. What was known of the player stays until FM says it again (`MeetRule.Known`).
+- **When an agent names no demands after an answer**, FM's own window comes after 0.6 s, not 1.5. That happened once in the session, and stood still for all of that time. That his demands are on the screen before anything can be agreed is as before.
+- A press within 0.15 s of an agent's new answers is not taken: it was meant for what stood there before.
+- **The other answers** no longer flash grey between two questions: they step back only when FM takes longer than 0.2 s. Fades are 180 ms, and 70 for one who answers again within 2.5 s.
+- A first opening waits 0.2 s at most for faces, not 0.3.
+- **"You said"** stays clear of the line with the agent's details, and its text is in the middle of its room.
+- The log says more of a session (`matchday:`, 400 lines, not 60). Tests: `QuickTests`, `OpeningTests`. The code before it: 767bd6b.
+
 ## 28 Dec 2026: small faults left over from 0.49.0 (NOT YET SEEN IN GAME)
 
 - **Edit Search**: with attributes ticked before the first condition, that condition said "And | Or" instead of "Where". The row was found (its arrow up was dimmed), its two words weren't, or their switch was read wrong. Most likely FM makes them only once it shows them, and they were looked for once, before that. They are looked for until they are there now, and FM is asked what stands before the rule as well, so either cause is covered (`EditSearchOwn.AskFirst`). Log: `conditions: the first that shows is at place`.

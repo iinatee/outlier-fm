@@ -68,6 +68,14 @@ internal static class MeetRule
         for (int k = Math.Min(now.Count, had.Count); k > 0 && skip == 0; k--) for (int at = 0; at + k <= had.Count; at++) if (Enumerable.Range(0, k).All(i => had[at + i] == now[i].Said)) { skip = k; break; }
         if (!mine && owed != "") past.Add((you, owed, true)); past.AddRange(now.Skip(skip));
     }
+    // FM opens an agent's window anew after an answer and says everything of the player once more, bit by bit: until it has, what it said in the one before
+    internal static void Known(MeetFacts now, MeetFacts was)
+    {
+        var a = now.Man; var b = was.Man; static string S(string n, string w) => n == "" ? w : n;
+        a.Plays = S(a.Plays, b.Plays); a.Nation = S(a.Nation, b.Nation); a.Nature = S(a.Nature, b.Nature); a.Morale = S(a.Morale, b.Morale); a.Value = S(a.Value, b.Value); a.Wage = S(a.Wage, b.Wage); a.Report = S(a.Report, b.Report); if (a.Mask == 0) a.Mask = b.Mask;
+        if (double.IsNaN(a.Age)) a.Age = b.Age; if (!a.Now.Known) a.Now = b.Now; if (!a.May.Known) a.May = b.May; if (a.Until.Year < 1) a.Until = b.Until; if (a.From.Year < 1) a.From = b.From; a.One ??= b.One; a.Two ??= b.Two; if (!a.Club.Is && b.Club.Is) a.Club = b.Club;
+        now.Sort = S(now.Sort, was.Sort); now.Bond = S(now.Bond, was.Bond);
+    }
     // What was said before the line that stands in the middle now
     internal static List<(Named By, string Said, bool Mine)> Before(IReadOnlyList<(Named By, string Said, bool Mine)> all, string question, bool done)
     {
@@ -145,7 +153,7 @@ internal static partial class MatchGrid
         }
         else { float who = HeadH + 26 + Math.Max(1, r.In.Count) * 46 + 6; Around(page, r, sx, at, sw, who); at += who + 4; float rivals = low - at > 330 ? HeadH + 26 + Math.Max(1, Math.Min(4, MeetRule.Rivals(r.Squad, r.Man, 4).Count)) * 38 + 6 : 0; if (rivals > 0) Rivals(page, r, sx, low - rivals, sw, rivals); low -= rivals; }
         if (low - at > 70) Told(page, "heard", sx, at, sw, low - at, "Conversation so far", r.Past.Count > 1 ? "Latest first" : null, f.Settled ? "Nothing said yet" : "", Lines(r).Select(q => (q.Item1, q.Item2)).ToList());
-        Calmly(page, still); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
+        Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, w, h, t, m)); return page;
     }
     private static string Asks(DayFacts f) => f.Question != "" ? f.Question : f.Done ? "The meeting has ended" : "";
     private static string Yours(MeetFacts r) => r.Past.FindLastIndex(q => q.Mine) is >= 0 and var i ? r.Room.Yours(r.Past[i].Said) : r.Room.Yours(null);
@@ -296,7 +304,7 @@ internal static partial class MatchGrid
         }
         else Mind(Panel, page, r, rx, y, rw, ih);
         if (f.Acts) Action(page, f, left + bw, 1 + h - FrameFoot + (FrameFoot - ActH) / 2);
-        Calmly(page, still); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, MeetW, tall, default, (0, 0, MeetW - 1, tall + 1))); return page;
+        Calmly(page, still, f.Brisk); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, MeetW, tall, default, (0, 0, MeetW - 1, tall + 1))); return page;
     }
     // The room all of the demands need
     private static float Asked(MeetFacts r, float w) => HeadH + 12 + r.Wants.Where(q => q.Is).Sum(q => ReportPlan.High(ReportPlan.Lines(q.Name, Body, w - 38), Body) + 14);

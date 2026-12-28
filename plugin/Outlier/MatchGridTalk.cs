@@ -91,9 +91,9 @@ internal static partial class MatchGrid
 
     // One thing to say, as it was given: lit when it has been said, while the others step back, and out of reach from then on. Nothing of it is drawn again for that
     // (in an interview the next question comes in its place: lit is enough there, and its words have all of the room)
-    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk, bool lift = false)
+    private static void Saying(Bx into, Say s, string id, float x, float y, float w, float h, float z, bool said, bool past, bool shut, bool talk, bool lift = false, bool fresh = false)
     {
-        bool dim = past && !said, best = s.Best && !past; const float air = 16; string word = said && talk ? "Your team talk" : ""; float side = Aside(s, talk); uint lit = lift ? Hover : Blue; var tone = said ? Olr.Text : Title;
+        bool dim = past && !said && !fresh, best = s.Best && !past; const float air = 16; string word = said && talk ? "Your team talk" : ""; float side = Aside(s, talk); uint lit = lift ? Hover : Blue; var tone = said ? Olr.Text : Title;
         var b = into.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = said ? lit : dim ? Olr.Tile : Laid, FillA = said ? 1 : dim ? 0.6f : 0.75f, Edge = said ? BlueRim : dim ? Olr.Lifted : best ? Olr.MainEdge : Rim, Round = 6, Live = "o" + id }); float room = w - 2 * air - side - 8; int lines = ReportPlan.Lines(s.Text, z, room); float sub = s.Sub != "" ? 18 : 0, words = ReportPlan.High(lines, z), top = (h - 2 - words - sub) / 2;
         // under the words: lit over them it made them unreadable (run of 0.48.0)
         bool free = !shut && !past && !s.Off; b.Add(new Bx { W = free ? w - 2 : 0, H = free ? h - 2 : 0, Round = 6, Live = "p" + id, Do = "say:" + s.Path, Lit = true, Hot = Hover, HotA = 0.55f, HotEdge = BlueRim, TipTitle = s.Hint == "" ? null : s.Text, Tip = s.Hint == "" ? null : new() { ("", s.Hint) } });
@@ -130,7 +130,7 @@ internal static partial class MatchGrid
         {
             float z = 15.5f, least = 62; float Sum() => l.Sum(s => High(s, iw, z, least, true)) + gap * (l.Count - 1); while (Sum() > room && (least > 42 || z > 13)) { if (least > 42) least -= 2; else z -= 0.5f; } bool over = Sum() > room;
             var t = page.Add(new Bx { Key = "says", X = x + In, Y = y + top, W = iw, H = over ? room : Sum(), Scrolls = over, Sig = over ? "says" : null }); float put = 0, rw = over ? iw - 14 : iw;
-            for (int i = 0; i < l.Count; i++) { float sh = High(l[i], rw, z, least, true); Saying(t, l[i], i.ToString(Inv), 0, put, rw, sh, z, past && l[i].Text == f.Said, past, f.Done || f.Turning, true); put += sh + gap; }
+            for (int i = 0; i < l.Count; i++) { float sh = High(l[i], rw, z, least, true); Saying(t, l[i], i.ToString(Inv), 0, put, rw, sh, z, past && l[i].Text == f.Said, past, f.Done || f.Turning, true, fresh: f.Fresh); put += sh + gap; }
             at += over ? room : Sum();
         }
         Taken(page, f, x + In, y + Math.Min(low, at + 14), iw);
@@ -215,7 +215,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < groups.Count; i++)
         {
             var (name, l) = groups[i]; if (i > 0 || !bare) Hr(into, 0, from, w); from += air; uint c = f.Room ? PressTone(name) : named == 3 && i < 3 ? Tones[i] : Olr.Mute; if (name != "") { float mid = from + High(l[0], aw, z, least, false) / 2; into.Add(new Bx { Y = mid - 10, W = 4, H = 20, Fill = c, Round = 2 }); ReportPlan.Fit(into, 13, mid - 10.2f, lw - 17, name, 14.5f, Ink); }
-            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done || f.Turning, false, bare); from += sh + (j < l.Count - 1 ? gap : air); }
+            for (int j = 0; j < l.Count; j++) { float sh = High(l[j], aw, z, least, false); Saying(into, l[j], $"{i}-{j}", lw, from, aw, sh, z, past && l[j].Text == f.Said, past, f.Done || f.Turning, false, bare, f.Fresh); from += sh + (j < l.Count - 1 ? gap : air); }
         }
     }
 

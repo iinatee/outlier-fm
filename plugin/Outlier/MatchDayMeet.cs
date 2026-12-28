@@ -38,7 +38,7 @@ internal static partial class MatchDay
     // What is read of a talk besides what is said
     private sealed class MeetRead
     {
-        public readonly MeetFacts F; public MeetRead(MeetFacts f) { F = f; }
+        public readonly MeetFacts F; public MeetFacts Before; public MeetRead(MeetFacts f) { F = f; }
         public readonly List<(Named By, string Said, bool Mine)> Lines = new(); public string Owed = "";           // Owed: what was pressed, until FM has gone on from there
         public bool Quick, Sure, Taken, Good, Need; public Spoken Of; public float OfAt, WantAt; public bool Answered, Heard, Twice;   // Quick: FM's window for short talks; Sure: whose it is is known; Of: for which words of his the demands are read
         public TypedValue Who, Agent; public bool? Plays; public bool Told; public float Looked;
@@ -56,7 +56,7 @@ internal static partial class MatchDay
     }
     private static void Centred(Page p)
     {
-        if (p.Host == null || p.Panel.panel?.visualTree is not { } root) return; var at = p.Panel.worldBound; var s = p.Host.style; float x = (float)Math.Round((root.layout.width - p.W * p.K) / 2 - at.x), y = (float)Math.Round((root.layout.height - p.H * p.K) / 2 - at.y);
+        if (p.Host == null || p.Panel.panel?.visualTree is not { } root) return; Lands(p); var at = p.Loose ? new Rect(0, 0, 1, 1) : p.Panel.worldBound; var s = p.Host.style; float x = (float)Math.Round((root.layout.width - p.W * p.K) / 2 - at.x), y = (float)Math.Round((root.layout.height - p.H * p.K) / 2 - at.y);
         if (float.IsNaN(x + y) || Math.Abs(x - p.At.x) < 0.5f && Math.Abs(y - p.At.y) < 0.5f) return; p.At = new Vector2(x, y); s.left = x; s.top = y; Behind(p.Behind, -at.x, -at.y, root);
     }
     // What lies behind a window steps back (owner 28 Dec 2026, 22:01, on 0.49: "Pop up interaction windows need better framing"). It lies in FM's panel, so it comes and goes with it,
@@ -166,7 +166,7 @@ internal static partial class MatchDay
             case MeetRule.Who.Player: if (!MeetWanted(MeetKind.Chat)) { Leave("switched off"); return false; } m.Sure = true; return true;
             case MeetRule.Who.Agent:
                 if (!MeetWanted(MeetKind.Agent)) { Leave("an agent's, switched off"); return false; }
-                m.Sure = true; p.Meet = m.F.Kind = MeetKind.Agent; p.Framed = false; m.F.Man = new MeetMan(); About(r, m.Who); if (m.Agent != null) Bond(r, m.Agent); r.A.Version++; Note("Agent: FM asks him in its window for short talks"); return true;
+                m.Sure = true; p.Meet = m.F.Kind = MeetKind.Agent; p.Framed = p.Took; m.F.Man = new MeetMan(); About(r, m.Who); if (m.Agent != null) Bond(r, m.Agent); r.A.Version++; Note("Agent: FM asks him in its window for short talks"); return true;
             case MeetRule.Who.Else: Leave("with somebody else"); return false;
             default: if (late) Leave("not known whom it is with"); return false;
         }
@@ -179,7 +179,7 @@ internal static partial class MatchDay
         if (m.Of != r.Now) { m.Of = r.Now; m.OfAt = now; m.WantAt = 0; m.Answered = m.Heard = m.Twice = false; m.Need = m.Owed != "" || m.Lines.Any(l => l.Mine) || _carried is { } c && r.From - c.At < 1.5f; }
         if (m.Who != null && now >= m.WantAt && (!m.Heard || !m.Twice && now - m.OfAt > 0.6f)) { if (m.Heard) m.Twice = true; m.WantAt = now + (m.Answered ? 0.15f : 0.4f); Wants(r); }
         bool good = MeetRule.Told(m.Heard, m.Answered, m.Need, r.Now.Done); if (good) return true;
-        if (now - m.OfAt > 1.5f) { Leave($"what the agent asks for was not {(m.Answered ? "there" : "answered")}"); return false; }
+        if (now - m.OfAt > (m.Answered ? QuickRule.Asked : 1.5f)) { Leave($"what the agent asks for was not {(m.Answered ? "there" : "answered")}"); return false; }
         // nothing can be pressed until it is on the screen
         if (p.Shown) { if (!r.F.Turning) { r.F.Turning = true; p.Light = true; } p.TurnTill = now + 0.1f; }
         return false;
@@ -196,12 +196,12 @@ internal static partial class MatchDay
     }
 
     // FM opens its window anew after an answer to an agent: what was said goes on in the new one, if it is about the same player
-    private static (string Him, MeetKind Kind, List<(Named By, string Said, bool Mine)> Lines, string Owed, float At)? _carried;
-    private static void Carry(Page p) { _carried = p is { Window: true, Shown: true, Shutting: false } && _r?.Meet is { } m && !_r.Now.Done && m.F.Man.P.Is ? (m.F.Man.P.Name, p.Meet.Value, m.Lines.ToList(), m.Owed, Time.realtimeSinceStartup) : null; }
+    private static (string Him, MeetKind Kind, List<(Named By, string Said, bool Mine)> Lines, string Owed, MeetFacts Facts, float At)? _carried;
+    private static void Carry(Page p) { _carried = p is { Window: true, Shown: true, Shutting: false } && _r?.Meet is { } m && !_r.Now.Done && m.F.Man.P.Is ? (m.F.Man.P.Name, p.Meet.Value, m.Lines.ToList(), m.Owed, m.F, Time.realtimeSinceStartup) : null; }
     private static void Taken(Reading r)
     {
         var m = r.Meet; if (m.Taken || !m.F.Window || !m.F.Man.P.Is || m.Quick && !m.Sure) return; m.Taken = true; if (_carried is not { } c) return; _carried = null;
-        if (c.Him == m.F.Man.P.Name && c.Kind == m.F.Kind && r.From - c.At < 1.5f) { var now = m.Lines.ToList(); m.Lines.Clear(); m.Lines.AddRange(c.Lines); if (now.Count == 0) m.Owed = c.Owed; else MeetRule.Join(m.Lines, now, r.Room.Boss, c.Owed); r.A.Version++; }
+        if (c.Him == m.F.Man.P.Name && c.Kind == m.F.Kind && r.From - c.At < 1.5f) { m.Before = c.Facts; var now = m.Lines.ToList(); m.Lines.Clear(); m.Lines.AddRange(c.Lines); if (now.Count == 0) m.Owed = c.Owed; else MeetRule.Join(m.Lines, now, r.Room.Boss, c.Owed); r.A.Version++; }
     }
 
     // Who is there, how they take it and what comes of it: read again with every answer. What is said doesn't wait for it
@@ -246,7 +246,7 @@ internal static partial class MatchDay
     {
         var m = r.Meet; var f = r.F; var o = m.F; if (o.Kind == MeetKind.Team) Round(r);
         o.In = MeetRule.Take(o.In, o.Kind == MeetKind.Team ? MeetRule.Up(m.In.Concat(m.Beside)) : m.In.Concat(m.Beside).ToList(), m.ShowsMood, r.Room.Turn); foreach (var q in o.In) q.Speaks = f.Asker.Is && !f.Done && q.P.Name == f.Asker.Name;
-        r.Room.Mood = m.ShowsRoom ? m.Mood : ""; o.Man.Years = MeetRule.Latest(o.Man.Years);
+        if (m.Before is { } was && was.Man.P.Name == o.Man.P.Name) MeetRule.Known(o, was); r.Room.Mood = m.ShowsRoom ? m.Mood : ""; o.Man.Years = MeetRule.Latest(o.Man.Years);
         o.Ended.Clear(); if (f.Done) foreach (var (head, l) in new[] { ("Notable highlights", m.High.Select(s => (s, "")).ToList()), ("Promises", m.Vows), ("Player targets", m.Aims), ("Actions", m.Acts.Select(s => (s, "")).ToList()) }) if (l.Count > 0) o.Ended.Add((head, l));
         o.Sum = f.Done ? m.Sum : ""; bool sums = o.Ended.Count > 0 || o.Sum != ""; if (sums) { f.Question = ""; f.Says.Clear(); } o.Past = MeetRule.Before(m.Lines, f.Question, sums);
         if (f.Paper == "") f.Paper = o.Kind == MeetKind.Agent ? o.Man.P.Is ? $"{o.Man.P.Name}'s agent" : "" : o.In.Find(q => q.P.Name == f.Asker.Name)?.Standing ?? (o.Kind == MeetKind.Team ? "" : o.Man.P.Name == f.Asker.Name ? o.Man.Plays : "");

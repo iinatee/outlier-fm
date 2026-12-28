@@ -44,7 +44,7 @@ internal static class StageRule
 
 internal static partial class MatchGrid
 {
-    private const float CalmIn = 0.24f, SaidIn = 0.2f, MoodStep = 0.07f;
+    private const float CalmIn = 0.18f, SaidIn = 0.14f, MoodStep = 0.05f, BriskIn = 0.07f;      // BriskIn: for one who answers quickly, all of it
 
     // What stands on the wall. Low: how high it is; Many: small crests all over it, as behind a press conference, else one large one
     private sealed class Stage
@@ -102,9 +102,9 @@ internal static partial class MatchGrid
         if (mine > 0) page.Add(new Bx { Key = "you", X = x + w - 12 - s.Mine, Y = low - s.Mine, W = s.Mine, H = s.Mine }).Add(new Bx { W = s.Mine, H = s.Mine, Face = s.You, Cut = true });
         if (s.Yours != "")
         {
-            const float px = 14, over = 25; float bw = s.Said - 2 * px, z = 16, most = h - (h > 300 ? 100 : 60) - 14 - over - 10; while (z > 12 && ReportPlan.High(ReportPlan.Lines(s.Yours, z, bw * 0.98f), z) > most) z -= 1; int fit = (int)((most - 1) / (z * 1.5f)); string words = ReportPlan.Within(s.Yours, z, bw * 0.98f, Math.Max(1, fit)); int lines = ReportPlan.Lines(words, z, bw * 0.98f); float th = ReportPlan.High(lines, z);
+            const float px = 14, over = 25; float bw = s.Said - 2 * px, z = 16, most = (s.Talk ? h - qy - 12 : h - (h > 300 ? 100 : 60)) - 14 - over - 10; while (z > 12 && ReportPlan.High(ReportPlan.Lines(s.Yours, z, bw * 0.98f), z) > most) z -= 1; int fit = (int)((most - 1) / (z * 1.5f)); string words = ReportPlan.Within(s.Yours, z, bw * 0.98f, Math.Max(1, fit)); int lines = ReportPlan.Lines(words, z, bw * 0.98f); float th = ReportPlan.High(lines, z);
             float wide = lines == 1 ? Math.Min(bw, Room(words, z) + 4) : bw; bool more = s.Before is { Count: > 0 } || words != s.Yours; var b = page.Add(new Bx { Key = "yours", X = x + right - wide - 2 * px, Y = low - 14 - over - th - 8, W = wide + 2 * px + (s.Talk ? Point : 0), H = over + th + 8, Fill = Olr.Deep, FillA = 0.74f, Round = 10, TipTitle = more ? "Conversation so far" : null, Tip = more ? s.Before is { Count: > 0 } ? s.Before : new() { ("You", s.Yours) } : null });
-            if (s.Talk) { b.Fill = null; b.FillA = 0; Pointed(b, true); T(b, px, 7, 120, "You said", 12.5f, White); } else T(b, px, 7, 60, "You", 12.5f, Soft); b.Add(new Bx { X = px, Y = over, W = wide, H = th, Text = words, Size = z, Ink = White, Wrap = true });
+            if (s.Talk) { b.Fill = null; b.FillA = 0; Pointed(b, true); T(b, px, 7, 120, "You said", 12.5f, White); } else T(b, px, 7, 60, "You", 12.5f, Soft); b.Add(new Bx { X = px, Y = over, W = wide, H = th, Text = words, Size = z, Ink = White, Wrap = true, Mid = s.Talk });
         }
         if (f.Of > 0 || s.Air != "")
         {
@@ -174,11 +174,12 @@ internal static partial class MatchGrid
     }
 
     // How everything comes on: what was pressed first, then who takes it how, then what is asked next
-    private static Bx Calmly(Bx page, bool still)
+    private static Bx Calmly(Bx page, bool still, bool brisk = false)
     {
         foreach (var k in page.Kids)
         {
             k.Fade = !still && k.Key is not ("ground" or "wall" or "strip" or "rule" or "close" or "aside" or "stage" or "say" or "menu"); if (!k.Fade) { k.Late = 0; continue; }
+            if (brisk) { k.Slow = BriskIn; k.Late = 0; continue; }
             k.Slow = k.Key == "yours" ? SaidIn : CalmIn;
         }
         return page;
