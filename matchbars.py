@@ -162,6 +162,7 @@ def squad_player(ctx):
     _move(t, named, info); ink.put(named, height=17.0, flex_shrink=0, margin_top=5.0, justify_content='flex-start')
     _move(t, name, named, 0); _swap(t, name, ['condensed-sm-strong', 'content-ellipsis'], ['body-language-morph-rest']); _set(t, name, SquashToFit=1)
     ink.put(name, font_size=14.0, flex_grow=1, flex_shrink=1, text_align='middle-left', **_gap(), **_pad(0)); t.add_class(name, 'condensed-sm-strong')
+    if ctx.aspect == '16:9': ink.put(name, white_space='nowrap')      # "Bruno G." and "Lewis-Skelly" broke at the space and the hyphen, and only the last line showed
     t.add_class(name, 'olr-fin-whole')                      # FM squeezes a long one round its middle: it stood aside and lost its end
 
     # ---- how fit he is
@@ -289,6 +290,7 @@ def menu_bar(ctx):
     if orders not in parts: raise Unexpected('Instructions is no part of the bar')
     for r in _all(t, orders): parts = [p for p in parts if p != r]
     _cut(t, orders); _cut(t, t.children(lead)[0]); ink.put(lead, padding_left=14.0)
+    if ctx.aspect == '16:9': ink.put(_only((r for r in t.children(lead) if _kind(t, r) == 'SIText'), 'its word'), align_self='stretch', text_align='middle-center')      # it stood higher than the others' words
     # the pictures go but for a shout or a tweak on its way, which FM marks with a badge
     for c in ('game-concepts-team-talks_small', 'game-concepts-gets-crowd-going_small'):
         for r in list(t.with_class(c)):

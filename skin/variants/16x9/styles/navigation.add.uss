@@ -87,3 +87,17 @@
 #olr-bar-tabs .secondary-navigation-tab-text {
     font-size: 13px;
 }
+
+/* the next two steps, where that is not enough: the tabs stand closer, and a player's or club's name has a smaller panel */
+.olr-bar-close #MainNavigationBar .olr-nav-sub.olr-nav-sub {
+    padding: 0 8px;
+}
+
+.olr-bar-narrow .olr-nav-who {
+    width: 140px;
+}
+
+.olr-bar-close #MainNavigationBar .olr-tab-line.olr-tab-line {
+    left: -8px;
+    right: -8px;
+}

@@ -237,7 +237,7 @@ internal static class LastMatch
             warm.style.backgroundSize = new StyleBackgroundSize(new BackgroundSize(Length.Percent(100f), Length.Percent(100f)));
         }
         KeyFindings.Paint(Layer(plot), (p, r) => Lines(p, 0f, 0f, w, h, picture == null ? Line : Over), g.Around);      // the pitch's lines over it
-        Named(g, ours ? "HEAT MAP" : LastMatchPlan.WherePlayed(zones == null ? "" : Name(zones, !AtHome(zones)), g.W - 170f));
+        Named(g, ours ? "HEAT MAP" : LastMatchPlan.WherePlayed(zones == null ? "" : Name(zones, !AtHome(zones)), RailFold.On ? g.W - 170f : MathF.Max(g.W - 170f, 230f)));
         Steps(g, colour);
         if (row == null || !side.Done || side.Plan.Thirds() is not { } share) return true;
         row.style.paddingLeft = x; row.style.paddingRight = x;
@@ -533,7 +533,7 @@ internal static class LastMatch
         if (g.Kind == "zones") return "Share of play in each third";
         if (g.Kind == "heat") return "";
         string all = g.Fm == null ? "" : Dump.Plain(g.Fm.text ?? "");
-        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * (g.Foot.layout.height > 50f ? 3f : 2f) / 7.4f), g.Kind == "pass" ? 2 : 0);
+        return LastMatchPlan.Sentence(all, w > 600f ? 170 : (int)(w * (g.Foot.layout.height > 50f ? 3f : 2f) / (RailFold.On && g.Foot.layout.height > 50f ? 8.7f : 7.4f)), g.Kind == "pass" ? 2 : 0);
     }
 
     private static void Say(G g, string words)

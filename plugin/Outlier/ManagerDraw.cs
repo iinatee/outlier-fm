@@ -292,7 +292,7 @@ internal static class ManagerDraw
             if (a.Key) { r.style.backgroundColor = Hex(Olr.Accent, .13f); r.style.borderLeftWidth = 2; r.style.borderLeftColor = Accent; r.style.paddingLeft = 2; }
             else if (i % 2 == 0) r.style.backgroundColor = Stripe;
             i++;
-            KeyFindings.Fill(Lbl(r, a.Name, 13, Body));
+            KeyFindings.Fill(Lbl(r, a.Name, RailFold.On && a.Name.Length > 19 ? 11.5f : 13, Body));      // 16:9: "Judging Player Potential" whole
             var v = Lbl(r, a.Text != "" ? a.Text : Whole(a.Value), 13.5f, double.IsNaN(a.Value) ? Body : Hex(x.Attribute(a.Value)), true);
             v.style.marginLeft = 6; v.style.flexShrink = 0;
         }

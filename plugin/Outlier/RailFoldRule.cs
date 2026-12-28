@@ -35,6 +35,9 @@ internal sealed class RailFoldRule
 
     internal void Shut() { Open = false; _in = _out = -1f; }
 
+    // How far a view that lies over the open list (a large graph: FM draws it above the bar) keeps clear of it
+    internal const float Aside = List - Strip;
+
     // The unread messages on the icon: there is room for two numerals
     internal static string Count(string s) => s.Length > 2 ? "99+" : s;
 }

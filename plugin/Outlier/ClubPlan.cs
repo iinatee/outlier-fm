@@ -230,7 +230,9 @@ internal static class ClubPlan
             float lx = i * lw + 16, vw = l.Value == "" ? 0 : Math.Max(34, Wide(l.Value, l.Ink != null ? 15 : 19, true) + (l.Ink != null ? 14 : 4));
             if (l.P.Is) t.Add(new Bx { X = lx, Y = HeadH + 11, W = 40, H = 40, Face = l.P });
             float ww = lw - 84 - vw;
-            T(t, lx + 52, HeadH + 11, ww, Wide(l.What, 12) > ww ? l.What.Replace("Best average", "Average") : l.What, 12, Soft);
+            string what = Wide(l.What, 12) > ww ? l.What.Replace("Best average", "Average") : l.What;
+            if (Wide(what, 12) > ww) what = what.Replace("Average rating", "Rating");      // 16:9
+            T(t, lx + 52, HeadH + 11, ww, what, 12, Soft);
             if (l.P.Is) Player(t, lx + 52, HeadH + 41, lw - (tight ? 80 : 88 + vw), l.P, 0, 14, true);
             else T(t, lx + 52, HeadH + 31, lw - 84, "None yet", 14, Mute);
             if (vw > 0) T(t, (i + 1) * lw - 16 - vw, HeadH + (l.Ink != null ? 20 : 17) - (tight ? 11 : 0), vw, l.Value, l.Ink != null ? 15 : 19, l.Ink ?? White, true, 1).Plate = l.Ink != null;

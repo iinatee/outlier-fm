@@ -586,6 +586,7 @@ internal static class Expand
             }
             Enforce(now);
         }
+        else if (RailFold.Open != _aside) Enforce(now);
         // 0.7.83: one heavy step a frame. The frame that puts the view up (FM's card layer let through) does no more; the
         // tile is read in a frame of its own and the view built in the next; rows, name asks and link texts are made a
         // little a frame, in frames that did none of these (19 Dec: one frame of 34 ms on opening a Player Analytics tile)
@@ -1689,6 +1690,9 @@ internal static class Expand
     }
 
     // Pin over the tab area (the switch's rectangle), in whatever element our view sits in.
+    // 16:9: FM draws this layer over its bar, so over the list that opens there (RailFold) too: the view leaves the list its place while it is
+    // open. What is in the view keeps its size and its place, and only its left edge is hidden.
+    private static bool _aside;
     private static void Enforce(float now)
     {
         var parent = _root.hierarchy.parent;
@@ -1698,7 +1702,14 @@ internal static class Expand
         if (float.IsNaN(wb.width) || wb.width < 10 || float.IsNaN(wb.height) || wb.height < 10) return;
         var a = parent.WorldToLocal(wb.min);
         var b = parent.WorldToLocal(wb.max);
-        var r = new Rect(a.x, a.y, b.x - a.x, b.y - a.y);
+        if (_aside != RailFold.Open)
+        {
+            _aside = RailFold.Open;
+            var gone = _aside ? new StyleLength(-RailFoldRule.Aside) : new StyleLength(StyleKeyword.Null);
+            _bar.style.marginLeft = gone; _body.style.marginLeft = gone;
+        }
+        float off = _aside ? RailFoldRule.Aside : 0f;
+        var r = new Rect(a.x + off, a.y, b.x - a.x - off, b.y - a.y);
         var mine = _root.layout;
         bool drift = float.IsNaN(mine.width) || Mathf.Abs(mine.width - r.width) > 1f || Mathf.Abs(mine.height - r.height) > 1f;
         if (r != _lastRect || (drift && now >= _repinAt))
@@ -3274,7 +3285,8 @@ internal static class Expand
         // Left: every measure as a score bar, strongest first (our own analysis graph). No sentence over them, and all in one weight wherever
         // they come from (Nathan 27 Dec 2026: "take away the text below league rank - why are some statistics bold and others not?")
         bool peers = stats.Count > 0 && stats.All(s => s.Peers != null);     // percentiles among the players of the position
-        var left = Box(_body, peers ? "PERCENTILE" : "LEAGUE RANK", 440);
+        var left = Box(_body, peers ? "PERCENTILE" : "LEAGUE RANK", RailFold.On ? 330 : 440);     // 16:9: the pizza in the middle needs a third of the page
+        float nameW = RailFold.On ? 160 : 236;
         var sv = new ScrollView(ScrollViewMode.Vertical);
         sv.style.flexGrow = 1; sv.style.marginTop = 10;
         SlimScroll(sv);
@@ -3292,7 +3304,7 @@ internal static class Expand
                 r.style.minHeight = 24; r.style.alignItems = Align.Center; r.style.flexShrink = 0;
                 // Whole names (Nathan's no-truncation rule): a long one wraps to a second line.
                 var nl = Lbl(r, Nice(s), 12, Text);
-                nl.style.width = 236; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
+                nl.style.width = nameW; nl.style.flexShrink = 0; nl.style.whiteSpace = WhiteSpace.Normal;
                 nl.style.paddingTop = 2; nl.style.paddingBottom = 2;
                 var bar = Slots.Bar(r, s.Unranked ? 0f : sc / 100f, Charts.Band(s.T), 8, Track);
                 bar.style.flexGrow = 1; bar.style.marginLeft = 8; bar.style.marginRight = 8;
@@ -3326,7 +3338,7 @@ internal static class Expand
         // sized so 18 measures + 3 group headers fit the ~540 px body without scrolling. The full name and
         // source tile are in each row's hover tip too.
         Divider(_body, 14);
-        var right = Box(_body, "EVERY MEASURE", 720);
+        var right = Box(_body, "EVERY MEASURE", RailFold.On ? 640 : 720);
         var t = Table(right, 12);
         bool mids = stats.Any(s => s.All != null); string midName = mids ? "MEDIAN" : "MEAN";
         if (peers) THead(t, ("MEASURE", 0, false), ("VALUE", 70, true), (midName, 84, true), ("PERCENTILE", 116, true));
@@ -3418,6 +3430,14 @@ internal static class Expand
     private static void PlaceSpider(VisualElement canvas, Rect r, List<Stat> stats)
     {
         const float labelW = 170;
+        if (RailFold.On)
+        {
+            // 16:9: as large as the names round it leave it, the long ones on two lines
+            var inner = new Rect(r.x + 4f, r.y + 2f, r.width - 8f, r.height - 4f);
+            float most = Mathf.Clamp(r.height / 2f - 34f, 60f, 300f);
+            float fit = PizzaLabels.FitNames(r.center, inner, 60f, most, LabelPad, stats.Select(ShortNice).ToArray(), 13f, out var wrap, out bool ok, out _);
+            if (ok) { PizzaWithLabels(canvas, stats, r.center, fit, labelW, 0f, 13f, 0f, Keep, inner, null, wrap, TipWho, glow: _pie, spare: (() => _scores, () => _fitTable), quarters: true); return; }
+        }
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
         R = Mathf.Clamp(R, 60f, 300f);
         // PizzaWithLabels replaces the canvas's drawing and adds the labels.
