@@ -226,7 +226,7 @@ WIDTHS_169 = {
     'PlayerSeasonStatsTileLargeGoalkeeperTableViewSettings': {'competition': (185.0, 185.0)},
     # Staff > Coaching Team, Recruitment Team, Medical Team, the Coaching view (0.48.2): "Pascal De Maessc..." and "Head of Youth Developm..." beside nine
     # figures of two digits. FM makes all of them the same part of these widths, about 0.95
-    'NonPlayerStaffListTableCoachingAttributes': {'portrait-name': (215.0, 120.0), 'clubjob': (195.0, 100.0), **{c + 'attribute': (38.0, 34.0) for c in (
+    'NonPlayerStaffListTableCoachingAttributes': {'portrait-name': (240.0, 120.0), 'clubjob': (195.0, 100.0), **{c + 'attribute': (35.0, 33.0) for c in (
         'attackingcoaching', 'defendingcoaching', 'goalkeepingcoaching', 'fitnesscoaching', 'possessioncoaching', 'setpiecescoaching', 'tacticalcoaching',
         'technicalcoaching', 'workingwithyoungsters')}},
     # Tactics: "Effectivene..." at 71 (the same run); the cells' gauge is as wide as before

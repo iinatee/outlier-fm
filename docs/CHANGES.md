@@ -40,6 +40,12 @@ From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,
 - **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
 - Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
 - Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
+## 28 Dec 2026: Staff: roles whole at 16:9, the last tile of Overview; a player's tabs at 16:9 (NOT YET SEEN IN GAME)
+
+- Staff > Overview, both shapes: "Staff Transfer Activity" is as wide as the tiles beside it. FM adds it where columns are left over, from one column up; at 21:9 beside the page list it had exactly one ("STAFF TR"). It now comes with four, and the others share what is left. At 16:9 there is no room for it and it stays away, as before.
+- Staff, a team's tab, 16:9: the roles in the box at the right whole ("Head of Youth Development"; "Coaches (General, Goalkeeping, Fitness)" on two lines). FM gives a third of that narrow list to a dot for each person, and the dots lay over the names. There the names have that room; "8/13" before them says the same. Overview keeps its dots.
+- The same tab's table: 25 more for the name ("Pascal De Maesschalck" was still a few letters short), from the nine figures.
+- A player's page, 16:9: "Comparison" could be missing from the top bar. FM's list of tabs makes only those in sight, and the first own player's page of a session kept seven of eight at the second step without FM's "More", the only sign the bar went by. It now counts the tabs too (`BarRoomRule.Lacks`): FM's list looks again, and if one is still absent the bar makes more room. The cause is worked out from the log and the kind of list FM uses, not proven; the log now says what it had ("tabs in the bar at step").
 
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 

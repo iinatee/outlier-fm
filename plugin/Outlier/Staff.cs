@@ -141,7 +141,7 @@ internal static class Staff
         bool hasData = false;
         for (int i = 0; i < cont.hierarchy.childCount; i++) if (cont.hierarchy[i]?.name == "HasDataCheck") hasData = true;
         if (!hasData) return;   // some other dropdown called AttributeDropdown
-        _drop = dropdown;
+        _drop = dropdown; _jobs = null;
         _cont = cont;
         _dept = _deptSeen = null;
         _deptVer = 0;
@@ -153,6 +153,27 @@ internal static class Staff
         _seenDrop = dropdown.Pointer;
         float since = Time.realtimeSinceStartup - Expand.LastClickAt;
         if (_notes++ < 30) Out.Line("staff: comparison panel seen" + (since >= 0f && since < 30f ? $" ({since:0.00} s after the last click)" : ""));
+    }
+
+    // 16:9 (0.48.2 in FM): the list of roles beside the comparison is a third as wide as on Overview, and FM shares it between a role's name and a
+    // dot for each person: "Head of Youth Devel", "Coaches (General, Go...". There the names have the dots' room; "8/13" before them says the same
+    // (cards.add.uss, olr-stf-tight). Overview has the same block with room for both
+    private const float TightW = 330f;
+    private static VisualElement _jobs;
+    private static void Tight()
+    {
+        if (!RailFold.On || _jobs?.panel != null) return;
+        VisualElement at = _cont;
+        for (int i = 0; i < 24 && at != null; i++, at = at.hierarchy.parent)
+        {
+            var list = at.Q("StreamedTable_JobsList", (string)null);
+            if (list == null) continue;
+            float w = list.layout.width;
+            if (!(w > 0f) || w >= TightW) return;           // not laid out yet, or Overview's, still there: again at the next change
+            _jobs = list; list.AddToClassList("olr-stf-tight");
+            if (_notes++ < 30) Out.Line($"staff: the list of roles is {w:0} wide: names alone");
+            return;
+        }
     }
 
     public static void Tick(float now)
@@ -178,7 +199,7 @@ internal static class Staff
             // 0.7.86: the department looked for again only when something in the panel changed since the last look (a
             // walk of FM's panel every 0.1 s while it showed: ~55 ms a minute in the 0.7.85 run)
             uint pv = Ui.Ver(_cont);
-            if (pv == 0 || pv != _deptVer) { _deptSeen = WhichDept(); _deptVer = Ui.Ver(_cont); }
+            if (pv == 0 || pv != _deptVer) { _deptSeen = WhichDept(); Tight(); _deptVer = Ui.Ver(_cont); }
             var d = _deptSeen;
             if (d == null) return;
             if (_dept != d)

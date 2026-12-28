@@ -557,6 +557,16 @@ def staff_tabs_layout(ctx):
     return f'{done} tabs' if done else None
 
 
+@patch(TILE_LAYOUTS, 'Staff > Overview: the Staff Transfer Activity tile as wide as the others')
+def staff_transfers_tile(ctx):
+    """FM adds this tile at the right where columns are left over, from one column up: beside the page list, 25 columns, the five others grew first and left
+    it one ("STAFF TR", 0.48.0). It comes with four now, as many as its content is made for, and the others share what is left. At 16:9 there is no room for it"""
+    o = ctx.objs.get('OverviewTabGridComposition-Large'); tt = o.read_typetree() if o else None
+    g = [x for x in tt['m_optionalSlices']['m_right'] if x['m_elementID'] == 'StaffTransferActivityTiles'] if tt else []
+    if len(g) != 1: print('SKIP: Staff > Overview has no Staff Transfer Activity tile'); return None
+    g[0]['m_minSize']['x'] = 4; o.save_typetree(tt); return True
+
+
 @patch(GAMEWORLD, 'Staff: department panels with boxed role lists and board feedback')
 def staff_panels(ctx):
     """Staff > Overview (and each tab's role list): the department header, the role list and the board's feedback each
