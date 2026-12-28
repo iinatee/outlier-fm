@@ -41,7 +41,7 @@ public class RecruitPlanTests
         Assert.Equal(-1, Weak(P(), W));
     }
 
-    // Nathan's picture of 0.12: "Save %" under "Stands out" and under "Weak spot"
+    // The owner's picture of 0.12: "Save %" under "Stands out" and under "Weak spot"
     [Fact]
     public void The_weak_spot_is_never_one_of_those_that_stand_out()
     {
@@ -54,7 +54,7 @@ public class RecruitPlanTests
         Assert.Equal(-1, Weak(p, keeper, Best(p, keeper, 5)));
     }
 
-    // Nathan 23 Dec 04:45: "Can I filter for multiple positions at once?"
+    // The owner 23 Dec 04:45: "Can I filter for multiple positions at once?"
     [Fact]
     public void Positions_are_picked_one_by_one()
     {
@@ -191,7 +191,7 @@ public class RecruitPlanTests
         Assert.Equal(14, Columns(1650, null).Count);
     }
 
-    // Nathan's page with the list of pages at the left (0.11): names were cut there ("Headers wor", "xG prevented")
+    // The owner's page with the list of pages at the left (0.11): names were cut there ("Headers wor", "xG prevented")
     [Fact]
     public void On_the_page_beside_the_side_list_what_stands_out_keeps_its_words()
     {

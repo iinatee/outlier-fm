@@ -1,4 +1,4 @@
-"""Staff > Responsibilities (Nathan, 25 Dec 2026 15:58, on 0.32: "The staff responsibilities screen also needs an echo of the same -
+"""Staff > Responsibilities (owner, 25 Dec 2026 15:58, on 0.32: "The staff responsibilities screen also needs an echo of the same -
 overview is AWFUL and so unclear"; drawings screens/staff-responsibilities/v1, "Build it as drawn").
 
 Delegation is FM's own page set out anew: the areas down the left, the groups of the one picked as boxes in two columns, and in each row who

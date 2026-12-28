@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// The recruitment pages (Targets, Scouting, Deals; Nathan 22 Dec 2026 22:28 "a complete recruitment overhaul",
+// The recruitment pages (Targets, Scouting, Deals; the owner 22 Dec 2026 22:28 "a complete recruitment overhaul",
 // 22:44 "Build it as drawn"): what is known, free of Unity and FM types. RecruitRead.cs fills it from FM, RecruitRule.cs says
 // what follows from it, and the three plan files draw it. docs/superpowers/specs/2026-12-22-recruitment-overhaul-design.md
 //
@@ -55,7 +55,7 @@ internal sealed class Hunt { public int Mask = -1;             // the positions 
 }
 internal sealed class Spotter { public readonly Named P = new(); public readonly List<string> On = new(); public double Ability = double.NaN, Potential = double.NaN; public int Tasks = -1; }   // On: the focuses FM names; Tasks: how many, -1 not known
 
-// A transfer offer, in or out (Nathan 23 Dec 2026 04:51 "one place where I can easily access, manage and negotiate all incoming and
+// A transfer offer, in or out (owner 23 Dec 2026 04:51 "one place where I can easily access, manage and negotiate all incoming and
 // outgoing transfer offers")
 internal sealed class Dealing
 {

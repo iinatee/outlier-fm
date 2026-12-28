@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// A shout taken back before it is given (Nathan 27 Dec 2026, of 0.43: "I want to be able to cancel shouts if I accidentally select one."). FM keeps a chosen shout until "a suitable
+// A shout taken back before it is given (owner 27 Dec 2026, of 0.43: "I want to be able to cancel shouts if I accidentally select one."). FM keeps a chosen shout until "a suitable
 // moment to communicate your message"; until then its bar reads "Shouting", and nothing happens on a press there. FM can take it back, but offers it only in the window it opens when a
 // goal falls while a shout waits (FMMatchUIComponent.CancelShoutsOnClick): one event to the match's tactic, with nothing in it. The same event is sent here, from a cross beside
 // "Shouting". A shout that has been given is given: FM has nothing for that.
@@ -36,7 +36,7 @@ internal static class ShoutBack
 
     private static bool Waits => _part is { panel: not null } e && e.areAncestorsAndSelfDisplayed;
 
-    // The cross alone takes it back, and has a round ground while the mouse is on it (Nathan 27 Dec 2026, of 0.44: "Needs a hover over the X - only clicking the X should cancel it.")
+    // The cross alone takes it back, and has a round ground while the mouse is on it (owner 27 Dec 2026, of 0.44: "Needs a hover over the X - only clicking the X should cancel it.")
     private const float Wide = 21; private static VisualElement _cross; private static readonly List<object> Kept = new();
     private static void Crossed(VisualElement badge)
     {

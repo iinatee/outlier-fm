@@ -100,7 +100,7 @@ public class ContinuePlanTests
     }
 
     [Theory]
-    [InlineData("GameDate { Data1 = 266540813, Type = FmdateSiDate }", 9 * 60)] [InlineData("GameDate { Data1 = 266541612, Type = FmdateSiDate }", 16 * 60 + 45)]      // both beside FM's top bar on Nathan's pictures
+    [InlineData("GameDate { Data1 = 266540813, Type = FmdateSiDate }", 9 * 60)] [InlineData("GameDate { Data1 = 266541612, Type = FmdateSiDate }", 16 * 60 + 45)]      // both beside FM's top bar on the owner's pictures
     [InlineData("0 Days, 3 Hours, 3 Minutes", -1)] [InlineData("", -1)] [InlineData(null, -1)] [InlineData("GameDate { Data1 = 9 }", -1)]
     public void The_time_is_in_FMs_date(string s, int minutes) => Assert.Equal(minutes, ContinuePlan.TimeIn(s));
 

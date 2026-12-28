@@ -11,13 +11,13 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.19, the Player Database's own views (Nathan 23 Dec 19:49: "Implement a range of new custom views instead of the existing FM
+// 0.19, the Player Database's own views (owner 23 Dec 19:49: "Implement a range of new custom views instead of the existing FM
 // views to better display relevant data for each - add our own columns if ones we want aren't available"). playerviews.py makes the
 // views and columns in FM's own files. What it can't: a view's name and a column's heading are numbers of FM's translated words, and
 // a cell can show FM's figures but not add them up. So here:
 //  * the names, in the view menu (Menus holds a menu until it is final) and on its closed field;
 //  * the headings, in our views; our own columns' in any view, as FM has no words for them;
-//  * how the columns of our views stand (Nathan 24 Dec: "Column alignment tidying (where appropriate) and formatting would be nice"):
+//  * how the columns of our views stand (owner 24 Dec: "Column alignment tidying (where appropriate) and formatting would be nice"):
 //    figures and their headings in the middle, the value's tag as wide as its column (Stand; which column is what: playerviews.stands);
 //  * what our columns say (OwnRule): each cell carries FM's figures as hidden texts beside the text that is shown.
 // All of it is texts FM has already made. Nothing is asked of FM and nothing is made or bound here. Off or broken: FM's nearest

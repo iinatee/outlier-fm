@@ -8,7 +8,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// The Leagues menu of the recruitment data list, as drawn (Nathan 23 Dec 03:31, "Build it as drawn"): one-click picks along
+// The Leagues menu of the recruitment data list, as drawn (owner 23 Dec 03:31, "Build it as drawn"): one-click picks along
 // the top, then the save's leagues by country in three columns, ticked for the list. Which leagues and in what order:
 // LeagueBook and LeaguePick. It stays open while leagues are ticked, and is changed in place as they are read.
 internal static partial class RecruitData
@@ -36,7 +36,7 @@ internal static partial class RecruitData
 
     // How wide a text is. FM's styles reach a label once it is laid out: until then an estimate, on the wide side.
     // name: a linked name (NameLink) is an SIText of FM's, and those letters run about a tenth wider than a label's: "Roda JC
-    // Kerkrade" measured 113 as a label, was given that, and is 125 (Nathan's picture of 0.12). It has a ruler of its kind.
+    // Kerkrade" measured 113 as a label, was given that, and is 125 (the owner's picture of 0.12). It has a ruler of its kind.
     private static float Wide(string s, float size, bool bold, bool name = false)
     {
         if (name)

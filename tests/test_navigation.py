@@ -49,12 +49,12 @@ def test_the_list_holds_every_page_and_thirteen_bookmarks():
 
 
 def test_the_recruitment_section_opens_on_outliers_pages():
-    """Nathan, 22 Dec 22:44: Targets, Player Database, Scouting, Squad Planner, Transfers. Each opens on the page Outlier draws on
+    """The owner, 22 Dec 22:44: Targets, Player Database, Scouting, Squad Planner, Transfers. Each opens on the page Outlier draws on
     (RecruitPages.cs), and what Outlier's buttons press by name (the plugin's Rail.Press) is there"""
     pages = {m[0]: m for m in N.RECRUITMENT}
     assert list(pages) == ['Targets', 'Players', 'Scouting', 'Planner', 'Transfers']
     assert [pages[k][2][-1] for k in pages] == ['Overview (Club)', 'Player Database', 'Scout Reports', 'Squad Planner', 'Transfer Activity']
-    assert pages['Transfers'][1] == N.RENAME['Transfers', 'Transfer Activity'] == 39978          # "Rename deals to transfers" (Nathan, 24 Dec 18:46): the row and its first tab
+    assert pages['Transfers'][1] == N.RENAME['Transfers', 'Transfer Activity'] == 39978          # "Rename deals to transfers" (owner, 24 Dec 18:46): the row and its first tab
     assert pages['Transfers'][3][-1] == 'Transfer History'                        # the second tab: Rail.PressTab("Transfer History", 1)
     assert not {'Targets', 'Scouting'} & set(N.KNOWN_BY)
     cs = open(os.path.join(ROOT, 'plugin/Outlier/RecruitPages.cs'), encoding='utf-8').read()
@@ -63,7 +63,7 @@ def test_the_recruitment_section_opens_on_outliers_pages():
 
 
 def test_every_page_in_the_list_has_its_own_icon():
-    """Nathan, 23 Dec 00:28: "With icons". The picture hangs on the button's name; one that is missing leaves a gap, not an error"""
+    """The owner, 23 Dec 00:28: "With icons". The picture hangs on the button's name; one that is missing leaves a gap, not an error"""
     icons = dict(re.findall(r'#(\w+) \.olr-ico(?=[ ,])[^{]*\{ background-image: url\("(assets/olr-nav-[a-z]+\.png)"\); \}', CSS))
     made = [N.KEEPS.get(m[0]) or f'Olr{m[0]}Button' for m in N.MAIN]
     assert [b for b in made if b not in icons] == []
@@ -74,7 +74,7 @@ def test_every_page_in_the_list_has_its_own_icon():
 
 
 def test_feedback_is_found_under_club_only():
-    """Nathan, 23 Dec 00:49 and 00:51 ("Move both"): FM's Performance Feedback page has one home, FM's Club Vision menu, which is
+    """The owner, 23 Dec 00:49 and 00:51 ("Move both"): FM's Performance Feedback page has one home, FM's Club Vision menu, which is
     kept whole; from the other rows the list jumped to Club"""
     assert not [p for _, p in _pages() if 'Feedback' in p[-1]]
     assert {(N.T, 'Tactics Feedback'), (N.S, 'Dynamics', 'Squad Feedback'), (N.R, 'Transfers', 'Recruitment Feedback')} <= N.LEFT_OUT
@@ -83,7 +83,7 @@ def test_feedback_is_found_under_club_only():
 
 
 def test_competitions_is_one_page_and_each_card_opens_its_competition():
-    """Nathan, 23 Dec 12:49, on that page's tabs: "I'd always just click into the competition I want". With one page left the bar shows
+    """The owner, 23 Dec 12:49, on that page's tabs: "I'd always just click into the competition I want". With one page left the bar shows
     no tabs (Rail.cs, LoneTab), so the way in is the card's top, which has to look and act like a button"""
     comps = next(m for m in N.MAIN if m[0] == 'Competitions')
     assert comps[2:] == ((N.P, 'Competitions', 'Overview'),)
@@ -98,7 +98,7 @@ def _px(rule, prop): return int(re.search(r'(?:^|[\s;])' + prop + r':[^;]*?(-?\d
 
 
 def test_the_open_tab_stands_on_the_clubs_strip():
-    """Nathan, 23 Dec 18:27: "the underline is a little tight and all headers could look less floaty", 18:32 "A: tabs stand on the
+    """The owner, 23 Dec 18:27: "the underline is a little tight and all headers could look less floaty", 18:32 "A: tabs stand on the
     club line". A tab is as high as the bar, and its line as wide as the tab, over the club's strip (3 high: chrome.uss)"""
     box = re.search(r'#MainNavigationBar \.olr-nav-sub\.olr-nav-sub \{([^}]*)\}', CSS).group(1)
     line = re.search(r'\.olr-tab-line\.olr-tab-line \{([^}]*)\}', CSS).group(1)
@@ -115,7 +115,7 @@ def test_the_open_tab_stands_on_the_clubs_strip():
 
 
 def test_the_badge_is_clear_of_the_clubs_strip():
-    """Nathan, 23 Dec 18:27: "Club badge shouldn't be touching the colour strip." FM's is 48 high in a bar of 51 above the strip"""
+    """The owner, 23 Dec 18:27: "Club badge shouldn't be touching the colour strip." FM's is 48 high in a bar of 51 above the strip"""
     rule = re.search(r'\.main-header-club-badge-small\.main-header-club-badge-small \{([^}]*)\}', CSS).group(1)
     assert _px(rule, 'height') == _px(rule, 'width') == 40
 
@@ -127,7 +127,7 @@ def _hidden(key): return {k for p in _main(key) if p[0] == 'hidden' for k in p[1
 
 
 def test_tabs_that_only_repeat_the_page_are_hidden_not_dropped():
-    """Nathan, 23 Dec 13:14: "Take off all of them", for the tabs whose page opens from a tile of the main page. FM looks an open
+    """The owner, 23 Dec 13:14: "Take off all of them", for the tabs whose page opens from a tile of the main page. FM looks an open
     page up in this map to light its row in the list, so the pages stay in it: a page left out would light nothing"""
     assert _hidden('News') == {(N.P, 'News', n) for n in ('For You', 'Around The World', 'Competitions Hub', 'Transfer Hub')}
     assert _hidden('Training') == {(N.P, 'Calendar', 'Training (Tab)'), (N.G, 'Tactical Effectiveness')}
@@ -207,7 +207,7 @@ class _Bar:
 
 
 def test_the_name_panel_has_one_width_whatever_the_name():
-    """Nathan, 25 Dec 15:59, of a player's name in the top bar: "Can this not have the arrows move each time. The panel should be the
+    """The owner, 25 Dec 15:59, of a player's name in the top bar: "Can this not have the arrows move each time. The panel should be the
     same size irrespective of length." The row has the width, the name takes what the arrows leave"""
     class Ctx: aspect = '21:9'
     ctx = Ctx(); bar = _Bar(); ctx.tree = lambda name: bar
@@ -236,7 +236,7 @@ class _Doc:
 
 
 def test_the_arrows_beside_a_name_fill_the_end_of_its_panel(monkeypatch):
-    """Nathan, 27 Dec 14:32, on 0.43: "Arrows could be larger/easier to select." Neither the panel nor the tabs after it move for that"""
+    """The owner, 27 Dec 14:32, on 0.43: "Arrows could be larger/easier to select." Neither the panel nor the tabs after it move for that"""
     import pitch
     put = {}
     class Ink:
@@ -293,7 +293,7 @@ class _Switch:
 
 
 def test_a_menu_of_one_is_no_menu():
-    """Nathan, 23 Dec 17:12: "Remove drop downs where there is only one option": FM's "more than 0 pages" becomes "more than 1\""""
+    """The owner, 23 Dec 17:12: "Remove drop downs where there is only one option": FM's "more than 0 pages" becomes "more than 1\""""
     class Ctx: aspect = '21:9'
     fm, want = _Switch(0), _Switch(1)
     ctx = Ctx(); ctx.tree = lambda name: fm if name == 'SecondaryTabButton' else None
@@ -302,13 +302,13 @@ def test_a_menu_of_one_is_no_menu():
 
 
 def test_back_and_forward_come_before_the_badge():
-    """Nathan, 23 Dec 17:12: "Switch club and navigation icons". FM's own order; the list used to put the badge first"""
+    """The owner, 23 Dec 17:12: "Switch club and navigation icons". FM's own order; the list used to put the badge first"""
     src = open(os.path.join(ROOT, 'navigation.py'), encoding='utf-8').read()
     assert "row.index(b['crest']) != row.index(b['back']) + 1" in src and "ch.insert(ch.index({'rid': b['back']})" not in src
 
 
 def test_the_plugin_knows_the_page_each_row_opens():
-    """MarkBook.Listed: a page the list opens is no bookmark (Nathan, 23 Dec 22:34)"""
+    """MarkBook.Listed: a page the list opens is no bookmark (owner, 23 Dec 22:34)"""
     src = open(os.path.join(ROOT, 'plugin/Outlier/MarkBook.cs'), encoding='utf-8').read()
     listed = {int(n) for line in src.split('Listed_ = new()')[1].split('};')[0].splitlines() for n in re.findall(r'\d+', line.split('//')[0])}
     uid = {p[1]: int(p[0]) for p in (line.split() for line in open(os.path.join(ROOT, 'plugin/Outlier/data/pages.txt'), encoding='utf-8')) if len(p) > 1}

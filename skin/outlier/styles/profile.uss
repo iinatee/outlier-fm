@@ -1,7 +1,7 @@
-/* Player profile, laid out like Nathan's old CTRL profile (Nathan's screenshot of 13... */
+/* Player profile, laid out like the owner's old CTRL profile (the owner's screenshot of 13... */
 
 /* ---- main panel p... */
-/* padding-right keeps the column off the side column's divider line (Nathan, 13... */
+/* padding-right keeps the column off the side column's divider line (owner, 13... */
 .olr-pf-state.olr-pf-state {
   flex-direction: column;
   align-self: stretch;

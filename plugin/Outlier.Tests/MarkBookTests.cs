@@ -9,7 +9,7 @@ public class MarkBookTests
     private const string Portal = "2d1049f4571df444eb050b39a5b8aaec", Squad = "17dc969bb3a64ee478862f101adb1a48", Tactics = "a69d2d19d0ea8054b82d191ecfea01be", Recruitment = "fba8a55c175acc34d9b0eb9ea1eb6671", ClubTab = "92399575743a8cb4885207bb0c24e75e";
     private const uint Messages = 3199626752, First = 1381513472, Database = 3173313024, Activity = 1361953024, Competitions = 3574631936, Data = 2384599296, Fixtures = 837367296, Around = 3720559107, Shortlists = 811968000, Youth = 4045698048, Planner = 3689735168, Staff = 1204137728, Finances = 5585921;
 
-    // Nathan's own thirteen, as FM files them (0.11, 23 Dec 03:22): Competitions under Tactics, Data Hub under Portal
+    // The owner's own thirteen, as FM files them (0.11, 23 Dec 03:22): Competitions under Tactics, Data Hub under Portal
     private static readonly (uint, string)[] His =
     {
         (Fixtures, Portal), (Finances, ClubTab), (Messages, Portal), (First, Squad), (Planner, Recruitment), (Database, Recruitment), (Shortlists, Recruitment),
@@ -232,7 +232,7 @@ public class MarkBookTests
     private static MarkBook.Got Is(char kind, string v) => new(MarkBook.State.Kept, kind, v);
     private static readonly MarkBook.Got Nothing = new(MarkBook.State.Nothing), Live = new(MarkBook.State.Live);
 
-    // Nathan's "Club Site" of 0.12 (23 Dec 04:45): kept without its club, so FM opened the page of no club at all
+    // The owner's "Club Site" of 0.12 (23 Dec 04:45): kept without its club, so FM opened the page of no club at all
     [Fact]
     public void AClubsPageIsNeverKeptWithoutItsClub()
     {
@@ -392,7 +392,7 @@ public class MarkBookTests
         }
     }
 
-    // Nathan 23 Dec 19:49: "Sidebar is slow to update." As a page begins only its number is known
+    // The owner 23 Dec 19:49: "Sidebar is slow to update." As a page begins only its number is known
     [Fact]
     public void As_a_page_begins_its_bookmark_is_lit_where_the_number_is_enough()
     {
@@ -416,7 +416,7 @@ public class MarkBookTests
         Assert.Equal((0.45f, 0f), (MarkBook.Again(2, true, true), MarkBook.Again(3, true, true)));            // opened by a bookmark
     }
 
-    // Nathan, 23 Dec 22:34, on 0.19: "I don't want bookmarks of screens that are already available on the left hand side." His thirteen
+    // The owner, 23 Dec 22:34, on 0.19: "I don't want bookmarks of screens that are already available on the left hand side." His thirteen
     [Fact]
     public void APageTheListAboveOpensIsNoBookmark()
     {

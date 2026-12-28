@@ -51,7 +51,7 @@ internal static class Probe
         Run("warm", PWarm, t, false);
         if (!MatchMode.Live)
         {
-            // the game world (0.7.62: none of this runs during a match; Nathan 22:32 "still jittery")
+            // the game world (0.7.62: none of this runs during a match; the owner 22:32 "still jittery")
             if (Data.Enabled) Run("data", PData, t);
             Run("team", PTeam, t);   // 0.8.0: our club's name (scatters mark it) asked apart from Key Findings, which may be off
             Run("clubscale", PClubScale, t);   // the league's clubs, for every team graph's scale: before the pages that wait for it
@@ -146,7 +146,7 @@ internal static class Probe
         Run("matchshape", PMatchShape, t);   // 0.20: Tactics while a match is on
         Run("matchtool", PMatchTool, t);     // 0.20: Penalties and Opposition Instructions while a match is on
         Run("matchtable", PMatchTable, t);   // after 0.18: the table on Tactics during a match
-        // The league, where a match began before it was read (Nathan 27 Dec 2026, of 0.41: "No season stats are displayed.": a save loaded 14 seconds before kick-off): read during the
+        // The league, where a match began before it was read (owner 27 Dec 2026, of 0.41: "No season stats are displayed.": a save loaded 14 seconds before kick-off): read during the
         // match, only between highlights or while a player's card is open, by the same small steps as elsewhere. Once it is there, not again before the match is over
         if (MatchMode.Live && !League.Ready && MatchNow.Up) Run("league", PLeague, t);
         // a tip that is up has to be looked after until it is gone: with the card it belonged to closed in a highlight, nothing of ours is up any more, and it stayed (0.46.1: "Close")
@@ -231,7 +231,7 @@ internal static class Probe
 
     private static readonly Dictionary<string, int> Errors = new();
 
-    // 0.7.56 (Nathan 19:34 "something is causing gameplay to stutter very occasionally"): every part is timed;
+    // 0.7.56 (owner 19:34 "something is causing gameplay to stutter very occasionally"): every part is timed;
     // a frame where Outlier's own work passes 4 ms logs its slowest parts, and a game frame over 80 ms logs
     // whether Outlier was busy in it and whether a garbage collection ran (.NET side and the game's IL2CPP side).
     // 0.7.79: each part's .NET allocation and the .NET collections inside it are counted too (perf.tsv; a slow frame's
@@ -373,7 +373,7 @@ internal static class Fm
 
     // One ask: what has to live for as long as FM can answer it. Let go, it empties: FM's callback holds the C# side of itself until
     // the game's own collection has been (Il2CppInterop frees that handle in the game's finaliser), and the game collects hardly
-    // ever: not once in Nathan's 17 minutes of 23 Dec 2026 on 0.14.0. All that every answer was for, whole readings with the
+    // ever: not once in the owner's 17 minutes of 23 Dec 2026 on 0.14.0. All that every answer was for, whole readings with the
     // places they asked from, stayed until then: 256 places made, none given back.
     private sealed class Asked
     {
@@ -530,7 +530,7 @@ internal static class Fm
     // A node of our own under a page's (or the root), named so that no other ever has its name. FM's own way, BindingUtils.
     // CreateUniqueChild, tells nodes of one name apart by two digits, 00 to FF, and once those 256 stand under one parent it gives
     // none, without a word (27.2.1). A place (below) never goes by itself, so from 0.10.17 to 0.13.0 every ask that needs a name
-    // beside it stayed unanswered some minutes into a session, on every page, until FM was started again (Nathan's sessions of 23 Dec
+    // beside it stayed unanswered some minutes into a session, on every page, until FM was started again (the owner's sessions of 23 Dec
     // 2026: 04:49 on 0.12.0, 12:43 on 0.13.0). A key is made from the name, so a number is never used twice either: a key somebody
     // still has can't come to stand for something else. Kept by tests/test_contexts.py.
     private static long _nodes;

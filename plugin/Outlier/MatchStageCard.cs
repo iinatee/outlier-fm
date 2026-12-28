@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// One player's match, opened by a press on him anywhere in a match: on the page, in the squad bar, during a highlight (Nathan 24 Dec 2026 01:57: "Player click
+// One player's match, opened by a press on him anywhere in a match: on the page, in the squad bar, during a highlight (owner 24 Dec 2026 01:57: "Player click
 // doesn't work here, which is where I wanted the stat and pie chart. The same should happen mid highlight. this menu isn't bad but needs polishing"). Built like
 // the player's pop-up outside a match: the pizza, and every figure with all 22 on its line. FM's own actions for him are the buttons at the foot.
 internal sealed class StageMan

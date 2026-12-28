@@ -27,7 +27,7 @@ internal static class StaffDutiesPlan
 
     internal sealed class Look { public List<DutyArea> Areas = new(); public List<DutyPerson> Staff = new(); public string Chosen = Everyone; public HashSet<string> Lost = new(); public Func<string, bool, float> Measured; public Kept Kept; public Func<DutyPerson, Bx> Card; public Func<DutyPerson, bool> Bare; }        // Measured: how wide FM draws words in one line at size 14
 
-    // What the page showed since it was opened. Nathan 26 Dec, on 0.37: "Responsibilities that change shouldn't be moved off the screen until it is closed - if I accidentally
+    // What the page showed since it was opened. The owner 26 Dec, on 0.37: "Responsibilities that change shouldn't be moved off the screen until it is closed - if I accidentally
     // change responsibility, I don't want to have to find that staff member to change it back": one that goes to another keeps its place with who had it, and
     // says who has it now; the staff keep their order; one who has none left stays in the list
     internal sealed class Kept
@@ -232,7 +232,7 @@ internal static class StaffDutiesPlan
         float bx = w - 2 - 16; bool open = one.P.Ref != null; if (open) { bx -= 108; var b = head.Add(new Bx { X = bx, Y = 15, W = 108, H = 32, Fill = Sheet.Bar, Edge = Olr.ActionEdge, Round = Olr.Chip }); b.Add(new Bx { Y = 5, W = 106, H = 21, Text = "Open profile", Size = 13, Align = 0, Link = one.P }); bx -= 14; }
         string said = $"{total} {(total == 1 ? "responsibility" : "responsibilities")}" + (l.Areas.Count > 1 ? $" in {areas} {(areas == 1 ? "area" : "areas")}" : ""); Sheet.T(head, bx - 260, 21, 260, said, 13.5f, Sheet.Soft, false, 1);
         float nx = 74 + Hovered(l, head, 74, 10, one, Left + Gap); string called = Sheet.Fitted(one.P.Name, bx - 276 - nx, 18, true);
-        // the name opens their profile, as a name does everywhere in FM (Nathan 26 Dec, on 0.40). As wide as its words: the hand is over them only
+        // the name opens their profile, as a name does everywhere in FM (owner 26 Dec, on 0.40). As wide as its words: the hand is over them only
         head.Add(new Bx { X = nx, Y = 8, W = Math.Min(bx - 276 - nx, Sheet.Wide(called, 18, true) + 4), H = 25, Text = called, Size = 18, Bold = true, Link = Opens(one.P) ? one.P : null, Hand = Opens(one.P) }); Sheet.T(head, 74, 34, bx - 260 - 90, one.Job, 13, Sheet.Soft);
 
         float top = HeadH + Gap, room = h - top; int cols = boxes.Count >= 3 || boxes.Sum(b => b.All.Count) > 9 ? 3 : Math.Max(2, boxes.Count); float cw = 0; float[] highs = null;

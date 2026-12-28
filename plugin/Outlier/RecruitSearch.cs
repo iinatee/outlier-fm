@@ -10,7 +10,7 @@ using static Outlier.RecruitPlan;
 
 namespace Outlier;
 
-// The data list and FM's own filters above it (Nathan 23 Dec 2026, on 0.13: "it handles the built in filters weirdly", "I'm not
+// The data list and FM's own filters above it (owner 23 Dec 2026, on 0.13: "it handles the built in filters weirdly", "I'm not
 // sure they're functional"). FM's page stays bound behind the list: its table holds the players its filters find, and its Clear
 // button can be pressed while a filter is set. Both are looked at here; what follows from them is in FmSearch. The players are
 // told by FM's number of them, which asks FM nothing (by their names it took 6 seconds for 10,000).

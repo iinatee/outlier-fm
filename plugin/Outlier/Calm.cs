@@ -7,9 +7,9 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.7.64 (Nathan 23:58: "The competitions screen NEEDS to load quicker. It's unusable atm."; Gate 00:02: "pause
+// 0.7.64 (owner 23:58: "The competitions screen NEEDS to load quicker. It's unusable atm."; Gate 00:02: "pause
 // Outlier's background reads while FM is filling a screen. Do that by default, not only on Competitions").
-// B61's log (B61-nathan-2358) has Outlier's league read running exactly as the Competitions screen opened: 9,450
+// B61's log (B61-2358) has Outlier's league read running exactly as the Competitions screen opened: 9,450
 // requests to FM's binding system in about 40 frames ("league: read 450 players (9312/9450 answers) in 6292 ms",
 // frames of "league 5.8" / "7.9" ms), then the squad read's 925. FM answers its own screen's bindings through the same
 // system, so they queued behind Outlier's.
@@ -97,7 +97,7 @@ internal static class Calm
         return false;
     }
 
-    // 0.7.76 (Nathan 18 Dec, "The analysis didn't load yesterday; regardless of how much time the game was loaded
+    // 0.7.76 (owner 18 Dec, "The analysis didn't load yesterday; regardless of how much time the game was loaded
     // for"): on 17 Dec a Continue card that was never seen to close (ProcTime) held every read for the whole session.
     // Whatever holds them, a read is now never kept waiting more than MaxWait in a row: it then goes ahead for Pass
     // (time to send what it has to send; the league read needs ~40 frames), said in the log. A pause shorter than

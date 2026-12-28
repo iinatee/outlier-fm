@@ -5,7 +5,7 @@ using SI.Core;
 
 namespace Outlier;
 
-// For 0.19 (Nathan 23 Dec 2026 20:02, on the drawings of four more presets for Home: "Build all four as drawn"): what they show beyond the first
+// For 0.19 (owner 23 Dec 2026 20:02, on the drawings of four more presets for Home: "Build all four as drawn"): what they show beyond the first
 // two. All but one part of it other pages of Outlier have read already, so opening a preset asks FM for nothing more: the expected team is that
 // of your club's page (ClubPage), the data scores the squad's (Squad), money, offers, contracts and moods those of the page list's tooltips and
 // the recruitment pages (RailRead, RecruitPages). Those come in when they come in, so they are looked at twice a second while one of the four is

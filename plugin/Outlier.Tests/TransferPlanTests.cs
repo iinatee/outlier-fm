@@ -6,7 +6,7 @@ using static Outlier.TransferPlan;
 
 public class TransferPlanTests
 {
-    // Roda, 2033/34: the arrivals of Nathan's screenshot (22 Dec 2026), with FM's own headings "£243M" and "£245M"
+    // Roda, 2033/34: the arrivals of the owner's screenshot (22 Dec 2026), with FM's own headings "£243M" and "£245M"
     private static readonly double[] Fees = { 4.6e6, 67e6, 4.1e6, 5.75e6, 14e6, 0, 12.5e6, 57e6, 78e6 };
     private static List<Deal> Roda()
     {

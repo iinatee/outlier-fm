@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// 0.9.0 (Nathan 21 Dec 19:35: "assess the suitability of the current graphs in the data hub provided by FM, and set about
+// 0.9.0 (owner 21 Dec 19:35: "assess the suitability of the current graphs in the data hub provided by FM, and set about
 // replacing them with more contextually relevant statistical data graphs, in outlier's style").
 //
 // FM draws nearly every Data Hub tile as the same scatter of two measures, with no axis names on the tile. Until now
@@ -260,7 +260,7 @@ internal static class Insight
 
     // enough clubs have the other tile's figure, ours among them
     // The plan for a graph that is already seen: it goes on showing the measure it began with, also when another tile's figures come that would have made it another one
-    // (blocks for each shot faced, goals prevented): the next time it is opened is soon enough (Nathan 25 Dec 2026: "Why do these graphs change?")
+    // (blocks for each shot faced, goals prevented): the next time it is opened is soon enough (owner 25 Dec 2026: "Why do these graphs change?")
     internal static Plan Stay(string head, string title, string x, string y, bool team, List<Pt> pts, bool one = false)
     {
         var now = Choose(title, x, y, team, pts, one); if (now == null || now.Head == head || !pts.Exists(p => Ok(p.Joined))) return now;

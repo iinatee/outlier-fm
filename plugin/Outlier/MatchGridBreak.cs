@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The two reports of a match on the match page's own grid (Nathan 24 Dec 2026 18:44, on 0.23.0: "Half time is still horrible, bloated and childish"; 18:59:
+// The two reports of a match on the match page's own grid (owner 24 Dec 2026 18:44, on 0.23.0: "Half time is still horrible, bloated and childish"; 18:59:
 // "Build all four as drawn", Fm Skin/screens/matchday-overhaul/breaks-v2). Half-time is that page standing still: the same panels in the same places, with
 // the best man where the live pitch is, the chances added up beside the momentum, and in the dugout, after the staff's own advice, the changes worth making.
 // At full time nobody can come on any more: the strip's room goes to the lists, which then hold everybody who played. The score is in FM's bar.

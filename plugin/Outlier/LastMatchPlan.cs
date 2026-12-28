@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Outlier;
 
-// Data Hub > Last Match as drawn (Nathan 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200): where everything on its
+// Data Hub > Last Match as drawn (owner 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200): where everything on its
 // graphs stands and what the one sentence under each says. Plain numbers and text only (LastMatchTests.cs); LastMatch.cs draws.
 internal static class LastMatchPlan
 {

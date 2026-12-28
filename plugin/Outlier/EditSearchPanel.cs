@@ -13,7 +13,7 @@ using Item = Outlier.EditSearchRule.Item;
 
 namespace Outlier;
 
-// "Add Condition" on Edit Search as a panel in groups, and the search box beside it (Nathan 23 Dec 2026, on 0.16: "This can cause to
+// "Add Condition" on Edit Search as a panel in groups, and the search box beside it (owner 23 Dec 2026, on 0.16: "This can cause to
 // scroll off the screen. Can you add a small search box next to add condition. Uber efficient and smooth once again, as standard").
 //  * It scrolled because all of it hung in the page, with a layer 400 units larger than the page behind it to catch a press beside it.
 //    FM's page of tiles is one scroll view, which counts whatever hangs out of it: the page got room to scroll, and the wheel over the

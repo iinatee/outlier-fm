@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 16:9: the page list as a strip of icons at the left edge, which opens over the page while the mouse is on it (Nathan 27 Dec 2026 22:19, "Build
+// 16:9: the page list as a strip of icons at the left edge, which opens over the page while the mouse is on it (owner 27 Dec 2026 22:19, "Build
 // all as drawn": "the side list as a strip of icons that opens over the page when you point at it"). FM's 20 columns of tiles only fit beside a strip
 // this narrow. The rows are where they are in the open list, so that what was pointed at stays under the mouse.
 //  * navigation.py gives the list the class olr-rail-slim at 16:9 only; without it nothing here does anything.

@@ -7,7 +7,7 @@ My dark, data-first skin for Football Manager 27.
 
 ![Home](docs/images/home.jpg)
 
-I'm Nathan, and I'm making Outlier for my own game. It restyles FM's screens, rearranges their layouts and adds data views
+I'm making Outlier for my own game. It restyles FM's screens, rearranges their layouts and adds data views
 of its own. I want the interface to stay quiet, with colour kept for the data that stands out.
 
 ## Status

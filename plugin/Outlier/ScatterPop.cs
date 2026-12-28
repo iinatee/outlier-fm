@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // FM's pop-up on a scatter graph point (the player or club card: picture, name, the two values) in the
-// Outlier look (Nathan 13 Dec 22:13: "Restyle this data hub player pop up").
+// Outlier look (owner 13 Dec 22:13: "Restyle this data hub player pop up").
 //
 // FM shows every tooltip in one shared frame (Tooltip.s_visuals). When the tooltip being shown belongs to
 // a point of an FM scatter chart, the frame gets the Outlier tip look (deep slate, soft outline, accent

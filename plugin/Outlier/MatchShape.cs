@@ -13,7 +13,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Tactics while a match is on (Nathan 24 Dec 2026 01:57 on 0.20: "Why is this so zoomed out, and untidy"; 02:15 "Build all as drawn": v3, drawing 7). MatchShapePlan says
+// Tactics while a match is on (owner 24 Dec 2026 01:57 on 0.20: "Why is this so zoomed out, and untidy"; 02:15 "Build all as drawn": v3, drawing 7). MatchShapePlan says
 // what goes where, ShapeRule what is said, MatchNow knows the match; here is what FM is asked beside it, what of FM's is moved, and what is pressed.
 //
 //  * The pitch stays FM's, with its drag and drop, its places and its roles, in a tile like ours; so do the row over it (the two rows of FM's as one, on your
@@ -115,7 +115,7 @@ internal static class MatchShape
     private static void Unveil(Page p) { if (!p.Veiled) return; p.Veiled = false; try { p.First.style.opacity = StyleKeyword.Null; } catch { } }
     // ---- opened again ------------------------------------------------------------------------------------------------------------------------------------------------
 
-    // FM builds its page anew each time, and nothing moves on the screen for that long, 0.2 s (Nathan 25 Dec 2026, 93: "Remove FM's short pause and make it smooth"). So
+    // FM builds its page anew each time, and nothing moves on the screen for that long, 0.2 s (owner 25 Dec 2026, 93: "Remove FM's short pause and make it smooth"). So
     // what moves does so before and after: at the press our part of the page, kept from the last time, comes on in place of the match page (MatchNow.Ahead); FM builds under
     // that picture; then the rest of FM's page comes on round it
     internal static bool Ready(MatchNow.Match m, VisualElement root) => _p == null && Wanted && !_two && _spare is { } was && was.M == m && was.At.width > 100 && was.On == root.worldBound.size;
@@ -437,7 +437,7 @@ internal static class MatchShape
             // the page that is up answers: what is made here outlives this opening of FM's
             Emptied(); p.Host = Layer("olr-match-shape"); p.Card = new StageCard(Part, what => { if (_p is not { Card: not null } q) return; if (what.StartsWith("pick:") || what.StartsWith("swap:")) q.Card.Shut(); Clicked(q, what); });
             p.Card.Pick = m => _s is not { } s || s.F.Subs == 0 || s.F.Of(m.No) is not { } q || !ReferenceEquals(q.M, m) || q.Went || m.Red || q.Out && !q.On ? null : q.On ? "Substitute" : "Bring on";
-            // one of the bench: whom they could come on for, and their season (Nathan 24 Dec 21:04: "Subs menu needs to be clearer and cleaner")
+            // one of the bench: whom they could come on for, and their season (owner 24 Dec 21:04: "Subs menu needs to be clearer and cleaner")
             p.Card.Own = (f, m, k, w, h) => _s is { } s && _p is { Grid: true } && s.F.Of(m.No) is { On: false, Went: false } q && ReferenceEquals(q.M, m) && !m.Red ? MatchGrid.Substitute(s.F, f, q, k, w, h) : null;
             p.View = new ClubView("olr-match-shape-view", Part, what => { if (_p is { } q) Clicked(q, what); }); p.Host.Add(p.View.Root);
         }
@@ -870,7 +870,7 @@ internal static class MatchShape
         if (d.Words.text != say) d.Words.text = say;
     }
 
-    // On the grid (Nathan 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
+    // On the grid (owner 24 Dec 21:05: "Should be more apparent when dragging subs"): the ones he fits are lit, on FM's pitch and in the lists, the others are darkened, the one
     // under the mouse says that he comes off, and his own card goes along at the mouse. It takes the mouse, so that FM opens nothing under it on the way
     private static void Aiming(Page p, Drag d)
     {
@@ -896,7 +896,7 @@ internal static class MatchShape
             var g = MatchGrid.Ghost(d.Man, d.Bench, over); g.Key = "ghost"; d.Beside.style.width = g.W * k; d.Beside.style.height = g.H * k; d.GhostW = g.W * k; d.GhostH = g.H * k; d.Ghost.Show(new Bx { Kids = new() { g } }.Zoom(k)); d.Ghost.Pump(20);
         }
         else { d.Aims.Pump(4); d.Ghost.Pump(4); }
-        // the mouse holds it by its middle (Nathan 25 Dec 2026, 95: "shows so much higher than the mouse cursor"; 27 Dec, of 0.43: "Can the subs drag window be aligned with the
+        // the mouse holds it by its middle (owner 25 Dec 2026, 95: "shows so much higher than the mouse cursor"; 27 Dec, of 0.43: "Can the subs drag window be aligned with the
         // mouse - my cursor is a little off to the left in this"). Whom he is held over stands in the card itself, and what lights him up is higher than the card
         var (left, top) = MatchGrid.GhostAt(x, y, d.GhostW, d.GhostH, o.width, o.height); d.Beside.style.left = left; d.Beside.style.top = top;
     }

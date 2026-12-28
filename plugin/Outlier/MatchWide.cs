@@ -6,7 +6,7 @@ using static Outlier.MatchGrid;
 
 namespace Outlier;
 
-// A side's pitch opened large, all four kinds on one frame (Nathan 24 Dec 2026 21:10, on 0.24.0: "These all need major work they should look much more professional.
+// A side's pitch opened large, all four kinds on one frame (owner 24 Dec 2026 21:10, on 0.24.0: "These all need major work they should look much more professional.
 // Players should be individually selectable on each."): the pitch upright, attack upwards, as large as the panel lets it be; every player beside it, to be chosen; one
 // line of facts over it and one row of figures under it, both of whom is chosen. No Unity or FM types
 internal static class MatchWide
@@ -48,9 +48,9 @@ internal static class MatchWide
     // how much of the half the shots are drawn on, in metres: less of it where many shots have to be listed under it
     private static float Deep(int shots, float k, float room) => Math.Clamp((room - 30 - shots * 30) / k, 40, 52);
 
-    // The four kinds, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (Nathan 24 Dec 2026
+    // The four kinds, at the foot: there the small pitches lie that it is opened from, so the hand needn't go up to the top and back (owner 24 Dec 2026
     // 22:22, on 0.25.0: "Graph navigation should be at the bottom, where the graph is originally pulled up."). All four equally wide, so that none moves.
-    // The way out is a press on any empty part (Nathan 26 Dec, on 0.36.0), or the one X beside them (on 0.37.0: "The X should go at the bottom along with the navigation
+    // The way out is a press on any empty part (owner 26 Dec, on 0.36.0), or the one X beside them (on 0.37.0: "The X should go at the bottom along with the navigation
     // panels."; 0.36 had two, 0.37 the one at the top right).
     // The one the mouse is on lights up a little, the chosen one has a ground of its own (26 Dec, on 0.39.1: "I just want the navigation option highlighted slightly.")
     private static void Tabs(Bx t, string on, string side, float y, float iw)

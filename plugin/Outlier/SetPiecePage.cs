@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.19: Data Hub > Set Piece Analysis as Nathan chose it ("Build it as drawn", 23 Dec 2026 20:11, set-pieces.png): corners and free
+// 0.19: Data Hub > Set Piece Analysis as the owner chose it ("Build it as drawn", 23 Dec 2026 20:11, set-pieces.png): corners and free
 // kicks each in a half of their own over the four graphs the game only has for both together, and the first contacts' pop-up. The
 // figures come from FM's insights (SetPieceKinds), whose list stays in the page, out of sight. FM's list is shown again when nothing in
 // it can be read (another language), and after a fault. Logged as "setpieces:".

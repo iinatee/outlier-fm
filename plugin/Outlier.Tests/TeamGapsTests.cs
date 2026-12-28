@@ -45,7 +45,7 @@ public class TeamGapsTests
         Assert.True(young.As[5].Youth); Assert.Same(man, GapRule.Best(g, new[] { young, man }));
     }
 
-    // FM's value for an empty place on the bench is a player without a name, whom it never says anything about (Nathan's log of 0.36)
+    // FM's value for an empty place on the bench is a player without a name, whom it never says anything about (the owner's log of 0.36)
     [Fact]
     public void NobodyIsNeverPicked()
     {

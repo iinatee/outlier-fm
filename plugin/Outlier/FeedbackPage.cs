@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.12: Club > Club Vision > Performance Feedback (Nathan 23 Dec 03:22 "Feedback needs work throughout", 03:32 "Build as drawn"):
+// 0.12: Club > Club Vision > Performance Feedback (owner 23 Dec 03:22 "Feedback needs work throughout", 03:32 "Build as drawn"):
 // the five tabs as Outlier's, under FM's own row of tabs. FeedbackRead reads what a tab says, FeedbackPlan says what goes where,
 // ClubView draws it. Here: when, and which tab.
 //

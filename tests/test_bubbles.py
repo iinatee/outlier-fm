@@ -143,4 +143,4 @@ def test_the_form_bubble_stands_clear_of_the_bars():
 def test_the_bubbles_come_after_the_patch_that_copies_one():
     """the player profile's average rating is a copy of FM's shared bubble, made by an earlier patch of the same bundle"""
     names = [n for b, n, _ in engine.PATCHES if b == engine.GAMEWORLD]
-    assert names.index("Player profile: main panel laid out like Nathan's old profile") < names.index("Rating bubbles: one size in FM's hand-drawn copies")
+    assert names.index("Player profile: main panel laid out like the owner's old profile") < names.index("Rating bubbles: one size in FM's hand-drawn copies")

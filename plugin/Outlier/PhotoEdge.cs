@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// Nathan 24 Dec 22:31, on 0.25.0: "Can you fix the line above real player portraits."
+// The owner 24 Dec 22:31, on 0.25.0: "Can you fix the line above real player portraits."
 //
 // The line was the photo's own last row of dots, where the neck is cut off, showing faintly along its top. A picture FM reads
 // from a file (LocalTextureResourceProvider.Provide: a player's photo from a graphics folder) is left as Unity makes it, going

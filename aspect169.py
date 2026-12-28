@@ -196,7 +196,7 @@ def rank_columns(ctx):
 # a selection column, every column is ranked 0 or dropped at 16:9 either way, and the name column is the only one with a
 # grow weight above 0, so it takes the spare (fmtable; tests/test_aspect169.py). {view: {column: (width, minimum)}}
 # A view can list one column id twice for different Information Display sizes (breakpoint masks): only the entries FM
-# builds at Large (Nathan's setting, flag 4) are changed.
+# builds at Large (the owner's setting, flag 4) are changed.
 WIDTHS_NAME = ("16:9: the Portal's league table and fixture list give their names the room the figures don't use; the "
                "Medical Centre's injuries show when each player is back")
 WIDTHS_169 = {

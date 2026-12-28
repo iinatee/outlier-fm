@@ -5,7 +5,7 @@ using System.Text;
 
 namespace Outlier;
 
-// 0.13, the transfer activity screen (Nathan 23 Dec 2026 04:50 "Why is the same player listed both in and out?", 05:14 "Build it as
+// 0.13, the transfer activity screen (owner 23 Dec 2026 04:50 "Why is the same player listed both in and out?", 05:14 "Build it as
 // redrawn"): what follows from what FM says of its offers, free of Unity and FM types (OfferRuleTests). RecruitOffers.cs asks FM.
 internal static class OfferRule
 {
@@ -21,7 +21,7 @@ internal static class OfferRule
         public Raw(int lists) { Lists = new List<(string, string)>[lists]; for (int i = 0; i < lists; i++) Lists[i] = new(); }
     }
 
-    // Which way it goes is a matter of whose player it is, not of the list it was found in: FM gave Nathan's bid in both
+    // Which way it goes is a matter of whose player it is, not of the list it was found in: FM gave the owner's bid in both
     internal static bool Into(Raw r, Named us)
     {
         bool? buy = r.WeBuy ?? Named(r.Buyer, us), sell = r.WeSell ?? Named(r.Seller, us);
@@ -72,7 +72,7 @@ internal static class OfferRule
             }
     }
 
-    // With one offer alive, what FM says the wages come to is what this one does to them (Nathan's picture: £127K left, £111K after,
+    // With one offer alive, what FM says the wages come to is what this one does to them (the owner's picture: £127K left, £111K after,
     // for a player paid £8K where he is now: FM counts what he is likely to ask for)
     private static void Wages(List<Dealing> l, Purse p)
     {
@@ -157,7 +157,7 @@ internal sealed class AnswerLock
 }
 
 // When the reading behind Targets and Scouting is made again. Until 0.13 it was made again once a page was opened and the one there was
-// old: Nathan 23 Dec 04:45 "targets is slow to load" was 42 players from before more leagues were ticked, and 69 in their place 3.4 s
+// old: The owner 23 Dec 04:45 "targets is slow to load" was 42 players from before more leagues were ticked, and 69 in their place 3.4 s
 // later. Now it is made again when what it comes from has changed, before a page is opened.
 internal sealed class RecruitWhen
 {

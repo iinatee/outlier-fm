@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Tactics during a match (Nathan 23 Dec 2026 22:34 on 0.19: "Awful and lazy, too."; 23:09 he chose "Build all as drawn": Fm Skin/screens/
+// Tactics during a match (owner 23 Dec 2026 22:34 on 0.19: "Awful and lazy, too."; 23:09 he chose "Build all as drawn": Fm Skin/screens/
 // matchday-overhaul/v2, drawing 4). What the page says: MatchShapePlan puts it in its places, MatchShape asks FM and presses. No Unity or FM types
 // here (tests: MatchShapeTests.cs; pictures: tools/club-preview/MatchShapes.cs).
 

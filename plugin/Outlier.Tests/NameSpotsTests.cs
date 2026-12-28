@@ -5,7 +5,7 @@ namespace Outlier.Tests;
 
 public class NameSpotsTests
 {
-    // Nathan's picture of 23 Dec (an attacking corner), on the pitch as tactics.py sizes it
+    // The owner's picture of 23 Dec (an attacking corner), on the pitch as tactics.py sizes it
     static readonly float[] X = { 545, 432, 312, 89, 471, 405, 456, 533, 469, 342 }, Y = { 40, 122, 255, 255, 285, 308, 312, 323, 371, 392 };
     static readonly float[] W = { 40, 52, 76, 70, 30, 50, 86, 58, 62, 70 };
 
@@ -61,7 +61,7 @@ public class NameSpotsTests
         Assert.True(Left(NameSpots.Place(x, y, w, High(3), 600f, 700f), x, y, w) < 0.5f);
     }
 
-    // The passes of Nathan's match against Utrecht (24 Dec, 0.21's first test version): "Rodić" lay across the thick line to Perez, and in the
+    // The passes of the owner's match against Utrecht (24 Dec, 0.21's first test version): "Rodić" lay across the thick line to Perez, and in the
     // pop-up most names across one. In units of the page's pitch, 452 wide: the players' middles and who passed to whom.
     static readonly (float X, float Y, string Name)[] Eleven =
     {

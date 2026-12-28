@@ -12,11 +12,11 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// The match page (Nathan 23 Dec 2026 22:34, 24 Dec 01:57 and 02:15; Fm Skin/screens/matchday-overhaul/v3): MatchStage.cs says what goes where, NowBook keeps
+// The match page (owner 23 Dec 2026 22:34, 24 Dec 01:57 and 02:15; Fm Skin/screens/matchday-overhaul/v3): MatchStage.cs says what goes where, NowBook keeps
 // what FM has said, here is what FM is asked, what is read off FM's own elements, and what is pressed. MatchNowBar.cs: a player's card from the squad bar,
 // what he can be told, and the replays. MatchStageRead.cs: what was so before the match.
 //
-//  * The page lies in FM's OverviewPrototype, beside what FM hides and shows and not in it (Nathan: "The menu keeps flashing when playing the
+//  * The page lies in FM's OverviewPrototype, beside what FM hides and shows and not in it (owner: "The menu keeps flashing when playing the
 //    match"). It stands while FM's own part of the screen is there; gone for less than Hold, and nothing of it is seen. Its parts are never
 //    emptied: each is changed where another figure has come, at most once a second (ClubView.Renew, Bx.Live).
 //  * Under it FM's template holds what only FM can draw or work out (matchdata.py, #OlrNow): the live pitch, seen through a hole in our page; and
@@ -253,7 +253,7 @@ internal static partial class MatchNow
         else if (p.Shown && !there)
         {
             if (p.GoneAt < 0) p.GoneAt = now;
-            // play goes on, and a card that is open stays open over the highlight, with the list he was in (Nathan 26 Dec 2026, of 0.37, on Substitute: "it will disappear on
+            // play goes on, and a card that is open stays open over the highlight, with the list he was in (owner 26 Dec 2026, of 0.37, on Substitute: "it will disappear on
             // it's own if the highlight progresses"). Only the older page, whose card stands on the page itself, takes it with it
             if (now - p.GoneAt > Hold) { p.Shown = false; p.GoneAt = -1; See(p, false); if (!Broad(p)) p.Card?.Shut(); else if (p.Card is { Open: not "" }) Note("a highlight begins: the open card stays"); }
         }

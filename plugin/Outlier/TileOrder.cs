@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.16: the one order of the graphs on Team and Player Analytics (Nathan 23 Dec 2026, 16:13: "Have team and player analytic
+// 0.16: the one order of the graphs on Team and Player Analytics (owner 23 Dec 2026, 16:13: "Have team and player analytic
 // graphs retain a sensible structure when selected"). FM lists them as they were pinned, so one switched off and on again went
 // to the end. Here a graph's place comes from its title alone: the pizzas that sum a team up, the general graphs, then by phase
 // of play as in the band above the page (Picker, approved 15 Dec), each phase's set pieces last. Free of Unity and FM types, so

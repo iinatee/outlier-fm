@@ -55,7 +55,7 @@ def test_no_two_growable_tiles_share_columns():
                     assert a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], f'{name}: {a[0]} and {b[0]} both grow over shared columns'
 
 
-GRID_3440 = 38   # measured in Nathan's own shots, 14 Dec 19:56 and 20:59 (in match and half time): pitch 87.2 px
+GRID_3440 = 38   # measured in the owner's own shots, 14 Dec 19:56 and 20:59 (in match and half time): pitch 87.2 px
 
 
 # How FM shares spare columns along a row (measured 14 Dec 21:1x, see matchday.py "How FM shares spare columns"): the row is
@@ -89,16 +89,16 @@ def test_growth_rule_matches_the_measured_screens():
     shots = lambda mx: [t('hs', 0, 4, mx, M.L), t('hp', 4, 4, 4, M.L), t('ap', 0, 4, 4, M.R), t('as', 4, 4, mx, M.R)]
     # 13 Dec 17:10, 2986cb1 (screens/batch24-1700): live table 8 max 9 grew to 9, one column left empty at the right
     assert _row_widths(shots(4) + [t('lt', 0, 8, 9), t('mv', 8, 12, 12)], GRID_3440)[1] == [4, 4, 9, 12, 4, 4]
-    # 13 Dec 17:35, 5f07151 (batch26-1735) and B51 (Nathan 19:56): the first two growable tiles from the left took one each
+    # 13 Dec 17:35, 5f07151 (batch26-1735) and B51 (owner 19:56): the first two growable tiles from the left took one each
     assert _row_widths(shots(5) + [t('lt', 0, 8, 9), t('mv', 8, 12, 13)], GRID_3440)[1] == [5, 4, 9, 12, 4, 4]
-    # B57 (Nathan 20:59): map row 5,4 | 4,4,5,4,4 | 4,4, formation rows 13 | 12 | 13
+    # B57 (owner 20:59): map row 5,4 | 4,4,5,4,4 | 4,4, formation rows 13 | 12 | 13
     core = [t('ha', 0, 4, 4), t('hh', 4, 4, 4), t('lt', 8, 4, 5), t('ah', 12, 4, 4), t('aa', 16, 4, 4)]
     assert _row_widths(shots(5) + core, GRID_3440)[1] == [5, 4, 4, 4, 5, 4, 4, 4, 4]
     assert _row_widths([t('h', 0, 4, 13), t('mv', 4, 12, 12), t('a', 16, 4, 13)], GRID_3440)[1] == [13, 12, 13]
 
 
 def test_every_row_fills_38_columns_mirrored_about_the_centre():
-    """Nathan 20:59 "still not quite mirrored" (B57's map row was 5,4 | 4,4,5,4,4 | 4,4): at Nathan's 38 columns every row must
+    """The owner 20:59 "still not quite mirrored" (B57's map row was 5,4 | 4,4,5,4,4 | 4,4): at the owner's 38 columns every row must
     fill the grid, its widths must read the same from both ends, and each home tile must face its away tile."""
     for name, spec in M.MATCH_LAYOUTS.items():
         for row in range(_rows(spec)):

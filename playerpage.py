@@ -1,4 +1,4 @@
-"""The player's Overview page under its header (Nathan 23 Dec 12:53: "Also needs some outlier polish"), as drawn and chosen the same
+"""The player's Overview page under its header (owner 23 Dec 12:53: "Also needs some outlier polish"), as drawn and chosen the same
 day ("Build it as drawn"). Imported at the end of patches.py, after the older patches of the same templates (patches.profile_*).
 The header itself is overview.py. What each part does is in its patch below; in all of them:
  * nothing stands twice: what the header says isn't said again under it;
@@ -28,7 +28,7 @@ def _free(t, *rids):
 # ---------------------------------------------------------------- attributes panel
 @patch(GLOBAL, 'Player overview: attributes under the tiles\' own headings')
 def attributes(ctx):
-    """The attribute table's columns stood in boxes inside the panel (Nathan 15 Dec 22:59: "box off the attributes properly"),
+    """The attribute table's columns stood in boxes inside the panel (owner 15 Dec 22:59: "box off the attributes properly"),
     under small grey headings. Now, as he chose on 23 Dec: headings as the tiles have
     them, a thin upright line between the columns, each foot a row like the attributes', and the one-line sections
     (goalkeeping, a goalkeeper's outfield rating) a row without a heading of their own."""
@@ -93,7 +93,7 @@ def roles(ctx):
 
 # the panel's six slots across, in units (FM shows a slot only when all before it fit, so each asks for a little less; what they then measure is written into them
 # here). 21:9 has 2,015 in all: the attributes had three quarters of what the positions leave ("Narrow the attributes and use the
-# right hand side more", Nathan 23 Dec 14:19; 14:26: "Don't change the attribute SIZE", so text and rows stay), and the last slot,
+# right hand side more", the owner 23 Dec 14:19; 14:26: "Don't change the attribute SIZE", so text and rows stay), and the last slot,
 # which misses 50, never showed.
 TABLE = 750.0                              # three columns of 250: "Rushing Out (Tendency)", the arrow and the number
 STATE, SIDE = {'21:9': 352.0, '16:9': 340.0}, 446.0
@@ -107,7 +107,7 @@ HALF_W, DISC, PRO_W, PRO_COLS = (SIDE - 29.0 - 16.0) / 2, 32.0, 39.0, 5         
 @patch(GAMEWORLD, 'Player overview: the right-hand side beside narrower attributes')
 def state(ctx):
     """Morale, happiness, fitness, sharpness and the average rating stood in this column and in the header. Here now: the last 20
-    matches' ratings as bars (the plugin's, in #OlrAvgRating) and the profile chart; beside them, at 21:9, as on Nathan's old page
+    matches' ratings as bars (the plugin's, in #OlrAvgRating) and the profile chart; beside them, at 21:9, as on the owner's old page
     (23 Dec 14:26), what the report says for and against the player, as icons alone (14:32), how they are as a person, and their traits.
     At 16:9 there is no room for the second column: the traits are under the chart."""
     t = _open(ctx, 'PlayerAttributesLargeBlock'); b = Build(ctx, t); ink = Inline(ctx, t); shape = ctx.aspect or '21:9'; wide = shape == '21:9'
@@ -141,7 +141,7 @@ def state(ctx):
     ink.put(chart, margin_left=-10.0, margin_right=-12.0, max_height=252.0, margin_top=16.0 if shape == '16:9' else 10.0, margin_bottom=8.0)      # at 16:9 too since 0.47.0's run: "Defending" and "Attacking" were cut in half
     for r in list(t.children(side)):
         if r not in (traits, under): _cut(t, r)
-    # for and against, as the report has it: a heading each, in its colour and with its count (Nathan 23 Dec 17:12: "tidy it up";
+    # for and against, as the report has it: a heading each, in its colour and with its count (owner 23 Dec 17:12: "tidy it up";
     # until then a heading over two filled bars)
     says = b.names(side, 'align-self-stretch', 'flex-no-shrink-class', name='OlrProsCons', team='human.team', report='person.PlayerReportForContextTeam', player='person')
     _set(t, says, name='OlrProsCons')      # for the plugin's hint: with its flag
@@ -168,7 +168,7 @@ def state(ctx):
     for i, (label, path) in enumerate((('Media handling style', 'person.MediaHandling'), ('Personality', 'person.Personality'), ('Media description', 'person.MediaDescription'))):
         pair = b.box(person); ink.put(pair, margin_left=6.0, margin_top=3.0, flex_shrink=0); ink.put(b.words(pair, label, 'body-sm', 'global-text-secondary', 'content-no-wrap'), height=17.0)
         none, there = b.filled(pair, path, 'align-self-stretch', inner=()); b.words(none, 'Not known', *SOFT); ink.put(b.text(there, path, 'body-md', 'white', 'content-wrap'), min_height=20.0)
-    # your squad's players for the position picked on the pitch, the best first, and where this one stands (Nathan chose it at 17:18,
+    # your squad's players for the position picked on the pitch, the best first, and where this one stands (owner chose it at 17:18,
     # "give me more"; his old page had it). FM's list, as behind Compare, which tells the report the position in the same way.
     # inpossession: FM never sends the ask for this list without it (0.17 had none: an empty box at every player). FM's own
     # comparisons all have it true
@@ -198,7 +198,7 @@ def state(ctx):
 @patch(GLOBAL, 'Player overview: a pro or con as its icon')
 def pro_con(ctx):
     """FM's rows have the whole sentence. On the player's page: FM's icon in a round ground, and under the mouse FM's short words and
-    the sentence ("icons only that provide more detail when hovered", Nathan 23 Dec 14:32). It stands in FM's own row, hidden
+    the sentence ("icons only that provide more detail when hovered", the owner 23 Dec 14:32). It stands in FM's own row, hidden
     (.olr-fc) but in the lists of the page, as a match of the Form list does (form_row).
     The hint is the plugin's (ProCon.cs): FM's stood over the headings and the other icons, its title out of its edge (0.16). Its
     words are the two texts here, there but not to be seen.
@@ -309,7 +309,7 @@ def form_older(ctx):
 
 @patch(GAMEWORLD, 'Player overview: Form as one list')
 def form(ctx):
-    """The wide Form tile showed the same five matches twice, as cards and in the table under them (Nathan chose the one list).
+    """The wide Form tile showed the same five matches twice, as cards and in the table under them (owner chose the one list).
     What FM says of the five together stands over it in one line."""
     t = _open(ctx, 'PlayerFormTile_8x4'); b = Build(ctx, t); ink = Inline(ctx, t)
     lst = _only((r for r in t.refs if _kind(t, r) == 'StreamedObjectList'), 'list'); graph = _parent(t, lst); top = _parent(t, graph)

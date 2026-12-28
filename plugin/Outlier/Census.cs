@@ -30,7 +30,7 @@ internal static class Census
     private static float _clickAt = -100f;
     private static int _clickLooks = 2;
     private static readonly float[] ClickLooks = { 0.15f, 0.6f };
-    // 0.10.15 (Nathan 22 Dec 18:51: "these screens should all be instant"): what Outlier does to a screen started only once
+    // 0.10.15 (owner 22 Dec 18:51: "these screens should all be instant"): what Outlier does to a screen started only once
     // the census had met it, 0.15 s after the click at the earliest and a walk of a quarter of a second later. A screen or tab
     // page FM opens is now walked at once and in a few frames (Soon): in the first moments whatever the hierarchy version says
     // (an element added in the same frame reads as hidden until its first layout), then where FM has changed it since.
@@ -287,7 +287,7 @@ internal static class Census
         _sumAt = now; _walksSum = _walkElemsSum = _walksHier = _walksFollow = _walksAge = _walksAgeSkipped = 0; _walkMsSum = 0;
     }
 
-    // 0.7.75 (Nathan's B75 run: "Outlier's previous frame 115.0 ms (census 110.7)" in the game world, "census 19.3" in a
+    // 0.7.75 (the owner's B75 run: "Outlier's previous frame 115.0 ms (census 110.7)" in the game world, "census 19.3" in a
     // match, with no element check over 2 ms): every child of an element was pushed at once, an interop call each
     // (~4 us), outside the frame's time check, so an element with thousands of children cost a whole frame. Children are
     // now pushed within the frame's time (checked every 32), the rest resumed on a later frame.

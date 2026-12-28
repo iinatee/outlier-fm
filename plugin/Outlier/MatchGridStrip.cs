@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Your squad and your bench along the foot of the match (Nathan 24 Dec 2026 15:42: "Redesign the player strip along the bottom"; 15:00: "what are the bench
+// Your squad and your bench along the foot of the match (owner 24 Dec 2026 15:42: "Redesign the player strip along the bottom"; 15:00: "what are the bench
 // figures?"). It lies where FM's own squad bar is and shows what that shows: every man's place, mark, condition, body language and what he did; how many changes
 // and stoppages are left; and the whole bench at once, where FM has pages of it. A press opens his page, the right button FM's own menu of him, "Squad" makes
 // the strip low and high again as FM's own button does. MatchNowStrip.cs puts it there.
@@ -102,7 +102,7 @@ internal static partial class MatchGrid
             // his condition stands beside his name where the name keeps letters one can read, else on the line under it
             float seen = low ? 0 : Math.Min(HomePlan.Slim(m.Says, 12.5f), HomePlan.Slim(MatchStage.Brief(m.Says), 12.5f)) * 1.03f + 2; bool under = lean || !low && mw - nx - 6 - tag - vr < seen; if (under) vr = 0; NameOf(c, nx, mid, mw - nx - (lean ? 3 : 6) - tag - vr, m, low && rows > 1 ? 13 : 15); if (m.Hurt && edge) c.Add(new Bx { X = 1, Y = rh - 3, W = mw - 1, H = 3, Fill = Olr.Amber }); else if (m.Hurt) { var j = Inj(); j.X = mw - 6 - j.W - vr; j.Y = R(mid - InjW / 2); c.Add(j); }
             if (low) { Injured(c, m); continue; }
-            // his positions and how fit; how he feels is under the mouse and on his card (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work": there was room for it with one or two)
+            // his positions and how fit; how he feels is under the mouse and on his card (owner 26 Dec 2026, of 0.36: "Body language next to positions doesn't work": there was room for it with one or two)
             string v = off ? $"Off {m.Off}'" : m.Fit > 0 ? $"{Math.Min(100, m.Fit):0}%" : ""; float vw = Room(v, 12.5f), at = mw - 6 - vw; bool comes = f.Coming.Any(q => q.On == m); if (!(comes && under)) T(c, at, under ? 24.5f : 5.5f, vw, v, 12.5f, off ? Grey : m.Fit > 0 && m.Fit < 88 ? Condition(m.Fit) : Ink, false, 1).Live = "v" + i; string all = m.Plays != "" ? m.Plays : m.Pos != 0 ? NowRule.Place(m.Pos) : "", plays = all; float left = mw - 52 + (lean ? 38 : 0), begin = lean ? 7 : 45; at = mw - 2; if (under && !comes) { left -= vw + 7; at -= vw + 7; }
             if (comes) { T(c, begin, 24.5f, lean ? mw - 12 : left, "Coming on", 12.5f, Good); c.TipTitle = m.Says; c.Tip = new() { ("Plays", all), ("Condition", v), ("Comes on at the next stoppage", "") }; Injured(c, m); continue; }
             float z = 12.5f; bool Fits(string p) { for (z = 12.5f; z >= 10.5f; z -= 0.5f) if (p == "" || Room(p, z) <= left) return true; return false; }

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Player profile, Performance Data tile: Nathan wants tables on the screens and graphs only in
+// Player profile, Performance Data tile: The owner wants tables on the screens and graphs only in
 // hover cards (13 Dec). The tile's spider chart (marked .olr-perf-chart by the skin) is shown
 // as a table of FM's own figures instead: measure, value, the comparison average, and whether
 // that is better or worse. FM's radar, points and labels in that chart are hidden.
@@ -28,7 +28,7 @@ internal static class PerfTable
     public static bool Is(FMSpiderChart ch)
     {
         // The profile's attribute-group radar (.olr-pf-radar) was a 2 x 4 table here until 13 Dec 19:54, when
-        // Nathan asked for it as a chart: it is left to Charts, which draws it as an attribute pizza.
+        // the owner asked for it as a chart: it is left to Charts, which draws it as an attribute pizza.
         try { return ch.ClassListContains(Cls); } catch { return false; }
     }
 
@@ -94,7 +94,7 @@ internal static class PerfTable
             table.style.position = Position.Absolute;
             table.style.left = 0; table.style.top = 0; table.style.right = 0; table.style.bottom = StyleKeyword.Auto;   // sized by its rows, never squeezed
             table.pickingMode = PickingMode.Ignore;
-            // Boxed off inside FM's tile (Nathan 14:55), nothing touching the border.
+            // Boxed off inside FM's tile (owner 14:55), nothing touching the border.
             table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
             var bc = Hex(Olr.Rule);
             table.style.borderTopColor = bc; table.style.borderBottomColor = bc; table.style.borderLeftColor = bc; table.style.borderRightColor = bc;
@@ -110,7 +110,7 @@ internal static class PerfTable
     }
 
     // Performance Data tile: FM's row (title + chart | verdict) sits ~2 px from the tile's left edge and
-    // runs to its bottom. Pad the row so the title and our box sit 12 px in (Nathan 14:55: nothing touches
+    // runs to its bottom. Pad the row so the title and our box sit 12 px in (owner 14:55: nothing touches
     // an outline). The row is the parent of the chart's #Graph column.
     private static void Inset(FMSpiderChart ch)
     {
@@ -193,7 +193,7 @@ internal static class PerfTable
         AttachPizza(ch, stats);
     }
 
-    // ---- Overview pizza (Nathan 13 Dec 05:24: "I want a pie/pizza on the player overview") ----------
+    // ---- Overview pizza (owner 13 Dec 05:24: "I want a pie/pizza on the player overview") ----------
     // Drawn in the tile's empty space under FM's verdict text, beside the table. Same figures as the
     // table: each slice runs from the lowest to the highest in FM's comparison range, dotted arc = median.
     private const string PizzaName = "olr-perf-pizza";
@@ -306,7 +306,7 @@ internal static class PerfTable
             return;
         }
         if (pz.Text == null || pz.Text.panel == null) pz.Text = FindText(pz.Tile, chart);
-        // Nathan 13 Dec 22:52 "Needs to not be cutoff": the tile can run past what the page can show (its
+        // The owner 13 Dec 22:52 "Needs to not be cutoff": the tile can run past what the page can show (its
         // frame or the page's scroll range ends first), which cut the table's last row and the pizza's lower
         // labels. Both now fit above the lowest point the page can show, even at full scroll.
         // 23:24 "the performance data is squashed when scrolled to the top": lifting the table to the

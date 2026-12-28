@@ -3,11 +3,11 @@ using UnityEngine;
 
 namespace Outlier;
 
-// 0.7.59 (Nathan 19:56, profile Performance Data: "Pass %" and "Passes" ran into each other): where the labels
+// 0.7.59 (owner 19:56, profile Performance Data: "Pass %" and "Passes" ran into each other): where the labels
 // around an Outlier pizza go. Each label starts at its slice's anchor just outside the ring (side labels
 // edge-on, top/bottom ones centred), then overlapping labels are pushed apart vertically and any label that
 // would sit on the pizza is pushed outward, all kept inside the canvas.
-// 0.7.61: FitR finds the largest pizza whose labels all fit (Data Hub pizzas, Nathan 20:59 "cluttered"). The work
+// 0.7.61: FitR finds the largest pizza whose labels all fit (Data Hub pizzas, the owner 20:59 "cluttered"). The work
 // runs on plain floats and System.MathF: Unity's Mathf, Rect and Vector2 members are calls into the game's native
 // code from here, far too slow for a search that places the labels a few hundred times.
 internal static class PizzaLabels
@@ -134,7 +134,7 @@ internal static class PizzaLabels
         return r;
     }
 
-    // 0.7.61 (Nathan 20:59, Team Analytics pizzas "better but cluttered"): the largest pizza radius (between rMin and
+    // 0.7.61 (owner 20:59, Team Analytics pizzas "better but cluttered"): the largest pizza radius (between rMin and
     // rMax) whose labels, placed by Place, all sit inside 'inner' with no two touching (2 px gap) and none pushed in
     // towards the pizza from where it was anchored (1 px tolerance; a label the edges or its neighbours squeeze in
     // towards the ring does not count as fitting). Binary search, then a check stepping down 1 px at a time in case

@@ -1,9 +1,9 @@
-"""Footedness as a number out of 20. Nathan, 22 Dec 2026: "fix the display of footedness to more accurately represent the quality. It's
+"""Footedness as a number out of 20. The owner, 22 Dec 2026: "fix the display of footedness to more accurately represent the quality. It's
 hard to comprehend what 2/6 is when it's out of 20."
 
 FM hands its screens each foot as a number up to 20 (Footedness.LeftFootedness and RightFootedness) and FootednessDataCollection
 squeezes it into six steps (up to 4, 8, 11, 14, 17, 20), drawn as six bars. Here the bars make way for the number itself, coloured as an
-attribute of that value is. FM's word for the foot stays where FM has one, bold and in the number's colour (Nathan, 22 Dec 22:13: "Colour
+attribute of that value is. FM's word for the foot stays where FM has one, bold and in the number's colour (owner, 22 Dec 22:13: "Colour
 the word as well as attribute and embolden it").
 - FootednessStepperWithBorderCell: the profile's attribute page, the info and compact blocks, the comparison, the Tactics pitch's tooltip
 - PlayerAttributesTooltipBlock: the player pop-up

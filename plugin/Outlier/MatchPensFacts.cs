@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Penalties during a match (Nathan 23 Dec 2026 23:09 "Build all as drawn": Fm Skin/screens/matchday-overhaul/v2, drawing 5). What the page says:
+// Penalties during a match (owner 23 Dec 2026 23:09 "Build all as drawn": Fm Skin/screens/matchday-overhaul/v2, drawing 5). What the page says:
 // MatchPensPlan puts it in its places, MatchPens asks FM and presses. No Unity or FM types here (tests: MatchPensTests.cs; pictures:
 // tools/club-preview/MatchPenalties.cs).
 

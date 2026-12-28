@@ -43,7 +43,7 @@ internal static class TalksRule
         return figures > KeysEach + 3 && room >= Keys(2) + 8 + (transfer ? KeysLine : 0) ? 2 : 1;
     }
 
-    // how many stand in a line, so that both lines are full whatever FM answers (Nathan 23 Dec 2026 16:05: a last line with a gap)
+    // how many stand in a line, so that both lines are full whatever FM answers (owner 23 Dec 2026 16:05: a last line with a gap)
     public static int Each(int figures, int lines) => System.Math.Min(lines < 2 ? figures : figures / 2, KeysEach);
     // what fills the two lines after the measures that count in a position, of which some have nine to eleven (ScoreRule's names)
     public static string[] Also(string pos) => pos switch

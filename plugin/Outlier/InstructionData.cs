@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The player's data on their instructions (Nathan 23 Dec 00:49: "Replace the attribute wheel with an outlier analysis chart"): the
+// The player's data on their instructions (owner 23 Dec 00:49: "Replace the attribute wheel with an outlier analysis chart"): the
 // percentile pizza of the player pop-up, with the data score and who it is against. tactics.py leaves the place for it, a box
 // named OlrPlayerData under the player, beside a switch between "nobody plays there" and the player (OlrWhoSwitch). FM turns that
 // when the card has its player (Fade's hook), which is where the card is met; nothing is searched for. While the card is open the
@@ -194,7 +194,7 @@ internal static class InstructionData
             if (w.W[i] != 0) rows.Add((League.Measures[i].Label, values[i], League.Pct(t, i, values[i], pool), i));
         var room = _host.contentRect;
         float wide = room.width + 2f * Past;
-        // the list under it stands whole; the chart takes all the rest (Nathan 23 Dec 16:02: "Expand the pizza chart to fill the space on the
+        // the list under it stands whole; the chart takes all the rest (owner 23 Dec 16:02: "Expand the pizza chart to fill the space on the
         // left"), as large as the names beside it let it be
         float row = rows.Count > 10 ? 18f : 20f, high = Mathf.Max(Least, room.height - 26f - 34f - ListTop - (rows.Count + 1) * row);
         float r = PizzaLabels.Round(rows.Select(x => x.Label).ToList(), Label, wide, high, s => Sheet.Wide(s, Label) * 0.93f, Split);
@@ -211,7 +211,7 @@ internal static class InstructionData
         if (_lines++ < 8) Out.Line($"instructiondata: {t.Short}, {rows.Count} measures, score {score?.score.ToString() ?? "-"}, {_got}/{_asked} values, box {room.width:0} x {room.height:0}, pizza {r:0}");
     }
 
-    // Under the chart what it is made of, the best first (Nathan 23 Dec 12:46: "tidying needed"; the lower half was empty): as many as have room
+    // Under the chart what it is made of, the best first (owner 23 Dec 12:46: "tidying needed"; the lower half was empty): as many as have room
     private static void Listed(List<(string Label, float V, int? P, int I)> rows, Glow glow, Func<int, Tip.Info> says, float room, float high)
     {
         int n = Mathf.Min(rows.Count, Mathf.FloorToInt((room - high - ListTop + 0.5f) / high));

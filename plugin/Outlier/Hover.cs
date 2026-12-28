@@ -13,10 +13,10 @@ namespace Outlier;
 
 // The player hover card (FM's PlayerReportTooltip grid). Outlier adds a data section under FM's
 // tiles: the data score for the player's position, a percentile pizza (the only place a graph is
-// used, per Nathan 13 Dec), and the template's measures as a small table with percentile badges.
+// used, per the owner 13 Dec), and the template's measures as a small table with percentile badges.
 // FM's own card stays as it is. Nothing here writes game data.
 //
-// 0.7.63 (Nathan 14 Dec 23:01: "Hovering over a player profile needs to load it quicker"). What B59/B60's logs showed:
+// 0.7.63 (owner 14 Dec 23:01: "Hovering over a player profile needs to load it quicker"). What B59/B60's logs showed:
 // on every new FM card instance the card was held invisible for 0.6 s ("shown after 615 ms (time limit)"), because the
 // strip could only be lined up with FM's tiles once 4 tiles were "found", and 7 of the 10 were only accepted after a
 // 0.6 s wait for the skin's styles; the alignment then landed one frame AFTER the card showed, which is the 2 px
@@ -216,7 +216,7 @@ internal static class Hover
         return true;
     }
 
-    // ---- no jump (Nathan 13 Dec 20:41: "Fix the jump that happens when loading the player pop up") ----
+    // ---- no jump (owner 13 Dec 20:41: "Fix the jump that happens when loading the player pop up") ----
     // Our section has its final height and place from the start (Reserved, the kept alignment), and the whole card is
     // kept invisible only until FM has placed it (one still frame; 60 ms at most), then faded in.
     // 0.7.64 (B61 Gate: "hover: JUMP 56 ms after showing: moved 0,-268.4, size 0x0 -> 49x268" on the first card): FM
@@ -284,7 +284,7 @@ internal static class Hover
         try { e.style.opacity = new StyleFloat(StyleKeyword.Null); } catch { }
     }
 
-    // After the card is shown: log once if it still moves or resizes in the next 1.5 s (what Nathan sees as a jump).
+    // After the card is shown: log once if it still moves or resizes in the next 1.5 s (what the owner sees as a jump).
     private static VisualElement _watch;
     private static float _watchFrom;
     private static Rect _watchRect;
@@ -524,7 +524,7 @@ internal static class Hover
         catch { return ""; }
     }
 
-    // Look's ask A1214-L03 (Nathan's 00:39 shot): the strip's outline lines up with the outer edges of the tiles FM
+    // Look's ask A1214-L03 (the owner's 00:39 shot): the strip's outline lines up with the outer edges of the tiles FM
     // drew (their skin boxes where found, else the tiles) and its top gap equals the tiles' own row gutter. Set while
     // the card is still hidden; once it holds, kept (_al*) for every later card of the same size. Found after the card
     // has shown (60 ms limit): only the sides are set, the top gap waits for the next card (no resize while shown).
@@ -587,7 +587,7 @@ internal static class Hover
         st.marginTop = _haveAlign ? _alT : 6;
         if (_haveAlign) { st.marginLeft = _alL; st.marginRight = _alR; }
         st.paddingLeft = 14; st.paddingRight = 14; st.paddingTop = 8; st.paddingBottom = 10;
-        // 22 Dec (Nathan: "tidier"): the surface of the panels above it, not a darker box of its own. Since his 18:51 ("Tiles that
+        // 22 Dec (owner: "tidier"): the surface of the panels above it, not a darker box of its own. Since his 18:51 ("Tiles that
         // you can interact with should be visually different") that is the flat one: nothing here opens a page. The colours are
         // --olr-flat, --olr-border and --olr-flat-edge (theme.uss; cards.uss gives FM's blocks the same).
         st.alignItems = Align.Stretch;
@@ -710,7 +710,7 @@ internal static class Hover
     // weakest measure beside the caption; the profile's narrower box does not, so it leaves them to the rows.
     // 22 Dec: the hover card also has its own look, one panel like the tiles above it: "DATA" as their titles are, the two
     // tables without boxes, a thin line between them, rows as tall as the room allows.
-    // 23 Dec (Nathan on the profile: "Also needs some outlier polish", then "Build it as drawn"): there too the tables stand
+    // 23 Dec (owner on the profile: "Also needs some outlier polish", then "Build it as drawn"): there too the tables stand
     // without boxes; the caption is a sentence; "PER 90" is the heading, so a name is the measure alone, whole and at the left
     // (FM's tile centres its texts); every other row is banded, as in the header.
     internal static IEnumerable<bool> FillSteps(VisualElement s, float[] values, List<object> keep, float h, FillResult res, bool takeaway = true, PeerPool pool = null, float wide = 0f)
@@ -1024,7 +1024,7 @@ internal static class Hover
         canvas.generateVisualContent = d;
         canvas.MarkDirtyRepaint();
 
-        // 0.7.59 (Nathan 19:56: "Pass %" ran into "Passes"): labels placed by PizzaLabels, which keeps them apart,
+        // 0.7.59 (owner 19:56: "Pass %" ran into "Passes"): labels placed by PizzaLabels, which keeps them apart,
         // off the pizza and inside the canvas.
         var mids = new float[n]; var sizes = new Vector2[n];
         for (int i = 0; i < n; i++)

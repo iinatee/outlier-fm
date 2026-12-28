@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.10.14 (Nathan 22 Dec 01:36 on 0.10.13: "Add more information to the wages screen & replace the whole table with an
+// 0.10.14 (owner 22 Dec 01:36 on 0.10.13: "Add more information to the wages screen & replace the whole table with an
 // outlier version"; 02:13 he picked "Build it as drawn": screens/wages/v1-wages-*-before-and-after.png). The figures and
 // words of Outlier's wages page (FinanceWages draws it), with no game types, so they are tested.
 internal static class WageTable

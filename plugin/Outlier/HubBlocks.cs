@@ -2,7 +2,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.9.9 (Nathan 21 Dec 21:09, "I don't like how 'tile-y' the UI is"): the Data Hub's big blocks (Goal Analysis, Set Piece
+// 0.9.9 (owner 21 Dec 21:09, "I don't like how 'tile-y' the UI is"): the Data Hub's big blocks (Goal Analysis, Set Piece
 // Analysis' Data Insights, Last Match's result). FM's templates give each a 1 px outline with 12 px corners in their inline
 // style, which beats any style sheet: 0.9.8's rule took only their fill. The skin (character.uss) makes the sides clear, so
 // no box is ever seen; here the sides and corners go too, which leaves the line above straight, as over the graphs beside them.

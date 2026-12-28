@@ -25,7 +25,7 @@ public class HubRuleTests
     }
 
     [Fact]
-    public void Nathans_second_visit_in_0_17()      // Key Findings, Team, Player, Last Match: "asked for page 2, FM shows 1"
+    public void The_owners_second_visit_in_0_17()      // Key Findings, Team, Player, Last Match: "asked for page 2, FM shows 1"
     {
         Assert.Equal(2, HubRule.Tab(Pre + "_TeamAnalysis", 1));
         Assert.Equal(3, HubRule.Tab(Pre + "_PlayerAnalytics", 2));

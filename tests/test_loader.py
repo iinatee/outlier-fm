@@ -67,7 +67,7 @@ def test_settings_stay_after_uninstall(fm, files):
 
 
 def test_a_loader_elsewhere_is_used_and_kept(fm, files):
-    """Nathan's PC: doorstop_config.ini points at backup\\BepInEx"""
+    """The owner's PC: doorstop_config.ini points at backup\\BepInEx"""
     there = {('backup/' + n if '/' in n else n): d for n, d in LOADER.items()}
     there['doorstop_config.ini'] = INI.replace(b'BepInEx\\core', b'backup\\BepInEx\\core')
     put(fm.game, {**there, 'backup/BepInEx/plugins/Outlier/Outlier.dll': b'older'})

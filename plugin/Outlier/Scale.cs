@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.10.0 (Nathan 21 Dec 21:48: "Can attribute and statistic colours be reworked throughout the game such that they follow a
+// 0.10.0 (owner 21 Dec 21:48: "Can attribute and statistic colours be reworked throughout the game such that they follow a
 // fairly standard RAG gradient ... I also want the ability to customise these in game"): the one place every judgement
 // colour comes from. Two scales of eight steps, red to green: one for attributes (1-20) and FM's own words and ratings, one
 // for percentiles, scores and the verdicts drawn from them.
@@ -28,10 +28,10 @@ internal static class Scale
 
     private static readonly int[] RagBands = { 0, 3, 6, 7 };
     // read by tools/scale_uss.py: one preset a line
-    // 0.10.3 (Nathan 21 Dec 22:19, on 0.10.0's Classic in the game: "the colours wash out"): its eight steps were nearly one
+    // 0.10.3 (owner 21 Dec 22:19, on 0.10.0's Classic in the game: "the colours wash out"): its eight steps were nearly one
     // lightness and a little pale, so thin figures ran together where most attributes are (8 to 15), and its mint filled the
     // pizzas. Full gradient keeps eight, deeper and without the mint.
-    // After 0.32 (Nathan 25 Dec 2026 15:50: "Can the difference between full gradient and clear be... clearer?"): Clear is Four colours, two steps
+    // After 0.32 (owner 25 Dec 2026 15:50: "Can the difference between full gradient and clear be... clearer?"): Clear is Four colours, two steps
     // each, and three more sets (drawing screens/colour-themes/v2).
     internal static readonly Preset[] Presets =
     {
@@ -52,10 +52,10 @@ internal static class Scale
     };
 
     // ---- the two scales --------------------------------------------------------------------------------------------
-    // 0.10.3 (Nathan 21 Dec 22:28: the five colours for attributes, "option C for the data hub, and split the percentiles into
+    // 0.10.3 (owner 21 Dec 22:28: the five colours for attributes, "option C for the data hub, and split the percentiles into
     // 8. This will be particularly useful for player comparisons"): attributes and percentiles are coloured, and changed in the
     // game, each on their own.
-    // 0.10.7 (Nathan 21 Dec 22:59: "100th percentile should stand out from 90th percentile ... I want them pretty even: 0-14,
+    // 0.10.7 (owner 21 Dec 22:59: "100th percentile should stand out from 90th percentile ... I want them pretty even: 0-14,
     // 15-29, 30-44, 45-59, 60-74, 75-89, 90-99, 100. With the same colours"): his limits; see Percentile for who is the 100th.
 
     // step -> the lowest value it colours; the scale's own look
@@ -194,7 +194,7 @@ internal static class Scale
         Percentiles = new Ramp(Steps, PctFrom, new[] { "0\u201314", "15\u201329", "30\u201344", "45\u201359", "60\u201374", "75\u201389", "90\u201399", "100" }, PctLook, PctFromOld);
     }
 
-    // A ready-made set is for both scales (Nathan 25 Dec 2026 16:04, attributes blue and orange, ratings still red and green: "Shouldn't average
+    // A ready-made set is for both scales (owner 25 Dec 2026 16:04, attributes blue and orange, ratings still red and green: "Shouldn't average
     // ratings also update?"). A single step's colour, and the limits, stay each scale's own.
     internal static void ChooseSet(string key) { Attributes.Choose(key); Percentiles.Choose(key); }
     // A line saved before that, with a set for the attributes alone: the ratings follow it

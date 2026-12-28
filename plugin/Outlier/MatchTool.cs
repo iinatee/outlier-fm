@@ -12,7 +12,7 @@ namespace Outlier;
 
 // A page of FM's that opens over a match and that Outlier draws itself: Penalties (MatchPens), Opposition Instructions (MatchOppo) and the reports at half-time and
 // at full time (MatchBreak). The first two as drawn for
-// Nathan ("Build all as drawn", 24 Dec 2026 02:15: Fm Skin/screens/matchday-overhaul/v3, drawings 8 and 9). What they have in common is here:
+// the owner ("Build all as drawn", 24 Dec 2026 02:15: Fm Skin/screens/matchday-overhaul/v3, drawings 8 and 9). What they have in common is here:
 //
 //  * FM's page stays where it is, out of sight under ours, and does the work: each press of ours is one of FM's own buttons, boxes or lists there.
 //  * Ours goes in last under the panel, over FM's full-page containers, which take the mouse. It never empties: what FM hasn't said yet, or says no

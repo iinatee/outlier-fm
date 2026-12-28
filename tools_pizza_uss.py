@@ -611,7 +611,7 @@ if __name__ == '__main__':
         for k, g in geometry().items(): print(k, {a: b for a, b in g.items() if a != 'labels'})
         sys.exit()
     p = 'skin/outlier/styles/datahub.uss'
-    head = ('/* Data Hub stat panels (from ctrl27-ultrawide, Nathan\'s own): written by tools_pizza_uss.py, which works out the\n'
+    head = ('/* Data Hub stat panels (from ctrl27-ultrawide, the owner\'s own): written by tools_pizza_uss.py, which works out the\n'
             '   pizza geometry. Edit that script and run it again rather than editing this file. */\n')
     open(p, 'w', newline='\n').write(head + block())
     wedges('skin/outlier/assets')

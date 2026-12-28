@@ -263,7 +263,7 @@ internal static class MatchUp
         var b = _root;
         var st = b.style;
         st.marginTop = Top; st.marginLeft = Side; st.marginRight = Side; st.marginBottom = 0;
-        // Nathan 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
+        // The owner 14:55 (13 Dec): a table inside a larger tile is boxed off, with room inside the border
         Border(b, 1, Hex(Olr.Rule));
         Radius(b, 6);
         st.backgroundColor = Hex(Olr.Well);

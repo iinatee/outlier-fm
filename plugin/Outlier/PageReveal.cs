@@ -2,7 +2,7 @@ using System;
 
 namespace Outlier;
 
-// 0.10.17 (Nathan 22 Dec 2026 20:31, on 0.10.16: "I'd like it to feel smoother, but it's good."): when a screen FM has
+// 0.10.17 (owner 22 Dec 2026 20:31, on 0.10.16: "I'd like it to feel smoother, but it's good."): when a screen FM has
 // just opened is shown, free of Unity and FM types so Outlier.Tests checks it.
 //
 // Two things made screens settle in steps (his 0.10.16 log):
@@ -12,7 +12,7 @@ namespace Outlier;
 // Now a screen stays out of sight for the few frames FM needs to answer what it asked, and then fades in once, whole, by
 // frames and not by the clock (Fade). What comes later than Cap fades in where it belongs.
 //
-// 0.14 (Nathan 23 Dec 2026 12:46, on 0.13: "Much smoother; I'd like this everywhere."): two waits for nothing are out.
+// 0.14 (owner 23 Dec 2026 12:46, on 0.13: "Much smoother; I'd like this everywhere."): two waits for nothing are out.
 //  * A screen that asks nothing, as Team Instructions at every switch between in and out of possession, stood 120 ms still before
 //    it was shown. Where FM's asks can be followed and none of the screen's is open, three still frames are enough. Not when FM's
 //    count went below what it was before the screen: then asks of the screen before were let go in the same frames as this one's
@@ -21,14 +21,14 @@ namespace Outlier;
 //    has been still for as long as a screen without an answer waits, it is shown, whatever its tables say.
 // And a screen that asks and is answered in every frame (the Data Hub, with Outlier's own reading behind it) isn't kept to the cap.
 //
-// After 0.37.0 (Nathan 26 Dec, on 0.37: "The transition between home and messages needs to be completely fluid."): Messages is Quick. With
+// After 0.37.0 (owner 26 Dec, on 0.37: "The transition between home and messages needs to be completely fluid."): Messages is Quick. With
 // every ask answered and every row of its lists there it is shown: the still frames it was kept for after that, 30 to 45 ms at every visit, were
 // for something that never came. (The first frame of its fade is still out of sight: what was just filled is laid out in it.)
 //
-// After 0.38.1 (Nathan 26 Dec, on 0.38: "all of FM's screens seem to have this" tiny pause): every page whose tables are full, with nothing open for
+// After 0.38.1 (owner 26 Dec, on 0.38: "all of FM's screens seem to have this" tiny pause): every page whose tables are full, with nothing open for
 // three looks, is shown after QuietFull, however busy FM is with other things: 15 to 80 ms sooner. Only where it has tables: they say that it is filled.
 //
-// After 0.39.1 (Nathan 26 Dec, on 0.39.1: "Have every screen react how Messages>Home feels."): Fixtures has a table FM leaves some rows of empty at every visit, and
+// After 0.39.1 (owner 26 Dec, on 0.39.1: "Have every screen react how Messages>Home feels."): Fixtures has a table FM leaves some rows of empty at every visit, and
 // was kept 80 to 100 ms for it each time. How many of its tables a page was shown without, all its asks answered, is remembered (Fade), and not waited for again:
 // Short. Should one fill after all, it fades in by itself.
 //

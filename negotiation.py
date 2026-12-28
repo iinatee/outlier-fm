@@ -1,4 +1,4 @@
-"""Contract and transfer talks (thread "Rework the negotiation screens"; the design Nathan picked on 22 Dec 2026: "this tidied
+"""Contract and transfer talks (thread "Rework the negotiation screens"; the design the owner picked on 22 Dec 2026: "this tidied
 version of FM's own page", and that evening's for "the player info on the left presented cleaner"). Imported at the end of
 patches.py; styles in skin/outlier/styles/negotiation.uss, the small notes, the squad table and the verdict drawn by the plugin's
 Negotiation.cs.
@@ -7,7 +7,7 @@ FM's own page: the same cards, places, order and buttons. What changes here:
  * the left cards are a little wider or narrower, so the offer has the room (layouts);
  * the player's picture stands in a band of the club's colour, FM's hover icon beside the name; under it FM's facts two by two,
    each a small caption over its figure, with FM's ability stars on the transfer card too;
- * at 21:9 the left cards of a player's talks are one panel (olr-neg-one on the page, Nathan's pick of 23 Dec 2026: "Slim boxes"):
+ * at 21:9 the left cards of a player's talks are one panel (olr-neg-one on the page, the owner's pick of 23 Dec 2026: "Slim boxes"):
    the skin closes the gaps between them and draws one outline, each has a heading of its own (olr-np-head) and says which part of
    the panel it is (olr-np-first, -mid, -last);
  * places FM leaves empty are kept for the plugin (olr-neg-squad, olr-neg-over, olr-neg-frees, olr-neg-spent, olr-neg-score,

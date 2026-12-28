@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// Every team graph on Outlier's own scale: 0 the league's worst club, 100 its best (Nathan 25 Dec 2026 19:02: "We should be using our own scale
+// Every team graph on Outlier's own scale: 0 the league's worst club, 100 its best (owner 25 Dec 2026 19:02: "We should be using our own scale
 // throughout. It's cleaner."; 18:34, of slices that changed over one by one: "Why do these graphs change?"). FM gives a team's figures in the
 // three lists of its Data Hub wheels (KeyFindingsVisuals), a property of every team: they are asked of each club of a league, and the graphs
 // take the worst, the best, the median and the place from the answers (ClubScaleRule: all of a graph's figures or none).

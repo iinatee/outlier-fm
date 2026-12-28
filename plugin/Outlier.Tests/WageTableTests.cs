@@ -3,7 +3,7 @@ using System.Linq;
 using Outlier;
 using Xunit;
 
-// The wages page as drawn (screens/wages/v1-*): figures from Nathan's 22 Dec pictures (Roda JC, 6/10/2033).
+// The wages page as drawn (screens/wages/v1-*): figures from the owner's 22 Dec pictures (Roda JC, 6/10/2033).
 public class WageTableTests
 {
     [Theory]

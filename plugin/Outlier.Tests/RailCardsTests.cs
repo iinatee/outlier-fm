@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// What the page list's tooltips say (drawing v6, "A. It tells you"; Nathan 23 Dec 13:13), with the facts of the drawing.
+// What the page list's tooltips say (drawing v6, "A. It tells you"; the owner 23 Dec 13:13), with the facts of the drawing.
 public class RailCardsTests
 {
     private static RailFacts Full()

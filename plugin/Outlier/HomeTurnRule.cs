@@ -5,7 +5,7 @@ namespace Outlier;
 // After 0.37.0: how a page that FM closes gives way to Home under it (HomeTurn). Free of Unity and FM types, so Outlier.Tests checks it.
 //
 // The page stays on the screen until Home is there whole, at once where Home never went away, and is gone in that frame. Up to 0.41 it faded away over Home for 0.15 s, so
-// that both were seen (Nathan 27 Dec 2026: "Remnants of the prior screen flash when transitioning."). Since then neither is ever seen with the other, nor less bright than it is.
+// that both were seen (owner 27 Dec 2026: "Remnants of the prior screen flash when transitioning."). Since then neither is ever seen with the other, nor less bright than it is.
 internal sealed class HomeTurnRule
 {
     internal enum Is { Off, Waits, Goes }     // Goes: nothing of it is seen any more, FM may take it away

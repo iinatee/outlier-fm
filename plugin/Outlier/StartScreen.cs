@@ -10,11 +10,11 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// FM's start screen (Nathan 25 Dec 2026 00:04: "Go with 1" = a picture from your last match behind it; "If it can't hold an image through restarts of the game, use
+// FM's start screen (owner 25 Dec 2026 00:04: "Go with 1" = a picture from your last match behind it; "If it can't hold an image through restarts of the game, use
 // this idea" = the dressing room's dimmed shirts at the edge). The skin's template has the club, its date, Continue and FM's own choices (startmenus.py) and works
 // without any of this. Here come the picture, where the club stands, its form, the last and the next match, from the files StartKeep.cs has made. Without a picture
 // FM's own dressing room shows at the right edge, and the next match stands large beside the club, on the club's field: its colour, darkened, with its badge large and
-// faint in it, running softly into the room (the "Club field" of Home and the match page; Nathan 25 Dec 2026 12:07, on 0.28: "Clunky and blocky. Make it better").
+// faint in it, running softly into the room (the "Club field" of Home and the match page; the owner 25 Dec 2026 12:07, on 0.28: "Clunky and blocky. Make it better").
 internal static class StartScreen
 {
     private const string Part = "startscreen", Pictured = "olr-start-pictured"; private const float Come = 0.7f, Drift = 40, Grow = 0.045f;
@@ -109,7 +109,7 @@ internal static class StartScreen
         if (t > Drift + 1) return; float k = Math.Clamp(t / Drift, 0, 1), g = 1 + Grow * Mathf.Sin(k * Mathf.PI / 2); _pic.style.scale = new StyleScale(new UnityEngine.UIElements.Scale(new Vector3(g, g, 1)));
     }
 
-    // ---- the buttons grow under the mouse (Nathan 25 Dec 2026 18:32, on 0.33: "Exaggerate the selection blow up"). The style sheet has the same sizes, at once; here
+    // ---- the buttons grow under the mouse (owner 25 Dec 2026 18:32, on 0.33: "Exaggerate the selection blow up"). The style sheet has the same sizes, at once; here
     // they come and go smoothly, on a value of the element itself, which goes before the sheet's
     private sealed class Swelling { public VisualElement On; public IntPtr Of; public float Big, P, Shown = -1; public bool Over; }
     private static readonly List<Swelling> _swells = new(); private static readonly List<object> _keep = new(); private static float _sought;

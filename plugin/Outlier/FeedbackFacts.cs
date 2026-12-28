@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.12 (Nathan 23 Dec 03:22 "Feedback needs work throughout", 03:32 "Build as drawn"): what Performance Feedback's five tabs say,
+// 0.12 (owner 23 Dec 03:22 "Feedback needs work throughout", 03:32 "Build as drawn"): what Performance Feedback's five tabs say,
 // as FeedbackPage reads it from FM and FeedbackPlan draws it. No Unity or FM types here (tests: FeedbackTests.cs; pictures:
 // tools/club-preview).
 internal enum Fb { Overall, Recruitment, Match, Tactics, Squad }
@@ -108,7 +108,7 @@ internal sealed class FeedbackFacts
     public bool Void => !Board.Known && !Fans.Known;
 }
 
-// What Nathan has chosen on the page: kept while the page is away
+// What the owner has chosen on the page: kept while the page is away
 internal sealed class FeedbackView
 {
     public bool Out;                                    // Recruitment: the players who left
@@ -150,7 +150,7 @@ internal static class FeedbackRule
         foreach (string w in new[] { " with ", " by ", " about ", " at " }) { int at = s.IndexOf(w, StringComparison.OrdinalIgnoreCase); if (at > 0) s = s.Substring(0, at); }
         return s != "" && s.Length <= 14 ? s : Feeling(v.Grade);
     }
-    // In the colours Nathan has chosen for percentages: F and E the lowest, B's the first of the good ones, A and A+ the highest
+    // In the colours the owner has chosen for percentages: F and E the lowest, B's the first of the good ones, A and A+ the highest
     private static readonly int[] StepOf = { 0, 0, 0, 1, 2, 3, 3, 5, 5, 5, 6, 7, 7 };
     internal static uint Ink(int grade) => grade is > 0 and < 13 ? Scale.Percentiles.At(StepOf[grade]) : Olr.Dim;
 

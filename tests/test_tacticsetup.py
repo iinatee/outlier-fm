@@ -32,7 +32,7 @@ def test_every_class_has_a_rule_and_every_rule_is_used():
 
 
 def test_the_cards_fill_their_rows():
-    # the box at the left on Nathan's screen: 2,026 less the one at the right, its outline, its margin and FM's scroll bar
+    # the box at the left on the owner's screen: 2,026 less the one at the right, its outline, its margin and FM's scroll bar
     room = 2026 - su.SIDE - su.GAP - 2 - 16
     assert 4 * (su.CARD + su.BETWEEN) <= room and 5 * (su.SHAPE_CARD + su.BETWEEN) <= room
     # a picture and the words' room fit the card's height; three rows of cards and two headings the page's

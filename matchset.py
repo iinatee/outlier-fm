@@ -1,4 +1,4 @@
-"""What the plugin's match pages read and press for the team's instructions (Fm Skin/screens/matchday-overhaul/v7, drawings 2 and 3; Nathan, 24 Dec
+"""What the plugin's match pages read and press for the team's instructions (Fm Skin/screens/matchday-overhaul/v7, drawings 2 and 3; the owner, 24 Dec
 2026 15:52: "Build it as drawn"): every instruction beside the match, where Tactics had a tab of its own for them.
 
 The plugin draws them (MatchGridShape.cs, MatchGridSide.cs). FM's own lists of choices stand here out of the screen, one for each, in the order of

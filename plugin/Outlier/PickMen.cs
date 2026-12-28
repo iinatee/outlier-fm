@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// The figures of the players in the pop-up for picking one, for its graph (PickData.cs) and its column (PickList.cs) alike. Nathan 25 Dec 2026
+// The figures of the players in the pop-up for picking one, for its graph (PickData.cs) and its column (PickList.cs) alike. The owner 25 Dec 2026
 // 20:13: "Graphs need to load quicker between players". Until 0.34 FM was asked for 45 figures at every click, and for the player's league.
 // The squad's are read at the start for the Data Hub (Squad.cs), so they are here already; anybody else is asked for once.
 internal static class PickMen

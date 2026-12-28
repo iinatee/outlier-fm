@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// 0.19 (Nathan 23 Dec 2026 19:49, of Set Piece Analysis: "The analysis text does not make sense - combining set piece types makes it
+// 0.19 (owner 23 Dec 2026 19:49, of Set Piece Analysis: "The analysis text does not make sense - combining set piece types makes it
 // unclear"; "Build it as drawn" 20:11): corners and free kicks apart. The game splits them in one place only, the sentences of its own
 // insights ("... with 32 of our 43 corners being delivered to this area, compared with 1 to the centre, and 0 to the far post"), so the
 // figures are read out of those. What isn't understood is kept as the game wrote it, under its kind. Free of Unity and FM types.

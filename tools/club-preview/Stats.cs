@@ -57,7 +57,7 @@ internal static class Stats
             p.V["rat"] = 6.2 + 2 * r.NextDouble() * r.NextDouble(); p.V["pom"] = r.Next(9) == 0 ? 1 + r.Next(2) : 0; p.V["cs"] = gk ? r.Next((int)games) : 0;
             f.Players.Add(p);
             if (f.Comp.Name != "Eredivisie") continue;
-            // about what the league's middle and best are (Nathan's log of 0.18)
+            // about what the league's middle and best are (the owner's log of 0.18)
             double Z(double mid, double top) { double u = r.NextDouble(); return mid * (0.5 + u) + (top - mid) * Math.Pow(u, 6); }
             if (gk) { p.V["Con"] = Z(1.2, 2); double e = 68 + r.NextDouble() * 6; p.V["xSv%"] = e; p.V["Sv%"] = e - 8 + 16 * r.NextDouble(); p.V["xGP"] = -0.4 + 0.8 * r.NextDouble(); continue; }
             double xg = Z(0.1, 0.8); p.V["xG"] = xg; p.V["G"] = Math.Max(0, xg + (r.NextDouble() - 0.45) * 0.5);

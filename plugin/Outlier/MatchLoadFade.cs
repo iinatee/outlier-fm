@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// A1214-L23 (Nathan 19:56: "Have the match day loading screen fade out rather than getting smaller and disappearing
+// A1214-L23 (owner 19:56: "Have the match day loading screen fade out rather than getting smaller and disappearing
 // instantly"; 20:59 on 0.7.60's fade: "Nope").
 // What 0.7.60 got wrong (B58 log): its fade ran (250 ms by the clock), but the box had already shrunk and the fade fell
 // into the match's load hitches (100-350 ms frames), so it showed as a cut. Why it shrinks: FM's match screen runs at

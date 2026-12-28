@@ -1,5 +1,5 @@
 // The page list's icons (skin/outlier/assets/olr-nav-*.png), drawn on a 16 x 16 grid as white lines; navigation.uss tints them.
-// 48 px each: twice what 16 units take on a 3440 screen. Nathan chose the drawing on 23 Dec 2026 ("With icons").
+// 48 px each: twice what 16 units take on a 3440 screen. The owner chose the drawing on 23 Dec 2026 ("With icons").
 //   node tools/nav-icons/make.js        (needs Playwright)
 const { chromium } = require('playwright'), path = require('path');
 const ICONS = {

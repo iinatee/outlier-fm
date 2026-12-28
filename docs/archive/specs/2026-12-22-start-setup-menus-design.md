@@ -1,6 +1,6 @@
 # Start menu and new-game screens: design
 
-**Why.** Nathan, 22 Dec 18:58: "improving the start menu and game set up menus", clean, "without compromising performance". On
+**Why.** The owner, 22 Dec 18:58: "improving the start menu and game set up menus", clean, "without compromising performance". On
 22 Dec 19:09 he chose the drawing with the Outlier background (`Fm Skin/screens/start-menus/v1`).
 
 **What.** Six screens: start menu, Start your journey, Choose your team, Game Setup, Advanced Setup, Create your manager. Lists

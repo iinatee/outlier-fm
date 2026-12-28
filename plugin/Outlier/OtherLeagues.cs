@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// 0.10.14 (Nathan 22 Dec 01:26, asked who players outside our league should be compared with: "Their own league"). Until
+// 0.10.14 (owner 22 Dec 01:26, asked who players outside our league should be compared with: "Their own league"). Until
 // then everybody was ranked against the managed club's league: a Liverpool centre-back against the Eredivisie's.
 // A player of another league is ranked against that league's players in their position with 300+ minutes. They are read when
 // such a player is first looked at (hover card, profile, comparison, talks, a club's page): the league's teams and their
@@ -44,7 +44,7 @@ internal static class OtherLeagues
     }
 
     private static readonly Dictionary<string, Other> Leagues = new(StringComparer.OrdinalIgnoreCase);
-    // Reads of a league that came to nothing. FM names divisions it runs no matches for (Nathan's 0.11 session: Northeast (PPP)
+    // Reads of a league that came to nothing. FM names divisions it runs no matches for (the owner's 0.11 session: Northeast (PPP)
     // Division, no teams): such a one was asked for again every minute for as long as it was ticked. Now three times in all,
     // until our league is read again.
     private static readonly Dictionary<string, int> Fails = new(StringComparer.OrdinalIgnoreCase);

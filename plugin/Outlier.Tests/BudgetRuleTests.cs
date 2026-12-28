@@ -7,7 +7,7 @@ public class BudgetRuleTests
     private const string M = "\u2212";
 
     [Theory]
-    // Winklaar in Nathan's log of 22 Dec: the new contract costs £21.5K, the present one £19.5K. FM's own figure says £92K.
+    // Winklaar in the owner's log of 22 Dec: the new contract costs £21.5K, the present one £19.5K. FM's own figure says £92K.
     [InlineData("£110K p/w", "£21.5K p/w", "£19.5K p/w", "£110K p/w", M + "£2K p/w", "£108K p/w", false, false)]
     // Gilberto at £36,500 and at £20,500 (screens of 21 Dec)
     [InlineData("£110K p/w", "£43.5K p/w", "£50K p/w", "£110K p/w", "+£6.5K p/w", "£116.5K p/w", false, true)]

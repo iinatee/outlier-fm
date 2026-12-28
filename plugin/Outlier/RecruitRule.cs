@@ -423,7 +423,7 @@ internal static class RecruitRule
 
     // Offers as they are listed: those that need an answer first, then the furthest on, those that came to nothing last
     internal static List<Dealing> Ordered(IEnumerable<Dealing> l) => l.OrderBy(d => Where(d).Over).ThenByDescending(d => d.Answer).ThenByDescending(d => Where(d).Step).ThenByDescending(d => double.IsNaN(d.Sum) ? 0 : d.Sum).ToList();
-    // All the offers for one player together (Nathan 23 Dec 05:07 "I need to see all of the offers for each single player at once")
+    // All the offers for one player together (owner 23 Dec 05:07 "I need to see all of the offers for each single player at once")
     internal sealed class Batch { public string Key = ""; public bool In, Answer; public Prospect P; public List<Dealing> Offers; }
     internal static List<Batch> ByPlayer(IEnumerable<Dealing> l)
     {

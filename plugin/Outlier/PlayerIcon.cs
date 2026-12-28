@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// A player hover icon beside names in Outlier's tables (Nathan 13 Dec 22:13 / 22:48: "I want a player hover
+// A player hover icon beside names in Outlier's tables (owner 13 Dec 22:13 / 22:48: "I want a player hover
 // pop up in the data hub key findings. The same icon found on the tactics and squad page").
 //
 // In game, 0.7.10 and 0.7.13 cloned FM's icon template (PlayerReportPreviewTooltip) but its inner
@@ -32,12 +32,12 @@ internal static class PlayerIcon
     private static int _seq, _made, _shows;
     private static readonly List<object> Keep = new();
 
-    // 0.10.8 (Nathan 21 Dec 22:59: "I want the small player image shown on the player row, like it is in the squad screen. The
+    // 0.10.8 (owner 21 Dec 22:59: "I want the small player image shown on the player row, like it is in the squad screen. The
     // hover icon needs to be the same as it is there too"): the icon is FM's own, by FM's style class for it, at the size and
     // spacing of FM's squad table (12 in a 16 hot spot, 2 before the name); a player's row has the player's picture before
     // it (Faces), as there.
     //
-    // 0.9.4 (Nathan 21 Dec 21:09: "I don't like how big the player hover icon is, and that isn't present NEARLY enough
+    // 0.9.4 (owner 21 Dec 21:09: "I don't like how big the player hover icon is, and that isn't present NEARLY enough
     // throughout the data hub"): the icon is a small bare glyph and can stand beside any number of names, the same player's
     // as often as needed. FM's card (a whole template of player report tiles) is made only when an icon is first hovered,
     // the way MatchCard makes its card on a click, and the last MaxCards are kept; before, every icon on screen had its own
@@ -77,7 +77,7 @@ internal static class PlayerIcon
     private static readonly Dictionary<IntPtr, Icon> Icons = new();
     private static readonly List<Icon> Carded = new();   // the icons with one of FM's cards, the last hovered at the end
     private static readonly List<Icon> Pending = new();
-    // 0.7.69 (Nathan 21:08: "Player hover on the key findings screen is broken"; Nathan's crop: an empty dark box over the
+    // 0.7.69 (owner 21:08: "Player hover on the key findings screen is broken"; the owner's crop: an empty dark box over the
     // icon). A card's player sits in a binding node made under the view of the screen the icon was first shown on
     // (FM's route, the only one that bound in game). Leaving the Data Hub destroys that view, and the player node
     // with it; the icons were kept for the next visit with their cards still bound to the dead node, so FM's frame
@@ -199,7 +199,7 @@ internal static class PlayerIcon
             holder.RegisterCallback(ic.OnLeave);
 
             parent.Add(holder);
-            // If FM's card comes up empty (Nathan 00:39, third time), the frame is hidden and Outlier's own
+            // If FM's card comes up empty (owner 00:39, third time), the frame is hidden and Outlier's own
             // tip shows the player's data instead: never an empty box.
             // 0.10.23: the same where FM's card hasn't come a second into the hover (Late), and a hover the icon's own events
             // didn't tell of begins here: the tip looks for itself where the mouse is.
@@ -369,7 +369,7 @@ internal static class PlayerIcon
         if (Settled(ic, now) && !Alive(ic)) Soon(ic, "hover");
     }
 
-    // 0.10.23 (Nathan 23 Dec 00:17, Scouting: "The hover icons don't load"): nothing in the log told of it, so whatever keeps
+    // 0.10.23 (owner 23 Dec 00:17, Scouting: "The hover icons don't load"): nothing in the log told of it, so whatever keeps
     // FM's card away, a hover never ends in nothing. A second in without the card, Outlier's own tip says who it is; FM's still
     // takes its place if it comes. The log has the first hovers of each page, and why there was no card.
     private const float InTime = 1f;
@@ -460,7 +460,7 @@ internal static class PlayerIcon
         }
     }
 
-    // 0.19 (Nathan 23 Dec 19:49, Competition Analytics: "Fix the pop up"; "FM's player card isn't available here"): FM makes its one
+    // 0.19 (owner 23 Dec 19:49, Competition Analytics: "Fix the pop up"; "FM's player card isn't available here"): FM makes its one
     // tooltip frame when the first tooltip of a session is shown, and until then there is none to show a card in: whichever icon was
     // hovered before any of FM's own tooltips came to nothing, on every page. FM's manipulator (on the icon since Target) shows it
     // the way FM does, and that makes the frame.
@@ -634,8 +634,8 @@ internal static class PlayerIcon
                          $"frame content {ccKids} children at {cb.x:0},{cb.y:0} {cb.width:0}x{cb.height:0}; tooltip {tipKids} children at {tb.x:0},{tb.y:0} {tb.width:0}x{tb.height:0} (parent #{tip.hierarchy.parent?.name}); " +
                          $"card grid {(grid == null ? "NOT FOUND" : $"{(inFrame ? "in the frame" : "outside the frame")} {gb.width:0}x{gb.height:0} with {gridKids} children")}; player bound {(alive ? "yes" : "NO")} -> {(empty ? "EMPTY" : "has content")}");
             if (!empty) continue;
-            // 0.7.73 (Nathan 22:59: "The player hover switches to this pop up after 2 loaded player pop ups", Data Hub
-            // and Squad). Nathan's 0.7.72 log: the second diag read "frame visible False, active is ours False; frame content
+            // 0.7.73 (owner 22:59: "The player hover switches to this pop up after 2 loaded player pop ups", Data Hub
+            // and Squad). The owner's 0.7.72 log: the second diag read "frame visible False, active is ours False; frame content
             // 0 children ... card grid NOT FOUND" - the pointer had left the icon within 0.3 s and FM had closed its
             // frame, which was read as FM's card being empty, and every icon was switched to Outlier's tip for good.
             // A card is judged only while FM's frame is up and showing it.

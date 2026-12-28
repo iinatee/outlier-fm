@@ -12,7 +12,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Finances (Nathan 13 Dec 21:06: "I want to see interactive pie charts, alongside interactive graphs for
+// Finances (owner 13 Dec 21:06: "I want to see interactive pie charts, alongside interactive graphs for
 // the finances").
 //
 // On FM's finance overview block (FinanceOverviewGraphsBlock, root #frames-transfer-budget-graphs):
@@ -66,7 +66,7 @@ internal static class Finance
     public static bool Wants(string name) => name == BlockName || name == WageCardName;   // 0.7.78: the census's one read of the name
 
     // Census finds the block within about two seconds; that left the donut space empty at first
-    // (Nathan 22:13). When FM opens a screen, look for the block straight away, a few times a second
+    // (owner 22:13). When FM opens a screen, look for the block straight away, a few times a second
     // for three seconds (FM fills the screen over a few frames).
     private static VisualElement _look;
     private static float _lookUntil, _lookAt;
@@ -101,7 +101,7 @@ internal static class Finance
 
     private static uint _lookHv;
 
-    // ---- FM's axis labels carry their year; the four plots line up (rework thread for Nathan 21:50:
+    // ---- FM's axis labels carry their year; the four plots line up (rework thread for the owner 21:50:
     // "Can't see years, the charts aren't aligned properly") ------------------------------------------
 
     public static void Install(Harmony h)
@@ -266,7 +266,7 @@ internal static class Finance
             if (Ui.Changed(Ui.HierVer(_block), ref _hookVer, now, ref _hookVerAt, 5f)) HookCharts();
             HookWageChart(now);
             if (now >= _alignAt && Ui.Changed(Ui.Ver(_block), ref _alignVer, now, ref _alignVerAt, 3f)) AlignCharts(now);
-            // Nathan 22:13: "the space should at least be there" while it loads. The donut boxes (same size
+            // The owner 22:13: "the space should at least be there" while it loads. The donut boxes (same size
             // as the finished ones) go in as soon as the screen is seen, before FM's club binding answers.
             Pie("income", "IncomeBreakdown", "OlrFinIncomePie", "IcomeFrame", "INCOME", now, placeOnly: true);
             Pie("expenditure", "ExpenditureBreakdown", "OlrFinExpPie", "ExpendituresFrame", "EXPENDITURE", now, placeOnly: true);
@@ -512,7 +512,7 @@ internal static class Finance
     }
 
     // FM labels only the first point with its year ("Oct 28", then "Feb", "Jun" ...): carry the year forward,
-    // adding one each time the months wrap round (Nathan 21:50: "Can't see years").
+    // adding one each time the months wrap round (owner 21:50: "Can't see years").
     private static readonly string[] Months = { "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec" };
 
     private static string WithYear(Il2CppSystem.Collections.Generic.List<SILineChart.DataPoint> pts, int idx)
@@ -968,7 +968,7 @@ internal static class Finance
             r.Add(sw);
             var nm = Lbl(r, items[i].Name, 11.5f, Soft);
             nm.style.flexGrow = 1; nm.style.flexShrink = 1; nm.style.flexBasis = 0;
-            nm.style.whiteSpace = WhiteSpace.Normal;   // Nathan 14:57: never cut a name; wrap it
+            nm.style.whiteSpace = WhiteSpace.Normal;   // The owner 14:57: never cut a name; wrap it
             var pc = Lbl(r, $"{fracs[i] * 100f:0}%", 11.5f, items[i].C, true);
             pc.style.width = 34; pc.style.flexShrink = 0;
             pc.style.unityTextAlign = TextAnchor.MiddleRight;

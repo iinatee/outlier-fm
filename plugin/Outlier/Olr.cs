@@ -1,6 +1,6 @@
 namespace Outlier;
 
-// 25 Dec 2026 (Nathan, 13:38, on 0.30: "I just need EVERYTHING we've worked on to look more intentional. It comes off as slightly cobbled
+// 25 Dec 2026 (owner, 13:38, on 0.30: "I just need EVERYTHING we've worked on to look more intentional. It comes off as slightly cobbled
 // together"). Every colour a screen of ours is made of, once. The screens were made one at a time and had come to some 230 greys and blues that
 // were nearly but not quite each other's. A new screen takes its colours from here; LookTests.cs fails on one of its own.
 // The same values stand in the skin's theme.uss. Colours that judge a figure: Scale.cs. A club's: ClubInk.cs, HomePlan.Fields.

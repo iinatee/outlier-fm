@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// For the log: has FM gone quiet? (Nathan's 0.12.0 session, 23 Dec 04:49:56: after a Continue most asks that need names beside
+// For the log: has FM gone quiet? (the owner's 0.12.0 session, 23 Dec 04:49:56: after a Continue most asks that need names beside
 // them stayed unanswered for 20 s, among thousands that were answered as ever, and nothing said so.) So it goes by kind of ask,
 // not by number: a kind (its path) FM has answered before in this session, asked again and not answered once. What is asked in
 // one stretch of 10 s is judged at the end of the next, so an answer that takes a moment is no silence. Asks let go of at once

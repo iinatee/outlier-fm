@@ -85,7 +85,7 @@ internal static class ThemeUi
         }
     }
 
-    // A page Outlier lays over FM's has a plain ground of its own, which hid the tint and the fade (0.33.0; Nathan 25 Dec 2026 18:41: "Nor does
+    // A page Outlier lays over FM's has a plain ground of its own, which hid the tint and the fade (0.33.0; the owner 25 Dec 2026 18:41: "Nor does
     // club tint that I can tell"). It gets the backdrop of FM's pages, out of sight while neither is on.
     private const string Page_ = "olr-page-ground";
     private static int _painted;

@@ -1,4 +1,4 @@
-"""A player's own page > Performance > Player Analytics, with the graphs chosen as on the Data Hub (Nathan 26 Dec 2026, on 0.40.0: "I want
+"""A player's own page > Performance > Player Analytics, with the graphs chosen as on the Data Hub (owner 26 Dec 2026, on 0.40.0: "I want
 a similar visual selection screen as in the data hub under team and player analytics."). FM's page has its title, a button for a pop-up
 and rows of four graphs. Here it gets a line between title and button and a place for the list under them, both without any height until
 the plugin fills them (Picker.cs), and its graphs are tagged for TileRows.cs, which lays them out to fill the page. Without the plugin

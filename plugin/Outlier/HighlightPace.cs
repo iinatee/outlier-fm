@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace Outlier;
 
-// After 0.35 (Nathan on the match at 120, 144 and 180: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): the log gave whole
+// After 0.35 (owner on the match at 120, 144 and 180: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): the log gave whole
 // minutes only, highlight and match page together. Now each highlight says how many frames a second it was drawn at, how even they were, and how
 // long the processor and the graphics card needed for one, where Unity knows; and each match begins with FM's own 3D settings. Only the log: nothing
-// is set here. After 0.39.1 (Nathan: the crowd "seem to be the FPS bottleneck") a change of FM's 3D settings during a highlight begins a new count,
+// is set here. After 0.39.1 (owner: the crowd "seem to be the FPS bottleneck") a change of FM's 3D settings during a highlight begins a new count,
 // and each line says what was set: with and without the crowd, anti-aliasing or Radiant GI can be compared.
 internal static class HighlightPace
 {

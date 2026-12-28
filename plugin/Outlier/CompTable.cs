@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// For the build after 0.14 (Nathan 23 Dec 14:26, "Build as drawn": Fm Skin/screens/competitions/tables-v1): Competition > Stages, any league's
+// For the build after 0.14 (owner 23 Dec 14:26, "Build as drawn": Fm Skin/screens/competitions/tables-v1): Competition > Stages, any league's
 // or cup's. CompTablePlan says what goes where, ClubView draws it. Here: what is asked of FM, and when.
 //
 //  * FM's own page stays. Its tile with the table (#StagesBlock) is made as wide as drawn, the tiles beside it are put out of sight, and the

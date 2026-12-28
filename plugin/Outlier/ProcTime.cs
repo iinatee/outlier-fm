@@ -13,7 +13,7 @@ namespace Outlier;
 // instance comes back on the next Continue (FM keeps it alive) or is built fresh. Polls every 50 ms only while a
 // card is open; finding it costs a check of FM's opened panels (Fade hook) plus a shallow look every 0.5 s.
 //
-// A1214-L22 attempt 2 (Nathan 23:03 "Smoothen continue transitioning properly too"; spec agreed with Look 23:05):
+// A1214-L22 attempt 2 (owner 23:03 "Smoothen continue transitioning properly too"; spec agreed with Look 23:05):
 // a. in: the card fades 0 -> 1 over 0.18 s, eased out, paced by the clock (a stalled frame jumps the fade forward,
 //    so it can never hang faint); shown at once on a frame over 50 ms;
 // b. tiles: a tile's content that arrives before the card's fade is halfway (90 ms) waits until then, then fades
@@ -24,7 +24,7 @@ namespace Outlier;
 //    procfade line says so;
 // d. one "procfade:" line per Continue: in start/end ms, tiles faded, the out path, the longest frame meanwhile.
 //
-// A1214-L22 attempt 3 (Nathan 23:56 "The continue problem is the tables on the continue screen loading; they need to
+// A1214-L22 attempt 3 (owner 23:56 "The continue problem is the tables on the continue screen loading; they need to
 // be quicker & smoother"; Look's spec, agreed 00:12):
 // a. every FM streamed table or list on the card has its rows held back (opacity 0; its header and the tile stay)
 //    from first sight until its rows have their text: every row with text on two frames in a row, or the same number
@@ -93,7 +93,7 @@ internal static class ProcTime
         return null;
     }
 
-    // 0.7.76 (Nathan 18 Dec: "The analysis didn't load yesterday; regardless of how much time the game was loaded
+    // 0.7.76 (owner 18 Dec: "The analysis didn't load yesterday; regardless of how much time the game was loaded
     // for"; "The graphs literally wouldn't load"). FM nests its card: a plain VisualElement named ProcessingCard,
     // which FM keeps attached and shown between Continues, holds the SI.Bindable.Panel ProcessingCard, which FM shows
     // and hides on each Continue (PanelAnimator Show/Hide; display none once hidden). Every log since 14 Dec (B27,
@@ -101,7 +101,7 @@ internal static class ProcTime
     // ... VisualElement seen via scan"), full size ("first layout 2258x945 at 49 ms") while the tiles in it had no
     // layout until FM's next Show ("laid 4777"). Tracking the outer element, Outlier never saw that Continue end when
     // FM hid the panel inside it ("card #2 closed ... after 223375 ms", when the match took the card down; B75:
-    // 294203 ms), and from FM's next Show (tiles laid out) Calm.Hold ran every frame. So when Nathan pressed Continue
+    // 294203 ms), and from FM's next Show (tiles laid out) Calm.Hold ran every frame. So when the owner pressed Continue
     // before the league read had run (17 Dec: 12 s after loading), it never ran: "league waiting to start" all
     // session, the one-line strip on every hover card, no Squad Data, no profile or comparison pizzas. Now:
     // - the 0.5 s look takes a card only while a tile of it is laid out (CardUp), and then the innermost card element

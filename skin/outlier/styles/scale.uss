@@ -1,5 +1,5 @@
 /* Written by tools/scale_uss.py from plugin/Outlier/Scale.cs: change the colours there, not here.
-   The red-to-green scale of attributes and FM's own words (Nathan 21 Dec 2026), as eight steps by the lowest
+   The red-to-green scale of attributes and FM's own words (owner 21 Dec 2026), as eight steps by the lowest
    attribute value of each, with washes at 16, 26 and 40%. The Data Hub's verdicts, and ratings, are in scale-bands.uss. */
 :root {
   --olr-attr-1: #EC4650;

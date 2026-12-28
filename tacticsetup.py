@@ -1,4 +1,4 @@
-"""Create New Tactic, the three steps before a club has a tactic (Nathan, 25 Dec 2026 14:13, on 0.30.0: "the tactic set up screens are
+"""Create New Tactic, the three steps before a club has a tactic (owner, 25 Dec 2026 14:13, on 0.30.0: "the tactic set up screens are
 poor", "I should be able to load a tactic when none have been built, too"; drawing setup-v1, "Build all as drawn").
 
 One strip over the page: the three steps with what is chosen in each, and every button. Under it what there is to choose from, as cards

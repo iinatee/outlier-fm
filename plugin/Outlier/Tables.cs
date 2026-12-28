@@ -10,16 +10,16 @@ namespace Outlier;
 // 0.7.64: what one of FM's streamed tables (or lists) shows: its rows (the elements in its virtualised list's scroll
 // content) and how many of them have text yet. FM builds a table's rows at once and fills their text over the next
 // frames (each cell's text comes through FM's text styling, SIText.AddStylingRequest), which is the row-by-row fill
-// Nathan saw on the Continue card (B61, 23:56).
+// the owner saw on the Continue card (B61, 23:56).
 // Cost: every call into FM's UI is a native call, so a count is kept within the time its caller gives it (until, a
 // Stopwatch timestamp) and picks up where it stopped on the next call. Each row is looked into once (its first three
 // texts kept, found again only for a row FM has not built yet) and a row with text is not read again, so a table
 // that has filled costs a few reads a call.
-// 0.7.71 (the one-row bug behind Nathan's 21:54 fixture colours, coordinator 22:18: "Nathan already asked for Continue
+// 0.7.71 (the one-row bug behind the owner's 21:54 fixture colours, coordinator 22:18: "the owner already asked for Continue
 // tables that appear whole"): FM's list rows are the children of the list's DropTarget #View (.virtualised-list__view),
 // the scroll content's only child (layout dumps A5-s27-youth-fx, A4-s20-title). 0.7.64-0.7.70 took the scroll
 // content's own children for the rows, so every table was ONE row (#View) whose "first three texts" were the first
-// row's: the Continue card showed a held table as soon as its first row had text, and the rest filled in view (Nathan's
+// row's: the Continue card showed a held table as soon as its first row had text, and the rest filled in view (the owner's
 // B61-B67 logs: "Fixtures 1 rows", "Injuries 1 rows"); "screenfill:" lines said "1 rows" with first = all.
 // Now the rows are #View's children. A row's text is FM's first SIText in it, found with one UI query (FM's own code
 // searches the row; the old walk, a call per element, stays for a row with none), so a 20-row table is counted in a

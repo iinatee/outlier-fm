@@ -7,7 +7,7 @@ namespace Outlier;
 // The rules of the Leagues menu on the recruitment data list (RecruitLeagues.cs draws it, LeagueBook.cs reads it), free of
 // Unity and FM types so Outlier.Tests checks them: which leagues stand under which country and in what order, what the
 // one-click picks take, how the countries share the columns, and how the choice is written down.
-// Nathan 23 Dec 03:22: "Need more/better selection options on this league drop-down"; 03:31: "Build it as drawn".
+// The owner 23 Dec 03:22: "Need more/better selection options on this league drop-down"; 03:31: "Build it as drawn".
 internal static class LeaguePick
 {
     internal const int Most = 20;           // listed at once: about 4,000 players, put in order in 2 to 3 ms

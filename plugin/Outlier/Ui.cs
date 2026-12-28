@@ -3,7 +3,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.7.59 (Nathan 19:56 "the efficiency of the things loading"): cheap "did anything change?" checks, so periodic
+// 0.7.59 (owner 19:56 "the efficiency of the things loading"): cheap "did anything change?" checks, so periodic
 // scans run only when FM has changed the screen. Unity counts every hierarchy change (element added/removed) and
 // every visual change (style, layout, text, transform) per panel.
 // 0.7.81: Unity's inline style setters change nothing (and count nothing) when given the value already set, so a

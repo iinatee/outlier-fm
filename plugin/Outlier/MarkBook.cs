@@ -6,7 +6,7 @@ using System.Text;
 
 namespace Outlier;
 
-// 0.12: what is in the bookmarks of the page list, and in which order (Marks.cs draws it). Nathan, 23 Dec: collapsible
+// 0.12: what is in the bookmarks of the page list, and in which order (Marks.cs draws it). The owner, 23 Dec: collapsible
 // categories, "initially sorted automatically, but able to be customised", and any screen of the game as a bookmark.
 //  * A bookmark of FM's (one of the 32 of its own panel) is known by the number of its page. FM keeps which of them are
 //    chosen; here is only where each one stands. One FM no longer shows keeps its place, so it comes back to it.
@@ -79,7 +79,7 @@ internal sealed class MarkBook
         _ => Club,
     };
 
-    // 0.19.1 (Nathan 23 Dec 22:34: "I don't want bookmarks of screens that are already available on the left hand side."): the page each row of
+    // 0.19.1 (owner 23 Dec 22:34: "I don't want bookmarks of screens that are already available on the left hand side."): the page each row of
     // the list above opens (navigation.py). A bookmark of one of them doesn't show and can't be made; the file keeps it where it stood.
     private static readonly HashSet<uint> Listed_ = new()
     {
@@ -256,7 +256,7 @@ internal sealed class MarkBook
     internal sealed record Taken(List<Arg> Args, string Why, string Said);       // Why "": all it needs is here. Said: for the log
 
     // 0.13: a page is kept with all it needs or not at all. 0.12 kept a club's page without its club, and FM then opened the page of
-    // no club: empty (Nathan, 23 Dec 04:45). What FM can do without is left out where the page has nothing there or it can't be kept.
+    // no club: empty (owner, 23 Dec 04:45). What FM can do without is left out where the page has nothing there or it can't be kept.
     internal static Taken Take(PageTable.Need[] needs, Func<string, Got> on)
     {
         var args = new List<Arg>(); string why = ""; var said = new List<string>();

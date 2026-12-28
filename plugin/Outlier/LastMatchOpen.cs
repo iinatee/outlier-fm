@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Last Match's graphs when opened ("Build it as drawn", Nathan 24 Dec 2026 18:54): heat map, match story, shots (LastMatchCard.cs draws them). FM opens and
+// Last Match's graphs when opened ("Build it as drawn", the owner 24 Dec 2026 18:54): heat map, match story, shots (LastMatchCard.cs draws them). FM opens and
 // closes its own pop-up; what FM has in it is put away and Outlier's page stands in its place. The pop-ups are known by FM's names for them (his 0.23.0 log),
 // and only while Last Match is the page behind. The match's players, shots and scorers are asked for as soon as that page stands, so that they are there at
 // the click; one player's maps with and without the ball while the pop-up is open. The pop-up is held out of sight until ours is made (Fade.Await). What goes

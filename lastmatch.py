@@ -1,4 +1,4 @@
-"""Data Hub > Last Match as Nathan chose it on 23 Dec 2026 at 22:55 ("Build it as drawn", Fm Skin/datahub/last-match-0200/last-match-v2.png):
+"""Data Hub > Last Match as the owner chose it on 23 Dec 2026 at 22:55 ("Build it as drawn", Fm Skin/datahub/last-match-0200/last-match-v2.png):
 the page's head in one line, two wide graphs over four large ones (where we played, where they played, how we passed, where we shot
 from), down to the page's foot, each graph as large as its tile with one sentence under it. FM's
 elements, figures and tooltips stay; the drawing on them is the plugin's (LastMatch.cs), which knows them by the names given here:
@@ -6,7 +6,7 @@ elements, figures and tooltips stay; the drawing on them is the plugin's (LastMa
   olr-lm-lines       one line right under a pitch: the shares by thirds, the key of the passes, of the shots
   olr-lm-foot        the room for the sentence, with FM's own text in it where it has one
   olr-lm-home, -away FM's texts with the two clubs' names, out of sight, for the keys
-Everything is written into the templates (pitch.Inline), which costs the sheets nothing. The same at 16:9 (Nathan, 27 Dec 2026: "Build all as
+Everything is written into the templates (pitch.Inline), which costs the sheets nothing. The same at 16:9 (owner, 27 Dec 2026: "Build all as
 drawn"), each tile a sixth narrower. Imported in patches.py."""
 import copy
 

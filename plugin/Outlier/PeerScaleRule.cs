@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // A pizza of one player's figures, as FM gives them in Key Findings, on Outlier's own scale: the percentile among the players of the
-// position in the player's league (Nathan 22 and 25 Dec 2026). FM's figures are of the league's games, Outlier's of all
+// position in the player's league (owner 22 and 25 Dec 2026). FM's figures are of the league's games, Outlier's of all
 // competitions (0.34: no player was ever found by them), so a pizza on this scale shows ours, those the squad table under it has. They are known by name here: which of the
 // league read's figures (ScoreRule.Raws) each one is, or is made of. Whose pizza it is FM says (FindingMen); else the one of the squad
 // named in its sentence. Never the one whose figures come closest (0.35: a man of a few minutes was taken for a regular). No Unity or FM types here: it is tested.
@@ -89,7 +89,7 @@ internal static class PeerScaleRule
     }
 
     // What stands in the slice of a figure that can't be ranked for this keeper (penalties saved %, with under three faced or under five such keepers in the
-    // league; Nathan 25 Dec 2026: "Replace it, don't just remove"): the first of these the pizza doesn't show yet and that has a rank
+    // league; the owner 25 Dec 2026: "Replace it, don't just remove"): the first of these the pizza doesn't show yet and that has a rank
     private static readonly (string Short, string Name, string Key)[] Spare = { ("xGP/90", "Expected Goals Prevented per 90", "xGP"), ("Pr Passes/90", "Progressive Passes per 90", "Prog"), ("Poss W/90", "Possession Won per 90", "PossW") };
     internal static (string Short, string Name, float Value)? Instead(IReadOnlyList<(string Short, string Name)> shown, float[] own, IReadOnlyList<float[]> peers)
     {

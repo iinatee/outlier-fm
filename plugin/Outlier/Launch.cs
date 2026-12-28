@@ -5,7 +5,7 @@ using System.IO;
 
 namespace Outlier;
 
-// 0.10.9 (Nathan 21 Dec 23:09: "Part of the WTS skin speeds up the game launch - can you open a thread to investigate and
+// 0.10.9 (owner 21 Dec 23:09: "Part of the WTS skin speeds up the game launch - can you open a thread to investigate and
 // implement that"): FM's start-up clips moved on by themselves, and every launch timed.
 //
 // What FM 27.2.1 does (its BootToInit and SplashScreenController): it plays four clips in a row (Start 18.9 s, Licences

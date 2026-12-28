@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Outlier;
 
-// 0.47 (Nathan 27 Dec 2026, 21:46, on 16:9: "Build the screens first"): a page laid out for the width of a 21:9 screen, drawn whole and smaller
+// 0.47 (owner 27 Dec 2026, 21:46, on 16:9: "Build the screens first"): a page laid out for the width of a 21:9 screen, drawn whole and smaller
 // where FM's page is narrower. FM keeps 945 units of height, so a 16:9 screen is 1,680 units wide; the pages need 1,850 to 2,100.
 // Where a page has the room it asks for, nothing here does anything: at 21:9 every page is what it was (tests: PageScaleTests.cs).
 //

@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Squad > Loans (Nathan 13 Dec 22:50: "Loans doesn't serve a purpose - rework it with a data focus using
+// Squad > Loans (owner 13 Dec 22:50: "Loans doesn't serve a purpose - rework it with a data focus using
 // outlier"). The question it answers: which loans are working?
 //
 // Every loanee is read from FM's own loan report (LoanReport.*: agreed and actual playing time,
@@ -330,7 +330,7 @@ internal static class Loans
         var box = Slots.Box(slot);
         Tip.Font(_table ?? slot, box);
 
-        // 23:27 (Nathan 23:12 "still some empty space"): the strip used only the left ~55% of the box.
+        // 23:27 (owner 23:12 "still some empty space"): the strip used only the left ~55% of the box.
         // Now three columns share the full width: status counts over a status-share bar | the squad's loan
         // output | who needs attention, as wrapping tags.
         var row = Row(box);

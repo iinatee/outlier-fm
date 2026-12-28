@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Outlier;
 
 // A player's ability in the tactic, from the abilities in their two roles (TacticStars). FM's own figure is the average of the two, worked
-// out from finer figures than the stars it shows: every pair in Nathan's pictures of 22 to 25 Dec 2026 and the eleven of 0.33's log
+// out from finer figures than the stars it shows: every pair in the owner's pictures of 22 to 25 Dec 2026 and the eleven of 0.33's log
 // (25 Dec 18:30) agrees with the roles rounded down to the half star and their average to the nearest. So where the two shown lie an odd
 // number of halves apart the average is certain, and where not FM's is that or half a star more (4 of 11 were): Recall has those it gave.
 // FM counts in half stars, 11 to 20 beside the first team and 1 to 10 beside the youth team (DealRule.Stars). No game types: tested in

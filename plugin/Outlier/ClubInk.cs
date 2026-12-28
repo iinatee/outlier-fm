@@ -2,7 +2,7 @@ using System;
 
 namespace Outlier;
 
-// 0.9.4 (Nathan 21 Dec 21:09: "Can the highlighted dot reflect the team's colours - Roda should be yellow, Liverpool would
+// 0.9.4 (owner 21 Dec 21:09: "Can the highlighted dot reflect the team's colours - Roda should be yellow, Liverpool would
 // be red, etc."): which of a club's colours marks it on Outlier's graphs, and the two shades drawn. Plain numbers, no
 // Unity or FM types (tests: plugin/Outlier.Tests/ClubInkTests.cs); ClubTint asks FM for the colours.
 internal static class ClubInk

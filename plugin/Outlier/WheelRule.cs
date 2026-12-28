@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// The scroll wheel over a drop-down field of numbers (Nathan 22 Dec 2026 18:51: "Can % and year fields be adjustable by scroll
+// The scroll wheel over a drop-down field of numbers (owner 22 Dec 2026 18:51: "Can % and year fields be adjustable by scroll
 // wheel, similar to how wage and other fees are?"), without the game: which fields it works on and where a notch leads.
 // TalksWheel.cs does the rest.
 internal static class WheelRule

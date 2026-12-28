@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 
 namespace Outlier;
 
-// Opposition Instructions during a match (Nathan 23 Dec 2026 23:09 "Build all as drawn": Fm Skin/screens/matchday-overhaul/v2, drawing 6). What the
+// Opposition Instructions during a match (owner 23 Dec 2026 23:09 "Build all as drawn": Fm Skin/screens/matchday-overhaul/v2, drawing 6). What the
 // page says: MatchOppoPlan puts it in its places, MatchOppo asks FM and presses. No Unity or FM types here (tests: MatchOppoTests.cs; pictures:
 // tools/club-preview/MatchOpposition.cs).
 

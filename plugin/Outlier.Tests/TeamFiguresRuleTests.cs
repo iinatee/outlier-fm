@@ -64,7 +64,7 @@ public class TeamFiguresRuleTests
         Assert.Equal(67, TeamFiguresRule.Slice(new Spoke { Value = 2, Low = 0, High = 3 }));
     }
 
-    // Nathan 23 Dec 14:32: "Odd sliced pizza - add a statistic lol."
+    // The owner 23 Dec 14:32: "Odd sliced pizza - add a statistic lol."
     [Fact]
     public void ThePizzaHasAnEvenNumberOfSlices()
     {

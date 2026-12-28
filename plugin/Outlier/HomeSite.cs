@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// For 0.18 (Nathan 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38 "I like all of them; can we have a few
+// For 0.18 (owner 23 Dec 18:29, on 0.17: "The home screen shouldn't feel so lifeless"; 18:38 "I like all of them; can we have a few
 // customisable options"): Portal > Overview in the Outlier layout picked in Preferences
 // (Layouts). HomePlan says what goes where, ClubView draws it; here is what FM is asked and when, and FM's page under it.
 //
@@ -327,7 +327,7 @@ internal static partial class HomeSite
         foreach (string name in new[] { "standard-news-link", "tdd-news-link" }) Change(left.Q(name, (string)null), s => { s.visibility = Visibility.Hidden; s.marginBottom = 8 + HomePlan.NewsDown; }, s => { s.visibility = StyleKeyword.Null; s.marginBottom = StyleKeyword.Null; });
         if (_design != HomePlan.FrontPage)
         {
-            // the story's first words, cut through at the picture's lower edge (Nathan's picture of 0.18.0): the headline says it
+            // the story's first words, cut through at the picture's lower edge (the owner's picture of 0.18.0): the headline says it
             foreach (string name in new[] { "standard-news", "tdd-news" }) Change(left.Q(name, (string)null)?.Q("newsBodyText", (string)null), s => s.display = DisplayStyle.None, s => s.display = StyleKeyword.Null);
             // the picture as high as three stories under it leave room for
             float high = HomePlan.Picture(HomePlan.Cells(_design, _w, _h).News.H * _k);
@@ -368,7 +368,7 @@ internal static partial class HomeSite
     }
 
     // FM greys the headline of a message once it is read, and its labels are all nearly white. Here each label of a new one has its own colour, FM's for that kind.
-    // A read one is as on the Messages page, headline and label (Nathan 26 Dec 2026, on 0.39.1: "read messages need to have the same hue under home as they do in
+    // A read one is as on the Messages page, headline and label (owner 26 Dec 2026, on 0.39.1: "read messages need to have the same hue under home as they do in
     // messages"; until then its headline was nearly white here). Rows are used again for others as the list moves.
     private static readonly Dictionary<IntPtr, (VisualElement E, string Class)> Inked = new();
     private static readonly (string Class, uint Ink)[] Tags =

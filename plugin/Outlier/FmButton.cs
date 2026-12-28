@@ -21,7 +21,7 @@ namespace Outlier;
 // It is given its player, club or team by name, as FM's pages give theirs. Where FM makes no button, or one that can't be pressed, ours
 // is dimmed, and comes to life if FM's does.
 //
-// 0.13: ours is there with the rest of the page (it came up to 0.7 s later, once FM's was bound: Nathan 23 Dec 04:50 "Deals is also really
+// 0.13: ours is there with the rest of the page (it came up to 0.7 s later, once FM's was bound: The owner 23 Dec 04:50 "Deals is also really
 // slow to load"), as able as FM last said, and changes only where FM turns out to say otherwise. And the answers to a transfer offer
 // (FmAct.Cell): FM has no action by number for those, but a cell of its Transfer Activity table for each, with one button in it that sends
 // the answer to the offer. Such a cell has templates in it, which only FM's own way of making one finds (VisualTreeAssetExtensions.

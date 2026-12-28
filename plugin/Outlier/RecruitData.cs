@@ -13,7 +13,7 @@ using Column = Outlier.RecruitPlan.Column;
 
 namespace Outlier;
 
-// Recruitment > Player Database, Data (Nathan 22 Dec 2026: yes to an Outlier version of a recruitment data list, drawn first,
+// Recruitment > Player Database, Data (owner 22 Dec 2026: yes to an Outlier version of a recruitment data list, drawn first,
 // then "Build it as drawn"): every player of the ticked leagues with 300 minutes, with a data score and the per-90 figures of
 // their position, coloured by their percentile among the position's players in their own league. Beside the list the player
 // clicked: pizza, best and weakest, players alike, and a comparison with another.

@@ -1,6 +1,6 @@
-"""Nathan's ctrl27-ultrawide layout patches (patch_bundles.py), carried into Outlier.
+"""The owner's ctrl27-ultrawide layout patches (patch_bundles.py), carried into Outlier.
 
-Reused from Nathan's own add-on (github.com/iinatee/ctrl27-ultrawide), with its class names moved from ctrl- to olr-. Nothing
+Reused from the owner's own add-on (github.com/iinatee/ctrl27-ultrawide), with its class names moved from ctrl- to olr-. Nothing
 here comes from CTRL 27. Outlier's patches.py runs these steps on the bundle it has open (load/save are pointed at it),
 so this file is not run on its own. Steps written for CTRL 27's own templates (its hover card and form card) find nothing
 on FM's files and say SKIP.
@@ -961,7 +961,7 @@ def ui_trees():
         else: print('SKIP: scatter tile layout', len(title), len(chart))
     # Flat zone maps (ZoneMapTile_4x4: Defensive Actions and the other zone maps). FM sizes the pitch area inline (176 tall,
     # no shrink, stretched, 8 below), which no stylesheet rule can change, so the values move to ultrawide.uss
-    # (olr-zone-area). There, when the plugin hides the competition line (Nathan 15 Dec 20:08: "the graph extended to fill
+    # (olr-zone-area). There, when the plugin hides the competition line (owner 15 Dec 20:08: "the graph extended to fill
     # the additional space"), the area and FM's picture take its room and plugin 0.7.70 spreads FM's zones over the picture.
     # Checked first: the area is the picture's grandparent and its inline rule is FM's four values, used by it alone.
     if 'ZoneMapTile_4x4' in objs:
@@ -1032,7 +1032,7 @@ def ui_trees():
     # Team and Player Analytics: FM works out how many tiles fit on a row as the width over 312, the tile alone, but each tile
     # also takes a gap of 15.75 beside it (its right margin), so at some widths the last tile of every row hangs off the right
     # edge (on a 3440 screen, 7 to a row where 6.7 fit). StretchElements does not widen the tiles (the row's list keeps the
-    # tiles' own width; measured in Nathan's 15 Dec 18:49 shots), so with 332 a 3440 row of 6 ended 184 screen px short of
+    # tiles' own width; measured in the owner's 15 Dec 18:49 shots), so with 332 a 3440 row of 6 ended 184 screen px short of
     # the scroll bar. The page is about 2,193 wide there (3,342 px at 1.524 px per unit): 348 keeps 6 a row and 6 x (348 +
     # 15.75) = 2,182.5 fits with about 10 to spare (350 would leave 1.5 short with the last margin; Data's 15 Dec 19:04 note).
     # Beside the main page list (navigation.py) the rows are 1,994 wide (the page's 2,061 less 35 of the grid's edges, 24 of the
@@ -1041,7 +1041,7 @@ def ui_trees():
     DH_TILE = 378.0
     # The grid is tagged olr-dh-rows: its rows are as tall as their tallest tile (content-driven, unlike the Set Piece page's
     # fixed grid), so a chart that only grows into free space gets none there. ultrawide.uss sizes hidden-caption scatter
-    # charts in these rows by this tag (Nathan's 21:12 log: Player Analytics charts stayed 110 with the line hidden).
+    # charts in these rows by this tag (the owner's 21:12 log: Player Analytics charts stayed 110 with the line hidden).
     for blk in ('TeamAnalyticsBlock_20x8', 'PlayerAnalyticsBlock_20x8'):
         if blk not in objs: print('SKIP: no', blk); continue
         t = Tree(objs[blk]); n = 0

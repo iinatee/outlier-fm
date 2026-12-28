@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.19.1. Nathan on 0.19: "The menu keeps flashing when playing the match." Nothing in that session's log says what came and went, and
+// 0.19.1. The owner on 0.19: "The menu keeps flashing when playing the match." Nothing in that session's log says what came and went, and
 // Outlier's own work was 0.04 ms a frame. So, during a match: which of the page's and the bars' parts FM hides, greys out or fills again,
 // and when. It only looks, at eight things a frame, and writes at most Lines lines a match and one count when the match ends.
 internal static class MatchWatch

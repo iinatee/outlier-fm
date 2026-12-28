@@ -33,7 +33,7 @@ public class PrefPlanTests : IDisposable
     }
     private static IEnumerable<Bx> All(Bx b) => (b.Kids ?? new()).SelectMany(k => All(k).Prepend(k));
 
-    // FM's window at 21:9 and 16:9 (1320 x 651 on Nathan's), larger, and the least it is drawn in
+    // FM's window at 21:9 and 16:9 (1320 x 651 on the owner's), larger, and the least it is drawn in
     [Theory]
     [InlineData(1320, 651)] [InlineData(1120, 540)] [InlineData(1800, 760)] [InlineData(960, 470)] [InlineData(700, 336)]
     public void Everything_is_inside_and_no_line_is_cut(float w, float h)
@@ -69,7 +69,7 @@ public class PrefPlanTests : IDisposable
         Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
-    // Nathan 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
+    // The owner 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
     [Fact]
     public void Colours_are_with_the_colours_and_display_with_display()
     {
@@ -80,7 +80,7 @@ public class PrefPlanTests : IDisposable
         Assert.DoesNotContain("numbers", Display.Fields);
     }
 
-    // Nathan 26 Dec 2026 16:14, on the settings during a match: "The FPS setting is another one"
+    // The owner 26 Dec 2026 16:14, on the settings during a match: "The FPS setting is another one"
     [Fact]
     public void The_settings_during_a_match_offer_the_same_frame_rates_as_the_tab()
     {
@@ -99,7 +99,7 @@ public class PrefPlanTests : IDisposable
         finally { Display.MatchRate.Choose(was); }
     }
 
-    // Nathan 25 Dec 2026 22:53, drawing A: what a setting does stands at the foot, for the one under the mouse
+    // The owner 25 Dec 2026 22:53, drawing A: what a setting does stands at the foot, for the one under the mouse
     [Theory] [InlineData(1320, 651)] [InlineData(960, 470)]
     public void Whatever_can_be_clicked_is_explained_at_the_foot(float w, float h)
     {
@@ -121,7 +121,7 @@ public class PrefPlanTests : IDisposable
         Assert.Contains(PrefPlan.FootOf(one).Kids, k => k.Text == "Top bar");
     }
 
-    // Nathan 26 Dec 2026, on 0.37.0: "slightly more apparent which setting is being selected"
+    // The owner 26 Dec 2026, on 0.37.0: "slightly more apparent which setting is being selected"
     [Fact]
     public void The_row_under_the_mouse_is_lit_and_no_other()
     {

@@ -97,7 +97,7 @@ public class ScoreRuleTests
         }
     }
 
-    // Nathan, 23 Dec: keepers "disproportionately high", nobody outfield above 70. A score means the same in every position.
+    // The owner, 23 Dec: keepers "disproportionately high", nobody outfield above 70. A score means the same in every position.
     [Fact]
     public void Keepers_and_outfield_players_are_on_one_scale()
     {

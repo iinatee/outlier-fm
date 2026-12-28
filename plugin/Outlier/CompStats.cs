@@ -374,7 +374,7 @@ internal static class CompStats
     // ---- which figures FM has -----------------------------------------------------------------------------------------------------------------------------------------------------
     //
     // FM lists its figures of a competition by number, a group at a time, and says each one's name. Once a session, for the log only: what further
-    // columns and lists the page can have (Nathan 23 Dec 19:49: "Do we not want more stats?"). 0.17 stopped at the first answer and had none.
+    // columns and lists the page can have (owner 23 Dec 19:49: "Do we not want more stats?"). 0.17 stopped at the first answer and had none.
     private sealed class Book { public ClubAsk A = new(Part); public string Side = ""; public float From, StillAt; public int Was = -1; public readonly HashSet<int> Types = new(); public readonly SortedDictionary<int, string> Names = new(); public readonly List<string> Groups = new(); }
     private static readonly List<Book> Books = new();
     private static bool _listed;

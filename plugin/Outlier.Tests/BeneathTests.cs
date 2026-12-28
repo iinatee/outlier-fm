@@ -1,7 +1,7 @@
 using Outlier;
 using Xunit;
 
-// Nathan 23 Dec 2026, on 0.13: "the tactic screen flashes up" from one of FM's pages to the next
+// The owner 23 Dec 2026, on 0.13: "the tactic screen flashes up" from one of FM's pages to the next
 public class BeneathTests
 {
     private static BeneathRule After(bool over, float now)

@@ -1,6 +1,6 @@
 namespace Outlier;
 
-// How the names beside one of FM's pizzas stand: beside their figure, or under it. Nathan 26 Dec 2026, on 0.39.1, with one pizza in both forms: "This bug is
+// How the names beside one of FM's pizzas stand: beside their figure, or under it. The owner 26 Dec 2026, on 0.39.1, with one pizza in both forms: "This bug is
 // back?" (25 Dec: "Why do these graphs change?"). FM puts every label back in a row whenever it draws the pizza, and Outlier put the long ones under their
 // figure up to half a second later, each by itself. So one form for the whole pizza, known from its room before anything is measured, and given in the same call
 // in which FM places the labels (Charts.Hold). It only changes when the pizza's own size does.

@@ -16,7 +16,7 @@
     translate: -50% -50%;
 }
 
-/* The sharp layer: grid, points and outlier at full 3440 x 1440 in eight tiles (13 Dec 20:05 Nathan: the single
+/* The sharp layer: grid, points and outlier at full 3440 x 1440 in eight tiles (13 Dec 20:05 the owner: the single
    1024 px picture looked blurry). The root keeps only the soft wash (assets/olr-backdrop.png). */
 .olr-art {
     position: absolute;

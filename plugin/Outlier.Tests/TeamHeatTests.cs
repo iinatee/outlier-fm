@@ -40,7 +40,7 @@ public class TeamHeatTests
         Assert.True(s[(int)(.5f * 65) * 100 + 6] == 0f && s[(int)(.9f * 65) * 100 + 70] > .5f);
     }
 
-    // Nathan 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."
+    // The owner 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

@@ -1,7 +1,7 @@
 """Outlier backdrop for the loading screens and the start-up warning: deep slate, a faint data grid, a scatter of slate
 points and one magenta point that stands apart (the outlier).
 
-Two layers (Nathan 13 Dec 20:05: the single 1024 px picture looked blurry stretched to 3440 x 1440):
+Two layers (owner 13 Dec 20:05: the single 1024 px picture looked blurry stretched to 3440 x 1440):
 - assets/olr-backdrop.png: only the soft light on the slate (a smooth wash, so its low resolution doesn't show).
 - assets/olr-art-RC.png (R 0-1, C 0-3): the grid, points and outlier at full 3440 x 1440, cut into eight 860 x 720 tiles
   so each stays inside the perf budget (images at most 1024 px). Transparent apart from the marks, so they stay small.
@@ -87,7 +87,7 @@ for rr in range(ROWS):
     for cc in range(COLS):
         img.crop((cc * tw, rr * th, (cc + 1) * tw, (rr + 1) * th)).save(os.path.join(out, f'olr-art-{rr}{cc}.png'), optimize=True)
 
-# ---- the in-game backdrop (Nathan 13 Dec 21:08: plain slate looks lifeless, the club's yellow pattern is too much;
+# ---- the in-game backdrop (owner 13 Dec 21:08: plain slate looks lifeless, the club's yellow pattern is too much;
 # 21:09: keep the club colour as an accent, not overwhelming). Drawn by every screen frame (#Card-frame) over FM's own
 # club picture: a slate wash whose alpha rises from 0.30 at the top to opaque by 60% height, so the club's colours glow
 # faintly along the top and fade out (opaque since 21:50, see below), and a fine data grid (every 4th line stronger) that fades towards the bottom.
@@ -95,10 +95,10 @@ gh, gw = 215, 512
 yy, xx = np.mgrid[0:gh, 0:gw].astype(np.float32); u, v = xx / gw, yy / gh
 lift = np.array([27, 36, 48], np.float32)
 g = np.exp(-(((u - 0.5) / 0.55) ** 2 + ((v + 0.05) / 0.75) ** 2))
-# 21:50 Nathan: "Why are some screens completely dark and some screens yellow - pick one or the other": the club picture
+# 21:50 the owner: "Why are some screens completely dark and some screens yellow - pick one or the other": the club picture
 # behind differs per screen (club pattern on club screens, dark on competition screens), so the see-through top made
 # screens inconsistent. The wash is opaque everywhere (its plain colour is); the club colour stays in the header stripe and crests.
-# In full steps: Club fade tints it in a much brighter colour, and 26 steps of it were spots (Nathan 26 Dec 2026, on 0.36: "More fade, less pixels")
+# In full steps: Club fade tints it in a much brighter colour, and 26 steps of it were spots (owner 26 Dec 2026, on 0.36: "More fade, less pixels")
 if WASHES: light(g, 2, 255.0).save(os.path.join(out, 'olr-bd-wash.png'), optimize=True)
 grid = Image.new('RGBA', (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(grid)
 cell = 48

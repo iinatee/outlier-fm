@@ -18,7 +18,7 @@ public class RatingsTests : IDisposable
         return Enumerable.Range(0, n).Select(_ => ((float)(6.95 + 0.28 * (rnd.NextDouble() + rnd.NextDouble() + rnd.NextDouble() - 1.5) * 1.6), 900f)).ToList();
     }
 
-    // Nathan 21 Dec 22:59: "coloured the same as their percentile ranking when compared to other players in the league"
+    // The owner 21 Dec 22:59: "coloured the same as their percentile ranking when compared to other players in the league"
     [Fact]
     public void A_rating_has_the_colour_of_its_percentile()
     {
@@ -46,7 +46,7 @@ public class RatingsTests : IDisposable
         Assert.Null(Ratings.Pct(0f)); Assert.Null(Ratings.Pct(float.NaN)); Assert.Null(Ratings.Pct(float.NegativeInfinity)); Assert.Null(Ratings.Pct(71f));
     }
 
-    // Nathan 21 Dec 23:56, on 0.10.12: "Rating colours gone" (grey until the league was read) and "Why is average rating
+    // The owner 21 Dec 23:56, on 0.10.12: "Rating colours gone" (grey until the league was read) and "Why is average rating
     // orange. Some of those are decent performances" (matches had FM's bands): every figure has its percentile's step
     [Fact]
     public void A_match_and_an_average_of_one_figure_have_one_step()

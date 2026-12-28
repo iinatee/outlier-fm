@@ -9,7 +9,7 @@ public class LeaguePickTests
     private static Entry E(string name, string nation, double rep, int place = 0, string continent = "Europe", bool ours = false, int at = 0) =>
         new() { Name = name, Nation = nation, Rep = rep, Place = place, Continent = continent, Ours = ours, At = at };
 
-    // Nathan's save as far as his screenshot tells: the leagues of the drawing
+    // The owner's save as far as his screenshot tells: the leagues of the drawing
     private static List<Entry> Save(bool rep = true, bool place = true)
     {
         var l = new List<Entry>

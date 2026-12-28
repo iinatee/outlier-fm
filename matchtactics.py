@@ -1,4 +1,4 @@
-"""Tactics during a match, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 11; Nathan, 23 Dec 2026 19:10: "Build all as drawn").
+"""Tactics during a match, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 11; the owner, 23 Dec 2026 19:10: "Build all as drawn").
 
 The Player column of the Team Shape table was half empty: this match goes there. The view FM shows in a match ("Selection Info") becomes
 Match view: fitness, rating, passes, distance, goals, assists, what stands out, mood, form and season. FM has columns for few of these,
@@ -267,7 +267,7 @@ def _mark(ctx, name):
         # his rating stands clear of FM's button for his instructions, which is 4 wider than the face on that side
         p.put(card, position='absolute', right=Share(50.0), top=15.0, margin_right=FACE / 2 + 1)
         p.rated(MATE + '.MatchRating', '[%fraction#1-1.1]', 16, face, dict(position='absolute', left=Share(50.0), top=11.0, margin_left=FACE / 2 + 5), width=34.0, height=20.0, text_align='middle-center',
-                background_color=GROUND, **_edge(1.0, RING), **_round(10.0))      # framed: loose on the grass it was hard to read (Nathan 24 Dec 18:44)
+                background_color=GROUND, **_edge(1.0, RING), **_round(10.0))      # framed: loose on the grass it was hard to read (owner 24 Dec 18:44)
     if not t.named('Stars'): p.save(); return
     stars = _only(t.named('Stars'), 'stars'); rows = _parent(t, stars); instead(stars, 'OlrStarsOf')
     foot = _only((r for r in t.with_class('tactics-visualiser-player-bottom') if _parent(t, r) in (rows, _parent(t, rows))), 'name bar'); under = _parent(t, foot)
@@ -334,7 +334,7 @@ def bar(ctx):
     _set(t, switch, name='OlrWaits')                   # MatchTool looks for it before anything waits; a name comes with its flag: without it it is none in the game
     line = b.box(waits[1], 'row-direction-normal', name='OlrWaitLine'); ink.put(line, align_items='center', margin_right=17.0)
     text = b.words(line, 'Changes waiting', 'body-lg-strong', 'global-text-primary'); _set(t, text, name='OlrWaitText'); ink.put(text, font_size=14.0, white_space='nowrap', **_gap())
-    # the bar's left end stood empty until something waited (Nathan 25 Dec 2026: "They could each use the extra space at the bottom")
+    # the bar's left end stood empty until something waited (owner 25 Dec 2026: "They could each use the extra space at the bottom")
     ink.put(b.words(waits[0], 'No changes waiting', *QUIET), font_size=14.0, white_space='nowrap', **_gap())
     ink.put(said, flex_shrink=1, min_width=0.0)        # the commentary leaves FM's buttons their room
     ink.save(); t.save(); return True

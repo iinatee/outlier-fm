@@ -5,7 +5,7 @@ namespace Outlier;
 // After 0.38.1: how the page that is left gives way to the one that is coming (PageStay). Free of Unity and FM types, so Outlier.Tests checks it.
 //
 // It stays as it is until the next page is there whole, and nothing of it is seen any more in that frame: the screen is never empty, there are never two pages at once, and
-// (after 0.42.0, Nathan 27 Dec 2026: "I don't think pages need to dim.") neither is ever less bright than it is. A page FM closes is gone then, and FM may take it in that same
+// (after 0.42.0, the owner 27 Dec 2026: "I don't think pages need to dim.") neither is ever less bright than it is. A page FM closes is gone then, and FM may take it in that same
 // frame, for only then it changes the name and the tabs in the bar. A main screen that stays open under the next page is simply let go of.
 internal sealed class PageStayRule
 {

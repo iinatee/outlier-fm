@@ -117,7 +117,7 @@ internal static class WageMix
         return res;
     }
 
-    // ---- 0.10.13: a group's players (Nathan 21 Dec 23:56 on 0.10.12: "Decent. Let me click each group to see the players +
+    // ---- 0.10.13: a group's players (owner 21 Dec 23:56 on 0.10.12: "Decent. Let me click each group to see the players +
     // contracts") -----------------------------------------------------------------------------------------------------------
 
     internal sealed class Pay

@@ -10,7 +10,7 @@ using DateTime = System.DateTime;
 
 namespace Outlier;
 
-// For 0.18 (Nathan 23 Dec 18:29: "The continue menu is probably due an update and the stuttery load has to be fixed"; 18:38 on the two
+// For 0.18 (owner 23 Dec 18:29: "The continue menu is probably due an update and the stuttery load has to be fixed"; 18:38 on the two
 // drawings: "I like all of them; can we have a few customisable options implemented?"): the Continue pop-up as one panel of Outlier's in
 // place of FM's eight tiles, whole from its first frame. Those filled one by one, 15 to 949 ms after the pop-up showed and as late as 2.3 s
 // (his session of 0.17, Fm Skin/screens/continue/v1/CAUSE.md), since FM asks for all they say only then.

@@ -1,4 +1,4 @@
-"""The instructions screens of Tactics (thread "Make tactics and instructions screens intuitive"; Nathan chose version A of the drawing on
+"""The instructions screens of Tactics (thread "Make tactics and instructions screens intuitive"; the owner chose version A of the drawing on
 23 Dec 2026: "a picture for each instruction", then "this should be a positional selection ... lay it out like a pitch" for GK
 Distribution and "make sure role pills are all the same size"). Imported at the end of patches.py; styles in styles/tactics.uss.
 
@@ -6,7 +6,7 @@ Team Instructions was a page of tiles that show one value each and open a pop-up
 (plugin: TeamFigures.cs) and every instruction with its choices in view, each as large as it needs: one click sets one. In and Out of
 Possession stay two sides of one page. The lines of engagement and defence lie over the page's own pitch.
 Player instructions and roles are one card each with both sides of the game on it. A side has its colour everywhere: teal with the ball
-(olr-in), orange-brown without it (olr-out); where there is one side, blue (theme.uss --olr-side). Nathan on 0.12.0: "needs to be a clearer contrast
+(olr-in), orange-brown without it (olr-out); where there is one side, blue (theme.uss --olr-side). The owner on 0.12.0: "needs to be a clearer contrast
 between in and out of possession"; he chose drawing v8 "as drawn", then "slightly less harsh on the colours".
  * An instruction = a module: its name (opens FM's own pop-up, with the descriptions), FM's picture of the choice that is set, and
    FM's own list of choices (SIRadioGroup, bound as in FM's pop-up), so the names, their order and what is allowed stay FM's.
@@ -92,7 +92,7 @@ def outset(**kw): return {**dict(margin_top=0.0, margin_right=0.0, margin_bottom
 AS_FM = ()
 
 
-# What is as at 21:9 on a screen of 1,680 units too, by the start of its patches' names (Nathan, 27 Dec 2026, "Build all as drawn": the bar over Team Shape and
+# What is as at 21:9 on a screen of 1,680 units too, by the start of its patches' names (owner, 27 Dec 2026, "Build all as drawn": the bar over Team Shape and
 # the players on its pitch). The other pages and the player's card (PLAYER_WIDE is 1,690) are laid out for more and stay FM's there. The buttons of the
 # instructions in a match are at 16:9 too: the lists the plugin reads (matchset.py) are filled with them, and FM's templates there would close the game
 FIT_169 = 'Tactics: ', 'Tactics markers: ', 'Roles: ', 'Instructions in a match: one of '
@@ -644,7 +644,7 @@ def player_module(ctx, template, start, target=False, picture=True):
     first = p.setter(p.root, playerinstructiongroupid=P_RUNS); SETTER[template[0]] = (p.number_of(first), first)
     row = p.box(first, 'OlrHead', ['row-direction-normal'], align_items='center', height=24.0, flex_shrink=0)
     # What the role or the place in the formation settles has a padlock where the others have their picture, so that a look down the
-    # left edge tells which are open (Nathan, 23 Dec: "it should be clearer which instructions can't be selected")
+    # left edge tells which are open (owner, 23 Dec: "it should be clearer which instructions can't be selected")
     src = P + 'ExtraOptions_8x3'; locked = _only(p.tree(src).named('locked-info-visible'), 'lock'); first_ = dict(width=PICTURE, height=24.0, margin_right=4.0, flex_shrink=0, align_items='center', justify_content='center')
     p.box(p.add(row, 'SIVisible', 'OlrLocked', src, locked, (), first_), 'OlrPadlock', ['ui-concepts-padlock-closed_small'])
     if picture:
@@ -793,7 +793,7 @@ CLOSE = bytes((1, 1, 1, 1, 1, 5, 0, 0, 0, 170, 9, 149, 9, 1))       # the messag
 
 
 def ways_out(p, head):
-    """Two buttons at the right of the bar, and no cross (Nathan, 23 Dec: a cross and Done did the same, and he presses the screen behind).
+    """Two buttons at the right of the bar, and no cross (owner, 23 Dec: a cross and Done did the same, and he presses the screen behind).
     Done keeps what was chosen, as the screen behind does: FM's own message for "close this card". Cancel puts everything back first:
     CardCancel.cs does that, and shows the button, so that without the plugin there is no button that does nothing."""
     size = dict(width=96.0, height=30.0, flex_shrink=0, align_items='center', justify_content='center')
@@ -874,7 +874,7 @@ STAYS_LIT = 'olr-stays-lit'              # tactics.uss: FM's button with no grou
 
 @wide('Tactics: Set For and the next match stand in boxes like Advice, Undo and Quick Pick')
 def header_boxes(ctx):
-    """Nathan on 0.38: "Cleanly box these off." Set For with its two choices is one box, the next match another. The match's box is
+    """The owner on 0.38: "Cleanly box these off." Set For with its two choices is one box, the next match another. The match's box is
     in the cell itself, inside what hides it when there is no match, so no empty box is left. The buttons keep FM's own."""
     p = Parts(ctx, 'TacticalPlannerHeader', start=1791026000); t = p.t; put = p.style.put
     row = _only(t.named('buttons-segmented-button-row-regular-default'), 'choices')
@@ -1373,7 +1373,7 @@ KEY_ROW, KEY_ROWS = 24.0, 8                  # FM's list of key attributes: the 
 def role_details(ctx):
     """The name first. Under it what the role does: the map at the left (FM's moving pitch at half its size, which RoleMap.cs draws over),
     and beside it the key attributes, as high as the map. Then the description, whole, and the instructions the role sets. How well the
-    player does it, and FM's words for what it does, are in the list beside this, at every role: not twice (Nathan, 23 Dec 18:34,
+    player does it, and FM's words for what it does, are in the list beside this, at every role: not twice (owner, 23 Dec 18:34,
     drawing v11). FM had all that in boxes in boxes, beside a pitch of 306 by 474."""
     p = Parts(ctx, ROLE[0], start=1791043000); t = p.t; one = lambda n: _only(t.named(n), n); of = lambda r: t.refs[r]['data']['m_Parent']['rid']
     p.style.put(one('details_container'), min_width=0.0, **BARE_BOX)

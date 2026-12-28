@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The settings behind the cog during a match (Nathan 26 Dec 2026, on 0.37: "They also don't let you change all of the mid-match settings, which they
+// The settings behind the cog during a match (owner 26 Dec 2026, on 0.37: "They also don't let you change all of the mid-match settings, which they
 // should. It also brings back the background darkening?", "The FPS setting is another one"). matchprefs.py sets FM's window out: the groups of Preferences
 // in four columns, and no shade over the match. Here is what only the plugin can do:
 //   - Outlier's own frame rate for matches in the row after Graphics Quality, in place of FM's, which has no effect while ours is on (FrameRate.cs),

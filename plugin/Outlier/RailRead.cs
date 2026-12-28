@@ -12,7 +12,7 @@ namespace Outlier;
 //  * What changes while you are at it (tasks, answers you owe, the tactic, the shortlist) stays asked for, so FM keeps it as it is.
 //  * The rest FM works out for the asking (where you stand in each competition, the season's forecast): let go once it is in, and
 //    asked again after a Continue, or when it is two minutes old and you have moved on to another page.
-//  * 0.19 (Nathan 23 Dec 19:49: "Sidebar is slow to update."): what is new shows as soon as nothing more has come for Still. Until then it
+//  * 0.19 (owner 23 Dec 19:49: "Sidebar is slow to update."): what is new shows as soon as nothing more has come for Still. Until then it
 //    waited 4 s and 4 s more for the few answers FM never gives (no such rule, no more competitions, no unread message).
 // How FM names them, and what each needs beside it: tools/fm-names. Read only.
 internal static class RailRead
