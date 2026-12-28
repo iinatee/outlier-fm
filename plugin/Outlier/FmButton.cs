@@ -47,6 +47,8 @@ internal sealed class FmButton
     internal static void NewSave() => Said.Clear();
     private readonly string _key;
     private readonly bool _twice;                           // asked for twice: our "Confirm" comes before FM hears of it
+    private readonly bool _answers;                         // it sends an answer: never two for one double click
+    private bool Unsure => _act.Unsure?.Invoke() ?? _act.Cell != "" && RecruitOffers.Unsure;
     private bool _confirm;                                  // it says "Confirm" now
     private Label _words;
 
@@ -60,9 +62,10 @@ internal sealed class FmButton
         _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
-        _twice = act.Cell is RecruitDraw.Cell.Accept or RecruitDraw.Cell.End && Settings.On("ConfirmAnswers");
+        _twice = (act.Twice || act.Cell is RecruitDraw.Cell.Accept or RecruitDraw.Cell.End) && Settings.On("ConfirmAnswers");
+        _answers = act.Cell != "" || act.Twice || act.Pressed != null;
         if (_twice) { _shut = true; _holder.style.visibility = Visibility.Hidden; }
-        if (act.Cell != "") Once();
+        if (_answers) Once();
         box.Add(_holder);
         Draw();
         Able(_act.Can ?? (_key == "" || !Said.TryGetValue(_key, out bool was) || was));
@@ -90,7 +93,7 @@ internal sealed class FmButton
     private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
 
     // Whether a press may reach FM's button
-    private bool Passes(float now) => !RecruitOffers.Lock.Shut(now, RecruitOffers.Unsure) && (!_twice || RecruitOffers.Lock.Confirms(this, now));
+    private bool Passes(float now) => !RecruitOffers.Lock.Shut(now, Unsure) && (!_twice || RecruitOffers.Lock.Confirms(this, now));
 
     // FM's button sends its answer at every release of the mouse. A press is heard here first, on its way down to FM's button, and goes no
     // further where it isn't to reach FM: one that is to be confirmed, and the second of a double click, for all the answers on the page
@@ -105,13 +108,18 @@ internal sealed class FmButton
             try
             {
                 float now = Time.realtimeSinceStartup; var l = RecruitOffers.Lock;
-                if (_twice && !l.Confirms(this, now)) { if (_able == true && !l.Shut(now, RecruitOffers.Unsure)) l.Ask(this, now); }
-                else on = l.Down(now, RecruitOffers.Unsure);
+                if (_twice && !l.Confirms(this, now)) { if (_able == true && !l.Shut(now, Unsure)) l.Ask(this, now); }
+                else on = l.Down(now, Unsure);
             }
             catch (Exception x) { if (_none++ < 4) Note("a press: " + Hover.FirstLine(x.Message)); }
             if (!on) e.StopImmediatePropagation();
         };
-        Action<ClickEvent> click = e => { try { RecruitOffers.Pressed(Time.realtimeSinceStartup, $"{_act.Text} pressed ({_act.Key}{(_able == true ? "" : ", which FM doesn't allow")})"); } catch { } };
+        Action<ClickEvent> click = e => { try
+            {
+                float now = Time.realtimeSinceStartup; string what = $"{_act.Text} pressed ({_act.Key}{(_able == true ? "" : ", which FM doesn't allow")})";
+                if (_act.Pressed is { } told) { RecruitOffers.Lock.Pressed(now); told(what); } else RecruitOffers.Pressed(now, what);
+            }
+            catch { } };
         var d = DelegateSupport.ConvertDelegate<EventCallback<PointerDownEvent>>(down);
         var c = DelegateSupport.ConvertDelegate<EventCallback<ClickEvent>>(click);
         _keep.Add(down); _keep.Add(click); _keep.Add(d); _keep.Add(c);
@@ -147,7 +155,7 @@ internal sealed class FmButton
     internal bool Look(float now)
     {
         if (_holder.panel == null) return false;
-        if (_act.Cell != "" && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
+        if (_answers && _shut == Passes(now)) { _shut = !_shut; _holder.style.visibility = _shut ? Visibility.Hidden : Visibility.Visible; }
         if (_twice && _confirm != RecruitOffers.Lock.Asked(this, now)) Confirm(!_confirm);
         if (now < _next) return false;
         if (_at < 0) _at = now;

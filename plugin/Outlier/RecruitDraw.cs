@@ -19,7 +19,8 @@ internal static class RecruitDraw
     internal static class Do
     {
         internal const uint Offer = 1933656696, Scout = 1467054661, StopScout = 1198281291, Shortlist = 1097488485, OffShortlist = 1500280650, ToClubs = 1164992875,
-            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Plan = 2002351944;
+            Focus = 1215775555, Range = 1750360880, Budgets = 894198379, ScoutBudget = 1332374646, Plan = 2002351944,
+            ChangeContract = 2000111204, WithdrawContract = 1633109825;      // of a contract offered to one of the staff
     }
 
     // FM's own cells of a transfer offer (its Transfer Activity page): each holds one button, with FM's rules on when it can be pressed

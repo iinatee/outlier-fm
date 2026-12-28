@@ -2,6 +2,18 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Staff offers by department, with enough or too many (NOT YET SEEN IN GAME)
+
+The owner, 28 Dec 2026 04:31: "Redesign this page. Staff should be grouped by department and allow you to see if you have enough/too many offers out." Built as drawn (screens/staff-offers/v1). Staff > Staff Recruitment, the offers; 21:9 and 16:9 (`PageScale`). `[Views] StaffOffers = false` gives FM's page.
+
+- Coaching, Recruitment and Medical side by side, FM's own three groups (`Staff...SubGroup.StaffSubGroupJobsData`). Each job has its staff, offers, places and what it comes to if all sign: "2 too many", "1 short", "Enough" or "Full". A mark a place under it. The offers stand under their job, with FM's Change and Withdraw.
+- FM has one number of places for all coaches, so assistant, goalkeeping and fitness coaches count together (`StaffOffersRule.Group`). A job in none of FM's groups gets a row without places or verdict. Someone with an offer whom FM counts among the staff already is counted once. An offer that was turned down or withdrawn takes no place.
+- At the right the chosen offer, and who has that job now with wage and contract. Shown first: one that needs an answer, then one of a job with too many.
+- At the foot other clubs' offers for our staff, with what the job comes to if they leave. Accept acts on the first press, Reject and Withdraw ask twice, and no answer greys out another offer (as in transfer offers).
+- Wages left if all sign: FM's own sum of the offers where it gives one, else theirs added up; nothing where a wage isn't known.
+- The staff pop-up (`StaffCard`) opens from every hover icon here, with club, wage and status in place of the responsibilities.
+- One thing the drawing didn't have: a link to FM's own page.
+
 ## 28 Dec 2026: What the run of 0.47.2 showed: borrowed templates given back, 16:9 words (NOT YET SEEN IN GAME)
 
 From `runs/2026-12-28-0472`. At 21:9 only the first two points and the Team News tooltip change anything.

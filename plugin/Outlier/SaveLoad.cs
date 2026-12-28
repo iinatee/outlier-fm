@@ -33,7 +33,7 @@ internal static class SaveLoad
         ("MatchDay", _ => MatchDay.NewSave()), ("PressPage", _ => PressPage.NewSave()), ("MatchNow", _ => MatchNow.NewSave()), ("MatchShape", _ => MatchShape.NewSave()),
         ("MatchTool", _ => MatchTool.NewSave()), ("MatchGoals", _ => MatchGoals.NewSave()), ("OppShape", _ => OppShape.NewSave()), ("Marks", _ => Marks.NewSave()),
         ("RailRead", _ => RailRead.NewSave()), ("PitchNames", _ => PitchNames.NewSave()), ("InstructionData", _ => InstructionData.NewSave()), ("TeamFigures", _ => TeamFigures.NewSave()),
-        ("TacticSetup", _ => TacticSetup.NewSave()), ("StaffDuties", _ => StaffDuties.NewSave()), ("CardCancel", _ => CardCancel.NewSave()), ("RoleMap", _ => RoleMap.NewSave()),
+        ("TacticSetup", _ => TacticSetup.NewSave()), ("StaffDuties", _ => StaffDuties.NewSave()), ("StaffOffers", _ => StaffOffers.NewSave()), ("CardCancel", _ => CardCancel.NewSave()), ("RoleMap", _ => RoleMap.NewSave()),
         ("PickPlayer", _ => PickPlayer.NewSave()), ("EditSearch", _ => EditSearch.NewSave()), ("SetPieceNames", _ => SetPieceNames.NewSave()), ("PitchPlaces", _ => PitchPlaces.NewSave()),
         ("PitchStill", _ => PitchStill.NewSave()), ("PlayerIcon", _ => PlayerIcon.NewSave()), ("TextFixes", _ => TextFixes.NewSave()), ("FixtureStats", _ => FixtureStats.NewSave()),
         ("FmButton", _ => FmButton.NewSave()), ("Faces", Faces.NewSave),
