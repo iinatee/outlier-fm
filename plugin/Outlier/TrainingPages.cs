@@ -1,0 +1,303 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Il2CppInterop.Runtime;
+using SI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+using static Outlier.KeyFindings;
+
+namespace Outlier;
+
+// 0.49: Training's pages (owner 28 Dec 2026 15:02: "Build all as redrawn"): Overview, Individual Training, Development, Mentoring, Intensity and Coach Assignments, each in the place
+// of one of FM's. TrainingRead reads what they say, the plan files say what goes where, ClubView draws it, ClubStage puts it in FM's page's place, TrainingWrite passes on what is
+// pressed. Here: when, and the mouse. Overview is one of FM's standing screens and isn't announced: it is known by the switch in it that FM turns (Turned), or seen (Poll). The other
+// five are announced. Development is FM's TrainingDevelopmentReport, which FM's own list has no tab for (builder/navigation.py adds it).
+//
+//  * A page opened for the first time fills as FM answers, the calendar first; what was read stays, and is read anew after a Continue and after a press.
+//  * A session is chosen when the mouse is let go on its slot, so that the same press can carry it to another day.
+//  * Where a page doesn't fit, for another team, during a match, or on a fault, FM's own is shown.
+//
+// [Views] Training.
+internal static class TrainingPages
+{
+    private const float Enough = 1.1f, HoldCap = 1.6f, FindCard = 1.5f, Far = 8f;
+
+    private sealed class Slot
+    {
+        public string Key = "", Panel = "", Back = "", Card = "Card-frame"; public Func<TrainFacts, TrainLook, float, float, Bx> Build; public bool Keep;
+        public ClubStage Stage; public VisualElement Page, On, Left; public float At, GoneAt = -1f, Look, DrawnAt; public bool Seen, Shown, Held; public int Built = -1, Spent; public readonly List<object> Kept = new();
+    }
+
+    internal static readonly TrainLook L = new();
+    private static readonly Slot Overview = New("overview", "TrainingScreen", "Back to Training", TrainingPlan.Build, true, "Overview"), Individual = New("individual", "TeamIndividualTrainingTool", "Back to Individual Training", TrainingPeople.Individual),
+        Development = New("development", "TrainingDevelopmentReport", "Back to Development", TrainingPeople.Development), Mentoring = New("mentoring", "MentoringCard", "Back to Mentoring", TrainingGroups.Mentoring),
+        Intensity = New("intensity", "TrainingIntensityCard", "Back to Intensity", TrainingGroups.Intensity), Coaches = New("coaches", "TrainingCoachAssignmentsTool", "Back to Coach Assignments", TrainingGroups.Coaches);
+    private static readonly Slot[] All = { Overview, Individual, Development, Mentoring, Intensity, Coaches };
+    private static Slot New(string key, string panel, string back, Func<TrainFacts, TrainLook, float, float, Bx> build, bool keep = false, string card = "Card-frame")
+    { var s = new Slot { Key = key, Panel = panel, Back = back, Build = build, Keep = keep, Card = card }; s.Stage = new ClubStage("olr-training-" + key, "training", w => Clicked(s, w)) { Home = true }; return s; }
+
+    private static bool _broken; private static int _notes, _pages, _faults, _change;
+    private static void Note(string s) { if (_notes++ < 60) Out.Line("training: " + s); }
+    private static bool Wanted => !_broken && !MatchMode.Live && Settings.On("Training");
+
+    // ---- FM opens a page ------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static VisualElement _root, _menu, _report;
+    internal static bool Opened(VisualElement e) { if (!Wanted || e == null) return false; Root(e); return Named(e) is { } s && Notice(s, e, "announced"); }
+
+    internal static void Turned(VisualElement sw, int index)
+    {
+        if (!Wanted || Overview.Page != null || Overview.Seen || index < 0 || index >= sw.hierarchy.childCount || sw.name != "ShowSimplifiedTrainingScheduleSwitch") return; int up = 0;
+        for (var e = sw.hierarchy.parent; e != null && up < 14; e = e.hierarchy.parent, up++) if (e.name == Overview.Panel) { Root(e); Notice(Overview, e, "filled"); return; }
+    }
+    private static void Root(VisualElement e) { if (_root?.panel != null) return; for (; e != null; e = e.hierarchy.parent) if (e.name == "MainUIDocument-container") { _root = e; _menu = _report = null; return; } }
+    private static Slot Named(VisualElement e) { string n = e.name; if (string.IsNullOrEmpty(n)) return null; foreach (var s in All) if (s.Panel == n) return s; return null; }
+
+    private static bool Notice(Slot s, VisualElement panel, string how)
+    {
+        if (s.Left != null && s.Left.Pointer == panel.Pointer || s.On != null && s.On.Pointer == panel.Pointer) return false; if (s.Page != null && s.Page.Pointer == panel.Pointer) return s.Held;
+        if (s.On != null) Drop(s); s.Page = panel; s.At = Time.realtimeSinceStartup; s.Shown = false; s.Left = null; s.Held = Fade.Hold(panel, () => _broken || s.Shown || s.Page == null && !s.Stage.On, HoldCap, 0.14f);
+        if (_pages < 12) Note($"{s.Key}: FM's page {how}{(s.Held ? "" : ", in view")}"); return s.Held;
+    }
+
+    private static float _pollAt, _movedUntil = -1f;
+    internal static void Moved() => _movedUntil = Time.realtimeSinceStartup + 0.6f;
+    private static void Poll(float now)
+    {
+        if (now < _pollAt && now >= _movedUntil) return; _pollAt = now + 0.1f; if (_tab != "" && (now > _tabUntil || Rail.PressTab(_tab, -1))) _tab = "";
+        if (_root?.panel == null) return; _menu ??= _root.Q("MenuBody", (string)null); _report ??= _root.Q("ReportBody", (string)null);
+        foreach (var body in new[] { _menu, _report }) for (int i = (body?.hierarchy.childCount ?? 0) - 1; i >= 0; i--) { var e = body.hierarchy[i]; if (Named(e) is { } s && s.Page == null && (s.On == null || s.On.Pointer != e.Pointer) && ClubStage.Showing(e)) Notice(s, e, "seen"); }
+    }
+    private static string _tab = ""; private static float _tabUntil;
+
+    private static void Drop(Slot s) { if (s == Overview) Lifted(); s.Stage.Leave(); s.Stage.Home = true; s.On = s.Page = null; s.GoneAt = -1f; s.Seen = s.Shown = false; s.Built = -1; s.Spent = 0; s.Kept.Clear(); }
+    private static void ToFm(Slot s, string why) { var p = s.Page ?? s.On; Drop(s); s.Left = p; Note($"{s.Key}: {why}"); }
+    private static void Fail(Slot s, Exception e)
+    {
+        _broken = ++_faults > ClubStage.MaxFaults; try { if (s != null) ToFm(s, "left to FM"); if (_broken) Off(); else if (s == null) TrainingRead.End(); } catch { }
+        Out.Line($"training: {(_broken ? "off for this session" : "a fault")}: {Hover.FirstLine(e.Message)} {ClubPage.Where(e)}");
+    }
+    private static void Off() { foreach (var s in All) Drop(s); TrainingRead.End(); }
+
+    internal static void NewSave()
+    {
+        try { Off(); } catch { } foreach (var s in All) s.Left = null; _root = _menu = _report = null; TrainingRead.NewSave(); TrainingWrite.NewSave(); TrainingRead.Sel = -1;
+        L.Menu = L.Week = L.Copied = L.Man = L.Said = L.Kinds = ""; L.Month = -1; L.AllAdvice = false; _change++;
+    }
+    internal static void Stale() { TrainingRead.Stale(); TrainingWrite.DayWent(); if (L.Month >= 0) { L.Month = -1; TrainingRead.Sel = -1; } L.Menu = ""; _change++; }
+
+    // ---- each frame --------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    internal static void Tick(float now)
+    {
+        if (_broken) return; Slot at = null;
+        try
+        {
+            if (!Settings.On("Training")) { if (TrainingRead.Busy || All.Any(s => s.On != null)) Off(); return; }
+            if (MatchMode.Live) return; Poll(now); bool open = false; foreach (var s in All) open |= Up(s);
+            if (open) { Wants(now); TrainingRead.Step(now, Idle.ForPage(All.Any(s => Up(s) && !s.Shown) ? 8 : 4)); TrainingWrite.Ready(now); } else Ahead(now);
+            TrainingRead.Watch((Up(Individual) || Up(Development)) && TrainingRead.In("men")); TrainingWrite.Step(now);
+            foreach (var s in All) { at = s; if (s.Page != null) Place(s, now); if (s.Stage.On) Live(s, now); } at = null;
+        }
+        catch (Exception e) { Fail(at, e); }
+    }
+    private static bool Up(Slot s) => s.Page != null || s.Seen && !s.Stage.Away;
+
+    // Before any of them is opened: the calendar and the players, a part at a time in quiet frames
+    private static void Ahead(float now)
+    {
+        if (!TrainingRead.Busy)
+        {
+            if (!ClubOurs.Ready(now, "training") || !League.Ready || Squad.Players.Count == 0) return; var f = TrainingRead.F; TrainingWrite.Ready(now);
+            string next = Wanting("months") ? "months" : f.ThisMonth >= 0 && Wanting("month:" + f.ThisMonth) ? "month:" + f.ThisMonth : Wanting("tactic") ? "tactic" : Wanting("kinds") ? "kinds" : Wanting("men") ? "men" : ""; if (next != "") TrainingRead.Want(next, now);
+        }
+        else if (Idle.Take(now, out long until)) TrainingRead.Step(now, until);
+    }
+    private static bool Wanting(string key) => !TrainingRead.In(key) || TrainingRead.IsOld(key);
+
+    // What the open pages need
+    private static void Wants(float now)
+    {
+        if (!ClubOurs.Now(now) && ClubOurs.Team == null) return; var f = TrainingRead.F; void Want(string k) => TrainingRead.Want(k, now);
+        if (Up(Overview) || Up(Intensity))
+        {
+            Want("months"); int m = Up(Overview) && L.Month >= 0 ? L.Month : f.ThisMonth; TrainingRead.Sel = m;
+            if (m >= 0 && TrainingRead.In("months")) { string k = "month:" + m; if (TrainingRead.ShownMonth != m && TrainingRead.In(k) && !TrainingRead.Reading(k)) TrainingRead.Again(k); Want(k); }
+        }
+        if (Up(Overview))
+        {
+            Want("tactic"); Want("kinds"); Want("best");
+            if (TrainingPlan.Week(f, L) is { When: not null } w) { string k = "advice:" + w.Key; if (TrainingRead.AdviceOf != w.Key && TrainingRead.In(k) && !TrainingRead.Reading(k)) TrainingRead.Again(k); Want(k); }
+            if (L.Menu.StartsWith("plan:")) { string of = L.Menu.Substring(5), k = "plans:" + of; if (TrainingRead.PlansOf != of) { if (TrainingRead.In(k) && !TrainingRead.Reading(k)) TrainingRead.Again(k); f.Plans = new(); } Want(k); }
+        }
+        if (Up(Individual) || Up(Development) || Up(Intensity)) Want("men");
+        if (Up(Individual) && TrainingPeople.Chosen(TrainingPeople.Men(f, L), L.Man) is { } one) Want("detail:" + one.Id);
+        if (Up(Development)) { Want("groups"); int busy = 0; foreach (var m in Front()) { string k = "report:" + m.Id; if (TrainingRead.Reading(k)) busy++; else if (busy < 5 && Wanting(k)) { busy++; Want(k); } } }
+        if (Up(Mentoring)) Want("groups"); if (Up(Intensity) && f.Men.Count > 0) Want("levels"); if (Up(Coaches)) Want("coaches");
+        // the one who is looked at first
+        IEnumerable<TrainMan> Front() { var men = TrainingPeople.Men(f, L); var on = TrainingPeople.Chosen(men, L.Man); return on == null ? men : men.Prepend(on).Concat(f.Men).Distinct(); }
+    }
+
+    private static void Place(Slot s, float now)
+    {
+        float since = now - s.At; if (s.Page.panel == null) { if (since > 2f) Drop(s); return; } var card = s.Page.Q(s.Card, (string)null); if (card == null) { if (since > FindCard) ToFm(s, "FM's page is not made as expected: left as it is"); return; }
+        if (!ClubStage.Room(card, TrainingPlan.MinW, TrainingPlan.MinH, out float w, out float h, out float k)) { if (since > 3f) Drop(s); return; }
+        if (w < TrainingPlan.MinW - 1 || h < TrainingPlan.MinH - 1) { ToFm(s, $"the page is {w:0} x {h:0}, Outlier's needs {TrainingPlan.MinW:0} x {TrainingPlan.MinH:0}: FM's shown"); return; }
+        if (!ClubOurs.Now(now) && ClubOurs.Club == null) { if (since > Enough) ToFm(s, "you manage no club: FM's shown"); return; }
+        var team = Fm.Rewrap(Fm.Context(card, "team", out _)); if (team?.Get() != null && ClubOurs.Team != null && !ClubOurs.IsTeam(team)) { ToFm(s, "another team's: FM's shown"); return; }
+        var page = s.Page; if (!s.Stage.Mount(page, card, w, h, k)) { ToFm(s, "FM's page is empty: left as it is"); return; }
+        s.On = page; s.Page = null; s.Built = -1; s.Seen = false; s.GoneAt = -1f; s.Look = 0f; s.Spent = 0; if (s == Overview) Drags(s);
+    }
+
+    private static void Live(Slot s, float now)
+    {
+        if (now >= s.Look || now < _movedUntil)
+        {
+            s.Look = now + 0.1f; bool seen = ClubStage.Showing(s.Stage.Card);
+            if (seen && !s.Seen) { if (s.GoneAt >= 0) { s.At = now; s.GoneAt = -1f; Returned(s, now); } } else if (!seen && s.Seen) { s.GoneAt = now; if (s.Stage.Away) { s.Stage.Return(); if (s == Mentoring) TrainingWrite.Reread("groups", 0f); } if (L.Menu != "") { L.Menu = ""; _change++; } Lifted(); }
+            s.Seen = seen; if (!seen && !s.Keep && s.GoneAt >= 0 && now - s.GoneAt > 20f) { Drop(s); return; }
+            if (seen && !s.Stage.Away && ClubStage.Room(s.Stage.Card, TrainingPlan.MinW, TrainingPlan.MinH, out float w, out float h, out float k) && s.Stage.Other(w, h, k, 2))
+            {
+                if (w < TrainingPlan.MinW - 1 || h < TrainingPlan.MinH - 1) { ToFm(s, $"the page became {w:0} x {h:0}: FM's shown"); return; }
+                s.Stage.W = w; s.Stage.H = h; s.Stage.K = k; s.Built = -1;
+            }
+            if (_away == s && !s.Stage.Away && seen) { _away = null; TrainingWrite.Reread(s == Mentoring ? "groups" : "month:" + TrainingRead.ShownMonth, 0f); }      // back from FM's own page
+        }
+        if (s.Stage.Away || FmButton.Going(now) || !s.Seen) return;
+        int stamp = HashCode.Combine(TrainingRead.Version, _change, TrainingWrite.Undos, TrainingWrite.Sending, TrainingWrite.Said); if (!s.Shown && Awaits(s, now - s.At)) return;
+        bool pressed = s.Built != -1 && _pressed > s.DrawnAt;
+        if (s.Built != stamp && _drag?.Tag == null && (!s.Shown || !s.Stage.View.Busy) && (s.Built == -1 || pressed || !TrainingRead.Busy || now - s.DrawnAt > 0.25f))
+        {
+            long t0 = Stopwatch.GetTimestamp(); L.Undo = TrainingWrite.Undos; L.Sending = TrainingWrite.Sending; L.Said = TrainingWrite.Said; var f = TrainingRead.F; if (s == Intensity) f.Fixtures = Fixtures(f);
+            s.Stage.View.Show(s.Build(f, L, s.Stage.W, s.Stage.H)); s.Built = stamp == -1 ? 0 : stamp; s.DrawnAt = now; s.Spent += Us(t0);
+        }
+        long t1 = Stopwatch.GetTimestamp(); bool done = s.Stage.View.Pump(!s.Shown || pressed ? 12 : 2.5); if (!s.Shown) s.Spent += Us(t1); if (!done || s.Shown) return; s.Shown = true; _faults = 0;
+        if (_pages++ < 14) Note($"{s.Key} shown {(now - s.At) * 1000:0} ms after FM's page ({s.Stage.View.Made} elements in {s.Spent / 1000f:0.0} ms, {s.Stage.W:0} x {s.Stage.H:0} at {s.Stage.K:0.00}{(s.Held ? "" : ", in view")})");
+        static int Us(long from) => (int)((Stopwatch.GetTimestamp() - from) * 1_000_000 / Stopwatch.Frequency);
+    }
+    private static float _pressed = -1f; private static Slot _away;
+
+    // Something may have been changed on another page meanwhile (a tactic, a player's focus on his own page)
+    private static void Returned(Slot s, float now)
+    {
+        void Old(string k, float by) { if (TrainingRead.In(k) && !TrainingRead.Reading(k) && now - TrainingRead.When(k) > by) TrainingRead.Again(k); }
+        if (s == Overview) { Old("tactic", 5); Old("month:" + TrainingRead.ShownMonth, 20); } else if (s == Mentoring) Old("groups", 10); else if (s == Coaches) Old("coaches", 10); else Old("men", 15);
+    }
+
+    private static bool Awaits(Slot s, float since)
+    {
+        var f = TrainingRead.F; if (since > Enough) return false;
+        return s.Key switch { "overview" => !f.WeeksIn || !f.Tactic.In || TrainingPlan.Week(f, L) is not { } w || w.Days.Any(d => !d.In), "mentoring" => !f.GroupsIn || TrainingRead.Reading("groups"), "coaches" => !f.CoachesIn || TrainingRead.Reading("coaches"), "intensity" => !f.MenIn || f.Conditions.Count == 0, _ => !f.MenIn || TrainingRead.Reading("men") && since < 0.7f };
+    }
+
+    private static List<(TrainSlot, string)> Fixtures(TrainFacts f) => f.Weeks.SelectMany(w => w.Days).Where(d => !d.Past).SelectMany(d => d.Slots.Where(x => x.Match).Select(x => (x, TrainingRule.When(d)))).Take(10).ToList();
+
+    // ---- presses ------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+    private static string _slot = "";       // the slot the mouse is down on: its list opens as the mouse is let go
+    private static void Clicked(Slot s, string what)
+    {
+        try
+        {
+            int c = what.IndexOf(':'); string verb = c < 0 ? what : what.Substring(0, c), of = c < 0 ? "" : what.Substring(c + 1); var f = TrainingRead.F; string menu = L.Menu; _pressed = Time.realtimeSinceStartup;
+            switch (verb)
+            {
+                case "slot": _slot = what; return;
+                case "menu": if (of == "stay") return; L.Menu = ""; break;
+                case "filter": if (c < 0) L.Menu = menu == "filter" ? "" : "filter"; else { L.Menu = ""; if (int.TryParse(of, out int fi) && fi >= 0 && fi < TrainingRule.Lines.Length) L.Filter = TrainingRule.Lines[fi].Key; } break;
+                case "month": if (c < 0) L.Menu = menu == "month" ? "" : "month"; else Month(of); break;
+                case "week": L.Week = of; L.Menu = ""; break;
+                case "plan": L.Menu = menu == what ? "" : what; L.Week = of; L.Kinds = ""; break;
+                case "kinds": L.Kinds = of; break;
+                case "use": L.Menu = ""; int p = of.IndexOf(':'); if (Own(s)) break; if (p > 0 && int.TryParse(of.Substring(p + 1), out int k) && TrainingWrite.Use(of.Substring(0, p), Index(f, of.Substring(0, p), k))) { } break;
+                case "own": L.Menu = ""; if (TrainingWrite.Own()) MarkPages.Show(CustomUid, "01b00aefea438a944a31b5fb69bbc94c", ("team", ClubOurs.Team)); _away = s; break;
+                case "copy": L.Copied = of; TrainingWrite.Copy(of); break;
+                case "paste": if (L.Copied != "" && !Own(s)) TrainingWrite.Paste(L.Copied, of); break;
+                case "undo": TrainingWrite.Undo(); break;
+                case "set": string slot = menu.StartsWith("slot:") ? menu.Substring(5) : ""; L.Menu = ""; if (slot != "" && int.TryParse(of, out int type)) TrainingWrite.Put(TrainingRule.Put(f.Weeks, slot, type, f.Kinds.SelectMany(q => q.All).FirstOrDefault(q => q.Type == type)?.Name ?? "")); break;
+                case "advice": L.AllAdvice = !L.AllAdvice; break;
+                case "duty": Go("OlrStaffButton", "Responsibilities"); return;
+                case "man": if (L.Man == of) return; L.Man = of; break;
+                case "sort": L.Sort = of; break;
+                case "tab": L.Tab = of; break;
+                case "assign": TrainingWrite.Everyone(); break;
+                case "focus": L.Man = of; if (!Rail.PressTab("Individual", -1)) Note("no Individual tab to go to"); break;
+                case "report": if (f.Men.Find(m => m.Id == of)?.Src is TypedValue src) MarkPages.Show(28472320, "d6404305f3d48a2429b8a49e6e42a2ad", ("Player", src), ("team", ClubOurs.Team)); return;
+                case "group": case "edit": _away = s; s.Stage.ToFm(s.Back); return;
+                case "drop": if (f.Groups.Find(g => g.Id == of) is { } gone) { TrainingWrite.Drop(gone); f.Groups.Remove(gone); } break;
+                case "level": { var q = of.Split(':'); if (q.Length == 2 && int.TryParse(q[0], out int no) && int.TryParse(q[1], out int i) && f.Conditions.Find(x => x.No == no) is { } cond) TrainingWrite.Level(cond, i, f.Levels); break; }
+                case "to": { int cut = of.LastIndexOf(':'); if (cut > 0 && int.TryParse(of.Substring(cut + 1), out int i) && f.Men.Find(m => m.Id == of.Substring(0, cut)) is { } man) TrainingWrite.Level(man, i); break; }
+                case "coaches": TrainingWrite.Coaches(); break;
+                case "coach": { var q = of.Split(':'); if (q.Length == 2 && int.TryParse(q[0], out int row) && int.TryParse(q[1], out int area) && row >= 0 && row < f.Coaches.Count && area >= 0 && area < f.Coaches[row].Cells.Length) TrainingWrite.Coach(f.Coaches[row].Cells[area]); break; }
+                default: return;
+            }
+            _change++;
+        }
+        catch (Exception e) { Note($"{what}: {Hover.FirstLine(e.Message)}"); }
+    }
+    // The schedule at place k of the group that is looked at, counted through all the groups
+    private static int Index(TrainFacts f, string week, int k) { var on = TrainingPlan.PlansOn(f, L, f.Weeks.Find(w => w.Key == week)); int n = 0; foreach (var g in f.Plans) { if (g == on) return n + k; n += g.All.Count; } return -1; }
+
+    // Twice in a row FM took no change: its own page then, which always can
+    private static bool Own(Slot s) { if (TrainingWrite.CanSet) return false; TrainingWrite.Failed = 0; _away = s; s.Stage.ToFm(s.Back); return true; }
+
+    private const uint CustomUid = 1744980224;
+    private static void Go(string button, string tab) { if (Rail.PressTab(tab, -1)) return; if (!Rail.Press(button)) { Note($"no way to {tab} in the page list"); return; } _tab = tab; _tabUntil = Time.realtimeSinceStartup + 2f; }
+
+    private static void Month(string of)
+    {
+        var f = TrainingRead.F; L.Menu = ""; int at = f.Months.FindIndex(m => m.No == (L.Month < 0 ? f.ThisMonth : L.Month)), to = of == "-" ? at - 1 : of == "+" ? at + 1 : int.TryParse(of, out int i) ? i : -1; if (to < 0 || to >= f.Months.Count || to == at) return;
+        int no = f.Months[to].No; L.Month = no == f.ThisMonth ? -1 : no; L.Week = ""; TrainingRead.Sel = no; f.Weeks = new(); f.WeeksIn = false;
+    }
+
+    // ---- a session or a day carried to another place ----------------------------------------------------------------------------------------------------------------------------
+
+    private sealed class Drag { public string From = ""; public Vector2 At; public VisualElement Tag, Aim; public string Over = ""; public List<TrainingRule.Change> Does; public string Words = ""; }
+    private static Drag _drag;
+    private static void Lifted() { var d = _drag; _drag = null; _slot = ""; if (d == null) return; foreach (var e in new[] { d.Tag, d.Aim }) try { e?.RemoveFromHierarchy(); } catch { } }
+
+    private static void Drags(Slot s)
+    {
+        var host = s.Stage.Host;
+        void Listen<T>(Action<T> what) where T : UnityEngine.UIElements.EventBase<T>, new()
+        {
+            Action<T> safe = e => { if (s.Stage.Host == null || s.Stage.Host.Pointer != host.Pointer) return; try { what(e); } catch (Exception x) { Lifted(); Note("drag: " + Hover.FirstLine(x.Message)); } };
+            var d = DelegateSupport.ConvertDelegate<EventCallback<T>>(safe); s.Kept.Add(safe); s.Kept.Add(d); host.RegisterCallback(d, TrickleDown.TrickleDown);
+        }
+        host.pickingMode = PickingMode.Position;
+        Listen<PointerDownEvent>(e => { Lifted(); if (e.button == 0 && L.Menu == "" && !TrainingWrite.Sending && Under(s, e.position) is { } at && Carries(at)) _drag = new Drag { From = at, At = e.position }; });
+        Listen<PointerMoveEvent>(e => { if (_drag != null) Carried(s, e.position, e.pressedButtons); });
+        Listen<PointerUpEvent>(e =>
+        {
+            string slot = _slot; var d = _drag; bool moved = d?.Tag != null; var does = d?.Does; Lifted();
+            if (moved) { if (does is { Count: > 0 }) { _pressed = Time.realtimeSinceStartup; if (!Own(s)) TrainingWrite.Put(does); } _change++; return; }
+            if (slot == "" || L.Menu != "") return; _pressed = Time.realtimeSinceStartup; if (!Own(s)) L.Menu = slot; if (TrainingRule.Slot(TrainingRead.F.Weeks, slot.Substring(5), out _, out var w) != null) L.Week = w.Key; _change++;
+        });
+    }
+
+    private static TrainingPlan.Geo Geo(Slot s) => new(s.Stage.W, s.Stage.H, TrainingPlan.Weeks(TrainingRead.F, L).Count);
+    // "20260824:1" a slot, "20260824" a day's own line; null: neither
+    private static string Under(Slot s, Vector3 at)
+    {
+        var o = s.Stage.Host.worldBound; float k = s.Stage.K; var weeks = TrainingPlan.Weeks(TrainingRead.F, L); if (Geo(s).At((at.x - o.x) / k, (at.y - o.y) / k) is not { } q || q.Week >= weeks.Count || q.Day >= weeks[q.Week].Days.Length) return null;
+        string key = weeks[q.Week].Days[q.Day].Key; return q.Slot < 0 ? key : $"{key}:{q.Slot}";
+    }
+    private static bool Carries(string at) => at.Contains(':') ? TrainingRule.Slot(TrainingRead.F.Weeks, at, out _, out _) is { Match: false } s && TrainingRule.Offered(s.Type) : TrainingRule.Day(TrainingRead.F.Weeks, at) is { In: true } d && d.Slots.Any(x => !x.Match && TrainingRule.Offered(x.Type));
+
+    private static void Carried(Slot s, Vector3 at, int buttons)
+    {
+        var d = _drag; if ((buttons & 1) == 0) { Lifted(); return; } var host = s.Stage.Host; var o = host.worldBound; float k = s.Stage.K; var weeks = TrainingRead.F.Weeks; bool day = !d.From.Contains(':');
+        if (d.Tag == null)
+        {
+            if (((Vector2)at - d.At).magnitude < Far) return; Tip.Again(); d.Words = day ? TrainingRule.When(TrainingRule.Day(weeks, d.From)) : TrainingRule.Slot(weeks, d.From, out _, out _)?.Name ?? "";
+            var a = d.Aim = new VisualElement { name = "olr-training-aim", pickingMode = PickingMode.Ignore }; ClubStage.Dress(a); a.style.position = Position.Absolute; Border(a, 2, Hex(Olr.Accent)); Radius(a, 5); a.style.display = DisplayStyle.None; host.hierarchy.Add(a);
+            var t = d.Tag = new VisualElement { name = "olr-training-drag", pickingMode = PickingMode.Ignore }; ClubStage.Dress(t); var q = t.style; q.position = Position.Absolute; q.paddingLeft = q.paddingRight = 10; q.paddingTop = q.paddingBottom = 4; q.backgroundColor = Hex(Olr.Picked); Border(t, 1, Hex(Olr.Accent)); Radius(t, 5); Lbl(t, d.Words, 13f, Color.white, true).style.whiteSpace = WhiteSpace.NoWrap; host.hierarchy.Add(t);
+        }
+        d.Tag.style.left = at.x - o.x + 12; d.Tag.style.top = at.y - o.y + 10; string over = Under(s, at) ?? ""; if (day) over = over.Split(':')[0]; else if (!over.Contains(':')) over = ""; if (over == d.Over) return;
+        d.Over = over; d.Does = over == "" ? null : TrainingRule.Copy(weeks, d.From, over); if (d.Does is not { Count: > 0 }) { d.Aim.style.display = DisplayStyle.None; d.Tag.style.opacity = 0.6f; return; }
+        var shown = TrainingPlan.Weeks(TrainingRead.F, L); int w = shown.FindIndex(x => x.Days.Any(y => y.Key == over.Split(':')[0])); int n = w < 0 ? -1 : Array.FindIndex(shown[w].Days, y => y.Key == over.Split(':')[0]); if (n < 0) return; var g = Geo(s);
+        var (x0, y0, bw, bh) = day ? g.Day(w, n) : g.Slot(w, n, int.Parse(over.Split(':')[1])); var z = d.Aim.style; z.left = x0 * k; z.top = y0 * k; z.width = bw * k; z.height = bh * k; z.display = DisplayStyle.Flex; d.Tag.style.opacity = 1f;
+    }
+}

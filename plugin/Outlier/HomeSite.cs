@@ -833,7 +833,7 @@ internal static partial class HomeSite
             var h = new HomeDay { Name = name.Length > 3 ? name.Substring(0, 3) : name, No = no, Date = date, Today = d.Today, Passed = d.Passed };
             var game = date == "" ? null : f.Games.FirstOrDefault(g => ClubRead.DayNumber(g.Day) == ClubRead.DayNumber(date));
             bool put = false;
-            void Match(Named team) { if (!put) h.Sessions.Add(new HomeSession { Name = team.Name, Kind = 7, Team = team, Time = game == null ? "" : game.Over ? game.Score : game.Time }); put = true; }
+            void Match(Named team) { if (!put) h.Sessions.Add(new HomeSession { Name = team.Name, Kind = 7, Team = team, Time = game == null ? "" : game.Over ? DayRule.Score(game) : game.Time }); put = true; }
             foreach (var e in d.Events)
             {
                 if (e.Team.Is) { Match(game?.Opp ?? e.Team); continue; }

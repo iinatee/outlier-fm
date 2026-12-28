@@ -1,12 +1,12 @@
 namespace Outlier;
 
-// At 16:9 the page list is a strip of icons that opens over the page while the mouse is on it (RailFold.cs; the owner 27 Dec 2026 22:19, "Build
+// The page list as a strip of icons that opens over the page while the mouse is on it (at 16:9, and where it is picked in Preferences; RailFold.cs; the owner 27 Dec 2026 22:19, "Build
 // all as drawn"). When it opens and closes. No game types, so the tests can run it.
 internal sealed class RailFoldRule
 {
     // Opens: a mouse on its way to somewhere else crosses the strip in less. Closes: one that slips off the edge for a moment keeps it
     internal const float Opens = 0.12f, Closes = 0.2f;
-    // How wide the strip and the open list are (navigation.add.uss)
+    // How wide the strip and the open list are (navigation.uss)
     internal const float Strip = 44f, List = 196f;
 
     internal bool Open { get; private set; }

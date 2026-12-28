@@ -74,7 +74,7 @@ internal static partial class MatchDay
 
     private static Reading Met(Page p, float now)
     {
-        var kind = p.Meet.Value; var r = Roomed(now, kind == MeetKind.Team, false); var m = r.Meet = new MeetRead(new MeetFacts(r.Room) { Kind = kind }) { Quick = p.Panel.name == "QuickChatDynamicCard", Sure = kind != MeetKind.Chat };
+        var kind = p.Meet.Value; var r = Roomed(now, kind == MeetKind.Team); var m = r.Meet = new MeetRead(new MeetFacts(r.Room) { Kind = kind }) { Quick = p.Panel.name == "QuickChatDynamicCard", Sure = kind != MeetKind.Chat };
         Fm.Once("game.CurrentGameDate", v => { if (r.Over) return; m.F.Today = ContractPlan.GameDate(v?.AsString() ?? ""); r.A.Version++; }); Sought(p, r, now); return r;
     }
     // Whom it is about, by the name FM's page has for him. FM may set the names a moment after the panel
@@ -99,7 +99,7 @@ internal static partial class MatchDay
         else
         {
             // one of your own players has an agent too: nobody scouts him
-            a.Named(who, "Team", q.Club, 1, false, at); bool set = false; a.Ask(who, "CanViewPlayerInjuryRisk", x => { if (set) return; set = true; bool ours = ClubAsk.Yes(x); Stars(a, who, at, ours ? "" : "Scout", s => q.Now = s, s => q.May = s); if (!ours) Scouted(); }, false, at);
+            a.Named(who, "Team", q.Club, 1, false, at); a.Ask(who, "Team.KitHome.BackgroundColour", v => q.One = ClubAsk.Colour(v), false, at); a.Ask(who, "Team.KitHome.ForegroundColour", v => q.Two = ClubAsk.Colour(v), false, at); bool set = false; a.Ask(who, "CanViewPlayerInjuryRisk", x => { if (set) return; set = true; bool ours = ClubAsk.Yes(x); Stars(a, who, at, ours ? "" : "Scout", s => q.Now = s, s => q.May = s); if (!ours) Scouted(); }, false, at);
             void Scouted() => a.Ask(who, "PlayerReportForContextTeam", v => { if (v.Get() == null) return; var t = Fm.Rewrap(v); bool seen = false; string none = ""; void Set() => q.Report = seen ? "" : none; a.Ask(t, "HasScoutedInfo", x => { seen = ClubAsk.Yes(x); Set(); }, false, at); a.Words(t, "NoScoutedInfoString", s => { none = s; Set(); }, false, at); }, false, at);
             return;
         }
@@ -237,7 +237,7 @@ internal static partial class MatchDay
     private static void Meeting(Page p, Reading r)
     {
         var m = r.Meet; var f = r.F; var o = m.F; if (o.Kind == MeetKind.Team) Round(r);
-        o.In = MeetRule.Take(o.In, o.Kind == MeetKind.Team ? MeetRule.Up(m.In.Concat(m.Beside)) : m.In.Concat(m.Beside).ToList(), m.ShowsMood); foreach (var q in o.In) q.Speaks = f.Asker.Is && !f.Done && q.P.Name == f.Asker.Name;
+        o.In = MeetRule.Take(o.In, o.Kind == MeetKind.Team ? MeetRule.Up(m.In.Concat(m.Beside)) : m.In.Concat(m.Beside).ToList(), m.ShowsMood, r.Room.Turn); foreach (var q in o.In) q.Speaks = f.Asker.Is && !f.Done && q.P.Name == f.Asker.Name;
         r.Room.Mood = m.ShowsRoom ? m.Mood : ""; o.Man.Years = MeetRule.Latest(o.Man.Years);
         o.Ended.Clear(); if (f.Done) foreach (var (head, l) in new[] { ("Notable highlights", m.High.Select(s => (s, "")).ToList()), ("Promises", m.Vows), ("Player targets", m.Aims), ("Actions", m.Acts.Select(s => (s, "")).ToList()) }) if (l.Count > 0) o.Ended.Add((head, l));
         o.Sum = f.Done ? m.Sum : ""; bool sums = o.Ended.Count > 0 || o.Sum != ""; if (sums) { f.Question = ""; f.Says.Clear(); } o.Past = MeetRule.Before(m.Lines, f.Question, sums);

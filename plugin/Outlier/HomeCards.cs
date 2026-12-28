@@ -50,9 +50,8 @@ internal static partial class HomePlan
         var more = Known(f, g);
         float w = Room(370, 460, new[] { Wide(when, 14.5f, true), Wide(where, 13.5f) }.Concat(more.Select(m => Wide(m, 13.5f))));
         var c = CardOf(w); float iw = w - 2;
-        Named left = g.Home || g.Neutral ? f.Us.Team : g.Opp, right = g.Home || g.Neutral ? g.Opp : f.Us.Team;
-        // as FM's scores of ours put us first, one played away is turned round to stand under its badges
-        string mid = g.Over ? g.Home || g.Neutral ? g.Score : Turned(g.Score) : g.Time != "" ? g.Time : "v";
+        Named left = g.Away ? g.Opp : f.Us.Team, right = g.Away ? f.Us.Team : g.Opp;
+        string mid = g.Over ? DayRule.Score(g) : g.Time != "" ? g.Time : "v";
         float mw = Slim(mid, 32) + 10, side = (iw - mw) / 2;
         // both names in one size
         float size = Math.Min(CompSitePlan.NameFor(left, side - 12, 14.5f, true).Size, CompSitePlan.NameFor(right, side - 12, 14.5f, true).Size);
@@ -81,7 +80,6 @@ internal static partial class HomePlan
         if (g.Over && g.Result != 2) c.Add(new Bx { X = 8, Y = c.H - 5, W = iw - 16, H = 3, Fill = Results[Math.Clamp(g.Result, -1, 1) + 1] });
         return c;
     }
-    internal static string Turned(string score) { var p = (score ?? "").Split('-'); return p.Length == 2 ? $"{p[1].Trim()} - {p[0].Trim()}" : score ?? ""; }
     private static string Placed(Game g)
     {
         string comp = Or(g.Comp.Brief, g.Comp.Name), at = g.Neutral ? "on neutral ground" : g.Home ? "at home" : "away";

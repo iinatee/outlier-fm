@@ -56,6 +56,18 @@ def test_the_squad_lists_rows_are_as_high_as_the_plugin_takes_them_for():
     for n in ('OlrProsCons', 'OlrSquad', 'OlrSquadPlace', 'OlrSquadRoom', 'OlrSquadList'): assert re.search(rf"_set\(t, \w+, name='{n}'", src), n
 
 
+def test_the_places_of_the_hidden_attributes():
+    """The switch is the plugin's (HiddenView.cs), which finds its places by name; FM's page stays as it was while they are empty"""
+    view = open(os.path.join(ROOT, 'plugin', 'Outlier', 'HiddenView.cs'), encoding='utf-8').read(); src = inspect.getsource(P.state)
+    for n in ('OlrHiddenBar', 'OlrHidden', 'OlrProsCons', 'OlrProfileHead', 'OlrProfileLine'): assert f'"{n}"' in view and f"'{n}'" in src, n
+    assert "_set(t, r, name=name); ink.put(r, display='none'" in src and "if not wide: ink.put(says, display='none'" in src
+    # 21:9: the switch, eight rows, the person's three facts and three of the squad
+    rule = open(os.path.join(ROOT, 'plugin', 'Outlier', 'HiddenRule.cs'), encoding='utf-8').read(); high = float(re.search(r'RowH = ([\d.]+)f', rule).group(1))
+    assert 474 - 16 - 34 - 8 * high - (6 + 24 + 3 * 40) - (10 + 24) >= 3 * P.SQUAD_H
+    # 16:9: in the chart's room, which has at least 180 (below) and its margins; four rows of icons there
+    assert 8 * high <= 180 and 4 * P.PRO_W + 33 <= 180 + 24 and 4 * 38 <= P.HALF_169
+
+
 def test_the_squad_list_is_asked_for_with_all_fm_needs():
     """0.17: FM never sent the ask for the list, as nothing said "in possession or out", and the box stayed empty at every player"""
     src = inspect.getsource(P.state); at = src.index("name='OlrSquad'")

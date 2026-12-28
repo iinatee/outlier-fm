@@ -75,4 +75,94 @@ public class FinanceRuleTests
         Assert.Equal("£0", Table(new[] { K("a", 0, "£0") }, null, "£")[0].Total);
         Assert.Empty(Table(System.Array.Empty<Kind>(), null, "£"));
     }
+
+    // ---- the columns at the widths the table really has ----
+
+    // Everything FM lists, with the season's sums as on the picture of 28 Dec at 16:9 and the largest of them in a single month as well
+    private static readonly string[] Names = { "Gate Receipts", "Season Tickets", "TV Revenue", "Merchandising", "Players Sold", "Prize Money", "Investments", "Interest", "Sponsorship", "Match Day Income", "Grants", "Fund Raising",
+        "Affiliate Club", "Other", "Corporate Facilities Income", "Player Wages", "Bonuses", "Loyalty Bonuses", "Staff Wages", "Non-Football Costs", "Director Emoluments", "Transfer Expenditure", "Agent and Intermediary Fees",
+        "Match Day Expenses", "Ground Maintenance", "League Fines", "Youth Setup", "Scouting Costs", "Dividends", "Tax" };
+    private static readonly double[] Sums = { 7_514_816, 56_986_440, 58_491_050, 6_068_591, 12_979_382, 22_551_636, 29_441, 888_170, 155_000_000, 1_058_130, 194_232, 4_790_000, 0, 362_985, 805_833, 52_147_934, 15_068_673 };
+    private static Kind[] Season => Names.Select((n, i) => K(n, Sums[i % Sums.Length])).ToArray();
+    private static Kind[] Month => Names.Select((n, i) => K(n, i % 3 == 0 ? Sums[(i + 8) % Sums.Length] : Sums[i % Sums.Length] / 11)).ToArray();
+
+    private static void WholeAndApart(System.Collections.Generic.List<Row> rows, float inside)
+    {
+        var c = Lay(inside); float room = inside - Clear;
+        Assert.InRange(c.Stacked ? c.Total + c.Share + c.Change : c.Name + c.Total + c.Share + c.Change, 1, room + 0.01f);
+        Assert.True(c.Name <= room + 0.01f && c.Name > 0 && c.Total > 0);
+        void In(string text, float cell, float size, string what) => Assert.True(Wide(text, size) <= cell, $"{what} \"{text}\" at {size} is {Wide(text, size):0.0}, its place {cell:0.0} (table {inside})");
+        foreach (var (h, w) in new[] { ("Total", c.Total), ("Share", c.Share), ("Change", c.Change) }) In(h, (w - c.Pad) / 1.06f, 12, "heading");
+        if (!c.Stacked) In("Breakdown", (c.Name - c.Pad) / 1.06f, 12, "heading");
+        foreach (var r in rows)
+        {
+            string total = c.Stacked ? r.Short : r.Total;
+            In(r.Name, c.Name - c.Pad, Fit(r.Name, c.Name - c.Pad, c.NameSize), "name");
+            In(total, c.Total - c.Pad, Fit(total, c.Total - c.Pad, c.Size), "total");
+            In(Percent(r.Share), c.Share - c.Pad, Fit(Percent(r.Share), c.Share - c.Pad, c.Size), "share");
+            In(Percent(r.Change), c.Change - c.Arrow - 2, Fit(Percent(r.Change), c.Change - c.Arrow - 2, c.Size), "change");
+        }
+    }
+
+    // 161 inside at 16:9, 368 at 21:9 (pictures of 28 Dec). Month and Season have a period before to compare with, Last month and Last season have none
+    [Theory]
+    [InlineData(161, true)] [InlineData(368, false)]
+    public void Nothing_lies_on_anything_else(float inside, bool stacked)
+    {
+        Assert.Equal(stacked, Lay(inside).Stacked);
+        foreach (var (now, before) in new[] { (Month, Season), (Season, null), (Season, Month), (Month, null) }) WholeAndApart(Table(now, before, "£"), inside);
+        WholeAndApart(Table(new[] { K("Agent and Intermediary Fees", 155_846_269) }, new[] { K("Tax", 5) }, "£"), inside);      // 100.0%, and 100.0% more
+    }
+
+    [Fact]
+    public void Nor_at_any_other_width() { for (float w = 155; w < 700; w++) { WholeAndApart(Table(Month, Season, "£"), w); WholeAndApart(Table(Season, Month, "£"), w); } }
+
+    [Fact]
+    public void At_16_9_the_letters_stay_large_enough()
+    {
+        var c = Lay(161);
+        Assert.All(Names, n => Assert.True(Fit(n, c.Name - c.Pad, c.NameSize) >= 11, n));
+        Assert.All(Table(Season, Month, "£"), r => { Assert.Equal(11, Fit(r.Short, c.Total - c.Pad, c.Size)); Assert.Equal(11, Fit(Percent(r.Share), c.Share - c.Pad, c.Size)); Assert.Equal(11, Fit(Percent(r.Change), c.Change - c.Arrow - 2, c.Size)); });
+    }
+
+    // 21:9 keeps what was seen in FM: a line a row, 162 for the name
+    [Fact]
+    public void At_21_9_nothing_moved()
+    {
+        var c = Lay(368);
+        Assert.Equal((162f, 92f, 46f, 56f, 13f, 4f, 13f, 13f, 20f), (c.Name, c.Total, c.Share, c.Change, c.Arrow, c.Pad, c.NameSize, c.Size, c.High));
+    }
+
+    [Fact]
+    public void Short_amounts_under_the_name()
+    {
+        Assert.Equal(new[] { "£56.98M", "£805K", "£0", "£155M" }, Table(new[] { K("a", 56_986_440), K("b", 805_833), K("c", 0), K("d", 155_000_000) }, null, "£").Select(x => x.Short));
+        Assert.Equal("€2.1M", Table(new[] { K("a", 1_803_967, "€2.1M") }, null, "€")[0].Short);
+        Assert.Equal("-£5K", Table(new[] { K("a", 5000, "-£5,000") }, null, "£")[0].Short);
+    }
+
+    // In every period and at both shapes a heading begins where its figures begin, and no column moves when the period has none to compare with
+    [Theory]
+    [InlineData(161, true)] [InlineData(161, false)] [InlineData(368, true)] [InlineData(368, false)]
+    public void Headings_stand_over_their_figures(float inside, bool since)
+    {
+        float[] Starts(System.Collections.Generic.List<(string Text, float Width)> l) => l.Select((_, i) => l.Take(i).Sum(x => x.Width)).ToArray();
+        var c = Lay(inside); var heads = Heads(c, "Breakdown", since); var at = Starts(heads);
+        Assert.Equal(c.Stacked ? new[] { "Total", "Share" } : new[] { "Breakdown", "Total", "Share" }, heads.Select(x => x.Text).Take(c.Stacked ? 2 : 3));
+        Assert.Equal(since, heads.Any(x => x.Text == "Change"));
+        foreach (var r in Table(Season, since ? Month : null, "£"))
+        {
+            var f = Figures(c, r, since);
+            Assert.Equal(at, Starts(f));
+            Assert.Equal(c.Stacked ? r.Short : r.Total, f[heads.FindIndex(x => x.Text == "Total")].Text);
+            Assert.Equal(Percent(r.Share), f[heads.FindIndex(x => x.Text == "Share")].Text);
+        }
+        int same = c.Stacked ? 2 : 3;
+        Assert.Equal(at.Take(same), Starts(Heads(c, "Breakdown", !since)).Take(same));
+    }
+
+    // How wide our labels come out on the pictures of 28 Dec at 16:9 (1.142 px a unit)
+    [Theory]
+    [InlineData("£155,000,000", 13, 84)] [InlineData("£56,986,440", 13, 79)] [InlineData("46.9%", 13, 38)] [InlineData("Agent and Intermediary Fees", 10, 131)]
+    public void Widths_are_those_of_the_picture(string s, float size, float seen) => Assert.InRange(Wide(s, size), seen - 1, seen + 3);
 }

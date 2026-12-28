@@ -290,7 +290,7 @@ internal static partial class ContinueCard
                 Scored.Add((g, n));
                 a.Named(row, "HomeTeam", g.Home, 0, false); a.Named(row, "AwayTeam", g.Away, 0, false);
                 a.Text(row, "HomeTeam.ShortName", s => g.Home.Brief = s, false); a.Text(row, "AwayTeam.ShortName", s => g.Away.Brief = s, false);
-                a.Ask(row, "HasResult", v => g.Over = ClubAsk.Yes(v), false);
+                a.Ask(row, "HasFinalResult", v => g.Over = ClubAsk.Yes(v), false);      // not HasResult: FM gives a match still to come the result 0 - 0
                 a.Num(row, "HomeScore", x => n[0] = x, false); a.Num(row, "AwayScore", x => n[1] = x, false);
             }
         }, false, most: 8);
@@ -329,7 +329,7 @@ internal static partial class ContinueCard
         var f = _own.F;
         f.Scores.Clear();
         foreach (var (g, n) in Scored)
-            if (g.Over && g.Home.Is && g.Away.Is && !double.IsNaN(n[0]) && !double.IsNaN(n[1])) { g.Score = $"{n[0]:0} - {n[1]:0}"; f.Scores.Add(g); }
+            if (DayRule.Began(g.Over, n[0], n[1]) && g.Home.Is && g.Away.Is) { g.Score = $"{n[0]:0} - {n[1]:0}"; f.Scores.Add(g); }
     }
 
     // ---- read ahead ----------------------------------------------------------------------------------------------------------------------------------------

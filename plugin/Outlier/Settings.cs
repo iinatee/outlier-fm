@@ -74,6 +74,7 @@ internal static class Settings
         new("ClubScale", "Every team graph on Outlier's own scale: 0 is the league's worst club, 100 its best, 50 the median club (Key Findings, Team Analytics, Home, Tactic Performance, Performance Feedback, a team report). The clubs' figures are read in quiet moments. Off: FM's chart range.", "clubscale"),
         new("TacticSetup", "Create New Tactic: a picture for each tactical style, each formation as a pitch with its places, the formation chosen with the squad's natural players for each position, and which positions change without the ball. Off: plain cards, and FM's own pitch of the formation.", "tacticsetup"),   // after 0.31.0
         new("StaffDuties", "Staff Responsibilities: who has what in every area and all that one person has, on Overview; how each area is split between you and the staff, on Delegation. Off: FM's own Overview.", "staffduties"),   // after 0.32.0
+        new("Training", "Training's pages as Outlier's: Overview with the tactical effectiveness on top, a session chosen beside its slot, sessions and days dragged to copy them, and Undo; Individual Training with praise and criticism on every row; Development, how every player has come on; Mentoring, Intensity and Coach Assignments. Off: FM's own pages.", "training"),   // after 0.48.2
         new("StaffOffers", "Staff > Staff Recruitment > offers as Outlier's page: your offers under the job they are for, by department, with how many staff, offers and places each job has and whether you have too many or too few offers out. Off: FM's own page.", "staffoffers"),   // after 0.47.2
         new("PhotoEdges", "Players' photos read from a graphics folder have no faint line along their top. Off: as FM draws them.", "photoedge"),   // after 0.25.0
         new("StillMarkers", "The player markers on the tactics pitches keep their place when a card opens over one for the first time. Off: FM places them all again, a dot or less to a side.", "pitchstill"),   // 0.15
@@ -110,6 +111,7 @@ internal static class Settings
         new("MatchTable", "Tactics during a match: the names of Match view and its columns, that view picked once for each of the page's three tables (after that the choice is yours), and who comes on and goes off beside Confirm Changes. Off: the view stays in the menu, with FM's nearest words."),   // after 0.18
         new("CompetitionsPage", "Portal > Competitions appears once, with every column filled. Off: the columns fill in view.") { Also = "comppage" },   // 0.10.14
         new("ProsCons", "On a player's Overview: what a pro or con icon stands for, under the icons while the mouse is on one, and the list In your squad fitted to whole rows with the player in sight; under Coach Report the reason beside each badge. Off: icons without words, the list as FM scrolls it, and the badges with their titles only.", "procon"),   // after 0.16
+        new("HiddenAttributes", "On a player's Overview: a switch between the pros and cons and the player's hidden attributes (consistency, professionalism and the like), with a note that FM normally keeps these hidden. Outlier only reads them and never changes them; the in-game editor isn't needed. Off: no switch, and nothing is read.", "hidden"),   // 0.49
         new("RatingStrip", "A player's last 20 match ratings as bars on the profile, on a scale from 5 to 9, each in its rating's colour, with their average; the match, the average, the last five, best and worst on hover. Off: nothing under that heading.", "ratingstrip"),   // 0.10.9 (WTS idea 20)
         new("MenuDetails", "Details on drop-down menus: our squad size, injuries, loans, budgets and next match beside their rows in the main menus, why a row is greyed out in contract and transfer talks, your offer and the wage now in a list of amounts, and the clicked name on top of a right-click menu. Off: the menus' names only.", "menus"),
         new("ListTips", "What a page is for and what there is to know about it now, beside the page list on the left once the mouse has stayed on a row, a bookmark or one of its buttons for a moment. Off: no tooltips on the list."),   // 0.14
@@ -205,6 +207,11 @@ internal static class Settings
             "What Recruitment > Contracts opens on: timeline (Outlier's wage timeline) or table (FM's own). Changed in the game with the chips above the table.");
         Contracts.Timeline = !string.Equals(opens.Value?.Trim(), "table", StringComparison.OrdinalIgnoreCase);
         Contracts.Store = t => opens.Value = t ? "timeline" : "table";
+        // 0.49: what a player's Overview shows with that switch, and for which version of FM what is read was found right
+        var part = cfg.Bind("PlayerPage", "Shows", "start", "What a player's Overview shows where the switch to the hidden attributes is: start (pros and cons; at 16:9 the profile chart), pros or hidden. Changed in the game with the switch.");
+        HiddenView.Chosen = HiddenRule.Read(part.Value); HiddenView.Store = p => part.Value = HiddenRule.Word(p);
+        var read = cfg.Bind("PlayerPage", "ReadRightFor", "", "Written by Outlier: the version of FM in which the hidden attributes it reads were found to be right.");
+        HiddenView.Checked = KnownVersion(read.Value?.Trim()); HiddenView.StoreChecked = ok => read.Value = ok ? KnownFm[^1] : "";
         // 0.10.15: FM's page or the data list on Recruitment > Player Database, as last chosen with the switch
         var list = cfg.Bind("Recruitment", "Opens", "database", "What Recruitment > Player Database opens on: database (FM's own) or data (Outlier's data list). Changed in the game with the switch above it.");
         RecruitData.Open = string.Equals(list.Value?.Trim(), "data", StringComparison.OrdinalIgnoreCase);
@@ -265,6 +272,7 @@ internal static class Settings
             One(Display.MenuRate, "Frames a second in FM's menus, in place of FM's own Frame Rate setting; never more than the monitor shows. [Views] FrameRate = false: FM's own"),
             One(Display.MatchRate, "The same during a match"),
             One(Display.Graphics, "How finely a match is drawn; lighter: half of FM's anti-aliasing and soft shadows worked out at half the size"),
+            One(Display.Side, "The main pages at the left: the whole list, or a strip of icons that opens while the mouse is on it; auto: whole at 21:9, a strip at 16:9"),
         };
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];

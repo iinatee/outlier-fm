@@ -104,6 +104,14 @@ internal static class TabLists
         catch (Exception e) { _off = true; Stale = false; Note("not looked after any more: " + Settings.FirstLine(e.Message)); }
     }
 
+    // How many tabs the open page has for the bar. 0: not known yet
+    internal static int Due()
+    {
+        if (_off || Stale || !_ready || Marks.Module?.m_currentSubtabsList is not { m_builtSubmenus: { } all } list || list.Pointer != _of) return 0;
+        int n = 0; for (int i = 0; i < all.Count; i++) if (all[i]?.PropertyValue is { Condition: true }) n++;
+        return n;
+    }
+
     // Which tabs wait, and for what
     private static string Missing(PanelSubtabsList list)
     {

@@ -668,7 +668,8 @@ internal static class Finance
         public List<Item> Items = new();
         public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
         // 28 Dec: Outlier's table in place of FM's (which knows this month alone), and the period before for its last column
-        public VisualElement FmTable, Table; public ScrollView Rows; public Label Changed; public string Since = "";
+        public VisualElement FmTable, Table, Head; public ScrollView Rows; public string Since = "";
+        public FinanceRule.Columns Cols; public float Inside;      // for the width the table has, 0 until it is laid out
         public List<Item> Before = new(); public bool BeforeAsked; public int BeforeWant, BeforeGot;
         public List<FinanceRule.Row> Due; public VisualElement Sheet;      // rows still to be made, and where they gather until all are there
         public int Hot = -1, HotFrame = -10;
@@ -729,8 +730,10 @@ internal static class Finance
         if (st.Built)
         {
             if (st.Due != null) Guarded(st, SomeRows);
+            else if (st.Table != null && Headed(st)) Guarded(st, StartTable);      // laid out only now, or at another width
             return;
         }
+        if (st.Table != null) Headed(st);
         // the period before in a frame of its own, once this one's list is there
         if (!st.BeforeAsked && st.Want != 0) { st.BeforeAsked = true; if (st.Table != null && Earlier[_period] is { } was) Ask(st, prop + was, before: true); else st.BeforeWant = -1; }
         bool all = st.Want > 0 && st.Got >= st.Want, both = all && st.BeforeAsked && (st.BeforeWant < 0 || st.BeforeWant > 0 && st.BeforeGot >= st.BeforeWant);
@@ -959,8 +962,6 @@ internal static class Finance
     // ---- the table beside the ring -----------------------------------------------------------------------------------
 
     private static readonly string[] Earlier = { "LastMonth", null, "LastSeason", null };      // FM has no period before last month or last season
-    private static readonly float[] TableCols = { 92, 46, 56 };      // total, share, change; the name has the rest (about 160)
-    private const float TableRow = 20, TableText = 13;
 
     private static void AskBefore(PieState st, string path)
     {
@@ -1002,10 +1003,8 @@ internal static class Finance
             var s = box.style; s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minWidth = 0; s.minHeight = 0; s.overflow = Overflow.Hidden;
             var head = Row(box); head.style.height = 24; head.style.flexShrink = 0; head.style.alignItems = Align.Center; head.style.marginRight = Gutter;
             head.style.borderBottomWidth = 1; head.style.borderBottomColor = Hex(Olr.Rule);
-            TableCell(head, 0, st.Kind == "income" ? "Breakdown" : "Item", 12, Mute, true);
-            TableCell(head, TableCols[0], "Total", 12, Mute, true); TableCell(head, TableCols[1], "Share", 12, Mute, true);
-            st.Changed = TableCell(head, TableCols[2], "Change", 12, Mute, true);
-            Tip.Add(head, (at, r) => st.Since == "" || at.x < r.xMax - TableCols[2] ? null : new Tip.Info { Title = "Change", Accent = Hex(Olr.Accent), Note = "How much more or less of the whole it is than " + st.Since });
+            Tip.Add(head, (at, r) => st.Since == "" || at.x < r.xMax - st.Cols.Change ? null : new Tip.Info { Title = "Change", Accent = Hex(Olr.Accent), Note = "How much more or less of the whole it is than " + st.Since });
+            st.Head = head;
             var sv = new ScrollView(ScrollViewMode.Vertical);
             sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.flexBasis = 0; sv.style.minHeight = 0;
             SlimScroll(sv);
@@ -1025,11 +1024,11 @@ internal static class Finance
 
     private static Color Mute => Hex(Olr.Mute);
 
-    private static Label TableCell(VisualElement row, float w, string text, float size, Color col, bool bold = false)
+    private static Label TableCell(VisualElement row, float w, string text, float size, Color col, float pad, bool bold = false)
     {
         var l = Lbl(row, text, size, col, bold);
-        l.style.whiteSpace = WhiteSpace.NoWrap; l.style.unityTextAlign = TextAnchor.MiddleLeft; l.style.paddingLeft = 4;
-        if (w > 0) { l.style.width = w; l.style.flexShrink = 0; } else { l.style.flexGrow = 1; l.style.flexBasis = 0; l.style.minWidth = 0; }
+        l.style.whiteSpace = WhiteSpace.NoWrap; l.style.unityTextAlign = TextAnchor.MiddleLeft; l.style.paddingLeft = pad;
+        l.style.width = w; l.style.flexShrink = 0;
         return l;
     }
 
@@ -1038,6 +1037,20 @@ internal static class Finance
     {
         try { part(st); }
         catch (Exception e) { st.Due = null; st.Sheet = null; FmTableBack(st); if (_notes++ < 20) Out.Line($"finance: {st.Kind} table: {e.Message}; FM's is back"); }
+    }
+
+    // The headings, for the width the table has. True: it is another one than before, so rows made for that one have to be made again
+    private static bool Headed(PieState st, bool again = false)
+    {
+        float inside = st.Table.contentRect.width;
+        if (!(inside > 1)) return false;      // not laid out yet, or not shown
+        bool other = Math.Abs(inside - st.Inside) > 1;
+        if (!other && !again) return false;
+        st.Inside = inside;
+        var c = st.Cols = FinanceRule.Lay(inside);
+        st.Head.Clear();
+        foreach (var (text, wide) in FinanceRule.Heads(c, st.Kind == "income" ? "Breakdown" : "Item", st.Since != "" || !st.Built)) TableCell(st.Head, wide, text, 12, Mute, c.Pad, true);
+        return other;
     }
 
     private static void StartTable(PieState st)
@@ -1051,7 +1064,7 @@ internal static class Finance
         var rows = FinanceRule.Table(now, before, _sym);
         bool since = rows.Any(r => !double.IsNaN(r.Change));
         st.Since = since ? PeriodNames[_period == 0 ? 1 : 3].ToLowerInvariant() : "";
-        st.Changed.style.visibility = since ? Visibility.Visible : Visibility.Hidden;
+        Headed(st, again: true);
         st.Due = rows; st.Sheet = new VisualElement();
         if (_notes++ < 30) Out.Line($"finance: {st.Kind} table {Periods[_period]}: {rows.Count} rows; " + string.Join(", ", rows.OrderByDescending(r => r.Share).Take(4).Select(r => $"{r.Name} {r.Total} {FinanceRule.Percent(r.Share)} {FinanceRule.Percent(r.Change)}")) + (since ? "" : "; no period before"));
     }
@@ -1059,27 +1072,43 @@ internal static class Finance
     // Six rows a frame, about a millisecond, off the page; all of them go on it together
     private static void SomeRows(PieState st)
     {
-        float full = st.Table.contentRect.width is > 100f and var w ? w : 366f, room = full - Gutter - TableCols.Sum() - 8;
-        for (int end = Math.Min(st.Due.Count, st.Sheet.childCount + 6); st.Sheet.childCount < end;) TableLine(st.Sheet, st.Sheet.childCount, st.Due[st.Sheet.childCount], room, st.Since != "");
+        if (st.Inside <= 1) { if (!Headed(st)) return; }      // its width first
+        for (int end = Math.Min(st.Due.Count, st.Sheet.childCount + 6); st.Sheet.childCount < end;) TableLine(st.Sheet, st.Sheet.childCount, st.Due[st.Sheet.childCount], st.Cols, st.Since != "");
         if (st.Sheet.childCount < st.Due.Count) return;
         st.Rows.Clear(); st.Rows.scrollOffset = Vector2.zero;
         st.Rows.Add(st.Sheet);
         st.Due = null; st.Sheet = null;
     }
 
-    private static void TableLine(VisualElement sheet, int i, FinanceRule.Row r, float room, bool since)
+    private static void TableLine(VisualElement sheet, int i, FinanceRule.Row r, FinanceRule.Columns c, bool since)
     {
-        var line = Row(sheet);
-        line.style.height = TableRow; line.style.flexShrink = 0; line.style.alignItems = Align.Center;
-        if (i % 2 == 1) line.style.backgroundColor = Hex(Olr.Tile);
-        TableCell(line, 0, r.Name, Whole(r.Name, room), Text);
-        TableCell(line, TableCols[0], r.Total, Whole(r.Total, TableCols[0] - 8), Text);
-        string share = FinanceRule.Percent(r.Share), change = FinanceRule.Percent(r.Change);
-        TableCell(line, TableCols[1], share, Whole(share, TableCols[1] - 6), Text);
-        if (!since) return;
-        int way = FinanceRule.Way(r.Change);
+        var whole = c.Stacked ? new VisualElement() : Row(sheet);
+        whole.style.height = c.High; whole.style.flexShrink = 0;
+        if (i % 2 == 1) whole.style.backgroundColor = Hex(Olr.Tile);
+        var line = whole;
+        if (c.Stacked)
+        {
+            whole.style.justifyContent = Justify.Center;
+            sheet.Add(whole);
+            TableCell(whole, c.Name, r.Name, FinanceRule.Fit(r.Name, c.Name - c.Pad, c.NameSize), Text, c.Pad);
+            line = Row(whole);
+        }
+        line.style.alignItems = Align.Center;
+        var ink = c.Stacked ? Hex(Olr.Second) : Text;
+        var cells = FinanceRule.Figures(c, r, since);
+        for (int k = 0; k < cells.Count; k++)
+        {
+            var (text, wide) = cells[k]; float pad = c.Pad;
+            if (since && k == cells.Count - 1) { Arrow(line, FinanceRule.Way(r.Change), c.Arrow); wide -= c.Arrow; pad = 2; }
+            TableCell(line, wide, text, FinanceRule.Fit(text, wide - pad, c.Size), ink, pad);
+        }
+    }
+
+    // More of the whole than before, or less; nothing where it is the same
+    private static void Arrow(VisualElement line, int way, float wide)
+    {
         var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
-        arrow.style.width = 13; arrow.style.height = TableRow; arrow.style.flexShrink = 0;
+        arrow.style.width = wide; arrow.style.height = 14; arrow.style.flexShrink = 0;
         line.Add(arrow);
         if (way != 0) Paint(arrow, (p, box) =>
         {
@@ -1087,12 +1116,7 @@ internal static class Finance
             p.strokeColor = way > 0 ? Hex(Olr.Good) : Hex(Olr.Bad); p.lineWidth = 1.6f; p.BeginPath();
             p.MoveTo(new Vector2(x - 4, y + 2 * way)); p.LineTo(new Vector2(x, y - 2 * way)); p.LineTo(new Vector2(x + 4, y + 2 * way)); p.Stroke();
         }, Keep);
-        TableCell(line, TableCols[2] - 13, change, Whole(change, TableCols[2] - 13 - 4), Text).style.paddingLeft = 2;
     }
-
-    // Letters as large as the table's, or as large as the room lets the whole text be. A label of ours has the font's own widths (the ring's key on the
-    // picture of 28 Dec: "Player Wages" at 12 is 72), a name that is a link 1.3 times those, which is what Drawn counts with
-    private static float Whole(string s, float room) { float z = TableText; while (z > 10 && Sheet.Drawn(s, z) / 1.25f > room) z--; return z; }
 
     private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
     {

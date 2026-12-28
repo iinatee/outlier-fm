@@ -16,14 +16,13 @@ namespace Outlier;
 //  * The bar says once what it said twice: its second row (the title again, one tab "Overview"), the mood of the room and the count of questions are put out of sight, for
 //    the page has them; your club's name comes before the title. "Leave Press Conference", Back and Forward are FM's own. All of it is put back with FM's page.
 //  * Its window for a comment of your own (PressConferenceAdditionalComments) opens over ours and is FM's.
-//  * The league, your matches and your career are asked of your team and of you, not of the page: what FM leaves unanswered costs a panel, never the page.
+//  * The league, your matches and the colour of the wall are asked of your team, not of the page: what FM leaves unanswered costs a panel, never the page.
 // [Views] PressConference. Log: "matchday: Press Conference".
 internal static partial class MatchDay
 {
     private sealed class RoomRead
     {
-        public readonly List<Game> Games = new(); public List<Writer> Crowd = new(); public double Years = double.NaN, Clubs = double.NaN, Nations = double.NaN;
-        public string Born = "", Fame = "", Badge = "", Long = "", Short = ""; public bool Asked;
+        public readonly List<Game> Games = new(); public List<Writer> Crowd = new(); public bool Asked;
     }
     // What was changed in FM's bar, and the club's name put into it
     private sealed class BarRead { public readonly List<VisualElement> Gone = new(), Faint = new(); public VisualElement Row, Host; public ClubView View; public int At; public bool Drawn; }
@@ -71,7 +70,7 @@ internal static partial class MatchDay
 
     // ---- what FM is asked ----------------------------------------------------------------------------------------------------------------------------------------
 
-    private static Reading Roomed(float now, bool league = true, bool career = true)
+    private static Reading Roomed(float now, bool league = true)
     {
         Fm.Release(Hold);
         var r = new Reading { From = now, Ours = ClubOurs.Team, After = true, Sides = true, Early = false }; var a = r.A; var f = r.F; var o = r.Around; var you = ClubOurs.Human; var t = r.Ours;
@@ -81,16 +80,9 @@ internal static partial class MatchDay
         {
             a.Named(you, "", r.Room.Boss, 0, false);
         }
-        if (you != null && career)
-        {
-            a.Num(you, "Age", n => o.Years = n, false); a.Ask(you, "DateOfBirth", v => o.Born = ManagerPlan.Date(TransferPlan.DateOf(ClubAsk.Str(v))), false);
-            // a figure: FM's own pages have the word for it from a table
-            a.Num(you, "NonPlayerDisplayableReputation", n => { if (StaffCardPlan.Standing(n) is > 0 and var id) o.Fame = Dump.Plain(Fm.Text(new SI.Translation.TranslationID { GameID = id }.GetTranslatedString() ?? "")); }, false);
-            a.Text(you, "CoachingBadges.CoachingQualificationBadgeString", s => o.Badge = s, false); a.Num(you, "NumberOfClubsManaged", n => o.Clubs = n, false); a.Num(you, "NumberOfNationsManaged", n => o.Nations = n, false);
-            a.Text(you, "LongestTimeAtClub", s => o.Long = s, false); a.Text(you, "ShortestTimeAtClub", s => o.Short = s, false);
-        }
         if (t == null) { r.Room.NoTable = true; return r; }
         a.Named(t, "", f.Home.H.Team, 0, false); a.Text(t, "ShortName", s => f.Home.H.Team.Brief = s, false);
+        a.Ask(t, "KitHome.BackgroundColour", v => f.Home.H.One = ClubAsk.Colour(v)); a.Ask(t, "KitHome.ForegroundColour", v => f.Home.H.Two = ClubAsk.Colour(v));      // the wall
         a.Named(t, "DivisionOrNextDivisionIfNone", f.League, 2, false); if (!league) return r;
         a.List(t, "FixtureList", rows => { o.Games.Clear(); foreach (var row in rows) o.Games.Add(HomeSite.Row(a, row)); }, most: 26);
         a.List(t, "Division.CurrentStage.LeagueTable", rows => { f.Table.Clear(); foreach (var row in rows) f.Table.Add(CompSite.Row(a, row)); }, most: 40);
@@ -125,13 +117,12 @@ internal static partial class MatchDay
         var q = r.Room; var o = r.Around; var f = r.F; string ours = f.Us.H.Team.Name;
         foreach (var row in f.Table) row.Ours = ours != "" && row.Team.Name == ours; f.Table.Sort((x, y) => (x.Pos == 0 ? 999 : x.Pos).CompareTo(y.Pos == 0 ? 999 : y.Pos));
         if (ours != "") foreach (var g in o.Games) g.Side(n => n == ours); var (last, next) = RoomFacts.Split(o.Games); f.Last.Clear(); f.Last.AddRange(last); q.Next.Clear(); q.Next.AddRange(next);
-        q.Born = RoomFacts.Age(o.Years, o.Born); q.Career.Clear(); if (q.Boss.Is) q.Career.AddRange(RoomFacts.Record(o.Fame, o.Badge, o.Clubs, o.Nations, o.Long, o.Short));
-        q.Writers = RoomFacts.Take(q.Writers, o.Crowd); foreach (var w in q.Writers) w.Asks = f.Asker.Is && !f.Done && w.P.Name == f.Asker.Name;
+        q.Writers = RoomFacts.Take(q.Writers, o.Crowd, q.Turn); foreach (var w in q.Writers) w.Asks = f.Asker.Is && !f.Done && w.P.Name == f.Asker.Name;
     }
 
     private static void Listed(Page p, Reading r, float now)
     {
         if (r.Around.Asked) return; r.Around.Asked = true; Round(r); var q = r.Room; var o = r.Around;
-        Note($"Press Conference: all in after {(now - p.From) * 1000:0} ms: question {r.Now.Asked} of {r.Now.Of}, {r.Now.Count}, {o.Crowd.Count} journalists ({o.Crowd.Count(w => w.Paper != "")} with their media, {o.Crowd.Count(w => w.Mood != "")} with a mood), atmosphere {(q.Mood != "" ? "known" : "not known")}, table {r.F.Table.Count}, {r.F.Last.Count} matches played and {q.Next.Count} to come; you: {(q.Boss.Is ? $"{q.Career.Count(c => c.Said != "-")} of {q.Career.Count} lines" : "not known")}; not answered: {r.Missing}");
+        Note($"Press Conference: all in after {(now - p.From) * 1000:0} ms: question {r.Now.Asked} of {r.Now.Of}, {r.Now.Count}, {o.Crowd.Count} journalists ({o.Crowd.Count(w => w.Paper != "")} with their media, {o.Crowd.Count(w => w.Mood != "")} with a mood), atmosphere {(q.Mood != "" ? "known" : "not known")}, table {r.F.Table.Count}, {r.F.Last.Count} matches played and {q.Next.Count} to come; you: {(q.Boss.Is ? "known" : "not known")}, the wall's colour {(r.F.Us.H.One != null ? "known" : "not known")}; not answered: {r.Missing}");
     }
 }

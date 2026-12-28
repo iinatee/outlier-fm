@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outlier;
+
+// The six Training pages (TrainingPlan, TrainingPeople, TrainingGroups). All made up
+static class Trainings
+{
+    private static readonly string[] Names = { "Joaquim Ferrander", "Tobias Bretherton", "Kadri", "Yannick Wintersol", "Vicente Manuel Ortuño", "Josip Conesa", "Lindon Marcello", "Aleksandar Spasojevski", "Gilmar", "Ivandro Fluor", "Maurice Reynard", "Niccolò Capobianchi", "Farid Ghorbanpour",
+        "Tom Ardley", "Milan Hrubesch", "Pavel Kranjc", "Ciaran Doyle", "Luis Barrientos", "Jonas Weidemann", "Sam Okaforson", "Jan-Willem van der Laan-Hoekstra", "Per Halvorsen" };
+    private static readonly string[] Pos = { "GK", "GK", "GK", "D/WB (R)", "D/WB/M (R)", "D (RC)", "D (RC), DM", "D (RC), DM", "D (RC), M (C)", "D (C)", "D (LC), WB (L)", "D (C), DM, M (C)", "DM", "M (C)", "M/AM (RL)", "AM (RLC), ST (C)", "AM (L)", "ST (C)", "ST (C)", "M (C), AM (C)", "D/WB/M/AM (RL)", "ST (C)" };
+    private static readonly string[] Status = { "Domestic Cup Goalkeeper", "Important Player", "Emergency Backup", "Regular Starter", "Squad Player", "Emergency Backup", "Impact Sub", "Impact Sub", "Impact Sub", "Regular Starter", "Regular Starter", "Star Player", "Impact Sub" };
+    private static readonly string[] Focus = { "Agility and Balance", "Agility and Balance", "None", "Quickness", "Crossing", "None", "Strength", "Passing", "None", "Aerial", "None", "Defensive Positioning", "None" };
+    private static readonly string[] Roles = { "Ball-Playing Goalkeeper", "Ball-Playing Goalkeeper", "Goalkeeper", "Wing-Back", "Wing-Back", "Centre-Back", "Centre-Back", "Ball-Playing Centre-Back", "Centre-Back", "Centre-Back", "Centre-Back", "Centre-Back", "Defensive Midfielder" };
+    private static readonly string[][] Ups = { new[] { "Handling" }, new[] { "Agility", "Handling", "Throwing" }, new string[0], new[] { "Pace", "Acceleration" }, new[] { "Crossing", "-Stamina" }, new string[0], new[] { "Strength" }, new[] { "Passing", "Vision" }, new[] { "Marking" }, new[] { "Heading" }, new[] { "-Pace" }, new[] { "Positioning" }, new string[0] };
+
+    private static readonly (string Name, (int, string)[] All)[] Kinds =
+    {
+        ("Tactical Understanding", new[] { (0, "Passing Style"), (1, "Build Up"), (2, "Chance Creation"), (3, "In Possession Shape"), (4, "Pressing Trap"), (5, "Line of Engagement"), (6, "Pressing Intensity"), (7, "Out Of Possession Shape") }),
+        ("Match Preparation", new[] { (100, "Ball Progression"), (101, "Press Avoidance"), (102, "Final Third"), (103, "Defensive Block"), (104, "Defensive Positioning"), (105, "Defensive Engagement"), (106, "Corners"), (107, "Free Kicks"), (108, "Throw-Ins") }),
+        ("Footballing Development", new[] { (201, "Attacking Ball Work"), (202, "Defensive Ball Work"), (203, "Possession Ball Work"), (200, "Individual Development") }),
+        ("Physical and Recovery", new[] { (300, "Rest"), (301, "Recovery"), (302, "Light Conditioning"), (303, "Conditioning"), (304, "Heavy Conditioning") }), ("Extra-Curricular", new[] { (400, "Team Bonding"), (401, "Community Outreach") }),
+    };
+    private static string Of(int t) => t == 402 ? "Travel" : Kinds.SelectMany(k => k.All).First(k => k.Item1 == t).Item2;
+
+    internal static TrainFacts Facts(bool full = true)
+    {
+        var f = new TrainFacts { Team = "x", ThisMonth = 1 }; if (!full) return f; TrainScore S(double a, double b = double.NaN) => new() { Lo = double.IsNaN(b) ? a : a, Hi = double.IsNaN(b) ? a : b };
+        var c = f.Tactic; c.Name = "Rotterdam 5-2-2-1 v4"; c.Team = "x"; c.Understanding = S(5); c.Then = S(6); c.Ability = S(7); c.BuyIn = S(3); c.Match = S(8); c.Overall = S(5);
+        var now = new[] { 6, 4, 5, 6, 3, 4, 6, 3.0 }; var then = new[] { 6, 4, 4, 6, 5, 6, 8, 5.0 }; for (int i = 0; i < 8; i++) { c.Areas[i].Now = S(now[i]); c.Areas[i].Then = S(then[i]); }
+        foreach (var (n, i) in new[] { "July 2026", "August 2026", "September 2026", "October 2026", "November 2026" }.Select((n, i) => (n, i))) f.Months.Add((n, i));
+        foreach (var (n, all) in Kinds) f.Kinds.Add(new TrainKind { Name = n, In = true, All = all.Select(a => new TrainSession { Type = a.Item1, Name = a.Item2 }).ToList() }); TrainingRule.Match(c.Areas, f.Kinds.SelectMany(k => k.All));
+        var weeks = new[] { "302 0 5|200 1 4|304 2 4|303 4 200|302 100 200|303 200 402|300 300 300", "402 m 402|300 300 300|0 4 200|5 6 200|102 107 300|402 m 402|300 300 300", "5 6 200|4 7 200|302 5 6|301 7 300|102 106 300|300 m 300|300 300 300", "303 201 200|202 203 200|303 201 200|302 6 300|100 105 300|402 m 402|300 300 300", "301 0 200|1 4 200|302 2 3|200 300 300|102 300 300|300 m 300|300 300 300" };
+        var names = new[] { ("Pre-Season", "Late"), ("Tactical Focus", "In Possession"), ("Tactical Focus", "Out Of Possession"), ("Development Focus", "Balanced"), ("Tactical Focus", "In Possession") }; var opp = new[] { ("Lugano", "LUG", "FR", 0x5C6B45u, "A"), ("Evertsen", "EVE", "PL", 0x4B2E83u, "A"), ("Manchester Citadel", "MCI", "PL", 0x4B2E83u, "H"), ("Fulmar", "FUL", "PL", 0x4B2E83u, "A"), ("Brighthelm & Hove", "BHA", "PL", 0x4B2E83u, "H") }; int at = 0;
+        for (int w = 0; w < 5; w++)
+        {
+            var week = new TrainWeek { Category = names[w].Item1, Name = names[w].Item2, Edit = w > 0, Paste = true, Intensity = 45 + 6 * w }; f.Weeks.Add(week); var from = new DateTime(2026, 8, 10).AddDays(7 * w); week.Start = (from.Year, from.Month, from.Day);
+            foreach (var (n, bad, good) in new[] { ("Tactical Understanding", 0.0, 6.0), ("Injury Risk", 0, 1), ("Condition", 0.5, 0), ("Fatigue", 1.7, 0), ("Sharpness", 0, 3.5), ("Happiness", 0, 2.2) }) week.Effects.Add(new TrainEffect { Name = n, Bad = bad, Good = good });
+            week.Days = weeks[w].Split('|').Select((s, d) =>
+            {
+                var date = from.AddDays(d); var day = new TrainDay { Date = (date.Year, date.Month, date.Day), In = true, Past = w == 0 && d < 4, Today = w == 0 && d == 4, Intensity = s.Contains("m") ? 90 : d == 6 ? 0 : 30 + 9 * d };
+                day.Slots = s.Split(' ').Select((q, i) => { if (q == "m") { var (n, b, k, col, v) = opp[at++ % opp.Length]; return new TrainSlot { Index = i, Type = 500, Opp = new Named(n), OppBrief = b, Comp = new Named(k == "PL" ? "Premier League" : "Friendly"), CompBrief = k, Colour = col, Venue = v }; } int t = int.Parse(q); return new TrainSlot { Index = i, Type = t, Name = Of(t), Edit = t != 402, EditIn = true }; }).ToArray(); return day;
+            }).ToArray();
+        }
+        foreach (var (n, all) in new[] { ("Pre-Season", "Early,Mid,Late"), ("Tactical Focus", "Balanced,In Possession,Out Of Possession,Set Pieces"), ("Development Focus", "Balanced,Attacking,Defending"), ("Physical Focus", "Light,Heavy"), ("Congested Fixtures", "One Match,Two Matches"), ("Custom", "") }) f.Plans.Add(new TrainPlans { Name = n, In = true, All = all.Split(',', StringSplitOptions.RemoveEmptyEntries).Select((s, i) => new TrainPlan { Name = s, Recommended = i == 1 }).ToList() });
+        foreach (string s in new[] { "We aren't working on Build Up this week, and it is one of our weaker areas in this tactic.", "Pressing Trap is still new to the players. A session a week would help.", "The players are happy with the balance of the week.", "Two matches in the week leave little time to recover." }) f.Advice.Add(new TrainAdvice { Text = s, KindIn = true, Good = s.StartsWith("The") }); f.AdviceIn = true;
+        for (int i = 0; i < Names.Length; i++)
+        {
+            int k = i % 13; var m = new TrainMan { P = new Named(Names[i]) { Ref = "f" + i % 13 }, Id = "p" + i, Src = "x", Status = Status[k], Position = Pos[i], Focus = Focus[k], Role = Roles[k], Oop = i < 3 ? "Goalkeeper" : "Centre-Back", Intensity = i % 4 == 2 ? "Normal" : "Automatic", Happiness = "Delighted", Injury = i % 5 == 4 ? "Increased" : "Low", Age = 18 + i % 15, Rating = i % 4 == 2 ? double.NaN : 7.1 + i % 7 * 0.4, Condition = 99 - i * 2, ReportIn = true, RecentIn = true, Report = true, DetailIn = true, FocusIn = true, LevelNo = 3 }; f.Men.Add(m);
+            m.Now = DealRule.Stars.Halves(1 + 5 + i % 4, 1 + 5 + i % 4); m.Then = DealRule.Stars.Halves(8, 8); m.Changes = Ups[k].Select(s => new TrainChange { Name = s.TrimStart('-'), Up = s[0] != '-', Value = 12 + i % 6 }).ToList(); m.Recent = m.Changes.Take(1).ToList(); if (Focus[k] != "None") m.Trained = Focus[k] == "Quickness" ? new() { "Pace", "Acceleration" } : Focus[k].Split(" and ").ToList();
+            for (int q = 0; q < 7; q++) m.Line.Add((q, k is 2 or 5 or 12 ? 4 : k == 10 ? 14 - q * 0.6 : 5 + Math.Floor(q * (1 + k % 3) * 0.6)));
+            foreach (string s in new[] { "No Pitch or Gym Work", "Half", "Normal", "Double" }.Prepend("Automatic")) m.Choices.Add(new TrainLevel { Name = s });
+            void Group(string n, string all) => m.Attrs.Add(new TrainAttrs { Name = n, All = all.Split(',').Select((a, z) => new TrainAttr { Name = a, Value = 2 + (z * 7 + i * 3) % 18, Move = m.Changes.Find(c => c.Name == a) is { } c ? c.Up ? 1 : -1 : 0 }).ToList() });
+            if (i < 3) Group("Goalkeeping", "Aerial Reach,Command Of Area,Communication,Eccentricity,First Touch,Handling,Kicking,One On Ones,Passing,Punching (Tendency),Reflexes,Rushing Out (Tendency),Throwing"); else Group("Technical", "Corners,Crossing,Dribbling,Finishing,First Touch,Free Kick Taking,Heading,Long Shots,Long Throws,Marking,Passing,Penalty Taking,Tackling,Technique");
+            Group("Mental", "Aggression,Anticipation,Bravery,Composure,Concentration,Decisions,Determination,Flair,Leadership,Off The Ball,Positioning,Teamwork,Vision,Work Rate"); Group("Physical", "Acceleration,Agility,Balance,Jumping Reach,Natural Fitness,Pace,Stamina,Strength"); if (i < 3) Group("Technical", "Free Kick Taking,Penalty Taking,Technique");
+            m.Pros.Add("Trains well and sets an example to the younger players in the squad."); m.Pros.Add("Quick over the first few yards."); m.Cons.Add("Would need time to learn the role we want."); m.Mentor = i % 3 == 0 ? "Mentoring Group 1" : "";
+        }
+        f.MenIn = f.BestIn = f.GroupsIn = f.CoachesIn = f.WeeksIn = true; f.Best = f.Men.OrderByDescending(m => double.IsNaN(m.Rating) ? 0 : m.Rating).Take(3).ToList();
+        for (int g = 0; g < 4; g++) f.Groups.Add(new TrainGroup { Name = $"Mentoring Group {g + 1}", Id = "g" + g, Who = Enumerable.Range(g * 3, 3).Select(i => f.Men[i].P).ToArray(), Status = Enumerable.Range(g * 3, 3).Select(i => f.Men[i].Status).ToArray(), Pull = new[] { g % 4, (g + 2) % 4, 3 - g } });
+        for (int i = 0; i < 4; i++) f.Levels.Add(new TrainLevel { No = i, Name = new[] { "No Pitch or Gym Work", "Half", "Normal", "Double" }[i] }); for (int i = 0; i < 5; i++) f.Conditions.Add(new TrainCondition { No = i, Level = new[] { 0, 1, 2, 2, 3 }[i] });
+        foreach (var w in f.Weeks) foreach (var d in w.Days) foreach (var s in d.Slots) if (s.Match) f.Fixtures.Add((s, TrainingRule.When(d)));
+        var jobs = new[] { "Assistant Manager", "Coach", "Coach", "Coach", "Fitness Coach", "Goalkeeping Coach", "Set Piece Coach" };
+        for (int i = 0; i < 7; i++) { var q = new TrainCoach { P = new Named(new[] { "Aaron Delacroix", "Domenico Vernazza", "Markus Pilarski", "Riccardo Adami", "Milan Hruby", "Keiko Tanabe", "Teodor Lindqvist" }[i]) { Ref = "f" + i }, Job = jobs[i] }; f.Coaches.Add(q); for (int a = 0; a < 9; a++) q.Cells[a] = new TrainCell { On = a % 7 == i, Edit = true, Data = "x", Stars = DealRule.Stars.Halves(2 + (a * 3 + i * 5) % 7, 2 + (a * 3 + i * 5) % 7) }; }
+        for (int a = 0; a < 9; a++) f.Lead[a] = DealRule.Stars.Halves(7 + a % 3, 7 + a % 3); return f;
+    }
+
+    internal static IEnumerable<(string, Bx)> Pages() => Pages(2030, 867).Concat(Pages(TrainingPlan.MinW, TrainingPlan.MinH).Select(p => (p.Item1 + "-small", p.Item2)));
+    internal static IEnumerable<(string, Bx)> Pages(float w, float h)
+    {
+        {
+            var f = Facts(); const string n = ""; yield return ("training-overview" + n, TrainingPlan.Build(f, new TrainLook { Undo = 1, Copied = "20260817" }, w, h)); yield return ("training-sessions" + n, TrainingPlan.Build(f, new TrainLook { Menu = "slot:20260826:0", Week = "20260824" }, w, h));
+            yield return ("training-plans" + n, TrainingPlan.Build(f, new TrainLook { Menu = "plan:20260831", Said = "FM did not take the change. Press again to use FM's own window." }, w, h)); yield return ("training-individual" + n, TrainingPeople.Individual(f, new TrainLook { Man = "p1" }, w, h)); yield return ("training-report" + n, TrainingPeople.Individual(f, new TrainLook { Man = "p4", Tab = "report", Menu = "filter" }, w, h));
+            yield return ("training-development" + n, TrainingPeople.Development(f, new TrainLook { Man = "p3" }, w, h)); yield return ("training-mentoring" + n, TrainingGroups.Mentoring(f, new TrainLook(), w, h)); yield return ("training-intensity" + n, TrainingGroups.Intensity(f, new TrainLook(), w, h)); yield return ("training-coaches" + n, TrainingGroups.Coaches(f, new TrainLook(), w, h));
+        }
+        var e = Facts(false); yield return ("training-empty", TrainingPlan.Build(e, new TrainLook(), w, h)); yield return ("training-empty2", TrainingPeople.Individual(e, new TrainLook(), w, h)); yield return ("training-empty3", TrainingGroups.Intensity(e, new TrainLook(), w, h));
+    }
+}

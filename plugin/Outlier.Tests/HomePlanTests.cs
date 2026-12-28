@@ -84,7 +84,7 @@ public class HomePlanTests
     }
 
     // What comes up under the mouse (owner 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
-    [Theory, InlineData(2061, 889), InlineData(2258, 860)]
+    [Theory, InlineData(2061, 889), InlineData(2226, 889), InlineData(2258, 860)]
     public void An_injured_player_among_yours_says_so_in_every_look_and_the_rest_do_not(int w, int h)
     {
         int seen = 0;
@@ -134,6 +134,36 @@ public class HomePlanTests
         g = f.Games.Last(q => q.Opp.Name == "NAC");
         Assert.Contains("12th in the Eredivisie, 8 points", HomePlan.Known(f, g));
         Assert.Contains("Last meeting: won 3 - 0 on 5 September", HomePlan.Known(f, g));
+    }
+
+    // 0.48.0: the last match read 2 - 1 with Arsenal first, its pop-up 1 - 2 with Newcastle first
+    [Fact]
+    public void EveryLayoutHasAMatchInTheOrderOfItsPopUp()
+    {
+        foreach (var make in new Func<HomeFacts>[] { Homes.Days, Homes.After }) foreach (bool home in new[] { true, false })
+        {
+            var f = make(); var g = f.Face == 1 ? f.Last : f.Next; g.Home = home;
+            if (g.Over) { g.Score = "2 - 1"; g.Result = 1; }
+            string first = home ? f.Us.Team.Name : f.Opp.Team.Name, second = home ? f.Opp.Team.Name : f.Us.Team.Name, score = home ? "2 - 1" : "1 - 2";
+            for (int d = 0; d < LayoutRule.Home.Names.Length; d++)
+            {
+                if (All(HomePlan.Build(f, d, 2061, 889)).FirstOrDefault(k => k.Key == "stage") is not { } stage) continue;
+                var badges = All(stage).Where(k => k.Badge != null && k.Faint == 1 && k.W is > 80 and < 171).OrderBy(k => k.X).Select(k => k.Badge.Name).ToArray();
+                Assert.Equal(new[] { first, second }, badges);
+                if (g.Over) Assert.Contains(All(stage), k => k.Text == score);
+            }
+            if (!g.Over) continue;
+            Assert.Contains(All(HomePlan.MatchCard(f, g)), k => k.Text == score);
+        }
+    }
+
+    [Fact]
+    public void AMatchNotYetPlayedHasNoScore()
+    {
+        var g = new Game { One = new("Aston Villa"), Two = new("Sunderland"), OneN = 0, TwoN = 0, Time = "17:30", Result = 2 };
+        g.Side(n => n == "Sunderland"); Assert.Equal("", g.Score); Assert.Equal(2, g.Result);
+        g.Over = true; g.Side(n => n == "Sunderland"); Assert.Equal("0 - 0", g.Score);
+        Assert.False(DayRule.Began(false, 0, 0)); Assert.False(DayRule.Began(true, double.NaN, 0)); Assert.True(DayRule.Began(true, 0, 0)); Assert.True(DayRule.Began(false, 0, 1));
     }
 
     // The owner's picture of 0.18.0: "Chance", "Out" and "In" in the week, for "Chance Creation", "Out of Possession" and "In Possession"

@@ -28,7 +28,7 @@ change that needs it, and say why in the commit message.
 import argparse, os, re, sys
 
 BUDGET = {
-    'sheet_bytes_total': 337_200,     # all .uss files together, without their comments, which no element is ever checked against (after
+    'sheet_bytes_total': 340_600,     # all .uss files together, without their comments, which no element is ever checked against (after
                                       # 0.11.0: 249.7 KB. Up to then the comments counted: 13 Dec 2026: 75 KB; 20 Dec, v1.0's 16:9 fixes: 151.0 KB,
                                       # 31 KB of it the comments that record each rule's measurements; 21 Dec, the scale
                                       # changeable in game: 215.6 KB, 67 KB of it the two scale sheets, read once at start;
@@ -43,9 +43,10 @@ BUDGET = {
                                       # the positions' colours in each theme, 15 variables more in classes only the root has, one of them at a time)
                                       # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more;
                                       # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more;
-                                      # after 0.48.2: 0.1 KB for a contract's length, whole in its field
+                                      # after 0.48.2: 0.1 KB for a contract's length, whole in its field;
+                                      # for 0.49: the in-game editor's pages, 1.7 KB in a sheet of their own
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_666,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_699,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -63,7 +64,11 @@ BUDGET = {
                                       # after 0.44: one more, on 18 buttons that stay light under the mouse,
                                       # and one on the two marks of those arrows, lit under the mouse now that they have no boxes;
                                       # after 0.47: one more, on the name of a player on loan, by a class only such a row has;
-                                      # after 0.48.2: one more, on the length of a contract, by the id of that row)
+                                      # after 0.48.2: one more, on the length of a contract, by the id of that row;
+                                      # for 0.49: 13 more for the in-game editor, five by classes only its pages have, and eight for an
+                                      # attribute's number in its edit box, which has a colour of its own that keeps the row's out;
+                                      # and 20 for the page list as a strip of icons (1.6 KB, until then 16:9's alone: MORE_169), all by classes
+                                      # and ids that only that list and what holds the pages have)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with
@@ -86,10 +91,10 @@ BUDGET = {
                                       # 0.33: 383, of which 96 are the boxes of FM's Preferences, made only while that window is open)
 }
 
-# What the 16:9 skin may have beyond that: the page list as a strip of icons that opens (skin/variants/16x9/styles/navigation.add.uss, 27 Dec 2026), all
-# of it by classes and ids that only the list and the top bar have; after 0.47.2 smaller letters where a page's tabs still don't fit: 0.1 KB more
-# after 0.48.2 the contract and transfer talks where FM's cards are 312 wide (negotiation.add.uss): 1.4 KB, by ids and classes those pages alone have
-MORE_169 = {'sheet_bytes_total': 2_900, 'selectors_total': 41}
+# What the 16:9 skin may have beyond that: the steps in which the top bar makes room for a page's tabs (navigation.add.uss), by classes and ids that only
+# the bar has; after 0.48.2 the contract and transfer talks where FM's cards are 312 wide (negotiation.add.uss): 1.4 KB, by ids and classes those pages alone have,
+# and the list of roles on a team's Staff tab (cards.add.uss): 0.3 KB, three rules under one class that only that list gets
+MORE_169 = {'sheet_bytes_total': 2_100, 'selectors_total': 27}
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
