@@ -1519,6 +1519,7 @@ import playergraphs  # noqa: E402,F401  (a player's own Player Analytics: the Da
 import lastmatch  # noqa: E402,F401  (Last Match: two wide graphs over five, each with its sentence)
 import finances  # noqa: E402,F401  (the tables on Finances)
 import playerviews  # noqa: E402,F401  (the Player Database's views and the columns FM doesn't have)
+import planner  # noqa: E402,F401  (Squad Planner: players on loan, and the position in the first eleven; after tacticcells.py)
 import matchbars  # noqa: E402,F401  (a match's own bars: menu, squad, score; the match modules after every patch that touches FM's match screens)
 import matchmenus  # noqa: E402,F401  (Shouts and Tweaks)
 import matchinstructions  # noqa: E402,F401  (a match's Instructions, every choice in view; after tactics.py)

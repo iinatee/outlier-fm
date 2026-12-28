@@ -207,3 +207,22 @@ def test_the_16x9_build_takes_the_narrow_first_xi(monkeypatch):
         ctx = Ctx(); ctx.aspect = aspect
         P._ultrawide(ctx, lambda: seen.__setitem__(aspect, uw.PLANNER_XI_NARROW))
     assert seen == {'16:9': True, '21:9': False}
+
+
+# ---- the position each of the first eleven is picked in (planner.py), first in that table: its width doesn't follow the table's
+def xi_name_beside_position(aspect, area):
+    import planner as N
+    wide = dict(XI_FACTORY)
+    if aspect == '16:9': wide.update({'tactical-effectiveness-gauge': 78, N.IP: N.STARS_169, N.OOP: N.STARS_169})    # the gauge: cuts169.py
+    cols = N.columns(aspect); assert cols[0] == N.COLUMN and cols.count(N.COLUMN) == 1
+    return wide['portrait-name'] * (area - N.WIDE) / sum(wide[c] for c in cols[1:])
+
+
+def test_first_xi_names_stay_whole_beside_the_position():
+    assert xi_name_beside_position('21:9', XI_219) >= XI_NAME
+    assert xi_name_beside_position('16:9', XI_169 + 32) >= XI_NAME - 0.5      # cuts169.eleven gives the table 32 more
+
+
+def test_the_longest_position_fits_its_box():
+    import planner as N
+    assert N.WIDE - N.GAP - 2 * 1.3 - N.INSET >= 46.0                         # "WB (R)" in the game (test_tacticcells.py)
