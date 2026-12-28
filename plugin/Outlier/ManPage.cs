@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// A player's own Player Analytics (profile > Performance; Nathan 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in
+// A player's own Player Analytics (profile > Performance; the owner 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in
 // the data hub under team and player analytics"). Its graphs are the Data Hub's and are drawn, hovered and opened as there (Projection,
 // Captions, Expand); only what they are about is another: this player, not all of ours. Here: whose page it is and their figures, asked for
 // once as the page gets its graphs (TileRows.Meet) and settled before any of them is drawn, so that nothing changes over on show.

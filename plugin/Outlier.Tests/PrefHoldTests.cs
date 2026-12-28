@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// Nathan 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is clicked. Make it smooth." (PrefHold.cs)
+// The owner 26 Dec 2026, on 0.39.1: "Preferences shouldn't save unless confirm is clicked. Make it smooth." (PrefHold.cs)
 [Collection("the scale")]
 public class PrefHoldTests : IDisposable
 {

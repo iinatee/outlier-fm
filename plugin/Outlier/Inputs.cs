@@ -44,7 +44,7 @@ internal static class Inputs
         if (_looks == 2) BindSide(list);
     }
 
-    // 0.9.3 (WTS idea 23; Nathan 21 Dec 21:09, after trying 0.9.2's back = Continue: "I want the forward button to
+    // 0.9.3 (WTS idea 23; the owner 21 Dec 21:09, after trying 0.9.2's back = Continue: "I want the forward button to
     // continue, and the back button to go back"). The 0.8.1 run's look at FM's actions: Navigation/Continue [pad North,
     // Space]; Navigation/Forward [right arrow, mouse forward, virtual mouse forward]; Global/Cancel [Escape, left arrow,
     // pad East] - FM's back (left arrow mirrors Forward's right arrow); nothing on the mouse back button. So, for this
@@ -133,7 +133,7 @@ internal static class Inputs
         catch (Exception e) { Out.Line("inputs: binding the mouse side buttons failed: " + Settings.FirstLine(e.Message)); _cont = _cancel = null; }
     }
 
-    // 0.9.3: Nathan's forward side button did nothing in 0.9.2, even with FM's own Navigation/Forward binding on it. So
+    // 0.9.3: The owner's forward side button did nothing in 0.9.2, even with FM's own Navigation/Forward binding on it. So
     // every side button press Unity sees is logged (8 of each). 0.9.6: the keyboard key names 0.9.3 logged are gone (the
     // 0.9.4 run answered the question: both buttons reach FM; they recorded what was typed).
     private static int _fwdSeen, _backSeen;

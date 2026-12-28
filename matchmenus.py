@@ -1,4 +1,4 @@
-"""Shouts and Tweaks of a match, as drawn (Fm Skin/screens/matchday-overhaul/v11-menus; Nathan, 26 Dec 2026 16:23: "Build as drawn", after
+"""Shouts and Tweaks of a match, as drawn (Fm Skin/screens/matchday-overhaul/v11-menus; the owner, 26 Dec 2026 16:23: "Build as drawn", after
 his "Shouts (reworked) and Tweaks (reworked)" on 0.37). The six shouts stand in two columns, each with what it does under its name. The
 fifteen tweaks stand in three groups, and what the one under the mouse does is in a box in the room the third leaves. Both menus have a head
 with their name and Team or Individual; Individual has the players at the left and what can be said or told to them at the right.
@@ -110,7 +110,7 @@ def _tabs(t, b, ink, name, high):
 
 
 def _panel(t, ink, box, wide, high):
-    # its width is fixed: left to what holds it, Shouts came out little more than half as wide as its rows (Nathan's 0.37: "encourages them to keep", cut off)
+    # its width is fixed: left to what holds it, Shouts came out little more than half as wide as its rows (the owner's 0.37: "encourages them to keep", cut off)
     ink.put(box, width=wide, min_width=wide, height=high, max_height=2000.0, flex_shrink=0, background_color=WELL, overflow='hidden', **_edge(1.0, LINE), **_round(7.0))
     ink.put(_only(t.named('TabsContent'), 'content'), background_color=CLEAR, max_height=2000.0)
 
@@ -118,7 +118,7 @@ def _panel(t, ink, box, wide, high):
 def _room(t, b, ink, tab, wide, high):
     """what a tab holds, in a box of its own that has the size. Never on the tab itself: when another is opened, FM puts the one that is left in
     place with a size of its own and then takes width and height off it (TabGroup.RemoveClosingTab), so on return it had none and the menu was
-    its head only (Nathan's 0.38: "Clearly doesn't work")"""
+    its head only (the owner's 0.38: "Clearly doesn't work")"""
     kids = list(t.children(tab)); box = b.box(tab, name='OlrTabRoom'); ink.put(box, width=wide, height=high, flex_grow=0, flex_shrink=0)
     for k in kids: _move(t, k, box)
     ink.put(tab, flex_grow=0, **_pad(0)); return box

@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The match page on one grid (Nathan 24 Dec 2026 15:00, on 0.22.0: "too far from the feel of the game ... overly cartoonish", "so zoomed in in comparison
+// The match page on one grid (owner 24 Dec 2026 15:00, on 0.22.0: "too far from the feel of the game ... overly cartoonish", "so zoomed in in comparison
 // with the rest of the game", "I don't want to have to constantly change between windows"; 15:42: all of FM's own information and more, more of it at once;
 // 15:52 "Build it as drawn": Fm Skin/screens/matchday-overhaul/v7). Seven columns, four rows: each side's table and four pitches at its own end, the match
 // between them. Every panel has the same head, the same letters and the same lines, and stands by itself over the ground: no band across the top.
@@ -17,7 +17,7 @@ namespace Outlier;
 internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
-    public bool Large, Stats; public float On, Full; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft = true, HideRight = true, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 }; public readonly string[] Second = { "net", "net" };      // Large: the live match over the three beside and under it; On: how far it has grown there, 0 to 1; Stats, Full: the same of the match stats, over those and the live match; HideLeft, HideRight: the panels beside a highlight are shut until he opens one (Nathan 26 Dec 2026, of 0.36: "These tables shouldn't appear by default"); Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
+    public bool Large, Stats; public float On, Full; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft = true, HideRight = true, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 }; public readonly string[] Second = { "net", "net" };      // Large: the live match over the three beside and under it; On: how far it has grown there, 0 to 1; Stats, Full: the same of the match stats, over those and the live match; HideLeft, HideRight: the panels beside a highlight are shut until he opens one (owner 26 Dec 2026, of 0.36: "These tables shouldn't appear by default"); Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
 internal static partial class MatchGrid
@@ -36,7 +36,7 @@ internal static partial class MatchGrid
 
     // ---- the grid -----------------------------------------------------------------------------------------------------------------------------------------------
 
-    // Small faces in front of the names, in the lists, on the formation pitch, among those who stand out and in the strip at the foot (Nathan 24 Dec 2026 18:44: "I need player
+    // Small faces in front of the names, in the lists, on the formation pitch, among those who stand out and in the strip at the foot (owner 24 Dec 2026 18:44: "I need player
     // faces along the bottom ... player faces in squad lists an standing out, even small"). The reports at the breaks and the match page have them
     internal const bool Faces = true;
 
@@ -54,7 +54,7 @@ internal static partial class MatchGrid
     // Over a side's own column and as far into the middle as the two columns of a wide screen reach: one player, or a pitch opened large
     private static (float X, float Y, float W, float H) Over((float X, float Y, float W, float H) a, float w, bool home) { if (!Slim(w)) return a; var (x, mid) = Across(w, home ? 2 : 4, 1); return home ? (a.X, a.Y, x + mid - a.X, a.H) : (x, a.Y, a.X + a.W - x, a.H); }
     private static readonly float[] Rows = { 162, 162, 192, 192 };
-    // The match page's own: it reaches from FM's bar on top down to the squad's (Nathan 26 Dec 2026, of 0.38: "I don't love the blank strip above and below"), and what it won
+    // The match page's own: it reaches from FM's bar on top down to the squad's (owner 26 Dec 2026, of 0.38: "I don't love the blank strip above and below"), and what it won
     // goes to the graphs. The three columns in the middle end over the commentary, whose place is a panel of the page too: while FM shows none, the last line stands there
     private static readonly float[] Mine = { 160, 160, 212, 212 }; internal const float SaidH = 35;
     internal static (float X, float Y, float W, float H) On(float w, float h, float col, int row, int cols, int rows)
@@ -91,9 +91,9 @@ internal static partial class MatchGrid
         if (Slim(w) && Unseen(f, key)) return new Bx { Key = key };
         if (key == "full") return f.Grid.Stats || f.Grid.Full > 0 ? Moves(Full(f, w, h)) : new Bx { Key = key };
         var (x, y, a, b) = key == "live" ? LiveAt(w, h, f.Grid.On) : Place(key, w, h); Draw(page, f, key, x, y, a, b); var t = page.Kids[^1];
-        // the live match grows and shrinks by a press anywhere on it (Nathan 25 Dec 2026, of 0.35: "just click the tile and it expands"), its parts moving with it
+        // the live match grows and shrinks by a press anywhere on it (owner 25 Dec 2026, of 0.35: "just click the tile and it expands"), its parts moving with it
         if (key == "live") { t.Do = f.Grid.Large ? "live:small" : "live:large"; return Moves(t); }
-        // and so do the match stats, over the four under them (Nathan 26 Dec 2026, of 0.36: "'view stats' is what happens when the match stats graph is selected, and then expands over these 4 tiles")
+        // and so do the match stats, over the four under them (owner 26 Dec 2026, of 0.36: "'view stats' is what happens when the match stats graph is selected, and then expands over these 4 tiles")
         if (key == "stats") t.Do = "stats:large";
         // a side's pitch is opened by a press anywhere on it, on a player too ("Clicking a player icon on a graph should bring up the graph, not the player info"), and shows that by the hand alone
         if (key.Length > 1 && Views.Any(v => v.Key == key[1..])) { Quiet(t, true); t.Do = $"wide:{key[0]}:{key[1..]}"; if (Slim(w)) Choose(t, key); } return t;
@@ -139,7 +139,7 @@ internal static partial class MatchGrid
     }
 
     // What lies behind the panels: the match, darkened, all but the place of FM's small pitch. It begins with nothing at the top, where the stadium goes on behind FM's bar, and is gone before the ticker, without an edge
-    // anywhere (Nathan 26 Dec 2026, of 0.36: "I don't like the faint darkening behind the tiles. That should fade smoother")
+    // anywhere (owner 26 Dec 2026, of 0.36: "I don't like the faint darkening behind the tiles. That should fade smoother")
     internal const uint Shade = Olr.Deep; internal const float ShadeTop = 0f, ShadeA = 0.34f; private const float ShadeIn = 0.24f, ShadeOut = 0.42f;
     // How dark it is so far down the page, 0 to 1
     internal static float Shaded(float at)
@@ -162,7 +162,7 @@ internal static partial class MatchGrid
     }
     // FM's own small pitch with the men moving on it: in the middle of its panel, in the shape FM draws it
     internal static (float X, float Y, float W, float H) Hole(float w, float h, float on = 0) { var (x, y, a, b) = LiveAt(w, h, on); return Hole(x, y, a, b); }
-    // The live match in its own place, or over the events, the dugout and the notable players as well (Nathan 24 Dec 22:22: "Can live match be able to expand to fill the panels")
+    // The live match in its own place, or over the events, the dugout and the notable players as well (owner 24 Dec 22:22: "Can live match be able to expand to fill the panels")
     internal static readonly string[] Under = { "events", "advice", "best" }, Beneath = { "stats", "live", "events", "advice", "best" };
     // The match stats in their own place, or down over the four under them as well
     internal static (float X, float Y, float W, float H) StatsAt(float w, float h, float on) { var a = Place("stats", w, h); var b = On(w, h, 2, 1, 2, 3); return (a.X, a.Y, a.W, a.H + (b.H - a.H) * Eased(Math.Clamp(on, 0, 1))); }
@@ -201,7 +201,7 @@ internal static partial class MatchGrid
         var t = Panel(page, key, x, y, w, h); Band(t, w - 2, GraphH); float tw = HomePlan.Slim(title.ToUpperInvariant(), 14) + 4; t.Add(new Bx { X = 8, Y = 2, W = tw, H = 20, Text = title.ToUpperInvariant(), Size = Olr.SubSize, Ink = Title, Bold = true, Narrow = true });
         if (!string.IsNullOrEmpty(says)) { float at = 8 + tw + 7; ReportPlan.Fit(t, at, 3.6f, w - 2 - at - 8, says, 13, Ink).Live = "aside " + title; } return t;
     }
-    // One side's: its name on a heading like any other and a line in the club's colour under it, nothing else (Nathan 25 Dec 2026, of 0.35: "Just show the graph name"; 26 Dec, of 0.36:
+    // One side's: its name on a heading like any other and a line in the club's colour under it, nothing else (owner 25 Dec 2026, of 0.35: "Just show the graph name"; 26 Dec, of 0.36:
     // "I only wanted the bright yellow strip under Roda graphs. The actual graph header containing 'Formation' etc should be the colour of the theme"); the figures are on the graph opened large
     internal static Bx Graph(Bx page, StageFacts f, bool home, string key, float x, float y, float w, float h, string title)
     {
@@ -260,7 +260,7 @@ internal static partial class MatchGrid
         var b = p.Add(new Bx { X = x, Y = y, W = w, H = h, Fill = can && main ? Field : Olr.Bar, FillA = can ? 1 : 0.5f, Edge = can && main ? Olr.MainEdge : Olr.EdgeStrong, EdgeA = can ? 1 : 0.5f, Round = 4, Do = act, Lit = can }); T(b, 0, h / 2 - 10.8f, w - 2, s, 14, !can ? Nought : main ? White : Ink, false, 0); return x + w + 6;
     }
 
-    // The club's field over the whole of a heading (Nathan 25 Dec 2026, of 0.35: "Can the colour be expanded, and added to each analysis graph"), its badge in front; what is pressed on it
+    // The club's field over the whole of a heading (owner 25 Dec 2026, of 0.35: "Can the colour be expanded, and added to each analysis graph"), its badge in front; what is pressed on it
     // has a ground of its own. mark: how far in the large badge lies, past the name
     internal static void Block(Bx t, StageFacts f, bool home, float w, float h, float badge, float mark)
     {
@@ -282,7 +282,7 @@ internal static partial class MatchGrid
         ("Attacking", new Line[] { new("Gls", Goals, -1, 'n'), new("Ast", Assists, -1, 'n'), new("Shots", NowRule.Shot, -1, 'n'), new("On target", NowRule.OnGoal, -1, 'n'), new("xG", NowRule.Xg, -1, 'g'), new("xA", NowRule.Xa, -1, 'g'), new("Dribbles", NowRule.Past, -1, 'n'), new("Key", NowRule.Key, -1, 'n') }),
         ("Defending", new Line[] { new("Tackles", NowRule.Tackle, NowRule.TackleOf, 'n'), new("Cut out", NowRule.Cut, -1, 'n'), new("Headers", NowRule.Air, NowRule.AirOf, 'n'), new("Cleared", NowRule.Clear, -1, 'n'), new("Blocks", NowRule.Block, -1, 'n'), new("Won", NowRule.Won, -1, 'n'), new("Presses", NowRule.Press, -1, 'n'), new("Fouls", NowRule.Foul, -1, 'n') }),
         ("Goalkeeping", new Line[] { new("Saves", NowRule.Saves, NowRule.Faced, 'n'), new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Long", NowRule.Long, NowRule.LongOf, 'n'), new("Cleared", NowRule.Clear, -1, 'n'), new("Won", NowRule.Won, -1, 'n'), new("Lost", NowRule.Lost, -1, 'n'), new("Km", NowRule.Km, -1, 'k') }),
-        // what they had done this season before this match (Nathan 24 Dec 21:04: "Can I have a 'season' option here")
+        // what they had done this season before this match (owner 24 Dec 21:04: "Can I have a 'season' option here")
         ("Season", new Line[] { new("Apps", Year, -1, 'm'), new("Gls", Year - 1, -1, 'n'), new("Ast", Year - 2, -1, 'n'), new("PoM", Year - 3, -1, 'n'), new("Avg", Year - 4, -1, 'a') }) };
     // The figures only some of the tables show: asked of FM only while one does
     internal static bool Wants(GridState g, int k) => k < NowRule.Known || g.Set.Any(s => Sets[s].Lines.Any(l => l.At == k || l.Of == k));
@@ -302,7 +302,7 @@ internal static partial class MatchGrid
         bool slim = w < SlimT; float RoleIn = slim ? 2 : MatchGrid.RoleIn; var s = f.Now.Of(home); var all = list ?? s.Men; var t = Panel(page, key, x, y, w, h); float iw = w - 2, ih = h - 2; const float hh = 40, th = 23; int side = home ? 0 : 1; var (called, lines) = Sets[f.Grid.Set[side]];
         float pw = 152; Block(t, f, home, 58, hh, 31, iw - pw - 8 - spare - 62); var (name, z) = HomePlan.Name(s.Team, iw - 58 - 24 - pw - spare, 20); HomePlan.Big(t, 70, 18.5f - z * 0.7f, iw - 58 - 24 - pw - spare, name, z); Pick(t, iw - pw - 8 - spare, 5.5f, pw, 26, called, "menu:" + key);
         const float mark = 42; float right = iw - 8, px = slim ? 6 : 8, spot = slim ? 46 : faces ? 48 : 53, rx = px + spot + 6;
-        // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (Nathan 24 Dec 18:44: "Why do some show role and some
+        // Position, player, role and rating stand where they stand whichever figures are chosen and whatever is known of the men (owner 24 Dec 18:44: "Why do some show role and some
         // others not?"; 18:59: "Some in match squad views had it, others didn't"): the player's column is as wide as every one of the views leaves it, the role at its end, the figures share the rest
         float nx = rx + (faces ? FaceIn : 0), start = nx + FaceIcon + 7 + WhoW(iw, faces), at = start; lines = Shown(lines, iw, faces); var words = lines.Select(l => Need(l, s)).ToArray(); float gap = lines.Length == 0 ? 0 : Math.Max(0, (right - mark - 6 - start - words.Sum()) / lines.Length); var ws = words.Select(v => v + gap).ToArray(); var ends = new float[lines.Length]; for (int i = 0; i < lines.Length; i++) { at += ws[i]; ends[i] = at; } at = start;
         T(t, right - mark - 6, hh + 3, mark + 12, "Rating", 12.5f, Grey, false, 0); T(t, nx, hh + 3, 80, "Player", 12.5f, Grey); if (!slim && (home == f.Now.OursHome || all.Any(m => m.Role != ""))) T(t, at - RoleIn, hh + 3, RoleIn, "Role", 12.5f, Grey, false, 1); for (int i = 0; i < lines.Length; i++) if (lines[i].How == 'a') T(t, ends[i] - AvgW(ws[i]), hh + 3, AvgW(ws[i]), lines[i].Name, 12, Grey, false, 0); else T(t, ends[i] - ws[i], hh + 3, ws[i], lines[i].Name, 12, Grey, false, 1);
@@ -359,7 +359,7 @@ internal static partial class MatchGrid
 
     // ---- a side's four pitches: always with its attack to the right -------------------------------------------------------------------------------------------------
 
-    // as large as the panel: from edge to edge under a small heading (Nathan 24 Dec 21:07 to 21:09: "The graphs themselves should take up more of the space with a smaller, detailed header", "it would allow for less cluttered formations")
+    // as large as the panel: from edge to edge under a small heading (owner 24 Dec 21:07 to 21:09: "The graphs themselves should take up more of the space with a smaller, detailed header", "it would allow for less cluttered formations")
     internal const float GraphH = 25, GraphPad = 4;
     internal static (float X, float Y, float W, float H) Grass(float w, float h) { float ph = h - 2 - GraphH - GraphPad, pw = Math.Min(w - 2 - 2 * GraphPad, R(ph * 2.3f)); return (R((w - 2 - pw) / 2), GraphH, pw, ph); }
     internal static Bx Lawn(Bx t, float x, float y, float w, float h)
@@ -422,7 +422,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < count; i++)
         {
             var m = men[i]; float half = Half(i); Faced(b, R(px[i] - d / 2), y[i] - d / 2, d, m, n);
-            // on a dark plate in the letters of FM's own markers (Nathan 24 Dec 21:04: "Can names look clearer on the formation graph")
+            // on a dark plate in the letters of FM's own markers (owner 24 Dec 21:04: "Can names look clearer on the formation graph")
             float ox = R(px[i] - half), oy = R(y[i] + d / 2 - 1); b.Add(new Bx { X = ox, Y = oy, W = R(2 * half), H = line, Fill = Olr.Deep, FillA = 0.86f, Round = 4 }); b.Add(new Bx { X = ox, Y = oy + R(line / 2 - z * 0.7f), W = R(2 * half), H = R(z * 1.4f), Text = said[i], Size = z, Ink = White, Bold = true, Narrow = true, Align = 0 });
             b.Add(new Bx { X = R(px[i] - d / 2), Y = R(y[i] - d / 2), W = d, H = d, Do = "man:" + m.Id, Lit = true, Round = d / 2, TipTitle = m.P.Is ? m.P.Name : m.Says, Tip = new() { (NowRule.Place(m.Pos), m.Rating > 0 ? "Rating " + Mark(m.Rating) : "") } });
         }

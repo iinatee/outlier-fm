@@ -11,7 +11,7 @@ using Panel = SI.Bindable.Panel;
 
 namespace Outlier;
 
-// After 0.39.1 (Nathan 26 Dec 2026, on 0.39.1: "Have every screen react how Messages>Home feels. Have it feel like home>messages if that's not possible."): a page that
+// After 0.39.1 (owner 26 Dec 2026, on 0.39.1: "Have every screen react how Messages>Home feels. Have it feel like home>messages if that's not possible."): a page that
 // was seen before is there at once. After 0.40 (on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens.", and of
 // the list on the left: "Better, but it only remembers the most recently used screen."): every page of FM's, however it is opened, and as it was left.
 //
@@ -29,7 +29,7 @@ namespace Outlier;
 //  * Home, Tactics, Training and Recruitment that stand open under another page need none (HomeTurn). Messages has none: its news moves on from visit to visit.
 //  * As many as the graphics card has room for (PagePictureRule.Room). All of them go when another save is loaded, the colours or the size of the screen change, or a
 //    match begins and the card isn't ample.
-// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when
+// After 0.41.0 (owner 27 Dec 2026, on 0.41: "Still slower to FM's screens and isn't a clean animation between screens. Remnants of the prior screen flash when
 // transitioning."). In his log the pictures were there at once, 56 times. What flashed was round them:
 //  * The bar along the top kept the name and the tabs of the page that was left until FM had closed that one, 0.1 to 0.5 s. A picture is of both now: the page, and the
 //    bar from its name to where the tabs end.
@@ -37,10 +37,10 @@ namespace Outlier;
 //  * Where there was none, for a page not seen yet and for Messages, or where another row was pressed while one was up, the page before was what was seen. Now that is a
 //    picture too, of what is on the screen in this moment (Takes): it stands still until the next page is whole, and FM closes and changes what it likes beneath.
 //  * Every opening of Preferences let all of them go. They go when something is saved there.
-// After 0.42.0 (Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): a picture is there in one frame, as bright as
+// After 0.42.0 (owner 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): a picture is there in one frame, as bright as
 // the page, and the page that is left stays as bright as it was. And the picture has no ground under it as it fades away: UI Toolkit draws the two one after the other,
 // each half through, so that the page came through less than the picture went, a quarter darker at half-way.
-// After 0.44.0 (Nathan 27 Dec 2026, on 0.44: "Transitioning to team selection is buggy - it does progress."): Team Selection has the whole screen, without the list. FM puts its
+// After 0.44.0 (owner 27 Dec 2026, on 0.44: "Transitioning to team selection is buggy - it does progress."): Team Selection has the whole screen, without the list. FM puts its
 // bar up and takes the list off at once, moves the page that is left into the room that makes, and then fades that page out for a quarter of a second, while the page that
 // comes is out of sight until it is filled: what was seen was Home, half gone and in the wrong place. On the way there and back it is the whole screen that stays as it was,
 // the list and the bar with it, until the next page is there, the other one is gone and the list is where it belongs (TakesScreen, Ready).

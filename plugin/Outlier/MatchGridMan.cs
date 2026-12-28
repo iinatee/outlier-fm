@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// One player's match, exactly over his own side's columns (Nathan 24 Dec 2026 15:00: "The individual player screen is good for what it shows, the buttons don't
+// One player's match, exactly over his own side's columns (owner 24 Dec 2026 15:00: "The individual player screen is good for what it shows, the buttons don't
 // work & the design is still cartoonish"). Everything the large card had (MatchStageCard.cs) in the page's own look, with the rest of the match still to be seen
 // beside it. StageCard.cs puts it on the screen, MatchNowBar.cs does what its buttons say.
 internal static partial class MatchGrid
@@ -15,7 +15,7 @@ internal static partial class MatchGrid
     // Where it lies on a page of this size: over his side's table and pitches
     internal static (float X, float Y, float W, float H) ManAt(float w, float h, bool home) => Over(At(w, h, home ? 0 : 5, 0, 2, 4), w, home);
 
-    // A part of the card in a frame of its own, with its heading as a bar (Nathan 26 Dec 2026, of 0.37: "The card could use slightly more framing throughout")
+    // A part of the card in a frame of its own, with its heading as a bar (owner 26 Dec 2026, of 0.37: "The card could use slightly more framing throughout")
     private const float Skirt = 8;
     private static Bx Boxed(Bx t, float x, float y, float w, float h, string title = null, string aside = null)
     {
@@ -31,7 +31,7 @@ internal static partial class MatchGrid
         float right = iw - 40; void Between(float at) => t.Add(new Bx { X = at, Y = 10, W = 1, H = 44, Fill = Olr.Edge }); var x = t.Add(new Bx { X = iw - 32, Y = 7, W = 25, H = 25, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, TipTitle = "Close", Tip = new() }); x.Add(new Bx { X = 7, Y = 7, W = 10, H = 10, Sig = "x", Draw = p => { p.Line(0, 0, 9, 9, Ink, 1, 1.6f); p.Line(0, 9, 9, 0, Ink, 1, 1.6f); } });
         if (m.Rating > 0) { var rated = all.Where(q => q.Rating > 0).ToList(); string nth = NowRule.Nth(1 + rated.Count(q => q.Rating > m.Rating)); float nw = Room(nth, 13), ow = 52 + 6 + nw; T(t, right - 60, 9, 60, "Rating", 13, Grey, false, 1); T(t, right - ow, 33.5f, nw, nth, 13, Grey, false, 1).Live = "rank"; Rating(t, right, 43, m.Rating, "mark", 52); t.Add(new Bx { X = right - ow, Y = 5, W = ow, H = 54, Lit = true, TipTitle = "Rating", Tip = new() { ("Rank", $"{nth} of {rated.Count}") } }); right -= ow + 14; Between(right + 7); }
         if (m.Fit > 0) { float cw = Room("Condition", 13); T(t, right - cw, 9, cw, "Condition", 13, Grey, false, 1); T(t, right - 66, 32, 66, $"{Math.Min(100, m.Fit):0}%", 15, Condition(m.Fit), false, 1).Live = "fit"; right -= cw + 14; Between(right + 7); }
-        // how he feels has a place and a name of its own, not beside where he plays (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
+        // how he feels has a place and a name of its own, not beside where he plays (owner 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
         if (m.Mood != "") { float mw = Math.Clamp(Math.Max(Room("Body language", 13), Room(m.Mood, 15)), 60, 132); T(t, right - mw, 9, mw, "Body language", 13, Grey, false, 1); ReportPlan.Fit(t, right - mw, 32, mw, m.Mood, 15, m.Mood is "Normal" ? Ink : Mind(m), false, 1).Live = "mood"; right -= mw + 14; Between(right + 7); }
         string name = m.P.Is ? m.P.Name : m.Says; float room = right - 106, big = 25; while (big > 16 && HomePlan.Slim(name, big) + 6 > room) big -= 0.5f; HomePlan.Big(t, 106, 21 - big * 0.7f, room, name, big);
         if (m.Pos != 0) Spot(t, 106, 48, 56, m.Pos);
@@ -54,10 +54,10 @@ internal static partial class MatchGrid
 
         // what FM lets you do with him
         t.Add(new Bx { Y = ih - foot, W = iw, H = foot, Fill = Olr.Bar, Round = 5 }); Hr(t, 0, ih - foot, iw); float bx = 12, by = ih - foot + 9; bool can = false; void Do(string text, string act, bool main = false, bool list = false) { float q = Wide(text, 14) + (list ? 38 : 24); var b = t.Add(new Bx { X = bx, Y = by, W = q, H = 28, Fill = main ? Field : Olr.Bar, Edge = main ? Olr.MainEdge : Olr.EdgeStrong, Round = 4, Do = act + m.No, Lit = true }); T(b, 11, 3.2f, q - 14, text, 14, main ? White : Ink); if (list) Chevron(b, q - 21, 10); bx += q + 6; can = true; }
-        // a list of its own over the button, read off FM's menu of him: that menu itself lies at the foot of the screen, under the squad (Nathan 25 Dec 2026, 85). What
+        // a list of its own over the button, read off FM's menu of him: that menu itself lies at the foot of the screen, under the squad (owner 25 Dec 2026, 85). What
         // couldn't be read opens there still
         float lx = -1; void List(string text, string key, bool main = false) { bool own = key is "sub" or "on" || !k.Listed || k.Lists.ContainsKey(key); if (list == key) lx = bx; Do(text, $"say:{key}:", main, true); if (own) t.Kids[^1].Do = "list:" + key; }
-        // a change FM has taken waits for the next break in play: till then he is no longer in FM's squad bar, or already is, and nothing can be told to him (Nathan 26 Dec 2026, of
+        // a change FM has taken waits for the next break in play: till then he is no longer in FM's squad bar, or already is, and nothing can be told to him (owner 26 Dec 2026, of
         // 0.36: "I don't think any actually make any change". It had been made, and nothing here said so)
         var (off, next) = f.Coming.Find(c => c.Off == m || c.On == m); bool waits = off != null;
         if (waits) { float uw = Wide(f.Coming.Count > 1 ? "Undo all" : "Undo", 14) + 24; ReportPlan.Fit(t, 12, by + 4, iw - 24 - 60 - uw - 12, off == m ? $"{next.Says} comes on for {m.Says} at the next stoppage" : $"Comes on for {off.Says} at the next stoppage", 14, Good); bx = iw - 12 - 60 - uw; Press(t, bx, by, f.Coming.Count > 1 ? "Undo all" : "Undo", "undo", false, 28, uw); can = true; list = list.StartsWith("did:", StringComparison.Ordinal) ? list : ""; }
@@ -129,7 +129,7 @@ internal static partial class MatchGrid
             for (int j = those.Count - 2; j >= 0; j--) { float over = at[those[j]].Y + Tall(those[j]) + free - at[those[j + 1]].Y; if (over > 0) To(those[j], Math.Max(17, at[those[j]].Y - over)); }
             for (int j = 1; j < those.Count; j++) { float over = at[those[j - 1]].Y + Tall(those[j - 1]) + free - at[those[j]].Y; if (over > 0) To(those[j], at[those[j]].Y + over); }
         }
-        // what was moved up or down is beside another part of the circle now: clear of it, however wide that is (Nathan's pictures of 0.39: "0.95" and "37.1" stood in it)
+        // what was moved up or down is beside another part of the circle now: clear of it, however wide that is (the owner's pictures of 0.39: "0.95" and "37.1" stood in it)
         for (int j = 0; j < at.Count; j++)
         {
             var q = at[j]; if (q.Al == 0) continue; float top = q.Y - 15 - cy, foot = q.Y + (q.Under != "" ? 29 : 15) - cy, near = top > 0 ? top : foot < 0 ? -foot : 0, r = d / 2 + 5; if (near >= r) continue;
@@ -169,7 +169,7 @@ internal static partial class MatchGrid
     }
 
     // His figures under one another, each a bar in the colour of how he does: of this match against all 22, of his season against those of
-    // his position. No line at the median (Nathan 27 Dec 2026, of 0.45: "Take out the median lines. Doesn't work here."); it is a column beside the bars, the mean is under the mouse (Nathan 27 Dec 2026, asked if the table
+    // his position. No line at the median (owner 27 Dec 2026, of 0.45: "Take out the median lines. Doesn't work here."); it is a column beside the bars, the mean is under the mouse (owner 27 Dec 2026, asked if the table
     // goes to the median like the graphs: "Pick whichever is cleanest"; before that 26 Dec 2026, of 0.40, where the season had the percentile with
     // the line in the middle of every bar: "Median being the line is dumb. Have it be average for both and don't list what the line is")
     private static void Against(Bx t, NowMan m, StageMan k, bool season, List<NowMan> all, float w, float room)

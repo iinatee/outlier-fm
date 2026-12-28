@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.10.9 (WTS idea 19, Nathan 21 Dec 22:08 "All five, in the doc's order"): the league's per-90 leaders under the league
+// 0.10.9 (WTS idea 19, the owner 21 Dec 22:08 "All five, in the doc's order"): the league's per-90 leaders under the league
 // table on Competitions > Overview (CompLeaders.cs draws them). Pure (no Unity or FM types), so the ranking, the rows that
 // fit and the name that fits are tested without the game.
 internal static class LeagueLeaders

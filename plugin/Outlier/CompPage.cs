@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Portal > Competitions (Nathan 22 Dec 2026 01:36: "Stop this happening with the competition overview loading", his shot: five
+// Portal > Competitions (owner 22 Dec 2026 01:36: "Stop this happening with the competition overview loading", his shot: five
 // coloured columns with crests and nothing else). FM took 1.2 to 1.8 s to fill the page in every log since 0.7.80, Outlier
 // 11 to 41 ms of it. FM's game core answers in the order it is asked, so one slow figure in the page's first asks held up the
 // names, tables and players of all the columns. By elimination that is a column's Objective line
@@ -21,7 +21,7 @@ namespace Outlier;
 //  * The columns are held out of sight until they are all filled, then fade in once (Fade.Hold, HoldCap at the longest).
 //    [Views] CompetitionsPage switches this off; the objectives are written in either way.
 //
-// 0.10.15 (Nathan 22 Dec 18:51: this page is "Good", the others "should all be instant"; his log: names and tables full after
+// 0.10.15 (owner 22 Dec 18:51: this page is "Good", the others "should all be instant"; his log: names and tables full after
 // 78 ms, shown after 459): FM binds the page's tables before it announces the page, so none were counted and the page sat out
 // the wait for one that stands still half filled. They are kept from before now (Early). An objective FM gives no answer to
 // is asked for twice, not for ever.

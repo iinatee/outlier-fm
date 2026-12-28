@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// What lights up together: a pizza's slice, its name and the row of the table beside it that says the same measure (Nathan 25 Dec 2026
+// What lights up together: a pizza's slice, its name and the row of the table beside it that says the same measure (owner 25 Dec 2026
 // 16:10: "Highlighting the hovered stat throughout would be a nice touch, too"). Tip says which one the mouse is on, from the slice or from the
 // row, and puts it out when the mouse leaves. A change is one small drawing over the pizza and a colour: the pizza itself isn't drawn again.
 internal sealed class Glow

@@ -6,7 +6,7 @@ using System.Linq;
 namespace Outlier;
 
 // The words at the right of drop-down menu rows (Menus.cs puts them there). No game types here (tests).
-// Nathan 21 Dec 23:02 "They often lack detail/where to click"; 23:07 "New style with details".
+// The owner 21 Dec 23:02 "They often lack detail/where to click"; 23:07 "New style with details".
 // Every fact is a figure FM gave; a row whose figure is not known shows nothing. Rows are known by FM's English names, so
 // in another language the menus keep the new look without the facts.
 internal static class MenuFacts
@@ -285,7 +285,7 @@ internal static class MenuFacts
     // It holds the picture of FM's link row, a tick, a sign of FM's own (the speech bubble of "Discuss New Contract With Agent") or,
     // where side menus open to the LEFT, the arrow; where they open to the right the arrow has a section of its own. Our sheet moves
     // the section to the row's right end there. Signs go: they say nothing the words don't (0.34). An arrow never does: 0.34 hid those
-    // on the left too (Nathan 25 Dec 2026: "I can't tell which ones I can pop out.").
+    // on the left too (owner 25 Dec 2026: "I can't tell which ones I can pop out.").
     internal enum Left { AsIs, Picture, Hidden, BesideArrow }
     internal static Left LeftPart(bool picture, bool opens, bool ticked, bool toTheRight) =>
         picture ? toTheRight ? Left.Picture : Left.AsIs
@@ -297,7 +297,7 @@ internal static class MenuFacts
 
     // Whether FM's first row is the menu's title, its link to the thing clicked with its face or badge. link: that is what the row does;
     // picture: it has one, which no other row has. The picture alone is too late: FM learns its name after the row is made, at the first
-    // right-click of a session always (Nathan 25 Dec 2026, on 0.35: "The first 3 times you right click a player are each different.").
+    // right-click of a session always (owner 25 Dec 2026, on 0.35: "The first 3 times you right click a player are each different.").
     internal static bool HasTitle(bool sideMenu, bool link, bool picture) => !sideMenu && (link || picture);
 
     // The menu is held for the picture's name, which FM has within a few frames. Its place is kept, so nothing moves if it comes later.

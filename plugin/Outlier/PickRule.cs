@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // What the pop-up for picking a player shows and does (PickPlayer.cs), without FM or Unity.
-// Nathan 25 Dec 2026 16:21: "The graph should be data analysis relevant to the position/role being chosen for". So the role picks the eight
+// The owner 25 Dec 2026 16:21: "The graph should be data analysis relevant to the position/role being chosen for". So the role picks the eight
 // figures of the pizza and the shares of the data score (ScoreRule); whom the player is ranked among comes from the position.
 internal static class PickRule
 {

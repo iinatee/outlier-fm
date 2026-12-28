@@ -52,7 +52,7 @@ public class ReadPaceTests
     [Fact]
     public void TheSameScreensAsInTheRun() => Assert.InRange(Read(Opened, 60f, 0.05, t => t is >= 2.65f and < 7f or >= 11.33f), 5f, 9f);      // it was 32.1
 
-    // Nathan's own way of it (0.45.1, 18:32:44): a screen every second or two for forty seconds, no page among them that waits. It took 40.4 s
+    // The owner's own way of it (0.45.1, 18:32:44): a screen every second or two for forty seconds, no page among them that waits. It took 40.4 s
     [Fact]
     public void ClickingOnFromScreenToScreenDoesNotHoldItUpForLong()
     {

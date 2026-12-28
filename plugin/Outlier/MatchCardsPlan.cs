@@ -40,7 +40,7 @@ internal static class MatchCardsPlan
     private static bool Wordy(DayFacts f) => HomePlan.Slim(f.Title, 20) > BoxW - 2 - 2 * BoxSide;
     private static float Words(DayFacts f) => ReportPlan.High(ReportPlan.Lines(f.Title, 14, BoxW - 54), 14);
 
-    // ---- Instant Result: the same clubs over FM's question and, where there are any, its match plans (Nathan 25 Dec 2026; screens/fm-windows/v1)
+    // ---- Instant Result: the same clubs over FM's question and, where there are any, its match plans (owner 25 Dec 2026; screens/fm-windows/v1)
     private const float PlanH = 38;
     private static float AskH(DayFacts f) => Math.Max(24, ReportPlan.High(ReportPlan.Lines(f.Title, 15, BoxW - 54), 15));
     internal static float InstantH(DayFacts f) => 142 + 18 + AskH(f) + 18 + (f.Plan != "" ? PlanH + 22 : 0) + 46 + 26;

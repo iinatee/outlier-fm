@@ -287,7 +287,7 @@
     background-color: var(--olr-hover-lit);
 }
 
-/* Menus (Nathan 21 Dec 23:07, "New style with details"): no box round each row; the one under the mouse lights with a bright left
+/* Menus (owner 21 Dec 23:07, "New style with details"): no box round each row; the one under the mouse lights with a bright left
    edge, which is always there, so nothing moves. Rows are as high as FM's own (30 in drop-downs, 32 in others). */
 .sub-dropdown-content-container.virtualised-list__item.virtualised-list__item,
 .cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry.cascading-menu__folder__entry,
@@ -435,7 +435,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     min-width: 0;
     overflow: hidden;
     justify-content: flex-start;
-    margin-left: 0;     /* L26: divider centred (Nathan 15 Dec shot: 15 USS left of it, 7 right) */
+    margin-left: 0;     /* L26: divider centred (owner 15 Dec shot: 15 USS left of it, 7 right) */
     padding-left: 8px;
     border-left-width: 1px;
     border-left-color: var(--olr-border-strong);
@@ -498,7 +498,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     padding-right: 5px;
 }
 
-/* Bookmarks as tiles (Nathan 13 Dec 22:13): the section tabs' fill, outline and 24px height; the menu button too. */
+/* Bookmarks as tiles (owner 13 Dec 22:13): the section tabs' fill, outline and 24px height; the menu button too. */
 #BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button,
 #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
     height: 24px;
@@ -546,7 +546,7 @@ ComponentElement.navigation-_navigation-dropdown-menu_item_base-default.navigati
     display: none;
 }
 
-/* ---- Navigation tiles (Nathan 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
+/* ---- Navigation tiles (owner 13 Dec 21:57): outlined button tiles (patch nav_tiles). */
 .olr-nav-main.olr-nav-main {
     background-color: var(--olr-raised-2);        /* a step above the header bar (--olr-raised) */
     border-width: 1px;

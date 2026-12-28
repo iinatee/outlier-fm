@@ -5,7 +5,7 @@ namespace Outlier;
 
 // Where a player's marker stands on a tactics pitch for the role he has (PitchPlaces.cs), without FM or Unity.
 //
-// Nathan 25 Dec 2026: "the way each role positions itself just doesn't really make sense. Wouldn't a wide CB drift out, not step
+// The owner 25 Dec 2026: "the way each role positions itself just doesn't really make sense. Wouldn't a wide CB drift out, not step
 // forward...?" FM moves a marker up or down only, by a number of steps for each role. Its own descriptions and labels say which roles go
 // out or come inside as well; none says how far. He chose the "Dramatic" drawing (screens/tactics-pitch-positions/v2): FM's steps
 // twice as long, and the way out or in as long for every role, about half a marker.

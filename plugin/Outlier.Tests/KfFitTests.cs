@@ -119,7 +119,7 @@ public class KfFitTests
         Assert.True(n.Fixed + 204f <= 1647f);
     }
 
-    // Nathan 21 Dec 23:02, his picture: HOLDING MIDS pushed up against the column heads with CENTRAL MIDS right under it.
+    // The owner 21 Dec 23:02, his picture: HOLDING MIDS pushed up against the column heads with CENTRAL MIDS right under it.
     // Goalkeepers 3 rows, defenders 5, midfielders 2, as SquadTable stacks them (heads 30, heading 28, rows 34, gap 12).
     private static readonly float[] Tops = { 30f, 30f + 28f + 3 * 34f + 12f, 30f + 2 * 28f + 8 * 34f + 2 * 12f };
     private const float PinFoot = KfFit.PinHeadH + KfFit.PinGroupH;

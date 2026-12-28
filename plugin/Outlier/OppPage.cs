@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.14 (Nathan 22 Dec 01:20 on 0.10.12: "I think the entire opposition overview screen needs work, not just the added
+// 0.10.14 (owner 22 Dec 01:20 on 0.10.12: "I think the entire opposition overview screen needs work, not just the added
 // tile"; 01:36 he picked "Build it as drawn": screens/opposition/v1-overview-before-and-after.png). FM's own page, tidied:
 //  * the grid: Upcoming Match 18 columns wide, Manager Information and Notable Players 9 (opposition.py, the bundle);
 //  * "Both sides in the league" in Upcoming Match's empty right (OppLeague; taken out in 0.10.18);
@@ -18,7 +18,7 @@ namespace Outlier;
 //  * Manager Information's two rows in the same four columns, the first 200 wide;
 //  * Notable Players in three columns, each caption, icon and figure on one line;
 //  * Fixture Schedule's rows with the competition's badge only (no name), so the clubs' names are whole.
-// 0.10.15 (Nathan 22 Dec 18:51 on 0.10.14: "Bugged"; his picture): FM's columns carry an inline "flex: 1 0 0", whose
+// 0.10.15 (owner 22 Dec 18:51 on 0.10.14: "Bugged"; his picture): FM's columns carry an inline "flex: 1 0 0", whose
 // basis 0 beat the widths given here, so "Preferred Formation", "Top Goalscorer" and "Most Assists" had no width and ran
 // one letter a line: fixed columns now get their basis and least width too. The club's cell in a fixture row grew
 // (flex-grow), and Unity then gives a growing cell's contents the row's own height (6 units): the names lost their top
@@ -26,7 +26,7 @@ namespace Outlier;
 // (binding variable leaguetabletype 0): "Both sides" asked without it and got nothing. Each changed part is looked at
 // once FM has laid it out: one that came out with no width or height has FM's own look put back, with a line in the log.
 // All of it checked with FM's layout engine on FM's templates: Fm Skin/tools/page-sim/tiles (opp_check.py).
-// 0.10.18 (Nathan 22 Dec 20:31 on 0.10.16: "Jittery load. I don't like the unused block in the middle of the screen";
+// 0.10.18 (owner 22 Dec 20:31 on 0.10.16: "Jittery load. I don't like the unused block in the middle of the screen";
 // 20:42 "Build it as drawn": screens/opposition/v2-overview-before-and-after.png): Upcoming Match is its template's 12
 // columns (opposition.py), so it has no empty right and "Both sides in the league" is gone (FM never gave it the league
 // table anyway, and its block stood empty). The page FM opens is held until these parts are done (Fade.Await), and the
@@ -52,7 +52,7 @@ internal static class OppPage
         _anchor = tile;
         _since = Time.realtimeSinceStartup;
         _next = 0;
-        // 0.10.18 (Nathan on 0.10.16: "Jittery load"): FM's page is held until its tiles are tidied (PartCap at most)
+        // 0.10.18 (owner on 0.10.16: "Jittery load"): FM's page is held until its tiles are tidied (PartCap at most)
         var me = tile;
         Fade.Await(tile, () => _anchor == null || _anchor.Pointer != me.Pointer || Ready(Time.realtimeSinceStartup));
     }

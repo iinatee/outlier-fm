@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.10.14 (Nathan's pick 22 Dec 01:36, "Build it as drawn": screens/opposition/v1-overview-before-and-after.png): the
+// 0.10.14 (the owner's pick 22 Dec 01:36, "Build it as drawn": screens/opposition/v1-overview-before-and-after.png): the
 // figures of "Both sides in the league", the block OppPage puts in the empty right of the next opposition's Upcoming
 // Match tile: each side's place, points, wins, draws and losses from FM's league table, its last five results, and
 // points, goals scored and goals conceded a game side by side. No game types here (tests).

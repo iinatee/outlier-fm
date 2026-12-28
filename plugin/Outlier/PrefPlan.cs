@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The tab "Outlier" in FM's Preferences: what goes where. After 0.30 (Nathan 25 Dec 2026 13:57, on the drawing screens/colour-themes/v1).
+// The tab "Outlier" in FM's Preferences: what goes where. After 0.30 (owner 25 Dec 2026 13:57, on the drawing screens/colour-themes/v1).
 // Sorted by what a setting does (17:30 "you need to put the colours with the colours, display settings with the display"). In the look of all
 // of Preferences since 0.36 (22:53 "A: Two columns, no boxes", screens/colour-themes/v4-cleaner): the pages in a list at the left as FM's Detailed
 // has its sections, two columns of groups without boxes, one row to a setting with its choice at the right, one preview in place of a picture

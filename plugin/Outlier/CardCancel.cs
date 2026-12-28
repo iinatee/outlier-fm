@@ -10,13 +10,13 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Cancel on the roles and a player's instructions (Nathan 23 Dec 14:19: "if there is a separate "x" and "Done" they should have different
+// Cancel on the roles and a player's instructions (owner 23 Dec 14:19: "if there is a separate "x" and "Done" they should have different
 // function - Done and cancel", and "I usually click the screen behind to exit"). FM has only one way out of its cards: each choice is in
 // the tactic the moment it is pressed. So this writes down what is set before the first press on the card, and Cancel sets it again,
 // each by the way a press takes in FM itself: SIRadioButton.value (OnClickedOrSubmitted is that and nothing else), SIButton.
 // SimulateButtonClick, SIDropdown.TriggerSelectionEvent (FM's own next and previous call it on a closed one). Then it presses Done.
 // Another player chosen in the card's own list of positions starts afresh: Cancel is about the player on show.
-// Every way out by the mouse fades the whole card, its shade too, before FM is told to close it (Nathan 23 Dec 18:27: "the close could be
+// Every way out by the mouse fades the whole card, its shade too, before FM is told to close it (owner 23 Dec 18:27: "the close could be
 // smoother"): FM takes a frame of 80 to 160 ms to close one (0.17's log), and with the card in view that frame was the jerk.
 // The Instructions pop-up of a match (matchinstructions.py) is a third such card: all 27 instructions of the team, some of them FM's
 // buttons for places on the pitch (Pair, with as many as there are), and what was changed is said on it (MatchChanges.cs).
@@ -151,7 +151,7 @@ internal static class CardCancel
         c.Back = true; c.Round = c.Looks = 0; c.Last = null; c.Asked.Clear(); c.Quiet = c.Since = now;
     }
 
-    // Out of sight before anything is put back: that needs no watching (Nathan 23 Dec 17:12: "Cancel is good, but slow"). It comes back if
+    // Out of sight before anything is put back: that needs no watching (owner 23 Dec 17:12: "Cancel is good, but slow"). It comes back if
     // something is left to say
     private static void Hide(One c, bool yes) { try { c.Card.style.opacity = yes ? 0f : StyleKeyword.Null; } catch { } }
 

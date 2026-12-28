@@ -42,7 +42,7 @@ def test_the_names_the_plugin_looks_for_are_on_the_page():
 
 def test_nothing_of_the_plugins_hangs_out_of_the_page():
     """FM's page of tiles is one scroll view and counts whatever hangs out of it: 0.16's layer of 400 units more than the page let the
-    whole page scroll away under the panel (Nathan: "This can cause to scroll off the screen"). Both lists lie over the page now"""
+    whole page scroll away under the panel (owner: "This can cause to scroll off the screen"). Both lists lie over the page now"""
     assert not re.search(r'(left|right|top|bottom) = -\d', CS + PANEL) and 'ScrollView' not in CS + PANEL.split('internal static class', 1)[1]
     assert '_root.Add(_panel)' in PANEL and '_root.Add(_found)' in PANEL and '_page.hierarchy.Add' not in CS + PANEL
 
@@ -86,7 +86,7 @@ def test_the_longest_row_of_what_is_set_fits_its_half():
 
 
 def test_every_box_of_a_row_is_as_high_as_the_others():
-    """FM's own are 32 to 44 high in a row of 40: the higher ones were cut off (Nathan's picture of 0.17)"""
+    """FM's own are 32 to 44 high in a row of 40: the higher ones were cut off (the owner's picture of 0.17)"""
     body = SRC[SRC.index('def condition(ctx)'):SRC.index('def tick(ctx)')]
     assert "row = p['Frame-condition']" in body and 'height=32.0' in body[body.index('def fit('):body.index('def boxed(')]
     for field in ('.si-dropdown__selection-field', '.si-combobox__selection-field', '.si-combobox__input-field', '.bindableeditbox', '#calendar-button'):
@@ -94,7 +94,7 @@ def test_every_box_of_a_row_is_as_high_as_the_others():
 
 
 def test_the_first_letter_stands_in_one_place_in_every_box():
-    """a drop-down that shows the chosen line of its list has the line's 8 before the words too (measured in Nathan's picture of 0.17:
+    """a drop-down that shows the chosen line of its list has the line's 8 before the words too (measured in the owner's picture of 0.17:
     "Is At Least" 17 from its box's edge, "Unhappy" 9): taken away, and the other kinds begin where FM's own does, at 8"""
     assert re.search(r'\.olr-es-row \.si-dropdown__selection-field (\.padding-left-global-padding-regular){3},[^{}]*\{\s*padding-left: 0;', USS)
     for field in ('.si-combobox__selection-field', '#calendar-button'):

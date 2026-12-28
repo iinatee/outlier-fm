@@ -77,7 +77,7 @@ internal static class RolePathRule
 
     private static float Far((float X, float Y) a, (float X, float Y) b) => MathF.Sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 
-    // FM draws every role off to one side, the ones in the middle of the pitch too (Nathan 23 Dec 19:49: "central positions appear to one
+    // FM draws every role off to one side, the ones in the middle of the pitch too (owner 23 Dec 19:49: "central positions appear to one
     // side"). For a man who plays in the middle: how far everything moves across, so that his run lies about the middle, and he starts no
     // more than `lean` from it. Shares of the pitch
     internal static float Middle((float X, float Y)[] way, float lean = 0.08f)
@@ -101,7 +101,7 @@ internal static class RolePathRule
         return x + by;
     }
 
-    // Only the turns that count (Nathan 23 Dec 18:27: "can the player patch outline look less drawn in paint", 19:49: "The runs aren't all
+    // Only the turns that count (owner 23 Dec 18:27: "can the player patch outline look less drawn in paint", 19:49: "The runs aren't all
     // clean"): FM's men wander by a step or two, and turn on the spot before and after a run, and at this size both are a tangle. Whatever
     // strays less than `least` from the straight way goes, or than an eighth of its length (a slight bend in a long run reads as a kink), and
     // so does every leg shorter than `leg`; what is left he does at his own pace

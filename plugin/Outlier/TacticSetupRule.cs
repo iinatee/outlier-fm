@@ -135,7 +135,7 @@ internal static class TacticSetupRule
     // Without the ball: a position with the ball and the one after it, natural to him both
     internal sealed class Cover { public int In, Out; public List<int> Places = new(); public List<Person> Men = new(); public int Short => Math.Max(0, Places.Count - Men.Count); }
 
-    // Nathan 25 Dec 22:20, on 0.35: "I want to know if I have natural coverage for each position, not whether my best players fit"
+    // The owner 25 Dec 22:20, on 0.35: "I want to know if I have natural coverage for each position, not whether my best players fit"
     internal static List<Cover> Covers(IReadOnlyList<int> with, IReadOnlyList<int> without, IEnumerable<Person> squad)
     {
         var known = squad.Where(p => p.Known).OrderByDescending(p => double.IsNaN(p.Stars) ? 0 : p.Stars).ToList(); var o = new List<Cover>();

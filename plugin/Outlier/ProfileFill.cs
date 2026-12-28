@@ -11,7 +11,7 @@ namespace Outlier;
 // has the player's per-90 numbers. Outlier fills it with the same data strip as the hover card
 // (header, pizza, boxed measure columns). FM's sentence is hidden while ours is shown.
 // The census walk finds FM's sentence (SIText #text); the player comes from the tile's "player" binding.
-// 0.7.61 (Nathan 20:59, profile pizza: "it's the 'Poss. won' and 'Pressures' being so close to the bottom that make it
+// 0.7.61 (owner 20:59, profile pizza: "it's the 'Poss. won' and 'Pressures' being so close to the bottom that make it
 // look tight"): the strip was built 200 px high whatever the box, and the box (FM's tile) leaves it about 177, so the
 // pizza's bottom labels ran onto the box's edge. The strip is now built, measured once laid out, and rebuilt at the
 // height the box really has (at most 3 times), so the pizza sits centred with its top and bottom labels the same
@@ -54,7 +54,7 @@ internal static class ProfileFill
         _full = false;
     }
 
-    // Nathan 13 Dec 23:59: "Use the outlier graphs instead here, not just as a replacement." The profile's
+    // The owner 13 Dec 23:59: "Use the outlier graphs instead here, not just as a replacement." The profile's
     // Performance Data tile is now always Outlier's data view (league percentiles, band-coloured pizza,
     // data score, peer group), the same as the hover card's DATA section; FM's average-only chart, table
     // and verdict make way. Called by PerfTable with the tile's content row.

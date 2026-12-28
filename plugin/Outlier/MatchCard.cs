@@ -10,10 +10,10 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.7.74 (Nathan 23:25, 15 Dec, in a match: "Clicking this pop up should bring up the custom pop up screen"). In a match,
+// 0.7.74 (owner 23:25, 15 Dec, in a match: "Clicking this pop up should bring up the custom pop up screen"). In a match,
 // clicking a player's name (the player menu's top line, or any player link) made FM open its in-match player panel
 // (FM.UI EmbeddedDataHandler.PersonReferenceClickedHandler, m_playerInMatchPanelRef: template MatchPlayerReport). Now
-// the click shows the player hover card Nathan has been polishing instead: FM's own card template
+// the click shows the player hover card the owner has been polishing instead: FM's own card template
 // (PlayerReportPreviewTooltipContent, Look's skin keys off its Tooltip's olr-tip class) bound to the player the way the
 // Key Findings icons bind it, in FM's tooltip frame, so Hover.cs adds the data strip as on every hover. It stays up until a
 // click outside it (or another tooltip takes FM's frame). Look agreed the route (23:30); the plugin adds nothing visual.

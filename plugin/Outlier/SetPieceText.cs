@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// 0.18 (Nathan 23 Dec 18:38, of Set Piece Analysis: "I need to know what the graphs mean?"): what stands under each of its four graphs,
+// 0.18 (owner 23 Dec 18:38, of Set Piece Analysis: "I need to know what the graphs mean?"): what stands under each of its four graphs,
 // what the graph shows and what it says about the club, from the figures drawn. Every sentence has to be true for any club at any time of
 // the season. Free of Unity and FM types, so that it can be tested.
 internal static class SetPieceText

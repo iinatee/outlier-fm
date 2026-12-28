@@ -6,7 +6,7 @@ using SI.Core;
 
 namespace Outlier;
 
-// Every league in the database (Nathan 14 Dec 00:24: "compare against every league in the database,
+// Every league in the database (owner 14 Dec 00:24: "compare against every league in the database,
 // with weighting based on the league reputation"; 00:27: "it's all loaded for recruitment screens").
 // After the home league read, every active league's players are read in the background (minutes and
 // position first; the other figures only for players with 300+ minutes), a few milliseconds per frame.
@@ -32,7 +32,7 @@ internal static class World
     private sealed class WDist { public float[] V; public double[] Cum; public double Total; }
     private static readonly Dictionary<League.Template, WDist[]> Dist = new();
     private static readonly Dictionary<League.Template, int> PeerCount = new();
-    // Off for v1.0 (Nathan 14 Dec 18:02: keep percentiles league-specific; wider scope later, D02).
+    // Off for v1.0 (owner 14 Dec 18:02: keep percentiles league-specific; wider scope later, D02).
     public const bool Enabled = false;
     public static bool Ready => Enabled && Dist.Count > 0;
     public static int Leagues;

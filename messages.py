@@ -1,4 +1,4 @@
-"""FM's small windows with a question (Nathan, 25 Dec 2026, on 0.35: "Uses FM screen ... Same for instant result & load game."; drawings
+"""FM's small windows with a question (owner, 25 Dec 2026, on 0.35: "Uses FM screen ... Same for instant result & load game."; drawings
 screens/fm-windows/v1, "Build all as drawn"): a heading bar, the question, and its buttons side by side, all as wide.
 
 GenericModalDialog is FM's one window for nearly all of its plain questions, "Load Game" among them, so all of them look like this. Its list, its

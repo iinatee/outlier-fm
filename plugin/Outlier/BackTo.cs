@@ -45,7 +45,7 @@ internal static class BackTo
     }
 
     // Where FM's history says it is. Its field is a small FM structure that the interop reads at a wrong place (0.10.12 in
-    // Nathan's game: "at 539370624 of 11", so nothing was tidied), so it is read in place. Just after a page is entered the
+    // the owner's game: "at 539370624 of 11", so nothing was tidied), so it is read in place. Just after a page is entered the
     // number has to be the last entry's: a place in memory that holds anything else is not used.
     private static unsafe int* IndexAt(PanelHistoryManager m, int expected)
     {

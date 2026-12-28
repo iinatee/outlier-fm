@@ -6,7 +6,7 @@ using BepInEx.Configuration;
 
 namespace Outlier;
 
-// 0.8.0 (WTS ideas 3 and 4, Nathan 21 Dec: "make the proposed changes & apply"): BepInEx\config\outlier.cfg.
+// 0.8.0 (WTS ideas 3 and 4, the owner 21 Dec: "make the proposed changes & apply"): BepInEx\config\outlier.cfg.
 //
 // One switch per Outlier view. A view switched off is never set up: its hooks are not installed and its part is not
 // ticked, so FM shows its own screen there (every view here draws over or beside FM's, and hides FM's only from its own

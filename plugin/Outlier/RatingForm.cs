@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// WTS idea 20 (Nathan 21 Dec 22:08 "All five, in the doc's order"): the figures of the last-20 rating strip on a player's
+// WTS idea 20 (owner 21 Dec 22:08 "All five, in the doc's order"): the figures of the last-20 rating strip on a player's
 // profile (RatingStrip.cs draws it), from FM's own form list (Player.Form.PlayerFormFixturesList: MatchRating and the
 // fixture's date and teams). No game types here (tests).
 internal static class RatingForm

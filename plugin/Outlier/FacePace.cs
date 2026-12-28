@@ -5,7 +5,7 @@ namespace Outlier;
 // When a player's picture is taken over from FM, given up and asked for again, and how many are fetched ahead of their rows
 // (Faces). Pure, so it is tested without the game.
 //
-// 0.10.21 (Nathan 22 Dec 22:18, on 0.10.20: "player faces take a little long to load"). His log: a picture took 284 ms, of
+// 0.10.21 (owner 22 Dec 22:18, on 0.10.20: "player faces take a little long to load"). His log: a picture took 284 ms, of
 // which 250 were Outlier's own wait for FM's image to have been made to its new size, and that image is not used: FM is
 // asked for a copy at each of the rows' sizes from the full picture, which is there as soon as the image is.
 internal static class FacePace

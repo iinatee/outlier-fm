@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For 0.19 (Nathan 23 Dec 2026 19:49, on 0.18.0: "Very nice. Add a few more custom presets. Pop ups need work."; in his picture the date of a
+// For 0.19 (owner 23 Dec 2026 19:49, on 0.18.0: "Very nice. Add a few more custom presets. Pop ups need work."; in his picture the date of a
 // match ran over three lines and into the next one). What Home shows when the mouse rests on something: a card of its own, drawn as boxes
 // like the page, so every line has its measured room. Nothing in it is asked of FM for the purpose. No Unity types (tests: HomePlanTests.cs).
 internal static partial class HomePlan

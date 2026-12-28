@@ -100,10 +100,10 @@ def all_bookmarks(ctx):
 @patch(TILE_LAYOUTS, 'Tiles: Player Search and club site bottom bars fill the width')
 def player_search_bar_grow(ctx):
     """Player Database / Player Search: the bottom bar of small tiles (Transfer Window, Scouting Range, Recommendations,
-    Shortlists, Budgets, Focuses) had a fixed width, so on Nathan's 3440 screen it stopped about 170 px short of the right
+    Shortlists, Budgets, Focuses) had a fixed width, so on the owner's 3440 screen it stopped about 170 px short of the right
     edge (measured 13 Dec). Its tiles may now grow sideways like the rest of the screen. The club site's Show Tiles row
     (Fixture Schedule ... Facts) stopped the same 170 px short (seen 13 Dec 05:35). Staff Search's bottom bar (All Staff,
-    Job Board, Staff Search: 12 of the 38 columns Nathan's screen fits) and a scout report's bottom tiles (Performance Data,
+    Job Board, Staff Search: 12 of the 38 columns the owner's screen fits) and a scout report's bottom tiles (Performance Data,
     Form, Season Stats: 16 columns) are the same fixed single row, found by a scan of every Large layout (13 Dec)."""
     n = 0
     for name in ('PlayerSearchReportGridCompositionBottomBarLarge', 'PlayerSearchReportGridCompositionBottomBarLarge-FMC',
@@ -159,7 +159,7 @@ PORTAL_LT = ['position', 'inf', 'team-short-name', 'games-played', 'games-won', 
 
 @patch(TABLE_VIEWS, 'Portal overview: league table gains Form, figures spread over the row')
 def portal_league_view(ctx):
-    """Portal > Overview league table (Nathan 15 Dec 18:18, "This section ... does nothing"). The team column took all the
+    """Portal > Overview league table (owner 15 Dec 18:18, "This section ... does nothing"). The team column took all the
     spare width, so about 230 px sat empty between the names and Pld. FM's Form column (last five results, as in the
     competition's own table; same cell factory) now closes the row, and the figures are 40-44 px instead of 32-36, so the
     row reads edge to edge with roughly 90 px left after the longest name. Works full or sparse: the table always has every
@@ -209,7 +209,7 @@ def tile_bottom_rows_spread(ctx):
 
 
 # ---------------------------------------------------------------- table views (ui-tableviews_assets_all.bundle)
-# Column sets and widths are Nathan's, from ctrl27-ultrawide's docs/CHANGES.md, for a 21:9 window.
+# Column sets and widths are the owner's, from ctrl27-ultrawide's docs/CHANGES.md, for a 21:9 window.
 import copy as _copy
 
 
@@ -273,7 +273,7 @@ def staff_list_widths(views):
 # ---- Squad screen (First Team table), both aspects. FM shares a table's width out as fmtable.py says (read from FM
 # 27.2.1's own code, checked to the unit against the 16:9 dumps c2sqr and c2sqc). The table's column area is about 1,823
 # units at 21:9 (the table tile is 23 of the 27 grid columns) and 1,248 at 16:9 (16 of 20); with the tile maximised, about
-# 2,152 and 1,577. Every width below is what the column's longest text needs on Nathan's Larger text scaling (FM's fonts
+# 2,152 and 1,577. Every width below is what the column's longest text needs on the owner's Larger text scaling (FM's fonts
 # measured: cell text ABC Social 14 x 1.16 plus 8.7, headers ABC Social Condensed 12 plus 10.5), from the 16:9 checks of
 # 20 Dec: "Domestic Cup Goalkeeper" 193, "Surplus to Requirements" 182, "Very Unhappy" with its icon 129, "Exceptional"
 # with its icon 112, "( Secondary Social Group )" cut at 200, the risk pill "Increased" cut at 100, a position like
@@ -534,7 +534,7 @@ def table_views_rebuilt(ctx):
         setview(v, [mk(*x, frm=v) for x in spec])
     # ---- Tactics (team selection): what you pick a side on. Fitness, form, risk and this season's output stay; playing-time
     #      happiness, cards, player of the match, minutes, win ratio, training load and time missed (squad matters) go.
-    # Beside the page list (0.10.20) the table's columns have about 1,515 units with one pitch (Nathan's screenshot of
+    # Beside the page list (0.10.20) the table's columns have about 1,515 units with one pitch (the owner's screenshot of
     # 22 Dec, 22:18) and an estimated 1,000 with both; the widths before added up to 1,654 and 1,191, so FM squeezed every
     # column. The widths now are what the cells need, measured in that screenshot: role 69, position 62, five stars 71,
     # the effectiveness gauge 61, "WB/M (L), AM (LC)" 108. The name (165 with its icon and arrow) takes what is spare.
@@ -713,8 +713,8 @@ def tactics_header_slate(ctx):
     return 'header gradient'
 
 
-# ---------------------------------------------------------------- ctrl27-ultrawide (Nathan's add-on), carried in whole
-# ultrawide_port.py is Nathan's patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
+# ---------------------------------------------------------------- ctrl27-ultrawide (the owner's add-on), carried in whole
+# ultrawide_port.py is the owner's patch_bundles.py with ctrl- classes renamed olr-. Each step there opens its bundle with load()
 # and writes it with save(); here both are pointed at the bundle Outlier already has open. Steps Outlier does itself
 # (tables, bookmarks, tile rows, attribute colours) run again there and change nothing the second time.
 def _ultrawide(ctx, step):
@@ -766,7 +766,7 @@ def ultrawide_tiles(ctx):
     return _ultrawide(ctx, uw.tile_layouts)
 
 
-# ---------------------------------------------------------------- player hover card and Overview, to Nathan's old layouts
+# ---------------------------------------------------------------- player hover card and Overview, to the owner's old layouts
 def _tile(ctx, desc_name, w, h):
     """(description object, its w x h configuration) from the tile layouts bundle, or (None, None)"""
     import copy
@@ -816,7 +816,7 @@ def _allow(ctx, set_name, descs):
     if n: s.save_typetree(ts)
 
 
-# Nathan's old hover card (CTRL 27 + ctrl27-ultrawide): the player overview across the top (overview.py, with the ability
+# The owner's old hover card (CTRL 27 + ctrl27-ultrawide): the player overview across the top (overview.py, with the ability
 # and the report's verdict in its last row since 22 Dec, so the Coach Report panel went); the
 # attribute table (best role's key attributes highlighted) with positional ability and contract beside it; Form, Season
 # Stats and Career Stats along the bottom with happiness and fitness. Rebuilt from FM's own tiles, 14 columns.
@@ -834,11 +834,11 @@ TIP_BINDINGS = {'PlayerContract': ('player', 'isonmainscreen'), 'PlayerForm': ('
                 'PlayerSeasonStats': ('player',), 'CareerStats': ('player', 'human', 'isonmainscreen'),
                 'PlayerFitness': ('player', 'human', 'isonmainscreen')}
 
-# Nathan's old Overview: everything about the player's state under the attributes rather than below the fold:
+# The owner's old Overview: everything about the player's state under the attributes rather than below the fold:
 # form, happiness, fitness/sharpness, tactical effectiveness and training in one row, then Performance Data, Season Stats
 # and Career Stats.
 OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription', 0, 0, 20, 6),
-                 # Nathan's old profile: performance data, season and career stats straight under the attributes
+                 # The owner's old profile: performance data, season and career stats straight under the attributes
                  ('PlayerPerformanceData', 'PlayerPerformanceDataTileDescription', 0, 6, 8, 4),
                  ('PlayerSeasonStats', 'PlayerSeasonStatsTileDescription', 8, 6, 8, 4),
                  ('CareerStats', 'CareerStatsTileDescription', 16, 6, 4, 3),
@@ -850,7 +850,7 @@ OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription
 OVERVIEW_SIZES = (('CareerStatsTileDescription', (4, 4), (4, 3)), ('PlayerHappinessTileDescription', (4, 4), (4, 5)))      # FM has neither
 
 
-@patch(TILE_LAYOUTS, 'Player hover card and Overview: Nathan\'s old layouts')
+@patch(TILE_LAYOUTS, 'Player hover card and Overview: The owner\'s old layouts')
 def player_card_layouts(ctx):
     """Hover card: 14 columns (see TIP_PLAN). Overview (21:9 layout): the player's state tiles in a row under the attributes
     (see OVERVIEW_PLAN)."""
@@ -950,15 +950,15 @@ def _remapper(t, src, parent, uid, maps, cls, name):
     return w
 
 
-# The profile's main panel as Nathan's old profile had it: positions | attributes | the player's last ratings over the attribute radar (their
+# The profile's main panel as the owner's old profile had it: positions | attributes | the player's last ratings over the attribute radar (their
 # morale, happiness, fitness and sharpness stood here too until the header had them, 23 Dec) | tactical effectiveness, traits and bans.
 # FM's scouting-report block: its own "Tactical Effectiveness" title, the tactic dropdown and the player's best positions
-# (In / Out of Possession role, effectiveness bar), which is what Nathan's old profile showed. The team 4x4 tile used first
+# (In / Out of Possession role, effectiveness bar), which is what the owner's old profile showed. The team 4x4 tile used first
 # (13 Dec) showed the team's tactic breakdown and overflowed the column.
 TE_TEMPLATE = ('ScoutedTacticalEffectiveness', '476255563abca4e4abcaa1c3ea9e4c4d')
 
 
-@patch(GAMEWORLD, 'Player profile: main panel laid out like Nathan\'s old profile')
+@patch(GAMEWORLD, 'Player profile: main panel laid out like the owner\'s old profile')
 def profile_body(ctx):
     """FM's wide attributes block (PlayerAttributesLargeBlock, the Overview's 20x6 tile) holds six parts side by side: role
     selector, divider, attribute table, divider, an Info column (height, reputation, personality, traits, bans) and the
@@ -1020,7 +1020,7 @@ def profile_body(ctx):
 
 @patch(GLOBAL, 'Player profile: height under the physical attributes')
 def profile_height_row(ctx):
-    """Nathan's old profile listed the player's height under the physical attributes, before the feet. The outfield table
+    """The owner's old profile listed the player's height under the physical attributes, before the feet. The outfield table
     (AttributesTableTemplate) gets a Height row built from its own Goalkeeper Rating row, labelled with FM's own "Height"
     text and showing FM's own height format (both copied from the Info column the profile no longer shows)."""
     t = ctx.tree('AttributesTableTemplate'); gw = ctx.other(GAMEWORLD)
@@ -1051,7 +1051,7 @@ def profile_height_row(ctx):
 
 @patch(GAMEWORLD, 'Line-up slots: "None Selected" stands out')
 def none_selected_slots(ctx):
-    """Nathan 15 Dec 23:25: "It should be clearer when a position is 'None selected'". A line-up slot with no player
+    """The owner 15 Dec 23:25: "It should be clearer when a position is 'None selected'". A line-up slot with no player
     (PlayerCell, and PlayerCellInMatch in match) shows FM's "None Selected" text (the invalid side of #playerValidSwitch)
     in the same plain grey as a name. The text is tagged olr-none-sel; screens.uss marks it as a warning chip."""
     n = 0; seen = []
@@ -1142,13 +1142,13 @@ def _date_format(t, rid, old, new, new_id=None):
 
 @patch(GLOBAL, 'Form cards: a match card in FM\'s large form item')
 def form_card(ctx):
-    """Each of the last five matches as a card (Nathan asked for data shown like CTRL's hover card form tiles, as
+    """Each of the last five matches as a card (owner asked for data shown like CTRL's hover card form tiles, as
     Outlier's own): the match date, both teams' crests either side of the score, and the player's rating chip coloured
     by FM's rating scale. The card is added to FM's large form item (PlayerFormBarChartItemLarge) beside its bar and only
     shows inside the form tiles that the GAMEWORLD patch points at this item (classes olr-fc-list and olr-fr-list, cards.uss).
     Everywhere else (Form block, loan reports) the item keeps its bar. The parts are FM's own: date, score and rating come from
     the form tooltip, the crests are FM's TeamIcon20px for the fixture's home and away teams.
-    The player pop-up lists the matches as rows (Nathan 22 Dec 01:46: "The form badges are particularly bad"; the drawing he
+    The player pop-up lists the matches as rows (owner 22 Dec 01:46: "The form badges are particularly bad"; the drawing he
     approved at 01:53): date | home, crest, score, crest, away | rating. The row is what FM's own layout classes on these
     parts make; the wide tile's rules (.olr-fc-list) turn the same parts into a card, without the teams' short names."""
     from engine import Tree, retarget
@@ -1169,7 +1169,7 @@ def form_card(ctx):
     t.refs[root]['data']['m_Children'].insert(0, {'rid': card})
     def add(rid): t.refs[card]['data']['m_Children'].append({'rid': rid}); return rid
     dr = add(t.clone(tip, date, card, 1750000011, classes=['body-sm', 'olr-fc-date', 'width-42px']))
-    # Nathan 14 Dec 00:39: "21/8/2033" crammed the card. FM has no standalone short_no_year text; shortest_no_year (FM's
+    # The owner 14 Dec 00:39: "21/8/2033" crammed the card. FM has no standalone short_no_year text; shortest_no_year (FM's
     # DateCell_ShortestNoYear, translation 43440) gives "21/8"
     _date_format(t, dr, '[%date#1]', '[%date#1-shortest_no_year]', 43440)
     teams, _ = t.add_ve(card, ['olr-fc-teams', 'row-direction-normal', 'align-items-center', 'flex-1-0-0'], '', 1750000021); add(teams)
@@ -1248,7 +1248,7 @@ def form_tiles_cards(ctx):
 @patch(GAMEWORLD, 'Hover card: tagged for the one-surface look')
 def hover_card_tag(ctx):
     """The player hover card's Tooltip gets class olr-tip so cards.uss can draw its tiles on one surface (no boxes inside
-    the card, section titles in the accent colour), as on Nathan's old hover card."""
+    the card, section titles in the accent colour), as on the owner's old hover card."""
     t = ctx.tree('PlayerReportPreviewTooltipContent')
     tips = [rid for rid, r in (t.refs.items() if t else []) if (r.get('data') or {}).get('m_FullTypeName', '').endswith('.Tooltip')]
     if len(tips) != 1: print('SKIP: hover card tooltip not found once'); return None
@@ -1260,8 +1260,8 @@ def hover_card_tag(ctx):
 def portal_league_and_stats(ctx):
     """Portal > Overview, right of the news: the league table and the Player Stats list (Highest Average Rating, Most
     Goals, ...) sat loose inside the larger tile, and each stat took two lines (label over the player) with the value far
-    right, so only five of the ten fitted and the middle of every row was empty (Nathan, 13 Dec 15:00). The table's body
-    gets olr-portal-box and the stats frame olr-portal-box + olr-portal-stats; screens.uss boxes both (Nathan's 14:55
+    right, so only five of the ten fitted and the middle of every row was empty (owner, 13 Dec 15:00). The table's body
+    gets olr-portal-box and the stats frame olr-portal-box + olr-portal-stats; screens.uss boxes both (the owner's 14:55
     rule) and lays each stat out as label | player | value on one line."""
     t = ctx.tree('PortalAdaptiveContentBlock')
     if t is None: print('SKIP: PortalAdaptiveContentBlock not found'); return None
@@ -1280,7 +1280,7 @@ def portal_league_and_stats(ctx):
 
 @patch(GAMEWORLD, 'Portal overview: league table boxed inside its tile, header on one line')
 def portal_league_table_box(ctx):
-    """Portal > Overview league table (Nathan 15 Dec 20:08, "the table just needs a little tidying/boxing"). The header and
+    """Portal > Overview league table (owner 15 Dec 20:08, "the table just needs a little tidying/boxing"). The header and
     rows sat loose in the tile's box between the competition drop-down and the legend, and the header was ragged: FM's
     .table-header-height-20px leaves the figure header cells (Pld ... Form) 24 px tall, so their labels sat 2 px below Pos
     and Team and their underline was clipped, leaving a line under Pos and Team only (dumps B23-s17-bn-table, p3-fx). The
@@ -1302,7 +1302,7 @@ def portal_league_table_box(ctx):
 @patch(GAMEWORLD, 'Fixtures & Results: each fixture boxed')
 def fixtures_boxed(ctx):
     """Competition > Fixtures & Results: each day's fixtures were loose rows on one big panel with FM's alternate-row
-    shading (Nathan, 13 Dec 18:04: "Box off the fixtures"). Each fixture row's #Content gets olr-fx-row (screens.uss draws
+    shading (owner, 13 Dec 18:04: "Box off the fixtures"). Each fixture row's #Content gets olr-fx-row (screens.uss draws
     a bordered box with a gap between boxes) and the list stops alternating row shades, which would show around the boxes."""
     rc, rw = ctx.tree('CompetitionFixturesToolBlock_Row_Child'), ctx.tree('CompetitionFixturesToolBlock_Row')
     if not rc or not rw: print('SKIP: fixtures row templates not found'); return None
@@ -1310,11 +1310,11 @@ def fixtures_boxed(ctx):
     lists = rw.named('FixturesList')
     if len(content) != 1 or len(lists) != 1: print('SKIP: fixture #Content or FixturesList not found once', len(content), len(lists)); return None
     rc.add_class(content[0], 'olr-fx-row')
-    # Nathan 18:25 "Box off the teams on the fixtures": each side's team line (position, name, crest) is boxed too
+    # The owner 18:25 "Box off the teams on the fixtures": each side's team line (position, name, crest) is boxed too
     sides = [(rc.named('BindingRemapper_HomeTeam'), 'olr-fx-team--home'), (rc.named('BindingRemapper_AwayTeam'), 'olr-fx-team--away')]
     if any(len(r) != 1 for r, _ in sides): print('SKIP: fixture team lines not found once'); return None
     for r, cls in sides: rc.add_class(r[0], 'olr-fx-team'); rc.add_class(r[0], cls)
-    # Nathan 20:59 "Find a way of standardising the team boxes": the boxes hugged each name, so every fixture had its own
+    # The owner 20:59 "Find a way of standardising the team boxes": the boxes hugged each name, so every fixture had its own
     # widths. screens.uss now gives every team box one width; inside it the league position sits in a fixed column at the
     # outer edge, the name cell grows, and name + crest are pushed to the inner edge (next to the "v"), so position and
     # crest line up down the list. Tagged here: the position wrapper + label, and the club / nation name cells.
@@ -1343,7 +1343,7 @@ def fixtures_boxed(ctx):
 # Club, Recruitment, Nation and national-pool screens and every "site" screen (club / competition / nation sites) draw
 # their backdrop through a visual function that RECOLOURS FM's background picture with the club's colour
 # (game.BackgroundImage.RecolourBackgroundImage tinted by human.BackgroundColour): on Roda the whole screen sat on a
-# yellow diagonal pattern (Nathan 13 Dec 20:36: "Fix the staff screens so that they fit the theme", Responsibilities and
+# yellow diagonal pattern (owner 13 Dec 20:36: "Fix the staff screens so that they fit the theme", Responsibilities and
 # Club Overview shots). The tint is applied in code, so chrome.uss cannot clear it. Each such #Card-frame is pointed at the
 # plain picture every other tool screen uses (game.BackgroundImage.BackgroundImage), which chrome.uss already hides
 # behind Outlier's deep slate.
@@ -1371,7 +1371,7 @@ def _plain_backdrop(ctx, names):
 
 # ---------------------------------------------------------------- navigation as tiles
 
-# Nathan 13 Dec 21:57: "Rework the navigation tiles at the top of the screen into this style [the plugin's All tiles /
+# The owner 13 Dec 21:57: "Rework the navigation tiles at the top of the screen into this style [the plugin's All tiles /
 # Previous / Next buttons: slate fill, thin outline, rounded, padded]. Let the more important items retain their emphasis."
 # Main sections (Portal, Squad, ...) get raised tiles with the stronger outline (olr-nav-main on each tab's #MainFrame, the
 # row that holds icon, label and arrow); sub-section tabs and their drop-downs get quieter tiles (olr-nav-sub). FM's
@@ -1399,12 +1399,12 @@ def nav_tiles(ctx):
 
 # ---------------------------------------------------------------- report headers: club colour kept, muted
 # The report and site headers (player, staff, team, club, nation, news) are toned like the hover card banner, not slated:
-# menus.report_headers_toned (Nathan 15 Dec 22:40, A1215-L29).
+# menus.report_headers_toned (owner 15 Dec 22:40, A1215-L29).
 
 
 # ---------------------------------------------------------------- in-game backdrop (club colour as an accent)
 
-# Nathan 13 Dec 21:08: "some sort of background is needed or else it's lifeless ... a better solution than the yellow that
+# The owner 13 Dec 21:08: "some sort of background is needed or else it's lifeless ... a better solution than the yellow that
 # fits the professional theme"; 21:09: club colours not removed ENTIRELY, just not overwhelming. Every screen frame
 # (#Card-frame, an SIImage that draws FM's club picture) gets Outlier's backdrop as its FIRST child, absolutely placed
 # behind the screen's content: an opaque slate wash (assets/olr-bd-wash.png; 21:50 one look on every screen), plus a fine data grid at full resolution in eight tiles (olr-grid-RC.png,
@@ -1461,7 +1461,7 @@ def plain_backdrop_global(ctx):
 
 @patch(GAMEWORLD, 'Club Overview: board vision, finances and club staff as separate cards')
 def club_overview_cards(ctx):
-    """Nathan 13 Dec 20:36: "The club overview screen can also take on an updated UI". FM's centre block is one bordered
+    """The owner 13 Dec 20:36: "The club overview screen can also take on an updated UI". FM's centre block is one bordered
     box holding Board Vision and Finances (left) and Club Staff (right) on plain backgrounds with a thin rule between.
     Outlier lifts the box away and makes each section its own headed card, like the tiles above and below it
     (.olr-co-card, screens.uss). The board feedback summaries (here and on every feedback screen) are restyled in

@@ -6,7 +6,7 @@ using Outlier;
 using Xunit;
 using Is = Outlier.PageStayRule.Is;
 
-// Nathan 26 Dec 2026, on 0.38: "Opening to home is nice and smooth, going back to messages is a tiny pause - all of FM's screens seem to have this.
+// The owner 26 Dec 2026, on 0.38: "Opening to home is nice and smooth, going back to messages is a tiny pause - all of FM's screens seem to have this.
 // Can it be resolved please."
 public class PageStayTests
 {
@@ -31,7 +31,7 @@ public class PageStayTests
         return seen;
     }
 
-    // Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim."
+    // The owner 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading" and "I don't think pages need to dim."
     [Fact]
     public void It_is_as_bright_as_ever_until_the_next_page_is_there()
     {

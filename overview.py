@@ -1,4 +1,4 @@
-"""The player overview, as Nathan's old skin had it (22 Dec 2026 22:18: "I really like this overview from my old skin, in place of
+"""The player overview, as the owner's old skin had it (22 Dec 2026 22:18: "I really like this overview from my old skin, in place of
 what we've currently got. Just appropriated for what we're already using."; 22:25 he chose "Build both" for the drawing). Two places:
  * the head of a player's profile (FM's report-player-banner-max, the widest of its three; PlayerReportHeader holds it): the
    player with Actions, face and shirt | the facts in pairs, two columns of six rows | the coach's or scout's verdict, the badges;
@@ -184,7 +184,7 @@ class Build:
         _fn(f)['m_argumentBytes'] = list(b); return rid
 
     def field(self, ink, card, team, size):
-        """the club's field behind a card's words, as on Home (HomePlan.Fields; Nathan 24 Dec 23:05, "Build all four as drawn"): its
+        """the club's field behind a card's words, as on Home (HomePlan.Fields; the owner 24 Dec 23:05, "Build all four as drawn"): its
         colour, soft, its badge large (size) and faint towards the end, and a line in the full colour at the edge. A free agent has none.
         All values are written into the template: they stand on these few elements only"""
         t = self.t; over = dict(position='absolute', top=0.0, bottom=0.0); all_of = dict(over, left=0.0, right=0.0)
@@ -360,7 +360,7 @@ def profile(ctx):
     flags = _parent(t, _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges')); actions = _only(t.named('FrameActions'), 'Actions')
     # the player
     who = b.box(root, 'olr-ov-card', 'olr-ov-who', name='OlrPlayer')
-    top = b.box(who, 'row-direction-normal', 'align-items-start', 'flex-no-shrink-class'); _move(t, name, top); _move(t, actions, top)      # Nathan 23 Dec 04:45
+    top = b.box(who, 'row-direction-normal', 'align-items-start', 'flex-no-shrink-class'); _move(t, name, top); _move(t, actions, top)      # The owner 23 Dec 04:45
     ink.put(actions, flex_shrink=0, margin_top=-3.0, margin_bottom=-4.0)      # 31 high: the face keeps its height
     _set(t, text, IgnoreEmbeddedDataStyling=1); _dress(t, text, ['global-text-primary', 'margin-right-global-gap-regular', 'fm-universe-20px', 'content-wrap']); t.refs[text]['data']['m_RuleIndex'] = -1
     t.refs[name]['data']['m_RuleIndex'] = -1; ink.put(name, flex_shrink=1, min_width=129.0, max_width=228.0, min_height=24.0)      # FM's was 24 high, one line; under 129 wide, Actions stands above the face
@@ -421,7 +421,7 @@ def profile(ctx):
     not_yet, scouted, coach = _reported(b, r, 'olr-ov-line', inner=('olr-ov-line',))
     b.text(not_yet, 'report.NoScoutedInfoString', 'olr-ov-verdict', SOFT)
     for side in (scouted, coach): b.text(side, 'report.ScoutedGradeInfo.GradeString', 'olr-ov-verdict')
-    # the badges with what they mean (Nathan 25 Dec 16:05: "Can the info icons under coach report be expanded - where there is space"): FM
+    # the badges with what they mean (owner 25 Dec 16:05: "Can the info icons under coach report be expanded - where there is space"): FM
     # showed one, and a sliver of the next that came out under the mouse. A row each, all of them; the plugin's part is FlagRows.cs
     _move(t, flags, says); _dress(t, flags, ['align-self-stretch']); _set(t, flags, name='OlrFlags'); listed = _only(t.named('PlayerStatusFlagsForTeamVisible'), 'badges'); _dress(t, listed, ['align-self-stretch'])
     ink.put(flags, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_height=0.0, margin_top=8.0, overflow='hidden')

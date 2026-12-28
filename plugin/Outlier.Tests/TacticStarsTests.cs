@@ -1,7 +1,7 @@
 using Outlier;
 using Xunit;
 
-// in stars, off Nathan's own pictures: the roles pop-up beside the marker of the same player
+// in stars, off the owner's own pictures: the roles pop-up beside the marker of the same player
 public class TacticStarsTests
 {
     private static double Fm(double stars) => 10 + stars * 2;
@@ -42,7 +42,7 @@ public class TacticStarsTests
         Assert.Equal("no player has both", TacticStarsRule.Compare(new[] { (double.NaN, 17.0) }));
     }
 
-    // Nathan's eleven in 0.33, 25 Dec 2026 18:30: in and out of possession, FM's own. Ours is that or half a star less, and that wherever the two lie an odd number of halves apart
+    // The owner's eleven in 0.33, 25 Dec 2026 18:30: in and out of possession, FM's own. Ours is that or half a star less, and that wherever the two lie an odd number of halves apart
     [Theory]
     [InlineData(2, 3, 3)] [InlineData(4, 4, 4)] [InlineData(2.5, 2.5, 3)] [InlineData(2.5, 3, 3)] [InlineData(3, 3, 3)] [InlineData(3, 3.5, 3.5)] [InlineData(3, 3, 3.5)]
     public void FmsOwnIsTheAverageOrHalfAStarMore(double with, double without, double fm)

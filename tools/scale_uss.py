@@ -196,7 +196,7 @@ def sheets():
     froms, presets, swatches, (attr, pct) = read()
     by_key = {p[0]: p for p in presets}
     head = '/* Written by tools/scale_uss.py from plugin/Outlier/Scale.cs: change the colours there, not here.\n'
-    a = [head + '   The red-to-green scale of attributes and FM\'s own words (Nathan 21 Dec 2026), as eight steps by the lowest\n'
+    a = [head + '   The red-to-green scale of attributes and FM\'s own words (owner 21 Dec 2026), as eight steps by the lowest\n'
          '   attribute value of each, with washes at 16, 26 and 40%. The Data Hub\'s verdicts, and ratings, are in scale-bands.uss. */']
     block = lambda sel, lines: sel + ' {\n' + '\n'.join('  ' + l for l in lines) + '\n}'
     steps = lambda preset: [l for f, c in zip(froms, preset[3]) for l in step_vars(f, c)]

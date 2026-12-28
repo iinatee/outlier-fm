@@ -15,8 +15,8 @@ side's fix undid or hid the other's, and the box failed six times before one own
 | **Screens** | The content of each game screen: layouts, tables, tiles, the player profile, match day. | `claude/project-thread-…` |
 | **Data** | The BepInEx plugin and every Outlier data view, chart and data colour it draws. | `claude/project-thread-…` |
 
-The coordinator (the project chat) is not a branch owner: it owns intake of Nathan's messages, starting Reviewers and
-batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing: it diagnoses an ask that failed twice.
+The coordinator (the project chat) is not a branch owner: it owns intake of the owner's messages, starting Reviewers and
+batch reports to the owner. A Reviewer (on call, `roles/reviewer.md`) owns nothing: it diagnoses an ask that failed twice.
 
 ## Files
 
@@ -27,7 +27,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 | `tools_specificity.py`, `tools_backdrop.py`, `tools_pizza_uss.py` | Gate runs them; the owner of the output file edits their inputs |
 | `docs/workflow.md`, `docs/ownership.md`, `docs/verification.md`, `docs/deploys.md`, `docs/roles/` | Gate (coordinator approves changes to roles) |
 | `docs/CHANGES.md` | Each owner edits its own section; Gate checks every handed-off change has a line |
-| `docs/identity.md` | Look (changes to the palette need Nathan) |
+| `docs/identity.md` | Look (changes to the palette need the owner) |
 | `skin/outlier/main.uss`, `skin.json` | Look (import order) |
 | `styles/theme.uss`, `fm-tokens.uss`, `chrome.uss`, `cards.uss`, `sweep.uss`, `character.uss`, `menus.uss` | Look |
 | `skin/outlier/assets/` (backdrop, art, grid, veil PNGs) | Look |
@@ -59,7 +59,7 @@ every patch); copy helpers instead.
 
 | Area | Owner | Notes |
 |---|---|---|
-| Colours, tokens, palette, attribute and position colours | Look | Palette changes need Nathan |
+| Colours, tokens, palette, attribute and position colours | Look | Palette changes need the owner |
 | Header, nav tiles, bookmarks, tabs, dropdown and gear menus | Look | |
 | Backdrop, `#Card-frame` wash, report headers | Look | Club colour as accent only |
 | Player hover card (pop-up): layout, boxes, padding, borders | Look | The plugin inserts **nothing** visual in it, only its data panel under it (Data), in the tiles' own look |
@@ -68,7 +68,7 @@ every patch); copy helpers instead.
 | Portal, squad, club, staff, finances, loans, youth, competitions, fixtures, set pieces, Around The World screens | Screens | |
 | Player profile layout (tiles, sizes, header facts) | Screens | The Performance Data view inside it is Data's |
 | Match day: Team News, Team Talk, in-match, HT, FT, past match, meetings | Screens | |
-| Table views (column sets, widths) | Screens | Nathan's own saved views: never edit |
+| Table views (column sets, widths) | Screens | The owner's own saved views: never edit |
 | Data Hub, Key Findings, pizzas, scatters, Expand views, picker | Data | |
 | Every `#Olr*` slot's **contents** | Data | The slot's size, place and box belong to the owner who made it (below) |
 | Plugin diagnostics (layout dumps, `navgeo`, `menudiag`, `ltdiag`) | Data | Anyone may ask for a dump through Gate |

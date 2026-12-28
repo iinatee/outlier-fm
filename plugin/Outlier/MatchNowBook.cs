@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // The match page's memory. FM gives a match in lists that come again and again, each time with nothing in it at first; what has been said once
-// stays here until something else is said, so nothing on the page is ever blank between two of them (Nathan 23 Dec 2026 22:34: "The menu keeps
+// stays here until something else is said, so nothing on the page is ever blank between two of them (owner 23 Dec 2026 22:34: "The menu keeps
 // flashing when playing the match"). It also keeps when each thing happened: FM's own list of incidents may be empty while a match is on. No
 // Unity or FM types here (tests: MatchNowTests.cs).
 

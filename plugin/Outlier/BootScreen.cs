@@ -5,8 +5,8 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.18 (Nathan 22 Dec 2026: "fix all other loading screens so that they use the outlier screen rather than the standard
-// fm one"): FM's last start-up film, which plays for as long as FM loads its menu (15 s in Nathan's launches), with
+// 0.10.18 (owner 22 Dec 2026: "fix all other loading screens so that they use the outlier screen rather than the standard
+// fm one"): FM's last start-up film, which plays for as long as FM loads its menu (15 s in the owner's launches), with
 // Outlier's loading screen over it: the backdrop, the passing move and the wordmark.
 //
 // The film itself is left alone (FM waits on it in its own code; its music goes on). The other films are not covered: the

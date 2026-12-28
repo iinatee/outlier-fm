@@ -1,4 +1,4 @@
-"""A player's ability in the tactic: names for the places that show it (Nathan, 25 Dec 2026: "The "unknown" ability bug is back. I've
+"""A player's ability in the tactic: names for the places that show it (owner, 25 Dec 2026: "The "unknown" ability bug is back. I've
 been switching between saves but that's it.").
 
 After some loads FM has no figure for it (tactic.PlayerContextTacticAbility) and writes "Unknown" on every marker and in every cell,

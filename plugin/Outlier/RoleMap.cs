@@ -12,14 +12,14 @@ using Position = UnityEngine.UIElements.Position;
 
 namespace Outlier;
 
-// What a role does, on the roles pop-up (Nathan 23 Dec 14:32: "change the role map for our own animation, something between the two" - FM's
+// What a role does, on the roles pop-up (owner 23 Dec 14:32: "change the role map for our own animation, something between the two" - FM's
 // pitch full of moving men and a still arrow; 14:42 "Build it as shown"). The movement is FM's own for that role, read from the picture FM
 // loads for it; drawn is the one player: where the role takes him, as a soft patch, a thin line and an arrow that stay, and his run along it,
 // with the team mates and the ball small behind him. On the side of the pitch he plays on. Opponents are left out.
 // The still part is drawn once a role. What moves are elements that are only shifted, every frame, and the line behind the player, drawn
 // again only when it has grown by a few units (his disc covers the rest). A role's picture is read once a session, a little a frame.
 // Nothing runs when the pop-up is closed. FM's pitch stays under it, unseen and stopped (tactics.py, role_details). Which picture is a
-// role's: RoleNames.cs, for FM keeps the last one when it finds none (Nathan 23 Dec 17:12, Second Striker).
+// role's: RoleNames.cs, for FM keeps the last one when it finds none (owner 23 Dec 17:12, Second Striker).
 internal static class RoleMap
 {
     private const float Man = 6.8f, Ball = 6.2f, Me = 20f, Grown = 4f;

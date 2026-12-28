@@ -1,4 +1,4 @@
-/* Nathan's ctrl27-ultrawide stylesheet rules for the screens its layout patches... */
+/* The owner's ctrl27-ultrawide stylesheet rules for the screens its layout patches... */
 
 /* Training > Individual: Praise Training and Criticise Training, between the po... */
 .olr-training-feedback-actions {
@@ -235,14 +235,14 @@
   margin-bottom: 2px;
 }
 
-/* Nathan 15 Dec 20:08: same-competition line hidden by the plugin (olr-nocaption): chart grows into free space, max FM's 132 */
+/* The owner 15 Dec 20:08: same-competition line hidden by the plugin (olr-nocaption): chart grows into free space, max FM's 132 */
 .olr-nocaption .olr-scatter-chart {
   flex-grow: 1;
   max-height: 132px;
 }
 
 /* Team/Player Analytics rows (olr-dh-rows) size to their tallest tile, no free space: given outright. 153 makes a
-   scatter's tile as high as a zone map's, so that rows are even (Nathan 23 Dec 16:13) */
+   scatter's tile as high as a zone map's, so that rows are even (owner 23 Dec 16:13) */
 .olr-dh-rows .olr-nocaption .olr-scatter-chart {
   min-height: 153px;
   max-height: 153px;
@@ -254,7 +254,7 @@
 }
 
 /* Each graph in a holder of its own that TileRows.cs places and sizes, so that together they fill the page whatever is selected
-   (Nathan 23 Dec 17:12). In it everything from FM's list down to the tile takes the holder's size: the list grows, the row in it stretches */
+   (owner 23 Dec 17:12). In it everything from FM's list down to the tile takes the holder's size: the list grows, the row in it stretches */
 .olr-dh-card {
   position: absolute;
 }
@@ -317,7 +317,7 @@
   margin-bottom: -16px;
 }
 
-/* Data Hub pages start under the header (Nathan 23 Dec 00:17): FM puts its grid of whole rows in the middle of the page
+/* Data Hub pages start under the header (owner 23 Dec 00:17): FM puts its grid of whole rows in the middle of the page
    (inline justify-content, which an auto margin outranks), so half of what is left over stood above it. The rows themselves fill the page: RowFill.cs */
 #DataHubTabsContent #GridLayoutElementContent {
   margin-bottom: auto;

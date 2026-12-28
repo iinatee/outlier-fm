@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.17: the head of the Data Hub (Nathan 23 Dec 2026 17:12: "Remove the club logo and redesign the header ... Club colours are fine
+// 0.17: the head of the Data Hub (owner 23 Dec 2026 17:12: "Remove the club logo and redesign the header ... Club colours are fine
 // and are important to maintain a feel throughout"; 17:20: "make key findings, last match etc be in the header alongside data
 // hub"; 17:23: "I don't like repeating statistics but I'm not sure about no header"; 17:27 he chose "One block"). FM's was 149
 // high: the club's badge and name again, its standing, and the seven tabs. The tabs are in the top bar now (BarTabs), and what is left is
@@ -165,7 +165,7 @@ internal static class HubHeader
         var f = _fill.style;
         f.left = 0f; f.right = 0f; f.top = 0f; f.height = _high;
         var w = _wash.style;
-        w.left = 0f; w.right = 0f; w.top = 0f; w.height = Glow;        // the head's height, no further: the graphs stand on the plain ground (Nathan 25 Dec 2026)
+        w.left = 0f; w.right = 0f; w.top = 0f; w.height = Glow;        // the head's height, no further: the graphs stand on the plain ground (owner 25 Dec 2026)
         w.backgroundImage = new StyleBackground(Background.FromTexture2D(Ramp()));
         var e = _rule.style;
         e.left = 14f; e.right = 14f; e.bottom = 0f; e.height = 1f; e.display = DisplayStyle.None;

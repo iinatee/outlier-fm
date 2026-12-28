@@ -4,7 +4,7 @@ using System.Linq;
 using Outlier;
 using Xunit;
 
-// A pizza's whole disc is seen on every panel, in every theme, without the mouse on it (Nathan 25 Dec 2026, on 0.32)
+// A pizza's whole disc is seen on every panel, in every theme, without the mouse on it (owner 25 Dec 2026, on 0.32)
 [Collection("the scale")]
 public class WheelGroundTests
 {

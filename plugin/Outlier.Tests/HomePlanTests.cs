@@ -47,7 +47,7 @@ public class HomePlanTests
         }
     }
 
-    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    // The owner 23 Dec 00:32: "names should never appear cut off"
     [Theory, MemberData(nameof(Sizes))]
     public void EveryLineIsWhole(float w, float h)
     {
@@ -83,7 +83,7 @@ public class HomePlanTests
         Assert.True(seen > 8);
     }
 
-    // What comes up under the mouse (Nathan 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
+    // What comes up under the mouse (owner 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
     [Theory, InlineData(2061, 889), InlineData(2258, 860)]
     public void An_injured_player_among_yours_says_so_in_every_look_and_the_rest_do_not(int w, int h)
     {
@@ -136,7 +136,7 @@ public class HomePlanTests
         Assert.Contains("Last meeting: won 3 - 0 on 5 September", HomePlan.Known(f, g));
     }
 
-    // Nathan's picture of 0.18.0: "Chance", "Out" and "In" in the week, for "Chance Creation", "Out of Possession" and "In Possession"
+    // The owner's picture of 0.18.0: "Chance", "Out" and "In" in the week, for "Chance Creation", "Out of Possession" and "In Possession"
     [Theory, MemberData(nameof(Sizes))]
     public void ASessionsNameIsNeverCut(float w, float h)
     {
@@ -248,7 +248,7 @@ public class HomePlanTests
         Assert.Equal(new[] { 0f, 500 - 120 - HomePlan.Trim }, t.Kids.Select(k => k.X));
     }
 
-    // Nathan 27 Dec 13:2x on 0.42.0: "Clicking the fixture listed should take you to that fixture under fixture schedule."
+    // The owner 27 Dec 13:2x on 0.42.0: "Clicking the fixture listed should take you to that fixture under fixture schedule."
     [Fact]
     public void AFixtureLeadsToItselfInTheSchedule()
     {
@@ -262,7 +262,7 @@ public class HomePlanTests
         Assert.Equal(2, HomePlan.RowOn(new[] { "8/9/2033", null, "18/9/2033" }, 20330918)); Assert.Equal(-1, HomePlan.RowOn(new[] { "8/9/2033", null }, 20330918)); Assert.Equal(-1, HomePlan.RowOn(new string[] { null, "" }, 0));
     }
 
-    // Nathan 25 Dec 18:32: "Put the match result colour strip on the bottom of the fixture."
+    // The owner 25 Dec 18:32: "Put the match result colour strip on the bottom of the fixture."
     [Fact]
     public void AResultsStripRunsAlongTheBottomOfItsFixture()
     {
@@ -280,7 +280,7 @@ public class HomePlanTests
         var strip = Assert.Single(c.Kids, k => k.H == 3); Assert.Equal(c.H - 2, strip.Y + strip.H);
     }
 
-    // Nathan 24 Dec 22:27 of the drawing "Club field": "That's the one I wanted"
+    // The owner 24 Dec 22:27 of the drawing "Club field": "That's the one I wanted"
     [Fact]
     public void AFieldHoldsItsClubsBadgeLargeAndFaintAndEndsInItsColour()
     {

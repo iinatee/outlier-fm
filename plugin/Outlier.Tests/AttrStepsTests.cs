@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Outlier;
 using Xunit;
 
-// Nathan 25 Dec 2026 18:32, on 0.33.0: "Some attribute colours seem broken" (key and preferable attributes and both feet white)
+// The owner 25 Dec 2026 18:32, on 0.33.0: "Some attribute colours seem broken" (key and preferable attributes and both feet white)
 public class AttrStepsTests
 {
     // FM's style setter as far as it matters here: it remembers what it gave, and gives the same thing no second time

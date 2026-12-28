@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// The match page (Nathan 23 Dec 2026 22:34 on 0.19: "This is awful. It lacks so much polish. The menu keeps flashing when playing the match.
+// The match page (owner 23 Dec 2026 22:34 on 0.19: "This is awful. It lacks so much polish. The menu keeps flashing when playing the match.
 // Players should show game analysis when clicked, and have a hover icon by their name. It doesn't fit the style of the rest of the skin at
 // all?"; 23:09 he chose "Build all as drawn": Fm Skin/screens/matchday-overhaul/v2). What the page says: MatchNowPlan puts it in its places,
 // MatchNow asks FM. No Unity or FM types here (tests: MatchNowTests.cs; pictures: tools/club-preview/MatchNows.cs).

@@ -1,4 +1,4 @@
-"""FM's rating and injury risk bubbles, one size each (Nathan 22 Dec 2026 20:35, on 0.10.16: "I want average rating bubbles/cells
+"""FM's rating and injury risk bubbles, one size each (owner 22 Dec 2026 20:35, on 0.10.16: "I want average rating bubbles/cells
 to all be the same size, regardless of the size of the rating text"; 20:36 "Same for risk, saying that."). Imported at the end
 of patches.py, after the patches that copy a bubble into another template.
 

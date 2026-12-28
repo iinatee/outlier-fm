@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Staff > Responsibilities (Nathan 25 Dec 15:58, on 0.32: "overview is AWFUL and so unclear"; 16:03 "Build it as drawn":
+// Staff > Responsibilities (owner 25 Dec 15:58, on 0.32: "overview is AWFUL and so unclear"; 16:03 "Build it as drawn":
 // Fm Skin/screens/staff-responsibilities/v1). staffduties.py sets out FM's parts; this draws the Overview (StaffDutiesPlan) over FM's own, and in
 // Delegation how each area is split and the groups in two columns without gaps.
 //  * What is shown is what FM says of its own list of responsibilities. FM doesn't say to an ask left open that somebody else has one now (0.36: "Changes don't take
@@ -17,7 +17,7 @@ namespace Outlier;
 //  * The two tabs are kept as they are left (TabKeep), and the groups of an area come into sight once they stand in their places: "jumpy between windows" (0.36).
 //  * Nothing is written to FM. Change opens FM's own list of who can take it, in FM's own row under the page; Undo to Confirm are FM's.
 //  * Where FM doesn't say it in time its own page shows, until it is known. A row of FM's that isn't found (Change) only costs that Change:
-//    until 0.35 FM's page came in place of ours for it, which read as "doesn't hold when a staff member is selected" (Nathan 25 Dec 22:25).
+//    until 0.35 FM's page came in place of ours for it, which read as "doesn't hold when a staff member is selected" (owner 25 Dec 22:25).
 //  * [Views] StaffDuties. Log: "staffduties:".
 internal static class StaffDuties
 {
@@ -171,7 +171,7 @@ internal static class StaffDuties
     // The first time soon: where FM hadn't done it yet, the next ones find it
     private static void Refresh(float now) { _due = now + 0.04f; _twice = now + 0.3f; _thrice = now + 0.8f; }
 
-    // Nathan 26 Dec, on 0.38: "Change works but takes a split second to update - should be instant": who was chosen in FM's list has it on the page at once. FM is
+    // The owner 26 Dec, on 0.38: "Change works but takes a split second to update - should be instant": who was chosen in FM's list has it on the page at once. FM is
     // asked as after any click, and what it says stands in the end (Take)
     private static void Guess(Duty d, TypedValue who, float now)
     {

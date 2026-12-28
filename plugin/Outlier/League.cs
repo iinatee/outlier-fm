@@ -9,7 +9,7 @@ namespace Outlier;
 // The league's per-90 numbers, read once per session in the background (and again every
 // 30 minutes), so the hover card and squad view can rank a player against their position's peers.
 // Spread over frames (15 players a frame); bindings are released when the read finishes.
-// Weights: Nathan approved 13 Dec 04:58 (data kit, weights board). Keeper weights are provisional.
+// Weights: The owner approved 13 Dec 04:58 (data kit, weights board). Keeper weights are provisional.
 internal static class League
 {
     public sealed class Measure
@@ -61,7 +61,7 @@ internal static class League
 
     // 0.8.1 (WTS idea 8): role lenses, Outlier's own weights (measures in the order above: xG Sh xA KP Cr | Prog Drb Pas
     // Pas% | Press PossW Tck Int Hdr Hdr% | xGP Sv% CS). Lenses only: mask 0, so no player's peers are ever a role and
-    // percentiles stay against the player's own position. Provisional, for Nathan to tune like the position board.
+    // percentiles stay against the player's own position. Provisional, for the owner to tune like the position board.
     public static readonly Template[] Roles =
     {
         T("Ball-playing CB", "BPD", 0,      0,0,0,1,0, 3,1,2,3, 1,2,2,2,2,2, 0,0,0),
@@ -78,7 +78,7 @@ internal static class League
     };
     public static bool IsRole(Template t) => t != null && System.Array.IndexOf(Roles, t) >= 0;
 
-    // Measures lens (Nathan 13 Dec 17:12: "switch which positional data is listed", e.g. an attacker's
+    // Measures lens (owner 13 Dec 17:12: "switch which positional data is listed", e.g. an attacker's
     // defensive stats). null = each player's own position. Only the measures and weights change:
     // percentiles stay against the player's own position peers. Set from chips on the comparison panel
     // and the Key Findings squad table; the hover card follows it. Session only, not saved.
@@ -241,7 +241,7 @@ internal static class League
     // with nobody in it, published "0 peers" everywhere and waited 30 minutes. Now the read waits for the teams, a read
     // that finds (almost) nobody is never published, and it is tried again soon.
     private const float TeamWait = 20f, RetryAfter = 60f, ReadEvery = 1800f, PartialEvery = 300f;
-    // 0.10.14 (Nathan 22 Dec 01:20: "Unless the whole analysis can happen quicker"): from the loading screen's close to the
+    // 0.10.14 (owner 22 Dec 01:20: "Unless the whole analysis can happen quicker"): from the loading screen's close to the
     // league's colours took 30 s on 21 Dec, 24 of them waiting: 19 before the read began and 5 after its last answer.
     private const int MinPlayers = 20;   // players with a position; a league has hundreds
 
@@ -298,7 +298,7 @@ internal static class League
         else if (_lastTick >= 0) dt = t - _lastTick;
         _lastTick = t;
         if (_warm >= 0 && Idle.Take(t, out _)) Probe.Safe("league scores", Warm);
-        // 0.7.64 (Nathan 23:58, the Competitions screen): nothing new is sent to FM while FM fills a screen; the read's
+        // 0.7.64 (owner 23:58, the Competitions screen): nothing new is sent to FM while FM fills a screen; the read's
         // clock waits with it
         // 0.7.65: the first read after a load starts once no screen has opened for a while (FM is still filling the Portal);
         // 0.10.14: 4 s, counted from the loading screen's close too, where it was 6 s after a wait of 20

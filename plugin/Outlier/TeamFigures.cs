@@ -9,7 +9,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// "Tactic Performance" (Nathan 23 Dec 04:45, on 0.12.0: "size them accordingly and include a little bit of analysis next to the tactic";
+// "Tactic Performance" (owner 23 Dec 04:45, on 0.12.0: "size them accordingly and include a little bit of analysis next to the tactic";
 // 04:57 "Build all as drawn": Fm Skin/screens/tactics/v8): beside the pitch on Team Instructions, the team's own figures for the side of
 // the game on show as a pizza (14:19, on 0.14.0: "I think "How it is working" should be a pizza chart"; Fm Skin/screens/tactics/v10), one
 // ring for the league's average, each with its value and the instructions that move it, and under them the shapes that were used. tactics.py leaves an empty place for it on both sides (OlrTeamFigures); FM turns the switch between the two (OlrSides, Fade's

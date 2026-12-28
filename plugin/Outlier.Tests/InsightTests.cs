@@ -25,7 +25,7 @@ public class InsightTests
         Assert.Equal("18th of 18", Tackles(60f, 30).Chip); Assert.EndsWith("Worse than the median, outside the normal range.", Tackles(60f, 30).Take);
     }
 
-    // Nathan 27 Dec 2026: "Show the 50% as a dotted line and then include 25% and 75% when enlarged", "both mean and median when the statistic is hovered"
+    // The owner 27 Dec 2026: "Show the 50% as a dotted line and then include 25% and 75% when enlarged", "both mean and median when the statistic is hovered"
     [Theory]
     [InlineData("Tackling", "Tackles Attempted per Game", "Tackles Won Ratio (%)", true, 1)]
     [InlineData("Pitch Tilt", "Final Third Passes For per game", "Final Third Passes Against per game", true, 1)]
@@ -137,7 +137,7 @@ public class InsightTests
         Assert.Equal("Few clearances, few blocks", without.Chip);
     }
 
-    // Nathan 25 Dec 2026, on 0.33: "Why do these graphs change?"
+    // The owner 25 Dec 2026, on 0.33: "Why do these graphs change?"
     [Theory, InlineData("Defending", "Blocks per Game", "Clearances per Game"), InlineData("Goalkeeping", "Conceded per Game", "Shots Faced per Game")]
     public void A_graph_that_is_seen_keeps_its_measure_when_another_tiles_figures_come(string title, string x, string y)
     {

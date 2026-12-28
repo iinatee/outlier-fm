@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// Nathan 22:32 on B59: "It's the in-game performance. It's still jittery." While a match is on, Outlier runs only its
+// The owner 22:32 on B59: "It's the in-game performance. It's still jittery." While a match is on, Outlier runs only its
 // match work: Probe.Tick skips every game-world part (screen scans, Data Hub views, the league read, colour checks), and
 // the census walk only looks for the match's Key Statistics tables, at most 0.25 ms a frame and once every 10 s.
 // The match = FM's MatchPlaybackController, a MonoBehaviour that lives for the match scene: its Start turns match mode
@@ -68,7 +68,7 @@ internal static class MatchMode
     }
 
     // ---- the size of a match's interface (0.21) ---------------------------------------------------------------------------------------------------------------
-    // Nathan on 0.20, 24 Dec 2026: "I don't understand why there's such a difference between the zoom of this, and the between-highlight menu. The
+    // The owner on 0.20, 24 Dec 2026: "I don't understand why there's such a difference between the zoom of this, and the between-highlight menu. The
     // scale of the UI should be the same as the out of match menus." FM has two sizes, one for the menus and one for matches (Preferences), and a
     // switch between them that its match turns on as it begins and off as it ends: 2257 x 945 units on his screen outside of a match, 3237 x 1355
     // in it. The switch stays off, so a match has the menus' size, and Outlier's templates and pages are drawn for that. [Views] MatchScale.

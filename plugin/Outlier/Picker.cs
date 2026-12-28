@@ -12,7 +12,7 @@ namespace Outlier;
 
 // Data Hub Team / Player Analytics: Outlier's list of graphs above the page, in place of FM's "Choose Visuals" pop-up.
 //
-// 0.19, written anew (Nathan 23 Dec 2026 19:49, on 0.18: "The visuals menu takes too long to load"; "Deselecting all works visually in the
+// 0.19, written anew (owner 23 Dec 2026 19:49, on 0.18: "The visuals menu takes too long to load"; "Deselecting all works visually in the
 // menu but then doesn't change the graphs; visuals need a complete re-write I fear").
 //  * What there is and what is selected is HubPicks'. The ticks show that, a press changes that, and the page (TileRows) follows it in the
 //    same frame. Nothing here is read back from the page or from FM.
@@ -21,7 +21,7 @@ namespace Outlier;
 //  * FM's own pop-up is needed for two things and is copied out of sight only for those: a graph that is selected and that FM doesn't hand
 //    over is pinned with FM's own switch (nothing is ever unpinned), and the names are read from it once, or when FM lists one that isn't known.
 //
-// The look is 0.7.64's to 0.17's (Nathan 14 Dec: "Order them by phase of play", "General first"; 15 Dec "this selection UI is good but it
+// The look is 0.7.64's to 0.17's (owner 14 Dec: "Order them by phase of play", "General first"; 15 Dec "this selection UI is good but it
 // needs tidying"): one group per kind, its count at the right, a square with a tick before each name. If the room can't hold it (a narrow
 // screen), a row of buttons with a drop-down is used.
 internal static class Picker
@@ -433,7 +433,7 @@ internal static class Picker
     }
 
     // ---- a player's own page -------------------------------------------------------------------------------------------
-    // Nathan 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." The
+    // The owner 26 Dec 2026, on 0.40.0: "I want a similar visual selection screen as in the data hub under team and player analytics." The
     // page has two places for it from playergraphs.py: a line between its title and FM's button, and the list's room under that.
 
     internal const string Slot = "OlrGraphList"; private const string LineName = "OlrGraphLine";
@@ -583,7 +583,7 @@ internal static class Picker
     // scrolled to the top; across the page (with FM's own header, Player Analytics: from 16 units after FM's position filter). Worked out in screen space.
     private const float Four = 83f;                              // four rows of names at Team Analytics' size
 
-    // 0.19.1 (Nathan 23 Dec 2026 22:34: "The menus should share the Team Analytics layout, I like that one"): the list has the page's whole
+    // 0.19.1 (owner 23 Dec 2026 22:34: "The menus should share the Team Analytics layout, I like that one"): the list has the page's whole
     // width on Player Analytics too. FM's position filter stood beside it, so that 35 names had no room and a row of buttons came instead.
     // FM's buttons stay where they are, unseen; the head's line has them for the eye and the mouse, and presses FM's.
     private static void FilterRow(P p)
@@ -839,7 +839,7 @@ internal static class Picker
         var box = new VisualElement();
         box.pickingMode = PickingMode.Ignore;
         box.style.position = Position.Absolute;
-        // 21 Dec (Nathan: less "tile-y"): a group is its name over its ticks, a thin rule at its left; no box, no fill
+        // 21 Dec (owner: less "tile-y"): a group is its name over its ticks, a thin rule at its left; no box, no fill
         box.style.borderLeftWidth = Bd; box.style.borderLeftColor = SecLine;
         p.Body.Add(box);
         sec.Box = box;
@@ -932,7 +932,7 @@ internal static class Picker
             for (int i = 0; i < sec.Chips.Count; i++)
             {
                 var chip = sec.Chips[i];
-                // left to right, then the next row (Nathan's phase-of-play order reads as in 0.7.67); Select all /
+                // left to right, then the next row (the owner's phase-of-play order reads as in 0.7.67); Select all /
                 // Deselect all one under the other at the box's right edge
                 int c = i % nc, r = i / nc;
                 float colW = cw[c] + extra;
@@ -1214,7 +1214,7 @@ internal static class Picker
     // 0.7.65: the holder sits beside FM's Data Hub tab switch (#DataHubTabsContent), not in the block inside a page.
     // That switch is a BindableSwitchElement, which binds and unbinds its pages one by one (Bind/Unbind by index,
     // m_boundMask), and the copy inside a page looks to have gone unbound with it: B64 18:48:19 the player copy was
-    // bound a second before Nathan switched to Team Analytics, and 4 s later its 31 names were empty with nothing ever
+    // bound a second before the owner switched to Team Analytics, and 4 s later its 31 names were empty with nothing ever
     // handed to them ("0 styling requested, styling key none"), where B63's player copy, left on its page, read all 31.
     // Outside the pages, with its key under the screen's scope (Bind), no page change can reach it. The "FM's tab
     // switch ... page" line says whether FM really unbinds a hidden page. Falls back to the block when the switch

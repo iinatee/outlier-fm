@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 23 Dec, after 0.16 (Nathan 17:12: "Better, but give me more, and tidy it up"), on a player's Overview (playerpage.state):
+// 23 Dec, after 0.16 (owner 17:12: "Better, but give me more, and tidy it up"), on a player's Overview (playerpage.state):
 //  * the hint of a pro or con. FM's own stood over the headings and the other icons, and its title ran out of its edge. Here it
 //    stands under all of the icons, its words whole. They are two texts FM fills in each icon (playerpage.pro_con).
 //  * "In your squad": as high as the rows that fit whole, and the player the page is about in sight.

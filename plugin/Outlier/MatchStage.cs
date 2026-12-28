@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The match screens drawn anew (Nathan 24 Dec 2026 01:57, on 0.20: "None of this suits the style of the outlier menus we've got ... It has no life or
+// The match screens drawn anew (owner 24 Dec 2026 01:57, on 0.20: "None of this suits the style of the outlier menus we've got ... It has no life or
 // character. It doesn't actually show any data"; "The scale of the UI should be the same as the out of match menus"): Home's band and tiles and Team News'
 // pitch in place of the bare lists of v2. All in the menus' units; the page zooms them for a match's screen (Bx.Zoom). A tile stands only while it has
 // something to say: early in a match its place goes to what is known of the season. Nothing here asks FM: MatchNow and its like do (StageRead what is

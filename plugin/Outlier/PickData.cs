@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The figures of the player selected in the pop-up for picking one (PickPlayer.cs; Nathan 25 Dec 2026 16:21: "The graph should be data
+// The figures of the player selected in the pop-up for picking one (PickPlayer.cs; the owner 25 Dec 2026 16:21: "The graph should be data
 // analysis relevant to the position/role being chosen for", 16:24: "It should use the cleaner outlier graphs"): Outlier's pizza of the eight
 // figures of the role being filled, ranked among the players of the position being filled, not of the player's own. playerselect.py leaves the
 // box, OlrPickData, and in it OlrPickKeys: the attributes the role asks for, which stay for a player with too few minutes.
@@ -112,7 +112,7 @@ internal static class PickData
         _why = why; Keys();
     }
 
-    // Drawn as the statistics are (Nathan 25 Dec 2026 22:25, on 0.35: "Attributes just need a tidy when used": FM's own chart had its top name cut off
+    // Drawn as the statistics are (owner 25 Dec 2026 22:25, on 0.35: "Attributes just need a tidy when used": FM's own chart had its top name cut off
     // and uneven gaps). FM's stays under it for the figures; should those not come, it is shown as it is.
     private static void Keys()
     {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Outlier;
 
-// 0.10.15 (Nathan 22 Dec 2026 18:51: "They need to be instant", "these screens should all be instant"): when the answers a
+// 0.10.15 (owner 22 Dec 2026 18:51: "They need to be instant", "these screens should all be instant"): when the answers a
 // page of Outlier's waits for are in, free of Unity and FM types so Outlier.Tests checks it.
 //
 // FM never answers some asks at all: a figure a player has none of, the club of a free agent, a name a record doesn't have.

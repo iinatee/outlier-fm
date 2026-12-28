@@ -2,14 +2,14 @@ using System;
 
 namespace Outlier;
 
-// Where a tip stands that must leave something free to be read (Nathan 23 Dec 2026 14:19, on 0.14.0: the hint of a graph on the
+// Where a tip stands that must leave something free to be read (owner 23 Dec 2026 14:19, on 0.14.0: the hint of a graph on the
 // talks pages lay over the lines under it). It has a side, not a place that follows the mouse, and is held by the edges next to
 // what stays free, so it is right in its first frame, before its size is known. All in the units of the page, from its top left.
 internal static class TipRule
 {
     internal enum Side { Mouse, Left, Right, Above }
 
-    // Where a graph's hint opens (Nathan 23 Dec 2026 16:02, on 0.15.0: "You need to be right on the line - it isn't very nice to
+    // Where a graph's hint opens (owner 23 Dec 2026 16:02, on 0.15.0: "You need to be right on the line - it isn't very nice to
     // use"): on the graph and a little to its sides, as high as the whole line it stands in. x: the mouse, from the line's left
     internal const float Room = 12;
     internal static bool Over(float x, float from, float to) => x >= from - Room && x <= to + Room;
@@ -32,12 +32,12 @@ internal static class TipRule
         return ((float)System.Math.Round(at), (float)System.Math.Round(low));
     }
 
-    // A tip about a slice of a pizza, or its row (Nathan 25 Dec 2026 16:08: his picture has it over the rows of the very table it belongs to). One
+    // A tip about a slice of a pizza, or its row (owner 25 Dec 2026 16:08: his picture has it over the rows of the very table it belongs to). One
     // width, so that it stands still while what it says changes. Low: the most it needs in height, with a name on two lines
     internal const float Slim = 260, Low = 170, Off = 12;
 
     // How high such a tip is, from what it says (Tip.Fill's sizes, rather a little more), so that it is whole on the page in its first frame
-    // (Nathan 27 Dec 2026, of one that ran off the top: "The hover still looks cut off")
+    // (owner 27 Dec 2026, of one that ran off the top: "The hover still looks cut off")
     internal static float High(string title, System.Collections.Generic.IReadOnlyList<(string Label, string Value)> rows, string note)
     {
         float h = 21 + 18 * Lines(title, 27) + 6 + (string.IsNullOrEmpty(note) ? 0 : 6 + 15 * Lines(note, 38));

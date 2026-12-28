@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.14 (Nathan 23 Dec 2026 12:46, on 0.13: "work still needed when loading Outlier screens - the tactic screen flashes up."):
+// 0.14 (owner 23 Dec 2026 12:46, on 0.13: "work still needed when loading Outlier screens - the tactic screen flashes up."):
 // what lies under a page while the page is out of sight.
 //
 // FM keeps its thirteen main screens (Tactics, Squad, Training, Recruitment ...) in one layer, #MenuBody, and lays some 240 other

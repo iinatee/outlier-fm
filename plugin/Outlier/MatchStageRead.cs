@@ -43,7 +43,7 @@ internal sealed class StageRead
         _heard = _a.Version; _heardMen = _men.Version; Told(); Version++; return true;
     }
 
-    // Both clubs' colours before anything else: with the rest they were asked once the competition had been told, and the headings of the page got theirs one after another (Nathan
+    // Both clubs' colours before anything else: with the rest they were asked once the competition had been told, and the headings of the page got theirs one after another (owner
     // 26 Dec 2026, of 0.36: "Should load instantly"). Asked of the match, as the pages before it do; and a club seen before has them from the first frame
     private static readonly Dictionary<string, (uint? One, uint? Two)> _hues = new(); internal bool Hued;        // Hued: one of them is new, all of the page has it at once
     private void Hues()

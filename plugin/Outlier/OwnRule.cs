@@ -43,7 +43,7 @@ internal static class OwnRule
         return Math.Abs(by) <= 16 ? by : 0;
     }
 
-    // Letters small enough for a text to stand whole in its room (Nathan 23 Dec 00:32: "names should never appear cut off"). need: its
+    // Letters small enough for a text to stand whole in its room (owner 23 Dec 00:32: "names should never appear cut off"). need: its
     // width in letters of the size full. 0: it fits as it is. Never under 10, where letters stop being readable.
     internal static float Fit(float need, float room, float full)
     {

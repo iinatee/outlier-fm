@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Made-up answers for Performance Feedback's five tabs (tests: FeedbackTests; pictures: Program.cs). Full: as Nathan approved them
+// Made-up answers for Performance Feedback's five tabs (tests: FeedbackTests; pictures: Program.cs). Full: as the owner approved them
 // (screens/feedback/v1). Long: the longest sentences and lists FM has. Few: the first week of a career. Silent: nothing answered.
 internal static class Feedbacks
 {

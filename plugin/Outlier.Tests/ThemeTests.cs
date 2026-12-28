@@ -129,7 +129,7 @@ public class ThemeTests : IDisposable
         Assert.Contains("themes.uss", File.ReadAllText(Path.Combine(Root(), "skin", "outlier", "main.uss")));
     }
 
-    // Nathan 25 Dec, on 0.35.0: "Can the data hub have a fixed background throughout so that all graphs are cleanly visible"
+    // The owner 25 Dec, on 0.35.0: "Can the data hub have a fixed background throughout so that all graphs are cleanly visible"
     [Fact]
     public void Words_and_marks_read_on_the_Data_Hubs_ground_in_every_theme()
     {
@@ -145,7 +145,7 @@ public class ThemeTests : IDisposable
         }
     }
 
-    // Nathan 25 Dec, on 0.34.0: "Can the role colours update to match the theme?"
+    // The owner 25 Dec, on 0.34.0: "Can the role colours update to match the theme?"
     [Fact]
     public void The_positions_colours_follow_the_theme_and_stay_apart()
     {
@@ -189,7 +189,7 @@ public class ThemeTests : IDisposable
         Assert.Equal("olr-accent-blue", Theme.Highlight("blue") ? Theme.AccentClass : ""); Assert.False(Theme.Highlight("theme")); Assert.Null(Theme.AccentClass);
     }
 
-    // Nathan 26 Dec 2026, on 0.36.0: "Highlights are missing a 'custom' option"
+    // The owner 26 Dec 2026, on 0.36.0: "Highlights are missing a 'custom' option"
     [Fact]
     public void A_highlight_colour_of_your_own_is_one_of_the_hues()
     {
@@ -229,7 +229,7 @@ public class ThemeTests : IDisposable
             foreach (var t in Theme.All) { Theme.Choose(t.Key); Assert.True(Theme.Light(Theme.Faded(c)) <= 0.1, $"{c:X6} on {t.Key}"); Assert.True(Contrast(0xFFFFFF, Theme.Faded(c)) >= 7, $"{c:X6} on {t.Key}"); }
     }
 
-    // Nathan 25 Dec 2026 18:41, on 0.33.0: "Nor does club tint that I can tell"
+    // The owner 25 Dec 2026 18:41, on 0.33.0: "Nor does club tint that I can tell"
     [Fact]
     public void A_club_tint_is_seen_and_stays_darker_than_the_panels()
     {

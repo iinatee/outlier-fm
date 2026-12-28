@@ -3,7 +3,7 @@ using Xunit;
 using static Outlier.PrefReturnRule;
 using static Outlier.PrefReturnRule.Do;
 
-// Nathan 25 Dec 2026 20:03, on 0.34.0: "Opening preferences in a save automatically brings you back to tactics."
+// The owner 25 Dec 2026 20:03, on 0.34.0: "Opening preferences in a save automatically brings you back to tactics."
 public class PrefReturnRuleTests
 {
     private static PrefReturnRule Over(int page) { var r = new PrefReturnRule(); r.Noted(page); r.Seen(10f); r.Opened(10.1f); return r; }

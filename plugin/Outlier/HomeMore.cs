@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For 0.19 (Nathan 23 Dec 2026 19:49, on Home in 0.18.0: "Very nice. Add a few more custom presets."): four more, each made of what one kind of
+// For 0.19 (owner 23 Dec 2026 19:49, on Home in 0.18.0: "Very nice. Add a few more custom presets."): four more, each made of what one kind of
 // day at the club needs, with FM's own messages always at the left. Squad: who plays, who can't and who leads. Numbers: how the team and its players
 // compare. Boardroom: money, transfers, contracts and what the board thinks. Calendar: five weeks at a glance. No Unity types (tests: HomePlanTests.cs).
 

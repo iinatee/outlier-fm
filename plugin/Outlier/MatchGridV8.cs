@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Nathan 24 Dec 2026 18:44, on 0.23.0 ("Graphs ... should be smoothly expandable when selected", "The mid-highlight popups are really poor", "the whole tactic screen is a bit hard to
+// The owner 24 Dec 2026 18:44, on 0.23.0 ("Graphs ... should be smoothly expandable when selected", "The mid-highlight popups are really poor", "the whole tactic screen is a bit hard to
 // read. and I think needs clearer separation"), and 19:25 on the drawings: "Build all as drawn" (Fm Skin/screens/matchday-overhaul/v8). The rail beside a
 // highlight that never moves, and Tactics in three blocks
 internal static partial class MatchGrid
@@ -104,7 +104,7 @@ internal static partial class MatchGrid
     internal static float GroupsH(bool ball, float rh) => Many(ball, true) * (GroupH + GroupPad + GroupGap) + Many(ball, false) * rh;
     internal static float GroupsRow(bool ball, float room) => Math.Clamp((room - Many(ball, true) * (GroupH + GroupPad + GroupGap)) / Many(ball, false), 19, 30);
 
-    // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition, and how he feels under the mouse (Nathan 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
+    // The bench as a list at the edge of the pitch, so that a drag is a short way: face, name and what he plays, condition, and how he feels under the mouse (owner 26 Dec 2026, of 0.36: "Body language next to positions doesn't work")
     private static List<ShapeMan> Seating(ShapeFacts s) => ShapeRule.Bench(s).OrderBy(m => m.M.Hurt ? 1 : 0).ToList();
     private static float SeatH(int men, float h) => Math.Min(52, (h - 2 - HeadH - 2) / Math.Max(1, men));
     private static void Benched(Bx page, ShapeFacts s, StageFacts f, float x, float y, float w, float h, ShapeMan picked)

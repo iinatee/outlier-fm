@@ -64,7 +64,7 @@ internal static class Program
 
     static int Main()
     {
-        // 1. as in Nathan's picture: the markers get their names first and the stars' part some frames later
+        // 1. as in the owner's picture: the markers get their names first and the stars' part some frames later
         TacticStars.NewSave(); Game.New("a"); Page();
         var ms = Enumerable.Range(0, 11).Select(Combined).ToList(); var cells = Enumerable.Range(0, 14).Select(i => InTable(i, i % 2 == 0)).ToList();
         foreach (var m in ms) TacticStars.Marker(m.Name);
@@ -134,7 +134,7 @@ internal static class Program
             Load("r" + k, false); Run(1f); bool ok = ms[4].Ours is { } was && (was == Fms(4) || was == Want(4)); Game.Eleven[4].Role = 8192; Run(6f); Is(ok && (ms[4].Ours == Fms(4) || ms[4].Ours == Want(4)), $"10: a role changed after {2.5f + k * 0.02f:0.00} s");
         }
 
-        // 11. how long it takes, on the first visit after the load (Nathan 25 Dec 18:34, on 0.33: "maybe half a second"; its log has 1.2 s), and that "Unknown" isn't seen before
+        // 11. how long it takes, on the first visit after the load (owner 25 Dec 18:34, on 0.33: "maybe half a second"; its log has 1.2 s), and that "Unknown" isn't seen before
         {
             TacticStars.NewSave(); Game.New("h"); Page(); ms = Enumerable.Range(0, 11).Select(Combined).ToList(); cells = Enumerable.Range(0, 14).Select(i => InTable(i)).ToList(); foreach (var m in ms) TacticStars.Marker(m.Name); Run(0.1f);
             foreach (var m in ms) m.Fill(); float from = _now, pitch = -1, table = -1; int words = 0;

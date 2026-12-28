@@ -106,7 +106,7 @@
     background-color: var(--olr-well);
 }
 
-/* Widths are layout px: FM draws at about 1.5x on Nathan's screen, so the row h... */
+/* Widths are layout px: FM draws at about 1.5x on the owner's screen, so the row h... */
 .olr-atw-stories.olr-atw-stories.olr-atw-stories {
     flex-grow: 1;
     min-width: 240px;
@@ -368,7 +368,7 @@
     width: 324px;
     min-width: 324px;
     min-height: 196px;
-    /* boxed, so the space shows (and holds) before the plugin's donut loads (Nathan... */
+    /* boxed, so the space shows (and holds) before the plugin's donut loads (owner... */
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
@@ -397,7 +397,7 @@
     margin-bottom: 12px;
 }
 
-/* the expand button is now just the category title, on one line over the stats (no box round a category: Nathan 21 Dec
+/* the expand button is now just the category title, on one line over the stats (no box round a category: The owner 21 Dec
    "overly tiled") */
 .olr-ps-cat.olr-ps-cat.olr-ps-cat {
     border-width: 0 0 1px 0;
@@ -467,7 +467,7 @@
     padding-bottom: 4px;
 }
 
-/* Player profile: tile titles centred and bigger (Nathan 22:13) */
+/* Player profile: tile titles centred and bigger (owner 22:13) */
 .olr-pr-grid .tile-title-frame.tile-title-frame.tile-title-frame {
     height: 40px;
     min-height: 40px;
@@ -623,7 +623,7 @@
     margin-top: 10px;
 }
 
-/* Finances breakdown tables boxed off beside their pies (Nathan 22:13); 23:22 "The headers": FM pads the values (n... */
+/* Finances breakdown tables boxed off beside their pies (owner 22:13); 23:22 "The headers": FM pads the values (n... */
 .olr-fin .olr-fin-split .olr-fin-table.olr-fin-table.olr-fin-table {
     margin-top: 0;
     padding: 6px 4px;
@@ -785,11 +785,11 @@
 .stages-card .olr-st-grow.olr-st-grow { flex-grow: 1; }
 .stages-card #has-no-groups .virtualised-list__view.virtualised-list__view { min-height: 100%; }
 .stages-card #has-no-groups .streamed-table__row.streamed-table__row { flex-grow: 1; max-height: 44px; }
-/* Nathan 19:30: qualification bars more prominent, names/values fill more of the ~38 px rows (dump A5-s31-stages) */
+/* The owner 19:30: qualification bars more prominent, names/values fill more of the ~38 px rows (dump A5-s31-stages) */
 .stages-card #has-no-groups .indicatorvisible-height.indicatorvisible-height { width: 5px; top: 5px; bottom: 5px; height: auto; border-radius: 2px; }
 .stages-card #has-no-groups #Position.sitext { font-size: 16px; padding-left: 9px; min-width: 32px; }
 .stages-card #has-no-groups .cell-primary-text.label-md { font-size: 17px; }
-/* Nathan 20:59: badge inner is code-set h 15.75 (drew 22x16): column box grows it to 22; #ClubLink 16 tall cut descenders */
+/* The owner 20:59: badge inner is code-set h 15.75 (drew 22x16): column box grows it to 22; #ClubLink 16 tall cut descenders */
 .stages-card #has-no-groups .club-icon-small.club-icon-small { width: 22px; height: 22px; margin-right: 8px; flex-direction: column; align-items: stretch; }
 .stages-card #has-no-groups #ClubLink.cell-medium { height: 24px; max-height: none; }
 .stages-card #has-no-groups .streamed-table__cell .body-sm.text-middle-center { font-size: 16px; }

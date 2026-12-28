@@ -93,7 +93,7 @@ internal static class ManagerDraw
 
     // ---- the best eleven ---------------------------------------------------------------------------------------------------------
 
-    // Games, goals and assists stand under each man's name, each with its picture (Nathan 23 Dec 14:19: "Design an icon for games &
+    // Games, goals and assists stand under each man's name, each with its picture (owner 23 Dec 14:19: "Design an icon for games &
     // rating - a cap for apps maybe?"; of three caps drawn he chose the one that internationals are awarded). The rating is on
     // his picture, in the pill it has in FM's tables and on the talks pages (14:32: "rating on the face, I think it'll be
     // clearer in more crowded formations"), in the colour every rating has. The others are totals, neither good nor bad by

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// A player's own Player Analytics (Nathan 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub")
+// A player's own Player Analytics (owner 27 Dec 2026, on 0.41.0: "make these graphs interactable like they are in the data hub")
 public class ManRuleTests
 {
     // 0.43.0, 14:25:18: a defensive midfielder opened on the midfielders' graphs, wasn't in them, and everyone of the club was marked

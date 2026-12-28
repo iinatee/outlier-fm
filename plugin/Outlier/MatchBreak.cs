@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// The reports at half-time and at full time (Nathan 24 Dec 2026 18:59: "Build all four as drawn", Fm Skin/screens/matchday-overhaul/breaks-v2).
+// The reports at half-time and at full time (owner 24 Dec 2026 18:59: "Build all four as drawn", Fm Skin/screens/matchday-overhaul/breaks-v2).
 // MatchGridBreak.cs draws them on the match page's own grid, BreakRule says what is on them, MatchTool how such a page stands over FM's.
 //
 //  * FM closes the page of the match and opens HalfTimeTeamReport or FullTimeTeamReport under its own bar, whose button goes on to the team talk: the

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// A tactic loaded from Create New Tactic is gone to (Nathan 27 Dec 2026, of 0.45.1, where FM stays on the set-up page until Cancel is pressed: "Have it go there automatically when
+// A tactic loaded from Create New Tactic is gone to (owner 27 Dec 2026, of 0.45.1, where FM stays on the set-up page until Cancel is pressed: "Have it go there automatically when
 // loaded."). FM's Cancel is one event to the tactics, with nothing in it: it ends the making of a new one, and the page of the tactic in use comes back. The same event is sent here once
 // the club has a tactic more. FM doesn't tell: it works a figure out as an ask for it is opened, and not again while anybody has it open (MatchBeat). 0.46.0 and 0.46.1 kept their ask
 // open and never heard of the third tactic. So FM is asked as its window of saved tactics opens and again once that has gone, each time anew (Pulse), and the two are compared. The names of

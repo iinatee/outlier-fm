@@ -5,7 +5,7 @@ using System.Linq;
 namespace Outlier;
 
 // Matches to try the match page with (also in Outlier.Tests): the drawings' own, Bournemouth against Burnley in the 63rd minute and in the 16th
-// (Nathan's match on 0.19), one with everything longer and fuller than any likely, and one FM has said nothing about yet. The figures are made up.
+// (the owner's match on 0.19), one with everything longer and fuller than any likely, and one FM has said nothing about yet. The figures are made up.
 internal static class MatchNows
 {
     internal static IEnumerable<(string, NowFacts)> All() => new[] { ("full", Full()), ("early", Early()), ("long", Long()), ("new", new NowFacts()) };

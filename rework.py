@@ -217,7 +217,7 @@ def competitions_theme(ctx):
 
 @patch(GAMEWORLD, "Competitions: the whole top of a card opens its competition")
 def competitions_open(ctx):
-    """Nathan, 23 Dec 12:49, on the page's tabs: "I'd always just click into the competition I want". They are gone (navigation.py),
+    """The owner, 23 Dec 12:49, on the page's tabs: "I'd always just click into the competition I want". They are gone (navigation.py),
     so the card shows where to click: its top, from the crest to the Status line, is one button with an arrow after the name. The
     button is a copy of the one FM lays over a competition's crest, which opens that competition. The nation stays a button of its
     own. The name was a link to the same page: a text with a link takes the mouse, whatever its pickingMode says (SIText turns it
@@ -238,7 +238,7 @@ def competitions_open(ctx):
 
 @patch(GAMEWORLD, "Competitions: the Objective is written in by the plugin, so it can't hold up the page")
 def competitions_objective(ctx):
-    """Portal > Competitions stood empty for 1.2 to 1.8 seconds (Nathan, 22 Dec 01:36). FM answers a page's questions in order,
+    """Portal > Competitions stood empty for 1.2 to 1.8 seconds (owner, 22 Dec 01:36). FM answers a page's questions in order,
     and by elimination the slow one is each column's Objective, among the first asked. The text that asks for it gives way to an
     empty place (olr-cmp-objective); the plugin (CompPage.cs) asks ahead of time and writes the text in. Only this page has the
     line. Without the plugin the line shows its label alone."""
@@ -281,8 +281,8 @@ FIXTURES_SIDE_169 = (4, 4)
 
 @patch(TILE_LAYOUTS, 'Fixture Schedule: narrower list, match card, and a full match report with stats')
 def fixture_schedule_layout(ctx):
-    """Portal > Calendar > Fixtures. Nathan 23:21: "Improve the detail of the match report on the side of the fixture
-    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on Nathan's
+    """Portal > Calendar > Fixtures. The owner 23:21: "Improve the detail of the match report on the side of the fixture
+    schedule. Make the actual fixtures narrower if you aren't going to use the space in the columns." Measured on the owner's
     screenshot: this grid fits 27 columns (pitch ~125 screen px); FM's list grew to ~17 with Opposition and Competition
     stretched far apart. Now: list 12 (fixed), match card 6 (grows into any spare column), and a right column of 8 with
     FM's large Match Report tile (score, scorers, and match stats: shots, on target, xG, corners... as bars) over the
@@ -695,7 +695,7 @@ def player_stats_block(ctx):
 # ---------------------------------------------------------------- Competition overview (league site)
 from matchday import _component, _desc   # noqa: E402  (a plain module: importing it doesn't register its patches twice)
 
-# MEASURED 23:12 on Nathan's 3440 screenshots: this grid's column pitch is ~126.5 screen px, so only ~27 columns fit
+# MEASURED 23:12 on the owner's 3440 screenshots: this grid's column pitch is ~126.5 screen px, so only ~27 columns fit
 # (not the ~37 of the match screens). FM centres a grid that is too wide, which is why 36- and 30-column layouts lost the
 # table's left edge and the extra column's right edge at once. Block 22 (grows to fill) + one column of 4 = 26.
 COMP_SITE_BLOCK_W = 21       # 25 columns beside the main page list; the block's largest template is 20 wide
@@ -709,7 +709,7 @@ COMP_SITE_COLUMN = (('FixturesTileDescription', 0, 0, 4, 3, (4, 2)),
 @patch(TILE_LAYOUTS, 'Competition overview: a column of this round\'s fixtures and team stats beside the block')
 def competition_site_more(ctx):
     """Competition > Overview (league). FM's Large layout is one block (table, top players, transfers, news) stretched
-    across the screen. Nathan 21:50: "show more information"; 23:13: improve the display and use of space. A fixed
+    across the screen. The owner 21:50: "show more information"; 23:13: improve the display and use of space. A fixed
     column of 4 (this round's fixtures, team stats leaders) sits right of the block; the block keeps at least 21 columns
     and takes any spare. Fixed places (not optional slices, which FM adds after measuring and made the page jump)."""
     if ctx.aspect == '16:9':      # the block's largest template is 20x8: at 20 columns FM's own layout fills the screen
@@ -729,7 +729,7 @@ def competition_site_more(ctx):
 
 @patch(GAMEWORLD, 'Player profile: page scrolls a little further at the bottom')
 def player_report_scroll_room(ctx):
-    """Nathan 21:58: on the player Overview, scrolled to the bottom, the bottom edge of the tiles above still shows as a
+    """The owner 21:58: on the player Overview, scrolled to the bottom, the bottom edge of the tiles above still shows as a
     line across the top. The profile grid is tagged so its scroll content gets 16 layout px of room at the bottom
     (rework.uss .olr-pr-grid), enough to scroll that edge out of view."""
     t = ctx.tree('PlayerReport')
@@ -748,7 +748,7 @@ def player_report_scroll_room(ctx):
 def formation_analysis(ctx):
     """Tactics > Data Hub > Formation Analysis (TeamReportExpectedFormationView, also the opposition report's Expected
     Formation). FM shows, per side (in / out of possession), a pitch, the clear-cut chances figure and two sentences,
-    with the list of formations underneath. Nathan 22:13 "Overhaul", 22:48 "This isn't serving a purpose": the list,
+    with the list of formations underneath. The owner 22:13 "Overhaul", 22:48 "This isn't serving a purpose": the list,
     which answers the real question (which formations we used, how often, and what they created or conceded), spilled
     out of its box under an oversized pitch. Now each side is a boxed panel with the formations table filling it on the
     left (it scrolls inside the box) and, on the right, a compact preview of the selected row: title, pitch, the
@@ -815,7 +815,7 @@ LOAN_COLS = (('inf-team', LOAN_VIEW, None, None), ('portrait-name', LOAN_VIEW, 2
 
 @patch(TABLE_VIEWS, 'Loans: one column set that fits the width (wage, value, match sharpness; nothing cut)')
 def loans_table_more(ctx):
-    """Squad > Loans, Compact view (ctrl27-ultrawide's column set, see patches.table_fixes). Nathan 22:25: "Overhaul the
+    """Squad > Loans, Compact view (ctrl27-ultrawide's column set, see patches.table_fixes). The owner 22:25: "Overhaul the
     loan management screen", 22:36: still cramped and cut. The view is rebuilt from LOAN_COLS: each loanee shows their
     wage, value and match sharpness (from FM's own Contract and Fitness loan views) beside the loan facts, every column
     at a width its contents fit."""
@@ -909,7 +909,7 @@ def loans_panels(ctx):
 
 @patch(GAMEWORLD, 'Fixture Schedule: match report = full-width match stats (bars across the tile, numbers in fixed columns)')
 def fixture_match_report(ctx):
-    """MatchReportTile_8x4 (only the Fixture Schedule uses it). Nathan 00:00: bars were ~70 px stubs, home numbers sat
+    """MatchReportTile_8x4 (only the Fixture Schedule uses it). The owner 00:00: bars were ~70 px stubs, home numbers sat
     wherever their content-sized frame put them, and FixtureInfo repeated the match card's header over an empty half.
     FixtureInfo and its divider go; the stats take the tile; numbers sit in 56 px columns; bars span the rest."""
     t = ctx.tree('MatchReportTile_8x4')
@@ -936,7 +936,7 @@ def fixture_match_report(ctx):
 
 @patch(GAMEWORLD, 'Fixture Schedule: match report bars in the clubs\' match kit colours')
 def fixture_match_report_colours(ctx):
-    """Nathan 00:24: "should be club colours". FM's in-match stats (MatchStats_4x8) colour each half of a split bar with an
+    """The owner 00:24: "should be club colours". FM's in-match stats (MatchStats_4x8) colour each half of a split bar with an
     SIStyleSetter bound to HomeTeamKit/AwayTeamKit.TextBackgroundColour (Team.KitForMatch: FM picks a non-clashing kit).
     Those setters are copied into each bar half here; a remapper round #Stats gives them the two kits from the fixture."""
     t = ctx.tree('MatchReportTile_8x4'); g = ctx.other(GLOBAL)
@@ -984,7 +984,7 @@ def fixture_match_report_colours(ctx):
     return f'{n} bar halves in kit colours'
 
 
-# Nathan 14 Dec 08:20: "The competition colour should've been kept; it's a useful visual indicator at a glance of which
+# The owner 14 Dec 08:20: "The competition colour should've been kept; it's a useful visual indicator at a glance of which
 # competition the fixture you're looking at is, or the page you're on is." The patches that hid FixtureBackground
 # (fixture_no_comp_tint, 00:39) and painted calendar cards slate (calendar_fixture_cards_slate, A1214-S04) are gone, so
 # fixture tiles, calendar cards and match cards show FM's competition colours again; Competitions headers keep FM's tint.
@@ -995,7 +995,7 @@ def fixture_match_report_colours(ctx):
 # Player profile Season Stats: the competition column (grow 1) got ~144 USS px ("Champions Le...", "Johan Cruijff S...")
 # while eleven auto-width stat columns spread ~72 USS px each over a ~777 px table. Stat columns get fixed widths that
 # fit header and values (516 px), so the competition name takes the remaining ~260.
-# 23 Dec (Nathan: "Also needs some outlier polish"): 260 still cut "CONMEBOL World Cup Qualifiers" and "Dutch Second Division", so
+# 23 Dec (owner: "Also needs some outlier polish"): 260 still cut "CONMEBOL World Cup Qualifiers" and "Dutch Second Division", so
 # the stat columns are as wide as their longest figure and heading (470), and a goalkeeper's, never fixed before, are too.
 SEASON_STATS_COLS = {'total-apps': 52, 'gls': 34, 'asts': 34, 'expected-goals': 46, 'expected-assists': 46, 'pens': 40,
                      'player-of-match': 40, 'yellow': 32, 'red': 32, 'shots-on-target-percentage': 60, 'average-rating': 54}
@@ -1471,7 +1471,7 @@ STAGES_PLAN_169 = {'Stages': (0, 0, 10, 10, None), 'Fixtures': (10, 0, 6, 6, (6,
 
 @patch(TILE_LAYOUTS, 'Competition Stages: league table sized to its columns, round and stats tiles across 25 columns')
 def stages_layout(ctx):
-    """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). Nathan 18:02 "Look at the empty
+    """CompetitionStagesCardStagesGridComposition-Large (Competitions > Stages, league). The owner 18:02 "Look at the empty
     space", 18:18 "a long way off". FM's 16-wide table grew to 1,870 px for ~700 px of columns. B44 (table 8 of 20, 4-wide
     tiles) squeezed the controls, cut fixture names and left ~6 of the grid's 26 columns empty. Now 25 columns: table 9,
     fixtures and results 6x6 side by side over news 8x4 and ins and outs 4x4, player stats 4x8 over about rules 4x2."""
@@ -1522,7 +1522,7 @@ def _under(t, rid, anc):
 
 
 # Selector budget (800): two old id lists become one class each (same elements, same scope), freeing 8 selectors for
-# the league table qualification colours (Nathan 19:56).
+# the league table qualification colours (owner 19:56).
 TAG_LISTS = (('NotGoalkeeper', ('TechnicalFrame', 'SetPiecesFrame', 'MentalsFrame', 'PhysicalFrame', 'GK_Rating'), 'olr-ng-frame',
               ('PlayerAttributesTile', 'IGEPlayerAttributesTile_8x4', 'AttributesTableTemplateIndividualTraining')),
              (None, ('formation', 'build-up-play', 'entertainment', 'attacking', 'defending'), 'olr-fb-col', ('FeedbackTacticsBlock',)))

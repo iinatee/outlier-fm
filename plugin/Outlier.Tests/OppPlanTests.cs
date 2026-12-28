@@ -90,9 +90,9 @@ public class OppPlanTests
     }
 
     [Fact]
-    public void Points_fit_one_line_at_21_9_for_Nathans_opposition()
+    public void Points_fit_one_line_at_21_9_for_the_owners_opposition()
     {
-        // FC Groningen in Nathan's 0.10.12 log: the longest point must fit the 586-unit text column at 12 px (0.6 em a
+        // FC Groningen in the owner's 0.10.12 log: the longest point must fit the 586-unit text column at 12 px (0.6 em a
         // character, OppPlan.NameSize's regular face)
         var with = OppPlan.Order(new[] { S("4-4-2 Diamond Narrow", 1592, 20, 26), S("4-2-3-1 DM AM Wide", 172, 0, 2), S("5-2-1-2 DM AM", 125, 0, 0) });
         var without = OppPlan.Order(new[] { S("4-4-2 2DM", 1397, 31), S("4-4-2 Diamond Narrow", 195, 2), S("4-2-3-1 DM AM Wide", 172, 1), S("5-2-1-2 DM AM", 125, 1) });
@@ -172,7 +172,7 @@ public class OppPlanTests
         Assert.Equal(Cells(8), f.Value.H, 0.05f);   // 640.5
     }
 
-    // Team Report > Overview beside the side list, 0.10.20 (Nathan's log and picture): the grid 1648 x 663 with its 20 columns
+    // Team Report > Overview beside the side list, 0.10.20 (the owner's log and picture): the grid 1648 x 663 with its 20 columns
     // at the page's left, 50 down; the page 2061 wide
     private static List<(float, float, float, float)> Beside() => new()
     {
@@ -290,7 +290,7 @@ public class OppPlanTests
         Assert.Equal(12f, wide[4].Size);
     }
 
-    // Nathan 23 Dec 00:32: "names should never appear cut off"
+    // The owner 23 Dec 00:32: "names should never appear cut off"
     private static readonly string[] Long = { "Vandenbroucke", "van de Beld", "Oosterwolde", "Zimmermann", "Hooijdonk-Smits" };
     [Theory]
     [MemberData(nameof(Formations))]
@@ -398,7 +398,7 @@ public class OppPlanTests
         Assert.Equal("Doubtful: 3 of the eleven (marked)", OppPlan.Doubts(many, 120f).Text);
     }
 
-    // ---- what each of the eleven leads in (Nathan 23 Dec 00:29) ----------------------------------------------------------
+    // ---- what each of the eleven leads in (owner 23 Dec 00:29) ----------------------------------------------------------
 
     // three measures: 0 tackles, 1 headers won, 2 header % (its volume is 1); 3 saves %, weighed by keepers only
     private static readonly int[] Vol = { -1, -1, 1, -1 };

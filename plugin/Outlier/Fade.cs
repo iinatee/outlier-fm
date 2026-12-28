@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Smooth transitions throughout (Nathan 13 Dec 21:53: "I like the smoothness of the player pop up - can
+// Smooth transitions throughout (owner 13 Dec 21:53: "I like the smoothness of the player pop up - can
 // that be implemented in transitions throughout").
 //
 // The same short fade-in the hover card uses (opacity 0 -> 1, eased out) on:
@@ -47,7 +47,7 @@ internal static class Fade
             postfix: new HarmonyMethod(typeof(Fade), nameof(PanelPostfix)));
         h.Patch(AccessTools.Method(typeof(BindableSwitchElement), nameof(BindableSwitchElement.ElementVisibilityChanged)),
             postfix: new HarmonyMethod(typeof(Fade), nameof(SwitchPostfix)));
-        // A1214-L17 (Nathan 14:20: the hover card's fade "applied to other suitable areas", never slowing anything):
+        // A1214-L17 (owner 14:20: the hover card's fade "applied to other suitable areas", never slowing anything):
         // FM shows every tooltip, dropdown list, cascading/context menu and small hover card through one class,
         // SI.UI.FloatingElement (Tooltip.Visuals holds one as s_floatingElement). Its Show/Hide are hooked.
         int n = 0;
@@ -98,7 +98,7 @@ internal static class Fade
         }
     }
 
-    // What opens from FM's bar over a match stays as far from the side of the screen as the bar does: Shouts and Tweaks (Nathan 26 and 27 Dec 2026: "don't need to touch the side of the
+    // What opens from FM's bar over a match stays as far from the side of the screen as the bar does: Shouts and Tweaks (owner 26 and 27 Dec 2026: "don't need to touch the side of the
     // screen", "Both still touch"). FM centres a menu under its button and then keeps it within its Root, a layer over the whole screen, less that layer's padding (FloatingElement.
     // ComputeLimits, ClampToLimits). So the layer gets the padding, and FM does the rest. ExcludeLeftPadding: the layer writes its own padding with every size it gets, but for that.
     // 0.41 looked for the menu's size on Root, which has the screen's: it never found one
@@ -537,7 +537,7 @@ internal static class Fade
     }
 
     // The screen is shown now: its tables still to come fade in as they fill, instead of row by row
-    // After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): but not one that has its words and nothing more to come. Squad has rows
+    // After 0.41.0 (owner 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): but not one that has its words and nothing more to come. Squad has rows
     // without a word at every visit: its table was seen, taken away in the next frame for 0.1 s, and faded in again
     private static void Late(Run r)
     {

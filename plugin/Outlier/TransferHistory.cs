@@ -12,7 +12,7 @@ using static Outlier.TransferPlan;
 
 namespace Outlier;
 
-// Recruitment > Transfers > Transfer History (Nathan 22 Dec 2026: "Completely overhaul the transfer history screen"; he
+// Recruitment > Transfers > Transfer History (owner 22 Dec 2026: "Completely overhaul the transfer history screen"; he
 // picked the lists side by side, then "Both need to be tidier", then "That's better. Add goals + assists columns").
 //
 // FM's page is two lists one above the other, most of the second out of sight under loans. Outlier shows three in its place:
@@ -25,7 +25,7 @@ namespace Outlier;
 // own headings. The page is taken over as FM first fills it (Turned), before it is drawn, and fades in once, complete; for
 // another season the old lists stay until the new ones are ready.
 //
-// 0.10.15 (Nathan 22 Dec 18:51: "takes a second to load - these screens should all be instant"): his log had FM's lists in
+// 0.10.15 (owner 22 Dec 18:51: "takes a second to load - these screens should all be instant"): his log had FM's lists in
 // after 10 ms and the page 0.98 s later, waiting for a goal count and a rating FM never sent. Three things now:
 //  * the page is built once FM has stopped answering (Answers), not after a fixed wait;
 //  * goals, ratings and the other season figures are asked for in FM's own scope (Page.Scope), where it finds the club and

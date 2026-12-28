@@ -86,7 +86,7 @@ public class TileLayoutTests
         Assert.Equal(1f, TileLayout.Out(1f, 0f)); Assert.Equal(0f, TileLayout.Out(1f, 0.4f)); Assert.Equal(0f, TileLayout.Out(0.3f, 1f));
     }
 
-    // Nathan 24 Dec 2026, on 0.20: 11 of 25 graphs, and the page went on for the other 14
+    // The owner 24 Dec 2026, on 0.20: 11 of 25 graphs, and the page went on for the other 14
     [Theory]
     [InlineData(11)]
     [InlineData(25)]
@@ -99,7 +99,7 @@ public class TileLayoutTests
         Assert.True(MathF.Abs(end - MathF.Max(0f, foot - 770f)) < 1.01f, $"{end} {foot}"); if (n <= 1) Assert.Equal(0f, end);
     }
 
-    // Nathan 24 Dec 2026, on 0.23: the fourth graph came and General Performance stayed as large as beside two others, half of it out of its tile
+    // The owner 24 Dec 2026, on 0.23: the fourth graph came and General Performance stayed as large as beside two others, half of it out of its tile
     static readonly string[] Pizza = "Pass %|Tackles won %|Goals|npxG|Conceded \u2193|xGA \u2193|Shots|On target %".Split('|');
     static (float W, float H) Chart(TileLayout.Cell c) => (c.W - TileLayout.Gap - 20f, c.H - 104f);        // 28 graphs: 369 x 271 in 405 x 375
     static float Drawn(float w, float h, out bool ok) => PizzaLabels.FitNames(new(w / 2f, h / 2f), new(4f, 6f, w - 8f, h - 12f), 32f, Math.Min(w, h) / 2f - 6f, 8f, Pizza, 12f, out _, out ok, out _);

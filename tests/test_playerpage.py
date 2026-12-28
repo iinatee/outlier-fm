@@ -40,7 +40,7 @@ def test_the_attributes_panels_columns_fit_and_the_last_shows_at_21_9_only():
 
 
 def test_every_pro_and_con_is_in_view_at_once():
-    """Nathan 23 Dec 16:02: "I don't want them to scroll. Pros on left cons on right". Two halves, each with rows of discs"""
+    """The owner 23 Dec 16:02: "I don't want them to scroll. Pros on left cons on right". Two halves, each with rows of discs"""
     assert P.PRO_COLS * P.PRO_W <= P.HALF_W and P.DISC + 4 <= P.PRO_W
     over = 474 - 16 - 21 - 10 - 6 - 24 - 3 * 40                                    # the headings and the person's three facts
     assert 5 * P.PRO_W <= over                                                      # 25 of a kind, without the squad list

@@ -1,4 +1,4 @@
-"""The paused match's data screen, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 8; Nathan, 23 Dec 2026 19:10: "Build all as
+"""The paused match's data screen, as drawn (Fm Skin/screens/matchday-overhaul/v1, drawing 8; the owner, 23 Dec 2026 19:10: "Build all as
 drawn"; before that: symmetrical, room for all of it on one screen, match stats once).
 
 One page of ours stands where FM's grid of tiles was (OverviewPrototype, #MatchExperienceGridHuman): each team at its side with
@@ -55,7 +55,7 @@ STATS = (('xG', 'ExpectedGoals', 'Expected goals'), ('ShotsOnTarget', 'ShotsOnTa
          ('Fouls', 'FoulsMade', 'Fouls'), ('DistanceCovered', 'DistanceRan', 'Distance'))
 
 
-# These patches stand at 16:9 too since the plugin's own pages do (MatchGrid.cs, MatchBreak.cs; Nathan, 27 Dec 2026 22:19: "Build all as drawn"): they are what
+# These patches stand at 16:9 too since the plugin's own pages do (MatchGrid.cs, MatchBreak.cs; the owner, 27 Dec 2026 22:19: "Build all as drawn"): they are what
 # those pages read. The page of cards below, seen where the plugin's isn't, was laid out for 21:9; its middle is what is left between the teams
 _on = patch
 
@@ -312,7 +312,7 @@ def _momentum(p, column):
 
 def _pitch(p, row):
     c = p.box(row, 'OlrPitch', overflow='hidden', flex_grow=1, flex_basis=0.0, background_color=CARD, **_edge(1.0, EDGE), **_round(6.0)); s = 'MatchViewer_12x4'
-    # its players ask whether their numbers are shown, and each without an answer is a fault in FM's log (80 of them in Nathan's match on 0.19.0)
+    # its players ask whether their numbers are shown, and each without an answer is a fault in FM's log (80 of them in the owner's match on 0.19.0)
     named = p.under(c, 'OlrPitchNumbers', showKitNumber='const.True'); p.put(named, **_gap())
     p.bare(named, s, p.find(s, 'FMMatchSimulationWidget'), 'FMMatchSimulationWidget', ['tile-states-match-2d-pitch-12x4'], flex_grow=1)
 

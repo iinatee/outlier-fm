@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Portal > Calendar > Fixtures, the match card's line-up (Nathan 14 Dec 00:00: "Add some basic player
+// Portal > Calendar > Fixtures, the match card's line-up (owner 14 Dec 00:00: "Add some basic player
 // stats"). Each line-up row (FM template CalendarFixtureRatingRow: player cell, #PlayerEvents icons,
 // #Background rating pill) gets a compact strip of that player's figures in THAT match, in fixed-width
 // columns just before the rating, with one header row above the list.

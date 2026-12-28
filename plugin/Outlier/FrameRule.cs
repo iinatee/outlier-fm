@@ -2,7 +2,7 @@ using System;
 
 namespace Outlier;
 
-// After 0.33 (Nathan 25 Dec 2026 18:41 "Can you find a way to heighten the 60fps cap of the game and smoothen transitions further", 18:47 "Add menu
+// After 0.33 (owner 25 Dec 2026 18:41 "Can you find a way to heighten the 60fps cap of the game and smoothen transitions further", 18:47 "Add menu
 // frame rate options if you can. 60, 120, 144, 180 (same for mid match)"): what a frame rate asks of Unity, and which frames Outlier works in.
 // No Unity or FM types here. FrameRate and Beat do it.
 internal static class FrameRule

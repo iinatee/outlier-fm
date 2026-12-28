@@ -2,9 +2,9 @@ using System;
 
 namespace Outlier;
 
-// A whole team's heat map (Nathan 23 Dec 2026 22:34: "I want whole-team heat maps."). FM has one for each player only: a grid of where he
+// A whole team's heat map (owner 23 Dec 2026 22:34: "I want whole-team heat maps."). FM has one for each player only: a grid of where he
 // was in the match, 65 across the pitch by 100 along it, attack at the far end, his left touchline first, each cell 0 to 1. All of a
-// team's are added up here, each counting alike, but for the goalkeeper (Nathan 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."): he is the
+// team's are added up here, each counting alike, but for the goalkeeper (owner 25 Dec 2026, on 0.35.0: "Exclude the goalkeeper from team heat maps."): he is the
 // brightest spot of every team's map and says nothing of how it played. His own map stays. Plain numbers only (TeamHeatTests.cs); TeamHeat.cs reads and draws.
 internal sealed class TeamHeatPlan
 {
@@ -122,7 +122,7 @@ internal sealed class TeamHeatPlan
         return o;
     }
 
-    // ---- the picture: five clear steps in place of a haze (Nathan 24 Dec 2026 01:57: "The heat maps are unclear.") ----
+    // ---- the picture: five clear steps in place of a haze (owner 24 Dec 2026 01:57: "The heat maps are unclear.") ----
     private static readonly float[] From = { 0.16f, 0.34f, 0.52f, 0.70f, 0.87f };       // of the busiest place, where each step begins
     internal static readonly float[] Alphas = { 0f, 0.13f, 0.28f, 0.48f, 0.74f, 1f };   // how strong the colour is on each; the last is lighter too
     internal const int Fine = 8;                                                        // dots to a cell each way

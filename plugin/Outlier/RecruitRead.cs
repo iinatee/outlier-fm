@@ -14,7 +14,7 @@ namespace Outlier;
 //  * First our players and the planner (OwnIn: the pages can be drawn), then the targets (Complete).
 //  * A player FM still owes answers for isn't let go of with the rest: what it has to look up (the club, the contract) comes after
 //    what it has at hand, up to seconds later while it is busy, and 0.10.22 no longer listened then: no clubs, no wages, 5 reports
-//    in one start and 37 in another (Nathan's picture and log, 23 Dec). After brings those in once the pages are drawn.
+//    in one start and 37 in another (the owner's picture and log, 23 Dec). After brings those in once the pages are drawn.
 //
 // The contexts each path needs (tools/fm-names/reference-contexts.txt) are given by name in the places made here.
 internal sealed class RecruitRead
@@ -544,7 +544,7 @@ internal sealed class RecruitRead
         const string of = "TransferRoom.";
         _a.Num(_club, of + "PitchOpportunitiesTotalCount", n => { F.WantedAll = (int)n; if (n == 0) { F.WantedIn = true; Version++; } });
         // all of them, as TransferRoom's own two tabs have them (1 transfers, 2 loans: TransferRoomOutMainBlock); its page of tiles has the
-        // best two only, and until 0.13 so had ours, under FM's count of all (39 beside two rows, Nathan 23 Dec)
+        // best two only, and until 0.13 so had ours, under FM's count of all (39 beside two rows, the owner 23 Dec)
         bool all = false;
         void Take(List<TypedValue> rows, bool loan)
         {

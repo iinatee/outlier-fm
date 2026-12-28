@@ -18,7 +18,7 @@ public class ClubScaleTests
         return t;
     }
 
-    // Nathan 27 Dec 2026: "should the median not be in the same position on the graph for each stat?"
+    // The owner 27 Dec 2026: "should the median not be in the same position on the graph for each stat?"
     [Fact]
     public void TheMedianAndTheQuartersStandInTheSamePlaceForEveryMeasure()
     {
@@ -198,7 +198,7 @@ public class ClubScaleTests
         Assert.Equal(91f, PeerScaleRule.Print("Sav %", .91f)); Assert.Equal(91f, PeerScaleRule.Print("Sav %", 91f)); Assert.Equal(.6f, PeerScaleRule.Print("Cln/90", .6f));
     }
 
-    // Nathan 25 Dec 2026: "If penalties saved % can be calculated, it can be ranked", else "Replace it, don't just remove"
+    // The owner 25 Dec 2026: "If penalties saved % can be calculated, it can be ranked", else "Replace it, don't just remove"
     [Fact]
     public void Penalties_saved_is_ranked_among_keepers_who_faced_some_and_else_another_figure_stands_there()
     {

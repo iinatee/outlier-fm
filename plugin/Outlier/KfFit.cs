@@ -54,7 +54,7 @@ internal static class KfFit
 
     // ---- the squad data view
 
-    // Its pinned heads while it scrolls (Nathan 21 Dec 23:02: a group's heading stood crammed against the column heads, the
+    // Its pinned heads while it scrolls (owner 21 Dec 23:02: a group's heading stood crammed against the column heads, the
     // next group's right under it). Which group's heading is pinned under the column heads: the last one whose own heading
     // has come up to where the rows left above it show no text any more (they end a gap above it, and the last SwapFoot
     // units of a row are its foot). From there the pinned heading is the new group's and that group's own heading in the
@@ -71,8 +71,8 @@ internal static class KfFit
 
     // Where the thin lines between the table's parts go, from its right edge: before the key measures, before the season's
     // figures, before STANDS OUT and before WEAK SPOT (not where STANDS OUT is so narrow that an unrated player's note
-    // runs over both) and TEMPLATE. The parts are set apart by lines, not by boxes (Nathan 21 Dec 23:02).
-    // The one before AGE stands right of that column's edge (Nathan 21 Dec 23:56: "2nd divider from the left could be
+    // runs over both) and TEMPLATE. The parts are set apart by lines, not by boxes (owner 21 Dec 23:02).
+    // The one before AGE stands right of that column's edge (owner 21 Dec 23:56: "2nd divider from the left could be
     // slightly to the right"; 22 Dec 01:36, with it 8 units in: "Better, divider slightly further right"). Measured in his
     // picture: a last percentile of two figures ends 4 units before the edge, a player's age starts 26 before the column's
     // end. The line is halfway between them, 17 from each; the word AGE then starts 10 after it, a 100 ends 10 before it.

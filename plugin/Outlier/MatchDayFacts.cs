@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// For the build after 0.18 (Nathan 23 Dec 18:43, on 0.17, with twelve pictures: "These menus aren't outlier throughout & could each use an
+// For the build after 0.18 (owner 23 Dec 18:43, on 0.17, with twelve pictures: "These menus aren't outlier throughout & could each use an
 // overhaul. We can do better!"; 19:10 he chose "Build all as drawn": Fm Skin/screens/matchday-overhaul/v1): what the match day pages say.
 // MatchDayPlan says what goes where, MatchDay asks FM and shows it. No Unity or FM types here (tests: MatchDayTests.cs; pictures:
 // tools/club-preview/MatchDays.cs).
@@ -87,7 +87,7 @@ internal static class DayRule
     internal const string Everybody = "Squad";
     // When nothing can be said any more. For a team talk FM says "completed" as soon as the squad has been spoken to, and only then opens the talks to the defenders,
     // the midfielders, the attackers and single players; "finished" is the word for all of it (its TeamTalkBlock: a group's button is on for completed and not
-    // finished). Taken for the end, "completed" left those lines dead in 0.24.0 (Nathan 24 Dec 2026: "Individual position team talks don't work.").
+    // finished). Taken for the end, "completed" left those lines dead in 0.24.0 (owner 24 Dec 2026: "Individual position team talks don't work.").
     internal static bool Over(bool talk, bool completed, bool finished) => finished || completed && !talk;
     // Which of FM's buttons stands for those who listen. FM lights none before one was pressed: then the squad listens while it can still be spoken to, and nobody
     // (-1) once it has been, until a group is chosen

@@ -20,7 +20,7 @@ One line per deployed batch, newest first. Gate only. Details are in the batch r
 | B20 | 05:12 | 3b993c2 | 0.7.42 | 8 files identical; S11 caption + S14 half row PASS, S13 FAIL |
 | B21 | 05:2x | 7829932 | 0.7.43 (`87ee8aa5…`) | plugin only, identical; S14 projection colour PASS |
 | B22 | 05:31 | 9228d93 (Screens 29620a2) | 0.7.43 | tableviews `35f6c421…`, gameworld `fb18156b…`, global `49624722…`, rework.uss `1fbd1143…`, state `7d7ae2fc…`, identical; S15 S16 PASS, S12 2/3, S13 + L12b FAIL; match-day audit -> S17, L13 |
-| B23 | 06:01 | 9b07cae (Screens 93ac6f4 + Look 1167046) | 0.7.43 | gameworld `270cfa03…`, chrome `85eb285f…`, menus `64e5f5fc…`, rework `25d487b7…`, state `d72ef675…`, identical; L13 PASS, S12 + L12b FAIL 2, S13 parked (Nathan), S17 dumps |
+| B23 | 06:01 | 9b07cae (Screens 93ac6f4 + Look 1167046) | 0.7.43 | gameworld `270cfa03…`, chrome `85eb285f…`, menus `64e5f5fc…`, rework `25d487b7…`, state `d72ef675…`, identical; L13 PASS, S12 + L12b FAIL 2, S13 parked (owner), S17 dumps |
 | B24 | 06:35 | 9a400f3 merge | 0.7.43 | gameworld `4272beb8…`, global `330d4647…`, matchday `a1cfbb29…`, rework `3be36ad0…`, state `64f4512a…`, identical; S12 FAIL 3, S17 form/meta/texts PASS |
 | B25 | 06:53 | 59da0e6 merge | 0.7.43 | gameworld `21faec0a…`, rework `d58f9d1c…`, state `64f498fd…`, identical; S12 PASS (closed), Breaking News table PASS |
 | B26 | 07:16 | a9bf19c (Look d49bf5d + Screens 665fa39) | 0.7.43 | fm-tokens `7d47d484…`, sweep `6c529e68…`, gameworld `79dd6429…`, rework `3748f457…`, state `7cfcff89…`, identical; L14 PASS, S24 footnote PASS. Workflow paused after this batch. |

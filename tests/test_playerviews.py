@@ -5,7 +5,7 @@ import fmtable
 import playerviews as pv
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-WIDE, FLAT = 2008, 1350          # the table at 21:9 (Nathan's 3440 x 1440) and about what it has at 16:9
+WIDE, FLAT = 2008, 1350          # the table at 21:9 (the owner's 3440 x 1440) and about what it has at 16:9
 BY_NAME = {v['name']: v for v in pv.VIEWS}
 
 
@@ -31,7 +31,7 @@ def test_the_columns_a_view_is_for_stay_at_16_9(name):
 
 @pytest.mark.parametrize('name', BY_NAME)
 def test_room_that_is_left_goes_to_the_words(name):
-    """a figure's column keeps its width, so that the gaps between figures are even (Nathan 24 Dec: "alignment tidying")"""
+    """a figure's column keeps its width, so that the gaps between figures are even (owner 24 Dec: "alignment tidying")"""
     v = BY_NAME[name]; pr = pv.priorities(v)
     got = fmtable.layout([fmtable.Column(c, w, w, float(pv.WORDS.get(c, 0)), pr[c]) for c, w, _ in v['columns']], WIDE)
     for c, w, _ in v['columns']:

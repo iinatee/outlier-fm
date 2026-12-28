@@ -4,7 +4,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// After 0.40 (Nathan 26 Dec 2026, on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens."): where the pictures of
+// After 0.40 (owner 26 Dec 2026, on 0.40: "FM screens are all notably slower than outlier screens. They should all feel like outlier screens."): where the pictures of
 // pages come from (PagePicture). In 0.40 there were none at all: "off: FM's screens are drawn into a picture already" stood in his log from the first page on.
 //
 // FM draws all its screens into one picture of its own (UIPostProcessing: every panel's targetTexture, sized to FM's own resolution) and puts that on the screen in one

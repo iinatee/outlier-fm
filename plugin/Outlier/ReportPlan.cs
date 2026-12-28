@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For the build after 0.11 (Nathan 23 Dec 03:22, on 0.11: "Opposition report could be cleaner"; 03:44 he chose "Build it as drawn":
+// For the build after 0.11 (owner 23 Dec 03:22, on 0.11: "Opposition report could be cleaner"; 03:44 he chose "Build it as drawn":
 // Fm Skin/screens/opposition/v5-report-cleaner.png): a team report's Overview as one page in the club overview's style. What it says
 // (ReportFacts) and what goes where (ReportPlan); OppReport asks FM and shows it. No Unity or FM types here (tests: ReportPlanTests.cs;
 // pictures: tools/club-preview).

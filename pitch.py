@@ -1,4 +1,4 @@
-"""The players on the Tactics pitch (Nathan, 22 Dec 2026): "show the player's face instead of their shirt number, size and framed
+"""The players on the Tactics pitch (owner, 22 Dec 2026): "show the player's face instead of their shirt number, size and framed
 correctly. I also want their name shifted to the left and a hoverable footedness icon to go next to it."
 
 FM makes each marker from one of two templates: TacticsPositionCombined (the Combined pitch) and TacticsPositionDetailed with
@@ -7,9 +7,9 @@ PositionIndicatorDetails in it (In Possession, Out of Possession, Both, and FM's
    button (player instructions) and the mark of swapped wings come along, and a player who can't play is faded as the shirt was;
  * the injury / ban mark sits on the picture's upper right edge, off the face;
  * the box is WIDE units wide (FM's 80): columns stand 90.4 apart on Tactics' pitches (452 wide, five across), so five in a row
-   don't touch. Nathan, 23 Dec 00:33: "Just the display boxes themselves larger to allow for more name space";
+   don't touch. The owner, 23 Dec 00:33: "Just the display boxes themselves larger to allow for more name space";
  * in the name bar FM's hover icon, the size it has in the list beside the pitch, opens the player's card; the name itself opens
-   nothing (Nathan, 23 Dec: "I want the hover icon, names should never appear cut off"). The name is in FM's own condensed face,
+   nothing (owner, 23 Dec: "I want the hover icon, names should never appear cut off"). The name is in FM's own condensed face,
    two sizes up (14, was 12), not bold, in the middle of the box for as long as it fits there; a longer one moves right into the
    free room, and one that is still too long gets smaller letters (the plugin's PitchNames). FM doesn't enlarge this face with
    its Text Scaling, as it does the body text;

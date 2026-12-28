@@ -18,7 +18,7 @@ public class OfferRuleTests
     }
     private static List<Dealing> From(params OfferRule.Raw[] l) => OfferRule.From(l, Us, new Purse(), i => i == 2);
 
-    // Nathan 23 Dec 04:50: "Why is the same player listed both in and out?" FM has his bid in both of its lists
+    // The owner 23 Dec 04:50: "Why is the same player listed both in and out?" FM has his bid in both of its lists
     [Fact]
     public void A_bid_in_both_of_fms_lists_is_one_offer_and_goes_in()
     {
@@ -132,7 +132,7 @@ public class OfferRuleTests
 
     // ---- when it is read ---------------------------------------------------------------------------------------------------------------------
 
-    // Nathan 23 Dec 04:45: 42 players from before he ticked more leagues, and 69 in their place 3.4 s after the page opened
+    // The owner 23 Dec 04:45: 42 players from before he ticked more leagues, and 69 in their place 3.4 s after the page opened
     [Fact]
     public void More_leagues_ticked_are_read_before_targets_is_opened()
     {
@@ -174,7 +174,7 @@ public class OfferRuleTests
 
     // ---- the page ---------------------------------------------------------------------------------------------------------------------------------
 
-    // Nathan 23 Dec 05:07: "be able to accept, decline or stall etc": every offer that waits for an answer has all four, and they are its own
+    // The owner 23 Dec 05:07: "be able to accept, decline or stall etc": every offer that waits for an answer has all four, and they are its own
     [Theory] [InlineData(2061f, 889f)] [InlineData(RecruitDraw.MinW, RecruitDraw.MinH)]
     public void Every_offer_that_needs_an_answer_has_its_four_buttons(float w, float h)
     {

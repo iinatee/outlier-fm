@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// For the build after 0.13 (Nathan 23 Dec 12:50: "Both league and cup competitions need an outlier overhaul, too."; 12:51 "Just needs to
+// For the build after 0.13 (owner 23 Dec 12:50: "Both league and cup competitions need an outlier overhaul, too."; 12:51 "Just needs to
 // be a lot tidier."; 12:57 he chose "Build all as drawn": Fm Skin/screens/competitions/v1): a competition's own Overview as one page in
 // the club overview's style. What it says (CompFacts) and what goes where (CompSitePlan); CompSite asks FM and shows it. No Unity or FM
 // types here (tests: CompSitePlanTests.cs; pictures: tools/club-preview).
@@ -105,7 +105,7 @@ internal static class CompSitePlan
 
     // ---- words that are never cut --------------------------------------------------------------------------------------------------------
 
-    // A club's name: whole; else as FM shortens it; else smaller. (Nathan 23 Dec 00:32: "names should never appear cut off")
+    // A club's name: whole; else as FM shortens it; else smaller. (owner 23 Dec 00:32: "names should never appear cut off")
     internal static (string Text, float Size) NameFor(Named n, float w, float size, bool bold)
     {
         w = w * 0.97f - 1;   // Wide is right to a pixel for names of broad letters ("Bayern München"): never to the last one

@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// 0.14: what the page list down the left says about a row when the mouse is on it (Nathan 23 Dec 12:46, on 0.13: "Sidebar tooltips
+// 0.14: what the page list down the left says about a row when the mouse is on it (owner 23 Dec 12:46, on 0.13: "Sidebar tooltips
 // need to be clearer as to what they are, more present throughout, and actually serve a purpose."; 13:13 "A. It tells you"; drawing v6).
 // Every page, bookmark, category and button has one: its name, what it is for, what there is to know about it now, and which pages
 // lie behind it. RailRead.cs fills the facts from FM, RailTip.cs draws it.

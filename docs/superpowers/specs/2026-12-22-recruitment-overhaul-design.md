@@ -1,6 +1,6 @@
 # Recruitment overhaul: design
 
-Nathan, 22 Dec 2026 22:28: "Start a thread working on a complete recruitment overhaul." 22:44, on the drawing: "Build it as
+The owner, 22 Dec 2026 22:28: "Start a thread working on a complete recruitment overhaul." 22:44, on the drawing: "Build it as
 drawn" (Targets, Scouting, Squad Planner and Deals together, in the next full build). 22:51: "I'll wait until everything is
 in. Then you'll report a list of screens to return, with paths where necessary for the new navigation."
 

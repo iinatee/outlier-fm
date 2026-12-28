@@ -5,7 +5,7 @@ internal readonly record struct CrowdWish(float Share, bool Fine, bool Shaded, b
 
 // FM's CrowdController.OnConfigurationChanged notes the new wish first and then, while it is still building the crowd for the change before, returns: neither
 // the marks that say whether people are drawn nor the crowd itself follow (read in FM's code). So Very Low (no people) and at once High again left the
-// stands empty until the next change (Nathan 26 Dec 2026: "They disappeared when changing too quickly between options"). This says when FM has to
+// stands empty until the next change (owner 26 Dec 2026: "They disappeared when changing too quickly between options"). This says when FM has to
 // build once more for the wish it has noted. No Unity or FM types here.
 internal sealed class CrowdRule
 {

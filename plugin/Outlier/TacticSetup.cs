@@ -9,10 +9,10 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Create New Tactic (Nathan 25 Dec 14:13, on 0.30.0: "the tactic set up screens are poor"; 14:30 "Build all as drawn":
+// Create New Tactic (owner 25 Dec 14:13, on 0.30.0: "the tactic set up screens are poor"; 14:30 "Build all as drawn":
 // Fm Skin/screens/tactics/setup-v1). tacticsetup.py makes the page out of FM's own lists, buttons and texts; this draws what FM has no
 // picture of: what a style does and where a formation's eleven stand on the cards, and at the right the formation
-// chosen with those in the squad each position is natural to (TacticSetupPlan), over FM's own pitch of it. Since 0.33 (Nathan 25 Dec 15:50: "it should be clearer what each tactic does. Some
+// chosen with those in the squad each position is natural to (TacticSetupPlan), over FM's own pitch of it. Since 0.33 (owner 25 Dec 15:50: "it should be clearer what each tactic does. Some
 // formations load slower than others", 16:03 "Build it as drawn": setup-v2) also a strength and a weakness on a style's card, and at the right the first formation FM recommends while none is chosen.
 //  * Everything is found from FM turning the page's two switches (Fade's hook), nothing is searched for, and nothing is written to FM (but for one event after a load: TacticLoaded).
 //  * A picture is drawn once for all the cards that show it. Each card is looked at by itself: FM never makes what is in a card that is not to
@@ -355,7 +355,7 @@ internal static class TacticSetup
 
     // ---- what is chosen ----------------------------------------------------------------------------------------------------------------------
     // In 0.32.0 and 0.34.0 FM's answer to these three was never one the plugin could read, so the box at the right kept FM's bare pitch and the
-    // cards of the last step had no figures (Nathan 25 Dec 20:06: "Can the space on the right DO something?"). What FM itself writes into the
+    // cards of the last step had no figures (owner 25 Dec 20:06: "Can the space on the right DO something?"). What FM itself writes into the
     // strip over the page is therefore what counts; the answer only where the strip says nothing the cards have named.
     private static readonly string[] Paths = { "TacticCreatorTacticalStyle", "TacticCreatorIPFormation", "TacticCreatorOOPFormation" };
     private static readonly int[] _given = { -1, -1, -1 };

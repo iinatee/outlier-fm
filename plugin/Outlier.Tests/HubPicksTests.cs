@@ -13,7 +13,7 @@ public class HubPicksTests
 
     private static List<string> All(string tab) => HubPicks.Groups(tab).SelectMany(g => g.Items).ToList();
 
-    // A player's own page (Nathan 26 Dec 2026: "a similar visual selection screen as in the data hub"): one selection for each kind of player
+    // A player's own page (owner 26 Dec 2026: "a similar visual selection screen as in the data hub"): one selection for each kind of player
     [Fact]
     public void A_players_own_page_has_a_selection_for_each_kind_of_player()
     {

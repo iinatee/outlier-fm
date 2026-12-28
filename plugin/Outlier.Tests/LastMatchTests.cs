@@ -51,7 +51,7 @@ public class LastMatchTests
         Assert.Equal(18, bars.Length);
         Assert.All(bars, b => Assert.True(b.Y >= LastMatchPlan.Over - .01f && b.Y + b.H <= 272f - LastMatchPlan.Foot + .01f && b.X >= 0 && b.X + b.W <= 978f));
         Assert.True(bars[0].Y < zero && bars[2].Y == zero && !bars[2].Ours && bars[5].H == 0f);
-        // where FM itself had the goals: 0.21.4, 0.21.2 and Nathan's picture of 0.19.0
+        // where FM itself had the goals: 0.21.4, 0.21.2 and the owner's picture of 0.19.0
         foreach (var (chart, bar) in new[] { (62, 11), (69, 12), (74, 13), (91, 16) }) Assert.Equal(bar, LastMatchPlan.BarOf(chart, 18, 98f));
         foreach (var (chart, bar) in new[] { (5, 0), (53, 10), (72, 13), (82, 15), (95, 17) }) Assert.Equal(bar, LastMatchPlan.BarOf(chart, 18, 95f));
         foreach (float last in new[] { 92f, 95f, 98f, 104f }) Assert.Equal(.5f, LastMatchPlan.Half(18, last));

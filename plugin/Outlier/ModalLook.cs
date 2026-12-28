@@ -8,7 +8,7 @@ namespace Outlier;
 
 // The buttons of FM's plain questions (messages.py sets the window out). Two of the four stand in templates FM uses all over the game, so they are
 // dressed here, each time the window opens: the main one in the page's blue, the others with the line of every button of ours. What they do, and
-// their light under the mouse, stays FM's. (Nathan 25 Dec 2026, on 0.35, of Load Game: "Uses FM screen"; screens/fm-windows/v1.) Log: "modal:".
+// their light under the mouse, stays FM's. (owner 25 Dec 2026, on 0.35, of Load Game: "Uses FM screen"; screens/fm-windows/v1.) Log: "modal:".
 internal static class ModalLook
 {
     internal const string Panel = "GenericModalDialog";

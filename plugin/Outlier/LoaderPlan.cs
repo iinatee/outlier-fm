@@ -2,10 +2,10 @@ using System;
 
 namespace Outlier;
 
-// 0.10.18 (Nathan 22 Dec 2026: "have an uber efficient little football animation play whilst these screens are loading";
+// 0.10.18 (owner 22 Dec 2026: "have an uber efficient little football animation play whilst these screens are loading";
 // he chose the passing move): where everything in it is at a moment of its loop. No Unity types, so Outlier.Tests checks it.
 // Drawn on 140 x 84: three passes from left to right, the shot, a ring in the goal, then all of it fades and starts again.
-// 0.12.1 (Nathan 23 Dec 2026: "looks like a battery because it has one goal ... better reflect a pitch"): a whole pitch in
+// 0.12.1 (owner 23 Dec 2026: "looks like a battery because it has one goal ... better reflect a pitch"): a whole pitch in
 // a pitch's own proportions (105 x 68 m = 124 x 80 here), a goal at each end; it was 176 x 84 with a goal at the right.
 internal static class LoaderPlan
 {

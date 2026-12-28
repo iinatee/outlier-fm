@@ -5,7 +5,7 @@ using Outlier;
 using Xunit;
 using Is = Outlier.PagePictureRule.Is;
 
-// Nathan 26 Dec 2026, on 0.39.1: "Have every screen react how Messages>Home feels. Have it feel like home>messages if that's not possible." and, of the list on
+// The owner 26 Dec 2026, on 0.39.1: "Have every screen react how Messages>Home feels. Have it feel like home>messages if that's not possible." and, of the list on
 // the left: "Better, but it's still not smooth when FM menus are opened."
 public class PagePictureTests
 {

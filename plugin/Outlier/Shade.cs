@@ -6,7 +6,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// The shade FM draws over the page while a window is open. It is a dark blue of FM's own, whatever the theme (Nathan's picture of 25 Dec 2026,
+// The shade FM draws over the page while a window is open. It is a dark blue of FM's own, whatever the theme (the owner's picture of 25 Dec 2026,
 // 15:50: Pine, and navy behind the window). It is found when a window opens: an element as large as the screen, half see-through and dark, on
 // the way up from the window or beside that way. Its colour becomes the theme's darkest, as see-through as FM has it. With Outlier's own
 // theme FM's colour stays. Log: "shade:".

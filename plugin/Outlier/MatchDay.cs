@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// For the build after 0.18 (Nathan 23 Dec 18:43 and 19:10, MatchDayFacts.cs): Team News, Team Talk, the tunnel interview, the line-up and
+// For the build after 0.18 (owner 23 Dec 18:43 and 19:10, MatchDayFacts.cs): Team News, Team Talk, the tunnel interview, the line-up and
 // league table cards before kick-off and the box "Proceed to match?" as pages of Outlier's. MatchDayPlan and MatchCardsPlan say what goes
 // where; here is what FM is asked, what is pressed, and FM's own page behind it.
 //
@@ -21,13 +21,13 @@ namespace Outlier;
 //    own button. What FM did is read back; where a button isn't found or nothing comes of it, FM's page is shown at once.
 //    Whether FM took a press is told by FM's page itself (Echo): it lives on behind ours. 0.19.0 went by its own asks alone, made on
 //    Team News for a talk FM makes anew as the page opens: the talk was given, nothing of it was heard, and the page left after 2.5 s
-//    (Nathan 23 Dec 22:34: "Team talk is unreactive then disappears").
+//    (owner 23 Dec 22:34: "Team talk is unreactive then disappears").
 //  * Ours lies over all of FM's page, never under it: FM's elements that hold the page are seen and take the mouse even where all in them
 //    is hidden, so nothing on Team News and the interview could be pressed or pointed at in 0.19.0.
 //  * One reading serves them all: begun with the first of them, let go a few seconds after the last, or as the match begins. While the
 //    match is on nothing of this runs.
 //  * Too little room, a fault, no answers: FM's page. A competition with a broadcast look of its own in FM keeps that on both cards.
-//  * The team talk and the interviews (MatchGridTalk.cs; Nathan 24 Dec 18:44: "need to flow smoother, and feel nicer to interact with"): their panels stand from the
+//  * The team talk and the interviews (MatchGridTalk.cs; the owner 24 Dec 18:44: "need to flow smoother, and feel nicer to interact with"): their panels stand from the
 //    first frame on, with all that is known by then; an answer lights in the frame it is pressed in, on the elements that are there, whatever is being read just
 //    then; FM's page is looked at every 0.03 s after a press, not every 0.1 s, and only what says something else is drawn again. In 0.23.0 a press showed after 0.18
 //    to 0.4 s, and then all of the page changed from one frame to the next.

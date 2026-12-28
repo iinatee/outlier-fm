@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Outlier;
 
-// FM side of LayoutGuard (Nathan 14 Dec 20:26). AtStart runs the move at plugin load, before FM builds any grid.
+// FM side of LayoutGuard (owner 14 Dec 20:26). AtStart runs the move at plugin load, before FM builds any grid.
 // Two log-only postfixes check it in the game: when FM's GridLayoutManager starts, the log names FM's own saved
 // layouts folder and says whether it is the folder the guard used (if it differs, the guard runs on FM's folder
 // too); and every custom layout FM saves during the session is logged. Neither changes what FM does.

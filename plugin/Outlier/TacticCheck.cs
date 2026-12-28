@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.21: a log line for each opening of Tactics that says whether FM gave its players' ability on the pitch. Nathan,
+// 0.10.21: a log line for each opening of Tactics that says whether FM gave its players' ability on the pitch. The owner,
 // 22 Dec 22:18, on 0.10.20: every marker read "Unknown" and the table's Tactic Ability was empty, after scouting and a
 // save loaded again in the same session, with no error in the log. "Unknown" is FM's own text for a star rating it has no
 // value for (tactic.PlayerContextTacticAbility). Where it shows, the same ask is made again four ways, so the log tells

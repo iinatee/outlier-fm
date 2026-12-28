@@ -216,7 +216,7 @@ public class ManagerPlanTests
     [Fact]
     public void Sums_given_as_texts_are_worked_with_too()
     {
-        var f = new Facts { Settled = true, AllIn = true };   // Nathan's own in 0.10.20
+        var f = new Facts { Settled = true, AllIn = true };   // The owner's own in 0.10.20
         f.T["TotalTransferFeesIn"] = "\u00a3614M"; f.T["TotalTransferFeesOut"] = "\u00a3650M"; f.N["NumberOfPlayersBought"] = 126; f.T["FullContract.Wage.DisplayValue"] = "\u00a38.5K p/w";
         var row = Columns(f)[2].Where(b => b.Kind == K.Figures).ElementAt(1).Rows;
         Assert.Equal(("Average fee paid", "\u00a34.87M", "Net profit", "\u00a336M"), (row[0][0], row[0][1], row[1][0], row[1][1]));
@@ -375,7 +375,7 @@ public class ManagerPlanTests
 
     // His own eleven of 23 Dec 12:44, where the left wing-back's name was cut at the touchline
     [Fact]
-    public void Nathans_own_eleven_has_every_name_whole_at_its_full_size()
+    public void The_owners_own_eleven_has_every_name_whole_at_its_full_size()
     {
         var spots = new[] { 1, 64, 32, 16 | L, 16, 16 | R, 128 | L, 128 | R, 8192 | L, 8192 | R, 16384 };
         var names = "Thabiso Bartlett,Christopher Bonsu Baah,Yahzion Winklaar,Ivandro Fl\u00f4r,Gilberto,Linson Martelo,Tatsuya Kimura,Yuki Yamamoto,Renzo,Moise Vlad Paul,Jorge Pascual".Split(',');
@@ -404,7 +404,7 @@ public class ManagerPlanTests
 
     private static List<Spell> Added(params Spell[] l) { var all = l.ToList(); Add(all); return all; }
 
-    // Four seasons with the league's 68 games, 25 goals and 14 assists and FM's 99 games and 29 goals in all: what Nathan's
+    // Four seasons with the league's 68 games, 25 goals and 14 assists and FM's 99 games and 29 goals in all: what the owner's
     // pictures show for one of the eleven (the profile's list and FM's best eleven).
     private static List<Spell> Career(bool together) => Added(new[]
     {

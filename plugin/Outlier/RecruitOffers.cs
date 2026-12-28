@@ -6,7 +6,7 @@ using SI.Core;
 
 namespace Outlier;
 
-// Every transfer offer, in and out, for the transfer activity screen (Nathan 23 Dec 2026 04:51 "one place where I can easily access,
+// Every transfer offer, in and out, for the transfer activity screen (owner 23 Dec 2026 04:51 "one place where I can easily access,
 // manage and negotiate all incoming and outgoing transfer offers"), with the budgets as they are and as they would be.
 //
 // Read on its own since 0.13. It was a part of the one big reading of all the recruitment pages (3,126 asks), so that Deals waited for
@@ -102,7 +102,7 @@ internal static class RecruitOffers
         _wantAt = -1f; _moved |= _stale; _stale = false;
         var r = _next = new Reading { From = now }; var a = r.A; var club = ClubOurs.Club; var p = r.Purse;
         // FM needs no names beside an ask for an offer. Those that have them are asked too, and count where the bare ones aren't answered:
-        // of the two kinds one went quiet for minutes after a Continue in Nathan's game (0.12.0, 04:49:56). A player's facts need them
+        // of the two kinds one went quiet for minutes after a Continue in the owner's game (0.12.0, 04:49:56). A player's facts need them
         r.Place = ClubAsk.PlaceOf(club, ClubOurs.Team, null, true, null, ("isplayerrecruitment", TypedValue.Create(true)), ("boolean", TypedValue.Create(true)));
         a.Named(club, "", r.Us, 1);
         RecruitRead.Cash(a, club, "TransferBudget", d => p.Transfer = d);

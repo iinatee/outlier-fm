@@ -14,10 +14,10 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Data Hub > Last Match as Nathan chose it ("Build it as drawn", 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200). lastmatch.py lays
+// Data Hub > Last Match as the owner chose it ("Build it as drawn", 23 Dec 2026 22:55, Fm Skin/datahub/last-match-0200). lastmatch.py lays
 // the page out and names FM's six graphs; this draws them, from the figures FM's own elements hold:
 // - Outlier's drawing lies under FM's element, which is out of sight but still answers to the mouse (FM's tooltips on goals and
-//   players). 0.21: the pass maps too. FM's own pitch is upright inside its element and lay over the lines (Nathan's picture of 0.20);
+//   players). 0.21: the pass maps too. FM's own pitch is upright inside its element and lay over the lines (the owner's picture of 0.20);
 // - in place of one player's heat map and of the action zones: where our whole team played and where theirs did (TeamHeat), with each
 //   team's play by thirds, the action zones' figures, under it. Where FM has no maps of a match, those two stay as they were in 0.19.
 // A graph is drawn again only when its figures, its size or the club's colour have changed: looked at a few times a second, by the

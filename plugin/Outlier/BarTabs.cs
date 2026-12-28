@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Outlier;
 
 // 0.17: the tabs of a page that holds all its parts itself, in the top bar beside the page's name, like other pages' tabs there
-// (Nathan 23 Dec 2026 17:20, of the Data Hub: "I think we make key findings, last match etc be in the header alongside data hub").
+// (owner 23 Dec 2026 17:20, of the Data Hub: "I think we make key findings, last match etc be in the header alongside data hub").
 // FM's own tabs in the bar each open a page: a press on one would build the whole Data Hub again. These only say which was pressed;
 // the page turns to that part as it did from its own row.
 //

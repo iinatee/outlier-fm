@@ -13,7 +13,7 @@ namespace Outlier;
 
 // "How they might line up" down the right of a team report's Overview (the next opposition's above all).
 // 0.10.5 (WTS idea 18) to 0.10.16: "How they line up", the team's shapes this season, right of the page's lowest row.
-// 0.10.18 (Nathan 22 Dec 20:31 on 0.10.16: "Jittery load. I don't like the unused block in the middle of the screen.
+// 0.10.18 (owner 22 Dec 20:31 on 0.10.16: "Jittery load. I don't like the unused block in the middle of the screen.
 // Redraw the screen and give me an idea of how they might line up"; 20:42 "Build it as drawn": Fm Skin/screens/opposition/
 // v2-overview-before-and-after.png): the page's tiles end at column 21 (opposition.py) and this is the 6 x 8 column after
 // them, top to bottom:
@@ -24,7 +24,7 @@ namespace Outlier;
 //    has a red cross, and the line under the pitch names him and what is wrong;
 //  * their shapes this season: FM's Formation Analysis lists (Team.ExpectedFormations.FormationsUsed), the three they used
 //    most with the ball (share of minutes, clear-cut chances made a 90) and without it (chances let in a 90).
-// 0.10.23 (Nathan 23 Dec 00:17 on 0.10.22, the first time he saw it: "Cleaner, player hovers needed, key players
+// 0.10.23 (owner 23 Dec 00:17 on 0.10.22, the first time he saw it: "Cleaner, player hovers needed, key players
 // highlighted"): the position letters lay on the names, "MINUTES" met "CCC AGST /90" and the 84% stood twice; the numbered
 // discs became pictures, the letters, bars, row lines and the caption "Shapes this season" went. Key men: FM's own three
 // (its Notable Players tile), ringed in gold, with what they lead in under the name (screens/opposition/v3-line-up-options.png, A).
@@ -32,7 +32,7 @@ namespace Outlier;
 // should have a hover able icon to see further data": under each of the others what he is first of the team in ("Most
 // tackles"), else, quieter, the measure he stands highest in in his league ("Tackles 91st"), else his minutes; from
 // Outlier's own measures (League), which are there in the first frame for a team of our league; the tooltips have the rest.
-// Loading (Nathan: "Jittery load"; "these screens should all be instant"): the page FM opens is held until this is built
+// Loading (owner: "Jittery load"; "these screens should all be instant"): the page FM opens is held until this is built
 // (Fade.Await, PageReveal.PartCap at most), the asks go out at once (Idle.ForPage), nothing fades on its own inside the held
 // page, and what was read for a team is kept for the session: the page again is drawn in its first frames. Should FM answer
 // later than the page can be held, the column stands in its place with its caption from the page's first frame, then with
@@ -488,7 +488,7 @@ internal static class OppShape
         }
     }
 
-    // ---- what each man leads in (Nathan 23 Dec 00:29) -------------------------------------------------------------------
+    // ---- what each man leads in (owner 23 Dec 00:29) -------------------------------------------------------------------
 
     private const double SquadMs = 2.0;   // a frame, for a team outside our league (about 600 asks: the page is up by then)
     private static readonly int[] Volume = League.Measures.Select(m => m.Key.EndsWith("%") && m.Key != "Sv%" ? Array.FindIndex(League.Measures, x => x.Key == m.Key.TrimEnd('%')) : -1).ToArray();

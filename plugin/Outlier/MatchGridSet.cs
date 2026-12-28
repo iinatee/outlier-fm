@@ -37,10 +37,10 @@ internal static class SetRule
     internal static bool Plain(string s) => s is "Standard" or "Balanced" or "Normal" or "";
 
     // What an instruction does to how far forward the side plays: 2 and 1 towards the other goal, -1 and -2 towards its own, 0 neither (a matter of style, as whom the goalkeeper
-    // plays to). Nathan 24 Dec 2026 21:04: "Why are some team instructions green and others grey? If coloured, they should indicate offensive of defensive intent."
+    // plays to). The owner 24 Dec 2026 21:04: "Why are some team instructions green and others grey? If coloured, they should indicate offensive of defensive intent."
     internal static int Intent(int i, string said)
     {
-        // Only what really sends the team forward or holds it back (Nathan 25 Dec 2026, 96: "Less =/= defensive. Ie narrow"). How it plays the ball, its width, tempo, freedom,
+        // Only what really sends the team forward or holds it back (owner 25 Dec 2026, 96: "Less =/= defensive. Ie narrow"). How it plays the ball, its width, tempo, freedom,
         // dribbling, shooting, tackling or crosses, more or less of it, is a style and stays without a colour
         if (Plain(said)) return 0; bool H(params string[] w) => w.Any(x => said.Contains(x, StringComparison.OrdinalIgnoreCase)); int much = H("Much") ? 2 : 1;
         switch (All[i].Name)

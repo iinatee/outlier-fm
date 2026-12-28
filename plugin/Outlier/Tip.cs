@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Hover a slice (or a dot) and see its value (Nathan 13 Dec 20:05: "I want to be able to hover over
+// Hover a slice (or a dot) and see its value (owner 13 Dec 20:05: "I want to be able to hover over
 // slices on the graphs and have it show me the value").
 //
 // One small Outlier tooltip per panel, on top of everything in that panel. Charts register an element
@@ -35,11 +35,11 @@ internal static class Tip
         public TipRule.Side Side;
         public VisualElement Free, Along;
         public Rect? Below;         // 0.15: stands under this place on the screen, not beside the pointer (it covered what one was reading)
-        // after 0.17 (Nathan 23 Dec 18:27: "Pros and cons need to be less flashy when the mouse runs across them, same with form"):
+        // after 0.17 (owner 23 Dec 18:27: "Pros and cons need to be less flashy when the mouse runs across them, same with form"):
         // which of an element's small things the mouse is on. With it the tip comes once the mouse has stayed on that one, and fades
         // in; a mouse passing over them shows none
         public string Rest;
-        // for 0.19 (Nathan 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
+        // for 0.19 (owner 23 Dec 19:49, on 0.18: "Pop ups need work"): a card drawn as boxes (Bx.Card) in place of all of the above, on the page
         // Into, under what it is about or over it, not beside the mouse. The rows are then only what it depends on. Part: whose page (BlackBox)
         public Func<Bx> Drawn; public bool Failed; public float? Aside; public VisualElement Into; public string Part = "";
         // 25 Dec 2026: what lights up while the mouse is on it (Glow), and which of it. Quiet: only that, no tip: what it would say stands there
@@ -108,7 +108,7 @@ internal static class Tip
         return i >= 0 && i < n ? i : -1;
     }
 
-    // ---- hover state for Outlier's buttons (Nathan 13 Dec 20:33: clickable things must look clickable) ----
+    // ---- hover state for Outlier's buttons (owner 13 Dec 20:33: clickable things must look clickable) ----
     // FM's hand cursor comes from its .HasSIClickable class; the hover colours are set here, because our
     // inline colours would beat any :hover rule.
     private sealed class HotEl { public VisualElement El; public Color Bg, BgHot, Bd, BdHot; public bool On; }

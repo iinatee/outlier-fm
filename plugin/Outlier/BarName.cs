@@ -7,7 +7,7 @@ namespace Outlier;
 
 // 0.33: the name of a player, club, competition or nation in the top bar has a panel of one width, so that FM's arrows stay where
 // they are (navigation.py one_name_panel, .olr-nav-who). A name longer than its place there ("Saint Vincent and The Grenadines")
-// gets smaller letters until all of it shows (Nathan 23 Dec 00:32: "names should never appear cut off").
+// gets smaller letters until all of it shows (owner 23 Dec 00:32: "names should never appear cut off").
 //
 // Rail asks: every frame for the half second after a page has begun, and at its four looks a second. A name is measured once.
 internal static class BarName

@@ -1,8 +1,8 @@
 # How Outlier is maintained
 
-A standing set of threads keeps Outlier (skin, layout patches and plugin) improving **without Nathan's input**. They
-find their own work, build it, deploy it, test it in game on test saves, judge it and merge it. Nathan hears about
-results; Nathan is asked only about things that can't be undone or that touch Nathan's career.
+A standing set of threads keeps Outlier (skin, layout patches and plugin) improving **without the owner's input**. They
+find their own work, build it, deploy it, test it in game on test saves, judge it and merge it. The owner hears about
+results; the owner is asked only about things that can't be undone or that touch the owner's career.
 
 This page is the rulebook. Who owns what is in [`ownership.md`](ownership.md). Each role's paste-in brief is in
 [`roles/`](roles/).
@@ -15,7 +15,7 @@ Four standing threads, one on-call reviewer, and the coordinator.
 
 | Role | Owns | Never does |
 |---|---|---|
-| **Coordinator** (project chat) | Intake of anything Nathan sends, the batch list, starting the reviewer, batch reports to Nathan | Edits files, deploys |
+| **Coordinator** (project chat) | Intake of anything the owner sends, the batch list, starting the reviewer, batch reports to the owner | Edits files, deploys |
 | **Gate** | Integration branch, checks, builds, deploys, **in-game testing with computer control**, verdicts, audits, merges to `main`, the ledger, the ownership map | Writes UI rules, fixes another owner's bug |
 | **Look** | The frame around every screen: tokens, chrome, nav, backdrop, dropdowns, hover card, menus/loading/processing | Touches screen content or the plugin |
 | **Screens** | The content of each game screen, including the profile and match day, and the boxes for Data's slots | Draws data views |
@@ -31,13 +31,13 @@ thread, using the Screens brief scoped to `matchday.py` and `matchday.uss`.
 
 ## 2. Binding rules (every role)
 
-1. **Never save over Nathan's career.** In-game testing uses only the test saves (`Outlier TEST - do not use`,
+1. **Never save over the owner's career.** In-game testing uses only the test saves (`Outlier TEST - do not use`,
    `Outlier TEST - pre-match Groningen`), loaded **by name** through Load Game. New saves only under clearly different
    names (`Outlier TEST - …`, Save As before Continue). On quit, answer **No** to saving.
-2. **No CTRL 27 code.** Nathan's own code only.
+2. **No CTRL 27 code.** The owner's own code only.
 3. **Back up originals** before replacing any game file, with hashes (`outlier-backup/originals`, `state.json`).
 4. **Deploy only with FM closed**, by file copy, with read-back verification (section 5).
-5. **No computer control while Nathan is at the PC** (section 6). Only Gate drives, only on the FM screen; Nathan's other
+5. **No computer control while the owner is at the PC** (section 6). Only Gate drives, only on the FM screen; the owner's other
    monitor stays untouched.
 6. **One FM restart per batch.**
 7. **Measure from screenshots before any layout change.** At 3440 × 1440 one USS px ≈ 1.525 screen px.
@@ -46,9 +46,9 @@ thread, using the Screens brief scoped to `matchday.py` and `matchday.uss`.
 10. **Design rules:** padding inside every border (text and icons never touch an outline); sub-items inside a larger
     tile are boxed; no truncated names where there is room; club colours as accents only; no competition colouring;
     one Outlier backdrop everywhere; work within `identity.md` (no new palette).
-11. **Verify before claiming.** "Deployed" is not "fixed". A log never overrides a screenshot. Nathan: "Stop making
+11. **Verify before claiming.** "Deployed" is not "fixed". A log never overrides a screenshot. The owner: "Stop making
     mistakes."
-12. Don't change Nathan's game preferences, Nathan's saved table views (`*ViewCollection`) or Nathan's `CustomGridCompositions`. No
+12. Don't change the owner's game preferences, the owner's saved table views (`*ViewCollection`) or the owner's `CustomGridCompositions`. No
     In-Game Editor. In game, avoid clicks that change settings; screenshot before every confirm click.
 
 ## 3. Where work comes from
@@ -57,8 +57,8 @@ The backlog is the folder `Fm Skin/workflow/asks/`, one file per owner-sized cha
 with **one owner** from `ownership.md`. Sources, in priority order:
 
 1. **`fail`**: an ask Gate judged FAIL in game.
-2. **`nathan`**: anything Nathan says or posts. The coordinator writes the ask file with Nathan's exact words and the
-   screenshot path. Nathan is not expected to send anything; when Nathan does, it goes first.
+2. **`nathan`**: anything the owner says or posts. The coordinator writes the ask file with the owner's exact words and the
+   screenshot path. The owner is not expected to send anything; when the owner does, it goes first.
 3. **`audit`**: Gate's design-rule audit of every screen in the tour after each batch (section 7). Each finding is an
    ask to the owner, with the screenshot, the measurement and the rule it breaks.
 4. **`self`**: the owner's own improvement inside its area and the design rules (denser use of 21:9 space, screens not
@@ -105,7 +105,7 @@ trace to its change.
 | G2 Merge | Merge handed-off SHAs in order: Look, Screens, Data (section 9). A conflict goes back to its author |
 | G3 Checks | `pytest`, `installer.py --selftest`, `perf_budget.py` (sheets and bundles), `tools_specificity.py` clean, each change has a `CHANGES.md` line, no element styled by two owners |
 | G4 Build | Bundles built by the installer in the cloud from the **untouched originals**, never from the last patched copy. Plugin from `plugin-deploy/releases/<version>/`, SHA-256 matched to the handoff |
-| G5 Presence and FM closed | Section 6. If Nathan is present or FM is running and Gate didn't start it, wait and check again later |
+| G5 Presence and FM closed | Section 6. If the owner is present or FM is running and Gate didn't start it, wait and check again later |
 | G6 Copy | `device_commit_files` from `Fm Skin/deploy/` (wait about 10 s after writing the staging copy, re-read it first), with `state.json` updated |
 | G7 Read-back | Re-stage every deployed file and compare SHA-256 with the build. One mismatch = not deployed |
 | G8 Test | Launch FM, load a test save by name, run the screen tour, quit without saving (sections 6 and 7) |
@@ -119,30 +119,30 @@ and retries at the next window, and the coordinator names the block in the next 
 breaks a screen (worse than before, or FM errors), Gate restores the previous batch's files (G5 to G7), sends the
 breaking change back to its owner as a `fail` ask, and does not merge to `main`.
 
-## 6. Computer control and Nathan's presence
+## 6. Computer control and the owner's presence
 
-Gate is the only role that drives the PC, and only when Nathan is away. Before every session of control, and again
-before each launch, Gate checks **all** of these; any one failing means Nathan may be at the PC, so Gate stops and checks
+Gate is the only role that drives the PC, and only when the owner is away. Before every session of control, and again
+before each launch, Gate checks **all** of these; any one failing means the owner may be at the PC, so Gate stops and checks
 again in 30 minutes:
 
-1. Nathan has not written in the project in the last 30 minutes (ask the coordinator, or read the project chat).
+1. The owner has not written in the project in the last 30 minutes (ask the coordinator, or read the project chat).
 2. FM is not running, unless Gate launched it this session: stage `<FM>\backup\BepInEx\LogOutput.log`; "open in
-   another app" or a fresh mtime means running. FM running that Gate didn't start = Nathan is playing Nathan's career.
+   another app" or a fresh mtime means running. FM running that Gate didn't start = the owner is playing the owner's career.
 3. The pointer hasn't moved: read the cursor position, wait 2 minutes, read it again. Any movement = present.
 4. The screen isn't locked. If it is, nothing can be tested: verdicts stay UNSEEN; retry later.
 
-During control: the FM screen only; if a click fails with "pointer moved" or Nathan uses the emergency stop, stop at
-once, release control, and don't resume until checks 1 to 3 pass again 30 minutes later. If Nathan took over mid-test,
-leave FM as it is (don't quit Nathan's game).
+During control: the FM screen only; if a click fails with "pointer moved" or the owner uses the emergency stop, stop at
+once, release control, and don't resume until checks 1 to 3 pass again 30 minutes later. If the owner took over mid-test,
+leave FM as it is (don't quit the owner's game).
 
 How to drive FM (access names, launch through Steam, load by name, quit flow, match flow, coordinates): memory
 `gate.md` (from `polish-loop.md`). Key safety points: never click the pencil (In-Game Editor); screenshot that a dialog
-is up before clicking Confirm (a blind click once changed Nathan's highlight settings); on "Save Before You Quit" choose No;
+is up before clicking Confirm (a blind click once changed the owner's highlight settings); on "Save Before You Quit" choose No;
 "Load Most Recent" may point at a test save, so always load by name.
 
 ## 7. Verification, QA and audits
 
-**Evidence, strongest first:** Gate's in-game screenshot on a test save (or Nathan's, when Nathan sends one) → a layout
+**Evidence, strongest first:** Gate's in-game screenshot on a test save (or the owner's, when the owner sends one) → a layout
 dump → plugin or Player logs. A log never overrides a screenshot. On 13 Dec a plugin check reported the hover card
 unboxed while it was boxed (its walk stopped too shallow).
 
@@ -198,7 +198,7 @@ resets. The coordinator's check-ins every 90 minutes nudge idle threads.
 owner: Look        lead: -        type: change | bug | question
 source: fail | nathan | audit | self      batch: B12
 status: open | working | handed-off | PASS | FAIL | UNSEEN | parked
-Origin: <Nathan's exact words, or the audit rule broken>
+Origin: <the owner's exact words, or the audit rule broken>
 Screenshot: screens/B11/<file> or uploads/hearth/<id>
 Reading: <how the owner reads an ambiguous ask>
 Measured: <screen px / USS px, element, inline props on ancestors>
@@ -224,20 +224,20 @@ Log lines to read after launch: <prefix: expected>
 **Batch record** (`workflow/batches/B<n>.md`, Gate only): asks; handoff SHAs merged; integration SHA; check results;
 built file SHA-256s; presence and FM-closed evidence; copy time; read-back; tour screenshots; verdicts; merge to `main`.
 
-## 11. What comes to Nathan
+## 11. What comes to the owner
 
 **Asked (and waited for):**
-- Anything that touches Nathan's career save, or would delete or overwrite Nathan's own files (saves, preferences, saved views,
+- Anything that touches the owner's career save, or would delete or overwrite the owner's own files (saves, preferences, saved views,
   saved layouts).
 - Anything that can't be undone outside the repo and the deployed skin files (everything deployed can be restored from
   backups and the ledger).
-- A block only Nathan can lift (an access prompt or auto mode refusing a step).
+- A block only the owner can lift (an access prompt or auto mode refusing a step).
 
 **Told, after the fact:** the coordinator posts a short report after each batch: what passed, what changed on screen
 (with a few tour screenshots), what failed or was parked, and anything blocked. No reply needed.
 
 **Never asked:** fixes and polish inside the rules, what to work on next, merges into integration or `main`, deploys
-with FM closed, in-game testing on test saves while Nathan is away, reviewers, memory and ledger upkeep.
+with FM closed, in-game testing on test saves while the owner is away, reviewers, memory and ledger upkeep.
 
 ## 12. Memory hygiene
 
@@ -245,7 +245,7 @@ with FM closed, in-game testing on test saves while Nathan is away, reviewers, m
   **rewritten**, not appended, at the end of each batch.
 - **History does not go in memory.** Deploy history: batch records and `deploys.md`. Ask history: ask files. Code: git.
 - **FM facts** any role needs go in `docs/fm-facts.md`, one line each, by the role that learned them.
-- **Nathan's decisions** go in `MEMORY.md` the turn they are made (coordinator), dated, one line. `MEMORY.md` stays an
+- **The owner's decisions** go in `MEMORY.md` the turn they are made (coordinator), dated, one line. `MEMORY.md` stays an
   index: pointers and decisions only.
 
 ## 13. Launch (not started)
@@ -263,7 +263,7 @@ The coordinator:
    - Fill in the branch names in `ownership.md`.
    - Run a first tour (presence permitting) and file the first `audit` asks: that seeds the backlog.
 2. Starts **Look**, **Screens** and **Data** with their briefs once integration exists.
-3. Turns Nathan's open asks (`MEMORY.md`, 13 Dec 23:25 list, and anything since) into `nathan` ask files after asking
+3. Turns the owner's open asks (`MEMORY.md`, 13 Dec 23:25 list, and anything since) into `nathan` ask files after asking
    each owner for its current state.
 4. Tells the threads that ran on 13 Dec (`yme5e1`, `p2jayo`, `v0lwia`, `6j05uw`, `dwnzs1`, `obgpka`) to stop once
    their work is in integration.

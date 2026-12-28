@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// After 0.32 (Nathan 25 Dec 2026 15:58 on the drawings screens/colour-themes/v2: "The lot looks good"): the settings of Preferences > Outlier
+// After 0.32 (owner 25 Dec 2026 15:58 on the drawings screens/colour-themes/v2: "The lot looks good"): the settings of Preferences > Outlier
 // beside its colours: how attributes are shown, the height of table rows, the page behind the panels, movement, and looks kept together.
 // The pitch and the highlight colour are the theme's (Theme.cs). What is chosen here, and how it is written down; no Unity or FM types.
 internal static class Display
@@ -34,7 +34,7 @@ internal static class Display
         Graphics = new("MatchGraphics", "full", ("full", "Full"), ("lighter", "Lighter"));       // MatchGraphicsRule
     internal static readonly Setting[] All = { Numbers, Rows, Behind, Motion, MenuRate, MatchRate, Graphics };
 
-    // ---- frames a second (Nathan 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
+    // ---- frames a second (owner 25 Dec 2026 18:47: "60, 120, 144, 180 (same for mid match)") ---------------------------------------
     // A match has 90 too (after 0.35: "Mid-highlight seems capped at ~110fps. Big strain on the graphics card"): every second picture of a 180 Hz
     // monitor, and the card managed about 110 on 0.35, so evenly spaced and with less to draw.
     // More than the monitor shows is the monitor's own rate (FrameRule), so the highest is a good first choice for menus on any of them.

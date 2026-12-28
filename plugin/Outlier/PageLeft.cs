@@ -9,7 +9,7 @@ using Panel = SI.Bindable.Panel;
 namespace Outlier;
 
 // After 0.40 (the test page of 26 Dec 2026, "Choose another tab or a filter on a page, go somewhere else and come back. Does the page jump, or lose what you chose, as it
-// opens?": Nathan marked it as a problem): a page FM makes anew under its picture is put back to how it was left, before the picture goes.
+// opens?": The owner marked it as a problem): a page FM makes anew under its picture is put back to how it was left, before the picture goes.
 //  * Which tab was open inside it. FM keeps that in a value of the page's own (selectedTabIndex), and its Back button puts it back only on the few pages that are asked
 //    for with one. On the Data Hub the way back from a page has it already (BackTo).
 //  * How far its lists were scrolled.

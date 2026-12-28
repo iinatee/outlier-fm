@@ -1,6 +1,6 @@
 namespace Outlier;
 
-// At 16:9 the page list is a strip of icons that opens over the page while the mouse is on it (RailFold.cs; Nathan 27 Dec 2026 22:19, "Build
+// At 16:9 the page list is a strip of icons that opens over the page while the mouse is on it (RailFold.cs; the owner 27 Dec 2026 22:19, "Build
 // all as drawn"). When it opens and closes. No game types, so the tests can run it.
 internal sealed class RailFoldRule
 {

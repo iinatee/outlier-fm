@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// After 0.34 (Nathan 25 Dec 2026 20:03: "Opening preferences in a save automatically brings you back to tactics.", 20:06 "Only sometimes?"):
+// After 0.34 (owner 25 Dec 2026 20:03: "Opening preferences in a save automatically brings you back to tactics.", 20:06 "Only sometimes?"):
 // back to the page that was open before Preferences.
 //
 // FM lays its pages (a player, a club, a report ...) over the main screen last visited (Beneath), and Preferences takes such a page's place.
@@ -17,7 +17,7 @@ namespace Outlier;
 // is noted while it is open, by where it stands in FM's own history, and opened again from there as FM's list of recent pages does it. Not when
 // the player went somewhere else from Preferences: what FM's history stands at once it is gone tells. Log: "prefreturn:".
 //
-// After 0.35 (Nathan 25 Dec 2026, check 12: "It still shows the tactic screen lol. Brings you back when you close but it should never bring you to
+// After 0.35 (owner 25 Dec 2026, check 12: "It still shows the tactic screen lol. Brings you back when you close but it should never bring you to
 // tactics in the first place."): FM has Preferences in the layer of those pages (ReportBody), which holds one page at a time, so the page is closed
 // for it. FM's pop-up cards are in a layer above (CardBody) and leave the page alone. While a page lies over the main screen, Preferences is
 // one of those (Lay): the page stays where it is, and there is nothing to bring back. What stands above is for when that can't be done.

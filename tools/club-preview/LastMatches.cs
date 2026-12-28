@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Last Match's opened graphs (LastMatchCard) with the match of the drawing Nathan chose: xG, momentum and the shot areas are FM's, read off his screen;
+// Last Match's opened graphs (LastMatchCard) with the match of the drawing the owner chose: xG, momentum and the shot areas are FM's, read off his screen;
 // the scorers, the players' maps and what came of the shots are made up.
 internal static class LastMatches
 {

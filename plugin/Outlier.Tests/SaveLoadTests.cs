@@ -24,7 +24,7 @@ public class SaveLoadTests
 
     // Log of 0.45.1: match off 40:39.483, a loading screen in the same moment, closed 40:42.103, a save picked 40:50.191
     [Fact]
-    public void Nathans_load_eleven_seconds_after_a_match_clears()
+    public void The_owners_load_eleven_seconds_after_a_match_clears()
     {
         var r = new SaveLoadRule();
         r.Match(); r.Opened(39.483f, false, 39.483f);

@@ -10,7 +10,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Nathan 25 Dec 2026 14:15 on 0.30: "The "unknown" ability bug is back. I've been switching between saves but that's it."
+// The owner 25 Dec 2026 14:15 on 0.30: "The "unknown" ability bug is back. I've been switching between saves but that's it."
 //
 // The stars on a player's marker and in the Tactic Ability column are FM's tactic.PlayerContextTacticAbility. After a save is loaded
 // over a running one FM sometimes has no such figure for anybody, and works a player's out again only when their role or position
@@ -25,7 +25,7 @@ namespace Outlier;
 //
 // The places are named in FM's templates by tactic_ability.py. FM makes what is inside an SIVisible or a switch only when that is first
 // shown, some frames after the marker around it: 0.32 looked for it once, with the marker, and so found nothing on the first visit
-// (Nathan 25 Dec 15:51: "Still no luck on the unknown issue"; on a later visit the parts were there, and all eleven had their stars).
+// (owner 25 Dec 15:51: "Still no luck on the unknown issue"; on a later visit the parts were there, and all eleven had their stars).
 // So a marker is kept from the moment it is met and its parts are looked for until they are there, and the page itself is searched too.
 //
 // While the abilities show, FM is asked for them once at an opening of Tactics, to be noted.
@@ -209,7 +209,7 @@ internal static class TacticStars
 
     private static void Fault(float now) { if (_searchAt < 0f || now - _faultAt > 3f) _searchAt = now; _faultAt = now; }      // the table's cells at once, when it is new
 
-    // FM's word out of sight, where our stars stand and while they are read: "Unknown" isn't to flash up before them (Nathan 25 Dec 18:34,
+    // FM's word out of sight, where our stars stand and while they are read: "Unknown" isn't to flash up before them (owner 25 Dec 18:34,
     // on 0.33: "The stars didn't show initially but soon did - maybe half a second")
     private static void Hold(Spot s, bool on)
     {

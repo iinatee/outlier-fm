@@ -10,9 +10,9 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.10.7, FM's own figures that its style classes can't colour right (Nathan 21 Dec 22:59):
+// 0.10.7, FM's own figures that its style classes can't colour right (owner 21 Dec 22:59):
 //  * ratings ("they should be coloured the same as their percentile ranking when compared to other players in the league"):
-//    FM picks a rating's class from its whole number, so the pill is coloured here, by Ratings. 0.10.13 (Nathan 21 Dec 23:56:
+//    FM picks a rating's class from its whole number, so the pill is coloured here, by Ratings. 0.10.13 (owner 21 Dec 23:56:
 //    "Rating colours gone", "Why is average rating orange"): averages and single matches alike, in a table's rows and its
 //    total row, from the first look (before, grey until the league was read);
 //  * the numbers on a player comparison's Attributes tab ("Attributes should be coloured on player comparison"): FM colours

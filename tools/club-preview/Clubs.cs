@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// Clubs to try the pages with (also in Outlier.Tests): one with everything (Nathan's own, from his screenshots), one with next to
+// Clubs to try the pages with (also in Outlier.Tests): one with everything (the owner's own, from his screenshots), one with next to
 // nothing, and one whose names, sums and lists are longer than any likely.
 internal static class Clubs
 {

@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Nathan 14 Dec 19:30: "Can the graphs in the team and player analytics be replaced with outlier projections.
+// The owner 14 Dec 19:30: "Can the graphs in the team and player analytics be replaced with outlier projections.
 // They're cleaner and easier to interact with."
 // Every FM scatter chart in the Data Hub's analytics tiles (Team Analytics, Player Analytics and the other tabs of
 // the Data Hub switch; not Key Findings, which has its own Outlier screen, and not FM's opened card, which Expand
@@ -16,14 +16,14 @@ namespace Outlier;
 // averages, ours in pink and named, a hover tip on every dot with both values and their percentile among the dots).
 // FM's chart stays in place for layout and data; only its own drawing is hidden (visibility), and the Outlier plot
 // sits inside it at the same size. Rebuilt whenever FM gives the chart new data. Logged as "projection:".
-// 0.7.61 (Nathan 20:59 on the pizzas: "Better but cluttered. Don't show the attribute number outside the graph."):
+// 0.7.61 (owner 20:59 on the pizzas: "Better but cluttered. Don't show the attribute number outside the graph."):
 // FM's own pizza labels set their own visibility, so hiding the chart left them showing on top of Outlier's. Every
 // FM child of an Outlier-drawn chart is now taken out of the layout (display none; given back if Outlier stops
 // drawing it), re-done the moment FM rebuilds its labels. Outlier's labels are the measure names only (values stay
 // in the hover tip), 12 px like Key Findings' pizza, and the pizza takes the largest radius at which every name sits
 // inside the chart (4 px in at the sides, 6 at top and bottom), its anchor gap from the ring kept, clear of the
 // others (PizzaLabels.FitR); a two-word name at the side goes on two lines where that gives the pizza more room.
-// 0.7.63 (Nathan 23:05: "The team and player graphs still display the old fm graphs to begin with, then load the
+// 0.7.63 (owner 23:05: "The team and player graphs still display the old fm graphs to begin with, then load the
 // outlier ones. it's a weird flash"). FM's chart used to stay visible from its first frame until Outlier's plot was
 // built (one chart a frame, after layout: up to ~8 frames on Team Analytics). Now FM's drawing is hidden from the
 // first moment Outlier hears of the chart (FM binding it to its tile, giving it data, making its labels, or at the
@@ -44,7 +44,7 @@ internal static class Projection
         public VisualElement Chart; public FMScatterChart Scatter; public FMSpiderChart Spider; public VisualElement Plot;
         public float CheckAt; public bool Dirty = true; public float Since; public string Sig;
         public List<object> Keep = new(); public readonly List<VisualElement> Hidden = new();
-        // 0.7.63 (Nathan 23:05 "a weird flash"): FM's drawing hidden from the first moment Outlier knows the chart
+        // 0.7.63 (owner 23:05 "a weird flash"): FM's drawing hidden from the first moment Outlier knows the chart
         public bool Early, Caught, Repainted, Faded, Counted, GivenBack; public sbyte Elig = -1; public float FirstSeen, EarlyAt, Off = -1f, ParkAt; public string Via = "";
         // FM's own inline visibility on the chart before Outlier first hid it, put back when Outlier lets go
         public bool VisSaved; public StyleKeyword VisKw = StyleKeyword.Null; public Visibility VisVal;
@@ -90,7 +90,7 @@ internal static class Projection
             Out.Line("projection: FM's analytics graphs hidden from their first frame until Outlier's is drawn, then Outlier's fades in over 0.15 s");
         }
         catch (Exception e) { Out.Line("projection: could not watch FM's scatter binding/drawing (hidden at its data instead): " + e.Message); }
-        // 0.10.13 (Nathan, 21 Dec 23:56: "dots disappear after a second or so"): FM makes a graph's dots after it has set the
+        // 0.10.13 (owner, 21 Dec 23:56: "dots disappear after a second or so"): FM makes a graph's dots after it has set the
         // graph's data, each showing itself whatever its graph does. On a page shown a second time they lay over Outlier's
         // graph until its look once a second. Each is now taken out as it is made.
         try
@@ -181,7 +181,7 @@ internal static class Projection
         catch { return true; }
     }
 
-    // 0.7.59 (Nathan 19:56 "Make the pizza's outlier's own too"): FM's spider charts in the same tiles, from
+    // 0.7.59 (owner 19:56 "Make the pizza's outlier's own too"): FM's spider charts in the same tiles, from
     // Charts' labels hook (FM created or refilled the labels = new data).
     public static void Spider(FMSpiderChart ch)
     {
@@ -373,7 +373,7 @@ internal static class Projection
     }
 
     // 0.17: tiles have another size (TileRows)
-    // 0.23.1 (Nathan 24 Dec 2026, 18:44: "Pizza charts are sometimes buggy when filling out the screen", half a pizza with four graphs): the
+    // 0.23.1 (owner 24 Dec 2026, 18:44: "Pizza charts are sometimes buggy when filling out the screen", half a pizza with four graphs): the
     // tiles have their new sizes now, the charts in them only once this frame is laid out. One look in this very frame found nothing changed,
     // and the next came a second later. So a pizza takes the size its tile's change will give it at once, as it is drawn, and is compared in
     // each of the next frames and drawn anew.
@@ -697,7 +697,7 @@ internal static class Projection
     }
 
     // FM's own labels (and the rest of FM's chart children) set their own visibility, so the chart's visibility
-    // did not hide them (Nathan 20:59 "cluttered"): each one is taken out of the layout while Outlier draws the chart.
+    // did not hide them (owner 20:59 "cluttered"): each one is taken out of the layout while Outlier draws the chart.
     private static int HideFm(P p)
     {
         int n = 0;

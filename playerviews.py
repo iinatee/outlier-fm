@@ -1,6 +1,6 @@
 """The Player Database's views: fourteen of Outlier's own in place of FM's sixteen, and the columns FM doesn't have.
 
-Nathan, 23 Dec 2026 19:49: "just watch the position rows. Implement a range of new custom views instead of the existing FM views to
+The owner, 23 Dec 2026 19:49: "just watch the position rows. Implement a range of new custom views instead of the existing FM views to
 better display relevant data for each - add our own columns if ones we want aren't available"; 19:57 he chose "Build all as drawn".
 
 What is made here:
@@ -16,7 +16,7 @@ What is made here:
 The plugin (OwnColumns.cs, OwnRule.cs) writes what FM has no words or no sum for: the names of the views, the headings, and the
 sums, out of FM's own figures, which each cell holds unseen. FM's words nearest to a name stand until then.
 
-Widths are in units, for Nathan's table (2,008 with the tick column's 44, at 21:9). A narrower table leaves the columns in `drop`
+Widths are in units, for the owner's table (2,008 with the tick column's 44, at 21:9). A narrower table leaves the columns in `drop`
 out, the first named first (fmtable.py).
 
 `python playerviews.py` writes plugin/Outlier/data/views.txt, the names and headings the plugin reads; tests/test_playerviews.py
@@ -80,7 +80,7 @@ COLUMNS.update({f'olr-area-{k}': (h, fm, '', 0, 'area', {'player': ('binding', P
 
 # ---------------------------------------------------------------- the views
 CS = 'chalkboard-stats-'
-TICK, WIDE = 44, 2008                # FM's tick column; Nathan's table with it
+TICK, WIDE = 44, 2008                # FM's tick column; the owner's table with it
 
 
 def a(*names, w=44):
@@ -122,7 +122,7 @@ CROSSES, DRIBBLES, SHOTS = per90('crosses-attempted', 74, 'Crosses /90'), per90(
 HEADERS = ratio('headers-won-ratio', 68, 'Header %')
 
 
-# How a column stands (Nathan 24 Dec, on 0.20: "Column alignment tidying (where appropriate) and formatting would be nice"). One rule in
+# How a column stands (owner 24 Dec, on 0.20: "Column alignment tidying (where appropriate) and formatting would be nice"). One rule in
 # every view: figures stand in the middle under a heading in the middle and keep their width; words, stars and money start at the left
 # under a heading at the left; the value's tag is as wide as its column. Room that is left goes to the words, by weight, where long
 # names, positions and roles were cut off; it used to be shared out over all columns, which made wide gaps between figures.
@@ -341,7 +341,7 @@ class Cell:
 
     def if_stars(self, ctx, path):
         """the same for a range of stars, asked as FM's own star cell asks it (its first side draws the stars): the plain switch never saw
-        one, so Room to grow was a dash for players whose stars stood beside it (Nathan's test save, 24 Dec)"""
+        one, so Room to grow was a dash for players whose stars stood beside it (the owner's test save, 24 Dec)"""
         t = Tree(ctx.other(GLOBAL)[STARS]); at = [r for r in t.refs if _kind(t, r) == 'BindableSwitchElement']
         if len(at) != 1: raise Unexpected(f'{STARS}: {len(at)} switches')
         rid = _bare(self.t, t, at[0], self.host, self.b._id(), []); f = _fn(_data(self.t, rid)['Binding']); a = bytes(f['m_argumentBytes'])
@@ -401,7 +401,7 @@ LINE_GAPS = ((-2, -2.1), (-2.1, 0))
 
 @patch(GAMEWORLD, 'Player tables: the position and the role under it clear of the row\'s edges')
 def position_and_role(ctx):
-    """two lines in FM's 30-unit row (Nathan's picture of 23 Dec): 3.7 units of room over the position, none under the role, whose
+    """two lines in FM's 30-unit row (the owner's picture of 23 Dec): 3.7 units of room over the position, none under the role, whose
     g and y stood on the next row. The two lines come a unit closer and go up, so that there is about the same room over and under
     them. The letters keep their size."""
     t = _open(ctx, LINES); frame = t.named('frame')

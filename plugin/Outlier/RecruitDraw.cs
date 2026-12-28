@@ -52,7 +52,7 @@ internal static class RecruitDraw
     internal static float Head2(Bx p, float x, float y, string s)
     {
         s = s.ToUpperInvariant();
-        float w = Wide(s, 16, true) * 0.86f + 6;                 // FM's condensed face at this size: 0.74 to 0.81 of the other in the game (Nathan's pictures, 23 Dec: at 0.76, "What to Sort O…")
+        float w = Wide(s, 16, true) * 0.86f + 6;                 // FM's condensed face at this size: 0.74 to 0.81 of the other in the game (the owner's pictures, 23 Dec: at 0.76, "What to Sort O…")
         p.Add(new Bx { X = x, Y = y, W = w, H = 23, Text = s, Size = Olr.HeadSize, Ink = Head, Bold = true, Narrow = true });
         return w;
     }

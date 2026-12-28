@@ -8,13 +8,13 @@ internal readonly record struct CameraSeen(string Name, bool Main, bool Flat, in
     public override string ToString() => $"{Name} {W} x {H}{(Main ? " main" : "")}{(Flat ? " flat" : "")}{(Into ? " into a picture" : "")}";
 }
 
-// A ground of our own behind the match page, from the kick-off until the match's first highlight, when FM's own picture of it takes the place (MatchGround.cs). Nathan
+// A ground of our own behind the match page, from the kick-off until the match's first highlight, when FM's own picture of it takes the place (MatchGround.cs). The owner
 // 24 Dec 2026 20:09: "The stadium background should appear before the first highlight is shown - not all games begin with a highlight."
 // Drawn from numbers, seen from where FM's main camera stands: a stand full of people, a good part of them in the home club's two colours, boards, and the grass with
 // its lines in the right places (metres, the middle of the pitch at 0,0). Soft like FM's small still. Plain numbers only: no Unity types.
 internal static class MatchGroundPlan
 {
-    // Where the ground is looked at from, the same in every match (Nathan 25 Dec 2026, of 0.35: "could be sharper and from a fixed position each time"): over the front row at
+    // Where the ground is looked at from, the same in every match (owner 25 Dec 2026, of 0.35: "could be sharper and from a fixed position each time"): over the front row at
     // the halfway line, looking across to the other stand. mid, size: the field as FM's stadium gives it, lying flat, a unit a metre; from: FM's camera at the moment, which says
     // which of the two long sides has its places for cameras. null: that isn't a field, and FM's own view is taken
     internal readonly record struct Sight(float X, float Y, float Z, float ToX, float ToY, float ToZ, float Lens);

@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// For the build after 0.11 (Nathan 23 Dec 03:22, on 0.11: "Opposition report could be cleaner"; 03:44 "Build it as drawn": Fm Skin/
+// For the build after 0.11 (owner 23 Dec 03:22, on 0.11: "Opposition report could be cleaner"; 03:44 "Build it as drawn": Fm Skin/
 // screens/opposition/v5-report-cleaner.png): a team report's Overview as one page of Outlier's, the club overview's look. ReportPlan says
 // what goes where, ClubView draws it; here is what FM is asked and when, and FM's page behind it.
 //

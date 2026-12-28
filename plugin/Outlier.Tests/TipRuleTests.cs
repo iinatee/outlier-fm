@@ -104,7 +104,7 @@ public class TipRuleTests
         Assert.True(box.L >= Edge && box.R <= W - Edge && box.T >= Edge && box.B <= H - Edge);
     }
 
-    // Nathan 27 Dec 2026, of the opened team graph: "The hover still looks cut off". His picture's tip, and where it stands now
+    // The owner 27 Dec 2026, of the opened team graph: "The hover still looks cut off". His picture's tip, and where it stands now
     static readonly List<(string, string)> Figures = new() { ("Roda JC Kerkrade", "3.0"), ("Median", "1.2"), ("Mean", "1.3"), ("25% and 75%", "1.0 and 1.5"), ("League best", "3.0"), ("League worst", "0.59"), ("League rank", "1st of 18"), ("Score", "100 / 100") };
 
     [Fact]

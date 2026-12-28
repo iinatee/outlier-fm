@@ -5,10 +5,10 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The news after a match, FM's "Breaking News" (Nathan 24 Dec 2026 21:13, on 0.24.0: "Redesign this."; 21:17 "Build it as drawn": Fm Skin/screens/breaking-news/v1).
+// The news after a match, FM's "Breaking News" (owner 24 Dec 2026 21:13, on 0.24.0: "Redesign this."; 21:17 "Build it as drawn": Fm Skin/screens/breaking-news/v1).
 // On the match pages' grid and with their panels: the match and its story, the other stories, the day's other matches with everybody who scored, the table with
 // what each team did today, where that leaves yours, and the next match. After a cup tie FM has the players' statistics where the table is: so has ours.
-// The headings say what a panel holds (Nathan 21:18: "Just tell me what it is"). PressPage asks FM and presses its buttons. No Unity or FM types here
+// The headings say what a panel holds (owner 21:18: "Just tell me what it is"). PressPage asks FM and presses its buttons. No Unity or FM types here
 // (tests: PressTests.cs; pictures: tools/club-preview/Presses.cs, "press-").
 
 internal sealed class PressStory

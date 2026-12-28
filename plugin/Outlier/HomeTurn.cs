@@ -9,7 +9,7 @@ using Panel = SI.Bindable.Panel;
 
 namespace Outlier;
 
-// After 0.37.0 (Nathan 26 Dec 2026, on 0.37: "The transition between home and messages needs to be completely fluid. It's too common of a jump to
+// After 0.37.0 (owner 26 Dec 2026, on 0.37: "The transition between home and messages needs to be completely fluid. It's too common of a jump to
 // not be."): from Messages, or any other page lying over it, back to Home.
 //
 // Cause, from his log and FM's code: Home stays open under Messages (Beneath), but the row in the list asks FM to open it, and FM then makes it
@@ -19,11 +19,11 @@ namespace Outlier;
 //    page: FM closes that page, notes the visit in its history as always and tells the bar and the list, but makes nothing.
 //  * A page FM closes over Home stays until Home is there whole, then fades away over it (HomeTurnRule). FM takes a page off the screen with
 //    Panel.Hide, asked again every frame until it has: it is told later. Everything else of the closing is FM's own.
-// After 0.39.1 (Nathan 26 Dec 2026, on 0.39.1: "Messages to home is great, almost instant", and "Have every screen react how Messages>Home feels."): the same for
+// After 0.39.1 (owner 26 Dec 2026, on 0.39.1: "Messages to home is great, almost instant", and "Have every screen react how Messages>Home feels."): the same for
 // Tactics, Training and Recruitment, which stay open under other pages as Home does. In his log FM made Tactics anew three times out of four while it stood under the
 // Data Hub or Squad, 0.37 to 0.55 s each. Only for their own rows in the list: a link may open one to show something of its own. And whichever main screen a page is
 // closed over (Back), the page fades away over it, where it went in one frame.
-// After 0.41.0 (Nathan 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): the page doesn't fade away any more. It is gone in the frame in which
+// After 0.41.0 (owner 27 Dec 2026, on 0.41: "Remnants of the prior screen flash when transitioning."): the page doesn't fade away any more. It is gone in the frame in which
 // the main screen is whole.
 // Not in a match, not for Preferences (PrefReturn), not for the screens around a match. Whatever fails, FM goes on as without this.
 // [Views] HomeStays. Log: "hometurn:".

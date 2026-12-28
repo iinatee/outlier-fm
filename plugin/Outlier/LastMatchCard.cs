@@ -5,7 +5,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// Last Match's graphs when opened, as Nathan chose them ("Build it as drawn", 24 Dec 2026 18:54, Fm Skin/datahub/last-match-opened): one pop-up in three
+// Last Match's graphs when opened, as the owner chose them ("Build it as drawn", 24 Dec 2026 18:54, Fm Skin/datahub/last-match-opened): one pop-up in three
 // kinds. "heat": where a whole team or one of its players was, in FM's three phases. "story": xG added up and who was on top on one clock, the goals through
 // both. "shots": where either side shot from and what came of it. The match itself is named in the pop-up's own bar (LastMatchOpen.cs, which asks FM and puts
 // this on the screen). No Unity or FM types (tests: LastMatchCardTests.cs; pictures: tools/club-preview/LastMatches.cs, pages "opened-").

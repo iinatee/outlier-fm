@@ -25,7 +25,7 @@ separate 16:9 build is being prepared ([docs/release-16x9.md](docs/release-16x9.
 | `docs/CHANGES.md` | Every change the skin makes, by screen and file |
 | `docs/verification.md` | What has been checked in-game and on FM's files, with hashes of the untouched files |
 
-The patching machinery comes from Nathan's own [ctrl27-ultrawide](https://github.com/iinatee/ctrl27-ultrawide) (MIT).
+The patching machinery comes from the owner's own [ctrl27-ultrawide](https://github.com/iinatee/ctrl27-ultrawide) (MIT).
 
 ## Install
 

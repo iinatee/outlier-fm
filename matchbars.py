@@ -1,11 +1,11 @@
-"""The bars of a match (Nathan, 23 Dec 2026, on twelve match day pictures: "These menus aren't outlier throughout & could each
+"""The bars of a match (owner, 23 Dec 2026, on twelve match day pictures: "These menus aren't outlier throughout & could each
 use an overhaul"; 19:10 "Build all as drawn": Fm Skin/screens/matchday-overhaul/v1, drawing 7).
 
 * The squad bar: one bar for the eleven and the bench, each with the player's face, rating, position in its colour, name and one
   fitness bar. A mood shows only when there is one; goals and assists sit on the picture, cards beside the position.
 
 SIZES are the menus' units (2257 x 945 on his 21:9 screen, about 1680 at 16:9). By itself FM draws a match smaller, on 3237 x 1355
-units; the plugin keeps it at the menus' size (MatchMode.cs; Nathan, 24 Dec 2026: "The scale of the UI should be the same as the out
+units; the plugin keeps it at the menus' size (MatchMode.cs; the owner, 24 Dec 2026: "The scale of the UI should be the same as the out
 of match menus").
 
 Every value shown is FM's own, bound by FM; elements that act (the drop-down over a player, the button that folds the bar) are
@@ -281,7 +281,7 @@ def _segments(t, ink, size=15.0, icon=17.0, wide=12.0):
 
 @patch(MATCH, 'Match > Menu bar: Tactics, Mentality, Shouts and Tweaks in one bar')
 def menu_bar(ctx):
-    """in words alone. Instructions went (Nathan, 26 Dec 2026, of 0.37: "there's too much going on here and duplicated responsibilities. Take out instructions (it's
+    """in words alone. Instructions went (owner, 26 Dec 2026, of 0.37: "there's too much going on here and duplicated responsibilities. Take out instructions (it's
     already available just below). It should contain Tactics, Mentality, Shouts (reworked) and Tweaks (reworked)"): it is the panel under the pitch on the Tactics page"""
     t = _open(ctx, 'MatchUITacticalOptions'); ink = Inline(ctx, t); bar = _only(t.named('Left-part'), 'bar')
     parts = _segments(t, ink, wide={'21:9': 12.0, '16:9': 6.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
@@ -299,7 +299,7 @@ def menu_bar(ctx):
             # beside the number of tweaks at work FM shows one of two children, the picture while there are none: it stays, empty (cut, FM asks for a child that isn't there)
             elif _kind(t, _parent(t, r)) == 'BindableSwitchElement': _swap(t, r, [c], []); ink.put(r, width=0.0, height=0.0, min_width=0.0, max_width=0.0, **_gap(0, 0)); ink.put(_parent(t, r), margin_right=0.0)
             else: _cut(t, r)
-    # the mentality by itself, without the word before it (Nathan, 26 Dec 2026, of 0.39: "Doesn't need the "mentality" text")
+    # the mentality by itself, without the word before it (owner, 26 Dec 2026, of 0.39: "Doesn't need the "mentality" text")
     how = _only((r for r in t.refs if _kind(t, r) == 'SIDropdown'), 'mentality'); ink.put(how, flex_direction='row', align_items='center')
     n = _only(t.named('tweaks-count'), 'tweaks at work'); ink.put(n, width=18.0, height=18.0, font_size=12.0, margin_right=4.0, **_round(9.0))
     for c in ('tactical-tweaks-badge', 'pending-tweaks-badge'):
@@ -375,7 +375,7 @@ def header(ctx):
 
 def _band(ctx, t, b, ink, host):
     """how far down the groups on top reach, for the pages under them (plugin: MatchLift.cs). To 0.22 a dark band stood here from side to side, with a line
-    in both clubs' colours under it (Nathan, 24 Dec 2026 15:42: "I don't like the strip at the top. It boxes it off horribly like you aren't actually at
+    in both clubs' colours under it (owner, 24 Dec 2026 15:42: "I don't like the strip at the top. It boxes it off horribly like you aren't actually at
     the match"): nothing is drawn any more, the groups stand on the match in frames of their own"""
     for path in BANDED:
         band = b.box(_while(ctx, t, b, ink, host, path, at=0, name='OlrBandOf'), name='OlrBand'); ink.put(band, height=TOP); _set(t, band, pickingMode=1)
@@ -407,10 +407,10 @@ def commentary(ctx):
     t = _open(ctx, 'MatchCommentaryBar'); b = Build(ctx, t); b.uid = UID + 800; ink = Inline(ctx, t)
     bar = _only(t.named('CommentaryBar'), 'bar'); setter = _parent(t, bar); text = t.children(bar)[0]; seen = _parent(t, setter)
     if _kind(t, setter) != 'SIStyleSetter' or _kind(t, text) != 'SIText': raise Unexpected('bar put together differently')
-    # The whole bar in the colour of the club it is about and the words in that club's second one, as FM has them, both given by its function (Nathan 26 Dec 2026, of 0.38:
+    # The whole bar in the colour of the club it is about and the words in that club's second one, as FM has them, both given by its function (owner 26 Dec 2026, of 0.38:
     # "Commentary team colours should be more prevalent"; to 0.38 only a thin edge at the left had it). One plain colour, never stripes
     frame = b.box(seen, 'row-direction-normal', name='OlrCommentary'); _frame(ink, frame, 35.0, 17.5, align_self='center', width=SAID)
-    # an oval (Nathan, of 0.40, which had a rectangle: "Preferred the oval."). The frame has no ground and no edge of its own: to 0.39 that was dark behind FM's round ends ("Needs to look sharper")
+    # an oval (owner, of 0.40, which had a rectangle: "Preferred the oval."). The frame has no ground and no edge of its own: to 0.39 that was dark behind FM's round ends ("Needs to look sharper")
     ink.put(frame, background_color=CLEAR, **_edge(0.0))
     _move(t, setter, frame); ink.put(setter, flex_grow=1, flex_shrink=1, flex_basis=0.0, min_width=0.0, height=None, align_self='stretch')
     ink.put(bar, flex_grow=1, align_items='stretch', justify_content='center', **_gap(), **_pad(0, 20), **_round(17.5))

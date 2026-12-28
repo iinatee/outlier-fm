@@ -7,7 +7,7 @@ namespace Outlier;
 // After 0.39.1: how the picture of a page comes, stays and goes while FM makes the page itself (PagePicture), and when one is taken. Free of Unity and FM
 // types, so Outlier.Tests checks it.
 //
-// After 0.41.0 (Nathan 27 Dec 2026: "Remnants of the prior screen flash when transitioning."): it covers the page that is left, all of it, in the frame it comes; up to 0.41
+// After 0.41.0 (owner 27 Dec 2026: "Remnants of the prior screen flash when transitioning."): it covers the page that is left, all of it, in the frame it comes; up to 0.41
 // it came in over that page, so that both were seen, and over the bar along the top, which kept the old name and tabs. It stays until the page itself has been whole for a
 // moment, and then fades away over it: what differs between the two passes over and doesn't jump.
 //
@@ -15,7 +15,7 @@ namespace Outlier;
 // another page is asked for. It stands still, whatever FM takes off and puts on beneath, and goes in one frame once the next page has been drawn whole under it: FM's work
 // on what it has just filled is over then.
 //
-// After 0.42.0 (Nathan 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): neither is ever less bright than the page
+// After 0.42.0 (owner 27 Dec 2026, on 0.42: "Screens appear slightly darker when loading", "I don't think pages need to dim."): neither is ever less bright than the page
 // is. In 0.42 a page that came began at 45 % of itself, and one that was left sank to that.
 internal sealed class PagePictureRule
 {

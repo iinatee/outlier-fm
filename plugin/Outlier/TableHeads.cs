@@ -8,7 +8,7 @@ namespace Outlier;
 
 // Match day, Key Statistics table beside each formation pitch (table view
 // PlayerAdaptiveFormationStatsKeyStatisticsTable: in match, half time, full time).
-// Nathan 13 Dec 18:40: "Column names and alignment in the full time team table".
+// The owner 13 Dec 18:40: "Column names and alignment in the full time team table".
 // FM builds this header row in code, so the skin can't reach the titles. The plugin:
 //  - renames the cryptic titles (Pkd -> Pos, Pas % -> Passes, Key Ps -> Key Passes, OP-KP -> Open-Play KP);
 //  - aligns each header title like its column's cells (measured from the first rows: left, centre or right,

@@ -66,7 +66,7 @@ def _height(sheet, selector):
 
 def test_a_row_with_a_second_line_has_room_for_it():
     """a row of the terms grows with its text, which keeps its distance to the lines above and below ("text is almost cut off",
-    Nathan 23 Dec 2026 04:45); beside FM's own fixed height of 38 on the transfer page too"""
+    the owner 23 Dec 2026 04:45); beside FM's own fixed height of 38 on the transfer page too"""
     sheet = _sheet()
     assert re.search(r'^\.olr-neg-on \.olr-nf-row\.olr-nf-row \{ height: auto; min-height: \d+px;', sheet, re.M)
     assert re.search(r'^\.olr-neg-on #frames-contract-terms \{ height: auto;', sheet, re.M)

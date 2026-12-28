@@ -1,4 +1,4 @@
-"""No hand over words that can't be clicked. Nathan, 22 Dec 2026, on the player pop-up: "unclickable headers shouldn't show the mouse
+"""No hand over words that can't be clicked. The owner, 22 Dec 2026, on the player pop-up: "unclickable headers shouldn't show the mouse
 hover if you can't click them though".
 
 FM's hand cursor over a text comes from the class sitext-hover-cursor, which its templates put on thousands of texts whether or not

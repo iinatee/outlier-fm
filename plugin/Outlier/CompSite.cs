@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// For the build after 0.13 (Nathan 23 Dec 12:50: "Both league and cup competitions need an outlier overhaul, too."; 12:57 "Build all as
+// For the build after 0.13 (owner 23 Dec 12:50: "Both league and cup competitions need an outlier overhaul, too."; 12:57 "Build all as
 // drawn": Fm Skin/screens/competitions/v1): a competition's own Overview as one page of Outlier's, any league's or cup's. CompSitePlan says
 // what goes where, ClubView draws it, ClubStage puts it in FM's page's place (the same site page as a club's). Here: what is asked of FM, and
 // when.

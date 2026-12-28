@@ -3,7 +3,7 @@ using System.Linq;
 using Outlier;
 using Xunit;
 
-// The badges under Coach Report, written out (Nathan 25 Dec 2026 16:05)
+// The badges under Coach Report, written out (owner 25 Dec 2026 16:05)
 [Collection("the scale")]
 public class FlagRuleTests
 {
@@ -80,7 +80,7 @@ public class FlagRuleTests
         Assert.Matches(@" and \d+ more$|^10 clubs$", rows[0].Text);
     }
 
-    // Nathan 25 Dec 2026 on 0.34, with a picture: "The icons shouldn't touch", and Injured without a word beside it while the free line went to
+    // The owner 25 Dec 2026 on 0.34, with a picture: "The icons shouldn't touch", and Injured without a word beside it while the free line went to
     // "Is taking a language course" under Language Course
     [Fact]
     public void His_injured_player_says_what_and_the_badges_stand_apart()
@@ -108,7 +108,7 @@ public class FlagRuleTests
     [InlineData("Injured", "", false)]
     public void What_only_says_the_title_again(string title, string reason, bool again) => Assert.Equal(again, FlagRule.Again(title, FlagRule.Parts(title, reason).Lead));
 
-    // Nathan 25 Dec 2026 on 0.35, five badges side by side: "I can't hover over any other options - I'm hovering over Wnt here", under the first one's hint:
+    // The owner 25 Dec 2026 on 0.35, five badges side by side: "I can't hover over any other options - I'm hovering over Wnt here", under the first one's hint:
     // the first row was as wide as the card and lay over the others
     [Fact]
     public void The_badge_under_the_mouse_is_the_one_that_is_meant()

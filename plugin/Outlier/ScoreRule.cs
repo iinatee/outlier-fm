@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// The data score (Nathan 23 Dec 04:45 to 04:54: goalkeepers "disproportionately high", no outfield player above 70, "It likely
+// The data score (owner 23 Dec 04:45 to 04:54: goalkeepers "disproportionately high", no outfield player above 70, "It likely
 // needs to be much more comprehensive"; "Build it as drawn", Fm Skin/screens/data-score/v1). No Unity or FM types, so
 // Outlier.Tests checks it.
 //

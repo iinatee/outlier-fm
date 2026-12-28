@@ -5,12 +5,12 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.13: the wheel scrolls a page of tiles in the gaps between its tiles too (Nathan 23 Dec 04:45, on the player's profile: "It's in
+// 0.13: the wheel scrolls a page of tiles in the gaps between its tiles too (owner 23 Dec 04:45, on the player's profile: "It's in
 // between the tiles that doesn't scroll, not on them"). FM lets the mouse through every part of the page's scroll view and through
 // the element that holds the tiles (a layout dump of the profile has "pick ignore" on all five), so in a gap the mouse is on the
 // grid, which stands around the scroll view, and the wheel never comes to it. Here the scroll view's window takes the mouse. The
 // grid still gets everything else, one step later, and FM's own code does the scrolling. (0.12 kept the wheel from the lists in the
-// tiles instead: the wrong cause; it never once acted in Nathan's session.)
+// tiles instead: the wrong cause; it never once acted in the owner's session.)
 internal static class PageWheel
 {
     private static bool _on;

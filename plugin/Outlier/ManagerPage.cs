@@ -11,7 +11,7 @@ using static Outlier.ManagerPlan;
 
 namespace Outlier;
 
-// A manager's profile, your own and every other manager's (Nathan 22 Dec 2026 19:01: "Just completely overhaul the screen to
+// A manager's profile, your own and every other manager's (owner 22 Dec 2026 19:01: "Just completely overhaul the screen to
 // display everything about a manager that I could want to know"; 19:08: "There's so much empty space in the club-coloured
 // header. I want that used."; 19:11: "Rearrange the existing information - box it off maybe - and then use the additional
 // space to expand on there."). He approved the drawing v3 at 19:13.

@@ -149,7 +149,7 @@ def test_the_bars_stand_in_the_band():
 
 def test_the_ways_a_man_runs_are_placed_from_the_edges_of_his_marker():
     """FM puts the two arrows 4 from the left and right of what they are in. 0.21 put each in an element with no size of its own, and
-    they came out over and behind the player's face (Nathan, 24 Dec: "Bug with the direction indicators on squad tactics")"""
+    they came out over and behind the player's face (owner, 24 Dec: "Bug with the direction indicators on squad tactics")"""
     assert mt.WHOLE == dict(position='absolute', left=0.0, right=0.0, top=0.0, bottom=0.0)
     assert re.search(r"for way in \('IPRoleRemapper', 'OOPRoleRemapper'\): instead\(.*\*\*WHOLE\)", read('matchtactics.py'))
     # 16 wide each: clear of the face, and of the pencil that stands 6 out of it on the right

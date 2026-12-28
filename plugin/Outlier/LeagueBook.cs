@@ -206,7 +206,7 @@ internal static class LeagueBook
     {
         var l = _next.Where(e => e.Name != "").ToList();
         int nameless = _next.Count - l.Count;
-        // FM names divisions nobody plays in (Nathan's 0.11 session: Northeast (PPP) Division, no teams): left out, once it has
+        // FM names divisions nobody plays in (the owner's 0.11 session: Northeast (PPP) Division, no teams): left out, once it has
         // given the teams of most
         int teams = l.Count(e => ((Source)e.Tag).Teams > 0), bare = l.Count - teams;
         if (teams * 2 > l.Count) l.RemoveAll(e => ((Source)e.Tag).Teams == 0); else bare = 0;

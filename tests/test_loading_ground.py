@@ -1,4 +1,4 @@
-"""A loading screen has to cover what FM showed before it: FM doesn't wipe the screen first (0.34, Nathan 25 Dec 2026: the
+"""A loading screen has to cover what FM showed before it: FM doesn't wipe the screen first (0.34, the owner 25 Dec 2026: the
 last save's page stood round the loading screen). FM writes a see-through background into the template of LoadingScreen, and
 what is written there beats every class."""
 import copy, os, re, sys, types

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// Tactics in a match: Team Shape and Team Instructions stay as they are when the other is opened (Nathan 24 Dec 2026 15:00 on 0.22: "The switch between team shape and
+// Tactics in a match: Team Shape and Team Instructions stay as they are when the other is opened (owner 24 Dec 2026 15:00 on 0.22: "The switch between team shape and
 // instructions is really not clean", "In game menus are buggy and stutter when loading between them"; 172 to 206 ms in one frame at every return to Team Shape).
 //  * FM's tabs (TabGroup) let go of everything in a tab as it is left, and ask and make it all again on return. FM has a switch of its own against that,
 //    KeepVisitedTabsBound, which it uses nowhere on this page: it is on for as long as our page stands on FM's. When FM closes the page it lets go of every tab that

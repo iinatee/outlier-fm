@@ -132,7 +132,7 @@ def test_a_grown_choice_covers_no_words_beside_it():
 
 
 def test_only_the_continue_box_is_the_button():
-    """FM's button is as large as the box drawn in it, so the club, the date and the form above it take no click (Nathan on 0.34)"""
+    """FM's button is as large as the box drawn in it, so the club, the date and the form above it take no click (owner on 0.34)"""
     import os, re
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     css = open(os.path.join(root, 'skin/outlier/styles/startmenus.uss'), encoding='utf-8').read()

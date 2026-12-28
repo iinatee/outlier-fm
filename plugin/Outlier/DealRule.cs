@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Outlier;
 
-// "Is It Worth It?" on the transfer and contract pages and "Can You Keep These Promises?" on the promises page (Nathan 22 Dec
+// "Is It Worth It?" on the transfer and contract pages and "Can You Keep These Promises?" on the promises page (owner 22 Dec
 // 2026 18:51: "more analysis and a better idea about whether the transfer offer is worth it. Similar with contracts"; drawings
 // v6, which he picked at 19:04). The judgements without the game: each line is a fact, the word for it, and where the player
 // stands among the club's own; the lines together give the verdict. DealView.cs draws them.
@@ -31,7 +31,7 @@ internal static class DealRule
 
     // FM's star rating, the least and the most it takes a player to be worth (its MinValue and MaxValue). 11 to 20 are half stars
     // beside the first team, in gold; 1 to 10 half stars beside the youth team, in silver (FMStarRatingTemp.TryDisplayWidget takes
-    // m_nonYouthConfig over 10. Until 0.15 it was read the wrong way round: a squad of silver stars, no Ability line; Nathan
+    // m_nonYouthConfig over 10. Until 0.15 it was read the wrong way round: a squad of silver stars, no Ability line; the owner
     // 23 Dec 2026 16:05). The default is an unknown one.
     public readonly struct Stars
     {
@@ -139,7 +139,7 @@ internal static class DealRule
     // mine and ours: data scores or star ratings, the more the better. steps: from where on the figure itself is weak, fair, good
     // and very good. It counts first, and the place among ours the more the more of them there are, up to half: second of two is
     // no poor player (a score of 88 was, in 0.13). But a figure that is very weak itself is never more than Poor, whoever else plays
-    // there: a data score of 12, in red, was Fair beside three as low (0.14, Nathan's session of 23 Dec 2026).
+    // there: a data score of 12, in red, was Fair beside three as low (0.14, the owner's session of 23 Dec 2026).
     // The scores' steps are where their colours turn (Scale.PctFrom): red under 30, yellow from 60, green from 75.
     private static readonly double[] Scores = { 30, 40, 60, 75 }, StarSteps = { 1.5, 2.5, 3, 4 };
     private static Line Among(string label, double mine, IReadOnlyList<double> ours, double from, double to, double[] steps, bool selling)

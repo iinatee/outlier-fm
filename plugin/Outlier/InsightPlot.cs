@@ -501,7 +501,7 @@ internal static class InsightPlot
             if (force && _chipBox != null)
             {
                 var c = ChipColour(p);
-                // 0.9.5: words in their band's colour, no box round them (Nathan 21 Dec 21:09: less "tile-y")
+                // 0.9.5: words in their band's colour, no box round them (owner 21 Dec 21:09: less "tile-y")
                 _chipBox.style.backgroundColor = Color.clear;
                 _chip.style.color = c;
             }

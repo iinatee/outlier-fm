@@ -4,7 +4,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// The pizza on a player's instructions fills its card (Nathan 23 Dec 16:02): 296 wide with 12 of the card's margin at either side, what the list leaves high
+// The pizza on a player's instructions fills its card (owner 23 Dec 16:02): 296 wide with 12 of the card's margin at either side, what the list leaves high
 public class InstructionPizzaTests
 {
     static readonly string[] Holding = { "Key passes", "Prog. passes", "Passes", "Pass %", "Pressures", "Poss. won", "Tackles", "Interceptions", "Headers won", "Header %" };

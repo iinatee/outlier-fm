@@ -58,7 +58,7 @@ public class FaceSizeTests
         }
     }
 
-    // Nathan 23 Dec 22:34, on 0.19.0: "Can we sharpen the badges": Home's stood 134 points drawn out over 235
+    // The owner 23 Dec 22:34, on 0.19.0: "Can we sharpen the badges": Home's stood 134 points drawn out over 235
     [Fact]
     public void UntilItsOwnCopyIsThereTheNextWiderStandsInElseTheWidest()
     {

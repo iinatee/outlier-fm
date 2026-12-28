@@ -10,7 +10,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// Edit Search on one page (Nathan 23 Dec 2026, on 0.14: "Make the filter selection screen more intuitive"; he chose "Build it as
+// Edit Search on one page (owner 23 Dec 2026, on 0.14: "Make the filter selection screen more intuitive"; he chose "Build it as
 // drawn"). The page itself is FM's, rearranged by editsearch.py. Here are the three things FM's own parts can't do:
 //  * "Any" in the two fields FM leaves empty while nothing is picked (Transfer Status, Loan Status), and a line in an empty list;
 //  * "Add Condition" opens FM's list sorted into groups, and a search box beside it finds one by its name (EditSearchPanel.cs). A press

@@ -1,4 +1,4 @@
-"""Every loading screen in Outlier's look, with the passing move on it (Nathan 22 Dec: "have an uber efficient little
+"""Every loading screen in Outlier's look, with the passing move on it (owner 22 Dec: "have an uber efficient little
 football animation play whilst these screens are loading. fix all other loading screens so that they use the outlier
 screen rather than the standard fm one"; he chose "Passing move").
 

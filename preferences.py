@@ -1,8 +1,8 @@
-"""FM's own Preferences, Quick and Detailed, in Outlier's boxes (Nathan, 25 Dec 2026 15:58: "Preferences in general could use the outlier
+"""FM's own Preferences, Quick and Detailed, in Outlier's boxes (owner, 25 Dec 2026 15:58: "Preferences in general could use the outlier
 treatment throughout"; drawings screens/colour-themes/v3-quick-detailed, "Build both as drawn"). Every setting, list, switch and button is FM's
 own and stays bound as it was: they are only moved into groups, one row each. The tab beside them is the plugin's (PrefPage.cs).
 
-Since 0.36 without boxes (Nathan, 25 Dec 2026 22:25: "All preferences should be cleaner"; drawings v4-cleaner, "A: Two columns, no boxes"). A
+Since 0.36 without boxes (owner, 25 Dec 2026 22:25: "All preferences should be cleaner"; drawings v4-cleaner, "A: Two columns, no boxes"). A
 row: what it is at the left, the control at the right, a thin line between two rows, every control as wide as the others. A group: a heading
 with a line under it, and its rows. FM's words about a setting stand at the foot of the window for the one under the mouse (PrefHelp.cs);
 without the plugin they are in the rows, as FM has them.
@@ -144,7 +144,7 @@ def plain(p, rid):
 
 
 def only_down(p):
-    """no bar for scrolling sideways (Nathan 26 Dec 2026, on 0.36): a section is as wide as the window"""
+    """no bar for scrolling sideways (owner 26 Dec 2026, on 0.36): a section is as wide as the window"""
     for r in [r for r in p.t.refs if _kind(p.t, r) == 'SIScrollView']: _data(p.t, r).update(horizontalScrollerVisibility=2, horizontalScrollerVisibility_UxmlAttributeFlags=1)
 
 
@@ -204,7 +204,7 @@ WINDOW, FMS = (16, 8), (12, 6)            # columns and rows of FM's 82: some 1,
 
 @patch(TILE_LAYOUTS, 'Preferences: a window as large as what is in it')
 def window_size(ctx):
-    """FM gives the window the size of its grid. Quick did not fit without scrolling (Nathan 25 Dec 2026, on 0.34), and in Detailed the words
+    """FM gives the window the size of its grid. Quick did not fit without scrolling (owner 25 Dec 2026, on 0.34), and in Detailed the words
     beside a list broke into four and five lines"""
     size = dict(zip('xy', WINDOW)); todo = []
     for layout, part in (('QuickPreferencesFMMenuCardGridComposition', 'QuickPreferencesBlockDescriptionFM'), ('AllPreferencesOverviewPreferencesFMMenuCardGridComposition', 'DetailedPreferencesBlockDescription')):
@@ -254,7 +254,7 @@ def _arguments(v):
 
 @patch(GLOBAL, 'Preferences: the small picture on Open and Reset Tutorials')
 def small_pictures(ctx):
-    """FM's large one fills a button of our height (Nathan 25 Dec 2026, on 0.35: "All preferences should be cleaner"); the small one is what FM has
+    """FM's large one fills a button of our height (owner 25 Dec 2026, on 0.35: "All preferences should be cleaner"); the small one is what FM has
     on Community and Support"""
     done = []
     for name, many in OPENS.items():
@@ -354,7 +354,7 @@ def information(p):
 
 
 def words_alone(p):
-    """FM's pictures of the sizes left no room for the words beside them (Nathan 26 Dec 2026, on 0.36: "La...", "M...", "S...")"""
+    """FM's pictures of the sizes left no room for the words beside them (owner 26 Dec 2026, on 0.36: "La...", "M...", "S...")"""
     for n in ('LargerIcon', 'LargeIcon', 'MediumIcon', 'SmallIcon', 'SmallerIcon'):
         for r in p.t.named(n): p.style.put(r, width=0.0, min_width=0.0, margin_right=0.0, overflow='hidden')
 
@@ -450,7 +450,7 @@ def three_d(p):
     inner = only(p, right); dress(p, inner, [], flex_direction='row', align_items='center', justify_content='space-between', **EVEN); words, power = t.children(inner)
     dress(p, words, NAME, font_size=14.0, white_space='normal', **outset(margin_right=16.0), **inset(0.0), **EVEN); dress(p, power, [], width=CONTROL, flex_shrink=0, align_items='stretch', justify_content='center'); capability(p, only(p, power))
     replaced(p, one(p, 'FPS'), 'rate')
-    # FM's own rule, which it doesn't say (Nathan 26 Dec 2026, on 0.39.1: "I suspect that the 3D settings being greyed out is a bug"). Always there, so that nothing moves when Custom is chosen
+    # FM's own rule, which it doesn't say (owner 26 Dec 2026, on 0.39.1: "I suspect that the 3D settings being greyed out is a bug"). Always there, so that nothing moves when Custom is chosen
     note = row(p, p.box(names, 'OlrCustomNote'), min_height=28.0); _move(t, note, names, t.children(names).index(one(p, 'GraphicsQuality')) + 1); p.t.refs[note]['data']['m_Classes'] = []
     p.words(note, CUSTOM, ['body-sm', 'global-text-secondary'], white_space='normal', **outset(), **inset(0.0), **EVEN)
 
@@ -564,7 +564,7 @@ def colour_blind(p):
     for r in shown: p.style.put(r, margin_top=8.0, margin_bottom=8.0, flex_shrink=0)
 
 
-# In a narrow place too: the settings during a match have this row in a third of a window (Nathan 26 Dec 2026, on 0.37: "Mid match menus are still broken")
+# In a narrow place too: the settings during a match have this row in a third of a window (owner 26 Dec 2026, on 0.37: "Mid match menus are still broken")
 @prefs('WindowModePreferences')
 def match_window(p):
     """Mode, in a match"""
@@ -745,7 +745,7 @@ def chapter(p, page, name, first=False):
 @prefs('AllPreferencesBlock')
 def everything(p):
     """Detailed, All Preferences"""
-    # Back since 0.37, "but cleaner" (Nathan, 26 Dec 2026): the sections one under the other, by their names and in their order, each set out as on its own page
+    # Back since 0.37, "but cleaner" (owner, 26 Dec 2026): the sections one under the other, by their names and in their order, each set out as on its own page
     t = p.t; page = top(p); parts = {(_data(t, r).get('name') or t.refs[r]['data'].get('m_TemplateAlias')): r for r in t.children(page)}
     def take(*names): return [parts.pop(n + 'PreferencesBlock') for n in names]
     language, data = take('GameLanguage', 'DataLanguage')

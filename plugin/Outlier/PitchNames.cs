@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.10.23 (Nathan 23 Dec 00:32: "names should never appear cut off"): a player's name on the Tactics pitch stands on one line
+// 0.10.23 (owner 23 Dec 00:32: "names should never appear cut off"): a player's name on the Tactics pitch stands on one line
 // beside the hover icon. Nearly every name fits at its full size; one that doesn't gets smaller letters until all of it shows.
 //
 // The name bar is FM's switch between a player and an empty place, which pitch.py names OlrName. FM turns it when a place gets a

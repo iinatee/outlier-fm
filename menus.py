@@ -1,4 +1,4 @@
-"""Outlier's own loading, main menu and processing screens (Nathan 13 Dec 05:31: "custom loading, main menu and continuing
+"""Outlier's own loading, main menu and processing screens (owner 13 Dec 05:31: "custom loading, main menu and continuing
 (whilst continuing) screens. The continuing screen needs to show a lot of what's going on and should aim to keep the user
 engaged"; 05:32: "I need to see at least the week ahead's schedule on there too").
 
@@ -123,7 +123,7 @@ def processing_card_bindings(ctx):
     return 'comp > human.Team.Division'
 
 
-# Current Injuries (Nathan 13 Dec 21:50: "Fix the injuries on the continue screen too"): FM's return pills are its bright
+# Current Injuries (owner 13 Dec 21:50: "Fix the injuries on the continue screen too"): FM's return pills are its bright
 # green / grey / red status badges, and "9 days - 4 weeks" wrapped out of the pill. The pill classes come from
 # InjuryDurationDataCollection (Key = days to return, inclusive maximum: 1, 8, longer); they become Outlier's own
 # (olr-inj-short/-mid/-long, styled in menus.uss) wherever FM shows an injury's return time. The 4x4 tile is tagged
@@ -145,7 +145,7 @@ def injury_pills(ctx):
 
 # ---------------------------------------------------------------- the settings (gear) menu
 # FM draws a line over six of its fifteen rows, two of them between single rows (New Career Game | Preferences | Add New
-# Manager, Hall of Fame | Game Status). Four lines are left, so the rows fall into groups (Nathan 21 Dec 23:07, "New style
+# Manager, Hall of Fame | Game Status). Four lines are left, so the rows fall into groups (owner 21 Dec 23:07, "New style
 # with details"): save, load and quit | new career, preferences | managers, leagues, detail | records | links out.
 FM_GEAR_DIVIDERS = [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 1, 1, 0, 1, 0]
 GEAR_DIVIDERS = [0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0]
@@ -173,7 +173,7 @@ FILTER_ROW = 24.0   # FM's own is 30: the squad screen's 21 tick boxes ran off t
 
 @patch(GAMEWORLD, 'Filter menus: closer rows, group headings, the whole row ticks its box')
 def filter_menu(ctx):
-    """The Filter pop-up of about 35 player and staff tables (Nathan's shot, 21 Dec 23:24): FilterPanel lists
+    """The Filter pop-up of about 35 player and staff tables (the owner's shot, 21 Dec 23:24): FilterPanel lists
     FilterRulePanel (heading, list), whose rows are FilterRuleWidget (tick box, name). Only the box itself took a click.
     The styles are chrome.uss .olr-check-*; here the row pitch, the classes, and names that let the click through."""
     group, row = ctx.tree('FilterRulePanel'), ctx.tree('FilterRuleWidget')
@@ -274,7 +274,7 @@ def loading_screens(ctx):
 
 @patch(GAMEWORLD, 'Match loading: Outlier backdrop and card')
 def match_loading(ctx):
-    """'The teams are warming up' (LoadMatchProgressPanel, A1214-L20, Nathan 14 Dec 19:32): FM's neon picture showed round a
+    """'The teams are warming up' (LoadMatchProgressPanel, A1214-L20, the owner 14 Dec 19:32): FM's neon picture showed round a
     plain box. A screen-sized Outlier backdrop (.olr-load wash + art tiles, centred on the box by .olr-mload-bg) goes behind
     it, FM's box picture is hidden (.olr-load-picture) and the box becomes the warning screen's outlined card with the wordmark."""
     t = ctx.tree('LoadMatchProgressPanel')
@@ -303,7 +303,7 @@ def match_loading(ctx):
 def main_menu_mark(ctx):
     """The main menu's header (MainMenu, #fm-header) gets Outlier's wordmark. Behind the menu (olr-start) stands a shade alone:
     the plugin puts the picture of the last match under it, and without one FM's own dressing room shows at the right edge
-    (Nathan 25 Dec 2026 00:04, in place of the opaque backdrop of 13 Dec). FM's picture element (MainMenuBackground) is only tagged."""
+    (owner 25 Dec 2026 00:04, in place of the opaque backdrop of 13 Dec). FM's picture element (MainMenuBackground) is only tagged."""
     done = []
     g = ctx.other(GLOBAL); dt, dr = _dash(g)
     if dt is None: print('SKIP: main menu: label source missing'); return None
@@ -358,7 +358,7 @@ def _arg_bytes(x):
 
 
 # ---------------------------------------------------------------- club headers toned (Look, A1214-L09)
-# Nathan 13 Dec 21:09 likes club-colour accents, just not overwhelming. The hover card banner, the player portal header
+# the owner 13 Dec 21:09 likes club-colour accents, just not overwhelming. The hover card banner, the player portal header
 # and contract talks' club header are full club-colour gradients (SIGradient on TitlebarBackgroundColour): they keep it,
 # toned down by a slate veil (.olr-hdr-tone, chrome.uss) put in as the gradient's FIRST child, absolutely placed, so the
 # header's own content draws above it.
@@ -406,7 +406,7 @@ def story_headers_toned(ctx):
 
 
 # Report and site headers (A1215-L29). 13 Dec 21:50 they became a fixed slate gradient (patches.report_headers_slate) so
-# Roda's yellow band went. Nathan 15 Dec 22:40: "I didn't want ALL club colours gone; particularly on the club page. All
+# Roda's yellow band went. The owner 15 Dec 22:40: "I didn't want ALL club colours gone; particularly on the club page. All
 # club-specific highlighting should stay, just be muted. Like they are when the player is hovered." So FM's club / nation
 # gradient stays and gets the hover banner's veil. Competition headers are not in the list (full colour, 14 Dec 08:20).
 REPORT_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerReportHeaderBlock_8x1', 'PlayerReportOverviewSummaryBlock_8x1',
@@ -419,7 +419,7 @@ REPORT_HEADERS = ('PlayerReportHeader', 'NonPlayerReportHeader', 'NonPlayerRepor
 @patch(GAMEWORLD, 'Report and site headers: club / nation colour kept, muted by the hover banner veil')
 def report_headers_toned(ctx):
     # A1215-L31: the team report header (the Data Hub's top) tints with the club's SECOND colour (Roda: black, so nothing
-    # showed, Nathan 22:59); it takes the title-bar colour like every other header and the hover banner
+    # showed, the owner 22:59); it takes the title-bar colour like every other header and the hover banner
     o = ctx.objs.get('TeamReportHeader')
     if o:
         tt = o.read_typetree(); n = 0
@@ -438,7 +438,7 @@ def report_headers_toned(ctx):
 
 
 # ---------------------------------------------------------------- hover card block titles in capitals (Look, A1215-L28)
-# Nathan 15 Dec 22:40: "Make all of the headings upper-case? ie Happiness." The tile titles (FORM, CONTRACT) are FM's
+# the owner 15 Dec 22:40: "Make all of the headings upper-case? ie Happiness." The tile titles (FORM, CONTRACT) are FM's
 # SIText with TextCase 1 (upper); the three block titles (Coach Report / Scout Report, Positional Ability, Happiness) are
 # TextCase 0. USS can't change case, so the property is set here. cards.uss gives them the tile titles' 14 px.
 _UPPER_TITLES = {'CoachScoutReportTooltipBlock': ('CoachTitle', 'ScoutTitle'),

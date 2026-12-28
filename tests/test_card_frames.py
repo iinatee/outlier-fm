@@ -3,7 +3,7 @@
 Unity looks a rule's ancestors up along the parents an element was added to (VisualElement.parent), not along the tree that is
 drawn. What a template's user puts in it is added to the template as a whole (VisualTreeAsset.CloneSetupRecursively, FM 27.2.1),
 so to a rule the frame inside the template is a neighbour of the card's content, not something round it: in 0.11 the headings of
-the talks' left panel were given their width by "#states-templates-tile-content .olr-np-head" and never got it (Nathan's
+the talks' left panel were given their width by "#states-templates-tile-content .olr-np-head" and never got it (the owner's
 screenshot, 23 Dec 2026), while a check that followed the drawn tree showed them right. The card itself (an id or a class on the
 template's instance, or anything round it) works."""
 import glob

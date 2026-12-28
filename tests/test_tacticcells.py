@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import tacticcells as C  # noqa: E402
 
 LINE = 1.3                              # FM's outline, each side
-ROLE_WIDE, POSITION_WIDE = 37.2, 46.0   # "BWM" and "WB (R)" in the game, measured on Nathan's picture of 25 Dec 2026
+ROLE_WIDE, POSITION_WIDE = 37.2, 46.0   # "BWM" and "WB (R)" in the game, measured on the owner's picture of 25 Dec 2026
 NEW, SAVED = 72, 70                     # our views, and the role columns of a view saved before
 
 

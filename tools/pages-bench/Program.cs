@@ -62,7 +62,7 @@ internal static class Program
         MarkPages.Tick(_now += 1f); MarkPages.Refresh(_now += 2f); Is(MarkPages.Career == "01/07/2026", "the career is known");
         var table = PageTable.Read(new System.IO.StreamReader(typeof(Program).Assembly.GetManifestResourceStream("Outlier.data.pages.txt")));
 
-        // Nathan's: another club's page (0.12 kept it without the club)
+        // The owner's: another club's page (0.12 kept it without the club)
         Clean(); Open(3146487296, new[] { ("club", (object)new ClubReference(407)) }, "Zenit: Club Site");
         var f = Now(); Is(f?.Page != null, "another club's page can be kept: " + f?.Why);
         if (f?.Page is { } zenit)

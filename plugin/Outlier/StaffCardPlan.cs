@@ -27,7 +27,7 @@ internal static class StaffCardPlan
     // FM's words for a reputation, by its figure up to 10,000 (its ManagersPersonaReputationDataCollection: the most each word goes to). The number of the text
     internal static int Standing(double n) { if (!(n > 0)) return -1; int[] most = { 0, 3249, 4499, 5999, 7999, 8999, 10000 }; for (int i = 1; i < most.Length; i++) if (n <= most[i]) return 27109 + i; return -1; }
 
-    // Someone without attributes (Nathan 26 Dec, on 0.40: "Directors have no attributes - account for that"): who they are, what is said of them and what they do.
+    // Someone without attributes (owner 26 Dec, on 0.40: "Directors have no attributes - account for that"): who they are, what is said of them and what they do.
     // No qualification and style of play either: FM has a coach's for them, and they don't coach
     internal const float PlainW = 640;
     private static Bx Plain(StaffFacts f)

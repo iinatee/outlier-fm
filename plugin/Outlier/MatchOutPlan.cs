@@ -6,7 +6,7 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// The way out of a page that isn't the match's own, opened over a match or in the screens around one (Nathan 24 Dec 2026 21:04, on 0.24.0: "There is no option to close
+// The way out of a page that isn't the match's own, opened over a match or in the screens around one (owner 24 Dec 2026 21:04, on 0.24.0: "There is no option to close
 // out from windows accessed via the player hover."). FM has two kinds of page for most of what a link leads to: a card with a cross for a match (FM's layer CardBody)
 // and a whole page for everywhere else (ReportBody), which is left by FM's bar on top. During a match that bar isn't there. Contract and Fitness have no card, so in
 // a match they are whole pages without a way out. MatchOut.cs puts a line over such a page, in the room FM keeps free under the match's bar: what it is, and Close.

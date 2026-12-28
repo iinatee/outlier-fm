@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Outlier.Tests;
 
-// Performance Feedback's five tabs as boxes, for all of Feedbacks, at the size of Nathan's screen beside the side list, at a wider
+// Performance Feedback's five tabs as boxes, for all of Feedbacks, at the size of the owner's screen beside the side list, at a wider
 // one and at the least they take: nothing stands out of its parent, no words over other words, no words wider than their box but
 // names and FM's own sentences.
 public class FeedbackPagesTests
@@ -69,7 +69,7 @@ public class FeedbackPagesTests
             {
                 if (b.Act != null && Sheet.Wide(b.Act.Text, 13, false) * 0.94f > b.W - 10) bad.Add($"{path}: the button {b.Act.Text} in {b.W:0}");      // stands in where FM's own words are too long
                 if (string.IsNullOrEmpty(b.Text) || b.Link != null || b.Tip != null) continue;     // a name: as much as fits; more than any room holds: whole in the tip
-                float wide = Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? b.Size > 16 ? 0.83f : 0.72f : 0.94f);      // FM's condensed face, measured on Nathan's pictures of 0.10.22: 0.67 to 0.69 of it at 12 to 13.5, 0.74 to 0.81 at 17
+                float wide = Sheet.Wide(b.Text, b.Size, b.Bold) * (b.Narrow ? b.Size > 16 ? 0.83f : 0.72f : 0.94f);      // FM's condensed face, measured on the owner's pictures of 0.10.22: 0.67 to 0.69 of it at 12 to 13.5, 0.74 to 0.81 at 17
                 if (b.Wrap ? wide / b.W > Math.Floor(b.H / (b.Size * 1.3f)) : wide > b.W + 0.5f) bad.Add($"{path}: {wide:0} in {b.W:0}");
             }
         Assert.True(bad.Count == 0, $"{bad.Count}:\n" + string.Join("\n", bad.Distinct().Take(40)));

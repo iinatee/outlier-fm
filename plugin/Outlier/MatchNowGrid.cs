@@ -69,7 +69,7 @@ internal static partial class MatchNow
             if (!g.New.Contains(k) || now < g.Due.GetValueOrDefault(k)) continue; g.New.Remove(k); g.Due[k] = now + (k == "advice" ? 0.3f : k is "hteam" or "ateam" ? 1.5f : 1f); if (p.View.Renew(MatchGrid.Part(f, k, w, h).Zoom(p.K))) break;
         }
     }
-    // A side's pitch opened over that side's columns (Nathan 24 Dec 18:44: "should be smoothly expandable when selected"). It is laid out whole, out of sight, and then
+    // A side's pitch opened over that side's columns (owner 24 Dec 18:44: "should be smoothly expandable when selected"). It is laid out whole, out of sight, and then
     // uncovered from where the small one stands: nothing in it is drawn or laid out again while it grows
     private const float Grow = 0.24f;
     private static void Widen(Page p, Match m, float now)
@@ -86,7 +86,7 @@ internal static partial class MatchNow
             l.Ready = true;
         }
     }
-    // Every frame, between two beats too: a pitch that opens or closes, and the live match that grows over the three beside and under it or gives them back (Nathan 25 Dec 2026,
+    // Every frame, between two beats too: a pitch that opens or closes, and the live match that grows over the three beside and under it or gives them back (owner 25 Dec 2026,
     // of 0.35: "could be smoother. Fade it open instead of instantly opening")
     private static void Grown(float dt)
     {
@@ -170,7 +170,7 @@ internal static partial class MatchNow
         l.Show(true); Aside(g, true, bar);
     }
     // FM's bar out of sight: under ours, and while Tactics, Set Pieces, Penalties or Opposition Instructions are up, where it shone through at the foot. Its menus open out
-    // of it, and to 0.35 it came back while one was open, through ours (Nathan 25 Dec 2026, 85: "this seems to cause a bug with Fm's own menu"): now only the menu does
+    // of it, and to 0.35 it came back while one was open, through ours (owner 25 Dec 2026, 85: "this seems to cause a bug with Fm's own menu"): now only the menu does
     private static void Aside(GridHost g, bool away, VisualElement bar = null)
     {
         if (away && _tell is { Type: not 0, Quiet: false, Menu: not null }) _menuAt = _tell.Menu; if (_menuAt != null && (_menuAt.panel == null || !_menuAt.IsOpen && _tell?.Menu != _menuAt)) _menuAt = null;
@@ -273,7 +273,7 @@ internal static partial class MatchNow
     }
 
     // FM's own word from the dugout, which it opens in the upper left corner during a highlight: moved to the right of what stands there, so that it can be read and
-    // pressed whole (0.25.0: under our signs; Nathan 24 Dec 22:22: "Fix dugout popups"). It keeps all it can do, its larger form too
+    // pressed whole (0.25.0: under our signs; the owner 24 Dec 22:22: "Fix dugout popups"). It keeps all it can do, its larger form too
     private static void Tipped(Page p, GridHost g, float now)
     {
         if (g.Said?.panel == null) { if (now < g.NextSaid) return; g.NextSaid = now + 0.25f; g.SaidBy = default; g.Said = p.Root.panel?.visualTree.Q("SiVisible_HasDugoutEvent", (string)null); if (g.Said == null) return; }

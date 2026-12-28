@@ -5,14 +5,14 @@ using static Outlier.Sheet;
 
 namespace Outlier;
 
-// 0.10.16: a club's page as Nathan approved it (22 Dec 19:11 "Build both as drawn"; 19:13: "The data screen should be for the
+// 0.10.16: a club's page as the owner approved it (22 Dec 19:11 "Build both as drawn"; 19:13: "The data screen should be for the
 // team's listed players, ordered by position. player rows need hovers next to them. Transfers need to be cleaner."), from
 // what FM says of the club. No Unity or FM types here (tests: ClubPlanTests.cs; pictures: tools/club-preview).
 //
 // Made for any club: with no honours, no match yet or nothing sold its tiles say so in a line and keep their place.
 internal static class ClubPlan
 {
-    // Opened over Breaking News it has 824, under the line with Close (MatchOutPlan.cs); at 840 it gave way to FM's page there (Nathan 27 Dec, on 0.43)
+    // Opened over Breaking News it has 824, under the line with Close (MatchOutPlan.cs); at 840 it gave way to FM's page there (owner 27 Dec, on 0.43)
     internal const float MinW = 1980, MinH = 800, Gap = 12, SideX = 17;
     internal static bool Fits(float w, float h) => w >= MinW && h >= MinH;
 
@@ -61,7 +61,7 @@ internal static class ClubPlan
             x += 28 + Wide(f.Nation.Name, 14) + 14;
         }
         if (f.Founded != "") T(b, x, 65, 150, "Founded " + f.Founded, 14, Olr.Second);
-        // After 0.29.0 (Nathan 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
+        // After 0.29.0 (owner 25 Dec 12:08, on 0.28: "This needs better framing and we can use kits in game where available."): the kits over the page's
         // last column, the facts spread evenly in a frame over what is between them and the club
         float right = Kits(b, f, x4, w3, w - SideX) - 12;
         if (f.Home)
@@ -90,7 +90,7 @@ internal static class ClubPlan
         }
     }
 
-    // A frame for each kit, together as wide as the column under them: the shirt close up, so that its badge and sponsor can be read (Nathan
+    // A frame for each kit, together as wide as the column under them: the shirt close up, so that its badge and sponsor can be read (owner
     // 25 Dec 12:24, "B: Close-up of the shirts"), cut off by its name. Lighter than the header: a black third shirt was hardly seen on it.
     // Gives back where they begin.
     private static float Kits(Bx b, ClubFacts f, float x, float w, float end)
@@ -259,7 +259,7 @@ internal static class ClubPlan
         : f.ExpectedIn ? "FM has no expected team for this club yet" : "Reading the expected team\u2026";
 
     // side: the pitch lying down, for a team FM gives one shape for
-    // 0.10.23 (Nathan 23 Dec 00:17, on 0.10.22: "This is good. Player faces on the pitch."): their pictures in place of the shirts;
+    // 0.10.23 (owner 23 Dec 00:17, on 0.10.22: "This is good. Player faces on the pitch."): their pictures in place of the shirts;
     // the number is in the tooltip.
     internal static void Pitch(Bx t, Eleven e, float x, float y, float w, float h, bool without, string title, bool side = false, float[] discs = null)
     {
@@ -324,7 +324,7 @@ internal static class ClubPlan
     // there; Fit: his name's size, of NameSize
     internal readonly record struct Stood(float X, float Y, float At, float Fit);
 
-    // Any formation, on a pitch standing up (attacking up) or lying down (attacking right). No name is ever cut (Nathan 23 Dec 00:32):
+    // Any formation, on a pitch standing up (attacking up) or lying down (attacking right). No name is ever cut (owner 23 Dec 00:32):
     // it takes the room its neighbours leave, then the pictures are smaller, then the names of that line.
     // least: how wide each man's words are at the least (a line under his name); icon: the room to the right of a picture that others' words
     // keep clear of; size: of a name; discs, backs: the pictures' sizes and how far one steps back from his neighbours, tried in this order.
@@ -569,7 +569,7 @@ internal static class ClubPlan
         if (second > 0) { ax += aw + ww + 22; aw = Wide(b, 15, true) + 6; T(t, ax, h - 40, aw, b, 15, White, true); T(t, ax + aw, h - 39, iw - ax - aw - 16, "times runner-up", 13, Soft); }
     }
     // A cup's name under its picture isn't cut (0.43: "Keuken Kampioen Divi..."): two lines, in smaller letters where it needs them, or three. FM's letters
-    // are a tenth narrower than Wide has them (measured in Nathan's picture of 27 Dec: 14%)
+    // are a tenth narrower than Wide has them (measured in the owner's picture of 27 Dec: 14%)
     internal static (float Size, int Lines) Engraved(string name, float w)
     {
         int Lines(float size)
@@ -599,7 +599,7 @@ internal static class ClubPlan
 
     // ---- transfers: the largest each way, one figure a row -----------------------------------------------------------------------
     // 0.10.16 to 0.10.22 only those with a fee: a club whose sales were free, undisclosed or loans showed one of its four and half
-    // an empty tile (Groningen, Nathan 23 Dec 00:17). Now every kind of deal counts, those with a fee first, and a side with few leaves
+    // an empty tile (Groningen, the owner 23 Dec 00:17). Now every kind of deal counts, those with a fee first, and a side with few leaves
     // its room to the other.
 
     internal const int DealRows = 7;

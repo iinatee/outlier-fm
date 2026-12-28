@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace Outlier;
 
-// 0.19 (Nathan 23 Dec 2026 19:49, on 0.18: "Graphs shouldn't stutter load in when switching between screens"): the Data Hub's parts stay as
+// 0.19 (owner 23 Dec 2026 19:49, on 0.18: "Graphs shouldn't stutter load in when switching between screens"): the Data Hub's parts stay as
 // they are when another tab is opened. FM's tab switch lets go of everything in a part as it is left and asks and makes it all again on
 // return: 100 to 206 ms in one frame at every change between Team and Player Analytics, and Outlier's graphs up to half a second later.
 //  * The switch keeps a bit for each part that is bound (m_boundMask), and passes over a part whose bit is already as it should be. So a

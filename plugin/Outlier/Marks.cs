@@ -15,7 +15,7 @@ using static Outlier.KeyFindings;
 
 namespace Outlier;
 
-// 0.12: the bookmarks of the page list in categories (Nathan, 23 Dec 03:22: "collapsible categories, and scrollable in it's own
+// 0.12: the bookmarks of the page list in categories (owner, 23 Dec 03:22: "collapsible categories, and scrollable in it's own
 // right"; 03:30 "Your own categories", "initially sorted automatically, but able to be customised", "I'd like custom ones").
 //  * FM still keeps which of its own bookmarks are chosen (its cog), and opens them. Its list lies hidden under this one, and comes
 //    back if this is switched off ([Views] BookmarkCategories) or fails.
@@ -93,7 +93,7 @@ internal static class Marks
     internal static void Turned(PanelHistoryManager history, int at) { _history = history; _at = at; _turnedAt = Time.realtimeSinceStartup; _new = true; if (_ahead == null) _opened = null; _hereAt = _turnedAt + Up; _looks = 0; CloseMenu(); if (_edit != null) EndEdit(true); }
 
     // ---- the lit row (0.19) ----------------------------------------------------------------------------------------------------------
-    // Nathan 23 Dec 19:49: "Sidebar is slow to update." A bookmark was lit 0.35 to 0.6 s after its page. Now the one that is pressed is lit
+    // The owner 23 Dec 19:49: "Sidebar is slow to update." A bookmark was lit 0.35 to 0.6 s after its page. Now the one that is pressed is lit
     // at the press; with any other page the one before goes out as the page begins, and its own is lit at once where the page's number
     // is enough to know it by. What a page is about is only known once it is up (Up): then it is looked at, and that counts.
     private const float Up = 0.2f, Never = 1.2f, NeverOwn = 2.5f;

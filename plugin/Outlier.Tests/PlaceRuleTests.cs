@@ -3,7 +3,7 @@ using System.Linq;
 using Outlier;
 using Xunit;
 
-// Places and sizes in dots of Nathan's picture of the Roda tactic (25 Dec 2026): rows 132.2 apart, one of FM's steps 8.8
+// Places and sizes in dots of the owner's picture of the Roda tactic (25 Dec 2026): rows 132.2 apart, one of FM's steps 8.8
 public class PlaceRuleTests
 {
     private const float Step = 132.2f / 15f, W = 134f, H = 117f;
@@ -89,7 +89,7 @@ public class PlaceRuleTests
     [InlineData(150f, 58f, -35f, 17f, -17f)]
     public void AMoveEndsAtTheEdgeOfThePitch(float at, float half, float move, float spare, float got) => Assert.Equal(got, PlaceRule.Within(at, half, move, 87f, 879f, spare));
 
-    // 41 dots is the longest way in Nathan's 0.35 run; the first frame is the long one in which FM changes the role
+    // 41 dots is the longest way in the owner's 0.35 run; the first frame is the long one in which FM changes the role
     [Theory]
     [InlineData(60)] [InlineData(120)] [InlineData(144)] [InlineData(180)]
     public void TheGlideStartsFromRestAndNeverLeaps(int rate)

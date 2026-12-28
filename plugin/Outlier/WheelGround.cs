@@ -3,7 +3,7 @@ using System;
 namespace Outlier;
 
 // The ground of every pizza of ours: the whole disc out to 100, the lines between its slices, and its edge.
-// Nathan 25 Dec 2026 16:08, on 0.32: "The outlier graph needs to load fully without being hovered; the first looks like he's performing
+// The owner 25 Dec 2026 16:08, on 0.32: "The outlier graph needs to load fully without being hovered; the first looks like he's performing
 // brilliantly compared to the second". The slices' ground was Olr.Bar, which the tidy of 0.31 had made the very colour of FM's panel at rest
 // (1D2632, measured in his picture): only the ring at the middle was left to see, and it read as the edge. The panel is lighter under
 // the mouse, so there the disc showed. Now the disc is darker than any panel, and the edge, lighter than any of them, shows by itself where
@@ -25,7 +25,7 @@ internal static class WheelGround
     }
 }
 
-// Where a pizza's slices lie, for the mouse. Nathan 25 Dec 2026 16:10: "Highlighting the hovered stat throughout would be a nice touch, too".
+// Where a pizza's slices lie, for the mouse. The owner 25 Dec 2026 16:10: "Highlighting the hovered stat throughout would be a nice touch, too".
 // Keys: what each slice stands for, as the rows beside it are called that light up with it.
 internal sealed class Pie
 {

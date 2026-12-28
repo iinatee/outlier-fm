@@ -10,7 +10,7 @@ using Cursor = UnityEngine.UIElements.Cursor;
 
 namespace Outlier;
 
-// 0.13 (Nathan 23 Dec 04:45: "anything clickable needs to have the mouse hover cursor").
+// 0.13 (owner 23 Dec 04:45: "anything clickable needs to have the mouse hover cursor").
 //
 // UI Toolkit shows the cursor of the one element under the mouse; nothing is passed down from the button around it. FM gives
 // its hand to the button and to some of the words in it, so over a picture, a plain word or a box lying on a button the arrow
