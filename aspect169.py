@@ -225,8 +225,10 @@ WIDTHS_169 = {
     'PlayerSeasonStatsTileLargeOutfieldTableViewSettings': {'competition': (185.0, 185.0)},
     'PlayerSeasonStatsTileLargeGoalkeeperTableViewSettings': {'competition': (185.0, 185.0)},
     # Tactics: "Effectivene..." at 71 (the same run); the cells' gauge is as wide as before
-    'TacticTeamSelectionTableViewOverviewSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0)},
-    'TacticTeamSelectionTableViewPossessionSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0)},
+    # and the names: "Bruno Guima...", "M. Lewis-Ske..." at 165 with face, hover icon and menu in it (0.47.1). The appearances make room, and
+    # with them goes the bar for scrolling sideways, which came with a table a few units wider than its place
+    'TacticTeamSelectionTableViewOverviewSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (192.0, 192.0)},
+    'TacticTeamSelectionTableViewPossessionSelectionInfo': {'tactical-effectiveness-gauge': (84.0, 84.0), 'name': (192.0, 192.0)},
 }
 
 

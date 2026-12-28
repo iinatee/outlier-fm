@@ -262,7 +262,7 @@ def _playing_time(b, parent, second=False):
     b.cell(says, 'Playing time', 'person.FullContract.AgreedPlayingTime.DisplayValue', second=second)
 
 
-def _home_grown(b, row, team, words=True):
+def _home_grown(b, row, team, words=True, small=None):
     """FM's own count (HomegrownCurrentRule: 0 done, 1 under way, 2 neither). Its words are asked for first; they
     are in FM's tables but in none of its templates, so they have a plain answer behind them. Its date (HomeGrownDueDateString)
     is not used: only a few players have one, so it was never seen running, and nothing in FM's files says what kind of value it is. In the pop-up the days stand
@@ -272,7 +272,8 @@ def _home_grown(b, row, team, words=True):
     rest, done = is_at(n, 0)
     if words:                                                                       # room for FM's words
         plain, says = b.filled(done, 'person.HomeGrownStatusText')
-        b.cell(says, label, 'person.HomeGrownStatusText', second=True)
+        c = b.cell(says, label, 'person.HomeGrownStatusText', second=True)
+        if small: small.put(b.t.children(c)[-1], font_size=12.0)          # 16:9: "Trained in Country/..." beside its label
     else: plain = done
     b.cell(plain, label, 'Yes', values=(), second=True)
     rest, soon = is_at(rest, 1)
@@ -395,7 +396,7 @@ def profile(ctx):
     row = b.row(right); free, has = b.when(row, 'hasContract')
     b.cell(free, 'Club', 'Free agent', values=()); _club(b, b.cell(has, 'Club'), 'teamtodisplay'); _playing_time(b, has, True)
     row = b.row(right); c = b.cell(row, 'Reputation'); b.place(b.names(c, 'flex-no-shrink-class', starrating='person.PlayerWorldReputationStarRating'), REPUTATION)
-    _home_grown(b, row, 'localteam')
+    _home_grown(b, row, 'localteam', small=ink if ctx.aspect == '16:9' else None)
     _last_move(b, b.row(right)); _ratings(b, b.row(right))
     others, own = b.when(b.row(right), OWN)
     _goals(b, others)

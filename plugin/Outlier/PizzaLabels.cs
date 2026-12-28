@@ -252,6 +252,36 @@ internal static class PizzaLabels
         return R;
     }
 
+    // The largest radius, looked for from the top down, whose names fit round it: each side name whose line would pass the edge goes on two lines (over and under the
+    // pizza: past the middle), so the
+    // wraps follow from the radius. FitNames starts from what fits at rMin, where eighteen names crowd each other and nothing does (0.47.1, 28 Dec 2026)
+    public static float Largest(Vector2 c, Rect inner, float rMin, float rMax, float pad, string[] names, float nSize, out bool[] wrap, out bool ok)
+    {
+        int n = names.Length; ok = false; wrap = new bool[n];
+        NameGeometry(names, nSize, wrap, out var mids, out var one, out _);
+        // in few orders of the names two that meet over or under the pizza leave no radius at all: there one may stand a little nearer to the ring than it began
+        foreach (float near in new[] { 3f, 1f })
+        for (float R = MathF.Floor(rMax); R >= rMin; R -= 2f)
+        {
+            var w = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                float cs = MathF.Cos(mids[i]); if (Wrap2(names[i]) == null) continue;
+                // over and under the pizza two stand side by side: one that reaches past the middle line meets the other
+                if (MathF.Abs(cs) <= 0.3f) { w[i] = Beside(cs) && one[i].x / 2f > (R + pad) * MathF.Abs(cs); continue; }
+                float at = c.x + (R + pad) * cs; w[i] = cs > 0 ? at + one[i].x > inner.xMax : at - one[i].x < inner.x;
+            }
+            // then with room between the two over it and the two under it, and with their neighbours on two lines as well
+            for (int more = 0; more < 3; more++)
+            {
+                if (more > 0) for (int i = 0; i < n; i++) if (MathF.Abs(MathF.Cos(mids[i])) <= (more == 1 ? 0.3f : 0.7f) && Wrap2(names[i]) != null) w[i] = true;
+                NameGeometry(names, nSize, w, out _, out var sizes, out _); var j = MakeJob(c, pad, mids, sizes, inner);
+                if (Valid(Place(j, R), j, R, near)) { wrap = w; ok = true; return R; }
+            }
+        }
+        return rMin;
+    }
+
     // Every label inside the bounds (0.5 px tolerance), at least 3 px off the ring and no nearer to it than where it
     // was anchored (1 px tolerance), and 2 px clear of every other label.
     public static bool Valid(Vector2 c, float R, float pad, float[] midRad, Vector2[] size, Rect inner, Rect[] rects)
@@ -262,7 +292,7 @@ internal static class PizzaLabels
         return Valid(b, j, R);
     }
 
-    private static bool Valid(Box[] r, Job j, float R)
+    private static bool Valid(Box[] r, Job j, float R, float near = 3f)
     {
         var inner = j.Bounds;
         for (int i = 0; i < r.Length; i++)
@@ -270,7 +300,7 @@ internal static class PizzaLabels
             var a = r[i];
             if (a.X < inner.X - 0.5f || a.Y < inner.Y - 0.5f || a.XMax > inner.XMax + 0.5f || a.YMax > inner.YMax + 0.5f) return false;
             float gap = Dist(a, j.Cx, j.Cy) - R, gap0 = Dist(Anchor(j, i, R), j.Cx, j.Cy) - R;
-            if (gap < 3f || gap < MathF.Min(gap0, j.Pad) - 1f) return false;
+            if (gap < near || near >= 3f && gap < MathF.Min(gap0, j.Pad) - 1f) return false;
             for (int k = i + 1; k < r.Length; k++)
             {
                 var b = r[k];

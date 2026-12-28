@@ -85,7 +85,7 @@ BUDGET = {
 
 # What the 16:9 skin may have beyond that: the page list as a strip of icons that opens (skin/variants/16x9/styles/navigation.add.uss, 27 Dec 2026), all
 # of it by classes and ids that only the list and the top bar have
-MORE_169 = {'sheet_bytes_total': 1_300, 'selectors_total': 19}
+MORE_169 = {'sheet_bytes_total': 1_400, 'selectors_total': 19}
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')

@@ -284,13 +284,14 @@ def menu_bar(ctx):
     """in words alone. Instructions went (Nathan, 26 Dec 2026, of 0.37: "there's too much going on here and duplicated responsibilities. Take out instructions (it's
     already available just below). It should contain Tactics, Mentality, Shouts (reworked) and Tweaks (reworked)"): it is the panel under the pitch on the Tactics page"""
     t = _open(ctx, 'MatchUITacticalOptions'); ink = Inline(ctx, t); bar = _only(t.named('Left-part'), 'bar')
-    parts = _segments(t, ink, wide={'21:9': 12.0, '16:9': 8.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
+    parts = _segments(t, ink, wide={'21:9': 12.0, '16:9': 6.0}[ctx.aspect])          # 16:9: the score, in the middle, stands clear of it
     if len(parts) != 7: raise Unexpected(f'{len(parts)} parts')
     lead, orders = _only(t.named('tactic'), 'Tactics'), _only(t.named('instructions'), 'Instructions')
     if orders not in parts: raise Unexpected('Instructions is no part of the bar')
     for r in _all(t, orders): parts = [p for p in parts if p != r]
     _cut(t, orders); _cut(t, t.children(lead)[0]); ink.put(lead, padding_left=14.0)
-    if ctx.aspect == '16:9': ink.put(_only((r for r in t.children(lead) if _kind(t, r) == 'SIText'), 'its word'), align_self='stretch', text_align='middle-center')      # it stood higher than the others' words
+    if ctx.aspect == '16:9':       # its word stood higher than the others': FM's own flex-wrap on this one button puts its line at the top (0.47.1)
+        ink.put(lead, flex_wrap='nowrap', align_items='center'); ink.put(_only((r for r in t.children(lead) if _kind(t, r) == 'SIText'), 'its word'), align_self='center')
     # the pictures go but for a shout or a tweak on its way, which FM marks with a badge
     for c in ('game-concepts-team-talks_small', 'game-concepts-gets-crowd-going_small'):
         for r in list(t.with_class(c)):

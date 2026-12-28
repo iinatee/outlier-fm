@@ -735,8 +735,8 @@ internal static class Hover
         if (takeaway) TileTitle(head, "DATA");
         string lens = w != t ? w.Short : ""; int played = float.IsNaN(mins) || float.IsInfinity(mins) ? -1 : (int)mins;
         var cap = takeaway ? Lbl(head, Guards.DataCaption(t.Short, lens, played, peers, pool.League, pool.Ours, true), 11, Muted)
-            : Lbl(head, Guards.ProfileCaption(t.Short, lens, played, peers, pool.League, pool.Ours), 13, Muted);
-        var cs0 = cap.style;
+            : Lbl(head, Guards.ProfileCaption(t.Short, lens, played, peers, RailFold.On && pool.Ours ? "" : pool.League, pool.Ours), 13, Muted);      // 16:9: the league's name ran into "Data score"
+        var cs0 = cap.style; if (!takeaway && RailFold.On) cs0.marginRight = 12;
         if (!takeaway) cs0.unityTextAlign = TextAnchor.MiddleLeft;
         cs0.flexGrow = 1;
         // 0.8.1 (WTS idea 7): the takeaway before the chart: "BEST xA 100 · WEAKEST Shots 23", under the same lens as
