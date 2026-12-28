@@ -141,6 +141,26 @@ public class FinanceRuleTests
         Assert.Equal("-£5K", Table(new[] { K("a", 5000, "-£5,000") }, null, "£")[0].Short);
     }
 
+    // In every period and at both shapes a heading begins where its figures begin, and no column moves when the period has none to compare with
+    [Theory]
+    [InlineData(161, true)] [InlineData(161, false)] [InlineData(368, true)] [InlineData(368, false)]
+    public void Headings_stand_over_their_figures(float inside, bool since)
+    {
+        float[] Starts(System.Collections.Generic.List<(string Text, float Width)> l) => l.Select((_, i) => l.Take(i).Sum(x => x.Width)).ToArray();
+        var c = Lay(inside); var heads = Heads(c, "Breakdown", since); var at = Starts(heads);
+        Assert.Equal(c.Stacked ? new[] { "Total", "Share" } : new[] { "Breakdown", "Total", "Share" }, heads.Select(x => x.Text).Take(c.Stacked ? 2 : 3));
+        Assert.Equal(since, heads.Any(x => x.Text == "Change"));
+        foreach (var r in Table(Season, since ? Month : null, "£"))
+        {
+            var f = Figures(c, r, since);
+            Assert.Equal(at, Starts(f));
+            Assert.Equal(c.Stacked ? r.Short : r.Total, f[heads.FindIndex(x => x.Text == "Total")].Text);
+            Assert.Equal(Percent(r.Share), f[heads.FindIndex(x => x.Text == "Share")].Text);
+        }
+        int same = c.Stacked ? 2 : 3;
+        Assert.Equal(at.Take(same), Starts(Heads(c, "Breakdown", !since)).Take(same));
+    }
+
     // How wide our labels come out on the pictures of 28 Dec at 16:9 (1.142 px a unit)
     [Theory]
     [InlineData("£155,000,000", 13, 84)] [InlineData("£56,986,440", 13, 79)] [InlineData("46.9%", 13, 38)] [InlineData("Agent and Intermediary Fees", 10, 131)]

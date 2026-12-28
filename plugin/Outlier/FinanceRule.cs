@@ -91,6 +91,20 @@ internal static class FinanceRule
         return new(true, room, room - 40 - 54, 40, 54, 11, 3, 13, 11);
     }
 
+    // What stands on the line of the headings and on a row's line of figures, from the left: the same widths for both, so a heading is always over its
+    // figures. (In 0.48.2 the empty "Change" kept its place in the headings but not in the rows: "Total" and "Share" stood 56 left of their figures in every
+    // period without a period before.) Without a change the place at the end stays free, and nothing moves from one period to the next.
+    internal static List<(string Text, float Width)> Heads(Columns c, string first, bool since) => Line(c, first, "Total", "Share", "Change", since);
+    internal static List<(string Text, float Width)> Figures(Columns c, Row r, bool since) => Line(c, r.Name, c.Stacked ? r.Short : r.Total, Percent(r.Share), Percent(r.Change), since);
+    private static List<(string Text, float Width)> Line(Columns c, string name, string total, string share, string change, bool since)
+    {
+        var l = new List<(string, float)>();
+        if (!c.Stacked) l.Add((name, c.Name));
+        l.Add((total, c.Total)); l.Add((share, c.Share));
+        if (since) l.Add((change, c.Change));
+        return l;
+    }
+
     // Letters of the size given, or as large as the room lets the whole text be
     internal static float Fit(string s, float room, float size) { while (size > 9 && Wide(s, size) > room) size--; return size; }
 

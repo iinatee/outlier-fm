@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Finances: the headings stand over their figures in every period (NOT YET SEEN IN GAME)
+
+From the 21:9 look at 0.48.2: except on Month, "Total" and "Share" stood left of their figures.
+
+- **Cause:** where there is no period before to compare with, the hidden heading "Change" kept its 56, and the rows gave that to the name.
+- Headings and rows take their columns from one place (`FinanceRule.Heads`, `Figures`), at 16:9 as well. No column moves from one period to the next.
+- Way back: this commit alone. Tests: `FinanceRuleTests.cs`.
+
 ## 28 Dec 2026: 16:9: Finances: names and totals in the tables no longer on top of each other (NOT YET SEEN IN GAME)
 
 From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,514,816", "Change" cut at "Ch".
