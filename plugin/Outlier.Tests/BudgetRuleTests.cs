@@ -27,6 +27,9 @@ public class BudgetRuleTests
         var i = BudgetRule.Of(now, cost, back);
         Assert.True(i.Known);
         Assert.Equal((n, by, then, over, frees), (i.NowText, i.ByText, i.ThenText, i.Over, i.Frees));
+        // the narrow card at 16:9 says the same without "p/w"
+        static string Bare(string t) => t == "No change" ? "None" : t.Replace(" p/w", "");
+        Assert.Equal((Bare(n), Bare(by), Bare(then)), (i.NowBare, i.ByBare, i.ThenBare));
     }
 
     // the verdict says "Over Budget" of a deal that takes more than there is, not of one that costs nothing or gives some back

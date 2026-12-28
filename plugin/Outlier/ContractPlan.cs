@@ -144,17 +144,7 @@ internal static class ContractPlan
     }
 
     // £850, £12.5K, £450K, £1.25M
-    internal static string Money(double v, string sym)
-    {
-        if (double.IsNaN(v)) return "-";
-        string sign = v < 0 ? "-" : "";
-        double a = Math.Abs(v);
-        string body = a >= 1e6 ? (a / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M"
-            : a >= 1e5 ? (a / 1e3).ToString("0", CultureInfo.InvariantCulture) + "K"
-            : a >= 1e3 ? (a / 1e3).ToString("0.0", CultureInfo.InvariantCulture) + "K"
-            : a.ToString("#,0", CultureInfo.InvariantCulture);
-        return sign + (sym ?? "") + body;
-    }
+    internal static string Money(double v, string sym) => MoneyRule.Said(v, sym);
 
     // "2033/34" for the season ending in 2034; without a year, words.
     internal static string SeasonName(int k, int thisEnd)

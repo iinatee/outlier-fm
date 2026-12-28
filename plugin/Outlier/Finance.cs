@@ -239,11 +239,11 @@ internal static class Finance
         foreach (var p in Pies.Values) p.TickHot();
         if (_block == null || now < _next) return;
         // 0.10.15: a donut waiting for its figures is looked at every few frames, the rest of the block as before
-        bool wait = false;
-        foreach (var p in Pies.Values) if (p.Asked && !p.Built) wait = true;
+        bool wait = false, rows = false;
+        foreach (var p in Pies.Values) { if (p.Asked && !p.Built) wait = true; if (p.Due != null) wait = rows = true; }
         if (_step >= Steps && now < _fullAt && wait)
         {
-            _next = now + 0.03f;
+            _next = rows ? now : now + 0.03f;
             try
             {
                 if (_block.panel != null && _club != null)
@@ -637,16 +637,7 @@ internal static class Finance
     // "£59.71M", "£59,711,389", "(£30.35M)", "-£1.2K" -> ("£", value). UK formatting (comma thousands).
     internal static (string Sym, double Value) ParseCash(string s) { var (sym, v, _) = ContractPlan.ParseMoney(s); return (sym, v); }
 
-    internal static string Cash(double v)
-    {
-        string sign = v < 0 ? "-" : "";
-        double a = Math.Abs(v);
-        string body = a >= 1e9 ? (a / 1e9).ToString("0.00", CultureInfo.InvariantCulture) + "B"
-            : a >= 1e6 ? (a / 1e6).ToString("0.00", CultureInfo.InvariantCulture) + "M"
-            : a >= 1e4 ? (a / 1e3).ToString("0", CultureInfo.InvariantCulture) + "K"
-            : a.ToString("#,0", CultureInfo.InvariantCulture);
-        return sign + _sym + body;
-    }
+    internal static string Cash(double v) => MoneyRule.Said(v, _sym);
 
     // ---- breakdown donuts ----------------------------------------------------------------------------
 
@@ -662,7 +653,7 @@ internal static class Finance
     };
     private static Color OtherCol => Hex(Olr.ActionEdge);
 
-    private sealed class Item { public string Name = "", Shown = ""; public double V; public Color C; }
+    private sealed class Item { public string Name = "", Shown = ""; public double V; public Color C; public FinanceRule.Kind K => new(Name, V, Shown); }
 
     private sealed class PieState
     {
@@ -676,6 +667,10 @@ internal static class Finance
         public int Want, Got;
         public List<Item> Items = new();
         public readonly List<(Bindings.Key Key, Bindings.ValueChangedCallback Cb)> Handles = new();
+        // 28 Dec: Outlier's table in place of FM's (which knows this month alone), and the period before for its last column
+        public VisualElement FmTable, Table; public ScrollView Rows; public Label Changed; public string Since = "";
+        public List<Item> Before = new(); public bool BeforeAsked; public int BeforeWant, BeforeGot;
+        public List<FinanceRule.Row> Due; public VisualElement Sheet;      // rows still to be made, and where they gather until all are there
         public int Hot = -1, HotFrame = -10;
 
         public void TickHot()
@@ -710,6 +705,7 @@ internal static class Finance
             st = new PieState { Kind = kind, Caption = caption, Host = host };
             Pies[kind] = st;
             BuildPie(st, loading: true);
+            Seat(st, slotName);
         }
         if (placeOnly) return;
         if (st.Period != _period || st.Version != _periodVersion)
@@ -718,6 +714,8 @@ internal static class Finance
             st.Period = _period; st.Version = _periodVersion;
             st.Asked = st.Built = false;
             st.Items = new List<Item>();
+            st.Before = new List<Item>(); st.BeforeAsked = false; st.BeforeWant = st.BeforeGot = 0;
+            st.Due = null; st.Sheet = null; st.Rows?.Clear();
         }
         if (!st.Asked)
         {
@@ -728,11 +726,21 @@ internal static class Finance
             if (!st.ShowsLoading || st.ShownPeriod != _period) BuildPie(st, loading: true);
             return;
         }
-        if (!st.Built && (st.Want > 0 && st.Got >= st.Want || now - st.AskedAt > 2.5f))
+        if (st.Built)
         {
+            if (st.Due != null) Guarded(st, SomeRows);
+            return;
+        }
+        // the period before in a frame of its own, once this one's list is there
+        if (!st.BeforeAsked && st.Want != 0) { st.BeforeAsked = true; if (st.Table != null && Earlier[_period] is { } was) Ask(st, prop + was, before: true); else st.BeforeWant = -1; }
+        bool all = st.Want > 0 && st.Got >= st.Want, both = all && st.BeforeAsked && (st.BeforeWant < 0 || st.BeforeWant > 0 && st.BeforeGot >= st.BeforeWant);
+        if (both || all && now - st.AskedAt > 1.5f || now - st.AskedAt > 2.5f)
+        {
+            if (!both) st.Before = new List<Item>();      // half of it would say wrong shares
             st.Built = true;
             Fm.Release(st.Handles);
             BuildPie(st, loading: false);
+            Guarded(st, StartTable);
         }
     }
 
@@ -766,8 +774,9 @@ internal static class Finance
         return own;
     }
 
-    private static void Ask(PieState st, string path)
+    private static void Ask(PieState st, string path, bool before = false)
     {
+        if (before) { AskBefore(st, path); return; }
         st.Want = st.Got = 0;
         var items = st.Items;
         try
@@ -828,22 +837,11 @@ internal static class Finance
         body.style.alignItems = Align.Center;
         body.style.flexGrow = 1;
 
-        // Totals rows FM may include would double the slices: drop a row equal to the sum of the others.
-        var items = st.Items.Where(x => x.V > 0 && !x.Name.StartsWith("Total", StringComparison.OrdinalIgnoreCase)).ToList();
-        if (items.Count > 2)
-        {
-            var big = items.OrderByDescending(x => x.V).First();
-            double rest = items.Where(x => x != big).Sum(x => x.V);
-            if (Math.Abs(big.V - rest) <= rest * 0.02) items.Remove(big);
-        }
-        items = items.OrderByDescending(x => x.V).ToList();
-        if (items.Count > 6)
-        {
-            var other = new Item { Name = "Other", V = items.Skip(5).Sum(x => x.V), C = OtherCol };
-            double f = MoneyFactor(items);
-            other.Shown = double.IsNaN(f) ? "" : Cash(other.V * f);
-            items = items.Take(5).Append(other).ToList();
-        }
+        var kinds = FinanceRule.Items(st.Items.Select(x => x.K)); double mf = FinanceRule.Rate(kinds);
+        var (named, rest, smaller) = FinanceRule.Ring(kinds);
+        var items = named.Select(k => new Item { Name = k.Name, Shown = k.Said, V = Math.Abs(k.V) }).ToList();
+        if (smaller > 0) items.Add(new Item { Name = FinanceRule.Smaller(smaller), V = rest, C = OtherCol, Shown = double.IsNaN(mf) ? "" : Cash(rest * mf) });
+        Sign(kinds);
         for (int i = 0; i < items.Count; i++) if (items[i].C.a == 0) items[i].C = Palette[i % Palette.Length];
         double total = items.Sum(x => x.V);
 
@@ -894,7 +892,6 @@ internal static class Finance
         }, Keep);
 
         // centre: the total
-        double mf = MoneyFactor(items);
         var centre = new VisualElement();
         centre.style.position = Position.Absolute;
         centre.style.left = 0; centre.style.top = 0; centre.style.right = 0; centre.style.bottom = 0;
@@ -956,19 +953,146 @@ internal static class Finance
         }
     }
 
-    // Money per unit of PropertyValue, from FM's own DisplayValue strings (NaN when none can be read).
-    private static double MoneyFactor(List<Item> items)
+    // The currency of FM's own texts
+    private static void Sign(List<FinanceRule.Kind> kinds) { foreach (var k in kinds) if (ContractPlan.ParseMoney(k.Said).Sym is { } sym) { _sym = sym; return; } }
+
+    // ---- the table beside the ring -----------------------------------------------------------------------------------
+
+    private static readonly string[] Earlier = { "LastMonth", null, "LastSeason", null };      // FM has no period before last month or last season
+    private static readonly float[] TableCols = { 92, 46, 56 };      // total, share, change; the name has the rest (about 160)
+    private const float TableRow = 20, TableText = 13;
+
+    private static void AskBefore(PieState st, string path)
     {
-        foreach (var it in items)
+        var items = st.Before;
+        try
         {
-            if (it.V <= 0 || string.IsNullOrEmpty(it.Shown)) continue;
-            var (sym, m) = ParseCash(it.Shown);
-            if (double.IsNaN(m) || m == 0) continue;
-            if (sym != null) _sym = sym;
-            return Snap(Math.Abs(m) / it.V);
+            st.Handles.Add(Fm.Request(_club, path, v =>
+            {
+                if (st.BeforeWant != 0) return;
+                var list = Fm.AsList(v);
+                int n = Fm.N(list);
+                if (n == 0) { st.BeforeWant = -1; return; }
+                st.BeforeWant = n * 2;
+                for (int i = 0; i < n; i++)
+                {
+                    var it = new Item(); items.Add(it);
+                    var row = Fm.AsTyped(list[i]);
+                    bool a = false, b = false;
+                    st.Handles.Add(Fm.Request(row, "Name", x => { if (a) return; a = true; st.BeforeGot++; it.Name = Fm.Text(x?.AsString() ?? ""); }));
+                    st.Handles.Add(Fm.Request(row, "PropertyValue", x => { if (b) return; b = true; st.BeforeGot++; it.V = Math.Abs(Fm.Num(x) ?? 0); }));
+                }
+            }));
         }
-        return double.NaN;
+        catch (Exception e) { st.BeforeWant = -1; if (_notes++ < 20) Out.Line($"finance: {path}: {e.Message}"); }
     }
+
+    // Outlier's table goes in where FM's stands, in the box the skin draws round FM's. Only where the skin has made the row for the two
+    private static void Seat(PieState st, string slotName)
+    {
+        try
+        {
+            string name = st.Kind == "income" ? "IncomeTable" : "ExpendituresTable";
+            var fm = _block.Q(name, (string)null); var row = fm?.hierarchy.parent;
+            if (row == null || row.name != slotName.Replace("Pie", "Split")) { if (_notes++ < 20) Out.Line($"finance: #{name} not beside its ring: FM's table stays"); return; }
+            string ours = "olr-fin-table-" + st.Kind;
+            for (int i = row.hierarchy.childCount - 1; i >= 0; i--) if (row.hierarchy[i]?.name == ours) row.hierarchy[i].RemoveFromHierarchy();
+            var box = new VisualElement { name = ours };
+            box.AddToClassList("olr-fin-table");
+            var s = box.style; s.flexGrow = 1; s.flexShrink = 1; s.flexBasis = 0; s.minWidth = 0; s.minHeight = 0; s.overflow = Overflow.Hidden;
+            var head = Row(box); head.style.height = 24; head.style.flexShrink = 0; head.style.alignItems = Align.Center; head.style.marginRight = Gutter;
+            head.style.borderBottomWidth = 1; head.style.borderBottomColor = Hex(Olr.Rule);
+            TableCell(head, 0, st.Kind == "income" ? "Breakdown" : "Item", 12, Mute, true);
+            TableCell(head, TableCols[0], "Total", 12, Mute, true); TableCell(head, TableCols[1], "Share", 12, Mute, true);
+            st.Changed = TableCell(head, TableCols[2], "Change", 12, Mute, true);
+            Tip.Add(head, (at, r) => st.Since == "" || at.x < r.xMax - TableCols[2] ? null : new Tip.Info { Title = "Change", Accent = Hex(Olr.Accent), Note = "How much more or less of the whole it is than " + st.Since });
+            var sv = new ScrollView(ScrollViewMode.Vertical);
+            sv.style.flexGrow = 1; sv.style.flexShrink = 1; sv.style.flexBasis = 0; sv.style.minHeight = 0;
+            SlimScroll(sv);
+            box.Add(sv);
+            row.hierarchy.Insert(row.hierarchy.IndexOf(fm) + 1, box);
+            st.FmTable = fm; st.Table = box; st.Rows = sv;
+            fm.style.display = DisplayStyle.None;
+        }
+        catch (Exception e) { FmTableBack(st); if (_notes++ < 20) Out.Line($"finance: {st.Kind} table: {e.Message}; FM's stays"); }
+    }
+
+    private static void FmTableBack(PieState st)
+    {
+        try { if (st.FmTable != null) st.FmTable.style.display = StyleKeyword.Null; } catch { }
+        try { if (st.Table != null) st.Table.style.display = DisplayStyle.None; } catch { }
+    }
+
+    private static Color Mute => Hex(Olr.Mute);
+
+    private static Label TableCell(VisualElement row, float w, string text, float size, Color col, bool bold = false)
+    {
+        var l = Lbl(row, text, size, col, bold);
+        l.style.whiteSpace = WhiteSpace.NoWrap; l.style.unityTextAlign = TextAnchor.MiddleLeft; l.style.paddingLeft = 4;
+        if (w > 0) { l.style.width = w; l.style.flexShrink = 0; } else { l.style.flexGrow = 1; l.style.flexBasis = 0; l.style.minWidth = 0; }
+        return l;
+    }
+
+    // A fault of ours: FM's table comes back
+    private static void Guarded(PieState st, Action<PieState> part)
+    {
+        try { part(st); }
+        catch (Exception e) { st.Due = null; st.Sheet = null; FmTableBack(st); if (_notes++ < 20) Out.Line($"finance: {st.Kind} table: {e.Message}; FM's is back"); }
+    }
+
+    private static void StartTable(PieState st)
+    {
+        if (st.Table == null) return;
+        var now = FinanceRule.Items(st.Items.Select(x => x.K));
+        // no answer at all: FM's own table, where it is of the period chosen
+        if (now.Count == 0 && _period == 0) { FmTableBack(st); return; }
+        st.FmTable.style.display = DisplayStyle.None; st.Table.style.display = DisplayStyle.Flex;
+        var before = st.Before.Count == 0 ? null : FinanceRule.Items(st.Before.Select(x => x.K));
+        var rows = FinanceRule.Table(now, before, _sym);
+        bool since = rows.Any(r => !double.IsNaN(r.Change));
+        st.Since = since ? PeriodNames[_period == 0 ? 1 : 3].ToLowerInvariant() : "";
+        st.Changed.style.visibility = since ? Visibility.Visible : Visibility.Hidden;
+        st.Due = rows; st.Sheet = new VisualElement();
+        if (_notes++ < 30) Out.Line($"finance: {st.Kind} table {Periods[_period]}: {rows.Count} rows; " + string.Join(", ", rows.OrderByDescending(r => r.Share).Take(4).Select(r => $"{r.Name} {r.Total} {FinanceRule.Percent(r.Share)} {FinanceRule.Percent(r.Change)}")) + (since ? "" : "; no period before"));
+    }
+
+    // Six rows a frame, about a millisecond, off the page; all of them go on it together
+    private static void SomeRows(PieState st)
+    {
+        float full = st.Table.contentRect.width is > 100f and var w ? w : 366f, room = full - Gutter - TableCols.Sum() - 8;
+        for (int end = Math.Min(st.Due.Count, st.Sheet.childCount + 6); st.Sheet.childCount < end;) TableLine(st.Sheet, st.Sheet.childCount, st.Due[st.Sheet.childCount], room, st.Since != "");
+        if (st.Sheet.childCount < st.Due.Count) return;
+        st.Rows.Clear(); st.Rows.scrollOffset = Vector2.zero;
+        st.Rows.Add(st.Sheet);
+        st.Due = null; st.Sheet = null;
+    }
+
+    private static void TableLine(VisualElement sheet, int i, FinanceRule.Row r, float room, bool since)
+    {
+        var line = Row(sheet);
+        line.style.height = TableRow; line.style.flexShrink = 0; line.style.alignItems = Align.Center;
+        if (i % 2 == 1) line.style.backgroundColor = Hex(Olr.Tile);
+        TableCell(line, 0, r.Name, Whole(r.Name, room), Text);
+        TableCell(line, TableCols[0], r.Total, Whole(r.Total, TableCols[0] - 8), Text);
+        string share = FinanceRule.Percent(r.Share), change = FinanceRule.Percent(r.Change);
+        TableCell(line, TableCols[1], share, Whole(share, TableCols[1] - 6), Text);
+        if (!since) return;
+        int way = FinanceRule.Way(r.Change);
+        var arrow = new VisualElement { pickingMode = PickingMode.Ignore };
+        arrow.style.width = 13; arrow.style.height = TableRow; arrow.style.flexShrink = 0;
+        line.Add(arrow);
+        if (way != 0) Paint(arrow, (p, box) =>
+        {
+            float x = 7, y = box.height / 2;
+            p.strokeColor = way > 0 ? Hex(Olr.Good) : Hex(Olr.Bad); p.lineWidth = 1.6f; p.BeginPath();
+            p.MoveTo(new Vector2(x - 4, y + 2 * way)); p.LineTo(new Vector2(x, y - 2 * way)); p.LineTo(new Vector2(x + 4, y + 2 * way)); p.Stroke();
+        }, Keep);
+        TableCell(line, TableCols[2] - 13, change, Whole(change, TableCols[2] - 13 - 4), Text).style.paddingLeft = 2;
+    }
+
+    // Letters as large as the table's, or as large as the room lets the whole text be. A label of ours has the font's own widths (the ring's key on the
+    // picture of 28 Dec: "Player Wages" at 12 is 72), a name that is a link 1.3 times those, which is what Drawn counts with
+    private static float Whole(string s, float room) { float z = TableText; while (z > 10 && Sheet.Drawn(s, z) / 1.25f > room) z--; return z; }
 
     private static void Sector(Painter2D p, Vector2 c, float r0, float r1, float a0, float a1, Color col)
     {

@@ -66,15 +66,8 @@ internal static class TransferPlan
     internal static string Whole(double v) => double.IsNaN(v) || v <= 0 ? "-" : Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
     internal static string RatingText(double v) => double.IsNaN(v) || v <= 0 ? "-" : v.ToString("0.00", CultureInfo.InvariantCulture);
 
-    // £5.75M, £38.5M, £243M, £400K: three figures at most, as FM's own.
-    internal static string Money(double v, string sym)
-    {
-        if (double.IsNaN(v)) return "-";
-        double a = Math.Abs(v);
-        string F(double x) => x.ToString(x >= 99.95 ? "0" : x >= 9.995 ? "0.#" : "0.##", CultureInfo.InvariantCulture);
-        string n = a >= 999.5e6 ? F(a / 1e9) + "BN" : a >= 999.5e3 ? F(a / 1e6) + "M" : a >= 999.5 ? F(a / 1e3) + "K" : a.ToString("0", CultureInfo.InvariantCulture);
-        return (v < 0 ? "-" : "") + sym + n;
-    }
+    // £5.75M, £38.49M, £242M, £400K: cut, as FM's own.
+    internal static string Money(double v, string sym) => MoneyRule.Said(v, sym);
     internal static string Signed(double v, string sym) => (v > 0 ? "+" : "") + Money(v, sym);
 
     internal static string Fee(Deal d, double factor, string sym) =>

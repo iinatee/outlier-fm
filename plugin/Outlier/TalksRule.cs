@@ -7,7 +7,19 @@ internal static class TalksRule
     // the squad table: its title, its labels, a row a player; the skin keeps room for some rows, fewer make it lower
     public const float Head = 36f, Labels = 24f, Row = 33f, Line = 1f;
     public static int Rows(float height) => float.IsNaN(height) ? 1 : System.Math.Max(1, (int)System.Math.Floor((height - Line - Head - Labels) / Row + 0.05f));
-    public static float Place(int rows) => Line + Head + Labels + rows * Row;
+    public static float Place(int rows, float row = Row) => Line + Head + Labels + rows * row;
+
+    // a row with a second line under the name, in a staff member's table where it is narrow (16:9), and the headings that are shorter
+    // words there: with them the longest names are whole
+    public const float Tall = 40f;
+    public static string Short(string heading) => heading switch { "Goalkeeping" => "Keepers", "Youngsters" => "Youth", _ => heading };
+
+    // A text too wide for its room: the size it fits at, in quarters, never under the least. full, at: the size it has with room
+    // enough, and now; need: how wide it is now
+    public const float Least = 11f;
+    public static float Smaller(float full, float at, float need, float room) =>
+        !(at > 0f) || !(need > 0f) || !(room > 1f) ? full
+        : System.Math.Min(full, System.Math.Max(System.Math.Min(Least, full), (float)System.Math.Floor(at * (room - 1f) / need * 4f) / 4f));
 
     // On the page of terms the table takes the rows FM's terms leave it, and gives some of the skin's back when they need the room.
     // room: between the last term and the place at its present height, so the answer is the same once the place has it.
