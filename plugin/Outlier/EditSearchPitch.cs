@@ -30,16 +30,19 @@ internal static class EditSearchPitch
     private static readonly List<object> Keep = new();
     private static readonly List<TextElement> Fields = new();
     private static int[] _bits;                                  // FM's bit for each place on the pitch, by its number there
-    private static int _mask, _shown, _errors, _lines;
+    private static int _mask, _shown, _errors, _lines;            // both for as long as the page is open
     private static bool _heard, _told;
-    private static float _soon, _looked;
+    private static float _soon, _looked, _again;
+    private static VisualElement _page;
 
     // the search has just changed: look at once, and for a moment at every frame
     internal static bool Changed => _soon > 0;
 
     private static void Log(string s) { if (_lines++ < 12) Out.Line("editsearch: " + s); }
 
-    internal static void Drop()
+    internal static void Drop() { Clear(); _page = null; _errors = _lines = 0; }
+
+    private static void Clear()
     {
         Fm.Release(Handles);
         try { _head?.Clear(); } catch { }
@@ -50,7 +53,7 @@ internal static class EditSearchPitch
 
     internal static void Find(VisualElement page)
     {
-        if (_errors > 3) return;
+        _page = page;
         try
         {
             _panel = page.Q("TacticsPanel", (string)null)?.TryCast<FMTacticsPanel>();
@@ -73,7 +76,8 @@ internal static class EditSearchPitch
         catch (Exception e) { Fail(e); }
     }
 
-    private static void Fail(Exception e) { if (_errors++ < 3) Log("the pitch: " + Settings.FirstLine(e.Message)); Drop(); }
+    // begun anew a second later, three times at most while the page is open
+    private static void Fail(Exception e) { _errors++; Out.Line("editsearch: the pitch: " + Settings.FirstLine(e.Message)); Clear(); _again = Time.realtimeSinceStartup + 1f; }
 
     private static bool None => EditSearchRule.Any(_mask);       // no position picked: any will do
     private static int Count(int mask) => BitOperations.PopCount((uint)(mask & EditSearchRule.OnPitch));
@@ -87,7 +91,8 @@ internal static class EditSearchPitch
 
     internal static void Look(StreamedListView conditions, float now)
     {
-        if (_panel == null || _errors > 3) return;
+        if (_panel == null && _errors is > 0 and < 4 && _page != null && now > _again) Find(_page);
+        if (_panel == null) return;
         try
         {
             Follow(now);
