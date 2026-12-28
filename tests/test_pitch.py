@@ -93,6 +93,22 @@ def test_five_boxes_in_a_row_do_not_touch():
     assert P.HIGH + 32 - P.FACE_TOP <= 77
 
 
+def test_the_box_is_one_dark_with_no_gap_between_its_rows():
+    """0.49.0, 28 Dec 2026: a dot of the pitch's halfway line between the roles and the stars, and the stars and the name on two darks"""
+    name = lambda c: engine.arg(engine.STR_T, b'\x01' + engine.vs(c)); kids = {1: [2, 5], 2: [3, 4], 3: [], 4: [], 5: []}
+    kinds = {1: 'ComponentElement', 2: 'FMPitchPosition', 3: 'VisualElement', 4: 'SIStyleSetter', 5: 'VisualElement'}
+    classes = {1: ['tactics-position-details-layout'], 4: ['tactics-visualiser-player-bottom']}
+    refs = []
+    for r, k in kids.items():
+        refs.append({'rid': r, 'data': {'m_Id': r, 'm_FullTypeName': 'X.' + kinds[r], 'm_Classes': classes.get(r, []), 'm_RuleIndex': -1, 'm_Children': [{'rid': x} for x in k],
+                                        'm_Parent': {'rid': next((q for q in kids if r in kids[q]), -1)}, 'm_SerializedData': {'rid': r + 10}}})
+        refs.append({'rid': r + 10, 'data': {'name': '', 'BindFunction': {'m_inputs': {'m_variable': {'m_argumentBytes': list(name(b'other') + name(P.FM_DARK))}}}}})
+    t = engine.Tree(FakeObject({'references': {'RefIds': refs}}))
+    P._ground(t)
+    assert bytes(t.refs[14]['data']['BindFunction']['m_inputs']['m_variable']['m_argumentBytes']) == name(b'other') + name(P.DARK)     # the stars' own class
+    assert t.refs[2]['data']['m_Classes'] == ['background-black']                              # what the rows stand in: seen where two come out a dot apart
+
+
 def test_the_name_has_the_room_the_plugin_counts_with():
     src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'plugin', 'Outlier', 'PitchFit.cs')).read()
     room = float(re.search(r'const float Room = ([0-9.]+)f', src)[1])
