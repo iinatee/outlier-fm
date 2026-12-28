@@ -158,7 +158,7 @@ internal static partial class MatchDay
         if (!Panels.TryGetValue(name, out int which) || !(name.StartsWith("PressConference") ? RoomWanted : Wanted(which))) return false;
         bool room = name.StartsWith("PressConference"); if (room && _p is { Room: true, Host: { panel: not null } } on && on.Panel.Pointer == panel.Pointer) return true;      // FM only says again that it is there
         Close();
-        if (which == News || name == Post || room) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
+        if (which == News || name == Post || room || _r is { Room: not null }) { _r?.End(); _r = null; _cards = 0; }        // another match, or the same one again after a change: read anew
         if (which == News) { MatchBreak.Drop(); _heard = null; }
         _left = null;
         var p = _p = new Page { Panel = panel, Which = which, After = name == Post, Room = room, From = Time.realtimeSinceStartup };
