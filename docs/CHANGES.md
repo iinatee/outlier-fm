@@ -49,6 +49,11 @@ The page came up, also after 20 s away, and Change opened the contract.
 - **A match that hasn't kicked off stood in Latest scores as 0 - 0** (Aston Villa v Sunderland, 17:30, during a match at 15:00). FM gives it that result. It shows its kick-off time now, in a softer colour, until FM says it has begun: `NowRule.ToCome`, FM's `IsFutureMatch` without `HasFinalResult`, as FM's own row tells it. On the match page and at half time; the full-time results went by the same rule already.
 - **"FM's button not found" in the box before a match.** Where the manager looks after the set pieces and has none yet, FM asks in the same box to set them up, with one button, "Ok" (`OpenWizard`). Outlier's box came up with a yes and a no FM didn't have, and pressing one brought FM's box up instead. Outlier's waits for a button of FM's now (`DayRule.Box`), and this question is left to FM's box at once. Log: "the set pieces are to be set up first".
 
+## 28 Dec 2026: Team meetings and player meetings stopped at their title (NOT YET SEEN IN GAME)
+
+- The title put into FM's bar had no key, which a view needs for each of its parts: the first team meeting in the game was left to FM's page (0.48.2). The page of a talk with one player uses the same bar and would have stopped too. It has one now, and a test goes over everything these pages give to a view, with 4,000 mixes of what FM may leave out.
+- When you begin and nothing has been said yet, the answers stand right under your name. Staff in a team meeting aren't counted as players.
+
 ## 28 Dec 2026: What the first run of 0.48.0 showed of the agent and player windows (NOT YET SEEN IN GAME)
 
 - **An agent opened as "Player", without his demands.** FM asks an agent in `QuickChatDynamicCard` too, its window for short talks, and `person` is the player there. Who speaks now decides (`MeetRule.With`): the player, his agent, or somebody else, who stays FM's.

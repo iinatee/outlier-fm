@@ -121,4 +121,38 @@ public class MeetingTests
         Assert.False(MeetRule.Told(false, true, true, false)); Assert.False(MeetRule.Told(false, false, false, false)); Assert.False(MeetRule.Told(false, false, true, false));
         foreach (string page in new[] { "meeting-agent-later", "meeting-agent-long", "meeting-agent-much" }) Assert.NotEmpty(All(Page(page).Kids.Single(k => k.Key == "wants")).Where(b => b.Wrap && b.Text != null));
     }
+
+    // What a ClubView is given: every part at the top has a name of its own. The bar's title had none, so no team meeting and no page of a talk could open (run of 0.48.2)
+    private static void Keyed(string at, Bx b)
+    {
+        var keys = b.Kids.Select(k => k.Key).ToList(); Assert.True(keys.All(k => !string.IsNullOrEmpty(k)), $"{at}: a part without a key after \"{keys.TakeWhile(k => !string.IsNullOrEmpty(k)).LastOrDefault()}\"");
+        Assert.True(keys.Distinct().Count() == keys.Count, $"{at}: {string.Join(", ", keys.GroupBy(k => k).Where(g => g.Count() > 1).Select(g => g.Key))} twice");
+        foreach (var k in b.Kids) { var live = All(k).Where(q => q.Live != null).Select(q => q.Live).ToList(); Assert.True(live.Distinct().Count() == live.Count, $"{at}/{k.Key}: a live part twice"); }
+    }
+
+    [Fact]
+    public void EveryPartOfEveryPageHasAKeyOfItsOwn()
+    {
+        foreach (string club in new[] { "", "Arsenal", "Borussia M\u00f6nchengladbach" }) { foreach (string title in new[] { "Team Meeting", "Player Meeting" }) Keyed($"bar of {title}, {club}", MatchGrid.MeetBar(club, title)); Keyed("bar of a press conference, " + club, MatchGrid.PressBar(club)); }
+        foreach (float w in new[] { 2258f, 1680 }) foreach (var (name, b) in Meetings.Pages(w, 856).Concat(PressRooms.Pages(w, 856))) Keyed(name, b);
+    }
+
+    // Any mix of what FM may leave out or give late, in every kind of talk: a page is made of it, and every part has its key
+    [Fact]
+    public void WhateverFmLeavesOutThereIsAPage()
+    {
+        var any = new System.Random(5); bool Yes() => any.Next(2) == 0; string S(params string[] l) => Yes() ? "" : l[any.Next(l.Length)]; Named M(string n) => Yes() ? N(n) : new Named();
+        for (int i = 0; i < 4000; i++)
+        {
+            var kind = (MeetKind)(i % 4); var r = new MeetFacts { Kind = kind, Sort = S("National Agent"), Bond = S("No relationship with you"), Sum = S("He is pleased"), Wanted = Yes() }; var f = r.Day; r.Room.Boss = M("You"); r.Room.Mood = S("Tense"); r.Room.NoTable = Yes();
+            f.Ready = Yes(); f.Settled = Yes(); f.Known = Yes(); f.Done = Yes(); f.Turning = Yes(); f.Asker = M("A 0"); f.Paper = S("Team leader"); f.AskerSaid = S("Annoyed", "Unheard of"); f.AskerLevel = any.Next(-1, 9); f.Question = S("What are you going to change?"); f.MoreName = S("Additional actions"); f.Said = S("Answer 0", "Gone");
+            for (int k = any.Next(4); k > 0; k--) { var h = new Say { Head = Yes(), Text = S("Convince"), Path = "opt:" + k }; for (int j = any.Next(4); j > 0; j--) h.In.Add(new Say { Text = S("Answer 0", "Answer 1"), Path = $"opt:{k}/{j}", Off = Yes() }); f.Says.Add(h); }
+            for (int k = any.Next(3); k > 0; k--) f.More.Add(new Say { Text = "End the meeting", Path = "exit:" + k }); f.Open = S("more");
+            for (int k = any.Next(3) * any.Next(20); k > 0; k--) r.In.Add(new Sat { P = M("A " + k), Plays = S("GK", "D (C)", "AM (RLC), ST (C)", "?"), Mood = S("Annoyed", "Pleased", "Unheard of"), Level = any.Next(-1, 9), Standing = S("Influential"), Sort = S("Coach"), Nature = S("Balanced"), Glad = Yes() ? double.NaN : any.Next(-5, 90), Speaks = Yes() });
+            r.In = MeetRule.Take(new(), MeetRule.Up(r.In), Yes()); for (int k = any.Next(5); k > 0; k--) r.Past.Add((M("A"), S("Something said"), Yes())); if (Yes()) r.Ended.Add(("Promises", new() { ("Said", S("3 months left")) })); for (int k = any.Next(9); k > 0; k--) r.Wants.Add(M("Demand " + k));
+            for (int k = any.Next(24); k > 0; k--) f.Table.Add(new CompRow { Pos = any.Next(24), Team = M("Club " + k), Ours = Yes() }); for (int k = any.Next(9); k > 0; k--) { f.Last.Add(new Game { Opp = M("Club"), Day = S("1/11/2026"), Score = S("1 - 0", "-"), Over = true }); r.Room.Next.Add(new Game { Opp = M("Club"), Day = S("1/12/2026") }); }
+            r.Man = new MeetMan { P = M("A 0"), Plays = S("ST (C)"), Mask = any.Next(3) * 4, Age = Yes() ? 20 : double.NaN, Until = Yes() ? (2027, 6, 30) : default, From = Yes() ? (2024, 1, 1) : default, Felt = Yes(), Promised = Yes(), Wage = S("\u00a31K p/w") }; for (int k = any.Next(5); k > 0; k--) { r.Man.Pleased.Add(M("Reason")); r.Man.Worried.Add(M("Reason")); r.Man.Years.Add(new MeetSeason { Year = S("2025/26") }); r.Man.Promises.Add(new MeetPromise { Said = S("A promise") }); r.Squad.Add(new Rival { P = M("A " + k), Mask = 4 }); }
+            r.Man.Years = MeetRule.Latest(r.Man.Years); bool still = Yes(); Keyed($"{kind} {i}", r.Window ? MatchGrid.MeetWindow(r, still) : MatchGrid.Meeting(r, i % 8 < 4 ? 2258 : 1680, 856, still));
+        }
+    }
 }
