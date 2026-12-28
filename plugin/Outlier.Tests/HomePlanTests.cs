@@ -84,7 +84,7 @@ public class HomePlanTests
     }
 
     // What comes up under the mouse (owner 23 Dec 19:49, on 0.18.0, a date over three lines running into the next line: "Pop ups need work")
-    [Theory, InlineData(2061, 889), InlineData(2258, 860)]
+    [Theory, InlineData(2061, 889), InlineData(2226, 889), InlineData(2258, 860)]
     public void An_injured_player_among_yours_says_so_in_every_look_and_the_rest_do_not(int w, int h)
     {
         int seen = 0;

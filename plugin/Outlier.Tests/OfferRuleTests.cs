@@ -259,7 +259,7 @@ public class OfferRuleTests
     // ---- the page ---------------------------------------------------------------------------------------------------------------------------------
 
     // The owner 23 Dec 05:07: "be able to accept, decline or stall etc": every offer that waits for an answer has all four, and they are its own
-    [Theory] [InlineData(2061f, 889f)] [InlineData(RecruitDraw.MinW, RecruitDraw.MinH)]
+    [Theory] [InlineData(2061f, 889f)] [InlineData(2226f, 889f)] [InlineData(RecruitDraw.MinW, RecruitDraw.MinH)]
     public void Every_offer_that_needs_an_answer_has_its_four_buttons(float w, float h)
     {
         var f = Recruits.Full();
@@ -277,7 +277,7 @@ public class OfferRuleTests
     }
 
     // Whatever FM says of an offer, the words for it have room on its row
-    [Theory] [InlineData(2061f, 889f)] [InlineData(RecruitDraw.MinW, RecruitDraw.MinH)]
+    [Theory] [InlineData(2061f, 889f)] [InlineData(2226f, 889f)] [InlineData(RecruitDraw.MinW, RecruitDraw.MinH)]
     public void Every_state_of_an_offer_fits_its_row(float w, float h)
     {
         var f = Recruits.Full(); var bad = new List<string>();

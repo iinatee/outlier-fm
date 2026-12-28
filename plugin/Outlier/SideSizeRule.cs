@@ -1,0 +1,30 @@
+using System;
+
+namespace Outlier;
+
+// The whole page list at 16:9 (SideSize.cs): how much smaller everything is drawn. FM's pages need 20 columns of tiles, 1,649 units, beside the list's 196;
+// a 16:9 screen has 1,680 at FM's largest size, more at its smaller ones. No game types, so the tests can run it.
+internal sealed class SideSizeRule
+{
+    internal const float Page = 1650f, Need = RailFoldRule.List + Page;
+    internal const float Wait = 0.4f;           // FM lays all of it out anew before the width is read again
+    internal const float Most = 1.2f;           // smaller than this isn't read any more
+    private const int Tries = 3, Rounds = 6;    // FM sets its own size again after a change of its settings or of the window: from the start then, a few times
+
+    internal bool Failed { get; private set; }
+    private int _tries, _rounds; private float _at = -1f;
+
+    // How many times wider the screen is to be, in units; 0: nothing to do now
+    internal float Look(bool whole, float width, float now)
+    {
+        if (!whole || Failed || !(width > 100f)) return 0f;
+        if (width >= Need - 0.5f) { _tries = 0; return 0f; }
+        if (_at >= 0f && now - _at < Wait) return 0f;
+        float k = (Need + 0.5f) / width;
+        if (k > Most || _tries >= Tries || _tries == 0 && _rounds >= Rounds) { Failed = true; return 0f; }
+        if (_tries++ == 0) _rounds++;
+        _at = now; return k;
+    }
+
+    internal void Again() { Failed = false; _tries = _rounds = 0; _at = -1f; }
+}

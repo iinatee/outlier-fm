@@ -66,7 +66,7 @@ public class PrefPlanTests : IDisposable
         Assert.Equal(plain.Count, plain.Distinct().Count());
         // whatever is said is something PrefPage does
         var said = States().SelectMany(s => All(PrefPlan.Make(1320, 651, s.S))).Where(b => b.Do != null).Select(b => b.Do).Distinct();
-        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
+        Assert.All(said, d => Assert.Matches(@"^(theme:[a-z]+|group:[0-4]:(on|off)|bar:(club|theme)|tint:(off|yours|screen)|scale:(pct|attr)|look:[a-z]+|mine|step:[0-7]|swatch:(-1|\d+)|limit:[1-7]:-?1|reset|page:[0124]|layout:home:[0-5]|layout:continue:[0-7]|menurate:(60|120|144|180)|matchrate:(60|90|120|144|180)|graphics:(full|lighter)|numbers:(number|box|bar)|pitch:(green|theme|grass)|accent:([a-z]+|hue-[01]\d|hue-2[0-3])|view:[012](:next)?|rows:(compact|normal|tall)|behind:(plain|grid|fade)|motion:(on|less|off)|side:(expanded|collapsed)|slot:[0-2]:(load|save|clear)|screens|screen:[A-Za-z]+)$", d));
     }
 
     // The owner 25 Dec 2026 17:30: "put the colours with the colours, display settings with the display settings"
@@ -76,8 +76,26 @@ public class PrefPlanTests : IDisposable
         var on = new[] { PrefPlan.Colours, PrefPlan.Rating, PrefPlan.Shown }.Select(p => All(PrefPlan.Make(1320, 651, new() { Page = p })).Where(b => b.Do != null).Select(b => b.Do.Split(':')[0]).Distinct().Except(new[] { "page", "reset" }).OrderBy(d => d)).ToArray();
         Assert.Equal(new[] { "accent", "bar", "behind", "pitch", "slot", "theme", "tint", "view" }, on[0]);
         Assert.Equal(new[] { "limit", "look", "scale", "step" }, on[1]);
-        Assert.Equal(new[] { "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens" }, on[2]);
+        Assert.Equal(new[] { "graphics", "group", "matchrate", "menurate", "motion", "numbers", "rows", "screens", "side" }, on[2]);
         Assert.DoesNotContain("numbers", Display.Fields);
+    }
+
+    // The owner 28 Dec 2026 15:22, of the list of main pages: "a preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9"
+    [Fact]
+    public void The_side_list_is_as_it_was_until_it_is_chosen()
+    {
+        static List<string> Of(bool narrow) => All(PrefPlan.Make(1320, 651, new() { Page = PrefPlan.Shown, Narrow = narrow })).Where(b => b.Do?.StartsWith("side:") == true).Select(b => b.Do).ToList();
+        string was = Display.Side.Now;
+        try
+        {
+            Display.Side.Choose("auto"); Assert.Equal(new[] { "side:collapsed" }, Of(false)); Assert.Equal(new[] { "side:expanded" }, Of(true));      // the one that isn't in use can be pressed
+            foreach (bool narrow in new[] { false, true })
+            {
+                Display.Side.Choose("expanded"); Assert.True(Display.SideWhole(narrow)); Assert.Equal(new[] { "side:collapsed" }, Of(narrow));
+                Display.Side.Choose("collapsed"); Assert.False(Display.SideWhole(narrow)); Assert.Equal(new[] { "side:expanded" }, Of(narrow));
+            }
+        }
+        finally { Display.Side.Choose(was); }
     }
 
     // The owner 26 Dec 2026 16:14, on the settings during a match: "The FPS setting is another one"

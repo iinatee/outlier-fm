@@ -46,7 +46,8 @@ def test_every_tile_is_pinned_and_the_layout_may_show():
     for g in t['m_gridComponents']:
         x, y, w, h = N.CONTRACT_PLAN[g['m_elementID']]
         assert g['m_location'] == {'x': x, 'y': y, 'width': w, 'height': h} and g['m_isOptional'] == 0
-        assert g['m_minSize'] == g['m_maxSize'] == {'x': w, 'y': h}
+        assert g['m_minSize'] == {'x': w, 'y': h} and g['m_maxSize'] == {'x': w + (N.SPARE if h == N.ROWS else 0), 'y': h}
+    assert sum(g['m_minSize'] != g['m_maxSize'] for g in t['m_gridComponents']) == 1      # one, as high as the page: with the page list collapsed
     assert ctx.objs['older'].tree == before   # FM's own layout stays whole behind it
 
 

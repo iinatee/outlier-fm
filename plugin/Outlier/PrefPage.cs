@@ -43,6 +43,7 @@ internal static class PrefPage
     private static float _goes = -10;                                  // when FM began to close the window
     private static int _mouse;                                         // the last move of the mouse that was answered (PrefHelp)
 
+    internal static bool Up => _panel?.panel != null;                 // FM's window is open
     internal static VisualElement Host => _host;                      // ScaleUi's walk leaves it alone
 
     private static void Note(string s) { if (_notes++ < 30) Out.Line("prefs: " + s); }
@@ -292,7 +293,7 @@ internal static class PrefPage
     private static void Draw()
     {
         _drawn = Drawn;
-        S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Home = Layouts.Home; S.Continue = Layouts.Continue; S.Waiting = Settings.Waiting(); S.Unsaved = PrefHold.Changed(Now, Settings.Saved);
+        S.Narrow = RailFold.On; S.BarClub = ThemeUi.BarClub; S.Tint = ThemeUi.Tint; S.Screen = ThemeUi.Screen; S.Club = ThemeUi.Own; S.Shows = Settings.Reads; S.Home = Layouts.Home; S.Continue = Layouts.Continue; S.Waiting = Settings.Waiting(); S.Unsaved = PrefHold.Changed(Now, Settings.Saved);
         _line.style.backgroundColor = Hex(Olr.White);
         _view.Zoom = PrefPlan.Zoom(_w, _h);
         _view.Show(PrefPlan.Make(_w, _h, S));
@@ -371,6 +372,7 @@ internal static class PrefPage
             case "menurate": Show(() => Display.MenuRate.Choose(p[1])); Note("menu frame rate " + Display.MenuRate.Now); break;
             case "matchrate": Show(() => Display.MatchRate.Choose(p[1])); Note("match frame rate " + Display.MatchRate.Now); break;
             case "graphics": Show(() => Display.Graphics.Choose(p[1])); Note("match graphics " + Display.Graphics.Now); break;
+            case "side": Show(() => Display.Side.Choose(p[1])); Note("side list " + Display.Side.Now); break;
             case "pitch": ThemeUi.Set(() => Theme.Ground(p[1])); break;
             case "accent": ThemeUi.Set(() => Theme.Highlight(p[1] == "custom" ? Theme.Custom(S.Hue).Key : p[1])); if (Theme.CustomOf(Theme.Accent) is >= 0 and var hue) S.Hue = hue; break;
             case "view": S.View = N(1); break;
@@ -394,7 +396,7 @@ internal static class PrefPage
         switch (S.Page)
         {
             case PrefPlan.List: foreach (var (_, of) in Display.Screens) foreach (var (key, _) in of) Settings.Writes(key, true); break;
-            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate, Display.Graphics }) s.Choose(s.First); Keep_(); break;
+            case PrefPlan.Shown: foreach (var s in new[] { Display.Numbers, Display.Rows, Display.Motion, Display.MenuRate, Display.MatchRate, Display.Graphics, Display.Side }) s.Choose(s.First); Keep_(); break;
             case PrefPlan.Layout: Layouts.Pick(LayoutRule.Home, 0); Layouts.Pick(LayoutRule.Continue, 0); break;
             case PrefPlan.Rating:
                 S.Step = -1; Scale.ChooseSet(Scale.Attributes.Default.Key); if (Scale.Attributes.Moved) Scale.Attributes.Limits();

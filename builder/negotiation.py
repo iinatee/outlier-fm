@@ -28,6 +28,8 @@ import struct
 
 # The page beside the talks panel is 21 columns by 10 rows at 3440 x 1440 with the main page list (navigation.py) at its
 # left; 23 before it (pitch 82.03 UI units, gap 16.4). A pinned layout wider than the page would not be drawn whole.
+# With the list collapsed (RailFold.cs) it has two more, which the one tile that is as high as the page takes.
+ROWS, SPARE = 10, 2
 REPORT, INFO, WAGE, TERMS = 'PortalPlayerReport', 'Contract Negotiation Other Info Block', 'Wage Budget Impact Block', 'Contract Negotiation Contents Block'
 BUDGETS, PLAYING, PROMISES = 'RecruitmentBudgets', 'Playing Time', 'Contract Negotiation Promises Block'
 OFFER, OFFER_TERMS = 'Transfer Offer Status Block', 'Transfer Offer Terms Block'
@@ -56,7 +58,7 @@ def _write_layout(ctx, first, older, plan, larger=None):
     for element, (x, y, w, h) in plan.items():
         g = copy.deepcopy(have[element]); g['m_isOptional'] = 0
         g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
-        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w, 'y': h}
+        g['m_minSize'] = {'x': w, 'y': h}; g['m_maxSize'] = {'x': w + (SPARE if h == ROWS else 0), 'y': h}
         if element in (larger or {}):
             name, *size = larger[element]; d = ctx.objs.get(name); d = d and d.read_typetree()
             fit = [c for c in (d or {}).get('<Configurations>k__BackingField', []) if [c['Size']['x'], c['Size']['y']] == size]

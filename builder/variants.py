@@ -70,15 +70,10 @@ USS_EDITS = {'21:9': [], '16:9': [
     ('styles/startmenus.uss', '.olr-badge-head', {'width': '330px'}),
     ('styles/startmenus.uss', '.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel.manager-creation-main-interaction-panel',
      {'padding': '36px 20px 24px 20px'}),
-    # The page list is a strip of icons at 16:9 that opens over the page (owner, 27 Dec: "Build all as drawn"; RailFold.cs; what it has of its
-    # own: styles/navigation.add.uss). FM's 20 columns of tiles need a page of 1,648.6 units (20 x 82.03 + 8), with 12 of it free at each side.
-    # The page is 1,649: it begins 7 under the strip of 44 and ends 6 past the screen, so its tiles stand 5 from the strip and 6 from the edge.
-    # A wider strip costs a column. Rows: 8 + 20 + 3 x 35 + 19 x 26 = 627 of 889; the bookmarks scroll in the rest. The icon stands in the
-    # middle of the strip, the name begins just past its edge.
-    ('styles/navigation.uss', '.olr-railed .main-card-report-body.main-card-report-body, .olr-railed .main-menu-layer-body.main-menu-layer-body',
-     {'left': '37px', 'right': '-6px'}),
-    ('styles/navigation.uss', '.olr-rail .olr-nav-main', {'height': '26px', 'padding': '0 16px 0 10px'}),
-    ('styles/navigation.uss', '.olr-rail .olr-ico', {'margin-right': '15px'}),
+    # The page list is a strip of icons at 16:9 that opens over the page (owner, 27 Dec: "Build all as drawn"), and can be whole there and a strip at
+    # 21:9 since 0.49 (Preferences > Outlier > Side list): navigation.uss has both, RailFold.cs says which. Only its rows are higher at 16:9:
+    # 8 + 20 + 3 x 35 + 19 x 26 = 627 of 889; the bookmarks scroll in the rest.
+    ('styles/navigation.uss', '.olr-rail .olr-nav-main', {'height': '26px'}),
 ]}
 
 

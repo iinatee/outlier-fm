@@ -40,6 +40,16 @@ From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,
 - **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
 - Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
 - Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
+## 28 Dec 2026: the side list whole or as a strip, in either shape (NOT YET SEEN IN GAME)
+
+Owner, 28 Dec 15:22: "Can the sidebar have an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9".
+
+- Preferences > Outlier > Display > Side list: Expanded or Collapsed. Until it is chosen everything is as before: whole at 21:9, a strip of icons at 16:9 (`[Display] SideList = auto`). Saved with Confirm like the rest of the tab, and changed as the window closes; FM needn't be started again.
+- **Collapsed at 21:9:** the strip of 16:9. The page is 2,226 wide for 2,061: 27 columns of FM's tiles for 25. Layouts that were pinned to 25 give the two to one tile each: the list of fixtures, the table of a competition's Stages, the injured players, and the terms in contract and transfer talks (`SPARE` in rework.py and negotiation.py). With the list whole they are as before.
+- **Expanded at 16:9:** beside the whole list a page is two columns of tiles short of what FM's pages need, and would be cut. So everything is drawn about nine tenths as large, the bar and matches too (`SideSize.cs`: the size FM's panels are laid out for, as FM's Interface Scaling does it; FM's own setting stays). Nothing is resized where FM's scaling already leaves the room. If FM doesn't take the size, the list stays a strip and the log says so.
+- The strip's look is in navigation.uss for both shapes; `RailFold.Slim` says what the list is, `RailFold.On` still that the screen is 16:9.
+- Log: "railfold: the page list is", "sidesize:".
+
 ## 28 Dec 2026: Staff: roles whole at 16:9, the last tile of Overview; a player's tabs at 16:9 (NOT YET SEEN IN GAME)
 
 - Staff > Overview, both shapes: "Staff Transfer Activity" is as wide as the tiles beside it. FM adds it where columns are left over, from one column up; at 21:9 beside the page list it had exactly one ("STAFF TR"). It now comes with four, and the others share what is left. At 16:9 there is no room for it and it stays away, as before.
