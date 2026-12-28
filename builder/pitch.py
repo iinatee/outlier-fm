@@ -46,6 +46,7 @@ PROPS = {'align-items': 131073, 'align-self': 131074, 'bottom': 131080, 'flex-ba
          'flex-shrink': 131085, 'height': 131087, 'justify-content': 131088, 'left': 131089, 'margin-bottom': 131090,
          'margin-left': 131091, 'margin-right': 131092, 'margin-top': 131093, 'max-height': 131094, 'max-width': 131095,
          'min-height': 131096, 'min-width': 131097, 'position': 131102, 'right': 131103, 'top': 131104, 'width': 131105,
+         'display': 131081,
          'border-bottom-width': 131076, 'border-left-width': 131077, 'border-right-width': 131078, 'border-top-width': 131079,
          'border-bottom-color': 458758, 'border-left-color': 458761, 'border-right-color': 458762, 'border-top-color': 458763,
          'border-bottom-left-radius': 458759, 'border-bottom-right-radius': 458760, 'border-top-left-radius': 458764,
@@ -99,6 +100,7 @@ class Inline:
             pid = PROPS[{'text_align': '-unity-text-align', 'font_style': '-unity-font-style-and-weight'}.get(k, k.replace('_', '-'))]
             rule['m_Properties'] = [p for p in rule['m_Properties'] if p['m_Id'] != pid]
             if v is None and k.endswith('color'): continue      # Unity knows no 'auto' for a colour and notes it at every making (72 times in the 0.39.1 session): the sheets' colour
+            if k == 'display' and v == 'none': rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [{'m_ValueType': 1, 'valueIndex': 6}]}); continue      # a keyword, as FM's own templates have it
             if k == 'opacity' and isinstance(v, float): self.st['floats'].append(v); rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [{'m_ValueType': 2, 'valueIndex': len(self.st['floats']) - 1}]}); continue
             rule['m_Properties'].append({'m_Id': pid, 'm_CustomName': '', 'm_Line': -1, 'm_Values': [self._value(x) for x in (v if isinstance(v, list) else [v])]})
         return rid

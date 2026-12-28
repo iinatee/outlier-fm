@@ -21,7 +21,7 @@ internal static class SaveLoad
         ("League", League.NewSave), ("Squad", Squad.NewSave),
         ("PrefReturn", _ => PrefReturn.NewSave()), ("HomeTurn", _ => HomeTurn.NewSave()), ("HomeMail", _ => HomeMail.NewSave()), ("PageStay", _ => PageStay.NewSave()), ("PagePicture", _ => PagePicture.NewSave()),
         ("OpenWait", _ => OpenWait.End()), ("Beneath", _ => Beneath.NewSave()), ("HubKeep", _ => HubKeep.DayGoes()),
-        ("Answers", _ => Answers.NewSave()), ("DayWatch", _ => DayWatch.NewSave()),
+        ("Answers", _ => Answers.NewSave()), ("HiddenView", _ => HiddenView.NewSave()), ("DayWatch", _ => DayWatch.NewSave()),
         ("Loans", _ => Loans.NewSave()), ("Staff", _ => Staff.NewSave()), ("Youth", _ => Youth.NewSave()), ("Contracts", _ => Contracts.NewSave()),
         ("TransferHistory", _ => TransferHistory.NewSave()),
         ("ClubOurs", _ => ClubOurs.NewSave()), ("TeamHeat", _ => TeamHeat.NewSave()), ("LastMatchOpen", _ => LastMatchOpen.NewSave()), ("ClubPage", _ => ClubPage.NewSave()),
