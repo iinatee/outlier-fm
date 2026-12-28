@@ -12,9 +12,8 @@ Used by the installer (and its selftest) and by the tests. Needs only the standa
 import os, re
 
 ASPECTS = ('21:9', '16:9')                 # the same as engine.ASPECTS (engine needs UnityPy; this must not)
-# the shapes whose installer is attached to a published release (release.yml): 16:9 joins once it has been checked in
-# game at 16:9 (plan task 7); until then it is built and tested, not shipped
-RELEASED = ('21:9',)
+# the shapes a published release is made for (the app, app/)
+RELEASED = ('21:9', '16:9')
 ADD = '.add.uss'
 OVERLAY_DIRS = {'16:9': '16x9'}            # folder under skin/variants/ whose files replace the skin folder's
 

@@ -10,16 +10,21 @@ My dark, data-first skin for Football Manager 27.
 I'm making Outlier for my own game. It restyles FM's screens, rearranges their layouts and adds data views
 of its own. I want the interface to stay quiet, with colour kept for the data that stands out.
 
-## Status
+## Download
 
-**There is no public download yet.** I'm preparing the first release, and it will appear under
-[Releases](https://github.com/iinatee/outlier-fm/releases).
+1. **[Download Outlier](https://github.com/iinatee/outlier-fm/releases/latest/download/Outlier.exe)** (`Outlier.exe`, about 5 MB).
+2. Close FM, open `Outlier.exe` and press **Install**. It picks 21:9 or 16:9 from your screen, and you can choose the other
+   one. Windows may warn about an unknown publisher, because I haven't signed the app: **More info**, then **Run anyway**.
+3. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom). The first start can take a few minutes with
+   nothing on the screen, and needs the internet.
+
+The same app updates and uninstalls Outlier, and it can always put FM's own files back: see [how it works](docs/installer.md).
 
 | | |
 |---|---|
 | Game version | Football Manager 27.2.1, on Windows |
 | 21:9 screens | What I play on. Tested in game at 3440 × 1440 |
-| 16:9 screens | In progress: tested in game, and I'm still having faults fixed |
+| 16:9 screens | Tested in game at 1920 × 1080. A few labels are still cut short |
 | Other shapes | Not supported |
 
 ## What it changes
@@ -47,17 +52,18 @@ decide on anything major: see [how I handle reports](docs/bug-reports.md).
 
 ## How it is made
 
-Outlier has three parts:
+Outlier has four parts:
 
 | Part | Where | What it does |
 |---|---|---|
 | Skin | [`skin/`](skin) | Style sheets and pictures: colours, frames, menus |
-| Layout patches and installer | [`builder/`](builder) | Change the layout of FM's screens, and put everything in the game |
+| Layout patches | [`builder/`](builder) | Change the layout of FM's screens |
+| App | [`app/`](app) | Puts everything in the game, and takes it out again |
 | Plugin | [`plugin/`](plugin) | The data views, written in C# for BepInEx 6 |
 
 [`tests/`](tests) holds the tests and [`tools/`](tools) the scripts I use while making Outlier.
 
-- [Documentation](docs/README.md): the installer, the plugin's settings, the design and every change
+- [Documentation](docs/README.md): the app, the plugin's settings, the design and every change
 - [Contributing](docs/CONTRIBUTING.md): how to build and test it
 
 ## Licence

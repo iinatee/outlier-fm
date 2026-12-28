@@ -4,9 +4,8 @@ Install or update:
   1. copies the Outlier skin folder into Documents\\Sports Interactive\\Football Manager 27\\skins\\outlier\\
   2. backs up the interface bundles Outlier patches, patches them (patches.py) and copies the results into the game
   3. backs up catalog.bin and turns off its load-time CRC check for the bundles Outlier replaced, and only those
-  4. puts the Outlier plugin into the game, with BepInEx, the loader it runs in, when the game doesn't have it (loader.py)
 
-Uninstall puts every original back and removes the skin folder's files and the plugin.
+Uninstall puts every original back and removes the skin folder's files.
 
 Backups and a record of what was installed (with SHA-256 hashes) are kept in
   Documents\\Sports Interactive\\Football Manager 27\\skins\\outlier-backup\\
@@ -23,17 +22,14 @@ Options (mainly for testing):  --skins-dir <FM27 skins folder>  --game-dir <FM27
                                --install | --uninstall  (skip the menu)   --yes  (no questions)
                                --aspect 21:9 | 16:9  (screen shape)
                                --any-fm-version  (install on a build or files not in fmversions.py: untested)
-                               --files <folder>  (the plugin's files; default: outlier-files beside the installer)
-                               --skin-only  (leave the plugin out)
                                --selftest  (check the packaged installer and exit)
 """
 import hashlib, json, os, re, shutil, struct, subprocess, sys, tempfile, time
 
 import fmversions
-import loader
 import variants
 
-VERSION = '0.46.3'
+VERSION = '0.47.2'
 NAME = 'Outlier'
 SKIN_FOLDER = 'outlier'
 BACKUP_FOLDER = 'outlier-backup'
@@ -55,13 +51,6 @@ def opt(name):
         i = ARGS.index(name)
         if i + 1 < len(ARGS): return ARGS[i + 1]
     return None
-
-
-def package():
-    """the plugin's files beside the installer, or None with --skin-only"""
-    if '--skin-only' in ARGS: return None
-    beside = os.path.dirname(os.path.abspath(sys.executable if getattr(sys, 'frozen', False) else __file__))
-    return loader.Package(opt('--files') or os.path.join(beside, loader.FILES), VERSION)
 
 
 def chosen_aspect():
@@ -410,11 +399,6 @@ def install(skins, game, aspect=None):
         if '--any-fm-version' not in ARGS:
             raise SystemExit('Nothing was changed. Use the Outlier release made for your FM version (or Uninstall).')
         say('  --any-fm-version: installing anyway (untested on this game).')
-    try:                                    # the plugin's files and its place, also before anything is written
-        pack = package()
-        if pack: loader.plan(game, load_state(bdir), pack)
-    except loader.Stop as e:
-        raise SystemExit(f'{e}\nNothing was changed.')
     os.makedirs(bdir, exist_ok=True); st = load_state(bdir)
     was = st.get('aspect')
     if was and was != aspect:               # e.g. the 21:9 installer run again after a game update on a 16:9 install
@@ -430,10 +414,7 @@ def install(skins, game, aspect=None):
     install_skin(skins, st, aspect); save_state(bdir, st)
     install_layouts(game, bdir, st, aspect); save_state(bdir, st)
     install_catalog(game, bdir, st); save_state(bdir, st)
-    if pack: loader.install(game, st, pack, lambda: save_state(bdir, st), say)
     say(); say('Done. Start Football Manager 27 and choose Outlier in Preferences (the skin list is at the bottom).')
-    if pack and st.get('loader'):
-        say('The first start takes a few minutes and needs the internet: BepInEx prepares itself for the game, once.')
     return bdir
 
 
@@ -443,7 +424,6 @@ def uninstall(skins, game):
     remove_skin(skins, st); save_state(bdir, st)
     remove_layouts(game, bdir, st); save_state(bdir, st)
     remove_catalog(game, bdir, st); save_state(bdir, st)
-    loader.remove(game, st, lambda: save_state(bdir, st), say); save_state(bdir, st)
     say(); say('Done. Outlier has been removed. FM falls back to its default skin.')
     return bdir
 

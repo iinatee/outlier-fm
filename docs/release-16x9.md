@@ -87,9 +87,8 @@ pieces are names (236 to 250), values and small boxes. Key Findings says it was 
 - The skin folder for 16:9 is the 21:9 folder plus a declared list of differences (variants.py): replaced files (the
   2560 x 1440 pictures) and rule edits. At 21:9 the list is empty, so the 21:9 skin is byte-for-byte what it was.
 - installer.py installs either shape (--aspect, default 21:9; a packaged variant.json sets the default) and asks before
-  it switches an installed skin to the other shape. The release workflow builds outlier-installer.exe (21:9), and
-  outlier-installer-16x9.exe once 16:9 is in variants.RELEASED (after its in-game check; until then it is built and
-  tested, not shipped).
+  it switches an installed skin to the other shape. People download the app (app/), which holds
+  both shapes from 0.47.2 on.
 - Tests lint the 16:9 build as they lint the 21:9 one: every composition's rows fit 20 columns, the rebuilt table views
   rank their columns, the 16:9 skin passes the performance, ownership and specificity checks.
 

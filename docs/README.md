@@ -2,7 +2,7 @@
 
 **Using Outlier**
 
-- [Installer](installer.md): what it changes in the game, updating and uninstalling
+- [The app](installer.md): what it changes in the game, updating and uninstalling
 - [Plugin](plugin.md): the data views and their settings
 - [Bug reports](bug-reports.md): how I handle a report
 

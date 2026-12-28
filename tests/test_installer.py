@@ -53,7 +53,7 @@ def fm(tmp_path, monkeypatch):
     fake = types.SimpleNamespace(bundles=lambda: list(targets), run=run, PATCHES=[])
     monkeypatch.setattr(I, 'patcher', lambda: fake)
     monkeypatch.setattr(I, 'faults', lambda orig, out, log: [])
-    monkeypatch.setattr(I, 'ARGS', ['--yes', '--skin-only', '--skins-dir', str(skins)])      # the plugin: test_loader.py
+    monkeypatch.setattr(I, 'ARGS', ['--yes', '--skins-dir', str(skins)])
     # the fake game is FM 'TEST', whose own files are the stand-ins above
     version = ['TEST']
     known = {'TEST': {n: sha(lay / n) for n in (A, B, 'other.bundle')}}
