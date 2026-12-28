@@ -33,16 +33,38 @@ jobs:
           --collect-all archspec
           installer.py
 
-      - name: Check the .exe runs
-        run: dist\outlier-installer.exe --selftest
+      # 16:9 (docs/release-16x9.md): the same installer packaged with variant.json, which makes 16:9 its default shape.
+      # Shipped only when variants.RELEASED names 16:9 (after its in-game check, plan task 7).
+      - name: Which screen shapes ship
+        id: shapes
+        run: python -c "import variants; print('ship169=' + str('16:9' in variants.RELEASED).lower())" >> $env:GITHUB_OUTPUT
+
+      - name: Build the 16:9 .exe
+        if: steps.shapes.outputs.ship169 == 'true'
+        run: |
+          python -c "import json, os; os.makedirs('build/variant-16x9', exist_ok=True); json.dump({'aspect': '16:9'}, open('build/variant-16x9/variant.json', 'w'))"
+          pyinstaller --onefile --console --name outlier-installer-16x9 --add-data "skin;skin" --add-data "build/variant-16x9/variant.json;." --hidden-import engine --hidden-import patches --collect-all UnityPy --collect-all archspec installer.py
+
+      - name: Check the .exe runs for 21:9
+        run: |
+          $wide = dist\outlier-installer.exe --selftest | Out-String
+          $wide
+          if ($LASTEXITCODE -ne 0 -or $wide -notmatch 'installs for 21:9') { exit 1 }
+
+      - name: Check the 16:9 .exe runs for 16:9
+        if: steps.shapes.outputs.ship169 == 'true'
+        run: |
+          $narrow = dist\outlier-installer-16x9.exe --selftest | Out-String
+          $narrow
+          if ($LASTEXITCODE -ne 0 -or $narrow -notmatch 'installs for 16:9') { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:
-          name: outlier-installer
-          path: dist/outlier-installer.exe
+          name: outlier-installers
+          path: dist/outlier-installer*.exe
 
       - name: Attach to the release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/outlier-installer.exe
+          files: dist/outlier-installer*.exe

@@ -98,7 +98,7 @@ def test_growth_rule_matches_the_measured_screens():
 
 
 def test_every_row_fills_38_columns_mirrored_about_the_centre():
-    """Nathan 20:59 "still not quite mirrored" (B57's map row was 5,4 | 4,4,5,4,4 | 4,4): at his 38 columns every row must
+    """Nathan 20:59 "still not quite mirrored" (B57's map row was 5,4 | 4,4,5,4,4 | 4,4): at Nathan's 38 columns every row must
     fill the grid, its widths must read the same from both ends, and each home tile must face its away tile."""
     for name, spec in M.MATCH_LAYOUTS.items():
         for row in range(_rows(spec)):

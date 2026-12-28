@@ -1,0 +1,421 @@
+/* ====
+   Outlier: the main pages in a list down the left, and one bar along the top (navigation.py; 21:9 only)
+
+   .olr-railed is set by the plugin (Rail.cs) on the element that holds every screen while FM's title bar with the list is
+   up. It makes the bar one row high and every page start right of the list. 196 units leave FM 25 columns of tiles:
+   25 x 82 + 8 = 2,058 of the 2,061 that remain at 21:9 (a list wider than 199 would cost another column).
+   ==== */
+.olr-railed {
+    --main-card-report-height: 56px;
+}
+
+.olr-railed .main-card-report-body.main-card-report-body,
+.olr-railed .main-menu-layer-body.main-menu-layer-body {
+    left: 196px;
+    right: 0;
+    width: auto;
+}
+
+/* ---- the list */
+.olr-rail {
+    position: absolute;
+    left: 0;
+    top: 56px;
+    width: 196px;
+    height: 889px;                 /* 945 less the bar; Rail.cs sets it at other interface sizes */
+    padding: 8px 0 0 0;            /* rows run the whole width: the open page's fill and its line reach the left edge */
+    background-color: var(--olr-deep);
+    border-right-width: 1px;
+    border-color: var(--olr-panel-edge);
+}
+
+.olr-rail #employed-switch {
+    flex-grow: 0;                  /* what is left is the bookmarks', then the last pages' */
+    flex-shrink: 0;
+    justify-content: flex-start;
+}
+
+.olr-rail #ManagingClubButtons,
+.olr-rail #ManagingNationButtons,
+.olr-rail #UnemployedButtons {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* a group's name, in the look of the tiles' titles, under a soft line that parts it from the group above (Nathan, 23 Dec 00:17:
+   "cleaner presentation, clearer headers and soft dividers") */
+.olr-rail-title {
+    height: 28px;
+    margin: 7px 16px 0 16px;
+    padding-top: 7px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+    font-size: 13px;
+    -unity-font-definition: var(--thematic-sm-family);
+    -unity-text-align: middle-left;
+    color: var(--olr-accent);
+}
+
+.olr-rail-first .olr-rail-title {
+    height: 20px;
+    margin-top: 0;
+    padding-top: 0;
+    border-top-width: 0;
+}
+
+.olr-rail #buttons-button-navigation-default {
+    height: 24px;                  /* 19 rows and 13 bookmarks fill the list: 8 + 20 + 3 x 35 + 19 x 24 + 37 + 13 x 20 = 886 of 889 */
+    align-items: stretch;
+}
+
+/* no box round a row: a fill across the list and a line at its left edge, as in Outlier's menus */
+.olr-rail .olr-nav-main {
+    height: 24px;
+    margin: 0;
+    padding: 0 16px 0 13px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0 0 0 3px;
+    border-color: rgba(0, 0, 0, 0);
+    border-radius: 0;
+}
+
+.olr-rail .navigation-tab-portal-default-active-true .olr-nav-main.olr-nav-main {
+    background-color: var(--olr-hover-lit);
+}
+
+.olr-rail-fact.olr-rail-fact {
+    -unity-font-definition: var(--body-md-family);
+}
+
+.olr-rail .portal-text.portal-text {
+    -unity-font-definition: var(--body-md-family);
+    font-size: 14.5px;
+}
+
+.olr-rail #DropdownStyleSetter,
+.olr-rail .navigation-chip.navigation-chip.navigation-chip {
+    display: none;
+}
+
+/* a picture for each page (tools/nav-icons), grey until its page is open; the bookmarks have none, so that the two lists read apart */
+.olr-rail .olr-ico {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+    flex-shrink: 0;
+    -unity-background-image-tint-color: var(--olr-muted);
+}
+
+.olr-rail .navigation-tab-portal-default-active-true .olr-ico {
+    -unity-background-image-tint-color: var(--olr-text);
+}
+
+#PortalButton .olr-ico { background-image: url("assets/olr-nav-home.png"); }
+#OlrMessagesButton .olr-ico { background-image: url("assets/olr-nav-messages.png"); }
+#OlrFixturesButton .olr-ico { background-image: url("assets/olr-nav-fixtures.png"); }
+#OlrCompetitionsButton .olr-ico { background-image: url("assets/olr-nav-competitions.png"); }
+#OlrNewsButton .olr-ico { background-image: url("assets/olr-nav-news.png"); }
+#SquadButton .olr-ico, #NationSquadButton .olr-ico { background-image: url("assets/olr-nav-squad.png"); }
+#ClubTacticsButton .olr-ico, #NationTacticsButton .olr-ico { background-image: url("assets/olr-nav-tactics.png"); }
+#TrainingButton .olr-ico, #NationTrainingButton .olr-ico { background-image: url("assets/olr-nav-training.png"); }
+#OlrDataHubButton .olr-ico { background-image: url("assets/olr-nav-datahub.png"); }
+#OlrYouthButton .olr-ico { background-image: url("assets/olr-nav-youth.png"); }
+#RecruitmentButton .olr-ico { background-image: url("assets/olr-nav-targets.png"); }
+#OlrPlayersButton .olr-ico, #NationalPoolButton .olr-ico { background-image: url("assets/olr-nav-players.png"); }
+#OlrScoutingButton .olr-ico { background-image: url("assets/olr-nav-scouting.png"); }
+#OlrPlannerButton .olr-ico { background-image: url("assets/olr-nav-planner.png"); }
+#OlrTransfersButton .olr-ico { background-image: url("assets/olr-nav-deals.png"); }
+#ClubButton .olr-ico, #NationButton .olr-ico { background-image: url("assets/olr-nav-club.png"); }
+#OlrFinancesButton .olr-ico { background-image: url("assets/olr-nav-finances.png"); }
+#OlrStaffButton .olr-ico { background-image: url("assets/olr-nav-staff.png"); }
+#OlrCareerButton .olr-ico { background-image: url("assets/olr-nav-career.png"); }
+
+/* ---- the bookmarks, under the main pages: FM's own list, its rows 20 high (navigation.py, MARK_H) */
+.olr-rail-marks {
+    flex-grow: 1;                  /* Rail.cs makes it as high as its rows when there is room for the last pages below */
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    align-self: stretch;
+    margin-top: 7px;
+}
+
+.olr-rail-marks-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    height: 30px;
+    margin: 0 16px;
+    padding-top: 7px;
+    border-top-width: 1px;
+    border-color: var(--olr-line);
+    flex-shrink: 0;
+}
+
+.olr-rail-marks-head .olr-rail-title {
+    height: 22px;
+    margin: 0;
+    padding-top: 0;
+    border-top-width: 0;
+}
+
+.olr-rail-marks-list {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-height: 0;
+    align-self: stretch;
+}
+
+.olr-rail #BookmarksList {
+    translate: 0 0;
+}
+
+.olr-rail #BookmarksPopupWidget.bookmarks-button.bookmarks-button {
+    width: 16px;                   /* a small grey cog, no box */
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    -unity-background-image-tint-color: var(--olr-muted);
+}
+
+/* the same words as chrome.uss's, so that its hover still wins */
+#BookmarksList .bookmarks-button.bookmarks-button.bookmarks-button {
+    height: 20px;
+    margin: 0;
+    padding: 0 16px;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+    justify-content: flex-start;
+}
+
+#BookmarksList .bookmark-label {
+    font-size: 13px;
+}
+
+/* where a dragged bookmark would land: a line above its row, not beside it */
+#BookmarksList .bookmark-drop-indicator {
+    left: 0;
+    right: 0;
+    top: -1px;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+}
+
+/* 0.12: a row of the bookmarks in categories, and the + beside their heading; the rest of their look is set in Marks.cs */
+.olr-mark:hover {
+    background-color: var(--olr-raised);
+}
+
+/* FM's panel for choosing bookmarks opens beside its button, up from the button's foot: its 64 under it would push it off the top */
+.bookmark-edit-panel.bookmark-edit-panel {
+    margin-bottom: 0;
+}
+
+/* ---- back and forward, then the club's badge and name (Nathan, 23 Dec 17:12: "Switch club and navigation icons"). FM's strip of the club's colours was a sliver cut off beside the badge */
+#PrimaryNavigationBarClubColours {
+    display: none;
+}
+
+/* What is in the bar stands in the middle of what the club's strip leaves of it (Nathan, 23 Dec 18:27: "Club badge shouldn't be
+   touching the colour strip"), and all of it at one height ("all headers could look less floaty") */
+.olr-railed #MainNav {
+    padding-bottom: 2px;
+}
+
+.olr-crest.olr-crest {
+    width: auto;                   /* a long club name pushes the page's name along */
+    align-self: stretch;
+    align-items: center;
+    margin: 0;
+    padding-right: 16px;
+}
+
+.olr-crest .main-header-club-badge-large.main-header-club-badge-large,
+.olr-crest .main-header-club-badge-small.main-header-club-badge-small {
+    width: 40px;
+    height: 40px;
+}
+
+.olr-crest-club {
+    flex-direction: row;
+    align-items: center;
+}
+
+.olr-crest-name {
+    max-width: 240px;
+    margin-left: 10px;
+    translate: 0 1px;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* FM's grey underline of the open tab, which its drop-downs never had: the accent line below marks both */
+#MainNavigationBar .olr-nav-sub SIGradient {
+    display: none;
+}
+
+/* ---- the page's name and its tabs, in the top bar */
+#MainNavigationBar .main-nav-secondary-bar.main-nav-secondary-bar {
+    height: 55px;                  /* down to the foot of the club's strip */
+    max-height: 55px;
+    align-items: center;
+}
+
+/* Search, the date and Continue keep their full size at the right end, the badge and name at the left; the tabs take what is
+   between, and those that don't fit go into FM's own "more" menu. */
+#NavForegroundStyleSetter,
+#GlobalNavigationTutorialAnchor,
+#MainNavigationBar #SecondaryNavigationBarTabs {
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 0;
+    min-width: 0;
+}
+
+#MainNavigationBar #RightAlignedContainer,
+.olr-crest {
+    flex-shrink: 0;
+}
+
+/* the tabs start right after the page's name and are cut at the end of their room, before FM's "more" menu */
+#SecondaryNavigationTabs {
+    align-self: stretch;
+    flex-shrink: 1;
+    justify-content: flex-start;
+}
+
+#SecondaryTabsList {
+    flex-shrink: 1;
+    overflow: hidden;
+}
+
+#MainNavigationBar #SecondaryNavigationBarTabs {
+    padding-left: 0;               /* the first tab's field begins at the line after the name */
+}
+
+#MainNavigationBar #EntityGradient {
+    display: none;
+}
+
+/* the page's name, in a field of its own down to the club's strip, between two lines. FM's box is 144 wide with the name at its
+   right end, which left a hole before a short one */
+#MainNavigationBar .main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default {
+    width: auto;
+    height: 51px;
+    margin: 0;
+    padding: 0 0 0 14px;
+    background-color: var(--olr-base);
+    border-left-width: 1px;
+    border-color: var(--olr-border);         /* FM's line at its other end */
+}
+
+#MainNavigationBar #ViewedEntityTypeSwitch {
+    padding-right: 14px;           /* to the line; arrows beside the name fill it (navigation.py, large_arrows) */
+}
+
+/* a player, club, competition or nation: one width whatever the name, so the arrows at its end and the tabs after it stay where they
+   are from one to the next (Nathan, 25 Dec 15:59). Holds a picture (20), the arrows (18: they are 28 and 2 from the name, 12 of it in
+   the padding after this row) and names of up to 140, which is about 25 letters
+   (a longer one gets smaller letters: BarName.cs); the tabs of a player or a club still end before Search */
+.olr-nav-who {
+    width: 178px;
+}
+
+/* the arrows' marks (navigation.py, large_arrows): a pair without boxes (Nathan, 27 Dec 15:55: "Tidier please."), readable on a bar in
+   a light club colour too. The one that a press would use is lit, wherever in its half of the panel the mouse is */
+.olr-flick {
+    -unity-background-image-tint-color: var(--olr-text);
+    border-radius: 4px;
+    opacity: 0.7;
+}
+
+.olr-flick-key:hover .olr-flick {
+    background-color: var(--olr-fill-20);
+    opacity: 1;
+}
+
+/* FM's narrow letters stand 2 above the middle of their line */
+#MainNavigationBar #MainTabText,
+#MainNavigationBar #ViewedEntityTypeSwitch .thematic-xs {
+    translate: 0 2px;
+}
+
+/* News: the header is lower by the title it has lost (navigation.py, news_home): 24 letters' line and 16 under it */
+.olr-news-home .site-header-container.site-header-container.site-header-container {
+    height: 132px;
+}
+
+/* a tab is as high as the bar. The open one is a field with a line on the club's strip, as the open page's row in the list has one
+   at its edge (Nathan, 23 Dec 18:27: "the underline is a little tight and all headers could look less floaty") */
+#MainNavigationBar .olr-nav-sub.olr-nav-sub {
+    height: 55px;
+    min-height: 55px;
+    max-height: 55px;
+    margin: 0;
+    padding: 0 13px;               /* a figure (injured, out on loan) stands in the right one: Rail.cs */
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    border-radius: 0;
+}
+
+#MainNavigationBar .olr-nav-sub.olr-nav-sub:hover {
+    background-color: var(--olr-fill-5);
+}
+
+#MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-nav-sub.olr-nav-sub {
+    background-color: var(--olr-fill-10);
+}
+
+/* the bars of Team Selection and of the other full screens have the same tabs, as FM's small boxes: there too the line lies under the
+   words. Beside them it pushed them out of their box ("rvie", "Piec", "altie": run 0212, 24 Dec); and their name takes the room it needs */
+.olr-nav-sub .olr-tab-line {
+    position: absolute;
+    left: -8px;
+    right: -8px;
+    bottom: 0;
+    width: auto;
+    height: 2px;
+    margin: 0;
+}
+
+.main-nav-secondary-bar.tile-mockups-navigation-secondary-entity-default.tile-mockups-navigation-secondary-entity-default.tile-mockups-navigation-secondary-entity-default {
+    width: auto;
+    padding: 0 10px 0 14px;
+}
+
+#MainNavigationBar .olr-tab-line.olr-tab-line {
+    position: absolute;
+    left: -13px;
+    right: -13px;
+    bottom: 0;
+    width: auto;
+    height: 3px;
+    margin: 0;
+}
+
+#MainNavigationBar .navigation-secondary-text-portal-default-active-true .olr-tab-line {
+    background-color: var(--olr-accent);
+}
+
+/* ---- the last pages, under the list (Rail.cs) */
+.olr-rail-recent.olr-rail-recent {
+    margin: 0;
+    padding: 0 16px;
+    font-size: 13px;
+    color: var(--olr-muted);
+    -unity-text-align: middle-left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.olr-rail-recent.olr-rail-recent:hover {
+    background-color: var(--olr-hover-soft);
+}

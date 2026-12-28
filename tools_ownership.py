@@ -35,11 +35,12 @@ def targets(css):
                 key = ids[-1] if ids else key
             yield (key + (':' + state if state else ''), sel)
 
-def main():
+def _scan(root):
+    """(every target with its owners and selectors, the targets two owners style) in the skin folder root"""
     seen = {}
     for owner, sheets in OWNERS.items():
         for name in sheets:
-            path = os.path.join(ROOT, 'styles', name + '.uss')
+            path = os.path.join(root, 'styles', name + '.uss')
             if not os.path.exists(path):
                 continue
             for key, sel in targets(open(path, encoding='utf-8').read()):
@@ -60,7 +61,17 @@ def main():
             return True
         unscoped = {o for o, v in live.items() if any(len(re.split(r'\s+|>', x.strip())) == 1 for x in v)}
         return bool(unscoped)
-    clashes = {k: v for k, v in seen.items() if len(v) > 1 and clash(v)}
+    return seen, {k: v for k, v in seen.items() if len(v) > 1 and clash(v)}
+
+
+def new_clashes(root=ROOT):
+    """the targets two owners style that aren't KNOWN (gate G3 fails on any), sorted; root is a skin folder (the 16:9
+    release's is built by variants.skin)"""
+    return sorted(k for k in _scan(root)[1] if k not in KNOWN)
+
+
+def main():
+    seen, clashes = _scan(ROOT)
     if '--list' in sys.argv:
         for k in sorted(seen):
             print(k, '->', ', '.join(sorted(seen[k])))

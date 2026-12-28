@@ -1,6 +1,5 @@
-/* FM's own design tokens, pointed at Outlier's palette (theme.uss).
-   FM27 builds almost every surface, border and accent from these :root variables, so most of the look changes here.
-   Names and FM's values are from ui-styles_assets_default.bundle (AlwaysAppliedStyleSheet), FM27 after its 9 Dec 2026 update. */
+/* FM's own design tokens (:root variables of AlwaysAppliedStyleSheet, 9 Dec 2026), pointed at Outlier's palette in theme.uss: FM27
+   builds almost every surface, border and accent from them. */
 
 :root {
     /* ---- Surfaces. FM: ui-deep 13,14,17 / ui-base 22,24,29 / ui-soft 30,33,41 / ui-strong 46,49,56 */
@@ -40,7 +39,7 @@
     --layout-surfaces-modal-surface: var(--olr-raised);
     --layout-surfaces-modules-modal: var(--olr-raised);
     --layout-modules-tiles-interaction-surface-default: var(--olr-raised);
-    --layout-modules-tiles-interaction-surface-hover: var(--olr-hover);
+    --layout-modules-tiles-interaction-surface-hover: var(--olr-hover-soft);
     --layout-modules-tiles-interaction-surface-pressed: var(--olr-raised-2);
     --internal-design-system-surface-frame-background: var(--olr-deep);
 
@@ -73,13 +72,13 @@
     --brand-theme-primary-soft: var(--olr-action-hover);
     --brand-theme-light: var(--olr-action-hover);
     --brand-theme-primary-0: rgba(51, 71, 94, 0);
-    --brand-theme-primary-08: rgba(51, 71, 94, 0.08);
-    --brand-theme-primary-16: rgba(51, 71, 94, 0.16);
-    --brand-theme-primary-70: rgba(51, 71, 94, 0.70);
+    --brand-theme-primary-08: var(--olr-act-8);
+    --brand-theme-primary-16: var(--olr-act-16);
+    --brand-theme-primary-70: var(--olr-act-70);
     --brand-theme-primary-accent: var(--olr-action-strong);
     --brand-theme-primary-accent-soft: var(--olr-action-strong);
     --brand-theme-accent: var(--olr-accent);
-    --brand-theme-accent-40: rgba(157, 185, 218, 0.40);
+    --brand-theme-accent-40: var(--olr-fill-35);
 
     --colours-brand-foundation-twilight: var(--olr-action);
     --colours-brand-foundation-twilight-base: var(--olr-action);
@@ -97,12 +96,12 @@
     --colours-brand-foundation-horizon: var(--olr-accent);
     --colours-brand-foundation-horizon-soft: var(--olr-accent);
     --colours-brand-foundation-horizon-base-soft: var(--olr-text);
-    --colours-brand-foundation-horizon-base-8: rgba(157, 185, 218, 0.08);
-    --colours-brand-foundation-horizon-base-20: rgba(157, 185, 218, 0.20);
+    --colours-brand-foundation-horizon-base-8: var(--olr-fill-8);
+    --colours-brand-foundation-horizon-base-20: var(--olr-fill-20);
     --colours-brand-tints-horizon-120: var(--olr-accent);
-    --colours-brand-tints-horizon-alpha-8: rgba(157, 185, 218, 0.08);
-    --colours-brand-tints-horizon-alpha-20: rgba(157, 185, 218, 0.20);
-    --colours-brand-tints-horizon-alpha-30: rgba(157, 185, 218, 0.30);
+    --colours-brand-tints-horizon-alpha-8: var(--olr-fill-8);
+    --colours-brand-tints-horizon-alpha-20: var(--olr-fill-20);
+    --colours-brand-tints-horizon-alpha-30: var(--olr-fill-35);
     --colours-brand-highlight-pink-base: var(--olr-accent);
 
     /* ---- Continue: Outlier's strongest chrome colour, no gradient. Its orange "must respond" state stays FM's. */
@@ -122,8 +121,8 @@
     /* ---- Tables. FM: odd rows 6% white, hover 10%, selected 35% lilac, focus cell purple. */
     --data-tables-background-odd: rgba(227, 232, 238, 0.045);
     --data-tables-background-accent: rgba(227, 232, 238, 0.045);
-    --data-tables-background-hover: rgba(227, 232, 238, 0.09);
-    --data-tables-background-selected: rgba(122, 150, 184, 0.24);
+    --data-tables-background-hover: rgba(227, 232, 238, 0.06);
+    --data-tables-background-selected: var(--olr-fill-20);
     --data-tables-background-focus-cell: var(--olr-hover);
     --data-tables-border: var(--olr-line);
     --data-tables-border-selected: rgba(227, 232, 238, 0.35);
@@ -133,13 +132,13 @@
     /* ---- Controls: inputs, dropdown fields and secondary buttons. FM's are white washes at 14-20%; on slate they get
        a solid raised surface and a slate outline. */
     --core-controls-surface-pc-default: var(--olr-raised-2);
-    --core-controls-surface-pc-hover: var(--olr-hover);
+    --core-controls-surface-pc-hover: var(--olr-hover-soft);
     --core-controls-surface-pc-pressed: var(--olr-raised);
     --core-controls-border-pc-default: var(--olr-border-strong);
     --core-controls-border-pc-hover: var(--olr-border-strong);
     --core-controls-border-pc-pressed: var(--olr-border-strong);
     --layout-ui-core-controls-surface-pc-default: var(--olr-raised-2);
-    --layout-ui-core-controls-surface-pc-hover: var(--olr-hover);
+    --layout-ui-core-controls-surface-pc-hover: var(--olr-hover-soft);
     --layout-ui-core-controls-surface-pc-pressed: var(--olr-raised);
     --layout-ui-core-controls-border-pc-default: var(--olr-border-strong);
     --layout-ui-core-controls-border-pc-hover: var(--olr-border-strong);
@@ -147,7 +146,7 @@
     --layout-ui-core-controls-icon-default: var(--olr-text);
     --layout-ui-core-controls-text-default: var(--olr-text);
     --theme-core-base-surface-base-default: var(--olr-raised-2);
-    --theme-core-base-surface-base-hover: var(--olr-hover);
+    --theme-core-base-surface-base-hover: var(--olr-hover-soft);
     --theme-core-base-surface-base-pressed: var(--olr-raised);
     --theme-core-base-border-base-default: var(--olr-border-strong);
     --theme-core-base-border-soft-default: var(--olr-border-strong);
@@ -155,12 +154,14 @@
     --buttons-primary-border-default: rgba(0, 0, 0, 0);
     --buttons-toggle-active-base-background: var(--olr-hover);
     --buttons-toggle-active-base-surface: var(--olr-hover);
-    --buttons-toggle-active-base-hover: var(--olr-hover);
+    --buttons-toggle-active-base-hover: var(--olr-hover-soft);
     --buttons-toggle-active-base-border: var(--olr-border-strong);
     --buttons-toggle-notactive-border: var(--olr-border-strong);
     --buttons-toggle-notactive-border-hover: #536379;
-    --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.06);
-    --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.06);
+    --buttons-toggle-notactive-surface: rgba(45, 58, 74, 0);       /* unseen, but not FM's white: the fade to a slate went through light grey */
+    --buttons-toggle-notactive-background: rgba(45, 58, 74, 0);
+    --buttons-toggle-notactive-hover: rgba(227, 232, 238, 0.045);
+    --buttons-toggle-notactive-surface-hover: rgba(227, 232, 238, 0.045);
     --buttons-text-default: var(--olr-text);
     --buttons-global-icon-surface: var(--olr-text);
     --interaction-input-field-active-surface-default: var(--olr-raised);
@@ -175,33 +176,17 @@
     --colours-tactics-base-60: var(--olr-base);
     --colours-tactics-base-80: var(--olr-deep);
     --colours-feature-tactics-base-20: var(--olr-action-hover);
-    --colours-feature-tactics-base-20-a16: rgba(157, 185, 218, 0.16);
+    --colours-feature-tactics-base-20-a16: var(--olr-fill-16);
     --colours-feature-tactics-base-40: var(--olr-raised-2);
     --colours-feature-tactics-base-50: var(--olr-raised);
     --colours-feature-tactics-base-60: var(--olr-base);
     --colours-feature-tactics-base-80: var(--olr-deep);
     --interaction-tactics-surface-default: var(--olr-hover);
-    --interaction-tactics-surface-hover: var(--olr-action-hover);
-    --pitch-tile-default-background: #1D4A3E;
-    --visualiser-pitch-thematic-background: #1D4A3E;
+    --interaction-tactics-surface-hover: var(--olr-action);
+    --pitch-tile-default-background: var(--olr-pitch);
+    --visualiser-pitch-thematic-background: var(--olr-pitch);
 
-    /* ---- Position colours (Nathan 13 Dec): pastel families GK/DEF/MID/AM/ATT; pastel text, mid fill (>=5:1 white),
-       deep tint bg; fills OKLCH L0.53 C0.10 hues 320/250/140/45. */
-    --olr-pos-gk: #DCBEE3;
-    --olr-pos-def: #AFD5FE;
-    --olr-pos-mid: #B9DDB1;
-    --olr-pos-att: #F9C3AB;
-    --olr-pos-am: #E4CF9D;
-    --olr-pos-gk-fill: #785480;
-    --olr-pos-def-fill: #3A6FA3;
-    --olr-pos-mid-fill: #4B7A40;
-    --olr-pos-att-fill: #9B5738;
-    --olr-pos-am-fill: #80651B;
-    --olr-pos-gk-deep: #392A3D;
-    --olr-pos-def-deep: #21374E;
-    --olr-pos-mid-deep: #273C23;
-    --olr-pos-att-deep: #4B2D1F;
-    --olr-pos-am-deep: #403414;
+    /* ---- Position colours: --olr-pos-* in theme.uss */
     --colours-tactics-goalkeeper-foreground: var(--olr-pos-gk-fill);
     --colours-tactics-defender-foreground: var(--olr-pos-def-fill);
     --colours-tactics-defensive-midfield-foreground: var(--olr-pos-mid-fill);

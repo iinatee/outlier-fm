@@ -1,5 +1,5 @@
 """Outlier's match day (Nathan 13 Dec 05:44: "an updated match-day experience"; 06:04, choosing Outlier's own layouts over
-his saved ones: "Custom all the way - we can do better").
+Nathan's saved ones: "Custom all the way - we can do better").
 
 Imported at the end of patches.py, so these register with the same runner. Styles are in skin/outlier/styles/matchday.uss.
 
@@ -10,7 +10,7 @@ What FM27 gives us at 21:9 (measured on the skin thread's baselines, screens/mat
   with half of it empty. Outlier's layouts use the same slices (and tiles that grow sideways), so they fill 21:9 and
   still fit a 16:9 screen, where FM leaves the slices out.
 - Saved in-game layouts (AppData\\LocalLow\\...\\CustomGridCompositions) win over these. The installer moves Nathan's
-  match-day ones aside (he agreed 13 Dec 06:04; copies in the project's matchday/layout-backup).
+  match-day ones aside (Nathan agreed 13 Dec 06:04; copies in the project's matchday/layout-backup).
 
 Every value shown is FM's own, bound by FM: the patches only place FM's tiles (with their own bindings) and widen them.
 """
@@ -62,13 +62,15 @@ def _grid_data(t, type_suffix):
     return d.get('Bindings', d)   # FM keeps the grid's settings under Bindings
 
 
-def _bind(grid, desc, mapping):
-    """tell a grid element to hand its binding called mapping to the tile desc (as FM's own entries do)"""
+def _bind(grid, desc, mapping, path=''):
+    """tell a grid element to hand its binding called mapping to the tile desc (as FM's own entries do). With a path, the
+    tile's mapping gets that binding path instead of the grid's binding of the same name (FM's pre-match analysis card
+    hands its team report team -> 'opposition' this way)."""
     if any(b['DescriptionAndMapping'] == {'DescriptionName': desc, 'MappingName': mapping, 'MappingReferenceID': 0}
            for b in grid['m_gridElementBindingData']): return
     grid['m_gridElementBindingData'].append({'DescriptionAndMapping': {'DescriptionName': desc, 'MappingName': mapping,
                                                                        'MappingReferenceID': 0},
-                                             'BindingPath': {'m_path': ''}, 'IsDynamic': 0})
+                                             'BindingPath': {'m_path': path}, 'IsDynamic': 0})
     empty_fn = {'m_target': {'m_guid': ''}, 'm_inputs': {'m_variable': {'m_argumentBytes': []}},
                 'm_outputs': {'m_variable': {'m_argumentBytes': []}}}
     if 'm_displayNameBindingMethods' in grid:
@@ -91,7 +93,18 @@ def _name(grid, name, path):
 # scroll view), so a shorter screen loses nothing.
 ROWS = 14
 
-TEAM_NEWS_ADDED = ('MatchPreviewTileDescription', 'PreviousMeetingsTileDescription', 'LiveTableTileDescription')
+TEAM_NEWS_ADDED = ('MatchPreviewTileDescription', 'PreviousMeetingsTileDescription', 'LiveTableTileDescription',
+                   'TeamOrOppositionReportTileDescription', 'OnThePitchOppositionInstructionsTileDescription')
+
+# Gate 15 Dec 18:13 (showcase shots): the Opposition Team News and Staff Advice panels, 5 x 14, were half and four-fifths
+# empty. Their content can't fill 1,130 px: the predicted-formation pitch is capped by FM at 300 tall, and the advice list
+# is one card (~240) per piece of advice, usually one to three. So both go back to FM's own 4 x 10 panel (room for three
+# pieces of advice, as FM sized it), the pitch fills its panel (matchday.uss), and under each sits one of FM's own 4 x 4
+# tiles about the same thing, at its own template size (FM picks a tile's template from the slot size: S31 Reviewer):
+# the opposition's team report (FM's pre-match analysis card shows it for the next opponent) under the opposition panel,
+# and the opposition instructions set for this match under the staff advice (its "Do it" adds them). The team sheet takes
+# the two columns back (12, growing to 14 on Nathan's 38-column grid, so the screen stays mirrored: 8 | 4 | 14 | 4 | 8).
+TN_PANEL_ROWS = 10
 
 
 @patch(TILE_LAYOUTS, 'Match day > Team News: the whole width, with the match preview, head-to-head and live table')
@@ -99,10 +112,10 @@ def team_news_layout(ctx):
     """FM's Team News is three panels in the middle 16 columns (opposition changes, the team sheet, staff advice), so on a
     21:9 screen most of it is empty. Outlier gives it the in-match screens' mechanism (see below): a 20-column core that
     fits 16:9 and 8-column side slices FM adds at 21:9, holding three of FM's own tiles that belong before kick-off, all
-    bound to this match:
+    bound to this match, and puts two more of FM's tiles under the opposition and staff advice panels (see TN_PANEL_ROWS):
 
-        [match preview 8 (prediction, form, referee)  ] opposition 5 | team sheet 10 (grows to 12) | staff advice 5 [live table 8]
-        [previous meetings 8 (head-to-head)            ]
+        [match preview 8 (prediction, form, referee)] opposition 4x10       | team sheet 12  | staff advice 4x10        [live table 8]
+        [previous meetings 8 (head-to-head)         ] opposition report 4x4 | (grows to 14) | opposition instr. 4x4
     """
     o = ctx.objs.get('TeamNewsPanelGridComposition-Large'); es = ctx.objs.get('TeamNewsPanelGridElementSet')
     if not o or not es: print('SKIP: Team News layout or its element set not found'); return None
@@ -112,9 +125,12 @@ def team_news_layout(ctx):
     sl = tt['m_optionalSlices']
     if any(isinstance(v, list) and v for k, v in sl.items() if k != 'm_instantiationOrder'):
         print('SKIP: Team News already has optional slices'); return None
-    _place(by['OppositionTeamChanges'], 0, 0, 5, ROWS)
-    _place(by['DisplayMatchSquad'], 5, 0, 10, ROWS); by['DisplayMatchSquad']['m_maxSize']['x'] = 12
-    _place(by['StaffAdvice'], 15, 0, 5, ROWS)
+    _place(by['OppositionTeamChanges'], 0, 0, 4, TN_PANEL_ROWS)
+    _place(by['DisplayMatchSquad'], 4, 0, 12, ROWS); by['DisplayMatchSquad']['m_maxSize']['x'] = 14
+    _place(by['StaffAdvice'], 16, 0, 4, TN_PANEL_ROWS)
+    under = [_component(ctx, 'TeamOrOppositionReportTileDescription', 0, TN_PANEL_ROWS, 4, ROWS - TN_PANEL_ROWS),
+             _component(ctx, 'OnThePitchOppositionInstructionsTileDescription', 16, TN_PANEL_ROWS, 4, ROWS - TN_PANEL_ROWS)]
+    if not all(under): return None
     left = [_component(ctx, 'MatchPreviewTileDescription', 0, 0, 8, ROWS // 2, cfg=(8, 4)),
             _component(ctx, 'PreviousMeetingsTileDescription', 0, ROWS // 2, 8, ROWS // 2, cfg=(8, 4))]
     right = [_component(ctx, 'LiveTableTileDescription', 0, 0, 8, ROWS, cfg=(4, 8))]
@@ -123,25 +139,33 @@ def team_news_layout(ctx):
     # the same settings FM's in-match and report layouts use: tiles may grow sideways, slices fill spare width
     tt['m_layoutMode'] = 4; tt['m_axisGrowModeHorizontal'] = 1; sl['m_contentModeX'] = 1
     sl['m_left'] = left; sl['m_right'] = right
+    tt['m_gridComponents'].extend(under)
     ett = es.read_typetree()
     for n in TEAM_NEWS_ADDED:
         p, _ = _desc(ctx, n)
         if p not in ett['m_gridElementDescriptions']: ett['m_gridElementDescriptions'].append(p)
     o.save_typetree(tt); es.save_typetree(ett)
-    return '20-column core (opposition 5, team sheet 10, staff advice 5) + slices: preview/head-to-head 8, live table 8'
+    return ('20-column core (opposition 4x10 over its team report 4x4, team sheet 12 growing to 14, staff advice 4x10 over '
+            'opposition instructions 4x4) + slices: preview/head-to-head 8, live table 8')
 
 
 @patch(MATCH, 'Match day > Team News: the added tiles get this match')
 def team_news_bindings(ctx):
     """The Team News grid hands each tile its data by name. The match preview and previous meetings tiles expect the
-    fixture (FM's half- and full-time grids pass the match as "fixture" the same way); the live table expects the match."""
+    fixture (FM's half- and full-time grids pass the match as "fixture" the same way); the live table expects the match.
+    The team report gets the opponent as its team (the path this panel's own opposition parts use, match.TeamOpponent,
+    as FM's pre-match analysis card hands it the opposition) and the match's competition; the opposition instructions
+    tile gets the grid's team, your team, as the staff advice panel does."""
     t = ctx.tree('TeamNewsPanel')
     grid = _grid_data(t, 'ScalableBindableGridLayoutElement') if t else None
     if not grid: print('SKIP: Team News grid not found'); return None
     _name(grid, 'fixture', 'match')
     _bind(grid, 'MatchPreview', 'fixture'); _bind(grid, 'PreviousMeetings', 'fixture'); _bind(grid, 'LiveTable', 'match')
+    _bind(grid, 'ClubTeamReport', 'team', 'match.TeamOpponent'); _bind(grid, 'ClubTeamReport', 'Competition', 'match.Competition')
+    _bind(grid, 'OppositionInstructions', 'team')
     t.save()
-    return 'fixture and match handed to the match preview, previous meetings and live table'
+    return ('fixture and match handed to the match preview, previous meetings and live table; the opponent to the team report, '
+            'your team to the opposition instructions')
 
 
 @patch(MATCH, 'Match day > Team News: the grid gets the whole width')
@@ -156,6 +180,83 @@ def team_news_stretch(ctx):
     cl[cl.index('align-self-centre')] = 'align-self-stretch'
     t.save()
     return '#Content stretched instead of centred'
+
+
+# Nathan 23:56 "Make the squad lists on this larger to fit the tile" (Team News team sheet, TeamNewsPanel_DisplayingMatchSquad).
+# Measured in Nathan's shot (screens/nathan/2356-3-teamnews.png, 1.063 screen px per px): the sheet's body is 1,046 px tall,
+# its header, gaps, "Substitutes" and referee lines take ~208, and the lists (11 rows of 22, 12 of 20) took 482, so ~355
+# stayed empty below. Rows become 38 (starters) and 32 (substitutes): 418 + 384 leaves ~37 px with 12 substitutes a side
+# (13 still fit). Names and numbers go from 16 to 20 px (starters, .olr-tn-xi in matchday.uss) and from 14 to 16 px
+# (substitutes: FM's own 16 px classes), their number boxes grow to match, and each list is 340 wide (was 300) so a
+# 25-letter name at 20 px still fits; both lists with the colour bars take ~720 of the ~800 a 10-column sheet has at 16:9.
+TN_ROWS = {'HomeStarters': (22.0, 38.0), 'AwayStarters': (22.0, 38.0), 'HomeSubs': (20.0, 32.0), 'AwaySubs': (20.0, 32.0)}
+TN_LIST_WIDTH = (300.0, 340.0)
+TN_HEIGHT_ID = 131087        # inline property id of height (fmui.PROPERTY_NAMES)
+# row template -> [(element, {property id: (FM's value, new value)})]; element '#person_number' is the number's box
+TN_ROW_BOXES = {
+    'HomePlayersListRow': [('#person_number', {131105: (20.0, 30.0), TN_HEIGHT_ID: (24.0, 32.0)})],
+    'AwayPlayersListRow': [('#person_number', {131105: (24.0, 30.0), TN_HEIGHT_ID: (24.0, 32.0)})],
+    'HomeSubPlayersListRow': [('#person_number', {131105: (20.0, 26.0), TN_HEIGHT_ID: (24.0, 26.0)})],
+    'AwaySubPlayersListRow': [('#person_number', {131105: (24.0, 26.0), TN_HEIGHT_ID: (18.0, 26.0)}),
+                              ('root', {TN_HEIGHT_ID: (18.0, 26.0)})],
+}
+TN_SUB_CLASSES = {'body-md': 'body-large-16px-regular', 'body-md-strong': 'body-large-16px-bold'}
+
+
+def _inline_dims(ctx, t, edits):
+    """Set inline px values on a template's elements. edits = [(rid, {property id: (expected, new)})]. Every value is
+    checked first (one dimension, px, as expected) and nothing changes unless all are; each new value gets a dimension of
+    its own (FM shares one dimension between properties of the same value). Returns the number of values set."""
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None)
+    if sh is None: return 0
+    st = sh.read_typetree(); plan = []
+    for rid, props in edits:
+        ri = t.refs[rid]['data'].get('m_RuleIndex', -1)
+        if ri < 0: return 0
+        for prop_id, (was, new) in props.items():
+            hit = [p for p in st['m_Rules'][ri]['m_Properties'] if p.get('m_Id') == prop_id]
+            if len(hit) != 1 or len(hit[0]['m_Values']) != 1 or hit[0]['m_Values'][0]['m_ValueType'] != 3: return 0
+            if st['dimensions'][hit[0]['m_Values'][0]['valueIndex']] != {'unit': 1, 'value': was}: return 0
+            plan.append((hit[0]['m_Values'][0], new))
+    for val, new in plan:
+        st['dimensions'].append({'unit': 1, 'value': new}); val['valueIndex'] = len(st['dimensions']) - 1
+    sh.save_typetree(st)
+    return len(plan)
+
+
+@patch(MATCH, 'Match day > Team News: line-ups and substitutes sized to fill the team sheet')
+def team_news_squad_size(ctx):
+    t = ctx.tree('TeamNewsPanel_DisplayingMatchSquad')
+    if not t: print('SKIP: TeamNewsPanel_DisplayingMatchSquad not found'); return None
+    lists = {n: t.named(n) for n in TN_ROWS}
+    if any(len(r) != 1 for r in lists.values()): print('SKIP: Team News squad lists not found once'); return None
+    for n, (was, new) in TN_ROWS.items():
+        d = t.sd(t.refs[lists[n][0]])['data']
+        if d.get('FixedElementSize') != was or d.get('FixedElementSize_UxmlAttributeFlags') != 1 or d.get('DynamicElements'):
+            print(f'SKIP: Team News {n} rows are not fixed at {was:g}'); return None
+    if _inline_dims(ctx, t, [(r[0], {131105: TN_LIST_WIDTH}) for r in lists.values()]) != 4:
+        print('SKIP: Team News list widths are not 300'); return None
+    for n, (was, new) in TN_ROWS.items(): t.sd(t.refs[lists[n][0]])['data']['FixedElementSize'] = new
+    t.save()
+    done = ['lists 340 wide, rows 38/32']
+    for name, boxes in TN_ROW_BOXES.items():
+        r = ctx.tree(name)
+        if not r: print(f'SKIP: {name} not found'); continue
+        num, txt = r.named('person_number'), r.named('person_name')
+        root = [k for k, v in r.refs.items() if (v.get('data') or {}).get('m_FullTypeName', '').endswith('BindingExpect')]
+        if len(num) != 1 or len(txt) != 1 or len(root) != 1: print(f'SKIP: {name}: number, name or row not found'); continue
+        box = r.refs[num[0]]['data']['m_Parent']['rid']
+        edits = [(box if el == '#person_number' else root[0], props) for el, props in boxes]
+        if _inline_dims(ctx, r, edits) != sum(len(p) for _, p in boxes):
+            print(f'SKIP: {name}: number box sizes not as expected'); continue
+        if 'Sub' in name:
+            for rid in (num[0], txt[0]):
+                cl = r.refs[rid]['data']['m_Classes']; cl[:] = [TN_SUB_CLASSES.get(c, c) for c in cl]
+        else:
+            r.add_class(num[0], 'olr-tn-xi'); r.add_class(txt[0], 'olr-tn-xi')
+        r.save(); done.append(name)
+    return ', '.join(done)
 
 
 # ---------------------------------------------------------------- pre-match: Team Talk
@@ -193,9 +294,9 @@ def match_result_layers(ctx):
 
 
 # ---------------------------------------------------------------- in-match, half-time, full-time: Outlier's 21:9 layouts
-# Nathan 13 Dec 06:04 chose Outlier's own match layouts over his saved ones ("Custom all the way - we can do better").
+# Nathan 13 Dec 06:04 chose Outlier's own match layouts over Nathan's saved ones ("Custom all the way - we can do better").
 #
-# How FM fills a wide screen (his saved layouts at 3440, screens/match-baseline/9 and 10, measured): a 20-column core that
+# How FM fills a wide screen (Nathan's saved layouts at 3440, screens/match-baseline/9 and 10, measured): a 20-column core that
 # fits any 16:9 screen, plus optional 8-column "slices" left and right that FM adds only when the screen has room for them
 # (36 columns; 3440 holds about 38). A formation tile allowed to grow (max width 12) spreads over its slice's columns
 # above the slice's tiles, so at 21:9 the whole width is used and at 16:9 the core alone still fits. A fixed 38-column grid
@@ -212,7 +313,7 @@ def match_result_layers(ctx):
 #
 # At 16:9 the slices drop out: the formation tiles and the score header take the spare columns, the rest stays.
 # (Average positions were left out until Nathan 19:38 asked for them per team; see IN_MATCH below.)
-# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (his baseline).
+# Formation tiles are FM's adaptive block: at 12 columns it shows the pitch and the Key Statistics table (Nathan's baseline).
 
 L, R = 'm_left', 'm_right'
 # Rows: FM does not stretch these grids vertically. Each row is about 37 of 656 frame px at 3440x1440 (seen 13 Dec 15:30);
@@ -385,8 +486,26 @@ def stats_dropdown(ctx):
             swapped.append(alias)
     if len(swapped) != len(STATS_SWAPS): print('SKIP: stats drop-down pages not as expected', swapped); return None
     t.add_class(root[0], 'olr-stats-drop')
+    # Nathan 15 Dec 23:25 "Match stats need shifting into the correct position and tidying" (Nathan's shot: the panel ~150 px
+    # left of the buttons, figures over the row outlines). The visible panel is the carousel inside the frame, and FM fixes
+    # it INLINE at 312 wide: the frame is 460 (matchday.uss) and right-aligned, the carousel sat at its left edge, 312 wide.
+    # The inline width goes (its rule is the carousel's alone), so the carousel fills the frame: under the buttons, 460 wide.
+    car = [c for c in t.children(root[0]) if t.refs[c]['data'].get('m_FullTypeName', '').endswith('BindableCarouselTileRoot')]
+    ri = t.refs[car[0]]['data'].get('m_RuleIndex', -1) if len(car) == 1 else -1
+    pid = t.tt['inlineSheet']['m_PathID']
+    sh = next((x for x in ctx.env.objects if x.path_id == pid), None) if ri >= 0 else None
+    st = sh.read_typetree() if sh is not None else None
+    props = st['m_Rules'][ri]['m_Properties'] if st else []
+    wid = [p for p in props if p.get('m_Id') == 131105]   # width
+    shared = sum(1 for r in t.refs.values() if (r.get('data') or {}).get('m_RuleIndex') == ri)
+    if (len(wid) == 1 and len(wid[0]['m_Values']) == 1 and wid[0]['m_Values'][0]['m_ValueType'] == 3 and shared == 1
+            and st['dimensions'][wid[0]['m_Values'][0]['valueIndex']] == {'unit': 1, 'value': 312.0}):
+        st['m_Rules'][ri]['m_Properties'] = [p for p in props if p.get('m_Id') != 131105]; sh.save_typetree(st)
+        note = '; carousel fills the frame (inline width 312 removed)'
+    else:
+        print('SKIP: stats drop-down carousel width is not the layout this was written for', len(car), ri, shared); note = ''
     t.save()
-    return 'pages ' + ', '.join(swapped) + '; frame tagged olr-stats-drop'
+    return 'pages ' + ', '.join(swapped) + '; frame tagged olr-stats-drop' + note
 
 
 @patch(GAMEWORLD, 'Match day > Match preview: prediction rows keep the club names whole')
@@ -515,7 +634,7 @@ def live_table_positions(ctx):
 # Nathan 14 Dec 19:38 "the live table doesn't need to be so big": the match and half/full-time tables were 5 columns
 # (Reviewer B54 plan, item 4), 6 since B59 (the map row's only growing tile), and showed played, goal difference and
 # points. Nathan 22:28 "Add w/d/l to the league table in game": every live table now shows P W D L GD Pts, with the
-# figure cells 30 px (were 34, matchday.uss). Measured in his 22:28 match shot (1.063 screen px per px there): the
+# figure cells 30 px (were 34, matchday.uss). Measured in Nathan's 22:28 match shot (1.063 screen px per px there): the
 # 6-column row is 470 px, the name starts 95 px in, the six cells take 202, so names get ~173 px; 'Roda JC Kerkrade',
 # the longest, is 135. Half/full time (20:59 shot, 98 px to the name) leaves ~170. On a 37-column grid these tables
 # would be 5 wide (87 px less) and long names would be cut; Nathan's grid is 38 (fm-grid-growth).
@@ -738,3 +857,24 @@ def breaking_news_table_rows(ctx):
     sd['FixedElementSize'] = sd['FixedElementSizeControllerOrTouch'] = BN_TABLE_ROW
     t.save()
     return f'rows 20 -> {BN_TABLE_ROW:g}'
+
+
+# ---------------------------------------------------------------- match screens share one tag
+MATCH_HOSTS = (('OverviewPrototype', 'MatchExperienceGridHuman'), ('PenaltyShootoutPanel', 'MatchExperienceGridHuman'),
+               ('HalfTimeTeamReport', 'HalfTimeReport'), ('FullTimeTeamReport', 'FullTimeReport'))
+
+
+@patch(MATCH, 'Match day > in-match, half-time and full-time screens tagged olr-matchscr')
+def match_screen_tag(ctx):
+    """matchday.uss scoped its match-screen rules three times over (#MatchExperienceGridHuman, #HalfTimeReport,
+    #FullTimeReport: one selector each, eight in all). The hosts carry one class instead (olr-matchscr; the two reports
+    also olr-matchrep for the report-card rules), so each rule is one selector (budget 800). The ids stay."""
+    n = 0
+    for tn, name in MATCH_HOSTS:
+        t = ctx.tree(tn)
+        hit = t.named(name) if t else []
+        if len(hit) != 1: print(f'SKIP: match screen host {tn} #{name} not found'); return None
+        k = t.add_class(hit[0], 'olr-matchscr')
+        if name != 'MatchExperienceGridHuman': k += t.add_class(hit[0], 'olr-matchrep')   # half/full-time reports only
+        if k: t.save(); n += 1
+    return f'{n} hosts tagged (reports also olr-matchrep)'

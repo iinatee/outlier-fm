@@ -28,7 +28,7 @@ internal static class ScatterPop
     private static bool _chainLogged;
     private static readonly List<VisualElement> Styled = new();
 
-    private static readonly Color Deep = KeyFindings.Hex(0x0F151D, 0.97f), LineC = KeyFindings.LineStrong;
+    private static Color Deep => KeyFindings.Hex(Olr.Well, 0.97f); private static Color LineC => KeyFindings.LineStrong;
 
     // From Hover's Tooltip.Visuals.Show postfix, for every tooltip FM shows.
     public static void Shown(Tooltip tip)
@@ -114,12 +114,15 @@ internal static class ScatterPop
             if (el != null && IsAncestor(el, _tip)) { me = xs.Count - 1; best = -1; }
             else if (best >= 0)
             {
-                float d = Mathf.Abs(p.Value.x - x) + Mathf.Abs(p.Value.y - y);
+                float d = Math.Abs(p.Value.x - x) + Math.Abs(p.Value.y - y);
                 if (d < best) { best = d; me = xs.Count - 1; }
             }
         }
         if (me >= 0) try { own = HasClass(els[me], "scattergraph_simple_geometry_highlighted", 0); } catch { }
-        int px = Pct(xs, x), py = Pct(ys, y);
+        // 0.7.78 (code sweep 18 Dec): the point's own values, not the pop-up's rounded text ("0.34" for 0.335 put the
+        // player above their own value and a point or two too high)
+        float vx = me >= 0 ? xs[me] : x, vy = me >= 0 ? ys[me] : y;
+        int px = Pct(xs, vx), py = Pct(ys, vy);
 
         // The frame: FM's element that paints the pop-up's background, else the content itself.
         VisualElement frame = content;
@@ -177,8 +180,8 @@ internal static class ScatterPop
         Value(values[1], py);
 
         var note = new Label(own
-            ? $"One of yours. Percentiles against the {xs.Count} plotted."
-            : $"Percentiles against the {xs.Count} plotted.") { name = Mark + "-note" };
+            ? $"Our player. Percentiles among {xs.Count} players."
+            : $"Percentiles among {xs.Count} players.") { name = Mark + "-note" };
         note.pickingMode = PickingMode.Ignore;
         note.style.fontSize = 11;
         note.style.color = KeyFindings.Muted;
@@ -195,7 +198,7 @@ internal static class ScatterPop
         v.style.fontSize = 17;
         var sub = new Label(Tip.Ord(pct) + " percentile") { name = Mark + "-pct" };
         sub.pickingMode = PickingMode.Ignore;
-        sub.style.fontSize = 11.5f;
+        sub.style.fontSize = 11f;
         sub.style.color = col;
         sub.style.marginTop = 1;
         sub.style.paddingLeft = 0; sub.style.marginLeft = 0;
@@ -205,14 +208,7 @@ internal static class ScatterPop
         parent.hierarchy.Insert(at + 1, sub);
     }
 
-    // Percentile of v among all: below + half of the ties, over n.
-    private static int Pct(List<float> all, float v)
-    {
-        if (all.Count == 0) return 50;
-        int below = 0, ties = 0;
-        foreach (var a in all) { if (a < v - 1e-5f) below++; else if (Mathf.Abs(a - v) <= 1e-5f) ties++; }
-        return Mathf.Clamp(Mathf.RoundToInt((below + ties * 0.5f) / all.Count * 100f), 0, 100);
-    }
+    private static int Pct(List<float> all, float v) => Scale.Percentile(all, v, near: 1e-5f);
 
     private static float? Parse(string s)
     {

@@ -4,117 +4,25 @@
     display: none;
 }
 
-.olr-fc-list.olr-fc-list {
-    height: 88px;
-    min-height: 88px;
-    padding-bottom: 0;
-}
-
-/* FM's 56px graph frame takes the cards' height */
-.olr-fc-frame.olr-fc-frame.olr-fc-frame {
-    height: auto;
-    min-height: 0;
-}
-
-/* Compact cards (4x2/4x4): score over rating */
-.olr-fc-list--compact.olr-fc-list--compact {
-    height: 54px;
-    min-height: 54px;
-}
-
-.olr-fc-list--compact .olr-fc.olr-fc {
-    margin: 0 2px;
-    padding: 5px 2px 5px 2px;
-}
-
-.olr-fc-list--compact .olr-fc-date,
-.olr-fc-list--compact .olr-fc-crest {
-    display: none;
-}
-
-.olr-fc-list--compact .olr-fc-teams {
-    margin: 0 0 3px 0;
-}
-
-/* Hover card: full match cards (date, crests, score, rating) */
-.olr-tip .olr-fc-list--compact.olr-fc-list--compact.olr-fc-list--compact {
-    height: 96px;
-    min-height: 96px;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc.olr-fc.olr-fc {
-    margin: 0 1px;
-    padding: 5px 0 5px 0;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-date.olr-fc-date {
-    display: flex;
-    align-self: stretch;
-    overflow: hidden;
-    font-size: 11px;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-crest.olr-fc-crest {
-    display: flex;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-teams.olr-fc-teams {
-    height: 42px;
-    align-items: flex-start;
-    margin: 2px 0 2px 0;
-}
-
-.olr-tip .olr-fc-list--compact .olr-fc-score.olr-fc-score {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    margin: 0;
-    -unity-text-align: middle-center;
-}
-
-/* Hover card: the cards carry the ratings, so FM's strip goes */
-.olr-tip .olr-fc-stats {
-    display: none;
-}
-
-.olr-fc-list .olr-fc-bar {
-    display: none;
-}
-
+/* 22 Dec, the player pop-up's Form (4x2, 4x4): one row a match. FM's own layout classes on the parts make the row (patches.
+   form_card); the wide tile's list (.olr-fc-list) has rows of its own (playerpage.form_row). */
+.olr-fr-list .olr-fc,
 .olr-fc-list .olr-fc {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    flex-grow: 1;
-    margin: 0 3px;
-    padding: 6px 4px 6px 4px;
-    background-color: var(--olr-raised);
-    border-width: 1px;
-    border-color: var(--olr-border);
-    border-radius: 6px;
 }
 
-.olr-fc-list .olr-fc:hover {
-    background-color: var(--olr-raised-2);
-    border-color: var(--olr-border-strong);
+/* the rows carry the ratings, so FM's figures go (not its "No games played") */
+.olr-fc-stats,
+.olr-fr-list .olr-fc-bar,
+.olr-fc-list .olr-fc-bar {
+    display: none;
 }
 
 .olr-fc .olr-fc-date.olr-fc-date {
     margin: 0;
     padding: 0;
-    font-size: 11px;
     color: var(--olr-soft);
-    -unity-text-align: middle-center;
     white-space: nowrap;
-}
-
-.olr-fc-teams {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    margin: 3px 0;
 }
 
 .olr-fc-crest #ClubIcon,
@@ -138,23 +46,39 @@
     justify-content: center;
 }
 
-/* Hover card boxes (Nathan 14 Dec 00:10): tiles + blocks; Coach Report/attributes cell wrappers. Inner frames flat. */
+/* Hover card boxes. Nathan 22 Dec 18:51: "Tiles that you can interact with should be visually different than others". What
+   opens a page (FM's tiles, all with the button) is raised, with a sheen, a bright edge and the arrow of popup.open_arrow;
+   what only tells (FM's blocks, the data panel) lies flat. For another screen: these rules under its own class. */
 .olr-tip .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
-    background-color: rgba(29, 38, 50, 0.85);
+    background-color: var(--olr-open);
+    background-image: url("assets/olr-sheen.png");
+    -unity-background-scale-mode: stretch-to-fill;
     border-radius: 6px;
 }
 .olr-tip .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
-    background-color: rgba(37, 48, 62, 0.9);
+    background-color: var(--olr-open-over);
 }
 .olr-tip .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
     border-width: 1px;
-    border-color: var(--olr-border);
+    border-color: var(--olr-open-edge);
+    border-top-color: var(--olr-open-lit);
     border-radius: 6px;
 }
+.olr-tip .layout-tile-interaction-button:hover .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+    border-color: var(--olr-accent);
+}
+.olr-tip .olr-go {
+    display: flex;
+    -unity-background-image-tint-color: var(--olr-accent);
+}
+.olr-tip .layout-tile-interaction-button:hover .olr-go {
+    -unity-background-image-tint-color: var(--olr-text);
+}
 .olr-tip .layout-block-base-container.layout-block-base-container.layout-block-base-container {
-    background-color: rgba(29, 38, 50, 0.85);
+    background-color: var(--olr-flat);
     border-width: 1px;
-    border-color: var(--olr-border);
+    border-color: var(--olr-flat-edge);
+    border-top-color: var(--olr-border);
     border-radius: 6px;
     padding: 0;
 }
@@ -167,35 +91,36 @@
 .olr-tip .tile-title-color.tile-title-color {
     color: var(--olr-accent);
 }
-/* even ~12px text insets; banner framed to its full cell (00:24) */
-.olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block,
-.olr-tip #CoachScoutReportBlock .grid-element--Block.grid-element--Block.grid-element--Block,
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
-    background-color: rgba(29, 38, 50, 0.85);
+    background-color: var(--olr-flat);
     border-width: 1px;
-    border-color: var(--olr-border);
+    border-color: var(--olr-flat-edge);
+    border-top-color: var(--olr-border);
     border-radius: 6px;
 }
+/* the player overview along the top draws its own two cards (overview.uss) */
 .olr-tip #PlayerReportHeaderTooltip .grid-element--Block.grid-element--Block.grid-element--Block {
-    overflow: hidden;
-    justify-content: center;
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+}
+.olr-tip #OlrFacts {
+    background-color: var(--olr-flat);
+    border-color: var(--olr-flat-edge);
+    border-top-color: var(--olr-border);
 }
 .olr-tip #PlayerAttributesBlock .grid-element--Block.grid-element--Block.grid-element--Block {
-    padding: 4px;
+    padding: 0 4px;
 }
-/* 14 Dec polish (Nathan's 00:39 shot): block titles (Coach Report, Positional Ability, Happiness) in the tiles' accent;
-   injury name wraps instead of "A moderate ..."; no scrollbar beside Season Stats' 4 rows (SIScrollView sets display inline: hide by opacity/width, Reviewer B4). */
-.olr-tip #CoachTitle.thematic-md.thematic-md,
-.olr-tip #ScoutTitle.thematic-md.thematic-md,
+/* a trait's name without FM's dot, in line with the attributes above it (popup.attributes) */
+.olr-tip .bullet-point.bullet-point.bullet-point {
+    display: none;
+}
+/* Hover polish: accent block titles; no scrollbar by Season Stats (opacity/width: SIScrollView sets display inline). */
 .olr-tip #title-text.thematic-md.thematic-md {
     color: var(--olr-accent);
+    font-size: var(--thematic-sm-size);     /* L27: same 14px as the tile titles (FORM, FITNESS) */
 }
-.olr-tip #VisibleInjury .tifo-h.content-ellipsis.content-ellipsis {
-    white-space: normal;
-    font-size: 15px;
-}
-.olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical,
-.olr-tip .siscrollview--vertical-scroller.siscrollview--vertical-scroller.siscrollview--vertical-scroller {
+.olr-tip .unity-scroller--vertical.unity-scroller--vertical.unity-scroller--vertical {
     opacity: 0;
     width: 0;
     min-width: 0;
@@ -205,4 +130,26 @@
 .olr-tip .siscrollview--dragger.siscrollview--dragger.siscrollview--dragger {
     opacity: 0;
     background-color: rgba(0, 0, 0, 0);
+}
+/* 0.10.7: the player comparison's attribute chart in full colour (FM dims it to 0.72) */
+.player-comparison-spider-graph.player-comparison-spider-graph {
+    opacity: 1;
+}
+
+/* 23 Dec, the player's page (playerpage.pro_con): the round ground of a pro's icon, and of a con's */
+.olr-pc-disc {
+    background-color: var(--olr-attr-16-a16);
+}
+
+.olr-pc-cons .olr-pc-disc {
+    background-color: var(--olr-attr-1-a16);
+}
+
+/* the squad list beside it (playerpage.squad_row): the player the page is about, as a key attribute is marked */
+.olr-sq-row {
+    border-left-color: rgba(0, 0, 0, 0);
+}
+.olr-sq-row.player-comparison-row-highlighted.player-comparison-row-highlighted.player-comparison-row-highlighted {
+    background-color: var(--olr-action);
+    border-left-color: var(--olr-accent);
 }

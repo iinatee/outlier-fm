@@ -1,0 +1,227 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests for the plugin's pure logic: files with no Unity or FM types, compiled in here directly (the plugin itself
+       needs FM's interop DLLs, which are not in the repo). Run: dotnet test plugin/Outlier.Tests -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Outlier/FrameRule.cs" Link="Plugin/FrameRule.cs" />
+    <Compile Include="../Outlier/Theme.cs" Link="Plugin/Theme.cs" />
+    <Compile Include="../Outlier/PrefPlan.cs" Link="Plugin/PrefPlan.cs" />
+    <Compile Include="../Outlier/Display.cs" Link="Plugin/Display.cs" />
+    <Compile Include="../Outlier/TacticSetupRule.cs;../Outlier/TacticLoadedRule.cs;../Outlier/TacticSetupPlan.cs;../Outlier/StaffDutiesPlan.cs;../Outlier/StaffCardPlan.cs" />
+    <Compile Include="../Outlier/Olr.cs" Link="Plugin/Olr.cs" />
+    <Compile Include="../Outlier/LabelForm.cs" Link="Plugin/LabelForm.cs" />
+    <Compile Include="../Outlier/NamesApart.cs" Link="Plugin/NamesApart.cs" />
+    <Compile Include="../Outlier/WheelGround.cs" Link="Plugin/WheelGround.cs" />
+    <Compile Include="../Outlier/StartNotes.cs" Link="Plugin/StartNotes.cs" />
+    <Compile Include="../Outlier/PngOut.cs" Link="Plugin/PngOut.cs" />
+    <Compile Include="../Outlier/LeagueFigures.cs" Link="Plugin/LeagueFigures.cs" />
+    <Compile Include="../Outlier/ClubScaleRule.cs" Link="Plugin/ClubScaleRule.cs" />
+    <Compile Include="../Outlier/PeerScaleRule.cs" Link="Plugin/PeerScaleRule.cs" />
+    <Compile Include="../Outlier/ProConRule.cs" Link="Plugin/ProConRule.cs" />
+    <Compile Include="../Outlier/FlagRule.cs" Link="Plugin/FlagRule.cs" />
+    <Compile Include="../Outlier/MatchTellRule.cs" Link="Plugin/MatchTellRule.cs" />
+    <Compile Include="../Outlier/MatchPassRule.cs" Link="Plugin/MatchPassRule.cs" />
+    <Compile Include="../Outlier/OwnRule.cs" Link="Plugin/OwnRule.cs" />
+    <Compile Include="../Outlier/PizzaLabels.cs" Link="Plugin/PizzaLabels.cs" />
+    <Compile Include="../Outlier/Swarm.cs" Link="Plugin/Swarm.cs" />
+    <Compile Include="../Outlier/StaffFit.cs" Link="Plugin/StaffFit.cs" />
+    <Compile Include="../Outlier/YouthRank.cs" Link="Plugin/YouthRank.cs" />
+    <Compile Include="../Outlier/IlCallees.cs" Link="Plugin/IlCallees.cs" />
+    <Compile Include="../Outlier/RailRoom.cs" Link="Plugin/RailRoom.cs" />
+    <Compile Include="../Outlier/RailRest.cs" Link="Plugin/RailRest.cs" />
+    <Compile Include="../Outlier/RailFoldRule.cs" Link="Plugin/RailFoldRule.cs" />
+    <Compile Include="../Outlier/BarTabsRule.cs" Link="Plugin/BarTabsRule.cs" />
+    <Compile Include="../Outlier/BarRoomRule.cs" Link="Plugin/BarRoomRule.cs" />
+    <Compile Include="../Outlier/TabRule.cs" Link="Plugin/TabRule.cs" />
+    <Compile Include="../Outlier/RailCards.cs" Link="Plugin/RailCards.cs" />
+    <Compile Include="../Outlier/MarkBook.cs" Link="Plugin/MarkBook.cs" />
+    <Compile Include="../Outlier/PageTable.cs" Link="Plugin/PageTable.cs" />
+    <Compile Include="../Outlier/KfFit.cs" Link="Plugin/KfFit.cs" />
+    <Compile Include="../Outlier/FaceSize.cs" Link="Plugin/FaceSize.cs" />
+    <Compile Include="../Outlier/PitchFit.cs" Link="Plugin/PitchFit.cs" />
+    <Compile Include="../Outlier/PlaceRule.cs" Link="Plugin/PlaceRule.cs" />
+    <Compile Include="../Outlier/TacticStarsRule.cs" Link="Plugin/TacticStarsRule.cs" />
+    <Compile Include="../Outlier/NameSpots.cs" Link="Plugin/NameSpots.cs" />
+    <Compile Include="../Outlier/FacePace.cs" Link="Plugin/FacePace.cs" />
+    <Compile Include="../Outlier/Guards.cs" Link="Plugin/Guards.cs" />
+    <Compile Include="../Outlier/PeerPool.cs" Link="Plugin/PeerPool.cs" />
+    <Compile Include="../Outlier/ScoreRule.cs" Link="Plugin/ScoreRule.cs" />
+    <Compile Include="../Outlier/PageFill.cs" Link="Plugin/PageFill.cs" />
+    <Compile Include="../Outlier/PageReveal.cs" Link="Plugin/PageReveal.cs" />
+    <Compile Include="../Outlier/Answers.cs" Link="Plugin/Answers.cs" />
+    <Compile Include="../Outlier/Leaders.cs" Link="Plugin/Leaders.cs" />
+    <Compile Include="../Outlier/Insight.cs" Link="Plugin/Insight.cs" />
+    <Compile Include="../Outlier/ClubFigures.cs" Link="Plugin/ClubFigures.cs" />
+    <Compile Include="../Outlier/ClubInk.cs" Link="Plugin/ClubInk.cs" />
+    <Compile Include="../Outlier/InsightScene.cs" Link="Plugin/InsightScene.cs" />
+    <Compile Include="../Outlier/Scale.cs" Link="Plugin/Scale.cs" />
+    <Compile Include="../Outlier/Ratings.cs" Link="Plugin/Ratings.cs" />
+    <Compile Include="../Outlier/InkRule.cs" Link="Plugin/InkRule.cs" />
+    <Compile Include="../Outlier/PointNames.cs" Link="Plugin/PointNames.cs" />
+    <Compile Include="../Outlier/OfferFigures.cs" Link="Plugin/OfferFigures.cs" />
+    <Compile Include="../Outlier/BackRule.cs" Link="Plugin/BackRule.cs" />
+    <Compile Include="../Outlier/HandRule.cs" Link="Plugin/HandRule.cs" />
+    <Compile Include="../Outlier/AttrSteps.cs" Link="Plugin/AttrSteps.cs" />
+    <Compile Include="../Outlier/PrefHold.cs" Link="Plugin/PrefHold.cs" />
+    <Compile Include="../Outlier/PrefHelpRule.cs" Link="Plugin/PrefHelpRule.cs" />
+    <Compile Include="../Outlier/PrefReturnRule.cs" Link="Plugin/PrefReturnRule.cs" />
+    <Compile Include="../Outlier/BudgetRule.cs" Link="Plugin/BudgetRule.cs" />
+    <Compile Include="../Outlier/TalksRule.cs" Link="Plugin/TalksRule.cs" />
+    <Compile Include="../Outlier/TipRule.cs" Link="Plugin/TipRule.cs" />
+    <Compile Include="../Outlier/LayoutRule.cs" Link="Plugin/LayoutRule.cs" />
+    <Compile Include="../Outlier/BeneathRule.cs" Link="Plugin/BeneathRule.cs" />
+    <Compile Include="../Outlier/HomeTurnRule.cs" Link="Plugin/HomeTurnRule.cs" />
+    <Compile Include="../Outlier/PageStayRule.cs" Link="Plugin/PageStayRule.cs" />
+    <Compile Include="../Outlier/PagePictureRule.cs" Link="Plugin/PagePictureRule.cs" />
+    <Compile Include="../Outlier/PageTurn.cs" Link="Plugin/PageTurn.cs" />
+    <Compile Include="../Outlier/WheelRule.cs" Link="Plugin/WheelRule.cs" />
+    <Compile Include="../Outlier/DealRule.cs" Link="Plugin/DealRule.cs" />
+    <Compile Include="../Outlier/ContractPlan.cs" Link="Plugin/ContractPlan.cs" />
+    <Compile Include="../Outlier/WageMix.cs" Link="Plugin/WageMix.cs" />
+    <Compile Include="../Outlier/WageTable.cs" Link="Plugin/WageTable.cs" />
+    <Compile Include="../Outlier/ManagerPlan.cs" Link="Plugin/ManagerPlan.cs" />
+    <Compile Include="../Outlier/TransferPlan.cs" Link="Plugin/TransferPlan.cs" />
+    <Compile Include="../Outlier/RecruitPlan.cs" Link="Plugin/RecruitPlan.cs" />
+    <Compile Include="../Outlier/EditSearchRule.cs" Link="Plugin/EditSearchRule.cs" />
+    <Compile Include="../Outlier/FmSearch.cs" Link="Plugin/FmSearch.cs" />
+    <Compile Include="../Outlier/LeaguePick.cs" Link="Plugin/LeaguePick.cs" />
+    <Compile Include="../Outlier/OppPlan.cs" Link="Plugin/OppPlan.cs" />
+    <Compile Include="../Outlier/AskWatch.cs" Link="Plugin/AskWatch.cs" />
+    <Compile Include="../Outlier/TeamFiguresRule.cs" Link="Plugin/TeamFiguresRule.cs" />
+    <Compile Include="../Outlier/CancelRule.cs" Link="Plugin/CancelRule.cs" />
+    <Compile Include="../Outlier/PickRule.cs" Link="Plugin/PickRule.cs" />
+    <Compile Include="../Outlier/RolePathRule.cs" Link="Plugin/RolePathRule.cs" />
+    <Compile Include="../Outlier/RoleShape.cs" Link="Plugin/RoleShape.cs" />
+    <Compile Include="../Outlier/RoleNames.cs" Link="Plugin/RoleNames.cs" />
+    <Compile Include="../Outlier/ReportPlan.cs" Link="Plugin/ReportPlan.cs" />
+    <Compile Include="../Outlier/HomePlan.cs" Link="Plugin/HomePlan.cs" />
+    <Compile Include="../Outlier/HomeCards.cs" Link="Plugin/HomeCards.cs" />
+    <Compile Include="../Outlier/HomeMore.cs" Link="Plugin/HomeMore.cs" />
+    <Compile Include="../Outlier/HomeFill.cs" Link="Plugin/HomeFill.cs" />
+    <Compile Include="../../tools/club-preview/Homes.cs" Link="Plugin/Homes.cs" />
+    <Compile Include="../../tools/club-preview/Reports.cs" Link="Plugin/Reports.cs" />
+    <Compile Include="../Outlier/MatchDayFacts.cs" Link="Plugin/MatchDayFacts.cs" />
+    <Compile Include="../Outlier/MatchDayPlan.cs" Link="Plugin/MatchDayPlan.cs" />
+    <Compile Include="../Outlier/MatchCardsPlan.cs" Link="Plugin/MatchCardsPlan.cs" />
+    <Compile Include="../Outlier/TeamGapsPlan.cs" Link="Plugin/TeamGapsPlan.cs" />
+    <Compile Include="../../tools/club-preview/MatchDays.cs" Link="Plugin/MatchDays.cs" />
+    <Compile Include="../Outlier/CompSitePlan.cs" Link="Plugin/CompSitePlan.cs" />
+    <Compile Include="../Outlier/CompTablePlan.cs" Link="Plugin/CompTablePlan.cs" />
+    <Compile Include="../Outlier/CompTiesPlan.cs" Link="Plugin/CompTiesPlan.cs" />
+    <Compile Include="../../tools/club-preview/Comps.cs" Link="Plugin/Comps.cs" />
+    <Compile Include="../Outlier/CompStatsRule.cs" Link="Plugin/CompStatsRule.cs" />
+    <Compile Include="../Outlier/CompStatsPlan.cs" Link="Plugin/CompStatsPlan.cs" />
+    <Compile Include="../Outlier/ContinuePlan.cs" Link="Plugin/ContinuePlan.cs" />
+    <Compile Include="../Outlier/ContinueMore.cs" Link="Plugin/ContinueMore.cs" />
+    <Compile Include="../Outlier/ContinueRule.cs" Link="Plugin/ContinueRule.cs" />
+    <Compile Include="../../tools/club-preview/Continues.cs" Link="Preview/Continues.cs" />
+    <Compile Include="../../tools/club-preview/Stats.cs" Link="Plugin/Stats.cs" />
+    <Compile Include="../Outlier/OppLeague.cs" Link="Plugin/OppLeague.cs" />
+    <Compile Include="../Outlier/RatingForm.cs" Link="Plugin/RatingForm.cs" />
+    <Compile Include="../Outlier/MenuFacts.cs" Link="Plugin/MenuFacts.cs" />
+    <Compile Include="../Outlier/LaunchRule.cs" Link="Plugin/LaunchRule.cs" />
+    <Compile Include="../Outlier/LoaderPlan.cs" Link="Plugin/LoaderPlan.cs" />
+    <Compile Include="../Outlier/LeagueLeaders.cs" Link="Plugin/LeagueLeaders.cs" />
+    <Compile Include="../Outlier/PageScale.cs" Link="Plugin/PageScale.cs" />
+    <Compile Include="../Outlier/ClubScene.cs" Link="Plugin/ClubScene.cs" />
+    <Compile Include="../Outlier/ClubFacts.cs" Link="Plugin/ClubFacts.cs" />
+    <Compile Include="../Outlier/SaveSays.cs" Link="Plugin/SaveSays.cs" />
+    <Compile Include="../Outlier/ClubPlan.cs" Link="Plugin/ClubPlan.cs" />
+    <Compile Include="../Outlier/ClubHistoryPlan.cs" Link="Plugin/ClubHistoryPlan.cs" />
+    <Compile Include="../Outlier/ShirtArt.cs" Link="Plugin/ShirtArt.cs" />
+    <Compile Include="../../tools/club-preview/Clubs.cs" Link="Plugin/Clubs.cs" />
+    <Compile Include="../Outlier/RecruitFacts.cs" Link="Plugin/RecruitFacts.cs" />
+    <Compile Include="../Outlier/RecruitRule.cs" Link="Plugin/RecruitRule.cs" />
+    <Compile Include="../Outlier/RecruitDraw.cs" Link="Plugin/RecruitDraw.cs" />
+    <Compile Include="../Outlier/TargetsPlan.cs" Link="Plugin/TargetsPlan.cs" />
+    <Compile Include="../Outlier/ScoutingPlan.cs" Link="Plugin/ScoutingPlan.cs" />
+    <Compile Include="../Outlier/DealsPlan.cs" Link="Plugin/DealsPlan.cs" />
+    <Compile Include="../Outlier/OfferRule.cs" Link="Plugin/OfferRule.cs" />
+    <Compile Include="../../tools/club-preview/Recruits.cs" Link="Plugin/Recruits.cs" />
+    <Compile Include="../Outlier/FeedbackTurn.cs" Link="Plugin/FeedbackTurn.cs" />
+    <Compile Include="../Outlier/FeedbackFacts.cs" Link="Plugin/FeedbackFacts.cs" />
+    <Compile Include="../Outlier/FeedbackTactics.cs" Link="Plugin/FeedbackTactics.cs" />
+    <Compile Include="../Outlier/FeedbackPlan.cs" Link="Plugin/FeedbackPlan.cs" />
+    <Compile Include="../../tools/club-preview/Feedbacks.cs" Link="Plugin/Feedbacks.cs" />
+    <Compile Include="../Outlier/ZoneText.cs" Link="Plugin/ZoneText.cs" />
+    <Compile Include="../Outlier/StatShort.cs" Link="Plugin/StatShort.cs" />
+    <Compile Include="../Outlier/TileOrder.cs" Link="Plugin/TileOrder.cs" />
+    <Compile Include="../Outlier/TileLayout.cs" Link="Plugin/TileLayout.cs" />
+    <Compile Include="../Outlier/HubPicks.cs" Link="Plugin/HubPicks.cs" />
+    <Compile Include="../Outlier/ManRule.cs" Link="Plugin/ManRule.cs" />
+    <Compile Include="../Outlier/HubRule.cs" Link="Plugin/HubRule.cs" />
+    <Compile Include="../Outlier/SetPieceText.cs" Link="Plugin/SetPieceText.cs" />
+    <Compile Include="../Outlier/SetPieceKinds.cs" Link="Plugin/SetPieceKinds.cs" />
+    <Compile Include="../Outlier/LastMatchPlan.cs" Link="Plugin/LastMatchPlan.cs" />
+    <Compile Include="../Outlier/MatchNowFacts.cs" Link="Plugin/MatchNowFacts.cs" />
+    <Compile Include="../Outlier/MatchNowPlan.cs" Link="Plugin/MatchNowPlan.cs" />
+    <Compile Include="../Outlier/MatchNowBook.cs" Link="Plugin/MatchNowBook.cs" />
+    <Compile Include="../Outlier/MatchBeat.cs" Link="Plugin/MatchBeat.cs" />
+    <Compile Include="../Outlier/MatchNowCard.cs" Link="Plugin/MatchNowCard.cs" />
+    <Compile Include="../Outlier/MatchShapeFacts.cs" Link="Plugin/MatchShapeFacts.cs" />
+    <Compile Include="../Outlier/MatchShapePlan.cs" Link="Plugin/MatchShapePlan.cs" />
+    <Compile Include="../Outlier/MatchPensFacts.cs" Link="Plugin/MatchPensFacts.cs" />
+    <Compile Include="../Outlier/MatchPensPlan.cs" Link="Plugin/MatchPensPlan.cs" />
+    <Compile Include="../Outlier/MatchOppoFacts.cs" Link="Plugin/MatchOppoFacts.cs" />
+    <Compile Include="../Outlier/MatchOppoPlan.cs" Link="Plugin/MatchOppoPlan.cs" />
+    <Compile Include="../Outlier/MatchBreakFacts.cs" Link="Plugin/MatchBreakFacts.cs" />
+    <Compile Include="../Outlier/MatchStage.cs" Link="Plugin/MatchStage.cs" />
+    <Compile Include="../Outlier/MatchGrid.cs" Link="Plugin/MatchGrid.cs" />
+    <Compile Include="../Outlier/MatchGridMid.cs" Link="Plugin/MatchGridMid.cs" />
+    <Compile Include="../Outlier/MatchGridStrip.cs" Link="Plugin/MatchGridStrip.cs" />
+    <Compile Include="../Outlier/MatchGridV8.cs" Link="Plugin/MatchGridV8.cs" />
+    <Compile Include="../Outlier/MatchWide.cs" Link="Plugin/MatchWide.cs" />
+    <Compile Include="../Outlier/MatchShots.cs" Link="Plugin/MatchShots.cs" />
+    <Compile Include="../Outlier/MatchGridSub.cs" Link="Plugin/MatchGridSub.cs" />
+    <Compile Include="../Outlier/MatchGroundPlan.cs" Link="Plugin/MatchGroundPlan.cs" />
+    <Compile Include="../Outlier/MatchGridBreak.cs" Link="Plugin/MatchGridBreak.cs" />
+    <Compile Include="../Outlier/MatchGridTalk.cs" Link="Plugin/MatchGridTalk.cs" />
+    <Compile Include="../Outlier/MatchOutPlan.cs" Link="Plugin/MatchOutPlan.cs" />
+    <Compile Include="../Outlier/MatchGridMan.cs" Link="Plugin/MatchGridMan.cs" />
+    <Compile Include="../Outlier/MatchGridSet.cs" Link="Plugin/MatchGridSet.cs" />
+    <Compile Include="../Outlier/MatchGridSide.cs" Link="Plugin/MatchGridSide.cs" />
+    <Compile Include="../Outlier/MatchGridShape.cs" Link="Plugin/MatchGridShape.cs" />
+    <Compile Include="../Outlier/MatchStageCard.cs" Link="Plugin/MatchStageCard.cs" />
+    <Compile Include="../Outlier/MatchStageTools.cs" Link="Plugin/MatchStageTools.cs" />
+    <Compile Include="../../tools/club-preview/MatchNows.cs" Link="Preview/MatchNows.cs" />
+    <Compile Include="../../tools/club-preview/MatchGrids.cs" Link="Preview/MatchGrids.cs" />
+    <Compile Include="../../tools/club-preview/MatchMenusDraw.cs" Link="Preview/MatchMenusDraw.cs" />
+    <Compile Include="../Outlier/PressPlan.cs" Link="Plugin/PressPlan.cs" />
+    <Compile Include="../../tools/club-preview/Presses.cs" Link="Preview/Presses.cs" />
+    <Compile Include="../../tools/club-preview/MatchReports.cs" Link="Preview/MatchReports.cs" />
+    <Compile Include="../../tools/club-preview/MatchStages.cs" Link="Preview/MatchStages.cs" />
+    <Compile Include="../../tools/club-preview/MatchShapes.cs" Link="Preview/MatchShapes.cs" />
+    <Compile Include="../../tools/club-preview/MatchPenalties.cs" Link="Preview/MatchPenalties.cs" />
+    <Compile Include="../../tools/club-preview/MatchOpposition.cs" Link="Preview/MatchOpposition.cs" />
+    <Compile Include="../Outlier/TeamHeatPlan.cs" Link="Plugin/TeamHeatPlan.cs" />
+    <Compile Include="../Outlier/LastMatchCard.cs" Link="Plugin/LastMatchCard.cs" />
+    <Compile Include="../../tools/club-preview/LastMatches.cs" Link="Preview/LastMatches.cs" />
+    <Compile Include="../Outlier/LayoutGuard.cs" Link="Plugin/LayoutGuard.cs" />
+    <Compile Include="../Outlier/RowFit.cs" Link="Plugin/RowFit.cs" />
+    <Compile Include="../Outlier/ChangesRule.cs" Link="Plugin/ChangesRule.cs" />
+    <Compile Include="../Outlier/MatchTableRule.cs" Link="Plugin/MatchTableRule.cs" />
+    <Compile Include="../Outlier/CrashRule.cs" Link="Plugin/CrashRule.cs" />
+    <Compile Include="../Outlier/CrowdRule.cs" Link="Plugin/CrowdRule.cs" />
+    <Compile Include="../Outlier/SaveLoadRule.cs" Link="Plugin/SaveLoadRule.cs" />
+    <Compile Include="../Outlier/DateRule.cs" Link="Plugin/DateRule.cs" />
+    <Compile Include="../Outlier/ReadPace.cs" Link="Plugin/ReadPace.cs" />
+    <Compile Include="../Outlier/MatchGraphicsRule.cs" Link="Plugin/MatchGraphicsRule.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+    <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../Outlier/data/views.txt" Link="views.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

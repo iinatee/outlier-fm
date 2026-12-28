@@ -17,13 +17,13 @@ internal static class PerfTable
     private static readonly Dictionary<IntPtr, int> Sigs = new();
     private static int _notes;
 
-    private static Color Hex(uint rgb, float a = 1f) => new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
-    private static readonly Color Text = Hex(0xE3E8EE), Soft = Hex(0xA9B3C0), Muted = Hex(0x8A95A5), Line = Hex(0x222C38), Head = Hex(0x1A222D);
-    private static readonly Color Blue = Hex(0x3B9BE8), Orange = Hex(0xE07B39), Even = Hex(0x8A95A5);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
+    private static Color Text => Hex(Olr.Text); private static Color Soft => Hex(Olr.Soft); private static Color Muted => Hex(Olr.Mute); private static Color Line => Hex(Olr.Lifted); private static Color Head => Hex(Olr.Bar);
+    private static Color Even => Hex(Olr.Mute);
 
     // The profile's attribute radar (in the skin's .olr-pf-radar slot) becomes a 2 x 4 table too.
     private const string RadarCls = "olr-pf-radar";
-    private static readonly Dictionary<IntPtr, bool> Radar = new();
+    private static readonly Held<bool> Radar = new(120f, 500);   // 0.7.78: holds each chart (Held.cs)
 
     public static bool Is(FMSpiderChart ch)
     {
@@ -34,22 +34,17 @@ internal static class PerfTable
 
     private static bool IsRadar(FMSpiderChart ch)
     {
-        if (Radar.TryGetValue(ch.Pointer, out var r)) return r;
+        float now = UnityEngine.Time.realtimeSinceStartup;
+        if (Radar.TryGet(ch.Pointer, now, out var r)) return r;
         r = false;
         var e = ch.hierarchy.parent;
         for (int i = 0; i < 6 && e != null; i++, e = e.hierarchy.parent)
             if (e.ClassListContains(RadarCls)) { r = true; break; }
-        if (Radar.Count > 500) Radar.Clear();
-        Radar[ch.Pointer] = r;
+        Radar.Set(ch.Pointer, ch, r, now);
         return r;
     }
 
-    private static Color Attr(float v)
-    {
-        int n = Mathf.RoundToInt(v);
-        return n >= 20 ? Hex(0xFFD60A) : n >= 16 ? Hex(0xF2D878) : n >= 14 ? Hex(0x4ED67E) : n >= 12 ? Hex(0x7AEECA)
-             : n >= 10 ? Hex(0x3CC4F5) : n >= 8 ? Hex(0x288CFF) : n >= 5 ? Hex(0x8478E0) : Hex(0x7A85A3);
-    }
+    private static Color Attr(float v) => Hex(Scale.Attr(v));
 
     private static void ApplyRadar(FMSpiderChart ch)
     {
@@ -101,11 +96,11 @@ internal static class PerfTable
             table.pickingMode = PickingMode.Ignore;
             // Boxed off inside FM's tile (Nathan 14:55), nothing touching the border.
             table.style.borderTopWidth = 1; table.style.borderBottomWidth = 1; table.style.borderLeftWidth = 1; table.style.borderRightWidth = 1;
-            var bc = Hex(0x2B3644);
+            var bc = Hex(Olr.Rule);
             table.style.borderTopColor = bc; table.style.borderBottomColor = bc; table.style.borderLeftColor = bc; table.style.borderRightColor = bc;
             table.style.borderTopLeftRadius = 6; table.style.borderTopRightRadius = 6; table.style.borderBottomLeftRadius = 6; table.style.borderBottomRightRadius = 6;
             table.style.overflow = Overflow.Hidden;
-            table.style.backgroundColor = Hex(0x141B24);
+            table.style.backgroundColor = Hex(Olr.Well);
             ch.hierarchy.Add(table);
             if (!IsRadar(ch)) Inset(ch);
         }
@@ -145,6 +140,7 @@ internal static class PerfTable
 
     public static void Tick()
     {
+        Radar.Sweep(UnityEngine.Time.realtimeSinceStartup);   // 0.7.78: profile charts let go by time
         PlacePizzas();
         if (Pending.Count == 0) return;
         var list = new List<FMSpiderChart>(Pending.Values);
@@ -172,14 +168,15 @@ internal static class PerfTable
         var head = Row(table, true);
         Cell(head, "MEASURE", 11, Muted, 0, TextAnchor.MiddleLeft, true);
         Cell(head, "VALUE", 11, Muted, 72, TextAnchor.MiddleRight, true);
-        Cell(head, "AVERAGE", 11, Muted, 82, TextAnchor.MiddleRight, true);
+        bool mids = stats.Exists(s => s.All != null);
+        Cell(head, mids ? "MEDIAN" : "MEAN", 11, Muted, 82, TextAnchor.MiddleRight, true);
         Cell(head, "", 11, Muted, 34, TextAnchor.MiddleCenter, true);
         foreach (var s in stats)
         {
             var r = Row(table, false);
             Cell(r, KeyFindings.Nice(s), 13, Soft, 0, TextAnchor.MiddleLeft, false);
             Cell(r, KeyFindings.Num(s.Subj), 13.5f, Text, 72, TextAnchor.MiddleRight, false).style.unityFontStyleAndWeight = FontStyle.Bold;
-            Cell(r, KeyFindings.Num(s.Comp), 13, Muted, 82, TextAnchor.MiddleRight, false);
+            Cell(r, KeyFindings.CompText(s, mids), 13, Muted, 82, TextAnchor.MiddleRight, false);   // 0.7.84: FM gave none
             var c = new VisualElement();
             c.style.width = 34;
             c.style.alignItems = Align.Center;
@@ -189,8 +186,8 @@ internal static class PerfTable
             var dot = new VisualElement();
             dot.style.width = 8; dot.style.height = 8;
             dot.style.borderTopLeftRadius = 4; dot.style.borderTopRightRadius = 4; dot.style.borderBottomLeftRadius = 4; dot.style.borderBottomRightRadius = 4;
-            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Blue : Orange;
-            c.Add(dot);
+            dot.style.backgroundColor = Mathf.Abs(d) < 0.02f ? Even : d > 0 ? Charts.BandGood : Charts.BandLow;
+            if (!s.OwnAvg) c.Add(dot);   // above or below the median, or on FM's range FM's mean (none: no dot)
         }
         if (_notes++ < 6) Out.Line($"perftable: profile Performance Data shown as a table, {stats.Count} rows, chart {ch.contentRect}");
         AttachPizza(ch, stats);
@@ -198,7 +195,7 @@ internal static class PerfTable
 
     // ---- Overview pizza (Nathan 13 Dec 05:24: "I want a pie/pizza on the player overview") ----------
     // Drawn in the tile's empty space under FM's verdict text, beside the table. Same figures as the
-    // table: each slice runs from the lowest to the highest in FM's comparison range, white arc = average.
+    // table: each slice runs from the lowest to the highest in FM's comparison range, dotted arc = median.
     private const string PizzaName = "olr-perf-pizza";
 
     private sealed class Pz
@@ -344,7 +341,9 @@ internal static class PerfTable
         box.style.display = DisplayStyle.Flex;
         box.Clear();
         pz.Keep.Clear();
-        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep);
+        // 0.7.84 (second review): a player's figures, so the tip's first row is "Value" (it named our club) and its note
+        // says the score is on FM's own chart range
+        KeyFindings.PizzaWithLabels(box, pz.Stats, new Vector2(w / 2f, h / 2f), R, labelW, 0, 10.5f, 0, pz.Keep, who: "Value");
         if (_notes++ < 12) Out.Line($"perftable: Overview pizza {pz.Stats.Count} slices, R {R:0}, at {r} in the tile (verdict text {(pz.Text != null ? "found" : "not found")})");
     }
 
@@ -412,7 +411,7 @@ internal static class PerfTable
         l.style.marginLeft = 0; l.style.marginRight = 0; l.style.marginTop = 0; l.style.marginBottom = 0;
         l.style.paddingLeft = 10; l.style.paddingRight = 10; l.style.paddingTop = 0; l.style.paddingBottom = 0;
         if (width > 0) { l.style.width = width; l.style.flexShrink = 0; } else l.style.flexGrow = 1;
-        if (header) l.style.letterSpacing = 0.6f;
+        if (header) l.text = Olr.Words(text);
         l.pickingMode = PickingMode.Ignore;
         row.Add(l);
         return l;

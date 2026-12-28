@@ -34,6 +34,11 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 | `styles/screens.uss`, `rework.uss`, `profile.uss`, `ultrawide.uss`, `matchday.uss` | Screens |
 | `styles/datahub-look.uss`, `datahub-graphs.uss` | Data |
 | `menus.py` | Look |
+| `popup.py` (the player pop-up) | Look |
+| `hands.py` (no hand cursor over headings that can't be clicked) | Look |
+| `plugin/Outlier/Hand.cs`, `HandRule.cs` (the hand over everything clickable) | Look |
+| `bubbles.py` (rating and injury risk bubbles in one size) | Look |
+| `loading.py` (the passing move and Outlier's look on FM's loading screens) | Look |
 | `rework.py`, `matchday.py`, `ultrawide_port.py` | Screens |
 | `plugin/` (all of it), plugin releases in project files | Data |
 | `patches.py` | Shared file, owned **per patch** (next table). Gate owns the module header and helpers. |
@@ -42,7 +47,7 @@ batch reports to Nathan. A Reviewer (on call, `roles/reviewer.md`) owns nothing:
 
 | Owner | Patches |
 |---|---|
-| Look | `all_bookmarks`, `nav_tiles`, `attribute_bands`, `attribute_colours`, `tactics_header_slate`, `report_headers_slate`, `frame_backdrop_gameworld`, `frame_backdrop_global`, `plain_backdrop_gameworld`, `plain_backdrop_global`, `hover_card_tag`, `player_card_layouts`, `player_card_bindings`, `form_card`, `form_tiles_cards` |
+| Look | `all_bookmarks`, `nav_tiles`, `attribute_bands`, `attribute_colours`, `tactics_header_slate`, `report_headers_toned`, `frame_backdrop_gameworld`, `frame_backdrop_global`, `plain_backdrop_gameworld`, `plain_backdrop_global`, `hover_card_tag`, `player_card_layouts`, `player_card_bindings`, `form_card`, `form_tiles_cards` |
 | Data | `datahub_verdicts`, `datahub_scatter_dots` |
 | Screens | every other patch: `tile_rows_grow`, `player_search_bar_grow`, `club_site_transfer_halves`, `portal_fixture_time`, `tile_bottom_rows_spread`, `table_fixes`, `table_views_rebuilt`, `ultrawide_*`, `profile_*`, `portal_league_and_stats`, `fixtures_boxed`, `club_overview_cards` |
 
@@ -57,13 +62,13 @@ every patch); copy helpers instead.
 | Colours, tokens, palette, attribute and position colours | Look | Palette changes need Nathan |
 | Header, nav tiles, bookmarks, tabs, dropdown and gear menus | Look | |
 | Backdrop, `#Card-frame` wash, report headers | Look | Club colour as accent only |
-| Player hover card (pop-up): layout, boxes, padding, borders | Look | The plugin inserts **nothing** visual in it |
+| Player hover card (pop-up): layout, boxes, padding, borders | Look | The plugin inserts **nothing** visual in it, only its data panel under it (Data), in the tiles' own look |
 | Tooltips' frame and fade | Look | Data's own tooltip content (`Tip.cs`) follows Look's tokens |
 | Loading, main menu, processing card, photosensitivity warning | Look | |
 | Portal, squad, club, staff, finances, loans, youth, competitions, fixtures, set pieces, Around The World screens | Screens | |
 | Player profile layout (tiles, sizes, header facts) | Screens | The Performance Data view inside it is Data's |
 | Match day: Team News, Team Talk, in-match, HT, FT, past match, meetings | Screens | |
-| Table views (column sets, widths) | Screens | Nathan's own saved views are his: never edit |
+| Table views (column sets, widths) | Screens | Nathan's own saved views: never edit |
 | Data Hub, Key Findings, pizzas, scatters, Expand views, picker | Data | |
 | Every `#Olr*` slot's **contents** | Data | The slot's size, place and box belong to the owner who made it (below) |
 | Plugin diagnostics (layout dumps, `navgeo`, `menudiag`, `ltdiag`) | Data | Anyone may ask for a dump through Gate |
@@ -77,6 +82,7 @@ every patch); copy helpers instead.
 | `#OlrFaIpChart`, `#OlrFaOopChart` (Formation Analysis) | Screens | Data (`Formations.cs`) |
 | `#OlrLoanSummary`, `#OlrLoanChart` (loans) | Screens | Data (`Loans.cs`) |
 | `#OlrKits` (fixture match report bars) | Screens | Data (`Kits.cs`, clash rule only) |
+| `RecruitmentScreen`, `RecruitmentPlayerRecommendationsCard`, `RecruitmentTransferActivityTool` (Targets, Scouting, Transfers: the whole page inside `#Card-frame`) | FM's frame, untouched | Data (`RecruitPages.cs`, drawn by `ClubView.cs`) |
 | Player profile Performance Data tile | Screens | Data (`ProfileFill.cs`, `PerfTable.cs`) |
 | Data Hub strip above the tiles (picker) | Data | Data |
 

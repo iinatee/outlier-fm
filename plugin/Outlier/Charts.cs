@@ -58,36 +58,22 @@ internal static class Charts
     private static readonly Dictionary<IntPtr, Orient> Orients = new();
     private static int _logged, _notes, _orientNotes;
 
-    private static Color Hex(uint rgb, float a = 1f) =>
-        new(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a);
+    private static Color Hex(uint rgb, float a = 1f) => KeyFindings.Hex(rgb, a);
 
-    private static readonly Color Disc = Hex(0x0F151D);     // centre hub + gaps (--olr-deep)
-    private static readonly Color Track = Hex(0x1F2935);
-    private static readonly Color Blue = Hex(0x3B9BE8);
-    private static readonly Color Orange = Hex(0xE07B39);
-    private static readonly Color Even = Hex(0x8A95A5);     // FM grades it neither better nor worse
+    private static Color Disc => Hex(Olr.Well);     // centre hub + gaps (--olr-deep)
+    private static Color Even => Hex(Olr.Mute);     // FM grades it neither better nor worse
     private static readonly Color AvgArc = new(1f, 1f, 1f, 0.9f);
-    private static readonly Color Ring = new(1f, 1f, 1f, 0.16f);
 
     // Data Hub colours = the percentile bands of the hover card and data panels (Nathan 13 Dec 19:54:
-    // "I want these colours used for the data hub"): gold 90+, green 65+, blue 35+, violet below, on the
-    // stat's place between the league's lowest and highest (FM's min/max for the chart).
-    internal static readonly Color BandGold = Hex(0xFFD60A), BandGreen = Hex(0x4ED67E), BandBlue = Hex(0x3CC4F5), BandViolet = Hex(0x8478E0);
-    internal static Color Band(float t) => t >= 0.9f ? BandGold : t >= 0.65f ? BandGreen : t >= 0.35f ? BandBlue : BandViolet;
+    // "I want these colours used for the data hub"), on the stat's place between the
+    // league's lowest and highest (FM's min/max for the chart). 0.10.0: from Scale, red to green, changeable in game.
+    internal static Color BandTop => Hex(Scale.Top);
+    internal static Color BandGood => Hex(Scale.Good);
+    internal static Color BandMid => Hex(Scale.Mid);
+    internal static Color BandLow => Hex(Scale.Low);
+    internal static Color Band(float t) => Hex(Scale.Band(t));
 
-    // Nathan's attribute scale (docs/identity.md).
-    private static Color AttrColour(float v)
-    {
-        int r = Mathf.RoundToInt(v);
-        if (r >= 20) return Hex(0xFFD60A);
-        if (r >= 16) return Hex(0xF2D878);
-        if (r >= 14) return Hex(0x4ED67E);
-        if (r >= 12) return Hex(0x7AEECA);
-        if (r >= 10) return Hex(0x3CC4F5);
-        if (r >= 8) return Hex(0x288CFF);
-        if (r >= 5) return Hex(0x8478E0);
-        return Hex(0x7A85A3);
-    }
+    private static Color AttrColour(float v) => Hex(Scale.Attr(v));
 
     public static void Install(Harmony h)
     {
@@ -111,6 +97,8 @@ internal static class Charts
         bool fmDraws = true;
         try
         {
+            // 0.7.63: a Data Hub analytics pizza Outlier draws (or is about to): nothing of FM's, nothing of ours here
+            if (!Projection.SpiderMayDraw(__instance)) { Perf.Chart(t0); return false; }
             KeyFindings.Notice(__instance);
             var c = Build(__instance);
             if (c != null && !c.Muted) { Mute(__instance); c.Muted = true; }
@@ -127,9 +115,11 @@ internal static class Charts
         try
         {
             if (!Seen.TryGetValue(__instance.Pointer, out var c)) return;
+            if (Projection.Owns(__instance)) return;   // 0.7.63: hidden, Outlier's own plot draws it
             if (!c.PointsHidden) { HidePoints(__instance); c.PointsHidden = true; }
             if (PerfTable.Is(__instance)) { PerfTable.Queue(__instance); return; }
             Draw(__instance, context, c);
+            if (!Lit.ContainsKey(__instance.Pointer)) Unlit[__instance.Pointer] = __instance;      // Tick has the rest: nothing may be added or taken out here
             Log(__instance, c);
             // No hover tip here: FM's labels already print each value (Nathan 13 Dec 20:24: hover only
             // where a value isn't shown, never both). SpiderTip is kept for charts drawn without values.
@@ -150,6 +140,7 @@ internal static class Charts
             // 0.7.52 (Nathan 17:58 "Colours are wrong"): attribute pizzas too, so each number takes its wedge's colour.
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
+            Hold(__instance, true);
             var o = Orients.TryGetValue(__instance.Pointer, out var known) ? known : null;
             if (o != null && o.Known) return;
             var fresh = Measure(__instance);
@@ -161,23 +152,23 @@ internal static class Charts
         catch { }
     }
 
-    // FM paints each label's number in its own grade colours (lime, green, orange, red). Nathan 13 Dec
-    // 17:31: Data Hub graphs in Outlier's colours. The number keeps FM's grade, in Outlier's language:
-    // better = blue (light blue when only slightly), worse = orange (light orange when only slightly),
-    // level = text white. The number element is found once by its graded (saturated) colour and
-    // remembered, because after the first tint its colour is ours.
+    // FM paints each label's number in its own grade colours (lime, green, orange, red). The number keeps FM's grade in the
+    // scale's bands: better = good, worse = low, slightly either way = the steps between, level = text white. The number
+    // element is found once by its graded (saturated) colour and remembered, because after the first tint its colour is ours.
     private static readonly HashSet<IntPtr> ValueTexts = new();
-    private static readonly Color TintBetter = Hex(0x3B9BE8), TintBetterMild = Hex(0x8CC4F2), TintWorse = Hex(0xE07B39), TintWorseMild = Hex(0xF0A878), TintLevel = Hex(0xE3E8EE);
+    private static Color TintLevel => Hex(Olr.Text);
 
     private static Color Tint(Color32 g)
     {
+        int own = Scale.GradeOf(g.r, g.g, g.b);
+        if (own >= 0) return own == 0 ? BandLow : own == 1 ? BandMid : BandGood;
         Color.RGBToHSV(g, out float h, out float sat, out float v);
         if (sat < 0.2f || v < 0.2f) return TintLevel;
         float deg = h * 360f;
-        if (deg >= 90f && deg <= 200f) return TintBetter;
-        if (deg >= 50f && deg < 90f) return TintBetterMild;
-        if (deg >= 22f && deg < 50f) return TintWorseMild;
-        if (deg < 22f || deg >= 300f) return TintWorse;
+        if (deg >= 90f && deg <= 200f) return BandGood;
+        if (deg >= 50f && deg < 90f) return Hex(Scale.SlightlyGood);
+        if (deg >= 22f && deg < 50f) return Hex(Scale.SlightlyLow);
+        if (deg < 22f || deg >= 300f) return BandLow;
         return TintLevel;
     }
 
@@ -186,7 +177,7 @@ internal static class Charts
     // #Value text itself (an inline colour on the text beats the colour it inherits).
     private static readonly Dictionary<IntPtr, FMSpiderChart> Live = new();
     private static float _tintAt;
-    private static int _tintNotes, _lateNotes;
+    private static int _tintNotes, _lateNotes, _fitCursor;
     private static readonly Dictionary<IntPtr, VisualElement> ValueEls = new(); // label -> its #Value text (found once)
 
     // FM created or refilled the labels (first show, player switch, picker): build our slice colours from the data
@@ -196,40 +187,63 @@ internal static class Charts
         long t0 = Perf.Now();
         try
         {
+            Projection.Spider(__instance);
+            Expand.SpiderData(__instance);   // 0.7.83: new numbers for the Data Hub view's related measures
             if (Build(__instance) == null) return;
             Live[__instance.Pointer] = __instance;
             ColourNow(__instance);
+            Hold(__instance);
         }
         catch { }
         finally { Perf.Chart(t0); }
     }
 
+    // 0.7.56 (stutter): the every-frame colour check runs only for 1.5 s after FM (re)fills a chart's labels,
+    // which is when FM sets its own colours; after that charts are checked with the 0.5 s pass.
+    private static readonly Dictionary<IntPtr, float> HotUntil = new();
+
     private static void ColourNow(FMSpiderChart ch)
     {
+        if (HotUntil.Count > 400) HotUntil.Clear();
+        HotUntil[ch.Pointer] = Time.realtimeSinceStartup + 1.5f;
         try { Colour(ch); } catch { }
     }
 
     public static void Tick(float now)
     {
+        if (Unlit.Count > 0 || Lit.Count > 0) LightTick(now);
         if (Live.Count == 0) return;
         // Every frame: colours only (a cheap compare per label), so a colour FM re-applies is replaced next frame.
         // Every 0.5 s: label fitting on analysis charts.
         bool fit = now >= _tintAt;
         if (fit) _tintAt = now + 0.5f;
         List<IntPtr> dead = null;
+        // 0.7.59 (B54 charttint 8.1 ms): label fitting is spread, at most 3 charts per 0.5 s pass (round robin), plus
+        // charts FM has just refilled; charts Outlier draws whole (Projection) are skipped.
+        int idx = 0, fits = 0, soon = 0, count = Live.Count;
+        if (fit) _fitCursor = count == 0 ? 0 : (_fitCursor + 3) % count;
         foreach (var kv in Live)
         {
+            int my = idx++;
             try
             {
                 if (kv.Value.panel == null) { (dead ??= new()).Add(kv.Key); continue; }
+                if (Projection.Owns(kv.Value)) continue;
+                bool hot = HotUntil.TryGetValue(kv.Key, out var hu) && now < hu;
+                if (!hot && !fit) continue;
                 if (kv.Value.resolvedStyle.display == DisplayStyle.None) continue;
+                // 0.7.78 (code sweep 18 Dec): a chart shown as Outlier's table, or hidden, has no labels anyone sees
+                if (PerfTable.Is(kv.Value) || kv.Value.resolvedStyle.visibility == Visibility.Hidden) continue;
                 int n = Colour(kv.Value);
-                if (n > 0 && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
-                if (fit) TintLabels(kv.Value);
+                if (n > 0 && hot && _lateNotes++ < 4) Out.Line($"charts: {n} label numbers were re-coloured after FM set them (one frame late)");
+                bool turn = count <= 3 || ((my - _fitCursor + count) % count) < 3;
+                bool early = !fit && hot && soon < 2 && Fresh.TryGetValue(kv.Key, out int left) && left > 0;
+                if (early) { soon++; Fresh[kv.Key]--; TintLabels(kv.Value); }
+                else if (fit && (turn || hot) && fits < 6) { fits++; TintLabels(kv.Value); }
             }
             catch { (dead ??= new()).Add(kv.Key); }
         }
-        if (dead != null) foreach (var k in dead) Live.Remove(k);
+        if (dead != null) foreach (var k in dead) { Live.Remove(k); Forms.Remove(k); Fresh.Remove(k); }
     }
 
     // Colours each label's number: the slice's own colour (attribute and analysis pizzas alike), or FM's grade in
@@ -248,6 +262,7 @@ internal static class Charts
         {
             var el = labels[i]?.m_element;
             if (el == null) continue;
+            if (sc != null && sc.Kind == Kind.Attribute && Pair(el, ref changed)) continue;
             Color col;
             if (sc != null && sc.Fill != null && i < sc.Fill.Length) col = sc.Fill[i];
             else if (sc != null && sc.Kind == Kind.Attribute) continue;
@@ -269,6 +284,33 @@ internal static class Charts
         return changed;
     }
 
+    // 0.10.7 (Nathan 21 Dec 22:59 "Attributes should be coloured on player comparison"): a comparison's label holds two
+    // numbers, #subject_Value and #comparison_Value: each in its own attribute's colour (they shared the slice's).
+    private static readonly Dictionary<IntPtr, (TextElement A, TextElement B)> Pairs = new();
+
+    private static bool Pair(VisualElement el, ref int changed)
+    {
+        if (!Pairs.TryGetValue(el.Pointer, out var p) || p.A != null && p.A.panel == null)
+        {
+            if (Pairs.Count > 400) Pairs.Clear();
+            p = (Named(el, "subject_Value", 0)?.TryCast<TextElement>(), Named(el, "comparison_Value", 0)?.TryCast<TextElement>());
+            if (p.A == null && el.hierarchy.childCount == 0) return false;   // FM fills the label later: looked for again
+            Pairs[el.Pointer] = p;
+        }
+        if (p.A == null || p.B == null) return false;
+        Own(p.A, ref changed); Own(p.B, ref changed);
+        return true;
+    }
+
+    private static void Own(TextElement t, ref int changed)
+    {
+        float v = Ratings.Parse(t.text);
+        if (!(v >= 1f && v <= 20f)) return;
+        var col = AttrColour(v);
+        var cur = t.style.color;
+        if (cur.keyword != StyleKeyword.Undefined || cur.value != col) { t.style.color = col; changed++; }
+    }
+
     // Every 0.5 s on analysis pizzas: keep labels whole (Unclip) and inside the chart (FitLabels).
     // Attribute pizzas (profile) were never fitted and are laid out fine by FM: their labels keep FM's placement.
     private static void TintLabels(FMSpiderChart ch)
@@ -279,9 +321,60 @@ internal static class Charts
         for (int i = 0; i < labels.Count; i++)
         {
             var el = labels[i]?.m_element;
-            if (el != null && Unclipped.Add(el.Pointer)) Unclip(el, 0);
+            if (el != null && el.hierarchy.childCount > 0 && Unclipped.Add(el.Pointer)) Unclip(el, 0);
         }
         FitLabels(ch);
+    }
+
+    private static readonly Dictionary<IntPtr, LabelForm> Forms = new();
+    // Pizzas new on the page or of a new size, and how many looks they still get in the next frames, not half a second apart: short names and smaller
+    // letters are settled while the page is still coming in
+    private static readonly Dictionary<IntPtr, int> Fresh = new();
+    private static LabelForm FormOf(FMSpiderChart ch)
+    {
+        if (Forms.Count > 400) Forms.Clear();
+        return Forms.TryGetValue(ch.Pointer, out var f) ? f : Forms[ch.Pointer] = new LabelForm();
+    }
+
+    // FM has just placed the labels, as it does each time it draws the pizza: SIChartPoint.ChangeFlexDirection has put every one at a side back in a row
+    // (Row on the right, RowReverse on the left), and may have written its name anew. They get this pizza's own form and words again before
+    // anything of it is seen (LabelForm).
+    private static void Hold(FMSpiderChart ch, bool placed = false)
+    {
+        if (!Seen.TryGetValue(ch.Pointer, out var c) || c.Kind == Kind.Attribute) return;
+        var labels = ch.m_chartLabels; var places = ch.m_labelPositions;
+        if (labels == null || places == null) return;
+        int n = Math.Min(labels.Count, places.Count);
+        float wide = ch.contentRect.width, room = float.MaxValue;
+        var sides = new List<(VisualElement Root, Fit F)>(n);
+        for (int i = 0; i < n; i++)
+        {
+            var el = labels[i]?.m_element;
+            if (el == null || el.hierarchy.childCount == 0) continue;
+            if (Unclipped.Add(el.Pointer)) Unclip(el, 0);
+            var root = el.hierarchy[0];
+            var way = root.style.flexDirection;
+            if (way.keyword != StyleKeyword.Undefined) continue;
+            Fits.TryGetValue(root.Pointer, out var f);
+            // a row is FM's own word on which side it stands; under one another is FM's for the top and bottom, or Outlier's where FM hasn't placed it just now
+            int side = way.value == FlexDirection.RowReverse ? -1 : way.value == FlexDirection.Row ? 1 : !placed && f != null && f.Stacked ? f.Side : 0;
+            if (f == null) Fits[root.Pointer] = f = new Fit { X = el.layout.x, Y = el.layout.y };
+            f.Side = side;
+            if (f.Short != null && Named(root, "Label", 0)?.TryCast<TextElement>() is { } name && name.text == f.Full) name.text = f.Short;
+            if (side == 0) { f.Stacked = false; continue; }
+            float x = places[i].x;
+            room = Mathf.Min(room, side < 0 ? x : wide - x);
+            sides.Add((root, f));
+        }
+        if (sides.Count == 0) return;
+        var form = FormOf(ch); bool under = form.For(room);
+        if (form.Fresh) Fresh[ch.Pointer] = 4;
+        foreach (var (root, f) in sides)
+        {
+            f.Stacked = under;
+            var want = under ? FlexDirection.Column : f.Side < 0 ? FlexDirection.RowReverse : FlexDirection.Row;
+            if (root.style.flexDirection.value != want) root.style.flexDirection = want;
+        }
     }
 
     // ---- A1214-D03 (Reviewer): keep every label whole AND inside the chart ---------------------------------------
@@ -298,18 +391,25 @@ internal static class Charts
     // ("Psn W/Gm", "OpPPDA" lose their first letter; "Conc/Gm" its last). Square tiles hit it: the radar leaves
     // ~110-125 px per side, "82.5 Psn W/Gm" needs ~150.
     // Fix: measure each label against that room every tick (FM re-lays labels on data/picker/tab changes):
-    //   1. fits in one row -> leave FM's row;
-    //   2. too wide -> stack it (BindingRoot Column: value over name, both centred; the pinned edge stays on the
+    //   1. all fit in one row -> leave FM's rows;
+    //   2. one too wide -> stack every label at a side (after 0.39.1: the whole pizza at once, LabelForm) (BindingRoot Column: value over name, both centred; the pinned edge stays on the
     //      anchor, so the label grows away from the chart edge, never towards it);
     //   3. name alone still too wide -> scale the name's font down to fit (never below 11 px), never wrap, never cut.
     // Top/bottom labels are checked the same way against twice the distance to the nearer edge.
+    // 0.10.13 (Nathan's 0.10.12 shot of the next opposition's Overview, FM's General Performance pizza in a 292-unit
+    // chart: names still 4-5 px too wide at 11 px, centred under their figure, so they spilled out of their room on both
+    // sides: cut at the tile's edge, over the bottom label): between 2 and 3, the name in FM's short terms
+    // (StatShort: "Expected Goals Against per Game" -> "xGA/Game"); FM's own words come back if FM puts them back with
+    // other data. A label that fits stacked keeps FM's words, as before.
     private const float FitPad = 4f;      // keep labels this far inside the chart rect
     private const float MinFont = 11f;
-    private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; }
+    private sealed class Fit { public int Side; public float X, Y; public bool Stacked; public float Font; public string Full, Short; }
     private static readonly Dictionary<IntPtr, Fit> Fits = new();
+    // 0.10.14 (the next opposition's Overview as drawn, Nathan's pick 22 Dec 01:36): the charts where a label took the short
+    // form; every other label of such a chart takes it too, so one pizza reads in one set of terms (StatShort).
+    private static readonly HashSet<IntPtr> ShortCharts = new();
     private static readonly HashSet<string> FitWarned = new();
     private static int _fitNotes;
-    private static bool _fitDumped;
 
     private static void FitLabels(FMSpiderChart ch)
     {
@@ -318,7 +418,9 @@ internal static class Charts
         var cb = ch.worldBound;
         if (float.IsNaN(cb.width) || cb.width < 40) return;
         if (Fits.Count > 4000) Fits.Clear();
-        int stacked = 0, shrunk = 0;
+        if (ShortCharts.Count > 200) ShortCharts.Clear();
+        bool allShort = ShortCharts.Contains(ch.Pointer);
+        int stacked = 0, shrunk = 0, shortened = 0;
         for (int i = 0; i < labels.Count; i++)
         {
             var el = labels[i]?.m_element;
@@ -331,6 +433,17 @@ internal static class Charts
 
             var dir = root.resolvedStyle.flexDirection;
             Fits.TryGetValue(root.Pointer, out var f);
+            // 0.10.13: FM wrote the label's name again where Outlier had put the short form: the same stat (FM's own
+            // words back) takes the short form again; another stat is measured afresh
+            if (f != null && f.Short != null)
+            {
+                string now = name.text ?? "";
+                if (now != f.Short)
+                {
+                    if (now == f.Full) { name.text = f.Short; continue; }
+                    f.Short = f.Full = null;
+                }
+            }
             // FM moved this label (new data / picker / resize / hover): keep the stacked-or-row choice (0.7.54, Nathan 18:18
             // "the text bugs when hovered over": un-stacking here and re-stacking a tick later flipped labels on hover);
             // only a scaled font is undone, to be measured again on FM's size.
@@ -341,9 +454,16 @@ internal static class Charts
             }
             if (f == null)
             {
+                // FM hasn't placed it since Outlier has known the pizza
                 int side = dir == FlexDirection.RowReverse ? -1 : dir == FlexDirection.Row ? 1 : 0;
                 f = new Fit { Side = side, X = el.layout.x, Y = el.layout.y };
                 Fits[root.Pointer] = f;
+            }
+            // 0.10.14: another label of this chart is in the short terms: this one too (measured again next tick)
+            if (allShort && f.Short == null && f.Font <= 0)
+            {
+                string full = name.text ?? "", sh = StatShort.Short(full);
+                if (sh.Length > 0 && sh != full) { f.Full = full; f.Short = sh; name.text = sh; shortened++; continue; }
             }
 
             // Room between the anchor and the chart edge(s), in world px.
@@ -369,20 +489,10 @@ internal static class Charts
 
             if (f.Side != 0 && !f.Stacked && sum > room)
             {
-                root.style.flexDirection = FlexDirection.Column;
-                f.Stacked = true;
-                stacked++;
-                continue; // widths are re-measured on the stacked layout next tick
+                if (FormOf(ch).Long()) stacked++;
+                Hold(ch);                // the whole pizza; its widths are measured again on the next look
+                break;
             }
-            // Back to one row only with clear room to spare, so a pixel of re-layout can't flip it back and forth.
-            if (f.Side != 0 && f.Stacked && sum < room - 10f)
-            {
-                root.style.flexDirection = new StyleEnum<FlexDirection>(StyleKeyword.Null);
-                f.Stacked = false;
-                continue;
-            }
-            if (f.Side != 0 && f.Stacked && root.resolvedStyle.flexDirection != FlexDirection.Column)
-                root.style.flexDirection = FlexDirection.Column; // FM re-applied its row without moving the label
 
             // Name alone still wider than the room (stacked side label, or a top/bottom label): scale its font.
             float need = f.Side == 0 || f.Stacked ? widest : sum;
@@ -390,10 +500,16 @@ internal static class Charts
             float textRoom = room - name.resolvedStyle.marginLeft - name.resolvedStyle.marginRight;
             if (need > room + 0.5f && textW > 1f)
             {
+                // 0.10.13: FM's short terms first (at FM's own size), measured again next tick
+                if (f.Short == null && f.Font <= 0)
+                {
+                    string full = name.text ?? "", sh = StatShort.Short(full);
+                    if (sh.Length > 0 && sh != full) { f.Full = full; f.Short = sh; name.text = sh; shortened++; ShortCharts.Add(ch.Pointer); allShort = true; continue; }
+                }
                 float cur = name.resolvedStyle.fontSize;
                 float target = Mathf.Max(MinFont, Mathf.Floor(cur * textRoom / textW * 2f) / 2f);
                 if (target < cur - 0.01f) { name.style.fontSize = target; f.Font = target; shrunk++; continue; }
-                if (FitWarned.Add(name.text ?? "?"))
+                if (need > room + FitPad + 1f && FitWarned.Add(name.text ?? "?"))   // up to FitPad over, it still stands inside the chart
                     Out.Line($"charts: label '{name.text}' still {need - room:0.0} px wider than its room {room:0.0} px at {cur:0.#} px (left whole, not cut)");
             }
 
@@ -402,7 +518,9 @@ internal static class Charts
             var lb = Rect.MinMaxRect(float.MaxValue, float.MaxValue, float.MinValue, float.MinValue);
             for (int k = 0; k < root.hierarchy.childCount; k++)
             {
-                var r = root.hierarchy[k].worldBound;
+                var part = root.hierarchy[k];
+                if (part.name != "Label" && part.name != "Value" && Named(part, "Value", 0) == null) continue;   // 0.10.23: FM's tooltip holder, up to 312 wide, is not a part (six labels that fit were reported)
+                var r = part.worldBound;
                 if (float.IsNaN(r.x) || r.width <= 0.5f) continue;
                 lb = Rect.MinMaxRect(Mathf.Min(lb.xMin, r.xMin), Mathf.Min(lb.yMin, r.yMin), Mathf.Max(lb.xMax, r.xMax), Mathf.Max(lb.yMax, r.yMax));
             }
@@ -413,18 +531,12 @@ internal static class Charts
             if ((outL > 0.5f || outR > 0.5f || outT > 14f || outB > 14f) && FitWarned.Add("out:" + name.text))
                 Out.Line($"charts: label '{name.text}' outside its chart by L{outL:0.0} R{outR:0.0} T{outT:0.0} B{outB:0.0} px");
         }
-        if ((stacked > 0 || shrunk > 0) && _fitNotes++ < 12)
-            Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shrunk} font-scaled");
-        if (!_fitDumped && stacked > 0 && ch.resolvedStyle.visibility == Visibility.Visible && ch.resolvedStyle.opacity > 0.5f)
-        {
-            _fitDumped = true;
-            Outlier.Dump.Now("spider-fit", ch);
-        }
+        if ((stacked > 0 || shrunk > 0 || shortened > 0) && _fitNotes++ < 4)
+            Out.Line($"charts: fit labels in a {cb.width:0}x{cb.height:0} chart: {stacked} stacked, {shortened} in FM's short terms, {shrunk} font-scaled");
     }
 
     // 00:10 "Bugged": FM's label boxes cut the stat names ("F 3rd Pa...", "Psn W/..."): no ellipsis.
     private static readonly HashSet<IntPtr> Unclipped = new();
-    private static bool _labelDumped;
     private static void Unclip(VisualElement e, int depth)
     {
         if (e == null || depth > 4) return;
@@ -452,7 +564,6 @@ internal static class Charts
                 e.style.whiteSpace = WhiteSpace.NoWrap;
                 e.style.flexShrink = 0;
                 e.style.maxWidth = new StyleLength(StyleKeyword.None);
-                if (!_labelDumped && e.name == "Label") { _labelDumped = true; var root = e; for (int up = 0; up < 3 && root.hierarchy.parent != null; up++) root = root.hierarchy.parent; Outlier.Dump.Now("spider-label", root); }
             }
         }
         for (int i = 0; i < e.hierarchy.childCount; i++) Unclip(e.hierarchy[i], depth + 1);
@@ -578,6 +689,21 @@ internal static class Charts
         return c;
     }
 
+    // The names and values, 1 to 20, of a chart of attributes, for a drawing of our own (PickData.cs). Null: none yet, or another kind of chart
+    internal static List<(string Name, int V)> Attributes(FMSpiderChart chart)
+    {
+        var series = chart?.m_dataSeriesList; if (series == null || series.Count == 0) return null;
+        var dps = series[0]?.DataPoints; if (dps == null || dps.Count < 3) return null;
+        var all = new List<(string, int)>();
+        for (int i = 0; i < dps.Count; i++)
+        {
+            var d = dps[i]; string name = Fm.Text(d.Label ?? "").Trim(); if (name == "") name = Fm.Text(d.LongLabel ?? "").Trim();
+            if (name == "" || !(d.StatValue >= 0.5f && d.StatValue <= 20.01f)) return null;
+            all.Add((name, Mathf.RoundToInt(d.StatValue)));
+        }
+        return all;
+    }
+
     private static Record Rec(IDataReference r)
     {
         if (r == null) return null;
@@ -617,12 +743,28 @@ internal static class Charts
         Color32 g;
         try { g = chart.GetLabelGradedColour(d); }
         catch { return Even; }
+        int own = Scale.GradeOf(g.r, g.g, g.b);
+        if (own >= 0) return own == 0 ? BandLow : own == 1 ? BandMid : BandGood;
         Color.RGBToHSV(g, out float h, out float s, out float v);
         if (s < 0.2f || v < 0.2f) return Even;
         float deg = h * 360f;
-        if (deg >= 65f && deg <= 200f) return BandGreen;
-        if (deg < 45f || deg >= 300f) return BandViolet;
-        return BandBlue;
+        if (deg >= 65f && deg <= 200f) return BandGood;
+        if (deg < 45f || deg >= 300f) return BandLow;
+        return BandMid;
+    }
+
+    // 0.10.0: the colours changed in game: every pizza's slices and numbers again
+    internal static void Recolour()
+    {
+        Seen.Clear();
+        foreach (var kv in Live)
+            try
+            {
+                if (kv.Value.panel == null) continue;
+                if (!Projection.Owns(kv.Value)) { Build(kv.Value); ColourNow(kv.Value); }
+                kv.Value.MarkDirtyRepaint();
+            }
+            catch { }
     }
 
     private static float Scaled(float v, float lo, float hi, bool neg)
@@ -723,14 +865,15 @@ internal static class Charts
         p.Arc(centre, R + 2f, Angle.Degrees(0), Angle.Degrees(360));
         p.Fill();
 
+        float Mid(int i) => axes != null && axes.Count == c.N
+            ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
+            : -90f + i * 2 * half;
+        WheelGround.Draw(new ClubView.Pen(p), centre.x, centre.y, R, c.N, Mid(0) + 90f - half, r0);
+
         for (int i = 0; i < c.N; i++)
         {
-            float mid = axes != null && axes.Count == c.N
-                ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg
-                : -90f + i * 2 * half;
-            float a0 = mid - half + gap, a1 = mid + half - gap;
+            float mid = Mid(i), a0 = mid - half + gap, a1 = mid + half - gap;
 
-            Sector(p, centre, r0, R, a0, a1, Track);
             Sector(p, centre, r0, r0 + (R - r0) * Mathf.Max(c.Len[i], 0.04f), a0, a1, c.Fill[i]);
 
             if (!float.IsNaN(c.Avg[i]))
@@ -742,12 +885,6 @@ internal static class Charts
                 p.Stroke();
             }
         }
-
-        p.strokeColor = Ring;
-        p.lineWidth = 1f;
-        p.BeginPath();
-        p.Arc(centre, R + 1.5f, Angle.Degrees(0), Angle.Degrees(360));
-        p.Stroke();
 
         p.fillColor = Disc;
         p.BeginPath();
@@ -768,6 +905,62 @@ internal static class Charts
     // ---- hover tip (Nathan 13 Dec 20:05) ---------------------------------------
 
     private static readonly HashSet<IntPtr> Tipped = new();
+
+    // FM prints each value round its wheel, so there is no tip, only the light on the slice (Nathan 25 Dec 2026 16:10). A wheel asks for it when it
+    // is drawn, and gets it in the next Tick: Unity lets nothing be added to a page or taken out of it while it draws. The light and what
+    // draws it are held here for as long as the wheel is on a page; one that has left it loses both, and asks again when it is drawn again.
+    private sealed class Wheel { public FMSpiderChart Chart; public Glow Glow; public List<object> Keep; }
+    private static readonly Dictionary<IntPtr, Wheel> Lit = new();
+    private static readonly Dictionary<IntPtr, FMSpiderChart> Unlit = new();
+    private static float _litAt;
+
+    private static void LightTick(float now)
+    {
+        if (now >= _litAt)
+        {
+            _litAt = now + 0.5f;
+            List<IntPtr> gone = null;
+            foreach (var kv in Lit) { bool on; try { on = kv.Value.Chart.panel != null; } catch { on = false; } if (!on) (gone ??= new()).Add(kv.Key); }
+            if (gone != null) foreach (var k in gone) { var w = Lit[k]; Lit.Remove(k); try { Tip.Gone(w.Chart); w.Glow.Out(w.Chart); } catch { } }
+        }
+        if (Unlit.Count == 0) return;
+        foreach (var chart in Unlit.Values) try { if (chart.panel != null) Lights(chart); } catch (Exception e) { Note("charts: no light on a wheel: " + e.Message); }
+        Unlit.Clear();
+    }
+
+    private static void Lights(FMSpiderChart chart)
+    {
+        if (Lit.ContainsKey(chart.Pointer)) return;
+        var w = Lit[chart.Pointer] = new Wheel { Chart = chart, Glow = new Glow(), Keep = new List<object>() };
+        w.Glow.Slices(chart, () => PieOf(chart), w.Keep);
+        Tip.Add(chart, null, (lp, _) =>
+        {
+            var pie = PerfTable.Is(chart) || Projection.Owns(chart) ? null : PieOf(chart);
+            int i = pie?.At(lp.x, lp.y) ?? -1;
+            return i < 0 ? null : w.Glow.Of(new Tip.Info { Quiet = true }, pie.Keys[i]);
+        }, kept: true);
+    }
+
+    // its slices as Draw lays them out
+    private static Pie PieOf(FMSpiderChart chart)
+    {
+        if (!Seen.TryGetValue(chart.Pointer, out var c) || c.N < 1) return null;
+        var (centre, R) = Frame(chart);
+        if (R < 6) return null;
+        float r0 = Mathf.Max(3f, R * 0.12f), half = 180f / c.N;
+        var axes = chart.m_axisDirections;
+        var o = Orients.TryGetValue(chart.Pointer, out var known) ? known : new Orient();
+        float Mid(int i) => axes != null && axes.Count == c.N ? Mathf.Atan2(o.Sy * axes[i].y, o.Sx * axes[i].x) * Mathf.Rad2Deg : -90f + i * 2 * half;
+        // where FM's axes run the other way round, so do the slices
+        bool back = c.N > 2 && Mathf.DeltaAngle(Mid(0), Mid(1)) < 0;
+        int At(int k) => back ? (c.N - k) % c.N : k;
+        return new Pie
+        {
+            X = centre.x, Y = centre.y, Core = r0, R = R, First = Mid(0) + 90f - half,
+            Keys = Enumerable.Range(0, c.N).Select(k => At(k).ToString()).ToArray(), Ink = Enumerable.Range(0, c.N).Select(k => KeyFindings.Rgb(c.Fill[At(k)])).ToArray(),
+            Reach = Enumerable.Range(0, c.N).Select(k => r0 + (R - r0) * Mathf.Max(c.Len[At(k)], 0.04f)).ToArray(),
+        };
+    }
 
     // The slice under the mouse, found the same way Draw lays the slices out.
     private static Tip.Info SpiderTip(FMSpiderChart chart, Vector2 lp)
@@ -810,8 +1003,9 @@ internal static class Charts
 
         double? subj = Field(a, b, "SubjectStatValue"), comp = Field(a, b, "ComparisonStatValue"), lo = Field(a, b, "MinStatValue"), hi = Field(a, b, "MaxStatValue");
         info.Row("Value", KeyFindings.Num(subj.HasValue ? (float)subj.Value : dp.StatValue));
-        if (comp.HasValue) info.Row("League average", KeyFindings.Num((float)comp.Value));
-        if (lo.HasValue && hi.HasValue) info.Row("League range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
+        // 0.7.84: FM's comparison figure and chart scale, named as FM's (not the league's: KeyFindings.FmScoreNote)
+        if (comp.HasValue) info.Row("Mean", KeyFindings.Num((float)comp.Value));
+        if (lo.HasValue && hi.HasValue) info.Row("FM's chart range", $"{KeyFindings.Num((float)Math.Min(lo.Value, hi.Value))} \u2013 {KeyFindings.Num((float)Math.Max(lo.Value, hi.Value))}");
         info.Row("Score", $"{Mathf.RoundToInt(c.Len[best] * 100)} / 100");
         bool neg = dp.IsNegativeField || (Field(a, b, "IsNegativeVariableType") ?? 0) != 0;
         if (neg) info.Note = "Lower is better: the slice is flipped.";
@@ -822,7 +1016,7 @@ internal static class Charts
 
     private static void Log(FMSpiderChart chart, Chart c)
     {
-        if (c.Logged || _logged >= 3) return;  // 0.7.29: 3 (was 16, 31 KB a session)
+        if (c.Logged || _logged >= 1) return;  // 0.7.29: 3 (was 16, 31 KB a session); 0.7.62: 1 (log budget)
         c.Logged = true;
         _logged++;
         var dps = chart.m_dataSeriesList[0].DataPoints;

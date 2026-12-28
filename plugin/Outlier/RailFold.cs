@@ -1,0 +1,170 @@
+using System;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Outlier;
+
+// 16:9: the page list as a strip of icons at the left edge, which opens over the page while the mouse is on it (Nathan 27 Dec 2026 22:19, "Build
+// all as drawn": "the side list as a strip of icons that opens over the page when you point at it"). FM's 20 columns of tiles only fit beside a strip
+// this narrow. The rows are where they are in the open list, so that what was pointed at stays under the mouse.
+//  * navigation.py gives the list the class olr-rail-slim at 16:9 only; without it nothing here does anything.
+//  * How both look: skin/variants/16x9/styles/navigation.add.uss. Here: olr-rail-open on the list, the count of messages on its icon or at the
+//    row's end, and the bar with the list drawn over the pages.
+//  * The top bar makes room on pages whose tabs need it (BarRoomRule): the club's name goes (olr-bar-tight, on the Data Hub always), then the tabs
+//    stand closer (olr-bar-close), then the panel of a person's or club's name is smaller (olr-bar-narrow).
+internal static class RailFold
+{
+    private static readonly RailFoldRule Rule = new();
+    private static readonly BarRoomRule Room = new();
+    private static VisualElement _rail, _bar, _title, _more, _tabs, _end, _who;
+    private static Label _count; private static string _unread = "";
+    private static int _was = -1, _errors;                    // _was: the title bar's place among FM's layers before it went over them
+    private static int _step, _bars;
+
+    // The list is a strip here
+    internal static bool On { get; private set; }
+    // It is open, over the page
+    internal static bool Open => On && Rule.Open;
+
+    private static void Fail(Exception e) { if (_errors++ < 3) Out.Line("railfold: " + Settings.FirstLine(e.Message)); }
+
+    internal static void Take(VisualElement bar, VisualElement rail, VisualElement holder)
+    {
+        On = rail != null && rail.ClassListContains("olr-rail-slim");
+        _rail = rail; _bar = bar; _more = _title = _tabs = _end = _who = null; _count = null; _unread = ""; _was = -1; _step = 0; Rule.Shut(); Room.Forget();
+        if (!On) return;
+        try
+        {
+            rail.EnableInClassList("olr-rail-open", false);
+            for (var e = bar; e != null && _title == null; e = e.hierarchy.parent) if (holder != null && e.hierarchy.parent?.Pointer == holder.Pointer) _title = e;
+            if (rail.Q("olr-rail-book", (string)null) == null)
+            {
+                // the bookmarks have no icons: one stands for them all in the strip
+                var book = new VisualElement { name = "olr-rail-book", pickingMode = PickingMode.Ignore }; book.AddToClassList("olr-rail-book");
+                var icon = new VisualElement { pickingMode = PickingMode.Ignore }; icon.AddToClassList("olr-rail-book-icon"); book.Add(icon);
+                rail.Q(null, "olr-rail-marks")?.hierarchy.Add(book);
+            }
+            Out.Line("railfold: the page list is a strip that opens over the page");
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // Pages stand under the bar and beside the strip now, or no longer
+    internal static void Beside(bool on)
+    {
+        if (!On || _title == null) return;
+        try
+        {
+            if (!on && Rule.Open) { Rule.Shut(); Show(); }
+            var all = _title.hierarchy.parent; if (all == null) return;
+            if (on)
+            {
+                VisualElement last = null; int at = all.hierarchy.IndexOf(_title);
+                for (int i = 0; i < all.hierarchy.childCount; i++) if (i > at && all.hierarchy[i] is { name: "MenuBody" or "ReportBody" or "Report" } e) last = e;
+                if (last == null) return;
+                if (_was < 0) _was = at;
+                _title.PlaceInFront(last);
+            }
+            else if (_was >= 0 && _was < all.hierarchy.childCount - 1)
+            {
+                _title.PlaceBehind(all.hierarchy[_was]); _was = -1;
+            }
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // Every frame while the pages stand beside it
+    internal static void Tick(float now, Vector2 mouse)
+    {
+        if (!On || _rail?.panel == null) return;
+        try
+        {
+            bool over = _rail.worldBound.Contains(mouse);
+            bool free = over && !Rule.Open && !Fade.Floats && UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed != true && Under(mouse);
+            if (Rule.Look(over, free, !over && Rule.Open && (Marks.Busy || Fade.Floats || PagePicture.Covers), now)) Show();
+            if (Rule.Waits) Beat.Wake();
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // Is it the list that a press there would reach, and not a window that lies over it?
+    private static bool Under(Vector2 mouse)
+    {
+        for (var e = _rail.panel.Pick(mouse); e != null; e = e.hierarchy.parent) if (e.Pointer == _rail.Pointer) return true;
+        return false;
+    }
+
+    private static void Show()
+    {
+        _rail.EnableInClassList("olr-rail-open", Rule.Open);
+        Place();
+    }
+
+    // The messages' count: at its row's end in the open list, on its icon in the strip. False: this list has no strip
+    internal static bool Unread(Label tag, string s)
+    {
+        if (!On) return false;
+        _count = tag; _unread = s; Place();
+        return true;
+    }
+    private static void Place()
+    {
+        if (_count == null) return;
+        bool open = Rule.Open; var s = _count.style;
+        string text = open ? _unread : RailFoldRule.Count(_unread);
+        if (_count.text != text) _count.text = text;
+        s.right = open ? 16f : RailFoldRule.List - RailFoldRule.Strip + 1f;      // the row is as wide as the open list
+        s.top = open ? 5f : 0f; s.height = open ? 16f : 13f; s.minWidth = open ? 16f : 13f; s.fontSize = open ? 11f : 9f;
+        s.paddingLeft = s.paddingRight = open ? 5f : 3f;
+        s.display = _unread == "" ? DisplayStyle.None : DisplayStyle.Flex;
+    }
+
+    // While a page comes up, and four times a second
+    internal static void Bar(string page)
+    {
+        if (!On || _bar?.panel == null) return;
+        try
+        {
+            // one kind of page has one set of tabs, whoever it is about
+            if (page != "" && Kind() is { } kind) page = kind;
+            if (!BarTabs.On && !TabLists.Stale && Room.Look(page, Over(), Time.realtimeSinceStartup) && _bars++ < 20) Out.Line($"railfold: the tabs of \"{page}\" need more room: step {Room.Step(page)}");
+            int step = BarTabs.On ? 1 : Room.Step(page);
+            if (step == _step) return;
+            _step = step;
+            _bar.EnableInClassList("olr-bar-tight", step > 0); _bar.EnableInClassList("olr-bar-close", step > 1); _bar.EnableInClassList("olr-bar-narrow", step > 2);
+        }
+        catch (Exception e) { Fail(e); }
+    }
+
+    // A player, a club, a competition ...: the row of its kind that shows in the bar. Null: a main page
+    private static string Kind()
+    {
+        _who ??= _bar.Q("ViewedEntityTypeSwitch", (string)null);
+        if (_who == null || !Rail.Up(_who)) return null;
+        for (int i = 0; i < _who.hierarchy.childCount; i++)
+            if (_who.hierarchy[i] is var row && row.style.display != DisplayStyle.None && row.ClassListContains("olr-nav-who")) return "olr-who-" + i;
+        return null;
+    }
+
+    // FM has put tabs under "More", or the last one ends past its row or under what stands at the bar's end
+    private static bool Over()
+    {
+        _more ??= _bar.Q("MoreButton", (string)null);
+        if (_more != null && Rail.Up(_more) && _more.layout.width > 1f && _more.resolvedStyle.visibility == Visibility.Visible) return true;
+        _tabs ??= _bar.Q("SecondaryTabsList", (string)null); _end ??= _bar.Q("RightAlignedContainer", (string)null);
+        if (_tabs == null || !Rail.Up(_tabs)) return false;
+        float room = _tabs.worldBound.xMax; if (_end != null && _end.worldBound.x is > 0f and var x) room = Math.Min(room, x);
+        return room > 0f && Last(_tabs, 0) > room + 1f;
+    }
+    private static float Last(VisualElement e, int depth)
+    {
+        float at = float.MinValue;
+        for (int i = 0; i < e.hierarchy.childCount; i++)
+        {
+            var c = e.hierarchy[i]; if (c.resolvedStyle.display == DisplayStyle.None) continue;
+            if (c.ClassListContains("olr-nav-sub")) { if (c.worldBound is { width: > 1f } b) at = Math.Max(at, b.xMax); }
+            else if (depth < 8) at = Math.Max(at, Last(c, depth + 1));
+        }
+        return at;
+    }
+}

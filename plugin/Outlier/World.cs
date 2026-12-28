@@ -10,7 +10,7 @@ namespace Outlier;
 // with weighting based on the league reputation"; 00:27: "it's all loaded for recruitment screens").
 // After the home league read, every active league's players are read in the background (minutes and
 // position first; the other figures only for players with 300+ minutes), a few milliseconds per frame.
-// Percentiles then come from all of them, each player weighted by his league's reputation relative to
+// Percentiles then come from all of them, each player weighted by their league's reputation relative to
 // the strongest league ((rep / top)^2, at least 0.03): a winger in a top league counts far more than one
 // in a minor league. Until it is done, the home league is used as before. Logged as "world: ...".
 internal static class World

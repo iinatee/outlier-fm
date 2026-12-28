@@ -1,10 +1,4 @@
-/* Outlier character: outlines and headed tiles across the game (Nathan 13 Dec 05:21: "It needs more bordering/character
-   throughout"). Imported after the other sheets.
-
-   FM draws a tile's outline with .surfaces-card-tile-border at half a pixel of 20% white, which all but vanishes on his
-   3440 screen; tiles now get a full 1px outline in Outlier's border colour. Each tile's title row (.tile-title-frame)
-   becomes a header band: a faint lift, a divider under it and the title in the accent colour, so every panel reads as a
-   headed card. Blocks (.layout-block-base-container) already carry a 1px outline (fm-tokens.uss). */
+/* Outlier character (Nathan 13 Dec: more bordering): tiles get a 1px outline and a headed title band. Imported last. */
 :root {
     --global-border-width-tile-card: 1px;
     --layout-tiles-heading: var(--olr-accent);
@@ -24,28 +18,83 @@
     margin-bottom: 6px;
 }
 
-/* The hover card stays one surface (cards.uss): no header bands there. */
+/* Hover card: no header bands (cards.uss boxes it). */
 .olr-tip .tile-title-frame.tile-title-frame.tile-title-frame {
     background-color: rgba(0, 0, 0, 0);
     border-bottom-width: 0;
     margin-bottom: 0;
 }
 
-/* Player > Overview > Training: the ability chart sits on an SIGradient whose class comes from
-   PlayerAbilityProgressionDataCollection.GraphColour (green rising, red falling, grey flat). FM fills it with
-   grass green at 35%, which read as a solid green box on the slate profile. Outlier keeps the meaning but as a faint
-   wash of its own green, a soft red and a neutral lift, fading to almost nothing at the bottom. */
+/* Training ability chart (GraphColour green/red/grey SIGradient): faint washes of the scale, not FM's 35% grass green. */
 .gradient-training-overview-green.gradient-training-overview-green.gradient-training-overview-green {
-    --start-colour: rgba(78, 214, 126, 0.16);
-    --end-colour: rgba(78, 214, 126, 0.02);
+    --start-colour: var(--olr-attr-16-a16);
+    --end-colour: rgba(0, 0, 0, 0);
 }
 
 .gradient-training-overview-red.gradient-training-overview-red.gradient-training-overview-red {
-    --start-colour: rgba(226, 104, 104, 0.16);
-    --end-colour: rgba(226, 104, 104, 0.02);
+    --start-colour: var(--olr-attr-1-a16);
+    --end-colour: rgba(0, 0, 0, 0);
 }
 
 .gradient-training-overview-grey.gradient-training-overview-grey.gradient-training-overview-grey {
     --start-colour: rgba(227, 232, 238, 0.08);
     --end-colour: rgba(227, 232, 238, 0.01);
+}
+
+/* ---- one sheet, not tiles (Nathan 21 Dec 21:09: "I don't like how 'tile-y' the UI is. I like organised but neat") ----
+   Every Data Hub tab: a graph is its title under a thin line, on the page itself. No outline, title band or fill of its
+   own, so a row of six reads as one table of graphs. The pointer over one still lights it (it opens). FM's plot ground
+   (olr-plot) goes with it. The popped-out tiles elsewhere keep their look (character.uss).
+   olr-sheet: the Data Hub's parts and a player's own graphs (playergraphs.py). */
+.olr-sheet .siblock-border.siblock-border.siblock-border,
+.olr-sheet .border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour.border-color-layout-modules-block-border-colour,
+.olr-sheet .surfaces-card-tile-border.surfaces-card-tile-border.surfaces-card-tile-border {
+  border-left-width: 0;
+  border-right-width: 0;
+  border-bottom-width: 0;
+  border-top-width: 0;
+  border-top-color: rgba(0, 0, 0, 0);
+  border-left-color: rgba(0, 0, 0, 0);
+  border-right-color: rgba(0, 0, 0, 0);
+  border-bottom-color: rgba(0, 0, 0, 0);
+  border-radius: 0;
+  background-color: rgba(0, 0, 0, 0);
+}
+/* The big blocks (Goal Analysis, Data Insights, Last Match's result) have 1px and 12px corners inline in FM's template,
+   which no sheet changes: the colours above take the box away, the plugin (HubBlocks) squares the line's ends. */
+
+/* Goal Analysis > Assists: FM caps the summary at 73px, and with two lines in it only the heading gave way, down to nothing
+   ("Summary" on top of the first line). The heading keeps its height; there is free room below. */
+#AssistScoringFrame #SummaryText {
+  flex-shrink: 0;
+}
+
+/* Last Match: the grey plates behind its charts, and the outline round the momentum chart's key */
+#DataHubTabsContent .graph_datavis_accent_background.graph_datavis_accent_background.graph_datavis_accent_background {
+  background-color: rgba(0, 0, 0, 0);
+}
+
+#DataHubTabsContent #home-away-graph-legend.border-width-no-bottom-1.border-width-no-bottom-1 {
+  border-width: 0;
+}
+
+.olr-sheet .layout-tile-interaction-button-background.layout-tile-interaction-button-background.layout-tile-interaction-button-background {
+  background-color: rgba(0, 0, 0, 0);
+  border-radius: 0;
+}
+
+/* Nathan 23 Dec 18:34: "I don't like these being highlighted like tiles, either." No box under the mouse and no line of its own over
+   each graph: the name brightens, and one line runs between two rows of graphs (TileRows). */
+.olr-sheet .layout-tile-interaction-button.layout-tile-interaction-button.layout-tile-interaction-button:hover {
+  background-color: rgba(0, 0, 0, 0);
+}
+
+.olr-sheet .layout-tile-interaction-button:hover .tile-title-color.tile-title-color.tile-title-color {
+  color: var(--olr-text);
+}
+
+.olr-sheet .tile-title-frame.tile-title-frame.tile-title-frame {
+  background-color: rgba(0, 0, 0, 0);
+  border-bottom-width: 0;
+  margin-bottom: 0;
 }

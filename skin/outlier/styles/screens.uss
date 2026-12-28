@@ -34,28 +34,6 @@
     background-color: var(--olr-hover);
 }
 
-/* Club > Responsibilities: each responsibility on one line (name, then descript... */
-.delegation_containment #ResponsMainBlock {
-    flex-direction: row;
-    align-items: center;
-}
-
-.delegation_containment #RespNameText {
-    width: 460px;
-    flex-shrink: 0;
-    margin-right: 16px;
-}
-
-.delegation_containment #RespDescription {
-    flex-grow: 1;
-    flex-shrink: 1;
-}
-
-.delegation_containment #Horizontal1 {
-    padding-top: 4px;
-    padding-bottom: 4px;
-}
-
 /* Facilities tiles (Club overview, press conferences and elsewhere): the rating... */
 #stadium > #container > .max-width-160,
 #training > #container > .max-width-160,
@@ -223,8 +201,8 @@
     width: 90.91%;
     height: 90.91%;
     border-width: 2px;
-    border-radius: 3px;
-    border-color: rgb(247, 186, 8);
+    border-radius: 4px;
+    border-color: var(--olr-attr-10);
 }
 
 .squad-planner-data-point-negative.squad-planner-data-point-negative.squad-planner-data-point-negative {
@@ -235,8 +213,8 @@
     width: 90.91%;
     height: 90.91%;
     border-width: 2px;
-    border-radius: 3px;
-    border-color: rgb(241, 44, 44);
+    border-radius: 4px;
+    border-color: var(--olr-attr-1);
 }
 
 .squad-planner-data-point-positive.squad-planner-data-point-positive.squad-planner-data-point-positive {
@@ -247,11 +225,11 @@
     width: 90.91%;
     height: 90.91%;
     border-width: 2px;
-    border-radius: 3px;
-    border-color: rgb(101, 228, 57);
+    border-radius: 4px;
+    border-color: var(--olr-attr-16);
 }
 
-/* Attribute colours: Nathan's scale (theme.uss), players and staff alike. With... */
+/* Attribute colours: the red-to-green scale (scale.uss), players and staff alike. With... */
 .olr-attr-1 { color: var(--olr-attr-1); }
 .olr-attr-5 { color: var(--olr-attr-5); }
 .olr-attr-8 { color: var(--olr-attr-8); }
@@ -288,18 +266,32 @@
 }
 
 .tactics-collapsable-pitch-grass-colour.tactics-collapsable-pitch-grass-colour.tactics-collapsable-pitch-grass-colour {
-    background-color: #1D4A3E;
+    background-color: var(--olr-pitch);
 }
 
-/* Attribute rows marked Key and Preferable (profile, training, hover card): FM... */
+/* Attribute rows marked Key and Preferable (profile, training, hover card), and their key under the attributes: slate, a
+   lighter and a fainter one. FM's green and blue took the figures' colours in, now that green means good (0.10.3). */
 .attributes-row-number-key.attributes-row-number-key.attributes-row-number-key,
-.attributes-row-number-key-no-border.attributes-row-number-key-no-border.attributes-row-number-key-no-border {
-    background-color: rgba(14, 139, 75, 0.12);
+.attributes-row-number-key-no-border.attributes-row-number-key-no-border.attributes-row-number-key-no-border,
+.attributes-key-key.attributes-key-key {
+    background-color: var(--olr-fill-20);
+    border-left-color: var(--olr-accent);
 }
 
 .attributes-row-number-preference.attributes-row-number-preference.attributes-row-number-preference,
-.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border {
-    background-color: rgba(24, 116, 236, 0.09);
+.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border.attributes-row-number-preference-no-border,
+.attributes-key-preferable.attributes-key-preferable {
+    background-color: var(--olr-fill-8);
+    border-left-color: var(--olr-hover-edge);
+}
+
+/* A neutral relationship with you is neither good nor bad: slate (FM's purple stood out from the red to green words) */
+.relationship-with-you-text-colour-neutral.relationship-with-you-text-colour-neutral.relationship-with-you-text-colour-neutral {
+    color: var(--olr-soft);
+}
+
+.relationship-with-you-icon-colour-neutral.relationship-with-you-icon-colour-neutral.relationship-with-you-icon-colour-neutral {
+    -unity-background-image-tint-color: var(--olr-soft);
 }
 
 /* Tactics screen: the header bar (Tactic, Style, Mentality ... Team Shape / Tea... */
@@ -329,7 +321,7 @@
 }
 
 .tactics-row-highlight-highlighted.tactics-row-highlight-highlighted.tactics-row-highlight-highlighted {
-    background-color: rgba(157, 185, 218, 0.14);
+    background-color: var(--olr-fill-16);
 }
 
 /* Club site > Transfer History: FM gives Transfers In and Transfers Out 50% of... */
@@ -342,11 +334,26 @@
     border-width: 1px;
     border-color: var(--olr-border);
     border-radius: 4px;
-    background-color: rgba(11, 16, 22, 0.35);
+    background-color: var(--olr-well);
     padding-top: 10px;
     padding-bottom: 10px;
     padding-left: 14px;
     padding-right: 14px;
+}
+
+/* Nathan 15 Dec 20:08 "tidying/boxing": the league table (header + rows) boxed in place of FM's 8 px bottom padding */
+.olr-portal-table.olr-portal-table.olr-portal-table {
+    padding: 2px 6px;
+    margin-bottom: 2px;
+    border-width: 1px;
+    border-color: var(--olr-border);
+    border-radius: 4px;
+    background-color: var(--olr-well);
+}
+
+/* FM's 20 px header keeps 24 px figure cells: Pld..Form sat 2 px low, their underline clipped (B23-s17-bn-table) */
+.olr-portal-table .data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default.data-display-data_display-table-heading-default-default {
+    height: 20px;
 }
 
 .olr-portal-stats #MainFrame {
@@ -485,3 +492,11 @@
 .league-table-top-play-off-color-group.league-table-top-play-off-color-group.league-table-top-play-off-color-group { background-color: #2EC4B6; } /* promotion play-off: teal */
 .league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group.league-table-bottom-play-off-color-group { background-color: #F2D04C; } /* relegation play-off: yellow */
 .league-table-relegated-color-group.league-table-relegated-color-group.league-table-relegated-color-group { background-color: #E5484D; } /* relegated: red */
+/* Line-up slot with no player: amber chip so "None Selected" reads at a glance (Nathan 15 Dec 23:25) */
+.olr-none-sel {
+    color: #F2B84B;
+    -unity-font-style: bold;
+    background-color: rgba(242, 184, 75, 0.14);
+    border-radius: 4px;
+    padding-right: 6px;
+}

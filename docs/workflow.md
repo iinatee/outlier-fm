@@ -2,7 +2,7 @@
 
 A standing set of threads keeps Outlier (skin, layout patches and plugin) improving **without Nathan's input**. They
 find their own work, build it, deploy it, test it in game on test saves, judge it and merge it. Nathan hears about
-results; he is asked only about things that can't be undone or that touch his career.
+results; Nathan is asked only about things that can't be undone or that touch Nathan's career.
 
 This page is the rulebook. Who owns what is in [`ownership.md`](ownership.md). Each role's paste-in brief is in
 [`roles/`](roles/).
@@ -31,13 +31,13 @@ thread, using the Screens brief scoped to `matchday.py` and `matchday.uss`.
 
 ## 2. Binding rules (every role)
 
-1. **Never save over his career.** In-game testing uses only the test saves (`Outlier TEST - do not use`,
+1. **Never save over Nathan's career.** In-game testing uses only the test saves (`Outlier TEST - do not use`,
    `Outlier TEST - pre-match Groningen`), loaded **by name** through Load Game. New saves only under clearly different
    names (`Outlier TEST - …`, Save As before Continue). On quit, answer **No** to saving.
 2. **No CTRL 27 code.** Nathan's own code only.
 3. **Back up originals** before replacing any game file, with hashes (`outlier-backup/originals`, `state.json`).
 4. **Deploy only with FM closed**, by file copy, with read-back verification (section 5).
-5. **No computer control while Nathan is at the PC** (section 6). Only Gate drives, only on the FM screen; his other
+5. **No computer control while Nathan is at the PC** (section 6). Only Gate drives, only on the FM screen; Nathan's other
    monitor stays untouched.
 6. **One FM restart per batch.**
 7. **Measure from screenshots before any layout change.** At 3440 × 1440 one USS px ≈ 1.525 screen px.
@@ -48,7 +48,7 @@ thread, using the Screens brief scoped to `matchday.py` and `matchday.uss`.
     one Outlier backdrop everywhere; work within `identity.md` (no new palette).
 11. **Verify before claiming.** "Deployed" is not "fixed". A log never overrides a screenshot. Nathan: "Stop making
     mistakes."
-12. Don't change his game preferences, his saved table views (`*ViewCollection`) or his `CustomGridCompositions`. No
+12. Don't change Nathan's game preferences, Nathan's saved table views (`*ViewCollection`) or Nathan's `CustomGridCompositions`. No
     In-Game Editor. In game, avoid clicks that change settings; screenshot before every confirm click.
 
 ## 3. Where work comes from
@@ -57,8 +57,8 @@ The backlog is the folder `Fm Skin/workflow/asks/`, one file per owner-sized cha
 with **one owner** from `ownership.md`. Sources, in priority order:
 
 1. **`fail`**: an ask Gate judged FAIL in game.
-2. **`nathan`**: anything Nathan says or posts. The coordinator writes the ask file with his exact words and the
-   screenshot path. He is not expected to send anything; when he does, it goes first.
+2. **`nathan`**: anything Nathan says or posts. The coordinator writes the ask file with Nathan's exact words and the
+   screenshot path. Nathan is not expected to send anything; when Nathan does, it goes first.
 3. **`audit`**: Gate's design-rule audit of every screen in the tour after each batch (section 7). Each finding is an
    ask to the owner, with the screenshot, the measurement and the rule it breaks.
 4. **`self`**: the owner's own improvement inside its area and the design rules (denser use of 21:9 space, screens not
@@ -122,27 +122,27 @@ breaking change back to its owner as a `fail` ask, and does not merge to `main`.
 ## 6. Computer control and Nathan's presence
 
 Gate is the only role that drives the PC, and only when Nathan is away. Before every session of control, and again
-before each launch, Gate checks **all** of these; any one failing means he may be at the PC, so Gate stops and checks
+before each launch, Gate checks **all** of these; any one failing means Nathan may be at the PC, so Gate stops and checks
 again in 30 minutes:
 
 1. Nathan has not written in the project in the last 30 minutes (ask the coordinator, or read the project chat).
 2. FM is not running, unless Gate launched it this session: stage `<FM>\backup\BepInEx\LogOutput.log`; "open in
-   another app" or a fresh mtime means running. FM running that Gate didn't start = Nathan is playing his career.
+   another app" or a fresh mtime means running. FM running that Gate didn't start = Nathan is playing Nathan's career.
 3. The pointer hasn't moved: read the cursor position, wait 2 minutes, read it again. Any movement = present.
 4. The screen isn't locked. If it is, nothing can be tested: verdicts stay UNSEEN; retry later.
 
 During control: the FM screen only; if a click fails with "pointer moved" or Nathan uses the emergency stop, stop at
-once, release control, and don't resume until checks 1 to 3 pass again 30 minutes later. If he took over mid-test,
-leave FM as it is (don't quit his game).
+once, release control, and don't resume until checks 1 to 3 pass again 30 minutes later. If Nathan took over mid-test,
+leave FM as it is (don't quit Nathan's game).
 
 How to drive FM (access names, launch through Steam, load by name, quit flow, match flow, coordinates): memory
 `gate.md` (from `polish-loop.md`). Key safety points: never click the pencil (In-Game Editor); screenshot that a dialog
-is up before clicking Confirm (a blind click once changed his highlight settings); on "Save Before You Quit" choose No;
+is up before clicking Confirm (a blind click once changed Nathan's highlight settings); on "Save Before You Quit" choose No;
 "Load Most Recent" may point at a test save, so always load by name.
 
 ## 7. Verification, QA and audits
 
-**Evidence, strongest first:** Gate's in-game screenshot on a test save (or Nathan's, when he sends one) → a layout
+**Evidence, strongest first:** Gate's in-game screenshot on a test save (or Nathan's, when Nathan sends one) → a layout
 dump → plugin or Player logs. A log never overrides a screenshot. On 13 Dec a plugin check reported the hover card
 unboxed while it was boxed (its walk stopped too shallow).
 
@@ -227,17 +227,17 @@ built file SHA-256s; presence and FM-closed evidence; copy time; read-back; tour
 ## 11. What comes to Nathan
 
 **Asked (and waited for):**
-- Anything that touches his career save, or would delete or overwrite his own files (saves, preferences, saved views,
+- Anything that touches Nathan's career save, or would delete or overwrite Nathan's own files (saves, preferences, saved views,
   saved layouts).
 - Anything that can't be undone outside the repo and the deployed skin files (everything deployed can be restored from
   backups and the ledger).
-- A block only he can lift (an access prompt or auto mode refusing a step).
+- A block only Nathan can lift (an access prompt or auto mode refusing a step).
 
 **Told, after the fact:** the coordinator posts a short report after each batch: what passed, what changed on screen
 (with a few tour screenshots), what failed or was parked, and anything blocked. No reply needed.
 
 **Never asked:** fixes and polish inside the rules, what to work on next, merges into integration or `main`, deploys
-with FM closed, in-game testing on test saves while he's away, reviewers, memory and ledger upkeep.
+with FM closed, in-game testing on test saves while Nathan is away, reviewers, memory and ledger upkeep.
 
 ## 12. Memory hygiene
 
