@@ -44,7 +44,7 @@ BUDGET = {
                                       # 25 Dec, row heights in tables without one of FM's, and the purple behind its windows gone: 0.7 KB more;
                                       # 26 Dec, a highlight colour of your own, 24 hues taken out of the club themes: 0.6 KB more
     'sheet_bytes_each': 50_000,       # any one sheet (40 KB until the themes got the positions' colours: themes.uss, 31 classes of the root's own)
-    'selectors_total': 1_664,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
+    'selectors_total': 1_665,         # selectors across all sheets (13 Dec: 352; 20 Dec, v1.0's 16:9 fixes: 801; 21 Dec, the
                                       # scales: 1270, of which 294 are single classes only the root element can have: Unity
                                       # finds rules by class, so no other element is ever checked against them; 0.10.7,
                                       # FM's colour-named classes and the morale faces: 1349, the 79 new ones by a class too;
@@ -60,7 +60,8 @@ BUDGET = {
                                       # after 0.37: one more, on one element of the settings during a match, which has no shade behind it;
                                       # after 0.43: one more, on the two marks of the arrows beside a name in the top bar;
                                       # after 0.44: one more, on 18 buttons that stay light under the mouse,
-                                      # and one on the two marks of those arrows, lit under the mouse now that they have no boxes)
+                                      # and one on the two marks of those arrows, lit under the mouse now that they have no boxes;
+                                      # after 0.47: one more, on the name of a player on loan, by a class only such a row has)
     'root_only_selectors': 370,       # the colours' classes that only the game's root element gets (ROOT_ONLY). Unity finds
                                       # rules by class, so no other element is ever checked against them. After 0.30: 294 and
                                       # the 31 colour themes, 24 of them the hues of "Your club"; after 0.32: 341, with
@@ -95,6 +96,8 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # (counted with every template inside them, on the test save's players, 22 Dec): the profile's header is 262 elements for a
 # player of one's own where FM's is 253, 241 for one not scouted (232); the pop-up's top 181 where FM's banner and Coach
 # Report panel are 118 and a tile's frame.
+# After 0.47: 7 more in each for a player on loan (the mark in the card, the club the player came from). For everyone else four of them are made,
+# two switches and a box in each.
 # tactics.py: FM's phone templates, which a PC never shows, hold the modules of the instructions screens: the
 # player's card has the instructions FM kept in six templates and a pop-up each. From 0.13 the two
 # sides of Team Instructions have their instructions written where they stand, not in small templates: counted with everything
@@ -106,7 +109,7 @@ IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')
 # draws instead (_now) and those tiles are the two sides of a switch: only the one that is shown is made. matchmenus.py and
 # matchtactics.py: a tweak's row stands once in its group instead of once with a pop-up of its own, and the table on Tactics is FM's page
 # with its foot written out, in place of that page.
-REPLACES = {'report-player-banner-max': 138, 'report-player-banner-tooltip': 66, 'PlayerInstructionsCard': 75,
+REPLACES = {'report-player-banner-max': 145, 'report-player-banner-tooltip': 73, 'PlayerInstructionsCard': 75,
             'TacticsInPossessionTile_Phone_4x4': 325, 'TacticsOutOfPossessionTile_Phone_4x4': 130,
             'PlayerAbilityCellWithBorder': 5, 'StandardLabelCellColouredTextNegativePositive': 6, 'StandardDataDisplayCellValueRange': 5,
             'WageCashCell': 10, 'StandardLabelCellCashShort_reg14px-bold': 7,

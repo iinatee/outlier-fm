@@ -104,3 +104,20 @@ def test_the_club_of_a_player_out_on_loan_is_the_loans_and_the_choice_isnt_turne
         assert O._plays_for(types.SimpleNamespace(refs={1: {'data': data}, 2: {'data': {}}}), 'Shown') == O.PLAYS_FOR
         assert O._args(bytes(O._fn(data['BindFunction'][1])['m_argumentBytes'])) == [path('person.LoanContract.MainTeam'), path('Shown'), path(O.PLAYS_FOR), flag(1), path('person.LoanContract.IsValid'), flag(0)]
         assert O._args(bytes(fn['m_inputs']['m_variable']['m_argumentBytes']))[0] == path('localteam') and data['ReferenceVariables'][1]['m_type'] == {'id': 1}      # FM's own stays
+        # the shirt: the same choice again, over the team FM has its kit from
+        assert O._plays_for(types.SimpleNamespace(refs={1: {'data': data}}), 'Shown', 'localteam', O.KIT_OF) == O.KIT_OF and len(data['BindFunction']) == 3
+        assert O._args(bytes(O._fn(data['BindFunction'][2])['m_argumentBytes']))[:3] == [path('person.LoanContract.MainTeam'), path('localteam'), path(O.KIT_OF)] and [v['m_name'] for v in data['ReferenceVariables']] == ['Shown', O.PLAYS_FOR, O.KIT_OF]
+
+
+def test_the_mark_of_a_loan_points_to_the_club_and_back_from_it():
+    """FM's switch has the side for "no" first: a loan that isn't to the manager's club is out, to the loan's club"""
+    said = []
+    class Fake:
+        def when(self, parent, path, *classes, inner=()): said.append(path); return 'out', 'back'
+        def words(self, parent, text, *classes): said.append((parent, text)); return parent
+        def names(self, parent, *classes, team, binding): assert team == binding; said.append((parent, team)); return parent
+        def place(self, parent, template): assert template == O.CREST
+    class Ink:
+        def put(self, *a, **k): pass
+    O.loan_mark(Fake(), Ink(), 'row', 'binding.Player')
+    assert said == ['binding.Player.IsLoanIn', ('out', '\u2192'), ('out', 'binding.Player.LoanContract.MainTeam'), ('back', '\u2190'), ('back', 'binding.Player.FullContract.MainTeam')]
