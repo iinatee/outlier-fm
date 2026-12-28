@@ -521,11 +521,12 @@ def side_list(ctx):
     gone = old + [x['m_SerializedData']['rid'] for k in old for x in m.refs[k]['data']['m_SerializedDataOverride']]
     if not drop_records(m, gone): print("SKIP: side list: FM's six buttons are still in use"); return None
 
-    # At 16:9 the list is a strip of icons that opens over the page (olr-rail-slim: RailFold.cs and skin/variants/16x9; the owner, 27 Dec 22:19)
+    # As the game starts the list is whole at 21:9 and a strip of icons that opens over the page at 16:9 (olr-rail-slim); Preferences can have it the
+    # other way in both (RailFold.cs). olr-rail-narrow tells the plugin which of the two shapes this is
     # the bars change places; the badge has the club's name beside it. Back and forward come first, then the badge, as in FM (owner,
     # 23 Dec 17:12, on 0.16.0: "Switch club and navigation icons"; the badge stood first until then)
     _swap(p, b['inner'], MB, SB, b['guids'][SB]); _swap(o, b['lower'], SB, MB, b['guids'][MB])
-    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail'] if ctx.aspect == '21:9' else ['olr-rail', 'olr-rail-slim']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
+    o.refs[b['lower']]['data']['m_Classes'] = ['olr-rail'] if ctx.aspect == '21:9' else ['olr-rail', 'olr-rail-narrow', 'olr-rail-slim']; o.refs[b['bar']]['data']['m_RuleIndex'] = -1
     p.refs[b['right']]['data']['m_RuleIndex'] = -1
     p.add_class(b['crest'], 'olr-crest')
     club = p.refs[b['badge']]['data']['m_Parent']['rid']; p.add_class(club, 'olr-crest-club')

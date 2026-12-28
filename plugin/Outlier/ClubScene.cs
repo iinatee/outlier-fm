@@ -28,6 +28,7 @@ internal sealed class Bx
     public Named Link;                           // the words are FM's link to it, where the name has one
     public bool Clip;                          // nothing of what is in it shows outside it
     public float Faint = 1;                    // with Badge: how much of it shows, where it lies large behind words
+    public bool Cut;                           // with Face: the picture as FM has it, large, with no circle round it and nothing behind it
     public Named Face, Badge, Icon;              // a player's picture, a club's (or competition's) badge, FM's hover icon: fills the box
     public string Style;                       // one of FM's icon classes: fills the box
     public string Art;                         // one of Outlier's own pictures (ClubArt)
@@ -56,6 +57,7 @@ internal sealed class Bx
     // element that is there, and are no reason to make the tile again. A name of its own within the tile; not for a linked name (Link).
     public string Live;
     public bool Fade;                          // a tile that comes on over the one it replaces, and doesn't stand there from one frame to the next (the talks)
+    public float Slow, Late;                   // with Fade: how long it takes where that isn't the usual time, and what it waits before it begins (seconds)
     public uint? Hot, HotEdge; public float HotA = 1;      // with Lit: its fill and outline under the mouse, where they aren't the usual light
     public List<Bx> Kids;
 

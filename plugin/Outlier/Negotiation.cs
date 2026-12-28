@@ -287,7 +287,7 @@ internal static class Negotiation
         foreach (var p in Parts) try { p.Box.Clear(); if (p.Box.name is AfterFee or AfterWage or AfterRest) DealView.AsItWas(p.Box); } catch { }
         try { if (_place != null) { _place.Clear(); _place.style.height = new StyleLength(StyleKeyword.Null); } } catch { }
         _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
-        NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear(); Tights.Clear(); _tightsAt = 0;
+        NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear(); Tights.Clear(); _tightsAt = 0; _loanAt = _loanOf = _loanCards = null; _loanLook = 0;
         _place = _terms = _grid = _staffCard = null; _tall = _high = 0; _own = _one = _slim = false; _fit = 0; _placeAt = 0; _room = _roomWas = float.NaN;
         _who = null; _ready = _logged = _answered = false; Stand.Clear(); _seen = null; _lit = 0; _looked = _shifts = _frames = 0; _last = null; Walk.Clear();
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
@@ -307,6 +307,10 @@ internal static class Negotiation
             Find(now);
             if (Places.Count == 0) return;
             if (_kind == Kind.Staff && _place != null) AskCrew(now);
+            // a tab of FM's took the transfer's page off: what came for it is looked for at once
+            bool on = Seen(_place);
+            if (_on && !on) { _next = 0; _quick = now + 1f; }
+            _on = on;
             if (now < _next) return;
             // every frame until it is there, often while something is being changed, then a few times a second
             _next = _ready ? now + (now < _quick ? 0.05f : 0.2f) : now;
@@ -324,7 +328,7 @@ internal static class Negotiation
             if (_who is { Faced: false, Raw: not "", Obj: not null } w) { w.Faced = true; Faces.Now(_place, w.Id, () => w.Obj); }
             bool all = DrawParts(now, out bool drawn);
             Notes();
-            if (_slim) Tighten(now);
+            if (_slim) Tighten(now, _grid, !_ready);
             if (_ready) { After(now); return; }
             // complete: FM's fields and ours are filled, FM shows its cards, and a layout or two later everything is where it was
             bool Met(int i, bool there) { if (there && Gate[i] == 0) Gate[i] = now; return there; }
@@ -473,9 +477,9 @@ internal static class Negotiation
     // the page isn't there (yet, or any more), or it is a loan's
     private static void Gone(float now)
     {
-        if (_panel != null && _panel.name == Panels[1] && Spot(_panel, "loan-offer-scroll") is { } loan && Seen(loan))
+        if (_panel != null && _panel.name == Panels[1] && Loan(now) is { } loan)
         {
-            bool facts = LoanFacts(now);
+            bool facts = LoanFacts(loan, now);
             if (_ready) { After(now); return; }
             // it is complete when FM's rows are there and lie still; the two facts of ours aren't waited for long
             bool there = (facts || now - _openedAt > 0.8f) && Spot(loan, "unity-content-container") is { } rows && rows.worldBound.height > 100 && CardsUp(_grid);
@@ -485,31 +489,61 @@ internal static class Negotiation
         // hidden by FM's own tabs: it is as it was when they come back
         try { if ((_place ?? _terms) is { } was && was.panel == null) Drop(); } catch { Drop(); }   // (_terms alone: a loan's)
         if (now - _openedAt < 3f) return;
-        _next = now + 0.2f;
+        _next = now + (now < _quick ? 0.03f : 0.2f);
         try { if (_panel != null && _panel.panel == null) Forget(); } catch { Forget(); }
     }
 
+    // The loan's rows on show. FM has a second set of cards, with an offer of its own, for a player of yours who is offered on loan
+    // (TransferOfferTool, IsLoanOut): the transfer's stays beside it, hidden, and is the one found first.
+    private static VisualElement Loan(float now)
+    {
+        const string rows = "loan-offer-scroll";
+        if (Seen(_loanAt) && _loanAt.panel != null) return _loanAt;
+        if (Spot(_panel, rows) is not { } first) return null;
+        if (Seen(first)) return _loanAt = first;
+        if (now < _loanLook) return null;
+        _loanLook = now + (now < _quick ? 0.03f : 0.5f);
+        for (VisualElement e = first, up; e.Pointer != _panel.Pointer && (up = e.hierarchy.parent) != null; e = up)
+            for (int i = 0; i < up.hierarchy.childCount; i++)
+                if (up.hierarchy[i] is { } o && o.Pointer != e.Pointer && o.Q(rows, (string)null) is { } other && Seen(other)) return _loanAt = other;
+        return null;
+    }
+    private static VisualElement _loanAt, _loanOf, _loanCards;   // its rows; those whose cards are being filled, and what holds these cards
+    private static float _loanLook, _loanSince;
+    private static bool _on;   // our table's place was in sight at the last frame
+
     // A loan's page has no place for the table, so nothing is mounted on it. The two facts of Outlier's in the player's card beside it
     // are filled all the same: they were an empty line there (run of 0.48.2, 28 Dec 2026). True when both are there
-    private static bool LoanFacts(float now)
+    private static bool LoanFacts(VisualElement loan, float now)
     {
-        if (_grid == null)
+        if (_loanOf == null || _loanOf.Pointer != loan.Pointer)
         {
-            _grid = _panel.Q((string)null, "olr-neg-tool");
-            for (var e = _panel.Q(Place, (string)null); e != null && _terms == null; e = e.hierarchy.parent) if (e.ClassListContains("olr-neg-on")) _terms = e;
-            if (_grid == null || _terms == null) return true;
-            _kind = Kind.Transfer; _loan = true;
-            _one = _grid.ClassListContains("olr-neg-one"); _slim = !_one;
-            CardFacts();
+            // the cards beside these rows: the first thing round them that has the player's card in it too. Not there yet (FM makes a card
+            // over some frames) when that is what holds both sets: the card in it is the transfer's then
+            var cards = loan.hierarchy.parent;
+            while (cards != null && cards.Q(Score, (string)null) == null) cards = cards.Pointer == _panel.Pointer ? null : cards.hierarchy.parent;
+            for (var e = loan; e != null && cards != null; e = e.Pointer == cards.Pointer ? null : e.hierarchy.parent) if (e.TryCast<MultiGridLayoutElement>() != null) cards = null;
+            if (cards == null) return false;
+            if (_grid == null)
+            {
+                for (var e = loan; e != null && _terms == null; e = e.hierarchy.parent) if (e.ClassListContains("olr-neg-on")) _terms = e;
+                if (_terms == null || _panel.Q((string)null, "olr-neg-tool") is not { } tool) return true;
+                _grid = cards; _kind = Kind.Transfer; _loan = true;
+                _one = tool.ClassListContains("olr-neg-one"); _slim = !_one;
+            }
+            // (else the player is known from the transfer's page, which stays as it is)
+            _loanOf = loan; _loanCards = cards; _loanSince = now; _quick = now + 1.5f;
+            CardFacts(cards);
         }
-        if (_terms == null) return true;
         ReadWho(now);
         if (_who == null) return false;
         _answered = WhoReady(now);
         if (_who.Values != null) _who.Pool = OtherLeagues.For(_who.Whose, _who.T);
         bool all = DrawParts(now, out bool drawn);
         if (drawn) Stand.Clear();
-        if (_slim) Tighten(now);
+        bool making = now - _loanSince < 0.5f;
+        if (making) _next = now;
+        if (_slim) Tighten(now, _loanCards, making);
         return all;
     }
 
@@ -565,7 +599,7 @@ internal static class Negotiation
                 _place.Add(_keys);
                 if (!(_one && _kind == Kind.Contract)) Part_(_keys, KeysKey, KeysDraw);
             }
-            CardFacts();
+            CardFacts(_grid);
             if (_kind != Kind.Transfer && _one)
             {
                 Awaited.Add((MinutesPlayed, _grid, () => _answered ? $"{_who.Minutes}|{Played}" : null, box => DealView.Fact(box, "Minutes", F(_who.Minutes, "#,0"), _who.Minutes > 0 ? Text : Muted, Played)));
@@ -598,11 +632,11 @@ internal static class Negotiation
     }
 
     // the two facts in the player's card that are Outlier's
-    private static void CardFacts()
+    private static void CardFacts(VisualElement cards)
     {
-        Awaited.Add((Score, _grid, ScoreKey, ScoreDraw));
+        Awaited.Add((Score, cards, ScoreKey, ScoreDraw));
         if (_kind == Kind.Transfer || _one)
-            Awaited.Add((RatingAt, _grid, () => _answered ? $"{_who.Rating}|{Scale.Version}" : null,
+            Awaited.Add((RatingAt, cards, () => _answered ? $"{_who.Rating}|{Scale.Version}" : null,
                 box => DealView.Fact(box, "Average Rating", _who.Rating > 0 ? F(_who.Rating, "0.00") : "-", _who.Rating > 0 ? RatingCol(_who.Rating) : Muted, "", _who.Rating > 0)));
     }
 
@@ -612,14 +646,14 @@ internal static class Negotiation
     private static readonly string[] Lines = { "olr-neg-band", "olr-nr-band", "olr-neg-facts" };
     private static float _tightsAt;
 
-    private static void Tighten(float now)
+    private static void Tighten(float now, VisualElement cards, bool making)
     {
         // FM makes a card over some frames
-        if (!_ready || now >= _tightsAt)
+        if (making || now >= _tightsAt)
         {
             _tightsAt = now + 1f;
             foreach (var gone in Tights.Where(t => t.Value.Te.panel == null).Select(t => t.Key).ToList()) Tights.Remove(gone);   // Outlier's own, drawn anew
-            foreach (var c in Lines) if (_grid.Q((string)null, c) is { } box) Texts(box, 0);
+            foreach (var c in Lines) if (cards.Q((string)null, c) is { } box) Texts(box, 0);
         }
         foreach (var t in Tights.Values)
         {

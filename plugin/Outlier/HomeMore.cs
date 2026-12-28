@@ -323,7 +323,7 @@ internal static partial class HomePlan
                 b.Add(new Bx { X = (iw - bd) / 2, Y = by, W = bd, H = bd, Badge = g.Opp });
                 var (n, z) = CompSitePlan.NameFor(g.Opp, iw - 12, 14.5f, true);
                 T(b, 6, by + bd + 13 - z * 0.7f, iw - 12, n, z, White, true, 0);
-                T(b, 6, by + bd + 26, iw - 12, g.Over ? g.Score : g.Time, 14, g.Over ? White : Olr.Second, true, 0);
+                T(b, 6, by + bd + 26, iw - 12, g.Over ? DayRule.Score(g) : g.Time, 14, g.Over ? White : Olr.Second, true, 0);
                 b.Add(new Bx { W = iw, H = ch, TipTitle = g.Opp.Name, Tip = Told(f, g), Card = () => MatchCard(f, g), Do = ToFixture(g), Lit = true });
             }
             else if (d != null)

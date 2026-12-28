@@ -52,6 +52,7 @@ static class Duties
         kept.Take(now.Areas, now.Staff); now.Kept = kept; foreach (var p in now.Staff) p.Count = now.Areas.Sum(a => a.All.Count(d => d.Who.Name == p.P.Name)); yield return ("duties-kept", StaffDutiesPlan.Page(now, 2027, 820));
         yield return ("duties-few", StaffDutiesPlan.Page(Look("Markus Pilarski|Chief Scout"), 2027, 820));
         yield return ("staffcard-coach", Behind(StaffCardPlan.Card(Coach()))); yield return ("staffcard-board", Behind(StaffCardPlan.Card(Board()))); yield return ("staffcard-director", Behind(StaffCardPlan.Card(Director())));
+        yield return ("staffcard-whole", Behind(StaffCardPlan.Card(Whole(Coach())))); yield return ("staffcard-whole-free", Behind(StaffCardPlan.Card(Free()))); yield return ("staffcard-whole-director", Behind(StaffCardPlan.Card(Whole(Board()))));
         yield return ("duties-tab", StaffDutiesPlan.Tab(Look().Areas[3], 260));
     }
 
@@ -66,6 +67,13 @@ static class Duties
         Mental = Attrs("Adaptability:11,*Authority:14,*Determination:16,*Motivating:15,*People Management:17"), Knowledge = Attrs("*Judging Player Ability:15,Judging Player Potential:13,Judging Staff Ability:10,Negotiating:6,*Tactical Knowledge:16"),
         Jobs = Attrs("Assistant Manager:18,Manager:14,Coach:13,Under 21s Manager:11,Set Piece Coach:6"), Count = 5, Areas = new() { ("Training", 3), ("Match Day", 1), ("Media", 1) }
     };
+    // The card on Staff offers: every attribute and the career
+    private static StaffFacts Whole(StaffFacts f)
+    {
+        bool none = f.Plain; f.Whole = true; f.Analysis = Attrs(none ? "Analysing Data:0" : "Analysing Data:7"); f.Medical = Attrs(none ? "Physiotherapy:0,Sports Science:0" : "Physiotherapy:2,Sports Science:5");
+        f.Career = new() { new() { Club = "Roda JC Kerkrade", Job = f.Job, Years = "2024 - Now" }, new() { Club = "Borussia M\u00f6nchengladbach", Job = "Head of Youth Development", Years = "2020-2024" }, new() { Club = "Example Rovers", Job = "Coach", Years = "2016-2020" }, new() { Club = "Example Athletic", Job = "Under 19s Coach", Years = "2013-2016" } }; return f;
+    }
+    private static StaffFacts Free() { var f = Whole(Coach()); f.Club = new(); f.Wage = f.Until = "N/A"; f.Badge = f.Media = ""; f.Tends.Clear(); f.Career.Clear(); return f; }
     private static StaffFacts Board() { var f = Director(); f.Job = "Managing Director"; f.Wage = f.Until = "N/A"; f.Jobs.Clear(); f.Areas = new() { ("Staff", 8), ("Board", 7) }; f.Count = 15; foreach (var a in f.Own.Concat(f.Mental).Concat(f.Knowledge)) { a.Value = 0; a.Text = "0"; } return f; }
     private static StaffFacts Director() => new()
     {

@@ -435,12 +435,7 @@ internal static class StaffOffers
 
     // ---- the page's own ------------------------------------------------------------------------------------------------------------------------------
 
-    private static Bx Card(StaffMan m)
-    {
-        var lines = new List<(string, string)>(); void Line(string what, string s) { if (s != "") lines.Add((what, s)); }
-        Line("Job", m.Job); Line("Wage", m.Wage); if (m.D != null) Line("Status", m.D.Status); else Line("Until", m.Until);
-        return StaffCard.Of("o:" + m.Key, m.P, m.Job, m.D is { In: true } ? "Your offer" : m.D != null ? "Their offer" : "Contract", lines, Time.realtimeSinceStartup);
-    }
+    private static Bx Card(StaffMan m) => StaffCard.Of("o:" + m.Key, m.P, m.Job, Time.realtimeSinceStartup);
 
     private static void Clicked(string what)
     {

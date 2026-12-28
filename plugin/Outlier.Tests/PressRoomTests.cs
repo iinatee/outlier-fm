@@ -35,7 +35,8 @@ public class PressRoomTests
     public void APressChangesNothingAroundIt()
     {
         var a = Page("press-room-before"); var b = Page("press-room-said"); Assert.Equal(a.Kids.Select(k => k.Key), b.Kids.Select(k => k.Key));
-        foreach (string key in new[] { "table", "next", "last", "boss", "writers", "answers" }) Assert.Equal(All(a.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)), All(b.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)));
+        Assert.NotEqual(All(a.Kids.Single(k => k.Key == "yours")).Select(k => k.Text), All(b.Kids.Single(k => k.Key == "yours")).Select(k => k.Text));
+        foreach (string key in new[] { "table", "next", "last", "wall", "asker", "you", "question", "strip", "f0", "f1", "answers" }) Assert.Equal(All(a.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)), All(b.Kids.Single(k => k.Key == key)).Select(k => (k.Text, k.X, k.Y)));
     }
 
     [Fact]
@@ -46,7 +47,7 @@ public class PressRoomTests
     }
 
     [Fact]
-    public void TheOneWhoAsksIsLit() => Assert.Single(Page("press-room-before").Kids.Single(k => k.Key == "writers").Kids, k => k.FillA == 1 && k.Fill == Olr.Picked);
+    public void TheOneWhoAsksIsLit() => Assert.Single(Page("press-room-before").Kids, k => k.Key.StartsWith("f") && k.FillA == 1 && k.Fill == Olr.Picked);
 
     [Fact]
     public void MatchesAreSplitIntoPlayedAndToCome()
@@ -65,10 +66,62 @@ public class PressRoomTests
         var now = RoomFacts.Take(shown, new() { W("A", "Annoyed"), W("B", "") }); Assert.Equal(new[] { "Annoyed", "Neutral" }, now.Select(w => w.Mood)); Assert.Single(RoomFacts.Take(new(), new() { W("A", ""), W("", "") }));
     }
 
+    // How each took the last answer: against the mood before it, however often the same answer is read again
     [Fact]
-    public void WhatIsNotKnownOfYouIsADash()
+    public void AMoodIsAnotherOneOnlySinceTheLastAnswer()
     {
-        Assert.Equal(6, RoomFacts.Record("", "", double.NaN, double.NaN, "", "").Count(r => r.Item2 == "-")); Assert.Contains(("Club manager jobs", "0"), RoomFacts.Record("Local", "", 0, 0, "1 day", "0 days"));
-        Assert.Equal("21 years old (8/11/2004)", RoomFacts.Age(21, "8/11/2004")); Assert.Equal("", RoomFacts.Age(double.NaN, ""));
+        Writer W(string mood) => new() { P = new Named { Name = "A", Raw = "A" }, Mood = mood }; List<Writer> Then(List<Writer> shown, string mood, int turn) => RoomFacts.Take(shown, new() { W(mood) }, turn); bool Moved(List<Writer> l) => StageRule.Moved(l[0].From, l[0].Mood);
+        var l = Then(new(), "Neutral", 0); Assert.False(Moved(l)); l = Then(l, "Neutral", 1); Assert.False(Moved(l)); l = Then(l, "Pleased", 1); Assert.True(Moved(l)); Assert.Equal("Neutral", l[0].From);
+        l = Then(l, "Pleased", 1); Assert.True(Moved(l)); l = Then(l, "Pleased", 2); Assert.False(Moved(l));
+        // the word comes a moment after the name
+        l = Then(l, "", 3); Assert.False(Moved(l)); l[0].Mood = "Annoyed"; l = RoomFacts.Take(l, l, 3); Assert.True(Moved(l)); Assert.Equal("Pleased", l[0].From);
+    }
+
+    // What only starts it isn't something you said
+    [Fact]
+    public void WhatYouSaidStaysBesideYouUntilTheNextAnswer()
+    {
+        var r = new RoomFacts(); Assert.Equal("", r.Yours(null)); Assert.Equal("a", r.Yours("a")); r.Day.Said = "b"; Assert.Equal("b", r.Yours("a")); r.Acts.Add("Start"); r.Day.Said = "Start"; Assert.Equal("", r.Yours("a")); r.Day.Said = ""; Assert.Equal("", r.Yours("Start"));
+    }
+
+    [Fact]
+    public void OnlyThoseWhoseMoodChangedHaveARing()
+    {
+        var page = Page("press-room-before"); var rings = page.Kids.Where(k => k.Key.StartsWith("f") && k.Kids.Any(q => q.Fill is Olr.GoodText or Olr.BadText && q.Round > 20)).ToList(); Assert.Equal(new[] { "f1", "f6", "f7" }, rings.Select(k => k.Key)); Assert.True(rings[0].Late < rings[1].Late && rings[1].Late < rings[2].Late);
+    }
+
+    [Fact]
+    public void ThoseWithTheSameChangeAreNamedTogether()
+    {
+        Assert.Equal(new[] { "A, B and C from Neutral to Pleased", "D from Calm to Annoyed" }, StageRule.Changes(new[] { ("A", "Neutral", "Pleased"), ("D", "Calm", "Annoyed"), ("B", "Neutral", "Pleased"), ("E", "Calm", "Calm"), ("C", "Neutral", "Pleased"), ("F", "", "Calm") }));
+        Assert.Equal("A, B, C and 2 more from Neutral to Pleased", StageRule.Changes("ABCDE".Select(c => (c.ToString(), "Neutral", "Pleased"))).Single()); Assert.Equal("A, B, C and D from Neutral to Pleased", StageRule.Changes("ABCD".Select(c => (c.ToString(), "Neutral", "Pleased"))).Single());
+    }
+
+    // White on it can be read whatever the club's colour
+    [Fact]
+    public void TheWallIsNeverTooLight()
+    {
+        foreach (uint c in new uint[] { 0xFFFFFF, 0xFFFF00, 0x000000, 0xDB0007, 0x6CABDD, 0xE9C41F, 0x00A650, 0xFF8800, 0x8A8A8A }) { var (side, mid) = StageRule.Wall(c); Assert.True(ClubInk.Contrast(side, Olr.White) >= 6.9 && ClubInk.Contrast(mid, Olr.White) >= 6.9, $"{c:X6}: {side:X6} {mid:X6}"); }
+    }
+
+    [Theory] [InlineData(1, 1)] [InlineData(11, 1)] [InlineData(23, 2)] [InlineData(40, 3)] [InlineData(72, 4)]
+    public void EveryFaceHasItsRoom(int n, int rows) { var (r, c) = StageRule.Rows(n, 1576); Assert.Equal(rows, r); Assert.True(r * c >= n); }
+}
+
+// When the pages come onto the screen (OpeningRule.cs)
+public class OpeningTests
+{
+    [Fact]
+    public void ItWaitsUntilAllIsThereAndNeverLongForPictures()
+    {
+        Assert.True(OpeningRule.Ready(true, false, false, false, false, 0)); Assert.False(OpeningRule.Ready(false, false, true, true, true, 5)); Assert.True(OpeningRule.Ready(false, true, true, true, true, 0));
+        foreach (var (bar, pics, still) in new[] { (false, true, true), (true, false, true), (true, true, false) }) { Assert.False(OpeningRule.Ready(false, true, bar, pics, still, 0.05f)); Assert.True(OpeningRule.Ready(false, true, bar, pics, still, OpeningRule.Rest)); }
+    }
+
+    [Fact]
+    public void AWindowStaysOnlyForTheOneThatFollowsAnAnswer()
+    {
+        Assert.True(OpeningRule.Stays(true, true, false, false, 0.2f)); Assert.False(OpeningRule.Stays(false, true, false, false, 0.2f)); Assert.False(OpeningRule.Stays(true, true, true, false, 0.2f)); Assert.False(OpeningRule.Stays(true, true, false, true, 0.2f)); Assert.False(OpeningRule.Stays(true, true, false, false, 9));
+        Assert.True(OpeningRule.Goes(true, false, 0)); Assert.False(OpeningRule.Goes(false, false, 0.1f)); Assert.True(OpeningRule.Goes(false, false, 0.31f)); Assert.False(OpeningRule.Goes(false, true, 0.5f)); Assert.True(OpeningRule.Goes(false, true, 1.1f));
     }
 }

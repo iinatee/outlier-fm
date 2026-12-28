@@ -66,7 +66,8 @@ static void Html(StringBuilder o, Bx b, string pics)
     o.Append($"<div style='{s}'{(b.Key != null ? $" data-t={b.Key}" : "")}{(b.Tip != null ? $" title='{WebUtility.HtmlEncode(b.TipTitle + "\n" + string.Join("\n", b.Tip))}'" : "")}>");
     string Pic(Named w, string cls) => pics != null && w?.Ref is string r && r != "" ? $"<img class={cls} src='{pics}/{r}.png'>" : cls == "f" ? "<i class=nof></i>" : "<i class=noc></i>";
     if (b.Pic != null) o.Append($"<img style='width:100%;height:100%;object-fit:fill' src='data:image/png;base64,{Convert.ToBase64String(Png.Of(b.Pic))}'>");
-    if (b.Face != null) o.Append(Pic(b.Face, "f"));
+    if (b.Face != null && b.Cut) o.Append(pics != null && b.Face.Ref is string { Length: > 0 } cut ? $"<img style='width:100%;height:100%;object-fit:contain;object-position:bottom' src='{pics}/{cut}.png'>" : Look.Shape);
+    else if (b.Face != null) o.Append(Pic(b.Face, "f"));
     if (b.Badge != null) o.Append(Pic(b.Badge, "c"));
     if (b.Art != null) o.Append($"<img class=c src='art/{b.Art}.png'>");
     if (b.Style != null) o.Append($"<i class=st title='{b.Style}'></i>");
@@ -89,6 +90,7 @@ static void Html(StringBuilder o, Bx b, string pics)
 static class Look
 {
     internal static string[] Pick; internal static Bx Page;
+    internal const string Shape = "<svg viewBox='0 0 100 100' width='100%' height='100%' fill='#fff' fill-opacity='.22'><circle cx='50' cy='38' r='18'/><circle cx='50' cy='98' r='36'/></svg>";
     const string P = "M8 1.2l2 4.6 5 .4-3.800 3.200 1.200 4.900L8 11.700l-4.400 2.600 1.200-4.900L1 6.200l5-.4z";
     // by FM's class for it: gold what is sure, pale what may be
     internal static string Star(string c)

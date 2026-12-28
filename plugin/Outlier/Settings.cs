@@ -266,6 +266,7 @@ internal static class Settings
             One(Display.MenuRate, "Frames a second in FM's menus, in place of FM's own Frame Rate setting; never more than the monitor shows. [Views] FrameRate = false: FM's own"),
             One(Display.MatchRate, "The same during a match"),
             One(Display.Graphics, "How finely a match is drawn; lighter: half of FM's anti-aliasing and soft shadows worked out at half the size"),
+            One(Display.Side, "The main pages at the left: the whole list, or a strip of icons that opens while the mouse is on it; auto: whole at 21:9, a strip at 16:9"),
         };
         for (int i = 0; i < all.Length; i++) if (!Display.All[i].Choose(all[i].Value)) Out.Line($"settings: [Display] {Display.All[i].Key} '{all[i].Value}' not understood: {Display.All[i].First}");
         var looks = new ConfigEntry<string>[Display.Slots];

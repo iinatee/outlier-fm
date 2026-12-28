@@ -31,6 +31,7 @@ internal static class Fade
         // 0.10.17: how far the fade is, by frames (a long one counts as PageReveal.Frame); a screen of FM's held until it is
         // filled; the held screen this element is in; Off: not on the screen yet since then
         public float T; public bool Begun;
+        public bool Own;         // its fade is its own, whatever else is on the move (Hold)
         public bool Later; public int Bare;      // after 0.41.0: a table still filling on a page that is shown; so many rows of a page's tables have no word in them
         public PageReveal Page; public Run Under; public float Off = -1f; public List<TableFill> Tables; public List<Func<bool>> Parts;
     }
@@ -342,13 +343,14 @@ internal static class Fade
     // cap seconds at most, then fades in once. Its opacity always comes back: when it is ready, when ready() fails, at the
     // cap, and when FM takes the page away. With Transitions off it is held all the same (the page would build up in view)
     // and shown at once. False when the element is unsuitable: nothing is held then.
-    public static bool Hold(VisualElement el, Func<bool> ready, float cap, float dur)
+    // own: it fades in at its own pace also where a page takes the place of another in one frame (Swift): it comes over that page
+    public static bool Hold(VisualElement el, Func<bool> ready, float cap, float dur, bool own = false)
     {
         if (el == null || ready == null || el.style.opacity.keyword != StyleKeyword.Null || Runs.Count >= MaxRuns) return false;
         foreach (var r in Runs) if (r.El.Pointer == el.Pointer) return false;
         el.style.opacity = 0f;
-        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el) });
-        Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
+        Runs.Add(new Run { El = el, Start = Time.realtimeSinceStartup, Dur = Enabled ? dur : 0.001f, Last = 0f, From = 0f, Ready = ready, Cap = cap, Under = Within(el), Own = own });
+        if (!own) Beneath.Opened(el, false);   // 0.14: a page FM only brought back isn't announced
         return true;
     }
 
@@ -627,7 +629,7 @@ internal static class Fade
                 {
                     if (r.El.panel != null && Guards.HoldStep(r.Ready, now - r.Start, r.Cap)) continue;
                     r.Ready = null; r.Start = now;
-                    if (Swift && !FloatRuns.Contains(r.El.Pointer)) r.Dur = 0.001f;
+                    if (Swift && !r.Own && !FloatRuns.Contains(r.El.Pointer)) r.Dur = 0.001f;
                 }
                 if (r.Settling)
                 {

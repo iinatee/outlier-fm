@@ -35,7 +35,7 @@ def test_16x9_size_draws_the_16x9_tiles(tmp_path):
     # the washes don't depend on the screen: the 21:9 files serve 16:9, so drawing straight into the 16:9 folder adds
     # nothing there but its tiles
     assert sorted(os.listdir(tmp_path)) == sorted(TILES)
-    assert sorted(os.listdir(os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets'))) == sorted(TILES + ['olr-nav-bookmarks.png'])      # the side list's own icon
+    assert sorted(os.listdir(os.path.join(ROOT, 'skin', 'variants', '16x9', 'assets'))) == sorted(TILES)
 
 
 def test_16x9_marks_keep_their_size_and_cells_stay_square(tmp_path):

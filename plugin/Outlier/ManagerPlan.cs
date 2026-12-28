@@ -127,6 +127,8 @@ internal static class ManagerPlan
     private static Bit Split(List<Bit> a, List<Bit> b) => new() { Kind = K.Split, Left = a, Right = b };
 
     // The columns' widths in cells of FM's grid (27 across).
+    internal const float LabelW = 110;   // the words before a fact; what is longer runs into the fact (0.48.1)
+
     internal static int[] Cells(bool own) => own ? new[] { 6, 8, 7, 6 } : new[] { 7, 7, 7, 6 };
 
     // eleven: the second panel shows the best eleven in place of how they play; turn: what the switch in its heading does
@@ -570,7 +572,7 @@ internal static class ManagerPlan
         var l = new List<string[]>();
         void Add(string what, string v) { if (v != "") l.Add(new[] { what, v }); }
         Add("Personality", V(f, "Personality"));
-        if (!f.Own) Add("Media relationship", V(f, "MediaHandling"));
+        if (!f.Own) Add("Media handling", V(f, "MediaHandling"));      // the word the other staff cards have; "Media relationship" needs 122 of LabelW
         Add("Languages", Languages(V(f, "LanguagesSpokenText"), f.Own ? 40 : 52));
         // the header of your own has no room for them
         string caps = f.Text("InternationalCapsAndGoalsString");

@@ -76,7 +76,7 @@ internal sealed class DayFacts
     public string Title = "", Yes = "", No = "", Heading = "", Plan = "";       // the box before the match and Instant Result, FM's words; Plan: the match plan chosen, "" where there are none
     public BreakFacts Report;                  // from a break on: the match as the report just before had it
     public bool Room;                          // a press conference (PressRoomPlan.cs) or a talk with players (MeetingPlan.cs)
-    public bool Meets; public float Kept;      // a talk with players; Kept: how much of the middle's foot is another part's
+    public bool Meets;                          // a talk with players
     public bool Bare;                          // after a match nothing is known of: only what is asked, and the score
     public bool Ready = true;                  // enough has come for the panels to be filled; until then they stand empty in their places
     public readonly List<(string Asked, string Said)> Past = new();             // the questions already answered, and what you said
@@ -162,6 +162,9 @@ internal static class DayRule
         string of = $"the last {form.Count}";
         return lost == 0 && won < form.Count ? $"Unbeaten in {of}" : $"Won {won} of {of}";
     }
+
+    // FM gives a match that hasn't kicked off the score 0 - 0 (0.48.0): one counts once FM has its final result, or a goal has fallen
+    internal static bool Began(bool final, double home, double away) => home >= 0 && away >= 0 && (final || home + away > 0);
 
     // The score as it was: the home side's first
     internal static string Score(Game g)

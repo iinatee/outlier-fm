@@ -128,10 +128,10 @@ internal static class Faces
 
     // A picture in a row. id: asked for until it has an answer (a name can still be on its way when the row is made); find:
     // FM's player, asked for once the row is on screen.
-    internal static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find)
+    internal static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool cut = false)
     {
         if (parent == null || size <= 0f || !Settings.On("PlayerPictures")) return null;
-        return Add(parent, size, id, find, false, Of.Team);
+        return Add(parent, size, id, find, false, Of.Team, cut: cut);
     }
 
     // A club's badge in a row: its shape as it is, nothing behind it, and an empty place where FM has none. find: FM's team.
@@ -141,15 +141,26 @@ internal static class Faces
         return parent == null || size <= 0f || id == null ? null : Add(parent, size, () => Mark(kind) + id, find, true, kind, most);
     }
 
-    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest, Of kind, int most = 0)
+    // Has every place for a picture in here got one, or is known to get none?
+    internal static bool All(VisualElement root)
+    {
+        if (root == null) return true;
+        foreach (var w in Waiting)
+        {
+            int up = 0; for (var a = w.El; a != null && up < 40; a = a.hierarchy.parent, up++) if (a.Pointer == root.Pointer) return false;
+        }
+        return true;
+    }
+
+    private static VisualElement Add(VisualElement parent, float size, Func<string> id, Func<Il2CppSystem.Object> find, bool crest, Of kind, int most = 0, bool cut = false)
     {
         var e = new VisualElement { name = crest ? "olr-crest" : "olr-face" };
         e.pickingMode = PickingMode.Ignore;
         var s = e.style;
         s.flexShrink = 0;
-        if (!crest) s.backgroundColor = new Color(1f, 1f, 1f, 0.12f);   // FM's own ground for it (colours-alpha-light-12)
+        if (!crest && !cut) s.backgroundColor = new Color(1f, 1f, 1f, 0.12f);   // FM's own ground for it (colours-alpha-light-12)
         bool boxed = Scale(parent);
-        Box(e, size, crest);
+        Box(e, size, crest || cut);
         parent.Add(e);
         // one made for another width is shown until its own is there
         int px = boxed ? FaceSize.Px(size, _scale) : 0;

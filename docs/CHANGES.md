@@ -14,9 +14,72 @@ The owner on 0.48.2: "Training could use an overhaul, too. Should be much more i
 - **Mentoring, Intensity, Coach Assignments:** groups and how strongly each influences the others, intensity by condition with everyone it applies to, one grid of coaches and areas.
 - Every page is read ahead in quiet moments. "Reading" stands where FM hasn't answered, never "none".
 - If FM doesn't take a change twice in a row, the next press opens FM's own page. Nothing is sent during a match.
-- Preferences: Training is in the list of screens, and Team meetings moved from Team to Match and meetings, for room.
+- Preferences: Training is in the list of screens; Team meetings moved from Team to Match and meetings, for room; a group's explanation ends with "and 2 more" where it is too long for its line (`PrefPlan.Screens_`).
 - Log: "training: ... read in ... ms, n asks, unanswered: ...", and one line for each change sent and whether FM had it after.
 - Off: `[Views] Training = false` (FM's six pages; the Development tab then opens FM's report). Way back: this commit and the two before it ("Training pages: ..."). Files: `Training*.cs`, `navigation.py`. Tests: `TrainingTests.cs`, `test_navigation.py`.
+## 28 Dec 2026: A staff member's own page: "Media handling" clear of its value (NOT YET SEEN IN GAME)
+
+In the run of 0.48.1 "Media relationship" ran into "Outspoken" on Heinze's page, under Person. The words before a fact have 110 units and these need 122. They now read "Media handling" (about 95), as on the other staff cards and in FM. The values keep all their room, so none takes another line; the page's heights and every other word are as before, in both shapes. A test holds every word of these lists to its room (`ManagerPlan.LabelW`).
+
+## 28 Dec 2026: Press conferences, meetings, talks and an agent's window: in the room, and on the screen in one movement (NOT YET SEEN IN GAME)
+
+The owner on 0.48.2, 14:33: "Press conferences and player interactions need to have more life to them."; 14:34: "The fm window also stutters in, it should be a smooth transition."; 14:43, of two drawings, "A: In the room", and "Short interactions/interviews can stay pop ups. Meetings and press conferences can take up the full screen."
+
+- **In the room** (`MatchGridStage.cs`): the one who speaks and you stand large before the wall in the club's colour with its crest (of the player's club for an agent, with the player beside him). `Bx.Cut` is FM's picture without a circle or a ground; where FM has none, a head and shoulders. Your last answer stays beside you, with the whole talk under the mouse in meetings and windows.
+- **Faces:** all the journalists, or all who are in a team meeting, each with his mood. A ring is round those whose mood is another one since your last answer (`StageRule.From`: against the mood before it, however often FM is asked for the same answer), and a team meeting says so in a sentence. Everything on it is FM's own.
+- **How it moves:** the pressed answer lights in the same frame; your words, the moods (0.07 s apart) and the next question come on over what they replace (`Bx.Slow`, `Bx.Late`). Each face is a tile of its own, so only what changes is made again. Nothing waits for it.
+- **Room:** team meetings and press conferences fill the page, talks and the agent stay windows of 1080 x 780. Your own profile has left the press conference, and is no longer asked for. 16:9 leaves out the league and the matches, and a player's statistics.
+- **Opening** (`MatchDayOpen.cs`, `OpeningRule.cs`): the log of 0.48.2 has the empty panels and FM's bar in the first frame, the words 54 to 175 ms later in a frame of 83 ms, and the faces 78 to 270 ms after them. FM's panel now stays out of sight until words, club's name and faces are there (0.3 s at most for faces after the words, 0.9 s in all) and fades in once, in 0.16 s. A window FM opens anew after an answer to an agent takes the old one's place without a gap.
+- The interview in the tunnel is as it was. An agent's demands still stand on the page before he can be answered.
+- Off: `[Views] PressConference`, `PlayerTalks`, `TeamMeetings`, `AgentWindow`. Way back: 8f81391. Tests: `PressRoomTests.cs`, `MeetingTests.cs`, `MatchDayPlanTests.cs`.
+
+## 28 Dec 2026: Home: a match and its pop-up in the same order (NOT YET SEEN IN GAME)
+
+The runner on 0.48.0: Last match read 2 - 1 with Arsenal at the left, its pop-up 1 - 2 with Newcastle at the left.
+
+- The home side stands first everywhere on Home, as FM writes a match: badges, colours, form and score of the last and the next match (Matchday and Front page), the row of fixtures, the calendar, the week and every tooltip (`HomePlan.Sides`, `DayRule.Score`). For a match away your club is at the right.
+- **A match that hasn't kicked off:** Home gives a score only with FM's `HasFinalResult`, so FM's 0 - 0 can't show there. Today's results in the Continue pop-up went by `HasResult`, which FM may give such a match too; they need the final result or a goal now (`DayRule.Began`).
+
+## 28 Dec 2026: Finances: the headings stand over their figures in every period (NOT YET SEEN IN GAME)
+
+From the 21:9 look at 0.48.2: except on Month, "Total" and "Share" stood left of their figures.
+
+- **Cause:** where there is no period before to compare with, the hidden heading "Change" kept its 56, and the rows gave that to the name.
+- Headings and rows take their columns from one place (`FinanceRule.Heads`, `Figures`), at 16:9 as well. No column moves from one period to the next.
+- Way back: this commit alone. Tests: `FinanceRuleTests.cs`.
+
+## 28 Dec 2026: 16:9: Finances: names and totals in the tables no longer on top of each other (NOT YET SEEN IN GAME)
+
+From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,514,816", "Change" cut at "Ch".
+
+- **Cause:** the table beside the ring is about 161 wide inside at 16:9 (368 at 21:9), and its three columns of figures took 194 of that at any width. The name had the rest, which was nothing, and was drawn over the total.
+- Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
+- Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
+## 28 Dec 2026: the side list whole or as a strip, in either shape (NOT YET SEEN IN GAME)
+
+Owner, 28 Dec 15:22: "Can the sidebar have an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9".
+
+- Preferences > Outlier > Display > Side list: Expanded or Collapsed. Until it is chosen everything is as before: whole at 21:9, a strip of icons at 16:9 (`[Display] SideList = auto`). Saved with Confirm like the rest of the tab, and changed as the window closes; FM needn't be started again.
+- **Collapsed at 21:9:** the strip of 16:9. The page is 2,226 wide for 2,061: 27 columns of FM's tiles for 25. Layouts that were pinned to 25 give the two to one tile each: the list of fixtures, the table of a competition's Stages, the injured players, and the terms in contract and transfer talks (`SPARE` in rework.py and negotiation.py). With the list whole they are as before.
+- **Expanded at 16:9:** beside the whole list a page is two columns of tiles short of what FM's pages need, and would be cut. So everything is drawn about nine tenths as large, the bar and matches too (`SideSize.cs`: the size FM's panels are laid out for, as FM's Interface Scaling does it; FM's own setting stays). Nothing is resized where FM's scaling already leaves the room. If FM doesn't take the size, the list stays a strip and the log says so.
+- Pages move to the strip only while the list is up: matches, team selection and full-screen pages take the whole width in either shape.
+- The strip's look is in navigation.uss for both shapes; `RailFold.Slim` says what the list is, `RailFold.On` still that the screen is 16:9.
+- Log: "railfold: the page list is", "sidesize:".
+
+## 28 Dec 2026: Staff: roles whole at 16:9, the last tile of Overview; a player's tabs at 16:9 (NOT YET SEEN IN GAME)
+
+- Staff > Overview, both shapes: "Staff Transfer Activity" is as wide as the tiles beside it. FM adds it where columns are left over, from one column up; at 21:9 beside the page list it had exactly one ("STAFF TR"). It now comes with four, and the others share what is left. At 16:9 there is no room for it and it stays away, as before.
+- Staff, a team's tab, 16:9: the roles in the box at the right whole ("Head of Youth Development"; "Coaches (General, Goalkeeping, Fitness)" on two lines). FM gives a third of that narrow list to a dot for each person, and the dots lay over the names. There the names have that room; "8/13" before them says the same. Overview keeps its dots.
+- The same tab's table: 25 more for the name ("Pascal De Maesschalck" was still a few letters short), from the nine figures.
+- A player's page, 16:9: "Comparison" could be missing from the top bar. FM's list of tabs makes only those in sight, and the first own player's page of a session kept seven of eight at the second step without FM's "More", the only sign the bar went by. It now counts the tabs too (`BarRoomRule.Lacks`): FM's list looks again, and if one is still absent the bar makes more room. The cause is worked out from the log and the kind of list FM uses, not proven; the log now says what it had ("tabs in the bar at step").
+## 28 Dec 2026: Staff offers: the hover card is the one every other page has (NOT YET SEEN IN GAME)
+
+On 0.48.2 the card on Staff > Staff Recruitment was still the older one: attributes of one kind only, no career, the attributes that count in the loud colour.
+
+- It is drawn as the card FM's own pages have since 0.48 (`builder/staffpopup.py`): coaching, mental, analysis and medical, and knowledge at once, tendencies, the facts with formation and style, up to seven preferred jobs, and the career. Directors have the short one. "No club", "None known" and "Not known" stand where FM's card has them.
+- Under the name is the job the person has, or the one that suits them when they have no contract, as on FM's card; the job they are offered is the row they stand in. The box "Your offer" is gone: job, wage and status are on the page.
+- The badge beside the name (free agent, wanted) isn't on it. The card on Responsibilities stays as it was.
+- FM's own card can't be put on our page: this one is drawn by the plugin (`StaffCardPlan.Whole`), read by `StaffCard`. Log: "staffcard: known after N ms: ... analysis and medical 3, career 4". Tests: `StaffDutiesTests.TheWholeCardFitsWhateverFmGives`; pictures: club-preview `staffcard-whole`.
 
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
@@ -41,6 +104,7 @@ Owner on 0.48.2, with Long Throws and Pace both under Conditions (2) and Attribu
 - Add Condition goes by the whole search: an attribute added there counts as added and has its tick.
 - Log: "editsearch: conditions: 2 of FM's 3 (...) stand under Attributes, which has 2, told by FM's numbers".
 - Off: `[Views] EditSearch = false` (the whole page as FM fills it). Way back: this commit alone. Files: `EditSearchOwn.cs`, `EditSearchRule.cs` (`Own`, `Counted`, `Passed`). Tests: `EditSearchRuleTests.cs`.
+
 ## 28 Dec 2026: The in-game editor: sections at the left, fields in two columns, nothing cut, the skin's attribute colours (NOT YET SEEN IN GAME)
 
 The owner on 0.48.2, with pictures: "Overhaul the in game editor menus to make them more intuitive to use. Colours are also off and there's some text cutting", then "Build it as drawn" (`screens/ingame-editor/v1`). FM draws the editor of players, staff, clubs, nations and competitions with one set of templates, so all of them change. `builder/ingameeditor.py`, `styles/ingameeditor.uss`; 21:9 and 16:9.
@@ -63,7 +127,7 @@ Two points of the playtest of 0.48.2 (`runs/2026-12-28-playtest`).
 - What is about the club's own money (`RecruitRule.Money`: budgets, wages left, what is left after a deal, the budget in Quality and Price) has FM's two places as well: £9.17M, not £9.2M. Values and wages in the lists keep one place, cut. `BudgetRule` writes every amount as FM does, so £110K and £22.5K more are £132K, as FM will say it.
 - Targets, Deal Assessment: Price said "Value not known" of a player whom the list beside it called "Not for Sale". It says FM's own word now, "Not for sale", and so does Transfer Offers.
 
-## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (SEEN IN GAME in 0.48.2)
 
 Found in the playtest of 0.48.2: with the ring on Season the table beside it was still on this month (£805,833 of gate receipts beside £330.52M); "Other" stood twice in the key of the expenditure ring (7% and 27%); the bank balance was £339M on Home and £338M in Finances, the transfer budget £152M and £151M.
 
@@ -72,7 +136,7 @@ Found in the playtest of 0.48.2: with the ring on Season the table beside it was
 - **Money:** FM cuts its short amounts and never rounds (45 of 45 in our logs), Outlier rounded. Every short amount of ours now goes through `MoneyRule.cs`: up to two places, none from 100K and 100M on, cut.
 - Off: `[Views] Finances = false` (the page as FM has it). Way back: this commit for Finances; ab429f34 and this one for the amounts. Tests: `FinanceRuleTests.cs`, `MoneyRuleTests.cs`.
 
-## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (SEEN IN GAME in 0.48.2)
 
 Found in the playtest of 0.48.2 on Manchester United's page: "Not for Sale156M" for In, "Not for Sale50.3M" for Out and "Not for S..." in place of all six fees.
 
@@ -1692,3 +1756,4 @@ A separate build for 16:9 screens (FM keeps 945 UI units of height, so the page 
 | Headings on the talks pages are whole again, and the staff table comes with its page (test run of 0.48.1, 28 Dec 2026). NOT YET SEEN IN GAME. **Offer page:** "Deal Assess..." was cut where "Good Deal, Over Budget" stands beside it. What stands beside the heading now makes room in steps: smaller, then without the five small bars, which say what the word says. By measure a contract over budget was cut too; a verdict on its own looks as before. **Coach's contract:** "Goalkee...", "Possessi..." and "Youngste..." were cut, as every measure had the same narrow share; each column is now at least as wide as its heading, and what is left is shared out. **The same table:** your staff's jobs all read "-". FM says a person's job only beside a team, and it was asked without one. So the people with the same job were never picked for the table, and it waited 4 s for those answers, which held the page's "all is in" until its 2.5 s ran out (log: "Outlier's parts never"). The jobs are now asked beside your team, as on Responsibilities, and nothing waits for what FM leaves unanswered | `TalksRule.cs` (`Heading`), `DealView.cs` (`Verdict`, `Table`), `Negotiation.cs` (`CrewDraw`, `AskCrew`, `CrewIn`) | `TalksRuleTests`, `tests/test_staff_jobs.py`; laid out with every word and the longest names and jobs (`tools/page-sim/talks/heads_check.py` in the project folder) |
 | The talks pages at 16:9, where FM's cards at the left are 312 wide (21:9: 557 for a transfer) and the offer 968 (the owner on 0.48.2 in 16:9, 28 Dec 2026: the ability and contract below the player's face, "The screen where you submit a transfer offer"; the same run's pictures). NOT YET SEEN IN GAME. **Transfer and loan offers, buying and selling:** the player's facts stood two to a line, made for the wider card, so stars lay over the next name and the value and the end of the contract had no room; they are one to a line there, as on the contract pages. The band over them is as high as what is in it, and a long club's country goes under it. **Recruitment Budgets:** only the amount with "over" or "left"; the words and the bar before it pushed it out of the card. **Wage Budget Impact:** FM's rows stay away when Outlier's figures are there, for whoever it is; both were drawn. A signing's transfer budget is FM's own card there. **Staff contracts:** the comparison table ran out of its box; jobs stand under the names, "Goalkeeping" and "Youngsters" are "Keepers" and "Youth". **Long names, clubs and facts** in these cards are written smaller, down to 11, in place of a cut. **At both shapes:** the contract's length is whole in its field ("2 years (Nov 2026 - Jun 2..."), and a loan's card has its Data Score and Average Rating, an empty line until now | `negotiation.py` (`_beside`), `skin/variants/16x9/styles/negotiation.add.uss` (new), `negotiation.uss`, `DealView.cs`, `Negotiation.cs` (`LoanFacts`, `Tighten`, `CrewDraw`), `TalksRule.cs`, `BudgetRule.cs`, `perf_budget.py` | every card and table laid out with FM's engine at the 16:9 sizes, usual and longest names (`tools/page-sim/talks/card169.py`, `crew169.py`, `np169.py` in the project folder); FM's bundles for 21:9 come out byte for byte as before; `TalksRuleTests`, `BudgetRuleTests`, `test_negotiation_layouts.py` |
 | Squad Planner: players on loan in their colours, and the position each player is picked in (the owner on 0.48.2, 28 Dec 2026: "Player's in/out on loan should have their name's highlighted blue/red respectively in the squad planner. Can it show the position selected?", and "It should show blue/red in both the position list, and the first XI list"). NOT YET SEEN IN GAME. **Names:** FM colours a player on loan here blue and one on loan elsewhere red wherever a page tells it whose squad it is; Squad and Tactics do, the planner didn't. It does now, in the position list, in First XI: Role Fit and Form and in Full Squad View, so the colours are Tactics' own and follow a change in Preferences. **Position:** First XI: Role Fit and Form begins with Pkd, the coloured box of Tactics' table, to look at only, and is listed in that order. The column keeps its width at any size of the table, so the longest names stay whole. **16:9:** the two columns of stars are 13 narrower each for it, and the second one's heading is "OOP Role", as on Tactics | `planner.py` (new), `taken.py` | `tests/test_planner_table.py`; the box laid out in FM's own styles beside the one on Tactics |
+| Offering one of your own players, the Loan Offer tab: Data Score and Average Rating are filled and a long name is whole (16:9 run of 0.48.2's third build, 28 Dec 2026). NOT YET SEEN IN GAME. FM has a second set of cards for a player who is offered on loan (`TransferOfferTool`, IsLoanOut); the transfer's stays beside it, hidden, and Outlier filled that one, as it is found first. The rows on show are looked for now, and the cards beside them are filled. At both shapes; a bid for another club's player has one set and is as before | `Negotiation.cs` (`Loan`, `LoanFacts`) | read from FM's template and its code for the sets (`MultiGridLayoutElementVisible.ShowWidget`), and the run's log; no test without FM |

@@ -27,5 +27,10 @@ internal sealed class BarRoomRule
         _since = -1f; _steps[page] = Step(page) + 1; return true;
     }
 
+    // FM's list of tabs makes only those that are in sight, and it doesn't always look again (or say "More") when the bar changes: the page has more tabs
+    // than the list shows, and the last one ends where another has no room. With more room than any tab takes, one that is absent is so for a reason of FM's
+    internal const float Tab = 150f;
+    internal static bool Lacks(int due, int shown, float last, float room) => shown > 0 && due > shown && last + Tab > room;
+
     internal void Forget() { _steps.Clear(); _page = ""; _since = -1f; }
 }
