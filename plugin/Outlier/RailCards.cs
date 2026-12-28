@@ -79,7 +79,7 @@ internal sealed class RailFacts
         FoundIn = r.FoundIn; FocusIn = r.HuntsIn; ScoutsIn = r.ScoutsIn; DealsIn = r.DealsIn; Window = r.Purse.Window;
         int Of(By by) => r.Found.Count(p => (p.By & by) != 0);
         Found = r.Found.Count; ByScouts = Of(By.Scouts); ByFocus = Of(By.Focus); ByShortlist = Of(By.Shortlist); ByData = Of(By.Data);
-        Focuses = r.Hunts.Count(h => !h.Done); Struggling = r.Hunts.Count(h => !h.Done && h.Struggling); Scouts = r.Scouts.Count; ToAnswer = r.Deals.Count(d => d.Answer);
+        Focuses = r.Hunts.Count(h => !h.Done); Struggling = r.Hunts.Count(h => !h.Done && h.Struggling); Scouts = r.Scouts.Count; ToAnswer = r.Deals.Count(RecruitRule.Waits);
         EndingNames.Clear();
         if (r.OwnIn && r.Today.Year > 0)
             EndingNames.AddRange(r.Own.Where(p => !p.LoanIn && p.Known && p.End.Year > 0 && ContractPlan.SeasonEnd(p.End.Year, p.End.Month) == ContractPlan.SeasonEnd(r.Today.Year, r.Today.Month)).Select(p => p.P.Name));

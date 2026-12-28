@@ -84,7 +84,7 @@
     display: none;
 }
 
-/* the next steps, where that is not enough: the tabs stand closer, a player's or club's name has a smaller panel, the tabs smaller letters */
+/* the next steps: tabs closer, a smaller panel for the name, smaller letters in the tabs */
 .olr-bar-close #MainNavigationBar .olr-nav-sub.olr-nav-sub {
     padding: 0 8px;
 }

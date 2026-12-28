@@ -123,7 +123,7 @@ public class StaffOffersTests
         var f = Hires.Facts(2, many: true); var acts = In(StaffOffersPlan.Build(f, null, 2061, 889)).Where(b => b.Act != null).Select(b => b.Act).ToList();
         var ends = acts.Where(a => a.Id == RecruitDraw.Do.WithdrawContract).ToList();
         Assert.Equal(f.Offers.Count(o => !o.Over) + 1, ends.Count);                          // one a row, and the chosen one's at the right; none for an offer that is over
-        Assert.All(ends, a => { Assert.True(a.Twice); Assert.NotNull(a.Pressed); Assert.NotEqual("", a.Key); });
+        Assert.All(ends, a => { Assert.True(a.Twice); Assert.NotNull(a.Pressed); Assert.NotEqual("", a.Offer); });
         Assert.All(acts.Where(a => a.Id == RecruitDraw.Do.ChangeContract), a => Assert.False(a.Twice));
         var cells = acts.Where(a => a.Cell != "").ToList(); Assert.Equal(6, cells.Count);
         Assert.All(cells, a => { Assert.NotNull(a.Unsure); Assert.NotNull(a.Pressed); });       // not to be pressed while its own page is read again, whatever the transfer offers do
@@ -150,4 +150,24 @@ public class StaffOffersTests
     [InlineData(200, "Goalkeeping Coach, \u00a34.25K")]
     public void A_wage_is_never_cut(float w, string says) => Assert.Equal(says, StaffOffersPlan.Pay("Goalkeeping Coach", "\u00a34.25K p/w", w));
     [Fact] public void A_job_is_cut_before_its_wage() { string s = StaffOffersPlan.Pay("Head of Youth Development", "\u00a34.25K p/w", 150); Assert.EndsWith("\u2026, \u00a34.25K", s); }
+
+    // FM says nothing of an answer until the next Continue
+    [Fact]
+    public void An_answer_is_said_at_once_and_counts()
+    {
+        var f = Hires.Facts(2); var gone = f.Offers.First(o => o.Key == f.Chosen); var job = f.Jobs.First(j => j.Offers.Contains(gone)); int over = job.Over;
+        gone.D.Reply = Reply.Ended; f.Leaving[0].Man.D.Reply = Reply.Accepted; f.Leaving[1].Man.D.Answer = true; f.Leaving[1].Man.D.Reply = Reply.Rejected;
+        Assert.Equal(over - 1, job.Over); Assert.False(f.Leaving[0].Man.Answer);
+        var all = In(StaffOffersPlan.Build(f, null, 2061, 889)).ToList(); string[] said = all.Select(b => b.Text ?? "").ToArray();
+        Assert.Equal(2, said.Count(s => s == "Withdrawn")); Assert.Contains("Accepted", said); Assert.Contains("Rejected", said);
+        Assert.DoesNotContain(all, b => b.Act is { } a && (a.Cell != "" || a.Offer == gone.D.Id));           // no button is left for one that was answered
+    }
+
+    [Fact]
+    public void An_answered_offer_keeps_its_place()
+    {
+        var f = Hires.Facts(many: true); var g = new Replies(); void Settle() { g.Settle(f.Offers.Select(o => o.D).ToList(), null, 10, true); StaffOffersRule.Order(f); }
+        Settle(); string rows = StaffOffersRule.Rows(f); var first = f.Jobs.First(j => j.Name == "Coaches").Offers[0];
+        g.Press(first.D, Reply.Ended, 10); Settle(); Assert.Equal(Reply.Ended, first.D.Reply); Assert.Equal(rows, StaffOffersRule.Rows(f));
+    }
 }

@@ -41,7 +41,7 @@ internal static class StaffOffers
         public void End() => A.End();
     }
 
-    private static readonly ClubStage Stage = new("olr-staff-offers", Part, Clicked) { Home = true };
+    private static readonly ClubStage Stage = new("olr-staff-offers", "staffoffers", Clicked) { Home = true };
     private static readonly StaffOffersPlan.Look Look = new() { Card = Card, Bare = m => StaffCard.Bare("o:" + m.Key), Unsure = () => Unsure, Pressed = Pressed };
     private static VisualElement _page, _on, _left;              // FM's: waiting for ours, under ours, left as it is
     private static Reading _next, _own;                          // under way; the one shown
@@ -55,6 +55,7 @@ internal static class StaffOffers
     private static bool Wanted => !_broken && !MatchMode.Live && Settings.On("StaffOffers") && !Settings.PartOff(Part);
     private static void Note(string s) { if (_notes++ < 40) Out.Line($"{Part}: {s}"); }
 
+    private static readonly Replies Given = new();               // what was answered, and the offers' places while the page is open
     // Each button stands beside the offer it was drawn for: not to be pressed while they are read again
     private static bool Unsure => _next != null || _own == null || _stale;
 
@@ -77,14 +78,14 @@ internal static class StaffOffers
     {
         Stage.Leave(); Stage.Home = true;
         _page = _on = null; _goneAt = -1f; _shown = _seen = false; _built = -1; _look = 0f;
-        _next?.End(); _own?.End(); _watch?.End(); _next = _own = null; _watch = null; _said = ""; _again.Clear(); _stale = false; _voids = 0;
+        _next?.End(); _own?.End(); _watch?.End(); _next = _own = null; _watch = null; _said = ""; _again.Clear(); _stale = false; _voids = 0; Given.Leave();
         StaffCard.Leave();
     }
 
     private static void ToFm(string why) { var p = _page ?? _on; Drop(); _left = p; Note(why); }
 
-    internal static void NewSave() { try { Drop(); } catch { } _left = null; _chosen = ""; _readAt = -100f; }
-    internal static void Stale() { if (_page != null || _on != null) { _stale = true; Want(Time.realtimeSinceStartup, false); } }
+    internal static void NewSave() { try { Drop(); } catch { } _left = null; _chosen = ""; _readAt = -100f; Given.Clear(); }
+    internal static void Stale() { Given.Leave(); if (_page != null || _on != null) { _stale = true; Want(Time.realtimeSinceStartup, false); } }
 
     internal static void Tick(float now)
     {
@@ -137,7 +138,7 @@ internal static class StaffOffers
                 Stage.W = w; Stage.H = h; Stage.K = k; _built = -1;
             }
         }
-        if (Stage.Away || !_seen) return;
+        if (Stage.Away || !_seen || FmButton.Going(now)) return;               // (an answer FM has in line goes with its button)
         if (_own == null)
         {
             float since = now - _at;
@@ -293,11 +294,14 @@ internal static class StaffOffers
             }
             else { var j = f.Jobs.FirstOrDefault(q => q.Has(m)) ?? StaffOffersRule.Group(m.Job, f.Depts); f.Leaving.Add((m, j)); how.Add($"{m.Job} may leave {j?.Name ?? "no group"}, state {m.D.Code}{(m.Over ? ", over" : "")}"); }
         }
+        // what was answered here, until FM says what came of it
+        var deals = f.Offers.Concat(f.Leaving.Select(l => l.Man)).Select(m => { if (m.D.Id == "") m.D.Id = m.Key; return m.D; }).ToList();
+        Given.Settle(deals, null, now, true);
         f.Wages = r.Left; f.After = StaffOffersRule.After(r.Left, r.Sum, f.Offers.Where(o => !o.Over).Select(o => o.Wage)); f.Read = true; f.Chosen = _chosen;
         StaffOffersRule.Order(f); _chosen = f.Chosen;
         string said = StaffOffersRule.Said(f); bool first = _own == null, same = said == _said;
         if (same && !first) { r.End(); return; }                            // the one shown stays, and its buttons with it
-        if (!first) RecruitOffers.Lock.Moved(now);
+        if (!first && StaffOffersRule.Rows(f) != StaffOffersRule.Rows(_own.F)) RecruitOffers.Lock.Moved(now);
         _own?.End(); _own = r; _said = said; _change++;
         Note($"{r.Offers.Count} offers in FM's lists{(_bareAsk ? " (asked bare)" : "")}, count {r.Count:0}, in {(now - r.From) * 1000:0} ms, {r.A.Count} asks; {string.Join("; ", how)}{(r.A.AllIn ? "" : "; not answered: " + r.A.Missing)}");
         if (first || _notes < 20) Note("places: " + string.Join("; ", f.Depts.Select(d => d.Name + " " + string.Join(", ", d.Jobs.Where(j => j.Type != "" || j.Known).Select(j => $"{j.Name} ({j.Type}) {j.Count}/{j.Limit} with {j.Now.Count} people")))));
@@ -315,11 +319,18 @@ internal static class StaffOffers
         }
     }
 
-    // An answer has gone to FM: what it makes of it is read a moment later, and once more for what takes longer
-    private static void Pressed(string what)
+    // An answer has gone to FM. True: the page says so from now on. What FM makes of it is read a moment later, and once more when it has had its time
+    private static bool Pressed(FmAct act, bool can, bool going)
     {
-        Note(what); float now = Time.realtimeSinceStartup;
-        Want(now + 0.3f, false); Want(now + 1.2f, false); Want(now + 3f, false);
+        float now = Time.realtimeSinceStartup;
+        Note($"{act.Text} pressed ({(act.Key == "" ? act.Offer : act.Key)}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")})");
+        Want(now + 0.3f, false); Want(now + Replies.Slow + 0.2f, false);
+        var d = can ? _own?.F.Offers.Concat(_own.F.Leaving.Select(l => l.Man)).FirstOrDefault(m => m.D.Id == act.Offer)?.D : null;
+        if (d == null) return false;
+        var r = act.Cell == "" ? Reply.Ended : RecruitDraw.ReplyBy(act.Cell, d);
+        if (r == Reply.None) return false;
+        Given.Press(d, r, now); d.Reply = r; _said = StaffOffersRule.Said(_own.F); _change++;
+        return true;
     }
 
     // ---- the page's own ------------------------------------------------------------------------------------------------------------------------------

@@ -12,8 +12,9 @@ internal sealed class StaffMan
     public string Key = "", Job = "", Wage = "", Until = "", Age = "", Standing = "";
     public Dealing D;                                              // the offer; null: one of the staff
     public object Tag;                                             // FM's person, for its buttons
-    public bool Over => D != null && StaffOffersRule.Over(D.Code); // nothing comes of it any more
-    public bool Answer => D is { Answer: true } && !Over;
+    public bool Over => D != null && (StaffOffersRule.Over(D.Code) || D.Reply is Reply.Rejected or Reply.Ended); // nothing comes of it any more
+    public bool Answer => D != null && RecruitRule.Waits(D) && !Over;
+    public string Given => D == null ? "" : RecruitRule.Word(D.Reply, D.In);      // what we answered: FM says nothing of it until the next Continue
 }
 
 // One of FM's groups of jobs that share their places ("Coaches": assistant managers, coaches, goalkeeping and fitness coaches)
@@ -100,11 +101,11 @@ internal static class StaffOffersRule
         return j;
     }
 
-    // Those that need an answer first, those nothing comes of last, else as FM has them
+    // Where they stood while the page is open (Replies); else those that need an answer first, those nothing comes of last
     internal static void Order(StaffOffersFacts f)
     {
-        foreach (var j in f.Jobs) { var l = j.Offers.OrderBy(o => o.Over).ThenByDescending(o => o.Answer).ToList(); j.Offers.Clear(); j.Offers.AddRange(l); }
-        var m = f.Leaving.OrderBy(l => l.Man.Over).ThenByDescending(l => l.Man.Answer).ToList(); f.Leaving.Clear(); f.Leaving.AddRange(m);
+        foreach (var j in f.Jobs) { var l = j.Offers.OrderBy(o => o.D.Place).ThenBy(o => o.Over).ThenByDescending(o => o.Answer).ToList(); j.Offers.Clear(); j.Offers.AddRange(l); }
+        var m = f.Leaving.OrderBy(l => l.Man.D.Place).ThenBy(l => l.Man.Over).ThenByDescending(l => l.Man.Answer).ToList(); f.Leaving.Clear(); f.Leaving.AddRange(m);
         if (!f.Offers.Any(o => o.Key == f.Chosen)) f.Chosen = First(f)?.Key ?? "";
     }
     // Who is shown at the right before anyone is chosen: one that needs an answer, else of a job with too many, else the first
@@ -120,6 +121,9 @@ internal static class StaffOffersRule
         return double.IsNaN(all) || all == 0 ? "" : RecruitRule.Money(have - all, sym ?? "");
     }
 
+    // Where each offer stands: another, and a press may be meant for the one that stood there
+    internal static string Rows(StaffOffersFacts f) => string.Join("|", f.Jobs.Select(j => j.Name + ":" + string.Join(",", j.Offers.Select(o => o.D.Id)))) + "|" + string.Join(",", f.Leaving.Select(l => l.Man.D.Id));
+
     // All that is drawn, as one text: read again and the same, nothing is drawn again
     internal static string Said(StaffOffersFacts f)
     {
@@ -127,7 +131,7 @@ internal static class StaffOffersRule
         void Man(StaffMan m)
         {
             A(m.Key); A(m.P.Name); A(m.Job); A(m.Wage); A(m.Until); A(m.Age); A(m.Club.Name); A(m.Standing);
-            if (m.D is { } d) { A(d.Id); A(d.Ref); A(d.Code); A(d.Status); A(d.Answer); A(d.Fee); A(d.CanAccept); A(d.CanStall); A(d.CanEnd); A(d.CanTalk); }
+            if (m.D is { } d) { A(d.Id); A(d.Ref); A(d.Code); A(d.Status); A(d.Answer); A(d.Fee); A(d.CanAccept); A(d.CanStall); A(d.CanEnd); A(d.CanTalk); A(d.Reply); }
         }
         A(f.Read); A(f.Wages); A(f.After); A(f.Cost);
         foreach (var d in f.Depts) foreach (var j in d.Jobs) { A(j.Name); A(j.Count); A(j.Places); foreach (var m in j.Offers) Man(m); s.Append('/'); foreach (var m in j.Now) Man(m); s.Append('\n'); }

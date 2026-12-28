@@ -19,7 +19,7 @@ internal static class StaffOffersPlan
     internal sealed class Look
     {
         public Func<StaffMan, Bx> Card; public Func<StaffMan, bool> Bare;      // the pop-up of one of the staff; that FM knows nothing of them
-        public Func<bool> Unsure; public Action<string> Pressed;               // for the answers (FmAct)
+        public Func<bool> Unsure; public Func<FmAct, bool, bool, bool> Pressed;               // for the answers (FmAct)
     }
 
     private static uint Ink(Tone t) => t switch { Tone.Many => Olr.Bad, Tone.Few => Olr.Amber, Tone.Enough => Olr.Good, _ => Soft };
@@ -111,7 +111,7 @@ internal static class StaffOffersPlan
     private static void Offer(Bx t, Look l, StaffJob j, StaffMan o, float x, float y, float w)
     {
         var r = t.Add(new Bx { X = x, Y = y, W = w, H = OfferH - 2, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6, Do = "staff:" + o.Key, Pick = "staff:" + o.Key, Lit = true });
-        const float bw = 74; bool done = o.Over; float tx = 54, tw = w - 2 - tx - 10 - (done ? 0 : bw * 2 + 6 + 8);
+        const float bw = 74; bool done = o.Over && o.Given == ""; float tx = 54, tw = w - 2 - tx - 10 - (done ? 0 : bw * 2 + 6 + 8);
         r.Add(new Bx { X = 8, Y = 5, W = 38, H = 38, Face = o.P }); Man(r, l, tx, 15, tw, o, 0, 14, true, White);
         string pay = Pay(o.Job == j.Name ? "" : o.Job, o.Wage, tw);
         string said = done || o.Answer ? o.D.Status : pay; if (said == "") said = pay;
@@ -131,9 +131,10 @@ internal static class StaffOffersPlan
 
     private static void Two(Bx p, Look l, StaffMan o, float x, float y, float w, float gap, float h, string change, string withdraw, bool main)
     {
-        if (o.Tag == null) return;
+        if (o.Given != "") { Given(p, x + w + gap, y, w, o.Given, h); return; }
+        if (o.Tag == null || o.Over) return;
         p.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = Do.ChangeContract, On = o.Tag, Text = change, Main = main } });
-        p.Add(new Bx { X = x + w + gap, Y = y, W = w, H = h, Act = new FmAct { Id = Do.WithdrawContract, On = o.Tag, Text = withdraw, Twice = true, Key = o.Key, Pressed = l.Pressed ?? (_ => { }) } });
+        p.Add(new Bx { X = x + w + gap, Y = y, W = w, H = h, Act = new FmAct { Id = Do.WithdrawContract, On = o.Tag, Text = withdraw, Twice = true, Offer = o.D.Id, After = RecruitRule.Word(Reply.Ended, true), Unsure = l.Unsure ?? (() => false), Pressed = l.Pressed ?? ((_, _, _) => false) } });
     }
 
     // ---- other clubs' offers for our staff ---------------------------------------------------------------------------------------------------------
@@ -152,13 +153,14 @@ internal static class StaffOffersPlan
             var (word, tone) = j == null || m.Over ? ("", Tone.None) : Says(j, 1);
             if (word != "") { float lw = Wide("If they leave: ", 13.5f) + 4; T(to, px + 720, mid - 9.5f, lw, "If they leave:", 13.5f, Soft); T(to, px + 720 + lw, mid - 9.5f, 82, word, 13.5f, Ink(tone), true); }
             T(to, px + 894, mid - 9.5f, end - 894, Fits(d.Status, end - 894, 13.5f, m.Answer), 13.5f, m.Answer ? Amber : m.Over ? Mute : Txt, m.Answer);
-            if (!m.Over)
+            if (!m.Over || m.Given != "")
             {
                 void Cell_(int i, string cell, string text, bool main = false)
                 {
                     if (d.Tag == null) return;
+                    if (d.Reply != Reply.None) { if (ReplyBy(cell, d) == d.Reply) Given(to, bx + i * 96, mid - 16, 90, m.Given, 32); return; }
                     bool? can = cell == Cell.Accept ? d.CanAccept : cell == Cell.End ? d.CanEnd : d.CanTalk;
-                    to.Add(new Bx { X = bx + i * 96, Y = mid - 16, W = 90, H = 32, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Can = can, Text = text, Main = main, Unsure = l.Unsure ?? (() => false), Pressed = l.Pressed ?? (_ => { }) } });
+                    to.Add(new Bx { X = bx + i * 96, Y = mid - 16, W = 90, H = 32, Act = new FmAct { Cell = cell, On = d.Tag, Key = $"{d.Id} {d.Ref}".Trim(), Offer = d.Id, After = RecruitRule.Word(ReplyBy(cell, d), d.In), Can = can, Text = text, Main = main, Unsure = l.Unsure ?? (() => false), Pressed = l.Pressed ?? ((_, _, _) => false) } });
                 }
                 Cell_(0, Cell.Accept, "Accept", true); Cell_(1, Cell.Open, "Negotiate"); Cell_(2, Cell.End, "Reject");
             }
@@ -208,7 +210,7 @@ internal static class StaffOffersPlan
             to.Add(new Bx { X = px, Y = at, W = rw, H = 1, Fill = Olr.Rule }); float mid = at + rh / 2, ex = px + rw;
             Man(to, l, px, mid, rw - 326, m, 0, 13.5f); T(to, ex - 316, mid - 9.5f, 145, Fits(m.Job, 145, 13), 13, Soft); T(to, ex - 170, mid - 9.5f, 80, m.Wage == "" ? "-" : m.Wage, 13, Txt, false, 1); T(to, ex - 80, mid - 9.5f, 80, m.Until == "" ? "-" : m.Until, 13, Txt, false, 1); at += rh;
         }
-        if (!o.Over) Two(t, l, o, Pad, foot, (iw - 8) / 2, 8, 34, "Change Contract Offer", "Withdraw Contract Offer", true);
+        Two(t, l, o, Pad, foot, (iw - 8) / 2, 8, 34, "Change Contract Offer", "Withdraw Contract Offer", true);
     }
 
     // ---- small things ----------------------------------------------------------------------------------------------------------------------------------
