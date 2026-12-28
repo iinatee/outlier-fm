@@ -12,7 +12,7 @@ of its own. I want the interface to stay quiet, with colour kept for the data th
 
 ## Download
 
-1. Download `Outlier.exe` from [Releases](https://github.com/iinatee/outlier-fm/releases/latest).
+1. **[Download Outlier](https://github.com/iinatee/outlier-fm/releases/latest/download/Outlier.exe)** (`Outlier.exe`, about 4 MB).
 2. Close FM, open `Outlier.exe` and press **Install**. Windows may warn about an unknown publisher, because I haven't signed
    the app: **More info**, then **Run anyway**.
 3. Start FM and choose **Outlier** in Preferences (the skin list is at the bottom). The first start can take a few minutes with
