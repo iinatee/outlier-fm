@@ -3,7 +3,8 @@
     <TargetFramework>net6.0</TargetFramework>
     <AssemblyName>Outlier</AssemblyName>
     <RootNamespace>Outlier</RootNamespace>
-    <LangVersion>latest</LangVersion>
+    <!-- fixed, so that a newer SDK (GitHub's runner has 10) reads the code as this one does: C# 14 takes array.Reverse() for another method -->
+    <LangVersion>12.0</LangVersion>
     <Nullable>disable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>

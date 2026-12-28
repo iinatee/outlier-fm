@@ -16,6 +16,9 @@ From `runs/2026-12-28-0471`. Only 16:9 changes: the ten bundles built for 21:9 a
 - Team News: the tooltip of a player who is out or doubtful has the whole reason again; the line's shortening had shortened it too.
 - Tactics: names 192 wide for 165. FM leaves the appearances out for it. Both pitches in a match: "Expand" whole.
 - Player page: "Trained in Country/..." in smaller letters, the league's name no longer runs into "Data score", "Defending" clear of the line over it. Last Match: a shot map area says "1 · 0.17", or the shots alone, where its line is wider than the area. Home: "Unread" whole.
+## 28 Dec 2026: No "Penalties, 0-0" without a shoot-out (NOT YET SEEN IN GAME)
+
+- FM gives a shoot-out of 0 and 0 for a match that had none, and Outlier wrote it down: in Events at full time and in the interview, and under the score in Breaking News. That is now no shoot-out (`BreakFacts.Pens`), in all three and on both screen shapes; the log of a 21:9 match on 0.24 has the same 0 and 0. A real one keeps its score.
 
 ## 28 Dec 2026: 16:9: what the run of 0.47.0 showed (NOT YET SEEN IN GAME)
 

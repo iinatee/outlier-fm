@@ -4,7 +4,8 @@
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>
-    <LangVersion>latest</LangVersion>
+    <!-- fixed, so that a newer SDK (GitHub's runner has 10) reads the code as this one does: C# 14 takes array.Reverse() for another method -->
+    <LangVersion>12.0</LangVersion>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
