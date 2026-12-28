@@ -3,7 +3,7 @@ namespace Outlier;
 // When a press conference or a talk is let onto the screen (MatchDayOpen.cs). No Unity or FM types: Outlier.Tests checks it
 internal static class OpeningRule
 {
-    public const float Rest = 0.15f;       // what is waited for its pictures and for FM's own movement once all is said
+    public const float Rest = 0.3f;        // what is waited for its pictures and for FM's own movement once all is said
     public const float Cap = 0.9f;         // and never longer than this in all, whatever is missing
     public const float FadeIn = 0.16f;
     public const float Stay = 0.3f;        // how long a window stays for the one FM opens in its place
