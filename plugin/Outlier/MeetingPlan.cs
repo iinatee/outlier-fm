@@ -119,7 +119,7 @@ internal static class MeetRule
 
 internal static partial class MatchGrid
 {
-    internal const float MeetW = 1080, MeetH = 780;
+    internal const float MeetW = 1080, MeetH = 810;
 
     internal static Bx Meeting(MeetFacts r, float w, float h, bool still = false)
     {
@@ -266,33 +266,42 @@ internal static partial class MatchGrid
 
     // ---- the window of an agent, or of a short talk ----------------------------------------------------------------------------------------------------------------------
 
+    // Framed as FM's other windows of ours are (TeamGapsPlan): a heading bar with the cross, the room and what is to be known of him in one box, under it what can be said and what he wants or
+    // feels in a panel each, and at the foot how to end it. The height stays through a talk: a window that grows with each answer would jump
+    internal const float ChatH = 748, FrameH = 46, FrameFoot = 56, FactsH = 58;
     internal static Bx MeetWindow(MeetFacts r, bool still = false)
     {
-        var f = r.Day; var m = r.Man; bool agent = r.Kind == MeetKind.Agent; var page = new Bx { W = MeetW, H = MeetH, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = 10, Kids = new() }; Panel(page, "ground", 0, 0, MeetW, MeetH).FillA = 1;
-        const float wall = 236; float w = MeetW - 2, h = MeetH - 2; bool abroad = agent && m.Club.Is; string who = string.Join("  \u00b7  ", (agent ? new[] { f.Paper, r.Sort, r.Bond } : new[] { m.Plays, double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv), m.Nation }).Where(s => s != ""));
-        var side = agent ? new DaySide() : f.Us; if (agent) { side.H.Team = m.Club; side.H.One = m.One; side.H.Two = m.Two; }
-        Wall(page, f, new Stage { Club = side.H.Team, Ink = Inked(side), You = r.Room.Boss, Beside = agent ? m.P : new(), H = wall, Cut = agent ? 176 : 206, Mine = 126, At = 20, Said = agent ? 250 : 290, Cross = 34, Under = who, Words = f.Question != "" ? f.Question : f.Done ? r.Sum != "" ? r.Sum : "The meeting has ended" : "", Yours = Yours(r), Before = Lines(r) }, 1, 1, w);
-        var x = page.Add(new Bx { Key = "close", X = w - 10 - 30, Y = 10, W = 30, H = 30, Fill = Olr.Bar, Edge = Olr.EdgeStrong, Round = 4, Do = "close", Lit = true, Hot = Olr.Rule }); x.Add(new Bx { W = 28, H = 28, Draw = p => { p.Path(new[] { 9f, 9f, 19f, 19f }, White, 1, 1.8f); p.Path(new[] { 19f, 9f, 9f, 19f }, White, 1, 1.8f); } });
-        // what is to be known of him in a column of its own, the demands of an agent's player always first and whole
-        const float rw = 392; float lw = w - rw, ih = h - wall, top = 1 + wall; page.Add(new Bx { Key = "aside", X = 1 + lw, Y = top, W = rw, H = ih, Fill = Olr.Tile, Round = 9 }); page.Add(new Bx { Key = "rule", X = lw, Y = top, W = 1, H = ih, Fill = Rule });
-        float foot = f.Acts ? ActH + 14 : 0, past = r.Past.Count < 2 ? 0 : f.Says.Count == 0 ? ih - 24 - foot : 150, room = ih - 24 - foot - past, px = 1 + lw + 4, pw = rw - 8, at = top + 6; Questioned(page, f, 1 + In, top + 12, lw - 2 * In, room, true); if (foot > 0) Action(page, f, 1 + lw - In, 1 + h - 12 - ActH);
-        if (past > 0) Told(page, "heard", 1 + In - 12, top + 12 + room + 4, lw - 2 * In + 24, past - 8, "Conversation so far", "Latest first", "", Lines(r));
-        var l = MeetRule.Brief(m, !agent, f.Settled); bool report = agent && m.Report != "" && !r.Wants.Any(q => q.Is); float rh = 31, brief = HeadH + 4 + l.Count * rh + (report ? 98 : 0) + 10, rest = ih - 12;
-        if (agent && !report) { float need = Asked(r, pw), dh = Math.Clamp(need, 90, Math.Max(90, rest - (rest - need > brief ? brief : 0))); if (rest - dh < brief) dh = rest; Demands(page, r, px, at, pw, dh); at += dh; rest -= dh; }
-        if (rest >= brief && (l.Count > 0 || m.P.Is))
+        var f = r.Day; var m = r.Man; bool agent = r.Kind == MeetKind.Agent; float tall = agent ? MeetH : ChatH; var page = new Bx { W = MeetW, H = tall, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = Olr.Panel, Kids = new() };
+        const float wall = 214, pad = 14, gap = 10; float w = MeetW - 2, h = tall - 2; bool abroad = agent && m.Club.Is; string who = string.Join("  \u00b7  ", (agent ? new[] { f.Paper, r.Sort, r.Bond } : new[] { m.Plays, double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv), m.Nation }).Where(s => s != ""));
+        var bar = page.Add(new Bx { Key = "ground", W = MeetW, H = tall, Fill = Olr.Well, Edge = Olr.EdgeStrong, Round = Olr.Panel }); Band(bar, w, FrameH); string name = agent ? "Agent talk" : "Player talk"; bar.Add(new Bx { X = pad + 2, Y = 9, W = HomePlan.Slim(name.ToUpperInvariant(), 18) + 4, H = 27, Text = name.ToUpperInvariant(), Size = 18, Ink = Title, Bold = true, Narrow = true });
+        var x = page.Add(new Bx { Key = "close", X = w - 8 - 30, Y = 9, W = 30, H = 30, Round = 4, Do = "close", Lit = true, Hot = Olr.Rule }); x.Add(new Bx { X = 1, Y = 1, W = 28, H = 28, Draw = p => { p.Path(new[] { 9f, 9f, 19f, 19f }, White, 1, 1.8f); p.Path(new[] { 19f, 9f, 9f, 19f }, White, 1, 1.8f); } });
+        // the room, and in one row under it what is to be known of him
+        float bw = w - 2 * pad, left = 1 + pad, top = 1 + FrameH + pad; var facts = MeetRule.Brief(m, !agent, f.Settled); float fh = facts.Count > 0 ? FactsH : 0;
+        page.Add(new Bx { Key = "stage", X = left, Y = top, W = bw, H = wall + fh + 2, Fill = Olr.Tile, Edge = Olr.Edge, Round = Olr.Panel }); var side = agent ? new DaySide() : f.Us; if (agent) { side.H.Team = m.Club; side.H.One = m.One; side.H.Two = m.Two; }
+        Wall(page, f, new Stage { Club = side.H.Team, Ink = Inked(side), You = r.Room.Boss, Beside = agent ? m.P : new(), H = wall, Cut = agent ? 166 : 190, Mine = 118, At = 18, Said = agent ? 270 : 290, Cross = 0, Under = who, Words = f.Question != "" ? f.Question : f.Done ? r.Sum != "" ? r.Sum : "The meeting has ended" : "", Yours = Yours(r), Before = Lines(r) }, left + 1, top + 1, bw - 2);
+        if (fh > 0)
         {
-            var t = Plain(page, "man", px, at, pw, brief, agent ? "Player" : "Player profile", agent ? string.Join(", ", new[] { m.Plays, double.IsNaN(m.Age) ? "" : m.Age.ToString("0", Inv) }.Where(s => s != "")) : null); Said(t, l, HeadH + 2, pw, l.Count * rh, rh);
-            if (report) { float ry = HeadH + 6 + l.Count * rh; Hr(t, 12, ry, pw - 24); T(t, 12, ry + 6, 200, "Scouting report", 12.5f, Grey); t.Add(new Bx { X = 12, Y = ry + 25, W = pw - 24, H = 62, Text = m.Report, Size = ReportPlan.Lines(m.Report, 13, pw - 24) > 3 ? 11 : 13, Wrap = true, Ink = Ink }); }
-            at += brief; rest -= brief;
+            var row = page.Add(new Bx { Key = "man", X = left + 1, Y = top + 1 + wall, W = bw - 2, H = fh }); float cw = (bw - 2) / facts.Count;
+            for (int i = 0; i < facts.Count; i++) { var (what, much, stars) = facts[i]; if (i > 0) row.Add(new Bx { X = i * cw, Y = 11, W = 1, H = fh - 22, Fill = Rule }); T(row, i * cw + 16, 8, cw - 24, what, 12.5f, Grey); if (stars is { Known: true } q) row.Add(new Bx { X = i * cw + 16, Y = 31, W = 80, H = 16, Stars = q }); else ReportPlan.Fit(row, i * cw + 16, 28, cw - 24, much, 15, White); }
         }
-        if (agent && report) { if (rest >= 60) Demands(page, r, px, at, pw, rest); } else if (!agent && rest > 90) Mind(Plain, page, r, px, at, pw, rest);
-        Calmly(page, still); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, MeetW, MeetH, default, (0, 0, lw + 2, MeetH))); return page;
+        // what can be said at the left, what he wants or feels at the right; what was said takes the place of the first when the talk is over
+        float foot = f.Acts ? FrameFoot : pad - 1, y = top + wall + fh + 2 + gap, ih = 1 + h - foot - y; const float rw = 384; float lw = bw - rw - gap, rx = left + lw + gap;
+        if (f.Says.Count == 0 && r.Past.Count > 1) { Panel(page, "past", left, y, lw, ih, "Conversation so far", "Latest first"); Told(page, "heard", left + 1, y + 3, lw - 2, ih - 6, "", "", "", Lines(r)); }
+        else { Panel(page, "say", left, y, lw, ih, "Your answers"); Questioned(page, f, left + 1 + pad, y + HeadH + 4, lw - 2 - 2 * pad, ih - HeadH - 10, true); }
+        if (agent)
+        {
+            bool report = m.Report != "" && !r.Wants.Any(q => q.Is); float dh = ih; if (report) { dh = ih - 120; var t = Panel(page, "report", rx, y + dh + gap, rw, 120 - gap, "Scouting report"); t.Add(new Bx { X = 12, Y = HeadH + 5, W = rw - 26, H = 66, Text = m.Report, Size = ReportPlan.Lines(m.Report, 13, rw - 26) > 3 ? 11 : 13, Wrap = true, Ink = Ink }); }
+            Demands(page, r, rx, y, rw, dh);
+        }
+        else Mind(Panel, page, r, rx, y, rw, ih);
+        if (f.Acts) Action(page, f, left + bw, 1 + h - FrameFoot + (FrameFoot - ActH) / 2);
+        Calmly(page, still); if (f.Open != "" && f.More.Count > 0) page.Add(Acts(f, MeetW, tall, default, (0, 0, MeetW - 1, tall + 1))); return page;
     }
     // The room all of the demands need
     private static float Asked(MeetFacts r, float w) => HeadH + 12 + r.Wants.Where(q => q.Is).Sum(q => ReportPlan.High(ReportPlan.Lines(q.Name, Body, w - 38), Body) + 14);
     private static void Demands(Bx page, MeetFacts r, float x, float y, float a, float b)
     {
-        var l = r.Wants.Where(q => q.Is).ToList(); var t = Plain(page, "wants", x, y, a, b, "Player demands", l.Count > 0 ? l.Count.ToString(Inv) : null); if (l.Count == 0) { if (r.Wanted || r.Day.Settled) Nothing(t, a, b, "No demands are currently available"); return; }
+        var l = r.Wants.Where(q => q.Is).ToList(); var t = Panel(page, "wants", x, y, a, b, "Player demands", l.Count > 0 ? l.Count.ToString(Inv) : null); if (l.Count == 0) { if (r.Wanted || r.Day.Settled) Nothing(t, a, b, "No demands are currently available"); return; }
         float w = a - 2, ih = b - 2 - HeadH - 6; float High(string s) => ReportPlan.High(ReportPlan.Lines(s, Body, w - 38), Body) + 12; float all = l.Sum(q => High(q.Name)), air = Math.Clamp((ih - all) / l.Count, 0, 8), at = 0; var into = t.Add(new Bx { Y = HeadH + 2, W = w, H = ih, Scrolls = all > ih, Sig = "wants" });
         foreach (var q in l) { float rh = High(q.Name) + air; if (at > 0) Hr(into, 12, at, w - 24); into.Add(new Bx { X = 12, Y = at, W = w - 26, H = rh, Text = q.Name, Size = Body, Wrap = true, Mid = true, Ink = White }); at += rh; }
     }
