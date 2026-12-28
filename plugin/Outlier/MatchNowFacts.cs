@@ -72,7 +72,14 @@ internal enum NowKind { Goal, Own, Pen, Missed, NoGoal, Yellow, Red, Hurt, Sub }
 internal sealed class NowEvent { public int Minute; public bool Home; public NowKind Kind; public string Who = "", Other = "", Second = "", Assist = ""; }
 
 internal sealed class NowRow { public Named Team = new(); public int Place, Move, Zone; public double Played = double.NaN, Won = double.NaN, Drawn = double.NaN, Lost = double.NaN, Diff = double.NaN, Points = double.NaN; public bool Ours; }
-internal sealed class NowScore { public Named Home = new(), Away = new(); public string Result = ""; }      // another ground's
+// another ground's. Final, Ahead: FM's HasFinalResult and IsFutureMatch
+internal sealed class NowScore
+{
+    public Named Home = new(), Away = new(); public string Result = "", Time = ""; public bool Final, Ahead;
+    public bool Waits => NowRule.ToCome(Final, Ahead);
+    // Its score, or when it begins: FM gives a match that is still to come a result too, 0 - 0
+    public string Shown => Waits ? Time != "" ? Time : "-" : Result.Replace(":", " - ").Replace("\u2013", "-") is var s && s.Contains(" - ") ? s : s.Replace("-", " - ");
+}
 
 // The live table between two of FM's own. FM works its table out afresh a good while after a goal (0.21.5: six minutes of the match, and not at all while it is
 // paused), whoever asks; till then the two clubs of this match are put where the score has them. What FM's table already has of the match is read off the
@@ -186,6 +193,8 @@ internal static class NowRule
         return o.ToString().Replace("\x01", "").Replace("\x02", "");
     }
 
+    // Whether a match has yet to begin, as FM's own row of the latest scores tells it (LatestScoreRow)
+    internal static bool ToCome(bool final, bool ahead) => ahead && !final;
     internal static string Plain(string s)
     {
         if (string.IsNullOrEmpty(s)) return "";

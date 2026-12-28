@@ -220,7 +220,7 @@ internal static partial class MatchGrid
         for (int i = 0; i < l.Count; i++)
         {
             var q = l[i]; var r = b.Add(new Bx { Y = i * rh, W = iw, H = rh }); if (i > 0) Hr(r, 12, 0, iw - 24); float mid = rh / 2, nw = half - sw - 22 - 14;
-            var hc = Club(r, 12, mid, nw, q.Home, 13, Ink, 1); hc.X -= 5; hc.W += 5; Crest(r, half - sw - 17, mid, 14, q.Home); T(r, half - sw, mid - 9.5f, 2 * sw, q.Result.Replace(":", " - ").Replace("\u2013", "-") is var s && s.Contains(" - ") ? s : s.Replace("-", " - "), 13, White, false, 0).Live = "s" + i; Crest(r, half + sw + 3, mid, 14, q.Away); Club(r, half + sw + 22, mid, nw, q.Away, 13).W += 5;
+            var hc = Club(r, 12, mid, nw, q.Home, 13, Ink, 1); hc.X -= 5; hc.W += 5; Crest(r, half - sw - 17, mid, 14, q.Home); T(r, half - sw, mid - 9.5f, 2 * sw, q.Shown, q.Waits && q.Time.Length > 5 ? 11 : 13, q.Waits ? Soft : White, false, 0).Live = "s" + i; Crest(r, half + sw + 3, mid, 14, q.Away); Club(r, half + sw + 22, mid, nw, q.Away, 13).W += 5;
         }
     }
 }
