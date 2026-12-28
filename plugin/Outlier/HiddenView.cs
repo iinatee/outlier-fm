@@ -40,6 +40,7 @@ internal static class HiddenView
     private static int[] _least, _most;
     private static float _since, _next, _askedAt;
     private static bool _open;                         // answers are still waited for
+    private static bool _picked;                       // a part was pressed: shown at the next tick, not from inside the button that goes with it
     private static int _drawnTheme, _drawnScale, _notes, _silent;
     private static string _drawnAs;
     private static bool _right, _wrong;                // what is read, this session
@@ -79,10 +80,11 @@ internal static class HiddenView
 
     public static void Tick(float now)
     {
-        if (_bar == null || now < _next && !_open) return;
+        if (_bar == null || now < _next && !_open && !_picked) return;
         try
         {
             if (_bar.panel == null) { Drop(); return; }
+            if (_picked) { _picked = false; if (_stood) { Bar(); Place(); } }
             if (now >= _next)
             {
                 var p = Fm.Context(_bar, "player", out _) ?? Fm.Context(_bar, "person", out _);
@@ -108,6 +110,7 @@ internal static class HiddenView
         if (!_wrong)
         {
             var (kind, no) = ClubAsk.Record(_player);
+            if (kind != 1) (kind, no) = ClubAsk.Record(Fm.Context(_bar, "person", out _));
             string why = "not a person";
             if (kind == 1) _read = PlayerMemory.Of(Look, GetModuleHandleW("game_plugin.dll").ToInt64(), no, out why);
             if (_read == null) Note("nothing read: " + why);
@@ -176,7 +179,7 @@ internal static class HiddenView
     private static void Pick(HiddenRule.Part p)
     {
         if (_bar == null || HiddenRule.On(Chosen, _wide) == p) return;
-        try { Chosen = p; Store?.Invoke(p); Bar(); Place(); } catch (Exception e) { Fault(e); }
+        try { Chosen = p; _picked = true; Store?.Invoke(p); } catch (Exception e) { Fault(e); }
     }
 
     private static void Draw() { _drawnTheme = Theme.Version; _drawnScale = Scale.Version; _drawnAs = Display.Numbers.Now; Bar(); List(); }
