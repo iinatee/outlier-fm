@@ -65,3 +65,9 @@ def test_every_colour_of_the_sheet_exists():
 
 def test_every_step_of_the_attribute_colours_reaches_the_edit_box():
     assert re.findall(r'\.olr-attr-(\d+) (?:\.bindableeditbox){3} ', RULES) == ['1', '5', '8', '10', '12', '14', '16', '20']
+
+
+def test_a_box_takes_off_what_unity_and_fm_draw_inside_it():
+    """seen by the runner in 0.49.0: "182" cut at its top (Unity gives the part one types in a line and 10 px), "Short" in a field as narrow as the word"""
+    body = SRC[SRC.index('def boxed('):SRC.index('def lined(')]
+    assert "['olr-es-row', 'ige-field']" in body and "!= 'ige-dropdown'" in body

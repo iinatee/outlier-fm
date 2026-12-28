@@ -387,7 +387,8 @@ internal static class TrainingRead
             if (sent || role == null) return; sent = true; var at = At(("rolemask", role));
             a.Ask(src, r + "Available", v => there = ClubAsk.Yes(v), true, at); a.Words(src, r + "ProgressionSummary", s => summary = s, false, at);
             foreach (var (name, up) in new[] { ("IncreasedAttributes", true), ("DecreasedAttributes", false) }) a.List(src, r + name, rows => { changes.RemoveAll(c => c.Up == up); foreach (var x in rows) changes.Add(Change(a, x, up)); }, true, at, 20);
-            void Line(string path) => a.List(src, r + path, rows => { if (rows.Count < 2 || line.Count > 0) return; for (int i = 0; i < rows.Count; i++) { int k = i; double x = double.NaN, y = double.NaN; line.Add(null); void Set() { if (!double.IsNaN(x) && !double.IsNaN(y)) line[k] = (x, y); } a.Num(rows[i], "GraphPointX", n => { x = n; Set(); }); a.Num(rows[i], "GraphPointY", n => { y = n; Set(); }); } }, true, at, 80);
+            // the last weeks are plain numbers, one after the other; the whole season's are records, one a month, and a month to come has none (read in FM's two charts of them)
+            void Line(string path) => a.List(src, r + path, rows => { if (rows.Count < 2 || line.Count > 0) return; foreach (var x in rows) { int k = line.Count; double y = ClubAsk.Number(x); line.Add(double.IsNaN(y) ? null : (k, y)); if (double.IsNaN(y)) CompStats.Get(a, x, "GraphPointY", v => { if (ClubAsk.Number(v) is var n && !double.IsNaN(n)) line[k] = (k, n); }, null, false); } }, true, at, 80);
             Line("AbilityGraphDataRecent"); if (line.Count == 0) Full = () => Line("AbilityGraphDataFull");
         }
         a.Ask(src, "PlayerTraining.TrainingPosition.TargetRole", v => From(Fm.Rewrap(v)));

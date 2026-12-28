@@ -234,4 +234,11 @@ public class TrainingTests
     {
         Assert.All(TrainingRule.Scores.Concat(TrainingRule.Areas().Select(a => TrainingRule.AreaNow(a.Key))), s => Assert.EndsWith("OverallEffectiveness", s)); Assert.Equal("TacticalUnderstanding.PassingStyle.OverallEffectiveness", TrainingRule.AreaNow("PassingStyle")); Assert.Equal(5, TrainingRule.Scores.Length);
     }
+
+    // "FM has no line for this player yet", though FM's own page had it: the last weeks are plain numbers, not points
+    [Fact]
+    public void A_players_line_is_read_from_plain_numbers_and_from_points()
+    {
+        string s = Source("TrainingRead.cs"); int i = s.IndexOf("void Line(string path)", StringComparison.Ordinal); string line = s.Substring(i, s.IndexOf('\n', i) - i); Assert.Contains("ClubAsk.Number(x)", line); Assert.Contains("GraphPointY", line);
+    }
 }

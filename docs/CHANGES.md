@@ -15,6 +15,9 @@ The mended 0.49.0 ran without a crash. These points were wrong on its new pages.
 - **Intensity**: "Normal Intensity" and FM's other names are whole in the rows. On Training Intensity a player's own setting stood there as words only, because the names of the choices never came. FM's own list is there then.
 - **Hidden attributes**: the switch never came on a player's Overview. It was looked for under an element that isn't drawn, and those are never walked. It is found by its neighbours now.
 - **A talk with a player**: the reasons are whole sentences (they were the player's name alone), and "End Chat" is a button of its own when it is the only way out, not a line inside "Additional Actions".
+- **Development**: "FM has no line for this player yet" stood at players who have one. The last weeks of it are plain numbers in FM, and were asked for as points.
+- **Edit Search**: the second attribute that was ticked stood under Conditions too. The rules were told apart by the names of the list as it was before.
+- **In-game editor**: Current and Potential Ability, the reputations and the percentages were cut at the top. The part of FM's edit box one types in has a line and 10 px of its own, which FM's class `ige-field` takes off. The lists (Hair Colour, Body Type) are as wide as their boxes.
 - For the next run the log says which tab FM lights after a press for Individual (it stayed on Overview), and what the rows of a player's own intensities are.
 
 ## 28 Dec 2026: Training: a month and a schedule group are given to FM as the rows of its lists (NOT YET SEEN IN GAME)
