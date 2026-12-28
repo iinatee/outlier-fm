@@ -57,7 +57,7 @@ internal static class TrainingPeople
         p.Add(new Bx { X = x, Y = mid - 14, W = w, H = 28, TipTitle = "Attribute changes", Tip = all.Select(c => (c.Name, (c.Up ? "Up" : "Down") + (double.IsNaN(c.Value) ? "" : $", now {c.Value:0}"))).ToList() });
     }
 
-    internal static void Who(Bx r, TrainMan m, float x, float w, float h, float face = 38) { Player(r, x, m.Status == "" ? h / 2 : h / 2 - 8, w, m.P, 0, 13.5f, true); if (m.Status != "") T(r, x + FaceIcon + 5, h / 2 + 3, w - FaceIcon - 6, m.Status, 12, Soft); }
+    internal static void Who(Bx r, TrainMan m, float x, float w, float h, float face = 38) { Player(r, x, m.Status == "" ? h / 2 : h / 2 - 8, w, m.P, 0, 13.5f, true); if (m.Status != "") T(r, x + FaceIcon + 5, h / 2 + 3, w - FaceIcon - 6, m.Status, SizeFor(m.Status, w - FaceIcon - 10) is var ss && ss > 12 ? 12 : ss, Soft); }
     private static void Faced(Bx r, TrainMan m, float w, float h) { r.Add(new Bx { X = 10, Y = h / 2 - 19, W = 38, H = 38, Face = m.P }); Who(r, m, 56, w - 56, h); }
 
     // What the rows of a list say, as one number: only then are they made again
@@ -96,7 +96,7 @@ internal static class TrainingPeople
         var t = page.Add(new Bx { Key = "people", X = Left, Y = Top, W = lw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, lw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Individual Training");
         float right = Filters(t, lw - 2 - 12, f, l); if (l.Said != "") T(t, 230, 9, right - 470, TrainingPlan.Fitted(l.Said, right - 474), 13, Olr.Amber); RecruitDraw.Button(t, right - 206, 5, 206, "Ask Assistant to assign all", "assign", h: 27);
         // name, position, rating, recent change, praise, focus, role, intensity
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 118, 58, 132, 76, 186, 196, 116); float hy = HeadH + 5;
+        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 138, 58, 132, 76, 190, 226, 116); float hy = HeadH + 5;
         foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Position", (string)null), (2, "Rating", "rating"), (3, "Recent Change", null), (4, "Praise", null), (5, "Individual Focus", null), (6, "IP Role", null), (7, "Intensity", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
         if (men.Count == 0) { T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute); }
         else Rows(t, "individual " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>
@@ -107,7 +107,7 @@ internal static class TrainingPeople
         if (on != null) Detail(page, f, l, on, w - Left - side, side, ph);
         if (Menu(f, l, w, h, Left + lw - 2 - 12) is { } menu) page.Add(menu); return page;
     }
-    private static float SizeFor(string s, float w) => Wide(s, 13) <= w ? 13 : Wide(s, 12) <= w ? 12 : 11;
+    private static float SizeFor(string s, float w) => Wide(s, 13) <= w ? 13 : Wide(s, 12) <= w ? 12 : Wide(s, 11) <= w ? 11 : 10;
 
     private static float Top_(Bx t, TrainMan m, float side, string sub, bool both)
     {
@@ -119,9 +119,9 @@ internal static class TrainingPeople
 
     private static void Detail(Bx page, TrainFacts f, TrainLook l, TrainMan m, float x, float side, float ph)
     {
-        var t = page.Add(new Bx { Key = "one", X = x, Y = Top, W = side, H = ph, Fill = Tile, Edge = Edge, Round = 8, Clip = true }); string age = double.IsNaN(m.Age) ? "" : $"{m.Age:0} years old, "; float y = Top_(t, m, side, m.Words != "" ? m.Words : age + m.Position, true) + 12;
-        float cw = (side - 2 - 32 - 36) / 4; int k = 0; foreach (var (name, drop, s) in new[] { ("Individual Focus", Drop.Focus, m.Focus), ("IP Role", Drop.Role, m.Role), ("OOP Role", Drop.Oop, m.Oop), ("Intensity", Drop.Intensity, m.Intensity) }) { float cx = 16 + k++ * (cw + 12); T(t, cx, y, cw, name, 12, Soft); Choose(t, cx, y + 20, cw, m, drop, s, f); }
-        y += 64; Hair(t, 16, y, side - 34); y += 10; T(t, 16, y, 90, "Training Rating", 12, Soft); Rating(t, 16, y + 30, m.Rating); float fx = 126;
+        var t = page.Add(new Bx { Key = "one", X = x, Y = Top, W = side, H = ph, Fill = Tile, Edge = Edge, Round = 8, Clip = true }); string age = double.IsNaN(m.Age) ? "" : $"{m.Age:0} years old, "; float y = Top_(t, m, side, m.Tells != "" ? m.Tells : age + m.Position, true) + 12;
+        float cw = (side - 2 - 32 - 16) / 2, dy = y; int k = 0; foreach (var (name, drop, s) in new[] { ("Individual Focus", Drop.Focus, m.Focus), ("IP Role", Drop.Role, m.Role), ("OOP Role", Drop.Oop, m.Oop), ("Intensity", Drop.Intensity, m.Intensity) }) { float cx = 16 + k % 2 * (cw + 16); y = dy + k++ / 2 * 58; T(t, cx, y, cw, name, 12, Soft); Choose(t, cx, y + 20, cw, m, drop, s, f); }
+        y += 64; Hair(t, 16, y, side - 34); y += 10; T(t, 16, y, 104, "Training Rating", 12, Soft); Rating(t, 16, y + 30, m.Rating); float fx = 134;
         foreach (var (name, s) in new[] { ("Current Ability", m.Now), ("Potential Ability", m.Then) }) { T(t, fx, y, 104, name, 12, Soft); if (s.Known) t.Add(new Bx { X = fx, Y = y + 22, W = 72, H = 16, Stars = s }); else T(t, fx, y + 19, 90, "-", 13, Mute); fx += 114; }
         if (m.Happiness != "") fx = Fact(t, fx, y, "Happiness", TrainingPlan.Fitted(m.Happiness, side - fx - 120, 13)); if (!double.IsNaN(m.Condition) && fx < side - 100) Fact(t, fx, y, "Condition", $"{m.Condition:0}%", Scale.Band((int)m.Condition));
         y += 50; Hair(t, 16, y, side - 34); y += 10; bool report = l.Tab == "report"; float tx = 16;
@@ -153,7 +153,7 @@ internal static class TrainingPeople
             foreach (var a in g.All)
             {
                 if (yy + rh > ph - 2) break; bool on = m.Trained.Contains(a.Name); if (on) { t.Add(new Bx { X = x - 4, Y = yy, W = cw + 6, H = rh - 1, Fill = Olr.Picked, Round = 2 }); t.Add(new Bx { X = x - 4, Y = yy, W = 3, H = rh - 1, Fill = Olr.Accent }); }
-                T(t, x + 5, yy + (rh - 19) / 2, cw - 50, a.Name, SizeFor(a.Name, cw - 52), Txt); if (a.Move != 0 && !double.IsNaN(a.Move)) Move(t, x + cw - 40, yy + rh / 2, a.Move > 0);
+                bool moved = a.Move != 0 && !double.IsNaN(a.Move); float nw = cw - (moved ? 48 : 34); T(t, x + 5, yy + (rh - 19) / 2, nw, a.Name, SizeFor(a.Name, nw - 6), Txt); if (moved) Move(t, x + cw - 40, yy + rh / 2, a.Move > 0);
                 T(t, x + cw - 28, yy + (rh - 19) / 2, 26, double.IsNaN(a.Value) ? "-" : a.Value.ToString("0", Inv), 13.5f, double.IsNaN(a.Value) ? Mute : Scale.Attr((float)a.Value), true, 1); yy += rh;
             }
             at[c] = yy;
@@ -186,7 +186,7 @@ internal static class TrainingPeople
             foreach (var (n, s, way) in new[] { (down, "declined", -1), (men.Count - up - down, "no change", 0), (up, "improved", 1) }) { string q = $"{n} {s}"; float qw = Wide(q, 13) + 4; T(t, right - qw, 9, qw, q, 13, Txt); right -= qw; if (way != 0) { Move(t, right - 13, 19, way > 0); right -= 13; } right -= 18; }
         }
         // name, age, position, stars, stars, line, changes, focus, whether it works
-        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 34, 112, 80, 80, 150, -0.95f, 140, 108); float hy = HeadH + 5;
+        var c = RecruitDraw.Columns(lw - 2 - 8 - 14, 14, -1, 34, 132, 80, 80, 150, -0.95f, 152, 108); float hy = HeadH + 5;
         foreach (var (i, s, sort) in new[] { (0, "Player", "name"), (1, "Age", "age"), (2, "Position", (string)null), (3, "Current", null), (4, "Potential", null), (5, "Ability", null), (6, "Attribute Changes", "change"), (7, "Individual Focus", null), (8, "Focus Attributes", null) }) Name(t, i == 0 ? 12 : c[i].X, hy, c[i].W, s, sort, l);
         if (men.Count == 0) T(t, 16, HeadH + HeadsH + 16, 500, f.MenIn ? "No players here" : "Reading your players\u2026", 14, Mute);
         else Rows(t, "development " + l.Filter + l.Sort, HeadH + HeadsH, lw - 2, ph - 2 - HeadH - HeadsH, RowH, men, (m, r) =>

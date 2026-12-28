@@ -63,7 +63,7 @@ internal sealed class TrainAdvice { public string Text = ""; public bool Good, K
 // A player as the pages about people say it. Fields that come from one of FM's own drop-downs keep only the words of what is chosen
 internal sealed class TrainMan
 {
-    public Named P = new(); public string Id = "", Status = "", Position = "", Words = "", Focus = "", Role = "", Oop = "", Intensity = "", Happiness = "", Injury = "";
+    public Named P = new(); public string Id = "", Status = "", Position = "", Words = "", Focus = "", Role = "", Oop = "", Intensity = "", Happiness = "", Injury = "", Tells = "";      // Words: how heavy the workload is; Tells: FM's line on who this is
     public double Age = double.NaN, Rating = double.NaN, Condition = double.NaN; public object Src, Training; public int LevelNo = -1; public bool Auto; public List<TrainLevel> Choices = new();      // Choices: the intensities FM offers for this player
     public DealRule.Stars Now, Then; public string Mentor = "";
     public List<TrainChange> Recent = new(), Changes = new(); public List<string> Trained = new();      // Trained: the attributes its individual focus works on
@@ -81,7 +81,7 @@ internal sealed class TrainGroup
 }
 
 internal sealed class TrainLevel { public int No = -1; public string Name = ""; public object Value; }
-internal sealed class TrainCondition { public int No = -1; public object Value; public int Level = -1; }
+internal sealed class TrainCondition { public int No = -1; public object Value; public int Level = -1; public List<TrainLevel> Choices = new(); }
 
 internal sealed class TrainCell { public bool On, Edit; public object Data; public DealRule.Stars Stars; }
 internal sealed class TrainCoach { public Named P = new(); public string Job = "", Workload = ""; public double Load = double.NaN; public TrainCell[] Cells = TrainingRule.Cells(); }

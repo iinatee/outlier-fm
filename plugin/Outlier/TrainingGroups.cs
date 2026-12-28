@@ -18,7 +18,7 @@ internal static class TrainingGroups
         var page = new Bx { W = w, H = h }; const float sh = 46; var t = page.Add(new Bx { Key = "bar", X = Left, Y = Top, W = w - 2 * Left, H = sh, Fill = Tile, Edge = Edge, Round = 8 }); int n = f.Groups.Count; string count = !f.GroupsIn ? "Reading the groups\u2026" : n == 1 ? "1 group" : $"{n} groups";
         T(t, 16, 12, Wide(count, 14, true) + 6, count, 14, White, true); float x = 16 + Wide(count, 14, true) + 26; if (l.Said != "") T(t, x, 12, 700, l.Said, 13, Olr.Amber);
         else { T(t, x, 12, 230, "Influence between two players", 13, Soft); x += 240; for (int k = 0; k < 4; k++) { string s = TrainingRule.Pull(k); t.Add(new Bx { X = x, Y = 20, W = 16, H = 4, Fill = TrainingRule.PullInk(k), Round = 2 }); T(t, x + 23, 12, Wide(s, 13) + 4, s, 13, Txt); x += Wide(s, 13) + 44; } }
-        float right = t.W - 2 - 12; RecruitDraw.Button(t, right - 150, 7, 150, "Create New Group", "group:new", true, h: 30); right -= 158; RecruitDraw.Button(t, right - 220, 7, 220, "Ask Assistant to assign groups", "groups", h: 30);
+        float right = t.W - 2 - 12; RecruitDraw.Button(t, right - 164, 7, 164, "Create New Group", "group:new", true, h: 30); right -= 172; Ask(t, right - 240, 7, 240, 30, "Ask Assistant to assign groups", TrainingPlan.Act.Groups, f.Team);
         if (n == 0) { if (f.GroupsIn) { var none = page.Add(new Bx { Key = "none", X = Left, Y = Top + sh + Gap, W = w - 2 * Left, H = 70, Fill = Tile, Edge = Edge, Round = 8 }); T(none, 20, 24, 700, "No mentoring groups yet", 14, Soft); } return page; }
         // two beside each other, three from five groups on; more rows than fit are scrolled
         int cols = n > 4 ? 3 : 2; float gw = (w - 2 * Left - (cols - 1) * Gap) / cols, room = h - Top - sh - Gap - Top; int rows = (n + cols - 1) / cols, fit = Math.Max(1, Math.Min(rows, (int)((room + Gap) / (270 + Gap)))); float gh = Math.Min(420, (float)Math.Floor((room - (fit - 1) * Gap) / fit));
@@ -64,6 +64,8 @@ internal static class TrainingGroups
         }
         return x + all + 2;
     }
+    // One of FM's actions on the team: its own button under ours, with FM's word on whether it can be pressed and FM's question, where it has one
+    private static void Ask(Bx t, float x, float y, float w, float h, string text, uint id, object team) { if (team == null) RecruitDraw.Button(t, x, y, w, text, "menu:stay", h: h); else t.Add(new Bx { X = x, Y = y, W = w, H = h, Act = new FmAct { Id = id, On = team, Text = text } }); }
     internal static float SegmentsW(IReadOnlyList<string> names, float size = 12.5f) => names.Sum(s => Wide(s, size, true) + 22) + 2;
 
     internal static int ConditionOf(double c) => double.IsNaN(c) ? -1 : c >= 95 ? 4 : c >= 85 ? 3 : c >= 75 ? 2 : c >= 65 ? 1 : 0;        // where FM changes its own mark of a condition
@@ -86,7 +88,7 @@ internal static class TrainingGroups
             var (s, when) = f.Fixtures[i]; float y = HeadH + i * 40; if (i > 0) Hair(t, 16, y, lw - 34); T(t, 16, y + 10.5f, 110, when, 13, Soft); t.Add(new Bx { X = 132, Y = y + 10, W = 20, H = 20, Badge = s.Opp }); T(t, 160, y + 10.5f, lw - 460, s.Venue == "" ? s.Opp.Name : $"{s.Opp.Name} ({s.Venue})", 13.5f, Txt); T(t, lw - 16 - 280, y + 10.5f, 278, s.Comp.Name, 13, Soft, false, 1);
         }
 
-        float px = Left + lw + Gap, pw = w - px - Left; t = page.Add(new Bx { Key = "people", X = px, Y = Top, W = pw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, pw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "By Player"); RecruitDraw.Button(t, pw - 14 - 180, 5, 180, "Reset all to Automatic", "automatic", h: 27);
+        float px = Left + lw + Gap, pw = w - px - Left; t = page.Add(new Bx { Key = "people", X = px, Y = Top, W = pw, H = ph, Fill = Tile, Edge = Edge, Round = 8 }); Band(t, pw - 2, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "By Player"); Ask(t, pw - 14 - 180, 5, 180, 27, "Reset all to Automatic", TrainingPlan.Act.Levels, f.Team);
         var men = f.Men; var names = men.Select(m => m.Choices).FirstOrDefault(c => c.Count > 0)?.Select(c => c.Name).ToList() ?? new(); float seg = names.Count > 0 ? SegmentsW(names, 12) : 420;
         // name, position, condition, injury risk, workload, the choice: what is least needed goes first where there is no room
         bool load = pw - 24 - seg > 230 + 110 + 80 + 96 + 90 + 5 * 12, risk = pw - 24 - seg > 230 + 110 + 80 + 96 + 4 * 12; var c_ = RecruitDraw.Columns(pw - 2 - 8 - 14, 12, -1, 106, 76, risk ? 96 : 1, load ? 88 : 1, seg); float hy = HeadH + 5;
@@ -107,7 +109,7 @@ internal static class TrainingGroups
     internal static Bx Coaches(TrainFacts f, TrainLook l, float w, float h)
     {
         var page = new Bx { W = w, H = h }; float iw = w - 2 * Left - 2; const float headH = 46, leadH = 62; int n = f.Coaches.Count; float room = h - 2 * Top - 2 - HeadH - headH - leadH, rh = n == 0 ? 60 : Math.Clamp((float)Math.Floor(room / n), 50, 66); bool more = n * rh > room;
-        var t = page.Add(new Bx { Key = "coaches", X = Left, Y = Top, W = iw + 2, H = Math.Min(h - 2 * Top, HeadH + headH + leadH + Math.Max(1, n) * rh + 4), Fill = Tile, Edge = Edge, Round = 8 }); Band(t, iw, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Coach Assignments"); RecruitDraw.Button(t, iw - 12 - 236, 5, 236, "Ask Assistant to assign coaches", "coaches", h: 27);
+        var t = page.Add(new Bx { Key = "coaches", X = Left, Y = Top, W = iw + 2, H = Math.Min(h - 2 * Top, HeadH + headH + leadH + Math.Max(1, n) * rh + 4), Fill = Tile, Edge = Edge, Round = 8 }); Band(t, iw, HeadH); RecruitDraw.Head2(t, 16, 7.5f, "Coach Assignments"); RecruitDraw.Button(t, iw - 12 - 254, 5, 254, "Ask Assistant to assign coaches", "coaches", h: 27);
         if (l.Said != "") T(t, 260, 9, 700, l.Said, 13, Olr.Amber);
         const float who = 300; int areas = TrainingRule.CoachAreas.Length; float cw = (float)Math.Floor((iw - who - 10) / areas); float X(int i) => who + i * cw; T(t, 14, HeadH + 14, 200, "Coach", 12, Mute);
         for (int i = 0; i < areas; i++) { string s = TrainingRule.CoachAreas[i].Name; int cut = s.StartsWith("Set ") ? -1 : s.IndexOf(' '); T(t, X(i), HeadH + (cut < 0 ? 13 : 5), cw - 6, cut < 0 ? s : s.Substring(0, cut), 13, Txt, true); if (cut > 0) T(t, X(i), HeadH + 23, cw - 6, s.Substring(cut + 1), 12, Soft); }

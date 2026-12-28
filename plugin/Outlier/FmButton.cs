@@ -103,7 +103,7 @@ internal sealed class FmButton
 
     // The names FM's pages have such a thing under
     private static readonly string[] Player = { "person", "player" };
-    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range or TrainingPlan.Act.Tactic ? new[] { "team" } : Player;
+    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range or TrainingPlan.Act.Tactic or TrainingPlan.Act.Groups or TrainingPlan.Act.Levels ? new[] { "team" } : Player;
 
     // Whether a press may reach FM's button
     private bool Passes(float now) => !_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) && (!_twice || _desk.Lock.Confirms(_who, now));

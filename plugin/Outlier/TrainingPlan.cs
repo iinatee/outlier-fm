@@ -85,9 +85,10 @@ internal static class TrainingPlan
         {
             T(t, 16, 48, 200, "Tactical Understanding", 14, White, true); T(t, 200, 48, 66, TrainingRule.Of10(c.Understanding), 14, White, true, 1);
             Blocks(t, 278, 51, first - 2 - 278 - 16, 14, c.Understanding, c.Then);
-            float x = 16; foreach (var (name, s) in new[] { ("Player Ability", c.Ability), ("Player Buy-In", c.BuyIn), ("Next Match Info", c.Match) })
+            var all = new[] { ("Player Ability", c.Ability), ("Player Buy-In", c.BuyIn), ("Next Match Info", c.Match) }; float used = all.Sum(q => Wide(q.Item1, 13) + 6 + Wide(TrainingRule.Of10(q.Item2), 13, true) + 4), x = 16, gap = Math.Max(4, (first - 2 - 32 - used) / 2);
+            foreach (var (name, s) in all)
             {
-                float nw = Wide(name, 13) + 6; T(t, x, 90, nw, name, 13, Soft); string v = TrainingRule.Of10(s); T(t, x + nw, 90, Wide(v, 13, true) + 4, v, 13, Txt, true); x += 150;
+                float nw = Wide(name, 13) + 6; T(t, x, 90, nw, name, 13, Soft); string v = TrainingRule.Of10(s); float vw = Wide(v, 13, true) + 4; T(t, x + nw, 90, vw, v, 13, Txt, true); x += nw + vw + gap;
             }
         }
         float rest = w - 2 * Left - first - 8, one = (float)Math.Floor(rest / 8); bool now = week?.Now ?? true;
@@ -95,7 +96,7 @@ internal static class TrainingPlan
         {
             var a = c.Areas[i]; float x = Left + first + 8 + i * one, bw = one - 8; if (i == c.Areas.Count - 1) bw = w - Left - x;
             var b = page.Add(new Bx { Key = "area" + i, X = x, Y = Top, W = bw, H = BandH, Fill = Tile, Edge = Edge, Round = 8 }); float iw = bw - 2 - 24;
-            T(b, 12, 12, iw + 6, a.Name, FitSize(a.Name, iw + 4, 14), White, true); Blocks(b, 12, 38, iw, 11, a.Now, a.Then);
+            T(b, 12, 12, iw + 10, a.Name, FitSize(a.Name, iw + 2, 14), White, true); Blocks(b, 12, 38, iw, 11, a.Now, a.Then);
             string s = TrainingRule.Of10(a.Now); T(b, 12, 58, iw * 0.45f, a.Now.Known ? "Now " + s : "-", 12.5f, Soft);
             if (a.Then.Known && TrainingRule.Blocks(a.Then.Hi) != TrainingRule.Blocks(a.Now.Hi)) { bool up = a.Then.Hi > a.Now.Hi; string p = TrainingRule.Of10(a.Then) + " projected"; T(b, 12 + iw * 0.36f, 58, iw * 0.64f, p, FitSize(p, iw * 0.64f, 12.5f), up ? Olr.GoodText : Olr.BadText, true, 1); }
             if (a.Type < 0 || week == null) continue;
@@ -105,7 +106,7 @@ internal static class TrainingPlan
     private static float FitSize(string s, float w, float size) { while (size > 11 && Wide(s, size, true) > w) size--; return size; }
     internal static string Fitted(string s, float w, float size = 13) { if (Wide(s, size) <= w) return s; while (s.Length > 3 && Wide(s + "\u2026", size) > w) s = s.Substring(0, s.Length - 1); return s.TrimEnd() + "\u2026"; }
 
-    internal static class Act { internal const uint Tactic = 0x20697242, Praise = 0x6B523244, Warn = 0x207A6662; }
+    internal static class Act { internal const uint Tactic = 0x20697242, Praise = 0x6B523244, Warn = 0x207A6662, Groups = 0x70315242, Levels = 0x796C6F31; }
 
     // ---- the calendar ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -196,7 +197,7 @@ internal static class TrainingPlan
         b.Add(new Bx { W = 3, H = h, Fill = ink, Round = 2 }); b.Add(new Bx { X = 9, Y = (h - 16) / 2, W = 16, H = 16, Style = TrainingRule.Icon(s.Type) });
         T(b, 31, (h - 19) / 2, w - 35, s.Name, Fits(s.Name, w - 37), quiet ? Soft : Txt);
     }
-    private static float Fits(string s, float w) => Wide(s, 13) <= w ? 13 : Wide(s, 12) <= w ? 12 : 11;
+    private static float Fits(string s, float w) => Wide(s, 13) <= w ? 13 : Wide(s, 12) <= w ? 12 : Wide(s, 11) <= w ? 11 : 10.5f;
 
     // ---- the week at the side --------------------------------------------------------------------------------------------------------------------------------------------------------
 
@@ -289,18 +290,19 @@ internal static class TrainingPlan
             float x = 6 + q * Col; if (k != null) { uint kc = TrainingRule.Colour(TrainingRule.KindOf(k.All.Find(z => TrainingRule.KindOf(z.Type) != TrainingRule.Kind.Rest)?.Type ?? k.All[0].Type)); b.Add(new Bx { X = x + 4, Y = 8 + qy + 8, W = 9, H = 9, Fill = kc, Round = 2 }); T(b, x + 18, 8 + qy + 3, Col - 24, k.Name, 12.5f, White, true); continue; }
             var kind = TrainingRule.KindOf(one.Type); uint ink = TrainingRule.Colour(kind); bool on = one.Type == slot.Type, quiet = kind is TrainingRule.Kind.Rest or TrainingRule.Kind.None;
             var r = b.Add(new Bx { X = x, Y = 8 + qy, W = Col - 6, H = ItemH - 2, Fill = quiet ? Olr.Lifted : Mix(Tile, ink, 0.42), Edge = on ? White : null, Round = 4, Do = $"set:{one.Type}", Lit = true, Hot = quiet ? Olr.Rule : Mix(Tile, ink, 0.75) }); float o = on ? -1 : 0;
-            r.Add(new Bx { X = o, Y = o, W = 3, H = ItemH - 2, Fill = ink, Round = 2 }); r.Add(new Bx { X = 9 + o, Y = 3.5f + o, W = 16, H = 16, Style = TrainingRule.Icon(one.Type) }); T(r, 31 + o, 2 + o, Col - 54, one.Name, Fits(one.Name, Col - 56), Txt);
+            r.Add(new Bx { X = o, Y = o, W = 3, H = ItemH - 2, Fill = ink, Round = 2 }); r.Add(new Bx { X = 9 + o, Y = 3.5f + o, W = 16, H = 16, Style = TrainingRule.Icon(one.Type) }); float tw = Col - (weak.Contains(one.Type) ? 60 : 42); T(r, 31 + o, 2 + o, tw, one.Name, Fits(one.Name, tw - 6), Txt);
             if (weak.Contains(one.Type)) r.Add(new Bx { X = Col - 20 + o, Y = 8 + o, W = 7, H = 7, Fill = Olr.Amber, Round = 3.5f });
         }
         if (weak.Count > 0) { b.Add(new Bx { X = 12, Y = mh - 19, W = 7, H = 7, Fill = Olr.Amber, Round = 3.5f }); T(b, 25, mh - 25, 300, "Weak area of your tactic", 12, Soft); }
         return page;
     }
 
+    internal static TrainPlans PlansOn(TrainFacts f, TrainLook l, TrainWeek week) => f.Plans.Find(q => q.Name == (l.Kinds != "" ? l.Kinds : week?.Category)) ?? f.Plans.FirstOrDefault();
     // The week's schedules: FM's groups at the left, the schedules of the one looked at beside them, with what each does
     private static Bx Plans(TrainFacts f, TrainLook l, List<TrainWeek> weeks, Geo g, float w, float h, string key)
     {
         int i = weeks.FindIndex(q => q.Key == key); if (i < 0) return null; var week = weeks[i]; var page = Cover(w, h); const float cw = 190, pw = 250, rh = 28; float fx = g.X + 1 + 10;
-        var groups = f.Plans; var on = groups.Find(q => q.Name == (l.Kinds != "" ? l.Kinds : week.Category)) ?? groups.FirstOrDefault(); int n = Math.Max(groups.Count, on?.All.Count ?? 1); float mh = Math.Min(h - 24, Math.Max(n, 3) * rh + 12 + 40), mw = cw + pw + 14;
+        var groups = f.Plans; var on = PlansOn(f, l, week); int n = Math.Max(groups.Count, on?.All.Count ?? 1); float mh = Math.Min(h - 24, Math.Max(n, 3) * rh + 12 + 40), mw = cw + pw + 14;
         float mx = g.X + WeekW + 2, my = Math.Clamp(g.RowY(i) + 4, 6, Math.Max(6, h - mh - 6)); page.Add(new Bx { X = fx - 1, Y = g.RowY(i) + 5, W = WeekW - 18, H = Math.Min(42, g.RowH - 60) + 2, Edge = White, Round = 5 }); var b = Sheet_(page, mx, my, mw, mh);
         if (groups.Count == 0) { T(b, 14, 12, 300, "Reading the schedules\u2026", 13, Mute); return page; }
         for (int k = 0; k < groups.Count; k++) { bool mine = groups[k] == on; var r = b.Add(new Bx { X = 5, Y = 6 + k * rh, W = cw - 6, H = rh - 2, Round = 4, Fill = mine ? Olr.Picked : null, Do = "kinds:" + groups[k].Name, Lit = !mine }); T(r, 9, 3.5f, cw - 24, Fitted(groups[k].Name, cw - 26), 13, mine ? White : Txt, mine); }
@@ -309,7 +311,7 @@ internal static class TrainingPlan
         for (int k = 0; on != null && k < on.All.Count; k++)
         {
             var p = on.All[k]; bool mine = p.Name == week.Name && on.Name == week.Category; var r = list.Add(new Bx { X = 0, Y = k * rh, W = pw - 6, H = rh - 2, Round = 4, Fill = mine ? Olr.Picked : null, Do = mine ? "menu:stay" : $"use:{key}:{k}", Lit = !mine, TipTitle = p.Name, Tip = Told(p) });
-            float nw = pw - 24 - (p.Recommended ? 96 : 0); T(r, 9, 3.5f, nw, Fitted(p.Name, nw), 13, mine ? White : Txt, mine); if (p.Recommended) T(r, pw - 6 - 104, 4, 96, "Recommended", 12, Olr.GoodText, false, 1);
+            float nw = pw - 24 - (p.Recommended ? 110 : 0); T(r, 9, 3.5f, nw, Fitted(p.Name, nw), 13, mine ? White : Txt, mine); if (p.Recommended) T(r, pw - 6 - 116, 4, 108, "Recommended", 12, Olr.GoodText, false, 1);
         }
         RecruitDraw.Button(b, 8, mh - 38, mw - 18, "Create Custom Schedule", "own", h: 29); return page;
     }

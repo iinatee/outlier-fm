@@ -85,7 +85,7 @@ internal static class Rail
         _recentAt = Time.realtimeSinceStartup + 0.35f;   // once the page is up
         _quickUntil = Time.realtimeSinceStartup + 0.6f;  // 0.19: the figures of the page's own tabs, as they come up
         Menus.Turned(); Mail.Turned();
-        RecruitPages.Moved();
+        RecruitPages.Moved(); TrainingPages.Moved();
         RailRead.Moved();
         _left = _over; Tip.Again();                       // it would lie over the page just opened
         Watch("the page began");
