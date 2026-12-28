@@ -287,7 +287,7 @@ internal static class Negotiation
         try { if (_place != null) { _place.Clear(); _place.style.height = new StyleLength(StyleKeyword.Null); } } catch { }
         _keys = _table = _deal = null; Squad_.Forget(); Array.Clear(Gate, 0, Gate.Length); _slow = 0;
         NotesOn.Clear(); Parts.Clear(); Awaited.Clear(); Spots.Clear(); Rows.Clear();
-        _place = _terms = _grid = null; _tall = _high = 0; _own = _one = false; _fit = 0; _placeAt = 0; _room = _roomWas = float.NaN;
+        _place = _terms = _grid = _staffCard = null; _tall = _high = 0; _own = _one = false; _fit = 0; _placeAt = 0; _room = _roomWas = float.NaN;
         _who = null; _ready = _logged = _answered = false; Stand.Clear(); _seen = null; _lit = 0; _looked = _shifts = _frames = 0; _last = null; Walk.Clear();
         _name = _status = _wage = _now = _end = _length = _rise = _before = _after = "";
         _fee = _value = _budget = _cost = _total = _club = _window = _job = _bonus = _agent = _average = _nextTime = "";
@@ -314,6 +314,7 @@ internal static class Negotiation
             if (place == null) { Gone(now); return; }
             if (_place == null || _place.Pointer != place.Pointer) Mount(place, now);
             Read(now);
+            if (_kind == Kind.Staff) FitStaffCard();
             _answered = WhoReady(now);
             float tall = _place.layout.height;
             if (!_own && tall > _tall) _tall = tall;
@@ -562,6 +563,26 @@ internal static class Negotiation
             Awaited.Add((Frees, _grid, () => _wages.Key + Ours, WageDraw));
             Awaited.Add((Spent, _grid, () => _spend.Key + _left, FeeDraw));
         }
+    }
+
+    // FM's staff card at the lower left of a staff member's contract makes the three departments and the responsibilities equally high,
+    // and the responsibilities need more: their heading lay over the line under it (test run of 0.48.0, 28 Dec 2026). Now they are as
+    // high as what is in them. The card's height stays, less a little between a department's two lines, for the lower rows of FM's page.
+    private static VisualElement _staffCard;
+    private static void FitStaffCard()
+    {
+        if (Spot(_grid, "AllStaffLarge") is not { } card || card.Pointer == _staffCard?.Pointer) return;
+        if (Spot(card, "ResponsibilitiesSection") is not { } last || last.hierarchy.parent is not { } list) return;
+        _staffCard = card;
+        static bool Line(VisualElement e) => e.name?.StartsWith("layout-divider", StringComparison.Ordinal) == true;
+        static void Whole(VisualElement e) { e.style.flexGrow = 0; e.style.flexShrink = 0; e.style.flexBasis = new StyleLength(StyleKeyword.Auto); }
+        for (int i = 0; i < list.hierarchy.childCount; i++)
+        {
+            var k = list.hierarchy[i];
+            if (!Line(k) && k.Pointer != last.Pointer && k.hierarchy.childCount > 1) k.hierarchy[0].style.marginBottom = 5;
+        }
+        Whole(last);
+        for (int i = 0; i < last.hierarchy.childCount; i++) if (!Line(last.hierarchy[i])) Whole(last.hierarchy[i]);
     }
 
     private static void Part_(VisualElement box, Func<string> key, Action<VisualElement> draw) { box.Clear(); Parts.Add(new Part { Box = box, Key = key, Draw = draw }); }
