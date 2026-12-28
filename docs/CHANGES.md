@@ -2,6 +2,12 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: A player's card in a match opens on the match (NOT YET SEEN IN GAME)
+
+- The owner asked that it doesn't begin with the comparison of his season. It did for the first 15 minutes, and for whoever came on for his first 15. It opens on this match from kick-off now (`MatchStage.OnSeason`), for everybody who plays or has played. Season is one press away and holds until another card is opened.
+- A substitute who hasn't played still shows his season, since he has nothing else. When he comes on with his card open, it turns to the match.
+- What is chosen on the match page is kept for the next match, so a squad table left on "Season" opened on it again. It goes back to "Key statistics" now (`GridState.Begins`); the other tables stay chosen.
+
 ## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (NOT YET SEEN IN GAME)
 
 The run at 18:42 went through every new screen without a crash. These were wrong.

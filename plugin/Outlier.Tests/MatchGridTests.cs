@@ -55,6 +55,14 @@ public class MatchGridTests
         Assert.Equal((left, top), MatchGrid.GhostAt(x, y, 300, 52, 1920, 1080));
 
     [Fact]
+    public void AnotherMatchBeginsOnTheMatchNotTheSeason()
+    {
+        int year = Array.FindIndex(MatchGrid.Sets, s => s.Name == MatchGrid.OfSeason); Assert.True(year > 0);
+        var g = new GridState { Open = "man:0:9", Large = true, Map = "passes" }; g.Set[0] = year; g.Set[1] = 2; g.Begins();
+        Assert.Equal(new[] { 0, 2 }, g.Set); Assert.Equal(("", false, "passes"), (g.Open, g.Large, g.Map));
+    }
+
+    [Fact]
     public void AMatchStillToComeShowsWhenItBegins()
     {
         NowScore Of(string result, bool final, bool ahead, string time = "17:30") => new() { Home = new Named { Name = "Villa" }, Away = new Named { Name = "Sunderland" }, Result = result, Final = final, Ahead = ahead, Time = time };

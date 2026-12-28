@@ -17,6 +17,8 @@ namespace Outlier;
 internal sealed class GridState
 {
     public readonly int[] Set = { 0, 0 };                                     // which figures each side's table shows (MatchGrid.Sets)
+    // Another match: what was opened is shut, and a table left on the season is on the match again (owner 28 Dec 2026); the other choices stay
+    internal void Begins() { Large = Stats = false; On = Full = 0; HideLeft = HideRight = true; Menu = Open = ""; Array.Clear(Pick); Array.Clear(Phase); for (int i = 0; i < Set.Length; i++) if (MatchGrid.Sets[Set[i]].Name == MatchGrid.OfSeason) Set[i] = 0; }
     public bool Large, Stats; public float On, Full; public string Menu = "", Open = "", Left = "shape", Right = "match", Map = "heat"; public bool HideLeft = true, HideRight = true, Out, Roles; public readonly string[] Wide = { "", "" }; public readonly int[] Pick = { 0, 0 }, Phase = { 0, 0 }; public readonly string[] Second = { "net", "net" };      // Large: the live match over the three beside and under it; On: how far it has grown there, 0 to 1; Stats, Full: the same of the match stats, over those and the live match; HideLeft, HideRight: the panels beside a highlight are shut until he opens one (owner 26 Dec 2026, of 0.36: "These tables shouldn't appear by default"); Open: whose match is open ("man:0:9"); Wide: which of a side's pitches is opened large ("net"), nothing: none; Pick: who is chosen on it, by his number, 0 the whole team; Phase: which heat map (MatchWide.Phases); Out: the instructions beside a highlight: those out of possession; Roles: your table on Tactics shows roles, condition and mood
 }
 
@@ -276,6 +278,7 @@ internal static partial class MatchGrid
     // What a table can show: a heading, the figure, what it is out of, how it is written ('t' a part of a hundred of the two)
     internal readonly record struct Line(string Name, int At, int Of, char How);
     internal const int Goals = -2, Assists = -3, Fit = -4, Year = -10;                 // Year: NowMan.Year begins there, one figure each further down
+    internal const string OfSeason = "Season";
     internal static readonly (string Name, Line[] Lines)[] Sets = {
         ("Key statistics", new Line[] { new("Km", NowRule.Km, -1, 'k'), new("Sprints", NowRule.Sprint, -1, 'n'), new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Key", NowRule.Key, -1, 'n'), new("OP key", NowRule.OpenKey, -1, 'n'), new("Gls", Goals, -1, 'n'), new("Ast", Assists, -1, 'n'), new("xG", NowRule.Xg, -1, 'g') }),
         ("Passing", new Line[] { new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Pass %", NowRule.Pass, NowRule.PassOf, 't'), new("Forward", NowRule.Forward, -1, 'n'), new("Long", NowRule.Long, NowRule.LongOf, 'n'), new("Crosses", NowRule.Cross, NowRule.CrossOf, 'n'), new("Key", NowRule.Key, -1, 'n'), new("xA", NowRule.Xa, -1, 'g'), new("Lost", NowRule.Lost, -1, 'n') }),
@@ -283,7 +286,7 @@ internal static partial class MatchGrid
         ("Defending", new Line[] { new("Tackles", NowRule.Tackle, NowRule.TackleOf, 'n'), new("Cut out", NowRule.Cut, -1, 'n'), new("Headers", NowRule.Air, NowRule.AirOf, 'n'), new("Cleared", NowRule.Clear, -1, 'n'), new("Blocks", NowRule.Block, -1, 'n'), new("Won", NowRule.Won, -1, 'n'), new("Presses", NowRule.Press, -1, 'n'), new("Fouls", NowRule.Foul, -1, 'n') }),
         ("Goalkeeping", new Line[] { new("Saves", NowRule.Saves, NowRule.Faced, 'n'), new("Passes", NowRule.Pass, NowRule.PassOf, 'n'), new("Long", NowRule.Long, NowRule.LongOf, 'n'), new("Cleared", NowRule.Clear, -1, 'n'), new("Won", NowRule.Won, -1, 'n'), new("Lost", NowRule.Lost, -1, 'n'), new("Km", NowRule.Km, -1, 'k') }),
         // what they had done this season before this match (owner 24 Dec 21:04: "Can I have a 'season' option here")
-        ("Season", new Line[] { new("Apps", Year, -1, 'm'), new("Gls", Year - 1, -1, 'n'), new("Ast", Year - 2, -1, 'n'), new("PoM", Year - 3, -1, 'n'), new("Avg", Year - 4, -1, 'a') }) };
+        (OfSeason, new Line[] { new("Apps", Year, -1, 'm'), new("Gls", Year - 1, -1, 'n'), new("Ast", Year - 2, -1, 'n'), new("PoM", Year - 3, -1, 'n'), new("Avg", Year - 4, -1, 'a') }) };
     // The figures only some of the tables show: asked of FM only while one does
     internal static bool Wants(GridState g, int k) => k < NowRule.Known || g.Set.Any(s => Sets[s].Lines.Any(l => l.At == k || l.Of == k));
 
