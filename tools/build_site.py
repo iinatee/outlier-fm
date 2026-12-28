@@ -15,7 +15,7 @@ DOWNLOAD = REPO + '/releases/latest/download/Outlier.exe'
 VERSION = '0.49.0'      # the newest public release: put the page on main only once that is out
 RELEASED = True        # True once a release with Outlier.exe is public: shows the download button
 WIDE_ONLY = False       # True while the download is for 21:9 alone
-TAKEN = {'21x9': ('3440 × 1440', '0.46.1 and 0.46.2'), '16x9': ('1920 × 1080', '0.47.0 to 0.47.2')}
+TAKEN = {'21x9': ('3440 × 1440', '0.46.1 and 0.46.2'), '16x9': ('1920 × 1080', '0.47.0 to 0.49.0')}
 
 TITLE = 'Outlier for Football Manager 27'
 ABOUT = 'My dark, data-first skin for Football Manager 27.'
