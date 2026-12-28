@@ -272,6 +272,7 @@ internal static class Rail
         if (_on && now < _quickUntil) { BarName.Look(_bar); if (RailFold.On) RailFold.Bar(PageName); }  // 0.33: a long name, as its page comes up
         if (_on && _recentAt >= 0f && now >= _recentAt) { _recentAt = -1f; Recent(); }
         BarTabs.Frame();
+        if (_on) TabLists.Named(Marks.Module, now);
         if (_on && RailFold.On) { var at = PointerDeviceState.GetPointerPosition(0, ContextType.Player); RailFold.Tick(now, new Vector2(at.x, at.y)); }
         if (_watchAt >= 0f) Watched(now);
         if (_on && Mains.Count > 0) { Mouse(); RailRead.Tick(now); }

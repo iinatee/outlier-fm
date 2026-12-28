@@ -160,7 +160,7 @@ internal static class PageStay
 
     private static bool Shuts(Panel __0, bool __1)
     {
-        if (__0 != null) PrefPage.Goes(__0.Pointer);
+        if (__0 != null) { PrefPage.Goes(__0.Pointer); TabLists.Shuts(__0); }
         if (_page == null || __0 == null || __0.Pointer != _at) return true;
         if (!__1) return !Keeps();
         Let();                                         // it is to go at once

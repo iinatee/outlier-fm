@@ -44,6 +44,9 @@ internal sealed class PrefReturnRule
     public static bool Left(Entry? now, uint beneath, uint page, uint prefs)
         => now is { } n && (n.Main ? beneath != 0 && n.Uid == beneath : n.Uid != 0 && (n.Uid == page || n.Uid == prefs));
 
+    // FM is about to go to Home because a setting was changed. Not when a page is open: the one over the main screen, or the main screen itself. (Home open below: FM does nothing by itself)
+    public static bool Stays(bool changed, string over, string main) => changed && main != "PortalScreen" && (over != "" || main != "");
+
     // Whether the layer Preferences opens in may be changed now: not while it is up or FM still takes it down
     public const float Down = 1f;
     public static bool MayLay(float lastSeen, float now) => now - lastSeen > Down;

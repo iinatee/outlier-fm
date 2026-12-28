@@ -2,6 +2,14 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: The page's name after a press conference, Confirm in Preferences, and new messages on Home (NOT YET SEEN IN GAME)
+
+Three faults of the first run of 0.48.0. Plugin only.
+
+- **After "Leave Press Conference" the bar and the list said Home, and the page was Messages.** FM names the page anew when a panel has closed, and looks for the highest one in that panel's own layer or below it (`PanelManager.PanelClosed`). Press conferences, player talks, team and board meetings are in `Menu`, below the pages that lie over a main screen, so it found Home under the message it had just opened. (In FM both are one tab, "Portal", and nobody sees it.) `TabLists.Named` holds the page that is open against the one FM named, and has FM name it again where they differ: at once after a window or talk has closed, after a second at any other time, twice at most for one page. Log: "tabs: FM named #PortalScreen while #PortalMessagesTool is open: named again".
+- **Confirm in Preferences over the Data Hub led to Home.** FM does that itself: whenever a setting was changed and Home isn't open somewhere below, it closes everything and opens Home (`ContinueManagerModule.OnPreferencesApplied`), since Preferences takes a page's place in FM. With Outlier the page is still there, or comes back, so it stays now (`PrefReturn.AppliedPrefix`, `PrefReturnRule.Stays`). Squad, Tactics and the other main screens stay too. Where nothing is open any more, FM goes to Home as before. One new hook, tried with `tools/hook-check`. Log: "prefreturn: a setting was changed and FM would open Home".
+- **After a night the message list on Home stood half-way down, six new messages out of sight.** FM keeps one place for the list on Home and the one on the Messages page together, for the whole session, so Home stood where the list had been scrolled to there. When more messages are unread than before, the list on Home goes to its newest one (`HomeMail`, `HomeMailRule`). Whoever has scrolled it on Home, or pressed in it, keeps their place until they leave Home or the game goes on. The Messages page is as it was. Log: "homemail:".
+
 ## 28 Dec 2026: Staff offers: what the run of 0.48.1 showed (NOT YET SEEN IN GAME)
 
 The page came up, also after 20 s away, and Change opened the contract.

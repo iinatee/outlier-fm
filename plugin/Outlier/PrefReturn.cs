@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FM.UI;
+using HarmonyLib;
 using Il2CppInterop.Runtime;
 using SI.Bindable;
 using SI.UI;
@@ -40,6 +41,24 @@ internal static class PrefReturn
 
     private static bool On => _faults < 3 && !MatchMode.Live && !League.BeforeCareer && !MatchLoadFade.Loading && !StartScreen.Up && Settings.On("PreferencesTab");
     private static void Note(string s) { if (_notes++ < 60) Out.Line("prefreturn: " + s); }
+
+    // After 0.48.0 (seen once: Confirm over the Data Hub ended on Home): FM's Continue button hears of every Confirm that changed a setting, and unless Home is open somewhere below it
+    // closes everything and opens Home (ContinueManagerModule.OnPreferencesApplied). FM does so because Preferences took the page's place. Here the page is still there, or comes back.
+    // Where nothing is open any more it is FM's way.
+    public static void Install(Harmony h) => h.Patch(AccessTools.Method(typeof(ContinueManagerModule), nameof(ContinueManagerModule.OnPreferencesApplied), new[] { typeof(PreferencesAppliedEvent) }), prefix: new HarmonyMethod(typeof(PrefReturn), nameof(AppliedPrefix)));
+
+    private static bool AppliedPrefix(PreferencesAppliedEvent __0)
+    {
+        try
+        {
+            if (!On || __0 == null) return true;
+            string over = Beneath.Page is { } p && p.name != Panel ? p.name : "", main = Beneath.Main()?.name ?? "";
+            if (!PrefReturnRule.Stays(__0.HasChanges, over, main)) return true;
+            Note($"a setting was changed and FM would open Home: #{(over != "" ? over : main)} stays");
+            return false;
+        }
+        catch (Exception x) { _faults++; Note("fault at Confirm: " + Settings.FirstLine(x.Message)); return true; }
+    }
 
     // FM's history has moved (Rail's hook)
     internal static void Turned(PanelHistoryManager history, int at)
