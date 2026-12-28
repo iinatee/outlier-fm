@@ -2,6 +2,7 @@
 
 **Using Outlier**
 
+- [Website](https://iinatee.github.io/outlier-fm/): pictures at 21:9 and 16:9, and the download
 - [The app](installer.md): what it changes in the game, updating and uninstalling
 - [Plugin](plugin.md): the data views and their settings
 - [Bug reports](bug-reports.md): how I handle a report
