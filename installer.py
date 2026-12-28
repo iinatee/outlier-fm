@@ -287,7 +287,7 @@ def install_layouts(game, bdir, st, aspect='21:9'):
     save_state(bdir, st)
     out = tempfile.mkdtemp(prefix='outlier-')
     try:
-        say('  Patching (this takes a minute)...')
+        say('  Patching. This can take up to ten minutes; leave the window open...')
         written = eng.run(orig, out, log=lambda m: say('    ' + m), aspect=aspect)
         if faults(orig, out, log=lambda m: say('    ' + m)): raise SystemExit('  FM could not run these layouts, so none were installed.')
         for b in targets:
