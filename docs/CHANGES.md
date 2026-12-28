@@ -10,7 +10,7 @@ Seen in the game in 16:9 at 20:20. The squad table in the next match isn't yet.
 - A substitute who hasn't played still shows his season, since he has nothing else. When he comes on with his card open, it turns to the match.
 - What is chosen on the match page is kept for the next match, so a squad table left on "Season" opened on it again. It goes back to "Key statistics" now (`GridState.Begins`); the other tables stay chosen.
 
-## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (the second NOT YET SEEN IN GAME)
+## 28 Dec 2026: what the runner found in 0.49.0 in 16:9 (seen in game, 28 Dec 2026)
 
 The run at 18:42 went through every new screen without a crash. These were wrong. Seen right at 20:06 to 20:55: all but the second.
 
@@ -51,7 +51,7 @@ Seen in the game in 21:9 at 18:17, all but Development, Edit Search and the lit 
 - **In-game editor**: Current and Potential Ability, the reputations and the percentages were cut at the top. The part of FM's edit box one types in has a line and 10 px of its own, which FM's class `ige-field` takes off. The lists (Hair Colour, Body Type) are as wide as their boxes.
 - For the next run the log says which tab FM lights after a press for Individual (it stayed on Overview), and what the rows of a player's own intensities are.
 
-## 28 Dec 2026: Training: a month and a schedule group are given to FM as the rows of its lists (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Training: a month and a schedule group are given to FM as the rows of its lists (seen in game, 28 Dec 2026)
 
 0.49.0 as first built closed FM in the test run at 16:40, about twelve seconds after a save had loaded. Training is read ahead while Home is open, and the asks for a month's weeks carried the month as a number. FM's own pages give the whole row of `MonthsDropdown` (a DisplayValuePair), and FM looks up the number in it without a check. With a bare number its data side stops: every ask after it stays unanswered, then "Application Error", and no log has a word of it.
 
@@ -60,7 +60,7 @@ Seen in the game in 21:9 at 18:17, all but Development, Edit Search and the lit 
 - `rolemask` and `conditionrange`: exactly what FM's own pages give (`TargetRole`; -1 for the list of settings and each setting's own `Condition` for its choices). A 0 stood there. In FM's code these two aren't read as a row.
 - `test_contexts.py` fails where one of the names for a row is given a number. Every other name set beside an ask was checked against FM's code for this.
 
-## 28 Dec 2026: Training: all six pages, one press for a session, what training does to the tactic and to the players (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Training: all six pages, one press for a session, what training does to the tactic and to the players (seen in game, 28 Dec 2026)
 
 The owner on 0.48.2: "Training could use an overhaul, too. Should be much more intuitive to use and fluid"; on the first drawing: "I'm concerned the amount of mouse movement would feel laborious", "Individual training needs to keep an easy way of praising/criticising the player's training", "The rewarding part comes from seeing training's effect on both the player progression and tactical effectiveness", "Tactical effectiveness should be more present", "a proper development section would be nice if not already available"; then "Build all as redrawn" (`screens/training/v2`; Mentoring, Intensity and Coach Assignments as in v1). 21:9 and 16:9 (the same pages, drawn smaller).
 
@@ -80,7 +80,7 @@ The owner on 0.48.2: "Training could use an overhaul, too. Should be much more i
 
 In the run of 0.48.1 "Media relationship" ran into "Outspoken" on Heinze's page, under Person. The words before a fact have 110 units and these need 122. They now read "Media handling" (about 95), as on the other staff cards and in FM. The values keep all their room, so none takes another line; the page's heights and every other word are as before, in both shapes. A test holds every word of these lists to its room (`ManagerPlan.LabelW`).
 
-## 28 Dec 2026: Press conferences, meetings, talks and an agent's window: in the room, and on the screen in one movement (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Press conferences, meetings, talks and an agent's window: in the room, and on the screen in one movement (seen in game, 28 Dec 2026)
 
 The owner on 0.48.2, 14:33: "Press conferences and player interactions need to have more life to them."; 14:34: "The fm window also stutters in, it should be a smooth transition."; 14:43, of two drawings, "A: In the room", and "Short interactions/interviews can stay pop ups. Meetings and press conferences can take up the full screen."
 
@@ -92,7 +92,7 @@ The owner on 0.48.2, 14:33: "Press conferences and player interactions need to h
 - The interview in the tunnel is as it was. An agent's demands still stand on the page before he can be answered.
 - Off: `[Views] PressConference`, `PlayerTalks`, `TeamMeetings`, `AgentWindow`. Way back: 8f81391. Tests: `PressRoomTests.cs`, `MeetingTests.cs`, `MatchDayPlanTests.cs`.
 
-## 28 Dec 2026: Home: a match and its pop-up in the same order (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Home: a match and its pop-up in the same order (seen in game, 28 Dec 2026)
 
 The runner on 0.48.0: Last match read 2 - 1 with Arsenal at the left, its pop-up 1 - 2 with Newcastle at the left.
 
@@ -115,7 +115,7 @@ From the third build of 0.48.2, in all four periods: "Gate Receipts" under "£7,
 - Where FM's longest name doesn't fit beside the figures, a row has two lines: the name over the whole width, and under it the amount in short, the share and the change. The columns go by the width the table really has (`FinanceRule.Lay`), also when that changes while the page is open. 21:9 is as it was.
 - Way back: this commit alone. Tests: `FinanceRuleTests.cs` lays out every item FM lists at 161, at 368 and at every width from 155 to 700.
 
-## 28 Dec 2026: the side list whole or as a strip, in either shape (NOT YET SEEN IN GAME)
+## 28 Dec 2026: the side list whole or as a strip, in either shape (seen in game, 28 Dec 2026)
 
 Owner, 28 Dec 15:22: "Can the sidebar have an outlier preference as to whether it stays expanded, or is collapsed. This would be for both 16:9 and 21:9".
 
@@ -142,7 +142,7 @@ On 0.48.2 the card on Staff > Staff Recruitment was still the older one: attribu
 - The badge beside the name (free agent, wanted) isn't on it. The card on Responsibilities stays as it was.
 - FM's own card can't be put on our page: this one is drawn by the plugin (`StaffCardPlan.Whole`), read by `StaffCard`. Log: "staffcard: known after N ms: ... analysis and medical 3, career 4". Tests: `StaffDutiesTests.TheWholeCardFitsWhateverFmGives`; pictures: club-preview `staffcard-whole`.
 
-## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (seen in game, 28 Dec 2026)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
 
@@ -152,7 +152,7 @@ On 0.48.2, two pictures: under "The offer" the names of instalments and clauses 
 - The fee is "£5M", with "Up to £22.5M in all" under it, for FM's "£5M (£22.5M)". The wage that FM has under the fee is one of the terms, "Wage on offer", and the player's own is "Current wage" then. "No add-ons" is said only of an offer that has none.
 - The list: Fee is 16 wider for "£4.3M (£21.8M)".
 
-## 28 Dec 2026: Edit Search: an attribute stands once, under Attributes (NOT YET SEEN IN GAME)
+## 28 Dec 2026: Edit Search: an attribute stands once, under Attributes (seen in game, 28 Dec 2026)
 
 Owner on 0.48.2, with Long Throws and Pace both under Conditions (2) and Attributes (2): "Attributes shouldn't duplicate under conditions when filtering".
 
@@ -166,7 +166,7 @@ Owner on 0.48.2, with Long Throws and Pace both under Conditions (2) and Attribu
 - Log: "editsearch: conditions: 2 of FM's 3 (...) stand under Attributes, which has 2, told by FM's numbers".
 - Off: `[Views] EditSearch = false` (the whole page as FM fills it). Way back: this commit alone. Files: `EditSearchOwn.cs`, `EditSearchRule.cs` (`Own`, `Counted`, `Passed`). Tests: `EditSearchRuleTests.cs`.
 
-## 28 Dec 2026: The in-game editor: sections at the left, fields in two columns, nothing cut, the skin's attribute colours (NOT YET SEEN IN GAME)
+## 28 Dec 2026: The in-game editor: sections at the left, fields in two columns, nothing cut, the skin's attribute colours (seen in game on players, 28 Dec 2026; not yet on a club)
 
 The owner on 0.48.2, with pictures: "Overhaul the in game editor menus to make them more intuitive to use. Colours are also off and there's some text cutting", then "Build it as drawn" (`screens/ingame-editor/v1`). FM draws the editor of players, staff, clubs, nations and competitions with one set of templates, so all of them change. `builder/ingameeditor.py`, `styles/ingameeditor.uss`; 21:9 and 16:9.
 
