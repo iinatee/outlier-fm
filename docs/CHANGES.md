@@ -2,6 +2,21 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Training: all six pages, one press for a session, what training does to the tactic and to the players (NOT YET SEEN IN GAME)
+
+The owner on 0.48.2: "Training could use an overhaul, too. Should be much more intuitive to use and fluid"; on the first drawing: "I'm concerned the amount of mouse movement would feel laborious", "Individual training needs to keep an easy way of praising/criticising the player's training", "The rewarding part comes from seeing training's effect on both the player progression and tactical effectiveness", "Tactical effectiveness should be more present", "a proper development section would be nice if not already available"; then "Build all as redrawn" (`screens/training/v2`; Mentoring, Intensity and Coach Assignments as in v1). 21:9 and 16:9 (the same pages, drawn smaller).
+
+- **Overview:** Tactical Effectiveness is across the top the whole time: the eight areas with FM's score now, FM's projection for the week looked at, and how many sessions that week work on each. "No session this week" is said in amber.
+- **Setting a session:** a press on a slot opens the list beside it, one press on a session sets it. A session or a whole day can be dragged on another. A week's schedule is chosen at the week's own row, with copy and paste beside it. Undo takes the last change back. FM's editor keeps a week's changes until its Confirm; ours sends the change and the confirmation at once.
+- Matches, travel, days gone by and what FM locks can't be changed, and are left out of a copied day.
+- **Individual Training:** praise and criticise in every row, focus, role and intensity in the row too. The player chosen is at the right, attributes the focus trains are marked. The buttons and drop-downs are FM's own under ours, so choices and answers are FM's.
+- **Development** (a new tab): everyone's ability over time, attribute changes and individual focus side by side, FM's progress report one press away. "Improving", "No change yet", "Declining" under Focus Attributes are OUR reading of FM's changes; the tooltip of the column's name says so. FM has the page behind a message only; the tab is made of its entry for Mentoring (`navigation.py`, `made`).
+- **Mentoring, Intensity, Coach Assignments:** groups and how strongly each influences the others, intensity by condition with everyone it applies to, one grid of coaches and areas.
+- Every page is read ahead in quiet moments. "Reading" stands where FM hasn't answered, never "none".
+- If FM doesn't take a change twice in a row, the next press opens FM's own page. Nothing is sent during a match.
+- Preferences: Training is in the list of screens; Team meetings moved from Team to Match and meetings, for room; a group's explanation ends with "and 2 more" where it is too long for its line (`PrefPlan.Screens_`).
+- Log: "training: ... read in ... ms, n asks, unanswered: ...", and one line for each change sent and whether FM had it after.
+- Off: `[Views] Training = false` (FM's six pages; the Development tab then opens FM's report). Way back: this commit and the two before it ("Training pages: ..."). Files: `Training*.cs`, `navigation.py`. Tests: `TrainingTests.cs`, `test_navigation.py`.
 ## 28 Dec 2026: A staff member's own page: "Media handling" clear of its value (NOT YET SEEN IN GAME)
 
 In the run of 0.48.1 "Media relationship" ran into "Outspoken" on Heinze's page, under Person. The words before a fact have 110 units and these need 122. They now read "Media handling" (about 95), as on the other staff cards and in FM. The values keep all their room, so none takes another line; the page's heights and every other word are as before, in both shapes. A test holds every word of these lists to its room (`ManagerPlan.LabelW`).

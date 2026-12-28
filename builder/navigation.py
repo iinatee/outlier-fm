@@ -44,6 +44,25 @@ def alone(where, name):
     return ('alone', where, name)
 
 
+def made(where, like, name, label, guid, uid):
+    """a page of FM's that none of its lists has: FM's entry for a page beside it that is asked for in the same way (by the team),
+    with this page in it"""
+    return ('made', where, like, name, label, guid, uid)
+
+
+def made_of(e, name, label, guid, uid):
+    e = copy.deepcopy(e); e['name'] = e['debug_name'] = name; e['ChildList'] = []; v = e['PropertyValue']
+    v['m_displayValue'] = {'GameID': label}; v['m_panelUID'] = uid; v['m_isPossiblePrimaryOverride'] = 0
+    v['m_panelIDRef']['m_AssetGUID'] = v['m_openEvent']['m_panelReference']['asset']['m_AssetGUID'] = guid
+    return e
+
+
+# FM's report on how the squad has come on (its panel TrainingDevelopmentReport), which FM opens from a message only. Outlier's
+# Development stands in its place (plugin/Outlier/TrainingPages.cs; the owner, 28 Dec 2026 14:56: "a proper development section
+# would be nice if not already available")
+DEVELOPMENT = 5559, 'cf6b6b4a01459c24d8754eb422d9b676', 1969567609
+
+
 def hidden(*pages):
     """pages that get no tab: the main page has a tile that opens each (owner, 23 Dec 13:14: "Take off all of them", for the tabs
     that only repeat the page). They stay in the map, where FM looks an open page up to light its row in the list"""
@@ -85,7 +104,7 @@ TEAM = (
      menu(MORE, (S, 'First Team', 'Squad Registration'), (S, 'First Team', 'Captains'), (S, 'First Team', 'Squad Numbers'),
           (S, 'First Team', 'Discipline'), (S, 'First Team', 'Internationals'))),
     ('Tactics', 40000, (T, 'Overview'), (T, 'Set Pieces'), (T, 'Penalities'), (T, 'Opposition Instructions')),
-    ('Training', 40024, (G, 'Overview'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), (G, 'Mentoring'),
+    ('Training', 40024, (G, 'Overview'), (G, 'Training Schedule'), (G, 'Next Match Preparation'), (G, 'Individual'), made(G, 'Mentoring', 'Development', *DEVELOPMENT), (G, 'Mentoring'),
      (G, 'Intensity'), (G, 'Coach Assignments'), hidden((P, 'Calendar', 'Training (Tab)'), (G, 'Tactical Effectiveness'))),
     ('DataHub', None, (T, 'Data Hub')),
     ('Youth', YOUTH_SETUP, (S, 'Youth Setup', 'Overview'), hidden((S, 'Youth Setup', 'Youth Candidates'))),
@@ -183,12 +202,13 @@ def plan(lists):
             return [(head, kids)]
         if p[0] == 'hidden': return [(never(lists.find(*k), key), []) for k in p[1]]
         if p[0] == 'alone': return [(lists.find(*p[1:]), [])]
+        if p[0] == 'made': return [(made_of(lists.find(p[1], p[2]), *p[3:]), [])]
         if p[0] == 'flat': return [(k, []) for k in lists.kids(p[1], lists.find(p[1], p[2]))]
         e = lists.find(*p)
         return [(e, [k for k in lists.kids(p[0], e) if (*p, k['name']) not in LEFT_OUT] if len(p) == 2 else [])]
     out = []
     for key, label, *pages in MAIN:
-        nodes = [n for p in pages for n in node(p, key) if (p[0] in ('menu', 'hidden', 'alone') or (n[0]['name'] and not _skip(p, n[0])))]
+        nodes = [n for p in pages for n in node(p, key) if (p[0] in ('menu', 'hidden', 'alone', 'made') or (n[0]['name'] and not _skip(p, n[0])))]
         parent = pages[0]
         if label is None: label = lists.find(parent[1], parent[2])['PropertyValue']['m_displayValue']['GameID'] if parent[0] == 'flat' else lists.find(*parent[:2])['PropertyValue']['m_displayValue']['GameID']
         out.append((key, label, nodes))

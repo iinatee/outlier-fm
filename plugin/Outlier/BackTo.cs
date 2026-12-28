@@ -65,7 +65,7 @@ internal static class BackTo
         __state = -1;
         try
         {
-            RecruitPages.Moved();
+            RecruitPages.Moved(); TrainingPages.Moved();
             int tab = CompStats.HubOn ? CompStats.HubTab : Expand.TabOnScreen();
             if (tab >= 0) _left = tab;
             if (Expand.TileOpen) __state = __instance.m_history.Count;
