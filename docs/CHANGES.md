@@ -4,7 +4,7 @@ Every change Outlier makes to Football Manager 27, by screen and file. Each entr
 
 ## 28 Dec 2026: 16:9: what the run of 0.47.0 showed (NOT YET SEEN IN GAME)
 
-From `runs/2026-12-27-0470`. Only 16:9 changes: the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before; the plugin's changes ask for the strip (`RailFold.On`), which only 16:9 has.
+From `runs/2026-12-27-0470`. Only 16:9 changes: the ten bundles built for 21:9 and every test drawing of the pages are byte for byte as before; the plugin's changes ask for the strip (`RailFold.On`), which only 16:9 has, or for less room than a 21:9 page has. The start screen's fix is for both.
 
 - **Large graph and the page list:** FM draws a large graph above the bar, so over the open list. Its view leaves the list its place while that is open (`Expand.Enforce`); what is in it doesn't move.
 - **Tabs under the search icon:** a page whose tabs are cut takes room step by step and keeps it (`BarRoomRule.cs`): the club's name goes, the tabs stand closer, a player's or club's name has 140 in place of 178. The Data Hub's long tab names have short forms ("Formations", "Goals", "Set Pieces").
