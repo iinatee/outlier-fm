@@ -336,7 +336,8 @@ internal static class OwnColumns
             {
                 c = e.Q(TagName, (string)null);
                 if (c == null) { whole = false; continue; }
-                c.style.flexGrow = 1f; c.style.justifyContent = Justify.FlexStart; c.style.marginRight = 8f;
+                c.style.flexGrow = 1f; c.style.justifyContent = Justify.FlexStart; c.style.marginRight = RailFold.On ? 3f : 8f;
+                if (RailFold.On) { c.style.paddingLeft = 4f; c.style.paddingRight = 4f; }     // "£219M - £268M" whole; a wider column would cost a view one of its others
             }
             else if (r.How.Mid)
             {
@@ -394,7 +395,7 @@ internal static class OwnColumns
                 try
                 {
                     if (r.How.Gap) { if (c.parent != null) c.parent.style.paddingRight = StyleKeyword.Null; }
-                    else if (r.How.Tag) { c.style.flexGrow = StyleKeyword.Null; c.style.justifyContent = StyleKeyword.Null; c.style.marginRight = StyleKeyword.Null; }
+                    else if (r.How.Tag) { c.style.flexGrow = StyleKeyword.Null; c.style.justifyContent = StyleKeyword.Null; c.style.marginRight = StyleKeyword.Null; c.style.paddingLeft = StyleKeyword.Null; c.style.paddingRight = StyleKeyword.Null; }
                     else if (r.How.Mid) { c.style.alignSelf = StyleKeyword.Null; c.style.width = StyleKeyword.Null; c.style.maxWidth = StyleKeyword.Null; c.style.translate = StyleKeyword.Null; }
                     if (r.How.Up) c.parent?.RemoveFromClassList(UpClass);
                 }

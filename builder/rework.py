@@ -533,6 +533,9 @@ STAFF_TABS = {'CoachingTeamTabGridComposition-Large': ('ClubCoachingStaffCompari
               'RecruitmentTeamTabGridComposition-Large': ('ClubRecruitmentStaffComparison', 'ClubRecruitmentStaff'),
               'MedicalTeamTabGridComposition-Large': ('ClubMedicalStaffComparison', 'ClubMedicalStaff')}
 
+# 16:9: the role list's two buttons need a row each, so its tile has one more and Coach Assignments the two it has on Overview
+STAFF_TAB_PLAN_169 = {**STAFF_TAB_PLAN, 'STAFF': (16, 0, 4, 6, 6), 'StaffSearch': (16, 6, 4, 2, 6), 'CoachAssignments': (16, 8, 4, 2, 6)}
+
 
 @patch(TILE_LAYOUTS, 'Staff tabs: full-height staff table, comparison panel top right')
 def staff_tabs_layout(ctx):
@@ -546,7 +549,7 @@ def staff_tabs_layout(ctx):
             print('SKIP:', name, 'is not the layout this was written for'); continue
         for g in gcs:
             key = {comp: 'COMPARISON', staff: 'STAFF'}.get(g['m_elementID'], g['m_elementID'])
-            x, y, w, h, mx = STAFF_TAB_PLAN[key]
+            x, y, w, h, mx = (STAFF_TAB_PLAN_169 if ctx.aspect == '16:9' else STAFF_TAB_PLAN)[key]
             g['m_location'] = {'x': x, 'y': y, 'width': w, 'height': h}
             g['m_minSize'] = {'x': min(g['m_minSize']['x'], w), 'y': min(g['m_minSize']['y'], h)}
             g['m_maxSize'] = {'x': mx, 'y': max(h, g['m_maxSize']['y'])}
