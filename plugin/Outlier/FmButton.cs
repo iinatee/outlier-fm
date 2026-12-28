@@ -65,9 +65,10 @@ internal sealed class FmButton
     internal FmButton(VisualElement box, FmAct act, float w, float h, List<object> keep, Action<string> act_, float small = 1, string tile = "")
     {
         _letters = small >= 1 ? 13 : Math.Max(PageScale.Read, (float)Math.Floor(13 * small));
-        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "";
+        _box = box; _act = act; _w = w; _h = h; _keep = keep; _do = act_; _menu = act.Id == 0 && act.Cell == "" && act.Own == "";
         _key = Key(act);
-        _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge);
+        if (act.Bare) { _bg = new Color(0, 0, 0, 0); _hot = new Color(1, 1, 1, 0.12f); _edge = _bg; } else {
+        _bg = Hex(act.Main ? RecruitDraw.Main : Olr.Bar); _hot = Hex(act.Main ? 0x4A76AAu : Olr.Rule); _edge = Hex(act.Main ? Olr.MainEdge : Olr.ActionEdge); }
         _holder = Fill(new VisualElement());
         if (!_menu) _holder.style.opacity = 0;              // for good: FM's button is pressed, never seen (its menu has nothing to see)
         _twice = act.Cell == RecruitDraw.Cell.End && Settings.On("ConfirmAnswers"); _answers = act.Cell != "" || act.Desk != null; _desk = act.Desk as AnswerDesk ?? RecruitOffers.Desk; _kind = act.Kind; _who = $"{tile}|{act.Offer}";
@@ -86,6 +87,7 @@ internal sealed class FmButton
     private static string Key(FmAct act)
     {
         if (act.Cell != "") return act.Key == "" ? "" : act.Cell + " " + act.Key;
+        if (act.Own != "") return act.Key == "" ? "" : act.Own + " " + act.Key;
         try { return act.Id != 0 && act.On is Il2CppSystem.Object on && Fm.AsTyped(on) is { } v && ClubAsk.Record(v) is { Kind: >= 0 } r ? $"{act.Id} {r.Kind} {r.No}" : ""; } catch { return ""; }
     }
 
@@ -101,7 +103,7 @@ internal sealed class FmButton
 
     // The names FM's pages have such a thing under
     private static readonly string[] Player = { "person", "player" };
-    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range ? new[] { "team" } : Player;
+    private string[] Names => _act.Cell != "" ? Offer : _act.Id is RecruitDraw.Do.Budgets or RecruitDraw.Do.ScoutBudget ? new[] { "club" } : _act.Id is RecruitDraw.Do.Focus or RecruitDraw.Do.Range or TrainingPlan.Act.Tactic ? new[] { "team" } : Player;
 
     // Whether a press may reach FM's button
     private bool Passes(float now) => !_desk.Lock.Shut(_act.Offer, now, _desk.Unsure) && (!_twice || _desk.Lock.Confirms(_who, now));
@@ -200,18 +202,19 @@ internal sealed class FmButton
         if (_act.On is not Il2CppSystem.Object on || Fm.AsTyped(on) is not { } what) return false;
         var view = BindingUtils.GetViewKey(_holder);
         if (!view.IsValid()) return false;
-        VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : new FMActionButton
+        VisualElement part = _menu ? Menu() : _act.Cell != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(Template(_act.Cell))) : _act.Own != "" ? SI.Core.VisualTreeAssetExtensions.Instantiate(new AssetReferenceT<VisualTreeAsset>(_act.Own)) : new FMActionButton
         {
             ActionId = (FM.GamePlugin.ActionID)_act.Id, StyleAsPrimaryButton = _act.Main, ShowOnlyFirstButton = true, GrowToWidth = true,
         };
         if (part.TryCast<FMActionButton>() is { } act) Fm.SetValue(act, nameof(FMActionButton.RecordsBinding), new BindingPath(Names[0]));
-        if (_act.Cell != "" && part.Q((string)null, "si-error") != null && _none++ < 4) Note($"{_act.Text}: FM's cell for it did not load");
+        if ((_act.Cell != "" || _act.Own != "") && part.Q((string)null, "si-error") != null && _none++ < 4) Note($"{_act.Text}: FM's cell for it did not load");
         var wrapped = BindingUtils.GetOrWrapInBindingRoot(part);
         var el = wrapped.Item1 ?? part;
         _holder.Add(el);
         if (el.Pointer != part.Pointer) Fill(el);
         var key = Fm.Child(view, "olract");
         foreach (string n in Names) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, what); }
+        if (_act.With != null) foreach (var (n, value) in _act.With) if (value is Il2CppSystem.Object o && Fm.AsTyped(o) is { } also) { var name = Fm.Span(n); Fm.B.Set(ref key, ref name, also); }
         wrapped.Item2?.Bind(ref key);
         _roots.Add(wrapped.Item2);
         return true;
@@ -315,7 +318,7 @@ internal sealed class FmButton
     {
         Plain();
         Border(_box, 1, _edge); Radius(_box, 4);
-        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Text, _letters, _act.Main ? Color.white : Hex(Sheet.Txt));
+        var l = _words = Lbl(_box, _menu ? "Actions" : _act.Bare ? "" : _act.Text, _letters, _act.Main ? Color.white : Hex(Sheet.Txt));
         Fill(l);
         l.pickingMode = PickingMode.Ignore; l.style.unityTextAlign = TextAnchor.MiddleCenter; l.style.whiteSpace = WhiteSpace.NoWrap;
         l.SendToBack();
@@ -373,12 +376,12 @@ internal sealed class FmButton
         if (on && !_waits && !_dim && !Tip.IsHot(_box)) Light();      // forgotten while the page was away
         if (_able == on) return;
         _able = on;
-        _box.style.opacity = on && !_dim ? 1f : 0.4f;
+        if (_act.Bare) _box.style.backgroundColor = on ? _bg : Hex(Olr.Tile, 0.55f); else _box.style.opacity = on && !_dim ? 1f : 0.4f;      // bare: what lies under it is dimmed
         if (on) return;
         // (while the offers are read this may be the button of one that is about to be drawn anew: the press waits for that)
         if (_answers && !_desk.Unsure && _desk.Current(_act)) { _desk.Held.Forget(_act.Offer, _kind); if (_waits) Waits(false); }
         if (_twice) { _desk.Lock.Forget(_who); if (_confirm) Confirm(false); }
-        Tip.NotHot(_box); Plain();
+        Tip.NotHot(_box); if (!_act.Bare) Plain();
     }
 
     // FM makes none now. A focus and the scouting range have a page of FM's to go to; the rest is dimmed (Actions beside it has all that FM
