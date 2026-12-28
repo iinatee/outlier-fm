@@ -10,7 +10,7 @@ namespace Outlier;
 //  * the hint of a pro or con. FM's own stood over the headings and the other icons, and its title ran out of its edge. Here it
 //    stands under all of the icons, its words whole. They are two texts FM fills in each icon (playerpage.pro_con).
 //  * "In your squad": as high as the rows that fit whole, and the player the page is about in sight.
-// It asks FM for nothing. [Views] ProsCons.
+// It asks FM for nothing but why there is no list, when there is none. [Views] ProsCons.
 internal static class ProCon
 {
     private const string Icons = "OlrProsCons", Squad = "OlrSquad";
@@ -27,6 +27,11 @@ internal static class ProCon
     private static float _since, _next, _checkAt, _set = -1f;
     private static bool _seen, _broken, _told;
     private static int _notes, _pages;
+    private static TextElement _empty;      // FM's words for no list
+    private static TypedValue _report;
+    private static bool? _ours, _scouted;
+    private static float _whyAt;
+    private static readonly List<(SI.Bindable.Bindings.Key, SI.Bindable.Bindings.ValueChangedCallback)> Asks = new();
 
     private static void Note(string s) { if (_notes++ < 12) Out.Line("procon: " + s); }
 
@@ -38,7 +43,7 @@ internal static class ProCon
             // on the block that is always there: FM makes the lists in it once it knows there is something in them
             if (e.name == Icons) { Tip.Add(e, (mouse, _) => Hint(e, mouse)); return; }
             if (_squad != null && _squad.Pointer == e.Pointer) return;
-            _squad = e; _room = _list = null; _where = null; _sv = null; _player = null; _place = null; _set = -1f; _seen = _told = false; _pages = 0;
+            Forget(); _squad = e; _room = _list = null; _where = null; _sv = null; _player = null; _place = null; _set = -1f; _seen = _told = false; _pages = 0;
             _since = Time.realtimeSinceStartup; _next = _checkAt = 0f;
         }
         catch (Exception x) { Fault(x); }
@@ -97,15 +102,16 @@ internal static class ProCon
         if (_squad == null || now < _next) return;
         try
         {
-            if (_squad.panel == null) { _squad = null; return; }
+            if (_squad.panel == null) { _squad = null; Forget(); return; }
             _next = now - _since < 1.5f || !_seen ? now : now + 0.25f;       // every frame until it stands
             if (_list == null)
             {
                 _room = Named(_squad, "OlrSquadRoom", 0); _list = _room == null ? null : Named(_room, "OlrSquadList", 0);
                 if (_list == null)      // nobody to compare with, or not there yet
                 {
+                    if (_room != null) Why(now);
                     // 0.17 had no answer from FM at all, and nothing in the log said so
-                    if (!_told && now - _since > 3f) { _told = true; Note(_room == null ? "squad list: its place isn't there" : _room.hierarchy.childCount == 0 ? "squad list: FM hasn't answered" : "squad list: FM has nobody to compare with"); }
+                    if (!_told && now - _since > 3f) { _told = true; Note(_room == null ? "squad list: its place isn't there" : _room.hierarchy.childCount == 0 ? "squad list: FM hasn't answered" : "squad list: none from FM: " + ProConRule.Nobody(Report)); }
                     _next = now + (now - _since < 1.5f ? 0f : 1f); return;
                 }
                 _where = Named(_squad, "OlrSquadPlace", 0)?.TryCast<TextElement>();
@@ -119,13 +125,44 @@ internal static class ProCon
             }
             if (now >= _checkAt)
             {
-                _checkAt = now + 0.5f;
+                _checkAt = now + 0.5f; if (_room.panel != null) Why(now);      // the arrows may lead to a player without a list, on the same page
                 var p = Fm.Context(_squad, "player", out _); string place = _where?.text;
                 if (p != null && (_player == null || !Same(p, _player)) || place != _place) { _player = p ?? _player; _place = place; _seen = false; _pages = 0; _since = now; }
             }
             if (!_seen && _set > 0 && now - _since > 0.05f) See(now);
         }
         catch (Exception e) { Fault(e); }
+    }
+
+    // the club's own players are the coaches' to report on; null: FM hasn't said yet
+    private static bool? Report => _ours == true || _scouted == true ? true : _ours == false && _scouted == false ? false : null;
+
+    private static void Forget() { Fm.Release(Asks); _empty = null; _report = null; _ours = _scouted = null; _whyAt = 0f; }
+
+    // No list: which of the two reasons it is, in FM's own line. Asked for once FM has made that line, and anew for the next player on
+    // the same page.
+    private static void Why(float now)
+    {
+        if (_empty != null && _empty.panel == null) _empty = null;
+        if ((_empty ??= Words(_room, 0)) == null) return;
+        var r = _report != null && now < _whyAt ? null : Fm.Context(_empty, "report", out _, true);
+        if (r != null) _whyAt = now + 0.4f;
+        if (r != null && (_report == null || !Same(r, _report)))
+        {
+            Fm.Release(Asks); _report = r; _ours = _scouted = null;
+            Asks.Add(Fm.Request(r, "UseCoachReportLayout", v => { if (v != null && Same(r, _report)) _ours = ClubAsk.Yes(v); }));
+            Asks.Add(Fm.Request(r, "HasScoutedInfo", v => { if (v != null && Same(r, _report)) _scouted = ClubAsk.Yes(v); }));
+        }
+        string says = ProConRule.Nobody(Report);
+        if (_empty.text != says && !string.IsNullOrEmpty(_empty.text)) _empty.text = says;      // empty: FM hasn't written it yet
+    }
+
+    private static TextElement Words(VisualElement e, int depth)
+    {
+        if (e.TryCast<TextElement>() is { } t) return t;
+        if (depth >= 5 || e.name == "OlrSquadList") return null;
+        for (int i = 0; i < e.hierarchy.childCount; i++) if (Words(e.hierarchy[i], depth + 1) is { } hit) return hit;
+        return null;
     }
 
     private static bool Same(TypedValue a, TypedValue b) { try { return a.Pointer == b.Pointer || a.Equals(b); } catch { return false; } }
