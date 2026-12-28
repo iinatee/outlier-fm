@@ -231,10 +231,10 @@ internal static partial class MatchNow
         if ((g.Tweaks?.panel == null || g.Tactic?.panel == null) && now >= g.NextLook) { g.NextLook = now + 0.5f; g.Tweaks = p.Root.panel?.visualTree.Q("tweaks-button", (string)null); g.Tactic = p.Root.panel?.visualTree.Q("tactic", (string)null); }
         var last = g.Tweaks?.panel == null ? null : g.Tweaks; var first = g.Tactic is { } b && b.panel != null && b.areAncestorsAndSelfDisplayed && b.enabledInHierarchy ? b : null;
         if (Covered || first == null || last == null || !last.areAncestorsAndSelfDisplayed || !(last.worldBound.width > 1)) { l.Show(false); return; }
-        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k, w = MatchGrid.PagesW * k;
-        if (x + w > all.width / 2 - (MatchGrid.Slim(all.width / k) ? 140 : 170) * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
+        var all = p.Root.worldBound; float k = MatchTool.Grown(High(p)), x = last.worldBound.xMax - all.x + 7 * k, h = first.worldBound.height + 2 * k, y = first.worldBound.y - all.y - k; bool slim = MatchGrid.Slim(all.width / k); float w = (slim ? MatchGrid.PagesSlim : MatchGrid.PagesW) * k;
+        if (x + w > all.width / 2 - (slim ? 140 : 170) * k || !(h > 20 * k)) { l.Show(false); return; }      // the score stands there
         if (l.Host == null) { Made(p, l, "olr-match-pages", what => { if (_p == p && _m is { } q) Chosen(p, q, what); }, null); l.Host.pickingMode = PickingMode.Ignore; }
-        if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
+        if (l.Place(x, y, w, h, k) || l.New) { l.New = false; l.View.Show(MatchGrid.Pages(h / k, slim).Zoom(k)); } if (l.View.Pump(3)) l.Show(true);
     }
 
     // The match's figures stand in our panel at the right: FM's button for them and what it opens lay under it, a second time (0.23.0). grid null: both back

@@ -900,7 +900,7 @@ internal static class LastMatch
             if (!(shots[i] > 0f)) continue;
             var z = LastMatchPlan.Cells[i]; float x = (z.X + z.W / 2f) * k, y = y0 + (z.Y + z.H / 2f) * v, tall = z.H * v; bool one = tall < 48f;       // the goal line's areas: one line, two touched the goal
             string n = shots[i].Value.ToString("0"), q = xg[i] is { } f ? f.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " xG" : "";
-            if (one) { Put(plot, (i == 12 ? "Long range: " : "") + n + (q == "" ? "" : " \u00B7 " + q), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
+            if (one) { Put(plot, LastMatchPlan.InCell(i == 12 ? "Long range: " : "", n, q, RailFold.On ? z.W * k - 6f : 0f), x, y + 1f, z.W * k, 18f, 12f, Strong, TextAnchor.MiddleCenter, true); continue; }
             Put(plot, n, x, y - 8f, z.W * k, 24f, 19f, Dot, TextAnchor.MiddleCenter, true);
             Put(plot, q, x, y + 11f, z.W * k, 16f, 12f, Strong, TextAnchor.MiddleCenter);
         }

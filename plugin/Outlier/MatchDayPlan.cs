@@ -259,8 +259,8 @@ internal static class MatchDayPlan
                 T(b, 41, row / 2 - 9.5f, nw, Fitted(a.Name, nw, 13.5f), 13.5f);
                 // 16:9: "Doubtful" alone where the reason doesn't fit; the tooltip has it all
                 float left = w - 2 - 14 - 49 - nw; int cut = why.IndexOf(", ", StringComparison.Ordinal);
-                if (cut > 0 && Wide(why, 13) > left && w < 340) why = why[..cut];
-                CompSitePlan.Words(b, 41 + nw + 8, row / 2, left, why, 13, Soft, false, 1);
+                string seen = cut > 0 && Wide(why, 13) > left && w < 340 ? why[..cut] : why;
+                CompSitePlan.Words(b, 41 + nw + 8, row / 2, left, seen, 13, Soft, false, 1);
                 b.TipTitle = a.Name; b.Tip = new() { ("", Or(Joined(why, a.More == why ? "" : a.More), "Unavailable")) };
             }
         }

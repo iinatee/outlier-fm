@@ -3435,7 +3435,7 @@ internal static class Expand
             // 16:9: as large as the names round it leave it, the long ones on two lines
             var inner = new Rect(r.x + 4f, r.y + 2f, r.width - 8f, r.height - 4f);
             float most = Mathf.Clamp(r.height / 2f - 34f, 60f, 300f);
-            float fit = PizzaLabels.FitNames(r.center, inner, 60f, most, LabelPad, stats.Select(ShortNice).ToArray(), 13f, out var wrap, out bool ok, out _);
+            float fit = PizzaLabels.Largest(r.center, inner, 60f, most, LabelPad, stats.Select(ShortNice).ToArray(), 13f, out var wrap, out bool ok);
             if (ok) { PizzaWithLabels(canvas, stats, r.center, fit, labelW, 0f, 13f, 0f, Keep, inner, null, wrap, TipWho, glow: _pie, spare: (() => _scores, () => _fitTable), quarters: true); return; }
         }
         float R = Mathf.Min(r.height / 2f - 34f, r.width / 2f - labelW - 22f);
