@@ -31,6 +31,21 @@ public class ManagerPlanTests
         Assert.NotEqual("", Cell(c, "Net spend"));  // FM gave no record fee, and all is in: the totals speak
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void No_word_before_a_fact_runs_into_the_fact(bool own)
+    {
+        var f = Arteta(); f.Own = own;
+        foreach (string p in new[] { "MediaHandling", "InternationalCapsAndGoalsString", "CityOfBirth.Name", "CoachingBadges.CoachingQualificationBadgeString", "RelationshipWithHuman.RelationshipString", "RelationshipWithHuman.OpinionOfHuman",
+            "SetPieceDeliveryPreferenceString", "SetPieceAimForPreferenceString", "SetPieceAttackingNumbersPreferenceString", "SetPieceDefensiveLinePreferenceString", "SetPieceMarkingPreferenceString", "SetPiecePostDefencePreferenceString", "SetPieceDefensiveNumbersPreferenceString" }) f.T[p] = "9 words";
+        f.T["FavouredClubs.FavouredClubsListString"] = "Arsenal, Everton"; f.N["LongTermPlanListCount"] = 2;
+        IEnumerable<Bit> All(IEnumerable<Bit> l) => l.SelectMany(b => new[] { b }.Concat(All(b.Left ?? new())).Concat(All(b.Right ?? new())));
+        var words = All(Columns(f).SelectMany(c => c)).Where(b => b.Kind == K.Rows).SelectMany(b => b.Rows).Select(r => r[0]).ToList();
+        Assert.Contains(own ? "Caps" : "Media handling", words); Assert.Contains("Favoured clubs", words);
+        Assert.All(words, w => Assert.True(Sheet.Wide(w, 13) <= LabelW, w));
+    }
+
     [Fact]
     public void A_figure_still_on_its_way_is_blank_not_a_dash()
     {

@@ -2,6 +2,10 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: A staff member's own page: "Media handling" clear of its value (NOT YET SEEN IN GAME)
+
+In the run of 0.48.1 "Media relationship" ran into "Outspoken" on Heinze's page, under Person. The words before a fact have 110 units and these need 122. They now read "Media handling" (about 95), as on the other staff cards and in FM. The values keep all their room, so none takes another line; the page's heights and every other word are as before, in both shapes. A test holds every word of these lists to its room (`ManagerPlan.LabelW`).
+
 ## 28 Dec 2026: Transfer Offers: the clauses of an offer can be read (NOT YET SEEN IN GAME)
 
 On 0.48.2, two pictures: under "The offer" the names of instalments and clauses lay under their values, and the longest value ran out of the panel.
