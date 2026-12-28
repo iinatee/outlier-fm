@@ -52,7 +52,7 @@ public class MenuFactsTests
         c.Unread = 12;
         Assert.Equal("12", MenuFacts.Short(Fact_.Unread, c));
         Assert.Equal("12 unread", MenuFacts.Words(Fact_.Unread, c));
-        Assert.Equal("£9.2M", MenuFacts.Short(Fact_.TransferBudget, c));
+        Assert.Equal("£9.17M", MenuFacts.Short(Fact_.TransferBudget, c));
         Assert.Equal("", MenuFacts.Short(Fact_.TransferBudget, new MenuFacts.Club()));
         Assert.Equal("£9.17M to spend", MenuFacts.Words(Fact_.TransferBudget, c));
     }

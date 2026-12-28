@@ -2,6 +2,15 @@
 
 Every change Outlier makes to Football Manager 27, by screen and file. Each entry says what changed and why.
 
+## 28 Dec 2026: Finances: the tables follow the rings, "Other" once; short amounts are cut as FM cuts them (NOT YET SEEN IN GAME)
+
+Found in the playtest of 0.48.2: with the ring on Season the table beside it was still on this month (£805,833 of gate receipts beside £330.52M); "Other" stood twice in the key of the expenditure ring (7% and 27%); the bank balance was £339M on Home and £338M in Finances, the transfer budget £152M and £151M.
+
+- **Table:** FM's is bound to this month for good. In its place Outlier has one that goes with the ring for all four periods: item, whole amount, share, change, in FM's order, in the same box. "Change" is how much more or less of the whole an item is than in the period before (Month against Last month, Season against Last season); for Last month and Last season FM has no period before, so the column is empty. Pointing at the heading says what it is compared with. FM's table comes back if this month's rows aren't answered or on a fault. `Finance.cs`, `FinanceRule.cs`.
+- **"Other":** one was FM's own item of that name, the other the rest of the ring. The rest is now "14 smaller items".
+- **Money:** FM cuts its short amounts and never rounds (45 of 45 in our logs), Outlier rounded. Every short amount of ours now goes through `MoneyRule.cs`: up to two places, none from 100K and 100M on, cut.
+- Off: `[Views] Finances = false` (the page as FM has it). Way back: this commit for Finances; ab429f34 and this one for the amounts. Tests: `FinanceRuleTests.cs`, `MoneyRuleTests.cs`.
+
 ## 28 Dec 2026: Another club's page: "£156M" and not "Not for Sale156M" under Transfers (NOT YET SEEN IN GAME)
 
 Found in the playtest of 0.48.2 on Manchester United's page: "Not for Sale156M" for In, "Not for Sale50.3M" for Out and "Not for S..." in place of all six fees.

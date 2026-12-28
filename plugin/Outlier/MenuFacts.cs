@@ -139,8 +139,8 @@ internal static class MenuFacts
         switch (f)
         {
             case Fact.NextMatch: return c.Opponent == "" || c.When == "" ? "" : c.When.StartsWith("In ", StringComparison.Ordinal) ? c.When.Substring(3) : char.ToLowerInvariant(c.When[0]) + c.When.Substring(1);
-            case Fact.TransferBudget: return Brief(c.Transfer, c.Symbol);
-            case Fact.ScoutingBudget: return Brief(c.Scouting, c.Symbol);
+            case Fact.TransferBudget: return Cash(c.Transfer, c.Symbol);
+            case Fact.ScoutingBudget: return Cash(c.Scouting, c.Symbol);
             case Fact.Players: return Count(c.Players);
             case Fact.Ending: return Count(c.Ending);
             case Fact.Unread: return Count(c.Unread);
@@ -149,10 +149,6 @@ internal static class MenuFacts
             default: return Words(f, c);
         }
     }
-
-    // £9.17M as £9.2M, as Outlier's own pages have it
-    private static string Brief(double v, string symbol) => !(v >= 1e6 && v < 9.95e6) ? Cash(v, symbol)
-        : Cash(v, symbol) == "" ? "" : symbol + (Math.Round(v / 1e5, MidpointRounding.AwayFromZero) / 10).ToString("0.#", CultureInfo.InvariantCulture) + "M";
 
     // More room between a tab's name and its end, for the figure there (11 high, so 6.2 for each numeral, 1 from the end, 5 from the name): the
     // tab's own edge (13, navigation.uss) has room for one numeral

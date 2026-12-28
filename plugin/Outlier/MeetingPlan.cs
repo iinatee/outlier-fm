@@ -102,7 +102,7 @@ internal static class MeetRule
     internal static string Fee(string said, double n, string like)
     {
         if (said.Any(char.IsDigit) && said.Any(c => !char.IsDigit(c) && c is not ('.' or ',' or ' '))) return said; if (!(n > 0)) return ""; string sign = like.Length > 0 && !char.IsLetterOrDigit(like[0]) ? like[..1] : "";
-        return sign + (n >= 1e6 ? (n / 1e6).ToString(n >= 1e7 ? "0.#" : "0.##", Inv) + "M" : n >= 1e3 ? (n / 1e3).ToString("0.#", Inv) + "K" : n.ToString("0", Inv));
+        return MoneyRule.Said(n, sign);
     }
     // Goalkeepers first, then up the field; who has no position (staff, an agent) last
     internal static List<Sat> Up(IEnumerable<Sat> l) => l.OrderBy(q => Posn.First(q.Plays) is > 0 and var m ? m & -m : int.MaxValue).ToList();

@@ -109,7 +109,7 @@ public class ContractPlanTests
     [InlineData(12500, "£12.5K")]
     [InlineData(450000, "£450K")]
     [InlineData(1250000, "£1.25M")]
-    [InlineData(-3000, "-£3.0K")]
+    [InlineData(-3000, "-£3K")]
     public void Money_text(double v, string s)
     {
         Assert.Equal(s, ContractPlan.Money(v, "£"));
