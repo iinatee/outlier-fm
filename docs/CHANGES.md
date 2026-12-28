@@ -8,13 +8,13 @@ In the run of 0.48.1 a row said "Accepted", "Rejected" or "Withdrawn" and was ba
 
 - **Cause:** FM acts on an answer at once: the accepted offer was in contract talks, the rejected and the withdrawn one were gone from its lists, with no Continue between. But what is still being asked about an offer never hears of that, only what is asked afterwards. The open page went by the old reading, which said that the offer could still be answered, and dropped the answer.
 - The word stays now whatever an older reading says, and the count of offers that need an answer with it. It goes when a reading begun after the press has the offer further on, or on a new day (`Replies`, `OfferRule.cs`).
-- The open page reads the offers again by itself 0.3 s after an answer, then after 1.5, 4 and 10 s if FM shows nothing yet (`Replies.Look`). So an accepted offer goes on to "In contract talks" without leaving the page, and a rejected or withdrawn one stays in its place, greyed, until the page is left.
-- If a reading begun 3.5 s or more after Accept, Reject, Withdraw or Call Off says that the very same answer can still be given, FM never got it, and the offer waits for an answer again.
+- The open page reads the offers again by itself about 0.4 s after an answer, then after 1.5, 4 and 10 s if FM shows nothing yet (`Replies.Look`). What it still asked for is let go 0.2 s before: FM works a value out once for as long as anybody asks for it. So an accepted offer goes on to "In contract talks" without leaving the page, and a rejected or withdrawn one stays in its place, greyed, until the page is left.
+- That the same answer can still be given takes nothing back while the page is open: FM's own page under it asks for the offers too, so it may be the old reading again. Only when the page was left and opened again, or the press never came into FM's line, does it mean that FM never got the answer. Then the offer waits for one again.
 - An offer answered under "Needs You" stays in that list until the page is left.
 - Staff offers has the same rule. It didn't have the fault: it read the offers again after an answer already.
 - **Money at the top:** "Wages left £98.2K, £95.6K if completed" stood there for a player on £220K a week, whether he came or went: FM's own sum isn't about the offers. The top line now counts each offer as its own panel does, and says nothing where that isn't known or where two offers are for the same player. The panel takes FM's sum for a player's wage only where it is at least what the player is paid today.
 - Under an accepted offer it says what comes next, no longer "Takes effect when you continue".
-- Log: "offers: 4843 after Rejected: gone from FM's lists, read 0.3 s after it", "... Accepted: FM has it at state 8 now".
+- Log: "offers: 4843 after Rejected: gone from FM's lists, read 0.4 s after it", "... Accepted: FM has it at state 8 now"; "the same old reading" or "FM shows nothing of it yet" where it doesn't.
 
 ## 28 Dec 2026: Staff offers: Withdraw asks once, and says so when it is true (NOT YET SEEN IN GAME)
 

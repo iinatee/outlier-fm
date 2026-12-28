@@ -140,28 +140,33 @@ internal static class OfferRule
 // never hear of it; only one made afterwards does. So on 0.47.2 four offers still said "Made you an offer" after three of them were accepted (04:20
 // "Accepting offers here is clunky"), and on 0.48.1 an answered one said so again 1.5 s later, as if the answer had been lost.
 //  * An answer counts from the press on, whatever a reading begun before it says. The offers are read again until FM shows what came of it (Look).
-//  * It goes when such a reading has the offer further on, or on a new day; and where one begun a good while later says that the same answer can still be
-//    given: then FM never got it.
+//  * It goes when a reading has the offer further on, or on a new day.
+//  * That the same answer can still be given proves little while the page is open. FM works a value out once for as long as anybody asks for it, and its
+//    own page under ours asks too: a new reading can be the old one again. FM's own thing for the offer (Ref) is another then in a new one, but that alone
+//    doesn't date it. So FM is only taken to have missed an answer by a reading of another Ref once the page was left and opened again a good while after the
+//    press (each of those was right in the log), or where the press never came into FM's line at all.
 //  * With the page open nothing changes places: not for an answer, nor when a rejected offer goes from FM's lists.
 internal sealed class Replies
 {
-    internal static readonly float[] Looks = { 0.3f, 1.5f, 4f, 10f };   // seconds after an answer the offers are read again; no more once FM shows it
+    internal static readonly float[] Looks = { 0.15f, 1.3f, 3.8f, 9.8f };   // seconds after an answer the offers are read again; no more once FM shows it
+    internal const float Rest = 0.2f;                                    // the old reading is let go this long before the new one is begun: that takes some frames
     internal const float Sure = 3.5f;                                    // FM has had its time to take one
-    private sealed class One { public Reply What; public int Code, Looked; public float At; public bool Shown, Told; }
+    private sealed class One { public Reply What; public int Code, Looked; public float At; public bool Shown, Sent; public string Ref = "", Told = ""; public object Tag; }      // Tag: held, so that nothing new gets its address, which is its Ref
     private readonly Dictionary<string, One> _given = new();
     private readonly HashSet<string> _here = new();                      // those that waited for an answer and got it while the page is open
     private readonly List<string> _places = new();
     private bool _anew = true;                                           // the page is opened, or it is another day: no offer has a place yet
-    private float _dayAt = -100f;
+    private float _dayAt = -100f, _leftAt = -100f;
     internal readonly List<(string Id, string How)> Came = new();        // what came of the answers, for the log: whoever writes it empties this
 
-    internal void Press(Dealing d, Reply what, float now)
+    // sent: it is known to have come into FM's line
+    internal void Press(Dealing d, Reply what, float now, bool sent = true)
     {
-        _given[d.Id] = new One { What = what, Code = d.Code, At = now };
+        _given[d.Id] = new One { What = what, Code = d.Code, At = now, Ref = d.Ref, Tag = d.Tag, Sent = sent };
         if (what != Reply.Ended) _here.Add(d.Id);
     }
     internal void Undo(string id) { _given.Remove(id); _here.Remove(id); }      // it wasn't given after all
-    internal void Leave() => _anew = true;
+    internal void Leave(float now) { _leftAt = now; _anew = true; }
     internal void Day(float now) { _dayAt = now; _anew = true; }
     internal void Clear() { _given.Clear(); _here.Clear(); Came.Clear(); _anew = true; }
 
@@ -193,10 +198,10 @@ internal sealed class Replies
     private Reply Of(Dealing d, float from)
     {
         if (!_given.TryGetValue(d.Id, out var o)) return Reply.None;
-        bool after = from > o.At, late = from - o.At >= Sure, moved = d.Code > 0 && o.Code > 0 && d.Code != o.Code;
+        bool after = from > o.At, late = from - o.At >= Sure, moved = d.Code > 0 && o.Code > 0 && d.Code != o.Code, another = d.Ref != "" && d.Ref != o.Ref;
         bool? again = o.What switch { Reply.Accepted => d.CanAccept, Reply.Stalled => d.CanStall, _ => d.CanEnd };
         // (whether FM lets one ask for time twice isn't known: that says nothing)
-        bool never = late && again == true && o.What != Reply.Stalled;
+        bool never = late && another && again == true && o.What != Reply.Stalled && (!o.Sent || _leftAt - o.At >= Sure && from >= _leftAt);
         if (moved || never || from >= _dayAt && o.At < _dayAt)
         {
             _given.Remove(d.Id);
@@ -204,7 +209,8 @@ internal sealed class Replies
             return Reply.None;
         }
         if (after && again == false && o.What == Reply.Stalled) o.Shown = true;      // it only waits longer: nothing else is to come of it
-        if (late && !o.Told) { o.Told = true; Came.Add((d.Id, $"{o.What}: FM shows nothing of it yet, read {from - o.At:0.0} s after it")); }
+        string says = !late ? "" : another ? "FM shows nothing of it yet" : "the same old reading";
+        if (says != "" && says != o.Told) { o.Told = says; Came.Add((d.Id, $"{o.What}: {says}, read {from - o.At:0.0} s after it")); }
         return o.What;
     }
 }

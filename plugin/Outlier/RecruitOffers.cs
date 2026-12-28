@@ -81,7 +81,7 @@ internal static class RecruitOffers
         Note($"{act.Text} pressed ({act.Key}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")}{(held < 0 ? "" : $", held for {held} ms")})");
         var d = can ? _deals?.Find(x => x.Id == act.Offer) : null;
         if (d == null || RecruitDraw.ReplyBy(act.Cell, d) is not (> Reply.None and var r)) return false;
-        Given.Press(d, r, now);
+        Given.Press(d, r, now, going);
         Again(now);
         return true;
     }
@@ -124,8 +124,9 @@ internal static class RecruitOffers
         bool opened = seen && !_seen;
         _seen = seen;
         if (seen) _seenAt = now;
-        if (opened) { Given.Leave(); Again(now); Lock.Moved(-100f); }      // nobody has seen the places they had before
-        if (_next == null && Given.Look(now)) Want(now);
+        if (opened) { Given.Leave(now); Again(now); Lock.Moved(-100f); }      // nobody has seen the places they had before
+        // what is still being asked for would come again as it was
+        if (_next == null && Given.Look(now)) { _live?.A.End(); _live = null; Want(now + Replies.Rest); }
         if (_next == null && Due(now, seen)) Begin(now);
         if (_next is { } r)
         {
@@ -286,7 +287,7 @@ internal static class RecruitOffers
         _voids = _faults = 0; _moved = _wantAt >= 0;                         // changed again while it was read
         _live?.A.End(); _live = r;
         bool first = _deals == null; int was = Version;
-        if (r.Day) Given.Leave();                                            // what is new today stands where it belongs, not last
+        if (r.Day) Given.Leave(r.From);                                         // what is new today stands where it belongs, not last
         Say(r, now);
         if (_alarm && ++_alarms == 3) Note("FM's lists come again with nothing new in them: only how many there are is gone by");
         if (Version != was) _alarms = 0;

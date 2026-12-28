@@ -128,7 +128,7 @@ internal static class StaffOffers
     {
         Stage.Leave(); Stage.Home = true;
         _page = _on = null; _goneAt = -1f; _shown = _seen = false; _built = -1; _look = 0f;
-        _next?.End(); _own?.End(); _watch?.End(); _next = _own = null; _watch = null; _said = ""; _again.Clear(); _stale = false; _voids = 0; Given.Leave(); Desk.Held.Clear(); Asks.Clear(); _question = null;
+        _next?.End(); _own?.End(); _watch?.End(); _next = _own = null; _watch = null; _said = ""; _again.Clear(); _stale = false; _voids = 0; Given.Leave(Time.realtimeSinceStartup); Desk.Held.Clear(); Asks.Clear(); _question = null;
         StaffCard.Leave();
     }
 
@@ -216,7 +216,7 @@ internal static class StaffOffers
 
     private static void Read(float now)
     {
-        if (_next == null && Given.Look(now)) Want(now, false);
+        if (_next == null && Given.Look(now)) Want(now + Replies.Rest, false);       // (the asks for the offers were let go when they were in: Take)
         if (_next == null && _again.Exists(t => now >= t) && ClubOurs.Now(now) && ClubOurs.Team != null && ClubOurs.Human != null) { _again.RemoveAll(t => now >= t); _next = Begin(now); }
         if (_watch is { Empty: false }) _watch.Pump(Idle.ForPage(1));
         if (_next is not { } r) return;
@@ -380,18 +380,18 @@ internal static class StaffOffers
     {
         Desk.Lock.Pressed(act.Offer, now);
         Note($"{act.Text} {(held < 0 ? "pressed" : $"goes to FM after {held} ms held")} ({act.Key}{(can ? "" : ", which FM doesn't allow")}{(going ? "" : ", nothing in FM's line for it")})");
-        Want(now + 0.3f, false); Want(now + 1.7f, false);
+        Want(now + 0.3f, false); Want(now + 1.5f, false);
         var d = can ? By(act.Offer) : null;
         if (d == null) return false;
         Asks.Press(act.Offer, now); _reply = act.Cell == "" ? Reply.Ended : RecruitDraw.ReplyBy(act.Cell, d);
         // FM asks before it withdraws: nothing is said to be withdrawn until that is answered. The answers to other clubs go at once, as in Transfer Offers
         if (act.Cell == "" || _reply == Reply.None) return false;
-        Say(d, _reply, now);
+        Say(d, _reply, now, going);
         return true;
     }
-    private static void Say(Dealing d, Reply r, float now)
+    private static void Say(Dealing d, Reply r, float now, bool sent = true)
     {
-        if (r == Reply.None) Given.Undo(d.Id); else Given.Press(d, r, now);
+        if (r == Reply.None) Given.Undo(d.Id); else Given.Press(d, r, now, sent);
         d.Reply = r; _said = StaffOffersRule.Said(_own.F); _change++;
     }
 
@@ -430,7 +430,7 @@ internal static class StaffOffers
         Asks.Clear(); _question = null;
         Note($"FM's question about {offer} is gone: {(end == FmQuestion.End.Yes ? "Yes" : "not Yes, all as it was")}");
         if (end == FmQuestion.End.Yes && _reply != Reply.None && By(offer) is { } d) Say(d, _reply, now);
-        Want(now + 0.3f, false); Want(now + 1.7f, false);
+        Want(now + 0.3f, false); Want(now + 1.5f, false);
     }
 
     // ---- the page's own ------------------------------------------------------------------------------------------------------------------------------
