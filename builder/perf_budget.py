@@ -92,7 +92,8 @@ BUDGET = {
 # What the 16:9 skin may have beyond that: the page list as a strip of icons that opens (skin/variants/16x9/styles/navigation.add.uss, 27 Dec 2026), all
 # of it by classes and ids that only the list and the top bar have; after 0.47.2 smaller letters where a page's tabs still don't fit: 0.1 KB more
 # after 0.48.2 the contract and transfer talks where FM's cards are 312 wide (negotiation.add.uss): 1.4 KB, by ids and classes those pages alone have
-MORE_169 = {'sheet_bytes_total': 2_900, 'selectors_total': 41}
+# after 0.48.2 the list of roles on a team's Staff tab (cards.add.uss): 0.3 KB, three rules under one class that only that list gets
+MORE_169 = {'sheet_bytes_total': 3_150, 'selectors_total': 44}
 
 PAGE_MAP = 'ui-globalnavigation_assets_all.bundle'   # navigation.py
 IMAGE_EXT = ('.png', '.jpg', '.jpeg', '.tga')

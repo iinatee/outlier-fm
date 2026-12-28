@@ -131,7 +131,7 @@ internal static class RailFold
             if (!BarTabs.On && !TabLists.Stale && Room.Look(page, Over(page), Time.realtimeSinceStartup) && _bars++ < 20) Out.Line($"railfold: the tabs of \"{page}\" need more room: step {Room.Step(page)}");
             int step = BarTabs.On ? 1 : Room.Step(page);
             if (step == _step) return;
-            _step = step;
+            _step = step; _asked = false;
             _bar.EnableInClassList("olr-bar-tight", step > 0); _bar.EnableInClassList("olr-bar-close", step > 1); _bar.EnableInClassList("olr-bar-narrow", step > 2); _bar.EnableInClassList("olr-bar-small", step > 3);
         }
         catch (Exception e) { Fail(e); }
@@ -147,7 +147,7 @@ internal static class RailFold
         return null;
     }
 
-    // FM has put tabs under "More", or the last one ends past its row or under what stands at the bar's end
+    // FM has put tabs under "More" or left one out without it, or the last one ends past its row or under what stands at the bar's end
     private static bool Over(string page)
     {
         _more ??= _bar.Q("MoreButton", (string)null);
@@ -155,11 +155,23 @@ internal static class RailFold
         _tabs ??= _bar.Q("SecondaryTabsList", (string)null); _end ??= _bar.Q("RightAlignedContainer", (string)null);
         if (_tabs == null || !Rail.Up(_tabs)) return false;
         float room = _tabs.worldBound.xMax; if (_end != null && _end.worldBound.x is > 0f and var x) room = Math.Min(room, x);
-        float last = room > 0f ? Last(_tabs, 0) : 0f;
+        _shown = 0; float last = room > 0f ? Last(_tabs, 0) : 0f;
         // what it measured, once for a page: a cut tab with no line about it can then be explained from the log
         if (last > 0f && page != _said && _saids < 60) { _said = page; _saids++; Out.Line($"railfold: \"{page}\": the last tab ends at {last:0}, its row at {_tabs.worldBound.xMax:0}, the bar's end begins at {_end?.worldBound.x ?? 0f:0}"); }
-        return last > room + 1f;
+        if (last > room + 1f) return true;
+        if (page != _short) { _short = page; _asked = false; }
+        int due = last > 0f ? TabLists.Due() : 0;
+        if (!BarRoomRule.Lacks(due, _shown, last, room)) return false;
+        // once for each page and step: FM's list looks again at what fits. If a tab is still absent after that, the bar gives up more
+        if (!_asked)
+        {
+            _asked = true; var list = _tabs.TryCast<SI.Bindable.StreamedListView>()?.ListElement;
+            if (_lacks++ < 20) Out.Line($"railfold: \"{page}\": {_shown} of {due} tabs in the bar at step {Room.Step(page)}, the last ends at {last:0} of {room:0}; FM's list has {list?.GetActiveCount() ?? -1} made: it looks again");
+            list?.UpdateView();
+        }
+        return true;
     }
+    private static string _short = ""; private static int _shown, _lacks; private static bool _asked;
     private static string _said = ""; private static int _saids;
     // The tabs' buttons lie some twelve elements down: a template, its switches and FM's list around each
     private static float Last(VisualElement e, int depth)
@@ -168,7 +180,7 @@ internal static class RailFold
         for (int i = 0; i < e.hierarchy.childCount; i++)
         {
             var c = e.hierarchy[i]; if (c.resolvedStyle.display == DisplayStyle.None) continue;
-            if (c.ClassListContains("olr-nav-sub")) { if (c.worldBound is { width: > 1f } b) at = Math.Max(at, b.xMax); }
+            if (c.ClassListContains("olr-nav-sub")) { if (c.worldBound is { width: > 1f } b && c.resolvedStyle.visibility == Visibility.Visible) { at = Math.Max(at, b.xMax); _shown++; } }
             else if (depth < 40) at = Math.Max(at, Last(c, depth + 1));
         }
         return at;
