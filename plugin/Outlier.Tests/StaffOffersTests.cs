@@ -110,7 +110,7 @@ public class StaffOffersTests
     {
         var f = Hires.Facts(); Assert.Equal("Mateo Villacorta", f.Offers.First(o => o.Key == f.Chosen).P.Name);     // of a job with too many
         f = Hires.Facts(many: true); var chosen = f.Offers.First(o => o.Key == f.Chosen); Assert.True(chosen.Answer);
-        var coaches = f.Jobs.First(j => j.Name == "Coaches"); Assert.True(coaches.Offers[0].Answer); Assert.True(coaches.Offers[^1].Over);
+        var coaches = f.Jobs.First(j => j.Title == "Coaches"); Assert.True(coaches.Offers[0].Answer); Assert.True(coaches.Offers[^1].Over);
         string other = coaches.Offers[2].Key; f.Chosen = other; StaffOffersRule.Order(f); Assert.Equal(other, f.Chosen);       // the choice stays
         coaches.Offers.RemoveAt(2); StaffOffersRule.Order(f); Assert.NotEqual(other, f.Chosen);
     }
@@ -173,7 +173,34 @@ public class StaffOffersTests
     public void An_answered_offer_keeps_its_place()
     {
         var f = Hires.Facts(many: true); var g = new Replies(); void Settle() { g.Settle(f.Offers.Select(o => o.D).ToList(), null, 10, true); StaffOffersRule.Order(f); }
-        Settle(); string rows = StaffOffersRule.Rows(f); var first = f.Jobs.First(j => j.Name == "Coaches").Offers[0];
+        Settle(); string rows = StaffOffersRule.Rows(f); var first = f.Jobs.First(j => j.Title == "Coaches").Offers[0];
         g.Press(first.D, Reply.Ended, 10); Settle(); Assert.Equal(Reply.Ended, first.D.Reply); Assert.Equal(rows, StaffOffersRule.Rows(f));
+    }
+
+    // FM's own words of 0.48.1's run: its name says which coaches it counts
+    [Theory]
+    [InlineData("Coach", true)]
+    [InlineData("Goalkeeping Coach", true)]
+    [InlineData("Fitness Coach", true)]
+    [InlineData("Under 18s Coach", false)]
+    [InlineData("Under 18s Manager", false)]
+    public void Fms_name_says_which_coaches_share_their_places(string job, bool there)
+    {
+        var d = new List<StaffDept> { new() { Name = "Coaching", Jobs = { J("Assistant Manager", 1, 1, "Assistant Manager"), J(Hires.Coaches, 8, 13), J("Set Piece Coach", 1, 1) } } };
+        Assert.Equal(there ? "Coaches" : null, StaffOffersRule.Group(job, d)?.Title);
+        d[0].Jobs[1].Now.Add(new StaffMan { Key = "a", Job = job, P = new Named("a") }); Assert.Equal("Coaches", StaffOffersRule.Group(job, d).Title);       // one of them has it: then it does
+    }
+    [Fact] public void A_name_without_brackets_is_whole() { Assert.Equal("Scout", J("Scout", 1, 1).Title); Assert.Empty(J("Scout", 1, 1).Kinds); }
+
+    // Withdraw as pressed: the first press asks, the second goes through, on the small and on the large button
+    [Fact]
+    public void Withdraw_goes_through_on_the_second_press()
+    {
+        var l = new AnswerLock(); foreach (string who in new[] { "row|7", "one|7" })
+        {
+            float t = who[0] == 'r' ? 10 : 20; Assert.False(l.Confirms(who, t)); l.Ask(who, t);
+            Assert.True(l.Asked(who, t + 0.1f)); Assert.False(l.Confirms(who, t + 0.2f)); Assert.True(l.Confirms(who, t + 1)); Assert.True(l.Down("7", "1633109825", t + 1)); Assert.False(l.Shut("7", t + 1, false));
+            Assert.False(l.Asked(who, t + 4.1f));       // the runner's pictures were taken after this
+        }
     }
 }

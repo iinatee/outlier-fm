@@ -6,6 +6,7 @@ namespace Outlier;
 // Staff offers as the page has them, for clubs made up here (StaffOffersPlan): some out with too many, none at all, more than fit, and before FM has answered.
 internal static class Hires
 {
+    internal const string Coaches = "Coaches (General, Goalkeeping, Fitness)";      // as FM writes it (0.48.1)
     private static int _no;
     private static StaffMan One(string name, string job, string wage, string until = "")
     {
@@ -22,7 +23,7 @@ internal static class Hires
         var j = new StaffJob { Name = name, Type = name, Count = staff, Limit = places, Places = places }; j.Offers.AddRange(offers);
         string[] first = { "Tomas", "Erik", "Marta", "Luis", "Anders", "Pavel", "Ines", "Jonas" }, last = { "Verhoeven", "Lindqvist", "Okafor", "Marchetti", "Dufresne", "Kowalczyk", "Baines" };
         string[] coaches = { "Assistant Manager", "Coach", "Coach", "Goalkeeping Coach", "Fitness Coach", "Under 21s Manager", "Coach" };
-        for (int i = 0; i < staff; i++) j.Now.Add(One($"{first[(i + _no) % 8]} {last[i % 7]}", name == "Coaches" ? coaches[i % 7] : name, $"\u00a3{12 - i * 0.5}K p/w", "June " + (2027 + i % 3)));
+        for (int i = 0; i < staff; i++) j.Now.Add(One($"{first[(i + _no) % 8]} {last[i % 7]}", name == Coaches ? coaches[i % 7] : name, $"\u00a3{12 - i * 0.5}K p/w", "June " + (2027 + i % 3)));
         return j;
     }
 
@@ -32,13 +33,13 @@ internal static class Hires
         _no = 0; var f = new StaffOffersFacts { Read = true, Wages = "\u00a3125K p/w", Cost = "\u00a30", ClubRef = "x" };
         StaffMan[] O(params StaffMan[] o) => none ? System.Array.Empty<StaffMan>() : o;
         StaffDept D(string name, params StaffJob[] jobs) { var d = new StaffDept { Name = name }; d.Jobs.AddRange(jobs); f.Depts.Add(d); return d; }
-        var coaches = Job("Coaches", 14, 15, O(Offer("Mateo Villacorta", "Assistant Manager", "\u00a315K p/w", "47", "Regional"), Offer("Dries Holm", "Coach", "\u00a36K p/w", "37")));
+        var coaches = Job(Coaches, 14, 15, O(Offer("Mateo Villacorta", "Assistant Manager", "\u00a315K p/w", "47", "Regional"), Offer("Dries Holm", "Coach", "\u00a36K p/w", "37")));
         if (many) for (int i = 0; i < 7; i++) coaches.Offers.Add(Offer(i == 2 ? "Aleksander Christodoulopoulos" : "Coach Number" + (char)('A' + i), i % 2 == 0 ? "Goalkeeping Coach" : "Coach", "\u00a34.25K p/w", code: i == 6 ? 13 : 8, status: i == 6 ? "Contract rejected" : "In contract talks", answer: i == 3));
         D("Coaching", Job("Manager", 1, 1), Job("Head of Youth Development", 1, 1), coaches, Job("Set Piece Coach", 0, 1), Job("Head Performance Analyst", 1, 1), Job("Performance Analyst", 2, 4, O(Offer("Colm Ardery", "Performance Analyst", "\u00a32.5K p/w", "41", club: "Kirkford Town"))));
         D("Recruitment", Job("Director of Football", 1, 1), Job("Chief Scout", 0, 1, O(Offer("Rui Valadares", "Chief Scout", "\u00a34.5K p/w"))), Job("Technical Director", 1, 1), Job("Scout", 11, 12), Job("Recruitment Analyst", 3, 3), Job("Loan Manager", 1, 1));
         D("Medical", Job("Head Physio", 1, 1), Job("Chief Doctor", 1, 1), Job("Head of Sports Science", 1, 1), Job("Physio", 3, 4, O(Offer("Benno Ostermann", "Physio", "\u00a33.5K p/w", "39"))), Job("Doctor", 1, 1), Job("Sports Scientist", 3, 3));
         // one whose job is none of FM's groups
-        if (many) f.Depts[1].Jobs.Add(new StaffJob { Name = "Head of Player Care", Offers = { Offer("Ada Fenwick", "Head of Player Care", "\u00a33K p/w") } });
+        if (many) f.Depts[1].Jobs.Add(new StaffJob { Name = "Under 18s Coach", Offers = { Offer("Ada Fenwick", "Under 18s Coach", "\u00a33K p/w") } });
         for (int i = 0; i < leaving; i++)
         {
             var j = i % 2 == 0 ? f.Depts[1].Jobs[3] : f.Depts[0].Jobs[5]; var m = j.Now[i % j.Now.Count];

@@ -23,6 +23,9 @@ internal sealed class StaffJob
     public string Name = "", Type = "";                            // Type: FM's number for the job
     public int Count, Limit = int.MinValue, Places = -1;              // Count, Limit: as FM has them; Places -1: FM gives no limit, or none is known
     public readonly List<StaffMan> Offers = new(), Now = new();
+    // FM's name without what it counts among them: "Coaches (General, Goalkeeping, Fitness)"
+    public string Title => Name.IndexOf(" (", StringComparison.Ordinal) is > 0 and var i ? Name.Substring(0, i) : Name;
+    public string[] Kinds => Name.IndexOf('(') is >= 0 and var i ? Name.Substring(i + 1).TrimEnd(' ', ')').Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
     public int Out => Offers.Count(o => !o.Over);
     // Whom FM counts among the staff already though there is only an offer (or a new contract for someone here): once, with the offers
     public int Staff => Math.Max(0, Count - Offers.Count(o => !o.Over && Has(o)));
@@ -73,16 +76,18 @@ internal static class StaffOffersRule
     }
 
     // An offer names a job, a place belongs to a group of them. In this order: the group of that name; the group one of the staff with that job stands in; the
-    // group with FM's number for the job (types: job and number, from FM's list of jobs of the person); then a coach, by the word, in the group of coaches.
+    // group with FM's number for the job (types: job and number, from FM's list of jobs of the person); then a coach, by the word, in the group of coaches. Where
+    // FM's name says which coaches it counts ("General, Goalkeeping, Fitness"), only those: it says nothing of an under-18s coach, and neither do we (0.48.1).
     // Null: not known, and the page says no more of it than FM does
     internal static StaffJob Group(string job, IReadOnlyList<StaffDept> depts, IEnumerable<(string Job, string Type)> types = null)
     {
         string b = Bare(job); if (b == "") return null;
         var all = depts.SelectMany(d => d.Jobs).ToList();
-        if (all.Find(j => Bare(j.Name) == b) is { } same) return same;
+        if (all.Find(j => Bare(j.Title) == b) is { } same) return same;
         if (all.Find(j => j.Now.Exists(m => Bare(m.Job) == b)) is { } held) return held;
         if (types != null) foreach (var (name, type) in types) if (type != "" && Bare(name) == b && all.Find(j => j.Type == type) is { } numbered) return numbered;
-        var coaches = all.Find(j => Bare(j.Name) == "coach");
+        var coaches = all.Find(j => Bare(j.Title) == "coach");
+        if (coaches is { Kinds: { Length: > 0 } kinds }) return kinds.Any(k => Bare(k) + "coach" == b) ? coaches : null;
         string s = job.ToLowerInvariant();
         return s.Contains("coach") || s.Contains("assistant manager") || s.Contains("manager") && s.Any(char.IsDigit) ? coaches : null;
     }

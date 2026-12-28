@@ -57,8 +57,8 @@ internal static class StaffOffersPlan
         var jobs = f.Jobs.ToList(); int offers = jobs.Sum(j => j.Out), ask = f.Offers.Count(o => o.Answer);
         var many = jobs.Where(j => j.Over > 0).ToList(); var few = jobs.Where(j => j.Over < 0).ToList();
         Say("Offers out", offers == 0 ? "None" : N(offers), Answers(ask));
-        Say("Too many", many.Count == 0 ? "None" : N(many.Sum(j => j.Over)), many.Count == 0 ? "" : many.Count == 1 ? many[0].Name : $"in {many.Count} jobs", many.Count > 0 ? Olr.Bad : Txt, 190);
-        Say("Short", few.Count == 0 ? "None" : N(few.Sum(j => -j.Over)), few.Count == 0 ? "" : few.Count == 1 ? few[0].Name : $"in {few.Count} jobs", few.Count > 0 ? Olr.Amber : Txt, 190);
+        Say("Too many", many.Count == 0 ? "None" : N(many.Sum(j => j.Over)), many.Count == 0 ? "" : many.Count == 1 ? many[0].Title : $"in {many.Count} jobs", many.Count > 0 ? Olr.Bad : Txt, 190);
+        Say("Short", few.Count == 0 ? "None" : N(few.Sum(j => -j.Over)), few.Count == 0 ? "" : few.Count == 1 ? few[0].Title : $"in {few.Count} jobs", few.Count > 0 ? Olr.Amber : Txt, 190);
         Say("Wages left", f.Wages, f.After == "" || offers == 0 ? "" : $"{f.After} {IfAll(offers)}");
         if (offers > 0) Say("Compensation", f.Cost);
         if (f.Leaving.Count > 0) Say("Offers for your staff", N(f.Leaving.Count(m => !m.Man.Over)), Answers(f.Leaving.Count(m => m.Man.Answer)));
@@ -93,8 +93,8 @@ internal static class StaffOffersPlan
     private static void Job(Bx t, StaffJob j, float x, float y, float w, float[] c)
     {
         var (word, tone) = Says(j); bool calm = j.Over == 0 && j.Out == 0;
-        float size = Full(j.Name, 14.5f, !calm) <= c[0] - 4 ? 14.5f : 13;
-        T(t, x, y + 9, c[0] - 4, Fits(j.Name, c[0] - 4, size, !calm), size, calm ? Txt : White, !calm);
+        float size = Full(j.Title, 14.5f, !calm) <= c[0] - 4 ? 14.5f : 13;
+        T(t, x, y + 9, c[0] - 4, Fits(j.Title, c[0] - 4, size, !calm), size, calm ? Txt : White, !calm);
         void Fig(int i, string v, uint k, bool b) => T(t, x + c[i], y + 9, FigW, v, 14.5f, k, b, 0);
         Fig(0, j.Known || j.Count > 0 ? N(j.Staff) : "-", Txt, false); Fig(1, N(j.Out), j.Out > 0 ? Accented : Mute, j.Out > 0); Fig(2, j.Known ? N(j.Places) : "-", j.Known ? Txt : Mute, false);
         T(t, x + w - VerdictW, y + 9, VerdictW, word, 14, Ink(tone), !calm, 1);
@@ -113,7 +113,7 @@ internal static class StaffOffersPlan
         var r = t.Add(new Bx { X = x, Y = y, W = w, H = OfferH - 2, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6, Do = "staff:" + o.Key, Pick = "staff:" + o.Key, Lit = true });
         const float bw = 74; bool done = o.Over && o.Given == ""; float tx = 54, tw = w - 2 - tx - 10 - (done ? 0 : bw * 2 + 6 + 8);
         r.Add(new Bx { X = 8, Y = 5, W = 38, H = 38, Face = o.P }); Man(r, l, tx, 15, tw, o, 0, 14, true, White);
-        string pay = Pay(o.Job == j.Name ? "" : o.Job, o.Wage, tw);
+        string pay = Pay(o.Job == j.Title ? "" : o.Job, o.Wage, tw);
         string said = done || o.Answer ? o.D.Status : pay; if (said == "") said = pay;
         T(r, tx, 25, tw, Fits(said, tw, 13, o.Answer), 13, o.Answer ? Amber : done ? Mute : Soft, o.Answer);
         if (!done) Two(r, l, o, w - 2 - 8 - bw * 2 - 6, 8, bw, 6, 32, "Change", "Withdraw", false);
@@ -177,7 +177,7 @@ internal static class StaffOffersPlan
         T(t, Pad, 16, iw, "You have no offers out for staff.", 15, White, true);
         var few = f.Jobs.Where(j => j.Over < 0).ToList(); float at = 52; if (few.Count == 0) return;
         Head3(t, Pad, at, iw, "Short"); at += 26;
-        foreach (var j in few) { if (at + 30 > h - 14) break; Pair(t, Pad, at, iw, j.Name, Says(j).Text, Olr.Amber, 30, 0.7f); at += 30; }
+        foreach (var j in few) { if (at + 30 > h - 14) break; Pair(t, Pad, at, iw, j.Title, Says(j).Text, Olr.Amber, 30, 0.7f); at += 30; }
     }
 
     private static void One(Bx page, Look l, StaffJob j, StaffMan o, float x, float y, float w, float h)
@@ -196,13 +196,13 @@ internal static class StaffOffersPlan
         Two_(0, 0, "Job", o.Job); Two_(1, 0, "Reputation", o.Standing); Two_(0, 1, "Wage", o.Wage); Two_(1, 1, "Compensation", d.Fee); at += 74;
         Head3(t, px, at, iw, "Status"); at += 24; T(t, px, at, iw, Fits(d.Status == "" ? "Not known" : d.Status, iw, 15, true), 15, o.Answer ? Amber : o.Over || d.Status == "" ? Mute : White, true); at += 36;
         var (word, tone) = Says(j);
-        Head3(t, px, at, iw, j.Name); at += 26; var b = t.Add(new Bx { X = px, Y = at, W = iw, H = 62, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 }); float q = (iw - 2) / 4;
+        Head3(t, px, at, iw, Fits(j.Name, iw, 14, true)); at += 26; var b = t.Add(new Bx { X = px, Y = at, W = iw, H = 62, Fill = Olr.Bar, Edge = Olr.Rule, Round = 6 }); float q = (iw - 2) / 4;
         foreach (var (i, what, v, k) in new[] { (0, "Staff", j.Known || j.Count > 0 ? N(j.Staff) : "-", White), (1, "Offers", N(j.Out), Accented), (2, "Places", j.Known ? N(j.Places) : "-", White), (3, "If all sign", word == "" ? "-" : word, Ink(tone)) })
         { T(b, i * q, 8, q, what, 13, Soft, false, 0); T(b, i * q, 27, q, v, 18, k, true, 0); }
         at += 62 + 14;
         Head3(t, px, at, 200, "Current staff"); Label(t, px + iw - 170, at + 2, 80, "Wage", 1); Label(t, px + iw - 80, at + 2, 80, "Contract to", 1); at += 24;
         float room = foot - 12 - at; const float row = 26; var now = j.Now.Where(m => m.Key != o.Key).ToList(); var to = t; float rw = iw;
-        if (now.Count == 0) T(t, px, at + 4, iw, j.Known ? "Nobody has this job." : "FM gave no answer here", 13.5f, j.Known ? Soft : Mute);
+        if (now.Count == 0) T(t, px, at + 4, iw, j.Known ? "Nobody has this job." : "FM lists no places and no staff for this job.", 13.5f, j.Known ? Soft : Mute);
         float rh = Math.Min(34, room / Math.Max(1, now.Count));
         if (rh < row) { rh = row; to = t.Add(new Bx { X = px, Y = at, W = iw, H = room, Scrolls = true, Sig = j.Name }); rw = iw - Slim; at = 0; px = 0; }
         foreach (var m in now)
