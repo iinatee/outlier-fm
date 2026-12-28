@@ -69,6 +69,9 @@ internal static class ShapeRule
         return l;
     }
 
+    // The least width ours can be drawn in: its narrower page at four fifths of its size (MatchShape.Room)
+    internal const float Least = 0.8f * MatchShapePlan.MinW;
+
     // Where our page begins. FM's engine gives a page that isn't shown yet no place (0): 0.21.3 and 0.21.4 took that for a page lying on FM's pitch, waited for it
     // to move away and never showed ours. Till it is shown, its place is the one it has been given
     internal static float Begins(bool shown, float seen, float panel, float given) => shown ? seen : panel + given;
