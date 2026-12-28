@@ -125,9 +125,9 @@ internal static class DealView
         private static string Shape(string first, (string Label, float W)[] cols, List<Entry> rows, string none) =>
             $"{first}|{string.Join(",", cols.Select(c => c.Label))}|{string.Join("|", rows.Select(r => r.Name))}|{none}";
 
-        // cols: a label and a width in percent; 0 for as wide as what is in it, below 0 for the same as long as there is room for it
-        // beside the names: down to that many units it is what gives way. The names get what is left, and what they need up to
-        // NamesMost of the table.
+        // cols: a label and a width. 0: as wide as what is in it, its label included. Above 0: the same, and that many parts of the
+        // room left over, of which the names take one. Below 0: the same as 0 as long as there is room for it beside the names: down
+        // to that many units it is what gives way. The names get what is left, and what they need up to NamesMost of the table.
         private const float NamesMost = 36, Gap = 10;
         public void Show(VisualElement box, string title, string right, string first, (string Label, float W)[] cols, List<Entry> rows, string none)
         {
@@ -168,8 +168,8 @@ internal static class DealView
             {
                 var c = new VisualElement();
                 body.Add(c);
-                if (w > 0) { c.style.width = new StyleLength(new Length(w, LengthUnit.Percent)); c.style.paddingLeft = 10; }
-                else c.style.marginLeft = Gap;
+                c.style.marginLeft = Gap;
+                if (w > 0) c.style.flexGrow = w;
                 if (w < 0) c.style.minWidth = -w;
                 c.style.flexShrink = w < 0 ? 1 : 0;
                 return c;
@@ -203,12 +203,12 @@ internal static class DealView
                 var c = Column(cols[k].W);
                 var label = Lbl(At(c, LabelsH, true), cols[k].Label, 12.5f, Muted);
                 label.style.whiteSpace = WhiteSpace.NoWrap;
-                if (cols[k].W != 0) Clip(label); else label.style.flexShrink = 0;
+                if (cols[k].W < 0) Clip(label); else label.style.flexShrink = 0;
                 _cells[k] = new VisualElement[rows.Count]; _shown[k] = new string[rows.Count];
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var at = _cells[k][i] = At(c, RowH, true);
-                    if (cols[k].W != 0) at.AddToClassList("olr-cut");
+                    if (cols[k].W < 0) at.AddToClassList("olr-cut");
                 }
             }
         }
@@ -221,23 +221,21 @@ internal static class DealView
     {
         var all = Sheet(box);
         var head = Head(all, HeadH);
-        Clip(Lbl(head, title, 16, Text, true));
+        Clip(Lbl(head, title, TalksRule.HeadSize, Text, true));
         var right = Row(head);
-        right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = 12;
-        // with both beside the title a narrow panel (a transfer's, 389 on the owner's screen) has room for smaller ones only; so has the
-        // promises' (448) beside its long title, which was cut in 0.11
-        bool both = also != "" && v.Word != "", small = width < (both ? 436 : title.Length > 20 ? 480 : 0);
-        float size = v.Steps > 0 && !small ? 16 : 14;
-        if (v.Steps > 0)
-            for (int i = 0; i < 5; i++)
-            {
-                var s = new VisualElement { pickingMode = PickingMode.Ignore };
-                s.style.width = small ? 8 : width < 460 ? 12 : 16; s.style.height = 5; s.style.marginRight = i == 4 ? (small ? 8 : 10) : small ? 2 : 3; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
-                Radius(s, 2);
-                right.Add(s);
-            }
-        if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, size, Tint(v.Tone), v.Steps > 0);
-        if (both) Line(right, also, size, Tint(DealRule.Tone.Bad), true).style.marginLeft = 4;
+        right.style.alignItems = Align.Center; right.style.flexShrink = 0; right.style.marginLeft = TalksRule.HeadGap;
+        // a narrow panel (a transfer's, 389 on the owner's screen) has no room for all of it beside the title: TalksRule says what goes
+        var look = TalksRule.Heading(title, v.Word, also, v.Steps > 0, width);
+        for (int i = 0; i < (look.Step > 0 ? 5 : 0); i++)
+        {
+            var s = new VisualElement { pickingMode = PickingMode.Ignore };
+            s.style.width = look.Step; s.style.height = 5; s.style.marginRight = i == 4 ? look.After : look.Gap; s.style.backgroundColor = i < v.Steps ? Tint(v.Tone) : Step;
+            Radius(s, 2);
+            right.Add(s);
+        }
+        bool both = also != "" && v.Word != "";
+        if (v.Word != "") Line(right, both ? v.Word + "," : v.Word, look.Size, Tint(v.Tone), v.Steps > 0);
+        if (both) Line(right, also, look.Size, Tint(DealRule.Tone.Bad), true).style.marginLeft = TalksRule.WordGap;
         float labels = lines.Any(l => l.Label.Length > 8) ? 98 : 62, strip = width < 460 ? 80 : Mathf.Clamp(width * 0.24f, 100, 150);
         int n = 0;
         foreach (var l in lines)
