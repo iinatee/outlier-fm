@@ -1,0 +1,74 @@
+name: Report a bug
+description: Something in Outlier looks wrong, doesn't work or closes the game
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports are public. Please leave out personal details, and check that pictures and logs don't show any.
+        One bug per report, please. A quick look through the [reports so far](https://github.com/iinatee/outlier-fm/issues?q=is%3Aissue) may show it's already known.
+  - type: input
+    id: screen
+    attributes:
+      label: Which screen?
+      placeholder: Data Hub, Last Match
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What went wrong?
+      description: What you did, what you saw, and what you expected instead. A picture helps a lot; you can paste it here.
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: Does it happen again?
+      options:
+        - Every time
+        - Sometimes
+        - It happened once
+        - I haven't tried
+    validations:
+      required: true
+  - type: dropdown
+    id: closed
+    attributes:
+      label: Did the game close or freeze?
+      options:
+        - 'No'
+        - It closed
+        - It froze
+    validations:
+      required: true
+  - type: input
+    id: outlier
+    attributes:
+      label: Outlier version
+      description: Write "don't know" if you can't find it.
+      placeholder: '0.47.1'
+    validations:
+      required: true
+  - type: dropdown
+    id: shape
+    attributes:
+      label: Screen shape
+      options:
+        - '21:9'
+        - '16:9'
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: others
+    attributes:
+      label: Other skins or add-ons
+      description: Anything else you've added to Football Manager.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log file
+      description: |
+        Optional, most useful if the game closed. Drag in `LogOutput.log` from the `BepInEx` folder inside your Football Manager 27 folder. Copy it before starting the game again.
+        It can contain your Windows user name, so look through it first.

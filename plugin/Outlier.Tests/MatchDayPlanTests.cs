@@ -226,7 +226,7 @@ public class MatchDayPlanTests
     [InlineData("Beunruhigt", 6, -2)]                  // a mood, in words we don't know: FM's scale of a match
     public void AReactionCountsAsWhatItsWordsSay(string said, int level, int tone) => Assert.Equal(tone, DayRule.Tone(said, level, true));
 
-    // 0.46.1, Outlier Showcase: the Premier League ended at 19th on both pages
+    // 0.46.1, a test save: the Premier League ended at 19th on both pages
     [Theory, InlineData(18), InlineData(20)]
     public void EveryClubOfALeagueStandsInItsTable(int clubs)
     {

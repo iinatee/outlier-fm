@@ -1,6 +1,6 @@
 # Performance budget
 
-The owner's rule for Outlier: it must never make FM cumbersome. No stutter, no slow screen loads, no log spam. This page
+My rule for Outlier: it must never make FM cumbersome. No stutter, no slow screen loads, no log spam. This page
 sets the ceilings, says how each is checked, and records the last measurement.
 
 ## Skin and layout patches (checked on every push)

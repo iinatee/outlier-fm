@@ -5,7 +5,7 @@ namespace Outlier;
 // How fast the players of your league are read, and your squad after them (League, Squad): how much of a frame they may take, and how soon after FM
 // opened a screen. Every rating, percentile and data score waits for this. Pure, so it is tested without the game.
 //
-// After 0.46 (the test of 0.46.0, 27 Dec 2026: Club > Team Data without a score, Key Findings without its players, in "Outlier Showcase"). Both fill
+// After 0.46 (the test of 0.46.0, 27 Dec 2026: Club > Team Data without a score, Key Findings without its players, in a test save). Both fill
 // once the league is read, and that took 32.1 s after the load, where the first of the session took 3.7. Two causes, which give the times of three
 // loads to within a second (tests/ReadPaceTests):
 // - one step a frame. A step was everything one player is asked for, and the next was only begun if the last one's cost still fitted. FM takes longer

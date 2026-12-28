@@ -850,7 +850,7 @@ OVERVIEW_PLAN = (('PlayerAttributesBlock', 'PlayerAttributesBlockTileDescription
 OVERVIEW_SIZES = (('CareerStatsTileDescription', (4, 4), (4, 3)), ('PlayerHappinessTileDescription', (4, 4), (4, 5)))      # FM has neither
 
 
-@patch(TILE_LAYOUTS, 'Player hover card and Overview: The owner\'s old layouts')
+@patch(TILE_LAYOUTS, 'Player hover card and Overview: the owner\'s old layouts')
 def player_card_layouts(ctx):
     """Hover card: 14 columns (see TIP_PLAN). Overview (21:9 layout): the player's state tiles in a row under the attributes
     (see OVERVIEW_PLAN)."""
